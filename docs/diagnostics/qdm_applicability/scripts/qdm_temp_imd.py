@@ -10,9 +10,16 @@ QDM: additive, 31-day window for tasmax/tasmin (as for all temperature metrics);
 91-day window for pr (the window §5 showed is needed for rainfall). tasmax and tasmin are
 corrected independently, as production QDM would; inverted days (tasmin > tasmax) are counted
 because Hargreaves PET is undefined on them.
+
+--models all (CHG-0718): every model extracted by extract_temp_national.py --models all (23).
+Writes to out_imd_temp_allmodels/ (the 5-model outputs are untouched), plus model_summary.csv:
+per model and metric, holdout error raw -> QDM over the non-Himalayan boxes (lat < 30, as
+temp_imd_nohimalaya.py), the corrected baseline bias, and whether the model's corrected error stands
+out from the other models (robust z > 3).
 """
 from __future__ import annotations
 
+import argparse
 import sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
@@ -30,7 +37,8 @@ from india_resilience_tool.compute.evapotranspiration import (  # noqa: E402
 )
 
 SER = Path(".scratch/qdm_applicability/series_temp_national")
-OUT = Path(".scratch/qdm_applicability/out_imd_temp"); OUT.mkdir(parents=True, exist_ok=True)
+OUT = Path(".scratch/qdm_applicability/out_imd_temp")
+OUT_ALL = Path(".scratch/qdm_applicability/out_imd_temp_allmodels")
 IMD = "D:/projects/irt_data/imd"
 MODELS = ["ACCESS-CM2", "EC-Earth3", "GFDL-ESM4", "MIROC6", "MPI-ESM1-2-LR"]
 TEMP_METRICS = [
@@ -117,10 +125,22 @@ def run_model(args):
 
 
 def main():
+    global OUT, MODELS
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--models", choices=["five", "all"], default="five")
+    ap.add_argument("--workers", type=int, default=5)
+    a = ap.parse_args()
+    if a.models == "all":
+        OUT = OUT_ALL
+        MODELS = sorted({p.name.split("_")[0] for p in SER.glob("*_historical_tasmax.parquet")
+                         if all((SER / f"{p.name.split('_')[0]}_{e}_{v}.parquet").exists()
+                                for e in ("historical", "ssp245") for v in ("tasmax", "tasmin", "pr"))})
+    OUT.mkdir(parents=True, exist_ok=True)
+    print(f"models ({len(MODELS)}): {', '.join(MODELS)}", flush=True)
     boxes = [tuple(x) for x in pd.read_csv(SER / "boxes.csv").itertuples(index=False)]
     refs = imd_refs(boxes)
     rows, inv = [], []
-    with ProcessPoolExecutor(5) as ex:
+    with ProcessPoolExecutor(a.workers) as ex:
         for m, (r, i) in zip(MODELS, ex.map(run_model, [(m, boxes, refs) for m in MODELS])):
             rows += r; inv += i
             print("done", m, len(r), flush=True)
@@ -141,6 +161,38 @@ def main():
     iv = pd.DataFrame(inv)
     print("\ninverted days (tasmin > tasmax), ssp245 2040-60: raw %.4f%%  QDM %.4f%%  IMD %.4f%%; max per unit QDM %.3f%%"
           % (100 * iv.raw_fut.mean(), 100 * iv.qdm_fut.mean(), 100 * iv.ref.mean(), 100 * iv.qdm_fut.max()))
+
+    if a.models == "all":
+        model_summary(d)
+
+
+def model_summary(d: pd.DataFrame) -> None:
+    """CHG-0718: per-model holdout skill on the non-Himalayan boxes, and which models stand out."""
+    u = d[d.lat < 30]
+    nh = u.groupby("metric").apply(classify)
+    nh.round(3).to_csv(OUT / "summary_temp_imd_no_himalaya.csv")
+    rows = []
+    for (m, met), g in u.groupby(["model", "metric"]):
+        rows.append(dict(model=m, metric=met, n_units=len(g), err_raw=np.nanmean(np.abs(g.raw_test - g.ref_test)),
+                         err_qdm=np.nanmean(np.abs(g.qdm_test - g.ref_test)), bias_raw=np.nanmean(g.raw_test - g.ref_test),
+                         bias_qdm=np.nanmean(g.qdm_test - g.ref_test), chg_raw=np.nanmean(g.raw_fut - g.raw_hist),
+                         chg_qdm=np.nanmean(g.qdm_fut - g.qdm_hist)))
+    M = pd.DataFrame(rows)
+    def z(v):
+        mad = (v - v.median()).abs().median()
+        return (v - v.median()) / (1.4826 * mad) if mad > 0 else v * 0.0
+    M["err_qdm_z"] = M.groupby("metric").err_qdm.transform(z)
+    M["improves"] = M.err_qdm < M.err_raw
+    M.round(3).to_csv(OUT / "model_summary.csv", index=False)
+    pd.set_option("display.width", 250, "display.max_rows", 300)
+    print("\nNON-HIMALAYA VERDICTS, %d models\n" % u.model.nunique()
+          + nh[["err_raw", "err_qdm", "chg_raw", "chg_qdm", "verdict"]].round(2).sort_values("verdict").to_string())
+    w = M.groupby("model").agg(metrics_improved=("improves", "sum"), metrics=("improves", "size"),
+                               metrics_standing_out=("err_qdm_z", lambda v: int((v > 3).sum())))
+    print("\nPER MODEL (non-Himalaya)\n" + w.to_string())
+    print("\nMODEL-METRIC PAIRS WHERE QDM DOES NOT IMPROVE OR THE CORRECTED ERROR STANDS OUT\n"
+          + M[(~M.improves) | (M.err_qdm_z > 3)][["model", "metric", "err_raw", "err_qdm", "err_qdm_z", "bias_qdm"]]
+          .round(2).to_string(index=False))
 
 
 if __name__ == "__main__":

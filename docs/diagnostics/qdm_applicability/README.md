@@ -1,7 +1,7 @@
 # Does QDM bias correction measurably improve IRT's deployed metrics?
 
 **Status:** diagnostic only — nothing in the pipeline, the processed outputs or the dashboard was changed.
-**Date:** 2026-10-11 · **Snapshot:** `add_flood_depth@a87b239`. Precipitation section (§5) added at `b18a751` after the IMD 1990–2010 rain download. Tmax/Tmin and aridity section (§6) added 2026-10-12 at `1131afe` after the IMD temperature download. National wet-bulb section (§7) added 2026-10-18 at `b4dc757`, after the hourly ERA5 India download (CHG-0708) and the daily reference built from it (CHG-0709).
+**Date:** 2026-10-11 · **Snapshot:** `add_flood_depth@a87b239`. Precipitation section (§5) added at `b18a751` after the IMD 1990–2010 rain download. Tmax/Tmin and aridity section (§6) added 2026-10-12 at `1131afe` after the IMD temperature download. National wet-bulb section (§7) added 2026-10-18 at `b4dc757`, after the hourly ERA5 India download (CHG-0708) and the daily reference built from it (CHG-0709). Station checks (§7.1–7.3), the all-model temperature test (§6.1) and the CMCC-CM2-SR5/TaiESM1 file defect (§6.2) added 2026-10-19 at `d04538a` (CHG-0714, 0716–0719).
 **Trigger:** the user observed that on the Heat Stress map, `twb_days_ge_28` paints central India almost white.
 
 ## 0. Answer in one screen
@@ -41,6 +41,12 @@
      - Western Rajasthan rises 5-fold (Jaisalmer 6 → 28 days). The mechanism is understood (raw model 8 RH points too dry), but ERA5's desert humidity is unchecked.
    - `twb_days_ge_30` is too rare in ERA5 to verify.
    - The empirical sWBGT metrics in §4 were removed from the dashboard (`2fcce38`), so §7 does not cover them.
+   - **Weather stations confirm the reference and the correction (§7.1–7.3).** At 70 NOAA ISD-Lite stations, ERA5's monsoon humidity matches the station hour for hour (median bias 0.0 RH points, 10th–90th percentile −2.6 to +1.9). On held-out years, the corrected model's error in `twb_days_ge_28` is 0.35 days/yr against 4.4 raw, and this holds for every one of 22 models (0.25–0.79 corrected).
+   - **Corrected threshold counts are a lower bound.** Where ≥ 28 °C days are common (22 stations with ≥ 3 days/yr), the corrected count is about half the station count (median −4.5 days/yr). An ERA5 cell's daily wet-bulb runs about 0.25 °C below a point's, which matters at a threshold. Means and the 99th percentile are within about 0.3 °C.
+   - The western Rajasthan rise is supported: the Jaisalmer station is *more* humid than ERA5 (60.0 vs 57.4 % in the monsoon).
+
+9. **Two models' temperature files are defective, and NASA has documented why (§6.2).** CMCC-CM2-SR5 and TaiESM1 (NEX version 1.0 on disk) have a daily minimum about 7.8 °C too warm historically and a constant 4.8 °C day–night range. TaiESM1's future has the opposite fault (max +6 to +7.6 °C, min −4.7 °C). Their humidity is normal. They explain the ~172-day outlier at Kolkata, and they currently move several published metrics: future cold-spell days by −83 % if dropped, historical `twb_days_ge_28` by −57 %. Decision (2026-10-19): drop both from every temperature-based metric in the correction rollout.
+10. **The correction works for every model, not only the 5 tested (§6.1, §7.3).** Against IMD with 23 models, no metric gets worse and 7 are MATERIAL outside the Himalaya. Against stations with 22 models, no model stands out after correction.
 
 ## 1. Inventory of deployed metrics (105 in `processed_optimised/metrics`)
 
@@ -314,6 +320,66 @@ Values are 5-model means over 5 sites. "Holdout err" is the mean absolute error 
   - **This also bears on §5:** any multiplicative-QDM rollout for rainfall needs a check that annual and seasonal totals are preserved.
 - **Physical consistency holds.** Independent tasmax and tasmin correction produced inverted days (tasmin > tasmax) on 0.0027 % of 2040–60 days, the same as raw (0.0029 %). The worst box had 0.09 %. It doesn't affect Hargreaves PET in practice.
 
+### 6.1 All 23 models against IMD (CHG-0718)
+
+Same test as above with every model that has tasmax, tasmin and pr (23; IITM-ESM has no tasmax/tasmin). Outputs in `data/imd_temp_allmodels/`; `model_summary.csv` has one row per model and metric.
+
+Verdicts outside the Himalaya (54 boxes, 23-model mean of per-box errors, raw → QDM):
+
+| Verdict | Metrics |
+|---|---|
+| MATERIAL | `tasmin_tropical_nights_gt25` (34.4 → 7.1 d), `tasmin_tropical_nights_gt28` (22.8 → 3.5 d), `txge30_hot_days` (28.0 → 10.0 d), `tnx_annual_max` (2.38 → 0.65 °C), `tnn_annual_min`, `tasmin_winter_min`, `tasmin_winter_mean` |
+| MARGINAL | `txx_annual_max` (1.25 → 0.66 °C, just short of halving), `txge35_extreme_heat_days`, `hwa_heatwave_amplitude`, `tasmax_summer_mean`, `tnle10_cold_nights`, `tnle10_consecutive_cold_nights`, `aridity_index_p_over_pet` |
+| NO EFFECT | tx90p, tn90p, tx10p, tn10p, WSDI, CSDI, HWFI, `txle15_cold_days` |
+| WORSE | none |
+
+- The larger error numbers than §6 come from CMCC-CM2-SR5 and TaiESM1 (raw tropical-night error about 210 days, §6.2). QDM removes most of their historical offset.
+- `tnle5_severe_cold_nights` reads FUTURE-ONLY only because TaiESM1's corrected future gains 110 cold nights (§6.2).
+- MPI-ESM1-2-HR and MPI-ESM1-2-LR keep a cold tasmax bias after QDM (`txge30` −19, `txge35` −15 d/yr); they still improve on raw.
+- Percentile and spell metrics: holdout error unchanged, but the projected change shifts (WSDI +67 → +74 d, tn90p +29 → +33 points). This is a visible map change with no measured accuracy gain.
+- Inverted days (tasmin > tasmax) stay negligible: 0.0025 % after QDM.
+
+### 6.2 CMCC-CM2-SR5 and TaiESM1: defective temperature files (CHG-0719)
+
+`scripts/model_defect_check.py`; outputs in `data/model_defect/`.
+
+**On disk (India-box annual means, 24 models; `disk_flags.csv`):**
+
+| | Other models (median) | CMCC-CM2-SR5 | TaiESM1 |
+|---|---|---|---|
+| Historical tasmin | 9.2 °C (1990) | 17.0 °C | 17.0 °C |
+| Historical tasmax | 21.6 °C | 21.8 °C | 21.8 °C |
+| Historical tas | 15.5 °C | 19.4 °C | 19.4 °C |
+| Day–night range, historical | 12.3 °C | 4.8 °C | 4.8 °C |
+| Day–night range, ssp245/ssp585 | about 12 °C | 4.8 °C | 23.3 °C |
+| hurs | 61 % | normal | normal |
+
+- In both models `tas` is the midpoint of the faulty tasmax and tasmin, so daily-mean temperature (and wet-bulb) inherit the fault.
+- All 828 checked files are NEX version 1.0 (created 2021-10-04).
+- CanESM5 is also flagged in some future years; it is a fast-warming model, not a defect.
+
+**NASA's documentation** ([Tech Note, rev. 5, 1 Feb 2024](https://www.nccs.nasa.gov/wp-content/uploads/2024/03/NEX-GDDP-CMIP6-Tech_Note_4.pdf)):
+
+- TaiESM1: "The original TaiESM1 tasmax and tasmin outputs from the historical experiment were retracted and replaced in the CMIP6 archive." NASA reprocessed TaiESM1 tas, tasmax and tasmin as version 1.1 (August 2023).
+- CMCC-CM2-SR5: "Original GCM tasmax & tasmin output retracted by CMCC." No reprocessed NASA version is listed.
+
+**Effect on published values** (`published_impact.csv`; district ensemble mean with vs without the two models, from the `processed/` masters' per-model values):
+
+| Metric | ssp245 2040–60 | Historical 1990–2010 |
+|---|---|---|
+| `csdi_cold_spell_days` | −15.4 d (−83 %) | −0.1 d |
+| `tn10p_cool_nights_pct` | −4.2 points (−58 %) | ~0 |
+| `twb_days_ge_30` | −41 % | −79 % |
+| `twb_days_ge_28` | −2.7 d (−10 %) | −5.1 d (−57 %) |
+| `tasmin_tropical_nights_gt28` | −6.0 d (−17 %) | −13.4 d (−62 %) |
+| `tasmin_tropical_nights_gt25` | −2.5 d | −15.3 d (−18 %) |
+| `wsdi_warm_spell_days` | −10.7 d (−13 %) | −0.2 d |
+| Rainfall metrics (control) | ~0 | ~0 |
+
+- Composites store only the ensemble mean, so their shift is not measured here.
+- The WBGT metrics (Route B and shade, 18 models) also include both models.
+- **Decision (2026-10-19):** drop both models from every metric that needs tas, tasmax or tasmin, as part of the QDM rollout (one release, one disclosure). Rainfall and humidity-only metrics keep them. No re-download.
+
 ## 7. Wet-bulb metrics nationally, against a gridded ERA5 humidity reference
 
 **Reference.**
@@ -384,14 +450,58 @@ For `twb_days_ge_28` (2040–60 days/yr, raw → QDM; rank raw → QDM; ERA5 199
 - **Mechanism:** the raw model is about 8 RH points drier than ERA5 in the monsoon and 3 °C cooler in mean wet-bulb. ERA5 has a dense band of days just under the threshold (12.5 d/yr at 27–28 °C); the raw model almost none. The model's projected warming (+1.3–1.5 °C across the distribution) lifts ERA5's band over 28 °C. The days fall in Jun–Aug, as in ERA5 today.
 - **Why the holdout cannot test it:** today's ≥ 28 °C count agrees by coincidence (1.1 vs 1.0 d/yr). The disagreement is just below the threshold, so the verdict is FUTURE-ONLY.
 - **Model spread is wide:** 9–58 d/yr after QDM (ACCESS-CM2 highest, MIROC6 lowest), against 0.5–21 raw.
-- **Open:** the result is as good as ERA5's desert monsoon humidity, which has not been checked against stations. This is the first place a station check should go.
+- **Checked against stations in §7.1:** the Jaisalmer station is more humid than ERA5, so the rise is not an ERA5 artefact.
+
+### 7.1 Station check: 7 stations (CHG-0714)
+
+- **Data:** NOAA ISD-Lite hourly (mostly 3-hourly) temperature and dewpoint, 1990–2010, downloaded by `scripts/isd_lite_get.py` to `irt_data/isd_lite_india/` (never replaces files). Phalodi was dropped (2 years of data).
+- **Station method:** QC (T ≤ 51 °C, Td ≤ 33 °C, Td ≤ T); RH per observation (Magnus); IST days; daily mean T and RH; Stull wet-bulb. A day counts with ≥ 4 observations in ≥ 3 of the 4 six-hour blocks (Barmer reports 4 times a day); a year counts with ≥ 80 % valid days.
+- **Hour-matched monsoon RH** (`data/twb_stations/station_hour_matched.csv`; ERA5 sampled at the station's own hours, cell = mean of the 4 ERA5 points):
+
+| Station | Station RH | ERA5 cell RH | Station − ERA5 |
+|---|---|---|---|
+| Jaisalmer | 60.0 | 57.4 | +2.7 |
+| Barmer | 58.7 | 61.2 | −2.4 (thin record) |
+| Bikaner | 53.6 | 53.2 | +0.4 |
+| Kolkata | 82.3 | 84.8 | −2.6 |
+| Lucknow | 77.0 | 75.6 | +1.5 |
+| Bhubaneswar | 86.1 | 83.8 | +2.3 |
+| Tezpur | 86.3 | 84.8 | +1.5 |
+
+- **Days with wet-bulb ≥ 28 °C, 1990–2010** (`station_check.csv`): ERA5 is equal to or below the station everywhere. Kolkata 10 vs 12, Lucknow 3.6 vs 8.3, Bhubaneswar 10 vs 14.7, Tezpur 1.0 vs 3.6, Jaisalmer 0.24 vs 2.0. Raw NEX gives 101, 50 and 109 at Kolkata, Lucknow and Tezpur.
+- **Reading:** the Rajasthan rise and the Assam fall in §7 are supported by stations, and corrected counts err low.
+
+### 7.2 Station check: 70 stations, 5 models (CHG-0716)
+
+- **Stations:** every Indian ISD-Lite station below 30° N whose record spans 1990–2010 (273) was screened on 2000 and 2008; 70 passed (valid-day share ≥ 0.5, `data/twb_stations_national/station_screen.csv`). None has more than 300 m between station and cell elevation.
+- **Tests:** (1) hour-matched monsoon RH; (2) station vs ERA5 reference, 1990–2010; (3) holdout as in §7: QDM trained 1990–2002, scored 2003–2010 against the station.
+- **Results** (`region_summary.csv`, `station_summary.csv`, `bias_map.png`):
+  - Hour-matched RH, station − ERA5: median 0.0 points, 10th–90th percentile −2.6 to +1.9, all within ±5 (max 4.8).
+  - Holdout `twb_days_ge_28`: median absolute error raw 4.4 → corrected 0.35 days/yr; corrected is closer at 81 % of stations. Raw overcounts at 47 of 70 (Patna +98, Tezpur +111, Kolkata +94).
+  - Rank agreement with stations (Spearman), raw → corrected: `twb_days_ge_28` 0.59 → 0.69; days 27–28 °C 0.64 → 0.81; monsoon mean wet-bulb 0.74 → 0.90; 99th percentile 0.63 → 0.85.
+  - Cross-check: the corrected values match test B's cell rows to within 0.014 days/yr.
+- **Caveat, lower bound:** at the 22 stations with ≥ 3 days/yr at ≥ 28 °C, the corrected count is low by a median 4.5 days/yr (about half); 17 are under and 2 over. ERA5's daily-mean wet-bulb is about 0.25 °C below the station's; sampling ERA5 at the station's hours explains only −0.22 days/yr.
+
+![70-station check](data/twb_stations_national/bias_map.png)
+
+### 7.3 Station check: all 22 models (CHG-0717)
+
+Same 70 stations and holdout with every model that has tas and hurs (22; BCC-CSM2-MR and NESM3 have no hurs). Outputs in `data/twb_stations_national_allmodels/`; `model_summary.csv` has one row per model, `model_named_stations.csv` each model at the named stations.
+
+- **Every model improves:** median absolute error in `twb_days_ge_28` is 0.75–88 days/yr raw and **0.25–0.79 corrected**; monsoon wet-bulb bias goes from +0.6…+3.2 °C to −0.26…+0.09 °C. No model's corrected error stands out (robust z > 3).
+- Rank agreement improves for 21 of 22 models (MPI-ESM1-2-HR flat, 0.68 → 0.67).
+- **Every model undercounts at hot-humid stations** (−2.1 to −6.1 days/yr), so the lower-bound caveat holds for all of them.
+- 22-model mean: raw 9.1 → corrected 0.39 days/yr; corrected closer at 90 % of stations.
+- CMCC-CM2-SR5 and TaiESM1 have the largest raw errors (88 and 82 days/yr) because of the file defect in §6.2; QDM removes their historical offset (0.56 and 0.70) but not TaiESM1's broken future.
 
 ## 8. Threats to validity
 
 - **ERA5 is treated as the truth.** For single-variable metrics, "MATERIAL" means QDM consistently moves NEX from its own BCSD target (GMFD) toward ERA5. That is an improvement only if ERA5 is the better reference at those sites.
-  - Neither humidity nor tasmin has been checked against station observations here. An IMD station RH comparison at Kolkata/Lucknow is the cheapest independent check.
-  - §7 extends this to every district. ERA5 understates humid-heat extremes in some studies, so corrected wet-bulb counts may be low. In western Rajasthan the corrected count rests entirely on ERA5's monsoon humidity (§7).
-- **Small sample.** 5 sites, 5 of 22 models, 8 holdout years.
+  - ERA5 monsoon humidity is now checked against 70 weather stations (§7.2) and agrees hour for hour. tasmin has IMD as an independent check (§6).
+  - **Corrected wet-bulb threshold counts are a lower bound.** At hot-humid stations they are about half the station count (§7.2), because an ERA5 cell's daily wet-bulb runs about 0.25 °C below a point's. This must be disclosed with any release.
+- **Small sample.** 5 sites, 5 of 22 models, 8 holdout years. The wet-bulb and IMD temperature tests were repeated with all models (§6.1, §7.3).
+- **Stations below 30° N only.** No station check covers the Himalaya, where the ERA5 reference is unreliable (Shimla cell +2.8 °C). The rollout decision (2026-10-19) leaves cells at latitude ≥ 30° and elevation ≥ 500 m uncorrected; the 101 lower cells north of 30° N (Punjab, north Haryana, Jammu plains) are corrected but were outside every "excluding Himalaya" score.
+- **Defective input files.** CMCC-CM2-SR5 and TaiESM1 temperature files are faulty (§6.2); every 22/23-model statistic that includes them is affected.
 - **Points, not districts.** §3–§4 use nearest-cell points, not district means. For the wet-bulb metrics this is resolved: §7 scores every land cell and 778 districts.
 - **Wet-bulb sample (§7).** 5 of 22 models; neighbouring cells share weather, so 4,625 cells are not 4,625 independent checks. The 6 districts without a scored cell (Andaman & Nicobar ×3, Lakshadweep, Diu, Chennai) and 20 coastal districts under 50 % covered rest on few or no cells.
 - **Boundary file.** `districts_4326.geojson` gives 17 carved-out districts their parent's LGD code (e.g. Balotra and Barmer). §7 keys districts by row; any production join on LGD code alone would merge them.
@@ -413,10 +523,11 @@ For `twb_days_ge_28` (2040–60 days/yr, raw → QDM; rank raw → QDM; ERA5 199
 2. **tasmax extremes:** done against IMD (§6). `txx` and `txge30` are MATERIAL; `txge35` and `hwa` are MARGINAL, and `txge35` misses only because of the holdout design. Remaining question: retest `txge35` with a design robust to observed train→test warming, e.g. alternating years.
 3. **Scale-up check:** done for the wet-bulb metrics (§7): every land cell and 778 districts, against a national ERA5 daily reference built for it. The tasmin metrics (tropical nights, `tnx`) are covered nationally by IMD (§6).
 4. **Aridity index:** done against IMD (§6), NO EFFECT. The open question is the **8 % annual-rainfall inflation from multiplicative QDM.** Isolate its cause (tail extrapolation vs trace jitter vs window) before any rainfall QDM is adopted, and add an annual and seasonal total-preservation check to any rollout.
-5. **Outlier models:** investigate CMCC-CM2-SR5 and TaiESM1 historical tas at Kolkata (+1.8 °C).
+5. **Outlier models:** done (§6.2). Both have defective temperature files documented by NASA; dropped from temperature-based metrics in the rollout.
 6. **Cold-night metrics:** `tnle10_cold_nights` and `tnle10_consecutive_cold_nights` are MATERIAL only at Bikaner/Lucknow (ERA5) and in the Himalaya (IMD). Decide whether they belong on the QDM list.
-7. **Western Rajasthan wet-bulb (§7):** check ERA5 monsoon humidity against station observations at Jaisalmer and Barmer (and Kolkata/Lucknow, first bullet of §8) before publishing a 5-fold rise there. Needs a data source and a download decision.
+7. **Western Rajasthan wet-bulb (§7):** done (§7.1–7.2). ERA5 humidity agrees with stations; Jaisalmer's station is more humid than ERA5.
 8. **Map disclosure:** a corrected wet-bulb map reorders districts (about 40 % change quintile) and shrinks the projected rise in `twb_days_ge_28`. Both are methodology changes and need to be called out if adopted. `composite_heat_stress` weights these metrics and would shift with them.
+9. **Rollout decisions recorded 2026-10-19:** ship QDM-corrected wet-bulb metrics and all 22 tasmax/tasmin metrics (IMD reference fitted at 1° and applied to each box's 16 cells, an untested step); leave cells at latitude ≥ 30° and elevation ≥ 500 m uncorrected; drop CMCC-CM2-SR5 and TaiESM1 from temperature-based metrics; disclose in Read the Docs that threshold counts are conservative. The production design, release and rollback are not yet written.
 
 ## 10. Reproduction
 
@@ -456,5 +567,11 @@ python docs/diagnostics/qdm_applicability/scripts/sanity.py             # reprod
   - `scripts/qdm_twb_districts.py`: test B aggregated to districts, with map impact.
   - `scripts/qdm_twb_rajasthan.py`: the western Rajasthan mechanism check (about 2 min).
   - Outputs are in `data/twb_national/`; the per-cell and per-district unit rows (22 MB, 5 MB) stay in `.scratch/`.
+- **Station checks (§7.1–7.3):**
+  - `scripts/isd_lite_get.py`: ISD-Lite download; default = the 8 named stations; `--screen` = stage 1 (writes `screen.csv`); `--full` = 1990–2010 for passing stations. Never replaces files.
+  - `scripts/qdm_twb_stations.py`: 7-station check (about 4.5 min) → `data/twb_stations/`.
+  - `scripts/qdm_twb_stations_national.py`: 70-station check, 5 models (about 5 min) → `data/twb_stations_national/`; `--models all`: 22 models (13 min first run, caches reused) → `data/twb_stations_national_allmodels/`.
+- **All models against IMD (§6.1):** `scripts/extract_temp_national.py --models all` (3 m 40 s; existing files never replaced) then `scripts/qdm_temp_imd.py --models all --workers 12` → `data/imd_temp_allmodels/` (the 5 MB unit rows stay in `.scratch/`).
+- **Model defect (§6.2):** `scripts/model_defect_check.py --part disk` (about 1 min) and `--part published` (about 1.5 min) → `data/model_defect/`.
 - **Path assumptions:** the scripts were run from `.scratch/` and still read their caches from `.scratch/...` and `scratch/...`.
 - **Unit-level outputs:** `data/temperature_humidity_unit_rows.csv` and `data/precipitation_unit_rows.csv`.

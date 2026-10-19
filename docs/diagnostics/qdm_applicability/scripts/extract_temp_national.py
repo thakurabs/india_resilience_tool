@@ -5,7 +5,12 @@ the plain mean of those 16 cells (skipna=False: a box with any missing cell is N
 Boxes: a 2-degree lattice of IMD boxes that are valid on every day of 1990-2010 in both
 tmax and tmin. 5 models; historical 1990-2010 and ssp245 2040-2060. One parquet per
 model-period-variable, columns = box keys, values in degC (temps) or mm/day (pr).
+
+--models all (CHG-0718): every model with tasmax, tasmin and pr for both periods (23; IITM-ESM has
+no tasmax/tasmin). Existing parquets and boxes.csv are never replaced, so the 5 original models
+and the box lattice are reused as they are.
 """
+import argparse
 import time
 from pathlib import Path
 from concurrent.futures import ProcessPoolExecutor
@@ -18,6 +23,13 @@ OUT = Path(".scratch/qdm_applicability/series_temp_national"); OUT.mkdir(parents
 MODELS = ["ACCESS-CM2", "EC-Earth3", "GFDL-ESM4", "MIROC6", "MPI-ESM1-2-LR"]
 PERIODS = {"historical": range(1990, 2011), "ssp245": range(2040, 2061)}
 VARS = ["tasmax", "tasmin", "pr"]
+
+
+def all_models():
+    """Models with every year of tasmax, tasmin and pr in both periods."""
+    return sorted(p.name for p in (ROOT / "historical" / "tasmax").iterdir()
+                  if p.is_dir() and all((ROOT / e / v / p.name / f"{y}.nc").exists()
+                                        for e, ys in PERIODS.items() for v in VARS for y in ys))
 
 
 def boxes():
@@ -55,11 +67,21 @@ def one(job):
 
 
 if __name__ == "__main__":
-    pts = boxes()
-    pd.DataFrame(pts, columns=["lat", "lon"]).to_csv(OUT / "boxes.csv", index=False)
-    print("boxes:", len(pts), flush=True)
-    jobs = [(m, e, v, pts) for m in MODELS for e in PERIODS for v in VARS]
-    with ProcessPoolExecutor(6) as ex:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--models", choices=["five", "all"], default="five")
+    ap.add_argument("--workers", type=int, default=6)
+    a = ap.parse_args()
+    models = all_models() if a.models == "all" else MODELS
+    if (OUT / "boxes.csv").exists():
+        pts = [tuple(x) for x in pd.read_csv(OUT / "boxes.csv").itertuples(index=False)]
+    else:
+        pts = boxes()
+        pd.DataFrame(pts, columns=["lat", "lon"]).to_csv(OUT / "boxes.csv", index=False)
+    print("boxes:", len(pts), "models:", len(models), flush=True)
+    jobs = [(m, e, v, pts) for m in models for e in PERIODS for v in VARS
+            if not (OUT / f"{m}_{e}_{v}.parquet").exists()]
+    print("files to extract:", len(jobs), flush=True)
+    with ProcessPoolExecutor(a.workers) as ex:
         for r in ex.map(one, jobs):
             print(r, flush=True)
     print("ALL DONE", flush=True)
