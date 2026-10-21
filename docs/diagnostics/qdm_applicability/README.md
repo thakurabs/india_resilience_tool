@@ -527,7 +527,7 @@ Same 70 stations and holdout with every model that has tas and hurs (22; BCC-CSM
 6. **Cold-night metrics:** `tnle10_cold_nights` and `tnle10_consecutive_cold_nights` are MATERIAL only at Bikaner/Lucknow (ERA5) and in the Himalaya (IMD). Decide whether they belong on the QDM list.
 7. **Western Rajasthan wet-bulb (§7):** done (§7.1–7.2). ERA5 humidity agrees with stations; Jaisalmer's station is more humid than ERA5.
 8. **Map disclosure:** a corrected wet-bulb map reorders districts (about 40 % change quintile) and shrinks the projected rise in `twb_days_ge_28`. Both are methodology changes and need to be called out if adopted. `composite_heat_stress` weights these metrics and would shift with them.
-9. **Rollout decisions recorded 2026-10-19:** ship QDM-corrected wet-bulb metrics and all 22 tasmax/tasmin metrics (IMD reference fitted at 1° and applied to each box's 16 cells, an untested step); leave cells at latitude ≥ 30° and elevation ≥ 500 m uncorrected; drop CMCC-CM2-SR5 and TaiESM1 from temperature-based metrics; disclose in Read the Docs that threshold counts are conservative. The production design, release and rollback are not yet written.
+9. **Rollout decisions recorded 2026-10-19:** ship QDM-corrected wet-bulb metrics and all 22 tasmax/tasmin metrics (IMD reference fitted at 1° and applied to each box's 16 cells, an untested step); leave cells at latitude ≥ 30° and elevation ≥ 500 m uncorrected; drop CMCC-CM2-SR5 and TaiESM1 from temperature-based metrics; disclose in Read the Docs that threshold counts are conservative. The production design, release and rollback are specified in [ROLLOUT_CONTRACTS.md](ROLLOUT_CONTRACTS.md) (CHG-0720, revision 6, frozen 2026-10-21); implementation has not started.
 
 ## 10. Reproduction
 
