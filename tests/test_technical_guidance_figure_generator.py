@@ -77,6 +77,15 @@ def test_grid_first_series_legends_do_not_overlap() -> None:
     assert abs(float(labels["City cell"].attrib["x"]) - float(labels["Valley cell"].attrib["x"])) >= 100
 
 
+def test_area_weight_table_clears_wrapped_explanation() -> None:
+    """Larger labels must not push the explanation underneath the worked table."""
+    root = ET.fromstring(_load_generator().figure_10())
+    explanation = next(node for node in root.iter() if node.attrib.get("class") == "flow-box")
+    header = next(node for node in _visible_text_nodes(root) if "".join(node.itertext()) == "cell")
+    explanation_bottom = float(explanation.attrib["y"]) + float(explanation.attrib["height"])
+    assert float(header.attrib["y"]) - 20 >= explanation_bottom + 12
+
+
 def test_generated_svgs_keep_accessible_metadata_without_visible_chrome() -> None:
     generator = _load_generator()
 

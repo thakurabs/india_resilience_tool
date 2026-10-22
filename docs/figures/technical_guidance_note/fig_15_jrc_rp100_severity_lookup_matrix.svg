@@ -5,9 +5,9 @@
 text { font-family: Arial, Helvetica, sans-serif; fill: #1f2933; }
 .title { font-size: 26px; font-weight: 700; }
 .subtitle { font-size: 15px; fill: #52606d; }
-.label { font-size: 15px; font-weight: 700; }
-.small { font-size: 12px; fill: #52606d; }
-.tiny { font-size: 10.5px; fill: #52606d; }
+.label { font-size: 18px; font-weight: 700; }
+.small { font-size: 16px; fill: #52606d; }
+.tiny { font-size: 14px; fill: #52606d; }
 .note { font-size: 12px; fill: #3e4c59; font-style: italic; }
 .axis { stroke: #52606d; stroke-width: 1.2; }
 .gridline { stroke: #d9e2ec; stroke-width: 1; }

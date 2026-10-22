@@ -23,7 +23,7 @@ Climate adaptation in India is planned and financed at the subnational level —
 
 The demand for better climate-risk data is also visible among practitioners. In a 2022–23 Reserve Bank of India survey, roughly 95 per cent of responding financial institutions reported lacking adequate data to assess climate risk, and respondents specifically called for a national database of climate scenarios at a disaggregated geographic level to assess physical hazards (RBI 2023). The India Resilience Tool (IRT) addresses the part of that gap concerned with spatial resolution and hazard specificity: it turns downscaled CMIP6 projections into district- and block-level, multi-hazard climate metrics that planners can read at the administrative unit they govern.
 
-[FIGURE: fig_02_hazard_exposure_vulnerability_scope.svg | IRT supplies the climate hazard-pressure layer within the broader hazard, exposure, and vulnerability framing used for full risk assessment.]
+[FIGURE: fig_02_hazard_exposure_vulnerability_scope.svg | IRT supplies hazard indicators. Estimating impacts or losses also requires exposure and vulnerability information; this figure is a conceptual framing, not a numerical risk formula.]
 
 India spans a subcontinent of climatic regimes — the arid northwest, the monsoon core, the Himalayan north, the peninsular plateau, and long eastern and western coastlines. A single national figure cannot tell a district what it needs to know: one place may be facing rising heat stress, another more intense rainfall, and another longer dry spells. The practical problem for planners is therefore not only whether India is becoming more climate-stressed, but where each hazard is intensifying and which administrative units should be prioritised for further assessment. IRT is designed around that need: it translates climate-projection data into district- and block-level hazard metrics that preserve local contrast while remaining simple enough to compare, rank, and use in planning.
 
@@ -101,7 +101,7 @@ Historical and projection files are contiguous across models: each model contrib
 
 IRT aggregates individual-year climate indices into the following multi-year windows:
 
-[FIGURE: fig_05_temporal_coverage_analysis_windows.svg | Raw historical and SSP files are reduced into the 1990–2010 baseline plus three inclusive future analysis windows.]
+[FIGURE: fig_05_temporal_coverage_analysis_windows.svg | Historical and SSP climate runs support the 1990–2010 baseline and three inclusive 21-year future windows. Adjacent windows share endpoint years. The static riverine flood input sits outside this timeline and has no SSP pathway or averaging window.]
 
 | Label | Period | Role |
 |-------|--------|------|
@@ -190,7 +190,7 @@ BCSD corrects important marginal distribution biases and adds observed historica
 
 The NEX-GDDP-CMIP6 product is provided at **0.25° × 0.25°** horizontal resolution, corresponding to roughly **25-28 km over India** depending on latitude and direction: 0.25° latitude is about 27.8 km, while 0.25° longitude narrows from about 27.6 km near 6°N to about 21.9 km near 38°N. IRT clips the global product to the India domain — **68.0°E–98.0°E, 6.0°N–38.0°N** — yielding **120 longitude × 128 latitude cells**. Cell centres span **68.125°E–97.875°E and 6.125°N–37.875°N**; the domain bounds above describe the download box and outer cell edges, not the centres.
 
-[FIGURE: fig_08_district_block_resolution_zoom.svg | At district scale, several climate-grid cells contribute to the area-weighted mean; at block scale, multiple small blocks can fall within the same 0.25° cell and inherit the same underlying climate value.]
+[FIGURE: fig_08_district_block_resolution_zoom.svg | Illustrative hot-day counts (TX ≥ 30°C), in days per year. Districts combine cell values using area weights; small blocks inside the same 0.25° cell inherit the same count. The values 62 and 48 are illustrative annual counts.]
 
 **Resolution implications at district vs block level**
 

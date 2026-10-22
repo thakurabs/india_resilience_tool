@@ -1,13 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="637.22" viewBox="0 95.68 1200 637.22" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="640.66" viewBox="0 92.24 1200 640.66" role="img" aria-labelledby="title desc">
 <title id="title">FIG-11. Temporal aggregation and ensemble chain</title>
 <desc id="desc">Annual cell indices, metric-specific spatial and temporal reductions, then ensemble summaries.</desc>
 <style>
 text { font-family: Arial, Helvetica, sans-serif; fill: #1f2933; }
 .title { font-size: 26px; font-weight: 700; }
 .subtitle { font-size: 15px; fill: #52606d; }
-.label { font-size: 15px; font-weight: 700; }
-.small { font-size: 12px; fill: #52606d; }
-.tiny { font-size: 10.5px; fill: #52606d; }
+.label { font-size: 18px; font-weight: 700; }
+.small { font-size: 16px; fill: #52606d; }
+.tiny { font-size: 14px; fill: #52606d; }
 .note { font-size: 12px; fill: #3e4c59; font-style: italic; }
 .axis { stroke: #52606d; stroke-width: 1.2; }
 .gridline { stroke: #d9e2ec; stroke-width: 1; }
@@ -18,22 +18,24 @@ text { font-family: Arial, Helvetica, sans-serif; fill: #1f2933; }
 <path d="M 1 1 L 11 6 L 1 11 z" fill="#52606d"/>
 </marker>
 </defs>
-<rect x="0" y="95.68" width="1200" height="637.22" fill="white" data-bg="canvas"/>
+<rect x="0" y="92.24" width="1200" height="640.66" fill="white" data-bg="canvas"/>
 <rect x="70" y="165" width="220" height="104" rx="6" fill="#dff0fb" stroke="#2f80b7" stroke-width="1.8" class="flow-box"/>
 <text x="180.0" y="200.5" class="label" text-anchor="middle" data-box="70,165,220,104">Daily model fields</text>
 <text x="180.0" y="223.5" class="small" text-anchor="middle" data-box="70,165,220,104">tasmax, pr, etc.</text>
 <text x="180.0" y="240.5" class="small" text-anchor="middle" data-box="70,165,220,104">one GCM member</text>
 <path class="arrow" d="M 292.0 217.0 L 350.0 217.0"/>
 <rect x="350" y="155" width="230" height="124" rx="6" fill="#d9f2ee" stroke="#2b8a7e" stroke-width="1.8" class="flow-box"/>
-<text x="465.0" y="200.5" class="label" text-anchor="middle" data-box="350,155,230,124">Daily → annual index</text>
-<text x="465.0" y="223.5" class="small" text-anchor="middle" data-box="350,155,230,124">hot days, Rx1day,</text>
-<text x="465.0" y="240.5" class="small" text-anchor="middle" data-box="350,155,230,124">SPI spell counts</text>
+<text x="465.0" y="192.0" class="label" text-anchor="middle" data-box="350,155,230,124">Daily → annual</text>
+<text x="465.0" y="209.0" class="label" text-anchor="middle" data-box="350,155,230,124">index</text>
+<text x="465.0" y="232.0" class="small" text-anchor="middle" data-box="350,155,230,124">hot days, Rx1day,</text>
+<text x="465.0" y="249.0" class="small" text-anchor="middle" data-box="350,155,230,124">SPI spell counts</text>
 <path class="arrow" d="M 582.0 217.0 L 640.0 217.0"/>
 <rect x="640" y="155" width="230" height="124" rx="6" fill="#fff8e6" stroke="#c77700" stroke-width="1.8" class="flow-box"/>
-<text x="755.0" y="192.0" class="label" text-anchor="middle" data-box="640,155,230,124">Period + spatial</text>
-<text x="755.0" y="209.0" class="label" text-anchor="middle" data-box="640,155,230,124">reduction</text>
-<text x="755.0" y="232.0" class="small" text-anchor="middle" data-box="640,155,230,124">Mean or maximum, per metric</text>
-<text x="755.0" y="249.0" class="small" text-anchor="middle" data-box="640,155,230,124">Polygon area-weighting</text>
+<text x="755.0" y="183.5" class="label" text-anchor="middle" data-box="640,155,230,124">Period + spatial</text>
+<text x="755.0" y="200.5" class="label" text-anchor="middle" data-box="640,155,230,124">reduction</text>
+<text x="755.0" y="223.5" class="small" text-anchor="middle" data-box="640,155,230,124">Mean or maximum, per</text>
+<text x="755.0" y="240.5" class="small" text-anchor="middle" data-box="640,155,230,124">metric</text>
+<text x="755.0" y="257.5" class="small" text-anchor="middle" data-box="640,155,230,124">Polygon area-weighting</text>
 <path class="arrow" d="M 872.0 217.0 L 930.0 217.0"/>
 <rect x="930" y="155" width="210" height="124" rx="6" fill="#fde2e7" stroke="#b8324f" stroke-width="1.8" class="flow-box"/>
 <text x="1035.0" y="192.0" class="label" text-anchor="middle" data-box="930,155,210,124">Per-model period</text>

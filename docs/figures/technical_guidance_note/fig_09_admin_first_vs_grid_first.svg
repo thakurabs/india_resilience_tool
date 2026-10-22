@@ -1,13 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="479.8" viewBox="0 123.1 1200 479.8" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="482.38" viewBox="0 120.52 1200 482.38" role="img" aria-labelledby="title desc">
 <title id="title">FIG-09. Admin-first vs grid-first</title>
 <desc id="desc">Worked example of nonlinear threshold bias.</desc>
 <style>
 text { font-family: Arial, Helvetica, sans-serif; fill: #1f2933; }
 .title { font-size: 26px; font-weight: 700; }
 .subtitle { font-size: 15px; fill: #52606d; }
-.label { font-size: 15px; font-weight: 700; }
-.small { font-size: 12px; fill: #52606d; }
-.tiny { font-size: 10.5px; fill: #52606d; }
+.label { font-size: 18px; font-weight: 700; }
+.small { font-size: 16px; fill: #52606d; }
+.tiny { font-size: 14px; fill: #52606d; }
 .note { font-size: 12px; fill: #3e4c59; font-style: italic; }
 .axis { stroke: #52606d; stroke-width: 1.2; }
 .gridline { stroke: #d9e2ec; stroke-width: 1; }
@@ -18,7 +18,7 @@ text { font-family: Arial, Helvetica, sans-serif; fill: #1f2933; }
 <path d="M 1 1 L 11 6 L 1 11 z" fill="#52606d"/>
 </marker>
 </defs>
-<rect x="0" y="123.1" width="1200" height="479.8" fill="white" data-bg="canvas"/>
+<rect x="0" y="120.52" width="1200" height="482.38" fill="white" data-bg="canvas"/>
 <rect x="90" y="170" width="395" height="265" rx="6" fill="#f8fafc" stroke="#d9e2ec"/>
 <text x="287.5" y="152.0" class="label" text-anchor="middle">Admin-first</text>
 <line x1="148" y1="393" x2="457" y2="393" stroke="#52606d" stroke-width="1.3"/>

@@ -65,9 +65,9 @@ class Svg:
             "text { font-family: Arial, Helvetica, sans-serif; fill: #1f2933; }",
             ".title { font-size: 26px; font-weight: 700; }",
             ".subtitle { font-size: 15px; fill: #52606d; }",
-            ".label { font-size: 15px; font-weight: 700; }",
-            ".small { font-size: 12px; fill: #52606d; }",
-            ".tiny { font-size: 10.5px; fill: #52606d; }",
+            ".label { font-size: 18px; font-weight: 700; }",
+            ".small { font-size: 16px; fill: #52606d; }",
+            ".tiny { font-size: 14px; fill: #52606d; }",
             ".note { font-size: 12px; fill: #3e4c59; font-style: italic; }",
             ".axis { stroke: #52606d; stroke-width: 1.2; }",
             ".gridline { stroke: #d9e2ec; stroke-width: 1; }",
@@ -85,7 +85,7 @@ class Svg:
         return "\n".join(lines) + "\n"
 
 
-FONT_PX = {"title": 26.0, "subtitle": 15.0, "label": 15.0, "small": 12.0, "tiny": 10.5, "note": 12.0}
+FONT_PX = {"title": 26.0, "subtitle": 15.0, "label": 18.0, "small": 16.0, "tiny": 14.0, "note": 12.0}
 
 
 @dataclass(frozen=True)
@@ -625,6 +625,7 @@ def figure_01() -> str:
 
 
 def figure_02() -> str:
+    """Distinguish the hazard indicators in this note from full risk assessment."""
     body = [
         '<defs><pattern id="scope-hatch" patternUnits="userSpaceOnUse" width="8" height="8" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="8" stroke="#8b95a1" stroke-width="1.2" opacity="0.45"/></pattern></defs>',
     ]
@@ -642,7 +643,7 @@ def figure_02() -> str:
         (
             70,
             "Hazard",
-            "IRT output: climate hazard-pressure",
+            "Climate hazard indicators",
             ["heat", "drought", "extreme rainfall", "riverine flood"],
             COLORS["light_rose"],
             COLORS["output"],
@@ -650,7 +651,7 @@ def figure_02() -> str:
         (
             445,
             "Exposure",
-            "Out of scope: people, assets, systems exposed",
+            "People, assets and systems exposed",
             ["population", "assets", "crops", "facilities"],
             "#f4f6f8",
             COLORS["grey"],
@@ -658,7 +659,7 @@ def figure_02() -> str:
         (
             820,
             "Vulnerability",
-            "Out of scope: sensitivity and adaptive capacity",
+            "Sensitivity and adaptive capacity",
             ["income", "age", "infrastructure condition", "coping capacity"],
             "#f4f6f8",
             COLORS["grey"],
@@ -669,7 +670,7 @@ def figure_02() -> str:
         if title != "Hazard":
             body.append(f'<rect x="{x}" y="190" width="310" height="130" rx="6" fill="url(#scope-hatch)" stroke="none"/>')
             body.append(rect(x + 135, 198, 166, 28, "white", stroke, stroke_width=1.0, radius=4))
-            body.append(text(x + 218, 217, "NOT PRODUCED BY IRT", "tiny", "middle"))
+            body.append(text(x + 218, 217, "OUTSIDE THIS NOTE", "tiny", "middle"))
         body.append(line(x + 155, 320, x + 155, 342, stroke, 1.0, "3 4"))
         body.append(rect(x, 342, 310, 208, "white", stroke, stroke_width=1.0, radius=5))
         body.append(text(x + 155, 370, "Examples", "label", "middle"))
@@ -679,6 +680,7 @@ def figure_02() -> str:
             body.append(text(x + 86, py, example, "small"))
     body.append(line(380, 255, 445, 255, COLORS["grey"], 2.0, "6 5"))
     body.append(line(755, 255, 820, 255, COLORS["grey"], 2.0, "6 5"))
+    body.extend(box(70, 580, 1060, 80, COLORS["light_rose"], COLORS["output"], "Hazard indicators are one part of risk assessment", ["Exposure and vulnerability must also be assessed to estimate impacts or losses."]))
     return Svg().wrap(body, "FIG-02. Hazard, exposure, and vulnerability scope", "IRT hazard-pressure scope schematic.")
 
 
@@ -702,14 +704,15 @@ def cdf_points(x: float, y: float, w: float, h: float, shift: float) -> list[tup
 
 
 def figure_05() -> str:
+    """Separate dated climate windows from an undated static flood-hazard input."""
     body: list[str] = []
-    x0, x1 = 210, 1085
+    x0, x1 = 245, 1140
     start, end = 1950, 2100
 
     def xpos(year: int) -> float:
         return x0 + (year - start) / (end - start) * (x1 - x0)
 
-    axis_y = 620
+    axis_y = 550
     for year in [1950, 1990, 2020, 2040, 2060, 2080, 2100]:
         xx = xpos(year)
         body.append(line(xx, 132, xx, axis_y, COLORS["grid"], 0.7))
@@ -726,7 +729,6 @@ def figure_05() -> str:
         (150, "Raw climate runs"),
         (295, "Baseline"),
         (420, "Future windows"),
-        (535, "Static snapshot"),
     ]
     for y, label_value in rows:
         body.append(text(62, y + 30, label_value, "label"))
@@ -734,10 +736,10 @@ def figure_05() -> str:
 
     hist_y = 150
     body.append(rect(xpos(1950), hist_y, xpos(2014) - xpos(1950), 50, "#e7f2fb", COLORS["source"], stroke_width=1.5, radius=5))
-    body.append(text((xpos(1950) + xpos(2014)) / 2, hist_y + 31, "Historical raw span: 1950-2014", "small", "middle"))
+    body.append(text((xpos(1950) + xpos(2014)) / 2, hist_y + 31, "Historical: 1950-2014", "small", "middle"))
     ssp_y = 150
     body.append(rect(xpos(2015), ssp_y, xpos(2100) - xpos(2015), 50, "#e4f7f4", COLORS["process"], stroke_width=1.5, radius=5))
-    body.append(text((xpos(2015) + xpos(2100)) / 2, ssp_y + 24, "SSP2-4.5 and SSP5-8.5 raw span", "small", "middle"))
+    body.append(text((xpos(2015) + xpos(2100)) / 2, ssp_y + 24, "SSP2-4.5 / SSP5-8.5", "small", "middle"))
     body.append(text((xpos(2015) + xpos(2100)) / 2, ssp_y + 41, "2015-2100", "tiny", "middle"))
     split_x = (xpos(2014) + xpos(2015)) / 2
     body.append(line(split_x, hist_y - 8, split_x, hist_y + 58, COLORS["grey"], 1.0, "4 4"))
@@ -748,7 +750,7 @@ def figure_05() -> str:
     body.append(line(xpos(1990), base_y - 18, xpos(2010), base_y - 18, COLORS["hazard"], 1.4))
     body.append(line(xpos(1990), base_y - 18, xpos(1990), base_y, COLORS["hazard"], 1.4))
     body.append(line(xpos(2010), base_y - 18, xpos(2010), base_y, COLORS["hazard"], 1.4))
-    body.append(text((xpos(1990) + xpos(2010)) / 2, base_y - 28, "Baseline/reference", "small", "middle"))
+    body.append(text((xpos(1990) + xpos(2010)) / 2, base_y - 28, "Indicator baseline", "small", "middle"))
     body.append(text((xpos(1990) + xpos(2010)) / 2, base_y + 23, "1990-2010", "tiny", "middle"))
 
     windows = [(2020, 2040), (2040, 2060), (2060, 2080)]
@@ -759,15 +761,9 @@ def figure_05() -> str:
         body.append(text((xpos(a) + xpos(b)) / 2, win_y + 27, f"{a}-{b}", "tiny", "middle"))
         if i > 0:
             body.append(line(xpos(a), win_y - 10, xpos(a), win_y + 54, COLORS["process"], 0.9, "3 4"))
-    body.append(text((xpos(2020) + xpos(2080)) / 2, win_y + 68, "Inclusive 21-year means; endpoints are shared.", "small", "middle"))
+    body.append(text((xpos(2020) + xpos(2080)) / 2, win_y + 68, "21-year windows; endpoint years are shared.", "small", "middle"))
 
-    snap_x = xpos(2025)
-    snap_y = 555
-    body.append(line(snap_x, snap_y - 38, snap_x, snap_y + 30, COLORS["grey"], 1.8, "5 4"))
-    body.append(f'<circle cx="{snap_x}" cy="{snap_y - 38}" r="9" fill="{COLORS["grey"]}" stroke="{COLORS["ink"]}" stroke-width="1.0"/>')
-    body.append(text(snap_x + 24, snap_y - 34, "Current / Snapshot inputs", "small"))
-    body.append(text(snap_x + 24, snap_y - 14, "Riverine flood and static exposure layers", "tiny"))
-    body.append(text(snap_x + 24, snap_y + 6, "Not modeled as an SSP period", "tiny"))
+    body.extend(box(245, 620, 895, 92, "#f4f6f8", COLORS["grey"], "Separate static input: riverine flood hazard", ["Current / Snapshot is a display label, not a date on the climate axis.", "No SSP pathway and no multi-year averaging window."]))
     return Svg().wrap(body, "FIG-05. Temporal coverage and analysis windows", "Timeline of raw spans and analysis windows.")
 
 
@@ -800,6 +796,7 @@ def figure_06() -> str:
 
 
 def figure_08() -> str:
+    """Illustrate source-grid resolution using annual hot-day counts in days."""
     body: list[str] = []
     # District panel.
     body.append(f'<rect x="70" y="125" width="485" height="455" fill="{COLORS["panel"]}" stroke="{COLORS["grid"]}"/>')
@@ -820,7 +817,7 @@ def figure_08() -> str:
     for pts, fill in block_polys:
         body.append(f'<polygon points="{pts}" fill="{fill}" fill-opacity="0.65" stroke="#52606d" stroke-width="1.4"/>')
     body.append(f'<polygon points="{district}" fill="none" stroke="{COLORS["source"]}" stroke-width="3"/>')
-    body.append(text(168, 607, "District intersects many cells (typical: 4-20)", "small"))
+    body.append(text(312, 607, "District value: area-weighted cell counts", "small", "middle"))
     # Block zoom.
     body.append(f'<rect x="650" y="125" width="485" height="455" fill="{COLORS["panel"]}" stroke="{COLORS["grid"]}"/>')
     body.append(text(892, 108, "Block-scale zoom", "label", "middle"))
@@ -828,7 +825,7 @@ def figure_08() -> str:
         body.append(line(gx, 135, gx, 560, COLORS["grid"], 1.6))
     for gy in range(150, 560, 118):
         body.append(line(660, gy, 1125, gy, COLORS["grid"], 1.6))
-    # Section 8.2 case: several sub-cell blocks fall inside one 0.25 deg cell and
+    # Several sub-cell blocks fall inside one 0.25 deg cell and
     # take its single value; a block filling the next cell can carry a different value.
     body.append(
         '<rect x="788" y="268" width="118" height="118" fill="#fff7ed" '
@@ -852,10 +849,7 @@ def figure_08() -> str:
         'fill-opacity="0.85" stroke="#52606d" stroke-width="1.4"/>'
     )
     body.append(text(965, 332, "48", "label", "middle"))
-    body.append(text(660, 600, "Number in each block = its composite score (0-100).", "tiny"))
-    body.append(text(660, 620, "Three blocks inside one cell all take that cell's value (62); the", "small"))
-    body.append(text(660, 638, "adjacent cell can differ (48). Block scores cannot resolve", "small"))
-    body.append(text(660, 654, "contrast finer than the ~25 km cell.", "small"))
+    body.extend(multiline(660, 605, ["Illustrative hot days (TX ≥ 30°C), days/year", "Three blocks share one cell: 62 days each.", "The next cell has 48 days. Finer climate", "differences within a cell are not resolved."], "small", line_h=23))
     return Svg().wrap(body, "FIG-08. District/block resolution zoom", "Illustrative resolution contrast.")
 
 
@@ -978,7 +972,7 @@ def figure_10() -> str:
     )
 
     # 3) worked table derived from the SAME computation
-    tx, ty = 618, 336
+    tx, ty = 618, 422
     widths = [78, 74, 104, 96]
     x = tx
     for w, header in zip(widths, ["cell", "value", "area frac.", "contrib."]):

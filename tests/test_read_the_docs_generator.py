@@ -81,7 +81,7 @@ def test_generated_html_invariants() -> None:
     assert "[FIGURE:" not in html_doc
     assert "[FIGURES TO INSERT]" not in html_doc
     assert html_doc.count("<figure") == 12
-    assert "<figcaption" not in html_doc
+    assert html_doc.count("<figcaption>") == 12
     assert "http://" not in html_doc
     assert "https://" not in html_doc
     assert not builder.URL_RE.search(html_doc)
@@ -92,10 +92,14 @@ def test_generated_html_invariants() -> None:
 
     figures = re.findall(r'<figure class="doc-figure"[^>]*>.*?</figure>', html_doc, re.S)
     assert len(figures) == 12
-    for figure_html in figures:
+    for number, figure_html in enumerate(figures, start=1):
         img_match = re.search(r"<img\b[^>]*\balt=\"([^\"]*)\"", figure_html)
         assert img_match is not None
         assert html_lib.unescape(img_match.group(1)).strip()
+        caption_match = re.search(r"<figcaption><strong>Figure (\d+)\.</strong> (.*?)</figcaption>", figure_html, re.S)
+        assert caption_match is not None
+        assert int(caption_match.group(1)) == number
+        assert html_lib.unescape(caption_match.group(2)) == html_lib.unescape(img_match.group(1))
 
     assert len(_embedded_svg_roots(html_doc)) == 10
     for root in _embedded_svg_roots(html_doc):
@@ -109,6 +113,15 @@ def test_generated_html_invariants() -> None:
             assert banned not in visible_text
 
     assert ".doc-figure{margin:24px 0;padding:8px;" in html_doc
+
+
+@pytest.mark.parametrize("filename", ["fig_02_hazard_exposure_vulnerability_scope.svg", "FIG-V5_rx1day_adilabad.png"])
+def test_visible_figure_captions_escape_markup(filename: str) -> None:
+    """Captions must remain readable text for both SVG and raster figure paths."""
+    caption = 'Example <script>alert("x")</script> & threshold < 30'
+    figure = builder._figure_html(filename, caption, builder.resolve_figure_asset(filename), 3)
+    assert '<figcaption><strong>Figure 3.</strong> ' + html_lib.escape(caption) + '</figcaption>' in figure
+    assert '<script>' not in figure
 
 
 def test_svg_math_overlays_match_embedded_svg_metadata_counts() -> None:

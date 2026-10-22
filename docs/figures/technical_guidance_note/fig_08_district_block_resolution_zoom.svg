@@ -1,13 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="594.5" viewBox="0 79.1 1200 594.5" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="618.28" viewBox="0 76.52 1200 618.28" role="img" aria-labelledby="title desc">
 <title id="title">FIG-08. District/block resolution zoom</title>
 <desc id="desc">Illustrative resolution contrast.</desc>
 <style>
 text { font-family: Arial, Helvetica, sans-serif; fill: #1f2933; }
 .title { font-size: 26px; font-weight: 700; }
 .subtitle { font-size: 15px; fill: #52606d; }
-.label { font-size: 15px; font-weight: 700; }
-.small { font-size: 12px; fill: #52606d; }
-.tiny { font-size: 10.5px; fill: #52606d; }
+.label { font-size: 18px; font-weight: 700; }
+.small { font-size: 16px; fill: #52606d; }
+.tiny { font-size: 14px; fill: #52606d; }
 .note { font-size: 12px; fill: #3e4c59; font-style: italic; }
 .axis { stroke: #52606d; stroke-width: 1.2; }
 .gridline { stroke: #d9e2ec; stroke-width: 1; }
@@ -18,7 +18,7 @@ text { font-family: Arial, Helvetica, sans-serif; fill: #1f2933; }
 <path d="M 1 1 L 11 6 L 1 11 z" fill="#52606d"/>
 </marker>
 </defs>
-<rect x="0" y="79.1" width="1200" height="594.5" fill="white" data-bg="canvas"/>
+<rect x="0" y="76.52" width="1200" height="618.28" fill="white" data-bg="canvas"/>
 <rect x="70" y="125" width="485" height="455" fill="#f8fafc" stroke="#d9e2ec"/>
 <text x="312.0" y="108.0" class="label" text-anchor="middle">District-scale view</text>
 <line x1="90" y1="135" x2="90" y2="560" stroke="#d9e2ec" stroke-width="1"/>
@@ -41,7 +41,7 @@ text { font-family: Arial, Helvetica, sans-serif; fill: #1f2933; }
 <polygon points="170,318 250,295 352,372 302,470 196,462 118,375" fill="#e7f0ff" fill-opacity="0.65" stroke="#52606d" stroke-width="1.4"/>
 <polygon points="302,470 352,372 430,410 438,462 328,515 196,462" fill="#ecfdf5" fill-opacity="0.65" stroke="#52606d" stroke-width="1.4"/>
 <polygon points="135,182 215,145 335,160 453,226 503,335 452,482 310,535 182,492 103,378 94,262" fill="none" stroke="#2f80b7" stroke-width="3"/>
-<text x="168.0" y="607.0" class="small" text-anchor="start">District intersects many cells (typical: 4-20)</text>
+<text x="312.0" y="607.0" class="small" text-anchor="middle">District value: area-weighted cell counts</text>
 <rect x="650" y="125" width="485" height="455" fill="#f8fafc" stroke="#d9e2ec"/>
 <text x="892.0" y="108.0" class="label" text-anchor="middle">Block-scale zoom</text>
 <line x1="670" y1="135" x2="670" y2="560" stroke="#d9e2ec" stroke-width="1.6"/>
@@ -61,8 +61,8 @@ text { font-family: Arial, Helvetica, sans-serif; fill: #1f2933; }
 <text x="872.0" y="368.0" class="label" text-anchor="middle">62</text>
 <polygon points="906,268 1024,268 1024,386 906,386" fill="#9fc5e8" fill-opacity="0.85" stroke="#52606d" stroke-width="1.4"/>
 <text x="965.0" y="332.0" class="label" text-anchor="middle">48</text>
-<text x="660.0" y="600.0" class="tiny" text-anchor="start">Number in each block = its composite score (0-100).</text>
-<text x="660.0" y="620.0" class="small" text-anchor="start">Three blocks inside one cell all take that cell's value (62); the</text>
-<text x="660.0" y="638.0" class="small" text-anchor="start">adjacent cell can differ (48). Block scores cannot resolve</text>
-<text x="660.0" y="654.0" class="small" text-anchor="start">contrast finer than the ~25 km cell.</text>
+<text x="660.0" y="605.0" class="small" text-anchor="start">Illustrative hot days (TX ≥ 30°C), days/year</text>
+<text x="660.0" y="628.0" class="small" text-anchor="start">Three blocks share one cell: 62 days each.</text>
+<text x="660.0" y="651.0" class="small" text-anchor="start">The next cell has 48 days. Finer climate</text>
+<text x="660.0" y="674.0" class="small" text-anchor="start">differences within a cell are not resolved.</text>
 </svg>

@@ -434,7 +434,7 @@ def _plain_figure_html(filename: str, caption: str, asset: FigureAsset) -> str:
         f'<figure class="doc-figure" id="figure-{html.escape(_slugify(filename))}">'
         f'<button type="button" class="figure-zoom" aria-label="Zoom figure">'
         f'<img src="{src}" alt="{html.escape(caption)}" loading="lazy"></button>'
-        "</figure>"
+        f"<figcaption>{html.escape(caption)}</figcaption></figure>"
     )
 
 
@@ -462,14 +462,22 @@ def _svg_math_figure_html(filename: str, caption: str, asset: FigureAsset) -> st
         f'<img src="{src}" alt="{html.escape(caption)}" loading="lazy">'
         f'<span class="figure-math-layer" data-viewbox-width="{view_width:.6g}">{overlay_html}</span>'
         '</span></button>'
-        "</figure>"
+        f"<figcaption>{html.escape(caption)}</figcaption></figure>"
     )
 
 
-def _figure_html(filename: str, caption: str, asset: FigureAsset) -> str:
-    if asset.mime_type == "image/svg+xml":
-        return _svg_math_figure_html(filename, caption, asset)
-    return _plain_figure_html(filename, caption, asset)
+def _figure_html(filename: str, caption: str, asset: FigureAsset, number: int) -> str:
+    """Render an enlargable figure with an escaped, visibly numbered caption."""
+    figure_html = (
+        _svg_math_figure_html(filename, caption, asset)
+        if asset.mime_type == "image/svg+xml"
+        else _plain_figure_html(filename, caption, asset)
+    )
+    return figure_html.replace(
+        "<figcaption>",
+        f'<figcaption><strong>Figure {number}.</strong> ',
+        1,
+    )
 
 
 def _wrap_sections(blocks: list[str]) -> str:
@@ -519,6 +527,7 @@ def render_markdown(markdown: str, figure_assets: dict[str, FigureAsset]) -> tup
     list_items: list[str] = []
     blockquote: list[str] = []
     in_references = False
+    figure_number = 0
     i = 0
 
     def flush_paragraph() -> None:
@@ -587,7 +596,8 @@ def render_markdown(markdown: str, figure_assets: dict[str, FigureAsset]) -> tup
             flush_blockquote()
             filename = fig.group(1).strip()
             caption = fig.group(2).strip()
-            rendered.append(_figure_html(filename, caption, figure_assets[filename]))
+            figure_number += 1
+            rendered.append(_figure_html(filename, caption, figure_assets[filename], figure_number))
             i += 1
             continue
         if line.lstrip().startswith(">"):
@@ -885,6 +895,12 @@ APP_CSS = APP_CSS.replace(
     ".lightbox.open{display:flex}.lightbox-media{position:relative;display:inline-block;width:auto;line-height:0;max-width:96vw;max-height:90vh}"
     ".lightbox-media img{display:block;width:auto;max-width:96vw;max-height:90vh;object-fit:contain;background:#fff;border-radius:8px}",
 )
+
+APP_CSS += """
+.doc-figure figcaption{margin:12px 6px 4px;font-size:1rem;line-height:1.55;color:var(--text);overflow-wrap:anywhere}
+.doc-figure figcaption strong{color:var(--accent)}
+@media(max-width:760px){.lightbox{overflow:auto;align-items:flex-start;justify-content:flex-start;padding:64px 12px 16px}.lightbox-media{max-width:none;max-height:none;flex-shrink:0}.lightbox-media img{max-width:none;max-height:none;min-width:900px}.lightbox-close{position:fixed}}
+"""
 
 APP_JS = r"""
 (function() {

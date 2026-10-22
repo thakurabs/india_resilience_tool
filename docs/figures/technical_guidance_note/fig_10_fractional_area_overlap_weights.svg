@@ -1,13 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="498.95" viewBox="0 123.45 1200 498.95" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="584.95" viewBox="0 123.45 1200 584.95" role="img" aria-labelledby="title desc">
 <title id="title">FIG-10. Fractional-area overlap weights</title>
 <desc id="desc">Schematic of polygon-cell area weights.</desc>
 <style>
 text { font-family: Arial, Helvetica, sans-serif; fill: #1f2933; }
 .title { font-size: 26px; font-weight: 700; }
 .subtitle { font-size: 15px; fill: #52606d; }
-.label { font-size: 15px; font-weight: 700; }
-.small { font-size: 12px; fill: #52606d; }
-.tiny { font-size: 10.5px; fill: #52606d; }
+.label { font-size: 18px; font-weight: 700; }
+.small { font-size: 16px; fill: #52606d; }
+.tiny { font-size: 14px; fill: #52606d; }
 .note { font-size: 12px; fill: #3e4c59; font-style: italic; }
 .axis { stroke: #52606d; stroke-width: 1.2; }
 .gridline { stroke: #d9e2ec; stroke-width: 1; }
@@ -18,7 +18,7 @@ text { font-family: Arial, Helvetica, sans-serif; fill: #1f2933; }
 <path d="M 1 1 L 11 6 L 1 11 z" fill="#52606d"/>
 </marker>
 </defs>
-<rect x="0" y="123.45" width="1200" height="498.95" fill="white" data-bg="canvas"/>
+<rect x="0" y="123.45" width="1200" height="584.95" fill="white" data-bg="canvas"/>
 <rect x="88" y="140" width="96" height="96" rx="0" fill="#edf7fb" stroke="#d9e2ec" stroke-width="1.1"/>
 <text x="174.0" y="160.0" class="tiny" text-anchor="end">v1=22</text>
 <rect x="184" y="140" width="96" height="96" rx="0" fill="#d7eef7" stroke="#d9e2ec" stroke-width="1.1"/>
@@ -61,83 +61,86 @@ text { font-family: Arial, Helvetica, sans-serif; fill: #1f2933; }
 <text x="300.0" y="470.0" class="small" text-anchor="middle">Grid lines cut the district into one sliver per cell it covers.</text>
 <g class="math-label" data-math-tex="\mathrm{Sliver\ area}=a_{ij};\ \mathrm{number\ in\ sliver}=a_{ij}\ \mathrm{as\ a\ fraction\ of\ the\ cell.}" data-math-x="300" data-math-y="491" data-math-anchor="middle" data-math-size="14" data-math-display="0"><text x="300.0" y="491.0" class="tiny" text-anchor="middle">Sliver area = a_ij; number in sliver = a_ij as a fraction of the cell.</text></g>
 <text x="705.0" y="156.0" class="label" text-anchor="middle">Weighted average</text>
-<g class="math-label" data-math-tex="\bar{v}_i = \frac{\sum_j a_{ij}v_j}{\sum_j a_{ij}}" data-math-x="705" data-math-y="194" data-math-anchor="middle" data-math-size="15" data-math-display="1"><text x="705.0" y="194.0" class="label" text-anchor="middle">vbar_i = sum_j a_ij v_j / sum_j a_ij</text></g>
+<g class="math-label" data-math-tex="\bar{v}_i = \frac{\sum_j a_{ij}v_j}{\sum_j a_{ij}}" data-math-x="705" data-math-y="194" data-math-anchor="middle" data-math-size="18" data-math-display="1"><text x="705.0" y="194.0" class="label" text-anchor="middle">vbar_i = sum_j a_ij v_j / sum_j a_ij</text></g>
 <path class="arrow" d="M 492.0 300.0 L 590.0 210.0"/>
-<rect x="600" y="232" width="410" height="96" rx="5" fill="#fff8e6" stroke="#c77700" stroke-width="1.8" class="flow-box"/>
-<text x="805.0" y="255.0" class="label" text-anchor="middle" data-box="600,232,410,96">Equal-sized schematic cells</text>
-<text x="805.0" y="278.0" class="small" text-anchor="middle" data-box="600,232,410,96">Here, fractions are proportional to intersection area.</text>
-<text x="805.0" y="295.0" class="small" text-anchor="middle" data-box="600,232,410,96">Actual weights use intersection areas in square metres.</text>
-<text x="805.0" y="312.0" class="small" text-anchor="middle" data-box="600,232,410,96">Reprojection preserves unequal climate-cell areas.</text>
-<rect x="618" y="336" width="78" height="30" rx="0" fill="#f4f6f8" stroke="#8b95a1" stroke-width="1.0"/>
-<text x="657.0" y="356.0" class="tiny" text-anchor="middle">cell</text>
-<rect x="696" y="336" width="74" height="30" rx="0" fill="#f4f6f8" stroke="#8b95a1" stroke-width="1.0"/>
-<text x="733.0" y="356.0" class="tiny" text-anchor="middle">value</text>
-<rect x="770" y="336" width="104" height="30" rx="0" fill="#f4f6f8" stroke="#8b95a1" stroke-width="1.0"/>
-<text x="822.0" y="356.0" class="tiny" text-anchor="middle">area frac.</text>
-<rect x="874" y="336" width="96" height="30" rx="0" fill="#f4f6f8" stroke="#8b95a1" stroke-width="1.0"/>
-<text x="922.0" y="356.0" class="tiny" text-anchor="middle">contrib.</text>
-<rect x="618" y="366" width="78" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="657.0" y="386.0" class="tiny" text-anchor="middle">j2</text>
-<rect x="696" y="366" width="74" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="733.0" y="386.0" class="tiny" text-anchor="middle">35</text>
-<rect x="770" y="366" width="104" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="822.0" y="386.0" class="tiny" text-anchor="middle">0.68</text>
-<rect x="874" y="366" width="96" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="922.0" y="386.0" class="tiny" text-anchor="middle">23.8</text>
-<rect x="618" y="396" width="78" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="657.0" y="416.0" class="tiny" text-anchor="middle">j3</text>
-<rect x="696" y="396" width="74" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="733.0" y="416.0" class="tiny" text-anchor="middle">48</text>
-<rect x="770" y="396" width="104" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="822.0" y="416.0" class="tiny" text-anchor="middle">0.73</text>
-<rect x="874" y="396" width="96" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="922.0" y="416.0" class="tiny" text-anchor="middle">34.9</text>
-<rect x="618" y="426" width="78" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="657.0" y="446.0" class="tiny" text-anchor="middle">j6</text>
-<rect x="696" y="426" width="74" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="733.0" y="446.0" class="tiny" text-anchor="middle">64</text>
-<rect x="770" y="426" width="104" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="822.0" y="446.0" class="tiny" text-anchor="middle">1.00</text>
-<rect x="874" y="426" width="96" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="922.0" y="446.0" class="tiny" text-anchor="middle">64.0</text>
-<rect x="618" y="456" width="78" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="657.0" y="476.0" class="tiny" text-anchor="middle">j7</text>
-<rect x="696" y="456" width="74" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="733.0" y="476.0" class="tiny" text-anchor="middle">46</text>
-<rect x="770" y="456" width="104" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="822.0" y="476.0" class="tiny" text-anchor="middle">1.00</text>
-<rect x="874" y="456" width="96" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="922.0" y="476.0" class="tiny" text-anchor="middle">46.0</text>
-<rect x="618" y="486" width="78" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="657.0" y="506.0" class="tiny" text-anchor="middle">j8</text>
-<rect x="696" y="486" width="74" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="733.0" y="506.0" class="tiny" text-anchor="middle">70</text>
-<rect x="770" y="486" width="104" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="822.0" y="506.0" class="tiny" text-anchor="middle">0.28</text>
-<rect x="874" y="486" width="96" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="922.0" y="506.0" class="tiny" text-anchor="middle">19.7</text>
-<rect x="618" y="516" width="78" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="657.0" y="536.0" class="tiny" text-anchor="middle">j10</text>
-<rect x="696" y="516" width="74" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="733.0" y="536.0" class="tiny" text-anchor="middle">39</text>
-<rect x="770" y="516" width="104" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="822.0" y="536.0" class="tiny" text-anchor="middle">0.59</text>
-<rect x="874" y="516" width="96" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="922.0" y="536.0" class="tiny" text-anchor="middle">22.9</text>
-<rect x="618" y="546" width="78" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="657.0" y="566.0" class="tiny" text-anchor="middle">j11</text>
-<rect x="696" y="546" width="74" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="733.0" y="566.0" class="tiny" text-anchor="middle">52</text>
-<rect x="770" y="546" width="104" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="822.0" y="566.0" class="tiny" text-anchor="middle">0.72</text>
-<rect x="874" y="546" width="96" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="922.0" y="566.0" class="tiny" text-anchor="middle">37.4</text>
-<rect x="618" y="576" width="78" height="30" rx="0" fill="#f8fafc" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="657.0" y="596.0" class="tiny" text-anchor="middle">v̄_i</text>
-<rect x="696" y="576" width="74" height="30" rx="0" fill="#f8fafc" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="733.0" y="596.0" class="tiny" text-anchor="middle"></text>
-<rect x="770" y="576" width="104" height="30" rx="0" fill="#f8fafc" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="822.0" y="596.0" class="tiny" text-anchor="middle">5.00</text>
-<rect x="874" y="576" width="96" height="30" rx="0" fill="#f8fafc" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="922.0" y="596.0" class="tiny" text-anchor="middle">49.8</text>
+<rect x="600" y="232" width="410" height="147" rx="5" fill="#fff8e6" stroke="#c77700" stroke-width="1.8" class="flow-box"/>
+<text x="805.0" y="255.0" class="label" text-anchor="middle" data-box="600,232,410,147">Equal-sized schematic cells</text>
+<text x="805.0" y="278.0" class="small" text-anchor="middle" data-box="600,232,410,147">Here, fractions are proportional to</text>
+<text x="805.0" y="295.0" class="small" text-anchor="middle" data-box="600,232,410,147">intersection area.</text>
+<text x="805.0" y="312.0" class="small" text-anchor="middle" data-box="600,232,410,147">Actual weights use intersection areas in</text>
+<text x="805.0" y="329.0" class="small" text-anchor="middle" data-box="600,232,410,147">square metres.</text>
+<text x="805.0" y="346.0" class="small" text-anchor="middle" data-box="600,232,410,147">Reprojection preserves unequal climate-cell</text>
+<text x="805.0" y="363.0" class="small" text-anchor="middle" data-box="600,232,410,147">areas.</text>
+<rect x="618" y="422" width="78" height="30" rx="0" fill="#f4f6f8" stroke="#8b95a1" stroke-width="1.0"/>
+<text x="657.0" y="442.0" class="tiny" text-anchor="middle">cell</text>
+<rect x="696" y="422" width="74" height="30" rx="0" fill="#f4f6f8" stroke="#8b95a1" stroke-width="1.0"/>
+<text x="733.0" y="442.0" class="tiny" text-anchor="middle">value</text>
+<rect x="770" y="422" width="104" height="30" rx="0" fill="#f4f6f8" stroke="#8b95a1" stroke-width="1.0"/>
+<text x="822.0" y="442.0" class="tiny" text-anchor="middle">area frac.</text>
+<rect x="874" y="422" width="96" height="30" rx="0" fill="#f4f6f8" stroke="#8b95a1" stroke-width="1.0"/>
+<text x="922.0" y="442.0" class="tiny" text-anchor="middle">contrib.</text>
+<rect x="618" y="452" width="78" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="657.0" y="472.0" class="tiny" text-anchor="middle">j2</text>
+<rect x="696" y="452" width="74" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="733.0" y="472.0" class="tiny" text-anchor="middle">35</text>
+<rect x="770" y="452" width="104" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="822.0" y="472.0" class="tiny" text-anchor="middle">0.68</text>
+<rect x="874" y="452" width="96" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="922.0" y="472.0" class="tiny" text-anchor="middle">23.8</text>
+<rect x="618" y="482" width="78" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="657.0" y="502.0" class="tiny" text-anchor="middle">j3</text>
+<rect x="696" y="482" width="74" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="733.0" y="502.0" class="tiny" text-anchor="middle">48</text>
+<rect x="770" y="482" width="104" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="822.0" y="502.0" class="tiny" text-anchor="middle">0.73</text>
+<rect x="874" y="482" width="96" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="922.0" y="502.0" class="tiny" text-anchor="middle">34.9</text>
+<rect x="618" y="512" width="78" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="657.0" y="532.0" class="tiny" text-anchor="middle">j6</text>
+<rect x="696" y="512" width="74" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="733.0" y="532.0" class="tiny" text-anchor="middle">64</text>
+<rect x="770" y="512" width="104" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="822.0" y="532.0" class="tiny" text-anchor="middle">1.00</text>
+<rect x="874" y="512" width="96" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="922.0" y="532.0" class="tiny" text-anchor="middle">64.0</text>
+<rect x="618" y="542" width="78" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="657.0" y="562.0" class="tiny" text-anchor="middle">j7</text>
+<rect x="696" y="542" width="74" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="733.0" y="562.0" class="tiny" text-anchor="middle">46</text>
+<rect x="770" y="542" width="104" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="822.0" y="562.0" class="tiny" text-anchor="middle">1.00</text>
+<rect x="874" y="542" width="96" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="922.0" y="562.0" class="tiny" text-anchor="middle">46.0</text>
+<rect x="618" y="572" width="78" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="657.0" y="592.0" class="tiny" text-anchor="middle">j8</text>
+<rect x="696" y="572" width="74" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="733.0" y="592.0" class="tiny" text-anchor="middle">70</text>
+<rect x="770" y="572" width="104" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="822.0" y="592.0" class="tiny" text-anchor="middle">0.28</text>
+<rect x="874" y="572" width="96" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="922.0" y="592.0" class="tiny" text-anchor="middle">19.7</text>
+<rect x="618" y="602" width="78" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="657.0" y="622.0" class="tiny" text-anchor="middle">j10</text>
+<rect x="696" y="602" width="74" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="733.0" y="622.0" class="tiny" text-anchor="middle">39</text>
+<rect x="770" y="602" width="104" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="822.0" y="622.0" class="tiny" text-anchor="middle">0.59</text>
+<rect x="874" y="602" width="96" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="922.0" y="622.0" class="tiny" text-anchor="middle">22.9</text>
+<rect x="618" y="632" width="78" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="657.0" y="652.0" class="tiny" text-anchor="middle">j11</text>
+<rect x="696" y="632" width="74" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="733.0" y="652.0" class="tiny" text-anchor="middle">52</text>
+<rect x="770" y="632" width="104" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="822.0" y="652.0" class="tiny" text-anchor="middle">0.72</text>
+<rect x="874" y="632" width="96" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="922.0" y="652.0" class="tiny" text-anchor="middle">37.4</text>
+<rect x="618" y="662" width="78" height="30" rx="0" fill="#f8fafc" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="657.0" y="682.0" class="tiny" text-anchor="middle">v̄_i</text>
+<rect x="696" y="662" width="74" height="30" rx="0" fill="#f8fafc" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="733.0" y="682.0" class="tiny" text-anchor="middle"></text>
+<rect x="770" y="662" width="104" height="30" rx="0" fill="#f8fafc" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="822.0" y="682.0" class="tiny" text-anchor="middle">5.00</text>
+<rect x="874" y="662" width="96" height="30" rx="0" fill="#f8fafc" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="922.0" y="682.0" class="tiny" text-anchor="middle">49.8</text>
 </svg>
