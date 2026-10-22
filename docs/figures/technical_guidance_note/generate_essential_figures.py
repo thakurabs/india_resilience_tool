@@ -854,6 +854,7 @@ def figure_08() -> str:
 
 
 def figure_09() -> str:
+    """Explain threshold counts for two equal-area cells and their spatial mean."""
     body: list[str] = []
     days = [1, 2, 3, 4, 5]
     city = [36, 37, 38, 37, 36]
@@ -886,9 +887,10 @@ def figure_09() -> str:
             body.append(text(legend_x + 30, legend_y, name, "small"))
         for i, day in enumerate(days):
             body.append(text(panel_x + 78 + i * 66, y0 + h - 20, f"D{day}", "tiny", "middle"))
-    body.extend(box(115, 500, 345, 86, "#fff8e6", COLORS["hazard"], "Average first", ["32-34 deg C all days", "Hot days >35 deg C: 0"]))
+    body.extend(box(115, 500, 345, 86, "#fff8e6", COLORS["hazard"], "Average first", ["32-34 deg C all days", "Hot days ≥35°C: 0"]))
     body.extend(box(720, 500, 345, 86, COLORS["light_rose"], COLORS["output"], "Threshold first", ["City: 5 hot days; valley: 0", "Area-weighted mean: 2.5 hot days"]))
     body.append(arrow(485, 545, 690, 545))
+    body.extend(box(100, 620, 1000, 84, COLORS["light_teal"], COLORS["process"], "Two equal-area cells: (5 + 0) / 2 = 2.5 days", ["A spatial mean of annual cell counts; not one event lasting 2.5 days."]))
     return Svg().wrap(body, "FIG-09. Admin-first vs grid-first", "Worked example of nonlinear threshold bias.")
 
 
@@ -941,13 +943,14 @@ def figure_10() -> str:
     for _cn, _v, frac, _co, _points, (cenx, ceny) in slivers:
         body.append(text(cenx, ceny + 4, f"{frac:.2f}", "label" if frac > 0.995 else "small", "middle"))
 
-    body.append(text(300, 470, "Grid lines cut the district into one sliver per cell it covers.", "small", "middle"))
+    body.append(text(300, 454, "Illustrative hot days (TX ≥ 35°C), days/year", "small", "middle"))
+    body.append(text(300, 477, "Numbers inside slivers are cell coverage fractions.", "small", "middle"))
     body.append(
         math_label(
             300,
             491,
-            r"\mathrm{Sliver\ area}=a_{ij};\ \mathrm{number\ in\ sliver}=a_{ij}\ \mathrm{as\ a\ fraction\ of\ the\ cell.}",
-            "Sliver area = a_ij; number in sliver = a_ij as a fraction of the cell.",
+            r"f_{ij}=a_{ij}/A_j;\ \mathrm{numbers\ inside\ cells\ show}\ f_{ij}",
+            "f_ij = a_ij / A_j; numbers inside cells show f_ij.",
             "tiny",
             "middle",
         )
@@ -982,7 +985,7 @@ def figure_10() -> str:
     sum_frac = sum(s[2] for s in slivers)
     sum_contrib = sum(s[3] for s in slivers)
     data_rows = [(f"j{cn}", str(v), f"{fr:.2f}", f"{co:.1f}") for cn, v, fr, co, _p, _c in slivers]
-    data_rows.append(("v\u0304_i", "", f"{sum_frac:.2f}", f"{sum_contrib / sum_frac:.1f}"))
+    data_rows.append(("Sum", "", f"{sum_frac:.2f}", f"{sum_contrib:.1f}"))
     for row_i, row in enumerate(data_rows):
         x = tx
         y = ty + 30 + row_i * 30
@@ -991,6 +994,7 @@ def figure_10() -> str:
             body.append(rect(x, y, w, 30, "#f8fafc" if last else "white", COLORS["grid"], stroke_width=0.8))
             body.append(text(x + w / 2, y + 20, value, "tiny", "middle"))
             x += w
+    body.extend(box(70, 545, 470, 112, COLORS["light_teal"], COLORS["process"], "Divide weighted sum by total weight", [f"{sum_contrib:.1f} / {sum_frac:.2f} = {sum_contrib / sum_frac:.1f} days/year", "Computed with unrounded weights; display is rounded."]))
     return Svg().wrap(body, "FIG-10. Fractional-area overlap weights", "Schematic of polygon-cell area weights.")
 
 
@@ -1051,61 +1055,48 @@ def figure_11() -> str:
 
 
 def figure_12() -> str:
+    """Separate illustrative baseline pooling from evaluation-year exceedances."""
     body: list[str] = []
-    x0, y0, w, h = 95, 125, 990, 455
-    body.append(f'<rect x="{x0}" y="{y0}" width="{w}" height="{h}" fill="{COLORS["panel"]}" stroke="{COLORS["grid"]}"/>')
-    for m in range(0, 13):
-        xx = x0 + m / 12 * w
-        body.append(line(xx, y0 + 20, xx, y0 + h - 45, COLORS["grid"], 0.8))
-    for temp in range(18, 45, 4):
-        yy = y0 + h - 45 - (temp - 16) / 30 * (h - 80)
-        body.append(line(x0 + 55, yy, x0 + w - 28, yy, COLORS["grid"], 0.8))
-        body.append(text(x0 + 45, yy + 4, str(temp), "tiny", "end"))
-    body.append(line(x0 + 55, y0 + h - 45, x0 + w - 28, y0 + h - 45, COLORS["muted"]))
-    body.append(line(x0 + 55, y0 + 20, x0 + 55, y0 + h - 45, COLORS["muted"]))
-    pts: list[tuple[float, float]] = []
-    for d in range(1, 366, 3):
-        seasonal = 29 + 9 * __import__("math").sin((d - 78) / 365 * 2 * __import__("math").pi) + 1.2 * __import__("math").sin((d - 20) / 365 * 4 * __import__("math").pi)
-        xx = x0 + 55 + (d - 1) / 364 * (w - 83)
-        yy = y0 + h - 45 - (seasonal - 16) / 30 * (h - 80)
-        pts.append((xx, yy))
-    body.append(polyline(pts, COLORS["output"], 3))
-    day121 = 121
-    x121 = x0 + 55 + (day121 - 1) / 364 * (w - 83)
-    for offset in [-2, 2]:
-        xx = x0 + 55 + (day121 + offset - 1) / 364 * (w - 83)
-        body.append(line(xx, y0 + 20, xx, y0 + h - 45, COLORS["hazard"], 1.2, "5 4"))
-    body.append(f'<rect x="{x121 - 5}" y="{y0 + 20}" width="10" height="{h - 65}" fill="#f59e0b" fill-opacity="0.12"/>')
-    body.append(text(x121, y0 + h - 16, "1 May (DOY 121)", "small", "middle"))
-    body.append(text(x121 + 64, y0 + 42, "+/-2-day pooling window", "small"))
-    eval_days = [(118, 40.4), (121, 41.8), (124, 42.5), (160, 38.9), (250, 32.0)]
-    for d, val in eval_days:
-        xx = x0 + 55 + (d - 1) / 364 * (w - 83)
-        yy = y0 + h - 45 - (val - 16) / 30 * (h - 80)
-        body.append(f'<circle cx="{xx}" cy="{yy}" r="6" fill="{COLORS["hazard"]}" stroke="white" stroke-width="1.5"/>')
-    body.append(
-        math_label(
-            x0 + w - 16,
-            y0 + 52,
-            r"\tau_d:\ \mathrm{baseline\ 90th\ percentile}",
-            "tau_d: baseline 90th percentile",
-            "label",
-            "end",
-        )
-    )
-    body.append(text(x0 + w - 16, y0 + 76, "orange points: evaluation-year exceedances", "small", "end"))
-    body.append(
-        text(
-            x0 + 18,
-            y0 + 20 + (h - 65) / 2,
-            "tasmax (deg C)",
-            "small",
-            "middle",
-            attrs={"transform": f"rotate(-90 {x0 + 18} {y0 + 20 + (h - 65) / 2})"},
-        )
-    )
-    body.append(text(x0 + w / 2, y0 + h - 2, "day of year", "small", "middle"))
-    return Svg().wrap(body, "FIG-12. DOY percentile threshold curve", "Illustrative seasonal percentile threshold.")
+    body.extend(box(60, 120, 360, 88, COLORS["light_blue"], COLORS["source"], "1. Baseline samples for 1 May", ["29 Apr-3 May, across 1990-2010", "5 days × 21 years = 105 values"]))
+    body.extend(box(460, 120, 680, 88, COLORS["light_rose"], COLORS["output"], "2. Apply the fixed baseline threshold", ["Illustrative curves and samples; not observed data"]))
+    # Selected baseline samples only: the full 105-value sample is not shown.
+    def sample_y(value: float) -> float:
+        return 490 - (value - 36) / 8 * 230
+    for t in (36, 38, 40, 42, 44):
+        y = sample_y(t)
+        body.append(line(98, y, 390, y, COLORS["grid"], 0.8))
+        body.append(text(89, y + 5, str(t), "tiny", "end"))
+    for i, day in enumerate(["29 Apr", "30 Apr", "1 May", "2 May", "3 May"]):
+        x = 120 + i * 62
+        body.append(text(x, 520, day, "tiny", "middle"))
+        for j, value in enumerate([37.0, 38.2, 39.1, 40.2, 41.8]):
+            body.append(f'<circle cx="{x + (j % 2) * 7 - 3}" cy="{sample_y(value + i * 0.12):.2f}" r="4" fill="{COLORS["source"]}"/>')
+    y = sample_y(41.2)
+    body.append(line(98, y, 390, y, COLORS["output"], 2, "6 4"))
+    body.append(text(100, 235, "Daily maximum temperature (°C)", "small"))
+    body.append(text(100, 554, "Selected samples; not all 105 are shown.", "small"))
+    # The illustrative annual curve is anchored to the same worked threshold.
+    def threshold(day: int) -> float:
+        return 41.2 + 8 * (math.sin((day - 78) / 365 * 2 * math.pi) - math.sin((121 - 78) / 365 * 2 * math.pi))
+    def plot_xy(day: int, value: float) -> tuple[float, float]:
+        return 520 + (day - 1) / 364 * 585, 490 - (value - 24) / 24 * 230
+    for t in (24, 30, 36, 42, 48):
+        y = plot_xy(1, t)[1]
+        body.append(line(520, y, 1105, y, COLORS["grid"], 0.8))
+        body.append(text(510, y + 5, str(t), "tiny", "end"))
+    for day, month in [(1, "Jan"), (60, "Mar"), (121, "May"), (182, "Jul"), (244, "Sep"), (305, "Nov")]:
+        x, _y = plot_xy(day, 24)
+        body.append(line(x, 260, x, 490, COLORS["grid"], 0.8))
+        body.append(text(x, 520, month, "small", "middle"))
+    body.append(polyline([plot_xy(d, threshold(d)) for d in range(1, 366)], COLORS["output"], 3))
+    for day, excess in [(121, 1.3), (160, 2.0), (250, 1.5)]:
+        x, y = plot_xy(day, threshold(day) + excess)
+        body.append(f'<circle cx="{x:.2f}" cy="{y:.2f}" r="6" fill="{COLORS["hazard"]}"/>')
+    body.append(text(520, 235, "Daily maximum temperature (°C)", "small"))
+    body.append(text(520, 554, "Red: baseline p90; orange: evaluation-year exceedances.", "small"))
+    body.append(math_label(800, 580, r"\tau_d:\ \mathrm{baseline\ 90th\ percentile}", "tau_d: baseline 90th percentile", "small", "middle"))
+    body.extend(box(60, 600, 1080, 100, COLORS["light_teal"], COLORS["process"], "Worked threshold for 1 May: 41.2°C", ["The threshold comes from baseline values. Evaluation-year values do not change it.", "A day reaching 42.5°C exceeds 41.2°C and counts toward TX90p."]))
+    return Svg().wrap(body, "FIG-12. Baseline pooling and evaluation", "Illustrative five-day baseline pooling, then fixed-threshold evaluation.")
 
 
 def gamma_pdf(x: float, alpha: float = 2.4, beta: float = 38.0) -> float:
@@ -1124,77 +1115,58 @@ def gamma_cdf_approx(x: float, alpha: float = 2.4, beta: float = 38.0) -> float:
 
 
 def figure_14() -> str:
+    """Trace one illustrative July SPI-3 accumulation through its mixed CDF."""
     body: list[str] = []
-    panels = [(60, 135, "1. Accumulate monthly precipitation"), (440, 135, "2. Gamma fit and mixed CDF"), (820, 135, "3. Normal-quantile transform")]
-    for x, y, title in panels:
-        body.append(f'<rect x="{x}" y="{y}" width="320" height="410" rx="6" fill="{COLORS["panel"]}" stroke="{COLORS["grid"]}"/>')
-        body.append(text(x + 160, y + 30, title, "label", "middle"))
-    # Panel 1 bars.
-    vals = [22, 18, 30, 55, 115, 210, 255, 240, 170, 86, 42, 26]
-    months = list("JFMAMJJASOND")
-    maxv = 280
-    for i, v in enumerate(vals):
-        bx = 90 + i * 22
-        bh = v / maxv * 230
-        body.append(f'<rect x="{bx}" y="{485 - bh}" width="15" height="{bh}" fill="{COLORS["source"]}"/>')
-        body.append(text(bx + 7.5, 502, months[i], "tiny", "middle"))
-    body.append(line(85, 485, 345, 485, COLORS["muted"]))
-    body.append(line(85, 250, 85, 485, COLORS["muted"]))
-    body.append(text(210, 522, "calendar months -> SPI-3/6/12 accumulations", "small", "middle"))
-    body.append(text(93, 238, "mm", "small"))
-    # Panel 2 PDF and CDF.
-    x0, ybase = 480, 485
-    body.append(line(x0, ybase, x0 + 245, ybase, COLORS["muted"]))
-    body.append(line(x0, 250, x0, ybase, COLORS["muted"]))
-    pdf_pts = []
-    cdf_pts = []
-    for i in range(1, 120):
-        xxv = i / 119 * 260
-        px = x0 + xxv / 260 * 245
-        pdf_y = ybase - gamma_pdf(xxv) * 9000
-        cdf = 0.08 + 0.92 * gamma_cdf_approx(xxv)
-        cdf_y = ybase - cdf * 215
-        pdf_pts.append((px, pdf_y))
-        cdf_pts.append((px, cdf_y))
-    body.append(polyline(pdf_pts, COLORS["hazard"], 2.5))
-    body.append(polyline(cdf_pts, COLORS["output"], 2.5))
-    body.append(rect(518, 182, 178, 54, "white", COLORS["grey"], stroke_width=1.2, radius=4))
-    body.append(line(532, 202, 558, 202, COLORS["hazard"], 2.5))
-    body.append(math_label(565, 206, r"g(x):\ \mathrm{Gamma\ density}", "g(x): Gamma density", "tiny", "start"))
-    body.append(line(532, 224, 558, 224, COLORS["output"], 2.5))
-    body.append(math_label(565, 228, r"H(x):\ \mathrm{mixed\ CDF}", "H(x): mixed CDF", "tiny", "start"))
-    body.append(
-        math_label(
-            x0 + 125,
-            507,
-            r"q=\text{zero-month probability}",
-            "q = zero-month probability",
-            "small",
-            "middle",
-        )
-    )
-    # Panel 3 normal transform.
-    x0, ybase = 860, 390
-    body.append(line(x0, ybase, x0 + 230, ybase, COLORS["muted"]))
-    body.append(line(x0 + 115, 235, x0 + 115, 500, COLORS["muted"]))
-    nd = NormalDist()
-    norm_pts = []
-    for i in range(2, 99):
-        p = i / 100
-        z = nd.inv_cdf(p)
-        px = x0 + p * 230
-        py = ybase - z * 45
-        norm_pts.append((px, py))
-    body.append(polyline(norm_pts, COLORS["process"], 2.5))
-    y_spi = ybase + 45
-    body.append(line(x0, y_spi, x0 + 230, y_spi, COLORS["output"], 2, "6 4"))
-    body.append(f'<rect x="{x0}" y="{y_spi}" width="{0.1587 * 230}" height="{500 - y_spi}" fill="{COLORS["light_rose"]}" fill-opacity="0.9"/>')
-    body.append(text(x0 + 42, y_spi + 22, "SPI < -1", "small"))
-    body.append(math_label(x0 + 116, 530, r"H(x)", "H(x)", "small", "middle"))
-    body.append(formula_spi_transform(x0 + 120, 224, "middle"))
-    body.append(arrow(380, 340, 438, 340))
-    body.append(arrow(760, 340, 818, 340))
-    return Svg().wrap(body, "FIG-14. SPI derivation", "Three-panel illustrative SPI transformation.")
+    for x, title, subtitle in [(60, "1. Accumulate rainfall", "SPI-3 ending in July"), (440, "2. Cumulative probability", "Fit July accumulations only"), (820, "3. Convert probability to SPI", "Standard-normal quantile")]:
+        body.extend(box(x, 120, 320, 88, COLORS["panel"], COLORS["grid"], title, [subtitle]))
+    accumulation = 5 + 10 + 15
+    q = 1 / 21
+    gamma_probability = 1 - math.exp(-accumulation / 100) * (1 + accumulation / 100)
+    probability = q + (1 - q) * gamma_probability
+    spi = NormalDist().inv_cdf(probability)
+    for i, (month, value) in enumerate([( "May", 5), ("Jun", 10), ("Jul", 15)]):
+        x = 110 + i * 85
+        bar_h = value * 10
+        body.append(rect(x, 470 - bar_h, 50, bar_h, COLORS["source"], COLORS["source"]))
+        body.append(text(x + 25, 495, month, "small", "middle"))
+        body.append(text(x + 25, 455 - bar_h, f"{value} mm", "small", "middle"))
+    body.append(text(220, 535, "5 + 10 + 15 = 30 mm", "label", "middle"))
+    body.extend(multiline(90, 255, ["Illustrative monthly totals", "Accumulation is a rolling sum."], "small", line_h=22))
+    # Plot only the mixed CDF: the vertical axis is probability, not density.
+    for value in (0.0, 0.5, 1.0):
+        y = 470 - value * 200
+        body.append(line(490, y, 720, y, COLORS["grid"], 1))
+        body.append(text(480, y + 5, f"{value:g}", "tiny", "end"))
+    cdf_points = []
+    for x in range(601):
+        g = 1 - math.exp(-x / 100) * (1 + x / 100)
+        cdf_points.append((490 + x / 600 * 230, 470 - (q + (1 - q) * g) * 200))
+    body.append(polyline(cdf_points, COLORS["output"], 2.5))
+    x, y = 490 + accumulation / 600 * 230, 470 - probability * 200
+    body.append(f'<circle cx="{x:.2f}" cy="{y:.2f}" r="6" fill="{COLORS["hazard"]}"/>')
+    body.append(text(490, 250, "H(x): probability at or below x", "small"))
+    for value in (0, 300, 600):
+        body.append(text(490 + value / 600 * 230, 495, str(value), "tiny", "middle"))
+    body.append(text(605, 520, "3-month precipitation (mm)", "small", "middle"))
+    body.append(text(600, 550, f"H(30) = {probability:.3f}", "label", "middle"))
+    # Inverse-normal mapping, with explicit probability and SPI ticks.
+    for z in (-2, -1, 0, 1, 2):
+        y = 370 - z * 45
+        body.append(line(865, y, 1100, y, COLORS["grid"], 1))
+        body.append(text(855, y + 5, str(z), "tiny", "end"))
+    body.append(polyline([(865 + p / 100 * 235, 370 - NormalDist().inv_cdf(p / 100) * 45) for p in range(1, 100)], COLORS["process"], 2.5))
+    for p in (0, 0.5, 1):
+        body.append(text(865 + p * 235, 510, f"{p:g}", "tiny", "middle"))
+    body.append(text(980, 535, "Cumulative probability H(x)", "small", "middle"))
+    body.append(text(870, 250, "SPI", "small"))
+    body.append(formula_spi_transform(980, 230, "middle"))
+    x, y = 865 + probability * 235, 370 - spi * 45
+    body.append(f'<circle cx="{x:.2f}" cy="{y:.2f}" r="6" fill="{COLORS["hazard"]}"/>')
+    body.append(text(980, 570, f"SPI = {spi:.2f} (below -1)", "label", "middle"))
+    body.append(arrow(385, 370, 435, 370))
+    body.append(arrow(765, 370, 815, 370))
+    body.extend(box(60, 610, 1080, 104, COLORS["light_teal"], COLORS["process"], "Illustrative July fit: Gamma shape 2, scale 100 mm; one zero accumulation in 21 years", ["q = 1/21; H(x) = q + (1-q)G(x). G is cumulative Gamma probability, not probability density.", "Fit each calendar month separately against 1990-2010; reuse that month's fit for evaluation."]))
+    return Svg().wrap(body, "FIG-14. Worked SPI derivation", "Illustrative July SPI-3: 30 mm to mixed cumulative probability to standard-normal SPI.")
 
 
 def figure_15() -> str:

@@ -217,7 +217,7 @@ The figures below retain an exploratory comparison of historical NEX-GDDP-CMIP6 
 
 Historical GCM simulations are free-running climate realisations, not reconstructions of observed daily weather. Date-paired correlations here can reflect the shared seasonal cycle; they must not be interpreted as spatial pattern skill or ability to reproduce individual observed events. These plots do not measure spatial pattern correlation; no spatial-skill estimate is inferred from them.
 
-**Reading the Adilabad comparison.** For each dataset, the diagnostic first area-averages daily precipitation over the district using polygon-overlap weights, then takes each year's maximum and averages those maxima over 1980–1985. The plotted IMD value is approximately 77 mm day⁻¹, compared with model values of roughly 33–55 mm day⁻¹. This indicates lower extremes in the model sample for this diagnostic. The dashed line is the mean of the plotted model values. Because spatial averaging precedes the annual maximum, these bars are not the current grid-first Rx1day dashboard statistic (§4.1); they provide historical context rather than direct validation of that output.
+**Reading the Adilabad comparison.** For each dataset, the diagnostic first area-averages daily precipitation over the district using polygon-overlap weights, then takes each year's maximum and averages those maxima over 1980–1985. The plotted IMD value is approximately 77 mm day⁻¹, compared with model values of roughly 33–55 mm day⁻¹. This indicates lower extremes in the model sample for this diagnostic. The dashed line is the mean of the 23 plotted model values. KACE-1-0-G was omitted from the historical plotting run because its 360-day calendar could not be sliced with the requested end date; the archive roster of 24 is not the plotted sample size. Because spatial averaging precedes the annual maximum, these bars are not the current grid-first Rx1day dashboard statistic (§4.1); they provide historical context rather than direct validation of that output.
 
 Several mechanisms can contribute to this underestimation. The convective processes that generate intense short-duration rainfall events are parameterised at each GCM's native grid spacing — ranging from approximately 70 km (EC-Earth3, the finest in the ensemble) to 310 km (CanESM5, the coarsest), with most models at 100–200 km; these are approximate physical grid spacings (grid interval × ~111 km), not the coarser CMIP6 nominal-resolution attributes (e.g. 500 km for CanESM5). Daily BCSD bias correction does not resolve those processes. Its subsequent bilinear spatial disaggregation can also smooth extreme values, a limitation identified by Thrasher et al. (2022). Differences between the reference datasets and their spatial support can further affect the comparison.
 
@@ -225,9 +225,13 @@ The Telangana comparison demonstrates a dry bias in this sample, but does not se
 
 *Comparative context*: Jain et al. (2019) evaluated the NEX-GDDP (CMIP5-era) product against IMD gridded observations over the Indian subcontinent for the summer monsoon season (1975–2005), benchmarking it against multi-model means from 28 raw CMIP5 models and 10 CORDEX regional models. NEX-GDDP surpassed both CMIP5 and CORDEX in reproducing seasonal mean temperature and precipitation patterns (spatial pattern correlation ~0.8; RMSE ~4.25°C for temperature and ~2.48 mm day⁻¹ for precipitation), inter-annual variability, and annual cycle characteristics. The simulation of extremes was also found to be more realistic in NEX-GDDP relative to raw CMIP5 and CORDEX output, with reduced inter-model spread — supporting the use of the NEX-GDDP product for climate change impact assessment. Although these findings pertain to the CMIP5-era version of NEX-GDDP, the BCSD methodology is common to both the CMIP5 and CMIP6 versions; the results are therefore informative about the relative improvement that the downscaling procedure confers over raw GCM output.
 
-[FIGURE: FIG-V1V2V3_taylor.png | Historical diagnostic: daily area-mean series over the Telangana bounding box, 1980–1985. Radius is standard deviation in physical units; angle is date-paired correlation, not spatial or weather-prediction skill.]
+[FIGURE: fig_validation_tas_era5.svg | Historical temperature diagnostic versus ERA5, Telangana bounding box, 1980–1985. The enlarged panel preserves the original points. Radius is standard deviation (°C); correlation uses date-paired daily area means and is not weather-prediction skill.]
 
-[FIGURE: FIG-V5_rx1day_adilabad.png | Historical diagnostic: mean of annual maxima of district-mean daily rainfall, Adilabad, 1980–1985. Spatial averaging precedes the maximum, unlike current grid-first Rx1day outputs; the dashed line is the plotted model mean.]
+[FIGURE: fig_validation_pr_era5.svg | Historical precipitation diagnostic versus ERA5, Telangana bounding box, 1980–1985. Radius is standard deviation (mm/day). Shared seasonality can influence the date-paired correlation; dashed arcs represent centred RMS difference.]
+
+[FIGURE: fig_validation_pr_imd.svg | Historical precipitation diagnostic versus IMD, Telangana bounding box, 1980–1985. Points and the enlarged model key preserve the historical comparison. The star identifies the reference series; this is not a measure of spatial pattern skill.]
+
+[FIGURE: fig_validation_rx1day_adilabad.svg | Historical diagnostic: mean of annual maxima of district-mean daily rainfall, Adilabad, 1980–1985. Spatial averaging precedes the maximum, unlike current grid-first Rx1day outputs; the dashed line is the plotted model mean.]
 
 **Known limitations relevant to India**
 
@@ -250,7 +254,7 @@ This section describes the transformation from gridded climate data to administr
 
 All climate index computations in IRT are performed at the native 0.25° grid resolution before any aggregation to administrative boundaries. This "grid-first" design reflects a methodological choice rooted in the structure of the indices being computed.
 
-[FIGURE: fig_09_admin_first_vs_grid_first.svg | Computing non-linear indices on grid cells before aggregation preserves events that an admin-mean-first workflow can erase.]
+[FIGURE: fig_09_admin_first_vs_grid_first.svg | Illustrative two-cell example with equal cell areas: (5 + 0) / 2 = 2.5 hot days. This is a spatial mean of annual counts, not an event lasting 2.5 days; averaging temperature before thresholding gives a different result.]
 
 An alternative — the "admin-first" approach — would average the raw daily GCM values over each administrative unit before computing indices. This is appropriate for linear statistics such as mean temperature, but introduces bias for any non-linear index.
 
@@ -268,7 +272,7 @@ The pipeline accordingly computes each annual climate index as a per-cell 2D fie
 
 Spatial aggregation from the 0.25° grid to administrative polygons uses **fractional area overlap**: for each (polygon, cell) pair, the area of intersection between the cell tile and the polygon is computed, and the resulting intersection area is used as the weight in a weighted average.
 
-[FIGURE: fig_10_fractional_area_overlap_weights.svg | Fractional area-overlap weights assign each grid-cell value to polygons in proportion to actual intersecting area.]
+[FIGURE: fig_10_fractional_area_overlap_weights.svg | Illustrative annual hot-day counts (TX ≥ 35°C). Multiply each count by its overlap fraction, sum the contributions, then divide by total weight. Equal-sized schematic cells let the full-cell area cancel; actual geography weights use intersection areas in m².]
 
 Formally, let $v_j$ denote the index value at grid cell $j$, and let $a_{ij}$ denote the intersection area (in m²) between administrative unit $i$ and cell $j$. The aggregated value for unit $i$ is:
 
@@ -351,7 +355,7 @@ Metrics are organised in five groups across these domains:
 
 All percentile-relative and spell metrics share a common threshold derivation aligned with the ETCCDI TX90p method (Zhang et al. 2011). For each grid cell and calendar day $d = 1, \ldots, 365$ (February 29 excluded), all baseline-period daily values falling within a symmetric ±2-day window centred on $d$ are pooled. For the 21-year baseline this yields approximately 105 values per day-of-year. The $p$-th percentile of this pooled set is the threshold $\tau_d$:
 
-[FIGURE: fig_12_doy_percentile_threshold_curve.svg | The day-of-year percentile threshold is built from a moving five-day baseline window and reused for all evaluation years.]
+[FIGURE: fig_12_doy_percentile_threshold_curve.svg | Illustrative baseline pooling and evaluation are shown separately. For 1 May, the five-day window across 21 baseline years supplies 105 values; selected samples are shown. An example threshold of 41.2°C is fixed before evaluating a later year.]
 
 $$\tau_d = \text{quantile}_p\!\bigl(\{x_{y,d'} : y \in [y_1, y_2],\; |d' - d| \leq 2\}\bigr)$$
 
@@ -472,7 +476,7 @@ IRT also computes the **Standardised Precipitation Index** (SPI; McKee et al. 19
 
 For each grid cell, the daily precipitation field (`pr`, converted to mm) is first summed to calendar-month totals — a month is retained only if at least 90% of its days carry finite values, otherwise it is set missing — yielding a contiguous monthly precipitation series trimmed to whole calendar (January–December) years. This monthly series is the input to the **Standardised Precipitation Index** computation, which IRT performs with the open-source `climate_indices` Python package (Adams 2021). Monthly totals are accumulated over rolling $k$-month windows (where $k = 3$, $6$, or $12$), and the resulting series for each cell is fitted to a two-parameter **Gamma distribution** over the calibration period 1990–2010 using the Method of Moments estimator:
 
-[FIGURE: fig_14_spi_derivation.svg | SPI converts monthly precipitation totals into accumulated anomalies, fits a Gamma distribution, and maps the result to a standard-normal drought index.]
+[FIGURE: fig_14_spi_derivation.svg | Illustrative July SPI-3 example: 5 + 10 + 15 = 30 mm. With the stated example Gamma fit and zero-accumulation probability, H(30) ≈ 0.083 and SPI ≈ −1.39. The curve is cumulative probability, not density. Each calendar month has its own baseline fit.]
 
 $$f(x;\, \alpha, \beta) = \frac{x^{\alpha-1}\, e^{-x/\beta}}{\beta^\alpha\, \Gamma(\alpha)}, \quad x > 0$$
 

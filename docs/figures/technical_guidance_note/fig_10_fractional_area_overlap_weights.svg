@@ -58,8 +58,9 @@ text { font-family: Arial, Helvetica, sans-serif; fill: #1f2933; }
 <text x="394.0" y="289.3" class="small" text-anchor="middle">0.28</text>
 <text x="244.0" y="370.3" class="small" text-anchor="middle">0.59</text>
 <text x="322.9" y="373.1" class="small" text-anchor="middle">0.72</text>
-<text x="300.0" y="470.0" class="small" text-anchor="middle">Grid lines cut the district into one sliver per cell it covers.</text>
-<g class="math-label" data-math-tex="\mathrm{Sliver\ area}=a_{ij};\ \mathrm{number\ in\ sliver}=a_{ij}\ \mathrm{as\ a\ fraction\ of\ the\ cell.}" data-math-x="300" data-math-y="491" data-math-anchor="middle" data-math-size="14" data-math-display="0"><text x="300.0" y="491.0" class="tiny" text-anchor="middle">Sliver area = a_ij; number in sliver = a_ij as a fraction of the cell.</text></g>
+<text x="300.0" y="454.0" class="small" text-anchor="middle">Illustrative hot days (TX ≥ 35°C), days/year</text>
+<text x="300.0" y="477.0" class="small" text-anchor="middle">Numbers inside slivers are cell coverage fractions.</text>
+<g class="math-label" data-math-tex="f_{ij}=a_{ij}/A_j;\ \mathrm{numbers\ inside\ cells\ show}\ f_{ij}" data-math-x="300" data-math-y="491" data-math-anchor="middle" data-math-size="14" data-math-display="0"><text x="300.0" y="491.0" class="tiny" text-anchor="middle">f_ij = a_ij / A_j; numbers inside cells show f_ij.</text></g>
 <text x="705.0" y="156.0" class="label" text-anchor="middle">Weighted average</text>
 <g class="math-label" data-math-tex="\bar{v}_i = \frac{\sum_j a_{ij}v_j}{\sum_j a_{ij}}" data-math-x="705" data-math-y="194" data-math-anchor="middle" data-math-size="18" data-math-display="1"><text x="705.0" y="194.0" class="label" text-anchor="middle">vbar_i = sum_j a_ij v_j / sum_j a_ij</text></g>
 <path class="arrow" d="M 492.0 300.0 L 590.0 210.0"/>
@@ -136,11 +137,15 @@ text { font-family: Arial, Helvetica, sans-serif; fill: #1f2933; }
 <rect x="874" y="632" width="96" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
 <text x="922.0" y="652.0" class="tiny" text-anchor="middle">37.4</text>
 <rect x="618" y="662" width="78" height="30" rx="0" fill="#f8fafc" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="657.0" y="682.0" class="tiny" text-anchor="middle">v̄_i</text>
+<text x="657.0" y="682.0" class="tiny" text-anchor="middle">Sum</text>
 <rect x="696" y="662" width="74" height="30" rx="0" fill="#f8fafc" stroke="#d9e2ec" stroke-width="0.8"/>
 <text x="733.0" y="682.0" class="tiny" text-anchor="middle"></text>
 <rect x="770" y="662" width="104" height="30" rx="0" fill="#f8fafc" stroke="#d9e2ec" stroke-width="0.8"/>
 <text x="822.0" y="682.0" class="tiny" text-anchor="middle">5.00</text>
 <rect x="874" y="662" width="96" height="30" rx="0" fill="#f8fafc" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="922.0" y="682.0" class="tiny" text-anchor="middle">49.8</text>
+<text x="922.0" y="682.0" class="tiny" text-anchor="middle">248.8</text>
+<rect x="70" y="545" width="470" height="112" rx="6" fill="#d9f2ee" stroke="#2b8a7e" stroke-width="1.8" class="flow-box"/>
+<text x="305.0" y="584.5" class="label" text-anchor="middle" data-box="70,545,470,112">Divide weighted sum by total weight</text>
+<text x="305.0" y="607.5" class="small" text-anchor="middle" data-box="70,545,470,112">248.8 / 5.00 = 49.8 days/year</text>
+<text x="305.0" y="624.5" class="small" text-anchor="middle" data-box="70,545,470,112">Computed with unrounded weights; display is rounded.</text>
 </svg>

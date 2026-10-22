@@ -37,8 +37,10 @@ APPROVED_FIGURES: tuple[str, ...] = (
     "fig_05_temporal_coverage_analysis_windows.svg",
     "fig_06_bcsd_schematic.svg",
     "fig_08_district_block_resolution_zoom.svg",
-    "FIG-V1V2V3_taylor.png",
-    "FIG-V5_rx1day_adilabad.png",
+    "fig_validation_tas_era5.svg",
+    "fig_validation_pr_era5.svg",
+    "fig_validation_pr_imd.svg",
+    "fig_validation_rx1day_adilabad.svg",
     "fig_09_admin_first_vs_grid_first.svg",
     "fig_10_fractional_area_overlap_weights.svg",
     "fig_11_temporal_aggregation_ensemble_chain.svg",
@@ -899,6 +901,7 @@ APP_CSS = APP_CSS.replace(
 APP_CSS += """
 .doc-figure figcaption{margin:12px 6px 4px;font-size:1rem;line-height:1.55;color:var(--text);overflow-wrap:anywhere}
 .doc-figure figcaption strong{color:var(--accent)}
+.doc-figure img{max-height:none}
 @media(max-width:760px){.lightbox{overflow:auto;align-items:flex-start;justify-content:flex-start;padding:64px 12px 16px}.lightbox-media{max-width:none;max-height:none;flex-shrink:0}.lightbox-media img{max-width:none;max-height:none;min-width:900px}.lightbox-close{position:fixed}}
 """
 

@@ -556,6 +556,14 @@ Regenerate the committed Technical Guidance Note HTML after editing
 python -m tools.docs.build_technical_note_html
 ```
 
+To rebuild the historical validation figure presentations, first validate the committed source images, then write the presentation SVGs and rebuild the HTML. This preserves the original plotted results and does not rerun climate-data analysis:
+
+```bash
+python -m tools.docs.build_validation_presentations --dry-run
+python -m tools.docs.build_validation_presentations
+python -m tools.docs.build_technical_note_html
+```
+
 ### Prepare climate hazards for the dashboard
 
 ```bash

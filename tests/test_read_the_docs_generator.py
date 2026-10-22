@@ -80,8 +80,8 @@ def test_generated_html_invariants() -> None:
 
     assert "[FIGURE:" not in html_doc
     assert "[FIGURES TO INSERT]" not in html_doc
-    assert html_doc.count("<figure") == 12
-    assert html_doc.count("<figcaption>") == 12
+    assert html_doc.count("<figure") == len(builder.APPROVED_FIGURES)
+    assert html_doc.count("<figcaption>") == len(builder.APPROVED_FIGURES)
     assert "http://" not in html_doc
     assert "https://" not in html_doc
     assert not builder.URL_RE.search(html_doc)
@@ -91,7 +91,7 @@ def test_generated_html_invariants() -> None:
     assert size_info["html_bytes"] == len(html_doc.encode("utf-8"))
 
     figures = re.findall(r'<figure class="doc-figure"[^>]*>.*?</figure>', html_doc, re.S)
-    assert len(figures) == 12
+    assert len(figures) == len(builder.APPROVED_FIGURES)
     for number, figure_html in enumerate(figures, start=1):
         img_match = re.search(r"<img\b[^>]*\balt=\"([^\"]*)\"", figure_html)
         assert img_match is not None
@@ -101,12 +101,12 @@ def test_generated_html_invariants() -> None:
         assert int(caption_match.group(1)) == number
         assert html_lib.unescape(caption_match.group(2)) == html_lib.unescape(img_match.group(1))
 
-    assert len(_embedded_svg_roots(html_doc)) == 10
+    assert len(_embedded_svg_roots(html_doc)) == sum(name.endswith(".svg") for name in builder.APPROVED_FIGURES)
     for root in _embedded_svg_roots(html_doc):
         visible_text_nodes = [node for node in root.iter() if _local_name(node.tag) == "text"]
         assert not any(node.attrib.get("class") in {"title", "subtitle", "note"} for node in visible_text_nodes)
         view_box = [float(part) for part in root.attrib["viewBox"].split()]
-        assert view_box[3] < 760
+        assert view_box[3] < (1200 if root.attrib.get("data-validation-presentation") else 760)
         assert float(root.attrib["height"]) == view_box[3]
         visible_text = "\n".join(_visible_svg_text(root))
         for banned in BANNED_VISIBLE_CHROME:
@@ -115,7 +115,7 @@ def test_generated_html_invariants() -> None:
     assert ".doc-figure{margin:24px 0;padding:8px;" in html_doc
 
 
-@pytest.mark.parametrize("filename", ["fig_02_hazard_exposure_vulnerability_scope.svg", "FIG-V5_rx1day_adilabad.png"])
+@pytest.mark.parametrize("filename", ["fig_02_hazard_exposure_vulnerability_scope.svg", "fig_validation_rx1day_adilabad.svg"])
 def test_visible_figure_captions_escape_markup(filename: str) -> None:
     """Captions must remain readable text for both SVG and raster figure paths."""
     caption = 'Example <script>alert("x")</script> & threshold < 30'
