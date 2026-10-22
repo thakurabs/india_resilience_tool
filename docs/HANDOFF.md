@@ -16,14 +16,14 @@ Until then, agents should keep the working ledger **in chat** and produce a
 ## Current Working Snapshot
 
 - Snapshot Source: git
-- Live checkout: branch `add_flood_depth` @ `ba77614`, 2 commits ahead of origin, untracked scratch/diagnostics only
-- Release worktree: `D:/projects/irt_release_qdm_v1` (WSL `/mnt/d/projects/irt_release_qdm_v1`), branch `release/qdm_v1` @ `01c31c8`, clean apart from untracked `.scratch/`
+- Live checkout: branch `add_flood_depth` @ `f859fcc` + this HANDOFF commit, 7 commits ahead of origin, untracked scratch/diagnostics only
+- Release worktree: `D:/projects/irt_release_qdm_v1` (WSL `/mnt/d/projects/irt_release_qdm_v1`), branch `release/qdm_v1` @ `3b7115f`, clean apart from untracked `.scratch/` and the CHG-0727 test fix (uncommitted there)
 - Nothing pushed
 - Last Updated: 2026-10-22 (UTC)
 - Notes:
   - Active programme: the qdm_v1 bias-correction release, specified by `docs/diagnostics/qdm_applicability/ROLLOUT_CONTRACTS.md` (CHG-0720, rev 6, frozen 2026-10-21). The release-branch copy carries amendments of 2026-10-21 (§1.4) and 2026-10-22 (§2.5).
-  - Contract §8 steps 1–4 are done (CHG-0720..0723). Resume at **§8 step 5** (catalog and sources). Steps 2–9 are committed only on `release/qdm_v1`, never on the live checkout (§1.12).
-  - Frozen release matrix: roster hash `023e5921ced898cdfe0dccedb6fdb5203722a092be222a2facdd64f873b43643`. Model counts: corrected temperature 21, corrected wet-bulb 19, tas-only 22, WBGT 16. Admin units: 784 districts, 7,137 blocks.
+  - Contract §8 steps 1–6 are done (CHG-0720..0723, CHG-0725, CHG-0726). Resume at **§8 step 7** (builder, then pilot; CHG-0728). Steps 2–9 are committed only on `release/qdm_v1`, never on the live checkout (§1.12).
+  - Frozen release matrix: roster hash `023e5921ced898cdfe0dccedb6fdb5203722a092be222a2facdd64f873b43643`; matrix hash `fc961d0ace97f0d2ee12a8bbfed0ce408205996e47a6a89cc34070072a0b5f77` (re-frozen in CHG-0725 for method-version bumps; was `98906f57…`). Model counts: corrected temperature 21, corrected wet-bulb 19, tas-only 22, WBGT 16. Admin units: 784 districts, 7,137 blocks.
   - The pre-September notes below (Heat Risk pilot, CHG-0349..0361) are historical; their open threads remain listed.
 
 ---
@@ -62,6 +62,9 @@ Until then, agents should keep the working ledger **in chat** and produce a
 | CHG-0722 | APPLIED (user-confirmed) | `tools/pipeline/build_qdm_geography.py`, `config/qdm_v1/{geography,temp_eligibility,twb_eligibility}.parquet`, tests | Geography and eligibility artifacts; §1.4 amendment (IMD box rule >= 99 % valid days; 111 mainland cells pass through raw; Himalaya 480 masked / 100 low). | Land mask identical across 1,932 files; G5 counts recorded; 38 qdm tests pass. | 46eab1b (release/qdm_v1) | — |
 | CHG-0723 | APPLIED (user-confirmed) | `config/model_policy.py`, `tools/pipeline/build_release_matrix.py`, `check_release_universe.py`, `compute_indices_multiprocess.py`, `compute/master_builder.py`, WBGT tools, tests, docs, `config/qdm_v1/{release_matrix,release_units,permitted_missing}.parquet`, contract §2.5 | Model-exclusion policy and enforcement (planner, ensembles, masters, WBGT 18→16); release matrix with frozen rosters; universe check; 2026-10-22 rulings (KIOST-ESM out of wet-bulb; KACE-1-0-G kept; previous-December 1989/2019 read raw). | 51 new tests pass; targeted suites 348 pass, 4 fail identically at 46eab1b (pre-existing); `--check-frozen` clean. | 4a2bfa4, 01c31c8 (release/qdm_v1) | Full suite deferred to the §5 step 11 gate. |
 | CHG-0724 | APPLIED (user-confirmed) | `docs/HANDOFF.md` | Persisted the qdm_v1 programme state (CHG-0704..0723), rulings, open threads and resume steps. | Documentation only. | ba77614 + dirty | Administrative handoff update requested directly by the user. |
+| CHG-0725 | APPLIED (user-confirmed) | `india_resilience_tool/data/corrected_catalog.py`, `config/input_policy.py`, `compute/task_sources.py`, `tools/pipeline/{build_corrected_catalog,corrected_input_preflight,compute_indices_multiprocess}.py`, tests, docs, `config/qdm_v1/` matrix, contract (29 Feb ruling) | §8 step 5: catalog generations, identity chain and root ownership (release catalog expects 8,723 keys); §1.2 `check_policy` table; source-role model and task source identity; preflight (exit 0/3/4); `resolve_task_sources` wired through planner, worker, prewarm, all 7 historical lookups, markers and grid-first sidecars; corrected modes refuse non-matrix slugs and raw-policy matrix rows; method versions bumped (heat-stress -3, heat-risk/cold-risk -2, aridity -3, PET cube -3); matrix re-frozen. | New suites 24 + 24 + 39 pass; targeted set 638 pass, 2 fail identically at 01c31c8 (pre-existing); `--check-frozen` clean. | accfd3f, 982779e, 0722ed7 (release/qdm_v1) | Full suite deferred to the §5 step 11 gate. Builder-lease liveness is a stopgap until step 6. |
+| CHG-0726 | APPLIED (user-confirmed) | `india_resilience_tool/data/lock_records.py`, `tools/pipeline/release_lock.py`, six writers (compute, masters, optimised bundle, state values, Route B and shade publishers), `india_resilience_tool/data/corrected_catalog.py`, `environment.yml`, `tests/test_release_lock.py` | §8 step 6: owner identity (host/platform, PID, psutil start time, token), fail-closed record readers, bounded WinError 32 retry; `WriterLease`, `ExclusiveOwnership`, takeover steps 1–3; §1.12 freeze and §1.13 active-release guards; writers hold the lease and exit 3 on refusal; per-slug destinations to `check_policy`; governed raw slugs use only the frozen roster under an active release; catalog lock and `CC.BuilderLease` on real liveness; `psutil` added. | `test_release_lock.py` 40 pass (race/crash tests 5 runs in a row); catalog/policy/task-source suites 129 pass; 52-file targeted set 20 fail / 2468 pass vs 21 fail / 2425 pass at `0722ed7`: 20 shared, none new; the extra baseline failure was the flaky test fixed by CHG-0727. | 3b7115f (release/qdm_v1) | Promotion-phase crash points and §1.8 step 4 outcomes moved to step 9 (ruling). Full suite deferred to the §5 step 11 gate. |
+| CHG-0727 | APPLIED (user-confirmed) | `tests/test_wbgt_outdoor_pilot.py` | Test-only fix: `_sidecar` writes `in.nc` only if absent. It rewrote the input on every call, so `_hash_files` (whole-second mtime) gave a different `input_identity` whenever the two calls straddled a second; `test_resume_round_trip_does_not_duplicate_values` failed ~8/10 runs. Production cache behaviour unchanged. | File run 10x: 70 pass, 1 skip (symlink permission) every run; before the fix 8/10 failures. | this commit (add_flood_depth); same edit uncommitted on release/qdm_v1 | Bug dates from `8dd22e5` (CHG-0623..0627). |
 | CHG-0001 | SUGGESTED |  |  |  |  |  |
 
 Statuses:
@@ -94,9 +97,14 @@ Add sections per file as needed:
 
 ### qdm_v1 release (active)
 
-- [ ] **Next: §8 step 5 (CHG-0725 or later; grep before allocating).** Corrected-file catalog generations (semantic and physical hashes, identity chain), root ownership, catalog-backed provider, the §1.2 `check_policy` table, `corrected_input_preflight` (exit 0/3/4), `resolve_task_sources` replacing `_metric_role_varnames` (`compute_indices_multiprocess.py:1819`), task source identity in the markers, method-version bumps (§1.3), tests. The resolver and preflight must honour the matrix's `auxiliary_sources` (raw Dec 1989 / Dec 2019).
-- [ ] **29 Feb ruling (user, 2026-10-22): exclude 29 Feb from the QDM fit samples on both the model and the IMD side, as V1 did (`sample_mask=not_feb29_mask`); 29 Feb is still corrected in the output; KACE-1-0-G's 30 Feb stays in the fit, folded onto 28 Feb.** Not yet written into `ROLLOUT_CONTRACTS.md`; add it before the step 7 builder.
-- [ ] Remaining steps after 5: 6 (locking, independent of 5), 7 (builder and pilot: G3, G4, V2, report to user), 8 (national corrected build, long), 9 (promotion tool), 10–13 (staging, disclosure, seal, promotion), 14 (git merges).
+- [ ] **Next: §8 step 7 (CHG-0728; grep before allocating).** Read §1.9, §1.11, §2 (recipe, 29 Feb `sample_mask`, IMD missing-day drop), §3, §4 (V2, G3, G4) and §7; propose the builder plan and wait for `APPROVED: APPLY`. The builder writes groups with `make_group_record` / `write_group_record` under `CC.BuilderLease`, implements the §1.9 recovery table (group locks and `.reclaim` files via `lock_records`) with a test per row. Then the pilot in validation mode (G3, G4, V2 incl. a 99 %-rule Northeast box), complete district footprints, report every NOT EVALUABLE population to the user.
+- [x] §8 step 6 (CHG-0726, `3b7115f`): `tools/pipeline/release_lock.py`: owner identity (host, PID, start time via `psutil`, token), `create_record_if_absent` / `replace_owned_record`, writer leases, exclusive ownership, takeover with reclaim, the §1.12 freeze (realpath + samefile; a parent of a protected destination counts as protected) and the §1.13 active-release guard; lease integration in the six writers; per-slug write destinations in `compute_indices_multiprocess`; `CatalogOwnership` and builder leases move to real liveness. Rulings: add `psutil` to `environment.yml`; the seven promotion-phase crash points and the §1.8 step 4 outcomes move to step 9 (step 6 ships the primitives, the two takeover crash points and the exclusive-before-lease-check crash point).
+- [x] 29 Feb ruling written into `ROLLOUT_CONTRACTS.md` (CHG-0725, `accfd3f`): excluded from fit samples on both sides in every calendar, still corrected in output; KACE 30 Feb stays in the fit as 28 Feb.
+- [ ] Corrected modes refuse slugs outside the release matrix and matrix rows whose `input_policy` is raw (drop_only, WBGT); those stage under raw mode (ruling 2026-10-22).
+- [ ] 8 `test_optimized_bundle` tests fail at fixture load (pyogrio); until fixed, nothing runs a full non-dry-run optimised build while holding the lease.
+- [ ] Two pre-existing test failures (also at 01c31c8): `test_compute_indices_task_planning.py::test_metric_role_varnames_uses_level_aware_percentile_and_drought_baselines`, `test_heat_risk_gridfirst.py::test_gridfirst_threshold_day_metrics_cover_txge30_and_tropical_nights_gt25_without_baseline`; fix-or-update decision pending, separate from the release.
+- [ ] After merge, the first raw run recomputes caches for the four bumped families (heat stress, heat risk, cold risk, aridity); expected.
+- [ ] Remaining steps after 7: 8 (national corrected build, long), 9 (promotion tool), 10–13 (staging, disclosure, seal, promotion), 14 (git merges).
 - [ ] Shade release `shade-cp-20261011`: the rollback window must be closed with the user's sign-off before §5 step 8.
 - [ ] KIOST-ESM: excluded from wet-bulb "for now"; its ssp245 `hurs` 2058 is absent from NASA's S3 archive in every version. Revisit only if NASA publishes it.
 - [ ] Reproducibility gap: `tools/diagnostics/wbgt_qdm_bias_correction.py` is untracked on `add_flood_depth`, but the committed `qdm_applicability.py` imports it.
@@ -110,7 +118,7 @@ Add sections per file as needed:
 - [ ] CHG-0031: `--level admin` non-scoped optimized-bundle build under-plans geometry (2 tasks, missing `adm1.geojson` + `admin_block_index.parquet`); parity audit reports `issues=1`. `--include-shared-admin-artifacts` flag does not fix it. See ledger entry.
 - [ ] Sectoral lens rework: Life & Livelihood Loss Risk dossier + config migration still outstanding (the other 7 sectoral bundles are migrated).
 - [ ] CHG-0032-RT: Agricultural Risk artifact rebuild deferred to data-prod environment — see BL-0021 for commands and prerequisites.
-- [ ] Branch `add_flood_depth` is 2 commits ahead of `origin/add_flood_depth`; not pushed.
+- [ ] Branch `add_flood_depth` is 7 commits ahead of `origin/add_flood_depth`; not pushed.
 - [ ] CHG-0026, CHG-0027, CHG-0030 acceptance pending (committed/deferred per in-chat ledger; user has not issued `Applied CHG-xxxx`).
 - [ ] CHG-0355: resolve the original combined strict-validation proposal against the dirty implementation's split IDs CHG-0356/CHG-0357.
 - [ ] CHG-0356–CHG-0360: review the uncommitted implementation and tests for strict shard/area gates, reconciliation status separation, stable degraded output, warning-free support assembly, and CLI/docs accuracy.
@@ -124,12 +132,14 @@ Add sections per file as needed:
 
 1) Confirm both snapshots:
    - `git -C /mnt/d/projects/india_resilience_tool status --short --branch` (expect `add_flood_depth`)
-   - `git -C /mnt/d/projects/irt_release_qdm_v1 status --short --branch` and `git -C /mnt/d/projects/irt_release_qdm_v1 log --oneline -1` (expect `01c31c8`)
-2) Read `ROLLOUT_CONTRACTS.md` §1.1–§1.3 and §8 on the release worktree, plus the 2026-10-21 and 2026-10-22 amendments.
-3) Propose step 5 as one CHG with a plan; wait for `APPROVED: APPLY` before writing code. All work goes on `release/qdm_v1`.
-4) Run Python with the Windows `irt` env (`/mnt/c/Users/22015611/AppData/Local/miniconda3/envs/irt/python.exe`) from the worktree; clear `__pycache__` after WSL-side edits.
-5) Re-check the frozen matrix any time: `python -m tools.pipeline.build_release_matrix --check-frozen` (exit 0 = no frozen model missing).
-6) Full pytest is deferred to the §5 step 11 gate; never run it during long computes.
+   - `git -C /mnt/d/projects/irt_release_qdm_v1 status --short --branch` and `git -C /mnt/d/projects/irt_release_qdm_v1 log --oneline -1` (expect `3b7115f`, or later once the CHG-0727 test fix is committed there)
+2) Read `ROLLOUT_CONTRACTS.md` §1.8, §1.9, §1.12, §1.13 and §8 on the release worktree.
+3) Step 7: propose the builder plan (CHG-0728) and wait for `APPROVED: APPLY` before writing code. All work goes on `release/qdm_v1`.
+   Lock state (read-only): `python -c "from tools.pipeline import release_lock as RL; from india_resilience_tool.data import lock_records as LR; d = RL.default_lock_dir(); print(LR.inspect(d / RL.EXCLUSIVE_FILE).describe()); [print(h.describe()) for h in RL.list_leases(d)]"`
+4) A corrected run needs `IRT_CLIMATE_INPUT_POLICY`, `IRT_CORRECTED_INPUT_ROOT`, `IRT_CORRECTION_RELEASE_ID` and `--metrics` restricted to matrix slugs.
+5) Run Python with the Windows `irt` env (`/mnt/c/Users/22015611/AppData/Local/miniconda3/envs/irt/python.exe`) from the worktree; clear `__pycache__` after WSL-side edits.
+6) Re-check the frozen matrix any time: `python -m tools.pipeline.build_release_matrix --check-frozen` (exit 0 = no frozen model missing).
+7) Full pytest is deferred to the §5 step 11 gate; never run it during long computes.
 
 ### Earlier (Heat Risk pilot, 2026-09-08)
 

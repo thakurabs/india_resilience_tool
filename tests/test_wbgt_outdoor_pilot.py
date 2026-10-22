@@ -572,7 +572,9 @@ def test_weighted_mean_range_check_flags_an_impossible_value() -> None:
 
 
 def _sidecar(tmp_path: Path, **overrides) -> dict:
-    (tmp_path / "in.nc").write_bytes(b"x" * 16)
+    src = tmp_path / "in.nc"
+    if not src.exists():
+        src.write_bytes(b"x" * 16)
     base = dict(state="Kerala", model="ACCESS-CM2", year=2005, candidate="W1",
                 grid_id="abc123", input_paths=[tmp_path / "in.nc"], boundary_hash="bh1")
     base.update(overrides)
