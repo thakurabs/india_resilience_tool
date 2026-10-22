@@ -16,15 +16,15 @@ Until then, agents should keep the working ledger **in chat** and produce a
 ## Current Working Snapshot
 
 - Snapshot Source: git
-- Branch: add_flood_depth
-- Commit: a0ab120
-- Working Tree: dirty (modified: `MANIFEST.md`, `docs/national_absolute_scale_pitfalls.md`, `tests/test_heat_risk_national_ruler_pilot.py`, `tools/README.md`, `tools/diagnostics/heat_risk_national_ruler_pilot.py`; untracked: `docs/diagnostics/heat_risk_pilot_smoke/`, `docs/diagnostics/heat_risk_pilot_smoke_v2/`, `notebooks/irt_place_map.html`)
-- Last Updated: 2026-09-08 (UTC)
+- Live checkout: branch `add_flood_depth` @ `ba77614`, 2 commits ahead of origin, untracked scratch/diagnostics only
+- Release worktree: `D:/projects/irt_release_qdm_v1` (WSL `/mnt/d/projects/irt_release_qdm_v1`), branch `release/qdm_v1` @ `01c31c8`, clean apart from untracked `.scratch/`
+- Nothing pushed
+- Last Updated: 2026-10-22 (UTC)
 - Notes:
-  - Heat Risk national-ruler pilot hardening (CHG-0349 through CHG-0354) is committed at `a0ab120` and user-confirmed applied.
-  - Targeted pilot tests pass (9/9) and the three-state no-map smoke succeeds. The full suite has 15 failures outside the pilot paths; treat these as a recorded baseline, not a green suite.
-  - A later, uncommitted working set appeared while this handoff was being prepared. It appears to address all five review findings as CHG-0356 through CHG-0360 (strict shard and area gates, reconciliation split, degraded-mode artifact, concat warning, and CLI help), with tests/docs, but has not been reviewed or run.
-  - The original smoke directory appears to have been regenerated with the new schema, so it is no longer a trustworthy pre-change comparison artifact. The `_v2` smoke remains available.
+  - Active programme: the qdm_v1 bias-correction release, specified by `docs/diagnostics/qdm_applicability/ROLLOUT_CONTRACTS.md` (CHG-0720, rev 6, frozen 2026-10-21). The release-branch copy carries amendments of 2026-10-21 (§1.4) and 2026-10-22 (§2.5).
+  - Contract §8 steps 1–4 are done (CHG-0720..0723). Resume at **§8 step 5** (catalog and sources). Steps 2–9 are committed only on `release/qdm_v1`, never on the live checkout (§1.12).
+  - Frozen release matrix: roster hash `023e5921ced898cdfe0dccedb6fdb5203722a092be222a2facdd64f873b43643`. Model counts: corrected temperature 21, corrected wet-bulb 19, tas-only 22, WBGT 16. Admin units: 784 districts, 7,137 blocks.
+  - The pre-September notes below (Heat Risk pilot, CHG-0349..0361) are historical; their open threads remain listed.
 
 ---
 
@@ -50,6 +50,18 @@ Until then, agents should keep the working ledger **in chat** and produce a
 | CHG-0359 | SUGGESTED | `tools/diagnostics/heat_risk_national_ruler_pilot.py`, `tests/test_heat_risk_national_ruler_pilot.py` | Preserve the `roster_reconciliation.csv` output contract in degraded/no-roster and empty-master runs. | New test is present but not yet run or reviewed. | a0ab120 + dirty | Uncommitted; not user-confirmed. |
 | CHG-0360 | SUGGESTED | `tools/diagnostics/heat_risk_national_ruler_pilot.py`, `tests/test_heat_risk_national_ruler_pilot.py`, `tools/README.md`, `MANIFEST.md` | Avoid concatenating empty CDF support frames and correct the stale `--states` help/contract text. | Changes are present but not yet run or reviewed. | a0ab120 + dirty | Uncommitted; not user-confirmed. |
 | CHG-0361 | APPLIED (user-confirmed) | `docs/HANDOFF.md` | Persisted the Heat Risk pilot implementation review, validation evidence, live dirty-tree state, pending follow-ups, and exact resume steps for compaction. | Documentation-only; checked diff and repository status. | a0ab120 + dirty | Administrative handoff update requested directly by the user. |
+| CHG-0704 | APPLIED (user-confirmed) | `docs/diagnostics/qdm_applicability/` | QDM applicability across deployed metrics; Twb>=28 humidity-threshold inflation documented. | Diagnostic write-up. | b18a751 | — |
+| CHG-0705 | APPLIED (user-confirmed) | `docs/diagnostics/qdm_applicability/` | Precipitation QDM applicability against IMD 1990–2010, window sensitivity; corrected the ERA5 CDD claim. | Diagnostic run and write-up. | caf9996 | — |
+| CHG-0706 | APPLIED (user-confirmed) | IMD downloader | IMD downloader extended to tmax/tmin; never replaces existing files. | Download completed. | 1131afe | — |
+| CHG-0707 | APPLIED (user-confirmed) | `docs/diagnostics/qdm_applicability/` | tasmax/tasmin metrics and aridity scored against IMD Tmax/Tmin. | Diagnostic run and write-up. | 1c2e11c | — |
+| CHG-0708 | APPLIED (user-confirmed) | ERA5 acquisition | Hourly ERA5 t2m/d2m for India 1990–2010 as the national humidity reference. | Download verified. | 1e7834b | — |
+| CHG-0709–CHG-0713 | APPLIED (user-confirmed) | `docs/diagnostics/qdm_applicability/` | National ERA5 daily humidity reference on the NEX grid; wet-bulb QDM tests A/B on all 4,625 land cells, districts, map impact; README §7 write-up. | Diagnostic runs and write-ups. | e248682, e932ab5, b4dc757, d04538a | — |
+| CHG-0714–CHG-0719 | APPLIED (user-confirmed) | `docs/diagnostics/qdm_applicability/` | Station checks, all-model QDM tests, and the CMCC-CM2-SR5/TaiESM1 defective temperature files (NASA Tech Note rev 5). | Diagnostic runs and write-ups. | 02bf92c | Ruling 2026-10-19: drop both models from every temperature-based metric. |
+| CHG-0720 | APPLIED (user-confirmed) | `docs/diagnostics/qdm_applicability/ROLLOUT_CONTRACTS.md` | qdm_v1 rollout contracts, revision 6, frozen. | Documentation only. | ba77614 | Spec for every later qdm_v1 CHG. |
+| CHG-0721 | APPLIED (user-confirmed) | `india_resilience_tool/compute/qdm.py`, `qdm_io.py`, tests, `tools/diagnostics/qdm_v1_parity.py` | Production QDM core, units/Stull/serialization contracts. | Gate V1 PASS: 80,230 of 80,231 corrections bitwise identical, max diff 2.4e-9; qdm tests pass. | fe6630a (release/qdm_v1) | — |
+| CHG-0722 | APPLIED (user-confirmed) | `tools/pipeline/build_qdm_geography.py`, `config/qdm_v1/{geography,temp_eligibility,twb_eligibility}.parquet`, tests | Geography and eligibility artifacts; §1.4 amendment (IMD box rule >= 99 % valid days; 111 mainland cells pass through raw; Himalaya 480 masked / 100 low). | Land mask identical across 1,932 files; G5 counts recorded; 38 qdm tests pass. | 46eab1b (release/qdm_v1) | — |
+| CHG-0723 | APPLIED (user-confirmed) | `config/model_policy.py`, `tools/pipeline/build_release_matrix.py`, `check_release_universe.py`, `compute_indices_multiprocess.py`, `compute/master_builder.py`, WBGT tools, tests, docs, `config/qdm_v1/{release_matrix,release_units,permitted_missing}.parquet`, contract §2.5 | Model-exclusion policy and enforcement (planner, ensembles, masters, WBGT 18→16); release matrix with frozen rosters; universe check; 2026-10-22 rulings (KIOST-ESM out of wet-bulb; KACE-1-0-G kept; previous-December 1989/2019 read raw). | 51 new tests pass; targeted suites 348 pass, 4 fail identically at 46eab1b (pre-existing); `--check-frozen` clean. | 4a2bfa4, 01c31c8 (release/qdm_v1) | Full suite deferred to the §5 step 11 gate. |
+| CHG-0724 | APPLIED (user-confirmed) | `docs/HANDOFF.md` | Persisted the qdm_v1 programme state (CHG-0704..0723), rulings, open threads and resume steps. | Documentation only. | ba77614 + dirty | Administrative handoff update requested directly by the user. |
 | CHG-0001 | SUGGESTED |  |  |  |  |  |
 
 Statuses:
@@ -80,6 +92,21 @@ Add sections per file as needed:
 
 ## Open Threads / Known Issues
 
+### qdm_v1 release (active)
+
+- [ ] **Next: §8 step 5 (CHG-0725 or later; grep before allocating).** Corrected-file catalog generations (semantic and physical hashes, identity chain), root ownership, catalog-backed provider, the §1.2 `check_policy` table, `corrected_input_preflight` (exit 0/3/4), `resolve_task_sources` replacing `_metric_role_varnames` (`compute_indices_multiprocess.py:1819`), task source identity in the markers, method-version bumps (§1.3), tests. The resolver and preflight must honour the matrix's `auxiliary_sources` (raw Dec 1989 / Dec 2019).
+- [ ] **29 Feb ruling (user, 2026-10-22): exclude 29 Feb from the QDM fit samples on both the model and the IMD side, as V1 did (`sample_mask=not_feb29_mask`); 29 Feb is still corrected in the output; KACE-1-0-G's 30 Feb stays in the fit, folded onto 28 Feb.** Not yet written into `ROLLOUT_CONTRACTS.md`; add it before the step 7 builder.
+- [ ] Remaining steps after 5: 6 (locking, independent of 5), 7 (builder and pilot: G3, G4, V2, report to user), 8 (national corrected build, long), 9 (promotion tool), 10–13 (staging, disclosure, seal, promotion), 14 (git merges).
+- [ ] Shade release `shade-cp-20261011`: the rollback window must be closed with the user's sign-off before §5 step 8.
+- [ ] KIOST-ESM: excluded from wet-bulb "for now"; its ssp245 `hurs` 2058 is absent from NASA's S3 archive in every version. Revisit only if NASA publishes it.
+- [ ] Reproducibility gap: `tools/diagnostics/wbgt_qdm_bias_correction.py` is untracked on `add_flood_depth`, but the committed `qdm_applicability.py` imports it.
+- [ ] GMTED tiles live in the main checkout's git-ignored `scratch/wbgt_outdoor_pilot_qc/elevation/`; consider moving them to `irt_data/gmted2010/`.
+- [ ] graphify graph uses the pre-#1504 node-ID scheme; `graphify extract --force` needs approval.
+- [ ] `MODEL_DEFAULTS` in `tools/diagnostics/wbgt_route_b_prepare.py` (pilot default) still names CMCC-CM2-SR5; the publishers don't use it.
+- [ ] To disclose: 111 mainland + 50 island cells keep raw temperature; the first winter season reads a raw December; KIOST-ESM absent from wet-bulb; CMCC-CM2-SR5 and TaiESM1 dropped from temperature metrics.
+
+### Earlier threads
+
 - [ ] CHG-0031: `--level admin` non-scoped optimized-bundle build under-plans geometry (2 tasks, missing `adm1.geojson` + `admin_block_index.parquet`); parity audit reports `issues=1`. `--include-shared-admin-artifacts` flag does not fix it. See ledger entry.
 - [ ] Sectoral lens rework: Life & Livelihood Loss Risk dossier + config migration still outstanding (the other 7 sectoral bundles are migrated).
 - [ ] CHG-0032-RT: Agricultural Risk artifact rebuild deferred to data-prod environment — see BL-0021 for commands and prerequisites.
@@ -92,6 +119,19 @@ Add sections per file as needed:
 ---
 
 ## Resume Checklist (fast)
+
+### qdm_v1 release (active)
+
+1) Confirm both snapshots:
+   - `git -C /mnt/d/projects/india_resilience_tool status --short --branch` (expect `add_flood_depth`)
+   - `git -C /mnt/d/projects/irt_release_qdm_v1 status --short --branch` and `git -C /mnt/d/projects/irt_release_qdm_v1 log --oneline -1` (expect `01c31c8`)
+2) Read `ROLLOUT_CONTRACTS.md` §1.1–§1.3 and §8 on the release worktree, plus the 2026-10-21 and 2026-10-22 amendments.
+3) Propose step 5 as one CHG with a plan; wait for `APPROVED: APPLY` before writing code. All work goes on `release/qdm_v1`.
+4) Run Python with the Windows `irt` env (`/mnt/c/Users/22015611/AppData/Local/miniconda3/envs/irt/python.exe`) from the worktree; clear `__pycache__` after WSL-side edits.
+5) Re-check the frozen matrix any time: `python -m tools.pipeline.build_release_matrix --check-frozen` (exit 0 = no frozen model missing).
+6) Full pytest is deferred to the §5 step 11 gate; never run it during long computes.
+
+### Earlier (Heat Risk pilot, 2026-09-08)
 
 1) Confirm snapshot:
    - `git status --short --branch`
