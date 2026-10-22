@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="607.22" viewBox="0 95.68 1200 607.22" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="637.22" viewBox="0 95.68 1200 637.22" role="img" aria-labelledby="title desc">
 <title id="title">FIG-11. Temporal aggregation and ensemble chain</title>
-<desc id="desc">Daily to annual to period to ensemble schematic.</desc>
+<desc id="desc">Annual cell indices, metric-specific spatial and temporal reductions, then ensemble summaries.</desc>
 <style>
 text { font-family: Arial, Helvetica, sans-serif; fill: #1f2933; }
 .title { font-size: 26px; font-weight: 700; }
@@ -18,7 +18,7 @@ text { font-family: Arial, Helvetica, sans-serif; fill: #1f2933; }
 <path d="M 1 1 L 11 6 L 1 11 z" fill="#52606d"/>
 </marker>
 </defs>
-<rect x="0" y="95.68" width="1200" height="607.22" fill="white" data-bg="canvas"/>
+<rect x="0" y="95.68" width="1200" height="637.22" fill="white" data-bg="canvas"/>
 <rect x="70" y="165" width="220" height="104" rx="6" fill="#dff0fb" stroke="#2f80b7" stroke-width="1.8" class="flow-box"/>
 <text x="180.0" y="200.5" class="label" text-anchor="middle" data-box="70,165,220,104">Daily model fields</text>
 <text x="180.0" y="223.5" class="small" text-anchor="middle" data-box="70,165,220,104">tasmax, pr, etc.</text>
@@ -30,24 +30,25 @@ text { font-family: Arial, Helvetica, sans-serif; fill: #1f2933; }
 <text x="465.0" y="240.5" class="small" text-anchor="middle" data-box="350,155,230,124">SPI spell counts</text>
 <path class="arrow" d="M 582.0 217.0 L 640.0 217.0"/>
 <rect x="640" y="155" width="230" height="124" rx="6" fill="#fff8e6" stroke="#c77700" stroke-width="1.8" class="flow-box"/>
-<text x="755.0" y="200.5" class="label" text-anchor="middle" data-box="640,155,230,124">Annual → period mean</text>
-<text x="755.0" y="223.5" class="small" text-anchor="middle" data-box="640,155,230,124">example: 2040-2060</text>
-<text x="755.0" y="240.5" class="small" text-anchor="middle" data-box="640,155,230,124">21 annual index fields</text>
+<text x="755.0" y="192.0" class="label" text-anchor="middle" data-box="640,155,230,124">Period + spatial</text>
+<text x="755.0" y="209.0" class="label" text-anchor="middle" data-box="640,155,230,124">reduction</text>
+<text x="755.0" y="232.0" class="small" text-anchor="middle" data-box="640,155,230,124">Mean or maximum, per metric</text>
+<text x="755.0" y="249.0" class="small" text-anchor="middle" data-box="640,155,230,124">Polygon area-weighting</text>
 <path class="arrow" d="M 872.0 217.0 L 930.0 217.0"/>
 <rect x="930" y="155" width="210" height="124" rx="6" fill="#fde2e7" stroke="#b8324f" stroke-width="1.8" class="flow-box"/>
 <text x="1035.0" y="192.0" class="label" text-anchor="middle" data-box="930,155,210,124">Per-model period</text>
-<text x="1035.0" y="209.0" class="label" text-anchor="middle" data-box="930,155,210,124">mean</text>
+<text x="1035.0" y="209.0" class="label" text-anchor="middle" data-box="930,155,210,124">value</text>
 <text x="1035.0" y="232.0" class="small" text-anchor="middle" data-box="930,155,210,124">one value per model</text>
 <text x="1035.0" y="249.0" class="small" text-anchor="middle" data-box="930,155,210,124">per admin unit</text>
 <line x1="350" y1="132" x2="870" y2="132" stroke="#2b8a7e" stroke-width="1.5"/>
 <line x1="350" y1="132" x2="350" y2="145" stroke="#2b8a7e" stroke-width="1.5"/>
 <line x1="870" y1="132" x2="870" y2="145" stroke="#2b8a7e" stroke-width="1.5"/>
-<text x="610.0" y="122.0" class="small" text-anchor="middle">1. time-average within each model</text>
-<text x="600.0" y="340.0" class="label" text-anchor="middle">Available model period means form ensemble statistics</text>
+<text x="610.0" y="122.0" class="small" text-anchor="middle">1. annual indices and metric-specific reductions</text>
+<text x="600.0" y="340.0" class="label" text-anchor="middle">Available model period values form ensemble statistics</text>
 <line x1="132" y1="472" x2="448" y2="472" stroke="#d9e2ec" stroke-width="1.1"/>
 <line x1="132" y1="436" x2="132" y2="508" stroke="#d9e2ec" stroke-width="1.1"/>
 <line x1="448" y1="436" x2="448" y2="508" stroke="#d9e2ec" stroke-width="1.1"/>
-<text x="290.0" y="530.0" class="small" text-anchor="middle">Available model means</text>
+<text x="290.0" y="530.0" class="small" text-anchor="middle">Available model values</text>
 <line x1="150" y1="472" x2="150" y2="495.76" stroke="#8b95a1" stroke-width="0.9"/>
 <circle cx="150" cy="495.8" r="4.2" fill="#8b95a1" fill-opacity="0.78"/>
 <line x1="162" y1="472" x2="162" y2="490.0" stroke="#8b95a1" stroke-width="0.9"/>
@@ -109,7 +110,9 @@ text { font-family: Arial, Helvetica, sans-serif; fill: #1f2933; }
 <line x1="850" y1="424" x2="850" y2="438" stroke="#b8324f" stroke-width="1.5"/>
 <line x1="1058" y1="424" x2="1058" y2="438" stroke="#b8324f" stroke-width="1.5"/>
 <text x="954.0" y="414.0" class="small" text-anchor="middle">2. ensemble-average across models</text>
-<rect x="210" y="620" width="780" height="66" rx="5" fill="#f4f6f8" stroke="#8b95a1" stroke-width="1.8" class="flow-box"/>
-<text x="600.0" y="645.0" class="label" text-anchor="middle" data-box="210,620,780,66">Composite contract</text>
-<text x="600.0" y="668.0" class="small" text-anchor="middle" data-box="210,620,780,66">Composite scores use the ensemble mean; spread statistics are retained for diagnostics.</text>
+<rect x="210" y="620" width="780" height="96" rx="5" fill="#f4f6f8" stroke="#8b95a1" stroke-width="1.8" class="flow-box"/>
+<text x="600.0" y="643.0" class="label" text-anchor="middle" data-box="210,620,780,96">Reduction order</text>
+<text x="600.0" y="666.0" class="small" text-anchor="middle" data-box="210,620,780,96">Heat / cold / rainfall means: annual cell index -&gt; admin -&gt; period mean</text>
+<text x="600.0" y="683.0" class="small" text-anchor="middle" data-box="210,620,780,96">Drought: cell period mean or maximum -&gt; area-weighted admin</text>
+<text x="600.0" y="700.0" class="small" text-anchor="middle" data-box="210,620,780,96">SPI maximum spells: cell maxima first; averaging first changes the answer.</text>
 </svg>

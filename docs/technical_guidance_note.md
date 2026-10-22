@@ -110,7 +110,7 @@ IRT aggregates individual-year climate indices into the following multi-year win
 | Mid-century | 2040–2060 | Mid-century projection |
 | End-century | 2060–2080 | End-of-century projection |
 
-Each future window is an inclusive 21-year mean (e.g. 2020–2040 covers the years 2020 through 2040). The endpoint years 2040 and 2060 are each shared by two adjacent windows, so the windows abut rather than leaving gaps between them.
+Each future window contains 21 years inclusively (e.g. 2020–2040 covers the years 2020 through 2040). Most metrics report a period mean; SPI maximum-spell metrics use a period maximum before spatial aggregation (§4.3). The endpoint years 2040 and 2060 are each shared by two adjacent windows, so the windows abut rather than leaving gaps between them.
 
 The anchor period (1990–2010) falls entirely within the historical simulation run (1950–2014); no splicing of historical and SSP files is required (→ §4.3).
 
@@ -141,7 +141,7 @@ Temperature variables are converted from kelvin to degrees Celsius (°C) and pre
 
 Riverine flood metrics (→ §5.5) are derived from the **CEMS-GloFAS Global River Flood Hazard Maps** (Version 2.1), a product of the Copernicus Emergency Management Service (CEMS) published by the European Commission Joint Research Centre. IRT uses the **RP-100** (1-in-100-year return period) raster layers: flood depth (metres) and flood extent (binary inundation mask).
 
-Because this is a static, observationally-derived snapshot product rather than a future climate projection, the Riverine Flood domain carries a "Snapshot" scenario label in the tool and is not available under SSP2-4.5 or SSP5-8.5.
+The maps use LISFLOOD hydrological simulations and LISFLOOD-FP inundation modelling (Baugh et al. 2024). They describe modelled riverine flood hazard, rather than observed inundation from a particular event. Because this is a static modelled hazard product rather than a future climate projection, the Riverine Flood domain carries a "Snapshot" scenario label in the tool and is not available under SSP2-4.5 or SSP5-8.5.
 
 **Source:** Baugh et al. (2024) — full citation in References.
 
@@ -211,11 +211,13 @@ NEX-GDDP-CMIP6 is publicly available via the NASA Center for Climate Simulation 
 
 **Internal validation: Telangana domain**
 
-As part of dataset QA, a validation analysis was conducted comparing NEX-GDDP-CMIP6 historical daily output against ERA5 reanalysis and IMD gridded observations over the Telangana domain for the period 1980–1985, using polygon-overlap area weighting for spatial aggregation. Results should be interpreted in the context of this limited spatial and temporal sample; they are illustrative of the dataset's bias characteristics over one state and six historical years, not a full pan-India validation of all models, hazards, or seasons.
+The figures below retain an exploratory comparison of historical NEX-GDDP-CMIP6 output with ERA5 reanalysis and IMD gridded observations for 1980–1985. They illustrate selected distributional differences over Telangana and its surrounding bounding box. They do not establish pan-India accuracy, weather-prediction skill, or validation of every published indicator.
 
-*Temperature*: The 24-model ensemble reproduces ERA5 mean near-surface temperature over Telangana with good fidelity. The ERA5 domain-mean daily temperature is 27.3°C; most individual GCMs fall within ±0.5°C of this value (model range approximately 26.8–28.0°C), with tight clustering in normalised standard deviation and spatial correlation visible in the Taylor diagram.
+**Reading the Taylor diagrams.** Each model point represents a daily area-mean temperature or precipitation series over 15–21°N, 76.5–82°E. Spatial averaging uses cosine-of-latitude weights over that box. The radius shows the series' standard deviation in physical units (°C or mm day⁻¹), not a normalised standard deviation. The angle shows correlation with the reference series on common calendar dates. The star marks the reference standard deviation at correlation 1; dashed arcs show centred RMS difference. Mean bias is removed before these statistics are calculated, so proximity to the star does not establish agreement in mean temperature or rainfall.
 
-*Precipitation*: Area-mean daily precipitation for ERA5 (2.47 mm day⁻¹) and IMD (2.65 mm day⁻¹) agree closely at the seasonal mean scale. Spatial correlations between district-level precipitation metrics and ERA5 for the best-performing models range from 0.81 to 0.90, indicating moderate spatial skill at district resolution. However, the ensemble systematically underestimates peak daily rainfall intensities: the IMD Rx1day (mean annual maximum 1-day rainfall) for Adilabad district is approximately 77 mm day⁻¹, while the 24 CMIP6 models range from approximately 33 to 55 mm day⁻¹ — a consistent dry bias in extreme events that persists after BCSD.
+Historical GCM simulations are free-running climate realisations, not reconstructions of observed daily weather. Date-paired correlations here can reflect the shared seasonal cycle; they must not be interpreted as spatial pattern skill or ability to reproduce individual observed events. These plots do not measure spatial pattern correlation; no spatial-skill estimate is inferred from them.
+
+**Reading the Adilabad comparison.** For each dataset, the diagnostic first area-averages daily precipitation over the district using polygon-overlap weights, then takes each year's maximum and averages those maxima over 1980–1985. The plotted IMD value is approximately 77 mm day⁻¹, compared with model values of roughly 33–55 mm day⁻¹. This indicates lower extremes in the model sample for this diagnostic. The dashed line is the mean of the plotted model values. Because spatial averaging precedes the annual maximum, these bars are not the current grid-first Rx1day dashboard statistic (§4.1); they provide historical context rather than direct validation of that output.
 
 Several mechanisms can contribute to this underestimation. The convective processes that generate intense short-duration rainfall events are parameterised at each GCM's native grid spacing — ranging from approximately 70 km (EC-Earth3, the finest in the ensemble) to 310 km (CanESM5, the coarsest), with most models at 100–200 km; these are approximate physical grid spacings (grid interval × ~111 km), not the coarser CMIP6 nominal-resolution attributes (e.g. 500 km for CanESM5). Daily BCSD bias correction does not resolve those processes. Its subsequent bilinear spatial disaggregation can also smooth extreme values, a limitation identified by Thrasher et al. (2022). Differences between the reference datasets and their spatial support can further affect the comparison.
 
@@ -223,9 +225,9 @@ The Telangana comparison demonstrates a dry bias in this sample, but does not se
 
 *Comparative context*: Jain et al. (2019) evaluated the NEX-GDDP (CMIP5-era) product against IMD gridded observations over the Indian subcontinent for the summer monsoon season (1975–2005), benchmarking it against multi-model means from 28 raw CMIP5 models and 10 CORDEX regional models. NEX-GDDP surpassed both CMIP5 and CORDEX in reproducing seasonal mean temperature and precipitation patterns (spatial pattern correlation ~0.8; RMSE ~4.25°C for temperature and ~2.48 mm day⁻¹ for precipitation), inter-annual variability, and annual cycle characteristics. The simulation of extremes was also found to be more realistic in NEX-GDDP relative to raw CMIP5 and CORDEX output, with reduced inter-model spread — supporting the use of the NEX-GDDP product for climate change impact assessment. Although these findings pertain to the CMIP5-era version of NEX-GDDP, the BCSD methodology is common to both the CMIP5 and CMIP6 versions; the results are therefore informative about the relative improvement that the downscaling procedure confers over raw GCM output.
 
-[FIGURE: FIG-V1V2V3_taylor.png | Taylor diagrams summarise Telangana 1980–1985 model skill for temperature and precipitation against ERA5 and IMD references.]
+[FIGURE: FIG-V1V2V3_taylor.png | Historical diagnostic: daily area-mean series over the Telangana bounding box, 1980–1985. Radius is standard deviation in physical units; angle is date-paired correlation, not spatial or weather-prediction skill.]
 
-[FIGURE: FIG-V5_rx1day_adilabad.png | Adilabad Rx1day comparison shows observed IMD annual-maximum daily rainfall above the CMIP6 model range for 1980–1985.]
+[FIGURE: FIG-V5_rx1day_adilabad.png | Historical diagnostic: mean of annual maxima of district-mean daily rainfall, Adilabad, 1980–1985. Spatial averaging precedes the maximum, unlike current grid-first Rx1day outputs; the dashed line is the plotted model mean.]
 
 **Known limitations relevant to India**
 
@@ -242,7 +244,7 @@ Three classes of systematic limitation are relevant to users interpreting IRT ou
 ## 4. Grid-First Compute and Post-Processing
 
 
-This section describes the transformation from gridded climate data to administrative-unit values. The sequence is: compute each climate index on the 0.25° grid, aggregate those grid-cell values to districts and blocks using area-overlap weights, average annual values into multi-year periods, combine the available valid model estimates with equal weights.
+This section describes the transformation from gridded climate data to administrative-unit values. Each annual climate index is computed on the 0.25° grid. Metric-specific temporal reductions and polygon area-weighting then produce per-model period values, which are combined with equal weights across available valid models. The order of temporal and spatial reduction is specified below; it cannot be interchanged for nonlinear operations.
 
 ### 4.1 Architecture: Why Grid-First
 
@@ -258,7 +260,7 @@ The admin-first result is not merely less precise — it erases a multi-day extr
 
 Operating grid-first also preserves within-unit spatial heterogeneity through the final aggregation step and allows the per-cell index fields to be re-aggregated to any future boundary revision without repeating the (computationally intensive) index computation.
 
-The pipeline accordingly computes each annual climate index as a per-cell 2D field on the 0.25° grid, one year at a time, for each GCM and scenario. These annual index fields are then area-weighted and averaged to the administrative boundary set as described in §4.2.
+The pipeline accordingly computes each annual climate index as a per-cell 2D field on the 0.25° grid, one year at a time, for each GCM and scenario. These fields support annual administrative values and metric-specific period outputs. Drought period reductions, including SPI maximum spells, occur on cells before polygon aggregation (§4.3).
 
 ### 4.2 Spatial Aggregation to District and Block
 
@@ -299,21 +301,23 @@ For a linear area-weighted mean, district values and area-weighted block rollups
 
 **Temporal aggregation chain**
 
-For each metric, each GCM, and each scenario, the pipeline applies a three-stage temporal aggregation:
+For each climate metric, each GCM, and each scenario, annual cell indices feed metric-specific period and spatial reductions:
 
-[FIGURE: fig_11_temporal_aggregation_ensemble_chain.svg | Daily fields are reduced to annual cell indices, then period means, then ensemble summaries before publication.]
+[FIGURE: fig_11_temporal_aggregation_ensemble_chain.svg | Annual cell indices feed period reductions and polygon area-weighting before ensemble summaries. SPI maximum spells use per-cell period maxima before spatial averaging; most other metrics use period means.]
 
 1. **Daily → annual index.** For each calendar year $y$, the daily gridded data for that year (and, for some metrics, the preceding year) are reduced to a single annual index value per cell. The specific reduction depends on the metric family — annual mean, exceedance count, peak intensity, SPI transform, and so on — and is defined metric by metric in §5. The output is a per-cell annual index field.
 
-2. **Annual → period mean.** For each analysis period (e.g. 2020–2040), the per-cell annual index values for all years within that period are averaged to produce a single per-cell period-mean field. The averaging is an unweighted arithmetic mean over years.
+2. **Annual indices → per-model period value.** Most metrics use the arithmetic mean of annual values within the inclusive analysis window. Heat, cold, and extreme-rainfall annual cell indices are spatially aggregated to annual administrative values before their period summaries. Drought metrics instead reduce annual cell indices across the period before polygon aggregation: event counts and aridity use a period mean, while **SPI maximum drought spell uses the period maximum of within-year longest spells at each cell**. Those cell maxima are then area-weighted; an administrative value can therefore be fractional and is not necessarily the duration of one drought shared by the whole district. Coverage rules can also affect which values contribute.
 
-3. **Period mean → ensemble mean.** For each geography, metric, scenario, and period, the ensemble mean gives **equal weight to each available valid per-model period mean**. Missing model values are excluded, not replaced with zero. The contributing model count can vary with the metric's required variables and data coverage; the archive roster is not a guarantee that all models contribute to every value. Ensemble spread statistics include standard deviation, median, and 5th and 95th percentiles where available.
+3. **Per-model period values → ensemble summary.** For each geography, metric, scenario, and period, the ensemble mean gives **equal weight to each available valid per-model period value**, including values formed from period maxima. Missing model values are excluded, not replaced with zero. The contributing model count varies with required variables and data coverage. Ensemble spread statistics include standard deviation, median, and 5th and 95th percentiles where available; these describe the contributing model distribution, not a calibrated probability interval.
 
-This three-stage chain is designed to separate climate signal from noise at two distinct scales. Averaging annual index values over each multi-decadal window (stage 2) dampens interannual variability driven by modes such as ENSO and the Indian Ocean Dipole, reducing the imprint of any particular sequence of years and bringing out the underlying forced climate change signal. The 21-year windows should therefore be read as period-mean estimates, not forecasts of any single year within the period.
+**Why order matters.** Suppose two equal-area cells have annual longest drought spells of 2 and 8 months in one year, then 8 and 2 months in the next. Each cell's period maximum is 8 months, giving an area-weighted period value of 8. Averaging cells first gives 5 months in both years, whose maximum is only 5. The implemented SPI period maximum follows the former calculation. Mean reductions can commute with fixed spatial weights and identical valid support; maxima generally cannot.
+
+For metrics using period means, averaging across years dampens interannual variability driven by modes such as ENSO and the Indian Ocean Dipole. These are estimates of average annual conditions within the window. A period maximum answers a different question: the largest annual value within that window, followed by the specified spatial and ensemble summaries. Neither is a forecast for an individual year.
 
 This averaging does not eliminate local uncertainty. Santer et al. (2011) show that forced climate signals become easier to distinguish from internal variability as the averaging or trend-detection window lengthens, while Hawkins and Sutton (2012) formalise this as the *time of emergence* — the point at which the forced signal rises detectably above natural variability. Those results motivate multi-decadal averaging, but district- and block-scale indices still retain more local variability than global-mean temperature series.
 
-Averaging across 24 GCMs (stage 3) reduces sensitivity to the structural biases of any individual model; Tebaldi and Knutti (2007) provide the foundational treatment of this argument, showing that multi-model ensemble means systematically outperform individual model projections because model-specific errors arising from different structural choices are partially uncorrelated across the ensemble and therefore partially cancel in the mean. The two operations are applied in sequence — time-averaging first, then ensemble-averaging — so that each model's period mean contributes equally to the ensemble average regardless of its interannual variance.
+Combining available GCM estimates reduces dependence on any single model (Tebaldi and Knutti 2007), but shared model biases can remain. Equal weighting does not make the models independent or guarantee that the ensemble mean is more accurate for every geography and metric. Each valid per-model period value contributes equally, regardless of that model's interannual variance.
 
 **Analysis periods**
 
@@ -324,7 +328,7 @@ Averaging across 24 GCMs (stage 3) reduces sensitivity to the structural biases 
 | SSP2-4.5 and SSP5-8.5 | 2040–2060 |
 | SSP2-4.5 and SSP5-8.5 | 2060–2080 |
 
-Each future window is an inclusive 21-year mean (e.g. 2020–2040 covers 2020 through 2040), with the endpoint years 2040 and 2060 each shared by two adjacent windows (→ §2.2).
+Each future window contains 21 years inclusively (e.g. 2020–2040 covers 2020 through 2040), with the endpoint years 2040 and 2060 each shared by two adjacent windows (→ §2.2).
 
 
 ## 5. Individual Metric Definitions
@@ -351,7 +355,7 @@ All percentile-relative and spell metrics share a common threshold derivation al
 
 $$\tau_d = \text{quantile}_p\!\bigl(\{x_{y,d'} : y \in [y_1, y_2],\; |d' - d| \leq 2\}\bigr)$$
 
-where $d'$ is measured on the 365-day no-leap calendar and $[y_1, y_2]$ is the baseline period. During evaluation, day $t$ with value $x_t$ is classified as an exceedance when $x_t > \tau_{d(t)}$ (strict greater-than throughout). The threshold vector $\tau_d$ is computed once per (model, variable, baseline configuration) and applied unchanged to all evaluation years including SSP projections.
+where $d'$ is measured on the 365-day no-leap calendar and $[y_1, y_2]$ is the baseline period. During evaluation, warm indices (TX90p, TN90p, WSDI and the heatwave indices) use $x_t > \tau_{d(t)}$, while cold indices (TX10p, TN10p and CSDI) use $x_t < \tau_{d(t)}$. These percentile comparisons are strict: a value equal to the threshold does not qualify. Fixed-temperature indices retain their separately stated inclusive or exclusive comparisons. The threshold vector $\tau_d$ is computed once per (model, variable, baseline configuration) and applied unchanged to all evaluation years including SSP projections.
 
 The percentile differs between warm and cold index families, but the baseline period is held fixed:
 
@@ -489,34 +493,40 @@ Two annual aggregation statistics are derived from the monthly SPI series per ce
 - **Count of drought events**: number of contiguous episodes per year during which SPI remains continuously below −1, averaged over the analysis period. 
 - **Maximum drought spell**: longest consecutive-month period per year during which SPI is continuously below −1, expressed as the period maximum over the analysis window (not the mean).
 
-These per-cell annual metric fields are then area-weighted and aggregated to administrative units following the procedure in §4.2.
+For period outputs, these annual fields are first reduced at each cell using the specified mean or maximum, then area-weighted to administrative units (§4.2–§4.3). Annual administrative series are also available; taking a maximum of that series does not reproduce the period maximum of cell values.
 
 ### 5.4 Wet-Bulb Temperature and Humid Heat Metrics
 
-Humid-heat metrics couple temperature with humidity. The body's primary cooling mechanism under heat stress is evaporative sweat loss; at high humidity this mechanism is impaired, generating physiological strain at air temperatures well below those dangerous in dry conditions. Wet-bulb temperature ($T_{wb}$) integrates both air temperature and ambient humidity into a quantity directly proportional to the ambient evaporative cooling capacity. Sherwood and Huber (2010) established 35°C wet-bulb as the theoretical limit of human thermoregulation — the level above which the body can no longer shed metabolic heat even at rest in shade — and Raymond et al. (2020) documented that this limit has begun to be approached, and briefly exceeded, in parts of South Asia and the Persian Gulf. Subsequent empirical work has revised the practical survivability ceiling downward (to roughly 31°C for young, healthy adults under exertion; Vecellio et al. 2022), a revision the tool treats as a cautionary precedent for any threshold it adopts. IRT uses working thresholds of 28°C and 30°C, corresponding to severe and very severe occupational heat stress relevant to India's outdoor labour conditions.
+Humid-heat metrics couple temperature with humidity. Sweat evaporation removes body heat, but high humidity restricts that cooling. Wet-bulb temperature ($T_{wb}$) describes the temperature reached through evaporative cooling under specified conditions; higher values generally indicate less capacity for evaporative cooling. It is not directly proportional to a person's cooling capacity, which also depends on air movement, radiation, clothing, activity and physiology.
+
+Sherwood and Huber (2010) proposed 35°C wet-bulb as a theoretical limit under idealised conditions, and Raymond et al. (2020) reported brief observations approaching or exceeding it. Vecellio et al. (2022) found the onset of **uncompensable heat stress**—a continuing rise in core temperature—in young, healthy adults performing low-intensity activity representative of daily living. Their warm-humid experiments averaged about 30.6°C wet-bulb, with lower critical wet-bulb temperatures in hotter, drier conditions. This is not a universal survivability ceiling or a safe working limit.
+
+IRT counts days reaching **28°C** and **30°C** in its daily wet-bulb estimate as screening indicators. These are working thresholds, not validated universal occupational severity categories. They do not determine safe work duration and should not be confused with wet-bulb globe temperature (WBGT), which also accounts for radiant heat and other environmental conditions.
 
 **Stull (2011) approximation**
 
-$T_{wb}$ is computed from daily near-surface air temperature ($T$ in °C, from `tas`) and near-surface relative humidity ($RH$ in %, from `hurs`) using the empirical approximation of Stull (2011):
+$T_{wb}$ is computed from daily mean near-surface air temperature ($T$ in °C, from `tas`) and daily mean near-surface relative humidity ($RH$ in %, from `hurs`) using the empirical approximation of Stull (2011):
 
 $$T_{wb} = T \cdot \arctan\!\bigl(0.151977\,\sqrt{RH + 8.313659}\,\bigr) + \arctan(T + RH) - \arctan(RH - 1.676331) + 0.00391838 \cdot RH^{1.5} \cdot \arctan(0.023101\,RH) - 4.686035$$
 
 This approximation has a mean absolute error below 0.3°C relative to the psychrometric wet-bulb across its validity range ($-20°\text{C} \leq T \leq 50°\text{C}$, $5\% \leq RH \leq 99\%$, excepting jointly low-humidity and cold conditions), covering the $0°\text{C}$–$50°\text{C}$ range of tropical and subtropical conditions in India. $T_{wb}$ is computed day-by-day from the daily `tas` and `hurs` fields before spatial aggregation, consistent with the grid-first architecture (→ §4.1). The summer season for the summer-mean wet-bulb metric is March–May (MAM), consistent with the summer temperature means in §5.1.
 
+The daily estimate is formed from daily mean inputs; because the formula is nonlinear, it is neither an hourly peak nor necessarily the mean of hourly wet-bulb temperatures. The annual-maximum metric takes the maximum of these daily estimates. Threshold counts indicate days whose daily estimate reaches the threshold, not hours of exposure or days on which an hourly peak briefly crosses it. The Stull approximation error above does not quantify errors from daily averaging or the climate-model inputs.
+
 ### 5.5 Riverine Flood Metrics (JRC)
 
 Riverine flood metrics depart from the climate grid entirely. They are derived from the CEMS-GloFAS RP-100 raster layers (→ §2.4) and are static snapshots with no SSP scenario dimension. All three metrics are computed directly on the raster and then aggregated to administrative polygons; they do not pass through the 0.25° climate grid.
 
-**jrc_flood_depth_rp100** — Mean peak flood depth. At block level: the 95th percentile of positive flooded-cell depth values within the polygon, capturing the severe tail of the inundation depth distribution. At district level: the flooded-area-weighted mean of constituent block p95 values. Units: metres.
+**jrc_flood_depth_rp100** — RP-100 upper-tail flood depth. At block level: the 95th percentile of positive flooded-cell depth values within the polygon, capturing the severe tail of the inundation depth distribution. At district level: the flooded-area-weighted mean of constituent block p95 values. Units: metres.
 
 **jrc_flood_extent_rp100** — Share of the polygon's total area covered by positive modelled flood depth, displayed as a percentage. Units: fraction (shown as %).
 
-**jrc_flood_depth_index_rp100** — Flood severity class (ordinal 1–5: Very Low, Low, Moderate, High, Extreme). Each block's RP-100 flood depth and flood extent are first binned independently into 1–5 classes, then combined through a fixed 5×5 lookup matrix.
+**jrc_flood_depth_index_rp100** — IRT flood severity index. At block level this is an ordinal class (1–5: Very Low, Low, Moderate, High, Extreme). Each block's depth and extent are independently binned and combined through the fixed 5×5 matrix below. These bins and the matrix are IRT interpretation rules, not severity classes supplied by JRC; no independent calibration or validation of the cut-points is established in this note.
 
 [FIGURE: fig_15_jrc_rp100_severity_lookup_matrix.svg | The RP-100 flood severity class is read from a fixed depth-by-extent matrix at block level.]
 
-Depth classes (metres): ≤ 0.2 → 1; ≤ 0.5 → 2; ≤ 1.0 → 3; ≤ 2.5 → 4; > 2.5 → 5.
-Extent classes (flooded fraction of polygon): ≤ 0.01 → 1; ≤ 0.05 → 2; ≤ 0.15 → 3; ≤ 0.25 → 4; > 0.25 → 5.
+Depth classes (metres): 0–0.2 → 1; >0.2–0.5 → 2; >0.5–1.0 → 3; >1.0–2.5 → 4; >2.5 → 5. Upper bounds are inclusive.
+Extent classes (flooded fraction of polygon): 0–0.01 → 1; >0.01–0.05 → 2; >0.05–0.15 → 3; >0.15–0.25 → 4; >0.25–1 → 5. Upper bounds are inclusive.
 
 The severity class is read from the matrix (rows = extent class, columns = depth class):
 
@@ -528,7 +538,11 @@ The severity class is read from the matrix (rows = extent class, columns = depth
 | **4** | 3 | 4 | 4 | 5 | 5 |
 | **5** | 4 | 5 | 5 | 5 | 5 |
 
-Severity is scored at **block** level. District severity is the **flooded-area-weighted mean of constituent block severity classes**, computed bottom-up because directly classifying district-scale depth and extent collapses most districts to the lowest classes — district polygons are far larger than the block scale at which the bins were calibrated.
+For example, a block with depth 0.8 m (depth class 3) and extent 8% (extent class 3) receives severity class 4, High.
+
+District severity is the **flooded-area-weighted mean of valid constituent block classes**, using only blocks with positive flooded area. It can be fractional; a value of 3.5 is a summary index, not a sixth ordinal class, physical depth, flood probability or expected loss. Averaging ordinal classes assumes the numerical spacing is useful for summarisation; it does not establish equal increments of real-world damage. District severity is not obtained by applying the matrix directly to district depth and extent.
+
+**Dry versus missing support.** A block with source coverage and no positive flood depth has depth 0 m and extent 0, and maps to severity class 1. A district with valid child-block severity values but no flooded children receives 1.0. Missing source coverage is retained as missing rather than classified as dry; if all child-block severity values are missing, district severity is missing. Partially covered units require attention to coverage diagnostics: a finite output does not establish that the whole polygon was observed or modelled as dry.
 
 ---
 
@@ -558,9 +572,9 @@ Abbreviations: DOY = day-of-year percentile threshold; MAM = March–May; DJF = 
 | Warm nights % (TN90p) | tasmin | Fraction of days where tasmin > DOY 90th-pct threshold; 5-day window | % | 1990–2010 | Heat Risk, Heat Stress |
 | Annual mean wet-bulb temp | tas, hurs | Annual mean of daily Twb (Stull 2011) | °C | — | Heat Stress |
 | Summer (MAM) mean wet-bulb | tas, hurs | Mean of daily Twb (Stull 2011) in months [3,4,5] | °C | — | Heat Stress |
-| Annual max wet-bulb temp | tas, hurs | Annual maximum of daily Twb (Stull 2011) | °C | — | Heat Stress |
-| Heat stress days (Twb ≥ 28°C) | tas, hurs | Count of days where Twb (Stull 2011) ≥ 28°C | days | — | Heat Stress |
-| Severe heat stress days (Twb ≥ 30°C) | tas, hurs | Count of days where Twb (Stull 2011) ≥ 30°C | days | — | Heat Stress |
+| Annual max daily wet-bulb estimate | tas, hurs | Annual maximum of Twb estimated from daily mean tas and hurs (Stull 2011); not an hourly peak | °C | — | Heat Stress |
+| Wet-bulb days (Twb ≥ 28°C) | tas, hurs | Count of days where Twb (Stull 2011) ≥ 28°C | days | — | Heat Stress |
+| Wet-bulb days (Twb ≥ 30°C) | tas, hurs | Count of days where Twb (Stull 2011) ≥ 30°C | days | — | Heat Stress |
 | Tropical nights (TN > 28°C) | tasmin | Count of days where tasmin > 28°C | days | — | Heat Stress |
 
 ### A.2 Cold Risk
@@ -612,7 +626,7 @@ Source: CEMS-GloFAS Global River Flood Hazard Maps Version 2.1 (RP-100 layers). 
 
 | Label | Definition | Units | Role |
 |---|---|---|---|
-| Flood severity index | 5×5 depth-by-extent scoring matrix; ordinal class 1–5 (Very Low to Extreme) | severity class | Ordinal severity metric |
+| Flood severity index | Block: IRT 5×5 depth-by-extent matrix, ordinal class 1–5. District: flooded-area-weighted mean of valid block classes; may be fractional | index (1–5) | Severity screening summary |
 | RP-100 flood depth | Block: p95 of positive flooded-cell depths within polygon. District: flooded-area-weighted mean of block p95 values | m | Physical metric |
 | RP-100 flood extent | Share of polygon area with positive modelled flood depth | fraction (%) | Physical metric |
 

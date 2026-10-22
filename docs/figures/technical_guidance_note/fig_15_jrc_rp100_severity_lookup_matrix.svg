@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="633.2" viewBox="0 63.4 1200 633.2" role="img" aria-labelledby="title desc">
 <title id="title">FIG-15. JRC RP-100 severity lookup matrix</title>
-<desc id="desc">Heatmap of fixed JRC depth and extent severity classes.</desc>
+<desc id="desc">IRT block severity matrix applied to JRC flood depth and extent; district values are weighted summaries.</desc>
 <style>
 text { font-family: Arial, Helvetica, sans-serif; fill: #1f2933; }
 .title { font-size: 26px; font-weight: 700; }
@@ -22,16 +22,16 @@ text { font-family: Arial, Helvetica, sans-serif; fill: #1f2933; }
 <rect x="140" y="80" width="890" height="600" rx="6" fill="#f8fafc" stroke="#d9e2ec" stroke-width="1.2"/>
 <text x="595.0" y="108.0" class="label" text-anchor="middle">Depth class</text>
 <text x="182.0" y="355.0" class="label" text-anchor="middle" transform="rotate(-90 182 355.0)">Extent class</text>
-<text x="359.0" y="134.0" class="small" text-anchor="middle">&lt;=0.2 m</text>
-<text x="477.0" y="134.0" class="small" text-anchor="middle">&lt;=0.5 m</text>
-<text x="595.0" y="134.0" class="small" text-anchor="middle">&lt;=1.0 m</text>
-<text x="713.0" y="134.0" class="small" text-anchor="middle">&lt;=2.5 m</text>
+<text x="359.0" y="134.0" class="small" text-anchor="middle">0-0.2 m</text>
+<text x="477.0" y="134.0" class="small" text-anchor="middle">&gt;0.2-0.5 m</text>
+<text x="595.0" y="134.0" class="small" text-anchor="middle">&gt;0.5-1.0 m</text>
+<text x="713.0" y="134.0" class="small" text-anchor="middle">&gt;1.0-2.5 m</text>
 <text x="831.0" y="134.0" class="small" text-anchor="middle">&gt;2.5 m</text>
-<text x="282.0" y="195.0" class="small" text-anchor="end">&lt;=1%</text>
-<text x="282.0" y="277.0" class="small" text-anchor="end">&lt;=5%</text>
-<text x="282.0" y="359.0" class="small" text-anchor="end">&lt;=15%</text>
-<text x="282.0" y="441.0" class="small" text-anchor="end">&lt;=25%</text>
-<text x="282.0" y="523.0" class="small" text-anchor="end">&gt;25%</text>
+<text x="282.0" y="195.0" class="small" text-anchor="end">0-1%</text>
+<text x="282.0" y="277.0" class="small" text-anchor="end">&gt;1-5%</text>
+<text x="282.0" y="359.0" class="small" text-anchor="end">&gt;5-15%</text>
+<text x="282.0" y="441.0" class="small" text-anchor="end">&gt;15-25%</text>
+<text x="282.0" y="523.0" class="small" text-anchor="end">&gt;25-100%</text>
 <rect x="300" y="150" width="118" height="82" rx="0" fill="#dff0fb" stroke="white" stroke-width="2.0"/>
 <text x="359.0" y="188.0" class="label" text-anchor="middle">1</text>
 <text x="359.0" y="208.0" class="tiny" text-anchor="middle">Very low</text>
@@ -108,7 +108,7 @@ text { font-family: Arial, Helvetica, sans-serif; fill: #1f2933; }
 <text x="831.0" y="516.0" class="label" text-anchor="middle">5</text>
 <text x="831.0" y="536.0" class="tiny" text-anchor="middle">Extreme</text>
 <rect x="300" y="150" width="590" height="410" rx="0" fill="none" stroke="#52606d" stroke-width="1.6"/>
-<text x="595.0" y="598.0" class="small" text-anchor="middle">Rows = extent class; columns = depth class.</text>
+<text x="595.0" y="598.0" class="small" text-anchor="middle">IRT block classes; interval upper bounds are inclusive.</text>
 <text x="185.0" y="602.0" class="label" text-anchor="start">Severity class</text>
 <rect x="185" y="620" width="34" height="24" rx="3" fill="#dff0fb" stroke="#d9e2ec" stroke-width="1.0"/>
 <text x="232.0" y="637.0" class="small" text-anchor="start">1: Very low</text>

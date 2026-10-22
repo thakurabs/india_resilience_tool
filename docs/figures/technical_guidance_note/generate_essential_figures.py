@@ -1001,25 +1001,26 @@ def figure_10() -> str:
 
 
 def figure_11() -> str:
+    """Show metric-specific temporal and spatial reductions before model summaries."""
     body: list[str] = []
     body.extend(box(70, 165, 220, 104, COLORS["light_blue"], COLORS["source"], "Daily model fields", ["tasmax, pr, etc.", "one GCM member"]))
     body.append(arrow(292, 217, 350, 217))
     body.extend(box(350, 155, 230, 124, COLORS["light_teal"], COLORS["process"], "Daily \u2192 annual index", ["hot days, Rx1day,", "SPI spell counts"]))
     body.append(arrow(582, 217, 640, 217))
-    body.extend(box(640, 155, 230, 124, "#fff8e6", COLORS["hazard"], "Annual \u2192 period mean", ["example: 2040-2060", "21 annual index fields"]))
+    body.extend(box(640, 155, 230, 124, "#fff8e6", COLORS["hazard"], "Period + spatial reduction", ["Mean or maximum, per metric", "Polygon area-weighting"]))
     body.append(arrow(872, 217, 930, 217))
-    body.extend(box(930, 155, 210, 124, COLORS["light_rose"], COLORS["output"], "Per-model period mean", ["one value per model", "per admin unit"]))
+    body.extend(box(930, 155, 210, 124, COLORS["light_rose"], COLORS["output"], "Per-model period value", ["one value per model", "per admin unit"]))
     body.append(line(350, 132, 870, 132, COLORS["process"], 1.5))
     body.append(line(350, 132, 350, 145, COLORS["process"], 1.5))
     body.append(line(870, 132, 870, 145, COLORS["process"], 1.5))
-    body.append(text(610, 122, "1. time-average within each model", "small", "middle"))
+    body.append(text(610, 122, "1. annual indices and metric-specific reductions", "small", "middle"))
 
     fan_x0, fan_y0 = 110, 390
-    body.append(text(600, 340, "Available model period means form ensemble statistics", "label", "middle"))
+    body.append(text(600, 340, "Available model period values form ensemble statistics", "label", "middle"))
     body.append(line(132, fan_y0 + 82, 448, fan_y0 + 82, COLORS["grid"], 1.1))
     body.append(line(132, fan_y0 + 46, 132, fan_y0 + 118, COLORS["grid"], 1.1))
     body.append(line(448, fan_y0 + 46, 448, fan_y0 + 118, COLORS["grid"], 1.1))
-    body.append(text(290, fan_y0 + 140, "Available model means", "small", "middle"))
+    body.append(text(290, fan_y0 + 140, "Available model values", "small", "middle"))
     member_values = [17, 25, 31, 35, 39, 42, 44, 46, 49, 51, 53, 55, 57, 59, 61, 62, 64, 66, 68, 70, 72, 75, 79, 84]
     for i in range(24):
         x = 150 + i * 12
@@ -1045,12 +1046,14 @@ def figure_11() -> str:
             66,
             "#f4f6f8",
             COLORS["grey"],
-            "Composite contract",
-            ["Composite scores use the ensemble mean; spread statistics are retained for diagnostics."],
+            "Reduction order",
+            ["Heat / cold / rainfall means: annual cell index -> admin -> period mean",
+             "Drought: cell period mean or maximum -> area-weighted admin",
+             "SPI maximum spells: cell maxima first; averaging first changes the answer."],
             radius=5,
         )
     )
-    return Svg().wrap(body, "FIG-11. Temporal aggregation and ensemble chain", "Daily to annual to period to ensemble schematic.")
+    return Svg().wrap(body, "FIG-11. Temporal aggregation and ensemble chain", "Annual cell indices, metric-specific spatial and temporal reductions, then ensemble summaries.")
 
 
 def figure_12() -> str:
@@ -1201,6 +1204,7 @@ def figure_14() -> str:
 
 
 def figure_15() -> str:
+    """Show IRT block severity rules applied to modelled JRC depth and extent."""
     body: list[str] = []
     matrix = [
         [1, 2, 2, 3, 4],
@@ -1209,8 +1213,8 @@ def figure_15() -> str:
         [3, 4, 4, 5, 5],
         [4, 5, 5, 5, 5],
     ]
-    depth_labels = ["<=0.2 m", "<=0.5 m", "<=1.0 m", "<=2.5 m", ">2.5 m"]
-    extent_labels = ["<=1%", "<=5%", "<=15%", "<=25%", ">25%"]
+    depth_labels = ["0-0.2 m", ">0.2-0.5 m", ">0.5-1.0 m", ">1.0-2.5 m", ">2.5 m"]
+    extent_labels = ["0-1%", ">1-5%", ">5-15%", ">15-25%", ">25-100%"]
     severity_colors = {
         1: "#dff0fb",
         2: "#b7e3d8",
@@ -1258,7 +1262,7 @@ def figure_15() -> str:
             body.append(text(x + cell_w / 2, y + 58, severity_names[severity], "tiny", "middle"))
 
     body.append(rect(x0, y0, grid_w, grid_h, "none", COLORS["muted"], stroke_width=1.6))
-    body.append(text(x0 + grid_w / 2, y0 + grid_h + 38, "Rows = extent class; columns = depth class.", "small", "middle"))
+    body.append(text(x0 + grid_w / 2, y0 + grid_h + 38, "IRT block classes; interval upper bounds are inclusive.", "small", "middle"))
 
     legend_x, legend_y = 185, 620
     body.append(text(legend_x, legend_y - 18, "Severity class", "label"))
@@ -1267,7 +1271,7 @@ def figure_15() -> str:
         body.append(rect(x, legend_y, 34, 24, severity_colors[severity], COLORS["grid"], stroke_width=1.0, radius=3))
         body.append(text(x + 47, legend_y + 17, f"{severity}: {severity_names[severity]}", "small"))
 
-    return Svg().wrap(body, "FIG-15. JRC RP-100 severity lookup matrix", "Heatmap of fixed JRC depth and extent severity classes.")
+    return Svg().wrap(body, "FIG-15. JRC RP-100 severity lookup matrix", "IRT block severity matrix applied to JRC flood depth and extent; district values are weighted summaries.")
 
 
 def figure_18() -> str:
