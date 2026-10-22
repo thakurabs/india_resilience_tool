@@ -63,10 +63,11 @@ text { font-family: Arial, Helvetica, sans-serif; fill: #1f2933; }
 <text x="705.0" y="156.0" class="label" text-anchor="middle">Weighted average</text>
 <g class="math-label" data-math-tex="\bar{v}_i = \frac{\sum_j a_{ij}v_j}{\sum_j a_{ij}}" data-math-x="705" data-math-y="194" data-math-anchor="middle" data-math-size="15" data-math-display="1"><text x="705.0" y="194.0" class="label" text-anchor="middle">vbar_i = sum_j a_ij v_j / sum_j a_ij</text></g>
 <path class="arrow" d="M 492.0 300.0 L 590.0 210.0"/>
-<rect x="600" y="232" width="410" height="79" rx="5" fill="#fff8e6" stroke="#c77700" stroke-width="1.8" class="flow-box"/>
-<text x="805.0" y="255.0" class="label" text-anchor="middle" data-box="600,232,410,79">Equal-area rule</text>
-<text x="805.0" y="278.0" class="small" text-anchor="middle" data-box="600,232,410,79">Cells are equal-area after EPSG:6933 reprojection, so area</text>
-<text x="805.0" y="295.0" class="small" text-anchor="middle" data-box="600,232,410,79">fraction is proportional to a_ij.</text>
+<rect x="600" y="232" width="410" height="96" rx="5" fill="#fff8e6" stroke="#c77700" stroke-width="1.8" class="flow-box"/>
+<text x="805.0" y="255.0" class="label" text-anchor="middle" data-box="600,232,410,96">Equal-sized schematic cells</text>
+<text x="805.0" y="278.0" class="small" text-anchor="middle" data-box="600,232,410,96">Here, fractions are proportional to intersection area.</text>
+<text x="805.0" y="295.0" class="small" text-anchor="middle" data-box="600,232,410,96">Actual weights use intersection areas in square metres.</text>
+<text x="805.0" y="312.0" class="small" text-anchor="middle" data-box="600,232,410,96">Reprojection preserves unequal climate-cell areas.</text>
 <rect x="618" y="336" width="78" height="30" rx="0" fill="#f4f6f8" stroke="#8b95a1" stroke-width="1.0"/>
 <text x="657.0" y="356.0" class="tiny" text-anchor="middle">cell</text>
 <rect x="696" y="336" width="74" height="30" rx="0" fill="#f4f6f8" stroke="#8b95a1" stroke-width="1.0"/>

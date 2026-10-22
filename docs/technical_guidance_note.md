@@ -170,13 +170,13 @@ The NASA-NEX GDDP-CMIP6 product employs a **daily variant of Bias Correction and
 
 **Step 1 — Bias correction**
 
-For each GCM and variable, the method compares historical model output with corresponding observationally derived reference data over a common reference period. Quantile mapping is then used to adjust the modelled distribution so that the corrected historical values are more consistent with the observed reference distribution. The reference forcing dataset used by NASA-NEX is the Global Meteorological Forcing Dataset (GMFD; Sheffield et al. 2006), as described in Thrasher et al. (2022).
+For each GCM and variable, the method compares historical model output with the Global Meteorological Forcing Dataset (GMFD; Sheffield et al. 2006) over **1960–2014**, NASA's bias-correction reference period. This is distinct from IRT's 1990–2010 indicator baseline. The GMFD reference fields are first interpolated to the GCM grid. For each calendar day, daily values within a **±15-day window** are pooled across the 55 reference years to construct the model and reference distributions. Quantile mapping then adjusts each daily model value using those distributions (Thrasher et al. 2022).
 
 Formally, let $F_{\text{obs}}$ and $F_{\text{mod}}$ denote the empirical CDFs of the observed and modelled distributions over the bias-correction reference period. The bias-corrected value $x'$ for a raw model value $x$ is:
 
 $$x' = F_{\text{obs}}^{-1}\!\bigl(F_{\text{mod}}(x)\bigr)$$
 
-The transfer function is derived from the historical overlap between model and reference data and then applied to both historical and future model output. In the future period, the model's climate-change signal is therefore retained relative to the bias-corrected historical distribution.
+The transfer function is derived from the historical overlap and applied to historical and future daily values. For temperature, NASA first extracts the model's large-scale trend using a nine-year running average for each calendar month, then restores that trend after bias correction. This separate step preserves the modelled temperature trend; the quantile-mapping equation alone does not guarantee preservation of every change in the distribution, including its extremes.
 
 **Step 2 — Spatial disaggregation**
 
@@ -217,9 +217,9 @@ As part of dataset QA, a validation analysis was conducted comparing NEX-GDDP-CM
 
 *Precipitation*: Area-mean daily precipitation for ERA5 (2.47 mm day⁻¹) and IMD (2.65 mm day⁻¹) agree closely at the seasonal mean scale. Spatial correlations between district-level precipitation metrics and ERA5 for the best-performing models range from 0.81 to 0.90, indicating moderate spatial skill at district resolution. However, the ensemble systematically underestimates peak daily rainfall intensities: the IMD Rx1day (mean annual maximum 1-day rainfall) for Adilabad district is approximately 77 mm day⁻¹, while the 24 CMIP6 models range from approximately 33 to 55 mm day⁻¹ — a consistent dry bias in extreme events that persists after BCSD.
 
-This underestimation is expected because BCSD applies monthly-scale quantile mapping and then bilinear spatial disaggregation to 0.25°; neither step alters the GCM's underlying atmospheric dynamics. The convective processes that generate intense short-duration rainfall events are parameterised at each GCM's native grid spacing — ranging from approximately 70 km (EC-Earth3, the finest in the ensemble) to 310 km (CanESM5, the coarsest), with most models at 100–200 km; these are approximate physical grid spacings (grid interval × ~111 km), not the coarser CMIP6 nominal-resolution attributes (e.g. 500 km for CanESM5) — at which mesoscale convective systems responsible for high-intensity daily rainfall in the Indian region cannot be explicitly resolved. The BCSD spatial disaggregation resamples these coarse fields to the 0.25° output grid but adds no new sub-grid meteorological information.
+Several mechanisms can contribute to this underestimation. The convective processes that generate intense short-duration rainfall events are parameterised at each GCM's native grid spacing — ranging from approximately 70 km (EC-Earth3, the finest in the ensemble) to 310 km (CanESM5, the coarsest), with most models at 100–200 km; these are approximate physical grid spacings (grid interval × ~111 km), not the coarser CMIP6 nominal-resolution attributes (e.g. 500 km for CanESM5). Daily BCSD bias correction does not resolve those processes. Its subsequent bilinear spatial disaggregation can also smooth extreme values, a limitation identified by Thrasher et al. (2022). Differences between the reference datasets and their spatial support can further affect the comparison.
 
-The extreme-rainfall underestimation is therefore a structural limitation of the GCM ensemble, not a downscaling artefact. Users interpreting the Extreme Rainfall | Flash Flood metrics (→ §5.2) should note that absolute metric values likely understate observed extreme rainfall intensities.
+The Telangana comparison demonstrates a dry bias in this sample, but does not separate the contributions of GCM structure, bias correction, spatial disaggregation, and reference-data differences. Users interpreting the Extreme Rainfall | Flash Flood metrics (→ §5.2) should allow for possible underestimation of absolute extreme-rainfall intensity; its magnitude and geographic extent require wider validation.
 
 *Comparative context*: Jain et al. (2019) evaluated the NEX-GDDP (CMIP5-era) product against IMD gridded observations over the Indian subcontinent for the summer monsoon season (1975–2005), benchmarking it against multi-model means from 28 raw CMIP5 models and 10 CORDEX regional models. NEX-GDDP surpassed both CMIP5 and CORDEX in reproducing seasonal mean temperature and precipitation patterns (spatial pattern correlation ~0.8; RMSE ~4.25°C for temperature and ~2.48 mm day⁻¹ for precipitation), inter-annual variability, and annual cycle characteristics. The simulation of extremes was also found to be more realistic in NEX-GDDP relative to raw CMIP5 and CORDEX output, with reduced inter-model spread — supporting the use of the NEX-GDDP product for climate change impact assessment. Although these findings pertain to the CMIP5-era version of NEX-GDDP, the BCSD methodology is common to both the CMIP5 and CMIP6 versions; the results are therefore informative about the relative improvement that the downscaling procedure confers over raw GCM output.
 
@@ -231,7 +231,7 @@ The extreme-rainfall underestimation is therefore a structural limitation of the
 
 Three classes of systematic limitation are relevant to users interpreting IRT outputs:
 
-1. **Monsoon dynamics.** The Indian Summer Monsoon (ISM) is influenced by complex land–sea thermal gradients, orographic lifting, and large-scale teleconnections (ENSO, IOD). Most CMIP6 GCMs simulate the broad seasonal cycle of ISM precipitation but exhibit systematic biases in onset date, spatial distribution of the monsoon core and break phases, and sub-seasonal variability. BCSD corrects the monthly distribution but preserves the GCM's underlying dynamical representation of monsoon structure.
+1. **Monsoon dynamics.** The Indian Summer Monsoon (ISM) is influenced by complex land–sea thermal gradients, orographic lifting, and large-scale teleconnections (ENSO, IOD). Most CMIP6 GCMs simulate the broad seasonal cycle of ISM precipitation but exhibit systematic biases in onset date, spatial distribution of the monsoon core and break phases, and sub-seasonal variability. BCSD adjusts daily distributions using seasonally varying sampling windows, but preserves the GCM's underlying dynamical representation of monsoon structure.
 
 2. **Himalayan terrain.** The 0.25° grid (~25 km) cannot resolve the elevation gradients of the Hindu Kush–Himalayan arc, where elevations change by 3,000–5,000 m over tens of kilometres. Temperature and precipitation are subject to large interpolation errors at high altitudes; outputs for Himalayan districts and blocks in Uttarakhand, Himachal Pradesh, Jammu & Kashmir, Sikkim, and Arunachal Pradesh should be interpreted with particular caution.
 
@@ -276,7 +276,9 @@ where the sum runs over all cells $j$ that intersect unit $i$. Cells with no int
 
 Grid cell tile boundaries are defined as midpoints between adjacent cell centres: a cell at latitude $\phi$ and longitude $\lambda$ occupies the tile $[\phi - \delta/2,\, \phi + \delta/2] \times [\lambda - \delta/2,\, \lambda + \delta/2]$ where $\delta = 0.25°$.
 
-Both the administrative boundary polygons (stored in EPSG:4326, the universal geographic coordinate standard) and these grid cell tile boxes are reprojected to the **EPSG:6933 Equal-Area Cylindrical** projected coordinate reference system before any intersection or area calculation is performed. This reprojection is necessary because a 0.25° × 0.25° angular tile covers a larger physical area near the equator than near the Himalayas; computing intersection weights in degree-space would therefore over-represent equatorial cells. In EPSG:6933 the intersection areas are in m² and are geometrically correct across all latitudes.
+Both the administrative boundary polygons (stored in EPSG:4326, the WGS 84 geographic coordinate reference system) and these grid cell tile boxes are reprojected to the **EPSG:6933 Equal-Area Cylindrical** projected coordinate reference system before any intersection or area calculation is performed. This reprojection is necessary because a 0.25° × 0.25° angular tile covers a larger physical area near the equator than near the Himalayas. Weighting equal angular areas equally would over-represent the smaller, higher-latitude areas. EPSG:6933 provides intersection areas in m², accounting for this latitude dependence.
+
+An equal-area projection preserves physical area; it does **not** make the 0.25° cells equal in area. The weight is the intersection area $a_{ij}$ in m², not simply the fraction of a cell inside the polygon. If that fraction is $f_{ij}$ and the full cell area is $A_j$, then $a_{ij}=f_{ij}A_j$. The figure uses equal-sized schematic cells only to make the arithmetic easy to follow; its fractional weights are proportional to intersection areas because the illustrated cells have the same area.
 
 This approach — sometimes called rasterize-to-polygon area weighting or exact polygon-cell intersection — is more accurate than centroid-in-polygon methods for small or irregularly shaped units, where a cell centroid may fall outside the polygon even though a substantial fraction of the cell area overlaps it.
 
@@ -337,7 +339,7 @@ Metrics are organised in five groups across these domains:
 
 - **Background means.** Annual and seasonal mean temperature. Summer is defined as **March–May (MAM)**; winter as **December–January–February (DJF)**.
 - **Absolute extremes.** TXx (annual maximum of tasmax), TNx (warmest night of tasmin), TNn (coldest night of tasmin), and DJF minimum of tasmin — standard ETCCDI indices (Zhang et al. 2011) recording the most extreme individual day of the year.
-- **Threshold-frequency indices.** Counts of days crossing fixed thresholds. Hot-day thresholds (TX ≥ 30°C, TX ≥ 35°C) follow IMD operational criteria; tropical-night thresholds (TN > 25°C for Heat Risk; TN > 28°C for Heat Stress) are India-adapted. Cold thresholds (TN ≤ 10°C, TN ≤ 5°C, TX ≤ 15°C) are calibrated to the cold-season climate of the Indian plains.
+- **Threshold-frequency indices.** Counts of days crossing fixed thresholds. IRT uses **TX ≥ 30°C** and **TX ≥ 35°C** as absolute hot-day indicators, consistent with the TXge30 and TXge35 indices in the Climdex catalogue. They count threshold crossings rather than operationally declared heatwave days. IMD heatwave declarations use terrain-specific temperature criteria and either departures from normal or higher absolute thresholds, together with duration and station-coverage rules (IMD, FAQ on Heat Wave). Tropical-night thresholds (TN > 25°C for Heat Risk; TN > 28°C for Heat Stress) are India-adapted. Cold thresholds (TN ≤ 10°C, TN ≤ 5°C, TX ≤ 15°C) are calibrated to the cold-season climate of the Indian plains.
 - **Percentile-relative indices.** TX90p, TN90p, TX10p, TN10p express the fraction of days exceeding or falling below a locally calibrated day-of-year (DOY) percentile threshold. These capture relative shifts in the local temperature distribution regardless of absolute temperature level.
 - **Heatwave and cold-spell characteristics.** WSDI (warm spell days), CSDI (cold spell days), hwfi (heatwave spell days), hwfi_events (heatwave event count), hwa (heatwave amplitude), and tnle10_consecutive (longest consecutive cold-night run).
 
@@ -653,6 +655,8 @@ Hawkins, E., and Sutton, R. (2012). Time of emergence of climate signals. *Geoph
 
 IPCC (2022). *Summary for Policymakers.* In *Climate Change 2022: Impacts, Adaptation and Vulnerability* (Working Group II contribution to the Sixth Assessment Report). Cambridge University Press.
 
+India Meteorological Department (IMD) (n.d.). *FAQ on Heat Wave*, pp. 1–2: criteria for declaring heat waves in India. Ministry of Earth Sciences. https://internal.imd.gov.in/section/nhac/dynamic/FAQ_heat_wave.pdf
+
 Jain, S., Salunke, P., Mishra, S. K., Sahany, S., and Choudhary, N. (2019). Advantage of NEX-GDDP over CMIP5 and CORDEX data: Indian Summer Monsoon. *Atmospheric Research*, 228, 152–160. https://doi.org/10.1016/j.atmosres.2019.05.026
 
 Konda, G., and Vissa, N. K. (2023). Evaluation of CMIP6 models for simulations of surplus/deficit summer monsoon conditions over India. *Climate Dynamics*, 60, 1023–1042. https://doi.org/10.1007/s00382-022-06367-1
@@ -695,5 +699,5 @@ Zhang, X., Alexander, L., Hegerl, G. C., Jones, P., Klein Tank, A., Peterson, T.
 
 ---
 
-*Document last updated: 2026-10-19*
+*Document last updated: 2026-10-22*
 *Maintained by: Abu Bakar Siddiqui Thakur*

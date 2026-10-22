@@ -772,27 +772,30 @@ def figure_05() -> str:
 
 
 def figure_06() -> str:
+    """Illustrate daily BCSD with reference sampling and temperature trend handling."""
     body: list[str] = []
     body.extend(draw_grid(78, 168, 3, 3, 64, "#e7f2fb", COLORS["source"], heavy=1))
     body.append(text(174, 138, "Coarse GCM grid", "label", "middle"))
-    body.extend(multiline(174, 386, ["Raw monthly value x", "Coarse-resolution dynamics"], "small", anchor="middle"))
+    body.extend(multiline(174, 386, ["Daily model value x", "Coarse-resolution dynamics"], "small", anchor="middle"))
     body.append(arrow(280, 264, 372, 264))
     px, py, pw, ph = 380, 150, 310, 230
     body.append(f'<rect x="{px}" y="{py}" width="{pw}" height="{ph}" rx="6" fill="#fffdf7" stroke="{COLORS["hazard"]}" stroke-width="1.6"/>')
-    body.append(text(px + pw / 2, py - 14, "Monthly CDF quantile mapping", "label", "middle"))
+    body.append(text(px + pw / 2, py - 14, "Daily CDF quantile mapping", "label", "middle"))
     body.append(line(px + 42, py + 185, px + 270, py + 185, COLORS["muted"]))
     body.append(line(px + 42, py + 185, px + 42, py + 30, COLORS["muted"]))
     body.append(polyline(cdf_points(px + 42, py + 30, 228, 155, 0.58), COLORS["source"], 2.5))
     body.append(polyline(cdf_points(px + 42, py + 30, 228, 155, 0.47), COLORS["output"], 2.5))
     body.append(math_label(px + 65, py + 50, r"F_{\mathrm{mod}}", "F_mod", "small", "start"))
     body.append(math_label(px + 218, py + 70, r"F_{\mathrm{obs}}", "F_obs", "small", "start"))
-    body.append(text(px + 156, py + 212, "monthly value", "tiny", "middle"))
+    body.append(text(px + 156, py + 212, "daily value", "tiny", "middle"))
     body.append(text(px + 22, py + 112, "CDF", "tiny", "middle"))
     body.append(formula_quantile_mapping(px + pw / 2, py + 252, "middle"))
     body.append(arrow(704, 264, 794, 264))
     body.extend(draw_grid(812, 126, 8, 8, 28, "#e4f7f4", COLORS["process"], heavy=4))
     body.append(text(924, 98, "0.25 deg target grid", "label", "middle"))
     body.extend(multiline(924, 386, ["Bilinear interpolation /", "anomaly disaggregation"], "small", anchor="middle"))
+    body.extend(box(110, 450, 460, 98, COLORS["light_blue"], COLORS["source"], "Reference distributions", ["GMFD and model daily values: 1960-2014", "Pool +/-15 calendar days across reference years"]))
+    body.extend(box(620, 450, 470, 98, COLORS["light_teal"], COLORS["process"], "Temperature trend", ["Extract before correction; restore afterwards", "Nine-year running mean for each calendar month"]))
     return Svg().wrap(body, "FIG-06. BCSD schematic", "BCSD two-step schematic.")
 
 
@@ -896,6 +899,7 @@ def figure_09() -> str:
 
 
 def figure_10() -> str:
+    """Illustrate intersection weights using explicitly equal-sized schematic cells."""
     body: list[str] = []
     gx, gy, cell = 88, 140, 96
     values = [22, 35, 48, 31, 55, 64, 46, 70, 82, 39, 52, 61]
@@ -955,7 +959,7 @@ def figure_10() -> str:
         )
     )
 
-    # Formula + equal-area note.
+    # Formula + schematic simplification; reprojection preserves unequal cell areas.
     body.append(text(705, 156, "Weighted average", "label", "middle"))
     body.append(formula_area_weighted_average(705, 194))
     body.append(arrow(492, 300, 590, 210))
@@ -967,8 +971,8 @@ def figure_10() -> str:
             72,
             "#fff8e6",
             COLORS["hazard"],
-            "Equal-area rule",
-            ["Cells are equal-area after EPSG:6933 reprojection, so area fraction is proportional to a_ij."],
+            "Equal-sized schematic cells",
+            ["Here, fractions are proportional to intersection area.", "Actual weights use intersection areas in square metres.", "Reprojection preserves unequal climate-cell areas."],
             radius=5,
         )
     )
