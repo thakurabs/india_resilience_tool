@@ -142,7 +142,7 @@ The maps use LISFLOOD hydrological simulations and LISFLOOD-FP inundation modell
 
 ## 3. Downscaling: What It Is and How NASA-NEX Applies It
 
-IRT uses climate projections that NASA has already bias-corrected and downscaled to a 0.25° grid. It does not perform its own statistical downscaling. Understanding the method helps explain both the value of these data for district-level screening and their limits for districts and blocks.
+IRT uses climate projections that NASA has already bias-corrected and downscaled to a 0.25° grid. It does not perform its own statistical downscaling. Understanding this method helps users interpret the climate indicators and recognise the spatial detail and limitations of district- and block-level results.
 
 ### 3.1 What Statistical Downscaling Means
 
@@ -163,40 +163,40 @@ The NASA-NEX GDDP-CMIP6 product employs a **daily variant of Bias Correction and
 
 **Step 1: Bias correction**
 
-For each GCM and variable, the method compares historical model output with the Global Meteorological Forcing Dataset (GMFD; Sheffield et al. 2006) over **1960–2014**, NASA's bias-correction reference period. This is distinct from IRT's 1990–2010 indicator baseline. The GMFD reference fields are first interpolated to the GCM grid. For each calendar day, daily values within a **±15-day window** are pooled across the 55 reference years to construct the model and reference distributions. Quantile mapping then adjusts each daily model value using those distributions (Thrasher et al. 2022).
+For each GCM and variable, the method compares historical model output with the Global Meteorological Forcing Dataset (GMFD; Sheffield et al. 2006) over **1960–2014**, NASA's bias-correction reference period. The GMFD reference fields are first interpolated to the GCM grid. For each calendar day, daily values within a **±15-day window** are pooled across the 55 reference years to construct the model and reference distributions. Quantile mapping then adjusts each daily model value using those distributions (Thrasher et al. 2022).
 
 Let $F_{\text{obs}}$ and $F_{\text{mod}}$ denote the empirical cumulative distribution functions (CDFs) of the observed and modelled distributions over the bias-correction reference period. The bias-corrected value $x'$ for a raw model value $x$ is:
 
 $$x' = F_{\text{obs}}^{-1}\!\bigl(F_{\text{mod}}(x)\bigr)$$
 
-The transfer function is derived from the historical overlap and applied to historical and future daily values. For temperature, NASA first extracts the model's large-scale trend using a nine-year running average for each calendar month, then restores that trend after bias correction. This separate step preserves the modelled temperature trend; the quantile-mapping equation alone does not guarantee preservation of every change in the distribution, including its extremes.
+The bias-correction relationship is estimated using model and reference data from the same historical period, then applied to historical and future daily values. For temperature, NASA first separates out the model’s long-term trend using a nine-year running average for each calendar month. It adds this trend back after bias correction to preserve the modelled warming or cooling. Quantile mapping alone does not guarantee that all projected changes, including changes in extremes, are preserved.
 
 **Step 2: Spatial disaggregation**
 
-After bias correction, the GCM fields are spatially disaggregated to the 0.25° GMFD grid. In simplified terms, the method factors out the observed fine-grid climatology, interpolates the model residual or anomaly fields from the coarse GCM grid to the 0.25° grid, and then factors the fine-grid climatology back in. Temperature variables use additive residuals; precipitation and related moisture variables use multiplicative ratios.
+After bias correction, the model data are transferred from the coarse GCM grid to the finer 0.25° GMFD grid. The method uses the observed average climate, or climatology, to supply spatial detail. First, the observed climatology is expressed on the coarse model grid and removed from the bias-corrected model values. For temperature, this means subtracting the climatology to obtain a temperature difference. For precipitation and related moisture variables, it means dividing by the climatology to obtain a ratio. These differences or ratios are then interpolated onto the finer 0.25° grid. Finally, the observed fine-grid climatology is added back for temperature, or multiplied back for precipitation and moisture variables. This combines the model’s simulated variations with the finer spatial patterns in the reference dataset.
 
 **What BCSD corrects and what it does not**
 
-BCSD adjusts the distribution of each variable and adds observed historical spatial detail. It does not change the GCM's large-scale atmospheric dynamics, weather-system circulation or sequence of events, and it cannot create new meteorological information below the source-model scale. Biases in monsoon onset, fluctuations within the season, and the frequency or sequencing of daily extremes may remain after downscaling (§3.4).
+BCSD adjusts the distribution of each variable and adds observed historical spatial detail. It does not change the GCM's large-scale atmospheric dynamics, weather-system circulation or sequence of events, and **it cannot create new meteorological information below the source-model scale.** Biases in monsoon onset, fluctuations within the season, and the frequency or sequencing of daily extremes may remain after downscaling (§3.4).
 
 ### 3.3 Grid Resolution and Spatial Domain
 
 The 0.25° × 0.25° NEX-GDDP-CMIP6 grid represents distances of roughly 25–28 km over India, depending on latitude and direction. A 0.25° latitude interval is about 27.8 km; the longitude interval narrows from about 27.6 km near 6°N to 21.9 km near 38°N.
 
-IRT clips the product to 68.0°E–98.0°E, 6.0°N–38.0°N, giving 120 longitude × 128 latitude cells. Cell centres span 68.125°E–97.875°E and 6.125°N–37.875°N. The domain bounds describe the download box and outer cell edges, rather than the centres.
+IRT uses the data within 68.0°E–98.0°E and 6.0°N–38.0°N, covering 120 grid cells in longitude and 128 in latitude. These coordinates mark the outer edges of the grid. Cell centres range from 68.125°E to 97.875°E and from 6.125°N to 37.875°N.
 
 [FIGURE: fig_08_district_block_resolution_zoom.svg | Illustrative hot-day counts (TX ≥ 30°C), in days per year. Districts combine cell values using area weights; small blocks inside the same 0.25° cell inherit the same count. The values 62 and 48 are illustrative annual counts.]
 
 **Resolution implications at district vs block level**
 
-India has 784 districts (mean area ~4,171 km²) and 7,137 sub-district blocks (mean area ~458 km²). The 0.25° grid is therefore much better matched to district screening than to fine within-district comparison. A grid cell over much of India is on the order of **600-750 km²**, varying by latitude:
+IRT summarises climate indicators for 784 districts (mean area approximately 4,171 km²) and 7,137 sub-district blocks (mean area approximately 458 km²). These administrative summaries support comparison and planning at both levels. The spatial detail available within each unit depends on the underlying 0.25° climate grid.
 
-- A typical district intersects **4–20** 0.25° cells, so its value is usually an area-weighted summary across several independent grid-cell values.
-- A typical block may intersect **fewer than 4** cells, and smaller blocks in densely subdivided states may fall mostly or entirely within a single cell. In that case, neighbouring blocks inside the same cell can receive nearly identical climate-derived values, while a nearby block crossing into the next cell can differ abruptly.
+- Districts generally overlap several grid cells, so their values combine climate information across a larger area.
+- Blocks cover smaller areas and may overlap only a few cells. Some lie entirely within one cell. Neighbouring blocks within the same cell can therefore receive identical climate-derived values, while blocks overlapping different cells can receive different values.
 
-Block-level outputs are therefore useful for screening and for locating broad within-state patterns, but they should not be read as resolving micro-climate variation below the ~25 km source-grid scale. Cross-block contrasts in small or densely subdivided areas may partly reflect grid-cell boundaries rather than true sub-district heterogeneity.
+Block-level results make climate information available for the administrative areas where local decisions are made. They can help identify shared hazard pressures, compare blocks and guide further local assessment. Their interpretation should account for the source resolution: the results do not capture all differences in terrain, land cover or local climate within a grid cell. Some contrasts between neighbouring blocks may also reflect their overlap with different grid cells.
 
-Spatial aggregation from the 0.25° grid to administrative units is described in §4.2.
+Section §4.2 explains how grid-cell values are weighted by their area of overlap with each district or block.
 
 ### 3.4 Provenance and Reproducibility Notes
 
