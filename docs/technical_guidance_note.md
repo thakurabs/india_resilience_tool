@@ -204,46 +204,21 @@ Section §4.2 explains how grid-cell values are weighted by their area of overla
 
 NEX-GDDP-CMIP6 is publicly available via the NASA Center for Climate Simulation (https://www.nccs.nasa.gov/services/data-collections/land-based-products/nex-gddp-cmip6). The IRT pipeline ingests the product as released (all 24 GCMs, variant r1i1p1f1, both SSPs). The authoritative dataset description and processing documentation are Thrasher et al. (2022) for the product itself, with Wood et al. (2002) and Sheffield et al. (2006) documenting the underlying BCSD method and reference forcing dataset respectively.
 
-**Internal validation: Telangana domain**
+**Published evaluations over India**
 
-The figures below compare historical NEX-GDDP-CMIP6 output with ERA5 reanalysis and India Meteorological Department (IMD) gridded observations for 1980–1985. This exploratory comparison covers Telangana and its surrounding bounding box. It illustrates differences between the datasets; it does not establish accuracy across India or validate every published indicator.
+Published studies have compared NASA’s NEX-GDDP datasets with observations over India. These evaluations help establish how well the datasets represent historical climate and identify differences that matter when interpreting their projections.
 
-**Reading the Taylor diagrams.** Each point summarises a model's daily area-mean temperature or precipitation series over 15–21°N, 76.5–82°E. The area mean uses cosine-of-latitude weights. Read the diagram as follows:
+Jain et al. (2019) evaluated the earlier, CMIP5-based NEX-GDDP product against India Meteorological Department (IMD) observations for 1975–2005. They compared its representation of the Indian summer monsoon with raw CMIP5 outputs and CORDEX regional climate simulations. NEX-GDDP better represented seasonal temperature and rainfall patterns, interannual rainfall variability and the annual cycle. The study also reported improvements in the simulation of extremes. These findings provide background for the use of statistical downscaling, although they do not directly evaluate the CMIP6 product used by IRT.
 
-- The distance from the origin shows standard deviation in °C or mm day⁻¹; it is not normalised.
-- The angle shows correlation with the reference series on matching calendar dates.
-- The star marks the reference standard deviation at correlation 1.
-- Dashed arcs show centred root-mean-square (RMS) difference.
+More recent research has evaluated NEX-GDDP-CMIP6 directly. Varghese et al. (2025) compared 29 models with IMD rainfall observations for 1980–2014, examining Indian summer-monsoon rainfall and extremes. They selected 12 models based on their representation of observed spatial patterns and interannual variability. The selected ensemble reproduced important features of seasonal rainfall, including rainfall over the core monsoon region. Differences remained in rainfall variability over the Western Ghats and in the R95p extreme-rainfall index. The results demonstrate useful performance for the evaluated rainfall characteristics while identifying regional and metric-specific limitations.
 
-Mean bias is removed before these statistics are calculated. A point near the star therefore does not establish agreement in mean temperature or rainfall.
+Roulo et al. (2026) evaluated precipitation from 24 NEX-GDDP-CMIP6 models against IMD observations over 27 Indian river basins for 1981–2010. Model performance varied between basins, with no single model consistently performing best everywhere. Their evaluation also found that models performing well for mean rainfall did not necessarily perform equally well for extreme rainfall. This distinction matters when interpreting indicators of rainfall totals, intensity and frequency.
 
-Historical GCM simulations represent possible climate sequences, rather than reconstructions of observed daily weather. Correlations between matching dates can reflect a shared seasonal cycle. These diagrams do not measure spatial pattern skill or the ability to reproduce individual observed events.
+**Implications for IRT**
 
-**Reading the Adilabad comparison.** For each dataset, daily precipitation is first averaged over the district using polygon-overlap weights. The maximum is then taken for each year, and those maxima are averaged over 1980–1985. The plotted IMD value is approximately 77 mm day⁻¹, compared with roughly 33–55 mm day⁻¹ for the models. The model sample therefore has lower extremes for this diagnostic.
+These studies provide evidence for the use of NEX-GDDP data in climate assessment over India. They also show that performance depends on the variable, region, season and statistic being examined. Agreement in seasonal mean rainfall, for example, does not establish equivalent agreement in heavy-rainfall intensity or dry-spell duration.
 
-The dashed line is the mean of the 23 plotted model values. KACE-1-0-G was omitted because its 360-day calendar could not be sliced with the requested end date. The archive contains 24 models, but only 23 appear in this comparison.
-
-These bars provide historical context. Because spatial averaging precedes the annual maximum, they do not directly validate the current grid-first Rx1day dashboard statistic (§4.1).
-
-Several factors may contribute to the lower rainfall extremes. GCMs approximate the convective processes that generate intense short-duration rainfall at their native grid spacing. That spacing ranges from approximately 70 km for EC-Earth3 to 310 km for CanESM5, with most models at 100–200 km. These estimates use grid interval × ~111 km. They differ from the coarser CMIP6 nominal-resolution attributes, such as 500 km for CanESM5.
-
-Daily BCSD bias correction does not resolve those convective processes. The subsequent bilinear spatial disaggregation can also smooth extreme values (Thrasher et al. 2022). Differences between reference datasets, including the areas they represent, can further affect the comparison.
-
-The Telangana comparison demonstrates a dry bias in this sample, but does not separate the contributions of GCM structure, bias correction, spatial disaggregation, and reference-data differences. Users interpreting the Extreme Rainfall | Flash Flood metrics (→ §5.2) should allow for possible underestimation of absolute extreme-rainfall intensity; its magnitude and geographic extent require wider validation.
-
-**Comparison with earlier research.** Jain et al. (2019) evaluated the CMIP5-era NEX-GDDP product against IMD observations for the Indian summer monsoon, 1975–2005. They compared it with multi-model means from 28 raw CMIP5 models and 10 CORDEX regional models.
-
-NEX-GDDP performed better in reproducing seasonal mean temperature and precipitation patterns, interannual variability and the annual cycle. Reported spatial pattern correlation was approximately 0.8, with root-mean-square error of about 4.25°C for temperature and 2.48 mm day⁻¹ for precipitation. Extremes were also more realistic, with less spread between models.
-
-These results support the use of downscaled data for climate-impact assessment. Both NEX-GDDP generations use BCSD, so the study provides context for the improvements over raw GCM output. It evaluates the CMIP5-era product, however, rather than directly validating the CMIP6 inputs used here.
-
-[FIGURE: fig_validation_tas_era5.svg | Historical temperature diagnostic versus ERA5, Telangana bounding box, 1980–1985. Radius is standard deviation (°C); correlation uses date-paired daily area means and is not weather-prediction skill.]
-
-[FIGURE: fig_validation_pr_era5.svg | Historical precipitation diagnostic versus ERA5, Telangana bounding box, 1980–1985. Radius is standard deviation (mm/day). Shared seasonality can influence the date-paired correlation; dashed arcs represent centred RMS difference.]
-
-[FIGURE: fig_validation_pr_imd.svg | Historical precipitation diagnostic versus IMD, Telangana bounding box, 1980–1985. The star identifies the reference series; this is not a measure of spatial pattern skill.]
-
-[FIGURE: fig_validation_rx1day_adilabad.svg | Historical diagnostic: mean of annual maxima of district-mean daily rainfall, Adilabad, 1980–1985. Spatial averaging precedes the maximum, unlike current grid-first Rx1day outputs; the dashed line is the plotted model mean.]
+The findings should be interpreted within each study’s scope. The CMIP5 evaluation provides historical context, while the two CMIP6 studies assess rainfall. Their model selections and ensemble methods also differ from IRT’s. They therefore inform the interpretation of IRT’s source data without constituting independent validation of every district- and block-level indicator. IRT’s metric definitions and aggregation methods are documented separately in §§4–5.
 
 **Known limitations relevant to India**
 
@@ -734,6 +709,8 @@ Reserve Bank of India (RBI) (2023). *Report on Currency and Finance 2022–23: T
 
 Roderick, M. L., Greve, P., and Farquhar, G. D. (2015). On the assessment of aridity with changes in atmospheric CO₂. *Water Resources Research*, 51(7), 5450–5463.
 
+Roulo, D., Pichuka, S., and Menon, R. P. (2026). From Global to Basin-Scale: Identifying Best-Performing CMIP6 Models Across Indian River Basins Through Downscaled Precipitation Products. *International Journal of Climatology*, 46(7), e70367. https://doi.org/10.1002/joc.70367
+
 Santer, B. D., Mears, C., Doutriaux, C., Caldwell, P., Gleckler, P. J., Wigley, T. M. L., Solomon, S., Gillett, N. P., Ivanova, D., Karl, T. R., Lanzante, J. R., Meehl, G. A., Stott, P. A., Taylor, K. E., Thorne, P. W., McCarthy, M. P., and Wehner, M. F. (2011). Separating signal and noise in atmospheric temperature changes: The importance of timescale. *Journal of Geophysical Research: Atmospheres*, 116, D22105. https://doi.org/10.1029/2011JD016263
 
 Sheffield, J., Goteti, G., and Wood, E. F. (2006). Development of a 50-year high-resolution global dataset of meteorological forcings for land surface modeling. *Journal of Climate*, 19(13), 3088–3111.
@@ -747,6 +724,8 @@ Stull, R. (2011). Wet-bulb temperature from relative humidity and air temperatur
 Tebaldi, C., and Knutti, R. (2007). The use of the multi-model ensemble in probabilistic climate projections. *Philosophical Transactions of the Royal Society A*, 365, 2053–2075. https://doi.org/10.1098/rsta.2007.2076
 
 Thrasher, B., Wang, W., Michaelis, A., Melton, F., Lee, T., and Nemani, R. (2022). NASA Global Daily Downscaled Projections, CMIP6. *Scientific Data*, 9, 262. https://doi.org/10.1038/s41597-022-01393-4
+
+Varghese, S. J., Pentakota, S., Thadivalasa, P., Podapati, G., and Ashok, K. (2025). Changes in physical characteristics of extreme rainfall events during the Indian summer monsoon based on downscaled and bias-corrected CMIP6 models. *Scientific Reports*, 15, 3679. https://doi.org/10.1038/s41598-025-87949-x
 
 Vecellio, D. J., Wolf, S. T., Cottle, R. M., and Kenney, W. L. (2022). Evaluating the 35°C wet-bulb temperature adaptability threshold for young, healthy subjects (PSU HEAT Project). *Journal of Applied Physiology*, 132(2), 340–345. https://doi.org/10.1152/japplphysiol.00738.2021
 

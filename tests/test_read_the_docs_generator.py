@@ -115,9 +115,9 @@ def test_generated_html_invariants() -> None:
     assert ".doc-figure{margin:24px 0;padding:8px;" in html_doc
 
 
-@pytest.mark.parametrize("filename", ["fig_02_hazard_exposure_vulnerability_scope.svg", "fig_validation_rx1day_adilabad.svg"])
+@pytest.mark.parametrize("filename", ["fig_02_hazard_exposure_vulnerability_scope.svg", "fig_15_jrc_rp100_severity_lookup_matrix.svg"])
 def test_visible_figure_captions_escape_markup(filename: str) -> None:
-    """Captions must remain readable text for both SVG and raster figure paths."""
+    """Captions must escape markup for the approved figure assets."""
     caption = 'Example <script>alert("x")</script> & threshold < 30'
     figure = builder._figure_html(filename, caption, builder.resolve_figure_asset(filename), 3)
     assert '<figcaption><strong>Figure 3.</strong> ' + html_lib.escape(caption) + '</figcaption>' in figure
@@ -251,6 +251,8 @@ def test_citations_link_to_reference_entries() -> None:
         '<a class="citation-ref" href="#ref-dubash-2014">Dubash &amp; Jogesh 2014</a>;',
         '<a class="citation-ref" href="#ref-baugh-2024">Baugh et al. (2024)</a>',
         '<a class="citation-ref" href="#ref-stull-2011">Stull (2011)</a>',
+        '<a class="citation-ref" href="#ref-varghese-2025">Varghese et al. (2025)</a>',
+        '<a class="citation-ref" href="#ref-roulo-2026">Roulo et al. (2026)</a>',
     ]
 
     for link in expected_links:

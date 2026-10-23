@@ -241,8 +241,8 @@ For the full command catalog, see [`../docs/command_catalog.md`](../docs/command
 
 | Script | Purpose | Run |
 |---|---|---|
-| `tools/docs/build_technical_note_html.py` | Build the committed self-contained Technical Guidance Note HTML asset for the dashboard `Read the Docs` view. It validates the exact 14-figure manifest, renders visible numbered captions, inlines figures and vendored KaTeX, and writes `india_resilience_tool/app/assets/read_the_docs.html` with collapsible mobile contents and Back navigation. Browser check: `node qa/harness/read-the-docs-navigation.mjs`. | `python -m tools.docs.build_technical_note_html --help` |
-| `tools/docs/build_validation_presentations.py` | Build enlarged Taylor panels and annotate the historical Adilabad chart from hash-pinned committed PNGs. Writes four self-contained SVGs under `docs/figures/technical_guidance_note/`; preserves plotted values and reads no climate inputs. `--dry-run` validates source identity without writing. | `python -m tools.docs.build_validation_presentations --dry-run` |
+| `tools/docs/build_technical_note_html.py` | Build the committed self-contained Technical Guidance Note HTML asset for the dashboard `Read the Docs` view. It validates the exact 10-figure manifest, renders visible numbered captions, inlines figures and vendored KaTeX, and writes `india_resilience_tool/app/assets/read_the_docs.html` with collapsible mobile contents and Back navigation. Browser check: `node qa/harness/read-the-docs-navigation.mjs`. | `python -m tools.docs.build_technical_note_html --help` |
+| `tools/docs/build_validation_presentations.py` | Rebuild archived exploratory Telangana Taylor panels and the Adilabad chart from hash-pinned committed PNGs; these are no longer embedded in the guidance note. Writes four self-contained SVGs under `docs/figures/technical_guidance_note/`; preserves plotted values and reads no climate inputs. `--dry-run` validates source identity without writing. | `python -m tools.docs.build_validation_presentations --dry-run` |
 
 ## Pipeline
 

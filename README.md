@@ -559,12 +559,11 @@ python -m tools.docs.build_technical_note_html
 For prose edits, follow the agreed checklist and scientific safeguards in
 [`humanizer.md`](humanizer.md). Its completion record tracks editorial passes.
 
-To rebuild the historical validation figure presentations, first validate the committed source images, then write the presentation SVGs and rebuild the HTML. This preserves the original plotted results and does not rerun climate-data analysis:
+The note summarises published evaluations over India. The earlier exploratory Telangana plots and notebooks remain in the repository, but their figures are no longer included in the HTML. To rebuild those archived figure presentations, first validate the source images, then write the SVGs. This preserves the original plotted results and does not rerun climate-data analysis:
 
 ```bash
 python -m tools.docs.build_validation_presentations --dry-run
 python -m tools.docs.build_validation_presentations
-python -m tools.docs.build_technical_note_html
 ```
 
 ### Prepare climate hazards for the dashboard

@@ -63,3 +63,11 @@ Reviewed the opening guidance, §§1–5, all figure captions and Appendix A aga
 - Separated scientific findings from interpretation limits, preserving the approved SPI calibration discussion and the distinction between missing and dry flood data.
 
 Validation compares the revised text with the pre-pass commit: displayed equations, references, figure filenames and order, and the introduction are unchanged. Appendix metric tables are unchanged except for baseline placeholders and the plain-language replacement of “period-mean rolled up.” The HTML build retains all 14 figures and stays below its size limit. Three pytest checks were skipped because Node.js was unavailable to the Windows test interpreter; the separate Node browser harness covers desktop and mobile navigation.
+
+### Published-evidence replacement: CHG-0743
+
+At the user's request, replaced the exploratory Telangana comparison and Taylor-diagram explanation in §3.4 with the approved “Published evaluations over India” and “Implications for IRT” text. The replacement combines Jain et al. (2019), Varghese et al. (2025) and Roulo et al. (2026), distinguishing CMIP5 background from direct CMIP6 rainfall evaluations and source-data evidence from validation of IRT's derived indicators.
+
+The four historical comparison figures are no longer embedded in the note. Their files and notebooks remain available as exploratory material. The regenerated HTML contains 10 figures. The equations, downstream metric definitions and India-specific limitations are unchanged. README, MANIFEST and the tools reference now describe the historical figure builder as an archive workflow.
+
+Validation: 48 documentation and figure-presentation tests passed, with 3 Node-dependent checks skipped in the Windows test environment. All three study citations resolve to reference entries in the generated HTML. The separate browser harness checks desktop and mobile navigation.
