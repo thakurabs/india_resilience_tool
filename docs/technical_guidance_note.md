@@ -490,6 +490,12 @@ $$\text{SPI} = \Phi^{-1}\!\bigl(H(x)\bigr)$$
 
 The Gamma parameters ($\alpha$, $\beta$, $q$) are estimated once from the 1990–2010 historical run and applied unchanged to SSP future data, preserving cross-period comparability of SPI values.
 
+**Calibration and interpretation**
+
+SPI is fitted separately for each calendar month and accumulation timescale at each grid cell. The 1990–2010 calibration period provides at most **21 accumulated precipitation values for each fit**, rather than pooling all 252 months. For example, the July SPI-3 fit uses May–July precipitation totals from successive baseline years. Missing data or incomplete accumulation windows can reduce the usable sample, and only positive totals contribute to estimating the Gamma distribution parameters.
+
+SPI values describe precipitation departures relative to this historical reference. The fitted distributions are estimates, so extreme SPI values and their implied rarity should be interpreted with care. Uncertainty in the fit can also affect whether a month crosses the −1 threshold used in the drought-event and spell metrics. Applying the same fitted parameters to historical and future data maintains a consistent reference for comparison.
+
 **SPI annual metrics**
 
 Two annual aggregation statistics are derived from the monthly SPI series per cell, per year:
