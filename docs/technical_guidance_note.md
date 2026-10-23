@@ -106,7 +106,7 @@ IRT aggregates individual-year climate indices into the following multi-year win
 | Historical baseline | 1990–2010 | Historical indicator reference |
 | Near-term | 2020–2040 | Near-term projection |
 | Mid-century | 2040–2060 | Mid-century projection |
-| End-century | 2060–2080 | End-of-century projection |
+| Late century | 2060–2080 | Late-century projection |
 
 Each future window contains 21 years inclusively (e.g. 2020–2040 covers the years 2020 through 2040). Most metrics report a period mean; SPI maximum-spell metrics use a period maximum before spatial aggregation (§4.3). The endpoint years 2040 and 2060 are each shared by two adjacent windows, so the windows abut rather than leaving gaps between them.
 
