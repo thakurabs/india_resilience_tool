@@ -261,7 +261,7 @@ def test_citation_links_preserve_visible_text_and_trailing_punctuation() -> None
     html_doc, _size_info = _generated_html()
 
     assert (
-        'path (<a class="citation-ref" href="#ref-dubash-2014">'
+        'planning (<a class="citation-ref" href="#ref-dubash-2014">'
         "Dubash &amp; Jogesh 2014</a>; "
         '<a class="citation-ref" href="#ref-singh-2017">Singh et al. 2017</a>).'
     ) in html_doc
@@ -421,6 +421,22 @@ def test_generated_html_uses_section_pages_and_collapsible_toc() -> None:
     assert "function showSection" in html_doc
     assert 'content.classList.add("searching")' in html_doc
     assert 'content.classList.remove("searching")' in html_doc
+
+
+@pytest.mark.parametrize("title", [
+    "5.3.1 Consecutive Dry Days (CDD)",
+    "5.3.2 Aridity Index and Reference Evapotranspiration",
+    "5.3.3 Standardised Precipitation Index (SPI)",
+])
+def test_drought_subsections_have_contents_links_to_their_headings(title: str) -> None:
+    """Each drought family must be directly reachable from the contents sidebar."""
+    html_doc, _size_info = _generated_html()
+    heading = re.search(r'<h4 id="([^"]+)">' + re.escape(title) + r'</h4>', html_doc)
+
+    assert heading is not None
+    nav = re.search(r'<nav class="toc-links">(.*?)</nav>', html_doc, re.S)
+    assert nav is not None
+    assert f'<a class="toc-level-4" href="#{heading.group(1)}">{title}</a>' in nav.group(1)
 
 
 def test_generated_html_renders_svg_math_overlays_explicitly() -> None:

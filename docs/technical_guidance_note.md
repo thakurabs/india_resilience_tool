@@ -402,9 +402,9 @@ $$\text{R95pTOT} = \frac{\text{R95p}}{\text{PRCPTOT}} \times 100 \quad (\%)$$
 
 where PRCPTOT is the annual total precipitation on wet days (≥ 1 mm). Both indices use baseline period 1990–2010.
 
-### 5.3 Drought Indices: Dry Spells, Aridity, and SPI
+### 5.3 Drought Indicators
 
-Where §5.2 captures rainfall excess, drought concerns sustained dry conditions and rainfall deficits. Drought is not a single quantity, and IRT computes three families that answer different physical questions:
+Where §5.2 captures rainfall excess, drought concerns sustained dry conditions and rainfall deficits. IRT uses three complementary indicator families: consecutive dry days (CDD) describe dry-spell persistence (§5.3.1), the aridity index compares annual precipitation with atmospheric water demand (§5.3.2), and SPI describes rainfall departures from local historical conditions (§5.3.3).
 
 | Family | Physical question | Frame |
 |---|---|---|
@@ -414,13 +414,13 @@ Where §5.2 captures rainfall excess, drought concerns sustained dry conditions 
 
 The first two are absolute statements about the physical world: 152 dry days, or a supply-to-demand ratio of 0.07, mean the same thing in Rajasthan and in Kerala. SPI is a departure from each unit's own history, so a humid place having an unusually dry year and a desert having an unusually dry year register at similar SPI values. Read the absolute indicators and locally standardized SPI as complementary measures with different reference scales.
 
-**Consecutive dry days (CDD)**
+#### 5.3.1 Consecutive Dry Days (CDD)
 
 CDD is the longest run of consecutive days with precipitation below 1 mm within the year, averaged over the analysis period (Climdex definition; Zhang et al. 2011 — full catalogue entry in A.6). It measures *dry-spell persistence*: how long a place must go without resupply.
 
 Its known limitation is that it conflates aridity with seasonality. A sharply seasonal but adequately watered regime records a long dry spell for the same reason a desert does, so Nagpur (≈128 days) sits near the Thar (≈152 days) despite receiving several times the rainfall. Closing that gap is the purpose of the aridity index below.
 
-**Aridity index (P/PET)**
+#### 5.3.2 Aridity Index and Reference Evapotranspiration
 
 The aridity index states the water balance directly: annual precipitation divided by annual **potential evapotranspiration** (PET), both in millimetres, so the ratio is dimensionless. PET is the water a continuously moist surface *could* evaporate given the available energy — the atmosphere's demand, set against precipitation's supply. A ratio of 1 means a year's rainfall exactly meets a year's demand; below 1 the atmosphere demands more than the sky delivers.
 
@@ -466,7 +466,7 @@ Second, **PET-based indices are known to overstate future drying.** PET treats a
 
 *Ensemble note.* PET requires both `tasmax` and `tasmin`. One of the 24 models (IITM-ESM, §2.1) publishes neither, so the aridity index is a 23-model ensemble mean where the precipitation-only indices in this section use 24 (→ §4.3).
 
-**Standardised Precipitation Index (SPI)**
+#### 5.3.3 Standardised Precipitation Index (SPI)
 
 IRT also computes the **Standardised Precipitation Index** (SPI; McKee et al. 1993), which expresses accumulated monthly precipitation relative to its locally fitted distribution. SPI-3, SPI-6, and SPI-12 describe deficits over different accumulation timescales relative to each location’s own climatology.
 

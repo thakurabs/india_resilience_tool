@@ -711,7 +711,7 @@ def _toc_html(headings: Sequence[Heading]) -> str:
             current = {"heading": heading, "children": []}
             groups.append(current)
             continue
-        if heading.level == 3 and current is not None:
+        if heading.level in {3, 4} and current is not None:
             children = current["children"]
             if not isinstance(children, list):  # pragma: no cover - defensive type guard.
                 raise TypeError("TOC children must be a list")
@@ -864,6 +864,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 
 APP_CSS = """
+.toc-level-4{padding-left:32px!important;font-size:.867rem}
 :root{color-scheme:light dark;--bg:#f7f8f5;--panel:#ffffff;--text:#17211c;--muted:#66736c;--line:#dce3dd;--accent:#0f766e;--accent-2:#bf6b21;--mark:#fff1a8;--figure-ink:#1f2933;--shadow:0 18px 48px rgba(24,35,31,.12)}
 :root[data-theme="dark"]{--bg:#101412;--panel:#171d1a;--text:#edf3ef;--muted:#a8b4ad;--line:#34413a;--accent:#55c2b5;--accent-2:#f4a261;--mark:#55480d;--figure-ink:#1f2933;--shadow:0 18px 48px rgba(0,0,0,.28)}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#101412;--panel:#171d1a;--text:#edf3ef;--muted:#a8b4ad;--line:#34413a;--accent:#55c2b5;--accent-2:#f4a261;--mark:#55480d;--figure-ink:#1f2933;--shadow:0 18px 48px rgba(0,0,0,.28)}}
@@ -1125,7 +1126,7 @@ APP_JS = r"""
         setActiveLink(target.id, link);
         return;
       }
-      const scrollToId = link.classList.contains("toc-level-3") || !link.closest(".toc-links")
+      const scrollToId = link.matches(".toc-level-3, .toc-level-4") || !link.closest(".toc-links")
         ? target.id
         : null;
       showSection(section.dataset.sectionId, {
