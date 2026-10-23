@@ -101,13 +101,11 @@ IRT aggregates individual-year climate indices into the following multi-year win
 | Label | Period | Role |
 |-------|--------|------|
 | Historical baseline | 1990–2010 | Historical indicator reference |
-| Near-term | 2020–2040 | Near-term projection |
+| Early century | 2020–2040 | Near-term projection |
 | Mid-century | 2040–2060 | Mid-century projection |
 | Late century | 2060–2080 | Late-century projection |
 
 Each future window contains 21 years, including both endpoints: 2020–2040 covers 2020 through 2040. Adjacent windows share the years 2040 and 2060. Most metrics report a period mean; SPI maximum-spell metrics use a period maximum before spatial aggregation (§4.3).
-
-The 1990–2010 baseline falls entirely within the historical simulation run (1950–2014), so it requires no joining of historical and SSP files (§4.3).
 
 The label **`Current`** is used for static present-day layers, including the Riverine Flood severity index (§2.4, §5.5). It is paired with the **Snapshot** scenario. It represents a single externally modelled present-day state and has no multi-year averaging window or SSP pathway.
 
@@ -117,14 +115,14 @@ IRT uses the **NASA Earth Exchange Global Daily Downscaled Projections, CMIP6** 
 
 The following variables were obtained from the NEX-GDDP-CMIP6 product:
 
-| Variable | CF Standard Name | Description | Native Units |
-|----------|-----------------|-------------|-------------|
-| `tas` | air_temperature | Daily mean near-surface air temperature | K |
-| `tasmin` | air_temperature | Daily minimum near-surface air temperature | K |
-| `tasmax` | air_temperature | Daily maximum near-surface air temperature | K |
-| `pr` | precipitation_flux | Daily total precipitation | kg m⁻² s⁻¹ |
-| `huss` | specific_humidity | Near-surface specific humidity | kg kg⁻¹ |
-| `hurs` | relative_humidity | Near-surface relative humidity | % |
+| Variable | Description | Source units |
+|----------|-------------|--------------|
+| `tas` | Daily mean near-surface air temperature | K |
+| `tasmin` | Daily minimum near-surface air temperature | K |
+| `tasmax` | Daily maximum near-surface air temperature | K |
+| `pr` | Daily mean precipitation flux | kg m⁻² s⁻¹ |
+| `huss` | Near-surface specific humidity | kg kg⁻¹ |
+| `hurs` | Near-surface relative humidity | % |
 
 Temperature variables are converted from kelvin to degrees Celsius (°C) and precipitation is converted from kg m⁻² s⁻¹ to mm day⁻¹ (× 86400) during pre-processing (→ §4.1).
 
