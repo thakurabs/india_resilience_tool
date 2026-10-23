@@ -422,25 +422,27 @@ Its known limitation is that it conflates aridity with seasonality. A sharply se
 
 #### 5.3.2 Aridity Index and Reference Evapotranspiration
 
-The aridity index states the water balance directly: annual precipitation divided by annual **potential evapotranspiration** (PET), both in millimetres, so the ratio is dimensionless. PET is the water a continuously moist surface *could* evaporate given the available energy — the atmosphere's demand, set against precipitation's supply. A ratio of 1 means a year's rainfall exactly meets a year's demand; below 1 the atmosphere demands more than the sky delivers.
+The aridity index compares annual precipitation with annual **potential evapotranspiration** (PET), both in millimetres, so the ratio is dimensionless. Evapotranspiration combines evaporation from surfaces and transpiration through plants. In IRT, the denominator is an estimate of **reference evapotranspiration** ($ET_0$) from a standard, well-watered grass surface, used as a proxy for PET (Allen et al. 1998). A ratio of 1 means annual precipitation equals this estimated reference demand; below 1, precipitation is smaller. This is a climatic supply-to-demand indicator, not a complete water balance: it does not directly account for runoff, soil-water storage, groundwater or irrigation, and it does not estimate actual evapotranspiration.
 
-*Potential evapotranspiration.* PET is computed with the **Hargreaves–Samani** equation as published in FAO-56 (Hargreaves and Samani 1985; Allen et al. 1998, eq. 52). FAO recommends it for precisely this data-limited case — daily maximum and minimum temperature and latitude, with no wind, humidity, or measured radiation — which is what the downscaled archive carries:
+*Estimating reference evapotranspiration.* IRT uses the **Hargreaves–Samani** equation published in FAO-56 (Hargreaves and Samani 1985; Allen et al. 1998, eq. 52), with daily maximum and minimum temperature, latitude and day of year. This empirical estimate does not use humidity, wind or measured surface radiation. FAO presents it as an alternative when meteorological inputs are limited; FAO Penman–Monteith is the standard reference method.
+
+The **Hargreaves–Samani estimate used in IRT** is:
 
 $$\mathrm{PET} = 0.0023\,\bigl(T_{\text{mean}} + 17.8\bigr)\,\sqrt{T_{\max} - T_{\min}}\;R_a$$
 
 with $T_{\text{mean}} = (T_{\max} + T_{\min})/2$ by the FAO-56 definition (not daily mean temperature), and PET in mm day⁻¹.
 
-Every term is physical. $R_a$ is **extraterrestrial radiation**, the solar energy arriving at the top of the atmosphere, which depends only on latitude and day of year and is therefore computed from orbital geometry rather than from any model field (FAO-56 eqs. 21–25):
+The equation combines an empirical temperature relationship with an astronomical radiation calculation. $R_a$ is **extraterrestrial radiation**, the solar energy arriving at the top of the atmosphere, which depends only on latitude and day of year and is therefore computed from orbital geometry rather than from any model field (FAO-56 eqs. 21–25):
 
 $$R_a=\frac{24(60)}{\pi}\,G_{sc}\,d_r\bigl[\omega_s\sin\varphi\,\sin\delta+\cos\varphi\,\cos\delta\,\sin\omega_s\bigr]$$
 
 where $G_{sc}=0.0820$ MJ m⁻² min⁻¹ is the solar constant, $\varphi$ the latitude in radians, $\delta$ the solar declination, $d_r$ the inverse relative Earth–Sun distance, and $\omega_s$ the sunset hour angle. $R_a$ emerges in MJ m⁻² day⁻¹ and is converted into the depth of water that energy could evaporate by dividing through the latent heat of vaporisation, 2.45 MJ kg⁻¹ — a factor of 0.408. FAO-56 eq. 52 expects $R_a$ in mm day⁻¹, and omitting this conversion would inflate PET by a factor of about 2.45.
 
-The term $(T_{\text{mean}}+17.8)$ scales demand with temperature. The $\sqrt{T_{\max}-T_{\min}}$ term uses the **diurnal temperature range as a proxy for cloudiness**: under clear skies the surface heats strongly by day and radiates freely by night, so a wide daily range implies that a large share of $R_a$ actually reached the ground, while an overcast day has a narrow range. This is how the method recovers a radiation signal from temperature alone, and it is why no measured radiation field is required.
+The term $(T_{\text{mean}}+17.8)$ scales the estimate with temperature. The $\sqrt{T_{\max}-T_{\min}}$ term uses the **diurnal temperature range as an empirical proxy for surface solar radiation**: clear days often have a wider range than cloudy days. This relationship allows an estimate without a measured radiation field, but its accuracy depends on local climatic conditions.
 
 Days with $T_{\max}<T_{\min}$ are invalid temperature pairs and produce missing PET, not zero PET. They count against the monthly daily-coverage requirement. This matters at coastal/island cells too: clipping such ranges to zero previously created near-zero annual PET and extreme P/PET values in two models over Lakshadweep. Exactly equal valid temperatures still produce zero PET. PET itself remains floored at zero for valid temperature pairs when the equation would otherwise give negative demand below −17.8 °C.
 
-The implementation is verified against the FAO-56 worked examples: $R_a$ at 20° S on day 246 computes to 32.19 MJ m⁻² day⁻¹ against the published 32.2 (Example 8), and Hargreaves reference evapotranspiration for Lyon in July to 5.04 mm day⁻¹ against the published ≈5.0 (Example 19).
+The implementation is numerically verified against the FAO-56 worked examples: $R_a$ at 20° S on day 246 computes to 32.19 MJ m⁻² day⁻¹ against the published 32.2 (Example 8), and Hargreaves reference evapotranspiration for Lyon in July to 5.04 mm day⁻¹ against the published ≈5.0 (Example 19). Reproducing these examples checks the calculation and units; it does not validate performance across India's climatic regions. FAO recommends checking Hargreaves estimates against Penman–Monteith estimates in each new region, with local calibration where needed. It notes a tendency to underpredict in high winds and overpredict under high relative humidity (Allen et al. 1998).
 
 *Forming the ratio.* Daily PET is summed to calendar-month totals under the same ≥90% daily-coverage rule applied to precipitation in the SPI derivation below, so a month too sparse to yield a precipitation total is also too sparse to yield a PET total, and the ratio never pairs a full month of supply with a partial month of demand. Both monthly series are placed on a contiguous month axis and trimmed to whole January–December years; a year contributes only where it carries twelve finite months on both sides:
 
@@ -448,7 +450,7 @@ $$\text{P/PET}_{y}=\frac{\sum_{m=1}^{12} P_{m,y}}{\sum_{m=1}^{12} \mathrm{PET}_{
 
 The ratio is formed **within each grid cell, before any spatial aggregation** (→ §4.1). PET is a non-linear function of temperature and latitude, so averaging temperature across a district and then computing PET would answer a different — and incorrect — question from averaging the per-cell ratios. Aggregating the finished ratio also keeps the two administrative levels mutually consistent: an area-weighted rollup of a district's block values reproduces the district value to within numerical precision (→ §4.2).
 
-*Reading the value.* Because PET is the demand of a permanently moist surface, a condition that rarely obtains, the dryland boundary sits well below 1: rainfall is seasonal and soil stores it, so a place receiving two-thirds of its annual demand still supports rainfed cropping and closed-canopy forest. The index carries the absolute UNEP/FAO desertification classes (Middleton and Thomas 1992), which provide a common physical interpretation across locations:
+*Reading the value.* The following UNEP/FAO aridity classes provide climatic reference categories (Middleton and Thomas 1992). Their boundaries, including the dryland boundary near 0.65, are classification conventions rather than thresholds for crop-water sufficiency or ecosystem viability. Local water availability also depends on rainfall timing, soils, vegetation and water management. Classification can depend on the PET method and averaging period, so these categories should be used as broad climatic context for IRT's period summaries.
 
 | Class | P/PET |
 |---|---|
@@ -458,11 +460,11 @@ The ratio is formed **within each grid cell, before any spatial aggregation** (�
 | Dry sub-humid | 0.50 – 0.65 |
 | Humid | ≥ 0.65 |
 
-The index is oriented **lower-is-worse** — a low ratio is a water-scarce climate — and it is unbounded above, with humid districts running past 1 (Kerala districts fall between roughly 1.3 and 1.9). It separates regimes that CDD cannot: Nagpur at ≈0.62 (dry sub-humid) against Jaisalmer at ≈0.07 (arid) is close to a ninefold separation, where the same two places differ by a factor of 1.2 in CDD.
+**Lower values indicate a drier climate** relative to estimated reference demand; they do not by themselves establish the severity of water scarcity for a particular crop or community. The index is unbounded above, with humid districts running past 1 (Kerala districts fall between roughly 1.3 and 1.9). It separates regimes that CDD cannot: Nagpur at ≈0.62 (dry sub-humid) against Jaisalmer at ≈0.07 (arid) is close to a ninefold separation, where the same two places differ by a factor of 1.2 in CDD.
 
-*Two caveats, both material to interpretation.* First, **a rising annual P/PET is not a falling drought hazard.** Across the ensemble, projected Indian precipitation rises considerably faster than projected PET, because CMIP6 robustly intensifies the summer monsoon; the annual water balance therefore improves under both SSPs, including over the Thar. That is what the driving models project and the index reports it faithfully, but the projected change in Indian drought is largely *intra-seasonal* — longer dry spells within a wetter year — and no annual supply-versus-demand statistic can represent it. The index should be read as a statement of *where* water is scarce, with CDD carrying the complementary *how long without rain* signal.
+*Two caveats, both material to interpretation.* First, **a rising annual P/PET does not necessarily mean lower drought hazard.** Where annual precipitation increases proportionally faster than estimated PET, the ratio can rise even if rainfall becomes more concentrated or dry spells lengthen. An annual ratio cannot resolve these within-year changes. Interpret projected changes for the selected location, scenario and analysis period, alongside CDD and SPI; an increase does not establish an improvement in soil moisture, streamflow or agricultural water availability.
 
-Second, **PET-based indices are known to overstate future drying.** PET treats atmospheric demand as purely energy-driven and takes no account of stomatal closure under elevated CO₂, which reduces actual transpiration for a given evaporative demand (Roderick et al. 2015; Milly and Dunne 2016). Any drying trend read from a PET-based index should be treated as an upper bound.
+Second, **PET-based drying trends require caution.** The Hargreaves estimate does not explicitly represent changes in humidity, wind or plant physiology. Elevated CO₂ can reduce stomatal conductance and transpiration, a response absent from this reference-demand estimate. Studies have shown that some PET-based approaches can overstate future drying relative to modelled land-surface responses (Roderick et al. 2015; Milly and Dunne 2016). This supports caution rather than a universal upper bound: a trend in IRT's P/PET is a change in a climatic indicator, not a direct prediction of actual evapotranspiration, soil moisture or ecosystem drought.
 
 *Ensemble note.* PET requires both `tasmax` and `tasmin`. One of the 24 models (IITM-ESM, §2.1) publishes neither, so the aridity index is a 23-model ensemble mean where the precipitation-only indices in this section use 24 (→ §4.3).
 
@@ -601,7 +603,7 @@ All SPI metrics use a Gamma distribution fitted by MoM over the calibration peri
 
 | Label | Scale | Definition | Units | Period rollup | Domain(s) |
 |---|---|---|---|---|---|
-| Aridity index (P/PET) | Annual | Annual precipitation total divided by annual Hargreaves–Samani potential evapotranspiration total, formed per grid cell before aggregation (§5.3); lower is drier | dimensionless | Period mean | Drought Risk |
+| Aridity index (P/PET) | Annual | Annual precipitation total divided by annual Hargreaves–Samani reference evapotranspiration total (used as PET), formed per grid cell before aggregation (§5.3.2); lower is drier | dimensionless | Period mean | Drought Risk |
 | SPI-3 drought events | 3 months | Mean annual count of contiguous SPI episodes below −1 | events/yr | Period mean | Drought Risk |
 | SPI-6 drought events | 6 months | As above at 6-month scale | events/yr | Period mean | Drought Risk |
 | SPI-12 drought events | 12 months | As above at 12-month scale | events/yr | Period mean | Drought Risk |

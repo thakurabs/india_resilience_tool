@@ -690,8 +690,8 @@ def load_katex_bundle() -> tuple[str, str, str, dict[str, int]]:
     raw_css = required["katex_css"].read_text(encoding="utf-8")
     css = inline_katex_css(raw_css, KATEX_ROOT)
     js = required["katex_js"].read_text(encoding="utf-8")
-    js = js.replace("http://www.w3.org/2000/svg", 'http:"+"://www.w3.org/2000/svg')
-    js = js.replace("http://www.w3.org/1998/Math/MathML", 'http:"+"://www.w3.org/1998/Math/MathML')
+    js = js.replace("http://www.w3.org/2000/svg", 'http"+"://www.w3.org/2000/svg')
+    js = js.replace("http://www.w3.org/1998/Math/MathML", 'http"+"://www.w3.org/1998/Math/MathML')
     auto_render = required["auto_render_js"].read_text(encoding="utf-8")
     sizes = {
         "katex_css_raw": len(raw_css.encode("utf-8")),
