@@ -46,5 +46,20 @@ Keep agreed guidance separate from completed work. Record the sections and check
 
 | Change ID | Scope | Status | Validation |
 |---|---|---|---|
-| CHG-0738 | Eleven-point humanizer checklist for the Technical Guidance Note | Agreed guidance recorded here; document edits have not yet been applied | No document changes to validate |
-| CHG-0739 | Create this root-level reference and completion record | Reference created | Checked that all eleven agreed points and scientific safeguards are included |
+| CHG-0738 | Eleven-point humanizer checklist for the Technical Guidance Note | Guidance recorded; first pass applied under CHG-0740 | See the pass record below |
+| CHG-0739 | Create this root-level reference and completion record | Committed as `7c780fe` | Checked that all eleven agreed points and scientific safeguards are included |
+| CHG-0740 | Humanizer pass across the Technical Guidance Note and regenerated HTML; link this reference from README and MANIFEST | Applied at the user's request on 2026-10-23 | Documentation tests: 45 passed, 3 skipped; content-preservation checks passed; desktop and mobile browser navigation passed |
+
+### First document pass: CHG-0740
+
+Reviewed the opening guidance, §§1–5, all figure captions and Appendix A against all eleven checklist points. The largest edits are in §§3.4, 4 and 5. The approved introduction was reviewed and retained unchanged. References retain their original bibliographic wording, including punctuation in published titles.
+
+- Replaced author-facing tone and formatting instructions with guidance for readers.
+- Split dense validation, aggregation, PET and SPI explanations into shorter paragraphs or lists. Explained practical meaning before calculations where needed.
+- Removed the repeated analysis-period table in §4.3 and linked to §2.2.
+- Clarified the roles of the baseline and historical reference period, expanded technical abbreviations, and used readable flood metric names alongside their identifiers.
+- Simplified rhetorical wording, reduced inline emphasis, and removed em dashes from prose. Preserved range marks, minus signs, technical hyphens and Markdown table separators. Replaced baseline-table dash placeholders with “Not applicable.”
+- Simplified selected figure captions while preserving scientific interpretation, illustrative labels and units. Figure artwork is unchanged.
+- Separated scientific findings from interpretation limits, preserving the approved SPI calibration discussion and the distinction between missing and dry flood data.
+
+Validation compares the revised text with the pre-pass commit: displayed equations, references, figure filenames and order, and the introduction are unchanged. Appendix metric tables are unchanged except for baseline placeholders and the plain-language replacement of “period-mean rolled up.” The HTML build retains all 14 figures and stays below its size limit. Three pytest checks were skipped because Node.js was unavailable to the Windows test interpreter; the separate Node browser harness covers desktop and mobile navigation.

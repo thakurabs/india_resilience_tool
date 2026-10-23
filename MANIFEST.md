@@ -631,6 +631,9 @@ python -m pytest -q
 
 ## Docs and supporting repo files
 
+Root-level `humanizer.md` records the agreed documentation readability checklist,
+scientific safeguards, and completed editorial passes.
+
 ### `docs/`
 
 | File | Purpose |

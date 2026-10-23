@@ -556,6 +556,9 @@ Regenerate the committed Technical Guidance Note HTML after editing
 python -m tools.docs.build_technical_note_html
 ```
 
+For prose edits, follow the agreed checklist and scientific safeguards in
+[`humanizer.md`](humanizer.md). Its completion record tracks editorial passes.
+
 To rebuild the historical validation figure presentations, first validate the committed source images, then write the presentation SVGs and rebuild the HTML. This preserves the original plotted results and does not rerun climate-data analysis:
 
 ```bash
