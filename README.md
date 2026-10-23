@@ -547,7 +547,7 @@ For a single command reference, see [`docs/command_catalog.md`](docs/command_cat
 
 The Technical Guidance Note is also a standalone, offline HTML document: open
 `india_resilience_tool/app/assets/read_the_docs.html` directly in a browser;
-Streamlit is not required. It includes navigation, search, mathematics, and expandable figures with visible numbered captions.
+Streamlit is not required. It includes navigation, search, mathematics, and expandable figures with visible numbered captions. On mobile, open **Contents and search** to navigate; the panel closes after selecting a link. **Back** returns to the previous section and reading position, including a previous search view.
 
 Regenerate the committed Technical Guidance Note HTML after editing
 `docs/technical_guidance_note.md` or its approved figures:

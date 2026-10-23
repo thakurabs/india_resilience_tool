@@ -273,7 +273,7 @@ Aqueduct methodology note:
 | `landing_runtime.py` | Retired Glance orchestrator retained for historical reproducibility; not imported by the dashboard runtime |
 | `left_panel_runtime.py` | Left-panel orchestration for map vs rankings |
 | `main.py` | Package Streamlit entrypoint |
-| `assets/` | Packaged committed HTML assets, including self-contained `read_the_docs.html`, which opens directly in a browser offline and also backs the Read the Docs dashboard view |
+| `assets/` | Packaged committed HTML assets, including self-contained `read_the_docs.html`, which opens directly in a browser offline and also backs the Read the Docs dashboard view; mobile contents toggle and in-document Back restore sections, search views and reading positions |
 | `map_layer_runtime.py` | Streamlit-free Folium layer construction using cached FeatureCollections |
 | `map_pipeline.py` | Merge -> enrich -> colors -> map/rankings pipeline, including fine-grain drill-down guards and rankings-only fast paths. An empty selection reports its recorded exclusion reason as missing data, and still errors when nothing explains it (CHG-0679) |
 | `master_cache.py` | Streamlit session-state cache for master CSV + schema loading |

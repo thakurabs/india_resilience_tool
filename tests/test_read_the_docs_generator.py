@@ -337,7 +337,7 @@ def test_generated_html_intercepts_hash_links_without_css_selectors() -> None:
     assert "document.getElementById(href.slice(1))" in html_doc
     assert "querySelector(a.getAttribute('href'))" not in html_doc
     assert 'querySelector(a.getAttribute("href"))' not in html_doc
-    assert 'scroller.scrollTo({ top: Math.max(0, targetTop), behavior: "smooth" });' in html_doc
+    assert 'reader.scrollTo({ top: Math.max(0, targetTop), behavior: "smooth" });' in html_doc
 
 
 def test_generated_html_focuses_reference_targets_from_existing_hash_handler() -> None:

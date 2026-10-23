@@ -864,6 +864,9 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 
 APP_CSS = """
+.doc-back{position:fixed;right:70px;bottom:18px;z-index:5;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--text);padding:10px 16px;font:inherit;box-shadow:var(--shadow);cursor:pointer}.doc-back:disabled{opacity:.45;cursor:default}.mobile-nav-toggle{display:none}
+.doc-back:focus-visible,.mobile-nav-toggle:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+@media(max-width:760px){.toc-panel{padding:10px 14px!important;max-height:55vh!important}.mobile-nav-toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--text);font:inherit;font-weight:600;cursor:pointer}.toc-panel .toc-title{display:none}.toc-panel:not(.nav-open) .toc-controls{display:none}.toc-panel.nav-open .toc-search{margin-top:12px}}
 .toc-level-4{padding-left:32px!important;font-size:.867rem}
 :root{color-scheme:light dark;--bg:#f7f8f5;--panel:#ffffff;--text:#17211c;--muted:#66736c;--line:#dce3dd;--accent:#0f766e;--accent-2:#bf6b21;--mark:#fff1a8;--figure-ink:#1f2933;--shadow:0 18px 48px rgba(24,35,31,.12)}
 :root[data-theme="dark"]{--bg:#101412;--panel:#171d1a;--text:#edf3ef;--muted:#a8b4ad;--line:#34413a;--accent:#55c2b5;--accent-2:#f4a261;--mark:#55480d;--figure-ink:#1f2933;--shadow:0 18px 48px rgba(0,0,0,.28)}
@@ -911,6 +914,13 @@ APP_JS = r"""
   document.addEventListener("DOMContentLoaded", function() {
     const scroller = document.querySelector(".content-scroll");
     const content = document.querySelector(".content");
+    const shell = document.querySelector(".doc-shell");
+    const tocPanel = document.querySelector(".toc-panel");
+    const navToggle = document.querySelector(".mobile-nav-toggle");
+    const backButton = document.querySelector(".doc-back");
+    const input = document.querySelector(".toc-search");
+    const viewHistory = [];
+    let renderSearch = null;
     const links = Array.from(document.querySelectorAll('.toc-links a[href^="#"]'));
     let activeSectionId = null;
     let referenceFocusTimer = null;
@@ -1022,12 +1032,89 @@ APP_JS = r"""
       });
     }
 
-    function scrollTargetIntoScroller(target) {
-      if (!scroller || !target) {
+    function isMobileView() {
+      return window.matchMedia("(max-width:760px)").matches;
+    }
+
+    function readingScroller() {
+      return isMobileView() ? shell : scroller;
+    }
+
+    function setNavigationOpen(open) {
+      if (tocPanel && navToggle) {
+        tocPanel.classList.toggle("nav-open", open);
+        navToggle.setAttribute("aria-expanded", open ? "true" : "false");
+        navToggle.querySelector("span").textContent = open ? "▴" : "▾";
+      }
+    }
+
+    function rememberView() {
+      const reader = readingScroller();
+      viewHistory.push({
+        sectionId: activeSectionId,
+        scrollTop: reader ? reader.scrollTop : 0,
+        scrollLeft: reader ? reader.scrollLeft : 0,
+        tocScrollTop: tocPanel ? tocPanel.scrollTop : 0,
+        query: input ? input.value : "",
+        navigationOpen: Boolean(tocPanel && tocPanel.classList.contains("nav-open")),
+      });
+      if (viewHistory.length > 100) {
+        viewHistory.shift();
+      }
+      if (backButton) {
+        backButton.disabled = false;
+      }
+    }
+
+    function restorePreviousView() {
+      const previous = viewHistory.pop();
+      if (!previous) {
         return;
       }
-      const targetTop = target.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
-      scroller.scrollTo({ top: Math.max(0, targetTop), behavior: "smooth" });
+      closeLightbox();
+      if (input && renderSearch) {
+        input.value = previous.query;
+        renderSearch(previous.query, false);
+      }
+      showSection(previous.sectionId, {resetScroll:false});
+      setNavigationOpen(previous.navigationOpen);
+      renderMath(content);
+      window.requestAnimationFrame(function() {
+        const reader = readingScroller();
+        if (reader) {
+          reader.scrollTo({top:previous.scrollTop, left:previous.scrollLeft, behavior:"instant"});
+        }
+        if (tocPanel) {
+          tocPanel.scrollTop = previous.tocScrollTop;
+        }
+        onScroll();
+      });
+      backButton.disabled = viewHistory.length === 0;
+    }
+
+    if (backButton) {
+      backButton.addEventListener("click", restorePreviousView);
+    }
+    if (navToggle) {
+      navToggle.addEventListener("click", function() {
+        setNavigationOpen(navToggle.getAttribute("aria-expanded") !== "true");
+      });
+      tocPanel.addEventListener("keydown", function(event) {
+        if (event.key === "Escape") {
+          setNavigationOpen(false);
+          navToggle.focus({preventScroll:true});
+        }
+      });
+    }
+
+    function scrollTargetIntoScroller(target) {
+      const reader = readingScroller();
+      if (!reader || !target) {
+        return;
+      }
+      const navigationHeight = isMobileView() && tocPanel ? tocPanel.getBoundingClientRect().height : 0;
+      const targetTop = target.getBoundingClientRect().top - reader.getBoundingClientRect().top + reader.scrollTop - navigationHeight;
+      reader.scrollTo({ top: Math.max(0, targetTop), behavior: "smooth" });
     }
 
     function clearReferenceFocus() {
@@ -1082,7 +1169,7 @@ APP_JS = r"""
         scrollTargetIntoScroller(scrollTarget);
         focusReferenceTarget(scrollTarget);
       } else {
-        scroller.scrollTo({ top: 0, behavior: opts.smooth === false ? "auto" : "smooth" });
+        readingScroller().scrollTo({ top: 0, behavior: opts.smooth === false ? "instant" : "smooth" });
       }
     }
 
@@ -1101,7 +1188,7 @@ APP_JS = r"""
           })
         : headings;
       let current = visibleHeadings[0] || null;
-      const scrollerTop = scroller.getBoundingClientRect().top;
+      const scrollerTop = readingScroller().getBoundingClientRect().top;
       for (const heading of visibleHeadings) {
         if (heading.getBoundingClientRect().top - scrollerTop < 150) {
           current = heading;
@@ -1116,9 +1203,19 @@ APP_JS = r"""
         return;
       }
       event.preventDefault();
-      const target = getAnchorTarget(link);
+      let target = getAnchorTarget(link);
       if (!target) {
         return;
+      }
+      rememberView();
+      if (input && input.value && renderSearch) {
+        input.value = "";
+        renderSearch("", false);
+        target = getAnchorTarget(link);
+      }
+      if (isMobileView()) {
+        setNavigationOpen(false);
+        navToggle.focus({preventScroll:true});
       }
       const section = getSectionForTarget(target);
       if (!section) {
@@ -1147,6 +1244,7 @@ APP_JS = r"""
 
     if (scroller) {
       scroller.addEventListener("scroll", onScroll, { passive: true });
+      shell.addEventListener("scroll", onScroll, { passive: true });
       const initialSection = getActiveSection();
       showSection(initialSection ? initialSection.dataset.sectionId : null, { resetScroll: false, smooth: false });
       onScroll();
@@ -1155,7 +1253,8 @@ APP_JS = r"""
     const backTop = document.querySelector(".back-top");
     if (backTop && scroller) {
       backTop.addEventListener("click", function() {
-        scroller.scrollTo({ top: 0, behavior: "smooth" });
+        rememberView();
+        readingScroller().scrollTo({ top: 0, behavior: "smooth" });
       });
     }
 
@@ -1209,11 +1308,10 @@ APP_JS = r"""
       });
     }
 
-    const input = document.querySelector(".toc-search");
     if (input && content) {
       const original = content.innerHTML;
-      input.addEventListener("input", function() {
-        const query = input.value.trim();
+      renderSearch = function(value, scrollToFirst) {
+        const query = value.trim();
         const sectionBeforeSearch = activeSectionId;
         content.innerHTML = original;
         if (sectionBeforeSearch) {
@@ -1254,9 +1352,12 @@ APP_JS = r"""
         });
         const first = content.querySelector(".search-hit");
         renderMath(content);
-        if (first) {
+        if (first && scrollToFirst) {
           scrollTargetIntoScroller(first);
         }
+      };
+      input.addEventListener("input", function() {
+        renderSearch(input.value, true);
       });
     }
     renderMath(content || document.body);
@@ -1282,14 +1383,18 @@ HTML_TEMPLATE = """<!doctype html>
 <body>
 <div class="doc-shell" data-irt-doc-root>
 <aside class="toc-panel" aria-label="Table of contents">
+<button class="mobile-nav-toggle" type="button" aria-expanded="false" aria-controls="doc-toc-controls">Contents and search <span aria-hidden="true">▾</span></button>
 <p class="toc-title">Read the Docs</p>
+<div class="toc-controls" id="doc-toc-controls">
 <input class="toc-search" type="search" placeholder="Search note" aria-label="Search note">
 <nav class="toc-links">{toc_html}</nav>
+</div>
 </aside>
 <main class="content-scroll">
 <article class="content">{body_html}</article>
 </main>
 </div>
+<button class="doc-back" type="button" aria-label="Back to previous view" title="Return to the previous section and reading position" disabled>← Back</button>
 <button class="back-top" type="button" aria-label="Back to top">↑</button>
 <div class="lightbox" role="dialog" aria-modal="true" aria-label="Enlarged figure"><button class="lightbox-close" type="button" aria-label="Close enlarged figure">&times;</button><span class="figure-media lightbox-media"><img alt=""><span class="lightbox-math-slot"></span></span></div>
 <script id="katex-js">{katex_js}</script>
