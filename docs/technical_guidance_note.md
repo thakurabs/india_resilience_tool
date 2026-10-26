@@ -242,7 +242,7 @@ A central-Himalayan study comparing regional simulations at 15, 5 and 1 km resol
 
 Rainfall near coastal mountains depends on how moist winds interact with terrain. Research including the Western Ghats shows that tropical orographic rainfall can be highly sensitive to winds crossing mountain slopes (Nicolas and Boos 2025). These local contrasts and their response to circulation changes are not fully described by a coarse grid or by bias correction alone. The implications for IRT follow from its source resolution and statistical downscaling method (§§3.2–3.3), rather than from a measured error for every coastal district.
 
-Small islands have an additional dataset-specific limitation. NASA's technical note cautions that NEX-GDDP-CMIP6 values over smaller islands may be unrealistic because the GMFD reference dataset has not been validated over oceans (NASA 2024, §4.2). This warrants particular attention to source-grid coverage and local evidence when interpreting island outputs. It does not establish that every island value is erroneous.
+Climate estimates for small islands need extra care. NASA notes that NEX-GDDP-CMIP6 values may be unrealistic for smaller islands because its reference dataset, GMFD, has not been validated over oceans (NASA 2024, §4.2). When interpreting these results, check how the grid covers the island and compare them with local observations where available. 
 
 ---
 
