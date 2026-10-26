@@ -248,9 +248,9 @@ Climate estimates for small islands need extra care. NASA notes that NEX-GDDP-CM
 
 ## 4. Grid-First Compute and Post-Processing
 
-IRT calculates annual climate indices on the 0.25° grid, then summarises them for districts, blocks and analysis periods. Each metric has a rule for combining years and grid cells. Finally, available valid model values receive equal weight in the ensemble summary. The order matters: taking a maximum before spatial averaging can give a different answer from taking it afterwards.
+IRT first calculates climate indicators for each 0.25° grid cell. It then combines these results to describe conditions across districts and blocks over the selected analysis period. The results from individual climate models are combined into an ensemble summary, with each model given equal weight. The calculation follows rules specific to each indicator because changing the order of these steps can change the result.
 
-### 4.1 Architecture: Why Grid-First
+### 4.1 Why Grid-First
 
 IRT calculates climate indices at the native 0.25° grid resolution before averaging them over administrative boundaries. This grid-first approach retains threshold crossings and spells that could be lost if daily temperatures or rainfall were averaged first.
 
