@@ -224,11 +224,25 @@ The findings should be interpreted within each study’s scope. The CMIP5 evalua
 
 Three limitations are especially relevant when interpreting results for India:
 
-1. **Monsoon dynamics.** The Indian Summer Monsoon (ISM) is influenced by complex land–sea thermal gradients, orographic lifting, and large-scale climate influences, including the El Niño–Southern Oscillation (ENSO) and Indian Ocean Dipole (IOD). Most CMIP6 GCMs simulate the broad seasonal cycle of ISM precipitation but exhibit systematic biases in onset date, spatial distribution of the monsoon core and break phases, and sub-seasonal variability. BCSD adjusts daily distributions using seasonally varying sampling windows, but preserves the GCM's underlying dynamical representation of monsoon structure.
+**Monsoon dynamics**
 
-2. **Himalayan terrain.** The 0.25° grid (~25 km) cannot resolve the elevation gradients of the Hindu Kush–Himalayan arc, where elevations change by 3,000–5,000 m over tens of kilometres. Temperature and precipitation are subject to large interpolation errors at high altitudes; outputs for Himalayan districts and blocks in Uttarakhand, Himachal Pradesh, Jammu & Kashmir, Sikkim, and Arunachal Pradesh should be interpreted with particular caution.
+The Indian Summer Monsoon involves interactions between atmospheric circulation, moisture transport, ocean conditions and land surfaces. Its variability includes active and break spells within a season, as well as differences between years influenced by the El Niño–Southern Oscillation (ENSO) and Indian Ocean Dipole (IOD). Reviews describe these interacting processes and the challenges they pose for modelling and future projections (Wang et al. 2021; Hrudya et al. 2021; Annamalai et al. 2021).
 
-3. **Coastal resolution.** At 0.25° resolution, coastal grid cells blend land and ocean surface conditions. This can introduce artefacts in temperature and humidity fields for coastal and island districts (including the Kerala coast, Tamil Nadu coast, Lakshadweep, and Andaman & Nicobar Islands).
+Mountains influence the monsoon through both thermal and mechanical effects. Their role extends beyond lifting moist air to produce local rainfall: the Himalayas and adjacent ranges also limit the intrusion of cool, dry air into the monsoon region (Molnar et al. 2010). Boos and Hurley (2013) linked overly smoothed mountain barriers to excessive dry-air intrusion and monsoon biases in earlier model generations. This identifies a physical mechanism to consider when evaluating models, rather than establishing the same error in every CMIP6 model.
+
+CMIP6 evaluations show improvements in mean monsoon rainfall alongside remaining regional biases and errors in relationships with equatorial Indian Ocean variability (Rajendran et al. 2022). Performance therefore depends on the model and the monsoon feature being examined. BCSD adjusts the statistical distributions of daily values and adds reference spatial detail; it does not rerun the atmospheric circulation or explicitly resolve missing weather processes (Thrasher et al. 2022).
+
+**Himalayan terrain**
+
+The 0.25° grid cannot represent all the elevation differences, valleys and slopes within a Himalayan district or block. Research over High Mountain Asia documents temperature, precipitation and snow-cover biases in CMIP6 models, together with uncertainty in the observational datasets used to assess them (Lalande et al. 2021).
+
+A central-Himalayan study comparing regional simulations at 15, 5 and 1 km resolution found that better-resolved terrain improved the representation of local meteorology (Singh et al. 2021). This supports attention to source resolution when interpreting mountain results; the study's numerical errors are not estimates of error in IRT. District- and block-level summaries should therefore be interpreted with attention to elevation and local observations, rather than as resolving conditions at every site within their boundaries.
+
+**Coastal terrain and small islands**
+
+Rainfall near coastal mountains depends on how moist winds interact with terrain. Research including the Western Ghats shows that tropical orographic rainfall can be highly sensitive to winds crossing mountain slopes (Nicolas and Boos 2025). These local contrasts and their response to circulation changes are not fully described by a coarse grid or by bias correction alone. The implications for IRT follow from its source resolution and statistical downscaling method (§§3.2–3.3), rather than from a measured error for every coastal district.
+
+Small islands have an additional dataset-specific limitation. NASA's technical note cautions that NEX-GDDP-CMIP6 values over smaller islands may be unrealistic because the GMFD reference dataset has not been validated over oceans (NASA 2024, §4.2). This warrants particular attention to source-grid coverage and local evidence when interpreting island outputs. It does not establish that every island value is erroneous.
 
 ---
 
@@ -669,7 +683,11 @@ Allen, R. G., Pereira, L. S., Raes, D., and Smith, M. (1998). *Crop evapotranspi
 
 Anandhi, A., Frei, A., Pierson, D. C., Schneiderman, E. M., Zion, M. S., Lounsbury, D., and Matonse, A. H. (2011). Examination of change factor methodologies for climate change impact assessment. *Water Resources Research*, 47, W03501. https://doi.org/10.1029/2010WR009104
 
+Annamalai, H., Boos, W. R., Martin, G., Mapes, B. E., Ming, Y., Mukhopadhyay, P., Koh, T. Y., and Rao, S. A. (2021). Grand Challenges in Asian Summer Monsoon Modeling: Representation of Processes and Sources of Model Error. In *The Multiscale Global Monsoon System*, pp. 367–385. World Scientific. https://doi.org/10.1142/9789811216602_0029
+
 Baugh, C., Colonese, J., D'Angelo, C., Dottori, F., Neal, J., Prudhomme, C., and Salamon, P. (2024). Global river flood hazard maps (Version 2.1) [Dataset]. European Commission, Joint Research Centre (JRC). https://doi.org/10.2905/JRC.VD32YWG
+
+Boos, W. R., and Hurley, J. V. (2013). Thermodynamic Bias in the Multimodel Mean Boreal Summer Monsoon. *Journal of Climate*, 26, 2279–2287. https://doi.org/10.1175/JCLI-D-12-00493.1
 
 Department of Science and Technology (DST) (2021). *Climate Vulnerability Assessment for Adaptation Planning in India Using a Common Framework.* DST, Government of India — IIT Mandi, IIT Guwahati and IISc Bengaluru.
 
@@ -685,6 +703,8 @@ Hargreaves, G. H., and Samani, Z. A. (1985). Reference crop evapotranspiration f
 
 Hawkins, E., and Sutton, R. (2012). Time of emergence of climate signals. *Geophysical Research Letters*, 39, L01702. https://doi.org/10.1029/2011GL050087
 
+Hrudya, P. H., Varikoden, H., and Vishnu, R. (2021). A review on the Indian summer monsoon rainfall, variability and its association with ENSO and IOD. *Meteorology and Atmospheric Physics*, 133, 1–14. https://doi.org/10.1007/s00703-020-00734-5
+
 IPCC (2022). *Summary for Policymakers.* In *Climate Change 2022: Impacts, Adaptation and Vulnerability* (Working Group II contribution to the Sixth Assessment Report). Cambridge University Press.
 
 India Meteorological Department (IMD) (n.d.). *FAQ on Heat Wave*, pp. 1–2: criteria for declaring heat waves in India. Ministry of Earth Sciences. https://internal.imd.gov.in/section/nhac/dynamic/FAQ_heat_wave.pdf
@@ -692,6 +712,8 @@ India Meteorological Department (IMD) (n.d.). *FAQ on Heat Wave*, pp. 1–2: cri
 Jain, S., Salunke, P., Mishra, S. K., Sahany, S., and Choudhary, N. (2019). Advantage of NEX-GDDP over CMIP5 and CORDEX data: Indian Summer Monsoon. *Atmospheric Research*, 228, 152–160. https://doi.org/10.1016/j.atmosres.2019.05.026
 
 Konda, G., and Vissa, N. K. (2023). Evaluation of CMIP6 models for simulations of surplus/deficit summer monsoon conditions over India. *Climate Dynamics*, 60, 1023–1042. https://doi.org/10.1007/s00382-022-06367-1
+
+Lalande, M., Ménégoz, M., Krinner, G., Naegeli, K., and Wunderle, S. (2021). Climate change in the High Mountain Asia in CMIP6. *Earth System Dynamics*, 12, 1061–1098. https://doi.org/10.5194/esd-12-1061-2021
 
 Maurer, E. P., Hidalgo, H. G., Das, T., Dettinger, M. D., and Cayan, D. R. (2010). The utility of daily large-scale climate data in the assessment of climate change impacts on daily streamflow in California. *Hydrology and Earth System Sciences*, 14(6), 1125–1138. https://doi.org/10.5194/hess-14-1125-2010
 
@@ -701,7 +723,15 @@ Middleton, N., and Thomas, D. S. G. (eds.) (1992). *World Atlas of Desertificati
 
 Milly, P. C. D., and Dunne, K. A. (2016). Potential evapotranspiration and continental drying. *Nature Climate Change*, 6, 946–949. https://doi.org/10.1038/nclimate3046
 
+Molnar, P., Boos, W. R., and Battisti, D. S. (2010). Orographic Controls on Climate and Paleoclimate of Asia: Thermal and Mechanical Roles for the Tibetan Plateau. *Annual Review of Earth and Planetary Sciences*, 38, 77–102. https://doi.org/10.1146/annurev-earth-040809-152456
+
+NASA (2024). *NASA Earth Exchange Global Daily Downscaled Projections (NEX-GDDP-CMIP6): Technical Note*, updated 1 February 2024, §4.2. https://www.nccs.nasa.gov/wp-content/uploads/2024/03/NEX-GDDP-CMIP6-Tech_Note_4.pdf
+
+Nicolas, Q., and Boos, W. R. (2025). Sensitivity of tropical orographic precipitation to wind speed with implications for future projections. *Weather and Climate Dynamics*, 6, 231–244. https://doi.org/10.5194/wcd-6-231-2025
+
 OECD and European Commission, Joint Research Centre (2008). *Handbook on Constructing Composite Indicators: Methodology and User Guide.* OECD Publishing, Paris. https://doi.org/10.1787/9789264043466-en
+
+Rajendran, K., Surendran, S., Varghese, S. J., and Sathyanath, A. (2022). Simulation of Indian summer monsoon rainfall, interannual variability and teleconnections: evaluation of CMIP6 models. *Climate Dynamics*, 58, 2693–2723. https://doi.org/10.1007/s00382-021-06027-w
 
 Raymond, C., Matthews, T., and Horton, R. M. (2020). The emergence of heat and humidity too severe for human tolerance. *Science Advances*, 6(19), eaaw1838. https://doi.org/10.1126/sciadv.aaw1838
 
@@ -719,6 +749,8 @@ Sherwood, S. C., and Huber, M. (2010). An adaptability limit to climate change d
 
 Singh, C., Deshpande, T., and Basu, R. (2017). How do we assess vulnerability to climate change in India? A systematic review of literature. *Regional Environmental Change*, 17(2), 527–538. https://doi.org/10.1007/s10113-016-1043-y
 
+Singh, J., Singh, N., Ojha, N., Sharma, A., Pozzer, A., Kumar, N. K., Rajeev, K., Gunthe, S. S., and Kotamarthi, V. R. (2021). Effects of spatial resolution on WRF v3.8.1 simulated meteorology over the central Himalaya. *Geoscientific Model Development*, 14, 1427–1443. https://doi.org/10.5194/gmd-14-1427-2021
+
 Stull, R. (2011). Wet-bulb temperature from relative humidity and air temperature. *Journal of Applied Meteorology and Climatology*, 50(11), 2267–2269. https://doi.org/10.1175/JAMC-D-11-0143.1
 
 Tebaldi, C., and Knutti, R. (2007). The use of the multi-model ensemble in probabilistic climate projections. *Philosophical Transactions of the Royal Society A*, 365, 2053–2075. https://doi.org/10.1098/rsta.2007.2076
@@ -729,11 +761,13 @@ Varghese, S. J., Pentakota, S., Thadivalasa, P., Podapati, G., and Ashok, K. (20
 
 Vecellio, D. J., Wolf, S. T., Cottle, R. M., and Kenney, W. L. (2022). Evaluating the 35°C wet-bulb temperature adaptability threshold for young, healthy subjects (PSU HEAT Project). *Journal of Applied Physiology*, 132(2), 340–345. https://doi.org/10.1152/japplphysiol.00738.2021
 
+Wang, B., Biasutti, M., Byrne, M. P., Castro, C., Chang, C.-P., Cook, K., et al. (2021). Monsoons Climate Change Assessment. *Bulletin of the American Meteorological Society*, 102, E1–E19. https://doi.org/10.1175/BAMS-D-19-0335.1
+
 Wood, A. W., Maurer, E. P., Kumar, A., and Lettenmaier, D. P. (2002). Long-range experimental hydrologic forecasting for the eastern United States. *Journal of Geophysical Research: Atmospheres*, 107(D20), 4429. https://doi.org/10.1029/2001JD000659
 
 Zhang, X., Alexander, L., Hegerl, G. C., Jones, P., Klein Tank, A., Peterson, T. C., Trewin, B., and Zwiers, F. W. (2011). Indices for monitoring changes in extremes based on daily temperature and precipitation data. *WIREs Climate Change*, 2(6), 851–870. https://doi.org/10.1002/wcc.147
 
 ---
 
-*Document last updated: 2026-10-23*
+*Document last updated: 2026-10-24*
 *Maintained by: Abu Bakar Siddiqui Thakur*
