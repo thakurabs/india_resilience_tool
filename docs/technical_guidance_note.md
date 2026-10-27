@@ -685,25 +685,99 @@ The resulting maximum-spell value can combine cell-level droughts that occurred 
 
 Annual administrative series are also available. Taking the maximum of those spatially averaged annual values can give a different result from selecting each cell’s maximum first, as explained in §4.3.
 
-### 5.4 Wet-Bulb Temperature and Humid Heat Metrics
+### 5.4 Wet-Bulb Temperature and Wet-Bulb Globe Temperature
 
-Humid-heat metrics couple temperature with humidity. Sweat evaporation removes body heat, but high humidity restricts that cooling. Wet-bulb temperature ($T_{wb}$) describes the temperature reached through evaporative cooling under specified conditions; higher values generally indicate less capacity for evaporative cooling. It is not directly proportional to a person's cooling capacity, which also depends on air movement, radiation, clothing, activity and physiology.
+Air temperature alone does not describe the heat people experience. Humidity affects how readily sweat evaporates, while sunlight and air movement affect heat exchange with the surroundings. IRT uses two related measures to describe these conditions:
 
-Sherwood and Huber (2010) proposed 35°C wet-bulb as a theoretical limit under idealised conditions, and Raymond et al. (2020) reported brief observations approaching or exceeding it. Vecellio et al. (2022) found the onset of uncompensable heat stress (a continuing rise in core temperature) in young, healthy adults performing low-intensity activity representative of daily living. Their warm-humid experiments averaged about 30.6°C wet-bulb, with lower critical wet-bulb temperatures in hotter, drier conditions. This is not a universal survivability ceiling or a safe working limit.
+| Measure | What it describes |
+|---|---|
+| **Wet-bulb temperature** | The combined effect of air temperature and humidity on evaporative cooling |
+| **Wet-bulb globe temperature (WBGT)** | Environmental heat stress under specified conditions, with separate estimates for shade and sun exposure |
 
-IRT counts days reaching 28°C and 30°C in its daily wet-bulb estimate as screening indicators. These are working thresholds, not validated universal occupational severity categories. They do not determine safe work duration and should not be confused with wet-bulb globe temperature (WBGT), which also accounts for radiant heat and other environmental conditions.
+Both are expressed in °C, but their values have different meanings. A wet-bulb temperature of 30°C and a WBGT of 30°C are not equivalent conditions.
 
-**Stull (2011) approximation**
+#### 5.4.1 Wet-Bulb Temperature
 
-$T_{wb}$ is computed from daily mean near-surface air temperature ($T$ in °C, from `tas`) and daily mean near-surface relative humidity ($RH$ in %, from `hurs`) using the empirical approximation of Stull (2011):
+Wet-bulb temperature describes the temperature reached through evaporative cooling under specified conditions. Higher values generally indicate that evaporation is less effective at removing heat.
 
-$$T_{wb} = T \cdot \arctan\!\bigl(0.151977\,\sqrt{RH + 8.313659}\,\bigr) + \arctan(T + RH) - \arctan(RH - 1.676331) + 0.00391838 \cdot RH^{1.5} \cdot \arctan(0.023101\,RH) - 4.686035$$
+IRT estimates wet-bulb temperature from daily mean air temperature (`tas`) and relative humidity (`hurs`) using the Stull (2011) approximation:
 
-Within its stated validity range, the Stull approximation has a mean absolute error below 0.3°C relative to psychrometric wet-bulb temperature. The range is $-20°\text{C} \leq T \leq 50°\text{C}$ and $5\% \leq RH \leq 99\%$, excluding jointly cold and low-humidity conditions. It includes the $0°\text{C}$–$50°\text{C}$ tropical and subtropical range discussed here.
+$$\begin{aligned}
+T_{wb}={}&T\,\arctan\!\left(0.151977\sqrt{RH+8.313659}\right)\\
+&+\arctan(T+RH)-\arctan(RH-1.676331)\\
+&+0.00391838\,RH^{1.5}\arctan(0.023101\,RH)-4.686035
+\end{aligned}$$
 
-IRT applies the equation to daily `tas` and `hurs` fields before spatial aggregation (§4.1). The summer-mean metric uses March–May (MAM), as do the summer temperature means in §5.1.
+Here, $T$ is air temperature in °C and $RH$ is relative humidity in percent.
 
-The daily estimate is formed from daily mean inputs; because the formula is nonlinear, it is neither an hourly peak nor necessarily the mean of hourly wet-bulb temperatures. The annual-maximum metric takes the maximum of these daily estimates. Threshold counts indicate days whose daily estimate reaches the threshold, not hours of exposure or days on which an hourly peak briefly crosses it. The Stull approximation error above does not quantify errors from daily averaging or the climate-model inputs.
+The approximation has a reported mean absolute error below 0.3°C within its stated range: air temperature from −20°C to 50°C and relative humidity from 5% to 99%, excluding jointly cold and low-humidity conditions. This describes the approximation’s performance against psychrometric wet-bulb temperature; it does not include uncertainty from climate-model inputs or daily averaging.
+
+IRT calculates the daily estimate at each grid cell before spatial aggregation. It reports annual and March–May means, the annual maximum, and counts of days reaching 28°C or 30°C.
+
+These calculations use **daily mean inputs**. The annual maximum is therefore the largest daily estimate, rather than an hourly peak. Likewise, threshold counts describe days whose daily estimate reaches the threshold; they do not measure hours of exposure.
+
+**Interpreting heat stress**
+
+Wet-bulb temperature helps describe the environmental constraint on evaporative cooling, but a person’s response also depends on radiation, air movement, clothing, activity and physiology.
+
+Sherwood and Huber (2010) proposed 35°C wet-bulb as a theoretical limit under idealised conditions. Laboratory work subsequently found uncompensable heat stress at lower wet-bulb temperatures: Vecellio et al. (2022) reported an average of about 30.6°C in warm, humid conditions among young, healthy adults undertaking low-intensity activity, with lower critical wet-bulb temperatures in hotter, drier conditions.
+
+IRT’s 28°C and 30°C thresholds help compare the frequency of high wet-bulb conditions. They do not define universal safe exposure limits.
+
+#### 5.4.2 WBGT in Shade
+
+**Wet-bulb globe temperature (WBGT)** combines temperature components representing evaporative cooling, radiant heat and air temperature. IRT’s shaded WBGT follows the approach developed by CarbonPlan, using daily climate data to estimate daily peak conditions (Chegwidden and Freeman 2023).
+
+The calculation uses:
+
+- Daily maximum air temperature (`tasmax`).
+- Daily mean specific humidity (`huss`).
+- Surface pressure estimated from grid-cell elevation and daily mean temperature (`tas`).
+
+Specific humidity and estimated pressure are used to calculate relative humidity at the daily maximum temperature. This avoids pairing the hottest temperature of the day with daily mean relative humidity, which generally represents a different time of day.
+
+Following CarbonPlan’s shaded calculation, IRT assumes mean radiant temperature equals air temperature and uses a fixed wind speed of **0.5 m/s**. The temperature components are combined as:
+
+$$\mathrm{WBGT}_{\mathrm{shade,raw}}
+=0.7T_w+0.2T_g+0.1T_a$$
+
+Here, $T_w$ is the estimated wet-bulb temperature, $T_g$ is the estimated globe temperature under the shaded assumptions, and $T_a$ is air temperature. The calculation uses daily maximum air temperature to approximate the daily peak WBGT. It does not reconstruct the full hourly cycle.
+
+**Bias correction**
+
+IRT adjusts the shaded estimates using **additive quantile delta mapping (QDM)** against the UHE-Daily reference over **1985–2014**. QDM adjusts the historical distribution towards the reference while retaining the model’s projected temperature changes at corresponding quantiles.
+
+UHE-Daily provides estimated daily maximum shaded WBGT derived from CHIRTS temperature and humidity information (Tuholske et al. 2021). It is a reference dataset, rather than a network of direct WBGT measurements.
+
+The correction is fitted separately at each grid cell before administrative aggregation. Its 1985–2014 calibration period is distinct from IRT’s **1990–2010 reporting baseline**.
+
+#### 5.4.3 WBGT in Sun
+
+Sunlight increases heat load, while wind changes heat exchange with the surroundings. IRT’s outdoor WBGT extends the corrected shaded estimate with a radiation-and-wind adjustment following CarbonPlan’s approach:
+
+$$\mathrm{WBGT}_{\mathrm{sun}}
+=\mathrm{WBGT}_{\mathrm{shade,corrected}}
++\Delta_{\mathrm{sun}}$$
+
+The adjustment uses daily surface solar radiation (`rsds`) and wind speed (`sfcWind`). Daily radiation is distributed through the day using solar geometry to estimate peak radiation. The adjustment then varies with radiation and wind, using the relationship developed from comparisons reported by Kong and Huber (2022).
+
+This provides an estimate of daily peak WBGT under sun exposure. It remains an approximation based on daily climate inputs, rather than a complete hourly calculation of the body’s surrounding heat environment. CarbonPlan’s method explains the adjustment and its assumptions (Chegwidden and Freeman 2023).
+
+#### 5.4.4 WBGT Outputs and Interpretation
+
+IRT provides the following summaries:
+
+| Output | Shaded WBGT | Outdoor WBGT |
+|---|---|---|
+| **Annual mean** | Mean of daily peak estimates | Mean of daily peak estimates |
+| **Annual maximum** | Not reported | Highest daily peak estimate in the year |
+| **Threshold counts** | Days reaching 28°C, 30°C or 32°C | Days reaching 28°C, 30°C or 32°C |
+
+Annual calculations are completed at each grid cell before area weighting to districts and blocks. A threshold count can therefore be fractional: it represents the area-weighted number of qualifying days across the unit. An outdoor annual maximum is similarly an area-weighted summary of cell maxima, which may occur on different dates.
+
+The WBGT calculations use **18 models** with the required inputs. Annual results require complete 365-day cell-years, with 29 February excluded. Districts and blocks must meet a **95% reference-supported area requirement**. Missing results remain missing rather than being reported as zero.
+
+WBGT helps compare environmental heat stress in shade and sun. It does not determine a safe working duration by itself: interpreting exposure also requires information about workload, clothing, acclimatisation and individual susceptibility. The WBGT indicators are available as additional diagnostics and are excluded from the Heat Stress composite score.
 
 ### 5.5 Riverine Flood Metrics (JRC)
 
@@ -853,6 +927,8 @@ Baugh, C., Colonese, J., D'Angelo, C., Dottori, F., Neal, J., Prudhomme, C., and
 
 Boos, W. R., and Hurley, J. V. (2013). Thermodynamic Bias in the Multimodel Mean Boreal Summer Monsoon. *Journal of Climate*, 26, 2279–2287. https://doi.org/10.1175/JCLI-D-12-00493.1
 
+Chegwidden, O., and Freeman, J. (2023). *Modeling extreme heat in a changing climate.* CarbonPlan, 5 September 2023. https://carbonplan.org/research/extreme-heat-explainer
+
 Department of Science and Technology (DST) (2021). *Climate Vulnerability Assessment for Adaptation Planning in India Using a Common Framework.* DST, Government of India — IIT Mandi, IIT Guwahati and IISc Bengaluru.
 
 Dubash, N. K., and Jogesh, A. (2014). *From Margins to Mainstream? State Climate Change Planning in India.* Centre for Policy Research, New Delhi.
@@ -876,6 +952,8 @@ India Meteorological Department (IMD) (n.d.). *FAQ on Heat Wave*, pp. 1–2: cri
 Jain, S., Salunke, P., Mishra, S. K., Sahany, S., and Choudhary, N. (2019). Advantage of NEX-GDDP over CMIP5 and CORDEX data: Indian Summer Monsoon. *Atmospheric Research*, 228, 152–160. https://doi.org/10.1016/j.atmosres.2019.05.026
 
 Konda, G., and Vissa, N. K. (2023). Evaluation of CMIP6 models for simulations of surplus/deficit summer monsoon conditions over India. *Climate Dynamics*, 60, 1023–1042. https://doi.org/10.1007/s00382-022-06367-1
+
+Kong, Q., and Huber, M. (2022). Explicit Calculations of Wet-Bulb Globe Temperature Compared With Approximations and Why It Matters for Labor Productivity. *Earth’s Future*, 10, e2021EF002334. https://doi.org/10.1029/2021EF002334
 
 Lalande, M., Ménégoz, M., Krinner, G., Naegeli, K., and Wunderle, S. (2021). Climate change in the High Mountain Asia in CMIP6. *Earth System Dynamics*, 12, 1061–1098. https://doi.org/10.5194/esd-12-1061-2021
 
@@ -920,6 +998,8 @@ Stull, R. (2011). Wet-bulb temperature from relative humidity and air temperatur
 Tebaldi, C., and Knutti, R. (2007). The use of the multi-model ensemble in probabilistic climate projections. *Philosophical Transactions of the Royal Society A*, 365, 2053–2075. https://doi.org/10.1098/rsta.2007.2076
 
 Thrasher, B., Wang, W., Michaelis, A., Melton, F., Lee, T., and Nemani, R. (2022). NASA Global Daily Downscaled Projections, CMIP6. *Scientific Data*, 9, 262. https://doi.org/10.1038/s41597-022-01393-4
+
+Tuholske, C., Caylor, K., Funk, C., Verdin, A., Sweeney, S., Grace, K., Peterson, P., and Evans, T. (2021). Global urban population exposure to extreme heat. *Proceedings of the National Academy of Sciences*, 118(41), e2024792118. https://doi.org/10.1073/pnas.2024792118
 
 Varghese, S. J., Pentakota, S., Thadivalasa, P., Podapati, G., and Ashok, K. (2025). Changes in physical characteristics of extreme rainfall events during the Indian summer monsoon based on downscaled and bias-corrected CMIP6 models. *Scientific Reports*, 15, 3679. https://doi.org/10.1038/s41598-025-87949-x
 

@@ -932,10 +932,10 @@ MIT License — see [LICENSE](LICENSE) for details.
 
 WBGT dashboard availability (CHG-0705): only the four empirical outdoor sWBGT metrics are excluded from dashboard metric selection, comparison, portfolio, and export options. CarbonPlan-aligned shaded WBGT and Route B outdoor WBGT remain available as diagnostics. Offline registry definitions and data are retained. Heat Stress composite scoring is unchanged.
 
-### Shade WBGT: CarbonPlan-aligned replacement (in progress)
+### Shade WBGT: CarbonPlan-aligned method
 
-The deployed shade WBGT data is the **original** method, `0.7 × Stull(tas, hurs) + 0.3 × tas`
-from daily-mean inputs, published unsigned. Its replacement reads CarbonPlan shade WBGT
+The CarbonPlan-aligned shade WBGT release was published on 11 October 2026,
+replacing the original method based on daily-mean temperature and humidity. It reads CarbonPlan shade WBGT
 (`tas`, `tasmax`, `huss`, elevation pressure; per-cell QDM against UHE-Daily, 1985–2014)
 straight from the signed Route B QDM cache for the same 18 models, keeping the four slugs and
 value columns. Counts are area-weighted cell exceedance days, so values can be fractional.
@@ -975,4 +975,4 @@ built from are **local-only** (git-ignored for size); a fresh clone carries the
 builder, the committed evidence JSONs and their hashes, but not the artifacts.
 Production outdoor methods and composite membership have not changed.
 
-CarbonPlan's shade-WBGT method has a held-out validation against UHE-Daily: train 1985–1999, test 2000–2014, in Kerala, Rajasthan and Himachal Pradesh. It reproduces CarbonPlan's published series. It improves the seasonal cycle and ≥28/30 °C counts, but worsens Rajasthan ≥32 °C; its verdict is *proceed conditionally* to a national SPEC. See [the validation report](docs/diagnostics/wbgt_shade_carbonplan_validation/README.md). The deployed shade method is still the original legacy formula until the CarbonPlan cutover above.
+CarbonPlan's shade-WBGT method has a held-out validation against UHE-Daily: train 1985–1999, test 2000–2014, in Kerala, Rajasthan and Himachal Pradesh. It reproduces CarbonPlan's published series. It improves the seasonal cycle and ≥28/30 °C counts, but worsens Rajasthan ≥32 °C; its verdict is *proceed conditionally* to a national SPEC. See [the validation report](docs/diagnostics/wbgt_shade_carbonplan_validation/README.md). The current method and interpretation are documented in §5.4 of [the Technical Guidance Note](docs/technical_guidance_note.md).
