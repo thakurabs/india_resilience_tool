@@ -495,21 +495,25 @@ For example, if very wet days contribute 240 mm and total wet-day rainfall is 1,
 
 ### 5.3 Drought Indicators
 
-Where §5.2 captures rainfall excess, drought concerns sustained dry conditions and rainfall deficits. IRT uses three complementary indicator families: consecutive dry days (CDD) describe dry-spell persistence (§5.3.1), the aridity index compares annual precipitation with atmospheric water demand (§5.3.2), and SPI describes rainfall departures from local historical conditions (§5.3.3).
+IRT uses three types of indicators to describe dry conditions. They answer different questions: how long dry weather lasts, how annual rainfall compares with evaporative demand, and whether rainfall is unusually low for a location.
 
-| Family | Physical question | Frame |
+| Indicator | Question it answers | Result |
 |---|---|---|
-| Consecutive dry days (CDD) | How long does the longest run of days with less than 1 mm of rain last? | Absolute: days |
-| Aridity index (P/PET) | How does annual rainfall compare with estimated reference evaporative demand? | Absolute: dimensionless ratio |
-| SPI-3 / SPI-6 / SPI-12 | How unusual is this accumulation for *this* place? | Relative: departure from local climatology |
+| **Consecutive Dry Days (CDD)** | How long is the longest uninterrupted run of days with less than 1 mm of rain? | Duration in days |
+| **Aridity index (P/PET)** | How does annual rainfall compare with estimated reference evaporative demand? | A dimensionless ratio |
+| **Standardized Precipitation Index (SPI)** | How unusual is rainfall accumulated over 3, 6 or 12 months compared with the local historical climate? | A standardised measure of rainfall departure |
 
-CDD and aridity use the same physical definitions across locations: a 152-day dry spell or a supply-to-demand ratio of 0.07 has the same definition in Rajasthan and Kerala. SPI instead measures departures from local history. An unusually dry year in a humid place can have a similar SPI to an unusually dry year in a desert. Use these indicators together to distinguish a dry climate from rainfall that is unusual for that location.
+CDD and the aridity index describe physical conditions using the same definitions across locations. SPI instead measures rainfall relative to each location’s history. A humid region and a desert can therefore have similar SPI values when both experience similarly unusual rainfall deficits, even though their rainfall totals differ greatly.
+
+Reading these indicators together helps distinguish a normally dry climate or seasonal dry spell from an unusual rainfall shortage.
 
 #### 5.3.1 Consecutive Dry Days (CDD)
 
-CDD is the longest run of consecutive days with precipitation below 1 mm within a year, averaged over the analysis period (Climdex definition; Zhang et al. 2011; catalogue entry in A.6). It describes dry-spell persistence, including days with small amounts of rainfall below the threshold.
+CDD measures the longest run of consecutive days within a year when daily rainfall remains below 1 mm. A day with rainfall ≥ 1 mm ends the run. This follows the Climdex definition (Zhang et al. 2011; Appendix A.6).
 
-A long dry spell can reflect either an arid climate or a strongly seasonal rainfall pattern. Nagpur (≈128 days) and the Thar (≈152 days) therefore have similar CDD values despite their very different rainfall totals. The aridity index adds information about annual supply relative to reference evaporative demand.
+The threshold allows for small amounts of rain: a day with 0.5 mm still counts as dry for this indicator. IRT calculates the longest run for each year and averages these annual values over the selected analysis period.
+
+A long run can occur in an arid region or in a wetter region with a pronounced dry season. CDD therefore describes the persistence of dry weather, but does not by itself establish whether rainfall is unusually low or whether annual water supply is limited. The aridity index and SPI provide those additional perspectives.
 
 #### 5.3.2 Aridity Index and Reference Evapotranspiration
 
