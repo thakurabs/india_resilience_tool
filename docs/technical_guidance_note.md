@@ -309,27 +309,45 @@ Where blocks together cover exactly the same area as their parent district, comb
 
 ### 4.3 Period Aggregation and Ensemble Handling
 
-**Temporal aggregation chain**
+IRT combines daily climate data into results for a selected analysis period, such as 2040–2060. It first calculates annual indicators, then summarises them over the period for each climate model. Finally, it combines the model results into an **ensemble summary**.
 
-For each metric, GCM and scenario, the calculation has three stages: annual cell indices, period values for each model, and an ensemble summary.
+The calculation follows three stages.
 
-[FIGURE: fig_11_temporal_aggregation_ensemble_chain.svg | Annual cell indices are summarised across years and area-weighted to polygons before models are combined. SPI maximum spells use per-cell period maxima before spatial averaging; most other metrics use period means.]
+**1. Calculate annual indicators**
 
-1. **Calculate annual cell indices.** Daily gridded data are reduced to one annual value per cell for each calendar year $y$. Some metrics also need data from the preceding year. The calculation may be a mean, threshold-exceedance count, peak intensity or SPI transform, as defined in §5.
+For each climate model and scenario, IRT calculates an annual indicator value at every grid cell. Depending on the indicator, this may be an average, a count of days above a threshold, a peak intensity or a drought measure derived from SPI. Some calculations also require data from the preceding year. Section 5 explains the rules for each indicator.
 
-2. **Calculate period values for each model.** Most metrics use the arithmetic mean of annual values within the inclusive analysis window. Heat, cold and extreme-rainfall cell indices are first area-weighted to annual administrative values, then summarised over the period. Drought metrics follow the reverse order: annual cell values are summarised over the period before polygon aggregation. Drought event counts and aridity use a mean. **SPI maximum drought spell uses the period maximum of within-year longest spells at each cell.** Those cell maxima are then area-weighted. A district value can therefore be fractional and need not describe one drought shared across the district. Coverage rules also affect which values contribute.
+**2. Summarise the analysis period**
 
-3. **Combine models.** For each geography, metric, scenario and period, the ensemble mean gives equal weight to each available valid model value. This includes model values formed from period maxima. Missing values are excluded rather than replaced with zero, so the model count depends on variable availability and data coverage. Where available, standard deviation, median, and 5th and 95th percentiles describe the distribution of contributing models. They are not a calibrated probability interval.
+Most indicators describe average annual conditions over the selected period, but the order of spatial and temporal averaging differs by metric:
 
-**Why order matters.** Suppose two equal-area cells have annual longest drought spells of 2 and 8 months in one year, then 8 and 2 months in the next. Each cell's period maximum is 8 months, giving an area-weighted period value of 8. Averaging cells first gives 5 months in both years, whose maximum is only 5. The implemented SPI period maximum follows the former calculation. Mean reductions can commute with fixed spatial weights and identical valid support; maxima generally cannot.
+- **Heat, cold and extreme rainfall:** IRT first combines annual cell values into district or block values using the area weights described in §4.2. It then averages these annual administrative values over the analysis period.
+- **Drought event counts and aridity:** IRT first averages annual values over the period at each grid cell. It then combines the cell averages into district or block values.
+- **SPI maximum drought spell:** At each cell, IRT selects the largest annual longest-spell value recorded during the period. It then combines these cell maxima using area weights.
 
-For metrics using period means, averaging across years dampens interannual variability driven by modes such as ENSO and the Indian Ocean Dipole. These are estimates of average annual conditions within the window. A period maximum answers a different question: the largest annual value within that window, followed by the specified spatial and ensemble summaries. Neither is a forecast for an individual year.
+The SPI result therefore summarises the longest within-year drought spells at individual cells. Those spells may occur in different years, so a district or block value need not represent one drought experienced across the whole area. Area weighting can also produce a fractional duration.
 
-Averaging does not remove all local uncertainty. Santer et al. (2011) show that longer averaging or trend-detection windows help distinguish forced climate signals from internal variability. Hawkins and Sutton (2012) describe the *time of emergence*: the point at which the forced signal becomes detectable above natural variability. These findings motivate multi-decadal averaging, while district- and block-scale indices still retain more local variability than global-mean temperature series.
+The order matters when taking a maximum. Suppose two equal-area cells record longest drought spells of 2 and 8 months in one year, followed by 8 and 2 months in the next. Each cell has a period maximum of 8 months, so their area-weighted average is 8 months. Averaging the cells first would give 5 months in both years and a period maximum of only 5 months. IRT uses the first approach for SPI maximum drought spell.
 
-Combining available GCM estimates reduces dependence on any single model (Tebaldi and Knutti 2007), but shared model biases can remain. Equal weighting does not make the models independent or guarantee that the ensemble mean is more accurate for every geography and metric. Each valid per-model period value contributes equally, regardless of that model's interannual variance.
+For ordinary means, reversing the order of spatial and temporal averaging gives the same result when the weights and contributing data remain unchanged. Missing data and coverage requirements can affect this agreement.
 
-The analysis windows are listed in §2.2. Each future window includes 21 years, and adjacent windows share their endpoint year.
+[FIGURE: fig_11_temporal_aggregation_ensemble_chain.svg | From annual grid-cell indicators to period summaries and ensemble results. Most indicators use averages across years. SPI maximum drought spell uses the largest annual spell at each cell before area weighting. Climate models are combined only after a period value has been calculated for each model.]
+
+**3. Combine climate models**
+
+For each district or block, indicator, scenario and period, IRT calculates the ensemble mean by giving equal weight to every available model result with a valid value. For SPI maximum drought spell, these are the model results obtained from the cell maxima described above.
+
+Missing model values are excluded, rather than treated as zero. The number of contributing models can therefore vary with data availability and coverage. Where available, the median, standard deviation, and 5th and 95th percentiles describe the spread of model results. The percentile range is not a calibrated probability interval: it does not establish a 90% chance that the eventual outcome will fall within it.
+
+Combining models reduces dependence on any single model, although models can share biases (Tebaldi and Knutti 2007). Equal weighting gives each valid model result the same contribution; it does not adjust weights according to year-to-year variability or make the models independent.
+
+**Interpreting the period summaries**
+
+A period mean describes average annual conditions over the selected window. Averaging reduces the influence of year-to-year fluctuations, including those associated with ENSO and the Indian Ocean Dipole. A period maximum describes the largest annual value at each cell, followed by the spatial and model summaries explained above. Neither is a forecast for a particular year.
+
+Longer averaging periods can help distinguish changes driven by external influences, such as greenhouse gas emissions, from natural climate variability (Santer et al. 2011). Hawkins and Sutton (2012) describe the *time of emergence* as the point when this climate-change signal becomes distinguishable from natural variability. Averaging does not remove that variability entirely, and district- and block-level results can retain substantial local fluctuations.
+
+The analysis periods used by IRT are listed in §2.2.
 
 ## 5. Individual Metric Definitions
 
