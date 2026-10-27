@@ -614,13 +614,13 @@ The **Standardised Precipitation Index (SPI)** describes how unusually wet or dr
 
 SPI uses accumulated rainfall over a specified number of months:
 
-| Indicator | Rainfall included |
+| Indicator | Physical interpretation |
 |---|---|
-| **SPI-3** | The current month and preceding two months |
-| **SPI-6** | The current month and preceding five months |
-| **SPI-12** | The current month and preceding eleven months |
+| **SPI-3: rainfall over three months** | Highlights recent or seasonal rainfall deficits, relevant to soil moisture, crop establishment and rain-fed agriculture. |
+| **SPI-6: rainfall over six months** | Highlights deficits persisting across a growing season or monsoon period, relevant to seasonal water availability. |
+| **SPI-12: rainfall over twelve months** | Highlights sustained rainfall deficits that may contribute to reduced streamflow, reservoir inflows and groundwater recharge. |
 
-These timescales describe rainfall conditions over progressively longer periods. For example, July SPI-3 evaluates the combined rainfall from May, June and July.
+Each indicator includes the current month and the preceding months in its accumulation window. These applications reflect typical response times; SPI measures rainfall departures, while actual effects depend on local soils, catchments, aquifers and water management.
 
 Negative SPI values indicate less rainfall than expected from the historical distribution; positive values indicate more. A value near zero represents conditions near the middle of that distribution. Because SPI accounts for local rainfall patterns, a dry region and a humid region can have similar SPI values despite receiving very different rainfall amounts.
 

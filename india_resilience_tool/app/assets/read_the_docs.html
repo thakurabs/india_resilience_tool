@@ -373,10 +373,10 @@ a{color:var(--accent)}.doc-shell{display:grid;grid-template-columns:minmax(220px
 <h4 id="533-standardised-precipitation-index-spi">5.3.3 Standardised Precipitation Index (SPI)</h4>
 <p>The <strong>Standardised Precipitation Index (SPI)</strong> describes how unusually wet or dry a period is compared with the local historical rainfall distribution (<a class="citation-ref" href="#ref-mckee-1993">McKee et al. 1993</a>).</p>
 <p>SPI uses accumulated rainfall over a specified number of months:</p>
-<div class="table-wrap"><table><thead><tr><th>Indicator</th><th>Rainfall included</th></tr></thead><tbody><tr><td><strong>SPI-3</strong></td><td>The current month and preceding two months</td></tr>
-<tr><td><strong>SPI-6</strong></td><td>The current month and preceding five months</td></tr>
-<tr><td><strong>SPI-12</strong></td><td>The current month and preceding eleven months</td></tr></tbody></table></div>
-<p>These timescales describe rainfall conditions over progressively longer periods. For example, July SPI-3 evaluates the combined rainfall from May, June and July.</p>
+<div class="table-wrap"><table><thead><tr><th>Indicator</th><th>Physical interpretation</th></tr></thead><tbody><tr><td><strong>SPI-3: rainfall over three months</strong></td><td>Highlights recent or seasonal rainfall deficits, relevant to soil moisture, crop establishment and rain-fed agriculture.</td></tr>
+<tr><td><strong>SPI-6: rainfall over six months</strong></td><td>Highlights deficits persisting across a growing season or monsoon period, relevant to seasonal water availability.</td></tr>
+<tr><td><strong>SPI-12: rainfall over twelve months</strong></td><td>Highlights sustained rainfall deficits that may contribute to reduced streamflow, reservoir inflows and groundwater recharge.</td></tr></tbody></table></div>
+<p>Each indicator includes the current month and the preceding months in its accumulation window. These applications reflect typical response times; SPI measures rainfall departures, while actual effects depend on local soils, catchments, aquifers and water management.</p>
 <p>Negative SPI values indicate less rainfall than expected from the historical distribution; positive values indicate more. A value near zero represents conditions near the middle of that distribution. Because SPI accounts for local rainfall patterns, a dry region and a humid region can have similar SPI values despite receiving very different rainfall amounts.</p>
 <p><strong>Preparing the rainfall series</strong></p>
 <p>IRT converts daily precipitation (<code>pr</code>) to millimetres and sums it into calendar-month totals. A month must have valid data for at least <strong>90% of its days</strong>; otherwise its total is marked missing.</p>
