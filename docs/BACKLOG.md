@@ -41,6 +41,12 @@ Entry fields:
 
 ## Next
 
+### BL-0031 — Make bias-corrected (QDM) inputs part of the routine pipeline
+- `Area`: compute pipeline, data contracts, wet-bulb metrics
+- `Why deferred`: the corrected `twb_*` release (`qdm_v1`) was published by hand on 2026-10-27 so it could be reviewed quickly. Its corrected-input machinery (input policy, catalog, preflight, QDM builder) lives only on `release/qdm_v1`. Meanwhile `processed/twb_*` stays uncorrected, so any routine rebuild of `twb_*` silently reverts the published values (README.md "Wet-bulb (twb) metrics").
+- `Dependency / trigger`: the user's review of the corrected `twb_*` in Streamlit and the vendor-push decision; merge `release/qdm_v1` into the main line.
+- `Done when`: the input policy is declared per metric (for example in the metric registry), so a plain `prepare_dashboard` run computes `twb_*` from the corrected release without manual environment variables; live `processed/twb_*` is regenerated in corrected mode, so `processed` and `processed_optimised` agree; a routine full refresh reproduces the published values (parity against the hand-published bundle); and the README/MANIFEST/`tools/CLAUDE.md` warnings are removed. Until then, consider an interim code guard so routine builds refuse `twb_*`, like the shade-slug guard in `build_processed_optimised`.
+
 ### BL-0028 — Reconcile Read the Docs coverage (review Finding 2)
 - `Area`: documentation, thematic bundles
 - `Why deferred`: resolve Finding 1 (thematic scoring methodology) first.

@@ -732,6 +732,18 @@ Identifier columns:
 - district master: `state`, `district`
 - block master: `state`, `district`, `block`
 
+#### Exception: `twb_*` is not derived from `processed` (since 2026-10-27)
+
+For the five wet-bulb slugs (`twb_annual_max`, `twb_annual_mean`, `twb_days_ge_28`,
+`twb_days_ge_30`, `twb_summer_mean`), `processed_optimised/metrics/twb_*` holds ERA5
+QDM-corrected values (`qdm_v1`, 19 models). These were staged from the `release/qdm_v1` branch
+and copied in by hand. `processed/twb_*` still holds the **uncorrected** values, so the two layers
+disagree for these slugs. The usual rule that `processed_optimised` is rebuilt from `processed`
+does not hold for `twb_*`. Any rebuild of these slugs from `processed`, including a routine
+`build_processed_optimised` without `--metric`, `--full-rebuild`, or a `prepare_dashboard` run
+without an explicit `--metrics` list, reverts them silently. Backup, recovery and the commands to
+avoid are in README.md under "Wet-bulb (twb) metrics"; the pipeline fix is BL-0031.
+
 #### Hydro (retired)
 
 The offline basin/sub-basin **climate** compute pipeline has been removed, so `processed/{metric_slug}/hydro/` is no longer produced or consumed for climate metrics. The only remaining writer of this layout is the retained offline Aqueduct hydro builder, whose SOI basin/sub-basin masters are not surfaced in the admin-only dashboard. The historical layout was:

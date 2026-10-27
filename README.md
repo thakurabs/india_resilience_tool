@@ -581,6 +581,13 @@ Default behavior:
 - reruns readiness verification after execution and returns non-zero if the requested bundle is still incomplete
 - preserves current outputs unless `--overwrite` is supplied
 
+> **Warning — wet-bulb (`twb_*`) metrics.** Since 27 October 2026 the five published `twb_*`
+> metrics in `processed_optimised` are bias-corrected, but `processed/twb_*` still holds the
+> uncorrected values. Any run that rebuilds `twb_*` in `processed_optimised` from `processed`
+> silently puts the uncorrected values back. Until the correction is part of the pipeline, pass an
+> explicit `--metrics` list without `twb_*`. See
+> [Wet-bulb metrics: QDM-corrected, published outside the pipeline](#wet-bulb-twb-metrics-qdm-corrected-published-outside-the-pipeline).
+
 The supported `--level` values are `all` (implied), `admin`, `district`, and `block`.
 
 Block-only:
@@ -931,6 +938,36 @@ MIT License — see [LICENSE](LICENSE) for details.
 **Email:** absthakur@resilience.org.in
 
 WBGT dashboard availability (CHG-0705): only the four empirical outdoor sWBGT metrics are excluded from dashboard metric selection, comparison, portfolio, and export options. CarbonPlan-aligned shaded WBGT and Route B outdoor WBGT remain available as diagnostics. Offline registry definitions and data are retained. Heat Stress composite scoring is unchanged.
+
+### Wet-bulb (twb) metrics: QDM-corrected, published outside the pipeline
+
+On 27 October 2026 the five wet-bulb metrics (`twb_annual_max`, `twb_annual_mean`,
+`twb_days_ge_28`, `twb_days_ge_30`, `twb_summer_mean`) in `processed_optimised` were replaced
+with values bias-corrected against ERA5 (QDM, release `qdm_v1`, 19 models). They were computed
+and staged from the `release/qdm_v1` branch and copied into `processed_optimised` by hand. The
+routine pipeline on this branch cannot yet produce them.
+
+**What is not corrected.** `IRT_DATA_DIR/processed/twb_*` still holds the uncorrected values. Any
+command that rebuilds `twb_*` in `processed_optimised` from `processed` puts the uncorrected values
+back without an error. Avoid these commands until the correction is part of the pipeline:
+
+- `python -m tools.optimized.build_processed_optimised` without `--metric`, or with any `twb_*` slug;
+- `build_processed_optimised --full-rebuild`;
+- `python -m tools.runs.prepare_dashboard climate-hazards` or `dashboard-package` without an
+  explicit `--metrics` list that leaves out `twb_*`;
+- recomputing `twb_*` in `processed` (`compute_indices_multiprocess`, `build_master_metrics`) and
+  then republishing it, because the routine compute reads the uncorrected NEX inputs.
+
+Rebuilding other metrics is safe when the run names them explicitly with `--metric`/`--metrics`.
+
+**Rollback and recovery.** The uncorrected `processed_optimised/metrics/twb_*` directories and the
+previous `bundle_manifest.json` are kept in `IRT_DATA_DIR/_backup_twb_pre_qdm_20261027/`. While
+staging is kept, the corrected directories can be copied back from
+`C:/irt_qdm_s1/processed_optimised/metrics/twb_*`. After copying either way, run
+`python -m tools.optimized.build_processed_optimised --manifest-only`.
+
+Closing this gap so one set of commands refreshes everything correctly is backlog item BL-0031
+in [docs/BACKLOG.md](docs/BACKLOG.md).
 
 ### Shade WBGT: CarbonPlan-aligned method
 

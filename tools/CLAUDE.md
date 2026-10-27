@@ -38,6 +38,20 @@ Never suggest running these without a `--dry-run` first unless the user has expl
 
 ---
 
+## Hand-published metrics — never rebuild from `processed`
+
+The five wet-bulb slugs `twb_annual_max`, `twb_annual_mean`, `twb_days_ge_28`, `twb_days_ge_30`,
+and `twb_summer_mean` are QDM-corrected in `processed_optimised`. In `processed` they are still
+uncorrected (since 2026-10-27; see README.md "Wet-bulb (twb) metrics"). No code guard protects
+them yet. Until BL-0031 is done:
+
+- Never propose or run `build_processed_optimised` without `--metric`, with a `twb_*` slug, or with `--full-rebuild`.
+- Never propose or run `prepare_dashboard climate-hazards` / `dashboard-package` without an explicit `--metrics` list that leaves out `twb_*`.
+- Never recompute `twb_*` into the live `processed` tree and republish it; the routine compute reads uncorrected NEX inputs.
+- If a requested task would touch `twb_*` in `processed_optimised`, stop and ask the user first.
+
+---
+
 ## Documentation requirement
 
 Every script must be documented in `tools/README.md`:
