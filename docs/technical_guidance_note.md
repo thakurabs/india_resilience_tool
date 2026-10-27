@@ -610,42 +610,80 @@ PET requires both `tasmax` and `tasmin`. IITM-ESM, one of the 24 models listed i
 
 #### 5.3.3 Standardised Precipitation Index (SPI)
 
-IRT also computes the **Standardised Precipitation Index** (SPI; McKee et al. 1993), which expresses accumulated monthly precipitation relative to its locally fitted distribution. SPI-3, SPI-6, and SPI-12 describe deficits over different accumulation timescales relative to each location’s own climatology.
+The **Standardised Precipitation Index (SPI)** describes how unusually wet or dry a period is compared with the local historical rainfall distribution (McKee et al. 1993).
 
-**SPI derivation**
+SPI uses accumulated rainfall over a specified number of months:
 
-For each grid cell, IRT sums daily precipitation (`pr`, converted to mm) into calendar-month totals. A month is retained only if at least 90% of its days have finite values; otherwise it is marked missing. The resulting contiguous monthly series is trimmed to whole January–December years.
+| Indicator | Rainfall included |
+|---|---|
+| **SPI-3** | The current month and preceding two months |
+| **SPI-6** | The current month and preceding five months |
+| **SPI-12** | The current month and preceding eleven months |
 
-The open-source `climate_indices` Python package (Adams 2021) accumulates these totals over rolling $k$-month windows, where $k = 3$, $6$ or $12$. For each cell, calendar month and timescale, the accumulated values are fitted to a two-parameter Gamma distribution over 1990–2010 using the Method of Moments estimator:
+These timescales describe rainfall conditions over progressively longer periods. For example, July SPI-3 evaluates the combined rainfall from May, June and July.
 
-[FIGURE: fig_14_spi_derivation.svg | Illustrative July SPI-3 example: 5 + 10 + 15 = 30 mm. With the stated example Gamma fit and zero-accumulation probability, H(30) ≈ 0.083 and SPI ≈ −1.39. The curve is cumulative probability, not density. Each calendar month has its own baseline fit.]
+Negative SPI values indicate less rainfall than expected from the historical distribution; positive values indicate more. A value near zero represents conditions near the middle of that distribution. Because SPI accounts for local rainfall patterns, a dry region and a humid region can have similar SPI values despite receiving very different rainfall amounts.
 
-$$f(x;\, \alpha, \beta) = \frac{x^{\alpha-1}\, e^{-x/\beta}}{\beta^\alpha\, \Gamma(\alpha)}, \quad x > 0$$
+**Preparing the rainfall series**
 
-Zero-precipitation months occur with probability $q = P(x = 0)$, estimated as the fraction of zero months in the baseline. The Gamma fit applies to positive-precipitation months only. The mixed cumulative distribution function is:
+IRT converts daily precipitation (`pr`) to millimetres and sums it into calendar-month totals. A month must have valid data for at least **90% of its days**; otherwise its total is marked missing.
 
-$$H(x) = q + (1 - q)\, G(x;\, \alpha, \beta)$$
+The monthly series retains every calendar month, including those marked missing, and is trimmed to complete January–December years. The `climate_indices` Python package (Adams 2021) then calculates rolling rainfall totals over 3, 6 or 12 months.
 
-SPI is obtained by mapping this CDF through the standard normal quantile function:
+**Establishing the historical reference**
 
-$$\text{SPI} = \Phi^{-1}\!\bigl(H(x)\bigr)$$
+IRT fits a separate rainfall distribution for each grid cell, climate model, calendar month and accumulation timescale, using **1990–2010** as the baseline.
 
-The Gamma parameters ($\alpha$, $\beta$, $q$) are estimated once from the 1990–2010 historical run and applied unchanged to SSP future data, preserving cross-period comparability of SPI values.
+For example, the July SPI-3 reference uses May–July rainfall totals from successive baseline years. January SPI-3 has its own reference, based on November–January totals. This ensures that each accumulated rainfall value is compared with the appropriate season.
 
-**Calibration and interpretation**
+Each fit uses at most 21 baseline accumulated totals. Missing data or incomplete accumulation windows can reduce the number available.
 
-SPI is fitted separately for each calendar month and accumulation timescale at each grid cell. The 1990–2010 calibration period provides at most **21 accumulated precipitation values for each fit**, rather than pooling all 252 months. For example, the July SPI-3 fit uses May–July precipitation totals from successive baseline years. Missing data or incomplete accumulation windows can reduce the usable sample, and only positive totals contribute to estimating the Gamma distribution parameters.
+**Converting rainfall totals to SPI**
 
-SPI values describe precipitation departures relative to this historical reference. The fitted distributions are estimates, so extreme SPI values and their implied rarity should be interpreted with care. Uncertainty in the fit can also affect whether a month crosses the −1 threshold used in the drought-event and spell metrics. Applying the same fitted parameters to historical and future data maintains a consistent reference for comparison.
+The calculation first estimates where an accumulated rainfall total falls within its historical distribution. It then converts that position into an SPI value.
 
-**SPI annual metrics**
+Positive accumulated totals are fitted to a two-parameter **Gamma distribution**, using the Method of Moments:
 
-Two annual aggregation statistics are derived from the monthly SPI series per cell, per year:
+$$f(x;\alpha,\beta)=
+\frac{x^{\alpha-1}e^{-x/\beta}}
+{\beta^\alpha\Gamma(\alpha)},\qquad x>0$$
 
-- **Count of drought events**: number of contiguous episodes per year during which SPI remains continuously below −1, averaged over the analysis period. 
-- **Maximum drought spell**: longest consecutive-month period per year during which SPI is continuously below −1, expressed as the period maximum over the analysis window (not the mean).
+Here, $x$ is accumulated rainfall, $\alpha$ controls the distribution’s shape and $\beta$ its scale. The Method of Moments estimates these parameters from the positive baseline totals.
 
-For period outputs, these annual fields are first reduced at each cell using the specified mean or maximum, then area-weighted to administrative units (§4.2–§4.3). Annual administrative series are also available; taking a maximum of that series does not reproduce the period maximum of cell values.
+Some accumulation windows may have no rainfall. Their frequency is represented separately by $q$, the fraction of valid baseline totals equal to zero. Combining this with the Gamma cumulative distribution gives:
+
+$$H(x)=q+(1-q)\,G(x;\alpha,\beta)$$
+
+Here, $G(x)$ gives the cumulative probability for positive rainfall totals, and $H(x)$ includes the possibility of zero rainfall.
+
+SPI is calculated by converting this cumulative probability to the corresponding value on a standard normal distribution:
+
+$$\mathrm{SPI}=\Phi^{-1}\!\left(H(x)\right)$$
+
+The standard normal distribution has a mean of zero and a standard deviation of one. This conversion puts rainfall departures from different locations and seasons onto a common scale.
+
+[FIGURE: fig_14_spi_derivation.svg | Illustrative July SPI-3 calculation. May, June and July rainfall totals of 5, 10 and 15 mm give an accumulated total of 30 mm. Under the example historical fit, this corresponds to a cumulative probability of approximately 0.083 and an SPI of approximately −1.39. Each calendar month and accumulation timescale has its own historical fit.]
+
+The fitted parameters remain unchanged when evaluating future SSP data. Historical and future SPI values therefore describe departures from the same historical reference.
+
+**Interpreting SPI**
+
+SPI describes rainfall departures, rather than water availability directly. It does not include evaporative demand, soil moisture, groundwater or water management.
+
+The fitted distribution is an estimate, so very large positive or negative SPI values should be interpreted with care. Uncertainty in the fit can also affect whether a month falls below the **−1 threshold** used by IRT’s drought indicators.
+
+**Annual drought indicators**
+
+IRT derives two indicators from each monthly SPI series:
+
+- **Drought event count:** the number of separate episodes within a year when SPI remains below −1. Consecutive qualifying months belong to the same episode.
+- **Maximum drought spell:** the longest run of consecutive months within a year when SPI remains below −1, measured in months.
+
+IRT summarises these annual cell values differently over the selected analysis period. It takes the **mean annual event count**, but the **largest annual maximum-spell value** at each cell. It then combines the cell results into district or block values using area weights (§§4.2–4.3).
+
+The resulting maximum-spell value can combine cell-level droughts that occurred in different years. It need not represent a single drought shared across the district or block.
+
+Annual administrative series are also available. Taking the maximum of those spatially averaged annual values can give a different result from selecting each cell’s maximum first, as explained in §4.3.
 
 ### 5.4 Wet-Bulb Temperature and Humid Heat Metrics
 
