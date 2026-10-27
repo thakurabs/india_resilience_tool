@@ -351,83 +351,147 @@ The analysis periods used by IRT are listed in §2.2.
 
 ## 5. Individual Metric Definitions
 
-This section explains what each hazard metric measures and how IRT calculates it. Established indices follow the Expert Team on Climate Change Detection and Indices (ETCCDI) definitions, with IRT-specific choices stated where applicable. Derivations are included for IRT-specific and non-standard indices. Appendix A provides a compact reference.
+This section explains what each hazard indicator measures, how IRT calculates it and how to interpret the result. Where an indicator follows a definition from the Expert Team on Climate Change Detection and Indices (ETCCDI), that definition is used and any IRT-specific choices are explained. Indicators developed or adapted for IRT include their calculation steps. Appendix A provides a compact reference.
 
 ### 5.1 Temperature and Heat Metrics
 
-Temperature metrics cover three domains. **Heat Risk** describes daytime and night-time extremes and heatwave characteristics. **Heat Stress** includes humid-heat metrics (§5.4), together with WSDI and TN90p, which it shares with Heat Risk. **Cold Risk** covers winter extremes and cold-spell persistence.
+IRT uses temperature indicators to describe hot days, warm nights, heatwaves and cold spells. These indicators appear across three domains:
 
-The calculations use daily mean (`tas`), maximum (`tasmax`) or minimum (`tasmin`) temperature, converted from kelvin to Celsius.
+- **Heat Risk:** daytime and night-time extremes, together with heatwave frequency, duration and intensity.
+- **Heat Stress:** humid-heat indicators (§5.4), alongside the Warm Spell Duration Index (WSDI) and warm-night frequency (TN90p), which also appear under Heat Risk.
+- **Cold Risk:** low-temperature extremes and the persistence of cold conditions.
 
-Metrics are organised in five groups across these domains:
+The calculations use daily mean (`tas`), maximum (`tasmax`) or minimum (`tasmin`) temperature, converted from kelvin to degrees Celsius. In the index names below, **TX** refers to daily maximum temperature and **TN** to daily minimum temperature.
 
-- **Background means.** Annual and seasonal mean temperature. Summer is defined as **March–May (MAM)**; winter as **December–January–February (DJF)**.
-- **Absolute extremes.** TXx (annual maximum of tasmax), TNx (warmest night of tasmin), TNn (coldest night of tasmin), and DJF minimum of tasmin. These standard ETCCDI indices (Zhang et al. 2011) record the most extreme individual day of the year.
-- **Threshold-frequency indices.** Counts of days crossing fixed thresholds. IRT uses **TX ≥ 30°C** and **TX ≥ 35°C** as absolute hot-day indicators, consistent with the TXge30 and TXge35 indices in the Climdex catalogue. They count threshold crossings rather than operationally declared heatwave days. IMD heatwave declarations use terrain-specific temperature criteria and either departures from normal or higher absolute thresholds, together with duration and station-coverage rules (IMD, FAQ on Heat Wave). Tropical-night thresholds (TN > 25°C for Heat Risk; TN > 28°C for Heat Stress) are India-adapted. Cold thresholds (TN ≤ 10°C, TN ≤ 5°C, TX ≤ 15°C) are calibrated to the cold-season climate of the Indian plains.
-- **Percentile-relative indices.** TX90p, TN90p, TX10p, TN10p express the fraction of days exceeding or falling below a locally calibrated day-of-year (DOY) percentile threshold. These capture relative shifts in the local temperature distribution regardless of absolute temperature level.
-- **Heatwave and cold-spell characteristics.** WSDI (warm spell days), CSDI (cold spell days), hwfi (heatwave spell days), hwfi_events (heatwave event count), hwa (heatwave amplitude), and tnle10_consecutive (longest consecutive cold-night run).
+The indicators describe five aspects of temperature:
 
-**DOY percentile threshold framework**
+- **Average conditions:** annual and seasonal mean temperature. Summer covers March–May (MAM), while winter covers December–February (DJF).
+- **Individual extremes:** the highest daily maximum (TXx), highest daily minimum (TNx) and lowest daily minimum (TNn) in a year, together with the lowest daily minimum during winter. These describe the most extreme individual days or nights, rather than sustained spells.
+- **Days crossing a fixed temperature threshold:** for example, days with maximum temperature ≥ 30°C or ≥ 35°C. IRT also counts tropical nights using minimum temperature > 25°C for Heat Risk and > 28°C for Heat Stress. Cold indicators use minimum temperature ≤ 10°C or ≤ 5°C, and maximum temperature ≤ 15°C.
+- **Days unusually warm or cold for the location and season:** TX90p and TN90p measure the percentage of unusually warm days and nights; TX10p and TN10p measure the percentage of unusually cool days and nights. Their historical thresholds are explained below.
+- **Consecutive spells:** the Warm Spell Duration Index (WSDI) and Cold Spell Duration Index (CSDI) count days belonging to qualifying warm and cold spells. Other indicators describe heatwave spell days, the number of heatwave events, heatwave amplitude and the longest run of nights with minimum temperature ≤ 10°C.
 
-All percentile-relative and spell metrics share a common threshold derivation aligned with the ETCCDI TX90p method (Zhang et al. 2011). For each grid cell and calendar day $d = 1, \ldots, 365$ (February 29 excluded), all baseline-period daily values falling within a symmetric ±2-day window centred on $d$ are pooled. For the 21-year baseline this yields approximately 105 values per day-of-year. The $p$-th percentile of this pooled set is the threshold $\tau_d$:
+IRT’s hot-day thresholds of ≥ 30°C and ≥ 35°C follow the TXge30 and TXge35 indices in the Climdex catalogue. These counts describe days crossing a temperature threshold. IMD heatwave declarations use additional criteria that account for terrain, departures from normal or higher absolute temperatures, duration and station coverage (IMD, FAQ on Heat Wave).
 
-[FIGURE: fig_12_doy_percentile_threshold_curve.svg | Fit the threshold from baseline samples, then apply it to a later year. This illustrative 1 May example pools a five-day window across 21 baseline years, giving 105 values; selected samples are shown. The example threshold is 41.2°C.]
+**Day-of-year percentile thresholds**
 
-$$\tau_d = \text{quantile}_p\!\bigl(\{x_{y,d'} : y \in [y_1, y_2],\; |d' - d| \leq 2\}\bigr)$$
+A temperature that is unusual in January may be ordinary in May. IRT therefore uses a separate historical threshold for each calendar day when calculating percentile-based temperature indicators. Each threshold is specific to the grid cell, climate model and temperature variable.
 
-where $d'$ is measured on the 365-day no-leap calendar and $[y_1, y_2]$ is the baseline period. During evaluation, warm indices (TX90p, TN90p, WSDI and the heatwave indices) use $x_t > \tau_{d(t)}$, while cold indices (TX10p, TN10p and CSDI) use $x_t < \tau_{d(t)}$. These percentile comparisons are strict: a value equal to the threshold does not qualify. Fixed-temperature indices retain their separately stated inclusive or exclusive comparisons. The threshold vector $\tau_d$ is computed once per (model, variable, baseline configuration) and applied unchanged to all evaluation years including SSP projections.
+A percentile identifies a position within a set of historical temperatures. The **90th percentile** marks the upper end of the distribution, with approximately 10% of historical values above it. The **10th percentile** marks the lower end, with approximately 10% below it.
 
-The percentile differs between warm and cold index families, but the baseline period is held fixed:
+The four temperature-frequency indicators use these thresholds as follows:
 
-| Index family | Percentile | 
+| Indicator | What it measures |
 |---|---|
-| TX90p, TN90p, WSDI, hwfi, hwa | 90th | 
-| TX10p, TN10p, CSDI | 10th | 
+| **TX90p — warm days** | Percentage of days when daily maximum temperature exceeds its historical 90th-percentile threshold |
+| **TN90p — warm nights** | Percentage of days when daily minimum temperature exceeds its historical 90th-percentile threshold |
+| **TX10p — cool days** | Percentage of days when daily maximum temperature falls below its historical 10th-percentile threshold |
+| **TN10p — cool nights** | Percentage of days when daily minimum temperature falls below its historical 10th-percentile threshold |
 
-**Baseline period.** IRT uses 1990–2010 to establish temperature thresholds, precipitation percentile thresholds (§5.2) and SPI distribution fits (§5.3). In this role, the baseline defines what counts as unusual at each location.
+These indicators describe temperatures relative to the local historical climate. A qualifying warm day in a cooler region need not reach the same temperature as one in a hotter region.
 
-The same years also provide the historical reference for comparing indicator values across periods (§2.2, §4.3). These roles are related but distinct: thresholds and fits are established before evaluating indices, while change comparisons use the resulting historical and future indicator values.
+To calculate the thresholds, IRT uses the **1990–2010 baseline** and a five-day window centred on each calendar day. For example, the threshold for 1 May uses temperatures from 29 April to 3 May in every baseline year. Across 21 years, this provides up to 105 values. IRT takes the required percentile of these values to establish the threshold for that day, following the ETCCDI approach described by Zhang et al. (2011).
 
-**Spells.** A spell is a maximal run of consecutive days satisfying an exceedance condition. WSDI and CSDI require at least 6 consecutive days, following the ETCCDI convention. The heatwave indices hwfi and hwa require at least 5, an IRT/ETCCDI-style choice. IMD heatwave declarations instead use a two-consecutive-day duration criterion, with declaration on the second qualifying day. IRT evaluates spells within each calendar year; runs do not continue across the year boundary.
+[FIGURE: fig_12_doy_percentile_threshold_curve.svg | Building a local temperature threshold for 1 May. Temperatures from 29 April to 3 May are pooled across the 21 baseline years, providing up to 105 values. Their 90th percentile gives the threshold for 1 May; the illustrated value is 41.2°C. This threshold is then used when evaluating other years.]
 
-**Worked example: TX90p for one cell.** Consider a single 0.25° grid cell and the calendar day 1 May (day-of-year 121). Pooling all daily `tasmax` values from 29 April–3 May across the 21 baseline years 1990–2010 gives 5 × 21 = 105 values; their 90th percentile is the threshold $\tau_{121}$ (say, 41.2°C). Repeating this for every calendar day traces the smooth seasonal threshold curve $\tau_d$. In any evaluation year, TX90p is the percentage of days whose `tasmax` exceeds that day's threshold:
+Formally, the threshold for calendar day $d$ is:
 
-$$\text{TX90p} = 100 \times \frac{1}{N}\sum_t \mathbb{1}\!\left[x_t > \tau_{d(t)}\right]$$
+$$\tau_d=\operatorname{quantile}_p\!\left(\{x_{y,d'}:y\in[y_1,y_2],\ |d'-d|\leq2\}\right)$$
 
-By construction this is ≈ 10% under the baseline climate; a warming year pushes it well above 10%, which is the relative-shift signal the index is designed to capture.
+Here, $x_{y,d'}$ is the daily temperature, $[y_1,y_2]$ is the baseline period and $p$ is the required percentile. The calculation uses a 365-day calendar, excluding 29 February.
 
-**Heatwave amplitude (hwa)**
+The warm-spell and heatwave indicators also use 90th-percentile thresholds. CSDI uses 10th-percentile thresholds. In each case, the threshold is calculated from the temperature variable used by that indicator.
 
-Heatwave amplitude reports the peak daily maximum temperature within the spell with the highest mean exceedance above its local threshold. It is an IRT-specific index. For each cell and year, the method identifies spells of at least 5 consecutive days with `tasmax` above the day-of-year 90th-percentile threshold, fitted over 1990–2010. For each spell $s$, it calculates the mean daily exceedance:
+Warm indicators count temperatures **above** the relevant daily threshold; cold indicators count temperatures **below** it. A temperature exactly equal to the threshold does not qualify. Indicators based on fixed temperatures retain their separately stated comparisons, such as ≥ 35°C.
 
-$$\bar{\epsilon}_s = \frac{1}{|s|} \sum_{t \in s} \bigl(x_t - \tau_{d(t)}\bigr)$$
+Once calculated, the historical thresholds remain unchanged when evaluating other years, including future SSP projections. This provides a consistent reference for identifying changes relative to the local historical climate.
 
-The spell with the largest mean exceedance $\bar{\epsilon}_{s^*}$ is selected as the "worst" heatwave of the year. The amplitude is the peak daily maximum temperature within that spell:
+**How the baseline is used**
 
-$$\text{hwa} = \max_{t \in s^*}\, x_t \quad ({}^\circ\text{C})$$
+The 1990–2010 baseline has two roles. It supplies the data used to calculate temperature thresholds, rainfall percentile thresholds (§5.2) and SPI distribution fits (§5.3). It also provides the historical indicator values used in comparisons with future periods.
 
-The result is an absolute temperature in °C. Spell duration determines which runs qualify, and mean threshold exceedance selects the spell; the reported value is its peak temperature, rather than an anomaly above the threshold.
+These are separate steps: IRT first establishes the thresholds or fits, then calculates indicators that can be compared across periods.
+
+**Identifying spells**
+
+A spell is an uninterrupted run of days meeting the indicator’s temperature condition. It ends when a day no longer meets that condition.
+
+WSDI counts days in runs of at least **6 consecutive days** with daily maximum temperature above its historical 90th-percentile threshold. CSDI counts days in runs of at least **6 consecutive days** with daily minimum temperature below its historical 10th-percentile threshold. These durations follow the ETCCDI convention.
+
+IRT’s heatwave indicators require at least **5 consecutive days** with daily maximum temperature above its historical 90th-percentile threshold. Spells are evaluated within each calendar year and do not continue across the year boundary.
+
+These definitions differ from IMD’s operational heatwave declaration rules, which use a two-consecutive-day duration criterion alongside the other qualifying conditions.
+
+**Worked example: TX90p**
+
+Suppose the historical 90th-percentile threshold for 1 May at a grid cell is 41.2°C. If the daily maximum temperature on 1 May in an evaluation year exceeds 41.2°C, that day qualifies as unusually warm. IRT repeats this comparison using the appropriate threshold for every day of the year.
+
+TX90p is the percentage of evaluated days that exceed their daily threshold:
+
+$$\mathrm{TX90p}=100\times\frac{1}{N}\sum_t\mathbb{1}\!\left[x_t>\tau_{d(t)}\right]$$
+
+Here, $N$ is the number of evaluated days, and the indicator function $\mathbb{1}$ equals 1 when the temperature exceeds the threshold and 0 otherwise.
+
+Under conditions similar to the baseline climate, approximately 10% of days would exceed the 90th-percentile thresholds. A higher TX90p indicates that unusually warm days have become more frequent relative to that historical reference.
+
+**Heatwave amplitude**
+
+Heatwave amplitude describes the peak temperature within the heatwave selected as the most intense of the year. This is an IRT-specific indicator.
+
+For each grid cell, IRT first identifies spells of at least **5 consecutive days** when daily maximum temperature (`tasmax`) exceeds its historical day-of-year 90th-percentile threshold. These thresholds use the 1990–2010 baseline.
+
+If several spells qualify, IRT compares how far their temperatures rise above the daily thresholds. For each spell $s$, it calculates the average exceedance:
+
+$$\bar{\epsilon}_s=\frac{1}{|s|}\sum_{t\in s}\left(x_t-\tau_{d(t)}\right)$$
+
+Here, $|s|$ is the number of days in the spell, $x_t$ is daily maximum temperature and $\tau_{d(t)}$ is the historical threshold for that calendar day.
+
+IRT selects the spell with the highest average exceedance, denoted by $s^*$. Heatwave amplitude is then the highest daily maximum temperature recorded within that spell:
+
+$$\text{Heatwave amplitude}=\max_{t\in s^*}x_t\quad({}^\circ\mathrm{C})$$
+
+The result is a temperature in °C. For example, an amplitude of 45°C means that the selected heatwave reached 45°C. The threshold exceedance determines **which spell is selected**; the reported amplitude is its peak temperature.
+
+The selected spell need not contain the hottest day of the year: another spell could reach a higher peak but have a smaller average exceedance above its daily thresholds.
 
 ### 5.2 Precipitation and Extreme Rainfall Metrics
 
-The six Extreme Rainfall | Flash Flood Risk metrics describe rainfall intensity and accumulation. All use daily precipitation (`pr`), converted from kg m⁻² s⁻¹ to mm day⁻¹. Four follow established ETCCDI definitions without IRT-specific departures:
+IRT uses six indicators to describe heavy rainfall, rainfall accumulation and the persistence of wet conditions. All use daily precipitation (`pr`), converted from kg m⁻² s⁻¹ to mm day⁻¹.
 
-- **Rx1day:** annual maximum 1-day total.
-- **Rx5day:** annual maximum 5-day running total.
-- **R20mm:** count of days with precipitation ≥ 20 mm.
-- **CWD:** maximum consecutive wet days, with a wet day defined as precipitation ≥ 1 mm.
+Four indicators describe rainfall using fixed amounts or durations, following established ETCCDI definitions:
 
-Appendix A provides the parameter details.
+| Indicator | What it measures |
+|---|---|
+| **Rx1day: maximum one-day rainfall** | The largest rainfall total recorded in a single day during the year, in mm |
+| **Rx5day: maximum five-day rainfall** | The largest rainfall total over five consecutive days during the year, in mm |
+| **R20mm: heavy-rainfall days** | The number of days in the year with rainfall ≥ 20 mm |
+| **CWD: consecutive wet days** | The longest run of consecutive days in the year with rainfall ≥ 1 mm each day |
 
-The two percentile-based indices require a baseline:
+Rx1day and Rx5day describe how much rain falls during the wettest short periods. R20mm describes how often the fixed rainfall threshold is reached, while CWD describes how long wet conditions persist. Appendix A provides the parameter details.
 
-**R95p** measures the annual precipitation contributed by very wet days. These are days exceeding the 95th percentile of baseline wet-day precipitation; wet days have precipitation ≥ 1 mm. Each cell has one threshold, fitted by pooling all wet-day values over 1990–2010, rather than a separate threshold for each day of the year. The index sums precipitation on days exceeding that threshold in each evaluation year.
+**Identifying very wet days**
 
-**R95pTOT** expresses the fraction of annual wet-day precipitation contributed by very wet days:
+The remaining two indicators, R95p and R95pTOT, use a threshold derived from the local historical rainfall distribution.
 
-$$\text{R95pTOT} = \frac{\text{R95p}}{\text{PRCPTOT}} \times 100 \quad (\%)$$
+For each grid cell, IRT pools all **wet-day rainfall amounts from 1990–2010**, defining a wet day as one with rainfall ≥ 1 mm. The 95th percentile of these amounts becomes the threshold for a **very wet day**. Approximately 5% of baseline wet-day amounts exceed this threshold.
 
-where PRCPTOT is the annual total precipitation on wet days (≥ 1 mm). Both indices use baseline period 1990–2010.
+Unlike the temperature thresholds in §5.1, rainfall uses one threshold per cell and climate model for the whole year. It does not use a separate threshold for each calendar day. The historical threshold remains fixed when evaluating other years.
+
+**R95p: rainfall contributed by very wet days**
+
+R95p adds up the rainfall on days exceeding the historical 95th-percentile threshold. The result is an annual rainfall total in millimetres.
+
+For example, if the threshold is 50 mm and three days record 60, 80 and 100 mm, those days contribute 240 mm to R95p. The calculation includes their full rainfall amounts, rather than only the amounts above 50 mm.
+
+**R95pTOT: share of rainfall contributed by very wet days**
+
+R95pTOT expresses R95p as a percentage of the year’s total wet-day rainfall:
+
+$$\mathrm{R95pTOT}=\frac{\mathrm{R95p}}{\mathrm{PRCPTOT}}\times100\quad(\%)$$
+
+Here, **PRCPTOT** is the annual rainfall total from all wet days with rainfall ≥ 1 mm.
+
+For example, if very wet days contribute 240 mm and total wet-day rainfall is 1,000 mm, R95pTOT is 24%. R95p describes the amount of rain contributed by very wet days; R95pTOT describes their share of annual wet-day rainfall.
 
 ### 5.3 Drought Indicators
 
