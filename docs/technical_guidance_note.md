@@ -765,19 +765,25 @@ This provides an estimate of daily peak WBGT under sun exposure. It remains an a
 
 #### 5.4.4 WBGT Outputs and Interpretation
 
-IRT provides the following summaries:
+IRT reports annual means and threshold counts for both shaded and outdoor WBGT, together with the annual maximum for outdoor WBGT. These summaries answer different questions:
 
-| Output | Shaded WBGT | Outdoor WBGT |
-|---|---|---|
-| **Annual mean** | Mean of daily peak estimates | Mean of daily peak estimates |
-| **Annual maximum** | Not reported | Highest daily peak estimate in the year |
-| **Threshold counts** | Days reaching 28°C, 30°C or 32°C | Days reaching 28°C, 30°C or 32°C |
+| Output | What it helps the reader understand |
+|---|---|
+| **Annual mean WBGT** | How intense is the heat during the hottest part of a typical day, averaged across the year? Higher values indicate a greater average environmental heat burden. An annual mean can still conceal a particularly stressful season. |
+| **Annual maximum outdoor WBGT** | How intense do the most extreme sun-exposed conditions become? This helps identify locations where occasional severe heat may be important even when annual averages are moderate. |
+| **Days reaching 28°C, 30°C or 32°C WBGT** | How frequently do high heat-stress conditions occur? These counts distinguish places with occasional high-WBGT days from those where such conditions recur through much of a season. Higher thresholds describe progressively more intense conditions. |
+
+**Why shade and sun estimates matter.** A person resting under cover and someone working in an exposed field can experience different heat loads at the same air temperature. Shaded WBGT describes conditions without direct sunlight under the method’s sheltered assumptions. Outdoor WBGT includes an estimated additional heat load from sunlight, modified by wind. Comparing them helps show why access to shade matters for farm workers, construction workers, street vendors and others who spend time outdoors.
+
+**Why both intensity and frequency matter.** Two districts could have similar annual maximum WBGT, but one might reach high values on a few days while the other does so repeatedly. The maximum describes the most intense conditions; threshold counts describe how often high conditions occur. Together, they help inform planning for shade, cooler rest spaces, work scheduling and heat preparedness.
+
+WBGT is an index, so **32°C WBGT is not the same as 32°C air temperature**. The thresholds support comparisons of environmental heat stress. Whether a given value requires changes to work or activity depends on workload, clothing, acclimatisation and individual susceptibility.
 
 Annual calculations are completed at each grid cell before area weighting to districts and blocks. A threshold count can therefore be fractional: it represents the area-weighted number of qualifying days across the unit. An outdoor annual maximum is similarly an area-weighted summary of cell maxima, which may occur on different dates.
 
 The WBGT calculations use **18 models** with the required inputs. Annual results require complete 365-day cell-years, with 29 February excluded. Districts and blocks must meet a **95% reference-supported area requirement**. Missing results remain missing rather than being reported as zero.
 
-WBGT helps compare environmental heat stress in shade and sun. It does not determine a safe working duration by itself: interpreting exposure also requires information about workload, clothing, acclimatisation and individual susceptibility. The WBGT indicators are available as additional diagnostics and are excluded from the Heat Stress composite score.
+The WBGT indicators are available as additional diagnostics and are excluded from the Heat Stress composite score.
 
 ### 5.5 Riverine Flood Metrics (JRC)
 
