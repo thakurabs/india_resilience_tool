@@ -270,25 +270,25 @@ For each GCM, scenario and year, the pipeline produces a two-dimensional field o
 
 **Aggregation method**
 
-A cell contributes to a district or block in proportion to the physical area it shares with that unit. This **fractional area overlap** method uses the polygon–cell intersection area as the weight in the average.
+IRT combines grid-cell values into a district or block average according to the area each cell covers within its boundary. A cell covering a large part of the unit contributes more than one covering only a small part. This is called **fractional area overlap weighting**.
 
-[FIGURE: fig_10_fractional_area_overlap_weights.svg | Illustrative annual hot-day counts (TX ≥ 35°C). Multiply each count by its overlap fraction, sum the contributions, then divide by total weight. Equal-sized schematic cells let the full-cell area cancel; actual geography weights use intersection areas in m².]
+To calculate these overlaps, IRT represents each 0.25° grid cell as a box whose edges lie halfway between adjacent cell centres. Formally, a cell centred at latitude $\phi$ and longitude $\lambda$ occupies the tile
 
-Formally, let $v_j$ denote the index value at grid cell $j$, and let $a_{ij}$ denote the intersection area (in m²) between administrative unit $i$ and cell $j$. The aggregated value for unit $i$ is:
+$$[\phi-\delta/2,\,\phi+\delta/2]\times[\lambda-\delta/2,\,\lambda+\delta/2],\qquad \delta=0.25^\circ.$$
 
-$$\bar{v}_i = \frac{\sum_j a_{ij}\, v_j}{\sum_j a_{ij}}$$
+Each cell therefore extends 0.125° north, south, east and west of its centre. IRT measures the portion of this box inside the district or block boundary. Even a cell whose centre lies outside the boundary can contribute if part of its area falls inside. Including these partial overlaps is particularly useful for small or irregularly shaped units.
 
-where the sum runs over all cells $j$ that intersect unit $i$. Cells with no intersection or with missing ($\text{NaN}$) index values are excluded from both numerator and denominator.
+The overlap must be measured in physical area. The boundary files use latitude and longitude, measured in degrees, within WGS 84, a standard reference system for positions on Earth identified by the code EPSG:4326. Degrees do not represent a fixed distance everywhere: lines of longitude become closer together towards the poles, so a 0.25° cell covers less area in northern India than in southern India.
 
-Grid cell tile boundaries are defined as midpoints between adjacent cell centres: a cell at latitude $\phi$ and longitude $\lambda$ occupies the tile $[\phi - \delta/2,\, \phi + \delta/2] \times [\lambda - \delta/2,\, \lambda + \delta/2]$ where $\delta = 0.25°$.
+IRT therefore converts the boundaries and grid-cell boxes to an equal-area map projection, identified as EPSG:6933, before measuring their overlap in square metres. Each weight combines the fraction of a cell inside the boundary with that cell’s full physical area: $a_{ij}=f_{ij}A_j$, where $f_{ij}$ is the overlap fraction and $A_j$ is the cell area. This accounts for differences in cell size across latitudes.
 
-To calculate an area-weighted average, IRT needs to know how much land each grid cell covers within a district or block. The boundary files locate places using latitude and longitude, measured in degrees. They use WGS 84, a standard reference system for positions on Earth, identified by the code EPSG:4326.
+The average is calculated by multiplying each cell’s indicator value by its overlap area, adding these contributions, and dividing by the total overlap area:
 
-Degrees do not represent a fixed distance everywhere: lines of longitude become closer together towards the poles, so a 0.25° cell covers less land in northern India than in southern India. IRT therefore converts the boundaries and grid cells to an equal-area map projection, identified as EPSG:6933, before measuring their overlap. This projection preserves area and allows the overlap to be measured in square metres, so each cell’s contribution reflects the actual area it covers.
+$$\bar{v}_i = \frac{\sum_j a_{ij}\,v_j}{\sum_j a_{ij}}$$
 
-An equal-area projection preserves physical area; it does **not** make the 0.25° cells equal in area. The weight is the intersection area $a_{ij}$ in m², not simply the fraction of a cell inside the polygon. If that fraction is $f_{ij}$ and the full cell area is $A_j$, then $a_{ij}=f_{ij}A_j$. The figure uses equal-sized schematic cells only to make the arithmetic easy to follow; its fractional weights are proportional to intersection areas because the illustrated cells have the same area.
+Here, $v_j$ is the indicator value for cell $j$, and $a_{ij}$ is the area, in m², shared by that cell and administrative unit $i$. Only intersecting cells with valid indicator values contribute. If a cell’s value is missing, its overlap area is also excluded from the denominator, so the average represents the area with valid data.
 
-Exact polygon-cell intersection accounts for portions of cells whose centres lie outside a district or block. Centroid-in-polygon methods can miss these contributions, particularly for small or irregularly shaped units.
+[FIGURE: fig_10_fractional_area_overlap_weights.svg | Example using annual hot-day counts (TX ≥ 35°C). Each cell contributes according to the area it covers inside the administrative boundary. The illustrated cells have equal areas, so their overlap fractions can be used directly as weights.]
 
 **Administrative boundary set**
 
