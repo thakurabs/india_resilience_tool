@@ -282,7 +282,9 @@ where the sum runs over all cells $j$ that intersect unit $i$. Cells with no int
 
 Grid cell tile boundaries are defined as midpoints between adjacent cell centres: a cell at latitude $\phi$ and longitude $\lambda$ occupies the tile $[\phi - \delta/2,\, \phi + \delta/2] \times [\lambda - \delta/2,\, \lambda + \delta/2]$ where $\delta = 0.25°$.
 
-Administrative boundaries are stored in EPSG:4326, the WGS 84 geographic coordinate system. Before calculating intersections or areas, IRT reprojects both the boundaries and grid-cell boxes to the EPSG:6933 Equal-Area Cylindrical coordinate system. This gives intersection areas in m² and accounts for the smaller physical area of a 0.25° cell at higher latitudes. Treating equal angular areas as equal physical areas would give too much weight to the smaller northern cells.
+To calculate an area-weighted average, IRT needs to know how much land each grid cell covers within a district or block. The boundary files locate places using latitude and longitude, measured in degrees. They use WGS 84, a standard reference system for positions on Earth, identified by the code EPSG:4326.
+
+Degrees do not represent a fixed distance everywhere: lines of longitude become closer together towards the poles, so a 0.25° cell covers less land in northern India than in southern India. IRT therefore converts the boundaries and grid cells to an equal-area map projection, identified as EPSG:6933, before measuring their overlap. This projection preserves area and allows the overlap to be measured in square metres, so each cell’s contribution reflects the actual area it covers.
 
 An equal-area projection preserves physical area; it does **not** make the 0.25° cells equal in area. The weight is the intersection area $a_{ij}$ in m², not simply the fraction of a cell inside the polygon. If that fraction is $f_{ij}$ and the full cell area is $A_j$, then $a_{ij}=f_{ij}A_j$. The figure uses equal-sized schematic cells only to make the arithmetic easy to follow; its fractional weights are proportional to intersection areas because the illustrated cells have the same area.
 
