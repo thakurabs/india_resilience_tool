@@ -292,16 +292,20 @@ Here, $v_j$ is the indicator value for cell $j$, and $a_{ij}$ is the area, in m�
 
 **Administrative boundary set**
 
-The canonical boundary set is the **LGD (Local Government Directory)** boundary dataset at two levels:
+IRT uses administrative boundaries derived from the `LGD_Blocks` dataset distributed by bharatlas. The block polygons form the base layer; district boundaries are created by merging blocks belonging to the same district. This ensures that block and district boundaries align consistently. The boundary set used by IRT contains:
 
-- **District (ADM2):** 784 units, India-wide
-- **Block / sub-district (ADM3):** 7,137 units, India-wide
+- **Districts (ADM2):** 784 units, India-wide
+- **Blocks / sub-districts (ADM3):** 7,137 units, India-wide
 
-District-level and block-level climate metrics are computed independently from the same 0.25° grid, using the polygons at each administrative level.
+IRT calculates district and block results separately from the same 0.25° climate grid. For each administrative unit, a lookup table identifies the overlapping grid cells and records how much area each cell covers inside its boundary. The lookup table supplies the area weights; the climate grid supplies the indicator values.
 
-The pipeline creates separate district and block lookup tables from their intersections with the grid. Each records how much of each cell falls within a unit; the averaging weights use the corresponding intersection areas in m². The same climate-index field is then aggregated independently with each lookup. Block outputs are not calculated by subdividing district values.
+For each calculation, IRT multiplies each cell’s indicator value by its overlap area, adds these contributions, and divides by the total contributing area. For example, suppose two cells cover 30 km² and 70 km² of a block and record 10 and 20 hot days respectively. The block average is:
 
-For a linear area-weighted mean, district values and area-weighted block rollups agree when boundaries partition the same area and valid-cell support is identical. Missing-data support and nonlinear reductions can break this equivalence.
+$$(10\times30+20\times70)/(30+70)=17\text{ hot days}.$$
+
+The overlap areas can be reused across indicators, years and climate models because they depend on the grid and administrative boundaries. If an indicator value is missing for a cell, its overlap area is excluded from that calculation. District results use district overlap areas, while block results use block overlap areas. Each block’s result therefore comes directly from the grid cells it overlaps.
+
+Where blocks together cover exactly the same area as their parent district, combining their means using the area represented by each block gives the same district mean as calculating it directly from the grid, provided both calculations include the same valid data. Results can differ when missing values change the area represented, or when the calculation involves operations such as taking a maximum rather than a mean.
 
 ### 4.3 Period Aggregation and Ensemble Handling
 
