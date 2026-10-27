@@ -777,7 +777,7 @@ IRT reports annual means and threshold counts for both shaded and outdoor WBGT, 
 
 **Why both intensity and frequency matter.** Two districts could have similar annual maximum WBGT, but one might reach high values on a few days while the other does so repeatedly. The maximum describes the most intense conditions; threshold counts describe how often high conditions occur. Together, they help inform planning for shade, cooler rest spaces, work scheduling and heat preparedness.
 
-WBGT is an index, so **32°C WBGT is not the same as 32°C air temperature**. The thresholds support comparisons of environmental heat stress. Whether a given value requires changes to work or activity depends on workload, clothing, acclimatisation and individual susceptibility.
+**WBGT combines temperature, humidity and the assumed exposure conditions, so 32°C WBGT describes different conditions from an air temperature of 32°C.** Higher values indicate greater environmental heat stress. The implications for work or activity also depend on physical effort, clothing, acclimatisation and individual susceptibility.
 
 Annual calculations are completed at each grid cell before area weighting to districts and blocks. A threshold count can therefore be fractional: it represents the area-weighted number of qualifying days across the unit. An outdoor annual maximum is similarly an area-weighted summary of cell maxima, which may occur on different dates.
 
