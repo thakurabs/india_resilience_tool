@@ -372,6 +372,10 @@ def test_dashboard_package_combines_bundle_stages_and_single_runtime_refresh(mon
         "climate-masters:district",
         "climate-masters:block",
     ]
+    # r95p_interannual_variability is derived from the R95p yearly ensembles, so it
+    # is rebuilt right after the climate masters (CHG-0778).
+    assert labels[5:7] == ["r95p-variability:district", "r95p-variability:block"]
+    assert "--overwrite" in plan[5].argv
     assert labels.count("processed-optimised-build") == 1
     assert labels.count("processed-optimised-audit") == 1
     assert "population-admin-masters" in labels

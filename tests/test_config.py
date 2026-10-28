@@ -266,7 +266,7 @@ def test_r95p_interannual_variability_is_exposed_as_dashboard_derived_metric() -
     assert cfg["units"] == "ratio"
     assert cfg["display_units"] == "ratio"
     assert cfg["display_scale"] == 1.0
-    assert cfg["admin_rebuild_command"] == "python -m tools.pipeline.build_proposal_bundles"
+    assert cfg["admin_rebuild_command"] == "python -m tools.pipeline.build_r95p_interannual_variability"
     assert "Asset Risk (Hydropower Plants)" in cfg["domains"]
 
 

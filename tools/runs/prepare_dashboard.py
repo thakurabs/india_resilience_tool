@@ -1320,6 +1320,32 @@ def _build_climate_compute_steps(
     return plan
 
 
+def _build_r95p_variability_steps(
+    args: argparse.Namespace,
+    *,
+    levels: Sequence[str],
+    admin_states: Sequence[str],
+) -> list[PlannedCommand]:
+    """Rebuild ``r95p_interannual_variability`` masters after the climate masters.
+
+    It is derived from ``r95p_very_wet_precip`` yearly ensembles rather than computed
+    by the climate pipeline, so it gets its own step (CHG-0778; formerly part of the
+    retired proposal-bundle step).
+    """
+    plan: list[PlannedCommand] = []
+    for level in levels:
+        if level not in {"district", "block"}:
+            continue
+        argv = _py_module_cmd("tools.pipeline.build_r95p_interannual_variability")
+        argv.extend(["--level", level])
+        _append_repeat_literal(argv, "--state", admin_states)
+        _append_flag(argv, "--overwrite", bool(getattr(args, "overwrite", False)))
+        if not bool(getattr(args, "verbose", False)):
+            argv.append("--quiet")
+        plan.append(PlannedCommand(label=f"r95p-variability:{level}", argv=argv))
+    return plan
+
+
 def _build_climate_master_steps(
     args: argparse.Namespace,
     *,
@@ -1545,6 +1571,11 @@ def build_dashboard_package_plan(args: argparse.Namespace) -> list[PlannedComman
         return _build_runtime_plan(args, scope=package_scope)
 
     climate_plan = build_climate_hazards_plan(args, include_runtime=False, runtime_scope=climate_scope)
+    r95p_plan = _build_r95p_variability_steps(
+        args,
+        levels=climate_levels,
+        admin_states=_resolve_admin_states(getattr(args, "state", None)),
+    )
     aqueduct_plan = build_aqueduct_plan(args, include_blocks_geojson=False, include_runtime=False, runtime_scope=aqueduct_scope)
     population_plan = build_population_plan(args, include_blocks_geojson=False, include_runtime=False, runtime_scope=population_scope)
     built_up_plan = build_built_up_area_plan(args, include_blocks_geojson=False, include_runtime=False, runtime_scope=built_up_scope)
@@ -1592,6 +1623,7 @@ def build_dashboard_package_plan(args: argparse.Namespace) -> list[PlannedComman
     if aqueduct_plan or population_plan or built_up_plan or lulc_plan or rural_facilities_plan or jrc_plan:
         plan.extend(build_blocks_geojson_plan(args))
     plan.extend(climate_plan)
+    plan.extend(r95p_plan)
     plan.extend(aqueduct_plan)
     plan.extend(population_plan)
     plan.extend(built_up_plan)

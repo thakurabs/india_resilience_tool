@@ -2799,7 +2799,7 @@ DASHBOARD_ONLY_METRICS_RAW: list[dict[str, Any]] = [
         "supported_statistics": ("mean",),
         "supports_baseline_comparison": False,
         "supports_scenario_comparison": False,
-        "admin_rebuild_command": "python -m tools.pipeline.build_proposal_bundles",
+        "admin_rebuild_command": "python -m tools.pipeline.build_r95p_interannual_variability",
         "supported_scenarios": ("ssp245", "ssp585"),
         "preferred_period_order": ("2020-2040", "2040-2060", "2060-2080"),
         "supported_spatial_families": ("admin",),
