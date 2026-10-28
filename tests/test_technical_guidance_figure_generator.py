@@ -169,7 +169,6 @@ def test_visible_bounds_ignore_generator_background_and_reject_unknown_paths() -
 def test_math_labels_emit_svg_metadata_and_visible_fallbacks() -> None:
     generator = _load_generator()
     expected_tex = {
-        r"\mathrm{Climate\ risk}=f(\mathrm{Hazard},\mathrm{Exposure},\mathrm{Vulnerability})",
         r"x' = F_{\mathrm{obs}}^{-1}(F_{\mathrm{mod}}(x))",
         r"F_{\mathrm{obs}}",
         r"F_{\mathrm{mod}}",

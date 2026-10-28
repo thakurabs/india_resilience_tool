@@ -28,7 +28,7 @@ District-level climate information has also been used to inform policy in India.
 
 IRT contributes the **hazard** component of a wider climate-risk assessment. Its indicators describe physical conditions, how often events occur, how long they last, or how conditions differ from the local historical climate. Assessing what those conditions mean for people, infrastructure, agriculture or livelihoods also requires information about exposure, vulnerability and adaptive capacity, together with local knowledge and sector-specific analysis (IPCC 2022). IRT provides the hazard information that can support these assessments. Its indicators do not directly estimate damage or financial loss.
 
-[FIGURE: fig_02_hazard_exposure_vulnerability_scope.svg | IRT supplies hazard indicators. Estimating impacts or losses also requires exposure and vulnerability information; this figure is a conceptual framing, not a numerical risk formula.]
+[FIGURE: fig_02_hazard_exposure_vulnerability_scope.svg | Climate risk arises from interactions among hazard, exposure and vulnerability. This note covers IRT’s hazard indicators; assessing impacts or losses also requires exposure and vulnerability information. The overlaps illustrate interaction rather than quantitative relationships. Adapted from the IPCC (2022) risk framing.]
 
 The following sections explain the data sources (§2), downscaling context (§3), computation and spatial and temporal aggregation (§4), and individual metric definitions and interpretation (§5). Appendix A provides the metric reference.
 

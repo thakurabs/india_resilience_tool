@@ -625,63 +625,48 @@ def figure_01() -> str:
 
 
 def figure_02() -> str:
-    """Distinguish the hazard indicators in this note from full risk assessment."""
+    """Show interacting risk determinants and the hazard indicators covered here."""
     body = [
-        '<defs><pattern id="scope-hatch" patternUnits="userSpaceOnUse" width="8" height="8" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="8" stroke="#8b95a1" stroke-width="1.2" opacity="0.45"/></pattern></defs>',
+        text(600, 110, "IRT’s hazard indicators support a wider climate-risk assessment.", "label", "middle"),
     ]
-    body.append(
-        math_label(
-            600,
-            128,
-            r"\mathrm{Climate\ risk}=f(\mathrm{Hazard},\mathrm{Exposure},\mathrm{Vulnerability})",
-            "Climate risk = f(Hazard, Exposure, Vulnerability)",
-            "label",
-            "middle",
-        )
+    circles = [(205, 420, "#f4f6f8"), (395, 420, "#f4f6f8"), (300, 270, COLORS["light_teal"])]
+    for cx, cy, fill in circles:
+        body.append(f'<circle cx="{cx}" cy="{cy}" r="145" fill="{fill}" fill-opacity="0.8"/>')
+    for cx, cy, _fill in circles:
+        stroke = COLORS["process"] if cy == 270 else COLORS["grey"]
+        body.append(f'<circle cx="{cx}" cy="{cy}" r="145" fill="none" stroke="{stroke}" stroke-width="2"/>')
+    body.extend([
+        text(300, 205, "Hazard", "label", "middle"),
+        text(300, 238, "IRT indicators", "label", "middle"),
+        rect(257, 329, 86, 38, "white", COLORS["process"], radius=6),
+        text(300, 355, "Risk", "label", "middle"),
+        text(175, 450, "Exposure", "label", "middle"),
+        text(175, 485, "People, assets", "label", "middle", {"style": "font-weight:400"}),
+        text(175, 514, "and crops", "label", "middle", {"style": "font-weight:400"}),
+        text(425, 450, "Vulnerability", "label", "middle"),
+        text(425, 485, "Sensitivity and", "label", "middle", {"style": "font-weight:400"}),
+        text(425, 514, "capacity to cope", "label", "middle", {"style": "font-weight:400"}),
+        text(640, 200, "Hazard domains covered in this note", "label"),
+    ])
+    domains = ["Extreme heat", "Humid heat", "Cold", "Drought", "Extreme rainfall", "Riverine flooding"]
+    for index, domain in enumerate(domains):
+        y = 238 + index * 31
+        body.append(f'<circle cx="648" cy="{y - 6}" r="3" fill="{COLORS["process"]}"/>')
+        body.append(text(666, y, domain, "label", attrs={"style": "font-weight:400"}))
+    body.extend([
+        text(640, 465, "Exposure and vulnerability", "label"),
+        text(640, 496, "need separate assessment", "label"),
+        text(640, 531, "using local evidence and relevant data.", "label", attrs={"style": "font-weight:400"}),
+    ])
+    return Svg().wrap(
+        body,
+        "Figure 1. Hazard, exposure and vulnerability",
+        "Three overlapping circles show hazard, exposure and vulnerability interacting, "
+        "with risk at their shared centre. The hazard circle is highlighted in teal. "
+        "The six hazard domains covered here are extreme heat, humid heat, cold, drought, "
+        "extreme rainfall and riverine flooding. Exposure includes people, assets and crops; "
+        "vulnerability includes sensitivity and capacity to cope. These require separate assessment.",
     )
-    cards = [
-        (
-            70,
-            "Hazard",
-            "Climate hazard indicators",
-            ["heat", "drought", "extreme rainfall", "riverine flood"],
-            COLORS["light_rose"],
-            COLORS["output"],
-        ),
-        (
-            445,
-            "Exposure",
-            "People, assets and systems exposed",
-            ["population", "assets", "crops", "facilities"],
-            "#f4f6f8",
-            COLORS["grey"],
-        ),
-        (
-            820,
-            "Vulnerability",
-            "Sensitivity and adaptive capacity",
-            ["income", "age", "infrastructure condition", "coping capacity"],
-            "#f4f6f8",
-            COLORS["grey"],
-        ),
-    ]
-    for x, title, scope, examples, fill, stroke in cards:
-        body.extend(box(x, 190, 310, 130, fill, stroke, title, [scope], radius=6))
-        if title != "Hazard":
-            body.append(f'<rect x="{x}" y="190" width="310" height="130" rx="6" fill="url(#scope-hatch)" stroke="none"/>')
-            body.append(rect(x + 135, 198, 166, 28, "white", stroke, stroke_width=1.0, radius=4))
-            body.append(text(x + 218, 217, "OUTSIDE THIS NOTE", "tiny", "middle"))
-        body.append(line(x + 155, 320, x + 155, 342, stroke, 1.0, "3 4"))
-        body.append(rect(x, 342, 310, 208, "white", stroke, stroke_width=1.0, radius=5))
-        body.append(text(x + 155, 370, "Examples", "label", "middle"))
-        for i, example in enumerate(examples):
-            py = 406 + i * 38
-            body.append(f'<circle cx="{x + 62}" cy="{py - 4}" r="7" fill="{fill}" stroke="{stroke}" stroke-width="1.5"/>')
-            body.append(text(x + 86, py, example, "small"))
-    body.append(line(380, 255, 445, 255, COLORS["grey"], 2.0, "6 5"))
-    body.append(line(755, 255, 820, 255, COLORS["grey"], 2.0, "6 5"))
-    body.extend(box(70, 580, 1060, 80, COLORS["light_rose"], COLORS["output"], "Hazard indicators are one part of risk assessment", ["Exposure and vulnerability must also be assessed to estimate impacts or losses."]))
-    return Svg().wrap(body, "FIG-02. Hazard, exposure, and vulnerability scope", "IRT hazard-pressure scope schematic.")
 
 
 def draw_grid(x: float, y: float, cols: int, rows: int, cell: float, fill: str, stroke: str, heavy: int = 0) -> list[str]:
