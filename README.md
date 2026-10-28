@@ -535,6 +535,20 @@ processed/water_scarcity_percapita_2050/{state}/master_metrics_by_district.csv
 processed/water_scarcity_deterioration_2050/{state}/master_metrics_by_district.csv
 ```
 
+Sea Level Rise (`relative_sea_level_change_mm`) is IPCC AR6 relative sea-level change
+(medium confidence, q50, mm relative to 1995-2014) for coastal districts and blocks under
+SSP2-4.5 and SSP5-8.5. It was processed outside this repo and published directly as
+optimized masters; there is no `processed/` source and no in-repo rebuild:
+
+```text
+processed_optimised/metrics/relative_sea_level_change_mm/masters/admin/{district,block}/state={STATE}.parquet
+```
+
+Period labels carry single AR6 years (2020-2040 = 2030, 2040-2060 = 2050, 2060-2080 = 2070).
+Inland units are blank. `mean`/`median` are spatial summaries over coastline sample points,
+not ensemble statistics. A `build_processed_optimised --full-rebuild` deletes this tree and
+cannot recreate it; keep a copy of the supplied files before any full rebuild.
+
 ## Common commands
 
 The canonical operational runner is now:

@@ -2910,6 +2910,38 @@ DASHBOARD_ONLY_METRICS_RAW: list[dict[str, Any]] = [
         "supported_levels": ("district",),
         "rank_higher_is_worse": True,
     },
+    {
+        "name": "Relative Sea-Level Change",
+        "slug": "relative_sea_level_change_mm",
+        "label": "Relative Sea-Level Change",
+        "group": "water",
+        "value_col": "relative_sea_level_change_mm",
+        "periods_metric_col": "relative_sea_level_change_mm",
+        "units": "mm",
+        "description": (
+            "IPCC AR6 total relative sea-level change (medium confidence, median q50 "
+            "projection), in mm relative to the AR6 1995-2014 reference period, so every "
+            "value is already a change. Period labels carry single AR6 years, not 20-year "
+            "averages: 2020-2040 = 2030, 2040-2060 = 2050, 2060-2080 = 2070. Only coastal "
+            "units (within 1 km of the Natural Earth 1:10m coastline) carry values; inland "
+            "units are blank, not zero. Mean and median summarise the AR6 grid interpolated "
+            "to coastline points sampled every ~5 km within the unit; they are NOT model "
+            "ensemble statistics or AR6 uncertainty quantiles. This is sea-level change at "
+            "the coast, not an inundation depth or flood extent. Externally processed and "
+            "published directly to processed_optimised."
+        ),
+        "source_type": "external",
+        "supports_yearly_trend": False,
+        "selection_mode": "scenario_period",
+        "supported_statistics": ("mean", "median"),
+        "supports_baseline_comparison": False,
+        "supports_scenario_comparison": True,
+        "supported_scenarios": ("ssp245", "ssp585"),
+        "preferred_period_order": ("2020-2040", "2040-2060", "2060-2080"),
+        "supported_spatial_families": ("admin",),
+        "supported_levels": ("district", "block"),
+        "rank_higher_is_worse": True,
+    },
     *[
         {
             "name": spec.composite_label,
@@ -3183,6 +3215,9 @@ DOMAINS: dict[str, list[str]] = {
         "water_scarcity_percapita_2050",
         "water_scarcity_deterioration_2050",
     ],
+    "Sea Level Rise": [
+        "relative_sea_level_change_mm",
+    ],
 }
 
 # Domain display order for UI
@@ -3207,6 +3242,7 @@ DOMAIN_ORDER: list[str] = [
     "Agricultural LULC Exposure",
     "Groundwater Status & Availability",
     "Water Risk",
+    "Sea Level Rise",
 ]
 
 PILLAR_DOMAINS: dict[str, list[str]] = {
@@ -3226,6 +3262,7 @@ PILLAR_DOMAINS: dict[str, list[str]] = {
         "Asset Risk (Hydropower Plants)",
         "Life & Livelihood Loss Risk",
         "Water Risk",
+        "Sea Level Rise",
     ],
     # NOTE: Population/Rural/Built-up/LULC/Groundwater exposure domains are
     # intentionally NOT homed under any pillar. They stay in DOMAINS/DOMAIN_ORDER
@@ -3289,6 +3326,11 @@ DOMAIN_DESCRIPTIONS: dict[str, str] = {
         "the 2050 projection and its class-step deterioration are carried as inline "
         "attributes. District-only; the composite uses an absolute pre-scaled ordinal "
         "score (0/33/67/100 from the fixed classes), not relative normalization."
+    ),
+    "Sea Level Rise": (
+        "IPCC AR6 projected relative sea-level change (mm, relative to 1995-2014) for "
+        "coastal districts and blocks under SSP2-4.5 and SSP5-8.5. Inland units carry no "
+        "value. Sea-level change at the coast only; not inundation or flood depth."
     ),
     "Heat Risk": (
         "Metrics related to extreme heat, heatwaves, and thermal stress. "

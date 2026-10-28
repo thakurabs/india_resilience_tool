@@ -197,6 +197,12 @@ DASHBOARD_BUNDLES: tuple[DashboardBundleSpec, ...] = (
     ),
 )
 
+#: Domains with no composite (so not dashboard bundles) that still display and sort
+#: with the Thematic group in the ribbon domain selector (CHG-0754).
+THEMATIC_STANDALONE_DOMAINS: dict[str, str] = {
+    "Sea Level Rise": "Thematic - Sea Level Rise",
+}
+
 THEMATIC_DASHBOARD_BUNDLES: tuple[DashboardBundleSpec, ...] = tuple(
     spec for spec in DASHBOARD_BUNDLES if spec.group_key == "thematic"
 )
@@ -229,6 +235,12 @@ def get_dashboard_bundle_spec_by_slug(composite_slug: str) -> DashboardBundleSpe
 def is_dashboard_bundle(bundle_name: str) -> bool:
     """Return whether a bundle/domain is part of the dashboard bundle catalog."""
     return get_dashboard_bundle_spec(bundle_name) is not None
+
+
+def is_thematic_bundle(bundle_name: str) -> bool:
+    """Return whether a bundle/domain is a Thematic dashboard bundle."""
+    spec = get_dashboard_bundle_spec(bundle_name)
+    return spec is not None and spec.group_key == "thematic"
 
 
 def is_dashboard_bundle_slug(composite_slug: str) -> bool:

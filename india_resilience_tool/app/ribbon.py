@@ -25,7 +25,12 @@ from india_resilience_tool.app.map_pipeline import _uses_fixed_class_scale
 from india_resilience_tool.app.master_cache import make_load_master_and_schema_fn
 from india_resilience_tool.config.paths import resolve_processed_root as resolve_legacy_processed_root
 from india_resilience_tool.config.constants import SCENARIO_HELP_MD, SCENARIO_UI_LABEL
-from india_resilience_tool.config.dashboard_bundles import is_dashboard_bundle, is_dashboard_bundle_slug
+from india_resilience_tool.config.dashboard_bundles import (
+    THEMATIC_STANDALONE_DOMAINS,
+    is_dashboard_bundle,
+    is_dashboard_bundle_slug,
+    is_thematic_bundle,
+)
 from india_resilience_tool.config.variables import (
     VARIABLES,
     get_domain_description,
@@ -154,7 +159,9 @@ def _selected_state_for_admin_master_loading() -> str:
 
 def _domain_display_label(domain: str) -> str:
     """Return the user-facing label for one ribbon domain option."""
-    return dashboard_bundle_display(domain) if is_dashboard_bundle(domain) else str(domain)
+    if is_dashboard_bundle(domain):
+        return dashboard_bundle_display(domain)
+    return THEMATIC_STANDALONE_DOMAINS.get(domain, str(domain))
 
 
 def _domain_options_for_context(
@@ -178,8 +185,19 @@ def _domain_options_for_context(
         return all_domains
 
     dashboard_domains = available_dashboard_bundle_names(level=current_level, data_dir=data_dir)
-    remaining_domains = [domain for domain in all_domains if not is_dashboard_bundle(domain)]
-    return dashboard_domains + remaining_domains
+    standalone_thematic = [domain for domain in all_domains if domain in THEMATIC_STANDALONE_DOMAINS]
+    remaining_domains = [
+        domain
+        for domain in all_domains
+        if not is_dashboard_bundle(domain) and domain not in THEMATIC_STANDALONE_DOMAINS
+    ]
+    n_thematic = sum(1 for domain in dashboard_domains if is_thematic_bundle(domain))
+    return (
+        dashboard_domains[:n_thematic]
+        + standalone_thematic
+        + dashboard_domains[n_thematic:]
+        + remaining_domains
+    )
 
 
 def _resolve_external_admin_master_sources(

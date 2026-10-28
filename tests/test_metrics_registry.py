@@ -617,6 +617,23 @@ def test_riverine_flood_is_homed_under_climate_hazards() -> None:
     )
 
 
+def test_sea_level_rise_metric_contract() -> None:
+    # CHG-0749/0750: externally processed AR6 relative sea-level change. Values are
+    # already changes vs 1995-2014 and there is no historical slice, so baseline
+    # comparison must stay off and only the two SSPs may be offered.
+    spec = METRICS_BY_SLUG["relative_sea_level_change_mm"]
+    assert spec.units == "mm"
+    assert spec.source_type == "external"
+    assert spec.supports_baseline_comparison is False
+    assert spec.supports_yearly_trend is False
+    assert tuple(spec.supported_scenarios) == ("ssp245", "ssp585")
+    assert tuple(spec.supported_statistics) == ("mean", "median")
+    assert get_metrics_for_domain("Sea Level Rise", spatial_family="admin", level="block") == [
+        "relative_sea_level_change_mm"
+    ]
+    assert get_pillar_for_domain("Sea Level Rise") == "Climate Hazards"
+
+
 def test_default_domain_remains_heat_risk_for_climate_hazards() -> None:
     assert get_default_domain(
         pillar="Climate Hazards",
