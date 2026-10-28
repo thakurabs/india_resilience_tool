@@ -170,8 +170,6 @@ def test_math_labels_emit_svg_metadata_and_visible_fallbacks() -> None:
     generator = _load_generator()
     expected_tex = {
         r"x' = F_{\mathrm{obs}}^{-1}(F_{\mathrm{mod}}(x))",
-        r"F_{\mathrm{obs}}",
-        r"F_{\mathrm{mod}}",
         r"\bar{v}_i = \frac{\sum_j a_{ij}v_j}{\sum_j a_{ij}}",
         r"\tau_d:\ \mathrm{baseline\ 90th\ percentile}",
         r"\mathrm{SPI} = \Phi^{-1}(H(x))",

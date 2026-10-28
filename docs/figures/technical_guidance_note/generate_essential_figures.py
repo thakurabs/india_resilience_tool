@@ -749,31 +749,69 @@ def figure_05() -> str:
 
 
 def figure_06() -> str:
-    """Illustrate daily BCSD with reference sampling and temperature trend handling."""
-    body: list[str] = []
-    body.extend(draw_grid(78, 168, 3, 3, 64, "#e7f2fb", COLORS["source"], heavy=1))
-    body.append(text(174, 138, "Coarse GCM grid", "label", "middle"))
-    body.extend(multiline(174, 386, ["Daily model value x", "Coarse-resolution dynamics"], "small", anchor="middle"))
-    body.append(arrow(280, 264, 372, 264))
-    px, py, pw, ph = 380, 150, 310, 230
-    body.append(f'<rect x="{px}" y="{py}" width="{pw}" height="{ph}" rx="6" fill="#fffdf7" stroke="{COLORS["hazard"]}" stroke-width="1.6"/>')
-    body.append(text(px + pw / 2, py - 14, "Daily CDF quantile mapping", "label", "middle"))
-    body.append(line(px + 42, py + 185, px + 270, py + 185, COLORS["muted"]))
-    body.append(line(px + 42, py + 185, px + 42, py + 30, COLORS["muted"]))
-    body.append(polyline(cdf_points(px + 42, py + 30, 228, 155, 0.58), COLORS["source"], 2.5))
-    body.append(polyline(cdf_points(px + 42, py + 30, 228, 155, 0.47), COLORS["output"], 2.5))
-    body.append(math_label(px + 65, py + 50, r"F_{\mathrm{mod}}", "F_mod", "small", "start"))
-    body.append(math_label(px + 218, py + 70, r"F_{\mathrm{obs}}", "F_obs", "small", "start"))
-    body.append(text(px + 156, py + 212, "daily value", "tiny", "middle"))
-    body.append(text(px + 22, py + 112, "CDF", "tiny", "middle"))
-    body.append(formula_quantile_mapping(px + pw / 2, py + 252, "middle"))
-    body.append(arrow(704, 264, 794, 264))
-    body.extend(draw_grid(812, 126, 8, 8, 28, "#e4f7f4", COLORS["process"], heavy=4))
-    body.append(text(924, 98, "0.25 deg target grid", "label", "middle"))
-    body.extend(multiline(924, 386, ["Bilinear interpolation /", "anomaly disaggregation"], "small", anchor="middle"))
-    body.extend(box(110, 450, 460, 98, COLORS["light_blue"], COLORS["source"], "Reference distributions", ["GMFD and model daily values: 1960-2014", "Pool +/-15 calendar days across reference years"]))
-    body.extend(box(620, 450, 470, 98, COLORS["light_teal"], COLORS["process"], "Temperature trend", ["Extract before correction; restore afterwards", "Nine-year running mean for each calendar month"]))
-    return Svg().wrap(body, "FIG-06. BCSD schematic", "BCSD two-step schematic.")
+    """Illustrate NASA's upstream BCSD processing of the product used by IRT."""
+    body = [text(600, 110, "NASA applies BCSD before releasing the climate projections used by IRT.", "label", "middle")]
+    body.extend([
+        text(150, 180, "Climate-model output", "label", "middle"),
+        text(150, 212, "Coarse grid", "label", "middle", {"style": "font-weight:400"}),
+        text(510, 180, "1. Bias correction", "label", "middle"),
+        text(1000, 180, "2. Spatial disaggregation", "label", "middle"),
+        text(1000, 212, "Adds reference spatial detail", "label", "middle", {"style": "font-weight:400"}),
+    ])
+    body.extend(draw_grid(70, 280, 2, 2, 80, COLORS["light_blue"], COLORS["source"]))
+    body.append(arrow(240, 360, 290, 360))
+
+    # Two illustrative CDFs: the arrow path preserves cumulative probability.
+    left, top, width, height = 350, 270, 300, 170
+    bottom = top + height
+    body.extend([
+        line(left, bottom, left + width, bottom, COLORS["muted"], 1.4),
+        line(left, bottom, left, top, COLORS["muted"], 1.4),
+        text(left - 16, bottom + 6, "0", "label", "end"),
+        text(left - 16, top + 6, "1", "label", "end"),
+        text(500, 244, "Cumulative probability", "label", "middle", {"style": "font-weight:400"}),
+    ])
+    samples = [i / 60 for i in range(61)]
+    body.append(polyline([(left + width * t, bottom - height * t**2) for t in samples], COLORS["source"], 2.5))
+    body.append(polyline([(left + width * t, bottom - height * math.sqrt(t)) for t in samples], COLORS["process"], 2.5))
+    probability = 0.64
+    model_x = left + width * math.sqrt(probability)
+    corrected_x = left + width * probability**2
+    prob_y = bottom - height * probability
+    body.extend([
+        arrow(model_x, bottom, model_x, prob_y),
+        arrow(model_x, prob_y, corrected_x, prob_y),
+        arrow(corrected_x, prob_y, corrected_x, bottom),
+        math_label(model_x, bottom + 30, "x", "x", size=18),
+        math_label(corrected_x, bottom + 30, "x'", "x′", size=18),
+        text(375, 292, "Reference", "label", attrs={"style": "fill:#2b8a7e"}),
+        text(625, 390, "Model", "label", "end", {"style": "fill:#2f80b7"}),
+        text(500, 493, "Daily value (illustrative scale)", "label", "middle", {"style": "font-weight:400"}),
+        formula_quantile_mapping(500, 530, "middle"),
+        arrow(690, 360, 900, 360),
+        text(795, 335, "Corrected values", "label", "middle", {"style": "font-weight:400"}),
+    ])
+    body.extend(draw_grid(930, 280, 8, 8, 20, COLORS["light_teal"], COLORS["process"], heavy=4))
+    body.extend([
+        text(1010, 260, "0.25° grid", "label", "middle"),
+        text(1010, 480, "NEX-GDDP-CMIP6", "label", "middle"),
+        text(1010, 511, "Published product used by IRT", "label", "middle", {"style": "font-weight:400"}),
+        rect(310, 590, 490, 80, COLORS["light_blue"], COLORS["source"], radius=6),
+        text(555, 621, "Global Meteorological Forcing Dataset", "label", "middle"),
+        text(555, 650, "GMFD: historical reference data", "label", "middle", {"style": "font-weight:400"}),
+        arrow(420, 590, 420, 555),
+        '<path d="M 800 630 L 865 630 L 865 415 L 920 415" fill="none" stroke="#2f80b7" stroke-width="2" marker-end="url(#arrow)"/>',
+    ])
+    return Svg().wrap(
+        body,
+        "Figure 3. NASA's bias correction and spatial disaggregation",
+        "NASA processes coarse climate-model output in two stages. The bias-correction panel "
+        "shows a model value mapped up to its cumulative probability, across to the reference "
+        "distribution at the same probability and down to its corrected value. GMFD historical "
+        "reference data support both bias correction and the finer spatial patterns used for "
+        "disaggregation. Coarse and fine grids depict the same illustrative area. The released "
+        "NEX-GDDP-CMIP6 product has a 0.25-degree grid and is used directly by IRT.",
+    )
 
 
 def figure_08() -> str:

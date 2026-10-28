@@ -159,7 +159,7 @@ NASA-NEX GDDP-CMIP6 uses statistical downscaling. IRT uses the published product
 
 The NASA-NEX GDDP-CMIP6 product employs a **daily variant of Bias Correction and Spatial Disaggregation (BCSD)** (Wood et al. 2002; Maurer et al. 2010; Thrasher et al. 2022). The method combines distributional bias correction with spatial disaggregation to a 0.25° grid:
 
-[FIGURE: fig_06_bcsd_schematic.svg | BCSD bias-corrects model distributions against reference climatology, then combines GCM change signals with observed spatial detail on the 0.25° grid.]
+[FIGURE: fig_06_bcsd_schematic.svg | Illustrative summary of NASA’s BCSD processing. Quantile mapping adjusts model values against a historical reference distribution; spatial disaggregation uses reference spatial patterns to produce the 0.25° NEX-GDDP-CMIP6 product. GMFD is the Global Meteorological Forcing Dataset. The coarse and fine grids represent the same illustrative area; their subdivisions do not specify a fixed resolution ratio. IRT uses the released product and does not perform this BCSD processing.]
 
 **Step 1: Bias correction**
 
