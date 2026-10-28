@@ -222,6 +222,14 @@ This builds `IRT_DATA_DIR/processed_optimised/` from the existing legacy `IRT_DA
 
 Routine optimized builds no longer generate Glance view models. The legacy standalone builder and existing artifacts are retained for historical reproducibility; the dashboard does not load them.
 
+Composites retired from `processed_optimised` (CHG-0755..0758, 2026-10-28): the dashboard
+no longer reads composite scores (domains are listed from their member metrics, and the
+ranking-table risk class comes from each metric's own percentile). The 15
+`metrics/composite_*` trees, `context/glance/` and `colour_scale.json` were moved to
+`IRT_DATA_DIR/_archive_composites_glance_20261028/`. The composite, proposal-bundle,
+frozen-ruler and Glance builders are still in the repo (scheduled for removal) and still
+write to `processed/`; do not republish their outputs into `processed_optimised`.
+
 JRC RP-100 reference overlay artifacts:
 - the existing JRC build command also exports `IRT_DATA_DIR/jrc_flood_depth/overlay/rp100_depth_overlay.png`
 - metadata is written to `IRT_DATA_DIR/jrc_flood_depth/overlay/rp100_depth_overlay_meta.json`
