@@ -29,7 +29,7 @@ from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_compl
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
-from typing import Iterable, Optional, Sequence, TypeVar
+from typing import Iterable, Optional, TypeVar
 
 from pyproj import datadir
 
@@ -67,20 +67,7 @@ from india_resilience_tool.config.constants import (
     SIMPLIFY_TOL_ADM2,
     SIMPLIFY_TOL_ADM3,
 )
-from india_resilience_tool.config.dashboard_bundles import (
-    get_dashboard_bundle_spec_by_slug,
-    get_dashboard_bundle_specs,
-)
 from india_resilience_tool.config.paths import get_paths_config, resolve_processed_root
-from india_resilience_tool.config.proposal_bundles import (
-    get_proposal_bundle_spec_by_slug,
-    proposal_available_rule_count_column,
-    proposal_available_rule_weight_fraction_column,
-    proposal_rule_abs_score_column,
-    proposal_rule_chg_score_column,
-    proposal_rule_imp_score_column,
-    proposal_rule_score_column,
-)
 from india_resilience_tool.config.variables import VARIABLES
 from india_resilience_tool.data.adm2_loader import ensure_adm2_columns
 from india_resilience_tool.data.adm3_loader import ensure_adm3_columns
@@ -154,9 +141,10 @@ YEARLY_PARALLEL_CHUNK_SIZE = 64
 # ruler, and its published composite narrowed from 14 metrics to the 9
 # absolute-threshold ones. 5: its historical/1990-2010 score is now published,
 # making the published grid match the ruler's seven fitted slices (CHG-0389).
-# The score column names did not otherwise change, so the version and the
-# ``frozen_rulers`` block below are the consumer's compatibility signal.
-MANIFEST_ARTIFACT_VERSION = 5
+# The score column names did not otherwise change, so the version was the
+# consumer's compatibility signal. 6: composites, the ``frozen_rulers`` manifest
+# block and the ``proposal_bundle`` stats contract were removed (CHG-0776).
+MANIFEST_ARTIFACT_VERSION = 6
 PARITY_REPORT_FILENAME = "parity_report.json"
 T = TypeVar("T")
 
@@ -514,50 +502,6 @@ def _retained_master_metadata_cols(
     return out
 
 
-def _proposal_retained_admin_master_cols(
-    df: pd.DataFrame,
-    *,
-    slug: str,
-    level: str,
-) -> list[str]:
-    """Return proposal-only admin master columns retained in the optimized bundle."""
-    level_norm = str(level).strip().lower()
-    if level_norm not in {"district", "block"}:
-        return []
-
-    bundle_spec = get_proposal_bundle_spec_by_slug(slug)
-    if bundle_spec is None:
-        return []
-
-    keep_cols: list[str] = []
-    available_cols = set(df.columns)
-    for scenario in ("ssp245", "ssp585"):
-        for period in ("2020-2040", "2040-2060", "2060-2080"):
-            available_count_col = proposal_available_rule_count_column(bundle_spec.composite_slug, scenario, period)
-            if available_count_col in available_cols:
-                keep_cols.append(available_count_col)
-            available_weight_col = proposal_available_rule_weight_fraction_column(
-                bundle_spec.composite_slug,
-                scenario,
-                period,
-            )
-            if available_weight_col in available_cols:
-                keep_cols.append(available_weight_col)
-            for rule in bundle_spec.rules:
-                score_col = proposal_rule_score_column(rule.rule_slug, scenario, period)
-                if score_col in available_cols:
-                    keep_cols.append(score_col)
-                for lens_col_builder in (
-                    proposal_rule_abs_score_column,
-                    proposal_rule_chg_score_column,
-                    proposal_rule_imp_score_column,
-                ):
-                    lens_col = lens_col_builder(rule.rule_slug, scenario, period)
-                    if lens_col in available_cols:
-                        keep_cols.append(lens_col)
-    return keep_cols
-
-
 def _admin_keys(df: pd.DataFrame, *, level: str) -> pd.DataFrame:
     out = df.copy()
     if level == "district":
@@ -696,7 +640,6 @@ def _select_master_columns(
     keep_cols = [c for c in id_cols if c in df.columns]
     keep_cols.extend(_metric_value_cols(df, supported_stats=supported_stats))
     keep_cols.extend(_retained_master_metadata_cols(df, retained_stats=retained_stats))
-    keep_cols.extend(_proposal_retained_admin_master_cols(df, slug=slug, level=level))
     # Sub-cell climate-fill provenance: a per-unit string flag (native/idw) that
     # carries no ``__stat`` suffix, so _metric_value_cols never selects it. Keep it
     # explicitly when present so the published master (what the vendor and coverage
@@ -718,14 +661,7 @@ def _select_master_columns(
     out = df[keep_cols].copy()
     if level in {"district", "block"}:
         out = _admin_keys(out, level=level)
-    # A composite score is the published number the vendor renders and ranks on;
-    # it keeps float64 (CHG-0385a).
-    score_cols = (
-        _metric_value_cols(out, supported_stats=supported_stats)
-        if str(slug).startswith("composite_")
-        else ()
-    )
-    return _safe_numeric_downcast(out, exclude_columns=score_cols)
+    return _safe_numeric_downcast(out)
 
 
 def _read_legacy_master(path: Path) -> pd.DataFrame:
@@ -1496,96 +1432,6 @@ def _bundle_inventory_summaries(*, data_dir: Path) -> list[dict[str, object]]:
     return summaries
 
 
-def _published_composite_slices(
-    *, data_dir: Path, composite_slug: str
-) -> list[tuple[str, str]]:
-    """Return score slices present in every written admin master for a composite."""
-    import pyarrow.parquet as pq
-
-    masters_root = resolve_optimized_metric_root(
-        composite_slug, data_dir=data_dir
-    ) / "masters" / "admin"
-    master_paths = sorted(masters_root.glob("*/*.parquet"))
-    if not master_paths:
-        return []
-
-    prefix = f"{composite_slug}__"
-    suffix = "__mean"
-    common_pairs: Optional[set[tuple[str, str]]] = None
-    for path in master_paths:
-        pairs: set[tuple[str, str]] = set()
-        for column in pq.read_schema(path).names:
-            if not column.startswith(prefix) or not column.endswith(suffix):
-                continue
-            scenario_period = column[len(prefix) : -len(suffix)]
-            scenario, separator, period = scenario_period.partition("__")
-            if separator and scenario and period:
-                pairs.add((scenario, period))
-        common_pairs = pairs if common_pairs is None else common_pairs & pairs
-
-    return sorted(common_pairs or set())
-
-
-def _frozen_ruler_manifest_payload(
-    *, data_dir: Path
-) -> dict[str, dict[str, object]]:
-    """Per composite slug, which frozen ruler its published scores were produced with.
-
-    Without this a consumer cannot tell a correctly-rendered new score from a
-    wrongly-rendered old one: the column name is unchanged while its meaning is
-    not. ``ruler_sha256`` dates the transfer function and ``data_snapshot_hash``
-    dates the pool it was fitted over.
-    """
-    from india_resilience_tool.analysis.frozen_rulers import frozen_ruler_dir, load_ruler_set
-    from india_resilience_tool.compute.composite_metrics import FROZEN_NATIONAL_CDF
-    from india_resilience_tool.config.composite_metrics import VISIBLE_GLANCE_COMPOSITES
-
-    payload: dict[str, dict[str, object]] = {}
-    for spec in VISIBLE_GLANCE_COMPOSITES:
-        if getattr(spec, "normalization", "") != FROZEN_NATIONAL_CDF:
-            continue
-        version = getattr(spec, "frozen_ruler_version", "")
-        try:
-            ruler_set = load_ruler_set(frozen_ruler_dir(spec.composite_slug, version))
-        except (FileNotFoundError, ValueError) as exc:  # pragma: no cover - build guard
-            payload[spec.composite_slug] = {"error": str(exc), "frozen_ruler_version": version}
-            continue
-        fitted_pairs = tuple(ruler_set.slices)
-        published_pairs = _published_composite_slices(
-            data_dir=data_dir,
-            composite_slug=spec.composite_slug,
-        )
-        published_pair_set = set(published_pairs)
-        fitted_pair_set = set(fitted_pairs)
-        fitted_slices = [list(pair) for pair in fitted_pairs]
-        published_slices = [
-            list(pair)
-            for pair in fitted_pairs
-            if pair in published_pair_set
-        ]
-        published_slices.extend(
-            list(pair) for pair in published_pairs if pair not in fitted_pair_set
-        )
-        payload[spec.composite_slug] = {
-            "ruler_id": ruler_set.ruler_id,
-            "ruler_sha256": ruler_set.ruler_sha256,
-            "data_snapshot_hash": ruler_set.data_snapshot_hash,
-            "fitted_utc": ruler_set.fitted_utc,
-            "colour_scale_id": ruler_set.meta.get("colour_scale_id", ""),
-            "headline_metric_count": len(ruler_set.rulers),
-            "coverage_gate": ruler_set.coverage_gate,
-            "configured_weight": ruler_set.configured_weight,
-            # ``slices`` remains as a compatibility alias for artifact-version 4
-            # readers. Version 5 distinguishes the fit and publication grids;
-            # a healthy frozen publication makes them identical, while deriving
-            # them independently exposes an incomplete written master grid.
-            "slices": fitted_slices,
-            "fitted_slices": fitted_slices,
-            "published_slices": published_slices,
-        }
-    return payload
-
-
 def _shade_release_signature(data_dir: Path) -> str | None:
     """Return the one verified shade identity in the bundle, rejecting mixed releases.
 
@@ -1619,15 +1465,6 @@ def _manifest_payload(data_dir: Path) -> dict:
         "summary_semantics": "bundle_inventory",
         "stats_contract": {
             "climate": ["mean", "median"],
-            "proposal_bundle": [
-                "mean",
-                "score",
-                "abs_score",
-                "chg_score",
-                "imp_score",
-                "available_rule_count",
-                "available_rule_weight_fraction",
-            ],
             "static_snapshot": ["mean"],
             # Dropped from every optimized master and ensemble as across-model spread
             # the dashboard never renders. ``n_models`` left this list in CHG-0673: it
@@ -1639,7 +1476,6 @@ def _manifest_payload(data_dir: Path) -> dict:
             "optional_per_metric": ["n_models"],
         },
         "summaries": _bundle_inventory_summaries(data_dir=data_dir),
-        "frozen_rulers": _frozen_ruler_manifest_payload(data_dir=data_dir),
     }
     shade_signature = _shade_release_signature(data_dir)
     if shade_signature is not None:
@@ -2169,63 +2005,6 @@ def _table_has_required_columns(path: Path, required_columns: set[str]) -> tuple
     return not missing, missing
 
 
-def _frozen_publication_slices(slug: str) -> tuple[tuple[str, str], ...]:
-    """Return the immutable publication grid for one frozen composite slug.
-
-    Non-frozen slugs return an empty tuple. A configured frozen artifact that
-    cannot be loaded is an audit error and therefore propagates to the caller.
-    """
-    from india_resilience_tool.analysis.frozen_rulers import frozen_ruler_dir, load_ruler_set
-    from india_resilience_tool.compute.composite_metrics import FROZEN_NATIONAL_CDF
-    from india_resilience_tool.config.composite_metrics import COMPOSITES_BY_SLUG
-
-    spec = COMPOSITES_BY_SLUG.get(str(slug))
-    if spec is None or getattr(spec, "normalization", "") != FROZEN_NATIONAL_CDF:
-        return ()
-    version = getattr(spec, "frozen_ruler_version", "")
-    ruler_set = load_ruler_set(frozen_ruler_dir(spec.composite_slug, version))
-    return tuple((str(scenario), str(period)) for scenario, period in ruler_set.slices)
-
-
-def _missing_frozen_state_value_rows(
-    path: Path,
-    *,
-    slug: str,
-    states: Iterable[str],
-    slices: Sequence[tuple[str, str]],
-) -> list[str]:
-    """Return missing ``state|scenario|period`` rows for a frozen State table."""
-    required = {"state", "metric", "scenario", "period", "stat"}
-    try:
-        frame = read_table(path)
-    except Exception:
-        return ["<unreadable>"]
-    if not required.issubset(frame.columns):
-        return [f"<missing-column:{column}>" for column in sorted(required - set(frame.columns))]
-
-    selected = frame[
-        frame["metric"].astype("string").str.strip().eq(str(slug))
-        & frame["stat"].astype("string").str.strip().str.lower().eq("mean")
-    ]
-    actual = {
-        (
-            str(row.state).strip(),
-            str(row.scenario).strip().lower(),
-            str(row.period).strip(),
-        )
-        for row in selected[["state", "scenario", "period"]].itertuples(index=False)
-    }
-    expected = {
-        (str(state).strip(), str(scenario).strip().lower(), str(period).strip())
-        for state in states
-        for scenario, period in slices
-    }
-    return [
-        f"{state}|{scenario}|{period}"
-        for state, scenario, period in sorted(expected - actual)
-    ]
-
-
 def _issue(
     *,
     stage: str,
@@ -2289,42 +2068,14 @@ def audit_processed_optimised_parity(
     bundle_root = resolve_optimized_bundle_root(data_dir=data_dir)
     issues: list[dict[str, str | list[str]]] = []
 
-    frozen_slices_by_slug: dict[str, tuple[tuple[str, str], ...]] = {}
-    for slug in sorted({str(task.slug or "").strip() for task in plan.master_tasks} - {""}):
-        try:
-            slices = _frozen_publication_slices(slug)
-        except (FileNotFoundError, ValueError) as exc:
-            issues.append(
-                _issue(
-                    stage="frozen-ruler",
-                    slug=slug,
-                    level="",
-                    target="config/frozen_rulers",
-                    severity="error",
-                    reason=f"frozen_ruler_unavailable: {exc}",
-                )
-            )
-            slices = ()
-        if slices:
-            frozen_slices_by_slug[slug] = slices
-
     for task in plan.master_tasks:
         target = task.target_path
         if target is None:
             continue
         slug = str(task.slug or "").strip()
         required_columns = _required_columns_for_master(str(task.level))
-        required_columns.update(
-            f"{slug}__{scenario}__{period}__mean"
-            for scenario, period in frozen_slices_by_slug.get(slug, ())
-        )
         ok, missing_cols = _table_has_required_columns(target, required_columns)
         if not ok:
-            reason = (
-                "frozen_publication_slice_missing"
-                if slug in frozen_slices_by_slug
-                else ""
-            )
             issues.append(
                 _issue(
                     stage="masters",
@@ -2332,7 +2083,6 @@ def audit_processed_optimised_parity(
                     level=str(task.level or ""),
                     target=target,
                     missing_columns=missing_cols,
-                    reason=reason,
                 )
             )
 
@@ -2398,10 +2148,8 @@ def audit_processed_optimised_parity(
         )
 
 
-    # For legacy metrics the precomputed area-weighted State table remains an
-    # optional accelerator. For a frozen composite it is part of the publication
-    # contract: every State represented by a master task must carry every ruler
-    # slice, or the map and State headline can disagree (CHG-0389).
+    # The precomputed area-weighted State table is an optional accelerator, so a
+    # missing one is a warning.
     _state_values_seen: set[tuple[str, str]] = set()
     for task in plan.master_tasks:
         slug = str(task.slug or "").strip()
@@ -2412,7 +2160,6 @@ def audit_processed_optimised_parity(
             continue
         _state_values_seen.add((slug, level))
         state_values_target = optimized_state_values_path(slug, level=level, data_dir=data_dir)
-        frozen_slices = frozen_slices_by_slug.get(slug, ())
         if not state_values_target.exists():
             issues.append(
                 _issue(
@@ -2420,39 +2167,10 @@ def audit_processed_optimised_parity(
                     slug=slug,
                     level=level,
                     target=state_values_target,
-                    severity="error" if frozen_slices else "warning",
+                    severity="warning",
                     reason="precomputed_state_values_missing",
                 )
             )
-            continue
-        if frozen_slices:
-            expected_states = sorted(
-                {
-                    str(candidate.state).strip()
-                    for candidate in plan.master_tasks
-                    if str(candidate.slug or "").strip() == slug
-                    and str(candidate.level or "").strip().lower() == level
-                    and str(candidate.state or "").strip()
-                }
-            )
-            missing_rows = _missing_frozen_state_value_rows(
-                state_values_target,
-                slug=slug,
-                states=expected_states,
-                slices=frozen_slices,
-            )
-            if missing_rows:
-                issues.append(
-                    _issue(
-                        stage="state-values",
-                        slug=slug,
-                        level=level,
-                        target=state_values_target,
-                        missing_columns=missing_rows,
-                        severity="error",
-                        reason="frozen_publication_slice_missing",
-                    )
-                )
 
     if require_block_yearly_models and "block" in set(_selected_levels(effective_levels)):
         for slug in _selected_slugs(metrics):

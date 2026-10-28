@@ -376,161 +376,6 @@ def _legacy_master_ready(*, slug: str, level: str, scope_name: str, data_dir: Pa
     return (not df.empty) and required.issubset(set(df.columns))
 
 
-def _resolve_composite_metric_slugs() -> list[str]:
-    from india_resilience_tool.config.composite_metrics import get_visible_glance_composite_slugs
-
-    return list(get_visible_glance_composite_slugs())
-
-
-def _resolve_sector_wise_bundle_slugs() -> list[str]:
-    from india_resilience_tool.config.dashboard_bundles import SECTOR_WISE_DASHBOARD_BUNDLES
-
-    return [spec.composite_slug for spec in SECTOR_WISE_DASHBOARD_BUNDLES]
-
-
-def _resolve_composite_runtime_scope(
-    *,
-    levels: Sequence[str],
-    admin_states: Sequence[str],
-    data_dir: Path,
-    overwrite: bool,
-) -> BundleRuntimeScope:
-    from india_resilience_tool.config.dashboard_bundles import get_dashboard_bundle_spec_by_slug
-
-    composite_levels = [level for level in levels if level in {"district", "block"}]
-    selected_metrics = _resolve_composite_metric_slugs() if composite_levels else []
-
-    def _composite_levels_for_slug(slug: str) -> list[str]:
-        # Gate each composite by its own supported_levels so a district-only
-        # composite (e.g. composite_water_risk) never awaits/builds block masters.
-        spec = get_dashboard_bundle_spec_by_slug(slug)
-        supported = set(spec.supported_levels) if spec is not None else {"district", "block"}
-        return [level for level in composite_levels if level in supported]
-
-    pending_metrics: list[str] = []
-    if overwrite:
-        pending_metrics = list(selected_metrics)
-    else:
-        for slug in selected_metrics:
-            for level in _composite_levels_for_slug(slug):
-                if not all(
-                    _legacy_master_ready(
-                        slug=slug,
-                        level=level,
-                        scope_name=state_name,
-                        data_dir=data_dir,
-                    )
-                    for state_name in admin_states
-                ):
-                    pending_metrics.append(slug)
-                    break
-    return BundleRuntimeScope(
-        selected_metrics=selected_metrics,
-        pending_metrics=_dedupe_keep_order(pending_metrics),
-        has_global_issues=False,
-    )
-
-
-def _resolve_proposal_runtime_scope(
-    *,
-    levels: Sequence[str],
-    admin_states: Sequence[str],
-    data_dir: Path,
-    overwrite: bool,
-) -> BundleRuntimeScope:
-    proposal_levels = [level for level in levels if level in {"district", "block"}]
-    selected_metrics = _resolve_sector_wise_bundle_slugs() if proposal_levels else []
-    pending_metrics: list[str] = []
-    if overwrite:
-        pending_metrics = list(selected_metrics)
-    else:
-        for slug in selected_metrics:
-            for level in proposal_levels:
-                if not all(
-                    _legacy_master_ready(
-                        slug=slug,
-                        level=level,
-                        scope_name=state_name,
-                        data_dir=data_dir,
-                    )
-                    for state_name in admin_states
-                ):
-                    pending_metrics.append(slug)
-                    break
-    return BundleRuntimeScope(
-        selected_metrics=selected_metrics,
-        pending_metrics=_dedupe_keep_order(pending_metrics),
-        has_global_issues=False,
-    )
-
-
-def _build_composite_master_steps(
-    args: argparse.Namespace,
-    *,
-    levels: Sequence[str],
-    admin_states: Sequence[str],
-    scope: BundleRuntimeScope,
-    metrics: Optional[Sequence[str]] = None,
-    force_overwrite: bool = False,
-) -> list[PlannedCommand]:
-    """Build composite-master steps for the requested levels.
-
-    By default the metric list is derived from ``scope`` (pending-aware). Callers may
-    pass an explicit ``metrics`` override to force-build a specific set regardless of
-    the scope's pending state (e.g. the JRC plan must rebuild the Riverine Flood
-    composite from its just-built component masters even when the pre-build audit
-    reported nothing pending). ``force_overwrite`` always emits ``--overwrite`` for
-    that set; otherwise it follows ``args.overwrite``.
-    """
-    plan: list[PlannedCommand] = []
-    if metrics is None and not scope.selected_metrics:
-        return plan
-    resolved = (
-        list(metrics)
-        if metrics is not None
-        else (_select_metrics_for_execution(scope) or scope.selected_metrics)
-    )
-    if not resolved:
-        return plan
-    for level in levels:
-        if level not in {"district", "block"}:
-            continue
-        argv = _py_module_cmd("tools.pipeline.build_composite_metrics")
-        argv.extend(["--level", level])
-        _append_repeat_literal(argv, "--state", admin_states)
-        _append_repeat(argv, "--metric", resolved)
-        _append_flag(argv, "--overwrite", force_overwrite or bool(getattr(args, "overwrite", False)))
-        if not bool(getattr(args, "verbose", False)):
-            argv.append("--quiet")
-        plan.append(PlannedCommand(label=f"composite-masters:{level}", argv=argv))
-    return plan
-
-
-def _build_proposal_bundle_steps(
-    args: argparse.Namespace,
-    *,
-    levels: Sequence[str],
-    admin_states: Sequence[str],
-    scope: BundleRuntimeScope,
-) -> list[PlannedCommand]:
-    plan: list[PlannedCommand] = []
-    if not scope.selected_metrics:
-        return plan
-    metrics = _select_metrics_for_execution(scope) or scope.selected_metrics
-    for level in levels:
-        if level not in {"district", "block"}:
-            continue
-        argv = _py_module_cmd("tools.pipeline.build_proposal_bundles")
-        argv.extend(["--level", level])
-        _append_repeat(argv, "--state", admin_states)
-        _append_repeat(argv, "--bundle", metrics)
-        _append_flag(argv, "--overwrite", bool(getattr(args, "overwrite", False)))
-        if not bool(getattr(args, "verbose", False)):
-            argv.append("--quiet")
-        plan.append(PlannedCommand(label=f"proposal-bundles:{level}", argv=argv))
-    return plan
-
-
 def _resolve_climate_runtime_scope(
     args: argparse.Namespace,
     *,
@@ -1392,34 +1237,6 @@ def build_jrc_flood_depth_plan(
         argv.extend(_build_jrc_builder_args(args))
         _append_flag(argv, "--overwrite", bool(args.overwrite))
         plan.append(PlannedCommand(label="jrc-flood-depth-admin-masters", argv=argv))
-        # Build the Riverine Flood composite master(s) from the JRC metric masters built
-        # immediately above, BEFORE the optimized publish + audit. The composite has no
-        # compute stage of its own; without this the optimized build packages and the audit
-        # checks a stale/empty composite_flood_jrc_depth master and the run fails. Emitted
-        # within this build branch independent of include_runtime so the merged
-        # dashboard-package runtime pass also consumes a valid composite master. Forced
-        # overwrite: derived data must always track its just-built component masters.
-        from india_resilience_tool.config.composite_metrics import is_composite_metric
-
-        composite_slugs = [m for m in scope.selected_metrics if is_composite_metric(m)]
-        if composite_slugs:
-            # The JRC subcommand's --state is a single canonical name that may itself
-            # contain commas (the UT "Dadra, Nagar Haveli, Daman & Diu"). Pass it whole;
-            # _append_repeat_literal emits it without the CSV comma-splitting that would
-            # otherwise fracture it into phantom states with no source masters (failing
-            # the parity audit). (… or "").strip() or DEFAULT_ADMIN_STATE reproduces the
-            # old empty->[DEFAULT_ADMIN_STATE] fallback.
-            jrc_state = (getattr(args, "state", None) or "").strip() or DEFAULT_ADMIN_STATE
-            plan.extend(
-                _build_composite_master_steps(
-                    args,
-                    levels=("district", "block"),
-                    admin_states=[jrc_state],
-                    scope=scope,
-                    metrics=composite_slugs,
-                    force_overwrite=True,
-                )
-            )
         # Publish the full JRC metric set (not the pre-build pending subset), so a
         # newly built state is always reflected in the optimized runtime + audit.
         publish_metrics = scope.selected_metrics
@@ -1440,10 +1257,8 @@ def build_water_availability_plan(
 ) -> list[PlannedCommand]:
     """Build the water-availability district prep plan (district-only).
 
-    Mirrors the JRC flood-depth plan: build the source class masters, build the
-    Water Risk composite (targeted to ``composite_water_risk`` only) from those
-    masters, then publish the optimized bundle, precompute state values, and audit.
-    District-only: the composite never awaits or builds block masters.
+    Mirrors the JRC flood-depth plan: build the source class masters, then publish
+    the optimized bundle, precompute state values, and audit. District-only.
     """
     scope = runtime_scope or _resolve_runtime_scope("water-availability", args, levels=("district",))
     if bool(getattr(args, "audit_only", False)):
@@ -1457,24 +1272,6 @@ def build_water_availability_plan(
             argv.extend(["--workbook", str(args.water_workbook)])
         plan.append(PlannedCommand(label="water-availability-district-masters", argv=argv))
 
-        # Build the Water Risk composite master from the just-built source masters,
-        # BEFORE the optimized publish + audit. Targeted to composite_water_risk only
-        # (via is_composite_metric over this bundle's scope), not all visible composites.
-        from india_resilience_tool.config.composite_metrics import is_composite_metric
-
-        composite_slugs = [m for m in scope.selected_metrics if is_composite_metric(m)]
-        if composite_slugs:
-            water_states = _resolve_admin_states(getattr(args, "state", None))
-            plan.extend(
-                _build_composite_master_steps(
-                    args,
-                    levels=("district",),
-                    admin_states=water_states,
-                    scope=scope,
-                    metrics=composite_slugs,
-                    force_overwrite=True,
-                )
-            )
         publish_metrics = scope.selected_metrics
         if include_runtime and not bool(getattr(args, "skip_optimised", False)):
             plan.append(_build_optimised_step(args, publish_metrics, levels=("district",), overwrite=False))
@@ -1630,17 +1427,9 @@ def build_climate_hazards_plan(
     include_runtime: bool = True,
     runtime_scope: Optional[ClimateRuntimeScope] = None,
 ) -> list[PlannedCommand]:
-    from india_resilience_tool.config.paths import get_paths_config
-
     levels = _resolve_levels(str(args.level))
     admin_states = _resolve_admin_states(getattr(args, "state", None))
     scope = runtime_scope or _resolve_climate_runtime_scope(args, levels=levels)
-    composite_scope = _resolve_composite_runtime_scope(
-        levels=levels,
-        admin_states=admin_states,
-        data_dir=get_paths_config().data_dir,
-        overwrite=bool(getattr(args, "overwrite", False)),
-    )
 
     compute_metrics_by_level = {
         level: list(scope.by_level[level].compute_pending_metrics)
@@ -1673,24 +1462,9 @@ def build_climate_hazards_plan(
                     admin_states=admin_states,
                 )
             )
-            plan.extend(
-                _build_composite_master_steps(
-                    args,
-                    levels=levels,
-                    admin_states=admin_states,
-                    scope=composite_scope,
-                )
-            )
 
     if include_runtime:
-        plan.extend(
-            _build_climate_runtime_plan(
-                args,
-                scope=scope,
-                extra_metrics=composite_scope.selected_metrics if composite_scope.selected_metrics else (),
-                extra_runtime_needed=composite_scope.runtime_needed,
-            )
-        )
+        plan.extend(_build_climate_runtime_plan(args, scope=scope))
     return plan
 
 
@@ -1709,8 +1483,6 @@ def build_validation_plan(args: argparse.Namespace) -> list[PlannedCommand]:
 
 
 def build_dashboard_package_plan(args: argparse.Namespace) -> list[PlannedCommand]:
-    from india_resilience_tool.config.paths import get_paths_config
-
     if bool(getattr(args, "include_jrc_flood_depth", False)):
         _validate_jrc_inputs(
             args,
@@ -1721,18 +1493,6 @@ def build_dashboard_package_plan(args: argparse.Namespace) -> list[PlannedComman
     climate_scope = _resolve_climate_runtime_scope(
         args,
         levels=climate_levels,
-    )
-    composite_scope = _resolve_composite_runtime_scope(
-        levels=climate_levels,
-        admin_states=_resolve_admin_states(getattr(args, "state", None)),
-        data_dir=get_paths_config().data_dir,
-        overwrite=bool(getattr(args, "overwrite", False)),
-    )
-    proposal_scope = _resolve_proposal_runtime_scope(
-        levels=climate_levels,
-        admin_states=_resolve_admin_states(getattr(args, "state", None)),
-        data_dir=get_paths_config().data_dir,
-        overwrite=bool(getattr(args, "overwrite", False)),
     )
     aqueduct_scope = _resolve_runtime_scope("aqueduct", args)
     population_scope = _resolve_runtime_scope("population-exposure", args)
@@ -1756,15 +1516,9 @@ def build_dashboard_package_plan(args: argparse.Namespace) -> list[PlannedComman
     )
 
     package_scope = BundleRuntimeScope(
-        selected_metrics=_dedupe_keep_order(
-            _resolve_bundle_metrics("dashboard-package", args)
-            + composite_scope.selected_metrics
-            + proposal_scope.selected_metrics
-        ),
+        selected_metrics=_dedupe_keep_order(_resolve_bundle_metrics("dashboard-package", args)),
         pending_metrics=_dedupe_keep_order(
             climate_scope.pending_metrics
-            + composite_scope.pending_metrics
-            + proposal_scope.pending_metrics
             + aqueduct_scope.pending_metrics
             + population_scope.pending_metrics
             + built_up_scope.pending_metrics
@@ -1776,7 +1530,6 @@ def build_dashboard_package_plan(args: argparse.Namespace) -> list[PlannedComman
         ),
         has_global_issues=(
             climate_scope.has_global_issues
-            or proposal_scope.has_global_issues
             or aqueduct_scope.has_global_issues
             or population_scope.has_global_issues
             or built_up_scope.has_global_issues
@@ -1792,12 +1545,6 @@ def build_dashboard_package_plan(args: argparse.Namespace) -> list[PlannedComman
         return _build_runtime_plan(args, scope=package_scope)
 
     climate_plan = build_climate_hazards_plan(args, include_runtime=False, runtime_scope=climate_scope)
-    proposal_plan = _build_proposal_bundle_steps(
-        args,
-        levels=climate_levels,
-        admin_states=_resolve_admin_states(getattr(args, "state", None)),
-        scope=proposal_scope,
-    )
     aqueduct_plan = build_aqueduct_plan(args, include_blocks_geojson=False, include_runtime=False, runtime_scope=aqueduct_scope)
     population_plan = build_population_plan(args, include_blocks_geojson=False, include_runtime=False, runtime_scope=population_scope)
     built_up_plan = build_built_up_area_plan(args, include_blocks_geojson=False, include_runtime=False, runtime_scope=built_up_scope)
@@ -1845,7 +1592,6 @@ def build_dashboard_package_plan(args: argparse.Namespace) -> list[PlannedComman
     if aqueduct_plan or population_plan or built_up_plan or lulc_plan or rural_facilities_plan or jrc_plan:
         plan.extend(build_blocks_geojson_plan(args))
     plan.extend(climate_plan)
-    plan.extend(proposal_plan)
     plan.extend(aqueduct_plan)
     plan.extend(population_plan)
     plan.extend(built_up_plan)
@@ -2209,7 +1955,7 @@ def _add_water_flags(parser: argparse.ArgumentParser, *, bundle: bool = False) -
             "--state",
             action="append",
             default=None,
-            help="Admin state(s) whose Water Risk composite to build (default: Telangana).",
+            help="Admin state(s) whose water-availability masters to build (default: Telangana).",
         )
 
 

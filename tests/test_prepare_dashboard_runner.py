@@ -141,21 +141,13 @@ def test_climate_hazards_bundle_expands_admin_levels_and_adds_runtime_steps() ->
         "climate-compute:block:Karnataka",
         "climate-masters:district",
         "climate-masters:block",
-        "composite-masters:district",
-        "composite-masters:block",
         "processed-optimised-build:district+block",
         "processed-optimised-audit",
     ]
     assert any("--state" in step.argv for step in plan[:4])
     assert "--skip-existing" in plan[0].argv
     assert "--skip-existing" in plan[4].argv
-    assert plan[6].argv[-1] == "--quiet"
-    assert plan[7].argv[-1] == "--quiet"
-    assert plan[8].argv.count("--level") == 2
-    # Backward-compat guard: the climate composite step passes neither the metrics
-    # override nor force_overwrite, so no "--overwrite" must leak in (overwrite=False here).
-    assert "--overwrite" not in plan[6].argv
-    assert "--overwrite" not in plan[7].argv
+    assert plan[6].argv.count("--level") == 2
 
 
 def test_climate_hazards_audit_only_only_runs_audit() -> None:
@@ -213,34 +205,6 @@ def test_climate_hazards_skip_optimised_removes_only_build_stage() -> None:
     plan = build_climate_hazards_plan(args, runtime_scope=scope)
     assert [step.label for step in plan][-1] == "processed-optimised-audit"
     assert "processed-optimised-build" not in [step.label for step in plan]
-
-
-def test_climate_hazards_skip_masters_skips_composite_stage() -> None:
-    args = argparse.Namespace(
-        level="admin",
-        state=["Telangana"],
-        metrics=["tas_annual_mean"],
-        models=None,
-        scenarios=None,
-        workers=None,
-        verbose=False,
-        spi_legacy=False,
-        spi_distribution=None,
-        skip_compute=False,
-        skip_masters=True,
-        overwrite=False,
-        audit_only=False,
-        skip_optimised=True,
-        skip_audit=False,
-    )
-    scope = _climate_scope(
-        levels=["district", "block"],
-        pending_by_level={"district": ["tas_annual_mean"], "block": ["tas_annual_mean"]},
-    )
-
-    plan = build_climate_hazards_plan(args, runtime_scope=scope)
-
-    assert not any(step.label.startswith("composite-masters:") for step in plan)
 
 
 def test_climate_hazards_overwrite_passes_flag_to_compute() -> None:
@@ -327,9 +291,9 @@ def test_climate_hazards_overwrite_uses_single_optimised_rebuild_for_full_select
     assert "--overwrite" in plan[0].argv
     assert "--prune-scope" not in plan[0].argv
     assert "--full-rebuild" not in plan[0].argv
-    assert plan[0].argv.count("--metric") == 9
-    assert "composite_heat_risk" in plan[0].argv
-    assert "composite_water_risk" in plan[0].argv
+    # Only the selected climate metrics are published; no composite slugs are appended.
+    assert plan[0].argv.count("--metric") == 2
+    assert not any(token.startswith("composite_") for token in plan[0].argv)
     assert "metric_a" in plan[0].argv
     assert "metric_b" in plan[0].argv
 
@@ -383,14 +347,6 @@ def test_dashboard_package_combines_bundle_stages_and_single_runtime_refresh(mon
         ),
     )
     monkeypatch.setattr(
-        "tools.runs.prepare_dashboard._resolve_composite_runtime_scope",
-        lambda **_kwargs: BundleRuntimeScope(selected_metrics=[], pending_metrics=[], has_global_issues=False),
-    )
-    monkeypatch.setattr(
-        "tools.runs.prepare_dashboard._resolve_proposal_runtime_scope",
-        lambda **_kwargs: BundleRuntimeScope(selected_metrics=[], pending_metrics=[], has_global_issues=False),
-    )
-    monkeypatch.setattr(
         "tools.runs.prepare_dashboard._resolve_runtime_scope",
         lambda bundle, *_args, **_kwargs: scope_map[bundle],
     )
@@ -438,14 +394,6 @@ def test_dashboard_package_audit_only_allows_missing_jrc_inputs(monkeypatch) -> 
     monkeypatch.setattr(
         "tools.runs.prepare_dashboard._resolve_climate_runtime_scope",
         lambda *_args, **_kwargs: _climate_scope(levels=["district"], pending_by_level={"district": ["tas_annual_mean"]}),
-    )
-    monkeypatch.setattr(
-        "tools.runs.prepare_dashboard._resolve_composite_runtime_scope",
-        lambda **_kwargs: BundleRuntimeScope(selected_metrics=["composite_heat_risk"], pending_metrics=["composite_heat_risk"], has_global_issues=False),
-    )
-    monkeypatch.setattr(
-        "tools.runs.prepare_dashboard._resolve_proposal_runtime_scope",
-        lambda **_kwargs: BundleRuntimeScope(selected_metrics=["composite_health_risk"], pending_metrics=["composite_health_risk"], has_global_issues=False),
     )
     scope_map = {
         "aqueduct": BundleRuntimeScope(selected_metrics=[], pending_metrics=[], has_global_issues=False),
@@ -506,22 +454,6 @@ def test_dashboard_package_with_jrc_merges_scope_and_keeps_single_runtime_refres
         ),
     )
     monkeypatch.setattr(
-        "tools.runs.prepare_dashboard._resolve_composite_runtime_scope",
-        lambda **_kwargs: BundleRuntimeScope(
-            selected_metrics=["composite_heat_risk", "composite_heat_stress"],
-            pending_metrics=["composite_heat_risk", "composite_heat_stress"],
-            has_global_issues=False,
-        ),
-    )
-    monkeypatch.setattr(
-        "tools.runs.prepare_dashboard._resolve_proposal_runtime_scope",
-        lambda **_kwargs: BundleRuntimeScope(
-            selected_metrics=["composite_health_risk", "composite_industrial_risk"],
-            pending_metrics=["composite_health_risk", "composite_industrial_risk"],
-            has_global_issues=False,
-        ),
-    )
-    monkeypatch.setattr(
         "tools.runs.prepare_dashboard._resolve_runtime_scope",
         lambda bundle, *_args, **_kwargs: scope_map[bundle],
     )
@@ -543,10 +475,7 @@ def test_dashboard_package_with_jrc_merges_scope_and_keeps_single_runtime_refres
     plan = build_dashboard_package_plan(args)
     labels = [step.label for step in plan]
     assert labels.count("blocks-geojson") == 1
-    assert "proposal-bundles:district" in labels
-    assert "proposal-bundles:block" in labels
-    assert labels.index("proposal-bundles:district") > labels.index("composite-masters:block")
-    assert labels.index("proposal-bundles:district") < labels.index("aqueduct-admin-crosswalk")
+    assert not any(label.startswith(("composite-masters:", "proposal-bundles:")) for label in labels)
     assert "jrc-flood-depth-admin-masters" in labels
     assert labels.count("processed-optimised-build") == 1
     assert labels.count("processed-optimised-audit") == 1
@@ -648,11 +577,7 @@ def test_jrc_bundle_builds_expected_steps_and_never_forwards_builder_dry_run(
     assert "--overwrite" not in plan[2].argv
 
 
-def test_jrc_bundle_builds_composite_master_before_optimised_audit() -> None:
-    # Regression guard: the JRC plan must build the Riverine Flood composite master
-    # from the freshly built JRC metric masters BEFORE the optimized publish + audit.
-    # Without this the optimized build packages and the audit checks a stale/empty
-    # composite_flood_jrc_depth master and the run fails.
+def test_jrc_bundle_builds_masters_before_optimised_audit_without_composite_steps() -> None:
     args = argparse.Namespace(
         overwrite=True,
         audit_only=False,
@@ -669,12 +594,7 @@ def test_jrc_bundle_builds_composite_master_before_optimised_audit() -> None:
         dry_run=True,
         plan_only=False,
     )
-    selected = [
-        "composite_flood_jrc_depth",
-        "jrc_flood_depth_index_rp100",
-        "jrc_flood_extent_rp100",
-        "jrc_flood_depth_rp100",
-    ]
+    selected = ["jrc_flood_extent_rp100", "jrc_flood_depth_rp100"]
     scope = BundleRuntimeScope(
         selected_metrics=selected,
         pending_metrics=selected,
@@ -682,36 +602,18 @@ def test_jrc_bundle_builds_composite_master_before_optimised_audit() -> None:
     )
     plan = build_jrc_flood_depth_plan(args, runtime_scope=scope)
     labels = [step.label for step in plan]
-    # Order is the contract being protected (positional, not presence-based).
     assert (
         labels.index("jrc-flood-depth-admin-masters")
-        < labels.index("composite-masters:district")
-        < labels.index("composite-masters:block")
         < labels.index("processed-optimised-build")
         < labels.index("processed-optimised-audit")
     )
-    composite_district = plan[labels.index("composite-masters:district")]
-    assert "--metric" in composite_district.argv
-    assert "composite_flood_jrc_depth" in composite_district.argv
-    # force_overwrite=True: derived composite always rebuilt from just-built masters.
-    assert "--overwrite" in composite_district.argv
-    # Regression guard: a string --state must pass through whole, never char-split
-    # (--state Telangana, not --state T --state e ...).
-    state_idx = [i for i, tok in enumerate(composite_district.argv) if tok == "--state"]
-    assert len(state_idx) == 1
-    assert composite_district.argv[state_idx[0] + 1] == "Telangana"
-    # Raw JRC metric slugs must never be passed to build_composite_metrics.
-    for raw in ("jrc_flood_depth_index_rp100", "jrc_flood_extent_rp100", "jrc_flood_depth_rp100"):
-        assert raw not in composite_district.argv
+    assert not any(label.startswith("composite-masters:") for label in labels)
 
 
-def test_jrc_bundle_composite_keeps_comma_named_ut_whole() -> None:
+def test_jrc_bundle_keeps_comma_named_ut_whole() -> None:
     # Regression guard (CHG-0115): the UT "Dadra, Nagar Haveli, Daman & Diu" is the
-    # only Indian state/UT whose canonical name contains commas. The JRC composite
-    # step must pass it WHOLE to build_composite_metrics; the prior _append_repeat /
-    # _resolve_admin_states CSV split fractured it into three phantom states ("Dadra",
-    # "Nagar Haveli", "Daman & Diu") with no source masters, yielding empty composite
-    # parquets that failed the parity audit. Red/green: 3 --state tokens before, 1 after.
+    # only Indian state/UT whose canonical name contains commas. The JRC admin-masters
+    # builder must receive it WHOLE, never CSV-split into phantom states.
     ut = "Dadra, Nagar Haveli, Daman & Diu"
     args = argparse.Namespace(
         overwrite=True,
@@ -728,12 +630,7 @@ def test_jrc_bundle_composite_keeps_comma_named_ut_whole() -> None:
         dry_run=True,
         plan_only=False,
     )
-    selected = [
-        "composite_flood_jrc_depth",
-        "jrc_flood_depth_index_rp100",
-        "jrc_flood_extent_rp100",
-        "jrc_flood_depth_rp100",
-    ]
+    selected = ["jrc_flood_extent_rp100", "jrc_flood_depth_rp100"]
     scope = BundleRuntimeScope(
         selected_metrics=selected,
         pending_metrics=selected,
@@ -742,32 +639,18 @@ def test_jrc_bundle_composite_keeps_comma_named_ut_whole() -> None:
     plan = build_jrc_flood_depth_plan(args, runtime_scope=scope)
     labels = [step.label for step in plan]
 
-    # Both composite steps must carry exactly one --state token, the whole UT name.
-    for label in ("composite-masters:district", "composite-masters:block"):
-        argv = plan[labels.index(label)].argv
-        state_idx = [i for i, tok in enumerate(argv) if tok == "--state"]
-        assert len(state_idx) == 1, f"{label} fractured --state: {argv}"
-        assert argv[state_idx[0] + 1] == ut
-
-    # Writer/reader name parity pin: the admin-masters builder that writes the source
-    # masters must key off the SAME whole name the composite reader will look up.
     builder = plan[labels.index("jrc-flood-depth-admin-masters")].argv
     builder_state_idx = [i for i, tok in enumerate(builder) if tok == "--state"]
     assert len(builder_state_idx) == 1
     assert builder[builder_state_idx[0] + 1] == ut
 
 
-def test_jrc_bundle_metric_resolution_includes_derived_index_slug() -> None:
+def test_jrc_bundle_metric_resolution_lists_published_jrc_metrics() -> None:
     args = argparse.Namespace(include_jrc_flood_depth=False, level="admin", metric_slug=None)
 
     metrics = _resolve_bundle_metrics("jrc-flood-depth", args)
 
-    assert metrics == [
-        "composite_flood_jrc_depth",
-        "jrc_flood_depth_index_rp100",
-        "jrc_flood_extent_rp100",
-        "jrc_flood_depth_rp100",
-    ]
+    assert metrics == ["jrc_flood_extent_rp100", "jrc_flood_depth_rp100"]
 
 
 def test_rural_facilities_bundle_metric_resolution_and_plan() -> None:
@@ -1503,14 +1386,6 @@ def test_dashboard_package_maps_jrc_state_and_overlay_dir(monkeypatch) -> None:
         lambda *_a, **_k: _climate_scope(levels=["district"], pending_by_level={"district": []}),
     )
     monkeypatch.setattr(
-        "tools.runs.prepare_dashboard._resolve_composite_runtime_scope",
-        lambda **_k: BundleRuntimeScope(selected_metrics=[], pending_metrics=[], has_global_issues=False),
-    )
-    monkeypatch.setattr(
-        "tools.runs.prepare_dashboard._resolve_proposal_runtime_scope",
-        lambda **_k: BundleRuntimeScope(selected_metrics=[], pending_metrics=[], has_global_issues=False),
-    )
-    monkeypatch.setattr(
         "tools.runs.prepare_dashboard._resolve_runtime_scope",
         lambda bundle, *_a, **_k: scope_map[bundle],
     )
@@ -1554,13 +1429,11 @@ def test_water_availability_plan_builds_expected_district_only_steps() -> None:
     )
     scope = BundleRuntimeScope(
         selected_metrics=[
-            "composite_water_risk",
             "water_scarcity_percapita",
             "water_scarcity_percapita_2050",
             "water_scarcity_deterioration_2050",
         ],
         pending_metrics=[
-            "composite_water_risk",
             "water_scarcity_percapita",
             "water_scarcity_percapita_2050",
             "water_scarcity_deterioration_2050",
@@ -1571,15 +1444,7 @@ def test_water_availability_plan_builds_expected_district_only_steps() -> None:
     labels = [step.label for step in plan]
     assert labels == [
         "water-availability-district-masters",
-        "composite-masters:district",
         "processed-optimised-build",
         "processed-optimised-state-values",
         "processed-optimised-audit",
     ]
-    # The composite step is targeted to composite_water_risk only, district level.
-    composite_step = plan[labels.index("composite-masters:district")]
-    assert "--metric" in composite_step.argv
-    assert "composite_water_risk" in composite_step.argv
-    assert "--level" in composite_step.argv
-    assert "district" in composite_step.argv
-    assert "block" not in composite_step.argv

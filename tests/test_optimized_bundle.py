@@ -29,8 +29,6 @@ from tools.optimized.build_processed_optimised import (
     _copy_context_artifacts,
     _execute_parallel_chunks,
     _load_legacy_admin_yearly_models,
-    _missing_frozen_state_value_rows,
-    _select_master_columns,
     _yearly_chunk_size,
     _yearly_executor_kind,
     audit_processed_optimised_parity,
@@ -115,91 +113,8 @@ def _read_manifest(bundle_root: Path) -> dict:
     return json.loads((bundle_root / "bundle_manifest.json").read_text(encoding="utf-8"))
 
 
-def test_manifest_artifact_version_marks_seven_slice_heat_risk_publication() -> None:
-    assert MANIFEST_ARTIFACT_VERSION == 5
-
-
-def test_frozen_state_value_audit_detects_a_missing_historical_row(tmp_path: Path) -> None:
-    target = tmp_path / "all_states.parquet"
-    pd.DataFrame(
-        [
-            {
-                "state": "Telangana",
-                "metric": "composite_heat_risk",
-                "scenario": "ssp245",
-                "period": "2020-2040",
-                "stat": "mean",
-                "value": 50.0,
-                "n_units": 33,
-            }
-        ]
-    ).to_parquet(target, index=False)
-
-    missing = _missing_frozen_state_value_rows(
-        target,
-        slug="composite_heat_risk",
-        states=["Telangana"],
-        slices=(("historical", "1990-2010"), ("ssp245", "2020-2040")),
-    )
-
-    assert missing == ["Telangana|historical|1990-2010"]
-
-
-def test_frozen_state_value_audit_accepts_36_states_times_seven_slices(tmp_path: Path) -> None:
-    states = [f"State {index:02d}" for index in range(36)]
-    slices = (
-        ("historical", "1990-2010"),
-        ("ssp245", "2020-2040"),
-        ("ssp245", "2040-2060"),
-        ("ssp245", "2060-2080"),
-        ("ssp585", "2020-2040"),
-        ("ssp585", "2040-2060"),
-        ("ssp585", "2060-2080"),
-    )
-    rows = [
-        {
-            "state": state,
-            "metric": "composite_heat_risk",
-            "scenario": scenario,
-            "period": period,
-            "stat": "mean",
-            "value": 50.0,
-            "n_units": 1,
-        }
-        for state in states
-        for scenario, period in slices
-    ]
-    assert len(rows) == 252
-    target = tmp_path / "all_states.parquet"
-    pd.DataFrame(rows).to_parquet(target, index=False)
-
-    assert _missing_frozen_state_value_rows(
-        target,
-        slug="composite_heat_risk",
-        states=states,
-        slices=slices,
-    ) == []
-
-
-def test_optimized_historical_composite_score_remains_float64() -> None:
-    source = pd.DataFrame(
-        {
-            "state": ["Telangana"],
-            "district": ["A"],
-            "composite_heat_risk__historical__1990-2010__mean": pd.Series(
-                [12.3456789012345], dtype="float64"
-            ),
-        }
-    )
-
-    observed = _select_master_columns(
-        source,
-        slug="composite_heat_risk",
-        level="district",
-        supported_stats=("mean",),
-    )
-
-    assert str(observed["composite_heat_risk__historical__1990-2010__mean"].dtype) == "float64"
+def test_manifest_artifact_version_marks_composite_removal() -> None:
+    assert MANIFEST_ARTIFACT_VERSION == 6
 
 
 def test_list_available_states_from_optimized_metric_root(tmp_path: Path) -> None:
@@ -646,89 +561,6 @@ def test_build_processed_optimised_writes_admin_yearly_outputs(
 
     assert district_df["district_key"].tolist() == ["telangana|hanumakonda"]
     assert district_df["mean"].tolist() == [1.5]
-
-
-def test_build_processed_optimised_writes_proposal_bundle_admin_masters(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.setenv("IRT_DATA_DIR", str(tmp_path))
-
-    slug = "composite_health_risk"
-    legacy_root = tmp_path / "processed" / slug / "Telangana"
-    legacy_root.mkdir(parents=True)
-    (legacy_root / "master_metrics_by_district.csv").write_text(
-        "state,district,district_key,"
-        "composite_health_risk__ssp585__2040-2060__mean,"
-        "composite_health_risk__ssp585__2040-2060__available_rule_count,"
-        "composite_health_risk__ssp585__2040-2060__available_rule_weight_fraction,"
-        "txx_ge_45__ssp585__2040-2060__score,"
-        "txx_ge_45__ssp585__2040-2060__abs_score,"
-        "txx_ge_45__ssp585__2040-2060__chg_score,"
-        "txx_ge_45__ssp585__2040-2060__imp_score,"
-        "wsdi_ge_5__ssp585__2040-2060__score,"
-        "debug_internal_counter\n"
-        "Telangana,Hanumakonda,telangana|hanumakonda,75.0,2,0.4,100.0,90.0,80.0,70.0,50.0,99\n",
-        encoding="utf-8",
-    )
-    (legacy_root / "master_metrics_by_block.csv").write_text(
-        "state,district,block,block_key,"
-        "composite_health_risk__ssp585__2040-2060__mean,"
-        "composite_health_risk__ssp585__2040-2060__available_rule_count,"
-        "composite_health_risk__ssp585__2040-2060__available_rule_weight_fraction,"
-        "txx_ge_45__ssp585__2040-2060__score,"
-        "txx_ge_45__ssp585__2040-2060__abs_score,"
-        "txx_ge_45__ssp585__2040-2060__chg_score,"
-        "txx_ge_45__ssp585__2040-2060__imp_score,"
-        "wsdi_ge_5__ssp585__2040-2060__score,"
-        "debug_internal_counter\n"
-        "Telangana,Hanumakonda,Atmakur,telangana|hanumakonda|atmakur,80.0,2,0.4,75.0,70.0,60.0,55.0,25.0,101\n",
-        encoding="utf-8",
-    )
-
-    summaries = build_processed_optimised_bundle(
-        data_dir=tmp_path,
-        metrics=[slug],
-        levels=["district", "block"],
-        overwrite=False,
-        include_geometry=False,
-        include_context=False,
-        show_progress=False,
-        run_audit=False,
-    )
-
-    assert summaries and summaries[0].wrote_masters is True
-    district_master = (
-        tmp_path / "processed_optimised" / "metrics" / slug / "masters" / "admin" / "district" / "state=Telangana.parquet"
-    )
-    block_master = (
-        tmp_path / "processed_optimised" / "metrics" / slug / "masters" / "admin" / "block" / "state=Telangana.parquet"
-    )
-
-    assert district_master.exists()
-    assert block_master.exists()
-
-    district_df = pd.read_parquet(district_master)
-    block_df = pd.read_parquet(block_master)
-
-    for df in (district_df, block_df):
-        assert "composite_health_risk__ssp585__2040-2060__mean" in df.columns
-        assert "composite_health_risk__ssp585__2040-2060__available_rule_count" in df.columns
-        assert "composite_health_risk__ssp585__2040-2060__available_rule_weight_fraction" in df.columns
-        assert "txx_ge_45__ssp585__2040-2060__score" in df.columns
-        assert "txx_ge_45__ssp585__2040-2060__abs_score" in df.columns
-        assert "txx_ge_45__ssp585__2040-2060__chg_score" in df.columns
-        assert "txx_ge_45__ssp585__2040-2060__imp_score" in df.columns
-        assert "wsdi_ge_5__ssp585__2040-2060__score" in df.columns
-        assert "debug_internal_counter" not in df.columns
-
-    manifest = _read_manifest(tmp_path / "processed_optimised")
-    assert manifest["stats_contract"]["proposal_bundle"] == [
-        "mean",
-        "score",
-        "abs_score",
-        "chg_score",
-        "imp_score",
-        "available_rule_count",
-        "available_rule_weight_fraction",
-    ]
 
 
 def test_build_processed_optimised_parallel_matches_serial_outputs(
