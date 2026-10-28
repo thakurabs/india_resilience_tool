@@ -3035,6 +3035,17 @@ DASHBOARD_EXCLUDED_METRICS: frozenset[str] = frozenset({
     "swbgt_empirical_days_ge_28",
     "swbgt_empirical_days_ge_30",
     "swbgt_empirical_days_ge_32",
+    # CHG-0759: retired from the dashboard and deleted from processed_optimised.
+    # Registry entries stay so the groundwater and JRC builder tools keep working;
+    # exclusion also keeps routine optimized builds from republishing them.
+    "gw_stage_extraction_pct",
+    "gw_future_availability_ham",
+    "gw_extractable_resource_ham",
+    "gw_total_extraction_ham",
+    "jrc_flood_depth_rp10",
+    "jrc_flood_depth_rp50",
+    "jrc_flood_depth_rp500",
+    "jrc_flood_depth_index_rp100",
 })
 
 DOMAINS: dict[str, list[str]] = {
@@ -3205,7 +3216,6 @@ DOMAINS: dict[str, list[str]] = {
     ],
     "Riverine Flood": [
         "composite_flood_jrc_depth",
-        "jrc_flood_depth_index_rp100",
         "jrc_flood_extent_rp100",
         "jrc_flood_depth_rp100",
     ],

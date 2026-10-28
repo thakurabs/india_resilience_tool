@@ -90,47 +90,50 @@ def test_population_metrics_are_exposed_as_static_admin_layers() -> None:
         assert cfg["pillars"] == []
 
 
-def test_groundwater_metrics_are_exposed_as_static_district_layers() -> None:
-    """Groundwater metrics should appear as fixed-snapshot district layers."""
+def test_retired_groundwater_metrics_stay_registered_but_off_the_dashboard() -> None:
+    """CHG-0759: groundwater layers are retired from the dashboard.
+
+    They stay in the registry and the Groundwater domain so the groundwater
+    builder still resolves them, but are excluded from VARIABLES so neither the
+    UI nor routine optimized builds offer or republish them.
+    """
+    from india_resilience_tool.config.metrics_registry import (
+        DASHBOARD_EXCLUDED_METRICS,
+        METRICS_BY_SLUG,
+        get_metrics_for_domain,
+    )
     from india_resilience_tool.config.variables import VARIABLES
 
-    for slug, label, units, worse_high in [
-        ("gw_stage_extraction_pct", "Stage of Ground Water Extraction", "%", True),
-        (
-            "gw_future_availability_ham",
-            "Net Annual Ground Water Availability for Future Use",
-            "ham",
-            False,
-        ),
-        ("gw_extractable_resource_ham", "Annual Extractable Ground Water Resource", "ham", False),
-        ("gw_total_extraction_ham", "Ground Water Extraction for All Uses", "ha.m", True),
-    ]:
-        cfg = VARIABLES[slug]
-        assert cfg["label"] == label
-        assert cfg["source_type"] == "external"
-        assert cfg["selection_mode"] == "static_snapshot"
-        assert cfg["fixed_scenario"] == "snapshot"
-        assert cfg["fixed_period"] == "2024-2025"
-        assert cfg["supported_scenarios"] == ["snapshot"]
-        assert cfg["supported_levels"] == ["district"]
-        assert cfg["supported_spatial_families"] == ["admin"]
-        assert cfg["supported_statistics"] == ["mean"]
-        assert cfg["supports_baseline_comparison"] is False
-        assert cfg["supports_scenario_comparison"] is False
-        assert cfg["units"] == units
-        assert cfg["rank_higher_is_worse"] is worse_high
-        assert "Groundwater Status & Availability" in cfg["domains"]
-        # CHG-0273: Groundwater is unhomed from UI pillars (kept in DOMAINS for
-        # the pipeline), so the metric no longer resolves to any pillar.
-        assert cfg["pillars"] == []
+    slugs = [
+        "gw_stage_extraction_pct",
+        "gw_future_availability_ham",
+        "gw_extractable_resource_ham",
+        "gw_total_extraction_ham",
+    ]
+    for slug in slugs:
+        assert slug in METRICS_BY_SLUG
+        assert slug in DASHBOARD_EXCLUDED_METRICS
+        assert slug not in VARIABLES
+    assert get_metrics_for_domain("Groundwater Status & Availability") == slugs
 
 
 def test_jrc_metrics_are_exposed_as_static_admin_layers() -> None:
     """JRC metrics should appear as static admin layers without hard-coded state gating."""
     from india_resilience_tool.config.variables import VARIABLES
 
+    from india_resilience_tool.config.metrics_registry import DASHBOARD_EXCLUDED_METRICS
+
+    # CHG-0759: the severity index and the RP-10/50/500 depths are retired.
+    for slug in (
+        "jrc_flood_depth_index_rp100",
+        "jrc_flood_depth_rp10",
+        "jrc_flood_depth_rp50",
+        "jrc_flood_depth_rp500",
+    ):
+        assert slug in DASHBOARD_EXCLUDED_METRICS
+        assert slug not in VARIABLES
+
     for slug, label in [
-        ("jrc_flood_depth_index_rp100", "Flood Severity Index (RP-100)"),
         ("jrc_flood_extent_rp100", "RP-100 Flood Extent"),
         ("jrc_flood_depth_rp100", "RP-100 Flood Depth"),
     ]:
@@ -152,9 +155,6 @@ def test_jrc_metrics_are_exposed_as_static_admin_layers() -> None:
             assert cfg["units"] == "fraction"
             assert cfg["display_units"] == "%"
             assert cfg["display_scale"] == 100.0
-        elif slug == "jrc_flood_depth_index_rp100":
-            assert cfg["units"] == "severity class (1-5)"
-            assert cfg.get("class_labels") is not None
         else:
             assert cfg["units"] == "m"
         assert "Riverine Flood" in cfg["domains"]

@@ -698,14 +698,12 @@ def test_jrc_flood_depth_domain_is_admin_only_and_telangana_restricted() -> None
         spatial_family="admin",
         level="block",
     )
+    # CHG-0759: the severity index was retired; only RP-100 extent and depth remain.
     assert district_metrics == [
-        "jrc_flood_depth_index_rp100",
         "jrc_flood_extent_rp100",
         "jrc_flood_depth_rp100",
     ]
     assert block_metrics == district_metrics
-    # The first selectable metric is the physical severity index.
-    assert district_metrics[0] == "jrc_flood_depth_index_rp100"
     assert get_metrics_for_bundle(
         "Riverine Flood",
         spatial_family="hydro",

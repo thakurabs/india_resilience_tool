@@ -881,13 +881,16 @@ def test_dashboard_package_can_include_rural_facilities() -> None:
     assert "lulc_agri_area_km2" in metrics
 
 
-def test_dashboard_package_jrc_scope_resolution_includes_derived_index_slug() -> None:
+def test_dashboard_package_jrc_scope_resolution_excludes_retired_index_slug() -> None:
+    # CHG-0759: the severity index is retired from the dashboard, so the package
+    # must not republish it into processed_optimised.
     args = argparse.Namespace(include_jrc_flood_depth=True, level="admin", metric_slug=None)
 
     metrics = _resolve_bundle_metrics("dashboard-package", args)
 
-    assert "jrc_flood_depth_index_rp100" in metrics
+    assert "jrc_flood_depth_index_rp100" not in metrics
     assert "jrc_flood_extent_rp100" in metrics
+    assert "jrc_flood_depth_rp100" in metrics
 
 
 def test_jrc_bundle_requires_source_flags_for_plan_only() -> None:
