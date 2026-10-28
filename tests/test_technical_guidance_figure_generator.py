@@ -224,3 +224,25 @@ def test_generator_cli_exports_png_only_when_requested(monkeypatch, tmp_path: Pa
     generator.main(["--png"])
 
     assert exports == [tmp_path / "tiny.svg"]
+
+
+def test_temporal_coverage_uses_complete_years_and_shared_endpoint_cells() -> None:
+    """Reporting bars span 21 years and share exactly one year with neighbours."""
+    root = ET.fromstring(_load_generator().figure_05())
+    bars = [node for node in root.iter() if "data-start-year" in node.attrib]
+    reporting = [node for node in bars if int(node.attrib["data-end-year"]) - int(node.attrib["data-start-year"]) == 20]
+    assert len(reporting) == 4
+    year_width = float(reporting[0].attrib["width"]) / 21
+    for node in bars:
+        start = int(node.attrib["data-start-year"])
+        end = int(node.attrib["data-end-year"])
+        assert float(node.attrib["width"]) == pytest.approx((end - start + 1) * year_width)
+    historical = next(node for node in bars if node.attrib["data-start-year"] == "1950")
+    scenarios = [node for node in bars if node.attrib["data-start-year"] == "2015"]
+    assert len(scenarios) == 2
+    for node in scenarios:
+        assert float(node.attrib["x"]) == pytest.approx(float(historical.attrib["x"]) + float(historical.attrib["width"]))
+    future = sorted((node for node in reporting if node.attrib["data-start-year"] != "1990"), key=lambda node: int(node.attrib["data-start-year"]))
+    for earlier, later in zip(future, future[1:]):
+        overlap = float(earlier.attrib["x"]) + float(earlier.attrib["width"]) - float(later.attrib["x"])
+        assert overlap == pytest.approx(year_width)

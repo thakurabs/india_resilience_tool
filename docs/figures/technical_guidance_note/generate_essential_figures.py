@@ -689,67 +689,63 @@ def cdf_points(x: float, y: float, w: float, h: float, shift: float) -> list[tup
 
 
 def figure_05() -> str:
-    """Separate dated climate windows from an undated static flood-hazard input."""
-    body: list[str] = []
-    x0, x1 = 245, 1140
-    start, end = 1950, 2100
+    """Show complete-year coverage, alternative SSPs and shared reporting years."""
+    body = [text(600, 110, "IRT summarises a historical baseline and three future periods.", "label", "middle")]
+    x0, x1 = 260, 1140
 
     def xpos(year: int) -> float:
-        return x0 + (year - start) / (end - start) * (x1 - x0)
+        """Locate the beginning of a year; 2101 closes the complete year 2100."""
+        return x0 + (year - 1950) / 151 * (x1 - x0)
 
-    axis_y = 550
-    for year in [1950, 1990, 2020, 2040, 2060, 2080, 2100]:
-        xx = xpos(year)
-        body.append(line(xx, 132, xx, axis_y, COLORS["grid"], 0.7))
+    def period_bar(start: int, end: int, y: int, fill: str, stroke: str, label: str, cells: bool = False) -> None:
+        """Draw an inclusive interval, optionally exposing each complete year."""
+        body.append(rect(xpos(start), y, xpos(end + 1) - xpos(start), 38, fill, stroke, radius=0))
+        body[-1] = body[-1].replace('/>', f' data-start-year="{start}" data-end-year="{end}"/>')
+        if cells:
+            for year in range(start + 1, end + 1):
+                body.append(line(xpos(year), y, xpos(year), y + 38, stroke, 0.35))
+        body.append(text((xpos(start) + xpos(end + 1)) / 2, y + 25, label, "label", "middle"))
+
+    split = xpos(2015)
+    body.append(text(55, 205, "Climate data", "label"))
+    period_bar(1950, 2014, 180, COLORS["light_blue"], COLORS["source"], "Historical: 1950–2014")
+    body.append(line(split, 169, split, 229, COLORS["source"], 2))
+    for y, scenario in [(150, "SSP2-4.5"), (210, "SSP5-8.5")]:
+        period_bar(2015, 2100, y, COLORS["light_teal"], COLORS["process"], f"{scenario}: 2015–2100")
+
+    axis_y = 285
     body.append(line(x0, axis_y, x1, axis_y, COLORS["muted"], 1.4))
     for year in [1950, 1990, 2020, 2040, 2060, 2080, 2100]:
-        xx = xpos(year)
-        body.append(line(xx, axis_y - 10, xx, axis_y + 10, COLORS["muted"], 1.0))
-        body.append(text(xx, axis_y + 30, str(year), "tiny", "middle"))
-    for year in [2010, 2014, 2015]:
-        xx = xpos(year)
-        body.append(line(xx, axis_y - 7, xx, axis_y + 7, COLORS["grey"], 0.9))
+        centre = xpos(year) + (xpos(year + 1) - xpos(year)) / 2
+        body.append(line(centre, axis_y - 5, centre, axis_y + 5, COLORS["muted"]))
+        body.append(text(centre, axis_y + 28, str(year), "label", "middle", {"style": "font-weight:400"}))
 
-    rows = [
-        (150, "Raw climate runs"),
-        (295, "Baseline"),
-        (420, "Future windows"),
-    ]
-    for y, label_value in rows:
-        body.append(text(62, y + 30, label_value, "label"))
-        body.append(line(x0, y + 45, x1, y + 45, COLORS["grid"], 0.6))
-
-    hist_y = 150
-    body.append(rect(xpos(1950), hist_y, xpos(2014) - xpos(1950), 50, "#e7f2fb", COLORS["source"], stroke_width=1.5, radius=5))
-    body.append(text((xpos(1950) + xpos(2014)) / 2, hist_y + 31, "Historical: 1950-2014", "small", "middle"))
-    ssp_y = 150
-    body.append(rect(xpos(2015), ssp_y, xpos(2100) - xpos(2015), 50, "#e4f7f4", COLORS["process"], stroke_width=1.5, radius=5))
-    body.append(text((xpos(2015) + xpos(2100)) / 2, ssp_y + 24, "SSP2-4.5 / SSP5-8.5", "small", "middle"))
-    body.append(text((xpos(2015) + xpos(2100)) / 2, ssp_y + 41, "2015-2100", "tiny", "middle"))
-    split_x = (xpos(2014) + xpos(2015)) / 2
-    body.append(line(split_x, hist_y - 8, split_x, hist_y + 58, COLORS["grey"], 1.0, "4 4"))
-    body.append(text(split_x, hist_y + 78, "2014/2015 handoff", "tiny", "middle"))
-
-    base_y = 330
-    body.append(rect(xpos(1990), base_y, xpos(2010) - xpos(1990), 36, "#fff8e6", COLORS["hazard"], stroke_width=1.5, radius=4))
-    body.append(line(xpos(1990), base_y - 18, xpos(2010), base_y - 18, COLORS["hazard"], 1.4))
-    body.append(line(xpos(1990), base_y - 18, xpos(1990), base_y, COLORS["hazard"], 1.4))
-    body.append(line(xpos(2010), base_y - 18, xpos(2010), base_y, COLORS["hazard"], 1.4))
-    body.append(text((xpos(1990) + xpos(2010)) / 2, base_y - 28, "Indicator baseline", "small", "middle"))
-    body.append(text((xpos(1990) + xpos(2010)) / 2, base_y + 23, "1990-2010", "tiny", "middle"))
-
-    windows = [(2020, 2040), (2040, 2060), (2060, 2080)]
-    win_y = 435
-    for i, (a, b) in enumerate(windows):
-        fill = ["#e5f4f2", "#ccebe6", "#b6dfd8"][i]
-        body.append(rect(xpos(a), win_y, xpos(b) - xpos(a), 44, fill, COLORS["process"], stroke_width=1.5, radius=4))
-        body.append(text((xpos(a) + xpos(b)) / 2, win_y + 27, f"{a}-{b}", "tiny", "middle"))
-        if i > 0:
-            body.append(line(xpos(a), win_y - 10, xpos(a), win_y + 54, COLORS["process"], 0.9, "3 4"))
-    body.append(text((xpos(2020) + xpos(2080)) / 2, win_y + 68, "21-year windows; endpoint years are shared.", "small", "middle"))
-
-    body.extend(box(245, 620, 895, 92, "#f4f6f8", COLORS["grey"], "Separate static input: riverine flood hazard", ["Current / Snapshot is a display label, not a date on the climate axis.", "No SSP pathway and no multi-year averaging window."]))
-    return Svg().wrap(body, "FIG-05. Temporal coverage and analysis windows", "Timeline of raw spans and analysis windows.")
+    rows = [(1990, 2010, 350, "Historical baseline"), (2020, 2040, 420, "Early century"),
+            (2040, 2060, 480, "Mid-century"), (2060, 2080, 540, "Late century")]
+    for start, end, y, label in rows:
+        body.append(text(55, y + 25, label, "label"))
+        fill = COLORS["light_amber"] if start == 1990 else COLORS["light_teal"]
+        stroke = COLORS["hazard"] if start == 1990 else COLORS["process"]
+        period_bar(start, end, y, fill, stroke, f"{start}–{end}", cells=True)
+    for year, upper_y in [(2040, 420), (2060, 480)]:
+        for y in [upper_y, upper_y + 60]:
+            body.append(rect(xpos(year), y, xpos(year + 1) - xpos(year), 38, COLORS["process"], COLORS["process"], radius=0))
+        centre = (xpos(year) + xpos(year + 1)) / 2
+        body.append(line(centre, upper_y + 38, centre, upper_y + 60, COLORS["process"], 1.5, "3 3"))
+        body.append(text(xpos(year + 1) + 10, upper_y + 53, f"{year} is in both periods", "label", attrs={"style": "font-weight:400"}))
+    body.extend([
+        text(600, 620, "Each reporting period contains 21 complete calendar years.", "label", "middle"),
+        text(600, 670, "Riverine flood: Snapshot / Current · no time axis or SSP scenario", "label", "middle", {"style": "font-weight:400"}),
+    ])
+    return Svg().wrap(
+        body,
+        "Figure 2. Temporal coverage and analysis periods",
+        "Historical climate data cover 1950–2014 and branch into separate SSP2-4.5 and SSP5-8.5 "
+        "projections for 2015–2100. On the same year scale, the historical baseline is 1990–2010, "
+        "Early century is 2020–2040, Mid-century is 2040–2060 and Late century is 2060–2080. "
+        "Each reporting bar spans 21 complete years. Highlighted cells show that 2040 and 2060 "
+        "are each counted in two adjacent periods. The static riverine flood input has no time axis.",
+    )
 
 
 def figure_06() -> str:
