@@ -184,7 +184,14 @@ def _domain_options_for_context(
     ):
         return all_domains
 
-    dashboard_domains = available_dashboard_bundle_names(level=current_level, data_dir=data_dir)
+    # The pillar decides which bundle domains are offered (CHG-0764): a bundle
+    # retired from the pillar stays hidden even if its data is still on disk.
+    pillar_domains = set(all_domains)
+    dashboard_domains = [
+        domain
+        for domain in available_dashboard_bundle_names(level=current_level, data_dir=data_dir)
+        if domain in pillar_domains
+    ]
     standalone_thematic = [domain for domain in all_domains if domain in THEMATIC_STANDALONE_DOMAINS]
     remaining_domains = [
         domain

@@ -3046,6 +3046,11 @@ DASHBOARD_EXCLUDED_METRICS: frozenset[str] = frozenset({
     "jrc_flood_depth_rp50",
     "jrc_flood_depth_rp500",
     "jrc_flood_depth_index_rp100",
+    # CHG-0763: Water Risk is retired from the dashboard. The domain and registry
+    # entries stay so `prepare_dashboard water-availability` still resolves them.
+    "water_scarcity_percapita",
+    "water_scarcity_percapita_2050",
+    "water_scarcity_deterioration_2050",
 })
 
 DOMAINS: dict[str, list[str]] = {
@@ -3271,7 +3276,6 @@ PILLAR_DOMAINS: dict[str, list[str]] = {
         "Asset Risk (Thermal Power Plants)",
         "Asset Risk (Hydropower Plants)",
         "Life & Livelihood Loss Risk",
-        "Water Risk",
         "Sea Level Rise",
     ],
     # NOTE: Population/Rural/Built-up/LULC/Groundwater exposure domains are

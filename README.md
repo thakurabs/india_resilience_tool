@@ -520,6 +520,8 @@ processed/gw_total_extraction_ham/{state}/master_metrics_by_district.csv
 ```
 
 Water Risk (per-capita water scarcity) is a district-only thematic snapshot bundle.
+It is retired from the dashboard (CHG-0763..0766); the builder below still works but
+its outputs are not offered in the UI.
 Build it end to end (source masters → `composite_water_risk` → optimized publish →
 state values → parity audit) with:
 

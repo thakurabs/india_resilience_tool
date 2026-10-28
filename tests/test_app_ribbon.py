@@ -298,6 +298,28 @@ def test_domain_options_for_admin_climate_hazards_prioritize_valid_dashboard_bun
     ]
 
 
+def test_domain_options_hide_valid_bundles_retired_from_the_pillar(monkeypatch, tmp_path: Path) -> None:
+    # CHG-0764: a bundle with data on disk but no longer in the pillar (Water Risk)
+    # must not be offered.
+    monkeypatch.setattr(
+        "india_resilience_tool.app.ribbon.get_domains_for_pillar",
+        lambda *args, **kwargs: ["Heat Risk", "Drought Risk"],
+    )
+    monkeypatch.setattr(
+        "india_resilience_tool.app.ribbon.available_dashboard_bundle_names",
+        lambda *, level, data_dir: ["Heat Risk", "Drought Risk", "Water Risk"],
+    )
+
+    options = _domain_options_for_context(
+        selected_pillar="Climate Hazards",
+        spatial_family="admin",
+        current_level="district",
+        data_dir=tmp_path,
+    )
+
+    assert options == ["Heat Risk", "Drought Risk"]
+
+
 def test_domain_options_for_non_dashboard_context_preserve_existing_registry_order(monkeypatch, tmp_path: Path) -> None:
     monkeypatch.setattr(
         "india_resilience_tool.app.ribbon.get_domains_for_pillar",

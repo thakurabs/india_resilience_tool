@@ -731,8 +731,6 @@ def run_app() -> None:
         subbasin_geojson_path=SUBBASIN_GEOJSON,
         river_display_geojson_path=RIVER_DISPLAY_GEOJSON,
         data_dir=DATA_DIR,
-        selected_bundle=str(st.session_state.get("selected_bundle") or "").strip() or None,
-        load_master_and_schema_fn=_load_master_and_schema,
         simplify_tol_adm2=SIMPLIFY_TOL_ADM2,
         simplify_tol_adm3=SIMPLIFY_TOL_ADM3,
         map_height=MAP_HEIGHT,
