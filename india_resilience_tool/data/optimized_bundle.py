@@ -242,23 +242,6 @@ def optimized_adm1_path(*, data_dir: Optional[Path] = None) -> Path:
     )
 
 
-def optimized_glance_root(
-    composite_slug: Optional[str] = None,
-    *,
-    scenario: Optional[str] = None,
-    period: Optional[str] = None,
-    data_dir: Optional[Path] = None,
-) -> Path:
-    """Return the optimized Glance view-model root or one scenario-period directory."""
-    root = resolve_optimized_bundle_root(data_dir=data_dir) / _CONTEXT_DIRNAME / "glance"
-    if composite_slug is None:
-        return root
-    slug_root = root / str(composite_slug).strip()
-    if scenario is None or period is None:
-        return slug_root
-    return slug_root / str(scenario).strip().lower() / str(period).strip()
-
-
 def optimized_master_sources_for_level(
     slug: str,
     *,

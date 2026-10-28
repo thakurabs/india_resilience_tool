@@ -524,7 +524,6 @@ def test_build_execution_plan_counts_exact_tasks(
         # Admin-only geometry after the hydro removal: basin, sub-basin, and the
         # hydro sub-basin index geometry tasks are no longer emitted.
         "geometry": 4,
-        "glance": 0,
         "manifest": 1,
     }
     assert plan.total_tasks == 12
@@ -1461,10 +1460,8 @@ def test_strict_audit_requires_block_yearly_models_when_ensemble_exists(tmp_path
     )
 
 
-def test_routine_build_never_schedules_retired_glance(tmp_path: Path, monkeypatch) -> None:
+def test_routine_build_has_no_glance_stage(tmp_path: Path) -> None:
     import tools.optimized.build_processed_optimised as builder
-    # Even if legacy sources exist, a normal context build must not produce Glance.
-    monkeypatch.setattr(builder, "_admin_sources_for_glance_slug", lambda *a, **k: True)
+    # CHG-0772: the Glance stage was removed from the optimized builder.
     plan = builder._build_execution_plan(data_dir=tmp_path, levels=["district"], include_geometry=False)
-    assert plan.glance_slugs == ()
-    assert plan.stage_totals()["glance"] == 0
+    assert "glance" not in plan.stage_totals()

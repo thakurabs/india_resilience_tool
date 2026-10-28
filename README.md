@@ -220,14 +220,14 @@ This builds `IRT_DATA_DIR/processed_optimised/` from the existing legacy `IRT_DA
 - simplified runtime geometry shards plus a compact selector index for block dropdowns
 - reference overlay context files, including river display artifacts and exposure/hazard overlay PNG/metadata when present
 
-Routine optimized builds no longer generate Glance view models. The legacy standalone builder and existing artifacts are retained for historical reproducibility; the dashboard does not load them.
+Glance is removed: the view-model builder, Glance exports and the landing (Overview) code were deleted (CHG-0771..0773), the optimized builder has no Glance stage, and `bundle_manifest.json` no longer carries a `glance_view_model` section.
 
 Composites retired from `processed_optimised` (CHG-0755..0758, 2026-10-28): the dashboard
 no longer reads composite scores (domains are listed from their member metrics, and the
 ranking-table risk class comes from each metric's own percentile). The 15
 `metrics/composite_*` trees, `context/glance/` and `colour_scale.json` were moved to
 `IRT_DATA_DIR/_archive_composites_glance_20261028/`. The composite, proposal-bundle,
-frozen-ruler and Glance builders are still in the repo (scheduled for removal) and still
+frozen-ruler builders are still in the repo (scheduled for removal) and still
 write to `processed/`; do not republish their outputs into `processed_optimised`.
 
 JRC RP-100 reference overlay artifacts:
@@ -311,7 +311,7 @@ Flag semantics:
 - `--full-rebuild` is the destructive whole-bundle reset
 - `--dry-run` prints the resolved write/delete plan without mutating `processed_optimised/`
 - `--state <name>` scopes admin district/block work to the resolved legacy state roots while preserving the discovered root names in output paths
-- state-scoped runs leave shared-global admin artifacts such as `adm1.geojson`, `admin_block_index.parquet`, Glance outputs, `bundle_manifest.json`, and the global `parity_report.json` untouched by default
+- state-scoped runs leave shared-global admin artifacts such as `adm1.geojson`, `admin_block_index.parquet`, `bundle_manifest.json`, and the global `parity_report.json` untouched by default
 - `--include-shared-admin-artifacts` opt-in rebuilds shared-global admin artifacts during a scoped run
 - state-scoped audit output is written only when `--report-path <path>` is supplied
 

@@ -67,12 +67,6 @@ from india_resilience_tool.config.constants import (
     SIMPLIFY_TOL_ADM2,
     SIMPLIFY_TOL_ADM3,
 )
-from india_resilience_tool.compute.glance_view_model import (
-    GLANCE_FILENAMES,
-    GLANCE_REQUIRED_COLUMNS,
-    build_glance_view_models,
-    glance_manifest_payload,
-)
 from india_resilience_tool.config.dashboard_bundles import (
     get_dashboard_bundle_spec_by_slug,
     get_dashboard_bundle_specs,
@@ -98,11 +92,9 @@ from india_resilience_tool.data.optimized_bundle import (
     OPTIMIZED_DIRNAME,
     bundle_manifest_path,
     optimized_adm1_path,
-    optimized_glance_root,
     optimized_context_path,
     optimized_geometry_path,
     optimized_master_path,
-    optimized_master_sources_from_metric_root,
     optimized_state_values_path,
     optimized_yearly_ensemble_path,
     optimized_yearly_models_path,
@@ -226,7 +218,6 @@ class BuildPlan:
     context_tasks: tuple[BuildTask, ...]
     geometry_tasks: tuple[BuildTask, ...]
     manifest_task: BuildTask
-    glance_slugs: tuple[str, ...] = ()
 
     def stage_totals(self) -> dict[str, int]:
         return {
@@ -235,7 +226,6 @@ class BuildPlan:
             "yearly-ensemble": sum(len(job.sources) + 1 for job in self.yearly_ensemble_jobs),
             "context": len(self.context_tasks),
             "geometry": len(self.geometry_tasks),
-            "glance": len(self.glance_slugs),
             "manifest": 1 if self.manifest_task.target_path is not None else 0,
         }
 
@@ -1649,7 +1639,6 @@ def _manifest_payload(data_dir: Path) -> dict:
             "optional_per_metric": ["n_models"],
         },
         "summaries": _bundle_inventory_summaries(data_dir=data_dir),
-        "glance_view_model": glance_manifest_payload(data_dir=data_dir),
         "frozen_rulers": _frozen_ruler_manifest_payload(data_dir=data_dir),
     }
     shade_signature = _shade_release_signature(data_dir)
@@ -1766,27 +1755,6 @@ def _state_scoped_admin_run(*, states: Optional[list[str]], levels: Optional[lis
     if not states:
         return False
     return bool({"district", "block"} & set(_selected_levels(_effective_levels(levels, states=states))))
-
-
-def _admin_sources_for_glance_slug(slug: str, *, data_dir: Path) -> bool:
-    """Return whether a dashboard composite has district master inputs for Glance."""
-    optimized_root = resolve_optimized_metric_root(slug, data_dir=data_dir)
-    if optimized_root.exists():
-        if any(
-            path.exists()
-            for path in optimized_master_sources_from_metric_root(
-                optimized_root,
-                level="district",
-                selected_state="All",
-            )
-        ):
-            return True
-
-    legacy_root = resolve_processed_root(slug, data_dir=data_dir, mode="portfolio")
-    if not legacy_root.exists():
-        return False
-    master_name = LEGACY_MASTER_FILENAMES["district"]
-    return any(_legacy_master_source(state_root / master_name) is not None for state_root in _iter_state_dirs(legacy_root))
 
 
 def _build_execution_plan(
@@ -1963,8 +1931,6 @@ def _build_execution_plan(
         if include_geometry
         else tuple()
     )
-    glance_slugs: tuple[str, ...] = ()
-    # Glance is retired; routine builds no longer schedule its legacy artifacts.
     manifest_task = BuildTask(
         stage="manifest",
         label="bundle manifest",
@@ -1978,7 +1944,6 @@ def _build_execution_plan(
         yearly_ensemble_jobs=tuple(yearly_ensemble_jobs),
         context_tasks=tuple(context_tasks),
         geometry_tasks=tuple(geometry_tasks),
-        glance_slugs=glance_slugs,
         manifest_task=manifest_task,
     )
 
@@ -2137,15 +2102,6 @@ def _collect_write_targets(
     for task in plan.geometry_tasks:
         if task.target_path is not None:
             targets.append(task.target_path)
-    for slug in plan.glance_slugs:
-        for result in build_glance_view_models(
-            data_dir=data_dir,
-            composite_slugs=[slug],
-            overwrite=True,
-            dry_run=True,
-        ):
-            for filename in GLANCE_FILENAMES:
-                targets.append(result.output_root / filename)
     if plan.manifest_task.target_path is not None:
         targets.append(plan.manifest_task.target_path)
     if run_audit and report_path is not None:
@@ -2418,27 +2374,6 @@ def audit_processed_optimised_parity(
                 }
             )
 
-    for slug in plan.glance_slugs:
-        for result in build_glance_view_models(
-            data_dir=data_dir,
-            composite_slugs=[slug],
-            overwrite=True,
-            dry_run=True,
-        ):
-            for filename in GLANCE_FILENAMES:
-                path = result.output_root / filename
-                ok, missing_cols = _table_has_required_columns(path, GLANCE_REQUIRED_COLUMNS[filename])
-                if not ok:
-                    issues.append(
-                        {
-                            "stage": "glance",
-                            "slug": slug,
-                            "level": "district",
-                            "target": str(path),
-                            "missing_columns": missing_cols,
-                        }
-                    )
-
     for task in plan.geometry_tasks:
         if task.target_path is not None and not task.target_path.exists():
             issues.append(
@@ -2561,7 +2496,6 @@ def audit_processed_optimised_parity(
         "expected_yearly_ensemble_outputs": len(plan.yearly_ensemble_jobs),
         "expected_context_outputs": len(plan.context_tasks),
         "expected_geometry_outputs": len(plan.geometry_tasks),
-        "expected_glance_outputs": len(plan.glance_slugs) * len(GLANCE_FILENAMES),
         "issue_count": len(issues),
         "issues": issues,
     }
@@ -2839,18 +2773,6 @@ def build_processed_optimised_bundle(
 
         if include_context:
             _copy_context_artifacts(tasks=plan.context_tasks, progress=progress)
-            for slug in plan.glance_slugs:
-                task = BuildTask(stage="glance", label=f"glance | {slug}", slug=slug)
-
-                def _write_glance(slug=slug) -> None:
-                    build_glance_view_models(
-                        data_dir=data_dir,
-                        composite_slugs=[slug],
-                        overwrite=overwrite,
-                        dry_run=False,
-                    )
-
-                _run_task(task, progress, _write_glance)
         if include_geometry:
             _write_geometry_bundle(data_dir=data_dir, tasks=plan.geometry_tasks, progress=progress)
 
@@ -2925,7 +2847,7 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--include-shared-admin-artifacts",
         action="store_true",
-        help="With --state, also rebuild shared-global admin artifacts such as adm1, admin_block_index, and Glance.",
+        help="With --state, also rebuild shared-global admin artifacts such as adm1 and admin_block_index.",
     )
     parser.add_argument("--skip-audit", action="store_true", help="Skip the post-build parity audit.")
     parser.add_argument(
