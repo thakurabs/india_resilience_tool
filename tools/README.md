@@ -5,6 +5,19 @@ but are intentionally kept out of the runtime package.
 
 Run these from the **repo root** so imports like `paths.py` resolve correctly.
 
+## City-tier outdoor WBGT figure (CHG-0001 / CHG-0002 / CHG-0003)
+
+`python -m tools.diagnostics.plot_wbgt_city_tiers --bundle D:/projects/irt_data/processed_optimised --city-dir C:/Users/22015611/Downloads`
+reads the three `India_Tier{1,2,3}_Cities_pp.csv` lists and published block masters.
+It writes/overwrites PNG, SVG, PDF, city audit CSVs and input-hash provenance under
+`docs/figures/wbgt_city_tiers/grouped/`. Curved perimeter tier labels, circular
+dot tracks, clockwise hazard-colour groups, a horizontal legend and an exact
+class-count table form the revised layout. Defaults:
+SSP5-8.5, 2060–2080, ensemble mean
+annual outdoor WBGT ≥32°C days. Cities use their listed blocks; missing values
+remain grey. See [figure notes](../docs/figures/wbgt_city_tiers/README.md) for the
+relative five-class colour rule, reproducibility commands and validation.
+
 ## UHE-Daily reference acquisition (outdoor WBGT Route B; CHG-0644)
 
 `python -m tools.data_acquisition.uhe_daily --sample --dry-run` prints the
