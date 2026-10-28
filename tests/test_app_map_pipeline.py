@@ -163,22 +163,13 @@ def test_filter_master_frame_for_geometry_merge_scopes_block_district_shards() -
 
 def test_resolve_map_color_domain_keeps_baseline_deltas_data_driven() -> None:
     assert _resolve_map_color_domain(
-        variable_slug="composite_heat_risk",
+        variable_slug="tas_annual_mean",
         use_fixed_class_scale=False,
         baseline_mode_active=True,
         vmin_default=-2.0,
         vmax_default=8.0,
         class_labels={},
     ) == (-2.0, 8.0)
-
-    assert _resolve_map_color_domain(
-        variable_slug="composite_heat_risk",
-        use_fixed_class_scale=False,
-        baseline_mode_active=False,
-        vmin_default=-2.0,
-        vmax_default=8.0,
-        class_labels={},
-    ) == (0.0, 100.0)
 
 
 def test_fixed_class_scale_is_structurally_exclusive_from_baseline_domain() -> None:

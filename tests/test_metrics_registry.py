@@ -841,3 +841,77 @@ def test_no_composite_is_selectable_in_any_admin_domain() -> None:
         for domain in DOMAIN_ORDER:
             slugs = get_metrics_for_domain(domain, spatial_family="admin", level=level)
             assert not any(slug.startswith("composite_") for slug in slugs), (domain, level)
+
+
+SECTOR_WISE_DOMAIN_METRICS: dict[str, list[str]] = {
+    "Agricultural Risk": [
+        "txx_annual_max",
+        "txge35_extreme_heat_days",
+        "wsdi_warm_spell_days",
+        "spi3_count_events_lt_minus1",
+        "spi3_max_spell_lt_minus1",
+        "pr_max_5day_precip",
+        "tnle10_cold_nights",
+    ],
+    "Health Risk": [
+        "txx_annual_max",
+        "wsdi_warm_spell_days",
+        "tnx_annual_max",
+        "pr_max_1day_precip",
+        "cwd_consecutive_wet_days",
+    ],
+    "Industrial Risk": [
+        "pr_max_1day_precip",
+        "pr_max_5day_precip",
+        "pr_consecutive_dry_days_lt1mm",
+        "txx_annual_max",
+    ],
+    "Investment / Financial Risk": [
+        "pr_max_1day_precip",
+        "pr_max_5day_precip",
+        "r99p_extreme_wet_precip",
+        "pr_consecutive_dry_days_lt1mm",
+        "hwfi_tmean_90p",
+    ],
+    "Infrastructure Risk": [
+        "pr_max_1day_precip",
+        "pr_max_5day_precip",
+        "txx_annual_max",
+    ],
+    "Asset Risk (Thermal Power Plants)": [
+        "pr_consecutive_dry_days_lt1mm",
+        "txx_annual_max",
+        "spi3_count_months_lt_minus1",
+    ],
+    "Asset Risk (Hydropower Plants)": [
+        "pr_max_5day_precip",
+        "pr_consecutive_dry_days_lt1mm",
+        "r95p_interannual_variability",
+    ],
+    "Life & Livelihood Loss Risk": [
+        "pr_max_1day_precip",
+        "pr_max_5day_precip",
+        "pr_consecutive_dry_days_lt1mm",
+        "wsdi_warm_spell_days",
+    ],
+}
+
+
+def test_sector_wise_domain_metric_lists_are_pinned() -> None:
+    """Sector-wise lists live in DOMAINS, not in proposal-bundle rules (CHG-0762).
+
+    Regression guard for the move: the lists and their order must match what the
+    proposal-bundle rules exposed before the composite code was removed.
+    """
+    for level in ("district", "block"):
+        for domain, expected in SECTOR_WISE_DOMAIN_METRICS.items():
+            assert get_metrics_for_domain(domain, spatial_family="admin", level=level) == expected, (
+                domain,
+                level,
+            )
+
+
+def test_sector_wise_domains_stay_admin_district_and_block_only() -> None:
+    for domain in SECTOR_WISE_DOMAIN_METRICS:
+        assert get_metrics_for_domain(domain, spatial_family="admin", level="state") == []
+        assert get_metrics_for_domain(domain, spatial_family="hydro", level="district") == []

@@ -23,7 +23,6 @@ from india_resilience_tool.config.dashboard_bundles import (
     THEMATIC_DASHBOARD_BUNDLES,
     get_dashboard_bundle_spec,
 )
-from india_resilience_tool.config.proposal_bundles import get_proposal_bundle_source_metric_slugs
 
 THEMATIC_DASHBOARD_BUNDLE_NAMES = frozenset(spec.canonical_bundle for spec in THEMATIC_DASHBOARD_BUNDLES)
 
@@ -3167,27 +3166,61 @@ DOMAINS: dict[str, list[str]] = {
     ],
     "Agricultural Risk": [
         "composite_agricultural_risk",
+        "txx_annual_max",
+        "txge35_extreme_heat_days",
+        "wsdi_warm_spell_days",
+        "spi3_count_events_lt_minus1",
+        "spi3_max_spell_lt_minus1",
+        "pr_max_5day_precip",
+        "tnle10_cold_nights",
     ],
     "Health Risk": [
         "composite_health_risk",
+        "txx_annual_max",
+        "wsdi_warm_spell_days",
+        "tnx_annual_max",
+        "pr_max_1day_precip",
+        "cwd_consecutive_wet_days",
     ],
     "Industrial Risk": [
         "composite_industrial_risk",
+        "pr_max_1day_precip",
+        "pr_max_5day_precip",
+        "pr_consecutive_dry_days_lt1mm",
+        "txx_annual_max",
     ],
     "Investment / Financial Risk": [
         "composite_investment_financial_risk",
+        "pr_max_1day_precip",
+        "pr_max_5day_precip",
+        "r99p_extreme_wet_precip",
+        "pr_consecutive_dry_days_lt1mm",
+        "hwfi_tmean_90p",
     ],
     "Infrastructure Risk": [
         "composite_infrastructure_risk",
+        "pr_max_1day_precip",
+        "pr_max_5day_precip",
+        "txx_annual_max",
     ],
     "Asset Risk (Thermal Power Plants)": [
         "composite_asset_risk_thermal_power",
+        "pr_consecutive_dry_days_lt1mm",
+        "txx_annual_max",
+        "spi3_count_months_lt_minus1",
     ],
     "Asset Risk (Hydropower Plants)": [
         "composite_asset_risk_hydropower",
+        "pr_max_5day_precip",
+        "pr_consecutive_dry_days_lt1mm",
+        "r95p_interannual_variability",
     ],
     "Life & Livelihood Loss Risk": [
         "composite_life_livelihood_loss_risk",
+        "pr_max_1day_precip",
+        "pr_max_5day_precip",
+        "pr_consecutive_dry_days_lt1mm",
+        "wsdi_warm_spell_days",
     ],
     "Population Exposure": [
         "population_total",
@@ -3540,41 +3573,39 @@ def _metric_supported_in_context(
     return True
 
 
-def _sector_wise_domain_metric_slugs(
+def _domain_supported_in_context(
     domain: str,
     *,
     spatial_family: Optional[str] = None,
     level: Optional[str] = None,
-) -> list[str] | None:
-    """Return sector-wise domain metrics in supported contexts, or None if not sector-wise."""
+) -> bool:
+    """Return False when a Sector-wise domain is requested outside its admin levels.
+
+    Sector-wise domains are offered only for the admin family at the levels their
+    dashboard spec supports; every other domain is gated per metric.
+    """
     spec = get_dashboard_bundle_spec(domain)
     if spec is None or spec.group_key != "sector_wise":
-        return None
-
+        return True
     family = str(spatial_family or "").strip().lower()
     level_norm = str(level or "").strip().lower()
-    supported_levels = {str(value).strip().lower() for value in spec.supported_levels if str(value).strip()}
-
     if family and family != "admin":
-        return []
-    if level_norm and level_norm not in supported_levels:
-        return []
-
-    candidate_slugs = list(get_proposal_bundle_source_metric_slugs(spec.composite_slug))
-    filtered: list[str] = []
-    for slug in candidate_slugs:
-        metric_spec = METRICS_BY_SLUG.get(slug)
-        if metric_spec is None:
-            continue
-        if _metric_supported_in_context(metric_spec, spatial_family=spatial_family, level=level):
-            filtered.append(slug)
-    return filtered
+        return False
+    supported_levels = {str(value).strip().lower() for value in spec.supported_levels if str(value).strip()}
+    return not (level_norm and level_norm not in supported_levels)
 
 
 def get_pipeline_bundles() -> dict[str, list[str]]:
-    """Return bundle contents restricted to pipeline-backed metrics."""
+    """Return bundle contents restricted to pipeline-backed metrics.
+
+    Sector-wise domains only regroup metrics already listed under a hazard domain,
+    so they are left out rather than repeating those metrics.
+    """
     out: dict[str, list[str]] = {}
     for domain, slugs in DOMAINS.items():
+        spec = get_dashboard_bundle_spec(domain)
+        if spec is not None and spec.group_key == "sector_wise":
+            continue
         filtered = [slug for slug in slugs if slug in PIPELINE_SLUGS]
         if filtered:
             out[domain] = filtered
@@ -3646,13 +3677,8 @@ def get_metrics_for_domain(
 ) -> list[str]:
     """Return metric slugs for a domain in the current context."""
     canonical_domain = normalize_domain_name(domain)
-    sector_wise_slugs = _sector_wise_domain_metric_slugs(
-        canonical_domain,
-        spatial_family=spatial_family,
-        level=level,
-    )
-    if sector_wise_slugs is not None:
-        return sector_wise_slugs
+    if not _domain_supported_in_context(canonical_domain, spatial_family=spatial_family, level=level):
+        return []
 
     # Keep offline composite definitions; expose individual metrics only.
     slugs = [slug for slug in DOMAINS.get(canonical_domain, []) if not slug.startswith("composite_")]

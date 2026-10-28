@@ -28,7 +28,6 @@ from india_resilience_tool.config.constants import SCENARIO_HELP_MD, SCENARIO_UI
 from india_resilience_tool.config.dashboard_bundles import (
     THEMATIC_STANDALONE_DOMAINS,
     is_dashboard_bundle,
-    is_dashboard_bundle_slug,
     is_thematic_bundle,
 )
 from india_resilience_tool.config.variables import (
@@ -680,14 +679,8 @@ def render_metric_ribbon(
             level = str(st.session_state.get("admin_level", "district")).strip().lower()
             selected_admin_state = _selected_state_for_admin_master_loading()
             admin_checked_legacy_root: Optional[Path] = None
-            optimized_admin_master_sources: tuple[Path, ...] = ()
             optimized_admin_intent = prefer_optimized_runtime and level in {"district", "block"}
             if optimized_admin_intent:
-                optimized_admin_master_sources = optimized_master_sources_from_metric_root(
-                    processed_root,
-                    level=level,
-                    selected_state=selected_admin_state,
-                )
                 processed_root, master_csv_path, admin_checked_legacy_root = _resolve_admin_master_source(
                     processed_root,
                     variable_slug=variable_slug,
@@ -714,9 +707,6 @@ def render_metric_ribbon(
             ) -> tuple[bool, str]:
                 level = str(st.session_state.get("admin_level", "district")).strip().lower()
                 is_external = _is_external_metric(varcfg)
-                uses_dedicated_dashboard_bundle_builder = (
-                    level in {"district", "block"} and is_dashboard_bundle_slug(variable_slug)
-                )
                 if is_external:
                     if _master_source_exists(master_csv_path):
                         return False, "up-to-date"
@@ -730,26 +720,6 @@ def render_metric_ribbon(
                             ),
                         )
                     return False, "external metric master CSV missing"
-                if uses_dedicated_dashboard_bundle_builder:
-                    if _master_source_exists(master_csv_path):
-                        return False, "up-to-date"
-                    rebuild_cmd = _metric_rebuild_command(varcfg, level=level)
-                    if admin_checked_legacy_root is not None and prefer_optimized_runtime:
-                        return (
-                            False,
-                            (
-                                "dashboard bundle master not found in the optimized runtime bundle and no legacy admin "
-                                f"master was found under {admin_checked_legacy_root}; run "
-                                f"{rebuild_cmd or 'the bundle-specific admin builder'} and rebuild processed_optimised"
-                            ),
-                        )
-                    return (
-                        False,
-                        (
-                            "dashboard bundle masters are built by dedicated tooling; "
-                            f"run {rebuild_cmd or 'the bundle-specific admin builder'}"
-                        ),
-                    )
                 needs = (
                     force
                     or (
@@ -829,20 +799,6 @@ def render_metric_ribbon(
                     else:
                         st.error(
                             f"Master CSV not found for {VARIABLES[variable_slug]['label']} at {master_source_label}."
-                        )
-                elif level in {"district", "block"} and is_dashboard_bundle_slug(variable_slug):
-                    rebuild_cmd = _metric_rebuild_command(varcfg, level=level)
-                    if admin_checked_legacy_root is not None and optimized_admin_master_sources:
-                        optimized_label = _master_source_label(optimized_admin_master_sources)
-                        st.error(
-                            f"Admin master CSV not found for {VARIABLES[variable_slug]['label']} at {optimized_label}. "
-                            f"No legacy admin master was found under {admin_checked_legacy_root}. "
-                            f"Run `{rebuild_cmd or 'the bundle-specific admin builder'}` and rebuild `processed_optimised`."
-                        )
-                    else:
-                        st.error(
-                            f"Admin master CSV not found for {VARIABLES[variable_slug]['label']} at {master_source_label}. "
-                            f"Run `{rebuild_cmd or 'the bundle-specific admin builder'}` first."
                         )
                 else:
                     st.error(

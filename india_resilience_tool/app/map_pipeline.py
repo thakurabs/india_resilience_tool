@@ -58,19 +58,16 @@ from india_resilience_tool.viz.colors import (
     build_rp100_flood_depth_legend_html,
     symmetric_diverging_range,
     DEFAULT_CHOROPLETH_NLEVELS,
-    IRT_COMPOSITE_CMAP,
 )
 from india_resilience_tool.viz.tables import build_rankings_table_df as _build_rankings_table_df
 from india_resilience_tool.viz.charts import period_display_label
-from india_resilience_tool.config.dashboard_bundles import is_dashboard_bundle_slug
 
 
 FLOOD_SEVERITY_METRIC_SLUG = "jrc_flood_depth_index_rp100"
 
-# Domain -> SDG-anchored ramp family ("A+B" palette scheme): regular metrics
-# wear their domain's hue so the hue itself identifies the domain; composite
-# bundle scores are the single exception and wear the multi-hue composite
-# ramp (IRT_COMPOSITE_CMAP). Baseline-change mode stays diverging RdBu_r.
+# Domain -> SDG-anchored ramp family ("A+B" palette scheme): metrics wear their
+# domain's hue so the hue itself identifies the domain. Baseline-change mode
+# stays diverging RdBu_r.
 #
 # Two tiers: physical-hazard domains define what a metric *is* and win over
 # sectoral/exposure domains, which describe where it is *applied* (e.g.
@@ -231,10 +228,6 @@ def _resolve_map_color_domain(
     if use_fixed_class_scale:
         class_codes = sorted(class_labels)
         return (float(class_codes[0]), float(class_codes[-1])) if class_codes else (1.0, 5.0)
-    if baseline_mode_active:
-        return float(vmin_default), float(vmax_default)
-    if is_dashboard_bundle_slug(variable_slug):
-        return 0.0, 100.0
     return float(vmin_default), float(vmax_default)
 
 
@@ -744,12 +737,6 @@ def build_map_and_rankings(
         scale_vals,
         display_scale=display_scale,
     )
-    use_composite_bundle_scale = (
-        is_dashboard_bundle_slug(variable_slug)
-        and not use_fixed_class_scale
-        and not baseline_mode_active
-    )
-
     vmin, vmax = _resolve_map_color_domain(
         variable_slug=variable_slug,
         use_fixed_class_scale=use_fixed_class_scale,
@@ -759,9 +746,8 @@ def build_map_and_rankings(
         class_labels=class_labels,
     )
 
-    # Choose colormap: diverging for baseline-change; the multi-hue composite
-    # ramp for composite bundle scores; the metric's SDG-anchored domain ramp
-    # for all other metrics.
+    # Choose colormap: diverging for baseline-change; the metric's SDG-anchored
+    # domain ramp for all other metrics.
     if baseline_mode_active:
         cmap_name = "RdBu_r"  # blue-negative, red-positive
         # Anchor the domain on zero so the ramp's neutral midpoint marks no change.
@@ -774,11 +760,6 @@ def build_map_and_rankings(
         pretty_metric_label = (
             f"Δ {str(varcfg.get('label') or variable_slug)} {baseline_label_text} · "
             f"{sel_scenario_display} · {period_display_label(sel_period)} · {sel_stat}"
-        )
-    elif use_composite_bundle_scale:
-        cmap_name = IRT_COMPOSITE_CMAP
-        pretty_metric_label = (
-            f"{str(varcfg.get('label') or variable_slug)} · {sel_scenario_display} · {period_display_label(sel_period)} · {sel_stat}"
         )
     else:
         cmap_name = resolve_metric_cmap_name(variable_slug)
