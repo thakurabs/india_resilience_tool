@@ -244,3 +244,29 @@ def test_temporal_coverage_uses_complete_years_and_shared_endpoint_cells() -> No
     for earlier, later in zip(future, future[1:]):
         overlap = float(earlier.attrib["x"]) + float(earlier.attrib["width"]) - float(later.attrib["x"])
         assert overlap == pytest.approx(year_width)
+
+
+def test_resolution_blocks_tile_district_and_preserve_zoom_geometry() -> None:
+    """Administrative blocks leave no gaps and keep their proportions in the zoom."""
+    root = ET.fromstring(_load_generator().figure_08())
+    district = [node for node in root.iter() if node.attrib.get("data-map") == "district"]
+    zoom = {node.attrib["data-block"]: node for node in root.iter() if node.attrib.get("data-map") == "zoom"}
+    areas = []
+    for index, node in enumerate(district):
+        x, y, width, height = (float(node.attrib[key]) for key in ("x", "y", "width", "height"))
+        assert 100 <= x < x + width <= 460
+        assert 250 <= y < y + height <= 490
+        areas.append(width * height)
+        for other in district[index + 1:]:
+            ox, oy, ow, oh = (float(other.attrib[key]) for key in ("x", "y", "width", "height"))
+            assert min(x + width, ox + ow) <= max(x, ox) or min(y + height, oy + oh) <= max(y, oy)
+        if node.attrib["data-block"] in zoom:
+            enlarged = zoom[node.attrib["data-block"]]
+            expected = (650 + (x - 100) * 2, 250 + (y - 250) * 2, width * 2, height * 2)
+            actual = tuple(float(enlarged.attrib[key]) for key in ("x", "y", "width", "height"))
+            assert actual == pytest.approx(expected)
+    assert sum(areas) == pytest.approx(360 * 240)
+    assert set(zoom) == {"A1", "A2", "B", "C"}
+    block_b = next(node for node in district if node.attrib["data-block"] == "B")
+    left_share = (220 - float(block_b.attrib["x"])) / float(block_b.attrib["width"])
+    assert left_share * 62 + (1 - left_share) * 48 == pytest.approx(56.4)

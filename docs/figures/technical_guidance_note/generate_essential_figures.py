@@ -815,61 +815,89 @@ def figure_06() -> str:
 
 
 def figure_08() -> str:
-    """Illustrate source-grid resolution using annual hot-day counts in days."""
-    body: list[str] = []
-    # District panel.
-    body.append(f'<rect x="70" y="125" width="485" height="455" fill="{COLORS["panel"]}" stroke="{COLORS["grid"]}"/>')
-    body.append(text(312, 108, "District-scale view", "label", "middle"))
-    for gx in range(90, 535, 72):
-        body.append(line(gx, 135, gx, 560, COLORS["grid"], 1))
-    for gy in range(150, 560, 72):
-        body.append(line(80, gy, 545, gy, COLORS["grid"], 1))
-    district = "135,182 215,145 335,160 453,226 503,335 452,482 310,535 182,492 103,378 94,262"
-    body.append(f'<polygon points="{district}" fill="#dff0fb" fill-opacity="0.58" stroke="{COLORS["source"]}" stroke-width="3"/>')
-    block_polys = [
-        ("150,210 220,172 285,210 250,295 170,318 112,270", "#fef3c7"),
-        ("220,172 333,176 425,235 354,307 285,210", "#d9f2ee"),
-        ("354,307 425,235 488,335 430,410 352,372", "#fde2e7"),
-        ("170,318 250,295 352,372 302,470 196,462 118,375", "#e7f0ff"),
-        ("302,470 352,372 430,410 438,462 328,515 196,462", "#ecfdf5"),
-    ]
-    for pts, fill in block_polys:
-        body.append(f'<polygon points="{pts}" fill="{fill}" fill-opacity="0.65" stroke="#52606d" stroke-width="1.4"/>')
-    body.append(f'<polygon points="{district}" fill="none" stroke="{COLORS["source"]}" stroke-width="3"/>')
-    body.append(text(312, 607, "District value: area-weighted cell counts", "small", "middle"))
-    # Block zoom.
-    body.append(f'<rect x="650" y="125" width="485" height="455" fill="{COLORS["panel"]}" stroke="{COLORS["grid"]}"/>')
-    body.append(text(892, 108, "Block-scale zoom", "label", "middle"))
-    for gx in range(670, 1135, 118):
-        body.append(line(gx, 135, gx, 560, COLORS["grid"], 1.6))
-    for gy in range(150, 560, 118):
-        body.append(line(660, gy, 1125, gy, COLORS["grid"], 1.6))
-    # Several sub-cell blocks fall inside one 0.25 deg cell and
-    # take its single value; a block filling the next cell can carry a different value.
-    body.append(
-        '<rect x="788" y="268" width="118" height="118" fill="#fff7ed" '
-        f'stroke="{COLORS["output"]}" stroke-width="2.5"/>'
+    """Show tiled administrative units and a geometrically consistent block zoom."""
+    body = [text(600, 110, "District and block values combine the climate cells they overlap.", "label", "middle")]
+    body.extend([
+        text(280, 180, "Illustrative district", "label", "middle"),
+        text(890, 180, "Zoom: the same blocks, enlarged 2×", "label", "middle"),
+    ])
+    cell_values = [62, 48, 54, 62, 48, 56]
+    fills = {48: "#edf8f5", 54: "#c5e8df", 56: "#a9dcd0", 62: "#7bc6b5"}
+    for index, value in enumerate(cell_values):
+        x, y = 100 + (index % 3) * 120, 250 + (index // 3) * 120
+        body.append(rect(x, y, 120, 120, fills[value], "none"))
+    # These ten rectangles partition the district without gaps or overlaps.
+    blocks = [(100, 250, 60, 60, "A1"), (100, 310, 60, 60, "A2"),
+              (160, 250, 100, 120, "B"), (260, 250, 80, 120, "C"),
+              (340, 250, 120, 60, "D"), (340, 310, 120, 60, "E"),
+              (100, 370, 90, 120, "F"), (190, 370, 90, 120, "G"),
+              (280, 370, 90, 120, "H"), (370, 370, 90, 120, "I")]
+    for x, y, width, height, name in blocks:
+        body.append(f'<rect x="{x}" y="{y}" width="{width}" height="{height}" fill="none" stroke="#1f2933" stroke-width="1.4" data-map="district" data-block="{name}"/>')
+    for x in [220, 340]:
+        body.append(line(x, 250, x, 490, COLORS["muted"], 1.5, "5 4"))
+    body.append(line(100, 370, 460, 370, COLORS["muted"], 1.5, "5 4"))
+    body.append(rect(100, 250, 360, 240, "none", COLORS["ink"], stroke_width=3))
+    for x, y, value in [(130, 292, 62), (300, 345, 48), (400, 345, 54),
+                        (145, 445, 62), (250, 445, 48), (415, 445, 56)]:
+        body.append(text(x, y, str(value), "label", "middle"))
+    for x, name in [(210, "B"), (300, "C")]:
+        body.append(text(x, 280, name, "label", "middle"))
+    # Locator corners and leaders identify the exact two-cell source footprint.
+    body.extend([
+        line(100, 242, 340, 242, COLORS["source"], 2),
+        line(100, 242, 100, 250, COLORS["source"], 2),
+        line(340, 242, 340, 250, COLORS["source"], 2),
+        line(340, 242, 650, 250, COLORS["grey"], 1, "4 4"),
+        line(340, 370, 650, 490, COLORS["grey"], 1, "4 4"),
+    ])
+    # The zoom uses exactly the same coordinates under a 2× affine transform.
+    for index, value in enumerate(cell_values[:2]):
+        body.append(rect(650 + index * 240, 250, 240, 240, fills[value], "none"))
+    for x, y, width, height, name in blocks[:4]:
+        zx, zy = 650 + (x - 100) * 2, 250 + (y - 250) * 2
+        body.append(f'<rect x="{zx}" y="{zy}" width="{width * 2}" height="{height * 2}" fill="none" stroke="#1f2933" stroke-width="2" data-map="zoom" data-block="{name}"/>')
+    body.extend([
+        line(890, 250, 890, 490, COLORS["muted"], 1.5, "5 4"),
+        text(770, 233, "Cell: 62 days/year", "label", "middle"),
+        text(1010, 233, "Cell: 48 days/year", "label", "middle"),
+    ])
+    left_fraction = (220 - 160) / 100
+    blended = left_fraction * 62 + (1 - left_fraction) * 48
+    for x, y, name, value in [(710, 292, "A1", 62), (710, 412, "A2", 62),
+                               (830, 345, "B", blended), (1050, 345, "C", 48)]:
+        body.append(text(x, y, f"Block {name}", "label", "middle"))
+        body.append(text(x, y + 32, f"{value:g}", "label", "middle"))
+    district_mean = sum(cell_values) / len(cell_values)
+    body.extend([
+        text(280, 530, f"District = {district_mean:g} days/year", "label", "middle"),
+        text(280, 561, "Mean of six equal-area cells", "label", "middle", {"style": "font-weight:400"}),
+        text(650, 530, "A1 and A2 share 62; C takes 48.", "label", attrs={"style": "font-weight:400"}),
+        text(650, 561, f"B: 0.60 × 62 + 0.40 × 48 = {blended:g}", "label", attrs={"style": "font-weight:400"}),
+        line(100, 610, 220, 610, COLORS["ink"], 2),
+        line(100, 604, 100, 616, COLORS["ink"], 2),
+        line(220, 604, 220, 616, COLORS["ink"], 2),
+        text(160, 643, "One 0.25° cell", "label", "middle", {"style": "font-weight:400"}),
+        line(400, 611, 440, 611, COLORS["ink"], 2),
+        text(450, 617, "Block boundary", "label", attrs={"style": "font-weight:400"}),
+        line(400, 643, 440, 643, COLORS["muted"], 1.5, "5 4"),
+        text(450, 649, "Climate grid", "label", attrs={"style": "font-weight:400"}),
+        text(950, 608, "Hot days (TX ≥ 30°C), days/year", "label", "middle"),
+    ])
+    for index, value in enumerate([48, 54, 56, 62]):
+        x = 810 + index * 70
+        body.append(rect(x, 624, 70, 20, fills[value], "none"))
+        body.append(text(x + 35, 672, str(value), "label", "middle", {"style": "font-weight:400"}))
+    return Svg().wrap(
+        body,
+        "Figure 4. Climate-grid values at district and block levels",
+        "An illustrative district is fully partitioned into ten blocks and covers six climate cells. "
+        "The cell counts are 62, 48, 54, 62, 48 and 56 hot days, averaging 55. A linked two-times "
+        "zoom preserves the block and grid geometry. Blocks A1 and A2 lie within the 62-day cell; "
+        "C lies within the 48-day cell. Block B covers 60 percent of its area in the 62-day cell "
+        "and 40 percent in the 48-day cell, giving 56.4 days. Colour shows cell counts; solid "
+        "lines show blocks and dashed lines show the climate grid.",
     )
-    shared_value = "62"
-    same_fill = "#f6b26b"
-    shared_blocks = [
-        ("788,268 840,268 855,325 830,386 788,386", (812, 340)),
-        ("840,268 906,268 906,318 870,340 855,325", (874, 300)),
-        ("855,325 870,340 906,318 906,386 830,386", (872, 368)),
-    ]
-    for pts, (lx, ly) in shared_blocks:
-        body.append(
-            f'<polygon points="{pts}" fill="{same_fill}" fill-opacity="0.85" '
-            'stroke="#52606d" stroke-width="1.4"/>'
-        )
-        body.append(text(lx, ly, shared_value, "label", "middle"))
-    body.append(
-        '<polygon points="906,268 1024,268 1024,386 906,386" fill="#9fc5e8" '
-        'fill-opacity="0.85" stroke="#52606d" stroke-width="1.4"/>'
-    )
-    body.append(text(965, 332, "48", "label", "middle"))
-    body.extend(multiline(660, 605, ["Illustrative hot days (TX ≥ 30°C), days/year", "Three blocks share one cell: 62 days each.", "The next cell has 48 days. Finer climate", "differences within a cell are not resolved."], "small", line_h=23))
-    return Svg().wrap(body, "FIG-08. District/block resolution zoom", "Illustrative resolution contrast.")
 
 
 def figure_09() -> str:

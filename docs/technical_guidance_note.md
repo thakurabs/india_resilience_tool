@@ -185,7 +185,7 @@ The 0.25° × 0.25° NEX-GDDP-CMIP6 grid represents distances of roughly 25–28
 
 IRT uses the data within 68.0°E–98.0°E and 6.0°N–38.0°N, covering 120 grid cells in longitude and 128 in latitude. These coordinates mark the outer edges of the grid. Cell centres range from 68.125°E to 97.875°E and from 6.125°N to 37.875°N.
 
-[FIGURE: fig_08_district_block_resolution_zoom.svg | Illustrative hot-day counts (TX ≥ 30°C), in days per year. Districts combine cell values using area weights; small blocks inside the same 0.25° cell inherit the same count. The values 62 and 48 are illustrative annual counts.]
+[FIGURE: fig_08_district_block_resolution_zoom.svg | Illustrative hot-day counts (TX ≥ 30°C), in days per year. Blocks fully partition the district, and the linked zoom preserves their proportions relative to the climate grid. Blocks A1 and A2 lie within the same cell and both receive 62 days; C receives 48. Block B has 60% of its area in the 62-day cell and 40% in the 48-day cell, giving 56.4 days. The district averages 55 days across six cells. Geometry and counts are illustrative; equal-area cells are assumed for the district calculation. Actual summaries use physical overlap areas (§4.2).]
 
 **Resolution implications at district vs block level**
 
