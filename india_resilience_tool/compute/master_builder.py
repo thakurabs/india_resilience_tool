@@ -1223,7 +1223,7 @@ def parse_args() -> argparse.Namespace:
         default=default_workers_75pct(),
         help=(
             "Number of worker processes to use for wide master build "
-            "(default: 75% of available CPUs). Set to 1 to disable parallelism."
+            "(default: 75%% of available CPUs). Set to 1 to disable parallelism."
         ),
     )
 

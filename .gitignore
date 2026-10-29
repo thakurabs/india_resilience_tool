@@ -107,6 +107,7 @@ thematic_bundle_audit.json
 # affects untracked files, so this just hides the working-scratch noise.
 # --------------------------------
 scratch/
+.scratch/
 notebooks/scratch/
 tools/_scratch_*.py
 

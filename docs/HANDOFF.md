@@ -16,15 +16,16 @@ Until then, agents should keep the working ledger **in chat** and produce a
 ## Current Working Snapshot
 
 - Snapshot Source: git
-- Live checkout: branch `add_flood_depth` @ `f859fcc` + this HANDOFF commit, 7 commits ahead of origin, untracked scratch/diagnostics only
+- Live checkout: branch `add_flood_depth` @ `b3165ca` + the CHG-0783/0784 commit, 54 commits ahead of origin (includes a parallel session's figure and QA-log commits), untracked scratch/diagnostics only
 - Release worktree: `D:/projects/irt_release_qdm_v1` (WSL `/mnt/d/projects/irt_release_qdm_v1`), branch `release/qdm_v1` @ `3b7115f`, clean apart from untracked `.scratch/` and the CHG-0727 test fix (uncommitted there)
 - Nothing pushed
-- Last Updated: 2026-10-22 (UTC)
+- Last Updated: 2026-10-29 (UTC)
 - Notes:
   - Active programme: the qdm_v1 bias-correction release, specified by `docs/diagnostics/qdm_applicability/ROLLOUT_CONTRACTS.md` (CHG-0720, rev 6, frozen 2026-10-21). The release-branch copy carries amendments of 2026-10-21 (§1.4) and 2026-10-22 (§2.5).
   - Contract §8 steps 1–6 are done (CHG-0720..0723, CHG-0725, CHG-0726). Resume at **§8 step 7** (builder, then pilot; CHG-0728). Steps 2–9 are committed only on `release/qdm_v1`, never on the live checkout (§1.12).
   - Frozen release matrix: roster hash `023e5921ced898cdfe0dccedb6fdb5203722a092be222a2facdd64f873b43643`; matrix hash `fc961d0ace97f0d2ee12a8bbfed0ce408205996e47a6a89cc34070072a0b5f77` (re-frozen in CHG-0725 for method-version bumps; was `98906f57…`). Model counts: corrected temperature 21, corrected wet-bulb 19, tas-only 22, WBGT 16. Admin units: 784 districts, 7,137 blocks.
-  - The pre-September notes below (Heat Risk pilot, CHG-0349..0361) are historical; their open threads remain listed.
+  - **processed_optimised vendor cleanup (CHG-0748..0784, 2026-10-28/29) is complete.** Composite indices are fully removed: `processed_optimised` holds no composite, Glance or colour-scale data (archived to `IRT_DATA_DIR/_archive_composites_glance_20261028/`), the 15 `processed/composite_*` source trees were deleted, and no composite, proposal-bundle, bundle-weight or frozen-ruler code remains. Every published metric still has a builder (see Open Threads).
+  - The pre-September notes below (Heat Risk pilot, CHG-0349..0361) are historical; the pilot tool was deleted in CHG-0779, so its open CHG-0355..0360 are superseded.
 
 ---
 
@@ -43,12 +44,12 @@ Until then, agents should keep the working ledger **in chat** and produce a
 | CHG-0352 | APPLIED (user-confirmed) | `tools/diagnostics/heat_risk_national_ruler_pilot.py`, `tools/README.md`, `MANIFEST.md` | Removed unsupported block mode; pilot is explicitly district-only. | Targeted tests and `--help` completed successfully. | a0ab120 | — |
 | CHG-0353 | APPLIED (user-confirmed) | `tools/diagnostics/heat_risk_national_ruler_pilot.py`, `tests/test_heat_risk_national_ruler_pilot.py`, `docs/national_absolute_scale_pitfalls.md` | Exact empirical mid-rank CDF now drives the CDF ruler; 21-knot approximation error is measured and exact support is written separately. | Smoke support: 5,782 knots across 14 metrics; support counts/monotonicity verified. Max metric grid21 score error: 4.1443. | a0ab120 | Methodology-impacting change. Exact CDF has an open score range by construction. |
 | CHG-0354 | APPLIED (user-confirmed) | `tools/diagnostics/heat_risk_national_ruler_pilot.py`, `tests/test_heat_risk_national_ruler_pilot.py`, `tools/README.md`, `MANIFEST.md`, `docs/national_absolute_scale_pitfalls.md` | Canonical geometry roster defines the expected universe; coverage is emitted by state × metric × slice with national totals and roster reconciliation. | Three-state smoke: 413 master/grid rows, zero missing roster districts, zero orphan master keys. | a0ab120 | Reconciliation labels and degraded-mode output need follow-up under CHG-0356. |
-| CHG-0355 | SUGGESTED | — | Original combined follow-up proposal for strict requested-shard and per-district area validation. | — | a0ab120 | The dirty implementation split this proposal into CHG-0356 and CHG-0357. Resolve/supersede this ledger entry when the user rules on that split. |
-| CHG-0356 | SUGGESTED | `tools/diagnostics/heat_risk_national_ruler_pilot.py`, `tests/test_heat_risk_national_ruler_pilot.py` | Fail strict mode when any explicitly requested state geometry shard is missing; allow partial shards only in degraded mode. | New tests are present but not yet run or reviewed. | a0ab120 + dirty | Uncommitted; not user-confirmed. |
-| CHG-0357 | SUGGESTED | `tools/diagnostics/heat_risk_national_ruler_pilot.py`, `tests/test_heat_risk_national_ruler_pilot.py`, `docs/national_absolute_scale_pitfalls.md` | Require finite `area_m2 > 0` for every retained district in strict mode; warn/exclude invalid areas in degraded mode. | New tests are present but not yet run or reviewed. | a0ab120 + dirty | Uncommitted; not user-confirmed. |
-| CHG-0358 | SUGGESTED | `tools/diagnostics/heat_risk_national_ruler_pilot.py`, `tests/test_heat_risk_national_ruler_pilot.py`, `docs/national_absolute_scale_pitfalls.md` | Separate roster districts with no master row from those with master rows but no finite value. | New tests are present but not yet run or reviewed. | a0ab120 + dirty | Uncommitted; not user-confirmed. |
-| CHG-0359 | SUGGESTED | `tools/diagnostics/heat_risk_national_ruler_pilot.py`, `tests/test_heat_risk_national_ruler_pilot.py` | Preserve the `roster_reconciliation.csv` output contract in degraded/no-roster and empty-master runs. | New test is present but not yet run or reviewed. | a0ab120 + dirty | Uncommitted; not user-confirmed. |
-| CHG-0360 | SUGGESTED | `tools/diagnostics/heat_risk_national_ruler_pilot.py`, `tests/test_heat_risk_national_ruler_pilot.py`, `tools/README.md`, `MANIFEST.md` | Avoid concatenating empty CDF support frames and correct the stale `--states` help/contract text. | Changes are present but not yet run or reviewed. | a0ab120 + dirty | Uncommitted; not user-confirmed. |
+| CHG-0355 | SUPERSEDED (by CHG-0779) | — | Original combined follow-up proposal for strict requested-shard and per-district area validation. | — | a0ab120 | The dirty implementation split this proposal into CHG-0356 and CHG-0357. Resolve/supersede this ledger entry when the user rules on that split. |
+| CHG-0356 | SUPERSEDED (by CHG-0779) | `tools/diagnostics/heat_risk_national_ruler_pilot.py`, `tests/test_heat_risk_national_ruler_pilot.py` | Fail strict mode when any explicitly requested state geometry shard is missing; allow partial shards only in degraded mode. | New tests are present but not yet run or reviewed. | a0ab120 + dirty | Uncommitted; not user-confirmed. |
+| CHG-0357 | SUPERSEDED (by CHG-0779) | `tools/diagnostics/heat_risk_national_ruler_pilot.py`, `tests/test_heat_risk_national_ruler_pilot.py`, `docs/national_absolute_scale_pitfalls.md` | Require finite `area_m2 > 0` for every retained district in strict mode; warn/exclude invalid areas in degraded mode. | New tests are present but not yet run or reviewed. | a0ab120 + dirty | Uncommitted; not user-confirmed. |
+| CHG-0358 | SUPERSEDED (by CHG-0779) | `tools/diagnostics/heat_risk_national_ruler_pilot.py`, `tests/test_heat_risk_national_ruler_pilot.py`, `docs/national_absolute_scale_pitfalls.md` | Separate roster districts with no master row from those with master rows but no finite value. | New tests are present but not yet run or reviewed. | a0ab120 + dirty | Uncommitted; not user-confirmed. |
+| CHG-0359 | SUPERSEDED (by CHG-0779) | `tools/diagnostics/heat_risk_national_ruler_pilot.py`, `tests/test_heat_risk_national_ruler_pilot.py` | Preserve the `roster_reconciliation.csv` output contract in degraded/no-roster and empty-master runs. | New test is present but not yet run or reviewed. | a0ab120 + dirty | Uncommitted; not user-confirmed. |
+| CHG-0360 | SUPERSEDED (by CHG-0779) | `tools/diagnostics/heat_risk_national_ruler_pilot.py`, `tests/test_heat_risk_national_ruler_pilot.py`, `tools/README.md`, `MANIFEST.md` | Avoid concatenating empty CDF support frames and correct the stale `--states` help/contract text. | Changes are present but not yet run or reviewed. | a0ab120 + dirty | Uncommitted; not user-confirmed. |
 | CHG-0361 | APPLIED (user-confirmed) | `docs/HANDOFF.md` | Persisted the Heat Risk pilot implementation review, validation evidence, live dirty-tree state, pending follow-ups, and exact resume steps for compaction. | Documentation-only; checked diff and repository status. | a0ab120 + dirty | Administrative handoff update requested directly by the user. |
 | CHG-0704 | APPLIED (user-confirmed) | `docs/diagnostics/qdm_applicability/` | QDM applicability across deployed metrics; Twb>=28 humidity-threshold inflation documented. | Diagnostic write-up. | b18a751 | — |
 | CHG-0705 | APPLIED (user-confirmed) | `docs/diagnostics/qdm_applicability/` | Precipitation QDM applicability against IMD 1990–2010, window sensitivity; corrected the ERA5 CDD claim. | Diagnostic run and write-up. | caf9996 | — |
@@ -65,6 +66,22 @@ Until then, agents should keep the working ledger **in chat** and produce a
 | CHG-0725 | APPLIED (user-confirmed) | `india_resilience_tool/data/corrected_catalog.py`, `config/input_policy.py`, `compute/task_sources.py`, `tools/pipeline/{build_corrected_catalog,corrected_input_preflight,compute_indices_multiprocess}.py`, tests, docs, `config/qdm_v1/` matrix, contract (29 Feb ruling) | §8 step 5: catalog generations, identity chain and root ownership (release catalog expects 8,723 keys); §1.2 `check_policy` table; source-role model and task source identity; preflight (exit 0/3/4); `resolve_task_sources` wired through planner, worker, prewarm, all 7 historical lookups, markers and grid-first sidecars; corrected modes refuse non-matrix slugs and raw-policy matrix rows; method versions bumped (heat-stress -3, heat-risk/cold-risk -2, aridity -3, PET cube -3); matrix re-frozen. | New suites 24 + 24 + 39 pass; targeted set 638 pass, 2 fail identically at 01c31c8 (pre-existing); `--check-frozen` clean. | accfd3f, 982779e, 0722ed7 (release/qdm_v1) | Full suite deferred to the §5 step 11 gate. Builder-lease liveness is a stopgap until step 6. |
 | CHG-0726 | APPLIED (user-confirmed) | `india_resilience_tool/data/lock_records.py`, `tools/pipeline/release_lock.py`, six writers (compute, masters, optimised bundle, state values, Route B and shade publishers), `india_resilience_tool/data/corrected_catalog.py`, `environment.yml`, `tests/test_release_lock.py` | §8 step 6: owner identity (host/platform, PID, psutil start time, token), fail-closed record readers, bounded WinError 32 retry; `WriterLease`, `ExclusiveOwnership`, takeover steps 1–3; §1.12 freeze and §1.13 active-release guards; writers hold the lease and exit 3 on refusal; per-slug destinations to `check_policy`; governed raw slugs use only the frozen roster under an active release; catalog lock and `CC.BuilderLease` on real liveness; `psutil` added. | `test_release_lock.py` 40 pass (race/crash tests 5 runs in a row); catalog/policy/task-source suites 129 pass; 52-file targeted set 20 fail / 2468 pass vs 21 fail / 2425 pass at `0722ed7`: 20 shared, none new; the extra baseline failure was the flaky test fixed by CHG-0727. | 3b7115f (release/qdm_v1) | Promotion-phase crash points and §1.8 step 4 outcomes moved to step 9 (ruling). Full suite deferred to the §5 step 11 gate. |
 | CHG-0727 | APPLIED (user-confirmed) | `tests/test_wbgt_outdoor_pilot.py` | Test-only fix: `_sidecar` writes `in.nc` only if absent. It rewrote the input on every call, so `_hash_files` (whole-second mtime) gave a different `input_identity` whenever the two calls straddled a second; `test_resume_round_trip_does_not_duplicate_values` failed ~8/10 runs. Production cache behaviour unchanged. | File run 10x: 70 pass, 1 skip (symlink permission) every run; before the fix 8/10 failures. | this commit (add_flood_depth); same edit uncommitted on release/qdm_v1 | Bug dates from `8dd22e5` (CHG-0623..0627). |
+| CHG-0748–CHG-0754 | APPLIED (user-confirmed) | `config/metrics_registry.py`, `config/dashboard_bundles.py`, tests, docs; `processed_optimised/metrics/relative_sea_level_change_mm/` | AR6 relative sea-level change metric published (72 parquets copied unchanged) under "Thematic - Sea Level Rise". | Targeted tests; Streamlit checked by user. | 4a1b52e | No `processed/` source: a `--full-rebuild` deletes it. Source zip sha256 `7287db45…` (user's Downloads). |
+| CHG-0755 | APPLIED (user-confirmed) | `app/dashboard_bundle_runtime.py` | A domain is listed when any member metric has admin masters; composites no longer consulted. | Streamlit-verified. | 70a3392 | — |
+| CHG-0756 | APPLIED (user-confirmed) | `app/map_pipeline.py` | Method B removed: ranking-table risk class is always the metric's own percentile. | Streamlit-verified. | 70a3392 | — |
+| CHG-0757–CHG-0758 | APPLIED (user-confirmed) | docs; `IRT_DATA_DIR` | 15 `metrics/composite_*`, `context/glance/` and `colour_scale.json` archived out of `processed_optimised`; manifest regenerated. | Manifest rescan. | 586b390 | Archive: `_archive_composites_glance_20261028/` (182 MB). |
+| CHG-0759–CHG-0761 | APPLIED (user-confirmed) | `config/metrics_registry.py`, tests, docs; `IRT_DATA_DIR` | `gw_*` ×4, JRC rp10/50/500 + RP-100 severity index, `swbgt_empirical_*` ×4 retired from the dashboard; their published data deleted. | Targeted tests. | ff87013 | — |
+| CHG-0763–CHG-0766 | APPLIED (user-confirmed) | `config/metrics_registry.py`, `app/ribbon.py`, tests; `IRT_DATA_DIR` | Water Risk retired from the dashboard and pillar; ribbon offers only pillar domains; `water_scarcity_*` data deleted. | Streamlit-verified. | 70a3392 | Registry entries kept for `prepare_dashboard water-availability`. |
+| CHG-0767–CHG-0770 | REJECTED (user-confirmed) | — | Retire `r95p_interannual_variability` (and the related dropdown exclusion fix). | — | — | User kept the metric; it moved to its own builder in CHG-0778. |
+| CHG-0771–CHG-0773 | APPLIED (user-confirmed) | app, `tools/optimized/build_processed_optimised.py`, tests | Glance view-model, Overview/landing and exports code removed; builder Glance stage and manifest key removed. | Targeted tests vs clean HEAD. | fc4f1e1 | — |
+| CHG-0762, CHG-0774 | APPLIED (user-confirmed) | `config/metrics_registry.py`, `app/{dashboard_bundle_runtime,map_pipeline,ribbon}.py`, tests, `MANIFEST.md` | Sector-wise metric lists moved into `DOMAINS` (admin district/block gate kept); composite-only app branches removed. | Registry snapshot byte-identical across 12 contexts; targeted tests. | 0095761 | — |
+| CHG-0776, CHG-0777 | APPLIED (user-confirmed) | `tools/optimized/build_processed_optimised.py`, `tools/runs/prepare_dashboard.py`, tests, `MANIFEST.md` | Builder drops proposal columns, composite float64, `frozen_rulers` manifest block and frozen audit; `MANIFEST_ARTIFACT_VERSION` 6. Runner drops composite/proposal steps and composite slugs from publish. | Plan diff vs HEAD; targeted tests. | 6fa93c0 | On HEAD every `climate-hazards` run republished 7 composites. |
+| CHG-0778 | APPLIED (user-confirmed) | `compute/r95p_variability.py`, `tools/pipeline/build_r95p_interannual_variability.py`, `prepare_dashboard.py`, tests, docs | r95p builder moved unchanged into its own module/tool; `dashboard-package` rebuilds it after the climate masters. | Real-data parity (Telangana district/block, Lakshadweep): identical to old builder and published masters. | 3b6b4fc | — |
+| CHG-0781 | APPLIED (user-confirmed) | `tools/runs/refresh_dashboard_riverine_flood_bundle.ps1`, docs | Composite step and retired JRC slugs removed (also fixed the publish step, which failed on the retired index). | `-PlanOnly`. | f606ef9 | — |
+| CHG-0782 | APPLIED (user-confirmed) | `tools/runs/refresh_dashboard_climate_bundles.ps1`, docs | Bundles take metrics from domain lists; Hydropower runs the r95p builder; publishes source + derived only; `twb_*` never recomputed or republished. | `-PlanOnly` full + scoped; diffed vs previous script. | 8f66802 | Now also refreshes and publishes aridity and r95p. |
+| CHG-0775, CHG-0779, CHG-0780 | APPLIED (user-confirmed) | 60 deleted paths; `config/{dashboard_bundles,metrics_registry}.py`, app, `viz/colors.py`, `tools/diagnostics/roster_audit.py`, tests, docs; `IRT_DATA_DIR` | Composite, proposal-bundle, bundle-weight and frozen-ruler code, rulers, tools, diagnostics and tests deleted; registry entries removed; spec slimmed; `processed/composite_*` deleted. | Import sweep, producer `--help`, registry snapshot, plan diffs, targeted tests, full-suite collection (0 errors). | b3165ca | — |
+| CHG-0783 | APPLIED (user-confirmed) | `compute/master_builder.py` | `build_master_metrics --help` crashed on an unescaped `%` in the `--workers` help; escaped as `%%`. | `--help` exit 0. | this commit | Pre-existing bug, also on HEAD. |
+| CHG-0784 | APPLIED (user-confirmed) | `docs/HANDOFF.md` | Persisted the vendor-cleanup programme (CHG-0748..0783) and superseded the deleted pilot's open CHGs. | Documentation only. | this commit | Requested directly by the user. |
 | CHG-0001 | SUGGESTED |  |  |  |  |  |
 
 Statuses:
@@ -84,12 +101,12 @@ Add sections per file as needed:
 |---|---|---|---|---|---|
 |  |  |  |  |  |  |
 
-### tools/diagnostics/heat_risk_national_ruler_pilot.py
+### tools/diagnostics/heat_risk_national_ruler_pilot.py (deleted in CHG-0779)
 
 | Change ID | Status | Summary | Tests / Checks | Snapshot | Notes |
 |---|---|---|---|---|---|
 | CHG-0349–CHG-0354 | APPLIED (user-confirmed) | District-only pilot hardened with canonical roster coverage, configured-weight gates, finite masks, and exact mid-rank CDF support. | 9 targeted tests pass; three-state smoke passes; full-suite baseline is 15 unrelated failures. | a0ab120 | Committed. |
-| CHG-0356–CHG-0360 | SUGGESTED | Dirty implementation intended to close strict validation, reconciliation/degraded-output, warning, and help-text gaps found in review. | New tests exist but no post-edit tests have been run. | a0ab120 + dirty | Review the entire working set before requesting user confirmation or committing. |
+| CHG-0356–CHG-0360 | SUPERSEDED (by CHG-0779) | Dirty implementation intended to close strict validation, reconciliation/degraded-output, warning, and help-text gaps found in review. | New tests exist but no post-edit tests have been run. | a0ab120 + dirty | Review the entire working set before requesting user confirmation or committing. |
 
 ---
 
@@ -113,15 +130,24 @@ Add sections per file as needed:
 - [ ] `MODEL_DEFAULTS` in `tools/diagnostics/wbgt_route_b_prepare.py` (pilot default) still names CMCC-CM2-SR5; the publishers don't use it.
 - [ ] To disclose: 111 mainland + 50 island cells keep raw temperature; the first winter season reads a raw December; KIOST-ESM absent from wet-bulb; CMCC-CM2-SR5 and TaiESM1 dropped from temperature metrics.
 
+### processed_optimised vendor cleanup (done; follow-ups)
+
+- [ ] Every published metric has a builder except sea-level rise (hand-published, no `processed/` source). The 4 shade WBGT and 5 Route B metrics rebuild from staging in the gitignored `scratch/` (`scratch/wbgt_shade_carbonplan_release`, `scratch/wbgt_route_b_national/assembly`); `scratch/` must not be deleted while that holds.
+- [ ] `processed_optimised/logs/` (157 MB of old `dashboard_climate_refresh` logs) and `shade_method_identity.json`: decide keep / move out before the vendor handoff.
+- [ ] Excluded metrics can still reach the ribbon dropdown if added to a domain list: `get_metrics_for_domain` does not check `DASHBOARD_EXCLUDED_METRICS` (fix was in rejected CHG-0767).
+- [ ] `prepare_dashboard climate-hazards` / `dashboard-package` still have no `twb_*` guard; always pass an explicit `--metrics` list without `twb_*` (the climate refresh script is guarded since CHG-0782).
+- [ ] `notebooks/hwm_composite_sensitivity.ipynb` imports deleted composite modules; kept as a record, no longer runs.
+- [ ] Root `_scratch_logs/` (2.4 MB of Sept aridity/QDM/WBGT console logs) awaiting a delete decision.
+
 ### Earlier threads
 
 - [ ] CHG-0031: `--level admin` non-scoped optimized-bundle build under-plans geometry (2 tasks, missing `adm1.geojson` + `admin_block_index.parquet`); parity audit reports `issues=1`. `--include-shared-admin-artifacts` flag does not fix it. See ledger entry.
 - [ ] Sectoral lens rework: Life & Livelihood Loss Risk dossier + config migration still outstanding (the other 7 sectoral bundles are migrated).
 - [ ] CHG-0032-RT: Agricultural Risk artifact rebuild deferred to data-prod environment — see BL-0021 for commands and prerequisites.
-- [ ] Branch `add_flood_depth` is 7 commits ahead of `origin/add_flood_depth`; not pushed.
+- [ ] Branch `add_flood_depth` is 54+ commits ahead of `origin/add_flood_depth`; not pushed.
 - [ ] CHG-0026, CHG-0027, CHG-0030 acceptance pending (committed/deferred per in-chat ledger; user has not issued `Applied CHG-xxxx`).
-- [ ] CHG-0355: resolve the original combined strict-validation proposal against the dirty implementation's split IDs CHG-0356/CHG-0357.
-- [ ] CHG-0356–CHG-0360: review the uncommitted implementation and tests for strict shard/area gates, reconciliation status separation, stable degraded output, warning-free support assembly, and CLI/docs accuracy.
+- [x] CHG-0355: superseded by CHG-0779 (pilot deleted).
+- [x] CHG-0356–CHG-0360: superseded by CHG-0779 (pilot deleted).
 - [ ] Decide whether to retain or remove the two untracked smoke directories and `notebooks/irt_place_map.html`; do not delete them without explicit approval.
 
 ---
@@ -141,7 +167,7 @@ Add sections per file as needed:
 6) Re-check the frozen matrix any time: `python -m tools.pipeline.build_release_matrix --check-frozen` (exit 0 = no frozen model missing).
 7) Full pytest is deferred to the §5 step 11 gate; never run it during long computes.
 
-### Earlier (Heat Risk pilot, 2026-09-08)
+### Earlier (Heat Risk pilot, 2026-09-08) — obsolete: the pilot tool was deleted in CHG-0779
 
 1) Confirm snapshot:
    - `git status --short --branch`
