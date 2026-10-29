@@ -5,7 +5,7 @@ but are intentionally kept out of the runtime package.
 
 Run these from the **repo root** so imports like `paths.py` resolve correctly.
 
-## City-tier outdoor WBGT comparison (CHG-0005–0008)
+## City-tier outdoor WBGT comparison (CHG-0005–0009)
 
 `python -m tools.diagnostics.plot_wbgt_city_comparison --bundle D:/projects/irt_data/processed_optimised`
 reads the frozen roster/coordinates and scale provenance from
@@ -13,6 +13,8 @@ reads the frozen roster/coordinates and scale provenance from
 maintained design is written as PNG/SVG/PDF to `docs/figures/wbgt_city_tiers/`,
 with city audit CSV, summary and input-hash provenance. Rebuilding overwrites
 these exports. Historical = 1990–2010; future = 2060–2080 SSP5-8.5.
+The current layout leads with the city-count comparison, larger panels/dots,
+light outlines and a central transition arrow; it retains the shared mathematical legend.
 Both panels retain fixed positions and shared 50/100/150/200-day colour breaks;
 mathematical labels use Computer Modern mathtext. The headline compares cities
 with values in both periods at >=150 days/year. Superseded figure folders and

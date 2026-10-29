@@ -6,6 +6,18 @@ Computer Modern mathematical labels; CHG-0008 consolidates the approved figure,
 inputs and renderer and removes superseded exports. Older versions remain in Git
 history, not in the current figure directory.
 
+CHG-0009 strengthens the visual hierarchy with a large “From 67 cities to 696.”
+headline (future count in deep red), larger panels/dots, lighter circle outlines,
+a central transition arrow, a larger mathematical legend and a shorter caption.
+Repeated counts below the circles are removed. Values, colours and coordinates
+are unchanged; the canonical exports are replaced rather than versioned in folders.
+CHG-0010 moves the tier labels to the bottom arcs, with upright lettering, and
+uses “Pessimistic (SSP5-8.5)” beneath the Future heading.
+CHG-0011 reduces the tier labels from 14 pt to 12 pt for more clearance from
+nearby dots; all other figure elements and data are preserved.
+Geometric validation at the final figure scale confirms that none of the tier-label
+glyph outlines intersect any city dot. Raw city audits and summary counts are unchanged.
+
 ## Interpretation
 
 - Metric: mean annual days with outdoor WBGT ≥32°C (Route B).
@@ -65,12 +77,20 @@ Close open output files before rebuilding, since Windows can lock PDFs or CSVs.
 
 ## Validation
 
-The canonical PNG is byte-identical to the approved rounded preview. All 1,000
+The CHG-0008 consolidated PNG was byte-identical to its approved rounded preview.
+CHG-0009 intentionally changes the layout and dot radius from 0.013 to 0.0145.
+All 1,000
 city identities and coordinates, raw values, classes and summary counts were
 preserved during consolidation. Rounded classes were checked for all 2,000
 city-period dots; exact boundaries enter the higher bin, extremes clip and NaNs
 stay grey. Source input hashes match the relocated inputs. The renderer builds
 without the retired single-panel module or any superseded folder.
+
+CHG-0009 checks: city audit and summary data unchanged from the committed version;
+minimum dot-centre spacing 0.04855 exceeds the enlarged diameter 0.029; repeated
+count labels removed and the short block-average caption present. Manual review
+confirms readable headline, equal panel sizes, non-overlapping dots and a clear
+central arrow. PNG/SVG/PDF are regenerated together in the canonical directory.
 
 Manual check: confirm equal panel sizes, legible mathematical labels, shared
 50/100/150/200-day breaks, fixed positions, 35 grey dots per panel and 67 → 696
