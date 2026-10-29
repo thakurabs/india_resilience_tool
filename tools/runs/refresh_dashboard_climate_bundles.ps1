@@ -3,13 +3,20 @@
 Refresh dashboard-ready admin climate bundle metrics for one state.
 
 .DESCRIPTION
-Computes only the NASA NEX climate metrics required by active thematic and
-sector-wise dashboard bundles, then rebuilds legacy masters, thematic composite
-masters, sector-wise proposal bundle masters, processed_optimised artifacts,
+Computes only the NASA NEX climate metrics listed by the selected thematic and
+sector-wise dashboard domains, then rebuilds legacy masters, derived metrics
+(r95p_interannual_variability for Hydropower), processed_optimised artifacts,
 precomputed area-weighted state headline values, and strict parity reports.
+Composites are retired and are no longer built or published (CHG-0782).
 
 Riverine Flood is excluded because it is sourced from the JRC flood-depth
 workflow, not the NEX climate compute pipeline.
+
+The five twb_* wet-bulb metrics are never refreshed: processed_optimised holds
+QDM-corrected values that a recompute from processed would overwrite.
+
+.PARAMETER SkipBundles
+Skip the derived-metric builds (r95p_interannual_variability).
 
 .PARAMETER FailOnComputeError
 By default, per-task compute failures (e.g. metrics whose input years are
@@ -293,14 +300,8 @@ import os
 import sys
 from india_resilience_tool.config.paths import get_paths_config
 from tools.pipeline import compute_indices_multiprocess as CMP
-from india_resilience_tool.config.dashboard_bundles import (
-    DASHBOARD_BUNDLES,
-    THEMATIC_DASHBOARD_BUNDLES,
-    SECTOR_WISE_DASHBOARD_BUNDLES,
-)
-from india_resilience_tool.config.bundle_weights import get_bundle_weights
-from india_resilience_tool.config.metrics_registry import DOMAINS
-from india_resilience_tool.config.proposal_bundles import get_proposal_bundle_source_metric_slugs
+from india_resilience_tool.config.dashboard_bundles import DASHBOARD_BUNDLES
+from india_resilience_tool.config.metrics_registry import get_metrics_for_domain
 
 
 def _norm(value):
@@ -309,10 +310,27 @@ def _norm(value):
 
 compute_slugs = {m["slug"] for m in CMP.METRICS}
 
+# CHG-0782: metrics built by a dedicated derived-metric builder rather than the
+# climate compute pipeline. Each runs after its bundle's masters.
+DERIVED_METRIC_BUILDERS = {
+    "r95p_interannual_variability": "tools.pipeline.build_r95p_interannual_variability",
+}
+
+# CHG-0782: the five wet-bulb metrics are QDM-corrected in processed_optimised but
+# uncorrected in processed (README "Wet-bulb (twb) metrics"). Recomputing and
+# republishing them here would overwrite the corrected values, so they are left out
+# of every bundle until BL-0031 adds a real guard.
+GUARDED_SLUGS = (
+    "twb_annual_max",
+    "twb_annual_mean",
+    "twb_days_ge_28",
+    "twb_days_ge_30",
+    "twb_summer_mean",
+)
+
 # -Bundle scoping: PowerShell serializes the requested canonical bundle names as
 # JSON into IRT_SELECTED_BUNDLES_JSON (robust against spaces / & / | in names).
-selected_thematic = list(THEMATIC_DASHBOARD_BUNDLES)
-selected_sector = list(SECTOR_WISE_DASHBOARD_BUNDLES)
+selected = [spec for spec in DASHBOARD_BUNDLES if spec.canonical_bundle != "Riverine Flood"]
 
 raw = os.environ.get("IRT_SELECTED_BUNDLES_JSON", "").strip()
 if raw:
@@ -350,87 +368,46 @@ if raw:
                 file=sys.stderr,
             )
             sys.exit(2)
-        selected_thematic = [s for s in THEMATIC_DASHBOARD_BUNDLES if s.canonical_bundle in resolved_set]
-        selected_sector = [s for s in SECTOR_WISE_DASHBOARD_BUNDLES if s.canonical_bundle in resolved_set]
+        selected = [s for s in selected if s.canonical_bundle in resolved_set]
 
-thematic_composites = [
-    spec.composite_slug
-    for spec in selected_thematic
-    if spec.canonical_bundle != "Riverine Flood"
-]
-
-sector_composites = [spec.composite_slug for spec in selected_sector]
-
-wanted = set()
-scored_by_bundle = {}
-for spec in selected_thematic:
-    if spec.canonical_bundle == "Riverine Flood":
-        continue
-    entries = list(get_bundle_weights(spec.canonical_bundle))
-    scored_by_bundle[spec.canonical_bundle] = {entry.metric_slug for entry in entries}
-    for entry in entries:
-        wanted.add(entry.metric_slug)
-
-for spec in selected_sector:
-    for slug in get_proposal_bundle_source_metric_slugs(spec.composite_slug):
-        wanted.add(slug)
-
-# CHG-0012: include Heat Stress diagnostic slugs that appear under the domain
-# but are not scored in composite_heat_stress (WBGT/SWBGT). They are grid-first
-# and must be refreshed alongside scored Heat Stress inputs -- but only when
-# Heat Stress is actually in scope.
-diagnostic_slugs = []
-if any(spec.canonical_bundle == "Heat Stress" for spec in selected_thematic):
-    heat_stress_domain = set(DOMAINS.get("Heat Stress", []))
-    heat_stress_scored = scored_by_bundle.get("Heat Stress", set())
-    diagnostic_slugs = sorted(
-        (heat_stress_domain - heat_stress_scored - {"composite_heat_stress"}) & compute_slugs
-    )
-    wanted.update(diagnostic_slugs)
-
-# CHG-0044 (C2): emit a per-bundle breakdown in addition to the flat union keys.
-# Each bundle entry carries its own compute/master/composite scope so the runner can
-# loop bundle-by-bundle with fail isolation, then run a single union optimized+audit
-# pass over the bundles that succeeded. Bundles are emitted in DASHBOARD_BUNDLES
-# (catalog) order so the report scope token is deterministic. Heat Stress diagnostic
-# slugs (WBGT/SWBGT) are folded into the Heat Stress bundle's source_metrics so they
-# are computed/mastered with that bundle, never globally.
-sel_thematic_ids = {id(s) for s in selected_thematic}
-sel_sector_ids = {id(s) for s in selected_sector}
+# CHG-0782: each bundle refreshes the metrics its dashboard domain lists (composites
+# are retired), split into climate-compute metrics and derived metrics. Bundles are
+# emitted in DASHBOARD_BUNDLES (catalog) order so the report scope token is
+# deterministic; a bundle with neither (e.g. Water Risk) is skipped.
 bundles = []
-for spec in DASHBOARD_BUNDLES:
-    if spec.canonical_bundle == "Riverine Flood":
+skipped = []
+excluded = set()
+for spec in selected:
+    domain_slugs = get_metrics_for_domain(spec.canonical_bundle, spatial_family="admin")
+    excluded.update(slug for slug in domain_slugs if slug in GUARDED_SLUGS)
+    srcs = sorted(slug for slug in domain_slugs if slug in compute_slugs and slug not in GUARDED_SLUGS)
+    derived = [slug for slug in domain_slugs if slug in DERIVED_METRIC_BUILDERS]
+    if not srcs and not derived:
+        skipped.append(spec.canonical_bundle)
         continue
-    if id(spec) in sel_thematic_ids:
-        diags = list(diagnostic_slugs) if spec.canonical_bundle == "Heat Stress" else []
-        srcs = sorted(
-            (scored_by_bundle.get(spec.canonical_bundle, set()) | set(diags)) & compute_slugs
-        )
-        bundles.append({
-            "canonical": spec.canonical_bundle,
-            "family": "thematic",
-            "composite_slug": spec.composite_slug,
-            "source_metrics": srcs,
-            "diagnostic_slugs": diags,
-        })
-    elif id(spec) in sel_sector_ids:
-        srcs = sorted(
-            set(get_proposal_bundle_source_metric_slugs(spec.composite_slug)) & compute_slugs
-        )
-        bundles.append({
-            "canonical": spec.canonical_bundle,
-            "family": "sector",
-            "composite_slug": spec.composite_slug,
-            "source_metrics": srcs,
-            "diagnostic_slugs": [],
-        })
+    bundles.append({
+        "canonical": spec.canonical_bundle,
+        "family": spec.group_key,
+        "source_metrics": srcs,
+        "derived_metrics": [
+            {"slug": slug, "module": DERIVED_METRIC_BUILDERS[slug]} for slug in derived
+        ],
+    })
+
+if not bundles:
+    print(
+        "No selected bundle has climate-compute or derived metrics to refresh"
+        + (f" (skipped: {', '.join(skipped)})." if skipped else "."),
+        file=sys.stderr,
+    )
+    sys.exit(2)
 
 cfg = get_paths_config()
 print(json.dumps({
-    "source_metrics": sorted(wanted & compute_slugs),
-    "diagnostic_slugs": diagnostic_slugs,
-    "thematic_composites": thematic_composites,
-    "sector_composites": sector_composites,
+    "source_metrics": sorted({slug for b in bundles for slug in b["source_metrics"]}),
+    "derived_metrics": sorted({d["slug"] for b in bundles for d in b["derived_metrics"]}),
+    "excluded_slugs": sorted(excluded),
+    "skipped_bundles": skipped,
     # CHG-0052: emit the per-bundle breakdown as a dedicated top-level JSON-array
     # *string* (not a nested array-of-objects). PowerShell re-parses this string with
     # ConvertFrom-Json, which is robust to the Windows PowerShell single-element-array
@@ -753,12 +730,13 @@ function Get-StaleMasterSlugs {
     }
 }
 
-# CHG-0044 (C2): deterministic, compact report scope token built from composite slugs
-# in catalog order plus a short stable hash of that ordered set. Used for any subset or
-# partial-success run so it can never silently overwrite a clean full-scope report.
+# CHG-0044 (C2): deterministic, compact report scope token built from bundle names
+# in catalog order plus a short stable hash of that ordered set (CHG-0782: bundle names
+# replace the retired composite slugs). Used for any subset or partial-success run so
+# it can never silently overwrite a clean full-scope report.
 function Get-ScopeToken {
-    param([Parameter(Mandatory = $true)][AllowEmptyCollection()][string[]]$CompositeSlugs)
-    $ordered = @($CompositeSlugs)
+    param([Parameter(Mandatory = $true)][AllowEmptyCollection()][string[]]$BundleNames)
+    $ordered = @($BundleNames)
     if ($ordered.Count -eq 0) { return "none" }
     $joined = ($ordered -join ",")
     $sha = [System.Security.Cryptography.SHA1]::Create()
@@ -769,7 +747,7 @@ function Get-ScopeToken {
         $sha.Dispose()
     }
     $hash8 = $hash.Substring(0, 8)
-    $short = ($ordered | ForEach-Object { ($_ -replace '^composite_', '') }) -join "+"
+    $short = ($ordered | ForEach-Object { ($_.ToLowerInvariant() -replace '[^a-z0-9]+', '_').Trim('_') }) -join "+"
     $safe = Get-SafePathToken -Value $short
     if ($safe.Length -gt 48) { $safe = $safe.Substring(0, 48) }
     return "${safe}_${hash8}"
@@ -814,9 +792,9 @@ function Remove-TaintedMasterOutputs {
 
 $scope = $scopeJson | ConvertFrom-Json
 $sourceMetrics = @($scope.source_metrics)
-$diagnosticSlugs = @($scope.diagnostic_slugs)
-$thematicComposites = @($scope.thematic_composites)
-$sectorComposites = @($scope.sector_composites)
+$derivedMetrics = @($scope.derived_metrics)
+$excludedSlugs = @($scope.excluded_slugs)
+$skippedBundles = @($scope.skipped_bundles)
 # CHG-0052: re-parse the dedicated bundles JSON-array string and normalize to a clean
 # array of bundle objects. Re-parsing a top-level array string (rather than reading a
 # nested `bundles` property) avoids the Windows PowerShell single-element-array collapse
@@ -837,9 +815,9 @@ if ($bundles.Count -eq 0) {
     throw "Resolver returned no usable bundles for the selected scope."
 }
 $baseOutputRoot = [string]$scope.base_output_root
-$optimizedMetrics = @($sourceMetrics + $thematicComposites + $sectorComposites | Sort-Object -Unique)
+$optimizedMetrics = @($sourceMetrics + $derivedMetrics | Sort-Object -Unique)
 
-if ($sourceMetrics.Count -eq 0) {
+if ($sourceMetrics.Count -eq 0 -and $derivedMetrics.Count -eq 0) {
     throw "No thematic/sector-wise source metrics were selected."
 }
 
@@ -895,9 +873,13 @@ Write-Host "  state: $State"
 Write-Host "  levels: $($levelsToRun -join ', ')"
 Write-Host "  python: $Python"
 Write-Host "  source_metrics: $($sourceMetrics.Count)"
-Write-Host "  diagnostic_slugs: $($diagnosticSlugs.Count)"
-Write-Host "  thematic_composites: $($thematicComposites.Count)"
-Write-Host "  sector_composites: $($sectorComposites.Count)"
+Write-Host "  derived_metrics: $($derivedMetrics.Count)"
+if ($excludedSlugs.Count -gt 0) {
+    Write-Host "  excluded (QDM-corrected twb_* in processed_optimised; never recomputed here): $($excludedSlugs -join ', ')"
+}
+if ($skippedBundles.Count -gt 0) {
+    Write-Host "  skipped bundles (no climate-compute or derived metrics): $($skippedBundles -join ', ')"
+}
 Write-Host "  optimized_metric_roots: $($optimizedMetrics.Count)"
 Write-Host "  bundles: $($bundles.Count)"
 Write-Host "  allow_partial_publish: $AllowPartialPublish"
@@ -945,7 +927,7 @@ foreach ($levelName in $levelsToRun) {
     }
     Write-Host "  slug-state: stale=$($staleSlugs.Count) forced=$($forcedAll.Count) of $($sourceMetrics.Count) in-scope source metrics"
 
-    $succeeded = @()   # bundle objects that completed compute->master->composite
+    $succeeded = @()   # bundle objects that completed compute->master->derived
     $failed = @()      # [pscustomobject]@{ bundle; error }
     # CHG-0059: per-level compute-failure records, appended before any -FailOnComputeError
     # throw so they survive the per-bundle catch and feed the summary + sidecar.
@@ -962,7 +944,7 @@ foreach ($levelName in $levelsToRun) {
         $bsources = @($bundleSpec.source_metrics)
         Write-Host ""
         Write-Host "------------------------------------------------------------------------------"
-        Write-Host "BUNDLE: $bname [$($bundleSpec.family)] -> $($bundleSpec.composite_slug) ($levelName)"
+        Write-Host "BUNDLE: $bname [$($bundleSpec.family)] ($levelName)"
         Write-Host "------------------------------------------------------------------------------"
 
         # CHG-0059: per-compute-step records for this bundle ({ label; log; failed }).
@@ -1052,25 +1034,18 @@ foreach ($levelName in $levelsToRun) {
             }
 
             if (-not $SkipBundles) {
-                if ($bundleSpec.family -eq "thematic") {
-                    $compositeArgs = @(
-                        "-m", "tools.pipeline.build_composite_metrics",
+                # CHG-0782: derived metrics (r95p_interannual_variability) are built from
+                # their source yearly ensembles after this bundle's masters. Always
+                # overwritten, as the retired proposal-bundle step did.
+                foreach ($derived in @($bundleSpec.derived_metrics)) {
+                    if ($null -eq $derived) { continue }
+                    $derivedArgs = @(
+                        "-m", [string]$derived.module,
                         "--state", $State,
                         "--level", $levelName,
-                        "--overwrite",
-                        "--metric", [string]$bundleSpec.composite_slug
+                        "--overwrite"
                     )
-                    Invoke-NativeChecked -Label "Build thematic composite [$bname] ($levelName)" -Arguments $compositeArgs
-                }
-                else {
-                    $proposalArgs = @(
-                        "-m", "tools.pipeline.build_proposal_bundles",
-                        "--state", $State,
-                        "--level", $levelName,
-                        "--overwrite",
-                        "--bundle", [string]$bundleSpec.composite_slug
-                    )
-                    Invoke-NativeChecked -Label "Build sector proposal [$bname] ($levelName)" -Arguments $proposalArgs
+                    Invoke-NativeChecked -Label "Build derived metric $($derived.slug) [$bname] ($levelName)" -Arguments $derivedArgs
                 }
             }
 
@@ -1109,11 +1084,17 @@ foreach ($levelName in $levelsToRun) {
     # CHG-0046 (W1.g): single union optimized+audit pass over the bundles that succeeded.
     # Default policy never produces a mixed-generation runtime: if any bundle failed and
     # -AllowPartialPublish was not supplied, skip optimized+audit entirely for this level.
-    $publishedComposites = @($succeeded | ForEach-Object { [string]$_.composite_slug })
+    $publishedBundles = @($succeeded | ForEach-Object { [string]$_.canonical })
     $publishedSources = @()
-    foreach ($b in $succeeded) { $publishedSources += @($b.source_metrics) }
+    $publishedDerived = @()
+    foreach ($b in $succeeded) {
+        $publishedSources += @($b.source_metrics)
+        foreach ($d in @($b.derived_metrics)) {
+            if ($null -ne $d) { $publishedDerived += [string]$d.slug }
+        }
+    }
     $publishedSources = @($publishedSources | Sort-Object -Unique | Where-Object { -not $slugState[$_].Tainted })
-    $publishSet = @($publishedSources + $publishedComposites | Sort-Object -Unique)
+    $publishSet = @($publishedSources + $publishedDerived | Sort-Object -Unique)
 
     $levelHadFailure = ($failed.Count -gt 0)
     $publish = $true
@@ -1138,7 +1119,7 @@ foreach ($levelName in $levelsToRun) {
         $reportPath = Join-Path $ReportRoot "parity_report_${stateToken}_${levelName}_dashboard_climate.json"
     }
     else {
-        $scopeToken = Get-ScopeToken -CompositeSlugs $publishedComposites
+        $scopeToken = Get-ScopeToken -BundleNames $publishedBundles
         $reportPath = Join-Path $ReportRoot "parity_report_${stateToken}_${levelName}_dashboard_climate_scope-${scopeToken}.json"
     }
 
@@ -1293,7 +1274,7 @@ foreach ($o in $runOutcomes) {
 
 Write-Host ""
 Write-Host "Dashboard climate source metrics selected: $($sourceMetrics.Count)"
-Write-Host "Optimized dashboard metrics/composites selected: $($optimizedMetrics.Count)"
+Write-Host "Optimized dashboard metrics selected: $($optimizedMetrics.Count)"
 
 if ($anyFailure) {
     Write-Host "Refresh completed WITH FAILURES (one or more bundles failed)."
