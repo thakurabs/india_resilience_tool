@@ -16,7 +16,7 @@ Until then, agents should keep the working ledger **in chat** and produce a
 ## Current Working Snapshot
 
 - Snapshot Source: git
-- Live checkout: branch `add_flood_depth` @ `b3165ca` + the CHG-0783/0784 commit, 54 commits ahead of origin (includes a parallel session's figure and QA-log commits), untracked scratch/diagnostics only
+- Live checkout: branch `add_flood_depth` @ `66ba9a6` + this HANDOFF commit, 56 commits ahead of origin (includes a parallel session's figure and QA-log commits), untracked scratch/diagnostics only
 - Release worktree: `D:/projects/irt_release_qdm_v1` (WSL `/mnt/d/projects/irt_release_qdm_v1`), branch `release/qdm_v1` @ `3b7115f`, clean apart from untracked `.scratch/` and the CHG-0727 test fix (uncommitted there)
 - Nothing pushed
 - Last Updated: 2026-10-29 (UTC)
@@ -82,6 +82,7 @@ Until then, agents should keep the working ledger **in chat** and produce a
 | CHG-0775, CHG-0779, CHG-0780 | APPLIED (user-confirmed) | 60 deleted paths; `config/{dashboard_bundles,metrics_registry}.py`, app, `viz/colors.py`, `tools/diagnostics/roster_audit.py`, tests, docs; `IRT_DATA_DIR` | Composite, proposal-bundle, bundle-weight and frozen-ruler code, rulers, tools, diagnostics and tests deleted; registry entries removed; spec slimmed; `processed/composite_*` deleted. | Import sweep, producer `--help`, registry snapshot, plan diffs, targeted tests, full-suite collection (0 errors). | b3165ca | — |
 | CHG-0783 | APPLIED (user-confirmed) | `compute/master_builder.py` | `build_master_metrics --help` crashed on an unescaped `%` in the `--workers` help; escaped as `%%`. | `--help` exit 0. | this commit | Pre-existing bug, also on HEAD. |
 | CHG-0784 | APPLIED (user-confirmed) | `docs/HANDOFF.md` | Persisted the vendor-cleanup programme (CHG-0748..0783) and superseded the deleted pilot's open CHGs. | Documentation only. | this commit | Requested directly by the user. |
+| CHG-0785 | APPLIED (user-confirmed) | `tools/runs/refresh_dashboard_climate_bundles.ps1`, `tools/README.md`, `docs/command_catalog.md`; `IRT_DATA_DIR` | Climate refresh parity reports and step logs default to `IRT_DATA_DIR/run_reports/` instead of `processed_optimised`; existing `processed_optimised/logs/` (3,210 files, 157 MB) moved to `run_reports/logs/`. | `-PlanOnly` shows the new roots and creates nothing; file count and byte total match after the move. | 66ba9a6 | The builder's own `parity_report.json` in the bundle root is unchanged (tested contract). |
 | CHG-0001 | SUGGESTED |  |  |  |  |  |
 
 Statuses:
@@ -133,11 +134,12 @@ Add sections per file as needed:
 ### processed_optimised vendor cleanup (done; follow-ups)
 
 - [ ] Every published metric has a builder except sea-level rise (hand-published, no `processed/` source). The 4 shade WBGT and 5 Route B metrics rebuild from staging in the gitignored `scratch/` (`scratch/wbgt_shade_carbonplan_release`, `scratch/wbgt_route_b_national/assembly`); `scratch/` must not be deleted while that holds.
-- [ ] `processed_optimised/logs/` (157 MB of old `dashboard_climate_refresh` logs) and `shade_method_identity.json`: decide keep / move out before the vendor handoff.
+- [x] `processed_optimised/logs/` moved to `IRT_DATA_DIR/run_reports/logs/` and the climate refresh script's report/log defaults repointed there (CHG-0785).
+- [ ] `shade_method_identity.json`: kept in `processed_optimised` for now (user decision 2026-10-29); the dashboard needs it only for unsigned legacy shade files (all 288 live masters are signed). Leave it, and the builder's `parity_report.json`, out of the vendor copy.
 - [ ] Excluded metrics can still reach the ribbon dropdown if added to a domain list: `get_metrics_for_domain` does not check `DASHBOARD_EXCLUDED_METRICS` (fix was in rejected CHG-0767).
 - [ ] `prepare_dashboard climate-hazards` / `dashboard-package` still have no `twb_*` guard; always pass an explicit `--metrics` list without `twb_*` (the climate refresh script is guarded since CHG-0782).
 - [ ] `notebooks/hwm_composite_sensitivity.ipynb` imports deleted composite modules; kept as a record, no longer runs.
-- [ ] Root `_scratch_logs/` (2.4 MB of Sept aridity/QDM/WBGT console logs) awaiting a delete decision.
+- [x] Root `_scratch_logs/`, `accept*` and `_scratch*` files deleted; `.scratch/` gitignored (CHG-0784).
 
 ### Earlier threads
 
