@@ -66,15 +66,17 @@ def _background_rect(root: ET.Element) -> ET.Element:
 
 
 def test_grid_first_series_legends_do_not_overlap() -> None:
-    """City and valley series must have separate readable legend positions."""
-    root = ET.fromstring(_load_generator().figure_09())
-    labels = {
-        "".join(node.itertext()): node
-        for node in _visible_text_nodes(root)
-        if "".join(node.itertext()) in {"City cell", "Valley cell"}
-    }
-    assert set(labels) == {"City cell", "Valley cell"}
-    assert abs(float(labels["City cell"].attrib["x"]) - float(labels["Valley cell"].attrib["x"])) >= 100
+    """Chart legends and tile-row labels remain separate and readable."""
+    generator = _load_generator()
+    root = ET.fromstring(generator.figure_09())
+    labels = [node for node in _visible_text_nodes(root) if "".join(node.itertext()) in {"City cell", "Valley cell"}]
+    assert {"".join(node.itertext()) for node in labels} == {"City cell", "Valley cell"}
+    for index, node in enumerate(labels):
+        bounds = generator._text_bounds(node)
+        for other in labels[index + 1:]:
+            other_bounds = generator._text_bounds(other)
+            assert (bounds.right <= other_bounds.left or other_bounds.right <= bounds.left
+                    or bounds.bottom <= other_bounds.top or other_bounds.bottom <= bounds.top)
 
 
 def test_area_weight_table_clears_wrapped_explanation() -> None:
@@ -270,3 +272,21 @@ def test_resolution_blocks_tile_district_and_preserve_zoom_geometry() -> None:
     block_b = next(node for node in district if node.attrib["data-block"] == "B")
     left_share = (220 - float(block_b.attrib["x"])) / float(block_b.attrib["width"])
     assert left_share * 62 + (1 - left_share) * 48 == pytest.approx(56.4)
+
+
+def test_grid_first_markers_and_counts_match_five_day_example() -> None:
+    """Filled markers encode qualifying days; both reduction orders stay distinct."""
+    root = ET.fromstring(_load_generator().figure_09())
+    series: dict[str, list[float]] = {}
+    for node in root.iter():
+        if "data-temperature" not in node.attrib:
+            continue
+        value = float(node.attrib["data-temperature"])
+        series.setdefault(node.attrib["data-series"], []).append(value)
+        assert (node.attrib["fill"] != "white") == (value >= 35)
+    assert set(series) == {"City cell", "Valley cell", "District average"}
+    assert all(len(values) == 5 for values in series.values())
+    assert series["District average"] == pytest.approx([(a + b) / 2 for a, b in zip(series["City cell"], series["Valley cell"])])
+    counts = {name: sum(value >= 35 for value in values) for name, values in series.items()}
+    assert counts == {"City cell": 5, "Valley cell": 0, "District average": 0}
+    assert (counts["City cell"] + counts["Valley cell"]) / 2 == 2.5

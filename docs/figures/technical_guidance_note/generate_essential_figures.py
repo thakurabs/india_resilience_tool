@@ -901,44 +901,84 @@ def figure_08() -> str:
 
 
 def figure_09() -> str:
-    """Explain threshold counts for two equal-area cells and their spatial mean."""
-    body: list[str] = []
-    days = [1, 2, 3, 4, 5]
+    """Pair temperature curves and numbered tiles with two calculation paths."""
     city = [36, 37, 38, 37, 36]
     valley = [28, 29, 30, 29, 28]
-    avg = [(a + b) / 2 for a, b in zip(city, valley)]
-    x0, y0, w, h = 90, 170, 395, 265
-    for panel_x, title, series in [(x0, "Admin-first", [("District average", avg, COLORS["grey"])]), (690, "Grid-first", [("City cell", city, COLORS["output"]), ("Valley cell", valley, COLORS["source"])])]:
-        body.append(f'<rect x="{panel_x}" y="{y0}" width="{w}" height="{h}" rx="6" fill="{COLORS["panel"]}" stroke="{COLORS["grid"]}"/>')
-        body.append(text(panel_x + w / 2, y0 - 18, title, "label", "middle"))
-        body.append(line(panel_x + 58, y0 + h - 42, panel_x + w - 28, y0 + h - 42, COLORS["muted"]))
-        body.append(line(panel_x + 58, y0 + 28, panel_x + 58, y0 + h - 42, COLORS["muted"]))
-        for temp in [28, 30, 32, 34, 36, 38]:
-            yy = y0 + h - 42 - (temp - 27) / 12 * (h - 76)
-            body.append(line(panel_x + 58, yy, panel_x + w - 28, yy, COLORS["grid"], 0.9))
-            body.append(text(panel_x + 48, yy + 4, str(temp), "tiny", "end"))
-        yy35 = y0 + h - 42 - (35 - 27) / 12 * (h - 76)
-        body.append(line(panel_x + 58, yy35, panel_x + w - 28, yy35, COLORS["hazard"], 2, "6 5"))
-        body.append(text(panel_x + w - 125, yy35 - 8, "35 deg C threshold", "tiny"))
-        for series_index, (name, vals, color) in enumerate(series):
-            pts = []
-            for i, v in enumerate(vals):
-                xx = panel_x + 78 + i * 66
-                yy = y0 + h - 42 - (v - 27) / 12 * (h - 76)
-                pts.append((xx, yy))
-                body.append(f'<circle cx="{xx}" cy="{yy}" r="4.5" fill="{color}"/>')
-            body.append(polyline(pts, color, 2.8))
-            legend_x = panel_x + 45 + series_index * 170
-            legend_y = y0 + h + 28
-            body.append(line(legend_x, legend_y - 4, legend_x + 22, legend_y - 4, color, 2.8))
-            body.append(text(legend_x + 30, legend_y, name, "small"))
-        for i, day in enumerate(days):
-            body.append(text(panel_x + 78 + i * 66, y0 + h - 20, f"D{day}", "tiny", "middle"))
-    body.extend(box(115, 500, 345, 86, "#fff8e6", COLORS["hazard"], "Average first", ["32-34 deg C all days", "Hot days ≥35°C: 0"]))
-    body.extend(box(720, 500, 345, 86, COLORS["light_rose"], COLORS["output"], "Threshold first", ["City: 5 hot days; valley: 0", "Area-weighted mean: 2.5 hot days"]))
-    body.append(arrow(485, 545, 690, 545))
-    body.extend(box(100, 620, 1000, 84, COLORS["light_teal"], COLORS["process"], "Two equal-area cells: (5 + 0) / 2 = 2.5 days", ["A spatial mean of annual cell counts; not one event lasting 2.5 days."]))
-    return Svg().wrap(body, "FIG-09. Admin-first vs grid-first", "Worked example of nonlinear threshold bias.")
+    average = [(a + b) / 2 for a, b in zip(city, valley)]
+    threshold = 35
+    body = [
+        text(600, 85, "The order of calculation changes the result.", "label", "middle"),
+        text(600, 125, "Five days · two equal-area cells · threshold 35°C", "label", "middle", {"style": "font-weight:400"}),
+        text(100, 175, "Daily maximum temperature (°C)", "label"),
+        text(925, 175, "The same values, day by day (°C)", "label", "middle"),
+    ]
+
+    def ypos(value: float) -> float:
+        """Position a temperature on the shared 27–39°C axis."""
+        return 400 - (value - 27) / 12 * 200
+
+    for value in [28, 30, 32, 34, 36, 38]:
+        y = ypos(value)
+        body.append(line(100, y, 640, y, COLORS["grid"], 0.9))
+        body.append(text(84, y + 6, str(value), "label", "end", {"style": "font-weight:400"}))
+    body.extend([
+        line(100, 200, 100, 400, COLORS["muted"], 1.4),
+        line(100, 400, 640, 400, COLORS["muted"], 1.4),
+        line(100, ypos(threshold), 640, ypos(threshold), COLORS["hazard"], 2, "6 5"),
+        text(115, ypos(threshold) + 24, "35°C threshold", "label", attrs={"style": "font-weight:400"}),
+    ])
+    series = [("City cell", city, COLORS["output"], None, 135),
+              ("Valley cell", valley, COLORS["source"], None, 340),
+              ("District average", average, COLORS["muted"], "7 5", 545)]
+    for name, values, color, dash, legend_x in series:
+        points = [(130 + index * 115, ypos(value)) for index, value in enumerate(values)]
+        body.append(polyline(points, color, 2.8, dash))
+        for (x, y), value in zip(points, values):
+            fill = color if value >= threshold else "white"
+            body.append(f'<circle cx="{x}" cy="{y}" r="5" fill="{fill}" stroke="{color}" stroke-width="2" data-series="{name}" data-temperature="{value}"/>')
+        body.append(line(legend_x - 35, 460, legend_x - 10, 460, color, 2.8, dash))
+        body.append(text(legend_x, 466, name, "label", attrs={"style": "font-weight:400"}))
+    for index in range(5):
+        body.append(text(130 + index * 115, 430, f"Day {index + 1}", "label", "middle", {"style": "font-weight:400"}))
+        body.append(text(842 + index * 65, 230, f"Day {index + 1}", "label", "middle", {"style": "font-weight:400"}))
+    for name, values, y in [("City cell", city, 250), ("Valley cell", valley, 320)]:
+        body.append(text(690, y + 29, name, "label", attrs={"style": "font-weight:400"}))
+        for index, value in enumerate(values):
+            fill = COLORS["light_rose"] if value >= threshold else "white"
+            stroke = COLORS["output"] if value >= threshold else COLORS["grey"]
+            x = 815 + index * 65
+            body.append(rect(x, y, 54, 44, fill, stroke, radius=4))
+            body.append(text(x + 27, y + 29, str(value), "label", "middle"))
+    body.append(text(925, 402, "Highlighted tiles and filled markers: ≥ 35°C", "label", "middle", {"style": "font-weight:400"}))
+    city_count = sum(value >= threshold for value in city)
+    valley_count = sum(value >= threshold for value in valley)
+    grid_first = (city_count + valley_count) / 2
+    admin_first = sum(value >= threshold for value in average)
+    body.extend([
+        line(80, 492, 1140, 492, COLORS["grid"], 1),
+        line(600, 510, 600, 665, COLORS["grid"], 1),
+        text(300, 530, "Count first (IRT)", "label", "middle", {"style": "fill:#2b8a7e"}),
+        text(300, 566, f"City: {city_count} days; valley: {valley_count} days", "label", "middle", {"style": "font-weight:400"}),
+        arrow(300, 578, 300, 601),
+        text(300, 630, "Average the two cell counts", "label", "middle", {"style": "font-weight:400"}),
+        text(300, 667, f"({city_count} + {valley_count}) ÷ 2 = {grid_first:g} hot days", "label", "middle"),
+        text(900, 530, "Average temperatures first", "label", "middle"),
+        text(900, 566, "32, 33, 34, 33, 32°C", "label", "middle", {"style": "font-weight:400"}),
+        arrow(900, 578, 900, 601),
+        text(900, 630, "Count days at or above 35°C", "label", "middle", {"style": "font-weight:400"}),
+        text(900, 667, f"{admin_first} hot days", "label", "middle"),
+    ])
+    return Svg().wrap(
+        body,
+        "Figure 5. Counting hot days before spatial averaging",
+        "A line chart and numbered tiles show the same five daily temperatures for two equal-area "
+        "cells: city 36, 37, 38, 37, 36°C and valley 28, 29, 30, 29, 28°C. Their daily district "
+        "average is 32, 33, 34, 33, 32°C. Filled markers and highlighted tiles identify temperatures "
+        "at or above 35°C. Two parallel calculation paths below show the effect of operation order. "
+        "Counting first gives five city days and zero valley days, averaging 2.5. Averaging "
+        "temperatures first gives zero qualifying days. The 2.5 is a spatial mean over the "
+        "five-day example, not an event lasting 2.5 days.",
+    )
 
 
 def figure_10() -> str:

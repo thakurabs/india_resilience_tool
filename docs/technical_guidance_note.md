@@ -254,7 +254,7 @@ IRT first calculates climate indicators for each 0.25° grid cell. It then combi
 
 IRT calculates climate indices at the native 0.25° grid resolution before averaging them over administrative boundaries. This grid-first approach retains threshold crossings and spells that could be lost if daily temperatures or rainfall were averaged first.
 
-[FIGURE: fig_09_admin_first_vs_grid_first.svg | Illustrative two-cell example with equal cell areas: (5 + 0) / 2 = 2.5 hot days. This is a spatial mean of annual counts, not an event lasting 2.5 days; averaging temperature before thresholding gives a different result.]
+[FIGURE: fig_09_admin_first_vs_grid_first.svg | Illustrative five-day example for two equal-area cells, using a threshold of TX ≥ 35°C. Counting qualifying days in each cell first gives (5 + 0) / 2 = 2.5 hot days. Averaging daily temperatures first gives a district average below the threshold on all five days, yielding zero hot days. The 2.5 is a spatial mean of cell counts over the five days shown, not an event lasting 2.5 days.]
 
 An admin-first approach would average daily GCM values over each administrative unit before calculating the indices. Averaging first is appropriate for linear statistics such as mean temperature, but can change the result for nonlinear indices.
 
