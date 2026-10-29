@@ -35,7 +35,7 @@ powershell -ExecutionPolicy Bypass -File tools/runs/refresh_dashboard_climate_bu
 powershell -ExecutionPolicy Bypass -File tools/runs/refresh_dashboard_climate_bundles.ps1 -State Telangana -Level block -PlanOnly
 
 .EXAMPLE
-powershell -ExecutionPolicy Bypass -File tools/runs/refresh_dashboard_climate_bundles.ps1 -State Telangana -Level all -LogRoot D:/projects/irt_data/processed_optimised/logs/dashboard_climate_refresh
+powershell -ExecutionPolicy Bypass -File tools/runs/refresh_dashboard_climate_bundles.ps1 -State Telangana -Level all -LogRoot D:/projects/irt_data/run_reports/logs/dashboard_climate_refresh
 #>
 
 [CmdletBinding()]
@@ -415,6 +415,9 @@ print(json.dumps({
     "bundles_json": json.dumps(bundles),
     "base_output_root": str(cfg.base_output_root),
     "optimized_output_root": str(cfg.optimized_output_root),
+    # CHG-0785: run reports and logs live outside processed_optimised so the
+    # vendor bundle holds only what the dashboard reads.
+    "run_report_root": str(cfg.data_dir / "run_reports"),
 }))
 '@
 
@@ -837,7 +840,7 @@ if ($OverwriteMetrics.Count -gt 0) {
 }
 
 if (-not $ReportRoot) {
-    $ReportRoot = [string]$scope.optimized_output_root
+    $ReportRoot = [string]$scope.run_report_root
 }
 
 if (-not $LogRoot) {

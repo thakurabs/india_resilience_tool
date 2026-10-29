@@ -7,6 +7,15 @@ Run these from the **repo root** so imports like `paths.py` resolve correctly.
 
 ## City-tier outdoor WBGT figure (CHG-0001 / CHG-0002 / CHG-0003)
 
+Historical/future comparison preview (CHG-0005):
+`python -m tools.diagnostics.plot_wbgt_city_comparison --bundle D:/projects/irt_data/processed_optimised`
+reads the grouped city audit and published block masters, fixes every city at its
+existing coordinates, and applies the grouped figure's same five numerical colour
+intervals to both periods. Writes/overwrites PNG/SVG/PDF, a comparison CSV,
+summary and input-hash provenance in `docs/figures/wbgt_city_tiers/comparison/`.
+Historical = 1990–2010; future = 2060–2080 SSP5-8.5. Headline counts use the
+same cities with data in both periods and an explicit >=150 days/year benchmark.
+
 `python -m tools.diagnostics.plot_wbgt_city_tiers --bundle D:/projects/irt_data/processed_optimised --city-dir C:/Users/22015611/Downloads`
 reads the three `India_Tier{1,2,3}_Cities_pp.csv` lists and published block masters.
 It writes/overwrites PNG, SVG, PDF, city audit CSVs and input-hash provenance under
@@ -208,8 +217,10 @@ powershell -ExecutionPolicy Bypass -File tools/runs/refresh_dashboard_climate_bu
 ```
 
 Each executed stage writes an auditable stdout/stderr log under
-`processed_optimised/logs/dashboard_climate_refresh/<state>/<timestamp>/` by
-default; pass `-LogRoot <path>` to store logs elsewhere.
+`IRT_DATA_DIR/run_reports/logs/dashboard_climate_refresh/<state>/<timestamp>/` by
+default, and parity reports go to `IRT_DATA_DIR/run_reports/` (CHG-0785; both used to
+default into `processed_optimised`). Pass `-LogRoot` / `-ReportRoot <path>` to store
+them elsewhere.
 
 Scoping and recompute control:
 - `-Bundle "<canonical name>" [-Bundle "<another>"]` limits the whole run
