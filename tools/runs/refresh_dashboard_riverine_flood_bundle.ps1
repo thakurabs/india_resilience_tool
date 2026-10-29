@@ -3,9 +3,10 @@
 Refresh dashboard-ready Riverine Flood artifacts for one state.
 
 .DESCRIPTION
-Builds the selected state's JRC flood-depth admin masters, then rebuilds the
-district/block Riverine Flood composite masters, then refreshes the scoped
-processed_optimised artifacts and parity audit for the Riverine Flood bundle.
+Builds the selected state's JRC flood-depth admin masters, then refreshes the
+scoped processed_optimised artifacts and parity audit for the Riverine Flood
+metrics. The Riverine Flood composite and the RP-100 depth severity index are
+retired from the dashboard (CHG-0760, CHG-0781), so neither is built or published.
 
 This script is the ready-made operator workflow for any state whose JRC rasters
 and canonical admin boundaries are available.
@@ -52,8 +53,6 @@ $ErrorActionPreference = "Stop"
 $DefaultSourceManifest = "D:/projects/irt_data/jrc_raw_new/source_manifest.json"
 
 $RiverineMetrics = @(
-    "composite_flood_jrc_depth",
-    "jrc_flood_depth_index_rp100",
     "jrc_flood_extent_rp100",
     "jrc_flood_depth_rp100"
 )
@@ -192,17 +191,6 @@ if ($BlocksPath) {
 if ($Overwrite) {
     $jrcArgs += "--overwrite"
 }
-$compositeArgs = @(
-    "-m", "tools.pipeline.build_composite_metrics",
-    "--metric", "composite_flood_jrc_depth",
-    "--state", $State,
-    "--level", "district",
-    "--level", "block"
-)
-if ($Overwrite) {
-    $compositeArgs += "--overwrite"
-}
-
 $optimizedArgs = @(
     "-m", "tools.optimized.build_processed_optimised",
     "--state", $State,
@@ -246,7 +234,6 @@ if ($PlanOnly) {
 }
 
 Invoke-NativeChecked -Label "Prepare JRC flood-depth bundle" -Arguments $jrcArgs
-Invoke-NativeChecked -Label "Build Riverine Flood composite masters" -Arguments $compositeArgs
 Invoke-NativeChecked -Label "Build processed_optimised Riverine Flood bundle" -Arguments $optimizedArgs
 Invoke-NativeChecked -Label "Audit processed_optimised Riverine Flood parity" -Arguments $auditArgs
 
