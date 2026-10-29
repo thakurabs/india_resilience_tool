@@ -1,6 +1,14 @@
 {
   "metric": "wbgt_outdoor_route_b_days_ge_32",
   "shared_class_edges": [
+    0.0,
+    50.0,
+    100.0,
+    150.0,
+    200.0,
+    250.0
+  ],
+  "unrounded_source_edges": [
     0.7058626198768616,
     50.98691848945617,
     101.26797435903549,
@@ -8,8 +16,9 @@
     201.8300860981941,
     252.11114196777342
   ],
-  "scale_source": "docs\\figures\\wbgt_city_tiers\\grouped\\provenance.json",
-  "position_source": "docs\\figures\\wbgt_city_tiers\\grouped\\city_values.csv",
+  "class_rule": "Source edges rounded to nearest ten; shared actual colour bins in both panels; end classes include extremes",
+  "scale_source": "docs\\figures\\wbgt_city_tiers\\inputs\\provenance.json",
+  "position_source": "docs\\figures\\wbgt_city_tiers\\inputs\\city_values.csv",
   "position_rule": "Same city at exactly the same coordinates in both panels; fixed future ordering",
   "paired_cities": 965,
   "summary": [
@@ -31,8 +40,8 @@
     }
   ],
   "inputs_sha256": {
-    "docs\\figures\\wbgt_city_tiers\\grouped\\city_values.csv": "9d7a73b2bbedf824f9e4b8400816ccd2a9bf12acd5dea36338888db1473ac898",
-    "docs\\figures\\wbgt_city_tiers\\grouped\\provenance.json": "488ba7e86d05041b7a60b822da5677dd1c2fb53d3efa138e9ddec08f5bc96e1c",
+    "docs\\figures\\wbgt_city_tiers\\inputs\\city_values.csv": "9d7a73b2bbedf824f9e4b8400816ccd2a9bf12acd5dea36338888db1473ac898",
+    "docs\\figures\\wbgt_city_tiers\\inputs\\provenance.json": "488ba7e86d05041b7a60b822da5677dd1c2fb53d3efa138e9ddec08f5bc96e1c",
     "D:\\projects\\irt_data\\processed_optimised\\metrics\\wbgt_outdoor_route_b_days_ge_32\\masters\\admin\\block\\state=Andaman & Nicobar Islands.parquet": "5f737de00acc1bf889bd210c6e2b653a5a1d00adcf7d7b98dbeadc23c5d30762",
     "D:\\projects\\irt_data\\processed_optimised\\metrics\\wbgt_outdoor_route_b_days_ge_32\\masters\\admin\\block\\state=Andhra Pradesh.parquet": "66e0e8f0c19ee7b3217eef70dbbf8ee27935ced2b887bb2ab7b36de0f113283e",
     "D:\\projects\\irt_data\\processed_optimised\\metrics\\wbgt_outdoor_route_b_days_ge_32\\masters\\admin\\block\\state=Arunachal Pradesh.parquet": "c07edce4a748749037e566bcdea59784623096fb9657e8f05c16c045a2f769be",

@@ -5,27 +5,19 @@ but are intentionally kept out of the runtime package.
 
 Run these from the **repo root** so imports like `paths.py` resolve correctly.
 
-## City-tier outdoor WBGT figure (CHG-0001 / CHG-0002 / CHG-0003)
+## City-tier outdoor WBGT comparison (CHG-0005–0008)
 
-Historical/future comparison preview (CHG-0005):
-`python -m tools.diagnostics.plot_wbgt_city_comparison --bundle D:/projects/irt_data/processed_optimised --output docs/figures/wbgt_city_tiers/comparison/without_note`
-reads the grouped city audit and published block masters, fixes every city at its
-existing coordinates, and applies the grouped figure's same five numerical colour
-intervals to both periods. Writes/overwrites PNG/SVG/PDF, a comparison CSV,
-summary and input-hash provenance in `docs/figures/wbgt_city_tiers/comparison/without_note/`.
-Historical = 1990–2010; future = 2060–2080 SSP5-8.5. Headline counts use the
-same cities with data in both periods and an explicit >=150 days/year benchmark.
-
-`python -m tools.diagnostics.plot_wbgt_city_tiers --bundle D:/projects/irt_data/processed_optimised --city-dir C:/Users/22015611/Downloads`
-reads the three `India_Tier{1,2,3}_Cities_pp.csv` lists and published block masters.
-It writes/overwrites PNG, SVG, PDF, city audit CSVs and input-hash provenance under
-`docs/figures/wbgt_city_tiers/grouped/`. Curved perimeter tier labels, circular
-dot tracks, clockwise hazard-colour groups, a horizontal legend and an exact
-class-count table form the revised layout. Defaults:
-SSP5-8.5, 2060–2080, ensemble mean
-annual outdoor WBGT ≥32°C days. Cities use their listed blocks; missing values
-remain grey. See [figure notes](../docs/figures/wbgt_city_tiers/README.md) for the
-relative five-class colour rule, reproducibility commands and validation.
+`python -m tools.diagnostics.plot_wbgt_city_comparison --bundle D:/projects/irt_data/processed_optimised`
+reads the frozen roster/coordinates and scale provenance from
+`docs/figures/wbgt_city_tiers/inputs/` and published block masters. The sole
+maintained design is written as PNG/SVG/PDF to `docs/figures/wbgt_city_tiers/`,
+with city audit CSV, summary and input-hash provenance. Rebuilding overwrites
+these exports. Historical = 1990–2010; future = 2060–2080 SSP5-8.5.
+Both panels retain fixed positions and shared 50/100/150/200-day colour breaks;
+mathematical labels use Computer Modern mathtext. The headline compares cities
+with values in both periods at >=150 days/year. Superseded figure folders and
+the single-panel renderer are retired. See [figure notes](../docs/figures/wbgt_city_tiers/README.md)
+for ordered input checks, rebuild instructions, exclusions and validation.
 
 ## UHE-Daily reference acquisition (outdoor WBGT Route B; CHG-0644)
 

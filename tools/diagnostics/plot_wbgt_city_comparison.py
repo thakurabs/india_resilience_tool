@@ -11,18 +11,57 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from matplotlib.patches import Circle, Rectangle
+from matplotlib.axes import Axes
+from matplotlib.font_manager import FontProperties
+from matplotlib.patches import Arc, Circle, PathPatch, Rectangle
+from matplotlib.textpath import TextPath, TextToPath
+from matplotlib.transforms import Affine2D
 import numpy as np
 import pandas as pd
 
-from tools.diagnostics.plot_wbgt_city_tiers import LABELS, SLUG, labelled_perimeter, location_keys
+from india_resilience_tool.utils.naming import normalize_name
 from india_resilience_tool.viz.colors import apply_fillcolor_binned, get_binned_cmap_hex_list
+
+
+SLUG = "wbgt_outdoor_route_b_days_ge_32"
+LABELS = ["Very low", "Low", "Moderate", "High", "Very high"]
+
+
+def location_keys(frame: pd.DataFrame, columns: list[str]) -> pd.Series:
+    """Normalize all three admin names; never match on a city name alone."""
+    normalized = frame[columns].fillna("").map(normalize_name)
+    return normalized.apply("|".join, axis=1)
+
+def labelled_perimeter(ax: Axes, radius: float, label: str) -> None:
+    """Draw a circle interrupted by a centred, curved label on its upper arc."""
+    font = FontProperties(family="DejaVu Sans", weight="semibold", size=1)
+    text_metrics = TextToPath()
+    # Convert typographic points to equal-aspect axis data units.
+    data_per_point = (ax.get_xlim()[1] - ax.get_xlim()[0]) / (ax.get_window_extent().width / ax.figure.dpi * 72)
+    font_size = 14 * data_per_point
+    advances = np.array([text_metrics.get_text_width_height_descent(char, font, False)[0]
+                         for char in label]) * font_size
+    width = advances.sum()
+    gap = np.degrees((width + 0.045) / radius)
+    ax.add_patch(Arc((0, 0), 2 * radius, 2 * radius, theta1=90 + gap / 2,
+                     theta2=450 - gap / 2, linewidth=1.1, color="#626b73", zorder=3))
+    cursor = -width / 2
+    for char, advance in zip(label, advances):
+        angle = np.pi / 2 - (cursor + advance / 2) / radius
+        if char != " ":
+            path = TextPath((0, 0), char, size=font_size, prop=font)
+            transform = (Affine2D().translate(-advance / 2, -font_size * 0.36)
+                         .rotate(angle - np.pi / 2)
+                         .translate(radius * np.cos(angle), radius * np.sin(angle)))
+            ax.add_patch(PathPatch(path, transform=transform + ax.transData,
+                                   facecolor="#303941", linewidth=0, zorder=4))
+        cursor += advance
 
 
 def build_comparison(bundle: Path, city_values: Path, output: Path) -> None:
     """Export paired panels with an unchanged city-to-position mapping.
 
-    Both panels use the original future figure's five colour intervals. Historical
+    Both panels use the future figure's intervals rounded to the nearest ten. Historical
     values are recoloured in place, never independently sorted or rescaled.
     Counts at >=150 days/year are descriptive frequency counts, not health classes.
     Missing values retain the existing grey rather than becoming zero.
@@ -34,9 +73,13 @@ def build_comparison(bundle: Path, city_values: Path, output: Path) -> None:
         raise ValueError("Every city must have finite fixed plot coordinates")
     original_scale = city_values.with_name("provenance.json")
     scale = json.loads(original_scale.read_text(encoding="utf-8"))
-    edges = np.asarray(scale["class_edges"], dtype=float)
-    if len(edges) != 6 or not np.isfinite(edges).all() or not (np.diff(edges) > 0).all():
+    source_edges = np.asarray(scale["class_edges"], dtype=float)
+    if len(source_edges) != 6 or not np.isfinite(source_edges).all() or not (np.diff(source_edges) > 0).all():
         raise ValueError("Expected six increasing finite shared colour edges")
+    edges = np.round(source_edges / 10) * 10
+    widths = np.diff(edges)
+    if not (widths > 0).all() or not np.allclose(widths, widths[0]):
+        raise ValueError("Rounded colour edges must retain five equal, non-empty intervals")
     masters = sorted((bundle / "metrics" / SLUG / "masters" / "admin" / "block").glob("*.parquet"))
     if not masters:
         raise FileNotFoundError("No published outdoor WBGT block masters found")
@@ -91,13 +134,14 @@ def build_comparison(bundle: Path, city_values: Path, output: Path) -> None:
                         "median_days_on_paired_support": float(cities.loc[paired, column].median())})
     legend = fig.add_axes([0.22, 0.071, 0.56, 0.083])
     legend.axis("off")
-    legend.text(0.5, 0.94, "Days per year with outdoor WBGT ≥32°C · same scale in both panels",
+    legend.text(0.5, 0.94, "Days per year, $d$, with outdoor WBGT ≥32°C · same scale in both panels",
                 ha="center", fontsize=11, color="#53616d")
     for i, color in enumerate(get_binned_cmap_hex_list("YlOrRd", nlevels=5)):
         legend.add_patch(Rectangle((i / 5, 0.45), 0.2, 0.22, facecolor=color, edgecolor="white", linewidth=1))
-        bounds = (f"< {edges[1]:.1f}" if i == 0 else f"≥ {edges[4]:.1f}" if i == 4
-                  else f"{edges[i]:.1f}–< {edges[i+1]:.1f}")
-        legend.text((i + 0.5) / 5, 0.22, bounds, ha="center", fontsize=10, color="#53616d")
+        bounds = (rf"$d < {edges[1]:.0f}$" if i == 0 else rf"$d \geq {edges[4]:.0f}$" if i == 4
+                  else rf"${edges[i]:.0f} \leq d < {edges[i+1]:.0f}$")
+        legend.text((i + 0.5) / 5, 0.22, bounds, ha="center", fontsize=13,
+                    math_fontfamily="cm", color="#53616d")
     fig.text(0.5, 0.036, "City positions are fixed and ordered by future frequency. Values are ensemble means for each city's listed block.",
              ha="center", fontsize=9, color="#53616d")
     output.mkdir(parents=True, exist_ok=True)
@@ -110,6 +154,8 @@ def build_comparison(bundle: Path, city_values: Path, output: Path) -> None:
     cities.drop(columns=["_merge"]).to_csv(output / "city_comparison.csv", index=False)
     pd.DataFrame(summary).to_csv(output / "summary.csv", index=False)
     provenance = {"metric": SLUG, "shared_class_edges": edges.tolist(),
+                  "unrounded_source_edges": source_edges.tolist(),
+                  "class_rule": "Source edges rounded to nearest ten; shared actual colour bins in both panels; end classes include extremes",
                   "scale_source": str(original_scale), "position_source": str(city_values),
                   "position_rule": "Same city at exactly the same coordinates in both panels; fixed future ordering",
                   "paired_cities": int(paired.sum()), "summary": summary,
@@ -122,8 +168,8 @@ def main() -> None:
     """Parse local inputs and the comparison export directory."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bundle", type=Path, required=True)
-    parser.add_argument("--city-values", type=Path, default=Path("docs/figures/wbgt_city_tiers/grouped/city_values.csv"))
-    parser.add_argument("--output", type=Path, default=Path("docs/figures/wbgt_city_tiers/comparison"))
+    parser.add_argument("--city-values", type=Path, default=Path("docs/figures/wbgt_city_tiers/inputs/city_values.csv"))
+    parser.add_argument("--output", type=Path, default=Path("docs/figures/wbgt_city_tiers"))
     args = parser.parse_args()
     build_comparison(args.bundle, args.city_values, args.output)
 
