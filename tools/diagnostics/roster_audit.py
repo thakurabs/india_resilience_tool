@@ -59,15 +59,9 @@ from india_resilience_tool.utils.naming import (  # noqa: E402
     safe_fs_component,
 )
 
-# The 16 in-scope thematic + sectoral keepers (see plan P3 / CHG-0080..0091).
-KEEPERS_16: tuple[str, ...] = (
-    # composites (5)
-    "composite_agricultural_risk",
-    "composite_agriculture_growing_conditions",
-    "composite_asset_risk_thermal_power",
-    "composite_drought_risk",
-    "composite_flood_jrc_depth",
-    # components (11)
+# The in-scope thematic + sectoral keepers (see plan P3 / CHG-0080..0091). The five
+# composite keepers were dropped when composites were retired (CHG-0779).
+KEEPERS: tuple[str, ...] = (
     "jrc_flood_depth_index_rp100",
     "jrc_flood_depth_rp100",
     "jrc_flood_extent_rp100",
@@ -284,37 +278,19 @@ def district_interlock(paths: Paths, slug: str, canon_dist_aliases: set[str], ca
 # Keeper-component guard set (GAP 6)
 # --------------------------------------------------------------------------------------
 def keeper_component_guard_set(keepers: tuple[str, ...]) -> set[str]:
-    """Slugs that must NEVER be pruned: keepers + their declared components + gw_* sentinel.
+    """Slugs that must NEVER be pruned: keepers + every dashboard domain metric.
 
-    Conservative superset: unions all in-scope bundle component registries so the guard
-    refuses to prune anything a keeper bundle could depend on, even indirectly.
+    Conservative superset: composites are retired (CHG-0779), so the guard protects
+    every metric any dashboard domain lists rather than composite components.
     """
     guard: set[str] = set(keepers)
     try:
-        from india_resilience_tool.config.bundle_weights import LANDING_BUNDLE_WEIGHTS
+        from india_resilience_tool.config.metrics_registry import DOMAINS
 
-        for entries in LANDING_BUNDLE_WEIGHTS.values():
-            for e in entries:
-                guard.add(str(e.metric_slug))
+        for slugs in DOMAINS.values():
+            guard.update(str(slug) for slug in slugs)
     except Exception as e:  # noqa: BLE001
-        print(f"   [guard] LANDING_BUNDLE_WEIGHTS unavailable: {e}")
-    try:
-        from india_resilience_tool.config.dashboard_bundles import dashboard_composite_slugs
-        from india_resilience_tool.config.proposal_bundles import get_proposal_bundle_source_metric_slugs
-
-        for cs in dashboard_composite_slugs():
-            for ms in get_proposal_bundle_source_metric_slugs(cs):
-                guard.add(str(ms))
-    except Exception as e:  # noqa: BLE001
-        print(f"   [guard] proposal_bundles unavailable: {e}")
-    try:
-        from india_resilience_tool.config.composite_metrics import COMPOSITES_BY_SLUG
-
-        for spec in COMPOSITES_BY_SLUG.values():
-            for ms in getattr(spec, "component_metric_slugs", ()):  # type: ignore[attr-defined]
-                guard.add(str(ms))
-    except Exception as e:  # noqa: BLE001
-        print(f"   [guard] composite_metrics unavailable: {e}")
+        print(f"   [guard] metrics_registry.DOMAINS unavailable: {e}")
     return guard
 
 
@@ -626,7 +602,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     p.add_argument("--state", default=os.environ.get("IRT_PILOT_STATE", "Telangana"))
     p.add_argument("--level", choices=("district", "block", "all"), default="all")
     p.add_argument("--data-dir", default=None, help="Override IRT data dir (default: paths config / IRT_DATA_DIR).")
-    p.add_argument("--keepers", default=None, help="Comma-separated keeper slugs (default: the 16 in-scope).")
+    p.add_argument("--keepers", default=None, help="Comma-separated keeper slugs (default: the in-scope KEEPERS).")
     mode = p.add_mutually_exclusive_group()
     mode.add_argument("--quarantine-processed", action="store_true", help="Quarantine old-named raw dirs (periods+ensembles).")
     mode.add_argument("--prune-optimised", action="store_true", help="Prune deferred-stale published masters to out-of-bundle sidecar.")
@@ -637,7 +613,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     data_dir = resolve_data_dir(args.data_dir)
     paths = Paths(data_dir, args.state)
     levels = LEVELS if args.level == "all" else (args.level,)
-    keepers = tuple(s.strip() for s in args.keepers.split(",")) if args.keepers else KEEPERS_16
+    keepers = tuple(s.strip() for s in args.keepers.split(",")) if args.keepers else KEEPERS
 
     print(f"[roster_audit] state={args.state} levels={levels} data_dir={data_dir}")
 

@@ -78,13 +78,10 @@ def available_dashboard_bundle_names(
     *,
     level: str,
     data_dir: Path,
-    landing_only: bool = False,
 ) -> list[str]:
     """Return canonical dashboard bundle names valid for one admin level."""
     out: list[str] = []
     for spec in get_dashboard_bundle_specs():
-        if landing_only and not spec.show_in_landing:
-            continue
         if not _spec_supports_level(spec, level=level):
             continue
         if dashboard_bundle_is_valid_for_level(spec.canonical_bundle, level=level, data_dir=data_dir):

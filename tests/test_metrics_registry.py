@@ -248,15 +248,6 @@ def test_wbgt_and_swbgt_metrics_registered_with_distinct_dashboard_visibility() 
             assert "wind speed" in spec.description.lower()
             assert "black-globe temperature" in spec.description.lower()
 
-    from india_resilience_tool.config.bundle_weights import LANDING_BUNDLE_WEIGHTS
-
-    scored_slugs = {entry.metric_slug for entry in LANDING_BUNDLE_WEIGHTS["Heat Stress"]}
-    for slug in expected:
-        assert slug not in scored_slugs, (
-            f"{slug} is a Heat Stress diagnostic and must not be a scored input "
-            "in composite_heat_stress (would double-count Twb-based humid-heat signal)."
-        )
-
 
 def test_cold_risk_metrics_and_bundle_membership_are_registered() -> None:
     assert "tasmin_winter_min" in METRICS_BY_SLUG
@@ -458,31 +449,14 @@ def test_agricultural_risk_bundle_membership_uses_final_seven_metric_mix_and_leg
     ) == agriculture_metrics
 
 
-def test_legacy_composites_remain_registered_but_are_hidden_from_selectors() -> None:
-    expected = {
-        "Heat Risk": "composite_heat_risk",
-        "Drought Risk": "composite_drought_risk",
-        "Extreme Rainfall | Flash Flood Risk": "composite_flood_extreme_rainfall_risk",
-        "Heat Stress": "composite_heat_stress",
-        "Cold Risk": "composite_cold_risk",
-    }
+def test_composites_are_no_longer_registered() -> None:
+    """Composites are retired (CHG-0779): no registry entry, domain slot or variable."""
+    from india_resilience_tool.config.metrics_registry import DOMAINS
+    from india_resilience_tool.config.variables import VARIABLES
 
-    for domain, slug in expected.items():
-        district_metrics = get_metrics_for_bundle(domain, spatial_family="admin", level="district")
-        block_metrics = get_metrics_for_bundle(domain, spatial_family="admin", level="block")
-        assert slug not in district_metrics
-        assert slug not in block_metrics
-        assert slug not in get_metrics_for_bundle(domain, spatial_family="hydro", level="basin")
-
-        spec = METRICS_BY_SLUG[slug]
-        assert spec.source_type == "derived"
-        assert spec.selection_mode == "scenario_period"
-        assert spec.supported_statistics == ("mean",)
-        assert spec.supported_spatial_families == ("admin",)
-        assert spec.supported_levels == ("district", "block")
-        assert spec.supports_yearly_trend is False
-        assert spec.supports_baseline_comparison is False
-        assert spec.supports_scenario_comparison is False
+    assert not [slug for slug in METRICS_BY_SLUG if slug.startswith("composite_")]
+    assert not [slug for slug in VARIABLES if slug.startswith("composite_")]
+    assert not [slug for slugs in DOMAINS.values() for slug in slugs if slug.startswith("composite_")]
 
 
 def test_dashboard_only_metrics_do_not_leak_into_pipeline_bundles() -> None:
@@ -774,7 +748,6 @@ def test_route_b_outdoor_metrics_are_display_only_and_offline_sourced() -> None:
     them, and they must not inherit the empirical metrics' scoring calibration
     merely because the units look similar.
     """
-    from india_resilience_tool.config.bundle_weights import LANDING_BUNDLE_WEIGHTS
     from india_resilience_tool.config.metrics_registry import (
         PIPELINE_SLUGS,
         is_climate_compute_metric,
@@ -787,8 +760,6 @@ def test_route_b_outdoor_metrics_are_display_only_and_offline_sourced() -> None:
         "wbgt_outdoor_route_b_days_ge_30",
         "wbgt_outdoor_route_b_days_ge_32",
     ]
-    scored = {entry.metric_slug
-              for entries in LANDING_BUNDLE_WEIGHTS.values() for entry in entries}
     for slug in slugs:
         spec = METRICS_BY_SLUG[slug]
         assert spec.source_type == "external", slug
@@ -797,7 +768,6 @@ def test_route_b_outdoor_metrics_are_display_only_and_offline_sourced() -> None:
         assert spec.supports_yearly_trend is True, slug
         assert spec.supported_scenarios == ("historical", "ssp245", "ssp585"), slug
         assert slug not in PIPELINE_SLUGS or spec.source_type == "external"
-        assert slug not in scored, f"{slug} must not be scored in any bundle"
 
     # The empirical slugs they sit beside are untouched: no rename, no removal.
     for slug in ("swbgt_empirical_annual_mean", "swbgt_empirical_days_ge_28",
@@ -832,7 +802,7 @@ def test_only_empirical_swbgt_metrics_are_absent_from_dashboard_options() -> Non
                 )
             )
     assert "twb_annual_mean" in VARIABLES
-    assert "composite_heat_stress" in VARIABLES
+    assert "composite_heat_stress" not in VARIABLES
 
 
 def test_no_composite_is_selectable_in_any_admin_domain() -> None:

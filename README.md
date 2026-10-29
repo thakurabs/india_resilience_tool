@@ -169,15 +169,15 @@ The map uses standard OpenStreetMap tiles (no API key required), with labels
 embedded in the basemap beneath the risk polygons. Loading the basemap requires
 internet access and follows the [OpenStreetMap tile usage policy](https://operations.osmfoundation.org/policies/tiles/).
 
-Proposal bundle builder:
+R95p interannual variability builder (Asset Risk (Hydropower Plants)):
 
 ```bash
-python -m tools.pipeline.build_proposal_bundles --help
+python -m tools.pipeline.build_r95p_interannual_variability --help
 ```
 
-This offline builder computes the proposal climate-risk bundles for admin `district` and `block` units only. It writes persisted proposal bundle masters under `IRT_DATA_DIR/processed/<composite_slug>/<state>/`.
-The dashboard surfaces those sector-wise proposal composites through grouped labels like `Sector-wise - Health Risk`, including district and block views for `Life & Livelihood Loss Risk` when its persisted block proposal bundle master is present.
-All 8 sector-wise proposal bundles use lens-decomposed rules with explicit weights and a 0.70 `available_rule_weight_fraction` gate. Infrastructure Risk follows `docs/lens_scoring_methodology.md` §9 with explicit rainfall/heat rule weights across `rx1day_ge_200`, `rx5day_ge_400`, and `txx_ge_45`, while keeping the `rx5day_ge_400` slug pending a later data-contract rename. Agricultural Risk follows §12, Investment / Financial Risk follows §8 with five blended rules and an impact-free R99p regime signal, and Life & Livelihood Loss Risk follows §13 with HIGH-confidence Rx1day, MEDIUM-confidence CDD and WSDI (IMD / ICAR / mortality-literature anchored), and the reused Industrial §7.2 Rx5day band — `cdd_ge_40` and `wsdi_ge_5` slugs retained pending a later data-contract rename. Asset Risk (Thermal Power Plants) follows §10 (CHG-0057/0058) with `cdd_ge_30` (band 30-90 days), `txx_ge_45` (band 40-45 degC), and `spi3_low_flow_proxy_norm` as an absolute+change low-flow proxy with no impact band; public slugs are retained pending the separate data-contract rename track. Asset Risk (Hydropower Plants) follows §11 (CHG-0036/0059) with `rx5day_ge_500` (band 250-500 mm/5 days) and `cdd_ge_60` (band 30-90 days) plus the helper-derived `r95p_interannual_variability_norm` regime rule (absolute+change, no impact band); the `r95p_interannual_variability` helper now emits canonical `r95p_interannual_variability__historical__1990-2010__mean` values, with legacy source-master epochs tolerated only as fallback, so its change lens is operational, and its code slugs plus the grid-first / CV-vs-sigma helper provenance caveat remain deferred under CHG-0024.
+This offline builder writes `r95p_interannual_variability` masters for admin `district` and `block` units under `IRT_DATA_DIR/processed/r95p_interannual_variability/<state>/`: the per-period coefficient of variation of annual R95p (`r95p_very_wet_precip`) plus one historical baseline column on the epoch shared by the Rx5day and CDD masters. `prepare_dashboard dashboard-package` runs it after the climate masters.
+
+Composite indices are retired: Thematic and Sector-wise domains list their individual metrics (Sector-wise lists live in `DOMAINS` in `config/metrics_registry.py`), and no composite, proposal-bundle or frozen-ruler code remains (CHG-0775/0779).
 
 Heat Risk v2 spatial-weight cache builder:
 
@@ -334,18 +334,6 @@ The dashboard prefers optimized runtime assets when they are present:
 - compact selector metadata from `processed_optimised/context/admin_block_index.parquet`
 
 Optimized geometry outputs also persist `area_m2`, which the summary views reuse instead of recomputing geodesic area weights on every render.
-
-Persisted visible-Glance composite metrics:
-
-```bash
-python -m tools.pipeline.build_composite_metrics --help
-```
-
-This writes admin-only district and block composite masters for the 6 visible Glance bundles under:
-- `IRT_DATA_DIR/processed/<composite_slug>/<state>/master_metrics_by_district.csv`
-- `IRT_DATA_DIR/processed/<composite_slug>/<state>/master_metrics_by_block.csv`
-
-The canonical prep runner now schedules this composite step automatically after climate master builds and before optimized runtime refresh for admin climate runs.
 
 Parity audit:
 
@@ -796,9 +784,8 @@ powershell -ExecutionPolicy Bypass -File tools/runs/refresh_dashboard_riverine_f
 
 This script runs the full admin Riverine Flood workflow for the selected state:
 1. `prepare_dashboard jrc-flood-depth` to build state-scoped JRC masters
-2. `build_composite_metrics` for `composite_flood_jrc_depth` at `district` and `block`
-3. `build_processed_optimised` scoped to the selected state and Riverine Flood metrics
-4. `audit_processed_optimised_parity` scoped to the selected state and Riverine Flood metrics
+2. `build_processed_optimised` scoped to the selected state and the Riverine Flood metrics (`jrc_flood_extent_rp100`, `jrc_flood_depth_rp100`)
+3. `audit_processed_optimised_parity` scoped to the selected state and the same metrics
 
 Use `-PlanOnly` to print the exact commands without running them.
 

@@ -17,14 +17,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Mapping, Optional, Sequence
 
-from india_resilience_tool.config.composite_metrics import VISIBLE_GLANCE_COMPOSITES
-from india_resilience_tool.config.dashboard_bundles import (
-    DASHBOARD_BUNDLES,
-    THEMATIC_DASHBOARD_BUNDLES,
-    get_dashboard_bundle_spec,
-)
-
-THEMATIC_DASHBOARD_BUNDLE_NAMES = frozenset(spec.canonical_bundle for spec in THEMATIC_DASHBOARD_BUNDLES)
+from india_resilience_tool.config.dashboard_bundles import get_dashboard_bundle_spec
 
 
 def infer_group_from_var(var: str) -> str:
@@ -2941,56 +2934,6 @@ DASHBOARD_ONLY_METRICS_RAW: list[dict[str, Any]] = [
         "supported_levels": ("district", "block"),
         "rank_higher_is_worse": True,
     },
-    *[
-        {
-            "name": spec.composite_label,
-            "slug": spec.composite_slug,
-            "label": spec.composite_label,
-            "group": "other",
-            "value_col": spec.composite_slug,
-            "periods_metric_col": spec.composite_slug,
-            "units": "score",
-            "display_units": "score",
-            "display_scale": 1.0,
-            "description": (
-                f"Persisted weighted composite hazard score for the {spec.canonical_bundle} bundle. "
-                "Computed offline from approved bundle weights and per-scenario-period normalization."
-                if spec.canonical_bundle in THEMATIC_DASHBOARD_BUNDLE_NAMES
-                else (
-                    f"Persisted sector-wise climate-risk composite for the {spec.canonical_bundle} domain. "
-                    "Admin-only dashboard visibility depends on valid persisted proposal-bundle outputs."
-                )
-            ),
-            "source_type": "derived",
-            "supports_yearly_trend": False,
-            "selection_mode": (
-                "static_snapshot"
-                if spec.supported_scenarios == ("snapshot",)
-                else "scenario_period"
-            ),
-            "fixed_scenario": "snapshot" if spec.supported_scenarios == ("snapshot",) else None,
-            "fixed_period": "Current" if spec.supported_scenarios == ("snapshot",) else None,
-            "supported_statistics": ("mean",),
-            "supports_baseline_comparison": False,
-            "supports_scenario_comparison": False,
-            "admin_rebuild_command": (
-                "python -m tools.pipeline.build_composite_metrics"
-                if spec.canonical_bundle in THEMATIC_DASHBOARD_BUNDLE_NAMES
-                else "python -m tools.pipeline.build_proposal_bundles"
-            ),
-            "supported_scenarios": spec.supported_scenarios,
-            "preferred_period_order": (
-                ("Current",)
-                if spec.supported_scenarios == ("snapshot",)
-                else ("2020-2040", "2040-2060", "2060-2080")
-            ),
-            "supported_spatial_families": ("admin",),
-            "supported_levels": spec.supported_levels,
-            "supported_admin_states": (),
-            "rank_higher_is_worse": True,
-        }
-        for spec in DASHBOARD_BUNDLES
-    ],
 ]
 
 ALL_METRICS_RAW: list[dict[str, Any]] = PIPELINE_METRICS_RAW + DASHBOARD_ONLY_METRICS_RAW
@@ -3054,7 +2997,6 @@ DASHBOARD_EXCLUDED_METRICS: frozenset[str] = frozenset({
 
 DOMAINS: dict[str, list[str]] = {
     "Heat Risk": [
-        "composite_heat_risk",
         "tas_annual_mean",
         "txx_annual_max",        
         # Heat thresholds (absolute temperature thresholds)
@@ -3092,7 +3034,6 @@ DOMAINS: dict[str, list[str]] = {
         # "tasmin_annual_mean",
     ],
     "Heat Stress": [
-        "composite_heat_stress",
         "twb_annual_mean",
         "twb_summer_mean",
         "twb_annual_max",
@@ -3113,7 +3054,6 @@ DOMAINS: dict[str, list[str]] = {
         "wbgt_outdoor_route_b_days_ge_32",
     ],
     "Cold Risk": [
-        "composite_cold_risk",
         "tas_winter_mean",
         "tasmin_winter_mean",
         "tnn_annual_min",
@@ -3130,7 +3070,6 @@ DOMAINS: dict[str, list[str]] = {
         "tnle10_consecutive_cold_nights",
     ],
     "Extreme Rainfall | Flash Flood Risk": [
-        "composite_flood_extreme_rainfall_risk",
         # Peak intensity
         "pr_max_1day_precip",
         "pr_max_5day_precip",
@@ -3149,7 +3088,6 @@ DOMAINS: dict[str, list[str]] = {
         # "pr_5day_precip_events_gt50mm",
     ],
     "Drought Risk": [
-        "composite_drought_risk",
         # The absolute headline: the longest run of days with under 1mm, i.e. the
         # interval soil moisture, wells and tanks must carry with no recharge.
         # Same 1mm convention as CWD in the flash-flood bundle, opposite sign.
@@ -3165,7 +3103,6 @@ DOMAINS: dict[str, list[str]] = {
         "spi12_max_spell_lt_minus1",
     ],
     "Agricultural Risk": [
-        "composite_agricultural_risk",
         "txx_annual_max",
         "txge35_extreme_heat_days",
         "wsdi_warm_spell_days",
@@ -3175,7 +3112,6 @@ DOMAINS: dict[str, list[str]] = {
         "tnle10_cold_nights",
     ],
     "Health Risk": [
-        "composite_health_risk",
         "txx_annual_max",
         "wsdi_warm_spell_days",
         "tnx_annual_max",
@@ -3183,14 +3119,12 @@ DOMAINS: dict[str, list[str]] = {
         "cwd_consecutive_wet_days",
     ],
     "Industrial Risk": [
-        "composite_industrial_risk",
         "pr_max_1day_precip",
         "pr_max_5day_precip",
         "pr_consecutive_dry_days_lt1mm",
         "txx_annual_max",
     ],
     "Investment / Financial Risk": [
-        "composite_investment_financial_risk",
         "pr_max_1day_precip",
         "pr_max_5day_precip",
         "r99p_extreme_wet_precip",
@@ -3198,25 +3132,21 @@ DOMAINS: dict[str, list[str]] = {
         "hwfi_tmean_90p",
     ],
     "Infrastructure Risk": [
-        "composite_infrastructure_risk",
         "pr_max_1day_precip",
         "pr_max_5day_precip",
         "txx_annual_max",
     ],
     "Asset Risk (Thermal Power Plants)": [
-        "composite_asset_risk_thermal_power",
         "pr_consecutive_dry_days_lt1mm",
         "txx_annual_max",
         "spi3_count_months_lt_minus1",
     ],
     "Asset Risk (Hydropower Plants)": [
-        "composite_asset_risk_hydropower",
         "pr_max_5day_precip",
         "pr_consecutive_dry_days_lt1mm",
         "r95p_interannual_variability",
     ],
     "Life & Livelihood Loss Risk": [
-        "composite_life_livelihood_loss_risk",
         "pr_max_1day_precip",
         "pr_max_5day_precip",
         "pr_consecutive_dry_days_lt1mm",
@@ -3253,12 +3183,10 @@ DOMAINS: dict[str, list[str]] = {
         "gw_total_extraction_ham",
     ],
     "Riverine Flood": [
-        "composite_flood_jrc_depth",
         "jrc_flood_extent_rp100",
         "jrc_flood_depth_rp100",
     ],
     "Water Risk": [
-        "composite_water_risk",
         "water_scarcity_percapita",
         "water_scarcity_percapita_2050",
         "water_scarcity_deterioration_2050",
@@ -3368,11 +3296,9 @@ DOMAIN_DESCRIPTIONS: dict[str, str] = {
         "state-scoped JRC masters have been built and published."
     ),
     "Water Risk": (
-        "District per-capita water-scarcity snapshot from the NITI Aayog ICED dataset. "
-        "The scored headline is the present-day (2025) scarcity class (1-4, higher worse); "
-        "the 2050 projection and its class-step deterioration are carried as inline "
-        "attributes. District-only; the composite uses an absolute pre-scaled ordinal "
-        "score (0/33/67/100 from the fixed classes), not relative normalization."
+        "District per-capita water-scarcity snapshot from the NITI Aayog ICED dataset: "
+        "the present-day (2025) scarcity class (1-4, higher worse), the 2050 projection "
+        "and its class-step deterioration. District-only."
     ),
     "Sea Level Rise": (
         "IPCC AR6 projected relative sea-level change (mm, relative to 1995-2014) for "
@@ -3392,41 +3318,33 @@ DOMAIN_DESCRIPTIONS: dict[str, str] = {
         "Includes peak intensity, heavy rain frequency, and wet spell persistence."
     ),
     "Drought Risk": (
-        "Metrics related to dry spells and drought conditions. "
-        "The scored headline is the absolute dry-spell length (CDD); the SPI "
-        "indices are retained as a lens on drying relative to a unit's own past."
+        "Metrics related to dry spells and drought conditions: absolute dry-spell "
+        "length (CDD), SPI indices of drying relative to a unit's own past, and the "
+        "P/PET aridity index."
     ),
     "Agricultural Risk": (
-        "Persisted sector-wise climate-risk composite for agriculture. "
-        "Admin-only dashboard visibility depends on valid persisted proposal-bundle outputs."
+        "Climate metrics relevant to agriculture: peak and threshold heat, warm spells, short-term (SPI-3) drought, multi-day rainfall extremes and cold nights."
     ),
     "Health Risk": (
-        "Persisted sector-wise climate-risk composite for health. "
-        "Admin-only dashboard visibility depends on valid persisted proposal-bundle outputs."
+        "Climate metrics relevant to health: peak day and night temperatures, warm spells, single-day rainfall extremes and wet-spell persistence."
     ),
     "Industrial Risk": (
-        "Persisted sector-wise climate-risk composite for industry. "
-        "Admin-only dashboard visibility depends on valid persisted proposal-bundle outputs."
+        "Climate metrics relevant to industry: single- and multi-day rainfall extremes, dry-spell length and peak heat."
     ),
     "Investment / Financial Risk": (
-        "Persisted sector-wise climate-risk composite for investment and financial exposure. "
-        "Admin-only dashboard visibility depends on valid persisted proposal-bundle outputs."
+        "Climate metrics relevant to investment and financial exposure: rainfall extremes, very wet days, dry-spell length and heatwave frequency."
     ),
     "Infrastructure Risk": (
-        "Persisted sector-wise climate-risk composite for infrastructure. "
-        "Admin-only dashboard visibility depends on valid persisted proposal-bundle outputs."
+        "Climate metrics relevant to infrastructure: single- and multi-day rainfall extremes and peak heat."
     ),
     "Asset Risk (Thermal Power Plants)": (
-        "Persisted sector-wise climate-risk composite for thermal power assets. "
-        "Admin-only dashboard visibility depends on valid persisted proposal-bundle outputs."
+        "Climate metrics relevant to thermal power assets: dry-spell length, peak heat and short-term (SPI-3) drought months."
     ),
     "Asset Risk (Hydropower Plants)": (
-        "Persisted sector-wise climate-risk composite for hydropower assets. "
-        "Admin-only dashboard visibility depends on valid persisted proposal-bundle outputs."
+        "Climate metrics relevant to hydropower assets: multi-day rainfall extremes, dry-spell length and year-to-year variability of very wet rainfall (R95p)."
     ),
     "Life & Livelihood Loss Risk": (
-        "Persisted sector-wise climate-risk composite for life and livelihood loss exposure. "
-        "Admin-only dashboard visibility depends on valid persisted proposal-bundle outputs."
+        "Climate metrics relevant to life and livelihood loss: single- and multi-day rainfall extremes, dry-spell length and warm spells."
     ),
 }
 
@@ -3680,10 +3598,8 @@ def get_metrics_for_domain(
     if not _domain_supported_in_context(canonical_domain, spatial_family=spatial_family, level=level):
         return []
 
-    # Keep offline composite definitions; expose individual metrics only.
-    slugs = [slug for slug in DOMAINS.get(canonical_domain, []) if not slug.startswith("composite_")]
     filtered: list[str] = []
-    for slug in slugs:
+    for slug in DOMAINS.get(canonical_domain, []):
         spec = METRICS_BY_SLUG.get(slug)
         if spec is None:
             continue

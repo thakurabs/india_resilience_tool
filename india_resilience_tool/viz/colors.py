@@ -110,9 +110,6 @@ def _is_diverging_cmap(cmap_name: str) -> bool:
 # colors, interpolated in OKLab so class lightness is monotone by construction
 # (perceptual ordering) while the brand hue is hit exactly at its own
 # lightness position. Referenced by "irt:<family>" pseudo colormap names.
-# "irt:composite" is the one multi-hue exception, reserved for composite
-# indices: matplotlib magma_r sampled away from its near-white/near-black
-# ends (perceptually uniform, CVD-safe, warm-to-dark = worse).
 # ---------------------------------------------------------------------------
 IRT_RAMP_ANCHORS: dict[str, str] = {
     "irt:heat": "#C5192D",  # SDG 4 red — heat / health domains
@@ -122,7 +119,6 @@ IRT_RAMP_ANCHORS: dict[str, str] = {
     "irt:drought": "#BF8D2C",  # SDG 12 bronze — drought / aridity
     "irt:cold": "#13496B",  # SDG 17 navy — cold risk
 }
-IRT_COMPOSITE_CMAP = "irt:composite"
 
 # Discrete choropleth classes (equal intervals over the active color range),
 # shared by the map fill, the map legend, and the landing-page map so all three
@@ -130,7 +126,6 @@ IRT_COMPOSITE_CMAP = "irt:composite"
 # domain it also puts a 20%-wide neutral band around zero. Fixed-class metrics
 # are unaffected — they derive their palette from their own class labels.
 DEFAULT_CHOROPLETH_NLEVELS = 5
-_IRT_COMPOSITE_SPAN: tuple[float, float] = (0.04, 0.86)
 
 
 def _srgb_to_oklab(hex_color: str) -> tuple[float, float, float]:
@@ -208,7 +203,7 @@ def get_binned_cmap_hex_list(cmap_name: str, *, nlevels: int) -> list[str]:
 
     Single source of truth so the map fill colors and the legend swatches are
     always identical. "irt:*" names resolve to the SDG-anchored domain ramps
-    (or the magma_r-based composite ramp) defined above; their endpoints are
+    defined above; their endpoints are
     already designed, so no clipping applies. For Matplotlib names, sequential
     ramps are sampled over [0, SEQUENTIAL_CMAP_TOP_FRAC] to drop the unreadable
     near-black top; diverging ramps keep the full range so the scale stays
@@ -223,10 +218,6 @@ def get_binned_cmap_hex_list(cmap_name: str, *, nlevels: int) -> list[str]:
     """
     n = max(2, int(nlevels))
     name = str(cmap_name or "").strip()
-    if name == IRT_COMPOSITE_CMAP:
-        cmap = mpl.colormaps.get_cmap("magma_r")
-        lo, hi = _IRT_COMPOSITE_SPAN
-        return [mcolors.to_hex(cmap(lo + (hi - lo) * i / (n - 1))) for i in range(n)]
     anchor = IRT_RAMP_ANCHORS.get(name)
     if anchor is not None:
         return _sdg_anchored_ramp(anchor, n)

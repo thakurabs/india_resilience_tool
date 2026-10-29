@@ -2,7 +2,7 @@
 
 Applies to: `india_resilience_tool/compute/`
 
-Modules: `composite_metrics.py`, `proposal_bundles.py`, `master_builder.py`, `spi_adapter.py`
+Modules: `master_builder.py`, `spi_adapter.py`, `r95p_variability.py`, and the `*_gridfirst.py` / `gridfirst_spatial.py` / `wbgt.py` / `evapotranspiration.py` metric compute modules
 
 Goal: protect scientific correctness and keep compute functions callable from the pipeline and registry.
 

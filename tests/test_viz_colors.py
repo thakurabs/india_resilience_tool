@@ -88,15 +88,10 @@ def test_apply_fillcolor_binned_handles_nan_and_limits() -> None:
 def test_irt_domain_ramps_are_monotone_in_oklab_lightness() -> None:
     # Scientific-correctness gate for the SDG-anchored ramps: class lightness
     # must decrease monotonically (perceptual ordering) with steps big enough
-    # to keep adjacent classes distinguishable (min deltaL >= 0.06), and the
-    # composite ramp must satisfy the same gate.
-    from india_resilience_tool.viz.colors import (
-        IRT_COMPOSITE_CMAP,
-        IRT_RAMP_ANCHORS,
-        _srgb_to_oklab,
-    )
+    # to keep adjacent classes distinguishable (min deltaL >= 0.06).
+    from india_resilience_tool.viz.colors import IRT_RAMP_ANCHORS, _srgb_to_oklab
 
-    for name in list(IRT_RAMP_ANCHORS) + [IRT_COMPOSITE_CMAP]:
+    for name in IRT_RAMP_ANCHORS:
         hexes = get_binned_cmap_hex_list(name, nlevels=7)
         assert len(hexes) == 7, name
         lightness = [_srgb_to_oklab(h)[0] for h in hexes]
@@ -146,19 +141,17 @@ def test_get_binned_cmap_hex_list_clips_sequential_top_not_diverging() -> None:
 
 
 def test_irt_cmap_names_work_for_gradients_and_legacy_fillcolor() -> None:
-    from india_resilience_tool.viz.colors import IRT_COMPOSITE_CMAP
-
-    composite = get_cmap_hex_list(IRT_COMPOSITE_CMAP, nsteps=9)
-    assert len(composite) == 9
-    assert all(color.startswith("#") for color in composite)
+    heat = get_cmap_hex_list("irt:heat", nsteps=9)
+    assert len(heat) == 9
+    assert all(color.startswith("#") for color in heat)
 
     html = build_vertical_gradient_legend_html(
-        pretty_metric_label="Composite",
+        pretty_metric_label="Heat",
         vmin=0.0,
         vmax=100.0,
-        cmap_name=IRT_COMPOSITE_CMAP,
+        cmap_name="irt:heat",
     )
-    assert "Composite" in html
+    assert "Heat" in html
 
     df = pd.DataFrame({"x": [0.0, 50.0, 100.0, None]})
     out = apply_fillcolor(df, "x", vmin=0.0, vmax=100.0, cmap_name="irt:heat")

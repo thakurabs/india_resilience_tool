@@ -2,7 +2,7 @@
 
 Applies to: `india_resilience_tool/config/`
 
-Modules: `metrics_registry.py`, `composite_metrics.py`, `proposal_bundles.py`, `bundle_weights.py`, `constants.py`, `variables.py`, `paths.py`
+Modules: `metrics_registry.py`, `dashboard_bundles.py`, `constants.py`, `variables.py`, `paths.py`
 
 Goal: keep configuration declarative, stable, and safe to import everywhere.
 
@@ -44,15 +44,10 @@ Any new metric or bundle change must also update registry validation tests if pr
 
 ---
 
-## Bundle and composite changes
+## Domain and bundle catalog changes
 
-- `composite_metrics.py` declares the persisted visible-Glance bundle → composite metric mapping.
-- `bundle_weights.py` declares declarative landing bundle weights for all visible Glance bundles.
-- Changes to either require rebuilding the composite masters:
-
-```bash
-python -m tools.pipeline.build_composite_metrics --help
-```
+- `dashboard_bundles.py` declares the ribbon's grouped domains (Thematic / Sector-wise): canonical name, selector label, order and admin levels. Composites are retired (CHG-0779); there are no composite, weight or ruler modules.
+- Domain metric lists, including the Sector-wise lists, live in `DOMAINS` in `metrics_registry.py`. A list change changes what the dashboard offers and what `refresh_dashboard_climate_bundles.ps1` refreshes; run `tests/test_metrics_registry.py` and `tests/test_dashboard_bundles.py`.
 
 ---
 

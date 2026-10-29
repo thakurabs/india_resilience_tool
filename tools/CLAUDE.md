@@ -72,11 +72,8 @@ python -m tools.runs.prepare_dashboard --help
 # Climate indices (multiprocess)
 python -m tools.pipeline.compute_indices_multiprocess --help
 
-# Build composite metrics
-python -m tools.pipeline.build_composite_metrics --help
-
-# Build proposal bundles
-python -m tools.pipeline.build_proposal_bundles --help
+# Build r95p_interannual_variability (Hydropower derived metric)
+python -m tools.pipeline.build_r95p_interannual_variability --help
 
 # Build master CSVs
 python -m tools.pipeline.build_master_metrics
