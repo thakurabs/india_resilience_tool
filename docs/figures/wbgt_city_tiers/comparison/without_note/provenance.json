@@ -1,0 +1,73 @@
+{
+  "metric": "wbgt_outdoor_route_b_days_ge_32",
+  "shared_class_edges": [
+    0.7058626198768616,
+    50.98691848945617,
+    101.26797435903549,
+    151.54903022861478,
+    201.8300860981941,
+    252.11114196777342
+  ],
+  "scale_source": "docs\\figures\\wbgt_city_tiers\\grouped\\provenance.json",
+  "position_source": "docs\\figures\\wbgt_city_tiers\\grouped\\city_values.csv",
+  "position_rule": "Same city at exactly the same coordinates in both panels; fixed future ordering",
+  "paired_cities": 965,
+  "summary": [
+    {
+      "scenario": "historical",
+      "period": "1990-2010",
+      "threshold_days_per_year": 150,
+      "cities_ge_150_on_paired_support": 67,
+      "no_data": 35,
+      "median_days_on_paired_support": 101.93342590332031
+    },
+    {
+      "scenario": "ssp585",
+      "period": "2060-2080",
+      "threshold_days_per_year": 150,
+      "cities_ge_150_on_paired_support": 696,
+      "no_data": 35,
+      "median_days_on_paired_support": 179.39093017578125
+    }
+  ],
+  "inputs_sha256": {
+    "docs\\figures\\wbgt_city_tiers\\grouped\\city_values.csv": "9d7a73b2bbedf824f9e4b8400816ccd2a9bf12acd5dea36338888db1473ac898",
+    "docs\\figures\\wbgt_city_tiers\\grouped\\provenance.json": "488ba7e86d05041b7a60b822da5677dd1c2fb53d3efa138e9ddec08f5bc96e1c",
+    "D:\\projects\\irt_data\\processed_optimised\\metrics\\wbgt_outdoor_route_b_days_ge_32\\masters\\admin\\block\\state=Andaman & Nicobar Islands.parquet": "5f737de00acc1bf889bd210c6e2b653a5a1d00adcf7d7b98dbeadc23c5d30762",
+    "D:\\projects\\irt_data\\processed_optimised\\metrics\\wbgt_outdoor_route_b_days_ge_32\\masters\\admin\\block\\state=Andhra Pradesh.parquet": "66e0e8f0c19ee7b3217eef70dbbf8ee27935ced2b887bb2ab7b36de0f113283e",
+    "D:\\projects\\irt_data\\processed_optimised\\metrics\\wbgt_outdoor_route_b_days_ge_32\\masters\\admin\\block\\state=Arunachal Pradesh.parquet": "c07edce4a748749037e566bcdea59784623096fb9657e8f05c16c045a2f769be",
+    "D:\\projects\\irt_data\\processed_optimised\\metrics\\wbgt_outdoor_route_b_days_ge_32\\masters\\admin\\block\\state=Assam.parquet": "b42c770f61ead8033208032d75151c0a0ea87458df7b5b5f786a48f79a54084e",
+    "D:\\projects\\irt_data\\processed_optimised\\metrics\\wbgt_outdoor_route_b_days_ge_32\\masters\\admin\\block\\state=Bihar.parquet": "35091c26f929ea83ef7563979d5926a3d5243b84518994474701574959b02938",
+    "D:\\projects\\irt_data\\processed_optimised\\metrics\\wbgt_outdoor_route_b_days_ge_32\\masters\\admin\\block\\state=Chandigarh.parquet": "037e4c72f9a9a6634d820c0ec0f1ae1368fccd231e643a70143ebc58fc6c1f30",
+    "D:\\projects\\irt_data\\processed_optimised\\metrics\\wbgt_outdoor_route_b_days_ge_32\\masters\\admin\\block\\state=Chhattisgarh.parquet": "1a11b879dc75982b1d69fd381b8d592673c31a6880526e5f9ffac48cb08d2f29",
+    "D:\\projects\\irt_data\\processed_optimised\\metrics\\wbgt_outdoor_route_b_days_ge_32\\masters\\admin\\block\\state=Dadra, Nagar Haveli, Daman & Diu.parquet": "6044aa01ccfede82940b19eef9f3a98c1de114986ebae7b2dc3b79e9bdc8d64f",
+    "D:\\projects\\irt_data\\processed_optimised\\metrics\\wbgt_outdoor_route_b_days_ge_32\\masters\\admin\\block\\state=Delhi.parquet": "b964d9051f453d3de5c12892626462010d75b1f621ee4ecfde050d46dfe88a8f",
+    "D:\\projects\\irt_data\\processed_optimised\\metrics\\wbgt_outdoor_route_b_days_ge_32\\masters\\admin\\block\\state=Goa.parquet": "841c4620df3dad3d9f481e935f7a88f4629302aa95cd9bfe8a362fa59ac0ea79",
+    "D:\\projects\\irt_data\\processed_optimised\\metrics\\wbgt_outdoor_route_b_days_ge_32\\masters\\admin\\block\\state=Gujarat.parquet": "bcb8ad983613be21d178de1f86a88207f3f9ef3f5f22fd059248a735bff23bf0",
+    "D:\\projects\\irt_data\\processed_optimised\\metrics\\wbgt_outdoor_route_b_days_ge_32\\masters\\admin\\block\\state=Haryana.parquet": "beacf12b5d7519c6856a022362a6faf85ffb75b14d4a22dfaba2f174746b3c18",
+    "D:\\projects\\irt_data\\processed_optimised\\metrics\\wbgt_outdoor_route_b_days_ge_32\\masters\\admin\\block\\state=Himachal Pradesh.parquet": "9212b4b660c142d49f257cfff3313ba8d2e313929c1b8a440e325f9c718a77fa",
+    "D:\\projects\\irt_data\\processed_optimised\\metrics\\wbgt_outdoor_route_b_days_ge_32\\masters\\admin\\block\\state=Jammu & Kashmir.parquet": "2114e563a08b1097739c9627dda55989bf105033c8b4fd06704acf2842146ad3",
+    "D:\\projects\\irt_data\\processed_optimised\\metrics\\wbgt_outdoor_route_b_days_ge_32\\masters\\admin\\block\\state=Jharkhand.parquet": "047e56ab0c1c3c6d671962c14e73c6ba89828f00fe4b2ae918042342bb5bf81a",
+    "D:\\projects\\irt_data\\processed_optimised\\metrics\\wbgt_outdoor_route_b_days_ge_32\\masters\\admin\\block\\state=Karnataka.parquet": "916729fa7338c9c2d2c0a33bc3ca177a456db78e6c165eb6350548d02a1abf53",
+    "D:\\projects\\irt_data\\processed_optimised\\metrics\\wbgt_outdoor_route_b_days_ge_32\\masters\\admin\\block\\state=Kerala.parquet": "36bbc21883db25960dfe8c1513adc9a65c8f946cc78477116047f7ed7e771104",
+    "D:\\projects\\irt_data\\processed_optimised\\metrics\\wbgt_outdoor_route_b_days_ge_32\\masters\\admin\\block\\state=Ladakh.parquet": "3bddb4f26bf73282eb51f0729e9d8756913234b0e0e2878aefd64f01543b20e4",
+    "D:\\projects\\irt_data\\processed_optimised\\metrics\\wbgt_outdoor_route_b_days_ge_32\\masters\\admin\\block\\state=Lakshadweep.parquet": "348c388328092b0d13247d5ad1bc31558d576c71a8dfa0794ee2460a584e5863",
+    "D:\\projects\\irt_data\\processed_optimised\\metrics\\wbgt_outdoor_route_b_days_ge_32\\masters\\admin\\block\\state=Madhya Pradesh.parquet": "d3cbf5bbe559ae8292dd2ead3ffceac16fc6d3b8e685096a5cfd51e4e899bb17",
+    "D:\\projects\\irt_data\\processed_optimised\\metrics\\wbgt_outdoor_route_b_days_ge_32\\masters\\admin\\block\\state=Maharashtra.parquet": "31f0012a5a815308efde825856520a512a77d0520248f070402b4dff19182fd5",
+    "D:\\projects\\irt_data\\processed_optimised\\metrics\\wbgt_outdoor_route_b_days_ge_32\\masters\\admin\\block\\state=Manipur.parquet": "40844a1adc6effb5740999440091f4f7bea6fb176984bac5aeac7ff48b0e45b0",
+    "D:\\projects\\irt_data\\processed_optimised\\metrics\\wbgt_outdoor_route_b_days_ge_32\\masters\\admin\\block\\state=Meghalaya.parquet": "49bdeb841e218c3c9c1be615776b560e909592473b93b5bd1d15392ddd80fd40",
+    "D:\\projects\\irt_data\\processed_optimised\\metrics\\wbgt_outdoor_route_b_days_ge_32\\masters\\admin\\block\\state=Mizoram.parquet": "840dba7446cb8085eb38b55301a5001a96b9d54445c57b4a28b81e862fc3f639",
+    "D:\\projects\\irt_data\\processed_optimised\\metrics\\wbgt_outdoor_route_b_days_ge_32\\masters\\admin\\block\\state=Nagaland.parquet": "4cee2d4c8d50fe1953c7a2a36aa1fa4ab04387b3413be68ed10fcad011103f5c",
+    "D:\\projects\\irt_data\\processed_optimised\\metrics\\wbgt_outdoor_route_b_days_ge_32\\masters\\admin\\block\\state=Odisha.parquet": "7824e68a61c6f8513821a26e1c3f6c90039b71d0a250635e93e35bc080f69e34",
+    "D:\\projects\\irt_data\\processed_optimised\\metrics\\wbgt_outdoor_route_b_days_ge_32\\masters\\admin\\block\\state=Puducherry.parquet": "8a7ae6fc1b8037302f5380773e9fdbdb2a844e45ba4b05eff0746e7390226d56",
+    "D:\\projects\\irt_data\\processed_optimised\\metrics\\wbgt_outdoor_route_b_days_ge_32\\masters\\admin\\block\\state=Punjab.parquet": "7985659ffd338cc3b8d0acc4e987160626cdad2e7d75387b6ec9b9de222ee8af",
+    "D:\\projects\\irt_data\\processed_optimised\\metrics\\wbgt_outdoor_route_b_days_ge_32\\masters\\admin\\block\\state=Rajasthan.parquet": "93d731802e00fe3ad99ab9a9c764ccd52bfd10581ccbc932109a78b710b5b4cb",
+    "D:\\projects\\irt_data\\processed_optimised\\metrics\\wbgt_outdoor_route_b_days_ge_32\\masters\\admin\\block\\state=Sikkim.parquet": "53fa542d7ef698144af9cec19f87928d7cb107606c712d808b8a6478cb81d985",
+    "D:\\projects\\irt_data\\processed_optimised\\metrics\\wbgt_outdoor_route_b_days_ge_32\\masters\\admin\\block\\state=Tamil Nadu.parquet": "90c3f04ceb5fe3b9eddaa03f416d51f63a4aff5a6b4271da145226f5300aad4d",
+    "D:\\projects\\irt_data\\processed_optimised\\metrics\\wbgt_outdoor_route_b_days_ge_32\\masters\\admin\\block\\state=Telangana.parquet": "2d91698ade935cfca81a57136d289b462c191217c3f2270293c33eb788a6701d",
+    "D:\\projects\\irt_data\\processed_optimised\\metrics\\wbgt_outdoor_route_b_days_ge_32\\masters\\admin\\block\\state=Tripura.parquet": "bc0936c1bf354869b7649d42565304ca6ca10c3470cd1448b8f6f48362c9b39e",
+    "D:\\projects\\irt_data\\processed_optimised\\metrics\\wbgt_outdoor_route_b_days_ge_32\\masters\\admin\\block\\state=Uttar Pradesh.parquet": "f66b4d9b9d18f6455a990cef61e7b66de88a9dcc425032722cac6cc9965847d1",
+    "D:\\projects\\irt_data\\processed_optimised\\metrics\\wbgt_outdoor_route_b_days_ge_32\\masters\\admin\\block\\state=Uttarakhand.parquet": "22bd6fda1674da3a9068f1368aad954d2da8d74c65aecd5875150c58607392bb",
+    "D:\\projects\\irt_data\\processed_optimised\\metrics\\wbgt_outdoor_route_b_days_ge_32\\masters\\admin\\block\\state=West Bengal.parquet": "5e60e87dd18dc076868b421eeaf46389bc7dd8f4f4a8cb989764277e8b231cc8"
+  }
+}

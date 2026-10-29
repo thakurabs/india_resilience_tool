@@ -41,6 +41,10 @@ The crosswalk layer is currently **read-optimized and explanatory**. It is not y
 
 ## Quick reference
 
+- `tools/diagnostics/plot_wbgt_city_comparison.py`: paired historical/future outdoor
+  WBGT preview with fixed city positions, shared colour thresholds and paired-data
+  headline counts; latest exports: `docs/figures/wbgt_city_tiers/comparison/without_note/`.
+
 - `tools/diagnostics/plot_wbgt_city_tiers.py`: offline three-ring city-tier figure
   from published outdoor WBGT ≥32°C block masters and supplied city CSVs.
   Curved tier labels, circular dot tracks, clockwise hazard groups and a class-count

@@ -1,5 +1,62 @@
 # Outdoor WBGT by city tier
 
+## Historical versus future preview (CHG-0005 / CHG-0006)
+
+Open [`comparison/without_note/wbgt_historical_future.png`](comparison/without_note/wbgt_historical_future.png)
+for the two-panel preview, with PDF and SVG alongside it. The previously approved
+single-panel versions remain in their existing folders.
+The current exports remove the requested grey/paired-support caption (CHG-0006);
+coverage information remains documented below and in the audit files.
+
+Each city occupies exactly the same position in both panels, inherited from
+`grouped/city_values.csv`. Future class ordering is retained for both panels;
+historical colours are not independently sorted. The numerical colour boundaries
+are identical, taken from the grouped figure's provenance, and are not recalculated
+per period. This makes each dot's colour change comparable.
+
+- Historical: 1990–2010, published ensemble mean annual exceedance days.
+- Future: 2060–2080, SSP5-8.5, same metric and units.
+- Headline: **67 → 696 cities with at least 150 days/year** with outdoor WBGT
+  ≥32°C, comparing the same 965 cities with valid values in both periods.
+- Both panels retain all 1,000 city positions; 35 have no data in either period.
+- The 150-day benchmark is an editorial frequency comparison, not a medical
+  category. It differs from the old High + Very high boundary of 151.549 days/year,
+  so 696 need not equal the earlier count of 685.
+- Values remain block-area proxies, not city-boundary or point estimates. These
+  are ensemble means, not a count of models agreeing on a change.
+
+Rebuild from the repository root in the existing irt environment (reads published
+tables; overwrites only comparison exports, with no downloads or climate compute):
+
+```powershell
+Get-Item docs/figures/wbgt_city_tiers/grouped/city_values.csv, docs/figures/wbgt_city_tiers/grouped/provenance.json
+Get-ChildItem D:/projects/irt_data/processed_optimised/metrics/wbgt_outdoor_route_b_days_ge_32/masters/admin/block/*.parquet
+python -m tools.diagnostics.plot_wbgt_city_comparison --bundle D:/projects/irt_data/processed_optimised --output docs/figures/wbgt_city_tiers/comparison/without_note
+```
+
+`comparison/without_note/city_comparison.csv` records per-city historical and future values,
+colours/classes and unchanged coordinates. `summary.csv` records paired-support
+counts and medians; `provenance.json` fingerprints the city audit, shared scale
+and all source masters. The builder refuses changed future values relative to
+the approved grouped audit instead of silently mixing versions.
+
+Manual validation: confirm equal-sized panels, legible period/scenario labels,
+identical city positions, identical numerical colour limits, 35 grey dots in each
+panel and headline counts matching the comparison CSV. Suggested future pytest:
+`tests/test_wbgt_city_comparison.py`, asserting shared-bin boundary behaviour,
+unchanged city coordinates, paired-support counts when only one period is missing,
+and explicit rejection of empty, all-NaN or stale-source inputs. Single-city data
+must retain its coordinate; 0/366 days are valid and out-of-range values must fail.
+
+Completed validation: successful build and `--help`; visual preview review; all
+1,000 city identities and positions retained within floating-point round-trip
+precision; all future colours/classes identical to the grouped figure; 965 paired
+values, counts 67 and 696 at >=150 days/year, and 35 grey dots in each panel;
+PNG/SVG/PDF files present. `git diff --check` passed. Full application tests were
+not rerun for this isolated figure exporter.
+
+## Single-panel figures
+
 CHG-0001 / CHG-0002 / CHG-0003. One equal-sized dot per row in the supplied tier CSVs: Tier 1 in the
 central circle (8), Tier 2 in the middle annulus (65), Tier 3 in the outer annulus
 (927). Positions are schematic and reproducible, with no geographical meaning.

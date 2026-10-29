@@ -8,11 +8,11 @@ Run these from the **repo root** so imports like `paths.py` resolve correctly.
 ## City-tier outdoor WBGT figure (CHG-0001 / CHG-0002 / CHG-0003)
 
 Historical/future comparison preview (CHG-0005):
-`python -m tools.diagnostics.plot_wbgt_city_comparison --bundle D:/projects/irt_data/processed_optimised`
+`python -m tools.diagnostics.plot_wbgt_city_comparison --bundle D:/projects/irt_data/processed_optimised --output docs/figures/wbgt_city_tiers/comparison/without_note`
 reads the grouped city audit and published block masters, fixes every city at its
 existing coordinates, and applies the grouped figure's same five numerical colour
 intervals to both periods. Writes/overwrites PNG/SVG/PDF, a comparison CSV,
-summary and input-hash provenance in `docs/figures/wbgt_city_tiers/comparison/`.
+summary and input-hash provenance in `docs/figures/wbgt_city_tiers/comparison/without_note/`.
 Historical = 1990–2010; future = 2060–2080 SSP5-8.5. Headline counts use the
 same cities with data in both periods and an explicit >=150 days/year benchmark.
 
