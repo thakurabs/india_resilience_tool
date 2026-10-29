@@ -15,6 +15,7 @@ CHG-0010 moves the tier labels to the bottom arcs, with upright lettering, and
 uses “Pessimistic (SSP5-8.5)” beneath the Future heading.
 CHG-0011 reduces the tier labels from 14 pt to 12 pt for more clearance from
 nearby dots; all other figure elements and data are preserved.
+CHG-0012 further reduces the tier labels to 10 pt at the user's request.
 Geometric validation at the final figure scale confirms that none of the tier-label
 glyph outlines intersect any city dot. Raw city audits and summary counts are unchanged.
 

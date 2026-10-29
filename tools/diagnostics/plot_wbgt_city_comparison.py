@@ -40,7 +40,7 @@ def labelled_perimeter(ax: Axes, radius: float, label: str) -> None:
     text_metrics = TextToPath()
     # Convert typographic points to equal-aspect axis data units.
     data_per_point = (ax.get_xlim()[1] - ax.get_xlim()[0]) / (ax.get_window_extent().width / ax.figure.dpi * 72)
-    font_size = 12 * data_per_point
+    font_size = 10 * data_per_point
     advances = np.array([text_metrics.get_text_width_height_descent(char, font, False)[0]
                          for char in label]) * font_size
     width = advances.sum()
