@@ -1,0 +1,115 @@
+# IRT vendor QA — issue log
+
+Last updated: 2026-10-29
+
+This log tracks every issue found while testing the vendor's build on dev.resilience.org.in. It covers 14 issues on the current build and 15 from earlier rounds that haven't been re-checked.
+
+- **Status:** *Found* means it was observed but not written up for the vendor yet. *Written up* means a vendor-ready write-up exists. *Sent* means it went to the vendor. *Fixed* means it was retested and confirmed fixed.
+- **Severity** is the QA call. *Blocker* stops a core task. *Major* gives a wrong or misleading result, or makes a core task slow. *Minor* is friction or polish.
+- **Rule for write-ups:** each issue gets one firm resolution, never a list of options.
+- Numbers quoted (ranges, timings, values) match the data on dev at test time. They will shift if the vendor republishes.
+
+## Current build: all issues
+
+Of the 14 issues on the current build, 8 are written up and none have been sent yet.
+
+| ID | Issue | Severity | Status | Found on |
+| --- | --- | --- | --- | --- |
+| MAP-01 | Map click locks the screen for 2–6 s behind “Loading Data…” | Major | Written up | 2026-10-24 |
+| MAP-02 | Clicking a selected area doesn't deselect it | Major | Written up | 2026-10-24 |
+| MAP-03 | Map re-zooms on every click | Minor | Found | 2026-10-24 |
+| MAP-04 | Full selection is visible nowhere; dropdown shows one State's picks | Major | Found | 2026-10-24 |
+| MAP-05 | Each dropdown tick freezes the page for about 0.5 s | Minor | Found | 2026-10-24 |
+| MAP-06 | Escape doesn't close dropdowns | Minor | Found | 2026-10-24 |
+| RNK-01 | Ranking Table positions and headers wrong for multi-State selections | Major | Written up | 2026-10-24 |
+| LEG-01 | Change from baseline: map is one colour, legend shows absolute values | Major | Written up | 2026-10-26 |
+| LEG-02 | Selection-based: scale covers only selected States; map blanks with no picks | Major | Written up | 2026-10-26 |
+| LEG-03 | User Defined: silent clamping, equal values, overlapping labels, no Apply | Major | Written up | 2026-10-26 |
+| LEG-04 | Automatic scale ends set by impossible values | Major | Found | 2026-10-26 |
+| LEG-05 | Out-of-range “no colour” looks the same as “no data” | Minor | Found | 2026-10-26 |
+| LBL-01 | Map labels hard to read, wrongly ranked, colliding | Major | Written up | 2026-10-26 |
+| RND-01 | Dimmed area outside the selected State has a straight seam | Minor | Written up | 2026-10-26 |
+
+## Map selection and interaction
+
+These six issues come from testing district and block selection across States, both from the dropdowns and from the map, on 2026-10-24.
+
+**MAP-01: Map click locks the screen for 2–6 s.** Every map click covers the whole screen with a blurred “Loading Data…” overlay for 2.1–5.8 s. The delay is in the browser, not the server: each API request takes 25–70 ms. The requests start 0.45–0.6 s after the click, and the overlay stays up 1.5–4.7 s after they return.
+
+**MAP-02: Clicking a selected area doesn't deselect it.** Clicking a selected district or block again opens its info card. There is no way to remove it from the map.
+
+**MAP-03: Map re-zooms on every click.** Each click re-fits the view, so the user loses the area they were working in.
+
+**MAP-04: The full selection is visible nowhere.** The closed District/Block button shows only the picks for the State on the active tab. The map zooms to those picks only. The full set appears only in the toast.
+
+**MAP-05: Dropdown ticks freeze the page.** Each tick freezes the page for 0.35–0.54 s, with data back about 0.55 s after the click. These timings come from software rendering, so treat them as approximate.
+
+**MAP-06: Escape doesn't close dropdowns.** Pressing Escape leaves the State, District and Block dropdowns open.
+
+## Colour scale (Legend Settings)
+
+These five issues cover the pencil's Legend Settings: Map View Mode (National / Selection-based) × Legend Mode (Automatic / User Defined). They were tested on 2026-10-26.
+
+**LEG-01: Change from baseline mode is broken.** The map paints all of India in the lowest band, while the legend and hover card show absolute values. For example, Telangana's Hot Days reads 312.58 in both modes.
+*Resolution (written up):* five equal bands, symmetric about zero, with zero inside the middle band: −X, −0.6X, −0.2X, +0.2X, +0.6X, +X. Colours run blue → grey → red, and the hover card leads with the change. User Defined edits values in mirrored pairs.
+
+**LEG-02: Selection-based covers only the selected States.** The rest of India turns grey, and areas in the selected States that fall outside the range are blanked. In one test, 2 picks in Telangana left 25 of 31 districts blank. With no selection the whole map goes grey, and the legend and pencil disappear.
+*Resolution (written up):* fit the scale from the lowest to the highest pick and apply it to all of India. Areas outside the range get no colour, but their hover card still shows the value. The mode is greyed out below 2 picks and falls back to National, remembering the choice, if picks drop below 2. Add (i) help buttons, with text supplied.
+
+**LEG-03: User Defined legend misbehaves.** Typed out-of-order values are silently clamped to their neighbour. The arrow keys push neighbours into equal values, and an equal value makes a band disappear from the map. Values outside the national limits are ignored without a message. Labels for close values overlap, and the next knob covers the edit pencil. There is no Apply button, and dragged values aren't rounded (e.g. 95.59).
+*Resolution (written up):* an editor with Apply / Cancel / Reset. One rule for every way of editing: values may pass each other and are re-sorted, with no clamping. No equal values. Ends locked to the automatic national limits, with an error message for out-of-range typing. Labels never overlap, and values are remembered per metric.
+
+**LEG-04: Automatic scale ends are set by impossible values.** The automatic minimums include Tropical Nights −6.49 days, Hot Days −0.1 days and Annual Max Temperature −0.2 °C, while State means start at 22.35 °C. Almost all of India lands in the top band for Annual Max Temperature. The range comes from `GET /api/api/metric-ranges/{metric}`, one min/max per metric across all scenarios and periods.
+*Before writing up:* find where those values come from by comparing against the district and block values in `processed_optimised`. Once LEG-03's lock is in place, these ends become hard limits, so this needs fixing first.
+
+**LEG-05: “No colour” looks the same as “no data”.** Out-of-range areas are painted `#fafaf8`, the same near-white used for missing data. For now only the hover card tells them apart.
+
+## Map labels and rendering
+
+These two issues come from screenshots at the India, Telangana district and Warangal block views, taken on 2026-10-26.
+
+**LBL-01: Map labels are hard to read, wrongly ranked and colliding.** State names almost vanish on dark red fills, while district names look like stickers with heavy white outlines. Parent names (“Telangana”, “Warangal”) are smaller than the areas inside them and sit among their names. At the India view, Delhi, Chandigarh, Goa, Puducherry, Sikkim and Lakshadweep labels spill over neighbours. Labels sit off-centre or outside their area (Bhadradri Kothagudem, Kerala) and wrap at odd places (“Jammu &” / “Kashmir”). Labels slide under the legend card (Parvathagiri). Selected areas' labels look like all the others.
+*Resolution (written up):* one label system for all three levels. Text `#1f2933` with a 1.5 px white outline at 85% opacity. Semibold, with selected areas bold at full opacity and others at 75%. Parent names in uppercase grey, one size larger, shown only outside the selected area. Each label placed at its area's pole of inaccessibility (`polylabel`). Wrap width about 10 ems. Larger areas win collisions (`symbol-sort-key`), and small areas get labels on zoom. Map `padding` reserved for the legend, zoom buttons and panel toggle.
+
+**RND-01: The dimmed area has a straight seam.** In the Telangana view, the dimming over neighbouring States changes brightness along a vertical line that follows no border.
+*Resolution (written up):* draw the dimming as one layer, with the selected State cut out of an all-India polygon. Its only edge is then the State border.
+
+## Ranking Table
+
+**RNK-01: Positions and headers are wrong for multi-State selections.** With districts picked across States, the headers read “Position in State (33)” and “Position in District (588)”. Neither count matches the rows shown. Block ranks look State-wide rather than within each district. Found on 2026-10-24.
+*Resolution:* written up in chat on 2026-10-24, but not saved anywhere. Paste the resolution text here before sending.
+
+## Next: write-ups and untested areas
+
+Six issues still need write-ups, and the resolutions for three written-up issues aren't saved here yet.
+
+- [ ] Paste the 2026-10-24 resolution text for MAP-01, MAP-02 and RNK-01 into this log
+- [ ] Write up MAP-03, MAP-04, MAP-05 and MAP-06
+- [ ] Trace where the LEG-04 automatic ends come from (read-only check against `processed_optimised`), then write it up
+- [ ] Write up LEG-05
+- [ ] Confirm with the vendor that Change mode limits are −X to +X with X taken nationally, not from the areas on screen (affects LEG-01)
+- [ ] Retest a Block-mode oddity seen once: with 6 districts picked, picking 1 block gave Spsr Nellore's block range. A clean rerun didn't repeat it.
+
+**Not yet tested on this build:** Save Analysis, Search Geography, blocks across States picked on the map, phone-sized screens, User Defined combined with Selection-based, and ArrowDown on the legend knobs.
+
+## Earlier rounds (not re-checked on this build)
+
+These 15 issues come from QA rounds in July and September 2026. None is recorded as sent in the QA notes, and some may already be fixed or replaced by the new build. Retest each one before sending. The Ranking Table HTTP 500 from July was confirmed fixed on 2026-09-14 and isn't listed.
+
+| ID | Issue | Severity | Status | Found on | Source |
+| --- | --- | --- | --- | --- | --- |
+| E-01 | Trend and scenario-comparison APIs return HTTP 500 (M5) | Major | Written up | 2026-09-14 | `qa/reports/CURRENT_UX_FLOW.md` |
+| E-02 | Composite colour scale refitted per State and per scenario/period, so the warming signal is lost | Major | Found | 2026-09-14 | `qa/reports/CURRENT_UX_FLOW.md` |
+| E-03 | API can't serve a national composite view (State is required) | Major | Found | 2026-09-14 | `qa/reports/CURRENT_UX_FLOW.md` |
+| E-04 | Ranking Table ranks only the picked districts (“18 of 1”) | Major | Found | 2026-09-14 | `qa/reports/CURRENT_UX_FLOW.md` |
+| E-05 | Upload accepts out-of-range, non-numeric and out-of-India coordinates (M7) | Major | Written up | 2026-07-09 | `qa/reports/VENDOR_REPORT.md` |
+| E-06 | Formula text (`=cmd…`) stored verbatim in site names; no live sink found (N23) | Minor | Written up | 2026-07-09 | `qa/reports/VENDOR_REPORT.md` |
+| E-07 | Shapefile upload drops the custom site names (N24) | Minor | Written up | 2026-07-09 | `qa/reports/VENDOR_REPORT.md` |
+| E-08 | Site outside the pilot State silently dropped from the Compare Portfolio report (N25) | Major | Written up | 2026-07-09 | `qa/reports/VENDOR_REPORT.md` |
+| E-09 | Same coordinate with a different name gives two portfolio rows (C4) | Major | Written up | 2026-07-09 | `qa/reports/us-crossflow-add-to-analysis.md` |
+| E-10 | Portfolio is cleared when switching between Administrative and Coordinate modes (B4; ask the product owner if intended) | Major | Written up | 2026-07-09 | `qa/reports/us-crossflow-add-to-analysis.md` |
+| E-11 | Duplicate upload (same coordinate and name) removed with no message (C3) | Minor | Written up | 2026-07-09 | `qa/reports/us-crossflow-add-to-analysis.md` |
+| E-12 | Count banner says “district(s)” for uploaded coordinate sites | Minor | Written up | 2026-07-09 | `qa/reports/us-crossflow-add-to-analysis.md` |
+| E-13 | A dropdown pick makes the map unclickable outside the selected district, so the result depends on order (6 vs 3) | Major | Written up | 2026-07-11 | `qa/reports/us-map-interactivity.md` |
+| E-14 | Accessibility: missing image alt text, low colour contrast, unlabelled sidebar toggle | Major | Found | 2026-07 | `qa/reports/SUMMARY.md` |
+| E-15 | MapLibre style error on the boundary outline's line width, logged 152 times | Minor | Found | 2026-07-11 | `qa/reports/us-map-interactivity.md` |
