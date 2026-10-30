@@ -1,8 +1,8 @@
 # IRT vendor QA — issue log
 
-Last updated: 2026-10-29
+Last updated: 2026-10-30
 
-This log tracks every issue found while testing the vendor's build on dev.resilience.org.in. It covers 14 issues on the current build and 15 from earlier rounds that haven't been re-checked.
+This log tracks every issue found while testing the vendor's build on dev.resilience.org.in. It covers 15 issues on the current build and 15 from earlier rounds that haven't been re-checked.
 
 - **Status:** *Found* means it was observed but not written up for the vendor yet. *Written up* means a vendor-ready write-up exists. *Sent* means it went to the vendor. *Fixed* means it was retested and confirmed fixed.
 - **Severity** is the QA call. *Blocker* stops a core task. *Major* gives a wrong or misleading result, or makes a core task slow. *Minor* is friction or polish.
@@ -11,7 +11,7 @@ This log tracks every issue found while testing the vendor's build on dev.resili
 
 ## Current build: all issues
 
-Of the 14 issues on the current build, 8 are written up and none have been sent yet.
+Of the 15 issues on the current build, 1 is fixed, 7 are written up and none of the rest have been sent yet.
 
 | ID | Issue | Severity | Status | Found on |
 | --- | --- | --- | --- | --- |
@@ -21,7 +21,8 @@ Of the 14 issues on the current build, 8 are written up and none have been sent 
 | MAP-04 | Full selection is visible nowhere; dropdown shows one State's picks | Major | Found | 2026-10-24 |
 | MAP-05 | Each dropdown tick freezes the page for about 0.5 s | Minor | Found | 2026-10-24 |
 | MAP-06 | Escape doesn't close dropdowns | Minor | Found | 2026-10-24 |
-| RNK-01 | Ranking Table positions and headers wrong for multi-State selections | Major | Written up | 2026-10-24 |
+| RNK-01 | Ranking Table positions and headers wrong for multi-State selections | Major | Fixed | 2026-10-24 |
+| RNK-02 | Ranking Table: last column cut off; “Add to Analysis” text overflows (unconfirmed) | Minor | Found | 2026-10-30 |
 | LEG-01 | Change from baseline: map is one colour, legend shows absolute values | Major | Written up | 2026-10-26 |
 | LEG-02 | Selection-based: scale covers only selected States; map blanks with no picks | Major | Written up | 2026-10-26 |
 | LEG-03 | User Defined: silent clamping, equal values, overlapping labels, no Apply | Major | Written up | 2026-10-26 |
@@ -77,16 +78,21 @@ These two issues come from screenshots at the India, Telangana district and Wara
 ## Ranking Table
 
 **RNK-01: Positions and headers are wrong for multi-State selections.** With districts picked across States, the headers read “Position in State (33)” and “Position in District (588)”. Neither count matches the rows shown. Block ranks look State-wide rather than within each district. Found on 2026-10-24.
-*Resolution:* written up in chat on 2026-10-24, but not saved anywhere. Paste the resolution text here before sending.
+*Resolution (requested):* rank blocks within their own district, and districts within their State. Each cell names its group (e.g. “6 of 26 in Andhra Pradesh”, “1 of 11 in Warangal”), and the header is just “Rank”. Rows are grouped by State, and by district for blocks, ordered by rank within each group.
+*Retested 2026-10-30: fixed.* Same steps (Telangana + Andhra Pradesh; Warangal, Guntur; blocks Chennaraopet, Duggondi, Chebrole, Duggirala; Hot Days, Business as usual, Mid-century, Mean). Block ranks now read 1 of 11, 10 of 11, 6 of 17 and 10 of 17, as expected. District ranks read 11 of 33 in Telangana and 6 of 26 in Andhra Pradesh. The header is “Rank”, with State and district group rows. The API now returns `rank_in_group` / `total_in_group`. Not covered: ordering with several districts in one State, other metrics, Change from baseline mode, and more than two States.
+
+**RNK-02: Ranking Table layout at desktop width (unconfirmed).** Seen only in headless screenshots at 1440 × 900 on 2026-10-30. The last column, “Level of Change”, is cut off at the table's right edge. In Block view it is almost fully off-screen, because of the extra Block Name column. Above the table, the disabled “Add to Analysis” button wraps its text onto two lines that spill out of the box.
+*Before writing up:* confirm both in a real browser, and check whether the table scrolls sideways. If it scrolls, the cut-off column is a polish issue; if it doesn't, the column can't be read at all and becomes Major. The text overflow may be a headless font substitution. Ask the vendor separately why the button is disabled there.
 
 ## Next: write-ups and untested areas
 
-Six issues still need write-ups, and the resolutions for three written-up issues aren't saved here yet.
+Seven issues still need write-ups, and the resolutions for two written-up issues aren't saved here yet.
 
-- [ ] Paste the 2026-10-24 resolution text for MAP-01, MAP-02 and RNK-01 into this log
+- [ ] Paste the 2026-10-24 resolution text for MAP-01 and MAP-02 into this log
 - [ ] Write up MAP-03, MAP-04, MAP-05 and MAP-06
 - [ ] Trace where the LEG-04 automatic ends come from (read-only check against `processed_optimised`), then write it up
 - [ ] Write up LEG-05
+- [ ] Confirm RNK-02 in a real browser (horizontal scroll, button text), then write it up
 - [ ] Confirm with the vendor that Change mode limits are −X to +X with X taken nationally, not from the areas on screen (affects LEG-01)
 - [ ] Retest a Block-mode oddity seen once: with 6 districts picked, picking 1 block gave Spsr Nellore's block range. A clean rerun didn't repeat it.
 
