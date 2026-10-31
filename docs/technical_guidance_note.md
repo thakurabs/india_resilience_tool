@@ -288,7 +288,7 @@ $$\bar{v}_i = \frac{\sum_j a_{ij}\,v_j}{\sum_j a_{ij}}$$
 
 Here, $v_j$ is the indicator value for cell $j$, and $a_{ij}$ is the area, in m², shared by that cell and administrative unit $i$. Only intersecting cells with valid indicator values contribute. If a cell’s value is missing, its overlap area is also excluded from the denominator, so the average represents the area with valid data.
 
-[FIGURE: fig_10_fractional_area_overlap_weights.svg | Example using annual hot-day counts (TX ≥ 35°C). Each cell contributes according to the area it covers inside the administrative boundary. The illustrated cells have equal areas, so their overlap fractions can be used directly as weights.]
+[FIGURE: fig_10_fractional_area_overlap_weights.svg | Illustrative area-weighted average of annual hot-day counts (TX ≥ 35°C). Cells A–D contain 30, 50, 70 and 60 days/year and overlap the block by 300, 600, 150 and 300 km², respectively. Multiplying values by overlap areas gives a total of 67,500; dividing by the total overlap area of 1,350 km² gives 50 days/year. Cell colour shows the hot-day count; the black outline marks the block. Each schematic cell covers 600 km². Areas are shown in km² for readability; IRT measures physical overlaps in m², and either unit gives the same weighted average.]
 
 **Administrative boundary set**
 

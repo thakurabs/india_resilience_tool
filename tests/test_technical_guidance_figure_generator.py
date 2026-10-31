@@ -79,13 +79,33 @@ def test_grid_first_series_legends_do_not_overlap() -> None:
                     or bounds.bottom <= other_bounds.top or other_bounds.bottom <= bounds.top)
 
 
-def test_area_weight_table_clears_wrapped_explanation() -> None:
-    """Larger labels must not push the explanation underneath the worked table."""
-    root = ET.fromstring(_load_generator().figure_10())
-    explanation = next(node for node in root.iter() if node.attrib.get("class") == "flow-box")
-    header = next(node for node in _visible_text_nodes(root) if "".join(node.itertext()) == "cell")
-    explanation_bottom = float(explanation.attrib["y"]) + float(explanation.attrib["height"])
-    assert float(header.attrib["y"]) - 20 >= explanation_bottom + 12
+def test_overlap_table_matches_geometry_and_displayed_arithmetic() -> None:
+    """Displayed areas, products and totals reproduce the polygon calculation."""
+    generator = _load_generator()
+    root = ET.fromstring(generator.figure_10())
+    outline = next(node for node in root.iter() if node.attrib.get("data-boundary") == "block")
+    polygon = generator._parse_points(outline.attrib["points"])
+    cells = {node.attrib["data-cell"]: node for node in root.iter() if "data-area-km2" in node.attrib}
+    rows = [node for node in root.iter() if "data-row" in node.attrib]
+    assert set(cells) == {node.attrib["data-row"] for node in rows} == {"A", "B", "C", "D"}
+    total_area = total_contribution = 0.0
+    for row in rows:
+        cell = cells[row.attrib["data-row"]]
+        x, y, width, height = (float(cell.attrib[key]) for key in ("x", "y", "width", "height"))
+        overlap = generator._clip_poly_to_rect(polygon, x, y, x + width, y + height)
+        area = generator._shoelace_area(overlap) / (width * height) * float(cell.attrib["data-area-km2"])
+        assert area == pytest.approx(float(row.attrib["data-overlap-km2"]))
+        entries = ["".join(node.itertext()) for node in _visible_text_nodes(row)]
+        displayed_value, displayed_area, displayed_product = (float(value.replace(",", "")) for value in entries[1:])
+        assert displayed_area == pytest.approx(area)
+        assert displayed_value * displayed_area == pytest.approx(displayed_product)
+        total_area += displayed_area
+        total_contribution += displayed_product
+    assert total_area == 1350
+    assert total_contribution == 67500
+    assert total_contribution / total_area == 50
+    all_text = {"".join(node.itertext()) for node in _visible_text_nodes(root)}
+    assert {"1,350", "67,500", "Block average: 50 days/year"} <= all_text
 
 
 def test_generated_svgs_keep_accessible_metadata_without_visible_chrome() -> None:

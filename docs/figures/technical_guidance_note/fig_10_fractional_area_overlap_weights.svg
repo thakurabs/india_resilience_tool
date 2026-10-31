@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="584.95" viewBox="0 123.45 1200 584.95" role="img" aria-labelledby="title desc">
-<title id="title">FIG-10. Fractional-area overlap weights</title>
-<desc id="desc">Schematic of polygon-cell area weights.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="732.88" viewBox="0 63.52 1200 732.88" role="img" aria-labelledby="title desc">
+<title id="title">Figure 6. Weighting cell values by physical overlap area</title>
+<desc id="desc">Four equal-area schematic cells, each 600 square kilometres, have annual hot-day counts A 30, B 50, C 70 and D 60. The outlined block overlaps 300, 600, 150 and 300 square kilometres respectively. The table multiplies each count by its overlap area, giving 9000, 30000, 10500 and 18000. The total 67500 divided by 1350 square kilometres gives 50 days per year. Only cell values determine the colour; the outline defines coverage. IRT measures physical overlaps in square metres; square kilometres simplify this example.</desc>
 <style>
 text { font-family: Arial, Helvetica, sans-serif; fill: #1f2933; }
 .title { font-size: 26px; font-weight: 700; }
@@ -18,134 +18,107 @@ text { font-family: Arial, Helvetica, sans-serif; fill: #1f2933; }
 <path d="M 1 1 L 11 6 L 1 11 z" fill="#52606d"/>
 </marker>
 </defs>
-<rect x="0" y="123.45" width="1200" height="584.95" fill="white" data-bg="canvas"/>
-<rect x="88" y="140" width="96" height="96" rx="0" fill="#edf7fb" stroke="#d9e2ec" stroke-width="1.1"/>
-<text x="174.0" y="160.0" class="tiny" text-anchor="end">v1=22</text>
-<rect x="184" y="140" width="96" height="96" rx="0" fill="#d7eef7" stroke="#d9e2ec" stroke-width="1.1"/>
-<text x="270.0" y="160.0" class="tiny" text-anchor="end">v2=35</text>
-<rect x="280" y="140" width="96" height="96" rx="0" fill="#bde1f1" stroke="#d9e2ec" stroke-width="1.1"/>
-<text x="366.0" y="160.0" class="tiny" text-anchor="end">v3=48</text>
-<rect x="376" y="140" width="96" height="96" rx="0" fill="#edf7fb" stroke="#d9e2ec" stroke-width="1.1"/>
-<text x="462.0" y="160.0" class="tiny" text-anchor="end">v4=31</text>
-<rect x="88" y="236" width="96" height="96" rx="0" fill="#bde1f1" stroke="#d9e2ec" stroke-width="1.1"/>
-<text x="174.0" y="256.0" class="tiny" text-anchor="end">v5=55</text>
-<rect x="184" y="236" width="96" height="96" rx="0" fill="#92cde7" stroke="#d9e2ec" stroke-width="1.1"/>
-<text x="270.0" y="256.0" class="tiny" text-anchor="end">v6=64</text>
-<rect x="280" y="236" width="96" height="96" rx="0" fill="#d7eef7" stroke="#d9e2ec" stroke-width="1.1"/>
-<text x="366.0" y="256.0" class="tiny" text-anchor="end">v7=46</text>
-<rect x="376" y="236" width="96" height="96" rx="0" fill="#92cde7" stroke="#d9e2ec" stroke-width="1.1"/>
-<text x="462.0" y="256.0" class="tiny" text-anchor="end">v8=70</text>
-<rect x="88" y="332" width="96" height="96" rx="0" fill="#5ab3d6" stroke="#d9e2ec" stroke-width="1.1"/>
-<text x="174.0" y="352.0" class="tiny" text-anchor="end">v9=82</text>
-<rect x="184" y="332" width="96" height="96" rx="0" fill="#d7eef7" stroke="#d9e2ec" stroke-width="1.1"/>
-<text x="270.0" y="352.0" class="tiny" text-anchor="end">v10=39</text>
-<rect x="280" y="332" width="96" height="96" rx="0" fill="#bde1f1" stroke="#d9e2ec" stroke-width="1.1"/>
-<text x="366.0" y="352.0" class="tiny" text-anchor="end">v11=52</text>
-<rect x="376" y="332" width="96" height="96" rx="0" fill="#bde1f1" stroke="#d9e2ec" stroke-width="1.1"/>
-<text x="462.0" y="352.0" class="tiny" text-anchor="end">v12=61</text>
-<polygon points="230.0,150.0 280.0,150.0 280.0,236.0 184.0,236.0" fill="#2b8a7e" fill-opacity="0.50" stroke="#d9e2ec" stroke-width="1.1"/>
-<polygon points="280.0,236.0 280.0,150.0 340.0,150.0 376.0,236.0" fill="#2b8a7e" fill-opacity="0.52" stroke="#d9e2ec" stroke-width="1.1"/>
-<polygon points="184.0,236.0 280.0,236.0 280.0,332.0 184.0,332.0" fill="#2b8a7e" fill-opacity="0.66" stroke="#d9e2ec" stroke-width="1.1"/>
-<polygon points="280.0,332.0 280.0,236.0 376.0,236.0 376.0,332.0" fill="#2b8a7e" fill-opacity="0.66" stroke="#d9e2ec" stroke-width="1.1"/>
-<polygon points="376.0,236.0 430.0,288.0 376.0,332.0" fill="#2b8a7e" fill-opacity="0.30" stroke="#d9e2ec" stroke-width="1.1"/>
-<polygon points="280.0,332.0 280.0,410.6 240.0,412.0 184.0,332.0" fill="#2b8a7e" fill-opacity="0.45" stroke="#d9e2ec" stroke-width="1.1"/>
-<polygon points="280.0,332.0 376.0,332.0 356.0,408.0 280.0,410.6" fill="#2b8a7e" fill-opacity="0.52" stroke="#d9e2ec" stroke-width="1.1"/>
-<polygon points="230.0,150.0 340.0,150.0 376.0,236.0 430.0,288.0 376.0,332.0 356.0,408.0 240.0,412.0 184.0,332.0 184.0,236.0" fill="none" stroke="#b8324f" stroke-width="3"/>
-<text x="242.3" y="201.5" class="small" text-anchor="middle">0.68</text>
-<text x="319.7" y="200.3" class="small" text-anchor="middle">0.73</text>
-<text x="232.0" y="288.0" class="label" text-anchor="middle">1.00</text>
-<text x="328.0" y="288.0" class="label" text-anchor="middle">1.00</text>
-<text x="394.0" y="289.3" class="small" text-anchor="middle">0.28</text>
-<text x="244.0" y="370.3" class="small" text-anchor="middle">0.59</text>
-<text x="322.9" y="373.1" class="small" text-anchor="middle">0.72</text>
-<text x="300.0" y="454.0" class="small" text-anchor="middle">Illustrative hot days (TX ≥ 35°C), days/year</text>
-<text x="300.0" y="477.0" class="small" text-anchor="middle">Numbers inside slivers are cell coverage fractions.</text>
-<g class="math-label" data-math-tex="f_{ij}=a_{ij}/A_j;\ \mathrm{numbers\ inside\ cells\ show}\ f_{ij}" data-math-x="300" data-math-y="491" data-math-anchor="middle" data-math-size="14" data-math-display="0"><text x="300.0" y="491.0" class="tiny" text-anchor="middle">f_ij = a_ij / A_j; numbers inside cells show f_ij.</text></g>
-<text x="705.0" y="156.0" class="label" text-anchor="middle">Weighted average</text>
-<g class="math-label" data-math-tex="\bar{v}_i = \frac{\sum_j a_{ij}v_j}{\sum_j a_{ij}}" data-math-x="705" data-math-y="194" data-math-anchor="middle" data-math-size="18" data-math-display="1"><text x="705.0" y="194.0" class="label" text-anchor="middle">vbar_i = sum_j a_ij v_j / sum_j a_ij</text></g>
-<path class="arrow" d="M 492.0 300.0 L 590.0 210.0"/>
-<rect x="600" y="232" width="410" height="147" rx="5" fill="#fff8e6" stroke="#c77700" stroke-width="1.8" class="flow-box"/>
-<text x="805.0" y="255.0" class="label" text-anchor="middle" data-box="600,232,410,147">Equal-sized schematic cells</text>
-<text x="805.0" y="278.0" class="small" text-anchor="middle" data-box="600,232,410,147">Here, fractions are proportional to</text>
-<text x="805.0" y="295.0" class="small" text-anchor="middle" data-box="600,232,410,147">intersection area.</text>
-<text x="805.0" y="312.0" class="small" text-anchor="middle" data-box="600,232,410,147">Actual weights use intersection areas in</text>
-<text x="805.0" y="329.0" class="small" text-anchor="middle" data-box="600,232,410,147">square metres.</text>
-<text x="805.0" y="346.0" class="small" text-anchor="middle" data-box="600,232,410,147">Reprojection preserves unequal climate-cell</text>
-<text x="805.0" y="363.0" class="small" text-anchor="middle" data-box="600,232,410,147">areas.</text>
-<rect x="618" y="422" width="78" height="30" rx="0" fill="#f4f6f8" stroke="#8b95a1" stroke-width="1.0"/>
-<text x="657.0" y="442.0" class="tiny" text-anchor="middle">cell</text>
-<rect x="696" y="422" width="74" height="30" rx="0" fill="#f4f6f8" stroke="#8b95a1" stroke-width="1.0"/>
-<text x="733.0" y="442.0" class="tiny" text-anchor="middle">value</text>
-<rect x="770" y="422" width="104" height="30" rx="0" fill="#f4f6f8" stroke="#8b95a1" stroke-width="1.0"/>
-<text x="822.0" y="442.0" class="tiny" text-anchor="middle">area frac.</text>
-<rect x="874" y="422" width="96" height="30" rx="0" fill="#f4f6f8" stroke="#8b95a1" stroke-width="1.0"/>
-<text x="922.0" y="442.0" class="tiny" text-anchor="middle">contrib.</text>
-<rect x="618" y="452" width="78" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="657.0" y="472.0" class="tiny" text-anchor="middle">j2</text>
-<rect x="696" y="452" width="74" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="733.0" y="472.0" class="tiny" text-anchor="middle">35</text>
-<rect x="770" y="452" width="104" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="822.0" y="472.0" class="tiny" text-anchor="middle">0.68</text>
-<rect x="874" y="452" width="96" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="922.0" y="472.0" class="tiny" text-anchor="middle">23.8</text>
-<rect x="618" y="482" width="78" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="657.0" y="502.0" class="tiny" text-anchor="middle">j3</text>
-<rect x="696" y="482" width="74" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="733.0" y="502.0" class="tiny" text-anchor="middle">48</text>
-<rect x="770" y="482" width="104" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="822.0" y="502.0" class="tiny" text-anchor="middle">0.73</text>
-<rect x="874" y="482" width="96" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="922.0" y="502.0" class="tiny" text-anchor="middle">34.9</text>
-<rect x="618" y="512" width="78" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="657.0" y="532.0" class="tiny" text-anchor="middle">j6</text>
-<rect x="696" y="512" width="74" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="733.0" y="532.0" class="tiny" text-anchor="middle">64</text>
-<rect x="770" y="512" width="104" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="822.0" y="532.0" class="tiny" text-anchor="middle">1.00</text>
-<rect x="874" y="512" width="96" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="922.0" y="532.0" class="tiny" text-anchor="middle">64.0</text>
-<rect x="618" y="542" width="78" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="657.0" y="562.0" class="tiny" text-anchor="middle">j7</text>
-<rect x="696" y="542" width="74" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="733.0" y="562.0" class="tiny" text-anchor="middle">46</text>
-<rect x="770" y="542" width="104" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="822.0" y="562.0" class="tiny" text-anchor="middle">1.00</text>
-<rect x="874" y="542" width="96" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="922.0" y="562.0" class="tiny" text-anchor="middle">46.0</text>
-<rect x="618" y="572" width="78" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="657.0" y="592.0" class="tiny" text-anchor="middle">j8</text>
-<rect x="696" y="572" width="74" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="733.0" y="592.0" class="tiny" text-anchor="middle">70</text>
-<rect x="770" y="572" width="104" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="822.0" y="592.0" class="tiny" text-anchor="middle">0.28</text>
-<rect x="874" y="572" width="96" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="922.0" y="592.0" class="tiny" text-anchor="middle">19.7</text>
-<rect x="618" y="602" width="78" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="657.0" y="622.0" class="tiny" text-anchor="middle">j10</text>
-<rect x="696" y="602" width="74" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="733.0" y="622.0" class="tiny" text-anchor="middle">39</text>
-<rect x="770" y="602" width="104" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="822.0" y="622.0" class="tiny" text-anchor="middle">0.59</text>
-<rect x="874" y="602" width="96" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="922.0" y="622.0" class="tiny" text-anchor="middle">22.9</text>
-<rect x="618" y="632" width="78" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="657.0" y="652.0" class="tiny" text-anchor="middle">j11</text>
-<rect x="696" y="632" width="74" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="733.0" y="652.0" class="tiny" text-anchor="middle">52</text>
-<rect x="770" y="632" width="104" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="822.0" y="652.0" class="tiny" text-anchor="middle">0.72</text>
-<rect x="874" y="632" width="96" height="30" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="922.0" y="652.0" class="tiny" text-anchor="middle">37.4</text>
-<rect x="618" y="662" width="78" height="30" rx="0" fill="#f8fafc" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="657.0" y="682.0" class="tiny" text-anchor="middle">Sum</text>
-<rect x="696" y="662" width="74" height="30" rx="0" fill="#f8fafc" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="733.0" y="682.0" class="tiny" text-anchor="middle"></text>
-<rect x="770" y="662" width="104" height="30" rx="0" fill="#f8fafc" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="822.0" y="682.0" class="tiny" text-anchor="middle">5.00</text>
-<rect x="874" y="662" width="96" height="30" rx="0" fill="#f8fafc" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="922.0" y="682.0" class="tiny" text-anchor="middle">248.8</text>
-<rect x="70" y="545" width="470" height="112" rx="6" fill="#d9f2ee" stroke="#2b8a7e" stroke-width="1.8" class="flow-box"/>
-<text x="305.0" y="584.5" class="label" text-anchor="middle" data-box="70,545,470,112">Divide weighted sum by total weight</text>
-<text x="305.0" y="607.5" class="small" text-anchor="middle" data-box="70,545,470,112">248.8 / 5.00 = 49.8 days/year</text>
-<text x="305.0" y="624.5" class="small" text-anchor="middle" data-box="70,545,470,112">Computed with unrounded weights; display is rounded.</text>
+<rect x="0" y="63.52" width="1200" height="732.88" fill="white" data-bg="canvas"/>
+<text x="600.0" y="95.0" class="label" text-anchor="middle">Each cell contributes according to the area it shares with the block.</text>
+<text x="280.0" y="180.0" class="label" text-anchor="middle">Four climate cells</text>
+<text x="280.0" y="210.0" class="label" text-anchor="middle" style="font-weight:400">Each cell: 600 km² (illustrative)</text>
+<text x="885.0" y="180.0" class="label" text-anchor="middle">Area-weighted average</text>
+<g class="math-label" data-math-tex="\bar{v}_i = \frac{\sum_j a_{ij}v_j}{\sum_j a_{ij}}" data-math-x="885" data-math-y="220" data-math-anchor="middle" data-math-size="18" data-math-display="1"><text x="885.0" y="220.0" class="label" text-anchor="middle">vbar_i = sum_j a_ij v_j / sum_j a_ij</text></g>
+<rect x="90" y="230" width="190" height="190" fill="#edf8f5" stroke="#8b95a1" stroke-width="1.2" data-cell="A" data-area-km2="600"/>
+<text x="118.0" y="263.0" class="label" text-anchor="start">A</text>
+<text x="118.0" y="293.0" class="label" text-anchor="start">30</text>
+<rect x="280" y="230" width="190" height="190" fill="#d3eee6" stroke="#8b95a1" stroke-width="1.2" data-cell="B" data-area-km2="600"/>
+<text x="308.0" y="263.0" class="label" text-anchor="start">B</text>
+<text x="308.0" y="293.0" class="label" text-anchor="start">50</text>
+<rect x="90" y="420" width="190" height="190" fill="#82c8b8" stroke="#8b95a1" stroke-width="1.2" data-cell="C" data-area-km2="600"/>
+<text x="118.0" y="453.0" class="label" text-anchor="start">C</text>
+<text x="118.0" y="483.0" class="label" text-anchor="start">70</text>
+<rect x="280" y="420" width="190" height="190" fill="#aadbcf" stroke="#8b95a1" stroke-width="1.2" data-cell="D" data-area-km2="600"/>
+<text x="308.0" y="453.0" class="label" text-anchor="start">D</text>
+<text x="308.0" y="483.0" class="label" text-anchor="start">60</text>
+<polygon points="185,230 470,230 470,515 280,515 280,610 232.5,610 232.5,420 185,420" fill="none" stroke="#1f2933" stroke-width="3" data-boundary="block"/>
+<text x="232.5" y="355.0" class="label" text-anchor="middle" style="font-weight:400">300 km²</text>
+<text x="375.0" y="355.0" class="label" text-anchor="middle" style="font-weight:400">600 km²</text>
+<text x="400.0" y="477.0" class="label" text-anchor="middle" style="font-weight:400">300 km²</text>
+<text x="200.0" y="561.0" class="label" text-anchor="end" style="font-weight:400">150 km²</text>
+<line x1="210" y1="555" x2="256" y2="555" stroke="#1f2933" stroke-width="1"/>
+<text x="280.0" y="650.0" class="label" text-anchor="middle">Block average: 50 days/year</text>
+<rect x="620" y="270" width="65" height="90" rx="0" fill="#f4f6f8" stroke="#d9e2ec" stroke-width="1"/>
+<text x="652.5" y="295.0" class="label" text-anchor="middle">Cell</text>
+<g class="math-label" data-math-tex="j" data-math-x="652.5" data-math-y="319" data-math-anchor="middle" data-math-size="18" data-math-display="0"><text x="652.5" y="319.0" class="label" text-anchor="middle">j</text></g>
+<rect x="685" y="270" width="115" height="90" rx="0" fill="#f4f6f8" stroke="#d9e2ec" stroke-width="1"/>
+<text x="742.5" y="295.0" class="label" text-anchor="middle">Hot days</text>
+<g class="math-label" data-math-tex="v_j" data-math-x="742.5" data-math-y="319" data-math-anchor="middle" data-math-size="18" data-math-display="0"><text x="742.5" y="319.0" class="label" text-anchor="middle">vⱼ</text></g>
+<text x="742.5" y="347.0" class="label" text-anchor="middle" style="font-weight:400">days/year</text>
+<rect x="800" y="270" width="150" height="90" rx="0" fill="#f4f6f8" stroke="#d9e2ec" stroke-width="1"/>
+<text x="875.0" y="295.0" class="label" text-anchor="middle">Overlap area</text>
+<g class="math-label" data-math-tex="a_{ij}" data-math-x="875" data-math-y="319" data-math-anchor="middle" data-math-size="18" data-math-display="0"><text x="875.0" y="319.0" class="label" text-anchor="middle">aᵢⱼ</text></g>
+<text x="875.0" y="347.0" class="label" text-anchor="middle" style="font-weight:400">km²</text>
+<rect x="950" y="270" width="220" height="90" rx="0" fill="#f4f6f8" stroke="#d9e2ec" stroke-width="1"/>
+<text x="1060.0" y="295.0" class="label" text-anchor="middle">Value × area</text>
+<g class="math-label" data-math-tex="a_{ij}v_j" data-math-x="1060" data-math-y="319" data-math-anchor="middle" data-math-size="18" data-math-display="0"><text x="1060.0" y="319.0" class="label" text-anchor="middle">aᵢⱼvⱼ</text></g>
+<text x="1060.0" y="347.0" class="label" text-anchor="middle" style="font-weight:400">days/year × km²</text>
+<g data-row="A" data-value="30" data-overlap-km2="300" data-contribution="9000">
+<rect x="620" y="360" width="65" height="40" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="652.5" y="386.0" class="label" text-anchor="middle" style="font-weight:400">A</text>
+<rect x="685" y="360" width="115" height="40" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="742.5" y="386.0" class="label" text-anchor="middle" style="font-weight:400">30</text>
+<rect x="800" y="360" width="150" height="40" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="875.0" y="386.0" class="label" text-anchor="middle" style="font-weight:400">300</text>
+<rect x="950" y="360" width="220" height="40" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="1060.0" y="386.0" class="label" text-anchor="middle" style="font-weight:400">9,000</text>
+</g>
+<g data-row="B" data-value="50" data-overlap-km2="600" data-contribution="30000">
+<rect x="620" y="400" width="65" height="40" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="652.5" y="426.0" class="label" text-anchor="middle" style="font-weight:400">B</text>
+<rect x="685" y="400" width="115" height="40" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="742.5" y="426.0" class="label" text-anchor="middle" style="font-weight:400">50</text>
+<rect x="800" y="400" width="150" height="40" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="875.0" y="426.0" class="label" text-anchor="middle" style="font-weight:400">600</text>
+<rect x="950" y="400" width="220" height="40" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="1060.0" y="426.0" class="label" text-anchor="middle" style="font-weight:400">30,000</text>
+</g>
+<g data-row="C" data-value="70" data-overlap-km2="150" data-contribution="10500">
+<rect x="620" y="440" width="65" height="40" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="652.5" y="466.0" class="label" text-anchor="middle" style="font-weight:400">C</text>
+<rect x="685" y="440" width="115" height="40" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="742.5" y="466.0" class="label" text-anchor="middle" style="font-weight:400">70</text>
+<rect x="800" y="440" width="150" height="40" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="875.0" y="466.0" class="label" text-anchor="middle" style="font-weight:400">150</text>
+<rect x="950" y="440" width="220" height="40" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="1060.0" y="466.0" class="label" text-anchor="middle" style="font-weight:400">10,500</text>
+</g>
+<g data-row="D" data-value="60" data-overlap-km2="300" data-contribution="18000">
+<rect x="620" y="480" width="65" height="40" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="652.5" y="506.0" class="label" text-anchor="middle" style="font-weight:400">D</text>
+<rect x="685" y="480" width="115" height="40" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="742.5" y="506.0" class="label" text-anchor="middle" style="font-weight:400">60</text>
+<rect x="800" y="480" width="150" height="40" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="875.0" y="506.0" class="label" text-anchor="middle" style="font-weight:400">300</text>
+<rect x="950" y="480" width="220" height="40" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="1060.0" y="506.0" class="label" text-anchor="middle" style="font-weight:400">18,000</text>
+</g>
+<rect x="620" y="520" width="65" height="40" rx="0" fill="#d9f2ee" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="652.5" y="546.0" class="label" text-anchor="middle">Total</text>
+<rect x="685" y="520" width="115" height="40" rx="0" fill="#d9f2ee" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="742.5" y="546.0" class="label" text-anchor="middle"></text>
+<rect x="800" y="520" width="150" height="40" rx="0" fill="#d9f2ee" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="875.0" y="546.0" class="label" text-anchor="middle">1,350</text>
+<rect x="950" y="520" width="220" height="40" rx="0" fill="#d9f2ee" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="1060.0" y="546.0" class="label" text-anchor="middle">67,500</text>
+<text x="895.0" y="602.0" class="label" text-anchor="middle">Divide by the total overlap area</text>
+<g class="math-label" data-math-tex="\frac{67,500}{1,350}=50\ \mathrm{days/year}" data-math-x="895" data-math-y="642" data-math-anchor="middle" data-math-size="20" data-math-display="0"><text x="895.0" y="642.0" class="label" text-anchor="middle">67,500 ÷ 1,350 = 50 days/year</text></g>
+<line x1="95" y1="687" x2="135" y2="687" stroke="#1f2933" stroke-width="3"/>
+<text x="150.0" y="693.0" class="label" text-anchor="start" style="font-weight:400">Block boundary</text>
+<text x="280.0" y="725.0" class="label" text-anchor="middle" style="font-weight:400">Cell colour: hot days/year</text>
+<text x="895.0" y="695.0" class="label" text-anchor="middle" style="font-weight:400">Areas shown in km² for readability.</text>
+<text x="895.0" y="727.0" class="label" text-anchor="middle" style="font-weight:400">IRT measures overlap areas in m².</text>
+<rect x="140" y="740" width="70" height="12" rx="0" fill="#edf8f5" stroke="none" stroke-width="1.8"/>
+<text x="175.0" y="775.0" class="label" text-anchor="middle" style="font-weight:400">30</text>
+<rect x="210" y="740" width="70" height="12" rx="0" fill="#d3eee6" stroke="none" stroke-width="1.8"/>
+<text x="245.0" y="775.0" class="label" text-anchor="middle" style="font-weight:400">50</text>
+<rect x="280" y="740" width="70" height="12" rx="0" fill="#aadbcf" stroke="none" stroke-width="1.8"/>
+<text x="315.0" y="775.0" class="label" text-anchor="middle" style="font-weight:400">60</text>
+<rect x="350" y="740" width="70" height="12" rx="0" fill="#82c8b8" stroke="none" stroke-width="1.8"/>
+<text x="385.0" y="775.0" class="label" text-anchor="middle" style="font-weight:400">70</text>
 </svg>

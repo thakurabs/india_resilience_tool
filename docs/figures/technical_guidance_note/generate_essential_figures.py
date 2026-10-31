@@ -982,107 +982,94 @@ def figure_09() -> str:
 
 
 def figure_10() -> str:
-    """Illustrate intersection weights using explicitly equal-sized schematic cells."""
-    body: list[str] = []
-    gx, gy, cell = 88, 140, 96
-    values = [22, 35, 48, 31, 55, 64, 46, 70, 82, 39, 52, 61]
-    value_colors = ["#edf7fb", "#d7eef7", "#bde1f1", "#92cde7", "#5ab3d6"]
-    # 1) valued grid cells (background)
-    for r in range(3):
-        for c in range(4):
-            x = gx + c * cell
-            y = gy + r * cell
-            value = values[r * 4 + c]
-            shade = value_colors[min(max((value - 20) // 14, 0), len(value_colors) - 1)]
-            body.append(rect(x, y, cell, cell, shade, COLORS["grid"], stroke_width=1.1))
-            body.append(text(x + cell - 10, y + 20, f"v{r * 4 + c + 1}={value}", "tiny", "end"))
-
-    # 2) district polygon, clipped to every cell -> one true sliver per overlapped cell
-    district = [
-        (230, 150), (340, 150), (376, 236), (430, 288),
-        (376, 332), (356, 408), (240, 412), (184, 332), (184, 236),
+    """Explain physical overlap weights with exact, reproducible schematic areas."""
+    gx, gy, cell = 90, 230, 190
+    full_area = 600
+    values = [30, 50, 70, 60]
+    shades = {30: "#edf8f5", 50: "#d3eee6", 60: "#aadbcf", 70: "#82c8b8"}
+    # Quarter-cell coordinates make every displayed overlap area exact.
+    vertices = [(0.5, 0), (2, 0), (2, 1.5), (1, 1.5),
+                (1, 2), (0.75, 2), (0.75, 1), (0.5, 1)]
+    block = [(gx + x * cell, gy + y * cell) for x, y in vertices]
+    body = [
+        text(600, 95, "Each cell contributes according to the area it shares with the block.", "label", "middle"),
+        text(280, 180, "Four climate cells", "label", "middle"),
+        text(280, 210, "Each cell: 600 km² (illustrative)", "label", "middle", {"style": "font-weight:400"}),
+        text(885, 180, "Area-weighted average", "label", "middle"),
+        formula_area_weighted_average(885, 220),
     ]
-    cell_area = float(cell * cell)
-    slivers: list[tuple[int, int, float, float, list[tuple[float, float]], tuple[float, float]]] = []
-    for r in range(3):
-        for c in range(4):
-            idx = r * 4 + c
-            xmin = gx + c * cell
-            ymin = gy + r * cell
-            piece = _clip_poly_to_rect(district, xmin, ymin, xmin + cell, ymin + cell)
-            frac = _shoelace_area(piece) / cell_area
-            if frac <= 0.02:
-                continue
-            slivers.append((idx + 1, values[idx], frac, values[idx] * frac, piece, _poly_centroid(piece)))
-
-    # Shade each sliver green by coverage fraction (darker = larger weight); grid-coloured
-    # stroke so the grid lines visibly cut the district into cell-pieces.
-    for _cn, _v, frac, _co, points, _cen in slivers:
-        pts = " ".join(f"{x:.1f},{y:.1f}" for x, y in points)
-        opacity = 0.16 + 0.5 * frac
-        body.append(f'<polygon points="{pts}" fill="{COLORS["process"]}" fill-opacity="{opacity:.2f}" stroke="{COLORS["grid"]}" stroke-width="1.1"/>')
-
-    # District outline on top so the boundary reads as a single polygon.
-    dpts = " ".join(f"{x:.1f},{y:.1f}" for x, y in district)
-    body.append(f'<polygon points="{dpts}" fill="none" stroke="{COLORS["output"]}" stroke-width="3"/>')
-
-    # Weight label centred in each sliver (full cells show 1.00 in bold).
-    for _cn, _v, frac, _co, _points, (cenx, ceny) in slivers:
-        body.append(text(cenx, ceny + 4, f"{frac:.2f}", "label" if frac > 0.995 else "small", "middle"))
-
-    body.append(text(300, 454, "Illustrative hot days (TX ≥ 35°C), days/year", "small", "middle"))
-    body.append(text(300, 477, "Numbers inside slivers are cell coverage fractions.", "small", "middle"))
-    body.append(
-        math_label(
-            300,
-            491,
-            r"f_{ij}=a_{ij}/A_j;\ \mathrm{numbers\ inside\ cells\ show}\ f_{ij}",
-            "f_ij = a_ij / A_j; numbers inside cells show f_ij.",
-            "tiny",
-            "middle",
-        )
-    )
-
-    # Formula + schematic simplification; reprojection preserves unequal cell areas.
-    body.append(text(705, 156, "Weighted average", "label", "middle"))
-    body.append(formula_area_weighted_average(705, 194))
-    body.append(arrow(492, 300, 590, 210))
-    body.extend(
-        box(
-            600,
-            232,
-            410,
-            72,
-            "#fff8e6",
-            COLORS["hazard"],
-            "Equal-sized schematic cells",
-            ["Here, fractions are proportional to intersection area.", "Actual weights use intersection areas in square metres.", "Reprojection preserves unequal climate-cell areas."],
-            radius=5,
-        )
-    )
-
-    # 3) worked table derived from the SAME computation
-    tx, ty = 618, 422
-    widths = [78, 74, 104, 96]
+    rows: list[tuple[str, int, float, float]] = []
+    for index, value in enumerate(values):
+        name = chr(65 + index)
+        x, y = gx + (index % 2) * cell, gy + (index // 2) * cell
+        body.append(f'<rect x="{x}" y="{y}" width="{cell}" height="{cell}" fill="{shades[value]}" stroke="#8b95a1" stroke-width="1.2" data-cell="{name}" data-area-km2="{full_area}"/>')
+        body.append(text(x + 28, y + 33, name, "label"))
+        body.append(text(x + 28, y + 63, str(value), "label"))
+        piece = _clip_poly_to_rect(block, x, y, x + cell, y + cell)
+        area = _shoelace_area(piece) / (cell * cell) * full_area
+        rows.append((name, value, area, value * area))
+    points = " ".join(f"{x:g},{y:g}" for x, y in block)
+    body.append(f'<polygon points="{points}" fill="none" stroke="#1f2933" stroke-width="3" data-boundary="block"/>')
+    for x, y, label in [(232.5, 355, "300 km²"), (375, 355, "600 km²"), (400, 477, "300 km²")]:
+        body.append(text(x, y, label, "label", "middle", {"style": "font-weight:400"}))
+    body.extend([
+        text(200, 561, "150 km²", "label", "end", {"style": "font-weight:400"}),
+        line(210, 555, 256, 555, COLORS["ink"], 1),
+        text(280, 650, "Block average: 50 days/year", "label", "middle"),
+    ])
+    # Plain-language headings and the same notation as section 4.2.
+    tx, ty = 620, 270
+    widths = [65, 115, 150, 220]
+    headers = [("Cell", "j", "j", ""), ("Hot days", "v_j", "vⱼ", "days/year"),
+               ("Overlap area", "a_{ij}", "aᵢⱼ", "km²"),
+               ("Value × area", "a_{ij}v_j", "aᵢⱼvⱼ", "days/year × km²")]
     x = tx
-    for w, header in zip(widths, ["cell", "value", "area frac.", "contrib."]):
-        body.append(rect(x, ty, w, 30, "#f4f6f8", COLORS["grey"], stroke_width=1.0))
-        body.append(text(x + w / 2, ty + 20, header, "tiny", "middle"))
-        x += w
-    sum_frac = sum(s[2] for s in slivers)
-    sum_contrib = sum(s[3] for s in slivers)
-    data_rows = [(f"j{cn}", str(v), f"{fr:.2f}", f"{co:.1f}") for cn, v, fr, co, _p, _c in slivers]
-    data_rows.append(("Sum", "", f"{sum_frac:.2f}", f"{sum_contrib:.1f}"))
-    for row_i, row in enumerate(data_rows):
-        x = tx
-        y = ty + 30 + row_i * 30
-        last = row_i == len(data_rows) - 1
-        for w, value in zip(widths, row):
-            body.append(rect(x, y, w, 30, "#f8fafc" if last else "white", COLORS["grid"], stroke_width=0.8))
-            body.append(text(x + w / 2, y + 20, value, "tiny", "middle"))
-            x += w
-    body.extend(box(70, 545, 470, 112, COLORS["light_teal"], COLORS["process"], "Divide weighted sum by total weight", [f"{sum_contrib:.1f} / {sum_frac:.2f} = {sum_contrib / sum_frac:.1f} days/year", "Computed with unrounded weights; display is rounded."]))
-    return Svg().wrap(body, "FIG-10. Fractional-area overlap weights", "Schematic of polygon-cell area weights.")
+    for width, (heading, tex, fallback, units) in zip(widths, headers):
+        body.append(rect(x, ty, width, 90, "#f4f6f8", COLORS["grid"], stroke_width=1))
+        body.append(text(x + width / 2, ty + 25, heading, "label", "middle"))
+        body.append(math_label(x + width / 2, ty + 49, tex, fallback, size=18))
+        if units:
+            body.append(text(x + width / 2, ty + 77, units, "label", "middle", {"style": "font-weight:400"}))
+        x += width
+    total_area = sum(row[2] for row in rows)
+    total_contribution = sum(row[3] for row in rows)
+    for index, (name, value, area, contribution) in enumerate(rows):
+        body.append(f'<g data-row="{name}" data-value="{value}" data-overlap-km2="{area:g}" data-contribution="{contribution:g}">')
+        x, y = tx, ty + 90 + index * 40
+        for width, label in zip(widths, [name, str(value), f"{area:,.0f}", f"{contribution:,.0f}"]):
+            body.append(rect(x, y, width, 40, "white", COLORS["grid"], stroke_width=0.8))
+            body.append(text(x + width / 2, y + 26, label, "label", "middle", {"style": "font-weight:400"}))
+            x += width
+        body.append('</g>')
+    x, y = tx, ty + 250
+    for width, label in zip(widths, ["Total", "", f"{total_area:,.0f}", f"{total_contribution:,.0f}"]):
+        body.append(rect(x, y, width, 40, COLORS["light_teal"], COLORS["grid"], stroke_width=0.8))
+        body.append(text(x + width / 2, y + 26, label, "label", "middle"))
+        x += width
+    result = total_contribution / total_area
+    body.extend([
+        text(895, 602, "Divide by the total overlap area", "label", "middle"),
+        math_label(895, 642, rf"\frac{{{total_contribution:,.0f}}}{{{total_area:,.0f}}}={result:g}\ \mathrm{{days/year}}", f"{total_contribution:,.0f} ÷ {total_area:,.0f} = {result:g} days/year", size=20),
+        line(95, 687, 135, 687, COLORS["ink"], 3),
+        text(150, 693, "Block boundary", "label", attrs={"style": "font-weight:400"}),
+        text(280, 725, "Cell colour: hot days/year", "label", "middle", {"style": "font-weight:400"}),
+        text(895, 695, "Areas shown in km² for readability.", "label", "middle", {"style": "font-weight:400"}),
+        text(895, 727, "IRT measures overlap areas in m².", "label", "middle", {"style": "font-weight:400"}),
+    ])
+    for index, value in enumerate([30, 50, 60, 70]):
+        x = 140 + index * 70
+        body.append(rect(x, 740, 70, 12, shades[value], "none"))
+        body.append(text(x + 35, 775, str(value), "label", "middle", {"style": "font-weight:400"}))
+    return Svg(height=810).wrap(
+        body,
+        "Figure 6. Weighting cell values by physical overlap area",
+        "Four equal-area schematic cells, each 600 square kilometres, have annual hot-day counts "
+        "A 30, B 50, C 70 and D 60. The outlined block overlaps 300, 600, 150 and 300 square "
+        "kilometres respectively. The table multiplies each count by its overlap area, giving "
+        "9000, 30000, 10500 and 18000. The total 67500 divided by 1350 square kilometres gives "
+        "50 days per year. Only cell values determine the colour; the outline defines coverage. "
+        "IRT measures physical overlaps in square metres; square kilometres simplify this example.",
+    )
 
 
 def figure_11() -> str:
