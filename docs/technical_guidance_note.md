@@ -392,7 +392,7 @@ These indicators describe temperatures relative to the local historical climate.
 
 To calculate the thresholds, IRT uses the **1990–2010 baseline** and a five-day window centred on each calendar day. For example, the threshold for 1 May uses temperatures from 29 April to 3 May in every baseline year. Across 21 years, this provides up to 105 values. IRT takes the required percentile of these values to establish the threshold for that day, following the ETCCDI approach described by Zhang et al. (2011).
 
-[FIGURE: fig_12_doy_percentile_threshold_curve.svg | Building a local temperature threshold for 1 May. Temperatures from 29 April to 3 May are pooled across the 21 baseline years, providing up to 105 values. Their 90th percentile gives the threshold for 1 May; the illustrated value is 41.2°C. This threshold is then used when evaluating other years.]
+[FIGURE: fig_12_doy_percentile_threshold_curve.svg | Single-cell example from NEX-GDDP-CMIP6, model ACCESS-CM2, at 21.125°N, 78.125°E. All 105 temperatures from 29 April to 3 May across 1990–2010 are pooled to calculate the 1 May 90th-percentile threshold of 44.4°C; 11 samples lie above it. The annual panel shows the full baseline threshold curve and all 365 daily temperatures in model year 2041 under SSP2-4.5. There are 93 days above their calendar-day thresholds, giving TX90p = 25.5%. The thresholds remain fixed during evaluation. Both panels use the same model cell.]
 
 Formally, the threshold for calendar day $d$ is:
 

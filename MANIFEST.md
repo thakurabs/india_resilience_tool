@@ -630,6 +630,7 @@ scientific safeguards, and completed editorial passes.
 | `climate_risk_indicator_inventory.md` | Working inventory for aligning dashboard taxonomy with proposed climate risk indicators |
 | `command_catalog.md` | Canonical operator-facing command catalog for dashboard prep workflows |
 | `technical_guidance_note.md` | Methodology reference rendered into the in-dashboard Read the Docs asset |
+| `figures/technical_guidance_note/fig_12_example_data.json` | Frozen single-cell ACCESS-CM2 inputs for Figure 8: 105 baseline samples, 365 daily percentile thresholds and 365 evaluation-year temperatures, with source paths and provenance. Figure generation reads this compact extract without accessing climate files. |
 | `dead_code_candidate_report.md` | Dead-code analysis notes |
 | `functionality_contract.md` | Product/functionality contract notes |
 | `lens_scoring_methodology.md` | Lens-based scoring framework (absolute/change/impact), scientific basis/references, impact-band provenance policy, score-decomposition schema, and per-metric sector lens dossiers |

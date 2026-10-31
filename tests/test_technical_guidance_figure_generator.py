@@ -193,7 +193,6 @@ def test_math_labels_emit_svg_metadata_and_visible_fallbacks() -> None:
     expected_tex = {
         r"x' = F_{\mathrm{obs}}^{-1}(F_{\mathrm{mod}}(x))",
         r"\bar{v}_i = \frac{\sum_j a_{ij}v_j}{\sum_j a_{ij}}",
-        r"\tau_d:\ \mathrm{baseline\ 90th\ percentile}",
         r"\mathrm{SPI} = \Phi^{-1}(H(x))",
         r"S_{\mathrm{abs}}",
         r"S_{\mathrm{chg}}",
@@ -342,3 +341,40 @@ def test_ensemble_statistics_match_illustrative_values_and_plot_positions() -> N
     assert float(stats["median"].attrib["data-value"]) == pytest.approx(median(values))
     assert float(stats["mean"].attrib["x1"]) == points[45]
     assert float(stats["median"].attrib["x1"]) == pytest.approx((points[40] + points[45]) / 2)
+
+
+def test_percentile_figure_matches_frozen_samples_and_full_year() -> None:
+    """The threshold and TX90p reproduce from all displayed source values."""
+    import hashlib
+    import json
+    from collections import Counter
+    from statistics import quantiles
+
+    generator = _load_generator()
+    data = json.loads(GENERATOR_PATH.with_name("fig_12_example_data.json").read_text(encoding="utf-8"))
+    root = ET.fromstring(generator.figure_12())
+    samples = [node for node in root.iter() if "data-baseline-date" in node.attrib]
+    assert len(samples) == 105
+    assert Counter(node.attrib["data-baseline-date"] for node in samples) == {sample["date"]: 21 for sample in data["baseline_samples"]}
+    expected_samples = {(sample["date"], str(1990 + index)): value for sample in data["baseline_samples"] for index, value in enumerate(sample["values_c"])}
+    for node in samples:
+        assert float(node.attrib["data-temperature"]) == expected_samples[(node.attrib["data-baseline-date"], node.attrib["data-year"])]
+    pooled = [float(node.attrib["data-temperature"]) for node in samples]
+    expected_p90 = quantiles(pooled, n=100, method="inclusive")[89]
+    percentile = next(node for node in root.iter() if node.attrib.get("data-stat") == "baseline-p90")
+    assert float(percentile.attrib["data-value"]) == pytest.approx(expected_p90)
+    assert expected_p90 == pytest.approx(data["threshold_c"][120], abs=0.0001)
+    assert sum(value > expected_p90 for value in pooled) == 11
+    series = {node.attrib["data-series"]: node for node in root.iter() if "data-series" in node.attrib}
+    for group in series.values():
+        trace = next(node for node in group if _local_name(node.tag) == "polyline")
+        assert len(generator._parse_points(trace.attrib["points"])) == 365
+    expected_days = [day for day, (value, threshold) in enumerate(zip(data["evaluation_c"], data["threshold_c"]), start=1) if value > threshold]
+    actual_days = [int(node.attrib["data-exceedance-day"]) for node in root.iter() if "data-exceedance-day" in node.attrib]
+    assert actual_days == expected_days
+    assert len(actual_days) == 93
+    visible = {"".join(node.itertext()) for node in _visible_text_nodes(root)}
+    assert f"TX90p = {len(actual_days)} ÷ 365 × 100 = {len(actual_days) / 365 * 100:.1f}%" in visible
+    payload = {key: data[key] for key in ["baseline_samples", "threshold_c", "evaluation_c"]}
+    digest = hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    assert digest == data["source"]["series_sha256"]

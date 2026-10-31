@@ -8,6 +8,7 @@ schematics/plots so they can be reviewed and edited without a plotting runtime.
 from __future__ import annotations
 
 import argparse
+import json
 import math
 import re
 from dataclasses import dataclass
@@ -1177,48 +1178,106 @@ def figure_11() -> str:
 
 
 def figure_12() -> str:
-    """Separate illustrative baseline pooling from evaluation-year exceedances."""
-    body: list[str] = []
-    body.extend(box(60, 120, 360, 88, COLORS["light_blue"], COLORS["source"], "1. Baseline samples for 1 May", ["29 Apr-3 May, across 1990-2010", "5 days × 21 years = 105 values"]))
-    body.extend(box(460, 120, 680, 88, COLORS["light_rose"], COLORS["output"], "2. Apply the fixed baseline threshold", ["Illustrative curves and samples; not observed data"]))
-    # Selected baseline samples only: the full 105-value sample is not shown.
+    """Show actual pooled samples and a complete model year from one stored cell."""
+    data_path = Path(__file__).with_name("fig_12_example_data.json")
+    data = json.loads(data_path.read_text(encoding="utf-8"))
+    samples = data["baseline_samples"]
+    thresholds = data["threshold_c"]
+    evaluation = data["evaluation_c"]
+    pooled = sorted(value for sample in samples for value in sample["values_c"])
+    if len(pooled) != 105 or len(samples) != 5 or len(thresholds) != 365 or len(evaluation) != 365:
+        raise ValueError("Figure 8 requires 105 baseline samples and 365 complete daily values.")
+    if not all(math.isfinite(value) for value in pooled + thresholds + evaluation):
+        raise ValueError("Figure 8 example contains missing or non-finite temperatures.")
+    position = (len(pooled) - 1) * 0.9
+    lower, upper = math.floor(position), math.ceil(position)
+    percentile = pooled[lower] + (position - lower) * (pooled[upper] - pooled[lower])
+    if abs(percentile - thresholds[120]) > 0.0001:
+        raise ValueError("Figure 8 baseline sample percentile does not match the cached 1 May threshold.")
+    baseline_above = sum(value > percentile for value in pooled)
+    qualifying = [(day, value) for day, (value, limit) in enumerate(zip(evaluation, thresholds), start=1) if value > limit]
+    tx90p = len(qualifying) / len(evaluation) * 100
+    body = [
+        text(600, 85, "Each calendar day gets its own threshold from the historical baseline.", "label", "middle"),
+        text(600, 130, "NEX-GDDP-CMIP6 · ACCESS-CM2 · 21.125°N, 78.125°E", "label", "middle", {"style": "font-weight:400"}),
+        text(250, 180, "1. Pool baseline temperatures", "label", "middle"),
+        text(250, 212, "29 Apr–3 May, 1990–2010", "label", "middle", {"style": "font-weight:400"}),
+        text(870, 180, "2. Apply the daily thresholds", "label", "middle"),
+        text(870, 212, "2041 · SSP2-4.5", "label", "middle", {"style": "font-weight:400"}),
+        text(85, 252, "Daily maximum temperature (°C)", "label", attrs={"style": "font-weight:400"}),
+        text(600, 252, "Daily maximum temperature (°C)", "label", attrs={"style": "font-weight:400"}),
+        rect(215, 280, 50, 270, "#edf8f5", "none"),
+    ]
+
     def sample_y(value: float) -> float:
-        return 490 - (value - 36) / 8 * 230
-    for t in (36, 38, 40, 42, 44):
-        y = sample_y(t)
-        body.append(line(98, y, 390, y, COLORS["grid"], 0.8))
-        body.append(text(89, y + 5, str(t), "tiny", "end"))
-    for i, day in enumerate(["29 Apr", "30 Apr", "1 May", "2 May", "3 May"]):
-        x = 120 + i * 62
-        body.append(text(x, 520, day, "tiny", "middle"))
-        for j, value in enumerate([37.0, 38.2, 39.1, 40.2, 41.8]):
-            body.append(f'<circle cx="{x + (j % 2) * 7 - 3}" cy="{sample_y(value + i * 0.12):.2f}" r="4" fill="{COLORS["source"]}"/>')
-    y = sample_y(41.2)
-    body.append(line(98, y, 390, y, COLORS["output"], 2, "6 4"))
-    body.append(text(100, 235, "Daily maximum temperature (°C)", "small"))
-    body.append(text(100, 554, "Selected samples; not all 105 are shown.", "small"))
-    # The illustrative annual curve is anchored to the same worked threshold.
-    def threshold(day: int) -> float:
-        return 41.2 + 8 * (math.sin((day - 78) / 365 * 2 * math.pi) - math.sin((121 - 78) / 365 * 2 * math.pi))
-    def plot_xy(day: int, value: float) -> tuple[float, float]:
-        return 520 + (day - 1) / 364 * 585, 490 - (value - 24) / 24 * 230
-    for t in (24, 30, 36, 42, 48):
-        y = plot_xy(1, t)[1]
-        body.append(line(520, y, 1105, y, COLORS["grid"], 0.8))
-        body.append(text(510, y + 5, str(t), "tiny", "end"))
-    for day, month in [(1, "Jan"), (60, "Mar"), (121, "May"), (182, "Jul"), (244, "Sep"), (305, "Nov")]:
-        x, _y = plot_xy(day, 24)
-        body.append(line(x, 260, x, 490, COLORS["grid"], 0.8))
-        body.append(text(x, 520, month, "small", "middle"))
-    body.append(polyline([plot_xy(d, threshold(d)) for d in range(1, 366)], COLORS["output"], 3))
-    for day, excess in [(121, 1.3), (160, 2.0), (250, 1.5)]:
-        x, y = plot_xy(day, threshold(day) + excess)
-        body.append(f'<circle cx="{x:.2f}" cy="{y:.2f}" r="6" fill="{COLORS["hazard"]}"/>')
-    body.append(text(520, 235, "Daily maximum temperature (°C)", "small"))
-    body.append(text(520, 554, "Red: baseline p90; orange: evaluation-year exceedances.", "small"))
-    body.append(math_label(800, 580, r"\tau_d:\ \mathrm{baseline\ 90th\ percentile}", "tau_d: baseline 90th percentile", "small", "middle"))
-    body.extend(box(60, 600, 1080, 100, COLORS["light_teal"], COLORS["process"], "Worked threshold for 1 May: 41.2°C", ["The threshold comes from baseline values. Evaluation-year values do not change it.", "A day reaching 42.5°C exceeds 41.2°C and counts toward TX90p."]))
-    return Svg().wrap(body, "FIG-12. Baseline pooling and evaluation", "Illustrative five-day baseline pooling, then fixed-threshold evaluation.")
+        """Locate a baseline temperature on the 34–48°C axis."""
+        return 550 - (value - 34) / 14 * 270
+
+    def annual_xy(day: int, value: float) -> tuple[float, float]:
+        """Locate a no-leap calendar day and temperature on the annual plot."""
+        return 600 + (day - 1) / 364 * 540, 550 - (value - 24) / 28 * 270
+
+    for value in [36, 38, 40, 42, 44, 46]:
+        y = sample_y(value)
+        body.append(line(85, y, 395, y, COLORS["grid"], 0.8))
+        body.append(text(72, y + 6, str(value), "label", "end", {"style": "font-weight:400"}))
+    body.extend([line(85, 280, 85, 550, COLORS["muted"]), line(85, 550, 395, 550, COLORS["muted"])])
+    for column, (sample, date_label) in enumerate(zip(samples, ["29 Apr", "30 Apr", "1 May", "2 May", "3 May"])):
+        centre = 110 + column * 65
+        body.append(text(centre, 582, date_label, "label", "middle", {"style": "font-weight:400"}))
+        for index, value in enumerate(sample["values_c"]):
+            x = centre + (((index * 13) % 21) - 10) * 1.4
+            color = COLORS["output"] if value > percentile else COLORS["source"]
+            body.append(f'<circle cx="{x}" cy="{sample_y(value)}" r="3.2" fill="{color}" data-baseline-date="{sample["date"]}" data-year="{1990 + index}" data-temperature="{value}"/>')
+    body.append(f'<line x1="85" x2="425" y1="{sample_y(percentile)}" y2="{sample_y(percentile)}" stroke="#2b8a7e" stroke-width="2" stroke-dasharray="6 4" data-stat="baseline-p90" data-value="{percentile}"/>')
+    body.extend([
+        text(435, sample_y(percentile) - 6, f"{percentile:.1f}°C", "label"),
+        text(435, sample_y(percentile) + 22, "1 May p90", "label", attrs={"style": "font-weight:400"}),
+        line(110, 610, 370, 610, COLORS["muted"], 1.5),
+        line(110, 600, 110, 610, COLORS["muted"], 1.5),
+        line(370, 600, 370, 610, COLORS["muted"], 1.5),
+        text(240, 641, "±2 days around 1 May", "label", "middle", {"style": "font-weight:400"}),
+        text(240, 679, "5 dates × 21 years = 105 values", "label", "middle"),
+        text(240, 715, f"{baseline_above} of 105 above p90 (≈10%)", "label", "middle", {"style": "font-weight:400"}),
+    ])
+    for value in [24, 30, 36, 42, 48, 52]:
+        y = annual_xy(1, value)[1]
+        body.append(line(600, y, 1140, y, COLORS["grid"], 0.8))
+        body.append(text(587, y + 6, str(value), "label", "end", {"style": "font-weight:400"}))
+    for day, label in [(1, "Jan"), (60, "Mar"), (121, "May"), (182, "Jul"), (244, "Sep"), (305, "Nov")]:
+        x, _y = annual_xy(day, 24)
+        body.append(line(x, 280, x, 550, COLORS["grid"], 0.8))
+        body.append(text(x, 582, label, "label", "middle", {"style": "font-weight:400"}))
+    body.extend([line(600, 280, 600, 550, COLORS["muted"]), line(600, 550, 1140, 550, COLORS["muted"])])
+    body.extend(['<g data-series="evaluation">', polyline([annual_xy(day, value) for day, value in enumerate(evaluation, start=1)], "#8b95a1", 1.1), '</g>'])
+    body.extend(['<g data-series="baseline-threshold">', polyline([annual_xy(day, value) for day, value in enumerate(thresholds, start=1)], COLORS["process"], 2.6), '</g>'])
+    for day, value in qualifying:
+        x, y = annual_xy(day, value)
+        body.append(f'<circle cx="{x}" cy="{y}" r="2.4" fill="{COLORS["output"]}" data-exceedance-day="{day}"/>')
+    may_x, may_y = annual_xy(121, percentile)
+    body.extend([
+        elbow_arrow([(535, sample_y(percentile)), (550, sample_y(percentile)), (550, 265), (may_x, 265), (may_x, may_y - 8)]),
+        f'<circle cx="{may_x}" cy="{may_y}" r="6" fill="white" stroke="#2b8a7e" stroke-width="2" data-selected-day="121"/>',
+        line(600, 615, 625, 615, COLORS["process"], 2.6),
+        text(635, 621, "Baseline p90", "label", attrs={"style": "font-weight:400"}),
+        line(850, 615, 875, 615, "#8b95a1", 1.1),
+        text(885, 621, "2041 temperatures", "label", attrs={"style": "font-weight:400"}),
+        '<circle cx="605" cy="650" r="3" fill="#b8324f"/>',
+        text(620, 656, f"{len(qualifying)} days above their daily thresholds", "label", attrs={"style": "font-weight:400"}),
+        text(870, 715, f"TX90p = {len(qualifying)} ÷ 365 × 100 = {tx90p:.1f}%", "label", "middle"),
+        text(600, 766, "The baseline thresholds stay fixed when evaluating other years.", "label", "middle", {"style": "font-weight:400"}),
+    ])
+    return Svg(height=810).wrap(
+        body,
+        "Figure 8. Baseline percentile thresholds and evaluation-year exceedances",
+        f"Single-cell model example: ACCESS-CM2, NEX-GDDP-CMIP6, at 21.125°N and 78.125°E. "
+        f"All 105 daily maximum temperatures from 29 April–3 May in 1990–2010 are shown. "
+        f"Their linearly interpolated 90th percentile is {percentile:.1f}°C, with {baseline_above} samples above it. "
+        f"The same 1 May threshold is marked on the full annual threshold curve. All 365 daily "
+        f"temperatures in model year 2041 under SSP2-4.5 are plotted; {len(qualifying)} exceed their daily "
+        f"thresholds, giving TX90p of {tx90p:.1f} percent. Curves and samples are from the stored "
+        f"single-cell example; the threshold curve is unchanged during evaluation.",
+    )
 
 
 def gamma_pdf(x: float, alpha: float = 2.4, beta: float = 38.0) -> float:

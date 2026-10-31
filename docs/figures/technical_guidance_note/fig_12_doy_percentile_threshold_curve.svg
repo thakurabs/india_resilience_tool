@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="613.8" viewBox="0 103.1 1200 613.8" role="img" aria-labelledby="title desc">
-<title id="title">FIG-12. Baseline pooling and evaluation</title>
-<desc id="desc">Illustrative five-day baseline pooling, then fixed-threshold evaluation.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="733.88" viewBox="0 53.52 1200 733.88" role="img" aria-labelledby="title desc">
+<title id="title">Figure 8. Baseline percentile thresholds and evaluation-year exceedances</title>
+<desc id="desc">Single-cell model example: ACCESS-CM2, NEX-GDDP-CMIP6, at 21.125°N and 78.125°E. All 105 daily maximum temperatures from 29 April–3 May in 1990–2010 are shown. Their linearly interpolated 90th percentile is 44.4°C, with 11 samples above it. The same 1 May threshold is marked on the full annual threshold curve. All 365 daily temperatures in model year 2041 under SSP2-4.5 are plotted; 93 exceed their daily thresholds, giving TX90p of 25.5 percent. Curves and samples are from the stored single-cell example; the threshold curve is unchanged during evaluation.</desc>
 <style>
 text { font-family: Arial, Helvetica, sans-serif; fill: #1f2933; }
 .title { font-size: 26px; font-weight: 700; }
@@ -18,88 +18,282 @@ text { font-family: Arial, Helvetica, sans-serif; fill: #1f2933; }
 <path d="M 1 1 L 11 6 L 1 11 z" fill="#52606d"/>
 </marker>
 </defs>
-<rect x="0" y="103.1" width="1200" height="613.8" fill="white" data-bg="canvas"/>
-<rect x="60" y="120" width="360" height="88" rx="6" fill="#dff0fb" stroke="#2f80b7" stroke-width="1.8" class="flow-box"/>
-<text x="240.0" y="147.5" class="label" text-anchor="middle" data-box="60,120,360,88">1. Baseline samples for 1 May</text>
-<text x="240.0" y="170.5" class="small" text-anchor="middle" data-box="60,120,360,88">29 Apr-3 May, across 1990-2010</text>
-<text x="240.0" y="187.5" class="small" text-anchor="middle" data-box="60,120,360,88">5 days × 21 years = 105 values</text>
-<rect x="460" y="120" width="680" height="88" rx="6" fill="#fde2e7" stroke="#b8324f" stroke-width="1.8" class="flow-box"/>
-<text x="800.0" y="156.0" class="label" text-anchor="middle" data-box="460,120,680,88">2. Apply the fixed baseline threshold</text>
-<text x="800.0" y="179.0" class="small" text-anchor="middle" data-box="460,120,680,88">Illustrative curves and samples; not observed data</text>
-<line x1="98" y1="490.0" x2="390" y2="490.0" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="89.0" y="495.0" class="tiny" text-anchor="end">36</text>
-<line x1="98" y1="432.5" x2="390" y2="432.5" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="89.0" y="437.5" class="tiny" text-anchor="end">38</text>
-<line x1="98" y1="375.0" x2="390" y2="375.0" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="89.0" y="380.0" class="tiny" text-anchor="end">40</text>
-<line x1="98" y1="317.5" x2="390" y2="317.5" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="89.0" y="322.5" class="tiny" text-anchor="end">42</text>
-<line x1="98" y1="260.0" x2="390" y2="260.0" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="89.0" y="265.0" class="tiny" text-anchor="end">44</text>
-<text x="120.0" y="520.0" class="tiny" text-anchor="middle">29 Apr</text>
-<circle cx="117" cy="461.25" r="4" fill="#2f80b7"/>
-<circle cx="124" cy="426.75" r="4" fill="#2f80b7"/>
-<circle cx="117" cy="400.87" r="4" fill="#2f80b7"/>
-<circle cx="124" cy="369.25" r="4" fill="#2f80b7"/>
-<circle cx="117" cy="323.25" r="4" fill="#2f80b7"/>
-<text x="182.0" y="520.0" class="tiny" text-anchor="middle">30 Apr</text>
-<circle cx="179" cy="457.80" r="4" fill="#2f80b7"/>
-<circle cx="186" cy="423.30" r="4" fill="#2f80b7"/>
-<circle cx="179" cy="397.43" r="4" fill="#2f80b7"/>
-<circle cx="186" cy="365.80" r="4" fill="#2f80b7"/>
-<circle cx="179" cy="319.80" r="4" fill="#2f80b7"/>
-<text x="244.0" y="520.0" class="tiny" text-anchor="middle">1 May</text>
-<circle cx="241" cy="454.35" r="4" fill="#2f80b7"/>
-<circle cx="248" cy="419.85" r="4" fill="#2f80b7"/>
-<circle cx="241" cy="393.97" r="4" fill="#2f80b7"/>
-<circle cx="248" cy="362.35" r="4" fill="#2f80b7"/>
-<circle cx="241" cy="316.35" r="4" fill="#2f80b7"/>
-<text x="306.0" y="520.0" class="tiny" text-anchor="middle">2 May</text>
-<circle cx="303" cy="450.90" r="4" fill="#2f80b7"/>
-<circle cx="310" cy="416.40" r="4" fill="#2f80b7"/>
-<circle cx="303" cy="390.52" r="4" fill="#2f80b7"/>
-<circle cx="310" cy="358.90" r="4" fill="#2f80b7"/>
-<circle cx="303" cy="312.90" r="4" fill="#2f80b7"/>
-<text x="368.0" y="520.0" class="tiny" text-anchor="middle">3 May</text>
-<circle cx="365" cy="447.45" r="4" fill="#2f80b7"/>
-<circle cx="372" cy="412.95" r="4" fill="#2f80b7"/>
-<circle cx="365" cy="387.08" r="4" fill="#2f80b7"/>
-<circle cx="372" cy="355.45" r="4" fill="#2f80b7"/>
-<circle cx="365" cy="309.45" r="4" fill="#2f80b7"/>
-<line x1="98" y1="340.4999999999999" x2="390" y2="340.4999999999999" stroke="#b8324f" stroke-width="2" stroke-dasharray="6 4"/>
-<text x="100.0" y="235.0" class="small" text-anchor="start">Daily maximum temperature (°C)</text>
-<text x="100.0" y="554.0" class="small" text-anchor="start">Selected samples; not all 105 are shown.</text>
-<line x1="520" y1="490.0" x2="1105" y2="490.0" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="510.0" y="495.0" class="tiny" text-anchor="end">24</text>
-<line x1="520" y1="432.5" x2="1105" y2="432.5" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="510.0" y="437.5" class="tiny" text-anchor="end">30</text>
-<line x1="520" y1="375.0" x2="1105" y2="375.0" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="510.0" y="380.0" class="tiny" text-anchor="end">36</text>
-<line x1="520" y1="317.5" x2="1105" y2="317.5" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="510.0" y="322.5" class="tiny" text-anchor="end">42</text>
-<line x1="520" y1="260.0" x2="1105" y2="260.0" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="510.0" y="265.0" class="tiny" text-anchor="end">48</text>
-<line x1="520.0" y1="260" x2="520.0" y2="490" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="520.0" y="520.0" class="small" text-anchor="middle">Jan</text>
-<line x1="614.8214285714286" y1="260" x2="614.8214285714286" y2="490" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="614.8" y="520.0" class="small" text-anchor="middle">Mar</text>
-<line x1="712.8571428571429" y1="260" x2="712.8571428571429" y2="490" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="712.9" y="520.0" class="small" text-anchor="middle">May</text>
-<line x1="810.8928571428571" y1="260" x2="810.8928571428571" y2="490" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="810.9" y="520.0" class="small" text-anchor="middle">Jul</text>
-<line x1="910.5357142857142" y1="260" x2="910.5357142857142" y2="490" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="910.5" y="520.0" class="small" text-anchor="middle">Sep</text>
-<line x1="1008.5714285714287" y1="260" x2="1008.5714285714287" y2="490" stroke="#d9e2ec" stroke-width="0.8"/>
-<text x="1008.6" y="520.0" class="small" text-anchor="middle">Nov</text>
-<polyline points="520.0,451.2 521.6,450.9 523.2,450.6 524.8,450.2 526.4,449.8 528.0,449.4 529.6,448.9 531.2,448.5 532.9,448.0 534.5,447.5 536.1,447.0 537.7,446.4 539.3,445.8 540.9,445.3 542.5,444.7 544.1,444.0 545.7,443.4 547.3,442.7 548.9,442.0 550.5,441.3 552.1,440.6 553.8,439.9 555.4,439.1 557.0,438.3 558.6,437.5 560.2,436.7 561.8,435.9 563.4,435.0 565.0,434.1 566.6,433.3 568.2,432.4 569.8,431.4 571.4,430.5 573.0,429.5 574.6,428.6 576.2,427.6 577.9,426.6 579.5,425.6 581.1,424.6 582.7,423.5 584.3,422.5 585.9,421.4 587.5,420.3 589.1,419.2 590.7,418.1 592.3,417.0 593.9,415.9 595.5,414.7 597.1,413.6 598.8,412.4 600.4,411.2 602.0,410.1 603.6,408.9 605.2,407.7 606.8,406.4 608.4,405.2 610.0,404.0 611.6,402.8 613.2,401.5 614.8,400.3 616.4,399.0 618.0,397.7 619.6,396.5 621.2,395.2 622.9,393.9 624.5,392.6 626.1,391.3 627.7,390.0 629.3,388.7 630.9,387.4 632.5,386.1 634.1,384.8 635.7,383.5 637.3,382.1 638.9,380.8 640.5,379.5 642.1,378.2 643.8,376.9 645.4,375.6 647.0,374.2 648.6,372.9 650.2,371.6 651.8,370.3 653.4,369.0 655.0,367.7 656.6,366.3 658.2,365.0 659.8,363.7 661.4,362.4 663.0,361.1 664.6,359.9 666.2,358.6 667.9,357.3 669.5,356.0 671.1,354.8 672.7,353.5 674.3,352.2 675.9,351.0 677.5,349.8 679.1,348.5 680.7,347.3 682.3,346.1 683.9,344.9 685.5,343.7 687.1,342.5 688.8,341.3 690.4,340.2 692.0,339.0 693.6,337.9 695.2,336.7 696.8,335.6 698.4,334.5 700.0,333.4 701.6,332.3 703.2,331.3 704.8,330.2 706.4,329.2 708.0,328.2 709.6,327.1 711.2,326.1 712.9,325.2 714.5,324.2 716.1,323.2 717.7,322.3 719.3,321.4 720.9,320.5 722.5,319.6 724.1,318.7 725.7,317.9 727.3,317.1 728.9,316.2 730.5,315.4 732.1,314.7 733.8,313.9 735.4,313.2 737.0,312.4 738.6,311.7 740.2,311.0 741.8,310.4 743.4,309.7 745.0,309.1 746.6,308.5 748.2,307.9 749.8,307.3 751.4,306.8 753.0,306.3 754.6,305.8 756.2,305.3 757.9,304.8 759.5,304.4 761.1,304.0 762.7,303.6 764.3,303.2 765.9,302.8 767.5,302.5 769.1,302.2 770.7,301.9 772.3,301.6 773.9,301.4 775.5,301.2 777.1,301.0 778.8,300.8 780.4,300.7 782.0,300.5 783.6,300.4 785.2,300.3 786.8,300.3 788.4,300.2 790.0,300.2 791.6,300.2 793.2,300.2 794.8,300.3 796.4,300.4 798.0,300.5 799.6,300.6 801.2,300.7 802.9,300.9 804.5,301.1 806.1,301.3 807.7,301.5 809.3,301.8 810.9,302.0 812.5,302.3 814.1,302.7 815.7,303.0 817.3,303.4 818.9,303.8 820.5,304.2 822.1,304.6 823.8,305.0 825.4,305.5 827.0,306.0 828.6,306.5 830.2,307.1 831.8,307.6 833.4,308.2 835.0,308.8 836.6,309.4 838.2,310.0 839.8,310.7 841.4,311.4 843.0,312.1 844.6,312.8 846.2,313.5 847.9,314.3 849.5,315.0 851.1,315.8 852.7,316.6 854.3,317.5 855.9,318.3 857.5,319.2 859.1,320.0 860.7,320.9 862.3,321.9 863.9,322.8 865.5,323.7 867.1,324.7 868.8,325.7 870.4,326.6 872.0,327.6 873.6,328.7 875.2,329.7 876.8,330.7 878.4,331.8 880.0,332.9 881.6,334.0 883.2,335.1 884.8,336.2 886.4,337.3 888.0,338.4 889.6,339.6 891.2,340.8 892.9,341.9 894.5,343.1 896.1,344.3 897.7,345.5 899.3,346.7 900.9,347.9 902.5,349.1 904.1,350.4 905.7,351.6 907.3,352.9 908.9,354.1 910.5,355.4 912.1,356.7 913.8,357.9 915.4,359.2 917.0,360.5 918.6,361.8 920.2,363.1 921.8,364.4 923.4,365.7 925.0,367.0 926.6,368.3 928.2,369.6 929.8,370.9 931.4,372.3 933.0,373.6 934.6,374.9 936.2,376.2 937.9,377.5 939.5,378.9 941.1,380.2 942.7,381.5 944.3,382.8 945.9,384.1 947.5,385.4 949.1,386.7 950.7,388.1 952.3,389.4 953.9,390.7 955.5,392.0 957.1,393.2 958.8,394.5 960.4,395.8 962.0,397.1 963.6,398.4 965.2,399.6 966.8,400.9 968.4,402.1 970.0,403.4 971.6,404.6 973.2,405.8 974.8,407.0 976.4,408.3 978.0,409.5 979.6,410.6 981.2,411.8 982.9,413.0 984.5,414.2 986.1,415.3 987.7,416.4 989.3,417.6 990.9,418.7 992.5,419.8 994.1,420.9 995.7,421.9 997.3,423.0 998.9,424.0 1000.5,425.1 1002.1,426.1 1003.8,427.1 1005.4,428.1 1007.0,429.1 1008.6,430.0 1010.2,431.0 1011.8,431.9 1013.4,432.8 1015.0,433.7 1016.6,434.6 1018.2,435.4 1019.8,436.3 1021.4,437.1 1023.0,437.9 1024.6,438.7 1026.2,439.5 1027.9,440.2 1029.5,441.0 1031.1,441.7 1032.7,442.4 1034.3,443.0 1035.9,443.7 1037.5,444.3 1039.1,445.0 1040.7,445.6 1042.3,446.1 1043.9,446.7 1045.5,447.2 1047.1,447.7 1048.8,448.2 1050.4,448.7 1052.0,449.2 1053.6,449.6 1055.2,450.0 1056.8,450.4 1058.4,450.7 1060.0,451.1 1061.6,451.4 1063.2,451.7 1064.8,452.0 1066.4,452.2 1068.0,452.5 1069.6,452.7 1071.2,452.9 1072.9,453.0 1074.5,453.2 1076.1,453.3 1077.7,453.4 1079.3,453.5 1080.9,453.5 1082.5,453.5 1084.1,453.5 1085.7,453.5 1087.3,453.5 1088.9,453.4 1090.5,453.3 1092.1,453.2 1093.8,453.1 1095.4,452.9 1097.0,452.8 1098.6,452.6 1100.2,452.4 1101.8,452.1 1103.4,451.8 1105.0,451.6" fill="none" stroke="#b8324f" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
-<circle cx="712.86" cy="312.71" r="6" fill="#c77700"/>
-<circle cx="775.54" cy="282.01" r="6" fill="#c77700"/>
-<circle cx="920.18" cy="348.72" r="6" fill="#c77700"/>
-<text x="520.0" y="235.0" class="small" text-anchor="start">Daily maximum temperature (°C)</text>
-<text x="520.0" y="554.0" class="small" text-anchor="start">Red: baseline p90; orange: evaluation-year exceedances.</text>
-<g class="math-label" data-math-tex="\tau_d:\ \mathrm{baseline\ 90th\ percentile}" data-math-x="800" data-math-y="580" data-math-anchor="middle" data-math-size="16" data-math-display="0"><text x="800.0" y="580.0" class="small" text-anchor="middle">tau_d: baseline 90th percentile</text></g>
-<rect x="60" y="600" width="1080" height="100" rx="6" fill="#d9f2ee" stroke="#2b8a7e" stroke-width="1.8" class="flow-box"/>
-<text x="600.0" y="633.5" class="label" text-anchor="middle" data-box="60,600,1080,100">Worked threshold for 1 May: 41.2°C</text>
-<text x="600.0" y="656.5" class="small" text-anchor="middle" data-box="60,600,1080,100">The threshold comes from baseline values. Evaluation-year values do not change it.</text>
-<text x="600.0" y="673.5" class="small" text-anchor="middle" data-box="60,600,1080,100">A day reaching 42.5°C exceeds 41.2°C and counts toward TX90p.</text>
+<rect x="0" y="53.52" width="1200" height="733.88" fill="white" data-bg="canvas"/>
+<text x="600.0" y="85.0" class="label" text-anchor="middle">Each calendar day gets its own threshold from the historical baseline.</text>
+<text x="600.0" y="130.0" class="label" text-anchor="middle" style="font-weight:400">NEX-GDDP-CMIP6 · ACCESS-CM2 · 21.125°N, 78.125°E</text>
+<text x="250.0" y="180.0" class="label" text-anchor="middle">1. Pool baseline temperatures</text>
+<text x="250.0" y="212.0" class="label" text-anchor="middle" style="font-weight:400">29 Apr–3 May, 1990–2010</text>
+<text x="870.0" y="180.0" class="label" text-anchor="middle">2. Apply the daily thresholds</text>
+<text x="870.0" y="212.0" class="label" text-anchor="middle" style="font-weight:400">2041 · SSP2-4.5</text>
+<text x="85.0" y="252.0" class="label" text-anchor="start" style="font-weight:400">Daily maximum temperature (°C)</text>
+<text x="600.0" y="252.0" class="label" text-anchor="start" style="font-weight:400">Daily maximum temperature (°C)</text>
+<rect x="215" y="280" width="50" height="270" rx="0" fill="#edf8f5" stroke="none" stroke-width="1.8"/>
+<line x1="85" y1="511.42857142857144" x2="395" y2="511.42857142857144" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="72.0" y="517.4" class="label" text-anchor="end" style="font-weight:400">36</text>
+<line x1="85" y1="472.8571428571429" x2="395" y2="472.8571428571429" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="72.0" y="478.9" class="label" text-anchor="end" style="font-weight:400">38</text>
+<line x1="85" y1="434.2857142857143" x2="395" y2="434.2857142857143" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="72.0" y="440.3" class="label" text-anchor="end" style="font-weight:400">40</text>
+<line x1="85" y1="395.7142857142857" x2="395" y2="395.7142857142857" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="72.0" y="401.7" class="label" text-anchor="end" style="font-weight:400">42</text>
+<line x1="85" y1="357.1428571428571" x2="395" y2="357.1428571428571" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="72.0" y="363.1" class="label" text-anchor="end" style="font-weight:400">44</text>
+<line x1="85" y1="318.57142857142856" x2="395" y2="318.57142857142856" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="72.0" y="324.6" class="label" text-anchor="end" style="font-weight:400">46</text>
+<line x1="85" y1="280" x2="85" y2="550" stroke="#52606d" stroke-width="1.3"/>
+<line x1="85" y1="550" x2="395" y2="550" stroke="#52606d" stroke-width="1.3"/>
+<text x="110.0" y="582.0" class="label" text-anchor="middle" style="font-weight:400">29 Apr</text>
+<circle cx="96.0" cy="392.09833000000003" r="3.2" fill="#2f80b7" data-baseline-date="04-29" data-year="1990" data-temperature="42.187494"/>
+<circle cx="114.2" cy="327.9489721428572" r="3.2" fill="#b8324f" data-baseline-date="04-29" data-year="1991" data-temperature="45.513757"/>
+<circle cx="103.0" cy="425.0384842857143" r="3.2" fill="#2f80b7" data-baseline-date="04-29" data-year="1992" data-temperature="40.479486"/>
+<circle cx="121.2" cy="440.86997285714284" r="3.2" fill="#2f80b7" data-baseline-date="04-29" data-year="1993" data-temperature="39.658594"/>
+<circle cx="110.0" cy="433.9921471428571" r="3.2" fill="#2f80b7" data-baseline-date="04-29" data-year="1994" data-temperature="40.015222"/>
+<circle cx="98.8" cy="460.74717999999996" r="3.2" fill="#2f80b7" data-baseline-date="04-29" data-year="1995" data-temperature="38.627924"/>
+<circle cx="117.0" cy="429.5303200000001" r="3.2" fill="#2f80b7" data-baseline-date="04-29" data-year="1996" data-temperature="40.246576"/>
+<circle cx="105.8" cy="361.31346999999994" r="3.2" fill="#2f80b7" data-baseline-date="04-29" data-year="1997" data-temperature="43.783746"/>
+<circle cx="124.0" cy="416.49740071428573" r="3.2" fill="#2f80b7" data-baseline-date="04-29" data-year="1998" data-temperature="40.922357"/>
+<circle cx="112.8" cy="464.2596678571429" r="3.2" fill="#2f80b7" data-baseline-date="04-29" data-year="1999" data-temperature="38.445795"/>
+<circle cx="101.6" cy="369.7197657142857" r="3.2" fill="#2f80b7" data-baseline-date="04-29" data-year="2000" data-temperature="43.347864"/>
+<circle cx="119.8" cy="440.62689571428575" r="3.2" fill="#2f80b7" data-baseline-date="04-29" data-year="2001" data-temperature="39.671198"/>
+<circle cx="108.6" cy="389.3609735714286" r="3.2" fill="#2f80b7" data-baseline-date="04-29" data-year="2002" data-temperature="42.329431"/>
+<circle cx="97.4" cy="420.86270285714284" r="3.2" fill="#2f80b7" data-baseline-date="04-29" data-year="2003" data-temperature="40.696008"/>
+<circle cx="115.6" cy="362.72186714285715" r="3.2" fill="#2f80b7" data-baseline-date="04-29" data-year="2004" data-temperature="43.710718"/>
+<circle cx="104.4" cy="445.6660985714286" r="3.2" fill="#2f80b7" data-baseline-date="04-29" data-year="2005" data-temperature="39.409906"/>
+<circle cx="122.6" cy="324.69190428571426" r="3.2" fill="#b8324f" data-baseline-date="04-29" data-year="2006" data-temperature="45.682642"/>
+<circle cx="111.4" cy="435.27754000000004" r="3.2" fill="#2f80b7" data-baseline-date="04-29" data-year="2007" data-temperature="39.948572"/>
+<circle cx="100.2" cy="382.6467485714286" r="3.2" fill="#2f80b7" data-baseline-date="04-29" data-year="2008" data-temperature="42.677576"/>
+<circle cx="118.4" cy="421.01043142857145" r="3.2" fill="#2f80b7" data-baseline-date="04-29" data-year="2009" data-temperature="40.688348"/>
+<circle cx="107.2" cy="384.546025" r="3.2" fill="#2f80b7" data-baseline-date="04-29" data-year="2010" data-temperature="42.579095"/>
+<text x="175.0" y="582.0" class="label" text-anchor="middle" style="font-weight:400">30 Apr</text>
+<circle cx="161.0" cy="402.0843185714285" r="3.2" fill="#2f80b7" data-baseline-date="04-30" data-year="1990" data-temperature="41.669702"/>
+<circle cx="179.2" cy="337.6447878571428" r="3.2" fill="#b8324f" data-baseline-date="04-30" data-year="1991" data-temperature="45.011011"/>
+<circle cx="168.0" cy="428.6951714285715" r="3.2" fill="#2f80b7" data-baseline-date="04-30" data-year="1992" data-temperature="40.28988"/>
+<circle cx="186.2" cy="416.14721071428573" r="3.2" fill="#2f80b7" data-baseline-date="04-30" data-year="1993" data-temperature="40.940515"/>
+<circle cx="175.0" cy="460.27928928571424" r="3.2" fill="#2f80b7" data-baseline-date="04-30" data-year="1994" data-temperature="38.652185"/>
+<circle cx="163.8" cy="479.8822342857143" r="3.2" fill="#2f80b7" data-baseline-date="04-30" data-year="1995" data-temperature="37.635736"/>
+<circle cx="182.0" cy="430.1288714285715" r="3.2" fill="#2f80b7" data-baseline-date="04-30" data-year="1996" data-temperature="40.21554"/>
+<circle cx="170.8" cy="351.6276442857142" r="3.2" fill="#2f80b7" data-baseline-date="04-30" data-year="1997" data-temperature="44.285974"/>
+<circle cx="189.0" cy="428.60923428571425" r="3.2" fill="#2f80b7" data-baseline-date="04-30" data-year="1998" data-temperature="40.294336"/>
+<circle cx="177.8" cy="431.0381928571428" r="3.2" fill="#2f80b7" data-baseline-date="04-30" data-year="1999" data-temperature="40.16839"/>
+<circle cx="166.6" cy="385.1369199999999" r="3.2" fill="#2f80b7" data-baseline-date="04-30" data-year="2000" data-temperature="42.548456"/>
+<circle cx="184.8" cy="453.01301071428566" r="3.2" fill="#2f80b7" data-baseline-date="04-30" data-year="2001" data-temperature="39.028955"/>
+<circle cx="173.6" cy="404.2419464285714" r="3.2" fill="#2f80b7" data-baseline-date="04-30" data-year="2002" data-temperature="41.557825"/>
+<circle cx="162.4" cy="432.3730342857143" r="3.2" fill="#2f80b7" data-baseline-date="04-30" data-year="2003" data-temperature="40.099176"/>
+<circle cx="180.6" cy="368.05475285714283" r="3.2" fill="#2f80b7" data-baseline-date="04-30" data-year="2004" data-temperature="43.434198"/>
+<circle cx="169.4" cy="480.35247785714284" r="3.2" fill="#2f80b7" data-baseline-date="04-30" data-year="2005" data-temperature="37.611353"/>
+<circle cx="187.6" cy="318.9505664285714" r="3.2" fill="#b8324f" data-baseline-date="04-30" data-year="2006" data-temperature="45.980341"/>
+<circle cx="176.4" cy="465.44031999999993" r="3.2" fill="#2f80b7" data-baseline-date="04-30" data-year="2007" data-temperature="38.384576"/>
+<circle cx="165.2" cy="367.19781142857147" r="3.2" fill="#2f80b7" data-baseline-date="04-30" data-year="2008" data-temperature="43.478632"/>
+<circle cx="183.4" cy="403.40737642857147" r="3.2" fill="#2f80b7" data-baseline-date="04-30" data-year="2009" data-temperature="41.601099"/>
+<circle cx="172.2" cy="379.06423428571435" r="3.2" fill="#2f80b7" data-baseline-date="04-30" data-year="2010" data-temperature="42.863336"/>
+<text x="240.0" y="582.0" class="label" text-anchor="middle" style="font-weight:400">1 May</text>
+<circle cx="226.0" cy="383.4130471428572" r="3.2" fill="#2f80b7" data-baseline-date="05-01" data-year="1990" data-temperature="42.637842"/>
+<circle cx="244.2" cy="361.4093971428572" r="3.2" fill="#2f80b7" data-baseline-date="05-01" data-year="1991" data-temperature="43.778772"/>
+<circle cx="233.0" cy="426.09080928571433" r="3.2" fill="#2f80b7" data-baseline-date="05-01" data-year="1992" data-temperature="40.424921"/>
+<circle cx="251.2" cy="403.08486142857146" r="3.2" fill="#2f80b7" data-baseline-date="05-01" data-year="1993" data-temperature="41.617822"/>
+<circle cx="240.0" cy="451.6987664285714" r="3.2" fill="#2f80b7" data-baseline-date="05-01" data-year="1994" data-temperature="39.097101"/>
+<circle cx="228.8" cy="494.8338314285715" r="3.2" fill="#2f80b7" data-baseline-date="05-01" data-year="1995" data-temperature="36.860468"/>
+<circle cx="247.0" cy="424.89428499999997" r="3.2" fill="#2f80b7" data-baseline-date="05-01" data-year="1996" data-temperature="40.486963"/>
+<circle cx="235.8" cy="348.49007071428565" r="3.2" fill="#b8324f" data-baseline-date="05-01" data-year="1997" data-temperature="44.448663"/>
+<circle cx="254.0" cy="435.92789285714287" r="3.2" fill="#2f80b7" data-baseline-date="05-01" data-year="1998" data-temperature="39.91485"/>
+<circle cx="242.8" cy="404.44911357142854" r="3.2" fill="#2f80b7" data-baseline-date="05-01" data-year="1999" data-temperature="41.547083"/>
+<circle cx="231.6" cy="378.1307864285714" r="3.2" fill="#2f80b7" data-baseline-date="05-01" data-year="2000" data-temperature="42.911737"/>
+<circle cx="249.8" cy="439.3379735714286" r="3.2" fill="#2f80b7" data-baseline-date="05-01" data-year="2001" data-temperature="39.738031"/>
+<circle cx="238.6" cy="395.16352428571435" r="3.2" fill="#2f80b7" data-baseline-date="05-01" data-year="2002" data-temperature="42.028558"/>
+<circle cx="227.4" cy="393.4984921428571" r="3.2" fill="#2f80b7" data-baseline-date="05-01" data-year="2003" data-temperature="42.114893"/>
+<circle cx="245.6" cy="351.7000428571428" r="3.2" fill="#2f80b7" data-baseline-date="05-01" data-year="2004" data-temperature="44.28222"/>
+<circle cx="234.4" cy="425.4698864285715" r="3.2" fill="#2f80b7" data-baseline-date="05-01" data-year="2005" data-temperature="40.457117"/>
+<circle cx="252.6" cy="315.0731928571429" r="3.2" fill="#b8324f" data-baseline-date="05-01" data-year="2006" data-temperature="46.18139"/>
+<circle cx="241.4" cy="463.9512700000001" r="3.2" fill="#2f80b7" data-baseline-date="05-01" data-year="2007" data-temperature="38.461786"/>
+<circle cx="230.2" cy="361.24755142857146" r="3.2" fill="#2f80b7" data-baseline-date="05-01" data-year="2008" data-temperature="43.787164"/>
+<circle cx="248.4" cy="377.5981535714286" r="3.2" fill="#2f80b7" data-baseline-date="05-01" data-year="2009" data-temperature="42.939355"/>
+<circle cx="237.2" cy="407.9716107142857" r="3.2" fill="#2f80b7" data-baseline-date="05-01" data-year="2010" data-temperature="41.364435"/>
+<text x="305.0" y="582.0" class="label" text-anchor="middle" style="font-weight:400">2 May</text>
+<circle cx="291.0" cy="379.9617721428571" r="3.2" fill="#2f80b7" data-baseline-date="05-02" data-year="1990" data-temperature="42.816797"/>
+<circle cx="309.2" cy="376.04318499999994" r="3.2" fill="#2f80b7" data-baseline-date="05-02" data-year="1991" data-temperature="43.019983"/>
+<circle cx="298.0" cy="424.4987735714285" r="3.2" fill="#2f80b7" data-baseline-date="05-02" data-year="1992" data-temperature="40.507471"/>
+<circle cx="316.2" cy="406.431955" r="3.2" fill="#2f80b7" data-baseline-date="05-02" data-year="1993" data-temperature="41.444269"/>
+<circle cx="305.0" cy="424.4405114285714" r="3.2" fill="#2f80b7" data-baseline-date="05-02" data-year="1994" data-temperature="40.510492"/>
+<circle cx="293.8" cy="479.22893071428564" r="3.2" fill="#2f80b7" data-baseline-date="05-02" data-year="1995" data-temperature="37.669611"/>
+<circle cx="312.0" cy="416.00065857142863" r="3.2" fill="#2f80b7" data-baseline-date="05-02" data-year="1996" data-temperature="40.948114"/>
+<circle cx="300.8" cy="356.08121714285716" r="3.2" fill="#2f80b7" data-baseline-date="05-02" data-year="1997" data-temperature="44.055048"/>
+<circle cx="319.0" cy="419.0252371428572" r="3.2" fill="#2f80b7" data-baseline-date="05-02" data-year="1998" data-temperature="40.791284"/>
+<circle cx="307.8" cy="412.7647857142856" r="3.2" fill="#2f80b7" data-baseline-date="05-02" data-year="1999" data-temperature="41.1159"/>
+<circle cx="296.6" cy="372.56953857142867" r="3.2" fill="#2f80b7" data-baseline-date="05-02" data-year="2000" data-temperature="43.200098"/>
+<circle cx="314.8" cy="422.7560778571428" r="3.2" fill="#2f80b7" data-baseline-date="05-02" data-year="2001" data-temperature="40.597833"/>
+<circle cx="303.6" cy="383.03932857142854" r="3.2" fill="#2f80b7" data-baseline-date="05-02" data-year="2002" data-temperature="42.65722"/>
+<circle cx="292.4" cy="384.45948999999996" r="3.2" fill="#2f80b7" data-baseline-date="05-02" data-year="2003" data-temperature="42.583582"/>
+<circle cx="310.6" cy="344.7574557142857" r="3.2" fill="#b8324f" data-baseline-date="05-02" data-year="2004" data-temperature="44.642206"/>
+<circle cx="299.4" cy="412.50818928571425" r="3.2" fill="#2f80b7" data-baseline-date="05-02" data-year="2005" data-temperature="41.129205"/>
+<circle cx="317.6" cy="333.71736785714285" r="3.2" fill="#b8324f" data-baseline-date="05-02" data-year="2006" data-temperature="45.214655"/>
+<circle cx="306.4" cy="434.4812328571428" r="3.2" fill="#2f80b7" data-baseline-date="05-02" data-year="2007" data-temperature="39.989862"/>
+<circle cx="295.2" cy="387.4040328571428" r="3.2" fill="#2f80b7" data-baseline-date="05-02" data-year="2008" data-temperature="42.430902"/>
+<circle cx="313.4" cy="353.35857571428573" r="3.2" fill="#2f80b7" data-baseline-date="05-02" data-year="2009" data-temperature="44.196222"/>
+<circle cx="302.2" cy="402.23262571428575" r="3.2" fill="#2f80b7" data-baseline-date="05-02" data-year="2010" data-temperature="41.662012"/>
+<text x="370.0" y="582.0" class="label" text-anchor="middle" style="font-weight:400">3 May</text>
+<circle cx="356.0" cy="366.4468257142857" r="3.2" fill="#2f80b7" data-baseline-date="05-03" data-year="1990" data-temperature="43.517572"/>
+<circle cx="374.2" cy="364.28682571428567" r="3.2" fill="#2f80b7" data-baseline-date="05-03" data-year="1991" data-temperature="43.629572"/>
+<circle cx="363.0" cy="423.64831214285715" r="3.2" fill="#2f80b7" data-baseline-date="05-03" data-year="1992" data-temperature="40.551569"/>
+<circle cx="381.2" cy="407.03287857142845" r="3.2" fill="#2f80b7" data-baseline-date="05-03" data-year="1993" data-temperature="41.41311"/>
+<circle cx="370.0" cy="417.99231357142867" r="3.2" fill="#2f80b7" data-baseline-date="05-03" data-year="1994" data-temperature="40.844843"/>
+<circle cx="358.8" cy="484.032115" r="3.2" fill="#2f80b7" data-baseline-date="05-03" data-year="1995" data-temperature="37.420557"/>
+<circle cx="377.0" cy="417.14540071428576" r="3.2" fill="#2f80b7" data-baseline-date="05-03" data-year="1996" data-temperature="40.888757"/>
+<circle cx="365.8" cy="361.52474500000005" r="3.2" fill="#2f80b7" data-baseline-date="05-03" data-year="1997" data-temperature="43.772791"/>
+<circle cx="384.0" cy="406.4825800000001" r="3.2" fill="#2f80b7" data-baseline-date="05-03" data-year="1998" data-temperature="41.441644"/>
+<circle cx="372.8" cy="418.9116442857143" r="3.2" fill="#2f80b7" data-baseline-date="05-03" data-year="1999" data-temperature="40.797174"/>
+<circle cx="361.6" cy="381.3772471428571" r="3.2" fill="#2f80b7" data-baseline-date="05-03" data-year="2000" data-temperature="42.743402"/>
+<circle cx="379.8" cy="409.13635214285716" r="3.2" fill="#2f80b7" data-baseline-date="05-03" data-year="2001" data-temperature="41.304041"/>
+<circle cx="368.6" cy="378.0295557142857" r="3.2" fill="#2f80b7" data-baseline-date="05-03" data-year="2002" data-temperature="42.916986"/>
+<circle cx="357.4" cy="382.2282871428571" r="3.2" fill="#2f80b7" data-baseline-date="05-03" data-year="2003" data-temperature="42.699274"/>
+<circle cx="375.6" cy="346.7915007142857" r="3.2" fill="#b8324f" data-baseline-date="05-03" data-year="2004" data-temperature="44.536737"/>
+<circle cx="364.4" cy="399.1739114285715" r="3.2" fill="#2f80b7" data-baseline-date="05-03" data-year="2005" data-temperature="41.820612"/>
+<circle cx="382.6" cy="348.9897442857143" r="3.2" fill="#b8324f" data-baseline-date="05-03" data-year="2006" data-temperature="44.422754"/>
+<circle cx="371.4" cy="402.5892957142857" r="3.2" fill="#2f80b7" data-baseline-date="05-03" data-year="2007" data-temperature="41.643518"/>
+<circle cx="360.2" cy="441.04065142857144" r="3.2" fill="#2f80b7" data-baseline-date="05-03" data-year="2008" data-temperature="39.649744"/>
+<circle cx="378.4" cy="344.8581078571429" r="3.2" fill="#b8324f" data-baseline-date="05-03" data-year="2009" data-temperature="44.636987"/>
+<circle cx="367.2" cy="407.16236285714285" r="3.2" fill="#2f80b7" data-baseline-date="05-03" data-year="2010" data-temperature="41.406396"/>
+<line x1="85" x2="425" y1="350.0449042857142" y2="350.0449042857142" stroke="#2b8a7e" stroke-width="2" stroke-dasharray="6 4" data-stat="baseline-p90" data-value="44.368042"/>
+<text x="435.0" y="344.0" class="label" text-anchor="start">44.4°C</text>
+<text x="435.0" y="372.0" class="label" text-anchor="start" style="font-weight:400">1 May p90</text>
+<line x1="110" y1="610" x2="370" y2="610" stroke="#52606d" stroke-width="1.5"/>
+<line x1="110" y1="600" x2="110" y2="610" stroke="#52606d" stroke-width="1.5"/>
+<line x1="370" y1="600" x2="370" y2="610" stroke="#52606d" stroke-width="1.5"/>
+<text x="240.0" y="641.0" class="label" text-anchor="middle" style="font-weight:400">±2 days around 1 May</text>
+<text x="240.0" y="679.0" class="label" text-anchor="middle">5 dates × 21 years = 105 values</text>
+<text x="240.0" y="715.0" class="label" text-anchor="middle" style="font-weight:400">11 of 105 above p90 (≈10%)</text>
+<line x1="600" y1="550.0" x2="1140" y2="550.0" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="587.0" y="556.0" class="label" text-anchor="end" style="font-weight:400">24</text>
+<line x1="600" y1="492.14285714285717" x2="1140" y2="492.14285714285717" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="587.0" y="498.1" class="label" text-anchor="end" style="font-weight:400">30</text>
+<line x1="600" y1="434.2857142857143" x2="1140" y2="434.2857142857143" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="587.0" y="440.3" class="label" text-anchor="end" style="font-weight:400">36</text>
+<line x1="600" y1="376.42857142857144" x2="1140" y2="376.42857142857144" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="587.0" y="382.4" class="label" text-anchor="end" style="font-weight:400">42</text>
+<line x1="600" y1="318.57142857142856" x2="1140" y2="318.57142857142856" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="587.0" y="324.6" class="label" text-anchor="end" style="font-weight:400">48</text>
+<line x1="600" y1="280.0" x2="1140" y2="280.0" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="587.0" y="286.0" class="label" text-anchor="end" style="font-weight:400">52</text>
+<line x1="600.0" y1="280" x2="600.0" y2="550" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="600.0" y="582.0" class="label" text-anchor="middle" style="font-weight:400">Jan</text>
+<line x1="687.5274725274726" y1="280" x2="687.5274725274726" y2="550" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="687.5" y="582.0" class="label" text-anchor="middle" style="font-weight:400">Mar</text>
+<line x1="778.021978021978" y1="280" x2="778.021978021978" y2="550" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="778.0" y="582.0" class="label" text-anchor="middle" style="font-weight:400">May</text>
+<line x1="868.5164835164835" y1="280" x2="868.5164835164835" y2="550" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="868.5" y="582.0" class="label" text-anchor="middle" style="font-weight:400">Jul</text>
+<line x1="960.4945054945055" y1="280" x2="960.4945054945055" y2="550" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="960.5" y="582.0" class="label" text-anchor="middle" style="font-weight:400">Sep</text>
+<line x1="1050.989010989011" y1="280" x2="1050.989010989011" y2="550" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="1051.0" y="582.0" class="label" text-anchor="middle" style="font-weight:400">Nov</text>
+<line x1="600" y1="280" x2="600" y2="550" stroke="#52606d" stroke-width="1.3"/>
+<line x1="600" y1="550" x2="1140" y2="550" stroke="#52606d" stroke-width="1.3"/>
+<g data-series="evaluation">
+<polyline points="600.0,507.5 601.5,505.6 603.0,500.1 604.5,490.8 605.9,471.3 607.4,456.4 608.9,451.6 610.4,470.8 611.9,483.0 613.4,487.0 614.8,481.8 616.3,493.8 617.8,494.6 619.3,486.4 620.8,505.6 622.3,486.1 623.7,481.5 625.2,475.7 626.7,468.7 628.2,464.6 629.7,457.8 631.2,453.2 632.6,455.2 634.1,451.3 635.6,442.3 637.1,441.9 638.6,472.5 640.1,466.9 641.5,448.4 643.0,435.5 644.5,444.7 646.0,455.6 647.5,475.9 649.0,474.0 650.4,469.5 651.9,462.3 653.4,459.4 654.9,445.8 656.4,439.0 657.9,427.5 659.3,468.8 660.8,484.1 662.3,485.0 663.8,481.2 665.3,464.0 666.8,445.2 668.2,444.8 669.7,473.3 671.2,476.1 672.7,469.7 674.2,451.9 675.7,441.2 677.1,453.3 678.6,452.8 680.1,461.6 681.6,462.3 683.1,433.0 684.6,423.6 686.0,435.6 687.5,435.8 689.0,415.6 690.5,411.9 692.0,425.9 693.5,459.3 694.9,472.3 696.4,445.6 697.9,421.1 699.4,410.3 700.9,405.7 702.4,400.5 703.8,400.5 705.3,411.3 706.8,415.9 708.3,400.8 709.8,391.0 711.3,382.6 712.7,397.0 714.2,399.5 715.7,398.3 717.2,396.6 718.7,390.8 720.2,396.4 721.6,416.9 723.1,419.9 724.6,409.4 726.1,401.1 727.6,437.3 729.1,436.3 730.5,419.7 732.0,406.1 733.5,393.4 735.0,388.7 736.5,382.4 738.0,387.2 739.5,397.6 740.9,413.3 742.4,435.9 743.9,407.5 745.4,392.3 746.9,381.6 748.4,372.6 749.8,365.1 751.3,365.9 752.8,364.3 754.3,371.4 755.8,388.7 757.3,395.4 758.7,382.9 760.2,361.3 761.7,364.8 763.2,366.8 764.7,372.1 766.2,381.5 767.6,382.3 769.1,382.0 770.6,367.0 772.1,354.7 773.6,357.4 775.1,361.0 776.5,358.9 778.0,355.5 779.5,351.9 781.0,350.6 782.5,345.9 784.0,341.9 785.4,358.9 786.9,360.9 788.4,356.5 789.9,342.1 791.4,343.5 792.9,335.8 794.3,336.2 795.8,339.4 797.3,340.7 798.8,347.4 800.3,348.8 801.8,355.8 803.2,356.9 804.7,353.9 806.2,350.5 807.7,351.0 809.2,362.8 810.7,370.8 812.1,371.8 813.6,382.5 815.1,370.4 816.6,367.3 818.1,379.3 819.6,369.9 821.0,354.9 822.5,345.1 824.0,331.4 825.5,330.1 827.0,299.3 828.5,295.3 829.9,295.0 831.4,323.7 832.9,338.4 834.4,324.0 835.9,324.2 837.4,316.9 838.8,313.0 840.3,355.8 841.8,352.5 843.3,355.9 844.8,399.7 846.3,418.6 847.7,450.8 849.2,444.9 850.7,464.0 852.2,425.6 853.7,436.8 855.2,410.6 856.6,430.4 858.1,431.4 859.6,448.0 861.1,438.2 862.6,440.7 864.1,426.8 865.5,426.5 867.0,449.6 868.5,437.2 870.0,441.9 871.5,434.3 873.0,464.9 874.5,472.9 875.9,461.6 877.4,469.6 878.9,480.0 880.4,469.9 881.9,484.6 883.4,468.4 884.8,470.6 886.3,468.1 887.8,472.6 889.3,474.3 890.8,478.8 892.3,481.1 893.7,481.5 895.2,480.3 896.7,484.6 898.2,487.3 899.7,486.4 901.2,491.5 902.6,491.5 904.1,490.1 905.6,486.2 907.1,484.3 908.6,484.2 910.1,489.2 911.5,491.1 913.0,495.3 914.5,511.0 916.0,505.3 917.5,506.4 919.0,505.7 920.4,501.4 921.9,498.7 923.4,498.0 924.9,499.7 926.4,494.1 927.9,496.5 929.3,497.3 930.8,495.2 932.3,492.9 933.8,489.5 935.3,491.8 936.8,497.6 938.2,492.7 939.7,488.0 941.2,489.8 942.7,493.3 944.2,496.5 945.7,503.2 947.1,499.4 948.6,500.0 950.1,498.7 951.6,496.7 953.1,493.9 954.6,496.1 956.0,497.7 957.5,502.2 959.0,500.5 960.5,497.4 962.0,499.3 963.5,495.6 964.9,495.0 966.4,492.8 967.9,489.1 969.4,487.5 970.9,480.6 972.4,476.6 973.8,483.3 975.3,489.9 976.8,491.0 978.3,489.9 979.8,495.7 981.3,485.5 982.7,470.0 984.2,464.0 985.7,460.7 987.2,472.2 988.7,472.4 990.2,460.6 991.6,451.2 993.1,450.4 994.6,442.6 996.1,439.3 997.6,435.8 999.1,433.8 1000.5,438.8 1002.0,442.4 1003.5,457.2 1005.0,466.3 1006.5,460.3 1008.0,452.4 1009.5,447.5 1010.9,451.5 1012.4,450.5 1013.9,443.7 1015.4,441.7 1016.9,435.3 1018.4,432.8 1019.8,432.7 1021.3,434.8 1022.8,437.6 1024.3,437.6 1025.8,443.2 1027.3,437.9 1028.7,435.0 1030.2,441.8 1031.7,443.9 1033.2,466.0 1034.7,465.6 1036.2,462.5 1037.6,452.7 1039.1,457.5 1040.6,456.0 1042.1,462.1 1043.6,480.4 1045.1,490.9 1046.5,507.0 1048.0,499.1 1049.5,506.1 1051.0,497.4 1052.5,494.9 1054.0,496.2 1055.4,493.2 1056.9,489.3 1058.4,485.2 1059.9,485.2 1061.4,487.7 1062.9,490.4 1064.3,488.9 1065.8,483.2 1067.3,483.2 1068.8,471.9 1070.3,470.1 1071.8,475.4 1073.2,480.7 1074.7,477.3 1076.2,476.2 1077.7,501.5 1079.2,511.5 1080.7,510.6 1082.1,502.0 1083.6,503.5 1085.1,506.9 1086.6,511.3 1088.1,502.3 1089.6,497.3 1091.0,498.6 1092.5,502.6 1094.0,496.1 1095.5,492.1 1097.0,508.6 1098.5,504.6 1099.9,493.0 1101.4,489.6 1102.9,491.0 1104.4,480.5 1105.9,479.2 1107.4,477.7 1108.8,481.9 1110.3,492.6 1111.8,484.6 1113.3,482.1 1114.8,476.0 1116.3,478.1 1117.7,493.2 1119.2,474.7 1120.7,476.9 1122.2,510.6 1123.7,522.9 1125.2,518.1 1126.6,510.9 1128.1,501.4 1129.6,493.0 1131.1,481.9 1132.6,466.5 1134.1,488.7 1135.5,491.1 1137.0,480.5 1138.5,485.6 1140.0,480.2" fill="none" stroke="#8b95a1" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
+<g data-series="baseline-threshold">
+<polyline points="600.0,486.1 601.5,485.5 603.0,484.9 604.5,484.0 605.9,482.2 607.4,481.5 608.9,476.8 610.4,475.6 611.9,474.9 613.4,473.9 614.8,476.8 616.3,479.3 617.8,480.0 619.3,480.0 620.8,480.7 622.3,480.9 623.7,480.9 625.2,480.9 626.7,482.5 628.2,482.5 629.7,482.6 631.2,481.5 632.6,479.8 634.1,475.8 635.6,475.7 637.1,474.5 638.6,471.7 640.1,471.1 641.5,468.7 643.0,468.7 644.5,466.8 646.0,463.1 647.5,462.9 649.0,462.9 650.4,464.5 651.9,463.0 653.4,462.3 654.9,459.9 656.4,454.5 657.9,452.7 659.3,451.5 660.8,451.0 662.3,451.2 663.8,451.1 665.3,447.9 666.8,448.5 668.2,446.2 669.7,444.2 671.2,439.8 672.7,437.3 674.2,434.9 675.7,432.6 677.1,431.1 678.6,430.9 680.1,430.9 681.6,429.7 683.1,427.1 684.6,423.3 686.0,421.1 687.5,417.0 689.0,412.2 690.5,411.8 692.0,411.7 693.5,410.7 694.9,410.7 696.4,411.0 697.9,412.1 699.4,412.1 700.9,412.9 702.4,411.0 703.8,409.3 705.3,403.9 706.8,403.5 708.3,403.0 709.8,401.6 711.3,399.2 712.7,396.1 714.2,392.8 715.7,391.8 717.2,391.0 718.7,391.0 720.2,390.9 721.6,390.3 723.1,388.8 724.6,386.9 726.1,384.5 727.6,383.1 729.1,383.5 730.5,382.4 732.0,381.6 733.5,381.8 735.0,382.1 736.5,381.8 738.0,382.3 739.5,385.3 740.9,387.4 742.4,384.4 743.9,380.2 745.4,378.2 746.9,376.8 748.4,375.9 749.8,375.4 751.3,374.7 752.8,373.1 754.3,372.2 755.8,372.2 757.3,371.4 758.7,366.8 760.2,365.8 761.7,365.8 763.2,363.4 764.7,357.3 766.2,355.7 767.6,357.1 769.1,356.6 770.6,356.3 772.1,355.7 773.6,355.6 775.1,354.4 776.5,354.6 778.0,353.6 779.5,354.4 781.0,355.9 782.5,356.6 784.0,356.6 785.4,356.4 786.9,355.1 788.4,351.5 789.9,348.9 791.4,348.4 792.9,347.9 794.3,346.8 795.8,345.7 797.3,345.0 798.8,343.7 800.3,342.3 801.8,343.1 803.2,345.2 804.7,349.7 806.2,350.1 807.7,350.1 809.2,350.1 810.7,350.9 812.1,355.2 813.6,357.8 815.1,357.5 816.6,357.3 818.1,357.3 819.6,355.7 821.0,354.0 822.5,351.8 824.0,349.5 825.5,339.3 827.0,339.3 828.5,338.6 829.9,339.3 831.4,350.3 832.9,353.6 834.4,354.3 835.9,355.6 837.4,356.9 838.8,357.4 840.3,359.1 841.8,362.1 843.3,366.4 844.8,366.0 846.3,366.3 847.7,370.6 849.2,372.3 850.7,372.3 852.2,373.6 853.7,381.7 855.2,382.8 856.6,395.0 858.1,400.1 859.6,402.3 861.1,406.4 862.6,407.0 864.1,402.6 865.5,402.6 867.0,406.1 868.5,411.8 870.0,412.9 871.5,413.5 873.0,414.6 874.5,415.1 875.9,418.8 877.4,421.1 878.9,421.8 880.4,424.1 881.9,430.8 883.4,429.7 884.8,427.9 886.3,427.9 887.8,427.9 889.3,429.1 890.8,446.0 892.3,463.8 893.7,465.9 895.2,465.9 896.7,464.7 898.2,460.7 899.7,460.7 901.2,462.1 902.6,465.6 904.1,473.0 905.6,477.2 907.1,477.7 908.6,479.3 910.1,481.3 911.5,481.1 913.0,481.8 914.5,482.4 916.0,485.4 917.5,486.7 919.0,486.7 920.4,485.6 921.9,485.2 923.4,484.9 924.9,484.3 926.4,484.3 927.9,484.3 929.3,486.0 930.8,486.8 932.3,486.8 933.8,486.6 935.3,485.8 936.8,485.0 938.2,484.4 939.7,483.8 941.2,483.8 942.7,483.8 944.2,481.9 945.7,480.8 947.1,480.8 948.6,480.8 950.1,480.8 951.6,480.5 953.1,480.3 954.6,479.3 956.0,478.5 957.5,478.5 959.0,480.3 960.5,481.6 962.0,482.0 963.5,482.7 964.9,480.6 966.4,479.7 967.9,475.7 969.4,471.1 970.9,464.8 972.4,459.7 973.8,458.3 975.3,458.6 976.8,460.1 978.3,462.8 979.8,464.7 981.3,463.2 982.7,460.5 984.2,458.3 985.7,458.1 987.2,458.3 988.7,460.5 990.2,462.1 991.6,462.1 993.1,459.0 994.6,452.9 996.1,449.0 997.6,445.3 999.1,443.2 1000.5,441.1 1002.0,439.2 1003.5,437.0 1005.0,435.9 1006.5,434.3 1008.0,433.5 1009.5,431.9 1010.9,433.6 1012.4,434.3 1013.9,435.3 1015.4,437.1 1016.9,438.8 1018.4,436.1 1019.8,433.7 1021.3,433.9 1022.8,433.9 1024.3,434.9 1025.8,438.6 1027.3,440.7 1028.7,442.1 1030.2,442.5 1031.7,443.9 1033.2,442.0 1034.7,440.0 1036.2,440.0 1037.6,440.0 1039.1,440.0 1040.6,441.8 1042.1,443.3 1043.6,443.8 1045.1,443.2 1046.5,443.2 1048.0,443.2 1049.5,443.8 1051.0,445.1 1052.5,446.3 1054.0,447.3 1055.4,447.3 1056.9,449.1 1058.4,450.5 1059.9,452.7 1061.4,455.0 1062.9,456.8 1064.3,457.1 1065.8,457.7 1067.3,458.0 1068.8,459.8 1070.3,462.4 1071.8,466.5 1073.2,465.5 1074.7,465.5 1076.2,466.3 1077.7,466.5 1079.2,466.5 1080.7,467.1 1082.1,469.4 1083.6,471.0 1085.1,470.9 1086.6,470.9 1088.1,470.6 1089.6,470.6 1091.0,471.2 1092.5,474.6 1094.0,477.8 1095.5,477.8 1097.0,478.5 1098.5,477.1 1099.9,476.3 1101.4,476.3 1102.9,483.9 1104.4,485.3 1105.9,485.3 1107.4,485.3 1108.8,484.8 1110.3,485.1 1111.8,482.8 1113.3,481.7 1114.8,482.2 1116.3,485.8 1117.7,486.0 1119.2,486.0 1120.7,484.2 1122.2,482.4 1123.7,480.4 1125.2,480.5 1126.6,481.3 1128.1,480.9 1129.6,480.9 1131.1,482.3 1132.6,482.7 1134.1,488.6 1135.5,491.0 1137.0,489.4 1138.5,488.5 1140.0,487.1" fill="none" stroke="#2b8a7e" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
+<circle cx="605.934065934066" cy="471.27781642857144" r="2.4" fill="#b8324f" data-exceedance-day="5"/>
+<circle cx="607.4175824175824" cy="456.41449" r="2.4" fill="#b8324f" data-exceedance-day="6"/>
+<circle cx="608.9010989010989" cy="451.60866357142856" r="2.4" fill="#b8324f" data-exceedance-day="7"/>
+<circle cx="610.3846153846154" cy="470.8140432142857" r="2.4" fill="#b8324f" data-exceedance-day="8"/>
+<circle cx="625.2197802197802" cy="475.74140821428574" r="2.4" fill="#b8324f" data-exceedance-day="18"/>
+<circle cx="626.7032967032967" cy="468.72938285714287" r="2.4" fill="#b8324f" data-exceedance-day="19"/>
+<circle cx="628.1868131868132" cy="464.6262796428571" r="2.4" fill="#b8324f" data-exceedance-day="20"/>
+<circle cx="629.6703296703297" cy="457.7555125" r="2.4" fill="#b8324f" data-exceedance-day="21"/>
+<circle cx="631.1538461538462" cy="453.1547896428571" r="2.4" fill="#b8324f" data-exceedance-day="22"/>
+<circle cx="632.6373626373627" cy="455.1994225" r="2.4" fill="#b8324f" data-exceedance-day="23"/>
+<circle cx="634.1208791208791" cy="451.2667085714286" r="2.4" fill="#b8324f" data-exceedance-day="24"/>
+<circle cx="635.6043956043956" cy="442.3312996428571" r="2.4" fill="#b8324f" data-exceedance-day="25"/>
+<circle cx="637.0879120879121" cy="441.9222496428571" r="2.4" fill="#b8324f" data-exceedance-day="26"/>
+<circle cx="640.054945054945" cy="466.89633357142856" r="2.4" fill="#b8324f" data-exceedance-day="28"/>
+<circle cx="641.5384615384615" cy="448.36984964285716" r="2.4" fill="#b8324f" data-exceedance-day="29"/>
+<circle cx="643.021978021978" cy="435.45081250000004" r="2.4" fill="#b8324f" data-exceedance-day="30"/>
+<circle cx="644.5054945054945" cy="444.66108142857144" r="2.4" fill="#b8324f" data-exceedance-day="31"/>
+<circle cx="645.989010989011" cy="455.62965785714283" r="2.4" fill="#b8324f" data-exceedance-day="32"/>
+<circle cx="651.9230769230769" cy="462.33004535714286" r="2.4" fill="#b8324f" data-exceedance-day="36"/>
+<circle cx="653.4065934065934" cy="459.37491464285716" r="2.4" fill="#b8324f" data-exceedance-day="37"/>
+<circle cx="654.8901098901099" cy="445.83230285714285" r="2.4" fill="#b8324f" data-exceedance-day="38"/>
+<circle cx="656.3736263736264" cy="438.9509382142857" r="2.4" fill="#b8324f" data-exceedance-day="39"/>
+<circle cx="657.8571428571429" cy="427.5153485714286" r="2.4" fill="#b8324f" data-exceedance-day="40"/>
+<circle cx="666.7582417582418" cy="445.23462892857145" r="2.4" fill="#b8324f" data-exceedance-day="46"/>
+<circle cx="668.2417582417582" cy="444.7590817857143" r="2.4" fill="#b8324f" data-exceedance-day="47"/>
+<circle cx="699.3956043956044" cy="410.33430357142856" r="2.4" fill="#b8324f" data-exceedance-day="68"/>
+<circle cx="700.8791208791208" cy="405.71298357142854" r="2.4" fill="#b8324f" data-exceedance-day="69"/>
+<circle cx="702.3626373626373" cy="400.4619078571428" r="2.4" fill="#b8324f" data-exceedance-day="70"/>
+<circle cx="703.8461538461538" cy="400.47838750000005" r="2.4" fill="#b8324f" data-exceedance-day="71"/>
+<circle cx="708.2967032967033" cy="400.7947407142857" r="2.4" fill="#b8324f" data-exceedance-day="74"/>
+<circle cx="709.7802197802198" cy="390.9561817857143" r="2.4" fill="#b8324f" data-exceedance-day="75"/>
+<circle cx="711.2637362637363" cy="382.60108" r="2.4" fill="#b8324f" data-exceedance-day="76"/>
+<circle cx="718.6813186813187" cy="390.79668892857137" r="2.4" fill="#b8324f" data-exceedance-day="81"/>
+<circle cx="748.3516483516484" cy="372.57125499999995" r="2.4" fill="#b8324f" data-exceedance-day="101"/>
+<circle cx="749.8351648351648" cy="365.11987214285716" r="2.4" fill="#b8324f" data-exceedance-day="102"/>
+<circle cx="751.3186813186813" cy="365.9082432142857" r="2.4" fill="#b8324f" data-exceedance-day="103"/>
+<circle cx="752.8021978021978" cy="364.2844246428571" r="2.4" fill="#b8324f" data-exceedance-day="104"/>
+<circle cx="754.2857142857142" cy="371.4091557142857" r="2.4" fill="#b8324f" data-exceedance-day="105"/>
+<circle cx="760.2197802197802" cy="361.2719092857143" r="2.4" fill="#b8324f" data-exceedance-day="109"/>
+<circle cx="761.7032967032967" cy="364.798225" r="2.4" fill="#b8324f" data-exceedance-day="110"/>
+<circle cx="772.0879120879121" cy="354.74780285714286" r="2.4" fill="#b8324f" data-exceedance-day="117"/>
+<circle cx="779.5054945054945" cy="351.90126035714286" r="2.4" fill="#b8324f" data-exceedance-day="122"/>
+<circle cx="780.9890109890109" cy="350.64234678571427" r="2.4" fill="#b8324f" data-exceedance-day="123"/>
+<circle cx="782.4725274725274" cy="345.88712607142855" r="2.4" fill="#b8324f" data-exceedance-day="124"/>
+<circle cx="783.9560439560439" cy="341.89997821428574" r="2.4" fill="#b8324f" data-exceedance-day="125"/>
+<circle cx="789.8901098901099" cy="342.11567928571424" r="2.4" fill="#b8324f" data-exceedance-day="129"/>
+<circle cx="791.3736263736264" cy="343.53762464285717" r="2.4" fill="#b8324f" data-exceedance-day="130"/>
+<circle cx="792.8571428571429" cy="335.8122689285714" r="2.4" fill="#b8324f" data-exceedance-day="131"/>
+<circle cx="794.3406593406594" cy="336.15128285714286" r="2.4" fill="#b8324f" data-exceedance-day="132"/>
+<circle cx="795.8241758241759" cy="339.44246714285714" r="2.4" fill="#b8324f" data-exceedance-day="133"/>
+<circle cx="797.3076923076923" cy="340.7414082142857" r="2.4" fill="#b8324f" data-exceedance-day="134"/>
+<circle cx="822.5274725274726" cy="345.1258321428571" r="2.4" fill="#b8324f" data-exceedance-day="151"/>
+<circle cx="824.0109890109891" cy="331.3636910714286" r="2.4" fill="#b8324f" data-exceedance-day="152"/>
+<circle cx="825.4945054945055" cy="330.0520985714286" r="2.4" fill="#b8324f" data-exceedance-day="153"/>
+<circle cx="826.978021978022" cy="299.2831203571428" r="2.4" fill="#b8324f" data-exceedance-day="154"/>
+<circle cx="828.4615384615385" cy="295.2515382142857" r="2.4" fill="#b8324f" data-exceedance-day="155"/>
+<circle cx="829.945054945055" cy="295.0016917857143" r="2.4" fill="#b8324f" data-exceedance-day="156"/>
+<circle cx="831.4285714285714" cy="323.6671771428571" r="2.4" fill="#b8324f" data-exceedance-day="157"/>
+<circle cx="832.9120879120879" cy="338.4198614285715" r="2.4" fill="#b8324f" data-exceedance-day="158"/>
+<circle cx="834.3956043956044" cy="324.0462089285714" r="2.4" fill="#b8324f" data-exceedance-day="159"/>
+<circle cx="835.8791208791208" cy="324.18952107142854" r="2.4" fill="#b8324f" data-exceedance-day="160"/>
+<circle cx="837.3626373626373" cy="316.8979396428572" r="2.4" fill="#b8324f" data-exceedance-day="161"/>
+<circle cx="838.8461538461538" cy="312.9869992857143" r="2.4" fill="#b8324f" data-exceedance-day="162"/>
+<circle cx="840.3296703296703" cy="355.76953107142856" r="2.4" fill="#b8324f" data-exceedance-day="163"/>
+<circle cx="841.8131868131868" cy="352.5413146428572" r="2.4" fill="#b8324f" data-exceedance-day="164"/>
+<circle cx="843.2967032967033" cy="355.89077071428574" r="2.4" fill="#b8324f" data-exceedance-day="165"/>
+<circle cx="990.1648351648352" cy="460.6485432142857" r="2.4" fill="#b8324f" data-exceedance-day="264"/>
+<circle cx="991.6483516483516" cy="451.16342392857143" r="2.4" fill="#b8324f" data-exceedance-day="265"/>
+<circle cx="993.131868131868" cy="450.3679942857143" r="2.4" fill="#b8324f" data-exceedance-day="266"/>
+<circle cx="994.6153846153845" cy="442.56319107142855" r="2.4" fill="#b8324f" data-exceedance-day="267"/>
+<circle cx="996.098901098901" cy="439.2549292857143" r="2.4" fill="#b8324f" data-exceedance-day="268"/>
+<circle cx="997.5824175824176" cy="435.8121882142857" r="2.4" fill="#b8324f" data-exceedance-day="269"/>
+<circle cx="999.065934065934" cy="433.806985" r="2.4" fill="#b8324f" data-exceedance-day="270"/>
+<circle cx="1000.5494505494505" cy="438.8185128571428" r="2.4" fill="#b8324f" data-exceedance-day="271"/>
+<circle cx="1016.868131868132" cy="435.29249607142856" r="2.4" fill="#b8324f" data-exceedance-day="282"/>
+<circle cx="1018.3516483516484" cy="432.8476460714286" r="2.4" fill="#b8324f" data-exceedance-day="283"/>
+<circle cx="1019.8351648351648" cy="432.69608928571427" r="2.4" fill="#b8324f" data-exceedance-day="284"/>
+<circle cx="1027.2527472527472" cy="437.89095678571425" r="2.4" fill="#b8324f" data-exceedance-day="289"/>
+<circle cx="1028.7362637362637" cy="434.965555" r="2.4" fill="#b8324f" data-exceedance-day="290"/>
+<circle cx="1030.2197802197802" cy="441.76393321428577" r="2.4" fill="#b8324f" data-exceedance-day="291"/>
+<circle cx="1104.3956043956043" cy="480.49985928571425" r="2.4" fill="#b8324f" data-exceedance-day="341"/>
+<circle cx="1105.8791208791208" cy="479.2065110714286" r="2.4" fill="#b8324f" data-exceedance-day="342"/>
+<circle cx="1107.3626373626373" cy="477.69687357142857" r="2.4" fill="#b8324f" data-exceedance-day="343"/>
+<circle cx="1108.8461538461538" cy="481.9294610714286" r="2.4" fill="#b8324f" data-exceedance-day="344"/>
+<circle cx="1114.7802197802198" cy="475.95240357142853" r="2.4" fill="#b8324f" data-exceedance-day="348"/>
+<circle cx="1116.2637362637363" cy="478.13564285714284" r="2.4" fill="#b8324f" data-exceedance-day="349"/>
+<circle cx="1119.2307692307693" cy="474.6767114285714" r="2.4" fill="#b8324f" data-exceedance-day="351"/>
+<circle cx="1120.7142857142858" cy="476.87701857142855" r="2.4" fill="#b8324f" data-exceedance-day="352"/>
+<circle cx="1131.098901098901" cy="481.90650142857146" r="2.4" fill="#b8324f" data-exceedance-day="359"/>
+<circle cx="1132.5824175824177" cy="466.5349578571429" r="2.4" fill="#b8324f" data-exceedance-day="360"/>
+<circle cx="1137.032967032967" cy="480.5184025" r="2.4" fill="#b8324f" data-exceedance-day="363"/>
+<circle cx="1138.5164835164835" cy="485.6085003571429" r="2.4" fill="#b8324f" data-exceedance-day="364"/>
+<circle cx="1140.0" cy="480.2435425" r="2.4" fill="#b8324f" data-exceedance-day="365"/>
+<path class="arrow" d="M 535.0 350.0 L 550.0 350.0 L 550.0 265.0 L 778.0 265.0 L 778.0 345.6"/>
+<circle cx="778.021978021978" cy="353.59388071428566" r="6" fill="white" stroke="#2b8a7e" stroke-width="2" data-selected-day="121"/>
+<line x1="600" y1="615" x2="625" y2="615" stroke="#2b8a7e" stroke-width="2.6"/>
+<text x="635.0" y="621.0" class="label" text-anchor="start" style="font-weight:400">Baseline p90</text>
+<line x1="850" y1="615" x2="875" y2="615" stroke="#8b95a1" stroke-width="1.1"/>
+<text x="885.0" y="621.0" class="label" text-anchor="start" style="font-weight:400">2041 temperatures</text>
+<circle cx="605" cy="650" r="3" fill="#b8324f"/>
+<text x="620.0" y="656.0" class="label" text-anchor="start" style="font-weight:400">93 days above their daily thresholds</text>
+<text x="870.0" y="715.0" class="label" text-anchor="middle">TX90p = 93 ÷ 365 × 100 = 25.5%</text>
+<text x="600.0" y="766.0" class="label" text-anchor="middle" style="font-weight:400">The baseline thresholds stay fixed when evaluating other years.</text>
 </svg>
