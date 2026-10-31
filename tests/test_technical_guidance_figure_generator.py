@@ -378,3 +378,32 @@ def test_percentile_figure_matches_frozen_samples_and_full_year() -> None:
     payload = {key: data[key] for key in ["baseline_samples", "threshold_c", "evaluation_c"]}
     digest = hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
     assert digest == data["source"]["series_sha256"]
+
+
+def test_spi_figure_preserves_accumulation_and_equal_probability_mapping() -> None:
+    """Rolling rainfall, Gamma probability and the normal quantile agree."""
+    import math
+    from statistics import NormalDist
+
+    root = ET.fromstring(_load_generator().figure_14())
+    rainfall = {node.attrib["data-month"]: float(node.attrib["data-rainfall-mm"]) for node in root.iter() if "data-month" in node.attrib}
+    assert len(rainfall) == 12
+    accumulation = sum(rainfall[month] for month in ["May", "Jun", "Jul"])
+    assert accumulation == 240
+    selected = {node.attrib["data-selected"]: node for node in root.iter() if "data-selected" in node.attrib}
+    assert set(selected) == {"rainfall", "spi"}
+    assert float(selected["rainfall"].attrib["data-value"]) == accumulation
+    # Independent midpoint integration of the Gamma density (shape 6, scale 80).
+    steps = 4000
+    dx = accumulation / steps
+    integrated_probability = sum(((index + 0.5) * dx)**5 * math.exp(-((index + 0.5) * dx) / 80) / (math.gamma(6) * 80**6) for index in range(steps)) * dx
+    probability = float(selected["rainfall"].attrib["data-probability"])
+    assert probability == pytest.approx(integrated_probability, abs=1e-8)
+    assert probability == pytest.approx(0.083917942, abs=1e-9)
+    spi = float(selected["spi"].attrib["data-value"])
+    assert NormalDist().cdf(spi) == pytest.approx(probability)
+    assert round(spi, 2) == -1.38
+    assert selected["rainfall"].attrib["cy"] == selected["spi"].attrib["cy"]
+    assert float(selected["spi"].attrib["data-probability"]) == probability
+    visible = {"".join(node.itertext()) for node in _visible_text_nodes(root)}
+    assert {"SPI < −1", "Next window: June–August"} <= visible

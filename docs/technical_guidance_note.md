@@ -662,7 +662,7 @@ $$\mathrm{SPI}=\Phi^{-1}\!\left(H(x)\right)$$
 
 The standard normal distribution has a mean of zero and a standard deviation of one. This conversion puts rainfall departures from different locations and seasons onto a common scale.
 
-[FIGURE: fig_14_spi_derivation.svg | Illustrative July SPI-3 calculation. May, June and July rainfall totals of 5, 10 and 15 mm give an accumulated total of 30 mm. Under the example historical fit, this corresponds to a cumulative probability of approximately 0.083 and an SPI of approximately −1.39. Each calendar month and accumulation timescale has its own historical fit.]
+[FIGURE: fig_14_spi_derivation.svg | Illustrative July SPI-3 calculation. May, June and July rainfall totals of 30, 80 and 130 mm give 240 mm. An illustrative Gamma reference with shape 6, scale 80 mm and q = 0 has a mean of 480 mm. The 240 mm total has cumulative probability approximately 0.084, corresponding to SPI ≈ −1.38. A shared probability scale links the rainfall and standard-normal distributions; shading marks SPI < −1. The dashed bracket shows how the three-month window moves to June–August. These totals and reference parameters are illustrative. IRT fits each calendar month and accumulation timescale separately using its 1990–2010 baseline.]
 
 The fitted parameters remain unchanged when evaluating future SSP data. Historical and future SPI values therefore describe departures from the same historical reference.
 

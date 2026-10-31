@@ -1296,58 +1296,112 @@ def gamma_cdf_approx(x: float, alpha: float = 2.4, beta: float = 38.0) -> float:
 
 
 def figure_14() -> str:
-    """Trace one illustrative July SPI-3 accumulation through its mixed CDF."""
-    body: list[str] = []
-    for x, title, subtitle in [(60, "1. Accumulate rainfall", "SPI-3 ending in July"), (440, "2. Cumulative probability", "Fit July accumulations only"), (820, "3. Convert probability to SPI", "Standard-normal quantile")]:
-        body.extend(box(x, 120, 320, 88, COLORS["panel"], COLORS["grid"], title, [subtitle]))
-    accumulation = 5 + 10 + 15
-    q = 1 / 21
-    gamma_probability = 1 - math.exp(-accumulation / 100) * (1 + accumulation / 100)
-    probability = q + (1 - q) * gamma_probability
+    """Link a rolling rainfall total to SPI through a shared probability axis."""
+    months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+    monthly = [15, 10, 15, 20, 30, 80, 130, 160, 100, 45, 20, 10]
+    accumulation = sum(monthly[4:7])
+    shape, scale = 6, 80
+
+    def rainfall_cdf(value: float) -> float:
+        """Evaluate the exact integer-shape Gamma CDF for this illustration."""
+        scaled = value / scale
+        tail = math.exp(-scaled) * math.fsum(scaled**power / math.factorial(power) for power in range(shape))
+        return max(0.0, min(1.0, 1 - tail))
+
+    probability = rainfall_cdf(accumulation)
     spi = NormalDist().inv_cdf(probability)
-    for i, (month, value) in enumerate([( "May", 5), ("Jun", 10), ("Jul", 15)]):
-        x = 110 + i * 85
-        bar_h = value * 10
-        body.append(rect(x, 470 - bar_h, 50, bar_h, COLORS["source"], COLORS["source"]))
-        body.append(text(x + 25, 495, month, "small", "middle"))
-        body.append(text(x + 25, 455 - bar_h, f"{value} mm", "small", "middle"))
-    body.append(text(220, 535, "5 + 10 + 15 = 30 mm", "label", "middle"))
-    body.extend(multiline(90, 255, ["Illustrative monthly totals", "Accumulation is a rolling sum."], "small", line_h=22))
-    # Plot only the mixed CDF: the vertical axis is probability, not density.
-    for value in (0.0, 0.5, 1.0):
-        y = 470 - value * 200
-        body.append(line(490, y, 720, y, COLORS["grid"], 1))
-        body.append(text(480, y + 5, f"{value:g}", "tiny", "end"))
-    cdf_points = []
-    for x in range(601):
-        g = 1 - math.exp(-x / 100) * (1 + x / 100)
-        cdf_points.append((490 + x / 600 * 230, 470 - (q + (1 - q) * g) * 200))
-    body.append(polyline(cdf_points, COLORS["output"], 2.5))
-    x, y = 490 + accumulation / 600 * 230, 470 - probability * 200
-    body.append(f'<circle cx="{x:.2f}" cy="{y:.2f}" r="6" fill="{COLORS["hazard"]}"/>')
-    body.append(text(490, 250, "H(x): probability at or below x", "small"))
-    for value in (0, 300, 600):
-        body.append(text(490 + value / 600 * 230, 495, str(value), "tiny", "middle"))
-    body.append(text(605, 520, "3-month precipitation (mm)", "small", "middle"))
-    body.append(text(600, 550, f"H(30) = {probability:.3f}", "label", "middle"))
-    # Inverse-normal mapping, with explicit probability and SPI ticks.
-    for z in (-2, -1, 0, 1, 2):
-        y = 370 - z * 45
-        body.append(line(865, y, 1100, y, COLORS["grid"], 1))
-        body.append(text(855, y + 5, str(z), "tiny", "end"))
-    body.append(polyline([(865 + p / 100 * 235, 370 - NormalDist().inv_cdf(p / 100) * 45) for p in range(1, 100)], COLORS["process"], 2.5))
-    for p in (0, 0.5, 1):
-        body.append(text(865 + p * 235, 510, f"{p:g}", "tiny", "middle"))
-    body.append(text(980, 535, "Cumulative probability H(x)", "small", "middle"))
-    body.append(text(870, 250, "SPI", "small"))
-    body.append(formula_spi_transform(980, 230, "middle"))
-    x, y = 865 + probability * 235, 370 - spi * 45
-    body.append(f'<circle cx="{x:.2f}" cy="{y:.2f}" r="6" fill="{COLORS["hazard"]}"/>')
-    body.append(text(980, 570, f"SPI = {spi:.2f} (below -1)", "label", "middle"))
-    body.append(arrow(385, 370, 435, 370))
-    body.append(arrow(765, 370, 815, 370))
-    body.extend(box(60, 610, 1080, 104, COLORS["light_teal"], COLORS["process"], "Illustrative July fit: Gamma shape 2, scale 100 mm; one zero accumulation in 21 years", ["q = 1/21; H(x) = q + (1-q)G(x). G is cumulative Gamma probability, not probability density.", "Fit each calendar month separately against 1990-2010; reuse that month's fit for evaluation."]))
-    return Svg().wrap(body, "FIG-14. Worked SPI derivation", "Illustrative July SPI-3: 30 mm to mixed cumulative probability to standard-normal SPI.")
+    body = [
+        text(600, 85, "SPI expresses how unusual rainfall is for the season.", "label", "middle"),
+        text(55, 140, "1. Accumulate rainfall", "label"),
+        text(855, 140, "Illustrative monthly totals (mm)", "label", "middle", {"style": "font-weight:400"}),
+    ]
+    for index, (month, value) in enumerate(zip(months, monthly)):
+        x = 150 + index * 80
+        selected = 4 <= index <= 6
+        body.append(text(x + 35, 181, month, "label", "middle", {"style": "font-weight:400"}))
+        fill = COLORS["light_blue"] if selected else "#f4f6f8"
+        stroke = COLORS["source"] if selected else COLORS["grid"]
+        body.append(rect(x, 200, 70, 40, fill, stroke, radius=4))
+        body.append(text(x + 35, 226, str(value), "label", "middle", {"data-month": month, "data-rainfall-mm": str(value)}))
+    first_left, first_right = 150 + 4 * 80, 150 + 6 * 80 + 70
+    next_left, next_right = 150 + 5 * 80, 150 + 7 * 80 + 70
+    body.extend([
+        line(first_left, 257, first_right, 257, COLORS["source"], 2),
+        line(first_left, 247, first_left, 257, COLORS["source"], 2),
+        line(first_right, 247, first_right, 257, COLORS["source"], 2),
+        text((first_left + first_right) / 2, 286, f"May–July: 30 + 80 + 130 = {accumulation} mm", "label", "middle"),
+        line(next_left, 309, next_right, 309, COLORS["grey"], 1.5, "5 4"),
+        line(next_left, 299, next_left, 309, COLORS["grey"], 1.5, "5 4"),
+        line(next_right, 299, next_right, 309, COLORS["grey"], 1.5, "5 4"),
+        text((next_left + next_right) / 2, 338, "Next window: June–August", "label", "middle", {"style": "font-weight:400"}),
+        text(320, 380, "2. Find historical probability", "label", "middle"),
+        text(945, 380, "3. Convert to SPI", "label", "middle"),
+        text(320, 411, "Illustrative July reference fit", "label", "middle", {"style": "font-weight:400"}),
+        formula_spi_transform(945, 411, "middle"),
+    ])
+
+    def probability_y(value: float) -> float:
+        """Use the same probability scale on both distribution plots."""
+        return 650 - value * 210
+
+    def rainfall_x(value: float) -> float:
+        """Place three-month rainfall on the 0–960 mm axis."""
+        return 120 + value / 960 * 390
+
+    def spi_x(value: float) -> float:
+        """Place standard-normal quantiles on the −3 to +3 SPI axis."""
+        return 750 + (value + 3) / 6 * 390
+
+    body.extend([
+        rect(spi_x(-3), 440, spi_x(-1) - spi_x(-3), 210, "#fdecef", "none"),
+        text(815, 471, "Drought", "label", "middle"),
+        text(815, 500, "SPI < −1", "label", "middle", {"style": "font-weight:400"}),
+        text(60, 545, "Cumulative probability", "label", "middle", {"style": "font-weight:400", "transform": "rotate(-90 60 545)"}),
+    ])
+    for value in [0, 0.5, 1]:
+        y = probability_y(value)
+        for left, right in [(120, 510), (750, 1140)]:
+            body.append(line(left, y, right, y, COLORS["grid"], 0.8))
+            body.append(text(left - 15, y + 6, f"{value:g}", "label", "end", {"style": "font-weight:400"}))
+    for left, right in [(120, 510), (750, 1140)]:
+        body.append(line(left, 440, left, 650, COLORS["muted"], 1.4))
+        body.append(line(left, 650, right, 650, COLORS["muted"], 1.4))
+    for value in [0, 240, 480, 720, 960]:
+        body.append(text(rainfall_x(value), 680, str(value), "label", "middle", {"style": "font-weight:400"}))
+    for value in [-3, -2, -1, 0, 1, 2, 3]:
+        body.append(text(spi_x(value), 680, str(value).replace("-", "−"), "label", "middle", {"style": "font-weight:400"}))
+    body.extend([
+        polyline([(rainfall_x(value), probability_y(rainfall_cdf(value))) for value in range(0, 961, 4)], COLORS["source"], 2.6),
+        polyline([(spi_x(-3 + index / 50), probability_y(NormalDist().cdf(-3 + index / 50))) for index in range(301)], COLORS["process"], 2.6),
+        line(spi_x(-1), 440, spi_x(-1), 650, COLORS["output"], 1.5, "5 4"),
+    ])
+    selected_y = probability_y(probability)
+    body.extend([
+        line(rainfall_x(accumulation), selected_y, spi_x(spi), selected_y, COLORS["hazard"], 1.8, "6 4"),
+        line(rainfall_x(accumulation), selected_y, rainfall_x(accumulation), 650, COLORS["hazard"], 1.5),
+        line(spi_x(spi), selected_y, spi_x(spi), 650, COLORS["hazard"], 1.5),
+        f'<circle cx="{rainfall_x(accumulation)}" cy="{selected_y}" r="5" fill="#c77700" data-selected="rainfall" data-value="{accumulation}" data-probability="{probability}"/>',
+        f'<circle cx="{spi_x(spi)}" cy="{selected_y}" r="5" fill="#c77700" data-selected="spi" data-value="{spi}" data-probability="{probability}"/>',
+        text(630, 590, "Same probability", "label", "middle", {"style": "font-weight:400"}),
+        math_label(630, 620, rf"H({accumulation})={probability:.3f}", f"H({accumulation}) = {probability:.3f}", size=18),
+        text(320, 715, "Three-month rainfall (mm)", "label", "middle", {"style": "font-weight:400"}),
+        text(1060, 715, "SPI", "label", "middle", {"style": "font-weight:400"}),
+        math_label(spi_x(spi), 711, f"{spi:.2f}", f"{spi:.2f}".replace("-", "−"), size=18),
+        math_label(320, 752, r"\alpha=6,\quad\beta=80\,\mathrm{mm},\quad q=0", "Shape 6; scale 80 mm; q = 0", size=18),
+        text(320, 786, f"Illustrative historical mean: {shape * scale} mm", "label", "middle", {"style": "font-weight:400"}),
+        math_label(945, 766, rf"\mathrm{{SPI}}\approx{spi:.2f}", f"SPI ≈ {spi:.2f}".replace("-", "−"), size=22),
+    ])
+    return Svg(height=830).wrap(
+        body,
+        "Figure 9. From rolling rainfall totals to SPI",
+        f"Illustrative July SPI-3. May, June and July rainfall of 30, 80 and 130 mm sums to "
+        f"{accumulation} mm. Brackets show May–July and the next rolling window, June–August. "
+        f"The illustrative historical July reference has Gamma shape 6, scale 80 mm and "
+        f"q = 0, giving mean 480 mm. Its cumulative probability at 240 mm "
+        f"is {probability:.3f}. A horizontal guide carries that same probability to the standard-normal "
+        f"CDF, where SPI is {spi:.2f}. The region SPI below minus one is marked as drought. "
+        f"Each calendar month and accumulation timescale has its own reference fit in IRT.",
+    )
 
 
 def figure_15() -> str:
