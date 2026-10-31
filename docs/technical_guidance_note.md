@@ -331,13 +331,13 @@ The order matters when taking a maximum. Suppose two equal-area cells record lon
 
 For ordinary means, reversing the order of spatial and temporal averaging gives the same result when the weights and contributing data remain unchanged. Missing data and coverage requirements can affect this agreement.
 
-[FIGURE: fig_11_temporal_aggregation_ensemble_chain.svg | From annual grid-cell indicators to period summaries and ensemble results. Most indicators use averages across years. SPI maximum drought spell uses the largest annual spell at each cell before area weighting. Climate models are combined only after a period value has been calculated for each model.]
+[FIGURE: fig_11_temporal_aggregation_ensemble_chain.svg | The three stages are annual grid-cell indicators, metric-specific period summaries and ensemble summaries. Separate paths show the order of spatial and temporal operations. The SPI example gives 8 months when cell maxima are area-weighted, compared with 5 months if cells are averaged first. The ensemble panel uses eight illustrative valid model values to show how the mean and median are calculated. These summaries are available in the webapp where supported; the dots illustrate the calculation. Missing model values are excluded.]
 
 **3. Combine climate models**
 
 For each district or block, indicator, scenario and period, IRT calculates the ensemble mean by giving equal weight to every available model result with a valid value. For SPI maximum drought spell, these are the model results obtained from the cell maxima described above.
 
-Missing model values are excluded, rather than treated as zero. The number of contributing models can therefore vary with data availability and coverage. Where available, the median, standard deviation, and 5th and 95th percentiles describe the spread of model results. The percentile range is not a calibrated probability interval: it does not establish a 90% chance that the eventual outcome will fall within it.
+Missing model values are excluded, rather than treated as zero. The number of contributing models can therefore vary with data availability and coverage. The webapp presents the ensemble mean and, for metrics that support it, the ensemble median. Some processing outputs also retain standard deviation and 5th and 95th percentiles, but the webapp does not publish these statistics.
 
 Combining models reduces dependence on any single model, although models can share biases (Tebaldi and Knutti 2007). Equal weighting gives each valid model result the same contribution; it does not adjust weights according to year-to-year variability or make the models independent.
 

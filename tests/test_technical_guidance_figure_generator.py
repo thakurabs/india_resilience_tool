@@ -310,3 +310,35 @@ def test_grid_first_markers_and_counts_match_five_day_example() -> None:
     counts = {name: sum(value >= 35 for value in values) for name, values in series.items()}
     assert counts == {"City cell": 5, "Valley cell": 0, "District average": 0}
     assert (counts["City cell"] + counts["Valley cell"]) / 2 == 2.5
+
+
+def test_period_reduction_paths_preserve_metric_specific_order() -> None:
+    """Means and SPI maxima retain their documented spatial/temporal order."""
+    root = ET.fromstring(_load_generator().figure_11())
+    expected = {
+        "heat-cold-rain": [("area-mean", "admin"), ("period-mean", "admin")],
+        "drought-aridity": [("period-mean", "cell"), ("area-mean", "admin")],
+        "spi-max": [("period-maximum", "cell"), ("area-mean", "admin")],
+    }
+    nodes = [node for node in root.iter() if "data-lane" in node.attrib]
+    assert len(nodes) == 6
+    for lane, operations in expected.items():
+        steps = sorted((node for node in nodes if node.attrib["data-lane"] == lane), key=lambda node: int(node.attrib["data-step"]))
+        assert [(node.attrib["data-operation"], node.attrib["data-space"]) for node in steps] == operations
+
+
+def test_ensemble_statistics_match_illustrative_values_and_plot_positions() -> None:
+    """Only published summaries are plotted, at positions matching the model dots."""
+    from statistics import mean, median
+
+    root = ET.fromstring(_load_generator().figure_11())
+    points = {float(node.attrib["data-model-value"]): float(node.attrib["cx"]) for node in root.iter() if "data-model-value" in node.attrib}
+    values = sorted(points)
+    ensemble = next(node for node in root.iter() if "data-ensemble" in node.attrib)
+    assert int(ensemble.attrib["data-n"]) == len(values) == 8
+    stats = {node.attrib["data-stat"]: node for node in root.iter() if "data-stat" in node.attrib}
+    assert set(stats) == {"mean", "median"}
+    assert float(stats["mean"].attrib["data-value"]) == pytest.approx(mean(values))
+    assert float(stats["median"].attrib["data-value"]) == pytest.approx(median(values))
+    assert float(stats["mean"].attrib["x1"]) == points[45]
+    assert float(stats["median"].attrib["x1"]) == pytest.approx((points[40] + points[45]) / 2)

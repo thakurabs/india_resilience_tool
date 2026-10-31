@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="640.66" viewBox="0 92.24 1200 640.66" role="img" aria-labelledby="title desc">
-<title id="title">FIG-11. Temporal aggregation and ensemble chain</title>
-<desc id="desc">Annual cell indices, metric-specific spatial and temporal reductions, then ensemble summaries.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="751.88" viewBox="0 53.52 1200 751.88" role="img" aria-labelledby="title desc">
+<title id="title">Figure 7. Period aggregation and model ensemble summaries</title>
+<desc id="desc">Stage 1 calculates annual grid-cell indicators for each model. Stage 2 shows three ordered paths: heat, cold and rainfall use area weighting then period averaging; drought counts and aridity use cell period means then area weighting; SPI maximum spells use cell period maxima then area weighting. In two equal-area cells, spells of 2 and 8 months in year 1 and 8 and 2 in year 2 give an average cell maximum of 8 months, compared with 5 months if averaged first. Stage 3 uses eight illustrative valid model values 20, 30, 35, 40, 45, 50, 60 and 80 hot days/year. Their mean is 45 and their median is 42.5. These are the two ensemble summaries offered by the webapp where supported. The dots illustrate individual model values used in the calculation. Missing model values are excluded.</desc>
 <style>
 text { font-family: Arial, Helvetica, sans-serif; fill: #1f2933; }
 .title { font-size: 26px; font-weight: 700; }
@@ -18,103 +18,109 @@ text { font-family: Arial, Helvetica, sans-serif; fill: #1f2933; }
 <path d="M 1 1 L 11 6 L 1 11 z" fill="#52606d"/>
 </marker>
 </defs>
-<rect x="0" y="92.24" width="1200" height="640.66" fill="white" data-bg="canvas"/>
-<rect x="70" y="165" width="220" height="104" rx="6" fill="#dff0fb" stroke="#2f80b7" stroke-width="1.8" class="flow-box"/>
-<text x="180.0" y="200.5" class="label" text-anchor="middle" data-box="70,165,220,104">Daily model fields</text>
-<text x="180.0" y="223.5" class="small" text-anchor="middle" data-box="70,165,220,104">tasmax, pr, etc.</text>
-<text x="180.0" y="240.5" class="small" text-anchor="middle" data-box="70,165,220,104">one GCM member</text>
-<path class="arrow" d="M 292.0 217.0 L 350.0 217.0"/>
-<rect x="350" y="155" width="230" height="124" rx="6" fill="#d9f2ee" stroke="#2b8a7e" stroke-width="1.8" class="flow-box"/>
-<text x="465.0" y="192.0" class="label" text-anchor="middle" data-box="350,155,230,124">Daily → annual</text>
-<text x="465.0" y="209.0" class="label" text-anchor="middle" data-box="350,155,230,124">index</text>
-<text x="465.0" y="232.0" class="small" text-anchor="middle" data-box="350,155,230,124">hot days, Rx1day,</text>
-<text x="465.0" y="249.0" class="small" text-anchor="middle" data-box="350,155,230,124">SPI spell counts</text>
-<path class="arrow" d="M 582.0 217.0 L 640.0 217.0"/>
-<rect x="640" y="155" width="230" height="124" rx="6" fill="#fff8e6" stroke="#c77700" stroke-width="1.8" class="flow-box"/>
-<text x="755.0" y="183.5" class="label" text-anchor="middle" data-box="640,155,230,124">Period + spatial</text>
-<text x="755.0" y="200.5" class="label" text-anchor="middle" data-box="640,155,230,124">reduction</text>
-<text x="755.0" y="223.5" class="small" text-anchor="middle" data-box="640,155,230,124">Mean or maximum, per</text>
-<text x="755.0" y="240.5" class="small" text-anchor="middle" data-box="640,155,230,124">metric</text>
-<text x="755.0" y="257.5" class="small" text-anchor="middle" data-box="640,155,230,124">Polygon area-weighting</text>
-<path class="arrow" d="M 872.0 217.0 L 930.0 217.0"/>
-<rect x="930" y="155" width="210" height="124" rx="6" fill="#fde2e7" stroke="#b8324f" stroke-width="1.8" class="flow-box"/>
-<text x="1035.0" y="192.0" class="label" text-anchor="middle" data-box="930,155,210,124">Per-model period</text>
-<text x="1035.0" y="209.0" class="label" text-anchor="middle" data-box="930,155,210,124">value</text>
-<text x="1035.0" y="232.0" class="small" text-anchor="middle" data-box="930,155,210,124">one value per model</text>
-<text x="1035.0" y="249.0" class="small" text-anchor="middle" data-box="930,155,210,124">per admin unit</text>
-<line x1="350" y1="132" x2="870" y2="132" stroke="#2b8a7e" stroke-width="1.5"/>
-<line x1="350" y1="132" x2="350" y2="145" stroke="#2b8a7e" stroke-width="1.5"/>
-<line x1="870" y1="132" x2="870" y2="145" stroke="#2b8a7e" stroke-width="1.5"/>
-<text x="610.0" y="122.0" class="small" text-anchor="middle">1. annual indices and metric-specific reductions</text>
-<text x="600.0" y="340.0" class="label" text-anchor="middle">Available model period values form ensemble statistics</text>
-<line x1="132" y1="472" x2="448" y2="472" stroke="#d9e2ec" stroke-width="1.1"/>
-<line x1="132" y1="436" x2="132" y2="508" stroke="#d9e2ec" stroke-width="1.1"/>
-<line x1="448" y1="436" x2="448" y2="508" stroke="#d9e2ec" stroke-width="1.1"/>
-<text x="290.0" y="530.0" class="small" text-anchor="middle">Available model values</text>
-<line x1="150" y1="472" x2="150" y2="495.76" stroke="#8b95a1" stroke-width="0.9"/>
-<circle cx="150" cy="495.8" r="4.2" fill="#8b95a1" fill-opacity="0.78"/>
-<line x1="162" y1="472" x2="162" y2="490.0" stroke="#8b95a1" stroke-width="0.9"/>
-<circle cx="162" cy="490.0" r="4.2" fill="#8b95a1" fill-opacity="0.78"/>
-<line x1="174" y1="472" x2="174" y2="485.68" stroke="#8b95a1" stroke-width="0.9"/>
-<circle cx="174" cy="485.7" r="4.2" fill="#8b95a1" fill-opacity="0.78"/>
-<line x1="186" y1="472" x2="186" y2="482.8" stroke="#8b95a1" stroke-width="0.9"/>
-<circle cx="186" cy="482.8" r="4.2" fill="#8b95a1" fill-opacity="0.78"/>
-<line x1="198" y1="472" x2="198" y2="479.92" stroke="#8b95a1" stroke-width="0.9"/>
-<circle cx="198" cy="479.9" r="4.2" fill="#8b95a1" fill-opacity="0.78"/>
-<line x1="210" y1="472" x2="210" y2="477.76" stroke="#8b95a1" stroke-width="0.9"/>
-<circle cx="210" cy="477.8" r="4.2" fill="#8b95a1" fill-opacity="0.78"/>
-<line x1="222" y1="472" x2="222" y2="476.32" stroke="#8b95a1" stroke-width="0.9"/>
-<circle cx="222" cy="476.3" r="4.2" fill="#8b95a1" fill-opacity="0.78"/>
-<line x1="234" y1="472" x2="234" y2="474.88" stroke="#8b95a1" stroke-width="0.9"/>
-<circle cx="234" cy="474.9" r="4.2" fill="#8b95a1" fill-opacity="0.78"/>
-<line x1="246" y1="472" x2="246" y2="472.72" stroke="#8b95a1" stroke-width="0.9"/>
-<circle cx="246" cy="472.7" r="4.2" fill="#8b95a1" fill-opacity="0.78"/>
-<line x1="258" y1="472" x2="258" y2="471.28" stroke="#8b95a1" stroke-width="0.9"/>
-<circle cx="258" cy="471.3" r="4.2" fill="#8b95a1" fill-opacity="0.78"/>
-<line x1="270" y1="472" x2="270" y2="469.84" stroke="#8b95a1" stroke-width="0.9"/>
-<circle cx="270" cy="469.8" r="4.2" fill="#8b95a1" fill-opacity="0.78"/>
-<line x1="282" y1="472" x2="282" y2="468.4" stroke="#8b95a1" stroke-width="0.9"/>
-<circle cx="282" cy="468.4" r="4.2" fill="#8b95a1" fill-opacity="0.78"/>
-<line x1="294" y1="472" x2="294" y2="466.96" stroke="#8b95a1" stroke-width="0.9"/>
-<circle cx="294" cy="467.0" r="4.2" fill="#8b95a1" fill-opacity="0.78"/>
-<line x1="306" y1="472" x2="306" y2="465.52" stroke="#8b95a1" stroke-width="0.9"/>
-<circle cx="306" cy="465.5" r="4.2" fill="#8b95a1" fill-opacity="0.78"/>
-<line x1="318" y1="472" x2="318" y2="464.08" stroke="#8b95a1" stroke-width="0.9"/>
-<circle cx="318" cy="464.1" r="4.2" fill="#8b95a1" fill-opacity="0.78"/>
-<line x1="330" y1="472" x2="330" y2="463.36" stroke="#8b95a1" stroke-width="0.9"/>
-<circle cx="330" cy="463.4" r="4.2" fill="#8b95a1" fill-opacity="0.78"/>
-<line x1="342" y1="472" x2="342" y2="461.92" stroke="#8b95a1" stroke-width="0.9"/>
-<circle cx="342" cy="461.9" r="4.2" fill="#8b95a1" fill-opacity="0.78"/>
-<line x1="354" y1="472" x2="354" y2="460.48" stroke="#8b95a1" stroke-width="0.9"/>
-<circle cx="354" cy="460.5" r="4.2" fill="#8b95a1" fill-opacity="0.78"/>
-<line x1="366" y1="472" x2="366" y2="459.04" stroke="#8b95a1" stroke-width="0.9"/>
-<circle cx="366" cy="459.0" r="4.2" fill="#8b95a1" fill-opacity="0.78"/>
-<line x1="378" y1="472" x2="378" y2="457.6" stroke="#8b95a1" stroke-width="0.9"/>
-<circle cx="378" cy="457.6" r="4.2" fill="#8b95a1" fill-opacity="0.78"/>
-<line x1="390" y1="472" x2="390" y2="456.16" stroke="#8b95a1" stroke-width="0.9"/>
-<circle cx="390" cy="456.2" r="4.2" fill="#8b95a1" fill-opacity="0.78"/>
-<line x1="402" y1="472" x2="402" y2="454.0" stroke="#8b95a1" stroke-width="0.9"/>
-<circle cx="402" cy="454.0" r="4.2" fill="#8b95a1" fill-opacity="0.78"/>
-<line x1="414" y1="472" x2="414" y2="451.12" stroke="#8b95a1" stroke-width="0.9"/>
-<circle cx="414" cy="451.1" r="4.2" fill="#8b95a1" fill-opacity="0.78"/>
-<line x1="426" y1="472" x2="426" y2="447.52" stroke="#8b95a1" stroke-width="0.9"/>
-<circle cx="426" cy="447.5" r="4.2" fill="#8b95a1" fill-opacity="0.78"/>
-<path class="arrow" d="M 466.0 472.0 L 850.0 472.0"/>
-<line x1="890" y1="472" x2="1055" y2="472" stroke="#b8324f" stroke-width="4.0"/>
-<text x="975.0" y="460.0" class="label" text-anchor="middle">ensemble mean</text>
-<line x1="890" y1="500" x2="1055" y2="500" stroke="#8b95a1" stroke-width="1.4" stroke-dasharray="5 4"/>
-<text x="1070.0" y="504.0" class="tiny" text-anchor="start">std. dev.</text>
-<line x1="890" y1="518" x2="1055" y2="518" stroke="#8b95a1" stroke-width="1.4" stroke-dasharray="5 4"/>
-<text x="1070.0" y="522.0" class="tiny" text-anchor="start">median</text>
-<line x1="890" y1="536" x2="1055" y2="536" stroke="#8b95a1" stroke-width="1.4" stroke-dasharray="5 4"/>
-<text x="1070.0" y="540.0" class="tiny" text-anchor="start">p5 / p95</text>
-<line x1="850" y1="424" x2="1058" y2="424" stroke="#b8324f" stroke-width="1.5"/>
-<line x1="850" y1="424" x2="850" y2="438" stroke="#b8324f" stroke-width="1.5"/>
-<line x1="1058" y1="424" x2="1058" y2="438" stroke="#b8324f" stroke-width="1.5"/>
-<text x="954.0" y="414.0" class="small" text-anchor="middle">2. ensemble-average across models</text>
-<rect x="210" y="620" width="780" height="96" rx="5" fill="#f4f6f8" stroke="#8b95a1" stroke-width="1.8" class="flow-box"/>
-<text x="600.0" y="643.0" class="label" text-anchor="middle" data-box="210,620,780,96">Reduction order</text>
-<text x="600.0" y="666.0" class="small" text-anchor="middle" data-box="210,620,780,96">Heat / cold / rainfall means: annual cell index -&gt; admin -&gt; period mean</text>
-<text x="600.0" y="683.0" class="small" text-anchor="middle" data-box="210,620,780,96">Drought: cell period mean or maximum -&gt; area-weighted admin</text>
-<text x="600.0" y="700.0" class="small" text-anchor="middle" data-box="210,620,780,96">SPI maximum spells: cell maxima first; averaging first changes the answer.</text>
+<rect x="0" y="53.52" width="1200" height="751.88" fill="white" data-bg="canvas"/>
+<text x="600.0" y="85.0" class="label" text-anchor="middle">Calculation order depends on the indicator.</text>
+<text x="55.0" y="135.0" class="label" text-anchor="start">1. Calculate annual indicators at each grid cell</text>
+<text x="735.0" y="135.0" class="label" text-anchor="start" style="font-weight:400">Repeat for each climate model</text>
+<text x="55.0" y="180.0" class="label" text-anchor="start">2. Summarise the analysis period</text>
+<rect x="770" y="165" width="18" height="18" rx="0" fill="#d9f2ee" stroke="#2b8a7e" stroke-width="1.8"/>
+<text x="800.0" y="181.0" class="label" text-anchor="start" style="font-weight:400">Grid cell</text>
+<rect x="935" y="165" width="18" height="18" rx="0" fill="#dff0fb" stroke="#2f80b7" stroke-width="1.8"/>
+<text x="965.0" y="181.0" class="label" text-anchor="start" style="font-weight:400">District/block</text>
+<text x="55.0" y="234.0" class="label" text-anchor="start">Heat, cold and</text>
+<text x="55.0" y="258.0" class="label" text-anchor="start">extreme rainfall</text>
+<rect x="320" y="210" width="355" height="60" rx="5" fill="#dff0fb" stroke="#2f80b7" stroke-width="1.4" class="flow-box" data-lane="heat-cold-rain" data-step="1" data-space="admin" data-operation="area-mean"/>
+<text x="497.5" y="234.0" class="label" text-anchor="middle">Area-weight annual values</text>
+<text x="497.5" y="258.0" class="label" text-anchor="middle" style="font-weight:400">Annual district/block values</text>
+<path class="arrow" d="M 685.0 240.0 L 735.0 240.0"/>
+<rect x="745" y="210" width="395" height="60" rx="5" fill="#dff0fb" stroke="#2f80b7" stroke-width="1.4" class="flow-box" data-lane="heat-cold-rain" data-step="2" data-space="admin" data-operation="period-mean"/>
+<text x="942.5" y="234.0" class="label" text-anchor="middle">Average across years</text>
+<text x="942.5" y="258.0" class="label" text-anchor="middle" style="font-weight:400">District/block period mean</text>
+<text x="55.0" y="314.0" class="label" text-anchor="start">Drought counts</text>
+<text x="55.0" y="338.0" class="label" text-anchor="start">and aridity</text>
+<rect x="320" y="290" width="355" height="60" rx="5" fill="#d9f2ee" stroke="#2b8a7e" stroke-width="1.4" class="flow-box" data-lane="drought-aridity" data-step="1" data-space="cell" data-operation="period-mean"/>
+<text x="497.5" y="314.0" class="label" text-anchor="middle">Average across years</text>
+<text x="497.5" y="338.0" class="label" text-anchor="middle" style="font-weight:400">Period mean at each cell</text>
+<path class="arrow" d="M 685.0 320.0 L 735.0 320.0"/>
+<rect x="745" y="290" width="395" height="60" rx="5" fill="#dff0fb" stroke="#2f80b7" stroke-width="1.4" class="flow-box" data-lane="drought-aridity" data-step="2" data-space="admin" data-operation="area-mean"/>
+<text x="942.5" y="314.0" class="label" text-anchor="middle">Area-weight cell means</text>
+<text x="942.5" y="338.0" class="label" text-anchor="middle" style="font-weight:400">District/block period mean</text>
+<text x="55.0" y="394.0" class="label" text-anchor="start">SPI maximum</text>
+<text x="55.0" y="418.0" class="label" text-anchor="start">drought spell</text>
+<rect x="320" y="370" width="355" height="60" rx="5" fill="#d9f2ee" stroke="#2b8a7e" stroke-width="1.4" class="flow-box" data-lane="spi-max" data-step="1" data-space="cell" data-operation="period-maximum"/>
+<text x="497.5" y="394.0" class="label" text-anchor="middle">Take the maximum across years</text>
+<text x="497.5" y="418.0" class="label" text-anchor="middle" style="font-weight:400">Largest annual spell at each cell</text>
+<path class="arrow" d="M 685.0 400.0 L 735.0 400.0"/>
+<rect x="745" y="370" width="395" height="60" rx="5" fill="#dff0fb" stroke="#2f80b7" stroke-width="1.4" class="flow-box" data-lane="spi-max" data-step="2" data-space="admin" data-operation="area-mean"/>
+<text x="942.5" y="394.0" class="label" text-anchor="middle">Area-weight cell maxima</text>
+<text x="942.5" y="418.0" class="label" text-anchor="middle" style="font-weight:400">District/block period value</text>
+<text x="600.0" y="466.0" class="label" text-anchor="middle" style="font-weight:400">Each path yields one period value per model and district or block.</text>
+<text x="300.0" y="510.0" class="label" text-anchor="middle">SPI example: longest spells (months)</text>
+<rect x="55" y="535" width="100" height="35" rx="0" fill="#f4f6f8" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="105.0" y="559.0" class="label" text-anchor="middle" style="font-weight:400"></text>
+<rect x="155" y="535" width="95" height="35" rx="0" fill="#f4f6f8" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="202.5" y="559.0" class="label" text-anchor="middle" style="font-weight:400">Cell A</text>
+<rect x="250" y="535" width="95" height="35" rx="0" fill="#f4f6f8" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="297.5" y="559.0" class="label" text-anchor="middle" style="font-weight:400">Cell B</text>
+<rect x="345" y="535" width="150" height="35" rx="0" fill="#f4f6f8" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="420.0" y="559.0" class="label" text-anchor="middle" style="font-weight:400">Area mean</text>
+<rect x="55" y="570" width="100" height="35" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="105.0" y="594.0" class="label" text-anchor="middle" style="font-weight:400">Year 1</text>
+<rect x="155" y="570" width="95" height="35" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="202.5" y="594.0" class="label" text-anchor="middle" style="font-weight:400">2</text>
+<rect x="250" y="570" width="95" height="35" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="297.5" y="594.0" class="label" text-anchor="middle" style="font-weight:400">8</text>
+<rect x="345" y="570" width="150" height="35" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="420.0" y="594.0" class="label" text-anchor="middle" style="font-weight:400">5</text>
+<rect x="55" y="605" width="100" height="35" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="105.0" y="629.0" class="label" text-anchor="middle" style="font-weight:400">Year 2</text>
+<rect x="155" y="605" width="95" height="35" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="202.5" y="629.0" class="label" text-anchor="middle" style="font-weight:400">8</text>
+<rect x="250" y="605" width="95" height="35" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="297.5" y="629.0" class="label" text-anchor="middle" style="font-weight:400">2</text>
+<rect x="345" y="605" width="150" height="35" rx="0" fill="white" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="420.0" y="629.0" class="label" text-anchor="middle" style="font-weight:400">5</text>
+<rect x="55" y="640" width="100" height="35" rx="0" fill="#f4f6f8" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="105.0" y="664.0" class="label" text-anchor="middle" style="font-weight:400">Maximum</text>
+<rect x="155" y="640" width="95" height="35" rx="0" fill="#d9f2ee" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="202.5" y="664.0" class="label" text-anchor="middle" style="font-weight:400">8</text>
+<rect x="250" y="640" width="95" height="35" rx="0" fill="#d9f2ee" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="297.5" y="664.0" class="label" text-anchor="middle" style="font-weight:400">8</text>
+<rect x="345" y="640" width="150" height="35" rx="0" fill="#dff0fb" stroke="#d9e2ec" stroke-width="0.8"/>
+<text x="420.0" y="664.0" class="label" text-anchor="middle" style="font-weight:400">5</text>
+<text x="300.0" y="713.0" class="label" text-anchor="middle" style="fill:#2b8a7e">IRT: (8 + 8) ÷ 2 = 8 months</text>
+<text x="300.0" y="751.0" class="label" text-anchor="middle" style="font-weight:400">Average first: max(5, 5) = 5 months</text>
+<text x="300.0" y="784.0" class="label" text-anchor="middle" style="font-weight:400">Two equal-area cells; two illustrative years</text>
+<text x="650.0" y="510.0" class="label" text-anchor="start">3. Combine model period values</text>
+<g data-ensemble="illustrative" data-n="8">
+<line x1="877.5" y1="535" x2="877.5" y2="720" stroke="#d9e2ec" stroke-width="0.8"/>
+<line x1="877.5" y1="720" x2="877.5" y2="727" stroke="#52606d" stroke-width="1"/>
+<text x="877.5" y="750.0" class="label" text-anchor="middle" style="font-weight:400">20</text>
+<line x1="952.5" y1="535" x2="952.5" y2="720" stroke="#d9e2ec" stroke-width="0.8"/>
+<line x1="952.5" y1="720" x2="952.5" y2="727" stroke="#52606d" stroke-width="1"/>
+<text x="952.5" y="750.0" class="label" text-anchor="middle" style="font-weight:400">40</text>
+<line x1="1027.5" y1="535" x2="1027.5" y2="720" stroke="#d9e2ec" stroke-width="0.8"/>
+<line x1="1027.5" y1="720" x2="1027.5" y2="727" stroke="#52606d" stroke-width="1"/>
+<text x="1027.5" y="750.0" class="label" text-anchor="middle" style="font-weight:400">60</text>
+<line x1="1102.5" y1="535" x2="1102.5" y2="720" stroke="#d9e2ec" stroke-width="0.8"/>
+<line x1="1102.5" y1="720" x2="1102.5" y2="727" stroke="#52606d" stroke-width="1"/>
+<text x="1102.5" y="750.0" class="label" text-anchor="middle" style="font-weight:400">80</text>
+<text x="650.0" y="556.0" class="label" text-anchor="start" style="font-weight:400">8 valid models</text>
+<text x="650.0" y="626.0" class="label" text-anchor="start" style="font-weight:400">Mean</text>
+<text x="650.0" y="686.0" class="label" text-anchor="start" style="font-weight:400">Median</text>
+<circle cx="877.5" cy="550" r="4" fill="#52606d" data-model-value="20"/>
+<circle cx="915.0" cy="550" r="4" fill="#52606d" data-model-value="30"/>
+<circle cx="933.75" cy="550" r="4" fill="#52606d" data-model-value="35"/>
+<circle cx="952.5" cy="550" r="4" fill="#52606d" data-model-value="40"/>
+<circle cx="971.25" cy="550" r="4" fill="#52606d" data-model-value="45"/>
+<circle cx="990.0" cy="550" r="4" fill="#52606d" data-model-value="50"/>
+<circle cx="1027.5" cy="550" r="4" fill="#52606d" data-model-value="60"/>
+<circle cx="1102.5" cy="550" r="4" fill="#52606d" data-model-value="80"/>
+<line x1="971.25" x2="971.25" y1="610" y2="630" stroke="#2b8a7e" stroke-width="4" data-stat="mean" data-value="45"/>
+<text x="1150.0" y="626.0" class="label" text-anchor="start" style="font-weight:400">45</text>
+<line x1="961.875" x2="961.875" y1="670" y2="690" stroke="#1f2933" stroke-width="3" data-stat="median" data-value="42.5"/>
+<text x="1150.0" y="686.0" class="label" text-anchor="start" style="font-weight:400">42.5</text>
+<line x1="840" y1="720" x2="1140" y2="720" stroke="#52606d" stroke-width="1.4"/>
+<text x="1000.0" y="784.0" class="label" text-anchor="middle" style="font-weight:400">Illustrative hot days/year</text>
+</g>
 </svg>

@@ -1073,59 +1073,107 @@ def figure_10() -> str:
 
 
 def figure_11() -> str:
-    """Show metric-specific temporal and spatial reductions before model summaries."""
-    body: list[str] = []
-    body.extend(box(70, 165, 220, 104, COLORS["light_blue"], COLORS["source"], "Daily model fields", ["tasmax, pr, etc.", "one GCM member"]))
-    body.append(arrow(292, 217, 350, 217))
-    body.extend(box(350, 155, 230, 124, COLORS["light_teal"], COLORS["process"], "Daily \u2192 annual index", ["hot days, Rx1day,", "SPI spell counts"]))
-    body.append(arrow(582, 217, 640, 217))
-    body.extend(box(640, 155, 230, 124, "#fff8e6", COLORS["hazard"], "Period + spatial reduction", ["Mean or maximum, per metric", "Polygon area-weighting"]))
-    body.append(arrow(872, 217, 930, 217))
-    body.extend(box(930, 155, 210, 124, COLORS["light_rose"], COLORS["output"], "Per-model period value", ["one value per model", "per admin unit"]))
-    body.append(line(350, 132, 870, 132, COLORS["process"], 1.5))
-    body.append(line(350, 132, 350, 145, COLORS["process"], 1.5))
-    body.append(line(870, 132, 870, 145, COLORS["process"], 1.5))
-    body.append(text(610, 122, "1. annual indices and metric-specific reductions", "small", "middle"))
+    """Show reduction order, the SPI maximum example and numerical model spread."""
+    body = [
+        text(600, 85, "Calculation order depends on the indicator.", "label", "middle"),
+        text(55, 135, "1. Calculate annual indicators at each grid cell", "label"),
+        text(735, 135, "Repeat for each climate model", "label", attrs={"style": "font-weight:400"}),
+        text(55, 180, "2. Summarise the analysis period", "label"),
+        rect(770, 165, 18, 18, COLORS["light_teal"], COLORS["process"]),
+        text(800, 181, "Grid cell", "label", attrs={"style": "font-weight:400"}),
+        rect(935, 165, 18, 18, COLORS["light_blue"], COLORS["source"]),
+        text(965, 181, "District/block", "label", attrs={"style": "font-weight:400"}),
+    ]
 
-    fan_x0, fan_y0 = 110, 390
-    body.append(text(600, 340, "Available model period values form ensemble statistics", "label", "middle"))
-    body.append(line(132, fan_y0 + 82, 448, fan_y0 + 82, COLORS["grid"], 1.1))
-    body.append(line(132, fan_y0 + 46, 132, fan_y0 + 118, COLORS["grid"], 1.1))
-    body.append(line(448, fan_y0 + 46, 448, fan_y0 + 118, COLORS["grid"], 1.1))
-    body.append(text(290, fan_y0 + 140, "Available model values", "small", "middle"))
-    member_values = [17, 25, 31, 35, 39, 42, 44, 46, 49, 51, 53, 55, 57, 59, 61, 62, 64, 66, 68, 70, 72, 75, 79, 84]
-    for i in range(24):
-        x = 150 + i * 12
-        y = fan_y0 + 118 - member_values[i] / 100 * 72
-        body.append(line(x, fan_y0 + 82, x, y, COLORS["grey"], 0.9))
-        body.append(f'<circle cx="{x}" cy="{y:.1f}" r="4.2" fill="{COLORS["grey"]}" fill-opacity="0.78"/>')
-    body.append(arrow(466, fan_y0 + 82, 850, fan_y0 + 82))
-    body.append(line(890, fan_y0 + 82, 1055, fan_y0 + 82, COLORS["output"], 4.0))
-    body.append(text(975, fan_y0 + 70, "ensemble mean", "label", "middle"))
-    spread = [("std. dev.", fan_y0 + 110), ("median", fan_y0 + 128), ("p5 / p95", fan_y0 + 146)]
-    for label_value, y in spread:
-        body.append(line(890, y, 1055, y, COLORS["grey"], 1.4, "5 4"))
-        body.append(text(1070, y + 4, label_value, "tiny"))
-    body.append(line(850, fan_y0 + 34, 1058, fan_y0 + 34, COLORS["output"], 1.5))
-    body.append(line(850, fan_y0 + 34, 850, fan_y0 + 48, COLORS["output"], 1.5))
-    body.append(line(1058, fan_y0 + 34, 1058, fan_y0 + 48, COLORS["output"], 1.5))
-    body.append(text(954, fan_y0 + 24, "2. ensemble-average across models", "small", "middle"))
-    body.extend(
-        box(
-            210,
-            620,
-            780,
-            66,
-            "#f4f6f8",
-            COLORS["grey"],
-            "Reduction order",
-            ["Heat / cold / rainfall means: annual cell index -> admin -> period mean",
-             "Drought: cell period mean or maximum -> area-weighted admin",
-             "SPI maximum spells: cell maxima first; averaging first changes the answer."],
-            radius=5,
-        )
+    def reduction(lane: str, step: int, y: int, space: str, operation: str, heading: str, detail: str) -> None:
+        """Draw an operation and identify where its output values reside."""
+        x, width = (320, 355) if step == 1 else (745, 395)
+        fill, stroke = (COLORS["light_teal"], COLORS["process"]) if space == "cell" else (COLORS["light_blue"], COLORS["source"])
+        body.append(f'<rect x="{x}" y="{y}" width="{width}" height="60" rx="5" fill="{fill}" stroke="{stroke}" stroke-width="1.4" class="flow-box" data-lane="{lane}" data-step="{step}" data-space="{space}" data-operation="{operation}"/>')
+        body.append(text(x + width / 2, y + 24, heading, "label", "middle"))
+        body.append(text(x + width / 2, y + 48, detail, "label", "middle", {"style": "font-weight:400"}))
+
+    lanes = [
+        ("heat-cold-rain", 210, ["Heat, cold and", "extreme rainfall"],
+         ("admin", "area-mean", "Area-weight annual values", "Annual district/block values"),
+         ("admin", "period-mean", "Average across years", "District/block period mean")),
+        ("drought-aridity", 290, ["Drought counts", "and aridity"],
+         ("cell", "period-mean", "Average across years", "Period mean at each cell"),
+         ("admin", "area-mean", "Area-weight cell means", "District/block period mean")),
+        ("spi-max", 370, ["SPI maximum", "drought spell"],
+         ("cell", "period-maximum", "Take the maximum across years", "Largest annual spell at each cell"),
+         ("admin", "area-mean", "Area-weight cell maxima", "District/block period value")),
+    ]
+    for lane, y, labels, first, second in lanes:
+        for index, label in enumerate(labels):
+            body.append(text(55, y + 24 + index * 24, label, "label"))
+        reduction(lane, 1, y, *first)
+        body.append(arrow(685, y + 30, 735, y + 30))
+        reduction(lane, 2, y, *second)
+    body.append(text(600, 466, "Each path yields one period value per model and district or block.", "label", "middle", {"style": "font-weight:400"}))
+
+    # The text's crossed two-year SPI example, with exact operation-order results.
+    body.append(text(300, 510, "SPI example: longest spells (months)", "label", "middle"))
+    widths = [100, 95, 95, 150]
+    table = [("", "Cell A", "Cell B", "Area mean"),
+             ("Year 1", "2", "8", "5"), ("Year 2", "8", "2", "5"),
+             ("Maximum", "8", "8", "5")]
+    for row_index, entries in enumerate(table):
+        x, y = 55, 535 + row_index * 35
+        for col_index, (width, label) in enumerate(zip(widths, entries)):
+            fill = "#f4f6f8" if row_index == 0 else "white"
+            if row_index == 3:
+                fill = COLORS["light_teal"] if col_index in [1, 2] else COLORS["light_blue"] if col_index == 3 else "#f4f6f8"
+            body.append(rect(x, y, width, 35, fill, COLORS["grid"], stroke_width=0.8))
+            body.append(text(x + width / 2, y + 24, label, "label", "middle", {"style": "font-weight:400"}))
+            x += width
+    body.extend([
+        text(300, 713, "IRT: (8 + 8) ÷ 2 = 8 months", "label", "middle", {"style": "fill:#2b8a7e"}),
+        text(300, 751, "Average first: max(5, 5) = 5 months", "label", "middle", {"style": "font-weight:400"}),
+        text(300, 784, "Two equal-area cells; two illustrative years", "label", "middle", {"style": "font-weight:400"}),
+        text(650, 510, "3. Combine model period values", "label"),
+    ])
+    member_values = [20, 30, 35, 40, 45, 50, 60, 80]
+
+    def xpos(value: float) -> float:
+        """Position a value on the common 10–90 days/year axis."""
+        return 840 + (value - 10) / 80 * 300
+
+    mean = sum(member_values) / len(member_values)
+    middle = len(member_values) // 2
+    median = (member_values[middle - 1] + member_values[middle]) / 2
+    body.append('<g data-ensemble="illustrative" data-n="8">')
+    for value in [20, 40, 60, 80]:
+        body.append(line(xpos(value), 535, xpos(value), 720, COLORS["grid"], 0.8))
+        body.append(line(xpos(value), 720, xpos(value), 727, COLORS["muted"], 1))
+        body.append(text(xpos(value), 750, str(value), "label", "middle", {"style": "font-weight:400"}))
+    for label, y in [("8 valid models", 556), ("Mean", 626), ("Median", 686)]:
+        body.append(text(650, y, label, "label", attrs={"style": "font-weight:400"}))
+    for value in member_values:
+        body.append(f'<circle cx="{xpos(value)}" cy="550" r="4" fill="#52606d" data-model-value="{value}"/>')
+    body.extend([
+        f'<line x1="{xpos(mean)}" x2="{xpos(mean)}" y1="610" y2="630" stroke="#2b8a7e" stroke-width="4" data-stat="mean" data-value="{mean:g}"/>',
+        text(1150, 626, f"{mean:g}", "label", attrs={"style": "font-weight:400"}),
+        f'<line x1="{xpos(median)}" x2="{xpos(median)}" y1="670" y2="690" stroke="#1f2933" stroke-width="3" data-stat="median" data-value="{median:g}"/>',
+        text(1150, 686, f"{median:g}", "label", attrs={"style": "font-weight:400"}),
+        line(840, 720, 1140, 720, COLORS["muted"], 1.4),
+        text(1000, 784, "Illustrative hot days/year", "label", "middle", {"style": "font-weight:400"}),
+        '</g>',
+    ])
+    return Svg(height=830).wrap(
+        body,
+        "Figure 7. Period aggregation and model ensemble summaries",
+        "Stage 1 calculates annual grid-cell indicators for each model. Stage 2 shows three "
+        "ordered paths: heat, cold and rainfall use area weighting then period averaging; "
+        "drought counts and aridity use cell period means then area weighting; SPI maximum "
+        "spells use cell period maxima then area weighting. In two equal-area cells, spells "
+        "of 2 and 8 months in year 1 and 8 and 2 in year 2 give an average cell maximum of "
+        "8 months, compared with 5 months if averaged first. Stage 3 uses eight illustrative "
+        "valid model values 20, 30, 35, 40, 45, 50, 60 and 80 hot days/year. Their mean is "
+        "45 and their median is 42.5. These are the two ensemble summaries offered by the "
+        "webapp where supported. The dots illustrate individual model values used in the "
+        "calculation. Missing model values are excluded.",
     )
-    return Svg().wrap(body, "FIG-11. Temporal aggregation and ensemble chain", "Annual cell indices, metric-specific spatial and temporal reductions, then ensemble summaries.")
 
 
 def figure_12() -> str:
