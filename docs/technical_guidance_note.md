@@ -795,7 +795,7 @@ Riverine flood metrics use the CEMS-GloFAS RP-100 raster layers (§2.4), indepen
 
 **IRT flood severity index** (`jrc_flood_depth_index_rp100`). At block level this is an ordinal class (1–5: Very Low, Low, Moderate, High, Extreme). Each block's depth and extent are independently binned and combined through the fixed 5×5 matrix below. These bins and the matrix are IRT interpretation rules, not severity classes supplied by JRC; no independent calibration or validation of the cut-points is established in this note.
 
-[FIGURE: fig_15_jrc_rp100_severity_lookup_matrix.svg | The RP-100 flood severity class is read from a fixed depth-by-extent matrix at block level.]
+[FIGURE: fig_15_jrc_rp100_severity_lookup_matrix.svg | IRT’s fixed RP-100 block severity matrix combines upper-tail flood depth with the flooded share of the block’s total area. The outlined example, 0.8 m depth and 8% extent, receives class 4 (High). The interval bounds are explicit. Depth and extent are distinct inputs; the lookup is not symmetric. Covered dry units receive class 1, while missing source coverage remains no data. District severity is a flooded-area-weighted summary of block classes: classes 2 and 4 with flooded areas of 10 and 30 km² give 3.5, a district index rather than a new block class.]
 
 Depth classes (metres): 0–0.2 → 1; >0.2–0.5 → 2; >0.5–1.0 → 3; >1.0–2.5 → 4; >2.5 → 5. Upper bounds are inclusive.
 Extent classes (flooded fraction of polygon): 0–0.01 → 1; >0.01–0.05 → 2; >0.05–0.15 → 3; >0.15–0.25 → 4; >0.25–1 → 5. Upper bounds are inclusive.

@@ -1405,74 +1405,81 @@ def figure_14() -> str:
 
 
 def figure_15() -> str:
-    """Show IRT block severity rules applied to modelled JRC depth and extent."""
-    body: list[str] = []
-    matrix = [
-        [1, 2, 2, 3, 4],
-        [2, 2, 3, 4, 4],
-        [2, 3, 4, 4, 5],
-        [3, 4, 4, 5, 5],
-        [4, 5, 5, 5, 5],
+    """Present the unchanged IRT matrix with readable bounds and aggregation examples."""
+    matrix = [[1, 2, 2, 3, 4], [2, 2, 3, 4, 4], [2, 3, 4, 4, 5],
+              [3, 4, 4, 5, 5], [4, 5, 5, 5, 5]]
+    depth_labels = ["0 ≤ d ≤ 0.2", "0.2 < d ≤ 0.5", "0.5 < d ≤ 1.0", "1.0 < d ≤ 2.5", "d > 2.5"]
+    extent_labels = ["0% ≤ e ≤ 1%", "1% < e ≤ 5%", "5% < e ≤ 15%", "15% < e ≤ 25%", "25% < e ≤ 100%"]
+    colors = {1: "#fff7ec", 2: "#fdd49e", 3: "#fc8d59", 4: "#d7301f", 5: "#7f0000"}
+    names = {1: "Very low", 2: "Low", 3: "Moderate", 4: "High", 5: "Extreme"}
+
+    def luminance(color: str) -> float:
+        """Return WCAG relative luminance for a six-digit sRGB colour."""
+        rgb = [int(color[index:index + 2], 16) / 255 for index in (1, 3, 5)]
+        linear = [value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055)**2.4 for value in rgb]
+        return sum(value * weight for value, weight in zip(linear, [0.2126, 0.7152, 0.0722]))
+
+    body = [
+        text(600, 85, "IRT combines flood depth and extent into block severity classes.", "label", "middle"),
+        text(600, 130, "Fixed RP-100 lookup · class numbers and labels are IRT rules", "label", "middle", {"style": "font-weight:400"}),
+        text(675, 169, "Block flood depth d (m)", "label", "middle"),
+        text(675, 196, "Deeper", "label", "middle", {"style": "font-weight:400"}),
+        arrow(300, 208, 1050, 208),
+        text(55, 420, "Flooded area share e", "label", "middle", {"transform": "rotate(-90 55 420)"}),
+        text(95, 420, "More extensive", "label", "middle", {"style": "font-weight:400", "transform": "rotate(-90 95 420)"}),
+        arrow(118, 265, 118, 575),
     ]
-    depth_labels = ["0-0.2 m", ">0.2-0.5 m", ">0.5-1.0 m", ">1.0-2.5 m", ">2.5 m"]
-    extent_labels = ["0-1%", ">1-5%", ">5-15%", ">15-25%", ">25-100%"]
-    severity_colors = {
-        1: "#dff0fb",
-        2: "#b7e3d8",
-        3: "#fff2cc",
-        4: "#f7c7a6",
-        5: "#e89aa8",
-    }
-    severity_names = {
-        1: "Very low",
-        2: "Low",
-        3: "Moderate",
-        4: "High",
-        5: "Extreme",
-    }
-
-    x0, y0 = 300, 150
-    cell_w, cell_h = 118, 82
-    grid_w, grid_h = cell_w * 5, cell_h * 5
-    body.append(rect(x0 - 160, y0 - 70, grid_w + 300, grid_h + 190, COLORS["panel"], COLORS["grid"], stroke_width=1.2, radius=6))
-    body.append(text(x0 + grid_w / 2, y0 - 42, "Depth class", "label", "middle"))
-    body.append(
-        text(
-            x0 - 118,
-            y0 + grid_h / 2,
-            "Extent class",
-            "label",
-            "middle",
-            attrs={"transform": f"rotate(-90 {x0 - 118} {y0 + grid_h / 2})"},
-        )
-    )
-
+    x0, y0, width, height = 300, 260, 150, 64
     for col, label in enumerate(depth_labels):
-        x = x0 + col * cell_w + cell_w / 2
-        body.append(text(x, y0 - 16, label, "small", "middle"))
+        body.append(text(x0 + (col + 0.5) * width, 242, label, "label", "middle", {"style": "font-weight:400"}))
     for row, label in enumerate(extent_labels):
-        y = y0 + row * cell_h + cell_h / 2
-        body.append(text(x0 - 18, y + 4, label, "small", "end"))
-
+        body.append(text(x0 - 20, y0 + (row + 0.5) * height + 6, label, "label", "end", {"style": "font-weight:400"}))
     for row, values in enumerate(matrix):
         for col, severity in enumerate(values):
-            x = x0 + col * cell_w
-            y = y0 + row * cell_h
-            body.append(rect(x, y, cell_w, cell_h, severity_colors[severity], "white", stroke_width=2.0))
-            body.append(text(x + cell_w / 2, y + 38, str(severity), "label", "middle"))
-            body.append(text(x + cell_w / 2, y + 58, severity_names[severity], "tiny", "middle"))
-
-    body.append(rect(x0, y0, grid_w, grid_h, "none", COLORS["muted"], stroke_width=1.6))
-    body.append(text(x0 + grid_w / 2, y0 + grid_h + 38, "IRT block classes; interval upper bounds are inclusive.", "small", "middle"))
-
-    legend_x, legend_y = 185, 620
-    body.append(text(legend_x, legend_y - 18, "Severity class", "label"))
-    for severity in range(1, 6):
-        x = legend_x + (severity - 1) * 170
-        body.append(rect(x, legend_y, 34, 24, severity_colors[severity], COLORS["grid"], stroke_width=1.0, radius=3))
-        body.append(text(x + 47, legend_y + 17, f"{severity}: {severity_names[severity]}", "small"))
-
-    return Svg().wrap(body, "FIG-15. JRC RP-100 severity lookup matrix", "IRT block severity matrix applied to JRC flood depth and extent; district values are weighted summaries.")
+            x, y = x0 + col * width, y0 + row * height
+            fill = colors[severity]
+            background = luminance(fill)
+            foreground = max([COLORS["ink"], "#ffffff"], key=lambda color: (max(luminance(color), background) + 0.05) / (min(luminance(color), background) + 0.05))
+            body.append(f'<g data-extent-class="{row + 1}" data-depth-class="{col + 1}" data-severity="{severity}">')
+            body.append(rect(x, y, width, height, fill, "white", stroke_width=1.8))
+            body.append(text(x + width / 2, y + 25, str(severity), "label", "middle", {"style": f"fill:{foreground}"}))
+            body.append(text(x + width / 2, y + 50, names[severity], "label", "middle", {"style": f"fill:{foreground};font-weight:400"}))
+            body.append('</g>')
+    body.extend([
+        rect(x0, y0, width * 5, height * 5, "none", COLORS["muted"], stroke_width=1.5),
+        '<rect x="603" y="391" width="144" height="58" fill="none" stroke="#1f2933" stroke-width="4" data-worked-example="block"/>',
+        line(600, 248, 750, 248, COLORS["ink"], 2),
+        text(675, 624, "Example: depth 0.8 m + extent 8% → class 4 (High)", "label", "middle"),
+        '<defs><pattern id="no-data-hatch" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#8b95a1" stroke-width="2"/></pattern></defs>',
+        rect(100, 679, 30, 24, colors[1], COLORS["muted"], stroke_width=1),
+        text(115, 698, "1", "label", "middle"),
+        text(145, 698, "Covered, dry → class 1", "label", attrs={"style": "font-weight:400"}),
+        rect(100, 725, 30, 24, "#f4f6f8", COLORS["muted"], stroke_width=1),
+        rect(100, 725, 30, 24, "url(#no-data-hatch)", "none"),
+        text(145, 744, "No source coverage → no data", "label", attrs={"style": "font-weight:400"}),
+        text(100, 786, "Dry: no positive modelled flood depth", "label", attrs={"style": "font-weight:400"}),
+        text(660, 678, "District example", "label"),
+        text(660, 710, "Flooded area: class 2 = 10 km²; class 4 = 30 km²", "label", attrs={"style": "font-weight:400"}),
+    ])
+    classes, flooded_areas = [2, 4], [10, 30]
+    district = sum(value * area for value, area in zip(classes, flooded_areas)) / sum(flooded_areas)
+    body.extend([
+        '<g data-district-example="flooded-area-weighted" data-classes="2,4" data-areas="10,30" data-result="3.5">',
+        math_label(910, 749, rf"\frac{{2\times10+4\times30}}{{10+30}}={district:g}", f"(2 × 10 + 4 × 30) ÷ (10 + 30) = {district:g}", size=20),
+        '</g>',
+        text(660, 786, "A district index, not a new block class", "label", attrs={"style": "font-weight:400"}),
+    ])
+    return Svg(height=830).wrap(
+        body,
+        "Figure 10. IRT RP-100 flood severity matrix",
+        "The fixed IRT block matrix combines depth and flooded-area share. Bounds explicitly "
+        "include their upper limits. Numbers and class names accompany an ordered orange-red "
+        "colour ramp. The outlined example has depth 0.8 m and extent 8 percent, giving class "
+        "4, High. Depth and extent are distinct inputs; the lookup includes an asymmetric pair. "
+        "Covered dry units receive class 1; missing source coverage stays no data. The district "
+        "example weights block class 2 by 10 flooded square kilometres and class 4 by 30, "
+        "giving a summary index of 3.5 rather than a new block class.",
+    )
 
 
 def figure_18() -> str:

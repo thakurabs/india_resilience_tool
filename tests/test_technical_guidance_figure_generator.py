@@ -407,3 +407,43 @@ def test_spi_figure_preserves_accumulation_and_equal_probability_mapping() -> No
     assert float(selected["spi"].attrib["data-probability"]) == probability
     visible = {"".join(node.itertext()) for node in _visible_text_nodes(root)}
     assert {"SPI < −1", "Next window: June–August"} <= visible
+
+
+def test_flood_matrix_matches_production_rules_with_ordered_accessible_colours() -> None:
+    """Figure edits preserve production classes and provide readable ordered fills."""
+    import ast
+
+    source = ast.parse(Path("tools/geodata/build_jrc_flood_depth_admin_masters.py").read_text(encoding="utf-8"))
+    matrix_assignment = next(node for node in source.body if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name) and node.target.id == "DERIVED_INDEX_MATRIX")
+    expected = ast.literal_eval(matrix_assignment.value)
+    root = ET.fromstring(_load_generator().figure_15())
+    cells = [node for node in root.iter() if "data-severity" in node.attrib]
+    assert len(cells) == 25
+
+    def luminance(color: str) -> float:
+        rgb = [int(color[index:index + 2], 16) / 255 for index in (1, 3, 5)]
+        linear = [value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055)**2.4 for value in rgb]
+        return sum(value * weight for value, weight in zip(linear, [0.2126, 0.7152, 0.0722]))
+
+    fills = {}
+    observed = {}
+    for cell in cells:
+        row, col, severity = (int(cell.attrib[key]) for key in ["data-extent-class", "data-depth-class", "data-severity"])
+        assert severity == expected[row - 1][col - 1]
+        observed[row, col] = severity
+        background = next(node for node in cell if _local_name(node.tag) == "rect").attrib["fill"]
+        fills[severity] = background
+        for text_node in _visible_text_nodes(cell):
+            color = text_node.attrib["style"].split("fill:")[1].split(";")[0]
+            levels = sorted([luminance(background), luminance(color)])
+            assert (levels[1] + 0.05) / (levels[0] + 0.05) >= 4.5
+    ordered_luminance = [luminance(fills[severity]) for severity in range(1, 6)]
+    assert all(first > second for first, second in zip(ordered_luminance, ordered_luminance[1:]))
+    assert observed[3, 3] == 4
+    assert observed[2, 5] == 4 and observed[5, 2] == 5
+    district = next(node for node in root.iter() if "data-district-example" in node.attrib)
+    classes = [int(value) for value in district.attrib["data-classes"].split(",")]
+    areas = [float(value) for value in district.attrib["data-areas"].split(",")]
+    assert sum(value * area for value, area in zip(classes, areas)) / sum(areas) == float(district.attrib["data-result"]) == 3.5
+    visible = {"".join(node.itertext()) for node in _visible_text_nodes(root)}
+    assert {"Covered, dry → class 1", "No source coverage → no data"} <= visible
