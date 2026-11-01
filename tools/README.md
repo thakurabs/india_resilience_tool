@@ -5,6 +5,24 @@ but are intentionally kept out of the runtime package.
 
 Run these from the **repo root** so imports like `paths.py` resolve correctly.
 
+## Coastal HydroMT–SFINCS pilot (CHG-0785)
+
+`python -m tools.coastal.pipeline --help` exposes independent `validate`,
+`prepare`, `run` and `postprocess` stages using a YAML/JSON `--config`.
+Inputs: aligned terrain/bathymetry, Manning n, marine mask, physical domain,
+open-boundary points, full coastal hydrographs, regional AR6 RSL and admin polygons.
+Outputs: HydroMT model files, actual SFINCS execution logs, maximum land-depth
+and threshold-extent COGs, block/district CSVs with direct area-weighted statistics,
+coverage/QC and hash-linked provenance. No dashboard publication.
+
+Companion commands: `python -m tools.coastal.synthetic --help` generates a tiny
+artificial case; `python -m tools.coastal.ar6 --help` normalizes a local regional
+AR6 total-RSL NetCDF; `python -m tools.coastal.fetch_solver --help` downloads and
+verifies the pinned official Linux AMD64 solver into a new directory.
+Use the separate conda environment and ordered commands in
+[the pilot guide](../docs/coastal/README.md). Production template:
+`examples/coastal/paradip.yml`; functional/scientific acceptance are separate.
+
 ## City-tier outdoor WBGT comparison (CHG-0005–0009)
 
 `python -m tools.diagnostics.plot_wbgt_city_comparison --bundle D:/projects/irt_data/processed_optimised`

@@ -1,0 +1,82 @@
+........................................................................ [ 66%]
+....................................                                     [100%]
+=============================== warnings summary ===============================
+tests/test_coastal_pipeline.py: 111 warnings
+  /tmp/irt-coastal-env/lib/python3.11/site-packages/rasterio/transform.py:178: PendingDeprecationWarning: Use `@` matmul instead of `*` mul operator for matrix multiplication
+    return Affine.translation(west, north) * Affine.scale(xsize, -ysize)
+
+tests/test_coastal_pipeline.py: 349 warnings
+  /mnt/d/projects/india_resilience_tool/tools/coastal/pipeline.py:339: PendingDeprecationWarning: Use `@` matmul instead of `*` mul operator for matrix multiplication
+    col, row = ~transform * (point.x, point.y)
+
+tests/test_coastal_pipeline.py: 989 warnings
+  /mnt/d/projects/india_resilience_tool/tools/coastal/pipeline.py:744: PendingDeprecationWarning: Use `@` matmul instead of `*` mul operator for matrix multiplication
+    x, y = transform * (col, row)
+
+tests/test_coastal_pipeline.py::test_ar6_normalization_and_invalid_units
+  <frozen importlib._bootstrap>:241: RuntimeWarning: numpy.ndarray size changed, may indicate binary incompatibility. Expected 16 from C header, got 96 from PyObject
+
+tests/test_coastal_pipeline.py: 48 warnings
+  /tmp/irt-coastal-env/lib/python3.11/site-packages/hydromt_sfincs/regulargrid.py:43: PendingDeprecationWarning: Use `@` matmul instead of `*` mul operator for matrix multiplication
+    Affine.translation(self.x0, self.y0)
+
+tests/test_coastal_pipeline.py::test_real_sfincs_end_to_end[300]
+tests/test_coastal_pipeline.py::test_real_sfincs_end_to_end[300]
+tests/test_coastal_pipeline.py::test_real_sfincs_end_to_end[300]
+tests/test_coastal_pipeline.py::test_real_sfincs_end_to_end[300]
+tests/test_coastal_pipeline.py::test_real_sfincs_end_to_end[900]
+tests/test_coastal_pipeline.py::test_real_sfincs_end_to_end[900]
+tests/test_coastal_pipeline.py::test_real_sfincs_end_to_end[900]
+tests/test_coastal_pipeline.py::test_real_sfincs_end_to_end[900]
+  /tmp/irt-coastal-env/lib/python3.11/site-packages/hydromt_sfincs/regulargrid.py:53: PendingDeprecationWarning: Use `@` matmul instead of `*` mul operator for matrix multiplication
+    x_coords, _ = self.transform * (
+
+tests/test_coastal_pipeline.py::test_real_sfincs_end_to_end[300]
+tests/test_coastal_pipeline.py::test_real_sfincs_end_to_end[300]
+tests/test_coastal_pipeline.py::test_real_sfincs_end_to_end[300]
+tests/test_coastal_pipeline.py::test_real_sfincs_end_to_end[300]
+tests/test_coastal_pipeline.py::test_real_sfincs_end_to_end[900]
+tests/test_coastal_pipeline.py::test_real_sfincs_end_to_end[900]
+tests/test_coastal_pipeline.py::test_real_sfincs_end_to_end[900]
+tests/test_coastal_pipeline.py::test_real_sfincs_end_to_end[900]
+  /tmp/irt-coastal-env/lib/python3.11/site-packages/hydromt_sfincs/regulargrid.py:57: PendingDeprecationWarning: Use `@` matmul instead of `*` mul operator for matrix multiplication
+    _, y_coords = self.transform * (
+
+tests/test_coastal_pipeline.py: 20 warnings
+  /tmp/irt-coastal-env/lib/python3.11/site-packages/hydromt/raster.py:499: PendingDeprecationWarning: Use `@` matmul instead of `*` mul operator for matrix multiplication
+    Affine.translation(*self.origin)
+
+tests/test_coastal_pipeline.py::test_real_sfincs_end_to_end[300]
+tests/test_coastal_pipeline.py::test_real_sfincs_end_to_end[900]
+  /tmp/irt-coastal-env/lib/python3.11/site-packages/hydromt/gis_utils.py:207: DeprecationWarning: The 'unary_union' attribute is deprecated, use the 'union_all()' method instead.
+    geom = geom.unary_union
+
+tests/test_coastal_pipeline.py::test_real_sfincs_end_to_end[300]
+tests/test_coastal_pipeline.py::test_real_sfincs_end_to_end[900]
+  /tmp/irt-coastal-env/lib/python3.11/site-packages/hydromt_sfincs/sfincs.py:1851: FutureWarning: Index.is_integer is deprecated. Use pandas.api.types.is_integer_dtype instead.
+    if not gdf_locs.index.is_integer() and gdf_locs.index.is_unique:
+
+tests/test_coastal_pipeline.py::test_real_sfincs_end_to_end[300]
+tests/test_coastal_pipeline.py::test_real_sfincs_end_to_end[900]
+  /tmp/irt-coastal-env/lib/python3.11/site-packages/hydromt_sfincs/sfincs.py:1862: FutureWarning: Index.is_integer is deprecated. Use pandas.api.types.is_integer_dtype instead.
+    if not df_ts.columns.is_integer() and df_ts.columns.is_unique:
+
+tests/test_coastal_pipeline.py::test_real_sfincs_end_to_end[300]
+tests/test_coastal_pipeline.py::test_real_sfincs_end_to_end[900]
+  /tmp/irt-coastal-env/lib/python3.11/site-packages/hydromt_sfincs/sfincs.py:1865: FutureWarning: DatetimeIndex.is_numeric is deprecated. Use pandas.api.types.is_any_real_numeric_dtype instead
+    if df_ts is not None and df_ts.index.is_numeric():
+
+tests/test_coastal_pipeline.py::test_real_sfincs_end_to_end[300]
+tests/test_coastal_pipeline.py::test_real_sfincs_end_to_end[900]
+  /tmp/irt-coastal-env/lib/python3.11/site-packages/hydromt_sfincs/sfincs.py:3012: FutureWarning: UgridDataArray.from_structured is deprecated and will be removed. Use UgridDataArray.from_structured2d instead.
+    self.quadtree.data = UgridDataArray.from_structured(self.mask)
+
+tests/test_coastal_pipeline.py::test_real_sfincs_end_to_end[300]
+tests/test_coastal_pipeline.py::test_real_sfincs_end_to_end[300]
+tests/test_coastal_pipeline.py::test_real_sfincs_end_to_end[900]
+tests/test_coastal_pipeline.py::test_real_sfincs_end_to_end[900]
+  /tmp/irt-coastal-env/lib/python3.11/site-packages/hydromt/io.py:714: FutureWarning: The 'delim_whitespace' keyword in pd.read_csv is deprecated and will be removed in a future version. Use ``sep='\s+'`` instead
+    df = pd.read_csv(fn, **kwargs).rename(columns={0: x_dim, 1: y_dim})
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+108 passed, 1548 warnings in 11.12s

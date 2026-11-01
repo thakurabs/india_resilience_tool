@@ -48,6 +48,20 @@ The crosswalk layer is currently **read-optimized and explanatory**. It is not y
 
 ### Main entry points
 
+Offline coastal pilot (CHG-0785): `tools/coastal/pipeline.py` exposes `validate`,
+`prepare`, `run`, `postprocess` with `--config`. Uses HydroMT-SFINCS 1.2.1 and
+an explicitly checksum-pinned real SFINCS binary. Physical four-neighbour coastal
+domain; strict shared vertical reference; AR6 target-minus-event-baseline SLR;
+full time-resolved boundary forcing; maximum-land-depth/extent COGs and direct
+pixel-intersection block/district CSV statistics with coverage/QC. `ar6.py`
+normalizes local regional AR6 NetCDF; `synthetic.py` creates a 240-cell test;
+`fetch_solver.py` retrieves the verified official Linux AMD64 solver image.
+Configuration/environment: `examples/coastal/`; instructions, functional evidence
+and historical-pilot validation procedure: `docs/coastal/`;
+tests: `tests/test_coastal_pipeline.py`. Outputs stay under the configured work
+directory; no runtime metric/registry or dashboard publication. Production
+Paradip inputs and scientific validation remain outstanding.
+
 | Command | Purpose |
 |---------|---------|
 | `python -m tools.diagnostics.wbgt_route_b_pilot --build` | Build the offline ACCESS-CM2 grid-first outdoor WBGT working pilot from signed completed outputs; HTML selectors/charts and CSV exports under `docs/diagnostics/wbgt_outdoor_route_b_pilot/working_pilot/`. Default plans only. No climate computation, second-model dependency or production publication (CHG-0654). |

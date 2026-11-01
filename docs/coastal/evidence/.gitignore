@@ -1,0 +1,6 @@
+# Small frozen functional-test artifacts are intentionally reviewable in git.
+!*.log
+!outputs/
+!outputs/*.tif
+!outputs/*.csv
+!outputs/*.json

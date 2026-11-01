@@ -126,6 +126,13 @@ Long-lived deferred work and shelved follow-ups are tracked in `docs/BACKLOG.md`
 
 ## Quick start
 
+The offline HydroMT–SFINCS coastal inundation pilot has a separate pinned
+environment and independently runnable validation, preparation, solver and
+post-processing stages. See [coastal pilot instructions](docs/coastal/README.md)
+for a synthetic real-solver smoke test, the blocked Paradip SSP5-8.5/2050/median/RP100
+template, raster/admin output contracts and the real-pilot validation procedure.
+Functional testing does not establish observational validation (CHG-0785).
+
 ### Prerequisites
 - Python 3.10+
 - Conda
