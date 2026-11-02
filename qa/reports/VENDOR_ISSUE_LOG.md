@@ -11,13 +11,13 @@ This log tracks every issue found while testing the vendor's build on dev.resili
 
 ## Current build: all issues
 
-Of the 15 issues on the current build, 1 is fixed, 2 have been sent (LBL-01, RND-01), 5 are written up but not sent, and the rest are found only.
+Of the 15 issues on the current build, 1 is fixed, 2 have been sent (LBL-01, RND-01), 6 are written up but not sent, and the rest are found only.
 
 | ID | Issue | Severity | Status | Found on |
 | --- | --- | --- | --- | --- |
 | MAP-01 | Map click locks the screen for 2–6 s behind “Loading Data…” | Major | Written up | 2026-10-24 |
 | MAP-02 | Clicking a selected area doesn't deselect it | Major | Written up | 2026-10-24 |
-| MAP-03 | Map re-zooms on every click | Minor | Found | 2026-10-24 |
+| MAP-03 | Map re-zooms on every selection change; target pan/zoom behaviour defined | Major | Written up | 2026-10-24 |
 | MAP-04 | Full selection is visible nowhere; dropdown shows one State's picks | Major | Found | 2026-10-24 |
 | MAP-05 | Each dropdown tick freezes the page for about 0.5 s | Minor | Found | 2026-10-24 |
 | MAP-06 | Escape doesn't close dropdowns | Minor | Found | 2026-10-24 |
@@ -39,7 +39,37 @@ These six issues come from testing district and block selection across States, b
 
 **MAP-02: Clicking a selected area doesn't deselect it.** Clicking a selected district or block again opens its info card. There is no way to remove it from the map.
 
-**MAP-03: Map re-zooms on every click.** Each click re-fits the view, so the user loses the area they were working in.
+**MAP-03: Map re-zooms on every selection change.** Each click re-fits the view, so the user loses the area they were working in.
+*Retest 2026-11-02 (each action started from a fixed view, so every move was caught):* every map click that adds or removes a pick, every tick or untick in the State, District and Block dropdowns, and every tab click re-fits the map at once to the active tab's picks, at the finest level picked (down to zoom 11.4 for a single block). Each re-fit shows the “Loading Data…” overlay for 2–5 s. Closing a dropdown never moves the map. Tabs with no picks fall back inconsistently: Telangana's empty tab fitted Telangana, Andhra Pradesh's fitted both selected States. Switching District → Block also re-fits to the selected States. Clicking a State with nothing selected zooms to it and shows its districts; block outlines appear only inside selected districts.
+*Principle:* actions on the map never move the map, except selecting a State. Navigation in the dropdowns may move it. The pointer is on the map during map actions, so a view change puts a different unit under the next click (the Maharashtra misclick in MAP-02); during dropdown actions it is on the panel.
+*Target behaviour (agreed 2026-11-02):*
+
+| # | Action | Target behaviour |
+| --- | --- | --- |
+| | **On the map** | |
+| 1 | Hover a unit | Show the tooltip. The map doesn't move. |
+| 2 | Click a State, nothing selected | Select it and zoom to the whole State with its districts. |
+| 3 | Click another State while one is already selected | Select it and zoom to the whole new State. *(Proposed; dev currently doesn't move.)* |
+| 4 | Click an unselected district or block | Select it and pin its card. The map doesn't move. |
+| 5 | Click a selected district or block | Pin its card. The map doesn't move. |
+| 6 | Remove Selection on the card, including the last pick | Remove the pick with no overlay. The map doesn't move. |
+| 7 | × on a State chip | Remove the State and its picks with no overlay. The map doesn't move. If it was the last State, return to the India view. |
+| | **State dropdown** | |
+| 8 | Open | The map doesn't move. |
+| 9 | Tick or untick a State while it's open | The map doesn't move. |
+| 10 | Close after a change | Fit once to all selected States. If none are left, return to the India view. |
+| 11 | Close with no change | The map doesn't move. |
+| | **District dropdown and Block dropdown** | |
+| 12 | Open | Fit the whole unit of the tab it opens on. |
+| 13 | Click a State tab | Fit the whole State. |
+| 14 | Click a district tab (Block dropdown) | Fit the whole district. |
+| 15 | Pick or unpick while it's open | The map doesn't move. |
+| 16 | Close after a change | Fit once to all picks across every State. |
+| 17 | Close with no change | The map doesn't move. |
+| | **Mode switch** | |
+| 18 | Switch between District and Block | The map doesn't move. *(Proposed; not yet covered by any write-up.)* |
+
+Rows 6 and 7 were sent in the MAP-02 follow-up. The deliberate asymmetry: unpicking in a dropdown and closing re-fits the view, but removing a pick from the map card does not. Rows 3 and 18 are proposals awaiting confirmation.
 
 **MAP-04: The full selection is visible nowhere.** The closed District/Block button shows only the picks for the State on the active tab. The map zooms to those picks only. The full set appears only in the toast.
 
