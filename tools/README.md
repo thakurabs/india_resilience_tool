@@ -23,6 +23,16 @@ Use the separate conda environment and ordered commands in
 [the pilot guide](../docs/coastal/README.md). Production template:
 `examples/coastal/paradip.yml`; functional/scientific acceptance are separate.
 
+`python -m tools.coastal.paradip_pilot --help` exposes `init` and `preflight`
+for the real-data Paradip extent study (CHG-0792). It stages a pinned source DSM
+crop and full IRT admin polygons, separates reporting ROI from a provisional
+physical envelope, and writes a gated config/provenance. Preflight returns 2
+while scientific/model inputs remain unresolved. `node tools/coastal/capture_reference.cjs
+<study-directory>` captures a rendered public Climate Central map with settings,
+browser version and checksum; it does not extract a proprietary flood raster.
+See [the study guide](../docs/coastal/paradip-map-pilot.md) for ordered commands,
+input gaps and the comparison protocol. No real Paradip simulation has run.
+
 ## City-tier outdoor WBGT comparison (CHG-0005–0009)
 
 `python -m tools.diagnostics.plot_wbgt_city_comparison --bundle D:/projects/irt_data/processed_optimised`

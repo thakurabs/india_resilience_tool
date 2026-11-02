@@ -62,6 +62,16 @@ tests: `tests/test_coastal_pipeline.py`. Outputs stay under the configured work
 directory; no runtime metric/registry or dashboard publication. Production
 Paradip inputs and scientific validation remain outstanding.
 
+CHG-0792 adds `tools/coastal/paradip_pilot.py` (`init`, `preflight`) and
+`capture_reference.cjs` for a bounded real-data Paradip/Climate Central extent
+study. Source DSM is checksum-pinned and cropped separately from model-ready
+terrain; full LGD admin polygons, reporting ROI and a provisional envelope are
+staged with provenance. Readiness requires core validation and a documented
+scientific audit; current status is `BLOCKED_INPUTS`, with no real simulation.
+Guide: `docs/coastal/paradip-map-pilot.md`; tests: `tests/test_paradip_pilot.py`;
+audit template: `examples/coastal/paradip_scientific_audit.json`. The public
+reference image is qualitative, not a georeferenced flood raster.
+
 | Command | Purpose |
 |---------|---------|
 | `python -m tools.diagnostics.wbgt_route_b_pilot --build` | Build the offline ACCESS-CM2 grid-first outdoor WBGT working pilot from signed completed outputs; HTML selectors/charts and CSV exports under `docs/diagnostics/wbgt_outdoor_route_b_pilot/working_pilot/`. Default plans only. No climate computation, second-model dependency or production publication (CHG-0654). |

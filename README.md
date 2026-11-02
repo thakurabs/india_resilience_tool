@@ -132,6 +132,8 @@ post-processing stages. See [coastal pilot instructions](docs/coastal/README.md)
 for a synthetic real-solver smoke test, the blocked Paradip SSP5-8.5/2050/median/RP100
 template, raster/admin output contracts and the real-pilot validation procedure.
 Functional testing does not establish observational validation (CHG-0785).
+The [Paradip map/extent study](docs/coastal/paradip-map-pilot.md) records staged
+real inputs, the Climate Central reference and the remaining run blockers (CHG-0792).
 
 ### Prerequisites
 - Python 3.10+

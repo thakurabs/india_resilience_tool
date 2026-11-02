@@ -5,6 +5,10 @@ real SFINCS solver and exports land inundation COGs and administrative CSVs.
 It does not publish a dashboard metric. Functional acceptance uses artificial
 inputs near Paradip, Odisha; **no real Paradip flood estimate is supplied**.
 
+The subsequent [Paradip map/extent study](paradip-map-pilot.md) stages real terrain,
+admin boundaries and a verified Climate Central reference. It records unresolved
+scientific inputs explicitly; its real SFINCS simulation has not yet run (CHG-0792).
+
 ## Reproduce the functional test (Linux AMD64 / Windows WSL2)
 
 Run commands from the repository root, in this order. Keep this environment
