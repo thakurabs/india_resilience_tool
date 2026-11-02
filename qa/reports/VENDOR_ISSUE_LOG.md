@@ -1,6 +1,6 @@
 # IRT vendor QA — issue log
 
-Last updated: 2026-10-30
+Last updated: 2026-11-02
 
 This log tracks every issue found while testing the vendor's build on dev.resilience.org.in. It covers 15 issues on the current build and 15 from earlier rounds that haven't been re-checked.
 
@@ -11,7 +11,7 @@ This log tracks every issue found while testing the vendor's build on dev.resili
 
 ## Current build: all issues
 
-Of the 15 issues on the current build, 1 is fixed, 7 are written up and none of the rest have been sent yet.
+Of the 15 issues on the current build, 1 is fixed, 2 have been sent (LBL-01, RND-01), 5 are written up but not sent, and the rest are found only.
 
 | ID | Issue | Severity | Status | Found on |
 | --- | --- | --- | --- | --- |
@@ -28,8 +28,8 @@ Of the 15 issues on the current build, 1 is fixed, 7 are written up and none of 
 | LEG-03 | User Defined: silent clamping, equal values, overlapping labels, no Apply | Major | Written up | 2026-10-26 |
 | LEG-04 | Automatic scale ends set by impossible values | Major | Found | 2026-10-26 |
 | LEG-05 | Out-of-range “no colour” looks the same as “no data” | Minor | Found | 2026-10-26 |
-| LBL-01 | Map labels hard to read, wrongly ranked, colliding | Major | Written up | 2026-10-26 |
-| RND-01 | Dimmed area outside the selected State has a straight seam | Minor | Written up | 2026-10-26 |
+| LBL-01 | Map labels hard to read, wrongly ranked, colliding | Major | Sent | 2026-10-26 |
+| RND-01 | Dimmed area outside the selected State has a straight seam | Minor | Sent | 2026-10-26 |
 
 ## Map selection and interaction
 
@@ -70,10 +70,11 @@ These five issues cover the pencil's Legend Settings: Map View Mode (National / 
 These two issues come from screenshots at the India, Telangana district and Warangal block views, taken on 2026-10-26.
 
 **LBL-01: Map labels are hard to read, wrongly ranked and colliding.** State names almost vanish on dark red fills, while district names look like stickers with heavy white outlines. Parent names (“Telangana”, “Warangal”) are smaller than the areas inside them and sit among their names. At the India view, Delhi, Chandigarh, Goa, Puducherry, Sikkim and Lakshadweep labels spill over neighbours. Labels sit off-centre or outside their area (Bhadradri Kothagudem, Kerala) and wrap at odd places (“Jammu &” / “Kashmir”). Labels slide under the legend card (Parvathagiri). Selected areas' labels look like all the others.
-*Resolution (written up):* one label system for all three levels. Text `#1f2933` with a 1.5 px white outline at 85% opacity. Semibold, with selected areas bold at full opacity and others at 75%. Parent names in uppercase grey, one size larger, shown only outside the selected area. Each label placed at its area's pole of inaccessibility (`polylabel`). Wrap width about 10 ems. Larger areas win collisions (`symbol-sort-key`), and small areas get labels on zoom. Map `padding` reserved for the legend, zoom buttons and panel toggle.
+*Resolution (sent; amended 2026-11-02):* one label system for all three levels. Text `#1f2933` with a 1.5 px white outline at 85% opacity, every label at 100% opacity. Unselected areas Regular, selected areas Bold. State names always uppercase with 0.1 em letter-spacing, at every zoom and whether or not anything is selected; district and block names always mixed case. Parent names (State names in the district view, district names in the block view) in the same `#1f2933` and halo, one size larger, shown only outside the selected area. Each label placed at its area's pole of inaccessibility (`polylabel`). Wrap width about 10 ems. Larger areas win collisions (`symbol-sort-key`), and small areas get labels on zoom. Map `padding` reserved for the legend, zoom buttons and panel toggle.
+*Amendment 2026-11-02:* the vendor's local-build video (30 Oct, Hot Days, Rajasthan selected) showed two flaws in the 2026-10-26 spec. The 75% opacity for unselected labels also fades the halo in MapLibre, which turns pink over red fills and leaves the text muddy. The mid-grey parent labels are about as light as the red fills, so only the outline shows (“MADHYA PRADESH”). Both were dropped as above. Uppercase State names at the India view is a new choice (the 2026-10-26 spec had them in mixed case there), and parent district names in the block view changed from uppercase to mixed case. The same video showed implementation faults that were sent with the amendment: State names turned uppercase only after a State was selected; “RAJASTHAN” was drawn among Rajasthan's district names; “Jodhpur Gramin”, “Gangapurcity” and “Shahpura” were drawn almost transparent (possibly a second label layer underneath). Wrapping and collision rules weren't in that build yet (Dadra and Nagar Haveli and Daman and Diu still on three lines; Delhi, Chandigarh and Goa still labelled).
 
 **RND-01: The dimmed area has a straight seam.** In the Telangana view, the dimming over neighbouring States changes brightness along a vertical line that follows no border.
-*Resolution (written up):* draw the dimming as one layer, with the selected State cut out of an all-India polygon. Its only edge is then the State border.
+*Resolution (sent):* draw the dimming as one layer, with the selected State cut out of an all-India polygon. Its only edge is then the State border.
 
 ## Ranking Table
 
