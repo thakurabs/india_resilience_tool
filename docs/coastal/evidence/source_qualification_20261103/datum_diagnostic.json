@@ -1,0 +1,19 @@
+{
+  "longitude": 86.65,
+  "latitude": 20.27,
+  "method": "bilinear interpolation of each native grid at the same coordinate",
+  "dtu21_mss_wgs84_ellipsoidal_m": -62.35655,
+  "egm2008_grid_value_m": -63.03475656127931,
+  "candidate_mss_above_egm2008_m": 0.6782065612793104,
+  "model_datum_resolved": false,
+  "caveats": [
+    "1993-2012 mean surface versus forcing baseline not reconciled",
+    "permanent-tide conventions not reconciled",
+    "diagnostic only; not an MHHW offset; no forcing or bathymetry transformed"
+  ],
+  "sign_check": {
+    "proj_inverse_grid_shift_m": 0.6782065612793104,
+    "passed": true,
+    "interpretation": "implementation/sign agreement, not independent geophysical validation"
+  }
+}

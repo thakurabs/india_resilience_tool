@@ -5,6 +5,10 @@ first. This stage has initialized a **real-data study**, acquired a source terra
 tile and captured the selected public reference. **No real-region SFINCS run or
 completed extent comparison is claimed.** Preflight returns `BLOCKED_INPUTS`.
 
+Follow-on [bounded source qualification](paradip-source-qualification.md), executed
+2026-11-03, acquired separate regional samples and tested the real AR6 adapter.
+It did not change this initial study/configuration or close its scientific audit.
+
 ## Frozen scope and current artifacts
 
 | Item | Staged result |

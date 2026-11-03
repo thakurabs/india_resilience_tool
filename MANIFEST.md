@@ -72,6 +72,14 @@ Guide: `docs/coastal/paradip-map-pilot.md`; tests: `tests/test_paradip_pilot.py`
 audit template: `examples/coastal/paradip_scientific_audit.json`. The public
 reference image is qualitative, not a georeferenced flood raster.
 
+CHG-0794 records bounded real-source qualification in
+`docs/coastal/paradip-source-qualification.md`, with compact findings under
+`docs/coastal/evidence/source_qualification_20261103/`. Native WorldCover,
+GEBCO 2026 elevation/TID, DTU21 and EGM2008 windows and the exact AR6 SSP585
+regional member remain in ignored scratch. The existing AR6 adapter worked
+on Paradip 1161; 26 artifact checks passed. COAST-HG/DeltaDTM file retrieval and
+scientific reference reconciliation remain outstanding; no real simulation.
+
 | Command | Purpose |
 |---------|---------|
 | `python -m tools.diagnostics.wbgt_route_b_pilot --build` | Build the offline ACCESS-CM2 grid-first outdoor WBGT working pilot from signed completed outputs; HTML selectors/charts and CSV exports under `docs/diagnostics/wbgt_outdoor_route_b_pilot/working_pilot/`. Default plans only. No climate computation, second-model dependency or production publication (CHG-0654). |

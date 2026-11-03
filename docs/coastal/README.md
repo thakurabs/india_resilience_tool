@@ -9,6 +9,11 @@ The subsequent [Paradip map/extent study](paradip-map-pilot.md) stages real terr
 admin boundaries and a verified Climate Central reference. It records unresolved
 scientific inputs explicitly; its real SFINCS simulation has not yet run (CHG-0792).
 
+The [bounded source qualification](paradip-source-qualification.md) records actual
+regional WorldCover, GEBCO, reference-surface and AR6 checks (CHG-0794). COAST-HG
+and DeltaDTM file access, reference reconciliation and model preparation remain
+outstanding; the initial study configuration has not been populated from these sources.
+
 ## Reproduce the functional test (Linux AMD64 / Windows WSL2)
 
 Run commands from the repository root, in this order. Keep this environment
