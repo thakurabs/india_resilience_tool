@@ -1,0 +1,18 @@
+{
+  "experiment": "reanalysis",
+  "variable": [
+    "storm_surge_residual"
+  ],
+  "temporal_aggregation": [
+    "hourly"
+  ],
+  "year": [
+    "1999"
+  ],
+  "month": [
+    "10"
+  ],
+  "version": [
+    "v3"
+  ]
+}

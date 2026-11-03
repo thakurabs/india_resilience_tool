@@ -1,0 +1,19 @@
+{
+  "checks": {
+    "event_total_hourly_known_fields": true,
+    "event_total_hourly_valid_combination": true,
+    "event_total_10min_known_fields": true,
+    "event_total_10min_valid_combination": true,
+    "event_surge_hourly_known_fields": true,
+    "event_surge_hourly_valid_combination": true,
+    "event_mean_known_fields": true,
+    "event_mean_valid_combination": true,
+    "no_geographic_subset_exposed": true,
+    "reanalysis_mean_sea_level_rejected": true,
+    "reanalysis_tidal_elevation_rejected": true,
+    "all_cost_estimates_accepted": true
+  },
+  "passed": 12,
+  "total": 12,
+  "network_retrieval_tested": false
+}

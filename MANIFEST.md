@@ -94,6 +94,13 @@ queries and alternative hydrograph access/reference routes. Peaks are not event
 hydrographs; CDS requires free account/licence acceptance. Gauge incompleteness
 does not make COAST-HG or a complete observed baseline mandatory. No model run.
 
+CHG-0797: `docs/coastal/paradip-cds-retrieval.md` and
+`docs/coastal/evidence/cds_preparation_20261103/` preserve live CDS schemas,
+constraints, candidate October-1999 request JSON, anonymous resource estimates,
+12 request checks and an isolated HTTP-client dependency lock. Reanalysis v3
+supports total/surge; tide/annual means use separate v1 selections. No regional
+request filter or archive byte size verified; no authenticated retrieval yet.
+
 | Command | Purpose |
 |---------|---------|
 | `python -m tools.diagnostics.wbgt_route_b_pilot --build` | Build the offline ACCESS-CM2 grid-first outdoor WBGT working pilot from signed completed outputs; HTML selectors/charts and CSV exports under `docs/diagnostics/wbgt_outdoor_route_b_pilot/working_pilot/`. Default plans only. No climate computation, second-model dependency or production publication (CHG-0654). |

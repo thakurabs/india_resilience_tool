@@ -18,6 +18,8 @@ The [terrain/reference continuation](paradip-input-reconciliation.md) retrieves
 GEDTM30 terrain (CHG-0795). The [hydrograph alternatives assessment](paradip-hydrograph-alternatives.md)
 tests independent access routes and downloads GTSM RP100 candidates (CHG-0796).
 4TU is optional; full time-resolved forcing and reference adoption remain outstanding.
+The [CDS retrieval preparation](paradip-cds-retrieval.md) provides validated
+historical-event requests and account/client instructions (CHG-0797).
 
 ## Reproduce the functional test (Linux AMD64 / Windows WSL2)
 

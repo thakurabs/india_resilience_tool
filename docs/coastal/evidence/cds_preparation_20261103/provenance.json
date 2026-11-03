@@ -1,0 +1,71 @@
+{
+  "change_id": "CHG-0797",
+  "snapshot": "772351a",
+  "checked_utc": "2026-11-03",
+  "process_url": "https://cds.climate.copernicus.eu/api/retrieve/v1/processes/sis-water-level-change-timeseries-cmip6",
+  "constraints_url": "https://cds.climate.copernicus.eu/api/catalogue/v1/collections/sis-water-level-change-timeseries-cmip6/constraints.json",
+  "api_schema_url": "https://cds.climate.copernicus.eu/api/retrieve/v1/openapi.json",
+  "costing_is_job_submission": false,
+  "cost_units": "provider_resource_units_not_bytes_or_money",
+  "event_window": "1999-10",
+  "event_source": "https://rsmcnewdelhi.imd.gov.in/images/pdf/faq.pdf",
+  "event_is_rp100": false,
+  "credentials_configured_at_check": false,
+  "licence_acceptance_verified": false,
+  "retrieval_job_submitted": false,
+  "hydrograph_downloaded": false,
+  "archive_bytes_known": false,
+  "regional_subsetting_exposed": false,
+  "planned_first_download_cap_bytes": 268435456,
+  "client_environment": "/tmp/irt-cds-client",
+  "files": {
+    "candidate_requests.json": {
+      "bytes": 1029,
+      "sha256": "06a6e414d62ac05f551ebc12691d941327b2c9993aa51ed245bc63573b177469"
+    },
+    "client-requirements.txt": {
+      "bytes": 254,
+      "sha256": "2c88773da550c539b102c67fdb54083fd3042de58eb765bfeadce69ead562d4b"
+    },
+    "collection.json": {
+      "bytes": 4960,
+      "sha256": "4830ef7f5b3a6d776728ca8171f0a22d6a2512075085f4679450ca17595a456c"
+    },
+    "constraints.json": {
+      "bytes": 7488,
+      "sha256": "9c4cd234f969f09f1888fa4379432a826eba9a26aac22ad74b2e0bf6ce938928"
+    },
+    "costing_results.json": {
+      "bytes": 2195,
+      "sha256": "1dd01cb4a8824ba678ea50f5038ec3d0e1d854e34562755adf02b0ad61f543bc"
+    },
+    "event_mean.request.json": {
+      "bytes": 178,
+      "sha256": "d67bf9293e97c34a558dc0f4483f579c9b3faca23c8c677cdc87bf9de9abeef5"
+    },
+    "event_surge_hourly.request.json": {
+      "bytes": 211,
+      "sha256": "8636283dbd8e6c6bbce3833a2e78cacdd8ca6adccb7f30d27ac912b73a27f42b"
+    },
+    "event_total_10min.request.json": {
+      "bytes": 208,
+      "sha256": "0f861aba6282b3dad60475175406b350ceb0cfa69c76ea292b7c7647ea5f361c"
+    },
+    "event_total_hourly.request.json": {
+      "bytes": 208,
+      "sha256": "1796799516eeb0f267c4dde9ededa4bb4807c895bf54b0a016abe1962befdc8c"
+    },
+    "form.json": {
+      "bytes": 9735,
+      "sha256": "05ce1bf338ac2c37fa56a83b089841c84668b27392c889561c9adfbaf79ff6a1"
+    },
+    "process.json": {
+      "bytes": 4449,
+      "sha256": "fa1300d25a8b10014abaee996eeb1a645621fe1a52a4ae6d0fee7de37bd0b4eb"
+    },
+    "request_checks.json": {
+      "bytes": 631,
+      "sha256": "0ebe7625332f54f990972446e8123bb4e2621f0c6c46ff0b45d75c3a57d27bd2"
+    }
+  }
+}

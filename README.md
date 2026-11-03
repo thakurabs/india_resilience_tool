@@ -141,6 +141,9 @@ adds a retrieved open terrain alternative and channel/baseline diagnostics; hydr
 The [hydrograph alternatives assessment](docs/coastal/paradip-hydrograph-alternatives.md)
 records an actual GTSM return-level download, tests alternative time-series routes,
 and explains why incomplete gauge means do not block all reference-reconciliation work (CHG-0796).
+The [CDS retrieval preparation](docs/coastal/paradip-cds-retrieval.md) records
+validated October-1999 request combinations, isolated client setup and transfer limits;
+authenticated retrieval awaits local CDS configuration (CHG-0797).
 
 ### Prerequisites
 - Python 3.10+

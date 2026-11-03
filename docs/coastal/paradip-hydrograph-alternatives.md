@@ -6,6 +6,11 @@ design event or claim a real Paradip simulation. Compact retrieval evidence is
 under [hydrograph_alternatives_20261103](evidence/hydrograph_alternatives_20261103/).
 Native files remain in ignored `scratch/coastal/hydrograph_alternatives_20261103/`.
 
+**Follow-up:** [CHG-0797 CDS preparation](paradip-cds-retrieval.md) verifies live
+request combinations. The full catalogue exposes four variables, but reanalysis
+v3 allows only total water level and surge; tide and annual means require separate
+v1 selections. No authenticated time-series retrieval has yet completed.
+
 ## Why COAST-HG was considered, and why it is optional
 
 COAST-HG conveniently packages an RP100 level with time-resolved tide/surge
