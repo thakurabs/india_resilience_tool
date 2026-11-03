@@ -43,6 +43,14 @@ Climate Central comparison. `normalize-coast-rp` converts the exact author
 tables behind hash/type guards. Unresolved datum and estimated channel beds
 remain flagged. See [ordered execution instructions](../docs/coastal/paradip-experiment.md).
 
+`python -m tools.coastal.grid_diagnostics --help` exposes `build`, `run`, `report`
+with `--spec examples/coastal/paradip_grid_diagnostic.yml` (CHG-0800). It reads
+verified completed coarse/fine cases, writes a new immutable control by exactly
+subdividing the coarse terrain/marine/roughness pixels, executes real SFINCS,
+then writes shared-land accounting, input-change diagnostics and comparison maps.
+No downloads or dependency changes. See
+[the controlled grid assessment](../docs/coastal/paradip-grid-diagnostics.md).
+
 ## City-tier outdoor WBGT comparison (CHG-0005–0009)
 
 `python -m tools.diagnostics.plot_wbgt_city_comparison --bundle D:/projects/irt_data/processed_optimised`

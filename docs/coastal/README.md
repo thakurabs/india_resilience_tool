@@ -26,6 +26,9 @@ yet approved RP100, terrain-referenced model boundaries.
 The [real-data sensitivity pilot](paradip-experiment.md) subsequently constructs
 and runs ten cases (CHG-0799). The finest tested output is packaged with explicit
 unresolved-reference and failed-grid-refinement labels; it is not a validated hazard layer.
+The subsequent [controlled grid assessment](paradip-grid-diagnostics.md)
+holds coarse input surfaces fixed during refinement and accounts separately
+for support changes and flood changes on shared land (CHG-0800).
 
 ## Reproduce the functional test (Linux AMD64 / Windows WSL2)
 

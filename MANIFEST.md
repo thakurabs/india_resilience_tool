@@ -124,6 +124,19 @@ Guide and retained evidence: `docs/coastal/paradip-experiment.md` and
 `docs/coastal/evidence/paradip_experiment_20261103/` (including a candidate COG/CSV
 package, comparison HTML/images, source/solver receipts and per-case logs).
 
+CHG-0800: `tools/coastal/grid_diagnostics.py` (`build`, `run`, `report`) and
+`examples/coastal/paradip_grid_diagnostic.yml` add a frozen-input nested-grid
+control and conservative shared/lost/gained-land flood-area accounting.
+Original CHG-0799 cases remain immutable; the control uses the same pinned
+solver and exports its own COGs/tables. Tests:
+`tests/test_coastal_grid_diagnostics.py`; guide/evidence:
+`docs/coastal/paradip-grid-diagnostics.md` and
+`docs/coastal/evidence/grid_attribution_20261103/`. This is attribution, not
+proof of grid convergence, resolved references or observational validation.
+Measured controlled area change is +2.97% (13.48 → 13.88 km²); the native-input
+100 m result remains 7.27 km². Seven invariants, 15 output checks and 156 coastal
+tests passed. Narrow `.gitignore` exceptions retain both small selected COG packages.
+
 | Command | Purpose |
 |---------|---------|
 | `python -m tools.diagnostics.wbgt_route_b_pilot --build` | Build the offline ACCESS-CM2 grid-first outdoor WBGT working pilot from signed completed outputs; HTML selectors/charts and CSV exports under `docs/diagnostics/wbgt_outdoor_route_b_pilot/working_pilot/`. Default plans only. No climate computation, second-model dependency or production publication (CHG-0654). |

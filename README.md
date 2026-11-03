@@ -152,6 +152,9 @@ runs and exports ten actual Paradip cases, with COGs, administrative tables and
 a qualitative Climate Central comparison (CHG-0799). The finest tested output
 remains exploratory: the grid-refinement check failed and datum/channel assumptions
 remain flagged. Functional execution does not establish scientific readiness.
+The [controlled grid assessment](docs/coastal/paradip-grid-diagnostics.md)
+separates changes in land support from flooding on shared land, and tests a
+100 m solver grid with the original 200 m input surfaces held fixed (CHG-0800).
 
 ### Prerequisites
 - Python 3.10+
