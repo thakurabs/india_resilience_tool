@@ -1,0 +1,32 @@
+{
+  "source_mask_counts": {
+    "0": 8928,
+    "1": 338661,
+    "2": 359116
+  },
+  "missing_terrain_pixels": 243257,
+  "finite_water_surface_pixels": 115859,
+  "source_land_pixels": 347589,
+  "source_water_union_rule": "GEDTM mask 2 OR WorldCover permanent-water fraction >0.5; diagnostic only",
+  "source_support_rule": "nearest native GEBCO TID nonzero AND elevation <0 m at nominal source sea level",
+  "connectivity_rule": "four-neighbour water components seeded at envelope perimeter where negative nonland GEBCO exists",
+  "class_legend": {
+    "0": "land terrain support",
+    "1": "coast-connected water with nominal negative GEBCO support",
+    "2": "coast-connected water needing an explicit channel/bed method",
+    "3": "disconnected water: separate reporting/hydraulic policy required",
+    "4": "unexplained missing land terrain"
+  },
+  "class_counts": {
+    "0": 335900,
+    "1": 298938,
+    "2": 47826,
+    "3": 24041,
+    "4": 0
+  },
+  "output": "channel_support_screening.tif",
+  "sha256": "0161786a80db6c015258546270da30cc520c5cff5db72efb995e901ca4d8f864",
+  "channel_bed_elevations_created": false,
+  "approved_marine_mask": false,
+  "model_ready": false
+}

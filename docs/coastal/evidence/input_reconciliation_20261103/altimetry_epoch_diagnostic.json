@@ -1,0 +1,16 @@
+{
+  "point": {
+    "latitude": 20.125,
+    "longitude": 86.625
+  },
+  "source": "NOAA AOML mirror, DUACS DT2021 v3",
+  "requests": [
+    {
+      "year": 1993,
+      "url": "https://erddap.aoml.noaa.gov/hdb/erddap/griddap/SEA_SURFACE_HEIGHT_1993_v3.csv?sla[(1993-01-01T00:00:00Z):1:(1993-12-31T00:00:00Z)][(20.125):1:(20.125)][(86.625):1:(86.625)]",
+      "checked_utc": "2026-11-03T05:37:51.817229+00:00",
+      "error": "HTTPSConnectionPool(host='erddap.aoml.noaa.gov', port=443): Read timed out. (read timeout=25)"
+    }
+  ],
+  "epoch_bridge_adopted": false
+}

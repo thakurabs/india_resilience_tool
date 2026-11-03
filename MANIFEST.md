@@ -80,6 +80,13 @@ regional member remain in ignored scratch. The existing AR6 adapter worked
 on Paradip 1161; 26 artifact checks passed. COAST-HG/DeltaDTM file retrieval and
 scientific reference reconciliation remain outstanding; no real simulation.
 
+CHG-0795: `docs/coastal/paradip-input-reconciliation.md` and
+`docs/coastal/evidence/input_reconciliation_20261103/` record a retrieved GEDTM30
+v1.2 terrain/mask alternative, 15 artifact checks, channel-support screening,
+PSMSL baseline coverage and pinned COAST-HG download identifiers. Hydrograph
+retrieval, reference reconciliation and numeric channel-bed treatment remain
+unfinished. Existing model code/configuration and the earlier evidence are unchanged.
+
 | Command | Purpose |
 |---------|---------|
 | `python -m tools.diagnostics.wbgt_route_b_pilot --build` | Build the offline ACCESS-CM2 grid-first outdoor WBGT working pilot from signed completed outputs; HTML selectors/charts and CSV exports under `docs/diagnostics/wbgt_outdoor_route_b_pilot/working_pilot/`. Default plans only. No climate computation, second-model dependency or production publication (CHG-0654). |

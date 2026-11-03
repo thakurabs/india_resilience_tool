@@ -136,6 +136,8 @@ The [Paradip map/extent study](docs/coastal/paradip-map-pilot.md) records staged
 real inputs, the Climate Central reference and the remaining run blockers (CHG-0792).
 The [bounded Paradip source qualification](docs/coastal/paradip-source-qualification.md)
 records real regional extracts, AR6 adapter checks and remaining provider/reference gaps (CHG-0794).
+The [input-reconciliation continuation](docs/coastal/paradip-input-reconciliation.md)
+adds a retrieved open terrain alternative and channel/baseline diagnostics; hydrograph access remains unresolved (CHG-0795).
 
 ### Prerequisites
 - Python 3.10+
