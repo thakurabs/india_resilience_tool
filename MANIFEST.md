@@ -108,6 +108,22 @@ regional diagnostic CSVs and a figure. Provider multipart checksum semantics
 were verified. Nearest-point five-day window is complete; RP100 event fidelity,
 absolute datum adoption, channel treatment and a real SFINCS run remain outstanding.
 
+CHG-0799 adds `tools/coastal/real_pilot.py` (`normalize-coast-rp`, `check`, `build`,
+`run`, `report`), `examples/coastal/paradip_experiment.yml` and
+`tests/test_coastal_real_pilot.py`. It consumes hash-pinned acquired native
+terrain/water, GEBCO, DTU21/geoid, CDS tide/surge/annual fields, an independently
+retrieved author COAST-RP table and AR6; builds explicit sensitivity cases and
+executes the existing stage APIs. Core `pipeline.py` adds coast-connected initial
+states, explicitly gated unresolved-reference experiments, propagated quality
+labels, bounded depth roundoff diagnostics and all-step wet duration to identify
+censored shallow maxima. `depth_validity.tif` distinguishes those NoData cells
+from true dry zeros. Ten real runs, 134 tests and 161 output checks passed;
+100/200 m wet-area sensitivity is 46%, so the finest-tested export is marked
+`GRID_NOT_CONVERGED`. No scientific/observational validation or dashboard publication.
+Guide and retained evidence: `docs/coastal/paradip-experiment.md` and
+`docs/coastal/evidence/paradip_experiment_20261103/` (including a candidate COG/CSV
+package, comparison HTML/images, source/solver receipts and per-case logs).
+
 | Command | Purpose |
 |---------|---------|
 | `python -m tools.diagnostics.wbgt_route_b_pilot --build` | Build the offline ACCESS-CM2 grid-first outdoor WBGT working pilot from signed completed outputs; HTML selectors/charts and CSV exports under `docs/diagnostics/wbgt_outdoor_route_b_pilot/working_pilot/`. Default plans only. No climate computation, second-model dependency or production publication (CHG-0654). |

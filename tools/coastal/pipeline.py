@@ -150,6 +150,88 @@ def connected_domain(candidate: np.ndarray, seeds: np.ndarray) -> np.ndarray:
     return result
 
 
+def quality_flags(c: dict) -> list[str]:
+    """Return mandatory run labels plus explicit source/experiment limitations."""
+    flags = [
+        "SYNTHETIC_NOT_SCIENTIFICALLY_VALIDATED"
+        if c["synthetic"]
+        else "PILOT_NOT_OBSERVATIONALLY_VALIDATED"
+    ]
+    extra = c.get("quality_flags", [])
+    if not isinstance(extra, list) or any(
+        not _has_text(flag) or ";" in flag for flag in extra
+    ):
+        raise ValueError(
+            "quality_flags must be a list of nonempty semicolon-free strings"
+        )
+    flags.extend(extra)
+    if c.get("references", {}).get("status") == "unresolved_sensitivity":
+        flags.append("UNRESOLVED_VERTICAL_REFERENCE_SENSITIVITY_ONLY")
+    return list(dict.fromkeys(flags))
+
+
+def coast_connected_initial_level(
+    terrain: np.ndarray, active: np.ndarray, seeds: np.ndarray, level: float
+) -> np.ndarray:
+    """Initialize submerged cells reachable below the coastal starting level.
+
+    Other active cells start dry at their bed; disconnected low depressions are
+    not pre-flooded. Inactive cells retain NoData. All inputs share one grid.
+    """
+    if terrain.shape != active.shape or terrain.shape != seeds.shape:
+        raise ValueError("Initial-condition arrays must share a grid")
+    if not np.isfinite(level) or not np.isfinite(terrain[active]).all():
+        raise ValueError("Initial condition needs finite active beds and water level")
+    wet = connected_domain(active & (terrain < level), seeds)
+    return np.where(active, np.where(wet, level, terrain), NODATA).astype("float32")
+
+
+def check_solver_depths(depths: np.ndarray, tolerance_m: float = 0) -> dict:
+    """Reject invalid depths; quantify explicitly permitted submillimetre noise.
+
+    The tolerance is capped at 1 mm and does not modify native output. Exported
+    maximum inundation depths remain clipped at zero independently.
+    """
+    tolerance = _finite(tolerance_m, "solver depth tolerance", 0)
+    if tolerance > 0.001:
+        raise ValueError("Solver numerical depth tolerance cannot exceed 0.001 m")
+    if not depths.size or not np.isfinite(depths).all() or (depths < -tolerance).any():
+        raise ValueError("Invalid time-series depths on active land")
+    return {
+        "tolerance_m": tolerance,
+        "negative_samples": int((depths < 0).sum()),
+        "minimum_raw_depth_m": float(depths.min()),
+    }
+
+
+def classify_solver_maxima(
+    zmax: np.ndarray,
+    hmax: np.ndarray,
+    h: np.ndarray,
+    wet_seconds: np.ndarray,
+    land: np.ndarray,
+    zfill: float,
+    hfill: float,
+    recording_threshold_m: float,
+    tolerance_m: float,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Distinguish never-wet land from source-censored shallow maxima.
+
+    SFINCS 2.3 writes maxima only above huthresh. Wet duration accumulated at
+    every solver step with zero threshold proves dryness; hourly snapshots do
+    not. Shallow wet cells lacking an exact maximum remain explicitly invalid.
+    """
+    if not np.isfinite(wet_seconds[:, land]).all() or (wet_seconds[:, land] < 0).any():
+        raise ValueError("Invalid all-step wet duration on active land")
+    missing = (zmax == zfill).all(axis=0) & (hmax == hfill).all(axis=0) & land
+    ever_wet = (wet_seconds > 0).any(axis=0) | (h > 0).any(axis=0)
+    dry = missing & ~ever_wet & (np.abs(h) <= tolerance_m).all(axis=0)
+    censored = missing & ever_wet
+    if (h[:, censored] > recording_threshold_m + tolerance_m).any():
+        raise ValueError("Missing maxima exceed documented shallow-output censoring")
+    return dry, censored
+
+
 def validate(c: dict) -> dict:
     """Check source contracts and return aligned inputs without writing any files.
 
@@ -192,6 +274,13 @@ def validate(c: dict) -> dict:
     _finite(c["depth_threshold_m"], "depth threshold", 0.000001)
     _finite(c["connectivity_ceiling_m"], "connectivity ceiling")
     _finite(c["initial_water_level_m"], "initial water level")
+    tolerance = _finite(
+        c.get("solver_depth_tolerance_m", 0), "solver depth tolerance", 0
+    )
+    if tolerance > 0.001:
+        raise ValueError("Solver numerical depth tolerance cannot exceed 0.001 m")
+    if not isinstance(c.get("allow_shallow_censored_nodata", False), bool):
+        raise ValueError("allow_shallow_censored_nodata must be a boolean")
     if not _has_text(c.get("connectivity_rationale")):
         raise ValueError("Document the physical domain and connectivity rationale")
     if not 0 < _finite(c["minimum_coverage"], "minimum coverage") <= 1:
@@ -201,6 +290,27 @@ def validate(c: dict) -> dict:
     if c["inputs"]["roughness"]["units"] != "s m-1/3":
         raise ValueError("Roughness must be Manning n in s m-1/3")
     refs = c["references"]
+    status = refs.get("status", "declared_resolved")
+    if status not in ("declared_resolved", "unresolved_sensitivity"):
+        raise ValueError("Unknown reference status")
+    unresolved = refs.get("unresolved_transformations", [])
+    if not isinstance(unresolved, list) or any(not _has_text(v) for v in unresolved):
+        raise ValueError("unresolved_transformations must be a list of descriptions")
+    if status == "unresolved_sensitivity":
+        if (
+            c.get("experiment_purpose") != "reference_sensitivity"
+            or not unresolved
+            or not _has_text(refs.get("sensitivity_rationale"))
+        ):
+            raise ValueError(
+                "Unresolved references require an explicit reference_sensitivity experiment and rationale"
+            )
+        _finite(refs.get("sensitivity_offset_m"), "reference sensitivity offset")
+    elif unresolved:
+        raise ValueError("Unresolved transformations cannot be declared resolved")
+    quality_flags(c)
+    if c.get("initial_condition_mode", "uniform") not in ("uniform", "coast_connected"):
+        raise ValueError("Unknown initial_condition_mode")
     for key in ("terrain_datum", "water_level_datum", "initial_datum", "model_datum"):
         value = refs.get(key)
         if not _has_text(value) or value.strip().lower() in (
@@ -569,12 +679,24 @@ def prepare(c: dict) -> Path:
         trstout=0,
         advection=1,
         storevel=0,
+        storetwet=1,
+        twet_threshold=0.0,
         zsini=c["initial_water_level_m"] + v["slr_increment_m"],
         mskfile="sfincs.msk",
         indexfile="sfincs.ind",
         depfile="sfincs.dep",
         manningfile="sfincs.man",
     )
+    if c.get("initial_condition_mode", "uniform") == "coast_connected":
+        initial = coast_connected_initial_level(
+            v["arrays"]["terrain"],
+            v["active"],
+            v["seeds"],
+            c["initial_water_level_m"] + v["slr_increment_m"],
+        )
+        state = template.copy(data=np.flipud(initial))
+        state.raster.set_nodata(NODATA)
+        model.set_states(state, "zsini")
     locations = v["boundary"].copy()
     locations.index = pd.Index(range(1, len(locations) + 1), name="index")
     ts = v["hydrograph"].loc[:, locations.boundary_id.tolist()].copy()
@@ -597,9 +719,9 @@ def prepare(c: dict) -> Path:
         "slr_increment_m": v["slr_increment_m"],
         "active_cells": int(v["active"].sum()),
         "land_cells": int((v["active"] & (v["arrays"]["marine"] == 0)).sum()),
-        "quality_flags": ["SYNTHETIC_NOT_SCIENTIFICALLY_VALIDATED"]
-        if c["synthetic"]
-        else ["PILOT_NOT_OBSERVATIONALLY_VALIDATED"],
+        "quality_flags": quality_flags(c),
+        "reference_status": c["references"].get("status", "declared_resolved"),
+        "initial_condition_mode": c.get("initial_condition_mode", "uniform"),
         "steps": [
             "validate references and full event",
             "subtract AR6 event baseline from target",
@@ -681,7 +803,12 @@ def run(c: dict, executable: Path) -> Path:
 
 
 def write_cog(
-    path: Path, data: np.ndarray, profile: dict, nodata: float, units: str
+    path: Path,
+    data: np.ndarray,
+    profile: dict,
+    nodata: float,
+    units: str,
+    metadata: dict[str, str] | None = None,
 ) -> None:
     """Write a georeferenced COG, preserving the explicit dry/invalid distinction."""
     temporary = path.with_suffix(".source.tif")
@@ -696,6 +823,8 @@ def write_cog(
             depth_threshold_rule="depth >= configured threshold",
             AREA_OR_POINT="Area",
         )
+        if metadata:
+            dst.update_tags(**metadata)
     raster_copy(
         temporary,
         path,
@@ -757,11 +886,7 @@ def administrative_statistics(
         land_area = max(0.0, geom.area - marine_area)
         coverage = min(1.0, valid_area / land_area) if land_area > 0 else np.nan
         wet_area = sum(wet_weights)
-        flags = (
-            ["SYNTHETIC_NOT_SCIENTIFICALLY_VALIDATED"]
-            if c["synthetic"]
-            else ["PILOT_NOT_OBSERVATIONALLY_VALIDATED"]
-        )
+        flags = quality_flags(c)
         if not valid_area:
             flags.append("NO_VALID_LAND")
         if land_area > 0 and (
@@ -846,10 +971,12 @@ def postprocess(c: dict) -> Path:
     land = v["active"] & (v["arrays"]["marine"] == 0)
     import xarray as xr
 
-    # In SFINCS 2.3, never-wet cells have fill-valued maxima but ZERO h time
-    # series. Confirm that convention against the raw NetCDF, completed time
-    # window, successful status, model mask and bed before declaring them dry.
-    with xr.open_dataset(work / "model/sfincs_map.nc", mask_and_scale=False) as raw:
+    # SFINCS 2.3 censors maxima below huthresh. All-step wet duration at a
+    # zero threshold distinguishes never-wet land from censored shallow water.
+    # Snapshot zeros alone cannot prove dryness between output times.
+    with xr.open_dataset(
+        work / "model/sfincs_map.nc", mask_and_scale=False, decode_timedelta=False
+    ) as raw:
         for key in ("zsmax", "hmax", "h", "zb"):
             if raw[key].attrs.get("units") != "m":
                 raise ValueError(f"Solver {key} does not declare metres")
@@ -883,21 +1010,45 @@ def postprocess(c: dict) -> Path:
             bed[land], v["arrays"]["terrain"][land], atol=1e-5
         ):
             raise ValueError("Solver modelled mask/terrain differ from preparation")
-        if not np.isfinite(h[:, land]).all() or (h[:, land] < 0).any():
-            raise ValueError("Invalid time-series depths on active land")
-        dry = (
-            (zmax == raw.zsmax.attrs["_FillValue"]).all(axis=0)
-            & (hmax == raw.hmax.attrs["_FillValue"]).all(axis=0)
-            & (h == 0).all(axis=0)
-            & land
+        numerical_depths = check_solver_depths(
+            h[:, land], c.get("solver_depth_tolerance_m", 0)
+        )
+        if (
+            "tmax" not in raw
+            or raw.inp.attrs.get("twet_threshold") != 0
+            or raw.tmax.attrs.get("units") != "seconds"
+        ):
+            raise ValueError(
+                "All-step wet duration with zero threshold required; rerun preparation"
+            )
+        wet_seconds = north_up("tmax", ("timemax", "n", "m"))
+        dry, censored = classify_solver_maxima(
+            zmax,
+            hmax,
+            h,
+            wet_seconds,
+            land,
+            raw.zsmax.attrs["_FillValue"],
+            raw.hmax.attrs["_FillValue"],
+            float(raw.inp.attrs["huthresh"]),
+            numerical_depths["tolerance_m"],
+        )
+        if censored.any() and not c.get("allow_shallow_censored_nodata", False):
+            raise ValueError(
+                "Shallow maxima censored by solver; explicitly allow censored NoData or revise the output contract"
+            )
+        numerical_depths["shallow_censored_land_cells"] = int(censored.sum())
+        numerical_depths["censored_depth_upper_bound_m"] = float(
+            raw.inp.attrs["huthresh"]
         )
     water[dry] = v["arrays"]["terrain"][dry]
-    if not np.isfinite(water[land]).all() or (water[land] <= NODATA).any():
+    land_valid = land & ~censored
+    if not np.isfinite(water[land_valid]).all() or (water[land_valid] <= NODATA).any():
         raise ValueError(
             "Missing solver maxima on active land; refusing to label invalid cells dry"
         )
     depth = np.where(
-        land, np.maximum(0, water - v["arrays"]["terrain"]), np.nan
+        land_valid, np.maximum(0, water - v["arrays"]["terrain"]), np.nan
     ).astype("float32")
     extent = np.where(
         np.isfinite(depth), (depth >= c["depth_threshold_m"]).astype("uint8"), 255
@@ -906,17 +1057,48 @@ def postprocess(c: dict) -> Path:
     if output.exists():
         raise FileExistsError(f"Refusing to overwrite {output}")
     output.mkdir()
+    flags = quality_flags(c)
+    if censored.any():
+        flags.append("SHALLOW_SOLVER_MAXIMA_CENSORED_NODATA")
+    metadata = {
+        "quality_flags": ";".join(flags),
+        "reference_status": c["references"].get("status", "declared_resolved"),
+        "experiment_purpose": c.get("experiment_purpose", "pilot"),
+    }
     write_cog(
         output / "max_depth_m.tif",
         np.where(np.isfinite(depth), depth, NODATA).astype("float32"),
         v["profile"],
         NODATA,
         "m",
+        metadata,
     )
-    write_cog(output / "inundation_extent.tif", extent, v["profile"], 255, "1")
+    write_cog(
+        output / "inundation_extent.tif", extent, v["profile"], 255, "1", metadata
+    )
+    validity = np.where(land_valid, 1, np.where(censored, 2, 0)).astype("uint8")
+    write_cog(
+        output / "depth_validity.tif",
+        validity,
+        v["profile"],
+        255,
+        "1",
+        {
+            **metadata,
+            "class_0": "outside valid reporting land",
+            "class_1": "valid depth",
+            "class_2": "solver maximum censored below output threshold; depth is NoData",
+        },
+    )
+    stats_config = {**c, "quality_flags": flags}
     for name, level in (("blocks", "block"), ("districts", "district")):
         frame = administrative_statistics(
-            depth, v["arrays"]["marine"], v["transform"], v["admins"][name], c, level
+            depth,
+            v["arrays"]["marine"],
+            v["transform"],
+            v["admins"][name],
+            stats_config,
+            level,
         )
         frame.to_csv(output / f"{name}.csv", index=False, na_rep="")
     save_json(
@@ -936,11 +1118,15 @@ def postprocess(c: dict) -> Path:
             "area_method": "projected grid m2; exact polygon/pixel intersection",
             "quantile_method": "area-weighted inverse empirical CDF",
             "scientifically_validated": False,
+            "quality_flags": flags,
+            "reference_status": metadata["reference_status"],
+            "solver_depth_numerics": numerical_depths,
             "outputs": _artifacts(
                 output,
                 [
                     "max_depth_m.tif",
                     "inundation_extent.tif",
+                    "depth_validity.tif",
                     "blocks.csv",
                     "districts.csv",
                 ],

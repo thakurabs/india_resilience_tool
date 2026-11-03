@@ -374,8 +374,11 @@ def test_ar6_normalization_and_invalid_units(tmp_path):
         normalize(source, tmp_path / "bad.csv", "ssp585", 1234, "fixture", "1995-2014")
 
 
-@pytest.mark.parametrize("map_interval_seconds", [300, 900])
-def test_real_sfincs_end_to_end(tmp_path, map_interval_seconds):
+@pytest.mark.parametrize(
+    "map_interval_seconds,initial_condition_mode",
+    [(300, "uniform"), (900, "uniform"), (900, "coast_connected")],
+)
+def test_real_sfincs_end_to_end(tmp_path, map_interval_seconds, initial_condition_mode):
     executable = os.environ.get("IRT_SFINCS_EXECUTABLE")
     if not executable:
         pytest.skip(
@@ -385,6 +388,7 @@ def test_real_sfincs_end_to_end(tmp_path, map_interval_seconds):
     config = create_case(tmp_path / "actual_solver", digest(executable))
     raw = json.loads(config.read_text())
     raw["map_interval_seconds"] = map_interval_seconds
+    raw["initial_condition_mode"] = initial_condition_mode
     config.write_text(json.dumps(raw))
     c = load_config(config)
     prepare(c)

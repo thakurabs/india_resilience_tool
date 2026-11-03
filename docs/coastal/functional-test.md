@@ -3,6 +3,11 @@
 Subsequent review fixes and their 108-test verification are recorded separately
 in [review-fixes.md](review-fixes.md). The original evidence below is preserved.
 
+CHG-0799 updates the output contract to use all-step wet duration rather than
+snapshot zeros for dry classification, and adds explicit shallow-censor QC.
+Its [real-data experiment](paradip-experiment.md) records subsequent tests/runs;
+older model preparations need rebuilding for the new wet-duration requirement.
+
 CHG-0785 was tested on Linux AMD64/WSL2 against real **SFINCS v2.3.0 mt. Faber
 Release**, build date 2025-11-18, with **HydroMT-SFINCS 1.2.1 / HydroMT 0.10.1**.
 The working git snapshot was `add_flood_depth@17b8e75` plus the uncommitted

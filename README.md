@@ -147,6 +147,11 @@ authenticated retrieval awaits local CDS configuration (CHG-0797).
 The [CDS retrieval results](docs/coastal/paradip-cds-retrieval-results.md) record
 verified hourly/ten-minute water levels, a complete candidate event window and
 annual mean fields; RP100 qualification and absolute-reference adoption remain outstanding (CHG-0798).
+The [real-data sensitivity pilot](docs/coastal/paradip-experiment.md) now builds,
+runs and exports ten actual Paradip cases, with COGs, administrative tables and
+a qualitative Climate Central comparison (CHG-0799). The finest tested output
+remains exploratory: the grid-refinement check failed and datum/channel assumptions
+remain flagged. Functional execution does not establish scientific readiness.
 
 ### Prerequisites
 - Python 3.10+

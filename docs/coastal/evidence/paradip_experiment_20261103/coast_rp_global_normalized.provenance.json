@@ -1,0 +1,13 @@
+{
+  "source_revision": "629ef2850b8371d0bfe862bbbf0bbef2d62cf2a1",
+  "source_url": "https://github.com/jobdullaart/HGRAPHER",
+  "source_hashes": {
+    "levels": "88b042dee5ccd566c08364b19d4d99bc7acf9f2fd33a3c321b44c2f1a2e94544",
+    "coordinates": "586ce8d9b23c5fa42573dc61c819f5abf37c4d243f3260efb7e2b28d745de7ef"
+  },
+  "coordinate_rows": 23815,
+  "return_level_rows": 23226,
+  "joined_rows": 23226,
+  "output_sha256": "cb25a7a57abb65b02e54b256fe02dd1b4fcde271b8162dd38bbc6b42d5aa50a0",
+  "units": "m above SLR-free MSL, interpreted using the authors' HGRAPHER method"
+}

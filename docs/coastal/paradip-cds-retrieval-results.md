@@ -6,6 +6,11 @@ authentication and accepted CC-BY terms were independently verified without
 printing credentials. **Actual regional time series are now available without
 4TU.** No real Paradip SFINCS simulation or flood map was produced.
 
+**Subsequent execution:** [CHG-0799](paradip-experiment.md) uses these sources
+with an independently retrieved author COAST-RP table to construct and run ten
+explicitly qualified sensitivity cases. This retrieval report records the earlier
+acquisition stage; it does not describe the latest execution state.
+
 ## Retrieved and verified inputs
 
 | Archive | Content | Downloaded bytes | Integrity verification |

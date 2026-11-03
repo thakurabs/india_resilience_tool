@@ -31,7 +31,17 @@ while scientific/model inputs remain unresolved. `node tools/coastal/capture_ref
 <study-directory>` captures a rendered public Climate Central map with settings,
 browser version and checksum; it does not extract a proprietary flood raster.
 See [the study guide](../docs/coastal/paradip-map-pilot.md) for ordered commands,
-input gaps and the comparison protocol. No real Paradip simulation has run.
+input gaps and the comparison protocol. That original scientific audit remains gated.
+
+`python -m tools.coastal.real_pilot --help` provides `check`, `build`, `run` and
+`report` stages for the real-data sensitivity experiment (CHG-0799), using
+`--spec examples/coastal/paradip_experiment.yml`. Inputs are checksum-pinned
+acquired native terrain/water masks, bathymetry, MSS/geoid, coastal tide/surge,
+COAST-RP, AR6 and canonical administrative polygons. Outputs include per-case
+model inputs, real solver runs, COGs, zonal tables and a sensitivity/qualitative
+Climate Central comparison. `normalize-coast-rp` converts the exact author
+tables behind hash/type guards. Unresolved datum and estimated channel beds
+remain flagged. See [ordered execution instructions](../docs/coastal/paradip-experiment.md).
 
 ## City-tier outdoor WBGT comparison (CHG-0005–0009)
 

@@ -23,6 +23,9 @@ historical-event requests and account/client instructions (CHG-0797).
 The [CDS retrieval results](paradip-cds-retrieval-results.md) contain actual
 source hydrographs and baseline-field diagnostics (CHG-0798); these are not
 yet approved RP100, terrain-referenced model boundaries.
+The [real-data sensitivity pilot](paradip-experiment.md) subsequently constructs
+and runs ten cases (CHG-0799). The finest tested output is packaged with explicit
+unresolved-reference and failed-grid-refinement labels; it is not a validated hazard layer.
 
 ## Reproduce the functional test (Linux AMD64 / Windows WSL2)
 
@@ -133,11 +136,12 @@ filling, regridding or vertical transformation:
 | Districts | Valid non-overlapping polygons with unique string `admin_id`; every block must lie in its declared parent. Vector CRS is explicitly transformed to the model CRS. |
 | AR6 RSL | Normalized CSV described below, with source citation and extraction audit. |
 
-Initial conditions currently support a uniform datum-referenced water surface,
-matching the beginning of every boundary series; dry bed above this surface
-remains dry. The SLR increment is applied to both forcing and initialization.
-Spatially varying initial conditions and spatially varying SLR are not yet
-supported. Multiple boundary hydrographs may differ after their common start.
+Initial conditions support `uniform` (legacy default) or `coast_connected`.
+The latter starts only submerged cells reachable from the sea wet; low basins
+behind higher barriers remain dry. Both match the common starting boundary
+level and apply the same SLR increment. Arbitrary user-supplied spatial initial
+surfaces and spatially varying SLR are not supported. Boundary signals may
+differ after their common start. See the [real-data experiment](paradip-experiment.md).
 
 Required citations, datum declarations/evidence, event descriptions and domain
 rationale must be non-empty strings. YAML `null`, numbers, booleans and containers
@@ -161,6 +165,12 @@ benchmark transformations, apply them externally, and preserve the processing
 audit in the source citation. Do not simply relabel them. Survey uncertainty,
 DEM bias/vegetation, estuary bathymetry and the validity of the marine mask
 remain scientific responsibilities.
+
+CHG-0799 adds a separately labelled `reference_sensitivity` experiment mode.
+It requires `references.status: unresolved_sensitivity`, descriptions, rationale
+and an explicit offset; mandatory unresolved-reference flags propagate into
+outputs. It permits testing documented assumptions without declaring the datum
+resolved or clearing the original Paradip scientific-readiness audit.
 
 ## AR6 baseline and event construction
 
@@ -222,10 +232,19 @@ Under `<work_dir>/outputs/`:
 
 | Artifact | Meaning |
 |---|---|
-| `max_depth_m.tif` | Float32 COG, maximum water surface over **all solver maximum-output intervals** minus ground elevation, clipped to >=0. Metres above ground. Valid dry land is zero; marine/inactive/missing terrain is -9999 NoData. Missing solver maxima at active land fail export. |
+| `max_depth_m.tif` | Float32 COG, maximum water surface over **all solver maximum-output intervals** minus ground elevation, clipped to >=0. Metres above ground. All-step wet duration confirms dry zeros. Marine/inactive/missing terrain is -9999 NoData. Explicitly permitted shallow solver-censored maxima remain flagged NoData; other missing maxima fail. |
 | `inundation_extent.tif` | UInt8 COG: depth **>=** configurable threshold is 1; other valid land 0; invalid/marine 255. Default threshold 0.10 m. |
+| `depth_validity.tif` | UInt8 QC COG: 0 outside valid reporting land, 1 valid maximum, 2 shallow wet maximum censored by SFINCS. Class 2 is excluded from primary depth and extent statistics rather than silently called dry. |
 | `blocks.csv`, `districts.csv` | IDs, scenario, representative year, return period, SLR quantile, threshold, potential/valid land area m², inundated area m², inundated land %, wet-area-weighted mean/median/p90/max depth m, coverage and flags. Empty depth statistics/undefined percentages are blank, not zero. |
 | `provenance.json` | Source/config/output SHA-256 hashes, stage links and processing semantics; scientifically_validated=false. |
+
+SFINCS 2.3 suppresses maxima below its flow-depth limiter. CHG-0799 records
+zero-threshold wet duration at every solver step to distinguish dry land from
+shallow wet cells. `allow_shallow_censored_nodata: true` explicitly permits the
+latter as NoData with a flag; the default rejects it. Optional
+`solver_depth_tolerance_m` defaults to zero and cannot exceed 0.001 m; native
+negative-sample counts/minima are retained and exact exported depths remain
+nonnegative. Neither option relaxes missing status/grid/reference checks.
 
 `prepared.json`, `prepare.log`, `executed.json` and `solver.log` are in the work
 directory. They preserve input paths/citations/hashes, package/model versions,
