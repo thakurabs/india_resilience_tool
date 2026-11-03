@@ -6,6 +6,11 @@ This continuation retrieved a usable terrain alternative and screened channel
 support. **Hydrograph retrieval remains externally blocked; reference reconciliation
 and numerical channel-bed treatment are not finalized.** No simulation occurred.
 
+**Subsequent assessment:** [CHG-0796](paradip-hydrograph-alternatives.md) tests
+alternative providers and clarifies that the incomplete gauge record blocks
+unqualified raw-mean corrections, not the pilot as a whole. The 4TU-specific
+access failure below is not a universal forcing dependency.
+
 ## Retrieved terrain alternative
 
 DeltaDTM is still inaccessible at 4TU. Rather than fit an inferior source to the
@@ -172,9 +177,10 @@ non-adoption of incomplete period means. Results and source hashes are in
 
 No model code, dependencies, solver run, administrative flood statistics, published
 outputs, HANDOFF or BACKLOG changed. Working scripts/raw data remain in scratch.
-The new report/evidence are uncommitted work following commit 6dc79e5.
+The report/evidence were committed as `579b694` following commit `6dc79e5`.
 
-The immediate external dependency is the actual COAST-HG NetCDF and README.
+At this assessment's close, the preferred retrieval was the COAST-HG NetCDF and README;
+that preference is superseded by the alternative routes tested in CHG-0796.
 Reference adoption and channel-bed parameterization remain scientifically
 unfinished. These states are machine-readable in
 [status.json](evidence/input_reconciliation_20261103/status.json).

@@ -138,6 +138,9 @@ The [bounded Paradip source qualification](docs/coastal/paradip-source-qualifica
 records real regional extracts, AR6 adapter checks and remaining provider/reference gaps (CHG-0794).
 The [input-reconciliation continuation](docs/coastal/paradip-input-reconciliation.md)
 adds a retrieved open terrain alternative and channel/baseline diagnostics; hydrograph access remains unresolved (CHG-0795).
+The [hydrograph alternatives assessment](docs/coastal/paradip-hydrograph-alternatives.md)
+records an actual GTSM return-level download, tests alternative time-series routes,
+and explains why incomplete gauge means do not block all reference-reconciliation work (CHG-0796).
 
 ### Prerequisites
 - Python 3.10+

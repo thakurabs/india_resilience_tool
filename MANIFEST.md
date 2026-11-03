@@ -87,6 +87,13 @@ PSMSL baseline coverage and pinned COAST-HG download identifiers. Hydrograph
 retrieval, reference reconciliation and numeric channel-bed treatment remain
 unfinished. Existing model code/configuration and the earlier evidence are unchanged.
 
+CHG-0796: `docs/coastal/paradip-hydrograph-alternatives.md` and
+`docs/coastal/evidence/hydrograph_alternatives_20261103/` record a downloaded
+GTSM-ERA5-E statistics file, nearby RP100 candidates, actual GESLA regional API
+queries and alternative hydrograph access/reference routes. Peaks are not event
+hydrographs; CDS requires free account/licence acceptance. Gauge incompleteness
+does not make COAST-HG or a complete observed baseline mandatory. No model run.
+
 | Command | Purpose |
 |---------|---------|
 | `python -m tools.diagnostics.wbgt_route_b_pilot --build` | Build the offline ACCESS-CM2 grid-first outdoor WBGT working pilot from signed completed outputs; HTML selectors/charts and CSV exports under `docs/diagnostics/wbgt_outdoor_route_b_pilot/working_pilot/`. Default plans only. No climate computation, second-model dependency or production publication (CHG-0654). |
