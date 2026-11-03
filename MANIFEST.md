@@ -101,6 +101,13 @@ constraints, candidate October-1999 request JSON, anonymous resource estimates,
 supports total/surge; tide/annual means use separate v1 selections. No regional
 request filter or archive byte size verified; no authenticated retrieval yet.
 
+CHG-0798: `docs/coastal/paradip-cds-retrieval-results.md` and
+`docs/coastal/evidence/cds_retrieval_20261103/` record actual CDS hourly/ten-minute
+October-1999 water levels and annual mean fields (1986–2014), native-source QC,
+regional diagnostic CSVs and a figure. Provider multipart checksum semantics
+were verified. Nearest-point five-day window is complete; RP100 event fidelity,
+absolute datum adoption, channel treatment and a real SFINCS run remain outstanding.
+
 | Command | Purpose |
 |---------|---------|
 | `python -m tools.diagnostics.wbgt_route_b_pilot --build` | Build the offline ACCESS-CM2 grid-first outdoor WBGT working pilot from signed completed outputs; HTML selectors/charts and CSV exports under `docs/diagnostics/wbgt_outdoor_route_b_pilot/working_pilot/`. Default plans only. No climate computation, second-model dependency or production publication (CHG-0654). |

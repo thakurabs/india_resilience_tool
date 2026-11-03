@@ -144,6 +144,9 @@ and explains why incomplete gauge means do not block all reference-reconciliatio
 The [CDS retrieval preparation](docs/coastal/paradip-cds-retrieval.md) records
 validated October-1999 request combinations, isolated client setup and transfer limits;
 authenticated retrieval awaits local CDS configuration (CHG-0797).
+The [CDS retrieval results](docs/coastal/paradip-cds-retrieval-results.md) record
+verified hourly/ten-minute water levels, a complete candidate event window and
+annual mean fields; RP100 qualification and absolute-reference adoption remain outstanding (CHG-0798).
 
 ### Prerequisites
 - Python 3.10+

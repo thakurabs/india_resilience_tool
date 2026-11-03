@@ -1,0 +1,93 @@
+{
+  "source_units": "m",
+  "annual_model": "Le Bars 2018; observation-constrained through 2016, per native source metadata",
+  "annual_field_version": "v1",
+  "time_series_version": "v3",
+  "coordinate_and_id_alignment_verified": true,
+  "period_weighting": "equal weights on annual mean fields",
+  "period_reference": "1986\u20132005 per source metadata",
+  "accepted_as_observed_gauge_correction": false,
+  "full_vertical_datum_resolved": false,
+  "station_summaries": [
+    {
+      "station_id": 18320,
+      "annual_values": 29,
+      "mean_1986_2005_m": 2.3283064365386964e-11,
+      "mean_1993_2012_m": 0.010400000005029142,
+      "mean_1995_2014_m": 0.01430000013206154,
+      "msl_1999_m": 0.0020000000949949026,
+      "candidate_1995_2014_minus_1993_2012_m": 0.003900000127032399,
+      "event_minus_annual_mean_peak_m": 1.2069999999050052
+    },
+    {
+      "station_id": 16970,
+      "annual_values": 29,
+      "mean_1986_2005_m": 2.3283064365386964e-11,
+      "mean_1993_2012_m": 0.010400000005029142,
+      "mean_1995_2014_m": 0.01430000013206154,
+      "msl_1999_m": 0.0020000000949949026,
+      "candidate_1995_2014_minus_1993_2012_m": 0.003900000127032399,
+      "event_minus_annual_mean_peak_m": 1.1729999999050051
+    },
+    {
+      "station_id": 16969,
+      "annual_values": 29,
+      "mean_1986_2005_m": 2.3283064365386964e-11,
+      "mean_1993_2012_m": 0.010400000005029142,
+      "mean_1995_2014_m": 0.01430000013206154,
+      "msl_1999_m": 0.0020000000949949026,
+      "candidate_1995_2014_minus_1993_2012_m": 0.003900000127032399,
+      "event_minus_annual_mean_peak_m": 1.2699999999050051
+    },
+    {
+      "station_id": 16971,
+      "annual_values": 29,
+      "mean_1986_2005_m": 2.3283064365386964e-11,
+      "mean_1993_2012_m": 0.010400000005029142,
+      "mean_1995_2014_m": 0.01430000013206154,
+      "msl_1999_m": 0.0020000000949949026,
+      "candidate_1995_2014_minus_1993_2012_m": 0.003900000127032399,
+      "event_minus_annual_mean_peak_m": 1.1469999999050051
+    },
+    {
+      "station_id": 16968,
+      "annual_values": 29,
+      "mean_1986_2005_m": 2.3283064365386964e-11,
+      "mean_1993_2012_m": 0.010400000005029142,
+      "mean_1995_2014_m": 0.01430000013206154,
+      "msl_1999_m": 0.0020000000949949026,
+      "candidate_1995_2014_minus_1993_2012_m": 0.003900000127032399,
+      "event_minus_annual_mean_peak_m": 1.3539999999050052
+    },
+    {
+      "station_id": 34780,
+      "annual_values": 29,
+      "mean_1986_2005_m": 2.3283064365386964e-11,
+      "mean_1993_2012_m": 0.010400000005029142,
+      "mean_1995_2014_m": 0.01430000013206154,
+      "msl_1999_m": 0.0020000000949949026,
+      "candidate_1995_2014_minus_1993_2012_m": 0.003900000127032399,
+      "event_minus_annual_mean_peak_m": 1.1259999999050052
+    },
+    {
+      "station_id": 16972,
+      "annual_values": 29,
+      "mean_1986_2005_m": -0.00010000002221204341,
+      "mean_1993_2012_m": 0.011600000079488382,
+      "mean_1995_2014_m": 0.01600000007892959,
+      "msl_1999_m": 0.0020000000949949026,
+      "candidate_1995_2014_minus_1993_2012_m": 0.004399999999441207,
+      "event_minus_annual_mean_peak_m": 1.076999999905005
+    },
+    {
+      "station_id": 16967,
+      "annual_values": 29,
+      "mean_1986_2005_m": 2.3283064365386964e-11,
+      "mean_1993_2012_m": 0.010400000005029142,
+      "mean_1995_2014_m": 0.01430000013206154,
+      "msl_1999_m": 0.0020000000949949026,
+      "candidate_1995_2014_minus_1993_2012_m": 0.003900000127032399,
+      "event_minus_annual_mean_peak_m": 1.5139999999050051
+    }
+  ]
+}

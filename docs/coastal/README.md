@@ -20,6 +20,9 @@ tests independent access routes and downloads GTSM RP100 candidates (CHG-0796).
 4TU is optional; full time-resolved forcing and reference adoption remain outstanding.
 The [CDS retrieval preparation](paradip-cds-retrieval.md) provides validated
 historical-event requests and account/client instructions (CHG-0797).
+The [CDS retrieval results](paradip-cds-retrieval-results.md) contain actual
+source hydrographs and baseline-field diagnostics (CHG-0798); these are not
+yet approved RP100, terrain-referenced model boundaries.
 
 ## Reproduce the functional test (Linux AMD64 / Windows WSL2)
 

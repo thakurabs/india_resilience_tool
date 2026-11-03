@@ -1,0 +1,11 @@
+{
+  "job_status": "successful",
+  "bytes": 39994268,
+  "type": "application/zip",
+  "checksum": "23c18ff2caa9b725a4f5a533f5bfdef4",
+  "transfer_cap_bytes": 268435456,
+  "within_cap": true,
+  "downloaded_bytes": 39994268,
+  "sha256": "db4a0fb91e202f0175fe3afcf7f4c52d0542f89b6ece7cbe5d504f12a9e379dd",
+  "md5": "23c18ff2caa9b725a4f5a533f5bfdef4"
+}

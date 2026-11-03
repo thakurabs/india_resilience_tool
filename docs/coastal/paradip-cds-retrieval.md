@@ -5,6 +5,11 @@ CDS process, form, constraints and cost metadata were fetched. The isolated
 HTTP client is installed; authenticated retrieval awaits local account setup.
 **No retrieval job or hydrograph download has occurred.**
 
+**Subsequent results:** [CHG-0798](paradip-cds-retrieval-results.md) records
+successful authenticated downloads and regional source checks after the user
+completed account configuration. The statements below describe the preflight
+state at CHG-0797, not the latest acquisition status.
+
 Evidence and exact candidate request JSON files are retained under
 [cds_preparation_20261103](evidence/cds_preparation_20261103/).
 
