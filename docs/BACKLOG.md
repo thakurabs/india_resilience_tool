@@ -47,6 +47,12 @@ Entry fields:
 - `Dependency / trigger`: the user's review of the corrected `twb_*` in Streamlit and the vendor-push decision; merge `release/qdm_v1` into the main line.
 - `Done when`: the input policy is declared per metric (for example in the metric registry), so a plain `prepare_dashboard` run computes `twb_*` from the corrected release without manual environment variables; live `processed/twb_*` is regenerated in corrected mode, so `processed` and `processed_optimised` agree; a routine full refresh reproduces the published values (parity against the hand-published bundle); and the README/MANIFEST/`tools/CLAUDE.md` warnings are removed. Until then, consider an interim code guard so routine builds refuse `twb_*`, like the shade-slug guard in `build_processed_optimised`.
 
+### BL-0032 — Fix the aridity index over atolls (Lakshadweep blanked by hand)
+- `Area`: compute pipeline, aridity metric, data contracts
+- `Why deferred`: Lakshadweep's P/PET came out at 1.8-237 per block (district 54 in 1990-2010), against 1-2 for wet mainland districts. Likely cause, not verified: Hargreaves-Samani PET scales with the daily temperature range, which is near zero over ocean-dominated atoll cells. On 2026-11-04 the values were blanked by hand in `processed_optimised` and the vendor copy (CHG-0793); originals in `irt_data/_backup_aridity_lakshadweep_20261104/`. `processed/aridity_index_p_over_pet/Lakshadweep` is still unblanked, so any aridity rebuild or republish brings the bad values back.
+- `Dependency / trigger`: before any aridity rebuild or republish, or the next vendor data delivery that includes aridity.
+- `Done when`: the cause is confirmed (PET and diurnal range per Lakshadweep cell), and the compute either produces physically plausible values for island cells or masks them in code; Andaman & Nicobar (3.6-3.9) is checked with the same test; a routine rebuild reproduces the published state without a hand edit.
+
 ### BL-0028 — Reconcile Read the Docs coverage (review Finding 2)
 - `Area`: documentation, thematic bundles
 - `Why deferred`: resolve Finding 1 (thematic scoring methodology) first.
