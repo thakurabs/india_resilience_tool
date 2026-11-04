@@ -148,6 +148,12 @@ request: `docs/coastal/paradip-scientific-validation.md` and
 absolute datum/geometry resolution, native-grid convergence, a tested historical
 mode and scientific signoff remain outstanding; no observed skill is claimed.
 
+CHG-0802: documentation-only consolidated report through CHG-0801 at
+`docs/coastal/progress-report-20261104.md` and its self-contained printable HTML
+counterpart. Covers pipeline/data preparation, 11 real-data simulations, test
+evidence, uncertainty/validation status and recommended continuation. No new
+model execution, scientific scoring or methodology change.
+
 | Command | Purpose |
 |---------|---------|
 | `python -m tools.diagnostics.wbgt_route_b_pilot --build` | Build the offline ACCESS-CM2 grid-first outdoor WBGT working pilot from signed completed outputs; HTML selectors/charts and CSV exports under `docs/diagnostics/wbgt_outdoor_route_b_pilot/working_pilot/`. Default plans only. No climate computation, second-model dependency or production publication (CHG-0654). |

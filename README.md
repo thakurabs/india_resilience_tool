@@ -159,6 +159,10 @@ The [scientific validation execution record](docs/coastal/paradip-scientific-val
 qualifies historical observation access and documents the remaining gates
 (CHG-0801). Scientific validation remains incomplete; tested scoring functions
 do not substitute for independent observations or a historical hindcast.
+The [consolidated progress report](docs/coastal/progress-report-20261104.md)
+summarizes the completed work, measured results and remaining scientific gates
+through CHG-0801; a [printable HTML version](docs/coastal/progress-report-20261104.html)
+includes the comparison figure (CHG-0802).
 
 ### Prerequisites
 - Python 3.10+
