@@ -29,6 +29,9 @@ unresolved-reference and failed-grid-refinement labels; it is not a validated ha
 The subsequent [controlled grid assessment](paradip-grid-diagnostics.md)
 holds coarse input surfaces fixed during refinement and accounts separately
 for support changes and flood changes on shared land (CHG-0800).
+The [scientific validation execution record](paradip-scientific-validation.md)
+records qualified observation-access leads, unresolved gates and tested
+observation-scoring helpers (CHG-0801). No historical validation pass is claimed.
 
 ## Reproduce the functional test (Linux AMD64 / Windows WSL2)
 

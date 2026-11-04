@@ -51,6 +51,16 @@ then writes shared-land accounting, input-change diagnostics and comparison maps
 No downloads or dependency changes. See
 [the controlled grid assessment](../docs/coastal/paradip-grid-diagnostics.md).
 
+`tools.coastal.validation_metrics` is a library of `error_scores`, `gauge_scores`,
+`depth_scores` and `extent_scores` for independently qualified historical
+observation/prediction pairs (CHG-0801). It preserves missing observations,
+fixed-window coverage and area weights; returns conditional metric outcomes,
+not scientific signoff. `python -m tools.coastal.validation_metrics review-numerics
+--spec examples/coastal/paradip_experiment.yml --output <new-json-path>` reviews
+the existing verified runs and writes a new area/p90 evidence record without
+running simulations. No observation downloader, datum fitting or automatic
+historical prediction extraction. See the [input contracts and runnable Python example](../docs/coastal/paradip-scientific-validation.md).
+
 ## City-tier outdoor WBGT comparison (CHG-0005–0009)
 
 `python -m tools.diagnostics.plot_wbgt_city_comparison --bundle D:/projects/irt_data/processed_optimised`

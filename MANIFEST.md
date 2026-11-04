@@ -137,6 +137,17 @@ Measured controlled area change is +2.97% (13.48 → 13.88 km²); the native-inp
 100 m result remains 7.27 km². Seven invariants, 15 output checks and 156 coastal
 tests passed. Narrow `.gitignore` exceptions retain both small selected COG packages.
 
+CHG-0801: `tools/coastal/validation_metrics.py` supplies gap-preserving metre
+error/gauge/maximum-depth and area-weighted extent scores using the existing
+project gates. `tests/test_coastal_validation_metrics.py` tests QC, clocks,
+missing support, independent-mark identifiers, peak concealment and zero-flood
+edge cases. Source qualification and numerical p90 review are retained under
+`docs/coastal/evidence/scientific_validation_20261103/`; guide and unsent data
+request: `docs/coastal/paradip-scientific-validation.md` and
+`docs/coastal/paradip-validation-data-request.md`. Actual historical observations,
+absolute datum/geometry resolution, native-grid convergence, a tested historical
+mode and scientific signoff remain outstanding; no observed skill is claimed.
+
 | Command | Purpose |
 |---------|---------|
 | `python -m tools.diagnostics.wbgt_route_b_pilot --build` | Build the offline ACCESS-CM2 grid-first outdoor WBGT working pilot from signed completed outputs; HTML selectors/charts and CSV exports under `docs/diagnostics/wbgt_outdoor_route_b_pilot/working_pilot/`. Default plans only. No climate computation, second-model dependency or production publication (CHG-0654). |

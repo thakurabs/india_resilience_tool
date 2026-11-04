@@ -155,6 +155,10 @@ remain flagged. Functional execution does not establish scientific readiness.
 The [controlled grid assessment](docs/coastal/paradip-grid-diagnostics.md)
 separates changes in land support from flooding on shared land, and tests a
 100 m solver grid with the original 200 m input surfaces held fixed (CHG-0800).
+The [scientific validation execution record](docs/coastal/paradip-scientific-validation.md)
+qualifies historical observation access and documents the remaining gates
+(CHG-0801). Scientific validation remains incomplete; tested scoring functions
+do not substitute for independent observations or a historical hindcast.
 
 ### Prerequisites
 - Python 3.10+
