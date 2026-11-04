@@ -5,6 +5,18 @@
 **Evidence snapshot:** `add_flood_depth@d3cb2b7`  
 **Report change:** CHG-0802 — documentation only
 
+**Subsequent CHG-0803 follow-up (4 November 2026):**
+The [matched reference experiment](paradip-reference-cases.md) has now completed
+three additional real simulations on the original 200 m baseline geometry.
+No-added-SLR RP100, tide-only and RP1 inundate 5.34, 0.28 and 1.38 km²,
+respectively. The existing +0.189 m RP100 case inundates 13.48 km²; its added
+flooding on common valid land is 7.08 km², with a separate 1.06 km² of wet gained
+valid output support. The retained campaign now contains 14 real-data runs.
+These are screening/sensitivity results. The source-forcing disagreement,
+terrain/channel uncertainty and original failed native-grid gate remain open.
+The body below and printable CHG-0802 HTML retain their original evidence scope
+through CHG-0801; the linked follow-up contains the new results and qualifications.
+
 ## 1. Executive assessment
 
 IRT now has an implemented, documented and functionally tested coastal

@@ -32,6 +32,16 @@ for support changes and flood changes on shared land (CHG-0800).
 The [scientific validation execution record](paradip-scientific-validation.md)
 records qualified observation-access leads, unresolved gates and tested
 observation-scoring helpers (CHG-0801). No historical validation pass is claimed.
+The [matched reference experiment](paradip-reference-cases.md) adds no-added-SLR
+RP100, tide-only and RP1 cases on frozen baseline geometry (CHG-0803).
+Outputs explicitly identify `sea_level_mode` and `forcing_kind`; the tide-only
+case has no return period. Existing design configurations retain projected SLR
+by default. No-added-SLR requires `experiment_purpose: reference_sensitivity`
+and `event_slr_reference_year: '1995-2014'`. The retained SSP/year/quantile fields
+identify the parent projection selection; they do not make a reference case a
+2050 or present-day prediction. `event.return_level_m` remains the raw waveform
+peak in the model datum, including for the tide-only reference; its null return
+period explicitly prevents interpreting that peak as a frequency estimate.
 
 ## Reproduce the functional test (Linux AMD64 / Windows WSL2)
 

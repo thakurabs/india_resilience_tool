@@ -48,6 +48,17 @@ The crosswalk layer is currently **read-optimized and explanatory**. It is not y
 
 ### Main entry points
 
+CHG-0803: `tools/coastal/reference_cases.py` exposes `check`, `build`, `run`,
+`report`, `retain` with `--spec examples/coastal/paradip_reference_cases.yml`.
+It reuses the verified CHG-0799 baseline's spatial inputs for no-added-SLR
+RP100, tide-only (null return period) and RP1 experiments; records immutable
+source/config identities, compares common valid land separately from support
+changes, and retains selected COGs/admin tables/receipts/logs. The pipeline
+defaults to projected SLR; explicit `sea_level_mode: no_added_slr` requires a
+1995–2014 reference and `reference_sensitivity` purpose. CSVs/COGs identify
+forcing kind and SLR mode. Guide: `docs/coastal/paradip-reference-cases.md`;
+tests: `tests/test_coastal_reference_cases.py`. No scientific gate is relaxed.
+
 Offline coastal pilot (CHG-0785): `tools/coastal/pipeline.py` exposes `validate`,
 `prepare`, `run`, `postprocess` with `--config`. Uses HydroMT-SFINCS 1.2.1 and
 an explicitly checksum-pinned real SFINCS binary. Physical four-neighbour coastal

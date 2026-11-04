@@ -72,6 +72,7 @@ temp/
 # Small, deliberately retained coastal acceptance evidence (not native inputs).
 !/docs/coastal/evidence/paradip_experiment_20261103/candidate_outputs/*.tif
 !/docs/coastal/evidence/grid_attribution_20261103/outputs/*.tif
+!/docs/coastal/evidence/reference_cases_20261104/*/outputs/*.tif
 *.zip
 *.pdf
 

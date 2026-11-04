@@ -163,6 +163,10 @@ The [consolidated progress report](docs/coastal/progress-report-20261104.md)
 summarizes the completed work, measured results and remaining scientific gates
 through CHG-0801; a [printable HTML version](docs/coastal/progress-report-20261104.html)
 includes the comparison figure (CHG-0802).
+The [matched reference experiment](docs/coastal/paradip-reference-cases.md)
+adds no-added-SLR RP100, tide-only and RP1 cases on identical baseline geometry
+(CHG-0803). No-added-SLR refers to 1995–2014 MSL, not present-day conditions;
+scientific validation and the original failed native-grid gate remain open.
 
 ### Prerequisites
 - Python 3.10+

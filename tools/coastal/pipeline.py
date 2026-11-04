@@ -167,6 +167,10 @@ def quality_flags(c: dict) -> list[str]:
     flags.extend(extra)
     if c.get("references", {}).get("status") == "unresolved_sensitivity":
         flags.append("UNRESOLVED_VERTICAL_REFERENCE_SENSITIVITY_ONLY")
+    if c.get("sea_level_mode") == "no_added_slr":
+        flags.append("NO_ADDED_SLR_1995_2014_REFERENCE")
+    if c.get("event", {}).get("kind") == "tide_only":
+        flags.append("TIDE_DOMINATED_REFERENCE_NO_RETURN_PERIOD")
     return list(dict.fromkeys(flags))
 
 
@@ -266,7 +270,28 @@ def validate(c: dict) -> dict:
     quantile = _finite(scenario["slr_quantile"], "slr_quantile", 0)
     if quantile > 1:
         raise ValueError("slr_quantile must be in [0,1]")
-    if (
+    event_kind = c["event"].get("kind", "storm_tide")
+    if event_kind not in ("storm_tide", "tide_only"):
+        raise ValueError("Unknown event kind")
+    sea_level_mode = c.get("sea_level_mode", "projected")
+    if sea_level_mode not in ("projected", "no_added_slr"):
+        raise ValueError("Unknown sea_level_mode")
+    if sea_level_mode == "no_added_slr" and (
+        c.get("experiment_purpose") != "reference_sensitivity"
+        or c["references"]["event_slr_reference_year"] != "1995-2014"
+    ):
+        raise ValueError(
+            "No-added-SLR cases require reference_sensitivity and 1995-2014 reference"
+        )
+    if event_kind == "tide_only" and (
+        scenario["return_period_years"] is not None
+        or c["event"]["return_period_years"] is not None
+        or sea_level_mode != "no_added_slr"
+    ):
+        raise ValueError(
+            "Tide-only reference requires null return periods and no_added_slr"
+        )
+    if event_kind == "storm_tide" and (
         _finite(scenario["return_period_years"], "return period", 1)
         != c["event"]["return_period_years"]
     ):
@@ -558,6 +583,8 @@ def validate(c: dict) -> dict:
     increment = (
         float(values.loc[scenario["year"], "relative_sea_level_mm"]) - base
     ) / 1000
+    if sea_level_mode == "no_added_slr":
+        increment = 0.0
     hydro.index = pd.DatetimeIndex(time).tz_convert("UTC").tz_localize(None)
     hydro += increment
     admins = {}
@@ -924,6 +951,8 @@ def administrative_statistics(
                 "representative_year": c["scenario"]["year"],
                 "return_period_years": c["scenario"]["return_period_years"],
                 "slr_quantile": c["scenario"]["slr_quantile"],
+                "sea_level_mode": c.get("sea_level_mode", "projected"),
+                "forcing_kind": c["event"].get("kind", "storm_tide"),
                 "depth_threshold_m": c["depth_threshold_m"],
                 "potential_land_area_m2": land_area,
                 "valid_land_area_m2": valid_area,
@@ -1064,6 +1093,9 @@ def postprocess(c: dict) -> Path:
         "quality_flags": ";".join(flags),
         "reference_status": c["references"].get("status", "declared_resolved"),
         "experiment_purpose": c.get("experiment_purpose", "pilot"),
+        "sea_level_mode": c.get("sea_level_mode", "projected"),
+        "forcing_kind": c["event"].get("kind", "storm_tide"),
+        "slr_increment_m": str(v["slr_increment_m"]),
     }
     write_cog(
         output / "max_depth_m.tif",
@@ -1120,6 +1152,9 @@ def postprocess(c: dict) -> Path:
             "scientifically_validated": False,
             "quality_flags": flags,
             "reference_status": metadata["reference_status"],
+            "sea_level_mode": metadata["sea_level_mode"],
+            "forcing_kind": metadata["forcing_kind"],
+            "slr_increment_m": v["slr_increment_m"],
             "solver_depth_numerics": numerical_depths,
             "outputs": _artifacts(
                 output,

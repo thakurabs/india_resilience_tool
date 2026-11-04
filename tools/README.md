@@ -7,6 +7,15 @@ Run these from the **repo root** so imports like `paths.py` resolve correctly.
 
 ## Coastal HydroMT–SFINCS pilot (CHG-0785)
 
+`python -m tools.coastal.reference_cases --help` exposes `check`, `build`, `run`,
+`report`, `retain` for the matched reference experiment (CHG-0803), using
+`--spec examples/coastal/paradip_reference_cases.yml`. Inputs: the completed,
+hash-verified CHG-0799 baseline, its native forcing sources and pinned solver.
+Outputs: three new no-added-SLR models (RP100, tide-only, RP1), COGs/admin CSVs,
+common-valid-land comparisons, receipts and solver logs. `check` is read-only;
+later stages write only the configured new work/evidence directories.
+See [ordered instructions and qualifications](../docs/coastal/paradip-reference-cases.md).
+
 `python -m tools.coastal.pipeline --help` exposes independent `validate`,
 `prepare`, `run` and `postprocess` stages using a YAML/JSON `--config`.
 Inputs: aligned terrain/bathymetry, Manning n, marine mask, physical domain,

@@ -1,0 +1,5 @@
+case,sea_level_mode,forcing_kind,return_period_years,slr_increment_m,effective_peak_m,roi_valid_land_m2,roi_inundated_m2
+rp100_plus_slr,projected,storm_tide,100.0,0.189,2.381052040024792,96330000.0,13480000.0
+rp100_no_slr,no_added_slr,storm_tide,100.0,0.0,2.192052040024792,95670000.0,5340000.0
+tide_only_no_slr,no_added_slr,tide_only,,0.0,1.7410520399297973,96610000.0,280000.0
+rp1_no_slr,no_added_slr,storm_tide,1.0,0.0,1.929052040024792,96450000.0,1380000.0
