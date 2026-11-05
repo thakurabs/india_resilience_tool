@@ -48,6 +48,19 @@ The crosswalk layer is currently **read-optimized and explanatory**. It is not y
 
 ### Main entry points
 
+CHG-0804–0806: `tools/coastal/controlled_cases.py` exposes `check`, `build`,
+`run`, `report`, `retain` for explicit single-ingredient changes to the completed
+no-added-SLR parent. Specs: `examples/coastal/paradip_forcing_ladder.yml`,
+`paradip_terrain.yml`, `paradip_channel_beds.yml`. Numerical water-level
+sensitivities have null return periods; held-out pixel-depth interpolation is
+tested on common valid land. Alternative terrain replaces only covered active
+land; counted gaps explicitly retain the baseline. Channel cases change only
+previously assumed marine beds, preserving masks, roughness and land elevations.
+`tools/coastal/deltadtm.py` retrieves selected official v1.1 archive members via
+strict budgeted HTTP ranges and records CRC, hashes, ETags and native metadata;
+no Earth Engine credentials required. Tests: `test_coastal_controlled_cases.py`,
+`test_coastal_deltadtm.py`. Guide/evidence: `docs/coastal/paradip-priority-followup.md`.
+
 CHG-0803: `tools/coastal/reference_cases.py` exposes `check`, `build`, `run`,
 `report`, `retain` with `--spec examples/coastal/paradip_reference_cases.yml`.
 It reuses the verified CHG-0799 baseline's spatial inputs for no-added-SLR

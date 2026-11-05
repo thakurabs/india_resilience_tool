@@ -42,6 +42,13 @@ identify the parent projection selection; they do not make a reference case a
 2050 or present-day prediction. `event.return_level_m` remains the raw waveform
 peak in the model datum, including for the tide-only reference; its null return
 period explicitly prevents interpreting that peak as a frequency estimate.
+The subsequent [priority follow-up](paradip-priority-followup.md) executes
+single-ingredient forcing, terrain and assumed-bed experiments (CHG-0804–0806).
+`event.kind: water_level_sensitivity` requires null scenario/event return periods,
+`sea_level_mode: no_added_slr` and `experiment_purpose: reference_sensitivity`.
+The raw waveform peak is still recorded by the legacy `event.return_level_m`
+field; that field name does not make a numerical sensitivity level a frequency
+estimate. Original storm-tide/tide-only contracts and defaults remain unchanged.
 
 ## Reproduce the functional test (Linux AMD64 / Windows WSL2)
 

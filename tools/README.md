@@ -7,6 +7,22 @@ Run these from the **repo root** so imports like `paths.py` resolve correctly.
 
 ## Coastal HydroMT–SFINCS pilot (CHG-0785)
 
+`python -m tools.coastal.controlled_cases --help` exposes `check`, `build`, `run`,
+`report`, `retain` for CHG-0804–0806. Inputs: a verified completed no-added-SLR
+parent, immutable source specification and explicit level/terrain/bed cases.
+Outputs: independent models and solver logs, COG/admin packages, one-factor
+comparisons, a withheld interpolation diagnostic and sensitivity PNGs.
+Specs: `examples/coastal/paradip_forcing_ladder.yml`, `paradip_terrain.yml`,
+`paradip_channel_beds.yml`. `check` is read-only; other stages write the stated
+work/evidence directories. Existing evidence is not overwritten.
+`python -m tools.coastal.deltadtm --directory <new-directory> --tile N20E086`
+downloads only the named official terrain/mask ZIP members using strict HTTP
+Range requests (64 MiB per-archive transfer budget), not continental archives.
+It writes native tiles plus CRC/SHA256/ETag/CRS/licence receipts and distinguishes
+provider-documented EGM2008 from embedded CRS. See the
+[priority follow-up](../docs/coastal/paradip-priority-followup.md) for ordered
+replay commands, results, failed interpolation screen and remaining gates.
+
 `python -m tools.coastal.reference_cases --help` exposes `check`, `build`, `run`,
 `report`, `retain` for the matched reference experiment (CHG-0803), using
 `--spec examples/coastal/paradip_reference_cases.yml`. Inputs: the completed,

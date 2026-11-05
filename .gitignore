@@ -73,6 +73,9 @@ temp/
 !/docs/coastal/evidence/paradip_experiment_20261103/candidate_outputs/*.tif
 !/docs/coastal/evidence/grid_attribution_20261103/outputs/*.tif
 !/docs/coastal/evidence/reference_cases_20261104/*/outputs/*.tif
+!/docs/coastal/evidence/forcing_ladder_20261105/*/outputs/*.tif
+!/docs/coastal/evidence/terrain_20261105/*/outputs/*.tif
+!/docs/coastal/evidence/channel_beds_20261105/*/outputs/*.tif
 *.zip
 *.pdf
 

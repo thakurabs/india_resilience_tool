@@ -167,6 +167,10 @@ The [matched reference experiment](docs/coastal/paradip-reference-cases.md)
 adds no-added-SLR RP100, tide-only and RP1 cases on identical baseline geometry
 (CHG-0803). No-added-SLR refers to 1995–2014 MSL, not present-day conditions;
 scientific validation and the original failed native-grid gate remain open.
+The [forcing, terrain and assumed-bed follow-up](docs/coastal/paradip-priority-followup.md)
+executes a bounded water-level ladder, a withheld interpolation test, an official
+DeltaDTM tile comparison and isolated channel-bed cases (CHG-0804–0806).
+All results remain conditional sensitivities; no replacement RP100 is adopted.
 
 ### Prerequisites
 - Python 3.10+

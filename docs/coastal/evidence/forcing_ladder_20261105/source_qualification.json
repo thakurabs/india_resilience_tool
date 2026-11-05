@@ -1,0 +1,46 @@
+{
+  "change_id": "CHG-0804",
+  "checked_date": "2026-11-05",
+  "discrepancy_resolved": false,
+  "replacement_rp100_adopted": false,
+  "sources": [
+    {
+      "source": "COAST-RP, selected pinned HGRAPHER station",
+      "url": "https://doi.org/10.1038/s43247-021-00204-9",
+      "total_storm_tide_rp100_m": 1.534,
+      "reference": "SLR-free MSL; selected-station reference interpreted using authors' HGRAPHER method",
+      "tropical_cyclones": "Included via synthetic STORM tropical cyclones; not inferred absent from weak ERA5 1999 reconstruction",
+      "disposition": "Existing exploratory design level retained, not independently validated"
+    },
+    {
+      "source": "Unnikrishnan, Sundar and Blackman 2004, Table 1 / section 3.3",
+      "url": "https://doi.org/10.1029/2003JC002217",
+      "reported_rp100_m": [4.88, 4.89],
+      "hourly_analysis_period": "1974-1988",
+      "historical_extremes_included": [1971, 1999],
+      "normalized_to_model_reference_m": null,
+      "reason": "Gauge-zero/MSL/epoch compatibility unestablished; historical visual estimates may include wave effects",
+      "disposition": "Not adopted as a model boundary level"
+    },
+    {
+      "source": "INCOIS ESSO-INCOIS-OMDA-TR-04(2025), Table 1 / Appendix A",
+      "url": "https://incois.gov.in/documents/Reports/TechnicalReports/TR_ESSO-INCOIS-OMDA-TR-04(2025)_20250725114934.pdf",
+      "combined_baseline_esl_m": 2.62,
+      "includes_wave_setup_approximation": "0.2 times significant wave height",
+      "msl_reference": "2020 estimate relative to 1995-2014",
+      "tide_climate_component_baseline": "1980-2014",
+      "normalized_to_model_reference_m": null,
+      "reason": "Different component-distribution construction, wave contribution and baseline handling; not a directly equivalent COAST-RP storm-tide value",
+      "disposition": "Not substituted as RP100 or added to existing tide"
+    }
+  ],
+  "numerical_ladder": {
+    "training_levels_m_above_assumed_reference_msl": [2.0, 2.5, 3.0, 4.0],
+    "withheld_level_m_above_assumed_reference_msl": 2.25,
+    "reference": "1995-2014 MSL, no added SLR",
+    "return_period_years": null,
+    "confidence_interval": false,
+    "upper_hazard_bound_established": false,
+    "interpolation_screens_declared_before_execution": {"area_error_pct_max": 10, "wet_union_p90_absolute_depth_error_m_max": 0.15}
+  }
+}

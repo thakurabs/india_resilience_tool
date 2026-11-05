@@ -171,6 +171,8 @@ def quality_flags(c: dict) -> list[str]:
         flags.append("NO_ADDED_SLR_1995_2014_REFERENCE")
     if c.get("event", {}).get("kind") == "tide_only":
         flags.append("TIDE_DOMINATED_REFERENCE_NO_RETURN_PERIOD")
+    if c.get("event", {}).get("kind") == "water_level_sensitivity":
+        flags.append("WATER_LEVEL_SENSITIVITY_NO_RETURN_PERIOD")
     return list(dict.fromkeys(flags))
 
 
@@ -271,7 +273,7 @@ def validate(c: dict) -> dict:
     if quantile > 1:
         raise ValueError("slr_quantile must be in [0,1]")
     event_kind = c["event"].get("kind", "storm_tide")
-    if event_kind not in ("storm_tide", "tide_only"):
+    if event_kind not in ("storm_tide", "tide_only", "water_level_sensitivity"):
         raise ValueError("Unknown event kind")
     sea_level_mode = c.get("sea_level_mode", "projected")
     if sea_level_mode not in ("projected", "no_added_slr"):
@@ -290,6 +292,15 @@ def validate(c: dict) -> dict:
     ):
         raise ValueError(
             "Tide-only reference requires null return periods and no_added_slr"
+        )
+    if event_kind == "water_level_sensitivity" and (
+        scenario["return_period_years"] is not None
+        or c["event"]["return_period_years"] is not None
+        or sea_level_mode != "no_added_slr"
+        or c.get("experiment_purpose") != "reference_sensitivity"
+    ):
+        raise ValueError(
+            "Water-level sensitivity requires null return periods and no_added_slr reference_sensitivity"
         )
     if event_kind == "storm_tide" and (
         _finite(scenario["return_period_years"], "return period", 1)

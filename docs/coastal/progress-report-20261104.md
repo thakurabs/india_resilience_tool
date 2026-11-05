@@ -5,6 +5,16 @@
 **Evidence snapshot:** `add_flood_depth@d3cb2b7`  
 **Report change:** CHG-0802 — documentation only
 
+**Subsequent CHG-0804–0806 follow-up (5 November 2026):**
+The [priority follow-up](paradip-priority-followup.md) completes eight additional
+real simulations (22 retained campaign runs total): a bounded numerical
+water-level ladder, a matched DeltaDTM terrain case and isolated assumed-bed
+depth tests. The withheld pixel-depth interpolation fails its flooded-area
+screen. DeltaDTM and assumed-bed alternatives show substantial sensitivity;
+wet physical-domain edges require renewed boundary/domain tests. No replacement
+RP100, preferred terrain or scientific signoff is adopted. This dated addition
+does not rewrite the original evidence or failed gates below.
+
 **Subsequent CHG-0803 follow-up (4 November 2026):**
 The [matched reference experiment](paradip-reference-cases.md) has now completed
 three additional real simulations on the original 200 m baseline geometry.
