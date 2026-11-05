@@ -76,6 +76,7 @@ temp/
 !/docs/coastal/evidence/forcing_ladder_20261105/*/outputs/*.tif
 !/docs/coastal/evidence/terrain_20261105/*/outputs/*.tif
 !/docs/coastal/evidence/channel_beds_20261105/*/outputs/*.tif
+!/docs/coastal/evidence/domain_diagnostics_20261105/*/outputs/*.tif
 *.zip
 *.pdf
 

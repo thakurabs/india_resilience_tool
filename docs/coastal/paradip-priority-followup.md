@@ -1,5 +1,10 @@
 # Paradip forcing, terrain and assumed-bed follow-up — CHG-0804–0806
 
+The subsequent [CHG-0807 domain diagnostic](paradip-domain-diagnostics.md)
+tests larger physical envelopes. The earlier results below retain their
+24 km domain scope; the new diagnostic records material DeltaDTM sensitivity
+and a rejected 32 km output rather than replacing the original evidence.
+
 **Executed:** 5 November 2026. **Starting snapshot:** `add_flood_depth@ec738af`.
 Eight new real SFINCS simulations completed: five water-level cases, one terrain
 case and two isolated assumed-bed cases. The retained real-data campaign now

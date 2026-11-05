@@ -49,6 +49,11 @@ single-ingredient forcing, terrain and assumed-bed experiments (CHG-0804–0806)
 The raw waveform peak is still recorded by the legacy `event.return_level_m`
 field; that field name does not make a numerical sensitivity level a frequency
 estimate. Original storm-tide/tide-only contracts and defaults remain unchanged.
+The [domain diagnostic](paradip-domain-diagnostics.md) extends physical support
+to 32/40 km with genuine native data while preserving all inner 24 km inputs
+and the original reporting square (CHG-0807). It tests sensitivity to relocating
+the prescribed ocean boundary; no rain/river flux or new boundary methodology
+is introduced, and wet land-edge cells remain a separate physical concern.
 
 ## Reproduce the functional test (Linux AMD64 / Windows WSL2)
 

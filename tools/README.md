@@ -7,6 +7,18 @@ Run these from the **repo root** so imports like `paths.py` resolve correctly.
 
 ## Coastal HydroMT–SFINCS pilot (CHG-0785)
 
+`python -m tools.coastal.domain_sources --directory <new-directory>` downloads
+only an explicit WGS84 native window around Paradip for domain expansion
+(CHG-0807), recording source URLs, ETags, bounds, transfer sizes and hashes.
+Raster reads share cached 64 KiB pages under a 64 MiB source budget; GEBCO uses
+bounded DAP slices and DTU a bounded loopback range relay. No global data are
+downloaded or vertically transformed. `python -m tools.coastal.domain_diagnostics
+--help` exposes `check`, `build`, `run`, `report`, `retain` using
+`--spec examples/coastal/paradip_domain_diagnostics.yml`. Inputs: verified
+completed 24 km parents plus expanded native sources. Outputs: four 32/40 km
+models/COG/admin packages, frozen-core controls and common-ROI domain comparisons.
+See [ordered instructions](../docs/coastal/paradip-domain-diagnostics.md).
+
 `python -m tools.coastal.controlled_cases --help` exposes `check`, `build`, `run`,
 `report`, `retain` for CHG-0804–0806. Inputs: a verified completed no-added-SLR
 parent, immutable source specification and explicit level/terrain/bed cases.

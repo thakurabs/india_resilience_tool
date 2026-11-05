@@ -5,6 +5,14 @@
 **Evidence snapshot:** `add_flood_depth@d3cb2b7`  
 **Report change:** CHG-0802 — documentation only
 
+**Subsequent CHG-0807 follow-up (5 November 2026):**
+The [domain-expansion diagnostic](paradip-domain-diagnostics.md) completes four
+new real solver runs, three with accepted outputs and one rejected for invalid
+negative depths. The high-level 32→40 km pair meets its numerical screens;
+DeltaDTM 24→40 km fails both, and its 32 km output remains rejected. The campaign
+now has 26 completed real solver executions and 25 accepted output packages.
+Domain/boundary adequacy and scientific validation remain unresolved.
+
 **Subsequent CHG-0804–0806 follow-up (5 November 2026):**
 The [priority follow-up](paradip-priority-followup.md) completes eight additional
 real simulations (22 retained campaign runs total): a bounded numerical

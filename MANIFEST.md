@@ -48,6 +48,19 @@ The crosswalk layer is currently **read-optimized and explanatory**. It is not y
 
 ### Main entry points
 
+CHG-0807: `tools/coastal/domain_sources.py` acquires bounded native windows for
+domain tests via cached, budgeted raster ranges, GEBCO DAP subsetting and a
+loopback DTU NetCDF range relay; no global dataset or vertical conversion.
+`tools/coastal/domain_diagnostics.py` exposes `check`, `build`, `run`, `report`,
+`retain` with `--spec examples/coastal/paradip_domain_diagnostics.yml`. It tests
+32/40 km domains against completed 24 km high-level/DeltaDTM parents, freezing
+inner terrain/roughness/marine inputs and the prescribed waveform, maintaining
+fixed admin selection and a 15 km reporting square. Pairwise common-land area,
+weighted wet-union depth errors, support partitions and wet-edge counts are
+reported separately; scientific gates remain independent. Tests:
+`tests/test_coastal_domain_diagnostics.py`; guide:
+`docs/coastal/paradip-domain-diagnostics.md`.
+
 CHG-0804–0806: `tools/coastal/controlled_cases.py` exposes `check`, `build`,
 `run`, `report`, `retain` for explicit single-ingredient changes to the completed
 no-added-SLR parent. Specs: `examples/coastal/paradip_forcing_ladder.yml`,

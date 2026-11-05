@@ -171,6 +171,9 @@ The [forcing, terrain and assumed-bed follow-up](docs/coastal/paradip-priority-f
 executes a bounded water-level ladder, a withheld interpolation test, an official
 DeltaDTM tile comparison and isolated channel-bed cases (CHG-0804–0806).
 All results remain conditional sensitivities; no replacement RP100 is adopted.
+The [domain-expansion diagnostic](docs/coastal/paradip-domain-diagnostics.md)
+tests 24/32/40 km envelopes under stronger forcing and DeltaDTM terrain while
+freezing the original inner surfaces and reporting square (CHG-0807).
 
 ### Prerequisites
 - Python 3.10+
