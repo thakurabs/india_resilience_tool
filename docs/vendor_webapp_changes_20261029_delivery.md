@@ -6,11 +6,11 @@ Nov 5, 2026 · Abu Bakar Siddiqui Thakur
 
 The new data package (`shared_data_20261029.zip`) cannot be dropped in on its own: the filter configuration must change in the same release. If only the data is swapped, the four current "Outdoor WBGT" metrics and the Flood Severity Index show blank maps (their data folders are gone), and the new metrics never appear in the dropdowns.
 
-The server code needs no change to read the new files. All metrics keep the `<value_col>__<scenario>__<period>__<statistic>` column pattern described in the Filter Configuration Guide. One server guard is still needed for metrics that have no yearly series (edit S1).
+The server code needs no change to read the new files. All metrics keep the `<value_col>__<scenario>__<period>__<statistic>` column pattern described in the Filter Configuration Guide. One server guard is still needed for metrics that have no yearly series (edit S1), and the colour-bar range script needs a fix to its minimum (edit M1).
 
 Do the work in this order:
 
-1. Make the edits in this document, file by file, in the order given (R, D, T, C, J, S).
+1. Make the edits in this document, file by file, in the order given (R, D, T, C, J, S, M).
 2. Replace the data folder with the new package.
 3. Re-run the metric range seeding script and restart the server.
 4. Run the acceptance checks at the end of this document.
@@ -849,11 +849,77 @@ The same applies to `r95p_interannual_variability` (Asset Risk, Hydropower), whi
     }
 ```
 
-No other server change is needed. Specifically:
+No other change to `parquetService.js` is needed. Specifically:
 
 - `getMetricOptions` already keeps only the `mean` and `median` statistics. The WBGT files also carry an `n_models` column per slice; it is ignored, which is correct.
 - `getStateMapData` already returns an empty result when `state_values/` is missing, but every shipped metric now has it.
 - No composite data is shipped. If any composite endpoint or `isCompositeMetric` check is still in your code, nothing in the new registry reaches it.
+
+## File 7: `server/scripts/seedMetricRanges.js`
+
+The stored national colour-bar range has the wrong minimum for most climate metrics. The script mixes change-from-baseline values (future − 1990-2010) into the same MIN/MAX as the absolute values. It also subtracts the 1990-2010 column from itself, which adds a 0. As a result the colour bar starts at 0 or below even when no unit has a value that low:
+
+| Metric | Colour bar minimum now | Lowest real value (new data) |
+| --- | --- | --- |
+| Hot Days % (TX90p) | 0 | 10.2 |
+| Warm Spell Duration Index (WSDI) | 0 | 5.7 |
+| Wet-Bulb Temperature (Annual Max) | 0 °C | 7.4 °C |
+| Outdoor WBGT (Annual Maximum) | 0 °C | 16.4 °C |
+| Aridity Index (P/PET) | −0.86 | 0.067 |
+
+On the new data this affects 44 of the 60 metrics. The maximum is correct and does not change.
+
+### M1. Compute the range from absolute values only
+
+**Find:**
+
+```javascript
+  // Composites have one mean column per scenario/period and no baseline mode.
+  const isComposite = metric.startsWith("composite_");
+  for (const column of candidates) {
+    const suffix = column.slice(valueCol.length + 2).split("__");
+    if (isComposite) {
+      if (suffix.length === 3) expressions.add(quoteIdentifier(column));
+      continue;
+    }
+    if (suffix.length !== 3) continue;
+    const [, , statistic] = suffix;
+    if (!["mean", "median"].includes(statistic.toLowerCase())) continue;
+    expressions.add(quoteIdentifier(column));
+
+    // The legend's baseline-change mode uses this metric's historical
+    // 1990-2010 column for the same statistic when it exists.
+    const baselineName = `${valueCol}__historical__1990-2010__${statistic}`;
+    const baselineColumn = columns.find(
+      (available) => available.toLowerCase() === baselineName.toLowerCase(),
+    );
+    if (baselineColumn) {
+      expressions.add(
+        `(${quoteIdentifier(column)} - ${quoteIdentifier(baselineColumn)})`,
+      );
+    }
+  }
+  return [...expressions];
+```
+
+**Replace with:**
+
+```javascript
+  for (const column of candidates) {
+    const suffix = column.slice(valueCol.length + 2).split("__");
+    if (suffix.length !== 3) continue;
+    const [, , statistic] = suffix;
+    if (!["mean", "median"].includes(statistic.toLowerCase())) continue;
+    // Absolute values only. Change-from-baseline values are not mixed in:
+    // they pulled the minimum below any real value (e.g. 0 for TX90p).
+    expressions.add(quoteIdentifier(column));
+  }
+  return [...expressions];
+```
+
+The composite branch is removed as well, because composites are deleted. The function keeps its `metric` parameter, so no caller changes.
+
+**Release together with the Change-mode scale.** In National view, the "Change from 1990-2010 baseline" map reads this same stored range, and the map paints values outside the range as "no data". Today the wrong minimum happens to cover the change values. With M1 alone, 27 of 57 metrics would show more than half of their units as "no data" in National Change mode (for example Hottest Day, Annual Max Wet-Bulb and Consecutive Dry Days would be entirely grey). Deploy M1 in the same release as the symmetric change scale already requested in the Basecamp thread "Choosing 'Selection-based' with nothing selected greys out the whole map", and not before it.
 
 ## Sea Level Rise behaviour
 
@@ -875,8 +941,8 @@ Deploy the code changes and the new data together; either one alone leaves blank
 1. Check the zip: `sha256sum shared_data_20261029.zip` must print `9e16dee36d7aa11704ff1436e814d7f0bab045e49ff56cd5e6f9bdda15572934`.
 2. Replace the parquet data folder entirely; do not copy the new files over the old ones. Old folders such as `swbgt_empirical_*` or `composite_*` would otherwise stay on disk.
 3. Set `PARQUET_DATA_PATH` to the new `processed_optimised/metrics/` folder.
-4. Deploy the client changes (Files 1-5) and the server change (File 6).
-5. Re-run `node server/scripts/seedMetricRanges.js`. This is required: the legend ranges stored in MongoDB are wrong for the wet-bulb and shaded WBGT metrics, whose values changed, and missing for the 7 new metrics.
+4. Deploy the client changes (Files 1-5) and the server changes (Files 6-7). File 7 goes in the same release as the symmetric Change-mode scale (see File 7).
+5. Re-run `node server/scripts/seedMetricRanges.js` after edit M1. This is required: the legend ranges stored in MongoDB have wrong minimums, are out of date for the wet-bulb and shaded WBGT metrics, whose values changed, and are missing for the 7 new metrics.
 6. Restart the server. This clears the in-memory parquet cache, which otherwise serves old results for up to 1 hour.
 
 ## Edit checklist
@@ -903,6 +969,7 @@ Deploy the code changes and the new data together; either one alone leaves blank
 | C1-C5 | `constants.js` | Help text without composites, Water Risk or Population Exposure |
 | J1 | `TrendOverTime.jsx` | "Not available" message for metrics with no yearly series |
 | S1 | `parquetService.js` | Empty series instead of HTTP 500 |
+| M1 | `seedMetricRanges.js` | Colour-bar range from absolute values only (release with the Change-mode scale) |
 
 After all edits, check by searching:
 
@@ -924,5 +991,7 @@ Run these on dev after deployment and report any that fail.
 - [ ] Relative Sea-Level Change: Scenario offers only Business as usual and Pessimistic; Map Mode offers only Absolute value; inland districts show "No data"; the trend chart shows "Year-by-year values are not available for this metric." with no error.
 - [ ] Some coastal or island units show "No data" for the WBGT metrics, never 0.
 - [ ] Legend ranges for wet-bulb and shaded WBGT match the new values (no clipped or empty legend).
+- [ ] National colour bar minimums (Absolute value, Mean or Median): Hot Days % (TX90p) about 10.2, not 0; Wet-Bulb Temperature (Annual Max) about 7.4 °C, not 0; Annual Mean Temperature still below zero (about −3.3 °C, Ladakh). Maximums are unchanged, e.g. Hot Days (TX ≥ 30°C) about 364.9.
+- [ ] National "Change from 1990-2010 baseline" map: no unit with data shows as "No data".
 - [ ] No tooltip mentions composites, Water Risk, "Telangana-only", Route B, or variable codes such as tasmax or hurs.
 - [ ] The browser console and server log show no 500 responses while switching through all metrics.
