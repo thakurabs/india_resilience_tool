@@ -74,7 +74,23 @@ def fetch_tile(sources: Path, tile: str, reuse: dict[str, str]) -> Path:
                 raise ValueError(f"Reused {name} does not match its retrieval receipt")
         shutil.copy2(src / "retrieval.json", target / "retrieval.json")
         return target
-    return deltadtm.fetch(target, tile)
+    # A folder without retrieval.json is an incomplete download made by this
+    # function (deltadtm.fetch writes the receipt last); clear it and retry.
+    # The 4TU server returns intermittent 502s (seen 2026-11-06).
+    import time
+    import zipfile
+
+    for attempt in range(1, 4):
+        if target.exists():
+            shutil.rmtree(target)
+        try:
+            return deltadtm.fetch(target, tile)
+        except (OSError, ValueError, zipfile.BadZipFile) as error:
+            if attempt == 3:
+                raise
+            print(f"  {tile}: attempt {attempt} failed ({error}); retrying in {60 * attempt}s", flush=True)
+            time.sleep(60 * attempt)
+    raise AssertionError("unreachable")
 
 
 def fetch_gedtm_mask(sources: Path, tile: str, halo: float) -> Path:
@@ -92,9 +108,9 @@ def fetch_gedtm_mask(sources: Path, tile: str, halo: float) -> Path:
     return target
 
 
-def fetch_geoid(sources: Path, bounds: list[float]) -> Path:
-    """EGM2008 2.5-minute geoid heights for the region."""
-    target = sources / "reference" / "egm2008_geoid.tif"
+def fetch_geoid(ref_dir: Path, bounds: list[float]) -> Path:
+    """EGM2008 2.5-minute geoid heights for the region, into ``ref_dir``."""
+    target = ref_dir / "egm2008_geoid.tif"
     if target.with_suffix(".json").is_file():
         return target
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -104,12 +120,12 @@ def fetch_geoid(sources: Path, bounds: list[float]) -> Path:
     return target
 
 
-def fetch_dtu21(sources: Path, bounds: list[float]) -> Path:
-    """DTU21 mean sea surface (m above the ellipsoid) for the region, as compressed npz."""
+def fetch_dtu21(ref_dir: Path, bounds: list[float]) -> Path:
+    """DTU21 mean sea surface (m above the ellipsoid) for the region, as compressed npz in ``ref_dir``."""
     import fsspec
     import h5py
 
-    target = sources / "reference" / "dtu21_mss.npz"
+    target = ref_dir / "dtu21_mss.npz"
     if target.with_suffix(".json").is_file():
         return target
     window_check(MAX_WINDOW_DEG)(bounds)
@@ -162,8 +178,9 @@ def main() -> None:
     for tile in spec["tiles"]:
         print("tile", tile, fetch_tile(sources, tile, spec.get("reuse_tiles", {})), flush=True)
         print("  gedtm mask", fetch_gedtm_mask(sources, tile, halo), flush=True)
-    print("geoid", fetch_geoid(sources, region), flush=True)
-    print("dtu21", fetch_dtu21(sources, region), flush=True)
+    ref_dir = national_run.reference_dir(spec)
+    print("geoid", fetch_geoid(ref_dir, region), flush=True)
+    print("dtu21", fetch_dtu21(ref_dir, region), flush=True)
 
 
 if __name__ == "__main__":

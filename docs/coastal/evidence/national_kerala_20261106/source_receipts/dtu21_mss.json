@@ -1,0 +1,24 @@
+{
+  "change_id": "CHG-0812",
+  "source_url": "https://ndownloader.figshare.com/files/53106539",
+  "source_bytes": 295009330,
+  "variable": "mean_sea_surf_sol2",
+  "attributes": {
+    "long_name": "mean sea surface height",
+    "units": "m",
+    "scale_factor": "[0.0001]"
+  },
+  "bounds_requested": [
+    73.35,
+    7.35,
+    78.65,
+    13.65
+  ],
+  "shape": [
+    384,
+    324
+  ],
+  "path": "D:\\projects\\india_resilience_tool\\scratch\\coastal\\national_sources\\reference\\lon73.35_78.65_lat7.35_13.65\\dtu21_mss.npz",
+  "sha256": "3dc5f371f8f723c3d45012d14b66da744ea74597c5f641f6c02d162fc5ec01d6",
+  "vertical_transformation_applied": false
+}

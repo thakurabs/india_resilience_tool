@@ -67,6 +67,10 @@ CHG-0815: `tools/coastal/reference_check.py` compares national-run district area
 with WRI Aqueduct coastal maps; the Odisha reference comparison (Aqueduct, tide-gauge
 return levels, Paradip datum) is in `docs/coastal/national-odisha-pilot.md` and
 `docs/coastal/evidence/national_odisha_20261106/reference_comparison/`.
+CHG-0813a: Kerala test (`examples/coastal/national_kerala.yml`; guide
+`docs/coastal/national-kerala-test.md`). Geoid/mean-sea-surface windows now live per
+region under `national_sources/reference/<bounds>/` (`national_run.reference_dir`);
+DeltaDTM tile downloads retry after clearing incomplete folders.
 Coastal module status (CHG-0814): reused by the national run: `deltadtm.py`,
 `domain_sources.py`, `ar6.py`, `validation_metrics.py`, and `pipeline.write_cog` /
 `pipeline.administrative_statistics`. Frozen benchmark (rerun only for a new SFINCS

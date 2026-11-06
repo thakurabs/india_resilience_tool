@@ -183,6 +183,7 @@ rise. The SFINCS runs above become its calibration benchmark. See the
 [national method](docs/coastal/national-bathtub-method.md).
 The [Odisha pilot](docs/coastal/national-odisha-pilot.md) runs it for the whole
 Odisha coast for 7 scenarios × 2 estimates in about 12 minutes (CHG-0812).
+A [Kerala test](docs/coastal/national-kerala-test.md) checks it on the west coast (CHG-0813a).
 
 ### Prerequisites
 - Python 3.10+

@@ -68,6 +68,16 @@ def region_bounds(spec: dict) -> list[float]:
             float(b[:, 2].max() + pad), float(b[:, 3].max() + pad)]
 
 
+def reference_dir(spec: dict) -> Path:
+    """Folder for this region's geoid and mean-sea-surface windows.
+
+    Named after the region bounds so that different states never share (or
+    silently reuse) each other's windows.
+    """
+    w, s, e, n = region_bounds(spec)
+    return spec["sources_dir"] / "reference" / f"lon{w:.2f}_{e:.2f}_lat{s:.2f}_{n:.2f}"
+
+
 def scenarios(spec: dict) -> list[dict]:
     """Baseline (no added SLR) plus each SSP x period requested."""
     out = [{"name": "baseline", "ssp": None, "period": None, "year": None}]
@@ -87,7 +97,8 @@ def _sample(lat_axis: np.ndarray, lon_axis: np.ndarray, grid: np.ndarray, lat, l
     return f(np.column_stack([lat, lon]))
 
 
-def msl_above_geoid(spec: dict, lat: np.ndarray, lon: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+def msl_above_geoid(spec: dict, lat: np.ndarray, lon: np.ndarray,
+                    ref: Path | None = None) -> tuple[np.ndarray, np.ndarray]:
     """Mean sea level above the EGM2008 geoid near each point, plus the epoch offset (m).
 
     DTU21 MSS minus EGM2008 is unreliable right at the shore (altimetry land
@@ -102,7 +113,7 @@ def msl_above_geoid(spec: dict, lat: np.ndarray, lon: np.ndarray) -> tuple[np.nd
     """
     import rasterio
 
-    ref = spec["sources_dir"] / "reference"
+    ref = ref or reference_dir(spec)
     d = np.load(ref / "dtu21_mss.npz")
     with rasterio.open(ref / "egm2008_geoid.tif") as g:
         a = g.read(1).astype(float)

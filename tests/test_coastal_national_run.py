@@ -40,7 +40,7 @@ def test_msl_offset_uses_offshore_annulus_not_contaminated_shoreline(tmp_path):
     mdt[28:33, 28:33] = 0.47                # land-contaminated cells at the coast
     lat, lon = write_reference(tmp_path, mdt, sea)
     spec = {"sources_dir": tmp_path, "epoch_offset_m": 0.004, "mdt_annulus_km": [10, 30], "mdt_min_cells": 20}
-    off, used = national_run.msl_above_geoid(spec, np.array([lat[30]]), np.array([lon[30]]))
+    off, used = national_run.msl_above_geoid(spec, np.array([lat[30]]), np.array([lon[30]]), ref=tmp_path / "reference")
     assert used[0] >= 20
     assert off[0] == pytest.approx(0.904, abs=1e-6)
 
@@ -52,7 +52,8 @@ def test_points_without_offshore_sea_take_nearest_good_value(tmp_path):
     lat, lon = write_reference(tmp_path, mdt, sea)
     spec = {"sources_dir": tmp_path, "epoch_offset_m": 0.0, "mdt_annulus_km": [10, 30], "mdt_min_cells": 20}
     # first point near the sea; second far inland (no sea cells within 30 km)
-    off, used = national_run.msl_above_geoid(spec, np.array([lat[30], lat[30]]), np.array([lon[45], lon[1]]))
+    off, used = national_run.msl_above_geoid(spec, np.array([lat[30], lat[30]]), np.array([lon[45], lon[1]]),
+                                           ref=tmp_path / "reference")
     assert used[1] == 0
     np.testing.assert_allclose(off, [0.8, 0.8])
 
@@ -73,3 +74,11 @@ def test_tile_bounds_and_window_check():
         check([80.0, 15.0, 90.0, 25.0])
     with pytest.raises(ValueError, match="outside"):
         check([10.0, 50.0, 11.0, 51.0])
+
+
+def test_reference_windows_are_kept_per_region(tmp_path):
+    """Regression guard: a second state must not reuse the first state's geoid/MSS windows."""
+    base = {"sources_dir": tmp_path, "halo_deg": 0.15, "point_margin_deg": 0.5}
+    odisha = national_run.reference_dir({**base, "tiles": ["N20E086"]})
+    kerala = national_run.reference_dir({**base, "tiles": ["N09E076"]})
+    assert odisha != kerala and odisha.parent == kerala.parent == tmp_path / "reference"
