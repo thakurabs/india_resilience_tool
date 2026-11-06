@@ -74,6 +74,12 @@ By district, area beyond yearly high water, km²:
 
 ![Odisha quick-look](evidence/national_odisha_20261106/quicklook_odisha.png)
 
+Lower and upper estimates on one map. Dark navy is land already wet at a yearly
+high water; mid blue floods in the lower estimate; light blue is the extra land
+the upper estimate adds. The lower flood always lies inside the upper one.
+
+![Odisha lower vs upper extent](evidence/national_odisha_20261106/extent_lower_upper_odisha.png)
+
 ### What the results say
 
 - **The gap between the lower and upper estimates is larger than the effect of
