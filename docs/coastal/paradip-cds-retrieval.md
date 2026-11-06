@@ -1,5 +1,7 @@
 # Paradip CDS retrieval preparation — CHG-0797
 
+> **Status (6 November 2026, CHG-0814): historical record.** The national coastal map now uses the static method in [national-bathtub-method.md](national-bathtub-method.md). This SFINCS-pilot document is kept for provenance; its open next steps are closed.
+
 Prepared 2026-11-03 after committing CHG-0796 as `772351a`. Live public
 CDS process, form, constraints and cost metadata were fetched. The isolated
 HTTP client is installed; authenticated retrieval awaits local account setup.

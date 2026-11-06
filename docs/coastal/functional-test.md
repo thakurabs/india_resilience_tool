@@ -1,5 +1,7 @@
 # Functional acceptance evidence — 2026-10-31
 
+> **Status (6 November 2026, CHG-0814): historical record.** The national coastal map now uses the static method in [national-bathtub-method.md](national-bathtub-method.md). This SFINCS-pilot document is kept for provenance; its open next steps are closed.
+
 Subsequent review fixes and their 108-test verification are recorded separately
 in [review-fixes.md](review-fixes.md). The original evidence below is preserved.
 

@@ -1,5 +1,7 @@
 # Paradip map/extent pilot — CHG-0792
 
+> **Status (6 November 2026, CHG-0814): historical record.** The national coastal map now uses the static method in [national-bathtub-method.md](national-bathtub-method.md). This SFINCS-pilot document is kept for provenance; its open next steps are closed.
+
 The user selected Paradip, India, with a Climate Central map/extent comparison
 first. This stage has initialized a **real-data study**, acquired a source terrain
 tile and captured the selected public reference. **No real-region SFINCS run or

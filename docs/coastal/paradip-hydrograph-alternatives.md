@@ -1,5 +1,7 @@
 # Paradip hydrograph alternatives and the gauge-coverage question — CHG-0796
 
+> **Status (6 November 2026, CHG-0814): historical record.** The national coastal map now uses the static method in [national-bathtub-method.md](national-bathtub-method.md). This SFINCS-pilot document is kept for provenance; its open next steps are closed.
+
 Assessed 2026-11-03 after commit `579b694` (CHG-0795). This assessment tests
 alternatives to an unavailable distribution service; it does not adopt a new
 design event or claim a real Paradip simulation. Compact retrieval evidence is

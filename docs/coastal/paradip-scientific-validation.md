@@ -1,5 +1,7 @@
 # Paradip scientific validation execution — CHG-0801
 
+> **Status (6 November 2026, CHG-0814): historical record.** The national coastal map now uses the static method in [national-bathtub-method.md](national-bathtub-method.md). This SFINCS-pilot document is kept for provenance; its open next steps are closed.
+
 **Scientific validation remains incomplete. No historical observational score
 has been computed and no scientifically validated hazard map is available.**
 This work qualifies access to independent observations, checks the existing

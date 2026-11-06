@@ -1,5 +1,7 @@
 # CHG-0785 review fixes — 2026-11-01
 
+> **Status (6 November 2026, CHG-0814): historical record.** The national coastal map now uses the static method in [national-bathtub-method.md](national-bathtub-method.md). This SFINCS-pilot document is kept for provenance; its open next steps are closed.
+
 The three reproduced review findings were resolved sequentially, with regression
 tests run before and after each fix. Original smoke-test evidence is unchanged.
 No dependencies or flood/aggregation methodology changed.

@@ -1,5 +1,7 @@
 # Paradip controlled grid assessment — CHG-0800
 
+> **Status (6 November 2026, CHG-0814): historical record.** The national coastal map now uses the static method in [national-bathtub-method.md](national-bathtub-method.md). This SFINCS-pilot document is kept for provenance; its open next steps are closed.
+
 CHG-0799 was committed as `80c5ca2`. Its native 200 m and 100 m grids produced
 13.48 and 7.27 km² of inundation at a 0.10 m threshold in the same 15 km square.
 That comparison rebuilds terrain, marine classification, roughness, channel

@@ -1,5 +1,7 @@
 # Paradip domain-expansion tests — CHG-0807
 
+> **Status (6 November 2026, CHG-0814): benchmark evidence.** The national coastal map now uses the static method in [national-bathtub-method.md](national-bathtub-method.md). This document's SFINCS outputs are retained as that method's calibration benchmark; no further experiments of this kind are planned.
+
 **Executed:** 5 November 2026, after committing CHG-0804–0806 as `a27ed1e`.
 Four additional real SFINCS runs finished. **Three produced verified output
 packages; one was rejected for invalid negative depths.** The campaign now

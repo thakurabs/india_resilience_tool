@@ -1,5 +1,7 @@
 # Real coastal pilot validation procedure
 
+> **Status (6 November 2026, CHG-0814): historical record.** The national coastal map now uses the static method in [national-bathtub-method.md](national-bathtub-method.md). This SFINCS-pilot document is kept for provenance; its open next steps are closed.
+
 Functional tests do not establish physical skill. Complete the following before
 interpreting a Paradip design-event map as an IRT risk product. Freeze the event
 selection, holdout data, metrics, thresholds and masks before inspecting skill.

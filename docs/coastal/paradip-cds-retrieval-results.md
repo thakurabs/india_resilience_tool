@@ -1,5 +1,7 @@
 # Paradip real hydrograph retrieval — CHG-0798
 
+> **Status (6 November 2026, CHG-0814): historical record.** The national coastal map now uses the static method in [national-bathtub-method.md](national-bathtub-method.md). This SFINCS-pilot document is kept for provenance; its open next steps are closed.
+
 Completed source retrieval on 2026-11-03 after commit `a5e4ba0` (CHG-0797).
 The user configured WSL CDS access and accepted the dataset licence. API
 authentication and accepted CC-BY terms were independently verified without

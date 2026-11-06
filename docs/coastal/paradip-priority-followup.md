@@ -1,5 +1,7 @@
 # Paradip forcing, terrain and assumed-bed follow-up — CHG-0804–0806
 
+> **Status (6 November 2026, CHG-0814): benchmark evidence.** The national coastal map now uses the static method in [national-bathtub-method.md](national-bathtub-method.md). This document's SFINCS outputs are retained as that method's calibration benchmark; no further experiments of this kind are planned.
+
 The subsequent [CHG-0807 domain diagnostic](paradip-domain-diagnostics.md)
 tests larger physical envelopes. The earlier results below retain their
 24 km domain scope; the new diagnostic records material DeltaDTM sensitivity

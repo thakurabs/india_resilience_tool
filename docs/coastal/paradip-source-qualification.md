@@ -1,5 +1,7 @@
 # Paradip bounded source qualification — CHG-0794
 
+> **Status (6 November 2026, CHG-0814): historical record.** The national coastal map now uses the static method in [national-bathtub-method.md](national-bathtub-method.md). This SFINCS-pilot document is kept for provenance; its open next steps are closed.
+
 Executed **2026-11-03**, following the data-led assessment CHG-0793.
 **Partially qualified:** real regional source files and adapter compatibility were
 checked. No model preparation, simulation or scientific validation occurred.

@@ -1,5 +1,7 @@
 # Paradip matched reference experiment — CHG-0803
 
+> **Status (6 November 2026, CHG-0814): benchmark evidence.** The national coastal map now uses the static method in [national-bathtub-method.md](national-bathtub-method.md). This document's SFINCS outputs are retained as that method's calibration benchmark; no further experiments of this kind are planned.
+
 This approved experiment adds three reference simulations to the completed
 CHG-0799 **200 m baseline**, holding its spatial inputs fixed. It isolates the
 effect of adding +0.189 m of regional SLR and compares two lower forcing cases.

@@ -1,5 +1,7 @@
 # IRT coastal inundation pilot: progress and findings
 
+> **Status (6 November 2026, CHG-0814): historical record.** The national coastal map now uses the static method in [national-bathtub-method.md](national-bathtub-method.md). This SFINCS-pilot document is kept for provenance; its open next steps are closed.
+
 **Report date:** 4 November 2026  
 **Coverage:** HydroMT–SFINCS work through CHG-0801, with recommendations discussed subsequently  
 **Evidence snapshot:** `add_flood_depth@d3cb2b7`  

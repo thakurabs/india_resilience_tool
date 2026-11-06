@@ -56,6 +56,13 @@ fits the inland drop rate to retained Paradip SFINCS maps; SFINCS is now the
 calibration benchmark, not the production engine. Upper-estimate anchors:
 `examples/coastal/incois_esl100_baseline_2025.yml`. Tests:
 `tests/test_coastal_bathtub.py`; guide: `docs/coastal/national-bathtub-method.md`.
+Coastal module status (CHG-0814): reused by the national run: `deltadtm.py`,
+`domain_sources.py`, `ar6.py`, `validation_metrics.py`, and `pipeline.write_cog` /
+`pipeline.administrative_statistics`. Frozen benchmark (rerun only for a new SFINCS
+check site): rest of `pipeline.py`, `real_pilot.py`, `synthetic.py`, `fetch_solver.py`,
+`paradip_pilot.py`. Retired, completed experiments: `grid_diagnostics.py`,
+`reference_cases.py`, `controlled_cases.py`, `domain_diagnostics.py`. The rejected
+CHG-0807 case `delta_rp100_32km` stays rejected as a known limitation; not pursued.
 
 CHG-0807: `tools/coastal/domain_sources.py` acquires bounded native windows for
 domain tests via cached, budgeted raster ranges, GEBCO DAP subsetting and a

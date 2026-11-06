@@ -1,5 +1,7 @@
 # Paradip validation observation request — draft, not sent (CHG-0801)
 
+> **Status (6 November 2026, CHG-0814): still relevant.** Independent observations would also let the national static method in [national-bathtub-method.md](national-bathtub-method.md) be scored. The draft remains unsent.
+
 ## INCOIS: historical gauge observations and benchmark metadata
 
 Use the current official [Data Requests Enquiry contact](https://incois.gov.in/site/contactus.jsp)

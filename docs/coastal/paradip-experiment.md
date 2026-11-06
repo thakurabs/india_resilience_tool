@@ -1,5 +1,7 @@
 # Real-data Paradip sensitivity pilot — CHG-0799
 
+> **Status (6 November 2026, CHG-0814): benchmark evidence.** The national coastal map now uses the static method in [national-bathtub-method.md](national-bathtub-method.md). This document's SFINCS outputs are retained as that method's calibration benchmark; no further experiments of this kind are planned.
+
 This experiment builds actual HydroMT-SFINCS inputs from the acquired open data,
 runs the pinned SFINCS 2.3 solver, exports depth/extent COGs and block/district
 tables, and compares maps qualitatively with the recorded Climate Central view.

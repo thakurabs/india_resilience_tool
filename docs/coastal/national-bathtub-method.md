@@ -209,3 +209,21 @@ python -m pytest -q tests/test_coastal_bathtub.py
 The calibration writes to `scratch/coastal/bathtub_calibration_20261106_union/`
 (135 runs, about 15 minutes). The compact results are retained in
 `evidence/bathtub_calibration_20261106/`.
+
+## Scratch retention (CHG-0814; nothing deleted)
+
+`scratch/coastal/` (git-ignored, about 1.3 GB on 6 November 2026).
+
+**Keep, as they are needed to re-run the calibration or the national run:**
+`domain_native_20261105_v4` (GEDTM30 terrain and water mask), `deltadtm_20261105_v4`,
+`pilot_completion_20261103` (COAST-RP global table), `source_qualification_20261103`
+(DTU21/EGM2008/AR6 windows), `phase0_20261106`, `bathtub_calibration_20261106_*`.
+
+**Safe to delete on request** (superseded copies, or SFINCS run folders whose
+compact outputs are already in `docs/coastal/evidence/`): the empty folders,
+`deltadtm_20261105_v3`, `domain_native_20261105`–`_v3`, `paradip_completed_20261103`
+and `_v2`, `paradip_grid_attribution_20261103`, `cds_retrieval_20261103` (524 MB of
+event time series used only to shape SFINCS hydrographs). The remaining SFINCS model
+folders (`paradip_completed_20261103_v3`, `paradip_reference_cases_20261104`,
+`paradip_forcing_ladder_20261105`, `paradip_terrain_20261105`, `paradip_domains_20261105`,
+`paradip_channel_beds_20261105_v2`) are only needed to re-run SFINCS itself.
