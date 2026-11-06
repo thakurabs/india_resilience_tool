@@ -118,6 +118,42 @@ The two sources measure different things:
   that even the upper estimate may understate a severe cyclone. No higher number
   is invented.
 
+### Checking the lower estimate — CHG-0816
+
+The lower estimate (COAST-RP) was checked against a second global model and
+against measured sea levels. Evidence and a script that reproduces the tables:
+`evidence/lower_estimate_check_20261106/`.
+
+**A second global model agrees with COAST-RP.** GTSM-ERA5 (Aleksandrova, Veenstra
+& Muis 2025) uses 75 years of real weather (1950–2024) instead of synthetic
+cyclones. Its 100-year levels match COAST-RP's or fall slightly lower: Paradip
+1.43 m (COAST-RP 1.53), Visakhapatnam 1.08 (1.12), Kochi 0.82 (0.79). Both
+models share the same tide-and-surge engine and leave out waves, so the
+agreement does not make either more reliable.
+
+**Measured sea levels are higher.** These are UHSLC hourly tide-gauge records
+from 2011 onward, with levels above each year's mean:
+
+| Gauge | Typical yearly highest | Highest measured | COAST-RP 100-year | 100-year fitted to measurements | INCOIS 100-year |
+|---|---:|---:|---:|---:|---:|
+| Visakhapatnam (11 years) | 1.28 m | 1.63 m (2017) | 1.12 m | about 2.0 m | 2.15 m |
+| Kochi (10 years) | 0.73 m | 1.10 m (2012) | 0.79 m | about 1.2 m | 1.60 m |
+
+- At both gauges the measured level has already exceeded COAST-RP's "100-year"
+  level within about a decade. COAST-RP understates the rare extremes. At Kochi
+  it does get the typical yearly high right.
+- The 100-year values fitted to measurements fall between our two estimates,
+  closer to the upper one. Paradip's gauge-based values, about 3.1–3.6 m (see
+  the [Odisha pilot](national-odisha-pilot.md)), sit above both.
+- Ten or eleven years are too short for a firm 100-year value; the fitted
+  numbers are indicative, with wide uncertainty. Minicoy has only 3 usable years.
+
+**Ruling (user, 6 November 2026): keep the two estimates as they are for now.**
+The lower estimate stays COAST-RP. Wherever it is shown, it must be described as
+a **model minimum without waves that measured sea levels have already exceeded
+at Visakhapatnam and Kochi**, not as a likely outcome. The upper (INCOIS-based)
+estimate is closer to the measurements.
+
 ## Paradip calibration — CHG-0811
 
 `tools/coastal/bathtub_calibration.py` runs the method on the same native 30 m
