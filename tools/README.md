@@ -21,6 +21,16 @@ Runs no solver and downloads nothing. Upper-estimate anchors:
 `examples/coastal/incois_esl100_baseline_2025.yml`. Guide:
 [national method](../docs/coastal/national-bathtub-method.md).
 
+`python -m tools.coastal.national_sources --spec examples/coastal/national_odisha.yml [--dry-run]`
+downloads, per DeltaDTM tile, the terrain/water tile and a GEDTM30 water-mask crop,
+plus regional EGM2008 geoid and DTU21 mean-sea-surface windows, into the spec's
+`sources_dir` (reused, never overwritten). `python -m tools.coastal.national_run
+--spec examples/coastal/national_odisha.yml [--dry-run]` computes point water levels
+(both estimates, every scenario, yearly-high-water reference), floods each tile and
+writes depth GeoTIFFs plus `blocks.csv`/`districts.csv`/`levels.csv`/`run.json` to
+`work_dir`. Both run in the main `irt` env (CHG-0812). Guide:
+[Odisha pilot](../docs/coastal/national-odisha-pilot.md).
+
 ## Coastal HydroMT–SFINCS pilot (CHG-0785)
 
 `python -m tools.coastal.domain_sources --directory <new-directory>` downloads

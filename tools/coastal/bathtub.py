@@ -57,7 +57,8 @@ def attenuated_flood(
     Args:
         ground: 2-D ground elevation. NaN marks unknown cells, which block flow
             unless they are conduits.
-        seed_level: 2-D water level at ocean seed cells; NaN elsewhere.
+        seed_level: 2-D water level at ocean seed cells; NaN elsewhere. Seed
+            levels are fixed boundary values and are never raised.
         conduit: 2-D bool, open water (rivers, lakes, lagoons, sea) that is
             always wet once reached, whatever its ground value.
         dx_m: east-west cell size in metres, scalar or one value per row
@@ -91,7 +92,16 @@ def attenuated_flood(
     flat_floor = floor.ravel()
     flat_pass = passable.ravel()
 
-    heap = [(-flat_surface[i], int(i)) for i in np.flatnonzero(seeds.ravel())]
+    # Seeds are fixed boundary levels: they are never raised by a neighbouring
+    # seed, so only seeds touching a non-seed cell need to enter the queue.
+    # (Interior open sea can hold millions of cells per DeltaDTM tile.)
+    frontier = np.zeros_like(seeds)
+    frontier[1:, :] |= seeds[1:, :] & ~seeds[:-1, :]
+    frontier[:-1, :] |= seeds[:-1, :] & ~seeds[1:, :]
+    frontier[:, 1:] |= seeds[:, 1:] & ~seeds[:, :-1]
+    frontier[:, :-1] |= seeds[:, :-1] & ~seeds[:, 1:]
+    flat_seed = seeds.ravel()
+    heap = [(-flat_surface[i], int(i)) for i in np.flatnonzero(frontier.ravel())]
     heapq.heapify(heap)
     while heap:
         negative, index = heapq.heappop(heap)
@@ -109,7 +119,12 @@ def attenuated_flood(
                 continue
             n = nr * cols + nc
             candidate = level - drop
-            if flat_pass[n] and candidate > flat_floor[n] and candidate > flat_surface[n]:
+            if (
+                not flat_seed[n]
+                and flat_pass[n]
+                and candidate > flat_floor[n]
+                and candidate > flat_surface[n]
+            ):
                 flat_surface[n] = candidate
                 heapq.heappush(heap, (-candidate, n))
     surface[~np.isfinite(surface)] = np.nan

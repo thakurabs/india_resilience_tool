@@ -181,6 +181,8 @@ in water level) on DeltaDTM terrain, with two bounding water levels: COAST-RP
 RP100 (lower) and an INCOIS-2025-anchored upper estimate, each plus AR6 sea-level
 rise. The SFINCS runs above become its calibration benchmark. See the
 [national method](docs/coastal/national-bathtub-method.md).
+The [Odisha pilot](docs/coastal/national-odisha-pilot.md) runs it for the whole
+Odisha coast for 7 scenarios × 2 estimates in about 12 minutes (CHG-0812).
 
 ### Prerequisites
 - Python 3.10+

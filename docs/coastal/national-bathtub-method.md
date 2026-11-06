@@ -179,6 +179,11 @@ well as DeltaDTM. It is a global, range-readable file, and the Paradip crop was
 
 ## What the national run (CHG-0812/0813) still needs
 
+> **Update (CHG-0812):** items 1, 3, 4 and 5 below are now implemented and tested
+> in the [Odisha pilot](national-odisha-pilot.md). Item 1 changed on the way: the
+> offset is taken 10–30 km offshore, because the shoreline value is contaminated
+> by land. Item 2 uses the published IRT Sea Level Rise layer.
+
 1. **Vertical reference.** DeltaDTM heights are EGM2008 geoid heights; storm-tide
    levels are above mean sea level. At Paradip, mean sea level sits 0.658 m above
    the geoid. This offset varies along the coast and must be sampled at each

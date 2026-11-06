@@ -1,0 +1,154 @@
+# Odisha pilot of the national coastal flood map — CHG-0812
+
+**Date:** 6 November 2026. **Method:** [national-bathtub-method.md](national-bathtub-method.md).
+**Evidence:** `evidence/national_odisha_20261106/`.
+
+This is a screening estimate of where a 100-year coastal flood could reach,
+today and with future sea-level rise. It is not a flood forecast and has not
+been checked against observed floods.
+
+## What was run
+
+- **Area:** the whole Odisha coast (19.1–21.6°N), as 8 DeltaDTM tiles with a
+  0.15° overlap from neighbouring tiles so water can cross tile edges.
+- **Scenarios:** today (no added sea-level rise), and SSP2-4.5 and SSP5-8.5 in
+  2030, 2050 and 2070. Each scenario has a **lower** and an **upper** water-level
+  estimate.
+- **Reference:** land already wet at a typical yearly high water (COAST-RP 1-year level).
+- **Drop rate:** 0.2 m per km inland (calibrated at Paradip).
+- **Runtime:** 120 flood runs in about 12 minutes in total on this machine.
+- **Downloads:** about 120 MB in total (DeltaDTM tiles, GEDTM30 water-mask crops,
+  geoid and mean-sea-surface windows). Receipts with hashes are in
+  `source_receipts/`.
+
+### Water level at each coastal point
+
+`levels.csv` lists every COAST-RP point used (37, including neighbouring Andhra
+Pradesh and West Bengal points that feed the tile overlaps):
+
+| Part | Odisha range | Source |
+|---|---|---|
+| 100-year storm tide (lower estimate) | 1.3–3.4 m | COAST-RP |
+| Extra for the upper estimate | 0.84–1.06 m | INCOIS 2025 gap, interpolated along the coast |
+| Mean sea level above the terrain's zero (geoid) | 0.75–1.03 m | DTU21 minus EGM2008, 10–30 km offshore |
+| Sea-level rise, SSP5-8.5 2050 | 0.19–0.20 m | IRT Sea Level Rise layer (AR6), nearest coastal district |
+
+**A correction found during the pilot.** At the shoreline itself, the satellite
+mean sea surface is contaminated by land. At one Ganjam point it gave 0.47 m,
+against 0.91 m just 7 km offshore. Each point therefore uses the median over sea
+cells 10–30 km away. At Paradip this gives 0.80 m, compared with 0.66 m in the
+SFINCS pilot. The calibrated drop rate is not affected, because SFINCS and the
+static method were given the same water level during calibration. Six points at
+the edge of the downloaded area had no sea cells in range and took the value of
+the nearest point (flagged by `msl_offset_sea_cells` = 0 in `levels.csv`).
+
+## Results
+
+Flooded land, Odisha total, km² (depth ≥ 0.10 m):
+
+| Scenario | Lower, total | Lower, beyond yearly high water | Upper, total | Upper, beyond yearly high water |
+|---|---:|---:|---:|---:|
+| Today | 825 | 585 | 1,866 | 1,625 |
+| SSP2-4.5, 2030 | 891 | 650 | 1,961 | 1,720 |
+| SSP2-4.5, 2050 | 979 | 738 | 2,064 | 1,824 |
+| SSP2-4.5, 2070 | 1,091 | 850 | 2,187 | 1,946 |
+| SSP5-8.5, 2030 | 895 | 654 | 1,965 | 1,724 |
+| SSP5-8.5, 2050 | 1,005 | 764 | 2,095 | 1,854 |
+| SSP5-8.5, 2070 | 1,158 | 917 | 2,264 | 2,023 |
+
+About **241 km² is already wet at a typical yearly high water**: tidal flats,
+marshes and mangroves that the terrain model counts as land, mostly on the
+Balasore and Bhadrak coast. The "beyond yearly high water" columns remove it, so
+they show the extra area a 100-year flood adds.
+
+By district, area beyond yearly high water, km²:
+
+| District | Today, lower | Today, upper | SSP5-8.5 2050, lower | SSP5-8.5 2050, upper |
+|---|---:|---:|---:|---:|
+| Baleshwar | 205 | 424 | 245 | 459 |
+| Bhadrak | 240 | 414 | 278 | 452 |
+| Kendrapara | 98 | 371 | 147 | 420 |
+| Jagatsinghapur | 26 | 203 | 53 | 238 |
+| Puri | 15 | 175 | 36 | 225 |
+| Ganjam | 1 | 38 | 4 | 60 |
+
+![Odisha quick-look](evidence/national_odisha_20261106/quicklook_odisha.png)
+
+### What the results say
+
+- **The gap between the lower and upper estimates is larger than the effect of
+  sea-level rise.** Sea-level rise to 2050 adds about 180 km² (lower) to 230 km²
+  (upper). The choice of water-level source changes the answer by about
+  1,000 km². This is why both estimates are shown.
+- **The flood reaches 2–10 km inland,** widest on the low Balasore and Bhadrak
+  coast and the Mahanadi delta, and narrowest on the steeper Puri and Ganjam coast.
+- **The block ranking is plausible.** The most-affected blocks are Baliapal,
+  Basudevpur, Rajnagar, Astaranga, Erasama and Mahakalapada. Erasama and the
+  Rajnagar–Mahakalapada coast were among the worst hit by the 1999 super cyclone.
+  This is a qualitative check only.
+- **The 1999 super cyclone pushed water further inland** than even the upper
+  estimate shows here. That is consistent with the warning that both water-level
+  sources are probably low for the most severe cyclones on this coast.
+
+### Riverine co-exposure flag
+
+A block is flagged when at least 1% of its area floods from the coast **and**
+at least 1% from rivers (JRC RP100 extent, same total-area basis). In coastal
+Odisha the riverine layer floods 70–95% of most delta blocks, so **every
+coastally flooded block is also flagged**. That is a true finding for a delta,
+not a fault. The flag should separate blocks on steeper coasts. Both shares are
+in `blocks.csv`, so users can see the amounts, not just the flag.
+
+## Outputs
+
+In `scratch/coastal/national_odisha_20261106_v2/` (git-ignored). Compact copies
+of the tables are in the evidence folder.
+
+- `depth/{scenario}__{bound}/{tile}.tif`: maximum depth on land in metres. 0 is
+  dry land; NoData is open water or unknown. 30 m grid (1 arc-second), EGM2008
+  reference, with method and quality tags.
+- `blocks.csv`: for every block within the region, filtered to Odisha (260 blocks).
+  Columns per scenario and bound: `flooded_km2__`, `flooded_share__` (of total
+  block area), `flooded_beyond_yearly_km2__`, `mean_depth_m__` and `coexposed__`,
+  plus `riverine_rp100_extent_share` and `modelled_land_km2`.
+- `districts.csv`: the same areas summed by district.
+- `levels.csv`: every input to the water level at each point.
+- `run.json`: settings, per-tile counts, per-run timings and output hashes.
+
+## Limits
+
+- **Single-site calibration** (Paradip), against SFINCS, not observations.
+- **Lagoons and long estuaries lose water level with distance** like land does.
+  Chilika barely floods its shores. That may be realistic, because its narrow
+  mouth damps surges, but it is untested.
+- **Waves, rainfall and river flow are not combined** with the coastal level;
+  rivers appear only through the co-exposure flag.
+- **Tidal flats** are separated by the yearly-high-water reference, not removed
+  from the terrain.
+
+## Reproduce
+
+Run from the repository root with the main `irt` environment:
+
+```bash
+python -m tools.coastal.national_sources --spec examples/coastal/national_odisha.yml --dry-run
+python -m tools.coastal.national_sources --spec examples/coastal/national_odisha.yml
+python -m tools.coastal.national_run --spec examples/coastal/national_odisha.yml --dry-run
+python -m tools.coastal.national_run --spec examples/coastal/national_odisha.yml
+python -m pytest -q tests/test_coastal_bathtub.py tests/test_coastal_national_run.py
+```
+
+`national_sources` reuses anything already downloaded and never overwrites it.
+`national_run` writes to the spec's `work_dir`.
+
+## Toward a national run
+
+At about 90 seconds per tile, the roughly 90 coastal tiles would take about
+2–3 hours and need about 1.2 GB of downloads. Before that run:
+
+1. Add per-state specs, or one national spec, listing the tiles from
+   `evidence/national_phase0_20261106/deltadtm_india_tiles.csv`.
+2. Lakshadweep has no nearby COAST-RP point; its lower estimate needs the flagged
+   fallback described in the method document.
+3. Decide how the dashboard presents the two estimates and the yearly-high-water
+   reference.

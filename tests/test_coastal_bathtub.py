@@ -183,3 +183,14 @@ def test_union_water_adds_creeks_mapped_only_by_the_other_product():
     merged = bc.union_water(primary, other)
     assert merged["conduit"][1, 1:3].all() and np.isnan(merged["ground"][1, 1:3]).all()
     assert not merged["conduit"][0, 1:].any()
+
+
+def test_seed_levels_are_fixed_and_interior_sea_is_not_needed():
+    """Neighbouring seeds keep their own level; land takes the best frontier path."""
+    ground = np.full((1, 4), np.nan)
+    ground[0, 3] = 0.0
+    conduit = np.array([[True, True, True, False]])
+    s = np.array([[2.0, 1.0, 0.5, np.nan]])
+    surface = bathtub.attenuated_flood(ground, s, conduit, 1000.0, 1000.0, 0.1)
+    np.testing.assert_allclose(surface[0, :3], [2.0, 1.0, 0.5])
+    assert surface[0, 3] == pytest.approx(0.4)

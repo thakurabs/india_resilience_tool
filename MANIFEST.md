@@ -56,6 +56,13 @@ fits the inland drop rate to retained Paradip SFINCS maps; SFINCS is now the
 calibration benchmark, not the production engine. Upper-estimate anchors:
 `examples/coastal/incois_esl100_baseline_2025.yml`. Tests:
 `tests/test_coastal_bathtub.py`; guide: `docs/coastal/national-bathtub-method.md`.
+CHG-0812: `tools/coastal/national_sources.py` (bounded per-tile downloads) and
+`tools/coastal/national_run.py` (point levels, tiled flooding with halo, block/district
+tables, riverine co-exposure flag from `jrc_flood_extent_rp100`). Spec:
+`examples/coastal/national_odisha.yml`; tests: `tests/test_coastal_national_run.py`;
+guide: `docs/coastal/national-odisha-pilot.md`. Outputs are scratch-only; nothing is
+published to `processed_optimised` yet. `domain_sources.py` now imports netCDF4 lazily
+and `crop_raster` takes an optional bounds validator.
 Coastal module status (CHG-0814): reused by the national run: `deltadtm.py`,
 `domain_sources.py`, `ar6.py`, `validation_metrics.py`, and `pipeline.write_cog` /
 `pipeline.administrative_statistics`. Frozen benchmark (rerun only for a new SFINCS

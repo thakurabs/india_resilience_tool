@@ -14,14 +14,17 @@ from pathlib import Path
 import re
 import threading
 import urllib.request
+from typing import TYPE_CHECKING
 
-import netCDF4
 import numpy as np
 import rasterio
 from rasterio.windows import from_bounds, Window
 
 from tools.coastal import pipeline
 from tools.coastal.deltadtm import RangeReader
+
+if TYPE_CHECKING:  # netCDF4 is imported lazily; the irt env has no netCDF4 (CHG-0812)
+    import netCDF4
 
 RASTERS = {
     "terrain": "https://s3.opengeohub.org/global/dtm/v1.2/gedtm_rf_m_30m_s_20060101_20151231_go_epsg.4326.3855_v1.2.tif",
@@ -112,9 +115,15 @@ class CachedRasterReader(io.RawIOBase):
         return b"".join(pieces)
 
 
-def crop_raster(url: str, bounds: list[float], target: Path) -> dict:
-    """Read a native window and interpolation halo, preserving masks/metadata."""
-    validate_bounds(bounds)
+def crop_raster(
+    url: str, bounds: list[float], target: Path, validator=validate_bounds
+) -> dict:
+    """Read a native window and interpolation halo, preserving masks/metadata.
+
+    ``validator`` checks the requested bounds; the default restricts reads to the
+    Paradip tile. The national run (CHG-0812) passes its own coastal-window check.
+    """
+    validator(bounds)
     reader = remote_reader(url)
     cache = {}
 
@@ -174,6 +183,8 @@ def subset_netcdf(
     ds: netCDF4.Dataset, key: str, bounds: list[float], target: Path
 ) -> dict:
     """Copy only the requested coordinate window; decode packing exactly once."""
+    import netCDF4  # noqa: F811 -- runtime import for writing the subset
+
     validate_bounds(bounds)
     lat, lon = np.asarray(ds["lat"][:]), np.asarray(ds["lon"][:])
     west, south, east, north = bounds
@@ -220,6 +231,8 @@ def subset_netcdf(
 
 def dtu_window(bounds: list[float], target: Path) -> dict:
     """Enforce a transfer ceiling through a local range relay for the source NetCDF."""
+    import netCDF4
+
     reader = remote_reader(DTU)
     lock = threading.Lock()
     errors = []
@@ -278,6 +291,8 @@ def dtu_window(bounds: list[float], target: Path) -> dict:
 
 def acquire(directory: Path, bounds: list[float]) -> Path:
     """Acquire each source sequentially, recording progress for a new directory."""
+    import netCDF4  # noqa: F811
+
     validate_bounds(bounds)
     if directory.exists():
         raise FileExistsError(directory)

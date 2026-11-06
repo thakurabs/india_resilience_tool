@@ -1,0 +1,26 @@
+{
+  "change_id": "CHG-0812",
+  "classes": "2 = water",
+  "source_url": "https://s3.opengeohub.org/global/dtm/v1.2/gedtm_mask_c_30m_s_20060101_20151231_go_epsg.4326.3855_v1.2.tif",
+  "source_bytes": 27838034916,
+  "etag": "\"020af991e7a12d655868fa45ea5a077f-6638\"",
+  "source_crs": "EPSG:4326",
+  "source_shape": [
+    540009,
+    1296009
+  ],
+  "crop_bounds": [
+    86.84958333354015,
+    20.84958333328362,
+    88.15041666687446,
+    22.150416666617957
+  ],
+  "shape": [
+    4683,
+    4683
+  ],
+  "range_bytes_received": 1245184,
+  "vertical_transformation_applied": false,
+  "path": "D:\\projects\\india_resilience_tool\\scratch\\coastal\\national_sources\\gedtm_mask\\N21E087.tif",
+  "sha256": "33f08c76641d13e15d16e3fa81ae2699ac4613b128c9549ffba165b3741b1e5f"
+}
