@@ -1,0 +1,116 @@
+tile,lon,lat,compressed_mb,states
+DeltaDTM_v1_1_N06E093.tif,93,6,0.876108,Andaman & Nicobar Islands
+DeltaDTM_v1_1_N07E093.tif,93,7,1.773166,Andaman & Nicobar Islands
+DeltaDTM_v1_1_N08E073.tif,73,8,0.042408,Lakshadweep
+DeltaDTM_v1_1_N08E076.tif,76,8,3.758495,Kerala
+DeltaDTM_v1_1_N08E077.tif,77,8,6.823796,Kerala; Tamil Nadu
+DeltaDTM_v1_1_N08E078.tif,78,8,4.025775,Tamil Nadu
+DeltaDTM_v1_1_N08E093.tif,93,8,1.045709,Andaman & Nicobar Islands
+DeltaDTM_v1_1_N09E076.tif,76,9,17.691914,Kerala
+DeltaDTM_v1_1_N09E078.tif,78,9,15.450901,Tamil Nadu
+DeltaDTM_v1_1_N09E079.tif,79,9,4.199823,Tamil Nadu
+DeltaDTM_v1_1_N09E092.tif,92,9,0.465748,Andaman & Nicobar Islands
+DeltaDTM_v1_1_N10E072.tif,72,10,0.069675,Lakshadweep
+DeltaDTM_v1_1_N10E073.tif,73,10,0.062235,Lakshadweep
+DeltaDTM_v1_1_N10E075.tif,75,10,1.633203,Kerala
+DeltaDTM_v1_1_N10E076.tif,76,10,14.029393,Kerala; Tamil Nadu
+DeltaDTM_v1_1_N10E079.tif,79,10,23.413116,Puducherry; Tamil Nadu
+DeltaDTM_v1_1_N10E092.tif,92,10,1.887625,Andaman & Nicobar Islands
+DeltaDTM_v1_1_N11E072.tif,72,11,0.072432,Lakshadweep
+DeltaDTM_v1_1_N11E073.tif,73,11,0.024638,Lakshadweep
+DeltaDTM_v1_1_N11E075.tif,75,11,9.811587,Karnataka; Kerala; Puducherry
+DeltaDTM_v1_1_N11E076.tif,76,11,2.251694,Karnataka; Kerala; Tamil Nadu
+DeltaDTM_v1_1_N11E079.tif,79,11,16.049219,Puducherry; Tamil Nadu
+DeltaDTM_v1_1_N11E092.tif,92,11,3.343832,Andaman & Nicobar Islands
+DeltaDTM_v1_1_N11E093.tif,93,11,0.257228,Andaman & Nicobar Islands
+DeltaDTM_v1_1_N12E074.tif,74,12,2.157399,Karnataka; Kerala
+DeltaDTM_v1_1_N12E075.tif,75,12,4.147767,Karnataka; Kerala
+DeltaDTM_v1_1_N12E079.tif,79,12,5.524135,Puducherry; Tamil Nadu
+DeltaDTM_v1_1_N12E080.tif,80,12,5.396853,Tamil Nadu
+DeltaDTM_v1_1_N12E092.tif,92,12,7.551357,Andaman & Nicobar Islands
+DeltaDTM_v1_1_N12E093.tif,93,12,0.485603,Andaman & Nicobar Islands
+DeltaDTM_v1_1_N13E074.tif,74,13,7.110612,Karnataka
+DeltaDTM_v1_1_N13E079.tif,79,13,2.961471,Andhra Pradesh; Tamil Nadu
+DeltaDTM_v1_1_N13E080.tif,80,13,11.095607,Andhra Pradesh; Tamil Nadu
+DeltaDTM_v1_1_N13E092.tif,92,13,3.387441,Andaman & Nicobar Islands
+DeltaDTM_v1_1_N13E093.tif,93,13,1.018831,Andaman & Nicobar Islands
+DeltaDTM_v1_1_N13E094.tif,94,13,0.023078,Andaman & Nicobar Islands
+DeltaDTM_v1_1_N14E074.tif,74,14,4.674782,Goa; Karnataka
+DeltaDTM_v1_1_N14E079.tif,79,14,8.268484,Andhra Pradesh
+DeltaDTM_v1_1_N14E080.tif,80,14,6.804297,Andhra Pradesh
+DeltaDTM_v1_1_N15E073.tif,73,15,5.767386,Goa; Maharashtra
+DeltaDTM_v1_1_N15E074.tif,74,15,2.02664,Goa; Karnataka; Maharashtra
+DeltaDTM_v1_1_N15E079.tif,79,15,4.936636,Andhra Pradesh
+DeltaDTM_v1_1_N15E080.tif,80,15,14.448491,Andhra Pradesh
+DeltaDTM_v1_1_N15E081.tif,81,15,0.693744,Andhra Pradesh
+DeltaDTM_v1_1_N16E073.tif,73,16,3.796263,Maharashtra
+DeltaDTM_v1_1_N16E080.tif,80,16,20.441242,Andhra Pradesh; Telangana
+DeltaDTM_v1_1_N16E081.tif,81,16,29.071479,Andhra Pradesh
+DeltaDTM_v1_1_N16E082.tif,82,16,7.567109,Andhra Pradesh; Puducherry
+DeltaDTM_v1_1_N17E073.tif,73,17,3.00839,Maharashtra
+DeltaDTM_v1_1_N17E081.tif,81,17,3.017455,Andhra Pradesh; Chhattisgarh; Odisha; Telangana
+DeltaDTM_v1_1_N17E082.tif,82,17,7.07427,Andhra Pradesh; Odisha
+DeltaDTM_v1_1_N17E083.tif,83,17,3.066423,Andhra Pradesh
+DeltaDTM_v1_1_N18E072.tif,72,18,2.681895,Maharashtra
+DeltaDTM_v1_1_N18E073.tif,73,18,6.755942,Maharashtra
+DeltaDTM_v1_1_N18E083.tif,83,18,4.827875,Andhra Pradesh; Odisha
+DeltaDTM_v1_1_N18E084.tif,84,18,4.587698,Andhra Pradesh; Odisha
+DeltaDTM_v1_1_N19E072.tif,72,19,8.326616,Maharashtra
+DeltaDTM_v1_1_N19E073.tif,73,19,5.086676,Maharashtra
+DeltaDTM_v1_1_N19E084.tif,84,19,5.492161,Andhra Pradesh; Odisha
+DeltaDTM_v1_1_N19E085.tif,85,19,10.222111,Odisha
+DeltaDTM_v1_1_N19E086.tif,86,19,2.054335,Odisha
+DeltaDTM_v1_1_N20E070.tif,70,20,3.999033,"Dadra, Nagar Haveli, Daman & Diu; Gujarat"
+DeltaDTM_v1_1_N20E071.tif,71,20,2.911627,"Dadra, Nagar Haveli, Daman & Diu; Gujarat"
+DeltaDTM_v1_1_N20E072.tif,72,20,7.255039,"Dadra, Nagar Haveli, Daman & Diu; Gujarat; Maharashtra"
+DeltaDTM_v1_1_N20E073.tif,73,20,2.601184,"Dadra, Nagar Haveli, Daman & Diu; Gujarat; Maharashtra"
+DeltaDTM_v1_1_N20E085.tif,85,20,9.387146,Odisha
+DeltaDTM_v1_1_N20E086.tif,86,20,36.800135,Odisha
+DeltaDTM_v1_1_N20E087.tif,87,20,0.108524,Odisha
+DeltaDTM_v1_1_N21E069.tif,69,21,9.607616,Gujarat
+DeltaDTM_v1_1_N21E070.tif,70,21,6.205978,Gujarat
+DeltaDTM_v1_1_N21E071.tif,71,21,5.347797,Gujarat
+DeltaDTM_v1_1_N21E072.tif,72,21,23.438031,Gujarat
+DeltaDTM_v1_1_N21E073.tif,73,21,7.43032,Gujarat; Maharashtra
+DeltaDTM_v1_1_N21E086.tif,86,21,13.660783,Odisha; West Bengal
+DeltaDTM_v1_1_N21E087.tif,87,21,17.123348,Odisha; West Bengal
+DeltaDTM_v1_1_N21E088.tif,88,21,14.211576,West Bengal
+DeltaDTM_v1_1_N21E089.tif,89,21,8.544871,West Bengal
+DeltaDTM_v1_1_N21E092.tif,92,21,13.556993,Mizoram
+DeltaDTM_v1_1_N22E068.tif,68,22,0.620671,Gujarat
+DeltaDTM_v1_1_N22E069.tif,69,22,15.003068,Gujarat
+DeltaDTM_v1_1_N22E070.tif,70,22,10.503291,Gujarat
+DeltaDTM_v1_1_N22E071.tif,71,22,6.167073,Gujarat
+DeltaDTM_v1_1_N22E072.tif,72,22,34.550591,Gujarat
+DeltaDTM_v1_1_N22E073.tif,73,22,3.995046,Gujarat
+DeltaDTM_v1_1_N22E087.tif,87,22,29.903942,Odisha; West Bengal
+DeltaDTM_v1_1_N22E088.tif,88,22,47.1295,West Bengal
+DeltaDTM_v1_1_N22E089.tif,89,22,44.758685,West Bengal
+DeltaDTM_v1_1_N22E091.tif,91,22,25.98495,Tripura
+DeltaDTM_v1_1_N22E092.tif,92,22,6.096906,Mizoram
+DeltaDTM_v1_1_N23E068.tif,68,23,18.947852,Gujarat
+DeltaDTM_v1_1_N23E069.tif,69,23,22.262374,Gujarat
+DeltaDTM_v1_1_N23E070.tif,70,23,21.049595,Gujarat
+DeltaDTM_v1_1_N23E071.tif,71,23,26.068493,Gujarat
+DeltaDTM_v1_1_N23E072.tif,72,23,1.631011,Gujarat
+DeltaDTM_v1_1_N23E087.tif,87,23,7.973749,Jharkhand; West Bengal
+DeltaDTM_v1_1_N23E088.tif,88,23,47.691603,West Bengal
+DeltaDTM_v1_1_N23E091.tif,91,23,23.445477,Tripura
+DeltaDTM_v1_1_N24E068.tif,68,24,42.739598,Gujarat
+DeltaDTM_v1_1_N24E069.tif,69,24,35.707383,Gujarat
+DeltaDTM_v1_1_N24E070.tif,70,24,8.935247,Gujarat; Rajasthan
+DeltaDTM_v1_1_N24E071.tif,71,24,15.525869,Gujarat; Rajasthan
+DeltaDTM_v1_1_N24E087.tif,87,24,6.834619,Bihar; Jharkhand; West Bengal
+DeltaDTM_v1_1_N24E088.tif,88,24,41.081,West Bengal
+DeltaDTM_v1_1_N24E091.tif,91,24,43.001982,Tripura
+DeltaDTM_v1_1_N24E092.tif,92,24,22.520072,Assam; Manipur; Mizoram; Tripura
+DeltaDTM_v1_1_N25E086.tif,86,25,0.935559,Bihar
+DeltaDTM_v1_1_N25E087.tif,87,25,12.25642,Bihar; Jharkhand; West Bengal
+DeltaDTM_v1_1_N25E088.tif,88,25,21.563149,Bihar; West Bengal
+DeltaDTM_v1_1_N25E089.tif,89,25,34.355781,Assam; Meghalaya; West Bengal
+DeltaDTM_v1_1_N25E090.tif,90,25,10.466291,Assam; Meghalaya
+DeltaDTM_v1_1_N25E091.tif,91,25,9.323669,Assam; Meghalaya
+DeltaDTM_v1_1_N25E092.tif,92,25,2.810284,Assam; Meghalaya
+DeltaDTM_v1_1_N26E069.tif,69,26,5.492816,Rajasthan
+DeltaDTM_v1_1_N26E089.tif,89,26,2.663724,Assam; West Bengal
+DeltaDTM_v1_1_N26E090.tif,90,26,1.947903,Assam; Meghalaya

@@ -175,6 +175,13 @@ The [domain-expansion diagnostic](docs/coastal/paradip-domain-diagnostics.md)
 tests 24/32/40 km envelopes under stronger forcing and DeltaDTM terrain while
 freezing the original inner surfaces and reporting square (CHG-0807).
 
+**Change of direction (CHG-0811, 6 November 2026).** The national coastal product
+will use a published static method (connected flooding with a fixed inland drop
+in water level) on DeltaDTM terrain, with two bounding water levels: COAST-RP
+RP100 (lower) and an INCOIS-2025-anchored upper estimate, each plus AR6 sea-level
+rise. The SFINCS runs above become its calibration benchmark. See the
+[national method](docs/coastal/national-bathtub-method.md).
+
 ### Prerequisites
 - Python 3.10+
 - Conda

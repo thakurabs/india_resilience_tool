@@ -1,0 +1,29 @@
+# CHG-0811: upper-estimate anchors for the two-bounding-estimate coastal levels.
+#
+# Source: INCOIS technical report ESSO-INCOIS-OMDA-TR-04(2025), Table 1,
+# "present-day values (baseline) of extreme sea levels and their components".
+# https://incois.gov.in/documents/Reports/TechnicalReports/TR_ESSO-INCOIS-OMDA-TR-04%282025%29_20250725114934.pdf
+# Retrieved 2026-11-06, sha256 4ce91178420eb38ce9e62c8baacdc776ca6a9a8f7f07f7e377ec6f918ddfd471.
+#
+# Construction (report Appendix A): ESL = MSL + high-tide maximum + climate extremes,
+# climate extremes = storm surge + 0.2 * Hs (rough wave set-up); the three parts
+# are sampled and summed, then fitted with a GEV (100-year level). "Present day"
+# is 2020; MSL is relative to 1995-2014. Values in metres, median (17th-83rd).
+# The report notes it underestimates ESL in the north Bay of Bengal (Paradip)
+# compared with Sindhu et al. (2011).
+#
+# uplift_m = esl - msl - coast_rp_rp100: the gap added on top of COAST-RP RP100
+# (station coast_rp_index) to form the upper estimate. The 2020 MSL term is
+# removed so that AR6 sea-level rise (relative to 1995-2014) is not counted twice.
+gauges:
+  Bhavnagar:       {state: Gujarat,          lat: 21.8, lon: 72.3, msl: 0.08, tide: 5.22, ce: 1.56, esl: 6.88, coast_rp_index: 17095, coast_rp_rp100: 4.416, uplift_m: 2.384}
+  Mumbai:          {state: Maharashtra,      lat: 18.9, lon: 72.8, msl: 0.04, tide: 2.64, ce: 1.54, esl: 4.22, coast_rp_index: 17074, coast_rp_rp100: 3.028, uplift_m: 1.152}
+  Mormugao:        {state: Goa,              lat: 15.4, lon: 73.8, msl: 0.04, tide: 1.11, ce: 1.53, esl: 2.68, coast_rp_index: 12093, coast_rp_rp100: 1.254, uplift_m: 1.386}
+  Mangalore:       {state: Karnataka,        lat: 12.9, lon: 74.8, msl: 0.04, tide: 1.78, ce: 1.22, esl: 3.04, coast_rp_index: 12086, coast_rp_rp100: 0.933, uplift_m: 2.067}
+  Cochin:          {state: Kerala,           lat: 10.0, lon: 76.3, msl: 0.05, tide: 0.54, ce: 1.06, esl: 1.65, coast_rp_index: 17059, coast_rp_rp100: 0.788, uplift_m: 0.812}
+  Minicoy:         {state: Lakshadweep,      lat: 8.3,  lon: 73.1, msl: 0.05, tide: 0.59, ce: 0.97, esl: 1.62, coast_rp_index: 9804, coast_rp_rp100: 0.619, uplift_m: 0.951}
+  Chennai:         {state: Tamil Nadu,       lat: 13.1, lon: 80.3, msl: 0.03, tide: 0.69, ce: 0.83, esl: 1.56, coast_rp_index: 17014, coast_rp_rp100: 0.867, uplift_m: 0.663}
+  Visakhapatnam:   {state: Andhra Pradesh,   lat: 17.7, lon: 83.3, msl: 0.03, tide: 0.91, ce: 1.23, esl: 2.18, coast_rp_index: 16989, coast_rp_rp100: 1.119, uplift_m: 1.031}
+  Paradip:         {state: Odisha,           lat: 20.3, lon: 86.7, msl: 0.03, tide: 1.21, ce: 1.37, esl: 2.62, coast_rp_index: 18320, coast_rp_rp100: 1.534, uplift_m: 1.056}
+  Diamond Harbour: {state: West Bengal,      lat: 22.2, lon: 88.2, msl: 0.06, tide: 2.57, ce: 1.16, esl: 3.79, coast_rp_index: 18312, coast_rp_rp100: 2.999, uplift_m: 0.731}
+  Port Blair:      {state: Andaman & Nicobar Islands, lat: 11.6, lon: 92.7, msl: 0.05, tide: 1.19, ce: 0.64, esl: 1.88, coast_rp_index: 9913, coast_rp_rp100: 1.083, uplift_m: 0.747}

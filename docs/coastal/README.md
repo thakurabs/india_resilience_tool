@@ -1,5 +1,10 @@
 # HydroMT–SFINCS coastal pilot (CHG-0785)
 
+> **Direction changed on 6 November 2026 (CHG-0811).** The national coastal map
+> will use the static method in [national-bathtub-method.md](national-bathtub-method.md).
+> SFINCS, documented below, is now its calibration benchmark rather than the
+> production engine.
+
 This offline pipeline prepares a regular-grid HydroMT-SFINCS model, runs the
 real SFINCS solver and exports land inundation COGs and administrative CSVs.
 It does not publish a dashboard metric. Functional acceptance uses artificial

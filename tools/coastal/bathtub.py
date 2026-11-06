@@ -1,0 +1,184 @@
+"""Connected, attenuated static coastal inundation ("bathtub with attenuation").
+
+CHG-0811. Screening-level method for national coastal flood exposure:
+
+* Water enters only from ocean seed cells, and moves only through four-neighbour
+  connected cells that are already wet (land whose ground lies below the local
+  water surface, or open water such as rivers and lagoons).
+* The water surface drops linearly with travelled distance at a fixed rate
+  (metres per kilometre). This stands in for the finite volume and duration of a
+  storm tide, which a plain bathtub ignores and therefore overstates.
+* Depth is water surface minus ground on land. Dry land is 0, open water and
+  unknown cells are NaN.
+
+All heights must share one vertical reference (the caller converts levels quoted
+above mean sea level into the terrain's geoid reference). Distances are metres.
+
+The design levels follow the ruled two-bounding-estimate approach: the lower
+estimate is COAST-RP RP100 (tide + surge, no waves); the upper estimate adds the
+gap to the INCOIS 2025 100-year extreme sea level at the nearest gauges on the
+same coast, which includes a wave set-up term and a conservative tide + surge sum.
+"""
+
+from __future__ import annotations
+
+import heapq
+from collections.abc import Mapping, Sequence
+
+import numpy as np
+
+# Coastal segments used to interpolate the INCOIS-minus-COAST-RP uplift.
+# Mainland coasts are interpolated in latitude between gauges on the same coast;
+# beyond the end gauges the nearest gauge value is held constant.
+WEST_COAST = (
+    "Gujarat",
+    "Dadra, Nagar Haveli, Daman & Diu",
+    "Maharashtra",
+    "Goa",
+    "Karnataka",
+    "Kerala",
+)
+EAST_COAST = ("Tamil Nadu", "Puducherry", "Andhra Pradesh", "Odisha", "West Bengal")
+ISLAND_GAUGE = {"Andaman & Nicobar Islands": "Port Blair", "Lakshadweep": "Minicoy"}
+WEST_GAUGES = ("Cochin", "Mangalore", "Mormugao", "Mumbai", "Bhavnagar")
+EAST_GAUGES = ("Chennai", "Visakhapatnam", "Paradip", "Diamond Harbour")
+
+
+def attenuated_flood(
+    ground: np.ndarray,
+    seed_level: np.ndarray,
+    conduit: np.ndarray,
+    dx_m: float | np.ndarray,
+    dy_m: float,
+    rate_m_per_km: float,
+) -> np.ndarray:
+    """Return the maximum water surface reachable from ocean seeds.
+
+    Args:
+        ground: 2-D ground elevation. NaN marks unknown cells, which block flow
+            unless they are conduits.
+        seed_level: 2-D water level at ocean seed cells; NaN elsewhere.
+        conduit: 2-D bool, open water (rivers, lakes, lagoons, sea) that is
+            always wet once reached, whatever its ground value.
+        dx_m: east-west cell size in metres, scalar or one value per row
+            (geographic grids shrink with latitude).
+        dy_m: north-south cell size in metres.
+        rate_m_per_km: non-negative drop in water surface per km travelled.
+
+    Returns:
+        2-D float array of water surface; NaN where water never arrives.
+    """
+    ground = np.asarray(ground, dtype=float)
+    seed_level = np.asarray(seed_level, dtype=float)
+    conduit = np.asarray(conduit, dtype=bool)
+    if ground.ndim != 2 or seed_level.shape != ground.shape or conduit.shape != ground.shape:
+        raise ValueError("ground, seed_level and conduit must be aligned 2-D arrays")
+    if not np.isfinite(rate_m_per_km) or rate_m_per_km < 0:
+        raise ValueError("rate_m_per_km must be finite and non-negative")
+    rows, cols = ground.shape
+    dx = np.broadcast_to(np.asarray(dx_m, dtype=float), (rows,)) if np.ndim(dx_m) else np.full(rows, float(dx_m))
+    if dx.shape != (rows,) or not (np.isfinite(dx).all() and (dx > 0).all()) or not dy_m > 0:
+        raise ValueError("Cell sizes must be positive and finite; dx needs one value per row")
+
+    surface = np.full(ground.shape, -np.inf)
+    seeds = np.isfinite(seed_level)
+    surface[seeds] = seed_level[seeds]
+    passable = conduit | np.isfinite(ground)
+    floor = np.where(conduit, -np.inf, np.where(np.isfinite(ground), ground, np.inf))
+    drop_x = dx * rate_m_per_km / 1000.0
+    drop_y = dy_m * rate_m_per_km / 1000.0
+    flat_surface = surface.ravel()
+    flat_floor = floor.ravel()
+    flat_pass = passable.ravel()
+
+    heap = [(-flat_surface[i], int(i)) for i in np.flatnonzero(seeds.ravel())]
+    heapq.heapify(heap)
+    while heap:
+        negative, index = heapq.heappop(heap)
+        level = -negative
+        if level < flat_surface[index]:
+            continue  # stale entry
+        r, c = divmod(index, cols)
+        for nr, nc, drop in (
+            (r - 1, c, drop_y),
+            (r + 1, c, drop_y),
+            (r, c - 1, drop_x[r]),
+            (r, c + 1, drop_x[r]),
+        ):
+            if nr < 0 or nr >= rows or nc < 0 or nc >= cols:
+                continue
+            n = nr * cols + nc
+            candidate = level - drop
+            if flat_pass[n] and candidate > flat_floor[n] and candidate > flat_surface[n]:
+                flat_surface[n] = candidate
+                heapq.heappush(heap, (-candidate, n))
+    surface[~np.isfinite(surface)] = np.nan
+    return surface
+
+
+def land_depth(surface: np.ndarray, ground: np.ndarray, conduit: np.ndarray) -> np.ndarray:
+    """Above-ground depth on land: positive where flooded, 0 dry, NaN water/unknown."""
+    ground = np.asarray(ground, dtype=float)
+    land = np.isfinite(ground) & ~np.asarray(conduit, dtype=bool)
+    depth = np.where(land, 0.0, np.nan)
+    wet = land & np.isfinite(surface)
+    depth[wet] = np.maximum(surface[wet] - ground[wet], 0.0)
+    return depth
+
+
+def ocean_from_edge(water: np.ndarray) -> np.ndarray:
+    """Water cells four-connected to the array edge, keeping the largest such body.
+
+    Used only where a terrain product has a single water class (for example
+    GEDTM30). DeltaDTM carries an explicit Copernicus ocean class and does not
+    need this.
+    """
+    from scipy import ndimage
+
+    water = np.asarray(water, dtype=bool)
+    labels, count = ndimage.label(water)
+    if not count:
+        return np.zeros_like(water)
+    edge = np.unique(
+        np.concatenate([labels[0], labels[-1], labels[:, 0], labels[:, -1]])
+    )
+    edge = edge[edge > 0]
+    if not edge.size:
+        return np.zeros_like(water)
+    sizes = np.bincount(labels.ravel())
+    return labels == edge[np.argmax(sizes[edge])]
+
+
+def upper_uplift(
+    points: Sequence[Mapping],
+    gauges: Mapping[str, Mapping],
+) -> np.ndarray:
+    """Interpolate the INCOIS-minus-COAST-RP gap onto COAST-RP points.
+
+    Args:
+        points: rows with ``state`` and ``lat``.
+        gauges: per gauge name, ``lat`` and ``uplift_m`` where uplift is INCOIS
+            ESL minus its 2020 MSL term minus the nearest COAST-RP RP100.
+
+    Returns:
+        Uplift in metres for each point. Raises for a state on no known coast,
+        so new coastal units cannot silently receive zero.
+    """
+    def along(names: Sequence[str], lat: float) -> float:
+        lats = np.array([gauges[n]["lat"] for n in names], dtype=float)
+        vals = np.array([gauges[n]["uplift_m"] for n in names], dtype=float)
+        order = np.argsort(lats)
+        return float(np.interp(lat, lats[order], vals[order]))
+
+    out = []
+    for p in points:
+        state = p["state"]
+        if state in ISLAND_GAUGE:
+            out.append(float(gauges[ISLAND_GAUGE[state]]["uplift_m"]))
+        elif state in WEST_COAST:
+            out.append(along(WEST_GAUGES, float(p["lat"])))
+        elif state in EAST_COAST:
+            out.append(along(EAST_GAUGES, float(p["lat"])))
+        else:
+            raise ValueError(f"State {state!r} is not assigned to a coastal segment")
+    return np.asarray(out)

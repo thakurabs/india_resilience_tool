@@ -48,6 +48,15 @@ The crosswalk layer is currently **read-optimized and explanatory**. It is not y
 
 ### Main entry points
 
+CHG-0811 (national coastal direction, ruled 2026-11-06): `tools/coastal/bathtub.py`
+is the static connected-and-attenuated inundation method (numpy/heapq core, runs in
+the main `irt` env) plus the INCOIS-gap interpolation for the upper estimate.
+`tools/coastal/bathtub_calibration.py --spec examples/coastal/bathtub_paradip_calibration.yml`
+fits the inland drop rate to retained Paradip SFINCS maps; SFINCS is now the
+calibration benchmark, not the production engine. Upper-estimate anchors:
+`examples/coastal/incois_esl100_baseline_2025.yml`. Tests:
+`tests/test_coastal_bathtub.py`; guide: `docs/coastal/national-bathtub-method.md`.
+
 CHG-0807: `tools/coastal/domain_sources.py` acquires bounded native windows for
 domain tests via cached, budgeted raster ranges, GEBCO DAP subsetting and a
 loopback DTU NetCDF range relay; no global dataset or vertical conversion.

@@ -5,6 +5,22 @@ but are intentionally kept out of the runtime package.
 
 Run these from the **repo root** so imports like `paths.py` resolve correctly.
 
+## National coastal inundation, static method (CHG-0811)
+
+`tools/coastal/bathtub.py` is the screening-level national method: sea water
+spreads only through connected wet cells, and its surface drops at a fixed rate
+per km travelled inland. It also interpolates the upper-estimate uplift
+(INCOIS 2025 minus COAST-RP RP100) along each coast. No CLI; library only.
+
+`python -m tools.coastal.bathtub_calibration --spec examples/coastal/bathtub_paradip_calibration.yml [--dry-run]`
+fits the drop rate to the retained Paradip SFINCS output packages. Inputs: the
+native GEDTM30/DeltaDTM windows in `scratch/coastal/` and SFINCS COGs under
+`docs/coastal/evidence/`. Outputs: `calibration_runs.csv` and
+`calibration_summary.json` in the spec's `work_dir` (git-ignored scratch).
+Runs no solver and downloads nothing. Upper-estimate anchors:
+`examples/coastal/incois_esl100_baseline_2025.yml`. Guide:
+[national method](../docs/coastal/national-bathtub-method.md).
+
 ## Coastal HydroMT–SFINCS pilot (CHG-0785)
 
 `python -m tools.coastal.domain_sources --directory <new-directory>` downloads
