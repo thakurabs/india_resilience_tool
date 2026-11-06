@@ -31,6 +31,11 @@ writes depth GeoTIFFs plus `blocks.csv`/`districts.csv`/`levels.csv`/`run.json` 
 `work_dir`. Both run in the main `irt` env (CHG-0812). Guide:
 [Odisha pilot](../docs/coastal/national-odisha-pilot.md).
 
+`python -m tools.coastal.reference_check --aqueduct-dir <dir> --districts <districts.csv> --state Odisha --output <csv>`
+compares a national run's district areas with WRI Aqueduct Floods v2 coastal
+rasters already downloaded to `<dir>` (CHG-0815). Read-only; downloads nothing.
+Pass `--admin-dir` or set `IRT_DATA_DIR` for the district boundaries.
+
 ## Coastal HydroMT–SFINCS pilot (CHG-0785)
 
 `python -m tools.coastal.domain_sources --directory <new-directory>` downloads

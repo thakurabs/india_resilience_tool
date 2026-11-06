@@ -99,6 +99,115 @@ coastally flooded block is also flagged**. That is a true finding for a delta,
 not a fault. The flag should separate blocks on steeper coasts. Both shares are
 in `blocks.csv`, so users can see the amounts, not just the flag.
 
+## Checked against references — CHG-0815
+
+The upper estimate floods about twice the area of the lower one. This section
+checks that against published references. Evidence:
+`evidence/national_odisha_20261106/reference_comparison/` (tables, datum
+working and a sources list with file hashes).
+
+### Is the gap a calculation error? No
+
+- At every point, upper level = lower level + the INCOIS gap (0.84–1.06 m in
+  Odisha), exact to about 1e-15 m.
+- Raising the water level in quarter steps from lower to upper grows the flooded
+  area smoothly, with no jumps. On the Mahanadi delta tile it goes from 355 to
+  905 km²; on the Balasore tile from 230 to 330 km².
+- About 1,830 km² of land within 15 km of the sea on the delta tile lies in a
+  single one-metre band, roughly 0.7–1.7 m above mean sea level. That is the band
+  the two water levels fall in, so an extra metre covers a lot of plain. The
+  SFINCS ladder at Paradip showed the same sensitivity, even more strongly:
+  1.53 → 2.5 m multiplied the area about 6 times.
+
+### Water level: Paradip 100-year level
+
+| Source | Method | Published | Above mean sea level |
+|---|---|---:|---:|
+| COAST-RP (our lower estimate) | Global tide + surge model | 1.53 m above MSL | **1.53 m** |
+| INCOIS TR-04 2025 (our upper estimate) | Global model components + rough wave term | 2.62 m (2020) | **2.59 m** |
+| Unnikrishnan et al. 2004 | Paradip tide gauge 1974–1988 plus historical extremes | 4.88 m above gauge zero | about 3.1 m* |
+| Khairnar et al. 2026 (INCOIS, *Scientific Reports*) | Survey of India hourly tide gauge 1966–2021, including the 1999 super cyclone | 5.34 ± 0.27 m | about 3.56 ± 0.27 m* |
+
+\*Converted using mean sea level 1.78 m above chart datum at Paradip, from
+PSMSL's documented datum chain (`paradip_datum.md`). This assumes the published
+gauge values are relative to chart datum; Khairnar et al. do not state their datum.
+
+- The two sources agree on the tide (yearly high water about 1.2–1.3 m) but not
+  on the storm on top of it: 0.27 m (COAST-RP) against 1.37 m (INCOIS, surge
+  plus waves).
+- **Both tide-gauge estimates are above even our upper estimate,** by roughly
+  0.5–1 m. On this cyclone coast the lower estimate is too low, and the upper
+  estimate may itself be low at Paradip.
+- **Caveat:** gauge records are a few decades long, and one extreme event (the
+  1999 super cyclone) pulls their 100-year values up.
+
+### Flooded area: WRI Aqueduct Floods (independent global product)
+
+Aqueduct v2 coastal maps use different water levels and terrain on a 1 km grid.
+Odisha, depth ≥ 0.10 m, km² (`aqueduct_district_areas.csv`, produced by
+`python -m tools.coastal.reference_check`):
+
+| | Ours, lower | Aqueduct | Ours, upper |
+|---|---:|---:|---:|
+| Today, 100-year | 825 | **1,316** | 1,866 |
+| 2050, high emissions, 100-year | 1,005 | **1,902** | 2,095 |
+| Frequent flooding (ours: 1-year, Aqueduct: 1.5-year) | 241 | 137 | — |
+
+| District | Ours today, lower | Aqueduct today | Ours today, upper |
+|---|---:|---:|---:|
+| Baleshwar | 286 | 140 | 505 |
+| Bhadrak | 312 | 401 | 486 |
+| Kendrapara | 144 | 626 | 417 |
+| Jagatsinghapur | 51 | 144 | 228 |
+| Puri | 29 | 2 | 190 |
+| Ganjam | 2 | 1 | 39 |
+
+- **Odisha's total from an independent product falls inside our range:** mid-range
+  today and close to the upper estimate by 2050.
+- **The split by district differs.** Aqueduct floods much more of Kendrapara and
+  almost none of Puri or Ganjam. At 1 km resolution it cannot resolve the narrow
+  beach-ridge coast of Puri and Ganjam, and it uses different water levels.
+  Neither product has been checked against observed flood extents.
+- A Cartosat-terrain study of Odisha (Khristodas et al. 2022) reports 993 km² for
+  0.5 m and 1,720 km² for 1 m of sea-level rise. It measures a permanent rise
+  with no storm, so it is not directly comparable, but it is the same order of
+  magnitude. Those figures are as reported in search results; the full text was
+  not read.
+
+### What this means
+
+- Our Odisha areas are consistent with an independent product, and the large gap
+  between our two estimates reflects a genuine disagreement in published water
+  levels, not a calculation error.
+- **On this cyclone coast the evidence favours the upper estimate** as the
+  realistic planning figure. The lower estimate should be presented as a minimum
+  that leaves out waves and is weak on severe cyclones.
+
+### References
+
+- Khairnar G., Mahendra R.S., Mohanty P.C., Joseph S., Nair T.M.B. (2026).
+  Assessment of coastal exposure of climate-driven oceanic hazards along the
+  East Coast of India using geospatial techniques. *Scientific Reports* 16, 23427.
+  [doi:10.1038/s41598-026-52919-4](https://doi.org/10.1038/s41598-026-52919-4)
+  (full text via [Europe PMC](https://www.ebi.ac.uk/europepmc/webservices/rest/PMC13408968/fullTextXML)).
+- INCOIS (2025). Technical report ESSO-INCOIS-OMDA-TR-04(2025), Table 1 and
+  Appendix A. [PDF](https://incois.gov.in/documents/Reports/TechnicalReports/TR_ESSO-INCOIS-OMDA-TR-04%282025%29_20250725114934.pdf)
+- Unnikrishnan A.S., Sundar D., Blackman D. (2004). Analysis of extreme sea
+  level along the east coast of India. *J. Geophys. Res. Oceans.*
+  [doi:10.1029/2003JC002217](https://doi.org/10.1029/2003JC002217)
+- Sindhu B., Unnikrishnan A.S. (2012). Return period estimates of extreme sea
+  level along the east coast of India from numerical simulations. *Natural
+  Hazards* 61, 1007–1028. (Cited by INCOIS 2025 as giving a much higher Paradip
+  level than INCOIS; values not retrieved.)
+- Dullaart J.C.M. et al. (2021). COAST-RP. [doi:10.1038/s43247-021-00204-9](https://doi.org/10.1038/s43247-021-00204-9)
+- PSMSL station 1161, Paradip: [station page](https://psmsl.org/data/obtaining/stations/1161.php),
+  [RLR datum diagram](https://psmsl.org/data/obtaining/rlr.diagrams/1161.php).
+- WRI Aqueduct Floods Hazard Maps v2: [dataset page](https://datasets.wri.org/datasets/aqueduct-floods-hazard-maps),
+  [file index](https://aqueduct.wridata.org/AqueductFloods20/index.html).
+- Khristodas et al. (2022). Assessment of climate-induced sea-level rise
+  scenarios and its inundation in coastal Odisha, India. *Applied Ecology and
+  Environmental Research*. [ResearchGate](https://www.researchgate.net/publication/362325981_ASSESSMENT_OF_CLIMATE-INDUCED_SEA-LEVEL_RISE_SCENARIOS_AND_ITS_INUNDATION_IN_COASTAL_ODISHA_INDIA)
+
 ## Outputs
 
 In `scratch/coastal/national_odisha_20261106_v2/` (git-ignored). Compact copies
