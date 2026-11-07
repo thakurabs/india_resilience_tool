@@ -225,6 +225,11 @@ well as DeltaDTM. It is a global, range-readable file, and the Paradip crop was
   the SFINCS environment, which is not currently installed.
 - **No observations.** No historical flood extent has been scored.
 
+## National run and Climate Central comparison (CHG-0813)
+
+All coastal states were run on 7 November 2026, and the results were compared with
+Climate Central (Kulp & Strauss 2019): see [national-run.md](national-run.md).
+
 ## What the national run (CHG-0812/0813) still needs
 
 > **Update (CHG-0812):** items 1, 3, 4 and 5 below are now implemented and tested

@@ -139,3 +139,45 @@ def test_admin_raster_burns_only_nearby_blocks_and_keeps_global_indices():
     assert set(np.unique(idx)) == {-1, 1}                 # "near" keeps its position 1
     assert (idx == 1).sum() == 40 * 40
     assert area.shape == (100, 100) and area[0, 0] == pytest.approx(1.1e6)
+
+
+# --- CHG-0813c: MSL-offset outliers -------------------------------------------------
+
+def _coast(n=12, step_km=20.0):
+    """Points along a north-south coast, ``step_km`` apart."""
+    lat = 10.0 + np.arange(n) * step_km / 110.574
+    return lat, np.full(n, 80.0)
+
+
+def test_offset_outlier_replaced_by_neighbour_median():
+    lat, lon = _coast()
+    off = np.full(len(lat), 0.70)
+    off[5] = -0.03                                    # Palk Bay-like bad value
+    new, bad = national_run.replace_offset_outliers(lat, lon, off, radius_km=60, tol_m=0.25)
+    assert bad.tolist() == [i == 5 for i in range(len(lat))]
+    assert new[5] == pytest.approx(0.70)
+    np.testing.assert_array_equal(new[~bad], off[~bad])
+
+
+def test_offset_outlier_cluster_cannot_hide_itself():
+    """Regression guard: adjacent bad points must not prop up each other's medians."""
+    lat, lon = _coast()
+    off = np.full(len(lat), 0.70)
+    off[5], off[6] = 0.10, -0.03
+    new, bad = national_run.replace_offset_outliers(lat, lon, off, radius_km=60, tol_m=0.25)
+    assert bad[5] and bad[6] and bad.sum() == 2
+    np.testing.assert_allclose(new[[5, 6]], 0.70)
+
+
+def test_offset_smooth_gradient_and_isolated_points_are_kept():
+    lat, lon = _coast()
+    off = np.linspace(0.5, 1.0, len(lat))            # real along-coast gradient, ~0.045 m per step
+    new, bad = national_run.replace_offset_outliers(lat, lon, off, radius_km=60, tol_m=0.25)
+    assert not bad.any()
+    far_lat, far_lon = np.array([10.0, 12.0, 14.0]), np.array([80.0, 80.0, 80.0])   # >200 km apart
+    new, bad = national_run.replace_offset_outliers(far_lat, far_lon, np.array([0.7, -0.5, 0.7]), 60, 0.25)
+    assert not bad.any() and new[1] == -0.5
+
+
+def test_slugify_separate_area_names():
+    assert national_run.slugify("Rann of Kutch") == "rann_of_kutch"

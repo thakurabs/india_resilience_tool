@@ -32,6 +32,8 @@ writes depth GeoTIFFs plus `blocks.csv`/`districts.csv`/`levels.csv`/`run.json` 
 [Odisha pilot](../docs/coastal/national-odisha-pilot.md).
 The all-India run uses `examples/coastal/national_india.yml` (CHG-0813); its
 `proxy_points` block gives Lakshadweep flagged island copies of a named COAST-RP point.
+Optional blocks (CHG-0813c): `mdt_outlier`, `separate_areas`, `population`, `comparison_runs`
+(see the module docstring); the all-India spec uses all four.
 
 `python -m tools.coastal.review_maps --spec <spec> [--states ...] [--scenarios baseline ssp585_2050] [--dry-run]`
 draws one review PNG per state from a finished national run (whole state plus two

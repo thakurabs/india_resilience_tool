@@ -80,6 +80,13 @@ point 9804 (`proxy_points` in the spec, `national_run.proxy_points`; `levels.csv
 columns `proxy_of`, `proxy_site`, `proxy_distance_km`). Region windows may be up to
 32 degrees (`national_sources.MAX_WINDOW_DEG`); `admin_raster` burns only blocks near each tile.
 CHG-0813b: `tools/coastal/review_maps.py` renders per-state review maps of a national run (scratch output).
+CHG-0813c: optional `national_run` spec blocks `mdt_outlier` (neighbour-median replacement of
+mean-sea-level offsets; `levels.csv` keeps `msl_above_geoid_raw_m`, `msl_offset_replaced`),
+`separate_areas` (Rann of Kutch, `examples/coastal/rann_of_kutch_osm.geojson`, OSM ODbL; main
+`flooded_*` columns exclude it, `separate_flooded_*` columns hold it), `population` (WorldPop 2025;
+`flooded_people__*`) and `comparison_runs` (annual flood with/without the inland drop). Climate
+Central (Kulp & Strauss 2019) comparison: `docs/coastal/evidence/climate_central_comparison_20261107/`.
+Results guide: `docs/coastal/national-run.md`; compact outputs in `docs/coastal/evidence/national_india_20261107/`.
 Coastal module status (CHG-0814): reused by the national run: `deltadtm.py`,
 `domain_sources.py`, `ar6.py`, `validation_metrics.py`, and `pipeline.write_cog` /
 `pipeline.administrative_statistics`. Frozen benchmark (rerun only for a new SFINCS

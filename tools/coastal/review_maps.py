@@ -10,6 +10,9 @@ the most upper-estimate flooding, non-overlapping). Each cell is classed as
 (depth >= the run's threshold), clipped to the state. The whole-state panel is
 drawn at ``--factor`` x the native grid (block maximum, so small floods stay
 visible); zooms use the native grid. Areas in titles come from ``districts.csv``.
+Zoom windows shrink for small states (atolls) so islands stay visible. Separate
+areas of the run (e.g. the Rann of Kutch) are outlined, and their flooded area is
+quoted separately because the main areas exclude it (CHG-0813c).
 
 Read-only on the run; writes ``<work_dir>/review_maps/<state>.png``.
 
@@ -129,11 +132,18 @@ def hotspots(classes: np.ndarray, transform, zoom_deg: float, n: int = 2) -> lis
 
 
 def state_areas(work: Path, state: str, scenario: str) -> dict[str, float]:
-    """Flooded km2 for the state from districts.csv (lower, upper, yearly high water)."""
+    """Flooded km2 for the state from districts.csv (lower, upper, yearly high water).
+
+    Keys ``sep_lower``/``sep_upper`` hold flooding inside separate areas (0 if none).
+    """
     d = pd.read_csv(work / "districts.csv")
     d = d[d.state_name == state]
-    return {"lower": d[f"flooded_km2__{scenario}__lower"].sum(), "upper": d[f"flooded_km2__{scenario}__upper"].sum(),
-            "yearly": d["flooded_km2__yearly_high_water__rp1"].sum()}
+    out = {"lower": d[f"flooded_km2__{scenario}__lower"].sum(), "upper": d[f"flooded_km2__{scenario}__upper"].sum(),
+           "yearly": d["flooded_km2__yearly_high_water__rp1"].sum()}
+    for b in ("lower", "upper"):
+        cols = [c for c in d.columns if c.startswith("separate_flooded_km2__") and c.endswith(f"__{scenario}__{b}")]
+        out[f"sep_{b}"] = float(d[cols].to_numpy().sum()) if cols else 0.0
+    return out
 
 
 def draw_state(spec: dict, state: str, scenarios: list[str], factor: int, zoom_deg: float) -> Path:
@@ -156,6 +166,11 @@ def draw_state(spec: dict, state: str, scenarios: list[str], factor: int, zoom_d
     bounds = [w - pad, s - pad, e + pad, n + pad]
     cmap = ListedColormap(COLOURS)
 
+    # Small states (atolls): shrink the zoom so an island fills the panel.
+    land_deg2 = states[states.state_name == state].to_crs("EPSG:7755").area.sum() / 1e6 / 12_000.0
+    zoom_deg = float(min(zoom_deg, max(0.08, 2 * np.sqrt(land_deg2))))
+    seps = [gpd.read_file(p).to_crs("EPSG:4326") for p in spec.get("separate_areas", {}).values()]
+    seps = [g[g.intersects(geom)] for g in seps]
     first, ft = class_mosaic(work, scenarios[0], bounds, factor, thr)
     first = clip_to(first, ft, geom)
     zooms = hotspots(first, ft, zoom_deg) if (first >= 2).any() else []
@@ -175,6 +190,9 @@ def draw_state(spec: dict, state: str, scenarios: list[str], factor: int, zoom_d
             ext = [tr.c, tr.c + c.shape[1] * tr.a, tr.f + c.shape[0] * tr.e, tr.f]
             ax.imshow(c, cmap=cmap, vmin=0, vmax=4, extent=ext, interpolation="nearest")
             dist.boundary.plot(ax=ax, color="#555555", linewidth=0.5)
+            for g in seps:
+                if len(g):
+                    g.boundary.plot(ax=ax, color="#b5179e", linewidth=0.9, linestyle=":")
             ax.set_xlim(b[0], b[2])
             ax.set_ylim(b[1], b[3])
             ax.set_aspect(1 / np.cos(np.radians((b[1] + b[3]) / 2)))
@@ -182,7 +200,9 @@ def draw_state(spec: dict, state: str, scenarios: list[str], factor: int, zoom_d
             if i == 0:
                 ax.set_title(title, fontsize=10)
             if j == 0:
-                ax.set_ylabel(f"{LABELS.get(sc, sc)}\nlower {a['lower']:,.0f} km² · upper {a['upper']:,.0f} km²",
+                sep_txt = (f"\nplus separately reported area: lower {a['sep_lower']:,.0f} · upper {a['sep_upper']:,.0f} km²"
+                           if a["sep_upper"] > 0 else "")
+                ax.set_ylabel(f"{LABELS.get(sc, sc)}\nlower {a['lower']:,.0f} km² · upper {a['upper']:,.0f} km²{sep_txt}",
                               fontsize=10)
                 for zb in zooms:
                     ax.add_patch(Rectangle((zb[0], zb[1]), zb[2] - zb[0], zb[3] - zb[1],
@@ -195,7 +215,10 @@ def draw_state(spec: dict, state: str, scenarios: list[str], factor: int, zoom_d
     yearly = state_areas(work, state, scenarios[0])["yearly"]
     handles = [Patch(color=COLOURS[k], label=CLASSES[k] + (f" ({yearly:,.0f} km²)" if k == 4 else ""))
                for k in (4, 3, 2, 1)]
-    fig.legend(handles=handles, loc="lower center", ncol=4, frameon=False, fontsize=9)
+    if any(len(g) for g in seps):
+        from matplotlib.lines import Line2D
+        handles.append(Line2D([], [], color="#b5179e", ls=":", label="Reported separately (" + ", ".join(spec["separate_areas"]) + ")"))
+    fig.legend(handles=handles, loc="lower center", ncol=len(handles), frameon=False, fontsize=9)
     fig.suptitle(f"{state}: 100-year coastal flood extent, lower and upper estimates (depth ≥ {thr} m)\n"
                  "Screening estimate, connected flooding with 0.2 m/km inland drop on DeltaDTM. "
                  "Not checked against observed floods. Flood defences not represented.", fontsize=11)

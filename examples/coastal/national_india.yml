@@ -1,8 +1,8 @@
-change_id: CHG-0813
+change_id: CHG-0813c
 # National static coastal run: every coastal state and union territory in one go.
 # Paths are relative to this file. Settings are identical to the Odisha pilot and
 # the Kerala test; only the tiles, states and Lakshadweep proxies are new.
-work_dir: ../../scratch/coastal/national_india_20261107
+work_dir: ../../scratch/coastal/national_india_20261107_v2
 # Per-tile inputs are shared across states and reused, never overwritten.
 sources_dir: ../../scratch/coastal/national_sources
 admin_dir: ../../../irt_data
@@ -55,6 +55,11 @@ epoch_offset_m: 0.0039
 # 10-30 km from each COAST-RP point (the shoreline value is contaminated by land).
 mdt_annulus_km: [10, 30]
 mdt_min_cells: 20
+# Offsets that disagree with neighbouring points point to geoid or mean-sea-surface
+# error (Palk Bay, 2026-11-07). User ruling 2026-11-07: replace outliers with the
+# median of neighbouring points. Typical |offset - neighbour median| within 60 km
+# is 0.027 m (95th percentile 0.136 m); 0.25 m is about 6 robust standard deviations.
+mdt_outlier: {radius_km: 60, tol_m: 0.25, min_neighbours: 3}
 coast_rp_points: ../../docs/coastal/evidence/national_phase0_20261106/coast_rp_india.csv
 # Lakshadweep has no COAST-RP point. User ruling 2026-11-07: every main island
 # gets a flagged copy of point 9804 (Maldives, 6.96 N 72.94 E; 147 km from
@@ -81,6 +86,22 @@ proxy_points:
 incois: incois_esl100_baseline_2025.yml
 slr_master_dir: ../../../irt_data/processed_optimised/metrics/relative_sea_level_change_mm/masters/admin/district
 riverine_extent_dir: ../../../irt_data/processed_optimised/metrics/jrc_flood_extent_rp100/masters/admin/block
+# User ruling 2026-11-07: report the Rann of Kutch salt flats separately (seasonally
+# flooded; would otherwise dominate Gujarat). Flooding inside these polygons goes to
+# separate_* columns and is left out of the main areas. Source: OpenStreetMap.
+separate_areas:
+  Rann of Kutch: rann_of_kutch_osm.geojson
+# People on flooded land (WorldPop 2025, 1 km, constrained; spread evenly within cells).
+population: ../../../irt_data/population-20260317T093028Z-1-001/population/ind_pop_2025_CN_1km_R2025A_UA_v1.tif
+# Comparison with Climate Central (Kulp & Strauss 2019, Supplementary Data 1), whose
+# public India numbers are people on land below the ANNUAL flood level (connected
+# bathtub, no inland drop). return_period 1 = COAST-RP yearly level.
+comparison_runs:
+  - {name: annual_ssp245_2050, return_period: 1, ssp: ssp245, period: "2040-2060", rate_m_per_km: 0.2}
+  - {name: annual_ssp585_2050, return_period: 1, ssp: ssp585, period: "2040-2060", rate_m_per_km: 0.2}
+  - {name: annual_nodrop_baseline, return_period: 1, rate_m_per_km: 0.0}
+  - {name: annual_nodrop_ssp245_2050, return_period: 1, ssp: ssp245, period: "2040-2060", rate_m_per_km: 0.0}
+  - {name: annual_nodrop_ssp585_2050, return_period: 1, ssp: ssp585, period: "2040-2060", rate_m_per_km: 0.0}
 ssps: [ssp245, ssp585]
 periods: ["2020-2040", "2040-2060", "2060-2080"]
 # A block is flagged co-exposed when at least this share of its area floods
