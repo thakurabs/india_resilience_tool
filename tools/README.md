@@ -33,6 +33,11 @@ writes depth GeoTIFFs plus `blocks.csv`/`districts.csv`/`levels.csv`/`run.json` 
 The all-India run uses `examples/coastal/national_india.yml` (CHG-0813); its
 `proxy_points` block gives Lakshadweep flagged island copies of a named COAST-RP point.
 
+`python -m tools.coastal.review_maps --spec <spec> [--states ...] [--scenarios baseline ssp585_2050] [--dry-run]`
+draws one review PNG per state from a finished national run (whole state plus two
+automatic hotspot zooms; yearly high water / lower / upper extent) into
+`<work_dir>/review_maps/` (CHG-0813b). Read-only on the run.
+
 `python -m tools.coastal.reference_check --aqueduct-dir <dir> --districts <districts.csv> --state Odisha --output <csv>`
 compares a national run's district areas with WRI Aqueduct Floods v2 coastal
 rasters already downloaded to `<dir>` (CHG-0815). Read-only; downloads nothing.
