@@ -30,6 +30,8 @@ plus regional EGM2008 geoid and DTU21 mean-sea-surface windows, into the spec's
 writes depth GeoTIFFs plus `blocks.csv`/`districts.csv`/`levels.csv`/`run.json` to
 `work_dir`. Both run in the main `irt` env (CHG-0812). Guide:
 [Odisha pilot](../docs/coastal/national-odisha-pilot.md).
+The all-India run uses `examples/coastal/national_india.yml` (CHG-0813); its
+`proxy_points` block gives Lakshadweep flagged island copies of a named COAST-RP point.
 
 `python -m tools.coastal.reference_check --aqueduct-dir <dir> --districts <districts.csv> --state Odisha --output <csv>`
 compares a national run's district areas with WRI Aqueduct Floods v2 coastal

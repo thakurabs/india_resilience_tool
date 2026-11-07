@@ -74,6 +74,11 @@ DeltaDTM tile downloads retry after clearing incomplete folders.
 CHG-0816: lower-estimate check (COAST-RP vs GTSM-ERA5-E and UHSLC gauges) in
 `docs/coastal/national-bathtub-method.md`; evidence and reproducing script in
 `docs/coastal/evidence/lower_estimate_check_20261106/`. Two estimates kept as they are (user ruling).
+CHG-0813: all-India spec `examples/coastal/national_india.yml` (96 tiles, 13 coastal
+states/UTs). Lakshadweep, which has no COAST-RP point, uses flagged island copies of
+point 9804 (`proxy_points` in the spec, `national_run.proxy_points`; `levels.csv`
+columns `proxy_of`, `proxy_site`, `proxy_distance_km`). Region windows may be up to
+32 degrees (`national_sources.MAX_WINDOW_DEG`); `admin_raster` burns only blocks near each tile.
 Coastal module status (CHG-0814): reused by the national run: `deltadtm.py`,
 `domain_sources.py`, `ar6.py`, `validation_metrics.py`, and `pipeline.write_cog` /
 `pipeline.administrative_statistics`. Frozen benchmark (rerun only for a new SFINCS

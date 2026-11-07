@@ -7,7 +7,10 @@ terrain's EGM2008 reference, is
             + (DTU21 mean sea surface - EGM2008 geoid) + epoch offset
             + AR6 relative sea-level rise for the scenario (0 for the baseline)
 
-Each ocean cell takes the level of its nearest COAST-RP point. Flooding uses
+Each ocean cell takes the level of its nearest COAST-RP point. Where COAST-RP has
+no nearby point (Lakshadweep, CHG-0813), the spec's ``proxy_points`` place flagged
+copies of a named COAST-RP point on each island, so the vertical offset, sea-level
+rise and island uplift are taken at the islands themselves. Flooding uses
 ``tools.coastal.bathtub.attenuated_flood`` at the calibrated drop rate on
 DeltaDTM terrain, with open water = DeltaDTM water classes plus the GEDTM30 water
 mask. Tiles are run with a halo from neighbouring tiles so water can cross tile
@@ -53,6 +56,8 @@ def read_spec(path: Path) -> dict:
                 "slr_master_dir", "riverine_extent_dir"):
         spec[key] = (base / spec[key]).resolve()
     spec["reuse_tiles"] = {k: str((base / v).resolve()) for k, v in spec.get("reuse_tiles", {}).items()}
+    if spec.get("proxy_points"):
+        spec["proxy_points"]["source"] = (base / spec["proxy_points"]["source"]).resolve()
     if not spec["tiles"] or spec["rate_m_per_km"] < 0 or spec["halo_deg"] <= 0:
         raise ValueError("Need tiles, a non-negative rate and a positive halo")
     return spec
@@ -176,11 +181,50 @@ def point_slr_mm(spec: dict, points: pd.DataFrame) -> pd.DataFrame:
     return j[["k", "slr_district_dist_m", *cols]].rename(columns={"k": "slr_district"})
 
 
+def proxy_points(spec: dict) -> pd.DataFrame:
+    """Flagged copies of a COAST-RP point placed where COAST-RP has none (CHG-0813).
+
+    Spec block::
+
+        proxy_points:
+          source: <global COAST-RP table with coast_rp_index, lon, lat, station, return periods>
+          groups:
+            - {state: Lakshadweep, coast_rp_index: 9804, sites: {Minicoy: [8.28, 73.05], ...}}
+
+    Each site gets the source point's return-period levels at the site's own
+    location. ``proxy_of`` and ``proxy_distance_km`` (to the source point) flag them.
+
+    Returns:
+        Rows in the ``coast_rp_points`` layout plus the flag columns; empty if none.
+    """
+    block = spec.get("proxy_points")
+    if not block:
+        return pd.DataFrame()
+    src = pd.read_csv(block["source"])
+    rows = []
+    for group in block["groups"]:
+        match = src[src.coast_rp_index == group["coast_rp_index"]]
+        if len(match) != 1:
+            raise ValueError(f"Proxy source point {group['coast_rp_index']} not found exactly once")
+        s = match.iloc[0]
+        for name, (lat, lon) in group["sites"].items():
+            dist = float(np.hypot((lon - s.lon) * 111.32 * np.cos(np.radians(lat)), (lat - s.lat) * 110.574))
+            rows.append({**s.to_dict(), "lat": float(lat), "lon": float(lon), "state": group["state"],
+                         "station": f"{s.station}_proxy_{name}", "dist_m": np.nan,
+                         "proxy_of": int(s.coast_rp_index), "proxy_site": name,
+                         "proxy_distance_km": round(dist, 1)})
+    return pd.DataFrame(rows)
+
+
 def point_levels(spec: dict) -> pd.DataFrame:
     """Design levels (EGM2008 reference) for every point, scenario and bound."""
     region = region_bounds(spec)
     pts = pd.read_csv(spec["coast_rp_points"])
-    pts = pts[pts.lon.between(region[0], region[2]) & pts.lat.between(region[1], region[3])].reset_index(drop=True)
+    pts = pts[pts.lon.between(region[0], region[2]) & pts.lat.between(region[1], region[3])]
+    pts = pd.concat([pts, proxy_points(spec)], ignore_index=True)
+    for col in ("proxy_of", "proxy_site", "proxy_distance_km"):
+        if col not in pts:
+            pts[col] = np.nan
     if pts.empty:
         raise ValueError("No COAST-RP points in the region")
     gauges = yaml.safe_load(spec["incois"].read_text())["gauges"]
@@ -282,14 +326,25 @@ def nearest_point_index(m: dict, pts: pd.DataFrame) -> np.ndarray:
 
 
 def admin_raster(spec: dict, m: dict, blocks) -> tuple[np.ndarray, np.ndarray]:
-    """Block index (-1 = none) and cell area (m2) on the tile core grid."""
+    """Block index (-1 = none) and cell area (m2) on the tile core grid.
+
+    Only blocks whose bounding box meets the tile core are burned (indices stay
+    positions in ``blocks``); a national run has thousands of blocks per tile otherwise.
+    """
     from rasterio.features import rasterize
+    from rasterio.transform import array_bounds
+    from shapely.geometry import box
 
     c = m["core"]
     r0, c0, h, w = int(c.row_off), int(c.col_off), int(c.height), int(c.width)
     t = m["transform"] * m["transform"].translation(c0, r0)
-    shapes = ((geom, i) for i, geom in enumerate(blocks.geometry))
-    idx = rasterize(shapes, out_shape=(h, w), transform=t, fill=-1, dtype="int32")
+    west, south, east, north = array_bounds(h, w, t)
+    near = blocks.sindex.query(box(west, south, east, north))
+    shapes = ((blocks.geometry.iloc[i], int(i)) for i in near)
+    if len(near) == 0:
+        idx = np.full((h, w), -1, dtype="int32")
+    else:
+        idx = rasterize(shapes, out_shape=(h, w), transform=t, fill=-1, dtype="int32")
     area = (m["dx"][r0:r0 + h, None] * m["dy"]) * np.ones((1, w))
     return idx, area
 
@@ -416,7 +471,7 @@ def main() -> None:
     spec = read_spec(args.spec)
     if args.dry_run:
         lv = point_levels(spec)
-        cols = ["coast_rp_index", "state", "lat", "lon", "rp100_m", "uplift_m", "msl_above_geoid_m",
+        cols = ["coast_rp_index", "proxy_site", "proxy_distance_km", "state", "lat", "lon", "rp100_m", "uplift_m", "msl_above_geoid_m",
                 "msl_offset_sea_cells", "slr_district", "slr_m__ssp585_2050"]
         print(lv[[c for c in cols if c in lv.columns]].to_string())
         print(f"{len(spec['tiles'])} tiles x {len(scenarios(spec))} scenarios x 2 bounds")

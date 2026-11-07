@@ -1,0 +1,88 @@
+change_id: CHG-0813
+# National static coastal run: every coastal state and union territory in one go.
+# Paths are relative to this file. Settings are identical to the Odisha pilot and
+# the Kerala test; only the tiles, states and Lakshadweep proxies are new.
+work_dir: ../../scratch/coastal/national_india_20261107
+# Per-tile inputs are shared across states and reused, never overwritten.
+sources_dir: ../../scratch/coastal/national_sources
+admin_dir: ../../../irt_data
+states:
+  - Gujarat
+  - Dadra, Nagar Haveli, Daman & Diu
+  - Maharashtra
+  - Goa
+  - Karnataka
+  - Kerala
+  - Tamil Nadu
+  - Puducherry
+  - Andhra Pradesh
+  - Odisha
+  - West Bengal
+  - Andaman & Nicobar Islands
+  - Lakshadweep
+# 96 of the 115 DeltaDTM tiles touching India (deltadtm_india_tiles.csv). Left out,
+# as far inland and not reachable from the sea: Mizoram, Tripura, Assam/Meghalaya,
+# Bihar/Jharkhand (N23E087, N24E087), N24E088, N25E086-092, N26E089-090 and
+# Rajasthan N26E069. Kept: the Rann of Kutch (N24E068-071) and the Hooghly tidal
+# reach (N23E088).
+tiles: [
+  N06E093, N07E093, N08E073, N08E076, N08E077, N08E078, N08E093, N09E076,
+  N09E078, N09E079, N09E092, N10E072, N10E073, N10E075, N10E076, N10E079,
+  N10E092, N11E072, N11E073, N11E075, N11E076, N11E079, N11E092, N11E093,
+  N12E074, N12E075, N12E079, N12E080, N12E092, N12E093, N13E074, N13E079,
+  N13E080, N13E092, N13E093, N13E094, N14E074, N14E079, N14E080, N15E073,
+  N15E074, N15E079, N15E080, N15E081, N16E073, N16E080, N16E081, N16E082,
+  N17E073, N17E081, N17E082, N17E083, N18E072, N18E073, N18E083, N18E084,
+  N19E072, N19E073, N19E084, N19E085, N19E086, N20E070, N20E071, N20E072,
+  N20E073, N20E085, N20E086, N20E087, N21E069, N21E070, N21E071, N21E072,
+  N21E073, N21E086, N21E087, N21E088, N21E089, N22E068, N22E069, N22E070,
+  N22E071, N22E072, N22E073, N22E087, N22E088, N22E089, N23E068, N23E069,
+  N23E070, N23E071, N23E072, N23E088, N24E068, N24E069, N24E070, N24E071
+]
+# Already-verified local copy of one tile (hash-checked against its receipt).
+reuse_tiles:
+  N20E086: ../../scratch/coastal/deltadtm_20261105_v4
+# Neighbour-tile halo so water can cross tile edges. At 0.2 m/km, 4 m of water
+# travels at most 20 km over land; 0.15 degrees is about 16 km, plus open water.
+halo_deg: 0.15
+point_margin_deg: 0.5
+rate_m_per_km: 0.2            # CHG-0811 Paradip calibration
+depth_threshold_m: 0.10
+# 1995-2014 minus 1993-2012 mean-sea-level epoch term, from the Paradip GTSM
+# annual means (CHG-0799 receipt: 0.6580520 - 0.6541520 m). Applied uniformly.
+epoch_offset_m: 0.0039
+# Mean sea level above the geoid = median DTU21 minus EGM2008 over sea cells
+# 10-30 km from each COAST-RP point (the shoreline value is contaminated by land).
+mdt_annulus_km: [10, 30]
+mdt_min_cells: 20
+coast_rp_points: ../../docs/coastal/evidence/national_phase0_20261106/coast_rp_india.csv
+# Lakshadweep has no COAST-RP point. User ruling 2026-11-07: every main island
+# gets a flagged copy of point 9804 (Maldives, 6.96 N 72.94 E; 147 km from
+# Minicoy), the same point the Minicoy INCOIS gap was computed against. Placing
+# the copies on the islands means the sea-level offset, sea-level rise and the
+# Minicoy uplift are all taken at the islands. Site coordinates are approximate
+# island centres (lat, lon).
+proxy_points:
+  source: ../../scratch/coastal/pilot_completion_20261103/coast_rp_global_normalized.csv
+  groups:
+    - state: Lakshadweep
+      coast_rp_index: 9804
+      sites:
+        Minicoy: [8.28, 73.05]
+        Kalpeni: [10.08, 73.64]
+        Androth: [10.81, 73.68]
+        Kavaratti: [10.57, 72.64]
+        Agatti: [10.86, 72.19]
+        Amini: [11.12, 72.73]
+        Kadmat: [11.22, 72.78]
+        Kiltan: [11.49, 73.00]
+        Chetlat: [11.69, 72.71]
+        Bitra: [11.60, 72.18]
+incois: incois_esl100_baseline_2025.yml
+slr_master_dir: ../../../irt_data/processed_optimised/metrics/relative_sea_level_change_mm/masters/admin/district
+riverine_extent_dir: ../../../irt_data/processed_optimised/metrics/jrc_flood_extent_rp100/masters/admin/block
+ssps: [ssp245, ssp585]
+periods: ["2020-2040", "2040-2060", "2060-2080"]
+# A block is flagged co-exposed when at least this share of its area floods
+# from the coast AND from rivers (JRC RP100 extent).
+coexposure_min_share: 0.01

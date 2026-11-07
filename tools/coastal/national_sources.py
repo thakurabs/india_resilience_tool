@@ -33,7 +33,10 @@ import numpy as np
 from tools.coastal import deltadtm, domain_sources, pipeline
 
 DTU_URL = domain_sources.DTU
-MAX_WINDOW_DEG = 8.0
+# Region windows for the geoid and mean sea surface. All coastal India plus the
+# halo and point margin is about 28 x 20 degrees (CHG-0813); at DTU21's 1-minute
+# grid that is about 2 million cells (~9 MB), and 2.5-minute EGM2008 far less.
+MAX_WINDOW_DEG = 32.0
 
 
 def window_check(max_deg: float):

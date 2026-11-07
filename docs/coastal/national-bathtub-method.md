@@ -114,6 +114,18 @@ The two sources measure different things:
   mainland, east mainland). Beyond the last gauge on a coast it is held constant.
   Andaman & Nicobar use Port Blair, and Lakshadweep uses Minicoy.
 - Lakshadweep's lower estimate uses the distant COAST-RP point and is flagged.
+  That point (index 9804) lies in the Maldives, 147 km from Minicoy; the northern
+  islands are nearer to mainland points 230–360 km away. The national run therefore
+  places a flagged copy of 9804 on each main island (`proxy_points` in
+  `examples/coastal/national_india.yml`; user ruling 7 November 2026, CHG-0813), so
+  the sea-level offset and sea-level rise are taken at the islands.
+- **Gujarat (user ruling 7 November 2026: leave as published, flag it).** Latitude
+  interpolation gives Bhavnagar's gap (2.38 m, from the funnel-amplified tide of the
+  Gulf of Khambhat) to everything north of 21.8°N, so the Saurashtra open coast
+  (14 points; 1.9–2.4 m uplift on a COAST-RP 100-year level of about 1.8 m) and the
+  Gulf of Kutch (23 points; 2.38 m) also receive it. The upper estimate there is
+  likely inflated, as at Mangalore, and this must be stated wherever those results
+  are shown.
 - Odisha, West Bengal and north Andhra Pradesh will carry a plain-language note
   that even the upper estimate may understate a severe cyclone. No higher number
   is invented.

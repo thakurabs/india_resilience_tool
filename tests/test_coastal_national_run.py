@@ -82,3 +82,60 @@ def test_reference_windows_are_kept_per_region(tmp_path):
     odisha = national_run.reference_dir({**base, "tiles": ["N20E086"]})
     kerala = national_run.reference_dir({**base, "tiles": ["N09E076"]})
     assert odisha != kerala and odisha.parent == kerala.parent == tmp_path / "reference"
+
+
+# --- CHG-0813: national spec, Lakshadweep proxies, per-tile block filter -------------
+
+def test_proxy_points_copy_source_levels_to_island_sites(tmp_path):
+    """Lakshadweep has no COAST-RP point: island sites copy a named point's levels, flagged."""
+    import pandas as pd
+
+    src = tmp_path / "global.csv"
+    pd.DataFrame({"coast_rp_index": [9804.0, 1.0], "lon": [72.935, 80.0], "lat": [6.958, 13.0],
+                  "station": ["id_9804", "id_1"], "1": [0.55, 0.9], "100": [0.619, 1.2]}).to_csv(src, index=False)
+    spec = {"proxy_points": {"source": src, "groups": [
+        {"state": "Lakshadweep", "coast_rp_index": 9804,
+         "sites": {"Minicoy": [8.28, 73.05], "Kavaratti": [10.57, 72.64]}}]}}
+    p = national_run.proxy_points(spec)
+    assert list(p.proxy_site) == ["Minicoy", "Kavaratti"]
+    assert (p["100"] == 0.619).all() and (p["1"] == 0.55).all()
+    assert (p.state == "Lakshadweep").all() and (p.proxy_of == 9804).all()
+    np.testing.assert_allclose(p.lat, [8.28, 10.57])
+    assert 140 < p.proxy_distance_km.iloc[0] < 155       # Minicoy is ~147 km from 9804
+    assert national_run.proxy_points({}).empty
+    bad = {"proxy_points": {"source": src, "groups": [{"state": "X", "coast_rp_index": 5, "sites": {"a": [1, 2]}}]}}
+    with pytest.raises(ValueError, match="not found"):
+        national_run.proxy_points(bad)
+
+
+def test_national_spec_covers_islands_and_fits_reference_window():
+    """The all-India spec must pass the region window guard and keep every island tile."""
+    import csv
+    from pathlib import Path
+
+    spec = national_run.read_spec(Path("examples/coastal/national_india.yml"))
+    region = national_run.region_bounds(spec)
+    national_sources.window_check(national_sources.MAX_WINDOW_DEG)(region)
+    rows = list(csv.DictReader(open("docs/coastal/evidence/national_phase0_20261106/deltadtm_india_tiles.csv")))
+    islands = {r["tile"].split("_")[-1][:-4] for r in rows
+               if r["states"] in ("Lakshadweep", "Andaman & Nicobar Islands")}
+    assert islands <= set(spec["tiles"])
+    assert len(spec["tiles"]) == len(set(spec["tiles"])) == 96
+    sites = spec["proxy_points"]["groups"][0]["sites"].values()
+    assert all(region[1] <= la <= region[3] and region[0] <= lo <= region[2] for la, lo in sites)
+
+
+def test_admin_raster_burns_only_nearby_blocks_and_keeps_global_indices():
+    gpd = pytest.importorskip("geopandas")
+    from rasterio.windows import Window
+    from shapely.geometry import box
+
+    blocks = gpd.GeoDataFrame({"name": ["far", "near"]},
+                              geometry=[box(80.0, 15.0, 80.5, 15.5), box(86.2, 20.2, 86.6, 20.6)], crs="EPSG:4326")
+    t = from_origin(86.0, 21.0, 0.01, 0.01)
+    m = {"core": Window(0, 0, 100, 100), "transform": t,
+         "dx": np.full(100, 1000.0), "dy": 1100.0}
+    idx, area = national_run.admin_raster({}, m, blocks)
+    assert set(np.unique(idx)) == {-1, 1}                 # "near" keeps its position 1
+    assert (idx == 1).sum() == 40 * 40
+    assert area.shape == (100, 100) and area[0, 0] == pytest.approx(1.1e6)
