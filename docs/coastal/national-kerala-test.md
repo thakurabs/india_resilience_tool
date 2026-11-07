@@ -74,10 +74,18 @@ Kozhikode 5 / 42, Kollam 0.7 / 24, Thiruvananthapuram 0.1 / 10.
 - **DeltaDTM downloads retry.** The 4TU server returned intermittent 502 errors.
   `national_sources` now clears an incomplete tile folder and retries three times.
 
-## Decisions needed before the national run
+## Decisions (user, 6 November 2026)
 
-- **Mangalore anchor:** replace its INCOIS tide with COAST-RP's yearly level
-  (upper-estimate gap about 1.1 m instead of 2.1 m), or drop Mangalore and
-  interpolate between Mormugao and Cochin. Both give a similar result.
-- **West-coast presentation:** the lower estimate leaves out the main west-coast
-  hazard, waves, so on this coast the upper estimate is the meaningful one.
+1. **Mangalore anchor: leave as published.** The INCOIS tide value is kept, and
+   the likely inflation of the upper estimate in northern Kerala and coastal
+   Karnataka (about 0.9 m) is stated wherever those results are shown.
+2. **Lower estimate: keep COAST-RP** (see CHG-0816 in the method document). It is
+   described as a model minimum without waves that measured sea levels have
+   already exceeded at Visakhapatnam and Kochi.
+3. **Special cases to handle in the national run:** Lakshadweep (no nearby
+   COAST-RP point: flagged nearest point for the lower estimate, Minicoy gauge
+   for the upper), Andaman & Nicobar (many small islands, each needing its own
+   coastal level), and a review of the Gulf of Khambhat and Hooghly, where the
+   INCOIS tides are much higher.
+4. **National run (CHG-0813):** all coastal states in one go, then a review map per state.
+5. **Presentation and publication: deferred** until the national maps have been checked.
