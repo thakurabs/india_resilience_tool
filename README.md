@@ -13,7 +13,7 @@ IRT combines processed climate-model outputs, boundary layers, rankings, trends,
 ## Current capabilities
 
 ### Core dashboard
-- Opens directly into the metric map/rankings/details workflow. Composite scores are excluded from thematic and sectoral metric selectors; their offline definitions remain available.
+- Opens directly into the individual-metric map/rankings/details workflow. Composite scores and their former build machinery are retired.
 - A top-level `Read the Docs` view renders the individual-metric Technical Guidance Note.
 - Level selector: `District` / `Block`
 - Ribbon-driven metric selection:
@@ -123,6 +123,14 @@ The navigable Hydro spatial family (basin/sub-basin map, rankings, details, and 
 - River-network crosswalks or topology-aware routing
 
 Long-lived deferred work and shelved follow-ups are tracked in `docs/BACKLOG.md`.
+
+## Proposed data-analysis assistant
+
+The [assistant product scope and architecture](assistant/ARCHITECTURE.md) describes
+place assessment, location screening, and future comparison for planning users
+(CHG-0817). It is a proposed design, not an implemented chat feature. Broad hazard
+questions require reviewed analytical definitions or clarification; the design
+does not depend on retired dashboard scores or approve a new scoring method.
 
 ## Quick start
 

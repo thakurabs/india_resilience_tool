@@ -374,7 +374,7 @@ Notes:
 
 | Path | Purpose |
 |------|---------|
-| `ARCHITECTURE.md` | Proposed governed IRT data-analysis assistant architecture and its explicit separation from external-product evaluations |
+| `ARCHITECTURE.md` | CHG-0817 proposed product scope and architecture for place assessment, location screening, and future comparison; reviewed analytical definitions, individual-metric data contracts, provenance, acceptance criteria, open scientific/product decisions, and separation from external-product evaluations; no assistant runtime or new scoring method implemented |
 | `evaluations/cravis/` | CHG-0321 human-gated, `n=1` CRAVIS interaction driver and evaluation framework (Node 18 + existing Playwright dependency; independent of `qa/`) |
 | `evaluations/cravis/cli.mjs` | Inert-on-import CLI exposing simulation, authentication capture, zero-send recon, one-prompt campaign execution, human review locking, and locked report generation |
 | `evaluations/cravis/config/` | Fixed P01-P08 prompts and non-sent oracles, fourteen-dimension rubric, selector policy, and origin policy |
