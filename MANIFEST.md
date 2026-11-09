@@ -376,11 +376,12 @@ Notes:
 |------|---------|
 | `ARCHITECTURE.md` | CHG-0817 proposed product scope and architecture for place assessment, location screening, and future comparison; reviewed analytical definitions, individual-metric data contracts, provenance, acceptance criteria, open scientific/product decisions, and separation from external-product evaluations; no assistant runtime or new scoring method implemented |
 | `evaluations/cravis/` | CHG-0321 human-gated, `n=1` CRAVIS interaction driver and evaluation framework (Node 18 + existing Playwright dependency; independent of `qa/`) |
-| `evaluations/cravis/cli.mjs` | Inert-on-import CLI exposing simulation, authentication capture, zero-send recon, one-prompt campaign execution, human review locking, and locked report generation |
+| `evaluations/cravis/cli.mjs` | Inert-on-import CLI exposing simulation, authentication capture, zero-send recon, existing-conversation UI inspection (`capture-ui`), one-prompt campaign execution, human review locking, and locked report generation |
 | `evaluations/cravis/config/` | Fixed P01-P08 prompts and non-sent oracles, fourteen-dimension rubric, selector policy, and origin policy |
 | `evaluations/cravis/lib/` | Pure hashing, validation, ledger, quota, redaction, download, CSV, scoring, review, reporting, reference-data, simulator, and browser workflow modules |
+| `evaluations/cravis/lib/ui-evidence.mjs` | CHG-0818 bounded capture of loaded conversation, rendered response HTML, processing disclosures, separate result panels, SQL, table pages, maps/tooltips, screenshots and inert downloads; visible-change timeline, stale-panel labels, quota/conversation guard, explicit gaps; live selectors remain unverified |
 | `evaluations/cravis/fixtures/user-districts.csv` | Ten-row synthetic upload fixture for exact, alias, unmatched, duplicate, and blank district behavior |
-| `evaluations/cravis/tests/` | Node tests for crash safety, DOM observation, quota proof, policy/security, scoring, locking, deterministic reports, and inert imports |
+| `evaluations/cravis/tests/` | Node tests for crash safety, DOM observation, quota proof, policy/security, scoring, locking, deterministic reports, inert imports, and CHG-0818 split-panel capture/no-send inspection with synthetic 33-row pagination, SQL, map/tooltips, CSV precision, bounds, timeout retention and evidence-file integrity |
 
 CRAVIS raw evidence, authentication state, campaign runs, reference downloads,
 videos, screenshots, downloads, temporary state, and draft reports are local and

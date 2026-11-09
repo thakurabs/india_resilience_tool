@@ -5,6 +5,7 @@ import { sha256 } from './canonical.mjs';
 import { confirmQuotaDecrement, parseQuota } from './quota.mjs';
 import { installRequestPolicy, validateTargetUrl } from './policy.mjs';
 import { redactText, sanitizeNetworkRecord } from './redaction.mjs';
+import { readVisibleSurface } from './ui-evidence.mjs';
 
 export function normalizePromptText(value) {
   return String(value ?? '').normalize('NFKC').replace(/\s+/g, ' ').trim();
@@ -100,16 +101,20 @@ export async function observeResponse(page, selectors, t0, { timeoutMs = 300000,
   let lastSignature = '';
   let lastChange = performance.now();
   let busySeen = false;
+  let lastText = '';
+  let lastCurrent = null;
   const timing = { T0: t0, T1: null, T2: null, T_visual: null, T3: null, T4: null };
   while (performance.now() - started < timeoutMs) {
+    const busy = (await visibleElements(page.locator(selectors.busy))).length > 0;
+    if (busy) busySeen = true;
     const count = await response.count();
     const hasCurrentResponse = count > baselineResponseCount;
     const current = hasCurrentResponse ? response.last() : null;
     const text = current ? normalizePromptText(await current.innerText().catch(() => '')) : '';
     const html = current ? await current.innerHTML().catch(() => '') : '';
+    lastText = text;
+    lastCurrent = current;
     const signature = sha256(`${text}\0${html}`);
-    const busy = (await visibleElements(page.locator(selectors.busy))).length > 0;
-    if (busy) busySeen = true;
     if ((text || html) && timing.T1 == null) timing.T1 = performance.now();
     if (text.length >= 20 && timing.T2 == null) timing.T2 = performance.now();
     if (current && timing.T_visual == null) {
@@ -120,12 +125,14 @@ export async function observeResponse(page, selectors, t0, { timeoutMs = 300000,
     if (current && timing.T4 == null && await current.locator(selectors.export).count().catch(() => 0)) timing.T4 = performance.now();
     if (busySeen && !busy && timing.T2 != null && performance.now() - lastChange >= stableMs) {
       timing.T3 = performance.now();
-      return { outcome: 'completed_automatic', timing, signals: { busySeen, idleObserved: true, stableMs }, responseText: text, responseHash: sha256(text) };
+      const responseHtml = current ? (await readVisibleSurface(current)).html : '';
+      return { outcome: 'completed_automatic', timing, signals: { busySeen, idleObserved: true, stableMs }, responseText: text, responseHtml, responseHash: sha256(text) };
     }
     await page.waitForTimeout(pollMs);
   }
   timing.T3 = performance.now();
-  return { outcome: 'timed_out', timing, signals: { busySeen, idleObserved: false, stableMs: 0 }, responseText: '', responseHash: null };
+  const responseHtml = lastCurrent ? await readVisibleSurface(lastCurrent).then((surface) => surface.html, () => '') : '';
+  return { outcome: 'timed_out', timing, signals: { busySeen, idleObserved: false, stableMs: 0 }, responseText: lastText, responseHtml, responseHash: lastText ? sha256(lastText) : null };
 }
 
 export function applyManualTerminalOutcome(observation, outcome, at = performance.now()) {

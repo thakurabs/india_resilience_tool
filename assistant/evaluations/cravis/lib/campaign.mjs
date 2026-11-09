@@ -7,6 +7,7 @@ import { loadConfiguration, readJson, readOriginApprovals, validateAdaptivePromp
 import { ledgerDigest, persistTransition, recoverLedger } from './ledger.mjs';
 import { assertContainedPath, assertNonSymlinkFile } from './paths.mjs';
 import { confirmQuotaDecrement, parseQuota } from './quota.mjs';
+import { collectUiEvidence, readPanelBaseline, startUiObservation } from './ui-evidence.mjs';
 
 export const EVALUATOR_ROOT = resolve(new URL('..', import.meta.url).pathname);
 
@@ -129,6 +130,7 @@ export async function runPrompt({ root, campaignId, promptId, confirmer, browser
     excludedPathPrefixes: config.targets.authExcludedPathPrefixes
   });
   const { page, context, browser, selectors } = session;
+  let uiObserver;
   try {
     const previousConfirmed = [...recovery.records].reverse().find((record) => record.state === 'quota_confirmed');
     if (previousConfirmed) {
@@ -166,6 +168,8 @@ export async function runPrompt({ root, campaignId, promptId, confirmer, browser
     await input.fill(prompt.text);
     const activeConversation = await uniqueVisible(page, selectors.activeConversation, { label: 'active conversation' });
     const baselineResponseCount = await activeConversation.locator(selectors.response).count();
+    const baselinePanels = await readPanelBaseline(page, selectors);
+    uiObserver = startUiObservation(page, selectors, { baselineResponseCount, baselinePanels });
     persist(paths, state, { campaignId, promptId, state: 'click_attempt_persisted', conversationId, promptHash: identity.sha256, promptText: identity.normalizedText });
     const t0 = performance.now();
     await submit.click();
@@ -187,14 +191,28 @@ export async function runPrompt({ root, campaignId, promptId, confirmer, browser
     if (responseResult.outcome === 'timed_out' && browserOptions.adjudicator) {
       responseResult = applyManualTerminalOutcome(responseResult, await browserOptions.adjudicator(responseResult));
     }
+    const uiObservation = await uiObserver.stop();
+    responseResult.timing.T_visual ??= uiObservation.firstPanelVisualAt;
+    responseResult.timing.T4 ??= uiObservation.firstPanelExportAt;
     if (responseResult.timing.T1 != null) persist(paths, state, { campaignId, promptId, state: 'response_started', promptHash: identity.sha256, promptText: identity.normalizedText, T1: responseResult.timing.T1 });
     persist(paths, state, { campaignId, promptId, state: responseResult.outcome, promptHash: identity.sha256, promptText: identity.normalizedText, timing: responseResult.timing, completionSignals: responseResult.signals });
+    let uiEvidence;
+    try {
+      const capture = await collectUiEvidence(page, selectors, { outputRoot: paths.evidence, promptId, baselinePanels, observation: uiObservation, responseCountBefore: baselineResponseCount });
+      uiEvidence = { path: `evidence/${capture.path}`, sha256: capture.sha256, warnings: capture.warnings, guard: capture.guard,
+        files: capture.files.map((file) => ({ ...file, path: `evidence/${file.path}` })) };
+    } catch (error) { uiEvidence = { status: 'capture_failed', reason: String(error.message), files: [] }; }
+    if (!uiEvidence.guard?.unchanged) {
+      state.blocked = true;
+      state.blockReason = 'ui_capture_safety_unresolved';
+      writeJson(paths.state, state);
+    }
     const video = page.video();
     await context.close();
     const videoFile = video ? basename(await video.path()) : null;
     const offsets = segmentOffsets(responseResult.timing, session.segmentStartedAt);
     const evidence = {
-      promptId, promptHash: identity.sha256, responseHash: responseResult.responseHash, responseText: responseResult.responseText, uploadFixture,
+      promptId, promptHash: identity.sha256, responseHash: responseResult.responseHash, responseText: responseResult.responseText, responseHtml: responseResult.responseHtml, uploadFixture, uiEvidence,
       quota: { before: quotaBefore, after: quotaResult.after }, conversationId, blockedOrigins: [...new Set(session.blockedOrigins)],
       network: session.collectors.network, errors: session.collectors.errors, videoSegment: {
         id: session.segmentId, file: videoFile ? `videos/${videoFile}` : null,
@@ -210,8 +228,13 @@ export async function runPrompt({ root, campaignId, promptId, confirmer, browser
     const finalLedgerHash = ledgerDigest(paths.ledger);
     const manifest = readJson(paths.evidenceManifest).map((item) => item.id.endsWith(':ledger') ? { ...item, sha256: finalLedgerHash } : item);
     manifest.push({ id: `${promptId}:response`, present: true, path: `evidence/${promptId}.json`, sha256: sha256(readFileSync(evidencePath)) }, { id: `${promptId}:ledger`, present: true, path: 'send-ledger.jsonl', sha256: finalLedgerHash }, { id: `${promptId}:quota`, present: true, path: `evidence/${promptId}.json`, sha256: sha256(canonicalJson(quotaResult.after)) }); writeJson(paths.evidenceManifest, manifest);
-    return { campaignId, promptId, outcome: responseResult.outcome, quota: quotaResult.after, timing: responseResult.timing };
+    if (uiEvidence.path) manifest.push({ id: `${promptId}:ui`, present: true, path: uiEvidence.path, sha256: uiEvidence.sha256, verifyFileHash: true });
+    uiEvidence.files.forEach((file, index) => manifest.push({ id: `${promptId}:ui-file-${index + 1}`, present: true, ...file, verifyFileHash: true }));
+    writeJson(paths.evidenceManifest, manifest);
+    return { campaignId, promptId, outcome: responseResult.outcome, quota: quotaResult.after, timing: responseResult.timing,
+      uiCapture: { path: uiEvidence.path ?? null, unchanged: uiEvidence.guard?.unchanged ?? false, warnings: uiEvidence.warnings ?? [uiEvidence.reason] } };
   } finally {
+    await uiObserver?.stop().catch(() => {});
     await context.close().catch(() => {});
     await browser.close().catch(() => {});
   }
@@ -229,5 +252,33 @@ export async function runZeroSendRecon({ root, targetUrl = null, simulation = fa
     const result = await runRecon(session.page, config.targets.selectors);
     const path = join(reconRoot, `recon-${Date.now()}.json`); writeJson(path, { ...result, targetOrigin: new URL(actualTarget).origin, discoveredBlockedOrigins: [...new Set(session.blockedOrigins)], timestamp: new Date().toISOString() });
     return { ...result, path };
+  } finally { await session.context.close().catch(() => {}); await session.browser.close().catch(() => {}); }
+}
+
+/**
+ * Inspect a loaded conversation without filling, arming, or sending a prompt.
+ * @param {{root: string, inspectionId: string, targetUrl?: string|null, simulation?: boolean, simulatorOrigin?: string|null}} options
+ * @returns {Promise<object>}
+ */
+export async function runUiInspection({ root, inspectionId, targetUrl = null, simulation = false, simulatorOrigin = null }) {
+  const config = loadConfiguration(root);
+  if (!simulation) requireOperatorAcknowledgement(root);
+  const id = safeCampaignId(inspectionId);
+  const inspectionRoot = resolve(root, 'runs', id);
+  if (existsSync(inspectionRoot)) throw new Error(`Inspection already exists: ${id}`);
+  const evidenceRoot = join(inspectionRoot, 'evidence');
+  mkdirSync(evidenceRoot, { recursive: true, mode: 0o700 });
+  const approvedOrigins = [...new Set([...config.targets.approvedOrigins, ...readOriginApprovals(resolve(root, '.auth/origin-approvals.json'))])];
+  const storageState = simulation ? undefined : assertNonSymlinkFile(resolve(root, '.auth'), resolve(root, '.auth/cravis-state.json'));
+  const session = await launchCampaignBrowser({ targetUrl: simulatorOrigin ?? targetUrl ?? config.targets.defaultOrigin,
+    approvedOrigins, storageState, videoDir: join(inspectionRoot, 'videos'), selectors: config.targets.selectors,
+    simulation, headless: simulation, excludedPathPrefixes: config.targets.authExcludedPathPrefixes });
+  try {
+    const capture = await collectUiEvidence(session.page, config.targets.selectors, { outputRoot: evidenceRoot, promptId: 'inspection' });
+    const summary = { inspectionId: id, kind: 'existing_conversation_inspection', simulation,
+      configHashes: config.hashes, path: `evidence/${capture.path}`, sha256: capture.sha256,
+      guard: capture.guard, warnings: capture.warnings, promptSubmissions: 0 };
+    writeJson(join(inspectionRoot, 'inspection.json'), summary);
+    return summary;
   } finally { await session.context.close().catch(() => {}); await session.browser.close().catch(() => {}); }
 }

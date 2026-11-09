@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "defaultOrigin": "https://cravis.ai",
   "approvedOrigins": ["https://cravis.ai"],
   "authExcludedPathPrefixes": ["/auth", "/login", "/logout", "/oauth", "/api/auth"],
@@ -17,6 +17,18 @@
     "map": "[data-testid*='map'], .leaflet-container, .mapboxgl-map",
     "sources": "[data-testid*='source'], a[href]",
     "export": "a[download], button:has-text('Export'), button:has-text('Download')",
-    "upload": "input[type='file']"
+    "upload": "input[type='file']",
+    "evidence": {
+      "resultsPanel": "[data-testid='results-panel'], [data-testid='artifact-panel']",
+      "processingToggle": "details > summary, button:has-text('Processing Steps')",
+      "status": "[role='status'], [data-testid='processing-status']",
+      "sqlToggle": "button:has-text('Show SQL'), button:has-text('Expand SQL')",
+      "mapTab": "button[role='tab']:has-text('Map'), button[aria-label='Map']",
+      "dataTab": "button[role='tab']:has-text('Data'), button[aria-label='Data']",
+      "nextPage": "button[aria-label='Go to next page'], button[aria-label='Next page']",
+      "download": "a[download], button[aria-label='Download data']",
+      "hoverTarget": "[data-testid='map-feature']",
+      "tooltip": "[role='tooltip'], .mapboxgl-popup, .leaflet-popup"
+    }
   }
 }

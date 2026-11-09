@@ -29,6 +29,7 @@ Run commands from the repository root:
 node assistant/evaluations/cravis/cli.mjs simulate
 node assistant/evaluations/cravis/cli.mjs capture-session
 node assistant/evaluations/cravis/cli.mjs recon
+node assistant/evaluations/cravis/cli.mjs capture-ui --target https://cravis.ai/ask-cravis
 node assistant/evaluations/cravis/cli.mjs campaign
 node assistant/evaluations/cravis/cli.mjs review --campaign <id>
 node assistant/evaluations/cravis/cli.mjs report --campaign <id>
@@ -50,7 +51,85 @@ Imports are inert: importing the CLI or a library module does not launch a brows
 10. Populate ignored `runs/<id>/human-review.json` with reviewer identifier, optional `scopePromptIds`, every applicable human-confirmed score, and override notes. Run `review`. A P01-only scope creates a pilot lock; only a complete P01-P08 lock can generate final reports.
 11. Populate `classifications.json` with all four independent capability axes, evidence references, and reviewer rationale. Run `report`. It rejects missing, incomplete, mismatched, or post-lock-mutated campaigns.
 
-## Safety behavior
+## User-visible evidence capture (CHG-0818)
+
+Campaign execution now saves a bounded observation timeline and a separate
+`evidence/<prompt-id>-ui/capture.json`. The capture covers the loaded conversation,
+the latest response, expanded processing disclosures, and independently scoped
+results panels. It preserves rendered text and sanitised HTML, table headers and
+displayed cells, visible source links (without URL queries/fragments), controls,
+screenshots, exposed SQL, map/data views, configured hover tooltips, and available
+downloads. SQL is recorded as text; it is never executed by the harness.
+
+The local simulator exercises a separate map/data panel, a processing disclosure,
+SQL expansion, 33 synthetic rows over four pages, and a full-precision CSV whose
+values differ from the rounded table presentation. These are fictional fixtures,
+not CRAVIS observations. No test contacts CRAVIS. Browser tests must run with a
+working Chromium installation and permission to bind loopback ports; the new
+capture tests fail rather than silently skip when those prerequisites are absent.
+
+**Live selectors remain unverified.** `config/targets.json` contains an explicit
+`selectors.evidence` adapter, with fixture-tested hooks. It must be checked
+against the signed-in page before live use; no generic whole-page fallback is
+used to guess the results panel. Update selectors only after inspecting ordinary
+visible UI. Missing surfaces, ambiguous controls, unsupported tooltips, resource
+limits, and repeated pagination are recorded as gaps, not successful capture.
+Changed selectors invalidate existing campaign configuration hashes, so begin a
+new campaign rather than editing a running one.
+
+Before a prompt is sent, the collector fingerprints the result panels. Captures
+distinguish new/changed panels, unchanged prior panels, and missing baselines.
+Change is evidence of a UI update, not proof of backend execution or causal
+attribution. The observation timeline records visible changes at bounded sampling
+intervals; it is not an internal reasoning trace. A timed-out response retains
+its last observed partial text and HTML.
+
+After response observation, capture may use configured non-submit controls to
+expand disclosures, switch views, paginate, hover, and download. It never fills
+or sends a chat prompt. Quota and the latest user-message/conversation identity
+are checked before and after interactions. Drift aborts collection and blocks
+subsequent campaign sends. Missing captures never justify retrying a prompt.
+
+Default bounds are four panels, twenty pages and 5,000 collected table rows
+(including headers) per panel pagination pass,
+100 timeline events, 100,000 characters and 5,000 nodes per surface, sixteen
+screenshots (8 MiB each), and five downloads (25 MiB each). Download streams time
+out after ten seconds. Screenshots mask form fields; HTML excludes scripts,
+hidden content, form fields, and executable attributes. Download names are
+generated, contents hashed, and files are never executed. Saved screenshots,
+capture JSON, and exports are file-hashed in the campaign evidence manifest;
+review/report validation checks those bytes against their hashes.
+
+For an already existing conversation, `capture-ui` offers the same inspection
+without creating a campaign, arming a prompt, or writing a send ledger:
+
+1. Complete the existing operator-acknowledgement and manual `capture-session`
+   steps above. Live inspection remains subject to that acknowledgement.
+2. Verify the saved session exists:
+   `node -e "require('node:fs').accessSync('assistant/evaluations/cravis/.auth/cravis-state.json')"`.
+3. Verify the signed-in page's conversation, quota, and evidence selectors.
+4. Run `node assistant/evaluations/cravis/cli.mjs capture-ui --target https://cravis.ai/ask-cravis --campaign inspection-example`.
+   Use the actual ordinary UI conversation URL as the target when necessary.
+   This writes only local inspection evidence under ignored `runs/`; it does not
+   publish results. Inspection IDs cannot be reused to overwrite earlier evidence.
+5. Read `runs/inspection-example/inspection.json` and the referenced capture;
+   check the unchanged-quota guard, snapshots, gaps, and downloaded files.
+
+Existing-conversation inspections have no before-request baseline and only
+capture loaded history; they cannot establish which earlier turn produced a
+shared panel. Neither inspection nor campaign capture reconstructs hidden data,
+off-screen virtualised rows without accessible pagination/export, canvas internals,
+or unexposed tool calls. Keep observed UI, product statements, and architecture
+inferences distinct. Automated completeness is never claimed.
+
+Manual local validation: run `simulate` with a fresh campaign ID; inspect its
+capture JSON and PNGs, confirm four data pages/33 synthetic rows and a 33-row CSV,
+and check the unchanged post-send quota. Suggested focused regression:
+`node assistant/evaluations/cravis/tests/ui-evidence.test.mjs`; it asserts the
+whole campaign path plus empty/missing surfaces, duplicate rows, capture bounds,
+stale artifacts, quota drift, timeout retention, and file tampering.
+
+## Submission safety
 
 Every safety-critical send transition is appended synchronously and filesystem-synced to `send-ledger.jsonl`. Prompt text and SHA-256 are immutable after `armed_persisted`. `click_dispatched` means only that Playwright returned. A send is proven only when the exact normalized prompt is the active conversation's last user message and quota shows exactly one decrement. Missing, malformed, unchanged, increased, or multi-decrement quota is `uncertain`; no automatic retry occurs. A truncated final ledger tail is quarantined, valid records are preserved, the active prompt is classified uncertain, and further sends are blocked.
 

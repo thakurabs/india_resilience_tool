@@ -32,7 +32,7 @@ function reviewFixture() {
   const dir = mkdtempSync(join(tmpdir(), 'cravis-review-'));
   const paths = {};
   for (const name of ['promptConfig','rubric','ledger','evidenceManifest','promptResults']) {
-    paths[`${name}Path`] = join(dir, `${name}.json`); writeFileSync(paths[`${name}Path`], `${name}\n`);
+    paths[`${name}Path`] = join(dir, `${name}.json`); writeFileSync(paths[`${name}Path`], name === 'evidenceManifest' ? '[]\n' : `${name}\n`);
   }
   return { dir, paths };
 }

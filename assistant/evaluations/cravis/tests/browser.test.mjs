@@ -42,7 +42,7 @@ test('zero-send recon proves quota/transcript stability and classifies optional 
   }));
 
 test('response observation ignores unrelated mutations, supports pauses, and keeps nullable visual/export timings', async (t) => withPage(t, `
-  <div id=unrelated></div><main data-testid=active-conversation><div data-role=assistant>Starting substantive response</div></main><div aria-busy=true></div>`, async (page) => {
+  <div id=unrelated></div><main data-testid=active-conversation><div data-role=assistant>Starting substantive response</div></main><div aria-busy=true>Working</div>`, async (page) => {
     await page.evaluate(() => {
       let n=0; globalThis.noise=setInterval(()=>document.querySelector('#unrelated').textContent=String(n++),5);
       setTimeout(()=>document.querySelector('[data-role=assistant]').textContent='Substantive response after a streaming pause',30);
@@ -50,7 +50,7 @@ test('response observation ignores unrelated mutations, supports pauses, and kee
     });
     const observed = await observeResponse(page, selectors, 0, { timeoutMs:1000,stableMs:60,pollMs:10 });
     await page.evaluate(() => clearInterval(globalThis.noise));
-    assert.equal(observed.outcome, 'completed_automatic');
+    assert.equal(observed.outcome, 'completed_automatic', JSON.stringify(observed.signals));
     assert.equal(observed.timing.T_visual, null);
     assert.equal(observed.timing.T4, null);
     for (const outcome of ['completed_manual','partial_manual','timed_out','uncertain']) assert.equal(applyManualTerminalOutcome(observed,outcome,123).timing.T3,123);
@@ -58,13 +58,14 @@ test('response observation ignores unrelated mutations, supports pauses, and kee
   }));
 
 test('response observation ignores the prior assistant subtree until a new response appears', async (t) => withPage(t, `
-  <main data-testid=active-conversation><div data-role=assistant>Old response must not set current timing</div></main><div aria-busy=true></div>`, async (page) => {
+  <main data-testid=active-conversation><div data-role=assistant>Old response must not set current timing</div></main><div aria-busy=true>Working</div>`, async (page) => {
     await page.evaluate(() => {
       setTimeout(()=>{ const node=document.createElement('div'); node.dataset.role='assistant'; node.textContent='New substantive response content'; document.querySelector('main').append(node); },60);
       setTimeout(()=>document.querySelector('[aria-busy]').remove(),100);
     });
     const observed=await observeResponse(page,selectors,0,{timeoutMs:1000,stableMs:40,pollMs:10,baselineResponseCount:1});
     assert.equal(observed.responseText,'New substantive response content');
+    assert.equal(observed.outcome,'completed_automatic');
     assert.ok(observed.timing.T1 >= 50);
   }));
 

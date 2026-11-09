@@ -132,6 +132,11 @@ place assessment, location screening, and future comparison for planning users
 questions require reviewed analytical definitions or clarification; the design
 does not depend on retired dashboard scores or approve a new scoring method.
 
+The separate [CRAVIS evaluation harness](assistant/evaluations/cravis/README.md)
+can capture user-visible processing disclosures, result panels, SQL, paginated
+tables, maps, and exports (CHG-0818). Local fixtures validate capture; signed-in
+live selectors still require verification. It is not assistant runtime code.
+
 ## Quick start
 
 The offline HydroMT–SFINCS coastal inundation pilot has a separate pinned
