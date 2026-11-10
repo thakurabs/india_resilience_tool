@@ -194,3 +194,93 @@ def test_seed_levels_are_fixed_and_interior_sea_is_not_needed():
     surface = bathtub.attenuated_flood(ground, s, conduit, 1000.0, 1000.0, 0.1)
     np.testing.assert_allclose(surface[0, :3], [2.0, 1.0, 0.5])
     assert surface[0, 3] == pytest.approx(0.4)
+
+
+# --- CHG-0813d: cross-tile exchange reproduces a single global run ------------------
+
+@pytest.mark.parametrize("rate", [0.0, 0.2])
+def test_tiled_exchange_matches_global_flood(rate):
+    """Regression guard: tiles exchanging edge water must reproduce one global run.
+
+    Three tiles in a row, each seeing only its core plus a small halo; the sea is
+    only in the left tile. Mirrors ``national_run``: every re-run seeds ALL shared
+    cells where the neighbour has water, at max(neighbour, own previous), and is
+    triggered only by a real improvement. (Seeding only the newly improved cells
+    dropped earlier water and made tiles flip-flop forever: found 2026-11-09.)
+    """
+    from tools.coastal import bathtub
+
+    rng = np.random.default_rng(3)
+    rows, cols, core, halo = 40, 180, 60, 5
+    ground = 0.3 + 0.5 * rng.random((rows, cols))
+    ground[:, :4] = np.nan
+    ground[:, -4:] = np.nan                                  # a second, lower sea on the right
+    ground[15:25, 70:75] = 5.0                               # hills inside other tiles
+    ground[5:35, 125:128] = 5.0
+    conduit = np.zeros((rows, cols), dtype=bool)
+    conduit[:, :4] = True
+    conduit[:, -4:] = True
+    conduit[30, 4:170] = True                                # a long river crossing every tile edge
+    ground[30, 4:170] = np.nan
+    seed = np.full((rows, cols), np.nan)
+    seed[:, :4] = 1.5
+    seed[:, -4:] = 1.0                                       # the middle tile is fed from both sides
+    kw = dict(dx_m=30.0, dy_m=30.0, rate_m_per_km=rate)
+    truth = bathtub.attenuated_flood(ground, seed, conduit, **kw)
+
+    names = ["A", "B", "C"]
+    cores = {n: (i * core, (i + 1) * core) for i, n in enumerate(names)}
+    spans = {n: (max(a - halo, 0), min(b + halo, cols)) for n, (a, b) in cores.items()}
+    surf = {n: bathtub.attenuated_flood(ground[:, a:b], seed[:, a:b], conduit[:, a:b], **kw)
+            for n, (a, b) in spans.items()}
+    for _ in range(20):
+        changed = False
+        for t in names:
+            a, b = spans[t]
+            rr_all, cc_all, vv_all, improved = [], [], [], False
+            for other in names:
+                if other == t:
+                    continue
+                oa, _ = spans[other]
+                ca, cb = cores[other]
+                lo, hi = max(a, ca), min(b, cb)
+                if hi <= lo:
+                    continue
+                # as stored by national_run: floored to whole centimetres, 1 cm tolerance
+                theirs = np.floor(surf[other][:, lo - oa:hi - oa] * 100.0) / 100.0
+                mine = np.floor(surf[t][:, lo - a:hi - a] * 100.0) / 100.0
+                ok = np.isfinite(theirs)
+                improved |= bool((ok & (~np.isfinite(mine) | (theirs > mine + 0.01 + 1e-9))).any())
+                rr, cc = np.nonzero(ok)
+                vv = np.where(np.isfinite(mine[rr, cc]), np.maximum(theirs[rr, cc], mine[rr, cc]), theirs[rr, cc])
+                rr_all.append(rr); cc_all.append(cc + (lo - a)); vv_all.append(vv)
+            if not improved:
+                continue
+            s = bathtub.with_boundary_seeds(seed[:, a:b], np.concatenate(rr_all), np.concatenate(cc_all),
+                                            np.concatenate(vv_all))
+            surf[t] = bathtub.attenuated_flood(ground[:, a:b], s, conduit[:, a:b], **kw)
+            changed = True
+        if not changed:
+            break
+    else:
+        pytest.fail("tiled exchange did not converge")
+    tiled = np.concatenate([surf["A"][:, :core], surf["B"][:, halo:halo + core], surf["C"][:, halo:]], axis=1)
+    assert not (np.isfinite(tiled) & ~np.isfinite(truth)).any()      # never floods a cell truth keeps dry
+    missed = np.isfinite(truth) & ~np.isfinite(tiled)                # only cells truth clears by < 2 cm
+    floor = np.where(conduit, -np.inf, ground)
+    assert np.all(truth[missed] - floor[missed] < 0.02 + 1e-9)
+    assert missed.sum() <= 0.001 * truth.size
+    both = np.isfinite(truth) & np.isfinite(tiled)
+    assert np.all(tiled[both] <= truth[both] + 1e-9)          # never overstates water
+    assert np.all(tiled[both] >= truth[both] - 0.02 - 1e-9)   # within the 1 cm storage + 1 cm tolerance
+    if rate == 0.0:  # the case that failed before CHG-0813d: water must reach the far tile
+        assert np.isfinite(truth[:, 2 * core + 10:]).any()
+
+
+def test_with_boundary_seeds_keeps_the_higher_level():
+    from tools.coastal import bathtub
+
+    seed = np.array([[np.nan, 1.0, np.nan]])
+    out = bathtub.with_boundary_seeds(seed, np.array([0, 0]), np.array([1, 2]), np.array([0.5, 0.8]))
+    np.testing.assert_allclose(out, [[np.nan, 1.0, 0.8]], equal_nan=True)
+    assert np.isnan(seed[0, 2])                               # input not modified

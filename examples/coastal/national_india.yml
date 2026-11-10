@@ -1,8 +1,8 @@
-change_id: CHG-0813c
+change_id: CHG-0813d
 # National static coastal run: every coastal state and union territory in one go.
 # Paths are relative to this file. Settings are identical to the Odisha pilot and
 # the Kerala test; only the tiles, states and Lakshadweep proxies are new.
-work_dir: ../../scratch/coastal/national_india_20261107_v2
+work_dir: ../../scratch/coastal/national_india_20261108_v3
 # Per-tile inputs are shared across states and reused, never overwritten.
 sources_dir: ../../scratch/coastal/national_sources
 admin_dir: ../../../irt_data
@@ -102,8 +102,21 @@ comparison_runs:
   - {name: annual_nodrop_baseline, return_period: 1, rate_m_per_km: 0.0}
   - {name: annual_nodrop_ssp245_2050, return_period: 1, ssp: ssp245, period: "2040-2060", rate_m_per_km: 0.0}
   - {name: annual_nodrop_ssp585_2050, return_period: 1, ssp: ssp585, period: "2040-2060", rate_m_per_km: 0.0}
+# Matches Climate Central's Coastal Risk Screening Tool at return_level_100,
+# rl_model=coast_rp, slr_model=ipcc_2021_med, contiguous=true (= our lower
+# estimate without the inland drop). Isolates the terrain difference (CHG-0813d).
+  - {name: rp100_nodrop_baseline, return_period: 100, rate_m_per_km: 0.0}
+  - {name: rp100_nodrop_ssp245_2050, return_period: 100, ssp: ssp245, period: "2040-2060", rate_m_per_km: 0.0}
+  - {name: rp100_nodrop_ssp585_2050, return_period: 100, ssp: ssp585, period: "2040-2060", rate_m_per_km: 0.0}
 ssps: [ssp245, ssp585]
 periods: ["2020-2040", "2040-2060", "2060-2080"]
+# Cross-tile water exchange (CHG-0813d): safety cap on the number of passes.
+exchange_max_passes: 30
+# Neighbour water below this level (EGM2008) is not passed between tiles: it could
+# only flood land lower than this, which in DeltaDTM is mines, pits and artefacts
+# (land below -5 m: a few tens of thousands of ~1e9 land cells; Neyveli mine -97 m).
+# Without a floor, ever-falling river surfaces creep inland forever (2026-11-09).
+exchange_min_level_m: -5.0
 # A block is flagged co-exposed when at least this share of its area floods
 # from the coast AND from rivers (JRC RP100 extent).
 coexposure_min_share: 0.01

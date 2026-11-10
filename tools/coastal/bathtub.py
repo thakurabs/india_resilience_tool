@@ -131,6 +131,24 @@ def attenuated_flood(
     return surface
 
 
+def with_boundary_seeds(seed_level: np.ndarray, rows: np.ndarray, cols: np.ndarray,
+                        levels: np.ndarray) -> np.ndarray:
+    """Add fixed boundary water (from neighbouring tiles) to the ocean seeds (CHG-0813d).
+
+    A tile run only sees the sea inside its own mosaic. Water that reached a
+    neighbouring tile's core from further away enters as fixed seed levels on the
+    shared cells. Where a cell is already an ocean seed, the higher level wins.
+
+    Returns:
+        A copy of ``seed_level`` with the boundary levels merged in.
+    """
+    out = np.array(seed_level, dtype=float, copy=True)
+    if len(rows):
+        cur = out[rows, cols]
+        out[rows, cols] = np.where(np.isfinite(cur), np.maximum(cur, levels), levels)
+    return out
+
+
 def land_depth(surface: np.ndarray, ground: np.ndarray, conduit: np.ndarray) -> np.ndarray:
     """Above-ground depth on land: positive where flooded, 0 dry, NaN water/unknown."""
     ground = np.asarray(ground, dtype=float)

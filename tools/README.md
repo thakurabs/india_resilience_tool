@@ -34,6 +34,8 @@ The all-India run uses `examples/coastal/national_india.yml` (CHG-0813); its
 `proxy_points` block gives Lakshadweep flagged island copies of a named COAST-RP point.
 Optional blocks (CHG-0813c): `mdt_outlier`, `separate_areas`, `population`, `comparison_runs`
 (see the module docstring); the all-India spec uses all four.
+Since CHG-0813d the run passes water between tiles until nothing changes (extra passes are
+logged as `pass N`; edge surfaces are stored under `<work_dir>/surface/`).
 
 `python -m tools.coastal.review_maps --spec <spec> [--states ...] [--scenarios baseline ssp585_2050] [--dry-run]`
 draws one review PNG per state from a finished national run (whole state plus two

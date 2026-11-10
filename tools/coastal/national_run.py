@@ -23,7 +23,9 @@ Outputs in ``work_dir`` (git-ignored scratch):
                                         wet at yearly high water (COAST-RP RP1) and the
                                         area beyond it, plus the riverine co-exposure
                                         flag (blocks)
-    run.json                            inputs, hashes, settings and timings
+    surface/{run}/{tile}.tif            stored water surface near tile edges (int16 cm),
+                                        used to pass water between tiles (CHG-0813d)
+    run.json                            inputs, hashes, settings, timings and exchange passes
 
 Optional spec blocks (CHG-0813c):
     mdt_outlier       replace MSL-offset outliers by the median of neighbouring points
@@ -469,8 +471,149 @@ def write_depth(path: Path, depth: np.ndarray, m: dict, tags: dict) -> None:
         dst.update_tags(units="m", **tags)
 
 
+# Stored water surfaces for the cross-tile exchange (CHG-0813d): int16 centimetres,
+# floored, so a stored value never overstates the water. Sentinels below.
+SURF_UNREACHED = -32768   # passable cell the water never reached
+SURF_BLOCKED = -32767     # impassable (unknown ground, not open water)
+SURF_INTERIOR = -32766    # deep inside the core: never read by a neighbour, not stored
+SURF_MIN_VALID = -32000
+
+
+def encode_surface(surface: np.ndarray, passable: np.ndarray, core, band: int) -> np.ndarray:
+    """int16 cm surface for storage; only the band within ``band`` cells of the core edge is kept."""
+    out = np.where(np.isfinite(surface), np.floor(np.nan_to_num(surface) * 100.0), SURF_UNREACHED)
+    out = np.where(passable, out, SURF_BLOCKED)
+    out = np.clip(out, -32768, 32767).astype(np.int16)
+    r0, c0 = int(core.row_off) + band, int(core.col_off) + band
+    r1, c1 = int(core.row_off + core.height) - band, int(core.col_off + core.width) - band
+    if r1 > r0 and c1 > c0:
+        out[r0:r1, c0:c1] = SURF_INTERIOR
+    return out
+
+
+def surface_path(spec: dict, key: tuple[str, str], tile: str) -> Path:
+    """Where a tile's stored mosaic surface for one run lives."""
+    return spec["work_dir"] / "surface" / f"{key[0]}__{key[1]}" / f"{tile}.tif"
+
+
+def write_surface(path: Path, data: np.ndarray, m: dict) -> None:
+    """Write a stored mosaic surface (int16 cm, deflate)."""
+    import rasterio
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with rasterio.open(path, "w", driver="GTiff", height=data.shape[0], width=data.shape[1], count=1,
+                       dtype="int16", crs=m["crs"], transform=m["transform"], compress="deflate",
+                       tiled=True, blockxsize=512, blockysize=512) as dst:
+        dst.write(data, 1)
+
+
+def neighbours(tile: str, tiles: set[str]) -> list[str]:
+    """The (up to 8) requested tiles adjacent to ``tile``."""
+    lat = int(tile[1:3]) * (1 if tile[0] == "N" else -1)
+    lon = int(tile[4:7]) * (1 if tile[3] == "E" else -1)
+    out = []
+    for dlat in (-1, 0, 1):
+        for dlon in (-1, 0, 1):
+            if dlat == dlon == 0:
+                continue
+            la, lo = lat + dlat, lon + dlon
+            t = f"{'N' if la >= 0 else 'S'}{abs(la):02d}{'E' if lo >= 0 else 'W'}{abs(lo):03d}"
+            if t in tiles:
+                out.append(t)
+    return out
+
+
+def boundary_improvements(spec: dict, tile: str, key: tuple[str, str], tiles: set[str]):
+    """Cells of ``tile``'s mosaic where a neighbour's core surface beats this tile's stored surface.
+
+    Only neighbour water at or above ``exchange_min_level_m`` (EGM2008, default -5 m)
+    is passed on. Along rivers the surface keeps falling with distance (0.2 m/km),
+    so without a floor water far below any land creeps up every connected river one
+    tile per pass and the exchange never settles (seen 2026-11-09: -18.6 m in the
+    Hooghly system after 22 passes). Water below the floor can only flood land lower
+    than it: in DeltaDTM that is mines, pits and artefacts (e.g. Neyveli, -97 m).
+
+    Returns:
+        (rows, cols, levels in m, improved): every shared cell where the neighbour
+        has water at or above the floor, seeded at the higher of the neighbour's
+        level and this tile's own stored level (so a re-run keeps all water received
+        in earlier passes and levels never fall), and a bool mask of the cells where
+        the neighbour is strictly higher (by more than 1 cm) or this tile never got
+        water. A re-run is needed only when ``improved.any()``.
+    """
+    import rasterio
+    from rasterio.windows import from_bounds
+
+    from tools.coastal.national_sources import tile_bounds
+
+    with rasterio.open(surface_path(spec, key, tile)) as own:
+        prev = own.read(1)
+        tt = own.transform
+        h, w = own.height, own.width
+    west, north = tt.c, tt.f
+    east, south = west + w * tt.a, north + h * tt.e
+    rows, cols, vals, imps = [], [], [], []
+    for nb in neighbours(tile, tiles):
+        nw, ns, ne, nn = tile_bounds(nb)
+        b = (max(nw, west), max(ns, south), min(ne, east), min(nn, north))
+        if b[2] <= b[0] or b[3] <= b[1]:
+            continue
+        dst = from_bounds(*b, tt).round_offsets().round_lengths()
+        with rasterio.open(surface_path(spec, key, nb)) as src:
+            sw = from_bounds(*b, src.transform).round_offsets().round_lengths()
+            hh, ww = min(int(dst.height), int(sw.height)), min(int(dst.width), int(sw.width))
+            their = src.read(1, window=rasterio.windows.Window(sw.col_off, sw.row_off, ww, hh))
+        r0, c0 = int(dst.row_off), int(dst.col_off)
+        mine = prev[r0:r0 + hh, c0:c0 + ww]
+        floor_cm = int(np.floor(float(spec.get("exchange_min_level_m", -5.0)) * 100.0))
+        ok = (their >= max(SURF_MIN_VALID, floor_cm)) & (mine != SURF_BLOCKED) & (mine != SURF_INTERIOR)
+        mine_valid = mine >= SURF_MIN_VALID
+        better = ok & (~mine_valid | (their.astype(np.int32) > mine.astype(np.int32) + 1))
+        rr, cc = np.nonzero(ok)
+        level = their[rr, cc].astype(np.int32)
+        level = np.where(mine_valid[rr, cc], np.maximum(level, mine[rr, cc].astype(np.int32)), level)
+        rows.append(rr + r0); cols.append(cc + c0); vals.append(level / 100.0); imps.append(better[rr, cc])
+    if not rows:
+        return np.array([], int), np.array([], int), np.array([], float), np.array([], bool)
+    rows, cols, vals, imps = (np.concatenate(rows), np.concatenate(cols), np.concatenate(vals),
+                              np.concatenate(imps))
+    if len(rows):  # a cell can sit in two neighbours' overlap only at corners; keep the highest
+        order = np.lexsort((-vals, cols, rows))
+        rows, cols, vals, imps = rows[order], cols[order], vals[order], imps[order]
+        first = np.ones(len(rows), dtype=bool)
+        first[1:] = (rows[1:] != rows[:-1]) | (cols[1:] != cols[:-1])
+        rows, cols, vals, imps = rows[first], cols[first], vals[first], imps[first]
+    return rows, cols, vals, imps
+
+
+def tally(static: dict, depth: np.ndarray, thr: float, seps: list[str]) -> dict:
+    """Per-block sums for one tile and run, sparse over the blocks present in the tile."""
+    idx, area, sep, pop, inb = static["idx"], static["area"], static["sep"], static["pop"], static["inb"]
+    ids = static["ids"]
+    pos = np.searchsorted(ids, idx[inb])
+    n = len(ids)
+    d, a, s_, p_ = depth[inb], area[inb], sep[inb], pop[inb]
+    wet = (d >= thr)
+    main = wet & (s_ == 0)
+    out = {"flooded": np.bincount(pos[main], weights=a[main], minlength=n),
+           "depth_sum": np.bincount(pos[main], weights=(a * d)[main], minlength=n),
+           "people": np.bincount(pos[main], weights=p_[main], minlength=n)}
+    for k, key in enumerate(seps, start=1):
+        w_ = wet & (s_ == k)
+        out[f"sep_area::{key}"] = np.bincount(pos[w_], weights=a[w_], minlength=n)
+        out[f"sep_people::{key}"] = np.bincount(pos[w_], weights=p_[w_], minlength=n)
+    return out
+
+
 def run(spec: dict) -> Path:
-    """Execute every tile x scenario x bound; write rasters, tables and a receipt."""
+    """Execute every tile x run; exchange water between tiles until nothing changes; write outputs.
+
+    Pass 1 floods each tile (core plus halo) from the sea in its own mosaic. Later
+    passes (CHG-0813d) re-run a tile only for the runs where a neighbour's core
+    surface is higher than this tile's surface on shared cells, seeding those cells
+    with the neighbour's level. Surfaces only rise, so the passes converge on the
+    result a single run over all tiles would give.
+    """
     import geopandas as gpd
 
     work = spec["work_dir"]
@@ -484,66 +627,123 @@ def run(spec: dict) -> Path:
     runs = [REFERENCE] + [(sc["name"], b) for sc in scenarios(spec) for b in BOUNDS]
     runs += [(cr["name"], COMPARISON) for cr in spec.get("comparison_runs", [])]
     rates = {(cr["name"], COMPARISON): float(cr["rate_m_per_km"]) for cr in spec.get("comparison_runs", [])}
-    flooded = {r: np.zeros(len(blocks)) for r in runs}
-    depth_sum = {r: np.zeros(len(blocks)) for r in runs}
-    people = {r: np.zeros(len(blocks)) for r in runs}
     seps = list(spec.get("separate_areas", {}))
-    sep_area = {(k, r): np.zeros(len(blocks)) for k in seps for r in runs}
-    sep_people = {(k, r): np.zeros(len(blocks)) for k in seps for r in runs}
-    modelled = np.zeros(len(blocks))
-    timings, tile_info = [], {}
     thr = spec["depth_threshold_m"]
-    for tile in spec["tiles"]:
-        t0 = time.monotonic()
+    tiles = list(spec["tiles"])
+    tile_set = set(tiles)
+    max_passes = int(spec.get("exchange_max_passes", 30))
+    modelled = np.zeros(len(blocks))
+    contrib: dict = {}
+    timings, tile_info, passes = [], {}, []
+
+    def prepare(tile: str) -> tuple[dict, dict, np.ndarray]:
         m = load_mosaic(spec, tile)
-        nearest = nearest_point_index(m, levels)
         idx, area = admin_raster(spec, m, blocks)
+        static = dict(idx=idx, area=area, inb=idx >= 0,
+                      sep=separate_mask(spec, m) if seps else np.zeros(idx.shape, dtype=np.uint8),
+                      pop=people_grid(spec, m, area) if spec.get("population") else np.zeros(idx.shape))
+        static["ids"] = np.unique(idx[static["inb"]])
+        return m, static, nearest_point_index(m, levels)
+
+    def flood(tile: str, m: dict, static: dict, nearest: np.ndarray, key: tuple[str, str], extra=None) -> None:
+        t1 = time.monotonic()
+        per_point = levels[f"level_egm2008_m__{key[0]}__{key[1]}"].to_numpy(float)
+        seed = np.where(nearest >= 0, per_point[np.clip(nearest, 0, None)], np.nan)
+        if extra is not None:
+            seed = bathtub.with_boundary_seeds(seed, *extra)
+        rate = rates.get(key, spec["rate_m_per_km"])
+        surface = bathtub.attenuated_flood(m["ground"], seed, m["conduit"], m["dx"], m["dy"], rate)
         c = m["core"]
         rs, cs = slice(int(c.row_off), int(c.row_off + c.height)), slice(int(c.col_off), int(c.col_off + c.width))
-        land_core = np.isfinite(m["ground"][rs, cs])
-        inb = idx >= 0
-        sep = separate_mask(spec, m) if seps else np.zeros(idx.shape, dtype=np.uint8)
-        pop = people_grid(spec, m, area) if spec.get("population") else np.zeros(idx.shape)
-        modelled += np.bincount(idx[inb & land_core], weights=area[inb & land_core], minlength=len(blocks))
+        depth = bathtub.land_depth(surface, m["ground"], m["conduit"])[rs, cs]
+        write_depth(work / "depth" / f"{key[0]}__{key[1]}" / f"{tile}.tif", depth, m,
+                    dict(change_id="CHG-0813d", scenario=key[0], bound=key[1], rate_m_per_km=str(rate),
+                         method="connected attenuated bathtub; DeltaDTM + GEDTM30 water union; cross-tile exchange",
+                         vertical_reference="EGM2008 (DeltaDTM)",
+                         quality="screening level; calibrated to SFINCS at Paradip only; not observationally validated"))
+        band = int(np.ceil(spec["halo_deg"] / m["transform"].a)) + 2
+        passable = m["conduit"] | np.isfinite(m["ground"])
+        write_surface(surface_path(spec, key, tile), encode_surface(surface, passable, c, band), m)
+        contrib[(tile, key)] = (static["ids"], tally(static, depth, thr, seps))
+        timings.append(dict(tile=tile, scenario=key[0], bound=key[1], seconds=round(time.monotonic() - t1, 1),
+                            pass_number=len(passes) + 1, boundary_cells=0 if extra is None else int(len(extra[0]))))
+
+    # Pass 1: every tile, every run, from its own sea.
+    for tile in tiles:
+        t0 = time.monotonic()
+        m, static, nearest = prepare(tile)
+        c = m["core"]
+        land_core = np.isfinite(m["ground"][int(c.row_off):int(c.row_off + c.height),
+                                            int(c.col_off):int(c.col_off + c.width)])
+        sel = static["inb"] & land_core
+        modelled += np.bincount(static["idx"][sel], weights=static["area"][sel], minlength=len(blocks))
         tile_info[tile] = dict(mosaic_shape=list(m["ground"].shape), ocean_cells=int(m["ocean"].sum()),
                                conduit_cells=int(m["conduit"].sum()), gedtm_only_water_cells=m["gedtm_only_water"],
                                load_seconds=round(time.monotonic() - t0, 1))
-        for name, bound in runs:
-            t1 = time.monotonic()
-            per_point = levels[f"level_egm2008_m__{name}__{bound}"].to_numpy(float)
-            seed = np.where(nearest >= 0, per_point[np.clip(nearest, 0, None)], np.nan)
-            rate = rates.get((name, bound), spec["rate_m_per_km"])
-            surface = bathtub.attenuated_flood(m["ground"], seed, m["conduit"], m["dx"], m["dy"], rate)
-            depth = bathtub.land_depth(surface, m["ground"], m["conduit"])[rs, cs]
-            write_depth(work / "depth" / f"{name}__{bound}" / f"{tile}.tif", depth, m,
-                        dict(change_id="CHG-0812", scenario=name, bound=bound,
-                             rate_m_per_km=str(rate),
-                             method="connected attenuated bathtub; DeltaDTM + GEDTM30 water union",
-                             vertical_reference="EGM2008 (DeltaDTM)",
-                             quality="screening level; calibrated to SFINCS at Paradip only; not observationally validated"))
-            for k, key in enumerate(seps, start=1):
-                w = inb & (depth >= thr) & (sep == k)
-                sep_area[(key, (name, bound))] += np.bincount(idx[w], weights=area[w], minlength=len(blocks))
-                sep_people[(key, (name, bound))] += np.bincount(idx[w], weights=pop[w], minlength=len(blocks))
-            wet = inb & (depth >= thr) & (sep == 0)
-            flooded[(name, bound)] += np.bincount(idx[wet], weights=area[wet], minlength=len(blocks))
-            depth_sum[(name, bound)] += np.bincount(idx[wet], weights=(area * depth)[wet], minlength=len(blocks))
-            people[(name, bound)] += np.bincount(idx[wet], weights=pop[wet], minlength=len(blocks))
-            timings.append(dict(tile=tile, scenario=name, bound=bound, seconds=round(time.monotonic() - t1, 1)))
-        print(f"{tile}: {tile_info[tile]} total {time.monotonic() - t0:.0f}s", flush=True)
+        for key in runs:
+            flood(tile, m, static, nearest, key)
+        print(f"pass 1 {tile}: {tile_info[tile]} total {time.monotonic() - t0:.0f}s", flush=True)
+    passes.append({"pass": 1, "tiles": len(tiles), "tile_runs": len(tiles) * len(runs)})
+
+    # Later passes: pass water across tile edges until nothing changes. Each tile is
+    # checked against its neighbours' latest surfaces just before it is re-run.
+    changed = {key: set(tiles) for key in runs}
+    for number in range(2, max_passes + 2):
+        t0 = time.monotonic()
+        candidates = sorted({t for key in runs for t in tiles
+                             if any(nb in changed[key] for nb in neighbours(t, tile_set))})
+        dirty = {key: {t for t in tiles if any(nb in changed[key] for nb in neighbours(t, tile_set))} for key in runs}
+        changed = {key: set() for key in runs}
+        updated = 0
+        for tile in candidates:
+            per_run = {}
+            for key in runs:
+                if tile not in dirty[key] and not any(nb in changed[key] for nb in neighbours(tile, tile_set)):
+                    continue
+                imp = boundary_improvements(spec, tile, key, tile_set)
+                if imp[3].any():
+                    per_run[key] = imp
+            if not per_run:
+                continue
+            if number == max_passes + 1:
+                raise RuntimeError(f"Cross-tile exchange did not converge in {max_passes} passes "
+                                   f"({tile} still changing)")
+            m, static, nearest = prepare(tile)
+            for key, imp in per_run.items():
+                flood(tile, m, static, nearest, key, imp[:3])
+                changed[key].add(tile)
+            updated += 1
+            print(f"pass {number} {tile}: {len(per_run)} runs, "
+                  f"{sum(int(v[3].sum()) for v in per_run.values())} improved cells", flush=True)
+        passes.append({"pass": number, "tiles": updated,
+                       "tile_runs": sum(len(v) for v in changed.values()), "seconds": round(time.monotonic() - t0, 1)})
+        print(f"pass {number}: {updated} tiles updated in {time.monotonic() - t0:.0f}s", flush=True)
+        if not updated:
+            break
+
+    # Sum the (latest) per-tile contributions into block totals.
+    def total(name: str, key: tuple[str, str]) -> np.ndarray:
+        out = np.zeros(len(blocks))
+        for tile in tiles:
+            ids, parts = contrib[(tile, key)]
+            out[ids] += parts[name]
+        return out
+
+    flooded = {k: total("flooded", k) for k in runs}
+    depth_sum = {k: total("depth_sum", k) for k in runs}
     extra = {}
     if spec.get("population"):
-        extra.update({f"flooded_people__{n}__{b}": people[(n, b)] for n, b in runs})
+        extra.update({f"flooded_people__{n}__{b}": total("people", (n, b)) for n, b in runs})
     for key in seps:
         slug = slugify(key)
         for n, b in runs:
-            extra[f"separate_flooded_km2__{slug}__{n}__{b}"] = sep_area[(key, (n, b))] / 1e6
+            extra[f"separate_flooded_km2__{slug}__{n}__{b}"] = total(f"sep_area::{key}", (n, b)) / 1e6
             if spec.get("population"):
-                extra[f"separate_flooded_people__{slug}__{n}__{b}"] = sep_people[(key, (n, b))]
+                extra[f"separate_flooded_people__{slug}__{n}__{b}"] = total(f"sep_people::{key}", (n, b))
     tables = admin_tables(spec, blocks, runs, flooded, depth_sum, modelled, extra)
     pipeline.save_json(work / "run.json", {
-        "change_id": "CHG-0812", "spec": {k: str(v) for k, v in spec.items()},
-        "tiles": tile_info, "timings": timings,
+        "change_id": "CHG-0813d", "spec": {k: str(v) for k, v in spec.items()},
+        "tiles": tile_info, "timings": timings, "passes": passes,
         "total_flood_seconds": round(sum(t["seconds"] for t in timings), 1),
         "outputs": {p: pipeline.digest(work / p) for p in ("levels.csv", *tables)},
     })

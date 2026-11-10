@@ -181,3 +181,62 @@ def test_offset_smooth_gradient_and_isolated_points_are_kept():
 
 def test_slugify_separate_area_names():
     assert national_run.slugify("Rann of Kutch") == "rann_of_kutch"
+
+
+def test_surface_encoding_floors_and_marks_sentinels():
+    from rasterio.windows import Window
+
+    surface = np.array([[1.239, np.nan, np.nan], [2.0, 0.5, -0.004]])
+    passable = np.array([[True, True, False], [True, True, True]])
+    enc = national_run.encode_surface(surface, passable, Window(0, 0, 3, 2), band=5)
+    assert enc.dtype == np.int16
+    assert enc[0, 0] == 123 and enc[1, 2] == -1             # floored: never overstates water
+    assert enc[0, 1] == national_run.SURF_UNREACHED and enc[0, 2] == national_run.SURF_BLOCKED
+    big = national_run.encode_surface(np.zeros((20, 20)), np.ones((20, 20), bool), Window(2, 2, 16, 16), band=3)
+    assert (big[5:15, 5:15] == national_run.SURF_INTERIOR).all() and big[3, 3] == 0
+
+
+def test_neighbours_lists_only_requested_adjacent_tiles():
+    tiles = {"N20E086", "N21E086", "N21E087", "N19E085", "N22E086"}
+    assert sorted(national_run.neighbours("N20E086", tiles)) == ["N19E085", "N21E086", "N21E087"]
+
+
+def test_boundary_improvements_respects_floor_tolerance_and_blocked(tmp_path):
+    """Regression guard (2026-11-09): river water far below any land must not be exchanged."""
+    res, halo = 0.05, 0.1                                   # coarse synthetic grid: 20 cells per degree
+    spec = {"work_dir": tmp_path, "exchange_min_level_m": -5.0}
+    key = ("annual", "comparison")
+    tiles = {"N20E086", "N20E087"}
+
+    def mosaic(tile, fill):
+        lon = int(tile[4:7])
+        t = from_origin(lon - halo, 21 + halo, res, res)
+        n = int(round((1 + 2 * halo) / res))
+        a = np.full((n, n), fill, dtype=np.int16)
+        return a, t
+
+    west, tw = mosaic("N20E086", 50)                        # both tiles: 0.50 m everywhere
+    east, te = mosaic("N20E087", 50)
+    h = int(round(halo / res))
+    # West tile's core cells that sit inside the east tile's halo (its last h columns of core):
+    core_cols = slice(west.shape[1] - 2 * h, west.shape[1] - h)
+    west[2, core_cols] = -1861                              # deep river water: below the floor
+    west[3, core_cols] = 51                                 # within 1 cm of east's 0.50 m
+    west[4, core_cols] = 300                                # clearly higher: must pass
+    east[4, 0] = national_run.SURF_BLOCKED                  # impassable on the receiving side
+    east[2, :] = national_run.SURF_UNREACHED                # east never reached row 2 on its own
+    for tile, a, t in (("N20E086", west, tw), ("N20E087", east, te)):
+        national_run.write_surface(national_run.surface_path(spec, key, tile), a, {"crs": LONLAT, "transform": t})
+    rows, cols, vals, improved = national_run.boundary_improvements(spec, "N20E087", key, tiles)
+    got = set(zip(rows[improved].tolist(), cols[improved].tolist()))
+    assert all(r == 4 for r, _ in got) and len(got) == h - 1          # row 4 only, minus the blocked cell
+    assert (4, 0) not in set(zip(rows.tolist(), cols.tolist()))       # blocked cells are never seeded
+    np.testing.assert_allclose(vals[improved], 3.0)
+    assert 2 not in rows.tolist()                            # deep river water is not even seeded
+    # Every other shared wet cell is still seeded (keeps earlier water), at the higher level:
+    row3 = rows == 3
+    assert row3.any() and not improved[row3].any()
+    np.testing.assert_allclose(vals[row3], 0.51)             # max(their 0.51, mine 0.50)
+    rows_all, _, _, imp_all = national_run.boundary_improvements({**spec, "exchange_min_level_m": -50},
+                                                                 "N20E087", key, tiles)
+    assert 2 in rows_all[imp_all].tolist()                   # with a lower floor the river water would pass
