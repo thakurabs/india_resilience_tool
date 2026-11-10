@@ -385,8 +385,9 @@ Notes:
 | Path | Purpose |
 |------|---------|
 | `ARCHITECTURE.md` | CHG-0817 proposed product scope and architecture for place assessment, location screening, and future comparison; reviewed analytical definitions, individual-metric data contracts, provenance, acceptance criteria, open scientific/product decisions, and separation from external-product evaluations; no assistant runtime or new scoring method implemented |
-| `REPRESENTATIVE_QUESTIONS.md` | Working draft (CHG-0822): Q01-Q37, A01-A06, and C01-C02 with an answerability class per question against the hazard-only `shared_data_20261029` delivery, plus a ten-probe CRAVIS architecture-discovery list; analytical methods remain open, and executable CRAVIS prompts remain separate |
+| `REPRESENTATIVE_QUESTIONS.md` | Working draft (CHG-0822): Q01-Q37, A01-A06, and C01-C02 with an answerability class per question against the hazard-only `shared_data_20261029` delivery, plus a ten-probe CRAVIS reference list redrafted after the Atlas inventory (CHG-0824); analytical methods remain open, and executable CRAVIS prompts remain separate |
 | `evaluations/cravis/` | CHG-0321 human-gated, `n=1` CRAVIS interaction driver and evaluation framework (Node 18 + existing Playwright dependency; independent of `qa/`) |
+| `evaluations/cravis/ATLAS_INVENTORY.md` | CHG-0825 inventory of the public CRAVIS Atlas read on 2026-11-10 without login: places, 18 climate indicators, six externally sourced risk indices, sector layers, scenarios and periods, comparison with the IRT delivery, and stated gaps |
 | `evaluations/cravis/cli.mjs` | Inert-on-import CLI exposing simulation, authentication capture, zero-send recon, existing-conversation UI inspection (`capture-ui`), one-prompt campaign execution, human review locking, and locked report generation |
 | `evaluations/cravis/config/` | Fixed P01-P08 prompts and non-sent oracles, fourteen-dimension rubric, selector policy, and origin policy |
 | `evaluations/cravis/lib/` | Pure hashing, validation, ledger, quota, redaction, download, CSV, scoring, review, reporting, reference-data, simulator, and browser workflow modules |

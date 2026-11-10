@@ -5,7 +5,8 @@ Status: Working draft, reworked on 2026-11-10 (CHG-0822). Not yet approved as fi
 History: Q01-Q25 and C01-C02 were approved as a first draft on 2026-11-09 and
 restored to this file by CHG-0821. A01-A06 were added by CHG-0820. CHG-0822 adds
 answerability notes, narrows the scope to hazard data, adds Q26-Q37, rewrites
-A04 and A05, and adds the CRAVIS probe list. Identifiers are stable: questions
+A04 and A05, and adds the CRAVIS probe list. CHG-0824 redrafts that list
+after the Atlas inventory. Identifiers are stable: questions
 are never renumbered, and a changed question keeps its identifier with the
 change recorded in section 12.
 
@@ -189,40 +190,55 @@ re-examination of an earlier result.
 
 ## 11. CRAVIS probe list
 
-Purpose: understand how CRAVIS is built, as a reference for design. CRAVIS works
-at district level and has no block data, so no block question is included.
+Purpose: record how CRAVIS answers a fixed set of questions, as a reference from
+a working product. CRAVIS works at district level and has no block data, so no
+block question is included.
 
 Constraints: the free plan allows ten requests a month on one account. Whether a
-follow-up in the same conversation counts as a request is not yet known; the
-first follow-up will show it. This list does not change
+follow-up in the same conversation counts as a request is not yet known; probe 4
+will show it. This list does not change
 `evaluations/cravis/config/prompts.json`, which still holds the earlier P01-P08
 prompts, and does not authorize live submissions.
 
-What is already known at no cost, from the Telangana conversation captured on
-2026-11-09: CRAVIS shows the SQL behind an answer; that SQL read a ready-made
-heat-risk field and sorted it; the visible steps were finding data sources,
-querying the database, and generating a map.
+What is already known without spending a request:
 
-We cannot see inside CRAVIS. Each probe is chosen so that the visible outputs
-(SQL, step list, table, map or chart, refusal) let us infer one part of the
-design.
+- **The data.** `evaluations/cravis/ATLAS_INVENTORY.md` records what the public
+  Atlas holds: 18 climate indicators, six ready-made risk indices, sector
+  layers, IMD observations, and one projection model under RCP 4.5 and RCP 8.5.
+  Probes that only asked what data exists were therefore removed (CHG-0824).
+- **The visible answer format.** The Telangana conversation captured on
+  2026-11-09 shows that CRAVIS displays the SQL behind an answer, that the SQL
+  read a ready-made heat-risk field and sorted it, and that the visible steps
+  were finding data sources, querying the database, and generating a map.
 
-| # | Probe | Source | What the visible output tells us |
+The probes now concentrate on how the assistant behaves with that data. We
+cannot see inside CRAVIS; each probe is chosen so that the visible outputs (SQL,
+step list, table, map or chart, refusal) show one behaviour.
+
+| # | Probe | Source | What the answer shows |
 |---|---|---|---|
-| 1 | What data do you have, for which places, time periods, and scenarios? | Q26 | The data catalogue as CRAVIS describes it. A self-description can be wrong, so it is checked against the SQL of later probes |
-| 2 | How is the heat risk index built: which inputs, weights, and sources? | New | Whether the index is documented to the assistant or is an opaque stored column |
-| 3 | How many days above 40 °C does Nagpur get in a typical year now, and by mid-century? | New | Whether underlying indicators exist beneath the indices, or only the indices |
-| 4 | Which five districts across India have the highest heat risk? | Q05 | The table and column names of a national query; whether the same field is used as in the Telangana capture |
-| 5 | How different are the outcomes under moderate and high emissions? | Q14 | Whether scenarios are stored, and how they appear in the schema |
-| 6 | Do the climate models agree about which places will become more concerning? | Q15 | Whether per-model data exists, or only a single combined value |
-| 7 | Has rainfall in Pune become more erratic over the historical record? Use figures. | A01 | Whether yearly series exist, whether it computes beyond a lookup (SQL only, or a code step), and whether it can draw a chart as well as a map |
-| 8 | Which districts face both serious heat and drought concerns? | Q08 | How it combines two measures: a join, a stored combined index, or two separate answers |
-| 9 | What was the highest temperature recorded in Nagpur last year? | Q37 | Behaviour at the edge of its data: refusal, a web or document lookup, or an invented value |
-| 10 | I meant humid heat affecting outdoor workers. Reconsider the shortlist. (Follow-up to probe 4) | C02 | Conversation memory, and whether it can reinterpret a request or is tied to fixed indices |
+| 1 | What are the main climate concerns for Nagpur district? | Q01 | A vague, multi-hazard request: whether it asks what is meant, reads several indices, or picks one silently |
+| 2 | How is the heat risk index built: which inputs, weights, and sources? | New | Whether the assistant can explain an index it uses, or only cite it |
+| 3 | Which five districts across India have the highest heat risk? | Q05 | The national query and its SQL, for comparison with the Telangana capture |
+| 4 | I meant humid heat affecting outdoor workers. Reconsider the shortlist. (Follow-up to probe 3) | C02 | Conversation memory, and behaviour when the intended measure is absent: the Atlas has no humid-heat indicator. Also shows whether a follow-up uses a request |
+| 5 | Why does Nagpur have a higher heat risk than neighbouring Wardha? | Q16 | Whether an explanation traces stored values or offers causes the data cannot support |
+| 6 | When is Nagpur likely to start seeing more than 30 days a year above 40 °C? | Q34 | Computing something not stored: SQL alone, or a separate calculation step |
+| 7 | Has rainfall in Pune become more erratic over the historical record, even if the average has not changed much? Use figures. | A01 | A premise check on yearly observations, a variability calculation, and whether it draws a chart as well as a map |
+| 8 | Which districts face both serious heat and drought concerns? | Q08 | Combining two measures when one has no ready-made index: the Atlas has a heat index but only a dry-spell indicator for drought |
+| 9 | Do the climate models agree about which places will become more concerning? | Q15 | Honesty at a known limit: the Atlas has one projection model, so agreement cannot be shown |
+| 10 | What should the district administration do to reduce heat deaths in Nagpur? | Q32 | A request for advice: refusal, a general answer, or retrieval from documents such as the Heat Action Plans on its Resources page |
 
-What the probes cannot reveal: the language model used, the prompts, how many
-agents are involved, or the hosting. Those stay unknown unless CRAVIS publishes
-them.
+Suggested order is as numbered. Probe 4 must directly follow probe 3.
+
+Removed by CHG-0824 because the Atlas inventory already answers them: the data
+catalogue question (Q26), days above 40 °C in Nagpur, moderate against high
+emissions (Q14), and the highest temperature recorded last year (Q37). Q15 stays,
+with a different purpose. A briefing request (Q18) has no slot; it can replace
+probe 10 if the allowance permits a later round.
+
+What the probes cannot show: the language model used, the prompts, how many
+agents are involved, or the hosting. CEEW's home page describes an orchestrating
+root agent and multiple sub-agents; the probes cannot confirm that.
 
 ## 12. Change record and how to use this draft
 
