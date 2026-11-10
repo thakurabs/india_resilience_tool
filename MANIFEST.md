@@ -93,6 +93,7 @@ tiled run equals one global run, including runs without the inland drop. Spec ad
 `exchange_max_passes` and 100-year no-drop comparison runs matching Climate Central's Coastal Risk
 Screening Tool; regional side-by-side maps and matching links:
 `docs/coastal/evidence/climate_central_comparison_20261107/compare_regions.py`.
+CHG-0813e: `tools/coastal/webmap.py` builds an interactive Leaflet map of a national run (`<work_dir>/webmap/`, scratch).
 Coastal module status (CHG-0814): reused by the national run: `deltadtm.py`,
 `domain_sources.py`, `ar6.py`, `validation_metrics.py`, and `pipeline.write_cog` /
 `pipeline.administrative_statistics`. Frozen benchmark (rerun only for a new SFINCS

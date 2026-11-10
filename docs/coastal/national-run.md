@@ -180,13 +180,16 @@ it the no-drop rows were 16.4 / 19.1 / 19.6 M (20,966 km²), cut off at tile edg
   (mostly densely populated Purba Medinipur and the Kolkata fringe); the people table
   above has been updated.
 
-**National areas at Climate Central's settings** (100-year + AR6 median, no inland
-drop, Rann included):
+**National areas at Climate Central's settings** (100-year + AR6 median; Rann of Kutch
+included, since Climate Central does not separate it):
 
 | | Today | 2050 SSP2-4.5 | 2050 SSP5-8.5 |
 |---|---:|---:|---:|
-| Ours, no drop | 33,762 km² | 36,512 km² | 36,806 km² |
-| Ours, lower estimate with drop (Rann included) | 5,331 km² | 6,236 km² | 6,386 km² |
+| Ours, no drop | 34,550 km² | 37,314 km² | 37,610 km² |
+| Ours, lower estimate with drop | 5,331 km² | 6,236 km² | 6,386 km² |
+
+Without the Rann the no-drop figures are 33,762 / 36,512 / 36,806 km² (corrected
+10 November 2026: they were first labelled as including the Rann).
 
 **Visual comparison.** The user took screenshots of the tool at these settings
 (SSP5-8.5, 2050) for the east coast, Gujarat–Mumbai and the south. Our maps for the
