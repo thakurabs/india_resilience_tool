@@ -94,6 +94,9 @@ tiled run equals one global run, including runs without the inland drop. Spec ad
 Screening Tool; regional side-by-side maps and matching links:
 `docs/coastal/evidence/climate_central_comparison_20261107/compare_regions.py`.
 CHG-0813e: `tools/coastal/webmap.py` builds an interactive Leaflet map of a national run (`<work_dir>/webmap/`, scratch).
+CHG-0819: national coastal method switched to Climate Central's published connected bathtub with no inland
+drop (`rate_m_per_km: 0.0` in `examples/coastal/national_india.yml`; user ruling 2026-11-10); both water levels kept;
+the 0.2 m/km Paradip calibration is retired (documented in `docs/coastal/national-bathtub-method.md`).
 Coastal module status (CHG-0814): reused by the national run: `deltadtm.py`,
 `domain_sources.py`, `ar6.py`, `validation_metrics.py`, and `pipeline.write_cog` /
 `pipeline.administrative_statistics`. Frozen benchmark (rerun only for a new SFINCS

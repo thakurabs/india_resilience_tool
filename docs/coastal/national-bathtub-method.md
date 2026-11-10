@@ -2,6 +2,18 @@
 
 **Date:** 6 November 2026. **Starting snapshot:** `add_flood_depth@fcd372d`.
 
+> **Method change, 10 November 2026 (CHG-0819; user ruling).** The national map now
+> uses **Climate Central's published method**: a connected "bathtub" with **no inland
+> drop** (Kulp & Strauss 2019; Coastal Risk Screening Tool with "exclude areas isolated
+> by higher land"). Every land cell below the design water level and connected to the
+> sea through lower land or open water floods. The 0.2 m/km drop described below
+> (step 4 and the Paradip calibration) is **retired**: it rested on one site and one
+> model, with no observations, and it is hard to defend for sea-level rise and
+> frequent floods. The two water levels are unchanged: **lower** = COAST-RP 100-year +
+> AR6 median sea-level rise (exactly Climate Central's 100-year setting), **upper** =
+> lower + INCOIS gap. The sections below are kept as the record of how the drop was
+> derived; see [national-run.md](national-run.md) for the comparison that led here.
+
 ## Why the direction changed
 
 The goal is a broad, scientifically defensible picture of possible future
@@ -44,7 +56,7 @@ Implemented in `tools/coastal/bathtub.py`.
    reaches it.
 3. **Creeks, rivers and lagoons carry water inland.** Open-water cells always
    pass water once it reaches them.
-4. **The water surface drops with distance.** The surface falls by a fixed
+4. **(Retired 10 November 2026, CHG-0819: the national map uses no drop.)** **The water surface drops with distance.** The surface falls by a fixed
    amount per km travelled. A real storm tide lasts hours, not forever, so it
    cannot fill everything below its peak. A plain bathtub, without this drop,
    overstates flooding two to three times at Paradip (see below).

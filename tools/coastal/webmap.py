@@ -11,10 +11,11 @@ Writes ``<work_dir>/webmap/``:
 
 Runs offered (when present in the work dir):
 
-* Climate Central settings: 100-year flood + AR6 median SLR, connected areas,
-  no inland drop (``rp100_nodrop_*`` comparison runs);
-* ours, lower estimate (COAST-RP 100-year + SLR, 0.2 m/km inland drop);
-* ours, upper estimate (lower + INCOIS gap);
+* lower estimate (COAST-RP 100-year + AR6 median SLR) and upper estimate (lower +
+  INCOIS gap), both with the run's inland drop (0 since CHG-0819: Climate Central's
+  method, so the lower estimate *is* Climate Central's setting);
+* for older runs with a drop, the ``rp100_nodrop_*`` comparison runs as a separate
+  "Climate Central settings" method;
 * yearly high water (COAST-RP 1-year, no SLR) as an optional layer.
 
 Each output pixel (about ``--pixel-m`` metres) is flooded when at least half of
@@ -52,11 +53,11 @@ def run_catalogue(spec: dict) -> list[dict]:
     for ssp in spec.get("ssps", []):
         add(f"rp100_nodrop_{ssp}_2050__comparison", "cc", ssp, "2050", f"Climate Central settings, {ssp} 2050")
     for bound in ("lower", "upper"):
-        add(f"baseline__{bound}", bound, "today", "today", f"Ours {bound}, today")
+        add(f"baseline__{bound}", bound, "today", "today", f"{bound.capitalize()} estimate, today")
         for ssp in spec.get("ssps", []):
             for period, year in national_run.PERIOD_YEAR.items():
                 if period in spec.get("periods", []):
-                    add(f"{ssp}_{year}__{bound}", bound, ssp, str(year), f"Ours {bound}, {ssp} {year}")
+                    add(f"{ssp}_{year}__{bound}", bound, ssp, str(year), f"{bound.capitalize()} estimate, {ssp} {year}")
     add("yearly_high_water__rp1", "yhw", "today", "today", "Yearly high water (today)")
     return out
 
@@ -157,7 +158,7 @@ def main() -> None:
         catalogue.append({**r, **areas[r["key"]], "tiles": tiles})
         print(f"{r['key']}: {len(tiles)} tiles with flooding", flush=True)
     meta = {"pixel_m": factor * 30, "threshold_m": spec["depth_threshold_m"],
-            "rate_m_per_km": spec["rate_m_per_km"], "change_id": "CHG-0813e"}
+            "rate_m_per_km": spec["rate_m_per_km"], "change_id": "CHG-0819"}
     (out / "runs.js").write_text("window.RUNS = " + json.dumps(catalogue) + ";\nwindow.META = "
                                  + json.dumps(meta) + ";\n", encoding="utf-8")
     write_html(out / "index.html", rann_json(spec))
@@ -223,13 +224,9 @@ HTML = r"""<!DOCTYPE html>
 <div id="map"></div>
 <div id="panel">
   <h1>Coastal flooding, 100-year level</h1>
-  <div class="sub">IRT screening map. Compare our method with Climate Central's settings on the same water levels.</div>
+  <div class="sub">IRT screening map, using Climate Central's published method (connected areas below the flood level).</div>
 
-  <div class="group"><div class="lab">Method</div>
-    <label class="opt"><input type="radio" name="method" value="cc" checked>Climate Central settings (no inland drop)</label>
-    <label class="opt"><input type="radio" name="method" value="lower">Ours: lower estimate (0.2 m/km drop)</label>
-    <label class="opt"><input type="radio" name="method" value="upper">Ours: upper estimate (+ INCOIS gap)</label>
-  </div>
+  <div class="group"><div class="lab">Estimate</div><div id="methods"></div></div>
 
   <div class="group"><div class="lab">Emissions scenario</div>
     <div class="seg" id="scen"></div></div>
@@ -253,14 +250,21 @@ HTML = r"""<!DOCTYPE html>
 <script>
 const SCEN = [["today","Today"],["ssp245","SSP2-4.5"],["ssp585","SSP5-8.5"]];
 const YEARS = [["today","Today"],["2030","2030"],["2050","2050"],["2070","2070"]];
-const EXPLAIN = {
-  cc: "Same inputs as Climate Central's Coastal Risk Screening Tool set to <b>sea level rise + 100-year flood</b>, medium luck, " +
-      "IPCC 2021, areas isolated by higher land excluded: COAST-RP 100-year level + AR6 median rise, water spreads to all " +
-      "connected land below that level. Remaining differences from their map are the terrain (their CoastalDEM, our DeltaDTM).",
-  lower: "Our method: the same 100-year level, but the water surface falls 0.2 m per km inland (a storm tide lasts hours, " +
-      "not forever; calibrated to a hydrodynamic model at Paradip). A model minimum without waves.",
-  upper: "Our upper estimate: lower estimate plus the INCOIS (2025) gap (wave set-up and a cautious tide + surge sum), " +
-      "0.2 m/km inland drop. Likely inflated in Saurashtra, Kutch, north Kerala and coastal Karnataka.",
+const NODROP = META.rate_m_per_km === 0;
+const CC_TEXT = "Same method and inputs as Climate Central's Coastal Risk Screening Tool set to <b>sea level rise + " +
+  "100-year flood</b>, medium luck, IPCC 2021, areas isolated by higher land excluded: COAST-RP 100-year level + AR6 " +
+  "median rise, flooding all connected land below that level. Remaining differences from their map come from the " +
+  "terrain (their CoastalDEM, our DeltaDTM).";
+const METHODS = {
+  cc: {label: "Climate Central settings (no inland drop)", text: CC_TEXT},
+  lower: {label: NODROP ? "Lower estimate (Climate Central's setting)" : `Ours: lower estimate (${META.rate_m_per_km} m/km drop)`,
+          text: NODROP ? CC_TEXT + " A model minimum without waves: measured levels have already exceeded it at " +
+                         "Visakhapatnam and Kochi."
+                       : `The same 100-year level, but the water surface falls ${META.rate_m_per_km} m per km inland ` +
+                         "(calibrated to a hydrodynamic model at Paradip; retired method)."},
+  upper: {label: NODROP ? "Upper estimate (+ INCOIS gap)" : `Ours: upper estimate (+ INCOIS gap, ${META.rate_m_per_km} m/km drop)`,
+          text: "Lower estimate plus the INCOIS (2025) gap (wave set-up and a cautious tide + surge sum), same " +
+                "method. Closer to measured extremes; likely inflated in Saurashtra, Kutch, north Kerala and coastal Karnataka."},
 };
 const RUN = Object.fromEntries(RUNS.map(r => [r.key, r]));
 document.getElementById("px").textContent = META.pixel_m;
@@ -283,7 +287,10 @@ bases[location.protocol === "file:" ? "Streets (Esri)" : "OpenStreetMap (only wh
 L.control.layers(bases, null, {position: "topright"}).addTo(map);
 L.control.scale({position: "bottomright", imperial: false}).addTo(map);
 
-const state = {method: "cc", scen: "ssp585", year: "2050"};
+const present = [...new Set(RUNS.map(r => r.method))].filter(m => METHODS[m]);
+const state = {method: present.includes("cc") ? "cc" : "lower", scen: "ssp585", year: "2050"};
+document.getElementById("methods").innerHTML = present.map(m =>
+  `<label class="opt"><input type="radio" name="method" value="${m}" ${m === state.method ? "checked" : ""}>${METHODS[m].label}</label>`).join("");
 let floodLayer = null, yhwLayer = null;
 const rannData = __RANN__;
 const rannLayer = rannData ? L.geoJSON(rannData, {style: {color: "#b5179e", weight: 1.5, dashArray: "4 4", fill: false}}) : null;
@@ -339,8 +346,9 @@ function render() {
   floodLayer = overlay(run, null, op).addTo(map);
   const sep = run.separate_km2 ? ` (+ ${fmt(run.separate_km2)} km² Rann of Kutch, reported separately)` : "";
   document.getElementById("stat").innerHTML = `<b>${run.label}</b><br>India: <b>${fmt(run.km2)} km²</b> flooded${sep}`;
-  document.getElementById("explain").innerHTML = EXPLAIN[state.method];
-  document.getElementById("leglab").textContent = state.method === "cc" ? "Below 100-year flood level" : "Flooded at the 100-year level";
+  document.getElementById("explain").innerHTML = METHODS[state.method].text;
+  document.getElementById("leglab").textContent = (state.method === "cc" || NODROP) ? "Below 100-year flood level"
+                                                                                    : "Flooded at the 100-year level";
   refreshLink();
 }
 document.querySelectorAll("input[name=method]").forEach(r => r.onchange = e => { state.method = e.target.value; render(); });

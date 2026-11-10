@@ -6,6 +6,12 @@
 (district table, point levels, run summary, one review map per state) and
 `evidence/climate_central_comparison_20261107/`.
 
+> **10 November 2026 (CHG-0819):** after the comparison below, the user ruled that the
+> national map uses **Climate Central's published method (no inland drop)**, keeping
+> both water levels (lower = Climate Central's 100-year setting, upper = + INCOIS gap).
+> The results tables in this document are from the earlier runs with the 0.2 m/km drop
+> and will be replaced after the national rerun (`national_india_20261110_v4`, not yet run).
+
 Status: **screening results for review. Not published, not presented.** Presentation
 and publication remain deferred (user decision, 6 November 2026).
 

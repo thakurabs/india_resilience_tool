@@ -220,7 +220,10 @@ def draw_state(spec: dict, state: str, scenarios: list[str], factor: int, zoom_d
         handles.append(Line2D([], [], color="#b5179e", ls=":", label="Reported separately (" + ", ".join(spec["separate_areas"]) + ")"))
     fig.legend(handles=handles, loc="lower center", ncol=len(handles), frameon=False, fontsize=9)
     fig.suptitle(f"{state}: 100-year coastal flood extent, lower and upper estimates (depth ≥ {thr} m)\n"
-                 "Screening estimate, connected flooding with 0.2 m/km inland drop on DeltaDTM. "
+                 + ("Screening estimate, connected flooding (Climate Central method, no inland drop) on DeltaDTM. "
+                    if spec["rate_m_per_km"] == 0 else
+                    f"Screening estimate, connected flooding with {spec['rate_m_per_km']} m/km inland drop on DeltaDTM. ")
+                 + 
                  "Not checked against observed floods. Flood defences not represented.", fontsize=11)
     fig.tight_layout(rect=[0, 0.04, 1, 0.95])
     out = work / "review_maps" / f"{state.replace(' ', '_').replace('&', 'and').replace(',', '')}.png"

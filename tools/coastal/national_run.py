@@ -658,9 +658,12 @@ def run(spec: dict) -> Path:
         depth = bathtub.land_depth(surface, m["ground"], m["conduit"])[rs, cs]
         write_depth(work / "depth" / f"{key[0]}__{key[1]}" / f"{tile}.tif", depth, m,
                     dict(change_id="CHG-0813d", scenario=key[0], bound=key[1], rate_m_per_km=str(rate),
-                         method="connected attenuated bathtub; DeltaDTM + GEDTM30 water union; cross-tile exchange",
+                         method=(f"connected bathtub, inland drop {rate} m/km; DeltaDTM + GEDTM30 water union; "
+                                 "cross-tile exchange"),
                          vertical_reference="EGM2008 (DeltaDTM)",
-                         quality="screening level; calibrated to SFINCS at Paradip only; not observationally validated"))
+                         quality=("screening level; Climate Central-style connected bathtub (no inland drop)"
+                                  if rate == 0 else "screening level; drop calibrated to SFINCS at Paradip only")
+                                 + "; not observationally validated"))
         band = int(np.ceil(spec["halo_deg"] / m["transform"].a)) + 2
         passable = m["conduit"] | np.isfinite(m["ground"])
         write_surface(surface_path(spec, key, tile), encode_surface(surface, passable, c, band), m)

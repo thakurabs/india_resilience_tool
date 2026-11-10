@@ -1,8 +1,8 @@
-change_id: CHG-0813d
+change_id: CHG-0819
 # National static coastal run: every coastal state and union territory in one go.
 # Paths are relative to this file. Settings are identical to the Odisha pilot and
 # the Kerala test; only the tiles, states and Lakshadweep proxies are new.
-work_dir: ../../scratch/coastal/national_india_20261108_v3
+work_dir: ../../scratch/coastal/national_india_20261110_v4
 # Per-tile inputs are shared across states and reused, never overwritten.
 sources_dir: ../../scratch/coastal/national_sources
 admin_dir: ../../../irt_data
@@ -42,11 +42,16 @@ tiles: [
 # Already-verified local copy of one tile (hash-checked against its receipt).
 reuse_tiles:
   N20E086: ../../scratch/coastal/deltadtm_20261105_v4
-# Neighbour-tile halo so water can cross tile edges. At 0.2 m/km, 4 m of water
-# travels at most 20 km over land; 0.15 degrees is about 16 km, plus open water.
+# Neighbour-tile halo. Without an inland drop water can travel any distance, so
+# correctness comes from the cross-tile exchange (CHG-0813d), not the halo; the halo
+# only lets most water cross tile edges in the first pass.
 halo_deg: 0.15
 point_margin_deg: 0.5
-rate_m_per_km: 0.2            # CHG-0811 Paradip calibration
+# User ruling 2026-11-10 (CHG-0819): use Climate Central's published method, a
+# connected bathtub with NO inland drop (Kulp & Strauss 2019; Coastal Risk Screening
+# Tool, "exclude areas isolated by higher land"). The 0.2 m/km drop calibrated to
+# SFINCS at Paradip (CHG-0811) is retired; its runs remain in national_india_20261108_v3.
+rate_m_per_km: 0.0
 depth_threshold_m: 0.10
 # 1995-2014 minus 1993-2012 mean-sea-level epoch term, from the Paradip GTSM
 # annual means (CHG-0799 receipt: 0.6580520 - 0.6541520 m). Applied uniformly.
@@ -97,17 +102,12 @@ population: ../../../irt_data/population-20260317T093028Z-1-001/population/ind_p
 # public India numbers are people on land below the ANNUAL flood level (connected
 # bathtub, no inland drop). return_period 1 = COAST-RP yearly level.
 comparison_runs:
-  - {name: annual_ssp245_2050, return_period: 1, ssp: ssp245, period: "2040-2060", rate_m_per_km: 0.2}
-  - {name: annual_ssp585_2050, return_period: 1, ssp: ssp585, period: "2040-2060", rate_m_per_km: 0.2}
+  # Annual flood (COAST-RP 1-year) + AR6 median rise, same method: the statistic of
+  # Climate Central's published India numbers (Kulp & Strauss 2019, people below the
+  # annual flood level), used by evidence/climate_central_comparison_20261107/compare.py.
   - {name: annual_nodrop_baseline, return_period: 1, rate_m_per_km: 0.0}
   - {name: annual_nodrop_ssp245_2050, return_period: 1, ssp: ssp245, period: "2040-2060", rate_m_per_km: 0.0}
   - {name: annual_nodrop_ssp585_2050, return_period: 1, ssp: ssp585, period: "2040-2060", rate_m_per_km: 0.0}
-# Matches Climate Central's Coastal Risk Screening Tool at return_level_100,
-# rl_model=coast_rp, slr_model=ipcc_2021_med, contiguous=true (= our lower
-# estimate without the inland drop). Isolates the terrain difference (CHG-0813d).
-  - {name: rp100_nodrop_baseline, return_period: 100, rate_m_per_km: 0.0}
-  - {name: rp100_nodrop_ssp245_2050, return_period: 100, ssp: ssp245, period: "2040-2060", rate_m_per_km: 0.0}
-  - {name: rp100_nodrop_ssp585_2050, return_period: 100, ssp: ssp585, period: "2040-2060", rate_m_per_km: 0.0}
 ssps: [ssp245, ssp585]
 periods: ["2020-2040", "2040-2060", "2060-2080"]
 # Cross-tile water exchange (CHG-0813d): safety cap on the number of passes.
@@ -116,6 +116,8 @@ exchange_max_passes: 30
 # only flood land lower than this, which in DeltaDTM is mines, pits and artefacts
 # (land below -5 m: a few tens of thousands of ~1e9 land cells; Neyveli mine -97 m).
 # Without a floor, ever-falling river surfaces creep inland forever (2026-11-09).
+# With no inland drop (CHG-0819) surfaces never fall below the sea level, so this
+# floor has no effect; it is kept for runs with a drop.
 exchange_min_level_m: -5.0
 # A block is flagged co-exposed when at least this share of its area floods
 # from the coast AND from rivers (JRC RP100 extent).
