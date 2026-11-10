@@ -2,7 +2,7 @@
 
 Writes ``<work_dir>/webmap/``:
 
-    index.html                       Leaflet page (Leaflet + OpenStreetMap / CARTO base
+    index.html                       Leaflet page (Leaflet + Esri / OpenStreetMap base
                                      maps loaded from the web; nothing else needed)
     overlays/<run>/<tile>.png        flooded land (depth >= threshold) in red,
                                      transparent elsewhere, resampled to Web Mercator
@@ -18,10 +18,12 @@ Runs offered (when present in the work dir):
 * yearly high water (COAST-RP 1-year, no SLR) as an optional layer.
 
 Each output pixel (about ``--pixel-m`` metres) is flooded when at least half of
-the 30 m land cells inside it are. Opens from disk (``file://``); no server needed.
+the 30 m land cells inside it are. Opens from disk (``file://``) with Esri base maps;
+OpenStreetMap's own tiles need the folder served over http (``python -m http.server``),
+because OSM blocks requests without a page address (CARTO now requires an API key).
 
 Usage:
-    python -m tools.coastal.webmap --spec examples/coastal/national_india.yml [--pixel-m 90] [--dry-run]
+    python -m tools.coastal.webmap --spec examples/coastal/national_india.yml [--pixel-m 90] [--dry-run] [--html-only]
 """
 
 from __future__ import annotations
@@ -122,6 +124,8 @@ def main() -> None:
     parser.add_argument("--spec", type=Path, required=True)
     parser.add_argument("--pixel-m", type=float, default=90.0, help="Overlay pixel size, metres (multiple of 30)")
     parser.add_argument("--dry-run", action="store_true", help="List runs and tiles; write nothing")
+    parser.add_argument("--html-only", action="store_true",
+                        help="Rewrite index.html only (overlays and runs.js already built)")
     args = parser.parse_args()
     spec = national_run.read_spec(args.spec)
     work = spec["work_dir"]
@@ -132,6 +136,12 @@ def main() -> None:
     if args.dry_run:
         for r in runs:
             print(" ", r["key"], "|", r["label"])
+        return
+    if args.html_only:
+        if not (out / "runs.js").is_file():
+            raise FileNotFoundError(f"{out / 'runs.js'} missing: build the overlays first (run without --html-only)")
+        write_html(out / "index.html", rann_json(spec))
+        print(out / "index.html")
         return
     areas = national_areas(spec, runs)
     catalogue = []
@@ -150,14 +160,18 @@ def main() -> None:
             "rate_m_per_km": spec["rate_m_per_km"], "change_id": "CHG-0813e"}
     (out / "runs.js").write_text("window.RUNS = " + json.dumps(catalogue) + ";\nwindow.META = "
                                  + json.dumps(meta) + ";\n", encoding="utf-8")
-    rann = None
-    if spec.get("separate_areas"):
-        import geopandas as gpd
-
-        g = gpd.GeoDataFrame(pd_concat([gpd.read_file(p) for p in spec["separate_areas"].values()]), crs="EPSG:4326")
-        rann = g[["geometry"]].simplify(0.002).to_json()
-    write_html(out / "index.html", rann)
+    write_html(out / "index.html", rann_json(spec))
     print(out / "index.html")
+
+
+def rann_json(spec: dict) -> str | None:
+    """GeoJSON of the separately reported areas (e.g. Rann of Kutch), simplified for display."""
+    if not spec.get("separate_areas"):
+        return None
+    import geopandas as gpd
+
+    g = gpd.GeoDataFrame(pd_concat([gpd.read_file(p) for p in spec["separate_areas"].values()]), crs="EPSG:4326")
+    return g[["geometry"]].simplify(0.002).to_json()
 
 
 def pd_concat(frames):
@@ -253,13 +267,19 @@ document.getElementById("px").textContent = META.pixel_m;
 
 const map = L.map("map", {zoomControl: false, preferCanvas: true}).setView([20.5, 80.5], 5);
 L.control.zoom({position: "topright"}).addTo(map);
+// Base maps checked 2026-11-10 from a page opened from disk (file://): Esri's public
+// tiles load; OpenStreetMap's volunteer servers block requests without a page address
+// ("Access blocked") and work only when this folder is served over http; CARTO now
+// returns "API KEY REQUIRED" tiles either way, so it is not offered.
+const esri = (svc, attr) => L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/${svc}/MapServer/tile/{z}/{y}/{x}`,
+      {maxZoom: 19, attribution: attr});
 const bases = {
-  "OpenStreetMap": L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
-      {maxZoom: 18, attribution: "&copy; OpenStreetMap contributors"}),
-  "Light (CARTO)": L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
-      {maxZoom: 19, attribution: "&copy; OpenStreetMap contributors &copy; CARTO"}),
+  "Streets (Esri)": esri("World_Street_Map", "Tiles &copy; Esri &mdash; Esri, HERE, Garmin, OpenStreetMap contributors"),
+  "Light grey (Esri)": esri("Canvas/World_Light_Gray_Base", "Tiles &copy; Esri &mdash; Esri, HERE, Garmin"),
+  "OpenStreetMap (only when served over http)": L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+      {maxZoom: 19, attribution: "&copy; OpenStreetMap contributors"}),
 };
-bases["OpenStreetMap"].addTo(map);
+bases[location.protocol === "file:" ? "Streets (Esri)" : "OpenStreetMap (only when served over http)"].addTo(map);
 L.control.layers(bases, null, {position: "topright"}).addTo(map);
 L.control.scale({position: "bottomright", imperial: false}).addTo(map);
 

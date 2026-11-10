@@ -47,7 +47,7 @@ Leaflet map of a finished national run to `<work_dir>/webmap/index.html` (CHG-08
 overlays per run and tile (transparent PNGs, resampled to Web Mercator), switching between
 Climate Central settings (no inland drop), our lower and upper estimates, scenarios and years,
 plus yearly high water, the Rann outline and an "open in Climate Central" link. Opens from disk;
-loads Leaflet and OpenStreetMap/CARTO base maps from the web. Read-only on the run.
+loads Leaflet and Esri (or, over http, OpenStreetMap) base maps from the web. Read-only on the run.
 
 `python -m tools.coastal.reference_check --aqueduct-dir <dir> --districts <districts.csv> --state Odisha --output <csv>`
 compares a national run's district areas with WRI Aqueduct Floods v2 coastal
