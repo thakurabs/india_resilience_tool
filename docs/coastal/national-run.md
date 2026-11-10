@@ -119,7 +119,7 @@ People on land below the annual flood level, India:
 
 | | Today | 2050, SSP2-4.5 / RCP4.5 | 2050, SSP5-8.5 / RCP8.5 |
 |---|---:|---:|---:|
-| **Ours, their method (no drop), DeltaDTM** | 16.4 M (1.1%) | 19.1 M (1.3%) | 19.6 M (1.3%) |
+| **Ours, their method (no drop), DeltaDTM** | 22.2 M (1.5%) | 24.9 M (1.7%) | 25.3 M (1.7%) |
 | **Ours, our method (0.2 m/km drop)** | 0.85 M (0.06%) | 1.3 M (0.09%) | 1.35 M (0.09%) |
 | Climate Central, CoastalDEM v1 | 31 M (2.6%) | 36 M (3.0%) | 36 M (3.1%) |
 | Same study, SRTM terrain | 4.0 M | 5.1 M | 5.2 M |
@@ -127,22 +127,24 @@ People on land below the annual flood level, India:
 
 Ranges on the Climate Central 2050 figures (5th–95th percentile of sea-level rise)
 are in `evidence/climate_central_comparison_20261107/comparison.csv`. Flooded area at
-the annual level, ours: 20,966 km² without the drop and 2,572 km² with it, today.
+the annual level, ours: 24,909 km² without the drop and 2,572 km² with it, today.
+Figures updated 10 November 2026 after the cross-tile fix (CHG-0813d, below); before
+it the no-drop rows were 16.4 / 19.1 / 19.6 M (20,966 km²), cut off at tile edges.
 
 ### What this tells us
 
-1. **With the same method, we find about half of Climate Central's exposure.** That's
-   1.1% of the population against 2.6% today, and 1.3% against 3.1% in 2050. It is
-   four times more than the same study finds with SRTM or MERIT-DEM terrain. Terrain
-   alone changes the answer eightfold within Climate Central's own study, so "half of
-   CoastalDEM" sits well inside the spread between elevation models. Population data
-   also differ: WorldPop places people only on mapped settlements, LandScan spreads
-   them more widely. The difference is therefore plausible, but it does not show
-   which one is right.
-2. **The rise to 2050 matches.** Ours rises 17–20% from today to 2050, Climate
-   Central's 16–19%. The sea-level-rise component behaves the same.
+1. **With the same method, we find about 60% of Climate Central's exposure.** That's
+   1.5% of the population against 2.6% today, and 1.7% against 3.1% in 2050. It is
+   about five times what the same study finds with SRTM or MERIT-DEM terrain. Terrain
+   alone changes the answer eightfold within Climate Central's own study, so this sits
+   well inside the spread between elevation models. Population data also differ:
+   WorldPop places people only on mapped settlements, LandScan spreads them more
+   widely. The difference is therefore plausible, but it does not show which one is
+   right.
+2. **The rise to 2050 is similar.** Ours rises 12–14% from today to 2050, Climate
+   Central's 16–19%. The sea-level-rise component behaves similarly.
 3. **The inland drop is the biggest single choice in our method.** At the annual level
-   it cuts flooded area eightfold and people twentyfold. Climate Central's numbers
+   it cuts flooded area about tenfold and people about 25-fold. Climate Central's numbers
    answer "who lives on land below the water level, if the sea could reach it". Ours
    answer "how far a storm tide lasting a few hours actually spreads". The drop was fitted to SFINCS
    at Paradip (CHG-0811) for 100-year storm tides, not for annual levels. For annual
@@ -155,8 +157,71 @@ the annual level, ours: 20,966 km² without the drop and 2,572 km² with it, tod
    first observational check would be a satellite-mapped flood extent, such as
    Cyclone Fani in 2019.
 
+### Map comparison with the Coastal Risk Screening Tool (CHG-0813d, 10 November 2026)
+
+**What changed after the comparison above.**
+
+- *The 2019 paper is not the only source.* Climate Central's current online tool
+  (`coastal.climatecentral.org`) offers the 100-year flood, not only the annual flood.
+  Outside the US it uses **COAST-RP flood levels** and **IPCC AR6 median sea-level
+  rise**, the same inputs as ours. With "sea level rise + 100-year flood", "exclude
+  areas isolated by higher land", "medium luck", "Leading Consensus (IPCC 2021)" and
+  2050, its map uses the same water levels as **our lower estimate without the inland
+  drop**. The only differences left are terrain (their CoastalDEM, our DeltaDTM) and
+  our drop.
+- *A defect was fixed first.* Without the drop, water travels further than a tile's
+  16 km halo. Tiles now pass water to each other until nothing changes. A test shows
+  the tiled result equals one global run; the West Bengal cluster settled in 4 passes
+  and the national run in 6. Water below −5 m is not passed on: it could only flood
+  land lower than that, which in DeltaDTM is mines and pits (Neyveli, −97 m). On the
+  cluster this changed 2 cells (0.002 km²) against an exact run.
+- *Effect of the fix.* Our 100-year results with the drop did not change (within
+  ±0.01%). The no-drop annual-flood runs gained 16–19% in area and 36% in people
+  (mostly densely populated Purba Medinipur and the Kolkata fringe); the people table
+  above has been updated.
+
+**National areas at Climate Central's settings** (100-year + AR6 median, no inland
+drop, Rann included):
+
+| | Today | 2050 SSP2-4.5 | 2050 SSP5-8.5 |
+|---|---:|---:|---:|
+| Ours, no drop | 33,762 km² | 36,512 km² | 36,806 km² |
+| Ours, lower estimate with drop (Rann included) | 5,331 km² | 6,236 km² | 6,386 km² |
+
+**Visual comparison.** The user took screenshots of the tool at these settings
+(SSP5-8.5, 2050) for the east coast, Gujarat–Mumbai and the south. Our maps for the
+same extents are in `evidence/climate_central_comparison_20261107/regions/screenshot_extent_*`.
+Climate Central's images are not stored here (their maps are licensed); the comparison
+is visual only, because their data cannot be downloaded freely.
+
+- **The same places flood.** Both maps pick out the Sundarbans and Hooghly, the
+  Mahanadi delta from Paradip to Balasore, the western Great Rann and the head of the
+  Gulf of Kutch, both shores of the Gulf of Khambhat, the strip from Surat to Mumbai,
+  Vembanad/Kuttanad, the Cauvery delta at Vedaranyam and the Pulicat–Nellore coast.
+  Saurashtra, Karnataka, Goa and most of the Andhra and Tamil Nadu coast are largely
+  dry in both.
+- **Where ours shows more:**
+  - the Kerala coast north and south of Vembanad (Thrissur to Kollam);
+  - the Cauvery delta coast north of Vedaranyam;
+  - the Puri–Chilika shore;
+  - the Little Rann of Kutch.
+- **Where Climate Central shows more:** Kolkata and the Hooghly upstream of it. On
+  their map the flooding covers the city and reaches about 23.2°N; on ours it stops
+  short of Kolkata. A likely reason (not checked): DeltaDTM is built from the
+  Copernicus surface model and may keep some building height in dense cities, while
+  CoastalDEM was corrected specifically for urban areas. Kolkata's elevation is
+  worth checking against an independent source.
+- **The drawing method is not the cause.** Our maps were drawn two ways at about 1 km
+  per cell: a cell red if any 30 m cell inside is flooded, or only if at least half
+  is. The differences above appear both ways.
+- **Bottom line.** Our terrain and water levels give a map that agrees with Climate
+  Central's on *where* flooding happens, with local differences in *how far* it
+  spreads that go both ways. Our own method (with the inland drop) shows far less
+  everywhere: about one sixth of the area at the same water level.
+
 ## Open items
 
+- Check Kolkata's DeltaDTM elevation against an independent source (urban bias?).
 - Decide how the inland drop should be described next to Climate Central-style
   numbers, and whether annual-flood maps should use it at all.
 - Gulf of Khambhat / Kutch sea-level offsets (0.15–0.21 m): a regional error or a real

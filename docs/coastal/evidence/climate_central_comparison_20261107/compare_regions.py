@@ -54,8 +54,12 @@ def cc_url(west: float, south: float, east: float, north: float, zoom: int, ssp:
             f"&slr_model=ipcc_2021_med")
 
 
-def wet_mosaic(run_dir: Path, window: tuple[float, float, float, float], factor: int):
-    """Wet (depth >= 0.1 m) and land masks over ``window`` from all depth tiles, block maximum."""
+def wet_mosaic(run_dir: Path, window: tuple[float, float, float, float], factor: int, rule: str = "any"):
+    """Wet (depth >= 0.1 m) and land masks over ``window`` from all depth tiles.
+
+    ``rule``: "any" = a coarse cell is wet if any fine cell is (shows small floods);
+    "majority" = wet if at least half its land cells are (closer to a resampled web map).
+    """
     w, s, e, n = window
     res = out = land = None
     for f in sorted(run_dir.glob("*.tif")):
@@ -73,8 +77,12 @@ def wet_mosaic(run_dir: Path, window: tuple[float, float, float, float], factor:
         pad = np.full((h, wd), np.nan)
         pad[: d.shape[0], : d.shape[1]] = d
         blk = pad.reshape(h // factor, factor, wd // factor, factor)
-        wet = (np.nan_to_num(blk) >= 0.1).any(axis=(1, 3))
         lnd = np.isfinite(blk).any(axis=(1, 3))
+        if rule == "majority":
+            nland = np.isfinite(blk).sum(axis=(1, 3))
+            wet = (np.nan_to_num(blk) >= 0.1).sum(axis=(1, 3)) >= np.maximum(nland, 1) / 2
+        else:
+            wet = (np.nan_to_num(blk) >= 0.1).any(axis=(1, 3))
         r0, c0 = int(round((n - t.f) / res)), int(round((t.c - w) / res))
         rs0, cs0 = max(r0, 0), max(c0, 0)
         rs1, cs1 = min(r0 + wet.shape[0], out.shape[0]), min(c0 + wet.shape[1], out.shape[1])
