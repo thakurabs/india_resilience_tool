@@ -190,7 +190,9 @@ drop, Rann included):
 
 **Visual comparison.** The user took screenshots of the tool at these settings
 (SSP5-8.5, 2050) for the east coast, Gujarat–Mumbai and the south. Our maps for the
-same extents are in `evidence/climate_central_comparison_20261107/regions/screenshot_extent_*`.
+same extents are in `evidence/climate_central_comparison_20261107/regions/screenshot_extent_*`,
+and as a 16-page PDF atlas styled like Climate Central's map (made by `map_pdf.py`;
+Part A at their settings, Part B with our inland drop).
 Climate Central's images are not stored here (their maps are licensed); the comparison
 is visual only, because their data cannot be downloaded freely.
 
@@ -206,8 +208,10 @@ is visual only, because their data cannot be downloaded freely.
   - the Puri–Chilika shore;
   - the Little Rann of Kutch.
 - **Where Climate Central shows more:** Kolkata and the Hooghly upstream of it. On
-  their map the flooding covers the city and reaches about 23.2°N; on ours it stops
-  short of Kolkata. A likely reason (not checked): DeltaDTM is built from the
+  their map the flooding covers the city and reaches about 23.2°N. Ours floods up to
+  the city's southern and eastern edges (Howrah, the eastern fringe) but leaves the
+  city core and the Hooghly north of about 22.7°N dry (corrected 10 November 2026
+  after the zoomed atlas page; the first reading said ours stopped short of the city). A likely reason (not checked): DeltaDTM is built from the
   Copernicus surface model and may keep some building height in dense cities, while
   CoastalDEM was corrected specifically for urban areas. Kolkata's elevation is
   worth checking against an independent source.
