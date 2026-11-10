@@ -132,11 +132,12 @@ place assessment, location screening, and future comparison for planning users
 questions require reviewed analytical definitions or clarification; the design
 does not depend on retired dashboard scores or approve a new scoring method.
 
-The [representative question set](assistant/REPRESENTATIVE_QUESTIONS.md) preserves
-the approved 25 questions and two conversation sequences recovered from the
-conversation (CHG-0821), plus six additions for figures and deeper investigation
-(CHG-0820). Analytical methods remain open; the bank is not an executable CRAVIS
-campaign or a plan to spend its ten-request monthly allowance.
+The [representative question set](assistant/REPRESENTATIVE_QUESTIONS.md) is a
+working draft (CHG-0822): 43 questions and two conversation sequences, each
+question marked for whether the hazard-only data delivery can answer it, plus a
+ten-probe list for documenting how the CRAVIS assistant works. Analytical methods
+remain open; the probe list is not an executable CRAVIS campaign and does not
+authorize live submissions.
 
 The separate [CRAVIS evaluation harness](assistant/evaluations/cravis/README.md)
 can capture user-visible processing disclosures, result panels, SQL, paginated
