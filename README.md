@@ -132,6 +132,11 @@ place assessment, location screening, and future comparison for planning users
 questions require reviewed analytical definitions or clarification; the design
 does not depend on retired dashboard scores or approve a new scoring method.
 
+The [representative-question additions](assistant/REPRESENTATIVE_QUESTIONS.md)
+record six approved requests for figures and deeper analytical investigation
+(CHG-0820). The earlier 25-question conversational set remains to be consolidated;
+these additions leave analytical methods open and are not wired into a campaign.
+
 The separate [CRAVIS evaluation harness](assistant/evaluations/cravis/README.md)
 can capture user-visible processing disclosures, result panels, SQL, paginated
 tables, maps, and exports (CHG-0818). Local fixtures validate capture; signed-in

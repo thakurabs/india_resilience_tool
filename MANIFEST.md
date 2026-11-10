@@ -385,6 +385,7 @@ Notes:
 | Path | Purpose |
 |------|---------|
 | `ARCHITECTURE.md` | CHG-0817 proposed product scope and architecture for place assessment, location screening, and future comparison; reviewed analytical definitions, individual-metric data contracts, provenance, acceptance criteria, open scientific/product decisions, and separation from external-product evaluations; no assistant runtime or new scoring method implemented |
+| `REPRESENTATIVE_QUESTIONS.md` | CHG-0820 six user-approved additions covering figures, temporal/spatial investigation, uncertainty, location trade-offs, overlapping concerns, and shortlist robustness; methods remain open, earlier conversational 25-question set awaits consolidation, and executable CRAVIS prompts remain separate |
 | `evaluations/cravis/` | CHG-0321 human-gated, `n=1` CRAVIS interaction driver and evaluation framework (Node 18 + existing Playwright dependency; independent of `qa/`) |
 | `evaluations/cravis/cli.mjs` | Inert-on-import CLI exposing simulation, authentication capture, zero-send recon, existing-conversation UI inspection (`capture-ui`), one-prompt campaign execution, human review locking, and locked report generation |
 | `evaluations/cravis/config/` | Fixed P01-P08 prompts and non-sent oracles, fourteen-dimension rubric, selector policy, and origin policy |
