@@ -1,0 +1,4 @@
+site_id,site_name,unit_sort_code,state,latitude,longitude,active,manager_email,backup_email,first_site_action
+GUM,Re Sustainability IWM Solutions Limited - Gummidipoondi,Gummidipoondi,Tamil Nadu,13.417504,80.109967,true,,,
+JAJ,Odisha Waste Management Project,OWMP - Jajpur,Odisha,20.956129,85.891927,true,,,
+HAL,West Bengal Waste Management Limited - Haldia,WBWML - Haldia,West Bengal,22.105757,88.137557,true,,,

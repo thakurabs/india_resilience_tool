@@ -1,0 +1,47 @@
+"""Paths and provisional settings for the early warning pilot."""
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+PACKAGE_DIR = Path(__file__).resolve().parent
+SITES_CSV = PACKAGE_DIR / "sites.csv"
+
+#: Downloaded extracts and the forecast archive live outside git.
+DATA_DIR = Path(os.environ.get("EWS_DATA_DIR", "/mnt/d/projects/emergency_warning_system/data"))
+FORECAST_DIR = DATA_DIR / "forecast"
+
+#: Provisional shared trigger: mm of rain in a rolling 24-hour window.
+THRESHOLD_MM_24H = 65.0
+
+#: Public archive of ECMWF open data (as-issued runs, with per-message index files).
+ECMWF_BUCKET_URL = "https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com"
+
+#: Hosts carrying the same archive under the same paths. "aws" is the reference:
+#: its file timestamps are ECMWF's publication times. "google" is a mirror for
+#: when AWS throttles; its timestamps are mirror copy times and are not recorded.
+ECMWF_MIRRORS = {"aws": ECMWF_BUCKET_URL, "google": "https://storage.googleapis.com/ecmwf-open-data"}
+
+#: Lead steps (hours) to fetch, as "start:stop:stride" groups.
+#: Deterministic: 3-hourly to 144 h, then 6-hourly to 192 h (7-day window start + 24 h).
+DEFAULT_STEPS = {"oper": "3:144:3,150:192:6", "enfo": "12:192:12"}
+
+#: Hindcast demonstration period (run dates, UTC).
+HINDCAST_START, HINDCAST_END = "2024-10-01", "2024-12-15"
+
+#: Ensemble screen: a notice needs at least this many of the 51 members to agree.
+#: Provisional; chosen from the screening comparison in the hindcast.
+OPERATING_MIN_MEMBERS = 10
+
+#: Names for replay cases whose dates overlap these ranges (UTC dates), in the
+#: order they are listed on the page. Other cases are labelled by their dates.
+CASE_NAMES = [("Cyclone Fengal", "2024-11-25", "2024-12-02"), ("Cyclone Dana", "2024-10-22", "2024-10-27")]
+
+#: Links carried in every email.
+OFFICIAL_LINKS = {"IMD": "https://mausam.imd.gov.in", "SACHET": "https://sachet.ndma.gov.in"}
+
+#: Nearest official weather station with public daily rainfall for each site, as
+#: redistributed in NOAA's Global Summary of the Day: (station id, name).
+#: Chosen by distance among stations that reported in late 2024.
+GSOD_STATIONS = {"GUM": ("43278099999", "Nungambakkam (Chennai)"), "HAL": ("42811099999", "Diamond Harbour"),
+                 "JAJ": ("42973099999", "Chandbali")}
