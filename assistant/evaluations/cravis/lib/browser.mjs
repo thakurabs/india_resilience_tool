@@ -50,7 +50,10 @@ async function status(locator) {
 
 export async function runRecon(page, selectors, { settleMs = 500 } = {}) {
   const input = await uniqueVisible(page, selectors.promptInput, { label: 'active prompt input' });
-  const submit = await uniqueVisible(page, selectors.submit, { enabled: true, label: 'submit control' });
+  // Some pages keep Send disabled until text is typed; recon never types, so it only requires
+  // that exactly one Send control is visible and records whether it is enabled.
+  const submit = await uniqueVisible(page, selectors.submit, { label: 'submit control' });
+  const submitEnabled = await submit.isEnabled();
   const quotaNode = await uniqueVisible(page, selectors.quota, { label: 'quota text' });
   const beforeQuota = parseQuota(await quotaNode.innerText());
   if (!beforeQuota.ok) throw new Error(`Quota is not unambiguously parseable: ${beforeQuota.reason}`);
@@ -65,7 +68,7 @@ export async function runRecon(page, selectors, { settleMs = 500 } = {}) {
   if (!unchanged || JSON.stringify(beforeLast) !== JSON.stringify(afterLast) || beforeActivations !== afterActivations) throw new Error('Recon zero-send proof failed');
   return {
     zeroSendProven: true, quota: beforeQuota, lastUserMessage: beforeLast, conversationId,
-    controls: { promptInput: 'found', submit: 'found', idleStop: await status(page.locator(selectors.busy)), upload: await status(page.locator(selectors.upload)) },
+    controls: { promptInput: 'found', submit: 'found', submitEnabledWhileEmpty: submitEnabled, idleStop: await status(page.locator(selectors.busy)), upload: await status(page.locator(selectors.upload)) },
     optional: {
       table: await status(page.locator(selectors.table)), chart: await status(page.locator(selectors.chart)), map: await status(page.locator(selectors.map)),
       sources: await status(page.locator(selectors.sources)), export: await status(page.locator(selectors.export)), followUps: 'not_observable', workflowStatuses: 'not_observable'

@@ -73,7 +73,7 @@ export async function main(argv = process.argv.slice(2)) {
 
   if (command === 'recon') {
     const { runZeroSendRecon } = await import('./lib/campaign.mjs');
-    const result = await runZeroSendRecon({ root, targetUrl: options.target });
+    const result = await runZeroSendRecon({ root, targetUrl: options.target, headless: options.headless === true });
     output.write(`${JSON.stringify(result, null, 2)}\n`);
     return 0;
   }

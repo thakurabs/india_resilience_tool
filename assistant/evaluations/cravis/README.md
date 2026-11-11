@@ -167,14 +167,16 @@ node assistant/evaluations/cravis/cli.mjs campaign --campaign <id> --prompt R01
   CRAVIS replaces its refresh token on use. A login that is loaded and not saved
   stops working.
 
-### Live selectors are a draft
+### Live selectors: checked read-only, not yet by a real send
 
 `config/targets.json` now has two selector sets. `selectors` drives the loopback
 simulator and its tests. `liveSelectors` drives the real page. The real page has no
 test hooks, so the live set relies on button labels, on the page structure recorded
 on 2026-11-09, and on three generated style-class names that can change when CRAVIS
-is rebuilt. It has been checked against a fixture that copies the recorded structure,
-not against the signed-in page.
+is rebuilt. It has been checked against a fixture that copies the recorded structure, and
+on 2026-11-11 against the signed-in page by `inspect-dom` and a zero-send `recon`:
+the prompt box, Send button, allowance text, messages, answer blocks, copy
+buttons, results panel, and Map and Data tabs all matched.
 
 Before any live send:
 
@@ -183,11 +185,12 @@ Before any live send:
    This is read-only: it never touches the chat form and aborts every non-GET request
    to CRAVIS except token refresh. It saves the page structure with class names, the
    API responses the page loaded, and a count of what each live selector matched.
-3. Correct `liveSelectors` from that output. Known gaps: the prompt box element, the
-   download button (an unlabelled icon), the busy signal while an answer is being
-   written, whether a conversation has its own address, and whether "Processing
-   Steps" starts open or closed.
-4. `recon`, which must prove zero sends.
+3. Correct `liveSelectors` from that output. Still unverified: the download button
+   (an unlabelled icon), the Data-tab table and SQL controls, and the busy signal
+   while an answer is being written. Settled on 2026-11-11: Send is disabled until
+   text is typed, a conversation has its own address (a query string), and
+   "Processing Steps" starts closed.
+4. `recon` (add `--headless` to run without a window), which must prove zero sends.
 
 Behaviour while an answer is being written can only be seen during a real send, so the
 first probe is also the first test of in-flight capture. When no busy signal is seen,

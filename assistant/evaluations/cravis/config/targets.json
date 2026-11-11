@@ -60,7 +60,7 @@
     "selected_model",
     "thinking_mode"
   ],
-  "liveSelectorStatus": "DRAFT from the 2026-11-09 read-only capture; unverified against the signed-in page. Run inspect-dom, then recon, before any live send.",
+  "liveSelectorStatus": "Checked read-only against the signed-in page on 2026-11-11 (inspect-dom and a zero-send recon). Not yet exercised by a real send: the busy signal, Data-tab controls and the download button remain unverified. Re-run inspect-dom and recon before each session.",
   "liveSelectors": {
     "promptInput": "form textarea, form [contenteditable='true'], form [role='textbox']",
     "submit": "form button[aria-label='Send message']",

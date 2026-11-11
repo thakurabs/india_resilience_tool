@@ -202,7 +202,6 @@ export async function runPrompt({ root, campaignId, promptId, confirmer, browser
     const confirmation = await confirmer(promptId, prompt.text);
     if (confirmation !== `SEND ${promptId}`) throw new Error(`Confirmation must be exactly SEND ${promptId}`);
     const input = await uniqueVisible(page, selectors.promptInput, { label: 'active prompt input' });
-    const submit = await uniqueVisible(page, selectors.submit, { enabled: true, label: 'submit control' });
     let uploadFixture = null;
     if (prompt.fixture) {
       const fixturePath = assertNonSymlinkFile(root, resolve(root, prompt.fixture));
@@ -211,6 +210,8 @@ export async function runPrompt({ root, campaignId, promptId, confirmer, browser
       uploadFixture = { path: prompt.fixture, sha256: hashFile(fixturePath) };
     }
     await input.fill(prompt.text);
+    // Located after typing: the live page enables Send only once the box has text.
+    const submit = await uniqueVisible(page, selectors.submit, { enabled: true, label: 'submit control' });
     const activeConversation = await uniqueVisible(page, selectors.activeConversation, { label: 'active conversation' });
     const baselineResponseCount = await activeConversation.locator(selectors.response).count();
     const baselineCompleteCount = selectors.responseComplete ? await activeConversation.locator(selectors.responseComplete).count() : 0;
@@ -315,7 +316,7 @@ export async function runPrompt({ root, campaignId, promptId, confirmer, browser
   }
 }
 
-export async function runZeroSendRecon({ root, targetUrl = null, simulation = false, simulatorOrigin = null }) {
+export async function runZeroSendRecon({ root, targetUrl = null, simulation = false, simulatorOrigin = null, headless = false }) {
   const config = loadConfiguration(root);
   const approvalsPath = resolve(root, '.auth/origin-approvals.json');
   const approvedOrigins = [...new Set([...config.targets.approvedOrigins, ...readOriginApprovals(approvalsPath)])];
@@ -323,7 +324,7 @@ export async function runZeroSendRecon({ root, targetUrl = null, simulation = fa
   const storageState = simulation ? undefined : assertNonSymlinkFile(resolve(root, '.auth'), resolve(root, '.auth/cravis-state.json'));
   const reconRoot = resolve(root, 'runs', 'recon'); mkdirSync(reconRoot, { recursive: true, mode: 0o700 });
   const selectors = selectorsFor(config, simulation);
-  const session = await launchCampaignBrowser({ targetUrl: actualTarget, approvedOrigins, storageState, videoDir: join(reconRoot, 'videos'), selectors, simulation, headless: simulation, excludedPathPrefixes: config.targets.authExcludedPathPrefixes });
+  const session = await launchCampaignBrowser({ targetUrl: actualTarget, approvedOrigins, storageState, videoDir: join(reconRoot, 'videos'), selectors, simulation, headless: simulation || headless, excludedPathPrefixes: config.targets.authExcludedPathPrefixes });
   try {
     if (!simulation) { await session.page.waitForTimeout(6000); await saveSessionState(session.context, sessionStatePath(root)); }
     const result = await runRecon(session.page, selectors);
