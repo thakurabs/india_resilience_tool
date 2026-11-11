@@ -40,6 +40,32 @@ Nothing downloaded is stored in git. Outputs go to `EWS_DATA_DIR`
 
 ## Forecast archive
 
+### Additional GFS guidance
+
+The [subset-provider qualification results](QUALIFICATION_RESULTS.md) record
+the tested NCAR transport, TIGGE access gate and six-site GFS snapshot
+(CHG-0833–0835). GFS is a separate deterministic source in Current Forecast;
+it does not change IFS scoring or issue notices. Its default leads are 12-hourly
+through +192 h. Rainfall uses differences of run-start accumulations; wind/gust
+are sampled values in m/s. Brief peaks between samples can be missed.
+
+First verify the intended request without downloading, then fetch the explicit
+forecast run (the date below reproduces the saved demo and is not a permanent
+latest-run selector). Finally rebuild the page from the saved data:
+
+```bash
+~/.venvs/ews/bin/python -m early_warning.gfs --run 2026111100 --dry-run
+~/.venvs/ews/bin/python -m early_warning.gfs --run 2026111100
+~/.venvs/ews/bin/python -m early_warning.build_page
+```
+
+The download writes only small regional GFS extracts under `data/gfs/`, reuses
+matching cached leads and observes NOAA's minimum ten-second pacing. The final
+command writes the HTML and drill email files; it sends nothing. Use an
+available recent run for a fresh snapshot. Historical GFS has not been scored.
+
+### Existing IFS archive
+
 ```bash
 # from the repo root
 ~/.venvs/ews/bin/python -m early_warning.fetch_forecasts --stream oper --start 2024-10-01 --end 2024-12-15 --dry-run
@@ -77,6 +103,22 @@ transient error is not archived and is retried on the next invocation; a run is
 written with gaps only when the step does not exist at the source.
 
 ## Observed rainfall
+
+CMORPH now defaults to the qualified NCAR point service. Before extending the
+archive, run the bounded parity check (writes evidence without changing saved
+observations); then explicitly request the desired observation date range:
+
+```bash
+~/.venvs/ews/bin/python -m early_warning.cmorph_subset
+~/.venvs/ews/bin/python -m early_warning.fetch_observations --source cmorph --start 2024-10-01 --end 2024-12-24 --cmorph-provider ncar --threads 2
+```
+
+The second command downloads missing site-days and merges them atomically into
+the observation archive, retaining complete existing site-days. Use
+`--cmorph-provider noaa` only when the original global-file route is intended.
+Missing forecasts are unassessed in replay; adding observations does not make
+an unforecasted site a missed warning. TIGGE retrieval still awaits ECDS access;
+follow the [sample setup and validation procedure](QUALIFICATION_RESULTS.md).
 
 No site has a known on-site rain gauge; observations use gridded estimates and
 reviewed nearby stations:

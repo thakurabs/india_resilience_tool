@@ -91,8 +91,13 @@ def _sample(field: xr.DataArray, lat_name: str, lon_name: str, site: Site) -> tu
                    "grid_dist_km": _distance_km(site.latitude, site.longitude, glat, glon)}
 
 
-def cmorph_hour(when: datetime, sites: list[Site]) -> list[dict]:
-    """Sample one CMORPH hourly file. A missing value is kept as NaN."""
+def cmorph_hour(when: datetime, sites: list[Site], provider: str = "noaa") -> list[dict]:
+    """Sample one hour from NOAA's original field or NCAR's qualified point route."""
+    if provider == "ncar":
+        from .cmorph_subset import fetch_point
+        return [fetch_point(when, site) for site in sites]
+    if provider != "noaa":
+        raise ValueError(f"Unknown CMORPH provider: {provider}")
     with xr.open_dataset(io.BytesIO(_download(CMORPH_URL.format(t=when))), engine="h5netcdf") as ds:
         if ds["cmorph"].attrs.get("units") != "mm/hr":
             raise RuntimeError(f"Unexpected CMORPH units {ds['cmorph'].attrs.get('units')!r}")
@@ -101,29 +106,52 @@ def cmorph_hour(when: datetime, sites: list[Site]) -> list[dict]:
     for site in sites:
         point, grid = _sample(field, "lat", "lon", site)
         rows.append({"site_id": site.site_id, "source": "cmorph", "interval_start": when,
-                     "interval_end": when + timedelta(hours=1), "rain_mm": float(point), **grid})
+                     "interval_end": when + timedelta(hours=1), "rain_mm": float(point),
+                     "source_provider": "ncei_full_file", "source_url": CMORPH_URL.format(t=when), **grid})
     return rows
 
 
-def fetch_cmorph(start: str, end: str, threads: int = 12) -> int:
-    """Archive CMORPH hourly values, one Parquet file per UTC day. Returns days that failed."""
+def fetch_cmorph(start: str, end: str, threads: int = 2, provider: str = "ncar") -> int:
+    """Archive complete site-days, extending old three-site files atomically.
+
+    NCAR requests only missing sites' cells. Existing complete site-days, even
+    those containing NaNs, are retained. A failed day leaves its old file intact.
+    """
     sites = load_sites()
+    if threads < 1 or provider not in ("ncar", "noaa"):
+        raise ValueError("CMORPH requires positive worker count and provider ncar or noaa")
     day = datetime.strptime(start, "%Y-%m-%d").replace(tzinfo=timezone.utc)
     last = datetime.strptime(end, "%Y-%m-%d").replace(tzinfo=timezone.utc)
+    if last < day:
+        raise ValueError("CMORPH end date precedes start date")
     out_dir = OBS_DIR / "source=cmorph"
     out_dir.mkdir(parents=True, exist_ok=True)
     failed = 0
     while day <= last:
         out = out_dir / f"day={day:%Y%m%d}.parquet"
-        if not out.exists():
-            hours = [day + timedelta(hours=h) for h in range(24)]
+        hours = [day + timedelta(hours=h) for h in range(24)]
+        existing = pd.read_parquet(out) if out.exists() else pd.DataFrame()
+        covered = set()
+        if not existing.empty:
+            for site_id, group in existing.groupby("site_id"):
+                if (len(group) == 24 and group["interval_start"].nunique() == 24 and
+                        set(group["interval_start"]) == set(hours) and
+                        (group["interval_end"] - group["interval_start"]).eq(pd.Timedelta(hours=1)).all()):
+                    covered.add(site_id)
+        needed = [site for site in sites if site.site_id not in covered]
+        if needed:
             try:
-                with ThreadPoolExecutor(max_workers=threads) as pool:
-                    rows = [r for chunk in pool.map(lambda t: cmorph_hour(t, sites), hours) for r in chunk]
+                with ThreadPoolExecutor(max_workers=min(threads, 2) if provider == "ncar" else threads) as pool:
+                    rows = [r for chunk in pool.map(lambda t: cmorph_hour(t, needed, provider), hours) for r in chunk]
+                added = pd.DataFrame(rows)
+                kept = existing[~existing["site_id"].isin({s.site_id for s in needed})] if not existing.empty else pd.DataFrame()
+                if not kept.empty and "source_provider" not in kept:
+                    kept = kept.assign(source_provider="ncei_full_file")
+                combined = pd.concat([kept, added], ignore_index=True).sort_values(["site_id", "interval_start"])
                 tmp = out.with_suffix(".tmp")
-                pd.DataFrame(rows).to_parquet(tmp, index=False)
+                combined.to_parquet(tmp, index=False)
                 tmp.replace(out)
-                print(f"{day:%Y-%m-%d} ok", flush=True)
+                print(f"{day:%Y-%m-%d} ok: {len(needed)} sites added via {provider}", flush=True)
             except Exception as exc:  # the day stays un-archived and is retried next time
                 failed += 1
                 print(f"{day:%Y-%m-%d} FAILED {exc!r}", flush=True)
@@ -268,12 +296,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--end", help="last UTC day, YYYY-MM-DD (cmorph, imerg)")
     parser.add_argument("--year", type=int, help="calendar year (imd, gsod)")
     parser.add_argument("--threads", type=int, default=None, help="parallel requests (cmorph, imerg); keep imerg low")
+    parser.add_argument("--cmorph-provider", choices=["ncar", "noaa"], default="ncar",
+                        help="NCAR point subsetting (default), or original NOAA full-field download")
     args = parser.parse_args(argv)
     if args.source in ("cmorph", "imerg"):
         if not (args.start and args.end):
             parser.error(f"--start and --end are required for {args.source}")
         fetch = fetch_cmorph if args.source == "cmorph" else fetch_imerg
         extra = {} if args.threads is None else {"threads": args.threads}
+        if args.source == "cmorph":
+            extra["provider"] = args.cmorph_provider
         return 1 if fetch(args.start, args.end, **extra) else 0
     if not args.year:
         parser.error(f"--year is required for {args.source}")

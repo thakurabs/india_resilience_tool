@@ -219,6 +219,22 @@ def build_live() -> dict | None:
     return live
 
 
+def build_gfs() -> dict | None:
+    """Load separately archived GFS guidance without adding it to IFS event scores."""
+    path = DATA_DIR / "gfs" / "status.json"
+    if not path.exists():
+        return None
+    snapshot = json.loads(path.read_text(encoding="utf-8"))
+    snapshot["run_ms"] = _ms(snapshot["run_time"])
+    snapshot["generated_ms"] = _ms(snapshot["generated_at"])
+    for site in snapshot["sites"]:
+        site["short"] = SHORT_NAMES.get(site["site_id"], site["site_name"])
+        site["peak_window_end_ms"] = _ms(site["peak_window_end"])
+        for key in ("rain", "wind", "gust"):
+            site[key] = [[_ms(t), value] for t, value in site[key]]
+    return snapshot
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--min-members", type=int, default=OPERATING_MIN_MEMBERS, help="screening level the page opens on")
@@ -251,6 +267,7 @@ def main(argv: list[str] | None = None) -> int:
                      "first_run_ms": _ms(pd.Timestamp(summary["first_run"])), "last_run_ms": _ms(pd.Timestamp(summary["last_run"])),
                      "last_release_ms": _ms(index["available_time"].max())},
         "live": build_live(),
+        "gfs": build_gfs(),
     })
     html = TEMPLATE.read_text(encoding="utf-8").replace("/*DATA*/", json.dumps(data, separators=(",", ":")).replace("</", "<\\/"))
     SITE_DIR.mkdir(parents=True, exist_ok=True)

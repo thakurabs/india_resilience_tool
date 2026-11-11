@@ -132,6 +132,9 @@ currently cover three sites; the page explicitly marks the remaining forecasts
 as unavailable. It runs in its own WSL environment and does not import the IRT
 dashboard. The [provider access review](early_warning/PROVIDER_ACCESS.md) records
 ECMWF service terms and subset options for rainfall observations and forecasts.
+The [qualification results](early_warning/QUALIFICATION_RESULTS.md) record
+30 matching NCAR CMORPH point checks, a prepared TIGGE extraction awaiting ECDS
+setup, and a separate six-site GFS guidance snapshot (CHG-0833–0835).
 
 ## Proposed data-analysis assistant
 

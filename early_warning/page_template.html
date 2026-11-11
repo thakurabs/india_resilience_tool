@@ -143,7 +143,7 @@ table.outcome td:first-child { width:38%; }
 <body>
 <main>
   <header class="page-header">
-    <div><h1>Heavy Rainfall Early Warning</h1><p class="sub">Three-site pilot · Gummidipoondi, Jajpur and Haldia</p></div>
+    <div><h1>Heavy Rainfall Early Warning</h1><p class="sub" id="pilot-summary"></p></div>
     <div class="header-controls">
       <label class="field">Ensemble agreement needed <select id="screening"></select></label>
       <span class="badge">Demonstration</span>
@@ -196,8 +196,11 @@ table.outcome td:first-child { width:38%; }
   </section>
 
   <section id="current" class="view" aria-labelledby="current-title" hidden>
-    <div class="view-head"><div><h2 id="current-title">Current Forecast</h2><p class="sub">Saved forecast snapshot · <span id="gen"></span></p></div></div>
+    <div class="view-head"><div><h2 id="current-title">ECMWF IFS Forecast</h2><p class="sub">Saved forecast snapshot · <span id="gen"></span></p></div></div>
     <p id="liveMeta" class="sub"></p><div id="live" class="grid3"></div>
+    <div class="view-head"><div><h2>NOAA GFS Forecast Guidance</h2><p id="gfs-meta" class="sub"></p></div></div>
+    <p class="sub small">A separate deterministic forecast for comparing rainfall and wind conditions. It is not included in the IFS event scores and does not send notices. Rainfall totals and wind are sampled every 12 hours; brief peaks between samples can be missed.</p>
+    <div id="gfs" class="grid3"></div>
   </section>
 
   <details class="methods card"><summary>Method and data coverage</summary>
@@ -205,7 +208,7 @@ table.outcome td:first-child { width:38%; }
     <p>Ensemble screening: a notice is sent only when enough of the 51 ECMWF ensemble forecasts of the same forecast cycle also reach the trigger near that window. If no ensemble is available, the main forecast alone decides. Withdrawal and change notices are not built yet.</p>
     <p>Replay times are the times ECMWF published each forecast. Ensemble forecasts downloaded from a mirror have no publication record, so they are given the typical delay measured on the others.</p>
     <p id="site-names" class="sub"></p>
-    <p>One season and two cyclones show how the system behaves. They are too small a sample to establish forecast skill. The page does not model flooding, wind or storm surge and does not use official IMD warnings.</p>
+    <p>One season and two cyclones show how the system behaves. They are too small a sample to establish forecast skill. GFS wind and gust values are model guidance; wind warning rules are not enabled. The page does not model flooding or storm surge and does not use official IMD warnings.</p>
   </details>
   <footer>This page is a demonstration, not an official warning. For official warnings, see <a href="https://mausam.imd.gov.in">IMD</a> and <a href="https://sachet.ndma.gov.in">SACHET</a>.</footer>
 </main>
@@ -237,6 +240,7 @@ const dur = (hours, precision = 0) => hours > 72 ? Number((hours / 24).toFixed(1
 const action = (label, attrs, handler) => { const b = el('button', {type: 'button', ...attrs}, label); b.addEventListener('click', handler); return b; };
 
 const SITES = D.sites, SHORT = Object.fromEntries(SITES.map(s => [s.id, s.short]));
+$('pilot-summary').textContent = SITES.length + '-site pilot · ' + SITES.map(s => s.short).join(', ');
 const REL = D.releases, SRC = Object.fromEntries(D.sources.map(s => [s.key, s]));
 const HOURLY = D.sources.find(s => s.key === 'imerg') ? 'imerg' : (D.sources.find(s => s.kind === 'hourly') || {}).key;
 const state = {level: D.default_level, caseIndex: 0, time: 0, site: SITES[0].id, reveal: false, allSources: false, source: D.sources[0].key, metric: 'hits'};
@@ -281,7 +285,7 @@ function tableView(parent, head, rows) {
   for (const r of rows) { const row = el('tr'); r.forEach((c, i) => row.append(el('td', i ? {class: 'num'} : {}, c))); t.append(row); }
   wrap.append(t); d.append(wrap); parent.append(d);
 }
-// One y axis (mm in 24 hours). series: [{name, color, points:[[ms,v]], dotsOnly, tol}]; optional fixed x range, y maximum,
+// One y axis. series: [{name, color, points:[[ms,v]], dotsOnly, tol}]; optional units, fixed x range, y maximum,
 // shaded bands [{a,b,label}] and vertical markers [{t,label}].
 function lineChart(parent, o) {
   const W = o.width || 720, H = o.height || 280, m = {l: 44, r: 16, t: 30, b: 30};
@@ -298,7 +302,7 @@ function lineChart(parent, o) {
   const step = ymax > 160 ? 50 : ymax > 80 ? 25 : ymax > 30 ? 10 : 5;
   for (let v = 0; v <= ymax; v += step) { svg.append(sv('line', {x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v), stroke: 'var(--grid)', 'stroke-width': 1}));
     svg.append(sv('text', {x: m.l - 6, y: Y(v) + 4, 'text-anchor': 'end', 'font-size': 11, fill: 'var(--muted)'}, v)); }
-  svg.append(sv('text', {x: 4, y: 12, 'font-size': 11, fill: 'var(--muted)'}, 'mm in 24 hours'));
+  svg.append(sv('text', {x: 4, y: 12, 'font-size': 11, fill: 'var(--muted)'}, o.axisLabel || 'mm in 24 hours'));
   const days = (x1 - x0) / day, every = Math.max(1, Math.ceil(days / (W / 80)));
   let i = 0; for (let t = Math.ceil((x0 + IST) / day) * day - IST; t <= x1; t += day, i++) { if (i % every) continue;
     svg.append(sv('line', {x1: X(t), x2: X(t), y1: H - m.b, y2: H - m.b + 4, stroke: 'var(--axis)'}));
@@ -319,17 +323,17 @@ function lineChart(parent, o) {
     svg.addEventListener('pointermove', ev => { const r = svg.getBoundingClientRect(), px = (ev.clientX - r.left) / r.width * W;
       const t = allT.reduce((a, b) => Math.abs(X(b) - px) < Math.abs(X(a) - px) ? b : a, allT[0]);
       cross.setAttribute('x1', X(t)); cross.setAttribute('x2', X(t)); cross.setAttribute('visibility', 'visible');
-      tip.replaceChildren(el('div', {}, '24 hours ending ' + fmtFull(t)));
+      tip.replaceChildren(el('div', {}, (o.instant ? 'Forecast valid ' : '24 hours ending ') + fmtFull(t)));
       for (const s of series) { if (!s.points.length) continue; const tol = s.tol || 5400000; const p = s.points.reduce((a, b) => Math.abs(b[0] - t) < Math.abs(a[0] - t) ? b : a, s.points[0]);
         if (Math.abs(p[0] - t) > tol) continue; const row = el('div'), k = el('span', {class: 'key'}); k.style.borderTopColor = s.color;
-        row.append(k, el('b', {}, num(p[1]) + ' mm'), document.createTextNode('  ' + s.name)); tip.append(row); }
+        row.append(k, el('b', {}, num(p[1]) + ' ' + (o.unit || 'mm')), document.createTextNode('  ' + s.name)); tip.append(row); }
       tip.style.display = 'block'; const tx = X(t) / W * r.width; tip.style.left = (tx > r.width * 0.6 ? tx - tip.offsetWidth - 10 : tx + 10) + 'px'; tip.style.top = '34px'; });
     svg.addEventListener('pointerleave', () => { tip.style.display = 'none'; cross.setAttribute('visibility', 'hidden'); });
   }
   if (o.title) parent.append(el('div', {class: 'chart-title'}, o.title));
   legend(parent, series.filter(s => s.points.length).map(s => ({name: s.name, color: s.color, dot: Boolean(s.dotsOnly)})));
   parent.append(wrap);
-  if (allT.length) tableView(parent, ['24 hours ending (IST)', ...series.map(s => s.name + ' (mm)')], allT.filter((t, j) => !o.tableEvery || j % o.tableEvery === 0).map(t => [fmtTime(t), ...series.map(s => { const p = s.points.find(q => q[0] === t); return p ? num(p[1]) : ''; })]));
+  if (allT.length) tableView(parent, [o.instant ? 'Forecast valid time (IST)' : '24 hours ending (IST)', ...series.map(s => s.name + ' (' + (o.unit || 'mm') + ')')], allT.filter((t, j) => !o.tableEvery || j % o.tableEvery === 0).map(t => [fmtTime(t), ...series.map(s => { const p = s.points.find(q => q[0] === t); return p ? num(p[1]) : ''; })]));
 }
 
 // ---------- shared controls
@@ -574,6 +578,28 @@ function renderPerformance() {
 
 openCase(0);
 renderPerformance();
+
+(function renderGfs() {
+  const snapshot = D.gfs, host = $('gfs');
+  if (!snapshot) { $('gfs-meta').textContent = 'No GFS snapshot has been downloaded yet.'; return; }
+  $('gfs-meta').textContent = 'Run initialised ' + fmtFull(snapshot.run_ms) + ' · retrieved snapshot ' + fmtFull(snapshot.generated_ms) + '. The original publication time has not been verified.';
+  const sites = Object.fromEntries(snapshot.sites.map(s => [s.site_id, s]));
+  for (const registered of SITES) {
+    const s = sites[registered.id], card = el('section', {class: 'card'});
+    card.append(el('h3', {}, registered.short));
+    if (!s || s.peak_mm_24h === null) { card.append(el('p', {class: 'sub'}, 'GFS rainfall data are unavailable for this site.')); host.append(card); continue; }
+    card.append(el('div', {class: 'big'}, num(s.peak_mm_24h) + ' mm'), el('p', {class: 'sub'}, 'Highest sampled 24-hour rainfall total, ending ' + fmtFull(s.peak_window_end_ms) + '.'));
+    card.append(el('p', {}, s.peak_mm_24h >= D.threshold ? 'The GFS rainfall guidance reaches the provisional ' + D.threshold + ' mm / 24 h trigger.' : 'The sampled GFS rainfall totals remain below the provisional ' + D.threshold + ' mm / 24 h trigger.'));
+    const rainChart = el('div'); card.append(rainChart);
+    lineChart(rainChart, {width: 380, height: 230, title: 'GFS 24-hour rainfall totals (mm)', threshold: D.threshold, tableEvery: 1,
+      series: [{name: 'GFS rainfall', color: 'var(--s1)', points: s.rain, tol: 12 * hour}]});
+    card.append(el('p', {class: 'sub'}, 'Highest sampled wind: ' + num(s.max_wind_ms) + ' m/s; gust: ' + num(s.max_gust_ms) + ' m/s.'));
+    const windChart = el('div'); card.append(windChart);
+    lineChart(windChart, {width: 380, height: 230, title: 'GFS wind and gust guidance (m/s)', tableEvery: 1, unit: 'm/s', axisLabel: 'Wind speed (m/s)', instant: true,
+      series: [{name: '10 m wind', color: 'var(--s2)', points: s.wind, tol: 12 * hour}, {name: 'Gust', color: 'var(--s3)', points: s.gust, tol: 12 * hour}]});
+    host.append(card);
+  }
+})();
 </script>
 </body>
 </html>

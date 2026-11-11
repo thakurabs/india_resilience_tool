@@ -49,6 +49,14 @@ The crosswalk layer is currently **read-optimized and explanatory**. It is not y
   backfill. `early_warning/tests/test_site_expansion.py` covers partial-site,
   empty and all-NaN data. `early_warning/PROVIDER_ACCESS.md` records sourced
   provider access/subsetting research (CHG-0832).
+  `cmorph_subset.py` qualifies NCAR point transport; the CMORPH downloader
+  extends incomplete site coverage without replacing valid old site-days.
+  `replay.py` explicitly excludes sites lacking forecast-cycle coverage from
+  scoring. `tigge.py` prepares a small ECDS sample and validates downloaded
+  member/grid/value parity without automatic adoption. `gfs.py` fetches paced
+  regional deterministic forecasts and writes separate guidance for the page.
+  `tests/test_provider_sources.py` and `QUALIFICATION_RESULTS.md` document
+  source-specific gates and measured results (CHG-0833–0835).
 
 - `tools/diagnostics/plot_wbgt_city_comparison.py`: sole city-tier outdoor WBGT
   figure renderer; paired historical/future panels, fixed city positions, rounded

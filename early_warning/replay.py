@@ -76,6 +76,21 @@ def observed_windows(source: str) -> tuple[pd.DataFrame, pd.DataFrame]:
     raise ValueError(f"Observed source {source} must be all hourly or all daily intervals")
 
 
+def eligible_replay_sites(forecast: pd.DataFrame, runs: pd.DataFrame, registered: list[str]) -> list[str]:
+    """Select sites with some valid rainfall data in every archived forecast cycle.
+
+    Newly registered or partly backfilled sites remain unassessed instead of
+    becoming false misses when their observations arrive before their forecasts.
+    This is a cycle-coverage gate, not a guarantee of every lead or observation.
+    """
+    expected = set(runs["run_time"])
+    if not expected or forecast.empty:
+        return []
+    valid = forecast.dropna(subset=["tp_mm_since_run_start"])
+    covered = {site: set(group["run_time"]) for site, group in valid.groupby("site_id")}
+    return [site for site in registered if covered.get(site, set()) == expected]
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--threshold", type=float, default=THRESHOLD_MM_24H, help="mm in 24 hours")
@@ -90,6 +105,14 @@ def main(argv: list[str] | None = None) -> int:
 
     oper = load_forecast("ifs_oper", args.start, args.end)
     runs = run_availability(oper)
+    registered_sites = site_ids
+    site_ids = eligible_replay_sites(oper, runs, registered_sites)
+    unassessed_sites = sorted(set(registered_sites) - set(site_ids))
+    if not site_ids:
+        raise ValueError("No registered site has valid rainfall data in every replay forecast cycle")
+    if unassessed_sites:
+        print(f"Unassessed (incomplete forecast-cycle coverage): {', '.join(unassessed_sites)}")
+    oper = oper[oper["site_id"].isin(site_ids)]
     fc_windows = forecast_rolling_24h(oper)
     spells = merge_spells(fc_windows, args.threshold, by=["site_id", "run_time"])
     first_issue = runs["available_time"].min()
@@ -118,7 +141,8 @@ def main(argv: list[str] | None = None) -> int:
             continue
         observed = merge_spells(obs_windows, args.threshold, by=["site_id"])
         # Score only what the replay period could have warned about and the observations cover.
-        observed = observed[(observed["first_window_end"] > first_issue) & (observed["start"] <= runs["run_time"].max())]
+        observed = observed[observed["site_id"].isin(site_ids) &
+                            (observed["first_window_end"] > first_issue) & (observed["start"] <= runs["run_time"].max())]
         obs[source] = (obs_windows, observed)
         tables.update({f"observed_intervals_{source}": intervals, f"observed_windows_{source}": obs_windows,
                        f"observed_spells_{source}": observed})
@@ -151,6 +175,7 @@ def main(argv: list[str] | None = None) -> int:
     for name, table in tables.items():
         table.to_parquet(REPLAY_DIR / f"{name}.parquet", index=False)
     summary = {"threshold_mm_24h": args.threshold, "first_run": str(runs["run_time"].min()),
+               "assessed_sites": site_ids, "unassessed_sites": unassessed_sites,
                "last_run": str(runs["run_time"].max()), "runs": int(len(runs)),
                "ensemble_runs": 0 if ens_runs is None else int(len(ens_runs)),
                "forecast_cycles_without_ensemble": cycles_without_ens, "min_members_levels": levels,

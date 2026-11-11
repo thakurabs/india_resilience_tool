@@ -4,6 +4,11 @@ Checked 11 November 2026; research accompanying CHG-0832. No account was created
 agreement accepted or provider contacted. These findings qualify access routes;
 they do not add new models to the warning engine or validate forecast skill.
 
+Implementation follow-up: [qualification results](QUALIFICATION_RESULTS.md)
+record the NCAR parity gate and its default point transport, the prepared TIGGE
+sample request/validator, and the separately integrated six-site GFS guidance.
+Actual TIGGE retrieval remains pending ECDS setup (CHG-0833–0835).
+
 ## ECMWF: public files, archive retrieval and tailored delivery
 
 The public open-data GRIB archive is a static-file service. Byte ranges select
