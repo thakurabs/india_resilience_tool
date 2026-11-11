@@ -34,6 +34,7 @@ import argparse
 import io
 import sys
 import time
+import warnings
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -237,6 +238,10 @@ def fetch_gsod(year: int) -> int:
     """Archive daily station rainfall for one year from the station assigned to each site."""
     rows = []
     for site in load_sites():
+        if site.site_id not in GSOD_STATIONS:
+            warnings.warn(f"{site.site_id}: no reviewed GSOD station mapping; station observations remain unavailable",
+                          stacklevel=2)
+            continue
         station, name = GSOD_STATIONS[site.site_id]
         table = pd.read_csv(io.BytesIO(_download(GSOD_URL.format(year=year, station=station))))
         dist = _distance_km(site.latitude, site.longitude, float(table["LATITUDE"].iloc[0]), float(table["LONGITUDE"].iloc[0]))
@@ -247,6 +252,8 @@ def fetch_gsod(year: int) -> int:
                          "rain_mm": float("nan") if r.PRCP > 99 else float(r.PRCP) * 25.4,  # 99.99 = missing; inches to mm
                          "grid_lat": float(r.LATITUDE), "grid_lon": float(r.LONGITUDE), "grid_dist_km": dist,
                          "station_name": name, "quality_flag": str(r.PRCP_ATTRIBUTES).strip()})
+    if not rows:
+        raise ValueError("No GSOD observations available: no reviewed station mappings for the active sites")
     out = OBS_DIR / "source=gsod" / f"year={year}.parquet"
     out.parent.mkdir(parents=True, exist_ok=True)
     pd.DataFrame(rows).to_parquet(out, index=False)

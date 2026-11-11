@@ -244,7 +244,7 @@ const L = () => D.levels_data[state.level];
 const eventOf = id => L().events.find(e => e.id === id);
 const relAt = time => { let i = -1; for (let k = 0; k < REL.length; k++) { if (REL[k].t <= time) i = k; else break; } return i; };
 const levelText = () => state.level === 0 ? 'no screening' : state.level + ' of ' + D.ens_total;
-const sourceName = (key, site) => SRC[key].label + (key === 'gsod' ? ' (' + SRC[key].where[site].place.replace(' weather station', '') + ', ' + SRC[key].where[site].km + ' km from the site)' : '');
+const sourceName = (key, site) => SRC[key].label + (key === 'gsod' ? (SRC[key].where[site].available === false ? ' (data not yet loaded)' : ' (' + SRC[key].where[site].place.replace(' weather station', '') + ', ' + SRC[key].where[site].km + ' km from the site)') : '');
 
 const help = {
   'Outlook': 'An early planning flag. The forecast shows ' + D.threshold + ' mm or more in 24 hours, in a window that starts more than 48 hours and up to seven days ahead.',
@@ -349,6 +349,7 @@ let timeline;
 const currentCase = () => D.cases[state.caseIndex];
 // What a site shows at forecast update i, at the selected screening level.
 function siteStatus(site, i) {
+  if (i >= 0 && !REL[i].curves[site].some(v => v !== null)) return {row: null, ev: null, kind: 'missing'};
   const row = i >= 0 ? (L().rows[i] || {})[site] : null;
   if (row) { const ev = eventOf(row.event_id);
     const kind = ev.prep_at !== null && ev.prep_at <= row.issued ? 'Preparation' : ev.outlook_at !== null && ev.outlook_at <= row.issued ? 'Outlook' : 'Held back';
@@ -408,7 +409,7 @@ function renderReplay() {
   const rows = SITES.map(s => ({site: s.id, ...siteStatus(s.id, i)})).sort((a, b) => (a.row ? a.row.ws : Infinity) - (b.row ? b.row.ws : Infinity));
   const hadFocus = $('site-list').contains(document.activeElement);
   $('site-list').replaceChildren(...rows.map(r => { const b = action('', {class: 'site-button', 'aria-pressed': String(r.site === state.site), 'data-site': r.site}, () => { state.site = r.site; renderReplay(); });
-    const line = r.row ? r.kind + ' · window from ' + fmtTime(r.row.ws) : r.kind === 'dropped' ? 'Earlier flag is no longer in this forecast' : 'No heavy rain flagged';
+    const line = r.row ? r.kind + ' · window from ' + fmtTime(r.row.ws) : r.kind === 'missing' ? 'Forecast data not yet loaded' : r.kind === 'dropped' ? 'Earlier flag is no longer in this forecast' : 'No heavy rain flagged';
     b.append(el('strong', {}, SHORT[r.site]), el('span', {class: 'small sub'}, line)); return b; }));
   if (hadFocus) $('site-list').querySelector('[aria-pressed=true]').focus({preventScroll: true});
   renderSelected(rows.find(r => r.site === state.site), i);
@@ -424,6 +425,13 @@ function renderSelected(sel, i) {
   $('reveal').setAttribute('aria-pressed', String(state.reveal));
   $('reveal').textContent = state.reveal ? 'Hide rainfall outcome' : 'Reveal rainfall outcome';
   if (i < 0) { chart.append(el('p', {class: 'empty'}, 'No forecast update had been published yet at this replay time.')); decision.append(el('p', {class: 'sub'}, 'Nothing to decide yet.')); return; }
+  if (sel.kind === 'missing') {
+    chart.append(el('p', {class: 'empty'}, 'Forecast data not yet loaded for this site and update.'));
+    decision.append(el('p', {class: 'status-label status-held'}, 'Unable to assess rainfall risk'));
+    decision.append(el('p', {class: 'sub'}, 'This site is registered, but its forecast archive still needs to be populated.'));
+    if (state.reveal) renderOutcome(outcome, sel, i);
+    return;
+  }
   const rel = REL[i], [x0, x1] = chartRange();
   const curve = D.steps.map((h, k) => [rel.run + h * hour, rel.curves[site][k]]).filter(p => p[1] !== null);
   const series = [{name: 'Forecast at the replay time', color: 'var(--s1)', points: curve, tol: 3 * hour}];
@@ -514,14 +522,14 @@ function renderPerformance() {
   const extra = D.sources.filter(s => !s.default).length;
   $('more-sources').hidden = !extra; $('more-sources').textContent = state.allSources ? 'Hide satellite sources' : 'Show satellite sources'; $('more-sources').setAttribute('aria-pressed', String(state.allSources));
   for (const s of shown) { const sum = L().score[s.key].summary, card = el('section', {class: 'scorecard'});
-    card.append(el('h3', {}, s.label), el('p', {class: 'small sub'}, s.key === 'gsod' ? 'A real gauge, ' + SITES.map(x => s.where[x.id].km + ' km from ' + x.short).join(', ') + '. One total a day.' : s.kind === 'daily' ? 'Built from rain gauges. One total a day.' : 'Satellite estimate. Hourly.'));
+    card.append(el('h3', {}, s.label), el('p', {class: 'small sub'}, s.key === 'gsod' ? 'A real gauge, ' + SITES.filter(x => s.where[x.id].available !== false).map(x => s.where[x.id].km + ' km from ' + x.short).join(', ') + '. One total a day. Station data are unavailable for sites without a reviewed station mapping.' : s.kind === 'daily' ? 'Built from rain gauges. One total a day.' : 'Satellite estimate. Hourly.'));
     const grid = el('div', {class: 'metrics'});
     for (const [metric, label] of Object.entries(metrics)) { const b = action('', {class: 'metric', 'aria-pressed': String(s.key === state.source && metric === state.metric)}, () => { state.source = s.key; state.metric = metric; renderPerformance(); });
       b.append(el('strong', {}, sum[metric]), el('span', {}, label)); grid.append(b); }
     card.append(grid, el('p', {class: 'small sub'}, `${sum.observed_spells} observed heavy-rain spells · ${sum.notices} preparation emails`),
       el('p', {class: 'small sub'}, sum.median_notice_hours === null ? 'No emails in time' : 'Typical notice before the rain reached the trigger: ' + dur(sum.median_notice_hours)));
     cards.append(card); }
-  $('coverage').textContent = `Screening level: ${levelText()}. ` + (D.coverage.without_ensemble ? `${D.coverage.without_ensemble} of ${D.coverage.runs} forecast updates have no ensemble in the archive and were not screened.` : `All ${D.coverage.runs} forecast updates have an ensemble in the archive.`) + ' Click a number to see the cases behind it.';
+  $('coverage').textContent = `Screening level: ${levelText()}. Forecast data cover ${D.coverage.forecast_sites.length} of ${SITES.length} registered sites; scores describe the archived cases only. ` + (D.coverage.without_ensemble ? `${D.coverage.without_ensemble} of ${D.coverage.runs} forecast updates have no ensemble in the archive and were not screened.` : `All ${D.coverage.runs} forecast updates have an ensemble in the archive.`) + ' Click a number to see the cases behind it.';
   const host = $('case-detail-body'), sc = L().score[state.source]; host.replaceChildren(el('p', {}, `${SRC[state.source].label} · ${metrics[state.metric]} · ${sc.summary[state.metric]}`));
   const link = (text, sub, go) => { const b = action('', {class: 'case-link'}, go); b.append(document.createTextNode(text + ' '), el('span', {}, '· ' + sub + ' · Open replay')); host.append(b); };
   if (state.metric === 'false_alarms') for (const n of sc.notices.filter(x => x.outcome === 'false alarm')) link(`${SHORT[n.site]}, email ${fmtFull(n.issued)}`, `highest observed ${num(n.obs_max)} mm in 24 hours`, () => openReplayAt(n.issued, n.site, n.event_id));
@@ -533,7 +541,7 @@ function renderPerformance() {
 }
 (function () {
   const t = $('src'), head = el('tr'); ['Site', 'Observed source', 'Measured at', 'Distance from site (km)', 'How often'].forEach((h, i) => head.append(el('th', i === 3 ? {class: 'num'} : {}, h))); t.append(head);
-  for (const site of SITES) for (const s of D.sources) { const tr = el('tr'); [site.short, s.label, s.where[site.id].place, s.where[site.id].km, s.kind === 'daily' ? 'One total a day' : 'Hourly'].forEach((c, i) => tr.append(el('td', i === 3 ? {class: 'num'} : {}, c))); t.append(tr); }
+  for (const site of SITES) for (const s of D.sources) { const tr = el('tr'); [site.short, s.label, s.where[site.id].place, s.where[site.id].km ?? '—', s.kind === 'daily' ? 'One total a day' : 'Hourly'].forEach((c, i) => tr.append(el('td', i === 3 ? {class: 'num'} : {}, c))); t.append(tr); }
   const c = $('cmp'), h2 = el('tr'); ['Ensemble agreement needed', 'Observed source', 'Heavy-rain spells', 'Warned in time', 'Warned late', 'Missed', 'Emails sent', 'False alarms', 'Typical notice'].forEach((h, i) => h2.append(el('th', i > 1 ? {class: 'num'} : {}, h))); c.append(h2);
   for (const r of D.comparison) { const tr = el('tr', r.min_members === D.default_level ? {class: 'pick'} : {});
     [r.min_members === 0 ? 'No screening' : r.min_members + ' of ' + D.ens_total, SRC[r.obs_source].label, r.observed_spells, r.hits, r.late, r.misses, r.notices, r.false_alarms, r.median_notice_hours === null ? 'none in time' : dur(r.median_notice_hours)].forEach((x, i) => tr.append(el('td', i > 1 ? {class: 'num'} : {}, x))); c.append(tr); }
@@ -546,9 +554,10 @@ function renderPerformance() {
   if (!Lv) { $('gen').textContent = 'none saved'; $('liveMeta').textContent = 'No current forecast has been fetched yet.'; return; }
   $('gen').textContent = 'taken ' + fmtFull(Lv.generated_ms);
   $('liveMeta').textContent = `Latest forecast update published ${fmtFull(Lv.latest_run_available_ms)}, ${dur(Lv.latest_run_age_hours, 1)} before the snapshot` + (Lv.stale ? '. This is older than expected; check the feed.' : '.') + ' This page does not refresh itself. Sites needing attention come first.';
-  const STATUS = {'Prepare': ['var(--critical)', '▲'], 'Outlook': ['var(--warning)', '◆'], 'Watching (low ensemble support)': ['var(--muted)', '○'], 'No heavy rain flagged': ['var(--good)', '✓']};
+  const STATUS = {'Prepare': ['var(--critical)', '▲'], 'Outlook': ['var(--warning)', '◆'], 'Watching (low ensemble support)': ['var(--muted)', '○'], 'No heavy rain flagged': ['var(--good)', '✓'], 'Forecast data not yet loaded': ['var(--muted)', '○']};
   for (const s of Lv.sites) { const c = el('div', {class: 'card'}); c.append(el('h3', {}, s.short), el('div', {class: 'sub small'}, s.site_name + ', ' + s.state_name));
     const st = el('div', {class: 'status'}), dot = el('span', {class: 'dot'}); dot.style.background = STATUS[s.status][0]; st.append(dot, document.createTextNode(STATUS[s.status][1] + ' ' + s.status)); c.append(st);
+    if (s.status === 'Forecast data not yet loaded') { c.append(el('p', {class: 'sub'}, 'Unable to assess rainfall risk until forecast data are loaded for this site.')); host.append(c); continue; }
     const big = el('div', {class: 'big'}, num(s.peak_mm_24h) + ' '); big.append(el('span', {class: 'unit'}, 'mm: highest 24-hour forecast in the next 7 days')); c.append(big);
     c.append(el('p', {class: 'sub'}, 'Highest in the 24 hours ending ' + fmtFull(s.peak_window_end_ms) + '.'));
     const n = s.ens_members_reaching_any;

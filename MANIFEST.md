@@ -41,6 +41,15 @@ The crosswalk layer is currently **read-optimized and explanatory**. It is not y
 
 ## Quick reference
 
+- `early_warning/`: standalone rainfall early warning pilot in its own WSL
+  environment. `sites.csv` registers all six active IWM workbook sites;
+  `sites.py` loads them; `fetch_forecasts.py` refuses silently incomplete site
+  archives; `build_page.py`, `live.py` and `page_template.html` show missing site
+  forecasts explicitly. Existing saved replay data cover three sites, pending
+  backfill. `early_warning/tests/test_site_expansion.py` covers partial-site,
+  empty and all-NaN data. `early_warning/PROVIDER_ACCESS.md` records sourced
+  provider access/subsetting research (CHG-0832).
+
 - `tools/diagnostics/plot_wbgt_city_comparison.py`: sole city-tier outdoor WBGT
   figure renderer; paired historical/future panels, fixed city positions, rounded
   shared colour bins and mathtext labels. Canonical PNG/SVG/PDF, audits and

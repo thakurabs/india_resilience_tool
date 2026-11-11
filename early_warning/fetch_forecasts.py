@@ -36,6 +36,12 @@ def run_path(stream: str, run: datetime) -> Path:
     return FORECAST_DIR / f"model={STREAMS[stream][1]}" / f"run={run:%Y%m%d%H}.parquet"
 
 
+def missing_archive_sites(path: Path, required_sites: set[str]) -> set[str]:
+    """Return registry sites absent from an existing run; do not infer coverage from the filename."""
+    archived = set(pd.read_parquet(path, columns=["site_id"])["site_id"])
+    return required_sites - archived
+
+
 def list_runs(start: str, end: str, hours: list[int]) -> list[datetime]:
     """All run times between two dates (inclusive) at the given UTC hours."""
     day = datetime.strptime(start, "%Y-%m-%d").replace(tzinfo=timezone.utc)
@@ -79,6 +85,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--mirror", choices=sorted(ECMWF_MIRRORS), default="aws",
                         help="host to download from; use 'google' when AWS throttles")
     parser.add_argument("--dry-run", action="store_true", help="list what would be fetched and exit")
+    parser.add_argument("--refresh-sites", action="store_true",
+                        help="explicitly re-download existing runs that omit registered sites (may transfer global fields)")
     args = parser.parse_args(argv)
 
     hours = [int(h) for h in args.hours.split(",")]
@@ -86,7 +94,20 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("only the 00 and 12 UTC runs are supported")
     steps = parse_steps(args.steps or DEFAULT_STEPS[args.stream])
     runs = list_runs(args.start, args.end, hours)
-    todo = [r for r in runs if not run_path(args.stream, r).exists()]
+    required_sites = {s.site_id for s in load_sites()}
+    incomplete_sites = {r: missing_archive_sites(run_path(args.stream, r), required_sites)
+                        for r in runs if run_path(args.stream, r).exists()}
+    incomplete_sites = {r: missing for r, missing in incomplete_sites.items() if missing}
+    if incomplete_sites:
+        missing = sorted(set().union(*incomplete_sites.values()))
+        message = (f"{len(incomplete_sites)} existing runs omit registered sites {', '.join(missing)}. "
+                   "Existing files do not establish complete site coverage. "
+                   "Use a separate backfill archive, or --refresh-sites to explicitly re-download these runs.")
+        print(message)
+        if not args.refresh_sites and not args.dry_run:
+            parser.error("No downloads started. " + message)
+    todo = [r for r in runs if not run_path(args.stream, r).exists() or
+            (args.refresh_sites and r in incomplete_sites)]
     print(f"{len(runs)} runs, {len(runs) - len(todo)} already archived, {len(todo)} to fetch; "
           f"{len(steps)} steps each ({steps[0]}..{steps[-1]} h); sites: {[s.site_id for s in load_sites()]}")
     if args.dry_run or not todo:

@@ -31,7 +31,8 @@ IST = "Asia/Kolkata"
 #: label, kind, and whether the scorecard shows it without asking
 SOURCES = {"imd": ("IMD gridded rain gauges", "daily", True), "gsod": ("Nearest official station", "daily", True),
            "cmorph": ("CMORPH satellite", "hourly", False), "imerg": ("IMERG satellite", "hourly", False)}
-SHORT_NAMES = {"GUM": "Gummidipoondi", "JAJ": "Jajpur", "HAL": "Haldia"}
+SHORT_NAMES = {"GUM": "Gummidipoondi", "JAJ": "Jajpur", "HAL": "Haldia",
+               "MUM": "Mumbai", "BLR": "Bangalore", "ADP": "Adityapur"}
 DAY = pd.Timedelta(days=1)
 
 
@@ -68,7 +69,8 @@ def build_releases(site_ids: list[str]) -> tuple[list[dict], list[int], pd.DataF
     avail = _read("run_availability").sort_values("available_time").reset_index(drop=True)
     fc["step_h"] = ((fc["window_end"] - fc["run_time"]).dt.total_seconds() / 3600).round().astype(int)
     steps = sorted(fc["step_h"].unique())
-    wide = fc.pivot_table(index=["run_time", "site_id"], columns="step_h", values="rain_mm_24h")[steps]
+    wide = fc.pivot_table(index=["run_time", "site_id"], columns="step_h", values="rain_mm_24h").reindex(columns=steps)
+    wide = wide.reindex(pd.MultiIndex.from_product([avail["run_time"], site_ids], names=["run_time", "site_id"]))
     releases = []
     for r in avail.itertuples():
         curves = {s: [_num(v) for v in wide.loc[(r.run_time, s)].tolist()] for s in site_ids}
@@ -138,9 +140,13 @@ def build_observed(sources: list[str], site_ids: list[str], site_names: dict[str
         for site in site_ids:
             w = windows[windows["site_id"] == site].sort_values("window_end")
             entry[site] = [[_ms(t), _num(v)] for t, v in zip(w["window_end"], w["rain_mm_24h"])]
-            first = intervals[intervals["site_id"] == site].iloc[0]
+            site_intervals = intervals[intervals["site_id"] == site]
+            if site_intervals.empty:
+                where[site] = {"place": "Data not yet loaded", "km": None, "available": False}
+                continue
+            first = site_intervals.iloc[0]
             place = f"{first['station_name']} weather station" if s == "gsod" else "centre of the grid cell used"
-            where[site] = {"place": place, "km": round(float(first["grid_dist_km"]))}
+            where[site] = {"place": place, "km": round(float(first["grid_dist_km"])), "available": True}
         obs[s] = entry
         meta.append({"key": s, "label": label, "kind": kind, "default": default, "where": where})
     return obs, meta
@@ -194,6 +200,13 @@ def build_live() -> dict | None:
     if not path.exists():
         return None
     live = json.loads(path.read_text(encoding="utf-8"))
+    present = {s["site_id"] for s in live["sites"]}
+    for site in load_sites():
+        if site.site_id not in present:
+            live["sites"].append({"site_id": site.site_id, "site_name": site.site_name,
+                                  "state_name": site.state, "status": "Forecast data not yet loaded",
+                                  "event": None, "peak_mm_24h": None, "peak_window_end": None,
+                                  "ifs": [], "ens_median": [], "ens_p90": [], "ens_members_reaching_any": None})
     for s in live["sites"]:
         s["short"] = SHORT_NAMES.get(s["site_id"], s["site_name"])
         s["peak_window_end_ms"] = _ms(s["peak_window_end"])
@@ -232,6 +245,8 @@ def main(argv: list[str] | None = None) -> int:
                         for lv in levels},
         "comparison": comparison.to_dict("records"),
         "coverage": {"runs": summary["runs"], "ensemble_runs": summary["ensemble_runs"],
+                     "forecast_sites": sorted({s for r in releases for s, v in r["curves"].items()
+                                               if any(x is not None for x in v)}),
                      "without_ensemble": summary["forecast_cycles_without_ensemble"],
                      "first_run_ms": _ms(pd.Timestamp(summary["first_run"])), "last_run_ms": _ms(pd.Timestamp(summary["last_run"])),
                      "last_release_ms": _ms(index["available_time"].max())},

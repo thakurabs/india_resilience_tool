@@ -54,6 +54,13 @@ def build_status(now: datetime, days: int, threshold: float, min_members: int) -
     for site in load_sites():
         w = windows[(windows["site_id"] == site.site_id) & (windows["run_time"] == latest["run_time"])
                     & (windows["window_end"] > now)]
+        if w.empty:
+            status["sites"].append({"site_id": site.site_id, "site_name": site.site_name,
+                                    "state_name": site.state, "status": "Forecast data not yet loaded",
+                                    "event": None, "peak_mm_24h": None, "peak_window_start": None,
+                                    "peak_window_end": None, "ifs": [], "ens_median": [], "ens_p90": [],
+                                    "ens_members_reaching_any": None})
+            continue
         peak = w.loc[w["rain_mm_24h"].idxmax()]
         open_events = [e for e in events if e.site_id == site.site_id and e.end > now and e.history
                        and e.history[-1]["run_time"] == latest["run_time"]]
@@ -80,13 +87,18 @@ def build_status(now: datetime, days: int, threshold: float, min_members: int) -
         if ens_windows is not None and ens_latest is not None and not pd.isna(ens_latest):
             ew = ens_windows[(ens_windows["site_id"] == site.site_id) & (ens_windows["run_time"] == ens_latest)
                              & (ens_windows["window_end"] > now)]
+            if ew.empty:
+                status["sites"].append(entry)
+                continue
             q = ew.groupby("window_end")["rain_mm_24h"].quantile([0.5, 0.9]).unstack()
             entry["ens_median"] = [[t.isoformat(), round(float(v), 1)] for t, v in q[0.5].items()]
             entry["ens_p90"] = [[t.isoformat(), round(float(v), 1)] for t, v in q[0.9].items()]
             entry["ens_members_reaching_any"] = int((ew.groupby("member")["rain_mm_24h"].max() >= threshold).sum())
         status["sites"].append(entry)
-    order = {"Prepare": 0, "Outlook": 1, "Watching (low ensemble support)": 2, "No heavy rain flagged": 3}
-    status["sites"].sort(key=lambda s: (order[s["status"]], s["event"]["window_start"] if s["event"] else "", -s["peak_mm_24h"]))
+    order = {"Prepare": 0, "Outlook": 1, "Watching (low ensemble support)": 2, "No heavy rain flagged": 3,
+             "Forecast data not yet loaded": 4}
+    status["sites"].sort(key=lambda s: (order[s["status"]], s["event"]["window_start"] if s["event"] else "",
+                                       -(s["peak_mm_24h"] or 0)))
     status["notices"] = json.loads(notices.to_json(orient="records", date_format="iso")) if len(notices) else []
     events_frame(events).to_parquet(LIVE_DIR / "events.parquet", index=False)
     return status

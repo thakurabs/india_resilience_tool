@@ -124,6 +124,15 @@ The navigable Hydro spatial family (basin/sub-basin map, rankings, details, and 
 
 Long-lived deferred work and shelved follow-ups are tracked in `docs/BACKLOG.md`.
 
+## Standalone early warning pilot
+
+The separate [rainfall early warning pilot](early_warning/README.md) registers
+all six active sites from `IWM_Site_ID.xlsx` (CHG-0832). Its saved historical data
+currently cover three sites; the page explicitly marks the remaining forecasts
+as unavailable. It runs in its own WSL environment and does not import the IRT
+dashboard. The [provider access review](early_warning/PROVIDER_ACCESS.md) records
+ECMWF service terms and subset options for rainfall observations and forecasts.
+
 ## Proposed data-analysis assistant
 
 The [assistant product scope and architecture](assistant/ARCHITECTURE.md) describes

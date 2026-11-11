@@ -1,8 +1,22 @@
 # Heavy-rainfall early warning pilot
 
-Standalone pilot for three waste-management sites (Gummidipoondi, Jajpur, Haldia).
+Standalone pilot for all six active waste-management sites in
+`/mnt/d/projects/emergency_warning_system/IWM_Site_ID.xlsx` (Sheet1):
+Gummidipoondi, Jajpur, Haldia, Mumbai, Bangalore and Adityapur (CHG-0832).
+Names, unit sort codes and coordinates in `sites.csv` come from that workbook;
+states are added as registry metadata. Existing site IDs are preserved; the new
+IDs are `MUM`, `BLR` and `ADP`. The source workbook SHA-256 is
+`58a677bc67312e327c598065e578f71db58b23c4601f05dfce00f35774d53e0b`.
 It does not import the `india_resilience_tool` package and does not use the `irt`
 conda environment.
+
+The saved forecast/replay archives currently cover the original three sites.
+The dashboard lists all six, represents missing forecasts as unavailable (never
+zero rainfall or an all-clear), and reports the number of sites with forecast
+data. Mumbai, Bangalore and Adityapur still require data backfill. GSOD stations
+for these sites have not been qualified; the station fetcher warns and skips
+unmapped sites. See [provider access review](PROVIDER_ACCESS.md) for subset
+routes and the distinction between live forecasts and historical runs.
 
 Status: hindcast demo built. Site registry, forecast archive, observed-rainfall
 archive, replay with ensemble screening, scoring, dashboard, drill emails and a
@@ -50,14 +64,22 @@ point to each site, and written as one Parquet file per run:
 | `source_host` | `aws` (reference) or `google` (mirror, used with `--mirror google` when AWS throttles; no publication time is recorded and the typical lag is used) |
 | `fetched_at` | when this extract was made |
 
-Re-running the command skips runs already archived. Lead steps that could not be
+Re-running the command skips runs already archived **only after checking site
+coverage**. If existing runs omit registered sites, a normal download refuses
+to proceed. `--dry-run` reports that gap; `--refresh-sites` explicitly permits
+re-downloading those runs and can transfer global rainfall fields again. Review
+the subset routes before using it for historical backfill. Existing observation
+day files also predate the expansion: their existence does not establish six-site
+coverage; use an isolated staging archive for expanded observation downloads.
+Lead steps that could not be
 fetched are listed in `forecast/fetch_log.jsonl`. A run that lost a step to a
 transient error is not archived and is retried on the next invocation; a run is
 written with gaps only when the step does not exist at the source.
 
 ## Observed rainfall
 
-No site has a known rain gauge, so "observed" means a gridded estimate:
+No site has a known on-site rain gauge; observations use gridded estimates and
+reviewed nearby stations:
 
 ```bash
 ~/.venvs/ews/bin/python -m early_warning.fetch_observations --source imd --year 2024
@@ -68,10 +90,14 @@ No site has a known rain gauge, so "observed" means a gridded estimate:
 |---|---|---|
 | `imd` | IMD gridded daily rainfall, gauge-based, 0.25°, 24 h ending 08:30 IST | fixed daily windows |
 | `cmorph` | NOAA CMORPH satellite estimate, 0.25°, hourly | rolling 24 h windows |
+| `imerg` | NASA IMERG Final V07 satellite estimate, 0.1°, half-hourly rates combined into hourly totals | rolling 24 h windows |
+| `gsod` | NOAA GSOD daily rainfall at reviewed nearby stations | station cross-check, with source gaps retained |
 
 The two sources can disagree strongly (Cyclone Dana at Jajpur: 142 mm in IMD,
 36 mm in CMORPH), so every score is reported against each source separately.
-NASA IMERG was the first choice but its server refused the stored Earthdata login.
+IMERG downloads for 1 October–24 December 2024 are complete for the original
+three sites and are included in the saved replay. IMERG requires Earthdata
+access; GSOD is currently mapped only for the original three sites.
 
 ## Replay and scoring
 
