@@ -1,10 +1,10 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { performance } from 'node:perf_hooks';
-import { sha256 } from './canonical.mjs';
+import { atomicWrite, sha256 } from './canonical.mjs';
 import { confirmQuotaDecrement, parseQuota } from './quota.mjs';
 import { installRequestPolicy, validateTargetUrl } from './policy.mjs';
-import { redactText, sanitizeNetworkRecord } from './redaction.mjs';
+import { redactText, sanitizeNetworkRecord, sanitizePathname } from './redaction.mjs';
 import { readVisibleSurface } from './ui-evidence.mjs';
 
 export function normalizePromptText(value) {
@@ -94,7 +94,7 @@ export function attachSanitizedCollectors(page, { excludedPathPrefixes = [] } = 
   return { network, errors };
 }
 
-export async function observeResponse(page, selectors, t0, { timeoutMs = 300000, stableMs = 3000, pollMs = 250, baselineResponseCount = 0 } = {}) {
+export async function observeResponse(page, selectors, t0, { timeoutMs = 300000, stableMs = 3000, pollMs = 250, baselineResponseCount = 0, baselineCompleteCount = 0 } = {}) {
   const active = await uniqueVisible(page, selectors.activeConversation, { label: 'active conversation' });
   const response = active.locator(selectors.response);
   const started = performance.now();
@@ -123,10 +123,14 @@ export async function observeResponse(page, selectors, t0, { timeoutMs = 300000,
     }
     if (signature !== lastSignature) { lastSignature = signature; lastChange = performance.now(); }
     if (current && timing.T4 == null && await current.locator(selectors.export).count().catch(() => 0)) timing.T4 = performance.now();
-    if (busySeen && !busy && timing.T2 != null && performance.now() - lastChange >= stableMs) {
+    // Fallback for pages with no observable busy state: a per-answer completion marker
+    // (for example its copy button) has appeared since the send and the text has settled.
+    const completionMarker = selectors.responseComplete
+      ? await active.locator(selectors.responseComplete).count().catch(() => 0) > baselineCompleteCount : false;
+    if ((busySeen || completionMarker) && !busy && timing.T2 != null && performance.now() - lastChange >= stableMs) {
       timing.T3 = performance.now();
       const responseHtml = current ? (await readVisibleSurface(current)).html : '';
-      return { outcome: 'completed_automatic', timing, signals: { busySeen, idleObserved: true, stableMs }, responseText: text, responseHtml, responseHash: sha256(text) };
+      return { outcome: 'completed_automatic', timing, signals: { busySeen, idleObserved: true, stableMs, completionMarker }, responseText: text, responseHtml, responseHash: sha256(text) };
     }
     await page.waitForTimeout(pollMs);
   }
@@ -147,17 +151,126 @@ export function segmentOffsets(timing, segmentStartedAt) {
   };
 }
 
-export async function launchCampaignBrowser({ targetUrl, approvedOrigins, storageState, videoDir, selectors, simulation = false, headless = false, excludedPathPrefixes = [] }) {
-  validateTargetUrl(targetUrl, approvedOrigins, { simulation });
+/**
+ * Keep the content of the operator's own API traffic for one prompt (CHG-0827).
+ * Only configured origins and resource types are kept; authentication paths are never read;
+ * bodies are redacted and bounded. Nothing is replayed or sent by this collector.
+ * @param {import('playwright').Page} page
+ * @param {{origins?: string[], resourceTypes?: string[], excludedPathPrefixes?: string[], maxBodyBytes?: number, maxRecords?: number, maxTotalBytes?: number, drainMs?: number}} options
+ * @returns {{stop: () => Promise<object>}}
+ */
+export function attachContentCollector(page, { origins = [], resourceTypes = ['xhr', 'fetch', 'eventsource', 'websocket'], excludedPathPrefixes = [], maxBodyBytes = 2097152, maxRecords = 400, maxTotalBytes = 33554432, drainMs = 5000 } = {}) {
+  const allowed = new Set(origins.map((origin) => new URL(origin).origin));
+  const types = new Set(resourceTypes);
+  const records = [];
+  const webSockets = [];
+  const pending = new Set();
+  const started = performance.now();
+  let total = 0;
+  let dropped = 0;
+  let stopped = false;
+  const bounded = (value) => {
+    const text = redactText(String(value ?? ''));
+    const room = Math.max(0, Math.min(maxBodyBytes, maxTotalBytes - total));
+    const kept = text.slice(0, room);
+    total += kept.length;
+    return { text: kept, truncated: kept.length < text.length };
+  };
+  const eligible = (rawUrl, resourceType) => {
+    let url;
+    try { url = new URL(rawUrl); } catch { return null; }
+    const origin = url.protocol === 'wss:' ? `https://${url.host}` : url.protocol === 'ws:' ? `http://${url.host}` : url.origin;
+    if (!allowed.has(origin) || !types.has(resourceType)) return null;
+    if (excludedPathPrefixes.some((prefix) => url.pathname.startsWith(prefix))) return null;
+    return { origin, pathname: sanitizePathname(url.pathname) };
+  };
+  const onResponse = (response) => {
+    if (stopped) return;
+    const request = response.request();
+    const target = eligible(request.url(), request.resourceType());
+    if (!target) return;
+    if (records.length >= maxRecords) { dropped += 1; return; }
+    const requestBody = bounded(request.postData());
+    const record = { sequence: records.length + 1, ...target, method: request.method(), resourceType: request.resourceType(), status: response.status(),
+      contentType: (response.headers()['content-type'] ?? '').split(';')[0], offsetMs: Math.round(performance.now() - started),
+      requestBody: requestBody.text, requestBodyTruncated: requestBody.truncated, responseBody: null, responseBodyTruncated: false, responseBodyUnavailable: null };
+    records.push(record);
+    const task = response.text().then((body) => {
+      const kept = bounded(body);
+      record.responseBody = kept.text; record.responseBodyTruncated = kept.truncated; record.completedOffsetMs = Math.round(performance.now() - started);
+    }, (error) => { record.responseBodyUnavailable = redactText(error.message).slice(0, 200); }).finally(() => pending.delete(task));
+    pending.add(task);
+  };
+  const onWebSocket = (socket) => {
+    const target = eligible(socket.url(), 'websocket');
+    if (!target || stopped) return;
+    const entry = { ...target, frames: [], framesDropped: 0 };
+    webSockets.push(entry);
+    const keep = (direction) => ({ payload }) => {
+      if (stopped) return;
+      if (entry.frames.length >= maxRecords) { entry.framesDropped += 1; return; }
+      const kept = bounded(typeof payload === 'string' ? payload : `[binary ${payload.length} bytes]`);
+      entry.frames.push({ direction, offsetMs: Math.round(performance.now() - started), payload: kept.text, truncated: kept.truncated });
+    };
+    socket.on('framesent', keep('sent'));
+    socket.on('framereceived', keep('received'));
+  };
+  page.on('response', onResponse);
+  page.on('websocket', onWebSocket);
+  return {
+    async stop() {
+      // A stream that never closes must not hold the campaign open.
+      await Promise.race([Promise.allSettled([...pending]), new Promise((resolve) => setTimeout(resolve, drainMs))]);
+      stopped = true;
+      page.off('response', onResponse);
+      page.off('websocket', onWebSocket);
+      for (const record of records) if (record.responseBody == null && !record.responseBodyUnavailable) record.responseBodyUnavailable = 'Body not complete when capture stopped';
+      return { schemaVersion: 1, records, webSockets, dropped, totalChars: total, complete: dropped === 0 && records.every((record) => !record.requestBodyTruncated && !record.responseBodyTruncated && !record.responseBodyUnavailable) };
+    }
+  };
+}
+
+/**
+ * Read a fixed allowlist of non-secret interface settings (for example the chosen model).
+ * @param {import('playwright').Page} page
+ * @param {string[]} keys
+ * @returns {Promise<Record<string, string|null>>}
+ */
+export async function readClientSettings(page, keys = []) {
+  if (!keys.length) return {};
+  const raw = await page.evaluate((names) => Object.fromEntries(names.map((name) => {
+    try { return [name, globalThis.localStorage?.getItem(name) ?? null]; } catch { return [name, null]; }
+  })), keys).catch(() => ({}));
+  return Object.fromEntries(Object.entries(raw).map(([key, value]) => [key, value == null ? null : redactText(String(value)).slice(0, 200)]));
+}
+
+/**
+ * Write the browser's current login state back to disk. CRAVIS rotates its refresh token
+ * on use, so a session that is loaded but never saved is dead on the next run.
+ * @param {import('playwright').BrowserContext} context
+ * @param {string} statePath absolute path, already containment-checked by the caller
+ * @returns {Promise<boolean>} whether the state was saved
+ */
+export async function saveSessionState(context, statePath) {
+  try {
+    const state = await context.storageState();
+    if (!state.cookies?.length) return false;
+    atomicWrite(statePath, `${JSON.stringify(state, null, 2)}\n`);
+    return true;
+  } catch { return false; }
+}
+
+export async function launchCampaignBrowser({ targetUrl, approvedOrigins, storageState, videoDir, selectors, simulation = false, headless = false, excludedPathPrefixes = [], skipNavigation = false, validateUrl = null }) {
+  validateTargetUrl(validateUrl ?? targetUrl, approvedOrigins, { simulation });
   const { chromium } = await import('playwright');
-  const browser = await chromium.launch({ headless });
+  const browser = await chromium.launch({ headless, args: headless ? ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] : [] });
   mkdirSync(videoDir, { recursive: true, mode: 0o700 });
   const segmentStartedAt = performance.now();
-  const context = await browser.newContext({ storageState, recordVideo: { dir: videoDir } });
+  const context = await browser.newContext({ storageState, recordVideo: { dir: videoDir }, viewport: { width: 1600, height: 1000 } });
   const page = await context.newPage();
   const blockedOrigins = [];
   await installRequestPolicy(page, approvedOrigins, { simulation, onBlocked: (origin) => blockedOrigins.push(origin) });
   const collectors = attachSanitizedCollectors(page, { excludedPathPrefixes });
-  await page.goto(targetUrl, { waitUntil: 'domcontentloaded' });
+  if (!skipNavigation) await page.goto(targetUrl, { waitUntil: 'domcontentloaded' });
   return { browser, context, page, blockedOrigins, collectors, selectors, segmentId: `segment-${Date.now()}`, segmentStartedAt };
 }

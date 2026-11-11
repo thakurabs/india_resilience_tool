@@ -141,7 +141,9 @@ authorize live submissions.
 
 The separate [CRAVIS evaluation harness](assistant/evaluations/cravis/README.md)
 can capture user-visible processing disclosures, result panels, SQL, paginated
-tables, maps, and exports (CHG-0818). Local fixtures validate capture; signed-in
+tables, maps, and exports (CHG-0818). It can also run ten unscored reference
+probes, each producing an observation sheet and the page's own API responses
+(CHG-0826 to CHG-0831). Local fixtures validate capture; the draft signed-in
 live selectors still require verification. It is not assistant runtime code.
 
 ## Quick start

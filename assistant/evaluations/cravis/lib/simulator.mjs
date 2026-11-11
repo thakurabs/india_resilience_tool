@@ -47,7 +47,9 @@ export async function startSimulator() {
       response.writeHead(200, { 'content-type': 'text/csv', 'content-disposition': 'attachment; filename="synthetic-heat.csv"' });
       response.end('district,value\n'+Array.from({length:33},(_,i)=>'District '+(i+1)+','+(0.886-i*0.005).toFixed(3)).join('\n')+'\n');return;
     }
-    response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); response.end(HTML);
+    // `/fresh` serves a new chat with no earlier message, for probes that must start one.
+    response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+    response.end(request.url.startsWith('/fresh') ? HTML.replace('<div data-role="user">Welcome</div>', '<p>New chat</p>') : HTML);
   });
   await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve); });
   const address = server.address();

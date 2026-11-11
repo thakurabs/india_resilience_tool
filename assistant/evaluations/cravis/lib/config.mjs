@@ -32,17 +32,68 @@ export function validateRubric(rubric, promptConfig) {
   return rubric;
 }
 
+/**
+ * Validate the unscored reference probes (CHG-0830).
+ * A probe either starts a fresh conversation or follows an earlier probe.
+ * @param {{probes?: object[]}} config
+ * @param {{fixedPrompts: {id: string}[]}} promptConfig
+ * @returns {object}
+ */
+export function validateProbeConfig(config, promptConfig) {
+  const probes = config.probes ?? [];
+  const seen = new Set();
+  const reserved = new Set(promptConfig.fixedPrompts.map((prompt) => prompt.id));
+  for (const probe of probes) {
+    if (!/^R\d{2}$/.test(probe.id ?? '')) throw new Error(`Probe ID must look like R01: ${probe.id}`);
+    if (seen.has(probe.id) || reserved.has(probe.id)) throw new Error(`Duplicate or reserved probe ID: ${probe.id}`);
+    if (!probe.text?.trim()) throw new Error(`Probe ${probe.id} has no text`);
+    if (!['fresh', 'follow'].includes(probe.conversation)) throw new Error(`Probe ${probe.id} conversation must be fresh or follow`);
+    if (probe.conversation === 'follow' && !seen.has(probe.follows)) throw new Error(`Probe ${probe.id} must follow an earlier probe`);
+    if (probe.conversation === 'fresh' && probe.follows != null) throw new Error(`Fresh probe ${probe.id} cannot name a parent`);
+    seen.add(probe.id);
+  }
+  return { ...config, probes };
+}
+
+/**
+ * Find a scored fixed prompt (P01-P08) or an unscored reference probe (R01...).
+ * @param {{prompts: object, probes: object}} config
+ * @param {string} id
+ * @returns {object|null}
+ */
+export function findPrompt(config, id) {
+  const fixed = config.prompts.fixedPrompts.find((item) => item.id === id);
+  if (fixed) return { ...fixed, kind: 'fixed' };
+  const probe = config.probes.probes.find((item) => item.id === id);
+  return probe ? { ...probe, kind: 'probe' } : null;
+}
+
+/**
+ * Fixture selectors drive the loopback simulator; live selectors drive the real page.
+ * @param {{targets: object}} config
+ * @param {boolean} simulation
+ * @returns {object}
+ */
+export function selectorsFor(config, simulation) {
+  if (simulation) return config.targets.selectors;
+  if (!config.targets.liveSelectors) throw new Error('Live selectors are not configured');
+  return config.targets.liveSelectors;
+}
+
 export function loadConfiguration(root) {
   const promptPath = resolve(root, 'config/prompts.json');
   const rubricPath = resolve(root, 'config/rubric.json');
   const targetPath = resolve(root, 'config/targets.json');
+  const probePath = resolve(root, 'config/probes.json');
   const prompts = validatePromptConfig(readJson(promptPath));
   const rubric = validateRubric(readJson(rubricPath), prompts);
   const targets = readJson(targetPath);
+  const probes = validateProbeConfig(existsSync(probePath) ? readJson(probePath) : { probes: [] }, prompts);
   return {
-    prompts, rubric, targets,
-    hashes: { prompts: hashJson(prompts), rubric: hashJson(rubric), targets: hashJson(targets) },
-    paths: { promptPath, rubricPath, targetPath }
+    prompts, rubric, targets, probes,
+    // Keys stay in sorted order: campaign state is stored as canonical JSON and compared as text.
+    hashes: { probes: hashJson(probes), prompts: hashJson(prompts), rubric: hashJson(rubric), targets: hashJson(targets) },
+    paths: { promptPath, rubricPath, targetPath, probePath }
   };
 }
 

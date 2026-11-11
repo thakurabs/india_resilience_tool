@@ -42,7 +42,7 @@ export async function main(argv = process.argv.slice(2)) {
   const { command, options } = parseArgs(argv);
   const root = evaluatorRoot();
   if (!command || command === 'help' || options.help) {
-    output.write('Usage: node assistant/evaluations/cravis/cli.mjs <simulate|capture-session|recon|capture-ui|campaign|review|report> [--campaign <id>]\n');
+    output.write('Usage: node assistant/evaluations/cravis/cli.mjs <simulate|capture-session|inspect-dom|recon|capture-ui|campaign|review|report> [--campaign <id>] [--prompt <P01..P08|R01..R10>]\n');
     return 0;
   }
   const { loadConfiguration } = await import('./lib/config.mjs');
@@ -74,6 +74,13 @@ export async function main(argv = process.argv.slice(2)) {
   if (command === 'recon') {
     const { runZeroSendRecon } = await import('./lib/campaign.mjs');
     const result = await runZeroSendRecon({ root, targetUrl: options.target });
+    output.write(`${JSON.stringify(result, null, 2)}\n`);
+    return 0;
+  }
+
+  if (command === 'inspect-dom') {
+    const { runDomInspection } = await import('./lib/campaign.mjs');
+    const result = await runDomInspection({ root, inspectionId: campaignId(options, 'dom'), targetUrl: options.target, openHistoryText: typeof options['open-history'] === 'string' ? options['open-history'] : null });
     output.write(`${JSON.stringify(result, null, 2)}\n`);
     return 0;
   }

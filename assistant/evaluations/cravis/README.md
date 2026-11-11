@@ -129,11 +129,76 @@ and check the unchanged post-send quota. Suggested focused regression:
 whole campaign path plus empty/missing surfaces, duplicate rows, capture bounds,
 stale artifacts, quota drift, timeout retention, and file tampering.
 
+## Reference probes and observation sheets (CHG-0826 to CHG-0831)
+
+`config/probes.json` holds the ten reference probes R01-R10 from
+`assistant/REPRESENTATIVE_QUESTIONS.md` section 11. Their purpose is to record how
+CRAVIS answers a fixed set of questions. They are not scored: the P01-P08 prompts,
+rubric, review lock, and reports are unchanged and do not apply to probes.
+
+Run a probe exactly like a prompt, one at a time, with the same typed confirmation,
+ledger, quota proof, and no-retry rule:
+
+```text
+node assistant/evaluations/cravis/cli.mjs campaign --campaign <id> --prompt R01
+```
+
+- **Conversations.** A probe marked `fresh` is sent from a new chat and is refused if
+  the page already shows a conversation. A probe marked `follow` (R04 follows R03)
+  reopens its parent's saved conversation address and is refused unless the parent's
+  prompt is the last message shown. If CRAVIS gives a conversation no address of its
+  own, the follow-up is refused with a message and must be sent by hand.
+- **Observation sheet.** Each run writes `runs/<id>/observations/<probe>.json`. Its
+  `observed` section is read from the evidence: the stated plan and assumptions, the
+  processing-step lists and the order they appeared, every SQL statement shown with
+  the tables and operations it uses, the output types, the API endpoints called, and
+  labelled values found in streamed responses. Its `reviewer` section is blank, for a
+  person to record interpretation and inferences. Seen and inferred are kept apart.
+- **API content.** For the configured API origin only, request and response bodies of
+  page data requests are saved to `evidence/<probe>-network.json`, including streamed
+  responses. Authentication paths are never read. Bodies are redacted for tokens and
+  email addresses and are bounded in size and count. This is the operator's own
+  session traffic; nothing is replayed.
+- **Interface settings.** The chosen model and thinking-mode setting are read from an
+  allowlist of two interface settings and recorded with each run.
+- **Whole turn.** Every answer block added since the send is captured, not only the
+  last, and step labels are tracked on their own timeline.
+- **Login state.** The saved login is written back after each live run, because
+  CRAVIS replaces its refresh token on use. A login that is loaded and not saved
+  stops working.
+
+### Live selectors are a draft
+
+`config/targets.json` now has two selector sets. `selectors` drives the loopback
+simulator and its tests. `liveSelectors` drives the real page. The real page has no
+test hooks, so the live set relies on button labels, on the page structure recorded
+on 2026-11-09, and on three generated style-class names that can change when CRAVIS
+is rebuilt. It has been checked against a fixture that copies the recorded structure,
+not against the signed-in page.
+
+Before any live send:
+
+1. `capture-session` to sign in again.
+2. `inspect-dom --campaign <id> --open-history "<text of an existing conversation>"`.
+   This is read-only: it never touches the chat form and aborts every non-GET request
+   to CRAVIS except token refresh. It saves the page structure with class names, the
+   API responses the page loaded, and a count of what each live selector matched.
+3. Correct `liveSelectors` from that output. Known gaps: the prompt box element, the
+   download button (an unlabelled icon), the busy signal while an answer is being
+   written, whether a conversation has its own address, and whether "Processing
+   Steps" starts open or closed.
+4. `recon`, which must prove zero sends.
+
+Behaviour while an answer is being written can only be seen during a real send, so the
+first probe is also the first test of in-flight capture. When no busy signal is seen,
+completion is accepted once a new per-answer copy button exists and the text has
+stopped changing.
+
 ## Submission safety
 
 Every safety-critical send transition is appended synchronously and filesystem-synced to `send-ledger.jsonl`. Prompt text and SHA-256 are immutable after `armed_persisted`. `click_dispatched` means only that Playwright returned. A send is proven only when the exact normalized prompt is the active conversation's last user message and quota shows exactly one decrement. Missing, malformed, unchanged, increased, or multi-decrement quota is `uncertain`; no automatic retry occurs. A truncated final ledger tail is quarantined, valid records are preserved, the active prompt is classified uncertain, and further sends are blocked.
 
-Live navigation is HTTPS-only and origin-approved. HTTP is allowed only for loopback simulation. Evidence stores normalized origins and sanitized pathnames, never query strings, fragments, headers, cookies, request or response bodies. Authentication endpoints are excluded. Raw evidence, session state, videos, screenshots, downloads, and draft reports are ignored locally.
+Live navigation is HTTPS-only and origin-approved. HTTP is allowed only for loopback simulation. The general network log stores normalized origins and sanitized pathnames, never query strings, fragments, headers, or cookies. Since CHG-0827, request and response bodies are kept for the configured API origin only (see above); bodies from every other origin are still never stored. Authentication endpoints are excluded from both. Raw evidence, session state, videos, screenshots, downloads, and draft reports are ignored locally.
 
 Downloads are inert, generated-name files with SHA-256, detected media type, and a 25 MiB limit; they are never executed or automatically opened. CSV generators retain typed numbers and neutralize formula-leading strings.
 

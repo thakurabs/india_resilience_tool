@@ -7,3 +7,14 @@ Protected assets are the operator's CRAVIS session, prompt quota, secrets, local
 Controls include an exact `SEND <prompt-id>` confirmation; a synchronous append/flush/fsync send ledger; immutable prompt hashes after arming; no automatic retry; quota and active-transcript proof; HTTPS origin approval with loopback-only HTTP; request abortion for unapproved origins; authentication capture without evidence collectors; non-symlink path containment; sanitized network and error evidence; bounded inert downloads; canonical hashes; atomic output writes; and a human review lock that is invalidated by any reviewed-input change.
 
 Residual risks include changes to the live CRAVIS DOM, ambiguous application quota semantics, service-worker traffic Playwright cannot fully interpose, and product behavior not visible in the active response subtree. Such observations are classified `uncertain` or `not_observable`; they must not be upgraded by reviewer confidence.
+
+## Amendment: API content capture (CHG-0827)
+
+The original design stored no request or response bodies. That is reversed for one case: the configured API origin's page data requests, during a prompt run or a read-only inspection. The reason is the harness's revised purpose, which is to record how the product answers a question; the step events, queries, and tool or agent labels are carried in those bodies and are not all rendered on screen.
+
+Added risks are that a body may contain an access token, the operator's email address or name, or conversation identifiers, and that stored bodies are larger than screen evidence. Controls are: an origin and resource-type allowlist; exclusion of authentication paths before any body is read; redaction of bearer tokens, JWTs, key/secret/token/password/session assignments, and email addresses; per-body, per-run count, and per-run total size bounds with truncation recorded; no replay; and storage only under ignored `runs/`. Residual risk: redaction is pattern-based and can miss an unfamiliar secret format, and the operator's display name and conversation text are not redacted. Network evidence must be reviewed before any of it is shared.
+
+The read-only `inspect-dom` command adds a second control: every non-GET request to the product's origins is aborted, token refresh excepted, so a question cannot be submitted during inspection even through an unexpected control.
+
+Saved login state is now rewritten after each live run. This keeps a rotating refresh token usable, and means the session file changes on every run.
+

@@ -1,8 +1,17 @@
 {
-  "version": 2,
+  "version": 3,
   "defaultOrigin": "https://cravis.ai",
-  "approvedOrigins": ["https://cravis.ai"],
-  "authExcludedPathPrefixes": ["/auth", "/login", "/logout", "/oauth", "/api/auth"],
+  "approvedOrigins": [
+    "https://cravis.ai",
+    "https://api.mapbox.com"
+  ],
+  "authExcludedPathPrefixes": [
+    "/auth",
+    "/login",
+    "/logout",
+    "/oauth",
+    "/api/auth"
+  ],
   "selectors": {
     "promptInput": "textarea",
     "submit": "button[type='submit']",
@@ -29,6 +38,63 @@
       "download": "a[download], button[aria-label='Download data']",
       "hoverTarget": "[data-testid='map-feature']",
       "tooltip": "[role='tooltip'], .mapboxgl-popup, .leaflet-popup"
+    }
+  },
+  "defaultTarget": "https://cravis.ai/ask-cravis",
+  "networkContent": {
+    "enabled": true,
+    "origins": [
+      "https://api.cravis.ai"
+    ],
+    "resourceTypes": [
+      "xhr",
+      "fetch",
+      "eventsource",
+      "websocket"
+    ],
+    "maxBodyBytes": 2097152,
+    "maxRecords": 400,
+    "maxTotalBytes": 33554432
+  },
+  "clientSettingKeys": [
+    "selected_model",
+    "thinking_mode"
+  ],
+  "liveSelectorStatus": "DRAFT from the 2026-11-09 read-only capture; unverified against the signed-in page. Run inspect-dom, then recon, before any live send.",
+  "liveSelectors": {
+    "promptInput": "form textarea, form [contenteditable='true'], form [role='textbox']",
+    "submit": "form button[aria-label='Send message']",
+    "quota": "p:text-matches('^\\\\s*\\\\d+\\\\s*/\\\\s*\\\\d+')",
+    "activeConversation": "main",
+    "lastUserMessage": "div.mui-1xp68mo > p",
+    "response": "div.mui-ns9irh",
+    "responseComplete": "button[aria-label='Copy Message']",
+    "busy": "[aria-busy='true'], button[aria-label*='Stop']",
+    "table": "table",
+    "chart": "svg.recharts-surface, canvas:not(.mapboxgl-canvas), [class*='chart']",
+    "map": ".mapboxgl-map, .mapboxgl-canvas, .leaflet-container",
+    "sources": "a[href]",
+    "export": "a[download]",
+    "upload": "input[type='file']",
+    "evidence": {
+      "resultsPanel": "div:has(> div > div > div > button[aria-label='Switch Message'])",
+      "processingToggle": "p:has-text('Processing Steps')",
+      "safeToggleTexts": [
+        "Processing Steps",
+        "Expand SQL script",
+        "Show SQL script",
+        "View SQL script",
+        "Collapse SQL script"
+      ],
+      "stepLabel": ":scope > div:first-child p",
+      "status": ":scope > div:first-child",
+      "sqlToggle": "p:text-matches('SQL script\\\\s*$', 'i')",
+      "mapTab": "button[role='tab']:has-text('Map')",
+      "dataTab": "button[role='tab']:has-text('Data')",
+      "nextPage": "button[aria-label='Go to next page']",
+      "download": "a[download]",
+      "hoverTarget": "",
+      "tooltip": ".mapboxgl-popup, [role='tooltip']"
     }
   }
 }

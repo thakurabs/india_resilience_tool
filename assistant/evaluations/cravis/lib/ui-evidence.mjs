@@ -147,6 +147,9 @@ export function startUiObservation(page, selectors, { baselineResponseCount = 0,
   let firstPanelChangeAt = null;
   let firstPanelVisualAt = null;
   let firstPanelExportAt = null;
+  const stepEvents = [];
+  let stepsDropped = 0;
+  let lastSteps = null;
   const started = performance.now();
   const task = (async () => {
     while (!stopped) {
@@ -166,6 +169,20 @@ export function startUiObservation(page, selectors, { baselineResponseCount = 0,
             if ((await visible(panel, selectors.evidence?.download)).length) firstPanelExportAt ??= performance.now();
           }
         }
+        // Step labels are tracked separately from answer text so a long streamed answer
+        // cannot crowd the step sequence out of the bounded event history.
+        if (current && selectors.evidence?.stepLabel) {
+          const labels = [];
+          for (const node of (await visible(current, selectors.evidence.stepLabel)).slice(0, 40)) {
+            const label = redactText((await node.innerText()).replace(/\s+/g, ' ').trim().slice(0, 200));
+            if (label) labels.push(label);
+          }
+          const signature = labels.join('\u0000');
+          if (signature !== lastSteps) {
+            lastSteps = signature;
+            if (stepEvents.length < 200) stepEvents.push({ offsetMs: Math.round(performance.now() - started), steps: labels }); else stepsDropped++;
+          }
+        }
         const statusNodes = current ? await visible(current, selectors.evidence?.status) : [];
         const statuses = [];
         for (const node of statusNodes.slice(0, 10)) statuses.push(redactText((await node.innerText()).slice(0, 2000)));
@@ -182,7 +199,7 @@ export function startUiObservation(page, selectors, { baselineResponseCount = 0,
       if (!stopped) await new Promise((resolve) => setTimeout(resolve, limits.settleMs));
     }
   })();
-  return { async stop() { stopped = true; await task; return { events, dropped, baselinePanels, complete: dropped === 0, firstPanelChangeAt, firstPanelVisualAt, firstPanelExportAt }; } };
+  return { async stop() { stopped = true; await task; return { events, dropped, stepEvents, stepsDropped, baselinePanels, complete: dropped === 0, firstPanelChangeAt, firstPanelVisualAt, firstPanelExportAt }; } };
 }
 
 function downloadCollector(page, root, limits) {
@@ -301,14 +318,18 @@ export async function collectUiEvidence(page, selectors, {
   };
   const click = async (node, label, { download = false } = {}) => {
     await check();
-    const safe = await node.evaluate((el) => {
+    const safe = await node.evaluate((el, toggleTexts) => {
       const button = el.tagName === 'BUTTON' && el.type !== 'submit' && !el.closest('form');
       const tab = ['BUTTON', 'DIV'].includes(el.tagName) && el.getAttribute('role') === 'tab' && !el.closest('form');
       const summary = el.tagName === 'SUMMARY';
       const link = el.tagName === 'A' && el.hasAttribute('download');
-      return { button, tab, summary, link, name: el.innerText || el.getAttribute('aria-label') || '', disabled: !!el.disabled };
-    });
-    if (!(safe.button || safe.tab || safe.summary || (download && safe.link)) || /\b(send|submit|try prompt|ask a question|sign in|delete|remove)\b/i.test(safe.name)) throw new Error(`Unsafe capture control: ${label}`);
+      // Some disclosures are plain text, not buttons. Only an exact, configured label outside
+      // any form, link or button qualifies; nothing else that is merely clickable does.
+      const own = (el.innerText || '').replace(/\s+/g, ' ').trim();
+      const textToggle = ['P', 'DIV', 'SPAN'].includes(el.tagName) && toggleTexts.includes(own) && !el.closest('form,a,button') && !el.querySelector('form,a,button,input,textarea');
+      return { button, tab, summary, link, textToggle, name: el.innerText || el.getAttribute('aria-label') || '', disabled: !!el.disabled };
+    }, selectors.evidence?.safeToggleTexts ?? []);
+    if (!(safe.button || safe.tab || safe.summary || safe.textToggle || (download && safe.link)) || /\b(send|submit|try prompt|ask a question|sign in|delete|remove)\b/i.test(safe.name)) throw new Error(`Unsafe capture control: ${label}`);
     if (safe.disabled) return false;
     if (download) {
       const event = page.waitForEvent('download', { timeout: limits.downloadTimeoutMs }).then(() => true, () => false);
@@ -341,6 +362,14 @@ export async function collectUiEvidence(page, selectors, {
     const responses = await visible(conversations[0], selectors.response);
     const current = await conversations[0].locator(selectors.response).count() > responseCountBefore ? responses.at(-1) : null;
     if (current) {
+      // An answer can arrive as several blocks (a stated plan, then the result). Keep each
+      // block added since the send; the last one is expanded and inspected below.
+      const allResponses = conversations[0].locator(selectors.response);
+      const total = await allResponses.count();
+      const earlier = [];
+      for (let index = responseCountBefore; index < total - 1; index += 1) if (await allResponses.nth(index).isVisible()) earlier.push(allResponses.nth(index));
+      if (earlier.length > 8) report.warnings.push('Earlier answer blocks exceed the capture limit; only the first eight were kept');
+      if (baselinePanels) for (const [index, block] of earlier.slice(0, 8).entries()) await snapshot(block, `response-part-${index + 1}`, 'current_turn_earlier_block');
       await snapshot(current, 'response', 'current_response');
       await expand(current, selectors.evidence?.processingToggle, 'processing disclosure');
       await snapshot(current, 'response-expanded', 'current_response');
