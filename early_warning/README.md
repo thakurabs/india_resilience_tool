@@ -194,7 +194,8 @@ unchanged.
 The [combined-alert method review](ALERT_METHOD_REVIEW.md) records the local
 2024 IFS coverage, sampled NOAA GFS/GEFS archive checks, actual ensemble member
 counts and candidate probability-to-action methods (CHG-0839). These are research
-findings and proposals, not an adopted alert rule or a downloaded GEFS archive.
+findings and proposals, not an adopted alert rule. A subsequent isolated daily
+GEFS/GFS download and evaluation is documented below (CHG-0841).
 
 `page_template.html` holds the layout, styles and script. `build_page.py` exports
 all the data the page shows (`/*DATA*/` in the template), so the page is always
@@ -203,3 +204,102 @@ names for known cyclones come from `CASE_NAMES` in `config.py`, and
 `OPERATING_MIN_MEMBERS` sets the screening level the page opens on.
 
 Emails are written as `.eml` files and shown in the page. Nothing is sent.
+
+## Combined-forecast replay experiment (CHG-0841)
+
+This isolated experiment uses the original **three** sites and 1 October–15
+December 2024 run dates. It compares deterministic IFS/GFS, 51-member IFS and
+31-member **one-degree daily GEFS**, not a native quarter-degree GEFS extraction.
+Nine GEFS run dates are missing; the accepted pilot excludes those cycles from
+every benchmark, leaving 67 common runs and 1,407 forecast targets. There is no
+first-day GEFS interval; leads cover +24..48 through +168..192 hours.
+See [results and methodological limits](COMBINED_REPLAY_RESULTS.md). The logistic
+combination did not beat the raw ensemble fractions on this sample. No live
+alert policy, scheduler, dashboard or email output is changed.
+
+The existing EWS environment supplies numpy, pandas, netCDF4, eccodes and
+requests; this experiment adds no dependencies. `calibration.py` implements
+ridge logistic fitting in numpy. `probability_replay.py` performs held-out
+weather-period validation with an eight-day training exclusion margin, separate
+IMERG/CMORPH fits, four-source warning checks and declared cutoff sensitivities.
+Final satellite totals are retrospective labels. A fitted output is a candidate
+probability, not certified calibration or a predicted rainfall amount.
+
+To reproduce the completed pilot from preserved normalised inputs, run these
+steps from the repository root, in order:
+
+1. **Verify inputs; no download or output writes.** This checks the historical
+   IFS inventory, saved observation windows, preserved GFS/GEFS and their hashes.
+
+   ```bash
+   ~/.venvs/ews/bin/python - <<'PY'
+   from pathlib import Path
+   import hashlib, json
+   root = Path('/mnt/d/projects/emergency_warning_system/data')
+   for model in ['ifs_oper', 'ifs_ens']:
+       files = [p for p in (root/'forecast'/f'model={model}').glob('run=*.parquet') if '2024100100' <= p.stem[4:] <= '2024121523']
+       assert len(files) == 152, (model, len(files))
+   for name in ['imerg', 'cmorph', 'imd', 'gsod']:
+       assert (root/'replay'/f'observed_windows_{name}.parquet').is_file(), name
+       assert (root/'replay'/f'observed_spells_{name}.parquet').is_file(), name
+   study = root/'experiments/combined_forecasts_20261112'
+   assert len(list((study/'input/gfs/runs').glob('*/points.parquet'))) == 76
+   assert (study/'input/gefs/points.parquet').is_file()
+   for name, expected in json.loads((study/'manifest.json').read_text())['files'].items():
+       assert hashlib.sha256((study/name).read_bytes()).hexdigest() == expected, name
+   print('Historical inputs and preserved study hashes verified')
+   PY
+   ```
+
+2. **Run the offline experiment; writes only the named output directory.**
+   `EWS_DATA_DIR` explicitly selects the existing IFS/observation inputs.
+   The missing-run flag permits the documented common-run cohort, while still
+   requiring coverage of every assessed target day. Fits can use other dates
+   later in the season, so this is retrospective cross-validation, not a model
+   trained and operated in 2024. Twelve-hour GEFS latency is a scenario, not
+   qualified publication history.
+
+   ```bash
+   EWS_DATA_DIR=/mnt/d/projects/emergency_warning_system/data ~/.venvs/ews/bin/python -m early_warning.probability_replay --output /tmp/ews_combined_replay_reproduced --gfs-dir /mnt/d/projects/emergency_warning_system/data/experiments/combined_forecasts_20261112/input/gfs --gefs-file /mnt/d/projects/emergency_warning_system/data/experiments/combined_forecasts_20261112/input/gefs/points.parquet --daily --allow-missing-gefs-runs
+   ```
+
+3. **Read results.** Open `/tmp/ews_combined_replay_reproduced/report.html`.
+   CSVs contain probability scores, alert outcomes, six-case results and each
+   held-out prediction. JSON records source coverage, folds, transforms,
+   coefficients and reliability bins. Deterministic 0/1 scoring rows are binary
+   threshold benchmarks, not claims of weather certainty. The original
+   twice-daily IFS screening baseline is exported separately because its cadence
+   and assessed windows differ from the daily comparison.
+
+For a fresh source download instead of preserved inputs, first inspect both
+plans (no network or output writes), then fetch GFS and GEFS to separate new
+directories. These commands are in execution order. The GFS route used here
+transfers roughly 443 MB of indexed rainfall fields, not full GRIB files;
+GEFS uses small weekly point subsets. Both cache bounded responses and pace
+requests. Do not point them at operational forecast directories.
+
+```bash
+~/.venvs/ews/bin/python -m early_warning.gfs_history --output /tmp/ews_fresh_gfs --hours 0 --steps 24:192:24 --transport noaa-range --dry-run
+~/.venvs/ews/bin/python -m early_warning.gefs_daily --output /tmp/ews_fresh_gefs --dry-run
+~/.venvs/ews/bin/python -m early_warning.gfs_history --output /tmp/ews_fresh_gfs --hours 0 --steps 24:192:24 --transport noaa-range --workers 3
+~/.venvs/ews/bin/python -m early_warning.gefs_daily --output /tmp/ews_fresh_gefs
+```
+
+Both downloads must return success. Verify 76 GFS `runs/*/points.parquet` files
+and GEFS `points.parquet`; their summary JSON files must report no transport
+failures. Then run step 2 with those fresh paths. Masked GEFS values remain
+missing even when all requests succeed. A different set of missing cycles is
+a different cohort and must be documented before comparing scores.
+
+The saved [24-hour latency / separate-stage-threshold report](../docs/diagnostics/ews_combined_replay_20261112/sensitivity_24h/report.html)
+adds `--cutoffs 0.1 --preparation-cutoff 0.2 --gefs-latency-hours 24` to step 2,
+with a separate output directory. It tests 10% outlook and 20% preparation;
+it changes both latency and stage policy, so it does not isolate latency effects.
+
+Verification: `~/.venvs/ews/bin/python -m pytest early_warning/tests -q`.
+`tests/test_calibration.py` covers missing/NaN/constant/extreme inputs, exact
+source intervals and member counts, purged folds, held-out-label isolation,
+ensemble-only triggers, separate stage thresholds and warning-duration unions.
+Manual review: switch training/verification references, cutoffs and cases in
+the offline report; compare table cells to the associated CSVs and inspect the
+missing-run disclosure. No operational page rebuild is required.

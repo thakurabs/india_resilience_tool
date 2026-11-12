@@ -327,3 +327,19 @@ extend IFS wind/gust coverage; build the consolidated site view and shared
 interactions; then extend historical coverage and comparative evaluation.
 The display work and available-source comparison can be designed while IMD
 access is pending, with unavailable inputs explicitly represented.
+
+### Executed daily comparison follow-up (12 November 2026, CHG-0841)
+
+The user selected a smaller daily pilot using the coarser GEFS route, with its
+limits explicit. Historical GFS now has 76 daily 00 UTC runs for the original
+three sites, 1 October–15 December 2024. The provider-published one-degree daily
+IRI/CPC GEFS feed supplies 31 members but has nine missing run dates, leaving
+67 common runs and 1,407 site/run/window targets across all four products.
+Those nine cycles were excluded from every benchmark; all assessed daily
+target ends still have coverage from other forecasts. Native-grid GEFS
+equivalence and original subset publication times are unqualified. A sampled
+coarse-vs-native comparison differs, so the coarse feed is explicitly a
+distinct product. The fitted logistic combination did not improve on raw
+ensemble fractions in this small retrospective sample. See
+[execution results, provenance and warning tradeoffs](COMBINED_REPLAY_RESULTS.md).
+No combined operational rule or dashboard redesign has been adopted.

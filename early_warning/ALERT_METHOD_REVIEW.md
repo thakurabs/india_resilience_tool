@@ -1,7 +1,11 @@
 # Combining forecast evidence into consumable alerts
 
-Research checked 12 November 2026 (CHG-0839). This is a method proposal, not an
-implemented or validated replacement for the existing IFS notice rule. The
+Research checked 12 November 2026 (CHG-0839). This records the original method
+proposal. The subsequent [executed daily pilot](COMBINED_REPLAY_RESULTS.md)
+(CHG-0841) retrieved historical GFS and coarse daily GEFS and evaluated these
+ideas; it did not justify adopting the fitted combination. The tables below
+describe access before that download, not the latest local inventory. No
+validated replacement for the existing IFS notice rule has been adopted. The
 scope is Gummidipoondi, Jajpur and Haldia. The coordinator must receive a single
 actionable outlook/preparation message; resolving model disagreement belongs
 inside the warning system, not with the industrial user.
@@ -182,8 +186,10 @@ current data cannot establish a stable site-specific statistical calibration.
    exceedance, source disagreement, missing members/models, overlapping events,
    source latency, no-event periods and update/withdrawal behaviour.
 
-No new alert method, GEFS downloader, bulk historical download, live scheduler
-or dashboard reorganisation was implemented as part of this research.
+At the CHG-0839 research stage, no new alert method, GEFS downloader, bulk
+historical download, live scheduler or dashboard reorganisation was implemented.
+CHG-0841 subsequently added an isolated downloader and retrospective experiment;
+see the execution report linked above for coverage and results.
 
 ## Presentation correction applied separately (CHG-0838)
 

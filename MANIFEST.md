@@ -62,6 +62,15 @@ The crosswalk layer is currently **read-optimized and explanatory**. It is not y
   `tests/test_current_forecast_period.py` (CHG-0838). `ALERT_METHOD_REVIEW.md`
   records 2024 GFS/GEFS archive checks and proposed combined probability-to-action
   methods; no new alert methodology is adopted (CHG-0839).
+  CHG-0841: `gfs_history.py` and `noaa_rain_field.py` retrieve bounded historical
+  rainfall; `gefs_daily.py` extracts the distinct one-degree daily IRI/CPC GEFS
+  product. `calibration.py` fits numpy ridge-logistic candidates;
+  `probability_replay.py` evaluates common windows with purged weather-period
+  folds; `study_report.py` renders a separate offline comparison. Coverage,
+  results and limits: `COMBINED_REPLAY_RESULTS.md`; frozen audit/report:
+  `docs/diagnostics/ews_combined_replay_20261112/`; regression checks:
+  `tests/test_calibration.py`. The 67-run daily pilot did not support adopting
+  the fitted combination; operational files and dashboard are unchanged.
 
 - `tools/diagnostics/plot_wbgt_city_comparison.py`: sole city-tier outdoor WBGT
   figure renderer; paired historical/future panels, fixed city positions, rounded

@@ -139,6 +139,12 @@ Current Forecast reports peak 24-hour rainfall over an explicitly bounded
 seven-day display period (CHG-0838). The [combined-alert method review](early_warning/ALERT_METHOD_REVIEW.md)
 records 2024 archive checks and proposed probability-based alerts; a combined
 alert rule has not been adopted (CHG-0839).
+The [executed combined-forecast pilot](early_warning/COMBINED_REPLAY_RESULTS.md)
+compares deterministic IFS/GFS, 51-member IFS and coarse 31-member daily GEFS
+over 67 common 2024 cycles at the original three sites (CHG-0841). The logistic
+combination did not improve on raw ensemble probabilities; its offline report
+shows probability accuracy, warning tradeoffs and six held-out cases. This is
+an isolated experiment, not a replacement operational rule.
 
 ## Proposed data-analysis assistant
 
