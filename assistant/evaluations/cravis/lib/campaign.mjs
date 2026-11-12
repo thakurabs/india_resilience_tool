@@ -224,18 +224,25 @@ export async function runPrompt({ root, campaignId, promptId, confirmer, browser
     await submit.click();
     persist(paths, state, { campaignId, promptId, state: 'click_dispatched', conversationId, promptHash: identity.sha256, promptText: identity.normalizedText, T0: t0 });
     const responsePromise = observeResponse(page, selectors, t0, { ...browserOptions.observation, baselineResponseCount, baselineCompleteCount });
+    // Marked as handled so an early exit that closes the browser cannot crash the process.
+    let responseSettled = false;
+    responsePromise.then(() => { responseSettled = true; }, () => { responseSettled = true; });
     const observed = await waitForExactLastMessage(page, selectors, identity);
     if (!observed) {
       persist(paths, state, { campaignId, promptId, state: 'uncertain', reason: 'prompt_not_observed', promptHash: identity.sha256, promptText: identity.normalizedText });
       throw new Error('Submission uncertain: exact prompt was not observed in the active conversation');
     }
     persist(paths, state, { campaignId, promptId, state: 'prompt_observed', promptHash: identity.sha256, promptText: identity.normalizedText });
-    const quotaResult = await confirmQuotaDecrement(quotaBefore, () => quotaNode.innerText(), { selector: selectors.quota });
-    if (!quotaResult.ok) {
-      persist(paths, state, { campaignId, promptId, state: 'uncertain', reason: `quota_${quotaResult.reason}`, promptHash: identity.sha256, promptText: identity.normalizedText, quotaObservations: quotaResult.observations });
-      throw new Error(`Submission uncertain: quota confirmation failed (${quotaResult.reason})`);
-    }
-    persist(paths, state, { campaignId, promptId, state: 'quota_confirmed', promptHash: identity.sha256, promptText: identity.normalizedText, quota: quotaResult.after });
+    // The live counter can stay at its old value until the answer has finished, so the check
+    // keeps polling while the answer is being written and for a short grace period after.
+    const quotaResult = await confirmQuotaDecrement(quotaBefore, () => quotaNode.innerText(), { selector: selectors.quota, keepWaiting: () => !responseSettled, ...browserOptions.quota });
+    // An unconfirmed counter no longer discards the answer: the prompt is already sent and
+    // spent, so the evidence is still captured. The ledger ends at `uncertain`, which blocks
+    // every further send in this campaign until a person has checked the allowance.
+    const quotaConfirmed = quotaResult.ok;
+    const quotaAfter = quotaResult.after ?? quotaResult.observations.filter((observation) => observation.ok).at(-1) ?? null;
+    if (quotaConfirmed) persist(paths, state, { campaignId, promptId, state: 'quota_confirmed', promptHash: identity.sha256, promptText: identity.normalizedText, quota: quotaResult.after });
+    else persist(paths, state, { campaignId, promptId, state: 'uncertain', reason: `quota_${quotaResult.reason}`, promptHash: identity.sha256, promptText: identity.normalizedText, quotaObservations: quotaResult.observations.slice(-10), quotaObservationCount: quotaResult.observations.length });
     let responseResult = await responsePromise;
     if (responseResult.outcome === 'timed_out' && browserOptions.adjudicator) {
       responseResult = applyManualTerminalOutcome(responseResult, await browserOptions.adjudicator(responseResult));
@@ -243,8 +250,10 @@ export async function runPrompt({ root, campaignId, promptId, confirmer, browser
     const uiObservation = await uiObserver.stop();
     responseResult.timing.T_visual ??= uiObservation.firstPanelVisualAt;
     responseResult.timing.T4 ??= uiObservation.firstPanelExportAt;
-    if (responseResult.timing.T1 != null) persist(paths, state, { campaignId, promptId, state: 'response_started', promptHash: identity.sha256, promptText: identity.normalizedText, T1: responseResult.timing.T1 });
-    persist(paths, state, { campaignId, promptId, state: responseResult.outcome, promptHash: identity.sha256, promptText: identity.normalizedText, timing: responseResult.timing, completionSignals: responseResult.signals });
+    if (quotaConfirmed) {
+      if (responseResult.timing.T1 != null) persist(paths, state, { campaignId, promptId, state: 'response_started', promptHash: identity.sha256, promptText: identity.normalizedText, T1: responseResult.timing.T1 });
+      persist(paths, state, { campaignId, promptId, state: responseResult.outcome, promptHash: identity.sha256, promptText: identity.normalizedText, timing: responseResult.timing, completionSignals: responseResult.signals });
+    }
     let uiEvidence;
     let capture = null;
     try {
@@ -266,9 +275,9 @@ export async function runPrompt({ root, campaignId, promptId, confirmer, browser
       networkEvidence = { path: `evidence/${promptId}-network.json`, sha256: hashFile(networkPath), recordCount: network.records.length, complete: network.complete, content: network };
     }
     if (!campaign.simulation) await saveSessionState(context, sessionStatePath(root));
-    if (!uiEvidence.guard?.unchanged) {
+    if (!uiEvidence.guard?.unchanged || !quotaConfirmed) {
       state.blocked = true;
-      state.blockReason = 'ui_capture_safety_unresolved';
+      state.blockReason = quotaConfirmed ? 'ui_capture_safety_unresolved' : `quota_${quotaResult.reason}`;
       writeJson(paths.state, state);
     }
     const video = page.video();
@@ -279,21 +288,21 @@ export async function runPrompt({ root, campaignId, promptId, confirmer, browser
       promptId, promptKind: prompt.kind, promptHash: identity.sha256, responseHash: responseResult.responseHash, responseText: responseResult.responseText, responseHtml: responseResult.responseHtml, uploadFixture, uiEvidence,
       clientSettings, conversation: { mode: conversationRecord.mode, parentId: conversationRecord.parentId, distinctAddress: conversationRecord.distinct },
       networkContent: networkEvidence ? { path: networkEvidence.path, sha256: networkEvidence.sha256, recordCount: networkEvidence.recordCount, complete: networkEvidence.complete } : null,
-      quota: { before: quotaBefore, after: quotaResult.after }, conversationId, blockedOrigins: [...new Set(session.blockedOrigins)],
+      quota: { before: quotaBefore, after: quotaAfter, confirmed: quotaConfirmed, reason: quotaResult.reason ?? null }, conversationId, blockedOrigins: [...new Set(session.blockedOrigins)],
       network: session.collectors.network, errors: session.collectors.errors, videoSegment: {
         id: session.segmentId, file: videoFile ? `videos/${videoFile}` : null,
         startedAtMonotonicMs: session.segmentStartedAt, ...offsets
       }
     };
     const evidencePath = join(paths.evidence, `${promptId}.json`); writeJson(evidencePath, evidence);
-    const results = readJson(paths.promptResults); results.push({ promptId, outcome: responseResult.outcome, responseHash: responseResult.responseHash, evidenceRef: `evidence/${promptId}.json`, expectedEvidenceIds: [`${promptId}:response`, `${promptId}:ledger`, `${promptId}:quota`] }); writeJson(paths.promptResults, results);
+    const results = readJson(paths.promptResults); results.push({ promptId, outcome: responseResult.outcome, quotaConfirmed, responseHash: responseResult.responseHash, evidenceRef: `evidence/${promptId}.json`, expectedEvidenceIds: [`${promptId}:response`, `${promptId}:ledger`, `${promptId}:quota`] }); writeJson(paths.promptResults, results);
     const timings = readJson(paths.timings); timings.push({
       promptId, ...responseResult.timing, videoSegmentId: session.segmentId,
       ...offsets
     }); writeJson(paths.timings, timings);
     const finalLedgerHash = ledgerDigest(paths.ledger);
     const manifest = readJson(paths.evidenceManifest).map((item) => item.id.endsWith(':ledger') ? { ...item, sha256: finalLedgerHash } : item);
-    manifest.push({ id: `${promptId}:response`, present: true, path: `evidence/${promptId}.json`, sha256: sha256(readFileSync(evidencePath)) }, { id: `${promptId}:ledger`, present: true, path: 'send-ledger.jsonl', sha256: finalLedgerHash }, { id: `${promptId}:quota`, present: true, path: `evidence/${promptId}.json`, sha256: sha256(canonicalJson(quotaResult.after)) }); writeJson(paths.evidenceManifest, manifest);
+    manifest.push({ id: `${promptId}:response`, present: true, path: `evidence/${promptId}.json`, sha256: sha256(readFileSync(evidencePath)) }, { id: `${promptId}:ledger`, present: true, path: 'send-ledger.jsonl', sha256: finalLedgerHash }, { id: `${promptId}:quota`, present: true, path: `evidence/${promptId}.json`, sha256: sha256(canonicalJson(quotaAfter)) }); writeJson(paths.evidenceManifest, manifest);
     if (uiEvidence.path) manifest.push({ id: `${promptId}:ui`, present: true, path: uiEvidence.path, sha256: uiEvidence.sha256, verifyFileHash: true });
     uiEvidence.files.forEach((file, index) => manifest.push({ id: `${promptId}:ui-file-${index + 1}`, present: true, ...file, verifyFileHash: true }));
     if (networkEvidence) manifest.push({ id: `${promptId}:network`, present: true, path: networkEvidence.path, sha256: networkEvidence.sha256, verifyFileHash: true });
@@ -303,14 +312,17 @@ export async function runPrompt({ root, campaignId, promptId, confirmer, browser
     mkdirSync(paths.observations, { recursive: true, mode: 0o700 });
     const sheetPath = assertContainedPath(paths.observations, join(paths.observations, `${promptId}.json`));
     atomicWrite(sheetPath, `${JSON.stringify(buildObservationSheet({ prompt, responseText: responseResult.responseText, capture, network: networkEvidence?.content ?? null, clientSettings,
-      quota: { before: quotaBefore.current, after: quotaResult.after.current, maximum: quotaResult.after.maximum }, timing: responseResult.timing,
+      quota: { before: quotaBefore.current, after: quotaAfter?.current ?? null, maximum: quotaAfter?.maximum ?? quotaBefore.maximum, confirmed: quotaConfirmed }, timing: responseResult.timing,
       conversation: { mode: conversationRecord.mode, parentId: conversationRecord.parentId, distinctAddress: conversationRecord.distinct } }), null, 2)}\n`);
-    return { campaignId, promptId, outcome: responseResult.outcome, quota: quotaResult.after, timing: responseResult.timing,
+    return { campaignId, promptId, outcome: responseResult.outcome, quota: quotaAfter, quotaConfirmed, furtherSendsBlocked: Boolean(state.blocked), timing: responseResult.timing,
       observationSheet: `observations/${promptId}.json`, networkRecords: networkEvidence?.recordCount ?? null,
       uiCapture: { path: uiEvidence.path ?? null, unchanged: uiEvidence.guard?.unchanged ?? false, warnings: uiEvidence.warnings ?? [uiEvidence.reason] } };
   } finally {
     await uiObserver?.stop().catch(() => {});
     await contentCollector?.stop().catch(() => {});
+    // Failure paths save the login too: the refresh token rotates on every load, so a run
+    // that ends without saving leaves a dead session. A closed context is a harmless no-op.
+    if (!campaign.simulation) await saveSessionState(context, sessionStatePath(root)).catch(() => false);
     await context.close().catch(() => {});
     await browser.close().catch(() => {});
   }

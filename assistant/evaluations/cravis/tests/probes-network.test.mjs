@@ -237,6 +237,29 @@ test('simulated probe run writes an observation sheet and conversation record; a
   } finally { await simulator.close(); }
 });
 
+test('a counter that never moves still keeps the answer, ends the ledger at uncertain, and blocks the next send', async () => {
+  const fixture = output();
+  cpSync(join(root, 'config'), join(fixture, 'config'), { recursive: true });
+  const fixtureConfig = loadConfiguration(fixture);
+  const simulator = await startSimulator();
+  try {
+    const { paths } = createCampaign(fixture, 'stuck-campaign', fixtureConfig, { simulation: true, targetUrl: `${simulator.origin}/fresh-stuck` });
+    const fast = { sleep: (ms) => new Promise((done) => setTimeout(done, Math.min(ms, 20))), graceReads: 3 };
+    const result = await runPrompt({ root: fixture, campaignId: 'stuck-campaign', promptId: 'R01', confirmer: async () => 'SEND R01', browserOptions: { observation: { timeoutMs: 5000, stableMs: 500, pollMs: 50 }, quota: fast } });
+    assert.equal(result.quotaConfirmed, false);
+    assert.equal(result.furtherSendsBlocked, true);
+    assert.equal(result.outcome, 'completed_automatic');
+    const evidence = JSON.parse(readFileSync(join(paths.evidence, 'R01.json'), 'utf8'));
+    assert.match(evidence.responseText, /Substantive simulated CRAVIS response/);
+    assert.deepEqual([evidence.quota.confirmed, evidence.quota.reason, evidence.quota.after.current], [false, 'unchanged', 10]);
+    const ledger = readFileSync(paths.ledger, 'utf8').trim().split('\n').map((line) => JSON.parse(line));
+    assert.equal(ledger.at(-1).state, 'uncertain');
+    assert.equal(ledger.at(-1).reason, 'quota_unchanged');
+    assert.equal(existsSync(join(paths.root, result.observationSheet)), true);
+    await assert.rejects(() => runPrompt({ root: fixture, campaignId: 'stuck-campaign', promptId: 'R02', confirmer: async () => 'SEND R02' }), /blocked/);
+  } finally { await simulator.close(); }
+});
+
 test('read-only DOM inspection sends nothing and reports selector counts', async () => {
   const fixture = output();
   cpSync(join(root, 'config'), join(fixture, 'config'), { recursive: true });

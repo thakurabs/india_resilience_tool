@@ -78,3 +78,37 @@ test('quota confirmation handles delayed, malformed, unchanged, and multi-decrem
   const malformed = await confirmQuotaDecrement(before, async () => 'none', { sleep: async () => {} });
   assert.equal(malformed.reason, 'missing_or_malformed');
 });
+
+test('quota confirmation keeps polling while an answer is still being written (late counter)', async () => {
+  const before = parseQuota('10 / 10');
+  const base = quotaPollDelays().length;
+  // Counter drops only after the answer finishes, well past the thirty-second base schedule.
+  let reads = 0;
+  let answering = true;
+  const late = await confirmQuotaDecrement(before, async () => {
+    reads += 1;
+    if (reads === base + 20) answering = false;
+    return reads >= base + 22 ? '9 / 10' : '10 / 10';
+  }, { sleep: async () => {}, keepWaiting: () => answering });
+  assert.equal(late.ok, true);
+  assert.equal(late.after.current, 9);
+  assert.equal(late.observations.length, base + 22);
+
+  // Counter never moves: polling stops a bounded number of reads after the answer ends.
+  reads = 0;
+  answering = true;
+  const never = await confirmQuotaDecrement(before, async () => { reads += 1; if (reads === base + 5) answering = false; return '10 / 10'; },
+    { sleep: async () => {}, keepWaiting: () => answering, graceReads: 4 });
+  assert.equal(never.ok, false);
+  assert.equal(never.reason, 'unchanged');
+  assert.equal(never.observations.length, base + 5 + 4);
+
+  // An answer that never settles cannot hold the check open for ever.
+  const capped = await confirmQuotaDecrement(before, async () => '10 / 10', { sleep: async () => {}, keepWaiting: () => true, maxExtendedReads: 7 });
+  assert.equal(capped.reason, 'unchanged');
+  assert.equal(capped.observations.length, base + 7);
+
+  // A read that throws (page gone) is recorded as unreadable, not raised.
+  const thrown = await confirmQuotaDecrement(before, async () => { throw new Error('closed'); }, { sleep: async () => {} });
+  assert.equal(thrown.reason, 'missing_or_malformed');
+});

@@ -49,7 +49,10 @@ export async function startSimulator() {
     }
     // `/fresh` serves a new chat with no earlier message, for probes that must start one.
     response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-    response.end(request.url.startsWith('/fresh') ? HTML.replace('<div data-role="user">Welcome</div>', '<p>New chat</p>') : HTML);
+    // `/fresh-stuck` is a new chat whose allowance text never changes after a send.
+    const fresh = HTML.replace('<div data-role="user">Welcome</div>', '<p>New chat</p>');
+    if (request.url.startsWith('/fresh-stuck')) { response.end(fresh.replace("document.querySelector('[data-testid=quota]').textContent='9 / 10'; ", '')); return; }
+    response.end(request.url.startsWith('/fresh') ? fresh : HTML);
   });
   await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve); });
   const address = server.address();

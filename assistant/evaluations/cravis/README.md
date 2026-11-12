@@ -192,6 +192,16 @@ Before any live send:
    "Processing Steps" starts closed.
 4. `recon` (add `--headless` to run without a window), which must prove zero sends.
 
+First live send (R01, 2026-11-11): the allowance text stayed at its old value for the
+whole 33 seconds polled while the answer was being written (the answer took about 51
+seconds); it showed one fewer on the next sign-in. The harness aborted on the unchanged
+count and lost the in-flight capture; the answer was recovered afterwards with
+`inspect-dom`, which is free. Since then the count check keeps polling until the answer
+has finished plus a short grace period. If the count still has not moved, the answer and
+evidence are kept, the ledger ends at `uncertain`, and further sends in that campaign
+are blocked until a person has checked the allowance. Failed runs also save the login.
+Not yet known: whether the page updates the count without a reload.
+
 Behaviour while an answer is being written can only be seen during a real send, so the
 first probe is also the first test of in-flight capture. When no busy signal is seen,
 completion is accepted once a new per-answer copy button exists and the text has
