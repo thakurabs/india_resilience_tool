@@ -52,6 +52,8 @@ export async function startSimulator() {
     // `/fresh-stuck` is a new chat whose allowance text never changes after a send.
     const fresh = HTML.replace('<div data-role="user">Welcome</div>', '<p>New chat</p>');
     if (request.url.startsWith('/fresh-stuck')) { response.end(fresh.replace("document.querySelector('[data-testid=quota]').textContent='9 / 10'; ", '')); return; }
+    // `/fresh-hidden` is a new chat that never displays the sent message (prompt-not-observed path).
+    if (request.url.startsWith('/fresh-hidden')) { response.end(fresh.replace('main.append(user);', '')); return; }
     response.end(request.url.startsWith('/fresh') ? fresh : HTML);
   });
   await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve); });

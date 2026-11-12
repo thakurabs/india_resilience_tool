@@ -1,4 +1,5 @@
-/** Pure extraction of architecture observations from captured evidence (CHG-0830). No I/O. */
+/** Pure extraction of architecture observations from captured evidence (CHG-0830, CHG-0839). No I/O. */
+import { redactText } from './redaction.mjs';
 
 const SQL_START = /^\s*(?:with|select)\b/i;
 
@@ -131,6 +132,99 @@ function streamSummary(records) {
   return { streamEventNames: top(eventNames), labelledValues: top(keyValues) };
 }
 
+const PRIVATE_STATE_KEYS = new Set(['user_profile']);
+
+function boundedJson(value, limit) {
+  const text = redactText(typeof value === 'string' ? value : JSON.stringify(value ?? null));
+  return text.length > limit ? `${text.slice(0, limit)}... [${text.length} chars]` : text;
+}
+
+function summarizeToolResult(response) {
+  const result = response?.result ?? response;
+  if (typeof result !== 'string') return { json: boundedJson(result, 1500) };
+  if (SQL_START.test(result)) return { sql: result.trim() };
+  try {
+    const parsed = JSON.parse(result);
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      return { keys: Object.keys(parsed).slice(0, 30), status: parsed.status ?? null, totalRows: parsed.total_rows ?? null, truncated: parsed.truncated ?? null,
+        columns: Array.isArray(parsed.columns) ? parsed.columns.map((column) => (typeof column === 'string' ? column : `${column.name}:${column.type}`)) : null,
+        preview: boundedJson(parsed, 1500) };
+    }
+  } catch { /* plain text result */ }
+  return { text: boundedJson(result, 1500) };
+}
+
+/**
+ * Read an agent event stream (Google ADK-style `data:` events, as CRAVIS sends them) into an
+ * ordered trace: models, authoring agents, tool calls with arguments and result summaries, SQL
+ * passed between tools, session-state keys, agent transfers and the completion record. Values of
+ * private state keys are never copied. Only what the stream states is recorded.
+ * @param {object[]} records network records with `responseBody`
+ * @returns {object}
+ */
+export function extractAgentTrace(records) {
+  const models = new Set();
+  const authors = new Map();
+  const calls = new Map();
+  const stateKeys = new Map();
+  const transfers = [];
+  const sql = [];
+  let completion = null;
+  let events = 0;
+  let unparsed = 0;
+  const addSql = (value) => {
+    if (typeof value !== 'string' || !SQL_START.test(value)) return;
+    const text = value.trim();
+    if (!sql.some((item) => item.replace(/\s+/g, ' ') === text.replace(/\s+/g, ' '))) sql.push(text);
+  };
+  for (const record of records ?? []) {
+    const body = String(record.responseBody ?? '');
+    if (!/^data:/m.test(body)) continue;
+    for (const line of body.split('\n')) {
+      if (!line.startsWith('data:')) continue;
+      let event;
+      try { event = JSON.parse(line.slice(5)); } catch { unparsed += 1; continue; }
+      if (!event || typeof event !== 'object') continue;
+      events += 1;
+      for (const key of ['model_version', 'model']) if (typeof event[key] === 'string' && event[key].length <= 80) models.add(event[key]);
+      if (typeof event.author === 'string') {
+        const entry = authors.get(event.author) ?? { author: event.author, partialEvents: 0, finalEvents: 0 };
+        if (event.partial) entry.partialEvents += 1; else entry.finalEvents += 1;
+        authors.set(event.author, entry);
+      }
+      const parts = Array.isArray(event.content?.parts) ? event.content.parts : [];
+      for (const part of parts) {
+        const call = part?.function_call;
+        if (call?.name) {
+          const id = call.id ?? `${call.name}-${calls.size + 1}`;
+          if (!calls.has(id)) calls.set(id, { order: calls.size + 1, id, name: call.name, author: event.author ?? null, args: boundedJson(call.args, 4000), response: null });
+          for (const value of Object.values(call.args ?? {})) addSql(value);
+        }
+        const response = part?.function_response;
+        if (response?.name) {
+          const id = response.id ?? [...calls.values()].reverse().find((item) => item.name === response.name && !item.response)?.id;
+          const entry = calls.get(id) ?? { order: calls.size + 1, id: id ?? null, name: response.name, author: event.author ?? null, args: null, response: null };
+          entry.response = summarizeToolResult(response.response);
+          if (entry.response.sql) addSql(entry.response.sql);
+          calls.set(entry.id ?? `${response.name}-${calls.size + 1}`, entry);
+        }
+      }
+      const actions = event.actions ?? {};
+      if (typeof actions.transfer_to_agent === 'string') transfers.push({ to: actions.transfer_to_agent, from: event.author ?? null });
+      for (const [key, value] of Object.entries(actions.state_delta ?? {})) {
+        const chars = JSON.stringify(value ?? null).length;
+        const previous = stateKeys.get(key);
+        if (!previous || chars > previous.chars) stateKeys.set(key, { key, chars, preview: PRIVATE_STATE_KEYS.has(key) ? '[private; not copied]' : boundedJson(value, 300) });
+      }
+      if (event.type === 'pipeline_completion' || event.pipeline_complete === true) {
+        completion = { processingTime: event.processing_time ?? null, stopped: event.stopped ?? null, error: event.error ? boundedJson(event.error, 300) : null };
+      }
+    }
+  }
+  return { events, unparsedEvents: unparsed, models: [...models].sort(), authors: [...authors.values()], toolCalls: [...calls.values()].sort((a, b) => a.order - b.order),
+    toolSequence: [...calls.values()].sort((a, b) => a.order - b.order).map((item) => item.name), streamSql: sql, stateDeltaKeys: [...stateKeys.values()], transfers, completion };
+}
+
 /**
  * Build the per-probe observation sheet: machine-read fields plus blanks for the reviewer.
  * Inferences about internals belong in the human section, never in `observed`.
@@ -141,15 +235,19 @@ export function buildObservationSheet({ prompt, responseText = '', capture = nul
   const snapshots = capture?.snapshots ?? [];
   const texts = [responseText, ...snapshots.map((snapshot) => snapshot.text ?? '')];
   const fullText = texts.join('\n');
-  const sqlStatements = extractSqlStatements(snapshots.map((snapshot) => snapshot.html ?? '')).map((sql) => ({ sql, ...describeSql(sql) }));
+  const records = network?.records ?? [];
+  const agentTrace = extractAgentTrace(records);
+  const shown = extractSqlStatements(snapshots.map((snapshot) => snapshot.html ?? '')).map((sql) => ({ sql, source: 'page' }));
+  const squash = (text) => text.replace(/\s+/g, ' ').trim();
+  for (const sql of agentTrace.streamSql) if (!shown.some((item) => squash(item.sql) === squash(sql))) shown.push({ sql, source: 'stream' });
+  const sqlStatements = shown.map(({ sql, source }) => ({ sql, source, ...describeSql(sql) }));
   const plans = extractPlan(texts.reduce((longest, text) => (text.length > longest.length ? text : longest), ''));
   const stepLists = extractProcessingSteps(fullText);
   const timelineSteps = capture?.observation?.stepEvents ?? [];
-  const records = network?.records ?? [];
   const endpoints = [...new Set(records.map((record) => `${record.method} ${record.origin}${record.pathname}`))].sort();
   const html = snapshots.map((snapshot) => snapshot.html ?? '').join('\n');
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     promptId: prompt.id, promptText: prompt.text, source: prompt.source ?? null, lookingFor: prompt.observe ?? null,
     conversation,
     observed: {
@@ -166,6 +264,7 @@ export function buildObservationSheet({ prompt, responseText = '', capture = nul
         nonSqlCodeBlock: [...html.matchAll(/<pre\b[^>]*>([\s\S]*?)<\/pre>/gi)].some((match) => !SQL_START.test(stripTags(match[1]))),
         download: (capture?.downloads ?? []).some((item) => item.status === 'saved')
       },
+      agentTrace,
       network: { recordCount: records.length, endpoints, webSocketUrls: network?.webSockets ?? [], ...streamSummary(records) },
       captureWarnings: capture?.warnings ?? []
     },

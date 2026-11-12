@@ -167,7 +167,7 @@ node assistant/evaluations/cravis/cli.mjs campaign --campaign <id> --prompt R01
   CRAVIS replaces its refresh token on use. A login that is loaded and not saved
   stops working.
 
-### Live selectors: checked read-only, not yet by a real send
+### Live selectors: checked read-only and by real sends
 
 `config/targets.json` now has two selector sets. `selectors` drives the loopback
 simulator and its tests. `liveSelectors` drives the real page. The real page has no
@@ -206,6 +206,43 @@ Behaviour while an answer is being written can only be seen during a real send, 
 first probe is also the first test of in-flight capture. When no busy signal is seen,
 completion is accepted once a new per-answer copy button exists and the text has
 stopped changing.
+
+### What blocks further sends (CHG-0834..0839, 2026-11-12)
+
+R03 was sent and counted, but the campaign then blocked: the SQL control reads "See SQL
+script", which was not on the click allowlist, and any capture failure blocked sends even
+though nothing had been clicked. A dry run of `capture-ui` against three existing
+conversations reproduced it 3/3. The rules are now:
+
+- **Only a page change blocks.** A refused control is skipped with a warning (`not
+  clicked`), and a click timeout or re-rendered node ends the capture early as `partial`.
+  Neither blocks, provided a final check shows the allowance, conversation and last user
+  message unchanged. A change in any of those still blocks.
+- **Evidence is always saved once the click is dispatched.** If the page does not show the
+  prompt, the outgoing chat request body is accepted as proof (`observedBy:
+  network_request`); if neither shows it, the ledger ends at `uncertain`
+  (`prompt_not_observed`), the evidence is still saved and later sends block. A timed-out
+  answer with no terminal attached (piped confirmation) is recorded as `timed_out` instead
+  of waiting for input. Live campaigns wait up to 600 s for an answer.
+- **`resolve-block --campaign <id>`** lifts a block after a read-only check (writes to CRAVIS
+  aborted) that the blocked prompt is the last message in its conversation and the
+  allowance is exactly one below the value recorded when it was armed. The result is
+  appended to `block-resolutions.jsonl`; the send ledger is never edited.
+- **`--import-parent <campaign>`** lets a follow-up probe run in a new campaign (needed when
+  a configuration change invalidates the old one). The source ledger must prove the parent
+  was sent, counted and answered; the follow-up still checks that the parent is the last
+  message shown.
+- **Allowance selector** is scoped to the header row beside "Add dataset", so an answer line
+  such as "3/5" cannot be read as a second counter.
+- **Agent stream.** CRAVIS streams Google ADK-style events. The observation sheet
+  (schema 2) now has `agentTrace`: models, authoring agents, ordered tool calls with
+  arguments and result summaries, SQL passed between tools, session-state keys with sizes
+  (the `user_profile` value is never copied), agent transfers, and the completion record.
+  SQL is merged from the page and the stream (`source`). `reobserve --campaign <id>
+  --prompt <id>` rebuilds a sheet from saved evidence after a parser change and sends nothing.
+
+Before a session: `recon --headless`, then for a follow-up in a new campaign
+`campaign --campaign <new> --prompt R04 --import-parent <old>`.
 
 ## Submission safety
 

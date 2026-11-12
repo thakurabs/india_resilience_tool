@@ -31,6 +31,8 @@ async function terminalConfirmer(promptId, text) {
 }
 
 async function terminalAdjudicator() {
+  // With a piped confirmation nobody can answer; the run keeps `timed_out` and saves its evidence.
+  if (!input.isTTY) { output.write('\nAutomatic completion was not proven and no terminal is attached; recording TIMED OUT.\n'); return 'timed_out'; }
   const readline = createInterface({ input, output });
   try {
     const value = await readline.question('Automatic completion was not proven. Type one of COMPLETED MANUAL, PARTIAL MANUAL, TIMED OUT, or UNCERTAIN: ');
@@ -42,7 +44,7 @@ export async function main(argv = process.argv.slice(2)) {
   const { command, options } = parseArgs(argv);
   const root = evaluatorRoot();
   if (!command || command === 'help' || options.help) {
-    output.write('Usage: node assistant/evaluations/cravis/cli.mjs <simulate|capture-session|inspect-dom|recon|capture-ui|campaign|review|report> [--campaign <id>] [--prompt <P01..P08|R01..R10>]\n');
+    output.write('Usage: node assistant/evaluations/cravis/cli.mjs <simulate|capture-session|inspect-dom|recon|capture-ui|campaign|resolve-block|reobserve|review|report> [--campaign <id>] [--prompt <P01..P08|R01..R10>] [--import-parent <campaign>]\n');
     return 0;
   }
   const { loadConfiguration } = await import('./lib/config.mjs');
@@ -98,7 +100,24 @@ export async function main(argv = process.argv.slice(2)) {
     const predeclaredNaDimensions = options['na-dimensions'] ? String(options['na-dimensions']).split(',').map((value) => value.trim()).filter(Boolean) : [];
     if (!existsSync(campaignPaths(root, id).campaign)) createCampaign(root, id, config, { targetUrl: options.target ?? null, predeclaredNaDimensions });
     const promptId = options.prompt ?? 'P01';
-    const result = await runPrompt({ root, campaignId: id, promptId, confirmer: terminalConfirmer, browserOptions: { headless: false, adjudicator: terminalAdjudicator } });
+    const result = await runPrompt({ root, campaignId: id, promptId, confirmer: terminalConfirmer, importParent: typeof options['import-parent'] === 'string' ? options['import-parent'] : null,
+      browserOptions: { headless: false, adjudicator: terminalAdjudicator, observation: { timeoutMs: 600000 } } });
+    output.write(`${JSON.stringify(result, null, 2)}\n`);
+    return 0;
+  }
+
+  if (command === 'resolve-block') {
+    if (!options.campaign) throw new Error('resolve-block requires --campaign <id>');
+    const { resolveCampaignBlock } = await import('./lib/campaign.mjs');
+    const result = await resolveCampaignBlock({ root, campaignId: options.campaign, headless: options.headed !== true });
+    output.write(`${JSON.stringify(result, null, 2)}\n`);
+    return result.resolved ? 0 : 1;
+  }
+
+  if (command === 'reobserve') {
+    if (!options.campaign || !options.prompt) throw new Error('reobserve requires --campaign <id> --prompt <id>');
+    const { reobservePrompt } = await import('./lib/campaign.mjs');
+    const result = reobservePrompt({ root, campaignId: options.campaign, promptId: options.prompt });
     output.write(`${JSON.stringify(result, null, 2)}\n`);
     return 0;
   }

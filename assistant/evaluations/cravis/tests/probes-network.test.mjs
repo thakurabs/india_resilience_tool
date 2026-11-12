@@ -21,8 +21,8 @@ const output = () => mkdtempSync(join(tmpdir(), 'cravis-probe-'));
 // sidebar inside <main>, a plain-text "Processing Steps" heading, a copy button per finished
 // answer, and a results panel anchored by its "Switch Message" button. All content is synthetic.
 const answerBlock = (body, done = true) => `<div class="mui-0"><div class="mui-ns9irh"><div><div><p>Processing Steps </p></div><div class="steps"><div><p>Finding data sources</p></div><div><p>Querying the database</p></div></div></div><div class="mui-1rxp91b">${body}</div>${done ? '<div><button type="button" aria-label="Copy Message"></button></div>' : ''}</div></div>`;
-const livePage = ({ conversation = true, quota = '9/10 prompts left' } = {}) => `<main>
- <div class="drawer"><button type="button" aria-label="History">History</button><ul><div role="button"><p aria-label="Synthetic earlier question">Synthetic earlier question</p></div></ul><p>${quota}</p><p>Limit resets on 29 Nov</p></div>
+const livePage = ({ conversation = true, quota = '9/10' } = {}) => `<main>
+ <div class="drawer"><button type="button" aria-label="History">History</button><ul><div role="button"><p aria-label="Synthetic earlier question">Synthetic earlier question</p></div></ul><div><p>${quota}</p></div><div><button type="button" aria-label="Add dataset"></button></div><p>Limit resets on 29 Nov</p></div>
  <div class="chat"><div class="mui-wac1tu">${conversation ? `<div class="mui-1xp68mo"><p>Synthetic earlier question</p></div>${answerBlock('<p>Data action plan</p><p>I will use the synthetic index.</p><p>Assumption: higher means more risk.</p><p>Proceeding now.</p><p>Done. District 1 leads.</p>')}` : ''}</div>
   <form><textarea aria-label="Ask"></textarea><textarea aria-hidden="true" readonly style="visibility:hidden;position:absolute"></textarea><button type="button" aria-label="Send message"></button></form></div>
  <div class="results"><div class="panel"><div class="content"><div id="data-table-result-container"><table><thead><tr><th>District</th><th>Value</th></tr></thead><tbody><tr><td>District 1</td><td>0.9</td></tr></tbody></table></div>

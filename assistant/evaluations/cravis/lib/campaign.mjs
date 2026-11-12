@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { atomicWrite, canonicalJson, hashFile, hashJson, sha256 } from './canonical.mjs';
@@ -27,7 +27,7 @@ export function campaignPaths(root, campaignId) {
     timings: join(campaignRoot, 'timings.json'), evidenceManifest: join(campaignRoot, 'evidence-manifest.json'),
     classifications: join(campaignRoot, 'classifications.json'), reviewInput: join(campaignRoot, 'human-review.json'),
     reviewLock: join(campaignRoot, 'review-lock.json'), evidence: join(campaignRoot, 'evidence'), videos: join(campaignRoot, 'videos'),
-    observations: join(campaignRoot, 'observations')
+    observations: join(campaignRoot, 'observations'), resolutions: join(campaignRoot, 'block-resolutions.jsonl')
   };
 }
 
@@ -112,6 +112,30 @@ async function waitForExactLastMessage(page, selectors, identity, timeoutMs = 10
 }
 
 /**
+ * Watch outgoing chat requests for the exact prompt text. The request body is independent proof
+ * of what was sent, used only when the page does not show the message (CHG-0836).
+ * @param {import('playwright').Page} page
+ * @param {string[]} origins
+ * @param {{sha256: string}} identity
+ * @returns {{readonly seen: object|null, stop: () => void}}
+ */
+function watchPromptRequest(page, origins, identity) {
+  const allowed = new Set(origins.map((origin) => new URL(origin).origin));
+  let seen = null;
+  const listener = (request) => {
+    if (seen || request.method() !== 'POST') return;
+    let url; try { url = new URL(request.url()); } catch { return; }
+    if (!allowed.has(url.origin)) return;
+    let body; try { body = JSON.parse(request.postData() ?? ''); } catch { return; }
+    const candidate = typeof body?.data === 'string' ? body.data : typeof body?.message === 'string' ? body.message : null;
+    if (candidate == null || promptIdentity(candidate).sha256 !== identity.sha256) return;
+    seen = { method: 'network_request', pathname: url.pathname.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi, ':id') };
+  };
+  page.on('request', listener);
+  return { get seen() { return seen; }, stop() { page.off('request', listener); } };
+}
+
+/**
  * Decide which page a prompt is sent from. Scored prompts keep the original single-conversation
  * rule. A fresh probe starts a new chat; a follow-up probe reopens its parent's saved conversation.
  * @param {{targetUrl: string}} campaign
@@ -128,6 +152,43 @@ export function resolveConversationTarget(campaign, state, prompt) {
   return { mode: 'follow', url: parent.url, parentId: prompt.follows };
 }
 
+/**
+ * Carry a parent probe's conversation from an earlier campaign into this one, so a follow-up can
+ * reopen it after a configuration change forced a new campaign (CHG-0837). The source ledger must
+ * prove the parent was sent, counted and answered; the follow-up's own pre-send check still
+ * requires the parent to be the last message shown.
+ * @param {string} root
+ * @param {string} sourceCampaignId
+ * @param {string} parentId
+ * @param {object} config
+ * @returns {{url: string, distinct: true, mode: string, parentId: string|null, importedFrom: object}}
+ */
+export function importParentConversation(root, sourceCampaignId, parentId, config) {
+  const source = campaignPaths(root, sourceCampaignId);
+  if (!existsSync(source.state) || !existsSync(source.ledger)) throw new Error(`Source campaign ${sourceCampaignId} has no state or ledger`);
+  const sourceState = readJson(source.state);
+  const recovery = recoverLedger(source.ledger, { quarantine: false });
+  if (recovery.truncatedTail) throw new Error('Source campaign ledger has a truncated tail');
+  if (sourceState.ledgerHash !== ledgerDigest(source.ledger)) throw new Error('Source campaign ledger does not match its state');
+  if (sourceState.blocked && sourceState.blockReason !== 'ui_capture_safety_unresolved') throw new Error(`Source campaign is blocked (${sourceState.blockReason}); resolve that before importing from it`);
+  const parent = findPrompt(config, parentId);
+  if (!parent) throw new Error(`Unknown parent probe: ${parentId}`);
+  const expected = promptIdentity(parent.text);
+  const records = recovery.records.filter((record) => record.promptId === parentId);
+  const proven = records.some((record) => record.state === 'prompt_observed' && record.promptHash === expected.sha256)
+    && records.some((record) => record.state === 'quota_confirmed')
+    && records.some((record) => ['completed_automatic', 'completed_manual', 'partial_manual'].includes(record.state));
+  if (!proven) throw new Error(`${sourceCampaignId} does not prove that ${parentId} was sent, counted and answered`);
+  const conversation = sourceState.conversations?.[parentId];
+  if (!conversation?.url || !conversation.distinct) throw new Error(`${sourceCampaignId} has no distinct conversation address for ${parentId}`);
+  return { ...conversation, importedFrom: { campaignId: sourceCampaignId, ledgerHash: sourceState.ledgerHash, importedAt: new Date().toISOString() } };
+}
+
+function readResolutions(paths) {
+  if (!existsSync(paths.resolutions)) return [];
+  return readFileSync(paths.resolutions, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line));
+}
+
 function sessionStatePath(root) {
   return assertContainedPath(resolve(root, '.auth'), resolve(root, '.auth/cravis-state.json'));
 }
@@ -139,14 +200,21 @@ function networkOptions(config) {
     maxTotalBytes: content.maxTotalBytes, excludedPathPrefixes: config.targets.authExcludedPathPrefixes };
 }
 
-export async function runPrompt({ root, campaignId, promptId, confirmer, browserOptions = {} }) {
+export async function runPrompt({ root, campaignId, promptId, confirmer, importParent = null, browserOptions = {} }) {
   const config = loadConfiguration(root);
   const validated = validateCampaign(root, campaignId, config);
   const { campaign, paths, state, recovery } = validated;
-  if (recovery.blocked || state.blocked) throw new Error('Further sends are blocked because prior submission safety is unresolved');
+  // A ledger-level block (last prompt unproven) is lifted only by a verified resolution recorded
+  // against the current ledger (CHG-0838).
+  const ledgerBlockResolved = readResolutions(paths).some((item) => item.promptId === recovery.records.at(-1)?.promptId && item.ledgerHash === state.ledgerHash);
+  if ((recovery.blocked && !ledgerBlockResolved) || state.blocked) throw new Error(`Further sends are blocked because prior submission safety is unresolved${state.blockReason ? ` (${state.blockReason}); run resolve-block` : ''}`);
   if (!campaign.simulation) requireOperatorAcknowledgement(root);
   const prompt = findPrompt(config, promptId);
   if (!prompt) throw new Error(`Unknown prompt or probe: ${promptId}`);
+  if (importParent && prompt.kind === 'probe' && prompt.conversation === 'follow' && !state.conversations?.[prompt.follows]) {
+    state.conversations = { ...(state.conversations ?? {}), [prompt.follows]: importParentConversation(root, importParent, prompt.follows, config) };
+    writeJson(paths.state, state);
+  }
   const conversationTarget = resolveConversationTarget(campaign, state, prompt);
   const liveSelectors = selectorsFor(config, campaign.simulation);
   if (readJson(paths.promptResults).some((result) => result.promptId === promptId)) throw new Error(`${promptId} already has a result; automatic retry is forbidden`);
@@ -219,6 +287,7 @@ export async function runPrompt({ root, campaignId, promptId, confirmer, browser
     if (content) contentCollector = attachContentCollector(page, content);
     const baselinePanels = await readPanelBaseline(page, selectors);
     uiObserver = startUiObservation(page, selectors, { baselineResponseCount, baselinePanels });
+    const requestProof = watchPromptRequest(page, config.targets.networkContent?.origins ?? [], identity);
     persist(paths, state, { campaignId, promptId, state: 'click_attempt_persisted', conversationId, promptHash: identity.sha256, promptText: identity.normalizedText });
     const t0 = performance.now();
     await submit.click();
@@ -227,27 +296,34 @@ export async function runPrompt({ root, campaignId, promptId, confirmer, browser
     // Marked as handled so an early exit that closes the browser cannot crash the process.
     let responseSettled = false;
     responsePromise.then(() => { responseSettled = true; }, () => { responseSettled = true; });
+    // From here on the prompt may have been spent, so nothing below throws before the evidence
+    // is saved: an unproven step ends the ledger at `uncertain` and blocks later sends instead.
     const observed = await waitForExactLastMessage(page, selectors, identity);
-    if (!observed) {
-      persist(paths, state, { campaignId, promptId, state: 'uncertain', reason: 'prompt_not_observed', promptHash: identity.sha256, promptText: identity.normalizedText });
-      throw new Error('Submission uncertain: exact prompt was not observed in the active conversation');
-    }
-    persist(paths, state, { campaignId, promptId, state: 'prompt_observed', promptHash: identity.sha256, promptText: identity.normalizedText });
+    const observedBy = observed ? 'page' : requestProof.seen ? requestProof.seen.method : null;
+    requestProof.stop();
+    if (observedBy) persist(paths, state, { campaignId, promptId, state: 'prompt_observed', promptHash: identity.sha256, promptText: identity.normalizedText, observedBy });
+    else persist(paths, state, { campaignId, promptId, state: 'uncertain', reason: 'prompt_not_observed', promptHash: identity.sha256, promptText: identity.normalizedText });
     // The live counter can stay at its old value until the answer has finished, so the check
     // keeps polling while the answer is being written and for a short grace period after.
     const quotaResult = await confirmQuotaDecrement(quotaBefore, () => quotaNode.innerText(), { selector: selectors.quota, keepWaiting: () => !responseSettled, ...browserOptions.quota });
     // An unconfirmed counter no longer discards the answer: the prompt is already sent and
     // spent, so the evidence is still captured. The ledger ends at `uncertain`, which blocks
     // every further send in this campaign until a person has checked the allowance.
-    const quotaConfirmed = quotaResult.ok;
+    const quotaConfirmed = Boolean(observedBy) && quotaResult.ok;
     const quotaAfter = quotaResult.after ?? quotaResult.observations.filter((observation) => observation.ok).at(-1) ?? null;
     if (quotaConfirmed) persist(paths, state, { campaignId, promptId, state: 'quota_confirmed', promptHash: identity.sha256, promptText: identity.normalizedText, quota: quotaResult.after });
-    else persist(paths, state, { campaignId, promptId, state: 'uncertain', reason: `quota_${quotaResult.reason}`, promptHash: identity.sha256, promptText: identity.normalizedText, quotaObservations: quotaResult.observations.slice(-10), quotaObservationCount: quotaResult.observations.length });
-    let responseResult = await responsePromise;
-    if (responseResult.outcome === 'timed_out' && browserOptions.adjudicator) {
-      responseResult = applyManualTerminalOutcome(responseResult, await browserOptions.adjudicator(responseResult));
+    else if (observedBy) persist(paths, state, { campaignId, promptId, state: 'uncertain', reason: `quota_${quotaResult.reason}`, promptHash: identity.sha256, promptText: identity.normalizedText, quotaObservations: quotaResult.observations.slice(-10), quotaObservationCount: quotaResult.observations.length });
+    let responseResult;
+    try { responseResult = await responsePromise; } catch (error) {
+      responseResult = { outcome: 'timed_out', timing: { T0: t0, T1: null, T2: null, T3: null, T4: null }, signals: { busySeen: false, idleObserved: false, stableMs: 0, error: redactText(String(error.message)).slice(0, 200) }, responseText: '', responseHtml: '', responseHash: null };
     }
-    const uiObservation = await uiObserver.stop();
+    if (responseResult.outcome === 'timed_out' && browserOptions.adjudicator) {
+      // No one may be at the terminal (piped confirmation); an unanswerable question keeps `timed_out`.
+      let decision = null;
+      try { decision = await browserOptions.adjudicator(responseResult); } catch { decision = null; }
+      if (decision && decision !== 'timed_out') responseResult = applyManualTerminalOutcome(responseResult, decision);
+    }
+    const uiObservation = await uiObserver.stop().catch((error) => ({ events: [], stepEvents: [], complete: false, error: redactText(String(error.message)).slice(0, 200) }));
     responseResult.timing.T_visual ??= uiObservation.firstPanelVisualAt;
     responseResult.timing.T4 ??= uiObservation.firstPanelExportAt;
     if (quotaConfirmed) {
@@ -277,7 +353,7 @@ export async function runPrompt({ root, campaignId, promptId, confirmer, browser
     if (!campaign.simulation) await saveSessionState(context, sessionStatePath(root));
     if (!uiEvidence.guard?.unchanged || !quotaConfirmed) {
       state.blocked = true;
-      state.blockReason = quotaConfirmed ? 'ui_capture_safety_unresolved' : `quota_${quotaResult.reason}`;
+      state.blockReason = !observedBy ? 'prompt_not_observed' : quotaConfirmed ? 'ui_capture_safety_unresolved' : `quota_${quotaResult.reason}`;
       writeJson(paths.state, state);
     }
     const video = page.video();
@@ -326,6 +402,93 @@ export async function runPrompt({ root, campaignId, promptId, confirmer, browser
     await context.close().catch(() => {});
     await browser.close().catch(() => {});
   }
+}
+
+/**
+ * Lift a campaign block after checking, read-only, that the blocked prompt was spent exactly once:
+ * its conversation shows the prompt as the last message and the allowance is exactly one below the
+ * value recorded when it was armed (CHG-0838). Writes are aborted while the page is open. The check
+ * and its result are appended to `block-resolutions.jsonl`; the send ledger is never edited.
+ * @param {{root: string, campaignId: string, headless?: boolean, settleMs?: number}} options
+ * @returns {Promise<object>}
+ */
+export async function resolveCampaignBlock({ root, campaignId, headless = true, settleMs = 8000 }) {
+  const config = loadConfiguration(root);
+  const { campaign, paths, state, recovery } = validateCampaign(root, campaignId, config);
+  if (campaign.simulation) throw new Error('resolve-block is for live campaigns');
+  requireOperatorAcknowledgement(root);
+  const promptId = recovery.records.at(-1)?.promptId ?? state.activePromptId;
+  if (!state.blocked && !recovery.blocked) throw new Error(`${campaignId} is not blocked`);
+  const armed = [...recovery.records].reverse().find((record) => record.promptId === promptId && record.state === 'armed_persisted');
+  if (!armed?.quotaBefore?.ok) throw new Error(`No armed record with a readable allowance for ${promptId}`);
+  const conversationUrl = state.conversations?.[promptId]?.url;
+  if (!conversationUrl) throw new Error(`No saved conversation address for ${promptId}; check it by hand`);
+  const approvedOrigins = [...new Set([...config.targets.approvedOrigins, ...readOriginApprovals(resolve(root, '.auth/origin-approvals.json'))])];
+  const storageState = assertNonSymlinkFile(resolve(root, '.auth'), resolve(root, '.auth/cravis-state.json'));
+  const selectors = selectorsFor(config, false);
+  const session = await launchCampaignBrowser({ targetUrl: 'about:blank', approvedOrigins, storageState, videoDir: join(paths.root, 'videos'), selectors,
+    headless, excludedPathPrefixes: config.targets.authExcludedPathPrefixes, skipNavigation: true, validateUrl: conversationUrl });
+  const { page, context, browser } = session;
+  const blockedWrites = [];
+  const contentOrigins = new Set((config.targets.networkContent?.origins ?? []).map((origin) => new URL(origin).origin));
+  await page.route('**/*', (route) => {
+    const request = route.request();
+    let url; try { url = new URL(request.url()); } catch { return route.abort('blockedbyclient'); }
+    const write = !['GET', 'HEAD', 'OPTIONS'].includes(request.method());
+    const refresh = config.targets.authExcludedPathPrefixes.some((prefix) => url.pathname.startsWith(prefix));
+    if (write && (contentOrigins.has(url.origin) || url.origin === new URL(conversationUrl).origin) && !refresh) { blockedWrites.push(request.method()); return route.abort('blockedbyclient'); }
+    return route.fallback();
+  });
+  try {
+    await page.goto(conversationUrl, { waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(settleMs);
+    await saveSessionState(context, sessionStatePath(root));
+    const last = await lastUserIdentity(page, selectors);
+    const quota = parseQuota(await (await uniqueVisible(page, selectors.quota, { label: 'quota text' })).innerText());
+    const expectedQuota = armed.quotaBefore.current - 1;
+    const checks = {
+      lastMessageIsBlockedPrompt: last?.sha256 === armed.promptHash,
+      allowanceExactlyOneLower: quota.ok && quota.current === expectedQuota && quota.maximum === armed.quotaBefore.maximum
+    };
+    const result = { promptId, blockReason: state.blockReason ?? (recovery.blocked ? 'ledger_unproven' : null), checks, quotaObserved: quota.ok ? { current: quota.current, maximum: quota.maximum } : null,
+      expectedQuota, blockedWrites: blockedWrites.length, ledgerHash: state.ledgerHash, verifiedAt: new Date().toISOString() };
+    if (!checks.lastMessageIsBlockedPrompt || !checks.allowanceExactlyOneLower) return { resolved: false, ...result };
+    appendFileSync(paths.resolutions, `${canonicalJson(result)}\n`, { mode: 0o600 });
+    state.resolvedBlocks = [...(state.resolvedBlocks ?? []), { promptId, blockReason: result.blockReason, verifiedAt: result.verifiedAt }];
+    state.blocked = false; delete state.blockReason;
+    writeJson(paths.state, state);
+    return { resolved: true, ...result };
+  } finally { await context.close().catch(() => {}); await browser.close().catch(() => {}); }
+}
+
+/**
+ * Rebuild one observation sheet from saved evidence, for example after the parser improves
+ * (CHG-0839). Reads only local files, verifies the network evidence hash, and sends nothing.
+ * @param {{root: string, campaignId: string, promptId: string}} options
+ * @returns {{path: string, sqlStatements: number, toolSequence: string[]}}
+ */
+export function reobservePrompt({ root, campaignId, promptId }) {
+  const config = loadConfiguration(root);
+  const paths = campaignPaths(root, campaignId);
+  const prompt = findPrompt(config, promptId);
+  if (!prompt) throw new Error(`Unknown prompt or probe: ${promptId}`);
+  if (!/^[A-Za-z0-9_-]+$/.test(promptId)) throw new Error('Unsafe prompt identifier');
+  const evidence = readJson(assertContainedPath(paths.evidence, join(paths.evidence, `${promptId}.json`)));
+  const capture = evidence.uiEvidence?.path ? readJson(assertContainedPath(paths.root, join(paths.root, evidence.uiEvidence.path))) : null;
+  let network = null;
+  if (evidence.networkContent?.path) {
+    const networkPath = assertContainedPath(paths.root, join(paths.root, evidence.networkContent.path));
+    if (hashFile(networkPath) !== evidence.networkContent.sha256) throw new Error(`${promptId} network evidence does not match its recorded hash`);
+    network = readJson(networkPath);
+  }
+  const timing = readJsonOr(paths.timings, []).find((item) => item.promptId === promptId) ?? null;
+  const sheet = buildObservationSheet({ prompt, responseText: evidence.responseText ?? '', capture, network, clientSettings: evidence.clientSettings ?? {},
+    quota: { before: evidence.quota?.before?.current ?? null, after: evidence.quota?.after?.current ?? null, maximum: evidence.quota?.after?.maximum ?? evidence.quota?.before?.maximum ?? null, confirmed: evidence.quota?.confirmed ?? null },
+    timing, conversation: evidence.conversation ?? null });
+  mkdirSync(paths.observations, { recursive: true, mode: 0o700 });
+  const sheetPath = assertContainedPath(paths.observations, join(paths.observations, `${promptId}.json`));
+  atomicWrite(sheetPath, `${JSON.stringify(sheet, null, 2)}\n`);
+  return { path: sheetPath, sqlStatements: sheet.observed.sqlStatements.length, toolSequence: sheet.observed.agentTrace.toolSequence };
 }
 
 export async function runZeroSendRecon({ root, targetUrl = null, simulation = false, simulatorOrigin = null, headless = false }) {

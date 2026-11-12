@@ -52,19 +52,19 @@
       "eventsource",
       "websocket"
     ],
-    "maxBodyBytes": 2097152,
+    "maxBodyBytes": 8388608,
     "maxRecords": 400,
-    "maxTotalBytes": 33554432
+    "maxTotalBytes": 67108864
   },
   "clientSettingKeys": [
     "selected_model",
     "thinking_mode"
   ],
-  "liveSelectorStatus": "Checked read-only against the signed-in page on 2026-11-11 (inspect-dom and a zero-send recon). Not yet exercised by a real send: the busy signal, Data-tab controls and the download button remain unverified. Re-run inspect-dom and recon before each session.",
+  "liveSelectorStatus": "Checked read-only against the signed-in page on 2026-11-11 (inspect-dom and a zero-send recon). Exercised by real sends R02 and R03 on 2026-11-12; the SQL disclosure reads 'See SQL script' (added 2026-11-12 after R03). The download button remains unverified. Re-run recon before each session.",
   "liveSelectors": {
     "promptInput": "form textarea, form [contenteditable='true'], form [role='textbox']",
     "submit": "form button[aria-label='Send message']",
-    "quota": "p:text-matches('^\\\\s*\\\\d+\\\\s*/\\\\s*\\\\d+')",
+    "quota": "div:has(> div > button[aria-label='Add dataset']) > div > p:text-matches('^\\\\s*\\\\d+\\\\s*/\\\\s*\\\\d+\\\\s*$')",
     "activeConversation": "main",
     "lastUserMessage": "div.mui-1xp68mo > p",
     "response": "div.mui-ns9irh",
@@ -81,6 +81,8 @@
       "processingToggle": "p:has-text('Processing Steps')",
       "safeToggleTexts": [
         "Processing Steps",
+        "See SQL script",
+        "Hide SQL script",
         "Expand SQL script",
         "Show SQL script",
         "View SQL script",

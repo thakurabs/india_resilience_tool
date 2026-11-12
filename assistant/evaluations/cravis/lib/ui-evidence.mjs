@@ -255,12 +255,18 @@ function downloadCollector(page, root, limits) {
   return { async stop() { page.off('download', listener); await Promise.all(tasks); return results; } };
 }
 
+/**
+ * Raised only when the capture cannot prove that the allowance, the conversation and the last
+ * user message are as they were before capture began. Only this class of failure blocks sends.
+ */
+class CaptureGuardError extends Error {}
+
 async function identity(page, selectors) {
   const quotas = await visible(page, selectors.quota);
   const conversations = await visible(page, selectors.activeConversation);
-  if (quotas.length !== 1 || conversations.length !== 1) throw new Error('Capture guard cannot identify quota/conversation');
+  if (quotas.length !== 1 || conversations.length !== 1) throw new CaptureGuardError('Capture guard cannot identify quota/conversation');
   const quota = parseQuota(await quotas[0].innerText());
-  if (!quota.ok) throw new Error('Capture guard cannot parse quota');
+  if (!quota.ok) throw new CaptureGuardError('Capture guard cannot parse quota');
   const messages = conversations[0].locator(selectors.lastUserMessage);
   const last = await messages.count() ? (await messages.last().innerText()).normalize('NFKC').replace(/\s+/g, ' ').trim() : null;
   return { current: quota.current, maximum: quota.maximum, last, conversationId: await conversations[0].getAttribute('data-conversation-id') ?? await conversations[0].getAttribute('id') };
@@ -290,10 +296,10 @@ export async function collectUiEvidence(page, selectors, {
   let stopped = false;
   let screenshotCount = 0;
   const check = async () => {
-    if (stopped) throw new Error('Further capture actions stopped');
+    if (stopped) throw new CaptureGuardError('Further capture actions stopped');
     if (JSON.stringify(await identity(page, selectors)) !== JSON.stringify(guardBefore)) {
       stopped = true;
-      throw new Error('Quota, conversation or last user message changed during evidence capture');
+      throw new CaptureGuardError('Quota, conversation or last user message changed during evidence capture');
     }
   };
   const snapshot = async (scope, kind, association = null, rowBudget = limits.maxRows) => {
@@ -329,7 +335,12 @@ export async function collectUiEvidence(page, selectors, {
       const textToggle = ['P', 'DIV', 'SPAN'].includes(el.tagName) && toggleTexts.includes(own) && !el.closest('form,a,button') && !el.querySelector('form,a,button,input,textarea');
       return { button, tab, summary, link, textToggle, name: el.innerText || el.getAttribute('aria-label') || '', disabled: !!el.disabled };
     }, selectors.evidence?.safeToggleTexts ?? []);
-    if (!(safe.button || safe.tab || safe.summary || safe.textToggle || (download && safe.link)) || /\b(send|submit|try prompt|ask a question|sign in|delete|remove)\b/i.test(safe.name)) throw new Error(`Unsafe capture control: ${label}`);
+    // A refused control is skipped, not clicked. Nothing on the page changed, so the refusal
+    // is a gap in the capture, not a safety failure (CHG-0835).
+    if (!(safe.button || safe.tab || safe.summary || safe.textToggle || (download && safe.link)) || /\b(send|submit|try prompt|ask a question|sign in|delete|remove)\b/i.test(safe.name)) {
+      report.warnings.push(`Unsafe capture control: ${label}; not clicked (text: ${redactText(safe.name.replace(/\s+/g, ' ').trim()).slice(0, 60)})`);
+      return false;
+    }
     if (safe.disabled) return false;
     if (download) {
       const event = page.waitForEvent('download', { timeout: limits.downloadTimeoutMs }).then(() => true, () => false);
@@ -423,10 +434,18 @@ export async function collectUiEvidence(page, selectors, {
       if (!exportNodes.length) report.warnings.push(`panel-${index}: download not observable`);
     }
     await check();
-    report.guard = { unchanged: true, quotaBefore: { current: guardBefore.current, maximum: guardBefore.maximum }, quotaAfter: { current: guardBefore.current, maximum: guardBefore.maximum } };
+    report.guard = { unchanged: true, partial: report.warnings.some((warning) => /not clicked/.test(warning)), quotaBefore: { current: guardBefore.current, maximum: guardBefore.maximum }, quotaAfter: { current: guardBefore.current, maximum: guardBefore.maximum } };
   } catch (error) {
     report.warnings.push(redactText(error.message));
-    report.guard = { unchanged: false, reason: redactText(error.message) };
+    // A click timeout, a re-rendered node or a missing surface ends the capture early but does
+    // not block further sends, provided a final check shows the page identity is unchanged.
+    let unchangedAfterError = false;
+    if (!(error instanceof CaptureGuardError) && guardBefore) {
+      try { unchangedAfterError = JSON.stringify(await identity(page, selectors)) === JSON.stringify(guardBefore); } catch { unchangedAfterError = false; }
+    }
+    report.guard = unchangedAfterError
+      ? { unchanged: true, partial: true, reason: redactText(error.message), quotaBefore: { current: guardBefore.current, maximum: guardBefore.maximum }, quotaAfter: { current: guardBefore.current, maximum: guardBefore.maximum } }
+      : { unchanged: false, reason: redactText(error.message) };
   } finally {
     report.downloads = await downloads.stop();
     for (const item of report.downloads.filter((item) => item.status === 'saved')) report.files.push({ path: relative(outputRoot, join(downloadsRoot, item.generatedName)), sha256: item.sha256, mediaType: item.mediaType });
