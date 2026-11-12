@@ -1,5 +1,10 @@
 # Heavy-rainfall early warning pilot
 
+The [12 November discussion note](DISCUSSION_NOTES_20261112.md) consolidates demo
+direction, combined-forecast results, daily download budgets and retention
+proposals. The immediate priority is polishing the original three-site demo;
+native GEFS downloads and methodology/ingestion changes are deferred.
+
 Standalone pilot for all six active waste-management sites in
 `/mnt/d/projects/emergency_warning_system/IWM_Site_ID.xlsx` (Sheet1):
 Gummidipoondi, Jajpur, Haldia, Mumbai, Bangalore and Adityapur (CHG-0832).

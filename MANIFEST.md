@@ -42,7 +42,10 @@ The crosswalk layer is currently **read-optimized and explanatory**. It is not y
 ## Quick reference
 
 - `early_warning/`: standalone rainfall early warning pilot in its own WSL
-  environment. `sites.csv` registers all six active IWM workbook sites;
+  environment. `DISCUSSION_NOTES_20261112.md` consolidates the three-site demo
+  direction, experiment findings, daily transfer estimates and deferred
+  methodology/retention work (CHG-0843).
+  `sites.csv` registers all six active IWM workbook sites;
   `sites.py` loads them; `fetch_forecasts.py` refuses silently incomplete site
   archives; `build_page.py`, `live.py` and `page_template.html` show missing site
   forecasts explicitly. Existing saved replay data cover three sites, pending

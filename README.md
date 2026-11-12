@@ -126,6 +126,10 @@ Long-lived deferred work and shelved follow-ups are tracked in `docs/BACKLOG.md`
 
 ## Standalone early warning pilot
 
+The [consolidated EWS discussion note](early_warning/DISCUSSION_NOTES_20261112.md)
+records the three-site demo priority, forecast experiment findings, daily
+download estimates and deferred ingestion/retention decisions (CHG-0843).
+
 The separate [rainfall early warning pilot](early_warning/README.md) registers
 all six active sites from `IWM_Site_ID.xlsx` (CHG-0832). Its saved historical data
 currently cover three sites; the page explicitly marks the remaining forecasts
