@@ -180,6 +180,22 @@ observed spells and scorecards. Rules, as implemented:
   selected ensemble screening level; each count opens the cases behind it.
 - **Current Forecast** is a saved snapshot from `live`; the page does not refresh.
 
+Current Forecast rainfall headlines are **peak 24-hour totals (mm / 24 h)**,
+not seven-day accumulated rainfall. The page builder limits rainfall window ends
+to after each source's saved snapshot time and no later than seven days after
+it, shows that cutoff, and recomputes the displayed peak and available IFS member
+exceedance counts for the same period. Rolling windows can start before the
+snapshot; missing values remain unavailable. Saved source snapshots may contain
+longer horizons, but rebuilding the page applies the display limit (CHG-0838).
+Wind/gust guidance retains its separately labelled sampled horizon. This is a
+display correction; the existing event/notice rule and historical scores are
+unchanged.
+
+The [combined-alert method review](ALERT_METHOD_REVIEW.md) records the local
+2024 IFS coverage, sampled NOAA GFS/GEFS archive checks, actual ensemble member
+counts and candidate probability-to-action methods (CHG-0839). These are research
+findings and proposals, not an adopted alert rule or a downloaded GEFS archive.
+
 `page_template.html` holds the layout, styles and script. `build_page.py` exports
 all the data the page shows (`/*DATA*/` in the template), so the page is always
 regenerated, never edited by hand. Replay cases are grouped from the events;

@@ -23,6 +23,7 @@ import pandas as pd
 
 from .config import CASE_NAMES, DATA_DIR, OPERATING_MIN_MEMBERS
 from .emails import coordinator_email, site_email, write_eml
+from .rainfall import forecast_rolling_24h
 from .sites import load_sites
 
 REPLAY_DIR, LIVE_DIR, SITE_DIR = DATA_DIR / "replay", DATA_DIR / "live", DATA_DIR / "site"
@@ -194,6 +195,60 @@ def build_cases(events: pd.DataFrame, history: pd.DataFrame, spells_by_source: d
     return cases
 
 
+def _limit_current_rainfall(snapshot: dict, rain_key: str) -> None:
+    """Limit displayed rolling totals to window ends in the saved next seven days.
+
+    The snapshot time is fixed, so reopening the page does not make old data
+    appear current. Missing/non-finite totals remain null; no daily totals are
+    added together because the 24-hour windows overlap. Source files and alert
+    decisions are retained unchanged.
+    """
+    start = pd.Timestamp(snapshot["generated_at"])
+    if pd.isna(start) or start.tzinfo is None:
+        raise ValueError("A current forecast snapshot needs a timezone-aware generated_at")
+    end = start + pd.Timedelta(days=7)
+    snapshot["period_start_ms"], snapshot["period_end_ms"] = _ms(start), _ms(end)
+    for site in snapshot["sites"]:
+        for key in (rain_key, "ens_median", "ens_p90"):
+            if key in site:
+                site[key] = [[t, v if v is not None and math.isfinite(v) else None]
+                             for t, v in site[key] if start < pd.Timestamp(t) <= end]
+        finite = [(t, v) for t, v in site.get(rain_key, []) if v is not None]
+        peak = max(finite, key=lambda point: point[1]) if finite else None
+        site["peak_mm_24h"] = None if peak is None else peak[1]
+        site["peak_window_end"] = None if peak is None else peak[0]
+        site["peak_window_start"] = None if peak is None else (pd.Timestamp(peak[0]) - DAY).isoformat()
+
+
+def _current_ensemble_counts(snapshot: dict) -> None:
+    """Recount available IFS members over exactly the displayed rainfall period.
+
+    Older saved summaries counted the full archive horizon. Quantiles cannot
+    recover member counts, so an absent raw ensemble leaves the count unknown.
+    This descriptive count does not change ensemble gating or issue notices.
+    """
+    for site in snapshot["sites"]:
+        site["ens_members_reaching_any"], site["ens_members_assessed"] = None, None
+    run = snapshot.get("latest_ensemble_run")
+    if run is None:
+        return
+    path = DATA_DIR / "forecast" / "model=ifs_ens" / f"run={pd.Timestamp(run):%Y%m%d%H}.parquet"
+    if not path.exists():
+        return
+    windows = forecast_rolling_24h(pd.read_parquet(path))
+    start = pd.to_datetime(snapshot["period_start_ms"], unit="ms", utc=True)
+    end = pd.to_datetime(snapshot["period_end_ms"], unit="ms", utc=True)
+    windows = windows[(windows["run_time"] == pd.Timestamp(run))
+                      & (windows["window_end"] > start) & (windows["window_end"] <= end)]
+    windows = windows[windows["rain_mm_24h"].map(math.isfinite)]
+    members = windows.groupby(["site_id", "member"])["rain_mm_24h"].max()
+    for site in snapshot["sites"]:
+        if site["site_id"] in members.index.get_level_values("site_id"):
+            peaks = members.loc[site["site_id"]]
+            site["ens_members_assessed"] = int(len(peaks))
+            site["ens_members_reaching_any"] = int((peaks >= snapshot["threshold_mm_24h"]).sum())
+
+
 def build_live() -> dict | None:
     """Live status reshaped for the page, or None if it has not been produced."""
     path = LIVE_DIR / "status.json"
@@ -207,6 +262,8 @@ def build_live() -> dict | None:
                                   "state_name": site.state, "status": "Forecast data not yet loaded",
                                   "event": None, "peak_mm_24h": None, "peak_window_end": None,
                                   "ifs": [], "ens_median": [], "ens_p90": [], "ens_members_reaching_any": None})
+    _limit_current_rainfall(live, "ifs")
+    _current_ensemble_counts(live)
     for s in live["sites"]:
         s["short"] = SHORT_NAMES.get(s["site_id"], s["site_name"])
         s["peak_window_end_ms"] = _ms(s["peak_window_end"])
@@ -225,6 +282,7 @@ def build_gfs() -> dict | None:
     if not path.exists():
         return None
     snapshot = json.loads(path.read_text(encoding="utf-8"))
+    _limit_current_rainfall(snapshot, "rain")
     snapshot["run_ms"] = _ms(snapshot["run_time"])
     snapshot["generated_ms"] = _ms(snapshot["generated_at"])
     for site in snapshot["sites"]:

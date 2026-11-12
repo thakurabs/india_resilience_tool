@@ -135,6 +135,10 @@ ECMWF service terms and subset options for rainfall observations and forecasts.
 The [qualification results](early_warning/QUALIFICATION_RESULTS.md) record
 30 matching NCAR CMORPH point checks, a prepared TIGGE extraction awaiting ECDS
 setup, and a separate six-site GFS guidance snapshot (CHG-0833–0835).
+Current Forecast reports peak 24-hour rainfall over an explicitly bounded
+seven-day display period (CHG-0838). The [combined-alert method review](early_warning/ALERT_METHOD_REVIEW.md)
+records 2024 archive checks and proposed probability-based alerts; a combined
+alert rule has not been adopted (CHG-0839).
 
 ## Proposed data-analysis assistant
 

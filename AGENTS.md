@@ -281,6 +281,13 @@ Current nested scopes include:
 - `tools/AGENTS.md`
 - `notebooks/AGENTS.md`
 
+## 13) Web research and Firecrawl credits
+
+- Use built-in web search and page reading first for external research.
+- Use Firecrawl only when built-in retrieval does not produce usable evidence, or a specific remaining question requires deeper retrieval. A research skill mentioning Firecrawl does not by itself justify spending credits.
+- The user has a free Firecrawl account. Reuse collected evidence, keep fallback calls narrowly scoped, and avoid speculative parallel searches, crawls or autonomous research jobs.
+- Once the required evidence is available, stop retrieval. If Firecrawl reports exhausted credits, do not retry it; continue with built-in tools when possible.
+
 ## graphify
 
 This project has a knowledge graph at graphify-out/ with god nodes, community structure, and cross-file relationships.

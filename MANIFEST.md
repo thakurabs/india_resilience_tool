@@ -57,6 +57,11 @@ The crosswalk layer is currently **read-optimized and explanatory**. It is not y
   regional deterministic forecasts and writes separate guidance for the page.
   `tests/test_provider_sources.py` and `QUALIFICATION_RESULTS.md` document
   source-specific gates and measured results (CHG-0833–0835).
+  `build_page.py` bounds current rainfall display windows to seven days from
+  each saved snapshot and recomputes peaks/member counts; regression coverage:
+  `tests/test_current_forecast_period.py` (CHG-0838). `ALERT_METHOD_REVIEW.md`
+  records 2024 GFS/GEFS archive checks and proposed combined probability-to-action
+  methods; no new alert methodology is adopted (CHG-0839).
 
 - `tools/diagnostics/plot_wbgt_city_comparison.py`: sole city-tier outdoor WBGT
   figure renderer; paired historical/future panels, fixed city positions, rounded

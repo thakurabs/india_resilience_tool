@@ -557,19 +557,20 @@ function renderPerformance() {
   const Lv = D.live, host = $('live');
   if (!Lv) { $('gen').textContent = 'none saved'; $('liveMeta').textContent = 'No current forecast has been fetched yet.'; return; }
   $('gen').textContent = 'taken ' + fmtFull(Lv.generated_ms);
-  $('liveMeta').textContent = `Latest forecast update published ${fmtFull(Lv.latest_run_available_ms)}, ${dur(Lv.latest_run_age_hours, 1)} before the snapshot` + (Lv.stale ? '. This is older than expected; check the feed.' : '.') + ' This page does not refresh itself. Sites needing attention come first.';
+  $('liveMeta').textContent = `Latest forecast update published ${fmtFull(Lv.latest_run_available_ms)}, ${dur(Lv.latest_run_age_hours, 1)} before the snapshot` + (Lv.stale ? '. This is older than expected; check the feed.' : '.') + ' This page does not refresh itself. Sites needing attention come first. Rainfall display: 24-hour windows ending after the snapshot and by ' + fmtFull(Lv.period_end_ms) + ' (seven days). These are not seven-day accumulated totals; a window can begin before the snapshot.';
   const STATUS = {'Prepare': ['var(--critical)', '▲'], 'Outlook': ['var(--warning)', '◆'], 'Watching (low ensemble support)': ['var(--muted)', '○'], 'No heavy rain flagged': ['var(--good)', '✓'], 'Forecast data not yet loaded': ['var(--muted)', '○']};
   for (const s of Lv.sites) { const c = el('div', {class: 'card'}); c.append(el('h3', {}, s.short), el('div', {class: 'sub small'}, s.site_name + ', ' + s.state_name));
     const st = el('div', {class: 'status'}), dot = el('span', {class: 'dot'}); dot.style.background = STATUS[s.status][0]; st.append(dot, document.createTextNode(STATUS[s.status][1] + ' ' + s.status)); c.append(st);
     if (s.status === 'Forecast data not yet loaded') { c.append(el('p', {class: 'sub'}, 'Unable to assess rainfall risk until forecast data are loaded for this site.')); host.append(c); continue; }
-    const big = el('div', {class: 'big'}, num(s.peak_mm_24h) + ' '); big.append(el('span', {class: 'unit'}, 'mm: highest 24-hour forecast in the next 7 days')); c.append(big);
+    if (s.peak_mm_24h === null) { c.append(el('p', {class: 'sub'}, 'No valid 24-hour rainfall totals are available in the displayed period.')); host.append(c); continue; }
+    const big = el('div', {class: 'big'}, num(s.peak_mm_24h) + ' '); big.append(el('span', {class: 'unit'}, 'mm / 24 h · highest rainfall total shown')); c.append(big);
     c.append(el('p', {class: 'sub'}, 'Highest in the 24 hours ending ' + fmtFull(s.peak_window_end_ms) + '.'));
     const n = s.ens_members_reaching_any;
-    if (n === null) c.append(el('p', {class: 'sub'}, 'No ensemble forecast is available for this update.'));
-    else if (s.status === 'No heavy rain flagged' && n >= Lv.min_members) c.append(el('p', {}, `The main forecast is below the trigger, but ${n} of 51 ensemble forecasts reach ${D.threshold} mm at some point in the next 7 days. The current rule needs the main forecast to reach it first, so nothing is flagged.`));
-    else c.append(el('p', {class: 'sub'}, `${n} of 51 ensemble forecasts reach ${D.threshold} mm at some point in the next 7 days.`));
+    if (n === null) c.append(el('p', {class: 'sub'}, 'An ensemble member exceedance count is unavailable for the displayed period.'));
+    else if (s.status === 'No heavy rain flagged' && n >= Lv.min_members) c.append(el('p', {}, `${n} of ${s.ens_members_assessed} available IFS ensemble members reach ${D.threshold} mm in at least one displayed 24-hour window. The current rule also requires a qualifying main-forecast event, so this count alone does not raise a notice.`));
+    else c.append(el('p', {class: 'sub'}, `${n} of ${s.ens_members_assessed} available IFS ensemble members reach ${D.threshold} mm in at least one displayed 24-hour window.`));
     if (s.event) c.append(el('p', {}, `Event ${s.event.event_id}: window from ${fmtFull(s.event.window_start_ms)} to ${fmtFull(s.event.spell_end_ms)}, up to ${num(s.event.peak_mm_24h)} mm in 24 hours.`));
-    lineChart(c, {width: 380, height: 240, threshold: D.threshold, title: '24-hour forecast totals, next 7 days', tableEvery: 4, series: [
+    lineChart(c, {width: 380, height: 240, threshold: D.threshold, title: '24-hour rainfall totals by window end', tableEvery: 4, series: [
       {name: 'Main forecast', color: 'var(--s1)', points: s.ifs},
       {name: 'Ensemble middle', color: 'var(--s2)', points: s.ens_median, tol: 21600000},
       {name: 'Ensemble high end (9 in 10 are below)', color: 'var(--s3)', points: s.ens_p90, tol: 21600000}]});
@@ -582,13 +583,13 @@ renderPerformance();
 (function renderGfs() {
   const snapshot = D.gfs, host = $('gfs');
   if (!snapshot) { $('gfs-meta').textContent = 'No GFS snapshot has been downloaded yet.'; return; }
-  $('gfs-meta').textContent = 'Run initialised ' + fmtFull(snapshot.run_ms) + ' · retrieved snapshot ' + fmtFull(snapshot.generated_ms) + '. The original publication time has not been verified.';
+  $('gfs-meta').textContent = 'Run initialised ' + fmtFull(snapshot.run_ms) + ' · retrieved snapshot ' + fmtFull(snapshot.generated_ms) + '. Rainfall display: 24-hour windows ending after this snapshot and by ' + fmtFull(snapshot.period_end_ms) + ' (seven days), not seven-day accumulated totals. A window can begin before the snapshot. The original publication time has not been verified.';
   const sites = Object.fromEntries(snapshot.sites.map(s => [s.site_id, s]));
   for (const registered of SITES) {
     const s = sites[registered.id], card = el('section', {class: 'card'});
     card.append(el('h3', {}, registered.short));
     if (!s || s.peak_mm_24h === null) { card.append(el('p', {class: 'sub'}, 'GFS rainfall data are unavailable for this site.')); host.append(card); continue; }
-    card.append(el('div', {class: 'big'}, num(s.peak_mm_24h) + ' mm'), el('p', {class: 'sub'}, 'Highest sampled 24-hour rainfall total, ending ' + fmtFull(s.peak_window_end_ms) + '.'));
+    card.append(el('div', {class: 'big'}, num(s.peak_mm_24h) + ' mm / 24 h'), el('p', {class: 'sub'}, 'Highest sampled 24-hour rainfall total shown, ending ' + fmtFull(s.peak_window_end_ms) + '.'));
     card.append(el('p', {}, s.peak_mm_24h >= D.threshold ? 'The GFS rainfall guidance reaches the provisional ' + D.threshold + ' mm / 24 h trigger.' : 'The sampled GFS rainfall totals remain below the provisional ' + D.threshold + ' mm / 24 h trigger.'));
     const rainChart = el('div'); card.append(rainChart);
     lineChart(rainChart, {width: 380, height: 230, title: 'GFS 24-hour rainfall totals (mm)', threshold: D.threshold, tableEvery: 1,

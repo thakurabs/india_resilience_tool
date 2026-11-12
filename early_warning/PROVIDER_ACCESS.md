@@ -31,6 +31,17 @@ The current page still has separate IFS and GFS results. Wind/gust warning rules
 scheduled refresh and email sending are not implemented. The consolidated
 experience below remains a design proposal.
 
+The subsequent discussion narrowed the immediate demo to the original three
+sites and retained the existing visual theme. Current Forecast is intended to
+be a coordinator dashboard with automatically updated site/hazard priorities.
+The system must resolve forecast evidence into consumable outlook/preparation
+alerts; asking industrial users to review competing model forecasts is not an
+acceptable final workflow. The [combined-alert method review](ALERT_METHOD_REVIEW.md)
+records the checked 2024 IFS/GFS/GEFS archive availability, actual member counts
+and candidate statistical methods (CHG-0839). No combined alert rule or automatic
+refresh service has been adopted. The separately approved rainfall display-period
+correction is implemented in the page builder (CHG-0838).
+
 ## ECMWF: public files, archive retrieval and tailored delivery
 
 The public open-data GRIB archive is a static-file service. Byte ranges select
