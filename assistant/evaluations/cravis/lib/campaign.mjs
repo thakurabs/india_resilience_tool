@@ -10,6 +10,7 @@ import { ledgerDigest, persistTransition, recoverLedger } from './ledger.mjs';
 import { assertContainedPath, assertNonSymlinkFile } from './paths.mjs';
 import { confirmQuotaDecrement, parseQuota } from './quota.mjs';
 import { collectUiEvidence, readPanelBaseline, startUiObservation } from './ui-evidence.mjs';
+import { authorizeSend, readAuthorization } from './authorization.mjs';
 
 export const EVALUATOR_ROOT = resolve(new URL('..', import.meta.url).pathname);
 
@@ -200,7 +201,7 @@ function networkOptions(config) {
     maxTotalBytes: content.maxTotalBytes, excludedPathPrefixes: config.targets.authExcludedPathPrefixes };
 }
 
-export async function runPrompt({ root, campaignId, promptId, confirmer, importParent = null, browserOptions = {} }) {
+export async function runPrompt({ root, campaignId, promptId, confirmer, importParent = null, confirmationSource = 'typed', browserOptions = {} }) {
   const config = loadConfiguration(root);
   const validated = validateCampaign(root, campaignId, config);
   const { campaign, paths, state, recovery } = validated;
@@ -254,6 +255,8 @@ export async function runPrompt({ root, campaignId, promptId, confirmer, importP
     const quotaNode = await uniqueVisible(page, selectors.quota, { label: 'quota text' });
     const currentQuota = parseQuota(await quotaNode.innerText());
     if (!currentQuota.ok) throw new Error(`Cannot arm with invalid quota: ${currentQuota.reason}`);
+    // A batch refuses to start a probe it cannot finish the list with (CHG-0842).
+    if (browserOptions.minimumQuota != null && currentQuota.current < browserOptions.minimumQuota) throw new Error(`Allowance ${currentQuota.current}/${currentQuota.maximum} is below the ${browserOptions.minimumQuota} still needed; nothing sent`);
     const lastRecord = recovery.records.at(-1);
     let quotaBefore = currentQuota;
     if (lastRecord?.promptId === promptId && lastRecord.state === 'armed_persisted') {
@@ -288,7 +291,7 @@ export async function runPrompt({ root, campaignId, promptId, confirmer, importP
     const baselinePanels = await readPanelBaseline(page, selectors);
     uiObserver = startUiObservation(page, selectors, { baselineResponseCount, baselinePanels });
     const requestProof = watchPromptRequest(page, config.targets.networkContent?.origins ?? [], identity);
-    persist(paths, state, { campaignId, promptId, state: 'click_attempt_persisted', conversationId, promptHash: identity.sha256, promptText: identity.normalizedText });
+    persist(paths, state, { campaignId, promptId, state: 'click_attempt_persisted', conversationId, promptHash: identity.sha256, promptText: identity.normalizedText, confirmation: confirmationSource });
     const t0 = performance.now();
     await submit.click();
     persist(paths, state, { campaignId, promptId, state: 'click_dispatched', conversationId, promptHash: identity.sha256, promptText: identity.normalizedText, T0: t0 });
@@ -399,6 +402,11 @@ export async function runPrompt({ root, campaignId, promptId, confirmer, importP
     // Failure paths save the login too: the refresh token rotates on every load, so a run
     // that ends without saving leaves a dead session. A closed context is a harmless no-op.
     if (!campaign.simulation) await saveSessionState(context, sessionStatePath(root)).catch(() => false);
+    // Closing the page first lets the video recorder finish; a run that stops within moments of
+    // launch otherwise leaves its ffmpeg process alive and the CLI never exits (CHG-0842).
+    const recorded = performance.now() - session.segmentStartedAt;
+    if (recorded < 2000) await new Promise((done) => setTimeout(done, 2000 - recorded));
+    await page.close().catch(() => {});
     await context.close().catch(() => {});
     await browser.close().catch(() => {});
   }
@@ -491,6 +499,103 @@ export function reobservePrompt({ root, campaignId, promptId }) {
   return { path: sheetPath, sqlStatements: sheet.observed.sqlStatements.length, toolSequence: sheet.observed.agentTrace.toolSequence };
 }
 
+/**
+ * Send every authorised probe of a campaign in order, each in its own browser session, stopping
+ * at the first result that is not fully proven (CHG-0842). Probes that already have a result are
+ * skipped, so a stopped batch can be resumed. Each step is appended to `batch-log.jsonl`.
+ * @param {{root: string, campaignId: string, importParent?: string|null, headless?: boolean, pauseMs?: number,
+ *   browserOptions?: object, onStep?: (entry: object) => void, now?: () => Date}} options
+ * @returns {Promise<{completed: string[], stopped: boolean, reason: string|null}>}
+ */
+export async function runAuthorizedBatch({ root, campaignId, importParent = null, headless = true, pauseMs = 20000, browserOptions = {}, onStep = () => {}, now = () => new Date() }) {
+  const config = loadConfiguration(root);
+  const paths = campaignPaths(root, campaignId);
+  const authorization = readAuthorization(paths, campaignId);
+  const logPath = join(paths.root, 'batch-log.jsonl');
+  const log = (entry) => {
+    const line = { at: now().toISOString(), campaignId, ...entry };
+    appendFileSync(logPath, `${canonicalJson(line)}\n`, { mode: 0o600 });
+    onStep(line);
+    return line;
+  };
+  const completed = [];
+  const pending = authorization.probes.map((item) => item.id).filter((id) => !readJson(paths.promptResults).some((result) => result.promptId === id));
+  log({ event: 'batch_started', pending, authorization: authorization.hash.slice(0, 16) });
+  for (const [index, promptId] of pending.entries()) {
+    let result;
+    try {
+      const confirmer = async (id) => authorizeSend(authorization, config, id, recoverLedger(paths.ledger, { quarantine: false }).records, now()).confirmation;
+      result = await runPrompt({ root, campaignId, promptId, confirmer, importParent, confirmationSource: `authorization:${authorization.hash.slice(0, 16)}`,
+        browserOptions: { headless, ...browserOptions, minimumQuota: pending.length - index } });
+    } catch (error) {
+      const message = redactText(String(error.message));
+      const hint = /Expected exactly one visible|Cannot arm with invalid quota/.test(message) ? ' The page may be signed out: run capture-session.' : '';
+      log({ event: 'stopped', promptId, reason: `${message}${hint}` });
+      return { completed, stopped: true, reason: `${promptId}: ${message}${hint}` };
+    }
+    log({ event: 'probe_done', promptId, outcome: result.outcome, quotaConfirmed: result.quotaConfirmed, quotaAfter: result.quota?.current ?? null,
+      blocked: result.furtherSendsBlocked, captureWarnings: result.uiCapture?.warnings ?? [], observationSheet: result.observationSheet });
+    completed.push(promptId);
+    if (result.furtherSendsBlocked || !result.quotaConfirmed || result.outcome === 'uncertain') {
+      const reason = result.furtherSendsBlocked ? 'campaign blocked after this probe' : 'send not fully proven';
+      log({ event: 'stopped', promptId, reason });
+      return { completed, stopped: true, reason: `${promptId}: ${reason}` };
+    }
+    if (index < pending.length - 1 && pauseMs > 0) await new Promise((done) => setTimeout(done, pauseMs));
+  }
+  log({ event: 'batch_finished', completed });
+  return { completed, stopped: false, reason: null };
+}
+
+/**
+ * Save each probe conversation's stored history, read-only (CHG-0843). CRAVIS serves a structured
+ * record per message (datasets, SQL, results, processing steps, visualisation, timing) when a
+ * conversation is opened. Every non-GET request to the product's origins is aborted, token refresh
+ * excepted, so nothing can be sent. Writes `evidence/<probe>-history.json`.
+ * @param {{root: string, campaignId: string, promptIds?: string[]|null, headless?: boolean, settleMs?: number}} options
+ * @returns {Promise<object[]>} one summary per conversation visited
+ */
+export async function captureConversationHistory({ root, campaignId, promptIds = null, headless = true, settleMs = 8000 }) {
+  const config = loadConfiguration(root);
+  requireOperatorAcknowledgement(root);
+  const paths = campaignPaths(root, campaignId);
+  const state = readJson(paths.state);
+  const targets = Object.entries(state.conversations ?? {}).filter(([id, item]) => item?.url && (!promptIds || promptIds.includes(id)));
+  if (!targets.length) throw new Error(`${campaignId} has no saved conversation addresses`);
+  const approvedOrigins = [...new Set([...config.targets.approvedOrigins, ...readOriginApprovals(resolve(root, '.auth/origin-approvals.json'))])];
+  const storageState = assertNonSymlinkFile(resolve(root, '.auth'), resolve(root, '.auth/cravis-state.json'));
+  const contentOrigins = new Set((config.targets.networkContent?.origins ?? []).map((origin) => new URL(origin).origin));
+  const summaries = [];
+  for (const [promptId, conversation] of targets) {
+    if (!/^[A-Za-z0-9_-]+$/.test(promptId)) throw new Error('Unsafe prompt identifier');
+    const session = await launchCampaignBrowser({ targetUrl: 'about:blank', approvedOrigins, storageState, videoDir: join(paths.root, 'videos'), selectors: null,
+      headless, excludedPathPrefixes: config.targets.authExcludedPathPrefixes, skipNavigation: true, validateUrl: conversation.url });
+    const { page, context, browser } = session;
+    let blockedWrites = 0;
+    await page.route('**/*', (route) => {
+      const request = route.request();
+      let url; try { url = new URL(request.url()); } catch { return route.abort('blockedbyclient'); }
+      const write = !['GET', 'HEAD', 'OPTIONS'].includes(request.method());
+      const refresh = config.targets.authExcludedPathPrefixes.some((prefix) => url.pathname.startsWith(prefix));
+      if (write && (contentOrigins.has(url.origin) || url.origin === new URL(conversation.url).origin) && !refresh) { blockedWrites += 1; return route.abort('blockedbyclient'); }
+      return route.fallback();
+    });
+    const content = networkOptions(config);
+    const collector = content ? attachContentCollector(page, content) : null;
+    try {
+      await page.goto(conversation.url, { waitUntil: 'domcontentloaded' });
+      await page.waitForTimeout(settleMs);
+      await saveSessionState(context, sessionStatePath(root));
+      const network = collector ? await collector.stop() : { records: [] };
+      const records = network.records.filter((record) => /\/messages$|\/results\//.test(record.pathname));
+      const path = assertContainedPath(paths.evidence, join(paths.evidence, `${promptId}-history.json`));
+      writeJson(path, { schemaVersion: 1, promptId, capturedAt: new Date().toISOString(), blockedWrites, records });
+      summaries.push({ promptId, records: records.length, blockedWrites, path: `evidence/${promptId}-history.json` });
+    } finally { await context.close().catch(() => {}); await browser.close().catch(() => {}); }
+  }
+  return summaries;
+}
+
 export async function runZeroSendRecon({ root, targetUrl = null, simulation = false, simulatorOrigin = null, headless = false }) {
   const config = loadConfiguration(root);
   const approvalsPath = resolve(root, '.auth/origin-approvals.json');
@@ -513,7 +618,7 @@ export async function runZeroSendRecon({ root, targetUrl = null, simulation = fa
  * @param {{root: string, inspectionId: string, targetUrl?: string|null, simulation?: boolean, simulatorOrigin?: string|null}} options
  * @returns {Promise<object>}
  */
-export async function runUiInspection({ root, inspectionId, targetUrl = null, simulation = false, simulatorOrigin = null }) {
+export async function runUiInspection({ root, inspectionId, targetUrl = null, simulation = false, simulatorOrigin = null, headless = true }) {
   const config = loadConfiguration(root);
   if (!simulation) requireOperatorAcknowledgement(root);
   const id = safeCampaignId(inspectionId);
@@ -526,7 +631,7 @@ export async function runUiInspection({ root, inspectionId, targetUrl = null, si
   const selectors = selectorsFor(config, simulation);
   const session = await launchCampaignBrowser({ targetUrl: simulatorOrigin ?? targetUrl ?? config.targets.defaultTarget ?? config.targets.defaultOrigin,
     approvedOrigins, storageState, videoDir: join(inspectionRoot, 'videos'), selectors,
-    simulation, headless: simulation, excludedPathPrefixes: config.targets.authExcludedPathPrefixes });
+    simulation, headless: simulation || headless, excludedPathPrefixes: config.targets.authExcludedPathPrefixes });
   try {
     if (!simulation) { await session.page.waitForTimeout(6000); await saveSessionState(session.context, sessionStatePath(root)); }
     const capture = await collectUiEvidence(session.page, selectors, { outputRoot: evidenceRoot, promptId: 'inspection' });

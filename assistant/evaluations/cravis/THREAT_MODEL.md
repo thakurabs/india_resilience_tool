@@ -18,3 +18,9 @@ The read-only `inspect-dom` command adds a second control: every non-GET request
 
 Saved login state is now rewritten after each live run. This keeps a rotating refresh token usable, and means the session file changes on every run.
 
+## Amendment: authorised probe batches and hidden runs (CHG-0840..0843)
+
+The exact typed `SEND <id>` confirmation remains the control for scored prompts. For the unscored reference probes it may be replaced by a one-time authorisation, because the operator chose to authorise the remaining probe list once rather than per send. Added risks: sending more than intended, sending an altered question, and an unattended run continuing after something went wrong. Controls: the authorisation names exact probe IDs with a hash of each text and an expiry (default 30 days, at most 90); it is immutable and hash-checked; each probe can be sent once; the batch checks that the allowance covers the remaining list before each send and stops at the first block, unproven send or error; every ledger click record names the authorisation used. The single-prompt ledger, allowance proof and no-retry rules are unchanged.
+
+Live runs are now hidden by default, which removes the operator's ability to watch a send as it happens. The ledger, saved video, screenshots and batch log remain the record. Read-only history capture aborts every non-GET request to the product's origins, token refresh excepted.
+

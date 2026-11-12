@@ -44,7 +44,7 @@ export async function main(argv = process.argv.slice(2)) {
   const { command, options } = parseArgs(argv);
   const root = evaluatorRoot();
   if (!command || command === 'help' || options.help) {
-    output.write('Usage: node assistant/evaluations/cravis/cli.mjs <simulate|capture-session|inspect-dom|recon|capture-ui|campaign|resolve-block|reobserve|review|report> [--campaign <id>] [--prompt <P01..P08|R01..R10>] [--import-parent <campaign>]\n');
+    output.write('Usage: node assistant/evaluations/cravis/cli.mjs <simulate|capture-session|inspect-dom|recon|capture-ui|campaign|authorize|run-probes|history|digest|resolve-block|reobserve|review|report> [--campaign <id>] [--prompt <P01..P08|R01..R10>] [--import-parent <campaign>] [--headed]\nLive commands run without a visible window unless --headed is given; capture-session (sign-in) is always visible.\n');
     return 0;
   }
   const { loadConfiguration } = await import('./lib/config.mjs');
@@ -75,7 +75,7 @@ export async function main(argv = process.argv.slice(2)) {
 
   if (command === 'recon') {
     const { runZeroSendRecon } = await import('./lib/campaign.mjs');
-    const result = await runZeroSendRecon({ root, targetUrl: options.target, headless: options.headless === true });
+    const result = await runZeroSendRecon({ root, targetUrl: options.target, headless: options.headed !== true });
     output.write(`${JSON.stringify(result, null, 2)}\n`);
     return 0;
   }
@@ -89,7 +89,7 @@ export async function main(argv = process.argv.slice(2)) {
 
   if (command === 'capture-ui') {
     const { runUiInspection } = await import('./lib/campaign.mjs');
-    const result = await runUiInspection({ root, inspectionId: campaignId(options, 'inspection'), targetUrl: options.target });
+    const result = await runUiInspection({ root, inspectionId: campaignId(options, 'inspection'), targetUrl: options.target, headless: options.headed !== true });
     output.write(`${JSON.stringify(result, null, 2)}\n`);
     return 0;
   }
@@ -101,8 +101,53 @@ export async function main(argv = process.argv.slice(2)) {
     if (!existsSync(campaignPaths(root, id).campaign)) createCampaign(root, id, config, { targetUrl: options.target ?? null, predeclaredNaDimensions });
     const promptId = options.prompt ?? 'P01';
     const result = await runPrompt({ root, campaignId: id, promptId, confirmer: terminalConfirmer, importParent: typeof options['import-parent'] === 'string' ? options['import-parent'] : null,
-      browserOptions: { headless: false, adjudicator: terminalAdjudicator, observation: { timeoutMs: 600000 } } });
+      browserOptions: { headless: options.headed !== true, adjudicator: terminalAdjudicator, observation: { timeoutMs: 600000 } } });
     output.write(`${JSON.stringify(result, null, 2)}\n`);
+    return 0;
+  }
+
+  if (command === 'authorize') {
+    if (!options.campaign || typeof options.probes !== 'string') throw new Error('authorize requires --campaign <id> --probes R04,R05,... --by <who>');
+    const { campaignPaths, createCampaign } = await import('./lib/campaign.mjs');
+    const { createAuthorization, DEFAULT_AUTHORIZATION_DAYS } = await import('./lib/authorization.mjs');
+    const paths = campaignPaths(root, options.campaign);
+    if (!existsSync(paths.campaign)) createCampaign(root, options.campaign, config, { targetUrl: options.target ?? null });
+    const record = createAuthorization(paths, config, { campaignId: options.campaign, probeIds: options.probes.split(',').map((id) => id.trim()).filter(Boolean),
+      authorizedBy: typeof options.by === 'string' ? options.by : '', days: options.days ? Number(options.days) : DEFAULT_AUTHORIZATION_DAYS });
+    output.write(`${JSON.stringify(record, null, 2)}\n`);
+    return 0;
+  }
+
+  if (command === 'run-probes') {
+    if (!options.campaign) throw new Error('run-probes requires --campaign <id>');
+    const { runAuthorizedBatch, captureConversationHistory } = await import('./lib/campaign.mjs');
+    const headless = options.headed !== true;
+    const result = await runAuthorizedBatch({ root, campaignId: options.campaign, importParent: typeof options['import-parent'] === 'string' ? options['import-parent'] : null,
+      headless, pauseMs: options['pause-ms'] ? Number(options['pause-ms']) : 20000, browserOptions: { observation: { timeoutMs: 600000 } },
+      onStep: (entry) => output.write(`${JSON.stringify(entry)}\n`) });
+    // Stored history is read-only and free; a failure here never affects the sends above.
+    if (result.completed.length) {
+      try { output.write(`${JSON.stringify({ history: await captureConversationHistory({ root, campaignId: options.campaign, promptIds: result.completed, headless }) })}\n`); }
+      catch (error) { output.write(`${JSON.stringify({ historyError: String(error.message) })}\n`); }
+    }
+    output.write(`${JSON.stringify(result, null, 2)}\n`);
+    return result.stopped ? 1 : 0;
+  }
+
+  if (command === 'history') {
+    if (!options.campaign) throw new Error('history requires --campaign <id>');
+    const { captureConversationHistory } = await import('./lib/campaign.mjs');
+    const promptIds = typeof options.prompts === 'string' ? options.prompts.split(',').map((id) => id.trim()) : null;
+    output.write(`${JSON.stringify(await captureConversationHistory({ root, campaignId: options.campaign, promptIds, headless: options.headed !== true }), null, 2)}\n`);
+    return 0;
+  }
+
+  if (command === 'digest') {
+    if (typeof options.campaigns !== 'string') throw new Error('digest requires --campaigns <id,id> [--include R01=runs/<dir>/network.json] [--out <id>]');
+    const { buildDigest } = await import('./lib/digest.mjs');
+    const extras = typeof options.include === 'string' ? options.include.split(',').map((item) => { const [promptId, networkPath] = item.split('='); return { promptId, networkPath }; }) : [];
+    const outputId = typeof options.out === 'string' ? options.out : new Date().toISOString().slice(0, 10);
+    output.write(`${JSON.stringify(buildDigest({ root, config, campaignIds: options.campaigns.split(','), extras, outputId }), null, 2)}\n`);
     return 0;
   }
 
@@ -155,5 +200,9 @@ export async function main(argv = process.argv.slice(2)) {
 }
 
 if (import.meta.url === pathToFileURL(resolve(process.argv[1] ?? '')).href) {
-  main().then((code) => { process.exitCode = code; }).catch((error) => { console.error(error.message); process.exitCode = 1; });
+  // The grace timer is unref'd: it never delays a clean exit, but if a stray handle (a browser
+  // helper process) keeps the process alive after the command has finished, it ends it, so a
+  // background batch always reports back (CHG-0842).
+  const finish = (code) => { process.exitCode = code; setTimeout(() => process.exit(code), 10000).unref(); };
+  main().then(finish).catch((error) => { console.error(error.message); finish(1); });
 }

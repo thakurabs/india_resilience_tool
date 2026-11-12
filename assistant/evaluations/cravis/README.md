@@ -45,7 +45,7 @@ Imports are inert: importing the CLI or a library module does not launch a brows
 4. Run `node assistant/evaluations/cravis/cli.mjs simulate`. This starts a loopback-only fixture and exercises the same prompt-observation and quota gates as live mode.
 5. Run `node assistant/evaluations/cravis/cli.mjs capture-session`. A headed browser opens for manual login. Authentication capture records no screenshots, video, trace, console, or network evidence. Session state is written beneath `.auth/` only.
 6. Run `node assistant/evaluations/cravis/cli.mjs recon`. It sends nothing and must prove unchanged quota, unchanged active-conversation last-user-message hash, zero driver Send activations, and zero ledger records.
-7. Run only P01: `node assistant/evaluations/cravis/cli.mjs campaign --campaign <id> --prompt P01`. Read the exact prompt and type exactly `SEND P01`. There is no bypass or batch mode. Any legitimately inapplicable rubric dimensions must be declared before this first command with `--na-dimensions <comma-separated-ids>`; they cannot be added after campaign creation.
+7. Run only P01: `node assistant/evaluations/cravis/cli.mjs campaign --campaign <id> --prompt P01`. Read the exact prompt and type exactly `SEND P01`. Scored prompts P01-P08 have no bypass or batch mode; reference probes R01-R10 may instead run under a one-time authorisation (see "Authorised probe batches"). Any legitimately inapplicable rubric dimensions must be declared before this first command with `--na-dimensions <comma-separated-ids>`; they cannot be added after campaign creation.
 8. Review privacy, quota, the crash-safe ledger, response evidence, export safety, and P01 quality before considering P02. Never retry a prompt automatically.
 9. Continue one prompt at a time. After P01-P08, author A09 and A10 from observed weaknesses; adaptive prompts are immutable once persisted and never affect the fixed score.
 10. Populate ignored `runs/<id>/human-review.json` with reviewer identifier, optional `scopePromptIds`, every applicable human-confirmed score, and override notes. Run `review`. A P01-only scope creates a pilot lock; only a complete P01-P08 lock can generate final reports.
@@ -243,6 +243,38 @@ conversations reproduced it 3/3. The rules are now:
 
 Before a session: `recon --headless`, then for a follow-up in a new campaign
 `campaign --campaign <new> --prompt R04 --import-parent <old>`.
+
+### Authorised probe batches and hidden runs (CHG-0840..0843, 2026-11-12)
+
+The operator asked for the remaining probes to run unattended and out of sight, with all
+evidence in one place. Live commands now run without a visible window; `--headed` shows it
+for debugging. Only `capture-session` (sign-in) is always visible, and is needed only when
+the saved login has expired.
+
+1. **Authorise once:** `authorize --campaign <id> --probes R04,R05,... --by <who>` writes
+   `runs/<id>/authorization.json`: the exact probe IDs, a hash of each probe's text, who
+   authorised it, and an expiry (default 30 days, at most 90). The file is immutable and
+   tamper-evident. Scored prompts cannot be authorised.
+2. **Run:** `run-probes --campaign <id> [--import-parent <old>]` sends each authorised probe
+   in order, each in its own hidden browser, with a 20-second pause between them. Before
+   each send it checks the authorisation (listed, unexpired, text unchanged, not sent before)
+   and that the allowance covers the rest of the list. It stops at once, sending nothing
+   further, on any block, unproven send or error; a probe that cannot start because the page
+   is signed out stops the batch with a prompt to run `capture-session`. Probes that already
+   have a result are skipped, so a stopped batch resumes where it stopped. Each step is
+   appended to `runs/<id>/batch-log.jsonl`, and each ledger click record names the
+   authorisation that allowed it. The per-send ledger, allowance proof and no-retry rules are
+   unchanged.
+3. **History:** after a batch, `run-probes` saves each conversation's stored history
+   (`evidence/<probe>-history.json`). CRAVIS serves it, when a conversation is opened, as one
+   structured record per answer: datasets, SQL, results, processing-step names,
+   visualisation and timing. `history --campaign <id>` does the same on its own. Both are
+   read-only: every non-GET request to CRAVIS is aborted.
+4. **Digest:** `digest --campaigns <a,b> [--include R01=runs/<dir>/network.json] [--out <id>]`
+   writes `runs/digest-<id>/probes.md` and `probes.json`. Per probe: the question, the
+   answer, tool calls, SQL and tables, the stored record, outputs, timing, allowance, capture
+   gaps and screenshots. `--include` adds a probe recovered by read-only inspection; it is
+   marked as having no send record.
 
 ## Submission safety
 
