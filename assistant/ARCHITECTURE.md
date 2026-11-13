@@ -436,7 +436,7 @@ to work through, in order:
    correct its reading. Settle this in delivery step 1, not later.
 7. No latency or cost targets; CRAVIS answered in 15-60 s.
 
-Items 4-7 are still to be discussed; 15.2-15.5 record item 1, 15.6 item 2 and 15.7 item 3.
+All seven items have been discussed: 15.2-15.5 record item 1, 15.6 item 2, 15.7 item 3, 15.8 item 4, 15.9 item 5, 15.10 item 6 and 15.11 item 7. Section 15.12 records further points from the same discussion and the findings report that do not belong to a single item.
 
 ### 15.2 Breadth: compute on existing yearly series, not on raw daily data
 
@@ -676,4 +676,144 @@ also understand, since `disclose` text reaches the user.
 uncertainty) and family rules for heat-stress metrics (WBGT, wet-bulb, temperature
 thresholds), since heat questions dominate the probes and representative questions, then
 send them for scientific review.
+
+### 15.8 Methodology retrieval
+
+**Source.** `docs/technical_guidance_note.md` (about 15,000 words: framing, data sources,
+downscaling, compute, metric definitions, Appendix A metric reference, references), which
+also builds the in-dashboard Read the Docs view. One curated, versioned note is a stronger
+base than the generic documents CRAVIS retrieved from.
+
+**Gap found (checked 2026-11-13 by text search).** The note does not cover every published
+metric: sea-level rise (0 mentions), rural facilities (0), population (1), and QDM bias
+correction (1, although wet-bulb metrics are QDM-corrected). Retrieval would have nothing to
+cite for these.
+
+**Proposal.**
+
+- No vector database: the note is small. Split it by heading into sections with stable ids
+  and tag each section with the metric slugs it explains.
+- Retrieval: for a metric, look up its tagged sections directly; for a general question,
+  keyword (BM25) search across sections.
+- Answers cite section ids, linked into the Read the Docs view.
+- Coverage test: every assistant-eligible metric maps to at least one section; otherwise the
+  assistant says no methodology note is available for that metric rather than improvising.
+  The current gaps become a to-do list for the note.
+- Methodology text explains but never supplies numbers (section 5); retrieved text is data,
+  not instructions (section 11); the note version is recorded in provenance.
+
+### 15.9 Visual output chosen by result type
+
+Code chooses the visual from the result type; the model cannot omit or invent one. CRAVIS left
+visuals to the model's choice and produced none in ten answers.
+
+| Result type | Visual |
+|---|---|
+| Place profile | Indicator table, with small yearly sparklines where series exist |
+| Ranking or shortlist | Ranked table and a map highlighting the shortlist within its comparison population |
+| Time series or threshold crossing | Line chart: ensemble median, model spread band, threshold line, crossing marker |
+| Period or scenario comparison | Dot or grouped-bar chart with spread |
+| Model agreement | Map or bar of the share of models agreeing |
+| Methodology answer | No chart; cited sections |
+
+- The result contract (section 9) carries a `visual_spec` (type, data references,
+  encodings) produced by code; the interface renders it.
+- Reuse the dashboard's palettes and legend conventions so assistant maps match the dashboard.
+- Every visual has a table equivalent and a short text description.
+
+### 15.10 Clarification policy
+
+Ask only when the possible readings would materially change the answer and no reviewed default
+covers it; otherwise proceed with a disclosed default. CRAVIS never clarified, and R03 needed a
+follow-up to correct its reading.
+
+| Situation | Behaviour |
+|---|---|
+| Place name matches several units (for example, the same district name in two states) | Always ask, offering the options |
+| Ambiguous intent with a reviewed default | Proceed and say so ("I used X; you can switch to Y or Z"), with one-tap alternatives |
+| Ambiguous intent without a reviewed default | Ask, offering 2-3 options rather than an open question |
+| Scenario or period not given | Use the global default and disclose it |
+| Unsupported request | Say so and offer the nearest supported alternative |
+
+- At most one clarifying question per turn; never ask what conversation state already answers.
+- Settle the policy in delivery step 1 (section 13), together with the first interpretation
+  entries (15.3b); each entry states whether its intent requires a question.
+- Acceptance cases (section 12) include ambiguous questions with the expected behaviour.
+
+### 15.11 Latency and cost targets
+
+Targets to confirm after measuring a first prototype; they are not estimates. CRAVIS answered
+in 15-60 s.
+
+| Answer type | Target p50 / p90 |
+|---|---|
+| Methodology answer | 10 s / 20 s |
+| Lookup or ranking | 15 s / 30 s |
+| Analysis on yearly series | 30 s / 60 s |
+| Nationwide block analysis | May exceed; shows progress and allows cancellation (section 11) |
+
+- Expected cost of time: calculations on district yearly Parquet should take seconds; the
+  2-4 model calls (resolve, explain, possibly revise) are expected to dominate. Confirm by
+  measurement.
+- Levers: cache the stable prompt and global rules; send only relevant rules (15.7); keep
+  structured results small; stream the explanation; cache results by input signature
+  (section 11); consider a cheaper model for the resolve step only if evaluation shows
+  quality holds.
+- Cost: log tokens per step; budget per completed answer, not per call; set a monthly ceiling
+  before deployment.
+- Benchmark: R01-R10 and the representative questions, timed on each build.
+
+### 15.12 Further points from the discussion
+
+**How IRT as designed would answer the ten probes** (data availability provisional, not
+checked against the bundle when written):
+
+| Probe | IRT as designed | Compared with CRAVIS |
+|---|---|---|
+| R01 Nagpur concerns | Place profile of available indicators with gaps | Better: no invented causes |
+| R02 How is the index built | Answerable through methodology retrieval (15.8) | Gap until 15.8 exists |
+| R03 Top-5 heat risk | Clarify the heat measure, or rank one disclosed metric with ties | Better |
+| R04 Humid heat for outdoor workers | Published wet-bulb or WBGT metrics, bias-corrected | Much better if those metrics are eligible |
+| R05 Why Nagpur above Wardha | Compare values; no causal claims | Better |
+| R06 When more than 30 days above 40 C | Needs a yearly series and a threshold-crossing operation, plus a days-above-40 C metric (15.2) | Gap until 15.2-15.3 |
+| R07 Rainfall more erratic | Needs yearly series, variability operations, and observed data that IRT does not hold (15.2) | Gap; observed-record questions are unsupported |
+| R08 Heat and drought | Explicit two-filter shortlist; no weighted score | More honest, less complete |
+| R09 Do models agree | Share of models agreeing, from `yearly_models` | Much better |
+| R10 Advice for the administration | Out of initial scope (section 1); needs a designed, helpful decline | Gap in experience, not correctness |
+
+The gaps fall where CRAVIS was strongest: calculations made on the spot. Sections 15.2-15.3
+and 15.6 are the response. Keep R01-R10 among the acceptance cases (section 12), recording
+CRAVIS's answers (`assistant/evaluations/cravis/REFERENCE_PROBE_FINDINGS.md`) as the baseline
+to beat.
+
+**Patterns to adopt from CRAVIS** (not covered above):
+
+- A one-sentence statement of what the assistant will do, shown before results arrive.
+- One or two suggested follow-up questions, limited to analyses the data supports.
+- A stored, structured record of every answer (steps, plan, results, timing), which section
+  11's logging should produce.
+
+**Patterns to avoid** (not covered above):
+
+- Hiding truncation or partial results. CRAVIS's instructions say never to mention truncation
+  or row limits; IRT states the opposite as a principle: always disclose truncation,
+  partial coverage and exclusions (section 9).
+- Unstated weights. If a composite answer is ever approved, its weights appear in the answer.
+- Pairing daily maximum temperature with daily mean humidity in any heat-stress calculation.
+  Record as a usage rule (15.7) for heat-stress metrics: use humidity at the time of Tmax or
+  the published bias-corrected metric.
+- Using personal profile data without a stated purpose. CRAVIS greets users by name from a
+  stored profile; decide whether the IRT assistant uses names or organisation details at all.
+- Web-sourced answers with generic citations (R10).
+
+**Open decisions raised by the probes** (add to section 13 when adopted):
+
+| # | Decision | Where discussed |
+|---|---|---|
+| D1 | When to clarify versus use a disclosed default | 15.10 |
+| D2 | Whether assistant-computed metrics are ever allowed, and only through reviewed operations | 15.2-15.3 |
+| D3 | Advice questions such as R10: decline politely with pointers, or answer only from curated documents with full citations; either way, separate data findings from general guidance | This section |
+| D4 | Visual output policy | 15.9 |
+| D5 | Disclosure of limits (truncation, coverage, exclusions) | This section and section 9 |
+| D6 | Use of personal profile data | This section |
 
