@@ -3,9 +3,11 @@
 Reads the replay tables and the live status, writes
 ``<EWS_DATA_DIR>/site/index.html`` and ``.eml`` files to the outbox.
 
-The page has three tabs: a hindcast replay that steps through every archived
-forecast update, a performance scorecard, and the current forecast. Everything
-the page shows is exported here; the template only draws it.
+The page has two tabs: "Today" (the current forecast for every unit, ranked by
+priority, with a community map for the top sites) and "2024: would it have worked?"
+(the hindcast replay that steps through every archived forecast update). The
+performance scorecards sit under "Technical details". Everything the page shows is
+exported here; the template only draws it.
 
 Example:
     python -m early_warning.build_page
@@ -21,13 +23,20 @@ from pathlib import Path
 
 import pandas as pd
 
-from .config import CASE_NAMES, DATA_DIR, OPERATING_MIN_MEMBERS
+from .config import (ARCGIS_COMMUNITY_APP, ARCGIS_COMMUNITY_SITES, CASE_NAMES, DATA_DIR, FORECAST_UNITS_DIR,
+                     OPERATING_MIN_MEMBERS, THRESHOLD_MM_24H, WATCH_MIN_FRACTION)
 from .emails import coordinator_email, site_email, write_eml
-from .rainfall import forecast_rolling_24h
-from .sites import load_sites
+from .priority import assess
+from .rainfall import accumulation_from_messages, forecast_rolling_24h
+from .sites import load_sites, load_units
 
 REPLAY_DIR, LIVE_DIR, SITE_DIR = DATA_DIR / "replay", DATA_DIR / "live", DATA_DIR / "site"
 TEMPLATE = Path(__file__).with_name("page_template.html")
+VENDOR = Path(__file__).with_name("vendor")
+COMMUNITY_DIR = DATA_DIR / "community"
+OUTLINE = DATA_DIR / "reference" / "india_outline_simplified.json"
+#: Sites given a ready community map on the Today tab (highest priority first).
+COMMUNITY_TOP_N = 5
 IST = "Asia/Kolkata"
 #: label, kind, and whether the scorecard shows it without asking
 SOURCES = {"imd": ("IMD gridded rain gauges", "daily", True), "gsod": ("Nearest official station", "daily", True),
@@ -293,10 +302,101 @@ def build_gfs() -> dict | None:
     return snapshot
 
 
+def _units_frame(model: str, run: str) -> pd.DataFrame | None:
+    path = FORECAST_UNITS_DIR / f"model={model}" / f"run={run}.parquet"
+    return pd.read_parquet(path) if path.exists() else None
+
+
+def _daily_rain(acc: pd.DataFrame) -> pd.DataFrame:
+    """24-hour totals ending at 00 UTC (05:30 IST) per site and member."""
+    w = forecast_rolling_24h(acc)
+    return w[w["window_end"].dt.hour == 0]
+
+
+def _daily_gust(frame: pd.DataFrame | None, name: str, member: int | None = 0) -> dict:
+    """{(site, day_end): (max m/s, hours covered)} for one wind field; gust periods are explicit."""
+    if frame is None:
+        return {}
+    f = frame[frame["short_name"] == name]
+    if member is not None:
+        f = f[f["member"] == member]
+    f = f.assign(end=f["valid_time"], hours=(f["end_step"] - f["start_step"]).clip(lower=0))
+    f = f.assign(day_end=f["end"].dt.ceil("D"))
+    agg = f.groupby(["site_id", "day_end"]).agg(v=("value", "max"), h=("hours", "sum"), n=("value", "size"))
+    return {k: (round(float(r.v), 1), int(r.h), int(r.n)) for k, r in agg.iterrows()}
+
+
+def build_today(run: str, threshold: float) -> dict | None:
+    """Current forecast for every active unit, ranked, with day-by-day evidence and community maps.
+
+    Uses the run's IFS main forecast and ensemble (rain), IFS main-forecast gust, and the GFS/GEFS
+    India extracts when present. Returns None when the IFS run is not on disk.
+    """
+    oper, ens = _units_frame("ifs_oper", run), _units_frame("ifs_ens", run)
+    if oper is None or ens is None:
+        return None
+    units = load_units()
+    published = pd.to_datetime(oper["source_last_modified"].dropna(), utc=True, format="mixed")
+    run_time = pd.Timestamp(oper["run_time"].iloc[0])
+    available = published.max() if len(published) else run_time + pd.Timedelta(hours=8)
+    ranked = assess(oper, ens, available, [u.site_id for u in units], threshold)
+    gfs, gefs = _units_frame("gfs", run), _units_frame("gefs", run)
+    noaa = {}
+    for name, frame in (("gfs", gfs), ("gefs", gefs)):
+        if frame is not None:
+            tp = frame[frame["short_name"] == "tp"]
+            noaa[name] = _daily_rain(accumulation_from_messages(tp))
+    gust_ifs = _daily_gust(_units_frame("ifs_oper_wind", run), "10fg")
+    gust_gfs = _daily_gust(gfs, "gust")
+    by_id = {u.site_id: u for u in units}
+    sites = []
+    for p in ranked:
+        u = by_id[p.site_id]
+        days = []
+        for d in p.days:
+            end = d["end"]
+            row = {"s": _ms(d["start"]), "e": _ms(end), "main": _num(d["main_mm"]), "wet": _num(d["wet_end_mm"]),
+                   "m": d["members"], "n": d["assessed"]}
+            if "gfs" in noaa:
+                g = noaa["gfs"][(noaa["gfs"]["site_id"] == p.site_id) & (noaa["gfs"]["window_end"] == end)]
+                row["gfs"] = _num(g["rain_mm_24h"].iloc[0]) if len(g) else None
+            if "gefs" in noaa:
+                g = noaa["gefs"][(noaa["gefs"]["site_id"] == p.site_id) & (noaa["gefs"]["window_end"] == end)]
+                row["gefs_m"], row["gefs_n"] = int((g["rain_mm_24h"] >= threshold).sum()), int(g["member"].nunique())
+            gi, gg = gust_ifs.get((p.site_id, end)), gust_gfs.get((p.site_id, end))
+            row["gust_ifs"], row["gust_ifs_h"] = (gi[0], gi[1]) if gi else (None, 0)
+            row["gust_gfs"] = gg[0] if gg else None
+            days.append(row)
+        sites.append({"id": p.site_id, "short": u.label, "name": u.site_name, "state": u.state, "type": u.unit_type,
+                      "lat": u.latitude, "lon": u.longitude, "tier": p.tier, "reason": p.reason, "rank": p.rank,
+                      "mr": p.members_reaching, "ma": p.members_assessed, "sm": p.screen_members,
+                      "ws": _ms(p.window_start), "peak": p.peak_main_mm, "days": days,
+                      "arcgis": ARCGIS_COMMUNITY_APP if p.site_id in ARCGIS_COMMUNITY_SITES else None})
+    community = {}
+    for s in sites[:COMMUNITY_TOP_N]:
+        path = COMMUNITY_DIR / s["id"] / "community.json"
+        if s["tier"] != "clear" and path.exists():
+            doc = json.loads(path.read_text(encoding="utf-8"))
+            community[s["id"]] = {k: doc[k] for k in ("radii_km", "population", "facilities", "water", "counts", "generated_utc")}
+            community[s["id"]]["notes"] = doc["provenance"]["notes"]
+    counts = {t: sum(s["tier"] == t for s in sites) for t in ("prepare", "headsup", "watch", "clear")}
+    return {"run_ms": _ms(run_time), "available_ms": _ms(available), "next_update_ms": _ms(available + pd.Timedelta(hours=12)),
+            "threshold": threshold, "watch_fraction": WATCH_MIN_FRACTION, "counts": counts, "sites": sites,
+            "community": community, "outline": json.loads(OUTLINE.read_text()) if OUTLINE.exists() else [],
+            "has": {"gfs": gfs is not None, "gefs": gefs is not None, "gust_ifs": bool(gust_ifs)}}
+
+
+def _latest_units_run() -> str | None:
+    runs = sorted(p.stem.split("=")[1] for p in (FORECAST_UNITS_DIR / "model=ifs_oper").glob("run=*.parquet"))
+    return runs[-1] if runs else None
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--min-members", type=int, default=OPERATING_MIN_MEMBERS, help="screening level the page opens on")
+    parser.add_argument("--today-run", default=None, help="current forecast run YYYYMMDDHH (default: latest in forecast_units)")
     args = parser.parse_args(argv)
+    today_run = args.today_run or _latest_units_run()
     summary = json.loads((REPLAY_DIR / "summary.json").read_text(encoding="utf-8"))
     threshold, levels, sources = summary["threshold_mm_24h"], summary["min_members_levels"], summary["obs_sources"]
     if args.min_members not in levels:
@@ -324,16 +424,21 @@ def main(argv: list[str] | None = None) -> int:
                      "without_ensemble": summary["forecast_cycles_without_ensemble"],
                      "first_run_ms": _ms(pd.Timestamp(summary["first_run"])), "last_run_ms": _ms(pd.Timestamp(summary["last_run"])),
                      "last_release_ms": _ms(index["available_time"].max())},
-        "live": build_live(),
-        "gfs": build_gfs(),
+        "today": build_today(today_run, threshold) if today_run else None,
     })
-    html = TEMPLATE.read_text(encoding="utf-8").replace("/*DATA*/", json.dumps(data, separators=(",", ":")).replace("</", "<\\/"))
+    html = TEMPLATE.read_text(encoding="utf-8")
+    html = html.replace("/*LEAFLET_CSS*/", (VENDOR / "leaflet.css").read_text(encoding="utf-8"))
+    html = html.replace("/*LEAFLET_JS*/", (VENDOR / "leaflet.js").read_text(encoding="utf-8").replace("</", "<\\/"))
+    html = html.replace("/*DATA*/", json.dumps(data, separators=(",", ":")).replace("</", "<\\/"))
     SITE_DIR.mkdir(parents=True, exist_ok=True)
     out = SITE_DIR / "index.html"
     out.write_text(html, encoding="utf-8")
     n_mail = len(data["levels_data"][str(args.min_members)]["emails"])
+    today = data["today"]
     print(f"Wrote {out} ({len(html) // 1024} KB): {len(releases)} forecast updates, {len(cases)} cases, "
-          f"{len(sources)} observed sources, {n_mail} drill emails at level {args.min_members}")
+          f"{len(sources)} observed sources, {n_mail} drill emails at level {args.min_members}; "
+          + (f"today: run {today_run}, {len(today['sites'])} units {today['counts']}, community maps {sorted(today['community'])}"
+             if today else "today: no current forecast on disk"))
     return 0
 
 

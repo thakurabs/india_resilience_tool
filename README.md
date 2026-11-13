@@ -129,6 +129,10 @@ Long-lived deferred work and shelved follow-ups are tracked in `docs/BACKLOG.md`
 The [consolidated EWS discussion note](early_warning/DISCUSSION_NOTES_20261112.md)
 records the three-site demo priority, forecast experiment findings, daily
 download estimates and deferred ingestion/retention decisions (CHG-0843).
+The demo page (CHG-0844–0849) opens on a Today tab that ranks all 36 active
+Re Sustainability units on one current forecast and shows community maps for the
+top five; the 2024 replay keeps its three sites. Build steps are in the
+[pilot README](early_warning/README.md#dashboard-current-forecast-and-emails).
 
 The separate [rainfall early warning pilot](early_warning/README.md) registers
 all six active sites from `IWM_Site_ID.xlsx` (CHG-0832). Its saved historical data
@@ -157,6 +161,19 @@ place assessment, location screening, and future comparison for planning users
 (CHG-0817). It is a proposed design, not an implemented chat feature. Broad hazard
 questions require reviewed analytical definitions or clarification; the design
 does not depend on retired dashboard scores or approve a new scoring method.
+
+A first command-line prototype (CHG-0860) lives in `india_resilience_tool/assistant/`.
+It answers district-level questions about eight heat metrics with a local Ollama
+model (default `gpt-oss:20b`): the model proposes a plan, code validates it, runs
+the calculation on `processed_optimised`, and checks the numbers quoted in the
+answer. Interpretations, defaults and usage rules are unreviewed drafts and are
+disclosed in every answer. Run it from the Windows `irt` environment, which can
+reach Ollama at `localhost:11434`:
+
+```bash
+python -m india_resilience_tool.assistant.cli "Which five districts in Maharashtra will see the most extreme-heat days by mid-century?"
+python -m india_resilience_tool.assistant.cli --chat
+```
 
 The [representative question set](assistant/REPRESENTATIVE_QUESTIONS.md) is a
 working draft (CHG-0822): 43 questions and two conversation sequences, each

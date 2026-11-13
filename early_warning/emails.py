@@ -39,7 +39,7 @@ def _links() -> str:
 
 
 def site_email(notice: dict, site_name: str, threshold_mm: float, first_action: str = "", drill: bool = True) -> tuple[str, str]:
-    """Subject and body of an outlook notice or preparation email for one site.
+    """Subject and body of a heads-up (outlook) notice or prepare-now (preparation) email for one site.
 
     Args:
         notice: one row of the replay ``notices`` table.
@@ -47,12 +47,13 @@ def site_email(notice: dict, site_name: str, threshold_mm: float, first_action: 
     """
     prep = notice["action"] == "preparation_email"
     tag = "[DRILL - not a live warning] " if drill else ""
-    kind = "Prepare for heavy rain" if prep else "Heavy rain possible"
+    kind = "Prepare now - heavy rain expected" if prep else "Heads-up - heavy rain possible"
     subject = f"{tag}{kind}: {site_name} ({notice['event_id']})"
     lead = float(notice["lead_hours"])
     when = "under way or starting now" if lead < 1 else f"about {duration(lead)} after this forecast became available"
     lines = [
         ("THIS IS A DRILL using an archived forecast. It is not a live warning.\n" if drill else ""),
+        f"To: Site manager, {site_name}",
         f"Site: {site_name}",
         f"Event ID: {notice['event_id']}",
         "",
@@ -68,7 +69,7 @@ def site_email(notice: dict, site_name: str, threshold_mm: float, first_action: 
         "",
         ("First action: " + (first_action or DEFAULT_ACTION)) if prep else
         "This is a planning signal. Check staffing, equipment and contractor availability for these dates. "
-        "A preparation email follows if the forecast holds within 48 hours.",
+        "A 'Prepare now' email follows if the forecast holds within 48 hours.",
         "",
         "This is not an official warning. Check official warnings here:",
         _links(),
@@ -84,7 +85,7 @@ def coordinator_email(notices: list[dict], site_names: dict[str, str], threshold
     lines = ["THIS IS A DRILL using an archived forecast.\n" if drill else "",
              f"Sites flagged at {threshold_mm:.0f} mm in 24 hours, earliest window first:", ""]
     for i, n in enumerate(ordered, 1):
-        stage = "PREPARE" if n["action"] == "preparation_email" else "OUTLOOK"
+        stage = "PREPARE NOW" if n["action"] == "preparation_email" else "HEADS-UP"
         lines += [f"{i}. {site_names[n['site_id']]} - {stage} ({n['event_id']})",
                   f"   Window: {ist(n['window_start'])} to {ist(n['spell_end'])}; up to {float(n['peak_mm_24h']):.0f} mm in 24 hours.",
                   "   " + _members(n), ""]

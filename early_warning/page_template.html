@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Heavy Rainfall Early Warning | Hindcast Dashboard</title>
+<title>Heavy Rainfall Early Warning</title>
+<style>/*LEAFLET_CSS*/</style>
 <style>
 :root { color-scheme: light;
   --page:#f9f9f7; --surface:#fcfcfb; --ink:#0b0b0b; --ink2:#52514e; --muted:#898781; --grid:#e1e0d9; --axis:#c3c2b7;
@@ -138,26 +139,78 @@ a { color:var(--accent); }
 .metric { cursor:pointer; }
 .case-link span { color:var(--ink2); }
 table.outcome td:first-child { width:38%; }
+.visually-hidden { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+:root { --t-prepare:var(--critical); --t-headsup:var(--serious); --t-watch:var(--warning); --t-clear:var(--good); }
+.how { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; font-size:13.5px; }
+.how div { background:var(--page); border-radius:8px; padding:10px 12px; } .how b { display:block; color:var(--accent); }
+.t-h { font-size:18px; font-weight:700; margin:0; }
+.t-chips { display:flex; gap:8px; flex-wrap:wrap; margin:10px 0 14px; }
+.t-chip { border:1px solid var(--border); border-radius:10px; padding:8px 12px; min-width:110px; background:var(--page); }
+.t-chip strong { display:block; font-size:24px; line-height:1.1; }
+.t-dot { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:6px; vertical-align:middle; }
+.t-grid { display:grid; grid-template-columns:minmax(0,1.05fr) minmax(0,1fr); gap:18px; align-items:start; }
+#india-map { width:100%; max-width:520px; height:auto; display:block; margin:0 auto; }
+#india-map g[role=button] { cursor:pointer; } #india-map g[role=button]:focus-visible circle { stroke:var(--ink); stroke-width:3; }
+.prio { margin-top:6px; }
+.prio button { display:grid; grid-template-columns:28px minmax(0,1fr) auto; gap:10px; align-items:center; width:100%; text-align:left; border:0; border-bottom:1px solid var(--grid); border-radius:0; padding:10px 6px; background:transparent; }
+.prio button:hover, .prio button[aria-pressed=true] { background:var(--soft); }
+.prio .rank { font-weight:700; color:var(--ink2); text-align:center; font-size:15px; }
+.tag { font-size:12px; font-weight:700; border-radius:6px; padding:3px 9px; color:#fff; white-space:nowrap; }
+.tag.prepare { background:var(--t-prepare); } .tag.headsup { background:var(--t-headsup); } .tag.watch { background:var(--t-watch); color:#2b2300; } .tag.clear { background:var(--t-clear); }
+.t-banner { border-left:5px solid var(--t-watch); background:var(--page); padding:10px 14px; border-radius:8px; margin:10px 0 14px; }
+.t-banner.prepare { border-left-color:var(--t-prepare); } .t-banner.headsup { border-left-color:var(--t-headsup); } .t-banner.clear { border-left-color:var(--t-clear); }
+.t-site-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:20px; align-items:start; }
+.t-mail { border:1px solid var(--border); border-radius:10px; overflow:hidden; font-size:14px; margin-top:6px; }
+.t-mail .h { background:var(--page); padding:8px 12px; font-size:13px; } .t-mail .b { padding:10px 12px; }
+.t-note { font-size:12px; color:var(--ink2); background:var(--soft); border-radius:6px; padding:6px 9px; margin-top:8px; }
+.t-facts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:8px 0 10px; }
+.t-facts div { background:var(--page); border-radius:8px; padding:8px 10px; } .t-facts strong { display:block; font-size:19px; }
+#community-map { height:380px; border-radius:10px; border:1px solid var(--border); z-index:0; }
+.ring-label { color:#096858; font-size:11px; font-weight:700; text-align:center; text-shadow:0 0 3px #fff,0 0 3px #fff; }
+.c-site { background:#162927; border:2px solid #fff; width:16px !important; height:16px !important; margin:-8px 0 0 -8px !important; box-shadow:0 0 0 2px #162927; }
+.days td, .days th { padding:4px 6px; font-size:13px; }
+.proof .big-line { font-size:17px; font-weight:600; margin:2px 0 8px; max-width:none; }
+.proof .stats { display:flex; gap:8px; flex-wrap:wrap; margin:8px 0; }
+.proof .stats div { background:var(--page); border-radius:8px; padding:8px 12px; min-width:120px; } .proof .stats strong { display:block; font-size:22px; }
+.technical > summary { padding:4px 0; } .technical[open] > summary { margin-bottom:10px; }
+@media(max-width:820px) { .t-grid, .t-site-grid, .how { grid-template-columns:minmax(0,1fr); } #community-map { height:320px; } }
 </style>
 </head>
 <body>
 <main>
   <header class="page-header">
     <div><h1>Heavy Rainfall Early Warning</h1><p class="sub" id="pilot-summary"></p></div>
-    <div class="header-controls">
-      <label class="field">Ensemble agreement needed <select id="screening"></select></label>
-      <span class="badge">Demonstration</span>
-    </div>
+    <div class="header-controls"><span class="badge">Demonstration</span></div>
   </header>
   <nav class="tabs" aria-label="Dashboard views">
-    <button type="button" data-view="replay" aria-current="page">Hindcast Replay</button>
-    <button type="button" data-view="performance">Performance</button>
-    <button type="button" data-view="current">Current Forecast</button>
+    <button type="button" data-view="today" aria-current="page">Today</button>
+    <button type="button" data-view="replay">2024: would it have worked?</button>
   </nav>
 
-  <section id="replay" class="view" aria-labelledby="replay-title">
-    <div class="view-head"><div><h2 id="replay-title">Hindcast Replay</h2><p class="sub" id="replay-sub"></p></div>
+  <section id="today" class="view" aria-labelledby="today-title">
+    <h2 id="today-title" class="visually-hidden">Today</h2>
+    <div class="card how" aria-label="How it works">
+      <div><b>1 · Global forecasts</b>Twice a day, forecasts from the world's leading weather centres arrive automatically.</div>
+      <div><b>2 · Checked for every site</b>Each site is checked against its heavy-rain trigger for the next seven days.</div>
+      <div><b>3 · The right person is told</b>The site manager gets a clear message, days before the rain.</div>
+    </div>
+    <div class="card">
+      <div class="view-head"><div><h3 class="t-h">Today's picture</h3><p class="small sub" id="today-meta"></p></div></div>
+      <div class="t-chips" id="today-chips"></div>
+      <div class="t-grid">
+        <div><svg id="india-map" viewBox="0 0 500 560" role="img" aria-label="Map of India with every monitored site, coloured by priority"></svg><div class="legend" id="map-legend"></div></div>
+        <div><h3>Priority list</h3><p class="small sub">Ranked by how serious and how soon. Re-ranked with every forecast.</p>
+          <div class="prio" id="prio"></div>
+          <details id="clear-wrap"><summary id="clear-sum"></summary><p class="small sub" id="clear-list"></p></details></div>
+      </div>
+    </div>
+    <div class="card" id="today-site" aria-live="polite"></div>
+  </section>
+
+  <section id="replay" class="view" aria-labelledby="replay-title" hidden>
+    <div class="view-head"><div><h2 id="replay-title">2024: would it have worked?</h2><p class="sub" id="replay-sub"></p></div>
       <label class="field">Case <select id="case"></select></label></div>
+    <div class="card proof" id="proof"></div>
     <div class="card playback">
       <div class="playback-top">
         <div><span class="eyebrow">Replay time</span><p id="release-time" class="release-time" aria-live="polite"></p><p id="release-note" class="small sub"></p></div>
@@ -184,9 +237,11 @@ table.outcome td:first-child { width:38%; }
     <div id="run-history"></div>
   </section>
 
-  <section id="performance" class="view" aria-labelledby="performance-title" hidden>
-    <div class="view-head"><div><h2 id="performance-title">Replay Performance</h2><p class="sub" id="performance-sub"></p></div></div>
-    <div class="card"><div class="forecast-head"><h3>Preparation emails, checked against observed rain</h3><button id="more-sources" type="button" aria-pressed="false"></button></div>
+  <details class="card technical" id="technical"><summary><span class="t-h">Technical details</span></summary>
+  <section id="performance" aria-labelledby="performance-title">
+    <div class="view-head"><div><h3 id="performance-title">How the 2024 replay scores</h3><p class="sub" id="performance-sub"></p></div>
+      <label class="field">Ensemble agreement needed <select id="screening"></select></label></div>
+    <div class="card"><div class="forecast-head"><h3>"Prepare now" emails, checked against observed rain</h3><button id="more-sources" type="button" aria-pressed="false"></button></div>
       <div id="scorecards" class="scorecards"></div><p class="small sub" id="coverage"></p></div>
     <div class="card" id="case-detail" aria-live="polite"><h3>Cases behind the score</h3><div id="case-detail-body"></div></div>
     <div class="card"><h3>Where the observed rain is measured</h3>
@@ -195,20 +250,15 @@ table.outcome td:first-child { width:38%; }
     <details class="card"><summary>All screening settings</summary><div class="tablewrap"><table id="cmp"></table></div><p id="cmpNote" class="small sub"></p></details>
   </section>
 
-  <section id="current" class="view" aria-labelledby="current-title" hidden>
-    <div class="view-head"><div><h2 id="current-title">ECMWF IFS Forecast</h2><p class="sub">Saved forecast snapshot · <span id="gen"></span></p></div></div>
-    <p id="liveMeta" class="sub"></p><div id="live" class="grid3"></div>
-    <div class="view-head"><div><h2>NOAA GFS Forecast Guidance</h2><p id="gfs-meta" class="sub"></p></div></div>
-    <p class="sub small">A separate deterministic forecast for comparing rainfall and wind conditions. It is not included in the IFS event scores and does not send notices. Rainfall totals and wind are sampled every 12 hours; brief peaks between samples can be missed.</p>
-    <div id="gfs" class="grid3"></div>
-  </section>
 
   <details class="methods card"><summary>Method and data coverage</summary>
-    <p>Forecast rain is taken from the ECMWF IFS model at the grid point nearest each site, 12 to 17 km away. The provisional trigger is <span id="thr"></span> mm in any 24 hours. A flagged window that starts more than 48 hours and up to seven days ahead raises an outlook flag. One that starts within 48 hours, or has already started when first seen, sends a preparation email. Each event sends at most one of each.</p>
+    <p>Forecast rain is taken from the ECMWF IFS model at the grid point nearest each site, 12 to 17 km away. The provisional trigger is <span id="thr"></span> mm in any 24 hours. A flagged window that starts more than 48 hours and up to seven days ahead sends a heads-up. One that starts within 48 hours, or has already started when first seen, sends a "prepare now" email. Each event sends at most one of each.</p>
     <p>Ensemble screening: a notice is sent only when enough of the 51 ECMWF ensemble forecasts of the same forecast cycle also reach the trigger near that window. If no ensemble is available, the main forecast alone decides. Withdrawal and change notices are not built yet.</p>
     <p>Replay times are the times ECMWF published each forecast. Ensemble forecasts downloaded from a mirror have no publication record, so they are given the typical delay measured on the others.</p>
     <p id="site-names" class="sub"></p>
     <p>One season and two cyclones show how the system behaves. They are too small a sample to establish forecast skill. GFS wind and gust values are model guidance; wind warning rules are not enabled. The page does not model flooding or storm surge and does not use official IMD warnings.</p>
+    <p id="today-method"></p>
+  </details>
   </details>
   <footer>This page is a demonstration, not an official warning. For official warnings, see <a href="https://mausam.imd.gov.in">IMD</a> and <a href="https://sachet.ndma.gov.in">SACHET</a>.</footer>
 </main>
@@ -222,6 +272,8 @@ table.outcome td:first-child { width:38%; }
     <pre id="drill-email-body" class="mail"></pre>
   </div>
 </dialog>
+<script>/*LEAFLET_JS*/
+;window.LEAFLET = window.L;</script>
 <script id="data" type="application/json">/*DATA*/</script>
 <script>
 const D = JSON.parse(document.getElementById('data').textContent);
@@ -239,8 +291,9 @@ const num = v => (v === null || v === undefined) ? 'no value' : (Math.round(v * 
 const dur = (hours, precision = 0) => hours > 72 ? Number((hours / 24).toFixed(1)) + ' days' : Number(hours.toFixed(precision)) + ' hours';
 const action = (label, attrs, handler) => { const b = el('button', {type: 'button', ...attrs}, label); b.addEventListener('click', handler); return b; };
 
-const SITES = D.sites, SHORT = Object.fromEntries(SITES.map(s => [s.id, s.short]));
-$('pilot-summary').textContent = SITES.length + '-site pilot · ' + SITES.map(s => s.short).join(', ');
+// The 2024 replay covers only the sites with archived forecasts.
+const SITES = D.sites.filter(s => D.coverage.forecast_sites.includes(s.id)), SHORT = Object.fromEntries(D.sites.map(s => [s.id, s.short]));
+$('pilot-summary').textContent = D.today ? `Re Sustainability sites across India · ${D.today.sites.length} sites monitored` : SITES.length + '-site pilot · ' + SITES.map(s => s.short).join(', ');
 const REL = D.releases, SRC = Object.fromEntries(D.sources.map(s => [s.key, s]));
 const HOURLY = D.sources.find(s => s.key === 'imerg') ? 'imerg' : (D.sources.find(s => s.kind === 'hourly') || {}).key;
 const state = {level: D.default_level, caseIndex: 0, time: 0, site: SITES[0].id, reveal: false, allSources: false, source: D.sources[0].key, metric: 'hits'};
@@ -251,8 +304,8 @@ const levelText = () => state.level === 0 ? 'no screening' : state.level + ' of 
 const sourceName = (key, site) => SRC[key].label + (key === 'gsod' ? (SRC[key].where[site].available === false ? ' (data not yet loaded)' : ' (' + SRC[key].where[site].place.replace(' weather station', '') + ', ' + SRC[key].where[site].km + ' km from the site)') : '');
 
 const help = {
-  'Outlook': 'An early planning flag. The forecast shows ' + D.threshold + ' mm or more in 24 hours, in a window that starts more than 48 hours and up to seven days ahead.',
-  'Preparation': 'A drill email to the site manager. The flagged 24-hour window starts within 48 hours, or had already started when the forecast first showed it.',
+  'Heads-up': 'An early planning message. The forecast shows ' + D.threshold + ' mm or more in 24 hours, in a window that starts more than 48 hours and up to seven days ahead.',
+  'Prepare now': 'A drill email to the site manager. The flagged 24-hour window starts within 48 hours, or had already started when the forecast first showed it.',
   'Held back': 'The main forecast flags heavy rain, but too few of the 51 ensemble forecasts agree, so nothing is sent. Each later forecast update is tested again.',
   'First flagged 24-hour window': 'The earliest 24-hour period in which the forecast reaches the trigger. Rain can start later inside that period.',
   'Highest 24-hour forecast in the flagged period': 'The largest 24-hour rainfall total the forecast shows for this spell. It can fall in a later window than the first one.',
@@ -346,7 +399,8 @@ $('thr').textContent = D.threshold;
 $('site-names').textContent = 'Sites: ' + SITES.map(s => s.short + ' is ' + s.name + ', ' + s.state).join('; ') + '.';
 $('replay-sub').textContent = `Every archived forecast update · ${fmtDay(D.coverage.first_run_ms)} to ${fmtDay(D.coverage.last_run_ms)} 2024 · all times IST`;
 D.cases.forEach((c, i) => $('case').append(el('option', {value: i}, c.label)));
-$('timeline-key').replaceChildren(term('Outlook', 'outlook'), term('Preparation', 'preparation'), term('Held back', 'held'));
+$('timeline-key').replaceChildren(term('Heads-up', 'outlook'), term('Prepare now', 'preparation'), term('Held back', 'held'));
+const MARK = {'Heads-up': 'outlook', 'Prepare now': 'preparation', 'Held back': 'held'};
 
 // ---------- replay
 let timeline;
@@ -356,7 +410,7 @@ function siteStatus(site, i) {
   if (i >= 0 && !REL[i].curves[site].some(v => v !== null)) return {row: null, ev: null, kind: 'missing'};
   const row = i >= 0 ? (L().rows[i] || {})[site] : null;
   if (row) { const ev = eventOf(row.event_id);
-    const kind = ev.prep_at !== null && ev.prep_at <= row.issued ? 'Preparation' : ev.outlook_at !== null && ev.outlook_at <= row.issued ? 'Outlook' : 'Held back';
+    const kind = ev.prep_at !== null && ev.prep_at <= row.issued ? 'Prepare now' : ev.outlook_at !== null && ev.outlook_at <= row.issued ? 'Heads-up' : 'Held back';
     return {row, ev, kind}; }
   for (let j = i - 1; j >= 0 && j >= i - 16; j--) { const prev = (L().rows[j] || {})[site]; if (!prev) continue;
     const ev = eventOf(prev.event_id); const notified = (ev.outlook_at !== null && ev.outlook_at <= REL[i].t) || (ev.prep_at !== null && ev.prep_at <= REL[i].t);
@@ -367,7 +421,7 @@ function milestones() {
   const out = [], heldSeen = new Set();
   REL.forEach((r, i) => { if (r.t < timeline.start || r.t > timeline.end) return;
     for (const site of Object.keys(L().rows[i] || {})) { const row = L().rows[i][site], ev = eventOf(row.event_id);
-      if (row.action) out.push({t: r.t, i, site, kind: row.action === 'preparation_email' ? 'Preparation' : 'Outlook'});
+      if (row.action) out.push({t: r.t, i, site, kind: row.action === 'preparation_email' ? 'Prepare now' : 'Heads-up'});
       else if (row.held && ev.outlook_at === null && ev.prep_at === null && !heldSeen.has(ev.id)) { heldSeen.add(ev.id); out.push({t: r.t, i, site, kind: 'Held back'}); } } });
   return out;
 }
@@ -386,7 +440,7 @@ function openCase(index, time = null, site = null, reveal = false) {
   $('release-markers').replaceChildren(...ms.map(k => { const pct = pos(k.t); let lane = lanes.findIndex(last => pct - last >= 3); if (lane === -1) lane = lanes.length; lanes[lane] = pct;
     const label = SHORT[k.site] + ' · ' + k.kind + ' · ' + fmtFull(k.t);
     const b = action('', {class: 'timeline-marker', title: label, 'aria-label': label, 'data-time': k.t, 'data-site': k.site, style: '--position:' + pct + '%;--offset:' + (lane * 25) + 'px'}, () => { state.site = k.site; setTime(k.t); });
-    b.append(el('span', {class: 'marker-symbol marker-' + (k.kind === 'Held back' ? 'held' : k.kind.toLowerCase()), 'aria-hidden': 'true'})); return b; }));
+    b.append(el('span', {class: 'marker-symbol marker-' + MARK[k.kind], 'aria-hidden': 'true'})); return b; }));
   $('release-markers').style.setProperty('--marker-height', Math.max(1, lanes.length) * 25 + 'px');
   $('milestones').replaceChildren(...ms.map(k => action(SHORT[k.site] + ' · ' + k.kind + ' · ' + fmtDay(k.t), {'data-time': k.t, 'data-site': k.site}, () => { state.site = k.site; setTime(k.t); })));
   if (!ms.length) $('milestones').append(el('span', {class: 'small sub'}, 'Nothing was flagged in this period at this screening level.'));
@@ -460,16 +514,16 @@ function renderSelected(sel, i) {
       ? `An earlier forecast flagged heavy rain for ${SHORT[site]}, but this update no longer reaches ${D.threshold} mm in 24 hours. Withdrawal notices are not built yet, so nothing is sent.`
       : `No 24-hour total reaches ${D.threshold} mm in this forecast update. The highest is ${num(peak)} mm.`));
   } else {
-    const status = el('p', {class: 'status-label' + (sel.kind === 'Preparation' ? ' status-prepare' : sel.kind === 'Held back' ? ' status-held' : '')}); status.append(term(sel.kind)); decision.append(status);
+    const status = el('p', {class: 'status-label' + (sel.kind === 'Prepare now' ? ' status-prepare' : sel.kind === 'Held back' ? ' status-held' : '')}); status.append(term(sel.kind)); decision.append(status);
     const agree = row.mr === null ? 'Ensemble not available for this update.' : `${row.mr} of ${row.ma} ensemble forecasts agree.`;
     const lead = row.lead_h < 1 ? 'The flagged window has already started.' : `The flagged window starts in ${dur(row.lead_h)}.`;
     let sentence;
-    if (row.action === 'outlook_flag') sentence = `Outlook flag raised for ${SHORT[site]}. ${lead} ${agree}`;
-    else if (row.action === 'preparation_email') sentence = `Preparation email sent to ${SHORT[site]}. ${lead} ${agree}`;
+    if (row.action === 'outlook_flag') sentence = `Heads-up sent to the site manager at ${SHORT[site]}. ${lead} ${agree}`;
+    else if (row.action === 'preparation_email') sentence = `"Prepare now" email sent to the site manager at ${SHORT[site]}. ${lead} ${agree}`;
     else if (sel.kind === 'Held back') sentence = `The main forecast flags heavy rain, but only ${row.mr} of ${row.ma} ensemble forecasts agree and ${state.level} are needed. Nothing is sent.`;
     else sentence = `${SHORT[site]} has already been notified for this event. Nothing new is sent.`;
     decision.append(el('p', {class: 'lead-sentence'}, sentence));
-    const sentBits = []; if (ev.outlook_at !== null && ev.outlook_at <= row.issued) sentBits.push('outlook flag ' + fmtFull(ev.outlook_at)); if (ev.prep_at !== null && ev.prep_at <= row.issued) sentBits.push('preparation email ' + fmtFull(ev.prep_at));
+    const sentBits = []; if (ev.outlook_at !== null && ev.outlook_at <= row.issued) sentBits.push('heads-up ' + fmtFull(ev.outlook_at)); if (ev.prep_at !== null && ev.prep_at <= row.issued) sentBits.push('"prepare now" email ' + fmtFull(ev.prep_at));
     decision.append(factList([
       ['First flagged 24-hour window', fmtTime(row.ws) + ' to ' + fmtFull(row.ws + day)],
       ['Highest 24-hour forecast in the flagged period', num(row.peak) + ' mm'],
@@ -477,7 +531,7 @@ function renderSelected(sel, i) {
       ['Ensemble agreement', row.mr === null ? 'Not available for this update' : `${row.mr} of ${row.ma}` + (state.level ? (row.mr >= state.level ? ' · meets' : ' · below') + ' the ' + state.level + ' needed' : '')],
       ['Sent so far for this event', sentBits.length ? sentBits.join('; ') : 'Nothing yet']]));
     if (row.action) { const key = row.event_id + '|' + row.action;
-      if (L().emails[key]) addMail(decision, L().emails[key], row.action === 'preparation_email' ? 'Site drill email' : 'Site outlook notice (drill)');
+      if (L().emails[key]) addMail(decision, L().emails[key], row.action === 'preparation_email' ? '"Prepare now" email to the site manager (drill)' : 'Heads-up to the site manager (drill)');
       if (L().emails[key + '|coordinator']) addMail(decision, L().emails[key + '|coordinator'], 'Coordinator drill email'); }
   }
 
@@ -486,7 +540,7 @@ function renderSelected(sel, i) {
   const w = el('div', {class: 'tablewrap'}), t = el('table'), head = el('tr');
   ['Published (IST)', 'Highest 24-hour forecast (mm)', 'Flagged window starts (IST)', 'Ensemble agreement', 'What happened'].forEach(x => head.append(el('th', {}, x))); t.append(head);
   for (let j = 0; j <= i; j++) { if (REL[j].t < timeline.start) continue; const r = (L().rows[j] || {})[site], vals = REL[j].curves[site].filter(v => v !== null);
-    const what = !r ? 'No flag' : r.action === 'outlook_flag' ? 'Outlook flag raised' : r.action === 'preparation_email' ? 'Preparation email sent' : r.held ? 'Held back: too few ensemble forecasts agree' : 'Flagged, nothing new sent';
+    const what = !r ? 'No flag' : r.action === 'outlook_flag' ? 'Heads-up sent' : r.action === 'preparation_email' ? '"Prepare now" email sent' : r.held ? 'Held back: too few ensemble forecasts agree' : 'Flagged, nothing new sent';
     const tr = el('tr'); [fmtTime(REL[j].t), num(Math.max(...vals, 0)), r ? fmtTime(r.ws) : '', r && r.mr !== null ? r.mr + ' of ' + r.ma : '', what].forEach(x => tr.append(el('td', {}, x))); t.append(tr); }
   w.append(t); h.append(w); history.append(h);
 }
@@ -499,7 +553,7 @@ function renderOutcome(host, sel, i) {
   for (const s of D.sources) { const vals = D.obs[s.key][site].filter(p => p[0] > a && p[0] - day < b).map(p => p[1]);
     const peak = vals.length ? Math.max(...vals) : null; let timing = '';
     if (ev) { const sp = L().score[s.key].spells.find(x => x.event_id === ev.id);
-      timing = sp ? (sp.notice_h > 0 ? dur(sp.notice_h) + ' of notice from the email of ' + fmtDay(sp.issued) : 'Email of ' + fmtDay(sp.issued) + ' came ' + dur(-sp.notice_h) + ' after') : (ev.prep_at === null ? 'No preparation email was sent' : ''); }
+      timing = sp ? (sp.notice_h > 0 ? dur(sp.notice_h) + ' of notice from the email of ' + fmtDay(sp.issued) : 'Email of ' + fmtDay(sp.issued) + ' came ' + dur(-sp.notice_h) + ' after') : (ev.prep_at === null ? 'No "prepare now" email was sent' : ''); }
     else { const missed = L().score[s.key].spells.find(x => x.site === site && x.outcome === 'miss' && x.reached > a && x.reached < b); if (missed) timing = 'Not flagged: missed'; }
     const tr = el('tr'); [sourceName(s.key, site), peak === null ? 'No data in this period' : num(peak) + ' mm', peak === null ? '' : peak >= D.threshold ? 'Reached ' + D.threshold + ' mm' : 'Stayed below ' + D.threshold + ' mm', timing].forEach(x => tr.append(el('td', {}, x))); t.append(tr); }
   wrap.append(t); host.append(wrap);
@@ -517,7 +571,7 @@ function openReplayAt(time, site, eventId) {
 
 // ---------- performance
 const metrics = {hits: 'Warned in time', late: 'Warned late', misses: 'Missed', false_alarms: 'False alarms'};
-$('performance-sub').textContent = `Preparation emails · forecast updates from ${fmtDay(D.coverage.first_run_ms)} to ${fmtDay(D.coverage.last_run_ms)} 2024`;
+$('performance-sub').textContent = `"Prepare now" emails · forecast updates from ${fmtDay(D.coverage.first_run_ms)} to ${fmtDay(D.coverage.last_run_ms)} 2024`;
 $('more-sources').addEventListener('click', () => { state.allSources = !state.allSources; renderPerformance(); });
 function renderPerformance() {
   const cards = $('scorecards'); cards.replaceChildren();
@@ -530,7 +584,7 @@ function renderPerformance() {
     const grid = el('div', {class: 'metrics'});
     for (const [metric, label] of Object.entries(metrics)) { const b = action('', {class: 'metric', 'aria-pressed': String(s.key === state.source && metric === state.metric)}, () => { state.source = s.key; state.metric = metric; renderPerformance(); });
       b.append(el('strong', {}, sum[metric]), el('span', {}, label)); grid.append(b); }
-    card.append(grid, el('p', {class: 'small sub'}, `${sum.observed_spells} observed heavy-rain spells · ${sum.notices} preparation emails`),
+    card.append(grid, el('p', {class: 'small sub'}, `${sum.observed_spells} observed heavy-rain spells · ${sum.notices} "prepare now" emails`),
       el('p', {class: 'small sub'}, sum.median_notice_hours === null ? 'No emails in time' : 'Typical notice before the rain reached the trigger: ' + dur(sum.median_notice_hours)));
     cards.append(card); }
   $('coverage').textContent = `Screening level: ${levelText()}. Forecast data cover ${D.coverage.forecast_sites.length} of ${SITES.length} registered sites; scores describe the archived cases only. ` + (D.coverage.without_ensemble ? `${D.coverage.without_ensemble} of ${D.coverage.runs} forecast updates have no ensemble in the archive and were not screened.` : `All ${D.coverage.runs} forecast updates have an ensemble in the archive.`) + ' Click a number to see the cases behind it.';
@@ -552,55 +606,173 @@ function renderPerformance() {
   $('cmpNote').textContent = 'Typical notice is the middle value of the time between the email and the observed rain reaching the trigger. The highlighted rows are the level the page opens on.';
 })();
 
-// ---------- current forecast
-(function () {
-  const Lv = D.live, host = $('live');
-  if (!Lv) { $('gen').textContent = 'none saved'; $('liveMeta').textContent = 'No current forecast has been fetched yet.'; return; }
-  $('gen').textContent = 'taken ' + fmtFull(Lv.generated_ms);
-  $('liveMeta').textContent = `Latest forecast update published ${fmtFull(Lv.latest_run_available_ms)}, ${dur(Lv.latest_run_age_hours, 1)} before the snapshot` + (Lv.stale ? '. This is older than expected; check the feed.' : '.') + ' This page does not refresh itself. Sites needing attention come first. Rainfall display: 24-hour windows ending after the snapshot and by ' + fmtFull(Lv.period_end_ms) + ' (seven days). These are not seven-day accumulated totals; a window can begin before the snapshot.';
-  const STATUS = {'Prepare': ['var(--critical)', '▲'], 'Outlook': ['var(--warning)', '◆'], 'Watching (low ensemble support)': ['var(--muted)', '○'], 'No heavy rain flagged': ['var(--good)', '✓'], 'Forecast data not yet loaded': ['var(--muted)', '○']};
-  for (const s of Lv.sites) { const c = el('div', {class: 'card'}); c.append(el('h3', {}, s.short), el('div', {class: 'sub small'}, s.site_name + ', ' + s.state_name));
-    const st = el('div', {class: 'status'}), dot = el('span', {class: 'dot'}); dot.style.background = STATUS[s.status][0]; st.append(dot, document.createTextNode(STATUS[s.status][1] + ' ' + s.status)); c.append(st);
-    if (s.status === 'Forecast data not yet loaded') { c.append(el('p', {class: 'sub'}, 'Unable to assess rainfall risk until forecast data are loaded for this site.')); host.append(c); continue; }
-    if (s.peak_mm_24h === null) { c.append(el('p', {class: 'sub'}, 'No valid 24-hour rainfall totals are available in the displayed period.')); host.append(c); continue; }
-    const big = el('div', {class: 'big'}, num(s.peak_mm_24h) + ' '); big.append(el('span', {class: 'unit'}, 'mm / 24 h · highest rainfall total shown')); c.append(big);
-    c.append(el('p', {class: 'sub'}, 'Highest in the 24 hours ending ' + fmtFull(s.peak_window_end_ms) + '.'));
-    const n = s.ens_members_reaching_any;
-    if (n === null) c.append(el('p', {class: 'sub'}, 'An ensemble member exceedance count is unavailable for the displayed period.'));
-    else if (s.status === 'No heavy rain flagged' && n >= Lv.min_members) c.append(el('p', {}, `${n} of ${s.ens_members_assessed} available IFS ensemble members reach ${D.threshold} mm in at least one displayed 24-hour window. The current rule also requires a qualifying main-forecast event, so this count alone does not raise a notice.`));
-    else c.append(el('p', {class: 'sub'}, `${n} of ${s.ens_members_assessed} available IFS ensemble members reach ${D.threshold} mm in at least one displayed 24-hour window.`));
-    if (s.event) c.append(el('p', {}, `Event ${s.event.event_id}: window from ${fmtFull(s.event.window_start_ms)} to ${fmtFull(s.event.spell_end_ms)}, up to ${num(s.event.peak_mm_24h)} mm in 24 hours.`));
-    lineChart(c, {width: 380, height: 240, threshold: D.threshold, title: '24-hour rainfall totals by window end', tableEvery: 4, series: [
-      {name: 'Main forecast', color: 'var(--s1)', points: s.ifs},
-      {name: 'Ensemble middle', color: 'var(--s2)', points: s.ens_median, tol: 21600000},
-      {name: 'Ensemble high end (9 in 10 are below)', color: 'var(--s3)', points: s.ens_p90, tol: 21600000}]});
-    host.append(c); }
-})();
-
 openCase(0);
 renderPerformance();
 
-(function renderGfs() {
-  const snapshot = D.gfs, host = $('gfs');
-  if (!snapshot) { $('gfs-meta').textContent = 'No GFS snapshot has been downloaded yet.'; return; }
-  $('gfs-meta').textContent = 'Run initialised ' + fmtFull(snapshot.run_ms) + ' · retrieved snapshot ' + fmtFull(snapshot.generated_ms) + '. Rainfall display: 24-hour windows ending after this snapshot and by ' + fmtFull(snapshot.period_end_ms) + ' (seven days), not seven-day accumulated totals. A window can begin before the snapshot. The original publication time has not been verified.';
-  const sites = Object.fromEntries(snapshot.sites.map(s => [s.site_id, s]));
-  for (const registered of SITES) {
-    const s = sites[registered.id], card = el('section', {class: 'card'});
-    card.append(el('h3', {}, registered.short));
-    if (!s || s.peak_mm_24h === null) { card.append(el('p', {class: 'sub'}, 'GFS rainfall data are unavailable for this site.')); host.append(card); continue; }
-    card.append(el('div', {class: 'big'}, num(s.peak_mm_24h) + ' mm / 24 h'), el('p', {class: 'sub'}, 'Highest sampled 24-hour rainfall total shown, ending ' + fmtFull(s.peak_window_end_ms) + '.'));
-    card.append(el('p', {}, s.peak_mm_24h >= D.threshold ? 'The GFS rainfall guidance reaches the provisional ' + D.threshold + ' mm / 24 h trigger.' : 'The sampled GFS rainfall totals remain below the provisional ' + D.threshold + ' mm / 24 h trigger.'));
-    const rainChart = el('div'); card.append(rainChart);
-    lineChart(rainChart, {width: 380, height: 230, title: 'GFS 24-hour rainfall totals (mm)', threshold: D.threshold, tableEvery: 1,
-      series: [{name: 'GFS rainfall', color: 'var(--s1)', points: s.rain, tol: 12 * hour}]});
-    card.append(el('p', {class: 'sub'}, 'Highest sampled wind: ' + num(s.max_wind_ms) + ' m/s; gust: ' + num(s.max_gust_ms) + ' m/s.'));
-    const windChart = el('div'); card.append(windChart);
-    lineChart(windChart, {width: 380, height: 230, title: 'GFS wind and gust guidance (m/s)', tableEvery: 1, unit: 'm/s', axisLabel: 'Wind speed (m/s)', instant: true,
-      series: [{name: '10 m wind', color: 'var(--s2)', points: s.wind, tol: 12 * hour}, {name: 'Gust', color: 'var(--s3)', points: s.gust, tol: 12 * hour}]});
-    host.append(card);
-  }
+// ---------- 2024 headline (top of the replay tab)
+(function renderProof() {
+  const host = $('proof'), gs = D.levels_data[D.default_level].score.gsod, imd = D.levels_data[D.default_level].score.imd;
+  if (!gs) { host.hidden = true; return; }
+  const s = gs.summary, names = SITES.filter(x => D.coverage.forecast_sites.includes(x.id)).map(x => x.short).join(', ');
+  host.append(el('p', {class: 'eyebrow'}, `October to December 2024 · ${names} · every archived forecast replayed as it was issued`));
+  host.append(el('p', {class: 'big-line'}, `The system would have sent ${s.notices} "prepare now" emails. ${s.hits} arrived before the heavy rain, typically ${dur(s.median_notice_hours)} ahead.`));
+  const stats = el('div', {class: 'stats'});
+  for (const [v, label] of [[s.observed_spells, 'heavy-rain events'], [s.hits, 'warned in time'], [s.late, 'warned late'], [s.misses, 'missed'], [s.false_alarms, 'false alarms']])
+    { const d = el('div'); d.append(el('strong', {}, String(v)), document.createTextNode(label)); stats.append(d); }
+  host.append(stats);
+  host.append(el('p', {class: 'small sub'}, `Checked against the nearest official weather station to each site.` + (imd ? ` Against IMD's gridded rain-gauge analysis: ${imd.summary.hits} in time, ${imd.summary.late} late, ${imd.summary.misses} missed, ${imd.summary.false_alarms} false alarm${imd.summary.false_alarms === 1 ? '' : 's'}.` : '') + ' Full scorecards are under Technical details.'));
+  const go = el('div', {class: 'step-buttons'});
+  D.cases.forEach((c, i) => { if (c.named) go.append(action('Step through ' + c.label.split(' (')[0], {}, () => { openCase(i); $('replay').scrollIntoView({behavior: 'smooth'}); })); });
+  host.append(go);
 })();
+
+// ---------- Today
+(function renderToday() {
+  const T = D.today;
+  if (!T) { $('today').replaceChildren(el('p', {class: 'empty'}, 'No current forecast has been prepared for this page.')); return; }
+  const TIER = {prepare: ['Prepare now', 'Heavy rain expected within 2 days'], headsup: ['Heads-up', 'Heavy rain expected in 2–7 days'],
+                watch: ['Watch', 'Some forecasts show heavy rain'], clear: ['Clear', 'No heavy rain expected']};
+  const COL = {prepare: 'var(--t-prepare)', headsup: 'var(--t-headsup)', watch: 'var(--t-watch)', clear: 'var(--t-clear)'};
+  const S = T.sites, byId = Object.fromEntries(S.map(s => [s.id, s])), thr = T.threshold;
+  const dot = t => { const d = el('span', {class: 't-dot'}); d.style.background = COL[t]; return d; };
+  const wd = ms => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(ms + IST).getUTCDay()] + ' ' + fmtDay(ms);
+  const bestDay = s => s.days.reduce((a, b) => (b.m > a.m || (b.m === a.m && b.main > a.main)) ? b : a, s.days[0]);
+  const when = s => s.ws ? 'around ' + wd(s.ws) : 'around ' + wd(bestDay(s).s);
+  $('today-meta').textContent = `Forecast of ${fmtDay(T.run_ms)}, published ${fmtFull(T.available_ms)} · next update expected about ${fmtTime(T.next_update_ms)} IST · all times IST`;
+  for (const t of ['prepare', 'headsup', 'watch', 'clear']) { const c = el('div', {class: 't-chip'}); c.append(el('strong', {}, String(T.counts[t]))); const l = el('span'); l.append(dot(t), document.createTextNode(TIER[t][0])); c.append(l); $('today-chips').append(c); }
+
+  // India map (official outline from the IRT state boundaries)
+  const svg = $('india-map'), X = lon => (lon - 67.5) * 16.6, Y = lat => (37.6 - lat) * 17.3;
+  for (const ring of T.outline) svg.append(sv('path', {d: 'M' + ring.map(p => X(p[0]).toFixed(1) + ',' + Y(p[1]).toFixed(1)).join('L') + 'Z', fill: 'var(--soft)', stroke: 'var(--axis)', 'stroke-width': 1}));
+  for (const s of [...S].sort((a, b) => b.rank - a.rank)) {
+    const big = s.tier !== 'clear', g = sv('g', {role: 'button', tabindex: 0, 'aria-label': `${s.short}: ${TIER[s.tier][0]}`});
+    g.append(sv('circle', {cx: X(s.lon), cy: Y(s.lat), r: big ? 10 : 5.5, fill: COL[s.tier], stroke: '#fff', 'stroke-width': 2}));
+    if (big) g.append(sv('text', {x: X(s.lon), y: Y(s.lat) + 4, 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 700, fill: s.tier === 'watch' ? '#2b2300' : '#fff'}, s.rank));
+    g.append(sv('title', {}, `${s.short} — ${TIER[s.tier][0]}`));
+    g.addEventListener('click', () => openSite(s.id, true)); g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openSite(s.id, true); } });
+    svg.append(g);
+  }
+  for (const t of ['prepare', 'headsup', 'watch', 'clear']) { const l = el('span'); l.append(dot(t), document.createTextNode(TIER[t][0] + ' — ' + TIER[t][1])); $('map-legend').append(l); }
+  $('map-legend').append(el('span', {}, 'Tap a site to open it'));
+
+  // priority list
+  const listed = S.filter(s => s.tier !== 'clear'), clear = S.filter(s => s.tier === 'clear');
+  if (!listed.length) $('prio').append(el('p', {class: 'sub'}, 'No site needs attention in this forecast.'));
+  for (const s of listed) {
+    const b = action('', {'aria-pressed': 'false', 'data-id': s.id}, () => openSite(s.id, true));
+    const line = s.tier === 'watch' && !s.sm ? `${s.mr} in ${s.ma} forecasts show heavy rain · ${when(s)}` : `Heavy rain ${when(s)} · up to ${num(s.peak)} mm in 24 hours`;
+    const mid = el('span'); mid.append(el('strong', {}, s.short), el('br'), el('span', {class: 'small sub'}, line));
+    b.append(el('span', {class: 'rank'}, String(s.rank)), mid, el('span', {class: 'tag ' + s.tier}, TIER[s.tier][0]));
+    $('prio').append(b);
+  }
+  $('clear-sum').textContent = `${clear.length} sites: no heavy rain expected`;
+  $('clear-list').replaceChildren(...clear.map((s, i) => { const a = action(s.short, {class: 'case-link', style: 'display:inline;margin:0 4px 4px 0'}, () => openSite(s.id, true)); return a; }));
+  $('today-method').textContent = `Today tab: the forecast of ${fmtFull(T.run_ms)} for ${S.length} active sites, at the grid point nearest each site. Prepare now and Heads-up follow the replay rules: a 24-hour window of ${thr} mm or more in the main ECMWF forecast, starting within 2 days or within 7 days, with at least 10 of 51 ensemble forecasts (scaled to the members available) agreeing. Watch is display only, with no email: at least ${Math.round(T.watch_fraction * 100)}% of ensemble forecasts reach ${thr} mm, or the main forecast does but too few ensemble forecasts agree. Within a level, sites with more agreeing forecasts come first, then the earlier window, then the heavier peak. Days run from 05:30 to 05:30 IST. Community maps: GHSL 2020 population (an estimate, overstated in industrial estates), OpenStreetMap and IRT rural-facility records within 5 km.`;
+
+  // bars: rain per day
+  function bars(host, s) {
+    const W = 560, H = 220, m = {l: 34, r: 8, t: 18, b: 46}, n = s.days.length, bw = (W - m.l - m.r) / n;
+    const ymax = Math.max(thr * 1.25, ...s.days.map(d => d.wet || 0), ...s.days.map(d => d.main || 0)) * 1.08, Yv = v => m.t + (H - m.t - m.b) * (1 - Math.min(v, ymax) / ymax);
+    const c = sv('svg', {viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Rain per day for ' + s.short});
+    for (let v = 0; v < ymax; v += ymax > 160 ? 50 : 25) { c.append(sv('line', {x1: m.l, x2: W - m.r, y1: Yv(v), y2: Yv(v), stroke: 'var(--grid)'})); c.append(sv('text', {x: m.l - 5, y: Yv(v) + 4, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--muted)'}, v)); }
+    c.append(sv('line', {x1: m.l, x2: W - m.r, y1: Yv(thr), y2: Yv(thr), stroke: 'var(--critical)', 'stroke-dasharray': '5 4'}));
+    c.append(sv('text', {x: W - m.r, y: Yv(thr) - 4, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--critical)'}, `heavy-rain trigger ${thr} mm`));
+    s.days.forEach((d, i) => { const x = m.l + i * bw;
+      if (d.wet !== null) c.append(sv('rect', {x: x + bw * .16, width: bw * .68, y: Yv(d.wet), height: Math.max(0, Yv(0) - Yv(d.wet)), fill: '#cfe0f3', stroke: '#9dbbe0', 'stroke-width': .5, rx: 3}));
+      if (d.main !== null) c.append(sv('rect', {x: x + bw * .3, width: bw * .4, y: Yv(d.main), height: Math.max(1, Yv(0) - Yv(d.main)), fill: 'var(--s1)', rx: 3}));
+      c.append(sv('text', {x: x + bw / 2, y: H - m.b + 15, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--ink2)'}, wd(d.s).replace(/ (\w+)$/, '')));
+      c.append(sv('text', {x: x + bw / 2, y: H - m.b + 30, 'text-anchor': 'middle', 'font-size': 10.5, 'font-weight': d.m ? 700 : 400, fill: d.m ? 'var(--ink)' : 'var(--muted)'}, d.m ? d.m + '/' + d.n : '–')); });
+    c.append(sv('text', {x: 4, y: 11, 'font-size': 10, fill: 'var(--muted)'}, 'mm of rain per day'));
+    host.append(c);
+    legend(host, [{name: 'Most likely rain (main forecast)', color: 'var(--s1)', box: true}, {name: 'Wetter end (1 in 10 forecasts above)', color: '#cfe0f3', box: true}]);
+    host.append(el('p', {class: 'small sub'}, `x/${s.ma || 50} under each day = forecasts showing ${thr} mm or more that day. Days run 05:30 to 05:30 IST.`));
+  }
+  function alertPreview(host, s) {
+    const tier = s.tier === 'clear' ? null : s.tier, d = bestDay(s), start = s.ws || d.s;
+    const subject = s.tier === 'prepare' ? `Prepare now — heavy rain expected at ${s.short} from ${wd(start)}` : `Heads-up — heavy rain possible at ${s.short} ${when(s)}`;
+    const body = s.tier === 'prepare'
+      ? `Heavy rain of ${thr} mm or more in 24 hours is expected at the site from ${fmtFull(start)}, up to ${num(s.peak)} mm. Please clear drains, cover open waste cells, check stormwater and leachate storage and brief the shift team.`
+      : `Heavy rain of ${thr} mm or more in 24 hours may reach the site ${when(s)}. Please check drains, cover open waste cells and review stormwater and leachate storage. You will be told again before the rain if it firms up.`;
+    const box = el('div', {class: 't-mail'}), h = el('div', {class: 'h'});
+    h.append(document.createTextNode('To: Site manager, ' + s.short), el('br'), document.createTextNode('Subject: ' + subject));
+    const b = el('div', {class: 'b'}, body);
+    if (!tier || tier === 'watch') b.append(el('div', {class: 't-note'}, tier ? 'Example: sent only if this site moves up from Watch to Heads-up.' : 'Example of a heads-up. Nothing is sent while the site is clear.'));
+    box.append(h, b); host.append(box);
+  }
+  function moreDetail(host, s) {
+    const det = el('details'); det.append(el('summary', {}, 'More detail: other weather models and wind'));
+    const head = ['Day (05:30–05:30 IST)', 'ECMWF main (mm)'];
+    if (T.has.gfs) head.push('US GFS main (mm)'); head.push(`ECMWF forecasts ≥ ${thr} mm`); if (T.has.gefs) head.push(`US GEFS forecasts ≥ ${thr} mm`);
+    if (T.has.gust_ifs) head.push('ECMWF top gust (m/s)'); if (T.has.gfs) head.push('GFS top gust (m/s)');
+    const t = el('table', {class: 'days'}), tr = el('tr'); head.forEach((x, i) => tr.append(el('th', i ? {class: 'num'} : {}, x))); t.append(tr);
+    for (const d of s.days) { const r = [wd(d.s), num(d.main)]; if (T.has.gfs) r.push(num(d.gfs)); r.push(`${d.m} of ${d.n}`); if (T.has.gefs) r.push(`${d.gefs_m} of ${d.gefs_n}`);
+      if (T.has.gust_ifs) r.push(d.gust_ifs === null ? 'not published' : num(d.gust_ifs) + (d.gust_ifs_h < 24 ? '*' : '')); if (T.has.gfs) r.push(num(d.gust_gfs));
+      const row = el('tr'); r.forEach((x, i) => row.append(el('td', i ? {class: 'num'} : {}, x))); t.append(row); }
+    const w = el('div', {class: 'tablewrap'}); w.append(t); det.append(w);
+    det.append(el('p', {class: 'small sub'}, 'The US forecasts are shown for comparison; the priority level uses the ECMWF forecasts. Wind is guidance only: no wind trigger is set. * ECMWF publishes the strongest gust over the last hour every 3 hours up to 3.75 days ahead, nothing from 3.75 to 6 days, and over each 6 hours after that, so short gusts can be missed. GFS gusts are snapshots every 3 hours.'));
+    host.append(det);
+  }
+  let cmap = null;
+  function community(host, s) {
+    const C = T.community[s.id];
+    host.append(el('h3', {}, 'Who is around the site'));
+    if (!C) { host.append(el('p', {class: 'sub small'}, s.tier === 'clear' ? 'Community maps are prepared for the top five sites in the priority list.' : 'A community map is not prepared for this site yet.')); return; }
+    const people = C.population.total_5km, rnd = v => v >= 1e5 ? '≈ ' + (v / 1e5).toFixed(1) + ' lakh' : '≈ ' + (Math.round(v / 1000) * 1000).toLocaleString('en-IN');
+    const facts = el('div', {class: 't-facts'});
+    for (const [v, l] of [[rnd(people), 'people within 5 km (estimate)'], [C.counts.health, 'health facilities'], [C.counts.school, 'schools and colleges on record'], [C.counts.waterways + C.counts.waterbodies, 'streams, canals and water bodies']])
+      { const d = el('div'); d.append(el('strong', {}, String(v)), document.createTextNode(l)); facts.append(d); }
+    host.append(facts);
+    host.append(el('p', {class: 'small sub'}, 'People by distance: ' + C.population.rings.map(r => r.ring + ' ' + rnd(r.people).replace('≈ ', '')).join(' · ')));
+    const mapDiv = el('div', {id: 'community-map', role: 'region', 'aria-label': 'Community map around ' + s.short}); host.append(mapDiv);
+    const legendItems = [['Site', '#162927'], ['Health', '#c62828'], ['School / college', '#6a3fb5'], ['Panchayat office', '#455a64'], ['Community building', '#00796b'], ['Water', '#1e88e5']];
+    legend(host, legendItems.map(([n, c]) => ({name: n, color: c, dot: true})));
+    host.append(el('div', {class: 't-note'}, 'Population is a satellite-based estimate and is likely overstated in industrial estates. Facility records are incomplete: OpenStreetMap coverage varies, and the rural-facility records list high schools and above.'));
+    if (s.arcgis) { const p = el('p', {class: 'small'}); p.append(el('a', {href: s.arcgis, target: '_blank', rel: 'noopener'}, 'Open the full ArcGIS community map →'), document.createTextNode(' (signed-in users)')); host.append(p); }
+    const LF = window.LEAFLET;
+    if (!LF) { mapDiv.append(el('p', {class: 'empty'}, 'Map library not loaded.')); return; }
+    return () => {  // called once the container is on the page, so Leaflet can measure it
+    cmap = LF.map(mapDiv, {scrollWheelZoom: false}).setView([s.lat, s.lon], 13);
+    const esri = (name, label) => LF.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/${name}/MapServer/tile/{z}/{y}/{x}`, {maxZoom: 18, attribution: 'Tiles © Esri — ' + label});
+    const streets = esri('World_Street_Map', 'Esri, HERE, Garmin, © OpenStreetMap contributors'), sat = esri('World_Imagery', 'Esri, Maxar, Earthstar Geographics');
+    streets.addTo(cmap); LF.control.layers({'Streets': streets, 'Satellite': sat}, null, {collapsed: false}).addTo(cmap);
+    for (const w of C.water) { const ll = w.coords.map(c => [c[1], c[0]]);
+      (w.kind === 'waterbody' ? LF.polygon(ll, {color: '#1e88e5', weight: 1, fillOpacity: .35}) : LF.polyline(ll, {color: '#1e88e5', weight: 2.5})).bindTooltip(w.name || w.subtype).addTo(cmap); }
+    let outer = null;
+    for (const r of C.radii_km) { outer = LF.circle([s.lat, s.lon], {radius: r * 1000, color: '#096858', weight: 1.5, dashArray: '5 5', fill: false, interactive: false}).addTo(cmap);
+      LF.marker([s.lat + r / 111.2, s.lon], {interactive: false, icon: LF.divIcon({className: 'ring-label', html: r + ' km', iconSize: [40, 16], iconAnchor: [20, 16]})}).addTo(cmap); }
+    const COLF = {health: '#c62828', school: '#6a3fb5', panchayat: '#455a64', community: '#00796b'};
+    for (const f of C.facilities) LF.circleMarker([f.lat, f.lon], {radius: 6, color: '#fff', weight: 1.5, fillColor: COLF[f.cls] || '#333', fillOpacity: 1})
+      .bindPopup(`<b>${(f.name || f.cls).replace(/</g, '&lt;')}</b><br>${f.dist_km} km from the site · ${f.source}`).addTo(cmap);
+    LF.marker([s.lat, s.lon], {icon: LF.divIcon({className: 'c-site', iconSize: [16, 16]}), title: s.short, zIndexOffset: 1000}).bindPopup(`<b>${s.short}</b><br>${s.name}`).addTo(cmap);
+    cmap.fitBounds(outer.getBounds(), {padding: [8, 8]});
+    };
+  }
+  function openSite(id, scroll) {
+    const s = byId[id], host = $('today-site'); host.replaceChildren();
+    for (const b of document.querySelectorAll('#prio button')) b.setAttribute('aria-pressed', String(b.dataset.id === id));
+    const head = el('div', {class: 'forecast-head'}); const t = el('div'); t.append(el('h3', {class: 't-h'}, s.short), el('p', {class: 'small sub'}, `${s.name} · ${s.state}`));
+    head.append(t, el('span', {class: 'tag ' + s.tier}, TIER[s.tier][0])); host.append(head);
+    const banner = el('div', {class: 't-banner ' + s.tier});
+    const line = s.tier === 'clear' ? 'No heavy rain expected in the next seven days.'
+      : s.tier === 'watch' && !s.sm ? `${s.mr} of ${s.ma} forecasts show heavy rain, most likely ${when(s)}.`
+      : s.tier === 'watch' ? `The main forecast shows heavy rain ${when(s)}, but only ${s.sm} of ${s.ma} forecasts agree.`
+      : `Heavy rain expected ${when(s)}: up to ${num(s.peak)} mm in 24 hours. ${s.sm} of ${s.ma} forecasts agree.`;
+    const next = s.tier === 'clear' ? 'Nothing to do. The site is checked again at every forecast update.'
+      : s.tier === 'watch' ? 'No email is sent yet. The site is checked again at every forecast update.'
+      : s.tier === 'headsup' ? 'A heads-up has gone to the site manager. A "prepare now" email follows if the forecast holds within 2 days.'
+      : 'A "prepare now" email has gone to the site manager.';
+    banner.append(el('strong', {}, line), el('br'), el('span', {class: 'small'}, next)); host.append(banner);
+    const g = el('div', {class: 't-site-grid'}), left = el('div'), right = el('div');
+    left.append(el('h3', {}, 'Rain, day by day')); bars(left, s);
+    left.append(el('h3', {style: 'margin-top:14px'}, 'What the site manager receives')); alertPreview(left, s); moreDetail(left, s);
+    if (cmap) { cmap.remove(); cmap = null; }
+    const drawMap = community(right, s); g.append(left, right); host.append(g);
+    if (drawMap) drawMap();
+    if (scroll) host.scrollIntoView({behavior: 'smooth', block: 'start'});
+  }
+  openSite(S[0].id, false);
+})();
+
 </script>
 </body>
 </html>

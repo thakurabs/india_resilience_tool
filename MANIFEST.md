@@ -550,6 +550,21 @@ Aqueduct methodology note:
 | `read_the_docs_view.py` | Render the committed Technical Guidance Note HTML asset via `components.html`, including packaged-asset resolution and theme stamping helpers |
 | `state_summary_view.py` | State summary view for admin-focused overview flows |
 
+### `india_resilience_tool/assistant/`
+
+First prototype of the data-analysis assistant (CHG-0860), following `assistant/ARCHITECTURE.md` §15: the model proposes a typed plan, code validates and executes it. District level, eight heat metrics, local Ollama model, command line. Interpretations, defaults and usage rules are `draft`.
+
+| File | Purpose |
+|---|---|
+| `catalogue.py` | Eligible heat metrics, catalogue entries built from `metrics_registry` plus published master columns, draft interpretations, draft global defaults (SSP2-4.5, 2040-2060, mean) |
+| `rules.py` | Draft model-facing usage rules with `code` / `disclose` / `advise` enforcement |
+| `data.py` | Read-only district reader over `processed_optimised` (masters, yearly ensemble, yearly models) and place-name resolution with ambiguity detection |
+| `operations.py` | Deterministic operations: `rank` (ties at cutoff), `profile`, `compare`, `compare_places`, `threshold_crossing` (ensemble and per model, premise check), `model_agreement` (names dissenting models) |
+| `plan.py` | Plan JSON schema and validation (defaults, published selections, one-district operations, model-slip tolerance) |
+| `llm.py` | Thin model adapter: `OllamaModel` (`/api/chat`, JSON-schema output) and `ScriptedModel` for tests |
+| `loop.py` | Bounded loop: resolve, validate (max 3 tries), clarify/unsupported exits, execute, explain, verify quoted numbers; disclosures appended by code |
+| `cli.py` | `python -m india_resilience_tool.assistant.cli [--chat] [--json] [--trace] "question"` |
+
 ### `india_resilience_tool/compute/`
 
 | File | Purpose |
@@ -753,6 +768,8 @@ python -m pytest -q
 ```
 
 ### Test modules under `tests/`
+
+- `test_assistant_operations.py` / `test_assistant_loop.py`: assistant prototype (CHG-0860) — ranking order and ties, relative-change rules, threshold crossing and premise check, model agreement, place comparison, and the loop end to end on a synthetic bundle with a scripted model (validation retries, clarification, number verification, unsupported requests).
 
 #### App/UI/runtime
 - `test_app_adm2_cache.py`

@@ -23,6 +23,14 @@ for these sites have not been qualified; the station fetcher warns and skips
 unmapped sites. See [provider access review](PROVIDER_ACCESS.md) for subset
 routes and the distinction between live forecasts and historical runs.
 
+**Demo page (CHG-0844–0849, 12 November 2026).** `units.csv` lists all 37 Re Sustainability
+units from `Unit_1.xlsx` (36 active; states looked up from the IRT state boundaries;
+`load_units()` in `sites.py`). The Today tab ranks every active unit on one current
+forecast (`priority.py`), and the five highest-priority sites get a community map
+(`community.py`). The 2024 replay is unchanged and still covers Gummidipoondi, Jajpur and
+Haldia (`sites.csv`). The demo uses the 12 Nov 2026 00 UTC forecast; nothing refreshes
+automatically.
+
 Status: hindcast demo built. Site registry, forecast archive, observed-rainfall
 archive, replay with ensemble screening, scoring, dashboard, drill emails and a
 live snapshot are in place. Not built: withdrawal and change notices, scheduled
@@ -36,6 +44,7 @@ so this pilot runs from its own virtual environment in WSL:
 ```bash
 python3 -m venv ~/.venvs/ews
 ~/.venvs/ews/bin/pip install eccodes cfgrib xarray pandas pyarrow requests jinja2 h5netcdf h5py netCDF4 pytest
+~/.venvs/ews/bin/pip install rasterio pyproj pyshp   # community maps (CHG-0847); this venv only
 ```
 
 ## Data location
@@ -169,23 +178,64 @@ observed spells and scorecards. Rules, as implemented:
   notice. False alarm: a notice overlapping no observed spell.
 - Not implemented: withdrawal and material-change notices.
 
-## Dashboard, live snapshot and emails
+## Dashboard, current forecast and emails
 
 ```bash
-~/.venvs/ews/bin/python -m early_warning.live          # status from the latest archived runs
-~/.venvs/ews/bin/python -m early_warning.build_page    # writes site/index.html and outbox/*.eml
+# 1. current forecast for every active unit (raw files kept; parts already on disk are skipped)
+~/.venvs/ews/bin/python -m early_warning.fetch_current --run 2026111200 --dry-run
+~/.venvs/ews/bin/python -m early_warning.fetch_current --run 2026111200
+# 2. community data for the top sites of that forecast (see the Today tab's priority list)
+~/.venvs/ews/bin/python -m early_warning.community --sites HAL,BMW_RAJAHMUNDRY,GUM,CWMP_NELLORE,BMW_HOWRAH
+# 3. the page (uses the latest run in forecast_units/ unless --today-run is given)
+~/.venvs/ews/bin/python -m early_warning.build_page --today-run 2026111200
 ```
 
-`site/index.html` is one self-contained file with three tabs:
+`fetch_current.py` downloads, for one run: IFS rain for the main forecast and the ensemble at
+the same steps (3-hourly to 144 h, 6-hourly to 192 h; about 1.4 GB, 4 minutes); IFS main-forecast
+wind and gust and ensemble gust (about 1.3 GB, 5 minutes); and NOAA GFS and GEFS rain, wind and
+gust for an India box through NOMADS (about 150 MB but 1,792 paced requests, about 20 minutes).
+ECMWF files are whole global fields (no area subsetting exists); the raw GRIB is kept under
+`raw/ecmwf/run=<R>/` and `raw/noaa/run=<R>/` with SHA-256 manifests, so sites can be added later
+without downloading again. Site values go to `forecast_units/model=<model>/run=<R>.parquet`.
+ECMWF open data publish the gust (`10fg`) over the last hour every 3 hours to 90 h, not at all
+from 93 to 144 h, and over 6 hours after that; the page labels this.
 
-- **Hindcast Replay** steps through every archived forecast update. For each
-  update and site it shows the forecast as it stood, what the system would have
-  done, and (on request) the observed rain from every source.
-- **Performance** scores preparation emails against each observed source at the
-  selected ensemble screening level; each count opens the cases behind it.
-- **Current Forecast** is a saved snapshot from `live`; the page does not refresh.
+`site/index.html` is one self-contained file (Leaflet 1.9.4, BSD-2, is inlined from `vendor/`)
+with two tabs:
 
-Current Forecast rainfall headlines are **peak 24-hour totals (mm / 24 h)**,
+- **Today** (landing tab): headline counts, an India map of every active unit coloured by
+  priority (outline from the IRT state boundaries), and a priority list. Levels
+  (`priority.py`): **Prepare now** and **Heads-up** follow the replay rules (main-forecast
+  24-hour window of 65 mm or more starting within 2 or 7 days, and at least 10 of 51 ensemble
+  forecasts agreeing, scaled to the members available); **Watch** is display only, with no
+  email: at least `WATCH_MIN_FRACTION` (10%, provisional) of ensemble forecasts reach 65 mm, or
+  the main forecast does but the screen holds it back; otherwise **Clear**. Within a level: more
+  agreeing forecasts, then the earlier window, then the heavier peak. Opening a site (map dot or
+  list row) shows rain per day (05:30 to 05:30 IST), the message the Site manager would receive,
+  a table comparing GFS/GEFS and wind (guidance only), and for the top five sites a community
+  map: 1/3/5 km rings, GHSL population per ring, facilities and water on Esri street or
+  satellite tiles (internet needed for tiles), with a link to the private ArcGIS community
+  dashboard for Gummidipoondi, Bangalore and Mumbai.
+- **2024: would it have worked?** opens with the headline result (against the nearest official
+  station, at the operating screen) and steps through every archived forecast update. Outlook
+  and preparation notices are shown as **Heads-up** and **Prepare now**.
+- **Technical details** (folded, at the bottom) holds the performance scorecards, the
+  screening-level selector, the observed-source table and the method.
+
+`community.py` (CHG-0847) prepares, within 5 km of each requested site: people per ring from
+GHSL GHS-POP R2023A 2020 at 100 m (cells assigned by geodesic distance to the cell centre;
+two 1000 km tiles cached in `community/_ghsl/`); OpenStreetMap schools, health facilities,
+community buildings and water (queries and categories copied from the Visualize Rivers project
+and reviewed); and IRT rural-facility records (high schools and above, health centres and
+hospitals, panchayat headquarters; veterinary hospitals excluded). The Gummidipoondi ring totals
+reproduce Visualize Rivers' independent result to within 3%. GHSL spreads population over built-up
+area and overstates residents in industrial estates; the page rounds and labels it as an estimate.
+
+The previous **Current Forecast** tab (`live.py`, `gfs.py` snapshots) is replaced by Today;
+`build_live` and `build_gfs` remain in `build_page.py` for their regression tests but are no
+longer embedded.
+
+Former Current Forecast rainfall headlines are **peak 24-hour totals (mm / 24 h)**,
 not seven-day accumulated rainfall. The page builder limits rainfall window ends
 to after each source's saved snapshot time and no later than seven days after
 it, shows that cutoff, and recomputes the displayed peak and available IFS member

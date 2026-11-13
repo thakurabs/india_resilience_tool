@@ -6,10 +6,15 @@ from pathlib import Path
 
 PACKAGE_DIR = Path(__file__).resolve().parent
 SITES_CSV = PACKAGE_DIR / "sites.csv"
+#: All Re Sustainability units shown on the current-forecast page (from Unit_1.xlsx, 12 Nov 2026).
+#: The hindcast replay keeps using SITES_CSV.
+UNITS_CSV = PACKAGE_DIR / "units.csv"
 
 #: Downloaded extracts and the forecast archive live outside git.
 DATA_DIR = Path(os.environ.get("EWS_DATA_DIR", "/mnt/d/projects/emergency_warning_system/data"))
 FORECAST_DIR = DATA_DIR / "forecast"
+#: Current forecasts for the full unit list (rain, wind and gust from IFS, GFS and GEFS).
+FORECAST_UNITS_DIR = DATA_DIR / "forecast_units"
 
 #: Provisional shared trigger: mm of rain in a rolling 24-hour window.
 THRESHOLD_MM_24H = 65.0
@@ -33,6 +38,11 @@ HINDCAST_START, HINDCAST_END = "2024-10-01", "2024-12-15"
 #: Provisional; chosen from the screening comparison in the hindcast.
 OPERATING_MIN_MEMBERS = 10
 
+#: Current-forecast page only: a site is shown as "Watch" (display only, no email) when at
+#: least this fraction of ensemble members reach the trigger within seven days.
+#: Provisional (CHG-0846); 5 of 50 members.
+WATCH_MIN_FRACTION = 0.10
+
 #: Names for replay cases whose dates overlap these ranges (UTC dates), in the
 #: order they are listed on the page. Other cases are labelled by their dates.
 CASE_NAMES = [("Cyclone Fengal", "2024-11-25", "2024-12-02"), ("Cyclone Dana", "2024-10-22", "2024-10-27")]
@@ -45,3 +55,8 @@ OFFICIAL_LINKS = {"IMD": "https://mausam.imd.gov.in", "SACHET": "https://sachet.
 #: Chosen by distance among stations that reported in late 2024.
 GSOD_STATIONS = {"GUM": ("43278099999", "Nungambakkam (Chennai)"), "HAL": ("42811099999", "Diamond Harbour"),
                  "JAJ": ("42973099999", "Chandbali")}
+
+#: Private ArcGIS Online community dashboard built by the Visualize Rivers project (needs sign-in),
+#: and the sites it covers.
+ARCGIS_COMMUNITY_APP = "https://experience.arcgis.com/experience/ca717d17b13948629f5fba8b81754204"
+ARCGIS_COMMUNITY_SITES = ("GUM", "BLR", "MUM")

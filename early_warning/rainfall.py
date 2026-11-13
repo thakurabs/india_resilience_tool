@@ -63,3 +63,29 @@ def observed_rolling_24h(hourly: pd.DataFrame) -> pd.DataFrame:
     out = pd.concat(frames, ignore_index=True)
     out["window_start"] = out["window_end"] - pd.Timedelta(hours=WINDOW_HOURS)
     return out[["site_id", "window_start", "window_end", "rain_mm_24h"]]
+
+
+def accumulation_from_messages(messages: pd.DataFrame) -> pd.DataFrame:
+    """Rain accumulated since run start from GRIB accumulation messages (GFS/GEFS style).
+
+    Args:
+        messages: rows with ``site_id, model, member, run_time, start_step, end_step, value``
+            where ``value`` (mm, i.e. kg m**-2) covers ``(start_step, end_step]``. Messages that
+            start at 0 are already run-accumulated (GFS); others are intervals (GEFS resets
+            every 6 hours) and are chained onto the accumulation at their start step.
+
+    Returns:
+        Rows with ``site_id, model, member, run_time, step_h, tp_mm_since_run_start``, the
+        input shape of :func:`forecast_rolling_24h`. A step is omitted when its chain is broken
+        (the accumulation at the interval's start is unknown) or its value is missing.
+    """
+    out = []
+    for keys, grp in messages.groupby(_KEYS, sort=False):
+        cum = {0: 0.0}
+        for m in grp.sort_values(["end_step", "start_step"]).itertuples():
+            if m.end_step in cum or pd.isna(m.value) or m.start_step not in cum:
+                continue
+            cum[int(m.end_step)] = cum[int(m.start_step)] + float(m.value)
+        out += [dict(zip(_KEYS, keys), step_h=step, tp_mm_since_run_start=v) for step, v in cum.items() if step > 0]
+    cols = _KEYS + ["step_h", "tp_mm_since_run_start"]
+    return pd.DataFrame(out, columns=cols).sort_values(_KEYS + ["step_h"]).reset_index(drop=True)
