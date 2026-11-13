@@ -436,7 +436,7 @@ to work through, in order:
    correct its reading. Settle this in delivery step 1, not later.
 7. No latency or cost targets; CRAVIS answered in 15-60 s.
 
-Items 3-7 are still to be discussed; 15.2-15.5 record the discussion of item 1 and 15.6 of item 2.
+Items 4-7 are still to be discussed; 15.2-15.5 record item 1, 15.6 item 2 and 15.7 item 3.
 
 ### 15.2 Breadth: compute on existing yearly series, not on raw daily data
 
@@ -609,4 +609,71 @@ well beyond six steps.
 Order of work: (1) deterministic core first (catalogue, operations library, plan validator;
 see 15.5); (2) the loop with a scripted fake model to prove control flow, limits, checks and
 logging; (3) a real model behind the adapter, with R01-R10 as the first acceptance cases.
+
+### 15.7 Usage rules: what the model must know about each metric
+
+**Why.** In CRAVIS, rules written beside each dataset ("humidity is NULL for 2025, exclude
+it"; "observed data is authoritative through 2025") were obeyed whenever they applied. Limits
+the model had to work out for itself were missed: one ensemble series cannot measure model
+agreement (R09); observed and projected series are not continuous (R06). What the catalogue
+says shaped honesty more than the model's general caution. IRT should state its limits
+explicitly, per metric.
+
+**What a usage rule is.** A short, single-fact statement attached to a scope, with a reason
+and an enforcement type:
+
+| Field | Meaning |
+|---|---|
+| `id` | Stable identifier, e.g. `R-TEMPORAL-MODEL-HISTORY` |
+| `scope` | `global`, a metric family (e.g. all WBGT), or one metric slug |
+| `text` | One imperative sentence for the model, with its reason ("...because ...") |
+| `enforcement` | `code` (validator or check rejects or flags the plan), `disclose` (the answer must carry stated wording; step 6 verifies it) or `advise` (prompt text only) |
+| `disclosure` | User-facing wording when `enforcement` is `disclose` |
+| `source` | Evidence: a doc section, finding or change ID |
+| `status` | `draft` or `reviewed` |
+
+**Enforce in code wherever possible.** CRAVIS's rules were prompt text only. In IRT a rule
+should be checked by the validator (section 15.6, step 2) or the result checks (step 4)
+whenever it can be expressed as a condition, and shown to the model as well. Prompt-only
+`advise` rules are for interpretation that code cannot judge.
+
+**Kinds of rules, with illustrative candidates** (to verify before adoption):
+
+| Kind | Example |
+|---|---|
+| Temporal meaning | Model "historical" runs (1951-2014) are not observations; never describe them as the observed record |
+| Coverage | Derived from files, never hand-written: which levels, states, scenarios, periods and years exist; units withheld or blanked (for example, aridity for Lakshadweep was blanked on 2026-11-04) |
+| Meaning and non-substitution | Outdoor WBGT and shade WBGT measure different exposure; days with Tmax >=35 C are not days >=40 C; say which was used |
+| Comparison population | Block rankings are within the selected state unless a nationwide block analysis is explicitly supported |
+| Aggregation | Do not average percentages, percentiles or class values across units without a stated weighting; categorical classes are not continuous values |
+| Uncertainty | Model agreement is assessable only where `yearly_models` exists; otherwise say it cannot be assessed |
+| Scenario and baseline | Each metric's own baseline and scenario labels apply; do not treat different products' scenario labels as interchangeable |
+| Method provenance | State when a value is bias-corrected (for example, QDM-corrected wet-bulb metrics) and what that means in one plain sentence |
+
+**Where rules live.** Keep them declarative and versioned beside the metric registry
+(`india_resilience_tool/config/metrics_registry.py` is the source of truth for metrics).
+Either add an optional field to `MetricSpec` or keep a separate declarative module keyed by
+slug and family; config modules must stay free of import-time side effects. Coverage facts
+are computed from the bundle when the catalogue is built, not typed by hand, so they cannot
+drift.
+
+**How the model receives them.** Send only the rules relevant to the current request: global
+rules always, plus rules for the metrics and families in the candidate plan. CRAVIS loaded
+about 26,000 characters of schema on every turn; scoping keeps prompts small and the
+relevant rules prominent.
+
+**Writing style.** One fact per rule, imperative, with a reason; plain words a user would
+also understand, since `disclose` text reaches the user.
+
+**Quality gates.**
+
+- A test checks that every assistant-eligible metric has at least a meaning rule, a
+  temporal-meaning rule (or inherits a global one) and computed coverage.
+- Each rule cites its source; only `reviewed` rules count toward the gate.
+- A rule change is a config change: run the registry tests and record it in the change log.
+
+**First step.** Draft global rules (temporal meaning, comparison population, aggregation,
+uncertainty) and family rules for heat-stress metrics (WBGT, wet-bulb, temperature
+thresholds), since heat questions dominate the probes and representative questions, then
+send them for scientific review.
 
