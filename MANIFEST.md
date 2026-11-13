@@ -42,7 +42,13 @@ The crosswalk layer is currently **read-optimized and explanatory**. It is not y
 ## Quick reference
 
 - `early_warning/`: standalone rainfall early warning pilot in its own WSL
-  environment. `DISCUSSION_NOTES_20261112.md` consolidates the three-site demo
+  environment. Demo page (CHG-0844–0849): `units.csv` (37 Re Sustainability units,
+  `load_units()`), `fetch_current.py` (one current run for all units: IFS rain/wind/gust,
+  GFS/GEFS India extracts, raw GRIB kept), `priority.py` (Prepare now / Heads-up / Watch / Clear
+  ranking; tests `tests/test_priority.py`), `community.py` (GHSL ring population, OpenStreetMap
+  and IRT rural facilities for the top sites), `vendor/` (Leaflet 1.9.4, BSD-2). `build_page.py`
+  builds the Today tab (landing) and "2024: would it have worked?"; performance moved into
+  Technical details. `DISCUSSION_NOTES_20261112.md` consolidates the three-site demo
   direction, experiment findings, daily transfer estimates and deferred
   methodology/retention work (CHG-0843).
   `sites.csv` registers all six active IWM workbook sites;
@@ -422,6 +428,7 @@ Notes:
 | `REPRESENTATIVE_QUESTIONS.md` | Working draft (CHG-0822): Q01-Q37, A01-A06, and C01-C02 with an answerability class per question against the hazard-only `shared_data_20261029` delivery, plus a ten-probe CRAVIS reference list redrafted after the Atlas inventory (CHG-0824); analytical methods remain open, and executable CRAVIS prompts remain separate |
 | `evaluations/cravis/` | CHG-0321 human-gated, `n=1` CRAVIS interaction driver and evaluation framework (Node 18 + existing Playwright dependency; independent of `qa/`) |
 | `evaluations/cravis/ATLAS_INVENTORY.md` | CHG-0825 inventory of the public CRAVIS Atlas read on 2026-11-10 without login: places, 18 climate indicators, six externally sourced risk indices, sector layers, scenarios and periods, comparison with the IRT delivery, and stated gaps |
+| `evaluations/cravis/REFERENCE_PROBE_FINDINGS.md` | CHG-0845 report on the ten CRAVIS reference probes (2026-11-11/12): observed architecture (single ADK-style agent, six tools, model-written SQL, catalogue-embedded data rules), probe-by-probe findings, cross-cutting patterns, and lessons mapped to `assistant/ARCHITECTURE.md` with proposed (unapplied) updates |
 | `evaluations/cravis/cli.mjs` | Inert-on-import CLI exposing simulation, authentication capture, read-only page-structure inspection (`inspect-dom`), zero-send recon, existing-conversation UI inspection (`capture-ui`), one-prompt or one-probe campaign execution (with `--import-parent` for a follow-up in a new campaign, CHG-0837), verified block resolution (`resolve-block`, CHG-0838), observation-sheet rebuild from saved evidence (`reobserve`, CHG-0839), one-time probe authorisation and stop-on-doubt batch sending (`authorize`, `run-probes`, CHG-0841/0842), read-only stored-history capture and a consolidated evidence digest (`history`, `digest`, CHG-0843); live commands run hidden unless `--headed` (CHG-0840), human review locking, and locked report generation |
 | `evaluations/cravis/config/` | Fixed P01-P08 prompts and non-sent oracles, fourteen-dimension rubric, ten unscored reference probes R01-R10 (`probes.json`, CHG-0830), fixture selectors plus draft live selectors, origin policy, and API-content capture bounds |
 | `evaluations/cravis/lib/` | Pure hashing, validation, ledger, quota, redaction, download, CSV, scoring, review, reporting, reference-data, simulator, and browser workflow modules; CHG-0826..0831 add fresh/follow-up probe conversations, bounded redacted API-content capture, a completion fallback for pages without a busy signal, login-state write-back, and read-only DOM inspection; CHG-0835/0836 limit send blocking to proven page changes and always save evidence after a dispatched click |
