@@ -1,7 +1,7 @@
 # IRT Data Analysis Assistant — Product Scope and Proposed Architecture
 
 Status: Proposed design; no IRT assistant runtime implementation yet.
-Updated: 2026-11-08 (CHG-0817).
+Updated: 2026-11-13 (CHG-0846: working notes appended as §15).
 
 This design starts from the intended users and their decisions. It replaces the
 previous artifact-led blueprint with place assessment, location screening, and
@@ -405,3 +405,208 @@ Observed behaviors may inform product questions; they do not validate IRT method
 or establish scenario equivalence. The case study is n=1, not a general
 performance estimate. Method/source differences must not automatically be treated
 as missing IRT capabilities.
+
+## 15. Working notes from the CRAVIS probes (not yet adopted)
+
+Status: working notes recorded 2026-11-13 (CHG-0846) for reference while building and
+iterating on the assistant. They are proposals, not approved design; sections 1-14 remain
+authoritative until a note is adopted into them. Evidence and probe details are in
+`assistant/evaluations/cravis/REFERENCE_PROBE_FINDINGS.md`. As section 14 says, CRAVIS
+behaviour informs questions; it does not validate IRT methods.
+
+### 15.1 Why these notes exist
+
+Against the observed CRAVIS agent, this design is stronger on scientific control,
+provenance and honesty about uncertainty, and those choices are confirmed by CRAVIS's
+errors (model-chosen methods, unstated weights, causal speculation, an overclaim on model
+agreement). It is weaker on breadth: CRAVIS answered all ten probes, mostly by computing
+new results on the spot, while this design as written would decline several. The concerns
+to work through, in order:
+
+1. Breadth: what the assistant can compute (15.2-15.4).
+2. No plan-and-check loop: section 5 is a one-way pipeline, but CRAVIS's best answers came
+   from inspecting a result and revising (R06 noticed the question's premise was already
+   met; R07 defined its terms before measuring).
+3. No model-facing usage rules in the catalogue (15.3a).
+4. No designed retrieval over methodology text; CRAVIS's best-calibrated answer (R02) came
+   from curated method documents. The Read the Docs technical note could serve this.
+5. Visual output left to judgement; CRAVIS drew no chart or map in ten answers, including
+   one that asked for figures. Tie the visual type to the result type.
+6. Clarification policy still open; CRAVIS never clarified, and R03 needed a follow-up to
+   correct its reading. Settle this in delivery step 1, not later.
+7. No latency or cost targets; CRAVIS answered in 15-60 s.
+
+Items 3-7 are still to be discussed; 15.2-15.5 record the discussion of item 1 and 15.6 of item 2.
+
+### 15.2 Breadth: compute on existing yearly series, not on raw daily data
+
+What is already published (checked 2026-11-13 in `processed_optimised/`): 76 metrics,
+7.6 GB. For 56 of them, `yearly_models/` holds a value per year 1951-2100 for every
+district and block and for every individual climate model, and `yearly_ensemble/` holds
+the yearly ensemble mean and median (for example `txge35_extreme_heat_days`: columns
+`year, value, scenario, model, district_key`; about 160 MB of per-model files).
+
+Most of what CRAVIS computed on the spot is an operation on a yearly series, which IRT
+already has per model:
+
+| CRAVIS probe | Operation needed on existing data |
+|---|---|
+| R06 when does X exceed a threshold | First year the yearly series crosses a value (ensemble and per model) |
+| R07 has it become more erratic | Variability and trend statistics over yearly values, comparing windows |
+| R09 do models agree | Share of models agreeing on the sign of change, from `yearly_models` (CRAVIS could not do this) |
+| R08 heat and drought | Intersection of two filters on named metrics |
+
+Recommendation: do not convert raw daily climate model data into Parquet for the
+assistant, at least not now.
+
+- It reintroduces CRAVIS's main failure. R04 built a heat index from raw daily variables
+  and paired daily maximum temperature with daily mean humidity, overstating heat stress.
+  The IRT pipeline already handles bias correction, units and humidity at the time of
+  Tmax; raw access bypasses that.
+- It produces two numbers for one metric. An index computed from district-averaged daily
+  values differs from the published metric, so the assistant and dashboard would disagree.
+- Size and upkeep: district daily values for about 780 districts, 21 models, 3-4
+  scenarios, 150 years and 5-6 variables is roughly 15-20 billion values (blocks about
+  ten times more), and a second product to keep in step with every pipeline change.
+
+Instead:
+
+1. Build a reviewed operations library over yearly series (15.3c).
+2. Fill missing metrics through the pipeline on demand, as ordinary published metrics, so
+   they are reviewed, bias-corrected, dashboard-consistent, and get yearly series. First
+   candidates from the probes: days with Tmax above 40 C (IRT publishes >=30 and >=35 only;
+   R06) and annual total precipitation (all current precipitation metrics are extremes;
+   R07).
+3. Revisit raw daily data only on an explicit trigger: for example, repeated demand for
+   user-chosen thresholds that no published metric covers. Then consider a narrow,
+   reviewed precomputed series for that need, not general raw access.
+
+Limit to record as a catalogue rule now: yearly series, including the 1951-2014
+"historical" runs, are model output, not the observed record. A question about the
+observed historical record (as R07 asked) must be answered as unsupported, or answered
+from model history with that stated plainly.
+
+### 15.3 Three registries, not one
+
+The "registry" in section 4 conflates different things. Keep three:
+
+**a) Metric catalogue: what each metric is (largely exists).** Variable, units,
+threshold, baseline, scenarios, periods, ranking direction, supported levels, and whether
+yearly and per-model series exist. Generate it from the metric registry, bundle manifest
+and observed artifacts (section 6). Add one new field: short usage rules worded for the
+model, which in CRAVIS were the most reliable honesty mechanism. Examples:
+
+- Model historical runs are not observations.
+- Shade WBGT and outdoor WBGT measure different conditions; do not substitute one for the other.
+- Days >=35 C are not days >=40 C.
+- Block rankings are within the selected state.
+
+**b) Interpretation registry: how a broad concern becomes a defined analysis (empty;
+this is section 4's registry).** Entries map an intent to named metrics and rules; they are
+interpretations, not metric definitions. Illustrative drafts using current metrics, all
+subject to scientific review:
+
+| Intent | Draft entry |
+|---|---|
+| Heat stress for outdoor workers | `wbgt_outdoor_route_b_days_ge_30`; fallback `twb_days_ge_28` |
+| Extreme daytime heat | `txge35_extreme_heat_days`; secondary `txx_annual_max` |
+| Hot nights | `tasmin_tropical_nights_gt25` |
+| Meteorological drought | `spi6_count_events_lt_minus1`; aridity index as context |
+| Extreme rainfall | `pr_max_5day_precip`, `r95ptot_contribution_pct` |
+| Both heat and drought | Intersection of the top quartile on two named entries; no weights, stated as such |
+
+Each entry also fixes default scenario, period and statistic (ensemble mean or median),
+comparison population, ranking direction, tie handling, minimum coverage, and wording on
+what the entry does not measure.
+
+**c) Operations library: what calculations are allowed (new).** Generic, parameterised,
+reviewed once:
+
+- first year a threshold is crossed (ensemble and per model);
+- difference between two periods (absolute and percentage, with a non-zero check);
+- trend (for example Sen's slope with a Mann-Kendall test);
+- interannual variability (standard deviation, coefficient of variation) over a window;
+- share of models agreeing on the sign of change;
+- percentile rank within a defined population;
+- top-k with explicit ties;
+- intersection of filters.
+
+Each operation declares required inputs (for example "needs `yearly_models`"),
+missing-value handling and minimum years. The model selects an operation and its
+parameters; code performs the calculation. This is the middle path between CRAVIS's
+free SQL and reviewed definitions only.
+
+### 15.4 Operating with an empty interpretation registry
+
+- An empty registry is a valid starting state, not a blocker. With no entry for an
+  intent, the assistant offers two or three candidate metrics and asks which is meant, or
+  answers on one named metric and says so ("there is no reviewed measure of heat risk; this
+  ranks extreme-heat days").
+- Seed it from the questions already collected: `REPRESENTATIVE_QUESTIONS.md` (Q01-Q37)
+  and the probes R01-R10 show which intents recur. Draft 6-10 entries, each marked `draft`
+  until scientifically reviewed; only `reviewed` entries may act as silent defaults.
+- Add global defaults first (default scenario, period and ensemble statistic), reusing
+  the dashboard's current default selection. One record removes most clarifying questions.
+
+### 15.5 Suggested order
+
+1. Generate the metric catalogue (15.3a) from existing sources and add usage rules.
+2. Build operations library v1 (15.3c), about eight operations; this covers R06, R07 and R09.
+3. Draft 6-10 interpretation entries (15.3b) for scientific review.
+4. Add missing metrics through the pipeline only when questions require them; first
+   candidates are days with Tmax above 40 C and annual total precipitation.
+
+### 15.6 Agent loop: the model proposes, code decides
+
+The framework matters less than the shape of the loop. CRAVIS runs a free loop in which the
+model decides every step, writes the method and judges its own result; that gave breadth and
+also every error found in the probes. The IRT loop keeps inspect-and-revise inside fixed
+bounds:
+
+```text
+1. Resolve   (model) question + conversation state -> typed plan
+                     (interpretation entry or metric, operation, place, scenario, period)
+2. Validate  (code)  check the plan against the catalogue (exists, covered, valid
+                     dimensions); on failure return reasons to the model (max 2 tries)
+   +- Clarify exit:  registry marks the intent ambiguous, or the plan stays invalid -> ask
+3. Execute   (code)  run approved operations on published data -> structured result
+4. Check     (code)  automatic checks: empty or partial coverage, ties at the cutoff,
+                     threshold already crossed in the first year (the R06 premise),
+                     too few years, all values missing
+   +- Revise (model) if a check fires, the model may change the plan (max 2 revisions)
+5. Explain   (model) write the answer from the structured result only
+6. Verify    (code)  numbers quoted in the text match the result; disclosures present
+```
+
+R06's self-correction becomes a check that always runs; the clarify exit addresses R03. The
+model never writes a method (R04, R08), never explains beyond the result (R05), and cannot
+loop without limit. Every step and revision is logged in the plan record (sections 9, 11).
+
+Framework options considered:
+
+| Option | Fit |
+|---|---|
+| CrewAI (role-based multi-agent teams) | Poor: one agent with tools sufficed in CRAVIS; several agents add cost, latency, nondeterminism and weaken traceability of which step produced a number |
+| Google ADK (CRAVIS's framework) | Workable, but oriented to the free tool-calling loop this design avoids |
+| LangGraph (state machine: nodes, shared state, checkpoints, human-input interrupts, streaming) | Good shape match; its real advantages are durable checkpoints and resuming after a clarification across web requests. Costs: a large, fast-changing dependency and a layer between the service and the model provider |
+| Plain Python state machine (one state object, one function per step, thin model adapter) | Recommended start: deterministic steps are unit-testable without a model, no heavy new dependency, provider choice stays open |
+
+Reasons to start in plain Python:
+
+1. Most steps (validate, execute, check, verify) are ordinary code; only resolve, revise and
+   explain call the model.
+2. With a scripted fake model returning fixed plans, the whole loop, including R01-R10
+   cases, can be tested in pytest without model calls (section 12).
+3. The model/provider choice is open (section 13); a thin adapter ("return a structured
+   plan", "return the explanation") keeps it open.
+4. If each step is a function over a shared state object, moving to LangGraph later is
+   mechanical.
+
+Adopt LangGraph (or similar) when needed: conversations that must survive restarts,
+clarifications that pause and resume across separate web requests, or a graph that grows
+well beyond six steps.
+
+Order of work: (1) deterministic core first (catalogue, operations library, plan validator;
+see 15.5); (2) the loop with a scripted fake model to prove control flow, limits, checks and
+logging; (3) a real model behind the adapter, with R01-R10 as the first acceptance cases.
+
