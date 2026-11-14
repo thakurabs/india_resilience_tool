@@ -174,6 +174,11 @@ table.outcome td:first-child { width:38%; }
 .proof .stats div { background:var(--page); border-radius:8px; padding:8px 12px; min-width:120px; } .proof .stats strong { display:block; font-size:22px; }
 .technical > summary { padding:4px 0; } .technical[open] > summary { margin-bottom:10px; }
 @media(max-width:820px) { .t-grid, .t-site-grid, .how { grid-template-columns:minmax(0,1fr); } #community-map { height:320px; } }
+.story { border:2px solid var(--accent); }
+.story-text { font-size:16px; line-height:1.55; margin:6px 0 12px; max-width:80ch; }
+.story .step-buttons { align-items:center; } .story .drill-email-button { display:inline-block; margin:0; }
+button.primary { background:var(--accent); color:#fff; border-color:var(--accent); font-weight:650; }
+.story-dots { display:flex; gap:6px; margin-top:12px; } .story-dots span { width:9px; height:9px; border-radius:50%; background:var(--grid); } .story-dots span.on { background:var(--accent); }
 </style>
 </head>
 <body>
@@ -211,6 +216,7 @@ table.outcome td:first-child { width:38%; }
     <div class="view-head"><div><h2 id="replay-title">2024: would it have worked?</h2><p class="sub" id="replay-sub"></p></div>
       <label class="field">Case <select id="case"></select></label></div>
     <div class="card proof" id="proof"></div>
+    <div class="card story" id="story" aria-live="polite" hidden></div>
     <div class="card playback">
       <div class="playback-top">
         <div><span class="eyebrow">Replay time</span><p id="release-time" class="release-time" aria-live="polite"></p><p id="release-note" class="small sub"></p></div>
@@ -606,6 +612,78 @@ function renderPerformance() {
   $('cmpNote').textContent = 'Typical notice is the middle value of the time between the email and the observed rain reaching the trigger. The highlighted rows are the level the page opens on.';
 })();
 
+// ---------- guided cyclone stories (CHG-0850): each step drives the replay itself
+const story = {steps: [], i: 0, caseIndex: null};
+function obsPeak(key, site, a, b) { const v = (D.obs[key] && D.obs[key][site] || []).filter(p => p[0] > a && p[0] - day < b && p[1] !== null).map(p => p[1]); return v.length ? Math.max(...v) : null; }
+function rainLine(site, a, b) {
+  const bits = [], num = v => String(Math.round(v));  // whole millimetres for the story
+  if (D.obs.gsod) { const v = obsPeak('gsod', site, a, b), w = SRC.gsod.where[site]; if (v !== null && w && w.available !== false) bits.push(`${num(v)} mm at ${w.place.replace(' weather station', '')} station (${w.km} km away)`); }
+  if (D.obs.imd) { const v = obsPeak('imd', site, a, b); if (v !== null) bits.push(`${num(v)} mm in IMD's gauge analysis`); }
+  for (const k of ['imerg', 'cmorph']) if (D.obs[k]) { const v = obsPeak(k, site, a, b); if (v !== null) bits.push(`${num(v)} mm from the ${SRC[k].label.replace(' satellite', '')} satellite`); }
+  return bits.join(', ');
+}
+function buildStory(caseIndex) {
+  const c = D.cases[caseIndex], level = D.levels_data[D.default_level], steps = [];
+  const ms = milestones().filter(k => c.events.includes(((level.rows[k.i] || {})[k.site] || {}).event_id));
+  const station = level.score.gsod || level.score.imd;
+  for (const k of ms) {
+    const row = level.rows[k.i][k.site], ev = level.events.find(e => e.id === row.event_id), name = SHORT[k.site];
+    const agree = row.mr === null ? '' : `${row.mr} of ${row.ma} ensemble forecasts agree.`;
+    const lead = row.lead_h < 1 ? 'The heavy-rain window has already started.' : `The heavy-rain window starts in ${dur(row.lead_h)}.`;
+    if (k.kind === 'Heads-up') {
+      let text = `The forecast shows ${D.threshold} mm or more in 24 hours at ${name}. ${lead} ${agree} The site manager gets an early heads-up to line up staff and equipment.`;
+      const sp = station && station.spells.find(s => s.event_id === ev.id);
+      if (sp && row.ws < sp.start - 1.5 * day) text += ' This forecast puts the rain earlier than it eventually came, which is normal this far ahead; later forecasts sharpen the timing.';
+      steps.push({t: k.t, site: k.site, reveal: false, title: `${fmtDay(k.t)} · Heads-up to ${name}`, text, mail: row.event_id + '|outlook_flag'});
+    } else if (k.kind === 'Prepare now') {
+      steps.push({t: k.t, site: k.site, reveal: false, title: `${fmtDay(k.t)} · "Prepare now" to ${name}`,
+        text: `The heavy rain is now within two days. ${lead} ${agree} The site manager gets a "prepare now" email: clear drains, cover open waste cells, check stormwater and leachate storage.`, mail: row.event_id + '|preparation_email'});
+    } else {
+      const peak = Math.max(...['gsod', 'imd'].map(s => obsPeak(s, k.site, ev.span_start, ev.span_end)).filter(v => v !== null), -1);
+      steps.push({t: k.t, site: k.site, reveal: false, title: `${fmtDay(k.t)} · ${name} held back`,
+        text: `The main forecast showed heavy rain at ${name}, but only ${row.mr} of ${row.ma} ensemble forecasts agreed and ${D.default_level} are needed, so nothing was sent.` +
+              (peak >= 0 && peak < D.threshold ? ` In the end ${name} had at most ${num(peak)} mm in a day: a false alarm avoided.` : '')});
+    }
+  }
+  const last = ms.length ? ms[ms.length - 1].t : c.focus_start;
+  const warned = [...new Set(ms.filter(k => k.kind !== 'Held back').map(k => k.site))];
+  for (const site of warned) {
+    const evs = level.events.filter(e => c.events.includes(e.id) && e.site === site);
+    const a = Math.min(...evs.map(e => e.span_start)), b = Math.max(...evs.map(e => e.span_end));
+    steps.push({t: last, site, reveal: true, title: `What actually fell at ${SHORT[site]}`, text: `Highest rain in a day during the flagged period: ${rainLine(site, a, b)}. The trigger is ${D.threshold} mm.`});
+  }
+  const lines = [];
+  for (const site of warned) { for (const e of level.events.filter(e => c.events.includes(e.id) && e.site === site && e.prep_at !== null)) {
+    const sp = station && station.spells.find(s => s.event_id === e.id);
+    if (sp) lines.push(sp.notice_h > 0 ? `${SHORT[site]} was told about ${dur(sp.notice_h)} before the heavy rain arrived` : `${SHORT[site]}'s email came ${dur(-sp.notice_h)} after the heavy rain started`); } }
+  const avoided = steps.filter(s => s.text.includes('false alarm avoided')).map(s => SHORT[s.site]);
+  steps.push({t: last, site: warned[0] || c.site, reveal: true, title: 'The result',
+    text: (lines.length ? lines.join('; ') + '.' : 'No "prepare now" email was sent in this case.') + (avoided.length ? ` No false alarm at ${avoided.join(', ')}.` : '') + ' Checked against the nearest official weather station.'});
+  return steps;
+}
+function startStory(caseIndex) {
+  state.level = D.default_level; $('screening').value = state.level;
+  openView('replay'); openCase(caseIndex);
+  story.caseIndex = caseIndex; story.steps = buildStory(caseIndex); story.i = 0;
+  showStep(); $('story').scrollIntoView({behavior: 'smooth', block: 'start'});
+}
+function showStep() {
+  const host = $('story'), st = story.steps[story.i], c = D.cases[story.caseIndex];
+  openCase(story.caseIndex, st.t, st.site, st.reveal);
+  host.hidden = false; host.replaceChildren();
+  const head = el('div', {class: 'forecast-head'}), t = el('div');
+  t.append(el('p', {class: 'eyebrow'}, `${c.label.split(' (')[0]} · step ${story.i + 1} of ${story.steps.length}`), el('h3', {class: 't-h'}, st.title));
+  head.append(t, action('Leave story', {}, () => { host.hidden = true; story.steps = []; })); host.append(head);
+  host.append(el('p', {class: 'story-text'}, st.text));
+  const row = el('div', {class: 'step-buttons'});
+  const back = action('← Back', {}, () => { story.i--; showStep(); }), next = action(story.i === story.steps.length - 1 ? 'Finish' : 'Next →', {class: 'primary'}, () => { if (story.i < story.steps.length - 1) { story.i++; showStep(); } else { host.hidden = true; story.steps = []; } });
+  back.disabled = story.i === 0; row.append(back, next);
+  const mail = st.mail && D.levels_data[D.default_level].emails[st.mail];
+  if (mail) addMail(row, mail, st.mail.endsWith('preparation_email') ? '"Prepare now" email to the site manager (drill)' : 'Heads-up to the site manager (drill)');
+  host.append(row);
+  const dots = el('div', {class: 'story-dots', 'aria-hidden': 'true'}); dots.append(...story.steps.map((_, j) => el('span', {class: j === story.i ? 'on' : ''}))); host.append(dots);
+}
+
 openCase(0);
 renderPerformance();
 
@@ -622,7 +700,7 @@ renderPerformance();
   host.append(stats);
   host.append(el('p', {class: 'small sub'}, `Checked against the nearest official weather station to each site.` + (imd ? ` Against IMD's gridded rain-gauge analysis: ${imd.summary.hits} in time, ${imd.summary.late} late, ${imd.summary.misses} missed, ${imd.summary.false_alarms} false alarm${imd.summary.false_alarms === 1 ? '' : 's'}.` : '') + ' Full scorecards are under Technical details.'));
   const go = el('div', {class: 'step-buttons'});
-  D.cases.forEach((c, i) => { if (c.named) go.append(action('Step through ' + c.label.split(' (')[0], {}, () => { openCase(i); $('replay').scrollIntoView({behavior: 'smooth'}); })); });
+  D.cases.forEach((c, i) => { if (c.named) go.append(action('Step through ' + c.label.split(' (')[0], {class: 'primary'}, () => startStory(i))); });
   host.append(go);
 })();
 

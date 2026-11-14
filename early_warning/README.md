@@ -217,7 +217,11 @@ with two tabs:
   satellite tiles (internet needed for tiles), with a link to the private ArcGIS community
   dashboard for Gummidipoondi, Bangalore and Mumbai.
 - **2024: would it have worked?** opens with the headline result (against the nearest official
-  station, at the operating screen) and steps through every archived forecast update. Outlook
+  station, at the operating screen) and steps through every archived forecast update. Two guided
+  stories (CHG-0850), "Step through Cyclone Dana / Fengal", walk through each case one step at a
+  time (Back / Next, no auto-play). Each step sets the replay to that moment, so the chart and
+  decision panel show the forecast as it stood; the steps, numbers and emails are generated from the
+  replay data at the operating screen, and notice times use the nearest-station scorecard. Outlook
   and preparation notices are shown as **Heads-up** and **Prepare now**.
 - **Technical details** (folded, at the bottom) holds the performance scorecards, the
   screening-level selector, the observed-source table and the method.
