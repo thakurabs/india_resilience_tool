@@ -188,7 +188,21 @@ observed spells and scorecards. Rules, as implemented:
 ~/.venvs/ews/bin/python -m early_warning.community --all-active --skip-existing
 # 3. the page (uses the latest run in forecast_units/ unless --today-run is given)
 ~/.venvs/ews/bin/python -m early_warning.build_page --today-run 2026111200
+# 4. ArcGIS Online (CHG-0851): dry run writes GeoJSON/CSV to arcgis/<run>/ and lists every write
+~/.venvs/ews/bin/python -m early_warning.arcgis_publish --today-run 2026111200 --community
+~/.venvs/ews/bin/python -m early_warning.arcgis_publish --publish          # daily: sites + daily only
 ```
+
+`arcgis_publish.py` (CHG-0851) turns the Today data (`build_today`, so the wording matches the page)
+into one hosted feature service, **EWS Today (heavy rain)**: `sites` (level, rank, reason, email
+text, people per ring, facility counts), `facilities`, `settlements`, `rings`, `water_lines`,
+`water_areas`, `ghsl_grid` (GHSL 100 m cells within 5 km with people and built-up share, about
+109,000 polygons), `india_outline` and the `daily` table. Without `--publish` nothing is sent.
+`--publish` signs in with the stored profile `ews`, creates the service if missing (private), and
+replaces each selected layer's rows; community layers only with `--community`. The `arcgis`
+package is installed in `~/.venvs/ews` only; it declares `pyarrow<24`, but the venv keeps pyarrow
+26.0.1 because pyarrow 23 cannot read the partitioned forecast archive (the publish path does
+not use pyarrow). The Dashboard is built by hand from `ARCGIS_DASHBOARD.md` (CHG-0852).
 
 `fetch_current.py` downloads, for one run: IFS rain for the main forecast and the ensemble at
 the same steps (3-hourly to 144 h, 6-hourly to 192 h; about 1.4 GB, 4 minutes); IFS main-forecast

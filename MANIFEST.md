@@ -48,7 +48,9 @@ The crosswalk layer is currently **read-optimized and explanatory**. It is not y
   ranking; tests `tests/test_priority.py`), `community.py` (GHSL ring population, OpenStreetMap
   and IRT rural facilities for the top sites), `vendor/` (Leaflet 1.9.4, BSD-2). `build_page.py`
   builds the Today tab (landing) and "2024: would it have worked?"; performance moved into
-  Technical details. `DISCUSSION_NOTES_20261112.md` consolidates the three-site demo
+  Technical details. `arcgis_publish.py` (CHG-0851) pushes the Today data to one ArcGIS Online
+  hosted feature service (8 layers + `daily` table; dry run by default; tests
+  `tests/test_arcgis_publish.py`); `ARCGIS_DASHBOARD.md` (CHG-0852) is the Dashboard build sheet. `DISCUSSION_NOTES_20261112.md` consolidates the three-site demo
   direction, experiment findings, daily transfer estimates and deferred
   methodology/retention work (CHG-0843).
   `sites.csv` registers all six active IWM workbook sites;
