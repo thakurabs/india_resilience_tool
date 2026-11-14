@@ -35,8 +35,8 @@ TEMPLATE = Path(__file__).with_name("page_template.html")
 VENDOR = Path(__file__).with_name("vendor")
 COMMUNITY_DIR = DATA_DIR / "community"
 OUTLINE = DATA_DIR / "reference" / "india_outline_simplified.json"
-#: Sites given a ready community map on the Today tab (highest priority first).
-COMMUNITY_TOP_N = 5
+#: Water features kept per site on the page (nearest first); dense cities carry hundreds.
+COMMUNITY_MAX_WATER = 150
 IST = "Asia/Kolkata"
 #: label, kind, and whether the scorecard shows it without asking
 SOURCES = {"imd": ("IMD gridded rain gauges", "daily", True), "gsod": ("Nearest official station", "daily", True),
@@ -302,6 +302,11 @@ def build_gfs() -> dict | None:
     return snapshot
 
 
+def _water_distance(feature: dict, lat: float, lon: float) -> float:
+    """Squared degree distance from the site to the nearest vertex of a water feature (for ordering only)."""
+    return min((c[1] - lat) ** 2 + ((c[0] - lon) * math.cos(math.radians(lat))) ** 2 for c in feature["coords"])
+
+
 def _units_frame(model: str, run: str) -> pd.DataFrame | None:
     path = FORECAST_UNITS_DIR / f"model={model}" / f"run={run}.parquet"
     return pd.read_parquet(path) if path.exists() else None
@@ -373,11 +378,12 @@ def build_today(run: str, threshold: float) -> dict | None:
                       "ws": _ms(p.window_start), "peak": p.peak_main_mm, "days": days,
                       "arcgis": ARCGIS_COMMUNITY_APP if p.site_id in ARCGIS_COMMUNITY_SITES else None})
     community = {}
-    for s in sites[:COMMUNITY_TOP_N]:
+    for s in sites:  # every site with prepared community data (community.py), whatever its priority today
         path = COMMUNITY_DIR / s["id"] / "community.json"
-        if s["tier"] != "clear" and path.exists():
+        if path.exists():
             doc = json.loads(path.read_text(encoding="utf-8"))
-            community[s["id"]] = {k: doc[k] for k in ("radii_km", "population", "facilities", "water", "counts", "generated_utc")}
+            community[s["id"]] = {k: doc[k] for k in ("radii_km", "population", "facilities", "counts", "generated_utc")}
+            community[s["id"]]["water"] = sorted(doc["water"], key=lambda w: _water_distance(w, s["lat"], s["lon"]))[:COMMUNITY_MAX_WATER]
             community[s["id"]]["notes"] = doc["provenance"]["notes"]
     counts = {t: sum(s["tier"] == t for s in sites) for t in ("prepare", "headsup", "watch", "clear")}
     return {"run_ms": _ms(run_time), "available_ms": _ms(available), "next_update_ms": _ms(available + pd.Timedelta(hours=12)),

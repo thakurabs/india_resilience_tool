@@ -19,6 +19,7 @@ response alongside, and GHSL tiles cached in ``<data>/community/_ghsl/``.
 
 Example:
     python -m early_warning.community --sites HAL,BMW_RAJAHMUNDRY,GUM,CWMP_NELLORE,BMW_HOWRAH
+    python -m early_warning.community --all-active --skip-existing
 """
 from __future__ import annotations
 
@@ -166,23 +167,37 @@ def parse_osm(data: dict, site: Site) -> tuple[list[dict], list[dict]]:
 
 
 # ---------------------------------------------------------------- IRT rural facilities
-def rural_facilities(site: Site, radius_km: float = 5.0) -> list[dict]:
-    """IRT rural-facility records within ``radius_km`` (coordinates from the record attributes)."""
-    import shapefile  # pyshp
+_RURAL_CACHE: list[tuple] | None = None
 
-    out = []
-    for name, classes in RURAL_CLASSES.items():
-        reader = shapefile.Reader(str(RURAL_DIR / name))
-        for rec in reader.iterRecords(fields=["facilityna", "facilitysu", "habitati_1", "lattitude", "longitude"]):
-            cls = classes.get(rec["facilitysu"])
-            lat, lon = rec["lattitude"], rec["longitude"]
-            if not cls or lat is None or lon is None or abs(lat - site.latitude) > 0.06 or abs(lon - site.longitude) > 0.06:
-                continue
-            if haversine_km(site.latitude, site.longitude, lat, lon) <= radius_km:
+
+def _rural_records() -> list[tuple]:
+    """All usable IRT rural-facility records, read once per run: (cls, label, lat, lon, file)."""
+    global _RURAL_CACHE
+    if _RURAL_CACHE is None:
+        import shapefile  # pyshp
+
+        _RURAL_CACHE = []
+        for name, classes in RURAL_CLASSES.items():
+            reader = shapefile.Reader(str(RURAL_DIR / name))
+            for rec in reader.iterRecords(fields=["facilitysu", "habitati_1", "lattitude", "longitude"]):
+                cls = classes.get(rec["facilitysu"])
+                if not cls or rec["lattitude"] is None or rec["longitude"] is None:
+                    continue
                 label = (rec["facilitysu"] if cls != "panchayat" else "Panchayat office") + (
                     f" — {rec['habitati_1'].title()}" if rec["habitati_1"] else "")
-                out.append({"cls": cls, "name": label, "lat": round(float(lat), 6), "lon": round(float(lon), 6),
-                            "source": "IRT rural facilities", "ref": f"irt:{name}"})
+                _RURAL_CACHE.append((cls, label, float(rec["lattitude"]), float(rec["longitude"]), name))
+    return _RURAL_CACHE
+
+
+def rural_facilities(site: Site, radius_km: float = 5.0) -> list[dict]:
+    """IRT rural-facility records within ``radius_km`` (coordinates from the record attributes)."""
+    out = []
+    for cls, label, lat, lon, name in _rural_records():
+        if abs(lat - site.latitude) > 0.06 or abs(lon - site.longitude) > 0.06:
+            continue
+        if haversine_km(site.latitude, site.longitude, lat, lon) <= radius_km:
+            out.append({"cls": cls, "name": label, "lat": round(lat, 6), "lon": round(lon, 6),
+                        "source": "IRT rural facilities", "ref": f"irt:{name}"})
     return out
 
 
@@ -305,17 +320,32 @@ def prepare(site: Site) -> dict:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--sites", required=True, help="comma-separated site ids from units.csv")
+    who = parser.add_mutually_exclusive_group(required=True)
+    who.add_argument("--sites", help="comma-separated site ids from units.csv")
+    who.add_argument("--all-active", action="store_true", help="every active unit in units.csv")
+    parser.add_argument("--skip-existing", action="store_true", help="leave sites that already have community.json")
     args = parser.parse_args(argv)
     units = {u.site_id: u for u in load_units(active_only=False)}
-    unknown = [s for s in args.sites.split(",") if s not in units]
+    ids = [u.site_id for u in load_units()] if args.all_active else args.sites.split(",")
+    unknown = [s for s in ids if s not in units]
     if unknown:
         parser.error(f"Unknown site ids: {unknown}")
-    for sid in args.sites.split(","):
-        doc = prepare(units[sid])
+    if args.skip_existing:
+        ids = [s for s in ids if not (COMMUNITY_DIR / s / "community.json").exists()]
+    print(f"{len(ids)} sites to prepare", flush=True)
+    failed = []
+    for sid in ids:
+        try:
+            doc = prepare(units[sid])
+        except Exception as exc:  # keep going; a failed site is retried on the next run with --skip-existing
+            failed.append(sid)
+            print(f"{sid}: FAILED {exc!r}", flush=True)
+            continue
         p = {r["ring"]: r["people"] for r in doc["population"]["rings"]}
         print(f"{sid}: people {p} total {doc['population']['total_5km']}; facilities {doc['counts']}", flush=True)
-    return 0
+        time.sleep(2)  # be gentle with the public Overpass service
+    print(f"DONE: {len(ids) - len(failed)} prepared, failed: {failed or 'none'}", flush=True)
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

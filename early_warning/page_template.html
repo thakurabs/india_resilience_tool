@@ -794,7 +794,7 @@ renderPerformance();
   function community(host, s) {
     const C = T.community[s.id];
     host.append(el('h3', {}, 'Who is around the site'));
-    if (!C) { host.append(el('p', {class: 'sub small'}, s.tier === 'clear' ? 'Community maps are prepared for the top five sites in the priority list.' : 'A community map is not prepared for this site yet.')); return; }
+    if (!C) { host.append(el('p', {class: 'sub small'}, 'A community map is not prepared for this site yet.')); return; }
     const people = C.population.total_5km, rnd = v => v >= 1e5 ? '≈ ' + (v / 1e5).toFixed(1) + ' lakh' : '≈ ' + (Math.round(v / 1000) * 1000).toLocaleString('en-IN');
     const facts = el('div', {class: 't-facts'});
     for (const [v, l] of [[rnd(people), 'people within 5 km (estimate)'], [C.counts.health, 'health facilities'], [C.counts.school, 'schools and colleges on record'], [C.counts.waterways + C.counts.waterbodies, 'streams, canals and water bodies']])
@@ -804,7 +804,8 @@ renderPerformance();
     const mapDiv = el('div', {id: 'community-map', role: 'region', 'aria-label': 'Community map around ' + s.short}); host.append(mapDiv);
     const legendItems = [['Site', '#162927'], ['Health', '#c62828'], ['School / college', '#6a3fb5'], ['Panchayat office', '#455a64'], ['Community building', '#00796b'], ['Water', '#1e88e5']];
     legend(host, legendItems.map(([n, c]) => ({name: n, color: c, dot: true})));
-    host.append(el('div', {class: 't-note'}, 'Population is a satellite-based estimate and is likely overstated in industrial estates. Facility records are incomplete: OpenStreetMap coverage varies, and the rural-facility records list high schools and above.'));
+    const allWater = C.counts.waterways + C.counts.waterbodies;
+    host.append(el('div', {class: 't-note'}, 'Population is a satellite-based estimate and is likely overstated in industrial estates. Facility records are incomplete: OpenStreetMap coverage varies, and the rural-facility records list high schools and above.' + (C.water.length < allWater ? ` The map shows the ${C.water.length} water features nearest the site.` : '')));
     if (s.arcgis) { const p = el('p', {class: 'small'}); p.append(el('a', {href: s.arcgis, target: '_blank', rel: 'noopener'}, 'Open the full ArcGIS community map →'), document.createTextNode(' (signed-in users)')); host.append(p); }
     const LF = window.LEAFLET;
     if (!LF) { mapDiv.append(el('p', {class: 'empty'}, 'Map library not loaded.')); return; }

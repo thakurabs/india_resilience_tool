@@ -184,8 +184,8 @@ observed spells and scorecards. Rules, as implemented:
 # 1. current forecast for every active unit (raw files kept; parts already on disk are skipped)
 ~/.venvs/ews/bin/python -m early_warning.fetch_current --run 2026111200 --dry-run
 ~/.venvs/ews/bin/python -m early_warning.fetch_current --run 2026111200
-# 2. community data for the top sites of that forecast (see the Today tab's priority list)
-~/.venvs/ews/bin/python -m early_warning.community --sites HAL,BMW_RAJAHMUNDRY,GUM,CWMP_NELLORE,BMW_HOWRAH
+# 2. community data (prepared once; refresh every few months). All active units, skipping done ones:
+~/.venvs/ews/bin/python -m early_warning.community --all-active --skip-existing
 # 3. the page (uses the latest run in forecast_units/ unless --today-run is given)
 ~/.venvs/ews/bin/python -m early_warning.build_page --today-run 2026111200
 ```
@@ -212,8 +212,8 @@ with two tabs:
   the main forecast does but the screen holds it back; otherwise **Clear**. Within a level: more
   agreeing forecasts, then the earlier window, then the heavier peak. Opening a site (map dot or
   list row) shows rain per day (05:30 to 05:30 IST), the message the Site manager would receive,
-  a table comparing GFS/GEFS and wind (guidance only), and for the top five sites a community
-  map: 1/3/5 km rings, GHSL population per ring, facilities and water on Esri street or
+  a table comparing GFS/GEFS and wind (guidance only), and a community map for every site with
+  prepared community data (all active units since CHG-0853; up to 150 nearest water features drawn): 1/3/5 km rings, GHSL population per ring, facilities and water on Esri street or
   satellite tiles (internet needed for tiles), with a link to the private ArcGIS community
   dashboard for Gummidipoondi, Bangalore and Mumbai.
 - **2024: would it have worked?** opens with the headline result (against the nearest official
