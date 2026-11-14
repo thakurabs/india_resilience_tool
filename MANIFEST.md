@@ -561,12 +561,12 @@ First prototype of the data-analysis assistant (CHG-0860), following `assistant/
 | File | Purpose |
 |---|---|
 | `catalogue.py` | Eligible heat metrics, catalogue entries built from `metrics_registry` plus published master columns, draft interpretations, draft global defaults (SSP2-4.5, 2040-2060, mean) |
-| `rules.py` | Draft model-facing usage rules with `code` / `disclose` / `advise` enforcement |
+| `rules.py` | Draft model-facing usage rules with `code` / `disclose` / `advise` enforcement; CHG-0864 adds `R-HAZARD-NOT-RISK`, and CHG-0868 makes `R-NO-ADVICE` code-enforced |
 | `data.py` | Read-only district reader over `processed_optimised` (masters, yearly ensemble, yearly models) and place-name resolution with ambiguity detection; CHG-0861 adds word-boundary partial names ("Bengaluru" offers Urban/Rural) |
-| `operations.py` | Deterministic operations: `rank` (ties at cutoff), `profile`, `compare`, `compare_places`, `threshold_crossing` (ensemble and per model, premise check), `model_agreement` (names dissenting models) |
-| `plan.py` | Plan JSON schema and validation (defaults, published selections, one-district operations, model-slip tolerance); CHG-0861 adds a scope check that sends back a ranking which drops the state named in the question |
+| `operations.py` | Deterministic operations: `rank` (ties at cutoff), `profile`, `compare`, `compare_places` (CHG-0865: code-written key finding scoped to the one metric), `threshold_crossing` (ensemble and per model, premise check), `model_agreement` (names dissenting models) |
+| `plan.py` | Plan JSON schema and validation (defaults, published selections, one-district operations, model-slip tolerance); CHG-0861 adds a scope check that sends back a ranking which drops the state named in the question; CHG-0868 keeps uniquely named districts on unsupported plans; CHG-0870 sends outdoor-work plans back to outdoor WBGT unless an assumption says why not; CHG-0871 allows `historical` 1990-2010 for `rank`/`compare_places` |
 | `llm.py` | Thin model adapter: `OllamaModel` (`/api/chat`, JSON-schema output) and `ScriptedModel` for tests |
-| `loop.py` | Bounded loop: resolve, validate (max 3 tries), clarify/unsupported exits, execute, explain, verify quoted numbers; disclosures appended by code |
+| `loop.py` | Bounded loop: resolve, validate (max 3 tries), clarify/unsupported exits, execute, explain, verify quoted numbers; disclosures appended by code; CHG-0864/0869/0871 code-written opening lines (hazard is not risk, heat-only profile, default period named) and wording checks ("risk", "climate concerns", "will appear" from about zero); CHG-0866 metric labels in clarifications; CHG-0867 declines name the missing data; CHG-0868 advice declines attach the district's heat profile |
 | `cli.py` | `python -m india_resilience_tool.assistant.cli [--chat] [--json] [--trace] "question"`; `--trace` shows each rejected plan or explanation with its reason (CHG-0861) |
 
 ### `india_resilience_tool/compute/`

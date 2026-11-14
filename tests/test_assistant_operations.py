@@ -131,3 +131,27 @@ def test_compare_places_keeps_requested_order_and_differences() -> None:
 def test_numbers_inside_names_count_as_quotable() -> None:
     result = ops.OperationResult("rank", "t", ["district"], [{"district": "24 Paraganas North"}], "m")
     assert 24.0 in result.numbers()
+
+
+def _place_frame(values: dict[str, float]) -> pd.DataFrame:
+    return pd.DataFrame({"state": "S", "district": list(values), "district_key": [f"s|{d.lower()}" for d in values],
+                         "col": list(values.values())})
+
+
+def test_compare_places_key_finding_names_the_higher_place_on_this_metric_only() -> None:
+    # R05 regression (CHG-0865): the finding states which place is higher on the metric, scoped to it.
+    frame = _place_frame({"Nagpur": 135.3, "Wardha": 143.5})
+    result = ops.compare_places(frame, "col", ["s|nagpur", "s|wardha"], units="days", metric_label="TX>=35",
+                                selection_label="ssp245 2040-2060")
+    finding = result.facts["key_finding"]
+    assert finding.startswith("On TX>=35 (ssp245 2040-2060), Wardha is higher than Nagpur (143.5 vs 135.3 days)")
+    assert "this metric only" in finding
+
+
+def test_compare_places_key_finding_reports_ties_and_skips_missing_values() -> None:
+    frame = _place_frame({"A": 10.04, "B": 10.0, "C": np.nan})
+    result = ops.compare_places(frame, "col", ["s|a", "s|b", "s|c"], units="days", metric_label="m",
+                                selection_label="sel")
+    assert "A and B are equal (10 days)" in result.facts["key_finding"]
+    single = ops.compare_places(frame, "col", ["s|a", "s|c"], units="days", metric_label="m", selection_label="sel")
+    assert "key_finding" not in single.facts

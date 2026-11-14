@@ -3,7 +3,11 @@
 resolve (model) -> validate (code, max 2 retries) -> clarify / unsupported exits ->
 execute (code) -> check (code; one revise) -> explain (model) -> verify (code; one retry).
 Disclosures (defaults, draft status, method, coverage, model-output rule) are appended by
-code, so they cannot be dropped by the model.
+code, so they cannot be dropped by the model. Code also writes the opening lines that keep
+an answer inside what it measures: hazard is not risk, a profile covers heat only, and a
+risk question without a period is told which period was used (CHG-0864/0869/0871).
+Declines name the missing data (CHG-0867) and advice declines carry the district's heat
+profile (CHG-0868).
 """
 
 from __future__ import annotations
@@ -22,11 +26,43 @@ from india_resilience_tool.assistant.catalogue import (DEFAULTS, HEAT_METRICS, I
                                                        build_catalogue)
 from india_resilience_tool.assistant.data import BundleReader
 from india_resilience_tool.assistant.llm import ChatModel, ModelError, parse_json
-from india_resilience_tool.assistant.plan import PLAN_SCHEMA, ResolvedPlan, scope_errors, validate_plan
+from india_resilience_tool.assistant.plan import (HISTORICAL_OPERATIONS, OUTDOOR_WORK_METRIC, PLAN_SCHEMA,
+                                                  ResolvedPlan, metric_choice_errors, scope_errors, validate_plan)
 from india_resilience_tool.assistant.rules import rules_for
 
 MAX_PLAN_TRIES = 3
 NUMBER_RE = re.compile(r"(?<![A-Za-z0-9_])-?\d+(?:,\d{3})*(?:\.\d+)?")
+
+# Question wording that asks about risk rather than a hazard (CHG-0864).
+RISK_QUESTION_RE = re.compile(r"\b(risks?|risky|vulnerab\w*|deaths?|mortality|dying)\b", re.IGNORECASE)
+# The answer may not call a hazard value "risk" (CHG-0864).
+RISK_WORD_RE = re.compile(r"\brisk(s|y)?\b", re.IGNORECASE)
+# A heat-only profile may not be presented as the district's overall concerns (CHG-0869).
+CONCERN_RE = re.compile(r"\b(climate|main|key|biggest|major|overall) (concerns?|threats?)\b", re.IGNORECASE)
+# "Will appear" overstates a change from a baseline of about zero (CHG-0869).
+APPEAR_RE = re.compile(r"\bwill (?:start to |begin to )?(appear|emerge|start|begin)\b", re.IGNORECASE)
+NEAR_ZERO = 0.5
+# Requests for recommendations rather than data (CHG-0868).
+ADVICE_RE = re.compile(
+    r"\b(should|recommend\w*|advice|advise|interventions?|polic(?:y|ies)|action plan|what (?:can|must|to) .*\bdo"
+    r"|how (?:can|do|should|to) .*\b(reduce|prevent|prepare|adapt|protect))\b", re.IGNORECASE)
+# A temperature threshold named in a question, e.g. "above 40 °C" (CHG-0867).
+TEMP_THRESHOLD_RE = re.compile(r"(\d+(?:\.\d+)?)\s*(?:°\s*|deg(?:ree)?s?\s*)C\b", re.IGNORECASE)
+# Daily-temperature metrics offered as the closest published measures (CHG-0867).
+TEMPERATURE_METRICS = ("txge30_hot_days", "txge35_extreme_heat_days", "txx_annual_max")
+# Data the prototype does not hold, keyed by the question words that need it (CHG-0867).
+MISSING_DATA: tuple[tuple[re.Pattern, str], ...] = (
+    (re.compile(r"\b(rain\w*|precipitation|monsoon|wet spells?)\b", re.IGNORECASE),
+     "rainfall data (observed or projected); this prototype holds heat indicators only"),
+    (re.compile(r"\b(drought\w*|dry spells?|aridity|water stress)\b", re.IGNORECASE),
+     "a drought measure (for example a rainfall deficit or a dryness index) on periods that match the heat data"),
+    (re.compile(r"\b(flood\w*|inundation|sea level|cyclones?|storm surge)\b", re.IGNORECASE),
+     "flood, cyclone or sea-level data; this prototype holds heat indicators only"),
+    (re.compile(r"\b(observed|recorded|records?|actual|measured|stations?|IMD)\b", re.IGNORECASE),
+     "observed weather records; every value here is climate-model output"),
+    (re.compile(r"\b(blocks?|tehsils?|talukas?|mandals?)\b", re.IGNORECASE),
+     "block-level values; this prototype answers at district level only"),
+)
 
 
 @dataclass
@@ -81,12 +117,20 @@ class Assistant:
             "",
             f"DEFAULTS (leave the field null to use them): scenario {DEFAULTS['scenario']}, period {DEFAULTS['period']}, statistic {DEFAULTS['statistic']}.",
             "Mid-century = 2040-2060; near term = 2020-2040; late century = 2060-2080. High emissions = ssp585.",
+            f"Scenario 'historical' with period {DEFAULTS['baseline_period']} is the reference climate (model runs, "
+            f"not observations); use it only with {' or '.join(HISTORICAL_OPERATIONS)}, for 'today' or 'recent' questions.",
             "",
             "RULES:", *rule_lines, "",
             "For a general question about one district ('main concerns', 'tell me about'), use profile with metric null; do not clarify.",
+            f"For questions about outdoor work or workers use {OUTDOOR_WORK_METRIC}; if you choose another metric, "
+            "add an assumption saying why outdoor WBGT is not used.",
+            "model_agreement checks one district and one metric; it cannot say which places models agree on. If asked "
+            "which places models agree about, use kind 'clarify', explain that limit, and offer options that name "
+            "metrics by their labels (never the snake_case ids).",
             "Never ask the user to confirm a plan you could run: run it and list your choices in assumptions.",
             "Use kind 'clarify' only when the question cannot be planned without the user's choice (offer 2-3 options).",
             "Use kind 'unsupported' for advice, observed records, non-heat hazards, blocks, or anything the metrics cannot answer; give unsupported_reason.",
+            "For an unsupported advice question about a district, still put that district in places.",
             "Put state names you are sure of in 'state' when the user names a district and its state.",
             "Return only the JSON plan.",
         ])
@@ -99,6 +143,11 @@ class Assistant:
         "Name scenarios exactly as given in scenario_label (for example SSP2-4.5). "
         "Use plain words, never data field names such as first_single_year. For metrics measured in %, "
         "describe changes as percentage points. "
+        "Never use the word 'risk': the values measure a heat hazard, not risk. Never tell the user their premise "
+        "is wrong; say which place is higher on this metric. "
+        "For a profile, lead with the two or three largest changes rather than listing every metric, and do not "
+        "call heat indicators the district's climate concerns. If a baseline value is about zero, do not say a "
+        "condition 'will appear'; say it rises from about zero. "
         "Do not repeat the method or caveats in detail; they are appended separately."
     )
 
@@ -120,7 +169,8 @@ class Assistant:
             if raw is not None:
                 plan, errors = validate_plan(raw, self.catalogue, self.places)
                 if plan is not None:
-                    errors = scope_errors(question, plan, self.places)
+                    errors = (scope_errors(question, plan, self.places)
+                              + metric_choice_errors(question, plan, self.catalogue))
                     plan = None if errors else plan
             trace.append({"step": "resolve", "attempt": attempt, "seconds": round(reply.seconds, 2),
                           "raw": raw, "errors": errors})
@@ -219,7 +269,75 @@ class Assistant:
                 bad.append(token)
         return bad
 
-    def _explain(self, question: str, plan: ResolvedPlan, result: ops.OperationResult, trace: list) -> tuple[str, list[str]]:
+    def _readable(self, text: str) -> str:
+        """Replace metric ids with their labels and Python list syntax with plain text (CHG-0866)."""
+        for slug in sorted(self.catalogue, key=len, reverse=True):
+            text = text.replace(slug, self.catalogue[slug].label)
+        return re.sub(r"\[([^\[\]]*)\]", lambda m: re.sub(r"['\"]", "", m.group(1)), text)
+
+    def _lead(self, question: str, plan: ResolvedPlan) -> list[str]:
+        """Opening lines written by code, so the answer stays within what it measures."""
+        lines: list[str] = []
+        if plan.operation == "profile":
+            lines.append("Heat indicators only; other climate hazards are not covered.")  # CHG-0869
+        if RISK_QUESTION_RE.search(question):  # CHG-0864
+            measured = plan.metric.label if plan.metric else "heat hazard indicators"
+            lines.append("I can't measure overall heat risk: there is no approved heat-risk index, and risk also "
+                         f"depends on who is exposed and how vulnerable they are. This answer shows {measured} only.")
+            if ("period" in plan.defaults_used and plan.operation in HISTORICAL_OPERATIONS
+                    and plan.scenario != DEFAULTS["baseline_scenario"]):  # CHG-0871
+                lines.append(f"No time period was given, so this uses the future period {plan.period} under "
+                             f"{SCENARIO_LABELS.get(plan.scenario, plan.scenario)}. Ask for the "
+                             f"{DEFAULTS['baseline_period']} reference climate to see the recent picture instead.")
+        return lines
+
+    def _missing_data(self, question: str) -> list[str]:
+        """Name the data a declined question would need (CHG-0867)."""
+        missing: list[str] = []
+        named_thresholds = {float(x) for entry in self.catalogue.values()
+                            for x in re.findall(r"\d+(?:\.\d+)?", entry.label)}
+        offered = [self.catalogue[s].label for s in TEMPERATURE_METRICS if s in self.catalogue]
+        for value in dict.fromkeys(float(v) for v in TEMP_THRESHOLD_RE.findall(question)):
+            if value in named_thresholds:
+                continue
+            text = (f"a count of days above {value:g} °C, which needs daily maximum temperatures; "
+                    "they are not published here.")
+            if offered:
+                text += (f" The closest published measures are {', '.join(offered)}. Each answers a different "
+                         f"question, and none is a substitute for a {value:g} °C count.")
+            missing.append(text)
+        missing += [need for pattern, need in MISSING_DATA if pattern.search(question)]
+        return missing
+
+    def _decline(self, question: str, plan: ResolvedPlan, trace: list, started: float) -> Answer:
+        """Decline an unsupported request, naming what is missing or attaching the hazard data (CHG-0867/0868)."""
+        reason = self._readable(plan.unsupported_reason or "outside the prototype's scope").rstrip(". ")
+        text = f"This is outside what I can answer from the published data: {reason}."
+        if ADVICE_RE.search(question) and len(plan.places) == 1:
+            place = plan.places[0]
+            evidence = ResolvedPlan(kind="analysis", operation="profile", places=[place],
+                                    defaults_used=["scenario", "period", "statistic"])
+            t0 = time.perf_counter()
+            result = self._execute(evidence)
+            trace.append({"step": "execute", "operation": "profile (advice decline)",
+                          "seconds": round(time.perf_counter() - t0, 2), "rows": len(result.rows)})
+            if result.rows:
+                text += (f"\n\nThe table below shows what the published data says about heat in {place.label}. "
+                         "It describes heat hazard only: projections alone cannot show how many people may die "
+                         "from heat, or which interventions would work.")
+                return Answer("unsupported", text,
+                              table={"title": result.title, "columns": result.columns, "rows": result.rows},
+                              plan=plan, notes=self._disclosures(evidence, result), trace=trace,
+                              seconds=time.perf_counter() - started)
+        missing = self._missing_data(question)
+        if missing:
+            text += "\n\nWhat would be needed:" + "".join(f"\n- {item}" for item in missing)
+        text += ("\n\nWith heat indicators I can rank districts, profile a district, compare periods or scenarios, "
+                 "find when a heat threshold is reached, or check whether climate models agree for one district.")
+        return Answer("unsupported", text, plan=plan, trace=trace, seconds=time.perf_counter() - started)
+
+    def _explain(self, question: str, plan: ResolvedPlan, result: ops.OperationResult,
+                 trace: list) -> tuple[str, list[str], list[str]]:
         payload = {"plan": plan.summary(), "scenario_label": SCENARIO_LABELS.get(plan.scenario, plan.scenario),
                    "title": result.title, "columns": result.columns,
                    "rows": result.rows, "facts": result.facts, "notes": result.notes}
@@ -229,7 +347,10 @@ class Assistant:
                 + "Write the answer now in plain sentences (not JSON).")
         messages = [{"role": "system", "content": self._EXPLAIN_PROMPT}, {"role": "user", "content": user}]
         allowed = self._allowed_numbers(plan, result)
+        near_zero_baseline = plan.operation == "profile" and any(
+            isinstance(r.get("baseline"), (int, float)) and abs(r["baseline"]) < NEAR_ZERO for r in result.rows)
         bad: list[str] = []
+        wording: list[str] = []
         text = ""
         for attempt in (1, 2):
             reply = self.model.chat(messages)
@@ -237,6 +358,7 @@ class Assistant:
             looks_like_data = text.startswith("{") or text.startswith("[")
             field_names = sorted(k for k in result.facts if "_" in k and k in text)
             bad = self._unverified(text, allowed)
+            wording = self._wording_problems(text, plan, near_zero_baseline)
             problems: list[str] = []
             if looks_like_data:
                 problems.append("Write the answer as plain sentences for a planner, not JSON.")
@@ -244,15 +366,31 @@ class Assistant:
                 problems.append(f"These numbers are not in the result: {bad}. Use only numbers from the result.")
             if field_names:
                 problems.append(f"Replace data field names {field_names} with plain words.")
+            problems += wording
             trace.append({"step": "explain", "attempt": attempt, "seconds": round(reply.seconds, 2), "unverified": bad,
-                          "not_prose": looks_like_data, "field_names": field_names, "problems": problems})
+                          "not_prose": looks_like_data, "field_names": field_names, "wording": wording,
+                          "problems": problems})
             if not problems:
                 break
             problem = " ".join(problems)
             messages += [{"role": "assistant", "content": text}, {"role": "user", "content": problem}]
         if text.startswith("{") or text.startswith("["):
             text = f"{result.title}: see the table below."
-        return text, bad
+        return text, bad, wording
+
+    @staticmethod
+    def _wording_problems(text: str, plan: ResolvedPlan, near_zero_baseline: bool) -> list[str]:
+        """Wording the answer may not use, whatever the model was told (CHG-0864, CHG-0869)."""
+        problems: list[str] = []
+        if RISK_WORD_RE.search(text):
+            problems.append("Do not use the word 'risk': the data measures a heat hazard, not risk. "
+                            "Name the metric instead, and do not confirm or deny any claim about risk.")
+        if plan.operation == "profile" and CONCERN_RE.search(text):
+            problems.append("Do not call these the district's climate concerns: they are heat indicators only.")
+        if near_zero_baseline and APPEAR_RE.search(text):
+            problems.append("A baseline of about zero does not support 'will appear' or 'will start'; "
+                            "say the value rises from about zero.")
+        return problems
 
     # ----- public --------------------------------------------------------------------------
     def ask(self, question: str, previous: Optional[ResolvedPlan] = None) -> Answer:
@@ -268,30 +406,33 @@ class Assistant:
             return Answer("clarify", "Which district should I look at? This analysis works for one district at a time.",
                           trace=trace, seconds=time.perf_counter() - started)
         if plan is None:
-            return Answer("error", "I could not turn this into a supported analysis: " + "; ".join(errors),
+            return Answer("error", self._readable("I could not turn this into a supported analysis: " + "; ".join(errors)),
                           trace=trace, seconds=time.perf_counter() - started)
         if plan.kind == "clarify":
-            options = "".join(f"\n  {n}. {o}" for n, o in enumerate(plan.clarify_options, 1))
-            return Answer("clarify", plan.clarify_question + options, plan=plan, trace=trace,
+            options = "".join(f"\n  {n}. {self._readable(o)}" for n, o in enumerate(plan.clarify_options, 1))
+            return Answer("clarify", self._readable(plan.clarify_question) + options, plan=plan, trace=trace,
                           seconds=time.perf_counter() - started)
         if plan.kind == "unsupported":
-            text = (f"This is outside what I can answer from the published data: {plan.unsupported_reason.rstrip('. ')}. "
-                    "I can rank districts, profile a district, compare periods or scenarios, find when a heat "
-                    "threshold is reached, or check whether climate models agree, for heat indicators.")
-            return Answer("unsupported", text, plan=plan, trace=trace, seconds=time.perf_counter() - started)
+            return self._decline(question, plan, trace, started)
 
+        lead = self._lead(question, plan)
         t0 = time.perf_counter()
         result = self._execute(plan)
         trace.append({"step": "execute", "operation": plan.operation, "seconds": round(time.perf_counter() - t0, 2),
                       "rows": len(result.rows)})
         if not result.rows:
-            return Answer("analysis", "No published values matched this selection.", plan=plan,
+            return Answer("analysis", "\n\n".join([*lead, "No published values matched this selection."]), plan=plan,
                           notes=self._disclosures(plan, result), trace=trace, seconds=time.perf_counter() - started)
+        wording: list[str] = []
         try:
-            text, bad = self._explain(question, plan, result, trace)
+            text, bad, wording = self._explain(question, plan, result, trace)
         except ModelError as exc:
             text, bad = f"(Explanation unavailable: {exc}) See the table below.", []
+        text = "\n\n".join([*lead, text])
         notes = self._disclosures(plan, result)
+        if wording:
+            notes.insert(0, "Check: the text below still uses wording the data does not support: "
+                         + " ".join(wording))
         if bad:
             notes.insert(0, f"Check: these numbers in the text could not be matched to the result: {', '.join(bad)}.")
         return Answer("analysis", text, table={"title": result.title, "columns": result.columns, "rows": result.rows},

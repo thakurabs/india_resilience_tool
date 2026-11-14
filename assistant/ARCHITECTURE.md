@@ -679,6 +679,20 @@ uncertainty) and family rules for heat-stress metrics (WBGT, wet-bulb, temperatu
 thresholds), since heat questions dominate the probes and representative questions, then
 send them for scientific review.
 
+**Prototype status (CHG-0864..0871, after the CHG-0863 assessment).** Prompt instructions alone
+did not stop the prototype calling a hazard count "risk" (R03, R05). These rules are now
+enforced in code in `india_resilience_tool/assistant/`, and all are still `draft`:
+
+| Rule or check | How code enforces it |
+|---|---|
+| `R-HAZARD-NOT-RISK` | A question about risk, vulnerability or deaths gets a code-written opening line: no approved heat-risk index exists, and the answer shows one named hazard metric. Any "risk" in the model's text is sent back once, then flagged in the notes. Place comparisons carry a code-written finding scoped to the one metric. |
+| Unspecified period on a risk question | The opening line names the default future period used and offers the 1990-2010 reference climate. `rank` and `compare_places` may now run on `historical` 1990-2010. |
+| Heat-only profile | A profile opens with "Heat indicators only". Calling the indicators "climate concerns", or saying "will appear" from a baseline of about zero, is sent back. |
+| Outdoor work | The plan must use outdoor WBGT, or record in its assumptions why it does not. |
+| Readable clarifications | Metric ids in clarifying questions and errors are replaced with their labels. |
+| Declines | A decline names the data that is missing: a °C threshold with no metric, rainfall, drought, flood, observed records or blocks. A °C threshold with no metric is pointed to the closest temperature metrics as different questions, never as substitutes. |
+| `R-NO-ADVICE` | An advice question about one uniquely named district is declined, with that district's heat profile attached. The decline says projections alone cannot show heat deaths or which interventions work. This is option A of decision D3. |
+
 ### 15.8 Methodology retrieval
 
 **Source.** `docs/technical_guidance_note.md` (about 15,000 words: framing, data sources,

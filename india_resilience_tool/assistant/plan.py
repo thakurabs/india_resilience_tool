@@ -8,6 +8,7 @@ clarification, an unknown metric becomes an error the model is asked to fix.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
@@ -16,6 +17,14 @@ from india_resilience_tool.assistant.data import Place, resolve_place
 from india_resilience_tool.utils.naming import alias
 
 OPERATIONS = ("rank", "profile", "compare", "compare_places", "threshold_crossing", "model_agreement")
+#: Operations that may run on the historical reference climate itself (CHG-0871).
+HISTORICAL_OPERATIONS = ("rank", "compare_places")
+#: Metric used for questions about outdoor work (registry interpretation outdoor_work_heat_stress).
+OUTDOOR_WORK_METRIC = "wbgt_outdoor_route_b_days_ge_30"
+OUTDOOR_WORK_RE = re.compile(
+    r"\boutdoors?\b[^.?!]*\b(work|workers?|labou?r\w*|jobs?)\b"
+    r"|\b(labou?rers?|construction workers?|farm ?workers?|agricultural workers?|street vendors?)\b",
+    re.IGNORECASE)
 KINDS = ("analysis", "clarify", "unsupported")
 MAX_LIMIT = 50
 
@@ -28,7 +37,7 @@ PLAN_SCHEMA: dict[str, Any] = {
         "metric": {"type": ["string", "null"]},
         "places": {"type": "array", "items": {"type": "string"}},
         "state": {"type": ["string", "null"]},
-        "scenario": {"type": ["string", "null"], "enum": ["ssp245", "ssp585", None]},
+        "scenario": {"type": ["string", "null"], "enum": ["historical", "ssp245", "ssp585", None]},
         "period": {"type": ["string", "null"]},
         "statistic": {"type": ["string", "null"], "enum": ["mean", "median", None]},
         "compare_scenario": {"type": ["string", "null"], "enum": ["historical", "ssp245", "ssp585", None]},
@@ -100,7 +109,14 @@ def validate_plan(raw: dict[str, Any], catalogue: dict[str, MetricEntry], places
         return ResolvedPlan(kind="clarify", clarify_question=question,
                             clarify_options=[str(o) for o in raw.get("clarify_options") or []][:4]), []
     if kind == "unsupported":
-        return ResolvedPlan(kind="unsupported",
+        # Keep uniquely resolved districts so a declined advice question can still carry that
+        # district's hazard data (CHG-0868). Unresolved or ambiguous names are ignored here.
+        named: list[Place] = []
+        for name in raw.get("places") or []:
+            match = resolve_place(str(name), places, raw.get("state"))
+            if match.kind == "district" and len(match.matches) == 1:
+                named.append(match.matches[0])
+        return ResolvedPlan(kind="unsupported", places=named,
                             unsupported_reason=(raw.get("unsupported_reason") or "outside the prototype's scope")), []
 
     plan = ResolvedPlan(kind="analysis", assumptions=[str(a) for a in raw.get("assumptions") or []][:6])
@@ -124,8 +140,13 @@ def validate_plan(raw: dict[str, Any], catalogue: dict[str, MetricEntry], places
         value = raw.get(name)
         if value:
             setattr(plan, name, str(value))
+        elif name == "period" and plan.scenario == DEFAULTS["baseline_scenario"]:
+            plan.period = DEFAULTS["baseline_period"]  # historical runs have one reference period
         else:
             plan.defaults_used.append(name)
+    if plan.scenario == DEFAULTS["baseline_scenario"] and operation not in HISTORICAL_OPERATIONS:
+        errors.append(f"scenario 'historical' (the {DEFAULTS['baseline_period']} reference climate) is only "
+                      f"for {' or '.join(HISTORICAL_OPERATIONS)}; {operation} compares against it already")
     if plan.metric and not plan.metric.supports(plan.scenario, plan.period, plan.statistic):
         published = sorted({p for s, p in plan.metric.scenario_periods if s == plan.scenario})
         errors.append(f"{plan.metric.slug} has no {plan.scenario} {plan.period} {plan.statistic}; "
@@ -197,3 +218,24 @@ def scope_errors(question: str, plan: ResolvedPlan, places: list[Place]) -> list
         return []
     return [f"the question names {', '.join(named)} but the rank plan covers all India; "
             f"put the state in places to rank within it"]
+
+
+def metric_choice_errors(question: str, plan: ResolvedPlan, catalogue: dict[str, MetricEntry]) -> list[str]:
+    """Require outdoor WBGT for outdoor-work questions, or a stated reason for another metric (CHG-0870).
+
+    The interpretation registry maps outdoor work to outdoor WBGT, but the model chose wet-bulb
+    days for R04 without saying why. A justification counts only if an assumption names
+    outdoor WBGT, i.e. the plan says why it is not used. A plan that does use outdoor WBGT
+    is tagged with the outdoor-work interpretation so its limits are disclosed.
+    """
+    if (plan.kind != "analysis" or plan.metric is None or OUTDOOR_WORK_METRIC not in catalogue
+            or not OUTDOOR_WORK_RE.search(question)):
+        return []
+    if plan.metric.slug == OUTDOOR_WORK_METRIC:
+        if plan.interpretation is None:
+            plan.interpretation = "outdoor_work_heat_stress"
+        return []
+    if any("outdoor wbgt" in a.lower() or OUTDOOR_WORK_METRIC in a for a in plan.assumptions):
+        return []
+    return [f"the question is about outdoor work: use metric {OUTDOOR_WORK_METRIC} (outdoor WBGT), or keep "
+            f"{plan.metric.slug} and add an assumption saying why outdoor WBGT is not used"]

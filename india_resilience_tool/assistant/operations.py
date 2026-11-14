@@ -176,6 +176,11 @@ def compare_places(frame: pd.DataFrame, column: str, keys: list[str], *, units: 
     missing = [k for k in keys if k not in set(data["district_key"])]
     if missing:
         notes.append(f"No published value for: {', '.join(missing)}.")
+    facts: dict[str, Any] = {}
+    finite = [r for r in rows if r["value"] is not None]
+    if len(finite) >= 2:
+        facts["key_finding"] = _compare_places_finding(finite, units=units, metric_label=metric_label,
+                                                       selection_label=selection_label)
     return OperationResult(
         operation="compare_places",
         title=f"{metric_label} by district ({selection_label})",
@@ -185,7 +190,32 @@ def compare_places(frame: pd.DataFrame, column: str, keys: list[str], *, units: 
                "The data shows the values, not the reasons for the difference.",
         coverage={"requested": len(keys), "returned": len(rows)},
         notes=notes,
+        facts=facts,
     )
+
+
+def _compare_places_finding(rows: list[dict[str, Any]], *, units: str, metric_label: str,
+                            selection_label: str) -> str:
+    """Code-written key finding scoped to the one metric compared (CHG-0865).
+
+    It states which district is higher on this metric only, so the explanation cannot turn a
+    single-hazard comparison into a verdict on a broader claim (such as overall heat risk).
+    Values equal at display precision are reported as equal.
+    """
+    scope = f"On {metric_label} ({selection_label})"
+    if len(rows) == 2:
+        a, b = rows
+        if a["value"] == b["value"]:
+            return f"{scope}, {a['district']} and {b['district']} are equal ({a['value']:g} {units})."
+        high, low = (a, b) if a["value"] > b["value"] else (b, a)
+        return (f"{scope}, {high['district']} is higher than {low['district']} "
+                f"({high['value']:g} vs {low['value']:g} {units}). This compares this metric only.")
+    ordered = sorted(rows, key=lambda r: r["value"], reverse=True)
+    top = [r for r in ordered if r["value"] == ordered[0]["value"]]
+    names = " and ".join(r["district"] for r in top)
+    return (f"{scope}, {names} {'has' if len(top) == 1 else 'share'} the highest value "
+            f"({ordered[0]['value']:g} {units}); the lowest is {ordered[-1]['district']} "
+            f"({ordered[-1]['value']:g} {units}). This compares this metric only.")
 
 
 def profile(rows: dict[str, Optional[pd.Series]], entries: dict[str, Any], *, scenario: str, period: str,

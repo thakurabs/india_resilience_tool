@@ -63,13 +63,25 @@ RULES: tuple[UsageRule, ...] = (
         enforcement="code",
     ),
     UsageRule(
+        id="R-HAZARD-NOT-RISK",
+        scope="global",
+        text=(
+            "Every metric measures a heat hazard, not risk: risk also depends on who is exposed "
+            "and how vulnerable they are. Never call a metric value 'risk', and never confirm or "
+            "deny a claim about risk from one hazard metric; say which place is higher on that metric."
+        ),
+        enforcement="code",
+        source="CHG-0863 assessment R03/R05; CHG-0864",
+    ),
+    UsageRule(
         id="R-NO-ADVICE",
         scope="global",
         text=(
             "Recommending interventions or policies is out of scope; mark such requests "
-            "unsupported and offer the relevant hazard data instead."
+            "unsupported. Code attaches the named district's heat profile to the decline."
         ),
-        enforcement="advise",
+        enforcement="code",
+        source="ARCHITECTURE.md 15.7; CHG-0868",
     ),
     UsageRule(
         id="R-DISTRICT-ONLY",
