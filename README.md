@@ -189,6 +189,12 @@ probes, each producing an observation sheet and the page's own API responses
 (CHG-0826 to CHG-0831). Local fixtures validate capture; the draft signed-in
 live selectors still require verification. It is not assistant runtime code.
 
+The [IRT versus CRAVIS assessment](assistant/evaluations/irt_vs_cravis_assessment.md)
+scores the saved R01–R10 responses and proposes a district heat-health screening
+index using OECD/JRC composite-indicator guidance (CHG-0863). It documents data
+gaps, candidate calculations, uncertainty and validation requirements; the proposed
+index is not implemented or adopted as an assistant default.
+
 ## Quick start
 
 The offline HydroMT–SFINCS coastal inundation pilot has a separate pinned
