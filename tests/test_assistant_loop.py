@@ -162,3 +162,38 @@ def test_missing_district_for_single_place_operation_asks_which_district(bundle:
     model = ScriptedModel([plan, plan, plan])
     answer = Assistant(model, bundle, slugs=(SLUG,)).ask("Do models agree?")
     assert answer.kind == "clarify" and "Which district" in answer.text
+
+
+def test_rank_that_drops_the_named_state_is_sent_back(bundle: Path) -> None:
+    model = ScriptedModel([_plan(operation="rank", metric=SLUG, places=[], limit=1),
+                           _plan(operation="rank", metric=SLUG, places=["Alpha"], limit=1),
+                           "Akola has 100.0 days."])
+    answer = Assistant(model, bundle, slugs=(SLUG,)).ask("Which district in Alpha has the most extreme heat?")
+    first = [t for t in answer.trace if t["step"] == "resolve"][0]
+    assert "names Alpha" in first["errors"][0]
+    assert answer.table["rows"][0]["state"] == "Alpha"
+
+
+def test_partial_district_name_resolves_only_when_unique(bundle: Path) -> None:
+    from india_resilience_tool.assistant.data import Place, resolve_place
+    places = [Place("K", "Bengaluru Urban", "k|bengaluru urban"), Place("K", "Bengaluru Rural", "k|bengaluru rural"),
+              Place("T", "Chennai", "t|chennai"), Place("T", "Chennai North", "t|chennai north")]
+    assert len(resolve_place("Bengaluru", places).matches) == 2
+    assert [p.district for p in resolve_place("Chennai", places).matches] == ["Chennai"]
+    assert [p.district for p in resolve_place("Bengaluru Urb", places).matches] == []
+
+
+def test_field_names_in_the_explanation_are_rewritten(bundle: Path) -> None:
+    model = ScriptedModel([_plan(operation="threshold_crossing", metric=SLUG, places=["Wardha"], threshold=100),
+                           "first_single_year is 2050.", "Wardha first reaches 100 days in 2050."])
+    answer = Assistant(model, bundle, slugs=(SLUG,)).ask("When does Wardha reach 100 days?")
+    explains = [t for t in answer.trace if t["step"] == "explain"]
+    assert explains[0]["field_names"] == ["first_single_year"]
+    assert answer.text == "Wardha first reaches 100 days in 2050."
+
+
+def test_magnitude_of_a_negative_difference_may_be_quoted(bundle: Path) -> None:
+    model = ScriptedModel([_plan(operation="compare_places", metric=SLUG, places=["Wardha", "Nagpur"]),
+                           "Nagpur has 10.0 fewer days than Wardha."])
+    answer = Assistant(model, bundle, slugs=(SLUG,)).ask("Wardha vs Nagpur?")
+    assert answer.unverified_numbers == []

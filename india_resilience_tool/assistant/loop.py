@@ -22,7 +22,7 @@ from india_resilience_tool.assistant.catalogue import (DEFAULTS, HEAT_METRICS, I
                                                        build_catalogue)
 from india_resilience_tool.assistant.data import BundleReader
 from india_resilience_tool.assistant.llm import ChatModel, ModelError, parse_json
-from india_resilience_tool.assistant.plan import PLAN_SCHEMA, ResolvedPlan, validate_plan
+from india_resilience_tool.assistant.plan import PLAN_SCHEMA, ResolvedPlan, scope_errors, validate_plan
 from india_resilience_tool.assistant.rules import rules_for
 
 MAX_PLAN_TRIES = 3
@@ -97,6 +97,8 @@ class Assistant:
         "appear in the result; do not calculate new numbers, percentages or averages. Do not give causes or advice. "
         "If the result notes a premise problem, missing data or ties, say so plainly. Keep it under 150 words. "
         "Name scenarios exactly as given in scenario_label (for example SSP2-4.5). "
+        "Use plain words, never data field names such as first_single_year. For metrics measured in %, "
+        "describe changes as percentage points. "
         "Do not repeat the method or caveats in detail; they are appended separately."
     )
 
@@ -117,6 +119,9 @@ class Assistant:
             plan = None
             if raw is not None:
                 plan, errors = validate_plan(raw, self.catalogue, self.places)
+                if plan is not None:
+                    errors = scope_errors(question, plan, self.places)
+                    plan = None if errors else plan
             trace.append({"step": "resolve", "attempt": attempt, "seconds": round(reply.seconds, 2),
                           "raw": raw, "errors": errors})
             if plan is not None:
@@ -209,7 +214,8 @@ class Assistant:
             value = float(token.replace(",", ""))
             if abs(value) <= 3 and value == int(value):
                 continue  # list markers and small counts in prose
-            if not any(abs(value - a) <= 0.051 or round(a) == value for a in allowed):
+            # Magnitudes count: "194.6 fewer" correctly states a difference of -194.6 (CHG-0861).
+            if not any(abs(abs(value) - abs(a)) <= 0.051 or round(abs(a)) == abs(value) for a in allowed):
                 bad.append(token)
         return bad
 
@@ -229,13 +235,20 @@ class Assistant:
             reply = self.model.chat(messages)
             text = reply.text.strip()
             looks_like_data = text.startswith("{") or text.startswith("[")
+            field_names = sorted(k for k in result.facts if "_" in k and k in text)
             bad = self._unverified(text, allowed)
+            problems: list[str] = []
+            if looks_like_data:
+                problems.append("Write the answer as plain sentences for a planner, not JSON.")
+            if bad:
+                problems.append(f"These numbers are not in the result: {bad}. Use only numbers from the result.")
+            if field_names:
+                problems.append(f"Replace data field names {field_names} with plain words.")
             trace.append({"step": "explain", "attempt": attempt, "seconds": round(reply.seconds, 2), "unverified": bad,
-                          "not_prose": looks_like_data})
-            if not bad and not looks_like_data:
+                          "not_prose": looks_like_data, "field_names": field_names, "problems": problems})
+            if not problems:
                 break
-            problem = ("Write the answer as plain sentences for a planner, not JSON." if looks_like_data else
-                       f"These numbers are not in the result: {bad}. Rewrite using only numbers from the result.")
+            problem = " ".join(problems)
             messages += [{"role": "assistant", "content": text}, {"role": "user", "content": problem}]
         if text.startswith("{") or text.startswith("["):
             text = f"{result.title}: see the table below."

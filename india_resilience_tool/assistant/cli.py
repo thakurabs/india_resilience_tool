@@ -37,8 +37,16 @@ def render(answer: Answer, show_trace: bool = False) -> str:
         parts += ["", "Notes:", *[f"- {n}" for n in answer.notes]]
     timing = ", ".join(f"{t['step']}{'#' + str(t['attempt']) if 'attempt' in t else ''} {t['seconds']}s" for t in answer.trace)
     parts += ["", f"[{answer.kind}; {answer.seconds:.1f}s total; {timing}]"]
-    if show_trace and answer.plan:
-        parts += ["", "Plan: " + json.dumps(answer.plan.summary(), indent=2)]
+    if show_trace:
+        for step in answer.trace:
+            if step["step"] == "resolve" and step.get("errors"):
+                raw = {k: v for k, v in (step.get("raw") or {}).items() if v not in (None, [], "")}
+                parts += [f"  plan attempt {step['attempt']} rejected: {'; '.join(step['errors'])}",
+                          f"    proposed: {json.dumps(raw, ensure_ascii=False)[:400]}"]
+            if step["step"] == "explain" and step.get("problems"):
+                parts += [f"  explanation attempt {step['attempt']} rejected: {' '.join(step['problems'])}"]
+        if answer.plan:
+            parts += ["", "Plan: " + json.dumps(answer.plan.summary(), indent=2, ensure_ascii=False)]
     return "\n".join(parts)
 
 

@@ -109,4 +109,9 @@ def resolve_place(query: str, places: list[Place], state_hint: Optional[str] = N
         return PlaceMatch(query, exact, "district")
     compact = wanted.replace(" ", "")
     loose = tuple(p for p in pool if alias(p.district).replace(" ", "") == compact)
-    return PlaceMatch(query, loose, "district" if loose else "none")
+    if loose:
+        return PlaceMatch(query, loose, "district")
+    # Partial name at a word boundary ("Bengaluru" -> "Bengaluru Urban"). Several matches are
+    # returned as an ambiguity for the caller to ask about, never chosen silently (CHG-0861).
+    prefix = tuple(p for p in pool if alias(p.district).startswith(wanted + " "))
+    return PlaceMatch(query, prefix, "district" if prefix else "none")

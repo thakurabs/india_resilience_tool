@@ -13,6 +13,7 @@ from typing import Any, Optional
 
 from india_resilience_tool.assistant.catalogue import DEFAULTS, INTERPRETATIONS, MetricEntry, interpretation_by_id
 from india_resilience_tool.assistant.data import Place, resolve_place
+from india_resilience_tool.utils.naming import alias
 
 OPERATIONS = ("rank", "profile", "compare", "compare_places", "threshold_crossing", "model_agreement")
 KINDS = ("analysis", "clarify", "unsupported")
@@ -179,3 +180,20 @@ def validate_plan(raw: dict[str, Any], catalogue: dict[str, MetricEntry], places
     if operation == "model_agreement" and plan.metric and not plan.metric.has_yearly_models:
         errors.append(f"{plan.metric.slug} has no per-model yearly series")
     return (None if errors else plan), errors
+
+
+def scope_errors(question: str, plan: ResolvedPlan, places: list[Place]) -> list[str]:
+    """Check that a ranking keeps the state the question names (CHG-0861).
+
+    The model can state "ranking within Maharashtra" in its assumptions yet leave the state out
+    of the plan, which silently ranks all India. A state name found as whole words in the
+    question but absent from a rank plan is sent back as an error.
+    """
+    if plan.kind != "analysis" or plan.operation != "rank" or plan.state is not None:
+        return []
+    text = f" {alias(question)} "
+    named = sorted({p.state for p in places if f" {alias(p.state)} " in text})
+    if not named:
+        return []
+    return [f"the question names {', '.join(named)} but the rank plan covers all India; "
+            f"put the state in places to rank within it"]
