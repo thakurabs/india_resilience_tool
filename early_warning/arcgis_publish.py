@@ -452,7 +452,8 @@ def _layer_definition(lid: int, name: str, geom: str | None, fields: list[dict])
     d = {"id": lid, "name": name, "type": "Table" if geom is None else "Feature Layer",
          "objectIdField": "OBJECTID", "fields": [{"name": "OBJECTID", "type": "esriFieldTypeOID", "alias": "OBJECTID",
                                                     "nullable": False, "editable": False}] + fields,
-         "capabilities": "Query,Create,Delete,Update,Editing", "hasAttachments": False, "displayField": fields[1]["name"]}
+         "capabilities": "Query,Create,Delete,Update,Editing", "hasAttachments": False,
+         "displayField": next((f["name"] for f in fields if f["name"] in ("short_name", "name")), fields[0]["name"])}
     if geom is not None:
         d.update({"geometryType": geom, "extent": {"xmin": 66, "ymin": 6, "xmax": 98, "ymax": 38, "spatialReference": WGS84}})
     return d
@@ -475,7 +476,8 @@ def _find_or_create_service(gis, create: bool):
                                                          "capabilities": "Query,Create,Delete,Update,Editing"},
                                           item_properties={"title": SERVICE_TITLE, "tags": ",".join(SERVICE_TAGS),
                                                            "snippet": "Heavy-rain priority for Re Sustainability sites"})
-        flc = FeatureLayerCollection.fromitem(item)
+    flc = FeatureLayerCollection.fromitem(item)
+    if create and not flc.layers and not flc.tables:  # new, or left empty by an interrupted first run
         layers = [_layer_definition(lid, n, g, f) for lid, n, g, f, _c in LAYERS if g is not None]
         tables = [_layer_definition(lid, n, g, f) for lid, n, g, f, _c in LAYERS if g is None]
         print(f"  adding {len(layers)} layers and {len(tables)} table")

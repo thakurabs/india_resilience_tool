@@ -199,8 +199,11 @@ text, people per ring, facility counts), `facilities`, `settlements`, `rings`, `
 `water_areas`, `ghsl_grid` (GHSL 100 m cells within 5 km with people and built-up share, about
 109,000 polygons), `india_outline` and the `daily` table. Without `--publish` nothing is sent.
 `--publish` signs in with the stored profile `ews`, creates the service if missing (private), and
-replaces each selected layer's rows; community layers only with `--community`. The `arcgis`
-package is installed in `~/.venvs/ews` only; it declares `pyarrow<24`, but the venv keeps pyarrow
+replaces each selected layer's rows; community layers only with `--community`. A service left
+without layers by an interrupted first run gets its layer definitions on the next publish. The
+`arcgis` package is installed in `~/.venvs/ews` only, with `six` (imported by `arcgis` but not
+declared) and `keyrings.alt` (WSL has no system keyring; the `ews` profile password is kept,
+obscured not encrypted, in `~/.local/share/python_keyring/keyring_pass.cfg`, mode 600); it declares `pyarrow<24`, but the venv keeps pyarrow
 26.0.1 because pyarrow 23 cannot read the partitioned forecast archive (the publish path does
 not use pyarrow). The Dashboard is built by hand from `ARCGIS_DASHBOARD.md` (CHG-0852).
 

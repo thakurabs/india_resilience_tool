@@ -79,3 +79,11 @@ def test_rings_are_closed_and_clockwise():
 @pytest.mark.parametrize("value,expected", [(None, "no value"), (82.0, "82"), (12.34, "12.3"), (float("nan"), "no value")])
 def test_num_matches_page(value, expected):
     assert ap.num(value) == expected
+
+
+def test_every_layer_definition_builds_with_unique_short_field_names():
+    for lid, name, geom, fields, _c in ap.LAYERS:
+        d = ap._layer_definition(lid, name, geom, fields)
+        names = [f["name"] for f in d["fields"]]
+        assert len(names) == len(set(names)) and all(len(n) <= 31 for n in names), name
+        assert d["displayField"] in names
