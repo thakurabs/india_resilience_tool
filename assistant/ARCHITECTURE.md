@@ -1,6 +1,8 @@
 # IRT Data Analysis Assistant — Product Scope and Proposed Architecture
 
-Status: Proposed design; no IRT assistant runtime implementation yet.
+Status: Proposed design. A first command-line prototype (CHG-0860, district level, heat
+metrics only, local Ollama model) lives in `india_resilience_tool/assistant/`; it follows
+the section 15 working notes and does not settle the open decisions.
 Updated: 2026-11-13 (CHG-0846: working notes appended as §15).
 
 This design starts from the intended users and their decisions. It replaces the

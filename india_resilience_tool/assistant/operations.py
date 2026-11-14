@@ -1,0 +1,347 @@
+"""Deterministic analytical operations (ARCHITECTURE.md 15.3c).
+
+Pure functions over pandas frames read from the published bundle. The model chooses an
+operation and its parameters; these functions do every calculation. Each returns an
+``OperationResult`` that carries its method, coverage and notes so the answer can disclose
+them. Methods here are prototype choices marked for scientific review:
+
+- Ranking ties: values equal at the displayed precision (0.1) are tied; all units tied
+  with the last place in the shortlist are included.
+- Relative (%) change: only for count metrics (units "days"); temperatures and percentage
+  metrics report absolute change only (a relative change of a temperature or a percentage
+  is not meaningful).
+- Threshold crossing: series = historical model runs up to 2014, then the chosen scenario.
+  "First single year" and "first year the trailing 10-year average reaches the threshold"
+  are both reported; the per-model view uses the 10-year average.
+- Model agreement: change = mean over the future period minus mean over 1990-2010, per
+  model; agreement = share of models whose change has the same sign as the median change.
+"""
+
+from __future__ import annotations
+
+import math
+import re
+from dataclasses import dataclass, field
+from typing import Any, Optional
+
+import numpy as np
+import pandas as pd
+
+DISPLAY_DECIMALS = 1
+ROLLING_YEARS = 10
+HISTORICAL_LAST_YEAR = 2014
+MIN_MODELS = 5
+
+
+@dataclass
+class OperationResult:
+    """Structured output of one operation."""
+
+    operation: str
+    title: str
+    columns: list[str]
+    rows: list[dict[str, Any]]
+    method: str
+    coverage: dict[str, Any] = field(default_factory=dict)
+    notes: list[str] = field(default_factory=list)
+    facts: dict[str, Any] = field(default_factory=dict)
+
+    def numbers(self) -> list[float]:
+        """Every number in rows and facts, for checking numbers quoted in the answer."""
+        found: list[float] = []
+
+        def add(value: Any) -> None:
+            if isinstance(value, bool):
+                return
+            if isinstance(value, (int, float, np.integer, np.floating)) and math.isfinite(float(value)):
+                found.append(float(value))
+            elif isinstance(value, str):
+                # Digits inside names ("24 Paraganas North") may be quoted.
+                found.extend(float(x) for x in re.findall(r"\d+(?:\.\d+)?", value))
+            elif isinstance(value, (list, tuple)):
+                for item in value:
+                    add(item)
+            elif isinstance(value, dict):
+                for item in value.values():
+                    add(item)
+
+        for row in self.rows:
+            add(row)
+        add(self.facts)
+        add(self.coverage)
+        return found
+
+
+def _round(value: Any) -> Optional[float]:
+    if value is None:
+        return None
+    number = float(value)
+    return round(number, DISPLAY_DECIMALS) if math.isfinite(number) else None
+
+
+def _relative_change_allowed(units: str) -> bool:
+    return units.strip().lower() == "days"
+
+
+def rank(frame: pd.DataFrame, column: str, *, limit: int, higher_is_worse: bool, label: str, units: str,
+         scope_label: str) -> OperationResult:
+    """Rank districts by one published column; worst first, ties at the cutoff included.
+
+    Args:
+        frame: District master rows with ``state``, ``district`` and ``column``.
+        column: Master column to rank.
+        limit: Shortlist size requested (>= 1).
+        higher_is_worse: Ranking direction from the registry.
+        label, units: For the result title and notes.
+        scope_label: Description of the comparison population (e.g. "districts in Maharashtra").
+    """
+    if limit < 1:
+        raise ValueError("limit must be at least 1")
+    if column not in frame.columns:
+        raise KeyError(f"Column not published: {column}")
+    data = frame[["state", "district", column]].copy()
+    # Published values are float32; widen before rounding so 158.1 does not print as 158.10000610.
+    data["value"] = pd.to_numeric(data[column], errors="coerce").astype("float64")
+    finite = data[np.isfinite(data["value"])].copy()
+    missing = data[~np.isfinite(data["value"])]
+    finite["shown"] = finite["value"].round(DISPLAY_DECIMALS)
+    finite = finite.sort_values(["shown", "district"], ascending=[not higher_is_worse, True], kind="mergesort")
+    finite["rank"] = finite["shown"].rank(method="min", ascending=not higher_is_worse).astype(int)
+    notes: list[str] = []
+    if finite.empty:
+        selected = finite
+    else:
+        cutoff_index = min(limit, len(finite)) - 1
+        cutoff = finite["shown"].iloc[cutoff_index]
+        selected = finite[(finite["shown"] >= cutoff) if higher_is_worse else (finite["shown"] <= cutoff)]
+        if len(selected) > limit:
+            notes.append(f"{len(selected) - limit} more district(s) tie with the last place at {cutoff:g} {units} and are included.")
+    rows = [{"rank": int(r["rank"]), "district": r["district"], "state": r["state"], "value": float(r["shown"])}
+            for _, r in selected.iterrows()]
+    direction = "highest" if higher_is_worse else "lowest"
+    return OperationResult(
+        operation="rank",
+        title=f"{direction.capitalize()} {label} among {scope_label}",
+        columns=["rank", "district", "state", "value"],
+        rows=rows,
+        method=f"Ranked by {column}; {direction} value first; ties = equal at {DISPLAY_DECIMALS} decimal place.",
+        coverage={"units_total": int(len(data)), "units_with_values": int(len(finite)),
+                  "units_missing": int(len(missing)), "missing_examples": missing["district"].head(10).tolist()},
+        notes=notes,
+        facts={"requested": int(limit), "returned": int(len(rows))},
+    )
+
+
+def compare(frame_row: pd.Series, column_a: str, column_b: str, *, label_a: str, label_b: str, units: str,
+            place_label: str, metric_label: str) -> OperationResult:
+    """Compare one district between two published selections (period or scenario)."""
+    a = pd.to_numeric(pd.Series([frame_row.get(column_a)]), errors="coerce").iloc[0]
+    b = pd.to_numeric(pd.Series([frame_row.get(column_b)]), errors="coerce").iloc[0]
+    notes: list[str] = []
+    change = None if not (math.isfinite(a) and math.isfinite(b)) else b - a
+    relative = None
+    if change is not None and _relative_change_allowed(units):
+        if abs(a) >= 1.0:
+            relative = 100.0 * change / a
+        else:
+            notes.append("Relative change not reported: the reference value is below 1 day.")
+    elif change is not None:
+        notes.append(f"Relative change not reported for metrics in {units}; absolute change only.")
+    if change is None:
+        notes.append("At least one value is missing; no change computed.")
+    row = {"district": place_label, label_a: _round(a), label_b: _round(b), "change": _round(change),
+           "change_pct": _round(relative)}
+    return OperationResult(
+        operation="compare",
+        title=f"{metric_label}: {label_a} vs {label_b} for {place_label}",
+        columns=["district", label_a, label_b, "change", "change_pct"],
+        rows=[row],
+        method=f"Change = {column_b} minus {column_a}.",
+        notes=notes,
+    )
+
+
+def compare_places(frame: pd.DataFrame, column: str, keys: list[str], *, units: str, metric_label: str,
+                   selection_label: str) -> OperationResult:
+    """One metric for several named districts side by side, with differences from the first."""
+    data = frame[frame["district_key"].isin(keys)].copy()
+    data["value"] = pd.to_numeric(data[column], errors="coerce").astype("float64")
+    order = {key: i for i, key in enumerate(keys)}
+    data = data.sort_values("district_key", key=lambda s: s.map(order))
+    first = data["value"].iloc[0] if not data.empty else float("nan")
+    rows = [{"district": r["district"], "state": r["state"], "value": _round(r["value"]),
+             "difference_from_first": _round(r["value"] - first) if i else None}
+            for i, (_, r) in enumerate(data.iterrows())]
+    notes = []
+    missing = [k for k in keys if k not in set(data["district_key"])]
+    if missing:
+        notes.append(f"No published value for: {', '.join(missing)}.")
+    return OperationResult(
+        operation="compare_places",
+        title=f"{metric_label} by district ({selection_label})",
+        columns=["district", "state", "value", "difference_from_first"],
+        rows=rows,
+        method=f"Values of {column}; difference = district minus the first district listed. "
+               "The data shows the values, not the reasons for the difference.",
+        coverage={"requested": len(keys), "returned": len(rows)},
+        notes=notes,
+    )
+
+
+def profile(rows: dict[str, Optional[pd.Series]], entries: dict[str, Any], *, scenario: str, period: str,
+            statistic: str, baseline: tuple[str, str], place_label: str) -> OperationResult:
+    """Values of several metrics for one district: baseline, selected future, and change."""
+    out: list[dict[str, Any]] = []
+    gaps: list[str] = []
+    for slug, entry in entries.items():
+        row = rows.get(slug)
+        if row is None or not entry.supports(scenario, period, statistic) or not entry.supports(*baseline, statistic):
+            gaps.append(entry.label)
+            continue
+        base = pd.to_numeric(pd.Series([row.get(entry.column(*baseline, statistic))]), errors="coerce").iloc[0]
+        future = pd.to_numeric(pd.Series([row.get(entry.column(scenario, period, statistic))]), errors="coerce").iloc[0]
+        change = future - base if math.isfinite(base) and math.isfinite(future) else None
+        out.append({"metric": entry.label, "units": entry.units, "baseline": _round(base), "future": _round(future),
+                    "change": _round(change)})
+    notes = [f"Not available for this selection: {', '.join(gaps)}."] if gaps else []
+    return OperationResult(
+        operation="profile",
+        title=f"Heat indicators for {place_label}",
+        columns=["metric", "units", "baseline", "future", "change"],
+        rows=out,
+        method=f"baseline = {baseline[0]} {baseline[1]}; future = {scenario} {period}; statistic = ensemble {statistic}.",
+        coverage={"metrics_requested": len(entries), "metrics_returned": len(out)},
+        notes=notes,
+    )
+
+
+def _scenario_series(frame: pd.DataFrame, scenario: str, value_column: str) -> pd.Series:
+    """Historical runs to 2014 joined to ``scenario`` from 2015, indexed by year."""
+    hist = frame[(frame["scenario"] == "historical") & (frame["year"] <= HISTORICAL_LAST_YEAR)]
+    fut = frame[(frame["scenario"] == scenario) & (frame["year"] > HISTORICAL_LAST_YEAR)]
+    series = pd.concat([hist, fut]).groupby("year")[value_column].mean().sort_index()
+    return pd.to_numeric(series, errors="coerce")
+
+
+def _first_year(series: pd.Series, threshold: float) -> Optional[int]:
+    hits = series[series >= threshold]
+    return int(hits.index[0]) if not hits.empty else None
+
+
+def threshold_crossing(ensemble: pd.DataFrame, models: pd.DataFrame, *, scenario: str, threshold: float,
+                       units: str, metric_label: str, place_label: str) -> OperationResult:
+    """When a district's yearly value first reaches ``threshold`` (ensemble and per model)."""
+    series = _scenario_series(ensemble, scenario, "median")
+    rolling = series.rolling(ROLLING_YEARS, min_periods=ROLLING_YEARS).mean()
+    first_single = _first_year(series, threshold)
+    first_sustained = _first_year(rolling, threshold)
+    notes: list[str] = []
+    if first_sustained is not None and first_sustained <= HISTORICAL_LAST_YEAR:
+        notes.append("Premise check: the threshold is already reached in the historical model runs, so the "
+                     "question of when it starts has no future answer; the earliest years are reported.")
+    elif first_sustained is not None and first_sustained < HISTORICAL_LAST_YEAR + ROLLING_YEARS:
+        notes.append(f"The first {ROLLING_YEARS}-year window reaching the threshold mixes historical runs and "
+                     f"{scenario} years.")
+    per_model: list[int] = []
+    model_count = 0
+    for _, group in models.groupby("model"):
+        model_series = _scenario_series(group, scenario, "value")
+        if model_series.empty:
+            continue
+        model_count += 1
+        year = _first_year(model_series.rolling(ROLLING_YEARS, min_periods=ROLLING_YEARS).mean(), threshold)
+        if year is not None:
+            per_model.append(year)
+    if model_count and model_count < MIN_MODELS:
+        notes.append(f"Only {model_count} models available; per-model results are indicative.")
+    last_year = int(series.index.max()) if not series.empty else None
+    facts = {
+        "threshold": float(threshold),
+        "first_single_year": first_single,
+        "first_10yr_average_year": first_sustained,
+        "models_total": model_count,
+        "models_crossing": len(per_model),
+        "model_year_earliest": min(per_model) if per_model else None,
+        "model_year_median": int(np.median(per_model)) if per_model else None,
+        "model_year_latest": max(per_model) if per_model else None,
+        "series_last_year": last_year,
+    }
+    if first_sustained is None:
+        notes.append(f"The ensemble 10-year average does not reach {threshold:g} {units} by {last_year}.")
+        facts["key_finding"] = (f"The ensemble 10-year average does not reach {threshold:g} {units} by {last_year}; "
+                                f"{len(per_model)} of {model_count} models reach it.")
+    else:
+        facts["key_finding"] = (f"The ensemble 10-year average first reaches {threshold:g} {units} in {first_sustained}"
+                                + (f"; the first single year at or above it is {first_single}" if first_single else "")
+                                + f"; {len(per_model)} of {model_count} models reach it by {last_year}.")
+    rows = [{"measure": "first single year (ensemble median)", "year": first_single},
+            {"measure": f"first year the {ROLLING_YEARS}-year average reaches the threshold", "year": first_sustained},
+            {"measure": "models reaching it", "year": f"{len(per_model)} of {model_count}"},
+            {"measure": "model range (earliest / median / latest)",
+             "year": f"{facts['model_year_earliest']} / {facts['model_year_median']} / {facts['model_year_latest']}"}]
+    return OperationResult(
+        operation="threshold_crossing",
+        title=f"{metric_label} reaching {threshold:g} {units} in {place_label} ({scenario})",
+        columns=["measure", "year"],
+        rows=rows,
+        method=(f"Yearly ensemble median: historical runs to {HISTORICAL_LAST_YEAR}, then {scenario}. "
+                f"Sustained = trailing {ROLLING_YEARS}-year average; year shown = last year of the window."),
+        coverage={"models_total": model_count},
+        notes=notes,
+        facts=facts,
+    )
+
+
+def _window_mean(frame: pd.DataFrame, scenario: str, start: int, end: int) -> Optional[float]:
+    part = frame[(frame["scenario"] == scenario) & (frame["year"] >= start) & (frame["year"] <= end)]
+    values = pd.to_numeric(part["value"], errors="coerce").dropna()
+    return float(values.mean()) if not values.empty else None
+
+
+def model_agreement(models: pd.DataFrame, *, scenario: str, period: str, baseline_period: str, units: str,
+                    metric_label: str, place_label: str) -> OperationResult:
+    """Share of models agreeing on the direction of change between baseline and future period."""
+    b0, b1 = (int(x) for x in baseline_period.split("-"))
+    f0, f1 = (int(x) for x in period.split("-"))
+    changes: list[float] = []
+    names: list[str] = []
+    for model_name, group in models.groupby("model"):
+        base = _window_mean(group, "historical", b0, b1)
+        future = _window_mean(group, scenario, f0, f1)
+        if base is not None and future is not None:
+            changes.append(future - base)
+            names.append(str(model_name))
+    notes: list[str] = []
+    if not changes:
+        notes.append("No model has values for both periods.")
+        return OperationResult("model_agreement", f"Model agreement for {place_label}", [], [], "", notes=notes)
+    median_change = float(np.median(changes))
+    sign = np.sign(median_change)
+    agree = int(sum(1 for c in changes if np.sign(c) == sign)) if sign != 0 else 0
+    increasing = int(sum(1 for c in changes if c > 0))
+    decreasing = int(sum(1 for c in changes if c < 0))
+    if len(changes) < MIN_MODELS:
+        notes.append(f"Only {len(changes)} models available; agreement is indicative.")
+    disagreeing = [f"{n} ({_round(c):+g})" for n, c in zip(names, changes) if sign != 0 and np.sign(c) != sign]
+    if disagreeing:
+        notes.append(f"Models changing in the opposite direction to the median: {', '.join(disagreeing)}.")
+    facts = {"models_total": len(changes), "models_increase": increasing, "models_decrease": decreasing,
+             "models_agree_with_median": agree, "agreement_share_pct": _round(100.0 * agree / len(changes)),
+             "median_change": _round(median_change), "smallest_change": _round(min(changes)),
+             "largest_change": _round(max(changes))}
+    rows = [{"measure": "models showing an increase", "value": increasing},
+            {"measure": "models showing a decrease", "value": decreasing},
+            {"measure": f"median change ({units})", "value": facts["median_change"]},
+            {"measure": f"range of model changes ({units})", "value": f"{facts['smallest_change']} to {facts['largest_change']}"}]
+    return OperationResult(
+        operation="model_agreement",
+        title=f"Do models agree? {metric_label}, {place_label}, {scenario} {period} vs {baseline_period}",
+        columns=["measure", "value"],
+        rows=rows,
+        method=(f"Per model: mean {f0}-{f1} ({scenario}) minus mean {b0}-{b1} (historical runs). "
+                "Agreement = share of models with the same sign as the median change. "
+                "Agreement between models is not a probability."),
+        coverage={"models_total": len(changes)},
+        notes=notes,
+        facts=facts,
+    )

@@ -1,0 +1,133 @@
+"""Tier 1 tests for the assistant prototype's analytical operations (CHG-0860)."""
+
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from india_resilience_tool.assistant import operations as ops
+
+
+def _districts(values: list[float]) -> pd.DataFrame:
+    return pd.DataFrame({"state": "S", "district": [f"D{i}" for i in range(len(values))], "col": values})
+
+
+def test_rank_orders_worst_first_and_includes_ties_at_cutoff() -> None:
+    frame = _districts([10.0, 30.0, 20.0, 20.04, 5.0])
+    result = ops.rank(frame, "col", limit=2, higher_is_worse=True, label="x", units="days", scope_label="s")
+    assert [r["district"] for r in result.rows] == ["D1", "D2", "D3"]
+    assert [r["rank"] for r in result.rows] == [1, 2, 2]
+    assert result.notes and "tie" in result.notes[0]
+
+
+def test_rank_lower_is_worse_reverses_direction() -> None:
+    frame = _districts([10.0, 30.0, 20.0])
+    result = ops.rank(frame, "col", limit=1, higher_is_worse=False, label="x", units="days", scope_label="s")
+    assert [r["district"] for r in result.rows] == ["D0"]
+
+
+def test_rank_excludes_missing_values_and_reports_them() -> None:
+    frame = _districts([np.nan, 3.0, np.inf, 1.0])
+    result = ops.rank(frame, "col", limit=5, higher_is_worse=True, label="x", units="days", scope_label="s")
+    assert [r["district"] for r in result.rows] == ["D1", "D3"]
+    assert result.coverage["units_missing"] == 2
+    assert result.facts["returned"] == 2
+
+
+def test_rank_display_values_are_not_float32_artifacts() -> None:
+    frame = _districts([158.1]).astype({"col": "float32"})
+    result = ops.rank(frame, "col", limit=1, higher_is_worse=True, label="x", units="days", scope_label="s")
+    assert result.rows[0]["value"] == 158.1
+
+
+def test_compare_reports_relative_change_only_for_day_counts() -> None:
+    row = pd.Series({"a": 20.0, "b": 30.0})
+    days = ops.compare(row, "a", "b", label_a="A", label_b="B", units="days", place_label="P", metric_label="m")
+    assert days.rows[0]["change"] == 10.0
+    assert days.rows[0]["change_pct"] == 50.0
+    temp = ops.compare(row, "a", "b", label_a="A", label_b="B", units="°C", place_label="P", metric_label="m")
+    assert temp.rows[0]["change_pct"] is None
+
+
+def test_compare_skips_relative_change_for_near_zero_reference() -> None:
+    row = pd.Series({"a": 0.2, "b": 3.0})
+    result = ops.compare(row, "a", "b", label_a="A", label_b="B", units="days", place_label="P", metric_label="m")
+    assert result.rows[0]["change_pct"] is None
+    assert any("below 1 day" in note for note in result.notes)
+
+
+def _yearly(model: str | None, values_by_year: dict[int, float], scenario_split: int = 2014) -> pd.DataFrame:
+    rows = []
+    for year, value in values_by_year.items():
+        scenario = "historical" if year <= scenario_split else "ssp245"
+        row = {"year": year, "scenario": scenario, "district_key": "s|d"}
+        if model is None:
+            row.update({"mean": value, "median": value})
+        else:
+            row.update({"model": model, "value": value})
+        rows.append(row)
+    return pd.DataFrame(rows)
+
+
+def test_threshold_crossing_uses_ten_year_average_and_scenario_join() -> None:
+    years = range(1990, 2101)
+    ramp = {y: (0.0 if y < 2040 else 100.0) for y in years}
+    ensemble = _yearly(None, ramp)
+    models = pd.concat([_yearly("A", ramp), _yearly("B", {y: 0.0 for y in years})])
+    result = ops.threshold_crossing(ensemble, models, scenario="ssp245", threshold=50.0, units="days",
+                                    metric_label="m", place_label="p")
+    assert result.facts["first_single_year"] == 2040
+    assert result.facts["first_10yr_average_year"] == 2044  # window 2035-2044 averages 50
+    assert result.facts["models_crossing"] == 1 and result.facts["models_total"] == 2
+    assert result.facts["key_finding"].startswith("The ensemble 10-year average first reaches 50 days in 2044")
+
+
+def test_threshold_crossing_flags_premise_already_met_in_historical_runs() -> None:
+    values = {y: 80.0 for y in range(1990, 2101)}
+    result = ops.threshold_crossing(_yearly(None, values), _yearly("A", values), scenario="ssp245",
+                                    threshold=50.0, units="days", metric_label="m", place_label="p")
+    assert any(note.startswith("Premise check") for note in result.notes)
+
+
+def test_threshold_crossing_reports_never_reached() -> None:
+    values = {y: 10.0 for y in range(1990, 2101)}
+    result = ops.threshold_crossing(_yearly(None, values), _yearly("A", values), scenario="ssp245",
+                                    threshold=50.0, units="days", metric_label="m", place_label="p")
+    assert result.facts["first_10yr_average_year"] is None
+    assert any("does not reach" in note for note in result.notes)
+
+
+def test_model_agreement_counts_signs_against_the_median_and_names_dissenters() -> None:
+    frames = []
+    for name, future in [("A", 20.0), ("B", 30.0), ("C", 15.0), ("D", 5.0), ("E", -10.0)]:
+        values = {y: 10.0 for y in range(1990, 2011)}
+        values.update({y: future for y in range(2040, 2061)})
+        frame = _yearly(name, values)
+        frame.loc[frame["year"] >= 2040, "scenario"] = "ssp245"
+        frames.append(frame)
+    result = ops.model_agreement(pd.concat(frames), scenario="ssp245", period="2040-2060",
+                                 baseline_period="1990-2010", units="days", metric_label="m", place_label="p")
+    assert result.facts["models_total"] == 5
+    assert result.facts["models_increase"] == 3 and result.facts["models_decrease"] == 2
+    assert result.facts["median_change"] == 5.0
+    assert result.facts["agreement_share_pct"] == 60.0
+    assert any("D (-5)" in note and "E (-20)" in note for note in result.notes)
+
+
+def test_rank_rejects_non_positive_limit() -> None:
+    with pytest.raises(ValueError):
+        ops.rank(_districts([1.0]), "col", limit=0, higher_is_worse=True, label="x", units="d", scope_label="s")
+
+
+def test_compare_places_keeps_requested_order_and_differences() -> None:
+    frame = pd.DataFrame({"state": "S", "district": ["A", "B", "C"], "district_key": ["s|a", "s|b", "s|c"],
+                          "col": [93.0, 85.2, 70.0]})
+    result = ops.compare_places(frame, "col", ["s|b", "s|a"], units="days", metric_label="m", selection_label="x")
+    assert [r["district"] for r in result.rows] == ["B", "A"]
+    assert result.rows[1]["difference_from_first"] == 7.8
+
+
+def test_numbers_inside_names_count_as_quotable() -> None:
+    result = ops.OperationResult("rank", "t", ["district"], [{"district": "24 Paraganas North"}], "m")
+    assert 24.0 in result.numbers()

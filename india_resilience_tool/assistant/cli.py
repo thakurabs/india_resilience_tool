@@ -1,0 +1,83 @@
+"""Command-line interface for the assistant prototype.
+
+Examples (Windows irt environment, so the local Ollama server is reachable)::
+
+    python -m india_resilience_tool.assistant.cli "Which five districts in Maharashtra will see the most extreme-heat days by mid-century?"
+    python -m india_resilience_tool.assistant.cli --chat
+    python -m india_resilience_tool.assistant.cli --json "Profile Nagpur"
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from dataclasses import asdict
+from typing import Optional
+
+from india_resilience_tool.assistant.llm import OllamaModel
+from india_resilience_tool.assistant.loop import Answer, Assistant
+
+
+def _format_table(table: dict) -> str:
+    columns = table["columns"]
+    rows = [[("" if row.get(c) is None else str(row.get(c))) for c in columns] for row in table["rows"]]
+    widths = [max(len(c), *(len(r[i]) for r in rows)) for i, c in enumerate(columns)]
+    line = "  ".join(c.ljust(w) for c, w in zip(columns, widths))
+    body = ["  ".join(v.ljust(w) for v, w in zip(r, widths)) for r in rows]
+    return "\n".join([table["title"], line, "-" * len(line), *body])
+
+
+def render(answer: Answer, show_trace: bool = False) -> str:
+    """Plain-text rendering of an answer."""
+    parts = [answer.text]
+    if answer.table:
+        parts += ["", _format_table(answer.table)]
+    if answer.notes:
+        parts += ["", "Notes:", *[f"- {n}" for n in answer.notes]]
+    timing = ", ".join(f"{t['step']}{'#' + str(t['attempt']) if 'attempt' in t else ''} {t['seconds']}s" for t in answer.trace)
+    parts += ["", f"[{answer.kind}; {answer.seconds:.1f}s total; {timing}]"]
+    if show_trace and answer.plan:
+        parts += ["", "Plan: " + json.dumps(answer.plan.summary(), indent=2)]
+    return "\n".join(parts)
+
+
+def main(argv: Optional[list[str]] = None) -> int:
+    """Run one question, or an interactive chat with ``--chat``."""
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    parser = argparse.ArgumentParser(description="IRT assistant prototype (heat metrics, districts).")
+    parser.add_argument("question", nargs="?", help="Question to answer")
+    parser.add_argument("--model", default="gpt-oss:20b")
+    parser.add_argument("--think", default="low", help="Thinking level passed to Ollama (gpt-oss: low/medium/high)")
+    parser.add_argument("--chat", action="store_true", help="Interactive session; follow-ups reuse the previous plan")
+    parser.add_argument("--json", action="store_true", help="Print the full answer as JSON")
+    parser.add_argument("--trace", action="store_true", help="Show the resolved plan")
+    args = parser.parse_args(argv)
+    assistant = Assistant(OllamaModel(name=args.model, think=args.think))
+    if args.chat:
+        previous = None
+        while True:
+            try:
+                question = input("\nYou: ").strip()
+            except EOFError:
+                return 0
+            if question.lower() in {"", "exit", "quit"}:
+                return 0
+            answer = assistant.ask(question, previous)
+            print("\n" + render(answer, args.trace))
+            previous = answer.plan if answer.kind == "analysis" else previous
+    if not args.question:
+        parser.error("give a question or --chat")
+    answer = assistant.ask(args.question)
+    if args.json:
+        payload = asdict(answer)
+        payload["plan"] = answer.plan.summary() if answer.plan else None
+        print(json.dumps(payload, indent=2, default=str))
+    else:
+        print(render(answer, args.trace))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
