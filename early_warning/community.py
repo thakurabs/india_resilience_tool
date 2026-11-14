@@ -41,9 +41,19 @@ from .sites import Site, load_units
 
 COMMUNITY_DIR = DATA_DIR / "community"
 RADII_KM = (1.0, 3.0, 5.0)
-GHSL_BASE = ("https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/GHSL/GHS_POP_GLOBE_R2023A/"
-             "GHS_POP_E2020_GLOBE_R2023A_54009_100/V1-0/tiles")
-GHSL_PREFIX = "GHS_POP_E2020_GLOBE_R2023A_54009_100_V1_0"
+#: GHSL R2023A, epoch 2020, 100 m World Mollweide tiles: population (people per cell) and built-up surface (m2 per cell).
+GHSL = {
+    "pop": ("https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/GHSL/GHS_POP_GLOBE_R2023A/GHS_POP_E2020_GLOBE_R2023A_54009_100/V1-0/tiles",
+            "GHS_POP_E2020_GLOBE_R2023A_54009_100_V1_0"),
+    "built": ("https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/GHSL/GHS_BUILT_S_GLOBE_R2023A/GHS_BUILT_S_E2020_GLOBE_R2023A_54009_100/V1-0/tiles",
+              "GHS_BUILT_S_E2020_GLOBE_R2023A_54009_100_V1_0"),
+}
+#: Display classes, as in the Visualize Rivers community maps: (lower, upper, label, RGBA).
+POP_CLASSES = [(1e-9, 1000, ">0–1,000", (253, 224, 197, 110)), (1000, 5000, "1,000–5,000", (246, 167, 122, 125)),
+               (5000, 10000, "5,000–10,000", (228, 96, 78, 140)), (10000, float("inf"), ">10,000 people/km²", (163, 35, 61, 150))]
+BUILT_CLASSES = [(10, 25, "10–25 %", (230, 225, 240, 110)), (25, 45, "25–45 %", (196, 184, 222, 125)),
+                 (45, 65, "45–65 %", (159, 140, 199, 140)), (65, 80, "65–80 %", (122, 98, 173, 150)),
+                 (80, 100.01, "80–100 %", (85, 60, 143, 160))]
 GHSL_LEFT_M, GHSL_TOP_M, GHSL_TILE_M = -18_041_000.0, 9_000_000.0, 1_000_000.0
 RURAL_DIR = Path("/mnt/d/projects/irt_data/Ruralfacilties_4files-20260423T052127Z-3-001/Ruralfacilties_4files")
 OVERPASS = ("https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter",
@@ -51,10 +61,14 @@ OVERPASS = ("https://overpass-api.de/api/interpreter", "https://overpass.kumi.sy
 USER_AGENT = "ews-demo/0.1 (community context)"
 
 OSM_QUERY = """
-[out:json][timeout:120];
+[out:json][timeout:180];
 (
-  nwr(around:{r},{lat},{lon})["amenity"~"^(school|college|university|hospital|clinic|doctors|community_centre|townhall|police|fire_station)$"];
+  nwr(around:{r},{lat},{lon})["amenity"~"^(school|college|university|kindergarten|hospital|clinic|doctors|community_centre|townhall|police|fire_station|toilets|drinking_water|water_point|bank|fuel|bus_station|place_of_worship)$"];
   nwr(around:{r},{lat},{lon})["healthcare"];
+  node(around:{r},{lat},{lon})["highway"="bus_stop"];
+  nwr(around:{r},{lat},{lon})["railway"~"^(station|halt)$"];
+  nwr(around:{r},{lat},{lon})["man_made"~"^(water_tap|water_well|water_tower)$"];
+  node(around:{r},{lat},{lon})["place"~"^(city|town|village|hamlet|suburb|neighbourhood|locality)$"];
   way(around:{r},{lat},{lon})["waterway"~"^(river|stream|canal|drain)$"];
   nwr(around:{r},{lat},{lon})["natural"="water"];
   nwr(around:{r},{lat},{lon})["landuse"~"^(reservoir|basin)$"];
@@ -66,8 +80,12 @@ RURAL_CLASSES = {  # file -> {facilitysu value: class}
                                 "Higher Secondary School": "school", "Degree College": "school", "ITI": "school"},
     "Healthinfrastructure": {"Primary Health Centre": "health", "Community Health Centre": "health",
                              "Bedded Hospital": "health"},
-    "Serviceinfrastructure": {"Panchayat Headquarter": "panchayat"},
+    "Serviceinfrastructure": {"Panchayat Headquarter": "panchayat", "Bank": "service", "Fuel Station": "service",
+                              "Bus Stand": "transport"},
 }
+#: Facility classes in display order (the page legend uses the same keys).
+FACILITY_CLASSES = ("health", "school", "panchayat", "community", "sanitation", "service", "transport", "worship")
+OSM_CACHE = "osm_raw_v2.json"  # CHG-0854 query; the earlier osm_raw.json is kept for provenance
 
 
 def haversine_km(lat1, lon1, lat2, lon2):
@@ -89,20 +107,35 @@ def ring_label(d_km: float) -> str | None:
 
 # ---------------------------------------------------------------- OpenStreetMap
 def osm_class(tags: dict) -> str | None:
-    """Facility class for the page, following the Visualize Rivers categories."""
+    """Facility class for the page, following the Visualize Rivers categories (grouped for one legend)."""
     amenity = tags.get("amenity", "")
-    if amenity in {"school", "college", "university"}:
+    if amenity in {"school", "college", "university", "kindergarten"}:
         return "school"
     if "healthcare" in tags or amenity in {"hospital", "clinic", "doctors"}:
         return "health"
     if amenity in {"community_centre", "townhall", "police", "fire_station"}:
         return "community"
+    if amenity in {"toilets", "drinking_water", "water_point"} or tags.get("man_made") in {"water_tap", "water_well", "water_tower"}:
+        return "sanitation"
+    if amenity in {"bank", "fuel"}:
+        return "service"
+    if amenity == "bus_station" or tags.get("highway") == "bus_stop" or tags.get("railway") in {"station", "halt"}:
+        return "transport"
+    if amenity == "place_of_worship":
+        return "worship"
     return None
 
 
+def _osm_subtype(tags: dict) -> str:
+    for key in ("amenity", "healthcare", "railway", "highway", "man_made"):
+        if tags.get(key):
+            return tags[key].replace("_", " ")
+    return ""
+
+
 def fetch_osm(site: Site, out_dir: Path, radius_m: int = 5000) -> dict:
-    """Overpass response for the site (cached in ``osm_raw.json``)."""
-    raw = out_dir / "osm_raw.json"
+    """Overpass response for the site (cached in ``OSM_CACHE``)."""
+    raw = out_dir / OSM_CACHE
     if raw.exists():
         return json.loads(raw.read_text(encoding="utf-8"))
     query = OSM_QUERY.format(r=radius_m, lat=site.latitude, lon=site.longitude)
@@ -138,9 +171,9 @@ def _simplify(coords: list[tuple[float, float]], tol_deg: float = 0.0004) -> lis
     return [[round(x1, 5), round(y1, 5)], [round(x2, 5), round(y2, 5)]]
 
 
-def parse_osm(data: dict, site: Site) -> tuple[list[dict], list[dict]]:
-    """(facilities, water) from an Overpass response."""
-    facilities, water = [], []
+def parse_osm(data: dict, site: Site) -> tuple[list[dict], list[dict], list[dict]]:
+    """(facilities, water, settlements) from an Overpass response."""
+    facilities, water, settlements = [], [], []
     for e in data.get("elements", []):
         tags = e.get("tags", {})
         geom = e.get("geometry")
@@ -150,10 +183,17 @@ def parse_osm(data: dict, site: Site) -> tuple[list[dict], list[dict]]:
             pts = [(g["lon"], g["lat"]) for g in geom]
         else:
             continue
+        if e["type"] == "node" and tags.get("place") and (tags.get("name:en") or tags.get("name")):
+            d = float(haversine_km(site.latitude, site.longitude, e["lat"], e["lon"]))
+            if d <= RADII_KM[-1]:
+                settlements.append({"name": tags.get("name:en") or tags.get("name"), "place": tags["place"],
+                                    "lat": round(e["lat"], 6), "lon": round(e["lon"], 6), "dist_km": round(d, 2),
+                                    "ref": f"osm:node/{e['id']}"})
+            continue
         cls = osm_class(tags)
         if cls:
             lon, lat = float(np.mean([p[0] for p in pts])), float(np.mean([p[1] for p in pts]))
-            facilities.append({"cls": cls, "name": tags.get("name:en") or tags.get("name") or "",
+            facilities.append({"cls": cls, "subtype": _osm_subtype(tags), "name": tags.get("name:en") or tags.get("name") or "",
                                "lat": round(lat, 6), "lon": round(lon, 6), "source": "OpenStreetMap",
                                "ref": f"osm:{e['type']}/{e['id']}"})
         elif e["type"] == "way" and len(pts) > 1:
@@ -161,9 +201,7 @@ def parse_osm(data: dict, site: Site) -> tuple[list[dict], list[dict]]:
             water.append({"kind": kind, "subtype": tags.get("waterway") or tags.get("natural") or tags.get("landuse"),
                           "name": tags.get("name:en") or tags.get("name") or "", "coords": _simplify(pts),
                           "ref": f"osm:way/{e['id']}"})
-        elif e["type"] == "relation" and tags.get("natural") == "water" and geom is None:
-            continue
-    return facilities, water
+    return facilities, water, sorted(settlements, key=lambda x: x["dist_km"])
 
 
 # ---------------------------------------------------------------- IRT rural facilities
@@ -196,19 +234,37 @@ def rural_facilities(site: Site, radius_km: float = 5.0) -> list[dict]:
         if abs(lat - site.latitude) > 0.06 or abs(lon - site.longitude) > 0.06:
             continue
         if haversine_km(site.latitude, site.longitude, lat, lon) <= radius_km:
-            out.append({"cls": cls, "name": label, "lat": round(lat, 6), "lon": round(lon, 6),
-                        "source": "IRT rural facilities", "ref": f"irt:{name}"})
+            out.append({"cls": cls, "subtype": label.split(" — ")[0].lower(), "name": label, "lat": round(lat, 6),
+                        "lon": round(lon, 6), "source": "IRT rural facilities", "ref": f"irt:{name}"})
     return out
 
 
-def merge_facilities(site: Site, items: list[dict], same_m: float = 150.0) -> list[dict]:
-    """Add distance and ring; drop a record of the same class within ``same_m`` of one already kept."""
+def _norm(name: str) -> str:
+    return "".join(ch for ch in name.lower() if ch.isalnum())
+
+
+def merge_facilities(site: Site, items: list[dict], cross_m: float = 150.0, same_name_m: float = 100.0) -> list[dict]:
+    """Add distance and ring and drop duplicates without merging distinct neighbours (CHG-0854).
+
+    * An IRT record is dropped when an OpenStreetMap facility of the same class lies within ``cross_m``
+      (the same facility recorded in both sources).
+    * Within OpenStreetMap, a record is dropped only when one of the same class *and the same name*
+      lies within ``same_name_m`` (e.g. a clinic mapped as both a point and a building).
+    * Within the IRT records, exact repeats (same label and coordinates) are dropped.
+    Distinct facilities of the same class standing close together are all kept.
+    """
     kept: list[dict] = []
     for f in sorted(items, key=lambda f: (f["source"] != "OpenStreetMap", not f["name"])):
         d = float(haversine_km(site.latitude, site.longitude, f["lat"], f["lon"]))
         if d > RADII_KM[-1]:
             continue
-        if any(k["cls"] == f["cls"] and haversine_km(k["lat"], k["lon"], f["lat"], f["lon"]) * 1000 < same_m for k in kept):
+        near = lambda k, m: haversine_km(k["lat"], k["lon"], f["lat"], f["lon"]) * 1000 < m
+        if f["source"] == "OpenStreetMap":
+            if f["name"] and any(k["source"] == "OpenStreetMap" and k["cls"] == f["cls"] and _norm(k["name"]) == _norm(f["name"])
+                                 and near(k, same_name_m) for k in kept):
+                continue
+        elif any(k["cls"] == f["cls"] and ((k["source"] == "OpenStreetMap" and near(k, cross_m))
+                                           or (k["name"] == f["name"] and k["lat"] == f["lat"] and k["lon"] == f["lon"])) for k in kept):
             continue
         kept.append({**f, "dist_km": round(d, 2), "ring": ring_label(d)})
     return sorted(kept, key=lambda f: f["dist_km"])
@@ -229,17 +285,18 @@ def ghsl_tile_ids(site: Site, margin_m: float = 6000.0) -> list[str]:
     return sorted(ids)
 
 
-def ghsl_tile(tile_id: str) -> Path:
-    """Path to the extracted GeoTIFF of one tile, downloading the zip once."""
+def ghsl_tile(tile_id: str, kind: str = "pop") -> Path:
+    """Path to the extracted GeoTIFF of one tile (``kind`` 'pop' or 'built'), downloading the zip once."""
+    base, prefix = GHSL[kind]
     cache = COMMUNITY_DIR / "_ghsl"
     cache.mkdir(parents=True, exist_ok=True)
-    tif = cache / f"{GHSL_PREFIX}_{tile_id}.tif"
+    tif = cache / f"{prefix}_{tile_id}.tif"
     if tif.exists():
         return tif
-    zpath = cache / f"{GHSL_PREFIX}_{tile_id}.zip"
+    zpath = cache / f"{prefix}_{tile_id}.zip"
     if not zpath.exists():
         part = zpath.with_suffix(".part")
-        with requests.get(f"{GHSL_BASE}/{zpath.name}", stream=True, timeout=(15, 300)) as resp:
+        with requests.get(f"{base}/{zpath.name}", stream=True, timeout=(15, 300)) as resp:
             resp.raise_for_status()
             with open(part, "wb") as fh:
                 for chunk in resp.iter_content(1 << 20):
@@ -290,29 +347,90 @@ def ghsl_rings(site: Site) -> dict:
             "total_5km": round(sum(totals.values()))}
 
 
+def _classify_png(values: np.ndarray, classes: list[tuple]) -> str:
+    """RGBA PNG (base64) of class colours; cells below the first class are transparent."""
+    import base64
+    import warnings
+
+    from rasterio.errors import NotGeoreferencedWarning
+    from rasterio.io import MemoryFile
+
+    warnings.filterwarnings("ignore", category=NotGeoreferencedWarning)  # a plain display image, placed by the page
+
+    rgba = np.zeros((4,) + values.shape, dtype=np.uint8)
+    for lo, hi, _label, colour in classes:
+        mask = (values >= lo) & (values < hi)
+        for band in range(4):
+            rgba[band][mask] = colour[band]
+    with MemoryFile() as mem:
+        with mem.open(driver="PNG", width=values.shape[1], height=values.shape[0], count=4, dtype="uint8") as dst:
+            dst.write(rgba)
+        return base64.b64encode(mem.read()).decode()
+
+
+def ghsl_shading(site: Site, half_km: float = 5.6, cell_deg: float = 0.0009) -> dict:
+    """Population density and built-up share around the site as classed overlays on a lat/lon grid.
+
+    The 100 m Mollweide cells are resampled (nearest) to a ~100 m lat/lon grid for display only; ring
+    totals are computed separately from the native grid (:func:`ghsl_rings`).
+    """
+    import rasterio
+    from rasterio.transform import from_origin
+    from rasterio.warp import Resampling, reproject
+
+    dlat = half_km / 110.57
+    dlon = half_km / (111.32 * math.cos(math.radians(site.latitude)))
+    west, north = site.longitude - dlon, site.latitude + dlat
+    width, height = int(round(2 * dlon / cell_deg)), int(round(2 * dlat / cell_deg))
+    dst_tr = from_origin(west, north, cell_deg, cell_deg)
+    out = {"bounds": [[round(north - height * cell_deg, 6), round(west, 6)], [round(north, 6), round(west + width * cell_deg, 6)]]}
+    rows, cols = np.indices((height, width))
+    cell_lat = north - (rows + 0.5) * cell_deg
+    cell_lon = west + (cols + 0.5) * cell_deg
+    outside = haversine_km(site.latitude, site.longitude, cell_lat, cell_lon) > RADII_KM[-1]  # shade the 5 km study area only
+    for kind, classes, scale in (("pop", POP_CLASSES, 100.0), ("built", BUILT_CLASSES, 0.01)):
+        grid = np.full((height, width), np.nan, dtype="float32")
+        for tile_id in ghsl_tile_ids(site):
+            with rasterio.open(ghsl_tile(tile_id, kind)) as src:
+                part = np.full((height, width), np.nan, dtype="float32")
+                reproject(rasterio.band(src, 1), part, src_nodata=src.nodata, dst_transform=dst_tr, dst_crs="EPSG:4326",
+                          dst_nodata=np.nan, resampling=Resampling.nearest)
+                grid = np.where(np.isnan(grid), part, grid)
+        # people per 1 ha cell -> people per km2 (x100); built-up m2 per 1 ha cell -> percent (x0.01)
+        values = np.nan_to_num(grid * scale, nan=-1.0)
+        values[outside] = -1.0
+        out[kind] = _classify_png(values, classes)
+        out[kind + "_legend"] = [[label, "rgba(%d,%d,%d,%.2f)" % (c[0], c[1], c[2], c[3] / 255)] for _lo, _hi, label, c in classes]
+    return out
+
+
 # ---------------------------------------------------------------- driver
 def prepare(site: Site) -> dict:
     """Build and write ``community.json`` for one site."""
     out_dir = COMMUNITY_DIR / site.site_id
     out_dir.mkdir(parents=True, exist_ok=True)
     osm = fetch_osm(site, out_dir)
-    osm_fac, water = parse_osm(osm, site)
+    osm_fac, water, settlements = parse_osm(osm, site)
     facilities = merge_facilities(site, osm_fac + rural_facilities(site))
     pop = ghsl_rings(site)
-    raw = (out_dir / "osm_raw.json").read_bytes()
+    shading = ghsl_shading(site)
+    raw = (out_dir / OSM_CACHE).read_bytes()
     doc = {
         "site_id": site.site_id, "name": site.label, "lat": site.latitude, "lon": site.longitude,
         "generated_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "radii_km": list(RADII_KM), "population": pop, "facilities": facilities, "water": water,
-        "counts": {c: sum(f["cls"] == c for f in facilities) for c in ("school", "health", "panchayat", "community")}
+        "settlements": settlements, "shading": shading,
+        "counts": {c: sum(f["cls"] == c for f in facilities) for c in FACILITY_CLASSES}
                   | {"waterways": sum(w["kind"] == "waterway" for w in water),
-                     "waterbodies": sum(w["kind"] == "waterbody" for w in water)},
+                     "waterbodies": sum(w["kind"] == "waterbody" for w in water), "settlements": len(settlements)},
         "provenance": {"osm": {"timestamp": osm.get("osm3s", {}).get("timestamp_osm_base"),
                                "sha256": hashlib.sha256(raw).hexdigest()},
                        "irt_rural_facilities": str(RURAL_DIR),
                        "notes": ["GHSL spreads population over built-up area and overstates residents in industrial estates.",
                                  "IRT rural facilities list high schools and above; primary schools are not included.",
-                                 "OpenStreetMap coverage of schools and clinics is incomplete in many areas."]},
+                                 "OpenStreetMap coverage of schools and clinics is incomplete in many areas.",
+                                 "Settlement names are OpenStreetMap place points, not village boundaries.",
+                                 "Population and built-up shading: GHSL 2020, resampled to ~100 m for display."]},
     }
     (out_dir / "community.json").write_text(json.dumps(doc, indent=1), encoding="utf-8")
     return doc

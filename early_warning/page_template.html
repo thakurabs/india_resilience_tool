@@ -179,6 +179,13 @@ table.outcome td:first-child { width:38%; }
 .story .step-buttons { align-items:center; } .story .drill-email-button { display:inline-block; margin:0; }
 button.primary { background:var(--accent); color:#fff; border-color:var(--accent); font-weight:650; }
 .story-dots { display:flex; gap:6px; margin-top:12px; } .story-dots span { width:9px; height:9px; border-radius:50%; background:var(--grid); } .story-dots span.on { background:var(--accent); }
+.fac-glyph { display:inline-grid; place-items:center; width:16px; height:16px; border-radius:50%; color:#fff; font:700 10px/1 system-ui,sans-serif; border:1.5px solid #fff; box-shadow:0 0 0 1px rgba(0,0,0,.25); margin-right:5px; vertical-align:middle; }
+.fac-icon { background:none; border:0; } .fac-icon .fac-glyph { margin:0; }
+.place-label { color:#37474f; font:italic 600 11px/1 system-ui,sans-serif; text-align:center; white-space:nowrap; text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 2px #fff; }
+.place-label.place-town, .place-label.place-city { font-size:13px; color:#1c2b33; }
+.shade-legend .shade-title { font-weight:600; color:var(--ink2); }
+.leaflet-control-layers-toggle { background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23096858' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M12 3 2 8l10 5 10-5-10-5Z'/%3E%3Cpath d='m2 13 10 5 10-5'/%3E%3Cpath d='m2 17.5 10 5 10-5'/%3E%3C/svg%3E") !important; background-size:22px 22px !important; }
+.leaflet-retina .leaflet-control-layers-toggle { background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23096858' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M12 3 2 8l10 5 10-5-10-5Z'/%3E%3Cpath d='m2 13 10 5 10-5'/%3E%3Cpath d='m2 17.5 10 5 10-5'/%3E%3C/svg%3E") !important; }
 </style>
 </head>
 <body>
@@ -767,10 +774,11 @@ renderPerformance();
   }
   function alertPreview(host, s) {
     const tier = s.tier === 'clear' ? null : s.tier, d = bestDay(s), start = s.ws || d.s;
-    const subject = s.tier === 'prepare' ? `Prepare now — heavy rain expected at ${s.short} from ${wd(start)}` : `Heads-up — heavy rain possible at ${s.short} ${when(s)}`;
+    const whenText = tier ? when(s) : 'in the coming days';  // a clear site has no forecast date to quote
+    const subject = s.tier === 'prepare' ? `Prepare now — heavy rain expected at ${s.short} from ${wd(start)}` : `Heads-up — heavy rain possible at ${s.short} ${whenText}`;
     const body = s.tier === 'prepare'
       ? `Heavy rain of ${thr} mm or more in 24 hours is expected at the site from ${fmtFull(start)}, up to ${num(s.peak)} mm. Please clear drains, cover open waste cells, check stormwater and leachate storage and brief the shift team.`
-      : `Heavy rain of ${thr} mm or more in 24 hours may reach the site ${when(s)}. Please check drains, cover open waste cells and review stormwater and leachate storage. You will be told again before the rain if it firms up.`;
+      : `Heavy rain of ${thr} mm or more in 24 hours may reach the site ${whenText}. Please check drains, cover open waste cells and review stormwater and leachate storage. You will be told again before the rain if it firms up.`;
     const box = el('div', {class: 't-mail'}), h = el('div', {class: 'h'});
     h.append(document.createTextNode('To: Site manager, ' + s.short), el('br'), document.createTextNode('Subject: ' + subject));
     const b = el('div', {class: 'b'}, body);
@@ -791,21 +799,31 @@ renderPerformance();
     host.append(det);
   }
   let cmap = null;
+  // Facility classes (community.py FACILITY_CLASSES): colour + letter, so identity never rests on colour alone.
+  const FAC = {health: ['Health facility', '#c62828', '+'], school: ['School / college', '#6a3fb5', 'S'], panchayat: ['Panchayat office', '#455a64', 'P'],
+               community: ['Community building / police', '#00796b', 'C'], sanitation: ['Toilet / water point', '#01579b', 'W'],
+               service: ['Bank / fuel', '#6d4c41', 'B'], transport: ['Bus / rail stop', '#e65100', 'T'], worship: ['Place of worship', '#ad1457', '◆']};
   function community(host, s) {
     const C = T.community[s.id];
     host.append(el('h3', {}, 'Who is around the site'));
     if (!C) { host.append(el('p', {class: 'sub small'}, 'A community map is not prepared for this site yet.')); return; }
     const people = C.population.total_5km, rnd = v => v >= 1e5 ? '≈ ' + (v / 1e5).toFixed(1) + ' lakh' : '≈ ' + (Math.round(v / 1000) * 1000).toLocaleString('en-IN');
-    const facts = el('div', {class: 't-facts'});
-    for (const [v, l] of [[rnd(people), 'people within 5 km (estimate)'], [C.counts.health, 'health facilities'], [C.counts.school, 'schools and colleges on record'], [C.counts.waterways + C.counts.waterbodies, 'streams, canals and water bodies']])
+    const n = k => C.counts[k] || 0, facts = el('div', {class: 't-facts'});
+    for (const [v, l] of [[rnd(people), 'people within 5 km (estimate)'], [n('health'), 'health facilities'], [n('school'), 'schools and colleges on record'], [n('waterways') + n('waterbodies'), 'streams, canals and water bodies']])
       { const d = el('div'); d.append(el('strong', {}, String(v)), document.createTextNode(l)); facts.append(d); }
     host.append(facts);
     host.append(el('p', {class: 'small sub'}, 'People by distance: ' + C.population.rings.map(r => r.ring + ' ' + rnd(r.people).replace('≈ ', '')).join(' · ')));
+    const also = [['transport', 'bus / rail stops'], ['service', 'banks / fuel stations'], ['sanitation', 'toilets / water points'], ['worship', 'places of worship'], ['panchayat', 'panchayat offices'], ['community', 'community buildings / police']].filter(([k]) => n(k)).map(([k, l]) => n(k) + ' ' + l);
+    if (also.length) host.append(el('p', {class: 'small sub'}, 'Also within 5 km: ' + also.join(' · ') + (C.settlements.length ? ` · ${n('settlements')} named villages and towns` : '') + '.'));
     const mapDiv = el('div', {id: 'community-map', role: 'region', 'aria-label': 'Community map around ' + s.short}); host.append(mapDiv);
-    const legendItems = [['Site', '#162927'], ['Health', '#c62828'], ['School / college', '#6a3fb5'], ['Panchayat office', '#455a64'], ['Community building', '#00796b'], ['Water', '#1e88e5']];
-    legend(host, legendItems.map(([n, c]) => ({name: n, color: c, dot: true})));
-    const allWater = C.counts.waterways + C.counts.waterbodies;
-    host.append(el('div', {class: 't-note'}, 'Population is a satellite-based estimate and is likely overstated in industrial estates. Facility records are incomplete: OpenStreetMap coverage varies, and the rural-facility records list high schools and above.' + (C.water.length < allWater ? ` The map shows the ${C.water.length} water features nearest the site.` : '')));
+    const leg = el('div', {class: 'legend fac-legend'});
+    for (const [k, [label, col, ch]] of Object.entries(FAC)) if (n(k)) { const sp = el('span'); sp.append(el('span', {class: 'fac-glyph', style: 'background:' + col}, ch), document.createTextNode(label)); leg.append(sp); }
+    const site = el('span'); site.append(el('span', {class: 'fac-glyph', style: 'background:#162927;border-radius:2px'}, ''), document.createTextNode('Site')); leg.prepend(site);
+    const water = el('span'); water.append(el('span', {class: 'key', style: 'border-top-color:#1e88e5'}), document.createTextNode('Water')); leg.append(water);
+    host.append(leg);
+    const shadeLegend = el('div', {class: 'legend shade-legend'}); host.append(shadeLegend);
+    const allWater = n('waterways') + n('waterbodies');
+    host.append(el('div', {class: 't-note'}, 'Population and built-up shading are satellite-based estimates (GHSL 2020); population is likely overstated in industrial estates. Facility records are incomplete: OpenStreetMap coverage varies, and the rural-facility records list high schools and above. Village names are map points, not boundaries.' + (C.water.length < allWater ? ` The map shows the ${C.water.length} water features nearest the site.` : '')));
     if (s.arcgis) { const p = el('p', {class: 'small'}); p.append(el('a', {href: s.arcgis, target: '_blank', rel: 'noopener'}, 'Open the full ArcGIS community map →'), document.createTextNode(' (signed-in users)')); host.append(p); }
     const LF = window.LEAFLET;
     if (!LF) { mapDiv.append(el('p', {class: 'empty'}, 'Map library not loaded.')); return; }
@@ -813,15 +831,28 @@ renderPerformance();
     cmap = LF.map(mapDiv, {scrollWheelZoom: false}).setView([s.lat, s.lon], 13);
     const esri = (name, label) => LF.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/${name}/MapServer/tile/{z}/{y}/{x}`, {maxZoom: 18, attribution: 'Tiles © Esri — ' + label});
     const streets = esri('World_Street_Map', 'Esri, HERE, Garmin, © OpenStreetMap contributors'), sat = esri('World_Imagery', 'Esri, Maxar, Earthstar Geographics');
-    streets.addTo(cmap); LF.control.layers({'Streets': streets, 'Satellite': sat}, null, {collapsed: false}).addTo(cmap);
+    streets.addTo(cmap);
+    const sh = C.shading, popLayer = sh ? LF.imageOverlay('data:image/png;base64,' + sh.pop, sh.bounds, {opacity: 1, interactive: false, className: 'shade-pop'}) : null;
+    const builtLayer = sh ? LF.imageOverlay('data:image/png;base64,' + sh.built, sh.bounds, {opacity: 1, interactive: false, className: 'shade-built'}) : null;
+    const waterLayer = LF.layerGroup(), facLayer = LF.layerGroup(), placeLayer = LF.layerGroup();
     for (const w of C.water) { const ll = w.coords.map(c => [c[1], c[0]]);
-      (w.kind === 'waterbody' ? LF.polygon(ll, {color: '#1e88e5', weight: 1, fillOpacity: .35}) : LF.polyline(ll, {color: '#1e88e5', weight: 2.5})).bindTooltip(w.name || w.subtype).addTo(cmap); }
+      (w.kind === 'waterbody' ? LF.polygon(ll, {color: '#1e88e5', weight: 1, fillOpacity: .35}) : LF.polyline(ll, {color: '#1e88e5', weight: 2.5})).bindTooltip(w.name || w.subtype).addTo(waterLayer); }
+    for (const pl of C.settlements) LF.marker([pl.lat, pl.lon], {interactive: false, icon: LF.divIcon({className: 'place-label place-' + pl.place, html: pl.name.replace(/</g, '&lt;'), iconSize: [140, 14], iconAnchor: [70, 7]})}).addTo(placeLayer);
+    for (const f of C.facilities) { const [label, col, ch] = FAC[f.cls] || ['Facility', '#333', '•'];
+      LF.marker([f.lat, f.lon], {icon: LF.divIcon({className: 'fac-icon', html: `<span class="fac-glyph" data-cls="${f.cls}" style="background:${col}">${ch}</span>`, iconSize: [18, 18], iconAnchor: [9, 9]}), title: f.name || label})
+        .bindPopup(`<b>${(f.name || label).replace(/</g, '&lt;')}</b><br>${label}${f.subtype ? ' · ' + f.subtype.replace(/</g, '&lt;') : ''}<br>${f.dist_km} km from the site · ${f.source}`).addTo(facLayer); }
+    const overlays = {'Facilities': facLayer, 'Village and town names': placeLayer, 'Water': waterLayer};
+    if (popLayer) { overlays['Population density'] = popLayer; overlays['Built-up area'] = builtLayer; }
+    for (const L2 of [popLayer, waterLayer, placeLayer, facLayer]) if (L2) L2.addTo(cmap);
+    LF.control.layers({'Streets': streets, 'Satellite': sat}, overlays, {collapsed: true}).addTo(cmap);
+    const drawShadeLegend = () => { shadeLegend.replaceChildren();
+      for (const [layer, key, title] of [[popLayer, 'pop_legend', 'People per km²'], [builtLayer, 'built_legend', 'Built-up share']]) if (layer && cmap.hasLayer(layer)) {
+        shadeLegend.append(el('span', {class: 'shade-title'}, title + ':'));
+        for (const [label, col] of sh[key]) { const sp = el('span'); sp.append(el('span', {class: 'key box', style: 'background:' + col}), document.createTextNode(label)); shadeLegend.append(sp); } } };
+    cmap.on('overlayadd overlayremove', drawShadeLegend); drawShadeLegend();
     let outer = null;
     for (const r of C.radii_km) { outer = LF.circle([s.lat, s.lon], {radius: r * 1000, color: '#096858', weight: 1.5, dashArray: '5 5', fill: false, interactive: false}).addTo(cmap);
       LF.marker([s.lat + r / 111.2, s.lon], {interactive: false, icon: LF.divIcon({className: 'ring-label', html: r + ' km', iconSize: [40, 16], iconAnchor: [20, 16]})}).addTo(cmap); }
-    const COLF = {health: '#c62828', school: '#6a3fb5', panchayat: '#455a64', community: '#00796b'};
-    for (const f of C.facilities) LF.circleMarker([f.lat, f.lon], {radius: 6, color: '#fff', weight: 1.5, fillColor: COLF[f.cls] || '#333', fillOpacity: 1})
-      .bindPopup(`<b>${(f.name || f.cls).replace(/</g, '&lt;')}</b><br>${f.dist_km} km from the site · ${f.source}`).addTo(cmap);
     LF.marker([s.lat, s.lon], {icon: LF.divIcon({className: 'c-site', iconSize: [16, 16]}), title: s.short, zIndexOffset: 1000}).bindPopup(`<b>${s.short}</b><br>${s.name}`).addTo(cmap);
     cmap.fitBounds(outer.getBounds(), {padding: [8, 8]});
     };

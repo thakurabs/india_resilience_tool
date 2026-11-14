@@ -232,7 +232,15 @@ two 1000 km tiles cached in `community/_ghsl/`); OpenStreetMap schools, health f
 community buildings and water (queries and categories copied from the Visualize Rivers project
 and reviewed); and IRT rural-facility records (high schools and above, health centres and
 hospitals, panchayat headquarters; veterinary hospitals excluded). The Gummidipoondi ring totals
-reproduce Visualize Rivers' independent result to within 3%. GHSL spreads population over built-up
+reproduce Visualize Rivers' independent result to within 3%. Since CHG-0854 the maps also carry the Visualize Rivers facility
+range (toilets and water points, banks and fuel stations, bus and rail stops, places of worship, as
+lettered markers in eight classes), OpenStreetMap village and town names (points, not boundaries; up
+to 25 per map), and switchable GHSL population-density and built-up shading clipped to 5 km with the
+Visualize Rivers class breaks. Duplicates are removed only between OpenStreetMap and the IRT records
+(150 m) or for same-named OpenStreetMap features (100 m), so neighbouring facilities are no longer
+merged; Gummidipoondi, Bangalore (KWMP) and Mumbai now match the Visualize Rivers health, school and
+water-point counts. Survey of India village boundaries are not used: the Visualize Rivers copy is
+ORGI working data with unrecorded reuse terms and covers three states only. GHSL spreads population over built-up
 area and overstates residents in industrial estates; the page rounds and labels it as an estimate.
 
 The previous **Current Forecast** tab (`live.py`, `gfs.py` snapshots) is replaced by Today;

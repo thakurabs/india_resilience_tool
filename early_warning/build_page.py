@@ -37,6 +37,8 @@ COMMUNITY_DIR = DATA_DIR / "community"
 OUTLINE = DATA_DIR / "reference" / "india_outline_simplified.json"
 #: Water features kept per site on the page (nearest first); dense cities carry hundreds.
 COMMUNITY_MAX_WATER = 150
+#: Village and town name labels kept per site (towns and villages first, then nearest), to keep the map readable.
+COMMUNITY_MAX_PLACES = 25
 IST = "Asia/Kolkata"
 #: label, kind, and whether the scorecard shows it without asking
 SOURCES = {"imd": ("IMD gridded rain gauges", "daily", True), "gsod": ("Nearest official station", "daily", True),
@@ -383,6 +385,10 @@ def build_today(run: str, threshold: float) -> dict | None:
         if path.exists():
             doc = json.loads(path.read_text(encoding="utf-8"))
             community[s["id"]] = {k: doc[k] for k in ("radii_km", "population", "facilities", "counts", "generated_utc")}
+            rank = {"city": 0, "town": 0, "village": 1, "suburb": 2, "hamlet": 2, "neighbourhood": 3, "locality": 3}
+            places = sorted(doc.get("settlements", []), key=lambda x: (rank.get(x["place"], 4), x["dist_km"]))
+            community[s["id"]]["settlements"] = places[:COMMUNITY_MAX_PLACES]
+            community[s["id"]]["shading"] = doc.get("shading")
             community[s["id"]]["water"] = sorted(doc["water"], key=lambda w: _water_distance(w, s["lat"], s["lon"]))[:COMMUNITY_MAX_WATER]
             community[s["id"]]["notes"] = doc["provenance"]["notes"]
     counts = {t: sum(s["tier"] == t for s in sites) for t in ("prepare", "headsup", "watch", "clear")}
