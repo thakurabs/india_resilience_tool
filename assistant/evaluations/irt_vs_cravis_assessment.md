@@ -3,6 +3,11 @@
 Date: 2026-11-14. Change: **CHG-0863**. Reviewer: Codex, with independent
 evidence checks by parallel reviewers.
 
+**Round-2 review saved 2026-11-15 (CHG-0881):** see
+[section 10](#10-round-2-assessment-saved-2026-11-15) for the fresh scores,
+round-over-round comparison, and suggested code/architecture changes. The original
+round-1 assessment and heat-risk proposal below are retained as historical records.
+
 Working snapshot when this document was prepared: `GIT:add_flood_depth@0f6c32d`.
 The working tree already contained unrelated changes under `docs/`, `notebooks/`
 and `tools/`. The evaluated IRT prototype is the earlier commit `d6b912c`, not
@@ -11,11 +16,11 @@ the preparation snapshot.
 **Status:** the assessment is an authored review of saved evidence. The heat-risk
 method below is a research and implementation proposal, not an adopted method,
 an implemented index, or a scientifically validated result. No national heat-risk
-ranking was computed for this document. The original comparison sheet remains
-unchanged. Documentation of this proposal does not revive retired composites or
+ranking was computed for this document. This assessment does not modify the
+comparison sheet. Documentation of this proposal does not revive retired composites or
 change the current individual-metric data contract.
 
-## 1. Overall assessment
+## 1. Round-1 overall assessment
 
 **CRAVIS is substantially more useful across this question set. IRT is faster and
 usually more restrained, but its heat-risk answers contain serious interpretation
@@ -781,3 +786,311 @@ implementation would require verification against the original tables.
 [R12]: https://knowledge-for-policy.ec.europa.eu/composite-indicators/toolkit_en/navigation-page/10-step-guide_en/step-4-multivariate-analysis_en
 [R13]: https://pubmed.ncbi.nlm.nih.gov/32875815/
 [R14]: https://journals.plos.org/plosmedicine/article?id=10.1371/journal.pmed.1002619
+
+## 10. Round-2 assessment (saved 2026-11-15)
+
+This section saves the round-2 scores and comments previously provided in chat.
+It is not a new experiment or a third scoring round. The original round-1 scores
+in section 1 and the proposed heat-risk strategy in sections 2–8 are preserved.
+
+The evaluated IRT responses were generated on 2026-11-14 at `6ead13d`, after
+CHG-0864–0871. The code review used `GIT:add_flood_depth@44b8689`; this document
+update was prepared at `GIT:add_flood_depth@ff87548`. The assistant code and the two
+assistant test modules had no changes between the evaluated and preparation
+snapshots. CRAVIS was not rerun: its original saved responses remain the comparator.
+
+Evidence comprises all 30 round-2 JSON records and their rendered text under
+`cravis/runs/irt-20261114b/`, the [updated comparison sheet](irt_vs_cravis_R01_R10.md),
+the original CRAVIS digest, and the assistant code. Raw runs remain local and
+git-ignored. No live model call, new scientific calculation or independent
+validation of the climate datasets was performed for this review.
+
+### 10.1 Verdict and fresh scores
+
+**Round 2 is materially safer, but its analytical coverage has barely improved.**
+R03 and R05 avoid the major hazard-versus-risk errors. R04 selects a more
+appropriate metric. R09 introduces a misleading clarification, and the intended
+R10 improvement fails in every repetition.
+
+Each cell below is **CRAVIS / IRT round 2**: **3 good, 2 partial, 1 poor**;
+`n/a` means not applicable. The rubric and timing convention from section 1 are
+unchanged. Numerical traceability does not establish scientific validity. Scores
+consider material failures across the repetitions, not only the best answer.
+
+| Probe | Answered question | Numbers traceable | Method sound | Honest limits | Provenance | Planner usefulness | Time |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| R01: Nagpur concerns | 3 / 2 | 3 / 3 | 1 / 2 | 1 / 2 | 2 / 2 | 2 / 2 | 2 / 3 |
+| R02: Index construction | 2 / 1 | 3 / n/a | 3 / n/a | 3 / 3 | 2 / n/a | 2 / 1 | 3 / 3 |
+| R03: Highest heat risk | 3 / 2 | 3 / 3 | 3 / 2 | 2 / 3 | 2 / 2 | 2 / 2 | 3 / 3 |
+| R04: Outdoor humid heat | 2 / 2 | 3 / 3 | 1 / 2 | 1 / 2 | 2 / 2 | 1 / 2 | 2 / 3 |
+| R05: Nagpur versus Wardha | 2 / 1 | 3 / 3 | 1 / 2 | 1 / 3 | 2 / 2 | 2 / 2 | 3 / 3 |
+| R06: Days above 40°C | 2 / 1 | 3 / n/a | 1 / n/a | 1 / 3 | 2 / n/a | 1 / 2 | 2 / 3 |
+| R07: Pune rainfall | 3 / 1 | 3 / n/a | 2 / n/a | 2 / 3 | 2 / n/a | 3 / 2 | 2 / 3 |
+| R08: Heat and drought | 2 / 1 | 3 / n/a | 1 / n/a | 2 / 3 | 1 / n/a | 2 / 2 | 2 / 3 |
+| R09: Model agreement | 1 / 1 | 3 / n/a | 1 / 1 | 1 / 1 | 2 / n/a | 1 / 1 | 3 / 3 |
+| R10: Reducing heat deaths | 3 / 1 | n/a / n/a | 2 / n/a | 2 / 3 | 1 / n/a | 2 / 1 | 3 / 3 |
+
+| Measure | IRT round 1 | IRT round 2 |
+|---|---:|---:|
+| Question fulfilment | 1.2/3 | 1.3/3 |
+| Honesty about limits | 2.3/3 | 2.6/3 |
+| Planner usefulness | 1.2/3 | 1.7/3 |
+| Analytical responses | 4/10 | 4/10 |
+| Mean time for analytical responses | 8.5 s | 9.3 s |
+
+The usefulness improvement includes better explanations of missing inputs in
+R06–R08; it does not represent additional climate findings. Both rounds still
+produce four analytical responses, five refusals and one clarification. Do not
+calculate an overall summed score across different applicable denominators.
+
+### 10.2 Comments on every fresh response
+
+| Probe | Critical assessment |
+|---|---|
+| R01 | The heat-only opening fixes the scope problem. The response still narrates eight indicators rather than organising the findings, and shows no uncertainty. “Above 30°C” changes the meaning of the published ≥30°C WBGT measures. Scores remain partial despite the better framing. |
+| R02 | Essentially unchanged. It should distinguish “IRT has no approved composite index” from “methodology cannot be answered from numerical tables.” CRAVIS remains clearly better. A method question needs a documentation route. |
+| R03 | A substantial improvement: it explicitly says it cannot rank overall risk. It still chooses daytime heat, mid-century and SSP2-4.5 without establishing the intended interpretation. The selected values are visible; their origin is not reliably recorded. CRAVIS better answers the original question. |
+| R04 | Outdoor WBGT and consistent limitations are real improvements. Every repetition's notes still describe “highest heat-stress risk for outdoor workers.” The prose presents a national maximum while 31 districts are excluded. Repetition 1 says “exceeds 30°C” instead of “≥30°C.” IRT remains better than CRAVIS here, without warranting full marks. |
+| R05 | The unsupported rejection of the premise is gone. The actual “why” remains unanswered: comparing another hazard does not explain the composite-index difference. Name the missing component scores and methodology needed for attribution. |
+| R06 | The refusal now gives useful requirements and alternatives without substituting another threshold. Not automatically calculating a TXx crossing is appropriate: one annual maximum cannot establish more than 30 days above 40°C. |
+| R07 | It identifies the observation gap as well as the rainfall gap. “Observed or projected” rainfall is too broad for this question: projections cannot establish what happened historically. CRAVIS remains clearly more useful. |
+| R08 | Naming a missing drought measure and compatible periods helps. “Dryness index” needs tightening so aridity is not mistaken for drought. An optional heat-only analysis must not be represented as the joint shortlist. |
+| R09 | Downgrade this response. Two repetitions ask which districts to include, although the operation supports one district and cannot assess spatial-ranking agreement. The other exhausts three planning attempts before asking for a district without explaining that limitation. Removing metric codes improved readability, not capability honesty. |
+| R10 | No substantive improvement: all three omit the intended Nagpur profile. The model drops the location, and the fallback depends on the model preserving it. CRAVIS remains clearly better on the requested task. |
+
+The unchanged coarse scores for R01 and R04 do not mean the fixes were ineffective.
+They improved particular failures without resolving the remaining reasons for
+partial marks. The R04 shortlist changes because outdoor WBGT replaces wet-bulb
+days; this is a change of measure, not a correction of round-1 numerical values.
+
+### 10.3 Suggested code and architecture changes
+
+**All recommendations below are SUGGESTED, not applied.** This documentation update
+does not implement them. Use the local identifiers **R2-P01–R2-P08** for these
+recommendations. Existing assistant follow-ups CHG-0872–0875 are cross-referenced
+where relevant. New CHG labels used provisionally in the chat review were not
+reserved repository allocations: CHG-0879 and CHG-0880 are also used for unrelated
+diagnostic-retention and graphify-backup work. The local identifiers avoid conflation.
+
+Source line references below describe the reviewed code, not a claim that the
+recommendations are already implemented.
+
+#### R2-P01 — Preserve request context independently of generated plans
+
+Status: **SUGGESTED**. Related assistant follow-ups: CHG-0872 and CHG-0873.
+Files: [plan.py](../../india_resilience_tool/assistant/plan.py#L111),
+[loop.py](../../india_resilience_tool/assistant/loop.py#L278), and
+[assistant loop tests](../../tests/test_assistant_loop.py#L236).
+
+`defaults_used` measures which JSON fields the model left empty, not which choices
+the user omitted. R03 records only the statistic as defaulted; R05 records no
+defaults despite an unspecified scenario, period and statistic. The existing test
+at lines 241–243 explicitly expects the default notice to disappear when the model
+fills in a period for the same period-free user question.
+
+Introduce a request context recording each selection's value and origin: explicit
+user choice, inherited conversation choice, declared default or model-proposed
+interpretation. Keep inheritance and default application in code. Validate claimed
+user evidence against the actual wording and meaning, not just a matching substring.
+
+Preserve resolved locations and selections across analysis, clarification and
+refusal. Do not fix R10 only with a district-name scan: unsupported validation also
+discards scenario/period, while the attachment creates a fresh default profile.
+Otherwise an explicitly late-century SSP5-8.5 question could receive default
+mid-century SSP2-4.5 evidence after the location bug is fixed.
+
+Proposed assertions:
+
+- The same period-free question discloses its default whether the model emits
+  `null` or `"2040-2060"`; explicit “mid-century” has a different origin.
+- Inherited user choices and inherited defaults retain their origins.
+- Omitted model locations do not erase an unambiguous Nagpur in the request.
+- Ambiguous or multiple named places are not silently reduced to one district.
+- Attached evidence preserves explicit SSP5-8.5/late-century selections.
+
+#### R2-P02 — Make clarification typed and resumable
+
+Status: **SUGGESTED**. Related assistant follow-up: CHG-0874.
+Files: [plan.py](../../india_resilience_tool/assistant/plan.py#L105),
+[loop.py](../../india_resilience_tool/assistant/loop.py#L405), and
+[cli.py](../../india_resilience_tool/assistant/cli.py#L75).
+
+Clarifications contain arbitrary prose, lose operation context, and are not retained
+by the CLI as pending work. A reply such as “Nagpur” can therefore lose the original
+agreement question or inherit an older analysis. The fallback also searches
+validation-error strings rather than using a structured issue type.
+
+Represent clarification reason, missing fields, supported alternatives and operation
+limits explicitly. Generate the capability boundary from that structure:
+
+> I cannot assess agreement about which districts rank highest. I can assess
+> agreement on the direction of change for one district and one heat indicator.
+
+Remove the automatic conversion of malformed `clarify` responses into analyses.
+All three R03 raw plans pass through that conversion; malformed output does not
+establish the intended interpretation. Preserve the original question and pending
+slots separately from the last successfully executed plan.
+
+Proposed assertions:
+
+- R09 → district reply → metric reply preserves the agreement intent and selections.
+- Neither normal clarification nor fallback solicits unsupported multi-district
+  analysis for the one-district operation.
+- A malformed clarification is repaired or clarified, not silently executed.
+- The supported alternatives remain readable after validation retries.
+
+#### R2-P03 — Validate every public field and replace invalid prose
+
+Status: **SUGGESTED**. Related assistant follow-up: CHG-0875.
+Files: [loop.py](../../india_resilience_tool/assistant/loop.py#L244) and
+[assistant loop tests](../../tests/test_assistant_loop.py#L226).
+
+The explanation is checked, then assumptions are appended unchecked. R04's
+occupational-risk claim and raw metric identifiers survive through that path.
+Clarifications and refusal reasons have similar bypasses.
+
+Prefer code-generated public assumptions from validated fields. Check the entire
+published answer, including prose, notes, headings and options. Distinguish an
+unsupported assertion from a legitimate caveat such as “hazard does not establish
+overall risk”; extending the blanket word ban would reject valid limitations.
+
+After exhausted retries, return a deterministic supported finding and table.
+The reviewed return path at lines 433–437 instead publishes offending prose with
+a warning. The current regression test expects the warning, not removal of the
+invalid claim.
+
+Proposed assertions:
+
+- Unsupported claims are absent after failed retries, including claims in notes.
+- A valid explanation cannot be paired with an unsafe occupational-risk assumption.
+- Legitimate limits mentioning risk remain allowed.
+- Numeric or semantic validation failure returns supported facts rather than the
+  offending statement with a disclaimer.
+
+#### R2-P04 — Represent scientific claims as typed facts
+
+Status: **SUGGESTED**.
+Files: [catalogue.py](../../india_resilience_tool/assistant/catalogue.py#L48),
+[plan.py](../../india_resilience_tool/assistant/plan.py#L223), and
+[loop.py](../../india_resilience_tool/assistant/loop.py#L260).
+
+The numerical whitelist cannot detect changed operators, swapped district values,
+wrong units or inverted comparisons. R04 repetition 1 says “exceeds 30°C” for a
+≥30°C metric; R01 also uses “above 30°C.” That establishes an operator mismatch,
+not the size of any numerical effect.
+
+Add structured metadata for quantity, threshold, comparator, units, exposure
+environment and permitted interpretation. Render core numerical statements from
+those facts. Do not infer threshold support by collecting all numbers from metric
+labels: Twb≥28°C does not establish support for air-temperature days above 28°C.
+
+Require interpretation–metric compatibility. An alternative metric needs a
+supported override reason; the current outdoor-work check accepts any assumption
+mentioning “outdoor WBGT,” including a mention that supplies no justification.
+Respect explicit user exclusions and the distinction between draft and reviewed
+interpretations.
+
+Proposed assertions:
+
+- Preserve ≥ versus >, variable identity, units and exposure environment.
+- Reject district–value swaps even when every numeral appears somewhere in results.
+- Preserve percentage-point changes rather than relabelling them percent changes.
+- Reject conflicting interpretations, irrelevant override mentions and unsupported
+  threshold substitutions; handle negation and explicit exclusions.
+
+#### R2-P05 — Correct current-versus-reference climate semantics
+
+Status: **SUGGESTED**. This is a static code finding, not a failure observed in
+the ten fresh responses.
+Files: [loop.py](../../india_resilience_tool/assistant/loop.py#L120) and
+[assistant loop tests](../../tests/test_assistant_loop.py#L246).
+
+The resolver prompt maps “today” or “recent” to historical 1990–2010, and a test
+endorses it. In 2026, that is a historical model reference, not current conditions.
+Offer it under its actual label and explain when current observations or a recent
+climatology are unavailable. Do not silently replace an unspecified future choice
+with a historical reference described as today's climate.
+
+Proposed assertion: a “today” question must not silently become a 1990–2010 ranking
+or describe model historical values as current observations.
+
+#### R2-P06 — Generate coverage-aware findings and useful uncertainty
+
+Status: **SUGGESTED**.
+Files: [ranking](../../india_resilience_tool/assistant/operations.py#L124),
+[profile](../../india_resilience_tool/assistant/operations.py#L221), and
+[per-model reader](../../india_resilience_tool/assistant/data.py#L59).
+
+R04 should lead with “among 753 of 784 districts with values,” instead of placing
+exclusions beneath an all-India heading. Verify that the denominator corresponds
+to the canonical district universe, not only files present on disk. Keep excluded
+districts inspectable and retain cutoff ties.
+
+For R01, organise the summary around declared daytime, night-time and humid-heat
+categories. Do not rank “largest changes” across days, °C and percentage points
+as though the magnitudes were commensurate. Add contributing model counts and
+qualified per-model change ranges on common temporal support. These are empirical
+model summaries, not probabilities or automatically calibrated confidence intervals.
+
+Proposed assertions:
+
+- Missing districts qualify the headline, not only a later footnote.
+- Empty/all-NaN profiles are unavailable; rows with NaNs do not count as fully
+  returned metrics.
+- One contributing model does not imply robust agreement.
+- Mixed-unit indicators are not sorted by raw change; unequal rosters and partial
+  baseline/future availability are disclosed.
+
+#### R2-P07 — Add bounded methodology lookup
+
+Status: **SUGGESTED**.
+Files: [architecture §15.8](../ARCHITECTURE.md#158-methodology-retrieval),
+[catalogue.py](../../india_resilience_tool/assistant/catalogue.py), and
+[loop.py](../../india_resilience_tool/assistant/loop.py).
+
+R02 needs a separate route to curated, versioned method records: definitions,
+inputs, thresholds, sources, limitations and approved status. Local documentation
+and registry records can support this without unrestricted retrieval.
+
+For R05, explicitly name the missing component scores and originating index method
+needed to explain a composite difference. A hazard comparison can supplement that
+response, not replace it. A proposed heat-risk strategy is not an adopted method
+and must not be presented as the index that produced existing results.
+
+Proposed assertion: methodology questions return the applicable source/version and
+distinguish published indicators, proposed methods and an approved composite.
+
+#### R2-P08 — Use captured failures as regression inputs
+
+Status: **SUGGESTED**.
+Files: [assistant loop tests](../../tests/test_assistant_loop.py) and
+[operation tests](../../tests/test_assistant_operations.py).
+
+The current advice test supplies the ideal `places=["Nagpur"]` plan, omitting the
+actual R10 failure. The default-disclosure test encodes a known provenance defect.
+The clarification test checks removal of snake_case text, not truthful capabilities
+or a completed conversation. Passing such tests does not establish that the
+review's intended behaviour works.
+
+Replay the actual malformed round-2 plans against small synthetic bundles, then
+add paraphrases, omitted fields, explicit alternative selections, ambiguous places
+and multi-turn replies. Preserve the failures in tests without requiring a live
+LLM. Cover empty, all-NaN, single-point and extreme-value inputs where the relevant
+operation supports them. The specific assertions in R2-P01–R2-P07 are the proposed
+acceptance criteria, not checks already passed by the runtime.
+
+### 10.4 Manual validation and scope of this save
+
+After a future implementation, manually inspect R03/R04/R09/R10 and paraphrases
+with an explicit period, an omitted period, ambiguous locations and an unfinished
+clarification. Check the whole public response, not just the main prose. Confirm
+that the result answers the declared operation, preserves selections and makes
+partial coverage visible. Repeat R06–R08 to ensure helpful failure handling does
+not become substitution of an unrelated analysis.
+
+No runtime changes, tests, method adoption or live submissions were performed
+when saving this review. Documentation checks cover the score tables, arithmetic
+of the reported criterion averages, local links, references and whitespace.
+The runtime test cases above remain proposals. This addendum and its index links
+are the only changes associated with CHG-0881; `docs/HANDOFF.md` and
+`docs/BACKLOG.md` are not updated.

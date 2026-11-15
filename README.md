@@ -190,8 +190,9 @@ probes, each producing an observation sheet and the page's own API responses
 live selectors still require verification. It is not assistant runtime code.
 
 The [IRT versus CRAVIS assessment](assistant/evaluations/irt_vs_cravis_assessment.md)
-scores the saved R01–R10 responses and proposes a district heat-health screening
-index using OECD/JRC composite-indicator guidance (CHG-0863). It documents data
+scores both saved IRT rounds on R01–R10 against the same CRAVIS responses
+(CHG-0863; round-2 review CHG-0881), records code/architecture recommendations,
+and proposes a district heat-health screening index using OECD/JRC guidance. It documents data
 gaps, candidate calculations, uncertainty and validation requirements; the proposed
 index is not implemented or adopted as an assistant default.
 
