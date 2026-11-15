@@ -26,54 +26,54 @@ IRT combines processed climate-model outputs, boundary layers, rankings, trends,
 - Top-level taxonomy:
   - a single `Climate Hazards` pillar collects all UI-navigable domains, including the JRC `Riverine Flood` flood-depth domain
   - exposure and groundwater domains (population, rural facilities, built-up, agricultural LULC, groundwater assessment) are retained in the registry so their data-prep pipelines keep resolving, but are hidden from UI pillar navigation
-- Groundwater status onboarding:
+- Retained offline groundwater preparation (excluded from dashboard selection):
   - district-only metrics from the 2024-2025 GEC workbook
   - Stage of Ground Water Extraction
   - Net Annual Ground Water Availability for Future Use
   - Annual Extractable Ground Water Resource
   - Ground Water Extraction for All Uses
   - fixed snapshot semantics: `snapshot`, `2024-2025`
-- Population exposure onboarding:
+- Population exposure preparation and reference overlay (metric domain hidden from navigation):
   - Total Population on district and block units
   - Population Density on district and block units
   - fixed snapshot semantics: `snapshot`, `2025`
-  - optional `Reference overlays` sidebar section across admin and hydro views can display a binned `Population exposure (2025)` raster overlay
+  - optional `Reference overlays` sidebar section in admin district/block views can display a binned `Population exposure (2025)` raster overlay
   - the dashboard runtime reads only exported population overlay PNG/metadata artifacts, not the raw population TIFF
-- Rural facilities exposure onboarding:
+- Rural facilities preparation and reference overlay (metric domain hidden from navigation):
   - Total, agro, education, health, and service rural facility counts on district and block units
   - matching per-100k people rates using the 2025 population denominator masters
   - fixed snapshot semantics: `snapshot`, `2019-2021`
-  - optional `Reference overlays` sidebar section across admin and hydro views can display category-selectable rural facilities density artifacts
-- Built-up area exposure onboarding:
+  - optional `Reference overlays` sidebar section in admin district/block views can display category-selectable rural facilities density artifacts
+- Built-up area preparation and reference overlay (metric domain hidden from navigation):
   - Built-up Area and Built-up Area Share on district and block units
   - fixed snapshot semantics: `snapshot`, `Current`
   - source raster contract: `IRT_DATA_DIR/built_up_area/Cleaned_India_Built_Surface_WGS84.tif`
-  - optional `Reference overlays` sidebar section across admin and hydro views can display the display-only built-up area raster overlay
+  - optional `Reference overlays` sidebar section in admin district/block views can display the display-only built-up area raster overlay
   - the dashboard runtime reads only exported built-up overlay PNG/metadata artifacts, not the raw TIFF
-- Agricultural LULC exposure onboarding:
+- Agricultural LULC preparation and reference overlay (metric domain hidden from navigation):
   - Agricultural LULC Area and Agricultural LULC Share on district and block units
   - fixed snapshot semantics: `snapshot`, `Current`
   - source raster contract: `IRT_DATA_DIR/lulc/LULC_2_Agri.tif`
-  - optional `Reference overlays` sidebar section across admin and hydro views can display the display-only agricultural LULC raster overlay
+  - optional `Reference overlays` sidebar section in admin district/block views can display the display-only agricultural LULC raster overlay
   - the dashboard runtime reads only exported LULC overlay PNG/metadata artifacts, not the raw TIFF
 - JRC flood-depth onboarding:
   - state-scoped district and block metrics under `Climate Hazards -> Riverine Flood` for any state whose JRC masters have been built and published
   - RP-100 can be rebuilt from a strict `source_manifest.json` that points to aligned 3-arc-second `RP100_depth.vrt` and `RP100_tile_coverage.vrt` sources; strict mode keeps missing source coverage as no-data while treating covered `-9999`/zero/non-positive depth as dry support
-  - derived `Flood Severity Index (RP-100)` persisted from RP-100 depth plus RP-100 extent using a fixed severity matrix
+  - selectable dashboard metrics: `RP-100 Flood Depth` and `RP-100 Flood Extent`
   - derived `RP-100 Flood Extent` persisted from the RP-100 depth layer as the share of total polygon area covered by positive depth
-  - `RP-10 Flood Depth`, `RP-50 Flood Depth`, `RP-100 Flood Depth`, `RP-500 Flood Depth`
+  - retained offline builder outputs include RP-10/50/500 depth and `Flood Severity Index (RP-100)`; these metrics are excluded from dashboard selection and routine optimized publication
   - fixed snapshot semantics: `snapshot`, `Current`
   - block depth values use flooded-cell `p95` depth; district depth values use flooded-area-weighted means of child block flooded-cell `p95` depths
   - extent is stored as a `0-1` fraction, displayed as a percent, and uses total-polygon-area semantics at both block and district levels
   - optional `Reference overlays` sidebar section in admin district/block views can display the RP-100 flood-depth raster as a display-only overlay
   - the dashboard runtime reads only exported overlay artifacts, not the raw `RP100_depth.tif`
-- Water-risk Aqueduct onboarding:
+- Retained offline Aqueduct tooling (retired from the dashboard):
   - Aqueduct water stress on district and block units
   - Aqueduct interannual variability on district and block units
   - Aqueduct seasonal variability on district and block units
   - Aqueduct water depletion on district and block units
   - native Aqueduct scenarios: `historical`, `bau`, `opt`, `pes`
-  - the offline Aqueduct SOI basin/sub-basin masters are no longer surfaced in the dashboard (see "Hydro context support")
+  - Aqueduct metrics and its domain are absent from the dashboard registry; producer modules and runner commands remain in the repository pending separate retirement
 - Map view and rankings table for district and block levels
 - Fine-grain performance guards:
   - `Admin -> Block` requires a selected state before rendering map or rankings
@@ -319,11 +319,11 @@ This optional offline builder writes private grid-first area-overlap caches unde
 
 Heat Risk v2 compute also persists private annual per-cell metric fields under `IRT_DATA_DIR/processed/_internal/heat_risk/grid_metrics/<metric>/<model>/<scenario>/<year>.nc` with JSON sidecars. District/block use grid-first cellwise compute for `tas_annual_mean`, `tasmax_summer_mean`, `tas_summer_mean`, `txge30_hot_days`, and `tasmin_tropical_nights_gt25` in addition to the earlier percentile/heatwave slugs. These files are inspection and cache artifacts only; public dashboard CSV paths, slugs, units, and columns remain unchanged.
 
-Heat Stress v2 keeps the `composite_heat_stress` slug and eight retained metrics. Its frozen-CDF headline scores the six absolute wet-bulb/threshold metrics (`twb_annual_mean`, `twb_summer_mean`, `twb_annual_max`, `twb_days_ge_28`, `twb_days_ge_30`, and `tasmin_tropical_nights_gt28`); TN90p and WSDI continue to reuse the Heat Risk v2 grid-first percentile path but are baseline-referenced lenses excluded from the headline. Heat Stress-only metrics are computed grid-first for admin district/block outputs and cached under `IRT_DATA_DIR/processed/_internal/heat_stress/grid_metrics/<metric>/<model>/<grid_id>/<scenario>/<year>.nc`. WBD and simplified WBGT remain registered legacy diagnostics outside the Heat Stress domain and scoring. CarbonPlan-aligned shaded WBGT and Route B outdoor WBGT remain selectable Heat Stress diagnostics, excluded from composite scoring.
+Heat Stress offers individual wet-bulb/threshold metrics (`twb_annual_mean`, `twb_summer_mean`, `twb_annual_max`, `twb_days_ge_28`, `twb_days_ge_30`, and `tasmin_tropical_nights_gt28`), plus TN90p, WSDI, four CarbonPlan-aligned shaded WBGT diagnostics and five Route B outdoor WBGT diagnostics. TN90p and WSDI reuse the Heat Risk v2 grid-first percentile path. Heat Stress-only pipeline metrics use grid-first admin district/block computation and private caches under `IRT_DATA_DIR/processed/_internal/heat_stress/grid_metrics/<metric>/<model>/<grid_id>/<scenario>/<year>.nc`; the five published `twb_*` metrics use the separately supplied QDM-corrected outputs described below. WBD and empirical sWBGT remain legacy diagnostics outside the Heat Stress domain. Composite scoring and the former frozen-CDF headline are retired.
 
 Drought Risk v2 uses `climate-indices==2.2.0` SPI on monthly precipitation totals computed from daily `pr` grids, then derives grid-first admin district/block metrics before polygon aggregation. The active Drought bundle still uses the six event-count and max-spell metrics; `spi3_count_months_lt_minus1` is now also grid-first for admin district/block levels and uses explicit `period_mean` / coverage floors in the registry. Private Drought caches live under `IRT_DATA_DIR/processed/_internal/drought_risk/`; the public processed CSV and optimized bundle contracts remain unchanged.
 
-Extreme Rainfall | Flash Flood Risk v2 computes the active six-metric admin bundle on climate grid cells first for district/block outputs, then applies area-weighted polygon aggregation with retained-cell coverage guards. The proposal-only `r99p_extreme_wet_precip` slug now reuses the same admin grid-first percentile infrastructure with a locked `1990-2010` baseline, `linear` quantile method, and strict `>` exceedance. Private annual grids and percentile-threshold caches live under `IRT_DATA_DIR/processed/_internal/extreme_rainfall/`; public slugs, CSV paths, metric columns, composite weights, and optimized artifacts remain unchanged.
+Extreme Rainfall | Flash Flood Risk v2 computes the active six-metric admin bundle on climate grid cells first for district/block outputs, then applies area-weighted polygon aggregation with retained-cell coverage guards. The additional offline `r99p_extreme_wet_precip` slug reuses the same admin grid-first percentile infrastructure with a locked `1990-2010` baseline, `linear` quantile method, and strict `>` exceedance. Private annual grids and percentile-threshold caches live under `IRT_DATA_DIR/processed/_internal/extreme_rainfall/`; the grid-first computation retains public slugs, CSV paths and metric columns. Composite weights were removed with composite scoring.
 
 CHG-0038 does not change `jrc_flood_depth_index_rp100` or `r95p_interannual_variability`; both remain out of scope and on their existing behavior.
 
@@ -357,8 +357,8 @@ no longer reads composite scores (domains are listed from their member metrics, 
 ranking-table risk class comes from each metric's own percentile). The 15
 `metrics/composite_*` trees, `context/glance/` and `colour_scale.json` were moved to
 `IRT_DATA_DIR/_archive_composites_glance_20261028/`. The composite, proposal-bundle,
-frozen-ruler builders are still in the repo (scheduled for removal) and still
-write to `processed/`; do not republish their outputs into `processed_optimised`.
+frozen-ruler builders and definitions were subsequently removed from the repo
+(CHG-0775/0779/0780). These archived composite outputs are historical artifacts.
 
 JRC RP-100 reference overlay artifacts:
 - the existing JRC build command also exports `IRT_DATA_DIR/jrc_flood_depth/overlay/rp100_depth_overlay.png`
@@ -546,6 +546,10 @@ All boundary GeoJSONs are expected in `EPSG:4326`.
 
 Aqueduct methodology note:
 
+The following notes and commands describe retained offline Aqueduct tooling.
+Aqueduct is absent from the dashboard registry; these workflows do not enable
+Aqueduct selection in the current dashboard.
+
 - See [`docs/aqueduct_onboarding_methodology.md`](docs/aqueduct_onboarding_methodology.md) for the full post-processing workflow, including `pfaf_id`-based baseline cleanup and HydroSHEDS → SOI hydro transfer.
 - That methodology doc also includes a short "How to read the validation package" section for interpreting the generated Aqueduct validation outputs.
 - See [`docs/aqueduct_field_contract.md`](docs/aqueduct_field_contract.md) for the current Aqueduct source-field mappings used by the onboarded Aqueduct district, block, and hydro metrics.
@@ -648,11 +652,12 @@ processed/gw_total_extraction_ham/{state}/master_metrics_by_district.csv
 Water Risk (per-capita water scarcity) is a district-only thematic snapshot bundle.
 It is retired from the dashboard (CHG-0763..0766); the builder below still works but
 its outputs are not offered in the UI.
-Build it end to end (source masters → `composite_water_risk` → optimized publish →
-state values → parity audit) with:
+The retained runner plans district source masters, an optimized refresh, state
+values and a parity audit; it has no composite stage. Its excluded metrics remain
+outside routine dashboard publication. Preview its current plan before running:
 
 ```bash
-python -m tools.runs.prepare_dashboard water-availability --state Telangana --overwrite
+python -m tools.runs.prepare_dashboard water-availability --state Telangana --overwrite --plan-only
 ```
 
 Masters land under:
@@ -768,8 +773,9 @@ python -m tools.runs.prepare_dashboard climate-hazards --level district --audit-
 python -m tools.runs.prepare_dashboard dashboard-package
 ```
 
-This bundle includes climate hazards, Aqueduct, population exposure, groundwater prep, and optional JRC flood-depth prep,
-and now refreshes `processed_optimised` plus the final audit as part of the same run.
+The runner contains climate-hazard, exposure and groundwater preparation flows, optional JRC flood-depth preparation,
+and optimized refresh/audit stages. It also retains Aqueduct orchestration branches even though Aqueduct is absent
+from the dashboard registry; inspect `--plan-only` for the actual scope of a run.
 When block-level products are part of the run, the runner now refreshes the canonical
 `IRT_DATA_DIR/blocks_4326.geojson` first.
 
@@ -789,7 +795,7 @@ python -m tools.runs.prepare_dashboard dashboard-package --include-jrc-flood-dep
 For JRC flood-depth prep, runner `--overwrite` refreshes the selected state's JRC masters and QA outputs but does not wipe unrelated
 `processed_optimised` metric artifacts.
 
-For the full dashboard-ready Riverine Flood bundle for one state, including district and block composite publish:
+For the full dashboard-ready Riverine Flood bundle for one state, publishing district and block RP-100 depth and extent:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools/runs/refresh_dashboard_riverine_flood_bundle.ps1 -State Maharashtra
@@ -1078,7 +1084,7 @@ MIT License — see [LICENSE](LICENSE) for details.
 **Author:** Abu Bakar Siddiqui Thakur  
 **Email:** absthakur@resilience.org.in
 
-WBGT dashboard availability (CHG-0705): only the four empirical outdoor sWBGT metrics are excluded from dashboard metric selection, comparison, portfolio, and export options. CarbonPlan-aligned shaded WBGT and Route B outdoor WBGT remain available as diagnostics. Offline registry definitions and data are retained. Heat Stress composite scoring is unchanged.
+WBGT dashboard availability (CHG-0705): among the WBGT diagnostics, the four empirical outdoor sWBGT metrics are excluded from dashboard metric selection, comparison, portfolio, and export options. CarbonPlan-aligned shaded WBGT and Route B outdoor WBGT remain available as diagnostics. Offline registry definitions and data are retained. Heat Stress uses individual metrics; composite scoring is retired.
 
 ### Wet-bulb (twb) metrics: QDM-corrected, published outside the pipeline
 
@@ -1151,6 +1157,6 @@ offline. Rebuild from verified completed evidence with
 The viewer, its `pilot_yearly.csv` and the `ACCESS-CM2/yearly_metrics.csv` it is
 built from are **local-only** (git-ignored for size); a fresh clone carries the
 builder, the committed evidence JSONs and their hashes, but not the artifacts.
-Production outdoor methods and composite membership have not changed.
+The pilot did not change production outdoor methods. Composite scoring was subsequently retired (CHG-0775/0779).
 
 CarbonPlan's shade-WBGT method has a held-out validation against UHE-Daily: train 1985–1999, test 2000–2014, in Kerala, Rajasthan and Himachal Pradesh. It reproduces CarbonPlan's published series. It improves the seasonal cycle and ≥28/30 °C counts, but worsens Rajasthan ≥32 °C; its verdict is *proceed conditionally* to a national SPEC. See [the validation report](docs/diagnostics/wbgt_shade_carbonplan_validation/README.md). The current method and interpretation are documented in §5.4 of [the Technical Guidance Note](docs/technical_guidance_note.md).
