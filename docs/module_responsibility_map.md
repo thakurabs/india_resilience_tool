@@ -40,7 +40,7 @@ Execution order (high-level):
 - `portfolio_ui.py`: portfolio panel UI (bundle-first selection, compare table, charts)
 - `point_selection_ui.py`: add-by-location UI (single + batch coordinates)
 - `portfolio_multistate.py`: multi-state portfolio helpers (concat + summary)
-- `adm2_cache.py`: boundary caching/simplification helpers
+- `geo_cache.py`: cached admin boundary loading and FeatureCollection builders, plus retained hydrology-context geometry
 - `geography.py`: filesystem-backed discovery for selector options
 - `perf.py`: opt-in perf timing helpers (UI-visible)
 

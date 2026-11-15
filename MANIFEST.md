@@ -510,7 +510,6 @@ Aqueduct methodology note:
 |------|---------|
 | `__init__.py` | Package marker |
 | `_ui_text.py` | Shared UI label/caption text constants |
-| `adm2_cache.py` | Streamlit-cached ADM2 loading and FeatureCollection helpers |
 | `case_study_runtime.py` | Runtime helpers for district-focused case-study export |
 | `color_range_controls.py` | Robust color-range default calculation for maps |
 | `crosswalk_runtime.py` | App-layer crosswalk navigation and overlay-state helpers |
@@ -775,7 +774,6 @@ python -m pytest -q
 - `test_assistant_operations.py` / `test_assistant_loop.py`: assistant prototype (CHG-0860) — ranking order and ties, relative-change rules, threshold crossing and premise check, model agreement, place comparison, and the loop end to end on a synthetic bundle with a scripted model (validation retries, clarification, number verification, unsupported requests).
 
 #### App/UI/runtime
-- `test_app_adm2_cache.py`
 - `test_app_dashboard_entry.py`
 - `test_app_details_panel.py`
 - `test_app_geo_cache.py`

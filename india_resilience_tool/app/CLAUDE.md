@@ -2,7 +2,7 @@
 
 Applies to: `india_resilience_tool/app/`
 
-Modules: `runtime.py`, `sidebar.py`, `ribbon.py`, `map_pipeline.py`, `landing_runtime.py`, `details_runtime.py`, `left_panel_runtime.py`, `portfolio_ui.py`, `portfolio_state_runtime.py`, `master_cache.py`, `geo_cache.py`, `adm2_cache.py`, and all `views/` modules.
+Modules: `runtime.py`, `sidebar.py`, `ribbon.py`, `map_pipeline.py`, `landing_runtime.py`, `details_runtime.py`, `left_panel_runtime.py`, `portfolio_ui.py`, `portfolio_state_runtime.py`, `master_cache.py`, `geo_cache.py`, and all `views/` modules.
 
 Goal: keep the UI responsive and predictable. Avoid expensive recomputation and Streamlit key/state pitfalls.
 
