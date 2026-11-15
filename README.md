@@ -1053,6 +1053,15 @@ When the polygon crosswalk CSVs are present:
 
 ## Development
 
+### Diagnostic outputs and retention
+
+For new diagnostics, keep temporary run outputs under `scratch/<study>/<run>/`
+and local shareable reports under `exports/<study>/<run>/`. Retain reviewed
+findings and the evidence needed for scientific validation with provenance in
+their documented study directories. See the [output and retention policy](tools/README.md#diagnostic-outputs-and-retention-chg-0879)
+for locations, promotion and cleanup review. Existing tracked evidence, fixtures
+and runtime assets keep their current contracts.
+
 ### Tests
 
 ```bash

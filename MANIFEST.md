@@ -422,6 +422,7 @@ CHG-0038 scope note: `jrc_flood_depth_index_rp100` and `r95p_interannual_variabi
 Notes:
 - `__pycache__/` directories are intentionally omitted below.
 - Local logs, zips, and untracked working files are not treated as canonical repo modules.
+- Diagnostic output locations, evidence promotion and temporary-run retention are defined in [`tools/README.md`](tools/README.md#diagnostic-outputs-and-retention-chg-0879) (CHG-0879); new local exports under `/exports/` are ignored, while existing tracked artifacts remain tracked.
 - CHG-0876: five retired composite HTML prototypes and their obsolete Overview browser smoke script are archived outside the checkout; checksums and restoration instructions are in [`docs/diagnostics/heat_risk_pilot/ARCHIVED_PROTOTYPES.md`](docs/diagnostics/heat_risk_pilot/ARCHIVED_PROTOTYPES.md). `irt_target_prototype.html` remains as an input to the banding explorer, alongside the retained scientific evidence.
 
 ### `assistant/`

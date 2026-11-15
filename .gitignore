@@ -2,6 +2,8 @@
 # Python / build artifacts
 # --------------------------------
 __pycache__/
+.pytest_cache/
+.ruff_cache/
 *.py[cod]
 *.pyo
 *.pyd
@@ -52,6 +54,8 @@ Thumbs.db
 raw_data/
 processed/
 outputs/
+# Local user-facing exports; intentionally tracked examples stay tracked.
+/exports/
 logs/
 figures/
 !docs/figures/

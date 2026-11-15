@@ -5,6 +5,62 @@ but are intentionally kept out of the runtime package.
 
 Run these from the **repo root** so imports like `paths.py` resolve correctly.
 
+## Diagnostic outputs and retention (CHG-0879)
+
+Use these locations for new tools and diagnostic runs. Existing tool defaults and
+published output contracts continue to apply until an explicitly scoped migration.
+
+| Artifact | Location | Retention |
+|---|---|---|
+| Raw climate/geospatial inputs and durable processed data | Configured data root, usually `IRT_DATA_DIR`, or the tool's separately documented data root | Follow that data contract; reuse source caches and keep provenance |
+| Temporary calculations, trial tables, browser screenshots and exploratory reports | `scratch/<study>/<run>/` | Local and ignored; review after the workstream closes |
+| Local reports and exports prepared for sharing | `exports/<study>/<run>/` | Local and ignored; publish only the selected reviewed artifacts |
+| Vendor QA run captures | `qa/runs/<run>/` | Local and ignored by `qa/.gitignore`; retain findings separately in `qa/reports/` |
+| Reviewed findings, specifications and scientific acceptance evidence | A study-specific directory under `docs/`, or the existing `qa/reports/` contract | Commit the selected evidence needed to understand or validate the result |
+| Required runtime assets and test fixtures | Their existing package/test locations | Keep their documented contracts and test coverage |
+
+`scratch/` and `exports/` are not automatically disposable: both contain some
+deliberately tracked files. In particular, the Route B release-validation script
+under `scratch/` and the existing workbook under `exports/` remain tracked.
+Ignore rules prevent new local artifacts from being added accidentally; they do
+not remove tracked files or establish deletion permission.
+
+### Review and promotion
+
+After a diagnostic workstream closes, select the findings and supporting evidence
+that merit retention. Put the reviewed summary in its study directory, with:
+
+- the code snapshot, exact generating command and relevant environment versions;
+- input source/version and checksums, plus units, baselines, time windows and
+  aggregation choices where applicable;
+- result interpretation, validation outcome and material limitations;
+- checksums of retained output artifacts and, for externally archived evidence,
+  its durable location and verification/restoration instructions.
+
+Keep detailed output tables, maps and HTML when they are needed for scientific
+validation, active review, runtime use or tests. Otherwise retain the concise
+findings and provenance, and leave repeated intermediate outputs in local scratch.
+Before archiving an existing tracked artifact, check its code, test and document
+consumers and preserve any unique evidence that cannot be reproduced cheaply.
+
+### Cleanup review
+
+Review closed temporary runs periodically; runs older than 30 days are candidates
+for review, not automatic deletion. Keep the latest successful run until its
+findings and necessary evidence have been reviewed and retained. Source caches,
+active runs, scientific acceptance evidence, runtime assets and test fixtures do
+not expire under this temporary-run guideline.
+
+Cleanup remains an explicit operator action under the repository approval rules.
+This policy installs no deletion job and changes no existing tool output paths.
+Automatic graphify backup rotation is a separate proposal (CHG-0880).
+
+Before staging a new artifact, inspect `git status --short` and use
+`git check-ignore -v -- <path>` to inspect matching ignore rules. Use
+`git ls-files -- <path>` to check whether an existing artifact is already tracked.
+Promoting a selected ignored evidence file may require an exact-path ignore
+exception or a deliberate `git add -f -- <path>`; keep that decision explicit.
+
 ## National coastal inundation, static method (CHG-0811)
 
 `tools/coastal/bathtub.py` is the screening-level national method: sea water
