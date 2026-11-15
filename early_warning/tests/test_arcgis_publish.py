@@ -87,3 +87,11 @@ def test_every_layer_definition_builds_with_unique_short_field_names():
         names = [f["name"] for f in d["fields"]]
         assert len(names) == len(set(names)) and all(len(n) <= 31 for n in names), name
         assert d["displayField"] in names
+
+
+def test_no_grid_leaves_grid_out_of_the_payload_so_publish_does_not_wipe_it():
+    today = _today([_site("clear")])
+    today["community"] = {"HAL": {"population": {"rings": [{"ring": "0-1 km", "people": 5}], "total_5km": 5},
+                                  "facilities": [], "settlements": [], "water": [], "counts": {}, "notes": []}}
+    payload = ap.build_payload(today, community_docs={"HAL": {}}, outline=None, include_grid=False)
+    assert "ghsl_grid" not in payload and "rings" in payload

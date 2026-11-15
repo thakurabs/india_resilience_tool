@@ -373,7 +373,9 @@ def build_payload(today: dict, community_docs: dict[str, dict] | None = None, ou
         people = {r["ring"]: r["people"] for r in c["population"]["rings"]}
         for lo, hi in zip((0.0,) + RADII_KM[:-1], RADII_KM):
             ring = f"{lo:g}-{hi:g} km"
-            rings_out.append(_feature({"rings": [circle(s["lon"], s["lat"], hi)], "spatialReference": WGS84}, {
+            # a band, not a disc (CHG-0857): outer ring clockwise, inner ring anticlockwise as the hole
+            parts = [circle(s["lon"], s["lat"], hi)] + ([circle(s["lon"], s["lat"], lo)[::-1]] if lo > 0 else [])
+            rings_out.append(_feature({"rings": parts, "spatialReference": WGS84}, {
                 "site_id": sid, "radius_km": hi, "ring": ring, "people_in_ring": people.get(ring),
                 "label": f"{hi:g} km"}))
         for w in c["water"]:
@@ -390,7 +392,9 @@ def build_payload(today: dict, community_docs: dict[str, dict] | None = None, ou
         if include_grid:
             grid.extend(ghsl_grid(sid, s["lat"], s["lon"]))
     payload.update({"facilities": fac, "settlements": sett, "rings": rings_out, "water_lines": wl,
-                    "water_areas": wa, "ghsl_grid": grid})
+                    "water_areas": wa})
+    if include_grid:  # absent (not empty) without the grid, so a publish leaves the hosted grid untouched
+        payload["ghsl_grid"] = grid
     payload["india_outline"] = [_feature({"rings": [_clockwise(r) for r in (outline or [])], "spatialReference": WGS84},
                                          {"name": "India (IRT outline)"})] if outline else []
     return payload

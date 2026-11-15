@@ -157,7 +157,19 @@ def fetch_osm(site: Site, out_dir: Path, radius_m: int = 5000) -> dict:
 
 
 def _simplify(coords: list[tuple[float, float]], tol_deg: float = 0.0004) -> list[list[float]]:
-    """Douglas-Peucker on lon/lat pairs (about 40 m), rounded to 5 decimals."""
+    """Douglas-Peucker on lon/lat pairs (about 40 m), rounded to 5 decimals.
+
+    A closed ring (first point == last point) is split at the vertex farthest from its
+    start and each half simplified, so the ring keeps its shape and stays closed
+    (CHG-0855: a zero-length baseline used to collapse every pond and tank to a point).
+    """
+    if len(coords) >= 4 and tuple(coords[0]) == tuple(coords[-1]):
+        x0, y0 = coords[0]
+        k = max(range(1, len(coords) - 1), key=lambda i: (coords[i][0] - x0) ** 2 + (coords[i][1] - y0) ** 2)
+        ring = _simplify(coords[: k + 1], tol_deg)[:-1] + _simplify(coords[k:], tol_deg)
+        if len({tuple(p) for p in ring}) >= 3:
+            return ring
+        return [[round(x, 5), round(y, 5)] for x, y in coords]  # smaller than the tolerance: keep the outline as mapped
     if len(coords) < 3:
         return [[round(x, 5), round(y, 5)] for x, y in coords]
     (x1, y1), (x2, y2) = coords[0], coords[-1]

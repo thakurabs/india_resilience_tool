@@ -28,6 +28,12 @@ Every layer carries `site_id`, which joins the layers and the table.
 
 ## 2. Web map: build this first, in Map Viewer
 
+Done in code (CHG-0856): `python -m early_warning.arcgis_webmap --publish` creates or updates
+**EWS Today map** exactly as described below. Since CHG-0857 the map follows the Visualize Rivers
+community map instead of the dark styling below: India Topographic basemap (India worldview), filled
+study bands, VR facility icons and colours. The IRT outline is kept but switched off. Steps 1 and 3–8
+below describe the original dark styling and are superseded by `arcgis_webmap.py`.
+
 1. **New map.**
    * Basemap: *Dark Gray Canvas*.
    * Map properties → **Worldview: India**, so that the basemap's own boundaries follow the Indian
@@ -110,12 +116,11 @@ Columns from left to right: about 22 %, about 50 %, about 28 %. This matches the
 
 ### 3.1 Header
 
-* Title: "Heavy Rainfall Early Warning".
-* Subtitle: "Re Sustainability sites across India".
-* Add an Indicator inside the header. Source: `sites`, *Feature* mode, any one row.
-  * Text: `{forecast_label}`.
-  * This shows the forecast run, the publication time and the next update, all in IST, so
-    viewers can see how fresh the data is.
+* Header title "Heavy Rainfall Early Warning", subtitle "Re Sustainability sites across India".
+* A header holds only text, links and selectors, not indicators. So the forecast time goes in a thin
+  **Rich text** element above the counts: "Forecast of Thu 12 Nov, published 12 Nov, 13:04 IST · all
+  times IST". The forecast is fixed by ruling. If the Dashboard goes live, replace this text with a
+  Details element on `sites` showing `{forecast_label}`.
 
 ### 3.2 Level counts (4 Indicators)
 

@@ -193,6 +193,11 @@ observed spells and scorecards. Rules, as implemented:
 ~/.venvs/ews/bin/python -m early_warning.arcgis_publish --publish          # daily: sites + daily only
 ```
 
+The Today tab and the Dashboard stay on the 12 Nov 2026 00 UTC run by ruling (14 Nov 2026): no refresh
+is scheduled. To go live later, run steps 1, 3 and the daily publish above for a new `--run` /
+`--today-run`, or schedule them (twice daily, after each ECMWF run is published).
+`--community --no-grid --publish` replaces the community layers and leaves the hosted GHSL grid untouched.
+
 `arcgis_publish.py` (CHG-0851) turns the Today data (`build_today`, so the wording matches the page)
 into one hosted feature service, **EWS Today (heavy rain)**: `sites` (level, rank, reason, email
 text, people per ring, facility counts), `facilities`, `settlements`, `rings`, `water_lines`,
@@ -205,7 +210,12 @@ without layers by an interrupted first run gets its layer definitions on the nex
 declared) and `keyrings.alt` (WSL has no system keyring; the `ews` profile password is kept,
 obscured not encrypted, in `~/.local/share/python_keyring/keyring_pass.cfg`, mode 600); it declares `pyarrow<24`, but the venv keeps pyarrow
 26.0.1 because pyarrow 23 cannot read the partitioned forecast archive (the publish path does
-not use pyarrow). The Dashboard is built by hand from `ARCGIS_DASHBOARD.md` (CHG-0852).
+not use pyarrow). The web map **EWS Today map** is built in code by `arcgis_webmap.py` (CHG-0856; restyled in CHG-0857
+after the Visualize Rivers community map: Esri India Topographic basemap, filled 1/3/5 km study bands
+(published as bands, not discs), VR facility icons copied into `arcgis_vr_symbols.json`, VR
+population/built-up/water colours, urgent sites drawn on top; dry run by default,
+`--publish` creates or updates the private item); the Dashboard panels are placed by hand from
+`ARCGIS_DASHBOARD.md` (CHG-0852).
 
 `fetch_current.py` downloads, for one run: IFS rain for the main forecast and the ensemble at
 the same steps (3-hourly to 144 h, 6-hourly to 192 h; about 1.4 GB, 4 minutes); IFS main-forecast
