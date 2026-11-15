@@ -48,7 +48,10 @@ The crosswalk layer is currently **read-optimized and explanatory**. It is not y
   builds the Today tab (landing) and "2024: would it have worked?"; performance moved into
   Technical details. `arcgis_publish.py` (CHG-0851) pushes the Today data to one ArcGIS Online
   hosted feature service (8 layers + `daily` table; dry run by default; tests
-  `tests/test_arcgis_publish.py`); `ARCGIS_DASHBOARD.md` (CHG-0852) is the Dashboard build sheet. `DISCUSSION_NOTES_20261112.md` consolidates the three-site demo
+  `tests/test_arcgis_publish.py`); `ARCGIS_DASHBOARD.md` (CHG-0852) is the Dashboard build sheet; `arcgis_webmap.py` (CHG-0856)
+  builds its web map in code (VR styling since CHG-0857, icons in `arcgis_vr_symbols.json`; tests
+  `tests/test_arcgis_webmap.py`). CHG-0855: `community._simplify` keeps closed rings (ponds, tanks;
+  guard `tests/test_community_simplify.py`). `DISCUSSION_NOTES_20261112.md` consolidates the three-site demo
   direction, experiment findings, daily transfer estimates and deferred
   methodology/retention work (CHG-0843).
   `sites.csv` registers all six active IWM workbook sites;
