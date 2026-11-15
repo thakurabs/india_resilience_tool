@@ -384,6 +384,8 @@ have no common origin.
 
 Against `recommended_target_workflow.md` (rev. 2026-09-09) and
 `docs/diagnostics/heat_risk_pilot/overview_flow_prototype.html`.
+The latter is now archived under CHG-0876; its preserved original and restoration
+instructions are listed in the [archive record](../../docs/diagnostics/heat_risk_pilot/ARCHIVED_PROTOTYPES.md).
 
 ### 8.1 Present and reusable
 

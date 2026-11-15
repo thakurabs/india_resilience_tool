@@ -2,8 +2,8 @@
 
 > **Purpose.** The working instrument for Stage 0: reconciling
 > [`recommended_target_workflow.md`](../recommended_target_workflow.md) (the stated design) with
-> [`docs/diagnostics/heat_risk_pilot/overview_flow_prototype.html`](diagnostics/heat_risk_pilot/overview_flow_prototype.html)
-> (the executable design) into **one finalised flow**. The output of that review becomes the sole
+> [`overview_flow_prototype.html` (archived under CHG-0876)](diagnostics/heat_risk_pilot/ARCHIVED_PROTOTYPES.md)
+> (the historical executable design; see the archive record for restoration) into **one finalised flow**. The output of that review becomes the sole
 > "target" input to the vendor spec.
 >
 > This is **scope triage, not a merge.** The workflow doc is brainstorming output; we are not
