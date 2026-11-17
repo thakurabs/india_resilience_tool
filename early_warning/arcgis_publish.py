@@ -348,7 +348,7 @@ def build_payload(today: dict, community_docs: dict[str, dict] | None = None, ou
         for i, d in enumerate(s["days"]):
             daily.append(_feature(None, {
                 "site_id": s["id"], "short_name": s["short"], "day_order": i, "day_start": d["s"], "day_end": d["e"],
-                "day_label": wd(d["s"]), "day_axis": f"{wd(d['s'])} · {d.get('m')}/{d.get('n')}", "main_mm": d.get("main"), "wet_mm": d.get("wet"), "ens_members": d.get("m"),
+                "day_label": wd(d["s"]), "day_axis": f"{wd(d['s'])}\n{d.get('m')}/{d.get('n')}", "main_mm": d.get("main"), "wet_mm": d.get("wet"), "ens_members": d.get("m"),
                 "ens_assessed": d.get("n"), "ens_label": f"{d.get('m')}/{d.get('n')}",
                 "gfs_mm": d.get("gfs"), "gefs_members": d.get("gefs_m"), "gefs_assessed": d.get("gefs_n"),
                 "gefs_label": f"{d['gefs_m']}/{d['gefs_n']}" if d.get("gefs_n") else None,

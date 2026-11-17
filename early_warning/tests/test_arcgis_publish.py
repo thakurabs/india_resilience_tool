@@ -68,6 +68,21 @@ def test_payload_rows_use_only_declared_fields():
     assert payload["sites"][0]["attributes"]["tier_order"] == 3
 
 
+def test_daily_rows_follow_priority_then_day_and_label_on_two_lines():
+    """The Dashboard shows the first 8 daily rows (OBJECTID order) when nothing is selected, so rows must be
+    written in priority order, then day order, matching the Details panel's top site (CHG-0883)."""
+    first, second = _site("watch", rank=1), _site("clear", id="GUM", short="Gummidipoondi", rank=2)
+    daily = ap.build_payload(_today([first, second]))["daily"]
+    assert [(r["attributes"]["site_id"], r["attributes"]["day_order"]) for r in daily] == \
+        [("HAL", i) for i in range(8)] + [("GUM", i) for i in range(8)]
+    a = daily[0]["attributes"]
+    assert a["day_axis"] == f"{a['day_label']}\n0/50"
+    # every rain and member field the chart and table read is carried through (regression: a stray
+    # comment once dropped main_mm, wet_mm and ens_members from the row)
+    last = daily[7]["attributes"]
+    assert (last["main_mm"], last["wet_mm"], last["ens_members"], last["gfs_mm"]) == (7.0, 14.0, 0, 0.5)
+
+
 def test_rings_are_closed_and_clockwise():
     ring = ap.circle(88.1, 22.1, 5.0)
     assert ring[0] == ring[-1] and ap._signed_area(ring[:-1]) < 0
