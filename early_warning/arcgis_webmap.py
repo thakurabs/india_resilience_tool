@@ -61,6 +61,8 @@ FACILITY_LABELS = {"hospital": "Hospital", "clinic": "Clinic / doctor", "pharmac
                    "panchayat_office": "Panchayat office", "place_of_worship": "Place of worship"}
 #: Plain markers for our classes VR has no icon for.
 EXTRA_MARKERS = {"water_point": ("Water point / well", "#1f78b4"), "community": ("Community centre", "#00796b")}
+#: Population layer opacity (CHG-0884): at full opacity dense urban sites read as solid red and hide the bands.
+PEOPLE_OPACITY = 0.45
 COMMUNITY_SCALE = 150_000  # community layers draw only when zoomed in beyond 1:150,000
 RING_SCALE = 250_000
 
@@ -184,7 +186,7 @@ def build_webmap(service_url: str, vr_symbols: dict[str, dict]) -> dict:
     people = _layer("ews_people", "Population density (GHSL 2020, people/km²)", u(6),
                     _unique("pop_class", [(lab, _fill(col)) for lab, col in VR_POP]),
                     popup=_popup("GHSL 100 m cell", "About {people_km2} people per km² · built-up {built_pct} %"),
-                    min_scale=COMMUNITY_SCALE, where="people > 0")
+                    min_scale=COMMUNITY_SCALE, where="people > 0", opacity=PEOPLE_OPACITY)
     built = _layer("ews_built", "Built-up share (GHSL 2020)", u(6), _unique("built_class", [(lab, _fill(col)) for lab, col in VR_BUILT]),
                    min_scale=COMMUNITY_SCALE, visible=False, opacity=0.6, where="built_pct >= 10")
     outline = _layer("ews_outline", "India (IRT outline)", u(7),
