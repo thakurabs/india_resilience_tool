@@ -107,9 +107,21 @@ def _fill(colour: list[int], outline: list[int] | None = None, width: float = 0.
     return {"type": "esriSFS", "style": "esriSFSSolid", "color": colour, "outline": line}
 
 
-def _popup(title: str, text: str) -> dict:
+def _popup(title: str, text: str, field_infos: list[dict] | None = None) -> dict:
     return {"title": title, "popupElements": [{"type": "text", "text": text}], "description": text,
-            "showAttachments": False, "fieldInfos": []}
+            "showAttachments": False, "fieldInfos": field_infos or []}
+
+
+#: Site pop-up = the Dashboard's "Selected site" Details panel, which shows the layer pop-up (CHG-0882).
+SITE_POPUP_HTML = (
+    "<b>{full_name}</b> · {state}<br>{summary_line}<br><br>{reason}<br><br>"
+    "People within 5 km: about {people_5km} (GHSL estimate)<br>"
+    "Health facilities: {n_health} · Schools / colleges: {n_school}<br><br>"
+    "<div style='border-left:4px solid #2a78d6;padding-left:8px'>"
+    "<b>To:</b> {email_to}<br><b>Subject:</b> {email_subject}<br><br>{email_body}<br><br><i>{email_note}</i></div><br>"
+    "<span style='font-size:11px;color:#6b6b6b'>{community_notes}</span>")
+SITE_FIELD_INFOS = [{"fieldName": f, "visible": True, "format": {"digitSeparator": True, "places": 0}}
+                    for f in ("people_5km", "n_health", "n_school")]
 
 
 def _layer(lid: str, title: str, url: str, renderer: dict, *, labels: list[dict] | None = None, popup: dict | None = None,
@@ -148,8 +160,7 @@ def build_webmap(service_url: str, vr_symbols: dict[str, dict]) -> dict:
                                           for t, c in TIER_COLOURS.items()]),
                    labels=[_label("$feature.rank", _text([43, 35, 0, 255]), centre, "tier = 'watch'"),
                            _label("$feature.rank", _text([255, 255, 255, 255]), centre, "tier IN ('prepare', 'headsup')")],
-                   popup=_popup("{short_name}: {tier_label}",
-                                "{summary_line}<br><br>{reason}<br><br>People within 5 km: about {people_5km} (GHSL estimate)"),
+                   popup=_popup("{short_name}: {tier_label}", SITE_POPUP_HTML, SITE_FIELD_INFOS),
                    order_by=[{"field": "tier_order", "order": "ascending"}])  # more urgent levels draw on top
     facilities = _layer("ews_facilities", "Facilities within 5 km", u(1), facility_renderer(vr_symbols),
                         popup=_popup("{name}", "{cls_label} ({subtype}) · {dist_km} km from the site · {source}"),

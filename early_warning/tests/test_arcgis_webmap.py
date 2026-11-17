@@ -32,6 +32,19 @@ def test_every_icon_key_has_a_vr_symbol_and_sites_draw_urgent_on_top():
     assert data["baseMap"]["baseMapLayers"][0]["url"].endswith("India_Topo_Map/MapServer")
 
 
+def test_site_popup_carries_the_details_panel_fields():
+    """The Dashboard Details panel shows the site pop-up, so it must name every panel field (CHG-0882)."""
+    popup = _layer(wm.build_webmap("https://x/FeatureServer", VR), "ews_sites")["popupInfo"]
+    text = popup["popupElements"][0]["text"]
+    published = {f["name"] for f in ap.SITE_FIELDS}
+    needed = {"full_name", "state", "summary_line", "reason", "people_5km", "n_health", "n_school",
+              "email_to", "email_subject", "email_body", "email_note", "community_notes"}
+    assert needed <= published
+    assert all("{%s}" % f in text for f in needed)
+    fmt = {i["fieldName"]: i["format"] for i in popup["fieldInfos"]}
+    assert fmt["people_5km"]["digitSeparator"] is True
+
+
 def test_published_rings_are_bands_with_a_hole():
     today = {"threshold": 65.0, "run_ms": 0, "available_ms": 0, "next_update_ms": 0,
              "sites": [{"id": "HAL", "short": "H", "name": "H", "state": "S", "lat": 22.1, "lon": 88.1, "tier": "clear",
