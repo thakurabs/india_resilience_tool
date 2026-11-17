@@ -1,6 +1,6 @@
 """Publish the Today data to ArcGIS Online as one hosted feature service (CHG-0851).
 
-The service ``EWS Today (heavy rain)`` holds eight layers and one table, all in WGS84:
+The service ``EWS Today (heavy rain)`` holds nine layers and one table, all in WGS84:
 
 ====  ===============  ========  ==========================================================
  id   name             geometry  content
@@ -15,6 +15,8 @@ The service ``EWS Today (heavy rain)`` holds eight layers and one table, all in 
  6    ghsl_grid        polygon   GHSL 2020 100 m cells within 5 km: people and built-up share
  7    india_outline    polygon   IRT outline of India (for a correct national boundary)
  8    daily            table     rain per day per site (ECMWF, GFS, GEFS) and top gusts
+ 9    villages         polygon   Survey of India villages touching the 5 km circle
+                                 (soi_villages.py; internal use only, CHG-0886)
 ====  ===============  ========  ==========================================================
 
 Everything shown comes from :func:`early_warning.build_page.build_today`, so the
@@ -124,6 +126,8 @@ GRID_FIELDS = [_f("site_id"), _f("people", "float", "People in cell"), _f("peopl
                _f("built_pct", "float", "Built-up share (%)"), _f("pop_class", alias="People per km²"),
                _f("built_class", alias="Built-up share")]
 OUTLINE_FIELDS = [_f("name")]
+VILLAGE_FIELDS = [_f("site_id"), _f("name", alias="Village"), _f("category", alias="Rural / urban"),
+                  _f("district", alias="District"), _f("subdistrict", alias="Sub-district"), _f("lgd", alias="LGD code")]
 
 #: (layer id, name, geometry type or None for a table, fields, needs --community)
 LAYERS: list[tuple[int, str, str | None, list[dict], bool]] = [
@@ -136,6 +140,7 @@ LAYERS: list[tuple[int, str, str | None, list[dict], bool]] = [
     (6, "ghsl_grid", "esriGeometryPolygon", GRID_FIELDS, True),
     (7, "india_outline", "esriGeometryPolygon", OUTLINE_FIELDS, True),
     (8, "daily", None, DAILY_FIELDS, False),
+    (9, "villages", "esriGeometryPolygon", VILLAGE_FIELDS, True),  # Survey of India, internal use only (CHG-0886)
 ]
 
 
@@ -391,8 +396,16 @@ def build_payload(today: dict, community_docs: dict[str, dict] | None = None, ou
                 wl.append(_feature({"paths": [coords], "spatialReference": WGS84}, attrs))
         if include_grid:
             grid.extend(ghsl_grid(sid, s["lat"], s["lon"]))
+    # Survey of India villages come from the full community.json (soi_villages.py); rings keep the
+    # shapefile orientation, which is Esri's (outer clockwise, holes anticlockwise)
+    vill = [_feature({"rings": [[[round(float(x), 6), round(float(y), 6)] for x, y in r] for r in v["rings"]],
+                      "spatialReference": WGS84},
+                     {"site_id": sid, "name": v.get("name") or None, "category": v.get("category") or None,
+                      "district": v.get("district") or None, "subdistrict": v.get("subdistrict") or None,
+                      "lgd": v.get("lgd") or None})
+            for sid, doc in sorted(community_docs.items()) for v in doc.get("villages", []) if v.get("rings")]
     payload.update({"facilities": fac, "settlements": sett, "rings": rings_out, "water_lines": wl,
-                    "water_areas": wa})
+                    "water_areas": wa, "villages": vill})
     if include_grid:  # absent (not empty) without the grid, so a publish leaves the hosted grid untouched
         payload["ghsl_grid"] = grid
     payload["india_outline"] = [_feature({"rings": [_clockwise(r) for r in (outline or [])], "spatialReference": WGS84},
@@ -443,6 +456,8 @@ def plan(payload: dict[str, list[dict]], selected: list[str], service_exists: bo
                      f"'{SERVICE_TITLE}' (name {SERVICE_NAME}, private to the owner, tags {SERVICE_TAGS})")
         lines.append(f"{'IF MISSING: ' if service_exists is None else ''}add {len(LAYERS)} layer/table definitions "
                      + ", ".join(f"{lid}:{n}" for lid, n, *_ in LAYERS))
+    if service_exists is not False:
+        lines.append("IF THE SERVICE LACKS ANY: add the missing layer definitions (existing ids unchanged)")
     for lid, name, *_ in LAYERS:
         if name in selected:
             n = len(payload.get(name, []))
@@ -488,6 +503,16 @@ def _find_or_create_service(gis, create: bool):
         result = flc.manager.add_to_definition({"layers": layers, "tables": tables})
         if not result.get("success"):
             raise RuntimeError(f"add_to_definition failed: {result}")
+    elif create:  # an existing service: add only the layers it lacks (e.g. 9:villages), ids unchanged
+        have = {lyr.properties.name for lyr in list(flc.layers) + list(flc.tables)}
+        missing = [(lid, n, g, f) for lid, n, g, f, _c in LAYERS if n not in have]
+        if missing:
+            print(f"  adding missing layer definitions: {', '.join(f'{lid}:{n}' for lid, n, _g, _f in missing)}")
+            result = flc.manager.add_to_definition(
+                {"layers": [_layer_definition(*m) for m in missing if m[2] is not None],
+                 "tables": [_layer_definition(*m) for m in missing if m[2] is None]})
+            if not result.get("success"):
+                raise RuntimeError(f"add_to_definition failed: {result}")
     return item, FeatureLayerCollection.fromitem(item)
 
 
@@ -534,7 +559,7 @@ def main(argv: list[str] | None = None) -> int:
 
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--today-run", default=None, help="forecast run YYYYMMDDHH (default: latest in forecast_units)")
-    parser.add_argument("--community", action="store_true", help="also push the community layers (1-7)")
+    parser.add_argument("--community", action="store_true", help="also push the community layers (1-7 and 9)")
     parser.add_argument("--no-grid", action="store_true", help="with --community: skip the GHSL grid layer")
     parser.add_argument("--publish", action="store_true", help="write to ArcGIS Online (default: dry run, local files only)")
     args = parser.parse_args(argv)

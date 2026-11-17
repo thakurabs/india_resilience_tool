@@ -57,3 +57,10 @@ def test_published_rings_are_bands_with_a_hole():
     assert parts == [1, 2, 2]
     outer, hole = rings[1]["geometry"]["rings"]
     assert ap._signed_area(outer[:-1]) < 0 < ap._signed_area(hole[:-1])  # outer clockwise, hole anticlockwise
+
+
+def test_village_outlines_sit_above_bands_and_below_water():
+    data = wm.build_webmap("https://x/FeatureServer", VR)
+    ids = [l["id"] for l in data["operationalLayers"]]
+    assert ids.index("ews_rings") < ids.index("ews_villages") < ids.index("ews_water_areas")
+    assert _layer(data, "ews_villages")["url"].endswith("/9")

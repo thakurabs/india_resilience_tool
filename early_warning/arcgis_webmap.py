@@ -5,7 +5,8 @@ hosted service written by :mod:`early_warning.arcgis_publish`. Since CHG-0857 th
 community view copies the Visualize Rivers "IWM Community Context" map: Esri India
 Topographic basemap (India worldview, from the org's India basemap group), filled
 1 / 3 / 5 km study bands, VR facility icons (``arcgis_vr_symbols.json``), VR
-population and built-up colours, water and place dots. Village boundaries are not used.
+population and built-up colours, water and place dots. Survey of India village outlines
+(layer 9, internal use only) were added in CHG-0886.
 
 Without ``--publish`` the JSON is written to ``<EWS_DATA_DIR>/arcgis/webmap.json``
 and nothing is sent. ``--publish`` signs in with the ``ews`` profile and creates the
@@ -61,6 +62,9 @@ FACILITY_LABELS = {"hospital": "Hospital", "clinic": "Clinic / doctor", "pharmac
                    "panchayat_office": "Panchayat office", "place_of_worship": "Place of worship"}
 #: Plain markers for our classes VR has no icon for.
 EXTRA_MARKERS = {"water_point": ("Water point / well", "#1f78b4"), "community": ("Community centre", "#00796b")}
+#: Survey of India village outlines, VR "Village Boundaries" brown (CHG-0886); names only when closer in.
+VILLAGE_LINE = [150, 122, 92, 220]
+VILLAGE_LABEL_SCALE = 75_000
 #: Population layer opacity (CHG-0884): at full opacity dense urban sites read as solid red and hide the bands.
 PEOPLE_OPACITY = 0.45
 COMMUNITY_SCALE = 150_000  # community layers draw only when zoomed in beyond 1:150,000
@@ -189,13 +193,21 @@ def build_webmap(service_url: str, vr_symbols: dict[str, dict]) -> dict:
                     min_scale=COMMUNITY_SCALE, where="people > 0", opacity=PEOPLE_OPACITY)
     built = _layer("ews_built", "Built-up share (GHSL 2020)", u(6), _unique("built_class", [(lab, _fill(col)) for lab, col in VR_BUILT]),
                    min_scale=COMMUNITY_SCALE, visible=False, opacity=0.6, where="built_pct >= 10")
+    villages = _layer("ews_villages", "Village boundaries (Survey of India)", u(9),
+                      {"type": "simple", "symbol": _fill([0, 0, 0, 0], VILLAGE_LINE, 0.9)},
+                      labels=[_label("$feature.name", _text([95, 82, 68, 255], 8.5, bold=False, halo=[255, 255, 255, 220]),
+                                     "esriServerPolygonPlacementAlwaysHorizontal", min_scale=VILLAGE_LABEL_SCALE)],
+                      popup=_popup("{name}", "{category} village · {subdistrict}, {district} · LGD {lgd}<br>"
+                                   "Survey of India village boundary (internal use only)"),
+                      min_scale=COMMUNITY_SCALE)
     outline = _layer("ews_outline", "India (IRT outline)", u(7),
                      {"type": "simple", "symbol": {"type": "esriSFS", "style": "esriSFSNull", "color": [0, 0, 0, 0],
                                                    "outline": {"type": "esriSLS", "style": "esriSLSSolid",
                                                                "color": [90, 90, 90, 200], "width": 1}}},
                      visible=False)  # the India Topographic basemap carries the boundary; kept switchable
     return {
-        "operationalLayers": [outline, built, people, bands, water_areas, water_lines, settlements, facilities, sites],
+        "operationalLayers": [outline, built, people, bands, villages, water_areas, water_lines, settlements, facilities,
+                              sites],
         "tables": [{"id": "ews_daily", "title": "Rain per day (daily)", "url": u(8)}],
         "baseMap": {"title": "India Topographic", "baseMapLayers": [INDIA_TOPO]},
         "spatialReference": {"wkid": 102100, "latestWkid": 3857},

@@ -110,3 +110,20 @@ def test_no_grid_leaves_grid_out_of_the_payload_so_publish_does_not_wipe_it():
                                   "facilities": [], "settlements": [], "water": [], "counts": {}, "notes": []}}
     payload = ap.build_payload(today, community_docs={"HAL": {}}, outline=None, include_grid=False)
     assert "ghsl_grid" not in payload and "rings" in payload
+
+
+def test_villages_layer_carries_survey_of_india_polygons():
+    """Villages from community.json become layer 9 polygons with declared fields only (CHG-0886)."""
+    ring = [[80.0, 13.0], [80.0, 13.01], [80.01, 13.01], [80.01, 13.0], [80.0, 13.0]]
+    today = _today([_site("watch")])
+    today["community"] = {"HAL": {"population": {"rings": [], "total_5km": 0}, "facilities": [], "settlements": [],
+                                  "water": [], "counts": {}, "notes": []}}
+    doc = {"villages": [{"name": "KARUMBUKUPPAM", "category": "Rural", "district": "TIRUVALLUR",
+                         "subdistrict": "GUMMIDIPOONDI", "lgd": "629476", "rings": [ring]},
+                        {"name": "EMPTY", "rings": []}]}
+    payload = ap.build_payload(today, {"HAL": doc}, include_grid=False)
+    vill = payload["villages"]
+    assert len(vill) == 1 and vill[0]["geometry"]["rings"] == [ring]
+    declared = {f["name"] for f in ap.VILLAGE_FIELDS}
+    assert set(vill[0]["attributes"]) <= declared and vill[0]["attributes"]["lgd"] == "629476"
+    assert [lid for lid, n, *_ in ap.LAYERS if n == "villages"] == [9]
