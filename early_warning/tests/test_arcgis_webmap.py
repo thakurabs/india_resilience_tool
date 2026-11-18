@@ -64,3 +64,4 @@ def test_village_outlines_sit_above_bands_and_below_water():
     ids = [l["id"] for l in data["operationalLayers"]]
     assert ids.index("ews_rings") < ids.index("ews_villages") < ids.index("ews_water_areas")
     assert _layer(data, "ews_villages")["url"].endswith("/9")
+

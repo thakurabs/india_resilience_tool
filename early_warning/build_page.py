@@ -39,6 +39,8 @@ OUTLINE = DATA_DIR / "reference" / "india_outline_simplified.json"
 COMMUNITY_MAX_WATER = 150
 #: Village and town name labels kept per site (towns and villages first, then nearest), to keep the map readable.
 COMMUNITY_MAX_PLACES = 25
+#: Hours from publication to the next expected update: one 00 UTC run a day (daily_update.py, CHG-0889).
+UPDATE_INTERVAL_H = 24
 IST = "Asia/Kolkata"
 #: label, kind, and whether the scorecard shows it without asking
 SOURCES = {"imd": ("IMD gridded rain gauges", "daily", True), "gsod": ("Nearest official station", "daily", True),
@@ -392,7 +394,8 @@ def build_today(run: str, threshold: float) -> dict | None:
             community[s["id"]]["water"] = sorted(doc["water"], key=lambda w: _water_distance(w, s["lat"], s["lon"]))[:COMMUNITY_MAX_WATER]
             community[s["id"]]["notes"] = doc["provenance"]["notes"]
     counts = {t: sum(s["tier"] == t for s in sites) for t in ("prepare", "headsup", "watch", "clear")}
-    return {"run_ms": _ms(run_time), "available_ms": _ms(available), "next_update_ms": _ms(available + pd.Timedelta(hours=12)),
+    return {"run_ms": _ms(run_time), "available_ms": _ms(available),
+            "next_update_ms": _ms(available + pd.Timedelta(hours=UPDATE_INTERVAL_H)),
             "threshold": threshold, "watch_fraction": WATCH_MIN_FRACTION, "counts": counts, "sites": sites,
             "community": community, "outline": json.loads(OUTLINE.read_text()) if OUTLINE.exists() else [],
             "has": {"gfs": gfs is not None, "gefs": gefs is not None, "gust_ifs": bool(gust_ifs)}}

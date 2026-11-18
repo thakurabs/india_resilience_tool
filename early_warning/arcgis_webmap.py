@@ -24,9 +24,11 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from .arcgis_publish import OUT_DIR, PROFILE, SERVICE_TAGS, _find_or_create_service
+from .arcgis_publish import OUT_DIR, PROFILE, SERVICE_TAGS, SERVICE_TITLE, _find_or_create_service
 
 WEBMAP_TITLE = "EWS Today map"
+#: Read-only hosted view of the service, shared publicly (CHG-0892); the web map reads this.
+PUBLIC_VIEW_TITLE = f"{SERVICE_TITLE} — public view"
 #: Esri India Topographic Map (tiled, India worldview), as used by the org's India "Topographic" basemap.
 INDIA_TOPO = {"id": "india_topo", "title": "India Topographic Map", "layerType": "ArcGISTiledMapServiceLayer",
               "url": "https://itm.maptiles.arcgis.com/arcgis/rest/services/India_Topo_Map/MapServer",
@@ -228,13 +230,24 @@ def main(argv: list[str] | None = None) -> int:
     if item is None:
         parser.error("the hosted service is missing; run arcgis_publish --publish first")
     vr = json.loads(VR_SYMBOLS.read_text(encoding="utf-8"))["symbols"]
-    data = build_webmap(flc.url, vr)
+    # The map reads the read-only public view (CHG-0892): the source service stays editable (the
+    # daily publish replaces rows) and private; the view shows the same rows with query only.
+    views = [i for i in gis.content.search(f'title:"{SERVICE_TITLE}" AND owner:{gis.users.me.username}',
+                                           item_type="Feature Service", max_items=10) if i.title == PUBLIC_VIEW_TITLE]
+    if views:
+        from arcgis.features import FeatureLayerCollection
+
+        layer_url = FeatureLayerCollection.fromitem(views[0]).url
+    else:
+        print(f"WARNING: no '{PUBLIC_VIEW_TITLE}' item; the map will read the editable source service")
+        layer_url = flc.url
+    data = build_webmap(layer_url, vr)
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     (OUT_DIR / "webmap.json").write_text(json.dumps(data, indent=1), encoding="utf-8")
     existing = [i for i in gis.content.search(f'title:"{WEBMAP_TITLE}" AND owner:{gis.users.me.username}',
                                               item_type="Web Map", max_items=10) if i.title == WEBMAP_TITLE]
     action = f"replace the data of web map {existing[0].id}" if existing else f"create private web map '{WEBMAP_TITLE}'"
-    print(f"{len(data['operationalLayers'])} layers + 1 table over {flc.url}; JSON in {OUT_DIR / 'webmap.json'}")
+    print(f"{len(data['operationalLayers'])} layers + 1 table over {layer_url}; JSON in {OUT_DIR / 'webmap.json'}")
     print(("ArcGIS Online write now: " if args.publish else "A --publish would: ") + action)
     if not args.publish:
         return 0
