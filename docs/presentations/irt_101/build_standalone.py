@@ -4,7 +4,8 @@ Reads ``project/deck.json`` (slide order, fonts), ``project/deck.css`` and
 ``project/slides/<id>.html`` and writes ``irt_101.html`` next to this script.
 The output opens in any browser with no server: arrow keys / space / click to
 advance (fragments first, then slides), ``N`` toggles speaker notes, ``F``
-toggles fullscreen, and ``#slide-N`` in the URL jumps to a slide. Elements
+toggles fullscreen, and ``#slide-N`` in the URL jumps to a slide. A progress
+slider along the bottom edge moves from left (first slide) to right (last slide). Elements
 carrying ``data-info`` get a clickable (i) button with a popover (standalone only;
 the Slides artifact ignores the attribute).
 
@@ -73,6 +74,12 @@ x-shape[kind="arrow-right"] { clip-path: polygon(0 30%, 60% 30%, 60% 0, 100% 50%
 .takeaway.chart-link::after { color: #F0A35E; }
 #map-modal .mm-note { font-size: clamp(13px, 1vw, 18px); color: #44515E; }
 #map-modal .mm-src { font-size: clamp(12px, 0.9vw, 16px); color: #6B7682; }
+#progress { position: absolute; left: 24px; bottom: 22px; width: 1872px; height: 6px; border-radius: 3px; background: rgba(20, 40, 58, 0.12); z-index: 20; pointer-events: none; }
+#progress .pg-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 3px; background: #A8461A; transition: width 600ms cubic-bezier(0.2, 0.7, 0.2, 1); }
+#progress .pg-knob { position: absolute; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; background: #A8461A; box-shadow: 0 0 0 4px rgba(245, 242, 234, 0.9); left: 0; transition: left 600ms cubic-bezier(0.2, 0.7, 0.2, 1); }
+#progress.on-dark { background: rgba(245, 242, 234, 0.22); }
+#progress.on-dark .pg-fill, #progress.on-dark .pg-knob { background: #F5F2EA; }
+#progress.on-dark .pg-knob { box-shadow: 0 0 0 4px rgba(20, 40, 58, 0.35); }
 #counter { position: fixed; right: 12px; top: 8px; color: #8FA0B0; font: 14px Inter, Arial, sans-serif; opacity: 0.6; }
 """
 
@@ -83,6 +90,16 @@ VIEWER_JS = """
   var notes = document.getElementById('notes');
   var counter = document.getElementById('counter');
   var idx = 0;
+  var progress = document.createElement('div'); progress.id = 'progress'; progress.setAttribute('aria-hidden', 'true');
+  progress.innerHTML = '<div class="pg-fill"></div><div class="pg-knob"></div>';
+  stage.appendChild(progress);
+  function updateProgress() {
+    var frac = slides.length > 1 ? idx / (slides.length - 1) : 1;
+    progress.querySelector('.pg-fill').style.width = (frac * 100) + '%';
+    var knob = progress.querySelector('.pg-knob');
+    knob.style.left = (frac * 1872) + 'px';
+    progress.classList.toggle('on-dark', ['dark', 'accent', 'green'].some(function (c) { return slides[idx].classList.contains(c); }));
+  }
   function closeInfo() {
     document.querySelectorAll('.info-pop.show').forEach(function (p) { p.classList.remove('show'); });
     document.querySelectorAll('.info-btn[aria-expanded="true"]').forEach(function (b) { b.setAttribute('aria-expanded', 'false'); });
@@ -210,6 +227,7 @@ VIEWER_JS = """
     var a = s.querySelector('aside');
     notes.textContent = a ? a.textContent : '';
     counter.textContent = (idx + 1) + ' / ' + slides.length;
+    updateProgress();
     if (location.hash !== '#slide-' + (idx + 1)) history.replaceState(null, '', '#slide-' + (idx + 1));
   }
   function next() {

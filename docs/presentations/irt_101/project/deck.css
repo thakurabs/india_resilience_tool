@@ -169,6 +169,12 @@ section.dark .qa-q .who { font-size: 24px; color: var(--on-dark-accent); }
 section.dark .qa-a .a { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 28px; font-weight: 600; line-height: 1.25; color: var(--navy); }
 section.dark .qa-a .how { font-size: 24px; color: #44515E; }
 
+/* cover agenda: static highlight of the current section */
+.agenda-current { border-top-width: 10px; }
+.agenda-current .k { font-size: 44px; }
+.agenda-current p { color: var(--on-dark); font-weight: 600; }
+.agenda-muted { opacity: 0.45; }
+
 /* weather vs climate */
 .wc-row { display: flex; gap: 24px; }
 .wc-card { flex: 1; background: #FBFAF6; border: 2px solid #D9D2C3; border-radius: 16px; padding: 24px; display: flex; flex-direction: column; gap: 12px; }
