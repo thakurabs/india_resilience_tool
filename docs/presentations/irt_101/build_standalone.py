@@ -8,7 +8,10 @@ toggles fullscreen, and ``#slide-N`` in the URL jumps to a slide. A progress
 slider along the bottom edge moves from left (first slide) to right (last slide);
 drag it, or click the bar, to jump to a slide. Elements
 carrying ``data-info`` get a clickable (i) button with a popover (standalone only;
-the Slides artifact ignores the attribute).
+the Slides artifact ignores the attribute). Elements carrying ``data-map-key`` open a
+two-image popup: ``assets/maps/<key>_hist.png`` + ``<key>_ssp585_late.png`` (metric
+maps), or ``<key>_left.png`` + ``<key>_right.png`` with ``data-map-captions="A|B"``
+and ``data-map-src`` (comparisons).
 
 Fonts load from Google Fonts when online; offline they fall back to Arial.
 
@@ -55,6 +58,9 @@ x-shape[kind="arrow-right"] { clip-path: polygon(0 30%, 60% 30%, 60% 0, 100% 50%
 .info-pop .info-note a { color: #F0A35E; text-decoration: underline; }
 .map-link { cursor: pointer; text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 6px; }
 .map-link::after { content: " ↗"; font-size: 0.8em; color: #A8461A; }
+.compare-btn { align-self: flex-start; font-size: 24px; font-weight: 600; color: #A8461A; text-decoration: none; padding: 8px 20px; border: 2px solid #A8461A; border-radius: 999px; }
+.compare-btn:hover, .compare-btn:focus-visible { background: #A8461A; color: #F5F2EA; }
+.compare-btn:hover::after, .compare-btn:focus-visible::after { color: #F5F2EA; }
 #map-modal { position: fixed; inset: 0; z-index: 100; display: none; background: rgba(11, 23, 34, 0.82); align-items: center; justify-content: center; }
 #map-modal.show { display: flex; }
 #map-modal .mm-box { background: #F5F2EA; border-radius: 16px; padding: 22px 26px 18px; width: min(96vw, 1700px); max-height: 94vh; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; font-family: Inter, Arial, sans-serif; color: #14283A; }
@@ -143,6 +149,7 @@ VIEWER_JS = """
     '<div class="mm-chart"></div><div class="mm-legend"></div><p class="mm-note"></p><p class="mm-src">Screenshots from the IRT web app, national view, mean across models, same colour scale in both maps.</p></div>';
   document.body.appendChild(modal);
   function closeMap() { modal.classList.remove('show'); }
+  var MAP_CAPS = ['1990\u20132010 \u00b7 Historical baseline', '2060\u20132080 \u00b7 SSP5-8.5 (Pessimistic)'];
   var MAP_SRC = 'Screenshots from the IRT web app, national view, mean across models, same colour scale in both maps.';
   var CHART_SRC = 'Built from IRT data: ensemble median per district (dumbbells) or one dot per model (model charts); SSP5-8.5, 2060\u20132080 vs 1990\u20132010.';
   document.querySelectorAll('[data-chart-key]').forEach(function (el) {
@@ -175,8 +182,12 @@ VIEWER_JS = """
       var t = el.getAttribute('data-map-title') || el.textContent;
       modal.querySelector('h3').textContent = t;
       var h = modal.querySelector('.mm-hist'), f = modal.querySelector('.mm-fut');
-      h.src = IRT_MAPS[key].hist; h.alt = t + ', 1990-2010 historical baseline';
-      f.src = IRT_MAPS[key].fut; f.alt = t + ', 2060-2080 under SSP5-8.5';
+      var caps = (el.getAttribute('data-map-captions') || '').split('|');
+      if (caps.length !== 2) caps = MAP_CAPS;
+      var fc = modal.querySelectorAll('.mm-maps figcaption');
+      fc[0].textContent = caps[0]; fc[1].textContent = caps[1];
+      h.src = IRT_MAPS[key].hist; h.alt = t + ', ' + caps[0];
+      f.src = IRT_MAPS[key].fut; f.alt = t + ', ' + caps[1];
       var lg = modal.querySelector('.mm-legend'); lg.innerHTML = '';
       var legSpec = (el.getAttribute('data-map-legend') || '').split(';').filter(Boolean);
       legSpec.forEach(function (it) { var pr = it.split('|'); var item = document.createElement('span'); item.className = 'mm-leg-item';
@@ -187,7 +198,7 @@ VIEWER_JS = """
       var np = modal.querySelector('.mm-note'); np.textContent = note; np.style.display = note ? '' : 'none';
       modal.querySelector('.mm-maps').style.display = '';
       modal.querySelector('.mm-chart').style.display = 'none';
-      modal.querySelector('.mm-src').textContent = MAP_SRC;
+      modal.querySelector('.mm-src').textContent = el.getAttribute('data-map-src') || MAP_SRC;
       modal.classList.add('show');
     }
     el.addEventListener('click', open);
@@ -341,6 +352,16 @@ def build() -> Path:
                 maps[key] = {
                     "hist": "data:image/png;base64," + base64.b64encode(png.read_bytes()).decode("ascii"),
                     "fut": "data:image/png;base64," + base64.b64encode(fut.read_bytes()).decode("ascii"),
+                }
+        # Generic left/right comparison pairs (e.g. coastal_left.png + coastal_right.png);
+        # captions and source line come from the slide's data-map-captions / data-map-src.
+        for png in sorted(maps_dir.glob("*_left.png")):
+            key = png.name[: -len("_left.png")]
+            right = maps_dir / f"{key}_right.png"
+            if right.exists() and key not in maps:
+                maps[key] = {
+                    "hist": "data:image/png;base64," + base64.b64encode(png.read_bytes()).decode("ascii"),
+                    "fut": "data:image/png;base64," + base64.b64encode(right.read_bytes()).decode("ascii"),
                 }
     maps_json = json.dumps(maps)
     charts = {}

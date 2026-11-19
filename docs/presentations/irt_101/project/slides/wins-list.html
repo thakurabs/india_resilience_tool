@@ -1,14 +1,27 @@
 <section id="wins-list" data-transition="fade">
 <div class="head">
 <p class="eyebrow">02 · Wins</p>
-<h2>[Wins headline]</h2>
+<h2>Two big wins</h2>
 </div>
-<div class="row">
-<div class="card rise" style="--i:0"><p class="num">[__]</p><h3>[Win 1]</h3><p class="label">[One line on what it unlocked]</p></div>
-<div class="card rise" style="--i:1"><p class="num">[__]</p><h3>[Win 2]</h3><p class="label">[One line on what it unlocked]</p></div>
-<div class="card rise" style="--i:2"><p class="num">[__]</p><h3>[Win 3]</h3><p class="label">[One line on what it unlocked]</p></div>
+<div class="row big-cards" style="flex:1">
+<div class="card rise" style="--i:0">
+<p class="num">v2.1</p>
+<h3>IRT v2.1 is live</h3>
+<div style="display:flex; flex-wrap:wrap; gap:12px">
+<p class="tag tag-live">All of India on one interactive map</p>
+<p class="tag tag-live">Districts and blocks across several States</p>
+<p class="tag tag-live">A colour bar you can edit</p>
 </div>
-<div class="spacer"></div>
+<p class="label">Months of design work and back-and-forth with the vendor, now in users’ hands.</p>
+</div>
+<div class="card rise" style="--i:1">
+<p class="num">₹5 lakh<span style="font-size:0.4em; font-weight:600"> a year, not spent</span></p>
+<h3>Coastal flooding, built in-house</h3>
+<p class="label">Climate Central quoted <b>₹5 lakh a year for 8 layers</b>, and the data would stay theirs. We rebuilt their published method ourselves, and our map shows the same hotspots.</p>
+<span class="map-link compare-btn" data-map-key="coastal" data-map-title="100-year coastal flood in 2050, SSP2-4.5 (Business as usual): Odisha and West Bengal" data-map-captions="Climate Central · Coastal Risk Finder|IRT · our bathtub model" data-map-src="Left: coastal.climatecentral.org, captured 19 Nov 2026 (map data © Google). Right: IRT coastal web map, national run v4 (tiles © Esri). Same centre and zoom.">Compare with Climate Central</span>
+<p class="tag tag-next">Working model, still being refined</p>
+</div>
+</div>
 <div class="footer"><p>India Resilience Tool</p><p class="pnum"></p></div>
-<aside>[To fill in later.]</aside>
+<aside>Two wins. First, IRT v2.1 is live. For the first time we can show the whole of India on one interactive map; users can select districts and blocks across several States at once; and the colour bar can be edited, so a map can be set to the thresholds that matter to the user. None of this was simple. It took months of deliberation on how these features should work, and a lot of back-and-forth with the vendor to get them built. Second, we now have a working coastal-flood model of our own. Climate Central, the main source most people use, quoted about ₹5 lakh a year for a set of 8 layers, and the data would have stayed theirs. Instead we rebuilt the method they have published themselves: a "bathtub" model, which floods all land connected to the sea that lies below the 100-year flood level plus projected sea-level rise. How the bathtub model works, in four simple steps. (1) Start with a height map of the coast: for every 30-metre square of land we know how high it sits above the sea (from DeltaDTM, a free global coastal elevation map). (2) Pick a water level for the sea. That is the height a once-in-100-years storm tide reaches (the storm surge plus the tide, from a published global dataset called COAST-RP), plus how much the sea is expected to rise by 2050 (from the IPCC). A "100-year" flood does not mean once a century on a timetable; it means a 1-in-100 chance in any given year. (3) Fill the bathtub. Imagine pouring water into a bathtub whose floor is shaped like the coast: every patch of land lower than that water level goes under, but only if the water can actually reach it from the sea. A low field behind a ridge stays dry. (4) Count what is underwater: the area, and how many people live there, district by district and block by block. What it does not do: it ignores embankments and sea walls, and it assumes the water reaches its full height everywhere at once, without taking time to travel inland or drain away. So it is a screening map: it shows where to look, not how deep the water will be on a particular street. Why this approach: it is the same simple method Climate Central uses, so the two maps can be compared directly, and it runs for the whole 7,500 km coastline. We also tried a detailed flood-simulation model at Paradip; it was far too slow for the whole country, so we use it only as a check. We keep two versions: the one shown here, with the same water level as Climate Central, and a higher one that adds the effect of waves (from INCOIS figures). The higher one is closer to the highest water levels actually measured on cyclone coasts. Click "Compare with Climate Central": same place, same scenario, same settings. Left is theirs, right is ours. Point out the same hotspots: the Sundarbans and the Hooghly mouth, the Mahanadi delta around Kendrapara and Paradip, and the Puri coast. Be honest about the differences. Theirs floods central Kolkata and further up the Hooghly; ours floods more around Chilika. The likely reason is the elevation data: theirs (CoastalDEM) was specially corrected for cities, while ours (DeltaDTM) may still include some building height in dense cities. If asked "how close is it?": nationally, at the annual flood level (the only India figure Climate Central has published, in Kulp and Strauss 2019), we count about 22 million people on land below that level, against their 31 million (1.5% vs 2.6% of the population). Same pattern, somewhat smaller. If asked "is it final?": no. It's a working model; we are still checking specifics such as the Kolkata elevation and how the levels behave on cyclone coasts. But it runs nationally, and it's ours.</aside>
 </section>
