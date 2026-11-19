@@ -4,7 +4,9 @@ Reads ``project/deck.json`` (slide order, fonts), ``project/deck.css`` and
 ``project/slides/<id>.html`` and writes ``irt_101.html`` next to this script.
 The output opens in any browser with no server: arrow keys / space / click to
 advance (fragments first, then slides), ``N`` toggles speaker notes, ``F``
-toggles fullscreen, and ``#slide-N`` in the URL jumps to a slide.
+toggles fullscreen, and ``#slide-N`` in the URL jumps to a slide. Elements
+carrying ``data-info`` get a clickable (i) button with a popover (standalone only;
+the Slides artifact ignores the attribute).
 
 Fonts load from Google Fonts when online; offline they fall back to Arial.
 
@@ -33,6 +35,21 @@ x-shape[kind="arrow-right"] { clip-path: polygon(0 30%, 60% 30%, 60% 0, 100% 50%
 #notes { position: fixed; left: 0; right: 0; bottom: 0; max-height: 35vh; overflow: auto; display: none;
   background: rgba(11, 23, 34, 0.94); color: #E9E4D8; font: 18px/1.5 Inter, Arial, sans-serif; padding: 16px 24px; box-sizing: border-box; }
 #notes.show { display: block; }
+[data-info] { position: relative; }
+.info-btn { position: absolute; top: 10px; right: 10px; width: 36px; height: 36px; border-radius: 50%;
+  border: 2px solid currentColor; background: transparent; color: inherit; opacity: 0.75; cursor: pointer;
+  font: italic 700 22px/30px Georgia, 'Times New Roman', serif; padding: 0; text-align: center; }
+.info-btn:hover, .info-btn[aria-expanded="true"] { opacity: 1; }
+.chip .info-btn { color: #44515E; }
+.chip-on .info-btn { color: #F0A35E; }
+.info-pop { position: absolute; top: calc(100% + 12px); left: 0; width: 520px; z-index: 50; display: none;
+  background: #14283A; color: #F5F2EA; border-radius: 14px; padding: 22px 26px; box-shadow: 0 12px 32px rgba(0,0,0,0.25);
+  font: 24px/1.45 Inter, Arial, sans-serif; text-align: left; }
+.info-pop.align-right { left: auto; right: 0; }
+.info-pop.show { display: block; }
+.info-pop b { display: block; font-family: 'Space Grotesk', Arial, sans-serif; font-size: 26px; color: #F0A35E; margin-bottom: 8px; }
+.info-pop .info-note { display: block; margin-top: 12px; font-size: 20px; color: #C9D3DC; }
+.info-pop .info-note a { color: #F0A35E; text-decoration: underline; }
 #counter { position: fixed; right: 12px; top: 8px; color: #8FA0B0; font: 14px Inter, Arial, sans-serif; opacity: 0.6; }
 """
 
@@ -43,6 +60,46 @@ VIEWER_JS = """
   var notes = document.getElementById('notes');
   var counter = document.getElementById('counter');
   var idx = 0;
+  function closeInfo() {
+    document.querySelectorAll('.info-pop.show').forEach(function (p) { p.classList.remove('show'); });
+    document.querySelectorAll('.info-btn[aria-expanded="true"]').forEach(function (b) { b.setAttribute('aria-expanded', 'false'); });
+  }
+  document.querySelectorAll('[data-info]').forEach(function (el, n) {
+    var btn = document.createElement('button');
+    btn.className = 'info-btn'; btn.type = 'button'; btn.textContent = 'i';
+    btn.setAttribute('aria-label', 'More about ' + (el.getAttribute('data-info-title') || 'this item'));
+    btn.setAttribute('aria-expanded', 'false');
+    var pop = document.createElement('div');
+    pop.className = 'info-pop'; pop.id = 'info-pop-' + n; pop.setAttribute('role', 'note');
+    btn.setAttribute('aria-controls', pop.id);
+    var t = document.createElement('b'); t.textContent = el.getAttribute('data-info-title') || '';
+    pop.appendChild(t);
+    pop.appendChild(document.createTextNode(el.getAttribute('data-info')));
+    var srcs = (el.getAttribute('data-info-sources') || '').split(';').filter(Boolean);
+    if (srcs.length) {
+      var nt = document.createElement('span'); nt.className = 'info-note';
+      nt.appendChild(document.createTextNode('Source: '));
+      srcs.forEach(function (sv, k) {
+        var parts = sv.split('|');
+        if (k) nt.appendChild(document.createTextNode(' · '));
+        var a = document.createElement('a'); a.textContent = parts[0];
+        a.href = parts[1]; a.target = '_blank'; a.rel = 'noopener noreferrer';
+        nt.appendChild(a);
+      });
+      pop.appendChild(nt);
+    }
+    el.appendChild(btn); el.appendChild(pop);
+    btn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var open = pop.classList.contains('show');
+      closeInfo();
+      if (!open) {
+        pop.classList.toggle('align-right', el.offsetLeft + 520 > 1792);
+        pop.classList.add('show'); btn.setAttribute('aria-expanded', 'true');
+      }
+    });
+    pop.addEventListener('click', function (e) { e.stopPropagation(); });
+  });
   slides.forEach(function (s, i) {
     s.querySelectorAll('.pnum').forEach(function (p) { p.textContent = String(i + 1); });
   });
@@ -61,6 +118,7 @@ VIEWER_JS = """
     return Object.keys(groups).map(Number).sort(function (a, b) { return a - b; }).map(function (k) { return groups[k]; });
   }
   function show(i, revealAll) {
+    closeInfo();
     idx = Math.max(0, Math.min(slides.length - 1, i));
     slides.forEach(function (s, j) { s.classList.toggle('active', j === idx); });
     var s = slides[idx];
@@ -97,6 +155,7 @@ VIEWER_JS = """
   document.addEventListener('keydown', function (e) {
     if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].indexOf(e.key) >= 0) { e.preventDefault(); next(); }
     else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].indexOf(e.key) >= 0) { e.preventDefault(); prev(); }
+    else if (e.key === 'Escape') closeInfo();
     else if (e.key === 'Home') show(0, false);
     else if (e.key === 'End') show(slides.length - 1, false);
     else if (e.key === 'n' || e.key === 'N') notes.classList.toggle('show');
@@ -106,6 +165,7 @@ VIEWER_JS = """
   });
   document.addEventListener('click', function (e) {
     if (e.target.closest('#notes')) return;
+    if (document.querySelector('.info-pop.show')) { closeInfo(); return; }
     if (e.clientX < window.innerWidth / 4) prev(); else next();
   });
   window.addEventListener('resize', fit);
