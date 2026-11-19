@@ -26,6 +26,9 @@
 4. **Average over 20-year windows**, because single years are noisy
 5. **Don't trust any one model:** show the **middle value across models** and how much they disagree
 
+## Connecting boxes 2 and 3: grid locations and their surrounding cells
+First, we calculate the metric at each climate-grid location. Then we treat each result as representative of its surrounding cell. To obtain a district value, we combine those results according to how much of each cell falls inside the district.
+
 ## In plain words
 - **Bias-corrected:** model output adjusted so its historical period matches observed climate
 - **Downscaled:** coarse global grids (often 100 km or more) refined to about 25 km
