@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 800" role="img" aria-labelledby="title description">
+
+<title id="title">Average 21 annual hot-day values for one district and one climate model</title>
+<desc id="description">Illustrative annual values for 2040 through 2060, including both endpoints. The 21 values sum to 2310. Dividing by 21 gives a period average of 110 hot days per year. The bars show year-to-year fluctuations; the horizontal line marks the period mean. This average is not a prediction for any single year.</desc>
+<rect width="1440" height="800" fill="#FBFAF6"/>
+<g font-family="Inter, Arial, sans-serif" fill="#14283A">
+<text x="36" y="48" font-size="30" font-weight="700">Turn yearly results into a period average</text>
+<text x="36" y="84" font-size="22" fill="#5B6773">Keep the same district, scenario and climate model. Average its annual hot-day counts.</text>
+<rect x="32" y="116" width="880" height="526" rx="20" fill="#FFFFFF" stroke="#D9D2C3" stroke-width="2"/>
+<rect x="964" y="116" width="444" height="526" rx="20" fill="#FFFFFF" stroke="#D9D2C3" stroke-width="2"/>
+<text x="60" y="154" font-size="18" font-weight="700" fill="#A8461A" letter-spacing="1">ONE MODEL, MANY YEARS</text>
+<text x="60" y="194" font-size="27" font-weight="700">Some years are hotter than others</text>
+<text x="60" y="232" font-size="20" fill="#5B6773">Hot days / year</text>
+<text x="992" y="154" font-size="18" font-weight="700" fill="#A8461A" letter-spacing="1">ONE PERIOD VALUE</text>
+<text x="992" y="194" font-size="27" font-weight="700">Average across the years</text>
+<path d="M110 520.0H878" stroke="#E5E0D6" stroke-width="1"/>
+<text x="96" y="526.0" text-anchor="end" font-size="18" fill="#5B6773">0</text>
+<path d="M110 430.0H878" stroke="#E5E0D6" stroke-width="1"/>
+<text x="96" y="436.0" text-anchor="end" font-size="18" fill="#5B6773">50</text>
+<path d="M110 340.0H878" stroke="#E5E0D6" stroke-width="1"/>
+<text x="96" y="346.0" text-anchor="end" font-size="18" fill="#5B6773">100</text>
+<path d="M110 250.0H878" stroke="#E5E0D6" stroke-width="1"/>
+<text x="96" y="256.0" text-anchor="end" font-size="18" fill="#5B6773">150</text>
+<rect x="112" y="322.0" width="24" height="198.0" rx="3" fill="#3D76AE"><title>2040: 110 hot days</title></rect>
+<text x="124" y="550" text-anchor="middle" font-size="18" fill="#5B6773">2040</text>
+<rect x="148" y="358.0" width="24" height="162.0" rx="3" fill="#3D76AE"><title>2041: 90 hot days</title></rect>
+<rect x="184" y="286.0" width="24" height="234.0" rx="3" fill="#3D76AE"><title>2042: 130 hot days</title></rect>
+<rect x="220" y="340.0" width="24" height="180.0" rx="3" fill="#3D76AE"><title>2043: 100 hot days</title></rect>
+<rect x="256" y="304.0" width="24" height="216.0" rx="3" fill="#3D76AE"><title>2044: 120 hot days</title></rect>
+<rect x="292" y="349.0" width="24" height="171.0" rx="3" fill="#3D76AE"><title>2045: 95 hot days</title></rect>
+<text x="304" y="550" text-anchor="middle" font-size="18" fill="#5B6773">2045</text>
+<rect x="328" y="295.0" width="24" height="225.0" rx="3" fill="#3D76AE"><title>2046: 125 hot days</title></rect>
+<rect x="364" y="331.0" width="24" height="189.0" rx="3" fill="#3D76AE"><title>2047: 105 hot days</title></rect>
+<rect x="400" y="313.0" width="24" height="207.0" rx="3" fill="#3D76AE"><title>2048: 115 hot days</title></rect>
+<rect x="436" y="367.0" width="24" height="153.0" rx="3" fill="#3D76AE"><title>2049: 85 hot days</title></rect>
+<rect x="472" y="277.0" width="24" height="243.0" rx="3" fill="#3D76AE"><title>2050: 135 hot days</title></rect>
+<text x="484" y="550" text-anchor="middle" font-size="18" fill="#5B6773">2050</text>
+<rect x="508" y="322.0" width="24" height="198.0" rx="3" fill="#3D76AE"><title>2051: 110 hot days</title></rect>
+<rect x="544" y="340.0" width="24" height="180.0" rx="3" fill="#3D76AE"><title>2052: 100 hot days</title></rect>
+<rect x="580" y="304.0" width="24" height="216.0" rx="3" fill="#3D76AE"><title>2053: 120 hot days</title></rect>
+<rect x="616" y="358.0" width="24" height="162.0" rx="3" fill="#3D76AE"><title>2054: 90 hot days</title></rect>
+<rect x="652" y="286.0" width="24" height="234.0" rx="3" fill="#3D76AE"><title>2055: 130 hot days</title></rect>
+<text x="664" y="550" text-anchor="middle" font-size="18" fill="#5B6773">2055</text>
+<rect x="688" y="331.0" width="24" height="189.0" rx="3" fill="#3D76AE"><title>2056: 105 hot days</title></rect>
+<rect x="724" y="313.0" width="24" height="207.0" rx="3" fill="#3D76AE"><title>2057: 115 hot days</title></rect>
+<rect x="760" y="349.0" width="24" height="171.0" rx="3" fill="#3D76AE"><title>2058: 95 hot days</title></rect>
+<rect x="796" y="295.0" width="24" height="225.0" rx="3" fill="#3D76AE"><title>2059: 125 hot days</title></rect>
+<rect x="832" y="322.0" width="24" height="198.0" rx="3" fill="#3D76AE"><title>2060: 110 hot days</title></rect>
+<text x="844" y="550" text-anchor="middle" font-size="18" fill="#5B6773">2060</text>
+<path d="M108 322H880" stroke="#A8461A" stroke-width="4" stroke-dasharray="9 5"/>
+<path d="M921 378H953" stroke="#A8461A" stroke-width="3"/><path d="M943 370 954 378 943 386" fill="none" stroke="#A8461A" stroke-width="3"/>
+<rect x="150" y="586" width="22" height="20" rx="3" fill="#3D76AE"/><text x="184" y="603" font-size="21">Annual count</text>
+<path d="M434 596H487" stroke="#A8461A" stroke-width="4" stroke-dasharray="9 5"/><text x="499" y="603" font-size="21">Period average: 110</text>
+<g text-anchor="middle"><text x="1186" y="285" font-size="24">2,310 ÷ 21 years</text>
+<text x="1186" y="405" font-size="120" font-weight="700" fill="#A8461A">110</text>
+<text x="1186" y="451" font-size="31" font-weight="700">hot days / year</text>
+<text x="1186" y="505" font-size="24">2040–2060 average</text>
+<text x="1186" y="548" font-size="21" fill="#5B6773">Both endpoints included: 21 years.</text>
+<text x="1186" y="606" font-size="21" fill="#5B6773">Repeat for each climate model.</text></g>
+<rect x="32" y="672" width="1376" height="95" rx="18" fill="#14283A"/>
+<text x="60" y="711" font-size="20" font-weight="700" fill="#F0A35E">A PERIOD AVERAGE SMOOTHS YEAR-TO-YEAR FLUCTUATIONS</text>
+<text x="60" y="746" font-size="27" fill="#FFFFFF">110 describes average annual conditions. It does not mean every year has 110 hot days.</text>
+</g>
+</svg>

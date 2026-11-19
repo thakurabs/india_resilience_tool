@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 800" role="img" aria-labelledby="title description">
+<title id="title">Calculate a hot-day count for one grid cell</title>
+<desc id="description">Choose one grid cell and inspect its daily maximum temperature. In this illustrative seven-day sequence, temperatures are 33, 35, 37, 34, 38, 32 and 36 degrees Celsius. Four days reach or exceed 35 degrees Celsius, including the day exactly at 35. IRT applies the counting rule across a full year for each cell, year and model, before district or block averaging.</desc>
+<defs>
+  <marker id="calc-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#A8461A"/></marker>
+  <pattern id="calc-grid" width="48" height="48" patternUnits="userSpaceOnUse"><rect width="48" height="48" fill="#DCE8E1"/><path d="M48 0H0V48" fill="none" stroke="#FFFFFF" stroke-width="3"/></pattern>
+</defs>
+<rect width="1440" height="800" fill="#FBFAF6"/>
+<g font-family="Inter, Arial, sans-serif" fill="#14283A">
+  <text x="36" y="48" font-size="30" font-weight="700">Turn daily temperatures into a hot-day count</text>
+  <text x="36" y="84" font-size="22" fill="#5B6773">Example metric: days when the daily maximum temperature reaches or exceeds 35 °C.</text>
+  <g fill="#FFFFFF" stroke="#D9D2C3" stroke-width="2">
+    <rect x="32" y="116" width="360" height="526" rx="20"/>
+    <rect x="444" y="116" width="552" height="526" rx="20"/>
+    <rect x="1048" y="116" width="360" height="526" rx="20"/>
+  </g>
+  <g fill="#A8461A" font-size="18" font-weight="700" letter-spacing="1">
+    <text x="60" y="154">ONE PLACE</text><text x="472" y="154">DAILY VALUES</text><text x="1076" y="154">THE COUNT</text>
+  </g>
+  <g font-size="27" font-weight="700">
+    <text x="60" y="194">Choose one grid cell</text>
+    <text x="472" y="194">Check each day's maximum</text>
+    <text x="1076" y="194">Add the hot days</text>
+  </g>
+  <g stroke="#A8461A" stroke-width="3" marker-end="url(#calc-arrow)">
+    <path d="M401 378H433"/><path d="M1005 378H1037"/>
+  </g>
+  <text x="212" y="246" text-anchor="middle" font-size="22">Each square is a climate cell.</text>
+  <g transform="translate(68 276)">
+    <rect width="288" height="288" fill="url(#calc-grid)" stroke="#879C94" stroke-width="2"/>
+    <rect x="144" y="96" width="48" height="48" fill="#A8461A" stroke="#14283A" stroke-width="3"/>
+    <circle cx="168" cy="120" r="7" fill="#FFFFFF"/>
+    <path d="M168 149V188H257" fill="none" stroke="#14283A" stroke-width="2"/>
+    <rect x="122" y="188" width="149" height="44" rx="8" fill="#FFFFFF"/>
+    <text x="196" y="217" text-anchor="middle" font-size="22" font-weight="600">This cell only</text>
+  </g>
+  <text x="212" y="608" text-anchor="middle" font-size="21" fill="#5B6773">Keep its daily temperatures.</text>
+  <text x="720" y="246" text-anchor="middle" font-size="22">One example week: count a day if ≥ 35 °C.</text>
+  <g text-anchor="middle">
+    <g fill="#E8F0F7"><rect x="472" y="276" width="112" height="120" rx="14"/><rect x="850" y="276" width="112" height="120" rx="14"/><rect x="661" y="420" width="112" height="120" rx="14"/></g>
+    <g fill="#A8461A"><rect x="598" y="276" width="112" height="120" rx="14"/><rect x="724" y="276" width="112" height="120" rx="14"/><rect x="535" y="420" width="112" height="120" rx="14"/><rect x="787" y="420" width="112" height="120" rx="14"/></g>
+    <g font-size="18" fill="#3D76AE"><text x="528" y="304">DAY 1</text><text x="906" y="304">DAY 4</text><text x="717" y="448">DAY 6</text></g>
+    <g font-size="18" fill="#FFFFFF"><text x="654" y="304">DAY 2</text><text x="780" y="304">DAY 3</text><text x="591" y="448">DAY 5</text><text x="843" y="448">DAY 7</text></g>
+    <g font-size="31" font-weight="700" fill="#3D76AE"><text x="528" y="349">33 °C</text><text x="906" y="349">34 °C</text><text x="717" y="493">32 °C</text></g>
+    <g font-size="31" font-weight="700" fill="#FFFFFF"><text x="654" y="349">35 °C</text><text x="780" y="349">37 °C</text><text x="591" y="493">38 °C</text><text x="843" y="493">36 °C</text></g>
+    <g font-size="16" font-weight="600" fill="#FFFFFF"><text x="654" y="379">COUNT</text><text x="780" y="379">COUNT</text><text x="591" y="523">COUNT</text><text x="843" y="523">COUNT</text></g>
+  </g>
+  <rect x="532" y="575" width="24" height="24" rx="5" fill="#A8461A"/>
+  <text x="568" y="595" font-size="21">Orange days meet the threshold.</text>
+  <g text-anchor="middle">
+    <text x="1228" y="374" font-size="144" font-weight="700" fill="#A8461A">4</text>
+    <text x="1228" y="423" font-size="35" font-weight="700">hot days</text>
+    <text x="1228" y="460" font-size="25" fill="#5B6773">in these 7 days</text>
+    <g fill="#A8461A"><circle cx="1162" cy="508" r="12"/><circle cx="1206" cy="508" r="12"/><circle cx="1250" cy="508" r="12"/><circle cx="1294" cy="508" r="12"/></g>
+    <text x="1228" y="580" font-size="21" fill="#5B6773">One result for this cell</text>
+    <text x="1228" y="608" font-size="21" fill="#5B6773">over the illustrated week.</text>
+  </g>
+  <rect x="32" y="672" width="1376" height="95" rx="18" fill="#14283A"/>
+  <text x="60" y="711" font-size="20" font-weight="700" fill="#F0A35E">IN IRT, COUNT ACROSS A FULL YEAR</text>
+  <text x="60" y="746" font-size="27" fill="#FFFFFF">Save one annual count per cell. Repeat for every cell, year and climate model.</text>
+</g>
+</svg>

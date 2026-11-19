@@ -11,7 +11,8 @@ carrying ``data-info`` get a clickable (i) button with a popover (standalone onl
 the Slides artifact ignores the attribute). Elements carrying ``data-map-key`` open a
 two-image popup: ``assets/maps/<key>_hist.png`` + ``<key>_ssp585_late.png`` (metric
 maps), or ``<key>_left.png`` + ``<key>_right.png`` with ``data-map-captions="A|B"``
-and ``data-map-src`` (comparisons).
+and ``data-map-src`` (comparisons). ``data-chart-key`` opens an SVG from
+``assets/charts/``; ``data-chart-src`` can supply its source caption.
 
 Fonts (Inter, Space Grotesk, STIX Two Text; SIL Open Font License) are embedded from
 ``assets/fonts/`` so the file looks the same offline. If that folder is missing, the
@@ -214,7 +215,7 @@ VIEWER_JS = """
     var key = el.getAttribute('data-chart-key');
     if (!window.IRT_CHARTS || !IRT_CHARTS[key]) return;
     el.classList.add('chart-link'); el.setAttribute('role', 'button'); el.setAttribute('tabindex', '0');
-    el.setAttribute('aria-label', (el.getAttribute('data-chart-title') || 'Chart') + ': open evidence chart');
+    el.setAttribute('aria-label', (el.getAttribute('data-chart-title') || 'Chart') + ': open figure');
     function openChart(e) {
       if (el.closest('.fragment:not(.visible)')) return;   // still hidden: let the click advance the slide
       if (e) e.stopPropagation();
@@ -224,7 +225,7 @@ VIEWER_JS = """
       modal.querySelector('.mm-legend').style.display = 'none';
       var note = el.getAttribute('data-chart-note') || '';
       var np = modal.querySelector('.mm-note'); np.textContent = note; np.style.display = note ? '' : 'none';
-      modal.querySelector('.mm-src').textContent = CHART_SRC;
+      modal.querySelector('.mm-src').textContent = el.getAttribute('data-chart-src') || CHART_SRC;
       modal.classList.add('show');
     }
     el.addEventListener('click', openChart);

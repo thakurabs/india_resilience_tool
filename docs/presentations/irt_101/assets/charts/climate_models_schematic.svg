@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 800" role="img" aria-labelledby="title description">
+<title id="title">From a global climate model to finer daily data</title>
+<desc id="description">Three stages: a global model uses large grid cells; NASA adjusts systematic model errors using observed historical climate; NASA uses observed spatial patterns to produce smaller cells about 25 kilometres across. Example past temperatures of 30 and 32 degrees are illustrative, not IRT results. The actual correction adjusts distributions, not only averages.</desc>
+<defs>
+  <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#A8461A"/></marker>
+  <pattern id="coarse" width="72" height="72" patternUnits="userSpaceOnUse"><path d="M72 0H0V72" fill="none" stroke="#FFFFFF" stroke-width="3"/></pattern>
+  <pattern id="fine" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#FFFFFF" stroke-width="2"/></pattern>
+  <linearGradient id="climate" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#C3DAD1"/><stop offset=".5" stop-color="#F3D797"/><stop offset="1" stop-color="#DA9363"/></linearGradient>
+</defs>
+<rect width="1440" height="800" fill="#FBFAF6"/>
+<g font-family="Inter, Arial, sans-serif" fill="#14283A">
+  <text x="36" y="48" font-size="30" font-weight="700">From a broad climate picture to finer daily data</text>
+  <text x="36" y="84" font-size="22" fill="#5B6773">The same preparation is applied to each model. NASA supplies the prepared data to IRT.</text>
+  <g fill="#FFFFFF" stroke="#D9D2C3" stroke-width="2">
+    <rect x="32" y="116" width="424" height="526" rx="20"/>
+    <rect x="508" y="116" width="424" height="526" rx="20"/>
+    <rect x="984" y="116" width="424" height="526" rx="20"/>
+  </g>
+  <g fill="#A8461A" font-size="18" font-weight="700" letter-spacing="1">
+    <text x="60" y="154">START</text><text x="536" y="154">BIAS CORRECTION</text><text x="1012" y="154">DOWNSCALING</text>
+  </g>
+  <g font-size="27" font-weight="700">
+    <text x="60" y="194">A model of the climate</text>
+    <text x="536" y="194">Adjust systematic errors</text>
+    <text x="1012" y="194">Make the grid finer</text>
+  </g>
+  <g stroke="#A8461A" stroke-width="3" marker-end="url(#arrow)">
+    <path d="M465 378H497"/><path d="M941 378H973"/>
+  </g>
+  <text x="244" y="242" text-anchor="middle" font-size="22">One region, large grid cells</text>
+  <g transform="translate(100 264)">
+    <rect width="288" height="288" fill="url(#climate)" rx="4"/>
+    <path d="M0 180 38 166 63 132 101 143 137 97 168 113 200 57 232 78 253 35 288 42" fill="none" stroke="#456F67" stroke-width="4"/>
+    <rect width="288" height="288" fill="url(#coarse)" stroke="#879C94" stroke-width="2"/>
+  </g>
+  <text x="244" y="591" text-anchor="middle" font-size="22">Each cell represents a large area.</text>
+  <text x="244" y="620" text-anchor="middle" font-size="20" fill="#5B6773">The map is a schematic.</text>
+  <text x="720" y="242" text-anchor="middle" font-size="22">Check against the observed past</text>
+  <g text-anchor="middle">
+    <text x="618" y="284" font-size="19" fill="#3D76AE">OBSERVED PAST</text>
+    <text x="822" y="284" font-size="19" fill="#A8461A">MODELLED PAST</text>
+    <rect x="551" y="303" width="134" height="88" rx="14" fill="#E8F0F7"/>
+    <rect x="755" y="303" width="134" height="88" rx="14" fill="#FAE7DA"/>
+    <text x="618" y="362" font-size="43" font-weight="700" fill="#3D76AE">30 °C</text>
+    <text x="822" y="362" font-size="43" font-weight="700" fill="#A8461A">32 °C</text>
+    <text x="720" y="428" font-size="23" font-weight="600">Model runs too hot in the past</text>
+    <path d="M720 449V481" stroke="#A8461A" stroke-width="3" marker-end="url(#arrow)"/>
+    <rect x="551" y="497" width="338" height="60" rx="12" fill="#E1EDE6"/>
+    <text x="720" y="535" font-size="23" font-weight="600">Adjust toward observed climate</text>
+    <text x="720" y="592" font-size="20" fill="#5B6773">Illustrative past averages only.</text>
+    <text x="720" y="620" font-size="18" fill="#5B6773">Actual correction adjusts the distribution.</text>
+  </g>
+  <text x="1196" y="242" text-anchor="middle" font-size="22">Use observed local climate patterns</text>
+  <g transform="translate(1052 264)">
+    <rect width="288" height="288" fill="url(#climate)" rx="4"/>
+    <path d="M0 180 38 166 63 132 101 143 137 97 168 113 200 57 232 78 253 35 288 42" fill="none" stroke="#456F67" stroke-width="4"/>
+    <rect width="288" height="288" fill="url(#fine)" stroke="#879C94" stroke-width="2"/>
+    <rect x="192" y="168" width="24" height="24" fill="#A8461A" stroke="#14283A" stroke-width="2"/>
+    <path d="M204 194V219H276" fill="none" stroke="#14283A" stroke-width="2"/>
+    <rect x="173" y="220" width="106" height="37" rx="6" fill="#FFFFFF"/>
+    <text x="226" y="246" text-anchor="middle" font-size="23" font-weight="700">~25 km</text>
+  </g>
+  <text x="1196" y="591" text-anchor="middle" font-size="22">Same region, smaller grid cells.</text>
+  <text x="1196" y="620" text-anchor="middle" font-size="20" fill="#5B6773">Added detail still has uncertainty.</text>
+  <rect x="32" y="672" width="1376" height="95" rx="18" fill="#14283A"/>
+  <text x="60" y="711" font-size="20" font-weight="700" fill="#F0A35E">WHAT IRT RECEIVES</text>
+  <text x="60" y="746" font-size="27" fill="#FFFFFF">Daily temperature, rain and other variables for each ~25 km grid cell, for each model.</text>
+</g>
+</svg>

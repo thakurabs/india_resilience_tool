@@ -1,19 +1,19 @@
 <section id="pipeline" class="sand" data-transition="fade">
 <div class="head">
 <p class="eyebrow">01 · IRT 101</p>
-<h2>How a future hazard number is made</h2>
+<h2>How a future hazard number is calculated</h2>
 </div>
 <div style="flex:1; display:flex; flex-direction:column; justify-content:space-evenly">
 <div class="flow big-steps">
-<div class="step rise" style="--i:0"><p class="n">1</p><h3>Climate models</h3><p class="label">24 CMIP6 global models, bias‑corrected and downscaled to ~25 km, daily data</p></div>
+<div class="step rise" style="--i:0" data-chart-key="climate_models_schematic" data-chart-title="Climate models: from a broad picture to finer daily data" data-chart-note="NASA prepares these data before IRT uses them. A finer grid helps represent local climate patterns; it does not resolve every street or predict the weather on a particular future date." data-chart-src="Conceptual illustration, not measured data. Method: NASA NEX-GDDP-CMIP6, Bias Correction / Spatial Disaggregation (BCSD). https://www.nccs.nasa.gov/data-collections/nex-gddp-cmip6/"><p class="n">1</p><h3>Climate models</h3><p class="label">24 CMIP6 global models, bias‑corrected and downscaled to ~25 km, daily data</p></div>
 <x-shape kind="arrow-right" class="arrow"></x-shape>
-<div class="step rise" style="--i:1"><p class="n">2</p><h3>Calculate</h3><p class="label">Work out the metric for every grid cell, every year</p></div>
+<div class="step rise" style="--i:1" data-chart-key="grid_calculation_schematic" data-chart-title="Calculate: turn daily temperatures into a hot-day count" data-chart-note="Seven days are shown to make the counting easy to follow. IRT calculates the annual metric for each grid cell, year and model before averaging across a district or block. Other metrics use their own calculation rules." data-chart-src="Illustrative temperatures, not IRT results. Example rule: count days when the daily maximum temperature reaches or exceeds 35 °C."><p class="n">2</p><h3>Calculate</h3><p class="label">Work out the metric for every grid cell, every year</p></div>
 <x-shape kind="arrow-right" class="arrow"></x-shape>
-<div class="step rise" style="--i:2"><p class="n">3</p><h3>Aggregate to admin units</h3><p class="label">Area-weighted average of the cells in each district and block</p></div>
+<div class="step rise" style="--i:2" data-chart-key="admin_aggregation_schematic" data-chart-title="Aggregate: combine grid cells into a district or block value" data-chart-note="Use only the area of each cell inside the district or block. This result is an area-average hot-day count, not a claim that every part of the district experiences exactly 110 hot days. Repeat separately for each year and climate model." data-chart-src="Illustrative boundary, areas and annual counts, not IRT results. Area-weighted aggregation: IRT Technical Guidance Note §4.2. Both contributing cells have valid data in this example."><p class="n">3</p><h3>Aggregate to admin units</h3><p class="label">Area-weighted average of the cells in each district and block</p></div>
 <x-shape kind="arrow-right" class="arrow"></x-shape>
-<div class="step rise" style="--i:3"><p class="n">4</p><h3>Average in time</h3><p class="label">Take 20-year averages to remove year‑to‑year noise</p></div>
+<div class="step rise" style="--i:3" data-chart-key="time_average_schematic" data-chart-title="Average in time: turn yearly results into a period average" data-chart-note="One district, scenario and model. The 2040–2060 window includes 21 years. Averaging reduces fluctuations; individual years still vary. Other metrics may use different period summaries." data-chart-src="Illustrative annual values, not IRT results. Periods and aggregation: IRT Technical Guidance Note §§2.2 and 4.3."><p class="n">4</p><h3>Average in time</h3><p class="label">Take 20-year averages to remove year‑to‑year noise</p></div>
 <x-shape kind="arrow-right" class="arrow"></x-shape>
-<div class="step rise" style="--i:4"><p class="n">5</p><h3>Combine models</h3><p class="label">Show the middle value across models, plus the range</p></div>
+<div class="step rise" style="--i:4" data-chart-key="model_summary_schematic" data-chart-title="Combine models: compare their results and summarise them" data-chart-note="Compare the same place, metric, scenario and period. Five valid models are shown; actual counts vary. The model spread illustrates disagreement, not a confidence interval." data-chart-src="Illustrative values, not IRT results. Guidance Note §4.3: web app mean and supported median; spread shown here is explanatory."><p class="n">5</p><h3>Combine models</h3><p class="label">Show the middle value across models, plus the range</p></div>
 </div>
 <p class="statement rise" style="--i:5">Same recipe for all 60 metrics, for all of India.</p>
 </div>
