@@ -27,6 +27,7 @@ section {
 section.sand { background: var(--sand); }
 section.dark { background: var(--navy); color: var(--on-dark); }
 section.accent { background: var(--orange); color: var(--navy); }
+section.green { background: #1F6B4F; color: #F5F2EA; }
 
 h1 { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 112px; font-weight: 700; line-height: 1.02; margin: 0; letter-spacing: -2px; }
 h2 { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 64px; font-weight: 700; line-height: 1.08; margin: 0; letter-spacing: -1px; color: var(--ink); }
@@ -134,6 +135,8 @@ th { text-align: left; font-weight: 600; }
 .agenda-item .k { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 32px; font-weight: 700; color: var(--on-dark-accent); }
 .agenda-item p { font-size: 28px; color: var(--on-dark); }
 
+section.green h1, section.green .divider-num { color: #F5F2EA; }
+section.green .footer p { color: #CFE6DA; }
 .divider-num { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 240px; font-weight: 700; line-height: 1; color: var(--navy); }
 
 /* ssp explainer */
@@ -165,6 +168,12 @@ section.dark .qa-q .q { font-family: 'Space Grotesk', Arial, sans-serif; font-si
 section.dark .qa-q .who { font-size: 24px; color: var(--on-dark-accent); }
 section.dark .qa-a .a { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 28px; font-weight: 600; line-height: 1.25; color: var(--navy); }
 section.dark .qa-a .how { font-size: 24px; color: #44515E; }
+
+/* weather vs climate */
+.wc-row { display: flex; gap: 24px; }
+.wc-card { flex: 1; background: #FBFAF6; border: 2px solid #D9D2C3; border-radius: 16px; padding: 24px; display: flex; flex-direction: column; gap: 12px; }
+.wc-art { display: flex; justify-content: center; }
+.wc-art svg { width: 100%; height: auto; }
 
 /* maths */
 .math-box { display: flex; justify-content: center; }
