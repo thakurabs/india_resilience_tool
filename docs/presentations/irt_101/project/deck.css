@@ -55,6 +55,8 @@ section.dark .hl { color: var(--on-dark-accent); }
 section.dark .footer p { color: #8FA0B0; }
 section.accent .footer p { color: var(--navy); }
 .pnum::after { content: counter(page); }
+section.dark .footer .wip { color: var(--on-dark); }
+section.dark .footer .wip a { color: var(--on-dark-accent); font-weight: 600; text-decoration: underline; }
 
 /* cards */
 .row { display: flex; gap: 32px; }
@@ -104,6 +106,12 @@ section.dark .card .label { color: var(--on-dark-body); }
 /* tables */
 table { font-size: 26px; color: var(--ink); width: 100%; }
 th { text-align: left; font-weight: 600; }
+.metric-table { font-size: 27px; color: var(--ink); line-height: 1.35; }
+.metric-table td, .metric-table th { padding: 24px 24px; }
+.metric-table .mt-head { background: var(--navy); }
+.metric-table .mt-head th { color: var(--on-dark); }
+.metric-table .mt-odd { background: #FBFAF6; }
+.metric-table .mt-even { background: #EDE8DD; }
 
 /* bar chart */
 .chart { display: flex; flex-direction: column; gap: 28px; }
@@ -142,6 +150,21 @@ th { text-align: left; font-weight: 600; }
 .ssp-text { font-size: 28px; line-height: 1.4; color: var(--body); }
 .scen { padding: 24px 28px; gap: 8px; }
 .scen-head { display: flex; align-items: center; gap: 20px; }
+
+/* forecast vs projection Q&A */
+.title-no { display: flex; align-items: baseline; gap: 32px; }
+.title-no h2 { font-size: 56px; }
+.title-no .big-no { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 100px; font-weight: 700; line-height: 1; color: var(--on-dark-accent); }
+.qa-grid { display: flex; flex-direction: column; gap: 16px; }
+.qa-head { display: flex; gap: 0; }
+.qa-head p { font-size: 24px; font-weight: 600; letter-spacing: 3px; text-transform: uppercase; }
+.qa-row { display: flex; align-items: stretch; gap: 0; }
+.qa-q { flex: 1; background: #1E3850; border-radius: 14px 0 0 14px; padding: 14px 28px; display: flex; flex-direction: column; gap: 6px; }
+.qa-a { flex: 1; background: #F5F2EA; border-radius: 0 14px 14px 0; padding: 14px 28px; display: flex; flex-direction: column; gap: 6px; }
+section.dark .qa-q .q { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 28px; font-weight: 600; line-height: 1.25; color: var(--on-dark); }
+section.dark .qa-q .who { font-size: 24px; color: var(--on-dark-accent); }
+section.dark .qa-a .a { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 28px; font-weight: 600; line-height: 1.25; color: var(--navy); }
+section.dark .qa-a .how { font-size: 24px; color: #44515E; }
 
 /* maths */
 .math-box { display: flex; justify-content: center; }
