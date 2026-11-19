@@ -15,6 +15,10 @@
     "space-grotesk": {
       "family": "Space Grotesk",
       "href": "https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300..700&display=swap"
+    },
+    "stix-two-text": {
+      "family": "STIX Two Text",
+      "href": "https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400;1,400&display=swap"
     }
   },
   "format": {

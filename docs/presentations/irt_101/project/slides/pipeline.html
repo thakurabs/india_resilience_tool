@@ -3,19 +3,20 @@
 <p class="eyebrow">01 · IRT 101</p>
 <h2>How a future hazard number is made</h2>
 </div>
-<div class="flow">
-<div class="step rise" style="--i:0"><p class="n">1</p><h3>Climate models</h3><p class="label">About two dozen global models, corrected and sharpened to ~25 km, daily data</p></div>
+<div style="flex:1; display:flex; flex-direction:column; justify-content:space-evenly">
+<div class="flow big-steps">
+<div class="step rise" style="--i:0"><p class="n">1</p><h3>Climate models</h3><p class="label">24 CMIP6 global models, bias‑corrected and downscaled to ~25 km, daily data</p></div>
 <x-shape kind="arrow-right" class="arrow"></x-shape>
 <div class="step rise" style="--i:1"><p class="n">2</p><h3>Calculate</h3><p class="label">Work out the metric for every grid cell, every year</p></div>
 <x-shape kind="arrow-right" class="arrow"></x-shape>
-<div class="step rise" style="--i:2"><p class="n">3</p><h3>Map to places</h3><p class="label">Average the cells inside each district and block</p></div>
+<div class="step rise" style="--i:2"><p class="n">3</p><h3>Aggregate to admin units</h3><p class="label">Area-weighted average of the cells in each district and block</p></div>
 <x-shape kind="arrow-right" class="arrow"></x-shape>
-<div class="step rise" style="--i:3"><p class="n">4</p><h3>Average in time</h3><p class="label">Take 20-year averages to remove year-to-year noise</p></div>
+<div class="step rise" style="--i:3"><p class="n">4</p><h3>Average in time</h3><p class="label">Take 20-year averages to remove year‑to‑year noise</p></div>
 <x-shape kind="arrow-right" class="arrow"></x-shape>
 <div class="step rise" style="--i:4"><p class="n">5</p><h3>Combine models</h3><p class="label">Show the middle value across models, plus the range</p></div>
 </div>
-<div class="spacer"></div>
 <p class="statement rise" style="--i:5">Same recipe for all 60 metrics, for all of India.</p>
+</div>
 <div class="footer"><p>Climate model data: NASA NEX-GDDP-CMIP6</p><p class="pnum"></p></div>
-<aside>Walk through the five steps. 1: We start from NASA’s NEX-GDDP-CMIP6 dataset, global climate models that have been bias-corrected and downscaled to about 25 km, with daily values. Most metrics use 23–24 models; the humid-heat (WBGT) metrics use 18. 2: For every grid cell and every year we calculate the metric, for example how many days were above 35 °C. 3: We average those cells to each district and block. 4: We average over 20-year windows, because single years are noisy. 5: We don’t trust any one model, so we show the middle value across models and how much they disagree. This is the heavy part of the work: tens of gigabytes of daily data per variable, processed for the whole country.</aside>
+<aside>Walk through the five steps. 1: We start from NASA’s NEX-GDDP-CMIP6 dataset, global climate models that have been bias-corrected and downscaled to about 25 km, with daily values. In plain words: bias-corrected means the model output is adjusted so that its historical period matches observed climate; downscaled means coarse global model grids (often 100 km or more) are refined to about 25 km. IRT uses all 24 models in the product; aridity uses up to 23 (one model lacks the temperature inputs) and the humid-heat (WBGT) metrics use 18 (technical guidance note §2.1, §5). 2: For every grid cell and every year we calculate the metric, for example how many days were above 35 °C. 3: We aggregate those cells to admin units: an area-weighted average for each district and block, weighted by how much of each cell falls inside the unit (technical guidance note §4.2). 4: We average over 20-year windows, because single years are noisy. 5: We don’t trust any one model, so we show the middle value across models and how much they disagree. This is the heavy part of the work: tens of gigabytes of daily data per variable, processed for the whole country.</aside>
 </section>
