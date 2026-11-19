@@ -63,6 +63,9 @@ x-shape[kind="arrow-right"] { clip-path: polygon(0 30%, 60% 30%, 60% 0, 100% 50%
 #map-modal figure { flex: 1; margin: 0; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 #map-modal figcaption { font: 600 clamp(14px, 1.1vw, 20px) Inter, Arial, sans-serif; color: #A8461A; }
 #map-modal img { width: 100%; max-height: 72vh; object-fit: contain; border-radius: 8px; border: 1px solid #D9D2C3; background: #fff; }
+#map-modal .mm-legend { display: flex; flex-wrap: wrap; gap: 8px 22px; font-size: clamp(13px, 1vw, 18px); color: #14283A; }
+#map-modal .mm-leg-item { display: inline-flex; align-items: center; gap: 8px; }
+#map-modal .mm-sw { width: 28px; height: 16px; border-radius: 3px; border: 1px solid rgba(0,0,0,0.15); }
 #map-modal .mm-note { font-size: clamp(13px, 1vw, 18px); color: #44515E; }
 #map-modal .mm-src { font-size: clamp(12px, 0.9vw, 16px); color: #6B7682; }
 #counter { position: fixed; right: 12px; top: 8px; color: #8FA0B0; font: 14px Inter, Arial, sans-serif; opacity: 0.6; }
@@ -83,7 +86,7 @@ VIEWER_JS = """
   modal.innerHTML = '<div class="mm-box"><div class="mm-head"><h3></h3><button class="mm-close" type="button" aria-label="Close">\u00d7</button></div>' +
     '<div class="mm-maps"><figure><figcaption>1990\u20132010 \u00b7 Historical baseline</figcaption><img class="mm-hist" alt=""></figure>' +
     '<figure><figcaption>2060\u20132080 \u00b7 SSP5-8.5 (Pessimistic)</figcaption><img class="mm-fut" alt=""></figure></div>' +
-    '<p class="mm-note"></p><p class="mm-src">Screenshots from the IRT web app, national view, mean across models, same colour scale in both maps.</p></div>';
+    '<div class="mm-legend"></div><p class="mm-note"></p><p class="mm-src">Screenshots from the IRT web app, national view, mean across models, same colour scale in both maps.</p></div>';
   document.body.appendChild(modal);
   function closeMap() { modal.classList.remove('show'); }
   modal.addEventListener('click', function (e) { e.stopPropagation(); if (e.target === modal || e.target.closest('.mm-close')) closeMap(); });
@@ -98,6 +101,12 @@ VIEWER_JS = """
       var h = modal.querySelector('.mm-hist'), f = modal.querySelector('.mm-fut');
       h.src = IRT_MAPS[key].hist; h.alt = t + ', 1990-2010 historical baseline';
       f.src = IRT_MAPS[key].fut; f.alt = t + ', 2060-2080 under SSP5-8.5';
+      var lg = modal.querySelector('.mm-legend'); lg.innerHTML = '';
+      var legSpec = (el.getAttribute('data-map-legend') || '').split(';').filter(Boolean);
+      legSpec.forEach(function (it) { var pr = it.split('|'); var item = document.createElement('span'); item.className = 'mm-leg-item';
+        var sw = document.createElement('span'); sw.className = 'mm-sw'; sw.style.background = pr[0]; item.appendChild(sw);
+        item.appendChild(document.createTextNode(pr[1])); lg.appendChild(item); });
+      lg.style.display = legSpec.length ? '' : 'none';
       var note = el.getAttribute('data-map-note') || '';
       var np = modal.querySelector('.mm-note'); np.textContent = note; np.style.display = note ? '' : 'none';
       modal.classList.add('show');
