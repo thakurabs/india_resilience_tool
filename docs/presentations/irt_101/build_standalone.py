@@ -74,6 +74,11 @@ x-shape[kind="arrow-right"] { clip-path: polygon(0 30%, 60% 30%, 60% 0, 100% 50%
 .info-pop .info-note a { color: #F0A35E; text-decoration: underline; }
 .map-link { cursor: pointer; text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 6px; }
 .map-link::after { content: " ↗"; font-size: 0.8em; color: #A8461A; }
+[data-goto] { cursor: pointer; }
+[data-goto]:hover, [data-goto]:focus-visible { background: #2E6A99 !important; color: #F5F2EA !important; outline: none; }
+#goto-back { position: absolute; top: 40px; right: 64px; z-index: 25; display: none; border: 0; border-radius: 999px; padding: 10px 22px;
+  background: #2E6A99; color: #F5F2EA; font: 600 24px Inter, Arial, sans-serif; cursor: pointer; box-shadow: 0 4px 14px rgba(20, 40, 58, 0.25); }
+#goto-back.show { display: block; }
 .compare-btn { align-self: flex-start; font-size: 24px; font-weight: 600; color: #A8461A; text-decoration: none; padding: 8px 20px; border: 2px solid #A8461A; border-radius: 999px; }
 .compare-btn:hover, .compare-btn:focus-visible { background: #A8461A; color: #F5F2EA; }
 .compare-btn:hover::after, .compare-btn:focus-visible::after { color: #F5F2EA; }
@@ -197,6 +202,26 @@ VIEWER_JS = """
   progress.addEventListener('pointerup', endDrag);
   progress.addEventListener('pointercancel', endDrag);
   progress.addEventListener('click', function (e) { e.stopPropagation(); });
+  // Jump links (data-goto="N"): go to slide N, then offer a one-click way back.
+  var returnTo = null, gotoNav = false;
+  var backBtn = document.createElement('button'); backBtn.id = 'goto-back'; backBtn.type = 'button';
+  stage.appendChild(backBtn);
+  function gotoSlide(n) { gotoNav = true; show(n, true); gotoNav = false; }   // jumps show the whole slide, reveals included
+  backBtn.addEventListener('click', function (e) {
+    e.stopPropagation();
+    if (returnTo === null) return;
+    var r = returnTo; returnTo = null; gotoSlide(r);
+  });
+  document.querySelectorAll('[data-goto]').forEach(function (el) {
+    el.setAttribute('role', 'button'); el.setAttribute('tabindex', '0');
+    el.setAttribute('aria-label', 'Go to slide ' + el.getAttribute('data-goto'));
+    function go(e) {
+      if (e) { e.stopPropagation(); e.preventDefault(); }
+      returnTo = idx; gotoSlide(Number(el.getAttribute('data-goto')) - 1);
+    }
+    el.addEventListener('click', go);
+    el.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') go(e); });
+  });
   function closeInfo() {
     document.querySelectorAll('.info-pop.show').forEach(function (p) { p.classList.remove('show'); });
     document.querySelectorAll('.info-btn[aria-expanded="true"]').forEach(function (b) { b.setAttribute('aria-expanded', 'false'); });
@@ -241,12 +266,15 @@ VIEWER_JS = """
       var t = el.getAttribute('data-map-title') || el.textContent;
       modal.querySelector('h3').textContent = t;
       var h = modal.querySelector('.mm-hist'), f = modal.querySelector('.mm-fut');
+      var single = !IRT_MAPS[key].fut;
       var caps = (el.getAttribute('data-map-captions') || '').split('|');
-      if (caps.length !== 2) caps = MAP_CAPS;
+      if (single) caps = [caps[0] || '', ''];
+      else if (caps.length !== 2) caps = MAP_CAPS;
       var fc = modal.querySelectorAll('.mm-maps figcaption');
       fc[0].textContent = caps[0]; fc[1].textContent = caps[1];
       h.src = IRT_MAPS[key].hist; h.alt = t + ', ' + caps[0];
-      f.src = IRT_MAPS[key].fut; f.alt = t + ', ' + caps[1];
+      if (single) { f.removeAttribute('src'); f.alt = ''; } else { f.src = IRT_MAPS[key].fut; f.alt = t + ', ' + caps[1]; }
+      f.closest('figure').style.display = single ? 'none' : '';
       var lg = modal.querySelector('.mm-legend'); lg.innerHTML = '';
       var legSpec = (el.getAttribute('data-map-legend') || '').split(';').filter(Boolean);
       legSpec.forEach(function (it) { var pr = it.split('|'); var item = document.createElement('span'); item.className = 'mm-leg-item';
@@ -320,6 +348,9 @@ VIEWER_JS = """
     closeInfo();
     if (typeof closeMap === 'function') closeMap();
     idx = Math.max(0, Math.min(slides.length - 1, i));
+    if (!gotoNav) returnTo = null;
+    if (returnTo !== null && returnTo !== idx) { backBtn.textContent = '\u21a9 Back to slide ' + (returnTo + 1); backBtn.classList.add('show'); }
+    else backBtn.classList.remove('show');
     slides.forEach(function (s, j) { s.classList.toggle('active', j === idx); });
     var s = slides[idx];
     s.querySelectorAll('.fragment').forEach(function (el) {
@@ -357,7 +388,7 @@ VIEWER_JS = """
   document.addEventListener('keydown', function (e) {
     var mm = document.getElementById('map-modal');
     if (mm && mm.classList.contains('show')) { if (e.key === 'Escape') mm.classList.remove('show'); return; }
-    if (e.target && e.target.closest && e.target.closest('[data-map-key],[data-chart-key]') && (e.key === 'Enter' || e.key === ' ')) return;
+    if (e.target && e.target.closest && e.target.closest('[data-map-key],[data-chart-key],[data-goto],#goto-back') && (e.key === 'Enter' || e.key === ' ')) return;
     if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].indexOf(e.key) >= 0) { e.preventDefault(); next(); }
     else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].indexOf(e.key) >= 0) { e.preventDefault(); prev(); }
     else if (e.key === 'Escape') closeInfo();
@@ -447,6 +478,11 @@ def build() -> Path:
                     "hist": "data:image/png;base64," + base64.b64encode(png.read_bytes()).decode("ascii"),
                     "fut": "data:image/png;base64," + base64.b64encode(right.read_bytes()).decode("ascii"),
                 }
+        # Single screenshots (e.g. filters_single.png): one image, caption from data-map-captions.
+        for png in sorted(maps_dir.glob("*_single.png")):
+            key = png.name[: -len("_single.png")]
+            if key not in maps:
+                maps[key] = {"hist": "data:image/png;base64," + base64.b64encode(png.read_bytes()).decode("ascii"), "fut": ""}
     maps_json = json.dumps(maps)
     charts = {}
     charts_dir = HERE / "assets" / "charts"

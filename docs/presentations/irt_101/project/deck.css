@@ -229,3 +229,13 @@ section.accent .agenda-item .k, section.accent .agenda-item p { color: var(--nav
 .res-cards .card { justify-content: flex-start; padding: 56px 40px 40px; gap: 24px; }
 .res-cards .card h3 { font-size: 40px; }
 .res-cards .card .label { font-size: 30px; line-height: 1.45; }
+
+/* slide 8: filter chain (CHG-0950) */
+.filter-chain { display: flex; align-items: stretch; gap: 8px; margin: 8px 0; }
+.fcard { flex: 1; background: #FBFAF6; border: 2px solid #D9D2C3; border-radius: 16px; padding: 20px 18px; display: flex; flex-direction: column; gap: 10px; }
+.fcard .fnum { width: 40px; height: 40px; border-radius: 50%; background: var(--navy); color: var(--on-dark); font: 700 22px 'Space Grotesk', Arial, sans-serif; display: flex; align-items: center; justify-content: center; }
+.fcard h3 { font-size: 28px; }
+.fcard .fopts { font-size: 22px; line-height: 1.4; color: var(--body); }
+.fcard .fopts b { color: var(--orange-text); }
+.fcard .fback { margin-top: auto; align-self: flex-start; font-size: 20px; font-weight: 600; color: var(--blue); background: #DCEAF4; border-radius: 999px; padding: 2px 12px; }
+.farrow { align-self: center; font: 700 32px 'Space Grotesk', Arial, sans-serif; color: var(--orange-text); }

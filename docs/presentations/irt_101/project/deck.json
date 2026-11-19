@@ -36,6 +36,7 @@
     "pipeline",
     "ssp",
     "periods",
+    "filters",
     "weather-climate",
     "forecast",
     "key-metrics",
