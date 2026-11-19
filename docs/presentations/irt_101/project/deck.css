@@ -107,7 +107,7 @@ section.dark .card .label { color: var(--on-dark-body); }
 table { font-size: 26px; color: var(--ink); width: 100%; }
 th { text-align: left; font-weight: 600; }
 .metric-table { font-size: 27px; color: var(--ink); line-height: 1.35; }
-.metric-table td, .metric-table th { padding: 24px 24px; }
+.metric-table td, .metric-table th { padding: 19px 24px; }
 .metric-table .mt-head { background: var(--navy); }
 .metric-table .mt-head th { color: var(--on-dark); }
 .metric-table .mt-odd { background: #FBFAF6; }

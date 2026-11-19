@@ -1,5 +1,6 @@
 // Capture national map screenshots (1990-2010 vs SSP5-8.5 2060-2080) for the IRT 101 deck slide 9 popups.
-// Usage: node qa/harness/irt101-deck-maps.mjs docs/presentations/irt_101/assets/maps 0,1,2,3,4
+// Usage: node qa/harness/irt101-deck-maps.mjs docs/presentations/irt_101/assets/maps 0,1,2,3,4,5
+// Indexes: 0 txge35, 1 twb_max, 2 r20mm, 3 r95ptot, 4 spi6, 5 aridity
 import { withSession, APP_URL } from './lib/session.mjs';
 const OUT = process.argv[2];
 const which = (process.argv[3] || '0').split(',').map(Number);
@@ -7,6 +8,7 @@ const PAIRS = [
   { key: 'txge35', domain: 'Heat Risk', metric: 'Extreme Heat Days (TX ≥ 35°C) (days)' },
   { key: 'twb_max', domain: 'Heat Stress', metric: 'Wet-Bulb Temperature (Annual Max) (°C)' },
   { key: 'r20mm', domain: 'Extreme Rainfall | Flash Flood Risk', metric: 'Very Heavy Precipitation Days (R20mm) (days)' },
+  { key: 'r95ptot', domain: 'Extreme Rainfall | Flash Flood Risk', metric: 'Very Wet Day Contribution (R95pTOT) (%)' },
   { key: 'spi6', domain: 'Drought Risk', metric: 'SPI6: Count of drought events with SPI < -1 (events)' },
   // UNEP aridity classes (arid <0.2, semi-arid <0.5, dry sub-humid <0.65, humid), plus a 1.0 split.
   // Min/max are 0.07/6.18 because the app only accepts values inside the data range, and values
