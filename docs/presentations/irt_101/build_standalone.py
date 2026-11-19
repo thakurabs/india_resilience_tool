@@ -4,7 +4,7 @@ Reads ``project/deck.json`` (slide order, fonts), ``project/deck.css`` and
 ``project/slides/<id>.html`` and writes ``irt_101.html`` next to this script.
 The output opens in any browser with no server: arrow keys / space / click to
 advance (fragments first, then slides), ``N`` toggles speaker notes, ``F``
-toggles fullscreen, and ``#slide-N`` in the URL jumps to a slide. A progress
+toggles fullscreen (the notes panel opens at two-thirds of the screen; drag its top edge to resize), and ``#slide-N`` in the URL jumps to a slide. A progress
 slider along the bottom edge moves from left (first slide) to right (last slide);
 drag it, or click the bar, to jump to a slide. Elements
 carrying ``data-info`` get a clickable (i) button with a popover (standalone only;
@@ -38,9 +38,20 @@ section aside { display: none; }
 .pnum::after { content: none; }
 x-shape { display: block; }
 x-shape[kind="arrow-right"] { clip-path: polygon(0 30%, 60% 30%, 60% 0, 100% 50%, 60% 100%, 60% 70%, 0 70%); }
-#notes { position: fixed; left: 0; right: 0; bottom: 0; max-height: 35vh; overflow: auto; display: none;
-  background: rgba(11, 23, 34, 0.94); color: #E9E4D8; font: 18px/1.5 Inter, Arial, sans-serif; padding: 16px 24px; box-sizing: border-box; }
-#notes.show { display: block; }
+#notes { position: fixed; left: 0; right: 0; bottom: 0; height: 66vh; display: none; flex-direction: column; z-index: 40;
+  background: rgba(11, 23, 34, 0.97); color: #E9E4D8; font: 20px/1.55 Inter, Arial, sans-serif; box-sizing: border-box;
+  border-top: 1px solid rgba(240, 163, 94, 0.5); }
+#notes.show { display: flex; }
+#notes-grip { flex: none; height: 22px; cursor: ns-resize; touch-action: none; display: flex; align-items: center; justify-content: center; }
+#notes-grip::before { content: ''; width: 72px; height: 6px; border-radius: 3px; background: rgba(233, 228, 216, 0.45); }
+#notes-grip:hover::before, #notes.resizing #notes-grip::before { background: #F0A35E; }
+#notes-body { flex: 1; overflow: auto; padding: 4px 32px 24px; }
+#notes h4 { margin: 0.7em 0 0.2em; font: 700 19px 'Space Grotesk', Arial, sans-serif; color: #F0A35E; }
+#notes h4:first-child { margin-top: 0; }
+#notes p { margin: 0.3em 0; }
+#notes ul, #notes ol { margin: 0.2em 0 0.5em; padding-left: 1.4em; }
+#notes li { margin: 0.15em 0; }
+#notes b { color: #FFFFFF; }
 [data-info] { position: relative; }
 .info-btn { position: absolute; top: 10px; right: 10px; width: 36px; height: 36px; border-radius: 50%;
   border: 2px solid currentColor; background: transparent; color: inherit; opacity: 0.75; cursor: pointer;
@@ -103,6 +114,49 @@ VIEWER_JS = """
   var notes = document.getElementById('notes');
   var counter = document.getElementById('counter');
   var idx = 0;
+  // Notes panel: drag the grip on its top edge to resize (15-95% of the window); the size is remembered.
+  var notesGrip = document.createElement('div'); notesGrip.id = 'notes-grip'; notesGrip.title = 'Drag to resize';
+  var notesBody = document.createElement('div'); notesBody.id = 'notes-body';
+  notes.appendChild(notesGrip); notes.appendChild(notesBody);
+  function setNotesFrac(f) {
+    f = Math.min(Math.max(f, 0.15), 0.95);
+    notes.style.height = (f * 100) + 'vh';
+    try { localStorage.setItem('irt101-notes-frac', String(f)); } catch (err) {}
+  }
+  try { var savedFrac = parseFloat(localStorage.getItem('irt101-notes-frac')); if (savedFrac) setNotesFrac(savedFrac); } catch (err) {}
+  var notesDrag = false;
+  notesGrip.addEventListener('pointerdown', function (e) {
+    e.preventDefault(); e.stopPropagation(); notesDrag = true; notes.classList.add('resizing');
+    try { notesGrip.setPointerCapture(e.pointerId); } catch (err) {}
+  });
+  notesGrip.addEventListener('pointermove', function (e) {
+    if (notesDrag) setNotesFrac((window.innerHeight - e.clientY) / window.innerHeight);
+  });
+  function endNotesDrag(e) {
+    if (!notesDrag) return; notesDrag = false; notes.classList.remove('resizing');
+    try { notesGrip.releasePointerCapture(e.pointerId); } catch (err) {}
+  }
+  notesGrip.addEventListener('pointerup', endNotesDrag);
+  notesGrip.addEventListener('pointercancel', endNotesDrag);
+  // Speaker notes: a small Markdown subset (## headings, - bullets, 1. lists, **bold**, *italic*).
+  // Old single-paragraph notes still render as one paragraph.
+  function renderNotes(src) {
+    function esc(t) { return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+    function inline(t) { return esc(t).replace(/\\*\\*(.+?)\\*\\*/g, '<b>$1</b>').replace(/\\*(.+?)\\*/g, '<i>$1</i>'); }
+    var out = [], para = [], list = null;
+    function flush() { if (para.length) { out.push('<p>' + inline(para.join(' ')) + '</p>'); para = []; } }
+    function close() { if (list) { out.push('</' + list + '>'); list = null; } }
+    src.split('\\n').forEach(function (line) {
+      var t = line.trim(), m;
+      if (!t) { flush(); close(); return; }
+      if ((m = /^#{1,3}\\s+(.*)$/.exec(t))) { flush(); close(); out.push('<h4>' + inline(m[1]) + '</h4>'); return; }
+      if ((m = /^[-*]\\s+(.*)$/.exec(t))) { flush(); if (list !== 'ul') { close(); out.push('<ul>'); list = 'ul'; } out.push('<li>' + inline(m[1]) + '</li>'); return; }
+      if ((m = /^\\d+\\.\\s+(.*)$/.exec(t))) { flush(); if (list !== 'ol') { close(); out.push('<ol>'); list = 'ol'; } out.push('<li>' + inline(m[1]) + '</li>'); return; }
+      close(); para.push(t);
+    });
+    flush(); close();
+    return out.join('');
+  }
   var progress = document.createElement('div'); progress.id = 'progress'; progress.setAttribute('aria-hidden', 'true');
   progress.innerHTML = '<div class="pg-fill"></div><div class="pg-knob"></div><div class="pg-label"></div>';
   stage.appendChild(progress);
@@ -268,7 +322,8 @@ VIEWER_JS = """
       el.classList.remove('current-fragment');
     });
     var a = s.querySelector('aside');
-    notes.textContent = a ? a.textContent : '';
+    notesBody.innerHTML = a ? renderNotes(a.textContent) : '';
+    notesBody.scrollTop = 0;
     counter.textContent = (idx + 1) + ' / ' + slides.length;
     updateProgress();
     if (location.hash !== '#slide-' + (idx + 1)) history.replaceState(null, '', '#slide-' + (idx + 1));

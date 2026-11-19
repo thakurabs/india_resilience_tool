@@ -203,6 +203,8 @@ section.accent .agenda-item .k, section.accent .agenda-item p { color: var(--nav
 /* challenges cards: tags line up at the bottom (CHG-0934) */
 .challenge-cards .card .num { font-size: 84px; }
 .challenge-cards .card .tag { margin-top: auto; }
+.challenge-cards .card .label { margin-top: 8px; font-size: 28px; line-height: 1.5; }
+.challenge-cards .card h3 { min-height: 2.4em; }
 
 /* wins cards: fill the card height (CHG-0936) */
 .win-cards .card { gap: 28px; padding: 48px 40px; }
@@ -215,3 +217,9 @@ section.accent .agenda-item .k, section.accent .agenda-item p { color: var(--nav
 .takeaway p.takeaway-ref { font-size: 22px; font-weight: 400; line-height: 1.3; color: var(--on-dark-body); margin-top: 4px; }
 .takeaway:has(.takeaway-ref) { padding: 14px 32px; }
 #case-threats .chart { gap: 20px; }
+
+/* challenges: district + block count pair; first row same height in every card (CHG-0944) */
+.num-pair { display: flex; gap: 40px; }
+.num-pair .num-unit { font-size: 24px; font-weight: 600; color: var(--orange-text); margin-top: 4px; }
+.challenge-cards .card > :first-child { min-height: 123px; }
+.challenge-cards .card { padding: 28px 32px 32px; }

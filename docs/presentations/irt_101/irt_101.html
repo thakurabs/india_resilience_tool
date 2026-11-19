@@ -214,6 +214,8 @@ section.accent .agenda-item .k, section.accent .agenda-item p { color: var(--nav
 /* challenges cards: tags line up at the bottom (CHG-0934) */
 .challenge-cards .card .num { font-size: 84px; }
 .challenge-cards .card .tag { margin-top: auto; }
+.challenge-cards .card .label { margin-top: 8px; font-size: 28px; line-height: 1.5; }
+.challenge-cards .card h3 { min-height: 2.4em; }
 
 /* wins cards: fill the card height (CHG-0936) */
 .win-cards .card { gap: 28px; padding: 48px 40px; }
@@ -227,6 +229,12 @@ section.accent .agenda-item .k, section.accent .agenda-item p { color: var(--nav
 .takeaway:has(.takeaway-ref) { padding: 14px 32px; }
 #case-threats .chart { gap: 20px; }
 
+/* challenges: district + block count pair; first row same height in every card (CHG-0944) */
+.num-pair { display: flex; gap: 40px; }
+.num-pair .num-unit { font-size: 24px; font-weight: 600; color: var(--orange-text); margin-top: 4px; }
+.challenge-cards .card > :first-child { min-height: 123px; }
+.challenge-cards .card { padding: 28px 32px 32px; }
+
 
 html, body { margin: 0; height: 100%; background: #0B1722; overflow: hidden; }
 #stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
@@ -236,9 +244,20 @@ section aside { display: none; }
 .pnum::after { content: none; }
 x-shape { display: block; }
 x-shape[kind="arrow-right"] { clip-path: polygon(0 30%, 60% 30%, 60% 0, 100% 50%, 60% 100%, 60% 70%, 0 70%); }
-#notes { position: fixed; left: 0; right: 0; bottom: 0; max-height: 35vh; overflow: auto; display: none;
-  background: rgba(11, 23, 34, 0.94); color: #E9E4D8; font: 18px/1.5 Inter, Arial, sans-serif; padding: 16px 24px; box-sizing: border-box; }
-#notes.show { display: block; }
+#notes { position: fixed; left: 0; right: 0; bottom: 0; height: 66vh; display: none; flex-direction: column; z-index: 40;
+  background: rgba(11, 23, 34, 0.97); color: #E9E4D8; font: 20px/1.55 Inter, Arial, sans-serif; box-sizing: border-box;
+  border-top: 1px solid rgba(240, 163, 94, 0.5); }
+#notes.show { display: flex; }
+#notes-grip { flex: none; height: 22px; cursor: ns-resize; touch-action: none; display: flex; align-items: center; justify-content: center; }
+#notes-grip::before { content: ''; width: 72px; height: 6px; border-radius: 3px; background: rgba(233, 228, 216, 0.45); }
+#notes-grip:hover::before, #notes.resizing #notes-grip::before { background: #F0A35E; }
+#notes-body { flex: 1; overflow: auto; padding: 4px 32px 24px; }
+#notes h4 { margin: 0.7em 0 0.2em; font: 700 19px 'Space Grotesk', Arial, sans-serif; color: #F0A35E; }
+#notes h4:first-child { margin-top: 0; }
+#notes p { margin: 0.3em 0; }
+#notes ul, #notes ol { margin: 0.2em 0 0.5em; padding-left: 1.4em; }
+#notes li { margin: 0.15em 0; }
+#notes b { color: #FFFFFF; }
 [data-info] { position: relative; }
 .info-btn { position: absolute; top: 10px; right: 10px; width: 36px; height: 36px; border-radius: 50%;
   border: 2px solid currentColor; background: transparent; color: inherit; opacity: 0.75; cursor: pointer;
@@ -311,7 +330,13 @@ x-shape[kind="arrow-right"] { clip-path: polygon(0 30%, 60% 30%, 60% 0, 100% 50%
 <div class="agenda-item agenda-muted"><p class="k">04</p><p>Questions</p></div>
 </div>
 <div class="footer"><p>India Resilience Tool</p><p class="pnum"></p></div>
-<aside>This is our first slot in the weekly update round. So far one person has built IRT, and most of the team only knows the name. Today is mostly an IRT 101: what it is, how it works, and one example of what it can tell us. Then wins, challenges and questions. Please interrupt at any point; this is meant to be interactive.</aside>
+<aside>
+## Opening
+- Our **first slot** in the weekly update round
+- So far **one person** has built IRT; most of the team only knows the name
+- Today: mostly an **IRT 101** (what it is, how it works, one example of what it can tell us), then **wins, challenges and questions**
+- **Please interrupt at any point**; this is meant to be interactive
+</aside>
 </section>
 <section id="resilience" data-transition="magic">
 <div class="head">
@@ -327,7 +352,12 @@ x-shape[kind="arrow-right"] { clip-path: polygon(0 30%, 60% 30%, 60% 0, 100% 50%
 <div class="spacer"></div>
 <p class="lede rise" style="--i:2">To measure resilience, we first have to measure <b>risk</b>.</p>
 <div class="footer"><p>India Resilience Tool · IRT 101</p><p class="pnum"></p></div>
-<aside>Start with the word in the name. Resilience is about how well a place absorbs a shock, copes and recovers. You can’t say how resilient a district is until you know what it is up against, and how badly it could be hurt. That is risk. So the next slide breaks risk into parts.</aside>
+<aside>
+## Start with the word in the name
+- **Resilience:** how well a place absorbs a shock, copes and recovers
+- You can't say how resilient a district is until you know **what it is up against** and **how badly it could be hurt**. That is **risk**
+- Next slide: breaking risk into its parts
+</aside>
 </section>
 <section id="risk-blocks" data-transition="fade">
 <div class="head">
@@ -353,7 +383,17 @@ x-shape[kind="arrow-right"] { clip-path: polygon(0 30%, 60% 30%, 60% 0, 100% 50%
 <p class="lede">A heatwave over an empty desert is a hazard, not a risk. Today IRT measures the hazard, the first block.</p>
 </div>
 <div class="footer"><p>Framework: IPCC Sixth Assessment Report (AR6)</p><p class="pnum"></p></div>
-<aside>Walk through the blocks left to right: hazard, exposure, vulnerability. Risk comes from all three together: the IPCC framework. The expression at the top says it in one line: risk is a function of hazard, exposure and vulnerability. AR6 describes risk as arising from the interaction of the three and gives no fixed formula, so we write f( ) rather than a multiplication. Under each block is where IRT stands. Hazard is live nationally: 60 metrics for every district. Exposure is partly there: population, density and cropland can already be switched on as map layers, and adding them to the score is scheduled for v2.1 release 2. Vulnerability, which includes how well people can adapt, is for later: it needs social and economic data at district level that is patchy for the country as a whole.</aside>
+<aside>
+## Walk the blocks left to right
+- **Hazard, exposure, vulnerability**: risk comes from all three together (the IPCC framework)
+- The expression at the top: **risk is a function of hazard, exposure and vulnerability**
+- AR6 describes risk as arising from their **interaction** and gives no fixed formula, so we write *f*( ) rather than a multiplication
+
+## Where IRT stands (under each block)
+- **Hazard: live nationally**, 60 metrics for every district
+- **Exposure: partly there**. Population, density and cropland can already be switched on as map layers; adding them to the score is scheduled for **v2.1 release 2**
+- **Vulnerability** (including how well people can adapt): **later**. It needs district-level social and economic data, which is patchy for the country as a whole
+</aside>
 </section>
 <section id="metrics" data-transition="fade">
 <div class="head">
@@ -371,7 +411,15 @@ x-shape[kind="arrow-right"] { clip-path: polygon(0 30%, 60% 30%, 60% 0, 100% 50%
 <p class="statement rise" style="--i:5">All 36 States and UTs · 784 districts · 7,137 blocks</p>
 </div>
 <div class="footer"><p>Metrics live in the tool as of November 2026</p><p class="pnum"></p></div>
-<aside>60 metrics are live. Heat is the biggest family because heat is where the climate signal is strongest and where India’s risk is growing fastest; it includes humid-heat measures (wet-bulb and WBGT) that capture when heat becomes dangerous for the body. Note: the two flood metrics (flood depth and extent for a 1-in-100-year flood) are present-day maps from the EU’s JRC, not future projections. Every metric is available for every district, and most for blocks too.</aside>
+<aside>
+## 60 metrics are live
+- **Heat is the biggest family**: the climate signal is strongest there, and India's risk is growing fastest
+- Includes **humid-heat** measures (wet-bulb and WBGT), which capture when heat becomes dangerous for the body
+- **Every metric for every district**, and most for blocks too
+
+## Watch out
+- The two **flood** metrics (depth and extent for a 1-in-100-year flood) are **present-day maps from the EU's JRC**, not future projections
+</aside>
 </section>
 <section id="pipeline" class="sand" data-transition="fade">
 <div class="head">
@@ -393,7 +441,20 @@ x-shape[kind="arrow-right"] { clip-path: polygon(0 30%, 60% 30%, 60% 0, 100% 50%
 <p class="statement rise" style="--i:5">Same recipe for all 60 metrics, for all of India.</p>
 </div>
 <div class="footer"><p>Climate model data: NASA NEX-GDDP-CMIP6</p><p class="pnum"></p></div>
-<aside>Walk through the five steps. 1: We start from NASA’s NEX-GDDP-CMIP6 dataset, global climate models that have been bias-corrected and downscaled to about 25 km, with daily values. In plain words: bias-corrected means the model output is adjusted so that its historical period matches observed climate; downscaled means coarse global model grids (often 100 km or more) are refined to about 25 km. IRT uses all 24 models in the product; aridity uses up to 23 (one model lacks the temperature inputs) and the humid-heat (WBGT) metrics use 18 (technical guidance note §2.1, §5). 2: For every grid cell and every year we calculate the metric, for example how many days were above 35 °C. 3: We aggregate those cells to admin units: an area-weighted average for each district and block, weighted by how much of each cell falls inside the unit (technical guidance note §4.2). 4: We average over 20-year windows, because single years are noisy. 5: We don’t trust any one model, so we show the middle value across models and how much they disagree. This is the heavy part of the work: tens of gigabytes of daily data per variable, processed for the whole country.</aside>
+<aside>
+## Walk the five steps
+1. **Source:** NASA's **NEX-GDDP-CMIP6**: global climate models, bias-corrected and downscaled to about **25 km**, daily values
+2. **Calculate** the metric for every grid cell and every year (for example, days above 35 °C)
+3. **Aggregate** cells to districts and blocks: an **area-weighted average**, weighted by how much of each cell falls inside the unit (guidance note §4.2)
+4. **Average over 20-year windows**, because single years are noisy
+5. **Don't trust any one model:** show the **middle value across models** and how much they disagree
+
+## In plain words
+- **Bias-corrected:** model output adjusted so its historical period matches observed climate
+- **Downscaled:** coarse global grids (often 100 km or more) refined to about 25 km
+- **Models used:** all **24** in the product; aridity up to **23** (one lacks the temperature inputs); humid-heat (WBGT) **18** (guidance note §2.1, §5)
+- The heavy part of the work: **tens of gigabytes of daily data per variable**, processed for the whole country
+</aside>
 </section>
 <section id="ssp" data-transition="fade">
 <div class="head">
@@ -431,7 +492,23 @@ x-shape[kind="arrow-right"] { clip-path: polygon(0 30%, 60% 30%, 60% 0, 100% 50%
 </div>
 </div>
 <div class="footer"><p>SSP storylines: O’Neill et al. (2017) · Warming: IPCC AR6 best estimates, 2081–2100 vs 1850–1900</p><p class="pnum"></p></div>
-<aside>Walk through the three steps top to bottom. Step 1: an SSP, or Shared Socioeconomic Pathway, is a storyline about society: how population, the economy, technology and policy could develop. There are five, from SSP1 (sustainability) to SSP5 (fossil-fuelled development). IRT uses two of them: SSP2 and SSP5. Step 2: the second number is radiative forcing, how much extra energy the atmosphere traps by 2100, in watts per square metre. 4.5 is moderate; 8.5 is very high. Step 3: put the two halves together. SSP2-4.5 is close to where current policies lead, about 2.7 °C of global warming by 2100, so we call it business as usual. SSP5-8.5 is a high-emissions world, about 4.4 °C, so we treat it as the pessimistic case. If a scientist asks: older literature sometimes called RCP8.5 “business as usual”; today most assessments put current policies closer to SSP2-4.5, which is why we label it that way. Nobody assigns probabilities to these scenarios; they are “what if” paths, not predictions. In the standalone HTML version, each SSP card has an ⓘ button with a one-line description of that storyline (wording per O’Neill et al. 2017, the source AR6 cites). How AR6 describes our two scenarios (WGI, Cross-Chapter Box 1.4, Table 1): SSP2-4.5 is “approximately in line with the upper end of aggregate NDC emissions levels by 2030”, with CO2 emissions “remaining around current levels until the middle of the century”; it “deviates mildly from a ‘no-additional-climate-policy’ reference scenario”, with best-estimate warming of about 2.7 °C by the end of the century. SSP5-8.5 is “a high-reference scenario with no additional climate policy”, in which CO2 emissions “roughly double from current levels by 2050”. AR6 also notes that the SSP labels mainly describe futures without additional climate policies: an SSP5 world can still reach net zero with strong mitigation.</aside>
+<aside>
+## Walk the three steps top to bottom
+1. **SSP = Shared Socioeconomic Pathway:** a storyline about society (population, economy, technology, policy). Five of them, from SSP1 (sustainability) to SSP5 (fossil-fuelled development). IRT uses **SSP2 and SSP5**
+2. **The second number = radiative forcing:** extra energy the atmosphere traps by 2100, in W/m². **4.5 is moderate; 8.5 is very high**
+3. **Put them together:**
+- **SSP2-4.5:** close to where current policies lead, about **2.7 °C** by 2100, so we call it **business as usual**
+- **SSP5-8.5:** a high-emissions world, about **4.4 °C**, so we treat it as the **pessimistic** case
+- **No probabilities** are assigned: these are "what if" paths, not predictions
+- Each SSP card has an **ⓘ button** (standalone file) with a one-line storyline, worded per O'Neill et al. 2017, the source AR6 cites
+
+## If asked
+- **"Isn't RCP8.5 business as usual?"** Older literature said so; most assessments now put current policies closer to SSP2-4.5, hence our label
+- **How AR6 describes them** (WGI, Cross-Chapter Box 1.4, Table 1):
+- **SSP2-4.5:** "approximately in line with the upper end of aggregate NDC emissions levels by 2030"; CO2 "remaining around current levels until the middle of the century"; "deviates mildly from a 'no-additional-climate-policy' reference scenario"; about 2.7 °C by the end of the century
+- **SSP5-8.5:** "a high-reference scenario with no additional climate policy"; CO2 "roughly double from current levels by 2050"
+- AR6 also notes the SSP labels mainly describe futures **without additional climate policy**: an SSP5 world can still reach net zero with strong mitigation
+</aside>
 </section>
 <section id="periods" class="sand" data-transition="fade">
 <div class="head">
@@ -452,7 +529,16 @@ x-shape[kind="arrow-right"] { clip-path: polygon(0 30%, 60% 30%, 60% 0, 100% 50%
 </div>
 </div>
 <div class="footer"><p>India Resilience Tool · IRT 101</p><p class="pnum"></p></div>
-<aside>Every future number in IRT is a 20-year average compared with the 1990–2010 baseline. The IPCC AR6 also reports projections as 20-year averages (for example 2021–2040, 2041–2060 and 2081–2100), so IRT’s windows follow the same convention. One reason: any single year can be unusually wet or dry, so 20 years smooth that out. Another: decisions have lifetimes. A plant or a road built today will still be there in 2050. Early century is close to now; by late century the middle and high scenarios look very different. Note that IRT’s late-century window is 2060–2080, not 2080–2100.</aside>
+<aside>
+## Every future number is a 20-year average vs 1990–2010
+- **Same convention as IPCC AR6**, which reports 20-year averages (for example 2021–2040, 2041–2060, 2081–2100)
+- **Why 20 years:** any single year can be unusually wet or dry; 20 years smooth that out
+- **Decisions have lifetimes:** a plant or a road built today will still be there in 2050
+- **Early century** is close to now; by **late century** the middle and high scenarios look very different
+
+## Watch out
+- IRT's late-century window is **2060–2080**, not 2080–2100
+</aside>
 </section>
 <section id="weather-climate" data-transition="fade">
 <div class="head">
@@ -469,7 +555,17 @@ x-shape[kind="arrow-right"] { clip-path: polygon(0 30%, 60% 30%, 60% 0, 100% 50%
 <p class="statement rise" style="--i:5">IRT doesn’t predict the next note. <span class="hl">It shows how the string is being retuned.</span></p>
 </div>
 <div class="footer"><p>Legend (panel 4): blue = 1990–2010, orange = future · dashed line = a threshold such as 35 °C</p><p class="pnum"></p></div>
-<aside>Walk through the panels left to right. 1: Think of the climate system (atmosphere, oceans, ice and land) as a string held between two pegs. 2: Pluck it and it vibrates. Each pluck is weather: every day plays a different note, and you can’t predict the exact note very far ahead. Climate is the string’s character: the range of notes it plays and how often it plays each one. That matches the IPCC definition: climate is the statistical description of weather over a long period, the average and the spread. 3: Climate change retunes the string. The same plucks now produce different notes: hotter and louder ones become more common. Careful if someone takes “tightening” literally: weather does not get faster; the range of outcomes shifts, because the system now holds more heat and more moisture. 4: This is the scientific picture behind the analogy. Plot how often each daily temperature occurs and you get a bell curve. Warming shifts the curve to the right, and the area past a threshold (shaded), for example days above 35 °C, grows much faster than the average changes. Many IRT metrics count exactly that tail. 5: So IRT doesn’t predict the next note; that is forecasting, the next slide. It shows how the string is being retuned.</aside>
+<aside>
+## Walk the panels left to right
+1. **The string:** the climate system (atmosphere, oceans, ice, land) as a string held between two pegs
+2. **Pluck it:** each pluck is **weather**, a different note every day, unpredictable far ahead. **Climate** is the string's character: the range of notes and how often each is played. Matches the IPCC definition: the statistical description of weather over a long period, the **average and the spread**
+3. **Climate change retunes the string:** the same plucks now produce different notes; **hotter and louder ones become more common**
+4. **The science behind it:** plot how often each daily temperature occurs and you get a **bell curve**. Warming **shifts it right**, and the shaded tail past a threshold (for example days above 35 °C) **grows much faster than the average**. Many IRT metrics count exactly that tail
+5. **So IRT doesn't predict the next note** (that's forecasting, the next slide); it shows **how the string is being retuned**
+
+## Watch out
+- If someone takes "tightening" literally: weather does not get faster; the **range of outcomes shifts**, because the system now holds more heat and more moisture
+</aside>
 </section>
 <section id="forecast" class="dark" data-transition="fade" style="padding-bottom:112px">
 <div class="head">
@@ -495,7 +591,21 @@ x-shape[kind="arrow-right"] { clip-path: polygon(0 30%, 60% 30%, 60% 0, 100% 50%
 <p class="statement rise" style="--i:4">Forecasts warn you about the coming week.<br><span class="hl">IRT helps you plan for the coming decades.</span></p>
 </div>
 <div class="footer"><p class="wip">WIP for near-term forecasts: <a href="https://resilienceaction.maps.arcgis.com/apps/dashboards/eb8a4137b763492a92dfb15b9dda17e7">ReEWS</a></p><p class="pnum"></p></div>
-<aside>This slide heads off the most common off-track questions in webinars. Take the rows one at a time; you can ask the room first: “Can IRT tell us whether…?” Row 1, monsoon: use this year’s monsoon as the hook. Whether this monsoon falls short is a seasonal forecast, issued by IMD. IRT instead shows how often dry spells and drought months occur in 20-year windows out to 2080. Row 2, cyclones: be explicit that IRT does not model cyclones at all: no tracks, winds or storm surge. Where a cyclone goes this week is an IMD warning. What IRT shows for coasts is the slow change underneath: sea-level rise, which lets every future storm surge reach further inland, and heavier extreme rainfall. Row 3, heatwaves: whether a heatwave arrives next week is an IMD warning. IRT shows how many more hot and extreme-heat days a year a district should plan for by mid- or late century. The underlying idea: a forecast says what the weather will do in the coming days or season; a projection says how the odds shift over decades. Climate models don’t know when a particular cyclone, heatwave or El Niño year will happen; they tell us how often these conditions occur in the long run. This sets up the case study. Footer link: our work-in-progress near-term heavy-rainfall early warning dashboard, ReEWS (ArcGIS, publicly shared). It is separate from IRT’s long-term projections; mention it if people ask whether we do anything on forecasts.</aside>
+<aside>
+## Heads off the most common off-track questions
+- Take the rows one at a time; ask the room first: **"Can IRT tell us whether…?"**
+- **Monsoon:** use this year's monsoon as the hook. Whether *this* monsoon falls short is a **seasonal forecast (IMD)**. IRT shows **how often dry spells and drought months occur** in 20-year windows out to 2080
+- **Cyclones:** be explicit, **IRT does not model cyclones** (no tracks, winds or storm surge). Where a cyclone goes this week is an **IMD warning**. IRT shows the slow change underneath: **sea-level rise** (every future surge reaches further inland) and **heavier extreme rain**
+- **Heatwaves:** next week's heatwave is an **IMD warning**. IRT shows **how many more hot and extreme-heat days** a district should plan for by mid- or late century
+
+## The underlying idea
+- **Forecast:** what the weather will do in the coming days or season
+- **Projection:** how the odds shift over decades. Models don't know *when* a cyclone, heatwave or El Niño year will happen; they tell us **how often** these conditions occur in the long run
+- Sets up the case study
+
+## If asked "do you do anything on forecasts?"
+- Footer link: **ReEWS**, our work-in-progress near-term heavy-rainfall early warning dashboard (ArcGIS, publicly shared), separate from IRT's long-term projections
+</aside>
 </section>
 <section id="key-metrics" data-transition="fade">
 <div class="head">
@@ -512,7 +622,19 @@ x-shape[kind="arrow-right"] { clip-path: polygon(0 30%, 60% 30%, 60% 0, 100% 50%
 <tr class="mt-even"><td><span class="map-link" data-map-key="aridity" data-map-legend="#FFFF99|0.07–0.2 Arid;#FFE600|0.2–0.5 Semi-arid;#FF9900|0.5–0.65 Dry sub-humid;#FF1900|0.65–1.0 Humid;#990000|1.0–6.18 Very humid" data-map-title="Aridity Index (P/PET), ratio" data-map-note="Higher values mean wetter: the red end of this scale is the wettest, not the most at risk. Legend set in the app (User Defined) to the UNEP aridity classes, identical in both maps.">Aridity index</span></td><td>Rainfall divided by evaporation demand</td><td>Long-term water balance; lower is drier</td></tr>
 </table>
 <div class="footer"><p>India Resilience Tool · IRT 101</p><p class="pnum"></p></div>
-<aside>Pick these six because they come back in the case study, plus one on how rain is changing. Days above 35 °C is the simplest heat measure. Wet-bulb temperature combines heat and humidity: in humid places like coastal India it captures danger that air temperature alone misses. Very heavy rain days count days with 20 mm or more. Share of rain from very wet days (R95pTOT) is the fraction of a year’s rain that falls on its very wettest days; it rises in every district, so rain comes in fewer, heavier bursts. This is the robust version of “more erratic rain”; IRT does not show a clear increase in year-to-year swings, so avoid claiming that. SPI (Standardised Precipitation Index) compares rain with what is normal for that place; values below −1 mean an unusually dry spell. The aridity index divides rainfall by the water the air could evaporate: lower numbers mean drier conditions.</aside>
+<aside>
+## Why these six
+- They come back in the case study, plus one on how rain is changing
+- **Days above 35 °C:** the simplest heat measure
+- **Wet-bulb temperature:** heat and humidity combined; in humid places like coastal India it captures danger that air temperature alone misses
+- **Very heavy rain days:** days with 20 mm or more
+- **Share of rain from very wet days (R95pTOT):** the fraction of a year's rain falling on its very wettest days. **Rises in every district**: rain comes in fewer, heavier bursts
+- **SPI (Standardised Precipitation Index):** rain compared with what is normal for that place; **below −1** means an unusually dry spell
+- **Aridity index:** rainfall divided by the water the air could evaporate; **lower means drier**
+
+## Watch out
+- R95pTOT is the robust version of "more erratic rain". IRT does **not** show a clear increase in year-to-year swings, so **avoid claiming that**
+</aside>
 </section>
 <section id="case-twist" class="sand" data-transition="fade">
 <div class="head">
@@ -520,7 +642,7 @@ x-shape[kind="arrow-right"] { clip-path: polygon(0 30%, 60% 30%, 60% 0, 100% 50%
 <h2>Will the sugarcane belt dry out?</h2>
 </div>
 <div class="row" style="gap:64px; flex:1">
-<div style="flex:1; display:flex; flex-direction:column; gap:32px">
+<div style="flex:1; display:flex; flex-direction:column; gap:32px; justify-content:space-between">
 <p class="lede rise" style="--i:0">India’s ethanol push leans on sugarcane, one of the thirstiest crops. Much of it grows in drought-prone belts:</p>
 <p class="lede rise" style="--i:1"><b>Marathwada and western Maharashtra</b><br><b>Western Uttar Pradesh</b><br><b>Northern Karnataka</b></p>
 <p class="lede rise" style="--i:2">With this year’s weak monsoon, the obvious fear is that these districts are drying out.</p>
@@ -533,7 +655,24 @@ x-shape[kind="arrow-right"] { clip-path: polygon(0 30%, 60% 30%, 60% 0, 100% 50%
 </div>
 <div class="takeaway fragment" data-fragment-index="1" style="transition-delay:360ms"><p>The models say: wetter on average, not drier.</p></div>
 <div class="footer"><p>IRT · SSP5-8.5, 2060–2080 vs 1990–2010 · middle value across models · 19 districts</p><p class="pnum"></p></div>
-<aside>Ask the room first: “Hands up if you think these districts will get drier.” Then press space or click once: the three numbers and the takeaway appear together. We looked at 19 sugarcane districts: 9 in Maharashtra (Ahmednagar, Beed, Kolhapur, Latur, Osmanabad, Pune, Sangli, Satara, Solapur), 6 in western UP (Bijnor, Kheri, Meerut, Muzaffarnagar, Saharanpur, Shamli) and 4 in Karnataka (Bagalkote, Belagavi, Mandya, Vijayapura). Under the worst-case scenario by 2060–2080, the aridity index rises 16–29% (Ahmednagar 0.36 to 0.47), 6-month drought events fall by 31–50%, and 12-month events by 58–85%. 22 of 23 models agree for Marathwada and Karnataka; 18 of 23 in western UP. Nationally, aridity improves in 99% of districts. This matches the IPCC: the Indian monsoon is projected to get wetter overall. Caveat: these are 20-year averages; they don’t rule out individual bad years, and the tool does not yet show how much rainfall swings from year to year.</aside>
+<aside>
+## Ask the room first
+- **"Hands up if you think these districts will get drier."**
+- Then press space or click once: the three numbers and the takeaway appear together
+
+## What we found (worst case, 2060–2080)
+- **19 sugarcane districts:**
+- **Maharashtra (9):** Ahmednagar, Beed, Kolhapur, Latur, Osmanabad, Pune, Sangli, Satara, Solapur
+- **Western UP (6):** Bijnor, Kheri, Meerut, Muzaffarnagar, Saharanpur, Shamli
+- **Karnataka (4):** Bagalkote, Belagavi, Mandya, Vijayapura
+- **Aridity index rises 16–29%** (Ahmednagar 0.36 to 0.47), meaning wetter
+- **6-month drought events fall 31–50%**; 12-month events fall **58–85%**
+- **Model agreement:** 22 of 23 for Marathwada and Karnataka; 18 of 23 in western UP
+- **Nationally**, aridity improves in **99% of districts**. Matches the IPCC: the Indian monsoon is projected to get **wetter overall**
+
+## Watch out
+- These are **20-year averages**: they don't rule out individual bad years, and the tool does not yet show how much rainfall swings from year to year
+</aside>
 </section>
 <section id="case-threats" data-transition="fade">
 <div class="head">
@@ -556,9 +695,31 @@ x-shape[kind="arrow-right"] { clip-path: polygon(0 30%, 60% 30%, 60% 0, 100% 50%
 <div class="card rise" style="--i:5" data-chart-key="r20mm" data-chart-title="Very heavy rain days (≥ 20 mm), 19 districts" data-chart-note="Very heavy rain days rise in every district: +26% to +61%."><p class="num-blue">+26–61%</p><p class="label">More very heavy rain days (20 mm or more)</p></div>
 </div>
 </div>
-<div class="takeaway" data-chart-key="txge35_models" data-chart-title="Days above 35 °C: do the models agree?" data-chart-note="All 23 models show more days above 35 °C in every district."><p>Plan for heat and floods, not only drought. All 23 models agree on more hot days.</p><p class="takeaway-ref">Why: warmer air holds more moisture. “Wet gets wetter”, Held &amp; Soden 2006 · “Rich get richer”, Chou et al. 2009 · <i>Journal of Climate</i></p></div>
+<div class="takeaway" data-chart-key="txge35_models" data-chart-title="Days above 35 °C: do the models agree?" data-chart-note="All 23 models show more days above 35 °C in every district."><p>Plan for heat and floods, not only drought. All 23 models agree on more hot days.</p><p class="takeaway-ref">“Wet gets wetter, rich get richer”: Held &amp; Soden 2006 · Chou et al. 2009 · Ma et al. 2012</p></div>
 <div class="footer"><p>IRT · SSP5-8.5, 2060–2080 vs 1990–2010 · middle value across models</p><p class="pnum"></p></div>
-<aside>So if not drought, what? Heat. Across all 19 districts, days above 35 °C rise by roughly 45 to 70 a year in the worst case. Kolhapur goes from 22 to 81; Mandya from 30 to 83; Meerut from 94 to 158; Ahmednagar from 100 to 150. Every one of the 23 models shows an increase. Average summer maximum temperatures rise by 2.6–3.6 °C. That matters for cane yields, for field workers during harvest, and for the cooling and water needs of distilleries. Rain arrives in bigger bursts: very heavy rain days rise 26–61%, and the heaviest 5-day rainfall by 11–26%. Kolhapur and Sangli already saw severe floods in 2019 and 2021. Under the middle scenario (SSP2-4.5) by 2040–2060, the direction is the same but smaller: about +13 to +25 hot days. Message: if you only plan for drought, you plan for the wrong future. On the reference in the box: Held and Soden (2006, Journal of Climate, “Robust responses of the hydrological cycle to global warming”) showed that because warmer air holds about 7% more water vapour per degree, the pattern of rainfall minus evaporation is amplified: wet regions get wetter and dry regions drier, the “wet gets wetter” idea. Chou and colleagues (2009, Journal of Climate, “Evaluating the rich-get-richer mechanism in tropical precipitation change under global warming”) showed the same for tropical rain: the rainiest convective zones, including the monsoon regions, get more. If someone pushes back: the simple rule works best over the oceans and at large scales; over land it holds in some places and not others, so we use it as the physical reason heavier rain is expected, and the district numbers come from the models themselves.</aside>
+<aside>
+## So if not drought, what? Heat
+- Days above 35 °C rise by roughly **45 to 70 a year** across all 19 districts (worst case)
+- **Kolhapur 22 → 81 · Mandya 30 → 83 · Meerut 94 → 158 · Ahmednagar 100 → 150**
+- **All 23 models** show an increase
+- Average summer maximum up **2.6–3.6 °C**
+- Matters for **cane yields**, **field workers at harvest**, and the **cooling and water needs of distilleries**
+
+## And flashier rain
+- Very heavy rain days up **26–61%**; heaviest 5-day rainfall up **11–26%**
+- **Kolhapur and Sangli** already saw severe floods in **2019 and 2021**
+- Middle scenario (SSP2-4.5, 2040–2060): same direction, smaller, about **+13 to +25 hot days**
+- **Message: if you only plan for drought, you plan for the wrong future**
+
+## The box: the physics behind "flashier rain"
+- **Wet gets wetter** (Held and Soden 2006): warmer air holds about **7% more water vapour per degree**. Already-wet places and seasons get wetter; heavy downpours get heavier. That's why very heavy rain days rise in every district
+- **Rich get richer** (Chou et al. 2009): the rainiest tropical zones, such as the **monsoon belt**, gain the most; that's where the extra moisture is drawn in and rained out
+- **The counterweight, MASC** (Ma, Xie and Kosaka 2012): the upper atmosphere warms faster than the surface, the air gets more stable, and big tropical circulations, **including the monsoon winds, slow down a little**. On its own, that means less rain
+- **Net for India:** the extra moisture **outweighs** the weaker circulation. More monsoon rain overall and, especially, **heavier bursts**: not drier, but **hotter and flashier**
+
+## If someone pushes back
+- These rules work best at **large scales and over the oceans**; over land they hold in some places and not others. The district numbers come from the **models themselves**; the papers explain **why** we expect them
+</aside>
 </section>
 <section id="wins" class="green" data-transition="fade">
 <p class="eyebrow rise" style="--i:0">Weekly update · IRT · 20 November 2026</p>
@@ -574,7 +735,10 @@ x-shape[kind="arrow-right"] { clip-path: polygon(0 30%, 60% 30%, 60% 0, 100% 50%
 <div class="agenda-item agenda-muted"><p class="k">04</p><p>Questions</p></div>
 </div>
 <div class="footer"><p>India Resilience Tool</p><p class="pnum"></p></div>
-<aside>Section divider for wins.</aside>
+<aside>
+## Section 02 · Wins
+- Two wins: **IRT v2.1 is live**, and **coastal flooding built in-house**
+</aside>
 </section>
 <section id="wins-list" data-transition="fade">
 <div class="head">
@@ -601,7 +765,37 @@ x-shape[kind="arrow-right"] { clip-path: polygon(0 30%, 60% 30%, 60% 0, 100% 50%
 </div>
 </div>
 <div class="footer"><p>India Resilience Tool</p><p class="pnum"></p></div>
-<aside>Two wins. First, IRT v2.1 is live. For the first time we can show the whole of India on one interactive map; users can select districts and blocks across several States at once; and the colour bar can be edited, so a map can be set to the thresholds that matter to the user. None of this was simple. It took months of deliberation on how these features should work, and a lot of back-and-forth with the vendor to get them built. Second, we now have a working coastal-flood model of our own. Climate Central, the main source most people use, quoted about ₹5 lakh a year for a set of 8 layers, and the data would have stayed theirs. Instead we rebuilt the method they have published themselves: a "bathtub" model, which floods all land connected to the sea that lies below the 100-year flood level plus projected sea-level rise. How the bathtub model works, in four simple steps. (1) Start with a height map of the coast: for every 30-metre square of land we know how high it sits above the sea (from DeltaDTM, a free global coastal elevation map). (2) Pick a water level for the sea. That is the height a once-in-100-years storm tide reaches (the storm surge plus the tide, from a published global dataset called COAST-RP), plus how much the sea is expected to rise by 2050 (from the IPCC). A "100-year" flood does not mean once a century on a timetable; it means a 1-in-100 chance in any given year. (3) Fill the bathtub. Imagine pouring water into a bathtub whose floor is shaped like the coast: every patch of land lower than that water level goes under, but only if the water can actually reach it from the sea. A low field behind a ridge stays dry. (4) Count what is underwater: the area, and how many people live there, district by district and block by block. What it does not do: it ignores embankments and sea walls, and it assumes the water reaches its full height everywhere at once, without taking time to travel inland or drain away. So it is a screening map: it shows where to look, not how deep the water will be on a particular street. Why this approach: it is the same simple method Climate Central uses, so the two maps can be compared directly, and it runs for the whole 7,500 km coastline. We also tried a detailed flood-simulation model at Paradip; it was far too slow for the whole country, so we use it only as a check. We keep two versions: the one shown here, with the same water level as Climate Central, and a higher one that adds the effect of waves (from INCOIS figures). The higher one is closer to the highest water levels actually measured on cyclone coasts. Click "Compare with Climate Central": same place, same scenario, same settings. Left is theirs, right is ours. Point out the same hotspots: the Sundarbans and the Hooghly mouth, the Mahanadi delta around Kendrapara and Paradip, and the Puri coast. Be honest about the differences. Theirs floods central Kolkata and further up the Hooghly; ours floods more around Chilika. The likely reason is the elevation data: theirs (CoastalDEM) was specially corrected for cities, while ours (DeltaDTM) may still include some building height in dense cities. If asked "how close is it?": nationally, at the annual flood level (the only India figure Climate Central has published, in Kulp and Strauss 2019), we count about 22 million people on land below that level, against their 31 million (1.5% vs 2.6% of the population). Same pattern, somewhat smaller. If asked "is it final?": no. It's a working model; we are still checking specifics such as the Kolkata elevation and how the levels behave on cyclone coasts. But it runs nationally, and it's ours. If asked "would we get the same result with Climate Central's elevation data?": much closer, but probably not an exact match, and we cannot test it, because their elevation model (CoastalDEM) is licensed and we do not have it. Why it would get much closer: the elevation data is the biggest remaining difference. We already use their method (connected bathtub, no inland drop) and their water level (COAST-RP 100-year plus AR6 median sea-level rise), so the elevation model is the main thing left that differs. Kolkata is the clearest example: CoastalDEM was corrected specifically for cities, while DeltaDTM is built from the Copernicus surface model and may still carry some building height, which would make the city look higher and drier. That is likely, but we have not checked it. Why it still would not match exactly: first, the water-level reference. Climate Central's documentation says it sets water levels relative to local high tide; we convert COAST-RP's levels to the elevation map's reference using sea-surface heights 10 to 30 km offshore, and a difference of 20 to 30 cm in the starting level moves a lot of flat delta land in or out of the flood. Second, COAST-RP gives levels at points about 22 km apart, and how each stretch of coast gets its level from the nearest points is a choice; we do not know Climate Central's. Third, small rules: what counts as open water, what counts as connected to the sea, the minimum depth that counts as flooded (ours is 0.1 m), and the elevation model's version and resolution (their current tool uses CoastalDEM v3.0; their published India numbers used v1). Fourth, their web map resamples its tiles at each zoom level, so the screenshot is not the raw data. So the accurate claim is "same hotspots, and terrain explains most of the rest"; "identical with the same elevation data" would overstate what we know. If asked "what is COAST-RP?": it is a free, published global dataset of how high the sea can get during storms, the tide plus storm surge together, at points along every coastline, produced by Dullaart and colleagues (2021) at the Vrije Universiteit Amsterdam. How it is made: a global tide-and-surge model is run with ordinary weather from historical records, and also with thousands of years of synthetic cyclones, generated statistically so that rare, extreme cyclones are represented, not just the few that happened in recent decades. What it gives: for each coastal point, the water level for return periods such as 1-in-1, 1-in-10 and 1-in-100 years; India has 270 points, about 22 km apart. What it leaves out: waves. That is why it is our lower estimate. On the west coast the extremes come mostly from monsoon waves, so COAST-RP's 100-year level there is barely above its 1-year level. INCOIS's figures, which add a wave term, are higher at every Indian tide gauge, by 0.7 to 2.5 m, and both are probably still low on the north Bay of Bengal cyclone coast. A simple version for the room: COAST-RP tells us how high the sea climbs in a once-in-100-years storm, including cyclones, at points every 20 km or so along the coast. We then add the projected sea-level rise and fill the bathtub to that height.</aside>
+<aside>
+## Win 1 · IRT v2.1 is live
+- The whole of India on **one interactive map**
+- Select districts and blocks **across several States** at once
+- **Editable colour bar**: set the thresholds that matter to you
+- Months of design work and back-and-forth with the vendor to get here
+
+## Win 2 · Coastal flooding, built in-house
+- Climate Central quoted **₹5 lakh a year for 8 layers**, and the data would stay theirs
+- We rebuilt their **published method** ourselves
+- Click **Compare with Climate Central**: same place, scenario and settings. Left is theirs, right is ours
+- Shared hotspots: **Sundarbans and the Hooghly mouth**, **Mahanadi delta (Kendrapara, Paradip)**, **Puri coast**
+- Differences: theirs floods **central Kolkata** and further up the Hooghly; ours floods more around **Chilika**. Likely cause: elevation data (their CoastalDEM is corrected for cities; our DeltaDTM may keep some building height)
+
+## How the bathtub model works
+1. **Height map:** elevation for every 30 m square of land (DeltaDTM, free)
+2. **Water level:** the 100-year storm tide (COAST-RP) plus sea-level rise by 2050 (IPCC). "100-year" means a 1-in-100 chance in any year, not once a century
+3. **Fill the bathtub:** land below that level floods **only if water can reach it from the sea**; a field behind a ridge stays dry
+4. **Count:** area and people, by district and block
+
+- Ignores embankments and the time water takes to arrive or drain, so it is a **screening map**, not street-level depth
+- Same method as Climate Central, so the maps compare directly; runs for the whole **7,500 km coast**. A detailed flood model at Paradip was too slow nationally, so it is only a check
+- Two versions: the one shown uses Climate Central's water level; a higher one adds **waves** (INCOIS) and is closer to measured cyclone extremes
+
+## If asked
+- **How close is it?** At the annual flood level (Climate Central's only published India figure, Kulp and Strauss 2019): **about 22 M people vs their 31 M** (1.5% vs 2.6% of the population). Same pattern, somewhat smaller
+- **Is it final?** No. Still checking Kolkata's elevation and the levels on cyclone coasts. But it runs nationally, and it's ours
+- **Same result with their elevation data?** Much closer, not identical, and we can't test it (CoastalDEM is licensed). Other differences: the water-level reference (their local high tide vs our offshore conversion; 20 to 30 cm moves a lot of delta land), how levels are spread between COAST-RP points (about 22 km apart), small rules (open water, connectivity, the 0.1 m depth threshold, DEM version: v3.0 now, v1 in their India numbers), and web-map resampling. The claim: **same hotspots; terrain explains most of the rest**
+- **What is COAST-RP?** A free global dataset of storm tide (tide plus surge) at points along every coast (Dullaart et al. 2021, VU Amsterdam). Built from a global tide-and-surge model run with historical weather **plus thousands of years of synthetic cyclones**. Gives 1-, 10- and 100-year levels; 270 points for India. **No waves**, which is why it is our lower estimate; INCOIS is 0.7 to 2.5 m higher at every Indian gauge
+- **One-liner for the room:** COAST-RP tells us how high the sea climbs in a once-in-100-years storm, every 20 km or so along the coast; we add sea-level rise and fill the bathtub to that height
+</aside>
 </section>
 <section id="challenges" class="accent" data-transition="fade">
 <p class="eyebrow rise" style="--i:0">Weekly update · IRT · 20 November 2026</p>
@@ -617,7 +811,10 @@ x-shape[kind="arrow-right"] { clip-path: polygon(0 30%, 60% 30%, 60% 0, 100% 50%
 <div class="agenda-item agenda-muted"><p class="k">04</p><p>Questions</p></div>
 </div>
 <div class="footer"><p>India Resilience Tool</p><p class="pnum"></p></div>
-<aside>Section divider for challenges.</aside>
+<aside>
+## Section 03 · Challenges
+- Three things slowing us down: **vendor delivery**, **vulnerability at national scale**, **Ira**
+</aside>
 </section>
 <section id="challenges-list" class="sand" data-transition="fade">
 <div class="head">
@@ -625,17 +822,37 @@ x-shape[kind="arrow-right"] { clip-path: polygon(0 30%, 60% 30%, 60% 0, 100% 50%
 <h2>Three things slowing us down</h2>
 </div>
 <div class="row big-cards challenge-cards" style="flex:1">
-<div class="card rise" style="--i:0"><p class="num">1→4 weeks</p><h3>Vendor delivery</h3><p class="label">Every task needs exact instructions and several rounds of correction. The landing-page design, planned for one week, took almost a month; Abu Bakar and Kavya drew the detailed mock-ups themselves.</p><p class="tag tag-next">Landing page: 3+ weeks late</p></div>
-<div class="card rise" style="--i:1"><p class="num">784</p><h3>Vulnerability, at national scale</h3><p class="label">Hard enough for one district. Doing it well for every district in India is a research project in itself, and research time is what we have least of.</p><p class="tag tag-next">Need: time for research</p></div>
+<div class="card rise" style="--i:0"><p class="num">1→4 weeks</p><h3>Vendor delivery</h3><p class="label">Every task needs exact instructions and several rounds of correction. The landing-page design, planned for one week, took almost a month; we drew the detailed mock-ups ourselves.</p><p class="tag tag-next">Landing page: 3+ weeks late</p></div>
+<div class="card rise" style="--i:1"><div class="num-pair"><div><p class="num">784</p><p class="num-unit">districts</p></div><div><p class="num">7,137</p><p class="num-unit">blocks</p></div></div><h3>Vulnerability, at national scale</h3><p class="label">Hard enough for one district. Doing it well for almost 8,000 districts and blocks across India is a research project in itself, and research time is what we have least of.</p><p class="tag tag-next">Need: time for research</p></div>
 <div class="card rise" style="--i:2"><svg viewBox="0 0 120 120" width="84" height="84" role="img" aria-label="Ira logo"><circle cx="60" cy="60" r="56" fill="#14283A"/><rect x="27" y="50" width="11" height="40" rx="5.5" fill="#F5F2EA"/><circle cx="32.5" cy="34" r="9" fill="#E07A2F"/><path d="M48 90V64a14 14 0 0 1 14-14h6" fill="none" stroke="#F5F2EA" stroke-width="11" stroke-linecap="round"/><circle cx="86" cy="72" r="14" fill="none" stroke="#F5F2EA" stroke-width="11"/><rect x="94.5" y="56" width="11" height="34" rx="5.5" fill="#F5F2EA"/></svg><h3>Ira, our AI assistant</h3><p class="label">A conversational assistant that answers questions about IRT in plain language. An early prototype runs; it needs dedicated time to grow.</p><p class="tag tag-next">Need: time to build it</p></div>
 </div>
 <div class="footer"><p>India Resilience Tool</p><p class="pnum"></p></div>
-<aside>Three challenges. First, vendor delivery. The pattern is the same on almost every task: the first version is the bare minimum, and it only gets right after we spell out exactly what is needed and correct it over several rounds. A simple task turns into at least a week of back-and-forth; complicated tasks take much longer. The clearest example is the landing-page design. The agreed scope was a close match to prepdata.org, in a theme close to the web tool's. The design phase was planned for one week and took almost a month, and it only closed because Abu Bakar and Kavya produced exact, detailed mock-ups and told the designer precisely what to build. The landing page was due to go live on 25 October; it is still not live, and UAT starts next week. (Say your view on the vendor for v2.2 here, in your own words.) Second, vulnerability. Measuring vulnerability well for a single district is already hard: it needs the right indicators, data that exist at that level, and a defensible way to combine them. Scaling that to all 784 districts is a research project in its own right. With work spread across several projects, there has been very little time for the reading and method work it needs. Third, Ira, our conversational AI assistant for IRT. The idea is that anyone can ask IRT a question in plain language and get an answer drawn from our data and documentation. An early prototype runs, but it has not had dedicated time yet. The common thread across all three is time.</aside>
+<aside>
+## 1 · Vendor delivery
+- Same pattern on almost every task: the first version is the **bare minimum**; it only gets right after we **spell out exactly what is needed** and correct it over several rounds
+- A simple task becomes **at least a week** of back-and-forth; complicated tasks take much longer
+- **Landing page:** agreed scope was a close match to **prepdata.org**, in a theme close to the web tool's
+- Design phase planned for **one week**, took **almost a month**; it only closed because **we produced exact, detailed mock-ups** and told the designer precisely what to build
+- Due to go live **25 October**; still not live; **UAT starts next week**
+- *(Say your view on the vendor for v2.2 here, in your own words.)*
+
+## 2 · Vulnerability at national scale
+- Hard even for **one district**: the right indicators, data that exist at that level, and a defensible way to combine them
+- Scaling to **784 districts and then 7,137 blocks**, almost **8,000 places**, each needing its own indicators and data, is a **research project in its own right**
+- With work spread across several projects, **very little time** for the reading and method work it needs
+
+## 3 · Ira, our AI assistant
+- Anyone can ask IRT a question **in plain language** and get an answer drawn from our data and documentation
+- An **early prototype runs**, but it hasn't had dedicated time yet
+
+## Close
+- **The common thread across all three is time**
+</aside>
 </section>
 <section id="qa" class="dark" data-transition="fade">
 <p class="eyebrow rise" style="--i:0">Weekly update · IRT · 20 November 2026</p>
 <div class="head rise" style="--i:1">
-<h1>Questions and discussion</h1>
+<h1>Questions, discussion, and open floor</h1>
 <p class="lede">Thank you</p>
 </div>
 <div class="spacer"></div>
@@ -645,8 +862,12 @@ x-shape[kind="arrow-right"] { clip-path: polygon(0 30%, 60% 30%, 60% 0, 100% 50%
 <div class="agenda-item agenda-done"><p class="k">03</p><p>Challenges</p></div>
 <div class="agenda-item agenda-current"><p class="k">04</p><p>Questions</p></div>
 </div>
-<div class="footer"><p>[Contact or link to the tool]</p><p class="pnum"></p></div>
-<aside>Open discussion.</aside>
+<div class="footer"><p>India Resilience Tool</p><p class="pnum"></p></div>
+<aside>
+## Open discussion
+- Questions, discussion and open floor
+- Useful backups: the forecast-vs-projection slide (9), the case study (11–12), the Climate Central comparison (14)
+</aside>
 </section>
 </div>
 <div id="notes"></div>
@@ -663,6 +884,49 @@ var IRT_CHARTS = {"aridity": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=
   var notes = document.getElementById('notes');
   var counter = document.getElementById('counter');
   var idx = 0;
+  // Notes panel: drag the grip on its top edge to resize (15-95% of the window); the size is remembered.
+  var notesGrip = document.createElement('div'); notesGrip.id = 'notes-grip'; notesGrip.title = 'Drag to resize';
+  var notesBody = document.createElement('div'); notesBody.id = 'notes-body';
+  notes.appendChild(notesGrip); notes.appendChild(notesBody);
+  function setNotesFrac(f) {
+    f = Math.min(Math.max(f, 0.15), 0.95);
+    notes.style.height = (f * 100) + 'vh';
+    try { localStorage.setItem('irt101-notes-frac', String(f)); } catch (err) {}
+  }
+  try { var savedFrac = parseFloat(localStorage.getItem('irt101-notes-frac')); if (savedFrac) setNotesFrac(savedFrac); } catch (err) {}
+  var notesDrag = false;
+  notesGrip.addEventListener('pointerdown', function (e) {
+    e.preventDefault(); e.stopPropagation(); notesDrag = true; notes.classList.add('resizing');
+    try { notesGrip.setPointerCapture(e.pointerId); } catch (err) {}
+  });
+  notesGrip.addEventListener('pointermove', function (e) {
+    if (notesDrag) setNotesFrac((window.innerHeight - e.clientY) / window.innerHeight);
+  });
+  function endNotesDrag(e) {
+    if (!notesDrag) return; notesDrag = false; notes.classList.remove('resizing');
+    try { notesGrip.releasePointerCapture(e.pointerId); } catch (err) {}
+  }
+  notesGrip.addEventListener('pointerup', endNotesDrag);
+  notesGrip.addEventListener('pointercancel', endNotesDrag);
+  // Speaker notes: a small Markdown subset (## headings, - bullets, 1. lists, **bold**, *italic*).
+  // Old single-paragraph notes still render as one paragraph.
+  function renderNotes(src) {
+    function esc(t) { return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+    function inline(t) { return esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\*(.+?)\*/g, '<i>$1</i>'); }
+    var out = [], para = [], list = null;
+    function flush() { if (para.length) { out.push('<p>' + inline(para.join(' ')) + '</p>'); para = []; } }
+    function close() { if (list) { out.push('</' + list + '>'); list = null; } }
+    src.split('\n').forEach(function (line) {
+      var t = line.trim(), m;
+      if (!t) { flush(); close(); return; }
+      if ((m = /^#{1,3}\s+(.*)$/.exec(t))) { flush(); close(); out.push('<h4>' + inline(m[1]) + '</h4>'); return; }
+      if ((m = /^[-*]\s+(.*)$/.exec(t))) { flush(); if (list !== 'ul') { close(); out.push('<ul>'); list = 'ul'; } out.push('<li>' + inline(m[1]) + '</li>'); return; }
+      if ((m = /^\d+\.\s+(.*)$/.exec(t))) { flush(); if (list !== 'ol') { close(); out.push('<ol>'); list = 'ol'; } out.push('<li>' + inline(m[1]) + '</li>'); return; }
+      close(); para.push(t);
+    });
+    flush(); close();
+    return out.join('');
+  }
   var progress = document.createElement('div'); progress.id = 'progress'; progress.setAttribute('aria-hidden', 'true');
   progress.innerHTML = '<div class="pg-fill"></div><div class="pg-knob"></div><div class="pg-label"></div>';
   stage.appendChild(progress);
@@ -828,7 +1092,8 @@ var IRT_CHARTS = {"aridity": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=
       el.classList.remove('current-fragment');
     });
     var a = s.querySelector('aside');
-    notes.textContent = a ? a.textContent : '';
+    notesBody.innerHTML = a ? renderNotes(a.textContent) : '';
+    notesBody.scrollTop = 0;
     counter.textContent = (idx + 1) + ' / ' + slides.length;
     updateProgress();
     if (location.hash !== '#slide-' + (idx + 1)) history.replaceState(null, '', '#slide-' + (idx + 1));

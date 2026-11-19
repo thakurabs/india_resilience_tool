@@ -18,5 +18,18 @@
 <p class="statement rise" style="--i:5">Same recipe for all 60 metrics, for all of India.</p>
 </div>
 <div class="footer"><p>Climate model data: NASA NEX-GDDP-CMIP6</p><p class="pnum"></p></div>
-<aside>Walk through the five steps. 1: We start from NASA’s NEX-GDDP-CMIP6 dataset, global climate models that have been bias-corrected and downscaled to about 25 km, with daily values. In plain words: bias-corrected means the model output is adjusted so that its historical period matches observed climate; downscaled means coarse global model grids (often 100 km or more) are refined to about 25 km. IRT uses all 24 models in the product; aridity uses up to 23 (one model lacks the temperature inputs) and the humid-heat (WBGT) metrics use 18 (technical guidance note §2.1, §5). 2: For every grid cell and every year we calculate the metric, for example how many days were above 35 °C. 3: We aggregate those cells to admin units: an area-weighted average for each district and block, weighted by how much of each cell falls inside the unit (technical guidance note §4.2). 4: We average over 20-year windows, because single years are noisy. 5: We don’t trust any one model, so we show the middle value across models and how much they disagree. This is the heavy part of the work: tens of gigabytes of daily data per variable, processed for the whole country.</aside>
+<aside>
+## Walk the five steps
+1. **Source:** NASA's **NEX-GDDP-CMIP6**: global climate models, bias-corrected and downscaled to about **25 km**, daily values
+2. **Calculate** the metric for every grid cell and every year (for example, days above 35 °C)
+3. **Aggregate** cells to districts and blocks: an **area-weighted average**, weighted by how much of each cell falls inside the unit (guidance note §4.2)
+4. **Average over 20-year windows**, because single years are noisy
+5. **Don't trust any one model:** show the **middle value across models** and how much they disagree
+
+## In plain words
+- **Bias-corrected:** model output adjusted so its historical period matches observed climate
+- **Downscaled:** coarse global grids (often 100 km or more) refined to about 25 km
+- **Models used:** all **24** in the product; aridity up to **23** (one lacks the temperature inputs); humid-heat (WBGT) **18** (guidance note §2.1, §5)
+- The heavy part of the work: **tens of gigabytes of daily data per variable**, processed for the whole country
+</aside>
 </section>
