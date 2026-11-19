@@ -190,3 +190,28 @@ section.dark .qa-a .how { font-size: 24px; color: #44515E; }
 @keyframes rise { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: translateY(0px); } }
 .fragment { opacity: 0; transform: translateY(16px); transition: opacity 400ms ease, transform 400ms ease; }
 .fragment.visible { opacity: 1; transform: translateY(0px); }
+
+/* section openers: same agenda strip on every opener (CHG-0935) */
+.agenda-done { opacity: 0.75; }
+.agenda-done .k::after { content: " \2713"; }
+section.green .eyebrow, section.green .lede { color: #CFE6DA; }
+section.green .agenda-item { border-top-color: #F5F2EA; }
+section.green .agenda-item .k { color: #F5F2EA; }
+section.accent .agenda-item { border-top-color: var(--navy); }
+section.accent .agenda-item .k, section.accent .agenda-item p { color: var(--navy); }
+
+/* challenges cards: tags line up at the bottom (CHG-0934) */
+.challenge-cards .card .num { font-size: 84px; }
+.challenge-cards .card .tag { margin-top: auto; }
+
+/* wins cards: fill the card height (CHG-0936) */
+.win-cards .card { gap: 28px; padding: 48px 40px; }
+.win-cards .card .label { font-size: 30px; line-height: 1.45; }
+.win-cards .card .tag { font-size: 26px; padding: 8px 20px; }
+.win-cards .card > :last-child { margin-top: auto; }
+
+/* takeaway boxes: centred text, rounder corners, optional source line (CHG-0937, CHG-0938) */
+.takeaway { text-align: center; border-radius: 32px; }
+.takeaway p.takeaway-ref { font-size: 22px; font-weight: 400; line-height: 1.3; color: var(--on-dark-body); margin-top: 4px; }
+.takeaway:has(.takeaway-ref) { padding: 14px 32px; }
+#case-threats .chart { gap: 20px; }

@@ -202,6 +202,31 @@ section.dark .qa-a .how { font-size: 24px; color: #44515E; }
 .fragment { opacity: 0; transform: translateY(16px); transition: opacity 400ms ease, transform 400ms ease; }
 .fragment.visible { opacity: 1; transform: translateY(0px); }
 
+/* section openers: same agenda strip on every opener (CHG-0935) */
+.agenda-done { opacity: 0.75; }
+.agenda-done .k::after { content: " \2713"; }
+section.green .eyebrow, section.green .lede { color: #CFE6DA; }
+section.green .agenda-item { border-top-color: #F5F2EA; }
+section.green .agenda-item .k { color: #F5F2EA; }
+section.accent .agenda-item { border-top-color: var(--navy); }
+section.accent .agenda-item .k, section.accent .agenda-item p { color: var(--navy); }
+
+/* challenges cards: tags line up at the bottom (CHG-0934) */
+.challenge-cards .card .num { font-size: 84px; }
+.challenge-cards .card .tag { margin-top: auto; }
+
+/* wins cards: fill the card height (CHG-0936) */
+.win-cards .card { gap: 28px; padding: 48px 40px; }
+.win-cards .card .label { font-size: 30px; line-height: 1.45; }
+.win-cards .card .tag { font-size: 26px; padding: 8px 20px; }
+.win-cards .card > :last-child { margin-top: auto; }
+
+/* takeaway boxes: centred text, rounder corners, optional source line (CHG-0937, CHG-0938) */
+.takeaway { text-align: center; border-radius: 32px; }
+.takeaway p.takeaway-ref { font-size: 22px; font-weight: 400; line-height: 1.3; color: var(--on-dark-body); margin-top: 4px; }
+.takeaway:has(.takeaway-ref) { padding: 14px 32px; }
+#case-threats .chart { gap: 20px; }
+
 
 html, body { margin: 0; height: 100%; background: #0B1722; overflow: hidden; }
 #stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
@@ -531,15 +556,23 @@ x-shape[kind="arrow-right"] { clip-path: polygon(0 30%, 60% 30%, 60% 0, 100% 50%
 <div class="card rise" style="--i:5" data-chart-key="r20mm" data-chart-title="Very heavy rain days (≥ 20 mm), 19 districts" data-chart-note="Very heavy rain days rise in every district: +26% to +61%."><p class="num-blue">+26–61%</p><p class="label">More very heavy rain days (20 mm or more)</p></div>
 </div>
 </div>
-<div class="takeaway" data-chart-key="txge35_models" data-chart-title="Days above 35 °C: do the models agree?" data-chart-note="All 23 models show more days above 35 °C in every district."><p>Plan for heat and floods, not only drought. All 23 models agree on more hot days.</p></div>
+<div class="takeaway" data-chart-key="txge35_models" data-chart-title="Days above 35 °C: do the models agree?" data-chart-note="All 23 models show more days above 35 °C in every district."><p>Plan for heat and floods, not only drought. All 23 models agree on more hot days.</p><p class="takeaway-ref">Why: warmer air holds more moisture. “Wet gets wetter”, Held &amp; Soden 2006 · “Rich get richer”, Chou et al. 2009 · <i>Journal of Climate</i></p></div>
 <div class="footer"><p>IRT · SSP5-8.5, 2060–2080 vs 1990–2010 · middle value across models</p><p class="pnum"></p></div>
-<aside>So if not drought, what? Heat. Across all 19 districts, days above 35 °C rise by roughly 45 to 70 a year in the worst case. Kolhapur goes from 22 to 81; Mandya from 30 to 83; Meerut from 94 to 158; Ahmednagar from 100 to 150. Every one of the 23 models shows an increase. Average summer maximum temperatures rise by 2.6–3.6 °C. That matters for cane yields, for field workers during harvest, and for the cooling and water needs of distilleries. Rain arrives in bigger bursts: very heavy rain days rise 26–61%, and the heaviest 5-day rainfall by 11–26%. Kolhapur and Sangli already saw severe floods in 2019 and 2021. Under the middle scenario (SSP2-4.5) by 2040–2060, the direction is the same but smaller: about +13 to +25 hot days. Message: if you only plan for drought, you plan for the wrong future.</aside>
+<aside>So if not drought, what? Heat. Across all 19 districts, days above 35 °C rise by roughly 45 to 70 a year in the worst case. Kolhapur goes from 22 to 81; Mandya from 30 to 83; Meerut from 94 to 158; Ahmednagar from 100 to 150. Every one of the 23 models shows an increase. Average summer maximum temperatures rise by 2.6–3.6 °C. That matters for cane yields, for field workers during harvest, and for the cooling and water needs of distilleries. Rain arrives in bigger bursts: very heavy rain days rise 26–61%, and the heaviest 5-day rainfall by 11–26%. Kolhapur and Sangli already saw severe floods in 2019 and 2021. Under the middle scenario (SSP2-4.5) by 2040–2060, the direction is the same but smaller: about +13 to +25 hot days. Message: if you only plan for drought, you plan for the wrong future. On the reference in the box: Held and Soden (2006, Journal of Climate, “Robust responses of the hydrological cycle to global warming”) showed that because warmer air holds about 7% more water vapour per degree, the pattern of rainfall minus evaporation is amplified: wet regions get wetter and dry regions drier, the “wet gets wetter” idea. Chou and colleagues (2009, Journal of Climate, “Evaluating the rich-get-richer mechanism in tropical precipitation change under global warming”) showed the same for tropical rain: the rainiest convective zones, including the monsoon regions, get more. If someone pushes back: the simple rule works best over the oceans and at large scales; over land it holds in some places and not others, so we use it as the physical reason heavier rain is expected, and the district numbers come from the models themselves.</aside>
 </section>
 <section id="wins" class="green" data-transition="fade">
+<p class="eyebrow rise" style="--i:0">Weekly update · IRT · 20 November 2026</p>
+<div class="head rise" style="--i:1">
+<h1>Wins</h1>
+<p class="lede">What we have delivered</p>
+</div>
 <div class="spacer"></div>
-<p class="divider-num rise" style="--i:0">02</p>
-<h1 class="rise" style="--i:1">Wins</h1>
-<div class="spacer"></div>
+<div class="agenda rise" style="--i:2">
+<div class="agenda-item agenda-done"><p class="k">01</p><p>IRT 101</p></div>
+<div class="agenda-item agenda-current"><p class="k">02</p><p>Wins</p></div>
+<div class="agenda-item agenda-muted"><p class="k">03</p><p>Challenges</p></div>
+<div class="agenda-item agenda-muted"><p class="k">04</p><p>Questions</p></div>
+</div>
 <div class="footer"><p>India Resilience Tool</p><p class="pnum"></p></div>
 <aside>Section divider for wins.</aside>
 </section>
@@ -548,7 +581,7 @@ x-shape[kind="arrow-right"] { clip-path: polygon(0 30%, 60% 30%, 60% 0, 100% 50%
 <p class="eyebrow">02 · Wins</p>
 <h2>Two big wins</h2>
 </div>
-<div class="row big-cards" style="flex:1">
+<div class="row big-cards win-cards" style="flex:1">
 <div class="card rise" style="--i:0">
 <p class="num">v2.1</p>
 <h3>IRT v2.1 is live</h3>
@@ -563,41 +596,55 @@ x-shape[kind="arrow-right"] { clip-path: polygon(0 30%, 60% 30%, 60% 0, 100% 50%
 <p class="num">₹5 lakh<span style="font-size:0.4em; font-weight:600"> a year, not spent</span></p>
 <h3>Coastal flooding, built in-house</h3>
 <p class="label">Climate Central quoted <b>₹5 lakh a year for 8 layers</b>, and the data would stay theirs. We rebuilt their published method ourselves, and our map shows the same hotspots.</p>
-<span class="map-link compare-btn" data-map-key="coastal" data-map-title="100-year coastal flood in 2050, SSP2-4.5 (Business as usual): Odisha and West Bengal" data-map-captions="Climate Central · Coastal Risk Finder|IRT · our bathtub model" data-map-src="Left: coastal.climatecentral.org, captured 19 Nov 2026 (map data © Google). Right: IRT coastal web map, national run v4 (tiles © Esri). Same centre and zoom.">Compare with Climate Central</span>
+<span class="map-link compare-btn" data-map-key="coastal" data-map-title="100-year coastal flood in 2050, SSP2-4.5 (Business as usual): Odisha and West Bengal" data-map-captions="Climate Central · Coastal Risk Finder|IRT · our connected bathtub model" data-map-src="Left: coastal.climatecentral.org, captured 19 Nov 2026 (map data © Google). Right: IRT coastal web map, national run v4 (tiles © Esri). Same centre and zoom.">Compare with Climate Central</span>
 <p class="tag tag-next">Working model, still being refined</p>
 </div>
 </div>
 <div class="footer"><p>India Resilience Tool</p><p class="pnum"></p></div>
-<aside>Two wins. First, IRT v2.1 is live. For the first time we can show the whole of India on one interactive map; users can select districts and blocks across several States at once; and the colour bar can be edited, so a map can be set to the thresholds that matter to the user. None of this was simple. It took months of deliberation on how these features should work, and a lot of back-and-forth with the vendor to get them built. Second, we now have a working coastal-flood model of our own. Climate Central, the main source most people use, quoted about ₹5 lakh a year for a set of 8 layers, and the data would have stayed theirs. Instead we rebuilt the method they have published themselves: a "bathtub" model, which floods all land connected to the sea that lies below the 100-year flood level plus projected sea-level rise. How the bathtub model works, in four simple steps. (1) Start with a height map of the coast: for every 30-metre square of land we know how high it sits above the sea (from DeltaDTM, a free global coastal elevation map). (2) Pick a water level for the sea. That is the height a once-in-100-years storm tide reaches (the storm surge plus the tide, from a published global dataset called COAST-RP), plus how much the sea is expected to rise by 2050 (from the IPCC). A "100-year" flood does not mean once a century on a timetable; it means a 1-in-100 chance in any given year. (3) Fill the bathtub. Imagine pouring water into a bathtub whose floor is shaped like the coast: every patch of land lower than that water level goes under, but only if the water can actually reach it from the sea. A low field behind a ridge stays dry. (4) Count what is underwater: the area, and how many people live there, district by district and block by block. What it does not do: it ignores embankments and sea walls, and it assumes the water reaches its full height everywhere at once, without taking time to travel inland or drain away. So it is a screening map: it shows where to look, not how deep the water will be on a particular street. Why this approach: it is the same simple method Climate Central uses, so the two maps can be compared directly, and it runs for the whole 7,500 km coastline. We also tried a detailed flood-simulation model at Paradip; it was far too slow for the whole country, so we use it only as a check. We keep two versions: the one shown here, with the same water level as Climate Central, and a higher one that adds the effect of waves (from INCOIS figures). The higher one is closer to the highest water levels actually measured on cyclone coasts. Click "Compare with Climate Central": same place, same scenario, same settings. Left is theirs, right is ours. Point out the same hotspots: the Sundarbans and the Hooghly mouth, the Mahanadi delta around Kendrapara and Paradip, and the Puri coast. Be honest about the differences. Theirs floods central Kolkata and further up the Hooghly; ours floods more around Chilika. The likely reason is the elevation data: theirs (CoastalDEM) was specially corrected for cities, while ours (DeltaDTM) may still include some building height in dense cities. If asked "how close is it?": nationally, at the annual flood level (the only India figure Climate Central has published, in Kulp and Strauss 2019), we count about 22 million people on land below that level, against their 31 million (1.5% vs 2.6% of the population). Same pattern, somewhat smaller. If asked "is it final?": no. It's a working model; we are still checking specifics such as the Kolkata elevation and how the levels behave on cyclone coasts. But it runs nationally, and it's ours.</aside>
+<aside>Two wins. First, IRT v2.1 is live. For the first time we can show the whole of India on one interactive map; users can select districts and blocks across several States at once; and the colour bar can be edited, so a map can be set to the thresholds that matter to the user. None of this was simple. It took months of deliberation on how these features should work, and a lot of back-and-forth with the vendor to get them built. Second, we now have a working coastal-flood model of our own. Climate Central, the main source most people use, quoted about ₹5 lakh a year for a set of 8 layers, and the data would have stayed theirs. Instead we rebuilt the method they have published themselves: a "bathtub" model, which floods all land connected to the sea that lies below the 100-year flood level plus projected sea-level rise. How the bathtub model works, in four simple steps. (1) Start with a height map of the coast: for every 30-metre square of land we know how high it sits above the sea (from DeltaDTM, a free global coastal elevation map). (2) Pick a water level for the sea. That is the height a once-in-100-years storm tide reaches (the storm surge plus the tide, from a published global dataset called COAST-RP), plus how much the sea is expected to rise by 2050 (from the IPCC). A "100-year" flood does not mean once a century on a timetable; it means a 1-in-100 chance in any given year. (3) Fill the bathtub. Imagine pouring water into a bathtub whose floor is shaped like the coast: every patch of land lower than that water level goes under, but only if the water can actually reach it from the sea. A low field behind a ridge stays dry. (4) Count what is underwater: the area, and how many people live there, district by district and block by block. What it does not do: it ignores embankments and sea walls, and it assumes the water reaches its full height everywhere at once, without taking time to travel inland or drain away. So it is a screening map: it shows where to look, not how deep the water will be on a particular street. Why this approach: it is the same simple method Climate Central uses, so the two maps can be compared directly, and it runs for the whole 7,500 km coastline. We also tried a detailed flood-simulation model at Paradip; it was far too slow for the whole country, so we use it only as a check. We keep two versions: the one shown here, with the same water level as Climate Central, and a higher one that adds the effect of waves (from INCOIS figures). The higher one is closer to the highest water levels actually measured on cyclone coasts. Click "Compare with Climate Central": same place, same scenario, same settings. Left is theirs, right is ours. Point out the same hotspots: the Sundarbans and the Hooghly mouth, the Mahanadi delta around Kendrapara and Paradip, and the Puri coast. Be honest about the differences. Theirs floods central Kolkata and further up the Hooghly; ours floods more around Chilika. The likely reason is the elevation data: theirs (CoastalDEM) was specially corrected for cities, while ours (DeltaDTM) may still include some building height in dense cities. If asked "how close is it?": nationally, at the annual flood level (the only India figure Climate Central has published, in Kulp and Strauss 2019), we count about 22 million people on land below that level, against their 31 million (1.5% vs 2.6% of the population). Same pattern, somewhat smaller. If asked "is it final?": no. It's a working model; we are still checking specifics such as the Kolkata elevation and how the levels behave on cyclone coasts. But it runs nationally, and it's ours. If asked "would we get the same result with Climate Central's elevation data?": much closer, but probably not an exact match, and we cannot test it, because their elevation model (CoastalDEM) is licensed and we do not have it. Why it would get much closer: the elevation data is the biggest remaining difference. We already use their method (connected bathtub, no inland drop) and their water level (COAST-RP 100-year plus AR6 median sea-level rise), so the elevation model is the main thing left that differs. Kolkata is the clearest example: CoastalDEM was corrected specifically for cities, while DeltaDTM is built from the Copernicus surface model and may still carry some building height, which would make the city look higher and drier. That is likely, but we have not checked it. Why it still would not match exactly: first, the water-level reference. Climate Central's documentation says it sets water levels relative to local high tide; we convert COAST-RP's levels to the elevation map's reference using sea-surface heights 10 to 30 km offshore, and a difference of 20 to 30 cm in the starting level moves a lot of flat delta land in or out of the flood. Second, COAST-RP gives levels at points about 22 km apart, and how each stretch of coast gets its level from the nearest points is a choice; we do not know Climate Central's. Third, small rules: what counts as open water, what counts as connected to the sea, the minimum depth that counts as flooded (ours is 0.1 m), and the elevation model's version and resolution (their current tool uses CoastalDEM v3.0; their published India numbers used v1). Fourth, their web map resamples its tiles at each zoom level, so the screenshot is not the raw data. So the accurate claim is "same hotspots, and terrain explains most of the rest"; "identical with the same elevation data" would overstate what we know. If asked "what is COAST-RP?": it is a free, published global dataset of how high the sea can get during storms, the tide plus storm surge together, at points along every coastline, produced by Dullaart and colleagues (2021) at the Vrije Universiteit Amsterdam. How it is made: a global tide-and-surge model is run with ordinary weather from historical records, and also with thousands of years of synthetic cyclones, generated statistically so that rare, extreme cyclones are represented, not just the few that happened in recent decades. What it gives: for each coastal point, the water level for return periods such as 1-in-1, 1-in-10 and 1-in-100 years; India has 270 points, about 22 km apart. What it leaves out: waves. That is why it is our lower estimate. On the west coast the extremes come mostly from monsoon waves, so COAST-RP's 100-year level there is barely above its 1-year level. INCOIS's figures, which add a wave term, are higher at every Indian tide gauge, by 0.7 to 2.5 m, and both are probably still low on the north Bay of Bengal cyclone coast. A simple version for the room: COAST-RP tells us how high the sea climbs in a once-in-100-years storm, including cyclones, at points every 20 km or so along the coast. We then add the projected sea-level rise and fill the bathtub to that height.</aside>
 </section>
 <section id="challenges" class="accent" data-transition="fade">
+<p class="eyebrow rise" style="--i:0">Weekly update · IRT · 20 November 2026</p>
+<div class="head rise" style="--i:1">
+<h1>Challenges</h1>
+<p class="lede">What is slowing us down, and what we need</p>
+</div>
 <div class="spacer"></div>
-<p class="divider-num rise" style="--i:0">03</p>
-<h1 class="rise" style="--i:1">Challenges</h1>
-<div class="spacer"></div>
+<div class="agenda rise" style="--i:2">
+<div class="agenda-item agenda-done"><p class="k">01</p><p>IRT 101</p></div>
+<div class="agenda-item agenda-done"><p class="k">02</p><p>Wins</p></div>
+<div class="agenda-item agenda-current"><p class="k">03</p><p>Challenges</p></div>
+<div class="agenda-item agenda-muted"><p class="k">04</p><p>Questions</p></div>
+</div>
 <div class="footer"><p>India Resilience Tool</p><p class="pnum"></p></div>
 <aside>Section divider for challenges.</aside>
 </section>
 <section id="challenges-list" class="sand" data-transition="fade">
 <div class="head">
 <p class="eyebrow">03 · Challenges</p>
-<h2>[Challenges headline]</h2>
+<h2>Three things slowing us down</h2>
 </div>
-<div class="row">
-<div class="card rise" style="--i:0"><h3>[Challenge 1]</h3><p class="label">[What happened]</p><p class="label">[What we did or need]</p></div>
-<div class="card rise" style="--i:1"><h3>[Challenge 2]</h3><p class="label">[What happened]</p><p class="label">[What we did or need]</p></div>
-<div class="card rise" style="--i:2"><h3>[Challenge 3]</h3><p class="label">[What happened]</p><p class="label">[What we did or need]</p></div>
+<div class="row big-cards challenge-cards" style="flex:1">
+<div class="card rise" style="--i:0"><p class="num">1→4 weeks</p><h3>Vendor delivery</h3><p class="label">Every task needs exact instructions and several rounds of correction. The landing-page design, planned for one week, took almost a month; Abu Bakar and Kavya drew the detailed mock-ups themselves.</p><p class="tag tag-next">Landing page: 3+ weeks late</p></div>
+<div class="card rise" style="--i:1"><p class="num">784</p><h3>Vulnerability, at national scale</h3><p class="label">Hard enough for one district. Doing it well for every district in India is a research project in itself, and research time is what we have least of.</p><p class="tag tag-next">Need: time for research</p></div>
+<div class="card rise" style="--i:2"><svg viewBox="0 0 120 120" width="84" height="84" role="img" aria-label="Ira logo"><circle cx="60" cy="60" r="56" fill="#14283A"/><rect x="27" y="50" width="11" height="40" rx="5.5" fill="#F5F2EA"/><circle cx="32.5" cy="34" r="9" fill="#E07A2F"/><path d="M48 90V64a14 14 0 0 1 14-14h6" fill="none" stroke="#F5F2EA" stroke-width="11" stroke-linecap="round"/><circle cx="86" cy="72" r="14" fill="none" stroke="#F5F2EA" stroke-width="11"/><rect x="94.5" y="56" width="11" height="34" rx="5.5" fill="#F5F2EA"/></svg><h3>Ira, our AI assistant</h3><p class="label">A conversational assistant that answers questions about IRT in plain language. An early prototype runs; it needs dedicated time to grow.</p><p class="tag tag-next">Need: time to build it</p></div>
 </div>
-<div class="spacer"></div>
 <div class="footer"><p>India Resilience Tool</p><p class="pnum"></p></div>
-<aside>[To fill in later.]</aside>
+<aside>Three challenges. First, vendor delivery. The pattern is the same on almost every task: the first version is the bare minimum, and it only gets right after we spell out exactly what is needed and correct it over several rounds. A simple task turns into at least a week of back-and-forth; complicated tasks take much longer. The clearest example is the landing-page design. The agreed scope was a close match to prepdata.org, in a theme close to the web tool's. The design phase was planned for one week and took almost a month, and it only closed because Abu Bakar and Kavya produced exact, detailed mock-ups and told the designer precisely what to build. The landing page was due to go live on 25 October; it is still not live, and UAT starts next week. (Say your view on the vendor for v2.2 here, in your own words.) Second, vulnerability. Measuring vulnerability well for a single district is already hard: it needs the right indicators, data that exist at that level, and a defensible way to combine them. Scaling that to all 784 districts is a research project in its own right. With work spread across several projects, there has been very little time for the reading and method work it needs. Third, Ira, our conversational AI assistant for IRT. The idea is that anyone can ask IRT a question in plain language and get an answer drawn from our data and documentation. An early prototype runs, but it has not had dedicated time yet. The common thread across all three is time.</aside>
 </section>
 <section id="qa" class="dark" data-transition="fade">
-<p class="eyebrow">04 · Questions</p>
+<p class="eyebrow rise" style="--i:0">Weekly update · IRT · 20 November 2026</p>
+<div class="head rise" style="--i:1">
+<h1>Questions and discussion</h1>
+<p class="lede">Thank you</p>
+</div>
 <div class="spacer"></div>
-<h1 class="rise" style="--i:0">Questions and discussion</h1>
-<p class="lede rise" style="--i:1">Thank you</p>
-<div class="spacer"></div>
+<div class="agenda rise" style="--i:2">
+<div class="agenda-item agenda-done"><p class="k">01</p><p>IRT 101</p></div>
+<div class="agenda-item agenda-done"><p class="k">02</p><p>Wins</p></div>
+<div class="agenda-item agenda-done"><p class="k">03</p><p>Challenges</p></div>
+<div class="agenda-item agenda-current"><p class="k">04</p><p>Questions</p></div>
+</div>
 <div class="footer"><p>[Contact or link to the tool]</p><p class="pnum"></p></div>
 <aside>Open discussion.</aside>
 </section>
