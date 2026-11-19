@@ -223,3 +223,9 @@ section.accent .agenda-item .k, section.accent .agenda-item p { color: var(--nav
 .num-pair .num-unit { font-size: 24px; font-weight: 600; color: var(--orange-text); margin-top: 4px; }
 .challenge-cards .card > :first-child { min-height: 123px; }
 .challenge-cards .card { padding: 28px 32px 32px; }
+
+/* slide 2: absorb / cope / recover cards fill the space above the closing line (CHG-0949) */
+.res-cards { flex: 1; max-height: 380px; margin: 16px 0 40px; }
+.res-cards .card { justify-content: flex-start; padding: 56px 40px 40px; gap: 24px; }
+.res-cards .card h3 { font-size: 40px; }
+.res-cards .card .label { font-size: 30px; line-height: 1.45; }
