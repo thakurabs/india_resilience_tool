@@ -251,7 +251,13 @@ x-shape[kind="arrow-right"] { clip-path: polygon(0 30%, 60% 30%, 60% 0, 100% 50%
 .takeaway.chart-link::after { color: #F0A35E; }
 #map-modal .mm-note { font-size: clamp(13px, 1vw, 18px); color: #44515E; }
 #map-modal .mm-src { font-size: clamp(12px, 0.9vw, 16px); color: #6B7682; }
-#progress { position: absolute; left: 24px; bottom: 22px; width: 1872px; height: 6px; border-radius: 3px; background: rgba(20, 40, 58, 0.12); z-index: 20; pointer-events: none; }
+#progress { position: absolute; left: 24px; bottom: 22px; width: 1872px; height: 6px; border-radius: 3px; background: rgba(20, 40, 58, 0.12); z-index: 20; cursor: pointer; touch-action: none; }
+#progress::before { content: ''; position: absolute; left: -12px; right: -12px; top: -16px; bottom: -14px; }
+#progress .pg-label { position: absolute; bottom: 22px; transform: translateX(-50%); padding: 4px 10px; border-radius: 6px; background: #14283A; color: #F5F2EA; font: 600 20px Inter, Arial, sans-serif; white-space: nowrap; opacity: 0; transition: opacity 150ms; pointer-events: none; }
+#progress.dragging .pg-label, #progress:hover .pg-label { opacity: 1; }
+#progress.dragging .pg-fill, #progress.dragging .pg-knob { transition: none; }
+#progress .pg-knob { cursor: grab; }
+#progress.dragging .pg-knob { cursor: grabbing; }
 #progress .pg-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 3px; background: #A8461A; transition: width 600ms cubic-bezier(0.2, 0.7, 0.2, 1); }
 #progress .pg-knob { position: absolute; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; background: #A8461A; box-shadow: 0 0 0 4px rgba(245, 242, 234, 0.9); left: 0; transition: left 600ms cubic-bezier(0.2, 0.7, 0.2, 1); }
 #progress.on-dark { background: rgba(245, 242, 234, 0.22); }
@@ -595,15 +601,40 @@ var IRT_CHARTS = {"aridity": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=
   var counter = document.getElementById('counter');
   var idx = 0;
   var progress = document.createElement('div'); progress.id = 'progress'; progress.setAttribute('aria-hidden', 'true');
-  progress.innerHTML = '<div class="pg-fill"></div><div class="pg-knob"></div>';
+  progress.innerHTML = '<div class="pg-fill"></div><div class="pg-knob"></div><div class="pg-label"></div>';
   stage.appendChild(progress);
   function updateProgress() {
     var frac = slides.length > 1 ? idx / (slides.length - 1) : 1;
     progress.querySelector('.pg-fill').style.width = (frac * 100) + '%';
     var knob = progress.querySelector('.pg-knob');
     knob.style.left = (frac * 1872) + 'px';
+    var lbl = progress.querySelector('.pg-label'); lbl.style.left = (frac * 1872) + 'px'; lbl.textContent = 'Slide ' + (idx + 1) + ' / ' + slides.length;
     progress.classList.toggle('on-dark', ['dark', 'accent', 'green'].some(function (c) { return slides[idx].classList.contains(c); }));
   }
+  function slideAt(clientX) {
+    var r = progress.getBoundingClientRect();
+    var frac = Math.min(Math.max((clientX - r.left) / r.width, 0), 1);
+    return Math.round(frac * (slides.length - 1));
+  }
+  var dragging = false;
+  progress.addEventListener('pointerdown', function (e) {
+    e.preventDefault(); e.stopPropagation();
+    dragging = true; progress.classList.add('dragging');
+    try { progress.setPointerCapture(e.pointerId); } catch (err) {}
+    var t = slideAt(e.clientX); if (t !== idx) show(t, false);
+  });
+  progress.addEventListener('pointermove', function (e) {
+    if (!dragging) return;
+    var t = slideAt(e.clientX); if (t !== idx) show(t, false);
+  });
+  function endDrag(e) {
+    if (!dragging) return;
+    dragging = false; progress.classList.remove('dragging');
+    try { progress.releasePointerCapture(e.pointerId); } catch (err) {}
+  }
+  progress.addEventListener('pointerup', endDrag);
+  progress.addEventListener('pointercancel', endDrag);
+  progress.addEventListener('click', function (e) { e.stopPropagation(); });
   function closeInfo() {
     document.querySelectorAll('.info-pop.show').forEach(function (p) { p.classList.remove('show'); });
     document.querySelectorAll('.info-btn[aria-expanded="true"]').forEach(function (b) { b.setAttribute('aria-expanded', 'false'); });
@@ -772,6 +803,7 @@ var IRT_CHARTS = {"aridity": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=
   document.querySelectorAll('#stage a[href^="http"]').forEach(function (a) { a.target = '_blank'; a.rel = 'noopener noreferrer'; });
   document.addEventListener('click', function (e) {
     if (e.target.closest('#notes')) return;
+    if (e.target.closest('#progress')) return;
     if (e.target.closest('a')) return;
     if (document.querySelector('.info-pop.show')) { closeInfo(); return; }
     if (e.clientX < window.innerWidth / 4) prev(); else next();
