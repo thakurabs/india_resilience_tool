@@ -10,7 +10,7 @@
 <rect width="1440" height="800" fill="#FBFAF6"/>
 <g font-family="Inter, Arial, sans-serif" fill="#14283A">
   <text x="36" y="48" font-size="30" font-weight="700">From a broad climate picture to finer daily data</text>
-  <text x="36" y="84" font-size="22" fill="#5B6773">The same preparation is applied to each model. NASA supplies the prepared data to IRT.</text>
+  <text x="36" y="84" font-size="22" fill="#5B6773">The same preparation is applied to each model.</text>
   <g fill="#FFFFFF" stroke="#D9D2C3" stroke-width="2">
     <rect x="32" y="116" width="424" height="526" rx="20"/>
     <rect x="508" y="116" width="424" height="526" rx="20"/>

@@ -45,6 +45,9 @@ section.dark .lede { color: var(--on-dark-body); }
 .statement { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 44px; line-height: 1.25; font-weight: 500; color: var(--ink); }
 section.dark .statement { color: var(--on-dark); }
 .hl { color: var(--orange-text); }
+.greenhouse-link { text-decoration: underline dotted; text-underline-offset: 6px; cursor: pointer; }
+.greenhouse-link.chart-link::after { content: none; }
+.greenhouse-link:focus-visible { outline: 3px solid var(--orange-text); outline-offset: 5px; }
 section.dark .hl { color: var(--on-dark-accent); }
 .blue { color: var(--blue); }
 .head { display: flex; flex-direction: column; gap: 16px; }
