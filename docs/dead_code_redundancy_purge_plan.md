@@ -245,12 +245,12 @@ Vocabulary: `DELETE` / `TRIM` / `REFRESH` / `KEEP`. Rule: a doc that is the sole
 
 | Doc | Signal | Disposition |
 |---|---|---|
-| `docs/dead_code_candidate_report.md` | Every row marked done; superseded by this plan + git history | `DELETE` after skim-confirm |
+| `docs/dead_code_candidate_report.md` | Completed audit | Archived under [CHG-0888](../MANIFEST.md#archived-documentation) |
 | `docs/refactor_acceptance.md` | Completed-initiative artifact | `DELETE` after confirming no open items (note: holds a `compute_indices` doc row swept by CHG-0231) |
-| `docs/bundle_task_master.md` | Completed-initiative artifact | `DELETE` after confirming no open items |
+| `docs/bundle_task_master.md` | Historical task sheet for retired Glance and composite scoring | Archived under [CHG-0888](../MANIFEST.md#archived-documentation) |
 | `docs/pytest_baseline_failures.md` | Point-in-time baseline record | `DELETE` only after the CHG-0222 baseline capture (`pytest_baseline_<sha>.txt` in the quarantine directory) exists — that record supersedes this doc |
 | `docs/c6_workers_yearly_retention_benchmark.md` | Perf-era brief | `DELETE` only if `docs/perf_phase2_brief.md` is **committed** (it is currently untracked; a working-tree-only supersession record cannot authorize deleting tracked docs from HEAD) and it supersedes this brief; else `KEEP` |
-| `docs/c7_bundle_only_runner_design.md` | Perf-era brief | Same gate as above (perf brief must be committed first) |
+| `docs/c7_bundle_only_runner_design.md` | Closed design spike for a composite-only runner | Archived under [CHG-0888](../MANIFEST.md#archived-documentation) |
 | `docs/aqueduct_onboarding_methodology.md` (~29 KB) | Retired-CLI material; former TRIM rule dissolved by CHG-0228 (its protected function `aggregate_crosswalk_to_targets` is deleted) | `DELETE` after skim-confirm, per CHG-0228 item 5 |
 | `docs/aqueduct_field_contract.md` | Same family | `DELETE` after skim-confirm, per CHG-0228 item 5 |
 | `docs/module_responsibility_map.md` | Stale rows (e.g. `adm2_cache`) but live purpose | `REFRESH`, or fold into `MANIFEST.md` if fully redundant with it |

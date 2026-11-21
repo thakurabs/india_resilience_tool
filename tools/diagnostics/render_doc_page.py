@@ -11,8 +11,8 @@ as a paragraph, which is visible rather than silently wrong.
 
 Usage
 -----
-    python -m tools.diagnostics.render_doc_page docs/composite_scale_decisions.md \
-        --out docs/composite_scale_decisions.html
+    python -m tools.diagnostics.render_doc_page docs/functionality_contract.md \
+        --out functionality_contract.html
 """
 
 from __future__ import annotations

@@ -14,8 +14,8 @@
 > contract and the third breadcrumb level are withdrawn. **Both were reversed on 2026-09-16; see
 > the revision below and section 1.**
 >
-> Rationale, evidence and the vendor handoff contract:
-> [`docs/composite_scale_decisions.md`](docs/composite_scale_decisions.md).
+> The rationale and original vendor handoff are preserved in the
+> [CHG-0888 documentation archive](MANIFEST.md#archived-documentation).
 >
 > **Revision — 2026-09-16 (CHG-0489).** A new section 0 states the finalised Overview journey and
 > governs the clause-level sections beneath it. Section 11 records the settled user-facing naming.
@@ -774,9 +774,9 @@ default display; percentages and the exact bin range belong in the tooltip.
 
 Note that the five-band cuts become close to definitional under a rank-based ruler, where `>= 80`
 reads as "worse than 80% of pooled national observations". Whether to state that plainly or to set
-the cuts from physical values is an open methodological question; see
-[`docs/composite_scale_decisions.md`](docs/composite_scale_decisions.md), Part E. The histogram's
-bin edges are unaffected either way.
+the cuts from physical values was an open question at the time. See Part E of the
+scale decisions in the [CHG-0888 documentation archive](MANIFEST.md#archived-documentation).
+The histogram uses the same bin edges under either interpretation.
 
 The State-view layout contract is:
 

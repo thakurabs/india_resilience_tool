@@ -886,25 +886,29 @@ scientific safeguards, and completed editorial passes.
 | `BACKLOG.md` | Long-lived deferred work and shelved initiatives |
 | `HANDOFF.md` | Persistent handoff ledger |
 | `aqueduct_field_contract.md`, `aqueduct_onboarding_methodology.md` | Offline Atlas source mapping, transfer method, ordered commands, and validation |
-| `bundle_task_master.md` | Task tracking for bundle-weight methodology migration |
 | `climate_risk_indicator_inventory.md` | Working inventory for aligning dashboard taxonomy with proposed climate risk indicators |
 | `command_catalog.md` | Canonical operator-facing command catalog for dashboard prep workflows |
 | `technical_guidance_note.md` | Methodology reference rendered into the in-dashboard Read the Docs asset |
 | `figures/technical_guidance_note/fig_12_example_data.json` | Frozen single-cell ACCESS-CM2 inputs for Figure 8: 105 baseline samples, 365 daily percentile thresholds and 365 evaluation-year temperatures, with source paths and provenance. Figure generation reads this compact extract without accessing climate files. |
-| `dead_code_candidate_report.md` | Dead-code analysis notes |
 | `functionality_contract.md` | Product/functionality contract notes |
 | `lens_scoring_methodology.md` | Lens-based scoring framework (absolute/change/impact), scientific basis/references, impact-band provenance policy, score-decomposition schema, and per-metric sector lens dossiers |
-| `manual_smoke_test.md` | Manual smoke-test checklist |
+| `manual_smoke_test.md` | Manual Streamlit smoke test for district/block exploration, portfolios, exports, and Read the Docs |
 | `module_responsibility_map.md` | Historical module responsibility notes |
 | `proposal_bundle_methodology.md` | Methodology narrative for sector climate hazard pressure proposal bundles |
 | `pytest_baseline_failures.md` | Known/recorded pytest baseline failures |
 | `refactor_acceptance.md` | Refactor acceptance criteria/history |
 
-#### `docs/benchmarks/`
+#### Archived documentation
 
-| File | Purpose |
-|------|---------|
-| `bechmark_iith_groundwater_dashboard.md` | Benchmark review comparing IITH groundwater dashboard against IRT |
+CHG-0888 moved nine historical documents to
+`D:/projects/irt_cleanup_archive/CHG-0888_2f4b757_20261121_docs.zip`.
+The archive includes the old cleanup and composite task reports, the
+composite-only runner spike, the design and groundwater benchmarks, the
+colour-bar mockup notes, and the frozen CDF scale decisions and pitfalls.
+
+ZIP SHA-256 `5e97f4edf750d189710ae14d37eaf687634a345c146937e5098c539789f3340e`.
+Verify the ZIP hash and the per-file sizes and checksums in
+`CHG-0888_manifest.json` before extracting to a separate review directory.
 
 Local diagnostic logs and patch archives are ignored working artifacts, outside
 the canonical repository inventory.

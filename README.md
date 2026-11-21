@@ -292,6 +292,9 @@ streamlit run india_resilience_tool/app/main.py
 
 Open: `http://localhost:8501`
 
+Use the [manual dashboard smoke test](docs/manual_smoke_test.md) to verify
+district and block exploration, portfolios, and exports after a change.
+
 The map uses standard OpenStreetMap tiles (no API key required), with labels
 embedded in the basemap beneath the risk polygons. Loading the basemap requires
 internet access and follows the [OpenStreetMap tile usage policy](https://operations.osmfoundation.org/policies/tiles/).
