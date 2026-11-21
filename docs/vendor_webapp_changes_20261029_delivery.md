@@ -22,7 +22,7 @@ Every edit has an ID (R1, D2, ...), a file, and one of these actions:
 - **Find / Replace with:** search the file for the Find text (copy it from the block), then paste the Replace block over it. The Find text matches exactly one place in the file unless the edit says otherwise.
 - **Delete:** remove the text described, including the lines named as the first and last line.
 
-The Find texts were copied from the source you shared (`resillence-dev-backup.tar.gz`). If your current file has changed since then and a Find text does not match, make the same change at the slug or key the edit names, and tell us which edit did not match.
+The Find texts were copied from the source code on resilience-dev. If your current file has changed since then and a Find text does not match, make the same change at the slug or key the edit names, and tell us which edit did not match.
 
 Indentation in the blocks matches the files: two spaces for top-level keys, four for fields inside them. JavaScript keys in `metricRegistry.js` are quoted, as in the rest of that file.
 
