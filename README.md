@@ -704,6 +704,11 @@ python -m tools.runs.prepare_dashboard climate-hazards --level district --audit-
 
 ### Prepare the dashboard package with the canonical runner
 
+The older single-process climate compute CLI and two standalone profilers are
+retired (CHG-0231). Use the canonical runner below or
+`python -m tools.pipeline.compute_indices_multiprocess`; see
+[restoration details](docs/ARCHIVED_TOOLS.md).
+
 ```bash
 python -m tools.runs.prepare_dashboard dashboard-package
 ```

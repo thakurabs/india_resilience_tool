@@ -730,6 +730,10 @@ First prototype of the data-analysis assistant (CHG-0860), following `assistant/
 
 ### `tools/pipeline/`
 
+The older single-process climate CLI and the standalone all-family/SPI profilers
+were retired under CHG-0231. The multiprocess runtime and bootstrap remain live;
+see [archived tools](docs/ARCHIVED_TOOLS.md) for restoration.
+
 | File | Purpose |
 |------|---------|
 | `__init__.py` | Package marker |
@@ -738,7 +742,6 @@ First prototype of the data-analysis assistant (CHG-0860), following `assistant/
 | `build_master_metrics.py` | CLI wrapper around `compute.master_builder` |
 | `compute_indices_cli_common.py` | Shared lightweight parser and banner helpers for the climate compute bootstrap/runtime split |
 | `compute_indices_bootstrap.py` | Thin bootstrap CLI that prints immediately, then imports the heavy climate compute runtime |
-| `compute_indices.py` | Older single-process compute pipeline (district/block oriented) |
 | `compute_indices_multiprocess.py` | Main multi-process climate compute runtime for admin district/block, now using source-inventory prewarm plus validated marker signatures |
 
 ### `tools/runs/`

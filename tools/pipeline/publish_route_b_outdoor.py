@@ -130,7 +130,7 @@ def load_assembly(assembly_dir: Path, work_dir: Path, models: list[str]) -> tupl
 def path_safe(name: str) -> str:
     """Sanitise one admin name for a path component, exactly as the pipeline does.
 
-    ``tools/pipeline/compute_indices.py`` writes the processed tree with
+    The established processed-tree convention encodes unit names with
     ``name.replace(" ", "_").replace("/", "_")``, and the optimised builder globs
     that tree by position rather than by name, so the convention has to match
     character for character or the two trees disagree. Andhra Pradesh's
@@ -455,7 +455,7 @@ def _state_task(job: tuple) -> dict:
     # optimised builder carries that name straight into `state=Andhra Pradesh.parquet`.
     # Sanitising it here would publish `state=Andhra_Pradesh.parquet`, a key the
     # dashboard would not match. Only district and block names are sanitised, exactly
-    # as `tools/pipeline/compute_indices.py` does.
+    # as required by the established processed-tree convention.
     state_root = root / slug / state
     state_root.mkdir(parents=True, exist_ok=True)
     files = 0
