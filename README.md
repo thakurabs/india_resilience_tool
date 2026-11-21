@@ -278,6 +278,37 @@ python -c "import pyarrow as pa; import altair, jsonschema; print('pyarrow', pa.
 python -c "from climate_indices import compute, indices; print('climate-indices OK')"
 ```
 
+### Geospatial environment troubleshooting
+
+Use this check for `proj.db` errors, an invalid `EPSG:4326` projection,
+or GDAL/PROJ library errors. Activate the affected Conda environment and
+inspect the installed packages before changing it.
+
+```bash
+conda list --show-channel-urls
+python -m pip list --format=columns
+python -c "import os; print('PROJ_LIB:', os.getenv('PROJ_LIB')); print('PROJ_DATA:', os.getenv('PROJ_DATA')); import pyproj; from pathlib import Path; data = Path(pyproj.datadir.get_data_dir()); print('pyproj:', pyproj.__version__, pyproj.__file__); print('PROJ:', pyproj.proj_version_str); print('Data directory:', data); print('proj.db present:', (data / 'proj.db').is_file()); print(pyproj.CRS('EPSG:4326'))"
+```
+
+1. If `PROJ_LIB` or `PROJ_DATA` is set, find the setting in the shell profile,
+   Conda activation scripts, or Windows user/system environment. Clear the
+   override and retry the projection check in a fresh shell.
+2. Confirm the package sources using the Conda channel records and the
+   imported module path. Seeing a package in both listings is insufficient to
+   identify its installer. If there is a bundled data directory such as
+   `site-packages/pyproj/proj_dir` or `gdal_data`, verify its ownership before
+   removing any confirmed leftovers.
+3. If diagnostics confirm a pip replacement, remove the confirmed pip
+   installation and repair the affected packages from conda-forge. If the
+   Conda records show a PROJ version mismatch, repair the related packages
+   together from conda-forge. For the `pyproj` stack, the repair command is
+   `conda install -c conda-forge --force-reinstall pyproj proj proj-data`.
+4. Repeat the diagnostic block. Confirm the expected module path and data
+   directory, the presence of `proj.db`, and successful `EPSG:4326` lookup.
+
+Use the diagnosed environment repair for this class of failure. Keep
+`environment.yml` pins for project requirements.
+
 ### Run the dashboard
 
 ```bash
@@ -958,9 +989,21 @@ and runtime assets keep their current contracts.
 
 ### Tests
 
+Start with a focused test file for the changed feature. This command runs the
+configuration tests.
+
+```bash
+python -m pytest -q tests/test_config.py
+```
+
+Run the full suite when the scope calls for it. Allow time for the full run.
+
 ```bash
 python -m pytest -q
 ```
+
+For suite coverage when the coverage plugin is installed, use
+`python -m pytest --cov=india_resilience_tool`.
 
 ### Formatting and checks
 

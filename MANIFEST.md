@@ -370,7 +370,7 @@ CHG-0038 scope note: `jrc_flood_depth_index_rp100` and `r95p_interannual_variabi
 | `python -m tools.geodata.clean_river_network --src <path> --overwrite` | Clean Survey of India river network into canonical river artifacts |
 | `python -m tools.geodata.build_river_topology --overwrite` | Build topology-ready river reaches, nodes, adjacency, and QA artifacts |
 | `python -m tools.pipeline.enrich_river_network_districts [--dry-run]` | Spatial-join cleaned river display with districts and rewrite `river_network_display.geojson` in place with a `district_names_clean` column (drives admin-view river overlay; backs up original to `.bak` on first run) |
-| `python -m pytest -q` | Run tests |
+| [Tests](README.md#tests) | Focused checks, full suite, and coverage commands |
 
 ### Key environment variables
 
@@ -765,9 +765,7 @@ and `tests/test_validate_aqueduct_workflow.py`.
 
 ### Test entrypoint
 
-```bash
-python -m pytest -q
-```
+See [README tests](README.md#tests) for the test commands.
 
 ### Test modules under `tests/`
 
