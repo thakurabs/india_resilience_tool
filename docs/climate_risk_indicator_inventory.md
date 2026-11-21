@@ -140,14 +140,18 @@ are retired history. Active agriculture scoring is now
 | `population_total` | Total Population | No explicit threshold |
 | `population_density` | Population Density | No explicit threshold |
 
-### 1.11 Aqueduct Water Risk
+### 1.11 Aqueduct Water Risk (offline)
 
-| Slug | Dashboard label | Threshold / rule currently used |
-|---|---|---|
-| `aq_water_stress` | Aqueduct Water Stress | No explicit threshold in dashboard registry |
-| `aq_interannual_variability` | Aqueduct Interannual Variability | No explicit threshold in dashboard registry |
-| `aq_seasonal_variability` | Aqueduct Seasonal Variability | No explicit threshold in dashboard registry |
-| `aq_water_depletion` | Aqueduct Water Depletion | No explicit threshold in dashboard registry |
+Aqueduct Water Risk Atlas metrics are available through the offline workflow
+and excluded from dashboard coverage. The rows below record the source metrics.
+See [the Atlas field contract](aqueduct_field_contract.md).
+
+| Offline metric slug | Metric |
+|---|---|
+| `aq_water_stress` | Aqueduct Water Stress |
+| `aq_interannual_variability` | Aqueduct Interannual Variability |
+| `aq_seasonal_variability` | Aqueduct Seasonal Variability |
+| `aq_water_depletion` | Aqueduct Water Depletion |
 
 ### 1.12 Groundwater Status & Availability
 
@@ -313,7 +317,7 @@ This section consolidates the indicators in section `2.1` that are not presently
 | R99p | No `R99p` metric appears in section `1` | `r95p_very_wet_precip`, `r95ptot_contribution_pct` |
 | Heatwave days | Section `1` has heatwave-related metrics, but not the sector-specific trend indicator named in the proposal document | `hwfi_tmean_90p`, `hwfi_events_tmean_90p`, `wsdi_warm_spell_days` |
 | Hourly rainfall | No hourly rainfall metric appears in section `1` | No direct current dashboard equivalent |
-| Low River Flow Months (SPI3 proxy) | No explicit low-river-flow proxy metric appears in section `1`; proposed definition is count of months in a year where `SPI3 < -1`, with higher values treated as worse | SPI drought metrics; Aqueduct water-risk metrics |
+| Low River Flow Months (SPI3 proxy) | No explicit low-river-flow proxy metric appears in section `1`; proposed definition is count of months in a year where `SPI3 < -1`, with higher values treated as worse | SPI drought metrics |
 | R95p variability | Section `1` has raw `R95p`, but not the variability indicator named for hydropower risk | `r95p_very_wet_precip`, `r95ptot_contribution_pct` |
 | Multi-day heavy rainfall | No dedicated multi-day heavy-rainfall trigger exists in section `1` | `pr_max_5day_precip`, `cwd_consecutive_wet_days` |
 | Heatwave duration | Section `1` has heatwave-related duration metrics, but not the thresholded sector-specific versions used in section `2.1` | `wsdi_warm_spell_days`, `hwfi_tmean_90p` |
@@ -347,7 +351,7 @@ Implementation contract used in this section:
 | R99p | Yes | Investment now uses lens-decomposed emergence / concentration scoring with no impact band | implemented | Proposal-only base metric now uses the admin grid-first percentile-rainfall path with locked `1990-2010` baseline, `linear` quantile, and strict `>` exceedance; hydro remains legacy | `r99p_extreme_wet_precip` | Registry slug `r99p_extreme_wet_precip`; admin district/block grid-first compute lives in `india_resilience_tool/compute/extreme_rainfall_gridfirst.py`, while hydro and non-admin callers stay on the legacy `percentile_precipitation_total()` path in [tools/pipeline/compute_indices_multiprocess.py](/mnt/d/projects/india_resilience_tool/tools/pipeline/compute_indices_multiprocess.py:1566) |
 | Heatwave days | Yes | Investment now uses lens-decomposed HWFI pressure with impact band `5-15 days/yr` | need only thresholding / derivation | Reuse existing percentile-based heatwave-days metric as the absolute/change/impact input for Investment rather than computing a yearly trend | `hwfi_tmean_90p` | Existing function `heatwave_frequency_percentile()` in [tools/pipeline/compute_indices_multiprocess.py](/mnt/d/projects/india_resilience_tool/tools/pipeline/compute_indices_multiprocess.py:1273); current registry slug `hwfi_tmean_90p` in [india_resilience_tool/config/metrics_registry.py](/mnt/d/projects/india_resilience_tool/india_resilience_tool/config/metrics_registry.py:704) |
 | Hourly rainfall | No | `>= 50 mm/hr` | need new data source | Explicitly excluded from implementation with current daily-input workflow; do not implement unless hourly source data are onboarded later | No direct current dashboard equivalent | No current daily-pipeline function; `compute_indices_multiprocess.py` currently operates on daily data inputs |
-| Low River Flow Months (SPI3 proxy) | No | Count of months in a year where `SPI3 < -1`; higher is worse | need only thresholding / derivation | Persist a reusable SPI3-derived low-flow proxy metric using the existing SPI3 threshold-count pattern | Closest current coverage: SPI drought metrics; Aqueduct water-risk metrics | Closest existing registry pattern: SPI3 threshold-count metrics in [india_resilience_tool/config/metrics_registry.py](/mnt/d/projects/india_resilience_tool/india_resilience_tool/config/metrics_registry.py:1360) |
+| Low River Flow Months (SPI3 proxy) | No | Count of months in a year where `SPI3 < -1`; higher is worse | need only thresholding / derivation | Persist a reusable SPI3-derived low-flow proxy metric using the existing SPI3 threshold-count pattern | Closest current coverage: SPI drought metrics | Closest existing registry pattern: SPI3 threshold-count metrics in [india_resilience_tool/config/metrics_registry.py](/mnt/d/projects/india_resilience_tool/india_resilience_tool/config/metrics_registry.py:1360) |
 | R95p variability | No | Interannual CV of yearly `R95p`; if mean `R95p` is too small for stable CV, fall back to interannual standard deviation | need new compute | New derived variability metric on top of existing yearly `R95p` outputs using CV as the default hydrology-oriented variability measure, with SD fallback for low-mean cases | `r95p_very_wet_precip`, `r95ptot_contribution_pct` | Base function `percentile_precipitation_total()` in [tools/pipeline/compute_indices_multiprocess.py](/mnt/d/projects/india_resilience_tool/tools/pipeline/compute_indices_multiprocess.py:1566) |
 | Multi-day heavy rainfall | No | `>= 2 consecutive days >= 150 mm` | need new compute | Net-new event-style metric; related to Rx / wet-spell logic but not currently encoded as written | Closest current coverage: `pr_max_5day_precip`, `cwd_consecutive_wet_days` | No direct current function; adjacent functions are `rx5day()` and `consecutive_wet_days()` in [tools/pipeline/compute_indices_multiprocess.py](/mnt/d/projects/india_resilience_tool/tools/pipeline/compute_indices_multiprocess.py:1527) and [tools/pipeline/compute_indices_multiprocess.py](/mnt/d/projects/india_resilience_tool/tools/pipeline/compute_indices_multiprocess.py:1549) |
 | Heatwave duration | No | Reuse `wsdi_warm_spell_days` for proposal-aligned heatwave duration handling | need only thresholding / derivation | Reuse existing percentile-based spell-duration metric instead of introducing literal geography-specific threshold logic | `wsdi_warm_spell_days` | Existing heatwave helpers include `warm_spell_duration_index()` in [tools/pipeline/compute_indices_multiprocess.py](/mnt/d/projects/india_resilience_tool/tools/pipeline/compute_indices_multiprocess.py:1197) |

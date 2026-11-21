@@ -2,6 +2,12 @@
 
 **Plan Status:** Reviewed and ready for execution after explicit approval
 
+**Atlas scope update (CHG-0881)**
+
+CHG-0881 supersedes the CHG-0228 wholesale removal instructions below. The
+dashboard integration was retired. The standalone Atlas tools, tests, and
+[offline methodology](aqueduct_onboarding_methodology.md) remain active.
+
 **Planning Snapshot:** `GIT:add_flood_depth@37cac63`
 
 **Planning Working Tree:** Dirty; 13 untracked files, no tracked modifications

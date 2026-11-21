@@ -10,6 +10,10 @@ python -m tools.runs.prepare_dashboard --help
 
 Run it from the repo root with the correct Conda environment active.
 
+Aqueduct Water Risk uses [standalone offline commands](aqueduct_onboarding_methodology.md#command-reference)
+for basin/sub-basin and district/block preparation and validation. The dashboard
+runner excludes Atlas jobs and uses `validate` for the dashboard pytest set (CHG-0881).
+
 ## Documentation assets
 
 ### Regenerate the in-dashboard Technical Guidance Note
@@ -31,36 +35,6 @@ python -m tools.docs.build_technical_note_html --dry-run
 
 ```bash
 python -m tools.runs.prepare_dashboard list
-```
-
-### Preview an Aqueduct run without executing anything
-
-```bash
-python -m tools.runs.prepare_dashboard aqueduct --plan-only
-```
-
-### Run the full Aqueduct workflow
-
-```bash
-python -m tools.runs.prepare_dashboard aqueduct
-```
-
-Default bundle contents:
-- canonical block-boundary refresh
-- district crosswalk
-- block crosswalk
-- hydro crosswalk
-- admin masters
-- hydro masters
-- `processed_optimised` refresh
-- persisted Glance view-model refresh under `processed_optimised/context/glance/v1/`
-- optimized parity audit
-- Aqueduct validation
-
-Optional raw baseline prep:
-
-```bash
-python -m tools.runs.prepare_dashboard aqueduct --prepare-baseline --source-gdb /path/to/Aq40_Y2023D07M05.gdb --baseline-csv /path/to/Aqueduct40_baseline_annual_y2023m07d05.csv
 ```
 
 ### Run climate hazard processing
@@ -349,7 +323,6 @@ This bundle now includes:
 - canonical block-boundary refresh
 - climate hazard compute + master builds
 - optimized bundle refresh + audit
-- Aqueduct prep + validation
 - population exposure master builds
 - built-up area exposure master builds
 - agricultural LULC exposure master builds
@@ -364,17 +337,23 @@ python -m tools.runs.prepare_dashboard dashboard-package --include-pytest
 
 ### Run validation only
 
+Preview the focused pytest suite without executing it:
+
 ```bash
-python -m tools.runs.prepare_dashboard validate --overwrite --include-pytest
+python -m tools.runs.prepare_dashboard validate --plan-only
 ```
+
+Run the suite:
+
+```bash
+python -m tools.runs.prepare_dashboard validate
+```
+
+`validate` always runs the default validation tests. `--include-pytest` remains accepted for compatibility.
 
 ### Run a single step
 
 Examples:
-
-```bash
-python -m tools.runs.prepare_dashboard aqueduct-block-crosswalk --overwrite
-```
 
 ```bash
 python -m tools.runs.prepare_dashboard climate-compute --level hydro --metrics tas_annual_mean prcptot
@@ -512,18 +491,6 @@ Notes:
 - hydropower proposal runs also persist the helper `r95p_interannual_variability` masters under `IRT_DATA_DIR/processed/r95p_interannual_variability/<state>/`
 - proposal bundles are intentionally not added to the current dashboard UI in this pass
 
-### Aqueduct
-
-```bash
-python -m tools.geodata.prepare_aqueduct_baseline --help
-python -m tools.geodata.build_aqueduct_admin_crosswalk --help
-python -m tools.geodata.build_aqueduct_block_crosswalk --help
-python -m tools.geodata.build_aqueduct_hydro_crosswalk --help
-python -m tools.geodata.build_aqueduct_admin_masters --help
-python -m tools.geodata.build_aqueduct_hydro_masters --help
-python -m tools.geodata.validate_aqueduct_workflow --help
-```
-
 ### Population exposure
 
 ```bash
@@ -609,7 +576,7 @@ python -m pytest -q
 Targeted validation set used by the runner:
 
 ```bash
-python -m pytest -q tests/test_build_blocks_geojson.py tests/test_prepare_aqueduct_baseline.py tests/test_aqueduct_admin_transfer.py tests/test_aqueduct_hydro_transfer.py tests/test_groundwater_district_masters.py tests/test_population_admin_masters.py tests/test_validate_aqueduct_workflow.py tests/test_metrics_registry.py tests/test_config.py tests/test_available_states.py tests/test_crosswalk_generator.py
+python -m pytest -q tests/test_build_blocks_geojson.py tests/test_groundwater_district_masters.py tests/test_jrc_flood_depth_admin_masters.py tests/test_population_admin_masters.py tests/test_built_up_area_admin_masters.py tests/test_lulc_admin_masters.py tests/test_rural_facilities_admin_masters.py tests/test_metrics_registry.py tests/test_config.py tests/test_available_states.py tests/test_crosswalk_generator.py tests/test_prepare_dashboard_runner.py
 ```
 
 ## Expected outputs
@@ -617,12 +584,6 @@ python -m pytest -q tests/test_build_blocks_geojson.py tests/test_prepare_aquedu
 ### Climate hazards
 - processed climate artifacts under `IRT_DATA_DIR/processed/{metric}/...`
 - master CSVs from `tools.pipeline.build_master_metrics`
-
-### Aqueduct
-- crosswalks under `IRT_DATA_DIR/aqueduct/`l
-- district/block masters under `IRT_DATA_DIR/processed/{metric_slug}/{state}/`
-- hydro masters under `IRT_DATA_DIR/processed/{metric_slug}/hydro/`
-- validation bundles under `IRT_DATA_DIR/aqueduct/validation/{metric_slug}/`
 
 ### Population exposure
 - canonical block GeoJSON under `IRT_DATA_DIR/blocks_4326.geojson`

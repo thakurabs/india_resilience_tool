@@ -80,16 +80,12 @@ STAGE_RULES: tuple[tuple[str, str], ...] = (
     ("rural-facilities-admin-masters", "02_exposure_context"),
     ("groundwater-district-masters", "02_exposure_context"),
     ("jrc-flood-depth-admin-masters", "02_exposure_context"),
-    ("aqueduct-baseline", "02_exposure_context"),
-    ("aqueduct-admin-masters", "02_exposure_context"),
-    ("aqueduct-hydro-masters", "02_exposure_context"),
     ("climate-masters", "03_admin_aggregation"),
     ("admin-exposure-summary", "03_admin_aggregation"),
     ("composite-masters", "04_bundle_assembly"),
     ("proposal-bundles", "04_bundle_assembly"),
     ("processed-optimised-build", "05_optimized_publish"),
     ("processed-optimised-audit", "05_optimized_publish"),
-    ("aqueduct-validate", "06_validation"),
     ("pytest-validation", "06_validation"),
 )
 

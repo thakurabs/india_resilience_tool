@@ -9,6 +9,11 @@ not depend on the legacy `processed/` tree for normal runtime rendering.
 
 ## Current Bundle Snapshot
 
+**Historical scope note (CHG-0881):** the Aqueduct examples and availability rows
+below describe the inspected CHG-0389 bundle. The Atlas has since moved outside
+the dashboard build. See [the offline Atlas workflow](aqueduct_onboarding_methodology.md)
+for current preparation and validation steps.
+
 The examples below refer to the local bundle inspected at:
 
 ```text

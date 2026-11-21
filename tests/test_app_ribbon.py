@@ -323,7 +323,7 @@ def test_domain_options_hide_valid_bundles_retired_from_the_pillar(monkeypatch, 
 def test_domain_options_for_non_dashboard_context_preserve_existing_registry_order(monkeypatch, tmp_path: Path) -> None:
     monkeypatch.setattr(
         "india_resilience_tool.app.ribbon.get_domains_for_pillar",
-        lambda *args, **kwargs: ["Population Exposure", "Aqueduct Water Risk"],
+        lambda *args, **kwargs: ["Population Exposure", "Heat Risk"],
     )
 
     # CHG-0273: the dashboard-bundle reordering only fires for admin district/block
@@ -336,7 +336,7 @@ def test_domain_options_for_non_dashboard_context_preserve_existing_registry_ord
         data_dir=tmp_path,
     )
 
-    assert options == ["Population Exposure", "Aqueduct Water Risk"]
+    assert options == ["Population Exposure", "Heat Risk"]
 
 
 def test_selected_state_for_admin_master_loading_clamps_to_supported_metric_states(monkeypatch) -> None:

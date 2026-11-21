@@ -67,13 +67,9 @@ IRT combines processed climate-model outputs, boundary layers, rankings, trends,
   - extent is stored as a `0-1` fraction, displayed as a percent, and uses total-polygon-area semantics at both block and district levels
   - optional `Reference overlays` sidebar section in admin district/block views can display the RP-100 flood-depth raster as a display-only overlay
   - the dashboard runtime reads only exported overlay artifacts, not the raw `RP100_depth.tif`
-- Retained offline Aqueduct tooling (retired from the dashboard):
-  - Aqueduct water stress on district and block units
-  - Aqueduct interannual variability on district and block units
-  - Aqueduct seasonal variability on district and block units
-  - Aqueduct water depletion on district and block units
-  - native Aqueduct scenarios: `historical`, `bau`, `opt`, `pes`
-  - Aqueduct metrics and its domain are absent from the dashboard registry; producer modules and runner commands remain in the repository pending separate retirement
+- The Aqueduct Water Risk Atlas is available as an [offline workflow](docs/aqueduct_onboarding_methodology.md#command-reference)
+  for basin/sub-basin and district/block processing. Its metrics are outside dashboard
+  selection and the dashboard build (CHG-0881).
 - Map view and rankings table for district and block levels
 - Fine-grain performance guards:
   - `Admin -> Block` requires a selected state before rendering map or rankings
@@ -506,29 +502,6 @@ Place these in `IRT_DATA_DIR`:
 - `river_topology_qa.csv` (optional topology QA artifact)
 - `river_missing_assignments.csv` (optional focused diagnostics for unresolved river hydro assignments)
 - `river_missing_assignments.geojson` (optional visual-debug layer for unresolved river hydro assignments)
-- `aqueduct/baseline_clean_india.geojson` (optional canonical Aqueduct baseline artifact for onboarding, derived from clean `future_annual` geometry + aggregated baseline CSV metrics)
-- `aqueduct/baseline_clean_india_qa.csv` (optional QA diagnostics for the clean Aqueduct baseline artifact)
-- `aqueduct/future_annual_india.geojson` (optional India-only Aqueduct `future_annual` geometry subset keyed by `pfaf_id`)
-- `aqueduct/aqueduct_basin_crosswalk.csv` (optional Aqueduct HydroSHEDS ↔ SOI basin overlap table)
-- `aqueduct/aqueduct_subbasin_crosswalk.csv` (optional Aqueduct HydroSHEDS ↔ SOI sub-basin overlap table)
-- `aqueduct/aqueduct_district_crosswalk.csv` (optional Aqueduct HydroSHEDS ↔ district overlap table for direct admin transfer)
-- `aqueduct/aqueduct_block_crosswalk.csv` (optional Aqueduct HydroSHEDS ↔ block overlap table for direct admin transfer)
-- `aqueduct/aq_water_stress_basin_master_qa.csv` (optional QA for the Aqueduct basin master build)
-- `aqueduct/aq_water_stress_subbasin_master_qa.csv` (optional QA for the Aqueduct sub-basin master build)
-- `aqueduct/aq_water_stress_district_master_qa.csv` (optional QA for the Aqueduct district master build)
-- `aqueduct/aq_water_stress_block_master_qa.csv` (optional QA for the Aqueduct block master build)
-- `aqueduct/aq_interannual_variability_basin_master_qa.csv` (optional QA for Aqueduct interannual-variability basin masters)
-- `aqueduct/aq_interannual_variability_subbasin_master_qa.csv` (optional QA for Aqueduct interannual-variability sub-basin masters)
-- `aqueduct/aq_interannual_variability_district_master_qa.csv` (optional QA for Aqueduct interannual-variability district masters)
-- `aqueduct/aq_interannual_variability_block_master_qa.csv` (optional QA for Aqueduct interannual-variability block masters)
-- `aqueduct/aq_seasonal_variability_basin_master_qa.csv` (optional QA for Aqueduct seasonal-variability basin masters)
-- `aqueduct/aq_seasonal_variability_subbasin_master_qa.csv` (optional QA for Aqueduct seasonal-variability sub-basin masters)
-- `aqueduct/aq_seasonal_variability_district_master_qa.csv` (optional QA for Aqueduct seasonal-variability district masters)
-- `aqueduct/aq_seasonal_variability_block_master_qa.csv` (optional QA for Aqueduct seasonal-variability block masters)
-- `aqueduct/aq_water_depletion_basin_master_qa.csv` (optional QA for Aqueduct water-depletion basin masters)
-- `aqueduct/aq_water_depletion_subbasin_master_qa.csv` (optional QA for Aqueduct water-depletion sub-basin masters)
-- `aqueduct/aq_water_depletion_district_master_qa.csv` (optional QA for Aqueduct water-depletion district masters)
-- `aqueduct/aq_water_depletion_block_master_qa.csv` (optional QA for Aqueduct water-depletion block masters)
 - `population-*/population/ind_pop_2025_CN_1km_R2025A_UA_v1.tif` (optional source raster for population exposure onboarding)
 - `population/overlay/population_exposure_2025_overlay.png` (optional display-only population exposure overlay)
 - `population/overlay/population_exposure_2025_overlay_meta.json` (optional population overlay metadata)
@@ -544,16 +517,6 @@ Place these in `IRT_DATA_DIR`:
 - `groundwater/groundwater_district_alias_template.csv` (optional template for manual groundwater district alias curation)
 
 All boundary GeoJSONs are expected in `EPSG:4326`.
-
-Aqueduct methodology note:
-
-The following notes and commands describe retained offline Aqueduct tooling.
-Aqueduct is absent from the dashboard registry; these workflows do not enable
-Aqueduct selection in the current dashboard.
-
-- See [`docs/aqueduct_onboarding_methodology.md`](docs/aqueduct_onboarding_methodology.md) for the full post-processing workflow, including `pfaf_id`-based baseline cleanup and HydroSHEDS → SOI hydro transfer.
-- That methodology doc also includes a short "How to read the validation package" section for interpreting the generated Aqueduct validation outputs.
-- See [`docs/aqueduct_field_contract.md`](docs/aqueduct_field_contract.md) for the current Aqueduct source-field mappings used by the onboarded Aqueduct district, block, and hydro metrics.
 
 ### Processed outputs layout
 
@@ -583,9 +546,9 @@ processed/{metric_slug}/{state}/
 └── blocks/
 ```
 
-#### Legacy hydro layout (retired)
+#### Legacy hydro climate layout (retired)
 
-The offline basin/sub-basin **climate** compute pipeline has been retired, so `processed/{metric_slug}/hydro/` is no longer produced or consumed for climate metrics. Any pre-existing `processed/{metric_slug}/hydro/` trees from earlier runs are inert and are not read by the dashboard. The historical layout was:
+The basin/sub-basin climate compute pipeline is retired. The offline Aqueduct Water Risk Atlas workflow still writes scenario-period basin and sub-basin masters under `processed/{metric_slug}/hydro/`. The historical climate layout also held yearly series:
 
 ```text
 processed/{metric_slug}/hydro/
@@ -597,39 +560,6 @@ processed/{metric_slug}/hydro/
 └── sub_basins/
     ├── {basin}/{sub_basin}/{model}/{scenario}/{sub_basin}_yearly.csv
     └── ensembles/{basin}/{sub_basin}/{scenario}/{sub_basin}_yearly_ensemble.csv
-```
-
-The retained offline Aqueduct hydro builder still writes SOI basin/sub-basin masters under the same `processed/{metric_slug}/hydro/` convention, but these are not surfaced in the admin-only dashboard. Its currently supported slugs are:
-
-```text
-processed/aq_water_stress/hydro/
-├── master_metrics_by_basin.csv
-└── master_metrics_by_sub_basin.csv
-
-processed/aq_interannual_variability/hydro/
-├── master_metrics_by_basin.csv
-└── master_metrics_by_sub_basin.csv
-
-processed/aq_seasonal_variability/hydro/
-├── master_metrics_by_basin.csv
-└── master_metrics_by_sub_basin.csv
-
-processed/aq_water_depletion/hydro/
-├── master_metrics_by_basin.csv
-└── master_metrics_by_sub_basin.csv
-```
-
-The same onboarded Aqueduct slugs also support direct district and block masters under:
-
-```text
-processed/aq_water_stress/{state}/master_metrics_by_district.csv
-processed/aq_water_stress/{state}/master_metrics_by_block.csv
-processed/aq_interannual_variability/{state}/master_metrics_by_district.csv
-processed/aq_interannual_variability/{state}/master_metrics_by_block.csv
-processed/aq_seasonal_variability/{state}/master_metrics_by_district.csv
-processed/aq_seasonal_variability/{state}/master_metrics_by_block.csv
-processed/aq_water_depletion/{state}/master_metrics_by_district.csv
-processed/aq_water_depletion/{state}/master_metrics_by_block.csv
 ```
 
 Population exposure metrics currently support direct admin masters under:
@@ -775,8 +705,8 @@ python -m tools.runs.prepare_dashboard dashboard-package
 ```
 
 The runner contains climate-hazard, exposure and groundwater preparation flows, optional JRC flood-depth preparation,
-and optimized refresh/audit stages. It also retains Aqueduct orchestration branches even though Aqueduct is absent
-from the dashboard registry; inspect `--plan-only` for the actual scope of a run.
+and optimized refresh/audit stages. Inspect `--plan-only` for the actual scope of a run. Run the
+[offline Atlas commands](docs/aqueduct_onboarding_methodology.md#command-reference) separately for Aqueduct Water Risk.
 When block-level products are part of the run, the runner now refreshes the canonical
 `IRT_DATA_DIR/blocks_4326.geojson` first.
 
@@ -949,8 +879,6 @@ This utility inspects the canonical `waterbasin_goi.shp`, can repair invalid hyd
 
 ```bash
 python -m tools.geodata.build_district_subbasin_crosswalk --overwrite
-python -m tools.geodata.build_aqueduct_hydro_crosswalk --overwrite
-python -m tools.geodata.build_aqueduct_hydro_masters --overwrite
 ```
 
 ### Build the remaining polygon crosswalks
@@ -960,53 +888,6 @@ python -m tools.geodata.build_block_subbasin_crosswalk --overwrite
 python -m tools.geodata.build_district_basin_crosswalk --overwrite
 python -m tools.geodata.build_block_basin_crosswalk --overwrite
 ```
-
-### Build the clean Aqueduct baseline artifact
-
-```bash
-python -m tools.geodata.prepare_aqueduct_baseline --help
-python -m tools.geodata.prepare_aqueduct_baseline --source-gdb /path/to/Aq40_Y2023D07M05.gdb --baseline-csv /path/to/Aqueduct40_baseline_annual_y2023m07d05.csv --overwrite
-```
-
-This tool uses the Aqueduct `future_annual` geometry as the canonical HydroBASINS Level 6 base, aggregates segmented `baseline_annual` CSV rows to one record per `pfaf_id`, and also writes an India-only `future_annual` GeoJSON with the source future attributes preserved.
-
-### Build the Aqueduct district crosswalk
-
-```bash
-python -m tools.geodata.build_aqueduct_admin_crosswalk --overwrite
-```
-
-This builds the direct Aqueduct `pfaf_id` ↔ district overlap table used for admin-boundary Aqueduct transfer in `EPSG:6933`.
-
-### Build the Aqueduct block crosswalk
-
-```bash
-python -m tools.geodata.build_aqueduct_block_crosswalk --overwrite
-```
-
-This builds the direct Aqueduct `pfaf_id` ↔ block overlap table used for admin-boundary Aqueduct transfer in `EPSG:6933`.
-
-### Build the Aqueduct admin masters
-
-```bash
-python -m tools.geodata.build_aqueduct_admin_masters --overwrite
-```
-
-This writes state-sliced district and block master CSVs for all onboarded Aqueduct metrics under `processed/{metric_slug}/{state}/master_metrics_by_district.csv` and `processed/{metric_slug}/{state}/master_metrics_by_block.csv`.
-
-### Build or refresh Aqueduct hydro masters
-
-```bash
-python -m tools.geodata.build_aqueduct_hydro_masters --overwrite
-```
-
-### Validate the Aqueduct workflow
-
-```bash
-python -m tools.geodata.validate_aqueduct_workflow --overwrite
-```
-
-The validator now emits per-metric bundles covering district, block, basin, and sub-basin transfer outputs under `IRT_DATA_DIR/aqueduct/validation/{metric_slug}/`.
 
 ### Clean the Survey of India river network
 

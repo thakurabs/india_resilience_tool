@@ -18,10 +18,11 @@ bottom.
 Move the existing `processed/` + `processed_optimised/` trees aside and **regenerate cleanly, one
 state at a time, from intact raw data**, using the `tools/runs/` orchestrators.
 
-- ❌ **RETIRE hydro MODE** — no basin/sub-basin map/rankings/detail views. Drop
-  `compute_indices_multiprocess --level basin|sub_basin`, hydro masters/composites/yearly.
-- ❌ **DROP Aqueduct entirely.** ✅ *Verified safe:* no kept thematic/sector bundle references any
-  `aq_*`/`aqueduct`/basin/hydro input (only prose in descriptions) — so the drop breaks nothing.
+- ❌ **RETIRE hydro MODE** — no basin/sub-basin map/rankings/detail views. This rebuild skips
+  `compute_indices_multiprocess --level basin|sub_basin` and hydro climate masters/composites/yearly.
+- **KEEP the Aqueduct Water Risk Atlas offline.** The dashboard rebuild excludes Atlas stages and
+  `aq_*` outputs. The [standalone Atlas workflow](aqueduct_onboarding_methodology.md#command-reference)
+  still prepares and validates basin, sub-basin, district, and block masters.
 - ✅ **KEEP hydrology CONTEXT** — admin↔basin/sub-basin crosswalks, river overlays, basins/subbasins
   geometry. Shown within admin views, not as a mode.
 - **Recompute (not reuse) all states uniformly.** `processed_bak` holds reusable Telangana compute,
@@ -132,6 +133,8 @@ takes many minutes and tells you nothing actionable here.) Report the `df` line.
 > (`blocks/districts/states_4326.geojson`, `LGD_Blocks/`), raw climate (`r1i1p1f1*/`, `era5/`,
 > `imd/`), `basins.geojson`/`subbasins.geojson`, JRC rasters, or exposure rasters — the regen reads
 > those as inputs. Renames were instant and reversible (not copies/deletes).
+> Any Atlas masters that were in `processed/` at the time moved with it to `processed_bak/`.
+> The Atlas intermediates and QA under `IRT_DATA_DIR/aqueduct/` stayed at their original paths.
 
 **Verify-only (do NOT run `mv`):**
 ```bash
@@ -358,13 +361,14 @@ audit.
 
 ---
 
-## Explicitly DROPPED (do not run)
+## Outside this dashboard rebuild
 
-- `compute_indices_multiprocess --level basin|sub_basin` + all hydro masters/composites/yearly (hydro
-  **mode** retired).
-- All Aqueduct tools: `prepare_aqueduct_baseline`, `build_aqueduct_*_crosswalk`,
-  `build_aqueduct_*_masters`, `validate_aqueduct_workflow`.
-- `prepare_dashboard dashboard-package` (bundles aqueduct) — use the per-bundle drivers only.
+- `compute_indices_multiprocess --level basin|sub_basin` and hydro climate masters/composites/yearly
+  (hydro **mode** retired).
+- Aqueduct Water Risk is outside this dashboard rebuild. Its offline preparation
+  and validation commands are documented in [the Atlas methodology](aqueduct_onboarding_methodology.md#command-reference).
+- For this controlled rebuild, use the per-bundle drivers rather than
+  `prepare_dashboard dashboard-package` so each stage can be validated independently.
 - `tools/geodata/build_blocks_geojson` (superseded by `build_admin_boundaries_from_lgd`).
 - Raw acquisition/prep (ERA5/NEX downloads, `data_acquisition`, raw `data_prep`) — raw is on disk.
 

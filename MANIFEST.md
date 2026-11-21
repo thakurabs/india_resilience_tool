@@ -22,7 +22,7 @@ The current working tree supports:
 - retained exposure preparation for district/block units and display-only reference overlays; exposure metric domains are hidden from pillar navigation
 - retained offline groundwater district snapshot preparation; its metrics are excluded from dashboard selection and routine optimized publication
 - retained hydro boundaries (`basins.geojson`/`subbasins.geojson`) for admin-side hydrology context (basin-outline overlay, crosswalk context); the navigable Hydro spatial family and offline basin/sub-basin climate compute pipeline have been removed
-- retained Aqueduct producer modules for district/block and SOI basin/sub-basin masters; Aqueduct metrics and its domain have been removed from the dashboard registry, while offline modules and runner commands remain pending separate retirement
+- Aqueduct Water Risk Atlas baseline preparation, basin/sub-basin and district/block transfer, and validation use [standalone offline commands](docs/aqueduct_onboarding_methodology.md#command-reference). Dashboard planning and chart selection exclude the Atlas (CHG-0881). Coastal WRI Aqueduct Floods v2 comparisons are a separate workflow.
 - population exposure masters for total population and population density on district/block units
 - `population_exposure_2025_raster` display-only overlay support across admin map levels, backed by exported PNG/metadata artifacts rather than the raw TIFF
 - rural facilities exposure masters for total/category counts and per-100k people rates on district/block units
@@ -312,7 +312,7 @@ model execution, scientific scoring or methodology change.
 | `streamlit run india_resilience_tool/app/main.py` | Launch dashboard from package entrypoint |
 | `python -m tools.docs.build_technical_note_html --help` | Build the committed self-contained `Read the Docs` dashboard HTML asset from `docs/technical_guidance_note.md`, approved figure callouts with visible numbered captions, and vendored KaTeX |
 | `python -m tools.docs.build_validation_presentations --dry-run` | Validate archived exploratory Telangana PNGs and prepare Taylor panels and the annotated rainfall presentation (not embedded in the current guidance note); omit `--dry-run` to write the four SVG assets |
-| `python -m tools.runs.prepare_dashboard --help` | Show the canonical dashboard-ready prep command for climate, Aqueduct, population, groundwater, state-scoped JRC flood depth, validation, and full package workflows, including level-aware climate readiness, optimized refresh, and final readiness verification |
+| `python -m tools.runs.prepare_dashboard --help` | Show the canonical dashboard-ready prep command for climate, population, groundwater, state-scoped JRC flood depth, validation, and full package workflows, including level-aware climate readiness, optimized refresh, and final readiness verification |
 | `powershell -ExecutionPolicy Bypass -File tools/runs/refresh_dashboard_climate_bundles.ps1 -State Telangana -Level all` | Refresh active admin dashboard climate bundles for district and block by computing only the thematic and sector-wise domain metrics, then rebuilding masters, the derived `r95p_interannual_variability`, optimized artifacts, precomputed area-weighted state headline values, and strict parity reports. Optional `-Bundle "<name>"` scopes the run to named dashboard bundle(s); compute is incremental (`--skip-existing`) by default with opt-in `-Overwrite`/`-OverwriteMetrics`; masters rebuild freshness-aware via compute completion markers; `-Workers` is opt-in; parity is audited once. Compute→master→derived run per-bundle with fail isolation (C2), then one union optimized+audit pass over the succeeded bundles; on any failure optimized+audit is skipped by default (non-zero exit) unless `-AllowPartialPublish` publishes the succeeded subset with a `*_partial_run.json` manifest. Per-task compute failures (CHG-0059; the compute CLI exits 0 on task — vs ensemble — failures) are surfaced as warnings, a RUN SUMMARY block, and a `*_compute_failures.json` sidecar without blocking publish; pass `-FailOnComputeError` to escalate any bundle with compute failures to a bundle failure |
 | `powershell -ExecutionPolicy Bypass -File tools/runs/refresh_dashboard_riverine_flood_bundle.ps1 -State Maharashtra` | Refresh the full admin Riverine Flood bundle for one state from the default strict RP-100 source manifest (`D:/projects/irt_data/jrc_raw_new/source_manifest.json`): state-scoped JRC flood-depth masters, state-scoped optimized artifacts for `jrc_flood_extent_rp100` and `jrc_flood_depth_rp100`, and a strict scoped parity audit. `-PlanOnly` prints the exact commands without running them |
 | `powershell -ExecutionPolicy Bypass -File tools/runs/rebuild_jrc_rp100_national.ps1` | Run the Flag C national RP-100 rebuild across every state not yet built against the strict source manifest (derived from each state's QA `run_summary.csv`; `-States` overrides, `-IncludeStrict` forces all 36). Logs per-state status/elapsed to CSV and continues past failures. In-place `-Overwrite` with no rollback — stop the Streamlit app first. `-PlanOnly` prints the exact per-state commands without running them |
@@ -358,12 +358,6 @@ CHG-0038 scope note: `jrc_flood_depth_index_rp100` and `r95p_interannual_variabi
 | `python -m tools.geodata.build_blocks_geojson --overwrite` | Retained legacy block-boundary builder from `Block_GH_WUP`, still called by parts of `prepare_dashboard`; the LGD builder is the newer hierarchy source, but runner migration is incomplete |
 | `python -m tools.geodata.build_adm1_geojson --overwrite` | Build the compact optimized ADM1 state-polygons artifact for fast dashboard boot |
 | `python -m tools.geodata.build_states_geojson --overwrite` | Build full-fidelity `states_4326.geojson` by dissolving district boundaries (shareable, not used at runtime) |
-| `python -m tools.geodata.prepare_aqueduct_baseline --help` | Build the canonical clean Aqueduct baseline artifact and India-only future geometry subset from future geometry + baseline CSV |
-| `python -m tools.geodata.build_aqueduct_admin_crosswalk --help` | Build Aqueduct HydroSHEDS ↔ district overlap CSVs |
-| `python -m tools.geodata.build_aqueduct_block_crosswalk --help` | Build Aqueduct HydroSHEDS ↔ block overlap CSVs |
-| `python -m tools.geodata.build_aqueduct_admin_masters --help` | Build Aqueduct district/block master CSVs on canonical admin units |
-| `python -m tools.geodata.build_aqueduct_hydro_crosswalk --help` | Build Aqueduct HydroSHEDS ↔ SOI basin/sub-basin overlap CSVs |
-| `python -m tools.geodata.build_aqueduct_hydro_masters --help` | Build Aqueduct hydro master CSVs on SOI basin/sub-basin units |
 | `python -m tools.geodata.build_population_admin_masters --help` | Build district/block population exposure master CSVs plus the display-only population exposure PNG/metadata overlay from the 2025 raster |
 | `python -m tools.geodata.build_rural_facilities_admin_masters --help` | Build district/block rural facilities exposure master CSVs plus display-only density PNG/metadata overlays for total/agro/education/health/service categories |
 | `python -m tools.geodata.build_built_up_area_admin_masters --help` | Build district/block built-up area exposure master CSVs plus the display-only built-up area PNG/metadata overlay from the cleaned built-surface raster |
@@ -488,11 +482,7 @@ Reference overlay contracts:
 - The Folium map registers per-category panes (`irt-rural-facilities-density-{agro,education,health,service}`); the active overlay layer carries a `legend_html` colorbar that is stacked into the map legend column.
 - Dashboard runtime reads exported overlay artifacts only; it does not read source TIFFs.
 
-Aqueduct methodology note:
-- `docs/aqueduct_onboarding_methodology.md` is the canonical narrative for Aqueduct cleanup, HydroSHEDS `pfaf_id` normalization, direct `pfaf_id -> district/block` transfer, and HydroSHEDS → SOI hydro transfer.
-- that same doc now includes a short reader guide for interpreting the Aqueduct validation bundles under `IRT_DATA_DIR/aqueduct/validation/{metric_slug}/`
-- `docs/aqueduct_field_contract.md` records the currently used Aqueduct source-field mappings and interpretation notes for the onboarded Aqueduct district, block, and hydro metrics.
-- `docs/command_catalog.md` is the canonical operator-facing command catalog for dashboard prep, Aqueduct, climate hazards, population exposure, groundwater, and validation workflows.
+`docs/command_catalog.md` is the canonical operator-facing command catalog for dashboard prep, climate hazards, population exposure, groundwater, and validation workflows.
 
 ## Package inventory
 
@@ -716,12 +706,10 @@ First prototype of the data-analysis assistant (CHG-0860), following `assistant/
 | `build_block_subbasin_crosswalk.py` | Build canonical block ↔ sub-basin crosswalk CSV |
 | `build_district_basin_crosswalk.py` | Build canonical district ↔ basin crosswalk CSV |
 | `build_block_basin_crosswalk.py` | Build canonical block ↔ basin crosswalk CSV |
-| `prepare_aqueduct_baseline.py` | Build a clean Aqueduct baseline GeoJSON, QA CSV, and India-only `future_annual` GeoJSON with source future attributes preserved |
-| `build_aqueduct_admin_crosswalk.py` | Build Aqueduct HydroSHEDS Level 6 ↔ district overlap CSVs in `EPSG:6933` |
-| `build_aqueduct_block_crosswalk.py` | Build Aqueduct HydroSHEDS Level 6 ↔ block overlap CSVs in `EPSG:6933` |
-| `build_aqueduct_admin_masters.py` | Build `processed/{aqueduct_metric_slug}/{state}/master_metrics_by_{district,block}.{csv,parquet}` from direct Aqueduct admin overlaps |
-| `build_aqueduct_hydro_crosswalk.py` | Build Aqueduct HydroSHEDS Level 6 ↔ SOI basin/sub-basin overlap CSVs in `EPSG:6933` |
-| `build_aqueduct_hydro_masters.py` | Build `processed/{aqueduct_metric_slug}/hydro/` master `{csv,parquet}` files from Aqueduct overlaps for the onboarded hydro metrics |
+| `prepare_aqueduct_baseline.py` | Prepare clean India Atlas baseline and future GeoJSON and baseline QA from local source files |
+| `build_aqueduct_hydro_crosswalk.py`, `build_aqueduct_hydro_masters.py` | Standalone Atlas overlap and aggregation tools for SOI basins and sub-basins |
+| `build_aqueduct_admin_crosswalk.py`, `build_aqueduct_block_crosswalk.py`, `build_aqueduct_admin_masters.py` | Standalone Atlas district/block overlap and aggregation tools |
+| `validate_aqueduct_workflow.py` | Validate all four Atlas geography levels offline using clean sources, crosswalks and master QA |
 | `build_population_admin_masters.py` | Build district/block population total and density master `{csv,parquet}` files from the 2025 population raster plus `population/overlay/population_exposure_2025_overlay.{png,json}` |
 | `build_worldpop_agesex_admin_masters.py` | Build district/block `population_age_65plus_{count,share_pct}` and `population_age_under5_{count,share_pct}` master `{csv,parquet}` files, plus the summed rasters under `worldpop_agesex/derived/`. Shares are State/UT proportions and are card text only, never a map fill |
 | `build_lgrip_admin_masters.py` | Build district/block `lgrip_{cropland,irrigated,rainfed}_{area_km2,share_pct}` master `{csv,parquet}` files from LGRIP30 V001, plus `irrigation/lgrip30_india.vrt`. Only the `cropland` pair is registered and published; the irrigated/rainfed split is withheld pending Agricultural Census validation |
@@ -729,7 +717,6 @@ First prototype of the data-analysis assistant (CHG-0860), following `assistant/
 | `build_groundwater_district_masters.py` | Build district groundwater assessment master `{csv,parquet}` files from the 2024-2025 GEC workbook, reconciled to the canonical district layer via a curated `groundwater_district_aliases.csv` (mapping rows re-point source spellings; `__EXCLUDE__` sentinel drops non-canonical source rows such as `DELHI, NAZUL LAND`) plus declarative same-district aggregation. Refuses to write masters on any residual unmatched source; QA package = `groundwater_unmatched_districts.csv` / `groundwater_excluded_sources.csv` / `groundwater_summary.csv` under `IRT_DATA_DIR/groundwater/` |
 | `build_water_availability_district_masters.py` | Build district per-capita water-scarcity master `{csv,parquet}` files from the NITI Aayog ICED *Per Capita Water Availability 2025 & 2050* workbook. Ordinal classes are encoded to integer codes 1..4 (`water_scarcity_percapita`, `water_scarcity_percapita_2050`) with a 0..3 deterioration delta (`water_scarcity_deterioration_2050`), reconciled to the canonical district layer via curated state/district aliases + worst-class collision aggregation and a full-roster left-join (NaN where no source). Fail-fast integrity gates with `source_rows_resolved` vs `canonical_rows_with_source` counters reported separately; QA CSVs default to `water_availability/qa` |
 | `build_jrc_flood_depth_admin_masters.py` | Build per-state (`--state`, default Telangana) district/block JRC flood-depth master `{csv,parquet}` files using block flooded-cell `p95` and district flooded-area weighting, plus the derived RP100 Flood Severity Index, RP100 flood-extent masters, RP-100 display overlay PNG/metadata, provenance-aware run summary rows, and stable QA CSVs. Strict RP-100 mode uses `--source-manifest <source_manifest.json> --rp100-only` and requires aligned 3-arc-second depth/coverage rasters so missing source footprint stays no-data while covered non-positive or `-9999` depth is dry support; legacy four-return-period builds require `--source-dir ... --allow-unversioned-source --assume-units m`. Masters write to `processed/{slug}/{state}/`; QA defaults to `jrc_flood_depth/{state}/qa`; the RP-100 overlay is pan-India and shared at `jrc_flood_depth/overlay/` (idempotent across states) |
-| `validate_aqueduct_workflow.py` | Validate Aqueduct cleanup plus direct district/block and SOI hydro transfer outputs for the onboarded Aqueduct metrics |
 | `clean_river_network.py` | Clean Survey of India river shapefile into canonical GeoParquet + display GeoJSON + QA CSV |
 | `build_river_topology.py` | Build topology-ready river reaches, nodes, adjacency, and QA artifacts |
 | `convert_blocks_shp_to_geojson.py` | Convert block shapefile to standardized GeoJSON |
@@ -750,9 +737,9 @@ First prototype of the data-analysis assistant (CHG-0860), following `assistant/
 | `build_all_csv.ps1` | PowerShell helper for CSV build workflows |
 | `build_r95p_interannual_variability.py` | CLI wrapper for `compute/r95p_variability.py` |
 | `build_master_metrics.py` | CLI wrapper around `compute.master_builder` |
-| `compute_indices.py` | Older single-process compute pipeline (district/block oriented) |
 | `compute_indices_cli_common.py` | Shared lightweight parser and banner helpers for the climate compute bootstrap/runtime split |
 | `compute_indices_bootstrap.py` | Thin bootstrap CLI that prints immediately, then imports the heavy climate compute runtime |
+| `compute_indices.py` | Older single-process compute pipeline (district/block oriented) |
 | `compute_indices_multiprocess.py` | Main multi-process climate compute runtime for admin district/block, now using source-inventory prewarm plus validated marker signatures |
 
 ### `tools/runs/`
@@ -760,12 +747,17 @@ First prototype of the data-analysis assistant (CHG-0860), following `assistant/
 | File | Purpose |
 |------|---------|
 | `__init__.py` | Package marker |
-| `prepare_dashboard.py` | Canonical operator entrypoint that orchestrates bundle prep, optimized runtime refresh, and final readiness verification for climate, Aqueduct, population exposure, groundwater, state-scoped JRC flood depth, validation, and dashboard-package workflows |
+| `prepare_dashboard.py` | Canonical operator entrypoint that orchestrates bundle prep, optimized runtime refresh, and final readiness verification for climate, population exposure, groundwater, state-scoped JRC flood depth, validation, and dashboard-package workflows |
 | `refresh_dashboard_climate_bundles.ps1` | PowerShell operator script that refreshes active district/block dashboard climate bundle domain metrics, the derived `r95p_interannual_variability`, optimized artifacts, and parity reports without recomputing retired/unused climate diagnostics or the QDM-corrected `twb_*` metrics (CHG-0782). `-Bundle` scopes the run to named dashboard bundles (rejects `Riverine Flood`); compute defaults to incremental `--skip-existing` with opt-in `-Overwrite`/`-OverwriteMetrics`; masters rebuild only when missing/stale/forced based on compute completion markers (with a raw `*_periods.csv` fallback for no-marker metrics and `-SkipCompute` runs, walked with `os.scandir` + per-slug early-exit across a bounded thread pool — `IRT_FRESHNESS_WORKERS` overrides the count, `IRT_FRESHNESS_TIMING=1` prints timings — yielding the identical stale set as the prior serial walk); `-Workers` is opt-in; the compute→master→derived stages run per-bundle with fail isolation while a per-level slug-state cache keeps shared source metrics single-pass, then one union optimized+audit pass runs over the succeeded bundles; a failed bundle's not-yet-built slugs are tainted and their half-written masters deleted so a later bundle force-rebuilds them; if any bundle fails, optimized+audit is skipped by default (non-zero exit) unless `-AllowPartialPublish` publishes the succeeded subset with a `*_partial_run.json` manifest; full-scope all-success runs keep the established report name while any subset/partial run gets a deterministic `*_scope-<token>.json` report so they cannot clobber the full-scope report; `processed_optimised` builds with `--skip-audit`, then `build_state_values` precomputes the area-weighted state headline values over the fresh bundle (same per-level metric scope as the audit, no `--strict`, no `--state` — so the single `all_states.parquet` per metric/level is refreshed across all present states, not clobbered to one) so the audit's `precomputed_state_values_missing` check does not fail under `--strict`; pass `-SkipStateValues` to opt out. Parity is then audited exactly once by the strict audit stage |
 | `refresh_dashboard_riverine_flood_bundle.ps1` | PowerShell operator script that refreshes the full dashboard-ready admin Riverine Flood bundle for one state by chaining strict `prepare_dashboard jrc-flood-depth`, a state-scoped `build_processed_optimised` pass for `jrc_flood_extent_rp100` and `jrc_flood_depth_rp100` (no composite or severity index since CHG-0781), and a strict state-scoped parity audit. Defaults `-SourceManifest` to `D:/projects/irt_data/jrc_raw_new/source_manifest.json`; legacy `-JrcDir` / `-SourceDir` remains available for unversioned source-dir runs. Supports `-PlanOnly`, state-specific JRC builder path overrides, and optional `-IncludeSharedAdmin` when the operator intentionally wants shared admin artifacts rebuilt alongside the state-scoped refresh |
 | `rebuild_jrc_rp100_national.ps1` | PowerShell operator script for the Flag C national rebuild (`docs/jrc_rp100_flag_c_remediation_plan.md`): loops `refresh_dashboard_riverine_flood_bundle.ps1` over every state not yet built against the strict RP-100 source manifest. State selection is derived from each state's `jrc_flood_depth/<state>/qa/run_summary.csv` (`strict_rp100` metric_kind + non-empty `source_manifest` ⇒ already strict), overridable with `-States` / `-IncludeStrict`. Per-state CSV log written after each state; a failed state is recorded and the loop continues (exit 1 if any failed). Detection is master-level only and cannot detect a state whose optimized publish/audit stages were interrupted — re-run those via `-States`. Publishes in place with `-Overwrite`; plan §6 checkpointing and §8 staged fail-closed promotion are **not** implemented, so there is no rollback and the Streamlit app must be stopped before running |
 
 ## Test inventory
+
+The standalone Atlas suite covers baseline preparation, basin/sub-basin transfer,
+district/block transfer and workflow validation in `tests/test_prepare_aqueduct_baseline.py`,
+`tests/test_aqueduct_hydro_transfer.py`, `tests/test_aqueduct_admin_transfer.py`
+and `tests/test_validate_aqueduct_workflow.py`.
 
 ### Test entrypoint
 
@@ -807,8 +799,6 @@ python -m pytest -q
 - `test_available_states.py`
 - `test_config.py`
 - `test_clean_river_network.py`
-- `test_aqueduct_admin_transfer.py`
-- `test_aqueduct_hydro_transfer.py`
 - `test_build_blocks_geojson.py`
 - `test_crosswalk_context.py`
 - `test_crosswalk_generator.py`
@@ -826,7 +816,6 @@ python -m pytest -q
 - `test_optimized_bundle.py`
 - `test_paths_resolution.py`
 - `test_population_admin_masters.py`
-- `test_prepare_aqueduct_baseline.py`
 - `test_prepare_dashboard_runner.py`
 - `test_processed_io_parquet_filters.py`
 - `test_prune_legacy_csv.py`
@@ -837,7 +826,6 @@ python -m pytest -q
 - `test_timeseries.py`
 - `test_timeseries_models.py`
 - `test_timeseries_optimized.py`
-- `test_validate_aqueduct_workflow.py`
 
 #### Config and bundles
 - `test_bundle_scores.py`
@@ -893,8 +881,7 @@ scientific safeguards, and completed editorial passes.
 |------|---------|
 | `BACKLOG.md` | Long-lived deferred work and shelved initiatives |
 | `HANDOFF.md` | Persistent handoff ledger |
-| `aqueduct_field_contract.md` | Canonical Aqueduct source-field mappings for onboarded district, block, and hydro metrics |
-| `aqueduct_onboarding_methodology.md` | Narrative for Aqueduct cleanup, pfaf_id normalization, direct admin transfer, and HydroSHEDS → SOI hydro transfer |
+| `aqueduct_field_contract.md`, `aqueduct_onboarding_methodology.md` | Offline Atlas source mapping, transfer method, ordered commands, and validation |
 | `bundle_task_master.md` | Task tracking for bundle-weight methodology migration |
 | `climate_risk_indicator_inventory.md` | Working inventory for aligning dashboard taxonomy with proposed climate risk indicators |
 | `command_catalog.md` | Canonical operator-facing command catalog for dashboard prep workflows |
@@ -992,9 +979,9 @@ does not hold for `twb_*`. Any rebuild of these slugs from `processed`, includin
 without an explicit `--metrics` list, reverts them silently. Backup, recovery and the commands to
 avoid are in README.md under "Wet-bulb (twb) metrics"; the pipeline fix is BL-0031.
 
-#### Hydro (retired)
+#### Hydro climate pipeline (retired)
 
-The offline basin/sub-basin **climate** compute pipeline has been removed, so `processed/{metric_slug}/hydro/` is no longer produced or consumed for climate metrics. The only remaining writer of this layout is the retained offline Aqueduct hydro builder, whose SOI basin/sub-basin masters are not surfaced in the admin-only dashboard. The historical layout was:
+The basin/sub-basin climate compute pipeline is retired. The offline Atlas still uses `processed/{metric_slug}/hydro/` for its basin and sub-basin masters. The historical climate layout was:
 
 ```text
 processed/{metric_slug}/hydro/
@@ -1075,6 +1062,7 @@ scale is fixed at `0.0-10.0 m`; `depth <= 0.0` is transparent,
 - Polygon crosswalk context from district/block to related basin/sub-basin units (read-optimized/explanatory)
 
 ### Removed / retired
+- Aqueduct Water Risk dashboard orchestration and chart scenarios (CHG-0881). Offline producers and the validation workflow remain available.
 - Navigable Hydro family (basin/sub-basin map, rankings, details, portfolio)
 - Offline basin/sub-basin climate compute pipeline and hydro master contracts
 - Navigable hydro-only river display overlay

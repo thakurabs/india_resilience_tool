@@ -15,7 +15,6 @@ from tools.runs.prepare_dashboard import (
     ClimateRuntimeScope,
     DEFAULT_VALIDATION_TESTS,
     PlannedCommand,
-    build_aqueduct_plan,
     build_blocks_geojson_plan,
     build_climate_hazards_plan,
     build_command_plan,
@@ -51,60 +50,90 @@ def _climate_scope(*, levels: list[str], pending_by_level: dict[str, list[str]])
     return ClimateRuntimeScope(levels=tuple(levels), by_level=by_level, global_issues=())
 
 
-def test_aqueduct_bundle_builds_expected_default_steps() -> None:
-    args = argparse.Namespace(
-        overwrite=True,
-        plan_only=False,
-        dry_run=False,
-        audit_only=False,
-        skip_optimised=False,
-        skip_audit=False,
-        prepare_baseline=False,
-        source_gdb=None,
-        baseline_csv=None,
-        metric_slug=None,
-        skip_validation=False,
-    )
-    scope = BundleRuntimeScope(
-        selected_metrics=["aq_water_stress"],
-        pending_metrics=["aq_water_stress"],
-        has_global_issues=False,
-    )
-    plan = build_aqueduct_plan(args, runtime_scope=scope)
-    labels = [step.label for step in plan]
-    assert labels == [
-        "blocks-geojson",
+@pytest.mark.parametrize(
+    "command",
+    [
+        "aqueduct",
+        "aqueduct-baseline",
         "aqueduct-admin-crosswalk",
         "aqueduct-block-crosswalk",
         "aqueduct-admin-masters",
         "aqueduct-validate",
-        "processed-optimised-build",
-        "processed-optimised-state-values",
-        "processed-optimised-audit",
-    ]
-    build_step = plan[labels.index("processed-optimised-build")]
-    assert "--overwrite" in build_step.argv
-    assert "--prune-scope" not in build_step.argv
-    assert "--full-rebuild" not in build_step.argv
-    assert "--metric" in build_step.argv
-    assert "--skip-audit" in build_step.argv
+    ],
+)
+def test_retired_aqueduct_commands_are_rejected(command: str) -> None:
+    with pytest.raises(SystemExit) as exc_info:
+        build_cli().parse_args([command])
+    assert exc_info.value.code == 2
 
 
-def test_aqueduct_bundle_requires_inputs_when_prepare_baseline_enabled() -> None:
-    args = argparse.Namespace(
-        overwrite=True,
-        prepare_baseline=True,
-        source_gdb=None,
-        baseline_csv=None,
-        metric_slug=None,
-        skip_validation=False,
+@pytest.mark.parametrize("command", ["dashboard-package", "validate"])
+@pytest.mark.parametrize(
+    "retired_args",
+    [
+        ["--metric-slug", "aq_water_stress"],
+        ["--prepare-baseline"],
+        ["--source-gdb", "retired.gdb"],
+        ["--baseline-csv", "retired.csv"],
+        ["--skip-validation"],
+    ],
+)
+def test_retired_aqueduct_flags_are_rejected(command: str, retired_args: list[str]) -> None:
+    with pytest.raises(SystemExit) as exc_info:
+        build_cli().parse_args([command, *retired_args])
+    assert exc_info.value.code == 2
+
+
+def test_list_omits_retired_aqueduct_commands(capsys) -> None:
+    assert main(["list"]) == 0
+    output = capsys.readouterr().out
+    assert "aqueduct" not in output.lower()
+    assert "climate-hazards" in output
+    assert "validate" in output
+
+
+def test_dashboard_package_metric_scope_ignores_retired_aqueduct_override(monkeypatch) -> None:
+    args = build_cli().parse_args(["dashboard-package"])
+    # An old programmatic caller must not reintroduce a retired scope either.
+    args.metric_slug = ["aq_water_stress"]
+    domains: list[str] = []
+
+    def metrics_for_domain(domain: str) -> list[str]:
+        domains.append(domain)
+        return []
+
+    monkeypatch.setattr("tools.runs.prepare_dashboard._resolve_climate_bundle_metrics", lambda _args: [])
+    monkeypatch.setattr("tools.runs.prepare_dashboard._metrics_for_domain", metrics_for_domain)
+
+    assert _resolve_bundle_metrics("dashboard-package", args) == []
+    assert domains
+    assert not any("aqueduct" in domain.lower() for domain in domains)
+
+
+def test_dashboard_package_with_empty_scopes_does_not_plan_retired_producers(monkeypatch) -> None:
+    args = build_cli().parse_args(["dashboard-package"])
+    scopes: list[str] = []
+
+    def resolve_scope(bundle: str, _args: argparse.Namespace) -> BundleRuntimeScope:
+        scopes.append(bundle)
+        assert bundle in {"population-exposure", "built-up-area", "lulc", "groundwater"}
+        return BundleRuntimeScope(selected_metrics=[], pending_metrics=[], has_global_issues=False)
+
+    monkeypatch.setattr(
+        "tools.runs.prepare_dashboard._resolve_climate_runtime_scope",
+        lambda *_args, **_kwargs: _climate_scope(
+            levels=["district", "block"], pending_by_level={"district": [], "block": []}
+        ),
     )
-    try:
-        build_aqueduct_plan(args, include_runtime=False)
-    except SystemExit as exc:
-        assert "requires both --source-gdb and --baseline-csv" in str(exc)
-    else:
-        raise AssertionError("Expected baseline-prep validation failure")
+    monkeypatch.setattr("tools.runs.prepare_dashboard._resolve_runtime_scope", resolve_scope)
+    monkeypatch.setattr("tools.runs.prepare_dashboard._resolve_bundle_metrics", lambda *_args: [])
+
+    plan = build_dashboard_package_plan(args)
+
+    assert len(scopes) == 4
+    assert not any(step.label.startswith(("processed-optimised-build", "processed-optimised-state-values")) for step in plan)
+    assert not any("aqueduct" in step.label.lower() for step in plan)
+    assert not any("aqueduct" in token.lower() for step in plan for token in step.argv)
 
 
 def test_climate_hazards_bundle_expands_admin_levels_and_adds_runtime_steps() -> None:
@@ -310,11 +339,6 @@ def test_dashboard_package_combines_bundle_stages_and_single_runtime_refresh(mon
         ]
     )
     scope_map = {
-        "aqueduct": BundleRuntimeScope(
-            selected_metrics=["aq_water_stress"],
-            pending_metrics=["aq_water_stress"],
-            has_global_issues=False,
-        ),
         "population-exposure": BundleRuntimeScope(
             selected_metrics=["population_total"],
             pending_metrics=["population_total"],
@@ -354,7 +378,6 @@ def test_dashboard_package_combines_bundle_stages_and_single_runtime_refresh(mon
         "tools.runs.prepare_dashboard._resolve_bundle_metrics",
         lambda bundle, _args: [
             "tas_annual_mean",
-            "aq_water_stress",
             "population_total",
             "built_up_area_km2",
             "lulc_agri_area_km2",
@@ -383,6 +406,7 @@ def test_dashboard_package_combines_bundle_stages_and_single_runtime_refresh(mon
     assert "lulc-admin-masters" in labels
     assert "groundwater-district-masters" in labels
     assert labels[-1] == "pytest-validation"
+    assert not any("aqueduct" in token.lower() or token.startswith("aq_") for step in plan for token in step.argv)
 
 
 def test_dashboard_package_with_jrc_requires_prefixed_inputs_unless_audit_only() -> None:
@@ -400,7 +424,6 @@ def test_dashboard_package_audit_only_allows_missing_jrc_inputs(monkeypatch) -> 
         lambda *_args, **_kwargs: _climate_scope(levels=["district"], pending_by_level={"district": ["tas_annual_mean"]}),
     )
     scope_map = {
-        "aqueduct": BundleRuntimeScope(selected_metrics=[], pending_metrics=[], has_global_issues=False),
         "population-exposure": BundleRuntimeScope(selected_metrics=[], pending_metrics=[], has_global_issues=False),
         "built-up-area": BundleRuntimeScope(selected_metrics=[], pending_metrics=[], has_global_issues=False),
         "lulc": BundleRuntimeScope(selected_metrics=[], pending_metrics=[], has_global_issues=False),
@@ -439,7 +462,6 @@ def test_dashboard_package_with_jrc_merges_scope_and_keeps_single_runtime_refres
         ]
     )
     scope_map = {
-        "aqueduct": BundleRuntimeScope(selected_metrics=["aq_water_stress"], pending_metrics=["aq_water_stress"], has_global_issues=False),
         "population-exposure": BundleRuntimeScope(selected_metrics=["population_total"], pending_metrics=["population_total"], has_global_issues=False),
         "built-up-area": BundleRuntimeScope(selected_metrics=["built_up_area_km2"], pending_metrics=["built_up_area_km2"], has_global_issues=False),
         "lulc": BundleRuntimeScope(selected_metrics=["lulc_agri_area_km2"], pending_metrics=["lulc_agri_area_km2"], has_global_issues=False),
@@ -465,7 +487,6 @@ def test_dashboard_package_with_jrc_merges_scope_and_keeps_single_runtime_refres
         "tools.runs.prepare_dashboard._resolve_bundle_metrics",
         lambda bundle, _args: [
             "tas_annual_mean",
-            "aq_water_stress",
             "population_total",
             "built_up_area_km2",
             "lulc_agri_area_km2",
@@ -650,7 +671,7 @@ def test_jrc_bundle_keeps_comma_named_ut_whole() -> None:
 
 
 def test_jrc_bundle_metric_resolution_lists_published_jrc_metrics() -> None:
-    args = argparse.Namespace(include_jrc_flood_depth=False, level="admin", metric_slug=None)
+    args = argparse.Namespace(include_jrc_flood_depth=False, level="admin")
 
     metrics = _resolve_bundle_metrics("jrc-flood-depth", args)
 
@@ -760,7 +781,7 @@ def test_lulc_bundle_metric_resolution_and_plan() -> None:
 
 
 def test_dashboard_package_can_include_rural_facilities() -> None:
-    args = argparse.Namespace(include_jrc_flood_depth=False, include_rural_facilities=True, level="admin", metric_slug=None)
+    args = argparse.Namespace(include_jrc_flood_depth=False, include_rural_facilities=True, level="admin")
     metrics = _resolve_bundle_metrics("dashboard-package", args)
     assert "rural_facilities_total_count" in metrics
     assert "rural_facilities_service_count_per_100k" in metrics
@@ -771,7 +792,7 @@ def test_dashboard_package_can_include_rural_facilities() -> None:
 def test_dashboard_package_jrc_scope_resolution_excludes_retired_index_slug() -> None:
     # CHG-0759: the severity index is retired from the dashboard, so the package
     # must not republish it into processed_optimised.
-    args = argparse.Namespace(include_jrc_flood_depth=True, level="admin", metric_slug=None)
+    args = argparse.Namespace(include_jrc_flood_depth=True, level="admin")
 
     metrics = _resolve_bundle_metrics("dashboard-package", args)
 
@@ -1206,13 +1227,15 @@ def test_climate_runtime_scope_passes_filter_scope_to_ensemble_marker_validation
     assert calls[0]["allowed_scenarios"] == ["historical"]
 
 
-def test_validate_bundle_with_pytest_uses_default_targets() -> None:
+@pytest.mark.parametrize("extra_args", [[], ["--include-pytest"]])
+def test_validate_bundle_uses_retained_default_targets(extra_args: list[str]) -> None:
     parser = build_cli()
-    args = parser.parse_args(["validate", "--overwrite", "--include-pytest"])
+    args = parser.parse_args(["validate", "--overwrite", *extra_args])
     plan = build_command_plan(args)
-    assert plan[-1].label == "pytest-validation"
-    for test_path in DEFAULT_VALIDATION_TESTS:
-        assert test_path in plan[-1].argv
+    assert [step.label for step in plan] == ["pytest-validation"]
+    assert plan[0].argv[1:] == ["-m", "pytest", "-q", *DEFAULT_VALIDATION_TESTS]
+    assert all("aqueduct" not in path for path in DEFAULT_VALIDATION_TESTS)
+    assert all(Path(path).is_file() for path in DEFAULT_VALIDATION_TESTS)
 
 
 # --- CHG-0064: JRC state parameterization + same-run publish ------------------
@@ -1374,7 +1397,6 @@ def test_dashboard_package_maps_jrc_state_and_overlay_dir(monkeypatch) -> None:
         ]
     )
     scope_map = {
-        "aqueduct": BundleRuntimeScope(selected_metrics=[], pending_metrics=[], has_global_issues=False),
         "population-exposure": BundleRuntimeScope(selected_metrics=[], pending_metrics=[], has_global_issues=False),
         "built-up-area": BundleRuntimeScope(selected_metrics=[], pending_metrics=[], has_global_issues=False),
         "lulc": BundleRuntimeScope(selected_metrics=[], pending_metrics=[], has_global_issues=False),

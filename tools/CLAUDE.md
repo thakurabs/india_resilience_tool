@@ -84,15 +84,15 @@ python -m tools.optimized.build_processed_optimised --help
 # Audit parity
 python -m tools.optimized.audit_processed_optimised_parity --help
 
-# Aqueduct admin masters
-python -m tools.geodata.build_aqueduct_admin_masters --help
-
 # Population exposure masters
 python -m tools.geodata.build_population_admin_masters --help
 
 # Groundwater district masters
 python -m tools.geodata.build_groundwater_district_masters --help
 ```
+
+For basin, sub-basin, district, and block Atlas preparation and validation, use
+the [offline Atlas command reference](../docs/aqueduct_onboarding_methodology.md#command-reference).
 
 ---
 

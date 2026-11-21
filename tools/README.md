@@ -342,6 +342,20 @@ order, exact inputs, resume budgets and scientific limits. Tests are
 
 ## Canonical runner
 
+Aqueduct Water Risk Atlas steps are standalone geodata tools. Run them in order
+from the [offline command reference](../docs/aqueduct_onboarding_methodology.md#command-reference).
+`prepare_dashboard` handles dashboard preparation and validation (CHG-0881).
+
+| Atlas module under `tools.geodata` | Inputs and outputs |
+|---|---|
+| `prepare_aqueduct_baseline` | Atlas file geodatabase and baseline CSV → clean India baseline/future GeoJSON and baseline QA CSV |
+| `build_aqueduct_hydro_crosswalk` | Clean Atlas polygons and SOI basin/sub-basin boundaries → basin and sub-basin overlap CSVs |
+| `build_aqueduct_hydro_masters` | Clean Atlas attributes, SOI boundaries, and overlaps → basin/sub-basin master tables and QA CSVs |
+| `build_aqueduct_admin_crosswalk` | Clean Atlas polygons and district boundaries → district overlap CSV |
+| `build_aqueduct_block_crosswalk` | Clean Atlas polygons and block boundaries → block overlap CSV |
+| `build_aqueduct_admin_masters` | Clean Atlas attributes and district/block overlaps → district/block master tables and QA CSVs |
+| `validate_aqueduct_workflow` | Clean sources, boundaries, crosswalks, masters and QA for all four geography levels → offline validation reports |
+
 The recommended operator entrypoint is:
 
 ```bash
@@ -368,10 +382,6 @@ python -m tools.runs.prepare_dashboard climate-hazards --level hydro --plan-only
 
 ```bash
 python -m tools.runs.prepare_dashboard climate-hazards --level hydro --audit-only
-```
-
-```bash
-python -m tools.runs.prepare_dashboard aqueduct
 ```
 
 ```bash
@@ -519,12 +529,6 @@ For the full command catalog, see [`../docs/command_catalog.md`](../docs/command
 | `tools/geodata/build_block_subbasin_crosswalk.py` | Build the canonical block ↔ sub-basin crosswalk CSV from block and sub-basin GeoJSONs | `python -m tools.geodata.build_block_subbasin_crosswalk --help` |
 | `tools/geodata/build_district_basin_crosswalk.py` | Build the canonical district ↔ basin crosswalk CSV from district and basin GeoJSONs | `python -m tools.geodata.build_district_basin_crosswalk --help` |
 | `tools/geodata/build_block_basin_crosswalk.py` | Build the canonical block ↔ basin crosswalk CSV from block and basin GeoJSONs | `python -m tools.geodata.build_block_basin_crosswalk --help` |
-| `tools/geodata/prepare_aqueduct_baseline.py` | Build a clean Aqueduct baseline GeoJSON by joining baseline CSV attributes onto `future_annual` HydroBASINS geometry keyed by `pfaf_id` | `python -m tools.geodata.prepare_aqueduct_baseline --help` |
-| `tools/geodata/build_aqueduct_admin_crosswalk.py` | Build direct Aqueduct HydroSHEDS Level 6 ↔ district overlap CSVs for admin-boundary transfer | `python -m tools.geodata.build_aqueduct_admin_crosswalk --help` |
-| `tools/geodata/build_aqueduct_block_crosswalk.py` | Build direct Aqueduct HydroSHEDS Level 6 ↔ block overlap CSVs for admin-boundary transfer | `python -m tools.geodata.build_aqueduct_block_crosswalk --help` |
-| `tools/geodata/build_aqueduct_admin_masters.py` | Build district and block master CSVs for the onboarded Aqueduct metrics under `processed/{metric_slug}/{state}/master_metrics_by_{district,block}.csv` | `python -m tools.geodata.build_aqueduct_admin_masters --help` |
-| `tools/geodata/build_aqueduct_hydro_crosswalk.py` | Build Aqueduct HydroSHEDS Level 6 ↔ SOI basin/sub-basin overlap CSVs for area-weighted transfer | `python -m tools.geodata.build_aqueduct_hydro_crosswalk --help` |
-| `tools/geodata/build_aqueduct_hydro_masters.py` | Build SOI basin/sub-basin master CSVs for the onboarded Aqueduct hydro metrics under `processed/{metric_slug}/hydro/` | `python -m tools.geodata.build_aqueduct_hydro_masters --help` |
 | `tools/geodata/build_population_admin_masters.py` | Build district and block population exposure masters (`population_total`, `population_density`) and the display-only population overlay PNG/metadata from the 2025 raster | `python -m tools.geodata.build_population_admin_masters --help` |
 | `tools/geodata/build_lulc_admin_masters.py` | Build district and block agricultural LULC exposure masters (`lulc_agri_area_km2`, `lulc_agri_share_pct`) and the display-only binary agricultural LULC overlay PNG/metadata from `LULC_2_Agri.tif` | `python -m tools.geodata.build_lulc_admin_masters --help` |
 | `tools/geodata/build_worldpop_agesex_admin_masters.py` | Build district and block age-structure masters (`population_age_65plus_count`/`_share_pct`, `population_age_under5_count`/`_share_pct`) by summing the WorldPop 2025 age-sex bands. Shares are State/UT-level proportions by construction (see notes) | `python -m tools.geodata.build_worldpop_agesex_admin_masters --help` |
@@ -535,7 +539,6 @@ For the full command catalog, see [`../docs/command_catalog.md`](../docs/command
 | `tools/geodata/build_water_availability_district_masters.py` | Build district per-capita water-scarcity masters from the NITI Aayog ICED *Per Capita Water Availability 2025 & 2050* workbook. Encodes the 4 ordinal classes to integer codes 1..4 (higher worse), reconciles source `(state, district)` onto the canonical district layer via curated state/district aliases + worst-class collision aggregation, left-joins the full canonical roster (NaN where no source), computes a 2050−2025 deterioration delta, and writes masters for `water_scarcity_percapita`, `water_scarcity_percapita_2050`, `water_scarcity_deterioration_2050`. Fail-fast on unmatched/invalid/duplicate/2050-improves (`--allow-unmatched` opt-in); reports `source_rows_resolved` and `canonical_rows_with_source` separately. `--dry-run`/`--overwrite`. Usually driven by the `prepare_dashboard water-availability` subcommand. | `python -m tools.geodata.build_water_availability_district_masters --help` |
 | `tools/optimized/build_processed_optimised.py` | Build the compact `processed_optimised` runtime bundle from the legacy `processed/` tree plus canonical geometry/context files, exact pre-scan task counting, deterministic parallel yearly processing, level filtering, nested terminal progress bars, and a post-build parity audit. Artifact version 5 distinguishes fitted and published frozen-ruler grids; for Heat Risk both contain the historical baseline plus six future pairs. **Yearly-loader backend:** the parallel yearly-model/ensemble reads run on a `ProcessPoolExecutor` by default; set `IRT_YEARLY_EXECUTOR=thread` (opt-in) to use a thread pool with per-worker adaptive chunking — safe because these workers read CSVs only (no geospatial/pyproj calls) — which removes Windows spawn overhead and lets small single-state jobs fan out. A single-chunk job always runs serially in-process (no pool spawn) regardless of backend. Output is byte-identical across backends. | `python -m tools.optimized.build_processed_optimised --help` |
 | `tools/optimized/audit_processed_optimised_parity.py` | Audit the optimized runtime bundle against the dashboard-visible legacy processed contract, with optional level filtering, and emit `parity_report.json`; frozen-composite masters and State values fail when any ruler-declared publication slice is absent | `python -m tools.optimized.audit_processed_optimised_parity --help` |
-| `tools/geodata/validate_aqueduct_workflow.py` | Validate the Aqueduct cleanup, crosswalk, coverage, sensitivity, and master-value workflow and write per-metric validation bundles under `IRT_DATA_DIR/aqueduct/validation/{metric_slug}/` | `python -m tools.geodata.validate_aqueduct_workflow --help` |
 | `tools/geodata/clean_river_network.py` | Clean the Survey of India river shapefile into canonical river artifacts (`river_network.parquet`, display GeoJSON, QA CSV) | `python -m tools.geodata.clean_river_network --help` |
 | `tools/geodata/build_river_basin_reconciliation.py` | Build the canonical hydro-basin ↔ river-basin reconciliation CSV used by hydro river overlays | `python -m tools.geodata.build_river_basin_reconciliation --help` |
 | `tools/geodata/build_river_subbasin_diagnostics.py` | Build the hydro sub-basin vs river-name diagnostics CSV used by hydro sub-basin overlays | `python -m tools.geodata.build_river_subbasin_diagnostics --help` |
@@ -728,83 +731,6 @@ acquisition does not certify that every model-year is ready for a WBGT computati
 - source: `waterbasin_goi.shp`
 - optional repair: `--repair-invalid`
 - canonical outputs: `basins.geojson` and `subbasins.geojson`
-
-`tools/geodata/prepare_aqueduct_baseline.py` notes:
-- geometry source: Aqueduct GDB `future_annual` layer
-- attribute source: `Aqueduct40_baseline_annual_*.csv`
-- default scope: India-only (`gid_0 == IND`, excludes `pfaf_id = -9999`)
-- canonical outputs:
-  - `IRT_DATA_DIR/aqueduct/baseline_clean_india.geojson`
-  - `IRT_DATA_DIR/aqueduct/baseline_clean_india_qa.csv`
-  - `IRT_DATA_DIR/aqueduct/future_annual_india.geojson`
-- baseline geometry is intentionally not used; the tool aggregates segmented baseline rows to one row per `pfaf_id`
-  and also emits the India-only `future_annual` subset with the source future attributes preserved
-
-`tools/geodata/build_aqueduct_hydro_crosswalk.py` notes:
-- inputs:
-  - `IRT_DATA_DIR/aqueduct/baseline_clean_india.geojson`
-  - `IRT_DATA_DIR/basins.geojson`
-  - `IRT_DATA_DIR/subbasins.geojson`
-- analysis CRS: `EPSG:6933`
-- outputs:
-  - `IRT_DATA_DIR/aqueduct/aqueduct_basin_crosswalk.csv`
-  - `IRT_DATA_DIR/aqueduct/aqueduct_subbasin_crosswalk.csv`
-
-`tools/geodata/build_aqueduct_admin_crosswalk.py` notes:
-- inputs:
-  - `IRT_DATA_DIR/aqueduct/baseline_clean_india.geojson`
-  - `IRT_DATA_DIR/districts_4326.geojson`
-- analysis CRS: `EPSG:6933`
-- output:
-  - `IRT_DATA_DIR/aqueduct/aqueduct_district_crosswalk.csv`
-
-`tools/geodata/build_aqueduct_block_crosswalk.py` notes:
-- inputs:
-  - `IRT_DATA_DIR/aqueduct/baseline_clean_india.geojson`
-  - `IRT_DATA_DIR/blocks_4326.geojson`
-- analysis CRS: `EPSG:6933`
-- output:
-  - `IRT_DATA_DIR/aqueduct/aqueduct_block_crosswalk.csv`
-
-`tools/geodata/build_aqueduct_hydro_masters.py` notes:
-- inputs:
-  - `IRT_DATA_DIR/aqueduct/baseline_clean_india.geojson`
-  - `IRT_DATA_DIR/aqueduct/future_annual_india.geojson`
-  - Aqueduct hydro crosswalk CSVs
-- outputs:
-  - `IRT_DATA_DIR/processed/aq_water_stress/hydro/master_metrics_by_basin.csv`
-  - `IRT_DATA_DIR/processed/aq_water_stress/hydro/master_metrics_by_sub_basin.csv`
-  - `IRT_DATA_DIR/processed/aq_interannual_variability/hydro/master_metrics_by_basin.csv`
-  - `IRT_DATA_DIR/processed/aq_interannual_variability/hydro/master_metrics_by_sub_basin.csv`
-  - `IRT_DATA_DIR/processed/aq_seasonal_variability/hydro/master_metrics_by_basin.csv`
-  - `IRT_DATA_DIR/processed/aq_seasonal_variability/hydro/master_metrics_by_sub_basin.csv`
-  - `IRT_DATA_DIR/processed/aq_water_depletion/hydro/master_metrics_by_basin.csv`
-  - `IRT_DATA_DIR/processed/aq_water_depletion/hydro/master_metrics_by_sub_basin.csv`
-  - QA CSVs under `IRT_DATA_DIR/aqueduct/`
-- current onboarded metric mappings:
-  - water stress: baseline `bws_raw`, future `*_ws_x_r`
-  - interannual variability: baseline `iav_raw`, future `*_iv_x_r`
-  - seasonal variability: baseline `sev_raw`, future `*_sv_x_r`
-  - water depletion: baseline `bwd_raw`, future `*_wd_x_r`
-- if `--metric-slug` is omitted or set to `all`, the tool builds all onboarded Aqueduct hydro metrics
-
-`tools/geodata/build_aqueduct_admin_masters.py` notes:
-- inputs:
-  - `IRT_DATA_DIR/aqueduct/baseline_clean_india.geojson`
-  - `IRT_DATA_DIR/aqueduct/future_annual_india.geojson`
-  - `IRT_DATA_DIR/aqueduct/aqueduct_district_crosswalk.csv`
-  - `IRT_DATA_DIR/aqueduct/aqueduct_block_crosswalk.csv`
-- outputs:
-  - `IRT_DATA_DIR/processed/aq_water_stress/{state}/master_metrics_by_district.csv`
-  - `IRT_DATA_DIR/processed/aq_water_stress/{state}/master_metrics_by_block.csv`
-  - `IRT_DATA_DIR/processed/aq_interannual_variability/{state}/master_metrics_by_district.csv`
-  - `IRT_DATA_DIR/processed/aq_interannual_variability/{state}/master_metrics_by_block.csv`
-  - `IRT_DATA_DIR/processed/aq_seasonal_variability/{state}/master_metrics_by_district.csv`
-  - `IRT_DATA_DIR/processed/aq_seasonal_variability/{state}/master_metrics_by_block.csv`
-  - `IRT_DATA_DIR/processed/aq_water_depletion/{state}/master_metrics_by_district.csv`
-  - `IRT_DATA_DIR/processed/aq_water_depletion/{state}/master_metrics_by_block.csv`
-  - district and block QA CSVs under `IRT_DATA_DIR/aqueduct/`
-- if `--metric-slug` is omitted or set to `all`, the tool builds all onboarded Aqueduct admin metrics
 
 `tools/geodata/build_population_admin_masters.py` notes:
 - source raster:
@@ -1049,19 +975,6 @@ acquisition does not certify that every model-year is ready for a WBGT computati
   - `IRT_DATA_DIR/block_boundary_repair_summary.csv`
   - `IRT_DATA_DIR/block_boundary_label_anomalies.csv`
 - refuses to publish a canonical block GeoJSON if suspicious admin-label corruption remains after canonicalization
-
-`tools/geodata/validate_aqueduct_workflow.py` notes:
-- writes per-metric validation bundles under:
-  - `IRT_DATA_DIR/aqueduct/validation/aq_water_stress/`
-  - `IRT_DATA_DIR/aqueduct/validation/aq_interannual_variability/`
-  - `IRT_DATA_DIR/aqueduct/validation/aq_seasonal_variability/`
-  - `IRT_DATA_DIR/aqueduct/validation/aq_water_depletion/`
-- each bundle now includes district, block, basin, and sub-basin validation outputs
-- if `--metric-slug` is omitted or set to `all`, the validator runs for all onboarded Aqueduct admin and hydro metrics
-
-Aqueduct methodology note:
-- see [`docs/aqueduct_onboarding_methodology.md`](../docs/aqueduct_onboarding_methodology.md) for the end-to-end explanation of baseline cleanup, district/block transfer, crosswalk construction, and SOI hydro transfer.
-- see [`docs/aqueduct_field_contract.md`](../docs/aqueduct_field_contract.md) for the current Aqueduct source-field mappings used by the onboarded Aqueduct district, block, and hydro metrics.
 
 `tools/geodata/clean_river_network.py` notes:
 - source: `river_network_goi.shp`

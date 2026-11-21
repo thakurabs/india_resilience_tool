@@ -1,6 +1,6 @@
-# Aqueduct Onboarding Methodology
+# Offline Aqueduct Water Risk Atlas methodology
 
-This document is the single source of truth for how Aqueduct 4.0 water-risk data was post-processed for the India Resilience Tool (IRT), how the raw Aqueduct layers were cleaned, and how Aqueduct values were transferred from HydroSHEDS Level 6 polygons onto the canonical Survey of India (SOI) `basin` and `sub-basin` polygons and canonical district and block polygons used in the dashboard.
+This document describes the offline workflow for cleaning Aqueduct 4.0 water-risk data and transferring values from HydroSHEDS Level 6 polygons to the India Resilience Tool's canonical Survey of India (SOI) basin and sub-basin boundaries and its district and block boundaries.
 
 The current onboarding tranche covers:
 
@@ -10,22 +10,20 @@ The current onboarding tranche covers:
 - Aqueduct baseline and future annual water-depletion data
 - India-only processing
 - SOI hydro units (`basin` and `sub-basin`) plus district and block admin units
-- Dashboard integration under the `Bio-physical Hazards -> Aqueduct Water Risk` domain for Hydro, District, and Block views
+- Offline master generation and validation for all four geography levels (CHG-0881)
 
-## Why a special onboarding workflow was needed
+## Why the workflow cleans and transfers the source data
 
-Aqueduct could not be wired into the dashboard as-is for two separate reasons.
-
-First, the raw Aqueduct `baseline_annual` layer was not geometrically reliable for direct use:
+The raw Aqueduct `baseline_annual` layer presented several geometry problems:
 
 - its boundaries looked visibly inconsistent in GIS
 - ArcGIS checks surfaced self-intersections and null geometries
 - it was more segmented than the cleaner `future_annual` layer
 
-Second, Aqueduct and IRT use different hydro boundary systems:
+Aqueduct and IRT also use different hydro boundary systems:
 
 - Aqueduct is distributed on HydroSHEDS Level 6 polygons keyed by `pfaf_id`
-- IRT renders SOI hydro polygons keyed as `basin` and `sub-basin`
+- IRT uses SOI hydro polygons keyed as `basin` and `sub-basin`
 
 Because of that, the onboarding workflow had to solve both:
 
@@ -41,10 +39,12 @@ Aqueduct raw inputs:
 - Aqueduct geodatabase `future_annual`
 - Aqueduct baseline CSV `Aqueduct40_baseline_annual_*.csv`
 
-IRT hydro inputs:
+IRT boundary inputs:
 
 - `IRT_DATA_DIR/basins.geojson`
 - `IRT_DATA_DIR/subbasins.geojson`
+- `IRT_DATA_DIR/districts_4326.geojson`
+- `IRT_DATA_DIR/blocks_4326.geojson`
 
 ### Canonical intermediate outputs
 
@@ -199,7 +199,7 @@ Purpose:
 
 Once Aqueduct was clean on HydroSHEDS Level 6, the next problem was the boundary mismatch with SOI hydro units.
 
-Aqueduct is not displayed directly in the dashboard. Instead, it is transferred onto SOI hydro polygons in preprocessing.
+The hydro crosswalk measures the area of each HydroSHEDS polygon that overlaps each SOI basin or sub-basin.
 
 This transfer is implemented in [`tools/geodata/build_aqueduct_hydro_crosswalk.py`](../tools/geodata/build_aqueduct_hydro_crosswalk.py).
 
@@ -358,11 +358,11 @@ Each row records:
 - `pfaf_area_fraction_in_district`
 - `district_area_fraction_in_pfaf`
 
-These tables are the direct bridge between Aqueduct HydroSHEDS polygons and dashboard district/block units.
+These tables link Aqueduct HydroSHEDS polygons directly to the canonical district and block units.
 
-## Step 6: Build dashboard-ready Aqueduct masters
+## Step 6: Build offline Aqueduct masters
 
-Once the overlap tables exist, the next stage is to convert Aqueduct source values into the master CSV shape expected by the dashboard.
+The builders use the overlap tables to aggregate each metric into offline master CSVs with one row per target unit.
 
 ### Hydro masters
 
@@ -441,7 +441,7 @@ The tool writes:
 - `processed/aq_water_depletion/hydro/master_metrics_by_basin.csv`
 - `processed/aq_water_depletion/hydro/master_metrics_by_sub_basin.csv`
 
-These are the canonical Aqueduct-on-SOI hydro master files consumed by the dashboard.
+These CSVs hold the transferred Atlas values for offline basin and sub-basin analysis.
 
 The admin builder writes:
 
@@ -456,103 +456,18 @@ The admin builder writes:
 
 Both builders also write QA files under `IRT_DATA_DIR/aqueduct/`, including coverage diagnostics for the generated district, block, and hydro masters.
 
-## Step 7: Register Aqueduct in the dashboard
+## Dashboard history
 
-After the district, block, and hydro masters existed, Aqueduct was wired into the dashboard as an admin + hydro metric family.
+An earlier dashboard displayed the Atlas layers under Aqueduct Water Risk. The
+retained tools produce the same offline master tables and QA artifacts. Dashboard
+selection, chart scenarios and `prepare_dashboard` orchestration exclude the
+Atlas. The separate coastal Aqueduct Floods comparison uses its own tools and data.
 
-Relevant configuration and UI files include:
-
-- [`india_resilience_tool/config/metrics_registry.py`](../india_resilience_tool/config/metrics_registry.py)
-- [`india_resilience_tool/config/variables.py`](../india_resilience_tool/config/variables.py)
-- [`india_resilience_tool/app/ribbon.py`](../india_resilience_tool/app/ribbon.py)
-- [`india_resilience_tool/app/map_pipeline.py`](../india_resilience_tool/app/map_pipeline.py)
-- [`india_resilience_tool/app/views/details_panel.py`](../india_resilience_tool/app/views/details_panel.py)
-
-### Dashboard-facing contract
-
-Aqueduct is exposed as:
-
-- assessment pillar: `Bio-physical Hazards`
-- domain: `Aqueduct Water Risk`
-- metrics:
-  - `Aqueduct Water Stress`
-  - `Aqueduct Interannual Variability`
-  - `Aqueduct Seasonal Variability`
-  - `Aqueduct Water Depletion`
-- supported levels:
-  - `district`
-  - `block`
-  - `basin`
-  - `sub-basin`
-
-Supported scenarios:
-
-- `historical`
-- `bau`
-- `opt`
-- `pes`
-
-Supported periods:
-
-- `1979-2019`
-- `2030`
-- `2050`
-- `2080`
-
-### Important UI restrictions
-
-The admin runtime treats Aqueduct as an external prebuilt metric family:
-
-- district and block masters are built by dedicated geodata tools
-- hydro masters are built by dedicated geodata tools
-- yearly trend charts remain unavailable because yearly Aqueduct files were not onboarded
-- case-study export remains disabled for external Aqueduct metrics
-
-## Step 8: Make hydro summary behavior safe in the dashboard
-
-During integration we found that Hydro `Sub-basin` mode with:
-
-- a selected basin
-- `Sub-basin = All`
-
-was incorrectly routed into the admin state-summary view, which expects a `state` column and crashed on hydro data.
-
-This was fixed by introducing:
-
-- [`india_resilience_tool/app/views/hydro_summary_view.py`](../india_resilience_tool/app/views/hydro_summary_view.py)
-
-and updating the right-panel routing so basin-wide sub-basin selections produce a hydro-aware basin summary instead of an admin summary.
-
-## Step 9: What the dashboard is actually visualizing
-
-The dashboard now visualizes:
-
-- district polygons in `Admin -> District`
-- SOI basin polygons in basin view
-- SOI sub-basin polygons in sub-basin view
-
-The displayed values are:
-
-- Aqueduct values cleaned on HydroSHEDS `pfaf_id`
-- then area-weighted onto district or SOI hydro polygons
-
-So the geometry and the data come from different sources:
-
-- geometry source:
-  - district admin polygons in district view
-  - SOI hydro polygons in hydro views
-- value source: Aqueduct HydroSHEDS-based water-stress products
-- transfer bridge:
-  - `pfaf_id -> district` overlap for district view
-  - `pfaf_id -> basin/sub-basin` overlap for hydro views
-
-This is the intended design.
-
-## Step 10: Interpretation and caveats
+## Interpretation and caveats
 
 ### Delta interpretation
 
-The dashboard delta is computed as:
+The change between comparable offline fields is computed as:
 
 - selected scenario value minus historical baseline
 
@@ -580,10 +495,7 @@ Current Aqueduct onboarding is limited to:
 - district + block + hydro units
 - direct area-weighted transfer from HydroSHEDS L6 to district, block, and SOI hydro
 
-It does not yet include:
-
-- Aqueduct yearly trend files in the dashboard format
-- the full Aqueduct metric catalog beyond the currently onboarded district/block + hydro tranche
+The output consists of a historical baseline and future scenario-period values for these four metrics.
 
 ## How to Read the Validation Package
 
@@ -620,7 +532,7 @@ This order moves from high-level interpretation to increasingly detailed technic
 - confirms that:
   - baseline comes from `bws_raw`
   - future comes from `*_ws_x_r`
-- use this file whenever someone questions what the dashboard delta actually means
+- use this file to interpret the difference between the scenario and baseline values
 
 `pfaf_cleaning_checks.csv`
 
@@ -659,7 +571,7 @@ This order moves from high-level interpretation to increasingly detailed technic
 
 - answer: can the final district, block, or hydro master values be reproduced exactly from the crosswalk and source values?
 - this is the most concrete reproducibility file
-- for a technical review, this is the file to use when tracing a final dashboard value back to its contributing `pfaf_id`s
+- for a technical review, use these files to trace a written master value back to its contributing `pfaf_id`s
 
 `district_sample_audit_units.csv` and `sample_audit_units.csv`
 
@@ -711,7 +623,7 @@ Red:
 
 For the current Aqueduct tranche:
 
-- `high` reliability units are the strongest candidates for technical discussion and dashboard use
+- `high` reliability units are the strongest candidates for technical discussion and offline analysis
 - `moderate` reliability units should be used with explicit caveats
 - `low` reliability units should not be overclaimed and should be checked manually before being used in important interpretation
 
@@ -735,55 +647,77 @@ The full Aqueduct onboarding sequence is:
 8. Intersect clean Aqueduct HydroSHEDS polygons with SOI basins and sub-basins in `EPSG:6933`.
 9. Build durable Aqueduct → district/block and Aqueduct → SOI overlap crosswalk CSVs.
 10. Use overlap area as the transfer weight to compute district, block, basin, and sub-basin Aqueduct masters.
-11. Register Aqueduct as a district/block + hydro water-risk metric family in the dashboard.
-12. Fix summary-view routing so hydro selections behave correctly in the right panel.
+11. Validate the four transfers and review the resulting offline QA reports.
 
 ## Command reference
 
-Build the clean Aqueduct baseline and India future subset:
+From the repository root, activate the documented Conda environment and set
+`IRT_DATA_DIR` to the intended offline data root. The commands below use local
+inputs and write offline artifacts. They default to protecting existing files.
+Use a separate data root for a new run, or explicitly supply `--overwrite` on
+the stages whose outputs you intend to replace.
+
+1. Check the processed-root setting and verify the four boundary files under
+   the intended data root.
+
+   ```bash
+   python -c "import os; print(os.getenv('IRT_PROCESSED_ROOT') or 'IRT_PROCESSED_ROOT is unset')"
+   ```
+
+   For this full workflow, clear `IRT_PROCESSED_ROOT` in the active shell before
+   building masters. The builders honor that override and can write outside
+   `IRT_DATA_DIR/processed`. The validator reads all four master types from
+   `IRT_DATA_DIR/processed/{metric_slug}/` and reads master QA from
+   `IRT_DATA_DIR/aqueduct/`.
+
+   ```bash
+   python -c "import os; from pathlib import Path; root = Path(os.environ['IRT_DATA_DIR']); names = ('basins.geojson', 'subbasins.geojson', 'districts_4326.geojson', 'blocks_4326.geojson'); missing = [str(root / name) for name in names if not (root / name).is_file()]; raise SystemExit('Missing boundaries: ' + ', '.join(missing) if missing else 0)"
+   ```
+
+2. To prepare clean inputs, verify the local Atlas file geodatabase and baseline
+   CSV paths before passing them to the baseline tool. This writes
+   `aqueduct/baseline_clean_india.geojson`, `aqueduct/future_annual_india.geojson`
+   and `aqueduct/baseline_clean_india_qa.csv` under `IRT_DATA_DIR`.
+   Reuse those three files when they already come from the intended Atlas release.
+
+   ```bash
+   python -m tools.geodata.prepare_aqueduct_baseline --source-gdb /path/to/Aq40_Y2023D07M05.gdb --baseline-csv /path/to/Aqueduct40_baseline_annual_y2023m07d05.csv
+   ```
+
+3. Verify the clean Atlas files before building overlaps.
+
+   ```bash
+   python -c "import os; from pathlib import Path; root = Path(os.environ['IRT_DATA_DIR']) / 'aqueduct'; names = ('baseline_clean_india.geojson', 'future_annual_india.geojson', 'baseline_clean_india_qa.csv'); missing = [str(root / name) for name in names if not (root / name).is_file()]; raise SystemExit('Missing Atlas inputs: ' + ', '.join(missing) if missing else 0)"
+   ```
+
+4. Write the basin/sub-basin overlap CSVs, then build their master tables and QA.
+   The builders check their required input paths before processing.
+
+   ```bash
+   python -m tools.geodata.build_aqueduct_hydro_crosswalk
+   python -m tools.geodata.build_aqueduct_hydro_masters
+   ```
+
+5. For the full validation workflow, also build the district and block overlap
+   CSVs, master tables, and QA. The validator expects inputs for all four
+   geography levels. Reuse verified district/block artifacts from the same run
+   scope when available.
+
+   ```bash
+   python -m tools.geodata.build_aqueduct_admin_crosswalk
+   python -m tools.geodata.build_aqueduct_block_crosswalk
+   python -m tools.geodata.build_aqueduct_admin_masters
+   ```
+
+6. Run offline validation. This checks the inputs and writes the metric-specific
+   reports under `aqueduct/validation/`.
+
+   ```bash
+   python -m tools.geodata.validate_aqueduct_workflow
+   ```
+
+Run the focused Atlas tests against synthetic inputs:
 
 ```bash
-python -m tools.geodata.prepare_aqueduct_baseline --source-gdb /path/to/Aq40_Y2023D07M05.gdb --baseline-csv /path/to/Aqueduct40_baseline_annual_y2023m07d05.csv --overwrite
-```
-
-Build the Aqueduct → SOI overlap crosswalks:
-
-```bash
-python -m tools.geodata.build_aqueduct_hydro_crosswalk --overwrite
-```
-
-Build the Aqueduct → district overlap crosswalk:
-
-```bash
-python -m tools.geodata.build_aqueduct_admin_crosswalk --overwrite
-```
-
-Build the Aqueduct → block overlap crosswalk:
-
-```bash
-python -m tools.geodata.build_aqueduct_block_crosswalk --overwrite
-```
-
-Build the Aqueduct district and block master CSVs:
-
-```bash
-python -m tools.geodata.build_aqueduct_admin_masters --overwrite
-```
-
-Build the Aqueduct hydro master CSVs:
-
-```bash
-python -m tools.geodata.build_aqueduct_hydro_masters --overwrite
-```
-
-Run the Aqueduct validator:
-
-```bash
-python -m tools.geodata.validate_aqueduct_workflow --overwrite
-```
-
-Run the focused Aqueduct integration tests:
-
-```bash
-python -m pytest -q tests/test_aqueduct_admin_transfer.py tests/test_aqueduct_hydro_transfer.py tests/test_validate_aqueduct_workflow.py tests/test_metrics_registry.py tests/test_config.py
+python -m pytest -q tests/test_prepare_aqueduct_baseline.py tests/test_aqueduct_admin_transfer.py tests/test_aqueduct_hydro_transfer.py tests/test_validate_aqueduct_workflow.py
 ```

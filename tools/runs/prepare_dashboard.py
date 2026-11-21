@@ -5,6 +5,8 @@ Canonical dashboard-ready workflow runner for IRT data prep.
 This is the primary operator entrypoint. It orchestrates the lower-level
 pipeline and geodata tools so users can prepare one bundle, one metric, or the
 full dashboard without memorizing internal commands.
+The offline Aqueduct Water Risk Atlas workflow uses standalone geodata commands
+documented in docs/aqueduct_onboarding_methodology.md.
 
 The runner is non-destructive by default:
 - existing outputs are not forcibly deleted unless `--overwrite` is supplied
@@ -12,7 +14,7 @@ The runner is non-destructive by default:
 - climate runs resolve live metrics per requested admin level (district/block)
 - climate compute uses validated completion markers and `--skip-existing` by
   default unless `--overwrite` is supplied
-- climate, Aqueduct, population, and groundwater flows can refresh
+- climate, population, and groundwater flows can refresh
   `processed_optimised` and then audit parity/readiness
 - climate `--audit-only` and normal execution both return non-zero when the
   requested readiness state is still incomplete
@@ -27,7 +29,6 @@ Examples:
     python -m tools.runs.prepare_dashboard climate-hazards --audit-only
     python -m tools.runs.prepare_dashboard climate-hazards --overwrite
     python -m tools.runs.prepare_dashboard climate-hazards --skip-optimised
-    python -m tools.runs.prepare_dashboard aqueduct
     python -m tools.runs.prepare_dashboard dashboard-package --include-pytest
 """
 
@@ -45,15 +46,12 @@ from typing import Any, Optional, Sequence
 DEFAULT_ADMIN_STATE = "Telangana"
 DEFAULT_VALIDATION_TESTS = [
     "tests/test_build_blocks_geojson.py",
-    "tests/test_prepare_aqueduct_baseline.py",
-    "tests/test_aqueduct_admin_transfer.py",
     "tests/test_groundwater_district_masters.py",
     "tests/test_jrc_flood_depth_admin_masters.py",
     "tests/test_population_admin_masters.py",
     "tests/test_built_up_area_admin_masters.py",
     "tests/test_lulc_admin_masters.py",
     "tests/test_rural_facilities_admin_masters.py",
-    "tests/test_validate_aqueduct_workflow.py",
     "tests/test_metrics_registry.py",
     "tests/test_config.py",
     "tests/test_available_states.py",
@@ -61,7 +59,6 @@ DEFAULT_VALIDATION_TESTS = [
     "tests/test_prepare_dashboard_runner.py",
 ]
 CLIMATE_PILLAR = "Climate Hazards"
-AQUEDUCT_DOMAIN = "Aqueduct Water Risk"
 POPULATION_DOMAIN = "Population Exposure"
 RURAL_FACILITIES_DOMAIN = "Rural Facilities Exposure"
 BUILT_UP_AREA_DOMAIN = "Built-up Area Exposure"
@@ -311,9 +308,6 @@ def _resolve_climate_bundle_metrics(args: argparse.Namespace) -> list[str]:
 def _resolve_bundle_metrics(bundle: str, args: argparse.Namespace) -> list[str]:
     if bundle == "climate-hazards":
         return _resolve_climate_bundle_metrics(args)
-    if bundle == "aqueduct":
-        explicit = _split_csv_values(getattr(args, "metric_slug", None))
-        return explicit or _metrics_for_domain(AQUEDUCT_DOMAIN)
     if bundle == "population-exposure":
         return _metrics_for_domain(POPULATION_DOMAIN)
     if bundle == "rural-facilities":
@@ -331,7 +325,6 @@ def _resolve_bundle_metrics(bundle: str, args: argparse.Namespace) -> list[str]:
     if bundle == "dashboard-package":
         metrics: list[str] = []
         metrics.extend(_resolve_climate_bundle_metrics(args))
-        metrics.extend(_split_csv_values(getattr(args, "metric_slug", None)) or _metrics_for_domain(AQUEDUCT_DOMAIN))
         metrics.extend(_metrics_for_domain(POPULATION_DOMAIN))
         metrics.extend(_metrics_for_domain(BUILT_UP_AREA_DOMAIN))
         metrics.extend(_metrics_for_domain(LULC_DOMAIN))
@@ -855,25 +848,6 @@ def _build_runtime_plan(
     return plan
 
 
-def _build_prepare_aqueduct_baseline_step(args: argparse.Namespace) -> PlannedCommand:
-    if not args.source_gdb or not args.baseline_csv:
-        raise SystemExit(
-            "Aqueduct baseline preparation requires both --source-gdb and --baseline-csv."
-        )
-    argv = _py_module_cmd("tools.geodata.prepare_aqueduct_baseline")
-    argv.extend(["--source-gdb", str(args.source_gdb), "--baseline-csv", str(args.baseline_csv)])
-    _append_flag(argv, "--overwrite", bool(args.overwrite))
-    return PlannedCommand(label="aqueduct-baseline", argv=argv)
-
-
-def _build_aqueduct_metric_args(args: argparse.Namespace) -> list[str]:
-    metric_slugs = _split_csv_values(getattr(args, "metric_slug", None))
-    argv: list[str] = []
-    for slug in metric_slugs:
-        argv.extend(["--metric-slug", slug])
-    return argv
-
-
 def _add_jrc_flags(parser: argparse.ArgumentParser, *, prefixed: bool = False) -> None:
     if prefixed:
         parser.add_argument("--include-jrc-flood-depth", action="store_true", help="Include the JRC flood-depth bundle.")
@@ -975,48 +949,6 @@ def build_blocks_geojson_plan(args: argparse.Namespace) -> list[PlannedCommand]:
     argv = _py_module_cmd("tools.geodata.build_blocks_geojson")
     _append_flag(argv, "--overwrite", bool(args.overwrite))
     return [PlannedCommand(label="blocks-geojson", argv=argv)]
-
-
-def build_aqueduct_plan(
-    args: argparse.Namespace,
-    *,
-    include_blocks_geojson: bool = True,
-    include_runtime: bool = True,
-    runtime_scope: Optional[BundleRuntimeScope] = None,
-) -> list[PlannedCommand]:
-    scope = runtime_scope or _resolve_runtime_scope("aqueduct", args)
-    plan: list[PlannedCommand] = []
-
-    if not bool(getattr(args, "audit_only", False)) and (
-        bool(args.overwrite) or scope.runtime_needed or not include_runtime
-    ):
-        if include_blocks_geojson:
-            plan.extend(build_blocks_geojson_plan(args))
-        if bool(getattr(args, "prepare_baseline", False)):
-            plan.append(_build_prepare_aqueduct_baseline_step(args))
-
-        for label, module in [
-            ("aqueduct-admin-crosswalk", "tools.geodata.build_aqueduct_admin_crosswalk"),
-            ("aqueduct-block-crosswalk", "tools.geodata.build_aqueduct_block_crosswalk"),
-        ]:
-            argv = _py_module_cmd(module)
-            _append_flag(argv, "--overwrite", bool(args.overwrite))
-            plan.append(PlannedCommand(label=label, argv=argv))
-
-        admin_argv = _py_module_cmd("tools.geodata.build_aqueduct_admin_masters")
-        _append_flag(admin_argv, "--overwrite", bool(args.overwrite))
-        admin_argv.extend(_build_aqueduct_metric_args(args))
-        plan.append(PlannedCommand(label="aqueduct-admin-masters", argv=admin_argv))
-
-        if not bool(getattr(args, "skip_validation", False)):
-            validate_argv = _py_module_cmd("tools.geodata.validate_aqueduct_workflow")
-            _append_flag(validate_argv, "--overwrite", bool(args.overwrite))
-            validate_argv.extend(_build_aqueduct_metric_args(args))
-            plan.append(PlannedCommand(label="aqueduct-validate", argv=validate_argv))
-
-    if include_runtime:
-        plan.extend(_build_runtime_plan(args, scope=scope))
-    return plan
 
 
 def build_population_plan(
@@ -1495,20 +1427,17 @@ def build_climate_hazards_plan(
 
 
 def build_validation_plan(args: argparse.Namespace) -> list[PlannedCommand]:
-    plan: list[PlannedCommand] = []
-    validate_argv = _py_module_cmd("tools.geodata.validate_aqueduct_workflow")
-    _append_flag(validate_argv, "--overwrite", bool(args.overwrite))
-    validate_argv.extend(_build_aqueduct_metric_args(args))
-    plan.append(PlannedCommand(label="aqueduct-validate", argv=validate_argv))
-
-    if bool(getattr(args, "include_pytest", False)):
-        pytest_argv = [sys.executable, "-m", "pytest", "-q", *DEFAULT_VALIDATION_TESTS]
-        plan.append(PlannedCommand(label="pytest-validation", argv=pytest_argv))
-
-    return plan
+    """Plan the retained dashboard validation pytest suite."""
+    return [
+        PlannedCommand(
+            label="pytest-validation",
+            argv=[sys.executable, "-m", "pytest", "-q", *DEFAULT_VALIDATION_TESTS],
+        )
+    ]
 
 
 def build_dashboard_package_plan(args: argparse.Namespace) -> list[PlannedCommand]:
+    """Plan retained bundle preparation followed by one shared runtime refresh."""
     if bool(getattr(args, "include_jrc_flood_depth", False)):
         _validate_jrc_inputs(
             args,
@@ -1520,7 +1449,6 @@ def build_dashboard_package_plan(args: argparse.Namespace) -> list[PlannedComman
         args,
         levels=climate_levels,
     )
-    aqueduct_scope = _resolve_runtime_scope("aqueduct", args)
     population_scope = _resolve_runtime_scope("population-exposure", args)
     built_up_scope = _resolve_runtime_scope("built-up-area", args)
     lulc_scope = _resolve_runtime_scope("lulc", args)
@@ -1545,7 +1473,6 @@ def build_dashboard_package_plan(args: argparse.Namespace) -> list[PlannedComman
         selected_metrics=_dedupe_keep_order(_resolve_bundle_metrics("dashboard-package", args)),
         pending_metrics=_dedupe_keep_order(
             climate_scope.pending_metrics
-            + aqueduct_scope.pending_metrics
             + population_scope.pending_metrics
             + built_up_scope.pending_metrics
             + lulc_scope.pending_metrics
@@ -1556,7 +1483,6 @@ def build_dashboard_package_plan(args: argparse.Namespace) -> list[PlannedComman
         ),
         has_global_issues=(
             climate_scope.has_global_issues
-            or aqueduct_scope.has_global_issues
             or population_scope.has_global_issues
             or built_up_scope.has_global_issues
             or lulc_scope.has_global_issues
@@ -1576,7 +1502,6 @@ def build_dashboard_package_plan(args: argparse.Namespace) -> list[PlannedComman
         levels=climate_levels,
         admin_states=_resolve_admin_states(getattr(args, "state", None)),
     )
-    aqueduct_plan = build_aqueduct_plan(args, include_blocks_geojson=False, include_runtime=False, runtime_scope=aqueduct_scope)
     population_plan = build_population_plan(args, include_blocks_geojson=False, include_runtime=False, runtime_scope=population_scope)
     built_up_plan = build_built_up_area_plan(args, include_blocks_geojson=False, include_runtime=False, runtime_scope=built_up_scope)
     lulc_plan = build_lulc_plan(args, include_blocks_geojson=False, include_runtime=False, runtime_scope=lulc_scope)
@@ -1620,11 +1545,10 @@ def build_dashboard_package_plan(args: argparse.Namespace) -> list[PlannedComman
     )
 
     plan: list[PlannedCommand] = []
-    if aqueduct_plan or population_plan or built_up_plan or lulc_plan or rural_facilities_plan or jrc_plan:
+    if population_plan or built_up_plan or lulc_plan or rural_facilities_plan or jrc_plan:
         plan.extend(build_blocks_geojson_plan(args))
     plan.extend(climate_plan)
     plan.extend(r95p_plan)
-    plan.extend(aqueduct_plan)
     plan.extend(population_plan)
     plan.extend(built_up_plan)
     plan.extend(lulc_plan)
@@ -1645,16 +1569,10 @@ def build_dashboard_package_plan(args: argparse.Namespace) -> list[PlannedComman
 
 
 def build_step_plan(args: argparse.Namespace) -> list[PlannedCommand]:
+    """Plan one retained low-level preparation or validation command."""
     step = str(args.command)
-    if step == "aqueduct-baseline":
-        return [_build_prepare_aqueduct_baseline_step(args)]
-
     module_map = {
         "blocks-geojson": "tools.geodata.build_blocks_geojson",
-        "aqueduct-admin-crosswalk": "tools.geodata.build_aqueduct_admin_crosswalk",
-        "aqueduct-block-crosswalk": "tools.geodata.build_aqueduct_block_crosswalk",
-        "aqueduct-admin-masters": "tools.geodata.build_aqueduct_admin_masters",
-        "aqueduct-validate": "tools.geodata.validate_aqueduct_workflow",
         "population-admin-masters": "tools.geodata.build_population_admin_masters",
         "rural-facilities-admin-masters": "tools.geodata.build_rural_facilities_admin_masters",
         "built-up-area-admin-masters": "tools.geodata.build_built_up_area_admin_masters",
@@ -1666,8 +1584,6 @@ def build_step_plan(args: argparse.Namespace) -> list[PlannedCommand]:
     if step in module_map:
         argv = _py_module_cmd(module_map[step])
         _append_flag(argv, "--overwrite", bool(args.overwrite))
-        if step.startswith("aqueduct-"):
-            argv.extend(_build_aqueduct_metric_args(args))
         if step == "population-admin-masters" and getattr(args, "population_raster", None):
             argv.extend(["--raster", str(args.population_raster)])
         if step == "rural-facilities-admin-masters":
@@ -1765,13 +1681,12 @@ def build_step_plan(args: argparse.Namespace) -> list[PlannedCommand]:
 
 
 def build_command_plan(args: argparse.Namespace) -> list[PlannedCommand]:
+    """Dispatch a supported bundle or step to its command planner."""
     command = str(args.command)
     if bool(getattr(args, "audit_only", False)) and bool(getattr(args, "skip_audit", False)):
         raise SystemExit("--audit-only cannot be combined with --skip-audit.")
     if command == "list":
         return []
-    if command == "aqueduct":
-        return build_aqueduct_plan(args, include_blocks_geojson=True, include_runtime=True)
     if command == "climate-hazards":
         return build_climate_hazards_plan(args, include_runtime=True)
     if command == "population-exposure":
@@ -1797,7 +1712,6 @@ def build_command_plan(args: argparse.Namespace) -> list[PlannedCommand]:
 
 def _print_available_commands() -> None:
     print("Available workflow bundles:")
-    print("  aqueduct")
     print("  climate-hazards")
     print("  population-exposure")
     print("  rural-facilities")
@@ -1812,11 +1726,6 @@ def _print_available_commands() -> None:
     print("Available step commands:")
     for step in [
         "blocks-geojson",
-        "aqueduct-baseline",
-        "aqueduct-admin-crosswalk",
-        "aqueduct-block-crosswalk",
-        "aqueduct-admin-masters",
-        "aqueduct-validate",
         "population-admin-masters",
         "rural-facilities-admin-masters",
         "built-up-area-admin-masters",
@@ -1860,24 +1769,6 @@ def _add_common_runner_flags(parser: argparse.ArgumentParser, *, include_runtime
         parser.add_argument("--skip-optimised", action="store_true", help="Skip the processed_optimised rebuild stage.")
         parser.add_argument("--skip-audit", action="store_true", help="Skip the final processed_optimised audit stage.")
         parser.add_argument("--audit-only", action="store_true", help="Run only the processed_optimised audit stage for the selected scope.")
-
-
-def _add_aqueduct_flags(parser: argparse.ArgumentParser, *, bundle: bool) -> None:
-    parser.add_argument(
-        "--metric-slug",
-        action="append",
-        default=None,
-        help="Restrict Aqueduct steps to one or more onboarded metric slugs.",
-    )
-    if bundle:
-        parser.add_argument(
-            "--prepare-baseline",
-            action="store_true",
-            help="Include the raw Aqueduct baseline cleanup step before crosswalks and masters.",
-        )
-        parser.add_argument("--source-gdb", default=None, help="Aqueduct file geodatabase path for baseline cleanup.")
-        parser.add_argument("--baseline-csv", default=None, help="Aqueduct baseline CSV path for baseline cleanup.")
-        parser.add_argument("--skip-validation", action="store_true", help="Skip Aqueduct validation at the end.")
 
 
 def _add_population_flags(parser: argparse.ArgumentParser) -> None:
@@ -2028,6 +1919,7 @@ def _add_climate_flags(parser: argparse.ArgumentParser) -> None:
 
 
 def build_cli() -> argparse.ArgumentParser:
+    """Build the operator CLI for retained dashboard preparation workflows."""
     parser = argparse.ArgumentParser(
         description="Run canonical IRT dashboard-prep workflows from one operator-facing command."
     )
@@ -2035,10 +1927,6 @@ def build_cli() -> argparse.ArgumentParser:
 
     p_list = subparsers.add_parser("list", help="List available workflow bundles and step commands.")
     _add_common_runner_flags(p_list)
-
-    p_aq = subparsers.add_parser("aqueduct", help="Prepare the Aqueduct dashboard bundle.")
-    _add_common_runner_flags(p_aq, include_runtime_controls=True)
-    _add_aqueduct_flags(p_aq, bundle=True)
 
     p_climate = subparsers.add_parser("climate-hazards", help="Prepare the climate hazards dashboard bundle.")
     _add_common_runner_flags(p_climate, include_runtime_controls=True)
@@ -2086,7 +1974,6 @@ def build_cli() -> argparse.ArgumentParser:
     p_pkg = subparsers.add_parser("dashboard-package", help="Prepare all dashboard bundles end to end.")
     _add_common_runner_flags(p_pkg, include_runtime_controls=True)
     _add_climate_flags(p_pkg)
-    _add_aqueduct_flags(p_pkg, bundle=True)
     _add_population_flags(p_pkg)
     _add_built_up_area_flags(p_pkg)
     _add_lulc_flags(p_pkg)
@@ -2097,18 +1984,12 @@ def build_cli() -> argparse.ArgumentParser:
     p_pkg.add_argument("--include-rural-facilities", action="store_true", help="Include the rural facilities exposure bundle.")
     p_pkg.add_argument("--include-pytest", action="store_true", help="Run the default validation pytest set at the end.")
 
-    p_validate = subparsers.add_parser("validate", help="Run Aqueduct validation and optional targeted pytest checks.")
+    p_validate = subparsers.add_parser("validate", help="Run the default dashboard validation pytest set.")
     _add_common_runner_flags(p_validate)
-    _add_aqueduct_flags(p_validate, bundle=False)
-    p_validate.add_argument("--include-pytest", action="store_true", help="Run the default validation pytest set after the validator.")
+    p_validate.add_argument("--include-pytest", action="store_true", help="Accepted for compatibility; validate always includes pytest.")
 
     for name in [
         "blocks-geojson",
-        "aqueduct-baseline",
-        "aqueduct-admin-crosswalk",
-        "aqueduct-block-crosswalk",
-        "aqueduct-admin-masters",
-        "aqueduct-validate",
         "population-admin-masters",
         "rural-facilities-admin-masters",
         "built-up-area-admin-masters",
@@ -2133,8 +2014,6 @@ def build_cli() -> argparse.ArgumentParser:
             _add_jrc_flags(sub, prefixed=False)
         elif name == "water-availability-district-masters":
             _add_water_flags(sub, bundle=False)
-        elif name != "blocks-geojson":
-            _add_aqueduct_flags(sub, bundle=(name == "aqueduct-baseline"))
 
     p_compute = subparsers.add_parser("climate-compute", help="Run climate compute only.")
     _add_common_runner_flags(p_compute)
