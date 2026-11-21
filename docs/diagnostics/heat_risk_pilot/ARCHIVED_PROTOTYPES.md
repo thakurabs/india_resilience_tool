@@ -10,9 +10,8 @@ bytes. It exercises the old Overview table and inline Detailed Analysis stub;
 the retained target prototype uses different elements. No pytest tests consume
 these five HTML files, and the script has no callers elsewhere in the repository.
 
-`irt_target_prototype.html` remains here as an input to the banding explorer.
-The pilot's scientific evidence tables, summaries, and current banding work remain
-in place. This archival change does not change metric calculations or runtime assets.
+The target prototype, pilot evidence, and banding work were later archived under
+[CHG-0882](#rrci-and-frozen-cdf-ruler-archive-chg-0882).
 
 ## Archive and provenance
 
@@ -75,3 +74,18 @@ Open the restored HTML files directly for historical review. The restored browse
 script requires Playwright and accepts the restored Overview HTML path and an
 output directory as its two arguments. Its selectors describe the archived
 Overview, rather than the retained target prototype or the current dashboard.
+
+## RRCI and frozen CDF ruler archive (CHG-0882)
+
+`D:/projects/irt_cleanup_archive/CHG-0882_5c1cfb1_20261121.zip` contains 43
+files at their original checkout-relative paths. The ZIP includes the local
+RRCI study, Heat Risk pilot tables and maps, the target prototype, and the
+banding and weight-sensitivity assets.
+
+SHA-256 `f36143473351968fb54948c52d7e1c8a3aba5b99f71379a9155571309ac89604`
+
+To recover the files, verify the ZIP hash and the per-file sizes and SHA-256
+checksums in `CHG-0882_manifest.json`. Extract to a new review directory.
+The original RRCI map was an external input to the study's map builder.
+Historical Glance and ruler code remain in Git at `fc4f1e1^` and `b3165ca^`,
+respectively.

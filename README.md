@@ -357,6 +357,10 @@ ranking-table risk class comes from each metric's own percentile). The 15
 frozen-ruler builders and definitions were subsequently removed from the repo
 (CHG-0775/0779/0780). These archived composite outputs are historical artifacts.
 
+The RRCI case study, frozen CDF ruler pilot evidence, and banding explorer were
+archived and removed from the checkout (CHG-0882). See the
+[recovery record](docs/diagnostics/heat_risk_pilot/ARCHIVED_PROTOTYPES.md#rrci-and-frozen-cdf-ruler-archive-chg-0882).
+
 JRC RP-100 reference overlay artifacts:
 - the existing JRC build command also exports `IRT_DATA_DIR/jrc_flood_depth/overlay/rp100_depth_overlay.png`
 - metadata is written to `IRT_DATA_DIR/jrc_flood_depth/overlay/rp100_depth_overlay_meta.json`

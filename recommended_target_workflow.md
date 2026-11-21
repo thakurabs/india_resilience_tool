@@ -1,5 +1,9 @@
 # Recommended Target Workflow
 
+> **Archive update (CHG-0882).** The RRCI case study and frozen CDF ruler work
+> are retired. The [recovery record](docs/diagnostics/heat_risk_pilot/ARCHIVED_PROTOTYPES.md#rrci-and-frozen-cdf-ruler-archive-chg-0882)
+> covers the case-study files, pilot evidence, and target prototype.
+
 > **Revision — 2026-09-09.** Section 1 has been amended for the frozen national scoring scale.
 > `Elevated Bundle-Score Concentration (%)` and its `>= 50` threshold are withdrawn; the national
 > map paints districts directly from their composite scores, the State view paints blocks, and
@@ -22,8 +26,7 @@
 > Interface copy throughout now follows section 11; identifiers and methodology prose are
 > unchanged.
 >
-> Demonstrated in
-> [`docs/diagnostics/heat_risk_pilot/irt_target_prototype.html`](docs/diagnostics/heat_risk_pilot/irt_target_prototype.html).
+> Demonstrated in the archived target prototype, `irt_target_prototype.html`.
 
 ## Working direction
 
@@ -1682,8 +1685,8 @@ At minimum, synthetic and artifact-contract tests must prove:
 
 ## 11. Settled user-facing naming
 
-Ruled 2026-09-16 and demonstrated in
-[`docs/diagnostics/heat_risk_pilot/irt_target_prototype.html`](docs/diagnostics/heat_risk_pilot/irt_target_prototype.html).
+Ruled 2026-09-16 and demonstrated in the archived target prototype,
+`irt_target_prototype.html`.
 These are the words that appear on screen. They are settled; a later stage that wants to change
 one is changing a decision, not filling a gap.
 

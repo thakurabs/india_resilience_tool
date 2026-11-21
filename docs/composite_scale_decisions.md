@@ -202,9 +202,9 @@ be written down, or someone will later precompute per-state ranges into the arti
 
 ## Part B — Evidence
 
-All figures from the national pilot run
-(`tools/diagnostics/heat_risk_national_ruler_pilot.py`, outputs under
-`docs/diagnostics/heat_risk_pilot/`).
+The figures came from the national Heat Risk pilot run. The
+[CHG-0882 recovery archive](diagnostics/heat_risk_pilot/ARCHIVED_PROTOTYPES.md#rrci-and-frozen-cdf-ruler-archive-chg-0882)
+preserves its outputs. The pilot script is available in Git at `b3165ca^`.
 
 ### B1. Data completeness
 
@@ -645,7 +645,7 @@ Verification of the published bundle:
 
 | check | result |
 |---|---|
-| Published district scores vs `docs/diagnostics/heat_risk_pilot/district_scores.csv` (`ruler == cdf`, `composite_absolute_threshold`) | max abs diff **0.0 at 12 decimal places** over 5,488 rows (raw parser-level maximum `1.42e-14`) |
+| Published district scores vs archived pilot `district_scores.csv` (`ruler == cdf`, `composite_absolute_threshold`) | max abs diff **0.0 at 12 decimal places** over 5,488 rows (raw parser-level maximum `1.42e-14`) |
 | Districts / blocks published | 784 / 7,137, **zero nulls** across all 7 published slices |
 | Score dtype in the published master | **float64** (CHG-0385a; was float32) |
 | Jensen guard, area-weighted block rollup vs district's own score at SSP5-8.5 / 2040-2060 | max **4.76**, mean **0.23**, none above 10 (all 7 slices: max **7.10**, mean **0.24**) |
