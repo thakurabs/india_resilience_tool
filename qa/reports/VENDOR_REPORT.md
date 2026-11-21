@@ -390,8 +390,9 @@ unverifiable while logged in; **N22**), US 02–04 (need a test-email inbox), US
   client-side and simply omits value/geographic checks.
 - **Impact:** garbage or foreign coordinates silently resolve to arbitrary blocks;
   users can build, save, and compare analyses on meaningless points with no warning.
-- **Reproduce:** Coordinate Panel → Upload Coordinates → Upload each fixture in
-  `wrongly_accepted_upload_fixtures.zip` (v01–v08 CSV, x01/x02/x03/x05 XLSX, z07 shapefile).
+- **Reproduce** using Coordinate Panel → Upload Coordinates. Upload the CSV, XLSX,
+  and shapefile fixtures from
+  `D:/projects/irt_cleanup_archive/wrongly_accepted_upload_fixtures.zip`.
 - **Evidence:** `runs/…_us10-adversarial-upload/adversarial-results.json` (CSV matrix),
   `runs/…_us10-adversarial-formats/adversarial-results.json` (XLSX + shapefile incl. z07).
 - **Verify fix:** out-of-range / non-numeric / empty / out-of-India rows are rejected

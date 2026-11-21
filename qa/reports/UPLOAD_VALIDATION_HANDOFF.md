@@ -68,10 +68,11 @@ tick Scenario + Period → **Download Table / Download All** buttons emit the xl
 **Untracked, addable normally (xlsx/csv):** `qa/harness/adversarial-upload.mjs`;
 `.../fixtures/adversarial/` (v01–v08, f01–f07); `.../adversarial_formats/x01–x05.xlsx`.
 
-**⚠ GITIGNORED — `.gitignore:72 *.zip`:** the vendor deliverable
-`wrongly_accepted_upload_fixtures.zip` (repo root, 15 files) **and every shapefile fixture
-`z01–z07*.zip`** are ignored. They exist on disk but need **`git add -f`** to be tracked,
-or they stay local-only. `f01_over1mb.csv` (1.6 MB) is a large file — decide before committing.
+**Vendor reproduction package (CHG-0883).** The 15-file package is archived at
+`D:/projects/irt_cleanup_archive/wrongly_accepted_upload_fixtures.zip`.
+The QA harness reads individual fixtures under `qa/charters/us10-coordinates-panel/fixtures/`.
+The shapefile fixtures `z01–z07*.zip` are Git-ignored and need `git add -f` to
+be tracked. `f01_over1mb.csv` is 1.6 MB. Review its size before committing.
 
 **Evidence (gitignored `qa/runs/`, ephemeral — copy out before any clean):**
 `portfolio-detonator/` (report xlsx + "payload absent" scan), `saved-analysis-probe/`
@@ -85,6 +86,6 @@ or they stay local-only. `f01_over1mb.csv` (1.6 MB) is a large file — decide b
 ## Open decisions (for the user)
 1. **Send decision** for the new items — M7/N23/N24/N25 are currently `HOLD`/`ASK-PO`;
    pick which to queue `SEND` vs `ASK-PO` to the vendor.
-2. **Commit scope** — commit the 5 staged files? `git add -f` the shapefile fixtures +
-   vendor zip (else they're local-only)? Track or gitignore `f01_over1mb.csv`?
-3. Whether to send the vendor package (`wrongly_accepted_upload_fixtures.zip`) now.
+2. **Commit scope** — commit the 5 staged files? `git add -f` the local shapefile
+   fixtures? Track or gitignore `f01_over1mb.csv`?
+3. Whether to send the archived vendor package now.
