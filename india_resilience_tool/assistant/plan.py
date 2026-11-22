@@ -1,9 +1,14 @@
 """Typed analysis plan and its validation against the catalogue (ARCHITECTURE.md 15.6 step 2).
 
-The model returns a plan as JSON matching ``PLAN_SCHEMA``. ``validate_plan`` fills disclosed
-defaults, resolves places to canonical districts and rejects anything the catalogue or the
-operations cannot support. Validation never guesses: an ambiguous place becomes a
-clarification, an unknown metric becomes an error the model is asked to fix.
+The model returns a plan as JSON matching ``PLAN_SCHEMA``. ``validate_plan`` resolves places
+to canonical districts, decides every selection in code with its origin (``context``), and
+rejects anything the catalogue or the operations cannot support. Validation never guesses:
+
+- an unknown metric or place becomes an error the model is asked to fix;
+- a missing district or metric, an ambiguous or several named places, and a "clarify" that
+  carries an operation become a *typed* clarification written by code (assessment R2-P02,
+  CHG-0874), which a reply can resume;
+- a malformed clarification is never silently executed as an analysis.
 """
 
 from __future__ import annotations
@@ -13,11 +18,15 @@ from dataclasses import dataclass, field
 from typing import Any, Optional
 
 from india_resilience_tool.assistant.catalogue import DEFAULTS, INTERPRETATIONS, MetricEntry, interpretation_by_id
+from india_resilience_tool.assistant.context import (ACCEPT_RE, DEFAULT, USER, Choice, choose, metric_named,
+                                                     places_named_in, stated_period, stated_scenario, stated_statistic)
 from india_resilience_tool.assistant.data import Place, resolve_place
 from india_resilience_tool.utils.naming import alias
 
 OPERATIONS = ("rank", "profile", "compare", "compare_places", "threshold_crossing", "model_agreement")
-#: Operations that may run on the historical reference climate itself (CHG-0871).
+#: Operations that need exactly one district.
+SINGLE_PLACE_OPERATIONS = ("profile", "compare", "threshold_crossing", "model_agreement")
+#: Operations that may run on the historical reference period itself (CHG-0871).
 HISTORICAL_OPERATIONS = ("rank", "compare_places")
 #: Metric used for questions about outdoor work (registry interpretation outdoor_work_heat_stress).
 OUTDOOR_WORK_METRIC = "wbgt_outdoor_route_b_days_ge_30"
@@ -26,6 +35,9 @@ OUTDOOR_WORK_RE = re.compile(
     r"|\b(labou?rers?|construction workers?|farm ?workers?|agricultural workers?|street vendors?)\b",
     re.IGNORECASE)
 KINDS = ("analysis", "clarify", "unsupported")
+#: Why a request is declined; code writes the public reason for every category but "other".
+UNSUPPORTED_CATEGORIES = ("advice", "methodology", "observed_records", "non_heat_hazard", "blocks",
+                          "missing_metric", "composite_risk", "other")
 MAX_LIMIT = 50
 
 PLAN_SCHEMA: dict[str, Any] = {
@@ -46,6 +58,7 @@ PLAN_SCHEMA: dict[str, Any] = {
         "threshold": {"type": ["number", "null"]},
         "clarify_question": {"type": ["string", "null"]},
         "clarify_options": {"type": "array", "items": {"type": "string"}},
+        "unsupported_category": {"type": ["string", "null"], "enum": [*UNSUPPORTED_CATEGORIES, None]},
         "unsupported_reason": {"type": ["string", "null"]},
         "assumptions": {"type": "array", "items": {"type": "string"}},
     },
@@ -55,7 +68,7 @@ PLAN_SCHEMA: dict[str, Any] = {
 
 @dataclass
 class ResolvedPlan:
-    """A validated plan ready for execution."""
+    """A validated plan: an analysis to run, a typed clarification, or a typed decline."""
 
     kind: str
     operation: Optional[str] = None
@@ -66,14 +79,18 @@ class ResolvedPlan:
     scenario: str = DEFAULTS["scenario"]
     period: str = DEFAULTS["period"]
     statistic: str = DEFAULTS["statistic"]
+    origins: dict[str, Choice] = field(default_factory=dict)
     compare_scenario: Optional[str] = None
     compare_period: Optional[str] = None
     limit: int = 5
     threshold: Optional[float] = None
     defaults_used: list[str] = field(default_factory=list)
     assumptions: list[str] = field(default_factory=list)
+    clarify_reason: Optional[str] = None
+    missing: list[str] = field(default_factory=list)
     clarify_question: Optional[str] = None
     clarify_options: list[str] = field(default_factory=list)
+    unsupported_category: Optional[str] = None
     unsupported_reason: Optional[str] = None
 
     def summary(self) -> dict[str, Any]:
@@ -82,101 +99,215 @@ class ResolvedPlan:
             "kind": self.kind, "operation": self.operation, "metric": self.metric.slug if self.metric else None,
             "interpretation": self.interpretation, "places": [p.label for p in self.places], "state": self.state,
             "scenario": self.scenario, "period": self.period, "statistic": self.statistic,
+            "origins": {k: {"origin": c.origin, "inherited": c.inherited} for k, c in self.origins.items()},
             "compare": [self.compare_scenario, self.compare_period] if self.compare_period else None,
             "limit": self.limit, "threshold": self.threshold, "defaults_used": self.defaults_used,
-            "assumptions": self.assumptions,
+            "assumptions": self.assumptions, "clarify_reason": self.clarify_reason, "missing": self.missing,
+            "unsupported_category": self.unsupported_category,
         }
 
 
-def validate_plan(raw: dict[str, Any], catalogue: dict[str, MetricEntry], places: list[Place]) -> tuple[Optional[ResolvedPlan], list[str]]:
-    """Validate a model plan. Returns (plan, errors); plan is None when errors must be fixed."""
-    errors: list[str] = []
-    raw = dict(raw)
-    # Tolerate two observed model slips (gpt-oss, 2026-11-13): an operation name given as the
-    # kind, and a "clarify" that carries a complete plan but no question (it is an analysis).
-    if raw.get("kind") in OPERATIONS:
-        raw["operation"], raw["kind"] = raw["kind"], "analysis"
-    if (raw.get("kind") == "clarify" and not (raw.get("clarify_question") or "").strip()
-            and raw.get("operation") in OPERATIONS):
-        raw["kind"] = "analysis"
-    kind = raw.get("kind")
-    if kind not in KINDS:
-        return None, [f"kind must be one of {KINDS}"]
-    if kind == "clarify":
-        question = (raw.get("clarify_question") or "").strip()
-        if not question:
-            return None, ["clarify plans need clarify_question"]
-        return ResolvedPlan(kind="clarify", clarify_question=question,
-                            clarify_options=[str(o) for o in raw.get("clarify_options") or []][:4]), []
-    if kind == "unsupported":
-        # Keep uniquely resolved districts so a declined advice question can still carry that
-        # district's hazard data (CHG-0868). Unresolved or ambiguous names are ignored here.
-        named: list[Place] = []
-        for name in raw.get("places") or []:
-            match = resolve_place(str(name), places, raw.get("state"))
-            if match.kind == "district" and len(match.matches) == 1:
-                named.append(match.matches[0])
-        return ResolvedPlan(kind="unsupported", places=named,
-                            unsupported_reason=(raw.get("unsupported_reason") or "outside the prototype's scope")), []
+def _published_periods(catalogue: dict[str, MetricEntry]) -> set[str]:
+    return {period for entry in catalogue.values() for _, period in entry.scenario_periods}
 
-    plan = ResolvedPlan(kind="analysis", assumptions=[str(a) for a in raw.get("assumptions") or []][:6])
-    operation = raw.get("operation")
-    if operation not in OPERATIONS:
-        errors.append(f"operation must be one of {OPERATIONS}")
-    plan.operation = operation
 
-    interp = interpretation_by_id(raw.get("interpretation"))
-    slug = raw.get("metric") or (interp.metric if interp else None)
-    if operation != "profile":
-        if slug not in catalogue:
-            errors.append(f"metric must be one of {sorted(catalogue)}")
-        else:
-            plan.metric = catalogue[slug]
-    elif slug in catalogue:
-        plan.metric = catalogue[slug]
-    plan.interpretation = interp.id if interp else None
+def _apply_selections(plan: ResolvedPlan, raw: dict[str, Any], question: str, base: Optional[ResolvedPlan],
+                      catalogue: dict[str, MetricEntry]) -> None:
+    """Decide scenario, period and statistic in code, with their origins (R2-P01)."""
+    inherited = base.origins if base is not None else {}
+    baseline_scenario, baseline_period = DEFAULTS["baseline_scenario"], DEFAULTS["baseline_period"]
+    said_period = stated_period(question, _published_periods(catalogue))
+    scenario = choose(stated_scenario(question), inherited.get("scenario"), raw.get("scenario"), DEFAULTS["scenario"])
+    future_period_named = said_period is not None and int(said_period[:4]) >= 2015
+    # A historical scenario the user did not state cannot stand against a future period they did
+    # state, nor run an operation that already compares against the reference period.
+    if scenario.value == baseline_scenario and scenario.origin != USER and (
+            future_period_named or plan.operation not in HISTORICAL_OPERATIONS):
+        model_scenario = raw.get("scenario") if raw.get("scenario") != baseline_scenario else None
+        scenario = choose(None, None, model_scenario, DEFAULTS["scenario"])
+    if scenario.value == baseline_scenario and said_period is None:
+        period = Choice(baseline_period, scenario.origin, scenario.inherited)
+    else:
+        inherited_period = inherited.get("period")
+        if inherited_period is not None and inherited_period.value == baseline_period != scenario.value:
+            inherited_period = None  # a reference-period choice does not carry into a future scenario
+        model_period = raw.get("period") if raw.get("period") != baseline_period or scenario.value == baseline_scenario else None
+        period = choose(said_period, inherited_period, model_period, DEFAULTS["period"])
+    statistic = choose(stated_statistic(question), inherited.get("statistic"), raw.get("statistic"),
+                       DEFAULTS["statistic"])
+    plan.origins = {"scenario": scenario, "period": period, "statistic": statistic}
+    if base is not None and base.kind == "clarify":
+        # Choices held by a pending clarification were never shown as an answer: they keep
+        # their origin but are not "carried over from the earlier question".
+        plan.origins = {k: Choice(c.value, c.origin) for k, c in plan.origins.items()}
+    plan.scenario, plan.period, plan.statistic = scenario.value, period.value, statistic.value
+    plan.defaults_used = [name for name, choice in plan.origins.items() if choice.origin == DEFAULT]
 
-    for name in ("scenario", "period", "statistic"):
-        value = raw.get(name)
-        if value:
-            setattr(plan, name, str(value))
-        elif name == "period" and plan.scenario == DEFAULTS["baseline_scenario"]:
-            plan.period = DEFAULTS["baseline_period"]  # historical runs have one reference period
-        else:
-            plan.defaults_used.append(name)
-    if plan.scenario == DEFAULTS["baseline_scenario"] and operation not in HISTORICAL_OPERATIONS:
-        errors.append(f"scenario 'historical' (the {DEFAULTS['baseline_period']} reference climate) is only "
-                      f"for {' or '.join(HISTORICAL_OPERATIONS)}; {operation} compares against it already")
-    if plan.metric and not plan.metric.supports(plan.scenario, plan.period, plan.statistic):
-        published = sorted({p for s, p in plan.metric.scenario_periods if s == plan.scenario})
-        errors.append(f"{plan.metric.slug} has no {plan.scenario} {plan.period} {plan.statistic}; "
-                      f"published periods for {plan.scenario}: {published}")
 
+def _model_places(raw: dict[str, Any], places: list[Place]) -> tuple[list[Place], Optional[str], list[str], list[Place]]:
+    """Resolve the model's place names: (districts, state, errors, ambiguous matches)."""
     state_hint = raw.get("state")
     resolved: list[Place] = []
+    state: Optional[str] = None
+    errors: list[str] = []
     for name in raw.get("places") or []:
         match = resolve_place(str(name), places, state_hint)
         if match.kind == "none":
             errors.append(f"place not found at district level: {name!r}")
         elif match.kind == "state":
-            plan.state = match.matches[0].state
+            state = match.matches[0].state
         elif len(match.matches) > 1:
-            return ResolvedPlan(kind="clarify", clarify_question=f"Which {name} do you mean?",
-                                clarify_options=[p.label for p in match.matches][:4]), []
+            return [], state, [], list(match.matches)
         else:
             resolved.extend(match.matches)
-    if state_hint and not plan.state:
+    if state_hint and not state:
         state_match = resolve_place(str(state_hint), places)
         if state_match.kind == "state":
-            plan.state = state_match.matches[0].state
+            state = state_match.matches[0].state
         elif not resolved:
             errors.append(f"state not found: {state_hint!r}")
-    plan.places = resolved
+    return resolved, state, errors, []
 
-    if operation in ("profile", "compare", "threshold_crossing", "model_agreement") and len(resolved) != 1:
-        hint = (" If the user named no district, return kind 'clarify' with clarify_question asking which district."
-                if not resolved else "")
-        errors.append(f"{operation} needs exactly one district; got {len(resolved)}.{hint}")
+
+def _place_from_request(question: str, places: list[Place], base: Optional[ResolvedPlan]) -> tuple[list[Place], list[Place], bool]:
+    """A district the request names when the model gave none: (place, ambiguous matches, several named).
+
+    The wording comes first; otherwise a single district from the earlier turn is kept. Several
+    named districts or a shared name are reported, never reduced to one (R2-P01).
+    """
+    groups = places_named_in(question, places)
+    if len(groups) == 1 and len(groups[0]) == 1:
+        return [groups[0][0]], [], False
+    if len(groups) == 1:
+        return [], list(groups[0]), False
+    if len(groups) > 1:
+        return [], [], True
+    if base is not None and len(base.places) == 1:
+        return list(base.places), [], False
+    return [], [], False
+
+
+def _clarification(plan: ResolvedPlan, reason: str, missing: list[str], options: Optional[list[str]] = None) -> ResolvedPlan:
+    """Turn a partly resolved plan into a typed clarification; code writes its text later."""
+    plan.kind = "clarify"
+    plan.clarify_reason = reason
+    plan.missing = missing
+    plan.clarify_options = list(options or [])[:4]
+    return plan
+
+
+def validate_plan(raw: dict[str, Any], catalogue: dict[str, MetricEntry], places: list[Place], *,
+                  question: str = "", base: Optional[ResolvedPlan] = None,
+                  pending_operation: Optional[str] = None,
+                  reply: Optional[str] = None) -> tuple[Optional[ResolvedPlan], list[str]]:
+    """Validate a model plan. Returns (plan, errors); plan is None when errors must be fixed.
+
+    Args:
+        raw: The model's JSON plan.
+        catalogue, places: What exists.
+        question: The user's wording (for a reply to a clarification, the original question
+            plus the reply). Selections and omitted places are read from it.
+        base: The plan this request continues: the previous analysis for a follow-up, or the
+            pending clarification being answered. Its choices are inherited with their origins.
+        pending_operation: The operation a pending clarification belongs to; it is kept.
+        reply: The user's reply to that clarification. A district or metric the clarification
+            asked for counts only if the reply names it (or accepts the proposed metric);
+            otherwise the model filled it in and the question is asked again (R2-P01).
+    """
+    raw = dict(raw)
+    # An observed model slip (gpt-oss, 2026-11-13): an operation name given as the kind.
+    if raw.get("kind") in OPERATIONS:
+        raw["operation"], raw["kind"] = raw["kind"], "analysis"
+    kind = raw.get("kind")
+    if kind not in KINDS:
+        return None, [f"kind must be one of {KINDS}"]
+    if pending_operation:
+        if raw.get("operation") not in (None, pending_operation):
+            return None, [f"keep operation {pending_operation}: the user is answering a question about it"]
+        raw["operation"] = pending_operation
+        if kind == "clarify":
+            kind = "analysis"  # the user has answered; re-check what is still missing below
+
+    if kind == "unsupported":
+        plan = ResolvedPlan(kind="unsupported",
+                            unsupported_category=raw.get("unsupported_category")
+                            if raw.get("unsupported_category") in UNSUPPORTED_CATEGORIES else "other",
+                            unsupported_reason=(raw.get("unsupported_reason") or "").strip() or None)
+        _apply_selections(plan, raw, question, None, catalogue)
+        resolved, _, _, _ = _model_places(raw, places)
+        if not resolved:
+            resolved, _, _ = _place_from_request(question, places, None)
+        plan.places = resolved[:1] if len(resolved) == 1 else []
+        return plan, []
+
+    operation = raw.get("operation")
+    if kind == "clarify" and operation not in OPERATIONS:
+        question_text = (raw.get("clarify_question") or "").strip()
+        if not question_text:
+            return None, ["clarify plans need clarify_question"]
+        return ResolvedPlan(kind="clarify", clarify_reason="model", clarify_question=question_text,
+                            clarify_options=[str(o) for o in raw.get("clarify_options") or []][:4]), []
+    malformed_clarify = kind == "clarify"  # a clarify that carries an operation (R03, R09)
+
+    errors: list[str] = []
+    plan = ResolvedPlan(kind="analysis", assumptions=[str(a) for a in raw.get("assumptions") or []][:6])
+    if operation not in OPERATIONS:
+        return None, [f"operation must be one of {OPERATIONS}"]
+    plan.operation = operation
+
+    interp = interpretation_by_id(raw.get("interpretation"))
+    slug = raw.get("metric") or (interp.metric if interp else None)
+    if slug is None and base is not None and base.metric is not None:
+        slug = base.metric.slug
+    missing: list[str] = []
+    if slug is None:
+        if operation != "profile":
+            missing.append("metric")
+    elif slug not in catalogue:
+        errors.append(f"metric must be one of {sorted(catalogue)}")
+    else:
+        plan.metric = catalogue[slug]
+    plan.interpretation = interp.id if interp else (base.interpretation if base is not None and slug and
+                                                    base.metric is not None and base.metric.slug == slug else None)
+    _apply_selections(plan, raw, question, base, catalogue)
+
+    resolved, plan.state, place_errors, ambiguous = _model_places(raw, places)
+    errors += place_errors
+    several = False
+    if operation in SINGLE_PLACE_OPERATIONS and not resolved and not ambiguous and not place_errors:
+        resolved, ambiguous, several = _place_from_request(question, places, base)
+    plan.places = resolved
+    if ambiguous:
+        return _clarification(plan, "ambiguous_place", ["district"], [p.label for p in ambiguous]), []
+    if operation in SINGLE_PLACE_OPERATIONS:
+        if several or len(resolved) > 1:
+            return _clarification(plan, "several_places", ["district"]), []
+        if not resolved and not place_errors:
+            missing.insert(0, "district")
+    if pending_operation and base is not None and reply is not None:
+        asked = set(base.missing)
+        if "district" in asked and resolved and "district" not in missing:
+            named = {p for group in places_named_in(reply, places) for p in group}
+            if not set(resolved) & named:
+                missing.insert(0, "district")
+                plan.places = []  # not the user's: do not hold it for the next turn
+        if "metric" in asked and plan.metric is not None and "metric" not in missing:
+            intents = [i.intent for i in INTERPRETATIONS if i.metric == plan.metric.slug]
+            accepted = ((ACCEPT_RE.search(reply) and base.metric is not None and base.metric.slug == plan.metric.slug)
+                        # naming outdoor work selects the registered outdoor-work metric (CHG-0870)
+                        or (plan.metric.slug == OUTDOOR_WORK_METRIC and OUTDOOR_WORK_RE.search(reply)))
+            if not (accepted or metric_named(reply, plan.metric.label, plan.metric.slug, intents)):
+                missing.append("metric")  # keep the model's metric as the proposal
+    if missing and not errors:
+        return _clarification(plan, "missing", missing), []
+
+    if plan.scenario == DEFAULTS["baseline_scenario"] and operation not in HISTORICAL_OPERATIONS:
+        errors.append(f"scenario 'historical' (the {DEFAULTS['baseline_period']} reference period) is only "
+                      f"for {' or '.join(HISTORICAL_OPERATIONS)}; {operation} compares against it already")
+    if plan.metric and not plan.metric.supports(plan.scenario, plan.period, plan.statistic):
+        published = sorted({p for s, p in plan.metric.scenario_periods if s == plan.scenario})
+        errors.append(f"{plan.metric.slug} has no {plan.scenario} {plan.period} {plan.statistic}; "
+                      f"published periods for {plan.scenario}: {published}")
     if operation == "compare_places" and not 2 <= len(resolved) <= 10:
         errors.append(f"compare_places needs 2-10 districts; got {len(resolved)}")
     if operation == "rank" and resolved:
@@ -200,7 +331,13 @@ def validate_plan(raw: dict[str, Any], catalogue: dict[str, MetricEntry], places
             errors.append(f"{plan.metric.slug} has no yearly series")
     if operation == "model_agreement" and plan.metric and not plan.metric.has_yearly_models:
         errors.append(f"{plan.metric.slug} has no per-model yearly series")
-    return (None if errors else plan), errors
+    if errors:
+        return None, errors
+    if malformed_clarify:
+        # The model asked a question without writing it, yet supplied a full plan: confirm the
+        # measure instead of silently running the model's interpretation (R2-P02).
+        return _clarification(plan, "confirm_metric", ["metric"]), []
+    return plan, []
 
 
 def scope_errors(question: str, plan: ResolvedPlan, places: list[Place]) -> list[str]:

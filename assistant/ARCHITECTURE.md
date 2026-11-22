@@ -693,6 +693,20 @@ enforced in code in `india_resilience_tool/assistant/`, and all are still `draft
 | Declines | A decline names the data that is missing: a °C threshold with no metric, rainfall, drought, flood, observed records or blocks. A °C threshold with no metric is pointed to the closest temperature metrics as different questions, never as substitutes. |
 | `R-NO-ADVICE` | An advice question about one uniquely named district is declined, with that district's heat profile attached. The decline says projections alone cannot show heat deaths or which interventions work. This is option A of decision D3. |
 
+**Round-2 follow-ups (CHG-0872..0875, after the round-2 assessment in `evaluations/irt_vs_cravis_assessment.md` §10).**
+The live re-run showed that checks keyed to what the model wrote can be bypassed by the model.
+These changes move each decision onto the user's request:
+
+| Assessment item | How code enforces it |
+|---|---|
+| R2-P01 request context | Each scenario, period and statistic carries an origin decided from the question wording, the conversation and the defaults (`context.py`). A period the user did not state is named in the opening line even if the model filled it in. Districts the model omits are recovered from the question; shared or several names are never reduced to one. Advice evidence uses the user's selections. |
+| R2-P02 typed, resumable clarification | Missing district or metric, ambiguous or several places, and a clarify carrying a full plan become typed clarifications written by code, with the operation's limit (model agreement: one district and one indicator, never which districts rank highest). `Answer.pending` lets a reply resume the original question; the operation is kept. A malformed clarify is no longer run as an analysis. |
+| R2-P03 every public field checked | Decline reasons are written by code per category; model-written assumptions are no longer published; every public field is audited for risk or vulnerability claims, with stated limits allowed (`checks.py`); an explanation that fails its checks twice is replaced by a code-written finding. |
+| R2-P05 reference period is not today | "Today" questions are told current observations are unavailable; the 1990-2010 historical runs are labelled a model reference period and are used only when asked for. |
+
+Still open from the same review: typed scientific facts (R2-P04), coverage-aware headlines and model spread
+(R2-P06), methodology lookup (R2-P07).
+
 ### 15.8 Methodology retrieval
 
 **Source.** `docs/technical_guidance_note.md` (about 15,000 words: framing, data sources,

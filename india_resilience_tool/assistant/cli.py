@@ -65,6 +65,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     assistant = Assistant(OllamaModel(name=args.model, think=args.think))
     if args.chat:
         previous = None
+        pending = None
         while True:
             try:
                 question = input("\nYou: ").strip()
@@ -72,8 +73,10 @@ def main(argv: Optional[list[str]] = None) -> int:
                 return 0
             if question.lower() in {"", "exit", "quit"}:
                 return 0
-            answer = assistant.ask(question, previous)
+            # A reply to a clarification resumes the original question (R2-P02, CHG-0874).
+            answer = assistant.ask(question, previous, pending)
             print("\n" + render(answer, args.trace))
+            pending = answer.pending if answer.kind == "clarify" else None
             previous = answer.plan if answer.kind == "analysis" else previous
     if not args.question:
         parser.error("give a question or --chat")
@@ -81,6 +84,8 @@ def main(argv: Optional[list[str]] = None) -> int:
     if args.json:
         payload = asdict(answer)
         payload["plan"] = answer.plan.summary() if answer.plan else None
+        payload["pending"] = ({"question": answer.pending.question, "asked": answer.pending.asked}
+                              if answer.pending else None)
         print(json.dumps(payload, indent=2, default=str))
     else:
         print(render(answer, args.trace))
