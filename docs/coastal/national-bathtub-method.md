@@ -14,6 +14,24 @@
 > lower + INCOIS gap. The sections below are kept as the record of how the drop was
 > derived; see [national-run.md](national-run.md) for the comparison that led here.
 
+> **Method correction, 22 November 2026 (CHG-0956; user ruling, option A).** v4 gave
+> every land cell the **highest** water surface that could reach it. With no inland
+> drop, that let the higher yearly and 100-year levels at the head of the Bay of
+> Bengal (3.2–3.3 m above the geoid at Balasore and Chandbali) spread through
+> connected low land onto deltas whose own coast is at 2.1–2.3 m (Mahanadi). Measured
+> on v4: land at or above its own nearest-point level but flooded was 21.5% of the
+> yearly-high-water extent and 10.6% of the lower estimate nationally (Odisha 22% /
+> 20%). Kulp & Strauss (2019, Methods, "Vertical datum conversion" and "Exposure
+> analysis") do not do this: elevations are taken above the **local** high-tide line,
+> each flood surface is one height above that local line, isolated areas are removed by
+> connected-components analysis, and each administrative unit's water height is
+> interpolated locally. From CHG-0956 the national run (`flood_mode: local_level`)
+> judges **every cell against its own nearest COAST-RP point's level**: it floods if it
+> is below that level and connected to the sea through cells that are each below their
+> own level (or open water). Depth = own level − ground. A one-tile check on the
+> Mahanadi delta (N20E086) shrinks the flooded area by 18–32%; no cell floods that the
+> old mode left dry. The old mode stays available as `flood_mode: max_surface`.
+
 ## Why the direction changed
 
 The goal is a broad, scientifically defensible picture of possible future

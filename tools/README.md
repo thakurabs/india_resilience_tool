@@ -88,6 +88,10 @@ writes depth GeoTIFFs plus `blocks.csv`/`districts.csv`/`levels.csv`/`run.json` 
 [Odisha pilot](../docs/coastal/national-odisha-pilot.md).
 The all-India run uses `examples/coastal/national_india.yml` (CHG-0813); its
 `proxy_points` block gives Lakshadweep flagged island copies of a named COAST-RP point.
+Spec key `flood_mode` (CHG-0956): `max_surface` (default; highest reachable surface,
+`bathtub.attenuated_flood`) or `local_level` (Climate Central's method; each cell judged
+against its own nearest COAST-RP level, `bathtub.local_level_flood`; needs every
+`rate_m_per_km` = 0). The all-India spec uses `local_level`.
 Optional blocks (CHG-0813c): `mdt_outlier`, `separate_areas`, `population`, `comparison_runs`
 (see the module docstring); the all-India spec uses all four.
 Since CHG-0813d the run passes water between tiles until nothing changes (extra passes are

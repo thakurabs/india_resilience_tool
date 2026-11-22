@@ -240,3 +240,40 @@ def test_boundary_improvements_respects_floor_tolerance_and_blocked(tmp_path):
     rows_all, _, _, imp_all = national_run.boundary_improvements({**spec, "exchange_min_level_m": -50},
                                                                  "N20E087", key, tiles)
     assert 2 in rows_all[imp_all].tolist()                   # with a lower floor the river water would pass
+
+
+def test_national_spec_uses_local_level_mode():
+    """CHG-0956 ruling: the national spec floods against each cell's own level, no drop."""
+    from pathlib import Path
+
+    spec = national_run.read_spec(Path("examples/coastal/national_india.yml"))
+    assert spec["flood_mode"] == "local_level"
+    assert spec["rate_m_per_km"] == 0.0
+
+
+@pytest.mark.parametrize("mode,rate,ok", [("local_level", 0.0, True), ("local_level", 0.2, False),
+                                          ("max_surface", 0.2, True), ("bogus", 0.0, False)])
+def test_flood_mode_validation(tmp_path, mode, rate, ok):
+    import yaml
+
+    spec = {k: "x" for k in ("work_dir", "sources_dir", "admin_dir", "coast_rp_points", "incois",
+                             "slr_master_dir", "riverine_extent_dir")}
+    spec.update(tiles=["N20E086"], rate_m_per_km=rate, halo_deg=0.15, flood_mode=mode)
+    p = tmp_path / "s.yml"
+    p.write_text(yaml.safe_dump(spec))
+    if ok:
+        assert national_run.read_spec(p)["flood_mode"] == mode
+    else:
+        with pytest.raises(ValueError):
+            national_run.read_spec(p)
+
+
+def test_flood_mode_defaults_to_max_surface(tmp_path):
+    import yaml
+
+    spec = {k: "x" for k in ("work_dir", "sources_dir", "admin_dir", "coast_rp_points", "incois",
+                             "slr_master_dir", "riverine_extent_dir")}
+    spec.update(tiles=["N20E086"], rate_m_per_km=0.2, halo_deg=0.15)
+    p = tmp_path / "s.yml"
+    p.write_text(yaml.safe_dump(spec))
+    assert national_run.read_spec(p)["flood_mode"] == "max_surface"

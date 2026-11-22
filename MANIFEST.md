@@ -106,6 +106,9 @@ tables, riverine co-exposure flag from `jrc_flood_extent_rp100`). Spec:
 guide: `docs/coastal/national-odisha-pilot.md`. Outputs are scratch-only; nothing is
 published to `processed_optimised` yet. `domain_sources.py` now imports netCDF4 lazily
 and `crop_raster` takes an optional bounds validator.
+CHG-0956: `national_run` spec key `flood_mode` (`max_surface` default | `local_level`);
+`bathtub.local_level_flood` floods each cell against its own nearest COAST-RP level with
+connected-components connectivity (Kulp & Strauss 2019); `national_india.yml` uses it.
 CHG-0815: `tools/coastal/reference_check.py` compares national-run district areas
 with WRI Aqueduct coastal maps; the Odisha reference comparison (Aqueduct, tide-gauge
 return levels, Paradip datum) is in `docs/coastal/national-odisha-pilot.md` and

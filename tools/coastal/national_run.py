@@ -10,9 +10,17 @@ terrain's EGM2008 reference, is
 Each ocean cell takes the level of its nearest COAST-RP point. Where COAST-RP has
 no nearby point (Lakshadweep, CHG-0813), the spec's ``proxy_points`` place flagged
 copies of a named COAST-RP point on each island, so the vertical offset, sea-level
-rise and island uplift are taken at the islands themselves. Flooding uses
-``tools.coastal.bathtub.attenuated_flood`` at the calibrated drop rate on
-DeltaDTM terrain, with open water = DeltaDTM water classes plus the GEDTM30 water
+rise and island uplift are taken at the islands themselves. Flooding uses, by
+spec ``flood_mode``:
+
+* ``max_surface`` (default, CHG-0811..0819): ``bathtub.attenuated_flood``, the highest
+  water surface reachable from the sea, falling at ``rate_m_per_km``;
+* ``local_level`` (CHG-0956, Climate Central's method): ``bathtub.local_level_flood``,
+  where every cell is judged against the level of ITS OWN nearest COAST-RP point and
+  must connect to the sea through such cells; a higher level from another stretch of
+  coast never spreads onto lower-level coast. Needs rate 0 for every run.
+
+Terrain is DeltaDTM, with open water = DeltaDTM water classes plus the GEDTM30 water
 mask. Tiles are run with a halo from neighbouring tiles so water can cross tile
 edges; only each tile's core is written and counted.
 
@@ -57,6 +65,7 @@ BOUNDS = ("lower", "upper")
 COMPARISON = "comparison"
 REFERENCE = ("yearly_high_water", "rp1")
 NODATA = -9999.0
+FLOOD_MODES = ("max_surface", "local_level")
 
 
 def read_spec(path: Path) -> dict:
@@ -74,6 +83,13 @@ def read_spec(path: Path) -> dict:
         spec["population"] = (base / spec["population"]).resolve()
     if not spec["tiles"] or spec["rate_m_per_km"] < 0 or spec["halo_deg"] <= 0:
         raise ValueError("Need tiles, a non-negative rate and a positive halo")
+    mode = spec.setdefault("flood_mode", "max_surface")
+    if mode not in FLOOD_MODES:
+        raise ValueError(f"flood_mode must be one of {FLOOD_MODES}, got {mode!r}")
+    if mode == "local_level":
+        rates = [spec["rate_m_per_km"]] + [cr.get("rate_m_per_km", 0.0) for cr in spec.get("comparison_runs", [])]
+        if any(float(r) != 0.0 for r in rates):
+            raise ValueError("flood_mode local_level has no inland drop: every rate_m_per_km must be 0")
     return spec
 
 
@@ -418,16 +434,16 @@ def load_mosaic(spec: dict, tile: str) -> dict:
                 gedtm_only_water=int(((gm == 2) & covered & ~np.isin(classes, (1, 2, 3))).sum()))
 
 
-def nearest_point_index(m: dict, pts: pd.DataFrame) -> np.ndarray:
-    """Index of the nearest COAST-RP point for every ocean cell (-1 elsewhere)."""
+def nearest_point_index(m: dict, pts: pd.DataFrame, mask: np.ndarray | None = None) -> np.ndarray:
+    """Index of the nearest COAST-RP point for every cell in ``mask`` (default: ocean; -1 elsewhere)."""
     from scipy.spatial import cKDTree
 
-    rows, cols = np.nonzero(m["ocean"])
+    rows, cols = np.nonzero(m["ocean"] if mask is None else mask)
     lon = m["transform"].c + (cols + 0.5) * m["transform"].a
     lat = m["lat"][rows]
     k = np.cos(np.radians(np.nanmean(pts.lat)))
     tree = cKDTree(np.column_stack([pts.lon.to_numpy() * k, pts.lat.to_numpy()]))
-    _, idx = tree.query(np.column_stack([lon * k, lat]))
+    _, idx = tree.query(np.column_stack([lon * k, lat]), workers=-1)
     out = np.full(m["ocean"].shape, -1, dtype=np.int32)
     out[rows, cols] = idx
     return out
@@ -643,7 +659,12 @@ def run(spec: dict) -> Path:
                       sep=separate_mask(spec, m) if seps else np.zeros(idx.shape, dtype=np.uint8),
                       pop=people_grid(spec, m, area) if spec.get("population") else np.zeros(idx.shape))
         static["ids"] = np.unique(idx[static["inb"]])
-        return m, static, nearest_point_index(m, levels)
+        nearest = nearest_point_index(m, levels)
+        if spec["flood_mode"] == "local_level":
+            # every passable cell is judged against its own nearest point (same tree and
+            # metric as the ocean seeds, so neighbouring tiles agree on shared cells)
+            static["local"] = nearest_point_index(m, levels, m["conduit"] | np.isfinite(m["ground"]))
+        return m, static, nearest
 
     def flood(tile: str, m: dict, static: dict, nearest: np.ndarray, key: tuple[str, str], extra=None) -> None:
         t1 = time.monotonic()
@@ -652,14 +673,21 @@ def run(spec: dict) -> Path:
         if extra is not None:
             seed = bathtub.with_boundary_seeds(seed, *extra)
         rate = rates.get(key, spec["rate_m_per_km"])
-        surface = bathtub.attenuated_flood(m["ground"], seed, m["conduit"], m["dx"], m["dy"], rate)
+        if spec["flood_mode"] == "local_level":
+            loc = static["local"]
+            local = np.where(loc >= 0, per_point[np.clip(loc, 0, None)], np.nan)
+            surface = bathtub.local_level_flood(m["ground"], local, m["conduit"], seed)
+        else:
+            surface = bathtub.attenuated_flood(m["ground"], seed, m["conduit"], m["dx"], m["dy"], rate)
         c = m["core"]
         rs, cs = slice(int(c.row_off), int(c.row_off + c.height)), slice(int(c.col_off), int(c.col_off + c.width))
         depth = bathtub.land_depth(surface, m["ground"], m["conduit"])[rs, cs]
         write_depth(work / "depth" / f"{key[0]}__{key[1]}" / f"{tile}.tif", depth, m,
                     dict(change_id="CHG-0813d", scenario=key[0], bound=key[1], rate_m_per_km=str(rate),
-                         method=(f"connected bathtub, inland drop {rate} m/km; DeltaDTM + GEDTM30 water union; "
-                                 "cross-tile exchange"),
+                         flood_mode=spec["flood_mode"],
+                         method=((f"connected bathtub, inland drop {rate} m/km" if spec["flood_mode"] == "max_surface"
+                                  else "connected bathtub against each cell's own nearest-point level (CHG-0956)")
+                                 + "; DeltaDTM + GEDTM30 water union; cross-tile exchange"),
                          vertical_reference="EGM2008 (DeltaDTM)",
                          quality=("screening level; Climate Central-style connected bathtub (no inland drop)"
                                   if rate == 0 else "screening level; drop calibrated to SFINCS at Paradip only")

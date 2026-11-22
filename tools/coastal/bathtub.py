@@ -10,6 +10,9 @@ CHG-0811. Screening-level method for national coastal flood exposure:
   storm tide, which a plain bathtub ignores and therefore overstates.
 * Depth is water surface minus ground on land. Dry land is 0, open water and
   unknown cells are NaN.
+* CHG-0956: ``local_level_flood`` is Climate Central's variant: each cell is judged
+  against its own local level (no drop, no spreading of higher levels from
+  elsewhere), with connectivity by connected-components labelling.
 
 All heights must share one vertical reference (the caller converts levels quoted
 above mean sea level into the terrain's geoid reference). Distances are metres.
@@ -128,6 +131,57 @@ def attenuated_flood(
                 flat_surface[n] = candidate
                 heapq.heappush(heap, (-candidate, n))
     surface[~np.isfinite(surface)] = np.nan
+    return surface
+
+
+def local_level_flood(
+    ground: np.ndarray,
+    local_level: np.ndarray,
+    conduit: np.ndarray,
+    seed_level: np.ndarray,
+) -> np.ndarray:
+    """Connected bathtub against each cell's OWN water level (CHG-0956, option A).
+
+    Climate Central's method (Kulp & Strauss 2019, Methods, "Exposure analysis"):
+    every cell is compared with its local water height, and sub-threshold areas not
+    connected to the ocean are removed by connected-components analysis. A cell is
+    wet when it is a seed, or open water (conduit), or land with
+    ``ground < local_level``, AND it is four-connected through such cells to a seed.
+    Unlike :func:`attenuated_flood` at rate 0, a higher level from another stretch
+    of coast never spreads onto land whose own level is lower.
+
+    Args:
+        ground: 2-D ground elevation; NaN marks unknown cells (block flow unless
+            conduits).
+        local_level: 2-D water level each cell is judged against (e.g. its nearest
+            coastal point's level), same vertical reference as ``ground``.
+        conduit: 2-D bool open water, wet whenever connected, whatever its level.
+        seed_level: 2-D level at seed cells (ocean, plus boundary water from
+            neighbouring tiles); NaN elsewhere.
+
+    Returns:
+        2-D water surface: the seed level at seeds, ``local_level`` on other
+        connected wet cells, NaN where water never arrives.
+    """
+    from scipy import ndimage
+
+    ground = np.asarray(ground, dtype=float)
+    local_level = np.asarray(local_level, dtype=float)
+    conduit = np.asarray(conduit, dtype=bool)
+    seed_level = np.asarray(seed_level, dtype=float)
+    shapes = {ground.shape, local_level.shape, conduit.shape, seed_level.shape}
+    if ground.ndim != 2 or len(shapes) != 1:
+        raise ValueError("ground, local_level, conduit and seed_level must be aligned 2-D arrays")
+    seeds = np.isfinite(seed_level)
+    with np.errstate(invalid="ignore"):
+        below = np.isfinite(ground) & np.isfinite(local_level) & (ground < local_level)
+    wettable = seeds | conduit | below
+    labels, _ = ndimage.label(wettable)  # default structure = four-connectivity
+    keep = np.unique(labels[seeds])
+    keep = keep[keep > 0]
+    wet = np.isin(labels, keep)
+    surface = np.where(wet, local_level, np.nan)
+    surface[seeds] = seed_level[seeds]
     return surface
 
 

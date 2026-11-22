@@ -1,8 +1,8 @@
-change_id: CHG-0819
+change_id: CHG-0956
 # National static coastal run: every coastal state and union territory in one go.
 # Paths are relative to this file. Settings are identical to the Odisha pilot and
 # the Kerala test; only the tiles, states and Lakshadweep proxies are new.
-work_dir: ../../scratch/coastal/national_india_20261110_v4
+work_dir: ../../scratch/coastal/national_india_20261122_v5
 # Per-tile inputs are shared across states and reused, never overwritten.
 sources_dir: ../../scratch/coastal/national_sources
 admin_dir: ../../../irt_data
@@ -52,6 +52,12 @@ point_margin_deg: 0.5
 # Tool, "exclude areas isolated by higher land"). The 0.2 m/km drop calibrated to
 # SFINCS at Paradip (CHG-0811) is retired; its runs remain in national_india_20261108_v3.
 rate_m_per_km: 0.0
+# User ruling 2026-11-22 (CHG-0956, option A): as in Kulp & Strauss (2019, Methods),
+# every cell is judged against its OWN local water level (its nearest COAST-RP
+# point) and must connect to the sea through such cells. v4 (national_india_20261110_v4)
+# used the highest reachable surface, which let the head-of-Bay level spread onto
+# lower-level coast (21.5% of yearly-high-water land, 10.6% of the lower estimate).
+flood_mode: local_level
 depth_threshold_m: 0.10
 # 1995-2014 minus 1993-2012 mean-sea-level epoch term, from the Paradip GTSM
 # annual means (CHG-0799 receipt: 0.6580520 - 0.6541520 m). Applied uniformly.

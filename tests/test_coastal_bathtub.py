@@ -284,3 +284,127 @@ def test_with_boundary_seeds_keeps_the_higher_level():
     out = bathtub.with_boundary_seeds(seed, np.array([0, 0]), np.array([1, 2]), np.array([0.5, 0.8]))
     np.testing.assert_allclose(out, [[np.nan, 1.0, 0.8]], equal_nan=True)
     assert np.isnan(seed[0, 2])                               # input not modified
+
+
+# --- CHG-0956: each cell judged against its own local level (Climate Central) -------
+
+def _two_coasts(land_ground=2.5):
+    """One row: high-level sea on the left (3.0), low-level sea on the right (2.0).
+
+    Columns 0 and 9 are sea; land 1..8; columns 1..4 belong to the left coast's
+    level, 5..8 to the right coast's.
+    """
+    ground = np.full((1, 10), land_ground)
+    conduit = np.zeros_like(ground, dtype=bool)
+    conduit[0, [0, 9]] = True
+    ground[conduit] = np.nan
+    local = np.array([[3.0] * 5 + [2.0] * 5])
+    seed_level = np.full_like(ground, np.nan)
+    seed_level[0, 0], seed_level[0, 9] = 3.0, 2.0
+    return ground, conduit, local, seed_level
+
+
+def test_local_level_does_not_spread_higher_level_onto_lower_coast():
+    """Regression guard for the v4 defect: head-of-Bay water flooding lower-level deltas."""
+    ground, conduit, local, seed_level = _two_coasts()
+    surface = bathtub.local_level_flood(ground, local, conduit, seed_level)
+    depth = bathtub.land_depth(surface, ground, conduit)
+    np.testing.assert_allclose(depth[0, 1:5], 0.5)
+    np.testing.assert_allclose(depth[0, 5:9], 0.0)
+    # the max-surface flood (v4 behaviour) spreads the 3.0 m level across all land
+    old = bathtub.land_depth(bathtub.attenuated_flood(ground, seed_level, conduit, 30.0, 30.0, 0.0),
+                             ground, conduit)
+    np.testing.assert_allclose(old[0, 5:9], 0.5)
+
+
+def test_local_level_depth_uses_own_level_not_seed_level():
+    ground, conduit, local, seed_level = _two_coasts(land_ground=1.5)
+    surface = bathtub.local_level_flood(ground, local, conduit, seed_level)
+    np.testing.assert_allclose(surface[0, 1:5], 3.0)
+    np.testing.assert_allclose(surface[0, 5:9], 2.0)
+    np.testing.assert_allclose(surface[0, [0, 9]], [3.0, 2.0])  # seeds keep their own level
+
+
+def test_local_level_isolated_depression_stays_dry():
+    ground, conduit = strip([0.0, 0.5, 5.0, 0.2, 0.2])  # column 0 is the sea
+    local = np.full_like(ground, 1.0)
+    surface = bathtub.local_level_flood(ground, local, conduit, seed(ground.shape, 1.0))
+    assert np.isfinite(surface[0, 1]) and not np.isfinite(surface[0, 2:]).any()
+
+
+def test_local_level_reaches_higher_level_land_through_connected_corridor():
+    """Each cell only has to be below ITS OWN level (Kulp & Strauss connected components)."""
+    ground, conduit = strip([0.0, 1.5, 1.5, 2.5, 2.5])  # column 0 is the sea
+    local = np.array([[2.0, 2.0, 2.0, 3.0, 3.0]])
+    surface = bathtub.local_level_flood(ground, local, conduit, seed(ground.shape, 2.0))
+    depth = bathtub.land_depth(surface, ground, conduit)
+    np.testing.assert_allclose(depth[0, 1:3], 0.5)     # corridor below its 2.0 m level
+    np.testing.assert_allclose(depth[0, 3:], 0.5)      # judged against its own 3.0 m
+    ground2, conduit2 = strip([0.0, 1.5, 2.2, 2.5, 2.5])    # a corridor cell above its level blocks
+    s2 = bathtub.local_level_flood(ground2, local, conduit2, seed(ground2.shape, 2.0))
+    assert not np.isfinite(s2[0, 2:]).any()
+
+
+def test_local_level_conduit_and_unknown_ground():
+    ground, conduit = strip([0.0, 9.0, 0.1], conduit_cols=(1,))  # river cell, then low land
+    local = np.full_like(ground, 1.0)
+    s = bathtub.local_level_flood(ground, local, conduit, seed(ground.shape, 1.0))
+    assert np.isfinite(s[0, 2])
+    ground3, conduit3 = strip([0.0, 0.1, 0.1])
+    ground3[0, 1] = np.nan                                       # unknown, not open water
+    s3 = bathtub.local_level_flood(ground3, np.full_like(ground3, 1.0), conduit3, seed(ground3.shape, 1.0))
+    assert not np.isfinite(s3[0, 1:]).any()
+
+
+def test_local_level_tiled_exchange_matches_global_flood():
+    """Tiles passing edge water (as national_run does) reproduce one global local-level run."""
+    rng = np.random.default_rng(5)
+    rows, cols, core, halo = 30, 150, 50, 4
+    ground = 0.5 + 2.0 * rng.random((rows, cols))
+    conduit = np.zeros((rows, cols), dtype=bool)
+    conduit[:, :3] = True
+    conduit[:, -3:] = True
+    conduit[20, 3:140] = True                                  # river crossing tile edges
+    ground[conduit] = np.nan
+    ground[5:15, 60:63] = 9.0
+    local = np.where(np.arange(cols) < cols // 2, 2.2, 1.4)[None, :].repeat(rows, 0)
+    seed_level = np.full((rows, cols), np.nan)
+    seed_level[:, :3], seed_level[:, -3:] = 2.2, 1.4
+    truth = bathtub.local_level_flood(ground, local, conduit, seed_level)
+
+    names = ["A", "B", "C"]
+    cores = {n: (i * core, (i + 1) * core) for i, n in enumerate(names)}
+    spans = {n: (max(a - halo, 0), min(b + halo, cols)) for n, (a, b) in cores.items()}
+    run = lambda a, b, s: bathtub.local_level_flood(ground[:, a:b], local[:, a:b], conduit[:, a:b], s)
+    surf = {n: run(a, b, seed_level[:, a:b]) for n, (a, b) in spans.items()}
+    for _ in range(20):
+        changed = False
+        for t in names:
+            a, b = spans[t]
+            rr_all, cc_all, vv_all, improved = [], [], [], False
+            for other in names:
+                if other == t:
+                    continue
+                oa, _ = spans[other]
+                lo, hi = max(a, cores[other][0]), min(b, cores[other][1])
+                if hi <= lo:
+                    continue
+                theirs = surf[other][:, lo - oa:hi - oa]
+                mine = surf[t][:, lo - a:hi - a]
+                ok = np.isfinite(theirs)
+                improved |= bool((ok & ~np.isfinite(mine)).any())
+                rr, cc = np.nonzero(ok)
+                rr_all.append(rr); cc_all.append(cc + (lo - a)); vv_all.append(theirs[rr, cc])
+            if not improved:
+                continue
+            s = bathtub.with_boundary_seeds(seed_level[:, a:b], np.concatenate(rr_all),
+                                            np.concatenate(cc_all), np.concatenate(vv_all))
+            surf[t] = run(a, b, s)
+            changed = True
+        if not changed:
+            break
+    else:
+        pytest.fail("tiled exchange did not converge")
+    tiled = np.concatenate([surf["A"][:, :core], surf["B"][:, halo:halo + core], surf["C"][:, halo:]], axis=1)
+    np.testing.assert_array_equal(np.isfinite(tiled), np.isfinite(truth))
+    np.testing.assert_allclose(tiled[np.isfinite(truth)], truth[np.isfinite(truth)])
