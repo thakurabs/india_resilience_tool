@@ -19,7 +19,7 @@ Until then, agents should keep the working ledger **in chat** and produce a
 - Live checkout: branch `add_flood_depth` @ `66ba9a6` + this HANDOFF commit, 56 commits ahead of origin (includes a parallel session's figure and QA-log commits), untracked scratch/diagnostics only
 - Release worktree: `D:/projects/irt_release_qdm_v1` (WSL `/mnt/d/projects/irt_release_qdm_v1`), branch `release/qdm_v1` @ `3b7115f`, clean apart from untracked `.scratch/` and the CHG-0727 test fix (uncommitted there)
 - Nothing pushed
-- Last Updated: 2026-10-29 (UTC)
+- Last Updated: 2026-10-29 (UTC); coastal section 2026-11-22 (CHG-0954 at `075da29`, branch then 85+ commits beyond `d1c8098`, not pushed)
 - Notes:
   - Active programme: the qdm_v1 bias-correction release, specified by `docs/diagnostics/qdm_applicability/ROLLOUT_CONTRACTS.md` (CHG-0720, rev 6, frozen 2026-10-21). The release-branch copy carries amendments of 2026-10-21 (§1.4) and 2026-10-22 (§2.5).
   - Contract §8 steps 1–6 are done (CHG-0720..0723, CHG-0725, CHG-0726). Resume at **§8 step 7** (builder, then pilot; CHG-0728). Steps 2–9 are committed only on `release/qdm_v1`, never on the live checkout (§1.12).
@@ -83,6 +83,7 @@ Until then, agents should keep the working ledger **in chat** and produce a
 | CHG-0783 | APPLIED (user-confirmed) | `compute/master_builder.py` | `build_master_metrics --help` crashed on an unescaped `%` in the `--workers` help; escaped as `%%`. | `--help` exit 0. | this commit | Pre-existing bug, also on HEAD. |
 | CHG-0784 | APPLIED (user-confirmed) | `docs/HANDOFF.md` | Persisted the vendor-cleanup programme (CHG-0748..0783) and superseded the deleted pilot's open CHGs. | Documentation only. | this commit | Requested directly by the user. |
 | CHG-0785 | APPLIED (user-confirmed) | `tools/runs/refresh_dashboard_climate_bundles.ps1`, `tools/README.md`, `docs/command_catalog.md`; `IRT_DATA_DIR` | Climate refresh parity reports and step logs default to `IRT_DATA_DIR/run_reports/` instead of `processed_optimised`; existing `processed_optimised/logs/` (3,210 files, 157 MB) moved to `run_reports/logs/`. | `-PlanOnly` shows the new roots and creates nothing; file count and byte total match after the move. | 66ba9a6 | The builder's own `parity_report.json` in the bundle root is unchanged (tested contract). |
+| CHG-0954 | APPLIED (user-confirmed) | `docs/coastal/national-run.md`, `docs/coastal/evidence/national_india_20261110/`, `docs/coastal/evidence/climate_central_comparison_20261107/compare.py` | National coastal flood map v4 results (Climate Central connected bathtub, no inland drop, CHG-0819): per-state and all-scenario tables, Rann and people figures, how-to-read notes (72% of lower estimate already below yearly high water; Odisha least trusted), v4 evidence copy; `compare.py` blanks with-drop columns for no-drop runs and takes an optional output path. | v4 run `scratch/coastal/national_india_20261110_v4` 9 h 56 min, exit 0, exchange settled in 7 passes; ordering checks 0 violations; lower today 33,762 km² = earlier no-drop figure exactly; tile-edge deep-wet/dry 1.58–1.70% vs 1.94–2.33% interior; `compare.py` reproduces the v3 table byte-identically. No pytest (docs + evidence script). | 075da29 | CHG-0820 was taken by other work, hence 0954. Review maps and web map are scratch-only. |
 | CHG-0001 | SUGGESTED |  |  |  |  |  |
 
 Statuses:
@@ -112,6 +113,16 @@ Add sections per file as needed:
 ---
 
 ## Open Threads / Known Issues
+
+### Coastal national flood map (active, CHG-0954)
+
+- [x] Method ruled 2026-11-10 (CHG-0819, `d1c8098`; do not reopen): Climate Central connected bathtub, no inland drop; lower = COAST-RP 100-yr + AR6 median, upper = lower + INCOIS gap.
+- [x] v4 national run done 2026-11-10 (`scratch/coastal/national_india_20261110_v4`); review maps and web map rebuilt 2026-11-14 (`.../review_maps/`, `.../webmap/index.html`); results in `docs/coastal/national-run.md` (CHG-0954).
+- [ ] Odisha yearly-high-water extent (4,658 km², ~40 km inland to Bhadrak): check against Climate Central's map and the Cyclone Fani 2019 satellite flood extent.
+- [ ] Kolkata core dry in ours, flooded in Climate Central's: check DeltaDTM against an independent elevation source (urban bias?).
+- [ ] Gulf of Khambhat / Kutch sea-level offsets (0.15–0.21 m) unverified; Kori Creek offset replacement (0.63 → 0.25 m) to review.
+- [ ] Flood defences (Sundarbans embankments, Kuttanad bunds) not represented; 72% of the lower estimate is land already below yearly high water.
+- [ ] Presentation, publication into `processed_optimised`, Read the Docs section: each a separately approved step.
 
 ### qdm_v1 release (active)
 
@@ -155,6 +166,13 @@ Add sections per file as needed:
 ---
 
 ## Resume Checklist (fast)
+
+### Coastal national flood map
+
+1) Read `docs/coastal/national-bathtub-method.md` (method note at top), then `docs/coastal/national-run.md`.
+2) v4 outputs: `scratch/coastal/national_india_20261110_v4/` (depth rasters, districts/blocks CSV, review maps, web map); compact copy in `docs/coastal/evidence/national_india_20261110/`.
+3) Run with the Windows `irt` env; the national run takes ~10 h (run in background, hourly status), review maps and web map ~20 min each.
+4) Next: the Odisha/Fani and Kolkata elevation checks (open threads above).
 
 ### qdm_v1 release (active)
 
