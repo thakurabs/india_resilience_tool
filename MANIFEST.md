@@ -785,7 +785,6 @@ See [README tests](README.md#tests) for the test commands.
 - `test_app_map_layer_runtime.py`
 - `test_app_map_pipeline.py`
 - `test_app_map_view_extract.py`
-- `test_app_orchestrator_entry.py`
 - `test_app_perf.py`
 - `test_app_point_selection_ui.py`
 - `test_app_portfolio_ui.py`

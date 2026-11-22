@@ -808,6 +808,12 @@ they did not before: **an external metric must declare an
 that this bites rather than decorates — stripping the rebuild command from one
 external metric is caught and names it. 177 pass in those two files.
 
+**Successor test (CHG-0960).** The registry-wide check in
+`test_compute_indices_synthetic.py::TestTierARegistryConsistency::test_all_pipeline_metrics_have_compute_functions`
+now covers both the retired bundle-only compute-function check and the retired
+registry-wide copy in `test_compute_indices_synthetic_comprehensive.py`. The
+bundle dispatch smoke test remains in the comprehensive file.
+
 This is the risk the directive's "do not suppress audit failures to obtain a
 clean release report" names, so it is worth being explicit: the exemption is
 narrow, keyed on a declared field, documented in the test, and paid for with a

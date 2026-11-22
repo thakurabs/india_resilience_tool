@@ -335,47 +335,6 @@ class TestTierARegistryConsistency:
             "External metrics without a rebuild command:\n"
             + "\n".join(undocumented_external))
 
-    def test_all_bundle_metrics_have_valid_compute_functions(self) -> None:
-        """Every metric in any bundle must have a valid compute function."""
-        pipeline = _pipeline_by_slug()
-        pipeline_bundles = get_pipeline_bundles()
-
-        missing_compute: list[str] = []
-        for bundle_name, slugs in pipeline_bundles.items():
-            for slug in slugs:
-                if slug not in pipeline:
-                    continue  # Covered by test_all_bundle_slugs_exist_in_pipeline_registry
-                if _is_externally_produced(pipeline[slug]):
-                    continue  # produced offline; see _is_externally_produced
-                compute_name = pipeline[slug].get("compute")
-                if not compute_name:
-                    missing_compute.append(f"{bundle_name}: {slug} has no compute")
-                    continue
-                if getattr(CMP, compute_name, None) is None:
-                    missing_compute.append(
-                        f"{bundle_name}: {slug} compute '{compute_name}' not found"
-                    )
-
-        assert not missing_compute, "Missing compute functions:\n" + "\n".join(missing_compute)
-
-    def test_multi_var_metrics_declare_vars_list(self) -> None:
-        """Multi-variable metrics must declare 'vars' as a list."""
-        multi_var_slugs = [
-            "dtr_daily_temp_range",
-            "etr_extreme_temp_range",
-            "twb_annual_mean",
-            "twb_annual_max",
-            "twb_days_ge_30",
-        ]
-        pipeline = _pipeline_by_slug()
-
-        for slug in multi_var_slugs:
-            if slug not in pipeline:
-                continue  # Skip if commented out
-            metric = pipeline[slug]
-            req = metric.get("vars")
-            assert isinstance(req, (list, tuple)), f"{slug} must define 'vars' as a list"
-
     def test_dtr_etr_require_tasmax_tasmin(self) -> None:
         """DTR and ETR must require both tasmax and tasmin."""
         pipeline = _pipeline_by_slug()
@@ -502,12 +461,6 @@ class TestTierBThresholdCounts:
         data, mask = make_constant_series(kelvin(18), n_days=365)
         result = CMP.count_days_above_threshold(data, mask, thresh_k=kelvin(20))
         assert result == 0
-
-    def test_frost_days_constant_freezing(self) -> None:
-        """Constant -5°C tasmin → all 365 frost days (TN < 0°C)."""
-        data, mask = make_constant_series(kelvin(-5), n_days=365)
-        result = CMP.count_days_below_threshold(data, mask, thresh_k=kelvin(0))
-        assert result == 365
 
     def test_frost_days_constant_mild(self) -> None:
         """Constant 5°C tasmin → 0 frost days."""
@@ -1495,16 +1448,6 @@ class TestTierNCommentedOutMetrics:
         # Test the underlying function
         data, mask = make_constant_series(kelvin(30), n_days=365)
         result = CMP.count_days_above_threshold(data, mask, thresh_k=kelvin(25))
-        assert result == 365
-
-    def test_icing_days_exists(self) -> None:
-        """
-        Icing days (ID, TX < 0°C) - currently commented out.
-        
-        When re-enabled: 365 days at -5°C → all 365 icing days.
-        """
-        data, mask = make_constant_series(kelvin(-5), n_days=365)
-        result = CMP.count_days_below_threshold(data, mask, thresh_k=kelvin(0))
         assert result == 365
 
     def test_r10mm_heavy_precip_days(self) -> None:

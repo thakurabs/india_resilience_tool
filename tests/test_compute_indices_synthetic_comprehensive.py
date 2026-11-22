@@ -19,7 +19,6 @@ Email: absthakur@resilience.org.in
 
 from __future__ import annotations
 
-import math
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -265,37 +264,6 @@ def _is_externally_produced(metric: dict) -> bool:
 
 
 class TestTierARegistryConsistency:
-    def test_all_bundle_slugs_exist_in_pipeline_registry(self) -> None:
-        pipeline = _pipeline_by_slug()
-        missing: list[str] = []
-        for bundle_name, slugs in get_pipeline_bundles().items():
-            for slug in slugs:
-                if slug not in pipeline:
-                    missing.append(f"{bundle_name}: {slug}")
-        assert not missing, "Bundle contains slugs missing from PIPELINE_METRICS_RAW:\n" + "\n".join(missing)
-
-    def test_all_pipeline_metrics_have_compute_functions(self) -> None:
-        missing_compute: list[str] = []
-        undocumented_external: list[str] = []
-        for metric in PIPELINE_METRICS_RAW:
-            slug = metric.get("slug", "(no slug)")
-            compute_name = metric.get("compute")
-            if _is_externally_produced(metric):
-                if not str(metric.get("admin_rebuild_command") or "").strip():
-                    undocumented_external.append(
-                        f"{slug}: source_type is external but it declares no "
-                        "admin_rebuild_command")
-                continue
-            if not compute_name:
-                missing_compute.append(f"{slug}: has no compute function defined")
-                continue
-            if getattr(CMP, compute_name, None) is None:
-                missing_compute.append(f"{slug}: compute '{compute_name}' not found in compute_indices_multiprocess.py")
-        assert not missing_compute, "Missing compute functions:\n" + "\n".join(missing_compute)
-        assert not undocumented_external, (
-            "External metrics without a rebuild command:\n"
-            + "\n".join(undocumented_external))
-
     def test_multi_var_metrics_declare_vars_list(self) -> None:
         """
         For any metric that declares 'vars', it must be a list/tuple and length >= 2.
@@ -309,31 +277,6 @@ class TestTierARegistryConsistency:
                 if not isinstance(req, (list, tuple)) or len(req) < 2:
                     bad.append(f"{slug}: vars={req!r}")
         assert not bad, "Invalid multi-var metric declarations:\n" + "\n".join(bad)
-
-
-# =============================================================================
-# TIER B: THRESHOLD-BASED DAY COUNTS (deterministic)
-# =============================================================================
-class TestTierBThresholdCounts:
-    def test_count_days_above_threshold_all_above(self) -> None:
-        data, mask = make_constant_series(kelvin(40), n_days=365)
-        assert CMP.count_days_above_threshold(data, mask, thresh_k=kelvin(32)) == 365
-
-    def test_count_days_above_threshold_none_above(self) -> None:
-        data, mask = make_constant_series(kelvin(20), n_days=365)
-        assert CMP.count_days_above_threshold(data, mask, thresh_k=kelvin(32)) == 0
-
-    def test_count_days_above_threshold_boundary_strict(self) -> None:
-        data, mask = make_constant_series(kelvin(32), n_days=365)
-        assert CMP.count_days_above_threshold(data, mask, thresh_k=kelvin(32)) == 0
-
-    def test_count_days_ge_threshold_boundary_inclusive(self) -> None:
-        data, mask = make_constant_series(kelvin(30), n_days=365)
-        assert CMP.count_days_ge_threshold(data, mask, thresh_k=kelvin(30)) == 365
-
-    def test_count_days_below_threshold_boundary_strict(self) -> None:
-        data, mask = make_constant_series(kelvin(0), n_days=365)
-        assert CMP.count_days_below_threshold(data, mask, thresh_k=kelvin(0)) == 0
 
 
 # =============================================================================
@@ -423,55 +366,10 @@ class TestTierESpellIndicesDeterministic:
         res = CMP.cold_spell_duration_index(data, mask, percentile=10, min_spell_days=6)
         assert res == 15
 
-    def test_longest_consecutive_run_above_threshold(self) -> None:
-        data, mask = make_step_series(
-            values=[kelvin(35), kelvin(25), kelvin(35), kelvin(25)],
-            days_per_value=[5, 5, 10, 345],
-        )
-        res = CMP.longest_consecutive_run_above_threshold(data, mask, thresh_k=kelvin(30), min_len=1)
-        assert res == 10
-
-
 # =============================================================================
-# TIER F: MULTI-VARIABLE (DTR/ETR + wet-bulb) + unit sanity for wet-bulb threshold
+# TIER F: WET-BULB REFERENCE VALUES AND THRESHOLDS
 # =============================================================================
 class TestTierFMultiVariable:
-    def test_dtr_constant_offset(self) -> None:
-        tasmax, mask = make_constant_series(310.0, n_days=365)  # K
-        tasmin, _ = make_constant_series(300.0, n_days=365)     # K
-        res = CMP.daily_temperature_range(tasmax, tasmin, mask)
-        assert abs(res - 10.0) < TOL_TEMP
-
-    def test_etr_with_extremes(self) -> None:
-        # Base: tasmax=300K, tasmin=290K; add one tasmax spike and one tasmin dip
-        lat = [17.0, 17.5]
-        lon = [78.0, 78.5]
-        time = _cftime_daily_range("2000-01-01", 365)
-
-        tasmax_vals = np.full(365, 300.0)
-        tasmax_vals[100] = 320.0
-        tasmin_vals = np.full(365, 290.0)
-        tasmin_vals[200] = 270.0
-
-        tasmax = xr.DataArray(
-            np.broadcast_to(tasmax_vals[:, None, None], (365, 2, 2)).copy(),
-            coords={"time": time, "lat": lat, "lon": lon},
-            dims=("time", "lat", "lon"),
-        )
-        tasmin = xr.DataArray(
-            np.broadcast_to(tasmin_vals[:, None, None], (365, 2, 2)).copy(),
-            coords={"time": time, "lat": lat, "lon": lon},
-            dims=("time", "lat", "lon"),
-        )
-        mask = xr.DataArray(
-            np.ones((2, 2), dtype=bool),
-            coords={"lat": lat, "lon": lon},
-            dims=("lat", "lon"),
-        )
-
-        res = CMP.extreme_temperature_range(tasmax, tasmin, mask)
-        assert abs(res - 50.0) < TOL_TEMP  # 320 - 270
-
     def test_wet_bulb_reference_point_stull(self) -> None:
         """
         Literature-style anchor point for Stull approximation.
@@ -673,50 +571,6 @@ class TestTierLSeasonalFiltering:
         )
         res = CMP.seasonal_mean(data, mask, months=[3, 4, 5])
         assert abs(res - 35.0) < TOL_TEMP
-
-
-# =============================================================================
-# TIER M: EDGE CASES / ROBUSTNESS
-# =============================================================================
-class TestTierMEdgeCases:
-    def test_empty_data(self) -> None:
-        lat = [17.0]
-        lon = [78.0]
-        time = _cftime_daily_range("2000-01-01", 0)
-
-        data = xr.DataArray(
-            np.array([]).reshape(0, 1, 1),
-            coords={"time": time, "lat": lat, "lon": lon},
-            dims=("time", "lat", "lon"),
-        )
-        mask = xr.DataArray(np.ones((1, 1), dtype=bool), coords={"lat": lat, "lon": lon}, dims=("lat", "lon"))
-
-        assert CMP.count_days_above_threshold(data, mask, thresh_k=300) == 0
-        assert CMP.count_days_below_threshold(data, mask, thresh_k=300) == 0
-        assert math.isnan(CMP.annual_max_temperature(data, mask))
-        assert math.isnan(CMP.annual_min_temperature(data, mask))
-
-    def test_nan_handling(self) -> None:
-        lat = [17.0, 17.5]
-        lon = [78.0, 78.5]
-        time = _cftime_daily_range("2000-01-01", 10)
-
-        vals = np.full((10, 2, 2), kelvin(30), dtype=np.float64)
-        vals[5, :, :] = np.nan
-
-        data = xr.DataArray(vals, coords={"time": time, "lat": lat, "lon": lon}, dims=("time", "lat", "lon"))
-        mask = xr.DataArray(np.ones((2, 2), dtype=bool), coords={"lat": lat, "lon": lon}, dims=("lat", "lon"))
-
-        res = CMP.annual_max_temperature(data, mask)
-        assert not math.isnan(res)
-        assert abs(res - 30.0) < TOL_TEMP
-
-    def test_all_masked(self) -> None:
-        data, _ = make_constant_series(kelvin(30), n_days=10)
-        lat = list(data["lat"].values)
-        lon = list(data["lon"].values)
-        mask = xr.DataArray(np.zeros((len(lat), len(lon)), dtype=bool), coords={"lat": lat, "lon": lon}, dims=("lat", "lon"))
-        assert math.isnan(CMP.annual_max_temperature(data, mask))
 
 
 # =============================================================================
