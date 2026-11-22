@@ -187,10 +187,11 @@ live selectors still require verification. It is not assistant runtime code.
 
 The [IRT versus CRAVIS assessment](assistant/evaluations/irt_vs_cravis_assessment.md)
 scores both saved IRT rounds on R01–R10 against the same CRAVIS responses
-(CHG-0863; round-2 review CHG-0881), records code/architecture recommendations,
-and proposes a district heat-health screening index using OECD/JRC guidance. It documents data
-gaps, candidate calculations, uncertainty and validation requirements; the proposed
-index is not implemented or adopted as an assistant default.
+(CHG-0863 and round-2 review CHG-0881) and records code and architecture
+recommendations. The [metric-first proposal](assistant/evaluations/irt_vs_cravis_assessment.md#11-metric-first-heat-analysis-and-pipeline-proposal)
+recommends using published indicators and reviewed operations for specific planning
+questions (CHG-0958). The earlier composite proposal provides the research context
+for that decision.
 
 ## Quick start
 

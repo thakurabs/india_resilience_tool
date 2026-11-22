@@ -8,6 +8,11 @@ evidence checks by parallel reviewers.
 round-over-round comparison, and suggested code/architecture changes. The original
 round-1 assessment and heat-risk proposal below are retained as historical records.
 
+**Metric-first direction and pipeline proposal (CHG-0958):** see
+[section 11](#11-metric-first-heat-analysis-and-pipeline-proposal) for the later
+discussion and recommended first implementation. Sections 4–8 record the earlier
+composite research proposal.
+
 Working snapshot when this document was prepared: `GIT:add_flood_depth@0f6c32d`.
 The working tree already contained unrelated changes under `docs/`, `notebooks/`
 and `tools/`. The evaluated IRT prototype is the earlier commit `d6b912c`, not
@@ -1094,3 +1099,111 @@ of the reported criterion averages, local links, references and whitespace.
 The runtime test cases above remain proposals. This addendum and its index links
 are the only changes associated with CHG-0881; `docs/HANDOFF.md` and
 `docs/BACKLOG.md` are not updated.
+
+## 11. Metric-first heat analysis and pipeline proposal
+
+**Recommendation:** build the assistant around published metrics and reviewed
+operations that answer specific planning questions. Keep the metrics in their
+physical units. Add a derived indicator when it measures a defined quantity or
+event that the available indicators cannot answer. This section supersedes the
+earlier composite proposal as the recommended direction for the assistant.
+
+The discussion and implementation suggestions below are recorded under
+**CHG-0958**. The implementation proposal **CHG-0957** remains **SUGGESTED**.
+
+### 11.1 What the comparison taught us
+
+IRT retired its earlier composites because their weights depended on subjective
+judgments. The initial 25/25/50 heat-hazard benchmark reproduced that problem by
+assigning half the influence to hot nights. The later maximum rule removed explicit
+weights but let a single extreme value determine the overall score. The median
+reduced that sensitivity, but gave the two outer values no influence while they
+stayed above and below the middle value. Correlated indicators could also occupy
+two of the three slots and dominate the result. The maximum and median each encode
+a specific screening purpose. The discussion set all three aside as general rankings.
+
+CRAVIS illustrates the difference between a published index and a calculation
+made for one question. In R03, Ask CRAVIS sorted a stored CEEW heat-risk score.
+The underlying CEEW study selected 35 indicators and used pairwise judgments from
+12 expert responses to assign weights through the Analytic Hierarchy Process.
+It combined the normalised, weighted indicators into hazard, exposure and
+vulnerability components, multiplied those components, rescaled the result and
+used natural breaks for display classes. The expert-consistency check measures
+the internal consistency of the paired judgments. Predictive skill against heat illness or
+mortality is a separate question. The other Atlas layers have their own sources
+and methods. In R08, Ask CRAVIS generated a 40/30/30 heat and dryness formula for
+that particular answer, with the weights visible in SQL but absent from the answer.
+See the [CEEW report, §§2.2–2.5 and Tables 3–5][R8], the
+[Atlas inventory](cravis/ATLAS_INVENTORY.md#ready-made-risk-indices), and the
+[saved probe findings for R03 and R08](cravis/REFERENCE_PROBE_FINDINGS.md#4-probe-by-probe-findings).
+
+The applicable lessons are to state the purpose, make choices visible, check
+whether results depend on them, and retain the underlying values. A physical
+threshold, an AND/OR condition or a sort criterion still reflects a choice.
+The user or a reviewed definition supplies that choice. Any future heat-health
+index should start from a defined outcome and be validated in held-out places
+and years. The current heat metrics support hazard analyses. A resident exposure
+analysis additionally needs population data aligned to the hazard, and a broader
+risk analysis needs appropriate vulnerability evidence. See the
+[OECD/JRC handbook][R1], [aggregation guidance][R5], and [sensitivity guidance][R6].
+
+### 11.2 How the assistant should answer
+
+| Question | Analysis | What the result should show |
+|---|---|---|
+| Which districts have the most extreme-heat days? | Rank by the published count of days with daily maximum temperature ≥35°C. | Days per year, scenario, period, statistic, eligible district count and ties. |
+| Where are outdoor heat conditions most severe for workers? | Rank by outdoor WBGT exceedance days for the chosen scenario and period. | The exact WBGT threshold and the limitations of a district-scale environmental measure for worker exposure and health. |
+| Where are both extreme daytime heat and hot nights high? | Apply explicit criteria to the published extreme-heat-day and hot-night metrics and intersect the results. | Both physical values, the criteria each district meets and excluded districts. If an ordered top five is requested, use a stated sort metric. |
+| Which districts have the highest heat risk? | Ask one focused question about the planning concern or present separate shortlists for daytime heat, humid heat and hot nights. | The measure and selection behind each shortlist. Preserve the interpretation in follow-ups. |
+| Where are hot days followed by hot nights during sustained spells? | Define and compute the event from paired daily data if a suitable published indicator is unavailable. | Event frequency or days in qualifying spells, with the thresholds, sequence and minimum duration spelled out. |
+
+The language model proposes the operation and extracts relevant choices from the
+question. Validation checks the operation, resolves the selections and records
+whether they came from the user, conversation or a reviewed default. Code applies
+the criteria, generates the results and determines coverage, ties and any
+shortlist instability. A result that varies across models can show the contenders
+near the cutoff under a defined stability check. The assistant explains the
+structured output and can use code to render the table and essential disclosures
+directly. See [IRT assistant architecture, §4](../ARCHITECTURE.md#4-resolving-broad-questions-into-defined-analyses).
+
+### 11.3 Proposed changes to the existing pipeline
+
+The first release can use the published district masters in `processed_optimised`
+and the existing per-model yearly series where needed. This supports a move from
+single-metric answers to transparent screens without a climate rebuild.
+
+| Area | Proposed change |
+|---|---|
+| Metric catalogue and publication checks | Keep an explicit list of eligible metrics. Describe the quantity, units, threshold and comparator, spatial aggregation, source release and permitted interpretation. Check availability of the exact scenario, period and statistic in the requested geography. The prototype currently infers selections from one state master per metric. Use the published bundle to qualify additional metrics, such as warm-spell duration. [Catalogue](../../india_resilience_tool/assistant/catalogue.py) |
+| Plan validation and conversation | Build on the selection-origin and resumable clarification work discussed in §10. A screen needs structured metric IDs, operators, thresholds, Boolean logic and an optional sort metric, with the source of each choice recorded. Preserve those fields in a follow-up such as “also require frequent hot nights.” [Plan validation](../../india_resilience_tool/assistant/plan.py) |
+| Deterministic screening | Join published values by canonical district ID. Validate geography and compatible scenario, period, statistic and spatial support. Apply explicit AND/OR criteria and return the physical values, qualification for each criterion and missing-data coverage. For an AND screen, a missing input cannot establish that both criteria were met. Reuse the existing single-metric ranking operation where applicable. [Operations](../../india_resilience_tool/assistant/operations.py) |
+| Results, uncertainty and performance | Render ranks, ties, method, selection and eligible district count from the structured result. Where a shortlist needs model uncertainty, compare ranks under equivalent model support and declare incomplete support. Start with the existing Parquet reader and add cached summaries if measured latency warrants them. [Bundle reader](../../india_resilience_tool/assistant/data.py) |
+| New physical metrics | Establish the intended quantity, inputs, units and validation. For heat spells with paired hot days and hot nights, specify the daily pairing, event thresholds, duration and missing-day policy. Compute the event per grid cell and model, aggregate it to districts and publish it through the existing metric registry and bundle. Districts can meet both annual criteria even when the hot days and hot nights occurred at different times. [Grid-first guidance](../../docs/technical_guidance_note.md#4-grid-first-compute-and-post-processing) |
+
+### 11.4 First increment and checks
+
+Start with one district ranking and one follow-up. For example, a user asks for
+the five districts in Maharashtra with the most days at or above 35°C under
+SSP2-4.5 in 2040–2060, then adds “only include districts averaging more than 90
+nights a year above 25°C.” The 90-night value is an example of an explicit user
+criterion. The follow-up should keep Maharashtra, the scenario, the period and
+the daytime-heat ordering, then show both values and the eligible district count.
+The screen should describe two conditions in the same district and period.
+
+Future regression checks in `tests/test_assistant_loop.py` and
+`tests/test_assistant_operations.py` should verify:
+
+- Explicit and inherited selections survive a follow-up. A consequential missing
+  threshold or sort criterion triggers a focused question or a reviewed default
+  disclosure.
+- The district join handles mismatched coverage, incompatible periods, cutoff
+  ties, and empty, all-NaN, single-district and extreme-value fixtures.
+- The rendered answer reports which conditions passed and uses the exact metric
+  comparators. It distinguishes a district-level overlap from paired daily events.
+- A response to a broad risk question preserves the chosen hazard interpretation
+  and avoids a composite or health-outcome claim.
+
+Manually review the example exchange, a version with missing data and a version
+with a tie at fifth place. Compare the output rows and coverage with the source
+tables, then replay R03 and R04 to check the switch from a broad heat question to
+outdoor heat. These are proposed implementation checks.
