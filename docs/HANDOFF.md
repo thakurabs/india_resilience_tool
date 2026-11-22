@@ -19,7 +19,7 @@ Until then, agents should keep the working ledger **in chat** and produce a
 - Live checkout: branch `add_flood_depth` @ `66ba9a6` + this HANDOFF commit, 56 commits ahead of origin (includes a parallel session's figure and QA-log commits), untracked scratch/diagnostics only
 - Release worktree: `D:/projects/irt_release_qdm_v1` (WSL `/mnt/d/projects/irt_release_qdm_v1`), branch `release/qdm_v1` @ `3b7115f`, clean apart from untracked `.scratch/` and the CHG-0727 test fix (uncommitted there)
 - Nothing pushed
-- Last Updated: 2026-10-29 (UTC); coastal section 2026-11-22 (CHG-0954 at `075da29`, branch then 85+ commits beyond `d1c8098`, not pushed)
+- Last Updated: 2026-10-29 (UTC); coastal section 2026-11-22 (CHG-0954 at `075da29`, branch then 85+ commits beyond `d1c8098`, not pushed); assistant section 2026-11-22 (CHG-0959, code at `e2fabc3`)
 - Notes:
   - Active programme: the qdm_v1 bias-correction release, specified by `docs/diagnostics/qdm_applicability/ROLLOUT_CONTRACTS.md` (CHG-0720, rev 6, frozen 2026-10-21). The release-branch copy carries amendments of 2026-10-21 (§1.4) and 2026-10-22 (§2.5).
   - Contract §8 steps 1–6 are done (CHG-0720..0723, CHG-0725, CHG-0726). Resume at **§8 step 7** (builder, then pilot; CHG-0728). Steps 2–9 are committed only on `release/qdm_v1`, never on the live checkout (§1.12).
@@ -84,6 +84,12 @@ Until then, agents should keep the working ledger **in chat** and produce a
 | CHG-0784 | APPLIED (user-confirmed) | `docs/HANDOFF.md` | Persisted the vendor-cleanup programme (CHG-0748..0783) and superseded the deleted pilot's open CHGs. | Documentation only. | this commit | Requested directly by the user. |
 | CHG-0785 | APPLIED (user-confirmed) | `tools/runs/refresh_dashboard_climate_bundles.ps1`, `tools/README.md`, `docs/command_catalog.md`; `IRT_DATA_DIR` | Climate refresh parity reports and step logs default to `IRT_DATA_DIR/run_reports/` instead of `processed_optimised`; existing `processed_optimised/logs/` (3,210 files, 157 MB) moved to `run_reports/logs/`. | `-PlanOnly` shows the new roots and creates nothing; file count and byte total match after the move. | 66ba9a6 | The builder's own `parity_report.json` in the bundle root is unchanged (tested contract). |
 | CHG-0954 | APPLIED (user-confirmed) | `docs/coastal/national-run.md`, `docs/coastal/evidence/national_india_20261110/`, `docs/coastal/evidence/climate_central_comparison_20261107/compare.py` | National coastal flood map v4 results (Climate Central connected bathtub, no inland drop, CHG-0819): per-state and all-scenario tables, Rann and people figures, how-to-read notes (72% of lower estimate already below yearly high water; Odisha least trusted), v4 evidence copy; `compare.py` blanks with-drop columns for no-drop runs and takes an optional output path. | v4 run `scratch/coastal/national_india_20261110_v4` 9 h 56 min, exit 0, exchange settled in 7 passes; ordering checks 0 violations; lower today 33,762 km² = earlier no-drop figure exactly; tile-edge deep-wet/dry 1.58–1.70% vs 1.94–2.33% interior; `compare.py` reproduces the v3 table byte-identically. No pytest (docs + evidence script). | 075da29 | CHG-0820 was taken by other work, hence 0954. Review maps and web map are scratch-only. |
+| CHG-0840–CHG-0848 | APPLIED (user-confirmed) | `assistant/evaluations/cravis/` (harness, `REFERENCE_PROBE_FINDINGS.md`), `assistant/ARCHITECTURE.md` §15 | CRAVIS reference-probe harness and findings; §15 working notes (three registries, bounded loop, usage rules, retrieval, visuals, clarification, latency, decisions D1–D6). | Harness tests; documentation. | c01986d, ed2ab2f, 6b1d453, c6320b9, ddb882d | The EWS session also used CHG-0844–0849 (`0e9cd58`); grep `git log --all` before allocating. |
+| CHG-0860–CHG-0862 | APPLIED (user-confirmed) | `india_resilience_tool/assistant/`, `tests/test_assistant_{operations,loop}.py`, `assistant/evaluations/irt_vs_cravis_R01_R10.md` | First assistant prototype (8 heat metrics, districts, gpt-oss:20b via local Ollama, CLI); state-scope, partial names, traced rejections; R01–R10 side-by-side sheet vs CRAVIS. | 29 assistant tests; live R01–R10 ×3. | d568306, d6b912c, 6be5cca | Independent assessment by Codex: `assistant/evaluations/irt_vs_cravis_assessment.md` (CHG-0863 round 1, CHG-0881 round 2 in §10). |
+| CHG-0864–CHG-0871 | APPLIED (user-confirmed) | `india_resilience_tool/assistant/{loop,plan,operations,rules}.py`, tests, `assistant/ARCHITECTURE.md` §15.7, `MANIFEST.md` | Round-1 semantic fixes: hazard-is-not-risk opening line and wording check, metric-scoped `compare_places` finding, readable clarifications, declines name missing data, advice decline attaches the district heat profile (D3 option A), heat-only profile, outdoor-WBGT check, `historical` 1990–2010 for rank/compare_places. | 44 assistant tests; live R01–R10 ×3 (`runs/irt-20261114b/`); full suite 21 failed / 2,103 passed (same failures as baseline). | 6ead13d | Judge's round-2 scores: fulfilment 1.3/3, honesty 2.6/3, usefulness 1.7/3; R10 and the default-period line did not take effect live. |
+| CHG-0876 | APPLIED (user-confirmed) | `assistant/evaluations/irt_vs_cravis_R01_R10.md`, `MANIFEST.md` | Round-2 responses added to the comparison sheet as separately labelled columns, observations and score columns; round-1 content unchanged. | Round-1 text verified word for word; table columns consistent. | 44b8689 | — |
+| CHG-0872–CHG-0875 | APPLIED (user-confirmed) | `india_resilience_tool/assistant/{context,checks}.py` (new), `{loop,plan,cli}.py`, `tests/test_assistant_loop.py`, `assistant/ARCHITECTURE.md` §15.7, `MANIFEST.md` | Judge's R2-P01..P03 and R2-P05: selections with origins decided from the wording (user/default/model/inherited); omitted districts recovered from the question, never narrowed; typed resumable clarifications (`Answer.pending`) with code-written limits, numbered replies, reply-backed metric/district; malformed clarify-with-plan not executed; risk/vulnerability claims checked in every public field; code-written decline reasons; failed explanations replaced by a code-written finding; "today" never the 1990–2010 reference period. | 64 assistant tests (replays of the real round-2 plans); full suite 21 failed / 2,151 passed, identical failures to baseline; live R01–R10 ×1 three times (`runs/irt-20261122{,b,c}/`), final run: R10 attaches Nagpur profile, R09 resumes to an answer, R04 outdoor WBGT. | e2fabc3 | Trade-off: R03/R05 now ask which heat measure (model sent a malformed clarify) before answering. |
+| CHG-0959 | APPLIED (user-confirmed) | `docs/HANDOFF.md` | Persisted the assistant programme (CHG-0840..0876), open threads and resume steps. | Documentation only. | this commit | Requested directly by the user. |
 | CHG-0001 | SUGGESTED |  |  |  |  |  |
 
 Statuses:
@@ -123,6 +129,16 @@ Add sections per file as needed:
 - [ ] Gulf of Khambhat / Kutch sea-level offsets (0.15–0.21 m) unverified; Kori Creek offset replacement (0.63 → 0.25 m) to review.
 - [ ] Flood defences (Sundarbans embankments, Kuttanad bunds) not represented; 72% of the lower estimate is land already below yearly high water.
 - [ ] Presentation, publication into `processed_optimised`, Read the Docs section: each a separately approved step.
+
+### IRT assistant prototype (active, CHG-0872..0875 at `e2fabc3`)
+
+- [x] Round-1 fixes (CHG-0864..0871) and the judge's round-2 follow-ups R2-P01..P03, P05 (CHG-0872..0875) applied and live-checked.
+- [ ] Judge's remaining recommendations (assessment §10.3): R2-P04 typed scientific facts (operator/units/threshold; outdoor-WBGT override accepts any mention), R2-P06 coverage-aware headlines and model spread, R2-P07 bounded methodology lookup (R02), R2-P08 more replay/paraphrase tests.
+- [ ] Re-run R01–R10 ×3 and update the comparison sheet with a round 3 if a fresh judge scoring is wanted; CRAVIS allowance resets 29 Nov 2026, harness authorisation expires 12 Dec 2026.
+- [ ] Decide on CHG-0863 §5/§8 heat-health screening strategy (start with a read-only input audit) vs widening the prototype (rainfall/drought metrics, days >= 40 °C).
+- [ ] Data quality: TaiESM1 gross outlier in published `yearly_models` (Nagpur tropical nights −282 days; Patna extreme-heat days +186.8); CMCC-CM2-SR5 baseline of 306 tropical nights in Nagpur implausible. Both already ruled out of temperature metrics for qdm_v1 (2026-10-19), but still in the live bundle the assistant reads.
+- [ ] 7 full-suite failures not in `docs/pytest_baseline_failures.md` (JRC flood-severity formatting ×6, coastal evidence ×1); refresh the baseline file.
+- [ ] Open decisions D1–D6 (`assistant/ARCHITECTURE.md` §15.12); interpretations, defaults and usage rules are unreviewed drafts.
 
 ### qdm_v1 release (active)
 
@@ -166,6 +182,16 @@ Add sections per file as needed:
 ---
 
 ## Resume Checklist (fast)
+
+### IRT assistant prototype
+
+1) Read `assistant/evaluations/irt_vs_cravis_assessment.md` §10 (round-2 scores and R2-P01..P08), then `assistant/ARCHITECTURE.md` §15.7 status tables.
+2) Ollama must run on Windows (model `gpt-oss:20b`); WSL cannot reach port 11434, so use the Windows irt python:
+   `export PYTHONIOENCODING=utf-8 WSLENV=PYTHONIOENCODING; P=/mnt/c/Users/22015611/AppData/Local/miniconda3/envs/irt/python.exe`
+   `$P -m india_resilience_tool.assistant.cli --chat` (a reply to a clarification resumes the question; `--trace` shows rejected plans).
+3) Tests: `$P -m pytest tests/test_assistant_operations.py tests/test_assistant_loop.py -q` (64 pass). Full suite only as `pytest tests -q` (never from repo root: `early_warning/tests` needs eccodes); baseline 21 failures.
+4) Live probe runs go to the git-ignored `assistant/evaluations/cravis/runs/`; latest `irt-20261122c/`.
+5) Grep `git log --all` and `*.md` before allocating a CHG id: several sessions share the number space.
 
 ### Coastal national flood map
 
