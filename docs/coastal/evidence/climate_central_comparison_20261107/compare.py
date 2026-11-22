@@ -14,7 +14,9 @@ back here because Kulp & Strauss do not separate it.
 
 Usage (repo root, irt env):
     python docs/coastal/evidence/climate_central_comparison_20261107/compare.py \
-        scratch/coastal/national_india_20261107_v2/districts.csv
+        scratch/coastal/national_india_20261107_v2/districts.csv [out.csv]
+
+From CHG-0819 (v4) the run has no inland drop, so the with-drop columns are blank.
 """
 
 from __future__ import annotations
@@ -36,7 +38,14 @@ PAIRS = [
 
 
 def ours(d: pd.DataFrame, run: str) -> dict[str, float]:
-    """People and area for one run, nationally, with the Rann added back."""
+    """People and area for one run, nationally, with the Rann added back.
+
+    Returns NaNs when the run is absent (CHG-0954: runs from CHG-0819 on have no
+    with-drop comparison runs).
+    """
+    if f"flooded_people__{run}" not in d.columns:
+        nan = float("nan")
+        return {"people_m": nan, "pct": nan, "area_km2": nan, "rann_km2": nan}
     sep_p = [c for c in d.columns if c.startswith("separate_flooded_people__") and c.endswith(f"__{run}")]
     sep_a = [c for c in d.columns if c.startswith("separate_flooded_km2__") and c.endswith(f"__{run}")]
     people = d[f"flooded_people__{run}"].sum() + d[sep_p].to_numpy().sum()
@@ -54,17 +63,21 @@ def cc(table: str, row: str, col: str) -> str:
     return p50 if lo == "--" else f"{p50} ({lo}-{hi})"
 
 
-def main(districts: Path) -> None:
-    """Print and save the comparison table."""
+def main(districts: Path, out_csv: Path | None = None) -> None:
+    """Print and save the comparison table (default: comparison.csv next to this script)."""
     d = pd.read_csv(districts)
+    # A run made without the drop (CHG-0819 on) has no with-drop annual runs, and its
+    # yearly-high-water run is itself no-drop: blank every with-drop column then.
+    has_drop = all(f"flooded_people__{r}" in d.columns for _, r, _, _ in PAIRS[1:])
     rows = []
     for label, drop_run, nodrop_run, ks in PAIRS:
-        a, b = ours(d, drop_run), ours(d, nodrop_run)
+        a = ours(d, drop_run if has_drop else "__absent__")
+        b = ours(d, nodrop_run)
         rows.append({
             "scenario": label,
             "ours_with_drop_people_m": round(a["people_m"], 2), "ours_with_drop_pct": round(a["pct"], 2),
             "ours_no_drop_people_m": round(b["people_m"], 2), "ours_no_drop_pct": round(b["pct"], 2),
-            "ours_with_drop_km2": round(a["area_km2"]), "ours_no_drop_km2": round(b["area_km2"]),
+            "ours_with_drop_km2": round(a["area_km2"]) if has_drop else None, "ours_no_drop_km2": round(b["area_km2"]),
             "rann_in_no_drop_km2": round(b["rann_km2"]),
             "cc_coastaldem_people_m": cc("kulp_strauss_2019_sd1_people_millions.csv", ks, "CoastalDEM_RL1"),
             "cc_coastaldem_pct": cc("kulp_strauss_2019_sd_percent_of_population.csv", ks, "CoastalDEM_RL1"),
@@ -72,9 +85,12 @@ def main(districts: Path) -> None:
             "cc_meritdem_people_m": cc("kulp_strauss_2019_sd1_people_millions.csv", ks, "MERITDEM_RL1"),
         })
     out = pd.DataFrame(rows)
-    out.to_csv(HERE / "comparison.csv", index=False)
+    out_csv = out_csv or HERE / "comparison.csv"
+    out_csv.parent.mkdir(parents=True, exist_ok=True)
+    out.to_csv(out_csv, index=False)
     print(out.T.to_string())
+    print(f"-> {out_csv}")
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]))
+    main(Path(sys.argv[1]), Path(sys.argv[2]) if len(sys.argv) > 2 else None)
