@@ -178,6 +178,23 @@ the computed table after planning (CHG-0975). For model calls, the CLI
 `--trace` and `--json` outputs include server timings and token counts when
 the backend supplies them.
 
+### Daily climate pilot
+
+The optional Track 2 dataset lets Ask IRT calculate custom threshold counts,
+longest spells, seasonal totals and means, trends, and changes in variability
+for a named district. Set `IRT_ASSISTANT_DAILY_DIR` to the published pilot
+directory before starting Streamlit or CLI. The runtime also looks in
+`daily_series/` inside the optimized bundle. The pilot includes Nagpur, Pune
+and Cuttack, with IMD observations and a three-model SSP2-4.5 projection sample.
+[Build and verification commands](tools/README.md#daily-climate-pilot-chg-0969)
+
+Try “How many nights above 28°C will Cuttack see in June through September,
+2040–2050 under SSP2-4.5?” or “What is the trend in Pune's observed monsoon
+rainfall from 1990 through 2010?” Ask IRT shows annual evidence as a chart.
+CLI `--json` includes the same chart data. The calculation applies thresholds
+to the **district area-average series** for each model and year. It reports
+source, calendar coverage and the selected months.
+
 To use the CLI:
 
 ```bash

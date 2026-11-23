@@ -20,6 +20,8 @@ to intent, validation, and responses.
 the incremental implementations and their replay scores.
 [Section 14](#14-routine-profile-findings-and-model-timing) records
 CHG-0975's profile and timing results.
+[Section 15](#15-daily-climate-pilot-and-regression-replay) records the
+CHG-0969 pilot and the follow-up replay.
 
 Working snapshot when this document was prepared: `GIT:add_flood_depth@0f6c32d`.
 The working tree already contained unrelated changes under `docs/`, `notebooks/`
@@ -1406,3 +1408,53 @@ both tables. The live clarification outcomes remain in the scores. R04 still
 returned the same outdoor-WBGT ranking, and the R08 and R09 follow-up tables
 were also reproduced. [Full replay scores](cravis/runs/irt-chg0975-medium-20261123-175754Z-ce4da7f/review.md) ·
 [Saved plan verification](cravis/runs/irt-chg0975-medium-20261123-175754Z-ce4da7f/saved-plan-checks.json)
+
+## 15. Daily climate pilot and regression replay
+
+**CHG-0969 pilot.** Published seven daily partitions for Nagpur, Pune and Cuttack
+in a new local bundle. The input inventory contains IMD daily rainfall for
+1980–1985 and 1990–2010, IMD Tmax and Tmin for 1990–2010, and three NEX models
+under SSP2-4.5 for 2015–2060. The NEX partitions provide daily Tmax, Tmin, mean
+temperature and precipitation. The pilot is about 5.9 MB on disk. Ask IRT and
+the CLI use the bundle via `IRT_ASSISTANT_DAILY_DIR`.
+[Manifest](../../scratch/daily_climate_pilot/chg0969/manifest.json) ·
+[Build and activation](../../tools/README.md#daily-climate-pilot-chg-0969)
+
+The pilot resolves supported daily question forms into typed requests and
+calculates the values in code. It covers custom threshold counts, spells,
+seasonal totals and means, per-model trends, and variability comparisons.
+Daily values use polygon overlap weights, and every selected date requires
+at least 95% valid polygon area for an eligible year. Model calendars and
+missing observed years are preserved. The project uses the overlap-weighted
+district average as the daily input to each threshold comparison.
+
+| First-turn measure | CHG-0975 | CHG-0969 pilot |
+|---|---:|---:|
+| Fulfilment / 3 | 1.4 | 1.7 |
+| Honest limits / 3 | 3.0 | 3.0 |
+| Planner usefulness / 3 | 1.9 | 2.0 |
+| Computed tables | 3/10 | 5/10 |
+
+The ten-question replay used GPT-OSS 20B at medium thinking. R06 and R07
+ran through the daily operations in 0.49 and 0.11 seconds respectively.
+R06 improved from 1 to 2 on fulfilment. Each of the three sampled Nagpur
+models meets the strict annual threshold in the first complete decade,
+2015–2024, so the sample leaves the actual onset open. R07 improved from 1
+to 3. The Pune observations show higher average annual totals and higher
+year-to-year spread in 2001–2010 than in 1990–1999. Excluding 2005 for a
+sensitivity check reduces the later standard deviation from 1,119.1 to
+569.5 mm, compared with 169.0 mm in the earlier window. The annual chart
+preserves the 1986–1989 gap.
+[Ten-question scores and transcripts](cravis/runs/irt-chg0969-medium-20261123-182905Z-2ff6e45/review.md) ·
+[Pune rainfall chart](../../scratch/daily_climate_pilot/checks/pune-rainfall-annual.png)
+
+**Validation.** Independent calculations reproduced 138 model-year threshold
+counts and 27 observed annual totals. Two daily points were checked against
+the original weighted IMD and NEX grids. Five fresh questions covered Cuttack
+hot nights, a Nagpur dry spell, Pune monsoon trends, Cuttack rainfall for a
+single month, and Nagpur mean temperature. All five ran in under 0.2 seconds
+once the assistant was initialized. The suite passed 136 targeted tests,
+including an Ask IRT chart check. The three-model projection sample supports
+pilot calculations and coverage checks. Model representativeness and wider
+geographic coverage are separate evaluation questions.
+[Independent checks](../../scratch/daily_climate_pilot/checks/validation.json)

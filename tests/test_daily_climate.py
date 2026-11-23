@@ -1,0 +1,93 @@
+"""Daily-series coverage, calendars and calculations on small fixtures."""
+
+from __future__ import annotations
+
+import json
+from dataclasses import asdict
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from india_resilience_tool.assistant.daily_climate import DailyRequestError, execute_daily_query, resolve_daily_query
+from india_resilience_tool.assistant.data import Place
+from india_resilience_tool.compute.daily_climate import DailyCondition, annual_statistics, area_weighted_daily
+from india_resilience_tool.data.daily_climate import DAILY_COLUMNS, DailyClimateReader, DailyProduct
+
+
+def test_area_average_reports_valid_fraction_of_full_polygon() -> None:
+    mean, fraction = area_weighted_daily(np.array([[20., 40.], [np.nan, 40.], [np.inf, np.nan]]),
+                                        np.array([1., 3.]), 5.)
+    np.testing.assert_allclose(mean, [35., 40., np.nan], equal_nan=True)
+    np.testing.assert_allclose(fraction, [.8, .6, 0.])
+
+
+def _frame() -> pd.DataFrame:
+    rows = []
+    for model, value in (("A", 40.0), ("B", 41.0)):
+        for year in range(2040, 2051):
+            for month in (1, 3):
+                for day in range(1, 31):
+                    coverage = 0.5 if (model, year, month, day) == ("B", 2045, 1, 1) else 1.0
+                    rows.append(("alpha|nagpur", "Alpha", "Nagpur", "", model, "360_day",
+                                 year, month, day, value, coverage))
+    return pd.DataFrame(rows, columns=DAILY_COLUMNS)
+
+
+def test_counts_use_native_calendar_and_apply_threshold_before_model_summary() -> None:
+    out = annual_statistics(_frame(), models=["A", "B"], start_year=2040, end_year=2040, months=(1,),
+                            statistic="count", condition=DailyCondition(">", 40))
+    assert out.value.tolist() == [0, 30]
+    assert out.expected_days.tolist() == [30, 30]
+    out = annual_statistics(_frame(), models=["A", "B"], start_year=2045, end_year=2045, months=(1,),
+                            statistic="count", condition=DailyCondition(">=", 40))
+    assert out.value.iloc[0] == 30 and np.isnan(out.value.iloc[1])
+    assert out.valid_days.tolist() == [30, 29]
+
+
+def test_spells_are_broken_by_unselected_months() -> None:
+    out = annual_statistics(_frame(), models=["A"], start_year=2040, end_year=2041, months=(1, 3),
+                            statistic="spell", condition=DailyCondition(">=", 40))
+    assert out.value.tolist() == [30, 30]
+
+
+@pytest.fixture()
+def daily_bundle(tmp_path: Path) -> DailyClimateReader:
+    path = tmp_path / "projection-ssp245-tasmax.parquet"
+    _frame().to_parquet(path, index=False)
+    entry = DailyProduct("projection", "Fixture", "ssp245", "tasmax", "district", path.name, ["A", "B"],
+                         list(range(2040, 2051)), ["alpha|nagpur"])
+    (tmp_path / "manifest.json").write_text(json.dumps({"schema_version": 1, "products": [asdict(entry)]}))
+    return DailyClimateReader(tmp_path)
+
+
+def test_daily_request_retains_comparators_and_crossing_windows(daily_bundle: DailyClimateReader) -> None:
+    places = [Place("Alpha", "Nagpur", "alpha|nagpur")]
+    query, product, place = resolve_daily_query(
+        "When will Nagpur see at least 30 days above 40°C in January under SSP2-4.5, 2040–2050?",
+        daily_bundle, places,
+    )
+    result = execute_daily_query(daily_bundle, product, place, query)
+    assert query.daily_condition == DailyCondition(">", 40)
+    assert query.crossing_condition == DailyCondition(">=", 30)
+    assert result.rows == [{"model": "A", "first year": None, "first 10-year crossing": None},
+                           {"model": "B", "first year": 2040, "first 10-year crossing": None}]
+    assert len(result.facts["annual_rows"]) == 22 and result.coverage["series_years_complete"] == 21
+
+
+def test_a_missing_product_does_not_intercept_existing_routes(tmp_path: Path) -> None:
+    assert resolve_daily_query("How many days above 40°C?", DailyClimateReader(tmp_path), []) is None
+
+
+def test_daily_request_rejects_a_different_scenario_and_defers_rankings(daily_bundle: DailyClimateReader) -> None:
+    places = [Place("Alpha", "Nagpur", "alpha|nagpur")]
+    with pytest.raises(DailyRequestError, match="scenario"):
+        resolve_daily_query("How many days above 40°C will Nagpur see under SSP3‑7.0?", daily_bundle, places)
+    assert resolve_daily_query("Rank districts by days above 40°C", daily_bundle, places) is None
+
+
+def test_daily_request_resolves_possessive_place_names(daily_bundle: DailyClimateReader) -> None:
+    places = [Place("Alpha", "Nagpur", "alpha|nagpur")]
+    query, _, place = resolve_daily_query("What is Nagpur's Tmax trend in January, 2040–2050?", daily_bundle, places)
+    assert query.operation == "trend" and query.months == (1,) and place == places[0]

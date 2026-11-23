@@ -109,6 +109,8 @@ and `crop_raster` takes an optional bounds validator.
 CHG-0956: `national_run` spec key `flood_mode` (`max_surface` default | `local_level`);
 `bathtub.local_level_flood` floods each cell against its own nearest COAST-RP level with
 connected-components connectivity (Kulp & Strauss 2019); `national_india.yml` uses it.
+CHG-0957: `local_level_interp` (`nearest` | `shepard`); `national_run.shepard_weights`,
+`coarse_level_weights`, `smooth_local_level` blend point levels smoothly (1 deg + weak 2 deg).
 CHG-0815: `tools/coastal/reference_check.py` compares national-run district areas
 with WRI Aqueduct coastal maps; the Odisha reference comparison (Aqueduct, tide-gauge
 return levels, Paradip datum) is in `docs/coastal/national-odisha-pilot.md` and
@@ -602,6 +604,12 @@ findings and report paired coverage from the computed table. The Ollama
 adapter records model loading, prompt evaluation and generation timings and
 token counts when available. Planning and explanation traces expose those
 measurements.
+The CHG-0969 district pilot uses the approved daily operations in
+`assistant/daily_climate.py`. The manifest and Parquet contract live in
+`data/daily_climate.py`. The daily area-weighted reduction and native-calendar
+aggregation live in `compute/daily_climate.py`. Build an isolated pilot with
+`python -m tools.optimized.build_daily_climate`. Ask IRT and the CLI accept the
+result via `IRT_ASSISTANT_DAILY_DIR`.
 
 ### `india_resilience_tool/compute/`
 

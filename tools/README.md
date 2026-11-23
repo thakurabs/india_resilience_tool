@@ -91,7 +91,9 @@ The all-India run uses `examples/coastal/national_india.yml` (CHG-0813); its
 Spec key `flood_mode` (CHG-0956): `max_surface` (default; highest reachable surface,
 `bathtub.attenuated_flood`) or `local_level` (Climate Central's method; each cell judged
 against its own nearest COAST-RP level, `bathtub.local_level_flood`; needs every
-`rate_m_per_km` = 0). The all-India spec uses `local_level`.
+`rate_m_per_km` = 0). The all-India spec uses `local_level`. With it, `local_level_interp`
+(CHG-0957) is `nearest` (default) or `shepard` (smooth blend of points within
+`local_level_radii_deg`, default [1, 2]; the all-India spec uses `shepard`).
 Optional blocks (CHG-0813c): `mdt_outlier`, `separate_areas`, `population`, `comparison_runs`
 (see the module docstring); the all-India spec uses all four.
 Since CHG-0813d the run passes water between tiles until nothing changes (extra passes are
@@ -479,6 +481,39 @@ For the full command catalog, see [`../docs/command_catalog.md`](../docs/command
 | `tools/docs/build_validation_presentations.py` | Rebuild archived exploratory Telangana Taylor panels and the Adilabad chart from hash-pinned committed PNGs; these are no longer embedded in the guidance note. Writes four self-contained SVGs under `docs/figures/technical_guidance_note/`; preserves plotted values and reads no climate inputs. `--dry-run` validates source identity without writing. | `python -m tools.docs.build_validation_presentations --dry-run` |
 
 ## Pipeline
+
+### Daily climate pilot (CHG-0969)
+
+Run these commands from the repository root in the existing IRT environment.
+The preflight lists the local partitions and source file counts. The build
+uses the same arguments and writes a new, immutable pilot directory.
+
+```powershell
+$irtPilotInputs = (Resolve-Path ../irt_data).Path
+python -m tools.optimized.build_daily_climate --district Maharashtra:Nagpur --district Maharashtra:Pune --district Odisha:Cuttack --imd-root "$irtPilotInputs/imd" --nex-root "$irtPilotInputs/r1i1p1f1" --nex-years 2015 2060 --scenario ssp245 --model ACCESS-CM2 --model MIROC6 --model MPI-ESM1-2-LR --output scratch/daily_climate_pilot/chg0969 --dry-run
+python -m tools.optimized.build_daily_climate --district Maharashtra:Nagpur --district Maharashtra:Pune --district Odisha:Cuttack --imd-root "$irtPilotInputs/imd" --nex-root "$irtPilotInputs/r1i1p1f1" --nex-years 2015 2060 --scenario ssp245 --model ACCESS-CM2 --model MIROC6 --model MPI-ESM1-2-LR --output scratch/daily_climate_pilot/chg0969
+Test-Path scratch/daily_climate_pilot/chg0969/manifest.json
+$env:IRT_ASSISTANT_DAILY_DIR = (Resolve-Path scratch/daily_climate_pilot/chg0969).Path
+python -m india_resilience_tool.assistant.cli --json "What is the trend in Pune's observed monsoon rainfall from 1990 through 2010?"
+```
+
+The IMD input uses local yearwise `.grd` files read by `imdlib`. The NEX
+input uses `<root>/<scenario>/<variable>/<model>/<year>.nc`. Outputs record
+the boundary content hash, the source inventory with file sizes and
+modification times, and a manifest of the available variable, origin,
+scenario, models, years and district keys. The daily table retains model
+calendar dates and valid area as a fraction of the entire polygon. Units
+are °C and mm/day. Each calculated annual statistic requires all selected
+dates to have finite values over at least 95% of the polygon. A gap remains
+visible in the annual evidence and chart. The pilot uses raw local NEX
+inputs with a separate source label from the dashboard's published indicators.
+
+In Ask IRT, ask about a named pilot district, a variable and a calculation.
+Use an explicit threshold for temperature or rainfall counts. For a dry
+spell without a threshold the pilot uses daily area-average precipitation
+below 1 mm/day. Check the resulting chart and method. Include the state
+for ambiguous district names and specify calendar months for seasons
+outside the monsoon, pre-monsoon and post-monsoon aliases.
 
 | Script | Purpose | Run |
 |---|---|---|

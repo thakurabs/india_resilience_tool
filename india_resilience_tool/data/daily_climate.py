@@ -1,0 +1,64 @@
+"""Read-only contract for published daily area-average climate series."""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import pandas as pd
+import pyarrow.parquet as pq
+
+DAILY_UNITS = {"tasmax": "°C", "tasmin": "°C", "tas": "°C", "pr": "mm/day"}
+DAILY_LABELS = {"tasmax": "daily maximum temperature", "tasmin": "daily minimum temperature",
+                "tas": "daily mean temperature", "pr": "daily precipitation"}
+DAILY_COLUMNS = (
+    "unit_key", "state", "district", "block", "model", "calendar", "year", "month", "day",
+    "value", "valid_area_fraction",
+)
+
+
+@dataclass(frozen=True)
+class DailyProduct:
+    """One model-scenario or observed variable in the daily inventory."""
+
+    source_kind: str
+    source: str
+    scenario: str | None
+    variable: str
+    level: str
+    path: str
+    models: list[str]
+    years: list[int]
+    unit_keys: list[str]
+
+
+class DailyClimateReader:
+    """Query a versioned daily bundle by inventory fields and canonical geography."""
+
+    def __init__(self, root: Path) -> None:
+        self.root = Path(root).resolve()
+        manifest = self.root / "manifest.json"
+        self.metadata: dict[str, Any] = json.loads(manifest.read_text(encoding="utf-8")) if manifest.is_file() else {}
+        if self.metadata and self.metadata.get("schema_version") != 1:
+            raise ValueError("Unsupported daily climate bundle schema")
+        self.products = tuple(DailyProduct(**entry) for entry in self.metadata.get("products", []))
+        for product in self.products:
+            path = Path(product.path)
+            if (path.name != product.path or path.suffix != ".parquet" or product.variable not in DAILY_UNITS
+                    or not product.years or not product.models or not product.unit_keys):
+                raise ValueError("Invalid daily climate inventory entry")
+
+    def read(self, product: DailyProduct, unit_key: str, start_year: int, end_year: int) -> pd.DataFrame:
+        """Return a bounded slice, with missing years left for the time aggregator to account for."""
+        if product not in self.products or unit_key not in product.unit_keys:
+            raise ValueError("The requested series is outside the published daily climate inventory")
+        if not 0 <= end_year - start_year <= 150:
+            raise ValueError("Select an ordered period spanning at most 151 years")
+        path = (self.root / product.path).resolve()
+        if path.parent != self.root:
+            raise ValueError("Daily climate partition must be within the bundle")
+        return pq.read_table(path, columns=list(DAILY_COLUMNS), filters=[
+            ("unit_key", "=", unit_key), ("year", ">=", start_year), ("year", "<=", end_year),
+        ]).to_pandas()

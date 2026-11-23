@@ -442,6 +442,16 @@ All seven items have been discussed: 15.2-15.5 record item 1, 15.6 item 2, 15.7 
 
 ### 15.2 Breadth: compute on existing yearly series, not on raw daily data
 
+**CHG-0969 pilot update.** Reviewed district area-average daily series are now
+available through a separate optional inventory. The offline builder reads
+local observations and projections into Parquet. The assistant runs a bounded
+set of daily-derived operations and returns annual evidence and coverage.
+Area-average threshold counts have their own spatial definition. The
+observed and modelled sources remain separately identified.
+[Revised scope and scientific contract](evaluations/irt_vs_cravis_assessment.md#121-chg-0969-revised-scope--daily-district-and-block-climate-series)
+
+The design review below records the earlier yearly-series-only proposal.
+
 What is already published (checked 2026-11-13 in `processed_optimised/`): 76 metrics,
 7.6 GB. For 56 of them, `yearly_models/` holds a value per year 1951-2100 for every
 district and block and for every individual climate model, and `yearly_ensemble/` holds

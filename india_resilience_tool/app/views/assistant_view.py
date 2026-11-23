@@ -6,6 +6,7 @@ import logging
 from contextlib import nullcontext
 from dataclasses import dataclass, field
 
+import altair as alt
 import pandas as pd
 import streamlit as st
 
@@ -77,6 +78,18 @@ def _render_answer(answer: Answer, pending: Pending | None, index: int) -> None:
                       on_click=_queue_question, args=(str(number), option, index))
     else:
         st.markdown(answer.text)
+
+    if answer.chart:
+        chart = pd.DataFrame(answer.chart["rows"])
+        chart["segment"] = chart["value"].isna().groupby(chart["model"]).cumsum()
+        chart = chart.dropna(subset=["value"])
+        if not chart.empty:
+            figure = alt.Chart(chart).mark_line(point=True).encode(
+                x=alt.X("year:Q", axis=alt.Axis(format="d"), scale=alt.Scale(zero=False)),
+                y=alt.Y("value:Q", title=answer.chart["title"], scale=alt.Scale(zero=False)),
+                color="model:N", detail="segment:N", tooltip=["year:Q", "model:N", "value:Q"],
+            )
+            st.altair_chart(figure, key=f"irt_assistant_chart_{index}")
 
     column_config = {}
     screening = bool(answer.kind == "analysis" and plan and plan.operation == "screen_places")

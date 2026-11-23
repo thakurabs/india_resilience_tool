@@ -21,6 +21,7 @@ Code owns everything the user relies on:
 from __future__ import annotations
 
 import json
+import os
 import re
 import time
 from dataclasses import dataclass, field
@@ -36,6 +37,7 @@ from india_resilience_tool.assistant.catalogue import (DEFAULTS, HEAT_METRICS, I
 from india_resilience_tool.assistant.checks import analysis_claim_errors, unsupported_claims
 from india_resilience_tool.assistant.context import MODEL, USER, fresh_question
 from india_resilience_tool.assistant.data import BundleReader
+from india_resilience_tool.assistant.daily_climate import DailyRequestError, execute_daily_query, resolve_daily_query
 from india_resilience_tool.assistant.llm import ChatModel, ModelError, parse_json
 from india_resilience_tool.assistant.plan import (HISTORICAL_OPERATIONS, OUTDOOR_WORK_METRIC, OUTDOOR_WORK_RE,
                                                   PLAN_SCHEMA, PROPOSED_DROUGHT_MINIMUM, PROPOSED_HEAT_MINIMUM,
@@ -43,6 +45,7 @@ from india_resilience_tool.assistant.plan import (HISTORICAL_OPERATIONS, OUTDOOR
                                                   ResolvedPlan, is_rank_followup, metric_choice_errors, resolve_heat_drought,
                                                   resolve_outdoor_rank, resolve_rank_filter, scope_errors, validate_plan)
 from india_resilience_tool.assistant.rules import rules_for
+from india_resilience_tool.data.daily_climate import DailyClimateReader
 
 MAX_PLAN_TRIES = 3
 NUMBER_RE = re.compile(r"(?<![A-Za-z0-9_])-?\d+(?:,\d{3})*(?:\.\d+)?")
@@ -141,6 +144,7 @@ class Answer:
     unverified_numbers: list[str] = field(default_factory=list)
     pending: Optional[Pending] = None
     coverage: dict[str, Any] = field(default_factory=dict)
+    chart: Optional[dict[str, Any]] = None
 
     def remember_plan(self, previous: Optional[ResolvedPlan]) -> Optional[ResolvedPlan]:
         """Keep the latest analysis or resumable declined ranking in a chat session."""
@@ -155,7 +159,7 @@ class Assistant:
     """Prototype district assistant for heat and a joint heat-and-drought screen."""
 
     def __init__(self, model: ChatModel, bundle_root: Optional[Path] = None,
-                 slugs: tuple[str, ...] = HEAT_METRICS) -> None:
+                 slugs: tuple[str, ...] = HEAT_METRICS, *, daily_root: Optional[Path] = None) -> None:
         if bundle_root is None:
             from india_resilience_tool.data.optimized_bundle import resolve_optimized_bundle_root
             bundle_root = resolve_optimized_bundle_root()
@@ -163,6 +167,8 @@ class Assistant:
         self.reader = BundleReader(Path(bundle_root))
         self.catalogue = build_catalogue(Path(bundle_root), slugs)
         self.places = self.reader.places(next(iter(self.catalogue)))
+        self.daily = DailyClimateReader(daily_root or Path(os.getenv("IRT_ASSISTANT_DAILY_DIR") or
+                                                           (Path(bundle_root) / "daily_series")))
         self.drought_metric = (build_catalogue(Path(bundle_root), (SCREEN_DROUGHT_METRIC,))[SCREEN_DROUGHT_METRIC]
                                if self.reader.states(SCREEN_DROUGHT_METRIC) else None)
 
@@ -814,6 +820,40 @@ class Assistant:
             return result.facts.get("key_finding", "There are too few published values to compare the requested districts.")
         return ""
 
+    def _daily_answer(self, question: str, started: float) -> Optional[Answer]:
+        if not self.daily.products:
+            return None
+        published_count = temperature_count_capability(question, self.catalogue)
+        if published_count and published_count[3] and not re.search(
+            r"\b(?:observ\w*|historical record|district[- ](?:area )?(?:mean|average)|area[- ](?:weighted|average)|"
+            r"daily series|spells?|consecutive|monsoon)\b", question, re.IGNORECASE,
+        ):
+            return None
+        try:
+            resolved = resolve_daily_query(question, self.daily, self.places)
+            if resolved is None:
+                return None
+            query, product, place = resolved
+            trace = [{"step": "resolve_daily_climate", "seconds": round(time.perf_counter() - started, 2)}]
+            t0 = time.perf_counter()
+            result = execute_daily_query(self.daily, product, place, query)
+        except DailyRequestError as exc:
+            return Answer("unsupported", f"{exc}.", seconds=time.perf_counter() - started)
+        except (OSError, ValueError) as exc:
+            return Answer("error", f"The published daily climate series could not be analysed: {exc}",
+                          seconds=time.perf_counter() - started)
+        trace.append({"step": "execute", "operation": "daily_climate", "seconds": round(time.perf_counter() - t0, 2),
+                      "rows": len(result.rows)})
+        plan = ResolvedPlan("analysis", operation="daily_climate", places=[place], daily_query=query,
+                            scenario=query.scenario or "observed", period=f"{query.first_year}-{query.last_year}")
+        text = "\n\n".join(part for part in (result.facts["scope"], result.facts["key_finding"],
+                                              result.facts["conditions"], result.facts["coverage_text"]) if part)
+        table = {"title": result.title, "columns": result.columns, "rows": result.rows}
+        chart = {"title": f"Annual {query.statistic} ({result.facts['units']})", "rows": result.facts["annual_rows"]}
+        return self._audit(Answer("analysis", text, table=table, chart=chart, plan=plan, trace=trace,
+                                  coverage=result.coverage, notes=[*result.notes, f"Method: {result.method}"],
+                                  seconds=time.perf_counter() - started))
+
     # ----- public --------------------------------------------------------------------------
     def ask(self, question: str, previous: Optional[ResolvedPlan] = None,
             pending: Optional[Pending] = None) -> Answer:
@@ -835,6 +875,11 @@ class Assistant:
         original = pending.question if pending else question
         context = f"{pending.question}\n{question}" if pending else question
         base = pending.plan if pending else previous
+        daily = self._daily_answer(question, started)
+        if daily is not None:
+            return daily
+        if base and base.daily_query is not None:
+            base = None
         if base and base.kind == "unsupported" and not is_rank_followup(question, base):
             base = None
         try:

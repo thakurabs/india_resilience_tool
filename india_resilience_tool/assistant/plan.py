@@ -14,7 +14,7 @@ rejects anything the catalogue or the operations cannot support. Validation neve
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field, replace
+from dataclasses import asdict, dataclass, field, replace
 from math import isfinite
 from typing import Any, Optional
 
@@ -24,6 +24,7 @@ from india_resilience_tool.assistant.context import (ACCEPT_RE, DEFAULT, USER, C
                                                      places_named_in, stated_comparison_periods, stated_crossing_count,
                                                      stated_period, stated_scenario, stated_statistic)
 from india_resilience_tool.assistant.data import Place, PlaceMatch, resolve_place
+from india_resilience_tool.assistant.daily_climate import DailyQuery
 from india_resilience_tool.assistant.operations import ScreenMinimum
 from india_resilience_tool.utils.naming import alias
 
@@ -196,6 +197,7 @@ class ResolvedPlan:
     clarify_options: list[str] = field(default_factory=list)
     unsupported_category: Optional[str] = None
     unsupported_reason: Optional[str] = None
+    daily_query: Optional[DailyQuery] = None
 
     def summary(self) -> dict[str, Any]:
         """Compact, JSON-safe view for the trace and the explanation prompt."""
@@ -209,6 +211,8 @@ class ResolvedPlan:
             "assumptions": self.assumptions, "clarify_reason": self.clarify_reason, "missing": self.missing,
             "unsupported_category": self.unsupported_category,
         }
+        if self.daily_query is not None:
+            fields["daily_query"] = asdict(self.daily_query)
         if self.rank_filter:
             fields["rank_filter"] = {"metric": self.rank_filter.metric.slug,
                                      "comparator": self.rank_filter.comparator,

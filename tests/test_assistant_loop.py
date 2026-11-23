@@ -1233,3 +1233,32 @@ def test_streamlit_joint_screen_confirmation_and_evidence(joint_bundle: Path, mo
     assert latest.kind == "analysis", (typed, latest.text, chat.previous.summary())
     assert len(app.dataframe) == 2, list(app.exception)
     assert "Shortlist change" in app.dataframe[1].value.columns
+
+
+def test_daily_rainfall_variability_is_available_through_ask_irt(bundle: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from dataclasses import asdict
+    from india_resilience_tool.data.daily_climate import DAILY_COLUMNS, DailyProduct
+
+    root = bundle / "daily_series"
+    root.mkdir()
+    dates = pd.date_range("1990-01-01", "1998-12-31")
+    dates = dates[dates.year != 1994]
+    path = root / "observed-imd-pr.parquet"
+    rows = [("alpha|nagpur", "Alpha", "Nagpur", "", "IMD", "gregorian", date.year, date.month, date.day,
+             float(date.year % 7), 1.0) for date in dates]
+    pd.DataFrame(rows, columns=DAILY_COLUMNS).to_parquet(path, index=False)
+    product = DailyProduct("observed", "Test gridded observations", None, "pr", "district", path.name, ["IMD"],
+                           sorted(set(dates.year.tolist())), ["alpha|nagpur"])
+    (root / "manifest.json").write_text(json.dumps({"schema_version": 1, "products": [asdict(product)]}))
+    model = ScriptedModel([])
+    assistant = Assistant(model, bundle, slugs=(SLUG,))
+    question = "Compare observed rainfall variability in Nagpur from 1990–1993 and 1995–1998."
+    answer = assistant.ask(question)
+    assert answer.kind == "analysis" and "standard deviation" in answer.text
+    assert answer.table["rows"][0]["earlier years"] == answer.table["rows"][0]["later years"] == 4
+    assert [r["value"] for r in answer.chart["rows"] if r["year"] == 1994] == [None]
+    assert answer.coverage["series_years_complete"] == 8 and not model.calls
+    app = _streamlit_assistant(monkeypatch, assistant)
+    app.chat_input(key="irt_assistant_input").set_value(question).run()
+    assert not app.exception and len(app.dataframe) == 1
+    assert app.get("arrow_vega_lite_chart")
