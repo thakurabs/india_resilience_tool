@@ -42,6 +42,34 @@ def test_rank_display_values_are_not_float32_artifacts() -> None:
     assert result.rows[0]["value"] == 158.1
 
 
+def test_heat_drought_screen_joins_by_key_and_uses_unrounded_values() -> None:
+    heat = _districts([200, 99.999, 366, 1])
+    heat["district_key"] = ["a", "b", "c", "d"]
+    drought = _districts([2.0, 1.999, 12, np.inf]).iloc[[2, 0, 1, 3]].copy()
+    drought["district_key"] = ["b", "a", "e", "d"]
+    result = ops.screen_heat_drought(
+        heat, "col", drought, "col", heat_minimum=ops.ScreenMinimum(100), drought_minimum=ops.ScreenMinimum(2),
+        previous_minima=(ops.ScreenMinimum(100), ops.ScreenMinimum(1.75)),
+    )
+    assert result.coverage["units_total"] == 5 and result.coverage["units_with_both"] == 2
+    assert result.coverage["units_missing"] == 3 and result.coverage["units_qualifying"] == 1
+    assert result.rows[0]["district"] == "D0" and result.rows[0]["Screen result"] == "Both"
+    row = next(row for row in result.rows if row["Screen result"] == "Drought only")
+    assert row["Tmax ≥35°C (days/year)"] == 99.999
+
+
+@pytest.mark.parametrize("values", [[], [np.nan], [np.inf]])
+def test_heat_drought_screen_handles_an_empty_or_unevaluable_pool(values: list[float]) -> None:
+    frame = _districts(values)
+    frame["district_key"] = [str(i) for i in range(len(values))]
+    result = ops.screen_heat_drought(
+        frame, "col", frame, "col", heat_minimum=ops.ScreenMinimum(100), drought_minimum=ops.ScreenMinimum(2),
+    )
+    assert result.coverage["units_with_both"] == result.coverage["units_qualifying"] == 0
+    assert result.coverage["units_missing"] == len(values)
+    assert not result.facts["near_cutoff"]
+
+
 def test_decision_screen_keeps_a_cutoff_tie_and_an_unevaluable_candidate_visible() -> None:
     candidates = [Place("S", name, name) for name in ("A", "B", "C", "D")]
     frame = pd.DataFrame({"district_key": ["C", "A", "Z", "B"], "days": [90.04, 100, 360, 90.0]})

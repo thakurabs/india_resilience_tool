@@ -13,6 +13,12 @@ round-1 assessment and heat-risk proposal below are retained as historical recor
 discussion and recommended first implementation. Sections 4–8 record the earlier
 composite research proposal.
 
+[Section 12](#12-daily-climate-series-and-assistant-priorities) records the
+revised CHG-0969 daily climate series proposal and five immediate improvements
+to intent, validation, and responses.
+[Section 13](#13-sequential-assistant-changes-and-regression-replays) records
+the incremental implementations and their replay scores.
+
 Working snapshot when this document was prepared: `GIT:add_flood_depth@0f6c32d`.
 The working tree already contained unrelated changes under `docs/`, `notebooks/`
 and `tools/`. The evaluated IRT prototype is the earlier commit `d6b912c`, not
@@ -1212,3 +1218,152 @@ Manually review the example exchange, a version with missing data and a version
 with a tie at fifth place. Compare the output rows and coverage with the source
 tables, then replay R03 and R04 to check the switch from a broad heat question to
 outdoor heat. These are proposed implementation checks.
+
+## 12. Daily climate series and assistant priorities
+
+Use the ten CRAVIS prompts as regression checks. Measure general improvement
+on new requests with unfamiliar locations, wording, variables, time windows,
+and thresholds. The latest replay improved first-turn fulfilment from 1.5 to
+1.6 out of 3, versus 2.3 for the saved CRAVIS replies. The gain came from the
+joint heat-and-drought screen. The five immediate changes below apply across
+existing analyses. [Latest replay and scores](cravis/runs/irt-chg0968-medium-20261123-153937Z-8d8e573/review.md)
+
+### 12.1 CHG-0969 revised scope — Daily district and block climate series
+
+Publish reusable, area-weighted daily series for maximum, minimum and mean
+temperature where available, and precipitation. Each variable can support many
+questions with user-selected thresholds, seasons, time windows, and places. The
+same operations could count warm nights above a chosen temperature, calculate
+monsoon totals and dry-spell lengths, or compare year-to-year rainfall variability
+across two periods. Humidity is a later addition when suitable coverage and
+time alignment are established.
+
+**Staged delivery.** Start with a bounded district pilot, using district and
+block identifiers from the existing geography contracts. Reuse polygon
+overlap weights and the area-weighted daily aggregation as the starting point.
+Publish an inventory of sources and coverage so the assistant can check
+availability before reading the series. Include units, daily statistic, model
+and scenario where applicable, calendar, date range, boundary version, source
+release, and valid area per day.
+Use partitioned Parquet, then measure build time, storage, read volume, and
+latency on representative district queries before extending geography or model
+coverage. Test a small block sample as part of that extension to assess grid
+resolution and partial coverage. Record versioned inputs and aggregation so
+the same request can be reproduced. [Area-weighted daily aggregation](../../india_resilience_tool/compute/gridfirst_spatial.py#L1118) ·
+[Existing architecture and scale considerations](../ARCHITECTURE.md#152-breadth-compute-on-existing-yearly-series-not-on-raw-daily-data)
+
+**Spatial meaning.** The area-weighted average of grid-cell daily maxima,
+the share of district area above a threshold, and the highest grid-cell value
+within a district answer different questions. If two equal-area parts have
+daily Tmax values of 42°C and 38°C, the area-average of local maxima is 40°C,
+50% of the area is strictly above 40°C, and the maximum grid-cell value is
+42°C. A day count from the area-mean series tests the first quantity. An
+area-weighted average of exceedance counts begins by testing each daily grid
+cell before spatial aggregation. For a daily area-share time series, apply
+the threshold to the grid cells each day and aggregate the qualifying area.
+Report the denominator and the fraction of the district with usable values.
+The averaged daily series cannot recover those spatial details. Keep
+published grid-first indicators available for their defined uses and state
+the spatial statistic alongside each result. Daily Tmax also retains the
+meaning of local daily maxima averaged over the district. Taking the daily
+maximum of a district-average hourly series defines a different statistic.
+[Grid-first calculation and aggregation](../../docs/technical_guidance_note.md#4-grid-first-compute-and-post-processing)
+
+**Time, coverage and source.** Supply the valid-area fraction alongside the
+daily estimate and define a reviewed completeness criterion for each operation.
+Preserve missing days so a gap breaks a dry spell and missing rainfall stays
+distinct from a measured zero. Mark the coverage used for estimates over
+months, seasons or years. Keep observations and historical model runs separately
+labelled. For projections, calculate threshold counts, spells, or trends for
+each model on its own calendar and then summarize across the eligible models.
+For comparisons, disclose the common period and model support. For future
+humidity analyses, require matching time support and reviewed combinations of
+variables. A daily humidity mean paired with Tmax cannot establish humidity at
+the time of the temperature peak.
+
+**Assistant execution.** Let the model specify a typed request with geography,
+variable, source, dates or seasons, and an operation with explicit arguments.
+Use a small reviewed library for counts, spells, grouped means and totals,
+variability, comparisons and trends. Code validates units, coverage, the
+comparison operator and operation compatibility, then returns the computed
+finding, chart-ready data and method. A resource limit on the requested date
+span, places and models keeps interactive work bounded. Use measured demand
+and performance to decide which queries need cached summaries.
+
+### 12.2 Five immediate changes to improve fulfilment
+
+These changes use the existing planner, catalogue, operations and answer
+renderer. The first increment of each can be tested on the current bundle
+and with scripted model replies.
+
+| Priority | Proposed change | Small implementation and acceptance check |
+|---|---|---|
+| **1 · CHG-0970 — Preserve the requested task and explicit constraints** | Carry what the user wants done, such as rank, compare, explain a method, or revise the previous result, together with the explicitly stated places, period, comparator, and requested output. | Reuse the extraction and selection-origin helpers in `context.py`. Add a small consistency check around plan validation for explicitly stated fields. Begin with geography, comparison periods and strict versus inclusive cutoffs. An equivalent rewording should resolve to the same operation. Changing one explicit condition should change that field alone. A plan that drops a named place, period or comparator gets one targeted repair. [Context helpers](../../india_resilience_tool/assistant/context.py) · [Plan validation](../../india_resilience_tool/assistant/plan.py) |
+| **2 · CHG-0971 — Check capability before offering a calculation** | Determine whether the requested measurement, source and selection are available. State the concrete gap early and offer a relevant supported analysis where it helps the user. | Reuse the catalogue's exact selection checks. Run the compatibility check on proposed clarifications as well as executable plans. Start with explicit thresholds, observed versus modelled data, and missing geography or period coverage. An unavailable measurement should produce a reason tied to the question. A suggested substitute should identify the distinct question it can answer. [Catalogue](../../india_resilience_tool/assistant/catalogue.py) · [Clarification and decline paths](../../india_resilience_tool/assistant/loop.py) |
+| **3 · CHG-0972 — Ask one focused clarification and resume the request** | Ask about the unresolved choice that materially changes the result. Preserve the choices already supplied and recognize when the user starts a fresh task. | Extend existing `Pending` and selection origins. Generate the question from the first consequential missing field and offer a small set of relevant choices when available. Test a short reply that changes one setting, a correction of the assistant's interpretation, and an unrelated question after a clarification. [Conversation and clarification flow](../../india_resilience_tool/assistant/loop.py) |
+| **4 · CHG-0973 — Lead with the computed finding** | Put the answer to the question in the first sentence or two. Follow with the values that support it, then the selection and coverage that matter to interpretation. | Extend the existing code-written findings for a single comparison, ranking and threshold result first. For each, show the decisive metric, unit and time window in the finding or its immediate context. Keep full tables and methods available in the evidence view. Test that a blank explanation still leaves a clear answer and that the prose gives a takeaway beyond repeating rows. [Operation results](../../india_resilience_tool/assistant/operations.py) · [Finding and explanation code](../../india_resilience_tool/assistant/loop.py) |
+| **5 · CHG-0974 — Check that the final answer fulfils the plan** | Verify that the answer covers the requested conclusion and that important claims link to the right place, metric, period and direction. State which part remains open when only a partial answer is possible. | Extend the final check beyond whether a number appears somewhere in the result. Start with checks for empty prose, missing requested comparisons, and reversed comparison direction. Fall back to the computed finding if the check fails. Test a correct number attributed to the wrong place, agreement on direction described as agreement on size, and a two-part request with one supported part. [Existing answer checks](../../india_resilience_tool/assistant/checks.py) · [Explanation validation](../../india_resilience_tool/assistant/loop.py) |
+
+### 12.3 Validation beyond the reference questions
+
+Keep a separate evaluation set with unseen question families and variations.
+Include equivalent paraphrases, pairs that differ by one consequential choice,
+follow-up revisions, ambiguous questions, and requests for unavailable inputs.
+Score exact task fulfilment, constraint retention, the usefulness of
+clarifications or partial answers, and the clarity and accuracy of the finding.
+Record first-turn and completed-conversation fulfilment separately. Use known
+reference calculations to check numerical answers, including missing-data,
+single-place and threshold-boundary cases. Track latency and model calls by
+analysis type. Replay the ten original questions for regression coverage.
+
+## 13. Sequential assistant changes and regression replays
+
+Each first-turn score uses the existing seven-criterion rubric and the same ten
+prompts. The local model was GPT-OSS 20B at medium thinking. The linked run
+folders record JSON responses, readable transcripts, and scores. The five
+incremental runs also record hashes of their assistant source files.
+Follow-ups for R08 and R09 are recorded separately. CHG-0968 is the baseline.
+
+| Stage | Fulfilment / 3 | Honest limits / 3 | Planner usefulness / 3 | Computed first-turn tables | Targeted tests | Evidence |
+|---|---:|---:|---:|---:|---:|---|
+| CHG-0968 baseline | 1.6 | 2.6 | 1.9 | 5/10 | 112 | [Baseline](cravis/runs/irt-chg0968-medium-20261123-153937Z-8d8e573/review.md) |
+| CHG-0970 request constraints | 1.6 | 2.6 | 1.9 | 5/10 | 116 | [Replay](cravis/runs/irt-chg0970-medium-20261123-161607Z-8d8e573/review.md) |
+| CHG-0971 data capability | 1.6 | 2.8 | 2.0 | 5/10 | 119 | [Replay](cravis/runs/irt-chg0971-medium-20261123-161952Z-8d8e573/review.md) |
+| CHG-0972 focused clarification | 1.6 | 2.8 | 2.0 | 5/10 | 121 | [Replay](cravis/runs/irt-chg0972-medium-20261123-162316Z-8d8e573/review.md) |
+| CHG-0973 computed finding | 1.6 | 2.8 | 2.0 | 5/10 | 122 | [Replay](cravis/runs/irt-chg0973-medium-20261123-162649Z-8d8e573/review.md) |
+| CHG-0974 answer validation | 1.6 | 2.9 | 2.0 | 5/10 | 125 | [Replay](cravis/runs/irt-chg0974-medium-20261123-162949Z-8d8e573/review.md) |
+
+**CHG-0970.** All ten initial answers and four follow-ups reproduced the prior
+text, tables, notes and coverage. New tests exercised explicit comparison
+windows, a named district omitted by a plan, shortlist size and strict
+thresholds.
+
+**CHG-0971.** R06 identifies the missing exact daily temperature count and
+labels the alternatives. R07 identifies the observation requirement. Both
+availability decisions now occur before a model call. Fulfilment held and both
+honesty and usefulness improved.
+
+**CHG-0972.** R09 asks for the district first and resumes to the same table.
+Tests cover replacing an explicit selection and starting a complete new task
+during clarification. Quality scores were steady. R01's time score went from
+3 to 2 because the existing model explanation call took longer. The question
+used the same profile operation and table and had no pending clarification.
+
+**CHG-0973.** R03 gives the computed leader and national coverage. R05 gives
+the computed comparison on the selected indicator. Both preserve their tables.
+The explanatory prose can still repeat the evidence. Quality scores held and
+R01's observed time score returned to 3.
+
+**CHG-0974.** R05's first explanation generalized from the chosen indicator
+to broader heat hazard. The check prompted a correction, and the final answer
+stated what the values support and what explaining the cause would require.
+The table stayed the same. Honesty improved and the other quality scores held.
+R01 again crossed the time-score boundary during a single explanation call
+that passed its checks. R08's two-to-22 district revision and R09's one-district
+agreement table both reproduced the earlier results.
+
+The five replays produced 50 first-turn answers and 20 follow-up answers.
+None of the six answer-quality grades fell for any of the ten prompts.
+The median first-turn time went from 6.39 seconds on CHG-0968 to 4.85 seconds
+on CHG-0974. Individual timings varied, including R01's time-score drops from
+3 to 2 on CHG-0972 and CHG-0974. This is one replay at each source snapshot.

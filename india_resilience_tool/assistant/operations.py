@@ -144,10 +144,7 @@ def rank_with_filter(
     filter_label: str, comparator: str, threshold: float,
 ) -> OperationResult:
     """Filter the full district pool by one annual indicator, then rank the qualifying districts."""
-    key = "district_key"
-    for master in (frame, filter_frame):
-        if key not in master or master[key].isna().any() or master[key].eq("").any() or master[key].duplicated().any():
-            raise ValueError("Each district master needs a non-empty, unique district key for every row.")
+    key = _require_district_keys(frame, filter_frame)
     filter_rows = filter_frame[[key, filter_column]].rename(columns={filter_column: "filter_value"})
     districts = frame[[key, "state", "district", column]].merge(filter_rows, on=key, how="outer",
                                                                 validate="one_to_one")
@@ -182,6 +179,114 @@ def rank_with_filter(
         f"{qualifying} met the filter ({condition})."
     )
     return result
+
+
+def _require_district_keys(*masters: pd.DataFrame) -> str:
+    key = "district_key"
+    for master in masters:
+        if key not in master or master[key].isna().any() or master[key].eq("").any() or master[key].duplicated().any():
+            raise ValueError("Each district master needs a non-empty, unique district key for every row.")
+    return key
+
+
+@dataclass(frozen=True)
+class ScreenMinimum:
+    """Lower bound for one annual indicator in the joint district screen."""
+
+    value: float
+    inclusive: bool = True
+
+    @property
+    def symbol(self) -> str:
+        """Comparison symbol as displayed in the method and evidence."""
+        return "≥" if self.inclusive else ">"
+
+    def meets(self, values: pd.Series) -> pd.Series:
+        """Compare using the stored values, with the selected boundary rule."""
+        return values.ge(self.value) if self.inclusive else values.gt(self.value)
+
+
+def screen_heat_drought(
+    heat: pd.DataFrame, heat_column: str, drought: pd.DataFrame, drought_column: str, *,
+    heat_minimum: ScreenMinimum, drought_minimum: ScreenMinimum, sort_by: Optional[str] = None,
+    previous_minima: Optional[tuple[ScreenMinimum, ScreenMinimum]] = None,
+) -> OperationResult:
+    """Apply both lower bounds to aligned district masters and retain every published district."""
+    key = _require_district_keys(heat, drought)
+    heat_heading = "Tmax ≥35°C (days/year)"
+    drought_heading = "SPI-3 below −1 (months/year)"
+    metadata = [key, "state", "district"]
+    districts = heat[[*metadata, heat_column]].rename(columns={heat_column: heat_heading}).merge(
+        drought[[*metadata, drought_column]].rename(columns={drought_column: drought_heading}),
+        on=key, how="outer", validate="one_to_one", suffixes=("", "_drought"),
+    )
+    for name in ("district", "state"):
+        districts[name] = districts[name].combine_first(districts.pop(f"{name}_drought"))
+
+    headings = [heat_heading, drought_heading]
+    values = districts[headings].apply(pd.to_numeric, errors="coerce").astype("float64")
+    values = values.where(np.isfinite(values))
+    evaluated = values.notna().all(axis=1)
+    hot = heat_minimum.meets(values[heat_heading])
+    dry = drought_minimum.meets(values[drought_heading])
+    meets_both = evaluated & hot & dry
+    districts["Screen result"] = np.select(
+        [~evaluated, hot & dry, hot, dry],
+        ["Unevaluable", "Both", "Heat only", "Drought only"], default="Neither",
+    )
+    qualifying = districts.loc[meets_both].sort_values(["state", "district"])
+
+    # A district near either boundary matters when it clears the other criterion.
+    near = []
+    for heading, minimum, other_passes in ((heat_heading, heat_minimum, dry), (drought_heading, drought_minimum, hot)):
+        pool = values[heading].loc[evaluated & other_passes]
+        for meets in (True, False):
+            index = (pool.loc[minimum.meets(pool) == meets] - minimum.value).abs().nsmallest(1).index
+            if len(index):
+                i = index[0]
+                near.append({"district": districts.at[i, "district"], "state": districts.at[i, "state"],
+                             "indicator": heading, "value": float(pool.at[i]), "meets_cutoff": meets})
+
+    for heading, minimum in zip(headings, (heat_minimum, drought_minimum)):
+        raw = values[heading]
+        shown = raw.round(2)
+        districts[heading] = shown.where(minimum.meets(shown) == minimum.meets(raw), raw)
+    districts["_group"] = districts["Screen result"].map(
+        {"Both": 0, "Heat only": 1, "Drought only": 1, "Neither": 2, "Unevaluable": 3})
+    sort_heading = {"heat": heat_heading, "drought": drought_heading}.get(sort_by)
+    ordering = ["_group", "state", "district"]
+    if sort_heading:
+        districts["_sort"] = -values[sort_heading]
+        ordering.insert(1, "_sort")
+    columns = ["district", "state", *headings, "Screen result"]
+    facts = {"qualifying": [f"{row['district']} ({row['state']})"
+                            for row in qualifying[metadata].to_dict(orient="records")], "near_cutoff": near}
+    if previous_minima is not None:
+        before_heat, before_drought = previous_minima
+        before = evaluated & before_heat.meets(values[heat_heading]) & before_drought.meets(values[drought_heading])
+        districts["Shortlist change"] = np.select(
+            [meets_both & ~before, before & ~meets_both], ["Entered", "Left"], default="")
+        facts["previous_qualifying"] = int(before.sum())
+        columns.append("Shortlist change")
+    districts = districts.sort_values(ordering)
+    displayed = districts[columns].astype(object)
+    counts = districts["Screen result"].value_counts()
+    return OperationResult(
+        operation="screen_heat_drought",
+        title="Heat and meteorological drought screening evidence",
+        columns=columns,
+        rows=displayed.where(displayed.notna(), None).to_dict(orient="records"),
+        method=(f"Joined {heat_column} and {drought_column} by published district key. "
+                f"Applied {heat_minimum.symbol}{heat_minimum.value:g} heat days/year and "
+                f"{drought_minimum.symbol}{drought_minimum.value:g} drought months/year to the stored values. "
+                "Values are displayed to two decimals, with extra precision when rounding changes membership."),
+        coverage={"units_total": len(districts), "units_with_both": int(evaluated.sum()),
+                  "units_missing": int(counts.get("Unevaluable", 0)), "units_qualifying": len(qualifying),
+                  "units_heat_only": int(counts.get("Heat only", 0)),
+                  "units_drought_only": int(counts.get("Drought only", 0)),
+                  "units_neither": int(counts.get("Neither", 0))},
+        facts=facts,
+    )
 
 
 def screen_places(
@@ -272,12 +377,21 @@ def compare(frame_row: pd.Series, column_a: str, column_b: str, *, label_a: str,
         notes.append("At least one value is missing; no change computed.")
     row = {"district": place_label, label_a: _round(a), label_b: _round(b), "change": _round(change),
            "change_pct": _round(relative)}
+    if change is None:
+        finding = f"{metric_label} comparison for {place_label} is incomplete. At least one selection has no value."
+    else:
+        labels = (f"{row[label_a]:g} {units} in {label_a}", f"{row[label_b]:g} {units} in {label_b}")
+        shown_change = row["change"]
+        direction = "an increase" if shown_change > 0 else "a decrease"
+        summary = f"{direction} of {abs(shown_change):g} {units}" if shown_change else "equal at the displayed precision"
+        finding = f"{metric_label} for {place_label} moved from {labels[0]} to {labels[1]}, {summary}."
     return OperationResult(
         operation="compare",
         title=f"{metric_label}: {label_a} vs {label_b} for {place_label}",
         columns=["district", label_a, label_b, "change", "change_pct"],
         rows=[row],
         method=f"Change = {column_b} minus {column_a}.",
+        facts={"key_finding": finding},
         notes=notes,
     )
 
@@ -376,18 +490,18 @@ def _scenario_series(frame: pd.DataFrame, scenario: str, value_column: str) -> p
     return pd.to_numeric(series, errors="coerce")
 
 
-def _first_year(series: pd.Series, threshold: float) -> Optional[int]:
-    hits = series[series >= threshold]
+def _first_year(series: pd.Series, threshold: float, comparator: str) -> Optional[int]:
+    hits = series[series.gt(threshold) if comparator == ">" else series.ge(threshold)]
     return int(hits.index[0]) if not hits.empty else None
 
 
 def threshold_crossing(ensemble: pd.DataFrame, models: pd.DataFrame, *, scenario: str, threshold: float,
-                       units: str, metric_label: str, place_label: str) -> OperationResult:
+                       units: str, metric_label: str, place_label: str, comparator: str = "≥") -> OperationResult:
     """When a district's yearly value first reaches ``threshold`` (ensemble and per model)."""
     series = _scenario_series(ensemble, scenario, "median")
     rolling = series.rolling(ROLLING_YEARS, min_periods=ROLLING_YEARS).mean()
-    first_single = _first_year(series, threshold)
-    first_sustained = _first_year(rolling, threshold)
+    first_single = _first_year(series, threshold, comparator)
+    first_sustained = _first_year(rolling, threshold, comparator)
     notes: list[str] = []
     if first_sustained is not None and first_sustained <= HISTORICAL_LAST_YEAR:
         notes.append("Premise check: the threshold is already reached in the historical model runs, so the "
@@ -402,7 +516,7 @@ def threshold_crossing(ensemble: pd.DataFrame, models: pd.DataFrame, *, scenario
         if model_series.empty:
             continue
         model_count += 1
-        year = _first_year(model_series.rolling(ROLLING_YEARS, min_periods=ROLLING_YEARS).mean(), threshold)
+        year = _first_year(model_series.rolling(ROLLING_YEARS, min_periods=ROLLING_YEARS).mean(), threshold, comparator)
         if year is not None:
             per_model.append(year)
     if model_count and model_count < MIN_MODELS:
@@ -410,6 +524,7 @@ def threshold_crossing(ensemble: pd.DataFrame, models: pd.DataFrame, *, scenario
     last_year = int(series.index.max()) if not series.empty else None
     facts = {
         "threshold": float(threshold),
+        "comparator": comparator,
         "first_single_year": first_single,
         "first_10yr_average_year": first_sustained,
         "models_total": model_count,
@@ -425,7 +540,7 @@ def threshold_crossing(ensemble: pd.DataFrame, models: pd.DataFrame, *, scenario
                                 f"{len(per_model)} of {model_count} models reach it.")
     else:
         facts["key_finding"] = (f"The ensemble 10-year average first reaches {threshold:g} {units} in {first_sustained}"
-                                + (f"; the first single year at or above it is {first_single}" if first_single else "")
+                                + (f"; the first single year meeting the criterion is {first_single}" if first_single else "")
                                 + f"; {len(per_model)} of {model_count} models reach it by {last_year}.")
     rows = [{"measure": "first single year (ensemble median)", "year": first_single},
             {"measure": f"first year the {ROLLING_YEARS}-year average reaches the threshold", "year": first_sustained},
@@ -438,6 +553,7 @@ def threshold_crossing(ensemble: pd.DataFrame, models: pd.DataFrame, *, scenario
         columns=["measure", "year"],
         rows=rows,
         method=(f"Yearly ensemble median: historical runs to {HISTORICAL_LAST_YEAR}, then {scenario}. "
+                f"Crossing criterion {comparator}{threshold:g} {units}. "
                 f"Sustained = trailing {ROLLING_YEARS}-year average; year shown = last year of the window."),
         coverage={"models_total": model_count},
         notes=notes,

@@ -19,10 +19,12 @@ from math import isfinite
 from typing import Any, Optional
 
 from india_resilience_tool.assistant.catalogue import (DEFAULTS, INTERPRETATIONS, MasterSelection, MetricEntry,
-                                                       interpretation_by_id)
+                                                       SCREEN_HEAT_METRIC, interpretation_by_id)
 from india_resilience_tool.assistant.context import (ACCEPT_RE, DEFAULT, USER, Choice, choose, metric_named,
-                                                     places_named_in, stated_period, stated_scenario, stated_statistic)
+                                                     places_named_in, stated_comparison_periods, stated_crossing_count,
+                                                     stated_period, stated_scenario, stated_statistic)
 from india_resilience_tool.assistant.data import Place, PlaceMatch, resolve_place
+from india_resilience_tool.assistant.operations import ScreenMinimum
 from india_resilience_tool.utils.naming import alias
 
 OPERATIONS = ("rank", "profile", "compare", "compare_places", "screen_places", "threshold_crossing", "model_agreement")
@@ -85,6 +87,31 @@ _NIGHT_CONDITION = re.compile(
     r"|nights(?:\s+(?:a|per|each) year)?\s+(?:(?:above|over|warmer than)\s+|>\s*)25\s*(?:°\s*c|c|degrees? celsius))"
     r"[.?!]?\s*$", re.IGNORECASE)
 
+_JOINT_HEAT = re.compile(r"\b(?:heat|hot days|tmax)\b", re.IGNORECASE)
+_JOINT_DROUGHT = re.compile(r"\b(?:drought|spi[- ]?3)\b", re.IGNORECASE)
+_JOINT_REVISION = re.compile(
+    r"^\s*(?:what if|(?:please )?(?:use|try|set|change|lower|raise|adjust|sort|make))\b", re.IGNORECASE)
+_JOINT_SORT = re.compile(r"\b(?:sort|order)\s+(?:the results\s+)?by\s+(heat|drought)\b", re.IGNORECASE)
+_JOINT_TEMPERATURE = re.compile(
+    r"(?:(at or above|at least|above|over|≥|>=|>)\s*)?\b(\d+(?:\.\d+)?)\s*(?:°\s*c|degrees?\s+celsius)\b",
+    re.IGNORECASE)
+_MINIMUM_OPERATOR = "|".join(sorted(_FILTER_OPERATORS, key=len, reverse=True))
+_JOINT_SPI_THRESHOLD = re.compile(
+    rf"\bspi[- ]?3\s*({_MINIMUM_OPERATOR})\s*([−-]?\d+(?:\.\d+)?)\b",
+    re.IGNORECASE)
+_CUTOFF_NUMBER = r"[−-]?(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)"
+_MINIMUM_VALUE = rf"(?:(?P<operator>{_MINIMUM_OPERATOR})\s*)?(?P<value>{_CUTOFF_NUMBER})(?![\d,])"
+_JOINT_MINIMA = {
+    name: re.compile(
+        rf"\b{name} (?:cutoff|threshold|minimum)\s*(?:to|of|is|=)?\s*{_MINIMUM_VALUE}"
+        rf"|(?<![\d.,−\-]){_MINIMUM_VALUE.replace('operator', 'unit_operator').replace('value', 'unit_value')}"
+        rf"\s*(?:(?:{adjective})\s+)?{units}\b", re.IGNORECASE)
+    for name, adjective, units in (("heat", r"(?:extreme[- ]?)?heat|hot", "days?"),
+                                   ("drought", "drought|dry", "months?"))
+}
+PROPOSED_HEAT_MINIMUM = ScreenMinimum(100)
+PROPOSED_DROUGHT_MINIMUM = ScreenMinimum(2)
+
 PLAN_SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {
@@ -128,6 +155,15 @@ class RankRequest:
     limit: Optional[int] = None
 
 
+@dataclass(frozen=True)
+class HeatDroughtScreen:
+    """The two chosen lower bounds and optional evidence-table ordering."""
+
+    heat: Optional[ScreenMinimum] = None
+    drought: Optional[ScreenMinimum] = None
+    sort_by: Optional[str] = None
+
+
 @dataclass
 class ResolvedPlan:
     """A validated plan: an analysis to run, a typed clarification, or a typed decline."""
@@ -149,7 +185,9 @@ class ResolvedPlan:
     screening_audience: Optional[str] = None
     rank_filter: Optional[RankFilter] = None
     rank_request: Optional[RankRequest] = None
+    heat_drought: Optional[HeatDroughtScreen] = None
     threshold: Optional[float] = None
+    threshold_comparator: str = "≥"
     defaults_used: list[str] = field(default_factory=list)
     assumptions: list[str] = field(default_factory=list)
     clarify_reason: Optional[str] = None
@@ -175,8 +213,16 @@ class ResolvedPlan:
             fields["rank_filter"] = {"metric": self.rank_filter.metric.slug,
                                      "comparator": self.rank_filter.comparator,
                                      "threshold": self.rank_filter.threshold, "origin": USER}
+        if self.operation == "threshold_crossing":
+            fields["threshold_comparator"] = self.threshold_comparator
         if self.rank_request is not None:
             fields["rank_request"] = {"scope": self.rank_request.scope, "limit": self.rank_request.limit}
+        if self.heat_drought is not None:
+            fields["heat_drought"] = {
+                name: {"comparator": minimum.symbol, "threshold": minimum.value} if minimum is not None else None
+                for name, minimum in (("heat", self.heat_drought.heat), ("drought", self.heat_drought.drought))
+            }
+            fields["heat_drought"]["sort_by"] = self.heat_drought.sort_by
         if self.operation == "screen_places":
             fields["review_slots"] = self.review_slots
             fields["screening_audience"] = self.screening_audience
@@ -221,6 +267,86 @@ def _rank_request(text: str, places: list[Place], base: Optional[ResolvedPlan] =
     bare = re.fullmatch(rf"({_COUNT})[.!?]?", text.strip(), re.IGNORECASE) if bare_limit else None
     limit = _read_count((count or bare)[1]) if count or bare else previous.limit
     return RankRequest(scope, limit if limit is None or 1 <= limit <= MAX_LIMIT else None)
+
+
+def _screen_minimum(
+    question: str, name: str, ceiling: float, previous: Optional[ScreenMinimum],
+) -> Optional[ScreenMinimum]:
+    matches = list(_JOINT_MINIMA[name].finditer(question))
+    if not matches:
+        return previous
+    if len(matches) != 1:
+        raise ValueError(f"Give one lower cutoff for {name}.")
+    match = matches[0]
+    operator = match["operator"] or match["unit_operator"]
+    cutoff = float((match["value"] or match["unit_value"]).replace("−", "-").replace(",", ""))
+    comparison = _FILTER_OPERATORS[operator.lower()] if operator else previous.symbol if previous else "≥"
+    if comparison not in (">", "≥") or not 0 <= cutoff <= ceiling:
+        raise ValueError(f"The {name} cutoff must be a lower bound between 0 and {ceiling:g}.")
+    return ScreenMinimum(cutoff, comparison == "≥")
+
+
+def resolve_heat_drought(
+    question: str, base: Optional[ResolvedPlan], catalogue: dict[str, MetricEntry], drought: Optional[MetricEntry],
+    places: list[Place],
+) -> Optional[tuple[Optional[ResolvedPlan], list[str]]]:
+    """Validate a joint district screen, a confirmation, or a revision of its criteria."""
+    prior = base if base and base.heat_drought else None
+    standalone = (_JOINT_HEAT.search(question) and _JOINT_DROUGHT.search(question)
+                  and re.search(r"\b(?:districts?|where)\b", question, re.IGNORECASE))
+    confirmed = bool(prior and prior.kind == "clarify" and
+                     (ACCEPT_RE.search(question) or question.strip().lower() == "use these criteria"))
+    ordering = _JOINT_SORT.search(question)
+    mentions_minimum = any(pattern.search(question) for pattern in _JOINT_MINIMA.values())
+    revising = prior and (confirmed or ordering
+                         or (_JOINT_REVISION.match(question) and mentions_minimum)
+                         or any(pattern.fullmatch(question.strip().rstrip(".?!"))
+                                for pattern in _JOINT_MINIMA.values()))
+    if not (standalone or revising):
+        return None
+    if standalone and not revising and prior and prior.kind != "clarify":
+        prior = None
+    heat = catalogue.get(SCREEN_HEAT_METRIC)
+    if heat is None:
+        return None, ["this bundle is missing the published extreme-heat day count for the joint screen"]
+    if drought is None:
+        return None, ["this bundle is missing a drought measure for the joint screen "
+                      "(the published count of months with SPI-3 below −1)"]
+    temperatures = _JOINT_TEMPERATURE.findall(question)
+    spi_thresholds = _JOINT_SPI_THRESHOLD.findall(question)
+    if (any(float(value) != 35 or sign.lower() in (">", "above", "over") for sign, value in temperatures)
+            or any(_FILTER_OPERATORS[sign.lower()] != "<" or float(value.replace("−", "-")) != -1
+                   for sign, value in spi_thresholds)
+            or re.search(r"\b(?:wbgt|humid heat|heat index|heat risk index|tropical nights|aridity|"
+                         r"concurrent|simultaneous|same (?:months?|days?)|blocks?|observed|currently|today)\b"
+                         r"|\bspi[- ]?(?!3\b)\d+\b", question, re.IGNORECASE)):
+        return None, ["this screen pairs days with Tmax at or above 35°C and months with SPI-3 below −1 "
+                      "as separate annual indicators"]
+
+    states, national = _rank_scope(question, places)
+    if len(states) > 1:
+        return None, ["choose one state or all India for this screen"]
+    if (not states and not national and re.search(r"\bdistricts?\s+(?:in|across|within)\s+", question, re.IGNORECASE)):
+        return None, ["name a published state or select all India for this screen"]
+    state = states[0] if states else None if national or prior is None else prior.state
+    existing = prior.heat_drought if prior else HeatDroughtScreen()
+    try:
+        heat_minimum = _screen_minimum(question, "heat", 366, existing.heat)
+        drought_minimum = _screen_minimum(question, "drought", 12, existing.drought)
+    except ValueError as exc:
+        return None, [str(exc)]
+    if confirmed:
+        heat_minimum = heat_minimum or PROPOSED_HEAT_MINIMUM
+        drought_minimum = drought_minimum or PROPOSED_DROUGHT_MINIMUM
+    screen = HeatDroughtScreen(heat_minimum, drought_minimum, ordering[1].lower() if ordering else existing.sort_by)
+    plan = ResolvedPlan("analysis", operation="screen_heat_drought", metric=heat, state=state, heat_drought=screen)
+    _apply_selections(plan, {}, question, prior, {**catalogue, drought.slug: drought})
+    selection = (plan.scenario, plan.period, plan.statistic)
+    for metric in (heat, drought):
+        if not metric.supports(*selection, state=state):
+            return None, [f"{metric.label} has no {' '.join(selection)} value published for {state or 'India'}"]
+    missing = [name for name, minimum in (("heat", heat_minimum), ("drought", drought_minimum)) if minimum is None]
+    return (_clarification(plan, "heat_drought", missing) if missing else plan), []
 
 
 def is_rank_followup(question: str, base: Optional[ResolvedPlan]) -> bool:
@@ -309,12 +435,14 @@ def resolve_rank_filter(
 
 
 def _apply_selections(plan: ResolvedPlan, raw: dict[str, Any], question: str, base: Optional[ResolvedPlan],
-                      catalogue: dict[str, MetricEntry]) -> None:
+                      catalogue: dict[str, MetricEntry], *, reply: Optional[str] = None) -> None:
     """Decide scenario, period and statistic in code, with their origins (R2-P01)."""
     inherited = base.origins if base is not None else {}
     baseline_scenario, baseline_period = DEFAULTS["baseline_scenario"], DEFAULTS["baseline_period"]
-    said_period = stated_period(question, _published_periods(catalogue))
-    scenario = choose(stated_scenario(question), inherited.get("scenario"), raw.get("scenario"), DEFAULTS["scenario"])
+    periods = _published_periods(catalogue)
+    said_period = (stated_period(reply, periods) if reply else None) or stated_period(question, periods)
+    said_scenario = (stated_scenario(reply) if reply else None) or stated_scenario(question)
+    scenario = choose(said_scenario, inherited.get("scenario"), raw.get("scenario"), DEFAULTS["scenario"])
     future_period_named = said_period is not None and int(said_period[:4]) >= 2015
     # A historical scenario the user did not state cannot stand against a future period they did
     # state, nor run an operation that already compares against the reference period.
@@ -330,8 +458,8 @@ def _apply_selections(plan: ResolvedPlan, raw: dict[str, Any], question: str, ba
             inherited_period = None  # a reference-period choice does not carry into a future scenario
         model_period = raw.get("period") if raw.get("period") != baseline_period or scenario.value == baseline_scenario else None
         period = choose(said_period, inherited_period, model_period, DEFAULTS["period"])
-    statistic = choose(stated_statistic(question), inherited.get("statistic"), raw.get("statistic"),
-                       DEFAULTS["statistic"])
+    said_statistic = (stated_statistic(reply) if reply else None) or stated_statistic(question)
+    statistic = choose(said_statistic, inherited.get("statistic"), raw.get("statistic"), DEFAULTS["statistic"])
     plan.origins = {"scenario": scenario, "period": period, "statistic": statistic}
     if base is not None and base.kind == "clarify":
         # Choices held by a pending clarification were never shown as an answer: they keep
@@ -582,6 +710,12 @@ def validate_plan(raw: dict[str, Any], catalogue: dict[str, MetricEntry], places
     if operation not in OPERATIONS:
         return None, [f"operation must be one of {OPERATIONS}"]
     plan.operation = operation
+    comparison_periods = ((stated_comparison_periods(reply) if reply else None)
+                          or stated_comparison_periods(question))
+    if comparison_periods and operation != "compare" and len(places_named_in(question, places)) == 1:
+        return None, ["the question compares two time windows; use compare for a within-district comparison"]
+    if operation != "compare":
+        comparison_periods = None
     if operation == "rank":
         continuing_rank = pending_operation == "rank" or is_rank_followup(question, base)
         request = _rank_request(reply or question, places, base if continuing_rank else None)
@@ -590,8 +724,8 @@ def validate_plan(raw: dict[str, Any], catalogue: dict[str, MetricEntry], places
             if request.scope is not None:
                 raw["places"] = []
                 raw["state"] = None if request.scope == "India" else request.scope
-            if request.limit is not None:
-                raw["limit"] = request.limit
+        if request.limit is not None:
+            raw["limit"] = request.limit
 
     interp = interpretation_by_id(raw.get("interpretation"))
     slug = raw.get("metric") or (interp.metric if interp else None)
@@ -607,7 +741,19 @@ def validate_plan(raw: dict[str, Any], catalogue: dict[str, MetricEntry], places
         plan.metric = catalogue[slug]
     plan.interpretation = interp.id if interp else (base.interpretation if base is not None and slug and
                                                     base.metric is not None and base.metric.slug == slug else None)
-    _apply_selections(plan, raw, question, base, catalogue)
+    _apply_selections(plan, raw, question, base, catalogue, reply=reply)
+    if comparison_periods:
+        reference_period, plan.period = comparison_periods
+        plan.origins["period"] = Choice(plan.period, USER)
+        if "period" in plan.defaults_used:
+            plan.defaults_used.remove("period")
+        if reference_period == DEFAULTS["baseline_period"] and plan.scenario == DEFAULTS["baseline_scenario"]:
+            scenario = choose(None, None, raw.get("scenario") if raw.get("scenario") != "historical" else None,
+                              DEFAULTS["scenario"])
+            plan.scenario = scenario.value
+            plan.origins["scenario"] = scenario
+            if scenario.origin == DEFAULT and "scenario" not in plan.defaults_used:
+                plan.defaults_used.append("scenario")
 
     resolved, plan.state, place_errors, ambiguous = _model_places(raw, places)
     errors += place_errors
@@ -622,6 +768,10 @@ def validate_plan(raw: dict[str, Any], catalogue: dict[str, MetricEntry], places
             return _clarification(plan, "several_places", ["district"]), []
         if not resolved and not place_errors:
             missing.insert(0, "district")
+    if resolved and operation in (*SINGLE_PLACE_OPERATIONS, "compare_places") and not pending_operation:
+        named_groups = places_named_in(question, places)
+        if named_groups and any(not set(resolved).intersection(group) for group in named_groups):
+            errors.append("keep every district explicitly named in the question")
     if pending_operation and base is not None and reply is not None:
         asked = set(base.missing)
         if "district" in asked and resolved and "district" not in missing:
@@ -661,11 +811,18 @@ def validate_plan(raw: dict[str, Any], catalogue: dict[str, MetricEntry], places
     if operation == "compare":
         plan.compare_scenario = raw.get("compare_scenario") or DEFAULTS["baseline_scenario"]
         plan.compare_period = raw.get("compare_period") or DEFAULTS["baseline_period"]
+        if comparison_periods:
+            plan.compare_period = comparison_periods[0]
+            plan.compare_scenario = (DEFAULTS["baseline_scenario"] if plan.compare_period == DEFAULTS["baseline_period"]
+                                     else raw.get("compare_scenario") or plan.scenario)
         if plan.metric:
             reference = (plan.compare_scenario, plan.compare_period, plan.statistic)
             errors.extend(_master_selection_errors(plan.metric, reference, {place.state for place in resolved}))
     if operation == "threshold_crossing":
         threshold = raw.get("threshold")
+        count = stated_crossing_count(reply or question)
+        if count is not None:
+            plan.threshold_comparator, threshold = count
         if threshold is None:
             errors.append("threshold_crossing needs a threshold in the metric's units")
         else:

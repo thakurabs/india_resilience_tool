@@ -584,6 +584,19 @@ CHG-0967 keeps the geography and size of a declined ranking in `plan.py`.
 An explicit revision for outdoor workers runs the published outdoor WBGT ranking,
 asks for a missing scope or size, and reports coverage and any comparable
 change in shortlist membership.
+CHG-0968 adds a district heat-and-drought screen using the published extreme-heat
+day count and SPI-3 drought-month count. `plan.py` validates the two explicit or
+confirmed cutoffs and keeps the selection across revisions. `operations.py` joins
+the masters by district key, applies both conditions to stored values, and
+computes coverage, nearby cases and membership changes. `loop.py` renders the
+computed findings and the Ask IRT view provides the full evidence table.
+CHG-0970 preserves explicit ranking limits, comparison windows and crossing
+comparators. CHG-0971 checks observed-data requests and exact temperature
+counts against the available products. CHG-0972 focuses clarification and
+distinguishes a revision from a complete new task. CHG-0973 adds computed
+findings for rankings, comparisons, and crossings. CHG-0974 checks explanatory
+claims about district values, comparison direction, and model agreement, and
+states when a comparison leaves its cause unresolved.
 
 ### `india_resilience_tool/compute/`
 

@@ -34,6 +34,12 @@ _PERIOD_PHRASES: tuple[tuple[re.Pattern, str], ...] = (
     (re.compile(r"\blate[- ]century\b|\bend of (?:the )?century\b|\b2070s\b", re.IGNORECASE), "2060-2080"),
 )
 _PERIOD_LITERAL = re.compile(r"\b(\d{4})\s*(?:-|–|to)\s*(\d{4})\b")
+_PERIOD_PAIR = re.compile(
+    rf"(?:\bfrom\s+|\bbetween\s+|\bcompare\s+[^.!?]*?)({_PERIOD_LITERAL.pattern})\s*"
+    rf"(?:to|and|with|vs\.?|versus|against)\s*({_PERIOD_LITERAL.pattern})", re.IGNORECASE)
+_CROSSING_COUNT = re.compile(
+    r"(more than|greater than|over|at least|no fewer than|>=|≥|>)\s*(\d+(?:\.\d+)?)"
+    r"\s+(?:[\w-]+\s+){0,2}(?:days|nights|months)\b", re.IGNORECASE)
 _YEAR = re.compile(r"\b(20[1-9]\d|2100)\b")
 _DECADE = re.compile(r"\b(20[1-9])0s\b")
 _SCENARIO_WORDS: dict[str, re.Pattern] = {
@@ -79,6 +85,21 @@ def stated_period(text: str, periods: Iterable[str]) -> Optional[str]:
         for year in years:
             found.update(p for p in future if int(p[:4]) < year <= int(p[5:]))
     return found.pop() if len(found) == 1 else None
+
+
+def stated_comparison_periods(text: str) -> Optional[tuple[str, str]]:
+    """Read two explicit windows in the order the user gives for a comparison."""
+    match = _PERIOD_PAIR.search(text)
+    return (f"{match[2]}-{match[3]}", f"{match[5]}-{match[6]}") if match else None
+
+
+def stated_crossing_count(text: str) -> Optional[tuple[str, float]]:
+    """Read an explicitly qualified annual event count for a crossing question."""
+    matches = _CROSSING_COUNT.findall(text)
+    if len(matches) != 1:
+        return None
+    qualifier, value = matches[0]
+    return ((">" if qualifier.lower() in (">", "more than", "greater than", "over") else "≥"), float(value))
 
 
 def stated_scenario(text: str) -> Optional[str]:
@@ -142,3 +163,33 @@ def places_named_in(text: str, places: list[Place]) -> list[tuple[Place, ...]]:
         in_named_state = [p for p in members if f" {alias(p.state)} " in padded]
         groups.append(tuple(in_named_state if len(members) > 1 and in_named_state else members))
     return groups
+
+
+_NEW_QUESTION = re.compile(r"^\s*(?:new question|different question|start over)\s*[:.!-]?\s*", re.IGNORECASE)
+_EXPLICIT_TASK = re.compile(r"^\s*(?:please\s+)?(rank|compare|contrast|profile)\b", re.IGNORECASE)
+
+
+def fresh_question(text: str, pending_operation: Optional[str], places: list[Place]) -> Optional[str]:
+    """Recognize a deliberate restart or a complete request for a different operation."""
+    restart = _NEW_QUESTION.match(text)
+    if restart and text[restart.end():].strip():
+        return text[restart.end():].strip()
+    task = _EXPLICIT_TASK.match(text)
+    if not task:
+        return None
+    verb = task[1].lower()
+    districts = places_named_in(text, places)
+    if verb in ("compare", "contrast"):
+        if len(districts) >= 2:
+            operation = "compare_places"
+        elif len(districts) == 1 and stated_comparison_periods(text):
+            operation = "compare"
+        else:
+            return None
+    elif verb == "profile" and len(districts) == 1:
+        operation = verb
+    elif verb == "rank" and re.search(r"\bdistricts\b", text, re.IGNORECASE):
+        operation = verb
+    else:
+        return None
+    return text if operation != pending_operation else None

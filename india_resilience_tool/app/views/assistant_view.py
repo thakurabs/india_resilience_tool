@@ -1,4 +1,4 @@
-"""Streamlit presentation for IRT's district heat assistant."""
+"""Streamlit presentation for IRT's district climate assistant."""
 
 from __future__ import annotations
 
@@ -36,7 +36,12 @@ def _start_new_chat() -> None:
     st.session_state.pop(_QUEUED_KEY, None)
 
 
-def _queue_question(question: str, display_text: str) -> None:
+def _queue_question(question: str, display_text: str, clarification_index: int | None = None) -> None:
+    if clarification_index is not None:
+        chat = st.session_state.get(_CHAT_KEY)
+        if (chat is None or chat.pending is None or clarification_index >= len(chat.turns)
+                or chat.turns[clarification_index][1].pending is not chat.pending):
+            return
     st.session_state[_QUEUED_KEY] = (question, display_text)
 
 
@@ -69,25 +74,27 @@ def _render_answer(answer: Answer, pending: Pending | None, index: int) -> None:
         st.markdown(plan.clarify_question or answer.text)
         for number, option in enumerate(plan.clarify_options, start=1):
             st.button(option, key=f"irt_assistant_option_{index}_{number}",
-                      on_click=_queue_question, args=(str(number), option))
+                      on_click=_queue_question, args=(str(number), option, index))
     else:
         st.markdown(answer.text)
 
     column_config = {}
     screening = bool(answer.kind == "analysis" and plan and plan.operation == "screen_places")
-    if answer.kind == "analysis" and plan and (plan.operation == "rank" or screening):
+    joint_screen = bool(answer.kind == "analysis" and plan and plan.operation == "screen_heat_drought")
+    if answer.kind == "analysis" and plan and (plan.operation == "rank" or screening or joint_screen):
         scenario = SCENARIO_LABELS.get(plan.scenario, plan.scenario)
         scope = "Named districts" if screening else plan.state or "India"
         st.caption(f"{scope} · {scenario} · {plan.period} · Ensemble {plan.statistic}")
         coverage = answer.coverage
-        if not screening and not plan.rank_filter and "units_total" in coverage:
+        if plan.operation == "rank" and not plan.rank_filter and "units_total" in coverage:
             st.caption(f"{coverage['units_with_values']} of {coverage['units_total']} published districts had a ranking value.")
         # The filtered finding already shows the criterion and coverage, including zero matches.
-        if not plan.rank_filter and plan.metric:
+        if not joint_screen and not plan.rank_filter and plan.metric:
             units = "days/year" if plan.metric.units == "days" else plan.metric.units
             column_config = {"value": st.column_config.NumberColumn(f"{plan.metric.label} ({units})")}
     if answer.table:
-        with st.expander("Full candidate table") if screening else nullcontext():
+        expander = ("Full candidate table" if screening else "Full district evidence" if joint_screen else None)
+        with st.expander(expander) if expander else nullcontext():
             if not plan or plan.operation != "rank":
                 st.caption(answer.table["title"])
             rows = pd.DataFrame(answer.table["rows"], columns=answer.table["columns"])
@@ -102,7 +109,7 @@ def render_assistant_view() -> None:
     chat = st.session_state.setdefault(_CHAT_KEY, _Chat())
     heading, controls = st.columns([4, 1], vertical_alignment="center")
     heading.title("Ask IRT")
-    heading.caption("Explore published district heat indicators.")
+    heading.caption("Explore published district heat indicators and screen for heat and drought together.")
     controls.button("New chat", key="irt_assistant_reset", on_click=_start_new_chat, disabled=not chat.turns)
 
     if not chat.turns:
@@ -115,7 +122,7 @@ def render_assistant_view() -> None:
         with st.chat_message("assistant"):
             _render_answer(answer, chat.pending, index)
 
-    typed = st.chat_input("Ask about district heat", key="irt_assistant_input")
+    typed = st.chat_input("Ask about district hazards", key="irt_assistant_input")
     question, display_text = st.session_state.pop(_QUEUED_KEY, (typed or "", typed or ""))
     if question.strip():
         with st.chat_message("user"):

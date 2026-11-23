@@ -16,9 +16,27 @@ from pyarrow.parquet import read_schema
 
 from india_resilience_tool.config.metrics_registry import METRICS_BY_SLUG
 
+_DAILY_TEMPERATURE_COUNT = re.compile(
+    r"\b(?P<unit>days|nights)\s+(?:(?:a|per|each)\s+year\s+|"
+    r"(?:with|when)\s+(?:daily\s+)?(?P<variable>tmax|tmin|maximum temperature|minimum temperature)\s+)?"
+    r"(?P<comparator>at or above|at least|above|over|greater than|at or below|at most|below|under|>=|<=|[≥≤<>])"
+    r"\s*(?P<temperature>\d+(?:\.\d+)?)\s*(?:°\s*|degrees?\s*)C\b", re.IGNORECASE)
+_TEMPERATURE_COUNT_COMPARATORS = {
+    "at or above": "≥", "at least": "≥", ">=": "≥", "≥": "≥", "above": ">", "over": ">", "greater than": ">", ">": ">",
+    "at or below": "≤", "at most": "≤", "<=": "≤", "≤": "≤", "below": "<", "under": "<", "<": "<",
+}
+_TEMPERATURE_COUNT_OPERATIONS = {
+    "count_days_ge_threshold": "≥", "count_days_above_threshold": ">",
+    "count_days_le_threshold": "≤", "count_days_below_threshold": "<",
+}
+
+#: Published indicators paired by the heat-and-drought screen.
+SCREEN_HEAT_METRIC = "txge35_extreme_heat_days"
+SCREEN_DROUGHT_METRIC = "spi3_count_months_lt_minus1"
+
 #: Metrics the prototype may use (heat family, district level).
 HEAT_METRICS: tuple[str, ...] = (
-    "txge35_extreme_heat_days",
+    SCREEN_HEAT_METRIC,
     "txge30_hot_days",
     "txx_annual_max",
     "tasmin_tropical_nights_gt25",
@@ -175,3 +193,26 @@ def build_catalogue(bundle_root: Path, slugs: tuple[str, ...] = HEAT_METRICS) ->
 def interpretation_by_id(interpretation_id: Optional[str]) -> Optional[Interpretation]:
     """Return the interpretation with ``interpretation_id``, or None."""
     return next((item for item in INTERPRETATIONS if item.id == interpretation_id), None)
+
+
+def temperature_count_capability(
+    question: str, catalogue: dict[str, MetricEntry],
+) -> Optional[tuple[str, str, float, list[str]]]:
+    """Match an explicit daily temperature count to registered, published metric definitions."""
+    matches = list(_DAILY_TEMPERATURE_COUNT.finditer(question))
+    if len(matches) != 1:
+        return None
+    match = matches[0]
+    comparator = _TEMPERATURE_COUNT_COMPARATORS[match["comparator"].lower()]
+    temperature = float(match["temperature"])
+    variable = (match["variable"] or match["unit"]).lower()
+    is_minimum = variable in ("nights", "tmin", "minimum temperature")
+    field = "tasmin" if is_minimum else "tasmax"
+    matching = []
+    for slug in catalogue:
+        spec = METRICS_BY_SLUG[slug]
+        threshold = spec.params.get("thresh_k")
+        if (spec.var == field and _TEMPERATURE_COUNT_OPERATIONS.get(spec.compute) == comparator
+                and threshold is not None and abs(float(threshold) - 273.15 - temperature) < 1e-6):
+            matching.append(slug)
+    return ("nights" if is_minimum else "days", comparator, temperature, matching)

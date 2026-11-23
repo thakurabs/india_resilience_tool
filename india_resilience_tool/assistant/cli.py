@@ -31,8 +31,14 @@ def _format_table(table: dict) -> str:
 def render(answer: Answer, show_trace: bool = False) -> str:
     """Plain-text rendering of an answer."""
     parts = [answer.text]
-    if answer.table:
-        parts += ["", _format_table(answer.table)]
+    table = answer.table
+    if table and answer.plan and answer.plan.operation == "screen_heat_drought":
+        matches = [row for row in table["rows"] if row["Screen result"] == "Both"]
+        if len(matches) > 10:
+            parts += ["", "Showing the first 10 matches. Use --json with the screening question for all district rows."]
+        table = {**table, "rows": matches[:10]} if matches else None
+    if table:
+        parts += ["", _format_table(table)]
     if answer.notes:
         parts += ["", "Notes:", *[f"- {n}" for n in answer.notes]]
     timing = ", ".join(f"{t['step']}{'#' + str(t['attempt']) if 'attempt' in t else ''} {t['seconds']}s" for t in answer.trace)

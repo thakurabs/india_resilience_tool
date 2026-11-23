@@ -10,6 +10,8 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
+from india_resilience_tool.assistant.catalogue import SCREEN_DROUGHT_METRIC
+from india_resilience_tool.assistant.cli import render
 from india_resilience_tool.assistant.llm import ScriptedModel
 from india_resilience_tool.assistant.loop import Assistant
 
@@ -86,6 +88,83 @@ def test_rank_within_state_end_to_end_discloses_defaults(bundle: Path) -> None:
     selection = next(n for n in answer.notes if n.startswith("Selection:"))
     assert "SSP2-4.5" in selection and "draft default, not in your question" in selection
     assert any("not observed records" in n for n in answer.notes)
+
+
+def test_requested_rank_limit_overrides_a_different_model_limit(bundle: Path) -> None:
+    model = ScriptedModel([_plan(operation="rank", metric=SLUG, places=["Alpha"], limit=1),
+                           "Akola leads with 100.0 days."])
+    answer = Assistant(model, bundle, slugs=(SLUG,)).ask("List the top two districts in Alpha by extreme heat days.")
+    assert answer.plan.limit == 2
+    assert len(answer.table["rows"]) == 2
+    assert answer.text.startswith("Akola (Alpha) leads at 100 days/year")
+
+
+def test_compare_answer_starts_with_the_computed_conclusion_when_prose_is_blank(bundle: Path) -> None:
+    model = ScriptedModel([_plan(operation="compare", metric=SLUG, places=["Nagpur"]), "", ""])
+    answer = Assistant(model, bundle, slugs=(SLUG,)).ask("How do extreme heat days change in Nagpur?")
+    assert answer.text.startswith("Extreme Heat Days")
+    assert "an increase of 30 days" in answer.text.split("\n\n")[0]
+    assert "1990-2010" in answer.text.split("\n\n")[0] and "2040-2060" in answer.text.split("\n\n")[0]
+    assert any("explanation is empty" in str(step.get("problems", [])) for step in answer.trace)
+
+
+def test_comparison_rejects_known_numbers_attributed_to_the_wrong_district(bundle: Path) -> None:
+    plan = _plan(operation="compare_places", metric=SLUG, places=["Nagpur", "Wardha"])
+    wrong = "Wardha has 80.0 extreme heat days. Nagpur has more extreme heat days than Wardha."
+    model = ScriptedModel([plan, wrong, wrong])
+    answer = Assistant(model, bundle, slugs=(SLUG,)).ask("Compare Nagpur and Wardha by extreme heat days.")
+    problems = [step["problems"] for step in answer.trace if step["step"] == "explain"]
+    assert any("different result" in problem for problem in problems[0])
+    assert any("direction conflicts" in problem for problem in problems[0])
+    assert "Wardha is higher than Nagpur" in answer.text and "Wardha has 80.0" not in answer.text
+
+
+def test_comparison_names_the_causal_part_it_cannot_establish(bundle: Path) -> None:
+    plan = _plan(operation="compare_places", metric=SLUG, places=["Nagpur", "Wardha"])
+    model = ScriptedModel([plan, "Wardha has more extreme heat days than Nagpur."])
+    answer = Assistant(model, bundle, slugs=(SLUG,)).ask(
+        "Compare Nagpur and Wardha by extreme heat days and explain why they differ.")
+    assert answer.kind == "analysis" and len(answer.table["rows"]) == 2
+    assert "Explaining its cause requires additional evidence" in answer.text
+
+
+def test_explanation_distinguishes_model_direction_from_magnitude() -> None:
+    from india_resilience_tool.assistant.checks import analysis_claim_errors
+    from india_resilience_tool.assistant.operations import OperationResult
+
+    result = OperationResult("model_agreement", "", [], [], "", facts={"smallest_change": 1, "largest_change": 5})
+    assert analysis_claim_errors("The models agree on the magnitude of warming.", result)
+    assert not analysis_claim_errors("The models agree on direction. They do not agree on the magnitude.", result)
+
+
+def test_two_explicit_periods_survive_the_model_plan(bundle: Path) -> None:
+    comparison = _plan(operation="compare", metric=SLUG, places=["Nagpur"],
+                       compare_period="2020-2040", period="2060-2080")
+    model = ScriptedModel([comparison, "Extreme heat days increase in Nagpur."])
+    answer = Assistant(model, bundle, slugs=(SLUG,)).ask(
+        "Compare extreme heat days in Nagpur between 1990–2010 and 2040–2060.")
+    assert answer.kind == "analysis" and answer.plan.compare_period == "1990-2010"
+    assert answer.plan.period == "2040-2060" and answer.plan.origins["period"].origin == "user"
+
+
+def test_named_comparison_district_cannot_be_replaced(bundle: Path) -> None:
+    wrong = _plan(operation="compare_places", metric=SLUG, places=["Nagpur", "Kota"])
+    right = _plan(operation="compare_places", metric=SLUG, places=["Nagpur", "Wardha"])
+    model = ScriptedModel([wrong, right, "Wardha has more extreme heat days."])
+    answer = Assistant(model, bundle, slugs=(SLUG,)).ask("Compare Nagpur and Wardha by extreme heat days.")
+    assert answer.kind == "analysis"
+    assert "every district" in answer.trace[0]["errors"][0]
+    assert [row["district"] for row in answer.table["rows"]] == ["Nagpur", "Wardha"]
+
+
+def test_strict_crossing_preserves_the_requested_count(bundle: Path) -> None:
+    model = ScriptedModel([_plan(operation="threshold_crossing", metric=SLUG, places=["Nagpur"], threshold=68),
+                           "The requirement is first met in 2021."])
+    answer = Assistant(model, bundle, slugs=(SLUG,)).ask(
+        "When will Nagpur see more than 70 extreme heat days per year?")
+    assert answer.kind == "analysis"
+    assert (answer.plan.threshold, answer.plan.threshold_comparator) == (70, ">")
+    assert answer.table["rows"][0]["year"] == 2021
 
 
 def test_ambiguous_district_becomes_a_clarification_without_running(bundle: Path) -> None:
@@ -588,13 +667,38 @@ def test_missing_threshold_decline_names_missing_data_and_closest_metrics(bundle
     assert "Extreme Heat Days" in answer.text and "none is a substitute for a 40 °C count" in answer.text
 
 
-def test_non_heat_decline_names_the_missing_hazard_data(bundle: Path) -> None:
-    # R07/R08 (CHG-0867).
-    model = ScriptedModel([{"kind": "unsupported", "operation": None, "metric": None, "places": [],
-                            "scenario": None, "period": None, "assumptions": [],
-                            "unsupported_reason": "no rainfall or drought data"}])
+def test_exact_count_capability_keeps_the_daily_variable_and_boundary(tmp_path: Path) -> None:
+    root = _write_bundle(tmp_path, ((SLUG, PREFIX), (NIGHTS, NIGHTS_PREFIX)))
+    model = ScriptedModel([])
+    assistant = Assistant(model, root, slugs=(SLUG, NIGHTS))
+    day = assistant.ask("How many days above 35°C does Nagpur typically see?")
+    night = assistant.ask("How many nights at or above 25°C does Nagpur typically see?")
+    assert day.kind == night.kind == "unsupported"
+    assert "days above 35 °C" in day.text and "daily maximum temperatures" in day.text
+    assert "nights at or above 25 °C" in night.text and "daily minimum temperatures" in night.text
+    assert not model.calls
+
+
+def test_observed_record_preflight_keeps_source_distinct_from_model_history(bundle: Path) -> None:
+    model = ScriptedModel([])
+    answer = Assistant(model, bundle, slugs=(SLUG,)).ask("Compare observed temperatures in Nagpur and Wardha.")
+    assert answer.kind == "unsupported" and answer.plan.unsupported_category == "observed_records"
+    assert answer.table is None and not model.calls
+
+
+def test_planner_cannot_substitute_another_measure_for_an_available_exact_count(two_metric_bundle: Path) -> None:
+    model = ScriptedModel([_plan(operation="rank", metric=OUTDOOR, places=["Alpha"]),
+                           _plan(operation="rank", metric=SLUG, places=["Alpha"]), "Akola leads."])
+    answer = Assistant(model, two_metric_bundle, slugs=(SLUG, OUTDOOR)).ask(
+        "Rank districts in Alpha by days with Tmax at or above 35°C.")
+    assert answer.kind == "analysis" and answer.plan.metric.slug == SLUG
+    assert "matches the requested temperature" in answer.trace[0]["errors"][0]
+
+
+def test_joint_screen_names_the_missing_drought_measure(bundle: Path) -> None:
+    model = ScriptedModel([])
     answer = Assistant(model, bundle, slugs=(SLUG,)).ask("Which districts face both heat and drought?")
-    assert "a drought measure" in answer.text and "rainfall data" not in answer.text
+    assert "a drought measure" in answer.text and "SPI-3" in answer.text and not model.calls
 
 
 def test_advice_decline_attaches_the_district_heat_profile(bundle: Path) -> None:
@@ -731,7 +835,7 @@ def test_r09_replay_clarification_states_the_limit_and_resumes_to_an_answer(bund
     first = assistant.ask("Do the climate models agree about which places will become more concerning?")
     assert first.kind == "clarify"
     assert first.text.startswith("I cannot assess agreement about which districts rank highest.")
-    assert "districts (with optional" not in first.text and "Which district, and which heat indicator" in first.text
+    assert "Which district should I use?" in first.text and not first.plan.clarify_options
     second = assistant.ask("Nagpur", pending=first.pending)
     assert second.kind == "clarify" and second.plan.places[0].district == "Nagpur"
     assert "Which heat indicator should I use?" in second.text and "Extreme Heat Days" in second.text
@@ -747,6 +851,28 @@ def test_r09_rep1_replay_asks_at_once_instead_of_exhausting_three_plans(bundle: 
         "Do the climate models agree about which places will become more concerning?")
     assert answer.kind == "clarify"
     assert len([t for t in answer.trace if t["step"] == "resolve"]) == 1
+
+
+def test_pending_selection_yields_to_an_explicit_correction(bundle: Path) -> None:
+    model = ScriptedModel([_plan(kind="clarify", operation="model_agreement", metric=SLUG),
+                           _plan(operation="model_agreement", metric=SLUG, places=["Nagpur"])])
+    assistant = Assistant(model, bundle, slugs=(SLUG,))
+    first = assistant.ask("Do models agree on extreme heat days under SSP2-4.5?")
+    reply = assistant.ask("Nagpur under SSP5-8.5 instead.", pending=first.pending)
+    assert reply.kind == "analysis" and reply.plan.scenario == "ssp585"
+    assert reply.plan.metric.slug == SLUG and reply.plan.origins["scenario"].origin == "user"
+
+
+def test_complete_fresh_question_leaves_a_pending_operation(bundle: Path) -> None:
+    model = ScriptedModel([_plan(kind="clarify", operation="model_agreement"),
+                           _plan(operation="compare_places", metric=SLUG, places=["Nagpur", "Wardha"]),
+                           "Wardha has more extreme heat days."])
+    assistant = Assistant(model, bundle, slugs=(SLUG,))
+    first = assistant.ask("Do models agree under high emissions?")
+    answer = assistant.ask("Compare Nagpur and Wardha by extreme heat days.", pending=first.pending)
+    assert answer.kind == "analysis" and answer.plan.operation == "compare_places"
+    assert answer.plan.scenario == "ssp245"
+    assert model.calls[1][1]["content"].startswith("Compare Nagpur")
 
 
 def test_resumed_reply_cannot_switch_the_pending_operation(bundle: Path) -> None:
@@ -962,3 +1088,94 @@ def test_streamlit_outdoor_revision_resumes_a_declined_national_rank(
     assert len(app.dataframe[0].value) == 5
     assert any("The shortlist for India" in item.value for item in app.markdown)
     assert len(model.calls) == 1
+
+
+@pytest.fixture()
+def joint_bundle(tmp_path: Path) -> Path:
+    drought_prefix = "spi3_months_lt_minus1"
+    root = _write_bundle(tmp_path, ((SLUG, PREFIX), (SCREEN_DROUGHT_METRIC, drought_prefix)))
+    for slug, prefix, values in (
+        (SLUG, PREFIX, {"Alpha": [100, 99.999, 120], "Beta": [105, 80]}),
+        (SCREEN_DROUGHT_METRIC, drought_prefix, {"Alpha": [2, 2.1, 1.8], "Beta": [float("nan"), 0]}),
+    ):
+        for state, annual in values.items():
+            path = root / "metrics" / slug / "masters/admin/district" / f"state={state}.parquet"
+            frame = pd.read_parquet(path)
+            frame[f"{prefix}__ssp245__2040-2060__mean"] = annual
+            frame.to_parquet(path)
+    return root
+
+
+def test_joint_screen_confirms_cutoffs_and_keeps_context_for_a_revision(joint_bundle: Path) -> None:
+    model = ScriptedModel([])
+    assistant = Assistant(model, joint_bundle, slugs=(SLUG,))
+    first = assistant.ask("Which districts in Alpha face both serious heat and drought under SSP2-4.5?")
+    assert first.kind == "clarify" and first.table is None
+    assert "≥100 days/year" in first.text and "≥2 months/year" in first.text
+    initial = assistant.ask("1", pending=first.pending)
+    assert initial.kind == "analysis" and initial.coverage["units_qualifying"] == 1
+    assert [row["district"] for row in initial.table["rows"] if row["Screen result"] == "Both"] == ["Nagpur"]
+    assert "Wardha" not in render(initial)
+    updated = assistant.ask("What if we use 1.75 months?", previous=initial.remember_plan(None))
+    assert updated.plan.state == "Alpha" and updated.plan.scenario == "ssp245"
+    assert updated.plan.origins["scenario"].inherited
+    assert updated.plan.heat_drought.heat == initial.plan.heat_drought.heat
+    assert updated.coverage["units_qualifying"] == 2
+    assert "changed from 1 to 2 districts" in updated.text
+    assert any(row["district"] == "Akola" and row["Shortlist change"] == "Entered" for row in updated.table["rows"])
+    assert not model.calls
+
+
+def test_joint_screen_runs_two_explicit_conditions_without_confirmation(joint_bundle: Path) -> None:
+    assistant = Assistant(ScriptedModel([]), joint_bundle, slugs=(SLUG,))
+    answer = assistant.ask(
+        "Which districts in Alpha meet both heat and drought criteria? "
+        "Use more than 100 heat days with Tmax ≥35°C and at least 1.75 drought months with SPI-3 below -1."
+    )
+    assert answer.kind == "analysis" and answer.coverage["units_qualifying"] == 1
+    assert "Akola (Alpha)" in answer.text
+    assert answer.plan.heat_drought.heat.symbol == ">"
+    former = assistant.ask("Raise the drought cutoff to 2.", previous=answer.plan)
+    assert former.coverage["units_qualifying"] == 0
+    assert any(row["district"] == "Akola" and row["Shortlist change"] == "Left" for row in former.table["rows"])
+
+
+@pytest.mark.parametrize("criteria", [
+    "at least 100 heat days with Tmax >35°C and at least 2 drought months",
+    "at least 100 heat days and at least 2 drought months with SPI-3 below -2",
+    "at least 100 heat days and at least 13 drought months",
+    "at least 100 heat days and at least −2 drought months",
+    "at least 1,000 heat days and at least 2 drought months",
+])
+def test_joint_screen_rejects_other_indicator_definitions_and_invalid_cutoffs(joint_bundle: Path, criteria: str) -> None:
+    assistant = Assistant(ScriptedModel([]), joint_bundle, slugs=(SLUG,))
+    answer = assistant.ask(f"Screen districts for heat and drought using {criteria}.")
+    assert answer.kind == "error" and all(step["step"] != "execute" for step in answer.trace)
+
+
+def test_joint_screen_reports_missing_state_selection_without_substitution(joint_bundle: Path) -> None:
+    path = joint_bundle / "metrics" / SCREEN_DROUGHT_METRIC / "masters/admin/district/state=Beta.parquet"
+    frame = pd.read_parquet(path).drop(columns=["spi3_months_lt_minus1__ssp245__2040-2060__mean"])
+    frame.to_parquet(path)
+    assistant = Assistant(ScriptedModel([]), joint_bundle, slugs=(SLUG,))
+    state = assistant.ask("Which districts in Beta meet both heat and drought criteria?")
+    assert state.kind == "error" and "2040-2060 mean" in state.text
+    whole = assistant.ask("Screen districts across India for heat and drought using ≥100 heat days and ≥2 drought months.")
+    assert whole.kind == "analysis" and whole.coverage["units_missing"] == 2
+    assert all(row["Screen result"] == "Unevaluable" for row in whole.table["rows"] if row["state"] == "Beta")
+
+
+def test_streamlit_joint_screen_confirmation_and_evidence(joint_bundle: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    app = _streamlit_assistant(monkeypatch, Assistant(ScriptedModel([]), joint_bundle, slugs=(SLUG,)))
+    app.chat_input(key="irt_assistant_input").set_value(
+        "Which districts face both serious heat and drought concerns?",
+    ).run()
+    app.button(key="irt_assistant_option_0_1").click().run()
+    assert not app.exception and len(app.dataframe[0].value) == 5
+    assert any(expander.label == "Full district evidence" for expander in app.expander)
+    app.chat_input(key="irt_assistant_input").set_value("What if we use 1.75 months?").run()
+    chat = app.session_state["irt_assistant_chat"]
+    typed, latest = chat.turns[-1]
+    assert latest.kind == "analysis", (typed, latest.text, chat.previous.summary())
+    assert len(app.dataframe) == 2, list(app.exception)
+    assert "Shortlist change" in app.dataframe[1].value.columns

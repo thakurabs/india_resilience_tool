@@ -154,8 +154,8 @@ an isolated experiment, not a replacement operational rule.
 
 The [assistant product scope and architecture](assistant/ARCHITECTURE.md) describes
 place assessment, location screening, and future comparison for planning users
-(CHG-0817). The **Ask IRT** pilot implements district-level heat questions
-using published indicators (CHG-0963).
+(CHG-0817). The **Ask IRT** pilot uses published district heat indicators
+(CHG-0963) and supports a joint screen for heat and drought (CHG-0968).
 
 Start the dashboard with `streamlit run main.py` and select **Ask IRT**.
 The Streamlit server needs access to the published `processed_optimised` bundle
@@ -167,7 +167,14 @@ Use **New chat** to clear the conversation. Reloading the browser starts a new s
 The UI and CLI share the same assistant in `india_resilience_tool/assistant/`.
 The assistant validates the analysis plan, runs the calculation on published data,
 and checks numbers quoted in its answers. It discloses draft interpretations and
-defaults with the method and provenance. To use the CLI:
+defaults with the method and provenance. Explicit shortlist sizes, comparison
+windows, and threshold operators carry through validation. If a question needs
+clarification, reply to the focused question or start a complete new request.
+When the required observation series or daily threshold count is unavailable,
+the assistant names the gap. Rankings, comparisons, and threshold crossings
+include a finding computed from the results.
+
+To use the CLI:
 
 ```bash
 python -m india_resilience_tool.assistant.cli "Which five districts in Maharashtra will see the most extreme-heat days by mid-century?"
@@ -183,6 +190,24 @@ The follow-up applies one explicit tropical-night condition to the full district
 pool, then uses the previous ranking order and climate selections. The result
 shows both annual indicators and how many published districts could be evaluated.
 Open **Method and provenance** to inspect the calculation and climate selections.
+
+To screen for both heat and drought (CHG-0968), ask “Which districts face both
+serious heat and drought concerns?” Review the proposed selection and cutoffs,
+then choose **Use these criteria** or provide your own minimums. The screen
+applies both cutoffs to the selected climate window and reports coverage,
+qualifying districts, and the districts nearest each cutoff. Open **Full district
+evidence** to inspect the results, including districts with missing values.
+
+Try “What if we use 1.75 months?” to change only the drought cutoff and see
+which districts enter or leave. An explicit single question also works:
+
+> Screen districts across India for heat and drought using at least 100 heat days
+> with Tmax ≥35°C and at least 2 drought months with SPI-3 below −1. Use SSP2-4.5,
+> 2040–2060, ensemble mean.
+
+These cutoffs are examples for planning. The indicators summarize annual
+conditions over the projection window. Testing same-month heat and drought
+events requires time-aligned inputs.
 
 To revise a shortlist for outdoor workers (CHG-0967), ask “Which five districts
 across India have the highest heat risk?” and follow up with “I meant humid heat
