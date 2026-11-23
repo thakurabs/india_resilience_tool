@@ -1,8 +1,8 @@
-change_id: CHG-0956
+change_id: CHG-0957
 # National static coastal run: every coastal state and union territory in one go.
 # Paths are relative to this file. Settings are identical to the Odisha pilot and
 # the Kerala test; only the tiles, states and Lakshadweep proxies are new.
-work_dir: ../../scratch/coastal/national_india_20261122_v5
+work_dir: ../../scratch/coastal/national_india_20261123_v6
 # Per-tile inputs are shared across states and reused, never overwritten.
 sources_dir: ../../scratch/coastal/national_sources
 admin_dir: ../../../irt_data
@@ -58,6 +58,15 @@ rate_m_per_km: 0.0
 # used the highest reachable surface, which let the head-of-Bay level spread onto
 # lower-level coast (21.5% of yearly-high-water land, 10.6% of the lower estimate).
 flood_mode: local_level
+# CHG-0957 (user ruling 2026-11-23): each cell's own level is a smooth blend of the
+# COAST-RP points within 1 deg (weak extension to 2 deg), not its single nearest point,
+# which drew straight steps at the borders between points' areas in v5
+# (national_india_20261122_v5). Kulp & Strauss (2019) also interpolate from nearby points.
+local_level_interp: shepard
+local_level_radii_deg: [1.0, 2.0]
+local_level_weak_weight: 0.01
+local_level_step_cells: 10
+local_level_k: 48
 depth_threshold_m: 0.10
 # 1995-2014 minus 1993-2012 mean-sea-level epoch term, from the Paradip GTSM
 # annual means (CHG-0799 receipt: 0.6580520 - 0.6541520 m). Applied uniformly.

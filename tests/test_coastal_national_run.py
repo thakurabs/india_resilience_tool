@@ -277,3 +277,90 @@ def test_flood_mode_defaults_to_max_surface(tmp_path):
     p = tmp_path / "s.yml"
     p.write_text(yaml.safe_dump(spec))
     assert national_run.read_spec(p)["flood_mode"] == "max_surface"
+
+
+# --- CHG-0957: smooth local levels (modified Shepard, 1 deg + weak 2 deg) -------------
+
+def _pts(levels, lons, lats):
+    import pandas as pd
+
+    return pd.DataFrame({"lon": lons, "lat": lats})
+
+
+def test_shepard_level_is_continuous_across_the_border_between_points():
+    """Regression guard for v5's straight steps: no jump where the nearest point changes."""
+    pts = _pts(None, [86.0, 86.5], [20.0, 20.0])
+    lev = np.array([2.0, 3.0])
+    lon = np.linspace(85.9, 86.6, 2801)                        # ~28 m spacing, crosses 86.25
+    idx, w = national_run.shepard_weights(lon, np.full_like(lon, 20.05), pts)
+    level = (w * lev[idx]).sum(axis=1)
+    assert np.max(np.abs(np.diff(level))) < 0.005              # nearest point would jump 1.0 m
+    assert level[0] < 2.2 and level[-1] > 2.8
+
+
+def test_shepard_reproduces_a_uniform_level_and_stays_within_point_range():
+    pts = _pts(None, [70.0, 70.4, 70.9, 71.5], [22.0, 22.3, 22.1, 22.6])
+    lon, lat = np.meshgrid(np.linspace(69.5, 72.0, 60), np.linspace(21.5, 23.0, 40))
+    idx, w = national_run.shepard_weights(lon.ravel(), lat.ravel(), pts)
+    np.testing.assert_allclose(w.sum(axis=1), 1.0)
+    np.testing.assert_allclose((w * np.full(4, 1.7)[idx]).sum(axis=1), 1.7)
+    lev = np.array([1.0, 2.0, 1.5, 3.0])
+    v = (w * lev[idx]).sum(axis=1)
+    assert v.min() >= 1.0 - 1e-12 and v.max() <= 3.0 + 1e-12
+
+
+def test_shepard_beyond_outer_radius_takes_nearest_point():
+    pts = _pts(None, [80.0, 80.3], [15.0, 15.0])
+    lev = np.array([1.0, 2.0])
+    idx, w = national_run.shepard_weights(np.array([83.0]), np.array([15.0]), pts)  # ~3 deg away
+    assert (w * lev[idx]).sum() == pytest.approx(2.0)
+
+
+def test_coarse_grid_level_matches_direct_blend_and_is_smooth():
+    """The 300 m node grid + bilinear fill must stay close to the exact per-cell blend."""
+    from rasterio.transform import from_origin
+
+    pts = _pts(None, [86.02, 86.20, 86.45], [20.02, 20.10, 20.05])
+    lev = np.array([2.0, 3.2, 2.4])
+    h = w = 300
+    res = 1 / 3600
+    m = {"ground": np.zeros((h, w)), "transform": from_origin(86.0, 20.2, res, res),
+         "lat": 20.2 - (np.arange(h) + 0.5) * res}
+    spec = {"local_level_radii_deg": [1.0, 2.0], "local_level_weak_weight": 0.01,
+            "local_level_step_cells": 10, "local_level_k": 48}
+    cw = national_run.coarse_level_weights(m, pts, spec)
+    fine = national_run.smooth_local_level(cw, lev)
+    lon = 86.0 + (np.arange(w) + 0.5) * res
+    glon, glat = np.meshgrid(lon, m["lat"])
+    idx, wt = national_run.shepard_weights(glon.ravel(), glat.ravel(), pts)
+    exact = (wt * lev[idx]).sum(axis=1).reshape(h, w)
+    assert np.max(np.abs(fine - exact)) < 0.01
+    assert max(np.abs(np.diff(fine, axis=0)).max(), np.abs(np.diff(fine, axis=1)).max()) < 0.01
+
+
+def test_local_level_interp_validation(tmp_path):
+    import yaml
+
+    base = {k: "x" for k in ("work_dir", "sources_dir", "admin_dir", "coast_rp_points", "incois",
+                             "slr_master_dir", "riverine_extent_dir")}
+    base.update(tiles=["N20E086"], rate_m_per_km=0.0, halo_deg=0.15)
+    cases = [(dict(flood_mode="local_level", local_level_interp="shepard"), True),
+             (dict(flood_mode="max_surface", local_level_interp="shepard"), False),
+             (dict(flood_mode="local_level", local_level_interp="bogus"), False),
+             (dict(flood_mode="local_level", local_level_interp="shepard", local_level_radii_deg=[2, 1]), False)]
+    for extra, ok in cases:
+        p = tmp_path / "s.yml"
+        p.write_text(yaml.safe_dump({**base, **extra}))
+        if ok:
+            assert national_run.read_spec(p)["local_level_interp"] == "shepard"
+        else:
+            with pytest.raises(ValueError):
+                national_run.read_spec(p)
+
+
+def test_national_spec_uses_smooth_local_levels():
+    from pathlib import Path
+
+    spec = national_run.read_spec(Path("examples/coastal/national_india.yml"))
+    assert spec["local_level_interp"] == "shepard"
+    assert spec["local_level_radii_deg"] == [1.0, 2.0]

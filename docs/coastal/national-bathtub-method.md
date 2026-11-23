@@ -32,6 +32,21 @@
 > Mahanadi delta (N20E086) shrinks the flooded area by 18–32%; no cell floods that the
 > old mode left dry. The old mode stays available as `flood_mode: max_surface`.
 
+> **Smooth local levels, 23 November 2026 (CHG-0957; user ruling).** Taking each cell's
+> level from its single nearest COAST-RP point (v5) drew straight lines across the
+> maps: the level jumped by up to 1.8 m at the border between two points' areas (worst
+> where two Hooghly-estuary points meet the open coast). Each cell's level is now a
+> smooth blend of all points within 1° (about 110 km), each point's weight
+> ((R − d)/(R d))² falling to zero at 1°, plus a weak (×0.01) blend out to 2° so that
+> inland cells far from any point (Kutch, the Rann) are also smooth; only beyond 2° does
+> a cell take its nearest point (`local_level_interp: shepard`). Weights are computed on
+> a 300 m grid and filled in bilinearly. Kulp & Strauss (2019) likewise interpolate
+> from nearby points. Checked on all 96 tiles: largest step between neighbouring cells
+> 3 mm, no visible steps (v5: up to 1.8 m and about 7,000 visible step cells); flooded
+> area within 1–3% of v5 except yearly high water around Kolkata. Compared with
+> Climate Central (per-tile check), the choice of blending moves people at the annual
+> level by under 2 M and regional areas by under 2%.
+
 ## Why the direction changed
 
 The goal is a broad, scientifically defensible picture of possible future

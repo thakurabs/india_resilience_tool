@@ -19,6 +19,11 @@ spec ``flood_mode``:
   where every cell is judged against the level of ITS OWN nearest COAST-RP point and
   must connect to the sea through such cells; a higher level from another stretch of
   coast never spreads onto lower-level coast. Needs rate 0 for every run.
+  ``local_level_interp`` (CHG-0957) sets how each cell's own level is made from the
+  points: ``nearest`` (v5; steps at the borders between points' areas) or ``shepard``
+  (default for new specs: a smooth blend of all points within ``local_level_radii_deg``
+  [1, 2] degrees, weights ((R-d)/(R d))^2 falling to 0 at R, the outer radius weighted by
+  ``local_level_weak_weight``; continuous wherever a point lies within the outer radius).
 
 Terrain is DeltaDTM, with open water = DeltaDTM water classes plus the GEDTM30 water
 mask. Tiles are run with a halo from neighbouring tiles so water can cross tile
@@ -66,6 +71,7 @@ COMPARISON = "comparison"
 REFERENCE = ("yearly_high_water", "rp1")
 NODATA = -9999.0
 FLOOD_MODES = ("max_surface", "local_level")
+LEVEL_INTERPS = ("nearest", "shepard")
 
 
 def read_spec(path: Path) -> dict:
@@ -90,6 +96,17 @@ def read_spec(path: Path) -> dict:
         rates = [spec["rate_m_per_km"]] + [cr.get("rate_m_per_km", 0.0) for cr in spec.get("comparison_runs", [])]
         if any(float(r) != 0.0 for r in rates):
             raise ValueError("flood_mode local_level has no inland drop: every rate_m_per_km must be 0")
+    interp = spec.setdefault("local_level_interp", "nearest")
+    if interp not in LEVEL_INTERPS:
+        raise ValueError(f"local_level_interp must be one of {LEVEL_INTERPS}, got {interp!r}")
+    if interp != "nearest" and mode != "local_level":
+        raise ValueError("local_level_interp applies only to flood_mode local_level")
+    radii = spec.setdefault("local_level_radii_deg", [1.0, 2.0])
+    if len(radii) != 2 or not 0 < radii[0] < radii[1]:
+        raise ValueError("local_level_radii_deg must be [inner, outer] with 0 < inner < outer")
+    spec.setdefault("local_level_weak_weight", 0.01)
+    spec.setdefault("local_level_step_cells", 10)
+    spec.setdefault("local_level_k", 48)
     return spec
 
 
@@ -449,6 +466,67 @@ def nearest_point_index(m: dict, pts: pd.DataFrame, mask: np.ndarray | None = No
     return out
 
 
+def shepard_weights(lon: np.ndarray, lat: np.ndarray, pts: pd.DataFrame, radii=(1.0, 2.0),
+                    weak: float = 0.01, k: int = 48) -> tuple[np.ndarray, np.ndarray]:
+    """Smooth point-blending weights for cells at ``lon``/``lat`` (CHG-0957).
+
+    Modified Shepard weights ``((R - d) / (R d))**2`` over all points within the inner
+    radius, plus ``weak`` times the same kernel at the outer radius; distances in
+    degrees with longitude scaled by cos(mean point latitude), as in
+    :func:`nearest_point_index`. Each weight falls to zero at its radius, so the
+    blended level is continuous wherever a point lies within the outer radius;
+    beyond it the cell takes its nearest point. Rows sum to 1.
+
+    Returns:
+        (idx, w): ``(n, k)`` point indices and weights.
+    """
+    from scipy.spatial import cKDTree
+
+    kk = min(k, len(pts))
+    sc = np.cos(np.radians(np.nanmean(pts.lat)))
+    tree = cKDTree(np.column_stack([pts.lon.to_numpy() * sc, pts.lat.to_numpy()]))
+    d, idx = tree.query(np.column_stack([np.asarray(lon) * sc, np.asarray(lat)]), k=kk, workers=-1)
+    d, idx = d.reshape(len(lon), kk), idx.reshape(len(lon), kk)
+
+    def kern(r: float) -> np.ndarray:
+        return (np.clip(r - d, 0, None) / (r * np.maximum(d, 1e-9))) ** 2
+
+    w = kern(radii[0]) + weak * kern(radii[1])
+    none = w.sum(axis=1) == 0
+    w[none, 0] = 1.0
+    w /= w.sum(axis=1, keepdims=True)
+    return idx, w
+
+
+def coarse_level_weights(m: dict, pts: pd.DataFrame, spec: dict) -> dict:
+    """Shepard weights on a coarse node grid over the mosaic (every ``local_level_step_cells``)."""
+    h, w = m["ground"].shape
+    step = int(spec["local_level_step_cells"])
+    rr = np.unique(np.r_[np.arange(0, h, step), h - 1])
+    cc = np.unique(np.r_[np.arange(0, w, step), w - 1])
+    lon = m["transform"].c + (cc + 0.5) * m["transform"].a
+    lat = m["lat"][rr]
+    glon, glat = np.meshgrid(lon, lat)
+    idx, wt = shepard_weights(glon.ravel(), glat.ravel(), pts, spec["local_level_radii_deg"],
+                              spec["local_level_weak_weight"], spec["local_level_k"])
+    return dict(rows=rr, cols=cc, idx=idx, w=wt, shape=(h, w))
+
+
+def smooth_local_level(cw: dict, per_point: np.ndarray) -> np.ndarray:
+    """Each cell's own level: Shepard blend on the coarse nodes, bilinear to every cell."""
+    rr, cc = cw["rows"], cw["cols"]
+    node = (cw["w"] * per_point[cw["idx"]]).sum(axis=1).reshape(len(rr), len(cc))
+    h, w = cw["shape"]
+    fr, fc = np.arange(h), np.arange(w)
+    i = np.clip(np.searchsorted(rr, fr, side="right") - 1, 0, len(rr) - 2)
+    j = np.clip(np.searchsorted(cc, fc, side="right") - 1, 0, len(cc) - 2)
+    ty = ((fr - rr[i]) / (rr[i + 1] - rr[i]))[:, None]
+    tx = ((fc - cc[j]) / (cc[j + 1] - cc[j]))[None, :]
+    a, b = node[i][:, j], node[i][:, j + 1]
+    c, d = node[i + 1][:, j], node[i + 1][:, j + 1]
+    return (a * (1 - tx) + b * tx) * (1 - ty) + (c * (1 - tx) + d * tx) * ty
+
+
 def admin_raster(spec: dict, m: dict, blocks) -> tuple[np.ndarray, np.ndarray]:
     """Block index (-1 = none) and cell area (m2) on the tile core grid.
 
@@ -661,9 +739,12 @@ def run(spec: dict) -> Path:
         static["ids"] = np.unique(idx[static["inb"]])
         nearest = nearest_point_index(m, levels)
         if spec["flood_mode"] == "local_level":
-            # every passable cell is judged against its own nearest point (same tree and
-            # metric as the ocean seeds, so neighbouring tiles agree on shared cells)
-            static["local"] = nearest_point_index(m, levels, m["conduit"] | np.isfinite(m["ground"]))
+            if spec["local_level_interp"] == "shepard":
+                static["local_w"] = coarse_level_weights(m, levels, spec)
+            else:
+                # every passable cell is judged against its own nearest point (same tree and
+                # metric as the ocean seeds, so neighbouring tiles agree on shared cells)
+                static["local"] = nearest_point_index(m, levels, m["conduit"] | np.isfinite(m["ground"]))
         return m, static, nearest
 
     def flood(tile: str, m: dict, static: dict, nearest: np.ndarray, key: tuple[str, str], extra=None) -> None:
@@ -674,8 +755,11 @@ def run(spec: dict) -> Path:
             seed = bathtub.with_boundary_seeds(seed, *extra)
         rate = rates.get(key, spec["rate_m_per_km"])
         if spec["flood_mode"] == "local_level":
-            loc = static["local"]
-            local = np.where(loc >= 0, per_point[np.clip(loc, 0, None)], np.nan)
+            if "local_w" in static:
+                local = smooth_local_level(static["local_w"], per_point)
+            else:
+                loc = static["local"]
+                local = np.where(loc >= 0, per_point[np.clip(loc, 0, None)], np.nan)
             surface = bathtub.local_level_flood(m["ground"], local, m["conduit"], seed)
         else:
             surface = bathtub.attenuated_flood(m["ground"], seed, m["conduit"], m["dx"], m["dy"], rate)
@@ -684,7 +768,7 @@ def run(spec: dict) -> Path:
         depth = bathtub.land_depth(surface, m["ground"], m["conduit"])[rs, cs]
         write_depth(work / "depth" / f"{key[0]}__{key[1]}" / f"{tile}.tif", depth, m,
                     dict(change_id="CHG-0813d", scenario=key[0], bound=key[1], rate_m_per_km=str(rate),
-                         flood_mode=spec["flood_mode"],
+                         flood_mode=spec["flood_mode"], local_level_interp=spec["local_level_interp"],
                          method=((f"connected bathtub, inland drop {rate} m/km" if spec["flood_mode"] == "max_surface"
                                   else "connected bathtub against each cell's own nearest-point level (CHG-0956)")
                                  + "; DeltaDTM + GEDTM30 water union; cross-tile exchange"),
