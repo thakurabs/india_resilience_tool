@@ -602,7 +602,8 @@ def test_premise_rejection_in_risk_terms_is_flagged_when_not_corrected(bundle: P
     # R05 regression (CHG-0864/0865): "Nagpur does not have a higher heat risk" cannot survive unflagged.
     bad = "Nagpur does not have a higher heat risk than Wardha: 80.0 vs 90.0 days."
     model = ScriptedModel([_plan(operation="compare_places", metric=SLUG, places=["Nagpur", "Wardha"]), bad, bad])
-    answer = Assistant(model, bundle, slugs=(SLUG,)).ask("Why does Nagpur have a higher heat risk than Wardha?")
+    answer = Assistant(model, bundle, slugs=(SLUG,)).ask(
+        "Compare Nagpur and Wardha by extreme heat days. Does that measure differences in heat risk?")
     assert answer.notes[0].startswith("Check: the written explanation did not pass")
     assert "does not have a higher heat risk" not in answer.text
     assert "Wardha is higher than Nagpur" in answer.text
@@ -653,7 +654,7 @@ def test_clarification_shows_metric_labels_not_ids(bundle: Path) -> None:
                             "period": None, "assumptions": [],
                             "clarify_question": f"Which district and metric from ['{SLUG}']?",
                             "clarify_options": [SLUG]}])
-    answer = Assistant(model, bundle, slugs=(SLUG,)).ask("Do the models agree about which places get worse?")
+    answer = Assistant(model, bundle, slugs=(SLUG,)).ask("Do the models agree about the direction of change?")
     assert SLUG not in answer.text and "['" not in answer.text
     assert "Extreme Heat Days" in answer.text
 
@@ -709,7 +710,7 @@ def test_advice_decline_attaches_the_district_heat_profile(bundle: Path) -> None
                             "scenario": None, "period": None, "assumptions": [],
                             "unsupported_reason": "policy advice is out of scope"}])
     answer = Assistant(model, bundle, slugs=(SLUG,)).ask(
-        "What should the district administration do to reduce heat deaths in Nagpur?")
+        "What should I personally do to reduce heat deaths in Nagpur?")
     assert answer.kind == "unsupported"
     assert answer.table["rows"][0]["baseline"] == 50.0 and answer.table["rows"][0]["future"] == 80.0
     assert "cannot show how many people may die from heat" in answer.text
@@ -731,6 +732,24 @@ def test_profile_is_framed_heat_only_with_one_planning_call(bundle: Path) -> Non
     assert "Heat indicators only" in answer.text
     assert "from 50 to 80 days/year" in answer.text
     assert len(model.calls) == 1 and [step["step"] for step in answer.trace] == ["resolve", "execute"]
+
+
+def test_district_brief_uses_a_common_selection_and_preserves_heat_scope(tmp_path: Path) -> None:
+    root = _write_bundle(tmp_path, ((SLUG, PREFIX), ("pr_max_5day_precip", "max_5day_precip_mm"),
+                                  (SCREEN_DROUGHT_METRIC, "spi3_months_lt_minus1")))
+    rain = root / "metrics/pr_max_5day_precip/masters/admin/district/state=Alpha.parquet"
+    frame = pd.read_parquet(rain).drop(columns=["max_5day_precip_mm__ssp585__2040-2060__median"])
+    frame.to_parquet(rain)
+    plan = _plan(operation="profile", places=["Nagpur"])
+    assistant = Assistant(ScriptedModel([plan, plan]), root, slugs=(SLUG,))
+    brief = assistant.ask("What are Nagpur's main climate concerns under SSP5-8.5? Use the ensemble median.")
+    assert brief.kind == "analysis" and brief.plan.operation == "district_brief"
+    assert "2 of 3 hazard groups" in brief.text
+    assert "Heavy rainfall** · Paired values are unavailable" in brief.text
+    assert "Meteorological drought" in brief.text and "months/year" in brief.text
+    heat = assistant.ask("Give me a climate profile for Nagpur focused on heat.")
+    assert heat.plan.operation == "profile"
+    assert len(heat.table["rows"]) == 1 and "Heat indicators only" in heat.text
 
 
 def test_profile_highlights_distinct_indicators_and_keeps_incomplete_evidence(tmp_path: Path) -> None:
@@ -827,7 +846,7 @@ R10_RAW = {"kind": "unsupported",
 def test_r10_replay_omitted_district_is_recovered_from_the_question(bundle: Path) -> None:
     # CHG-0872: the model dropped "Nagpur" in all three round-2 repetitions.
     answer = Assistant(ScriptedModel([dict(R10_RAW)]), bundle, slugs=(SLUG,)).ask(
-        "What should the district administration do to reduce heat deaths in Nagpur?")
+        "What should Nagpur do to reduce heat deaths?")
     assert answer.kind == "unsupported" and answer.table is not None
     assert answer.table["title"] == "Heat indicators for Nagpur, Alpha"
     assert answer.table["rows"][0]["future"] == 80.0  # default SSP2-4.5 2040-2060
@@ -839,6 +858,32 @@ def test_attached_advice_evidence_keeps_an_explicit_scenario(bundle: Path) -> No
         "Under high emissions, what should Nagpur do to reduce heat deaths?")
     assert answer.table["rows"][0]["future"] == 95.0  # ssp585 2040-2060
     assert any("SSP5-8.5" in n and "from your question" in n for n in answer.notes)
+
+
+def test_district_heat_guidance_cites_sources_and_preserves_climate_selections(bundle: Path) -> None:
+    model = ScriptedModel([])
+    answer = Assistant(model, bundle, slugs=(SLUG,)).ask(
+        "How should the local authorities in Wardha prepare for heat-related illness under high emissions?")
+    assert answer.kind == "analysis" and "Wardha, Alpha" in answer.text
+    assert "ncdc.mohfw.gov.in/uploads/pdf/heat12.pdf" in answer.text and "sachet.ndma.gov.in/About" in answer.text
+    assert "cannot estimate heat deaths" in answer.text
+    assert answer.plan.scenario == "ssp585" and answer.table["rows"][0]["future"] == 105.0
+    assert "reviewed_sources" in render(answer, show_trace=True)
+    assert not model.calls
+
+
+def test_indicator_methodology_distinguishes_indicator_and_ensemble_weights(bundle: Path) -> None:
+    model = ScriptedModel([])
+    assistant = Assistant(model, bundle, slugs=(SLUG,))
+    composite = assistant.ask("What inputs and weights go into the heat-risk score?")
+    assert composite.kind == "analysis" and "no approved composite heat-risk index" in composite.text
+    assert "available models equally" in composite.text
+    indicator = assistant.ask("How are extreme heat days calculated?")
+    assert indicator.kind == "analysis" and "daily maximum temperature is at least 35°C" in indicator.text
+    assert any("docs/technical_guidance_note.md" in note for note in indicator.notes)
+    assert any("nccs.nasa.gov" in note for note in indicator.notes)
+    assert "reviewed_sources" in render(indicator, show_trace=True)
+    assert not model.calls
 
 
 def test_ambiguous_or_several_named_places_are_not_reduced_to_one(bundle: Path) -> None:
@@ -857,7 +902,7 @@ def test_r05_replay_model_filled_selections_are_still_defaults(bundle: Path) -> 
     raw = {"kind": "compare_places", "metric": SLUG, "scenario": "ssp245", "period": "2040-2060",
            "statistic": "mean", "places": ["Nagpur", "Wardha"], "state": "Alpha"}
     model = ScriptedModel([raw, "Wardha has more extreme heat days than Nagpur: 90.0 vs 80.0."])
-    answer = Assistant(model, bundle, slugs=(SLUG,)).ask("Why does Nagpur have a higher heat risk than Wardha?")
+    answer = Assistant(model, bundle, slugs=(SLUG,)).ask("Compare Nagpur and Wardha by extreme heat days.")
     assert {k: c.origin for k, c in answer.plan.origins.items()} == {
         "scenario": "default", "period": "default", "statistic": "default"}
     assert "Your question gave no time period or emissions scenario" in answer.text
@@ -886,9 +931,9 @@ def test_r09_replay_clarification_states_the_limit_and_resumes_to_an_answer(bund
                            {"kind": "analysis", "operation": "model_agreement", "metric": SLUG},
                            "All 5 models show an increase for Nagpur."])
     assistant = Assistant(model, bundle, slugs=(SLUG,))
-    first = assistant.ask("Do the climate models agree about which places will become more concerning?")
+    first = assistant.ask("Do the climate models agree on the direction of change?")
     assert first.kind == "clarify"
-    assert first.text.startswith("I cannot assess agreement about which districts rank highest.")
+    assert first.text.startswith("This analysis compares the direction of change in one district")
     assert "Which district should I use?" in first.text and not first.plan.clarify_options
     second = assistant.ask("Nagpur", pending=first.pending)
     assert second.kind == "clarify" and second.plan.places[0].district == "Nagpur"
@@ -902,7 +947,7 @@ def test_r09_replay_clarification_states_the_limit_and_resumes_to_an_answer(bund
 def test_r09_rep1_replay_asks_at_once_instead_of_exhausting_three_plans(bundle: Path) -> None:
     r09_rep1 = {"kind": "clarify", "operation": "model_agreement", "assumptions": ["Please choose a metric."]}
     answer = Assistant(ScriptedModel([r09_rep1]), bundle, slugs=(SLUG,)).ask(
-        "Do the climate models agree about which places will become more concerning?")
+        "Do the climate models agree on the direction of change?")
     assert answer.kind == "clarify"
     assert len([t for t in answer.trace if t["step"] == "resolve"]) == 1
 
@@ -949,7 +994,7 @@ def test_r03_replay_malformed_clarify_asks_for_the_measure_and_resumes(bundle: P
     model = ScriptedModel([r03_raw, {"kind": "analysis", "operation": "rank", "metric": SLUG, "limit": 5},
                            "Akola has 100.0 days, Wardha 90.0, Nagpur 80.0, Kota 90.0 and Akola (Beta) 80.0."])
     assistant = Assistant(model, bundle, slugs=(SLUG,))
-    first = assistant.ask("Which five districts across India have the highest heat risk?")
+    first = assistant.ask("Which districts across India have the highest heat risk?")
     assert first.kind == "clarify" and first.text.startswith("I can't rank or compare overall heat risk")
     answer = assistant.ask("Extreme heat days", pending=first.pending)
     assert answer.kind == "analysis"
@@ -998,7 +1043,20 @@ def test_stated_period_parsing() -> None:
 # ----- gaps found in the 2026-11-22 live re-run (cravis/runs/irt-20261122) --------------------------
 
 def _agreement_clarification(assistant: Assistant):
-    return assistant.ask("Do the climate models agree about which places will become more concerning?")
+    return assistant.ask("Do the climate models agree on the direction of change?")
+
+
+def test_spatial_agreement_uses_explicit_scope_metric_and_limit(two_metric_bundle: Path) -> None:
+    model = ScriptedModel([])
+    assistant = Assistant(model, two_metric_bundle, slugs=(SLUG, OUTDOOR))
+    answer = assistant.ask("Do models agree which districts in Beta will see the largest increase in outdoor WBGT? "
+                           "Show me one district by mid-century under SSP2-4.5.")
+    assert answer.kind == "analysis" and answer.plan.operation == "spatial_agreement"
+    assert (answer.plan.state, answer.plan.metric.slug, answer.plan.limit) == ("Beta", OUTDOOR, 1)
+    assert answer.coverage["units_comparable"] == 2 and answer.coverage["models_used"] == 5
+    assert answer.table["rows"][0]["models in shortlist"] == 5
+    assert "2 distinct districts appeared at least once" in answer.text  # exact ties in the synthetic bundle
+    assert "statistic" not in answer.plan.origins and not model.calls
 
 
 def test_live_r09_turn2_model_filled_metric_is_proposed_not_used(bundle: Path) -> None:
@@ -1028,8 +1086,8 @@ def test_yes_accepts_the_proposed_measure(bundle: Path) -> None:
                                       "places": ["Nagpur", "Wardha"]},
                            "Wardha has more extreme heat days than Nagpur: 90.0 vs 80.0."])
     assistant = Assistant(model, bundle, slugs=(SLUG,))
-    first = assistant.ask("Why does Nagpur have a higher heat risk than Wardha?")
-    assert first.kind == "clarify" and first.text.startswith("I can't rank or compare overall heat risk")
+    first = assistant.ask("Compare modeled heat in Nagpur and Wardha.")
+    assert first.kind == "clarify" and "Which heat measure" in first.text
     answer = assistant.ask("yes", pending=first.pending)
     assert answer.kind == "analysis" and answer.plan.metric.slug == SLUG
     assert [r["district"] for r in answer.table["rows"]] == ["Nagpur", "Wardha"]
@@ -1045,11 +1103,32 @@ def test_district_invented_while_answering_is_asked_again(bundle: Path) -> None:
     assert "Which district should I use?" in answer.text
 
 
-def test_live_r03_risk_clarification_without_metric_keeps_the_risk_caveat(bundle: Path) -> None:
-    # Live: the model left the metric empty, and the clarification lost the risk caveat.
-    model = ScriptedModel([{"kind": "clarify", "operation": "rank", "limit": 5}])
-    answer = Assistant(model, bundle, slugs=(SLUG,)).ask("Which five districts across India have the highest heat risk?")
-    assert answer.text.startswith("I can't rank or compare overall heat risk")
+def test_heat_risk_rank_clarifies_the_purpose_and_keeps_selection(bundle: Path) -> None:
+    model = ScriptedModel([])
+    assistant = Assistant(model, bundle, slugs=(SLUG,))
+    first = assistant.ask("Which two districts in Beta have the highest heat risk under high emissions?")
+    assert first.kind == "clarify" and "shortlist 2 districts in Beta" in first.text
+    assert "I can't rank overall heat risk" in first.text
+    answer = assistant.ask("1", pending=first.pending)
+    assert answer.kind == "analysis"
+    assert (answer.plan.state, answer.plan.limit, answer.plan.scenario) == ("Beta", 2, "ssp585")
+    assert len(answer.table["rows"]) == 2 and not model.calls
+
+
+def test_heat_risk_comparison_returns_a_scoped_partial_answer(bundle: Path) -> None:
+    model = ScriptedModel([])
+    answer = Assistant(model, bundle, slugs=(SLUG,)).ask("Why is heat risk in Wardha higher than in Nagpur?")
+    assert answer.kind == "analysis" and "Wardha is higher than Nagpur" in answer.text
+    assert "I can't measure overall heat risk" in answer.text
+    assert "local heat-illness or mortality records" in answer.text and not model.calls
+
+
+def test_heat_risk_comparison_uses_the_named_planning_purpose(two_metric_bundle: Path) -> None:
+    model = ScriptedModel([])
+    answer = Assistant(model, two_metric_bundle, slugs=(SLUG, OUTDOOR)).ask(
+        "Compare the heat risk for outdoor workers in Wardha and Nagpur.")
+    assert answer.kind == "analysis" and answer.plan.metric.slug == OUTDOOR
+    assert "Outdoor WBGT Days" in answer.text and not model.calls
 
 
 def test_live_r04_reply_naming_outdoor_work_selects_outdoor_wbgt(two_metric_bundle: Path) -> None:
@@ -1063,14 +1142,14 @@ def test_live_r04_reply_naming_outdoor_work_selects_outdoor_wbgt(two_metric_bund
     assert answer.kind == "analysis" and answer.plan.metric.slug == OUTDOOR
     assert answer.plan.limit == 5 and answer.plan.state is None
     assert "5 of 5 published districts" in answer.text
-    assert len(model.calls) == 1
+    assert not model.calls
 
 
 def test_outdoor_revision_after_a_decline_keeps_explicit_scope_and_selections(two_metric_bundle: Path) -> None:
     model = ScriptedModel([_plan(kind="unsupported", unsupported_category="composite_risk")])
     assistant = Assistant(model, two_metric_bundle, slugs=(SLUG, OUTDOOR))
     declined = assistant.ask(
-        "Which two districts in Alpha have the highest heat risk in 2040–2060 under SSP5-8.5? Use the median."
+        "Which two districts in Alpha have the highest heat risk index in 2040–2060 under SSP5-8.5? Use the median."
     )
     assert declined.kind == "unsupported"
     answer = assistant.ask("What about outdoor workers?", previous=declined.remember_plan(None))
@@ -1121,7 +1200,7 @@ def test_unrelated_question_does_not_inherit_a_declined_ranking(two_metric_bundl
     model = ScriptedModel([_plan(kind="unsupported", unsupported_category="composite_risk"),
                            _plan(operation="profile", places=["Nagpur"]), "Here are the heat indicators."])
     assistant = Assistant(model, two_metric_bundle, slugs=(SLUG, OUTDOOR))
-    declined = assistant.ask("Which two districts in Alpha have the highest heat risk under SSP5-8.5?")
+    declined = assistant.ask("Which two districts in Alpha have the highest heat risk index under SSP5-8.5?")
     answer = assistant.ask("Tell me about Nagpur.", previous=declined.remember_plan(None))
     assert answer.kind == "analysis" and answer.plan.operation == "profile"
     assert answer.plan.scenario == "ssp245"
@@ -1133,7 +1212,7 @@ def test_streamlit_outdoor_revision_resumes_a_declined_national_rank(
     model = ScriptedModel([_plan(kind="unsupported", unsupported_category="composite_risk")])
     app = _streamlit_assistant(monkeypatch, Assistant(model, two_metric_bundle, slugs=(SLUG, OUTDOOR)))
     app.chat_input(key="irt_assistant_input").set_value(
-        "Which five districts across India have the highest heat risk?",
+        "Which five districts across India have the highest heat risk index?",
     ).run()
     app.chat_input(key="irt_assistant_input").set_value(
         "I meant humid heat affecting outdoor workers. Reconsider the shortlist.",

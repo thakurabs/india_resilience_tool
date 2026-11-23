@@ -61,6 +61,21 @@ class BundleReader:
         frame = _read(self._state_file(slug, "yearly_models", place.state))
         return frame[frame["district_key"] == place.key].copy()
 
+    def model_windows(self, slug: str, *, state: Optional[str], scenario: str,
+                      period: str, baseline_period: str) -> pd.DataFrame:
+        """Read only the annual model fields and windows needed for a district shortlist."""
+        columns = ["district_key", "model", "scenario", "year", "value"]
+        windows = [("historical", baseline_period), (scenario, period)]
+        filters = []
+        for experiment, window in windows:
+            start, end = map(int, window.split("-"))
+            filters.append([("scenario", "==", experiment), ("year", ">=", start), ("year", "<=", end)])
+        directory = self._state_file(slug, "yearly_models", "").parent
+        files = ([self._state_file(slug, "yearly_models", state)] if state
+                 else sorted(directory.glob("state=*.parquet")))
+        frames = [pd.read_parquet(path, columns=columns, filters=filters) for path in files if path.is_file()]
+        return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame(columns=columns)
+
     def places(self, slug: str) -> list[Place]:
         """Every district published for ``slug``."""
         frame = self.master(slug)

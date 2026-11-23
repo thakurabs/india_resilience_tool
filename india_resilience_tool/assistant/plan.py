@@ -58,6 +58,28 @@ _RANK_FOLLOWUP = re.compile(
     r"(?:ranking|shortlist)|(?:that|the same)\s+(?:ranking|shortlist)|just the top)\b", re.IGNORECASE)
 _OUTDOOR_RANK_REPLY = re.compile(
     r"(?:(?:what|how) about |for )?(?:outdoor workers?|outdoor work|outdoor wbgt)[.?!]?", re.IGNORECASE)
+_HEAT_RISK = re.compile(r"\bheat(?:[- ]stress)? risk\b", re.IGNORECASE)
+_RISK_OTHER_SCOPE = re.compile(
+    r"\b(?:index|composite|ceew|cravis|blocks?|wards?|humidity|humid heat|drought|rain\w*|flood\w*|"
+    r"observed|records?|today|current\w*|deaths?|mortality|vulnerability|exposure|should|recommend\w*)\b",
+    re.IGNORECASE)
+_RISK_COMPARISON = re.compile(
+    r"\b(?:why|compare|comparison|than|versus|vs\.?|difference)\b", re.IGNORECASE)
+_HEAT_PURPOSES = {
+    SCREEN_HEAT_METRIC: re.compile(r"\b(?:daytime heat|hot days)\b", re.IGNORECASE),
+    "tasmin_tropical_nights_gt25": re.compile(r"\b(?:hot nights|warm nights|overnight heat|nighttime heat)\b",
+                                            re.IGNORECASE),
+    OUTDOOR_WORK_METRIC: re.compile(OUTDOOR_WORK_RE.pattern + r"|\boutdoor wbgt\b", re.IGNORECASE),
+}
+_MODEL_CONSENSUS = re.compile(r"\bmodels?\b[^.?!]*\b(?:agree\w*|consensus)\b"
+                              r"|\b(?:agree\w*|consensus)\b[^.?!]*\bmodels?\b", re.IGNORECASE)
+_SPATIAL_CONSENSUS = re.compile(
+    r"\b(?:which|among|across) (?:the )?(?:districts?|places)\b"
+    r"|\b(?:district|national) (?:rankings?|shortlists?)\b", re.IGNORECASE)
+_OTHER_CONSENSUS = re.compile(
+    r"\b(?:rain\w*|drought|flood\w*|blocks?|villages?|exposure|vulnerability|composite|heat[- ]risk index|"
+    r"multi[- ]hazard|all hazards|observed|current\w*|today|least|lowest|decrease\w*|compare scenarios)\b",
+    re.IGNORECASE)
 _REVIEW_SLOTS = re.compile(
     rf"\b(?:assess|review|screen|investigate|shortlist|prioriti[sz]e|pick|choose|which|look at|capacity for|room for)\s+"
     rf"(?:(?:only|the top|the first)\s+)?({_COUNT})\b|"
@@ -407,6 +429,93 @@ def resolve_outdoor_rank(
     errors = _master_selection_errors(metric, (plan.scenario, plan.period, plan.statistic),
                                       _ranking_states(plan.state, catalogue))
     return (None, errors) if errors else (plan, [])
+
+
+def resolve_heat_risk(
+    question: str, base: Optional[ResolvedPlan], catalogue: dict[str, MetricEntry], places: list[Place], *,
+    resuming: bool = False,
+) -> Optional[tuple[Optional[ResolvedPlan], list[str]]]:
+    """Resolve generic heat-risk comparisons and rankings using published indicators."""
+    named_metrics = [entry.slug for entry in catalogue.values() if metric_named(question, entry.label, entry.slug)]
+    if _RISK_OTHER_SCOPE.search(question) or len(named_metrics) > 1:
+        return None
+    if not resuming and (not _HEAT_RISK.search(question)
+                         or re.search(r"\d\s*(?:°\s*c|degrees?)\b", question, re.IGNORECASE)):
+        return None
+    purposes = [slug for slug, pattern in _HEAT_PURPOSES.items() if pattern.search(question)]
+    groups = places_named_in(question, places)
+    if not resuming and not named_metrics and len(groups) == 2 and all(len(group) == 1 for group in groups):
+        slug = purposes[0] if len(purposes) == 1 else SCREEN_HEAT_METRIC
+        if len(purposes) <= 1 and _RISK_COMPARISON.search(question) and slug in catalogue:
+            raw = {"kind": "analysis", "operation": "compare_places", "metric": slug,
+                   "places": [group[0].label for group in groups]}
+            return validate_plan(raw, catalogue, places, question=question)
+    if not resuming and (groups or not _asked_for_rank(question) or named_metrics):
+        return None
+
+    request = _rank_request(question, places, base if resuming else None, bare_limit=resuming)
+    if not resuming and (request.scope is None or request.limit is None):
+        return None
+    state = None if request.scope == "India" else request.scope
+    metric = catalogue.get((named_metrics or purposes)[0]) if len(named_metrics or purposes) == 1 else None
+    plan = ResolvedPlan("analysis", operation="rank", metric=metric, state=state,
+                        rank_request=request, limit=request.limit, interpretation=(
+                            "outdoor_work_heat_stress" if metric and metric.slug == OUTDOOR_WORK_METRIC else None))
+    _apply_selections(plan, {}, question, base if resuming else None, catalogue)
+    if metric is None:
+        return _clarification(plan, "rank_purpose", ["metric"]), []
+    errors = _master_selection_errors(metric, (plan.scenario, plan.period, plan.statistic),
+                                      _ranking_states(state, catalogue))
+    return (None, errors) if errors else (plan, [])
+
+
+def resolve_spatial_agreement(
+    question: str, catalogue: dict[str, MetricEntry], places: list[Place],
+) -> Optional[tuple[Optional[ResolvedPlan], list[str]]]:
+    """Resolve geographic agreement on the largest changes in a published heat indicator."""
+    if not (_MODEL_CONSENSUS.search(question) and _SPATIAL_CONSENSUS.search(question)):
+        return None
+    if _OTHER_CONSENSUS.search(question) or places_named_in(question, places):
+        return None
+    states, national = _rank_scope(question, places)
+    if len(states) > 1:
+        return None, ["choose one published state or all India for model agreement"]
+    if not states and not national and re.search(r"\b(?:districts?|places)\s+(?:in|within)\s+", question, re.I):
+        return None, ["name a published state or select all India for model agreement"]
+
+    named = [entry for entry in catalogue.values() if metric_named(question, entry.label, entry.slug)]
+    if not named:
+        purposes = [slug for slug, pattern in _HEAT_PURPOSES.items() if pattern.search(question)]
+        if any(slug not in catalogue for slug in purposes):
+            return None, ["the requested heat indicator is unavailable for model agreement"]
+        named = [catalogue[slug] for slug in purposes]
+    if len(named) > 1:
+        return None, ["select one published heat indicator for model agreement"]
+    if not named and re.search(r"\b(?:wbgt|humid heat|tmax|tmin|heat index|temperature|warming)\b|\d\s*°",
+                                question, re.IGNORECASE):
+        return None, ["name a published heat indicator with annual per-model values for this analysis"]
+    metric = named[0] if named else catalogue.get(SCREEN_HEAT_METRIC)
+    if metric is None or not metric.has_yearly_models:
+        return None, ["the selected heat indicator needs a published annual series for each climate model"]
+
+    request = _rank_request(question, places)
+    if _RANK_LIMIT.search(question) and request.limit is None:
+        return None, [f"shortlist size must be between 1 and {MAX_LIMIT}"]
+    count = request.limit or 5
+    plan = ResolvedPlan("analysis", operation="spatial_agreement", metric=metric,
+                        state=states[0] if states else None, limit=count)
+    _apply_selections(plan, {}, question, None, catalogue)
+    scenarios = {re.sub(r"[^0-9]", "", value) for value in
+                 re.findall(r"\bssp\s*\d\s*[-–]?\s*\d\.?\d\b", question, re.IGNORECASE)}
+    if scenarios and scenarios != {plan.scenario.removeprefix("ssp")}:
+        return None, ["choose one supported future emissions scenario for model agreement"]
+    if plan.scenario == DEFAULTS["baseline_scenario"] or int(plan.period[:4]) < 2015:
+        return None, ["select a future model window and scenario to compare with the historical reference"]
+    if stated_comparison_periods(question) or stated_statistic(question) == "median":
+        return None, ["this analysis ranks changes in each model's mean relative to the 1990–2010 reference"]
+    plan.origins.pop("statistic")
+    plan.defaults_used = [name for name in plan.defaults_used if name != "statistic"]
+    return plan, []
 
 
 def resolve_rank_filter(

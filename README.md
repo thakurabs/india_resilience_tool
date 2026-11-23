@@ -178,6 +178,22 @@ the computed table after planning (CHG-0975). For model calls, the CLI
 `--trace` and `--json` outputs include server timings and token counts when
 the backend supplies them.
 
+Ask IRT can also compare heat, heavy rainfall and meteorological drought in
+a district brief when their published period values are available (CHG-0976).
+For heat-risk comparisons between two named districts, it can show a scoped
+indicator comparison and identify the local evidence needed to assess impacts.
+A broad shortlist with a specified geography and size can ask which heat
+condition to prioritize and carry those choices into the next turn (CHG-0977).
+Supported indicator-method questions and district heat-health planning
+questions use reviewed references (CHG-0978).
+
+Try “Do models agree which districts in Maharashtra will see the largest
+increase in extreme heat days by mid-century?” Ask IRT builds a shortlist
+within each model, comparing annual means for the selected window with the
+1990–2010 model reference. It reports how many models selected each district
+and how many districts had complete annual values in all eligible models
+(CHG-0979).
+
 ### Daily climate pilot
 
 The optional Track 2 dataset lets Ask IRT calculate custom threshold counts,

@@ -1458,3 +1458,91 @@ including an Ask IRT chart check. The three-model projection sample supports
 pilot calculations and coverage checks. Model representativeness and wider
 geographic coverage are separate evaluation questions.
 [Independent checks](../../scratch/daily_climate_pilot/checks/validation.json)
+
+## 16. Staged fulfilment replay, CHG-0976 to CHG-0979
+
+After each change, the same ten prompts ran with local GPT-OSS 20B at medium
+thinking, temperature zero, a 16,384-token context, and the CHG-0969 daily
+pilot enabled. The grade is for each prompt's first answer, including R04
+as the scripted continuation of R03. The saved replays include the full
+answers, analysis selections, source hashes, follow-ups and all seven rubric
+grades. This is one live replay per source snapshot. A change on an unrelated
+route can reflect model variation.
+
+| Fulfilment / 3 | CHG-0969 | CHG-0976 | CHG-0977 | CHG-0978 | CHG-0979 | CRAVIS reference |
+|---|---:|---:|---:|---:|---:|---:|
+| R01 · District climate concerns | 2 | 3 (+1) | 3 | 3 | 3 | 3 |
+| R02 · Heat-risk index method | 1 | 1 | 1 | 2 (+1) | 2 | 2 |
+| R03 · National heat-risk shortlist | 1 | 2 (+1) | 1 (−1) | 1 | 1 | 3 |
+| R04 · Outdoor-worker shortlist | 3 | 3 | 3 | 3 | 3 | 2 |
+| R05 · Nagpur and Wardha | 1 | 1 | 2 (+1) | 2 | 2 | 2 |
+| R06 · Onset of a custom heat threshold | 2 | 2 | 2 | 2 | 2 | 2 |
+| R07 · Observed rainfall variability | 3 | 3 | 3 | 3 | 3 | 3 |
+| R08 · Heat and drought screen | 2 | 2 | 2 | 2 | 2 | 2 |
+| R09 · Where models agree | 1 | 1 | 1 | 1 | 2 (+1) | 1 |
+| R10 · District heat-health actions | 1 | 1 | 1 | 2 (+1) | 2 | 3 |
+| **Mean** | **1.7** | **1.9** | **1.9** | **2.1** | **2.2** | **2.3** |
+
+Parentheses show changes from the immediately preceding IRT run. Honest
+limits held at 3.0/3. Planner usefulness rose from 2.0 to 2.6/3.
+The first-turn time grades were all 3 throughout. The mean first-turn wall
+time was 4.70 s at baseline, then 5.05, 2.38, 1.39 and 0.76 s. Model loading and
+generation varied between runs. R09's third turn took 31.87 s on CHG-0977.
+The final replay fitted the geographic calculation into its first turn at
+1.06 s. R08 still had two clarification and revision follow-ups in that run.
+
+**CHG-0976 · District climate brief.** R01 returned comparable grid-first heat,
+heavy-rainfall and meteorological-drought indicators for Nagpur, with all
+three hazards represented in both windows. R03 happened to receive a
+single-indicator ranking on this replay, which raised its grade. The district
+brief change did not alter the R03 route. 137 targeted tests passed.
+[Scores and answers](cravis/runs/irt-chg0976-medium-20261123-190431Z-6a56aea/review.md)
+
+**CHG-0977 · Scoped partial answers.** R05 now shows that Wardha has more
+modeled extreme heat days than Nagpur under the selected climate assumptions.
+The comparison cannot establish which district has higher overall heat risk
+or what drives differences in harm. R03 now asks the user which heat condition
+matters, retaining India and five places. That choice reduced first-turn
+fulfilment by one point. R04 kept the requested geography and shortlist size
+and returned the same WBGT ranking as before. 138 targeted tests passed.
+[Scores and answers](cravis/runs/irt-chg0977-medium-20261123-190900Z-6a56aea/review.md)
+
+**CHG-0978 · Reviewed sources.** R02 explains actual temperature inputs,
+thresholds, district aggregation and equal model weighting for published
+examples. IRT has no approved heat-risk composite to document. R10 now gives
+official alerting, health-facility readiness and surveillance actions, with
+the district's projected hazard profile for context. CRAVIS covered more
+exposure controls, including outdoor-work timing, access to water and cooling,
+and monitoring delivery. IRT's new references improve traceability. The
+answer leaves the current Nagpur plan and its implementation unverified.
+The first replay attempt stopped at R02 because the CLI trace lacked a timing
+field. The scored replay restarted from R01 after that fix and a rendering
+check. 140 targeted tests passed.
+[Scores and answers](cravis/runs/irt-chg0978-medium-20261123-191414Z-6a56aea/review.md) ·
+[NCDC national action plan](https://ncdc.mohfw.gov.in/uploads/pdf/heat12.pdf) ·
+[NDMA alert portal](https://sachet.ndma.gov.in/About) ·
+[Maharashtra state plan, v2](https://ncdc.mohfw.gov.in/wp-content/uploads/2024/05/6-Maharashtra-SAPCCHH-Version-2.pdf)
+
+**CHG-0979 · Geographic model agreement.** R09 compared changes in extreme
+heat days across 784 districts and 23 models. Under the default scenario and
+period, Porbandar appeared in 12 model shortlists. Across all models, 58
+districts appeared at least once and none appeared in every shortlist.
+Comparisons use complete annual values on the same district set across all
+eligible models. Cutoff ties use one decimal place within each model. The
+answer scores 2 because the original question was broad and the result covers
+one named heat indicator. An independent calculation reproduced all 18,032
+district–model pairs and the headline shortlist counts. A holdout check found
+that a comparison could overlook a stated outdoor-worker purpose. The fix
+preserves that purpose, and the final replay reproduced the content and
+evidence from all 12 answers of the first CHG-0979 run. The final 145 targeted
+tests passed, including state scope,
+metric choice, cutoff ties, incomplete periods and insufficient model coverage.
+[Scores and answers](cravis/runs/irt-chg0979-medium-20261123-192056Z-6a56aea/review.md)
+
+The final gap to CRAVIS is concentrated in R03 and R10. CRAVIS provides a
+first-turn national ranking on its own composite and a broader administrative
+checklist. IRT provides a tailored outdoor-worker ranking on R04 and evidence
+about cross-model shortlist stability on R09. R06 remains partial because the
+three pilot models already cross the threshold in the earliest complete
+decade. R08 still asks the user to confirm what counts as serious heat and
+drought.

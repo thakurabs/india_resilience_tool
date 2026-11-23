@@ -42,6 +42,41 @@ def test_rank_display_values_are_not_float32_artifacts() -> None:
     assert result.rows[0]["value"] == 158.1
 
 
+def test_spatial_agreement_requires_common_complete_years_and_preserves_ties() -> None:
+    places = [Place("State", district, district) for district in ("A", "B", "C", "D", "E")]
+    changes = {"A": (10, 20), "B": (10.04, 5), "C": (2, 19), "D": (100, np.nan), "E": (np.inf, 15)}
+    years = [(1990, "historical"), (1991, "historical"), (2040, "ssp245"), (2041, "ssp245")]
+    annual = pd.DataFrame(
+        [{"district_key": district, "model": model, "scenario": scenario, "year": year,
+          "value": 100 if scenario == "historical" else 100 + change}
+         for district, pair in changes.items() for model, change in zip(("one", "two"), pair)
+         for year, scenario in years if (district, model, year) != ("E", "two", 2041)]
+    )
+    result = ops.spatial_agreement(annual, places, scenario="ssp245", period="2040-2041",
+                                   baseline_period="1990-1991", limit=1, metric_label="Days",
+                                   units="days/year", higher_is_worse=True, scope="State")
+    assert result.coverage == {"units_total": 5, "units_comparable": 3, "models_published": 2, "models_used": 2}
+    assert result.rows == [{"district": "A", "state": "State", "models in shortlist": 2,
+                            "share of models (%)": 100.0, "median change (days/year)": 15.0,
+                            "lowest change (days/year)": 10.0, "highest change (days/year)": 20.0}]
+    assert result.facts == {"ever_selected": 2, "always_selected": 1}
+
+
+@pytest.mark.parametrize("models", [[], ["only"]])
+def test_spatial_agreement_reports_when_there_are_too_few_models(models: list[str]) -> None:
+    places = [Place("State", district, district) for district in ("A", "B")]
+    annual = pd.DataFrame(
+        [(place.key, model, scenario, year, value) for place in places for model in models
+         for scenario, year, value in (("historical", 1990, 5), ("ssp245", 2040, 6))],
+        columns=["district_key", "model", "scenario", "year", "value"],
+    )
+    result = ops.spatial_agreement(annual, places, scenario="ssp245", period="2040-2040",
+                                   baseline_period="1990-1990", limit=1, metric_label="Days",
+                                   units="days/year", higher_is_worse=True, scope="State")
+    assert result.facts["status"] == "insufficient"
+    assert result.coverage["models_used"] == len(models) and not result.rows
+
+
 def test_heat_drought_screen_joins_by_key_and_uses_unrounded_values() -> None:
     heat = _districts([200, 99.999, 366, 1])
     heat["district_key"] = ["a", "b", "c", "d"]

@@ -642,3 +642,63 @@ def model_agreement(models: pd.DataFrame, *, scenario: str, period: str, baselin
         notes=notes,
         facts=facts,
     )
+
+
+def spatial_agreement(
+    annual: pd.DataFrame, places: list[Place], *, scenario: str, period: str, baseline_period: str,
+    limit: int, metric_label: str, units: str, higher_is_worse: bool, scope: str,
+) -> OperationResult:
+    """Count models placing the same district among their largest adverse changes."""
+    names = {place.key: place for place in places}
+    keys = ["district_key", "model"]
+    data = annual[annual["district_key"].isin(names) & annual["model"].notna()].copy()
+    if data.duplicated([*keys, "scenario", "year"]).any():
+        raise ValueError("duplicate annual values for a district and climate model")
+    data["value"] = pd.to_numeric(data["value"], errors="coerce").astype("float64")
+    finite = data[np.isfinite(data["value"])]
+    means = []
+    for experiment, window in (("historical", baseline_period), (scenario, period)):
+        start, end = map(int, window.split("-"))
+        selection = finite[(finite["scenario"] == experiment) & finite["year"].between(start, end)]
+        summaries = selection.groupby(keys, observed=True)["value"].agg(["count", "mean"])
+        means.append(summaries.loc[summaries["count"] == end - start + 1, "mean"])
+    deltas = (means[1] - means[0]).dropna().unstack("model")
+    models_used = len(deltas.columns)
+    common = deltas.dropna()
+    coverage = {"units_total": len(names), "units_comparable": len(common),
+                "models_published": data["model"].nunique(), "models_used": models_used}
+    columns = ["district", "state", "models in shortlist", "share of models (%)",
+               f"median change ({units})", f"lowest change ({units})", f"highest change ({units})"]
+    direction = "increase" if higher_is_worse else "decrease"
+    result = OperationResult(
+        "spatial_agreement", f"Model shortlist agreement for {scope} · {metric_label}", columns, [],
+        (f"Mean annual value in {period} ({scenario}) minus {baseline_period} (historical) in each model. "
+         "Require every year in both periods and use the same eligible district set in each model. "
+         f"Each model selects up to {limit} districts with the largest {direction}, including cutoff ties at "
+         f"{DISPLAY_DECIMALS} decimal place. List districts by model count, then median change in the adverse "
+         "direction, then name. Model shares describe this ensemble and do not estimate probabilities."),
+        coverage=coverage,
+    )
+    if models_used < 2 or len(common) < 2:
+        result.facts["status"] = "insufficient"
+        return result
+    if models_used < MIN_MODELS:
+        result.notes.append(f"Only {models_used} models had paired data. Treat their agreement as indicative.")
+    signed = common if higher_is_worse else -common
+    rounded = signed.round(DISPLAY_DECIMALS)
+    ranks = rounded.where(rounded > 0).rank(axis=0, method="min", ascending=False)
+    included = ranks.le(limit).sum(axis=1)
+    result.facts.update(ever_selected=int(included.gt(0).sum()), always_selected=int(included.eq(models_used).sum()))
+    summary = pd.DataFrame({
+        "count": included, "median": common.median(axis=1), "min": common.min(axis=1), "max": common.max(axis=1),
+    })
+    summary["district"] = summary.index.map(lambda key: names[key].district)
+    summary["state"] = summary.index.map(lambda key: names[key].state)
+    ordered = summary[summary["count"] > 0].sort_values(
+        ["count", "median", "district", "state"], ascending=[False, not higher_is_worse, True, True])
+    result.rows = [
+        dict(zip(columns, (row["district"], row["state"], int(row["count"]), _round(100 * row["count"] / models_used),
+                           _round(row["median"]), _round(row["min"]), _round(row["max"]))))
+        for _, row in ordered.head(limit).iterrows()
+    ]
+    return result

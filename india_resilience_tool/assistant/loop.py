@@ -30,12 +30,13 @@ from typing import Any, Optional
 
 import pandas as pd
 
+from india_resilience_tool.assistant import evidence
 from india_resilience_tool.assistant import operations as ops
 from india_resilience_tool.assistant.catalogue import (DEFAULTS, HEAT_METRICS, INTERPRETATIONS, SCENARIO_LABELS,
-                                                       SCREEN_DROUGHT_METRIC, build_catalogue,
+                                                       SCREEN_DROUGHT_METRIC, SCREEN_HEAT_METRIC, build_catalogue,
                                                        temperature_count_capability)
 from india_resilience_tool.assistant.checks import analysis_claim_errors, unsupported_claims
-from india_resilience_tool.assistant.context import MODEL, USER, fresh_question
+from india_resilience_tool.assistant.context import MODEL, USER, fresh_question, places_named_in
 from india_resilience_tool.assistant.data import BundleReader
 from india_resilience_tool.assistant.daily_climate import DailyRequestError, execute_daily_query, resolve_daily_query
 from india_resilience_tool.assistant.llm import ChatModel, ModelError, parse_json
@@ -43,12 +44,19 @@ from india_resilience_tool.assistant.plan import (HISTORICAL_OPERATIONS, OUTDOOR
                                                   PLAN_SCHEMA, PROPOSED_DROUGHT_MINIMUM, PROPOSED_HEAT_MINIMUM,
                                                   SINGLE_PLACE_OPERATIONS, UNSUPPORTED_CATEGORIES,
                                                   ResolvedPlan, is_rank_followup, metric_choice_errors, resolve_heat_drought,
-                                                  resolve_outdoor_rank, resolve_rank_filter, scope_errors, validate_plan)
+                                                  resolve_heat_risk,
+                                                  resolve_outdoor_rank, resolve_rank_filter, resolve_spatial_agreement,
+                                                  scope_errors, validate_plan)
 from india_resilience_tool.assistant.rules import rules_for
 from india_resilience_tool.data.daily_climate import DailyClimateReader
 
 MAX_PLAN_TRIES = 3
 NUMBER_RE = re.compile(r"(?<![A-Za-z0-9_])-?\d+(?:,\d{3})*(?:\.\d+)?")
+BRIEF_RAIN_METRIC = "pr_max_5day_precip"
+DISTRICT_BRIEF_RE = re.compile(
+    r"\b(?:climate (?:concerns?|hazards?|risks?|profile|outlook)|multi[- ]hazard)\b", re.IGNORECASE)
+HEAT_ONLY_RE = re.compile(
+    r"\b(?:heat[- ](?:only|related)|temperature only|(?:focus(?:ed)? on|only) heat)\b", re.IGNORECASE)
 
 # Question wording that asks about risk rather than a hazard (CHG-0864).
 RISK_QUESTION_RE = re.compile(r"\b(risks?|risky|vulnerab\w*|deaths?|mortality|dying)\b", re.IGNORECASE)
@@ -83,8 +91,8 @@ MISSING_DATA: tuple[tuple[re.Pattern, str], ...] = (
 # Public decline reasons written by code, by category (R2-P03).
 DECLINE_REASONS: dict[str, str] = {
     "advice": "Recommending actions or policies is outside what this assistant does: it reports climate hazard data.",
-    "methodology": ("I can't look up how an index or method was built: this assistant has no methodology records "
-                    "yet, and IRT has no approved composite heat-risk index. It reports individual heat indicators."),
+    "methodology": ("I don't have a reviewed source for that method. IRT has no approved composite heat-risk index. "
+                    "Ask about a specific published indicator to see available calculation details."),
     "observed_records": "Observed weather records are not available here: every value is climate-model output.",
     "non_heat_hazard": ("I can answer district heat questions and screen for heat and drought together. "
                         "This request needs a different analysis."),
@@ -95,14 +103,14 @@ DECLINE_REASONS: dict[str, str] = {
 GENERIC_DECLINE = "This is outside what the published heat data can answer."
 # The limit each operation states when it has to ask (R2-P02).
 OPERATION_LIMITS: dict[str, str] = {
-    "model_agreement": ("I cannot assess agreement about which districts rank highest. I can assess agreement on the "
-                        "direction of change for one district and one heat indicator."),
+    "model_agreement": "This analysis compares the direction of change in one district on one heat indicator.",
     "profile": "This analysis works for one district at a time.",
     "compare": "This analysis works for one district at a time.",
     "threshold_crossing": "This analysis works for one district at a time.",
 }
 # Operations whose answer depends on a chosen period.
-PERIOD_OPERATIONS = ("rank", "compare_places", "profile", "compare", "model_agreement", "screen_places")
+PERIOD_OPERATIONS = ("rank", "compare_places", "profile", "district_brief", "compare", "model_agreement",
+                     "screen_places", "spatial_agreement")
 SCREENING_QUESTIONS = {
     "candidates": ("Which 2–10 districts should I screen? Give the full candidate list, for example "
                    "“Districts: Akola (Maharashtra), Nagpur (Maharashtra), Wardha (Maharashtra)”."),
@@ -169,8 +177,14 @@ class Assistant:
         self.places = self.reader.places(next(iter(self.catalogue)))
         self.daily = DailyClimateReader(daily_root or Path(os.getenv("IRT_ASSISTANT_DAILY_DIR") or
                                                            (Path(bundle_root) / "daily_series")))
-        self.drought_metric = (build_catalogue(Path(bundle_root), (SCREEN_DROUGHT_METRIC,))[SCREEN_DROUGHT_METRIC]
-                               if self.reader.states(SCREEN_DROUGHT_METRIC) else None)
+        optional = tuple(slug for slug in (SCREEN_DROUGHT_METRIC, BRIEF_RAIN_METRIC) if self.reader.states(slug))
+        extra = build_catalogue(Path(bundle_root), optional)
+        self.drought_metric = extra.get(SCREEN_DROUGHT_METRIC)
+        self.brief_metrics = {
+            "Heat": self.catalogue.get(SCREEN_HEAT_METRIC),
+            "Heavy rainfall": extra.get(BRIEF_RAIN_METRIC),
+            "Meteorological drought": self.drought_metric,
+        }
 
     # ----- prompts -------------------------------------------------------------------------
     def _resolver_prompt(self) -> str:
@@ -290,6 +304,15 @@ class Assistant:
 
     def _execute(self, plan: ResolvedPlan, *, previous: Optional[ResolvedPlan] = None) -> ops.OperationResult:
         entry = plan.metric
+        if plan.operation == "spatial_agreement":
+            baseline = DEFAULTS["baseline_period"]
+            annual = self.reader.model_windows(entry.slug, state=plan.state, scenario=plan.scenario, period=plan.period,
+                                               baseline_period=baseline)
+            places = [place for place in self.places if plan.state is None or place.state == plan.state]
+            units = "days/year" if entry.units == "days" else "percentage points" if entry.units == "%" else entry.units
+            return ops.spatial_agreement(annual, places, scenario=plan.scenario, period=plan.period,
+                                         baseline_period=baseline, limit=plan.limit, metric_label=entry.label,
+                                         units=units, higher_is_worse=entry.higher_is_worse, scope=plan.state or "India")
         if plan.operation == "screen_heat_drought":
             drought = self.drought_metric
             screen = plan.heat_drought
@@ -339,18 +362,31 @@ class Assistant:
             return ops.screen_places(frame, column, plan.places, review_slots=plan.review_slots,
                                      metric_label=entry.label)
         place = plan.places[0]
-        if plan.operation == "profile":
+        if plan.operation in ("profile", "district_brief"):
             rows = {}
             baseline = (DEFAULTS["baseline_scenario"], DEFAULTS["baseline_period"])
-            for slug, metric in self.catalogue.items():
+            brief = plan.operation == "district_brief"
+            entries = ({entry.slug: entry for entry in self.brief_metrics.values() if entry}
+                       if brief else self.catalogue)
+            for slug, metric in entries.items():
                 if not (metric.supports(plan.scenario, plan.period, plan.statistic, state=place.state)
                         and metric.supports(*baseline, plan.statistic, state=place.state)):
                     continue
                 frame = self.reader.master(slug, place.state)
                 match = frame[frame["district_key"] == place.key]
                 rows[slug] = match.iloc[0] if not match.empty else None
-            return ops.profile(rows, self.catalogue, scenario=plan.scenario, period=plan.period,
-                               statistic=plan.statistic, baseline=baseline, place_label=place.label)
+            result = ops.profile(rows, entries, scenario=plan.scenario, period=plan.period,
+                                 statistic=plan.statistic, baseline=baseline, place_label=place.label)
+            if brief:
+                paired = {row["metric"]: row for row in result.rows}
+                result.operation = "district_brief"
+                result.title = f"Climate hazard evidence for {place.label}"
+                result.facts["groups"] = {family: paired.get(entry.label) if entry else None
+                                           for family, entry in self.brief_metrics.items()}
+                result.coverage["hazards_requested"] = len(self.brief_metrics)
+                result.coverage["hazards_compared"] = sum(row is not None and row["change"] is not None
+                                                          for row in result.facts["groups"].values())
+            return result
         if plan.operation == "compare":
             frame = self.reader.master(entry.slug, place.state)
             matches = frame[frame["district_key"] == place.key]
@@ -498,6 +534,14 @@ class Assistant:
             if "scope" in plan.missing:
                 return "Should I rank outdoor heat across India or within a particular state?", []
             return "How many districts should I include in the outdoor-heat shortlist?", []
+        if plan.clarify_reason == "rank_purpose":
+            labels = [self.catalogue[slug].label for slug in
+                      (SCREEN_HEAT_METRIC, "tasmin_tropical_nights_gt25", OUTDOOR_WORK_METRIC)
+                      if slug in self.catalogue]
+            scope = "across India" if plan.state is None else f"in {plan.state}"
+            return (f"I can shortlist {plan.limit} districts {scope} using a published heat indicator. "
+                    "I can't rank overall heat risk without exposure and vulnerability evidence. "
+                    "Which heat condition should the shortlist prioritize?", labels)
         if plan.clarify_reason == "screening":
             return SCREENING_QUESTIONS[plan.missing[0]], plan.clarify_options
         if plan.clarify_reason == "model":
@@ -598,6 +642,38 @@ class Assistant:
         text += ("\n\nWith heat indicators I can rank districts, profile a district, compare periods or scenarios, "
                  "find when a heat threshold is reached, or check whether climate models agree for one district.")
         return Answer("unsupported", text, plan=plan, trace=trace, seconds=time.perf_counter() - started)
+
+    def _source_answer(self, question: str, started: float) -> Optional[Answer]:
+        entries = {**self.catalogue, **{entry.slug: entry for entry in self.brief_metrics.values() if entry}}
+        method = evidence.indicator_method(question, entries)
+        if method is not None:
+            text, citations = method
+            elapsed = time.perf_counter() - started
+            return Answer("analysis", text, notes=citations, seconds=elapsed,
+                          trace=[{"step": "reviewed_sources", "topic": "indicator_method", "seconds": elapsed}])
+        if not (ADVICE_RE.search(question) and evidence.DISTRICT_HEAT_PLANNING.search(question)
+                and evidence.PUBLIC_AUTHORITY.search(question)):
+            return None
+        groups = places_named_in(question, self.places)
+        if len(groups) != 1 or len(groups[0]) != 1:
+            return None
+        place = groups[0][0]
+        plan, _ = validate_plan({"kind": "analysis", "operation": "profile", "places": [place.label]},
+                                self.catalogue, self.places, question=question)
+        text = evidence.district_heat_guidance(place.label, place.state)
+        t0 = time.perf_counter()
+        trace = [{"step": "reviewed_sources", "topic": "district_heat_health", "seconds": round(t0 - started, 2)}]
+        if plan is None:
+            return Answer("analysis", text + "\n\nThe requested projection selection is unavailable.",
+                          trace=trace, seconds=time.perf_counter() - started)
+        result = self._execute(plan)
+        trace.append({"step": "execute", "operation": "profile", "rows": len(result.rows),
+                      "seconds": round(time.perf_counter() - t0, 2)})
+        profile = self._profile_finding(plan, result)
+        table = {"title": result.title, "columns": result.columns, "rows": result.rows} if result.rows else None
+        return Answer("analysis", f"{text}\n\n{profile}", table=table, plan=plan, coverage=result.coverage,
+                      notes=self._disclosures(plan, result, question), seconds=time.perf_counter() - started,
+                      trace=trace)
 
     # ----- explanation and its checks ------------------------------------------------------
     def _allowed_numbers(self, plan: ResolvedPlan, result: ops.OperationResult) -> list[float]:
@@ -800,6 +876,22 @@ class Assistant:
                     for row in result.facts["highlights"]]
         return "\n\n".join([headline, "\n".join(findings)]) if findings else headline
 
+    def _district_brief_finding(self, plan: ResolvedPlan, result: ops.OperationResult) -> str:
+        scenario = self._selection_value(plan, "scenario")
+        heading = (f"**Climate hazard brief for {plan.places[0].label}**\n\n"
+                   f"Comparing the {DEFAULTS['baseline_period']} model reference with {plan.period} under "
+                   f"{scenario}, ensemble {plan.statistic}. "
+                   f"{result.coverage['hazards_compared']} of {result.coverage['hazards_requested']} hazard groups "
+                   "had values in both periods.")
+        findings = []
+        for family, row in result.facts["groups"].items():
+            if row and row["change"] is not None:
+                units = {"days": "days/year", "months": "months/year"}.get(row["units"], row["units"])
+                findings.append(f"- **{family}** · {row['metric']} from {row['baseline']:g} to {row['future']:g} {units}.")
+            else:
+                findings.append(f"- **{family}** · Paired values are unavailable for this selection.")
+        return heading + "\n\n" + "\n".join(findings)
+
     def _analysis_headline(self, plan: ResolvedPlan, result: ops.OperationResult) -> str:
         """Produce a concise finding for the common operations, directly from computed results."""
         if plan.operation == "rank":
@@ -819,6 +911,31 @@ class Assistant:
         if plan.operation in ("compare", "compare_places"):
             return result.facts.get("key_finding", "There are too few published values to compare the requested districts.")
         return ""
+
+    def _spatial_agreement_finding(self, plan: ResolvedPlan, result: ops.OperationResult) -> str:
+        scope = plan.state or "India"
+        coverage = result.coverage
+        supported = coverage["models_used"]
+        metric = plan.metric.label
+        direction = "increases" if plan.metric.higher_is_worse else "decreases"
+        heading = (f"Across {scope}, I compared where models project the largest {direction} in **{metric}**. "
+                   f"This uses {plan.period} under {self._selection_value(plan, 'scenario')} against the "
+                   f"{DEFAULTS['baseline_period']} model reference.")
+        coverage_text = (f"{supported} of {coverage['models_published']} published models had at least one complete "
+                         f"district pair. {coverage['units_comparable']} of {coverage['units_total']} districts had "
+                         "complete annual values in both windows for every model used.")
+        if result.facts.get("status") == "insufficient":
+            finding = "Agreement needs at least two models and two districts with comparable data."
+        elif not result.rows:
+            finding = f"No comparable district had a qualifying change in the indicated direction at the reported precision."
+        else:
+            lead = result.rows[0]
+            finding = (f"**{lead['district']} ({lead['state']})** appeared in {lead['models in shortlist']} of "
+                       f"{supported} model shortlists. Across the ensemble, {result.facts['ever_selected']} distinct "
+                       f"districts appeared at least once and {result.facts['always_selected']} appeared in every shortlist.")
+        return "\n\n".join([heading, finding, coverage_text,
+                            f"Each model selects up to {plan.limit} districts plus ties at the cutoff. "
+                            "The results describe one heat indicator."])
 
     def _daily_answer(self, question: str, started: float) -> Optional[Answer]:
         if not self.daily.products:
@@ -878,6 +995,9 @@ class Assistant:
         daily = self._daily_answer(question, started)
         if daily is not None:
             return daily
+        sourced = self._source_answer(question, started)
+        if sourced is not None:
+            return self._audit(sourced)
         if base and base.daily_query is not None:
             base = None
         if base and base.kind == "unsupported" and not is_rank_followup(question, base):
@@ -893,19 +1013,32 @@ class Assistant:
             filter_plan = resolve_rank_filter(
                 question, base, self.catalogue, resume=bool(pending and base.clarify_reason == "rank_filter"),
             )
+            spatial_plan = resolve_spatial_agreement(question, self.catalogue, self.places) if pending is None else None
+            risk_plan = None
             if joint_plan is not None:
                 plan, errors = joint_plan
                 trace.append({"step": "resolve_heat_drought", "seconds": round(time.perf_counter() - started, 2)})
             elif outdoor_plan is not None:
                 plan, errors = outdoor_plan
                 trace.append({"step": "resolve_outdoor_rank", "seconds": round(time.perf_counter() - started, 2)})
+            elif spatial_plan is not None:
+                plan, errors = spatial_plan
+                trace.append({"step": "resolve_spatial_agreement", "seconds": round(time.perf_counter() - started, 2)})
             elif pending and pending.plan.operation == "screen_places":
                 plan, errors = validate_plan(
                     {"kind": "analysis", "operation": "screen_places"}, self.catalogue, self.places,
                     question=context, base=base, pending_operation="screen_places", reply=question,
                 )
             elif filter_plan is None:
-                plan, errors = self._resolve(question, context, base, pending, trace)
+                risk_plan = resolve_heat_risk(
+                    question, base, self.catalogue, self.places,
+                    resuming=bool(pending and base.clarify_reason == "rank_purpose"),
+                )
+                if risk_plan is not None:
+                    plan, errors = risk_plan
+                    trace.append({"step": "resolve_heat_risk", "seconds": round(time.perf_counter() - started, 2)})
+                else:
+                    plan, errors = self._resolve(question, context, base, pending, trace)
             else:
                 plan, errors = filter_plan
         except ModelError as exc:
@@ -929,7 +1062,10 @@ class Assistant:
         if plan.kind == "unsupported":
             return self._audit(self._decline(context, plan, trace, started))
 
-        lead = (self._unstated_selection_lines(plan) if plan.operation == "screen_heat_drought"
+        if (plan.operation == "profile" and (self.brief_metrics["Heavy rainfall"] or self.drought_metric)
+                and DISTRICT_BRIEF_RE.search(context) and not HEAT_ONLY_RE.search(context)):
+            plan.operation = "district_brief"
+        lead = (self._unstated_selection_lines(plan) if plan.operation in ("screen_heat_drought", "spatial_agreement")
                 else self._lead(context, plan))
         t0 = time.perf_counter()
         try:
@@ -937,6 +1073,9 @@ class Assistant:
         except (KeyError, ValueError, FileNotFoundError) as exc:
             if plan.operation == "screen_heat_drought":
                 return Answer("error", f"I could not screen the districts for heat and drought: {exc}",
+                              plan=plan, trace=trace, seconds=time.perf_counter() - started)
+            if plan.operation == "spatial_agreement":
+                return Answer("error", f"I could not compare the models' district shortlists: {exc}",
                               plan=plan, trace=trace, seconds=time.perf_counter() - started)
             if not plan.rank_filter and plan.operation != "screen_places" and outdoor_plan is None:
                 raise
@@ -946,6 +1085,12 @@ class Assistant:
                           seconds=time.perf_counter() - started)
         trace.append({"step": "execute", "operation": plan.operation, "seconds": round(time.perf_counter() - t0, 2),
                       "rows": len(result.rows)})
+        if plan.operation == "spatial_agreement":
+            text = "\n\n".join([self._spatial_agreement_finding(plan, result), *lead])
+            table = {"title": result.title, "columns": result.columns, "rows": result.rows} if result.rows else None
+            return self._audit(Answer("analysis", text, table=table, plan=plan, coverage=result.coverage,
+                                      notes=self._disclosures(plan, result, context), trace=trace,
+                                      seconds=time.perf_counter() - started))
         if plan.operation == "screen_heat_drought":
             finding = self._heat_drought_finding(plan, result)
             table = {"title": result.title, "columns": result.columns, "rows": result.rows}
@@ -956,6 +1101,16 @@ class Assistant:
             text = "\n\n".join([self._outdoor_rank_finding(plan, result, base), *lead])
             table = {"title": result.title, "columns": result.columns, "rows": result.rows} if result.rows else None
             return self._audit(Answer("analysis", text, table=table, plan=plan, coverage=result.coverage,
+                                      notes=self._disclosures(plan, result, context), trace=trace,
+                                      seconds=time.perf_counter() - started))
+        if risk_plan is not None:
+            finding = self._analysis_headline(plan, result) if result.rows else "No published values matched this selection."
+            parts = [finding, *lead]
+            if plan.operation == "compare_places":
+                parts.append("Investigating the difference in impacts would require comparing who is exposed, "
+                             "their access to protection, and local heat-illness or mortality records.")
+            table = {"title": result.title, "columns": result.columns, "rows": result.rows} if result.rows else None
+            return self._audit(Answer("analysis", "\n\n".join(parts), table=table, plan=plan, coverage=result.coverage,
                                       notes=self._disclosures(plan, result, context), trace=trace,
                                       seconds=time.perf_counter() - started))
         if plan.operation == "screen_places":
@@ -971,8 +1126,9 @@ class Assistant:
             return self._audit(Answer("analysis", "\n\n".join([*lead, self._code_summary(result)]),
                                       table=table, plan=plan, notes=self._disclosures(plan, result, context),
                                       trace=trace, seconds=time.perf_counter() - started, coverage=result.coverage))
-        if plan.operation == "profile":
-            finding = self._profile_finding(plan, result)
+        if plan.operation in ("profile", "district_brief"):
+            finding = (self._district_brief_finding(plan, result) if plan.operation == "district_brief"
+                       else self._profile_finding(plan, result))
             parts = [*lead, finding] if TODAY_RE.search(context) or RISK_QUESTION_RE.search(context) else [finding, *lead]
             table = {"title": result.title, "columns": result.columns, "rows": result.rows} if result.rows else None
             return self._audit(Answer("analysis", "\n\n".join(parts), table=table, plan=plan, trace=trace,
