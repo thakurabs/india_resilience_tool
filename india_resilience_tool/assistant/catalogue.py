@@ -34,6 +34,7 @@ _TEMPERATURE_COUNT_OPERATIONS = {
 SCREEN_HEAT_METRIC = "txge35_extreme_heat_days"
 SCREEN_DROUGHT_METRIC = "spi3_count_months_lt_minus1"
 HEATWAVE_DAYS = "hwfi_tmean_90p"
+DAYTIME_HEAT_SCREEN = "daytime"
 
 
 @dataclass(frozen=True)
@@ -49,6 +50,12 @@ class ShortlistPurpose:
 
 
 SHORTLIST_PURPOSES = {
+    DAYTIME_HEAT_SCREEN: ShortlistPurpose(
+        "Daytime heat screening", SCREEN_HEAT_METRIC, (),
+        "This preliminary screen measures how often daily maximum temperatures reach 35°C. "
+        "Assessing impacts also requires evidence on who is exposed and how well they can cope.",
+        "What decision should this shortlist inform? I can tailor it for hospital preparedness, "
+        "outdoor-worker protection or data-centre siting."),
     "hazard": ShortlistPurpose(
         "General heatwave hazard screening", HEATWAVE_DAYS, (SCREEN_HEAT_METRIC,),
         "The ranking uses days in spells of at least five consecutive days above the local day-of-year "

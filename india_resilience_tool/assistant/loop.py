@@ -33,7 +33,7 @@ import pandas as pd
 
 from india_resilience_tool.assistant import evidence
 from india_resilience_tool.assistant import operations as ops
-from india_resilience_tool.assistant.catalogue import (DEFAULTS, HEAT_METRICS, INTERPRETATIONS, SCENARIO_LABELS,
+from india_resilience_tool.assistant.catalogue import (DAYTIME_HEAT_SCREEN, DEFAULTS, HEAT_METRICS, INTERPRETATIONS, SCENARIO_LABELS,
                                                        SCREEN_DROUGHT_METRIC, SCREEN_HEAT_METRIC, SHORTLIST_METRICS,
                                                        SHORTLIST_PURPOSES, MetricEntry, build_catalogue,
                                                        temperature_count_capability)
@@ -1002,6 +1002,12 @@ class Assistant:
         coverage_text = f"{coverage['units_with_values']} of {coverage['units_total']} published {level}s had values."
         headline = (f"The shortlist for {scope} supports **{purpose.label.lower()}**. "
                     f"It ranks {level}s by {plan.metric.label}, {'highest' if purpose.highest_first else 'lowest'} first.")
+        if plan.shortlist_purpose == DAYTIME_HEAT_SCREEN:
+            selection = f"{self._selection_value(plan, 'scenario')} for {plan.period}, ensemble {plan.statistic}"
+            defaults = f" (draft defaults for {', '.join(plan.defaults_used)})" if plan.defaults_used else ""
+            headline = (f"**Provisional daytime heat screening for {scope}**\n\n"
+                        f"The shortlist ranks {level}s by days with Tmax ≥35°C, highest first, "
+                        f"using {selection}{defaults}.")
         findings = []
         if result.rows:
             first = result.rows[0]
@@ -1211,7 +1217,8 @@ class Assistant:
         trace.append({"step": "execute", "operation": plan.operation, "seconds": round(time.perf_counter() - t0, 2),
                       "rows": len(result.rows)})
         if plan.shortlist_purpose:
-            text = "\n\n".join([self._shortlist_finding(plan, result), *lead])
+            finding = self._shortlist_finding(plan, result)
+            text = finding if plan.shortlist_purpose == DAYTIME_HEAT_SCREEN else "\n\n".join([finding, *lead])
             table = {"title": result.title, "columns": result.columns, "rows": result.rows} if result.rows else None
             return self._audit(Answer("analysis", text, table=table, plan=plan, coverage=result.coverage,
                                       notes=self._disclosures(plan, result, context), trace=trace,

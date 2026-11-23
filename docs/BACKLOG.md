@@ -397,6 +397,12 @@ Related: `BL-0013` (threshold-heavy saturation), `BL-0016` (baseline semantics),
 - `Expectation for the boundary test`: low. VR's own cross-check found 0 OSM admin-level 9/10 boundaries at all three of its sites against 30–55 Survey of India villages each. Survey of India boundaries stay out (licence unknown/restricted; see BL-0027).
 - `Done when`: roads and railways are on the hosted service for all 36 sites, the web map carries the restyle, a print-service render of Gummidipoondi has been compared with the VR map, the boundary coverage table is reported (and the layer shown only if useful), and tests plus docs are updated.
 
+### BL-0038 — Publish national daily climate series for districts and blocks
+- `Area`: Ask IRT, climate data pipeline
+- `Why deferred`: CHG-0969 built the daily area-weighted precipitation and temperature pilot for Nagpur and Pune in Maharashtra and Cuttack in Odisha. Daily coverage for other districts and all blocks remains future work.
+- `Dependency / trigger`: resume when national daily coverage is prioritized. Use the existing pilot and the [staged rollout plan](../assistant/evaluations/irt_vs_cravis_assessment.md#121-chg-0969-revised-scope--daily-district-and-block-climate-series).
+- `Done when`: daily precipitation, Tmax, Tmin and mean temperature where available are published for districts and blocks across India. The coverage manifest identifies missing units and years, source, model, scenario, calendar and valid polygon area. Ask IRT can read the published series for custom daily analyses.
+
 ## Icebox
 
 - No items recorded yet.

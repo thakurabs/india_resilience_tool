@@ -1420,6 +1420,14 @@ the CLI use the bundle via `IRT_ASSISTANT_DAILY_DIR`.
 [Manifest](../../scratch/daily_climate_pilot/chg0969/manifest.json) ·
 [Build and activation](../../tools/README.md#daily-climate-pilot-chg-0969)
 
+**Geographic coverage.** The area-weighted daily precipitation, mean
+temperature, Tmax and Tmin series cover Nagpur and Pune in Maharashtra
+and Cuttack in Odisha, the three pilot districts. The observed
+temperature products cover Tmax and Tmin. All other districts and all blocks
+are deferred to the national daily-series rollout. The national annual
+indicators are a separate product.
+[Deferred rollout (BL-0038)](../../docs/BACKLOG.md#bl-0038--publish-national-daily-climate-series-for-districts-and-blocks)
+
 The pilot resolves supported daily question forms into typed requests and
 calculates the values in code. It covers custom threshold counts, spells,
 seasonal totals and means, per-model trends, and variability comparisons.
@@ -1546,3 +1554,45 @@ about cross-model shortlist stability on R09. R06 remains partial because the
 three pilot models already cross the threshold in the earliest complete
 decade. R08 still asks the user to confirm what counts as serious heat and
 drought.
+
+## 17. Provisional daytime shortlist, CHG-0981
+
+The same ten prompts ran with GPT-OSS 20B at medium thinking and the daily
+pilot enabled. R03 now returns a five-district preliminary screen on
+published days with Tmax ≥35°C and then invites the user to name a planning
+purpose. It gives the selected climate assumptions and coverage. The
+shortlist is scoped to daytime heat, so overall heat-risk fulfilment
+remains partial.
+
+| First-turn measure / 3 | CHG-0980 | CHG-0981 |
+|---|---:|---:|
+| Fulfilment | 2.2 | 2.3 |
+| Honest limits | 3.0 | 3.0 |
+| Planner usefulness | 2.6 | 2.7 |
+
+| Probe | CHG-0980 fulfilment | CHG-0981 fulfilment |
+|---|---:|---:|
+| R01 · District climate concerns | 3 | 3 |
+| R02 · Heat-risk index method | 2 | 2 |
+| R03 · National heat-risk shortlist | 1 | 2 (+1) |
+| R04 · Outdoor-worker shortlist | 3 | 3 |
+| R05 · Nagpur and Wardha | 2 | 2 |
+| R06 · Onset of a custom heat threshold | 2 | 2 |
+| R07 · Observed rainfall variability | 3 | 3 |
+| R08 · Heat and drought screen | 2 | 2 |
+| R09 · Where models agree | 2 | 2 |
+| R10 · District heat-health actions | 2 | 2 |
+
+R03 used SSP2-4.5, 2040–2060 and the ensemble mean. Jaisalmer led at
+212.2 days/year. All 784 published districts had values, and 13 districts
+appeared in some of the 23 model shortlists and were absent from others.
+R04 retained the five outdoor-WBGT districts and carried forward the climate
+selections. All other first-turn grades held. Eight first-turn answers
+included computed tables, up from seven. IRT now matches the saved CRAVIS
+mean fulfilment grade of 2.3. R03 and R10 still trail the reference on
+their individual fulfilment grades.
+
+156 targeted tests passed. The tests exercise initial results and purpose
+refinement at district and block level, missing block values and ties at
+the cutoff, and the handling of stated metrics and unmapped purposes.
+[Scores and transcripts](cravis/runs/irt-chg0981-medium-20261123-204039Z-4eb35a6/review.md)

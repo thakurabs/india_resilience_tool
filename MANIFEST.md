@@ -589,6 +589,12 @@ membership changes across models on complete common coverage. The cutoff
 check compares period levels and the geographic agreement analysis from
 CHG-0979 compares changes from the reference period.
 
+CHG-0981 uses the same shortlist operation to return a provisional daytime
+heat screen for generic heat-risk requests with a stated geography and size.
+The primary measure is days with Tmax ≥35°C. A purpose supplied in a later
+turn can reuse the shortlist's administrative level, scope, size and climate
+selections.
+
 CHG-0962 adds a narrow metric-first workflow. `plan.py` resolves one explicit
 tropical-night filter on a previous ranking and retains its metric, geography,
 limit and climate selections. `loop.py` handles clarification and renders the

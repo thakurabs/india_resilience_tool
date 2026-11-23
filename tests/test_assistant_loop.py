@@ -1110,15 +1110,15 @@ def test_district_invented_while_answering_is_asked_again(bundle: Path) -> None:
     assert "Which district should I use?" in answer.text
 
 
-def test_heat_risk_rank_clarifies_the_purpose_and_keeps_selection(bundle: Path) -> None:
+def test_provisional_heat_rank_uses_daytime_measure_and_keeps_selection(bundle: Path) -> None:
     model = ScriptedModel([])
     assistant = Assistant(model, bundle, slugs=(SLUG,))
-    first = assistant.ask("Which two districts in Beta have the highest heat risk under high emissions?")
-    assert first.kind == "clarify" and "shortlist 2 districts in Beta" in first.text
-    assert "I can't rank overall heat risk" in first.text
-    answer = assistant.ask("1", pending=first.pending)
+    answer = assistant.ask("Which two districts in Beta have the highest heat risk under high emissions?")
     assert answer.kind == "analysis"
     assert (answer.plan.state, answer.plan.limit, answer.plan.scenario) == ("Beta", 2, "ssp585")
+    assert answer.plan.metric.slug == SLUG and answer.pending is None
+    assert "Provisional daytime heat screening for Beta" in answer.text
+    assert "Tmax ≥35°C" in answer.text and "2040-2060" in answer.text and "SSP5-8.5" in answer.text
     assert len(answer.table["rows"]) == 2 and not model.calls
 
 
@@ -1140,18 +1140,33 @@ def test_decision_shortlist_uses_the_purpose_and_requested_climate(
     assert "2 of 2 published districts" in answer.text and not model.calls
 
 
-def test_decision_shortlist_asks_only_for_the_missing_decision(shortlist_bundle: Path) -> None:
+def test_provisional_shortlist_retains_scope_through_data_centre_refinement(shortlist_bundle: Path) -> None:
     model = ScriptedModel([])
     assistant = Assistant(model, shortlist_bundle, slugs=(SLUG,))
     first = assistant.ask("Which five districts across India have the highest heat risk?")
-    assert first.kind == "clarify" and "What decision will the shortlist inform?" in first.text
-    assert first.plan.clarify_options[:2] == ["General heatwave hazard screening", "Hospital surge preparedness"]
-    second = assistant.ask("4", pending=first.pending)
+    assert first.kind == "analysis" and "What decision should this shortlist inform?" in first.text
+    assert len(first.table["rows"]) == 5
+    second = assistant.ask("Data-centre siting", previous=first.remember_plan(None))
     assert second.kind == "clarify" and second.plan.missing == ["cooling_design"]
     assert "Which heat-rejection design" in second.text
     result = assistant.ask("evaporative cooling", pending=second.pending)
     assert result.kind == "analysis" and result.plan.metric.slug == "twb_summer_mean"
     assert result.plan.limit == 5 and result.plan.state is None and not model.calls
+
+
+def test_provisional_shortlist_does_not_erase_a_stated_heat_condition(shortlist_bundle: Path) -> None:
+    model = ScriptedModel([])
+    assistant = Assistant(model, shortlist_bundle, slugs=(SLUG, NIGHTS))
+    answer = assistant.ask("Which two districts in Beta have the highest heat risk from warm nights?")
+    assert answer.kind == "analysis" and answer.plan.metric.slug == NIGHTS
+    assert "Provisional daytime heat screening" not in answer.text and not model.calls
+
+
+def test_provisional_shortlist_leaves_an_unmapped_use_case_open(shortlist_bundle: Path) -> None:
+    model = ScriptedModel([])
+    assistant = Assistant(model, shortlist_bundle, slugs=(SLUG,))
+    answer = assistant.ask("Which five districts across India have the highest heat risk for festival planning?")
+    assert answer.kind == "clarify" and answer.table is None and not model.calls
 
 
 def test_decision_shortlist_preserves_cooling_purpose_when_scope_is_missing(shortlist_bundle: Path) -> None:
@@ -1166,7 +1181,7 @@ def test_decision_shortlist_preserves_cooling_purpose_when_scope_is_missing(shor
 
 
 def test_decision_shortlist_blocks_keep_parent_district_and_ties(shortlist_bundle: Path) -> None:
-    for slug in (HEATWAVE_DAYS, NIGHTS):
+    for slug in (SLUG, HEATWAVE_DAYS, NIGHTS):
         metric = METRICS_BY_SLUG[slug]
         column = f"{metric.periods_metric_col}__ssp245__2040-2060__mean"
         path = shortlist_bundle / "metrics" / slug / "masters/admin/block/state=Alpha.parquet"
@@ -1175,12 +1190,16 @@ def test_decision_shortlist_blocks_keep_parent_district_and_ties(shortlist_bundl
                  "block": f"Block {i % 6}", "block_key": f"alpha|{i}",
                  column: values[i]}
                 for values in [[15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 6.04, float("nan")]
-                               if slug == HEATWAVE_DAYS else [None, *([88.0] * 11)]]
+                               if slug != NIGHTS else [None, *([88.0] * 11)]]
                 for i in range(12)]
         pd.DataFrame(rows).to_parquet(path)
     assistant = Assistant(ScriptedModel([]), shortlist_bundle, slugs=(SLUG,))
-    answer = assistant.ask("Which ten blocks in Alpha should we prioritize for hospital surge preparedness?")
+    preview = assistant.ask("Which ten blocks in Alpha have the highest heat risk?")
+    assert preview.kind == "analysis" and preview.plan.metric.slug == SLUG
+    assert len(preview.table["rows"]) == 11 and "11 of 12 published blocks" in preview.text
+    answer = assistant.ask("Hospital preparedness", previous=preview.remember_plan(None))
     assert answer.kind == "analysis" and answer.plan.admin_level == "block"
+    assert answer.plan.metric.slug == HEATWAVE_DAYS and answer.plan.state == "Alpha"
     assert len(answer.table["rows"]) == 11 and answer.coverage["units_missing"] == 1
     assert "11 of 12 published blocks" in answer.text
     assert answer.table["columns"][:4] == ["rank", "block", "district", "state"]
@@ -1225,7 +1244,7 @@ def test_live_r04_reply_naming_outdoor_work_selects_outdoor_wbgt(two_metric_bund
     assistant = Assistant(model, two_metric_bundle, slugs=(SLUG, OUTDOOR))
     first = assistant.ask("Which five districts across India have the highest heat risk?")
     answer = assistant.ask("I meant humid heat affecting outdoor workers, rather than the hottest daytime "
-                           "temperatures. Reconsider the shortlist.", pending=first.pending)
+                           "temperatures. Reconsider the shortlist.", previous=first.remember_plan(None))
     assert answer.kind == "analysis" and answer.plan.metric.slug == OUTDOOR
     assert answer.plan.limit == 5 and answer.plan.state is None
     assert "5 of 5 published districts" in answer.text

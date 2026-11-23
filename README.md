@@ -213,8 +213,14 @@ data-centre heat-rejection design.
 Each result uses one ranking measure. It includes ties at the cutoff, reports
 coverage, and checks whether membership varies across models when there are
 enough complete annual series. Estimating hospital bed shortfalls or site
-electricity bills requires additional local data. For a broad request about
-heat risk, choose a planning purpose or general heatwave hazard screening.
+electricity bills requires additional local data.
+
+For a broad heat-risk request with a stated geography and shortlist size,
+Ask IRT returns a provisional daytime heat screen using days with Tmax
+≥35°C (CHG-0981). For example, ask “Which five districts across India have
+the highest heat risk?” Then state a purpose, such as “Hospital
+preparedness,” to refine the list while keeping the geography, size and
+climate selections.
 
 ### Daily climate pilot
 

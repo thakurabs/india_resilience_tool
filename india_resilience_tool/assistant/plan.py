@@ -18,7 +18,7 @@ from dataclasses import asdict, dataclass, field, replace
 from math import isfinite
 from typing import Any, Callable, Optional
 
-from india_resilience_tool.assistant.catalogue import (DEFAULTS, INTERPRETATIONS, MasterSelection, MetricEntry,
+from india_resilience_tool.assistant.catalogue import (DAYTIME_HEAT_SCREEN, DEFAULTS, INTERPRETATIONS, MasterSelection, MetricEntry,
                                                        SCREEN_HEAT_METRIC, SHORTLIST_PURPOSES, interpretation_by_id)
 from india_resilience_tool.assistant.context import (ACCEPT_RE, DEFAULT, USER, Choice, choose, metric_named,
                                                      places_named_in, stated_comparison_periods, stated_crossing_count,
@@ -92,6 +92,12 @@ _SHORTLIST_RANK = re.compile(
 _OTHER_SHORTLIST = re.compile(
     r"\b(?:ceew|cravis|composite|heat[- ]risk index|drought|rainfall|flood\w*|"
     r"wards?|villages?|trend\w*)\b", re.IGNORECASE)
+_OTHER_DAYTIME_SCREEN_INTENT = re.compile(
+    r"\b(?:humid\w*|wet[- ]bulb|wbgt|warm\w*|night\w*|heat[- ]stress|health\w*|illness\w*|"
+    r"deaths?|mortality|expos\w*|vulnerab\w*|workers?|crops?|agricultur\w*|schools?|"
+    r"cooling|electricity|lowest|least|fewest|change|increase|so that|in order to|"
+    r"(?:rank|sort|order)\s+by)\b"
+    r"|\bheat risk\s+for\s+(?!(?:the\s+)?(?:mid|late|early)[- ]century)[a-z]", re.IGNORECASE)
 _OBSERVED_SHORTLIST = re.compile(
     r"\b(?:observed|today|currently|this (?:year|summer|week)|next (?:summer|week|month|year|heat season)|"
     r"coming heat season|forecast)\b",
@@ -472,8 +478,12 @@ def resolve_decision_shortlist(
     data_centre = bool(_DATA_CENTRE.search(wanted))
     purposes = [key for key, pattern in _SHORTLIST_PURPOSE_WORDS.items()
                 if pattern.search(wanted) and (key not in ("dry", "wet") or data_centre or resuming)]
+    purpose_reply = bool(base and base.shortlist_purpose == DAYTIME_HEAT_SCREEN and (purposes or data_centre) and (
+        re.match(r"\s*for\s+", wanted, re.IGNORECASE)
+        or alias(wanted) in {alias(SHORTLIST_PURPOSES[key].label) for key in purposes}
+        or alias(wanted) in {"hospital preparedness", "data centre siting", "data center siting"}))
     revising = bool(base and base.operation == "rank" and not base.rank_filter and (
-        (base.shortlist_purpose and is_rank_followup(question, base))
+        purpose_reply or (base.shortlist_purpose and is_rank_followup(question, base))
         or (data_centre or any(key != "outdoor" for key in purposes))
         and re.match(r"\s*(?:what about|how about|i meant|reconsider)\b", question, re.IGNORECASE)))
     fresh_rank = bool(levels and _SHORTLIST_RANK.search(question) and (_HEAT_RISK.search(question) or purposes
@@ -525,7 +535,7 @@ def resolve_decision_shortlist(
                                     or re.search(r"\b(?:most|fewest|by) (?:extreme )?hot days\b",
                                                  wanted, re.IGNORECASE)):
         return None if level == "district" else (None, ["choose a supported planning purpose for this block shortlist"])
-    if named and not purposes and not data_centre:
+    if (named or any(pattern.search(wanted) for pattern in _HEAT_PURPOSES.values())) and not purposes and not data_centre:
         # An explicit measure remains a supported legacy choice on a district shortlist.
         return None if level == "district" else (None, ["choose a supported planning purpose for this block shortlist"])
     if (purposes or data_centre) and re.search(r"\b(?:rank|sort|order)\s+by\b", wanted, re.IGNORECASE):
@@ -541,6 +551,10 @@ def resolve_decision_shortlist(
     key = purposes[0] if len(purposes) == 1 and (not data_centre or purposes[0] in ("dry", "wet")) else None
     if resuming and base.missing == ["cooling_design"] and not key:
         data_centre = True
+    if (key is None and fresh_rank and not (continuing or purposes or data_centre or named)
+            and len(levels) == 1 and request.scope and request.limit and SCREEN_HEAT_METRIC in catalogue
+            and _HEAT_RISK.search(wanted) and not _OTHER_DAYTIME_SCREEN_INTENT.search(wanted)):
+        key = DAYTIME_HEAT_SCREEN
 
     state = None if request.scope == "India" else request.scope
     plan = ResolvedPlan("analysis", operation="rank", rank_request=request, state=state, limit=request.limit or 5,
