@@ -2,7 +2,12 @@
 
 from __future__ import annotations
 
-from india_resilience_tool.app.runtime import TOP_VIEW_DASHBOARD, TOP_VIEW_DOCS, _resolve_pre_render_view, _top_view_selector
+from india_resilience_tool.app.runtime import (
+    TOP_VIEW_ASSISTANT,
+    TOP_VIEW_DASHBOARD,
+    TOP_VIEW_DOCS,
+    _resolve_pre_render_view,
+)
 
 
 def test_resolve_pre_render_view_prefers_widget_backed_view_over_stale_active_view() -> None:
@@ -34,7 +39,7 @@ def test_top_view_selector_uses_segmented_control(monkeypatch) -> None:
         @staticmethod
         def segmented_control(label, options, key, label_visibility):
             assert label == "View"
-            assert options == (TOP_VIEW_DASHBOARD, TOP_VIEW_DOCS)
+            assert options == (TOP_VIEW_DASHBOARD, TOP_VIEW_ASSISTANT, TOP_VIEW_DOCS)
             assert key == "irt_top_view"
             assert label_visibility == "collapsed"
             assert StubStreamlit.session_state[key] == TOP_VIEW_DASHBOARD
@@ -56,7 +61,7 @@ def test_top_view_selector_radio_fallback_and_invalid_selection(monkeypatch) -> 
         @staticmethod
         def radio(label, options, key, horizontal, label_visibility):
             assert label == "View"
-            assert options == (TOP_VIEW_DASHBOARD, TOP_VIEW_DOCS)
+            assert options == (TOP_VIEW_DASHBOARD, TOP_VIEW_ASSISTANT, TOP_VIEW_DOCS)
             assert key == "irt_top_view"
             assert horizontal is True
             assert label_visibility == "collapsed"

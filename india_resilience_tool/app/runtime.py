@@ -9,8 +9,9 @@ from __future__ import annotations
 from typing import Mapping
 
 TOP_VIEW_DASHBOARD = "Dashboard"
+TOP_VIEW_ASSISTANT = "Ask IRT"
 TOP_VIEW_DOCS = "Read the Docs"
-TOP_VIEW_OPTIONS = (TOP_VIEW_DASHBOARD, TOP_VIEW_DOCS)
+TOP_VIEW_OPTIONS = (TOP_VIEW_DASHBOARD, TOP_VIEW_ASSISTANT, TOP_VIEW_DOCS)
 
 
 def _resolve_pre_render_view(
@@ -63,7 +64,20 @@ def _top_view_selector() -> str:
 
 
 def run_app() -> None:
-    """Run the Streamlit dashboard."""
+    """Route the selected Streamlit view before loading dashboard dependencies."""
+    import streamlit as st
+
+    st.set_page_config(page_title="India Resilience Tool", layout="wide")
+    view = _top_view_selector()
+    if view == TOP_VIEW_ASSISTANT:
+        from india_resilience_tool.app.views.assistant_view import render_assistant_view
+
+        render_assistant_view()
+        return
+    _run_dashboard(view)
+
+
+def _run_dashboard(view: str) -> None:
     import os
     from pathlib import Path
 
@@ -155,8 +169,6 @@ def run_app() -> None:
 
     DEBUG = bool(int(os.getenv("IRT_DEBUG", "0")))
 
-    st.set_page_config(page_title="India Resilience Tool", layout="wide")
-
     pending_crosswalk_navigation = st.session_state.pop("_pending_crosswalk_navigation", None)
     if isinstance(pending_crosswalk_navigation, dict):
         for key, value in pending_crosswalk_navigation.items():
@@ -184,7 +196,6 @@ def run_app() -> None:
 
     ATTACH_DISTRICT_GEOJSON = str(ADM2_GEOJSON) if ADM2_GEOJSON.exists() else None
 
-    view = _top_view_selector()
     if view == TOP_VIEW_DOCS:
         render_read_the_docs()
         return

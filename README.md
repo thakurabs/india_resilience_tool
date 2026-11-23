@@ -150,35 +150,39 @@ combination did not improve on raw ensemble probabilities; its offline report
 shows probability accuracy, warning tradeoffs and six held-out cases. This is
 an isolated experiment, not a replacement operational rule.
 
-## Proposed data-analysis assistant
+## Ask IRT
 
 The [assistant product scope and architecture](assistant/ARCHITECTURE.md) describes
 place assessment, location screening, and future comparison for planning users
-(CHG-0817). It is a proposed design, not an implemented chat feature. Broad hazard
-questions require reviewed analytical definitions or clarification; the design
-does not depend on retired dashboard scores or approve a new scoring method.
+(CHG-0817). The **Ask IRT** pilot implements district-level heat questions
+using published indicators (CHG-0963).
 
-A first command-line prototype (CHG-0860) lives in `india_resilience_tool/assistant/`.
-It answers district-level questions about eight heat metrics with a local Ollama
-model (default `gpt-oss:20b`): the model proposes a plan, code validates it, runs
-the calculation on `processed_optimised`, and checks the numbers quoted in the
-answer. Interpretations, defaults and usage rules are unreviewed drafts and are
-disclosed in every answer. Run it from the Windows `irt` environment, which can
-reach Ollama at `localhost:11434`:
+Start the dashboard with `streamlit run main.py` and select **Ask IRT**.
+The Streamlit server needs access to the published `processed_optimised` bundle
+and a running Ollama instance with `gpt-oss:20b`. It connects to
+`localhost:11434` by default and respects `IRT_ASSISTANT_OLLAMA_URL`.
+The chat stays available when switching dashboard views in the same session.
+Use **New chat** to clear the conversation. Reloading the browser starts a new session.
+
+The UI and CLI share the same assistant in `india_resilience_tool/assistant/`.
+The assistant validates the analysis plan, runs the calculation on published data,
+and checks numbers quoted in its answers. It discloses draft interpretations and
+defaults with the method and provenance. To use the CLI:
 
 ```bash
 python -m india_resilience_tool.assistant.cli "Which five districts in Maharashtra will see the most extreme-heat days by mid-century?"
 python -m india_resilience_tool.assistant.cli --chat
 ```
 
-In chat mode, try this two-turn district ranking (CHG-0962).
+Try this two-turn district ranking in **Ask IRT** or CLI chat mode (CHG-0962).
 
-1. “What are the five districts in Maharashtra with the most days at or above 35°C under SSP2-4.5 in 2040–2060? Use the ensemble mean.”
+1. Click **Rank Maharashtra districts by extreme-heat days** or ask “What are the five districts in Maharashtra with the most days at or above 35°C under SSP2-4.5 in 2040–2060? Use the ensemble mean.”
 2. “Only include districts averaging more than 90 nights a year above 25°C.”
 
 The follow-up applies one explicit tropical-night condition to the full district
 pool, then uses the previous ranking order and climate selections. The result
 shows both annual indicators and how many published districts could be evaluated.
+Open **Method and provenance** to inspect the calculation and climate selections.
 
 The [representative question set](assistant/REPRESENTATIVE_QUESTIONS.md) is a
 working draft (CHG-0822): 43 questions and two conversation sequences, each

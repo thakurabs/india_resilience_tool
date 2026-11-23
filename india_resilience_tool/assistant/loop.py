@@ -124,6 +124,7 @@ class Answer:
     seconds: float = 0.0
     unverified_numbers: list[str] = field(default_factory=list)
     pending: Optional[Pending] = None
+    coverage: dict[str, Any] = field(default_factory=dict)
 
 
 class Assistant:
@@ -661,6 +662,7 @@ class Assistant:
                 options = []
             else:
                 asked, options = self._clarify_text(plan, context)
+            plan.clarify_question = asked
             plan.clarify_options = options
             text = asked + "".join(f"\n  {n}. {o}" for n, o in enumerate(options, 1))
             return self._audit(Answer("clarify", text, plan=plan, trace=trace, seconds=time.perf_counter() - started,
@@ -684,11 +686,11 @@ class Assistant:
                      "coverage": result.coverage} if result.rows else None
             return self._audit(Answer("analysis", "\n\n".join([*lead, self._code_summary(result)]),
                                       table=table, plan=plan, notes=self._disclosures(plan, result, context),
-                                      trace=trace, seconds=time.perf_counter() - started))
+                                      trace=trace, seconds=time.perf_counter() - started, coverage=result.coverage))
         if not result.rows:
             return self._audit(Answer("analysis", "\n\n".join([*lead, "No published values matched this selection."]),
                                       plan=plan, notes=self._disclosures(plan, result, context), trace=trace,
-                                      seconds=time.perf_counter() - started))
+                                      seconds=time.perf_counter() - started, coverage=result.coverage))
         problems: list[str] = []
         try:
             text, bad, problems = self._explain(original, plan, result, trace)
@@ -704,4 +706,4 @@ class Assistant:
         return self._audit(Answer("analysis", text,
                                   table={"title": result.title, "columns": result.columns, "rows": result.rows},
                                   plan=plan, notes=notes, trace=trace, seconds=time.perf_counter() - started,
-                                  unverified_numbers=bad))
+                                  unverified_numbers=bad, coverage=result.coverage))

@@ -244,6 +244,79 @@ def test_hot_night_followup_requires_matching_state_and_selection(tmp_path: Path
     assert all(step["step"] != "execute" for step in answer.trace)
 
 
+def _streamlit_assistant(monkeypatch: pytest.MonkeyPatch, assistant: Assistant):
+    import streamlit as st
+    from streamlit.testing.v1 import AppTest
+
+    from india_resilience_tool.app import runtime
+    from india_resilience_tool.app.views import assistant_view
+
+    monkeypatch.setattr(assistant_view, "Assistant", lambda model: assistant)
+    monkeypatch.setattr(runtime, "_run_dashboard", lambda view: None)
+    # Streamlit 1.51 AppTest cannot submit the single-select segmented control.
+    monkeypatch.delattr(st, "segmented_control")
+    app = AppTest.from_string("from india_resilience_tool.app.runtime import run_app\nrun_app()")
+    app.session_state["irt_top_view"] = "Ask IRT"
+    return app.run()
+
+
+def test_streamlit_chat_ranks_filters_and_resets(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    root = _write_bundle(tmp_path, ((SLUG, PREFIX), (NIGHTS, NIGHTS_PREFIX)))
+    plan = _plan(operation="rank", metric=SLUG, places=["Alpha"], limit=2)
+    model = ScriptedModel([plan, "The table shows the ranking.", plan, "The table shows the ranking."])
+    app = _streamlit_assistant(monkeypatch, Assistant(model, root, slugs=(SLUG, NIGHTS)))
+    assert not app.exception and app.title[0].value == "Ask IRT"
+    assert not model.calls
+
+    question = "Rank the top two districts in Alpha by extreme-heat days in 2040–2060 under SSP2-4.5"
+    app.chat_input(key="irt_assistant_input").set_value(question).run()
+    assert not app.exception and len(app.dataframe) == 1
+    assert app.dataframe[0].value["district"].tolist() == ["Akola", "Wardha"]
+    assert any("3 of 3 published districts" in caption.value for caption in app.caption)
+
+    app.session_state["irt_top_view"] = "Read the Docs"
+    app.run()
+    assert not app.chat_input
+    app.session_state["irt_top_view"] = "Ask IRT"
+    app.run()
+    assert len(app.chat_message) == 2 and len(model.calls) == 2
+
+    app.chat_input(key="irt_assistant_input").set_value(
+        "Only include districts averaging more than 90 nights a year above 25°C."
+    ).run()
+    assert not app.exception and len(app.dataframe) == 2
+    assert app.dataframe[1].value["district"].tolist() == ["Akola"]
+    assert any("nights/year" in name for name in app.dataframe[1].value.columns)
+    assert any("1 met the filter" in item.value for item in app.markdown)
+    assert len(model.calls) == 2
+
+    app.button(key="irt_assistant_reset").click().run()
+    assert not app.chat_message and not app.dataframe
+    app.chat_input(key="irt_assistant_input").set_value(question).run()
+    app.chat_input(key="irt_assistant_input").set_value("Only include districts with more than 500 tropical nights").run()
+    assert not app.exception and len(app.dataframe) == 1
+    assert any("3 of 3 published districts" in item.value and "0 met the filter" in item.value
+               for item in app.markdown)
+    answer = app.session_state["irt_assistant_chat"].turns[-1][1]
+    assert answer.coverage["units_qualifying"] == 0 and answer.coverage["units_with_both"] == 3
+
+
+def test_streamlit_clarification_can_retry_a_model_failure(bundle: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    plan = _plan(operation="rank", metric=SLUG, places=["Alpha"])
+    model = ScriptedModel([{**plan, "kind": "clarify"}])
+    app = _streamlit_assistant(monkeypatch, Assistant(model, bundle, slugs=(SLUG,)))
+    app.chat_input(key="irt_assistant_input").set_value("Which districts in Alpha have the highest heat risk?").run()
+    option = "irt_assistant_option_0_1"
+    app.button(key=option).click().run()
+    assert not app.exception and "The model could not be reached" in app.error[0].value
+
+    model.replies.extend([plan, "The table shows the ranking."])
+    app.button(key=option).click().run()
+    assert not app.exception and len(app.dataframe) == 1
+    assert app.dataframe[0].value["district"].tolist() == ["Akola", "Wardha", "Nagpur"]
+    assert "Original question: Which districts in Alpha" in model.calls[-2][1]["content"]
+
+
 def test_numbers_not_in_the_result_are_flagged_and_the_prose_replaced(bundle: Path) -> None:
     # R2-P03: prose that fails its checks twice is not published; code states the finding.
     model = ScriptedModel([_plan(operation="rank", metric=SLUG, places=["Alpha"], limit=1),

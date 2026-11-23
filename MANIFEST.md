@@ -531,7 +531,7 @@ Reference overlay contracts:
 | `portfolio_state_runtime.py` | Session-state wrappers around portfolio operations |
 | `portfolio_ui.py` | Portfolio right-panel UI and comparison workflows |
 | `ribbon.py` | Metric selection ribbon, master loading, and admin-master readiness checks |
-| `runtime.py` | Canonical app orchestrator (`run_app`) |
+| `runtime.py` | Canonical app orchestrator (`run_app`). Routes the Ask IRT tab before dashboard data and geometry setup (CHG-0963) |
 | `sidebar.py` | Family/level/view selector widgets and jump-once helpers |
 | `sidebar_branding.py` | Sidebar logo/branding render block |
 | `state.py` | Session-state defaults, level constants, and level-aware helpers |
@@ -542,6 +542,7 @@ Reference overlay contracts:
 | File | Purpose |
 |------|---------|
 | `__init__.py` | Package marker |
+| `assistant_view.py` | Ask IRT Streamlit chat (CHG-0963). Keeps a session transcript, previous analysis and pending clarification, and shows computed tables, climate selections, coverage, and method notes from the shared assistant |
 | `context_cards.py` | Render admin district/block context cards, including the retained Hydrological Context card and exposure context |
 | `details_panel.py` | Render the single-unit details panel and crosswalk context/actions |
 | `map_view.py` | Render Folium map with a key-free OpenStreetMap basemap and extract level-aware click payloads, including landing state clicks |
@@ -551,7 +552,7 @@ Reference overlay contracts:
 
 ### `india_resilience_tool/assistant/`
 
-First prototype of the data-analysis assistant (CHG-0860), following `assistant/ARCHITECTURE.md` §15: the model proposes a typed plan, code validates and executes it. District level, eight heat metrics, local Ollama model, command line. Interpretations, defaults and usage rules are `draft`.
+First prototype of the data-analysis assistant (CHG-0860), following `assistant/ARCHITECTURE.md` §15. The model proposes a typed plan that code validates and executes. The CLI and Ask IRT Streamlit view share the district-level heat operations and local Ollama backend. Interpretations, defaults and usage rules are `draft`.
 
 | File | Purpose |
 |---|---|
@@ -570,6 +571,8 @@ CHG-0962 adds a narrow metric-first workflow. `plan.py` resolves one explicit
 tropical-night filter on a previous ranking and retains its metric, geography,
 limit and climate selections. `loop.py` handles clarification and renders the
 filtered finding and coverage from the computed result.
+CHG-0963 exposes structured coverage on `Answer`, including analyses with zero rows,
+and exposes the clarification prompt alongside its numbered options.
 
 ### `india_resilience_tool/compute/`
 
