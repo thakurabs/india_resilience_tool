@@ -36,19 +36,19 @@ class BundleReader:
     def __init__(self, bundle_root: Path) -> None:
         self.bundle_root = Path(bundle_root)
 
-    def _state_file(self, slug: str, family: str, state: str) -> Path:
-        return self.bundle_root / "metrics" / slug / family / "admin" / "district" / f"state={state}.parquet"
+    def _state_file(self, slug: str, family: str, state: str, *, level: str = "district") -> Path:
+        return self.bundle_root / "metrics" / slug / family / "admin" / level / f"state={state}.parquet"
 
-    def states(self, slug: str) -> list[str]:
-        """States with a published district master for ``slug``."""
-        folder = self.bundle_root / "metrics" / slug / "masters" / "admin" / "district"
+    def states(self, slug: str, *, level: str = "district") -> list[str]:
+        """States with a published master for ``slug`` at the requested level."""
+        folder = self._state_file(slug, "masters", "", level=level).parent
         return sorted(path.stem.split("=", 1)[1] for path in folder.glob("state=*.parquet"))
 
-    def master(self, slug: str, state: Optional[str] = None) -> pd.DataFrame:
-        """District master rows for one state, or all states when ``state`` is None."""
+    def master(self, slug: str, state: Optional[str] = None, *, level: str = "district") -> pd.DataFrame:
+        """Administrative master rows for one state, or all published states."""
         if state is not None:
-            return _read(self._state_file(slug, "masters", state))
-        frames = [_read(self._state_file(slug, "masters", name)) for name in self.states(slug)]
+            return _read(self._state_file(slug, "masters", state, level=level))
+        frames = [self.master(slug, name, level=level) for name in self.states(slug, level=level)]
         return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
 
     def yearly_ensemble(self, slug: str, place: Place) -> pd.DataFrame:
@@ -62,18 +62,21 @@ class BundleReader:
         return frame[frame["district_key"] == place.key].copy()
 
     def model_windows(self, slug: str, *, state: Optional[str], scenario: str,
-                      period: str, baseline_period: str) -> pd.DataFrame:
-        """Read only the annual model fields and windows needed for a district shortlist."""
-        columns = ["district_key", "model", "scenario", "year", "value"]
-        windows = [("historical", baseline_period), (scenario, period)]
+                      period: str, baseline_period: Optional[str] = None, level: str = "district") -> pd.DataFrame:
+        """Read only the annual model fields and windows needed for a shortlist."""
+        columns = [f"{level}_key", "model", "scenario", "year", "value"]
+        windows = [(scenario, period)]
+        if baseline_period:
+            windows.append(("historical", baseline_period))
         filters = []
         for experiment, window in windows:
             start, end = map(int, window.split("-"))
             filters.append([("scenario", "==", experiment), ("year", ">=", start), ("year", "<=", end)])
-        directory = self._state_file(slug, "yearly_models", "").parent
-        files = ([self._state_file(slug, "yearly_models", state)] if state
+        directory = self._state_file(slug, "yearly_models", "", level=level).parent
+        files = ([self._state_file(slug, "yearly_models", state, level=level)] if state
                  else sorted(directory.glob("state=*.parquet")))
         frames = [pd.read_parquet(path, columns=columns, filters=filters) for path in files if path.is_file()]
+        frames = [frame for frame in frames if not frame.empty]
         return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame(columns=columns)
 
     def places(self, slug: str) -> list[Place]:

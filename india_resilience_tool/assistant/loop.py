@@ -28,12 +28,14 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Optional
 
+import numpy as np
 import pandas as pd
 
 from india_resilience_tool.assistant import evidence
 from india_resilience_tool.assistant import operations as ops
 from india_resilience_tool.assistant.catalogue import (DEFAULTS, HEAT_METRICS, INTERPRETATIONS, SCENARIO_LABELS,
-                                                       SCREEN_DROUGHT_METRIC, SCREEN_HEAT_METRIC, build_catalogue,
+                                                       SCREEN_DROUGHT_METRIC, SCREEN_HEAT_METRIC, SHORTLIST_METRICS,
+                                                       SHORTLIST_PURPOSES, MetricEntry, build_catalogue,
                                                        temperature_count_capability)
 from india_resilience_tool.assistant.checks import analysis_claim_errors, unsupported_claims
 from india_resilience_tool.assistant.context import MODEL, USER, fresh_question, places_named_in
@@ -43,7 +45,8 @@ from india_resilience_tool.assistant.llm import ChatModel, ModelError, parse_jso
 from india_resilience_tool.assistant.plan import (HISTORICAL_OPERATIONS, OUTDOOR_WORK_METRIC, OUTDOOR_WORK_RE,
                                                   PLAN_SCHEMA, PROPOSED_DROUGHT_MINIMUM, PROPOSED_HEAT_MINIMUM,
                                                   SINGLE_PLACE_OPERATIONS, UNSUPPORTED_CATEGORIES,
-                                                  ResolvedPlan, is_rank_followup, metric_choice_errors, resolve_heat_drought,
+                                                  ResolvedPlan, is_rank_followup, metric_choice_errors,
+                                                  resolve_decision_shortlist, resolve_heat_drought,
                                                   resolve_heat_risk,
                                                   resolve_outdoor_rank, resolve_rank_filter, resolve_spatial_agreement,
                                                   scope_errors, validate_plan)
@@ -174,6 +177,7 @@ class Assistant:
         self.model = model
         self.reader = BundleReader(Path(bundle_root))
         self.catalogue = build_catalogue(Path(bundle_root), slugs)
+        self._shortlist_catalogues: dict[str, dict[str, MetricEntry]] = {}
         self.places = self.reader.places(next(iter(self.catalogue)))
         self.daily = DailyClimateReader(daily_root or Path(os.getenv("IRT_ASSISTANT_DAILY_DIR") or
                                                            (Path(bundle_root) / "daily_series")))
@@ -185,6 +189,16 @@ class Assistant:
             "Heavy rainfall": extra.get(BRIEF_RAIN_METRIC),
             "Meteorological drought": self.drought_metric,
         }
+
+    def _shortlist_catalogue(self, level: str) -> dict[str, MetricEntry]:
+        if level not in self._shortlist_catalogues:
+            existing = self.catalogue if level == "district" else {}
+            slugs = tuple(slug for slug in SHORTLIST_METRICS
+                          if slug not in existing and self.reader.states(slug, level=level))
+            self._shortlist_catalogues[level] = {
+                **existing, **build_catalogue(self.reader.bundle_root, slugs, level=level),
+            }
+        return self._shortlist_catalogues[level]
 
     # ----- prompts -------------------------------------------------------------------------
     def _resolver_prompt(self) -> str:
@@ -304,6 +318,8 @@ class Assistant:
 
     def _execute(self, plan: ResolvedPlan, *, previous: Optional[ResolvedPlan] = None) -> ops.OperationResult:
         entry = plan.metric
+        if plan.shortlist_purpose:
+            return self._execute_shortlist(plan)
         if plan.operation == "spatial_agreement":
             baseline = DEFAULTS["baseline_period"]
             annual = self.reader.model_windows(entry.slug, state=plan.state, scenario=plan.scenario, period=plan.period,
@@ -407,6 +423,62 @@ class Assistant:
                                    period=plan.period, baseline_period=DEFAULTS["baseline_period"], units=entry.units,
                                    metric_label=entry.label, place_label=place.label)
 
+    def _execute_shortlist(self, plan: ResolvedPlan) -> ops.OperationResult:
+        purpose = SHORTLIST_PURPOSES[plan.shortlist_purpose]
+        metric = plan.metric
+        level, state = plan.admin_level, plan.state
+        key = f"{level}_key"
+        selection = (plan.scenario, plan.period, plan.statistic)
+        column = metric.column(*selection)
+        frame = self.reader.master(metric.slug, state, level=level).copy()
+        if frame[key].isna().any() or frame[key].eq("").any() or frame[key].duplicated().any():
+            raise ValueError(f"Each {level} needs a non-empty, unique administrative key")
+        catalogue = self._shortlist_catalogue(level)
+        details: dict[str, str] = {}
+        for slug in purpose.supporting:
+            entry = catalogue.get(slug)
+            if entry is None or not entry.supports(*selection, state=state):
+                continue
+            source = entry.column(*selection)
+            evidence_frame = self.reader.master(slug, state, level=level)
+            evidence_series = evidence_frame.set_index(key)[source]
+            if not evidence_series.index.is_unique:
+                continue
+            values = pd.to_numeric(evidence_series, errors="coerce").astype("float64")
+            frame[source] = frame[key].map(values.round(ops.DISPLAY_DECIMALS))
+            units = "nights/year" if slug == "tasmin_tropical_nights_gt25" else self._shortlist_units(entry)
+            details[source] = f"{entry.label} ({units})"
+
+        units = self._shortlist_units(metric)
+        scope = f"{level}s in {state or 'India'}"
+        result = ops.rank(frame, column, limit=plan.limit, higher_is_worse=purpose.highest_first, label=metric.label,
+                          units=units, scope_label=scope, details=details, level=level, include_keys=True)
+        result.title += f" ({units})"
+        result.method += " Supporting columns use the same climate selection and do not affect rank."
+        result.notes.append("Source: IRT optimized climate-model bundle, using published polygon-aggregated values.")
+        if purpose.supporting and len(details) < len(purpose.supporting):
+            result.notes.append("Some supporting indicators were unavailable for this selection.")
+        if any(row[heading] is None for row in result.rows for heading in details.values()):
+            result.notes.append("Blank supporting values are missing. They do not affect eligibility.")
+        if result.coverage["units_with_values"] > plan.limit and metric.has_yearly_models:
+            candidates = pd.Index(frame.loc[np.isfinite(pd.to_numeric(frame[column], errors="coerce")), key])
+            try:
+                annual = self.reader.model_windows(metric.slug, state=state, scenario=plan.scenario, period=plan.period,
+                                                   level=level)
+                result.coverage["shortlist_stability"] = ops.shortlist_stability(
+                    annual, candidates=candidates, selected=result.facts["selected_keys"], level=level,
+                    scenario=plan.scenario, period=plan.period, limit=plan.limit, highest_first=purpose.highest_first,
+                )
+                result.notes.append("The cutoff check ranks period-average levels within each model on common "
+                                    "coverage. Model counts describe this ensemble.")
+            except (KeyError, ValueError, OSError):
+                result.notes.append("The model-by-model cutoff check is unavailable for this selection.")
+        return result
+
+    @staticmethod
+    def _shortlist_units(entry: MetricEntry) -> str:
+        return "days/year" if entry.units == "days" else entry.units
+
     # ----- what the user reads, written by code --------------------------------------------
     @staticmethod
     def _selection_value(plan: ResolvedPlan, name: str) -> str:
@@ -428,7 +500,7 @@ class Assistant:
         cov = result.coverage
         if (cov.get("units_missing") and not plan.rank_filter
                 and plan.operation not in ("screen_places", "screen_heat_drought")):
-            notes.append(f"{cov['units_missing']} of {cov['units_total']} districts have no value and are excluded.")
+            notes.append(f"{cov['units_missing']} of {cov['units_total']} {plan.admin_level}s have no value and are excluded.")
         if plan.operation == "profile":
             notes.append("This prototype covers heat indicators only; other hazards are not included.")
         if plan.origins:
@@ -542,6 +614,17 @@ class Assistant:
             return (f"I can shortlist {plan.limit} districts {scope} using a published heat indicator. "
                     "I can't rank overall heat risk without exposure and vulnerability evidence. "
                     "Which heat condition should the shortlist prioritize?", labels)
+        if plan.clarify_reason == "decision_shortlist":
+            missing = plan.missing[0]
+            if missing == "scope":
+                return "Which state should I shortlist, or should I use all India?", []
+            if missing == "level":
+                return "Should I shortlist districts or blocks?", plan.clarify_options
+            scope = f"in {plan.state}" if plan.state else "across India"
+            opening = f"I can shortlist {plan.limit} {plan.admin_level}s {scope}."
+            if missing == "cooling_design":
+                return f"{opening} Which heat-rejection design should I screen for?", plan.clarify_options
+            return (f"{opening} What decision will the shortlist inform?", plan.clarify_options)
         if plan.clarify_reason == "screening":
             return SCREENING_QUESTIONS[plan.missing[0]], plan.clarify_options
         if plan.clarify_reason == "model":
@@ -912,6 +995,36 @@ class Assistant:
             return result.facts.get("key_finding", "There are too few published values to compare the requested districts.")
         return ""
 
+    def _shortlist_finding(self, plan: ResolvedPlan, result: ops.OperationResult) -> str:
+        purpose = SHORTLIST_PURPOSES[plan.shortlist_purpose]
+        scope, level = plan.state or "India", plan.admin_level
+        coverage = result.coverage
+        coverage_text = f"{coverage['units_with_values']} of {coverage['units_total']} published {level}s had values."
+        headline = (f"The shortlist for {scope} supports **{purpose.label.lower()}**. "
+                    f"It ranks {level}s by {plan.metric.label}, {'highest' if purpose.highest_first else 'lowest'} first.")
+        findings = []
+        if result.rows:
+            first = result.rows[0]
+            leaders = [row for row in result.rows if row["rank"] == 1]
+            name = f"{first['district']} ({first['state']})"
+            if level == "block":
+                name = f"{first['block']} ({first['district']}, {first['state']})"
+            lead = f"**{name}** leads" if len(leaders) == 1 else f"**{len(leaders)} {level}s tie for first**"
+            findings.append(f"{lead} at {first['value']:g} {self._shortlist_units(plan.metric)}. {coverage_text}")
+        else:
+            findings.append(f"No {level} could be ranked for this selection. {coverage_text}")
+        stability = coverage.get("shortlist_stability", {})
+        if "variable_membership" in stability:
+            n = stability["variable_membership"]
+            change = (f"{n} {level}s enter or leave the shortlist across models." if n
+                      else "Shortlist membership is the same across these models.")
+            findings.append(f"{change} The cutoff check uses {stability['models']} models and "
+                            f"{stability['units_comparable']} of {stability['units_ranked']} rankable {level}s "
+                            "with complete annual series in those models.")
+        elif stability:
+            findings.append("There were too few models or comparable places for a model-by-model cutoff check.")
+        return "\n\n".join([headline, *findings, purpose.rationale, purpose.next_evidence])
+
     def _spatial_agreement_finding(self, plan: ResolvedPlan, result: ops.OperationResult) -> str:
         scope = plan.state or "India"
         coverage = result.coverage
@@ -1006,7 +1119,11 @@ class Assistant:
             joint_plan = resolve_heat_drought(question, base, self.catalogue, self.drought_metric, self.places)
             if joint_plan is None and base and base.heat_drought:
                 base, pending, original, context = None, None, question, question
-            outdoor_plan = resolve_outdoor_rank(
+            decision_plan = resolve_decision_shortlist(
+                question, base, self._shortlist_catalogue, self.places,
+                resuming=bool(pending and base.clarify_reason == "decision_shortlist"),
+            ) if pending is None or base.clarify_reason == "decision_shortlist" else None
+            outdoor_plan = None if base and base.shortlist_purpose else resolve_outdoor_rank(
                 question, base, self.catalogue, self.places,
                 pending_rank=bool(pending and pending.plan.operation == "rank"),
             )
@@ -1018,12 +1135,15 @@ class Assistant:
             if joint_plan is not None:
                 plan, errors = joint_plan
                 trace.append({"step": "resolve_heat_drought", "seconds": round(time.perf_counter() - started, 2)})
-            elif outdoor_plan is not None:
-                plan, errors = outdoor_plan
-                trace.append({"step": "resolve_outdoor_rank", "seconds": round(time.perf_counter() - started, 2)})
             elif spatial_plan is not None:
                 plan, errors = spatial_plan
                 trace.append({"step": "resolve_spatial_agreement", "seconds": round(time.perf_counter() - started, 2)})
+            elif decision_plan is not None:
+                plan, errors = decision_plan
+                trace.append({"step": "resolve_decision_shortlist", "seconds": round(time.perf_counter() - started, 2)})
+            elif outdoor_plan is not None:
+                plan, errors = outdoor_plan
+                trace.append({"step": "resolve_outdoor_rank", "seconds": round(time.perf_counter() - started, 2)})
             elif pending and pending.plan.operation == "screen_places":
                 plan, errors = validate_plan(
                     {"kind": "analysis", "operation": "screen_places"}, self.catalogue, self.places,
@@ -1032,7 +1152,8 @@ class Assistant:
             elif filter_plan is None:
                 risk_plan = resolve_heat_risk(
                     question, base, self.catalogue, self.places,
-                    resuming=bool(pending and base.clarify_reason == "rank_purpose"),
+                    resuming=bool(pending and base.clarify_reason in ("rank_purpose", "decision_shortlist")
+                                  and base.admin_level == "district"),
                 )
                 if risk_plan is not None:
                     plan, errors = risk_plan
@@ -1065,12 +1186,16 @@ class Assistant:
         if (plan.operation == "profile" and (self.brief_metrics["Heavy rainfall"] or self.drought_metric)
                 and DISTRICT_BRIEF_RE.search(context) and not HEAT_ONLY_RE.search(context)):
             plan.operation = "district_brief"
-        lead = (self._unstated_selection_lines(plan) if plan.operation in ("screen_heat_drought", "spatial_agreement")
+        lead = (self._unstated_selection_lines(plan) if plan.shortlist_purpose or
+                plan.operation in ("screen_heat_drought", "spatial_agreement")
                 else self._lead(context, plan))
         t0 = time.perf_counter()
         try:
             result = self._execute(plan, previous=base)
         except (KeyError, ValueError, FileNotFoundError) as exc:
+            if plan.shortlist_purpose:
+                return Answer("error", f"I could not build the decision shortlist: {exc}",
+                              plan=plan, trace=trace, seconds=time.perf_counter() - started)
             if plan.operation == "screen_heat_drought":
                 return Answer("error", f"I could not screen the districts for heat and drought: {exc}",
                               plan=plan, trace=trace, seconds=time.perf_counter() - started)
@@ -1085,6 +1210,12 @@ class Assistant:
                           seconds=time.perf_counter() - started)
         trace.append({"step": "execute", "operation": plan.operation, "seconds": round(time.perf_counter() - t0, 2),
                       "rows": len(result.rows)})
+        if plan.shortlist_purpose:
+            text = "\n\n".join([self._shortlist_finding(plan, result), *lead])
+            table = {"title": result.title, "columns": result.columns, "rows": result.rows} if result.rows else None
+            return self._audit(Answer("analysis", text, table=table, plan=plan, coverage=result.coverage,
+                                      notes=self._disclosures(plan, result, context), trace=trace,
+                                      seconds=time.perf_counter() - started))
         if plan.operation == "spatial_agreement":
             text = "\n\n".join([self._spatial_agreement_finding(plan, result), *lead])
             table = {"title": result.title, "columns": result.columns, "rows": result.rows} if result.rows else None

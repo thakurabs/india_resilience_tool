@@ -194,6 +194,28 @@ within each model, comparing annual means for the selected window with the
 and how many districts had complete annual values in all eligible models
 (CHG-0979).
 
+### Heat shortlists for planning decisions
+
+Ask IRT can screen published districts or blocks across India or within one
+state (CHG-0980). State the decision, geography, and shortlist size. Ask IRT
+keeps those selections if it needs to ask about the planning purpose or the
+data-centre heat-rejection design.
+
+- “Which ten blocks in Maharashtra should we review for hospital surge
+  preparedness by mid-century?” ranks days in sustained hot spells and
+  shows warm-night and humid-heat context where available.
+- “Which ten districts across India should we shortlist to protect outdoor
+  workers?” ranks days when modeled outdoor WBGT reaches 30°C.
+- “Which ten districts in India should we shortlist for a data centre with
+  dry heat rejection?” ranks from lower to higher March–May dry-bulb
+  temperature. Evaporative heat rejection uses wet-bulb temperature.
+
+Each result uses one ranking measure. It includes ties at the cutoff, reports
+coverage, and checks whether membership varies across models when there are
+enough complete annual series. Estimating hospital bed shortfalls or site
+electricity bills requires additional local data. For a broad request about
+heat risk, choose a planning purpose or general heatwave hazard screening.
+
 ### Daily climate pilot
 
 The optional Track 2 dataset lets Ask IRT calculate custom threshold counts,

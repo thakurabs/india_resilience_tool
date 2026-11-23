@@ -33,6 +33,54 @@ _TEMPERATURE_COUNT_OPERATIONS = {
 #: Published indicators paired by the heat-and-drought screen.
 SCREEN_HEAT_METRIC = "txge35_extreme_heat_days"
 SCREEN_DROUGHT_METRIC = "spi3_count_months_lt_minus1"
+HEATWAVE_DAYS = "hwfi_tmean_90p"
+
+
+@dataclass(frozen=True)
+class ShortlistPurpose:
+    """One climate screening measure and the evidence needed for the decision."""
+
+    label: str
+    primary: str
+    supporting: tuple[str, ...]
+    rationale: str
+    next_evidence: str
+    highest_first: bool = True
+
+
+SHORTLIST_PURPOSES = {
+    "hazard": ShortlistPurpose(
+        "General heatwave hazard screening", HEATWAVE_DAYS, (SCREEN_HEAT_METRIC,),
+        "The ranking uses days in spells of at least five consecutive days above the local day-of-year "
+        "90th percentile of daily mean temperature.",
+        "To assess impacts, add local information on who or what is exposed."),
+    "hospital": ShortlistPurpose(
+        "Hospital surge preparedness", HEATWAVE_DAYS, ("tasmin_tropical_nights_gt25", "twb_days_ge_28"),
+        "Days in sustained hot spells identify places to review for prolonged heat pressure. "
+        "IRT defines these spells as at least five consecutive days above the local day-of-year "
+        "90th percentile of daily mean temperature. A long spell can occur at a lower absolute temperature than elsewhere.",
+        "Estimating bed shortfalls requires daily admissions, baseline occupancy, staffed surge beds, "
+        "and referral catchments. For the coming season, use observed health data and operational heat warnings."),
+    "outdoor": ShortlistPurpose(
+        "Outdoor-worker protection", "wbgt_outdoor_route_b_days_ge_30", (),
+        "Outdoor wet-bulb globe temperature (WBGT) accounts for outdoor heat conditions. "
+        "The rank uses days when the published outdoor WBGT estimate reaches 30°C.",
+        "Assess work hours, exertion, acclimatisation, and access to shade or cooling at the sites."),
+    "dry": ShortlistPurpose(
+        "Data-centre siting with dry heat rejection", "tas_summer_mean", ("txx_annual_max",),
+        "Lower mean March–May dry-bulb temperature is the first-pass cooling-climate measure. "
+        "Annual maximum temperature gives separate peak-heat context.",
+        "Estimating the electricity bill requires hourly site weather, IT load, equipment performance, "
+        "tariffs, and demand charges.", highest_first=False),
+    "wet": ShortlistPurpose(
+        "Data-centre siting with evaporative heat rejection", "twb_summer_mean", ("twb_annual_max",),
+        "Lower mean March–May wet-bulb temperature is the first-pass climate measure for evaporative "
+        "heat rejection. Annual maximum wet-bulb temperature gives separate peak-heat context.",
+        "Check site water availability and use hourly site weather, IT load, equipment performance, "
+        "tariffs, and demand charges to estimate operating costs.", highest_first=False),
+}
+SHORTLIST_METRICS = tuple(dict.fromkeys(
+    slug for purpose in SHORTLIST_PURPOSES.values() for slug in (purpose.primary, *purpose.supporting)))
 
 #: Metrics the prototype may use (heat family, district level).
 HEAT_METRICS: tuple[str, ...] = (
@@ -155,19 +203,20 @@ def parse_master_columns(columns: list[str], prefix: str) -> frozenset[MasterSel
     return frozenset(selections)
 
 
-def build_catalogue(bundle_root: Path, slugs: tuple[str, ...] = HEAT_METRICS) -> dict[str, MetricEntry]:
-    """Build catalogue entries from the registry and published district master schemas.
+def build_catalogue(bundle_root: Path, slugs: tuple[str, ...] = HEAT_METRICS, *,
+                    level: str = "district") -> dict[str, MetricEntry]:
+    """Build catalogue entries from the registry and published master schemas.
 
     Raises:
-        FileNotFoundError: if a metric has no published district masters.
+        FileNotFoundError: if a metric has no published masters at the requested level.
     """
     entries: dict[str, MetricEntry] = {}
     for slug in slugs:
         spec = METRICS_BY_SLUG[slug]
         metric_root = bundle_root / "metrics" / slug
-        masters = sorted((metric_root / "masters" / "admin" / "district").glob("state=*.parquet"))
+        masters = sorted((metric_root / "masters" / "admin" / level).glob("state=*.parquet"))
         if not masters:
-            raise FileNotFoundError(f"No published district masters for {slug} under {metric_root}")
+            raise FileNotFoundError(f"No published {level} masters for {slug} under {metric_root}")
         # Only selectable statistics (provenance columns such as n_models are not values).
         selections = {
             path.stem.removeprefix("state="): frozenset(
@@ -184,8 +233,8 @@ def build_catalogue(bundle_root: Path, slugs: tuple[str, ...] = HEAT_METRICS) ->
             higher_is_worse=bool(spec.rank_higher_is_worse),
             description=(spec.description or "").strip(),
             master_selections=selections,
-            has_yearly_ensemble=(metric_root / "yearly_ensemble" / "admin" / "district").is_dir(),
-            has_yearly_models=(metric_root / "yearly_models" / "admin" / "district").is_dir(),
+            has_yearly_ensemble=(metric_root / "yearly_ensemble" / "admin" / level).is_dir(),
+            has_yearly_models=(metric_root / "yearly_models" / "admin" / level).is_dir(),
         )
     return entries
 

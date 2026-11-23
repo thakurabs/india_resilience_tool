@@ -12,10 +12,11 @@ import pandas as pd
 import pytest
 import requests
 
-from india_resilience_tool.assistant.catalogue import SCREEN_DROUGHT_METRIC
+from india_resilience_tool.assistant.catalogue import HEATWAVE_DAYS, SCREEN_DROUGHT_METRIC
 from india_resilience_tool.assistant.cli import render
 from india_resilience_tool.assistant.llm import OllamaModel, ScriptedModel
 from india_resilience_tool.assistant.loop import Assistant
+from india_resilience_tool.config.metrics_registry import METRICS_BY_SLUG
 
 SLUG = "txge35_extreme_heat_days"
 PREFIX = "days_tx_ge_35C"
@@ -71,6 +72,12 @@ def bundle(tmp_path: Path) -> Path:
 @pytest.fixture()
 def two_metric_bundle(tmp_path: Path) -> Path:
     return _write_bundle(tmp_path, ((SLUG, PREFIX), (OUTDOOR, OUTDOOR_PREFIX)))
+
+
+@pytest.fixture()
+def shortlist_bundle(tmp_path: Path) -> Path:
+    slugs = (SLUG, OUTDOOR, NIGHTS, HEATWAVE_DAYS, "tas_summer_mean", "twb_summer_mean", "twb_annual_max")
+    return _write_bundle(tmp_path, tuple((slug, METRICS_BY_SLUG[slug].periods_metric_col) for slug in slugs))
 
 
 def _plan(**fields):
@@ -1113,6 +1120,86 @@ def test_heat_risk_rank_clarifies_the_purpose_and_keeps_selection(bundle: Path) 
     assert answer.kind == "analysis"
     assert (answer.plan.state, answer.plan.limit, answer.plan.scenario) == ("Beta", 2, "ssp585")
     assert len(answer.table["rows"]) == 2 and not model.calls
+
+
+@pytest.mark.parametrize(("purpose", "metric", "winner"), [
+    ("hospital surge preparedness", HEATWAVE_DAYS, "Kota"),
+    ("protecting outdoor workers", OUTDOOR, "Kota"),
+    ("data-centre siting with dry cooling", "tas_summer_mean", "Akola"),
+    ("data-center siting with cooling towers", "twb_summer_mean", "Akola"),
+])
+def test_decision_shortlist_uses_the_purpose_and_requested_climate(
+    shortlist_bundle: Path, purpose: str, metric: str, winner: str,
+) -> None:
+    model = ScriptedModel([])
+    answer = Assistant(model, shortlist_bundle, slugs=(SLUG,)).ask(
+        f"Which two districts in Beta should we shortlist for {purpose} under SSP5-8.5? Use ensemble median.")
+    assert answer.kind == "analysis" and answer.plan.metric.slug == metric
+    assert (answer.plan.state, answer.plan.scenario, answer.plan.statistic) == ("Beta", "ssp585", "median")
+    assert len(answer.table["rows"]) == 2 and answer.table["rows"][0]["district"] == winner
+    assert "2 of 2 published districts" in answer.text and not model.calls
+
+
+def test_decision_shortlist_asks_only_for_the_missing_decision(shortlist_bundle: Path) -> None:
+    model = ScriptedModel([])
+    assistant = Assistant(model, shortlist_bundle, slugs=(SLUG,))
+    first = assistant.ask("Which five districts across India have the highest heat risk?")
+    assert first.kind == "clarify" and "What decision will the shortlist inform?" in first.text
+    assert first.plan.clarify_options[:2] == ["General heatwave hazard screening", "Hospital surge preparedness"]
+    second = assistant.ask("4", pending=first.pending)
+    assert second.kind == "clarify" and second.plan.missing == ["cooling_design"]
+    assert "Which heat-rejection design" in second.text
+    result = assistant.ask("evaporative cooling", pending=second.pending)
+    assert result.kind == "analysis" and result.plan.metric.slug == "twb_summer_mean"
+    assert result.plan.limit == 5 and result.plan.state is None and not model.calls
+
+
+def test_decision_shortlist_preserves_cooling_purpose_when_scope_is_missing(shortlist_bundle: Path) -> None:
+    assistant = Assistant(ScriptedModel([]), shortlist_bundle, slugs=(SLUG,))
+    first = assistant.ask("Which two districts should we shortlist for a data center?")
+    assert first.kind == "clarify" and first.plan.missing == ["scope"]
+    second = assistant.ask("Beta", pending=first.pending)
+    assert second.kind == "clarify" and second.plan.missing == ["cooling_design"]
+    result = assistant.ask("1", pending=second.pending)
+    assert result.kind == "analysis" and result.plan.metric.slug == "tas_summer_mean"
+    assert result.plan.state == "Beta" and result.plan.limit == 2
+
+
+def test_decision_shortlist_blocks_keep_parent_district_and_ties(shortlist_bundle: Path) -> None:
+    for slug in (HEATWAVE_DAYS, NIGHTS):
+        metric = METRICS_BY_SLUG[slug]
+        column = f"{metric.periods_metric_col}__ssp245__2040-2060__mean"
+        path = shortlist_bundle / "metrics" / slug / "masters/admin/block/state=Alpha.parquet"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        rows = [{"state": "Alpha", "district": "Nagpur" if i < 5 else "Wardha",
+                 "block": f"Block {i % 6}", "block_key": f"alpha|{i}",
+                 column: values[i]}
+                for values in [[15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 6.04, float("nan")]
+                               if slug == HEATWAVE_DAYS else [None, *([88.0] * 11)]]
+                for i in range(12)]
+        pd.DataFrame(rows).to_parquet(path)
+    assistant = Assistant(ScriptedModel([]), shortlist_bundle, slugs=(SLUG,))
+    answer = assistant.ask("Which ten blocks in Alpha should we prioritize for hospital surge preparedness?")
+    assert answer.kind == "analysis" and answer.plan.admin_level == "block"
+    assert len(answer.table["rows"]) == 11 and answer.coverage["units_missing"] == 1
+    assert "11 of 12 published blocks" in answer.text
+    assert answer.table["columns"][:4] == ["rank", "block", "district", "state"]
+    assert [r["rank"] for r in answer.table["rows"][-2:]] == [10, 10]
+    details = answer.table["columns"][-1]
+    assert answer.table["rows"][0][details] is None and answer.table["rows"][6][details] == 88.0
+    assert any("tie with the last place" in note for note in answer.notes)
+
+
+def test_decision_shortlist_warns_about_model_cutoff_and_refuses_unknown_water_constraint(
+    shortlist_bundle: Path,
+) -> None:
+    assistant = Assistant(ScriptedModel([]), shortlist_bundle, slugs=(SLUG,))
+    ranked = assistant.ask("Which two districts in Alpha should we shortlist for hospital surge capacity?")
+    assert ranked.coverage["shortlist_stability"]["models"] == 5
+    assert "Shortlist membership is the same across these models" in ranked.text
+    constrained = assistant.ask(
+        "Top two districts in Beta for a data center, only with reliable water.")
+    assert constrained.kind == "error" and constrained.table is None and "verified site data" in constrained.text
 
 
 def test_heat_risk_comparison_returns_a_scoped_partial_answer(bundle: Path) -> None:

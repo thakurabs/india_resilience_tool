@@ -558,12 +558,12 @@ First prototype of the data-analysis assistant (CHG-0860), following `assistant/
 
 | File | Purpose |
 |---|---|
-| `catalogue.py` | Eligible heat metrics, catalogue entries built from `metrics_registry` and exact scenario–period–statistic combinations from each state's district master Parquet schema (CHG-0961), draft interpretations and global defaults (SSP2-4.5, 2040-2060, mean) |
+| `catalogue.py` | Eligible heat metrics, catalogue entries built from `metrics_registry` and exact scenario–period–statistic combinations from state master Parquet schemas (CHG-0961, CHG-0980), draft interpretations and defaults, and approved shortlist purposes and measures |
 | `rules.py` | Draft model-facing usage rules with `code` / `disclose` / `advise` enforcement; CHG-0864 adds `R-HAZARD-NOT-RISK`, and CHG-0868 makes `R-NO-ADVICE` code-enforced |
 | `context.py` | CHG-0872/0873 (assessment R2-P01): each selection's value and origin (`user` / `default` / `model`, plus `inherited`) decided from the question wording, the conversation and the defaults, not from which plan fields the model filled; published-period phrases ("mid-century", years, decades); whole-word district names in the question, grouped so shared or several names are never reduced to one |
 | `checks.py` | CHG-0875 (R2-P03): flags sentences asserting risk or vulnerability in any public text, while allowing stated limits ("does not establish overall risk") |
 | `evidence.py` | CHG-0978 reviewed sources and code-written answers for published indicator methods and district heat-health planning |
-| `data.py` | Read-only district reader over `processed_optimised` (masters, yearly ensemble, yearly models) and place-name resolution with ambiguity detection; CHG-0861 adds word-boundary partial names ("Bengaluru" offers Urban/Rural) |
+| `data.py` | Read-only reader over `processed_optimised` for district masters and annual series, plus block master and annual-model reads for shortlists (CHG-0980). Resolves district names with ambiguity detection |
 | `operations.py` | Deterministic operations: `rank` (ties at cutoff), `rank_with_filter` (CHG-0962, join by district key, apply the condition to stored values, then rank and report both indicators and coverage), `profile`, `compare`, `compare_places` (CHG-0865: code-written key finding scoped to the one metric), `threshold_crossing` (ensemble and per model, premise check), `model_agreement` (names dissenting models) |
 | `plan.py` | Plan JSON schema and validation (defaults, published selections, one-district operations, model-slip tolerance); CHG-0861 adds a scope check that sends back a ranking which drops the state named in the question; CHG-0868 keeps uniquely named districts on unsupported plans; CHG-0870 sends outdoor-work plans back to outdoor WBGT unless an assumption says why not; CHG-0871 allows `historical` 1990-2010 for `rank`/`compare_places`; CHG-0872..0874 (R2-P01/P02): selections with origins via `context.py`, places kept on declines and recovered from the question, typed clarifications (missing district/metric, ambiguous or several places, confirm a measure) instead of error strings, resumable with `base`/`pending_operation`, malformed clarify-with-plan no longer executed, typed decline categories; CHG-0961 checks exact master selections across the requested states for ranks and comparisons and keeps explicit date ranges and ranking scope during validation |
 | `llm.py` | Thin model adapter: `OllamaModel` (`/api/chat`, JSON-schema output) and `ScriptedModel` for tests |
@@ -578,6 +578,14 @@ per-model windows with column and row filters, then counts shortlist inclusion
 on a common district set. The
 [staged evaluation](assistant/evaluations/irt_vs_cravis_assessment.md#16-staged-fulfilment-replay-chg-0976-to-chg-0979)
 records the results against the ten original prompts.
+
+CHG-0980 routes an explicit planning purpose to a district or block heat
+shortlist. `plan.py` keeps scope and climate selections through clarifications.
+`catalogue.py` binds each purpose to a primary measure and up to two supporting
+indicators. `operations.py` ranks the requested places and checks whether
+membership changes across models on complete common coverage. The cutoff
+check compares period levels and the geographic agreement analysis from
+CHG-0979 compares changes from the reference period.
 
 CHG-0962 adds a narrow metric-first workflow. `plan.py` resolves one explicit
 tropical-night filter on a previous ranking and retains its metric, geography,

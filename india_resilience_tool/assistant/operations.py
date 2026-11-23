@@ -94,30 +94,37 @@ def _relative_change_allowed(units: str) -> bool:
 
 
 def rank(frame: pd.DataFrame, column: str, *, limit: int, higher_is_worse: bool, label: str, units: str,
-         scope_label: str, details: Optional[dict[str, str]] = None) -> OperationResult:
-    """Rank districts by one published column; worst first, ties at the cutoff included.
+         scope_label: str, details: Optional[dict[str, str]] = None, level: str = "district",
+         include_keys: bool = False) -> OperationResult:
+    """Rank places by one published column, retaining ties at the cutoff.
 
     Args:
-        frame: District master rows with ``state``, ``district`` and ``column``.
+        frame: Master rows with state, district, the ranking column and block where applicable.
         column: Master column to rank.
         limit: Shortlist size requested (>= 1).
-        higher_is_worse: Ranking direction from the registry.
+        higher_is_worse: Whether higher values should appear first.
         label, units: For the result title and notes.
         scope_label: Description of the comparison population (e.g. "districts in Maharashtra").
         details: Additional numeric columns to return with each district, keyed by source column.
+        level: Administrative level, with block names shown alongside parent districts.
+        include_keys: Retain the ranked keys for downstream comparisons on the same pool.
     """
     if limit < 1:
         raise ValueError("limit must be at least 1")
     if column not in frame.columns:
         raise KeyError(f"Column not published: {column}")
     details = details or {}
-    data = frame[["state", "district", column, *details]].copy()
+    names = ["block", "district", "state"] if level == "block" else ["district", "state"]
+    key = f"{level}_key"
+    required = [*names, column, *details, *([key] if include_keys else [])]
+    data = frame[required].copy()
     # Published values are float32; widen before rounding so 158.1 does not print as 158.10000610.
     data["value"] = pd.to_numeric(data[column], errors="coerce").astype("float64")
     finite = data[np.isfinite(data["value"])].copy()
     missing = data[~np.isfinite(data["value"])]
     finite["shown"] = finite["value"].round(DISPLAY_DECIMALS)
-    finite = finite.sort_values(["shown", "district"], ascending=[not higher_is_worse, True], kind="mergesort")
+    finite = finite.sort_values(["shown", *names], ascending=[not higher_is_worse, *([True] * len(names))],
+                                kind="mergesort")
     finite["rank"] = finite["shown"].rank(method="min", ascending=not higher_is_worse).astype(int)
     notes: list[str] = []
     if finite.empty:
@@ -127,21 +134,23 @@ def rank(frame: pd.DataFrame, column: str, *, limit: int, higher_is_worse: bool,
         cutoff = finite["shown"].iloc[cutoff_index]
         selected = finite[(finite["shown"] >= cutoff) if higher_is_worse else (finite["shown"] <= cutoff)]
         if len(selected) > limit:
-            notes.append(f"{len(selected) - limit} more district(s) tie with the last place at {cutoff:g} {units} and are included.")
-    rows = [{"rank": int(r["rank"]), "district": r["district"], "state": r["state"], "value": float(r["shown"]),
-             **{heading: float(r[source]) for source, heading in details.items()}}
+            notes.append(f"{len(selected) - limit} more {level}(s) tie with the last place at {cutoff:g} {units} and are included.")
+    rows = [{"rank": int(r["rank"]), **{name: r[name] for name in names}, "value": float(r["shown"]),
+             **{heading: float(r[source]) if pd.notna(r[source]) and math.isfinite(float(r[source])) else None
+                for source, heading in details.items()}}
             for _, r in selected.iterrows()]
     direction = "highest" if higher_is_worse else "lowest"
     return OperationResult(
         operation="rank",
         title=f"{direction.capitalize()} {label} among {scope_label}",
-        columns=["rank", "district", "state", "value", *details.values()],
+        columns=["rank", *names, "value", *details.values()],
         rows=rows,
         method=f"Ranked by {column}; {direction} value first; ties = equal at {DISPLAY_DECIMALS} decimal place.",
         coverage={"units_total": int(len(data)), "units_with_values": int(len(finite)),
-                  "units_missing": int(len(missing)), "missing_examples": missing["district"].head(10).tolist()},
+                  "units_missing": int(len(missing)), "missing_examples": missing[level].head(10).tolist()},
         notes=notes,
-        facts={"requested": int(limit), "returned": int(len(rows))},
+        facts={"requested": int(limit), "returned": int(len(rows)),
+               **({"selected_keys": selected[key].tolist()} if include_keys else {})},
     )
 
 
@@ -644,6 +653,39 @@ def model_agreement(models: pd.DataFrame, *, scenario: str, period: str, baselin
     )
 
 
+def _complete_model_means(annual: pd.DataFrame, key: str, scenario: str, period: str) -> pd.Series:
+    start, end = map(int, period.split("-"))
+    frame = annual[(annual["scenario"] == scenario) & annual["year"].between(start, end)]
+    if frame.duplicated([key, "model", "year"]).any():
+        raise ValueError("duplicate annual values for a place and climate model")
+    values = pd.to_numeric(frame["value"], errors="coerce").astype("float64")
+    pairs = frame.assign(value=values.where(np.isfinite(values))).groupby([key, "model"], observed=True)
+    summaries = pairs["value"].agg(["count", "mean"])
+    return summaries.loc[summaries["count"] == end - start + 1, "mean"]
+
+
+def shortlist_stability(
+    annual: pd.DataFrame, *, candidates: pd.Index, selected: list[str], level: str, scenario: str, period: str,
+    limit: int, highest_first: bool,
+) -> dict[str, Any]:
+    """Compare model-by-model membership at the primary indicator's period-level cutoff."""
+    key = f"{level}_key"
+    means = _complete_model_means(annual[annual[key].isin(candidates)], key, scenario, period).unstack("model")
+    common = means.dropna()
+    models = len(common.columns)
+    compared = len(common)
+    result = {"models": models, "units_comparable": compared, "units_ranked": len(candidates)}
+    if models < 2 or compared <= limit:
+        return result
+    included = common.round(DISPLAY_DECIMALS).rank(axis=0, method="min", ascending=not highest_first).le(limit)
+    counts = included.sum(axis=1)
+    on_list = counts.reindex(selected).dropna()
+    return {
+        **result, "variable_membership": int((counts.gt(0) & counts.lt(models)).sum()),
+        "shortlisted_comparable": len(on_list), "shortlisted_in_every_model": int(on_list.eq(models).sum()),
+    }
+
+
 def spatial_agreement(
     annual: pd.DataFrame, places: list[Place], *, scenario: str, period: str, baseline_period: str,
     limit: int, metric_label: str, units: str, higher_is_worse: bool, scope: str,
@@ -652,17 +694,9 @@ def spatial_agreement(
     names = {place.key: place for place in places}
     keys = ["district_key", "model"]
     data = annual[annual["district_key"].isin(names) & annual["model"].notna()].copy()
-    if data.duplicated([*keys, "scenario", "year"]).any():
-        raise ValueError("duplicate annual values for a district and climate model")
-    data["value"] = pd.to_numeric(data["value"], errors="coerce").astype("float64")
-    finite = data[np.isfinite(data["value"])]
-    means = []
-    for experiment, window in (("historical", baseline_period), (scenario, period)):
-        start, end = map(int, window.split("-"))
-        selection = finite[(finite["scenario"] == experiment) & finite["year"].between(start, end)]
-        summaries = selection.groupby(keys, observed=True)["value"].agg(["count", "mean"])
-        means.append(summaries.loc[summaries["count"] == end - start + 1, "mean"])
-    deltas = (means[1] - means[0]).dropna().unstack("model")
+    baseline = _complete_model_means(data, keys[0], "historical", baseline_period)
+    future = _complete_model_means(data, keys[0], scenario, period)
+    deltas = (future - baseline).dropna().unstack("model")
     models_used = len(deltas.columns)
     common = deltas.dropna()
     coverage = {"units_total": len(names), "units_comparable": len(common),

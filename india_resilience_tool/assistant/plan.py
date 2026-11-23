@@ -16,10 +16,10 @@ from __future__ import annotations
 import re
 from dataclasses import asdict, dataclass, field, replace
 from math import isfinite
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 from india_resilience_tool.assistant.catalogue import (DEFAULTS, INTERPRETATIONS, MasterSelection, MetricEntry,
-                                                       SCREEN_HEAT_METRIC, interpretation_by_id)
+                                                       SCREEN_HEAT_METRIC, SHORTLIST_PURPOSES, interpretation_by_id)
 from india_resilience_tool.assistant.context import (ACCEPT_RE, DEFAULT, USER, Choice, choose, metric_named,
                                                      places_named_in, stated_comparison_periods, stated_crossing_count,
                                                      stated_period, stated_scenario, stated_statistic)
@@ -71,6 +71,31 @@ _HEAT_PURPOSES = {
                                             re.IGNORECASE),
     OUTDOOR_WORK_METRIC: re.compile(OUTDOOR_WORK_RE.pattern + r"|\boutdoor wbgt\b", re.IGNORECASE),
 }
+_SHORTLIST_PURPOSE_WORDS = {
+    "hazard": re.compile(r"\b(?:heat\s*wave (?:hazards?|screening|scan)|(?:general )?heat hazard (?:screening|scan))\b",
+                         re.IGNORECASE),
+    "hospital": re.compile(r"\b(?:hospitals?|emergency departments?|health[- ]?care (?:facilit(?:y|ies)|capacity|surge)|"
+                           r"bed shortfalls?)\b",
+                           re.IGNORECASE),
+    "outdoor": OUTDOOR_WORK_RE,
+    "dry": re.compile(r"\b(?:dry (?:cooling|coolers?|heat rejection)|dry[- ]cooled|air[- ]cooled chillers?)\b",
+                      re.IGNORECASE),
+    "wet": re.compile(r"\b(?:wet (?:cooling|heat rejection)|evaporative (?:cooling|heat rejection)|"
+                       r"evaporatively cooled|cooling towers?)\b",
+                       re.IGNORECASE),
+}
+_DATA_CENTRE = re.compile(r"\b(?:data[- ]cent(?:re|er)s?|datacent(?:re|er)s?)\b", re.IGNORECASE)
+_SHORTLIST_UNIT = re.compile(r"\b(districts?|blocks?)\b", re.IGNORECASE)
+_SHORTLIST_RANK = re.compile(
+    r"\b(?:which|rank|shortlist|top|highest|lowest|prioriti[sz]e|first|most|fewest|best|least)\b",
+    re.IGNORECASE)
+_OTHER_SHORTLIST = re.compile(
+    r"\b(?:ceew|cravis|composite|heat[- ]risk index|drought|rainfall|flood\w*|"
+    r"wards?|villages?|trend\w*)\b", re.IGNORECASE)
+_OBSERVED_SHORTLIST = re.compile(
+    r"\b(?:observed|today|currently|this (?:year|summer|week)|next (?:summer|week|month|year|heat season)|"
+    r"coming heat season|forecast)\b",
+    re.IGNORECASE)
 _MODEL_CONSENSUS = re.compile(r"\bmodels?\b[^.?!]*\b(?:agree\w*|consensus)\b"
                               r"|\b(?:agree\w*|consensus)\b[^.?!]*\bmodels?\b", re.IGNORECASE)
 _SPATIAL_CONSENSUS = re.compile(
@@ -208,6 +233,8 @@ class ResolvedPlan:
     screening_audience: Optional[str] = None
     rank_filter: Optional[RankFilter] = None
     rank_request: Optional[RankRequest] = None
+    admin_level: str = "district"
+    shortlist_purpose: Optional[str] = None
     heat_drought: Optional[HeatDroughtScreen] = None
     threshold: Optional[float] = None
     threshold_comparator: str = "≥"
@@ -243,6 +270,8 @@ class ResolvedPlan:
             fields["threshold_comparator"] = self.threshold_comparator
         if self.rank_request is not None:
             fields["rank_request"] = {"scope": self.rank_request.scope, "limit": self.rank_request.limit}
+        if self.shortlist_purpose or self.clarify_reason == "decision_shortlist":
+            fields.update(admin_level=self.admin_level, shortlist_purpose=self.shortlist_purpose)
         if self.heat_drought is not None:
             fields["heat_drought"] = {
                 name: {"comparator": minimum.symbol, "threshold": minimum.value} if minimum is not None else None
@@ -429,6 +458,129 @@ def resolve_outdoor_rank(
     errors = _master_selection_errors(metric, (plan.scenario, plan.period, plan.statistic),
                                       _ranking_states(plan.state, catalogue))
     return (None, errors) if errors else (plan, [])
+
+
+def resolve_decision_shortlist(
+    question: str, base: Optional[ResolvedPlan], catalogue_for: Callable[[str], dict[str, MetricEntry]],
+    places: list[Place], *, resuming: bool = False,
+) -> Optional[tuple[Optional[ResolvedPlan], list[str]]]:
+    """Turn a stated heat-planning purpose into a published shortlist or a focused question."""
+    wanted = re.split(r"\b(?:rather than|instead of|as opposed to)\b", question, maxsplit=1, flags=re.IGNORECASE)[0]
+    if base and base.shortlist_purpose and _FILTER_REQUEST.search(question):
+        return None, ["the decision shortlist needs a verified dataset for that filter; its ranking is unchanged"]
+    levels = {match.rstrip("s").lower() for match in _SHORTLIST_UNIT.findall(question)}
+    data_centre = bool(_DATA_CENTRE.search(wanted))
+    purposes = [key for key, pattern in _SHORTLIST_PURPOSE_WORDS.items()
+                if pattern.search(wanted) and (key not in ("dry", "wet") or data_centre or resuming)]
+    revising = bool(base and base.operation == "rank" and not base.rank_filter and (
+        (base.shortlist_purpose and is_rank_followup(question, base))
+        or (data_centre or any(key != "outdoor" for key in purposes))
+        and re.match(r"\s*(?:what about|how about|i meant|reconsider)\b", question, re.IGNORECASE)))
+    fresh_rank = bool(levels and _SHORTLIST_RANK.search(question) and (_HEAT_RISK.search(question) or purposes
+                      or data_centre or re.search(r"\bheat\s*wave", question, re.IGNORECASE)))
+    if (not (resuming or revising or fresh_rank) or _OTHER_SHORTLIST.search(question)
+            or _CANDIDATE_LIST.search(question) or _CANDIDATE_COUNT.search(question)):
+        return None
+    continuing = base if resuming or revising else None
+    if continuing and continuing.shortlist_purpose in ("dry", "wet"):
+        data_centre = data_centre or "dry" in purposes or "wet" in purposes
+    request = _rank_request(question, places, continuing, bare_limit=resuming and "limit" in base.missing)
+    if request.limit is None and (review := _REVIEW_SLOTS.search(question)) and review[1]:
+        size = _read_count(review[1])
+        request = replace(request, limit=size if 1 <= size <= MAX_LIMIT else None)
+    if not request.scope and re.search(r"\bindian\s+(?:districts?|blocks?)\b", question, re.IGNORECASE):
+        request = replace(request, scope="India")
+    states, national = _rank_scope(question, places)
+    if len(states) > 1 or (states and national):
+        return None, ["choose one state or all India for this shortlist"]
+    named_places = [group for group in places_named_in(question, places)
+                    if not all(place.district == place.state and place.state in states for place in group)]
+    if named_places:
+        return None if not (purposes or data_centre) else (None, ["choose a state or all India for the shortlist"])
+    if not (resuming or revising or purposes or data_centre or "block" in levels):
+        if not request.scope or not request.limit:
+            return None  # preserve the existing route for unscoped district questions
+    if _OBSERVED_SHORTLIST.search(question):
+        return None, ["this shortlist uses published model periods; the requested observed or operational period "
+                      "requires a separate weather or health data source"]
+    if re.search(r"\d\s*(?:°\s*c|degrees?)\b", question, re.IGNORECASE):
+        return None if not (purposes or data_centre or "block" in levels) else (
+            None, ["this decision shortlist uses its published indicator; a custom threshold needs a matching dataset"])
+    if _RANK_LIMIT.search(question) and request.limit is None:
+        return None, [f"shortlist size must be between 1 and {MAX_LIMIT}"]
+
+    level = next(iter(levels)) if len(levels) == 1 else continuing.admin_level if continuing else "district"
+    catalogue = catalogue_for(level)
+    available = [key for key, purpose in SHORTLIST_PURPOSES.items() if purpose.primary in catalogue]
+    if not (available or purposes or data_centre or "block" in levels or resuming or revising):
+        return None
+    if not available and not purposes and not data_centre:
+        return None, [f"this bundle has no supported {level} indicators for decision shortlists"]
+    if not resuming and not revising and re.search(
+        r"\b(?:districts?|blocks?)\s+(?:in|across|within)\s+", question, re.IGNORECASE,
+    ) and not (states or request.scope):
+        return None, ["name a published state or choose all India for the shortlist"]
+    named = [entry for entry in catalogue.values() if metric_named(wanted, entry.label, entry.slug)]
+    if purposes == ["outdoor"] and (any(entry.slug != OUTDOOR_WORK_METRIC for entry in named)
+                                    or re.search(r"\b(?:most|fewest|by) (?:extreme )?hot days\b",
+                                                 wanted, re.IGNORECASE)):
+        return None if level == "district" else (None, ["choose a supported planning purpose for this block shortlist"])
+    if named and not purposes and not data_centre:
+        # An explicit measure remains a supported legacy choice on a district shortlist.
+        return None if level == "district" else (None, ["choose a supported planning purpose for this block shortlist"])
+    if (purposes or data_centre) and re.search(r"\b(?:rank|sort|order)\s+by\b", wanted, re.IGNORECASE):
+        primary = {SHORTLIST_PURPOSES[key].primary for key in purposes}
+        if not named or any(entry.slug not in primary for entry in named):
+            return None, ["choose either the published measure for the planning purpose or a single-metric ranking"]
+    if not purposes and not data_centre and continuing:
+        if continuing.shortlist_purpose in SHORTLIST_PURPOSES:
+            purposes = [continuing.shortlist_purpose]
+        data_centre = continuing.shortlist_purpose == "cooling"
+    if not purposes and not data_centre and re.search(r"\bheat\s*waves?\b", wanted, re.IGNORECASE):
+        purposes = ["hazard"]
+    key = purposes[0] if len(purposes) == 1 and (not data_centre or purposes[0] in ("dry", "wet")) else None
+    if resuming and base.missing == ["cooling_design"] and not key:
+        data_centre = True
+
+    state = None if request.scope == "India" else request.scope
+    plan = ResolvedPlan("analysis", operation="rank", rank_request=request, state=state, limit=request.limit or 5,
+                        admin_level=level, shortlist_purpose=key or ("cooling" if data_centre else None))
+    _apply_selections(plan, {}, question, continuing, catalogue)
+    literal_scenarios = {re.sub(r"[^0-9]", "", value) for value in
+                         re.findall(r"\bssp\s*\d\s*[-–]?\s*\d\.?\d\b", question, re.IGNORECASE)}
+    if literal_scenarios and literal_scenarios != {plan.scenario.removeprefix("ssp")}:
+        return None, ["choose one supported emissions scenario for this shortlist"]
+    if len(set(re.findall(r"\b(\d{4})\s*(?:-|–|to)\s*(\d{4})\b", question))) > 1:
+        return None, ["choose one published period for this shortlist"]
+    if data_centre and re.search(
+        r"\b(?:only|exclude|filter|must|require|subject to|with (?:enough|reliable))\b[^.!?]*"
+        r"\b(?:water|tariff|grid (?:access|capacity)|power availability)\b", question, re.IGNORECASE,
+    ):
+        return None, ["apply site water, electricity or grid eligibility using verified site data before ranking"]
+    if not data_centre and re.search(
+        r"\b(?:(?:in|during|from|between|for)\s+(?:march|april|may|june|july|august|september|"
+        r"october|november|december|january|february)|monsoon|seasonally|summer months)\b", wanted, re.IGNORECASE,
+    ):
+        return None, ["the published indicator is annual; a shortlist for specified months needs seasonal data"]
+    if len(levels) > 1:
+        return _clarification(plan, "decision_shortlist", ["level"], ["Districts", "Blocks"]), []
+    if request.scope is None:
+        return _clarification(plan, "decision_shortlist", ["scope"]), []
+    if key is None:
+        options = ("dry", "wet") if data_centre else ("hazard", "hospital", "outdoor")
+        labels = [SHORTLIST_PURPOSES[name].label for name in options if name in available]
+        if not data_centre and any(name in available for name in ("dry", "wet")):
+            labels.append("Data-centre siting")
+        return _clarification(plan, "decision_shortlist", ["cooling_design" if data_centre else "purpose"], labels), []
+    if key not in available:
+        return None, [f"{SHORTLIST_PURPOSES[key].label} needs a published {level} indicator for this bundle"]
+    plan.metric = catalogue[SHORTLIST_PURPOSES[key].primary]
+    selection = (plan.scenario, plan.period, plan.statistic)
+    target = {state} if state else {p.state for p in places} | _ranking_states(None, catalogue)
+    missing = sorted(name for name in target if not plan.metric.supports(*selection, state=name))
+    if missing:
+        return None, [f"{plan.metric.label} has no {' '.join(selection)} {level} values for {', '.join(missing)}"]
+    return plan, []
 
 
 def resolve_heat_risk(

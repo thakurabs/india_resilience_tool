@@ -42,6 +42,22 @@ def test_rank_display_values_are_not_float32_artifacts() -> None:
     assert result.rows[0]["value"] == 158.1
 
 
+def test_shortlist_stability_uses_period_levels_and_excludes_incomplete_places() -> None:
+    # B ties with A in model one at display precision. C takes first place in model two.
+    values = {"A": (10, 8), "B": (9.99, 7), "C": (4, 12), "D": (99, np.nan)}
+    annual = pd.DataFrame([
+        {"block_key": key, "model": model, "year": year, "scenario": "ssp245", "value": value}
+        for key, pair in values.items() for model, value in zip(("one", "two"), pair)
+        for year in (2040, 2041)
+    ])
+    stability = ops.shortlist_stability(
+        annual, candidates=pd.Index(values), selected=["A", "D"], level="block", scenario="ssp245",
+        period="2040-2041", limit=1, highest_first=True,
+    )
+    assert stability == {"models": 2, "units_comparable": 3, "units_ranked": 4, "variable_membership": 3,
+                         "shortlisted_comparable": 1, "shortlisted_in_every_model": 0}
+
+
 def test_spatial_agreement_requires_common_complete_years_and_preserves_ties() -> None:
     places = [Place("State", district, district) for district in ("A", "B", "C", "D", "E")]
     changes = {"A": (10, 20), "B": (10.04, 5), "C": (2, 19), "D": (100, np.nan), "E": (np.inf, 15)}
