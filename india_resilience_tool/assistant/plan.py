@@ -22,10 +22,10 @@ from india_resilience_tool.assistant.catalogue import (DEFAULTS, INTERPRETATIONS
                                                        interpretation_by_id)
 from india_resilience_tool.assistant.context import (ACCEPT_RE, DEFAULT, USER, Choice, choose, metric_named,
                                                      places_named_in, stated_period, stated_scenario, stated_statistic)
-from india_resilience_tool.assistant.data import Place, resolve_place
+from india_resilience_tool.assistant.data import Place, PlaceMatch, resolve_place
 from india_resilience_tool.utils.naming import alias
 
-OPERATIONS = ("rank", "profile", "compare", "compare_places", "threshold_crossing", "model_agreement")
+OPERATIONS = ("rank", "profile", "compare", "compare_places", "screen_places", "threshold_crossing", "model_agreement")
 #: Operations that need exactly one district.
 SINGLE_PLACE_OPERATIONS = ("profile", "compare", "threshold_crossing", "model_agreement")
 #: Operations that may run on the historical reference period itself (CHG-0871).
@@ -41,6 +41,26 @@ KINDS = ("analysis", "clarify", "unsupported")
 UNSUPPORTED_CATEGORIES = ("advice", "methodology", "observed_records", "non_heat_hazard", "blocks",
                           "missing_metric", "composite_risk", "other")
 MAX_LIMIT = 50
+MAX_SCREEN_CANDIDATES = 10
+_COUNT_WORDS = {
+    "one": 1, "two": 2, "three": 3, "four": 4, "five": 5,
+    "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
+}
+_COUNT = r"(?:[0-9]{1,3}|" + "|".join(_COUNT_WORDS) + r")"
+_REVIEW_SLOTS = re.compile(
+    rf"\b(?:assess|review|screen|investigate|shortlist|prioriti[sz]e|pick|choose|which|look at|capacity for|room for)\s+"
+    rf"(?:(?:only|the top|the first)\s+)?({_COUNT})\b|"
+    rf"\b({_COUNT})\s+(?:(?:district|field|site|heat|detailed)\s+)*(?:assessments|reviews|review slots)\b",
+    re.IGNORECASE)
+_CANDIDATE_COUNT = re.compile(
+    rf"\b(?:of|from|among)\s+(?:(?:these|the|our)\s+)?({_COUNT})\s+(?:named\s+|candidate\s+)?districts\b",
+    re.IGNORECASE)
+_CANDIDATE_LIST = re.compile(r"\b(?:candidates|(?:candidate |named )?districts)\s*:\s*([^.!?\n]+)", re.IGNORECASE)
+_OUTDOOR_SCREEN_RE = re.compile(r"\boutdoor (?:wbgt|heat)\b", re.IGNORECASE)
+_REVIEW_INTENT = re.compile(r"\b(?:assess\w*|review\w*|investigat\w*|screen\w*|examin\w*|look at|look into)\b",
+                            re.IGNORECASE)
+_NEW_SCREEN_RE = re.compile(r"^\s*(?:start\s+(?:a\s+)?)?(?:new|fresh)\s+(?:screen(?:ing)?|decision brief)\b",
+                            re.IGNORECASE)
 TROPICAL_NIGHTS_METRIC = "tasmin_tropical_nights_gt25"
 _FILTER_REQUEST = re.compile(
     r"^\s*(?:please\s+)?(?:only (?:include|keep)|also require|filter (?:to|for))\b", re.IGNORECASE)
@@ -109,6 +129,8 @@ class ResolvedPlan:
     compare_scenario: Optional[str] = None
     compare_period: Optional[str] = None
     limit: int = 5
+    review_slots: Optional[int] = None
+    screening_audience: Optional[str] = None
     rank_filter: Optional[RankFilter] = None
     threshold: Optional[float] = None
     defaults_used: list[str] = field(default_factory=list)
@@ -136,6 +158,9 @@ class ResolvedPlan:
             fields["rank_filter"] = {"metric": self.rank_filter.metric.slug,
                                      "comparator": self.rank_filter.comparator,
                                      "threshold": self.rank_filter.threshold, "origin": USER}
+        if self.operation == "screen_places":
+            fields["review_slots"] = self.review_slots
+            fields["screening_audience"] = self.screening_audience
         return fields
 
 
@@ -269,6 +294,120 @@ def _clarification(plan: ResolvedPlan, reason: str, missing: list[str], options:
     return plan
 
 
+def _read_count(token: str) -> int:
+    return int(token) if token.isdecimal() else _COUNT_WORDS[token.lower()]
+
+
+def _screen_candidates(
+    text: str, model_names: list[str], places: list[Place], *, list_reply: bool = False,
+) -> tuple[list[Place], bool]:
+    """Resolve the named pool and indicate when a name needs confirmation."""
+    explicit = _CANDIDATE_LIST.search(text)
+    if explicit or list_reply:
+        listed = explicit[1] if explicit else text.strip().rstrip(".!?")
+        list_text = re.split(r"\s+(?:under\s+(?:ssp|rcp)|(?:in|during)\s+\d{4})", listed,
+                             maxsplit=1, flags=re.IGNORECASE)[0]
+
+        # State-qualified entries can be written as District (State).
+        def resolve(name: str) -> PlaceMatch:
+            return resolve_place(re.sub(r"\s+\(([^()]+)\)$", r", \1", name.strip()), places)
+
+        matches = []
+        for part in re.split(r"\s*[,;]\s*", list_text.strip()):
+            if not part:
+                continue
+            match = resolve(part)
+            if match.kind == "none":
+                matches.extend(resolve(name) for name in re.split(r"\s+and\s+(?![^()]*\))", part, flags=re.IGNORECASE))
+            else:
+                matches.append(match)
+        if any(match.kind != "district" or len(match.matches) != 1 for match in matches):
+            return [], True
+        candidates = [match.matches[0] for match in matches]
+        return list(dict.fromkeys(candidates)), False
+
+    groups = places_named_in(text, places)
+    padded = f" {alias(text)} "
+    unknown = any(f" {alias(name)} " in padded and resolve_place(name, places).kind == "none"
+                  for name in model_names if name.strip())
+    return [group[0] for group in groups if len(group) == 1], unknown or any(len(group) > 1 for group in groups)
+
+
+def _validate_screen(
+    raw: dict[str, Any], catalogue: dict[str, MetricEntry], places: list[Place], question: str,
+    base: Optional[ResolvedPlan], reply: Optional[str],
+) -> tuple[Optional[ResolvedPlan], list[str]]:
+    """Validate the outdoor-heat review using the user's stated candidates and review capacity."""
+    if base is not None and (base.operation != "screen_places" or reply is None and _NEW_SCREEN_RE.match(question)):
+        base = None
+    if base is None and not _REVIEW_INTENT.search(question):
+        return None, ["screen_places is for selecting named districts for further heat assessment"]
+    plan = ResolvedPlan("analysis", operation="screen_places")
+    user_reply = reply or ""
+    _apply_selections(plan, {}, question if reply is None else user_reply, base, catalogue)
+    missing = set(base.missing) if base is not None and reply is not None else set()
+
+    if re.search(r"\b(company|corporate|business|our sites?|our facilit(?:y|ies))\b", question, re.IGNORECASE):
+        plan.screening_audience = "company"
+    elif re.search(r"\b(government|department|public program(?:me)?|public agency|district administration)\b",
+                   question, re.IGNORECASE):
+        plan.screening_audience = "public"
+    elif base is not None:
+        plan.screening_audience = base.screening_audience
+
+    candidate_text = user_reply if "candidates" in missing else question
+    candidates, uncertain = _screen_candidates(candidate_text, raw.get("places") or [], places,
+                                                list_reply="candidates" in missing)
+    if base is not None and base.places and "candidates" not in missing:
+        if reply is None and (uncertain or set(candidates).difference(base.places)):
+            return None, ["this brief keeps its original districts. Start a new screening to change the candidate list"]
+        candidates, uncertain = base.places, False
+    declared = _CANDIDATE_COUNT.search(question)
+    if not uncertain and 2 <= len(candidates) <= MAX_SCREEN_CANDIDATES and (
+            declared is None or len(candidates) == _read_count(declared[1])):
+        plan.places = candidates
+
+    slot_text = user_reply if "review_slots" in missing else question
+    counts = {_read_count(first or second) for first, second in _REVIEW_SLOTS.findall(slot_text)}
+    if "review_slots" in missing and re.fullmatch(rf"{_COUNT}[.?!]?", slot_text.strip(), re.IGNORECASE):
+        counts.add(_read_count(slot_text.strip().rstrip(".?!")))
+    if base is not None and reply is not None and base.review_slots is not None and "review_slots" not in missing:
+        plan.review_slots = base.review_slots
+    elif len(counts) == 1:
+        plan.review_slots = counts.pop()
+    elif not counts and base is not None and "review_slots" not in missing:
+        plan.review_slots = base.review_slots
+    if plan.review_slots is not None and (
+            plan.review_slots < 1 or plan.places and plan.review_slots > len(plan.places)):
+        plan.review_slots = None
+
+    if (OUTDOOR_WORK_RE.search(question) or _OUTDOOR_SCREEN_RE.search(question)
+            or base is not None and base.interpretation == "outdoor_work_heat_stress"
+            or "concern" in missing and ACCEPT_RE.search(user_reply)):
+        plan.interpretation = "outdoor_work_heat_stress"
+    if not plan.places:
+        return _clarification(plan, "screening", ["candidates"]), []
+    if plan.review_slots is None:
+        return _clarification(plan, "screening", ["review_slots"]), []
+    if plan.interpretation is None:
+        return _clarification(plan, "screening", ["concern"]), []
+    scenario_stated = stated_scenario(user_reply) if "scenario" in missing else stated_scenario(question)
+    if (plan.scenario == DEFAULTS["baseline_scenario"]
+            or "scenario" in missing and scenario_stated is None
+            or re.search(r"\b(?:ssp|rcp)\s*\d", question, re.IGNORECASE) and plan.origins["scenario"].origin != USER):
+        return _clarification(plan, "screening", ["scenario"], ["SSP2-4.5", "SSP5-8.5"]), []
+    if plan.origins["period"].origin != USER:
+        return _clarification(plan, "screening", ["period"]), []
+
+    metric = catalogue.get(OUTDOOR_WORK_METRIC)
+    if metric is None:
+        return None, ["the published outdoor WBGT indicator is unavailable in this bundle"]
+    plan.metric = metric
+    if not metric.supports(plan.scenario, plan.period, plan.statistic):
+        return _clarification(plan, "screening", ["period"]), []
+    return plan, []
+
+
 def validate_plan(raw: dict[str, Any], catalogue: dict[str, MetricEntry], places: list[Place], *,
                   question: str = "", base: Optional[ResolvedPlan] = None,
                   pending_operation: Optional[str] = None,
@@ -314,6 +453,8 @@ def validate_plan(raw: dict[str, Any], catalogue: dict[str, MetricEntry], places
         return plan, []
 
     operation = raw.get("operation")
+    if operation == "screen_places":
+        return _validate_screen(raw, catalogue, places, question, base, reply)
     if kind == "clarify" and operation not in OPERATIONS:
         question_text = (raw.get("clarify_question") or "").strip()
         if not question_text:

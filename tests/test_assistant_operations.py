@@ -7,6 +7,7 @@ import pandas as pd
 import pytest
 
 from india_resilience_tool.assistant import operations as ops
+from india_resilience_tool.assistant.data import Place
 
 
 def _districts(values: list[float]) -> pd.DataFrame:
@@ -39,6 +40,27 @@ def test_rank_display_values_are_not_float32_artifacts() -> None:
     frame = _districts([158.1]).astype({"col": "float32"})
     result = ops.rank(frame, "col", limit=1, higher_is_worse=True, label="x", units="days", scope_label="s")
     assert result.rows[0]["value"] == 158.1
+
+
+def test_decision_screen_keeps_a_cutoff_tie_and_an_unevaluable_candidate_visible() -> None:
+    candidates = [Place("S", name, name) for name in ("A", "B", "C", "D")]
+    frame = pd.DataFrame({"district_key": ["C", "A", "Z", "B"], "days": [90.04, 100, 360, 90.0]})
+    result = ops.screen_places(frame, "days", candidates, review_slots=2, metric_label="Outdoor WBGT Days")
+    assert [(row["district"], row["review status"]) for row in result.rows] == [
+        ("A", "Review first"), ("B", "Tie at cutoff"), ("C", "Tie at cutoff"), ("D", "No published value"),
+    ]
+    assert "B (S), C (S) tie at 90 days/year for 1 remaining review slot" in result.facts["key_finding"]
+    assert "3 of 4 named districts had values" in result.facts["coverage_text"]
+
+
+@pytest.mark.parametrize("values", [[], [np.nan, np.inf]])
+def test_decision_screen_reports_when_no_district_can_be_evaluated(values: list[float]) -> None:
+    candidates = [Place("S", name, name) for name in ("A", "B")]
+    frame = pd.DataFrame({"district_key": ["A", "B"][:len(values)], "days": values})
+    result = ops.screen_places(frame, "days", candidates, review_slots=1, metric_label="Outdoor WBGT Days")
+    assert result.coverage["units_with_values"] == 0
+    assert "shortlist is undetermined" in result.facts["key_finding"]
+    assert [row["review status"] for row in result.rows] == ["No published value"] * 2
 
 
 def test_filtered_rank_counts_incomplete_districts_and_keeps_cutoff_ties() -> None:

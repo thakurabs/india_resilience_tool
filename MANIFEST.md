@@ -542,7 +542,7 @@ Reference overlay contracts:
 | File | Purpose |
 |------|---------|
 | `__init__.py` | Package marker |
-| `assistant_view.py` | Ask IRT Streamlit chat (CHG-0963). Keeps a session transcript, previous analysis and pending clarification, and shows computed tables, climate selections, coverage, and method notes from the shared assistant |
+| `assistant_view.py` | Ask IRT Streamlit chat (CHG-0963). Keeps a session transcript, previous analysis and pending clarification, and shows computed tables, climate selections, coverage, and method notes from the shared assistant. CHG-0966 leads decision briefs with the finding and puts the full candidate table in an expander |
 | `context_cards.py` | Render admin district/block context cards, including the retained Hydrological Context card and exposure context |
 | `details_panel.py` | Render the single-unit details panel and crosswalk context/actions |
 | `map_view.py` | Render Folium map with a key-free OpenStreetMap basemap and extract level-aware click payloads, including landing state clicks |
@@ -573,6 +573,12 @@ limit and climate selections. `loop.py` handles clarification and renders the
 filtered finding and coverage from the computed result.
 CHG-0963 exposes structured coverage on `Answer`, including analyses with zero rows,
 and exposes the clarification prompt alongside its numbered options.
+CHG-0966 adds `screen_places` for prioritizing a fixed list of 2–10 named districts
+for further outdoor-heat assessment. `plan.py` validates the stated candidate
+list, review slots, and projection window and resumes focused clarifications.
+`operations.py` applies the published outdoor WBGT indicator to that list,
+records the closest alternative or a cutoff tie, and retains unevaluable
+districts. `loop.py` reports the computed findings and the evidence to verify next.
 
 ### `india_resilience_tool/compute/`
 

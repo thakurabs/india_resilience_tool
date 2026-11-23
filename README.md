@@ -184,6 +184,20 @@ pool, then uses the previous ranking order and climate selections. The result
 shows both annual indicators and how many published districts could be evaluated.
 Open **Method and provenance** to inspect the calculation and climate selections.
 
+For a decision brief about where to investigate outdoor heat further (CHG-0966),
+give 2–10 candidate districts, how many you can review, and the planning window.
+For example:
+
+> Our department can assess three of these eight districts for outdoor workers in
+> 2040–2060 under SSP2-4.5. Which should we review first? Districts: Akola, Dhule,
+> Jalgaon, Nagpur, Nandurbar, Parbhani, Wardha and Yavatmal.
+
+The brief uses projected annual days with outdoor WBGT at or above 30°C. It
+identifies the review priorities, the nearest alternative or ties at the cutoff,
+the number of candidates with data, and the local evidence needed for a detailed
+assessment. Open **Full candidate table** to inspect all named districts. Give
+the state in parentheses where a name is shared between districts.
+
 The [representative question set](assistant/REPRESENTATIVE_QUESTIONS.md) is a
 working draft (CHG-0822): 43 questions and two conversation sequences, each
 question marked for whether the hazard-only data delivery can answer it, plus a

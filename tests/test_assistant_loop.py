@@ -317,6 +317,90 @@ def test_streamlit_clarification_can_retry_a_model_failure(bundle: Path, monkeyp
     assert "Original question: Which districts in Alpha" in model.calls[-2][1]["content"]
 
 
+def test_decision_brief_uses_user_candidates_and_shows_the_closest_alternative(two_metric_bundle: Path) -> None:
+    proposed = _plan(operation="screen_places", metric=SLUG, places=["Akola, Alpha"], limit=5)
+    model = ScriptedModel([proposed] * 4)
+    assistant = Assistant(model, two_metric_bundle, slugs=(SLUG, OUTDOOR))
+    answer = assistant.ask(
+        "Our department can review two of these three named districts for outdoor workers in 2040–2060. "
+        "Districts: Nagpur (Alpha), Wardha (Alpha) and Kota (Beta).",
+    )
+    assert answer.kind == "analysis" and answer.plan.metric.slug == OUTDOOR
+    assert answer.plan.review_slots == 2
+    assert [(row["district"], row["review status"]) for row in answer.table["rows"]] == [
+        ("Kota", "Review first"), ("Wardha", "Review first"), ("Nagpur", "Outside shortlist"),
+    ]
+    assert "Review Kota (Beta), Wardha (Alpha) first" in answer.text
+    assert "Nagpur (Alpha) at 80 days/year, 10 fewer" in answer.text
+    assert "3 of 3 named districts had values" in answer.text
+    assert "Before allocating programme resources" in answer.text
+    assert len(model.calls) == 1
+
+    changed = assistant.ask("Also review Akola (Alpha).", previous=answer.plan)
+    assert changed.kind == "error" and "keeps its original districts" in changed.text
+
+
+def test_screen_clarifications_preserve_candidates_and_climate_choices(two_metric_bundle: Path) -> None:
+    model = ScriptedModel([_plan(kind="clarify", operation="screen_places", limit=7)])
+    assistant = Assistant(model, two_metric_bundle, slugs=(SLUG, OUTDOOR))
+    initial = assistant.ask(
+        "Which districts should our company review for outdoor workers under SSP5-8.5? Districts: Nagpur, Wardha.",
+    )
+    assert initial.kind == "clarify" and initial.plan.missing == ["review_slots"]
+    period = assistant.ask("One", pending=initial.pending)
+    assert period.kind == "clarify" and period.plan.missing == ["period"]
+    assert period.plan.review_slots == 1 and period.plan.scenario == "ssp585"
+
+    answer = assistant.ask("2040–2060", pending=period.pending)
+    assert answer.kind == "analysis"
+    assert answer.plan.period == "2040-2060"
+    assert answer.table["rows"][0]["district"] == "Wardha"
+    assert "site-level heat measurements, shift times" in answer.text
+    assert len(model.calls) == 1
+
+
+def test_screen_does_not_discard_an_unknown_candidate(two_metric_bundle: Path) -> None:
+    model = ScriptedModel([_plan(operation="screen_places", places=["Nagpur", "Wardha"])])
+    assistant = Assistant(model, two_metric_bundle, slugs=(SLUG, OUTDOOR))
+    answer = assistant.ask(
+        "We can assess one of these three districts for outdoor workers in 2040–2060. "
+        "Districts: Nagpur, Wardha, Atlantis.",
+    )
+    assert answer.kind == "clarify" and answer.plan.missing == ["candidates"]
+    still_missing = assistant.ask("Nagpur, Wardha, Atlantis", pending=answer.pending)
+    assert still_missing.kind == "clarify" and still_missing.plan.missing == ["candidates"]
+    answer = assistant.ask("Nagpur, Wardha, Kota", pending=still_missing.pending)
+    assert answer.kind == "analysis" and answer.coverage["units_total"] == 3
+
+
+def test_screen_reports_a_candidate_without_the_requested_column(two_metric_bundle: Path) -> None:
+    path = two_metric_bundle / "metrics" / OUTDOOR / "masters/admin/district/state=Beta.parquet"
+    pd.read_parquet(path).drop(columns=[f"{OUTDOOR_PREFIX}__ssp245__2040-2060__mean"]).to_parquet(path)
+    model = ScriptedModel([_plan(operation="screen_places")])
+    assistant = Assistant(model, two_metric_bundle, slugs=(SLUG, OUTDOOR))
+    answer = assistant.ask(
+        "We can assess two districts for outdoor workers in 2040–2060 under SSP2-4.5. Districts: Nagpur, Kota.",
+    )
+    assert answer.kind == "analysis"
+    assert "Review priority is unresolved for Kota (Beta)" in answer.text
+    assert "only 1 of the 2 requested reviews" in answer.text
+    assert answer.table["rows"][1]["review status"] == "No published value"
+
+
+def test_streamlit_screen_brief_keeps_the_evidence_table_expandable(
+    two_metric_bundle: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    model = ScriptedModel([_plan(operation="screen_places")])
+    app = _streamlit_assistant(monkeypatch, Assistant(model, two_metric_bundle, slugs=(SLUG, OUTDOOR)))
+    app.chat_input(key="irt_assistant_input").set_value(
+        "Which one should we assess first for outdoor heat in 2040–2060? Districts: Nagpur, Wardha.",
+    ).run()
+    assert not app.exception
+    assert any("Review Wardha (Alpha) first" in item.value for item in app.markdown)
+    assert [expander.label for expander in app.expander] == ["Full candidate table", "Method and provenance"]
+    assert app.dataframe[0].value["district"].tolist() == ["Wardha", "Nagpur"]
+
+
 def test_numbers_not_in_the_result_are_flagged_and_the_prose_replaced(bundle: Path) -> None:
     # R2-P03: prose that fails its checks twice is not published; code states the finding.
     model = ScriptedModel([_plan(operation="rank", metric=SLUG, places=["Alpha"], limit=1),

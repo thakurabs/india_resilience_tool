@@ -28,6 +28,8 @@ from typing import Any, Optional
 import numpy as np
 import pandas as pd
 
+from india_resilience_tool.assistant.data import Place
+
 DISPLAY_DECIMALS = 1
 ROLLING_YEARS = 10
 HISTORICAL_LAST_YEAR = 2014
@@ -180,6 +182,75 @@ def rank_with_filter(
         f"{qualifying} met the filter ({condition})."
     )
     return result
+
+
+def screen_places(
+    frame: pd.DataFrame, column: str, candidates: list[Place], *, review_slots: int, metric_label: str,
+) -> OperationResult:
+    """Prioritize named districts for outdoor-heat assessment using the published annual indicator."""
+    if not 1 <= review_slots <= len(candidates):
+        raise ValueError("Review slots must be within the number of named districts.")
+    roster = pd.DataFrame(
+        [{"district_key": candidate.key, "district": candidate.district, "state": candidate.state}
+         for candidate in candidates],
+    )
+    values = frame.loc[frame["district_key"].isin(roster["district_key"]), ["district_key", column]]
+    scoped = roster.merge(values, on="district_key", how="left", validate="one_to_one")
+    ranking = rank(scoped, column, limit=len(candidates), higher_is_worse=True,
+                   label=metric_label, units="days/year", scope_label="the named districts")
+    rows = ranking.rows
+    evaluated = len(rows)
+    shortlist = [row for row in rows if row["rank"] <= review_slots]
+    tied = [row for row in shortlist if row["rank"] == shortlist[-1]["rank"]] if len(shortlist) > review_slots else []
+    first = shortlist[:len(shortlist) - len(tied)]
+    outside = rows[len(shortlist):]
+
+    def names(group: list[dict[str, Any]]) -> str:
+        return ", ".join(f"{row['district']} ({row['state']})" for row in group)
+
+    if first:
+        qualifier = " among the districts with data" if evaluated < len(candidates) else ""
+        finding = (f"**Review {names(first)} first for outdoor heat{qualifier}.** "
+                   "They have the most projected days per year with outdoor WBGT at or above 30°C "
+                   "among the candidates with values.")
+    elif tied:
+        finding = "**Use local evidence to allocate the review slots among the tied districts.**"
+    else:
+        finding = "**The shortlist is undetermined.** The published data has no value for any named district."
+
+    if tied:
+        remaining = review_slots - len(first)
+        finding += (f" {names(tied)} tie at {tied[0]['value']:g} days/year for "
+                    f"{remaining} remaining review {'slot' if remaining == 1 else 'slots'}.")
+    elif shortlist and outside:
+        alternatives = [row for row in outside if row["rank"] == outside[0]["rank"]]
+        gap = round(shortlist[-1]["value"] - alternatives[0]["value"], DISPLAY_DECIMALS)
+        finding += (f" Closest alternative{'s' if len(alternatives) > 1 else ''} by this measure: {names(alternatives)} "
+                    f"at {alternatives[0]['value']:g} days/year, {gap:g} fewer than the cutoff.")
+
+    valid = np.isfinite(pd.to_numeric(scoped[column], errors="coerce").astype("float64"))
+    missing = scoped.loc[~valid, ["district", "state"]]
+    missing_rows = missing.to_dict(orient="records")
+    coverage = f"{evaluated} of {len(candidates)} named districts had values."
+    if missing_rows:
+        coverage += f" Review priority is unresolved for {names(missing_rows)}."
+        if 0 < evaluated < review_slots:
+            coverage += f" The available values support only {evaluated} of the {review_slots} requested reviews."
+    details = (
+        [{**row, "review status": "Review first"} for row in first]
+        + [{**row, "review status": "Tie at cutoff"} for row in tied]
+        + [{**row, "review status": "Outside shortlist"} for row in outside]
+        + [{**row, "rank": None, "value": None, "review status": "No published value"} for row in missing_rows]
+    )
+    return OperationResult(
+        operation="screen_places",
+        title="Outdoor heat screening evidence",
+        columns=["rank", "district", "state", "value", "review status"],
+        rows=details,
+        method=f"Screened the named districts for {review_slots} reviews using {metric_label}. {ranking.method}",
+        coverage=ranking.coverage,
+        facts={"key_finding": finding, "coverage_text": coverage},
+    )
 
 
 def compare(frame_row: pd.Series, column_a: str, column_b: str, *, label_a: str, label_b: str, units: str,

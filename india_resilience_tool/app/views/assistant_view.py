@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from contextlib import nullcontext
 from dataclasses import dataclass, field
 
 import pandas as pd
@@ -74,21 +75,24 @@ def _render_answer(answer: Answer, pending: Pending | None, index: int) -> None:
         st.markdown(answer.text)
 
     column_config = {}
-    if answer.kind == "analysis" and plan and plan.operation == "rank":
+    screening = bool(answer.kind == "analysis" and plan and plan.operation == "screen_places")
+    if answer.kind == "analysis" and plan and (plan.operation == "rank" or screening):
         scenario = SCENARIO_LABELS.get(plan.scenario, plan.scenario)
-        st.caption(f"{plan.state or 'India'} · {scenario} · {plan.period} · Ensemble {plan.statistic}")
+        scope = "Named districts" if screening else plan.state or "India"
+        st.caption(f"{scope} · {scenario} · {plan.period} · Ensemble {plan.statistic}")
         coverage = answer.coverage
-        if not plan.rank_filter and "units_total" in coverage:
+        if not screening and not plan.rank_filter and "units_total" in coverage:
             st.caption(f"{coverage['units_with_values']} of {coverage['units_total']} published districts had a ranking value.")
         # The filtered finding already shows the criterion and coverage, including zero matches.
         if not plan.rank_filter and plan.metric:
             units = "days/year" if plan.metric.units == "days" else plan.metric.units
             column_config = {"value": st.column_config.NumberColumn(f"{plan.metric.label} ({units})")}
     if answer.table:
-        if not plan or plan.operation != "rank":
-            st.caption(answer.table["title"])
-        rows = pd.DataFrame(answer.table["rows"], columns=answer.table["columns"])
-        st.dataframe(rows, hide_index=True, column_config=column_config, key=f"irt_assistant_result_{index}")
+        with st.expander("Full candidate table") if screening else nullcontext():
+            if not plan or plan.operation != "rank":
+                st.caption(answer.table["title"])
+            rows = pd.DataFrame(answer.table["rows"], columns=answer.table["columns"])
+            st.dataframe(rows, hide_index=True, column_config=column_config, key=f"irt_assistant_result_{index}")
     if answer.notes:
         with st.expander("Method and provenance"):
             st.markdown("\n".join(f"- {note}" for note in answer.notes))

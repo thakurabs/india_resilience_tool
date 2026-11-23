@@ -78,7 +78,8 @@ RULES: tuple[UsageRule, ...] = (
         scope="global",
         text=(
             "Recommending interventions or policies is out of scope; mark such requests "
-            "unsupported. Code attaches the named district's heat profile to the decline."
+            "unsupported. Code attaches the named district's heat profile to the decline. "
+            "Prioritizing named districts for further outdoor-heat assessment uses screen_places."
         ),
         enforcement="code",
         source="ARCHITECTURE.md 15.7; CHG-0868",

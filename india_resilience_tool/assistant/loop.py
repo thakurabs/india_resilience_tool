@@ -99,7 +99,23 @@ OPERATION_LIMITS: dict[str, str] = {
     "threshold_crossing": "This analysis works for one district at a time.",
 }
 # Operations whose answer depends on a chosen period.
-PERIOD_OPERATIONS = ("rank", "compare_places", "profile", "compare", "model_agreement")
+PERIOD_OPERATIONS = ("rank", "compare_places", "profile", "compare", "model_agreement", "screen_places")
+SCREENING_QUESTIONS = {
+    "candidates": ("Which 2–10 districts should I screen? Give the full candidate list, for example "
+                   "“Districts: Akola (Maharashtra), Nagpur (Maharashtra), Wardha (Maharashtra)”."),
+    "review_slots": "How many of the named districts can you review?",
+    "concern": "Is the review focused on heat conditions for outdoor workers? This screening uses outdoor WBGT.",
+    "scenario": "Which future emissions scenario should I use for the screening?",
+    "period": "Which published projection window should I use for the review, such as 2040–2060 (mid-century)?",
+}
+SCREENING_EVIDENCE = {
+    "public": ("Before allocating programme resources, verify where outdoor workers are concentrated, "
+               "when they work, and what workplace protections they can access."),
+    "company": ("Before making a site decision, check site-level heat measurements, shift times, "
+                "work intensity, and access to shade or cooling."),
+    None: ("For the detailed assessment, verify where and when people work outdoors, "
+           "how many workers are exposed, and what shade or cooling they can access."),
+}
 
 
 @dataclass
@@ -162,6 +178,11 @@ class Assistant:
             "- rank: top districts by one metric. Set places to a state name to rank within that state, or [] for all India. Use limit.",
             "- profile: all heat metrics for one district (baseline vs future). places = [district].",
             "- compare_places: one metric for 2-10 named districts side by side (same selection). Use for 'how or why does A differ from B'; the answer reports values only.",
+            "- screen_places: prioritize a fixed list of candidate districts for a limited number of outdoor-heat "
+            "assessments or reviews. Use for 'which districts should we assess first?' or 'which sites should we "
+            "review first?' when the decision is where to investigate further. Put named candidates in places "
+            "and keep unfamiliar names verbatim. Code checks the user-stated list, number of reviews and "
+            "future period, and asks for missing details. Use this operation even if some details are missing.",
             "- compare: one district, one metric, between two selections (scenario/period vs compare_scenario/compare_period; default compare = historical 1990-2010).",
             "- threshold_crossing: first year one district's yearly value reaches threshold (in the metric's units). places = [district].",
             "- model_agreement: share of climate models agreeing on the direction of change for ONE district and one metric. It cannot compare places.",
@@ -265,6 +286,14 @@ class Assistant:
                                       entry.column(plan.scenario, plan.period, plan.statistic),
                                       [p.key for p in plan.places], units=entry.units, metric_label=entry.label,
                                       selection_label=f"{plan.scenario} {plan.period}, ensemble {plan.statistic}")
+        if plan.operation == "screen_places":
+            states = sorted({place.state for place in plan.places
+                             if entry.supports(plan.scenario, plan.period, plan.statistic, state=place.state)})
+            column = entry.column(plan.scenario, plan.period, plan.statistic)
+            frames = [self.reader.master(entry.slug, state) for state in states]
+            frame = pd.concat(frames, ignore_index=True) if frames else pd.DataFrame(columns=["district_key", column])
+            return ops.screen_places(frame, column, plan.places, review_slots=plan.review_slots,
+                                     metric_label=entry.label)
         place = plan.places[0]
         if plan.operation == "profile":
             rows = {}
@@ -317,7 +346,7 @@ class Assistant:
     def _disclosures(self, plan: ResolvedPlan, result: ops.OperationResult, question: str) -> list[str]:
         notes = list(result.notes)
         cov = result.coverage
-        if cov.get("units_missing") and not plan.rank_filter:
+        if cov.get("units_missing") and not plan.rank_filter and plan.operation != "screen_places":
             notes.append(f"{cov['units_missing']} of {cov['units_total']} districts have no value and are excluded.")
         if plan.operation == "profile":
             notes.append("This prototype covers heat indicators only; other hazards are not included.")
@@ -413,6 +442,8 @@ class Assistant:
 
     def _clarify_text(self, plan: ResolvedPlan, question: str) -> tuple[str, list[str]]:
         """The clarification the user sees, built from its type (R2-P02)."""
+        if plan.clarify_reason == "screening":
+            return SCREENING_QUESTIONS[plan.missing[0]], plan.clarify_options
         if plan.clarify_reason == "model":
             text = self._readable(plan.clarify_question or "")
             options = [self._readable(o) for o in plan.clarify_options]
@@ -645,7 +676,12 @@ class Assistant:
             filter_plan = resolve_rank_filter(
                 question, base, self.catalogue, resume=bool(pending and base.clarify_reason == "rank_filter"),
             )
-            if filter_plan is None:
+            if pending and pending.plan.operation == "screen_places":
+                plan, errors = validate_plan(
+                    {"kind": "analysis", "operation": "screen_places"}, self.catalogue, self.places,
+                    question=context, base=base, pending_operation="screen_places", reply=question,
+                )
+            elif filter_plan is None:
                 plan, errors = self._resolve(question, context, base, pending, trace)
             else:
                 plan, errors = filter_plan
@@ -675,12 +711,20 @@ class Assistant:
         try:
             result = self._execute(plan)
         except (KeyError, ValueError, FileNotFoundError) as exc:
-            if not plan.rank_filter:
+            if not plan.rank_filter and plan.operation != "screen_places":
                 raise
-            return Answer("error", f"I could not apply the district filter: {exc}", plan=plan, trace=trace,
+            action = "apply the district filter" if plan.rank_filter else "screen the named districts"
+            return Answer("error", f"I could not {action}: {exc}", plan=plan, trace=trace,
                           seconds=time.perf_counter() - started)
         trace.append({"step": "execute", "operation": plan.operation, "seconds": round(time.perf_counter() - t0, 2),
                       "rows": len(result.rows)})
+        if plan.operation == "screen_places":
+            text = "\n\n".join([self._code_summary(result), result.facts["coverage_text"],
+                               SCREENING_EVIDENCE[plan.screening_audience]])
+            table = {"title": result.title, "columns": result.columns, "rows": result.rows}
+            return self._audit(Answer("analysis", text, table=table, plan=plan, coverage=result.coverage,
+                                      notes=self._disclosures(plan, result, context), trace=trace,
+                                      seconds=time.perf_counter() - started))
         if plan.rank_filter:
             table = {"title": result.title, "columns": result.columns, "rows": result.rows,
                      "coverage": result.coverage} if result.rows else None
