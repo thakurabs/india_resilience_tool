@@ -35,6 +35,13 @@ ROLLING_YEARS = 10
 HISTORICAL_LAST_YEAR = 2014
 MIN_MODELS = 5
 
+# One representative indicator per physical concern, in a stable order.
+_PROFILE_HIGHLIGHT_GROUPS = (
+    ("txge35_extreme_heat_days", "txge30_hot_days", "txx_annual_max", "tx90p_hot_days_pct"),
+    ("tasmin_tropical_nights_gt25",),
+    ("wbgt_outdoor_route_b_days_ge_30", "wbgt_shade_stull_days_ge_30", "twb_days_ge_28"),
+)
+
 
 @dataclass
 class OperationResult:
@@ -458,6 +465,8 @@ def profile(rows: dict[str, Optional[pd.Series]], entries: dict[str, Any], *, sc
     """Values of several metrics for one district: baseline, selected future, and change."""
     out: list[dict[str, Any]] = []
     gaps: list[str] = []
+    incomplete: list[str] = []
+    paired: dict[str, dict[str, Any]] = {}
     for slug, entry in entries.items():
         row = rows.get(slug)
         base_col = entry.column(*baseline, statistic)
@@ -468,17 +477,36 @@ def profile(rows: dict[str, Optional[pd.Series]], entries: dict[str, Any], *, sc
         base = pd.to_numeric(pd.Series([row[base_col]]), errors="coerce").iloc[0]
         future = pd.to_numeric(pd.Series([row[future_col]]), errors="coerce").iloc[0]
         change = future - base if math.isfinite(base) and math.isfinite(future) else None
-        out.append({"metric": entry.label, "units": entry.units, "baseline": _round(base), "future": _round(future),
-                    "change": _round(change)})
+        values = {"metric": entry.label, "units": entry.units, "baseline": _round(base), "future": _round(future),
+                  "change": _round(change)}
+        out.append(values)
+        if values["change"] is None:
+            incomplete.append(entry.label)
+        else:
+            paired[slug] = values
     notes = [f"Not available for this selection: {', '.join(gaps)}."] if gaps else []
+    if incomplete:
+        notes.append(f"Missing a value in one or both periods: {', '.join(incomplete)}.")
+    highlights = []
+    for group in _PROFILE_HIGHLIGHT_GROUPS:
+        slug = next((slug for slug in group if slug in paired), None)
+        if slug is not None:
+            summary = dict(paired[slug])
+            if summary["units"] == "days":
+                summary["units"] = "nights/year" if slug == "tasmin_tropical_nights_gt25" else "days/year"
+            highlights.append(summary)
+    # Match the direction stated in the summary to the displayed endpoint values.
+    changes = [row["future"] - row["baseline"] for row in paired.values()]
     return OperationResult(
         operation="profile",
         title=f"Heat indicators for {place_label}",
         columns=["metric", "units", "baseline", "future", "change"],
         rows=out,
         method=f"baseline = {baseline[0]} {baseline[1]}; future = {scenario} {period}; statistic = ensemble {statistic}.",
-        coverage={"metrics_requested": len(entries), "metrics_returned": len(out)},
+        coverage={"metrics_requested": len(entries), "metrics_returned": len(out), "metrics_compared": len(paired)},
         notes=notes,
+        facts={"highlights": highlights, "increasing": sum(value > 0 for value in changes),
+               "decreasing": sum(value < 0 for value in changes), "unchanged": changes.count(0)},
     )
 
 

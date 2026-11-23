@@ -597,6 +597,11 @@ distinguishes a revision from a complete new task. CHG-0973 adds computed
 findings for rankings, comparisons, and crossings. CHG-0974 checks explanatory
 claims about district values, comparison direction, and model agreement, and
 states when a comparison leaves its cause unresolved.
+CHG-0975 uses `operations.py` and `loop.py` to write routine heat-profile
+findings and report paired coverage from the computed table. The Ollama
+adapter records model loading, prompt evaluation and generation timings and
+token counts when available. Planning and explanation traces expose those
+measurements.
 
 ### `india_resilience_tool/compute/`
 

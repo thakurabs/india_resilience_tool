@@ -5,14 +5,16 @@ No network and no model: a ScriptedModel replays fixed replies.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pandas as pd
 import pytest
+import requests
 
 from india_resilience_tool.assistant.catalogue import SCREEN_DROUGHT_METRIC
 from india_resilience_tool.assistant.cli import render
-from india_resilience_tool.assistant.llm import ScriptedModel
+from india_resilience_tool.assistant.llm import OllamaModel, ScriptedModel
 from india_resilience_tool.assistant.loop import Assistant
 
 SLUG = "txge35_extreme_heat_days"
@@ -722,21 +724,73 @@ def test_advice_decline_for_ambiguous_district_attaches_nothing(bundle: Path) ->
     assert answer.table is None
 
 
-def test_profile_is_framed_heat_only_and_concern_wording_is_retried(bundle: Path) -> None:
-    # R01 regression (CHG-0869).
-    model = ScriptedModel([_plan(operation="profile", places=["Nagpur"]),
-                           "Nagpur's main climate concerns: extreme heat days rise from 50.0 to 80.0.",
-                           "Extreme heat days rise from 50.0 to 80.0."])
+def test_profile_is_framed_heat_only_with_one_planning_call(bundle: Path) -> None:
+    model = ScriptedModel([_plan(operation="profile", places=["Nagpur"])])
     answer = Assistant(model, bundle, slugs=(SLUG,)).ask("What are the main climate concerns for Nagpur?")
-    assert answer.text.startswith("Heat indicators only")
-    assert answer.text.endswith("Extreme heat days rise from 50.0 to 80.0.")
+    assert answer.text.startswith("For Nagpur, Alpha, 1 of 1 published heat indicators")
+    assert "Heat indicators only" in answer.text
+    assert "from 50 to 80 days/year" in answer.text
+    assert len(model.calls) == 1 and [step["step"] for step in answer.trace] == ["resolve", "execute"]
 
 
-def test_will_appear_is_flagged_only_for_a_near_zero_baseline() -> None:
-    from india_resilience_tool.assistant.plan import ResolvedPlan
-    plan = ResolvedPlan(kind="analysis", operation="profile")
-    assert Assistant._wording_problems("Such days will appear by 2050.", plan, near_zero_baseline=True)
-    assert not Assistant._wording_problems("Such days will appear by 2050.", plan, near_zero_baseline=False)
+def test_profile_highlights_distinct_indicators_and_keeps_incomplete_evidence(tmp_path: Path) -> None:
+    hot = "txge30_hot_days"
+    root = _write_bundle(tmp_path, ((SLUG, PREFIX), (NIGHTS, NIGHTS_PREFIX), (hot, "days_tx_ge_30C"),
+                                  (OUTDOOR, OUTDOOR_PREFIX)))
+    path = root / "metrics" / SLUG / "masters/admin/district/state=Alpha.parquet"
+    frame = pd.read_parquet(path)
+    frame[f"{PREFIX}__historical__1990-2010__mean"] = float("nan")
+    frame.to_parquet(path)
+    model = ScriptedModel([_plan(operation="profile", places=["Nagpur"])])
+    answer = Assistant(model, root, slugs=(SLUG, NIGHTS, hot, OUTDOOR)).ask("Profile Nagpur's heat.")
+
+    lines = [line for line in answer.text.splitlines() if line.startswith("- ")]
+    assert len(lines) == 3
+    assert all(name in line for name, line in zip(("Hot Days", "Tropical Nights", "Outdoor WBGT"), lines))
+    assert "nights/year" in lines[1]
+    assert len(answer.table["rows"]) == 4 and answer.table["rows"][0]["baseline"] is None
+    assert answer.coverage["metrics_compared"] == 3
+    assert "3 of 4" in answer.text and len(model.calls) == 1
+    assert any("Missing a value" in note and "Extreme Heat Days" in note for note in answer.notes)
+
+
+@pytest.mark.parametrize("baseline", [0.0, float("nan")])
+def test_profile_handles_a_zero_or_missing_reference_value(bundle: Path, baseline: float) -> None:
+    path = bundle / "metrics" / SLUG / "masters/admin/district/state=Alpha.parquet"
+    frame = pd.read_parquet(path)
+    frame[f"{PREFIX}__historical__1990-2010__mean"] = baseline
+    frame.to_parquet(path)
+    model = ScriptedModel([_plan(operation="profile", places=["Nagpur"])])
+    answer = Assistant(model, bundle, slugs=(SLUG,)).ask("Profile Nagpur's heat.")
+    assert answer.table["rows"][0]["future"] == 80.0
+    assert len(model.calls) == 1
+    if baseline == 0:
+        assert "from 0 to 80 days/year" in answer.text and "will appear" not in answer.text
+    else:
+        assert "No published heat indicators" in answer.text and answer.coverage["metrics_compared"] == 0
+
+
+def test_ollama_timing_and_tokens_are_preserved_in_each_model_trace(
+    bundle: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    messages = iter([json.dumps(_plan(operation="rank", metric=SLUG, places=["Alpha"])), "Akola leads."])
+
+    def post(*args: object, **kwargs: object) -> requests.Response:
+        response = requests.Response()
+        response.status_code = 200
+        response._content = json.dumps({
+            "message": {"content": next(messages)}, "total_duration": 4_000_000_000,
+            "load_duration": 100_000_000, "prompt_eval_duration": 500_000_000,
+            "eval_duration": 2_500_000_000, "prompt_eval_count": 123, "eval_count": 45,
+        }).encode()
+        return response
+
+    monkeypatch.setattr("india_resilience_tool.assistant.llm.requests.post", post)
+    answer = Assistant(OllamaModel(think="medium"), bundle, slugs=(SLUG,)).ask("Rank the heat days in Alpha.")
+    metrics = [step["model_metrics"] for step in answer.trace if step["step"] in ("resolve", "explain")]
+    assert metrics == [{"server_total_seconds": 4.0, "load_seconds": 0.1, "prompt_eval_seconds": 0.5,
+                        "generation_seconds": 2.5, "prompt_eval_tokens": 123, "generated_tokens": 45}] * 2
+    assert "generation seconds 2.5" in render(answer, show_trace=True)
 
 
 def test_outdoor_work_question_is_sent_back_to_outdoor_wbgt(two_metric_bundle: Path) -> None:

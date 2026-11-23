@@ -26,6 +26,14 @@ class ModelReply:
     text: str
     seconds: float
     output_tokens: Optional[int] = None
+    server_metrics: dict[str, int | float] = field(default_factory=dict)
+
+    def trace_metrics(self) -> dict[str, Any]:
+        """Return wall time and any server-side measurements for the model call trace."""
+        metrics = dict(self.server_metrics)
+        if self.output_tokens is not None:
+            metrics["generated_tokens"] = self.output_tokens
+        return {"seconds": round(self.seconds, 2), **({"model_metrics": metrics} if metrics else {})}
 
 
 class ChatModel(Protocol):
@@ -60,7 +68,24 @@ class OllamaModel:
             raise ModelError(f"Ollama request failed: {exc}") from exc
         data = response.json()
         text = (data.get("message") or {}).get("content") or ""
-        return ModelReply(text=text, seconds=time.perf_counter() - started, output_tokens=data.get("eval_count"))
+        durations = {
+            "total_duration": "server_total_seconds",
+            "load_duration": "load_seconds",
+            "prompt_eval_duration": "prompt_eval_seconds",
+            "eval_duration": "generation_seconds",
+        }
+        metrics = {
+            label: round(data[key] / 1e9, 6) for key, label in durations.items()
+            if isinstance(data.get(key), int) and data[key] >= 0
+        }
+        prompt_tokens = data.get("prompt_eval_count")
+        if type(prompt_tokens) is int and prompt_tokens >= 0:
+            metrics["prompt_eval_tokens"] = prompt_tokens
+        output_tokens = data.get("eval_count")
+        if type(output_tokens) is not int or output_tokens < 0:
+            output_tokens = None
+        return ModelReply(text=text, seconds=time.perf_counter() - started, output_tokens=output_tokens,
+                          server_metrics=metrics)
 
 
 @dataclass

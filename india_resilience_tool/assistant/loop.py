@@ -52,11 +52,6 @@ RISK_QUESTION_RE = re.compile(r"\b(risks?|risky|vulnerab\w*|deaths?|mortality|dy
 # Wording about the present, which model projections cannot describe (R2-P05).
 TODAY_RE = re.compile(r"\b(today|now|nowadays|currently|current|present(?:ly)?|these days|at the moment|recent(?:ly)?"
                       r"|this year)\b", re.IGNORECASE)
-# A heat-only profile may not be presented as the district's overall concerns (CHG-0869).
-CONCERN_RE = re.compile(r"\b(climate|main|key|biggest|major|overall) (concerns?|threats?)\b", re.IGNORECASE)
-# "Will appear" overstates a change from a baseline of about zero (CHG-0869).
-APPEAR_RE = re.compile(r"\bwill (?:start to |begin to )?(appear|emerge|start|begin)\b", re.IGNORECASE)
-NEAR_ZERO = 0.5
 # Requests for recommendations rather than data (CHG-0868).
 ADVICE_RE = re.compile(
     r"\b(should|recommend\w*|advice|advise|interventions?|polic(?:y|ies)|action plan|what (?:can|must|to) .*\bdo"
@@ -279,7 +274,7 @@ class Assistant:
                         errors.append("use the published metric that matches the requested temperature, "
                                       "daily variable and comparator: " + ", ".join(count[3]))
                     plan = None if errors else plan
-            trace.append({"step": "resolve", "attempt": attempt, "seconds": round(reply.seconds, 2),
+            trace.append({"step": "resolve", "attempt": attempt, **reply.trace_metrics(),
                           "raw": raw, "errors": errors})
             if plan is not None:
                 return plan, []
@@ -624,17 +619,12 @@ class Assistant:
         return bad
 
     @staticmethod
-    def _wording_problems(text: str, plan: ResolvedPlan, near_zero_baseline: bool) -> list[str]:
+    def _wording_problems(text: str) -> list[str]:
         """Wording the answer may not use, whatever the model was told (CHG-0864, CHG-0869, R2-P03)."""
         problems: list[str] = []
         if unsupported_claims(text):
             problems.append("Do not describe the values as risk or vulnerability: the data measures a heat hazard. "
                             "Name the metric instead, and do not confirm or deny any claim about risk.")
-        if plan.operation == "profile" and CONCERN_RE.search(text):
-            problems.append("Do not call these the district's climate concerns: they are heat indicators only.")
-        if near_zero_baseline and APPEAR_RE.search(text):
-            problems.append("A baseline of about zero does not support 'will appear' or 'will start'; "
-                            "say the value rises from about zero.")
         return problems
 
     @staticmethod
@@ -664,8 +654,6 @@ class Assistant:
                 + "Write the answer now in plain sentences (not JSON).")
         messages = [{"role": "system", "content": self._EXPLAIN_PROMPT}, {"role": "user", "content": user}]
         allowed = self._allowed_numbers(plan, result)
-        near_zero_baseline = plan.operation == "profile" and any(
-            isinstance(r.get("baseline"), (int, float)) and abs(r["baseline"]) < NEAR_ZERO for r in result.rows)
         bad: list[str] = []
         problems: list[str] = []
         text = ""
@@ -675,7 +663,7 @@ class Assistant:
             looks_like_data = text.startswith("{") or text.startswith("[")
             field_names = sorted(k for k in result.facts if "_" in k and k in text)
             bad = self._unverified(text, allowed)
-            wording = self._wording_problems(text, plan, near_zero_baseline)
+            wording = self._wording_problems(text)
             problems = []
             if looks_like_data:
                 problems.append("Write the answer as plain sentences for a planner, not JSON.")
@@ -685,7 +673,7 @@ class Assistant:
                 problems.append(f"Replace data field names {field_names} with plain words.")
             problems += wording
             problems += analysis_claim_errors(text, result)
-            trace.append({"step": "explain", "attempt": attempt, "seconds": round(reply.seconds, 2), "unverified": bad,
+            trace.append({"step": "explain", "attempt": attempt, **reply.trace_metrics(), "unverified": bad,
                           "not_prose": looks_like_data, "field_names": field_names, "wording": wording,
                           "problems": problems})
             if not problems:
@@ -786,6 +774,25 @@ class Assistant:
         notes.append("This screen compares annual district conditions over the selected window. "
                      "Testing whether the hazards occur in the same months requires time-aligned data.")
         return "\n\n".join(notes)
+
+    def _profile_finding(self, plan: ResolvedPlan, result: ops.OperationResult) -> str:
+        """Summarize coverage and distinct heat conditions using the computed profile."""
+        place = plan.places[0].label
+        count = result.coverage["metrics_compared"]
+        requested = result.coverage["metrics_requested"]
+        if count == 0:
+            return f"No published heat indicators for {place} had values in both selected periods."
+        directions = (("increased", result.facts["increasing"]), ("decreased", result.facts["decreasing"]),
+                      ("were unchanged at the displayed precision", result.facts["unchanged"]))
+        changes = ", ".join(f"{number} {direction}" for direction, number in directions if number)
+        scenario = self._selection_value(plan, "scenario")
+        headline = (f"For {place}, {count} of {requested} published heat indicators had values in both periods. "
+                    f"The comparison uses the {DEFAULTS['baseline_period']} model reference and {plan.period} "
+                    f"projections under {scenario} with the ensemble {plan.statistic}. "
+                    f"Of the indicators with both values, {changes}.")
+        findings = [f"- **{row['metric']}** from {row['baseline']:g} to {row['future']:g} {row['units']}."
+                    for row in result.facts["highlights"]]
+        return "\n\n".join([headline, "\n".join(findings)]) if findings else headline
 
     def _analysis_headline(self, plan: ResolvedPlan, result: ops.OperationResult) -> str:
         """Produce a concise finding for the common operations, directly from computed results."""
@@ -919,6 +926,13 @@ class Assistant:
             return self._audit(Answer("analysis", "\n\n".join([*lead, self._code_summary(result)]),
                                       table=table, plan=plan, notes=self._disclosures(plan, result, context),
                                       trace=trace, seconds=time.perf_counter() - started, coverage=result.coverage))
+        if plan.operation == "profile":
+            finding = self._profile_finding(plan, result)
+            parts = [*lead, finding] if TODAY_RE.search(context) or RISK_QUESTION_RE.search(context) else [finding, *lead]
+            table = {"title": result.title, "columns": result.columns, "rows": result.rows} if result.rows else None
+            return self._audit(Answer("analysis", "\n\n".join(parts), table=table, plan=plan, trace=trace,
+                                      notes=self._disclosures(plan, result, context), coverage=result.coverage,
+                                      seconds=time.perf_counter() - started))
         if not result.rows:
             return self._audit(Answer("analysis", "\n\n".join([*lead, "No published values matched this selection."]),
                                       plan=plan, notes=self._disclosures(plan, result, context), trace=trace,

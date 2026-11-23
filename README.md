@@ -173,6 +173,10 @@ clarification, reply to the focused question or start a complete new request.
 When the required observation series or daily threshold count is unavailable,
 the assistant names the gap. Rankings, comparisons, and threshold crossings
 include a finding computed from the results.
+Routine district heat profiles summarize distinct indicators and coverage from
+the computed table after planning (CHG-0975). For model calls, the CLI
+`--trace` and `--json` outputs include server timings and token counts when
+the backend supplies them.
 
 To use the CLI:
 

@@ -18,6 +18,8 @@ revised CHG-0969 daily climate series proposal and five immediate improvements
 to intent, validation, and responses.
 [Section 13](#13-sequential-assistant-changes-and-regression-replays) records
 the incremental implementations and their replay scores.
+[Section 14](#14-routine-profile-findings-and-model-timing) records
+CHG-0975's profile and timing results.
 
 Working snapshot when this document was prepared: `GIT:add_flood_depth@0f6c32d`.
 The working tree already contained unrelated changes under `docs/`, `notebooks/`
@@ -1367,3 +1369,40 @@ None of the six answer-quality grades fell for any of the ten prompts.
 The median first-turn time went from 6.39 seconds on CHG-0968 to 4.85 seconds
 on CHG-0974. Individual timings varied, including R01's time-score drops from
 3 to 2 on CHG-0972 and CHG-0974. This is one replay at each source snapshot.
+
+## 14. Routine profile findings and model timing
+
+**CHG-0975.** Routine district profiles now report paired coverage, the
+direction of change and up to three distinct heat indicators from the
+computed table. The Ollama trace records available loading, prompt evaluation
+and generation durations, and prompt and generated token counts.
+
+The ten fixed prompts ran once on GPT-OSS 20B at medium thinking. Additional
+profile checks ran separately and are excluded from these scores.
+
+| First-turn measure | CHG-0974 | CHG-0975 |
+|---|---:|---:|
+| Fulfilment / 3 | 1.6 | 1.4 |
+| Honest limits / 3 | 2.9 | 3.0 |
+| Planner usefulness / 3 | 2.0 | 1.9 |
+| Computed tables | 5/10 | 3/10 |
+
+**Profile result.** R01 returned the same eight indicator rows, with a
+shorter summary describing daytime heat, hot nights and outdoor heat. It
+took 18.42 seconds, including 12.41 seconds of loading recorded by Ollama.
+Three subsequent Nagpur runs took 5.40–5.60 seconds. For context, the median
+across the six saved pre-change Nagpur replays was 33.38 seconds. The before
+and after samples combine different loading conditions. Two fresh questions
+about Pune and Kota also returned profiles with a single planning call.
+[R01 evidence](cravis/runs/irt-chg0975-medium-20261123-175754Z-ce4da7f/R01_turn1.txt) ·
+[Pune](cravis/runs/irt-chg0975-medium-20261123-175754Z-ce4da7f/PROFILE_CHECK_turn1.txt) ·
+[Kota](cravis/runs/irt-chg0975-medium-20261123-175754Z-ce4da7f/PROFILE_CHECK_turn2.txt)
+
+**Fulfilment drops.** R03 and R05 returned clarifications where the preceding
+run provided computed tables. Each went from 2 to 1 on fulfilment. The planner
+emitted a different answer type using the same prompt and validation logic.
+Feeding the saved CHG-0974 plans through the current assistant reproduced
+both tables. The live clarification outcomes remain in the scores. R04 still
+returned the same outdoor-WBGT ranking, and the R08 and R09 follow-up tables
+were also reproduced. [Full replay scores](cravis/runs/irt-chg0975-medium-20261123-175754Z-ce4da7f/review.md) ·
+[Saved plan verification](cravis/runs/irt-chg0975-medium-20261123-175754Z-ce4da7f/saved-plan-checks.json)

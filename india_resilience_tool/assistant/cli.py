@@ -45,6 +45,9 @@ def render(answer: Answer, show_trace: bool = False) -> str:
     parts += ["", f"[{answer.kind}; {answer.seconds:.1f}s total; {timing}]"]
     if show_trace:
         for step in answer.trace:
+            if metrics := step.get("model_metrics"):
+                details = ", ".join(f"{key.replace('_', ' ')} {value:g}" for key, value in metrics.items())
+                parts.append(f"  {step['step']}#{step['attempt']} server metrics — {details}")
             if step["step"] == "resolve" and step.get("errors"):
                 raw = {k: v for k, v in (step.get("raw") or {}).items() if v not in (None, [], "")}
                 parts += [f"  plan attempt {step['attempt']} rejected: {'; '.join(step['errors'])}",
