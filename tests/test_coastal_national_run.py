@@ -364,3 +364,32 @@ def test_national_spec_uses_smooth_local_levels():
     spec = national_run.read_spec(Path("examples/coastal/national_india.yml"))
     assert spec["local_level_interp"] == "shepard"
     assert spec["local_level_radii_deg"] == [1.0, 2.0]
+
+
+# --- CHG-0959: points left out of the levels (Hooghly estuary) ------------------------
+
+def test_excluded_points_are_flagged_and_set_no_level():
+    import pandas as pd
+
+    pts = pd.DataFrame({"coast_rp_index": [1.0, 18310.0, 3.0, np.nan], "lon": [0, 1, 2, 3], "lat": [0, 0, 0, 0],
+                        "level": [1.0, 9.0, 3.0, 4.0]})
+    out = national_run.flag_excluded_points(pts, {18310: "estuary"})
+    assert out.excluded.tolist() == [False, True, False, False]
+    assert out.exclude_reason.tolist() == ["", "estuary", "", ""]
+    used = national_run.used_points(out)
+    assert 9.0 not in used.level.tolist() and list(used.index) == [0, 1, 2]   # re-indexed for lookups
+
+
+def test_unknown_excluded_point_raises():
+    import pandas as pd
+
+    with pytest.raises(ValueError):
+        national_run.flag_excluded_points(pd.DataFrame({"coast_rp_index": [1.0], "lon": [0], "lat": [0]}), {999: "x"})
+
+
+def test_national_spec_excludes_hooghly_estuary_points():
+    from pathlib import Path
+
+    spec = national_run.read_spec(Path("examples/coastal/national_india.yml"))
+    assert set(spec["exclude_points"]) == {18310, 18312}
+    assert all(spec["exclude_points"].values())

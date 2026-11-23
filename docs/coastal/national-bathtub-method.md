@@ -47,6 +47,17 @@
 > Climate Central (per-tile check), the choice of blending moves people at the annual
 > level by under 2 M and regional areas by under 2%.
 
+> **Hooghly estuary points left out, 23 November 2026 (CHG-0959; user ruling).** COAST-RP
+> points 18310 and 18312 lie inside the Hooghly estuary. Their yearly level (1.42 m above
+> mean sea level) is 1.15 m below the highest tide INCOIS gives at Diamond Harbour
+> (2.57 m): the global tide model behind COAST-RP does not resolve the funnel-shaped
+> estuary, where the tide grows as it moves upstream. Their mean-sea-level offsets
+> (0.43 and 0.65 m) are also well below the open coast's (about 0.9 m). Their 100-year
+> levels (3.0–3.2 m) are in line with the coast, so the change matters mainly for the
+> yearly-high-water extent around Kolkata. Both points stay in `levels.csv`, flagged
+> `excluded` with the reason, but set no water level; the open-coast points around Sagar
+> Island do (spec `exclude_points`).
+
 ## Why the direction changed
 
 The goal is a broad, scientifically defensible picture of possible future

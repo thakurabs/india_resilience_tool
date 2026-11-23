@@ -94,6 +94,8 @@ against its own nearest COAST-RP level, `bathtub.local_level_flood`; needs every
 `rate_m_per_km` = 0). The all-India spec uses `local_level`. With it, `local_level_interp`
 (CHG-0957) is `nearest` (default) or `shepard` (smooth blend of points within
 `local_level_radii_deg`, default [1, 2]; the all-India spec uses `shepard`).
+`exclude_points` (CHG-0959) maps COAST-RP indices to a reason; they stay in `levels.csv`
+(flagged `excluded`) but set no level (the all-India spec leaves out two Hooghly-estuary points).
 Optional blocks (CHG-0813c): `mdt_outlier`, `separate_areas`, `population`, `comparison_runs`
 (see the module docstring); the all-India spec uses all four.
 Since CHG-0813d the run passes water between tiles until nothing changes (extra passes are

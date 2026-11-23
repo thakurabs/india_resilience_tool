@@ -24,6 +24,8 @@ spec ``flood_mode``:
   (default for new specs: a smooth blend of all points within ``local_level_radii_deg``
   [1, 2] degrees, weights ((R-d)/(R d))^2 falling to 0 at R, the outer radius weighted by
   ``local_level_weak_weight``; continuous wherever a point lies within the outer radius).
+  ``exclude_points`` (CHG-0959) maps COAST-RP indices to a reason; those points stay in
+  ``levels.csv`` (flagged ``excluded``) but set no water level anywhere.
 
 Terrain is DeltaDTM, with open water = DeltaDTM water classes plus the GEDTM30 water
 mask. Tiles are run with a halo from neighbouring tiles so water can cross tile
@@ -107,6 +109,10 @@ def read_spec(path: Path) -> dict:
     spec.setdefault("local_level_weak_weight", 0.01)
     spec.setdefault("local_level_step_cells", 10)
     spec.setdefault("local_level_k", 48)
+    excl = spec.setdefault("exclude_points", {}) or {}
+    if not isinstance(excl, dict) or any(not str(v).strip() for v in excl.values()):
+        raise ValueError("exclude_points must map a COAST-RP index to a non-empty reason")
+    spec["exclude_points"] = {int(k): str(v) for k, v in excl.items()}
     return spec
 
 
@@ -302,6 +308,30 @@ def proxy_points(spec: dict) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def flag_excluded_points(pts: pd.DataFrame, exclude: dict[int, str]) -> pd.DataFrame:
+    """Mark COAST-RP points the spec leaves out (CHG-0959); they stay listed in levels.csv.
+
+    Raises:
+        ValueError: if a listed index is not among the region's points.
+    """
+    pts = pts.copy()
+    idx = pts.coast_rp_index.astype("Int64")
+    missing = sorted(set(exclude) - set(idx.dropna().astype(int)))
+    if missing:
+        raise ValueError(f"exclude_points not found among the region's COAST-RP points: {missing}")
+    hit = idx.isin(list(exclude)).fillna(False).to_numpy(bool)
+    pts["excluded"] = hit
+    pts["exclude_reason"] = [exclude.get(int(i), "") if h else "" for i, h in zip(idx.fillna(-1), hit)]
+    return pts
+
+
+def used_points(levels: pd.DataFrame) -> pd.DataFrame:
+    """Points that set water levels: all but the excluded ones, re-indexed 0..n-1."""
+    if "excluded" not in levels:
+        return levels
+    return levels[~levels.excluded.astype(bool)].reset_index(drop=True)
+
+
 def point_levels(spec: dict) -> pd.DataFrame:
     """Design levels (EGM2008 reference) for every point, scenario and bound."""
     region = region_bounds(spec)
@@ -352,7 +382,7 @@ def point_levels(spec: dict) -> pd.DataFrame:
         above_msl = pts[str(cr["return_period"])].astype(float) + slr_m
         pts[f"level_msl_m__{cr['name']}__{COMPARISON}"] = above_msl
         pts[f"level_egm2008_m__{cr['name']}__{COMPARISON}"] = above_msl + pts.msl_above_geoid_m
-    return pts
+    return flag_excluded_points(pts, spec.get("exclude_points", {}))
 
 
 def separate_mask(spec: dict, m: dict) -> np.ndarray:
@@ -714,6 +744,7 @@ def run(spec: dict) -> Path:
     work.mkdir(parents=True, exist_ok=True)
     levels = point_levels(spec)
     levels.to_csv(work / "levels.csv", index=False)
+    levels = used_points(levels)  # excluded points (CHG-0959) stay listed but set no level
     blocks = gpd.read_file(spec["admin_dir"] / "blocks_4326.geojson")
     region = region_bounds(spec)
     blocks = blocks.cx[region[0]:region[2], region[1]:region[3]].reset_index(drop=True)
@@ -933,6 +964,8 @@ def main() -> None:
                 "msl_offset_sea_cells", "msl_above_geoid_raw_m", "msl_offset_replaced", "slr_district",
                 "slr_m__ssp585_2050"]
         print(lv[[c for c in cols if c in lv.columns]].to_string())
+        if lv.excluded.any():
+            print("EXCLUDED (set no level):\n" + lv.loc[lv.excluded, ["coast_rp_index", "lat", "lon", "exclude_reason"]].to_string())
         print(f"{len(spec['tiles'])} tiles x {len(scenarios(spec))} scenarios x 2 bounds")
         return
     print(json.dumps({"work_dir": str(run(spec))}))

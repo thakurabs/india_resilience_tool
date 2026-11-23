@@ -111,6 +111,8 @@ CHG-0956: `national_run` spec key `flood_mode` (`max_surface` default | `local_l
 connected-components connectivity (Kulp & Strauss 2019); `national_india.yml` uses it.
 CHG-0957: `local_level_interp` (`nearest` | `shepard`); `national_run.shepard_weights`,
 `coarse_level_weights`, `smooth_local_level` blend point levels smoothly (1 deg + weak 2 deg).
+CHG-0959: spec `exclude_points` (`flag_excluded_points`, `used_points`); `national_india.yml`
+leaves out Hooghly-estuary points 18310/18312 (yearly level 1.15 m below the Diamond Harbour tide).
 CHG-0815: `tools/coastal/reference_check.py` compares national-run district areas
 with WRI Aqueduct coastal maps; the Odisha reference comparison (Aqueduct, tide-gauge
 return levels, Paradip datum) is in `docs/coastal/national-odisha-pilot.md` and

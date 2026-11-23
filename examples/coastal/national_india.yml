@@ -1,4 +1,4 @@
-change_id: CHG-0957
+change_id: CHG-0959
 # National static coastal run: every coastal state and union territory in one go.
 # Paths are relative to this file. Settings are identical to the Odisha pilot and
 # the Kerala test; only the tiles, states and Lakshadweep proxies are new.
@@ -67,6 +67,14 @@ local_level_radii_deg: [1.0, 2.0]
 local_level_weak_weight: 0.01
 local_level_step_cells: 10
 local_level_k: 48
+# CHG-0959 (user ruling 2026-11-23): two COAST-RP points inside the Hooghly estuary set no
+# level. Their yearly level (1.42 m above MSL) is 1.15 m below INCOIS's highest tide at
+# Diamond Harbour (2.57 m): the global tide model does not resolve the funnel estuary,
+# where the tide grows upstream. Their mean-sea-level offsets (0.43 / 0.65 m) are also
+# well below the open coast (about 0.9 m). Open-coast points around Sagar set the level.
+exclude_points:
+  18310: "Hooghly estuary; COAST-RP RP1 1.42 m vs INCOIS Diamond Harbour tide 2.57 m; MSL offset 0.43 m"
+  18312: "Hooghly estuary (Diamond Harbour); COAST-RP RP1 1.42 m vs INCOIS tide 2.57 m; MSL offset 0.65 m"
 depth_threshold_m: 0.10
 # 1995-2014 minus 1993-2012 mean-sea-level epoch term, from the Paradip GTSM
 # annual means (CHG-0799 receipt: 0.6580520 - 0.6541520 m). Applied uniformly.
