@@ -55,8 +55,7 @@ def _ask(chat: _Chat, question: str) -> Answer:
         return Answer("error", "The analysis could not be completed. Check the local model and data bundle, then try again.")
     if answer.kind != "error":
         chat.pending = answer.pending
-        if answer.kind == "analysis":
-            chat.previous = answer.plan
+        chat.previous = answer.remember_plan(chat.previous)
     return answer
 
 

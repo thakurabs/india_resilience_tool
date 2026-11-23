@@ -47,6 +47,14 @@ _COUNT_WORDS = {
     "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
 }
 _COUNT = r"(?:[0-9]{1,3}|" + "|".join(_COUNT_WORDS) + r")"
+_RANK_LIMIT = re.compile(rf"\b(?:top|first|which|just|only|list|show me|give me)\s+(?:the\s+)?({_COUNT})\b",
+                         re.IGNORECASE)
+_NATIONAL_SCOPE = re.compile(r"\b(?:all india|across india|in india|india wide|nationwide|nationally)\b")
+_RANK_FOLLOWUP = re.compile(
+    r"\b(?:i meant|instead|reconsider|rerank|re-rank|(?:revise|redo|update|change)\s+(?:the\s+)?"
+    r"(?:ranking|shortlist)|(?:that|the same)\s+(?:ranking|shortlist)|just the top)\b", re.IGNORECASE)
+_OUTDOOR_RANK_REPLY = re.compile(
+    r"(?:(?:what|how) about |for )?(?:outdoor workers?|outdoor work|outdoor wbgt)[.?!]?", re.IGNORECASE)
 _REVIEW_SLOTS = re.compile(
     rf"\b(?:assess|review|screen|investigate|shortlist|prioriti[sz]e|pick|choose|which|look at|capacity for|room for)\s+"
     rf"(?:(?:only|the top|the first)\s+)?({_COUNT})\b|"
@@ -112,6 +120,14 @@ class RankFilter:
     threshold: float
 
 
+@dataclass(frozen=True)
+class RankRequest:
+    """User-supplied ranking scope and size, including when no metric could be ranked."""
+
+    scope: Optional[str] = None
+    limit: Optional[int] = None
+
+
 @dataclass
 class ResolvedPlan:
     """A validated plan: an analysis to run, a typed clarification, or a typed decline."""
@@ -132,6 +148,7 @@ class ResolvedPlan:
     review_slots: Optional[int] = None
     screening_audience: Optional[str] = None
     rank_filter: Optional[RankFilter] = None
+    rank_request: Optional[RankRequest] = None
     threshold: Optional[float] = None
     defaults_used: list[str] = field(default_factory=list)
     assumptions: list[str] = field(default_factory=list)
@@ -158,6 +175,8 @@ class ResolvedPlan:
             fields["rank_filter"] = {"metric": self.rank_filter.metric.slug,
                                      "comparator": self.rank_filter.comparator,
                                      "threshold": self.rank_filter.threshold, "origin": USER}
+        if self.rank_request is not None:
+            fields["rank_request"] = {"scope": self.rank_request.scope, "limit": self.rank_request.limit}
         if self.operation == "screen_places":
             fields["review_slots"] = self.review_slots
             fields["screening_audience"] = self.screening_audience
@@ -178,6 +197,86 @@ def _master_selection_errors(entry: MetricEntry, selection: MasterSelection, sta
 
 def _ranking_states(state: Optional[str], catalogue: dict[str, MetricEntry]) -> set[str]:
     return {state} if state else {name for entry in catalogue.values() for name in entry.master_selections}
+
+
+def _rank_scope(text: str, places: list[Place]) -> tuple[list[str], bool]:
+    normalized = f" {alias(text)} "
+    states = sorted({p.state for p in places if f" {alias(p.state)} " in normalized})
+    national = normalized.strip() == "india" or bool(_NATIONAL_SCOPE.search(normalized))
+    return states, national
+
+
+def _rank_request(text: str, places: list[Place], base: Optional[ResolvedPlan] = None, *,
+                  bare_limit: bool = False) -> RankRequest:
+    previous = RankRequest()
+    if base is not None and base.operation == "rank":
+        previous = (RankRequest(base.state or "India", base.limit) if base.kind == "analysis"
+                    else base.rank_request or previous)
+    states, national = _rank_scope(text, places)
+    if states:
+        scope = states[0] if len(states) == 1 else None
+    else:
+        scope = "India" if national else previous.scope
+    count = _RANK_LIMIT.search(text)
+    bare = re.fullmatch(rf"({_COUNT})[.!?]?", text.strip(), re.IGNORECASE) if bare_limit else None
+    limit = _read_count((count or bare)[1]) if count or bare else previous.limit
+    return RankRequest(scope, limit if limit is None or 1 <= limit <= MAX_LIMIT else None)
+
+
+def is_rank_followup(question: str, base: Optional[ResolvedPlan]) -> bool:
+    """Identify an explicit revision of an earlier ranking request."""
+    return bool(base and base.operation == "rank" and
+                (_RANK_FOLLOWUP.search(question) or _OUTDOOR_RANK_REPLY.fullmatch(question.strip())))
+
+
+def _asked_for_rank(question: str) -> bool:
+    return bool(re.search(r"\bdistricts?\b", question, re.IGNORECASE) and
+                (_RANK_LIMIT.search(question) or re.search(
+                    r"\b(?:rank|ranking|shortlist|top|highest|lowest|hottest|coldest)\b", question, re.IGNORECASE)))
+
+
+def resolve_outdoor_rank(
+    question: str, base: Optional[ResolvedPlan], catalogue: dict[str, MetricEntry], places: list[Place], *,
+    pending_rank: bool = False,
+) -> Optional[tuple[Optional[ResolvedPlan], list[str]]]:
+    """Resolve an explicit outdoor-worker metric revision without another model guess."""
+    if base is None or base.operation != "rank" or base.rank_filter is not None:
+        return None
+    metric = catalogue.get(OUTDOOR_WORK_METRIC)
+    resuming = pending_rank and base.clarify_reason == "outdoor_rank"
+    if not resuming:
+        if not (pending_rank or is_rank_followup(question, base)):
+            return None
+        # A discarded comparison, such as "rather than outdoor heat", cannot select WBGT.
+        wanted = re.split(r"\b(?:rather than|instead of|as opposed to)\b", question, maxsplit=1,
+                          flags=re.IGNORECASE)[0]
+        explicit_wbgt = re.search(r"\boutdoor wbgt\b", wanted, re.IGNORECASE)
+        if not (OUTDOOR_WORK_RE.search(wanted) or explicit_wbgt):
+            return None
+        if re.search(r"\b(?:not\s+(?:for\s+)?outdoor|observed|recorded|today|this year|drought|rainfall|"
+                     r"interventions?|what should|how (?:can|should|to))\b", wanted, re.IGNORECASE):
+            return None
+        if (re.search(r"\d\s*(?:°\s*c\b|degrees?\b)", wanted, re.IGNORECASE)
+                and (metric is None or not metric_named(wanted, metric.label, metric.slug))):
+            return None
+        if any(metric_named(wanted, entry.label, entry.slug) for entry in catalogue.values()
+               if entry.slug != OUTDOOR_WORK_METRIC):
+            return None
+    if metric is None:
+        return None, ["the published outdoor WBGT indicator is unavailable in this bundle"]
+
+    request = _rank_request(question, places, base, bare_limit=resuming and "limit" in base.missing)
+    plan = ResolvedPlan("analysis", operation="rank", metric=metric, interpretation="outdoor_work_heat_stress",
+                        state=None if request.scope == "India" else request.scope, rank_request=request)
+    _apply_selections(plan, {}, question, base, catalogue)
+    if request.scope is None:
+        return _clarification(plan, "outdoor_rank", ["scope"]), []
+    if request.limit is None:
+        return _clarification(plan, "outdoor_rank", ["limit"]), []
+    plan.limit = request.limit
+    errors = _master_selection_errors(metric, (plan.scenario, plan.period, plan.statistic),
+                                      _ranking_states(plan.state, catalogue))
+    return (None, errors) if errors else (plan, [])
 
 
 def resolve_rank_filter(
@@ -445,6 +544,16 @@ def validate_plan(raw: dict[str, Any], catalogue: dict[str, MetricEntry], places
                             unsupported_category=raw.get("unsupported_category")
                             if raw.get("unsupported_category") in UNSUPPORTED_CATEGORIES else "other",
                             unsupported_reason=(raw.get("unsupported_reason") or "").strip() or None)
+        continuing_rank = pending_operation == "rank" or is_rank_followup(question, base)
+        if _asked_for_rank(question) or continuing_rank:
+            request_base = base if continuing_rank else None
+            plan.operation = "rank"
+            plan.rank_request = _rank_request(reply or question, places, request_base)
+            plan.state = None if plan.rank_request.scope == "India" else plan.rank_request.scope
+            if plan.rank_request.limit is not None:
+                plan.limit = plan.rank_request.limit
+            _apply_selections(plan, {}, reply or question, request_base, catalogue)
+            return plan, []
         _apply_selections(plan, raw, question, None, catalogue)
         resolved, _, _, _ = _model_places(raw, places)
         if not resolved:
@@ -459,8 +568,13 @@ def validate_plan(raw: dict[str, Any], catalogue: dict[str, MetricEntry], places
         question_text = (raw.get("clarify_question") or "").strip()
         if not question_text:
             return None, ["clarify plans need clarify_question"]
-        return ResolvedPlan(kind="clarify", clarify_reason="model", clarify_question=question_text,
-                            clarify_options=[str(o) for o in raw.get("clarify_options") or []][:4]), []
+        plan = ResolvedPlan(kind="clarify", clarify_reason="model", clarify_question=question_text,
+                            clarify_options=[str(o) for o in raw.get("clarify_options") or []][:4])
+        if _asked_for_rank(question):
+            plan.operation = "rank"
+            plan.rank_request = _rank_request(question, places)
+            _apply_selections(plan, {}, question, None, catalogue)
+        return plan, []
     malformed_clarify = kind == "clarify"  # a clarify that carries an operation (R03, R09)
 
     errors: list[str] = []
@@ -468,6 +582,16 @@ def validate_plan(raw: dict[str, Any], catalogue: dict[str, MetricEntry], places
     if operation not in OPERATIONS:
         return None, [f"operation must be one of {OPERATIONS}"]
     plan.operation = operation
+    if operation == "rank":
+        continuing_rank = pending_operation == "rank" or is_rank_followup(question, base)
+        request = _rank_request(reply or question, places, base if continuing_rank else None)
+        plan.rank_request = request
+        if continuing_rank:
+            if request.scope is not None:
+                raw["places"] = []
+                raw["state"] = None if request.scope == "India" else request.scope
+            if request.limit is not None:
+                raw["limit"] = request.limit
 
     interp = interpretation_by_id(raw.get("interpretation"))
     slug = raw.get("metric") or (interp.metric if interp else None)
@@ -563,13 +687,12 @@ def scope_errors(question: str, plan: ResolvedPlan, places: list[Place]) -> list
     """Check that a ranking keeps the geographic scope named in the question."""
     if plan.kind != "analysis" or plan.operation != "rank":
         return []
-    text = f" {alias(question)} "
-    named = sorted({p.state for p in places if f" {alias(p.state)} " in text})
+    named, national = _rank_scope(question, places)
     if named and plan.state not in named:
         scope = plan.state or "all India"
         return [f"the question names {', '.join(named)} but the rank plan covers {scope}; "
                 f"put the state in places to rank within it"]
-    if not named and plan.state and re.search(r"\b(?:all india|across india|in india|nationwide)\b", text):
+    if not named and plan.state and national:
         return [f"the question asks for all India but the rank plan covers {plan.state}; omit the state"]
     return []
 

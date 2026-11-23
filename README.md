@@ -184,6 +184,12 @@ pool, then uses the previous ranking order and climate selections. The result
 shows both annual indicators and how many published districts could be evaluated.
 Open **Method and provenance** to inspect the calculation and climate selections.
 
+To revise a shortlist for outdoor workers (CHG-0967), ask “Which five districts
+across India have the highest heat risk?” and follow up with “I meant humid heat
+affecting outdoor workers. Reconsider the shortlist.” The follow-up keeps the
+requested geography and shortlist size even after a decline. It ranks annual days
+with outdoor WBGT at or above 30°C and reports how many districts had values.
+
 For a decision brief about where to investigate outdoor heat further (CHG-0966),
 give 2–10 candidate districts, how many you can review, and the planning window.
 For example:

@@ -875,11 +875,90 @@ def test_live_r03_risk_clarification_without_metric_keeps_the_risk_caveat(bundle
 def test_live_r04_reply_naming_outdoor_work_selects_outdoor_wbgt(two_metric_bundle: Path) -> None:
     # Live 2026-11-22: R04 replied to R03's clarification; the reply names outdoor work, which the
     # registry maps to outdoor WBGT, so it must not be asked again.
-    model = ScriptedModel([{"kind": "clarify", "operation": "rank", "limit": 5},
-                           {"kind": "analysis", "operation": "rank", "metric": OUTDOOR, "limit": 5},
-                           "Akola has 100.0 days."])
+    model = ScriptedModel([{"kind": "clarify", "operation": "rank", "limit": 5}])
     assistant = Assistant(model, two_metric_bundle, slugs=(SLUG, OUTDOOR))
     first = assistant.ask("Which five districts across India have the highest heat risk?")
     answer = assistant.ask("I meant humid heat affecting outdoor workers, rather than the hottest daytime "
                            "temperatures. Reconsider the shortlist.", pending=first.pending)
     assert answer.kind == "analysis" and answer.plan.metric.slug == OUTDOOR
+    assert answer.plan.limit == 5 and answer.plan.state is None
+    assert "5 of 5 published districts" in answer.text
+    assert len(model.calls) == 1
+
+
+def test_outdoor_revision_after_a_decline_keeps_explicit_scope_and_selections(two_metric_bundle: Path) -> None:
+    model = ScriptedModel([_plan(kind="unsupported", unsupported_category="composite_risk")])
+    assistant = Assistant(model, two_metric_bundle, slugs=(SLUG, OUTDOOR))
+    declined = assistant.ask(
+        "Which two districts in Alpha have the highest heat risk in 2040–2060 under SSP5-8.5? Use the median."
+    )
+    assert declined.kind == "unsupported"
+    answer = assistant.ask("What about outdoor workers?", previous=declined.remember_plan(None))
+    assert answer.kind == "analysis"
+    assert answer.plan.metric.slug == OUTDOOR
+    assert (answer.plan.state, answer.plan.limit) == ("Alpha", 2)
+    assert (answer.plan.scenario, answer.plan.period, answer.plan.statistic) == ("ssp585", "2040-2060", "median")
+    assert [row["district"] for row in answer.table["rows"]] == ["Akola", "Wardha"]
+    assert answer.coverage["units_with_values"] == 3
+    assert len(model.calls) == 1
+
+
+def test_outdoor_revision_asks_only_for_missing_rank_details(two_metric_bundle: Path) -> None:
+    model = ScriptedModel([_plan(kind="unsupported", unsupported_category="composite_risk")])
+    assistant = Assistant(model, two_metric_bundle, slugs=(SLUG, OUTDOOR))
+    declined = assistant.ask("Rank districts by overall heat risk.")
+
+    scope = assistant.ask("I meant outdoor workers. Reconsider the shortlist.", previous=declined.remember_plan(None))
+    assert scope.kind == "clarify" and scope.plan.missing == ["scope"]
+    limit = assistant.ask("Alpha", pending=scope.pending)
+    assert limit.kind == "clarify" and limit.plan.missing == ["limit"]
+    answer = assistant.ask("2", pending=limit.pending)
+    assert answer.kind == "analysis" and answer.plan.metric.slug == OUTDOOR
+    assert (answer.plan.state, answer.plan.limit) == ("Alpha", 2)
+    assert len(model.calls) == 1
+
+
+def test_outdoor_revision_describes_change_to_a_completed_shortlist(two_metric_bundle: Path) -> None:
+    path = two_metric_bundle / "metrics" / OUTDOOR / "masters/admin/district/state=Alpha.parquet"
+    frame = pd.read_parquet(path)
+    column = f"{OUTDOOR_PREFIX}__ssp245__2040-2060__mean"
+    frame.loc[frame["district"] == "Nagpur", column] = 120
+    frame.loc[frame["district"] == "Wardha", column] = float("nan")
+    frame.to_parquet(path)
+    model = ScriptedModel([_plan(operation="rank", metric=SLUG, places=["Alpha"], limit=2),
+                           "Akola leads with 100.0 days."])
+    assistant = Assistant(model, two_metric_bundle, slugs=(SLUG, OUTDOOR))
+    first = assistant.ask("Which two districts in Alpha have the most extreme heat days?")
+    answer = assistant.ask("Reconsider the shortlist for outdoor workers.", previous=first.remember_plan(None))
+    assert answer.kind == "analysis" and answer.plan.metric.slug == OUTDOOR
+    assert [row["district"] for row in answer.table["rows"]] == ["Nagpur", "Akola"]
+    assert "2 of 3 published districts had values" in answer.text
+    assert "1 of the 2 districts in the previous shortlist remain" in answer.text
+    assert len(model.calls) == 2
+
+
+def test_unrelated_question_does_not_inherit_a_declined_ranking(two_metric_bundle: Path) -> None:
+    model = ScriptedModel([_plan(kind="unsupported", unsupported_category="composite_risk"),
+                           _plan(operation="profile", places=["Nagpur"]), "Here are the heat indicators."])
+    assistant = Assistant(model, two_metric_bundle, slugs=(SLUG, OUTDOOR))
+    declined = assistant.ask("Which two districts in Alpha have the highest heat risk under SSP5-8.5?")
+    answer = assistant.ask("Tell me about Nagpur.", previous=declined.remember_plan(None))
+    assert answer.kind == "analysis" and answer.plan.operation == "profile"
+    assert answer.plan.scenario == "ssp245"
+
+
+def test_streamlit_outdoor_revision_resumes_a_declined_national_rank(
+    two_metric_bundle: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    model = ScriptedModel([_plan(kind="unsupported", unsupported_category="composite_risk")])
+    app = _streamlit_assistant(monkeypatch, Assistant(model, two_metric_bundle, slugs=(SLUG, OUTDOOR)))
+    app.chat_input(key="irt_assistant_input").set_value(
+        "Which five districts across India have the highest heat risk?",
+    ).run()
+    app.chat_input(key="irt_assistant_input").set_value(
+        "I meant humid heat affecting outdoor workers. Reconsider the shortlist.",
+    ).run()
+    assert not app.exception and len(app.dataframe) == 1
+    assert len(app.dataframe[0].value) == 5
+    assert any("The shortlist for India" in item.value for item in app.markdown)
+    assert len(model.calls) == 1

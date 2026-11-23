@@ -38,8 +38,8 @@ from india_resilience_tool.assistant.data import BundleReader
 from india_resilience_tool.assistant.llm import ChatModel, ModelError, parse_json
 from india_resilience_tool.assistant.plan import (HISTORICAL_OPERATIONS, OUTDOOR_WORK_METRIC, OUTDOOR_WORK_RE,
                                                   PLAN_SCHEMA, SINGLE_PLACE_OPERATIONS, UNSUPPORTED_CATEGORIES,
-                                                  ResolvedPlan, metric_choice_errors, resolve_rank_filter, scope_errors,
-                                                  validate_plan)
+                                                  ResolvedPlan, is_rank_followup, metric_choice_errors,
+                                                  resolve_outdoor_rank, resolve_rank_filter, scope_errors, validate_plan)
 from india_resilience_tool.assistant.rules import rules_for
 
 MAX_PLAN_TRIES = 3
@@ -141,6 +141,14 @@ class Answer:
     unverified_numbers: list[str] = field(default_factory=list)
     pending: Optional[Pending] = None
     coverage: dict[str, Any] = field(default_factory=dict)
+
+    def remember_plan(self, previous: Optional[ResolvedPlan]) -> Optional[ResolvedPlan]:
+        """Keep the latest analysis or resumable declined ranking in a chat session."""
+        if self.kind == "analysis" or (self.kind == "unsupported" and self.plan and self.plan.rank_request):
+            return self.plan
+        if self.kind != "error" and previous and previous.kind == "unsupported":
+            return None
+        return previous
 
 
 class Assistant:
@@ -442,6 +450,10 @@ class Assistant:
 
     def _clarify_text(self, plan: ResolvedPlan, question: str) -> tuple[str, list[str]]:
         """The clarification the user sees, built from its type (R2-P02)."""
+        if plan.clarify_reason == "outdoor_rank":
+            if "scope" in plan.missing:
+                return "Should I rank outdoor heat across India or within a particular state?", []
+            return "How many districts should I include in the outdoor-heat shortlist?", []
         if plan.clarify_reason == "screening":
             return SCREENING_QUESTIONS[plan.missing[0]], plan.clarify_options
         if plan.clarify_reason == "model":
@@ -655,6 +667,36 @@ class Assistant:
             return options[int(match.group(1)) - 1].replace(" (proposed)", "")
         return reply
 
+    def _outdoor_rank_finding(
+        self, plan: ResolvedPlan, result: ops.OperationResult, previous: Optional[ResolvedPlan],
+    ) -> str:
+        """Describe the revised ranking and, when comparable, its change in membership."""
+        scope = plan.state or "India"
+        coverage = result.coverage
+        text = (f"The shortlist for {scope} ranks modeled days per year with outdoor WBGT at or above 30°C. "
+                f"{coverage['units_with_values']} of {coverage['units_total']} published districts had values.")
+        if not result.rows:
+            return text + " The shortlist is empty."
+        top = result.rows[0]
+        if len(result.rows) == 1 or result.rows[1]["rank"] > 1:
+            text += f" {top['district']} ({top['state']}) leads at {top['value']:g} days per year."
+        else:
+            leaders = sum(row["rank"] == 1 for row in result.rows)
+            text += f" {leaders} districts share first place at {top['value']:g} days per year."
+        if (previous and previous.kind == "analysis" and previous.operation == "rank" and previous.metric
+                and previous.metric != plan.metric and not previous.rank_filter
+                and (previous.state, previous.limit, previous.scenario, previous.period, previous.statistic)
+                == (plan.state, plan.limit, plan.scenario, plan.period, plan.statistic)):
+            text += f" The measure changed from {previous.metric.label} to outdoor WBGT."
+            try:
+                old = self._execute(previous)
+            except (KeyError, ValueError, FileNotFoundError):
+                return text
+            old_places = {(row["state"], row["district"]) for row in old.rows}
+            retained = sum((row["state"], row["district"]) in old_places for row in result.rows)
+            text += f" {retained} of the {len(old.rows)} districts in the previous shortlist remain."
+        return text
+
     # ----- public --------------------------------------------------------------------------
     def ask(self, question: str, previous: Optional[ResolvedPlan] = None,
             pending: Optional[Pending] = None) -> Answer:
@@ -662,7 +704,7 @@ class Assistant:
 
         Args:
             question: The user's message.
-            previous: The last analysis plan, for follow-up questions.
+            previous: The last analysis or resumable declined ranking, for follow-up questions.
             pending: The clarification this message answers, from ``Answer.pending``.
         """
         started = time.perf_counter()
@@ -672,11 +714,20 @@ class Assistant:
         original = pending.question if pending else question
         context = f"{pending.question}\n{question}" if pending else question
         base = pending.plan if pending else previous
+        if base and base.kind == "unsupported" and not is_rank_followup(question, base):
+            base = None
         try:
+            outdoor_plan = resolve_outdoor_rank(
+                question, base, self.catalogue, self.places,
+                pending_rank=bool(pending and pending.plan.operation == "rank"),
+            )
             filter_plan = resolve_rank_filter(
                 question, base, self.catalogue, resume=bool(pending and base.clarify_reason == "rank_filter"),
             )
-            if pending and pending.plan.operation == "screen_places":
+            if outdoor_plan is not None:
+                plan, errors = outdoor_plan
+                trace.append({"step": "resolve_outdoor_rank", "seconds": round(time.perf_counter() - started, 2)})
+            elif pending and pending.plan.operation == "screen_places":
                 plan, errors = validate_plan(
                     {"kind": "analysis", "operation": "screen_places"}, self.catalogue, self.places,
                     question=context, base=base, pending_operation="screen_places", reply=question,
@@ -711,13 +762,20 @@ class Assistant:
         try:
             result = self._execute(plan)
         except (KeyError, ValueError, FileNotFoundError) as exc:
-            if not plan.rank_filter and plan.operation != "screen_places":
+            if not plan.rank_filter and plan.operation != "screen_places" and outdoor_plan is None:
                 raise
-            action = "apply the district filter" if plan.rank_filter else "screen the named districts"
+            action = ("apply the district filter" if plan.rank_filter else "screen the named districts"
+                      if plan.operation == "screen_places" else "rank the districts by outdoor WBGT")
             return Answer("error", f"I could not {action}: {exc}", plan=plan, trace=trace,
                           seconds=time.perf_counter() - started)
         trace.append({"step": "execute", "operation": plan.operation, "seconds": round(time.perf_counter() - t0, 2),
                       "rows": len(result.rows)})
+        if outdoor_plan is not None:
+            text = "\n\n".join([self._outdoor_rank_finding(plan, result, base), *lead])
+            table = {"title": result.title, "columns": result.columns, "rows": result.rows} if result.rows else None
+            return self._audit(Answer("analysis", text, table=table, plan=plan, coverage=result.coverage,
+                                      notes=self._disclosures(plan, result, context), trace=trace,
+                                      seconds=time.perf_counter() - started))
         if plan.operation == "screen_places":
             text = "\n\n".join([self._code_summary(result), result.facts["coverage_text"],
                                SCREENING_EVIDENCE[plan.screening_audience]])

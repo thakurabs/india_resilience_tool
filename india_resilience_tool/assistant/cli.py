@@ -77,7 +77,7 @@ def main(argv: Optional[list[str]] = None) -> int:
             answer = assistant.ask(question, previous, pending)
             print("\n" + render(answer, args.trace))
             pending = answer.pending if answer.kind == "clarify" else None
-            previous = answer.plan if answer.kind == "analysis" else previous
+            previous = answer.remember_plan(previous)
     if not args.question:
         parser.error("give a question or --chat")
     answer = assistant.ask(args.question)

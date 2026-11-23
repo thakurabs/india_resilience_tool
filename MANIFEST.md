@@ -579,6 +579,11 @@ list, review slots, and projection window and resumes focused clarifications.
 `operations.py` applies the published outdoor WBGT indicator to that list,
 records the closest alternative or a cutoff tie, and retains unevaluable
 districts. `loop.py` reports the computed findings and the evidence to verify next.
+CHG-0967 keeps the geography and size of a declined ranking in `plan.py`.
+`Answer.remember_plan` in `loop.py` carries it through CLI and Streamlit chat.
+An explicit revision for outdoor workers runs the published outdoor WBGT ranking,
+asks for a missing scope or size, and reports coverage and any comparable
+change in shortlist membership.
 
 ### `india_resilience_tool/compute/`
 
