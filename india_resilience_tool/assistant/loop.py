@@ -38,7 +38,8 @@ from india_resilience_tool.assistant.data import BundleReader
 from india_resilience_tool.assistant.llm import ChatModel, ModelError, parse_json
 from india_resilience_tool.assistant.plan import (HISTORICAL_OPERATIONS, OUTDOOR_WORK_METRIC, OUTDOOR_WORK_RE,
                                                   PLAN_SCHEMA, SINGLE_PLACE_OPERATIONS, UNSUPPORTED_CATEGORIES,
-                                                  ResolvedPlan, metric_choice_errors, scope_errors, validate_plan)
+                                                  ResolvedPlan, metric_choice_errors, resolve_rank_filter, scope_errors,
+                                                  validate_plan)
 from india_resilience_tool.assistant.rules import rules_for
 
 MAX_PLAN_TRIES = 3
@@ -142,9 +143,12 @@ class Assistant:
     def _resolver_prompt(self) -> str:
         metric_lines = []
         for entry in self.catalogue.values():
-            periods = sorted({f"{s} {p}" for s, p in entry.scenario_periods})
+            statistics: dict[str, list[str]] = {}
+            for scenario, period, statistic in sorted(entry.selections):
+                statistics.setdefault(f"{scenario} {period}", []).append(statistic)
+            selections = [f"{period} ({'/'.join(stats)})" for period, stats in statistics.items()]
             metric_lines.append(f"- {entry.slug}: {entry.label} [{entry.units}]. {entry.description[:180]} "
-                                f"Published: {'; '.join(periods)}.")
+                                f"Published in one or more state masters: {'; '.join(selections)}.")
         interp_lines = [f"- {i.id}: {i.intent} -> {i.metric} (draft)" for i in INTERPRETATIONS]
         rule_lines = [f"- {r.text}" for r in rules_for(list(self.catalogue))]
         return "\n".join([
@@ -241,7 +245,17 @@ class Assistant:
         if plan.operation == "rank":
             frame = self.reader.master(entry.slug, plan.state)
             scope = f"districts in {plan.state}" if plan.state else "all districts in India"
-            return ops.rank(frame, entry.column(plan.scenario, plan.period, plan.statistic), limit=plan.limit,
+            column = entry.column(plan.scenario, plan.period, plan.statistic)
+            if plan.rank_filter:
+                criterion = plan.rank_filter
+                filter_frame = self.reader.master(criterion.metric.slug, plan.state)
+                filter_column = criterion.metric.column(plan.scenario, plan.period, plan.statistic)
+                return ops.rank_with_filter(
+                    frame, column, filter_frame, filter_column, limit=plan.limit, higher_is_worse=entry.higher_is_worse,
+                    label=entry.label, units=entry.units, scope_label=scope, filter_label=criterion.metric.label,
+                    comparator=criterion.comparator, threshold=criterion.threshold,
+                )
+            return ops.rank(frame, column, limit=plan.limit,
                             higher_is_worse=entry.higher_is_worse, label=entry.label, units=entry.units,
                             scope_label=scope)
         if plan.operation == "compare_places":
@@ -253,17 +267,23 @@ class Assistant:
         place = plan.places[0]
         if plan.operation == "profile":
             rows = {}
-            for slug in self.catalogue:
+            baseline = (DEFAULTS["baseline_scenario"], DEFAULTS["baseline_period"])
+            for slug, metric in self.catalogue.items():
+                if not (metric.supports(plan.scenario, plan.period, plan.statistic, state=place.state)
+                        and metric.supports(*baseline, plan.statistic, state=place.state)):
+                    continue
                 frame = self.reader.master(slug, place.state)
                 match = frame[frame["district_key"] == place.key]
                 rows[slug] = match.iloc[0] if not match.empty else None
             return ops.profile(rows, self.catalogue, scenario=plan.scenario, period=plan.period,
-                               statistic=plan.statistic, baseline=(DEFAULTS["baseline_scenario"], DEFAULTS["baseline_period"]),
-                               place_label=place.label)
+                               statistic=plan.statistic, baseline=baseline, place_label=place.label)
         if plan.operation == "compare":
             frame = self.reader.master(entry.slug, place.state)
-            row = frame[frame["district_key"] == place.key].iloc[0]
-            return ops.compare(row, entry.column(plan.compare_scenario, plan.compare_period, plan.statistic),
+            matches = frame[frame["district_key"] == place.key]
+            if matches.empty:
+                return ops.OperationResult("compare", f"{entry.label} for {place.label}", [], [], "",
+                                           notes=[f"No district master row for {place.label}."])
+            return ops.compare(matches.iloc[0], entry.column(plan.compare_scenario, plan.compare_period, plan.statistic),
                                entry.column(plan.scenario, plan.period, plan.statistic),
                                label_a=f"{plan.compare_scenario} {plan.compare_period}",
                                label_b=f"{plan.scenario} {plan.period}", units=entry.units,
@@ -296,7 +316,7 @@ class Assistant:
     def _disclosures(self, plan: ResolvedPlan, result: ops.OperationResult, question: str) -> list[str]:
         notes = list(result.notes)
         cov = result.coverage
-        if cov.get("units_missing"):
+        if cov.get("units_missing") and not plan.rank_filter:
             notes.append(f"{cov['units_missing']} of {cov['units_total']} districts have no value and are excluded.")
         if plan.operation == "profile":
             notes.append("This prototype covers heat indicators only; other hazards are not included.")
@@ -621,7 +641,13 @@ class Assistant:
         context = f"{pending.question}\n{question}" if pending else question
         base = pending.plan if pending else previous
         try:
-            plan, errors = self._resolve(question, context, base, pending, trace)
+            filter_plan = resolve_rank_filter(
+                question, base, self.catalogue, resume=bool(pending and base.clarify_reason == "rank_filter"),
+            )
+            if filter_plan is None:
+                plan, errors = self._resolve(question, context, base, pending, trace)
+            else:
+                plan, errors = filter_plan
         except ModelError as exc:
             return Answer("error", f"The model could not be reached: {exc}", trace=trace,
                           seconds=time.perf_counter() - started)
@@ -629,7 +655,12 @@ class Assistant:
             return Answer("error", self._readable("I could not turn this into a supported analysis: " + "; ".join(errors)),
                           trace=trace, seconds=time.perf_counter() - started)
         if plan.kind == "clarify":
-            asked, options = self._clarify_text(plan, context)
+            if plan.clarify_reason == "rank_filter":
+                asked = ("What tropical-night condition should I apply to this ranking? For example, "
+                         "“more than 90 nights a year above 25°C”. I’ll keep the ranking and climate selections.")
+                options = []
+            else:
+                asked, options = self._clarify_text(plan, context)
             plan.clarify_options = options
             text = asked + "".join(f"\n  {n}. {o}" for n, o in enumerate(options, 1))
             return self._audit(Answer("clarify", text, plan=plan, trace=trace, seconds=time.perf_counter() - started,
@@ -639,9 +670,21 @@ class Assistant:
 
         lead = self._lead(context, plan)
         t0 = time.perf_counter()
-        result = self._execute(plan)
+        try:
+            result = self._execute(plan)
+        except (KeyError, ValueError, FileNotFoundError) as exc:
+            if not plan.rank_filter:
+                raise
+            return Answer("error", f"I could not apply the district filter: {exc}", plan=plan, trace=trace,
+                          seconds=time.perf_counter() - started)
         trace.append({"step": "execute", "operation": plan.operation, "seconds": round(time.perf_counter() - t0, 2),
                       "rows": len(result.rows)})
+        if plan.rank_filter:
+            table = {"title": result.title, "columns": result.columns, "rows": result.rows,
+                     "coverage": result.coverage} if result.rows else None
+            return self._audit(Answer("analysis", "\n\n".join([*lead, self._code_summary(result)]),
+                                      table=table, plan=plan, notes=self._disclosures(plan, result, context),
+                                      trace=trace, seconds=time.perf_counter() - started))
         if not result.rows:
             return self._audit(Answer("analysis", "\n\n".join([*lead, "No published values matched this selection."]),
                                       plan=plan, notes=self._disclosures(plan, result, context), trace=trace,

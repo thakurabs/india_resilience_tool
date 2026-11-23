@@ -20,6 +20,7 @@ them. Methods here are prototype choices marked for scientific review:
 from __future__ import annotations
 
 import math
+import operator
 import re
 from dataclasses import dataclass, field
 from typing import Any, Optional
@@ -84,7 +85,7 @@ def _relative_change_allowed(units: str) -> bool:
 
 
 def rank(frame: pd.DataFrame, column: str, *, limit: int, higher_is_worse: bool, label: str, units: str,
-         scope_label: str) -> OperationResult:
+         scope_label: str, details: Optional[dict[str, str]] = None) -> OperationResult:
     """Rank districts by one published column; worst first, ties at the cutoff included.
 
     Args:
@@ -94,12 +95,14 @@ def rank(frame: pd.DataFrame, column: str, *, limit: int, higher_is_worse: bool,
         higher_is_worse: Ranking direction from the registry.
         label, units: For the result title and notes.
         scope_label: Description of the comparison population (e.g. "districts in Maharashtra").
+        details: Additional numeric columns to return with each district, keyed by source column.
     """
     if limit < 1:
         raise ValueError("limit must be at least 1")
     if column not in frame.columns:
         raise KeyError(f"Column not published: {column}")
-    data = frame[["state", "district", column]].copy()
+    details = details or {}
+    data = frame[["state", "district", column, *details]].copy()
     # Published values are float32; widen before rounding so 158.1 does not print as 158.10000610.
     data["value"] = pd.to_numeric(data[column], errors="coerce").astype("float64")
     finite = data[np.isfinite(data["value"])].copy()
@@ -116,13 +119,14 @@ def rank(frame: pd.DataFrame, column: str, *, limit: int, higher_is_worse: bool,
         selected = finite[(finite["shown"] >= cutoff) if higher_is_worse else (finite["shown"] <= cutoff)]
         if len(selected) > limit:
             notes.append(f"{len(selected) - limit} more district(s) tie with the last place at {cutoff:g} {units} and are included.")
-    rows = [{"rank": int(r["rank"]), "district": r["district"], "state": r["state"], "value": float(r["shown"])}
+    rows = [{"rank": int(r["rank"]), "district": r["district"], "state": r["state"], "value": float(r["shown"]),
+             **{heading: float(r[source]) for source, heading in details.items()}}
             for _, r in selected.iterrows()]
     direction = "highest" if higher_is_worse else "lowest"
     return OperationResult(
         operation="rank",
         title=f"{direction.capitalize()} {label} among {scope_label}",
-        columns=["rank", "district", "state", "value"],
+        columns=["rank", "district", "state", "value", *details.values()],
         rows=rows,
         method=f"Ranked by {column}; {direction} value first; ties = equal at {DISPLAY_DECIMALS} decimal place.",
         coverage={"units_total": int(len(data)), "units_with_values": int(len(finite)),
@@ -130,6 +134,52 @@ def rank(frame: pd.DataFrame, column: str, *, limit: int, higher_is_worse: bool,
         notes=notes,
         facts={"requested": int(limit), "returned": int(len(rows))},
     )
+
+
+def rank_with_filter(
+    frame: pd.DataFrame, column: str, filter_frame: pd.DataFrame, filter_column: str, *,
+    limit: int, higher_is_worse: bool, label: str, units: str, scope_label: str,
+    filter_label: str, comparator: str, threshold: float,
+) -> OperationResult:
+    """Filter the full district pool by one annual indicator, then rank the qualifying districts."""
+    key = "district_key"
+    for master in (frame, filter_frame):
+        if key not in master or master[key].isna().any() or master[key].eq("").any() or master[key].duplicated().any():
+            raise ValueError("Each district master needs a non-empty, unique district key for every row.")
+    filter_rows = filter_frame[[key, filter_column]].rename(columns={filter_column: "filter_value"})
+    districts = frame[[key, "state", "district", column]].merge(filter_rows, on=key, how="outer",
+                                                                validate="one_to_one")
+    sort_values = pd.to_numeric(districts[column], errors="coerce")
+    filter_values = pd.to_numeric(districts["filter_value"], errors="coerce").astype("float64")
+    has_both = np.isfinite(sort_values) & np.isfinite(filter_values)
+    compare = {">": operator.gt, "≥": operator.ge, "<": operator.lt, "≤": operator.le}[comparator]
+    passes = compare(filter_values, threshold)
+    qualifies = has_both & passes
+    shown = filter_values.round(DISPLAY_DECIMALS)
+    districts["filter_value"] = shown.where(compare(shown, threshold) == passes, filter_values)
+
+    filter_heading = f"{filter_label} (nights/year)"
+    days_units = "days/year" if units == "days" else units
+    sort_heading = f"{label} ({days_units})"
+    result = rank(districts.loc[qualifies], column, limit=limit, higher_is_worse=higher_is_worse,
+                  label=label, units=days_units, scope_label=scope_label,
+                  details={"filter_value": filter_heading})
+    for row in result.rows:
+        row[sort_heading] = row.pop("value")
+    result.columns = ["rank", "district", "state", sort_heading, filter_heading]
+    total, evaluated, qualifying = len(districts), int(has_both.sum()), int(qualifies.sum())
+    condition = f"{filter_label} {comparator} {str(threshold).removesuffix('.0')} nights/year"
+    result.title += f" with {condition}"
+    result.method = (f"Applied {condition} to stored values before ranking. "
+                     "Displayed extra precision where rounding would change the filter outcome. "
+                     f"The indicators summarize annual district conditions separately. {result.method}")
+    result.coverage = {"units_total": total, "units_with_both": evaluated, "units_missing": total - evaluated,
+                       "units_qualifying": qualifying}
+    result.facts["key_finding"] = (
+        f"For {scope_label}, {evaluated} of {total} published districts had both values. "
+        f"{qualifying} met the filter ({condition})."
+    )
+    return result
 
 
 def compare(frame_row: pd.Series, column_a: str, column_b: str, *, label_a: str, label_b: str, units: str,
@@ -225,11 +275,13 @@ def profile(rows: dict[str, Optional[pd.Series]], entries: dict[str, Any], *, sc
     gaps: list[str] = []
     for slug, entry in entries.items():
         row = rows.get(slug)
-        if row is None or not entry.supports(scenario, period, statistic) or not entry.supports(*baseline, statistic):
+        base_col = entry.column(*baseline, statistic)
+        future_col = entry.column(scenario, period, statistic)
+        if row is None or base_col not in row or future_col not in row:
             gaps.append(entry.label)
             continue
-        base = pd.to_numeric(pd.Series([row.get(entry.column(*baseline, statistic))]), errors="coerce").iloc[0]
-        future = pd.to_numeric(pd.Series([row.get(entry.column(scenario, period, statistic))]), errors="coerce").iloc[0]
+        base = pd.to_numeric(pd.Series([row[base_col]]), errors="coerce").iloc[0]
+        future = pd.to_numeric(pd.Series([row[future_col]]), errors="coerce").iloc[0]
         change = future - base if math.isfinite(base) and math.isfinite(future) else None
         out.append({"metric": entry.label, "units": entry.units, "baseline": _round(base), "future": _round(future),
                     "change": _round(change)})

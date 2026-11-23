@@ -14,10 +14,12 @@ rejects anything the catalogue or the operations cannot support. Validation neve
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from math import isfinite
 from typing import Any, Optional
 
-from india_resilience_tool.assistant.catalogue import DEFAULTS, INTERPRETATIONS, MetricEntry, interpretation_by_id
+from india_resilience_tool.assistant.catalogue import (DEFAULTS, INTERPRETATIONS, MasterSelection, MetricEntry,
+                                                       interpretation_by_id)
 from india_resilience_tool.assistant.context import (ACCEPT_RE, DEFAULT, USER, Choice, choose, metric_named,
                                                      places_named_in, stated_period, stated_scenario, stated_statistic)
 from india_resilience_tool.assistant.data import Place, resolve_place
@@ -39,6 +41,21 @@ KINDS = ("analysis", "clarify", "unsupported")
 UNSUPPORTED_CATEGORIES = ("advice", "methodology", "observed_records", "non_heat_hazard", "blocks",
                           "missing_metric", "composite_risk", "other")
 MAX_LIMIT = 50
+TROPICAL_NIGHTS_METRIC = "tasmin_tropical_nights_gt25"
+_FILTER_REQUEST = re.compile(
+    r"^\s*(?:please\s+)?(?:only (?:include|keep)|also require|filter (?:to|for))\b", re.IGNORECASE)
+_FILTER_OPERATORS = {
+    "more than": ">", "greater than": ">", "over": ">", "above": ">", ">": ">",
+    "at least": "≥", "no fewer than": "≥", ">=": "≥", "≥": "≥",
+    "fewer than": "<", "less than": "<", "under": "<", "below": "<", "<": "<",
+    "at most": "≤", "no more than": "≤", "<=": "≤", "≤": "≤",
+}
+_NIGHT_CONDITION = re.compile(
+    r"(?:districts\s+)?(?:(?:with|averaging|that (?:average|have))\s+)?"
+    r"(?P<operator>" + "|".join(_FILTER_OPERATORS) + r")\s*(?P<threshold>\d+(?:\.\d+)?)"
+    r"\s+(?:(?:tropical|hot) nights(?:\s+(?:a|per|each) year)?"
+    r"|nights(?:\s+(?:a|per|each) year)?\s+(?:(?:above|over|warmer than)\s+|>\s*)25\s*(?:°\s*c|c|degrees? celsius))"
+    r"[.?!]?\s*$", re.IGNORECASE)
 
 PLAN_SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -66,6 +83,15 @@ PLAN_SCHEMA: dict[str, Any] = {
 }
 
 
+@dataclass(frozen=True)
+class RankFilter:
+    """A user-stated comparison against one published district metric."""
+
+    metric: MetricEntry
+    comparator: str
+    threshold: float
+
+
 @dataclass
 class ResolvedPlan:
     """A validated plan: an analysis to run, a typed clarification, or a typed decline."""
@@ -83,6 +109,7 @@ class ResolvedPlan:
     compare_scenario: Optional[str] = None
     compare_period: Optional[str] = None
     limit: int = 5
+    rank_filter: Optional[RankFilter] = None
     threshold: Optional[float] = None
     defaults_used: list[str] = field(default_factory=list)
     assumptions: list[str] = field(default_factory=list)
@@ -95,7 +122,7 @@ class ResolvedPlan:
 
     def summary(self) -> dict[str, Any]:
         """Compact, JSON-safe view for the trace and the explanation prompt."""
-        return {
+        fields = {
             "kind": self.kind, "operation": self.operation, "metric": self.metric.slug if self.metric else None,
             "interpretation": self.interpretation, "places": [p.label for p in self.places], "state": self.state,
             "scenario": self.scenario, "period": self.period, "statistic": self.statistic,
@@ -105,10 +132,56 @@ class ResolvedPlan:
             "assumptions": self.assumptions, "clarify_reason": self.clarify_reason, "missing": self.missing,
             "unsupported_category": self.unsupported_category,
         }
+        if self.rank_filter:
+            fields["rank_filter"] = {"metric": self.rank_filter.metric.slug,
+                                     "comparator": self.rank_filter.comparator,
+                                     "threshold": self.rank_filter.threshold, "origin": USER}
+        return fields
 
 
 def _published_periods(catalogue: dict[str, MetricEntry]) -> set[str]:
-    return {period for entry in catalogue.values() for _, period in entry.scenario_periods}
+    return {period for entry in catalogue.values() for _, period, _ in entry.selections}
+
+
+def _master_selection_errors(entry: MetricEntry, selection: MasterSelection, states: set[str]) -> list[str]:
+    missing = sorted(state for state in states if not entry.supports(*selection, state=state))
+    if missing:
+        return [f"{entry.label} has no {' '.join(selection)} district master column published for "
+                f"{', '.join(missing)}"]
+    return []
+
+
+def _ranking_states(state: Optional[str], catalogue: dict[str, MetricEntry]) -> set[str]:
+    return {state} if state else {name for entry in catalogue.values() for name in entry.master_selections}
+
+
+def resolve_rank_filter(
+    question: str, base: Optional[ResolvedPlan], catalogue: dict[str, MetricEntry], *, resume: bool = False,
+) -> Optional[tuple[Optional[ResolvedPlan], list[str]]]:
+    """Resolve a single tropical-night criterion added to the previous ranking."""
+    request = _FILTER_REQUEST.match(question)
+    adds_night_filter = request is not None and re.search(r"\bnights\b", question, re.IGNORECASE)
+    if base is None or base.operation != "rank" or not (resume or (base.kind == "analysis" and adds_night_filter)):
+        return None
+    if base.rank_filter:
+        return None, ["this ranking already has a filter. Start a new ranking to apply a different criterion"]
+    metric = catalogue.get(TROPICAL_NIGHTS_METRIC)
+    if metric is None:
+        return None, ["the published tropical-night metric is unavailable in this bundle"]
+    plan = replace(base, kind="analysis", clarify_reason=None, clarify_options=[], missing=[],
+                   origins={name: replace(choice, inherited=True) for name, choice in base.origins.items()})
+    condition = _NIGHT_CONDITION.fullmatch(question[request.end():].strip() if request else question.strip())
+    if condition:
+        threshold = float(condition["threshold"])
+        if not isfinite(threshold):
+            return None, ["the tropical-night condition needs a finite threshold"]
+        selection = (plan.scenario, plan.period, plan.statistic)
+        errors = _master_selection_errors(metric, selection, _ranking_states(plan.state, catalogue))
+        if errors:
+            return None, errors
+        plan.rank_filter = RankFilter(metric, _FILTER_OPERATORS[condition["operator"].lower()], threshold)
+        return plan, []
+    return _clarification(plan, "rank_filter", ["tropical-night criterion"]), []
 
 
 def _apply_selections(plan: ResolvedPlan, raw: dict[str, Any], question: str, base: Optional[ResolvedPlan],
@@ -304,10 +377,14 @@ def validate_plan(raw: dict[str, Any], catalogue: dict[str, MetricEntry], places
     if plan.scenario == DEFAULTS["baseline_scenario"] and operation not in HISTORICAL_OPERATIONS:
         errors.append(f"scenario 'historical' (the {DEFAULTS['baseline_period']} reference period) is only "
                       f"for {' or '.join(HISTORICAL_OPERATIONS)}; {operation} compares against it already")
-    if plan.metric and not plan.metric.supports(plan.scenario, plan.period, plan.statistic):
-        published = sorted({p for s, p in plan.metric.scenario_periods if s == plan.scenario})
-        errors.append(f"{plan.metric.slug} has no {plan.scenario} {plan.period} {plan.statistic}; "
-                      f"published periods for {plan.scenario}: {published}")
+    if plan.metric:
+        selection = (plan.scenario, plan.period, plan.statistic)
+        if operation == "rank":
+            errors.extend(_master_selection_errors(plan.metric, selection, _ranking_states(plan.state, catalogue)))
+        elif operation in ("compare", "compare_places"):
+            errors.extend(_master_selection_errors(plan.metric, selection, {place.state for place in resolved}))
+        elif operation in ("threshold_crossing", "model_agreement") and not plan.metric.supports(*selection):
+            errors.append(f"{plan.metric.label} has no published {' '.join(selection)} selection")
     if operation == "compare_places" and not 2 <= len(resolved) <= 10:
         errors.append(f"compare_places needs 2-10 districts; got {len(resolved)}")
     if operation == "rank" and resolved:
@@ -319,8 +396,9 @@ def validate_plan(raw: dict[str, Any], catalogue: dict[str, MetricEntry], places
     if operation == "compare":
         plan.compare_scenario = raw.get("compare_scenario") or DEFAULTS["baseline_scenario"]
         plan.compare_period = raw.get("compare_period") or DEFAULTS["baseline_period"]
-        if plan.metric and not plan.metric.supports(plan.compare_scenario, plan.compare_period, plan.statistic):
-            errors.append(f"{plan.metric.slug} has no {plan.compare_scenario} {plan.compare_period}")
+        if plan.metric:
+            reference = (plan.compare_scenario, plan.compare_period, plan.statistic)
+            errors.extend(_master_selection_errors(plan.metric, reference, {place.state for place in resolved}))
     if operation == "threshold_crossing":
         threshold = raw.get("threshold")
         if threshold is None:
@@ -341,20 +419,18 @@ def validate_plan(raw: dict[str, Any], catalogue: dict[str, MetricEntry], places
 
 
 def scope_errors(question: str, plan: ResolvedPlan, places: list[Place]) -> list[str]:
-    """Check that a ranking keeps the state the question names (CHG-0861).
-
-    The model can state "ranking within Maharashtra" in its assumptions yet leave the state out
-    of the plan, which silently ranks all India. A state name found as whole words in the
-    question but absent from a rank plan is sent back as an error.
-    """
-    if plan.kind != "analysis" or plan.operation != "rank" or plan.state is not None:
+    """Check that a ranking keeps the geographic scope named in the question."""
+    if plan.kind != "analysis" or plan.operation != "rank":
         return []
     text = f" {alias(question)} "
     named = sorted({p.state for p in places if f" {alias(p.state)} " in text})
-    if not named:
-        return []
-    return [f"the question names {', '.join(named)} but the rank plan covers all India; "
-            f"put the state in places to rank within it"]
+    if named and plan.state not in named:
+        scope = plan.state or "all India"
+        return [f"the question names {', '.join(named)} but the rank plan covers {scope}; "
+                f"put the state in places to rank within it"]
+    if not named and plan.state and re.search(r"\b(?:all india|across india|in india|nationwide)\b", text):
+        return [f"the question asks for all India but the rank plan covers {plan.state}; omit the state"]
+    return []
 
 
 def metric_choice_errors(question: str, plan: ResolvedPlan, catalogue: dict[str, MetricEntry]) -> list[str]:

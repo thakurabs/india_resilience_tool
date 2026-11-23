@@ -66,20 +66,16 @@ class Choice:
 
 
 def stated_period(text: str, periods: Iterable[str]) -> Optional[str]:
-    """Return the published period the wording names, or None when it names none (or several)."""
+    """Keep a named interval so availability can be checked. Map lone years to published periods."""
     published = set(periods)
-    found: set[str] = set()
-    for start, end in _PERIOD_LITERAL.findall(text):
-        if f"{start}-{end}" in published:
-            found.add(f"{start}-{end}")
+    found = {f"{start}-{end}" for start, end in _PERIOD_LITERAL.findall(text)}
     for pattern, period in _PERIOD_PHRASES:
-        if pattern.search(text) and period in published:
+        if pattern.search(text):
             found.add(period)
     if not found:
-        literal_years = {y for pair in _PERIOD_LITERAL.findall(text) for y in pair}
         future = sorted(p for p in published if int(p[:4]) >= 2015)
         years = [int(d + "5") for d in _DECADE.findall(text)]  # "the 2060s" -> 2065
-        years += [int(y) for y in _YEAR.findall(text) if y not in literal_years]
+        years += [int(y) for y in _YEAR.findall(text)]
         for year in years:
             found.update(p for p in future if int(p[:4]) < year <= int(p[5:]))
     return found.pop() if len(found) == 1 else None

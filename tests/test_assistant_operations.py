@@ -41,6 +41,41 @@ def test_rank_display_values_are_not_float32_artifacts() -> None:
     assert result.rows[0]["value"] == 158.1
 
 
+def test_filtered_rank_counts_incomplete_districts_and_keeps_cutoff_ties() -> None:
+    score = _districts([200, 100, 100.04, np.inf, 250, 125])
+    score["district_key"] = ["a", "b", "c", "d", "e", "g"]
+    nights = pd.DataFrame({"district_key": ["b", "f", "d", "a", "c", "g"],
+                           "nights": [91, 120, 120, 90, 130, np.nan]})
+    ranked = ops.rank_with_filter(score, "col", nights, "nights", limit=1, higher_is_worse=True,
+                                    label="Daytime heat", units="days", scope_label="districts in S",
+                                    filter_label="Tropical nights", comparator=">", threshold=90)
+    assert [r["district"] for r in ranked.rows] == ["D1", "D2"]
+    assert [r["rank"] for r in ranked.rows] == [1, 1]
+    assert [r["Tropical nights (nights/year)"] for r in ranked.rows] == [91, 130]
+    assert ranked.coverage == {"units_total": 7, "units_with_both": 3, "units_missing": 4, "units_qualifying": 2}
+    assert "tie" in ranked.notes[0]
+
+
+@pytest.mark.parametrize(("values", "evaluable", "qualifying"), [
+    ([], 0, 0),
+    ([np.nan], 0, 0),
+    ([90.0], 1, 0),
+    ([100.0], 1, 1),
+])
+def test_filtered_rank_handles_empty_and_single_district_inputs(
+    values: list[float], evaluable: int, qualifying: int,
+) -> None:
+    score = _districts([200] * len(values))
+    score["district_key"] = list(range(len(values)))
+    nights = pd.DataFrame({"district_key": score["district_key"], "nights": values})
+    ranked = ops.rank_with_filter(score, "col", nights, "nights", limit=5, higher_is_worse=True,
+                                    label="Daytime heat", units="days", scope_label="districts in S",
+                                    filter_label="Tropical nights", comparator=">", threshold=90)
+    assert len(ranked.rows) == qualifying
+    assert ranked.coverage["units_with_both"] == evaluable
+    assert ranked.coverage["units_qualifying"] == qualifying
+
+
 def test_compare_reports_relative_change_only_for_day_counts() -> None:
     row = pd.Series({"a": 20.0, "b": 30.0})
     days = ops.compare(row, "a", "b", label_a="A", label_b="B", units="days", place_label="P", metric_label="m")

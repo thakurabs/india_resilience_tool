@@ -1,8 +1,8 @@
 """Metric catalogue and interpretation registry for the prototype (ARCHITECTURE.md 15.3).
 
 The catalogue states what each eligible metric is. Labels, units, descriptions and ranking
-direction come from ``metrics_registry``; scenarios, periods and statistics are read from
-the published master column names, so coverage cannot drift from the bundle.
+direction come from ``metrics_registry``. Exact scenario, period and statistic
+combinations come from each state master's Parquet schema.
 """
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
 
-import pandas as pd
+from pyarrow.parquet import read_schema
 
 from india_resilience_tool.config.metrics_registry import METRICS_BY_SLUG
 
@@ -43,6 +43,8 @@ SCENARIO_LABELS: dict[str, str] = {
     "ssp585": "SSP5-8.5 (very high emissions)",
 }
 
+MasterSelection = tuple[str, str, str]
+
 
 @dataclass(frozen=True)
 class MetricEntry:
@@ -54,8 +56,7 @@ class MetricEntry:
     column_prefix: str
     higher_is_worse: bool
     description: str
-    scenario_periods: tuple[tuple[str, str], ...]
-    statistics: tuple[str, ...]
+    master_selections: dict[str, frozenset[MasterSelection]]
     has_yearly_ensemble: bool
     has_yearly_models: bool
 
@@ -63,9 +64,15 @@ class MetricEntry:
         """Return the master column name for a selection."""
         return f"{self.column_prefix}__{scenario}__{period}__{statistic}"
 
-    def supports(self, scenario: str, period: str, statistic: str) -> bool:
-        """Return True if the selection is published for this metric."""
-        return (scenario, period) in self.scenario_periods and statistic in self.statistics
+    @property
+    def selections(self) -> frozenset[MasterSelection]:
+        """Selections published in at least one state master."""
+        return frozenset().union(*self.master_selections.values())
+
+    def supports(self, scenario: str, period: str, statistic: str, *, state: Optional[str] = None) -> bool:
+        """Check for the exact selection in a state, or in any state if omitted."""
+        available = self.selections if state is None else self.master_selections.get(state, ())
+        return (scenario, period, statistic) in available
 
 
 @dataclass(frozen=True)
@@ -120,20 +127,18 @@ INTERPRETATIONS: tuple[Interpretation, ...] = (
 _COLUMN_RE = re.compile(r"^(?P<prefix>.+?)__(?P<scenario>[a-z0-9]+)__(?P<period>\d{4}-\d{4})__(?P<stat>[a-z0-9_]+)$")
 
 
-def parse_master_columns(columns: list[str], prefix: str) -> tuple[tuple[tuple[str, str], ...], tuple[str, ...]]:
-    """Return (scenario, period) pairs and statistics published under ``prefix``."""
-    pairs: set[tuple[str, str]] = set()
-    stats: set[str] = set()
+def parse_master_columns(columns: list[str], prefix: str) -> frozenset[MasterSelection]:
+    """Return exact (scenario, period, statistic) tuples published under ``prefix``."""
+    selections = set()
     for name in columns:
-        match = _COLUMN_RE.match(str(name))
+        match = _COLUMN_RE.fullmatch(name)
         if match and match.group("prefix") == prefix:
-            pairs.add((match.group("scenario"), match.group("period")))
-            stats.add(match.group("stat"))
-    return tuple(sorted(pairs)), tuple(sorted(stats))
+            selections.add((match.group("scenario"), match.group("period"), match.group("stat")))
+    return frozenset(selections)
 
 
 def build_catalogue(bundle_root: Path, slugs: tuple[str, ...] = HEAT_METRICS) -> dict[str, MetricEntry]:
-    """Build catalogue entries from the registry and one published district master per metric.
+    """Build catalogue entries from the registry and published district master schemas.
 
     Raises:
         FileNotFoundError: if a metric has no published district masters.
@@ -145,10 +150,14 @@ def build_catalogue(bundle_root: Path, slugs: tuple[str, ...] = HEAT_METRICS) ->
         masters = sorted((metric_root / "masters" / "admin" / "district").glob("state=*.parquet"))
         if not masters:
             raise FileNotFoundError(f"No published district masters for {slug} under {metric_root}")
-        columns = list(pd.read_parquet(masters[0]).columns)
-        pairs, stats = parse_master_columns(columns, spec.periods_metric_col)
         # Only selectable statistics (provenance columns such as n_models are not values).
-        stats = tuple(stat for stat in stats if stat in tuple(spec.supported_statistics))
+        selections = {
+            path.stem.removeprefix("state="): frozenset(
+                selection for selection in parse_master_columns(read_schema(path).names, spec.periods_metric_col)
+                if selection[2] in spec.supported_statistics
+            )
+            for path in masters
+        }
         entries[slug] = MetricEntry(
             slug=slug,
             label=spec.label,
@@ -156,8 +165,7 @@ def build_catalogue(bundle_root: Path, slugs: tuple[str, ...] = HEAT_METRICS) ->
             column_prefix=spec.periods_metric_col,
             higher_is_worse=bool(spec.rank_higher_is_worse),
             description=(spec.description or "").strip(),
-            scenario_periods=pairs,
-            statistics=stats,
+            master_selections=selections,
             has_yearly_ensemble=(metric_root / "yearly_ensemble" / "admin" / "district").is_dir(),
             has_yearly_models=(metric_root / "yearly_models" / "admin" / "district").is_dir(),
         )

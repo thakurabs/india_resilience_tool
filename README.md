@@ -171,6 +171,15 @@ python -m india_resilience_tool.assistant.cli "Which five districts in Maharasht
 python -m india_resilience_tool.assistant.cli --chat
 ```
 
+In chat mode, try this two-turn district ranking (CHG-0962).
+
+1. “What are the five districts in Maharashtra with the most days at or above 35°C under SSP2-4.5 in 2040–2060? Use the ensemble mean.”
+2. “Only include districts averaging more than 90 nights a year above 25°C.”
+
+The follow-up applies one explicit tropical-night condition to the full district
+pool, then uses the previous ranking order and climate selections. The result
+shows both annual indicators and how many published districts could be evaluated.
+
 The [representative question set](assistant/REPRESENTATIVE_QUESTIONS.md) is a
 working draft (CHG-0822): 43 questions and two conversation sequences, each
 question marked for whether the hazard-only data delivery can answer it, plus a
@@ -190,8 +199,10 @@ scores both saved IRT rounds on R01–R10 against the same CRAVIS responses
 (CHG-0863 and round-2 review CHG-0881) and records code and architecture
 recommendations. The [metric-first proposal](assistant/evaluations/irt_vs_cravis_assessment.md#11-metric-first-heat-analysis-and-pipeline-proposal)
 recommends using published indicators and reviewed operations for specific planning
-questions (CHG-0958). The earlier composite proposal provides the research context
-for that decision.
+questions (CHG-0958). As a first step, district rankings and comparisons validate the
+exact scenario, period and statistic against the published columns for the requested
+states (CHG-0961). The earlier composite proposal provides the research context for
+that decision.
 
 ## Quick start
 

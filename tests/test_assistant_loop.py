@@ -17,6 +17,8 @@ SLUG = "txge35_extreme_heat_days"
 PREFIX = "days_tx_ge_35C"
 OUTDOOR = "wbgt_outdoor_route_b_days_ge_30"
 OUTDOOR_PREFIX = "wbgt_outdoor_route_b_days_ge_30_days"
+NIGHTS = "tasmin_tropical_nights_gt25"
+NIGHTS_PREFIX = "tropical_nights_gt_25C"
 
 
 def _write_bundle(root: Path, metrics: tuple[tuple[str, str], ...] = ((SLUG, PREFIX),)) -> Path:
@@ -104,11 +106,142 @@ def test_invalid_plan_is_returned_to_the_model_with_reasons(bundle: Path) -> Non
 
 
 def test_unpublished_selection_is_rejected(bundle: Path) -> None:
-    bad = _plan(operation="rank", metric=SLUG, places=["Alpha"], period="2060-2080")
-    model = ScriptedModel([bad, bad, bad])
-    answer = Assistant(model, bundle, slugs=(SLUG,)).ask("Late century?")
+    default = _plan(operation="rank", metric=SLUG, places=["Alpha"], period="2040-2060")
+    model = ScriptedModel([default] * 3)
+    answer = Assistant(model, bundle, slugs=(SLUG,)).ask("Rank Alpha for 2060–2080")
     assert answer.kind == "error"
     assert "2060-2080" in answer.text
+
+
+@pytest.fixture()
+def uneven_bundle(bundle: Path) -> Path:
+    path = bundle / "metrics" / SLUG / "masters" / "admin" / "district" / "state=Alpha.parquet"
+    frame = pd.read_parquet(path).drop(columns=[f"{PREFIX}__ssp245__2040-2060__median",
+                                               f"{PREFIX}__historical__1990-2010__median"])
+    frame[f"{PREFIX}__ssp245__2040-2060__n_models"] = 5
+    frame.to_parquet(path)
+    return bundle
+
+
+@pytest.mark.parametrize(("operation", "places", "question"), [
+    ("rank", ["Alpha"], "Top extreme-heat districts in Alpha by ensemble median"),
+    ("rank", [], "Top extreme-heat districts in India by ensemble median"),
+    ("compare_places", ["Nagpur", "Kota"], "Compare Nagpur and Kota by ensemble median"),
+])
+def test_plan_requires_the_exact_selection_in_every_requested_state(
+    uneven_bundle: Path, operation: str, places: list[str], question: str,
+) -> None:
+    proposed = _plan(operation=operation, metric=SLUG, places=places)
+    assistant = Assistant(ScriptedModel([proposed] * 3), uneven_bundle, slugs=(SLUG,))
+    answer = assistant.ask(question)
+    assert answer.kind == "error"
+    assert "2040-2060 median" in answer.text and "published for Alpha" in answer.text
+    assert all(step["step"] != "execute" for step in answer.trace)
+    assert ("ssp245", "2040-2060", "n_models") not in assistant.catalogue[SLUG].selections
+
+
+def test_selection_available_in_a_later_state_is_usable(uneven_bundle: Path) -> None:
+    plan = _plan(operation="rank", metric=SLUG, places=["Beta"], limit=1)
+    answer = Assistant(ScriptedModel([plan, "Kota has 90.0 days."]), uneven_bundle, slugs=(SLUG,)).ask(
+        "Top extreme-heat district in Beta by ensemble median")
+    assert answer.kind == "analysis"
+    assert answer.table["rows"] == [{"rank": 1, "district": "Kota", "state": "Beta", "value": 90.0}]
+
+
+def test_compare_requires_the_reference_selection_in_the_district_state(uneven_bundle: Path) -> None:
+    plan = _plan(operation="compare", metric=SLUG, places=["Nagpur"], scenario="ssp585", statistic="median")
+    answer = Assistant(ScriptedModel([plan] * 3), uneven_bundle, slugs=(SLUG,)).ask(
+        "How do extreme-heat days change in Nagpur under SSP5-8.5 using the ensemble median?")
+    assert answer.kind == "error"
+    assert "1990-2010 median" in answer.text and "published for Alpha" in answer.text
+
+
+def test_national_rank_cannot_retry_with_a_narrower_scope(uneven_bundle: Path) -> None:
+    national = _plan(operation="rank", metric=SLUG)
+    narrower = _plan(operation="rank", metric=SLUG, places=["Beta"])
+    answer = Assistant(ScriptedModel([national, narrower, narrower]), uneven_bundle, slugs=(SLUG,)).ask(
+        "Top extreme-heat districts in India by ensemble median")
+    assert answer.kind == "error"
+    assert "asks for all India but the rank plan covers Beta" in answer.text
+
+
+def test_missing_state_master_is_disclosed_in_a_profile(two_metric_bundle: Path) -> None:
+    path = two_metric_bundle / "metrics" / OUTDOOR / "masters" / "admin" / "district" / "state=Alpha.parquet"
+    path.unlink()
+    plan = _plan(operation="profile", places=["Nagpur"])
+    model = ScriptedModel([plan, "Extreme heat days increase by 30.0 days."])
+    answer = Assistant(model, two_metric_bundle, slugs=(SLUG, OUTDOOR)).ask("What is the heat profile for Nagpur?")
+    assert answer.kind == "analysis"
+    assert len(answer.table["rows"]) == 1
+    assert any("Not available for this selection" in note and "Outdoor WBGT" in note for note in answer.notes)
+
+
+def test_hot_night_followup_filters_the_full_ranking_pool(tmp_path: Path) -> None:
+    root = _write_bundle(tmp_path, ((SLUG, PREFIX), (NIGHTS, NIGHTS_PREFIX)))
+    selection = "__ssp585__2040-2060__median"
+    master = root / "metrics" / NIGHTS / "masters/admin/district/state=Alpha.parquet"
+    nights = pd.read_parquet(master)
+    nights[NIGHTS_PREFIX + selection] = [90.04, 110.0, 90.0]
+    nights.iloc[::-1].to_parquet(master)
+    model = ScriptedModel([_plan(operation="rank", metric=SLUG, places=["Alpha"], limit=2),
+                           "Akola and Wardha lead the ranking."])
+    assistant = Assistant(model, root, slugs=(SLUG, NIGHTS))
+    initial = assistant.ask("Top 2 districts in Alpha by extreme heat in 2040–2060 under SSP5-8.5, ensemble median?")
+    assert [row["district"] for row in initial.table["rows"]] == ["Akola", "Wardha"]
+
+    filtered = assistant.ask("Only include districts averaging more than 90 nights a year above 25°C.",
+                             previous=initial.plan)
+    assert len(model.calls) == 2
+    assert filtered.kind == "analysis"
+    assert (filtered.plan.state, filtered.plan.scenario, filtered.plan.period, filtered.plan.statistic,
+            filtered.plan.limit, filtered.plan.metric.slug) == ("Alpha", "ssp585", "2040-2060", "median", 2, SLUG)
+    assert all(choice.inherited for choice in filtered.plan.origins.values())
+    assert filtered.plan.summary()["rank_filter"] == {
+        "metric": NIGHTS, "comparator": ">", "threshold": 90.0, "origin": "user",
+    }
+    columns = filtered.table["columns"]
+    assert "days/year" in columns[3] and "TN > 25°C" in columns[4]
+    assert [(row["district"], row[columns[3]], row[columns[4]]) for row in filtered.table["rows"]] == [
+        ("Wardha", 105.0, 110.0), ("Nagpur", 95.0, 90.04),
+    ]
+    assert filtered.table["coverage"]["units_qualifying"] == 2
+    assert "3 of 3 published districts had both values" in filtered.text
+
+    another = assistant.ask("Also require fewer than 120 tropical nights per year.", previous=filtered.plan)
+    assert another.kind == "error" and "already has a filter" in another.text
+
+
+def test_hot_night_followup_clarifies_the_threshold_and_resumes(tmp_path: Path) -> None:
+    root = _write_bundle(tmp_path, ((SLUG, PREFIX), (NIGHTS, NIGHTS_PREFIX)))
+    model = ScriptedModel([_plan(operation="rank", metric=SLUG, places=["Alpha"]),
+                           "The table shows the selected districts."])
+    assistant = Assistant(model, root, slugs=(SLUG, NIGHTS))
+    initial = assistant.ask("Rank districts in Alpha by extreme-heat days")
+    ambiguous = assistant.ask("Only include districts with frequent hot nights", previous=initial.plan)
+    assert ambiguous.kind == "clarify" and ambiguous.pending is not None
+
+    incompatible = assistant.ask("More than 90 nights above 27°C", pending=ambiguous.pending)
+    assert incompatible.kind == "clarify"
+    resumed = assistant.ask("At least 90 tropical nights per year", pending=incompatible.pending)
+    assert resumed.kind == "analysis"
+    assert resumed.plan.rank_filter.comparator == "≥"
+    assert [row["district"] for row in resumed.table["rows"]] == ["Akola", "Wardha"]
+    assert len(model.calls) == 2
+
+
+def test_hot_night_followup_requires_matching_state_and_selection(tmp_path: Path) -> None:
+    root = _write_bundle(tmp_path, ((SLUG, PREFIX), (NIGHTS, NIGHTS_PREFIX)))
+    master = root / "metrics" / NIGHTS / "masters/admin/district/state=Alpha.parquet"
+    pd.read_parquet(master).drop(columns=[f"{NIGHTS_PREFIX}__ssp245__2040-2060__median"]).to_parquet(master)
+    model = ScriptedModel([_plan(operation="rank", metric=SLUG, places=["Alpha"]),
+                           "The table shows the selected districts."])
+    assistant = Assistant(model, root, slugs=(SLUG, NIGHTS))
+    initial = assistant.ask("Rank districts in Alpha by ensemble median extreme-heat days")
+    answer = assistant.ask("Only include districts averaging more than 90 nights a year above 25°C.",
+                           previous=initial.plan)
+    assert answer.kind == "error"
+    assert "2040-2060 median" in answer.text and "published for Alpha" in answer.text
+    assert all(step["step"] != "execute" for step in answer.trace)
 
 
 def test_numbers_not_in_the_result_are_flagged_and_the_prose_replaced(bundle: Path) -> None:

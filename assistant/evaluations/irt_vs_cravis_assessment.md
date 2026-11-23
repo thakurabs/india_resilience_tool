@@ -1174,7 +1174,7 @@ single-metric answers to transparent screens without a climate rebuild.
 
 | Area | Proposed change |
 |---|---|
-| Metric catalogue and publication checks | Keep an explicit list of eligible metrics. Describe the quantity, units, threshold and comparator, spatial aggregation, source release and permitted interpretation. Check availability of the exact scenario, period and statistic in the requested geography. The prototype currently infers selections from one state master per metric. Use the published bundle to qualify additional metrics, such as warm-spell duration. [Catalogue](../../india_resilience_tool/assistant/catalogue.py) |
+| Metric catalogue and publication checks | Keep an explicit list of eligible metrics. Describe the quantity, units, threshold and comparator, spatial aggregation, source release and permitted interpretation. CHG-0961 checks the exact scenario, period and statistic in the requested state masters. Use the published bundle to qualify additional metrics, such as warm-spell duration. [Catalogue](../../india_resilience_tool/assistant/catalogue.py) |
 | Plan validation and conversation | Build on the selection-origin and resumable clarification work discussed in §10. A screen needs structured metric IDs, operators, thresholds, Boolean logic and an optional sort metric, with the source of each choice recorded. Preserve those fields in a follow-up such as “also require frequent hot nights.” [Plan validation](../../india_resilience_tool/assistant/plan.py) |
 | Deterministic screening | Join published values by canonical district ID. Validate geography and compatible scenario, period, statistic and spatial support. Apply explicit AND/OR criteria and return the physical values, qualification for each criterion and missing-data coverage. For an AND screen, a missing input cannot establish that both criteria were met. Reuse the existing single-metric ranking operation where applicable. [Operations](../../india_resilience_tool/assistant/operations.py) |
 | Results, uncertainty and performance | Render ranks, ties, method, selection and eligible district count from the structured result. Where a shortlist needs model uncertainty, compare ranks under equivalent model support and declare incomplete support. Start with the existing Parquet reader and add cached summaries if measured latency warrants them. [Bundle reader](../../india_resilience_tool/assistant/data.py) |
@@ -1190,8 +1190,13 @@ criterion. The follow-up should keep Maharashtra, the scenario, the period and
 the daytime-heat ordering, then show both values and the eligible district count.
 The screen should describe two conditions in the same district and period.
 
-Future regression checks in `tests/test_assistant_loop.py` and
-`tests/test_assistant_operations.py` should verify:
+CHG-0962 implements this exchange in CLI chat mode. It applies one explicit
+tropical-night criterion to the full district pool before taking the top five,
+using stored values for the condition and the existing ranking precision for
+ties. Coverage counts districts represented in either published master. In the
+Maharashtra example, 36 districts had both values and 22 met the criterion.
+
+Regression checks for this workflow and future extensions cover:
 
 - Explicit and inherited selections survive a follow-up. A consequential missing
   threshold or sort criterion triggers a focused question or a reviewed default
