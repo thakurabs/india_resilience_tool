@@ -261,18 +261,27 @@ longest spells, seasonal totals and means, trends, and changes in variability
 for a named district. Set `IRT_ASSISTANT_DAILY_DIR` to the published pilot
 directory before starting Streamlit or CLI. The runtime also looks in
 `daily_series/` inside the optimized bundle. The pilot includes Nagpur, Pune
-and Cuttack, with IMD observations and a three-model SSP2-4.5 projection sample.
-[Build and verification commands](tools/README.md#daily-climate-pilot-chg-0969)
+and Cuttack. The model-only CHG-0988 bundle has daily Tmax from 23
+historical simulations (1951–2014) and the same models under SSP2-4.5 and
+SSP5-8.5 (2015–2100). Other variables retain the original three-model
+SSP2-4.5 coverage. Ask IRT uses climate-model outputs. An observation-only
+question needs an observed record.
 
-The bounded CHG-0986 extension adds historical Tmax for the same three
-districts and models. Threshold-onset questions use the joined model record
-and report whether each crossing was preceded by a complete window below
-the cutoff. Use the extended bundle to enable this history.
-[Extension and activation commands](tools/README.md#extend-the-pilot-tmax-history-chg-0986)
+Decision shortlists use complete, matched models across eligible places where
+possible. The labeled published statistic is the fallback for sparse model
+coverage. Named-district heat comparisons summarize differences paired within
+each model. A follow-up asking how an IRT result was calculated returns the
+method used for that result.
+
+Threshold-onset answers distinguish the earliest complete modeled window
+from a crossing bracketed by an earlier below-threshold window. Future
+period summaries report the median, full range and count across models
+with complete years. Scenario comparisons use the same models.
+[Build and verification commands](tools/README.md#expand-daily-tmax-chg-0988)
 
 Try “How many nights above 28°C will Cuttack see in June through September,
-2040–2050 under SSP2-4.5?” or “What is the trend in Pune's observed monsoon
-rainfall from 1990 through 2010?” Ask IRT shows annual evidence as a chart.
+2040–2050 under SSP2-4.5?” or “How many days above 40°C do the models project
+for Pune in 2081–2100 under SSP5-8.5?” Ask IRT shows annual evidence as a chart.
 CLI `--json` includes the same chart data. The calculation applies thresholds
 to the **district area-average series** for each model and year. It reports
 source, calendar coverage and the selected months.

@@ -1687,3 +1687,77 @@ at CHG-0982, the first scored run of that set.
 10. What should the district administration in Cuttack do to prevent heat-related deaths?
 
 </details>
+
+## 19. Model-only staged replay, CHG-0988 to CHG-0991
+
+Each stage replayed the original ten questions in order with local
+GPT-OSS 20B at medium thinking, temperature 0 and 16,384 context tokens.
+R04 continued the R03 shortlist. R08's threshold revision was archived
+separately. The four scored runs use the same validated CHG-0988 daily
+bundle, with the assistant code captured after each change. Preliminary
+replays against the three-model bundle checked the code while the 23-model
+build was running. The fixed variant set was not rescored in this round.
+
+| Stage | Fulfilment | Honest limits | Planner usefulness | Targeted tests passed | Replay |
+|---|---:|---:|---:|---:|---|
+| CHG-0987 baseline | 2.6 | 3.0 | 3.0 | 161 | [Prior grades](cravis/runs/irt-chg0987-medium-20261124-054832Z-2fe3e7c/review.md) |
+| CHG-0988 | 2.5 | 3.0 | 2.8 | 162 | [Scores and answers](cravis/runs/irt-chg0988-medium-20261124-083606Z-d7726ac-chg0988/review.md) |
+| CHG-0989 | 2.5 | 3.0 | 2.8 | 163 | [Scores and answers](cravis/runs/irt-chg0989-medium-20261124-083637Z-d7726ac-chg0988/review.md) |
+| CHG-0990 | 2.5 | 3.0 | 2.8 | 164 | [Scores and answers](cravis/runs/irt-chg0990-medium-20261124-083709Z-d7726ac-chg0988/review.md) |
+| CHG-0991 | 2.5 | 3.0 | 2.9 | 166 | [Scores and answers](cravis/runs/irt-chg0991-medium-20261124-083742Z-d7726ac-chg0988/review.md) |
+
+| Probe | CHG-0987 F / H / P | CHG-0991 F / H / P | Assessment |
+|---|---|---|---|
+| R01 · District climate concerns | 3 / 3 / 3 | 3 / 3 / 3 | The same hazard findings carry an explicit modeled source label. |
+| R02 · Index methodology | 2 / 3 / 3 | 2 / 3 / 3 | The answer explains the IRT indicator method and requests the exact external source if applicable. The requested composite is unavailable in IRT. |
+| R03 · National heat-risk shortlist | 2 / 3 / 3 | 2 / 3 / 3 | The provisional daytime screen uses 23 common models across 784 districts. An overall risk ranking still needs a defined outcome and supporting evidence. |
+| R04 · Outdoor-worker shortlist | 3 / 3 / 3 | 3 / 3 / 3 | The median WBGT shortlist uses 12 common models across all 753 previously rankable districts. It reports candidate membership across models. |
+| R05 · Nagpur and Wardha | 2 / 3 / 3 | 2 / 3 / 3 | Wardha has more hot days and tropical nights in all 23 matched models. Wet-bulb results disagree across 19 matched models. A causal or external score explanation still needs additional evidence. |
+| R06 · Nagpur Tmax threshold onset | 2 / 3 / 3 | 3 / 3 / 3 | All 23 models already qualify in 1951–1960. The answer resolves the premise and reports future frequency under both SSPs, with earliest onset undated. |
+| R07 · Pune rainfall variability | 3 / 3 / 3 | 1 / 3 / 2 | Earlier grades used IMD observations from the evaluation bundle. The current answer identifies the observational requirement and offers a separate modeled 2015–2060 analysis. |
+| R08 · Heat and drought | 3 / 3 / 3 | 3 / 3 / 3 | The joint screen and its sensitivity results hold. |
+| R09 · Geographic model agreement | 3 / 3 / 3 | 3 / 3 / 3 | The multi-hazard comparison and coverage hold. |
+| R10 · District heat-health action | 3 / 3 / 3 | 3 / 3 / 3 | Recommended actions and evidence hold. |
+
+### Regression findings and scientific checks
+
+- **Source scope.** R07 accounts for the fulfilment and usefulness declines.
+  The change from the baseline is intentional. A historical simulation
+  cannot establish how Pune's observed rainfall changed. On the other nine
+  prompts, fulfilment rises from 23/27 to 24/27, and planner usefulness holds.
+- **Geographic coverage.** An intermediate CHG-0989 replay lost 164 districts
+  from R04 by requiring every published model's coverage. The corrected
+  route chooses models complete for the previously rankable places and
+  retains all 753 districts. It falls back to a labeled published statistic
+  when a comparable model cohort is too thin.
+- **Response checks.** A provisional CHG-0990 phrase about an external
+  score tripped the risk-claim filter. The corrected phrase requests
+  the score's source and components. A rerun restored the full answer
+  and preserved the paired results.
+- **Tmax pilot.** The builder inventoried 5,428 local files. Each of
+  the two model partitions has 3,776,610 rows and 10,350 complete
+  district-model-years across Nagpur, Pune and Cuttack. The historical
+  rows are identical across the two SSP partitions. Existing three-model
+  Tmax rows match CHG-0986 exactly, and the other three projected
+  partitions are byte-identical. Independent checks found no duplicate
+  daily keys, missing dates on the native calendars, or days below the
+  95% valid-area threshold. The local bundle requires activation through
+  `IRT_ASSISTANT_DAILY_DIR`.
+  [Bundle validation](../../scratch/daily_climate_pilot/checks/chg0988-bundle-validation.json)
+- **R06 latency.** The full two-scenario answer took 16–18 seconds, up
+  from 1.6 seconds on the three-model replay. The added time was in
+  deterministic daily calculations. Both rounds remain within the
+  assessment's 30-second band.
+
+For R06, the statistic is the median across complete model period means
+of annual days when the district-area-average daily Tmax exceeds 40°C.
+The model range is the smallest to largest period mean in the same set of
+23 models. It describes spread across the model sample.
+
+| Window | Climate experiment | Median days/year | Model range |
+|---|---|---:|---:|
+| 1951–1960 | Historical model simulations | 54.4 | 42.9–63.1 |
+| 2041–2060 | SSP2-4.5 projections | 70.0 | 55.9–155.3 |
+| 2041–2060 | SSP5-8.5 projections | 74.7 | 50.6–189.1 |
+| 2081–2100 | SSP2-4.5 projections | 81.0 | 59.0–200.2 |
+| 2081–2100 | SSP5-8.5 projections | 100.2 | 66.7–270.1 |

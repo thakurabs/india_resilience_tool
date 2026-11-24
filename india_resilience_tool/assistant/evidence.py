@@ -12,10 +12,13 @@ from india_resilience_tool.assistant.catalogue import MetricEntry
 from india_resilience_tool.assistant.context import metric_named
 
 _METHOD_QUESTION = re.compile(
-    r"\b(?:methodology|formula|how (?:is|are|do|does)[^?\n]*\b(?:built|calculat\w*|comput\w*)|"
+    r"\b(?:methodology|formula|how (?:is|are|was|were|do|does|did)[^?\n]*\b(?:built|calculat\w*|comput\w*)|"
     r"(?:which|what) (?:inputs?|weights?))\b", re.IGNORECASE)
 _COMPOSITE = re.compile(r"\b(?:heat[- ]risk (?:index|score)|composite (?:heat[- ])?(?:risk|index))\b", re.IGNORECASE)
 _OTHER_METHOD = re.compile(r"\b(?:cravis|ceew|wbgt|wet bulb|wet-bulb|apparent temperature)\b", re.IGNORECASE)
+_EXTERNAL_INDEX = re.compile(r"\b(?:cravis|kravis|gravis|ceew|external|another (?:source|tool|platform))\b", re.I)
+_RESULT_REFERENCE = re.compile(r"\b(?:this|that)\b|\b(?:your|previous|above) "
+                               r"(?:result|figure|value|number|ranking|calculation)\b", re.I)
 DISTRICT_HEAT_PLANNING = re.compile(
     r"\b(?:heat(?:[- ]related)? (?:deaths?|illness(?:es)?|mortality)|heat[- ]health|heat action plan)\b",
     re.IGNORECASE)
@@ -109,21 +112,30 @@ def is_method_question(question: str) -> bool:
     return bool(_METHOD_QUESTION.search(question))
 
 
+def is_result_method_followup(question: str) -> bool:
+    """Recognize a methodology question referring to the preceding result."""
+    return is_method_question(question) and bool(_RESULT_REFERENCE.search(question))
+
+
 def indicator_method(question: str, catalogue: dict[str, MetricEntry], *,
                      bundle_manifest: Optional[Path] = None) -> Optional[tuple[str, list[str]]]:
     """Return reviewed calculation details for clearly requested published measures."""
     if not is_method_question(question):
         return None
     named = [slug for slug, entry in catalogue.items() if metric_named(question, entry.label, slug)]
+    if _COMPOSITE.search(question) and _EXTERNAL_INDEX.search(question):
+        return ("For that external score, share the exact index title, release, or methodology link. "
+                "The source should identify its input indicators, how they are put on a common scale, "
+                "how weights are assigned, and how the components are combined.", [])
     composite = bool(_COMPOSITE.search(question) and not _OTHER_METHOD.search(question))
     if not composite and (len(named) != 1 or named[0] not in _METHODS):
         return None
     parts = []
     if composite:
         parts.append("IRT has no approved composite heat-risk index. It publishes separate physical indicators. "
-                     "There are no approved component weights or composite input list.")
-    measures = named or [slug for slug in ("txge35_extreme_heat_days", "tasmin_tropical_nights_gt25")
-                         if slug in catalogue]
+                     "There are no approved component weights or composite input list. If you mean a score "
+                     "from another source, share the index title or methodology link.")
+    measures = named or [slug for slug in ("txge35_extreme_heat_days",) if slug in catalogue]
     records = [(catalogue[slug], _METHODS[slug]) for slug in measures if slug in _METHODS]
     sections = dict.fromkeys(record.section for _, record in records)
     parts.extend(f"**{metric.label}**\n\nInput series are {record.inputs}. {record.calculation} "
@@ -131,8 +143,9 @@ def indicator_method(question: str, catalogue: dict[str, MetricEntry], *,
                  for metric, record in records)
     if sections:
         parts.append("District values use physical area overlap to average grid-cell results. Period means summarize "
-                     "annual values for each model. The ensemble mean weights the available models equally. "
-                     "These are spatial and model aggregation rules.")
+                     "annual values for each model. A published ensemble mean weights available models equally. "
+                     "When IRT calculates an ensemble median, each eligible model contributes one value. "
+                     "These are spatial and model aggregation rules for climate-model outputs.")
     citations = [f"{_GUIDE}, §§2 and 4" + (f" and {', '.join(sections)}." if sections else "."),
                  f"Climate projection source — {_NASA}."]
     if bundle_manifest and bundle_manifest.is_file():

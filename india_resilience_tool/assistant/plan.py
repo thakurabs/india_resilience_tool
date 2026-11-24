@@ -267,6 +267,9 @@ class ResolvedPlan:
     unsupported_category: Optional[str] = None
     unsupported_reason: Optional[str] = None
     daily_query: Optional[DailyQuery] = None
+    computed_statistic: Optional[str] = None
+    analysis_method: Optional[str] = None
+    analysis_source: Optional[str] = None
 
     def summary(self) -> dict[str, Any]:
         """Compact, JSON-safe view for the trace and the explanation prompt."""
@@ -282,6 +285,8 @@ class ResolvedPlan:
         }
         if self.daily_query is not None:
             fields["daily_query"] = asdict(self.daily_query)
+        if self.computed_statistic is not None:
+            fields["computed_statistic"] = self.computed_statistic
         if self.rank_filter:
             fields["rank_filter"] = {"metric": self.rank_filter.metric.slug,
                                      "comparator": self.rank_filter.comparator,

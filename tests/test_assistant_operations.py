@@ -55,7 +55,8 @@ def test_shortlist_stability_uses_period_levels_and_excludes_incomplete_places()
         period="2040-2041", limit=1, highest_first=True,
     )
     assert stability == {"models": 2, "units_comparable": 3, "units_ranked": 4, "variable_membership": 3,
-                         "shortlisted_comparable": 1, "shortlisted_in_every_model": 0}
+                         "shortlisted_comparable": 1, "shortlisted_in_every_model": 0,
+                         "selected_model_counts": {"A": 1}}
 
 
 def test_spatial_agreement_requires_common_complete_years_and_preserves_ties() -> None:

@@ -496,10 +496,12 @@ python -m tools.optimized.build_daily_climate --district Maharashtra:Nagpur --di
 python -m tools.optimized.build_daily_climate --district Maharashtra:Nagpur --district Maharashtra:Pune --district Odisha:Cuttack --imd-root "$irtPilotInputs/imd" --nex-root "$irtPilotInputs/r1i1p1f1" --nex-years 2015 2060 --scenario ssp245 --model ACCESS-CM2 --model MIROC6 --model MPI-ESM1-2-LR --output scratch/daily_climate_pilot/chg0969
 Test-Path scratch/daily_climate_pilot/chg0969/manifest.json
 $env:IRT_ASSISTANT_DAILY_DIR = (Resolve-Path scratch/daily_climate_pilot/chg0969).Path
-python -m india_resilience_tool.assistant.cli --json "What is the trend in Pune's observed monsoon rainfall from 1990 through 2010?"
+python -m india_resilience_tool.assistant.cli --json "What is the trend in Pune's modeled monsoon rainfall from 2015 through 2060 under SSP2-4.5?"
 ```
 
-The IMD input uses local yearwise `.grd` files read by `imdlib`. The NEX
+The legacy build can read local yearwise IMD `.grd` files with `imdlib` to
+reproduce earlier evaluation artifacts. Ask IRT uses only the model data.
+The NEX
 input uses `<root>/<scenario>/<variable>/<model>/<year>.nc`. Outputs record
 the boundary content hash, the source inventory with file sizes and
 modification times, and a manifest of the available variable, origin,
@@ -534,6 +536,26 @@ python -m tools.optimized.build_daily_climate --district Maharashtra:Nagpur --di
 Get-Item scratch/daily_climate_pilot/chg0986/manifest.json
 $env:IRT_ASSISTANT_DAILY_DIR = (Resolve-Path scratch/daily_climate_pilot/chg0986).Path
 python -m india_resilience_tool.assistant.cli --json "When is Nagpur likely to start seeing more than 30 days a year above 40 °C?"
+```
+
+#### Expand daily Tmax (CHG-0988)
+
+The preflight checks the boundary and inventories local daily NetCDF files.
+The build writes an isolated model-only pilot for the base districts. It
+retains other projected variables and records the Tmax source inventory
+and missing years by model and experiment. The district area-average
+Tmax is in °C. Analysis requires finite values covering at least 95% of the
+district area on each date of a complete annual window. No downloads.
+
+```powershell
+$irtPilotInputs = (Resolve-Path ../irt_data).Path
+Get-Item scratch/daily_climate_pilot/chg0986/manifest.json, "$irtPilotInputs/r1i1p1f1/historical/tasmax", "$irtPilotInputs/r1i1p1f1/ssp245/tasmax", "$irtPilotInputs/r1i1p1f1/ssp585/tasmax"
+$irtTmaxArgs = @("--district", "Maharashtra:Nagpur", "--district", "Maharashtra:Pune", "--district", "Odisha:Cuttack", "--nex-root", "$irtPilotInputs/r1i1p1f1", "--base-bundle", "scratch/daily_climate_pilot/chg0986", "--expand-tmax", "--output", "scratch/daily_climate_pilot/chg0988")
+python -m tools.optimized.build_daily_climate @irtTmaxArgs --dry-run
+python -m tools.optimized.build_daily_climate @irtTmaxArgs
+Get-Item scratch/daily_climate_pilot/chg0988/manifest.json
+$env:IRT_ASSISTANT_DAILY_DIR = (Resolve-Path scratch/daily_climate_pilot/chg0988).Path
+python -m india_resilience_tool.assistant.cli "When is Nagpur likely to start seeing more than 30 days a year above 40 °C?"
 ```
 
 | Script | Purpose | Run |

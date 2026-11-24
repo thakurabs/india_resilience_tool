@@ -11,7 +11,7 @@ import pandas as pd
 import pytest
 
 from india_resilience_tool.assistant.daily_climate import (
-    DailyRequestError, _describe_crossing, execute_daily_query, resolve_daily_query,
+    DailyQuery, DailyRequestError, _describe_crossing, _onset_context, execute_daily_query, resolve_daily_query,
 )
 from india_resilience_tool.assistant.data import Place
 from india_resilience_tool.compute.daily_climate import DailyCondition, annual_statistics, area_weighted_daily
@@ -73,9 +73,9 @@ def test_daily_request_retains_comparators_and_crossing_windows(daily_bundle: Da
     result = execute_daily_query(daily_bundle, product, place, query)
     assert query.daily_condition == DailyCondition(">", 40)
     assert query.crossing_condition == DailyCondition(">=", 30)
-    assert result.rows == [{"model": "A", "first year": None, "first 10-year crossing": None,
+    assert result.rows == [{"model": "A", "first year": None, "first qualifying 10-year window ends": None,
                             "onset evidence": "No crossing in complete windows"},
-                           {"model": "B", "first year": 2040, "first 10-year crossing": None,
+                           {"model": "B", "first year": 2040, "first qualifying 10-year window ends": None,
                             "onset evidence": "No complete window"}]
     assert len(result.facts["annual_rows"]) == 22 and result.coverage["series_years_complete"] == 21
 
@@ -93,6 +93,27 @@ def test_crossing_distinguishes_bracketed_onset_from_record_edge_or_gap() -> Non
     assert evidence == {"bracketed": "Bracketed by prior complete window",
                         "edge": "Already above in first complete window", "gap": "Data gap before first qualifying window"}
     assert "1 had a preceding complete window" in finding
+
+
+def test_onset_context_uses_complete_matched_models_for_scenario_summaries() -> None:
+    models = ["A", "B", "C"]
+    years = list(range(1951, 1961)) + list(range(2041, 2061))
+    first = pd.DataFrame([(model, year, count) for model, count in zip(models, [42, 52, 95])
+                          for year in years], columns=["model", "year", "value"])
+    second = first.assign(value=first.value + 10)
+    second.loc[(second.model == "C") & (second.year == 2041), "value"] = np.nan
+    primary = DailyProduct("projection", "models", "ssp245", "tasmax", "district", "primary.parquet",
+                           models, years, ["alpha|nagpur"], 2014)
+    secondary = DailyProduct("projection", "models", "ssp585", "tasmax", "district", "secondary.parquet",
+                             models, years, ["alpha|nagpur"], 2014)
+    query = DailyQuery("tasmax", "projection", "ssp245", 1951, 2060, (1,), "count", "crossing",
+                      DailyCondition(">", 40), DailyCondition(">", 30))
+    finding = _onset_context(first, query, primary, other_scenarios=[(secondary, second)])
+    assert "historical simulation window (1951–1960)" in finding
+    assert "median 52.0 days/year (model range 42.0–95.0, 3 of 3 models)" in finding
+    assert "SSP2-4.5, the projected count is median 47.0 days/year" in finding
+    assert "SSP5-8.5, the projected count is median 57.0 days/year" in finding
+    assert "use the same 2 models" in finding
 
 
 def test_a_missing_product_does_not_intercept_existing_routes(tmp_path: Path) -> None:

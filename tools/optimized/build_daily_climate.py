@@ -5,7 +5,9 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict, replace
+from io import BytesIO
 from pathlib import Path
 from shutil import copy2, rmtree
 from tempfile import TemporaryDirectory
@@ -13,6 +15,7 @@ from tempfile import TemporaryDirectory
 import geopandas as gpd
 import numpy as np
 import pandas as pd
+import pyarrow.parquet as pq
 import xarray as xr
 
 from india_resilience_tool.compute.daily_climate import area_weighted_daily
@@ -28,6 +31,7 @@ from paths import get_paths_config
 
 IMD_VARIABLES = {"pr": "rain", "tasmax": "tmax", "tasmin": "tmin"}
 NEX_SOURCE = "Local NEX-GDDP-CMIP6 r1i1p1f1 daily inputs"
+TMAX_SEGMENTS = {"historical": (1951, 2014), "ssp245": (2015, 2100), "ssp585": (2015, 2100)}
 
 
 def _select_districts(boundary: Path, labels: list[str]) -> gpd.GeoDataFrame:
@@ -112,8 +116,11 @@ def _product_files(args: argparse.Namespace) -> list[tuple[str, str, str, str | 
     return products
 
 
-def _nex_frame(path: Path, variable: str, model: str, year: int, reducer: _DistrictReducer) -> pd.DataFrame:
-    with xr.open_dataset(path) as source:
+def _nex_frame(path: Path, variable: str, model: str, year: int, reducer: _DistrictReducer, *,
+               buffered: bool = False) -> pd.DataFrame:
+    # Buffer one annual file to avoid repeated small disk reads when cutting
+    # several district windows from the same compressed NetCDF input.
+    with xr.open_dataset(BytesIO(path.read_bytes()) if buffered else path) as source:
         da = normalize_lat_lon(source)[variable]
         return reducer.reduce(da, model, year, variable)
 
@@ -124,6 +131,97 @@ def _imd_frame(root: Path, variable: str, year: int, reducer: _DistrictReducer) 
     name = IMD_VARIABLES[variable]
     da = normalize_lat_lon(imdlib.open_data(name, year, year, "yearwise", str(root)).get_xarray())[name]
     return reducer.reduce(da, "IMD", year, variable, observed=True)
+
+
+def _tmax_model_parts(job: tuple[gpd.GeoDataFrame, Path, str, dict[str, dict[int, Path]]]) -> str:
+    """Reduce one model and write separate historical and scenario partitions."""
+    districts, stage, model, sources = job
+    reducer = _DistrictReducer(districts)
+    for segment, files in sources.items():
+        if files:
+            rows = pd.concat([_nex_frame(path, "tasmax", model, year, reducer, buffered=True)
+                              for year, path in files.items()], ignore_index=True)
+            rows.sort_values(["unit_key", "year", "month", "day"]).to_parquet(
+                stage / f"{segment}-{model}.parquet", index=False, row_group_size=8192,
+            )
+    return model
+
+
+def _expand_tmax(args: argparse.Namespace) -> int:
+    """Publish all locally available daily Tmax models, with an explicit source inventory."""
+    base = DailyClimateReader(args.base_bundle)
+    boundary_hash = boundary_content_hash(args.boundary)
+    if base.metadata.get("boundary_sha256") != boundary_hash:
+        raise ValueError("The daily pilot boundary differs from the base bundle")
+    districts = _select_districts(args.boundary, args.district)
+    original = [p for p in base.products if p.source_kind == "projection" and p.variable == "tasmax"]
+    if not original or any(set(p.unit_keys) != set(districts.unit_key) for p in original):
+        raise ValueError("Use the same districts as the base Tmax product")
+    available = {}
+    for segment, (first, last) in TMAX_SEGMENTS.items():
+        root = args.nex_root / segment / "tasmax"
+        available[segment] = {folder.name: files for folder in sorted(root.glob("*")) if folder.is_dir()
+                              and (files := {year: path for year in range(first, last + 1)
+                                             if (path := folder / f"{year}.nc").is_file()})}
+        print(f"{segment}: {len(available[segment])} models, "
+              f"{sum(map(len, available[segment].values()))} daily files.", flush=True)
+    models = sorted(set().union(*(set(group) for group in available.values())))
+    if not available["historical"] or not (available["ssp245"] or available["ssp585"]):
+        raise ValueError("Expansion needs historical and future daily Tmax inputs")
+    inputs = {model: {segment: group.get(model, {}) for segment, group in available.items()} for model in models}
+    inventory = {}
+    for model, segments in inputs.items():
+        inventory[model] = {}
+        for segment, files in segments.items():
+            first, last = TMAX_SEGMENTS[segment]
+            inventory[model][segment] = {
+                "missing_years": sorted(set(range(first, last + 1)) - set(files)),
+                "files": [{"year": year, "path": str(path), "size": (stat := path.stat()).st_size,
+                           "mtime_ns": stat.st_mtime_ns} for year, path in files.items()],
+            }
+    if args.dry_run:
+        incomplete = sum(bool(item["missing_years"]) for segments in inventory.values() for item in segments.values())
+        print(f"{incomplete} of {len(models) * len(TMAX_SEGMENTS)} model/segment combinations have missing years.")
+        return 0
+    retained = [p for p in base.products if p.source_kind == "projection" and p.variable != "tasmax"]
+    output = args.output
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=output.parent) as temp:
+        stage = Path(temp)
+        with ProcessPoolExecutor(max_workers=args.workers) as pool:
+            for model in pool.map(_tmax_model_parts, ((districts, stage, model, inputs[model]) for model in models)):
+                print(f"Reduced daily Tmax for {model}.", flush=True)
+        products = list(retained)
+        output.mkdir(exist_ok=False)
+        try:
+            for entry in retained:
+                copy2(base.root / entry.path, output / entry.path)
+            for scenario in ("ssp245", "ssp585"):
+                if not available[scenario]:
+                    continue
+                # Use the union so historical-only and future-only models retain their available years.
+                roster = sorted(set(available["historical"]) | set(available[scenario]))
+                years = sorted({year for model in roster for segment in ("historical", scenario)
+                                for year in inputs[model][segment]})
+                name = f"projection-{scenario}-tasmax.parquet"
+                parts = [stage / f"{segment}-{model}.parquet" for model in roster
+                         for segment in ("historical", scenario) if inputs[model][segment]]
+                with pq.ParquetWriter(output / name, pq.read_schema(parts[0])) as writer:
+                    for part in parts:
+                        writer.write_table(pq.read_table(part), row_group_size=8192)
+                products.append(DailyProduct("projection", NEX_SOURCE, scenario, "tasmax", "district",
+                                             name, roster, years, sorted(districts.unit_key), 2014))
+            manifest = {"schema_version": 1, "boundary_sha256": boundary_hash,
+                        "base_manifest_sha256": hashlib.sha256((base.root / "manifest.json").read_bytes()).hexdigest(),
+                        "products": list(map(asdict, products)), "tasmax_source_inventory": inventory}
+            temporary_manifest = output / "manifest.tmp"
+            temporary_manifest.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+            temporary_manifest.replace(output / "manifest.json")
+        except Exception:
+            rmtree(output)
+            raise
+    print(f"Published model-only daily pilot to {output}", flush=True)
+    return 0
 
 
 def _extend_tasmax_history(args: argparse.Namespace) -> int:
@@ -206,10 +304,21 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--scenario", default="ssp245", choices=("ssp245", "ssp585"))
     parser.add_argument("--base-bundle", type=Path, help="Existing pilot to retain while backfilling Tmax.")
     parser.add_argument("--history-start", type=int, help="First historical year for the bounded Tmax backfill.")
+    parser.add_argument("--expand-tmax", action="store_true", help="Publish a model-only Tmax pilot with every available model.")
+    parser.add_argument("--workers", type=int, default=4, help="Concurrent models for the Tmax expansion.")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
     if args.output.exists():
         parser.error("Choose a new output directory")
+    if args.expand_tmax:
+        if (args.base_bundle is None or args.nex_root is None or args.imd_root or args.nex_years
+                or args.model or args.history_start or not 1 <= args.workers <= 12):
+            parser.error("Tmax expansion needs --base-bundle, --nex-root and 1–12 workers. "
+                         "Model and year coverage are discovered from the local source files.")
+        try:
+            return _expand_tmax(args)
+        except (ValueError, OSError) as exc:
+            parser.error(str(exc))
     if args.base_bundle is not None or args.history_start is not None:
         if (args.base_bundle is None or args.history_start is None or args.nex_root is None or args.imd_root
                 or args.nex_years or args.model):

@@ -25,7 +25,8 @@ def _format_table(table: dict) -> str:
     widths = [max(len(c), *(len(r[i]) for r in rows)) for i, c in enumerate(columns)]
     line = "  ".join(c.ljust(w) for c, w in zip(columns, widths))
     body = ["  ".join(v.ljust(w) for v, w in zip(r, widths)) for r in rows]
-    return "\n".join([table["title"], line, "-" * len(line), *body])
+    headings = [table["title"], *([table["source"]] if table.get("source") else [])]
+    return "\n".join([*headings, line, "-" * len(line), *body])
 
 
 def render(answer: Answer, show_trace: bool = False) -> str:

@@ -23,7 +23,7 @@ import math
 import operator
 import re
 from dataclasses import dataclass, field
-from typing import Any, Optional
+from typing import Any, NamedTuple, Optional
 
 import numpy as np
 import pandas as pd
@@ -34,6 +34,24 @@ DISPLAY_DECIMALS = 1
 ROLLING_YEARS = 10
 HISTORICAL_LAST_YEAR = 2014
 MIN_MODELS = 5
+
+
+class ModelSpread(NamedTuple):
+    """Median, extremes and contributing count for one value per model."""
+
+    median: float
+    low: float
+    high: float
+    count: int
+
+
+def model_spread(values: pd.Series) -> ModelSpread | None:
+    """Summarize finite model values with equal representation per model."""
+    numeric = pd.to_numeric(values, errors="coerce").to_numpy(dtype=float, na_value=np.nan)
+    valid = numeric[np.isfinite(numeric)]
+    if not len(valid):
+        return None
+    return ModelSpread(float(np.median(valid)), float(valid.min()), float(valid.max()), len(valid))
 
 # One representative indicator per physical concern, in a stable order.
 _PROFILE_HIGHLIGHT_GROUPS = (
@@ -681,12 +699,25 @@ def shortlist_stability(
     limit: int, highest_first: bool,
 ) -> dict[str, Any]:
     """Compare model-by-model membership at the primary indicator's period-level cutoff."""
+    common = shortlist_model_levels(annual, candidates=candidates, level=level, scenario=scenario, period=period).dropna()
+    return model_cutoff_membership(common, selected=selected, candidates=len(candidates), limit=limit,
+                                   highest_first=highest_first)
+
+
+def shortlist_model_levels(annual: pd.DataFrame, *, candidates: pd.Index, level: str,
+                           scenario: str, period: str) -> pd.DataFrame:
+    """Return period means for each district or block and model with a complete window."""
     key = f"{level}_key"
-    means = _complete_model_means(annual[annual[key].isin(candidates)], key, scenario, period).unstack("model")
-    common = means.dropna()
+    means = _complete_model_means(annual[annual[key].isin(candidates)], key, scenario, period)
+    return means.unstack("model")
+
+
+def model_cutoff_membership(common: pd.DataFrame, *, selected: list[str], candidates: int,
+                            limit: int, highest_first: bool) -> dict[str, Any]:
+    """Count model-level shortlist appearances on the comparable candidate set."""
     models = len(common.columns)
     compared = len(common)
-    result = {"models": models, "units_comparable": compared, "units_ranked": len(candidates)}
+    result = {"models": models, "units_comparable": compared, "units_ranked": candidates}
     if models < 2 or compared <= limit:
         return result
     included = common.round(DISPLAY_DECIMALS).rank(axis=0, method="min", ascending=not highest_first).le(limit)
@@ -695,6 +726,7 @@ def shortlist_stability(
     return {
         **result, "variable_membership": int((counts.gt(0) & counts.lt(models)).sum()),
         "shortlisted_comparable": len(on_list), "shortlisted_in_every_model": int(on_list.eq(models).sum()),
+        "selected_model_counts": {str(key): int(count) for key, count in on_list.items()},
     }
 
 
@@ -706,6 +738,14 @@ def paired_model_changes(
     baseline = _complete_model_means(data, "district_key", "historical", baseline_period)
     future = _complete_model_means(data, "district_key", scenario, period)
     return (future - baseline).dropna().unstack("model")
+
+
+def paired_place_levels(annual: pd.DataFrame, *, places: list[Place], scenario: str, period: str) -> pd.DataFrame:
+    """Return one complete period average per place on the same climate models."""
+    keys = [place.key for place in places]
+    subset = annual.loc[annual["district_key"].isin(keys) & annual["model"].notna()]
+    levels = _complete_model_means(subset, "district_key", scenario, period).unstack("model")
+    return levels.reindex(keys).dropna(axis=1)
 
 
 def _adverse_model_shortlists(changes: pd.DataFrame, limit: int, higher_is_worse: bool) -> pd.DataFrame:

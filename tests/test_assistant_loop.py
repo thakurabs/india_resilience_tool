@@ -940,6 +940,25 @@ def test_wbgt_method_explains_inputs_weights_and_release(two_metric_bundle: Path
     assert any("carbonplan-shade-gridfirst-qdm-v1" in note for note in answer.notes)
 
 
+def test_methodology_uses_the_previous_result_and_distinguishes_an_external_score(bundle: Path) -> None:
+    model = ScriptedModel([])
+    assistant = Assistant(model, bundle, slugs=(SLUG,))
+    ranked = assistant.ask("Which two districts in Alpha have the highest heat risk?")
+    method = assistant.ask("How was that result calculated?", previous=ranked.plan)
+    assert "median of complete per-model period averages" in method.text
+    assert "Future climate-model projections" in ranked.table["source"]
+    assert any(ranked.table["source"] in note for note in method.notes)
+    external = assistant.ask("How is the CEEW heat-risk index built?")
+    assert "share the exact index title" in external.text
+    assert "Tmax ≥35°C" not in external.text and not model.calls
+
+
+def test_model_written_observational_claims_do_not_pass_the_explanation_check() -> None:
+    assert Assistant._wording_problems("Nagpur recorded 90 days above the threshold.")
+    assert Assistant._wording_problems("The trend was observed in Nagpur.")
+    assert not Assistant._wording_problems("Nagpur is projected to see 90 days above the threshold.")
+
+
 def test_ambiguous_or_several_named_places_are_not_reduced_to_one(bundle: Path) -> None:
     ambiguous = Assistant(ScriptedModel([dict(R10_RAW)]), bundle, slugs=(SLUG,)).ask("What should Akola do about heat?")
     assert ambiguous.table is None
@@ -1187,6 +1206,25 @@ def test_decision_shortlist_uses_the_purpose_and_requested_climate(
     assert "2 of 2 published districts" in answer.text and not model.calls
 
 
+def test_provisional_shortlist_ranks_complete_model_medians_and_shows_spread(bundle: Path) -> None:
+    path = bundle / "metrics" / SLUG / "yearly_models/admin/district/state=Alpha.parquet"
+    frame = pd.read_parquet(path)
+    frame["value"] = frame.district_key.map({"alpha|nagpur": 120.0, "alpha|wardha": 80.0, "alpha|akola": 90.0})
+    frame.loc[frame.district_key.eq("alpha|nagpur") & frame.model.eq("M1"), "value"] = 0.0
+    frame.to_parquet(path)
+    assistant = Assistant(ScriptedModel([]), bundle, slugs=(SLUG,))
+    question = "Which two districts in Alpha have the highest heat risk?"
+    answer = assistant.ask(question)
+    assert answer.plan.computed_statistic == "median" and answer.coverage["models_in_rank"] == 5
+    assert [row["district"] for row in answer.table["rows"]] == ["Nagpur", "Akola"]
+    first = answer.table["rows"][0]
+    assert (first["value"], first["Model minimum"], first["Model maximum"]) == (120.0, 0.0, 120.0)
+    assert first["Models selecting this place"] == 4
+    explicit_mean = assistant.ask(question + " Use ensemble mean.")
+    assert explicit_mean.table["rows"][0]["district"] == "Akola"
+    assert explicit_mean.plan.computed_statistic == "mean"
+
+
 def test_provisional_shortlist_retains_scope_through_data_centre_refinement(shortlist_bundle: Path) -> None:
     model = ScriptedModel([])
     assistant = Assistant(model, shortlist_bundle, slugs=(SLUG,))
@@ -1285,11 +1323,33 @@ def test_heat_risk_comparison_uses_the_named_planning_purpose(two_metric_bundle:
 
 
 def test_broad_heat_comparison_uses_paired_indicators(shortlist_bundle: Path) -> None:
+    for slug in (SLUG, NIGHTS):
+        path = shortlist_bundle / "metrics" / slug / "yearly_models/admin/district/state=Alpha.parquet"
+        frame = pd.read_parquet(path)
+        frame.loc[frame.district_key.eq("alpha|wardha"), "value"] += 10
+        frame.to_parquet(path)
     assistant = Assistant(ScriptedModel([]), shortlist_bundle, slugs=(SLUG, NIGHTS))
     answer = assistant.ask("Why does Nagpur have a higher heat risk than Wardha?")
     assert answer.kind == "analysis" and answer.coverage["indicators_compared"] == 2
     assert all(row["higher value"] == "Wardha, Alpha" for row in answer.table["rows"])
     assert "requires" not in answer.table["title"] and "mortality records" in answer.text
+
+
+def test_broad_comparison_uses_model_pairs_and_reports_disagreement(shortlist_bundle: Path) -> None:
+    path = shortlist_bundle / "metrics" / SLUG / "yearly_models/admin/district/state=Alpha.parquet"
+    frame = pd.read_parquet(path)
+    for key, values in {"alpha|nagpur": (10, 40, 50, 100, 100),
+                        "alpha|wardha": (20, 35, 80, 90, float("nan"))}.items():
+        mask = frame.district_key.eq(key)
+        frame.loc[mask, "value"] = frame.loc[mask, "model"].map(dict(zip(("M1", "M2", "M3", "M4", "M5"), values)))
+    frame.to_parquet(path)
+    assistant = Assistant(ScriptedModel([]), shortlist_bundle, slugs=(SLUG, NIGHTS))
+    answer = assistant.ask("Why does Nagpur have a higher heat risk than Wardha?")
+    assert "models disagree" in answer.text
+    row = answer.table["rows"][0]
+    assert row["matched models"] == 4 and row["median paired difference"] == -2.5
+    assert row["model difference range"] == "-30.0 to 10.0"
+    assert row["models higher in first district"] == row["models higher in second district"] == 2
 
 
 def test_live_r04_reply_naming_outdoor_work_selects_outdoor_wbgt(two_metric_bundle: Path) -> None:
@@ -1483,21 +1543,25 @@ def test_daily_rainfall_variability_is_available_through_ask_irt(bundle: Path, m
     root.mkdir()
     dates = pd.date_range("1990-01-01", "1998-12-31")
     dates = dates[dates.year != 1994]
-    path = root / "observed-imd-pr.parquet"
-    rows = [("alpha|nagpur", "Alpha", "Nagpur", "", "IMD", "gregorian", date.year, date.month, date.day,
+    path = root / "projection-ssp245-pr.parquet"
+    rows = [("alpha|nagpur", "Alpha", "Nagpur", "", "CMIP6", "gregorian", date.year, date.month, date.day,
              float(date.year % 7), 1.0) for date in dates]
     pd.DataFrame(rows, columns=DAILY_COLUMNS).to_parquet(path, index=False)
-    product = DailyProduct("observed", "Test gridded observations", None, "pr", "district", path.name, ["IMD"],
-                           sorted(set(dates.year.tolist())), ["alpha|nagpur"])
+    product = DailyProduct("projection", "Test climate model", "ssp245", "pr", "district", path.name, ["CMIP6"],
+                           [*sorted(set(dates.year.tolist())), 2015], ["alpha|nagpur"], 2014)
     (root / "manifest.json").write_text(json.dumps({"schema_version": 1, "products": [asdict(product)]}))
     model = ScriptedModel([])
     assistant = Assistant(model, bundle, slugs=(SLUG,))
-    question = "Compare observed rainfall variability in Nagpur from 1990–1993 and 1995–1998."
+    question = "Compare simulated rainfall variability in Nagpur from 1990–1993 and 1995–1998."
     answer = assistant.ask(question)
     assert answer.kind == "analysis" and "standard deviation" in answer.text
+    assert "historical model simulations" in answer.text and "historical model simulations" in answer.chart["title"]
+    assert answer.table["source"] == answer.chart["source"] == "historical model simulations"
     assert answer.table["rows"][0]["earlier years"] == answer.table["rows"][0]["later years"] == 4
     assert [r["value"] for r in answer.chart["rows"] if r["year"] == 1994] == [None]
     assert answer.coverage["series_years_complete"] == 8 and not model.calls
+    observed = assistant.ask(question.replace("simulated", "observed"))
+    assert observed.kind == "unsupported" and observed.table is None and "observed climate record" in observed.text
     app = _streamlit_assistant(monkeypatch, assistant)
     app.chat_input(key="irt_assistant_input").set_value(question).run()
     assert not app.exception and len(app.dataframe) == 1

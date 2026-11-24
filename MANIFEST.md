@@ -650,6 +650,15 @@ aggregation live in `compute/daily_climate.py`. Build an isolated pilot with
 result via `IRT_ASSISTANT_DAILY_DIR`.
 CHG-0986 adds an optional historical Tmax extension for the same districts
 and models and records the experiment boundary in the inventory.
+CHG-0988 builds a new model-only pilot from the local Tmax inventory and
+records coverage by model, experiment and year. Daily threshold answers
+report historical simulation evidence and scenario-specific medians and
+ranges from complete model windows. The runtime redirects explicit
+observational requests to the missing source requirement.
+CHG-0989 uses a common model cohort for median decision shortlists and labels
+published-statistic fallbacks. CHG-0990 pairs district differences by model and
+reports direction agreement. CHG-0991 carries model experiment provenance into
+tables and charts and retains the executed method for conversational follow-ups.
 
 ### `india_resilience_tool/compute/`
 

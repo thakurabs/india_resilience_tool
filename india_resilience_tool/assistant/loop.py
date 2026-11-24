@@ -40,7 +40,9 @@ from india_resilience_tool.assistant.catalogue import (DAYTIME_HEAT_SCREEN, DEFA
 from india_resilience_tool.assistant.checks import analysis_claim_errors, unsupported_claims
 from india_resilience_tool.assistant.context import MODEL, USER, fresh_question, places_named_in
 from india_resilience_tool.assistant.data import BundleReader
-from india_resilience_tool.assistant.daily_climate import DailyRequestError, execute_daily_query, resolve_daily_query
+from india_resilience_tool.assistant.daily_climate import (
+    DailyRequestError, execute_daily_query, observed_climate_request, resolve_daily_query,
+)
 from india_resilience_tool.assistant.llm import ChatModel, ModelError, parse_json
 from india_resilience_tool.assistant.plan import (HISTORICAL_OPERATIONS, OUTDOOR_WORK_METRIC, OUTDOOR_WORK_RE,
                                                   PLAN_SCHEMA, PROPOSED_DROUGHT_MINIMUM, PROPOSED_HEAT_MINIMUM,
@@ -239,8 +241,8 @@ class Assistant:
             f"DEFAULTS (leave the field null to use them): scenario {DEFAULTS['scenario']}, period {DEFAULTS['period']}, statistic {DEFAULTS['statistic']}.",
             "Mid-century = 2040-2060; near term = 2020-2040; late century = 2060-2080. High emissions = ssp585.",
             "Leave scenario, period and statistic null unless the user states them; code fills the defaults.",
-            f"Scenario 'historical' with period {DEFAULTS['baseline_period']} is a model reference period (model runs for "
-            f"past years). It is not today's climate and not observations. Use it only when the user asks for the "
+            f"Scenario 'historical' with period {DEFAULTS['baseline_period']} is a climate-model simulation for "
+            f"past years. It is not today's climate and not observations. Use it only when the user asks for the "
             f"reference or baseline period, with {' or '.join(HISTORICAL_OPERATIONS)}.",
             "",
             "RULES:", *rule_lines, "",
@@ -263,6 +265,8 @@ class Assistant:
         "appear in the result; do not calculate new numbers, percentages or averages. Do not give causes or advice. "
         "If the result notes a premise problem, missing data or ties, say so plainly. Keep it under 150 words. "
         "Name scenarios exactly as given in scenario_label (for example SSP2-4.5). "
+        "Describe historical results as model simulations and future results as model projections. "
+        "Never present a calculated result as a measurement, an observed record, or an event that happened. "
         "Use plain words, never data field names such as first_single_year. For metrics measured in %, "
         "describe changes as percentage points. Keep threshold signs as in the metric name (>= stays 'at or above'). "
         "Never use the word 'risk': the values measure a heat hazard, not risk. Never tell the user their premise "
@@ -452,9 +456,13 @@ class Assistant:
     def _compare_heat_evidence(self, plan: ResolvedPlan) -> ops.OperationResult:
         places = plan.places
         selection = (plan.scenario, plan.period, plan.statistic)
-        columns = ["indicator", "units", *(place.label for place in places), "higher value"]
+        columns = ["indicator", "units", *(place.label for place in places), "higher value",
+                   "median paired difference", "model difference range", "matched models",
+                   "models higher in first district", "models higher in second district", "models tied"]
         rows = []
-        observed_directions = set()
+        directions_by_indicator = set()
+        disagreement = []
+        models_compared = 0
         for metric in (plan.metric, *plan.evidence_metrics):
             column = metric.column(*selection)
             values = []
@@ -466,24 +474,63 @@ class Assistant:
                     values.append(round(float(value), ops.DISPLAY_DECIMALS) if np.isfinite(value) else None)
                 else:
                     values.append(None)
+            levels = pd.DataFrame()
+            if metric.has_yearly_models:
+                try:
+                    annual = pd.concat([
+                        self.reader.model_windows(metric.slug, state=state, scenario=plan.scenario, period=plan.period)
+                        for state in dict.fromkeys(place.state for place in places)
+                    ], ignore_index=True)
+                    levels = ops.paired_place_levels(annual, places=places, scenario=plan.scenario, period=plan.period)
+                except (KeyError, ValueError, OSError):
+                    pass
             higher = None
+            detail = [None] * 6
+            if len(levels.columns) >= 2:
+                values = levels.median(axis=1).round(ops.DISPLAY_DECIMALS).tolist()
+                differences = levels.iloc[0] - levels.iloc[1]
+                spread = ops.model_spread(differences)
+                positive = int(differences.round(ops.DISPLAY_DECIMALS).gt(0).sum())
+                negative = int(differences.round(ops.DISPLAY_DECIMALS).lt(0).sum())
+                detail = [round(spread.median, ops.DISPLAY_DECIMALS),
+                          f"{spread.low:.1f} to {spread.high:.1f}", spread.count,
+                          positive, negative, spread.count - positive - negative]
+                models_compared += 1
+                if positive and negative:
+                    disagreement.append(metric.label)
             if all(value is not None for value in values):
                 higher = "Tie at displayed precision" if values[0] == values[1] else places[int(values[1] > values[0])].label
-                observed_directions.add(higher)
+                directions_by_indicator.add(higher)
             units = "nights/year" if metric.slug == "tasmin_tropical_nights_gt25" else self._shortlist_units(metric)
-            rows.append(dict(zip(columns, (metric.label, units, *values, higher))))
+            rows.append(dict(zip(columns, (metric.label, units, *values, higher, *detail))))
         paired = sum(row["higher value"] is not None for row in rows)
         if paired:
-            leader = next(iter(observed_directions))
-            directions = ("The lead or tie varies by indicator." if len(observed_directions) > 1 else
+            leader = next(iter(directions_by_indicator))
+            directions = ("The higher district summary varies by indicator." if len(directions_by_indicator) > 1 else
                           f"{leader} on the available comparisons." if leader.startswith("Tie") else
-                          f"{leader} has the higher value on every available comparison.")
+                          f"{leader} has the higher displayed district summary for each indicator.")
             finding = f"{paired} of {len(rows)} heat indicators have values for both districts. {directions}"
         else:
             finding = "No heat indicator had published values for both districts under the requested selection."
-        return ops.OperationResult("compare_places", "Heat indicators by district", columns, rows,
-                                   "Same scenario, period and ensemble statistic for each measure. Blank values are missing.",
-                                   coverage={"indicators_compared": paired, "indicators_requested": len(rows)},
+        if disagreement:
+            finding += f" The models disagree about which district is higher for {', '.join(disagreement)}."
+        if models_compared:
+            highest = next(row for row in rows if row["matched models"] is not None)
+            first, second = places
+            finding += (f" For {highest['indicator']}, the median paired difference "
+                        f"({first.district} minus {second.district}) is {highest['median paired difference']:+g} "
+                        f"{highest['units']} across {highest['matched models']} models "
+                        f"(range {highest['model difference range']}).")
+        else:
+            columns = columns[:-6]
+            rows = [{column: row[column] for column in columns} for row in rows]
+        return ops.OperationResult("compare_places", "Modeled heat indicators by district", columns, rows,
+                                   f"Same model experiment and period for each district. Paired summaries subtract "
+                                   f"{places[1].district} from {places[0].district} within each model. District values "
+                                   f"are matched-model medians where coverage permits and published ensemble "
+                                   f"{plan.statistic} values otherwise. Blank model fields have insufficient coverage.",
+                                   coverage={"indicators_compared": paired, "indicators_requested": len(rows),
+                                             "indicators_with_paired_models": models_compared},
                                    facts={"key_finding": finding})
 
     def _execute_shortlist(self, plan: ResolvedPlan) -> ops.OperationResult:
@@ -514,28 +561,72 @@ class Assistant:
 
         units = self._shortlist_units(metric)
         scope = f"{level}s in {state or 'India'}"
-        result = ops.rank(frame, column, limit=plan.limit, higher_is_worse=purpose.highest_first, label=metric.label,
+        panel = pd.DataFrame()
+        if metric.has_yearly_models:
+            try:
+                annual = self.reader.model_windows(metric.slug, state=state, scenario=plan.scenario,
+                                                   period=plan.period, level=level)
+                panel = ops.shortlist_model_levels(annual, candidates=pd.Index(frame[key]), level=level,
+                                                   scenario=plan.scenario, period=plan.period)
+            except (KeyError, ValueError, OSError):
+                pass
+        statistic_origin = plan.origins.get("statistic")
+        explicitly_mean = (plan.statistic == "mean" and statistic_origin is not None
+                           and statistic_origin.origin == USER)
+        published = frame.loc[np.isfinite(pd.to_numeric(frame[column], errors="coerce")), key]
+        rank_panel = panel.reindex(published).dropna(axis=1)
+        use_model_median = not explicitly_mean and len(rank_panel.columns) >= 2 and len(rank_panel) > 0
+        rank_column = column
+        published_statistic = plan.statistic
+        if use_model_median:
+            rank_column = "_model_median"
+            frame[rank_column] = frame[key].map(rank_panel.median(axis=1))
+            for field, values in (("_model_low", rank_panel.min(axis=1)), ("_model_high", rank_panel.max(axis=1))):
+                frame[field] = frame[key].map(values.round(ops.DISPLAY_DECIMALS))
+            details.update({"_model_low": "Model minimum", "_model_high": "Model maximum"})
+        elif not explicitly_mean and plan.statistic != "median":
+            median_column = metric.column(plan.scenario, plan.period, "median")
+            if median_column in frame and np.isfinite(pd.to_numeric(
+                frame.loc[frame[key].isin(published), median_column], errors="coerce",
+            )).all():
+                rank_column, published_statistic = median_column, "median"
+        result = ops.rank(frame, rank_column, limit=plan.limit, higher_is_worse=purpose.highest_first, label=metric.label,
                           units=units, scope_label=scope, details=details, level=level, include_keys=True)
         result.title += f" ({units})"
-        result.method += " Supporting columns use the same climate selection and do not affect rank."
+        if use_model_median:
+            result.title += " · Median across models"
+            result.coverage["models_in_rank"] = len(rank_panel.columns)
+            result.method = ("Ranks the median of complete per-model period averages on common model coverage. "
+                             f"Ties are equal at {ops.DISPLAY_DECIMALS} decimal place.")
+            result.notes.append(f"Median and range use the same {len(rank_panel.columns)} models in every ranked place.")
+        else:
+            result.notes.append(f"Ranking uses the published ensemble {published_statistic}. "
+                                "The ranking table does not have a model range.")
+        plan.computed_statistic = "median" if use_model_median else published_statistic
+        result.facts["ranking_statistic"] = ("median across models" if use_model_median
+                                             else f"published ensemble {published_statistic}")
+        result.method += " Supporting indicators use the same scenario and period and do not affect rank."
         result.notes.append("Source: IRT optimized climate-model bundle, using published polygon-aggregated values.")
         if purpose.supporting and len(details) < len(purpose.supporting):
             result.notes.append("Some supporting indicators were unavailable for this selection.")
         if any(row[heading] is None for row in result.rows for heading in details.values()):
             result.notes.append("Blank supporting values are missing. They do not affect eligibility.")
         if result.coverage["units_with_values"] > plan.limit and metric.has_yearly_models:
-            candidates = pd.Index(frame.loc[np.isfinite(pd.to_numeric(frame[column], errors="coerce")), key])
-            try:
-                annual = self.reader.model_windows(metric.slug, state=state, scenario=plan.scenario, period=plan.period,
-                                                   level=level)
-                result.coverage["shortlist_stability"] = ops.shortlist_stability(
-                    annual, candidates=candidates, selected=result.facts["selected_keys"], level=level,
-                    scenario=plan.scenario, period=plan.period, limit=plan.limit, highest_first=purpose.highest_first,
-                )
+            candidates = frame.loc[np.isfinite(pd.to_numeric(frame[rank_column], errors="coerce")), key]
+            common = rank_panel if use_model_median else panel.loc[panel.index.isin(candidates)].dropna()
+            stability = ops.model_cutoff_membership(
+                common, selected=result.facts["selected_keys"], candidates=len(candidates),
+                limit=plan.limit, highest_first=purpose.highest_first,
+            )
+            result.coverage["shortlist_stability"] = stability
+            if stability.get("variable_membership"):
+                name = "Models selecting this place"
+                result.columns.append(name)
+                for row, unit in zip(result.rows, result.facts["selected_keys"]):
+                    row[name] = stability["selected_model_counts"].get(unit)
+            if "variable_membership" in stability:
                 result.notes.append("The cutoff check ranks period-average levels within each model on common "
                                     "coverage. Model counts describe this ensemble.")
-            except (KeyError, ValueError, OSError):
-                result.notes.append("The model-by-model cutoff check is unavailable for this selection.")
         return result
 
     @staticmethod
@@ -552,9 +643,11 @@ class Assistant:
                     if plan.scenario == DEFAULTS["baseline_scenario"] else plan.period)
         return f"ensemble {plan.statistic}"
 
-    def _selection_note(self, plan: ResolvedPlan) -> str:
+    def _selection_note(self, plan: ResolvedPlan, *, include_statistic: bool = True) -> str:
         """Each selection with its origin (R2-P01)."""
         names = ("scenario", "statistic") if plan.operation == "threshold_crossing" else ("scenario", "period", "statistic")
+        if not include_statistic:
+            names = tuple(name for name in names if name != "statistic")
         parts = [f"{self._selection_value(plan, n)} — {plan.origins[n].describe()}" for n in names if n in plan.origins]
         return "Selection: " + "; ".join(parts) + "."
 
@@ -567,7 +660,9 @@ class Assistant:
         if plan.operation == "profile":
             notes.append("This prototype covers heat indicators only; other hazards are not included.")
         if plan.origins:
-            notes.append(self._selection_note(plan))
+            notes.append(self._selection_note(plan, include_statistic="models_in_rank" not in cov
+                                              and not cov.get("indicators_with_paired_models")
+                                              and plan.computed_statistic in (None, plan.statistic)))
         if plan.interpretation:
             interp = next(i for i in INTERPRETATIONS if i.id == plan.interpretation)
             notes.append(f"Your question was read as '{interp.id.replace('_', ' ')}' using {plan.metric.label}; "
@@ -789,7 +884,11 @@ class Assistant:
                  "find when a heat threshold is reached, or check whether climate models agree for one district.")
         return Answer("unsupported", text, plan=plan, trace=trace, seconds=time.perf_counter() - started)
 
-    def _source_answer(self, question: str, started: float) -> Optional[Answer]:
+    def _source_answer(self, question: str, started: float, previous: Optional[ResolvedPlan] = None) -> Optional[Answer]:
+        if previous and previous.analysis_method and evidence.is_result_method_followup(question):
+            notes = [f"Data: {previous.analysis_source}."] if previous.analysis_source else []
+            return Answer("analysis", previous.analysis_method, notes=notes, seconds=time.perf_counter() - started,
+                          trace=[{"step": "reviewed_sources", "topic": "previous_result_method", "seconds": 0.0}])
         entries = {**self.catalogue, **{entry.slug: entry for entry in self.brief_metrics.values() if entry}}
         method = None
         if evidence.is_method_question(question):
@@ -857,6 +956,12 @@ class Assistant:
         if unsupported_claims(text):
             problems.append("Do not describe the values as risk or vulnerability: the data measures a heat hazard. "
                             "Name the metric instead, and do not confirm or deny any claim about risk.")
+        if re.search(r"\b(?:was|were|have been|has been)\s+(?:observed|measured|recorded)\b|"
+                     r"\b(?:recorded|observed|measured)\s+(?:\d[\d.,]*|temperature|rainfall|heat|weather|conditions|"
+                     r"data|records?|days?|nights?)\b|\b(?:observations?|station records?) (?:show|report|indicate)\b",
+                     text, re.I):
+            problems.append("Refer to historical model simulations or future projections. The computed values "
+                            "come from climate models and must not be described as observations.")
         return problems
 
     @staticmethod
@@ -916,6 +1021,22 @@ class Assistant:
             text = self._code_summary(result)
         return text, bad, problems
 
+    @staticmethod
+    def _modeled_source(plan: ResolvedPlan) -> str:
+        """Label the climate experiment represented by the calculated values."""
+        if plan.scenario == "historical":
+            if plan.compare_scenario and plan.compare_scenario != "historical":
+                return ("Historical climate-model simulations and future climate-model projections under "
+                        f"{SCENARIO_LABELS.get(plan.compare_scenario, plan.compare_scenario)}")
+            return "Historical climate-model simulations"
+        projection = f"future climate-model projections under {SCENARIO_LABELS.get(plan.scenario, plan.scenario)}"
+        if (plan.compare_scenario == "historical" or plan.operation in
+                {"profile", "district_brief", "model_agreement", "spatial_agreement", "threshold_crossing"}):
+            return f"Historical climate-model simulations and {projection}"
+        if plan.compare_scenario and plan.compare_scenario != plan.scenario:
+            projection += f" and {SCENARIO_LABELS.get(plan.compare_scenario, plan.compare_scenario)}"
+        return projection[0].upper() + projection[1:]
+
     def _audit(self, answer: Answer) -> Answer:
         """Last check over every public field (R2-P03): no risk or vulnerability claims survive."""
         removed = [n for n in answer.notes if unsupported_claims(n)]
@@ -927,6 +1048,13 @@ class Assistant:
                 "The written answer did not pass the checks; see the table below.")
         if removed or claims:
             answer.trace.append({"step": "audit", "removed_notes": removed, "text_claims": claims, "seconds": 0.0})
+        if answer.kind == "analysis" and answer.plan and answer.table:
+            plan = answer.plan
+            source = plan.analysis_source or self._modeled_source(plan)
+            plan.analysis_source = source
+            answer.table["source"] = source
+            if not plan.daily_query:
+                answer.notes.append(f"Climate data: {source}.")
         return answer
 
     @staticmethod
@@ -1075,11 +1203,15 @@ class Assistant:
         scope, level = plan.state or "India", plan.admin_level
         coverage = result.coverage
         coverage_text = f"{coverage['units_with_values']} of {coverage['units_total']} published {level}s had values."
+        selection = (f"{self._selection_value(plan, 'scenario')} for {plan.period}, "
+                     f"{result.facts['ranking_statistic']}")
         headline = (f"The shortlist for {scope} supports **{purpose.label.lower()}**. "
-                    f"It ranks {level}s by {plan.metric.label}, {'highest' if purpose.highest_first else 'lowest'} first.")
+                    f"It ranks {level}s by {plan.metric.label}, {'highest' if purpose.highest_first else 'lowest'} "
+                    f"first, using {selection}.")
         if plan.shortlist_purpose == DAYTIME_HEAT_SCREEN:
-            selection = f"{self._selection_value(plan, 'scenario')} for {plan.period}, ensemble {plan.statistic}"
-            defaults = f" (draft defaults for {', '.join(plan.defaults_used)})" if plan.defaults_used else ""
+            defaulted = [name for name in plan.defaults_used if name != "statistic" or (
+                "models_in_rank" not in coverage and plan.computed_statistic == plan.statistic)]
+            defaults = f" (draft defaults for {', '.join(defaulted)})" if defaulted else ""
             headline = (f"**Provisional daytime heat screening for {scope}**\n\n"
                         f"The shortlist ranks {level}s by days with Tmax ≥35°C, highest first, "
                         f"using {selection}{defaults}.")
@@ -1092,6 +1224,10 @@ class Assistant:
                 name = f"{first['block']} ({first['district']}, {first['state']})"
             lead = f"**{name}** leads" if len(leaders) == 1 else f"**{len(leaders)} {level}s tie for first**"
             findings.append(f"{lead} at {first['value']:g} {self._shortlist_units(plan.metric)}. {coverage_text}")
+            if "models_in_rank" in coverage:
+                findings.append(f"The leading value has a model range of {first['Model minimum']:g}–"
+                                f"{first['Model maximum']:g} {self._shortlist_units(plan.metric)} "
+                                f"across {coverage['models_in_rank']} models.")
         else:
             findings.append(f"No {level} could be ranked for this selection. {coverage_text}")
         stability = coverage.get("shortlist_stability", {})
@@ -1144,6 +1280,21 @@ class Assistant:
                             "The results describe one heat indicator."])
 
     def _daily_answer(self, question: str, started: float) -> Optional[Answer]:
+        if observed_climate_request(question):
+            text = ("That question requires an observed climate record. Ask IRT uses "
+                    "historical model simulations and future model projections.")
+            groups = places_named_in(question, self.places)
+            if len(groups) == 1 and len(groups[0]) == 1 and re.search(r"\b(?:rain\w*|precipitation)\b", question, re.I):
+                place = groups[0][0]
+                product = next((p for p in self.daily.products if p.variable == "pr" and p.scenario
+                                and p.source_kind == "projection" and place.key in p.unit_keys), None)
+                if product:
+                    text += (f" I can compare year-to-year variability in the modeled rainfall for {place.district} "
+                             f"from {min(product.years)} to {max(product.years)} as a separate analysis.")
+            return Answer("unsupported", text,
+                          plan=ResolvedPlan("unsupported", unsupported_category="observed_records"),
+                          trace=[{"step": "check_data_capability", "reason": "observed_records", "seconds": 0.0}],
+                          seconds=time.perf_counter() - started)
         if not self.daily.products:
             return None
         published_count = temperature_count_capability(question, self.catalogue)
@@ -1161,18 +1312,22 @@ class Assistant:
             t0 = time.perf_counter()
             result = execute_daily_query(self.daily, product, place, query)
         except DailyRequestError as exc:
-            return Answer("unsupported", f"{exc}.", seconds=time.perf_counter() - started)
+            details = self._missing_data(question) if str(exc).startswith("The pilot has no daily modeled") else []
+            text = "\n\n".join([f"{exc}.", *details])
+            return Answer("unsupported", text, seconds=time.perf_counter() - started)
         except (OSError, ValueError) as exc:
             return Answer("error", f"The published daily climate series could not be analysed: {exc}",
                           seconds=time.perf_counter() - started)
         trace.append({"step": "execute", "operation": "daily_climate", "seconds": round(time.perf_counter() - t0, 2),
                       "rows": len(result.rows)})
         plan = ResolvedPlan("analysis", operation="daily_climate", places=[place], daily_query=query,
-                            scenario=query.scenario or "observed", period=f"{query.first_year}-{query.last_year}")
-        text = "\n\n".join(part for part in (result.facts["scope"], result.facts["key_finding"],
+                            scenario=query.scenario, period=f"{query.first_year}-{query.last_year}",
+                            analysis_method=result.method, analysis_source=result.facts["source_label"])
+        text = "\n\n".join(part for part in (result.facts["key_finding"], result.facts["scope"],
                                               result.facts["conditions"], result.facts["coverage_text"]) if part)
         table = {"title": result.title, "columns": result.columns, "rows": result.rows}
-        chart = {"title": f"Annual {query.statistic} ({result.facts['units']})", "rows": result.facts["annual_rows"]}
+        chart = {"title": f"Annual {query.statistic} ({result.facts['units']}) · {result.facts['source_label']}",
+                 "source": result.facts["source_label"], "rows": result.facts["annual_rows"]}
         return self._audit(Answer("analysis", text, table=table, chart=chart, plan=plan, trace=trace,
                                   coverage=result.coverage, notes=[*result.notes, f"Method: {result.method}"],
                                   seconds=time.perf_counter() - started))
@@ -1251,7 +1406,7 @@ class Assistant:
         daily = self._daily_answer(question, started)
         if daily is not None:
             return daily
-        sourced = self._source_answer(question, started)
+        sourced = self._source_answer(question, started, base)
         if sourced is not None:
             return self._audit(sourced)
         if base and base.daily_query is not None:
@@ -1356,6 +1511,7 @@ class Assistant:
                           seconds=time.perf_counter() - started)
         trace.append({"step": "execute", "operation": plan.operation, "seconds": round(time.perf_counter() - t0, 2),
                       "rows": len(result.rows)})
+        plan.analysis_method = result.method
         if plan.shortlist_purpose:
             finding = self._shortlist_finding(plan, result)
             text = finding if plan.shortlist_purpose == DAYTIME_HEAT_SCREEN else "\n\n".join([finding, *lead])
@@ -1386,7 +1542,9 @@ class Assistant:
             parts = [finding, *lead]
             if plan.operation == "compare_places":
                 parts.append("Investigating the difference in impacts would require comparing who is exposed, "
-                             "their access to protection, and local heat-illness or mortality records.")
+                             "their access to protection, and local heat-illness or mortality records. "
+                             "If a published score is the basis for your question, share its source and component "
+                             "values so I can explain the score difference.")
             table = {"title": result.title, "columns": result.columns, "rows": result.rows} if result.rows else None
             return self._audit(Answer("analysis", "\n\n".join(parts), table=table, plan=plan, coverage=result.coverage,
                                       notes=self._disclosures(plan, result, context), trace=trace,

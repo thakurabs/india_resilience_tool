@@ -97,7 +97,8 @@ def _render_answer(answer: Answer, pending: Pending | None, index: int) -> None:
     if answer.kind == "analysis" and plan and (plan.operation == "rank" or screening or joint_screen):
         scenario = SCENARIO_LABELS.get(plan.scenario, plan.scenario)
         scope = "Named districts" if screening else plan.state or "India"
-        st.caption(f"{scope} · {scenario} · {plan.period} · Ensemble {plan.statistic}")
+        statistic = plan.computed_statistic or plan.statistic
+        st.caption(f"{scope} · {scenario} · {plan.period} · Ensemble {statistic}")
         coverage = answer.coverage
         if plan.operation == "rank" and not plan.rank_filter and "units_total" in coverage:
             st.caption(f"{coverage['units_with_values']} of {coverage['units_total']} published districts had a ranking value.")
@@ -110,6 +111,8 @@ def _render_answer(answer: Answer, pending: Pending | None, index: int) -> None:
         with st.expander(expander) if expander else nullcontext():
             if not plan or plan.operation != "rank":
                 st.caption(answer.table["title"])
+            if answer.table.get("source"):
+                st.caption(answer.table["source"])
             rows = pd.DataFrame(answer.table["rows"], columns=answer.table["columns"])
             st.dataframe(rows, hide_index=True, column_config=column_config, key=f"irt_assistant_result_{index}")
     if answer.notes:
