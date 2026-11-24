@@ -113,6 +113,9 @@ CHG-0957: `local_level_interp` (`nearest` | `shepard`); `national_run.shepard_we
 `coarse_level_weights`, `smooth_local_level` blend point levels smoothly (1 deg + weak 2 deg).
 CHG-0959: spec `exclude_points` (`flag_excluded_points`, `used_points`); `national_india.yml`
 leaves out Hooghly-estuary points 18310/18312 (yearly level 1.15 m below the Diamond Harbour tide).
+CHG-0961: `national_run` spec `terrain_adjustment` (`apply_terrain_adjustment`); `tools/coastal/build_terrain_adjustment.py`
+builds an ICESat-2 (GLL_DTM v2) terrain correction field; `examples/coastal/national_india_terrain_sensitivity.yml`
+(sensitivity run only). Evidence: `docs/coastal/evidence/dem_test_20261124/`.
 CHG-0815: `tools/coastal/reference_check.py` compares national-run district areas
 with WRI Aqueduct coastal maps; the Odisha reference comparison (Aqueduct, tide-gauge
 return levels, Paradip datum) is in `docs/coastal/national-odisha-pilot.md` and

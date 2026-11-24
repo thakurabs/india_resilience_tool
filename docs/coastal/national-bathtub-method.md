@@ -58,6 +58,19 @@
 > `excluded` with the reason, but set no water level; the open-coast points around Sagar
 > Island do (spec `exclude_points`).
 
+> **Terrain checked against ICESat-2; sensitivity run, 24 November 2026 (CHG-0958, CHG-0960,
+> CHG-0961).** DeltaDTM, five other terrain models and our mean-sea-level offsets were scored against
+> GLL_DTM v2 (ICESat-2 lidar, ~1 km, heights above mean sea level) in six coastal regions:
+> `evidence/dem_test_20261124/`. DeltaDTM with our offsets is the most accurate (52% of lowland cells
+> within 0.5 m; Climate Central's CoastalDEM 38%), so it stays. Our ground sits too high in the
+> Cauvery delta (+1.2 m), on the Kerala coast (+0.65 m) and over the Kutch creeks and Great Rann salt
+> flats (+0.5 to +1.0 m, radar terrain bias, not a sea-level error: the open Gulf of Kutch shore matches
+> the lidar), and slightly low in Odisha (−0.27 m). Switching the offset source to DTU-UH22 was tested
+> and rejected (CHG-0962: the lidar favours our offsets on six of seven coast segments; satellite water
+> observations favour it only marginally in Kutch). A sensitivity run lowers or raises DeltaDTM by a
+> smoothed lidar-based correction field (`national_india_terrain_sensitivity.yml`); it shows how much
+> the extents depend on these terrain biases and is not the main result.
+
 ## Why the direction changed
 
 The goal is a broad, scientifically defensible picture of possible future

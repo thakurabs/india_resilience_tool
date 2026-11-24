@@ -26,6 +26,8 @@ spec ``flood_mode``:
   ``local_level_weak_weight``; continuous wherever a point lies within the outer radius).
   ``exclude_points`` (CHG-0959) maps COAST-RP indices to a reason; those points stay in
   ``levels.csv`` (flagged ``excluded``) but set no water level anywhere.
+  ``terrain_adjustment`` (CHG-0961, sensitivity runs only) is a raster in metres subtracted
+  from DeltaDTM (positive = DeltaDTM too high), resampled bilinearly; absent = no change.
 
 Terrain is DeltaDTM, with open water = DeltaDTM water classes plus the GEDTM30 water
 mask. Tiles are run with a halo from neighbouring tiles so water can cross tile
@@ -89,6 +91,8 @@ def read_spec(path: Path) -> dict:
     spec["separate_areas"] = {k: (base / v).resolve() for k, v in spec.get("separate_areas", {}).items()}
     if spec.get("population"):
         spec["population"] = (base / spec["population"]).resolve()
+    if spec.get("terrain_adjustment"):
+        spec["terrain_adjustment"] = (base / spec["terrain_adjustment"]).resolve()
     if not spec["tiles"] or spec["rate_m_per_km"] < 0 or spec["halo_deg"] <= 0:
         raise ValueError("Need tiles, a non-negative rate and a positive halo")
     mode = spec.setdefault("flood_mode", "max_surface")
@@ -424,6 +428,22 @@ def people_grid(spec: dict, m: dict, area: np.ndarray) -> np.ndarray:
     return density * area
 
 
+def apply_terrain_adjustment(ground: np.ndarray, transform, crs, path: Path) -> np.ndarray:
+    """Subtract a terrain correction raster (metres, positive = DeltaDTM too high) from ``ground`` (CHG-0961).
+
+    The raster is resampled bilinearly onto the mosaic grid; cells it does not cover (NaN/NoData)
+    are left unchanged. Used for sensitivity runs only.
+    """
+    import rasterio
+    from rasterio.warp import Resampling, reproject
+
+    adj = np.full(ground.shape, np.nan)
+    with rasterio.open(path) as src:
+        reproject(rasterio.band(src, 1), adj, src_nodata=src.nodata, dst_transform=transform, dst_crs=crs,
+                  dst_nodata=np.nan, resampling=Resampling.bilinear)
+    return np.where(np.isfinite(adj) & np.isfinite(ground), ground - adj, ground)
+
+
 def load_mosaic(spec: dict, tile: str) -> dict:
     """DeltaDTM terrain + union water for a tile plus halo, from all available tiles."""
     import rasterio
@@ -471,6 +491,8 @@ def load_mosaic(spec: dict, tile: str) -> dict:
                   src_nodata=None)
     conduit |= (gm == 2) & covered
     ground[conduit] = np.nan
+    if spec.get("terrain_adjustment"):
+        ground = apply_terrain_adjustment(ground, transform, crs, spec["terrain_adjustment"])
     lat = transform.f + (np.arange(height) + 0.5) * transform.e
     dy = res * 110_574.0
     dx = res * 111_320.0 * np.cos(np.radians(lat))

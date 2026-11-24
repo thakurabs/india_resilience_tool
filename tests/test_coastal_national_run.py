@@ -393,3 +393,31 @@ def test_national_spec_excludes_hooghly_estuary_points():
     spec = national_run.read_spec(Path("examples/coastal/national_india.yml"))
     assert set(spec["exclude_points"]) == {18310, 18312}
     assert all(spec["exclude_points"].values())
+
+
+# --- CHG-0961: optional terrain adjustment for sensitivity runs ------------------------
+
+def test_terrain_adjustment_subtracts_where_covered(tmp_path):
+    from rasterio.crs import CRS
+    from rasterio.transform import from_origin
+
+    path = tmp_path / "adj.tif"
+    adj = np.array([[0.5, 0.5], [np.nan, 1.0]], dtype="float32")
+    with rasterio.open(path, "w", driver="GTiff", height=2, width=2, count=1, dtype="float32", nodata=np.nan,
+                       crs=CRS.from_epsg(4326), transform=from_origin(86.0, 21.0, 0.5, 0.5)) as dst:
+        dst.write(adj, 1)
+    ground = np.array([[2.0, 2.0], [2.0, np.nan]])
+    out = national_run.apply_terrain_adjustment(ground, from_origin(86.0, 21.0, 0.5, 0.5), CRS.from_epsg(4326), path)
+    np.testing.assert_allclose(out, [[1.5, 1.5], [2.0, np.nan]], equal_nan=True)   # NaN adj and NaN ground untouched
+
+
+def test_terrain_adjustment_smoothing_fills_gaps_and_fades_without_edges():
+    from tools.coastal import build_terrain_adjustment as bta
+
+    r = np.full((60, 60), np.nan)
+    r[20:40, 20:40] = 1.0                                     # lidar support only in the middle
+    field, support = bta.smooth_with_support(r, 3.0)
+    assert field[30, 30] == pytest.approx(1.0, abs=0.02)      # well-supported: residual kept
+    assert abs(field[2, 2]) < 0.01                            # no support: no correction
+    assert np.abs(np.diff(field, axis=1)).max() < 0.3         # a 1 m step is spread over >= 4 cells, no hard edge
+    assert np.all(field <= 1.0 + 1e-9)
