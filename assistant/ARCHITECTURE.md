@@ -4,6 +4,9 @@
 The shared runtime lives in `india_resilience_tool/assistant/`. The progress
 snapshot below covers the implementation through CHG-0991.
 
+Open the [interactive codebase map](codebase/index.html) in a browser to
+follow the runtime's Python files, source excerpts, and call relationships.
+
 **Design record:** CHG-0817 describes the intended product, and CHG-0846
 records the 2026-11-13 working notes in §15. The numbered sections describe
 the design and its open decisions.

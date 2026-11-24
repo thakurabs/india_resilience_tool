@@ -1,0 +1,1745 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ask IRT · Codebase map</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --page: light-dark(#f4f1e9, #161c1a);
+      --surface: light-dark(#fffcf4, #202824);
+      --ink: light-dark(#1c2b24, #ecf3e9);
+      --muted: light-dark(#53665c, #aec0b5);
+      --rule: light-dark(#d5ddd1, #3e4e45);
+      --accent: light-dark(#165e43, #9ce0af);
+      --active: light-dark(#dff2e0, #2b4838);
+      --code: light-dark(#edf1e9, #161e19);
+      font-family: ui-sans-serif, system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--page); color: var(--ink); }
+    main { max-width: 1220px; padding: 42px clamp(16px, 4vw, 48px) 52px; margin: auto; }
+    header { display: flex; gap: 16px 30px; flex-wrap: wrap; align-items: end; justify-content: space-between; padding-bottom: 22px; border-bottom: 1px solid var(--rule); }
+    h1 { font: 600 clamp(2rem, 5vw, 3.3rem)/1.05 ui-serif, Georgia, serif; letter-spacing: -.032em; margin: 0; }
+    h2, h3, p { margin: 0; }
+    h2 { font-size: 1.28rem; }
+    h3 { font-size: .92rem; }
+    .snapshot, .label, .path, .role { color: var(--muted); font-size: .86rem; }
+    .snapshot, .path, code, .file-name, .symbol { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+    .label { margin-bottom: 8px; font-weight: 650; }
+    .reading { margin: 20px 0; }
+    .sequence { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
+    button { color: inherit; cursor: pointer; font: inherit; }
+    button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    .step, .symbol { border: 1px solid var(--rule); border-radius: 7px; background: var(--surface); padding: 7px 9px; }
+    .step code { font-size: .8rem; }
+    .arrow { color: var(--muted); }
+    .layout { display: grid; grid-template-columns: minmax(255px, .95fr) minmax(0, 1.65fr); gap: clamp(18px, 3.2vw, 40px); align-items: start; }
+    .layer { border-top: 1px solid var(--rule); padding: 12px 0 14px; }
+    .layer h3 { margin-bottom: 9px; color: var(--muted); }
+    .modules { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+    .module {
+      min-width: 0; min-height: 58px; text-align: left; padding: 9px 10px;
+      border: 1px solid var(--rule); border-radius: 7px; background: var(--surface);
+    }
+    .module[aria-pressed="true"], .symbol[aria-pressed="true"], .step:hover {
+      background: var(--active); border-color: var(--accent);
+    }
+    .module[data-related="true"]:not([aria-pressed="true"]) { border-inline-start: 3px solid var(--accent); }
+    .module span { display: block; overflow-wrap: anywhere; }
+    .file-name { font-size: .81rem; font-weight: 650; }
+    .module .role { font-size: .76rem; margin-top: 3px; }
+    .detail {
+      min-width: 0; background: var(--surface); border: 1px solid var(--rule);
+      border-radius: 12px; padding: clamp(14px, 3vw, 24px);
+    }
+    .detail h2 { margin-top: 5px; }
+    .path { overflow-wrap: anywhere; }
+    .summary { line-height: 1.55; margin: 8px 0 16px; }
+    .symbols { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 12px; }
+    .symbol { font-size: .78rem; overflow-wrap: anywhere; text-align: left; min-width: 0; }
+    .excerpt { background: var(--code); border-radius: 8px; min-width: 0; overflow: hidden; }
+    .excerpt-heading {
+      display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+      gap: 4px 12px; padding: 9px 11px; color: var(--muted); font-size: .83rem;
+      border-bottom: 1px solid var(--rule);
+    }
+    a { color: var(--accent); text-underline-offset: 3px; overflow-wrap: anywhere; }
+    pre { margin: 0; padding: 10px 12px; overflow-x: auto; line-height: 1.55; font-size: .79rem; }
+    .connections { margin-top: 20px; }
+    .edges { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+    .edge {
+      display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 9px;
+      width: 100%; text-align: left; background: transparent; border: 0; padding: 5px 0;
+    }
+    .edge .arrow { color: var(--accent); }
+    .edge code { display: block; font-weight: 650; font-size: .84rem; overflow-wrap: anywhere; }
+    .edge span + span span { display: block; margin-top: 3px; }
+    .edge:hover code { text-decoration: underline; }
+    @media (max-width: 720px) {
+      main { padding-top: 25px; }
+      .layout { grid-template-columns: 1fr; }
+      .modules { grid-template-columns: repeat(auto-fit, minmax(min(132px, 100%), 1fr)); }
+    }
+    @media (pointer: coarse) {
+      .step, .symbol, .edge { min-height: 44px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Ask IRT codebase</h1>
+      <p class="snapshot" id="snapshot"></p>
+    </header>
+    <nav class="reading" aria-label="Suggested reading order">
+      <p class="label">Reading order</p>
+      <div class="sequence" id="sequence"></div>
+    </nav>
+    <div class="layout">
+      <nav aria-label="Python module map" id="map"></nav>
+      <section class="detail" aria-labelledby="module-title">
+        <p class="path" id="module-path"></p>
+        <h2 id="module-title" tabindex="-1"></h2>
+        <p class="summary" id="module-summary"></p>
+        <h3>Symbols to read</h3>
+        <div class="symbols" id="symbols"></div>
+        <div class="excerpt">
+          <div class="excerpt-heading">
+            <span id="line-range" aria-live="polite"></span>
+            <a id="source-link" target="_blank" rel="noopener">Open source file</a>
+          </div>
+          <pre><code id="excerpt"></code></pre>
+        </div>
+        <section class="connections" aria-labelledby="connections-title">
+          <h3 id="connections-title">Code connections</h3>
+          <ul class="edges" id="connections"></ul>
+        </section>
+      </section>
+    </div>
+  </main>
+  <script type="application/json" id="codebase-data">
+{
+  "snapshot": "Source snapshot 5238862",
+  "modules": [
+    {
+      "id": "ui",
+      "path": "india_resilience_tool/app/views/assistant_view.py",
+      "file": "assistant_view.py",
+      "role": "Streamlit view",
+      "title": "Streamlit view",
+      "summary": "Owns the Streamlit transcript and session state. It calls the shared Assistant, remembers the previous plan or pending question, and renders the returned Answer.",
+      "symbols": [
+        {
+          "id": "_ask",
+          "name": "_ask()",
+          "start": 58,
+          "end": 65,
+          "lines": [
+            "        answer = chat.assistant.ask(question, previous=chat.previous, pending=chat.pending)",
+            "    except (OSError, ValueError, KeyError):",
+            "        _LOG.exception(\"Could not complete the assistant request\")",
+            "        return Answer(\"error\", \"The analysis could not be completed. Check the local model and data bundle, then try again.\")",
+            "    if answer.kind != \"error\":",
+            "        chat.pending = answer.pending",
+            "        chat.previous = answer.remember_plan(chat.previous)",
+            "    return answer"
+          ]
+        },
+        {
+          "id": "_render_answer",
+          "name": "_render_answer()",
+          "start": 68,
+          "end": 82,
+          "lines": [
+            "def _render_answer(answer: Answer, pending: Pending | None, index: int) -> None:",
+            "    if answer.kind == \"error\":",
+            "        st.error(answer.text)",
+            "        return",
+            "",
+            "    plan = answer.plan",
+            "    if plan and pending and answer.pending is pending and answer.text == pending.asked and plan.clarify_options:",
+            "        st.markdown(plan.clarify_question or answer.text)",
+            "        for number, option in enumerate(plan.clarify_options, start=1):",
+            "            st.button(option, key=f\"irt_assistant_option_{index}_{number}\",",
+            "                      on_click=_queue_question, args=(str(number), option, index))",
+            "    else:",
+            "        st.markdown(answer.text)",
+            "",
+            "    if answer.chart:"
+          ]
+        },
+        {
+          "id": "render_assistant_view",
+          "name": "render_assistant_view()",
+          "start": 123,
+          "end": 134,
+          "lines": [
+            "def render_assistant_view() -> None:",
+            "    \"\"\"Render a per-session conversation and run the assistant once per submission.\"\"\"",
+            "    chat = st.session_state.setdefault(_CHAT_KEY, _Chat())",
+            "    heading, controls = st.columns([4, 1], vertical_alignment=\"center\")",
+            "    heading.title(\"Ask IRT\")",
+            "    heading.caption(\"Explore published district heat indicators and screen for heat and drought together.\")",
+            "    controls.button(\"New chat\", key=\"irt_assistant_reset\", on_click=_start_new_chat, disabled=not chat.turns)",
+            "",
+            "    if not chat.turns:",
+            "        st.button(\"Rank Maharashtra districts by extreme-heat days\", key=\"irt_assistant_starter\",",
+            "                  on_click=_queue_question, args=(_STARTER, _STARTER))",
+            ""
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cli",
+      "path": "india_resilience_tool/assistant/cli.py",
+      "file": "cli.py",
+      "role": "Command-line entry point",
+      "title": "Command-line entry point",
+      "summary": "Creates the same Assistant for one-shot questions or interactive chat. It renders plain text or emits JSON, and can expose the runtime trace.",
+      "symbols": [
+        {
+          "id": "main",
+          "name": "main()",
+          "start": 75,
+          "end": 89,
+          "lines": [
+            "    assistant = Assistant(OllamaModel(name=args.model, think=args.think))",
+            "    if args.chat:",
+            "        previous = None",
+            "        pending = None",
+            "        while True:",
+            "            try:",
+            "                question = input(\"\\nYou: \").strip()",
+            "            except EOFError:",
+            "                return 0",
+            "            if question.lower() in {\"\", \"exit\", \"quit\"}:",
+            "                return 0",
+            "            # A reply to a clarification resumes the original question (R2-P02, CHG-0874).",
+            "            answer = assistant.ask(question, previous, pending)",
+            "            print(\"\\n\" + render(answer, args.trace))",
+            "            pending = answer.pending if answer.kind == \"clarify\" else None"
+          ]
+        },
+        {
+          "id": "render",
+          "name": "render()",
+          "start": 32,
+          "end": 47,
+          "lines": [
+            "def render(answer: Answer, show_trace: bool = False) -> str:",
+            "    \"\"\"Plain-text rendering of an answer.\"\"\"",
+            "    parts = [answer.text]",
+            "    table = answer.table",
+            "    if table and answer.plan and answer.plan.operation == \"screen_heat_drought\":",
+            "        matches = [row for row in table[\"rows\"] if row[\"Screen result\"] == \"Both\"]",
+            "        if len(matches) > 10:",
+            "            parts += [\"\", \"Showing the first 10 matches. Use --json with the screening question for all district rows.\"]",
+            "        table = {**table, \"rows\": matches[:10]} if matches else None",
+            "    if table:",
+            "        parts += [\"\", _format_table(table)]",
+            "    if answer.notes:",
+            "        parts += [\"\", \"Notes:\", *[f\"- {n}\" for n in answer.notes]]",
+            "    timing = \", \".join(f\"{t['step']}{'#' + str(t['attempt']) if 'attempt' in t else ''} {t['seconds']}s\" for t in answer.trace)",
+            "    parts += [\"\", f\"[{answer.kind}; {answer.seconds:.1f}s total; {timing}]\"]",
+            "    if show_trace:"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "loop",
+      "path": "india_resilience_tool/assistant/loop.py",
+      "file": "loop.py",
+      "role": "Shared orchestrator",
+      "title": "Shared orchestrator",
+      "summary": "Read this first. Assistant.ask() coordinates routing, plan resolution, data reads, Python calculations, and the answer. The same file also contains special routes and the final response checks.",
+      "symbols": [
+        {
+          "id": "ask",
+          "name": "Assistant.ask()",
+          "start": 1402,
+          "end": 1415,
+          "lines": [
+            "        base = pending.plan if pending else previous",
+            "        bed_shortfall = self._bed_shortfall_answer(question, started)",
+            "        if bed_shortfall is not None:",
+            "            return bed_shortfall",
+            "        daily = self._daily_answer(question, started)",
+            "        if daily is not None:",
+            "            return daily",
+            "        sourced = self._source_answer(question, started, base)",
+            "        if sourced is not None:",
+            "            return self._audit(sourced)",
+            "        if base and base.daily_query is not None:",
+            "            base = None",
+            "        if base and base.kind == \"unsupported\" and not is_rank_followup(question, base):",
+            "            base = None"
+          ]
+        },
+        {
+          "id": "_resolve",
+          "name": "_resolve()",
+          "start": 301,
+          "end": 315,
+          "lines": [
+            "        for attempt in range(1, MAX_PLAN_TRIES + 1):",
+            "            reply = self.model.chat(messages, schema=PLAN_SCHEMA)",
+            "            try:",
+            "                raw = parse_json(reply.text)",
+            "            except ModelError as exc:",
+            "                errors = [str(exc)]",
+            "                raw = None",
+            "            plan = None",
+            "            if raw is not None:",
+            "                plan, errors = validate_plan(raw, self.catalogue, self.places, question=context, base=base,",
+            "                                             pending_operation=pending.plan.operation if pending else None,",
+            "                                             reply=question if pending else None)",
+            "                if plan is not None:",
+            "                    errors = (scope_errors(context, plan, self.places)",
+            "                              + metric_choice_errors(context, plan, self.catalogue))"
+          ]
+        },
+        {
+          "id": "_execute",
+          "name": "_execute()",
+          "start": 328,
+          "end": 341,
+          "lines": [
+            "    def _execute(self, plan: ResolvedPlan, *, previous: Optional[ResolvedPlan] = None) -> ops.OperationResult:",
+            "        entry = plan.metric",
+            "        if plan.shortlist_purpose:",
+            "            return self._execute_shortlist(plan)",
+            "        if plan.operation == \"spatial_agreement\":",
+            "            baseline = DEFAULTS[\"baseline_period\"]",
+            "            annual = self.reader.model_windows(entry.slug, state=plan.state, scenario=plan.scenario, period=plan.period,",
+            "                                               baseline_period=baseline)",
+            "            places = [place for place in self.places if plan.state is None or place.state == plan.state]",
+            "            if plan.evidence_metrics:",
+            "                conversions = {}",
+            "                keys = {place.key for place in places}",
+            "                for metric in (entry, *plan.evidence_metrics):",
+            "                    source = annual if metric == entry else self.reader.model_windows("
+          ]
+        },
+        {
+          "id": "_execute_shortlist",
+          "name": "_execute_shortlist()",
+          "start": 567,
+          "end": 578,
+          "lines": [
+            "                annual = self.reader.model_windows(metric.slug, state=state, scenario=plan.scenario,",
+            "                                                   period=plan.period, level=level)",
+            "                panel = ops.shortlist_model_levels(annual, candidates=pd.Index(frame[key]), level=level,",
+            "                                                   scenario=plan.scenario, period=plan.period)",
+            "            except (KeyError, ValueError, OSError):",
+            "                pass",
+            "        statistic_origin = plan.origins.get(\"statistic\")",
+            "        explicitly_mean = (plan.statistic == \"mean\" and statistic_origin is not None",
+            "                           and statistic_origin.origin == USER)",
+            "        published = frame.loc[np.isfinite(pd.to_numeric(frame[column], errors=\"coerce\")), key]",
+            "        rank_panel = panel.reindex(published).dropna(axis=1)",
+            "        use_model_median = not explicitly_mean and len(rank_panel.columns) >= 2 and len(rank_panel) > 0"
+          ]
+        },
+        {
+          "id": "_daily_answer",
+          "name": "_daily_answer()",
+          "start": 1307,
+          "end": 1318,
+          "lines": [
+            "            resolved = resolve_daily_query(question, self.daily, self.places)",
+            "            if resolved is None:",
+            "                return None",
+            "            query, product, place = resolved",
+            "            trace = [{\"step\": \"resolve_daily_climate\", \"seconds\": round(time.perf_counter() - started, 2)}]",
+            "            t0 = time.perf_counter()",
+            "            result = execute_daily_query(self.daily, product, place, query)",
+            "        except DailyRequestError as exc:",
+            "            details = self._missing_data(question) if str(exc).startswith(\"The pilot has no daily modeled\") else []",
+            "            text = \"\\n\\n\".join([f\"{exc}.\", *details])",
+            "            return Answer(\"unsupported\", text, seconds=time.perf_counter() - started)",
+            "        except (OSError, ValueError) as exc:"
+          ]
+        },
+        {
+          "id": "_explain",
+          "name": "_explain()",
+          "start": 997,
+          "end": 1009,
+          "lines": [
+            "        for attempt in (1, 2):",
+            "            reply = self.model.chat(messages)",
+            "            text = reply.text.strip()",
+            "            looks_like_data = text.startswith(\"{\") or text.startswith(\"[\")",
+            "            field_names = sorted(k for k in result.facts if \"_\" in k and k in text)",
+            "            bad = self._unverified(text, allowed)",
+            "            wording = self._wording_problems(text)",
+            "            problems = []",
+            "            if looks_like_data:",
+            "                problems.append(\"Write the answer as plain sentences for a planner, not JSON.\")",
+            "            if bad:",
+            "                problems.append(f\"These numbers are not in the result: {bad}. Use only numbers from the result.\")",
+            "            if field_names:"
+          ]
+        },
+        {
+          "id": "_audit",
+          "name": "_audit()",
+          "start": 1040,
+          "end": 1053,
+          "lines": [
+            "    def _audit(self, answer: Answer) -> Answer:",
+            "        \"\"\"Last check over every public field (R2-P03): no risk or vulnerability claims survive.\"\"\"",
+            "        removed = [n for n in answer.notes if unsupported_claims(n)]",
+            "        if removed:",
+            "            answer.notes = [n for n in answer.notes if n not in removed]",
+            "        claims = unsupported_claims(answer.text)",
+            "        if claims:",
+            "            answer.text = GENERIC_DECLINE if answer.kind == \"unsupported\" else (",
+            "                \"The written answer did not pass the checks; see the table below.\")",
+            "        if removed or claims:",
+            "            answer.trace.append({\"step\": \"audit\", \"removed_notes\": removed, \"text_claims\": claims, \"seconds\": 0.0})",
+            "        if answer.kind == \"analysis\" and answer.plan and answer.table:",
+            "            plan = answer.plan",
+            "            source = plan.analysis_source or self._modeled_source(plan)"
+          ]
+        },
+        {
+          "id": "Answer",
+          "name": "Answer",
+          "start": 150,
+          "end": 164,
+          "lines": [
+            "class Answer:",
+            "    \"\"\"What the assistant returns for one question.\"\"\"",
+            "",
+            "    kind: str",
+            "    text: str",
+            "    table: Optional[dict[str, Any]] = None",
+            "    plan: Optional[ResolvedPlan] = None",
+            "    notes: list[str] = field(default_factory=list)",
+            "    trace: list[dict[str, Any]] = field(default_factory=list)",
+            "    seconds: float = 0.0",
+            "    unverified_numbers: list[str] = field(default_factory=list)",
+            "    pending: Optional[Pending] = None",
+            "    coverage: dict[str, Any] = field(default_factory=dict)",
+            "    chart: Optional[dict[str, Any]] = None",
+            ""
+          ]
+        },
+        {
+          "id": "Pending",
+          "name": "Pending",
+          "start": 141,
+          "end": 146,
+          "lines": [
+            "class Pending:",
+            "    \"\"\"A clarification waiting for the user's reply (R2-P02).\"\"\"",
+            "",
+            "    question: str",
+            "    plan: ResolvedPlan",
+            "    asked: str"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "plan",
+      "path": "india_resilience_tool/assistant/plan.py",
+      "file": "plan.py",
+      "role": "Planning and validation",
+      "title": "Planning and validation",
+      "summary": "Contains the typed plan, direct routes such as decision shortlists, and validation of draft plans. An accepted plan identifies the operation, metric, geography and climate selections.",
+      "symbols": [
+        {
+          "id": "ResolvedPlan",
+          "name": "ResolvedPlan",
+          "start": 235,
+          "end": 251,
+          "lines": [
+            "class ResolvedPlan:",
+            "    \"\"\"A validated plan: an analysis to run, a typed clarification, or a typed decline.\"\"\"",
+            "",
+            "    kind: str",
+            "    operation: Optional[str] = None",
+            "    metric: Optional[MetricEntry] = None",
+            "    interpretation: Optional[str] = None",
+            "    places: list[Place] = field(default_factory=list)",
+            "    state: Optional[str] = None",
+            "    scenario: str = DEFAULTS[\"scenario\"]",
+            "    period: str = DEFAULTS[\"period\"]",
+            "    statistic: str = DEFAULTS[\"statistic\"]",
+            "    origins: dict[str, Choice] = field(default_factory=dict)",
+            "    compare_scenario: Optional[str] = None",
+            "    compare_period: Optional[str] = None",
+            "    limit: int = 5",
+            "    review_slots: Optional[int] = None"
+          ]
+        },
+        {
+          "id": "validate_plan",
+          "name": "validate_plan()",
+          "start": 979,
+          "end": 993,
+          "lines": [
+            "def validate_plan(raw: dict[str, Any], catalogue: dict[str, MetricEntry], places: list[Place], *,",
+            "                  question: str = \"\", base: Optional[ResolvedPlan] = None,",
+            "                  pending_operation: Optional[str] = None,",
+            "                  reply: Optional[str] = None) -> tuple[Optional[ResolvedPlan], list[str]]:",
+            "    \"\"\"Validate a model plan. Returns (plan, errors); plan is None when errors must be fixed.",
+            "",
+            "    Args:",
+            "        raw: The model's JSON plan.",
+            "        catalogue, places: What exists.",
+            "        question: The user's wording (for a reply to a clarification, the original question",
+            "            plus the reply). Selections and omitted places are read from it.",
+            "        base: The plan this request continues: the previous analysis for a follow-up, or the",
+            "            pending clarification being answered. Its choices are inherited with their origins.",
+            "        pending_operation: The operation a pending clarification belongs to; it is kept.",
+            "        reply: The user's reply to that clarification. A district or metric the clarification"
+          ]
+        },
+        {
+          "id": "resolve_decision_shortlist",
+          "name": "resolve_decision_shortlist()",
+          "start": 525,
+          "end": 538,
+          "lines": [
+            "def resolve_decision_shortlist(",
+            "    question: str, base: Optional[ResolvedPlan], catalogue_for: Callable[[str], dict[str, MetricEntry]],",
+            "    places: list[Place], *, resuming: bool = False,",
+            ") -> Optional[tuple[Optional[ResolvedPlan], list[str]]]:",
+            "    \"\"\"Turn a stated heat-planning purpose into a published shortlist or a focused question.\"\"\"",
+            "    wanted = re.split(r\"\\b(?:rather than|instead of|as opposed to)\\b\", question, maxsplit=1, flags=re.IGNORECASE)[0]",
+            "    if base and base.shortlist_purpose and _FILTER_REQUEST.search(question):",
+            "        return None, [\"the decision shortlist needs a verified dataset for that filter; its ranking is unchanged\"]",
+            "    levels = {match.rstrip(\"s\").lower() for match in _SHORTLIST_UNIT.findall(question)}",
+            "    data_centre = bool(_DATA_CENTRE.search(wanted))",
+            "    purposes = [key for key, pattern in _SHORTLIST_PURPOSE_WORDS.items()",
+            "                if pattern.search(wanted) and (key not in (\"dry\", \"wet\") or data_centre or resuming)]",
+            "    purpose_reply = bool(base and base.shortlist_purpose == DAYTIME_HEAT_SCREEN and (purposes or data_centre) and (",
+            "        re.match(r\"\\s*for\\s+\", wanted, re.IGNORECASE)"
+          ]
+        },
+        {
+          "id": "resolve_spatial_agreement",
+          "name": "resolve_spatial_agreement()",
+          "start": 698,
+          "end": 709,
+          "lines": [
+            "def resolve_spatial_agreement(",
+            "    question: str, catalogue: dict[str, MetricEntry], places: list[Place], *,",
+            "    other_hazards: tuple[MetricEntry, ...] = (),",
+            ") -> Optional[tuple[Optional[ResolvedPlan], list[str]]]:",
+            "    \"\"\"Resolve geographic agreement on the largest changes in a published heat indicator.\"\"\"",
+            "    if not (_MODEL_CONSENSUS.search(question) and _SPATIAL_CONSENSUS.search(question)):",
+            "        return None",
+            "    if _OTHER_CONSENSUS.search(question) or places_named_in(question, places):",
+            "        return None",
+            "    states, national = _rank_scope(question, places)",
+            "    if len(states) > 1:",
+            "        return None, [\"choose one published state or all India for model agreement\"]"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "context",
+      "path": "india_resilience_tool/assistant/context.py",
+      "file": "context.py",
+      "role": "Request and follow-up context",
+      "title": "Request and follow-up context",
+      "summary": "Extracts explicit choices and identifies fresh requests versus follow-ups. It records whether a selection came from the question, conversation, defaults or model.",
+      "symbols": [
+        {
+          "id": "choose",
+          "name": "choose()",
+          "start": 117,
+          "end": 125,
+          "lines": [
+            "def choose(stated: Optional[str], inherited: Optional[Choice], model_value: Optional[str], default: str) -> Choice:",
+            "    \"\"\"Decide one selection in code: wording, then conversation, then model proposal, then default.\"\"\"",
+            "    if stated:",
+            "        return Choice(stated, USER)",
+            "    if inherited is not None:",
+            "        return Choice(inherited.value, inherited.origin, inherited=True)",
+            "    if model_value and model_value != default:",
+            "        return Choice(model_value, MODEL)",
+            "    return Choice(default, DEFAULT)"
+          ]
+        },
+        {
+          "id": "stated_scenario",
+          "name": "stated_scenario()",
+          "start": 105,
+          "end": 108,
+          "lines": [
+            "def stated_scenario(text: str) -> Optional[str]:",
+            "    \"\"\"Return the scenario the wording names, or None when it names none or several.\"\"\"",
+            "    named = [scenario for scenario, pattern in _SCENARIO_WORDS.items() if pattern.search(text)]",
+            "    return named[0] if len(named) == 1 else None"
+          ]
+        },
+        {
+          "id": "fresh_question",
+          "name": "fresh_question()",
+          "start": 172,
+          "end": 187,
+          "lines": [
+            "def fresh_question(text: str, pending_operation: Optional[str], places: list[Place]) -> Optional[str]:",
+            "    \"\"\"Recognize a deliberate restart or a complete request for a different operation.\"\"\"",
+            "    restart = _NEW_QUESTION.match(text)",
+            "    if restart and text[restart.end():].strip():",
+            "        return text[restart.end():].strip()",
+            "    task = _EXPLICIT_TASK.match(text)",
+            "    if not task:",
+            "        return None",
+            "    verb = task[1].lower()",
+            "    districts = places_named_in(text, places)",
+            "    if verb in (\"compare\", \"contrast\"):",
+            "        if len(districts) >= 2:",
+            "            operation = \"compare_places\"",
+            "        elif len(districts) == 1 and stated_comparison_periods(text):",
+            "            operation = \"compare\"",
+            "        else:"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "catalogue",
+      "path": "india_resilience_tool/assistant/catalogue.py",
+      "file": "catalogue.py",
+      "role": "Published metric catalogue",
+      "title": "Published metric catalogue",
+      "summary": "Builds metric entries from the available state masters and published model files. The planner consults the catalogue to check whether a particular metric, scenario, period and statistic can be used.",
+      "symbols": [
+        {
+          "id": "MetricEntry",
+          "name": "MetricEntry",
+          "start": 123,
+          "end": 136,
+          "lines": [
+            "class MetricEntry:",
+            "    \"\"\"One catalogue record: what a metric is and what is published for it.\"\"\"",
+            "",
+            "    slug: str",
+            "    label: str",
+            "    units: str",
+            "    column_prefix: str",
+            "    higher_is_worse: bool",
+            "    description: str",
+            "    master_selections: dict[str, frozenset[MasterSelection]]",
+            "    has_yearly_ensemble: bool",
+            "    has_yearly_models: bool",
+            "",
+            "    def column(self, scenario: str, period: str, statistic: str) -> str:"
+          ]
+        },
+        {
+          "id": "supports",
+          "name": "supports()",
+          "start": 145,
+          "end": 148,
+          "lines": [
+            "    def supports(self, scenario: str, period: str, statistic: str, *, state: Optional[str] = None) -> bool:",
+            "        \"\"\"Check for the exact selection in a state, or in any state if omitted.\"\"\"",
+            "        available = self.selections if state is None else self.master_selections.get(state, ())",
+            "        return (scenario, period, statistic) in available"
+          ]
+        },
+        {
+          "id": "build_catalogue",
+          "name": "build_catalogue()",
+          "start": 213,
+          "end": 229,
+          "lines": [
+            "def build_catalogue(bundle_root: Path, slugs: tuple[str, ...] = HEAT_METRICS, *,",
+            "                    level: str = \"district\") -> dict[str, MetricEntry]:",
+            "    \"\"\"Build catalogue entries from the registry and published master schemas.",
+            "",
+            "    Raises:",
+            "        FileNotFoundError: if a metric has no published masters at the requested level.",
+            "    \"\"\"",
+            "    entries: dict[str, MetricEntry] = {}",
+            "    for slug in slugs:",
+            "        spec = METRICS_BY_SLUG[slug]",
+            "        metric_root = bundle_root / \"metrics\" / slug",
+            "        masters = sorted((metric_root / \"masters\" / \"admin\" / level).glob(\"state=*.parquet\"))",
+            "        if not masters:",
+            "            raise FileNotFoundError(f\"No published {level} masters for {slug} under {metric_root}\")",
+            "        # Only selectable statistics (provenance columns such as n_models are not values).",
+            "        selections = {",
+            "            path.stem.removeprefix(\"state=\"): frozenset("
+          ]
+        }
+      ]
+    },
+    {
+      "id": "llm",
+      "path": "india_resilience_tool/assistant/llm.py",
+      "file": "llm.py",
+      "role": "Model boundary",
+      "title": "Model boundary",
+      "summary": "Defines a replaceable ChatModel interface. OllamaModel sends permitted requests to the local model. ScriptedModel lets tests drive planning and explanation without a live model.",
+      "symbols": [
+        {
+          "id": "chat",
+          "name": "OllamaModel.chat()",
+          "start": 58,
+          "end": 72,
+          "lines": [
+            "    def chat(self, messages: list[dict[str, str]], schema: Optional[dict[str, Any]] = None) -> ModelReply:",
+            "        body: dict[str, Any] = {\"model\": self.name, \"messages\": messages, \"stream\": False, \"think\": self.think,",
+            "                                \"options\": {\"num_ctx\": self.num_ctx, \"temperature\": 0}}",
+            "        if schema is not None:",
+            "            body[\"format\"] = schema",
+            "        started = time.perf_counter()",
+            "        try:",
+            "            response = requests.post(f\"{self.base_url}/api/chat\", json=body, timeout=self.timeout_s)",
+            "            response.raise_for_status()",
+            "        except requests.RequestException as exc:",
+            "            raise ModelError(f\"Ollama request failed: {exc}\") from exc",
+            "        data = response.json()",
+            "        text = (data.get(\"message\") or {}).get(\"content\") or \"\"",
+            "        durations = {",
+            "            \"total_duration\": \"server_total_seconds\","
+          ]
+        },
+        {
+          "id": "ScriptedModel",
+          "name": "ScriptedModel",
+          "start": 92,
+          "end": 104,
+          "lines": [
+            "class ScriptedModel:",
+            "    \"\"\"Test double: returns the queued replies in order (dicts are serialised to JSON).\"\"\"",
+            "",
+            "    replies: list[Any]",
+            "    name: str = \"scripted\"",
+            "    calls: list[list[dict[str, str]]] = field(default_factory=list)",
+            "",
+            "    def chat(self, messages: list[dict[str, str]], schema: Optional[dict[str, Any]] = None) -> ModelReply:",
+            "        self.calls.append(messages)",
+            "        if not self.replies:",
+            "            raise ModelError(\"ScriptedModel has no replies left\")",
+            "        reply = self.replies.pop(0)",
+            "        return ModelReply(text=reply if isinstance(reply, str) else json.dumps(reply), seconds=0.0)"
+          ]
+        },
+        {
+          "id": "parse_json",
+          "name": "parse_json()",
+          "start": 107,
+          "end": 118,
+          "lines": [
+            "def parse_json(text: str) -> dict[str, Any]:",
+            "    \"\"\"Parse a JSON object from model text, tolerating surrounding prose or code fences.\"\"\"",
+            "    start, end = text.find(\"{\"), text.rfind(\"}\")",
+            "    if start \u003c 0 or end \u003c= start:",
+            "        raise ModelError(\"Model reply contains no JSON object\")",
+            "    try:",
+            "        value = json.loads(text[start:end + 1])",
+            "    except json.JSONDecodeError as exc:",
+            "        raise ModelError(f\"Model reply is not valid JSON: {exc}\") from exc",
+            "    if not isinstance(value, dict):",
+            "        raise ModelError(\"Model reply JSON is not an object\")",
+            "    return value"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "operations",
+      "path": "india_resilience_tool/assistant/operations.py",
+      "file": "operations.py",
+      "role": "Numerical operations",
+      "title": "Numerical operations",
+      "summary": "Implements deterministic ranking, screening, comparisons and model summaries over frames supplied by the orchestrator. OperationResult carries structured evidence back to the answer layer.",
+      "symbols": [
+        {
+          "id": "OperationResult",
+          "name": "OperationResult",
+          "start": 65,
+          "end": 76,
+          "lines": [
+            "class OperationResult:",
+            "    \"\"\"Structured output of one operation.\"\"\"",
+            "",
+            "    operation: str",
+            "    title: str",
+            "    columns: list[str]",
+            "    rows: list[dict[str, Any]]",
+            "    method: str",
+            "    coverage: dict[str, Any] = field(default_factory=dict)",
+            "    notes: list[str] = field(default_factory=list)",
+            "    facts: dict[str, Any] = field(default_factory=dict)",
+            ""
+          ]
+        },
+        {
+          "id": "rank",
+          "name": "rank()",
+          "start": 141,
+          "end": 155,
+          "lines": [
+            "    finite = data[np.isfinite(data[\"value\"])].copy()",
+            "    missing = data[~np.isfinite(data[\"value\"])]",
+            "    finite[\"shown\"] = finite[\"value\"].round(DISPLAY_DECIMALS)",
+            "    finite = finite.sort_values([\"shown\", *names], ascending=[not higher_is_worse, *([True] * len(names))],",
+            "                                kind=\"mergesort\")",
+            "    finite[\"rank\"] = finite[\"shown\"].rank(method=\"min\", ascending=not higher_is_worse).astype(int)",
+            "    notes: list[str] = []",
+            "    if finite.empty:",
+            "        selected = finite",
+            "    else:",
+            "        cutoff_index = min(limit, len(finite)) - 1",
+            "        cutoff = finite[\"shown\"].iloc[cutoff_index]",
+            "        selected = finite[(finite[\"shown\"] >= cutoff) if higher_is_worse else (finite[\"shown\"] \u003c= cutoff)]",
+            "        if len(selected) > limit:",
+            "            notes.append(f\"{len(selected) - limit} more {level}(s) tie with the last place at {cutoff:g} {units} and are included.\")"
+          ]
+        },
+        {
+          "id": "shortlist_model_levels",
+          "name": "shortlist_model_levels()",
+          "start": 707,
+          "end": 712,
+          "lines": [
+            "def shortlist_model_levels(annual: pd.DataFrame, *, candidates: pd.Index, level: str,",
+            "                           scenario: str, period: str) -> pd.DataFrame:",
+            "    \"\"\"Return period means for each district or block and model with a complete window.\"\"\"",
+            "    key = f\"{level}_key\"",
+            "    means = _complete_model_means(annual[annual[key].isin(candidates)], key, scenario, period)",
+            "    return means.unstack(\"model\")"
+          ]
+        },
+        {
+          "id": "paired_place_levels",
+          "name": "paired_place_levels()",
+          "start": 743,
+          "end": 748,
+          "lines": [
+            "def paired_place_levels(annual: pd.DataFrame, *, places: list[Place], scenario: str, period: str) -> pd.DataFrame:",
+            "    \"\"\"Return one complete period average per place on the same climate models.\"\"\"",
+            "    keys = [place.key for place in places]",
+            "    subset = annual.loc[annual[\"district_key\"].isin(keys) & annual[\"model\"].notna()]",
+            "    levels = _complete_model_means(subset, \"district_key\", scenario, period).unstack(\"model\")",
+            "    return levels.reindex(keys).dropna(axis=1)"
+          ]
+        },
+        {
+          "id": "model_spread",
+          "name": "model_spread()",
+          "start": 48,
+          "end": 54,
+          "lines": [
+            "def model_spread(values: pd.Series) -> ModelSpread | None:",
+            "    \"\"\"Summarize finite model values with equal representation per model.\"\"\"",
+            "    numeric = pd.to_numeric(values, errors=\"coerce\").to_numpy(dtype=float, na_value=np.nan)",
+            "    valid = numeric[np.isfinite(numeric)]",
+            "    if not len(valid):",
+            "        return None",
+            "    return ModelSpread(float(np.median(valid)), float(valid.min()), float(valid.max()), len(valid))"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "store",
+      "path": "india_resilience_tool/assistant/data.py",
+      "file": "data.py",
+      "role": "Published bundle reader",
+      "title": "Published bundle reader",
+      "summary": "Reads optimized Parquet files, including master values and annual series by model. This layer provides canonical place keys and bounded windows to the assistant.",
+      "symbols": [
+        {
+          "id": "master",
+          "name": "BundleReader.master()",
+          "start": 47,
+          "end": 52,
+          "lines": [
+            "    def master(self, slug: str, state: Optional[str] = None, *, level: str = \"district\") -> pd.DataFrame:",
+            "        \"\"\"Administrative master rows for one state, or all published states.\"\"\"",
+            "        if state is not None:",
+            "            return _read(self._state_file(slug, \"masters\", state, level=level))",
+            "        frames = [self.master(slug, name, level=level) for name in self.states(slug, level=level)]",
+            "        return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()"
+          ]
+        },
+        {
+          "id": "model_windows",
+          "name": "model_windows()",
+          "start": 64,
+          "end": 80,
+          "lines": [
+            "    def model_windows(self, slug: str, *, state: Optional[str], scenario: str,",
+            "                      period: str, baseline_period: Optional[str] = None, level: str = \"district\") -> pd.DataFrame:",
+            "        \"\"\"Read only the annual model fields and windows needed for a shortlist.\"\"\"",
+            "        columns = [f\"{level}_key\", \"model\", \"scenario\", \"year\", \"value\"]",
+            "        windows = [(scenario, period)]",
+            "        if baseline_period:",
+            "            windows.append((\"historical\", baseline_period))",
+            "        filters = []",
+            "        for experiment, window in windows:",
+            "            start, end = map(int, window.split(\"-\"))",
+            "            filters.append([(\"scenario\", \"==\", experiment), (\"year\", \">=\", start), (\"year\", \"\u003c=\", end)])",
+            "        directory = self._state_file(slug, \"yearly_models\", \"\", level=level).parent",
+            "        files = ([self._state_file(slug, \"yearly_models\", state, level=level)] if state",
+            "                 else sorted(directory.glob(\"state=*.parquet\")))",
+            "        frames = [pd.read_parquet(path, columns=columns, filters=filters) for path in files if path.is_file()]",
+            "        frames = [frame for frame in frames if not frame.empty]",
+            "        return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame(columns=columns)"
+          ]
+        },
+        {
+          "id": "resolve_place",
+          "name": "resolve_place()",
+          "start": 108,
+          "end": 122,
+          "lines": [
+            "def resolve_place(query: str, places: list[Place], state_hint: Optional[str] = None) -> PlaceMatch:",
+            "    \"\"\"Resolve a district or state name to canonical places.",
+            "",
+            "    Exact normalised matches win; a state name returns every district in that state. More",
+            "    than one district match means the name is ambiguous and the caller must ask.",
+            "    \"\"\"",
+            "    if \",\" in query and not state_hint:",
+            "        district_part, state_part = (part.strip() for part in query.split(\",\", 1))",
+            "        if alias(state_part) in {alias(p.state) for p in places}:",
+            "            query, state_hint = district_part, state_part",
+            "    wanted = alias(query)",
+            "    hint = alias(state_hint) if state_hint else None",
+            "    state_names = {alias(p.state): p.state for p in places}",
+            "    if wanted in state_names and not hint:",
+            "        state = state_names[wanted]"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "daily",
+      "path": "india_resilience_tool/assistant/daily_climate.py",
+      "file": "daily_climate.py",
+      "role": "Daily analysis route",
+      "title": "Daily analysis route",
+      "summary": "Turns a supported daily-series question into a DailyQuery. It calls the daily reader and aggregation code, then produces threshold, variability or trend evidence along with coverage.",
+      "symbols": [
+        {
+          "id": "DailyQuery",
+          "name": "DailyQuery",
+          "start": 60,
+          "end": 73,
+          "lines": [
+            "class DailyQuery:",
+            "    \"\"\"One named district and a covered daily variable, period and analysis.\"\"\"",
+            "",
+            "    variable: str",
+            "    source_kind: str",
+            "    scenario: str | None",
+            "    first_year: int",
+            "    last_year: int",
+            "    months: tuple[int, ...]",
+            "    statistic: str",
+            "    operation: str",
+            "    daily_condition: DailyCondition | None = None",
+            "    crossing_condition: DailyCondition | None = None",
+            "    comparison_windows: tuple[tuple[int, int], ...] = ()"
+          ]
+        },
+        {
+          "id": "resolve_daily_query",
+          "name": "resolve_daily_query()",
+          "start": 111,
+          "end": 124,
+          "lines": [
+            "def resolve_daily_query(",
+            "    question: str, reader: DailyClimateReader, places: list[Place],",
+            ") -> tuple[DailyQuery, DailyProduct, Place] | None:",
+            "    \"\"\"Resolve an explicit daily or historical-series question without changing other routes.\"\"\"",
+            "    if not reader.products:",
+            "        return None",
+            "    question = question.translate(str.maketrans(\"–—‑−\", \"----\"))",
+            "    if re.search(r\"\\b(?:rank|ranking|which districts|top \\d+ districts)\\b\", question, re.IGNORECASE):",
+            "        return None",
+            "    thresholds = list(_THRESHOLD.finditer(question))",
+            "    threshold = thresholds[0] if thresholds else None",
+            "    explicit = [variable for variable, pattern in _VARIABLES.items() if pattern.search(question)]",
+            "    years = [int(match[0]) for match in _YEAR.finditer(question)]",
+            "    variability, trend, spell = _VARIABILITY.search(question), _TREND.search(question), _SPELL.search(question)"
+          ]
+        },
+        {
+          "id": "execute_daily_query",
+          "name": "execute_daily_query()",
+          "start": 347,
+          "end": 360,
+          "lines": [
+            "def execute_daily_query(",
+            "    reader: DailyClimateReader, product: DailyProduct, place: Place, query: DailyQuery,",
+            ") -> OperationResult:",
+            "    \"\"\"Compute daily-derived statistics and keep the annual evidence for charts.\"\"\"",
+            "    frame = reader.read(product, place.key, query.first_year, query.last_year)",
+            "    annual = annual_statistics(frame, models=product.models, start_year=query.first_year, end_year=query.last_year,",
+            "                               months=query.months, statistic=query.statistic, condition=query.daily_condition)",
+            "    label = DAILY_LABELS[query.variable]",
+            "    units = {\"count\": \"days\", \"spell\": \"days\", \"total\": \"mm\", \"mean\": DAILY_UNITS[query.variable]}[query.statistic]",
+            "    evidence = annual",
+            "    count = int(annual.value.notna().sum())",
+            "    finding = f\"Computed {count} complete series-years.\"",
+            "    if count:",
+            "        spread = model_spread(_window_means(annual, query.first_year, query.last_year))"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dailyReader",
+      "path": "india_resilience_tool/data/daily_climate.py",
+      "file": "daily_climate.py",
+      "role": "Daily data contract",
+      "title": "Daily data contract",
+      "summary": "Reads and checks the pilot manifest, then filters the declared Parquet product to a district and requested years.",
+      "symbols": [
+        {
+          "id": "__init__",
+          "name": "DailyClimateReader",
+          "start": 41,
+          "end": 54,
+          "lines": [
+            "    def __init__(self, root: Path) -> None:",
+            "        self.root = Path(root).resolve()",
+            "        manifest = self.root / \"manifest.json\"",
+            "        self.metadata: dict[str, Any] = json.loads(manifest.read_text(encoding=\"utf-8\")) if manifest.is_file() else {}",
+            "        if self.metadata and self.metadata.get(\"schema_version\") != 1:",
+            "            raise ValueError(\"Unsupported daily climate bundle schema\")",
+            "        self.products = tuple(DailyProduct(**entry) for entry in self.metadata.get(\"products\", []))",
+            "        for product in self.products:",
+            "            path = Path(product.path)",
+            "            if (path.name != product.path or path.suffix != \".parquet\" or product.variable not in DAILY_UNITS",
+            "                    or not product.years or not product.models or not product.unit_keys):",
+            "                raise ValueError(\"Invalid daily climate inventory entry\")",
+            "            if product.historical_through is not None and (",
+            "                product.source_kind != \"projection\" or not product.scenario"
+          ]
+        },
+        {
+          "id": "read",
+          "name": "read()",
+          "start": 59,
+          "end": 70,
+          "lines": [
+            "    def read(self, product: DailyProduct, unit_key: str, start_year: int, end_year: int) -> pd.DataFrame:",
+            "        \"\"\"Return a bounded slice, with missing years left for the time aggregator to account for.\"\"\"",
+            "        if product not in self.products or unit_key not in product.unit_keys:",
+            "            raise ValueError(\"The requested series is outside the published daily climate inventory\")",
+            "        if not 0 \u003c= end_year - start_year \u003c= 150:",
+            "            raise ValueError(\"Select an ordered period spanning at most 151 years\")",
+            "        path = (self.root / product.path).resolve()",
+            "        if path.parent != self.root:",
+            "            raise ValueError(\"Daily climate partition must be within the bundle\")",
+            "        return pq.read_table(path, columns=list(DAILY_COLUMNS), filters=[",
+            "            (\"unit_key\", \"=\", unit_key), (\"year\", \">=\", start_year), (\"year\", \"\u003c=\", end_year),",
+            "        ]).to_pandas()"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dailyCompute",
+      "path": "india_resilience_tool/compute/daily_climate.py",
+      "file": "daily_climate.py",
+      "role": "Daily aggregation",
+      "title": "Daily aggregation",
+      "summary": "Implements climate aggregation on each model's native calendar. Annual results require complete selected dates and daily valid-area coverage. Missing data stays visible.",
+      "symbols": [
+        {
+          "id": "annual_statistics",
+          "name": "annual_statistics()",
+          "start": 65,
+          "end": 81,
+          "lines": [
+            "def annual_statistics(",
+            "    frame: pd.DataFrame, *, models: list[str], start_year: int, end_year: int,",
+            "    months: tuple[int, ...], statistic: str, condition: DailyCondition | None = None,",
+            ") -> pd.DataFrame:",
+            "    \"\"\"Reduce each model and year separately, preserving gaps and ineligible years.",
+            "",
+            "    Counts, totals, spells and means use complete requested periods. Every date",
+            "    must have a finite value covering at least 95% of its polygon. A year can",
+            "    contribute partially to the reported coverage, but its statistic is absent.",
+            "    Spells stop at gaps between selected months and at the calendar-year boundary.",
+            "    \"\"\"",
+            "    if start_year > end_year or not months or any(month not in range(1, 13) for month in months):",
+            "        raise ValueError(\"Select an ordered year range and calendar months\")",
+            "    if statistic not in (\"mean\", \"total\", \"count\", \"spell\") or (statistic in (\"count\", \"spell\") and condition is None):",
+            "        raise ValueError(\"Choose a supported aggregation and an explicit condition for counts and spells\")",
+            "    dates = [\"model\", \"year\", \"month\", \"day\"]",
+            "    if frame.duplicated(dates).any():"
+          ]
+        },
+        {
+          "id": "area_weighted_daily",
+          "name": "area_weighted_daily()",
+          "start": 16,
+          "end": 27,
+          "lines": [
+            "def area_weighted_daily(",
+            "    values: np.ndarray, areas_m2: np.ndarray, polygon_area_m2: float,",
+            ") -> tuple[np.ndarray, np.ndarray]:",
+            "    \"\"\"Reduce time-by-cell values and report the daily share of the full polygon observed.\"\"\"",
+            "    values = np.asarray(values, dtype=float)",
+            "    areas = np.asarray(areas_m2, dtype=float)",
+            "    if (values.ndim != 2 or areas.shape != (values.shape[1],) or not np.isfinite(polygon_area_m2)",
+            "            or polygon_area_m2 \u003c= 0 or not np.isfinite(areas).all() or (areas \u003c= 0).any()):",
+            "        raise ValueError(\"Daily values and polygon overlap areas have incompatible shapes or invalid areas\")",
+            "    valid = np.isfinite(values)",
+            "    weights = np.where(valid, areas, 0.0)",
+            "    area = weights.sum(axis=1)"
+          ]
+        },
+        {
+          "id": "DailyCondition",
+          "name": "DailyCondition",
+          "start": 34,
+          "end": 46,
+          "lines": [
+            "class DailyCondition:",
+            "    \"\"\"Compare daily or annual values against an explicitly defined threshold.\"\"\"",
+            "",
+            "    comparator: str",
+            "    threshold: float",
+            "",
+            "    def __post_init__(self) -> None:",
+            "        if self.comparator not in COMPARATORS or not np.isfinite(self.threshold):",
+            "            raise ValueError(\"A condition needs a finite threshold and a valid comparator\")",
+            "",
+            "    def matches(self, values: np.ndarray | pd.Series) -> np.ndarray | pd.Series:",
+            "        \"\"\"Apply the comparison at the stored precision.\"\"\"",
+            "        return COMPARATORS[self.comparator](values, self.threshold)"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "forecast",
+      "path": "india_resilience_tool/data/hospital_capacity.py",
+      "file": "hospital_capacity.py",
+      "role": "Optional hospital forecast",
+      "title": "Optional hospital forecast",
+      "summary": "Defines the input and validation for the separate hospital shortfall route. It reads forecast and staffed-capacity data when a compatible forecast is configured.",
+      "symbols": [
+        {
+          "id": "BedShortfallData",
+          "name": "BedShortfallData",
+          "start": 15,
+          "end": 24,
+          "lines": [
+            "class BedShortfallData:",
+            "    \"\"\"Complete-period indicators by district and their source and scenario.\"\"\"",
+            "",
+            "    indicators: pd.DataFrame",
+            "    scenario: str",
+            "    start: date",
+            "    end: date",
+            "    as_of: date",
+            "    source: str",
+            "    method: str"
+          ]
+        },
+        {
+          "id": "read_bed_shortfalls",
+          "name": "read_bed_shortfalls()",
+          "start": 27,
+          "end": 42,
+          "lines": [
+            "def read_bed_shortfalls(",
+            "    path: Path, *, district_keys: set[str], window: tuple[date, date] | None = None,",
+            ") -> BedShortfallData:",
+            "    \"\"\"Reduce a sourced catchment forecast to district peak beds and unmet bed-days.",
+            "",
+            "    A district needs all listed catchments on every selected date. Missing rows or",
+            "    null inputs leave that district unevaluable. Surplus beds in one catchment do",
+            "    not cancel a deficit in another. Only aggregate inputs enter the contract.",
+            "    \"\"\"",
+            "    payload = json.loads(path.read_text(encoding=\"utf-8\"))",
+            "    if not isinstance(payload, dict) or payload.get(\"schema_version\") != 1:",
+            "        raise ValueError(\"Unsupported hospital forecast schema\")",
+            "    source, method, scenario = (payload[key] for key in (\"source\", \"method\", \"scenario\"))",
+            "    if not all(isinstance(value, str) and value.strip() for value in (source, method, scenario)):",
+            "        raise ValueError(\"The hospital forecast needs a source, upstream method and named scenario\")",
+            "    begin, finish, as_of = (date.fromisoformat(payload[key]) for key in (\"start_date\", \"end_date\", \"as_of\"))"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evidence",
+      "path": "india_resilience_tool/assistant/evidence.py",
+      "file": "evidence.py",
+      "role": "Reviewed methods and guidance",
+      "title": "Reviewed methods and guidance",
+      "summary": "Holds reviewed indicator methods and scoped district heat-health guidance. It can answer methodology requests without turning them into numerical queries.",
+      "symbols": [
+        {
+          "id": "IndicatorMethod",
+          "name": "IndicatorMethod",
+          "start": 42,
+          "end": 48,
+          "lines": [
+            "class IndicatorMethod:",
+            "    \"\"\"Documented inputs, calculation and a small illustration of one indicator.\"\"\"",
+            "",
+            "    inputs: str",
+            "    calculation: str",
+            "    example: str",
+            "    section: str"
+          ]
+        },
+        {
+          "id": "indicator_method",
+          "name": "indicator_method()",
+          "start": 120,
+          "end": 135,
+          "lines": [
+            "def indicator_method(question: str, catalogue: dict[str, MetricEntry], *,",
+            "                     bundle_manifest: Optional[Path] = None) -> Optional[tuple[str, list[str]]]:",
+            "    \"\"\"Return reviewed calculation details for clearly requested published measures.\"\"\"",
+            "    if not is_method_question(question):",
+            "        return None",
+            "    named = [slug for slug, entry in catalogue.items() if metric_named(question, entry.label, slug)]",
+            "    if _COMPOSITE.search(question) and _EXTERNAL_INDEX.search(question):",
+            "        return (\"For that external score, share the exact index title, release, or methodology link. \"",
+            "                \"The source should identify its input indicators, how they are put on a common scale, \"",
+            "                \"how weights are assigned, and how the components are combined.\", [])",
+            "    composite = bool(_COMPOSITE.search(question) and not _OTHER_METHOD.search(question))",
+            "    if not composite and (len(named) != 1 or named[0] not in _METHODS):",
+            "        return None",
+            "    parts = []",
+            "    if composite:",
+            "        parts.append(\"IRT has no approved composite heat-risk index. It publishes separate physical indicators. \""
+          ]
+        },
+        {
+          "id": "district_heat_guidance",
+          "name": "district_heat_guidance()",
+          "start": 165,
+          "end": 177,
+          "lines": [
+            "def district_heat_guidance(place_label: str, state: str) -> str:",
+            "    \"\"\"Provide proposed district actions and identify the scope of reviewed official records.\"\"\"",
+            "    sections = [",
+            "        f\"**Heat-health planning for {place_label}**\",",
+            "        f\"1. **Activate the response when official alerts arrive.** Have the district emergency operations team \"",
+            "        f\"relay alerts and track acknowledgements from clinics, local bodies and outreach teams. {_SACHET}\",",
+            "        f\"2. **Reduce exposure during hot hours.** Have labour officers and local bodies work with employers to \"",
+            "        f\"move strenuous work to cooler hours and provide water, shade and rest. Track the share of priority \"",
+            "        f\"worksites checked for these measures during alerts. {_PREVENTION}\",",
+            "        f\"3. **Prepare facilities before the hot season.** Have the district health team confirm cooling supplies, \"",
+            "        f\"trained staff, dedicated reception capacity and ambulance referrals. Track facility readiness and \"",
+            "        f\"review heat illness reports and suspected deaths during alerts. {_NCDC}\",",
+            "    ]"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "checks",
+      "path": "india_resilience_tool/assistant/checks.py",
+      "file": "checks.py",
+      "role": "Answer checks",
+      "title": "Answer checks",
+      "summary": "Checks model-written analytical claims against the computed result and flags unsupported wording about risk or vulnerability.",
+      "symbols": [
+        {
+          "id": "analysis_claim_errors",
+          "name": "analysis_claim_errors()",
+          "start": 59,
+          "end": 75,
+          "lines": [
+            "def analysis_claim_errors(text: str, result: OperationResult) -> list[str]:",
+            "    \"\"\"Check clear factual claims against the rows and facts for the chosen analysis.\"\"\"",
+            "    if not text.strip():",
+            "        return [\"State a finding from the result; the explanation is empty.\"]",
+            "    problems = []",
+            "    if result.operation == \"model_agreement\":",
+            "        facts = result.facts",
+            "        if (facts.get(\"smallest_change\") != facts.get(\"largest_change\")",
+            "                and _MODEL_MAGNITUDE.search(text)):",
+            "            problems.append(\"Model agreement here is about direction. The size of the change varies across models.\")",
+            "        if _CROSS_DISTRICT_SUPERLATIVE.search(text):",
+            "            problems.append(\"This analysis measures agreement for one district only.\")",
+            "        return problems",
+            "    if result.operation != \"compare_places\":",
+            "        return problems",
+            "    if _BROAD_HAZARD_COMPARISON.search(text):",
+            "        problems.append(\"Name the compared indicator and avoid a broader heat-hazard comparison.\")"
+          ]
+        },
+        {
+          "id": "unsupported_claims",
+          "name": "unsupported_claims()",
+          "start": 35,
+          "end": 38,
+          "lines": [
+            "def unsupported_claims(text: str) -> list[str]:",
+            "    \"\"\"Sentences that assert risk or vulnerability rather than stating a limit.\"\"\"",
+            "    return [s.strip() for s in _SENTENCES.split(text or \"\")",
+            "            if RISK_TERMS.search(s) and not CAVEATS.search(s)]"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rules",
+      "path": "india_resilience_tool/assistant/rules.py",
+      "file": "rules.py",
+      "role": "Scientific usage rules",
+      "title": "Scientific usage rules",
+      "summary": "Declares model-facing and disclosure rules scoped by indicator or family. The orchestrator uses these alongside the Python checks.",
+      "symbols": [
+        {
+          "id": "UsageRule",
+          "name": "UsageRule",
+          "start": 15,
+          "end": 24,
+          "lines": [
+            "class UsageRule:",
+            "    \"\"\"One model-facing rule attached to a scope (``global``, a family, or a metric slug).\"\"\"",
+            "",
+            "    id: str",
+            "    scope: str",
+            "    text: str",
+            "    enforcement: str",
+            "    disclosure: Optional[str] = None",
+            "    source: str = \"ARCHITECTURE.md 15.7\"",
+            "    status: str = \"draft\""
+          ]
+        },
+        {
+          "id": "rules_for",
+          "name": "rules_for()",
+          "start": 124,
+          "end": 127,
+          "lines": [
+            "def rules_for(slugs: Sequence[str], families: Sequence[str] = (\"heat\",)) -> list[UsageRule]:",
+            "    \"\"\"Return global rules plus rules for the given families and metric slugs.\"\"\"",
+            "    wanted = {\"global\", *families, *slugs}",
+            "    return [rule for rule in RULES if rule.scope in wanted]"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "loopTests",
+      "path": "tests/test_assistant_loop.py",
+      "file": "test_assistant_loop.py",
+      "role": "End-to-end assistant tests",
+      "title": "End-to-end assistant tests",
+      "summary": "Uses small test bundles and a scripted model to check which route runs, what the answer contains and whether follow-up context survives.",
+      "symbols": [
+        {
+          "id": "test_rank_within_state_end_to_end_discloses_defaults",
+          "name": "Rank and disclose defaults",
+          "start": 90,
+          "end": 99,
+          "lines": [
+            "def test_rank_within_state_end_to_end_discloses_defaults(bundle: Path) -> None:",
+            "    model = ScriptedModel([_plan(operation=\"rank\", metric=SLUG, places=[\"Alpha\"], limit=2),",
+            "                           \"Akola leads with 100.0 days, then Wardha with 90.0 days.\"])",
+            "    answer = Assistant(model, bundle, slugs=(SLUG,)).ask(\"Top 2 hottest districts in Alpha?\")",
+            "    assert answer.kind == \"analysis\"",
+            "    assert [r[\"district\"] for r in answer.table[\"rows\"]] == [\"Akola\", \"Wardha\"]",
+            "    assert answer.unverified_numbers == []",
+            "    selection = next(n for n in answer.notes if n.startswith(\"Selection:\"))",
+            "    assert \"SSP2-4.5\" in selection and \"draft default, not in your question\" in selection",
+            "    assert any(\"not observed records\" in n for n in answer.notes)"
+          ]
+        },
+        {
+          "id": "test_provisional_shortlist_ranks_complete_model_medians_and_shows_spread",
+          "name": "Median shortlist",
+          "start": 1209,
+          "end": 1224,
+          "lines": [
+            "def test_provisional_shortlist_ranks_complete_model_medians_and_shows_spread(bundle: Path) -> None:",
+            "    path = bundle / \"metrics\" / SLUG / \"yearly_models/admin/district/state=Alpha.parquet\"",
+            "    frame = pd.read_parquet(path)",
+            "    frame[\"value\"] = frame.district_key.map({\"alpha|nagpur\": 120.0, \"alpha|wardha\": 80.0, \"alpha|akola\": 90.0})",
+            "    frame.loc[frame.district_key.eq(\"alpha|nagpur\") & frame.model.eq(\"M1\"), \"value\"] = 0.0",
+            "    frame.to_parquet(path)",
+            "    assistant = Assistant(ScriptedModel([]), bundle, slugs=(SLUG,))",
+            "    question = \"Which two districts in Alpha have the highest heat risk?\"",
+            "    answer = assistant.ask(question)",
+            "    assert answer.plan.computed_statistic == \"median\" and answer.coverage[\"models_in_rank\"] == 5",
+            "    assert [row[\"district\"] for row in answer.table[\"rows\"]] == [\"Nagpur\", \"Akola\"]",
+            "    first = answer.table[\"rows\"][0]",
+            "    assert (first[\"value\"], first[\"Model minimum\"], first[\"Model maximum\"]) == (120.0, 0.0, 120.0)",
+            "    assert first[\"Models selecting this place\"] == 4",
+            "    explicit_mean = assistant.ask(question + \" Use ensemble mean.\")",
+            "    assert explicit_mean.table[\"rows\"][0][\"district\"] == \"Akola\""
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dailyTests",
+      "path": "tests/test_daily_climate.py",
+      "file": "test_daily_climate.py",
+      "role": "Daily route and calculation tests",
+      "title": "Daily route and calculation tests",
+      "summary": "Exercises daily coverage, threshold operators, and matched model sets for future scenario summaries.",
+      "symbols": [
+        {
+          "id": "test_daily_request_retains_comparators_and_crossing_windows",
+          "name": "Threshold operators",
+          "start": 67,
+          "end": 80,
+          "lines": [
+            "def test_daily_request_retains_comparators_and_crossing_windows(daily_bundle: DailyClimateReader) -> None:",
+            "    places = [Place(\"Alpha\", \"Nagpur\", \"alpha|nagpur\")]",
+            "    query, product, place = resolve_daily_query(",
+            "        \"When will Nagpur see at least 30 days above 40°C in January under SSP2-4.5, 2040–2050?\",",
+            "        daily_bundle, places,",
+            "    )",
+            "    result = execute_daily_query(daily_bundle, product, place, query)",
+            "    assert query.daily_condition == DailyCondition(\">\", 40)",
+            "    assert query.crossing_condition == DailyCondition(\">=\", 30)",
+            "    assert result.rows == [{\"model\": \"A\", \"first year\": None, \"first qualifying 10-year window ends\": None,",
+            "                            \"onset evidence\": \"No crossing in complete windows\"},",
+            "                           {\"model\": \"B\", \"first year\": 2040, \"first qualifying 10-year window ends\": None,",
+            "                            \"onset evidence\": \"No complete window\"}]",
+            "    assert len(result.facts[\"annual_rows\"]) == 22 and result.coverage[\"series_years_complete\"] == 21"
+          ]
+        },
+        {
+          "id": "test_onset_context_uses_complete_matched_models_for_scenario_summaries",
+          "name": "Matched model set",
+          "start": 98,
+          "end": 112,
+          "lines": [
+            "def test_onset_context_uses_complete_matched_models_for_scenario_summaries() -> None:",
+            "    models = [\"A\", \"B\", \"C\"]",
+            "    years = list(range(1951, 1961)) + list(range(2041, 2061))",
+            "    first = pd.DataFrame([(model, year, count) for model, count in zip(models, [42, 52, 95])",
+            "                          for year in years], columns=[\"model\", \"year\", \"value\"])",
+            "    second = first.assign(value=first.value + 10)",
+            "    second.loc[(second.model == \"C\") & (second.year == 2041), \"value\"] = np.nan",
+            "    primary = DailyProduct(\"projection\", \"models\", \"ssp245\", \"tasmax\", \"district\", \"primary.parquet\",",
+            "                           models, years, [\"alpha|nagpur\"], 2014)",
+            "    secondary = DailyProduct(\"projection\", \"models\", \"ssp585\", \"tasmax\", \"district\", \"secondary.parquet\",",
+            "                             models, years, [\"alpha|nagpur\"], 2014)",
+            "    query = DailyQuery(\"tasmax\", \"projection\", \"ssp245\", 1951, 2060, (1,), \"count\", \"crossing\",",
+            "                      DailyCondition(\">\", 40), DailyCondition(\">\", 30))",
+            "    finding = _onset_context(first, query, primary, other_scenarios=[(secondary, second)])",
+            "    assert \"historical simulation window (1951–1960)\" in finding"
+          ]
+        }
+      ]
+    }
+  ],
+  "layers": [
+    {
+      "name": "Entry points",
+      "modules": [
+        "ui",
+        "cli"
+      ]
+    },
+    {
+      "name": "Planning and orchestration",
+      "modules": [
+        "loop",
+        "plan",
+        "context",
+        "catalogue",
+        "llm"
+      ]
+    },
+    {
+      "name": "Data and calculations",
+      "modules": [
+        "store",
+        "operations",
+        "daily",
+        "dailyReader",
+        "dailyCompute",
+        "forecast"
+      ]
+    },
+    {
+      "name": "Evidence and checks",
+      "modules": [
+        "evidence",
+        "checks",
+        "rules"
+      ]
+    },
+    {
+      "name": "Tests",
+      "modules": [
+        "loopTests",
+        "dailyTests"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "ui",
+      "to": "loop",
+      "label": "_ask() calls Assistant.ask() with previous and pending context."
+    },
+    {
+      "from": "cli",
+      "to": "loop",
+      "label": "main() creates the same Assistant and calls ask()."
+    },
+    {
+      "from": "loop",
+      "to": "plan",
+      "label": "Direct route resolvers produce ResolvedPlan. _resolve() calls validate_plan() for a model proposal."
+    },
+    {
+      "from": "loop",
+      "to": "llm",
+      "label": "_resolve() calls ChatModel.chat() for a draft plan. _explain() can call it for prose."
+    },
+    {
+      "from": "loop",
+      "to": "context",
+      "label": "ask() calls fresh_question() when a clarification is pending."
+    },
+    {
+      "from": "loop",
+      "to": "catalogue",
+      "label": "Initializes the catalogue and checks published capabilities."
+    },
+    {
+      "from": "loop",
+      "to": "store",
+      "label": "_execute() and _execute_shortlist() read masters and annual model windows."
+    },
+    {
+      "from": "loop",
+      "to": "operations",
+      "label": "_execute() dispatches analyses and consumes OperationResult."
+    },
+    {
+      "from": "loop",
+      "to": "daily",
+      "label": "_daily_answer() calls resolve_daily_query() and execute_daily_query()."
+    },
+    {
+      "from": "loop",
+      "to": "forecast",
+      "label": "_bed_shortfall_answer() calls read_bed_shortfalls() when a forecast is present."
+    },
+    {
+      "from": "loop",
+      "to": "evidence",
+      "label": "_source_answer() retrieves indicator methods and district guidance."
+    },
+    {
+      "from": "loop",
+      "to": "checks",
+      "label": "_explain() and _audit() check generated claims and wording."
+    },
+    {
+      "from": "loop",
+      "to": "rules",
+      "label": "Prompts and disclosures select applicable rules through rules_for()."
+    },
+    {
+      "from": "plan",
+      "to": "context",
+      "label": "_apply_selections() uses explicit wording, inherited choices and defaults."
+    },
+    {
+      "from": "plan",
+      "to": "catalogue",
+      "label": "Validation checks MetricEntry and its published scenario, period and statistic."
+    },
+    {
+      "from": "daily",
+      "to": "dailyReader",
+      "label": "execute_daily_query() reads the district and year window."
+    },
+    {
+      "from": "daily",
+      "to": "dailyCompute",
+      "label": "execute_daily_query() calls annual_statistics() with the requested condition."
+    },
+    {
+      "from": "daily",
+      "to": "operations",
+      "label": "Uses model_spread() and returns OperationResult."
+    },
+    {
+      "from": "checks",
+      "to": "operations",
+      "label": "analysis_claim_errors() reads the computed OperationResult."
+    },
+    {
+      "from": "loopTests",
+      "to": "loop",
+      "label": "Tests exercise Assistant.ask() through the same public entry point."
+    },
+    {
+      "from": "loopTests",
+      "to": "llm",
+      "label": "ScriptedModel supplies expected model replies in tests."
+    },
+    {
+      "from": "dailyTests",
+      "to": "daily",
+      "label": "Tests resolve and execute daily questions."
+    },
+    {
+      "from": "dailyTests",
+      "to": "dailyCompute",
+      "label": "Tests cover annual calculations and spatial coverage."
+    }
+  ],
+  "reading": [
+    {
+      "module": "loop",
+      "symbol": "ask",
+      "label": "Assistant.ask()"
+    },
+    {
+      "module": "plan",
+      "symbol": "validate_plan",
+      "label": "validate_plan()"
+    },
+    {
+      "module": "loop",
+      "symbol": "_execute",
+      "label": "Assistant._execute()"
+    },
+    {
+      "module": "operations",
+      "symbol": "OperationResult",
+      "label": "OperationResult"
+    },
+    {
+      "module": "loop",
+      "symbol": "Answer",
+      "label": "Answer"
+    }
+  ]
+}
+</script>
+  <script>
+    (() => {
+      const data = JSON.parse(document.getElementById("codebase-data").textContent);
+      const modules = Object.fromEntries(data.modules.map(item => [item.id, item]));
+      const find = id => document.getElementById(id);
+      const map = find("map");
+      const sequence = find("sequence");
+      const heading = find("module-title");
+      const symbolBar = find("symbols");
+      const connections = find("connections");
+      const moduleButtons = new Map();
+      let selected = { module: "loop", symbol: "ask" };
+
+      function element(tag, text, className) {
+        const result = document.createElement(tag);
+        if (text) result.textContent = text;
+        if (className) result.className = className;
+        return result;
+      }
+
+      function button(className, handler) {
+        const result = element("button", "", className);
+        result.type = "button";
+        result.addEventListener("click", handler);
+        return result;
+      }
+
+      function showSymbol(symbolId) {
+        const current = modules[selected.module];
+        const symbol = current.symbols.find(item => item.id === symbolId);
+        selected.symbol = symbolId;
+        for (const node of symbolBar.children) {
+          node.setAttribute("aria-pressed", String(node.dataset.symbol === symbolId));
+        }
+        find("line-range").textContent = "Lines " + symbol.start + "–" + symbol.end;
+        const sourceLink = find("source-link");
+        sourceLink.href = "../../" + current.path + "#L" + symbol.start;
+        find("excerpt").textContent = symbol.lines.map((line, index) =>
+          String(symbol.start + index).padStart(4, " ") + "  " + line
+        ).join("\n");
+      }
+
+      function renderModule(id, symbolId, focusDetail = false) {
+        const current = modules[id];
+        selected = { module: id, symbol: symbolId || current.symbols[0].id };
+        const edges = data.edges.filter(edge => edge.from === id || edge.to === id);
+        const related = new Set(edges.map(edge => edge.from === id ? edge.to : edge.from));
+        for (const [moduleId, node] of moduleButtons) {
+          node.setAttribute("aria-pressed", String(moduleId === id));
+          node.dataset.related = String(related.has(moduleId));
+        }
+        find("module-path").textContent = current.path;
+        heading.textContent = current.title;
+        find("module-summary").textContent = current.summary;
+        symbolBar.replaceChildren();
+        for (const symbol of current.symbols) {
+          const node = button("symbol", () => showSymbol(symbol.id));
+          node.dataset.symbol = symbol.id;
+          node.textContent = symbol.name;
+          symbolBar.append(node);
+        }
+        showSymbol(selected.symbol);
+        connections.replaceChildren();
+        for (const edge of edges) {
+          const outgoing = edge.from === id;
+          const target = outgoing ? edge.to : edge.from;
+          const item = element("li");
+          const node = button("edge", () => renderModule(target, null, true));
+          const arrow = element("span", outgoing ? "→" : "←", "arrow");
+          arrow.setAttribute("aria-hidden", "true");
+          const text = element("span");
+          text.append(element("code", modules[target].file),
+                      element("span", (outgoing ? "To: " : "From: ") + edge.label, "role"));
+          node.append(arrow, text);
+          item.append(node);
+          connections.append(item);
+        }
+        if (focusDetail) heading.focus();
+      }
+
+      find("snapshot").textContent = data.snapshot;
+      for (const [index, step] of data.reading.entries()) {
+        if (index) {
+          const arrow = element("span", "→", "arrow");
+          arrow.setAttribute("aria-hidden", "true");
+          sequence.append(arrow);
+        }
+        const node = button("step", () => renderModule(step.module, step.symbol, true));
+        node.append(element("code", step.label));
+        sequence.append(node);
+      }
+      for (const layer of data.layers) {
+        const section = element("section", "", "layer");
+        section.append(element("h3", layer.name));
+        const row = element("div", "", "modules");
+        for (const id of layer.modules) {
+          const item = modules[id];
+          const node = button("module", () => renderModule(id, null, true));
+          node.dataset.module = id;
+          node.append(element("span", item.file, "file-name"), element("span", item.role, "role"));
+          moduleButtons.set(id, node);
+          row.append(node);
+        }
+        section.append(row);
+        map.append(section);
+      }
+      renderModule(selected.module, selected.symbol);
+    })();
+  </script>
+</body>
+</html>
