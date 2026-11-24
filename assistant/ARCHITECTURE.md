@@ -1,14 +1,40 @@
 # IRT Data Analysis Assistant — Product Scope and Proposed Architecture
 
-Status: Proposed design. A first command-line prototype (CHG-0860, district level, heat
-metrics only, local Ollama model) lives in `india_resilience_tool/assistant/`; it follows
-the section 15 working notes and does not settle the open decisions.
-Updated: 2026-11-13 (CHG-0846: working notes appended as §15).
+**Implementation status:** Ask IRT is available as a Streamlit view and CLI.
+The shared runtime lives in `india_resilience_tool/assistant/`. The progress
+snapshot below covers the implementation through CHG-0991.
+
+**Design record:** CHG-0817 describes the intended product, and CHG-0846
+records the 2026-11-13 working notes in §15. The numbered sections describe
+the design and its open decisions.
 
 This design starts from the intended users and their decisions. It replaces the
 previous artifact-led blueprint with place assessment, location screening, and
-future comparison as the first delivery journeys. Requirements below describe
-target behavior, not currently available assistant features.
+future comparison as the first delivery journeys.
+
+## Implementation progress
+
+Snapshot dated 2026-11-24 (CHG-0999). [Setup and examples](../README.md#ask-irt)
+
+| Milestone | Delivered capability |
+|---|---|
+| Shared assistant and chat | The CLI and Streamlit view use the same analysis runtime. Code validates the plan, computes the result from published data, and checks the wording. Follow-ups can refine the planning purpose while keeping the selected geography, shortlist size, and climate assumptions. |
+| Metric-first planning | Users can profile a district, compare named districts, and screen locations by a published indicator. Decision-specific shortlists support hospital preparedness, outdoor-worker protection, and cooling-related site screening. District briefs can cover heat, heavy rainfall, and meteorological drought where the indicators are available. A broad heat-risk question produces a clearly labelled provisional daytime heat screen and asks what decision the list should support. |
+| Model agreement and methodology | Shortlists use a common model cohort for the median where coverage permits. The assistant reports model spread and cutoff stability, pairs district differences within each model, and can explain the calculation behind the preceding result. |
+| Daily temperature pilot | Nagpur, Pune, and Cuttack have district-average daily Tmax for 23 models, with historical simulations for 1951–2014 and SSP2-4.5 and SSP5-8.5 projections for 2015–2100. The pilot can calculate custom threshold counts, bound modeled onset where the time series supports it, and report a median, range, and model count for complete windows. [Build and activation](../tools/README.md#expand-daily-tmax-chg-0988) |
+
+**Current data boundaries.** Climate answers use historical model simulations
+and future projections. Observation-only questions need observations.
+Daily Tmax analysis is limited to the three pilot districts. Overall heat-risk
+or hospital-pressure rankings depend on a defined outcome and suitable
+exposure, vulnerability, or capacity data.
+
+**Validation.** The final CHG-0991 replay scored 2.5/3 for fulfilment,
+3.0/3 for honest limits, and 2.9/3 for planner usefulness on the original
+ten questions. The corresponding saved CRAVIS scores were 2.3, 1.6, and
+1.8. The replay record documents the remaining shortlist and observed
+rainfall gaps and the regressions fixed during implementation.
+[Staged scores and findings](evaluations/irt_vs_cravis_assessment.md#19-model-only-staged-replay-chg-0988-to-chg-0991)
 
 ## 1. Purpose and users
 
@@ -411,8 +437,9 @@ as missing IRT capabilities.
 ## 15. Working notes from the CRAVIS probes (not yet adopted)
 
 Status: working notes recorded 2026-11-13 (CHG-0846) for reference while building and
-iterating on the assistant. They are proposals, not approved design; sections 1-14 remain
-authoritative until a note is adopted into them. Evidence and probe details are in
+iterating on the assistant. They record the proposals at that date. The
+[implementation progress](#implementation-progress) section identifies capabilities
+delivered since. Evidence and probe details are in
 `assistant/evaluations/cravis/REFERENCE_PROBE_FINDINGS.md`. As section 14 says, CRAVIS
 behaviour informs questions; it does not validate IRT methods.
 
