@@ -124,6 +124,21 @@ compares a national run's district areas with WRI Aqueduct Floods v2 coastal
 rasters already downloaded to `<dir>` (CHG-0815). Read-only; downloads nothing.
 Pass `--admin-dir` or set `IRT_DATA_DIR` for the district boundaries.
 
+## Cyclone Risk design mockup (CHG-0998)
+
+Design-support only: nothing here is published to `processed_optimised`. Method, provenance and
+limitations: [`docs/cyclone/README.md`](../docs/cyclone/README.md).
+
+| Command | Purpose | Reads | Writes |
+|---|---|---|---|
+| `python -m tools.cyclone.build_mockup --dry-run` | List inputs and outputs, write nothing | — | — |
+| `python -m tools.cyclone.build_mockup` | Compute IRIS cyclone wind hazard for all 784 districts (about 10-20 min), add IBTrACS observed passages, render the mockup | `IRT_DATA_DIR/cyclone/sources/{iris,ibtracs,climada}/`, `IRT_DATA_DIR/{districts,states}_4326.geojson` | `IRT_DATA_DIR/cyclone/derived/cyclone_district_metrics.csv`, `.../cyclone_mockup_payload.json`, `docs/cyclone/cyclone_risk_mockup.html` (replaced) |
+| `python -m tools.cyclone.build_mockup --from-payload` | Re-render the HTML after a template edit, without recomputing. `--refresh-observed` also recomputes only the IBTrACS observed layer | `IRT_DATA_DIR/cyclone/derived/cyclone_mockup_payload.json` | `docs/cyclone/cyclone_risk_mockup.html` |
+| `python -m tools.cyclone.plot_observed_figure` | Static A4 PDF: observed cyclones near each district (1980-2025) with all tracks coloured by IMD category; `--dry-run`, `--preview PNG` | `IRT_DATA_DIR/cyclone/derived/cyclone_mockup_payload.json`, `IRT_DATA_DIR/{districts,states}_4326.geojson` | `docs/cyclone/cyclone_observed_tracks.pdf` (replaced) |
+
+Flags: `--sources DIR`, `--derived DIR`, `--html PATH`. Source provenance and licences are in
+`IRT_DATA_DIR/cyclone/sources/SOURCES.md`. Tests: `python -m pytest -q tests/test_cyclone_iris_hazard.py`.
+
 ## Coastal HydroMT–SFINCS pilot (CHG-0785)
 
 `python -m tools.coastal.domain_sources --directory <new-directory>` downloads
