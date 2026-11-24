@@ -517,6 +517,25 @@ below 1 mm/day. Check the resulting chart and method. Include the state
 for ambiguous district names and specify calendar months for seasons
 outside the monsoon, pre-monsoon and post-monsoon aliases.
 
+#### Extend the pilot Tmax history (CHG-0986)
+
+From the repository root, verify the base pilot and the raw NEX directory.
+The dry run checks canonical district keys, boundary identity, and each
+historical source file. The build adds historical Tmax for the same pilot
+districts and models, and publishes a new local bundle with the other
+partitions carried over. The optional manifest field `historical_through`
+marks the end of the historical experiment.
+
+```powershell
+Get-Item scratch/daily_climate_pilot/chg0969/manifest.json, ../irt_data/r1i1p1f1/historical/tasmax
+$irtPilotInputs = (Resolve-Path ../irt_data).Path
+python -m tools.optimized.build_daily_climate --district Maharashtra:Nagpur --district Maharashtra:Pune --district Odisha:Cuttack --nex-root "$irtPilotInputs/r1i1p1f1" --base-bundle scratch/daily_climate_pilot/chg0969 --history-start 1951 --output scratch/daily_climate_pilot/chg0986 --dry-run
+python -m tools.optimized.build_daily_climate --district Maharashtra:Nagpur --district Maharashtra:Pune --district Odisha:Cuttack --nex-root "$irtPilotInputs/r1i1p1f1" --base-bundle scratch/daily_climate_pilot/chg0969 --history-start 1951 --output scratch/daily_climate_pilot/chg0986
+Get-Item scratch/daily_climate_pilot/chg0986/manifest.json
+$env:IRT_ASSISTANT_DAILY_DIR = (Resolve-Path scratch/daily_climate_pilot/chg0986).Path
+python -m india_resilience_tool.assistant.cli --json "When is Nagpur likely to start seeing more than 30 days a year above 40 °C?"
+```
+
 | Script | Purpose | Run |
 |---|---|---|
 | `tools/pipeline/compute_indices_multiprocess.py` | Build processed climate index artifacts for admin and hydro levels, with validated completion markers (P/PET compute and ensemble markers require the current aridity methodology version), source-inventory prewarm, optional `--skip-existing`, targeted `--overwrite` cleanup, and an immediate bootstrap banner before the heavy runtime imports | `python -m tools.pipeline.compute_indices_multiprocess --help` |

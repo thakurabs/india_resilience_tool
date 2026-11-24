@@ -5,8 +5,9 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
+from shutil import copy2, rmtree
 from tempfile import TemporaryDirectory
 
 import geopandas as gpd
@@ -21,11 +22,12 @@ from india_resilience_tool.compute.gridfirst_spatial import (
     normalize_lat_lon, subset_grid_by_index,
 )
 from india_resilience_tool.data.adm2_loader import ensure_key_column, load_local_adm2
-from india_resilience_tool.data.daily_climate import DAILY_COLUMNS, DAILY_UNITS, DailyProduct
+from india_resilience_tool.data.daily_climate import DAILY_COLUMNS, DAILY_UNITS, DailyClimateReader, DailyProduct
 from india_resilience_tool.utils.naming import alias
 from paths import get_paths_config
 
 IMD_VARIABLES = {"pr": "rain", "tasmax": "tmax", "tasmin": "tmin"}
+NEX_SOURCE = "Local NEX-GDDP-CMIP6 r1i1p1f1 daily inputs"
 
 
 def _select_districts(boundary: Path, labels: list[str]) -> gpd.GeoDataFrame:
@@ -104,7 +106,7 @@ def _product_files(args: argparse.Namespace) -> list[tuple[str, str, str, str | 
                       for model in args.model for year in range(first, last + 1)]
             files = [(model, year, path) for model, year, path in inputs if path.is_file()]
             if files:
-                products.append(("projection", "Local NEX-GDDP-CMIP6 r1i1p1f1 daily inputs", variable, args.scenario, files))
+                products.append(("projection", NEX_SOURCE, variable, args.scenario, files))
     if not products:
         raise ValueError("No daily input files matched the selected products")
     return products
@@ -124,6 +126,73 @@ def _imd_frame(root: Path, variable: str, year: int, reducer: _DistrictReducer) 
     return reducer.reduce(da, "IMD", year, variable, observed=True)
 
 
+def _extend_tasmax_history(args: argparse.Namespace) -> int:
+    """Backfill Tmax for the same pilot districts and models, retaining the original products."""
+    base = DailyClimateReader(args.base_bundle)
+    candidates = [p for p in base.products if p.source_kind == "projection" and p.variable == "tasmax"
+                  and p.scenario == args.scenario]
+    if len(candidates) != 1:
+        raise ValueError("The base bundle must contain one matching projected Tmax product")
+    product = candidates[0]
+    if product.source != NEX_SOURCE or min(product.years) != 2015 or product.historical_through is not None:
+        raise ValueError("The base must contain the original NEX projection beginning in 2015")
+    root = args.nex_root
+    first_year = args.history_start
+    if not 1950 <= first_year <= 2014:
+        raise ValueError("Select a historical starting year between 1950 and 2014")
+    if base.metadata.get("boundary_sha256") != boundary_content_hash(args.boundary):
+        raise ValueError("The daily pilot boundary differs from the base bundle")
+    districts = _select_districts(args.boundary, args.district)
+    if set(districts.unit_key) != set(product.unit_keys):
+        raise ValueError("Use the same districts as the base Tmax product")
+    sources = [(model, year, root / "historical" / "tasmax" / model / f"{year}.nc")
+               for model in product.models for year in range(first_year, 2015)]
+    missing = [path for _, _, path in sources if not path.is_file()]
+    if missing:
+        raise ValueError(f"{len(missing)} required historical inputs are missing. First missing file is {missing[0]}")
+    print(f"Historical Tmax extension for {len(product.unit_keys)} districts and {len(product.models)} models "
+          f"from {first_year} through 2014. Verified {len(sources)} inputs.", flush=True)
+    if args.dry_run:
+        return 0
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    reducer = _DistrictReducer(districts)
+    manifest = dict(base.metadata)
+    product_extended = replace(product, years=sorted(set(product.years) | set(range(first_year, 2015))),
+                               historical_through=2014)
+    manifest["products"] = [asdict(product_extended if entry == product else entry) for entry in base.products]
+    inventory = [{"path": str(path), "size": path.stat().st_size, "mtime_ns": path.stat().st_mtime_ns}
+                 for _, _, path in sources]
+    manifest["historical_tasmax_inventory"] = {"partition": product.path, "files": inventory,
+        "sha256": hashlib.sha256(json.dumps(inventory, sort_keys=True).encode()).hexdigest()}
+    with TemporaryDirectory(dir=args.output.parent) as temp:
+        stage = Path(temp) / "bundle"
+        stage.mkdir()
+        for entry in base.products:
+            if entry != product:
+                copy2(base.root / entry.path, stage / entry.path)
+        frames = [pd.read_parquet(base.root / product.path)]
+        for model in product.models:
+            print(f"Reducing historical Tmax for {model}", flush=True)
+            frames.extend(_nex_frame(path, "tasmax", model, year, reducer)
+                          for source_model, year, path in sources if source_model == model)
+        merged = pd.concat(frames, ignore_index=True).sort_values(["unit_key", "model", "year", "month", "day"])
+        merged.to_parquet(stage / product.path, index=False, row_group_size=8192)
+        # Some Windows readers hold directory handles after reading Parquet. Publish
+        # into a new directory and make it discoverable only once its manifest is complete.
+        args.output.mkdir(exist_ok=False)
+        try:
+            for entry in base.products:
+                copy2(stage / entry.path, args.output / entry.path)
+            temporary_manifest = args.output / "manifest.tmp"
+            temporary_manifest.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+            temporary_manifest.replace(args.output / "manifest.json")
+        except OSError:
+            rmtree(args.output)
+            raise
+    print(f"Published the extended daily pilot to {args.output}", flush=True)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     """Build an immutable daily dataset using an explicit, bounded list of districts."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -135,12 +204,23 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--nex-years", type=int, nargs=2, metavar=("FIRST", "LAST"))
     parser.add_argument("--model", action="append")
     parser.add_argument("--scenario", default="ssp245", choices=("ssp245", "ssp585"))
+    parser.add_argument("--base-bundle", type=Path, help="Existing pilot to retain while backfilling Tmax.")
+    parser.add_argument("--history-start", type=int, help="First historical year for the bounded Tmax backfill.")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
-    if args.nex_root and (not args.model or not args.nex_years or not 0 <= args.nex_years[1] - args.nex_years[0] <= 70):
-        parser.error("--nex-root requires --model and an ordered --nex-years range spanning up to 71 years")
     if args.output.exists():
         parser.error("Choose a new output directory")
+    if args.base_bundle is not None or args.history_start is not None:
+        if (args.base_bundle is None or args.history_start is None or args.nex_root is None or args.imd_root
+                or args.nex_years or args.model):
+            parser.error("Historical extension needs --base-bundle, --history-start and --nex-root. "
+                         "It uses the districts and models in the base product.")
+        try:
+            return _extend_tasmax_history(args)
+        except (ValueError, OSError) as exc:
+            parser.error(str(exc))
+    if args.nex_root and (not args.model or not args.nex_years or not 0 <= args.nex_years[1] - args.nex_years[0] <= 70):
+        parser.error("--nex-root requires --model and an ordered --nex-years range spanning up to 71 years")
     products = _product_files(args)
     if args.dry_run:
         for kind, _, variable, scenario, files in products:

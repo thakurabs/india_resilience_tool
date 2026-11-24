@@ -226,6 +226,7 @@ def screen_heat_drought(
     heat: pd.DataFrame, heat_column: str, drought: pd.DataFrame, drought_column: str, *,
     heat_minimum: ScreenMinimum, drought_minimum: ScreenMinimum, sort_by: Optional[str] = None,
     previous_minima: Optional[tuple[ScreenMinimum, ScreenMinimum]] = None,
+    provisional: tuple[str, ...] = (),
 ) -> OperationResult:
     """Apply both lower bounds to aligned district masters and retain every published district."""
     key = _require_district_keys(heat, drought)
@@ -277,6 +278,17 @@ def screen_heat_drought(
     columns = ["district", "state", *headings, "Screen result"]
     facts = {"qualifying": [f"{row['district']} ({row['state']})"
                             for row in qualifying[metadata].to_dict(orient="records")], "near_cutoff": near}
+    if provisional and evaluated.any():
+        sensitivity = []
+        for name, heading, minimum, other_passes, step in (
+            ("heat", heat_heading, heat_minimum, dry, 10), ("drought", drought_heading, drought_minimum, hot, .25),
+        ):
+            if name not in provisional:
+                continue
+            counts = [int((evaluated & other_passes & ScreenMinimum(value).meets(values[heading])).sum())
+                      for value in (minimum.value - step, minimum.value + step)]
+            sensitivity.append((name, step, *counts))
+        facts["sensitivity"] = sensitivity
     if previous_minima is not None:
         before_heat, before_drought = previous_minima
         before = evaluated & before_heat.meets(values[heat_heading]) & before_drought.meets(values[drought_heading])
@@ -686,21 +698,67 @@ def shortlist_stability(
     }
 
 
+def paired_model_changes(
+    annual: pd.DataFrame, *, scenario: str, period: str, baseline_period: str, keys: set[str],
+) -> pd.DataFrame:
+    """Return district-by-model changes with a complete series in each period."""
+    data = annual.loc[annual["district_key"].isin(keys) & annual["model"].notna()]
+    baseline = _complete_model_means(data, "district_key", "historical", baseline_period)
+    future = _complete_model_means(data, "district_key", scenario, period)
+    return (future - baseline).dropna().unstack("model")
+
+
+def _adverse_model_shortlists(changes: pd.DataFrame, limit: int, higher_is_worse: bool) -> pd.DataFrame:
+    signed = changes if higher_is_worse else -changes
+    rounded = signed.round(DISPLAY_DECIMALS)
+    return rounded.where(rounded > 0).rank(axis=0, method="min", ascending=False).le(limit)
+
+
+def cross_hazard_model_agreement(
+    changes: dict[str, tuple[pd.DataFrame, bool]], places: list[Place], *, limit: int,
+    scenario: str, period: str, baseline_period: str, scope: str,
+) -> Optional[OperationResult]:
+    """Compare model shortlist agreement across indicators on the same models and districts."""
+    frames = [frame for frame, _ in changes.values()]
+    models = sorted(set.intersection(*(set(frame.columns) for frame in frames)))
+    keys = sorted(set.intersection(*(set(frame[models].dropna().index) for frame in frames)))
+    if len(models) < 2 or len(keys) < 2:
+        return None
+    names = {place.key: place for place in places}
+    columns = ["indicator", "most-selected district example", "models for that district",
+               "districts selected by any model", "districts selected by every model"]
+    rows = []
+    shared = set(keys)
+    for label, (frame, higher) in changes.items():
+        counts = _adverse_model_shortlists(frame.loc[keys, models], limit, higher).sum(axis=1)
+        leaders = counts.index[(counts == counts.max()) & counts.gt(0)]
+        example = names[leaders[0]].label if len(leaders) else None
+        unanimous = set(counts.index[counts.eq(len(models))])
+        shared &= unanimous
+        rows.append(dict(zip(columns, (label, example, int(counts.max()), int(counts.gt(0).sum()), len(unanimous)))))
+    return OperationResult(
+        "spatial_agreement", f"Model shortlist agreement across hazards for {scope}", columns, rows,
+        (f"Each model's mean for {period} ({scenario}) minus {baseline_period} (historical). "
+         f"Each model selects up to {limit} districts on each indicator, including ties at one decimal place. "
+         "Selection uses adverse changes only. Model counts describe this ensemble."),
+        coverage={"units_total": len(names), "units_comparable": len(keys), "models_used": len(models)},
+        facts={"all_models_all_indicators": sorted(names[key].label for key in shared)},
+    )
+
+
 def spatial_agreement(
     annual: pd.DataFrame, places: list[Place], *, scenario: str, period: str, baseline_period: str,
     limit: int, metric_label: str, units: str, higher_is_worse: bool, scope: str,
 ) -> OperationResult:
     """Count models placing the same district among their largest adverse changes."""
     names = {place.key: place for place in places}
-    keys = ["district_key", "model"]
-    data = annual[annual["district_key"].isin(names) & annual["model"].notna()].copy()
-    baseline = _complete_model_means(data, keys[0], "historical", baseline_period)
-    future = _complete_model_means(data, keys[0], scenario, period)
-    deltas = (future - baseline).dropna().unstack("model")
+    deltas = paired_model_changes(annual, scenario=scenario, period=period, baseline_period=baseline_period,
+                                  keys=set(names))
     models_used = len(deltas.columns)
     common = deltas.dropna()
     coverage = {"units_total": len(names), "units_comparable": len(common),
-                "models_published": data["model"].nunique(), "models_used": models_used}
+                "models_published": annual.loc[annual["district_key"].isin(names), "model"].nunique(),
+                "models_used": models_used}
     columns = ["district", "state", "models in shortlist", "share of models (%)",
                f"median change ({units})", f"lowest change ({units})", f"highest change ({units})"]
     direction = "increase" if higher_is_worse else "decrease"
@@ -718,10 +776,7 @@ def spatial_agreement(
         return result
     if models_used < MIN_MODELS:
         result.notes.append(f"Only {models_used} models had paired data. Treat their agreement as indicative.")
-    signed = common if higher_is_worse else -common
-    rounded = signed.round(DISPLAY_DECIMALS)
-    ranks = rounded.where(rounded > 0).rank(axis=0, method="min", ascending=False)
-    included = ranks.le(limit).sum(axis=1)
+    included = _adverse_model_shortlists(common, limit, higher_is_worse).sum(axis=1)
     result.facts.update(ever_selected=int(included.gt(0).sum()), always_selected=int(included.eq(models_used).sum()))
     summary = pd.DataFrame({
         "count": included, "median": common.median(axis=1), "min": common.min(axis=1), "max": common.max(axis=1),

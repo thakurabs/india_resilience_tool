@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import asdict, dataclass, field, replace
+from datetime import date
 from math import isfinite
 from typing import Any, Callable, Optional
 
@@ -37,6 +38,7 @@ HISTORICAL_OPERATIONS = ("rank", "compare_places")
 OUTDOOR_WORK_METRIC = "wbgt_outdoor_route_b_days_ge_30"
 OUTDOOR_WORK_RE = re.compile(
     r"\boutdoors?\b[^.?!]*\b(work|workers?|labou?r\w*|jobs?)\b"
+    r"|\b(?:work(?:ing|s)?|labou?r(?:ing|s)?)\s+(?:outdoors?|outside)\b"
     r"|\b(labou?rers?|construction workers?|farm ?workers?|agricultural workers?|street vendors?)\b",
     re.IGNORECASE)
 KINDS = ("analysis", "clarify", "unsupported")
@@ -210,12 +212,23 @@ class RankRequest:
 
 
 @dataclass(frozen=True)
+class BedShortfallRequest:
+    """Geography, list size and any specified selection for the hospital outcome."""
+
+    state: Optional[str]
+    limit: int
+    scenario: Optional[str]
+    window: Optional[tuple[date, date]]
+
+
+@dataclass(frozen=True)
 class HeatDroughtScreen:
     """The two chosen lower bounds and optional evidence-table ordering."""
 
     heat: Optional[ScreenMinimum] = None
     drought: Optional[ScreenMinimum] = None
     sort_by: Optional[str] = None
+    provisional: tuple[str, ...] = ()
 
 
 @dataclass
@@ -241,6 +254,7 @@ class ResolvedPlan:
     rank_request: Optional[RankRequest] = None
     admin_level: str = "district"
     shortlist_purpose: Optional[str] = None
+    evidence_metrics: tuple[MetricEntry, ...] = ()
     heat_drought: Optional[HeatDroughtScreen] = None
     threshold: Optional[float] = None
     threshold_comparator: str = "≥"
@@ -278,12 +292,16 @@ class ResolvedPlan:
             fields["rank_request"] = {"scope": self.rank_request.scope, "limit": self.rank_request.limit}
         if self.shortlist_purpose or self.clarify_reason == "decision_shortlist":
             fields.update(admin_level=self.admin_level, shortlist_purpose=self.shortlist_purpose)
+        if self.evidence_metrics:
+            fields["evidence_metrics"] = [entry.slug for entry in self.evidence_metrics]
         if self.heat_drought is not None:
             fields["heat_drought"] = {
                 name: {"comparator": minimum.symbol, "threshold": minimum.value} if minimum is not None else None
                 for name, minimum in (("heat", self.heat_drought.heat), ("drought", self.heat_drought.drought))
             }
             fields["heat_drought"]["sort_by"] = self.heat_drought.sort_by
+            if self.heat_drought.provisional:
+                fields["heat_drought"]["provisional"] = list(self.heat_drought.provisional)
         if self.operation == "screen_places":
             fields["review_slots"] = self.review_slots
             fields["screening_audience"] = self.screening_audience
@@ -330,6 +348,35 @@ def _rank_request(text: str, places: list[Place], base: Optional[ResolvedPlan] =
     return RankRequest(scope, limit if limit is None or 1 <= limit <= MAX_LIMIT else None)
 
 
+def resolve_bed_shortfall(question: str, places: list[Place]) -> Optional[BedShortfallRequest]:
+    """Keep explicit expected bed shortfall requests separate from climate-only rankings."""
+    if not (re.search(r"\b(?:bed shortfalls?|bed shortages?|unmet bed demand)\b", question, re.IGNORECASE)
+            and re.search(r"\bdistricts?\b", question, re.IGNORECASE)
+            and re.search(r"\b(?:rank|shortlist|top|highest|largest|which)\b", question, re.IGNORECASE)):
+        return None
+    states, national = _rank_scope(question, places)
+    scope = _rank_request(question, places)
+    if (len(states) > 1 or (states and national) or scope.scope is None
+            or places_named_in(question, places)):
+        raise ValueError("Choose one state or all India for the district bed-shortfall shortlist")
+    if _RANK_LIMIT.search(question) and scope.limit is None:
+        raise ValueError(f"Shortlist size must be between 1 and {MAX_LIMIT}")
+    if re.search(r"\b(?:observed|recorded|current\w*|today|right now|lowest|least|fewest)\b", question, re.IGNORECASE):
+        raise ValueError("This analysis ranks the highest projected bed shortfalls")
+    dates = re.findall(r"\b\d{4}-\d{2}-\d{2}\b", question)
+    undated = re.sub(r"\d{4}-\d{2}-\d{2}", "", question)
+    relative = re.search(r"\b(?:this|next|coming)\s+(?:week|month|season|summer|year)\b", question, re.I)
+    if (len(dates) not in (0, 2) or relative or re.search(r"\b(?:19|20|21)\d{2}\b", undated)):
+        raise ValueError("Give the first and last forecast dates as YYYY-MM-DD, or use the published dates")
+    window = (date.fromisoformat(dates[0]), date.fromisoformat(dates[1])) if dates else None
+    scenario = stated_scenario(question)
+    scenario_tokens = {re.sub(r"\D", "", token) for token in
+                       re.findall(r"\bssp\s*\d\s*[-–]?\s*\d\.?\d\b", question, re.IGNORECASE)}
+    if scenario_tokens and (not scenario or scenario_tokens != {scenario.removeprefix("ssp")}):
+        raise ValueError("Select one published future emissions scenario")
+    return BedShortfallRequest(None if national else scope.scope, scope.limit or 5, scenario, window)
+
+
 def _screen_minimum(
     question: str, name: str, ceiling: float, previous: Optional[ScreenMinimum],
 ) -> Optional[ScreenMinimum]:
@@ -355,7 +402,7 @@ def resolve_heat_drought(
     prior = base if base and base.heat_drought else None
     standalone = (_JOINT_HEAT.search(question) and _JOINT_DROUGHT.search(question)
                   and re.search(r"\b(?:districts?|where)\b", question, re.IGNORECASE))
-    confirmed = bool(prior and prior.kind == "clarify" and
+    confirmed = bool(prior and (prior.kind == "clarify" or prior.heat_drought.provisional) and
                      (ACCEPT_RE.search(question) or question.strip().lower() == "use these criteria"))
     ordering = _JOINT_SORT.search(question)
     mentions_minimum = any(pattern.search(question) for pattern in _JOINT_MINIMA.values())
@@ -392,22 +439,26 @@ def resolve_heat_drought(
     state = states[0] if states else None if national or prior is None else prior.state
     existing = prior.heat_drought if prior else HeatDroughtScreen()
     try:
-        heat_minimum = _screen_minimum(question, "heat", 366, existing.heat)
-        drought_minimum = _screen_minimum(question, "drought", 12, existing.drought)
+        heat_minimum = _screen_minimum(question, "heat", 366, None)
+        drought_minimum = _screen_minimum(question, "drought", 12, None)
     except ValueError as exc:
         return None, [str(exc)]
-    if confirmed:
-        heat_minimum = heat_minimum or PROPOSED_HEAT_MINIMUM
-        drought_minimum = drought_minimum or PROPOSED_DROUGHT_MINIMUM
-    screen = HeatDroughtScreen(heat_minimum, drought_minimum, ordering[1].lower() if ordering else existing.sort_by)
+    provisional = tuple(name for name, explicit, prior_value in (
+        ("heat", heat_minimum, existing.heat), ("drought", drought_minimum, existing.drought),
+    ) if not confirmed and explicit is None and (prior_value is None or name in existing.provisional))
+    screen = HeatDroughtScreen(
+        heat_minimum or existing.heat or PROPOSED_HEAT_MINIMUM,
+        drought_minimum or existing.drought or PROPOSED_DROUGHT_MINIMUM,
+        ordering[1].lower() if ordering else existing.sort_by,
+        provisional,
+    )
     plan = ResolvedPlan("analysis", operation="screen_heat_drought", metric=heat, state=state, heat_drought=screen)
     _apply_selections(plan, {}, question, prior, {**catalogue, drought.slug: drought})
     selection = (plan.scenario, plan.period, plan.statistic)
     for metric in (heat, drought):
         if not metric.supports(*selection, state=state):
             return None, [f"{metric.label} has no {' '.join(selection)} value published for {state or 'India'}"]
-    missing = [name for name, minimum in (("heat", heat_minimum), ("drought", drought_minimum)) if minimum is None]
-    return (_clarification(plan, "heat_drought", missing) if missing else plan), []
+    return plan, []
 
 
 def is_rank_followup(question: str, base: Optional[ResolvedPlan]) -> bool:
@@ -615,7 +666,11 @@ def resolve_heat_risk(
         if len(purposes) <= 1 and _RISK_COMPARISON.search(question) and slug in catalogue:
             raw = {"kind": "analysis", "operation": "compare_places", "metric": slug,
                    "places": [group[0].label for group in groups]}
-            return validate_plan(raw, catalogue, places, question=question)
+            plan, errors = validate_plan(raw, catalogue, places, question=question)
+            if plan and plan.kind == "analysis" and not purposes:
+                plan.evidence_metrics = tuple(catalogue[other] for other in
+                    ("tasmin_tropical_nights_gt25", "twb_days_ge_28") if other in catalogue)
+            return plan, errors
     if not resuming and (groups or not _asked_for_rank(question) or named_metrics):
         return None
 
@@ -636,7 +691,8 @@ def resolve_heat_risk(
 
 
 def resolve_spatial_agreement(
-    question: str, catalogue: dict[str, MetricEntry], places: list[Place],
+    question: str, catalogue: dict[str, MetricEntry], places: list[Place], *,
+    other_hazards: tuple[MetricEntry, ...] = (),
 ) -> Optional[tuple[Optional[ResolvedPlan], list[str]]]:
     """Resolve geographic agreement on the largest changes in a published heat indicator."""
     if not (_MODEL_CONSENSUS.search(question) and _SPATIAL_CONSENSUS.search(question)):
@@ -669,7 +725,8 @@ def resolve_spatial_agreement(
         return None, [f"shortlist size must be between 1 and {MAX_LIMIT}"]
     count = request.limit or 5
     plan = ResolvedPlan("analysis", operation="spatial_agreement", metric=metric,
-                        state=states[0] if states else None, limit=count)
+                        state=states[0] if states else None, limit=count,
+                        evidence_metrics=() if named else other_hazards)
     _apply_selections(plan, {}, question, None, catalogue)
     scenarios = {re.sub(r"[^0-9]", "", value) for value in
                  re.findall(r"\bssp\s*\d\s*[-–]?\s*\d\.?\d\b", question, re.IGNORECASE)}

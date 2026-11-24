@@ -10,7 +10,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from india_resilience_tool.assistant.daily_climate import DailyRequestError, execute_daily_query, resolve_daily_query
+from india_resilience_tool.assistant.daily_climate import (
+    DailyRequestError, _describe_crossing, execute_daily_query, resolve_daily_query,
+)
 from india_resilience_tool.assistant.data import Place
 from india_resilience_tool.compute.daily_climate import DailyCondition, annual_statistics, area_weighted_daily
 from india_resilience_tool.data.daily_climate import DAILY_COLUMNS, DailyClimateReader, DailyProduct
@@ -71,9 +73,26 @@ def test_daily_request_retains_comparators_and_crossing_windows(daily_bundle: Da
     result = execute_daily_query(daily_bundle, product, place, query)
     assert query.daily_condition == DailyCondition(">", 40)
     assert query.crossing_condition == DailyCondition(">=", 30)
-    assert result.rows == [{"model": "A", "first year": None, "first 10-year crossing": None},
-                           {"model": "B", "first year": 2040, "first 10-year crossing": None}]
+    assert result.rows == [{"model": "A", "first year": None, "first 10-year crossing": None,
+                            "onset evidence": "No crossing in complete windows"},
+                           {"model": "B", "first year": 2040, "first 10-year crossing": None,
+                            "onset evidence": "No complete window"}]
     assert len(result.facts["annual_rows"]) == 22 and result.coverage["series_years_complete"] == 21
+
+
+def test_crossing_distinguishes_bracketed_onset_from_record_edge_or_gap() -> None:
+    years = range(2000, 2024)
+    rows = []
+    for model, values in {
+        "edge": [40] * 24, "bracketed": [20] * 10 + [40] * 14,
+        "gap": [20] * 10 + [np.nan] + [40] * 13,
+    }.items():
+        rows.extend({"model": model, "year": year, "value": value} for year, value in zip(years, values))
+    result, finding = _describe_crossing(pd.DataFrame(rows), DailyCondition(">", 30))
+    evidence = result.set_index("model")["onset evidence"].to_dict()
+    assert evidence == {"bracketed": "Bracketed by prior complete window",
+                        "edge": "Already above in first complete window", "gap": "Data gap before first qualifying window"}
+    assert "1 had a preceding complete window" in finding
 
 
 def test_a_missing_product_does_not_intercept_existing_routes(tmp_path: Path) -> None:

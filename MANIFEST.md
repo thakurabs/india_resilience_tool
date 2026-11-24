@@ -595,6 +595,18 @@ The primary measure is days with Tmax ≥35°C. A purpose supplied in a later
 turn can reuse the shortlist's administrative level, scope, size and climate
 selections.
 
+CHG-0982 executes the joint heat and drought screen immediately with
+provisional cutoffs where needed and reports one-at-a-time sensitivity.
+CHG-0983 adds reviewed heat-health action evidence and suggested delivery
+checks. CHG-0984 compares paired heat indicators and runs model shortlist
+agreement on shared geography and models across the published hazards.
+CHG-0985 publishes reviewed indicator calculation records through
+`evidence.py`, with examples and bundle identity when available.
+CHG-0987 adds an explicit district-level hospital bed-shortfall ranking
+when an aggregate catchment forecast is configured. The input contract and
+complete-period reduction are in `data/hospital_capacity.py`. The ranking
+reports peak unmet beds and total unmet bed-days.
+
 CHG-0962 adds a narrow metric-first workflow. `plan.py` resolves one explicit
 tropical-night filter on a previous ranking and retains its metric, geography,
 limit and climate selections. `loop.py` handles clarification and renders the
@@ -636,6 +648,8 @@ The CHG-0969 district pilot uses the approved daily operations in
 aggregation live in `compute/daily_climate.py`. Build an isolated pilot with
 `python -m tools.optimized.build_daily_climate`. Ask IRT and the CLI accept the
 result via `IRT_ASSISTANT_DAILY_DIR`.
+CHG-0986 adds an optional historical Tmax extension for the same districts
+and models and records the experiment boundary in the inventory.
 
 ### `india_resilience_tool/compute/`
 

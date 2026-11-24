@@ -99,6 +99,42 @@ def test_rank_within_state_end_to_end_discloses_defaults(bundle: Path) -> None:
     assert any("not observed records" in n for n in answer.notes)
 
 
+def test_rank_expected_bed_shortfalls_requires_published_outcome_data(bundle: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("IRT_ASSISTANT_BED_FORECAST", str(bundle / "absent.json"))
+    model = ScriptedModel([])
+    answer = Assistant(model, bundle, slugs=(SLUG,)).ask(
+        "Which two districts in Alpha have the highest projected hospital bed shortfall?"
+    )
+    assert answer.kind == "unsupported" and answer.table is None
+    assert "staffed capacity and reporting catchments" in answer.text and not model.calls
+
+
+def test_bed_rank_uses_peak_and_complete_catchments(bundle: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    path = bundle / "health_bed_forecast.json"
+    monkeypatch.setenv("IRT_ASSISTANT_BED_FORECAST", str(path))
+    dates = ("2027-05-01", "2027-05-02")
+    values = {"n1": [(10, 4), (5, 4)], "n2": [(0, 10), (0, 10)],
+              "w1": [(8, 5), (9, 5)], "a1": [(40, 2), (None, 2)]}
+    path.write_text(json.dumps({
+        "schema_version": 1, "source": "Synthetic aggregate", "method": "Synthetic demand and staffed capacity",
+        "scenario": "SSP2-4.5", "as_of": "2026-11-24", "start_date": dates[0], "end_date": dates[1],
+        "catchments": {"n1": "alpha|nagpur", "n2": "alpha|nagpur", "w1": "alpha|wardha", "a1": "alpha|akola"},
+        "daily": [{"catchment": key, "date": day, "expected_occupied_beds": demand, "staffed_beds": capacity}
+                  for key, rows in values.items() for day, (demand, capacity) in zip(dates, rows)],
+    }), encoding="utf-8")
+    model = ScriptedModel([])
+    assistant = Assistant(model, bundle, slugs=(SLUG,))
+    question = "Rank the top two districts in Alpha by projected hospital bed shortfall"
+    answer = assistant.ask(f"{question} under SSP2-4.5 from {dates[0]} through {dates[1]}.")
+    assert answer.kind == "analysis" and answer.coverage["units_missing"] == 1
+    assert [(row["district"], row["peak unmet beds"], row["unmet bed-days"]) for row in answer.table["rows"]] == [
+        ("Nagpur", 6., 7.), ("Wardha", 4., 7.),
+    ]
+    assert "2026-11-24" in answer.notes[0] and not model.calls
+    assert assistant.ask(f"{question} under SSP5-8.5.").kind == "error"
+    assert "first and last forecast dates" in assistant.ask(f"{question} next summer.").text
+
+
 def test_requested_rank_limit_overrides_a_different_model_limit(bundle: Path) -> None:
     model = ScriptedModel([_plan(operation="rank", metric=SLUG, places=["Alpha"], limit=1),
                            "Akola leads with 100.0 days."])
@@ -873,6 +909,7 @@ def test_district_heat_guidance_cites_sources_and_preserves_climate_selections(b
         "How should the local authorities in Wardha prepare for heat-related illness under high emissions?")
     assert answer.kind == "analysis" and "Wardha, Alpha" in answer.text
     assert "ncdc.mohfw.gov.in/uploads/pdf/heat12.pdf" in answer.text and "sachet.ndma.gov.in/About" in answer.text
+    assert "ncdc.mohfw.gov.in/uploads/pdf/heat2.pdf" in answer.text and "priority worksites" in answer.text
     assert "cannot estimate heat deaths" in answer.text
     assert answer.plan.scenario == "ssp585" and answer.table["rows"][0]["future"] == 105.0
     assert "reviewed_sources" in render(answer, show_trace=True)
@@ -886,11 +923,21 @@ def test_indicator_methodology_distinguishes_indicator_and_ensemble_weights(bund
     assert composite.kind == "analysis" and "no approved composite heat-risk index" in composite.text
     assert "available models equally" in composite.text
     indicator = assistant.ask("How are extreme heat days calculated?")
-    assert indicator.kind == "analysis" and "daily maximum temperature is at least 35°C" in indicator.text
+    assert indicator.kind == "analysis" and "Tmax ≥35°C" in indicator.text
     assert any("docs/technical_guidance_note.md" in note for note in indicator.notes)
     assert any("nccs.nasa.gov" in note for note in indicator.notes)
     assert "reviewed_sources" in render(indicator, show_trace=True)
     assert not model.calls
+
+
+def test_wbgt_method_explains_inputs_weights_and_release(two_metric_bundle: Path) -> None:
+    (two_metric_bundle / "bundle_manifest.json").write_text(json.dumps(
+        {"artifact_version": 6, "shade_method_signature": "carbonplan-shade-gridfirst-qdm-v1"}))
+    assistant = Assistant(ScriptedModel([]), two_metric_bundle, slugs=(SLUG, OUTDOOR))
+    answer = assistant.ask("How is Outdoor WBGT Days calculated and what inputs does it use?")
+    assert "0.7 × wet-bulb" in answer.text and "radiation-and-wind" in answer.text
+    assert "two qualifying days" in answer.text
+    assert any("carbonplan-shade-gridfirst-qdm-v1" in note for note in answer.notes)
 
 
 def test_ambiguous_or_several_named_places_are_not_reduced_to_one(bundle: Path) -> None:
@@ -1237,6 +1284,14 @@ def test_heat_risk_comparison_uses_the_named_planning_purpose(two_metric_bundle:
     assert "Outdoor WBGT Days" in answer.text and not model.calls
 
 
+def test_broad_heat_comparison_uses_paired_indicators(shortlist_bundle: Path) -> None:
+    assistant = Assistant(ScriptedModel([]), shortlist_bundle, slugs=(SLUG, NIGHTS))
+    answer = assistant.ask("Why does Nagpur have a higher heat risk than Wardha?")
+    assert answer.kind == "analysis" and answer.coverage["indicators_compared"] == 2
+    assert all(row["higher value"] == "Wardha, Alpha" for row in answer.table["rows"])
+    assert "requires" not in answer.table["title"] and "mortality records" in answer.text
+
+
 def test_live_r04_reply_naming_outdoor_work_selects_outdoor_wbgt(two_metric_bundle: Path) -> None:
     # Live 2026-11-22: R04 replied to R03's clarification; the reply names outdoor work, which the
     # registry maps to outdoor WBGT, so it must not be asked again.
@@ -1349,9 +1404,10 @@ def test_joint_screen_confirms_cutoffs_and_keeps_context_for_a_revision(joint_bu
     model = ScriptedModel([])
     assistant = Assistant(model, joint_bundle, slugs=(SLUG,))
     first = assistant.ask("Which districts in Alpha face both serious heat and drought under SSP2-4.5?")
-    assert first.kind == "clarify" and first.table is None
+    assert first.kind == "analysis" and "provisional for planning" in first.text
+    assert "at the lower cutoff" in first.text and first.coverage["units_qualifying"] == 1
     assert "≥100 days/year" in first.text and "≥2 months/year" in first.text
-    initial = assistant.ask("1", pending=first.pending)
+    initial = assistant.ask("Use these criteria", previous=first.remember_plan(None))
     assert initial.kind == "analysis" and initial.coverage["units_qualifying"] == 1
     assert [row["district"] for row in initial.table["rows"] if row["Screen result"] == "Both"] == ["Nagpur"]
     assert "Wardha" not in render(initial)
@@ -1409,7 +1465,6 @@ def test_streamlit_joint_screen_confirmation_and_evidence(joint_bundle: Path, mo
     app.chat_input(key="irt_assistant_input").set_value(
         "Which districts face both serious heat and drought concerns?",
     ).run()
-    app.button(key="irt_assistant_option_0_1").click().run()
     assert not app.exception and len(app.dataframe[0].value) == 5
     assert any(expander.label == "Full district evidence" for expander in app.expander)
     app.chat_input(key="irt_assistant_input").set_value("What if we use 1.75 months?").run()

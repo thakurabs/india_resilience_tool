@@ -32,6 +32,7 @@ class DailyProduct:
     models: list[str]
     years: list[int]
     unit_keys: list[str]
+    historical_through: int | None = None
 
 
 class DailyClimateReader:
@@ -49,6 +50,11 @@ class DailyClimateReader:
             if (path.name != product.path or path.suffix != ".parquet" or product.variable not in DAILY_UNITS
                     or not product.years or not product.models or not product.unit_keys):
                 raise ValueError("Invalid daily climate inventory entry")
+            if product.historical_through is not None and (
+                product.source_kind != "projection" or not product.scenario
+                or not min(product.years) <= product.historical_through < max(product.years)
+            ):
+                raise ValueError("Invalid historical boundary for the daily model series")
 
     def read(self, product: DailyProduct, unit_key: str, start_year: int, end_year: int) -> pd.DataFrame:
         """Return a bounded slice, with missing years left for the time aggregator to account for."""

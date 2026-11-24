@@ -1596,3 +1596,94 @@ their individual fulfilment grades.
 refinement at district and block level, missing block values and ties at
 the cutoff, and the handling of stated metrics and unmapped purposes.
 [Scores and transcripts](cravis/runs/irt-chg0981-medium-20261123-204039Z-4eb35a6/review.md)
+
+## 18. Staged fulfilment and generalization, CHG-0982 to CHG-0987
+
+The six stages each ran the ten fixed prompts and the same ten held-out
+variants using local GPT-OSS 20B at medium thinking. R04 and V04 continue
+the previous shortlist in their set. Heat–drought follow-ups are saved
+outside the first-turn grades. The run manifests record the exact prompts,
+assistant file hashes, and daily bundle manifest hash. The extended daily
+bundle is enabled from CHG-0986 onward.
+
+Scores in each cell are fulfilment / honest limits / planner usefulness.
+
+| Change | Fixed prompts / 3 | Held-out variants / 3 | Targeted tests passed | Replay evidence |
+|---|---|---|---:|---|
+| 0981 baseline | 2.3 / 3.0 / 2.7 | — | 156 | [Baseline grades](cravis/runs/irt-chg0981-medium-20261123-204039Z-4eb35a6/review.md) |
+| 0982 | 2.4 / 3.0 / 2.8 | 2.1 / 2.9 / 2.6 | 156 | [Scores and answers](cravis/runs/irt-chg0982-medium-20261124-053125Z-2fe3e7c/review.md) |
+| 0983 | 2.5 / 3.0 / 2.8 | 2.2 / 2.9 / 2.6 | 156 | [Scores and answers](cravis/runs/irt-chg0983-medium-20261124-053312Z-2fe3e7c/review.md) |
+| 0984 | 2.6 / 3.0 / 2.8 | 2.5 / 3.0 / 2.7 | 157 | [Scores and answers](cravis/runs/irt-chg0984-medium-20261124-053541Z-2fe3e7c/review.md) |
+| 0985 | 2.6 / 3.0 / 2.9 | 2.6 / 3.0 / 2.8 | 158 | [Scores and answers](cravis/runs/irt-chg0985-medium-20261124-053753Z-2fe3e7c/review.md) |
+| 0986 | 2.6 / 3.0 / 3.0 | 2.6 / 3.0 / 2.8 | 159 | [Scores and answers](cravis/runs/irt-chg0986-medium-20261124-054444Z-2fe3e7c/review.md) |
+| 0987 | 2.6 / 3.0 / 3.0 | 2.6 / 3.0 / 2.8 | 161 | [Scores and answers](cravis/runs/irt-chg0987-medium-20261124-054832Z-2fe3e7c/review.md) |
+
+The fixed progression starts at CHG-0981. The variant progression starts
+at CHG-0982, the first scored run of that set.
+
+| Probe | Fixed fulfilment by stage | Variant fulfilment by stage |
+|---|---|---|
+| 01 · District climate concerns | 3 → 3 → 3 → 3 → 3 → 3 → 3 | 3 → 3 → 3 → 3 → 3 → 3 |
+| 02 · Indicator methodology | 2 → 2 → 2 → 2 → 2 → 2 → 2 | 2 → 2 → 2 → 3 → 3 → 3 |
+| 03 · Heat-risk shortlist | 2 → 2 → 2 → 2 → 2 → 2 → 2 | 2 → 2 → 2 → 2 → 2 → 2 |
+| 04 · Outdoor-worker shortlist | 3 → 3 → 3 → 3 → 3 → 3 → 3 | 1 → 1 → 3 → 3 → 3 → 3 |
+| 05 · Named district comparison | 2 → 2 → 2 → 2 → 2 → 2 → 2 | 2 → 2 → 2 → 2 → 2 → 2 |
+| 06 · Tmax threshold onset | 2 → 2 → 2 → 2 → 2 → 2 → 2 | 1 → 1 → 1 → 1 → 1 → 1 |
+| 07 · Rainfall variability | 3 → 3 → 3 → 3 → 3 → 3 → 3 | 3 → 3 → 3 → 3 → 3 → 3 |
+| 08 · Heat and drought screen | 2 → 3 → 3 → 3 → 3 → 3 → 3 | 3 → 3 → 3 → 3 → 3 → 3 |
+| 09 · Geographic model agreement | 2 → 2 → 2 → 3 → 3 → 3 → 3 | 2 → 2 → 3 → 3 → 3 → 3 |
+| 10 · District heat-health action | 3 → 2 → 3 → 3 → 3 → 3 → 3 | 2 → 3 → 3 → 3 → 3 → 3 |
+
+- **CHG-0982** executes the two-indicator screen immediately. At the
+  provisional minimums, two districts qualify nationally and in Odisha.
+  Lowering the drought cutoff by 0.25 months/year changes the match count
+  to 22 nationally and five in Odisha. The sensitivity varies one
+  provisional cutoff at a time.
+- **CHG-0983** adds proposed owners, activation and progress checks for
+  prevention, warnings and clinical readiness. The Nagpur answer uses
+  the dated state and city-plan evidence. The Cuttack answer uses a
+  dated district order as an example from a past heat episode. Current
+  local implementation still requires confirmation.
+  [NCDC prevention advisory](https://www.ncdc.mohfw.gov.in/uploads/pdf/heat2.pdf) ·
+  [Maharashtra state heat plan](https://sdma.maharashtra.gov.in/en/heat-wave-action-plan/) ·
+  [Maharashtra state health plan](https://ncdc.mohfw.gov.in/wp-content/uploads/2025/01/17_SAPCCHH_Maharashtra_21-10-24.pdf) ·
+  [Cuttack district order](https://cuttack.odisha.gov.in/sites/default/files/2026-04/Default%20folder.pdf)
+- **CHG-0984** compares the available paired heat indicators and uses three
+  hazards for geographic model agreement. The common support is 23 models
+  and 342 of 784 national districts, or 22 of 30 Odisha districts.
+  R05 and V05 remain partial for explaining the causes of health impacts.
+  The variant “people working outdoors” initially repeated the daytime
+  list. The repaired route returns the worker-specific WBGT ranking.
+- **CHG-0985** adds reviewed calculation records with inputs, worked
+  examples, source and aggregation. The composite premise remains
+  unsupported in R02. V02 asks for a published WBGT indicator and can
+  be answered directly.
+- **CHG-0986** adds 210,384 historical Tmax rows. The original future
+  Tmax rows and the other six partitions were verified against the base
+  bundle. Every Nagpur model already qualifies in the 1951–1960 window.
+  The onset remains before or within the earliest complete window, so
+  R06 retains fulfilment 2. Jaipur in V06 stays outside the daily bundle.
+  The initial Windows directory move failed. The successful retry
+  copied the partitions and published the complete manifest last.
+  [Extended pilot manifest](../../scratch/daily_climate_pilot/chg0986/manifest.json)
+- **CHG-0987** adds an explicit peak hospital-bed shortfall ranking over
+  complete catchment forecasts. The synthetic tests verify daily peak,
+  unmet bed-days, missing values, windows and scenario selection. The
+  evaluated bundle supplies no live hospital forecast. R03 and V03
+  retain the provisional daytime screen and their grades.
+
+<details>
+<summary>Fixed variant prompts for the six replays</summary>
+
+1. What climate hazards should planners review in Cuttack district?
+2. How is IRT's outdoor WBGT days at or above 30°C indicator calculated? What inputs and weights does it use?
+3. List the five districts in Odisha with the highest heat risk.
+4. Please reconsider the same shortlist for people working outdoors in humid heat.
+5. Why would Cuttack have higher heat risk than neighbouring Jajapur?
+6. When would Jaipur district first average more than 30 days a year above 40°C?
+7. Has observed rainfall in Cuttack become more erratic? Compare 1990–1999 with 2001–2010 and show me the numbers.
+8. Which districts in Odisha should we flag for both high heat and drought?
+9. Do the climate models agree about which districts in Odisha will become most concerning?
+10. What should the district administration in Cuttack do to prevent heat-related deaths?
+
+</details>

@@ -156,7 +156,11 @@ def resolve_daily_query(
     if len(selection) > 1:
         raise DailyRequestError("Choose an emissions scenario for the daily series")
     product = selection[0]
-    first, last = (min(years), max(years)) if years else (min(product.years), max(product.years))
+    crossing = bool(_ANNUAL_COUNT.search(question) and re.search(r"\b(?:when|start|first)\b", question, re.I) and count)
+    default_first = min(product.years)
+    if product.historical_through is not None and not crossing:
+        default_first = product.historical_through + 1
+    first, last = (min(years), max(years)) if years else (default_first, max(product.years))
     if not set(product.years).intersection(range(first, last + 1)):
         raise DailyRequestError(f"The requested years fall outside the pilot series ({min(product.years)}–{max(product.years)})")
     window_matches = tuple((int(a), int(b)) for a, b in _WINDOW.findall(question))
@@ -164,7 +168,7 @@ def resolve_daily_query(
         raise DailyRequestError("Select a single period for this analysis, or ask to compare variability across two windows")
     if len(window_matches) > 2 or any(a > b for a, b in window_matches):
         raise DailyRequestError("Select one or two ordered year ranges")
-    if _ANNUAL_COUNT.search(question) and re.search(r"\b(?:when|start|first)\b", question, re.IGNORECASE) and count:
+    if crossing:
         operation = "crossing"
     else:
         operation = "variability" if variability else "trend" if trend else "series"
@@ -234,6 +238,37 @@ def _describe_variability(annual: pd.DataFrame, query: DailyQuery, units: str) -
     return result.round(2), finding
 
 
+def _describe_crossing(annual: pd.DataFrame, condition: DailyCondition) -> tuple[pd.DataFrame, str]:
+    rows = []
+    for model, group in annual.groupby("model"):
+        yearly = group.set_index("year").value.sort_index()
+        rolling = yearly.rolling(10, min_periods=10).mean()
+        single = yearly.index[condition.matches(yearly)]
+        sustained = rolling.index[condition.matches(rolling)]
+        end = int(sustained[0]) if len(sustained) else None
+        if end is None:
+            status = "No crossing in complete windows" if rolling.notna().any() else "No complete window"
+        elif pd.notna(rolling.get(end - 1, np.nan)):
+            status = "Bracketed by prior complete window"
+        elif rolling.loc[rolling.index < end].notna().any():
+            status = "Data gap before first qualifying window"
+        else:
+            status = "Already above in first complete window"
+        rows.append({"model": model, "first year": int(single[0]) if len(single) else None,
+                     "first 10-year crossing": end, "onset evidence": status})
+    evidence = pd.DataFrame(rows, dtype=object)
+    reached = evidence["first 10-year crossing"].dropna()
+    finding = f"{len(reached)} of {len(rows)} series met the criterion on a complete trailing 10-year average."
+    if len(reached):
+        start, end = min(reached), max(reached)
+        years = str(start) if start == end else f"{start}–{end}"
+        bracketed = sum(row["onset evidence"] == "Bracketed by prior complete window" for row in rows)
+        finding += f" The first qualifying windows end in {years}. {bracketed} had a preceding complete window below the cutoff."
+        if bracketed < len(reached):
+            finding += " For the other qualifying models, the onset could be earlier than the first qualifying window shown."
+    return evidence, finding + " The table also shows first qualifying individual years."
+
+
 def execute_daily_query(
     reader: DailyClimateReader, product: DailyProduct, place: Place, query: DailyQuery,
 ) -> OperationResult:
@@ -277,20 +312,7 @@ def execute_daily_query(
             if np.isfinite(slope):
                 finding = f"The fitted change is {slope:+.2f} {units} per decade across the available years."
     elif query.operation == "crossing":
-        rows = []
-        for model, group in annual.groupby("model"):
-            single = group.loc[query.crossing_condition.matches(group.value), "year"]
-            sustained = group.loc[query.crossing_condition.matches(group.value.rolling(10, min_periods=10).mean()), "year"]
-            rows.append({"model": model, "first year": int(single.iloc[0]) if len(single) else None,
-                         "first 10-year crossing": int(sustained.iloc[0]) if len(sustained) else None})
-        evidence = pd.DataFrame(rows, dtype=object)
-        reached = evidence["first 10-year crossing"].dropna()
-        finding = f"{len(reached)} of {len(rows)} series met the criterion on a complete trailing 10-year average."
-        if len(reached):
-            finding += f" First qualifying windows end from {min(reached)} to {max(reached)} within the selected record."
-            if min(reached) == query.first_year + 9:
-                finding += " A qualifying window begins at the start of the record, so onset could have been earlier."
-        finding += " The table also shows the first qualifying individual year within that record."
+        evidence, finding = _describe_crossing(annual, query.crossing_condition)
     if count == 0:
         finding = "No complete year met the data coverage requirement for the selected months."
     months = ", ".join(calendar.month_abbr[n] for n in query.months) if len(query.months) < 12 else "all months"
@@ -299,7 +321,12 @@ def execute_daily_query(
     if query.crossing_condition:
         condition += (f" Crossing condition annual count {query.crossing_condition.comparator} "
                       f"{query.crossing_condition.threshold:g} days.")
-    scope = (f"{place.label} district-area average · {product.source} · {query.scenario or 'observed'} · "
+    scenario = query.scenario or "observed"
+    boundary = product.historical_through
+    if boundary is not None and query.first_year <= boundary:
+        scenario = (f"historical through {boundary}, {scenario} thereafter" if query.last_year > boundary
+                    else "historical model run")
+    scope = (f"{place.label} district-area average · {product.source} · {scenario} · "
              f"{query.first_year}–{query.last_year} · {months}")
     cover = f"{count} of {len(annual)} requested series-years had complete coverage."
     return OperationResult(

@@ -46,12 +46,15 @@ from india_resilience_tool.assistant.plan import (HISTORICAL_OPERATIONS, OUTDOOR
                                                   PLAN_SCHEMA, PROPOSED_DROUGHT_MINIMUM, PROPOSED_HEAT_MINIMUM,
                                                   SINGLE_PLACE_OPERATIONS, UNSUPPORTED_CATEGORIES,
                                                   ResolvedPlan, is_rank_followup, metric_choice_errors,
+                                                  resolve_bed_shortfall,
                                                   resolve_decision_shortlist, resolve_heat_drought,
                                                   resolve_heat_risk,
                                                   resolve_outdoor_rank, resolve_rank_filter, resolve_spatial_agreement,
                                                   scope_errors, validate_plan)
 from india_resilience_tool.assistant.rules import rules_for
 from india_resilience_tool.data.daily_climate import DailyClimateReader
+from india_resilience_tool.data.hospital_capacity import read_bed_shortfalls
+from india_resilience_tool.utils.naming import alias
 
 MAX_PLAN_TRIES = 3
 NUMBER_RE = re.compile(r"(?<![A-Za-z0-9_])-?\d+(?:,\d{3})*(?:\.\d+)?")
@@ -176,6 +179,8 @@ class Assistant:
             bundle_root = resolve_optimized_bundle_root()
         self.model = model
         self.reader = BundleReader(Path(bundle_root))
+        self.bed_forecast = Path(os.getenv("IRT_ASSISTANT_BED_FORECAST") or
+                                 (self.reader.bundle_root / "health_bed_forecast.json"))
         self.catalogue = build_catalogue(Path(bundle_root), slugs)
         self._shortlist_catalogues: dict[str, dict[str, MetricEntry]] = {}
         self.places = self.reader.places(next(iter(self.catalogue)))
@@ -325,10 +330,29 @@ class Assistant:
             annual = self.reader.model_windows(entry.slug, state=plan.state, scenario=plan.scenario, period=plan.period,
                                                baseline_period=baseline)
             places = [place for place in self.places if plan.state is None or place.state == plan.state]
+            if plan.evidence_metrics:
+                conversions = {}
+                keys = {place.key for place in places}
+                for metric in (entry, *plan.evidence_metrics):
+                    source = annual if metric == entry else self.reader.model_windows(
+                        metric.slug, state=plan.state, scenario=plan.scenario, period=plan.period,
+                        baseline_period=baseline,
+                    )
+                    changes = ops.paired_model_changes(source, scenario=plan.scenario, period=plan.period,
+                                                      baseline_period=baseline, keys=keys)
+                    conversions[metric.label] = (changes, metric.higher_is_worse)
+                result = ops.cross_hazard_model_agreement(conversions, places, limit=plan.limit,
+                         scenario=plan.scenario, period=plan.period, baseline_period=baseline, scope=plan.state or "India")
+                if result is not None:
+                    return result
             units = "days/year" if entry.units == "days" else "percentage points" if entry.units == "%" else entry.units
-            return ops.spatial_agreement(annual, places, scenario=plan.scenario, period=plan.period,
+            result = ops.spatial_agreement(annual, places, scenario=plan.scenario, period=plan.period,
                                          baseline_period=baseline, limit=plan.limit, metric_label=entry.label,
                                          units=units, higher_is_worse=entry.higher_is_worse, scope=plan.state or "India")
+            if plan.evidence_metrics:
+                result.notes.append("The requested hazards had insufficient shared model and district coverage. "
+                                    "This table uses the available heat indicator.")
+            return result
         if plan.operation == "screen_heat_drought":
             drought = self.drought_metric
             screen = plan.heat_drought
@@ -345,7 +369,7 @@ class Assistant:
             return ops.screen_heat_drought(
                 heat_frame, heat_column, drought_frame, drought_column,
                 heat_minimum=screen.heat, drought_minimum=screen.drought, sort_by=screen.sort_by,
-                previous_minima=previous_minima,
+                previous_minima=previous_minima, provisional=screen.provisional,
             )
         if plan.operation == "rank":
             frame = self.reader.master(entry.slug, plan.state)
@@ -364,6 +388,8 @@ class Assistant:
                             higher_is_worse=entry.higher_is_worse, label=entry.label, units=entry.units,
                             scope_label=scope)
         if plan.operation == "compare_places":
+            if plan.evidence_metrics:
+                return self._compare_heat_evidence(plan)
             frames = [self.reader.master(entry.slug, s) for s in sorted({p.state for p in plan.places})]
             return ops.compare_places(pd.concat(frames, ignore_index=True),
                                       entry.column(plan.scenario, plan.period, plan.statistic),
@@ -422,6 +448,43 @@ class Assistant:
         return ops.model_agreement(self.reader.yearly_models(entry.slug, place), scenario=plan.scenario,
                                    period=plan.period, baseline_period=DEFAULTS["baseline_period"], units=entry.units,
                                    metric_label=entry.label, place_label=place.label)
+
+    def _compare_heat_evidence(self, plan: ResolvedPlan) -> ops.OperationResult:
+        places = plan.places
+        selection = (plan.scenario, plan.period, plan.statistic)
+        columns = ["indicator", "units", *(place.label for place in places), "higher value"]
+        rows = []
+        observed_directions = set()
+        for metric in (plan.metric, *plan.evidence_metrics):
+            column = metric.column(*selection)
+            values = []
+            for place in places:
+                if metric.supports(*selection, state=place.state):
+                    frame = self.reader.master(metric.slug, place.state)
+                    series = frame.loc[frame["district_key"].eq(place.key), column]
+                    value = pd.to_numeric(series, errors="coerce").iloc[0] if len(series) == 1 else np.nan
+                    values.append(round(float(value), ops.DISPLAY_DECIMALS) if np.isfinite(value) else None)
+                else:
+                    values.append(None)
+            higher = None
+            if all(value is not None for value in values):
+                higher = "Tie at displayed precision" if values[0] == values[1] else places[int(values[1] > values[0])].label
+                observed_directions.add(higher)
+            units = "nights/year" if metric.slug == "tasmin_tropical_nights_gt25" else self._shortlist_units(metric)
+            rows.append(dict(zip(columns, (metric.label, units, *values, higher))))
+        paired = sum(row["higher value"] is not None for row in rows)
+        if paired:
+            leader = next(iter(observed_directions))
+            directions = ("The lead or tie varies by indicator." if len(observed_directions) > 1 else
+                          f"{leader} on the available comparisons." if leader.startswith("Tie") else
+                          f"{leader} has the higher value on every available comparison.")
+            finding = f"{paired} of {len(rows)} heat indicators have values for both districts. {directions}"
+        else:
+            finding = "No heat indicator had published values for both districts under the requested selection."
+        return ops.OperationResult("compare_places", "Heat indicators by district", columns, rows,
+                                   "Same scenario, period and ensemble statistic for each measure. Blank values are missing.",
+                                   coverage={"indicators_compared": paired, "indicators_requested": len(rows)},
+                                   facts={"key_finding": finding})
 
     def _execute_shortlist(self, plan: ResolvedPlan) -> ops.OperationResult:
         purpose = SHORTLIST_PURPOSES[plan.shortlist_purpose]
@@ -535,7 +598,7 @@ class Assistant:
             lines.append(f"The assistant chose the {DEFAULTS['baseline_period']} model reference period (model runs "
                          "for past years); your question did not specify it.")
         if RISK_QUESTION_RE.search(question):  # CHG-0864
-            measured = plan.metric.label if plan.metric else "heat hazard indicators"
+            measured = plan.metric.label if plan.metric and not plan.evidence_metrics else "heat hazard indicators"
             lines.append("I can't measure overall heat risk: there is no approved heat-risk index, and risk also "
                          f"depends on who is exposed and how vulnerable they are. This answer shows {measured} only.")
         lines += self._unstated_selection_lines(plan)
@@ -728,7 +791,11 @@ class Assistant:
 
     def _source_answer(self, question: str, started: float) -> Optional[Answer]:
         entries = {**self.catalogue, **{entry.slug: entry for entry in self.brief_metrics.values() if entry}}
-        method = evidence.indicator_method(question, entries)
+        method = None
+        if evidence.is_method_question(question):
+            entries.update(self._shortlist_catalogue("district"))
+            method = evidence.indicator_method(question, entries,
+                                               bundle_manifest=self.reader.bundle_root / "bundle_manifest.json")
         if method is not None:
             text, citations = method
             elapsed = time.perf_counter() - started
@@ -920,6 +987,14 @@ class Assistant:
         finding += (f" Both indicators were available for {coverage['units_with_both']} of "
                     f"{coverage['units_total']} districts. {coverage['units_missing']} were unevaluable.")
         notes = [finding, self._heat_drought_criteria(plan)]
+        if plan.heat_drought.provisional:
+            defaults = " and ".join(plan.heat_drought.provisional)
+            notes.append(f"The {defaults} cutoff{'s are' if len(plan.heat_drought.provisional) > 1 else ' is'} "
+                         "provisional for planning. You can supply different minimums.")
+        for name, step, lower, higher in result.facts.get("sensitivity", []):
+            unit = "days/year" if name == "heat" else "months/year"
+            notes.append(f"Changing only the {name} cutoff by {step:g} {unit} gives {lower} matches at the lower "
+                         f"cutoff and {higher} at the higher cutoff.")
 
         nearest = [f"{row['district']} ({row['state']}) at {row['value']:.6g} for {row['indicator']}"
                    for row in result.facts["near_cutoff"] if row["meets_cutoff"] == bool(matches)]
@@ -1035,6 +1110,18 @@ class Assistant:
         scope = plan.state or "India"
         coverage = result.coverage
         supported = coverage["models_used"]
+        if "all_models_all_indicators" in result.facts:
+            shared = result.facts["all_models_all_indicators"]
+            conclusion = (f"{len(shared)} districts appeared in every model's shortlist for every indicator."
+                          if shared else "No district appeared in every model's shortlist across all the indicators.")
+            if 0 < len(shared) <= 5:
+                conclusion += " " + ", ".join(shared) + "."
+            return (f"For {scope}, I compared adverse changes across {len(result.rows)} published hazard indicators "
+                    f"using {supported} common models and {coverage['units_comparable']} of {coverage['units_total']} "
+                    f"districts with complete coverage. {conclusion}\n\n"
+                    f"Each model selects up to {plan.limit} districts per indicator, plus cutoff ties. "
+                    f"The comparison uses {plan.period} under {self._selection_value(plan, 'scenario')} "
+                    f"against the {DEFAULTS['baseline_period']} model reference.")
         metric = plan.metric.label
         direction = "increases" if plan.metric.higher_is_worse else "decreases"
         heading = (f"Across {scope}, I compared where models project the largest {direction} in **{metric}**. "
@@ -1091,6 +1178,53 @@ class Assistant:
                                   seconds=time.perf_counter() - started))
 
     # ----- public --------------------------------------------------------------------------
+    def _bed_shortfall_answer(self, question: str, started: float) -> Optional[Answer]:
+        try:
+            request = resolve_bed_shortfall(question, self.places)
+        except ValueError as exc:
+            return Answer("error", str(exc), seconds=time.perf_counter() - started)
+        if request is None:
+            return None
+        if not self.bed_forecast.is_file():
+            return Answer("unsupported", "Ranking expected hospital bed shortfalls requires a published forecast "
+                          "of daily occupied beds, staffed capacity and reporting catchments. The climate bundle "
+                          "has hazard indicators for a separate hospital-preparedness screen.",
+                          seconds=time.perf_counter() - started)
+        places = [place for place in self.places if request.state is None or place.state == request.state]
+        keys = {place.key for place in places}
+        try:
+            data = read_bed_shortfalls(self.bed_forecast, district_keys=keys, window=request.window)
+            if request.scenario and alias(request.scenario).replace(" ", "") != alias(data.scenario).replace(" ", ""):
+                raise ValueError(f"The published bed forecast uses {data.scenario}")
+        except (ValueError, OSError, TypeError, KeyError) as exc:
+            return Answer("error", f"The hospital forecast could not be used. {exc}",
+                          seconds=time.perf_counter() - started)
+        frame = pd.DataFrame([(p.key, p.state, p.district) for p in places],
+                             columns=["district_key", "state", "district"])
+        frame = frame.merge(data.indicators, on="district_key", how="left", validate="one_to_one")
+        scope = request.state or "India"
+        result = ops.rank(frame, "peak_beds", limit=request.limit, higher_is_worse=True,
+                          label="projected peak bed shortfall", units="beds", scope_label=f"districts in {scope}",
+                          details={"unmet_bed_days": "unmet bed-days"})
+        coverage = result.coverage
+        text = (f"**Projected hospital bed shortfall in {scope}**\n\nRanked by the highest daily shortfall "
+                f"from {data.start} to {data.end} under {data.scenario}. "
+                f"{coverage['units_with_values']} of {coverage['units_total']} districts had complete catchment coverage. "
+                f"{coverage['units_missing']} districts were unevaluable.")
+        table = {"title": result.title, "columns": result.columns, "rows": result.rows} if result.rows else None
+        if table:
+            table["columns"] = ["peak unmet beds" if column == "value" else column for column in result.columns]
+            for row in table["rows"]:
+                row["peak unmet beds"] = row.pop("value")
+        notes = [f"Source as of {data.as_of} — {data.source}.",
+                 f"Upstream forecast method — {data.method}.",
+                 "Daily district shortfall sums positive differences between expected occupied beds and staffed beds "
+                 "across reported catchments. The rank uses the daily peak at one decimal place, with ties included. "
+                 "The supporting total is in bed-days.",
+                 *result.notes]
+        return self._audit(Answer("analysis", text, table=table, notes=notes, coverage=coverage,
+                                  seconds=time.perf_counter() - started))
+
     def ask(self, question: str, previous: Optional[ResolvedPlan] = None,
             pending: Optional[Pending] = None) -> Answer:
         """Answer one question.
@@ -1111,6 +1245,9 @@ class Assistant:
         original = pending.question if pending else question
         context = f"{pending.question}\n{question}" if pending else question
         base = pending.plan if pending else previous
+        bed_shortfall = self._bed_shortfall_answer(question, started)
+        if bed_shortfall is not None:
+            return bed_shortfall
         daily = self._daily_answer(question, started)
         if daily is not None:
             return daily
@@ -1136,7 +1273,10 @@ class Assistant:
             filter_plan = resolve_rank_filter(
                 question, base, self.catalogue, resume=bool(pending and base.clarify_reason == "rank_filter"),
             )
-            spatial_plan = resolve_spatial_agreement(question, self.catalogue, self.places) if pending is None else None
+            other_hazards = tuple(entry for family, entry in self.brief_metrics.items()
+                                  if family != "Heat" and entry and entry.has_yearly_models)
+            spatial_plan = resolve_spatial_agreement(question, self.catalogue, self.places,
+                                                     other_hazards=other_hazards) if pending is None else None
             risk_plan = None
             if joint_plan is not None:
                 plan, errors = joint_plan

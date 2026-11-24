@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import json
 import re
+from dataclasses import dataclass
+from pathlib import Path
 from typing import Optional
 
 from india_resilience_tool.assistant.catalogue import MetricEntry
@@ -24,30 +27,92 @@ _GUIDE = "IRT Technical Guidance Note, `docs/technical_guidance_note.md`"
 _NASA = "[NASA NEX-GDDP-CMIP6](https://www.nccs.nasa.gov/data-collections/nex-gddp-cmip6/)"
 _NCDC = "[NCDC National Action Plan on Heat Related Illnesses (2021)](https://ncdc.mohfw.gov.in/uploads/pdf/heat12.pdf)"
 _SACHET = "[NDMA SACHET alert service](https://sachet.ndma.gov.in/About)"
-_MAHARASHTRA = ("[Maharashtra State Action Plan on Climate Change and Human Health, v2, Table 17]"
-                "(https://ncdc.mohfw.gov.in/wp-content/uploads/2024/05/6-Maharashtra-SAPCCHH-Version-2.pdf)")
+_PREVENTION = ("[NCDC public advisory on extreme heat, May 2026]"
+               "(https://www.ncdc.mohfw.gov.in/uploads/pdf/heat2.pdf)")
+_MAHARASHTRA = ("[Maharashtra State Heat Action Plan 2024]"
+                "(https://sdma.maharashtra.gov.in/en/heat-wave-action-plan/)")
+_NAGPUR_HISTORY = ("[Maharashtra State Action Plan on Climate Change and Human Health, chapter 7]"
+                   "(https://ncdc.mohfw.gov.in/wp-content/uploads/2025/01/17_SAPCCHH_Maharashtra_21-10-24.pdf)")
+_CUTTACK_ORDER = ("[Cuttack District Collector's order of 19 April 2026]"
+                  "(https://cuttack.odisha.gov.in/sites/default/files/2026-04/Default%20folder.pdf)")
+@dataclass(frozen=True)
+class IndicatorMethod:
+    """Documented inputs, calculation and a small illustration of one indicator."""
+
+    inputs: str
+    calculation: str
+    example: str
+    section: str
+
+
+_SHADE_INPUTS = "daily maximum and mean air temperature, daily specific humidity, elevation"
+_SHADE_METHOD = ("Estimate wet-bulb and globe temperature for sheltered conditions. The shaded formula is "
+                 "0.7 × wet-bulb + 0.2 × globe + 0.1 × air temperature. "
+                 "IRT corrects shaded estimates using 1985–2014 UHE-Daily as the calibration reference.")
+_WET_BULB = "Estimate daily wet-bulb temperature from daily mean air temperature and relative humidity using the Stull approximation."
 _METHODS = {
-    "txge35_extreme_heat_days": (
-        "Count days in each year when the grid cell's daily maximum temperature is at least 35°C.", "§5.1"),
-    "txge30_hot_days": (
-        "Count days in each year when the grid cell's daily maximum temperature is at least 30°C.", "§5.1"),
-    "txx_annual_max": (
-        "Take the highest daily maximum temperature in each grid cell for the year.", "§5.1"),
-    "tasmin_tropical_nights_gt25": (
-        "Count days in each year when the grid cell's daily minimum temperature exceeds 25°C.", "§5.1"),
-    "wbgt_outdoor_route_b_days_ge_30": (
-        "Count days on which the outdoor WBGT estimate for the grid cell reaches at least 30°C.", "§5.4"),
-    "pr_max_5day_precip": (
-        "Take the largest rolling five-day precipitation total for the year at each grid cell.", "§5.2"),
-    "spi3_count_months_lt_minus1": (
-        "Count months in each year when the grid cell's three-month Standardized Precipitation Index is below −1.",
-        "§5.3"),
+    "txge35_extreme_heat_days": IndicatorMethod(
+        "daily maximum air temperature (tasmax)", "Count grid-cell days with Tmax ≥35°C in each year.",
+        "Maxima of 34, 35 and 37°C give two qualifying days.", "§5.1"),
+    "txge30_hot_days": IndicatorMethod(
+        "daily maximum air temperature (tasmax)", "Count grid-cell days with Tmax ≥30°C in each year.",
+        "Maxima of 28, 30 and 31°C give two qualifying days.", "§5.1"),
+    "txx_annual_max": IndicatorMethod(
+        "daily maximum air temperature (tasmax)", "Take the highest daily maximum per grid cell and year.",
+        "Maxima of 33, 36 and 35°C give a maximum of 36°C.", "§5.1"),
+    "tx90p_hot_days_pct": IndicatorMethod(
+        "daily maximum air temperature and a calendar-day historical percentile",
+        "Report the annual percentage of days strictly above the local 90th-percentile threshold for their calendar day.",
+        "Two exceedances in ten evaluated days give 20%.", "§5.1"),
+    "tasmin_tropical_nights_gt25": IndicatorMethod(
+        "daily minimum air temperature (tasmin)", "Count grid-cell days with Tmin strictly above 25°C in each year.",
+        "Minima of 24, 25 and 26°C give one qualifying night.", "§5.1"),
+    "hwfi_tmean_90p": IndicatorMethod(
+        "daily mean air temperature and a calendar-day historical percentile",
+        "Count days in runs of at least five days strictly above the local calendar-day 90th percentile.",
+        "A qualifying six-day spell contributes six days.", "§5.1"),
+    "tas_summer_mean": IndicatorMethod(
+        "daily mean air temperature (tas)", "Average March–May daily means.",
+        "Values of 30 and 34°C average to 32°C.", "§5.1"),
+    "twb_days_ge_28": IndicatorMethod(
+        "daily mean air temperature (tas) and relative humidity (hurs)",
+        _WET_BULB + " Count grid-cell days with estimated wet-bulb temperature ≥28°C.",
+        "Wet-bulb estimates of 27, 28 and 29°C give two qualifying days.", "§5.4.1"),
+    "twb_summer_mean": IndicatorMethod(
+        "daily mean air temperature (tas) and relative humidity (hurs)",
+        _WET_BULB + " Average the daily estimates over March–May.",
+        "Daily estimates of 24 and 26°C average to 25°C.", "§5.4.1"),
+    "twb_annual_max": IndicatorMethod(
+        "daily mean air temperature (tas) and relative humidity (hurs)",
+        _WET_BULB + " Take the annual maximum of those daily estimates.",
+        "Daily estimates of 25 and 28°C have a maximum of 28°C.", "§5.4.1"),
+    "wbgt_shade_stull_days_ge_30": IndicatorMethod(
+        _SHADE_INPUTS, _SHADE_METHOD + " Count grid-cell days with corrected shaded WBGT ≥30°C.",
+        "Corrected shaded estimates of 29, 30 and 31°C give two qualifying days.", "§5.4.2"),
+    "wbgt_outdoor_route_b_days_ge_30": IndicatorMethod(
+        _SHADE_INPUTS + ", solar radiation (rsds) and wind speed (sfcWind)",
+        _SHADE_METHOD + " Route B adds a radiation-and-wind adjustment to the corrected shaded estimate. "
+        "Count grid-cell days with outdoor WBGT ≥30°C.",
+        "Outdoor estimates of 29, 30 and 31°C give two qualifying days.", "§§5.4.2–5.4.4"),
+    "pr_max_5day_precip": IndicatorMethod(
+        "daily precipitation (pr)", "Take the largest rolling five-day total per grid cell and year.",
+        "A window of 10 mm/day for five days totals 50 mm.", "§5.2"),
+    "spi3_count_months_lt_minus1": IndicatorMethod(
+        "monthly precipitation totals on a three-month window and the historical reference distribution",
+        "Count months in each year when grid-cell SPI-3 is below −1.",
+        "SPI-3 values of −1.2, −1.0 and −0.8 give one qualifying month.", "§5.3"),
 }
 
 
-def indicator_method(question: str, catalogue: dict[str, MetricEntry]) -> Optional[tuple[str, list[str]]]:
+def is_method_question(question: str) -> bool:
+    """Check whether a request asks how an indicator was calculated."""
+    return bool(_METHOD_QUESTION.search(question))
+
+
+def indicator_method(question: str, catalogue: dict[str, MetricEntry], *,
+                     bundle_manifest: Optional[Path] = None) -> Optional[tuple[str, list[str]]]:
     """Return reviewed calculation details for clearly requested published measures."""
-    if not _METHOD_QUESTION.search(question):
+    if not is_method_question(question):
         return None
     named = [slug for slug, entry in catalogue.items() if metric_named(question, entry.label, slug)]
     composite = bool(_COMPOSITE.search(question) and not _OTHER_METHOD.search(question))
@@ -59,31 +124,56 @@ def indicator_method(question: str, catalogue: dict[str, MetricEntry]) -> Option
                      "There are no approved component weights or composite input list.")
     measures = named or [slug for slug in ("txge35_extreme_heat_days", "tasmin_tropical_nights_gt25")
                          if slug in catalogue]
-    sections = dict.fromkeys(_METHODS[slug][1] for slug in measures if slug in _METHODS)
-    parts.extend(f"- **{catalogue[slug].label}.** {_METHODS[slug][0]}" for slug in measures if slug in _METHODS)
+    records = [(catalogue[slug], _METHODS[slug]) for slug in measures if slug in _METHODS]
+    sections = dict.fromkeys(record.section for _, record in records)
+    parts.extend(f"**{metric.label}**\n\nInput series are {record.inputs}. {record.calculation} "
+                 f"For illustration, {record.example[0].lower() + record.example[1:]}"
+                 for metric, record in records)
     if sections:
         parts.append("District values use physical area overlap to average grid-cell results. Period means summarize "
-                     "annual values for each model. The ensemble mean weights the available models equally.")
+                     "annual values for each model. The ensemble mean weights the available models equally. "
+                     "These are spatial and model aggregation rules.")
     citations = [f"{_GUIDE}, §§2 and 4" + (f" and {', '.join(sections)}." if sections else "."),
                  f"Climate projection source — {_NASA}."]
+    if bundle_manifest and bundle_manifest.is_file():
+        try:
+            release = json.loads(bundle_manifest.read_text(encoding="utf-8"))
+            version = release.get("artifact_version")
+            if type(version) is int:
+                citations.append(f"Published bundle schema version {version}.")
+            signature = release.get("shade_method_signature")
+            if any("wbgt_" in slug for slug in measures) and isinstance(signature, str):
+                citations.append(f"Published shade method signature `{signature}`.")
+        except (OSError, ValueError, AttributeError):
+            citations.append("The published bundle version could not be read.")
     return "\n\n".join(parts), citations
 
 
 def district_heat_guidance(place_label: str, state: str) -> str:
-    """Summarize cited public-administration actions and their application to a district."""
+    """Provide proposed district actions and identify the scope of reviewed official records."""
     sections = [
         f"**Heat-health planning for {place_label}**",
-        f"1. **Act on official warnings.** Assign a district lead to relay official heat alerts to clinics, emergency "
-        f"responders and community outreach teams, and use the alert level to activate the local plan. {_SACHET}",
-        f"2. **Prepare for a surge.** Before hot weather, check that primary health facilities and hospitals "
-        f"can receive heat-illness cases. Confirm trained staff, cooling supplies, dedicated capacity, and ambulance "
-        f"referral arrangements. {_NCDC}",
-        f"3. **Check who is reached.** Plan outreach to exposed communities during alerts. Review district "
-        f"reports of heat illness and investigate suspected heatstroke deaths with the district health team. {_NCDC}",
+        f"1. **Activate the response when official alerts arrive.** Have the district emergency operations team "
+        f"relay alerts and track acknowledgements from clinics, local bodies and outreach teams. {_SACHET}",
+        f"2. **Reduce exposure during hot hours.** Have labour officers and local bodies work with employers to "
+        f"move strenuous work to cooler hours and provide water, shade and rest. Track the share of priority "
+        f"worksites checked for these measures during alerts. {_PREVENTION}",
+        f"3. **Prepare facilities before the hot season.** Have the district health team confirm cooling supplies, "
+        f"trained staff, dedicated reception capacity and ambulance referrals. Track facility readiness and "
+        f"review heat illness reports and suspected deaths during alerts. {_NCDC}",
     ]
     if state == "Maharashtra":
-        sections.append(f"The state plan also lists priority districts using reported illness data for 2011–2022. "
-                        f"Use local surveillance and the district plan to verify current priorities. {_MAHARASHTRA}")
+        sections.append(f"Maharashtra's 2024 plan gives the district and municipal teams a framework for warnings, "
+                        f"cooling centres and hospital readiness. {_MAHARASHTRA}")
+    if place_label == "Nagpur, Maharashtra":
+        sections.append(f"The state health plan records that Nagpur Municipal Corporation updated its city plan in "
+                        f"2019. Check current ward coverage and the district rollout with the responsible offices. "
+                        f"{_NAGPUR_HISTORY}")
+    if place_label == "Cuttack, Odisha":
+        sections.append(f"An April 2026 district order directed schools and Anganwadi centres to adjust hours and "
+                        f"provide safe drinking water during that episode. Confirm the current order before using "
+                        f"that schedule. {_CUTTACK_ORDER}")
     sections.append("IRT's modeled indicators provide long-term planning context. They cannot estimate heat "
-                    "deaths, verify local implementation, or show which interventions are most effective locally.")
+                    "deaths, verify local implementation, or show which interventions are most effective locally. "
+                    "The progress measures above are proposed for local tracking.")
     return "\n\n".join(sections)

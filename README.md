@@ -186,6 +186,9 @@ A broad shortlist with a specified geography and size can ask which heat
 condition to prioritize and carry those choices into the next turn (CHG-0977).
 Supported indicator-method questions and district heat-health planning
 questions use reviewed references (CHG-0978).
+The heat-health guidance includes proposed owners and progress checks
+(CHG-0983). Ask how a published indicator was calculated to see its input
+variables, calculation and a worked example (CHG-0985).
 
 Try “Do models agree which districts in Maharashtra will see the largest
 increase in extreme heat days by mid-century?” Ask IRT builds a shortlist
@@ -193,6 +196,11 @@ within each model, comparing annual means for the selected window with the
 1990–2010 model reference. It reports how many models selected each district
 and how many districts had complete annual values in all eligible models
 (CHG-0979).
+For a broad geographic agreement question, Ask IRT compares heat, heavy
+rainfall and meteorological drought on shared model and district coverage.
+It reports a separate result per indicator. Broad heat comparisons between
+two named districts show daytime heat, hot nights and humid heat where
+available (CHG-0984).
 
 ### Heat shortlists for planning decisions
 
@@ -215,12 +223,36 @@ coverage, and checks whether membership varies across models when there are
 enough complete annual series. Estimating hospital bed shortfalls or site
 electricity bills requires additional local data.
 
+With a published catchment forecast, Ask IRT can rank districts by peak
+daily unmet hospital beds (CHG-0987). Ask “Rank the top five districts in
+Maharashtra by projected hospital bed shortfall.” Set
+`IRT_ASSISTANT_BED_FORECAST` to the local forecast JSON, or place it at
+`health_bed_forecast.json` in the optimized bundle. Use both dates in
+`YYYY-MM-DD` form to narrow the forecast window.
+[Forecast input contract](#hospital-bed-forecast-contract)
+
 For a broad heat-risk request with a stated geography and shortlist size,
 Ask IRT returns a provisional daytime heat screen using days with Tmax
 ≥35°C (CHG-0981). For example, ask “Which five districts across India have
 the highest heat risk?” Then state a purpose, such as “Hospital
 preparedness,” to refine the list while keeping the geography, size and
 climate selections.
+
+#### Hospital bed forecast contract
+
+The JSON input uses `schema_version: 1` and has a `source`, upstream
+`method`, named `scenario`, `as_of`, `start_date`, and `end_date`. Dates
+use ISO format. `catchments` maps each non-overlapping reporting catchment ID
+to a canonical district key. The `daily` array supplies `catchment`, `date`,
+`expected_occupied_beds`, and `staffed_beds`. Both counts represent beds
+under the same forecast assumptions. The input uses aggregate data.
+
+For each day, IRT sums positive demand-minus-capacity differences across
+catchments in the district. It reports the largest daily shortfall in beds
+and the sum of the daily shortfalls in bed-days. A district needs a value
+for every listed catchment and every selected date. Missing or null values
+leave it unevaluable. The release supplies climate hazard indicators. The
+bed-shortfall analysis requires a separate validated forecast input.
 
 ### Daily climate pilot
 
@@ -231,6 +263,12 @@ directory before starting Streamlit or CLI. The runtime also looks in
 `daily_series/` inside the optimized bundle. The pilot includes Nagpur, Pune
 and Cuttack, with IMD observations and a three-model SSP2-4.5 projection sample.
 [Build and verification commands](tools/README.md#daily-climate-pilot-chg-0969)
+
+The bounded CHG-0986 extension adds historical Tmax for the same three
+districts and models. Threshold-onset questions use the joined model record
+and report whether each crossing was preceded by a complete window below
+the cutoff. Use the extended bundle to enable this history.
+[Extension and activation commands](tools/README.md#extend-the-pilot-tmax-history-chg-0986)
 
 Try “How many nights above 28°C will Cuttack see in June through September,
 2040–2050 under SSP2-4.5?” or “What is the trend in Pune's observed monsoon
@@ -257,8 +295,9 @@ shows both annual indicators and how many published districts could be evaluated
 Open **Method and provenance** to inspect the calculation and climate selections.
 
 To screen for both heat and drought (CHG-0968), ask “Which districts face both
-serious heat and drought concerns?” Review the proposed selection and cutoffs,
-then choose **Use these criteria** or provide your own minimums. The screen
+serious heat and drought concerns?” The first reply applies any missing
+cutoffs provisionally and shows sensitivity to changing each provisional
+minimum separately (CHG-0982). You can confirm them or supply new minimums. The screen
 applies both cutoffs to the selected climate window and reports coverage,
 qualifying districts, and the districts nearest each cutoff. Open **Full district
 evidence** to inspect the results, including districts with missing values.
