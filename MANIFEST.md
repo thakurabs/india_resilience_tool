@@ -571,6 +571,7 @@ First prototype of the data-analysis assistant (CHG-0860), following `assistant/
 | `checks.py` | CHG-0875 (R2-P03): flags sentences asserting risk or vulnerability in any public text, while allowing stated limits ("does not establish overall risk") |
 | `evidence.py` | CHG-0978 reviewed sources and code-written answers for published indicator methods; CHG-1009 removes the district heat-health action guidance and keeps only official-plan pointers for declined advice (`ADVICE_POINTERS`) |
 | `model_policy.py` | CHG-1001 models left out of temperature-based metrics (CMCC-CM2-SR5, TaiESM1; ruling 2026-10-19) |
+| `metric_cards.py` | CHG-1014 DRAFT plain-language cards for the 60 permitted metrics (what each measures, questions it can inform, what it cannot establish, easily confused metrics, data notes) for model-led metric choice; awaiting scientific review; not yet read by runtime code |
 | `permitted_metrics.py` | CHG-1013 the 60 metrics published in the web tool (vendor delivery `shared_data_20261029`); the bundle reader and catalogue refuse any other metric |
 | `data.py` | Read-only reader over `processed_optimised` for district masters and annual series, plus block master and annual-model reads for shortlists (CHG-0980). Resolves district names with ambiguity detection |
 | `operations.py` | Deterministic operations: `rank` (ties at cutoff), `rank_with_filter` (CHG-0962, join by district key, apply the condition to stored values, then rank and report both indicators and coverage), `profile`, `compare`, `compare_places` (CHG-0865: code-written key finding scoped to the one metric), `threshold_crossing` (ensemble and per model, premise check), `model_agreement` (names dissenting models) |
@@ -894,6 +895,7 @@ See [README tests](README.md#tests) for the test commands.
 
 ### Test modules under `tests/`
 
+- `test_assistant_metric_cards.py`: CHG-1014 guard that every permitted metric has exactly one complete card, cross-references name permitted metrics, and cards stay draft until reviewed.
 - `test_assistant_permitted_metrics.py`: CHG-1013 guard that every metric the assistant names is published in the web tool, that the bundle reader and catalogue refuse an unpublished metric, and that the delivery check reports differences in both directions.
 - `test_assistant_model_policy.py`: CHG-1001 guard that CMCC-CM2-SR5 and TaiESM1 stay out of assistant temperature metrics, master and ensemble recomputation (complete-period rule, missing stays missing), and daily-series filtering; rainfall metrics keep both models.
 - `test_assistant_operations.py` / `test_assistant_loop.py`: assistant prototype (CHG-0860) — ranking order and ties, relative-change rules, threshold crossing and premise check, model agreement, place comparison, and the loop end to end on a synthetic bundle with a scripted model (validation retries, clarification, number verification, unsupported requests).
