@@ -1,4 +1,4 @@
-"""Reviewed sources for questions about published indicators and heat-health planning."""
+"""Reviewed sources for questions about published indicators, and pointers for declined advice."""
 
 from __future__ import annotations
 
@@ -19,25 +19,22 @@ _OTHER_METHOD = re.compile(r"\b(?:cravis|ceew|wbgt|wet bulb|wet-bulb|apparent te
 _EXTERNAL_INDEX = re.compile(r"\b(?:cravis|kravis|gravis|ceew|external|another (?:source|tool|platform))\b", re.I)
 _RESULT_REFERENCE = re.compile(r"\b(?:this|that)\b|\b(?:your|previous|above) "
                                r"(?:result|figure|value|number|ranking|calculation)\b", re.I)
-DISTRICT_HEAT_PLANNING = re.compile(
-    r"\b(?:heat(?:[- ]related)? (?:deaths?|illness(?:es)?|mortality)|heat[- ]health|heat action plan)\b",
+#: Heat-health outcomes that make an advice question a request for health actions (CHG-1009).
+HEAT_HEALTH = re.compile(
+    r"\b(?:heat(?:[- ]related)? (?:deaths?|illness(?:es)?|mortality)|heat[- ]health|heat action plans?|"
+    r"heat ?strokes?|sun ?strokes?)\b",
     re.IGNORECASE)
-PUBLIC_AUTHORITY = re.compile(
-    r"\b(?:district (?:administration|authorit(?:y|ies)|officials?|health department)|disaster management authority|"
-    r"local (?:government|authorit(?:y|ies))|municipal(?:ity| corporation| government))\b", re.IGNORECASE)
 
 _GUIDE = "IRT Technical Guidance Note, `docs/technical_guidance_note.md`"
 _NASA = "[NASA NEX-GDDP-CMIP6](https://www.nccs.nasa.gov/data-collections/nex-gddp-cmip6/)"
 _NCDC = "[NCDC National Action Plan on Heat Related Illnesses (2021)](https://ncdc.mohfw.gov.in/uploads/pdf/heat12.pdf)"
-_SACHET = "[NDMA SACHET alert service](https://sachet.ndma.gov.in/About)"
-_PREVENTION = ("[NCDC public advisory on extreme heat, May 2026]"
-               "(https://www.ncdc.mohfw.gov.in/uploads/pdf/heat2.pdf)")
-_MAHARASHTRA = ("[Maharashtra State Heat Action Plan 2024]"
-                "(https://sdma.maharashtra.gov.in/en/heat-wave-action-plan/)")
-_NAGPUR_HISTORY = ("[Maharashtra State Action Plan on Climate Change and Human Health, chapter 7]"
-                   "(https://ncdc.mohfw.gov.in/wp-content/uploads/2025/01/17_SAPCCHH_Maharashtra_21-10-24.pdf)")
-_CUTTACK_ORDER = ("[Cuttack District Collector's order of 19 April 2026]"
-                  "(https://cuttack.odisha.gov.in/sites/default/files/2026-04/Default%20folder.pdf)")
+#: Pointers attached to declined advice questions (D3 option A). They name official
+#: sources without summarising their recommendations.
+ADVICE_POINTERS = (f"For actions and responsibilities, consult the official plans: the {_NCDC}, and the heat action "
+                   "plan published by your state or district disaster management authority. "
+                   "I do not summarise their recommendations.")
+
+
 @dataclass(frozen=True)
 class IndicatorMethod:
     """Documented inputs, calculation and a small illustration of one indicator."""
@@ -160,33 +157,3 @@ def indicator_method(question: str, catalogue: dict[str, MetricEntry], *,
         except (OSError, ValueError, AttributeError):
             citations.append("The published bundle version could not be read.")
     return "\n\n".join(parts), citations
-
-
-def district_heat_guidance(place_label: str, state: str) -> str:
-    """Provide proposed district actions and identify the scope of reviewed official records."""
-    sections = [
-        f"**Heat-health planning for {place_label}**",
-        f"1. **Activate the response when official alerts arrive.** Have the district emergency operations team "
-        f"relay alerts and track acknowledgements from clinics, local bodies and outreach teams. {_SACHET}",
-        f"2. **Reduce exposure during hot hours.** Have labour officers and local bodies work with employers to "
-        f"move strenuous work to cooler hours and provide water, shade and rest. Track the share of priority "
-        f"worksites checked for these measures during alerts. {_PREVENTION}",
-        f"3. **Prepare facilities before the hot season.** Have the district health team confirm cooling supplies, "
-        f"trained staff, dedicated reception capacity and ambulance referrals. Track facility readiness and "
-        f"review heat illness reports and suspected deaths during alerts. {_NCDC}",
-    ]
-    if state == "Maharashtra":
-        sections.append(f"Maharashtra's 2024 plan gives the district and municipal teams a framework for warnings, "
-                        f"cooling centres and hospital readiness. {_MAHARASHTRA}")
-    if place_label == "Nagpur, Maharashtra":
-        sections.append(f"The state health plan records that Nagpur Municipal Corporation updated its city plan in "
-                        f"2019. Check current ward coverage and the district rollout with the responsible offices. "
-                        f"{_NAGPUR_HISTORY}")
-    if place_label == "Cuttack, Odisha":
-        sections.append(f"An April 2026 district order directed schools and Anganwadi centres to adjust hours and "
-                        f"provide safe drinking water during that episode. Confirm the current order before using "
-                        f"that schedule. {_CUTTACK_ORDER}")
-    sections.append("IRT's modeled indicators provide long-term planning context. They cannot estimate heat "
-                    "deaths, verify local implementation, or show which interventions are most effective locally. "
-                    "The progress measures above are proposed for local tracking.")
-    return "\n\n".join(sections)

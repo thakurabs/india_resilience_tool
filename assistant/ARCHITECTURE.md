@@ -24,7 +24,7 @@ Snapshot dated 2026-11-24 (CHG-0999). [Setup and examples](../README.md#ask-irt)
 | Shared assistant and chat | The CLI and Streamlit view use the same analysis runtime. Code validates the plan, computes the result from published data, and checks the wording. Follow-ups can refine the planning purpose while keeping the selected geography, shortlist size, and climate assumptions. |
 | Metric-first planning | Users can profile a district, compare named districts, and screen locations by a published indicator. Decision-specific shortlists support hospital preparedness, outdoor-worker protection, and cooling-related site screening. District briefs can cover heat, heavy rainfall, and meteorological drought where the indicators are available. A broad heat-risk question produces a clearly labelled provisional daytime heat screen and asks what decision the list should support. |
 | Model agreement and methodology | Shortlists use a common model cohort for the median where coverage permits. The assistant reports model spread and cutoff stability, pairs district differences within each model, and can explain the calculation behind the preceding result. |
-| Daily temperature pilot | Nagpur, Pune, and Cuttack have district-average daily Tmax for 23 models, with historical simulations for 1951–2014 and SSP2-4.5 and SSP5-8.5 projections for 2015–2100. The pilot can calculate custom threshold counts, bound modeled onset where the time series supports it, and report a median, range, and model count for complete windows. [Build and activation](../tools/README.md#expand-daily-tmax-chg-0988) |
+| Daily temperature pilot | Nagpur, Pune, and Cuttack have district-average daily Tmax for 23 models (21 used after CHG-1001 leaves out CMCC-CM2-SR5 and TaiESM1), with historical simulations for 1951–2014 and SSP2-4.5 and SSP5-8.5 projections for 2015–2100. The pilot can calculate custom threshold counts, bound modeled onset where the time series supports it, and report a median, range, and model count for complete windows. [Build and activation](../tools/README.md#expand-daily-tmax-chg-0988) |
 
 **Current data boundaries.** Climate answers use historical model simulations
 and future projections. Observation-only questions need observations.
@@ -38,6 +38,63 @@ ten questions. The corresponding saved CRAVIS scores were 2.3, 1.6, and
 1.8. The replay record documents the remaining shortlist and observed
 rainfall gaps and the regressions fixed during implementation.
 [Staged scores and findings](evaluations/irt_vs_cravis_assessment.md#19-model-only-staged-replay-chg-0988-to-chg-0991)
+
+The CHG-0991 scores predate the 2026-11-24 direction below. They include
+TaiESM1 and CMCC-CM2-SR5, which the 2026-10-19 ruling removes from
+temperature-based metrics. Several answers came from phrase-matched routes
+built around the ten questions. Future scoring follows the
+[evaluation protocol](evaluations/EVALUATION_PROTOCOL.md).
+
+## Direction (user rulings, 2026-11-24, CHG-1011)
+
+These rulings take precedence over any conflicting text in later sections.
+
+1. **The model chooses published metrics and discloses the choice.** The
+   assistant receives descriptions of the permitted metrics: what each
+   measures, which questions it can inform, and what it cannot establish.
+   The model selects the metric or metrics for a ranking, screen, filter or
+   comparison. The answer states which metric was used and why, and the user
+   can change it.
+2. **The model never invents methodology.** It may not introduce cutoffs,
+   weights, normalisation, composite scores or other analytical methods.
+   A cutoff comes from the user or from a reviewed definition.
+3. **Ambiguity leads to a question.** When one metric clearly fits the
+   request best, the assistant uses it and says so. When plausible readings
+   would give materially different answers, the assistant asks one focused
+   question. For a broad request such as "the five districts with the
+   highest heat risk", it helps the user identify the concern and any
+   cutoffs instead of choosing for them.
+4. **One authority.** The model proposes the task, metrics and selections.
+   Code accepts the proposal or returns a stated reason, and the model may
+   revise within a fixed limit. Code never routes a question by phrase
+   matching or silently replaces the model's choice. Calculations remain
+   deterministic tools that the model selects. The phrase-matched routes in
+   the current prototype are to be removed.
+5. **Permitted metrics match the web tool.** The assistant may use only the
+   metrics in the vendor delivery `shared_data_20261029` (60 metrics), as
+   described in
+   [the vendor change note](../docs/vendor_webapp_changes_20261029_delivery.md).
+   The list grows as metrics are added to the published tool. Metrics in
+   the local bundle but not in the tool are excluded.
+6. **Unreviewed analytical choices are withheld.** Thresholds chosen in
+   code, purpose-specific shortlists without reviewed metric choices, and
+   analyses without a data source stay unavailable until scientifically
+   reviewed.
+7. **Advice questions are declined (D3 option A).** The assistant declines,
+   attaches the place's published hazard profile, and points to official
+   plans without summarising their recommendations. The long-term goal is
+   guidance quoted from curated official documents, relevant to the user's
+   situation and kept separate from IRT data findings
+   ([BL-0039](../docs/BACKLOG.md#bl-0039--ask-irt-guidance-quoted-from-curated-official-documents)).
+8. **Daily series include observations.** The daily pilot bundle carries
+   the IMD observed series alongside the model series, each labelled by
+   source.
+9. **Design for a small, fast model.** The deployment target is GPT-OSS 20B,
+   with DeepSeek V4 Flash as the fallback if quality is insufficient.
+   Response speed is a priority. Keep each model step small and
+   constrained: code supplies a short list of relevant metric descriptions,
+   output is schema-constrained, and choices are measured against a
+   labelled question set.
 
 ## 1. Purpose and users
 
@@ -129,6 +186,11 @@ The assistant must:
 No universal heat or drought default is approved by this document. Choosing
 indicator combinations, thresholds, weighting, or a synthesis method is separate
 scientific work. These choices must not be delegated to the language model.
+
+**Amended 2026-11-24 (CHG-1011).** The model may choose which permitted
+published metric or metrics answer a question, with disclosure. Thresholds,
+weights, synthesis methods and composite scores remain outside the model's
+remit. See [Direction](#direction-user-rulings-2026-11-24-chg-1011).
 
 ### Analytical definitions
 
@@ -620,6 +682,10 @@ bounds:
 6. Verify    (code)  numbers quoted in the text match the result; disclosures present
 ```
 
+**Amended 2026-11-24 (CHG-1011).** Every question enters at step 1. Code does
+not pre-empt the model with phrase-matched routes. At step 2, code accepts the
+plan or returns reasons; it does not substitute a different operation or metric.
+
 R06's self-correction becomes a check that always runs; the clarify exit addresses R03. The
 model never writes a method (R04, R08), never explains beyond the result (R05), and cannot
 loop without limit. Every step and revision is logged in the plan record (sections 9, 11).
@@ -802,6 +868,8 @@ follow-up to correct its reading.
 | Place name matches several units (for example, the same district name in two states) | Always ask, offering the options |
 | Ambiguous intent with a reviewed default | Proceed and say so ("I used X; you can switch to Y or Z"), with one-tap alternatives |
 | Ambiguous intent without a reviewed default | Ask, offering 2-3 options rather than an open question |
+| One permitted metric clearly fits best (amended 2026-11-24) | Use it, state which metric and why, and offer to switch |
+| Screen or filter without a stated cutoff (amended 2026-11-24) | Ask for the cutoff, or help the user choose one; never invent it |
 | Scenario or period not given | Use the global default and disclose it |
 | Unsupported request | Say so and offer the nearest supported alternative |
 
@@ -880,10 +948,9 @@ to beat.
 
 | # | Decision | Where discussed |
 |---|---|---|
-| D1 | When to clarify versus use a disclosed default | 15.10 |
+| D1 | When to clarify versus use a disclosed default. **Decided 2026-11-24:** use the best-fitting permitted metric with disclosure; ask when readings differ materially or a cutoff is missing | 15.10 and Direction |
 | D2 | Whether assistant-computed metrics are ever allowed, and only through reviewed operations | 15.2-15.3 |
-| D3 | Advice questions such as R10: decline politely with pointers, or answer only from curated documents with full citations; either way, separate data findings from general guidance | This section |
-| D4 | Visual output policy | 15.9 |
+| D3 | Advice questions such as R10: decline politely with pointers, or answer only from curated documents with full citations; either way, separate data findings from general guidance. **Decided 2026-11-24:** option A now; curated, situation-specific guidance is the long-term goal (BL-0039) | This section || D4 | Visual output policy | 15.9 |
 | D5 | Disclosure of limits (truncation, coverage, exclusions) | This section and section 9 |
 | D6 | Use of personal profile data | This section |
 

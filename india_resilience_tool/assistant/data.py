@@ -13,6 +13,8 @@ from typing import Optional
 
 import pandas as pd
 
+from india_resilience_tool.assistant.model_policy import excluded_models
+from india_resilience_tool.assistant.permitted_metrics import require_permitted
 from india_resilience_tool.utils.naming import alias
 
 
@@ -35,8 +37,10 @@ class BundleReader:
 
     def __init__(self, bundle_root: Path) -> None:
         self.bundle_root = Path(bundle_root)
+        self._recomputed: dict[tuple[str, str, str], pd.DataFrame] = {}
 
     def _state_file(self, slug: str, family: str, state: str, *, level: str = "district") -> Path:
+        require_permitted(slug)  # Every metric read passes through here (CHG-1013).
         return self.bundle_root / "metrics" / slug / family / "admin" / level / f"state={state}.parquet"
 
     def states(self, slug: str, *, level: str = "district") -> list[str]:
@@ -45,21 +49,57 @@ class BundleReader:
         return sorted(path.stem.split("=", 1)[1] for path in folder.glob("state=*.parquet"))
 
     def master(self, slug: str, state: Optional[str] = None, *, level: str = "district") -> pd.DataFrame:
-        """Administrative master rows for one state, or all published states."""
+        """Administrative master rows for one state, or all published states.
+
+        For metrics with excluded models (CHG-1001), the mean, median and model-count
+        columns are recomputed from the remaining models' yearly values. Other statistic
+        columns cannot be recomputed and are dropped.
+        """
         if state is not None:
-            return _read(self._state_file(slug, "masters", state, level=level))
+            path = self._state_file(slug, "masters", state, level=level)
+            excluded = excluded_models(slug)
+            if not excluded:
+                return _read(path)
+            cache_key = (slug, state, level)
+            if cache_key not in self._recomputed:
+                annual_path = self._state_file(slug, "yearly_models", state, level=level)
+                if not annual_path.is_file():
+                    raise FileNotFoundError(
+                        f"Cannot exclude {', '.join(sorted(excluded))} from {slug}: no per-model yearly values "
+                        f"at {annual_path}")
+                # Read the model column unfiltered: an empty state file stores it as null type.
+                models = pd.read_parquet(annual_path, columns=["model"])["model"]
+                if not models.isin(excluded).any():  # Already published without these models.
+                    self._recomputed[cache_key] = _read(path)
+                else:
+                    self._recomputed[cache_key] = recompute_master(
+                        _read(path), pd.read_parquet(annual_path, columns=[f"{level}_key", "model", "scenario",
+                                                                            "year", "value"]),
+                        key=f"{level}_key", excluded=excluded)
+            return self._recomputed[cache_key]
         frames = [self.master(slug, name, level=level) for name in self.states(slug, level=level)]
         return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
 
     def yearly_ensemble(self, slug: str, place: Place) -> pd.DataFrame:
-        """Yearly ensemble mean/median for one district (all scenarios)."""
+        """Yearly ensemble mean/median for one district (all scenarios).
+
+        Recomputed from the remaining models when an excluded model is present for ``slug``.
+        """
+        excluded = excluded_models(slug)
+        raw = _read(self._state_file(slug, "yearly_models", place.state)) if excluded else None
+        if raw is not None and raw.loc[raw["district_key"] == place.key, "model"].isin(excluded).any():
+            models = self.yearly_models(slug, place)
+            values = models.groupby(["scenario", "year"])["value"].agg(["mean", "median"]).reset_index()
+            values["district_key"] = place.key
+            return values[["year", "mean", "median", "scenario", "district_key"]]
         frame = _read(self._state_file(slug, "yearly_ensemble", place.state))
         return frame[frame["district_key"] == place.key].copy()
 
     def yearly_models(self, slug: str, place: Place) -> pd.DataFrame:
-        """Yearly per-model values for one district (all scenarios)."""
+        """Yearly per-model values for one district (all scenarios), without excluded models."""
         frame = _read(self._state_file(slug, "yearly_models", place.state))
-        return frame[frame["district_key"] == place.key].copy()
+        frame = frame[frame["district_key"] == place.key]
+        return frame[~frame["model"].isin(excluded_models(slug))].copy()
 
     def model_windows(self, slug: str, *, state: Optional[str], scenario: str,
                       period: str, baseline_period: Optional[str] = None, level: str = "district") -> pd.DataFrame:
@@ -75,7 +115,11 @@ class BundleReader:
         directory = self._state_file(slug, "yearly_models", "", level=level).parent
         files = ([self._state_file(slug, "yearly_models", state, level=level)] if state
                  else sorted(directory.glob("state=*.parquet")))
+        excluded = excluded_models(slug)
         frames = [pd.read_parquet(path, columns=columns, filters=filters) for path in files if path.is_file()]
+        # Filter models after reading: an empty state file stores ``model`` as null type,
+        # which a parquet string filter rejects.
+        frames = [frame[~frame["model"].isin(excluded)] for frame in frames]
         frames = [frame for frame in frames if not frame.empty]
         return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame(columns=columns)
 
@@ -87,6 +131,52 @@ class BundleReader:
         keys = frame["district_key"] if "district_key" in frame else (
             frame["state"].map(alias) + "|" + frame["district"].map(alias))
         return [Place(str(s), str(d), str(k)) for s, d, k in zip(frame["state"], frame["district"], keys)]
+
+
+_RECOMPUTED_STATISTICS = ("mean", "median")
+
+
+def recompute_master(master: pd.DataFrame, annual: pd.DataFrame, *, key: str,
+                     excluded: frozenset[str]) -> pd.DataFrame:
+    """Recompute master period statistics without ``excluded`` models (CHG-1001).
+
+    Follows the published rule: a model contributes the mean of its yearly values in a
+    period only when every year of the period is present and finite; the period mean and
+    median are taken across contributing models. A unit with no contributing model gets a
+    missing value (never zero). ``n_models`` columns are recounted. Other statistic
+    columns are dropped because they cannot be recomputed here.
+
+    Args:
+        master: Published master rows with ``{prefix}__{scenario}__{period}__{stat}`` columns.
+        annual: Per-model yearly values with ``key``, ``model``, ``scenario``, ``year``, ``value``.
+        key: Unit identifier column, e.g. ``district_key``.
+        excluded: Models to leave out.
+    """
+    result = master.copy()
+    annual = annual[~annual["model"].isin(excluded)]
+    by_window: dict[tuple[str, str], list[tuple[str, str]]] = {}
+    for column in master.columns:
+        parts = column.split("__")
+        if len(parts) != 4:
+            continue
+        _, scenario, period, statistic = parts
+        if statistic in _RECOMPUTED_STATISTICS or statistic == "n_models":
+            by_window.setdefault((scenario, period), []).append((column, statistic))
+        else:
+            result = result.drop(columns=column)
+    units = result[key]
+    for (scenario, period), columns in by_window.items():
+        start, end = (int(year) for year in period.split("-"))
+        window = annual[(annual["scenario"] == scenario) & annual["year"].between(start, end)]
+        grouped = window.groupby([key, "model"])["value"]
+        complete = grouped.count() == end - start + 1
+        means = grouped.mean()[complete]
+        for column, statistic in columns:
+            if statistic == "n_models":
+                result[column] = units.map(means.groupby(level=0).size()).fillna(0).astype(int)
+            else:
+                result[column] = units.map(means.groupby(level=0).agg(statistic)).astype(float)
+    return result
 
 
 @lru_cache(maxsize=256)

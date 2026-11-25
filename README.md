@@ -178,17 +178,34 @@ the computed table after planning (CHG-0975). For model calls, the CLI
 `--trace` and `--json` outputs include server timings and token counts when
 the backend supplies them.
 
+Ask IRT uses only the 60 metrics published in the web tool, taken from the vendor
+delivery `shared_data_20261029` (CHG-1013). Exposure and context metrics in the
+local bundle are excluded. When a metric is added to the tool, add it to
+`india_resilience_tool/assistant/permitted_metrics.py` and confirm the list with
+`python -m tools.optimized.assistant_permitted_metrics`.
+
+Ask IRT leaves CMCC-CM2-SR5 and TaiESM1 out of every metric that needs daily
+temperature, following the 2026-10-19 ruling on their defective temperature
+files (CHG-1001). The published bundle still includes them, so the assistant
+recomputes period means, medians and model counts from the remaining models.
+Its values for temperature metrics can therefore differ from the dashboard's.
+The first question about a metric and state takes a few seconds longer while
+the values are recomputed.
+
 Ask IRT can also compare heat, heavy rainfall and meteorological drought in
 a district brief when their published period values are available (CHG-0976).
 For heat-risk comparisons between two named districts, it can show a scoped
 indicator comparison and identify the local evidence needed to assess impacts.
 A broad shortlist with a specified geography and size can ask which heat
 condition to prioritize and carry those choices into the next turn (CHG-0977).
-Supported indicator-method questions and district heat-health planning
-questions use reviewed references (CHG-0978).
-The heat-health guidance includes proposed owners and progress checks
-(CHG-0983). Ask how a published indicator was calculated to see its input
-variables, calculation and a worked example (CHG-0985).
+Supported indicator-method questions use reviewed references (CHG-0978).
+Ask how a published indicator was calculated to see its input variables,
+calculation and a worked example (CHG-0985).
+Questions asking what to do about heat-related illness or deaths are declined
+(CHG-1009). For one named district, the answer attaches its published heat
+profile and points to the NCDC national action plan and state or district heat
+action plans without summarising them. Guidance quoted from curated official
+documents is the long-term goal (BL-0039).
 
 Try “Do models agree which districts in Maharashtra will see the largest
 increase in extreme heat days by mid-century?” Ask IRT builds a shortlist

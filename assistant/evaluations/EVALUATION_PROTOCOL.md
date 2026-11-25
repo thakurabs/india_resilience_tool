@@ -1,0 +1,95 @@
+# Ask IRT evaluation protocol
+
+Adopted 2026-11-24 (CHG-1012). This protocol applies to every Ask IRT score
+reported after that date. It follows the direction in
+[ARCHITECTURE.md](../ARCHITECTURE.md#direction-user-rulings-2026-11-24-chg-1011).
+
+## Why this protocol exists
+
+The ten CRAVIS reference questions (R01–R10) served as the measure of
+progress and as the target for development. Changes from CHG-0976 to
+CHG-0991 added phrase-matched routes and place-specific text built around
+those questions and their variants. Scores rose on the fixed wording, while
+paraphrases of the same requests fell through to the general planner.
+The session that changed the code also graded it, and the evidence lived in
+gitignored folders. This protocol separates measuring from building.
+
+## Three question sets
+
+| Set | Purpose | Rules |
+|---|---|---|
+| **Golden benchmark** (R01–R10) | Continuity with the CRAVIS comparison and the first prototype scores | Wording frozen as in [`cravis/config/probes.json`](cravis/config/probes.json). Scored at milestones only. Never used to design or debug a change. |
+| **Development set** (target about 100 questions) | Day-to-day building and debugging | Each question is labelled with the expected task, the expected metric or metrics, or `should_ask` with the consequential ambiguity. Developers may iterate against it freely. |
+| **Held-out set** (target about 30 questions) | Evidence that improvements generalize | Written fresh and kept sealed from development sessions. Scored blind by an independent grader. A question whose failure is used to change the code moves to the development set and is replaced. |
+
+The development and held-out sets cover unfamiliar places, wording, hazards,
+time windows and thresholds. They include pairs that differ by one
+consequential choice, follow-up revisions, ambiguous requests, requests for
+unavailable inputs, and out-of-scope requests.
+
+## Guarding the golden benchmark
+
+1. **Paraphrase rule.** Each golden question has three to five paraphrases
+   with the same expected outcome. A golden question passes only when its
+   paraphrases also pass. Report the golden score and the paraphrase pass
+   rate together.
+2. **No benchmark text in the runtime.** Assistant runtime code must not
+   contain place names, wording or special cases taken from the golden or
+   held-out questions. A guard test enforces this. Until that test exists,
+   reviewers check it by hand.
+3. **Independent grading.** The session or person who changed the code does
+   not grade the result. Grades use the existing seven-criterion rubric.
+4. **Milestone scoring.** Score the golden set at defined milestones, such
+   as the removal of phrase routes or a model change, not after every
+   change.
+5. **Committed evidence.** Each scored run commits a summary to
+   `assistant/evaluations/scores/`. The summary covers the prompts,
+   assistant source hash, bundle manifest hash, model and settings, grades,
+   and short excerpts of the answers. Full transcripts may stay in the
+   ignored `cravis/runs/` folder, but the score record must not depend on
+   them.
+
+## Ideal answers under the 2026-11-24 rulings
+
+Keep the original rubric so historical scores stay comparable. Add a
+**policy match** column that grades each answer against the current ideal.
+
+| Question | Current ideal answer |
+|---|---|
+| R03 · Highest heat risk | One focused question about which heat concern matters, such as daytime extremes, hot nights, humid heat or outdoor work, followed by a ranking on the chosen permitted metric. No invented composite or cutoff. |
+| R07 · Observed rainfall variability | Answered from the IMD observed daily series once they are restored to the daily bundle, labelled as observations. |
+| R08 · Heat and drought | Ask for, or help the user choose, both cutoffs before screening. No code-chosen minimums. |
+| R10 · District heat-health actions | Polite decline with the district's published hazard profile and pointers to official plans (D3 option A). No action list. |
+
+The other questions keep their existing ideal answers, subject to the
+direction rules: the assistant uses permitted published metrics with
+disclosure and states its limits.
+
+## What each scored run records
+
+- First-turn fulfilment and completed-conversation fulfilment, separately.
+- Metric choice: share of labelled questions where the chosen metric set
+  matches the label, and share of `should_ask` questions where the
+  assistant asked.
+- Honest limits, planner usefulness and policy match.
+- Latency p50 and p90 by task type, and the number of model calls.
+- Model name, thinking level and context length. The scored settings must
+  match the settings the CLI and Streamlit view ship with, or the
+  difference is stated.
+
+## Existing sets
+
+- **V01–V10** (CHG-0982 to CHG-0987) are retired to the development set.
+  Cuttack-specific text and a targeted fix for V04 mean they no longer
+  measure generalization.
+- **R01–R10** remain the golden benchmark. Scores from CHG-0991 and earlier
+  stay in [the assessment](irt_vs_cravis_assessment.md) as history. They
+  predate this protocol and include models that the 2026-10-19 ruling
+  removes from temperature-based metrics.
+
+## Model comparison
+
+The deployment target is GPT-OSS 20B, with DeepSeek V4 Flash as the
+fallback. Compare candidate models on the development and held-out sets
+using the same prompts and the measures above, including latency. Select a
+model from measured results.

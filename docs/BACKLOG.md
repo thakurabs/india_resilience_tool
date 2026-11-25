@@ -403,6 +403,17 @@ Related: `BL-0013` (threshold-heavy saturation), `BL-0016` (baseline semantics),
 - `Dependency / trigger`: resume when national daily coverage is prioritized. Use the existing pilot and the [staged rollout plan](../assistant/evaluations/irt_vs_cravis_assessment.md#121-chg-0969-revised-scope--daily-district-and-block-climate-series).
 - `Done when`: daily precipitation, Tmax, Tmin and mean temperature where available are published for districts and blocks across India. The coverage manifest identifies missing units and years, source, model, scenario, calendar and valid polygon area. Ask IRT can read the published series for custom daily analyses.
 
+### BL-0039 — Ask IRT: guidance quoted from curated official documents
+- `Area`: Ask IRT, methodology evidence
+- `Why deferred`: this is the long-term goal for advice questions, such as what a district administration can do to prevent heat-related deaths (user ruling, 2026-11-24). IRT has no curated document set that answers these questions reliably. Until one exists, the assistant declines advice questions and attaches the place's published hazard profile (D3 option A in `assistant/ARCHITECTURE.md`).
+- `Dependency / trigger`: resume once the assistant reliably chooses metrics and asks clarifying questions under the 2026-11-24 direction, and a curated document set has been assembled and reviewed.
+- `Done when`:
+  - A versioned, curated set of official documents (national and state action plans, advisories, district orders) is recorded with publisher, date, scope and review status.
+  - The assistant selects guidance relevant to the user's situation and question, such as hazard, place, sector and the role of the person asking. Generic lists do not qualify.
+  - Every guidance statement is quoted or closely paraphrased from a cited document, with the section and date. The assistant adds no actions, owners or measures that the source does not contain.
+  - Guidance is presented separately from IRT data findings, and the answer states when a document is outdated or does not cover the place.
+  - Evaluation questions cover relevance, citation accuracy, refusal when no source applies, and separation from data findings.
+
 ## Icebox
 
 - No items recorded yet.

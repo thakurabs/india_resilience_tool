@@ -95,6 +95,12 @@ Until then, agents should keep the working ledger **in chat** and produce a
 | CHG-0960 | APPLIED (user-confirmed) | `docs/coastal/evidence/dem_test_20261124/` | Sea-level offset checks: DTU22/DTU-UH22 MDT, ICESat-2-implied offsets along the whole coast, JRC GSW observational test; Kutch residual shown to be radar terrain over salt flats, not sea level. | Robustness across bare-ground thresholds and DEMs; GSW CSI table. | 1d99a27 | Led to CHG-0962 rejection. |
 | CHG-0961 | APPLIED (user-confirmed) | `tools/coastal/build_terrain_adjustment.py`, `tools/coastal/national_run.py` (`terrain_adjustment`), `examples/coastal/national_india_terrain_sensitivity.yml`, tests | Terrain sensitivity: ICESat-2-based correction field (5 km smoothing, faded where lidar is thin) and a full national run with it. Not adopted: totals +4%, states −45% to +146%, worse agreement with JRC GSW almost everywhere; reported as a range. | 59 coastal tests pass; sensitivity run 5 h 23 min, ordering 0 violations. | 1d99a27, adb56da | — |
 | CHG-0962 | REJECTED (user-confirmed) | — | Switch the mean-sea-level offset source to DTU-UH22 (everywhere, or Kutch only). | ICESat-2-implied offsets favour ours on six of seven coast segments; open Gulf of Kutch shore matches ours. | — | Offsets unchanged. |
+| CHG-1001 | APPLIED (user-confirmed) | `india_resilience_tool/assistant/model_policy.py` (new), `assistant/{data,loop}.py`, `india_resilience_tool/data/daily_climate.py`, `tests/test_assistant_model_policy.py` (new), `tests/test_assistant_loop.py`, `README.md`, `MANIFEST.md`, `assistant/ARCHITECTURE.md` | Ask IRT leaves CMCC-CM2-SR5 and TaiESM1 out of every metric needing tas/tasmax/tasmin (ruling 2026-10-19; TaiESM1 SSP tasmax jumps +7–9 °C at 2015). The reader filters per-model reads and recomputes master mean/median/n_models and yearly ensembles from the remaining models when an excluded model is present; the daily reader drops them from temperature series. | Recomputation with nothing excluded reproduces every published district and block master for the 12 assistant metrics (≤3e-5). R03 model max 329.3 → 229.5 days (21 models); R06 SSP5-8.5 2081–2100 range 66.7–270.1 → 66.7–131.2. 167 assistant tests; full suite 22 failed / 2,256 passed, none assistant (7 fail on clean HEAD, 1 order-dependent). | this commit | Lakshadweep atoll blocks Andrott, Bitra, Chetlat lose values for 4 block metrics (no per-model rows). First query per metric/state adds 2.7–5.2 s. |
+| CHG-1009 | APPLIED (user-confirmed) | `assistant/{loop,evidence,context}.py`, `tests/test_assistant_loop.py`, `README.md`, `MANIFEST.md` | D3 option A restored: heat-health advice declined without a model call, named district's heat profile attached, pointers to NCDC and state/district heat action plans without summaries. Removed the CHG-0978/0983 action list and Nagpur/Cuttack paragraphs; wider advice wording; possessive place names. | 169 assistant tests; real bundle: R10 and "How can Patna's officials cut heatstroke deaths?" decline with profile; R08 unaffected. | this commit | R10 fulfilment expected to drop; decline is the ideal answer under the protocol. |
+| CHG-1010 | APPLIED (user-confirmed) | `docs/BACKLOG.md` | BL-0039: long-term goal of guidance quoted from curated official documents, situation-specific and separate from data findings. | Documentation only. | this commit | — |
+| CHG-1011 | APPLIED (user-confirmed) | `assistant/ARCHITECTURE.md`, `MANIFEST.md` | Direction section (user rulings 2026-11-24): model chooses permitted published metrics with disclosure; no invented cutoffs, weights or scores; ask when ambiguous; one authority (no phrase routes); permitted metrics = web tool; unreviewed choices withheld; D3 option A; daily series include observations; design for GPT-OSS 20B. D1 and D3 decided. | Documentation only. | this commit | — |
+| CHG-1012 | APPLIED (user-confirmed) | `assistant/evaluations/EVALUATION_PROTOCOL.md` (new), `MANIFEST.md` | Evaluation protocol: R01–R10 frozen golden benchmark at milestones, labelled development set, sealed held-out set with independent grading, paraphrase rule, policy-based ideal answers, committed score records, V01–V10 retired. | Documentation only. | this commit | Development and held-out sets not yet written. |
+| CHG-1013 | APPLIED (user-confirmed) | `india_resilience_tool/assistant/permitted_metrics.py` (new), `assistant/{data,catalogue}.py`, `tools/optimized/assistant_permitted_metrics.py` (new), `tests/test_assistant_permitted_metrics.py` (new), `tools/README.md`, `README.md`, `MANIFEST.md` | Ask IRT may read only the 60 metrics in vendor delivery `shared_data_20261029`; enforced in `BundleReader._state_file` and `build_catalogue`; read-only check tool against a delivery. | Folder and zip list the same 60; tool exit 0 against the delivery, lists the 16 exposure/context metrics in the local bundle; 173 assistant tests. | this commit | Update the list when the web tool adds a metric. |
 | CHG-0001 | SUGGESTED |  |  |  |  |  |
 
 Statuses:
@@ -135,7 +141,18 @@ Add sections per file as needed:
 - [ ] Unverified offsets at Karwar (Karnataka) and Point Calimere (Tamil Nadu).
 - [ ] Presentation, publication into `processed_optimised`, Read the Docs section: each a separately approved step.
 
-### IRT assistant prototype (active, CHG-0872..0875 at `e2fabc3`)
+### IRT assistant prototype (active, CHG-1001..1013, 2026-11-25)
+
+- [x] Review of CHG-0960..1000 (2026-11-24) and user rulings recorded in `assistant/ARCHITECTURE.md` "Direction" (CHG-1011) and `assistant/evaluations/EVALUATION_PROTOCOL.md` (CHG-1012).
+- [x] Ruled-out temperature models excluded (CHG-1001); advice declined (CHG-1009); permitted metrics limited to the web tool's 60 (CHG-1013).
+- [ ] CHG-1014 metric cards for the 60 permitted metrics: drafted for user review; no code uses them yet.
+- [ ] Replace phrase-matched routes with model-proposed plans (takes in CHG-1002/1008): withdraw code-chosen screen cutoffs (100 days, 2 SPI-3 months), data-centre and hospital purposes, bed-shortfall route. Open user question: whether draft single-indicator shortlists (R03 daytime ≥35 °C, R04 outdoor WBGT) are also withheld.
+- [ ] CHG-1007 rebuild the daily pilot bundle with IMD observations restored and without the two models.
+- [ ] Development (~100) and held-out (~30) question sets; compare GPT-OSS 20B with DeepSeek V4 Flash.
+- [ ] Ask IRT changes CHG-0963..0991, CHG-0999 and CHG-1000 are committed but have no ledger rows here; CHG ids 0957/0958/0960–0962 were used by both coastal and assistant work.
+- [ ] `docs/pytest_baseline_failures.md` is stale: 7 full-suite failures also fail on clean HEAD (JRC flood-severity formatting, label tests, coastal netCDF4 import).
+
+### IRT assistant prototype (earlier, CHG-0872..0875 at `e2fabc3`)
 
 - [x] Round-1 fixes (CHG-0864..0871) and the judge's round-2 follow-ups R2-P01..P03, P05 (CHG-0872..0875) applied and live-checked.
 - [ ] Judge's remaining recommendations (assessment §10.3): R2-P04 typed scientific facts (operator/units/threshold; outdoor-WBGT override accepts any mention), R2-P06 coverage-aware headlines and model spread, R2-P07 bounded methodology lookup (R02), R2-P08 more replay/paraphrase tests.
@@ -190,11 +207,12 @@ Add sections per file as needed:
 
 ### IRT assistant prototype
 
+0) Start with `assistant/ARCHITECTURE.md` "Direction" (2026-11-24 rulings) and `assistant/evaluations/EVALUATION_PROTOCOL.md`; they override older sections.
 1) Read `assistant/evaluations/irt_vs_cravis_assessment.md` §10 (round-2 scores and R2-P01..P08), then `assistant/ARCHITECTURE.md` §15.7 status tables.
 2) Ollama must run on Windows (model `gpt-oss:20b`); WSL cannot reach port 11434, so use the Windows irt python:
    `export PYTHONIOENCODING=utf-8 WSLENV=PYTHONIOENCODING; P=/mnt/c/Users/22015611/AppData/Local/miniconda3/envs/irt/python.exe`
    `$P -m india_resilience_tool.assistant.cli --chat` (a reply to a clarification resumes the question; `--trace` shows rejected plans).
-3) Tests: `$P -m pytest tests/test_assistant_operations.py tests/test_assistant_loop.py -q` (64 pass). Full suite only as `pytest tests -q` (never from repo root: `early_warning/tests` needs eccodes); baseline 21 failures.
+3) Tests: `$P -m pytest tests/test_assistant_operations.py tests/test_assistant_loop.py tests/test_assistant_model_policy.py tests/test_assistant_permitted_metrics.py tests/test_daily_climate.py -q` (173 pass on 2026-11-25). Full suite only as `pytest tests -q` (never from repo root: `early_warning/tests` needs eccodes); baseline 21 failures.
 4) Live probe runs go to the git-ignored `assistant/evaluations/cravis/runs/`; latest `irt-20261122c/`.
 5) Grep `git log --all` and `*.md` before allocating a CHG id: several sessions share the number space.
 

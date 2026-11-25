@@ -433,7 +433,8 @@ Notes:
 
 | Path | Purpose |
 |------|---------|
-| `ARCHITECTURE.md` | CHG-0817 proposed product scope and architecture for place assessment, location screening, and future comparison; reviewed analytical definitions, individual-metric data contracts, provenance, acceptance criteria, open scientific/product decisions, and separation from external-product evaluations; CHG-0846 appends §15 working notes from the CRAVIS probes (breadth via operations on existing yearly series rather than raw daily data, three registries: metric catalogue, interpretation registry, operations library; a bounded plan-validate-execute-check-explain loop in plain Python before any agent framework; CHG-0847 adds model-facing usage rules with code/disclose/advise enforcement; CHG-0848 adds methodology retrieval, visuals by result type, clarification policy, latency/cost targets, probe-by-probe IRT mapping, patterns to adopt/avoid and open decisions D1-D6), the broader architecture remains proposed; the CHG-0860 district-heat CLI prototype is implemented under `india_resilience_tool/assistant/`, with draft interpretation rules and no new scoring method |
+| `ARCHITECTURE.md` | CHG-0817 proposed product scope and architecture for place assessment, location screening, and future comparison; reviewed analytical definitions, individual-metric data contracts, provenance, acceptance criteria, open scientific/product decisions, and separation from external-product evaluations; CHG-0846 appends §15 working notes from the CRAVIS probes (breadth via operations on existing yearly series rather than raw daily data, three registries: metric catalogue, interpretation registry, operations library; a bounded plan-validate-execute-check-explain loop in plain Python before any agent framework; CHG-0847 adds model-facing usage rules with code/disclose/advise enforcement; CHG-0848 adds methodology retrieval, visuals by result type, clarification policy, latency/cost targets, probe-by-probe IRT mapping, patterns to adopt/avoid and open decisions D1-D6), the broader architecture remains proposed; the CHG-0860 district-heat CLI prototype is implemented under `india_resilience_tool/assistant/`, with draft interpretation rules and no new scoring method; CHG-1011 adds the 2026-11-24 Direction section (model chooses permitted published metrics with disclosure, no invented methodology, ask when ambiguous, one authority without phrase routes, permitted metrics = vendor delivery `shared_data_20261029`, D1 and D3 decided) |
+| `evaluations/EVALUATION_PROTOCOL.md` | CHG-1012 evaluation protocol: R01–R10 as a frozen golden benchmark scored at milestones, a labelled development set, a sealed held-out set with independent grading, the paraphrase rule, policy-based ideal answers, committed score records, and retirement of V01–V10 |
 | `codebase/index.html` | CHG-1000 standalone interactive map of the assistant's Python modules, with a reading order, source excerpts pinned to a Git snapshot, and selected call and dependency relationships |
 | `REPRESENTATIVE_QUESTIONS.md` | Working draft (CHG-0822): Q01-Q37, A01-A06, and C01-C02 with an answerability class per question against the hazard-only `shared_data_20261029` delivery, plus a ten-probe CRAVIS reference list redrafted after the Atlas inventory (CHG-0824); analytical methods remain open, and executable CRAVIS prompts remain separate |
 | `evaluations/cravis/` | CHG-0321 human-gated, `n=1` CRAVIS interaction driver and evaluation framework (Node 18 + existing Playwright dependency; independent of `qa/`) |
@@ -568,7 +569,9 @@ First prototype of the data-analysis assistant (CHG-0860), following `assistant/
 | `rules.py` | Draft model-facing usage rules with `code` / `disclose` / `advise` enforcement; CHG-0864 adds `R-HAZARD-NOT-RISK`, and CHG-0868 makes `R-NO-ADVICE` code-enforced |
 | `context.py` | CHG-0872/0873 (assessment R2-P01): each selection's value and origin (`user` / `default` / `model`, plus `inherited`) decided from the question wording, the conversation and the defaults, not from which plan fields the model filled; published-period phrases ("mid-century", years, decades); whole-word district names in the question, grouped so shared or several names are never reduced to one |
 | `checks.py` | CHG-0875 (R2-P03): flags sentences asserting risk or vulnerability in any public text, while allowing stated limits ("does not establish overall risk") |
-| `evidence.py` | CHG-0978 reviewed sources and code-written answers for published indicator methods and district heat-health planning |
+| `evidence.py` | CHG-0978 reviewed sources and code-written answers for published indicator methods; CHG-1009 removes the district heat-health action guidance and keeps only official-plan pointers for declined advice (`ADVICE_POINTERS`) |
+| `model_policy.py` | CHG-1001 models left out of temperature-based metrics (CMCC-CM2-SR5, TaiESM1; ruling 2026-10-19) |
+| `permitted_metrics.py` | CHG-1013 the 60 metrics published in the web tool (vendor delivery `shared_data_20261029`); the bundle reader and catalogue refuse any other metric |
 | `data.py` | Read-only reader over `processed_optimised` for district masters and annual series, plus block master and annual-model reads for shortlists (CHG-0980). Resolves district names with ambiguity detection |
 | `operations.py` | Deterministic operations: `rank` (ties at cutoff), `rank_with_filter` (CHG-0962, join by district key, apply the condition to stored values, then rank and report both indicators and coverage), `profile`, `compare`, `compare_places` (CHG-0865: code-written key finding scoped to the one metric), `threshold_crossing` (ensemble and per model, premise check), `model_agreement` (names dissenting models) |
 | `plan.py` | Plan JSON schema and validation (defaults, published selections, one-district operations, model-slip tolerance); CHG-0861 adds a scope check that sends back a ranking which drops the state named in the question; CHG-0868 keeps uniquely named districts on unsupported plans; CHG-0870 sends outdoor-work plans back to outdoor WBGT unless an assumption says why not; CHG-0871 allows `historical` 1990-2010 for `rank`/`compare_places`; CHG-0872..0874 (R2-P01/P02): selections with origins via `context.py`, places kept on declines and recovered from the question, typed clarifications (missing district/metric, ambiguous or several places, confirm a measure) instead of error strings, resumable with `base`/`pending_operation`, malformed clarify-with-plan no longer executed, typed decline categories; CHG-0961 checks exact master selections across the requested states for ranks and comparisons and keeps explicit date ranges and ranking scope during validation |
@@ -663,6 +666,15 @@ CHG-0989 uses a common model cohort for median decision shortlists and labels
 published-statistic fallbacks. CHG-0990 pairs district differences by model and
 reports direction agreement. CHG-0991 carries model experiment provenance into
 tables and charts and retains the executed method for conversational follow-ups.
+CHG-1001 adds `model_policy.py`, which applies the 2026-10-19 ruling: CMCC-CM2-SR5
+and TaiESM1 are left out of every metric that needs daily temperature. `data.py`
+filters them from per-model reads and recomputes master mean, median and model
+count, and yearly ensemble statistics, from the remaining models. The daily
+reader drops them from temperature series.
+CHG-1009 returns to D3 option A: questions about preventing heat-related illness
+or deaths are declined without a model call, attach the named district's heat
+profile, and point to official plans. It removes the CHG-0978/0983 action list
+and the Nagpur and Cuttack paragraphs. Place matching accepts possessives.
 
 ### `india_resilience_tool/compute/`
 
@@ -882,6 +894,8 @@ See [README tests](README.md#tests) for the test commands.
 
 ### Test modules under `tests/`
 
+- `test_assistant_permitted_metrics.py`: CHG-1013 guard that every metric the assistant names is published in the web tool, that the bundle reader and catalogue refuse an unpublished metric, and that the delivery check reports differences in both directions.
+- `test_assistant_model_policy.py`: CHG-1001 guard that CMCC-CM2-SR5 and TaiESM1 stay out of assistant temperature metrics, master and ensemble recomputation (complete-period rule, missing stays missing), and daily-series filtering; rainfall metrics keep both models.
 - `test_assistant_operations.py` / `test_assistant_loop.py`: assistant prototype (CHG-0860) — ranking order and ties, relative-change rules, threshold crossing and premise check, model agreement, place comparison, and the loop end to end on a synthetic bundle with a scripted model (validation retries, clarification, number verification, unsupported requests).
 
 - `test_cyclone_iris_hazard.py`: cyclone wind hazard (CHG-0998) — IRIS wind-profile anchors, return-period ranks and frequency/intensity scaling, zero (not NaN) where storms never reach, Poisson 20-year chance, Knutson 2 C anchor, IMD class thresholds.
@@ -1205,6 +1219,7 @@ For questions about the codebase:
 |------|---------|
 | `__init__.py` | Package marker |
 | `build_processed_optimised.py` | Build the minimized `processed_optimised` runtime bundle from legacy processed outputs plus current canonical geometry/context artifacts, including admin (district/block) yearly parity outputs, selector-index artifacts, persisted geometry `area_m2`, optional admin level/state filtering, exact-target scoped prune, and a post-build parity audit; artifact version 6 removes composites, the `frozen_rulers` manifest block and the `proposal_bundle` statistics contract |
+| `assistant_permitted_metrics.py` | CHG-1013 read-only check of Ask IRT's permitted-metric list against a published-tool delivery |
 | `audit_processed_optimised_parity.py` | Audit the optimized runtime bundle against the legacy processed contract, with optional level/state filtering and optional scoped report output |
 
 ### Shade WBGT release correction

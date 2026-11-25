@@ -903,17 +903,32 @@ def test_attached_advice_evidence_keeps_an_explicit_scenario(bundle: Path) -> No
     assert any("SSP5-8.5" in n and "from your question" in n for n in answer.notes)
 
 
-def test_district_heat_guidance_cites_sources_and_preserves_climate_selections(bundle: Path) -> None:
+_ACTION_WORDING = ("Activate the response", "labour officers", "district health team", "Track the share")
+
+
+def test_heat_health_advice_is_declined_with_profile_and_pointers(bundle: Path) -> None:
+    # CHG-1009 (D3 option A): no action list; the district profile keeps the stated scenario.
     model = ScriptedModel([])
     answer = Assistant(model, bundle, slugs=(SLUG,)).ask(
         "How should the local authorities in Wardha prepare for heat-related illness under high emissions?")
-    assert answer.kind == "analysis" and "Wardha, Alpha" in answer.text
-    assert "ncdc.mohfw.gov.in/uploads/pdf/heat12.pdf" in answer.text and "sachet.ndma.gov.in/About" in answer.text
-    assert "ncdc.mohfw.gov.in/uploads/pdf/heat2.pdf" in answer.text and "priority worksites" in answer.text
-    assert "cannot estimate heat deaths" in answer.text
+    assert answer.kind == "unsupported" and not model.calls
     assert answer.plan.scenario == "ssp585" and answer.table["rows"][0]["future"] == 105.0
-    assert "reviewed_sources" in render(answer, show_trace=True)
-    assert not model.calls
+    assert "ncdc.mohfw.gov.in/uploads/pdf/heat12.pdf" in answer.text and "do not summarise" in answer.text
+    assert not any(wording in answer.text for wording in _ACTION_WORDING)
+
+
+def test_reworded_heat_health_advice_gets_the_same_decline(bundle: Path) -> None:
+    model = ScriptedModel([])
+    answer = Assistant(model, bundle, slugs=(SLUG,)).ask("How can Wardha's officials cut heatstroke deaths?")
+    assert answer.kind == "unsupported" and not model.calls and answer.table is not None
+
+
+def test_heat_health_advice_for_two_districts_declines_without_a_profile(bundle: Path) -> None:
+    model = ScriptedModel([])
+    answer = Assistant(model, bundle, slugs=(SLUG,)).ask(
+        "What should Nagpur and Wardha do to prevent heat-related deaths?")
+    assert answer.kind == "unsupported" and not model.calls and answer.table is None
+    assert "do not summarise" in answer.text
 
 
 def test_indicator_methodology_distinguishes_indicator_and_ensemble_weights(bundle: Path) -> None:
@@ -1278,6 +1293,11 @@ def test_decision_shortlist_blocks_keep_parent_district_and_ties(shortlist_bundl
                                if slug != NIGHTS else [None, *([88.0] * 11)]]
                 for i in range(12)]
         pd.DataFrame(rows).to_parquet(path)
+        # Per-model yearly values let the reader confirm no excluded model is present (CHG-1001).
+        annual = shortlist_bundle / "metrics" / slug / "yearly_models/admin/block/state=Alpha.parquet"
+        annual.parent.mkdir(parents=True, exist_ok=True)
+        pd.DataFrame({"block_key": [f"alpha|{i}" for i in range(12)], "model": "M1", "scenario": "ssp245",
+                      "year": 2040, "value": 1.0}).to_parquet(annual)
     assistant = Assistant(ScriptedModel([]), shortlist_bundle, slugs=(SLUG,))
     preview = assistant.ask("Which ten blocks in Alpha have the highest heat risk?")
     assert preview.kind == "analysis" and preview.plan.metric.slug == SLUG

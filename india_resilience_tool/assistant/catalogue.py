@@ -14,6 +14,7 @@ from typing import Optional
 
 from pyarrow.parquet import read_schema
 
+from india_resilience_tool.assistant.permitted_metrics import require_permitted
 from india_resilience_tool.config.metrics_registry import METRICS_BY_SLUG
 
 _DAILY_TEMPERATURE_COUNT = re.compile(
@@ -219,6 +220,7 @@ def build_catalogue(bundle_root: Path, slugs: tuple[str, ...] = HEAT_METRICS, *,
     """
     entries: dict[str, MetricEntry] = {}
     for slug in slugs:
+        require_permitted(slug)  # Only metrics published in the web tool (CHG-1013).
         spec = METRICS_BY_SLUG[slug]
         metric_root = bundle_root / "metrics" / slug
         masters = sorted((metric_root / "masters" / "admin" / level).glob("state=*.parquet"))

@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from collections.abc import Collection, Mapping
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -38,13 +39,31 @@ class DailyProduct:
 class DailyClimateReader:
     """Query a versioned daily bundle by inventory fields and canonical geography."""
 
-    def __init__(self, root: Path) -> None:
+    def __init__(self, root: Path, *, excluded_models: Mapping[str, Collection[str]] | None = None) -> None:
+        """Load the inventory.
+
+        Args:
+            root: Daily bundle directory containing ``manifest.json``.
+            excluded_models: Models to leave out, by daily variable. They are removed from
+                each model product's inventory and from the rows ``read`` returns. A model
+                product left with no models is dropped from the inventory.
+        """
         self.root = Path(root).resolve()
         manifest = self.root / "manifest.json"
         self.metadata: dict[str, Any] = json.loads(manifest.read_text(encoding="utf-8")) if manifest.is_file() else {}
         if self.metadata and self.metadata.get("schema_version") != 1:
             raise ValueError("Unsupported daily climate bundle schema")
-        self.products = tuple(DailyProduct(**entry) for entry in self.metadata.get("products", []))
+        self._excluded = {variable: frozenset(models) for variable, models in (excluded_models or {}).items()}
+        products = []
+        for entry in self.metadata.get("products", []):
+            product = DailyProduct(**entry)
+            dropped = self._excluded.get(product.variable, frozenset())
+            if product.source_kind == "projection" and dropped & set(product.models):
+                product = replace(product, models=[model for model in product.models if model not in dropped])
+                if not product.models:
+                    continue
+            products.append(product)
+        self.products = tuple(products)
         for product in self.products:
             path = Path(product.path)
             if (path.name != product.path or path.suffix != ".parquet" or product.variable not in DAILY_UNITS
@@ -65,6 +84,9 @@ class DailyClimateReader:
         path = (self.root / product.path).resolve()
         if path.parent != self.root:
             raise ValueError("Daily climate partition must be within the bundle")
-        return pq.read_table(path, columns=list(DAILY_COLUMNS), filters=[
+        frame = pq.read_table(path, columns=list(DAILY_COLUMNS), filters=[
             ("unit_key", "=", unit_key), ("year", ">=", start_year), ("year", "<=", end_year),
         ]).to_pandas()
+        if product.source_kind == "projection":
+            frame = frame[frame["model"].isin(product.models)].reset_index(drop=True)
+        return frame

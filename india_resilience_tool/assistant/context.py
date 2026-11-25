@@ -142,6 +142,9 @@ def metric_named(text: str, label: str, slug: str, intents: Iterable[str] = ()) 
     return any(c and f" {c} " in padded for c in candidates)
 
 
+_POSSESSIVE = re.compile(r"(\w)['’]s\b")
+
+
 def places_named_in(text: str, places: list[Place]) -> list[tuple[Place, ...]]:
     """Districts named as whole words in ``text``, grouped by name.
 
@@ -149,8 +152,10 @@ def places_named_in(text: str, places: list[Place]) -> list[tuple[Place, ...]]:
     ambiguous unless the text also names one of their states, in which case the group is
     narrowed to it. A name contained in a longer matched name ("Chennai" in "Chennai North")
     is dropped. The caller decides what to do with several groups; nothing is reduced here.
+    A possessive ("Patna's") counts as the name.
     """
-    padded = f" {alias(text)} "
+    unpossessed = _POSSESSIVE.sub(r"\1", text)
+    padded = f" {alias(unpossessed)} "
     by_name: dict[str, list[Place]] = {}
     for place in places:
         name = alias(place.district)

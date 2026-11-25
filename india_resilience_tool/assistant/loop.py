@@ -44,6 +44,7 @@ from india_resilience_tool.assistant.daily_climate import (
     DailyRequestError, execute_daily_query, observed_climate_request, resolve_daily_query,
 )
 from india_resilience_tool.assistant.llm import ChatModel, ModelError, parse_json
+from india_resilience_tool.assistant.model_policy import daily_excluded_models
 from india_resilience_tool.assistant.plan import (HISTORICAL_OPERATIONS, OUTDOOR_WORK_METRIC, OUTDOOR_WORK_RE,
                                                   PLAN_SCHEMA, PROPOSED_DROUGHT_MINIMUM, PROPOSED_HEAT_MINIMUM,
                                                   SINGLE_PLACE_OPERATIONS, UNSUPPORTED_CATEGORIES,
@@ -74,7 +75,8 @@ TODAY_RE = re.compile(r"\b(today|now|nowadays|currently|current|present(?:ly)?|t
 # Requests for recommendations rather than data (CHG-0868).
 ADVICE_RE = re.compile(
     r"\b(should|recommend\w*|advice|advise|interventions?|polic(?:y|ies)|action plan|what (?:can|must|to) .*\bdo"
-    r"|how (?:can|do|should|to) .*\b(reduce|prevent|prepare|adapt|protect))\b", re.IGNORECASE)
+    r"|how (?:can|do|should|to) .*\b(reduce|prevent|prepare|adapt|protect|cut|lower|avoid|minimi[sz]e|stop|save))\b",
+    re.IGNORECASE)
 # A temperature threshold named in a question, e.g. "above 40 °C" (CHG-0867).
 TEMP_THRESHOLD_RE = re.compile(r"(\d+(?:\.\d+)?)\s*(?:°\s*|deg(?:ree)?s?\s*)C\b", re.IGNORECASE)
 OBSERVED_REQUEST_RE = re.compile(
@@ -187,7 +189,8 @@ class Assistant:
         self._shortlist_catalogues: dict[str, dict[str, MetricEntry]] = {}
         self.places = self.reader.places(next(iter(self.catalogue)))
         self.daily = DailyClimateReader(daily_root or Path(os.getenv("IRT_ASSISTANT_DAILY_DIR") or
-                                                           (Path(bundle_root) / "daily_series")))
+                                                           (Path(bundle_root) / "daily_series")),
+                                        excluded_models=daily_excluded_models())
         optional = tuple(slug for slug in (SCREEN_DROUGHT_METRIC, BRIEF_RAIN_METRIC) if self.reader.states(slug))
         extra = build_catalogue(Path(bundle_root), optional)
         self.drought_metric = extra.get(SCREEN_DROUGHT_METRIC)
@@ -861,11 +864,11 @@ class Assistant:
         advice = plan.unsupported_category == "advice" or bool(ADVICE_RE.search(question))
         if advice and len(plan.places) == 1:
             place = plan.places[0]
-            evidence = ResolvedPlan(kind="analysis", operation="profile", places=[place], scenario=plan.scenario,
-                                    period=plan.period, statistic=plan.statistic, origins=dict(plan.origins),
-                                    defaults_used=list(plan.defaults_used))
+            profile_plan = ResolvedPlan(kind="analysis", operation="profile", places=[place], scenario=plan.scenario,
+                                        period=plan.period, statistic=plan.statistic, origins=dict(plan.origins),
+                                        defaults_used=list(plan.defaults_used))
             t0 = time.perf_counter()
-            result = self._execute(evidence)
+            result = self._execute(profile_plan)
             trace.append({"step": "execute", "operation": "profile (advice decline)",
                           "seconds": round(time.perf_counter() - t0, 2), "rows": len(result.rows)})
             if result.rows:
@@ -873,10 +876,13 @@ class Assistant:
                          f"{plan.period} under {SCENARIO_LABELS.get(plan.scenario, plan.scenario)}. It describes heat "
                          "hazard only: projections alone cannot show how many people may die from heat, or which "
                          "interventions would work.")
+                text += "\n\n" + evidence.ADVICE_POINTERS
                 return Answer("unsupported", text,
                               table={"title": result.title, "columns": result.columns, "rows": result.rows},
-                              plan=plan, notes=self._disclosures(evidence, result, question), trace=trace,
+                              plan=plan, notes=self._disclosures(profile_plan, result, question), trace=trace,
                               seconds=time.perf_counter() - started)
+        if advice:
+            text += "\n\n" + evidence.ADVICE_POINTERS
         missing = self._missing_data(question)
         if missing:
             text += "\n\nWhat would be needed:" + "".join(f"\n- {item}" for item in missing)
@@ -900,29 +906,16 @@ class Assistant:
             elapsed = time.perf_counter() - started
             return Answer("analysis", text, notes=citations, seconds=elapsed,
                           trace=[{"step": "reviewed_sources", "topic": "indicator_method", "seconds": elapsed}])
-        if not (ADVICE_RE.search(question) and evidence.DISTRICT_HEAT_PLANNING.search(question)
-                and evidence.PUBLIC_AUTHORITY.search(question)):
+        if not (ADVICE_RE.search(question) and evidence.HEAT_HEALTH.search(question)):
             return None
+        # Heat-health advice is declined (D3 option A, CHG-1009); one named district gets its heat profile.
         groups = places_named_in(question, self.places)
-        if len(groups) != 1 or len(groups[0]) != 1:
-            return None
-        place = groups[0][0]
-        plan, _ = validate_plan({"kind": "analysis", "operation": "profile", "places": [place.label]},
-                                self.catalogue, self.places, question=question)
-        text = evidence.district_heat_guidance(place.label, place.state)
-        t0 = time.perf_counter()
-        trace = [{"step": "reviewed_sources", "topic": "district_heat_health", "seconds": round(t0 - started, 2)}]
-        if plan is None:
-            return Answer("analysis", text + "\n\nThe requested projection selection is unavailable.",
-                          trace=trace, seconds=time.perf_counter() - started)
-        result = self._execute(plan)
-        trace.append({"step": "execute", "operation": "profile", "rows": len(result.rows),
-                      "seconds": round(time.perf_counter() - t0, 2)})
-        profile = self._profile_finding(plan, result)
-        table = {"title": result.title, "columns": result.columns, "rows": result.rows} if result.rows else None
-        return Answer("analysis", f"{text}\n\n{profile}", table=table, plan=plan, coverage=result.coverage,
-                      notes=self._disclosures(plan, result, question), seconds=time.perf_counter() - started,
-                      trace=trace)
+        named = [groups[0][0].label] if len(groups) == 1 and len(groups[0]) == 1 else []
+        plan, _ = validate_plan({"kind": "unsupported", "unsupported_category": "advice", "operation": None,
+                                 "metric": None, "places": named, "scenario": None, "period": None,
+                                 "assumptions": []}, self.catalogue, self.places, question=question)
+        trace = [{"step": "advice_decline", "seconds": round(time.perf_counter() - started, 2)}]
+        return self._decline(question, plan, trace, started)
 
     # ----- explanation and its checks ------------------------------------------------------
     def _allowed_numbers(self, plan: ResolvedPlan, result: ops.OperationResult) -> list[float]:
