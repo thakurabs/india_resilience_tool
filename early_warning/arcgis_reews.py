@@ -173,6 +173,13 @@ def rework_dashboard(old: dict, webmap_id: str, status_widget_id: str | None = N
     return d
 
 
+def is_reworked(d: dict) -> bool:
+    """True for a Dashboard JSON that is already the ReEWS Dashboard (so a rework is not applied twice)."""
+    view = d["desktopView"]
+    return view["header"].get("title") == HEADER["title"] and not any(
+        w["id"].startswith(RICHTEXT) or w["type"] == INDICATOR_TYPE for w in view["widgets"])
+
+
 def _ids_in_layout(node: dict) -> set[str]:
     out = {node["id"]} if node.get("type") == "itemLayoutElement" else set()
     for c in node.get("elements", []):
@@ -223,7 +230,10 @@ def main(argv: list[str] | None = None) -> int:
     vr = json.loads(VR_SYMBOLS.read_text(encoding="utf-8"))["symbols"]
     webmap = build_webmap(FeatureLayerCollection.fromitem(items["view"]).url, vr)
     old_dash = items["dashboard"].get_data()
-    dash = rework_dashboard(old_dash, items["webmap"].id)
+    reworked = is_reworked(old_dash)
+    dash = old_dash if reworked else rework_dashboard(old_dash, items["webmap"].id)
+    if reworked:
+        print("the live Dashboard is already the ReEWS Dashboard; its data is left as it is")
     problems = check_dashboard(dash)
     for name, data in (("webmap_new", webmap), ("dashboard_new", dash), ("dashboard_current", old_dash),
                        ("webmap_current", items["webmap"].get_data())):
@@ -235,15 +245,16 @@ def main(argv: list[str] | None = None) -> int:
                                      "the flags would make (nothing sent):"))
     print(f"  - web map {items['webmap'].id}: replace data ({len(webmap['operationalLayers'])} layers, "
           f"tables {[t['id'] for t in webmap['tables']]}); site layer {WEBMAP_SITES} = layer 12")
-    print(f"  - Dashboard {items['dashboard'].id}: replace data (status banner, site list, details, chart, table; "
-          f"{len(old_dash['desktopView']['widgets'])} -> {len(dash['desktopView']['widgets'])} elements)")
+    if not reworked:
+        print(f"  - Dashboard {items['dashboard'].id}: replace data (status banner, site list, details, chart, table; "
+              f"{len(old_dash['desktopView']['widgets'])} -> {len(dash['desktopView']['widgets'])} elements)")
     for k, item in items.items():
         print(f"  - rename {k} {item.id}: '{item.title}' -> '{NEW_TITLES[k]}'")
     if args.publish_webmap:
         print(f"  backup: {_backup(items['webmap'], out, 'webmap')}")
         items["webmap"].update(item_properties={"snippet": NEW_SNIPPETS["webmap"]}, data=json.dumps(webmap))
         print("  done: web map")
-    if args.publish_dashboard:
+    if args.publish_dashboard and not reworked:
         print(f"  backup: {_backup(items['dashboard'], out, 'dashboard')}")
         items["dashboard"].update(item_properties={"snippet": NEW_SNIPPETS["dashboard"]}, data=json.dumps(dash))
         print("  done: Dashboard")

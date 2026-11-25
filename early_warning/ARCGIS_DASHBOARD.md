@@ -1,5 +1,36 @@
 # ArcGIS Online Dashboard build sheet: Today tab (CHG-0852)
 
+## Current state: ReEWS daily site forecast (CHG-1018b/c, 2026-11-25)
+
+The alert Dashboard below was replaced on 2026-11-25 by the **ReEWS** daily forecast Dashboard, built
+in code (`python -m early_warning.arcgis_reews`; nothing below needs hand editing). Same item ids, new
+titles:
+
+| item | title | id | sharing |
+|------|-------|----|---------|
+| Service | **ReEWS data** | `b551a3b97117427cb8c4ea688b8c7444` | organisation |
+| View | **ReEWS data — public view** | `fee34c74080f42eb9764fdf0700cff6a` | public |
+| Web map | **ReEWS map** | `5e8163d91ef34f0dac57d04994487095` | public |
+| Dashboard | **ReEWS: daily site forecast** | `eb8a4137b763492a92dfb15b9dda17e7` | public |
+
+Data (`arcgis_forecast.py`): table 10 `forecast_days` (14 rows per site, in list order), table 11
+`run_status` (banner text), layer 12 `forecast_sites` (points, `fc_order` wettest first). Layout:
+header "ReEWS"; left column = status banner (one-row list on `run_status`) over the site list
+(`forecast_sites` by `fc_order`); centre = map (sites coloured by highest chance of rain in days 1-3:
+under 20 %, 20-49 %, 50 % or more); right column = selected site (the `forecast_sites` pop-up), chance
+of rain per day (chart, 14 bars) and the 14-day table. List and map clicks filter the right column by
+`site_id`; with nothing selected it shows the first site in the list. The old layer 0 `sites` and
+table 8 `daily` (12 Nov alert data) are no longer drawn; they remain in the service and view.
+
+Backups: definitions before CHG-1018b in `arcgis/backup_20261125_113621/`; web map and Dashboard JSON
+just before the CHG-1018c writes in `arcgis/reews_20261125_130316/` (`*_before.json`). To roll the
+Dashboard back, put `dashboard_before.json`'s `data` back with `item.update(data=...)` and republish the
+alert web map; the sections below describe that older Dashboard.
+
+---
+
+## Superseded: heavy-rain alert Dashboard as built on 2026-11-17
+
 This sheet records the live Dashboard of the **Today** tab only, as built on 2026-11-17: header, four
 level counts, priority list, map, selected-site panel, rain per day, and a table of other models. All
 data comes from the hosted feature service written by `python -m early_warning.arcgis_publish`

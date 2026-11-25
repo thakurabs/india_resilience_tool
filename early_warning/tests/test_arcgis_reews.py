@@ -77,3 +77,10 @@ def test_map_layer_and_rename_titles():
     assert [l["dataSource"]["layerId"] for l in m["layers"]] == ["reews_sites"] and m["itemId"] == WEBMAP
     assert set(ar.NEW_TITLES) == {"source", "view", "webmap", "dashboard"}
     assert all(t.startswith("ReEWS") for t in ar.NEW_TITLES.values())
+
+
+def test_rework_is_recognised_and_not_applied_twice():
+    new = ar.rework_dashboard(OLD, WEBMAP)
+    assert not ar.is_reworked(OLD) and ar.is_reworked(new)
+    with pytest.raises(ValueError):
+        ar.rework_dashboard(new, WEBMAP)  # main() checks is_reworked first, so this is never reached
