@@ -25,8 +25,12 @@ def test_schema_definitions():
     assert [(i, n) for i, n, _ in af.TABLES] == [(10, "forecast_days"), (11, "run_status")]
     d = af._table_definition(10, "forecast_days", af.FORECAST_DAY_FIELDS)
     assert d["type"] == "Table" and d["fields"][0]["type"] == "esriFieldTypeOID"
-    v = af._view_table_definition(11, "run_status")["adminLayerInfo"]["viewLayerDefinition"]
-    assert v == {"sourceServiceName": af.SERVICE_NAME, "sourceLayerId": 11, "sourceLayerFields": "*"}
+    v = af._view_definition(11, "run_status")
+    assert v["type"] == "Table" and v["adminLayerInfo"]["viewLayerDefinition"] == {
+        "sourceServiceName": af.SERVICE_NAME, "sourceLayerId": 11, "sourceLayerFields": "*"}
+    lv = af._view_definition(12, "forecast_sites", "esriGeometryPoint")
+    assert lv["type"] == "Feature Layer" and lv["geometryType"] == "esriGeometryPoint"
+    assert af.SITES_LAYER[:3] == (12, "forecast_sites", "esriGeometryPoint")
 
 
 def test_forecast_day_rows_match_schema_and_hide_outlook_detail():
@@ -66,15 +70,28 @@ def test_run_status_row_banners():
         af.run_status_row("2026112512", "stale")
 
 
+def test_site_features_points_in_list_order():
+    days = pd.concat([b.bulletin_days(_tables(rates=(0.0, 0.0, 0.0), gefs_rate=0.0), [SITE]).assign(site_id="S2"),
+                      b.bulletin_days(_tables(), [SITE])])
+    feats = af.site_features(days, [OTHER, SITE], RUN)
+    assert [f["attributes"]["site_id"] for f in feats] == ["S1", "S2"]
+    f = feats[0]
+    assert f["geometry"] == {"x": 80.1, "y": 13.4, "spatialReference": {"wkid": 4326}}
+    assert set(f["attributes"]) == set(_names(af.SITE_FORECAST_FIELDS))
+    assert f["attributes"]["full_name"] == "Test landfill" and f["attributes"]["fc_order"] == 1
+
+
 def test_schema_writes_unknown_partial_and_complete():
     unknown = af.schema_writes(None)
-    assert [t for t, *_ in unknown] == ["source", "source_layer0", "view", "view_layer0"]
-    assert all(d.startswith("IF") for _t, d, _p in unknown)
-    fields = set(_names(af.SITE_FORECAST_FIELDS))
-    partial = af.schema_writes({"source_tables": {"daily", "forecast_days"}, "view_tables": {"daily"},
-                                "source_site_fields": fields, "view_site_fields": {"site_id"}})
-    assert [t for t, *_ in partial] == ["source", "view", "view_layer0"]
-    assert [d["name"] for d in partial[0][2]["tables"]] == ["run_status"]
-    done = {"source_tables": {"forecast_days", "run_status"}, "view_tables": {"forecast_days", "run_status"},
-            "source_site_fields": fields, "view_site_fields": fields}
+    assert [t for t, *_ in unknown] == ["source", "view"]
+    assert all(d.startswith("IF MISSING") for _t, d, _p in unknown)
+    assert [l["name"] for l in unknown[0][2]["layers"]] == ["forecast_sites"]
+    # the state after the refused 2026-11-25 attempt: tables in the source, nothing in the view
+    partial = af.schema_writes({"source_tables": {"daily", "forecast_days", "run_status"}, "source_layers": {"sites"},
+                                "view_tables": {"daily"}, "view_layers": {"sites"}})
+    assert [t for t, *_ in partial] == ["source", "view"]
+    assert partial[0][2]["tables"] == [] and [l["name"] for l in partial[0][2]["layers"]] == ["forecast_sites"]
+    assert [x["name"] for x in partial[1][2]["tables"]] == ["forecast_days", "run_status"]
+    done = {"source_tables": {"forecast_days", "run_status"}, "source_layers": {"forecast_sites"},
+            "view_tables": {"forecast_days", "run_status"}, "view_layers": {"forecast_sites"}}
     assert af.schema_writes(done) == []

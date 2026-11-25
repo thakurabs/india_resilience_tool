@@ -271,9 +271,11 @@ is configured. `emails.py` still serves the 2024 replay drill only. Tests: `test
 
 `arcgis_forecast.py` (CHG-1018b) prepares the bulletin for the ArcGIS Online service: table 10
 `forecast_days` (14 rows per site), table 11 `run_status` (one row with the run shown, ok/failed
-and the Dashboard banner text) and four `fc_*` fields on the existing `sites` points (next-3-days
-headline, highest rain chance in days 1-3, list order with the wettest first, forecast run). The
-public view gets the same tables and fields. Without flags it writes CSV copies to
+and the Dashboard banner text) and point layer 12 `forecast_sites` (one point per site with the
+next-3-days headline, highest rain chance in days 1-3, list order with the wettest first, forecast
+run). The public view gets the same tables and layer. Fields cannot be added to the old layer 0
+`sites`: the public view blocks schema changes to source layers it uses (refused on 2026-11-25),
+while new layers and tables are allowed. First published from run 2026112412 on 2026-11-25. Without flags it writes CSV copies to
 `arcgis/<run>/` and lists every write; `--check-live` reads the live schema (read-only);
 `--apply-schema` and `--publish` write and each need approval. A backup of the service, view, web
 map and Dashboard definitions taken before CHG-1018b is in `arcgis/backup_20261125_113621/`.

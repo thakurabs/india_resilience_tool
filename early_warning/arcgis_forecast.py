@@ -7,19 +7,20 @@ Adds to the existing hosted feature service (built by :mod:`early_warning.arcgis
 ====  ==============  =====  ===============================================================
  10   forecast_days   table  one row per site and day, days 1-14 of :mod:`early_warning.bulletin`
  11   run_status      table  one row: the run shown, whether the last update worked, banner text
- 0    sites (fields)  layer  ``fc_headline``, ``fc_max_chance_3d``, ``fc_order``, ``fc_run`` on the
-                             existing site points (other fields untouched)
+ 12   forecast_sites  point  one point per site: name, state, unit type, next-3-days headline,
+                             highest rain chance in days 1-3, list order, forecast run
 ====  ==============  =====  ===============================================================
 
-The read-only public view gets the same two tables and four fields. The view's layers are defined
-as all source fields (``sourceLayerFields: "*"``) with ``sourceSchemaChangesAllowed: false``, so new
-source fields are checked on the view after the change and added there if absent.
+The read-only public view gets the same two tables and the layer. Fields are not added to the old
+layer 0 ``sites``: the public view blocks schema changes to the source layers it uses
+(``sourceSchemaChangesAllowed: false``; adding fields there was refused on 2026-11-25), while new
+layers and tables are allowed.
 
 Nothing is written without a flag. Without flags the rows are built and written as CSV under
 ``<EWS_DATA_DIR>/arcgis/<run>/`` and every write a later step would make is listed.
 ``--check-live`` signs in read-only and lists exactly what the live service and view lack.
 ``--apply-schema`` makes the schema writes; ``--publish`` replaces the rows of the two tables and
-updates the four site fields. Each needs separate approval (CHG-1018b steps 2-5).
+the layer. Each needs separate approval (CHG-1018b steps 2-5).
 
 Examples:
     python -m early_warning.arcgis_forecast --run 2026112412                 # dry run, CSV only
@@ -37,7 +38,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from .arcgis_publish import BATCH, OUT_DIR, PROFILE, SERVICE_NAME, SERVICE_TITLE, _f
+from .arcgis_publish import OUT_DIR, PROFILE, SERVICE_NAME, SERVICE_TITLE, _f, _layer_definition
 from .bulletin import FULL_DAYS, IST, _num, _pct, _rain, bulletin_days, load_run, site_headline
 from .sites import Site, load_units
 
@@ -66,11 +67,15 @@ RUN_STATUS_FIELDS = [
     _f("sites", "int", "Sites"), _f("days_per_site", "int", "Days per site"),
 ]
 SITE_FORECAST_FIELDS = [
-    _f("fc_headline", alias="Next 3 days"), _f("fc_max_chance_3d", "float", "Highest chance of rain, days 1-3 (%)"),
-    _f("fc_order", "int", "List order"), _f("fc_run", "date", "Forecast run"),
+    _f("site_id"), _f("short_name", alias="Site"), _f("full_name", alias="Unit"), _f("state", alias="State"),
+    _f("unit_type", alias="Unit type"), _f("fc_headline", alias="Next 3 days"),
+    _f("fc_max_chance_3d", "float", "Highest chance of rain, days 1-3 (%)"), _f("fc_order", "int", "List order"),
+    _f("fc_run", "date", "Forecast run"),
 ]
 #: (id, name, fields) of the tables this module adds.
 TABLES = [(10, "forecast_days", FORECAST_DAY_FIELDS), (11, "run_status", RUN_STATUS_FIELDS)]
+#: (id, name, geometry, fields) of the point layer this module adds.
+SITES_LAYER = (12, "forecast_sites", "esriGeometryPoint", SITE_FORECAST_FIELDS)
 
 
 # ---------------------------------------------------------------- rows
@@ -126,6 +131,18 @@ def site_rows(days: pd.DataFrame, units: list[Site], run_time: pd.Timestamp) -> 
                            "fc_order": i + 1, "fc_run": s["fc_run"]} for i, s in enumerate(out)}
 
 
+def site_features(days: pd.DataFrame, units: list[Site], run_time: pd.Timestamp) -> list[dict]:
+    """``forecast_sites`` point features in list order (wettest days 1-3 first)."""
+    fc = site_rows(days, units, run_time)
+    by_id = {u.site_id: u for u in units}
+    feats = [{"geometry": {"x": round(by_id[sid].longitude, 6), "y": round(by_id[sid].latitude, 6),
+                           "spatialReference": {"wkid": 4326}},
+              "attributes": {"site_id": sid, "short_name": by_id[sid].label, "full_name": by_id[sid].site_name,
+                             "state": by_id[sid].state, "unit_type": by_id[sid].unit_type or None, **v}}
+             for sid, v in fc.items()]
+    return sorted(feats, key=lambda f: f["attributes"]["fc_order"])
+
+
 def run_status_row(run: str, status: str, message: str = "", n_sites: int = 0, days_per_site: int = 0,
                    now: datetime | None = None, shown_run: str | None = None) -> dict:
     """The single ``run_status`` feature. ``status`` is ``ok`` or ``failed``; on failure ``shown_run``
@@ -158,41 +175,40 @@ def _table_definition(lid: int, name: str, fields: list[dict]) -> dict:
             "displayField": fields[1]["name"]}
 
 
-def _view_table_definition(lid: int, name: str) -> dict:
-    return {"id": lid, "name": name, "type": "Table",
-            "adminLayerInfo": {"viewLayerDefinition": {"sourceServiceName": SERVICE_NAME, "sourceLayerId": lid,
-                                                       "sourceLayerFields": "*"}}}
+def _view_definition(lid: int, name: str, geometry: str | None = None) -> dict:
+    d = {"id": lid, "name": name, "type": "Table" if geometry is None else "Feature Layer",
+         "adminLayerInfo": {"viewLayerDefinition": {"sourceServiceName": SERVICE_NAME, "sourceLayerId": lid,
+                                                    "sourceLayerFields": "*"}}}
+    if geometry is not None:
+        d["geometryType"] = geometry
+    return d
 
 
 def schema_writes(state: dict | None) -> list[tuple[str, str, Any]]:
     """(target, description, payload) for every schema write still needed.
 
-    ``state`` is what :func:`live_state` read: ``source_tables``/``view_tables`` (names) and
-    ``source_site_fields``/``view_site_fields`` (field names of layer 0). None means unknown: every
-    write is listed as conditional.
+    ``state`` is what :func:`live_state` read: ``source_tables``, ``source_layers``, ``view_tables``
+    and ``view_layers`` (names). None means unknown: every write is listed as conditional.
     """
     unknown = state is None
-    s = state or {"source_tables": set(), "view_tables": set(), "source_site_fields": set(), "view_site_fields": set()}
+    s = state or {"source_tables": set(), "source_layers": set(), "view_tables": set(), "view_layers": set()}
     cond = "IF MISSING: " if unknown else ""
+    lid, lname, geom, fields = SITES_LAYER
     writes = []
-    missing_tables = [t for t in TABLES if t[1] not in s["source_tables"]]
-    if missing_tables:
-        writes.append(("source", cond + "add tables " + ", ".join(f"{i}:{n}" for i, n, _ in missing_tables)
-                       + f" to '{SERVICE_TITLE}'", {"tables": [_table_definition(*t) for t in missing_tables]}))
-    new_fields = [f for f in SITE_FORECAST_FIELDS if f["name"] not in s["source_site_fields"]]
-    if new_fields:
-        writes.append(("source_layer0", cond + "add fields " + ", ".join(f["name"] for f in new_fields)
-                       + " to layer 0 sites", {"fields": new_fields}))
-    missing_view = [t for t in TABLES if t[1] not in s["view_tables"]]
-    if missing_view:
-        writes.append(("view", cond + "add view tables " + ", ".join(f"{i}:{n}" for i, n, _ in missing_view)
-                       + f" to '{PUBLIC_VIEW_TITLE}' (all source fields, read-only)",
-                       {"tables": [_view_table_definition(i, n) for i, n, _ in missing_view]}))
-    view_fields = [f["name"] for f in SITE_FORECAST_FIELDS if f["name"] not in s["view_site_fields"]]
-    if view_fields:
-        writes.append(("view_layer0", ("IF STILL MISSING AFTER THE SOURCE CHANGE: " if unknown or new_fields else "")
-                       + "show fields " + ", ".join(view_fields) + " in view layer 0",
-                       {"fields": [{"name": n, "visible": True} for n in view_fields]}))
+    src_tables = [t for t in TABLES if t[1] not in s["source_tables"]]
+    src_layer = lname not in s["source_layers"]
+    if src_tables or src_layer:
+        names = [f"{i}:{n}" for i, n, _ in src_tables] + ([f"{lid}:{lname} (points)"] if src_layer else [])
+        writes.append(("source", cond + "add " + ", ".join(names) + f" to '{SERVICE_TITLE}'",
+                       {"tables": [_table_definition(*t) for t in src_tables],
+                        "layers": [_layer_definition(lid, lname, geom, fields)] if src_layer else []}))
+    view_tables = [t for t in TABLES if t[1] not in s["view_tables"]]
+    view_layer = lname not in s["view_layers"]
+    if view_tables or view_layer:
+        names = [f"{i}:{n}" for i, n, _ in view_tables] + ([f"{lid}:{lname} (points)"] if view_layer else [])
+        writes.append(("view", cond + "add " + ", ".join(names) + f" to '{PUBLIC_VIEW_TITLE}' (all source fields, "
+                       "read-only)", {"tables": [_view_definition(i, n) for i, n, _ in view_tables],
+                                      "layers": [_view_definition(lid, lname, geom)] if view_layer else []}))
     return writes
 
 
@@ -207,66 +223,44 @@ def _find(gis, title: str):
 
 
 def live_state(gis) -> dict:
-    """Read-only: table names and layer 0 field names of the source service and the public view."""
+    """Read-only: table and layer names of the source service and the public view."""
     out = {}
     for key, title in (("source", SERVICE_TITLE), ("view", PUBLIC_VIEW_TITLE)):
         _item, flc = _find(gis, title)
         out[f"{key}_tables"] = {t.properties.name for t in flc.tables}
-        layer0 = next(lyr for lyr in flc.layers if lyr.properties.id == 0)
-        out[f"{key}_site_fields"] = {f["name"] for f in layer0.properties.fields}
+        out[f"{key}_layers"] = {lyr.properties.name for lyr in flc.layers}
     return out
 
 
 def apply_schema(gis) -> list[str]:
-    """Make the schema writes still needed, re-reading the state between source and view steps."""
+    """Make the schema writes still needed (source first, then view) and confirm by reading back."""
     done = []
-    for target, desc, payload in schema_writes(live_state(gis)):
-        if target.startswith("view"):
-            continue  # after the source changes, re-read: new fields may already be in the view
-        _item, flc = _find(gis, SERVICE_TITLE)
-        obj = flc.manager if target == "source" else next(l for l in flc.layers if l.properties.id == 0).manager
-        res = obj.add_to_definition(payload)
-        if not res.get("success"):
-            raise RuntimeError(f"{desc}: {res}")
-        done.append(desc)
-    for target, desc, payload in schema_writes(live_state(gis)):
-        _item, flc = _find(gis, PUBLIC_VIEW_TITLE)
-        if target == "view":
+    for target in ("source", "view"):
+        for t, desc, payload in schema_writes(live_state(gis)):
+            if t != target:
+                continue
+            _item, flc = _find(gis, SERVICE_TITLE if target == "source" else PUBLIC_VIEW_TITLE)
+            payload = {k: v for k, v in payload.items() if v}
             res = flc.manager.add_to_definition(payload)
-        elif target == "view_layer0":
-            res = next(l for l in flc.layers if l.properties.id == 0).manager.update_definition(payload)
-        else:
-            raise RuntimeError(f"source write still needed after applying it: {desc}")
-        if not res.get("success"):
-            raise RuntimeError(f"{desc}: {res}")
-        done.append(desc)
+            if not res.get("success"):
+                raise RuntimeError(f"{desc}: {res}")
+            done.append(desc)
     remaining = schema_writes(live_state(gis))
     if remaining:
         raise RuntimeError(f"schema still incomplete: {[d for _t, d, _p in remaining]}")
     return done
 
 
-def publish_rows(gis, days_rows: list[dict], status_row: dict, sites: dict[str, dict]) -> None:
-    """Replace the two tables' rows and update the four fields on the existing site points."""
+def publish_rows(gis, days_rows: list[dict], status_row: dict, site_feats: list[dict]) -> None:
+    """Replace the rows of tables 10 and 11 and layer 12 in the source service."""
     from .arcgis_publish import _replace_rows
 
     _item, flc = _find(gis, SERVICE_TITLE)
     tables = {t.properties.name: t for t in flc.tables}
+    layers = {lyr.properties.name: lyr for lyr in flc.layers}
     _replace_rows(tables["forecast_days"], days_rows, "forecast_days")
     _replace_rows(tables["run_status"], [status_row], "run_status")
-    layer0 = next(l for l in flc.layers if l.properties.id == 0)
-    oid = {f.attributes["site_id"]: f.attributes["OBJECTID"]
-           for f in layer0.query(out_fields="OBJECTID,site_id", return_geometry=False).features}
-    missing = sorted(set(sites) - set(oid))
-    if missing:
-        raise RuntimeError(f"sites layer lacks {missing}; republish sites with arcgis_publish first")
-    updates = [{"attributes": {"OBJECTID": oid[s], **v}} for s, v in sites.items()]
-    for start in range(0, len(updates), BATCH):
-        res = layer0.edit_features(updates=updates[start:start + BATCH])
-        bad = [r for r in res.get("updateResults", []) if not r.get("success")]
-        if bad:
-            raise RuntimeError(f"sites: {len(bad)} updates failed, first: {bad[0]}")
-    print(f"  sites: updated the forecast fields of {len(updates)} points")
+    _replace_rows(layers[SITES_LAYER[1]], site_feats, SITES_LAYER[1])
 
 
 # ---------------------------------------------------------------- driver
@@ -292,15 +286,14 @@ def main(argv: list[str] | None = None) -> int:
         parser.error(f"run {args.run}: no bulletin could be built")
     run_time = pd.to_datetime(args.run, format="%Y%m%d%H").tz_localize("UTC")
     day_rows = forecast_day_rows(days, units, run_time)
-    sites = site_rows(days, units, run_time)
+    site_feats = site_features(days, units, run_time)
     status = run_status_row(args.run, "ok", n_sites=days["site_id"].nunique(),
                             days_per_site=int(days.groupby("site_id").size().min()))
     out = OUT_DIR / args.run
     written = [write_csv(out / "forecast_days.csv", FORECAST_DAY_FIELDS, day_rows),
                write_csv(out / "run_status.csv", RUN_STATUS_FIELDS, [status]),
-               write_csv(out / "sites_forecast.csv", [_f("site_id")] + SITE_FORECAST_FIELDS,
-                         [{"attributes": {"site_id": k, **v}} for k, v in sites.items()])]
-    print(f"run {args.run}: {len(day_rows)} forecast_days rows, {len(sites)} sites; local copies: "
+               write_csv(out / "forecast_sites.csv", SITE_FORECAST_FIELDS, site_feats)]
+    print(f"run {args.run}: {len(day_rows)} forecast_days rows, {len(site_feats)} sites; local copies: "
           + ", ".join(str(p) for p in written))
     state = None
     gis = None
@@ -309,20 +302,20 @@ def main(argv: list[str] | None = None) -> int:
 
         gis = GIS(profile=PROFILE)
         state = live_state(gis)
-        print(f"read live schema as {gis.users.me.username}: source tables {sorted(state['source_tables'])}, "
-              f"view tables {sorted(state['view_tables'])}")
+        print(f"read live schema as {gis.users.me.username}: source {sorted(state['source_layers'] | state['source_tables'])}; "
+              f"view {sorted(state['view_layers'] | state['view_tables'])}")
     print("Schema writes " + ("now:" if args.apply_schema else "still needed (nothing sent):"))
     for _t, desc, _p in schema_writes(state) or [("", "none", None)]:
         print("  - " + desc)
     print("Row writes " + ("now:" if args.publish else "a --publish would make (nothing sent):"))
     print(f"  - table 10 forecast_days: delete all rows, add {len(day_rows)}")
     print("  - table 11 run_status: delete all rows, add 1")
-    print(f"  - layer 0 sites: update fc_headline, fc_max_chance_3d, fc_order, fc_run on {len(sites)} points")
+    print(f"  - layer 12 forecast_sites: delete all rows, add {len(site_feats)} points")
     if args.apply_schema:
         for d in apply_schema(gis):
             print(f"  done: {d}")
     if args.publish:
-        publish_rows(gis, day_rows, status, sites)
+        publish_rows(gis, day_rows, status, site_feats)
     return 0
 
 
