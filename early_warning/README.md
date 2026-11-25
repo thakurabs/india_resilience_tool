@@ -226,7 +226,11 @@ wind, gust, downward solar radiation and surface pressure for an India box throu
 paced requests). GEFS comes from the 0.25 degree files to 240 h and the 0.5 degree files after
 (those carry no gust). Temperature, humidity and wind spread comes from GEFS rather than the ECMWF
 ensemble, which has no area subsetting (about 15 GB more a day). Sizes and times for the 15-day
-plan are still to be measured on the first live run (the 8-day plan took about 2.7 GB and 30 min).
+plan, measured on run 2026112412: about 5 GB of raw files (ECMWF 4.5 GB, NOAA 0.49 GB); NOAA 35 min, ECMWF 61 min, of which about 45 min were AWS retries before CHG-1021.
+Both ECMWF streams are fetched from the Google mirror first; a step that fails there after the
+retries is fetched again from AWS, and the other way round (CHG-1020, CHG-1021). AWS throttles with
+HTTP 503 even at one request a second, so it is used for one HEAD request per run to read the ECMWF
+publication time (the main run's last step), stored as `source_last_modified`.
 ECMWF files are whole global fields (no area subsetting exists); the raw GRIB is kept under
 `raw/ecmwf/run=<R>/` and `raw/noaa/run=<R>/` with SHA-256 manifests, so sites can be added later
 without downloading again. Site values go to `forecast_units/model=<model>/run=<R>.parquet`; the
@@ -240,8 +244,14 @@ and forecast day (00-00 UTC = 05:30-05:30 IST): max/min temperature (deg C), rel
 blows from (degrees and 16-point compass), max gust, incoming solar radiation (MJ m-2), surface
 pressure and FAO-56 Penman-Monteith reference evapotranspiration ET0 (mm/day, Allen et al. 1998),
 the "drying conditions" index. ET0 is blank for incomplete days (e.g. the first day of a 12 UTC run).
-`member_summary` gives the ensemble median and 10-90 % range. Tests: `tests/test_met_daily.py`
-(including FAO-56 Example 18).
+`member_summary` gives the ensemble median and 10-90 % range. `drying_class` maps ET0 to Good
+(>= 5 mm/day), Fair (3-5) or Poor (< 3, or when at least half the ensemble members give 2.5 mm or
+more); absolute cut-offs, provisional (CHG-1017a, user kept absolute only). `bulletin_weather`
+(CHG-1022) takes humidity, ET0 and the drying class from the ECMWF main run only and adds GEFS
+10-90 % ranges for temperature and wind: GFS 2 m humidity was 23-52 points too dry over the
+northern plains against 13 airports' METARs (day-1 forecasts, 15-24 Nov 2026; evidence and method in
+`<EWS_DATA_DIR>/experiments/rh_check_20261125/README.md`). Tests: `tests/test_met_daily.py`
+(including FAO-56 Example 18 and a guard that GEFS never feeds humidity or ET0).
 
 `site/index.html` is one self-contained file (Leaflet 1.9.4, BSD-2, is inlined from `vendor/`)
 with two tabs:

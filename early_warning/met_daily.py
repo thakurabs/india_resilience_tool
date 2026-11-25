@@ -270,6 +270,40 @@ def drying_class(et0_mm: float, rain_chance: float | None = None) -> str | None:
     return "Fair" if et0_mm >= DRYING_FAIR_MM else "Poor"
 
 
+#: CHG-1022: the bulletin's humidity, ET0 and drying class come from the ECMWF main run only. GFS
+#: 2 m humidity was 23-52 points too dry over the northern plains against 13 airports' METARs (day-1
+#: forecasts, 15-24 Nov 2026; evidence in <EWS_DATA_DIR>/experiments/rh_check_20261125/), so GFS
+#: and GEFS (same model) give ranges for temperature and wind only.
+HEADLINE_MODEL = "ifs_oper_sfc"
+GEFS_RANGE_FIELDS = ("tmax_c", "tmin_c", "wind_mean_ms", "gust_max_ms")
+
+
+def bulletin_weather(headline: pd.DataFrame, gefs_daily: pd.DataFrame | None = None,
+                     rain_chance: pd.DataFrame | None = None) -> pd.DataFrame:
+    """Per site and day: ECMWF main-run weather, GEFS 10-90 % ranges for temperature and wind, drying class.
+
+    ``headline`` is :func:`daily_weather` of the ECMWF main run (model ``ifs_oper_sfc``);
+    ``gefs_daily`` is :func:`daily_weather` of GEFS (its humidity and ET0 are never used);
+    ``rain_chance`` has ``site_id, day_end, rain_chance`` (0-1) for the drying override.
+    """
+    models = set(headline["model"].unique()) if len(headline) else {HEADLINE_MODEL}
+    if models != {HEADLINE_MODEL}:
+        raise ValueError(f"headline weather must come from {HEADLINE_MODEL}, got {sorted(models)}")
+    out = headline.drop(columns=["model", "member"]).copy()
+    if gefs_daily is not None and len(gefs_daily):
+        rng = member_summary(gefs_daily, list(GEFS_RANGE_FIELDS))
+        keep = ["site_id", "day_end", "members"] + [f"{c}_p{q}" for c in GEFS_RANGE_FIELDS for q in (10, 90)]
+        rng = rng[keep].rename(columns={"members": "gefs_members", **{f"{c}_p{q}": f"gefs_{c}_p{q}"
+                                                                      for c in GEFS_RANGE_FIELDS for q in (10, 90)}})
+        out = out.merge(rng, on=["site_id", "day_end"], how="left")
+    if rain_chance is not None and len(rain_chance):
+        out = out.merge(rain_chance[["site_id", "day_end", "rain_chance"]], on=["site_id", "day_end"], how="left")
+    else:
+        out["rain_chance"] = np.nan
+    out["drying"] = [drying_class(e, c) for e, c in zip(out["et0_mm"], out["rain_chance"])]
+    return out
+
+
 def member_summary(daily: pd.DataFrame, columns: list[str] | None = None,
                    quantiles: tuple[float, float] = (0.1, 0.9)) -> pd.DataFrame:
     """Median and the 10th/90th percentiles across members per model, site and day.
@@ -277,7 +311,7 @@ def member_summary(daily: pd.DataFrame, columns: list[str] | None = None,
     Columns are named ``<field>_p50``, ``<field>_p10``, ``<field>_p90``; ``members`` counts the
     members with a value for the first field. NaN members are skipped.
     """
-    columns = columns or ["tmax_c", "tmin_c", "rh_mean_pct", "wind_mean_ms", "gust_max_ms", "et0_mm"]
+    columns = columns or list(GEFS_RANGE_FIELDS)
     g = daily.groupby(["model", "site_id", "run_time", "day_start", "day_end"])
     parts = [g[columns[0]].count().rename("members")]
     for c in columns:

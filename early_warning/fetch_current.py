@@ -58,12 +58,14 @@ STEPS = "3:144:3,150:360:6"
 RAW_ECMWF, RAW_NOAA = DATA_DIR / "raw" / "ecmwf", DATA_DIR / "raw" / "noaa"
 RAIN_COLUMNS = ["site_id", "model", "member", "run_time", "step_h", "valid_time", "tp_mm_since_run_start",
                 "grid_lat", "grid_lon", "grid_dist_km", "source_last_modified", "source_host", "fetched_at"]
-#: (stream, mirror): AWS carries ECMWF publication times; Google is used for the large ensemble
-#: because AWS throttles bulk range requests.
-MIRROR = {"oper": "aws", "enfo": "google"}
+#: (stream, mirror): data come from Google first for both streams (CHG-1021), because AWS throttles
+#: with HTTP 503 even at one request a second (45 of 61 minutes on 2026-11-25 were AWS retries).
+#: AWS still carries ECMWF publication times, so one HEAD request per run reads them there
+#: (:func:`publication_time`).
+MIRROR = {"oper": "google", "enfo": "google"}
 #: CHG-1020: a step that still fails on its mirror after the retries is fetched whole (index and
-#: ranges) from this one. AWS throttles with HTTP 503 even at one request a second.
-FALLBACK_MIRROR = "google"
+#: ranges) from the other mirror.
+FALLBACK_MIRROR = {"google": "aws", "aws": "google"}
 OPER_SFC = {"2t", "mx2t3", "mn2t3", "mx2t6", "mn2t6", "2d", "10u", "10v", "10fg", "ssrd", "sp"}
 SFC_PARAMS = {"oper": (OPER_SFC, "ifs_oper_sfc"), "enfo": ({"10fg"}, "ifs_ens_gust")}
 INDIA_BOX = {"subregion": "", "leftlon": 68, "rightlon": 98, "toplat": 38, "bottomlat": 6}
@@ -101,11 +103,11 @@ def _write(path: Path, data: bytes) -> None:
 
 
 def _ecmwf_step(run: datetime, stream: str, h: int, params: set[str], suffix: str) -> tuple[list[requests.Response], dict]:
-    """Fetch the selected messages of one step, falling back to FALLBACK_MIRROR if the stream's mirror fails.
+    """Fetch the selected messages of one step, falling back to the other mirror if the stream's mirror fails.
 
     The returned info names the host that served the step; only AWS carries ECMWF publication times.
     """
-    mirrors = [MIRROR[stream]] + ([FALLBACK_MIRROR] if FALLBACK_MIRROR != MIRROR[stream] else [])
+    mirrors = [MIRROR[stream], FALLBACK_MIRROR[MIRROR[stream]]]
     for n, mirror in enumerate(mirrors):
         try:
             return _ecmwf_step_from(run, stream, h, params, suffix, mirror)
@@ -176,18 +178,39 @@ def _manifest(root: Path, name: str, doc: dict) -> None:
     _write(root / f"manifest_{name}.json", json.dumps(doc, indent=1).encode())
 
 
+def publication_time(run: datetime, stream: str, step_h: int, tries: int = 6) -> str | None:
+    """ECMWF publication time of a step: the Last-Modified header of its index on AWS (CHG-1021).
+
+    One HEAD request, retried while AWS throttles; None if it never answers (the page then assumes
+    run time + 8 h).
+    """
+    url = step_url(run, stream, step_h, mirror="aws") + ".index"
+    for attempt in range(tries):
+        try:
+            r = requests.head(url, timeout=30)
+            if r.status_code == 200:
+                return r.headers.get("Last-Modified")
+        except requests.RequestException:
+            pass
+        time.sleep(min(30.0, 2.0 ** attempt))
+    log(f"no AWS publication time for {url}")
+    return None
+
+
 def fetch_ifs_rain(run: datetime, sites: list[Site], steps: list[int]) -> None:
     """IFS main forecast and ensemble rain, archive format (mm since run start)."""
     root, manifest = RAW_ECMWF / f"run={run:%Y%m%d%H}", {"run": f"{run:%Y%m%d%H}", "streams": {}}
     for stream in ("oper", "enfo"):
         t0, rows, files = time.time(), [], []
+        # A step served by AWS keeps its own time; otherwise the run's last step stands for the run.
+        published = publication_time(run, stream, steps[-1]) if stream == "oper" else None
 
         def one(h: int):
             resps, info = _ecmwf_step(run, stream, h, {"tp"}, "")
             out = []
             for r in resps:
                 for row in _decode(r.content, sites, run, h):
-                    row.update(source_last_modified=info["last_modified"], source_host=info["host"],
+                    row.update(source_last_modified=info["last_modified"] or published, source_host=info["host"],
                                model=STREAMS[stream][1], run_time=run)
                     out.append(row)
             return info, out

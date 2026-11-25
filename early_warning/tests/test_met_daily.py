@@ -10,7 +10,7 @@ import pytest
 
 from early_warning import fetch_current
 from early_warning.ecmwf_open import parse_steps
-from early_warning.met_daily import (compass16, daily_weather, deaccumulate, drying_class, et0_fao56, member_summary,
+from early_warning.met_daily import (bulletin_weather, compass16, daily_weather, deaccumulate, drying_class, et0_fao56, member_summary,
                                      rh_from_dewpoint, sat_vapour_pressure_kpa, wind_2m, wind_from_components)
 
 
@@ -150,25 +150,63 @@ def test_drying_class_cutoffs_and_rain_override():
     assert drying_class(6.0, rain_chance=float("nan")) == "Good"
 
 
-def test_ecmwf_step_falls_back_to_google_when_aws_fails(monkeypatch):
-    """CHG-1020: an AWS 503 after the retries does not fail the run; the step names its host."""
+def test_ecmwf_step_falls_back_to_the_other_mirror(monkeypatch):
+    """CHG-1020/1021: both streams start on Google; a failure there retries the step on AWS."""
     from early_warning.ecmwf_open import FetchError
 
+    assert fetch_current.MIRROR == {"oper": "google", "enfo": "google"}
     calls = []
 
     def fake_from(run, stream, h, params, suffix, mirror):
         calls.append(mirror)
-        if mirror == "aws":
+        if mirror == "google":
             raise FetchError("HTTP 503")
-        return [], {"step_h": h, "host": mirror, "last_modified": None}
+        return [], {"step_h": h, "host": mirror, "last_modified": "Tue, 24 Nov 2026 19:40:00 GMT"}
 
     monkeypatch.setattr(fetch_current, "_ecmwf_step_from", fake_from)
     run = datetime(2026, 11, 24, 12, tzinfo=timezone.utc)
     _, info = fetch_current._ecmwf_step(run, "oper", 114, {"tp"}, "")
-    assert calls == ["aws", "google"] and info["host"] == "google"
+    assert calls == ["google", "aws"] and info["host"] == "aws"
+
     calls.clear()
     monkeypatch.setattr(fetch_current, "_ecmwf_step_from",
                         lambda *a: (_ for _ in ()).throw(FetchError("down")) if not calls.append(a[-1]) else None)
     with pytest.raises(FetchError):
-        fetch_current._ecmwf_step(run, "enfo", 6, {"tp"}, "")  # enfo is already on google: no second try
-    assert calls == ["google"]
+        fetch_current._ecmwf_step(run, "enfo", 6, {"tp"}, "")  # both mirrors tried, then the step fails
+    assert calls == ["google", "aws"]
+
+
+def test_publication_time_reads_aws_and_gives_up_quietly(monkeypatch):
+    class R:
+        def __init__(self, code):
+            self.status_code, self.headers = code, {"Last-Modified": "Tue, 24 Nov 2026 19:40:00 GMT"}
+
+    answers = iter([R(503), R(200)])
+    monkeypatch.setattr(fetch_current.requests, "head", lambda url, timeout: next(answers))
+    monkeypatch.setattr(fetch_current.time, "sleep", lambda s: None)
+    run = datetime(2026, 11, 24, 12, tzinfo=timezone.utc)
+    assert fetch_current.publication_time(run, "oper", 360) == "Tue, 24 Nov 2026 19:40:00 GMT"
+    monkeypatch.setattr(fetch_current.requests, "head", lambda url, timeout: R(503))
+    assert fetch_current.publication_time(run, "oper", 360, tries=2) is None
+
+
+def test_bulletin_weather_takes_humidity_and_et0_from_ecmwf_only():
+    """CHG-1022 regression guard: GEFS (GFS-based, too dry in the north) never feeds humidity or ET0."""
+    run = pd.Timestamp("2026-11-25T00:00Z")
+    ifs = daily_weather(_synthetic(run), {"S1": 28.6})
+    frames = []
+    for m in range(3):
+        f = _synthetic(run)
+        f["model"], f["member"] = "gefs", m
+        f.loc[f["short_name"] == "2d", "value"] = 250.0  # absurdly dry members
+        frames.append(f)
+    gefs = daily_weather(pd.concat(frames), {"S1": 28.6})
+    chance = pd.DataFrame({"site_id": "S1", "day_end": [run + pd.Timedelta(days=2)], "rain_chance": [0.8]})
+    b = bulletin_weather(ifs, gefs, chance)
+    assert b["rh_mean_pct"].tolist() == pytest.approx(ifs["rh_mean_pct"].tolist())
+    assert b["et0_mm"].tolist() == pytest.approx(ifs["et0_mm"].tolist(), nan_ok=True)
+    assert not any(c.startswith("gefs_rh") or c.startswith("gefs_et0") or c.startswith("gefs_ea") for c in b.columns)
+    assert b["gefs_members"].iloc[0] == 3 and "gefs_tmax_c_p90" in b
+    assert b["drying"].iloc[1] == "Poor"  # 80 % rain chance overrides the ET0 class
+    with pytest.raises(ValueError):
+        bulletin_weather(gefs.assign(model="gefs"))
