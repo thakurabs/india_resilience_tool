@@ -285,6 +285,16 @@ Tests: `tests/test_arcgis_forecast.py`.
 ~/.venvs/ews/bin/python -m early_warning.arcgis_forecast --run 2026112412 --check-live   # read-only
 ```
 
+`arcgis_reews.py` (CHG-1018c) turns the alert Dashboard into the ReEWS Dashboard and renames the four
+items (ids unchanged): status banner from `run_status`, site list from `forecast_sites` (wettest
+first), the site pop-up in Details, a 14-day chance-of-rain chart and the 14-day table from
+`forecast_days`; the priority indicators and alert wording are gone. `arcgis_webmap.py` now draws
+`forecast_sites` (layer 12) by the highest chance of rain in days 1-3 (under 20 %, 20-49 %, 50 % or
+more). All publish code finds the items by id (`config.ARCGIS_ITEMS`), so the rename cannot make
+`arcgis_publish` create a second service. The dry run writes the new and current JSON to
+`arcgis/reews_<time>/`; `--publish-webmap`, `--publish-dashboard` and `--rename` write after backing
+up. Tests: `tests/test_arcgis_reews.py` (against the Dashboard JSON backed up on 2026-11-25).
+
 `site/index.html` is one self-contained file (Leaflet 1.9.4, BSD-2, is inlined from `vendor/`)
 with two tabs:
 

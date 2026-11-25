@@ -40,6 +40,7 @@ import pandas as pd
 
 from .arcgis_publish import OUT_DIR, PROFILE, SERVICE_NAME, SERVICE_TITLE, _f, _layer_definition
 from .bulletin import FULL_DAYS, IST, _num, _pct, _rain, bulletin_days, load_run, site_headline
+from .config import ARCGIS_ITEMS
 from .sites import Site, load_units
 
 PUBLIC_VIEW_TITLE = f"{SERVICE_TITLE} — public view"
@@ -95,11 +96,15 @@ def _clean(v: Any) -> Any:
     return v
 
 
-def forecast_day_rows(days: pd.DataFrame, units: list[Site], run_time: pd.Timestamp) -> list[dict]:
-    """``forecast_days`` features (attributes only), in site then day order."""
+def forecast_day_rows(days: pd.DataFrame, units: list[Site], run_time: pd.Timestamp,
+                      order: dict[str, int] | None = None) -> list[dict]:
+    """``forecast_days`` features (attributes only), in list order (``order``: site_id -> position,
+    wettest first) then day order. A Dashboard chart or table with no site selected shows the first
+    14 rows, i.e. the first site in the list."""
     by_id = {u.site_id: u for u in units}
     rows = []
-    for r in days.sort_values(["site_id", "day_no"]).itertuples():
+    days = days.assign(_pos=days["site_id"].map(order or {}).fillna(10**6))
+    for r in days.sort_values(["_pos", "site_id", "day_no"]).itertuples():
         u = by_id[r.site_id]
         full = r.day_no <= FULL_DAYS
         attrs = {
@@ -213,13 +218,13 @@ def schema_writes(state: dict | None) -> list[tuple[str, str, Any]]:
 
 
 def _find(gis, title: str):
+    """The source service or the public view, by item id (titles change with the ReEWS rename)."""
     from arcgis.features import FeatureLayerCollection
 
-    hits = [i for i in gis.content.search(f'title:"{SERVICE_TITLE}" AND owner:{gis.users.me.username}',
-                                          item_type="Feature Service", max_items=10) if i.title == title]
-    if not hits:
-        raise RuntimeError(f"no feature service titled {title!r}")
-    return hits[0], FeatureLayerCollection.fromitem(hits[0])
+    item = gis.content.get(ARCGIS_ITEMS["source" if title == SERVICE_TITLE else "view"])
+    if item is None:
+        raise RuntimeError(f"item for {title!r} not found")
+    return item, FeatureLayerCollection.fromitem(item)
 
 
 def live_state(gis) -> dict:
@@ -285,8 +290,9 @@ def main(argv: list[str] | None = None) -> int:
     if days.empty:
         parser.error(f"run {args.run}: no bulletin could be built")
     run_time = pd.to_datetime(args.run, format="%Y%m%d%H").tz_localize("UTC")
-    day_rows = forecast_day_rows(days, units, run_time)
     site_feats = site_features(days, units, run_time)
+    order = {f["attributes"]["site_id"]: f["attributes"]["fc_order"] for f in site_feats}
+    day_rows = forecast_day_rows(days, units, run_time, order)
     status = run_status_row(args.run, "ok", n_sites=days["site_id"].nunique(),
                             days_per_site=int(days.groupby("site_id").size().min()))
     out = OUT_DIR / args.run

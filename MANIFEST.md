@@ -45,7 +45,8 @@ The crosswalk layer is currently **read-optimized and explanatory**. It is not y
   surface weather, GFS/GEFS India extracts, raw GRIB kept; CHG-1015), `met_daily.py` (daily
   temperature, humidity, wind, radiation and FAO-56 ET0 per site and member; CHG-1016), `bulletin.py`
   (daily ReEWS 14-day forecast bulletin per site, emails to the outbox; CHG-1018a), `arcgis_forecast.py`
-  (forecast_days/run_status tables and forecast_sites points for ArcGIS Online; CHG-1018b), `priority.py` (Prepare now / Heads-up / Watch / Clear
+  (forecast_days/run_status tables and forecast_sites points for ArcGIS Online; CHG-1018b), `arcgis_reews.py`
+  (ReEWS Dashboard rework and item rename; CHG-1018c), `priority.py` (Prepare now / Heads-up / Watch / Clear
   ranking; tests `tests/test_priority.py`), `community.py` (GHSL ring population, OpenStreetMap
   and IRT rural facilities for the top sites), `vendor/` (Leaflet 1.9.4, BSD-2). `build_page.py`
   builds the Today tab (landing) and "2024: would it have worked?"; performance moved into

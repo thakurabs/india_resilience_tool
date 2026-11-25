@@ -25,8 +25,9 @@ from pathlib import Path
 from typing import Any
 
 from .arcgis_publish import OUT_DIR, PROFILE, SERVICE_TAGS, SERVICE_TITLE, _find_or_create_service
+from .config import ARCGIS_ITEMS
 
-WEBMAP_TITLE = "EWS Today map"
+WEBMAP_TITLE = "ReEWS map"
 #: Read-only hosted view of the service, shared publicly (CHG-0892); the web map reads this.
 PUBLIC_VIEW_TITLE = f"{SERVICE_TITLE} — public view"
 #: Esri India Topographic Map (tiled, India worldview), as used by the org's India "Topographic" basemap.
@@ -34,7 +35,10 @@ INDIA_TOPO = {"id": "india_topo", "title": "India Topographic Map", "layerType":
               "url": "https://itm.maptiles.arcgis.com/arcgis/rest/services/India_Topo_Map/MapServer",
               "itemId": "f3718ba76b7644818b042642618ad9f3", "visibility": True, "opacity": 1}
 VR_SYMBOLS = Path(__file__).with_name("arcgis_vr_symbols.json")
-TIER_COLOURS = {"Prepare now": "#d03b3b", "Heads-up": "#ec835a", "Watch": "#fab219", "Clear": "#0ca30c"}
+#: Site dots by the highest chance of rain in days 1-3 (CHG-1018c): (min %, max %, label, colour, size).
+#: The breaks follow the bulletin's wording: below 20 % "no rain likely", 50 % and above "rain likely".
+RAIN_CLASSES = [(0, 20, "Rain unlikely (under 20 %)", "#9e9e9e", 9), (20, 50, "Rain possible (20-49 %)", "#7fb2e5", 12),
+                (50, 100.001, "Rain likely (50 % or more)", "#1f5fa8", 15)]
 #: Visualize Rivers colours (IWM Community Context), as [r, g, b, a].
 VR_POP = [(">0–1,000", [255, 255, 204, 140]), ("1,000–5,000", [255, 204, 92, 158]),
           ("5,000–10,000", [240, 118, 55, 173]), (">10,000", [177, 39, 45, 191])]
@@ -122,14 +126,11 @@ def _popup(title: str, text: str, field_infos: list[dict] | None = None) -> dict
 
 #: Site pop-up = the Dashboard's "Selected site" Details panel, which shows the layer pop-up (CHG-0882).
 SITE_POPUP_HTML = (
-    "<b>{full_name}</b> · {state}<br>{summary_line}<br><br>{reason}<br><br>"
-    "People within 5 km: about {people_5km} (GHSL estimate)<br>"
-    "Health facilities: {n_health} · Schools / colleges: {n_school}<br><br>"
-    "<div style='border-left:4px solid #2a78d6;padding-left:8px'>"
-    "<b>To:</b> {email_to}<br><b>Subject:</b> {email_subject}<br><br>{email_body}<br><br><i>{email_note}</i></div><br>"
-    "<span style='font-size:11px;color:#6b6b6b'>{community_notes}</span>")
-SITE_FIELD_INFOS = [{"fieldName": f, "visible": True, "format": {"digitSeparator": True, "places": 0}}
-                    for f in ("people_5km", "n_health", "n_school")]
+    "<b>{full_name}</b> · {state} · {unit_type}<br><br><b>Next 3 days:</b> {fc_headline}<br>"
+    "Highest chance of rain in days 1-3: {fc_max_chance_3d} %<br><br>"
+    "The 14-day forecast for this site is in the chart and table below. Each day runs from 05:30 to "
+    "05:30 IST. Chance of rain: share of the ECMWF and NOAA ensemble forecasts giving at least 2.5 mm.")
+SITE_FIELD_INFOS = [{"fieldName": "fc_max_chance_3d", "visible": True, "format": {"digitSeparator": False, "places": 0}}]
 
 
 def _layer(lid: str, title: str, url: str, renderer: dict, *, labels: list[dict] | None = None, popup: dict | None = None,
@@ -158,18 +159,23 @@ def facility_renderer(vr_symbols: dict[str, dict]) -> dict:
             "uniqueValueInfos": infos, "defaultSymbol": _marker("#757575", 8, width=1), "defaultLabel": "Other"}
 
 
+def rain_renderer() -> dict:
+    """Class breaks on ``fc_max_chance_3d`` (percent), RAIN_CLASSES."""
+    return {"type": "classBreaks", "field": "fc_max_chance_3d", "minValue": 0,
+            "classBreakInfos": [{"classMinValue": lo, "classMaxValue": hi, "label": label,
+                                 "symbol": _marker(colour, size, outline=[255, 255, 255, 255], width=2)}
+                                for lo, hi, label, colour, size in RAIN_CLASSES],
+            "defaultSymbol": _marker("#d0d0d0", 8, outline=[255, 255, 255, 255], width=1.5),
+            "defaultLabel": "No forecast"}
+
+
 def build_webmap(service_url: str, vr_symbols: dict[str, dict]) -> dict:
     """Web map JSON over the service at ``service_url`` (…/FeatureServer). Layers listed bottom to top."""
     u = lambda i: f"{service_url.rstrip('/')}/{i}"  # noqa: E731
-    centre = "esriServerPointLabelPlacementCenterCenter"
     dark_halo = [255, 255, 255, 220]
-    sites = _layer("ews_sites", "Sites (priority level)", u(0),
-                   _unique("tier_label", [(t, _marker(c, 9 if t == "Clear" else 16, outline=[255, 255, 255, 255], width=2))
-                                          for t, c in TIER_COLOURS.items()]),
-                   labels=[_label("$feature.rank", _text([43, 35, 0, 255]), centre, "tier = 'watch'"),
-                           _label("$feature.rank", _text([255, 255, 255, 255]), centre, "tier IN ('prepare', 'headsup')")],
-                   popup=_popup("{short_name}: {tier_label}", SITE_POPUP_HTML, SITE_FIELD_INFOS),
-                   order_by=[{"field": "tier_order", "order": "ascending"}])  # more urgent levels draw on top
+    sites = _layer("reews_sites", "Sites (chance of rain, next 3 days)", u(12), rain_renderer(),
+                   popup=_popup("{short_name}: {fc_headline}", SITE_POPUP_HTML, SITE_FIELD_INFOS),
+                   order_by=[{"field": "fc_max_chance_3d", "order": "ascending"}])  # wetter sites draw on top
     facilities = _layer("ews_facilities", "Facilities within 5 km", u(1), facility_renderer(vr_symbols),
                         popup=_popup("{name}", "{cls_label} ({subtype}) · {dist_km} km from the site · {source}"),
                         min_scale=COMMUNITY_SCALE)
@@ -210,7 +216,8 @@ def build_webmap(service_url: str, vr_symbols: dict[str, dict]) -> dict:
     return {
         "operationalLayers": [outline, built, people, bands, villages, water_areas, water_lines, settlements, facilities,
                               sites],
-        "tables": [{"id": "ews_daily", "title": "Rain per day (daily)", "url": u(8)}],
+        "tables": [{"id": "reews_days", "title": "14-day forecast (forecast_days)", "url": u(10)},
+                   {"id": "reews_status", "title": "Forecast status (run_status)", "url": u(11)}],
         "baseMap": {"title": "India Topographic", "baseMapLayers": [INDIA_TOPO]},
         "spatialReference": {"wkid": 102100, "latestWkid": 3857},
         "initialState": {"viewpoint": {"targetGeometry": {"xmin": 66.0, "ymin": 6.0, "xmax": 98.0, "ymax": 37.5,
@@ -232,8 +239,8 @@ def main(argv: list[str] | None = None) -> int:
     vr = json.loads(VR_SYMBOLS.read_text(encoding="utf-8"))["symbols"]
     # The map reads the read-only public view (CHG-0892): the source service stays editable (the
     # daily publish replaces rows) and private; the view shows the same rows with query only.
-    views = [i for i in gis.content.search(f'title:"{SERVICE_TITLE}" AND owner:{gis.users.me.username}',
-                                           item_type="Feature Service", max_items=10) if i.title == PUBLIC_VIEW_TITLE]
+    view = gis.content.get(ARCGIS_ITEMS["view"])  # by id: titles change with the ReEWS rename (CHG-1018c)
+    views = [view] if view is not None else []
     if views:
         from arcgis.features import FeatureLayerCollection
 
@@ -244,8 +251,8 @@ def main(argv: list[str] | None = None) -> int:
     data = build_webmap(layer_url, vr)
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     (OUT_DIR / "webmap.json").write_text(json.dumps(data, indent=1), encoding="utf-8")
-    existing = [i for i in gis.content.search(f'title:"{WEBMAP_TITLE}" AND owner:{gis.users.me.username}',
-                                              item_type="Web Map", max_items=10) if i.title == WEBMAP_TITLE]
+    known = gis.content.get(ARCGIS_ITEMS["webmap"])
+    existing = [known] if known is not None else []
     action = f"replace the data of web map {existing[0].id}" if existing else f"create private web map '{WEBMAP_TITLE}'"
     print(f"{len(data['operationalLayers'])} layers + 1 table over {layer_url}; JSON in {OUT_DIR / 'webmap.json'}")
     print(("ArcGIS Online write now: " if args.publish else "A --publish would: ") + action)
@@ -259,7 +266,7 @@ def main(argv: list[str] | None = None) -> int:
 
         props = ItemProperties(title=WEBMAP_TITLE, item_type=ItemTypeEnum.WEB_MAP, tags=SERVICE_TAGS,
                                extent=[[66, 6], [98, 37.5]],
-                               snippet="Map for the heavy-rain Dashboard: sites by priority level and the community within 5 km",
+                               snippet="ReEWS map: sites by chance of rain in the next 3 days and the community within 5 km",
                                type_keywords=["ArcGIS Online", "Explorer Web Map", "Map", "Online Map", "Web Map"])
         wm = gis.content.folders.get().add(item_properties=props, text=json.dumps(data)).result()
     print(f"Done: {wm.homepage}")

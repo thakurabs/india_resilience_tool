@@ -25,24 +25,34 @@ def test_class_values_match_published_labels():
     assert _values(_layer(data, "ews_rings")) == {f"{lo:g}-{hi:g} km" for lo, hi in zip(radii, radii[1:])}
 
 
-def test_every_icon_key_has_a_vr_symbol_and_sites_draw_urgent_on_top():
+def test_every_icon_key_has_a_vr_symbol_and_sites_draw_wettest_on_top():
     assert set(wm.FACILITY_LABELS) <= set(VR)
     data = wm.build_webmap("https://x/FeatureServer", VR)
-    assert _layer(data, "ews_sites")["layerDefinition"]["orderBy"] == [{"field": "tier_order", "order": "ascending"}]
+    sites = _layer(data, "reews_sites")
+    assert sites["url"].endswith("/12")
+    assert sites["layerDefinition"]["orderBy"] == [{"field": "fc_max_chance_3d", "order": "ascending"}]
     assert data["baseMap"]["baseMapLayers"][0]["url"].endswith("India_Topo_Map/MapServer")
+    assert [(t["id"], t["url"].rsplit("/", 1)[1]) for t in data["tables"]] == [("reews_days", "10"), ("reews_status", "11")]
+    assert not any(l["id"] == "ews_sites" for l in data["operationalLayers"])
 
 
-def test_site_popup_carries_the_details_panel_fields():
-    """The Dashboard Details panel shows the site pop-up, so it must name every panel field (CHG-0882)."""
-    popup = _layer(wm.build_webmap("https://x/FeatureServer", VR), "ews_sites")["popupInfo"]
-    text = popup["popupElements"][0]["text"]
-    published = {f["name"] for f in ap.SITE_FIELDS}
-    needed = {"full_name", "state", "summary_line", "reason", "people_5km", "n_health", "n_school",
-              "email_to", "email_subject", "email_body", "email_note", "community_notes"}
-    assert needed <= published
-    assert all("{%s}" % f in text for f in needed)
-    fmt = {i["fieldName"]: i["format"] for i in popup["fieldInfos"]}
-    assert fmt["people_5km"]["digitSeparator"] is True
+def test_rain_classes_cover_0_to_100_without_gaps():
+    breaks = wm.rain_renderer()["classBreakInfos"]
+    assert breaks[0]["classMinValue"] == 0 and breaks[-1]["classMaxValue"] > 100
+    assert all(a["classMaxValue"] == b["classMinValue"] for a, b in zip(breaks, breaks[1:]))
+    assert [b["classMinValue"] for b in breaks] == [0, 20, 50]  # matches the bulletin's 20 % / 50 % wording
+
+
+def test_site_popup_uses_forecast_site_fields():
+    """The Dashboard Details panel shows the site pop-up, so it must name only forecast_sites fields."""
+    import re
+
+    from early_warning import arcgis_forecast as af
+
+    popup = _layer(wm.build_webmap("https://x/FeatureServer", VR), "reews_sites")["popupInfo"]
+    used = set(re.findall(r"\{(\w+)\}", popup["popupElements"][0]["text"] + popup["title"]))
+    assert used and used <= {f["name"] for f in af.SITE_FORECAST_FIELDS}
+    assert "cover" not in popup["popupElements"][0]["text"].lower()
 
 
 def test_published_rings_are_bands_with_a_hole():

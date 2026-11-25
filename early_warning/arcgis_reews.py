@@ -1,0 +1,258 @@
+"""ReEWS Dashboard rework and item rename (CHG-1018c).
+
+Turns the heavy-rain alert Dashboard into the daily ReEWS forecast Dashboard, reusing its layout and
+element ids:
+
+* header: "ReEWS", subtitle about the daily 14-day forecast;
+* top left: the forecast status banner (a one-row list on ``run_status``) replaces the forecast-time
+  text; the four priority-count indicators are removed and the site list takes their space;
+* site list: ``forecast_sites``, wettest first (``fc_order``), name, state and the next-3-days line;
+* selected site (Details): the ``forecast_sites`` pop-up;
+* chart: chance of rain per day (%) for 14 days from ``forecast_days``;
+* table: the 14-day forecast (rain chance, likely rain, timing, temperature, humidity, wind, drying);
+* map: the same web map, whose site layer is now ``reews_sites`` (layer 12).
+
+List and map clicks still filter the Details, chart and table by ``site_id``. With nothing
+selected they show the first site in the list, because ``forecast_days`` is published in list order.
+
+Item titles (ids unchanged, so links keep working): see ``NEW_TITLES``.
+
+Nothing is written without a flag. The dry run writes the new web map and Dashboard JSON under
+``<EWS_DATA_DIR>/arcgis/reews_<time>/`` with the current JSON beside it, and lists every write.
+``--publish-webmap``, ``--publish-dashboard`` and ``--rename`` write (each needs approval) and back up
+the item's current JSON first.
+
+Examples:
+    python -m early_warning.arcgis_reews                       # dry run
+    python -m early_warning.arcgis_reews --publish-webmap      # web map only
+"""
+from __future__ import annotations
+
+import argparse
+import copy
+import json
+import sys
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from .arcgis_publish import OUT_DIR, PROFILE
+from .config import ARCGIS_ITEMS
+
+NEW_TITLES = {"source": "ReEWS data", "view": "ReEWS data — public view", "webmap": "ReEWS map",
+              "dashboard": "ReEWS: daily site forecast"}
+NEW_SNIPPETS = {
+    "source": "Daily 14-day forecast for Re Sustainability sites: editable source (organisation only)",
+    "view": "Daily 14-day forecast for Re Sustainability sites: read-only public view",
+    "webmap": "ReEWS map: sites by chance of rain in the next 3 days and the community within 5 km",
+    "dashboard": "Daily 14-day rain, temperature, humidity, wind and drying forecast for Re Sustainability sites",
+}
+HEADER = {"title": "ReEWS", "subtitle": "Daily 14-day forecast for Re Sustainability sites"}
+WEBMAP_SITES, WEBMAP_DAYS, WEBMAP_STATUS = "reews_sites", "reews_days", "reews_status"
+OLD_SITES, OLD_DAILY = "ews_sites", "ews_daily"
+LIST, DETAILS, CHART, TABLE, MAP, RICHTEXT = "f5bde729", "edb5b9e9", "e04b29be", "4ff1b7e0", "c6d8d919", "1d69a958"
+INDICATOR_TYPE = "indicatorWidget"
+
+TABLE_COLUMNS = [("Day", "day_label"), ("Chance of rain (%)", "rain_chance_pct"), ("Likely rain", "likely_rain"),
+                 ("Rain timing", "rain_timing"), ("Max / min °C", "temp_text"), ("Humidity (%)", "rh_mean_pct"),
+                 ("Wind (gust) km/h, from", "wind_text"), ("Drying", "drying")]
+CHART_INFO = ("<p>Share of the 81 ensemble forecasts (50 ECMWF, 31 NOAA) giving at least 2.5 mm of rain that day. "
+              "Each day runs from 05:30 to 05:30 IST. Days 8-14 are an outlook and less certain.</p>")
+TABLE_INFO = ("<p>Likely rain: the middle half of the ensemble forecasts. Rain timing: parts of the day when at least "
+              "half the ECMWF forecasts give 1 mm or more. Temperature, humidity, wind and drying come from the ECMWF "
+              "main forecast; drying (Good, Fair, Poor) is how fast an open surface dries, from the FAO-56 reference "
+              "evaporation, and is Poor when rain is likely. Days 8-14 show rain and temperature only.</p>")
+STATUS_INFO = "<p>When the forecast was last updated, or a notice if today's update failed.</p>"
+
+
+def _widget(widgets: list[dict], prefix: str) -> dict:
+    hits = [w for w in widgets if w["id"].startswith(prefix)]
+    if len(hits) != 1:
+        raise ValueError(f"expected one Dashboard element with id {prefix}…, found {len(hits)}")
+    return hits[0]
+
+
+def _dataset(widget: dict, layer_id: str, order_by: list[str], out_fields: list[str], max_features: int) -> None:
+    ds = widget["datasets"][0]
+    ds["dataSource"]["layerId"] = layer_id
+    ds.update({"orderByFields": order_by, "outFields": out_fields, "maxFeatures": max_features})
+    ds.pop("filter", None)
+
+
+def _remove_from_layout(node: dict, ids: set[str]) -> dict | None:
+    """Drop layout elements whose id is in ``ids``; a stack left empty is dropped too."""
+    if node.get("type") == "itemLayoutElement":
+        return None if node["id"] in ids else node
+    kids = [k for k in (_remove_from_layout(c, ids) for c in node.get("elements", [])) if k is not None]
+    if "elements" in node and not kids:
+        return None
+    node = dict(node, elements=kids) if "elements" in node else node
+    if "elements" in node:  # re-share the stack's space among what is left
+        axis = "height" if node.get("orientation") == "row" else "width"
+        total = sum(k[axis] for k in kids) or 1
+        for k in kids:
+            k[axis] = k[axis] / total
+    return node
+
+
+def _replace_in_layout(node: dict, old: str, new: str) -> None:
+    if node.get("id") == old:
+        node["id"] = new
+    for c in node.get("elements", []):
+        _replace_in_layout(c, old, new)
+
+
+def rework_dashboard(old: dict, webmap_id: str, status_widget_id: str | None = None) -> dict:
+    """The ReEWS Dashboard JSON from the alert Dashboard JSON (pure; the input is not changed)."""
+    d = copy.deepcopy(old)
+    view = d["desktopView"]
+    widgets = view["widgets"]
+    view["header"].update(HEADER)
+
+    # status banner: a one-row list on run_status replaces the forecast-time rich text
+    rich = _widget(widgets, RICHTEXT)
+    list_w = _widget(widgets, LIST)
+    status = copy.deepcopy(list_w)
+    status.update({"id": status_widget_id or str(uuid.uuid4()), "name": "Forecast status", "selectionMode": "none",
+                   "showFilter": False, "text": "<p><strong>{field/banner_text}</strong></p>", "events": [],
+                   "moreInfo": STATUS_INFO, "noDataState": {"text": "Forecast status unavailable"}})
+    status.pop("iconType", None)
+    _dataset(status, WEBMAP_STATUS, ["OBJECTID DESC"], ["banner_text", "status", "OBJECTID"], 1)
+    widgets[widgets.index(rich)] = status
+    _replace_in_layout(view["layout"]["rootElement"], rich["id"], status["id"])
+
+    # remove the four priority-count indicators
+    gone = {w["id"] for w in widgets if w["type"] == INDICATOR_TYPE}
+    view["widgets"] = widgets = [w for w in widgets if w["id"] not in gone]
+    view["layout"]["rootElement"] = _remove_from_layout(view["layout"]["rootElement"], gone)
+
+    # site list
+    list_w = _widget(widgets, LIST)
+    _dataset(list_w, WEBMAP_SITES, ["fc_order ASC"], ["fc_order", "short_name", "state", "fc_headline", "site_id"], 36)
+    list_w["name"] = "Sites"
+    list_w["text"] = "<p><strong>{field/short_name}</strong> · {field/state}</p><p>{field/fc_headline}</p>"
+
+    details = _widget(widgets, DETAILS)
+    _dataset(details, WEBMAP_SITES, ["fc_order ASC"], ["*"], 1)
+    details["name"] = "Selected site"
+
+    chart = _widget(widgets, CHART)
+    _dataset(chart, WEBMAP_DAYS, ["OBJECTID ASC"], ["day_no", "chart_label", "rain_chance_pct", "OBJECTID"], 14)
+    chart.update({"name": "Chance of rain", "title": "Chance of rain per day (%)", "moreInfo": CHART_INFO})
+    cfg = chart["chartConfig"]
+    value_axis = cfg["axes"][1]
+    value_axis.update({"minimum": 0, "maximum": 100, "guides": []})
+    bar = cfg["series"][0]
+    bar.update({"id": "rain_chance_pct", "name": "Chance of rain (%)", "x": "chart_label", "y": "rain_chance_pct"})
+    cfg["series"] = [bar]
+    cfg["legend"]["visible"] = False
+
+    table = _widget(widgets, TABLE)
+    fields = [f for _t, f in TABLE_COLUMNS]
+    _dataset(table, WEBMAP_DAYS, ["OBJECTID ASC"], fields + ["day_no", "OBJECTID"], 14)
+    template = table["columnSettings"][0]
+    table.update({"name": "14-day forecast", "title": "14-day forecast", "moreInfo": TABLE_INFO,
+                  "dataSettings": {"type": "features", "valueFields": fields},
+                  "columnSettings": [dict(template, title=t, fieldName=f) for t, f in TABLE_COLUMNS]})
+
+    m = _widget(widgets, MAP)
+    m["name"] = "ReEWS map"
+    m["itemId"] = webmap_id
+    for lyr in m.get("layers", []):
+        if lyr["dataSource"].get("layerId") == OLD_SITES:
+            lyr["dataSource"]["layerId"] = WEBMAP_SITES
+
+    for w in widgets:  # every dataset now points at the web map's new layers
+        for ds in w.get("datasets", []):
+            ds["dataSource"]["itemId"] = webmap_id
+    text = json.dumps(d)
+    for stale in (OLD_SITES, OLD_DAILY):
+        if f'"{stale}"' in text:
+            raise ValueError(f"the reworked Dashboard still references {stale}")
+    return d
+
+
+def _ids_in_layout(node: dict) -> set[str]:
+    out = {node["id"]} if node.get("type") == "itemLayoutElement" else set()
+    for c in node.get("elements", []):
+        out |= _ids_in_layout(c)
+    return out
+
+
+def check_dashboard(d: dict) -> list[str]:
+    """Problems in a Dashboard JSON: layout and widgets disagree, or a filter target is missing."""
+    view = d["desktopView"]
+    ids = {w["id"] for w in view["widgets"]}
+    problems = []
+    laid = _ids_in_layout(view["layout"]["rootElement"])
+    if laid != ids:
+        problems.append(f"layout/widgets differ: only in layout {sorted(laid - ids)}, only widgets {sorted(ids - laid)}")
+    for w in view["widgets"] + [lyr for w in view["widgets"] for lyr in w.get("layers", [])]:
+        for e in w.get("events", []):
+            for a in e.get("actions", []):
+                for t in a.get("targets", []):
+                    if t["targetId"].split("#")[0] not in ids:
+                        problems.append(f"{w.get('name', 'map layer')}: target {t['targetId']} missing")
+    return problems
+
+
+# ---------------------------------------------------------------- ArcGIS Online
+def _backup(item, folder: Path, label: str) -> Path:
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"{label}_before.json"
+    path.write_text(json.dumps({"title": item.title, "snippet": item.snippet, "data": item.get_data()}, indent=1))
+    return path
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--publish-webmap", action="store_true", help="WRITE: replace the web map's data")
+    parser.add_argument("--publish-dashboard", action="store_true", help="WRITE: replace the Dashboard's data")
+    parser.add_argument("--rename", action="store_true", help="WRITE: retitle the four items to ReEWS")
+    args = parser.parse_args(argv)
+    from arcgis.features import FeatureLayerCollection
+    from arcgis.gis import GIS
+
+    from .arcgis_webmap import VR_SYMBOLS, build_webmap
+
+    gis = GIS(profile=PROFILE)
+    items = {k: gis.content.get(v) for k, v in ARCGIS_ITEMS.items()}
+    out = OUT_DIR / f"reews_{datetime.now(timezone.utc):%Y%m%d_%H%M%S}"
+    out.mkdir(parents=True, exist_ok=True)
+    vr = json.loads(VR_SYMBOLS.read_text(encoding="utf-8"))["symbols"]
+    webmap = build_webmap(FeatureLayerCollection.fromitem(items["view"]).url, vr)
+    old_dash = items["dashboard"].get_data()
+    dash = rework_dashboard(old_dash, items["webmap"].id)
+    problems = check_dashboard(dash)
+    for name, data in (("webmap_new", webmap), ("dashboard_new", dash), ("dashboard_current", old_dash),
+                       ("webmap_current", items["webmap"].get_data())):
+        (out / f"{name}.json").write_text(json.dumps(data, indent=1), encoding="utf-8")
+    print(f"JSON written to {out}; Dashboard check: {problems or 'ok'}")
+    if problems:
+        return 1
+    print("ArcGIS Online writes " + ("now:" if (args.publish_webmap or args.publish_dashboard or args.rename) else
+                                     "the flags would make (nothing sent):"))
+    print(f"  - web map {items['webmap'].id}: replace data ({len(webmap['operationalLayers'])} layers, "
+          f"tables {[t['id'] for t in webmap['tables']]}); site layer {WEBMAP_SITES} = layer 12")
+    print(f"  - Dashboard {items['dashboard'].id}: replace data (status banner, site list, details, chart, table; "
+          f"{len(old_dash['desktopView']['widgets'])} -> {len(dash['desktopView']['widgets'])} elements)")
+    for k, item in items.items():
+        print(f"  - rename {k} {item.id}: '{item.title}' -> '{NEW_TITLES[k]}'")
+    if args.publish_webmap:
+        print(f"  backup: {_backup(items['webmap'], out, 'webmap')}")
+        items["webmap"].update(item_properties={"snippet": NEW_SNIPPETS["webmap"]}, data=json.dumps(webmap))
+        print("  done: web map")
+    if args.publish_dashboard:
+        print(f"  backup: {_backup(items['dashboard'], out, 'dashboard')}")
+        items["dashboard"].update(item_properties={"snippet": NEW_SNIPPETS["dashboard"]}, data=json.dumps(dash))
+        print("  done: Dashboard")
+    if args.rename:
+        for k, item in items.items():
+            item.update(item_properties={"title": NEW_TITLES[k], "snippet": NEW_SNIPPETS[k]})
+            print(f"  done: {k} is now '{gis.content.get(item.id).title}'")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

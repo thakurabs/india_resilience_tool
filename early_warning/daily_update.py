@@ -182,10 +182,11 @@ def verify_published(run: datetime, n_sites: int) -> dict[str, int]:
     from arcgis.features import FeatureLayerCollection
     from arcgis.gis import GIS
 
-    from .arcgis_publish import PROFILE, SERVICE_TITLE
+    from .arcgis_publish import PROFILE
+    from .config import ARCGIS_ITEMS
 
     gis = GIS(profile=PROFILE)
-    item = next(i for i in gis.content.search(f'title:"{SERVICE_TITLE}"', item_type="Feature Service") if i.title == SERVICE_TITLE)
+    item = gis.content.get(ARCGIS_ITEMS["source"])  # by id: the title changes with the ReEWS rename
     flc = FeatureLayerCollection.fromitem(item)
     sites = next(l for l in flc.layers if l.properties.name == "sites")
     daily = next(t for t in flc.tables if t.properties.name == "daily")

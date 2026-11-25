@@ -60,3 +60,8 @@ GSOD_STATIONS = {"GUM": ("43278099999", "Nungambakkam (Chennai)"), "HAL": ("4281
 #: and the sites it covers.
 ARCGIS_COMMUNITY_APP = "https://experience.arcgis.com/experience/ca717d17b13948629f5fba8b81754204"
 ARCGIS_COMMUNITY_SITES = ("GUM", "BLR", "MUM")
+
+#: ArcGIS Online items of the ReEWS Dashboard (org resilienceaction.maps.arcgis.com). Code finds
+#: them by id, not title, so renaming an item does not break the publish steps (CHG-1018c).
+ARCGIS_ITEMS = {"source": "b551a3b97117427cb8c4ea688b8c7444", "view": "fee34c74080f42eb9764fdf0700cff6a",
+                "webmap": "5e8163d91ef34f0dac57d04994487095", "dashboard": "eb8a4137b763492a92dfb15b9dda17e7"}

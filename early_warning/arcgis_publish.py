@@ -49,7 +49,7 @@ from typing import Any, Iterable
 
 import numpy as np
 
-from .config import DATA_DIR, THRESHOLD_MM_24H
+from .config import ARCGIS_ITEMS, DATA_DIR, THRESHOLD_MM_24H
 
 SERVICE_TITLE = "EWS Today (heavy rain)"
 SERVICE_NAME = "ews_today_heavy_rain"
@@ -482,8 +482,12 @@ def _find_or_create_service(gis, create: bool):
     """The service item and its FeatureLayerCollection; creates and defines it when ``create``."""
     from arcgis.features import FeatureLayerCollection
 
-    hits = [i for i in gis.content.search(f'title:"{SERVICE_TITLE}" AND owner:{gis.users.me.username}',
-                                          item_type="Feature Service", max_items=10) if i.title == SERVICE_TITLE]
+    # By id first (CHG-1018c): the item is retitled "ReEWS data", and a title search would miss it
+    # and create a second service.
+    known = gis.content.get(ARCGIS_ITEMS["source"])
+    hits = [known] if known is not None else [
+        i for i in gis.content.search(f'title:"{SERVICE_TITLE}" AND owner:{gis.users.me.username}',
+                                      item_type="Feature Service", max_items=10) if i.title == SERVICE_TITLE]
     if hits:
         item = hits[0]
     elif not create:
