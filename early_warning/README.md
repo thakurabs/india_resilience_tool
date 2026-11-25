@@ -269,6 +269,20 @@ is configured. `emails.py` still serves the 2024 replay drill only. Tests: `test
 ~/.venvs/ews/bin/python -m early_warning.bulletin --run 2026112412 --write      # 36 emails to the outbox
 ```
 
+`arcgis_forecast.py` (CHG-1018b) prepares the bulletin for the ArcGIS Online service: table 10
+`forecast_days` (14 rows per site), table 11 `run_status` (one row with the run shown, ok/failed
+and the Dashboard banner text) and four `fc_*` fields on the existing `sites` points (next-3-days
+headline, highest rain chance in days 1-3, list order with the wettest first, forecast run). The
+public view gets the same tables and fields. Without flags it writes CSV copies to
+`arcgis/<run>/` and lists every write; `--check-live` reads the live schema (read-only);
+`--apply-schema` and `--publish` write and each need approval. A backup of the service, view, web
+map and Dashboard definitions taken before CHG-1018b is in `arcgis/backup_20261125_113621/`.
+Tests: `tests/test_arcgis_forecast.py`.
+
+```bash
+~/.venvs/ews/bin/python -m early_warning.arcgis_forecast --run 2026112412 --check-live   # read-only
+```
+
 `site/index.html` is one self-contained file (Leaflet 1.9.4, BSD-2, is inlined from `vendor/`)
 with two tabs:
 
