@@ -10,7 +10,7 @@ import pytest
 
 from early_warning import fetch_current
 from early_warning.ecmwf_open import parse_steps
-from early_warning.met_daily import (compass16, daily_weather, deaccumulate, et0_fao56, member_summary,
+from early_warning.met_daily import (compass16, daily_weather, deaccumulate, drying_class, et0_fao56, member_summary,
                                      rh_from_dewpoint, sat_vapour_pressure_kpa, wind_2m, wind_from_components)
 
 
@@ -139,3 +139,36 @@ def test_fetch_plan_reaches_15_days_and_gefs_switches_grid():
             assert "0p50a" in script and file.endswith(f"pgrb2a.0p50.f{h:03d}") and "var_GUST" not in variables
     assert {"var_TMP", "var_RH", "var_DSWRF", "var_PRES", "lev_2_m_above_ground"} <= set(fetch_current.NOAA_VARS)
     assert {"2t", "2d", "ssrd", "sp", "10u", "10v"} <= fetch_current.SFC_PARAMS["oper"][0]
+
+
+def test_drying_class_cutoffs_and_rain_override():
+    assert [drying_class(x) for x in (6.0, 5.0, 4.99, 3.0, 2.99, 0.0)] == ["Good", "Good", "Fair", "Fair", "Poor", "Poor"]
+    assert drying_class(float("nan")) is None
+    assert drying_class(6.0, rain_chance=0.5) == "Poor"
+    assert drying_class(6.0, rain_chance=0.49) == "Good"
+    assert drying_class(float("nan"), rain_chance=0.8) == "Poor"
+    assert drying_class(6.0, rain_chance=float("nan")) == "Good"
+
+
+def test_ecmwf_step_falls_back_to_google_when_aws_fails(monkeypatch):
+    """CHG-1020: an AWS 503 after the retries does not fail the run; the step names its host."""
+    from early_warning.ecmwf_open import FetchError
+
+    calls = []
+
+    def fake_from(run, stream, h, params, suffix, mirror):
+        calls.append(mirror)
+        if mirror == "aws":
+            raise FetchError("HTTP 503")
+        return [], {"step_h": h, "host": mirror, "last_modified": None}
+
+    monkeypatch.setattr(fetch_current, "_ecmwf_step_from", fake_from)
+    run = datetime(2026, 11, 24, 12, tzinfo=timezone.utc)
+    _, info = fetch_current._ecmwf_step(run, "oper", 114, {"tp"}, "")
+    assert calls == ["aws", "google"] and info["host"] == "google"
+    calls.clear()
+    monkeypatch.setattr(fetch_current, "_ecmwf_step_from",
+                        lambda *a: (_ for _ in ()).throw(FetchError("down")) if not calls.append(a[-1]) else None)
+    with pytest.raises(FetchError):
+        fetch_current._ecmwf_step(run, "enfo", 6, {"tp"}, "")  # enfo is already on google: no second try
+    assert calls == ["google"]

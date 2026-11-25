@@ -51,7 +51,7 @@ import pandas as pd
 import requests
 
 from .config import DATA_DIR, FORECAST_UNITS_DIR
-from .ecmwf_open import STREAMS, _decode, _get, parse_steps, step_url
+from .ecmwf_open import STREAMS, FetchError, _decode, _get, parse_steps, step_url
 from .sites import Site, load_units
 
 STEPS = "3:144:3,150:360:6"
@@ -61,6 +61,9 @@ RAIN_COLUMNS = ["site_id", "model", "member", "run_time", "step_h", "valid_time"
 #: (stream, mirror): AWS carries ECMWF publication times; Google is used for the large ensemble
 #: because AWS throttles bulk range requests.
 MIRROR = {"oper": "aws", "enfo": "google"}
+#: CHG-1020: a step that still fails on its mirror after the retries is fetched whole (index and
+#: ranges) from this one. AWS throttles with HTTP 503 even at one request a second.
+FALLBACK_MIRROR = "google"
 OPER_SFC = {"2t", "mx2t3", "mn2t3", "mx2t6", "mn2t6", "2d", "10u", "10v", "10fg", "ssrd", "sp"}
 SFC_PARAMS = {"oper": (OPER_SFC, "ifs_oper_sfc"), "enfo": ({"10fg"}, "ifs_ens_gust")}
 INDIA_BOX = {"subregion": "", "leftlon": 68, "rightlon": 98, "toplat": 38, "bottomlat": 6}
@@ -98,8 +101,25 @@ def _write(path: Path, data: bytes) -> None:
 
 
 def _ecmwf_step(run: datetime, stream: str, h: int, params: set[str], suffix: str) -> tuple[list[requests.Response], dict]:
-    """Fetch the selected surface messages of one step and keep them (and the index) on disk."""
-    base = step_url(run, stream, h, mirror=MIRROR[stream])
+    """Fetch the selected messages of one step, falling back to FALLBACK_MIRROR if the stream's mirror fails.
+
+    The returned info names the host that served the step; only AWS carries ECMWF publication times.
+    """
+    mirrors = [MIRROR[stream]] + ([FALLBACK_MIRROR] if FALLBACK_MIRROR != MIRROR[stream] else [])
+    for n, mirror in enumerate(mirrors):
+        try:
+            return _ecmwf_step_from(run, stream, h, params, suffix, mirror)
+        except FetchError as exc:
+            if n == len(mirrors) - 1:
+                raise
+            log(f"IFS {stream} {h} h: {mirror} failed ({exc}); trying {mirrors[n + 1]}")
+    raise AssertionError("unreachable")
+
+
+def _ecmwf_step_from(run: datetime, stream: str, h: int, params: set[str], suffix: str,
+                     mirror: str) -> tuple[list[requests.Response], dict]:
+    """Fetch the selected surface messages of one step from one mirror and keep them (and the index) on disk."""
+    base = step_url(run, stream, h, mirror=mirror)
     index = _get(base + ".index").text
     entries = sorted((e for e in map(json.loads, filter(None, index.splitlines()))
                       if e.get("levtype") == "sfc" and e.get("param") in params), key=lambda e: e["_offset"])
@@ -111,8 +131,9 @@ def _ecmwf_step(run: datetime, stream: str, h: int, params: set[str], suffix: st
     d = RAW_ECMWF / f"run={run:%Y%m%d%H}" / stream
     _write(d / f"{h}h.index", index.encode())
     _write(d / f"{h}h{suffix}.grib2", blob)
-    modified = resps[0].headers.get("Last-Modified") if MIRROR[stream] == "aws" else None
-    return resps, {"step_h": h, "messages": len(entries), "bytes": len(blob), "sha256": _sha(blob), "last_modified": modified}
+    modified = resps[0].headers.get("Last-Modified") if mirror == "aws" else None
+    return resps, {"step_h": h, "messages": len(entries), "bytes": len(blob), "sha256": _sha(blob),
+                   "last_modified": modified, "host": mirror}
 
 
 def decode_long(path: Path, model: str, run: datetime, sites: list[Site]) -> list[dict]:
@@ -166,7 +187,7 @@ def fetch_ifs_rain(run: datetime, sites: list[Site], steps: list[int]) -> None:
             out = []
             for r in resps:
                 for row in _decode(r.content, sites, run, h):
-                    row.update(source_last_modified=info["last_modified"], source_host=MIRROR[stream],
+                    row.update(source_last_modified=info["last_modified"], source_host=info["host"],
                                model=STREAMS[stream][1], run_time=run)
                     out.append(row)
             return info, out

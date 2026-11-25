@@ -37,6 +37,11 @@ Missing data
     A field with no messages in a day is NaN. ET0 is computed only for complete days: 24 h of
     radiation and both temperature extremes and the humidity, wind and pressure means present.
     The first day of a 12 UTC run and any day with a gap therefore has NaN ET0.
+
+Drying classes
+    :func:`drying_class` maps ET0 to Good (>= 5 mm/day), Fair (3-5) or Poor (< 3), and to Poor
+    whenever at least half the ensemble members give 2.5 mm or more that day. These cut-offs are
+    provisional starting values (CHG-1017).
 """
 from __future__ import annotations
 
@@ -238,6 +243,31 @@ def daily_weather(frame: pd.DataFrame, lat_by_site: dict[str, float]) -> pd.Data
                              r.rs_mj_m2, lat, int(r.day_start.day_of_year), r.pressure_kpa))
     out["et0_mm"] = et0
     return out.reindex(columns=DAILY_COLUMNS).sort_values(["model", "site_id", "member", "day_end"]).reset_index(drop=True)
+
+
+#: Drying classes from daily ET0 (mm/day), CHG-1017. Provisional starting values chosen for the
+#: bulletin, not taken from a published scale; review against site feedback.
+DRYING_GOOD_MM = 5.0
+DRYING_FAIR_MM = 3.0
+#: A day is "wet" for drying when the chance of at least RAIN_DAY_MM is at least WET_CHANCE.
+#: 2.5 mm/day is the IMD rainy-day threshold.
+RAIN_DAY_MM = 2.5
+WET_CHANCE = 0.5
+
+
+def drying_class(et0_mm: float, rain_chance: float | None = None) -> str | None:
+    """'Good' (ET0 >= 5 mm), 'Fair' (3-5 mm) or 'Poor' (< 3 mm, or rain likely); None if ET0 is NaN.
+
+    ``rain_chance`` is the fraction of ensemble members (0-1) with at least RAIN_DAY_MM that day;
+    at or above WET_CHANCE the day is 'Poor' whatever the ET0, because rain undoes the drying.
+    """
+    if rain_chance is not None and np.isfinite(rain_chance) and rain_chance >= WET_CHANCE:
+        return "Poor"
+    if et0_mm is None or not np.isfinite(et0_mm):
+        return None
+    if et0_mm >= DRYING_GOOD_MM:
+        return "Good"
+    return "Fair" if et0_mm >= DRYING_FAIR_MM else "Poor"
 
 
 def member_summary(daily: pd.DataFrame, columns: list[str] | None = None,
