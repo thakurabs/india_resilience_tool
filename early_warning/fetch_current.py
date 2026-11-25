@@ -1,28 +1,38 @@
-"""Fetch one current forecast for every unit, keeping the raw files (CHG-0845).
+"""Fetch one current forecast for every unit, keeping the raw files (CHG-0845, CHG-1015).
+
+All parts use the same lead steps: 3-hourly to 144 h, 6-hourly to 360 h (15 days; the last step
+ECMWF open data publish).
 
 Parts (each skipped when its outputs already exist):
 
-* ``ifs_rain``  - ECMWF IFS main forecast and ensemble total precipitation at the same steps
-  (3-hourly to 144 h, 6-hourly to 192 h). Global messages, as published; raw GRIB kept.
-* ``ifs_wind``  - IFS main forecast 10 m wind (10u, 10v) and gust (10fg); ensemble gust (10fg).
+* ``ifs_rain``  - ECMWF IFS main forecast and ensemble total precipitation. Global messages, as
+  published; raw GRIB kept.
+* ``ifs_sfc``   - IFS main-forecast surface weather: 2 m temperature (2t, and its max/min over the
+  last 3 or 6 h), 2 m dew point (2d), 10 m wind (10u, 10v), gust (10fg), surface solar radiation
+  downwards (ssrd, J m-2 since the run start) and surface pressure (sp); ensemble gust (10fg) only.
   ECMWF open data publish 10fg over the last hour every 3 h to 90 h, not at all from 93 to 144 h,
-  and over 6 h after that; the periods are kept in the output.
+  and over 6 h after that; the periods are kept in the output. Temperature, humidity and wind
+  come from the main forecast here and their ensemble spread from GEFS: the ECMWF ensemble has no
+  area subsetting, and these fields for 51 members would add about 15 GB a day.
 * ``noaa``      - NOAA GFS (1 member) and GEFS (31 members) through the NOMADS filter, India box
-  only, rain + 10 m wind + gust in one request per member and step (paced; about 20 minutes).
+  only: rain, 2 m temperature (and max/min), 2 m relative humidity, 10 m wind, gust, downward solar
+  radiation and surface pressure, one request per member and step (paced). GEFS comes from the
+  0.25 degree files to 240 h and from the 0.5 degree files after that (the 0.25 degree files stop
+  at 240 h, and the 0.5 degree files carry no gust).
 
 Outputs under ``<EWS_DATA_DIR>``:
 
-* ``raw/ecmwf/run=<R>/{oper,enfo}/<h>h.grib2`` (rain), ``<h>h.wind.grib2``, ``<h>h.index``;
+* ``raw/ecmwf/run=<R>/{oper,enfo}/<h>h.grib2`` (rain), ``<h>h.sfc.grib2``, ``<h>h.index``;
   ``raw/noaa/run=<R>/{gfs,gefs}/*.grib2``; a ``manifest_*.json`` with sizes, SHA-256, timings and
   (for the AWS host) ECMWF publication times;
 * ``forecast_units/model=ifs_oper|ifs_ens/run=<R>.parquet`` (rain, mm since run start, the
   archive format used by the replay);
-* ``forecast_units/model=ifs_oper_wind|ifs_ens_gust|gfs|gefs/run=<R>.parquet`` (long format:
+* ``forecast_units/model=ifs_oper_sfc|ifs_ens_gust|gfs|gefs/run=<R>.parquet`` (long format:
   one row per message and site with ``short_name, start_step, end_step, step_type, value``).
 
 Examples:
     python -m early_warning.fetch_current --run 2026111300 --dry-run
-    python -m early_warning.fetch_current --run 2026111300 --parts ifs_rain,ifs_wind,noaa
+    python -m early_warning.fetch_current --run 2026111300 --parts ifs_rain,ifs_sfc,noaa
 """
 from __future__ import annotations
 
@@ -44,17 +54,23 @@ from .config import DATA_DIR, FORECAST_UNITS_DIR
 from .ecmwf_open import STREAMS, _decode, _get, parse_steps, step_url
 from .sites import Site, load_units
 
-STEPS = "3:144:3,150:192:6"
+STEPS = "3:144:3,150:360:6"
 RAW_ECMWF, RAW_NOAA = DATA_DIR / "raw" / "ecmwf", DATA_DIR / "raw" / "noaa"
 RAIN_COLUMNS = ["site_id", "model", "member", "run_time", "step_h", "valid_time", "tp_mm_since_run_start",
                 "grid_lat", "grid_lon", "grid_dist_km", "source_last_modified", "source_host", "fetched_at"]
 #: (stream, mirror): AWS carries ECMWF publication times; Google is used for the large ensemble
 #: because AWS throttles bulk range requests.
 MIRROR = {"oper": "aws", "enfo": "google"}
-WIND_PARAMS = {"oper": ({"10u", "10v", "10fg"}, "ifs_oper_wind"), "enfo": ({"10fg"}, "ifs_ens_gust")}
+OPER_SFC = {"2t", "mx2t3", "mn2t3", "mx2t6", "mn2t6", "2d", "10u", "10v", "10fg", "ssrd", "sp"}
+SFC_PARAMS = {"oper": (OPER_SFC, "ifs_oper_sfc"), "enfo": ({"10fg"}, "ifs_ens_gust")}
 INDIA_BOX = {"subregion": "", "leftlon": 68, "rightlon": 98, "toplat": 38, "bottomlat": 6}
-NOAA_VARS = {"var_APCP": "on", "var_UGRD": "on", "var_VGRD": "on", "var_GUST": "on",
-             "lev_surface": "on", "lev_10_m_above_ground": "on"}
+#: The NOMADS filter rejects a request naming a field the file lacks: the GEFS 0.5 degree files
+#: (used after GEFS_0P25_LAST_H) have no gust, so GUST is added only for the other files.
+NOAA_VARS = {"var_APCP": "on", "var_UGRD": "on", "var_VGRD": "on", "var_TMP": "on", "var_TMAX": "on",
+             "var_TMIN": "on", "var_RH": "on", "var_DSWRF": "on", "var_PRES": "on",
+             "lev_surface": "on", "lev_2_m_above_ground": "on", "lev_10_m_above_ground": "on"}
+GUST_VAR = {"var_GUST": "on"}
+GEFS_0P25_LAST_H = 240
 GEFS_MEMBERS = ["gec00"] + [f"gep{i:02d}" for i in range(1, 31)]
 NOMADS = "https://nomads.ncep.noaa.gov/cgi-bin/"
 NOMADS_GAP_S = 0.6  # about 100 requests a minute; NOMADS blocks faster clients
@@ -167,16 +183,16 @@ def fetch_ifs_rain(run: datetime, sites: list[Site], steps: list[int]) -> None:
         _save(STREAMS[stream][1], run, pd.DataFrame(rows)[RAIN_COLUMNS[:-1]], ["site_id", "member", "step_h"])
 
 
-def fetch_ifs_wind(run: datetime, sites: list[Site], steps: list[int]) -> None:
-    """IFS main-forecast wind and gust, ensemble gust (long format)."""
+def fetch_ifs_sfc(run: datetime, sites: list[Site], steps: list[int]) -> None:
+    """IFS main-forecast surface weather, ensemble gust (long format)."""
     root, manifest = RAW_ECMWF / f"run={run:%Y%m%d%H}", {"run": f"{run:%Y%m%d%H}", "streams": {}}
-    for stream, (params, model) in WIND_PARAMS.items():
+    for stream, (params, model) in SFC_PARAMS.items():
         t0, files = time.time(), []
         ok_steps = []
         with ThreadPoolExecutor(max_workers=3) as pool:
             def one(h: int):
                 try:
-                    return _ecmwf_step(run, stream, h, params, ".wind")[1]
+                    return _ecmwf_step(run, stream, h, params, ".sfc")[1]
                 except NoMessages:  # e.g. the ensemble publishes no 10fg at 93-144 h
                     return {"step_h": h, "messages": 0, "bytes": 0}
             for info in pool.map(one, steps):
@@ -185,19 +201,19 @@ def fetch_ifs_wind(run: datetime, sites: list[Site], steps: list[int]) -> None:
                     ok_steps.append(info["step_h"])
         manifest["streams"][stream] = {"mirror": MIRROR[stream], "params": sorted(params), "seconds": round(time.time() - t0, 1),
                                        "bytes": sum(f["bytes"] for f in files), "files": files}
-        _manifest(root, "wind", manifest)
+        _manifest(root, "sfc", manifest)
         rows = []
         for h in ok_steps:
-            rows += decode_long(root / stream / f"{h}h.wind.grib2", model, run, sites)
+            rows += decode_long(root / stream / f"{h}h.sfc.grib2", model, run, sites)
         _save(model, run, pd.DataFrame(rows), ["site_id", "member", "short_name", "end_step"])
-        log(f"IFS {stream} wind: {len(ok_steps)}/{len(steps)} steps with messages")
+        log(f"IFS {stream} surface: {len(ok_steps)}/{len(steps)} steps with messages")
 
 
 _last_request = [0.0]
 _session = requests.Session()
 
 
-def _nomads(script: str, file: str, dir_: str, path: Path) -> tuple[bytes, bool]:
+def _nomads(script: str, file: str, dir_: str, path: Path, variables: dict[str, str]) -> tuple[bytes, bool]:
     """One NOMADS filter request (India box), paced and retried; reuses a file already on disk."""
     if path.exists() and path.stat().st_size > 0:
         return path.read_bytes(), True
@@ -208,7 +224,7 @@ def _nomads(script: str, file: str, dir_: str, path: Path) -> tuple[bytes, bool]
             time.sleep(wait)
         _last_request[0] = time.time()
         try:
-            r = _session.get(NOMADS + script, params={"file": file, "dir": dir_, **INDIA_BOX, **NOAA_VARS}, timeout=(15, 120))
+            r = _session.get(NOMADS + script, params={"file": file, "dir": dir_, **INDIA_BOX, **variables}, timeout=(15, 120))
             if r.status_code == 200 and r.content[:4] == b"GRIB":
                 _write(path, r.content)
                 return r.content, False
@@ -220,22 +236,36 @@ def _nomads(script: str, file: str, dir_: str, path: Path) -> tuple[bytes, bool]
     raise RuntimeError(f"NOMADS failed for {file}: {last}")
 
 
-def fetch_noaa(run: datetime, sites: list[Site], steps: list[int]) -> None:
-    """GFS and GEFS rain, wind and gust for the India box (long format)."""
+def noaa_jobs(run: datetime, steps: list[int]) -> list[tuple[str, str, str, str, str, int, dict[str, str]]]:
+    """(model, member, filter script, file, directory, lead, variables) for every NOMADS request."""
     day, hh = f"{run:%Y%m%d}", f"{run:%H}"
+    with_gust = {**NOAA_VARS, **GUST_VAR}
+    jobs = [("gfs", "gfs", "filter_gfs_0p25.pl", f"gfs.t{hh}z.pgrb2.0p25.f{h:03d}", f"/gfs.{day}/{hh}/atmos", h, with_gust)
+            for h in steps]
+    for m in GEFS_MEMBERS:
+        for h in steps:
+            if h <= GEFS_0P25_LAST_H:
+                jobs.append(("gefs", m, "filter_gefs_atmos_0p25s.pl", f"{m}.t{hh}z.pgrb2s.0p25.f{h:03d}",
+                             f"/gefs.{day}/{hh}/atmos/pgrb2sp25", h, with_gust))
+            else:
+                jobs.append(("gefs", m, "filter_gefs_atmos_0p50a.pl", f"{m}.t{hh}z.pgrb2a.0p50.f{h:03d}",
+                             f"/gefs.{day}/{hh}/atmos/pgrb2ap5", h, NOAA_VARS))
+    return jobs
+
+
+def fetch_noaa(run: datetime, sites: list[Site], steps: list[int]) -> None:
+    """GFS and GEFS rain, temperature, humidity, wind, gust, radiation and pressure, India box (long format)."""
     root = RAW_NOAA / f"run={run:%Y%m%d%H}"
-    jobs = [("gfs", "gfs", "filter_gfs_0p25.pl", f"gfs.t{hh}z.pgrb2.0p25.f{h:03d}", f"/gfs.{day}/{hh}/atmos", h) for h in steps]
-    jobs += [("gefs", m, "filter_gefs_atmos_0p25s.pl", f"{m}.t{hh}z.pgrb2s.0p25.f{h:03d}", f"/gefs.{day}/{hh}/atmos/pgrb2sp25", h)
-             for m in GEFS_MEMBERS for h in steps]
+    jobs = noaa_jobs(run, steps)
     t0, files = time.time(), {"gfs": [], "gefs": []}
-    for n, (model, member, script, file, dir_, h) in enumerate(jobs, 1):
+    for n, (model, member, script, file, dir_, h, variables) in enumerate(jobs, 1):
         path = root / model / (f"gfs.f{h:03d}.grib2" if model == "gfs" else f"{member}.f{h:03d}.grib2")
-        blob, reused = _nomads(script, file, dir_, path)
+        blob, reused = _nomads(script, file, dir_, path, variables)
         files[model].append({"file": path.name, "bytes": len(blob), "sha256": _sha(blob), "reused": reused})
         if n % 100 == 0 or n == len(jobs):
             log(f"NOAA {n}/{len(jobs)} files, {sum(f['bytes'] for v in files.values() for f in v) / 1e6:.1f} MB, "
                 f"{(time.time() - t0) / 60:.1f} min")
-    _manifest(root, "noaa", {"box": INDIA_BOX, "vars": NOAA_VARS, "seconds": round(time.time() - t0, 1),
+    _manifest(root, "noaa", {"box": INDIA_BOX, "vars": {**NOAA_VARS, **GUST_VAR}, "gefs_0p25_last_h": GEFS_0P25_LAST_H, "seconds": round(time.time() - t0, 1),
                              **{m: {"bytes": sum(f["bytes"] for f in v), "files": v} for m, v in files.items()}})
     for model in ("gfs", "gefs"):
         rows = []
@@ -244,7 +274,7 @@ def fetch_noaa(run: datetime, sites: list[Site], steps: list[int]) -> None:
         _save(model, run, pd.DataFrame(rows), ["site_id", "member", "short_name", "end_step"])
 
 
-PARTS = {"ifs_rain": (fetch_ifs_rain, ["ifs_oper", "ifs_ens"]), "ifs_wind": (fetch_ifs_wind, ["ifs_oper_wind", "ifs_ens_gust"]),
+PARTS = {"ifs_rain": (fetch_ifs_rain, ["ifs_oper", "ifs_ens"]), "ifs_sfc": (fetch_ifs_sfc, ["ifs_oper_sfc", "ifs_ens_gust"]),
          "noaa": (fetch_noaa, ["gfs", "gefs"])}
 
 
@@ -255,8 +285,8 @@ def outputs_exist(part: str, run: datetime) -> bool:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--run", required=True, help="forecast run YYYYMMDDHH (00 or 12 UTC)")
-    parser.add_argument("--parts", default="ifs_rain,ifs_wind,noaa", help=f"comma-separated, from {sorted(PARTS)}")
-    parser.add_argument("--steps", default=STEPS, help="lead hours, e.g. '3:144:3,150:192:6'")
+    parser.add_argument("--parts", default="ifs_rain,ifs_sfc,noaa", help=f"comma-separated, from {sorted(PARTS)}")
+    parser.add_argument("--steps", default=STEPS, help="lead hours, e.g. '3:144:3,150:360:6'")
     parser.add_argument("--dry-run", action="store_true", help="list what would be fetched and exit")
     args = parser.parse_args(argv)
     run = datetime.strptime(args.run, "%Y%m%d%H").replace(tzinfo=timezone.utc)

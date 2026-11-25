@@ -41,8 +41,9 @@ The crosswalk layer is currently **read-optimized and explanatory**. It is not y
 
 - `early_warning/`: standalone rainfall early warning pilot in its own WSL
   environment. Demo page (CHG-0844–0849): `units.csv` (37 Re Sustainability units,
-  `load_units()`), `fetch_current.py` (one current run for all units: IFS rain/wind/gust,
-  GFS/GEFS India extracts, raw GRIB kept), `priority.py` (Prepare now / Heads-up / Watch / Clear
+  `load_units()`), `fetch_current.py` (one current run for all units to 15 days: IFS rain and
+  surface weather, GFS/GEFS India extracts, raw GRIB kept; CHG-1015), `met_daily.py` (daily
+  temperature, humidity, wind, radiation and FAO-56 ET0 per site and member; CHG-1016), `priority.py` (Prepare now / Heads-up / Watch / Clear
   ranking; tests `tests/test_priority.py`), `community.py` (GHSL ring population, OpenStreetMap
   and IRT rural facilities for the top sites), `vendor/` (Leaflet 1.9.4, BSD-2). `build_page.py`
   builds the Today tab (landing) and "2024: would it have worked?"; performance moved into

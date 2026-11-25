@@ -45,9 +45,9 @@ from .config import DATA_DIR, FORECAST_UNITS_DIR
 
 DAILY_DIR = DATA_DIR / "daily"
 RAW_DIRS = (DATA_DIR / "raw" / "ecmwf", DATA_DIR / "raw" / "noaa")
-MODELS = ("ifs_oper", "ifs_ens", "ifs_oper_wind", "ifs_ens_gust", "gfs", "gefs")
+MODELS = ("ifs_oper", "ifs_ens", "ifs_oper_sfc", "ifs_ens_gust", "gfs", "gefs")
 RAIN_MODELS = {"ifs_oper": "tp_mm_since_run_start", "ifs_ens": "tp_mm_since_run_start"}
-LAST_STEP_H = 192
+LAST_STEP_H = 360  # CHG-1015: 15 days; GEFS beyond 240 h is in the 0.5 degree files
 LOCK_STALE_H = 6
 NOMADS_PUB = "https://nomads.ncep.noaa.gov/pub/data/nccf/com"
 USER_AGENT = "ews-demo/0.1 (daily update)"
@@ -108,7 +108,7 @@ def publication_urls(run: datetime) -> dict[str, str]:
     day, hh = f"{run:%Y%m%d}", f"{run:%H}"
     urls = {f"ecmwf_{s}": step_url(run, s, LAST_STEP_H, mirror=MIRROR[s]) + ".index" for s in ("oper", "enfo")}
     urls["gfs"] = f"{NOMADS_PUB}/gfs/prod/gfs.{day}/{hh}/atmos/gfs.t{hh}z.pgrb2.0p25.f{LAST_STEP_H:03d}"
-    urls["gefs"] = f"{NOMADS_PUB}/gens/prod/gefs.{day}/{hh}/atmos/pgrb2sp25/gep30.t{hh}z.pgrb2s.0p25.f{LAST_STEP_H:03d}"
+    urls["gefs"] = f"{NOMADS_PUB}/gens/prod/gefs.{day}/{hh}/atmos/pgrb2ap5/gep30.t{hh}z.pgrb2a.0p50.f{LAST_STEP_H:03d}"
     return urls
 
 

@@ -355,7 +355,9 @@ def build_today(run: str, threshold: float) -> dict | None:
         if frame is not None:
             tp = frame[frame["short_name"] == "tp"]
             noaa[name] = _daily_rain(accumulation_from_messages(tp))
-    gust_ifs = _daily_gust(_units_frame("ifs_oper_wind", run), "10fg")
+    # CHG-1015 renamed the IFS surface table; runs fetched before it keep the old name.
+    sfc = _units_frame("ifs_oper_sfc", run)
+    gust_ifs = _daily_gust(sfc if sfc is not None else _units_frame("ifs_oper_wind", run), "10fg")
     gust_gfs = _daily_gust(gfs, "gust")
     by_id = {u.site_id: u for u in units}
     sites = []

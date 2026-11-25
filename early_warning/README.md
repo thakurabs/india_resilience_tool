@@ -60,7 +60,7 @@ The [subset-provider qualification results](QUALIFICATION_RESULTS.md) record
 the tested NCAR transport, TIGGE access gate and six-site GFS snapshot
 (CHG-0833–0835). GFS is a separate deterministic source in Current Forecast;
 it does not change IFS scoring or issue notices. Its default leads are 12-hourly
-through +192 h. Rainfall uses differences of run-start accumulations; wind/gust
+through +192 h (the current forecast now runs to +360 h, CHG-1015). Rainfall uses differences of run-start accumulations; wind/gust
 are sampled values in m/s. Brief peaks between samples can be missed.
 
 First verify the intended request without downloading, then fetch the explicit
@@ -217,15 +217,31 @@ population/built-up/water colours, urgent sites drawn on top; dry run by default
 `--publish` creates or updates the private item); the Dashboard panels are placed by hand from
 `ARCGIS_DASHBOARD.md` (CHG-0852).
 
-`fetch_current.py` downloads, for one run: IFS rain for the main forecast and the ensemble at
-the same steps (3-hourly to 144 h, 6-hourly to 192 h; about 1.4 GB, 4 minutes); IFS main-forecast
-wind and gust and ensemble gust (about 1.3 GB, 5 minutes); and NOAA GFS and GEFS rain, wind and
-gust for an India box through NOMADS (about 150 MB but 1,792 paced requests, about 20 minutes).
+`fetch_current.py` downloads, for one run, at the same steps for every part (3-hourly to 144 h,
+6-hourly to 360 h = 15 days, the last step ECMWF open data publish; CHG-1015): IFS rain for the main
+forecast and the ensemble; IFS main-forecast surface weather (2 m temperature and its 3/6-hourly
+max/min, 2 m dew point, 10 m wind, gust, incoming solar radiation `ssrd`, surface pressure) and
+ensemble gust; and NOAA GFS and GEFS rain, 2 m temperature and max/min, 2 m relative humidity, 10 m
+wind, gust, downward solar radiation and surface pressure for an India box through NOMADS (2,688
+paced requests). GEFS comes from the 0.25 degree files to 240 h and the 0.5 degree files after
+(those carry no gust). Temperature, humidity and wind spread comes from GEFS rather than the ECMWF
+ensemble, which has no area subsetting (about 15 GB more a day). Sizes and times for the 15-day
+plan are still to be measured on the first live run (the 8-day plan took about 2.7 GB and 30 min).
 ECMWF files are whole global fields (no area subsetting exists); the raw GRIB is kept under
 `raw/ecmwf/run=<R>/` and `raw/noaa/run=<R>/` with SHA-256 manifests, so sites can be added later
-without downloading again. Site values go to `forecast_units/model=<model>/run=<R>.parquet`.
+without downloading again. Site values go to `forecast_units/model=<model>/run=<R>.parquet`; the
+IFS surface table is `ifs_oper_sfc` (runs fetched before CHG-1015 have `ifs_oper_wind`).
 ECMWF open data publish the gust (`10fg`) over the last hour every 3 hours to 90 h, not at all
 from 93 to 144 h, and over 6 hours after that; the page labels this.
+
+`met_daily.py` (CHG-1016) turns the IFS surface, GFS and GEFS tables into one row per site, member
+and forecast day (00-00 UTC = 05:30-05:30 IST): max/min temperature (deg C), relative humidity
+(mean/min/max %), mean vapour pressure, mean and max 10 m wind with the vector-mean direction it
+blows from (degrees and 16-point compass), max gust, incoming solar radiation (MJ m-2), surface
+pressure and FAO-56 Penman-Monteith reference evapotranspiration ET0 (mm/day, Allen et al. 1998),
+the "drying conditions" index. ET0 is blank for incomplete days (e.g. the first day of a 12 UTC run).
+`member_summary` gives the ensemble median and 10-90 % range. Tests: `tests/test_met_daily.py`
+(including FAO-56 Example 18).
 
 `site/index.html` is one self-contained file (Leaflet 1.9.4, BSD-2, is inlined from `vendor/`)
 with two tabs:
