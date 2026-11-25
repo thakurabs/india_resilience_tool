@@ -123,6 +123,12 @@ cells) into a smooth correction (5 km gap-tolerant Gaussian, faded to zero where
 and at the Great Rann edge; raised by about 1 m along the Puri–Chilika shore). Used only in the
 sensitivity run `examples/coastal/national_india_terrain_sensitivity.yml`.
 
+**Result (run `national_india_20261124_v6_terrain`, 24 November 2026):** lower estimate today +4%
+nationally (29,856 against v6's 28,669 km²), but by state from −45% (Andhra Pradesh) to +146%
+(Puducherry) (`terrain_sensitivity_districts.csv`). Against JRC Global Surface Water it agrees less
+well than v6 almost everywhere (`gsw_test_runs.py`, `gsw_test_runs.csv`), so it is reported as a
+range only, not adopted.
+
 ## Caveats
 
 - GLL_DTM is ~1 km; it checks the average height of lowland cells, not 30 m detail or embankments.
