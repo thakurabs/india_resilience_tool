@@ -10,6 +10,7 @@ verifies the explanation against the computed numbers.
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import time
@@ -20,7 +21,7 @@ from typing import Any, Optional
 import numpy as np
 import pandas as pd
 
-from india_resilience_tool.assistant import evidence
+from india_resilience_tool.assistant import evidence, stats
 from india_resilience_tool.assistant import operations as ops
 from india_resilience_tool.assistant.catalogue import (
     ALL_METRICS, DEFAULTS, PROFILE_HEADLINES, SCENARIO_LABELS, MetricEntry, build_catalogue,
@@ -35,6 +36,7 @@ from india_resilience_tool.assistant.planner import Plan, Planner, Turn
 from india_resilience_tool.assistant.rules import rules_for
 from india_resilience_tool.data.daily_climate import DailyClimateReader
 
+_LOG = logging.getLogger(__name__)
 NUMBER_RE = re.compile(r"(?<![A-Za-z0-9_])-?\d+(?:,\d{3})*(?:\.\d+)?")
 # Question wording about risk, which a hazard metric cannot measure (CHG-0864). Disclosure only.
 RISK_QUESTION_RE = re.compile(r"\b(risks?|risky|vulnerab\w*|deaths?|mortality|dying)\b", re.IGNORECASE)
@@ -77,6 +79,8 @@ class Answer:
     pending: Optional[Pending] = None
     coverage: dict[str, Any] = field(default_factory=dict)
     chart: Optional[dict[str, Any]] = None
+    #: Response statistics for this answer (CHG-1023; see ``stats.answer_record``).
+    stats: dict[str, Any] = field(default_factory=dict)
 
     def remember_plan(self, previous: Optional[Plan]) -> Optional[Plan]:
         """Keep the latest analysis for follow-up questions."""
@@ -104,6 +108,7 @@ class Assistant:
 
     def __init__(self, model: ChatModel, bundle_root: Optional[Path] = None,
                  slugs: tuple[str, ...] = ALL_METRICS, *, daily_root: Optional[Path] = None) -> None:
+        started = time.perf_counter()
         if bundle_root is None:
             from india_resilience_tool.data.optimized_bundle import resolve_optimized_bundle_root
             bundle_root = resolve_optimized_bundle_root()
@@ -118,6 +123,8 @@ class Assistant:
                                                            (Path(bundle_root) / "daily_series")),
                                         excluded_models=daily_excluded_models())
         self.planner = Planner(model, self.catalogue, self.places, self.daily)
+        #: Seconds to build the catalogue and readers; reported once, with the first answer.
+        self.startup_seconds: Optional[float] = time.perf_counter() - started
 
     @property
     def block_catalogue(self) -> dict[str, MetricEntry]:
@@ -128,13 +135,32 @@ class Assistant:
 
     # ----- public --------------------------------------------------------------------------
     def ask(self, question: str, previous: Optional[Plan] = None, pending: Optional[Pending] = None) -> Answer:
-        """Answer one message.
+        """Answer one message and attach its response statistics (CHG-1023).
 
         Args:
             question: The user's message.
             previous: The last analysis plan, for follow-up questions.
             pending: The clarification this message answers, from ``Answer.pending``.
+
+        When ``IRT_ASSISTANT_STATS_LOG`` names a file, the statistics are appended to it; a
+        write failure is logged and never affects the answer.
         """
+        reads_before = self.reader.read_seconds
+        answer = self._ask(question, previous, pending)
+        answer.stats = stats.answer_record(
+            answer, question=question, model_name=getattr(self.model, "name", "unknown"),
+            think=getattr(self.model, "think", None), read_seconds=self.reader.read_seconds - reads_before,
+            startup_seconds=self.startup_seconds, include_question=stats.include_questions())
+        self.startup_seconds = None
+        path = stats.log_path()
+        if path is not None:
+            try:
+                stats.append_record(answer.stats, path)
+            except OSError as exc:
+                _LOG.warning("Could not write the Ask IRT statistics log %s: %s", path, exc)
+        return answer
+
+    def _ask(self, question: str, previous: Optional[Plan], pending: Optional[Pending]) -> Answer:
         started = time.perf_counter()
         trace: list[dict[str, Any]] = []
         if pending is not None:

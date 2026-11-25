@@ -56,36 +56,84 @@ class OllamaModel:
     num_ctx: int = 16384
 
     def chat(self, messages: list[dict[str, str]], schema: Optional[dict[str, Any]] = None) -> ModelReply:
-        body: dict[str, Any] = {"model": self.name, "messages": messages, "stream": False, "think": self.think,
+        """Stream one chat call and time it (CHG-1023).
+
+        Streaming gives client-side timings that a single response cannot: the first token of
+        any kind, the first answer token (time to first token), and how long the model spent
+        reasoning before it started the answer. Ollama's final chunk adds its server timings.
+        """
+        body: dict[str, Any] = {"model": self.name, "messages": messages, "stream": True, "think": self.think,
                                 "options": {"num_ctx": self.num_ctx, "temperature": 0}}
         if schema is not None:
             body["format"] = schema
         started = time.perf_counter()
+        content: list[str] = []
+        thinking_chars = 0
+        first_token = first_thinking = first_content = None
+        final: dict[str, Any] = {}
         try:
-            response = requests.post(f"{self.base_url}/api/chat", json=body, timeout=self.timeout_s)
-            response.raise_for_status()
-        except requests.RequestException as exc:
+            with requests.post(f"{self.base_url}/api/chat", json=body, timeout=self.timeout_s, stream=True) as response:
+                response.raise_for_status()
+                for line in response.iter_lines():
+                    if not line:
+                        continue
+                    chunk = json.loads(line)
+                    now = time.perf_counter() - started
+                    message = chunk.get("message") or {}
+                    thought, piece = message.get("thinking") or "", message.get("content") or ""
+                    if (thought or piece) and first_token is None:
+                        first_token = now
+                    if thought:
+                        thinking_chars += len(thought)
+                        first_thinking = now if first_thinking is None else first_thinking
+                    if piece:
+                        content.append(piece)
+                        first_content = now if first_content is None else first_content
+                    if chunk.get("done", True):
+                        final = chunk
+        except (requests.RequestException, ValueError) as exc:
             raise ModelError(f"Ollama request failed: {exc}") from exc
-        data = response.json()
-        text = (data.get("message") or {}).get("content") or ""
-        durations = {
-            "total_duration": "server_total_seconds",
-            "load_duration": "load_seconds",
-            "prompt_eval_duration": "prompt_eval_seconds",
-            "eval_duration": "generation_seconds",
-        }
-        metrics = {
-            label: round(data[key] / 1e9, 6) for key, label in durations.items()
-            if isinstance(data.get(key), int) and data[key] >= 0
-        }
-        prompt_tokens = data.get("prompt_eval_count")
-        if type(prompt_tokens) is int and prompt_tokens >= 0:
-            metrics["prompt_eval_tokens"] = prompt_tokens
-        output_tokens = data.get("eval_count")
+        metrics = stream_metrics(final, first_token=first_token, first_thinking=first_thinking,
+                                 first_content=first_content, thinking_chars=thinking_chars)
+        output_tokens = final.get("eval_count")
         if type(output_tokens) is not int or output_tokens < 0:
             output_tokens = None
-        return ModelReply(text=text, seconds=time.perf_counter() - started, output_tokens=output_tokens,
+        return ModelReply(text="".join(content), seconds=time.perf_counter() - started, output_tokens=output_tokens,
                           server_metrics=metrics)
+
+
+_SERVER_DURATIONS = {
+    "total_duration": "server_total_seconds",
+    "load_duration": "load_seconds",
+    "prompt_eval_duration": "prompt_eval_seconds",
+    "eval_duration": "generation_seconds",
+}
+
+
+def stream_metrics(final: dict[str, Any], *, first_token: Optional[float], first_thinking: Optional[float],
+                   first_content: Optional[float], thinking_chars: int) -> dict[str, int | float]:
+    """Combine Ollama's server timings with client-side streaming timings for one call.
+
+    ``first_content_seconds`` is the time to the first answer token. ``reasoning_seconds`` runs
+    from the first reasoning token to the first answer token; reasoning tokens are counted by
+    Ollama inside ``generated_tokens``, so only their character count is reported separately.
+    """
+    metrics: dict[str, int | float] = {
+        label: round(final[key] / 1e9, 6) for key, label in _SERVER_DURATIONS.items()
+        if isinstance(final.get(key), int) and final[key] >= 0
+    }
+    prompt_tokens = final.get("prompt_eval_count")
+    if type(prompt_tokens) is int and prompt_tokens >= 0:
+        metrics["prompt_eval_tokens"] = prompt_tokens
+    if first_token is not None:
+        metrics["first_token_seconds"] = round(first_token, 3)
+    if first_content is not None:
+        metrics["first_content_seconds"] = round(first_content, 3)
+    if first_thinking is not None:
+        metrics["reasoning_chars"] = thinking_chars
+        if first_content is not None:
+            metrics["reasoning_seconds"] = round(first_content - first_thinking, 3)
+    return metrics
 
 
 @dataclass

@@ -260,27 +260,104 @@ def test_a_follow_up_keeps_the_previous_limit_and_marks_inherited_selections(bun
     assert second.plan.origins["scenario"].inherited
 
 
-def test_ollama_timing_and_tokens_are_preserved_in_each_model_trace(
+class _StreamedReply:
+    """Fake streaming Ollama response: reasoning chunks, answer chunks, then the final timings."""
+
+    def __init__(self, content: str) -> None:
+        final = {"done": True, "total_duration": 4_000_000_000, "load_duration": 100_000_000,
+                 "prompt_eval_duration": 500_000_000, "eval_duration": 2_500_000_000,
+                 "prompt_eval_count": 123, "eval_count": 45}
+        chunks = [{"message": {"thinking": "Let me think."}, "done": False},
+                  {"message": {"content": content[: len(content) // 2]}, "done": False},
+                  {"message": {"content": content[len(content) // 2:]}, "done": False}, final]
+        self.lines = [json.dumps(chunk).encode() for chunk in chunks]
+
+    def __enter__(self) -> "_StreamedReply":
+        return self
+
+    def __exit__(self, *args: object) -> None:
+        return None
+
+    def raise_for_status(self) -> None:
+        return None
+
+    def iter_lines(self):
+        return iter(self.lines)
+
+
+def test_ollama_streams_and_records_timing_reasoning_and_tokens(
     bundle: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    messages = iter([json.dumps(_task("rank", state="Alpha", limit=1)), json.dumps(_choose(SLUG)), "Akola leads."])
-
-    def post(*args: object, **kwargs: object) -> requests.Response:
-        response = requests.Response()
-        response.status_code = 200
-        response._content = json.dumps({
-            "message": {"content": next(messages)}, "total_duration": 4_000_000_000,
-            "load_duration": 100_000_000, "prompt_eval_duration": 500_000_000,
-            "eval_duration": 2_500_000_000, "prompt_eval_count": 123, "eval_count": 45,
-        }).encode()
-        return response
-
-    monkeypatch.setattr("india_resilience_tool.assistant.llm.requests.post", post)
+    replies = iter([json.dumps(_task("rank", state="Alpha", limit=1)), json.dumps(_choose(SLUG)), "Akola leads."])
+    monkeypatch.setattr("india_resilience_tool.assistant.llm.requests.post",
+                        lambda *args, **kwargs: _StreamedReply(next(replies)))
     answer = Assistant(OllamaModel(think="medium"), bundle, slugs=METRICS).ask("Rank the heat days in Alpha.")
     metrics = [step["model_metrics"] for step in answer.trace if step["step"] in ("task", "metrics", "explain")]
-    assert metrics == [{"server_total_seconds": 4.0, "load_seconds": 0.1, "prompt_eval_seconds": 0.5,
-                        "generation_seconds": 2.5, "prompt_eval_tokens": 123, "generated_tokens": 45}] * 3
+    assert len(metrics) == 3
+    for item in metrics:
+        assert {k: item[k] for k in ("server_total_seconds", "load_seconds", "prompt_eval_seconds",
+                                     "generation_seconds", "prompt_eval_tokens", "generated_tokens",
+                                     "reasoning_chars")} == {
+            "server_total_seconds": 4.0, "load_seconds": 0.1, "prompt_eval_seconds": 0.5, "generation_seconds": 2.5,
+            "prompt_eval_tokens": 123, "generated_tokens": 45, "reasoning_chars": 13}
+        assert 0 <= item["first_token_seconds"] <= item["first_content_seconds"]
+        assert item["reasoning_seconds"] >= 0
+    assert answer.plan.metric.slug == SLUG and "Akola leads." in answer.text
     assert "generation seconds 2.5" in render(answer, show_trace=True)
+
+
+def test_statistics_are_attached_and_logged_without_question_text(
+    bundle: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from india_resilience_tool.assistant import stats
+    log = tmp_path / "logs" / "stats.jsonl"
+    monkeypatch.setenv(stats.STATS_LOG_ENV, str(log))
+    monkeypatch.delenv(stats.STATS_QUESTIONS_ENV, raising=False)
+    assistant, _ = _assistant(bundle, [_task("rank", state="Alpha", limit=1), _choose(SLUG), "Akola leads."])
+    first = assistant.ask("Which Alpha district has the most hot days?")
+    assistant.planner.model.replies[:] = [_task("profile", places=["Nagpur"])]
+    second = assistant.ask("Tell me about Nagpur")
+    records = stats.load_records(log)
+    assert [r["task"] for r in records] == ["rank", "profile"]
+    assert "startup_seconds" in records[0] and "startup_seconds" not in records[1]
+    assert "question" not in records[0] and records[0]["question_chars"] == len("Which Alpha district has the most hot days?")
+    assert [c["step"] for c in records[0]["calls"]] == ["task", "metrics", "explain"]
+    assert set(records[0]["stages"]) == set(stats.STAGE_FIELDS) and records[0]["stages"]["data_read"] > 0
+    assert first.stats == records[0] and second.stats["model_calls"] == 1
+
+
+def test_question_text_is_logged_only_when_enabled(
+    bundle: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from india_resilience_tool.assistant import stats
+    log = tmp_path / "stats.jsonl"
+    monkeypatch.setenv(stats.STATS_LOG_ENV, str(log))
+    monkeypatch.setenv(stats.STATS_QUESTIONS_ENV, "1")
+    assistant, _ = _assistant(bundle, [_task("profile", places=["Nagpur"])])
+    assistant.ask("Tell me about Nagpur")
+    assert stats.load_records(log)[0]["question"] == "Tell me about Nagpur"
+
+
+def test_a_failed_statistics_write_does_not_affect_the_answer(
+    bundle: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from india_resilience_tool.assistant import stats
+    blocker = tmp_path / "file"
+    blocker.write_text("x")
+    monkeypatch.setenv(stats.STATS_LOG_ENV, str(blocker / "stats.jsonl"))  # parent is a file
+    assistant, _ = _assistant(bundle, [_task("profile", places=["Nagpur"])])
+    assert assistant.ask("Tell me about Nagpur").kind == "analysis"
+
+
+def test_statistics_summary_reports_percentiles_by_stage_task_and_step() -> None:
+    from india_resilience_tool.assistant import stats
+    records = [{"task": "rank", "kind": "analysis", "stages": {"total": t, "planning": t / 2},
+                "calls": [{"step": "task", "seconds": t / 2, "first_content_seconds": 0.5}]} for t in (1.0, 2.0, 3.0, 10.0)]
+    summary = stats.summarize(records)
+    assert summary["answers"] == 4 and summary["stages"]["total"]["p50"] == 2.5
+    assert summary["stages"]["total"]["max"] == 10.0 and summary["stages"]["execute"] is None
+    assert summary["by_task"]["rank"]["answers"] == 4
+    assert summary["model_calls"]["task"]["first_content_seconds"]["n"] == 4
 
 
 # ----- live-run regressions (CHG-1015) -------------------------------------------------------------

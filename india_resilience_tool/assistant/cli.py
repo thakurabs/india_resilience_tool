@@ -45,6 +45,9 @@ def render(answer: Answer, show_trace: bool = False) -> str:
     timing = ", ".join(f"{t['step']}{'#' + str(t['attempt']) if 'attempt' in t else ''} {t['seconds']}s" for t in answer.trace)
     parts += ["", f"[{answer.kind}; {answer.seconds:.1f}s total; {timing}]"]
     if show_trace:
+        if answer.stats.get("stages"):
+            stages = ", ".join(f"{name} {value:g}s" for name, value in answer.stats["stages"].items())
+            parts.append(f"  stages — {stages}")
         for step in answer.trace:
             if metrics := step.get("model_metrics"):
                 details = ", ".join(f"{key.replace('_', ' ')} {value:g}" for key, value in metrics.items())

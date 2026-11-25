@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from dataclasses import asdict, dataclass, field
 from typing import Any, Optional
 
@@ -294,12 +295,14 @@ class Planner:
         errors: list[str] = []
         for attempt in range(1, MAX_REVISIONS + 2):
             reply = self.model.chat(messages, schema=schema)
+            checked = time.perf_counter()
             try:
                 raw = parse_json(reply.text)
                 errors = check(raw)
             except ModelError as exc:
                 raw, errors = None, [str(exc)]
-            trace.append({"step": step, "attempt": attempt, **reply.trace_metrics(), "raw": raw, "errors": errors})
+            trace.append({"step": step, "attempt": attempt, **reply.trace_metrics(), "raw": raw, "errors": errors,
+                          "check_seconds": round(time.perf_counter() - checked, 4)})
             if not errors:
                 return raw, []
             messages += [{"role": "assistant", "content": reply.text},

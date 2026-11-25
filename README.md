@@ -209,8 +209,16 @@ the long-term goal (BL-0039).
 
 Thinking level matters. In the 2026-11-25 live check, `--think low` answered in 3–25 s
 but chose metrics less well; `medium` answered in 6–65 s and handled the method and
-onset questions correctly. The CLI and Streamlit view default to `low`. For model
-calls, `--trace` and `--json` show server timings and token counts.
+onset questions correctly. The CLI and Streamlit view default to `low`.
+
+**Response statistics (CHG-1023).** Model calls stream, so each answer records the time
+to the first token, the time to the first answer token, how long the model reasoned and
+how much, Ollama's prompt and generation timings and token counts, and the time spent in
+planning, code checks, explanation, data reads and calculations. `--trace` prints the
+stages and `--json` includes the full record. To keep a log, set
+`IRT_ASSISTANT_STATS_LOG` to a file outside the data bundle; each answer appends one JSON
+line. Question text is stored only with `IRT_ASSISTANT_STATS_QUESTIONS=1`. Summarise a
+log with `python -m tools.diagnostics.assistant_stats_summary --log <path>`.
 
 ### Published metrics and models
 

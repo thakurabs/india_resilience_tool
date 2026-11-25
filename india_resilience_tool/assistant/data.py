@@ -6,7 +6,9 @@ so tests can point at a synthetic bundle. Nothing here writes to the bundle.
 
 from __future__ import annotations
 
+import functools
 import re
+import time
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -34,12 +36,29 @@ class Place:
         return f"{self.district}, {self.state}"
 
 
+def _timed(method):
+    """Add a public read's wall time to ``BundleReader.read_seconds`` (outermost call only)."""
+    @functools.wraps(method)
+    def wrapper(self, *args, **kwargs):
+        if getattr(self, "_timing", False):
+            return method(self, *args, **kwargs)
+        self._timing, started = True, time.perf_counter()
+        try:
+            return method(self, *args, **kwargs)
+        finally:
+            self._timing = False
+            self.read_seconds += time.perf_counter() - started
+    return wrapper
+
+
 class BundleReader:
     """Cached reader over ``<bundle_root>/metrics/<slug>/...`` district files."""
 
     def __init__(self, bundle_root: Path) -> None:
         self.bundle_root = Path(bundle_root)
         self._recomputed: dict[tuple[str, str, str], pd.DataFrame] = {}
+        #: Seconds spent in public reads since construction (CHG-1023 stage timing).
+        self.read_seconds = 0.0
 
     def _state_file(self, slug: str, family: str, state: str, *, level: str = "district") -> Path:
         require_permitted(slug)  # Every metric read passes through here (CHG-1013).
@@ -50,6 +69,7 @@ class BundleReader:
         folder = self._state_file(slug, "masters", "", level=level).parent
         return sorted(path.stem.split("=", 1)[1] for path in folder.glob("state=*.parquet"))
 
+    @_timed
     def master(self, slug: str, state: Optional[str] = None, *, level: str = "district") -> pd.DataFrame:
         """Administrative master rows for one state, or all published states.
 
@@ -86,6 +106,7 @@ class BundleReader:
                     key=f"{level}_key", excluded=excluded)
         return self._recomputed[cache_key]
 
+    @_timed
     def yearly_ensemble(self, slug: str, place: Place) -> pd.DataFrame:
         """Yearly ensemble mean/median for one district (all scenarios).
 
@@ -101,12 +122,14 @@ class BundleReader:
         frame = _read(self._state_file(slug, "yearly_ensemble", place.state))
         return frame[frame["district_key"] == place.key].copy()
 
+    @_timed
     def yearly_models(self, slug: str, place: Place) -> pd.DataFrame:
         """Yearly per-model values for one district (all scenarios), without excluded models."""
         frame = _read(self._state_file(slug, "yearly_models", place.state))
         frame = frame[frame["district_key"] == place.key]
         return frame[~frame["model"].isin(excluded_models(slug))].copy()
 
+    @_timed
     def model_windows(self, slug: str, *, state: Optional[str], scenario: str,
                       period: str, baseline_period: Optional[str] = None, level: str = "district") -> pd.DataFrame:
         """Read only the annual model fields and windows needed for a shortlist."""
