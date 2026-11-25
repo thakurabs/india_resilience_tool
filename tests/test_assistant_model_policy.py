@@ -9,7 +9,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from india_resilience_tool.assistant.catalogue import HEAT_METRICS, SCREEN_DROUGHT_METRIC
+from india_resilience_tool.assistant.catalogue import ALL_METRICS
 from india_resilience_tool.assistant.data import BundleReader, Place, recompute_master
 from india_resilience_tool.assistant.model_policy import (
     DEFECTIVE_TEMPERATURE_MODELS, daily_excluded_models, excluded_models,
@@ -23,9 +23,11 @@ KEY = "alpha|one"
 
 
 def test_policy_covers_temperature_metrics_only() -> None:
-    assert all(excluded_models(slug) == DEFECTIVE_TEMPERATURE_MODELS for slug in HEAT_METRICS)
-    assert excluded_models(RAIN) == frozenset()
-    assert excluded_models(SCREEN_DROUGHT_METRIC) == frozenset()
+    temperature = {slug for slug in ALL_METRICS
+                   if METRICS_BY_SLUG[slug].var in ("tas", "tasmax", "tasmin") or slug.startswith("wbgt_")}
+    assert {slug for slug in ALL_METRICS if excluded_models(slug)} == temperature
+    assert excluded_models(RAIN) == frozenset() and excluded_models("spi3_count_months_lt_minus1") == frozenset()
+    assert excluded_models("jrc_flood_depth_rp100") == frozenset()
 
 
 def _annual(models: dict[str, float], years: range, scenario: str = "ssp245") -> pd.DataFrame:

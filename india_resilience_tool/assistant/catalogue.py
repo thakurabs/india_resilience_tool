@@ -1,106 +1,25 @@
-"""Metric catalogue and interpretation registry for the prototype (ARCHITECTURE.md 15.3).
+"""Metric catalogue: what each permitted metric is and what is published for it.
 
-The catalogue states what each eligible metric is. Labels, units, descriptions and ranking
-direction come from ``metrics_registry``. Exact scenario, period and statistic
-combinations come from each state master's Parquet schema.
+Labels, units, descriptions and ranking direction come from ``metrics_registry``. Exact
+scenario, period and statistic combinations come from each state master's Parquet schema.
+Only the metrics published in the web tool are catalogued (CHG-1013). Which metric answers
+a question is chosen by the model from the metric cards (CHG-1015), not by code.
 """
 
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
 from pyarrow.parquet import read_schema
 
-from india_resilience_tool.assistant.permitted_metrics import require_permitted
+from india_resilience_tool.assistant.permitted_metrics import PERMITTED_METRICS, require_permitted
 from india_resilience_tool.config.metrics_registry import METRICS_BY_SLUG
 
-_DAILY_TEMPERATURE_COUNT = re.compile(
-    r"\b(?P<unit>days|nights)\s+(?:(?:a|per|each)\s+year\s+|"
-    r"(?:with|when)\s+(?:daily\s+)?(?P<variable>tmax|tmin|maximum temperature|minimum temperature)\s+)?"
-    r"(?P<comparator>at or above|at least|above|over|greater than|at or below|at most|below|under|>=|<=|[≥≤<>])"
-    r"\s*(?P<temperature>\d+(?:\.\d+)?)\s*(?:°\s*|degrees?\s*)C\b", re.IGNORECASE)
-_TEMPERATURE_COUNT_COMPARATORS = {
-    "at or above": "≥", "at least": "≥", ">=": "≥", "≥": "≥", "above": ">", "over": ">", "greater than": ">", ">": ">",
-    "at or below": "≤", "at most": "≤", "<=": "≤", "≤": "≤", "below": "<", "under": "<", "<": "<",
-}
-_TEMPERATURE_COUNT_OPERATIONS = {
-    "count_days_ge_threshold": "≥", "count_days_above_threshold": ">",
-    "count_days_le_threshold": "≤", "count_days_below_threshold": "<",
-}
-
-#: Published indicators paired by the heat-and-drought screen.
-SCREEN_HEAT_METRIC = "txge35_extreme_heat_days"
-SCREEN_DROUGHT_METRIC = "spi3_count_months_lt_minus1"
-HEATWAVE_DAYS = "hwfi_tmean_90p"
-DAYTIME_HEAT_SCREEN = "daytime"
-
-
-@dataclass(frozen=True)
-class ShortlistPurpose:
-    """One climate screening measure and the evidence needed for the decision."""
-
-    label: str
-    primary: str
-    supporting: tuple[str, ...]
-    rationale: str
-    next_evidence: str
-    highest_first: bool = True
-
-
-SHORTLIST_PURPOSES = {
-    DAYTIME_HEAT_SCREEN: ShortlistPurpose(
-        "Daytime heat screening", SCREEN_HEAT_METRIC, (),
-        "This preliminary screen measures how often daily maximum temperatures reach 35°C. "
-        "Assessing impacts also requires evidence on who is exposed and how well they can cope.",
-        "What decision should this shortlist inform? I can tailor it for hospital preparedness, "
-        "outdoor-worker protection or data-centre siting."),
-    "hazard": ShortlistPurpose(
-        "General heatwave hazard screening", HEATWAVE_DAYS, (SCREEN_HEAT_METRIC,),
-        "The ranking uses days in spells of at least five consecutive days above the local day-of-year "
-        "90th percentile of daily mean temperature.",
-        "To assess impacts, add local information on who or what is exposed."),
-    "hospital": ShortlistPurpose(
-        "Hospital surge preparedness", HEATWAVE_DAYS, ("tasmin_tropical_nights_gt25", "twb_days_ge_28"),
-        "Days in sustained hot spells identify places to review for prolonged heat pressure. "
-        "IRT defines these spells as at least five consecutive days above the local day-of-year "
-        "90th percentile of daily mean temperature. A long spell can occur at a lower absolute temperature than elsewhere.",
-        "Estimating bed shortfalls requires daily admissions, baseline occupancy, staffed surge beds, "
-        "and referral catchments. For the coming season, use observed health data and operational heat warnings."),
-    "outdoor": ShortlistPurpose(
-        "Outdoor-worker protection", "wbgt_outdoor_route_b_days_ge_30", (),
-        "Outdoor wet-bulb globe temperature (WBGT) accounts for outdoor heat conditions. "
-        "The rank uses days when the published outdoor WBGT estimate reaches 30°C.",
-        "Assess work hours, exertion, acclimatisation, and access to shade or cooling at the sites."),
-    "dry": ShortlistPurpose(
-        "Data-centre siting with dry heat rejection", "tas_summer_mean", ("txx_annual_max",),
-        "Lower mean March–May dry-bulb temperature is the first-pass cooling-climate measure. "
-        "Annual maximum temperature gives separate peak-heat context.",
-        "Estimating the electricity bill requires hourly site weather, IT load, equipment performance, "
-        "tariffs, and demand charges.", highest_first=False),
-    "wet": ShortlistPurpose(
-        "Data-centre siting with evaporative heat rejection", "twb_summer_mean", ("twb_annual_max",),
-        "Lower mean March–May wet-bulb temperature is the first-pass climate measure for evaporative "
-        "heat rejection. Annual maximum wet-bulb temperature gives separate peak-heat context.",
-        "Check site water availability and use hourly site weather, IT load, equipment performance, "
-        "tariffs, and demand charges to estimate operating costs.", highest_first=False),
-}
-SHORTLIST_METRICS = tuple(dict.fromkeys(
-    slug for purpose in SHORTLIST_PURPOSES.values() for slug in (purpose.primary, *purpose.supporting)))
-
-#: Metrics the prototype may use (heat family, district level).
-HEAT_METRICS: tuple[str, ...] = (
-    SCREEN_HEAT_METRIC,
-    "txge30_hot_days",
-    "txx_annual_max",
-    "tasmin_tropical_nights_gt25",
-    "tx90p_hot_days_pct",
-    "twb_days_ge_28",
-    "wbgt_outdoor_route_b_days_ge_30",
-    "wbgt_shade_stull_days_ge_30",
-)
+#: Every metric the assistant may use, in a stable order.
+ALL_METRICS: tuple[str, ...] = tuple(sorted(PERMITTED_METRICS))
 
 #: Draft global defaults, disclosed in every answer that relies on them.
 DEFAULTS: dict[str, str] = {
@@ -111,11 +30,30 @@ DEFAULTS: dict[str, str] = {
     "baseline_period": "1990-2010",
 }
 
+#: Scenario and period of the present-day JRC flood snapshots.
+SNAPSHOT = ("snapshot", "Current")
+
 SCENARIO_LABELS: dict[str, str] = {
     "historical": "historical model runs",
     "ssp245": "SSP2-4.5 (intermediate emissions)",
     "ssp585": "SSP5-8.5 (very high emissions)",
+    "snapshot": "present-day snapshot",
 }
+
+#: Fixed headline metrics for a place profile, one or two per hazard (user ruling 2026-11-25).
+#: DRAFT for scientific review. Order is the order shown.
+PROFILE_HEADLINES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("Daytime heat", ("txge35_extreme_heat_days",)),
+    ("Night-time heat", ("tasmin_tropical_nights_gt25",)),
+    ("Humid heat", ("twb_days_ge_28",)),
+    ("Outdoor heat stress", ("wbgt_outdoor_route_b_days_ge_30",)),
+    ("Extreme rainfall", ("pr_max_5day_precip",)),
+    ("Drought", ("spi3_count_months_lt_minus1",)),
+    ("Cold", ("tnle10_cold_nights",)),
+    ("River flooding", ("jrc_flood_extent_rp100",)),
+    ("Sea level", ("relative_sea_level_change_mm",)),
+)
+PROFILE_METRICS: tuple[str, ...] = tuple(slug for _, slugs in PROFILE_HEADLINES for slug in slugs)
 
 MasterSelection = tuple[str, str, str]
 
@@ -143,62 +81,19 @@ class MetricEntry:
         """Selections published in at least one state master."""
         return frozenset().union(*self.master_selections.values())
 
+    @property
+    def is_snapshot(self) -> bool:
+        """True for present-day layers without scenarios or periods (JRC flood)."""
+        return any(selection[:2] == SNAPSHOT for selection in self.selections)
+
     def supports(self, scenario: str, period: str, statistic: str, *, state: Optional[str] = None) -> bool:
         """Check for the exact selection in a state, or in any state if omitted."""
         available = self.selections if state is None else self.master_selections.get(state, ())
         return (scenario, period, statistic) in available
 
 
-@dataclass(frozen=True)
-class Interpretation:
-    """A draft mapping from a broad concern to one named metric (section 15.3b)."""
-
-    id: str
-    intent: str
-    metric: str
-    alternatives: tuple[str, ...] = field(default_factory=tuple)
-    not_measured: str = ""
-    status: str = "draft"
-
-
-INTERPRETATIONS: tuple[Interpretation, ...] = (
-    Interpretation(
-        id="extreme_daytime_heat",
-        intent="extreme or very hot days, daytime heat, hottest places",
-        metric="txge35_extreme_heat_days",
-        alternatives=("txx_annual_max", "txge30_hot_days"),
-        not_measured="humidity, night-time heat, or who is exposed",
-    ),
-    Interpretation(
-        id="peak_temperature",
-        intent="highest temperature reached, peak or maximum temperature",
-        metric="txx_annual_max",
-        alternatives=("txge35_extreme_heat_days",),
-        not_measured="how often hot days occur, humidity",
-    ),
-    Interpretation(
-        id="hot_nights",
-        intent="warm or hot nights, night-time heat, no relief at night",
-        metric="tasmin_tropical_nights_gt25",
-        not_measured="daytime heat or humidity",
-    ),
-    Interpretation(
-        id="outdoor_work_heat_stress",
-        intent="heat stress for outdoor workers, labour, physical work in the sun",
-        metric="wbgt_outdoor_route_b_days_ge_30",
-        alternatives=("twb_days_ge_28", "wbgt_shade_stull_days_ge_30"),
-        not_measured="workplace conditions, clothing, acclimatisation or the number of workers",
-    ),
-    Interpretation(
-        id="humid_heat",
-        intent="humid heat, muggy heat, heat plus humidity",
-        metric="twb_days_ge_28",
-        alternatives=("wbgt_shade_stull_days_ge_30",),
-        not_measured="solar radiation or wind",
-    ),
-)
-
-_COLUMN_RE = re.compile(r"^(?P<prefix>.+?)__(?P<scenario>[a-z0-9]+)__(?P<period>\d{4}-\d{4})__(?P<stat>[a-z0-9_]+)$")
+_COLUMN_RE = re.compile(
+    r"^(?P<prefix>.+?)__(?P<scenario>[a-z0-9]+)__(?P<period>\d{4}-\d{4}|Current)__(?P<stat>[a-z0-9_]+)$")
 
 
 def parse_master_columns(columns: list[str], prefix: str) -> frozenset[MasterSelection]:
@@ -211,12 +106,14 @@ def parse_master_columns(columns: list[str], prefix: str) -> frozenset[MasterSel
     return frozenset(selections)
 
 
-def build_catalogue(bundle_root: Path, slugs: tuple[str, ...] = HEAT_METRICS, *,
+def build_catalogue(bundle_root: Path, slugs: tuple[str, ...] = ALL_METRICS, *,
                     level: str = "district") -> dict[str, MetricEntry]:
     """Build catalogue entries from the registry and published master schemas.
 
+    Metrics without published masters at ``level`` are left out.
+
     Raises:
-        FileNotFoundError: if a metric has no published masters at the requested level.
+        MetricNotPermitted: if a slug is not published in the web tool.
     """
     entries: dict[str, MetricEntry] = {}
     for slug in slugs:
@@ -225,7 +122,7 @@ def build_catalogue(bundle_root: Path, slugs: tuple[str, ...] = HEAT_METRICS, *,
         metric_root = bundle_root / "metrics" / slug
         masters = sorted((metric_root / "masters" / "admin" / level).glob("state=*.parquet"))
         if not masters:
-            raise FileNotFoundError(f"No published {level} masters for {slug} under {metric_root}")
+            continue
         # Only selectable statistics (provenance columns such as n_models are not values).
         selections = {
             path.stem.removeprefix("state="): frozenset(
@@ -236,7 +133,7 @@ def build_catalogue(bundle_root: Path, slugs: tuple[str, ...] = HEAT_METRICS, *,
         }
         entries[slug] = MetricEntry(
             slug=slug,
-            label=spec.label,
+            label=spec.label.strip(),
             units=spec.display_units or spec.units or "",
             column_prefix=spec.periods_metric_col,
             higher_is_worse=bool(spec.rank_higher_is_worse),
@@ -246,31 +143,3 @@ def build_catalogue(bundle_root: Path, slugs: tuple[str, ...] = HEAT_METRICS, *,
             has_yearly_models=(metric_root / "yearly_models" / "admin" / level).is_dir(),
         )
     return entries
-
-
-def interpretation_by_id(interpretation_id: Optional[str]) -> Optional[Interpretation]:
-    """Return the interpretation with ``interpretation_id``, or None."""
-    return next((item for item in INTERPRETATIONS if item.id == interpretation_id), None)
-
-
-def temperature_count_capability(
-    question: str, catalogue: dict[str, MetricEntry],
-) -> Optional[tuple[str, str, float, list[str]]]:
-    """Match an explicit daily temperature count to registered, published metric definitions."""
-    matches = list(_DAILY_TEMPERATURE_COUNT.finditer(question))
-    if len(matches) != 1:
-        return None
-    match = matches[0]
-    comparator = _TEMPERATURE_COUNT_COMPARATORS[match["comparator"].lower()]
-    temperature = float(match["temperature"])
-    variable = (match["variable"] or match["unit"]).lower()
-    is_minimum = variable in ("nights", "tmin", "minimum temperature")
-    field = "tasmin" if is_minimum else "tasmax"
-    matching = []
-    for slug in catalogue:
-        spec = METRICS_BY_SLUG[slug]
-        threshold = spec.params.get("thresh_k")
-        if (spec.var == field and _TEMPERATURE_COUNT_OPERATIONS.get(spec.compute) == comparator
-                and threshold is not None and abs(float(threshold) - 273.15 - temperature) < 1e-6):
-            matching.append(slug)
-    return ("nights" if is_minimum else "days", comparator, temperature, matching)

@@ -27,7 +27,7 @@ class UsageRule:
 RULES: tuple[UsageRule, ...] = (
     UsageRule(
         id="R-TEMPORAL-MODEL-HISTORY",
-        scope="global",
+        scope="climate-model",
         text=(
             "All values are climate model output. 'historical' means model runs for past years, "
             "not observed weather records; never describe them as observations."
@@ -39,8 +39,8 @@ RULES: tuple[UsageRule, ...] = (
         id="R-UNSUPPORTED-OBSERVED",
         scope="global",
         text=(
-            "Questions about the observed historical record (station or gridded observations) "
-            "cannot be answered from this data; mark them unsupported."
+            "Questions about the observed record need observed daily series; where none are installed "
+            "for the place and variable, say so instead of answering from model runs."
         ),
         enforcement="advise",
     ),
@@ -57,8 +57,8 @@ RULES: tuple[UsageRule, ...] = (
         id="R-NO-COMPOSITE",
         scope="global",
         text=(
-            "There is no approved overall 'heat risk' score. Never combine metrics with weights; "
-            "rank or compare one named metric at a time."
+            "There is no approved overall risk score. Never combine metrics with weights; rank on one "
+            "metric, or screen on conditions the user states."
         ),
         enforcement="code",
     ),
@@ -66,7 +66,7 @@ RULES: tuple[UsageRule, ...] = (
         id="R-HAZARD-NOT-RISK",
         scope="global",
         text=(
-            "Every metric measures a heat hazard, not risk: risk also depends on who is exposed "
+            "Every metric measures a climate hazard, not risk: risk also depends on who is exposed "
             "and how vulnerable they are. Never call a metric value 'risk', and never confirm or "
             "deny a claim about risk from one hazard metric; say which place is higher on that metric."
         ),
@@ -77,17 +77,16 @@ RULES: tuple[UsageRule, ...] = (
         id="R-NO-ADVICE",
         scope="global",
         text=(
-            "Recommending interventions or policies is out of scope; mark such requests "
-            "unsupported. Code attaches the named district's heat profile to the decline. "
-            "Prioritizing named districts for further outdoor-heat assessment uses screen_places."
+            "Recommending interventions or policies is out of scope (D3 option A); the request is "
+            "declined with the named district's hazard profile and pointers to official plans."
         ),
         enforcement="code",
         source="ARCHITECTURE.md 15.7; CHG-0868",
     ),
     UsageRule(
-        id="R-DISTRICT-ONLY",
+        id="R-BLOCKS-WITHIN-STATE",
         scope="global",
-        text="This prototype answers at district level only; blocks are not yet supported.",
+        text="Block answers rank the blocks of one named state; other analyses are at district level.",
         enforcement="code",
     ),
     UsageRule(
@@ -121,7 +120,7 @@ RULES: tuple[UsageRule, ...] = (
 )
 
 
-def rules_for(slugs: Sequence[str], families: Sequence[str] = ("heat",)) -> list[UsageRule]:
+def rules_for(slugs: Sequence[str], families: Sequence[str] = ("heat", "climate-model")) -> list[UsageRule]:
     """Return global rules plus rules for the given families and metric slugs."""
     wanted = {"global", *families, *slugs}
     return [rule for rule in RULES if rule.scope in wanted]

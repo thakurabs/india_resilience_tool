@@ -1,55 +1,31 @@
-"""Resolve bounded daily climate questions and execute reviewed time-series operations."""
+"""Validate bounded daily climate requests and execute reviewed time-series operations.
+
+The model proposes a typed ``DailyRequest`` (CHG-1015); code checks it against the daily
+inventory and either builds a ``DailyQuery`` or raises ``DailyRequestError`` with the reason.
+"""
 
 from __future__ import annotations
 
 import calendar
-import re
 from dataclasses import dataclass
 from itertools import groupby
+from typing import Optional
 
 import numpy as np
 import pandas as pd
 
-from india_resilience_tool.assistant.context import places_named_in, stated_scenario
 from india_resilience_tool.assistant.data import Place
 from india_resilience_tool.assistant.operations import ModelSpread, OperationResult, model_spread
 from india_resilience_tool.compute.daily_climate import MIN_VALID_AREA, DailyCondition, annual_statistics
 from india_resilience_tool.data.daily_climate import DAILY_LABELS, DAILY_UNITS, DailyClimateReader, DailyProduct
 
-_OPERATORS = {
-    "above": ">", "over": ">", "greater than": ">", "more than": ">", ">": ">",
-    "at or above": ">=", "at least": ">=", ">=": ">=", "≥": ">=",
-    "below": "<", "under": "<", "less than": "<", "fewer than": "<", "<": "<",
-    "at or below": "<=", "at most": "<=", "<=": "<=", "≤": "<=",
-}
-_COMPARISON = "|".join(sorted(_OPERATORS, key=len, reverse=True))
-_THRESHOLD = re.compile(
-    rf"(?P<op>{_COMPARISON})\s*(?P<number>[−-]?\d+(?:\.\d+)?)\s*"
-    r"(?P<unit>°\s*c|degrees?\s+celsius|mm(?:\s*/\s*day)?)\b", re.IGNORECASE)
-_ANNUAL_COUNT = re.compile(
-    rf"(?P<op>{_COMPARISON})\s*(?P<number>\d+(?:\.\d+)?)\s+(?:\w+\s+)?(?:days|nights)\b", re.IGNORECASE)
-_YEAR = re.compile(r"\b(?:19|20|21)\d{2}\b")
-_WINDOW = re.compile(r"\b((?:19|20|21)\d{2})\s*(?:[–—-]|to|through)\s*((?:19|20|21)\d{2})\b", re.IGNORECASE)
-_SCENARIO_TOKEN = re.compile(r"\bssp\s*(?:[1-5]\s*[-–]\s*\d(?:\.\d+)?|[1-5]\d{2})\b", re.IGNORECASE)
-_VARIABILITY = re.compile(r"\b(?:erratic|variab\w*|standard deviation)\b", re.IGNORECASE)
-_TREND = re.compile(r"\b(?:trends?|warmed|warming|changing)\b", re.IGNORECASE)
-_SPELL = re.compile(r"\b(?:spells?|consecutive)\b", re.IGNORECASE)
-_COUNT = re.compile(r"\b(?:count|how many|number of|days|nights)\b", re.IGNORECASE)
-_OBSERVED = re.compile(r"\b(?:observed|observations?|IMD|weather station records?)\b", re.IGNORECASE)
-_CLIMATE = re.compile(r"\b(?:rain\w*|precipitation|heat|temperatures?|tmax|tmin|climate|drought|flood\w*)\b|°\s*c", re.I)
-_HISTORICAL = re.compile(r"\b(?:historical|past|reference period)\b", re.I)
-_MODELED = re.compile(r"\b(?:climate models?|model(?:ed|led)|simulat\w*)\b", re.I)
-_PROJECTED = re.compile(r"\b(?:project\w*|will|likely|future|SSP)\b", re.IGNORECASE)
-_MONTH_NAMES = {name.lower(): month for month, name in enumerate(calendar.month_name) if month}
-_MONTH = re.compile(r"\b(" + "|".join(_MONTH_NAMES) + r")\b", re.IGNORECASE)
 _SCENARIO_NAMES = {"ssp245": "SSP2-4.5", "ssp585": "SSP5-8.5"}
 _PROJECTION_WINDOWS = ((2041, 2060), (2081, 2100))
-_VARIABLES = {
-    "pr": re.compile(r"\b(?:rain\w*|precipitation|dry spell|wet spell)\b", re.IGNORECASE),
-    "tasmin": re.compile(r"\b(?:tmin|(?:daily )?minimum temperature|warm nights?|hot nights?)\b", re.IGNORECASE),
-    "tasmax": re.compile(r"\b(?:tmax|(?:daily )?maximum temperature)\b", re.IGNORECASE),
-    "tas": re.compile(r"\b(?:mean|average) (?:air )?temperature\b", re.IGNORECASE),
-}
+#: Comparators accepted from the model, mapped to the daily aggregator's symbols.
+_COMPARATORS = {">": ">", "≥": ">=", ">=": ">=", "<": "<", "≤": "<=", "<=": "<="}
+DAILY_OPERATIONS = ("series", "trend", "variability", "crossing")
+DAILY_STATISTICS = ("count", "spell", "total", "mean")
+DAILY_SOURCES = ("projection", "observed")
 
 
 class DailyRequestError(ValueError):
@@ -74,132 +50,105 @@ class DailyQuery:
     compare_available_scenarios: bool = False
 
 
-def observed_climate_request(question: str) -> bool:
-    """Identify explicit requests about observed climate in the model-only assistant."""
-    return bool(_CLIMATE.search(question) and (_OBSERVED.search(question) or
-                (re.search(r"\bhistorical record\b", question, re.I) and not _MODELED.search(question))))
+@dataclass(frozen=True)
+class DailyRequest:
+    """Daily-analysis fields proposed by the model, before validation.
+
+    ``daily_comparator``/``daily_value`` define the daily condition (for counts and spells);
+    ``annual_comparator``/``annual_value`` define the annual count for an onset question.
+    Both must come from the user's words; the planner checks that before building.
+    """
+
+    variable: str
+    source: str = "projection"
+    scenario: Optional[str] = None
+    first_year: Optional[int] = None
+    last_year: Optional[int] = None
+    months: tuple[int, ...] = ()
+    statistic: str = "mean"
+    operation: str = "series"
+    daily_comparator: Optional[str] = None
+    daily_value: Optional[float] = None
+    annual_comparator: Optional[str] = None
+    annual_value: Optional[float] = None
+    windows: tuple[tuple[int, int], ...] = ()
 
 
-def _condition(match: re.Match[str] | None) -> DailyCondition | None:
-    if match is None:
+def _condition(comparator: Optional[str], value: Optional[float], what: str) -> DailyCondition | None:
+    if comparator is None and value is None:
         return None
-    return DailyCondition(_OPERATORS[match["op"].lower()], float(match["number"].replace("−", "-")))
+    if comparator not in _COMPARATORS or value is None:
+        raise DailyRequestError(f"State the {what} as a comparison and a number, such as more than 40")
+    return DailyCondition(_COMPARATORS[comparator], float(value))
 
 
-def _months(question: str) -> tuple[int, ...]:
-    found = [match for match in _MONTH.finditer(question)
-             if match[0].lower() != "may" or match[0] == "May"
-             or re.search(r"\b(?:in|during|to|through|and|from)\s*$", question[:match.start()], re.IGNORECASE)]
-    if found:
-        values = [_MONTH_NAMES[match[0].lower()] for match in found]
-        if len(found) == 2 and re.fullmatch(r"\s*(?:to|through|[–—-])\s*", question[found[0].end():found[1].start()]):
-            first, last = values
-            if last < first:
-                raise DailyRequestError("Use a season within one calendar year for this pilot")
-            return tuple(range(first, last + 1))
-        return tuple(sorted(set(values)))
-    text = question.lower()
-    if re.search(r"\bpre[- ]monsoon\b", text):
-        return (3, 4, 5)
-    if re.search(r"\bpost[- ]monsoon\b", text):
-        return (10, 11, 12)
-    if "monsoon" not in text and re.search(r"\b(?:summer|spring|winter|autumn)\b", text):
-        raise DailyRequestError("Specify the months for the season, such as March through May")
-    return (6, 7, 8, 9) if "monsoon" in text else tuple(range(1, 13))
+def build_daily_query(request: DailyRequest, reader: DailyClimateReader, place: Place) -> tuple[DailyQuery, DailyProduct]:
+    """Check a proposed daily request against the inventory.
 
-
-def resolve_daily_query(
-    question: str, reader: DailyClimateReader, places: list[Place],
-) -> tuple[DailyQuery, DailyProduct, Place] | None:
-    """Resolve an explicit daily or historical-series question without changing other routes."""
-    if not reader.products:
-        return None
-    question = question.translate(str.maketrans("–—‑−", "----"))
-    if re.search(r"\b(?:rank|ranking|which districts|top \d+ districts)\b", question, re.IGNORECASE):
-        return None
-    thresholds = list(_THRESHOLD.finditer(question))
-    threshold = thresholds[0] if thresholds else None
-    explicit = [variable for variable, pattern in _VARIABLES.items() if pattern.search(question)]
-    years = [int(match[0]) for match in _YEAR.finditer(question)]
-    variability, trend, spell = _VARIABILITY.search(question), _TREND.search(question), _SPELL.search(question)
-    requested_summary = (years and re.search(r"\b(?:totals?|average|mean|time series)\b", question, re.IGNORECASE))
-    count = bool(threshold and _COUNT.search(question))
-    if not (count or spell or variability or trend or requested_summary):
-        return None
-    if not explicit and threshold and "c" in threshold["unit"].lower():
-        explicit = ["tasmin" if re.search(r"\bnights?\b", question, re.IGNORECASE) else "tasmax"]
-    if not explicit and re.search(r"\btemperatures?\b", question, re.IGNORECASE):
-        explicit = ["tas"]
-    if not explicit:
-        return None
-    if len(explicit) != 1 or len(thresholds) > 1:
-        raise DailyRequestError("Choose one daily variable and one daily threshold per analysis")
-    variable = explicit[0]
-    if variable != "pr" and re.search(r"\b(?:total temperature|sum of temperatures?)\b", question, re.IGNORECASE):
+    Raises:
+        DailyRequestError: with a user-facing reason when the request cannot be served.
+    """
+    variable = request.variable
+    if variable not in DAILY_UNITS:
+        raise DailyRequestError("Choose daily rainfall, or daily maximum, minimum or mean temperature")
+    if request.source not in DAILY_SOURCES:
+        raise DailyRequestError("Choose climate-model series or observations")
+    if request.operation not in DAILY_OPERATIONS or request.statistic not in DAILY_STATISTICS:
+        raise DailyRequestError("Choose a supported daily analysis: a series, trend, variability or onset")
+    if variable != "pr" and request.statistic == "total":
         raise DailyRequestError("Use mean temperature for a period or specify a threshold for a day count")
-    if threshold and (threshold["unit"].lower().startswith("mm") != (variable == "pr")):
-        raise DailyRequestError("Use a millimetre threshold for rainfall or a Celsius threshold for temperature")
-    if observed_climate_request(question):
-        raise DailyRequestError("This question requires climate observations. Ask IRT uses historical model simulations "
-                                "and future projections")
-    source = "projection"
-    scenario = stated_scenario(question.replace("–", "-"))
-    explicit_scenarios = {re.sub(r"\W", "", word.lower()) for word in _SCENARIO_TOKEN.findall(question)}
-    if (len(explicit_scenarios) > 1 or explicit_scenarios and scenario not in ("ssp245", "ssp585")
-            or re.search(r"\brcp\s*\d", question, re.IGNORECASE)):
+    months = tuple(sorted(set(request.months))) or tuple(range(1, 13))
+    if any(not 1 <= month <= 12 for month in months):
+        raise DailyRequestError("Months must be between 1 and 12")
+    daily = _condition(request.daily_comparator, request.daily_value, "daily threshold")
+    crossing = _condition(request.annual_comparator, request.annual_value, "annual number of days")
+    if request.statistic in ("count", "spell") and daily is None:
+        raise DailyRequestError("Specify the daily threshold that defines the count or spell")
+    if daily is not None and request.statistic not in ("count", "spell"):
+        raise DailyRequestError("Ask for a day count or spell to use a daily threshold")
+    if request.operation == "crossing" and (crossing is None or request.statistic != "count"):
+        raise DailyRequestError("An onset question needs a daily threshold and an annual number of days")
+    if request.operation != "crossing" and crossing is not None:
+        raise DailyRequestError("An annual number of days applies only to an onset question")
+    if request.source == "observed" and request.scenario:
+        raise DailyRequestError("Observations have no emissions scenario")
+    if request.scenario not in (None, "historical", "ssp245", "ssp585"):
         raise DailyRequestError("Select one supported SSP scenario for the daily projections")
-    historical_only = scenario == "historical" or bool(
-        _HISTORICAL.search(question) and not _PROJECTED.search(question) and not scenario)
-    if historical_only:
-        scenario = None
-    groups = places_named_in(re.sub(r"['’]s\b", "", question, flags=re.IGNORECASE), places)
-    if len(groups) != 1 or len(groups[0]) != 1:
-        raise DailyRequestError("Name one published pilot district, adding its state if the name is shared")
-    place = groups[0][0]
-    available = [p for p in reader.products if p.level == "district" and p.variable == variable and place.key in p.unit_keys]
-    selection = [p for p in available if p.source_kind == source and (not scenario or p.scenario == scenario)]
+    historical_only = request.source == "projection" and request.scenario == "historical"
+    scenario = None if historical_only else request.scenario
+    available = [p for p in reader.products if p.level == "district" and p.variable == variable
+                 and place.key in p.unit_keys and p.source_kind == request.source]
+    selection = [p for p in available if request.source == "observed" or not scenario or p.scenario == scenario]
     if not selection:
-        raise DailyRequestError(f"The pilot has no daily modeled {DAILY_LABELS[variable]} series for {place.label}"
+        kind = "observed" if request.source == "observed" else "modeled"
+        raise DailyRequestError(f"The pilot has no {kind} {DAILY_LABELS[variable]} series for {place.label}"
                                 + (f" under {scenario.upper()}" if scenario else ""))
     product = next((p for p in selection if p.scenario == "ssp245"), selection[0])
-    crossing = bool(_ANNUAL_COUNT.search(question) and re.search(r"\b(?:when|start|first)\b", question, re.I) and count)
     default_first = min(product.years)
-    if product.historical_through is not None and not crossing:
+    if product.historical_through is not None and request.operation != "crossing" and not historical_only:
         default_first = product.historical_through + 1
-    first, last = (min(years), max(years)) if years else (default_first, max(product.years))
+    first = request.first_year if request.first_year is not None else default_first
+    last = request.last_year if request.last_year is not None else max(product.years)
     if historical_only:
         boundary = product.historical_through
-        if boundary is None or years and max(years) > boundary:
+        if boundary is None or last > boundary:
             raise DailyRequestError(f"No historical model series covers the requested period for "
                                     f"{place.label} and {DAILY_LABELS[variable]}")
-        first, last = (first, last) if years else (min(product.years), boundary)
+        if request.first_year is None:
+            first = min(product.years)
+        if request.last_year is None:
+            last = boundary
+    if first > last or not 0 <= last - first <= 150:
+        raise DailyRequestError("Select an ordered period spanning at most 151 years")
     if not set(product.years).intersection(range(first, last + 1)):
         raise DailyRequestError(f"The requested years fall outside the pilot series ({min(product.years)}–{max(product.years)})")
-    window_matches = tuple((int(a), int(b)) for a, b in _WINDOW.findall(question))
-    if len(window_matches) > 1 and not variability:
-        raise DailyRequestError("Select a single period for this analysis, or ask to compare variability across two windows")
-    if len(window_matches) > 2 or any(a > b for a, b in window_matches):
-        raise DailyRequestError("Select one or two ordered year ranges")
-    if crossing:
-        operation = "crossing"
-    else:
-        operation = "variability" if variability else "trend" if trend else "series"
-    daily = _condition(threshold)
-    if daily and not (count or spell):
-        raise DailyRequestError("Ask for a day count or spell to use a daily threshold")
-    if operation == "crossing" and spell:
-        raise DailyRequestError("This pilot applies onset dates to annual day counts")
-    if spell and daily is None:
-        if variable == "pr" and "dry" in question.lower():
-            daily = DailyCondition("<", 1.0)
-        else:
-            raise DailyRequestError("Specify the daily threshold that defines the spell")
-    daily_average = re.search(r"\b(?:mean|average) daily (?:rain\w*|precipitation)\b", question, re.IGNORECASE)
-    statistic = "spell" if spell else "count" if count else "total" if variable == "pr" and not daily_average else "mean"
-    return DailyQuery(variable, source, product.scenario, first, last, _months(question), statistic, operation,
-                      daily, _condition(_ANNUAL_COUNT.search(question)) if operation == "crossing" else None,
-                      window_matches if len(window_matches) == 2 else (),
-                      compare_available_scenarios=crossing and not scenario and not historical_only), product, place
+    windows = tuple(request.windows)
+    if windows and (request.operation != "variability" or len(windows) != 2 or any(a > b for a, b in windows)):
+        raise DailyRequestError("Compare variability across two ordered year ranges")
+    return DailyQuery(variable, request.source, product.scenario if request.source == "projection" else None,
+                      first, last, months, request.statistic, request.operation, daily, crossing, windows,
+                      compare_available_scenarios=(request.operation == "crossing" and request.source == "projection"
+                                                   and scenario is None and not historical_only)), product
 
 
 def _safe_rows(frame: pd.DataFrame) -> list[dict]:

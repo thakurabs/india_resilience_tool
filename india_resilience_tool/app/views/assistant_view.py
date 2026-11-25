@@ -13,7 +13,7 @@ import streamlit as st
 from india_resilience_tool.assistant.catalogue import SCENARIO_LABELS
 from india_resilience_tool.assistant.llm import OllamaModel
 from india_resilience_tool.assistant.loop import Answer, Assistant, Pending
-from india_resilience_tool.assistant.plan import ResolvedPlan
+from india_resilience_tool.assistant.planner import Plan
 
 _LOG = logging.getLogger(__name__)
 _CHAT_KEY = "irt_assistant_chat"
@@ -28,7 +28,7 @@ _STARTER = (
 class _Chat:
     turns: list[tuple[str, Answer]] = field(default_factory=list)
     assistant: Assistant | None = None
-    previous: ResolvedPlan | None = None
+    previous: Plan | None = None
     pending: Pending | None = None
 
 
@@ -92,24 +92,23 @@ def _render_answer(answer: Answer, pending: Pending | None, index: int) -> None:
             st.altair_chart(figure, key=f"irt_assistant_chart_{index}")
 
     column_config = {}
-    screening = bool(answer.kind == "analysis" and plan and plan.operation == "screen_places")
-    joint_screen = bool(answer.kind == "analysis" and plan and plan.operation == "screen_heat_drought")
-    if answer.kind == "analysis" and plan and (plan.operation == "rank" or screening or joint_screen):
+    screen = bool(answer.kind == "analysis" and plan and plan.task == "screen")
+    if answer.kind == "analysis" and plan and plan.task in ("rank", "screen"):
         scenario = SCENARIO_LABELS.get(plan.scenario, plan.scenario)
-        scope = "Named districts" if screening else plan.state or "India"
+        period = "" if plan.snapshot else f" · {plan.period}"
         statistic = plan.computed_statistic or plan.statistic
-        st.caption(f"{scope} · {scenario} · {plan.period} · Ensemble {statistic}")
+        st.caption(f"{plan.state or 'India'} · {scenario}{period} · {statistic}")
         coverage = answer.coverage
-        if plan.operation == "rank" and not plan.rank_filter and "units_total" in coverage:
-            st.caption(f"{coverage['units_with_values']} of {coverage['units_total']} published districts had a ranking value.")
-        # The filtered finding already shows the criterion and coverage, including zero matches.
-        if not joint_screen and not plan.rank_filter and plan.metric:
+        if plan.task == "rank" and not plan.conditions and "units_total" in coverage:
+            st.caption(f"{coverage['units_with_values']} of {coverage['units_total']} published {plan.level}s "
+                       "had a ranking value.")
+        if plan.task == "rank" and not plan.conditions and plan.metric:
             units = "days/year" if plan.metric.units == "days" else plan.metric.units
             column_config = {"value": st.column_config.NumberColumn(f"{plan.metric.label} ({units})")}
     if answer.table:
-        expander = ("Full candidate table" if screening else "Full district evidence" if joint_screen else None)
+        expander = "Full district evidence" if screen else None
         with st.expander(expander) if expander else nullcontext():
-            if not plan or plan.operation != "rank":
+            if not plan or plan.task != "rank":
                 st.caption(answer.table["title"])
             if answer.table.get("source"):
                 st.caption(answer.table["source"])

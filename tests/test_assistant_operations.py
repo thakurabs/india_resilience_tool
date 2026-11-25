@@ -94,53 +94,70 @@ def test_spatial_agreement_reports_when_there_are_too_few_models(models: list[st
     assert result.coverage["models_used"] == len(models) and not result.rows
 
 
-def test_heat_drought_screen_joins_by_key_and_uses_unrounded_values() -> None:
-    heat = _districts([200, 99.999, 366, 1])
-    heat["district_key"] = ["a", "b", "c", "d"]
-    drought = _districts([2.0, 1.999, 12, np.inf]).iloc[[2, 0, 1, 3]].copy()
-    drought["district_key"] = ["b", "a", "e", "d"]
-    result = ops.screen_heat_drought(
-        heat, "col", drought, "col", heat_minimum=ops.ScreenMinimum(100), drought_minimum=ops.ScreenMinimum(2),
-        previous_minima=(ops.ScreenMinimum(100), ops.ScreenMinimum(1.75)),
-    )
-    assert result.coverage["units_total"] == 5 and result.coverage["units_with_both"] == 2
-    assert result.coverage["units_missing"] == 3 and result.coverage["units_qualifying"] == 1
-    assert result.rows[0]["district"] == "D0" and result.rows[0]["Screen result"] == "Both"
-    row = next(row for row in result.rows if row["Screen result"] == "Drought only")
-    assert row["Tmax ≥35°C (days/year)"] == 99.999
+def _district_frame(values: list[float], column: str = "col") -> pd.DataFrame:
+    return pd.DataFrame({"district_key": [f"a|{i}" for i in range(len(values))], "state": "Alpha",
+                         "district": [f"D{i}" for i in range(len(values))], column: values})
 
 
-@pytest.mark.parametrize("values", [[], [np.nan], [np.inf]])
-def test_heat_drought_screen_handles_an_empty_or_unevaluable_pool(values: list[float]) -> None:
-    frame = _districts(values)
-    frame["district_key"] = [str(i) for i in range(len(values))]
-    result = ops.screen_heat_drought(
-        frame, "col", frame, "col", heat_minimum=ops.ScreenMinimum(100), drought_minimum=ops.ScreenMinimum(2),
-    )
-    assert result.coverage["units_with_both"] == result.coverage["units_qualifying"] == 0
-    assert result.coverage["units_missing"] == len(values)
-    assert not result.facts["near_cutoff"]
+def test_screen_requires_every_stated_cutoff_and_reports_unevaluable_districts() -> None:
+    heat = _district_frame([120.0, 120.0, 80.0, float("nan")])
+    dry = _district_frame([3.0, 1.0, 3.0, 3.0])
+    result = ops.screen_metrics([(heat, "col", "Heat", ops.Condition("≥", 100)),
+                                 (dry, "col", "Dry", ops.Condition(">", 2))])
+    met = {row["district"]: row["Criteria met"] for row in result.rows}
+    assert met == {"D0": "2 of 2", "D1": "1 of 2", "D2": "1 of 2", "D3": "Unevaluable"}
+    assert result.coverage == {"units_total": 4, "units_evaluated": 3, "units_missing": 1, "units_qualifying": 1}
+    assert result.facts["qualifying"] == ["D0 (Alpha)"]
 
 
-def test_decision_screen_keeps_a_cutoff_tie_and_an_unevaluable_candidate_visible() -> None:
-    candidates = [Place("S", name, name) for name in ("A", "B", "C", "D")]
-    frame = pd.DataFrame({"district_key": ["C", "A", "Z", "B"], "days": [90.04, 100, 360, 90.0]})
-    result = ops.screen_places(frame, "days", candidates, review_slots=2, metric_label="Outdoor WBGT Days")
-    assert [(row["district"], row["review status"]) for row in result.rows] == [
-        ("A", "Review first"), ("B", "Tie at cutoff"), ("C", "Tie at cutoff"), ("D", "No published value"),
-    ]
-    assert "B (S), C (S) tie at 90 days/year for 1 remaining review slot" in result.facts["key_finding"]
-    assert "3 of 4 named districts had values" in result.facts["coverage_text"]
+def test_screen_applies_the_comparator_to_stored_values_at_the_boundary() -> None:
+    heat = _district_frame([100.0, 99.999])
+    dry = _district_frame([2.0, 2.0])
+    inclusive = ops.screen_metrics([(heat, "col", "Heat", ops.Condition("≥", 100)),
+                                    (dry, "col", "Dry", ops.Condition("≥", 2))])
+    strict = ops.screen_metrics([(heat, "col", "Heat", ops.Condition(">", 100)),
+                                 (dry, "col", "Dry", ops.Condition("≥", 2))])
+    assert inclusive.facts["qualifying"] == ["D0 (Alpha)"] and strict.facts["qualifying"] == []
 
 
-@pytest.mark.parametrize("values", [[], [np.nan, np.inf]])
-def test_decision_screen_reports_when_no_district_can_be_evaluated(values: list[float]) -> None:
-    candidates = [Place("S", name, name) for name in ("A", "B")]
-    frame = pd.DataFrame({"district_key": ["A", "B"][:len(values)], "days": values})
-    result = ops.screen_places(frame, "days", candidates, review_slots=1, metric_label="Outdoor WBGT Days")
-    assert result.coverage["units_with_values"] == 0
-    assert "shortlist is undetermined" in result.facts["key_finding"]
-    assert [row["review status"] for row in result.rows] == ["No published value"] * 2
+@pytest.mark.parametrize("values", [[], [float("nan")]])
+def test_screen_handles_empty_and_all_missing_inputs(values: list[float]) -> None:
+    frame = _district_frame(values)
+    result = ops.screen_metrics([(frame, "col", "Heat", ops.Condition("≥", 1)),
+                                 (frame, "col", "Dry", ops.Condition("≥", 1))])
+    assert result.coverage["units_qualifying"] == 0 and result.facts["qualifying"] == []
+
+
+def test_screen_needs_two_criteria_and_a_known_comparator() -> None:
+    frame = _district_frame([1.0])
+    with pytest.raises(ValueError):
+        ops.screen_metrics([(frame, "col", "Heat", ops.Condition("≥", 1))])
+    with pytest.raises(ValueError):
+        ops.Condition("=", 1)
+
+
+def test_headline_profile_keeps_gaps_blank_and_marks_snapshots() -> None:
+    class Entry:
+        def __init__(self, slug: str, snapshot: bool = False) -> None:
+            self.slug, self.label, self.units, self.is_snapshot = slug, slug.title(), "days", snapshot
+
+        def column(self, scenario: str, period: str, statistic: str) -> str:
+            return f"{self.slug}__{scenario}__{period}__{statistic}"
+
+    heat, flood, rain, sea = Entry("heat"), Entry("flood", snapshot=True), Entry("rain"), Entry("sea")
+    rows = {"heat": pd.Series({"heat__historical__1990-2010__mean": 10.0, "heat__ssp245__2040-2060__mean": 15.0}),
+            "flood": pd.Series({"flood__snapshot__Current__mean": 30.0}),
+            "rain": None,
+            "sea": pd.Series({"sea__ssp245__2040-2060__mean": 200.0})}
+    result = ops.headline_profile(rows, [("Heat", heat), ("Flood", flood), ("Rain", rain), ("Sea", sea)],
+                                  scenario="ssp245", period="2040-2060", statistic="mean",
+                                  baseline=("historical", "1990-2010"), place_label="X")
+    by_hazard = {row["hazard"]: row for row in result.rows}
+    assert by_hazard["Heat"]["change"] == 5.0
+    assert by_hazard["Flood"]["note"] == "present-day snapshot" and by_hazard["Flood"]["change"] is None
+    assert by_hazard["Sea"]["reference"] is None and by_hazard["Sea"]["note"] == "no reference-period value"
+    assert "Rain" not in by_hazard and "Rain (Rain)" in result.notes[0]
+    assert result.facts["rising"] == ["Heat"]
 
 
 def test_filtered_rank_counts_incomplete_districts_and_keeps_cutoff_ties() -> None:

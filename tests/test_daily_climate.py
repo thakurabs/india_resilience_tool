@@ -11,7 +11,7 @@ import pandas as pd
 import pytest
 
 from india_resilience_tool.assistant.daily_climate import (
-    DailyQuery, DailyRequestError, _describe_crossing, _onset_context, execute_daily_query, resolve_daily_query,
+    DailyQuery, DailyRequestError, DailyRequest, _describe_crossing, _onset_context, build_daily_query, execute_daily_query,
 )
 from india_resilience_tool.assistant.data import Place
 from india_resilience_tool.compute.daily_climate import DailyCondition, annual_statistics, area_weighted_daily
@@ -64,13 +64,15 @@ def daily_bundle(tmp_path: Path) -> DailyClimateReader:
     return DailyClimateReader(tmp_path)
 
 
+NAGPUR = Place("Alpha", "Nagpur", "alpha|nagpur")
+
+
 def test_daily_request_retains_comparators_and_crossing_windows(daily_bundle: DailyClimateReader) -> None:
-    places = [Place("Alpha", "Nagpur", "alpha|nagpur")]
-    query, product, place = resolve_daily_query(
-        "When will Nagpur see at least 30 days above 40°C in January under SSP2-4.5, 2040–2050?",
-        daily_bundle, places,
-    )
-    result = execute_daily_query(daily_bundle, product, place, query)
+    request = DailyRequest("tasmax", scenario="ssp245", first_year=2040, last_year=2050, months=(1,),
+                           statistic="count", operation="crossing", daily_comparator=">", daily_value=40,
+                           annual_comparator="≥", annual_value=30)
+    query, product = build_daily_query(request, daily_bundle, NAGPUR)
+    result = execute_daily_query(daily_bundle, product, NAGPUR, query)
     assert query.daily_condition == DailyCondition(">", 40)
     assert query.crossing_condition == DailyCondition(">=", 30)
     assert result.rows == [{"model": "A", "first year": None, "first qualifying 10-year window ends": None,
@@ -116,18 +118,23 @@ def test_onset_context_uses_complete_matched_models_for_scenario_summaries() -> 
     assert "use the same 2 models" in finding
 
 
-def test_a_missing_product_does_not_intercept_existing_routes(tmp_path: Path) -> None:
-    assert resolve_daily_query("How many days above 40°C?", DailyClimateReader(tmp_path), []) is None
+@pytest.mark.parametrize(("request_fields", "reason"), [
+    ({"scenario": "ssp370"}, "SSP scenario"),
+    ({"statistic": "count"}, "daily threshold"),
+    ({"statistic": "mean", "daily_comparator": ">", "daily_value": 40}, "day count or spell"),
+    ({"operation": "crossing", "statistic": "count", "daily_comparator": ">", "daily_value": 40}, "annual number"),
+    ({"source": "observed"}, "no observed daily"),
+    ({"first_year": 1900, "last_year": 1910}, "outside the pilot series"),
+    ({"operation": "variability", "windows": ((2040, 2045),)}, "two ordered year ranges"),
+    ({"variable": "tasmax", "statistic": "total"}, "mean temperature"),
+])
+def test_daily_request_checks_return_a_reason(daily_bundle: DailyClimateReader, request_fields: dict,
+                                              reason: str) -> None:
+    with pytest.raises(DailyRequestError, match=reason):
+        build_daily_query(DailyRequest(**{"variable": "tasmax", **request_fields}), daily_bundle, NAGPUR)
 
 
-def test_daily_request_rejects_a_different_scenario_and_defers_rankings(daily_bundle: DailyClimateReader) -> None:
-    places = [Place("Alpha", "Nagpur", "alpha|nagpur")]
-    with pytest.raises(DailyRequestError, match="scenario"):
-        resolve_daily_query("How many days above 40°C will Nagpur see under SSP3‑7.0?", daily_bundle, places)
-    assert resolve_daily_query("Rank districts by days above 40°C", daily_bundle, places) is None
-
-
-def test_daily_request_resolves_possessive_place_names(daily_bundle: DailyClimateReader) -> None:
-    places = [Place("Alpha", "Nagpur", "alpha|nagpur")]
-    query, _, place = resolve_daily_query("What is Nagpur's Tmax trend in January, 2040–2050?", daily_bundle, places)
-    assert query.operation == "trend" and query.months == (1,) and place == places[0]
+def test_daily_request_defaults_to_the_projection_years_and_all_months(daily_bundle: DailyClimateReader) -> None:
+    query, _ = build_daily_query(DailyRequest("tasmax", operation="trend"), daily_bundle, NAGPUR)
+    assert (query.first_year, query.last_year, query.months) == (2040, 2050, tuple(range(1, 13)))
+    assert query.operation == "trend" and query.source_kind == "projection"

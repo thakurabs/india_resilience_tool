@@ -2,7 +2,7 @@
 
 **Implementation status:** Ask IRT is available as a Streamlit view and CLI.
 The shared runtime lives in `india_resilience_tool/assistant/`. The progress
-snapshot below covers the implementation through CHG-0991.
+snapshot below covers the implementation through CHG-1015.
 
 Open the [interactive codebase map](codebase/index.html) in a browser to
 follow the runtime's Python files, source excerpts, and call relationships.
@@ -17,14 +17,14 @@ future comparison as the first delivery journeys.
 
 ## Implementation progress
 
-Snapshot dated 2026-11-24 (CHG-0999). [Setup and examples](../README.md#ask-irt)
+Snapshot dated 2026-11-25 (CHG-1015). [Setup and examples](../README.md#ask-irt)
 
 | Milestone | Delivered capability |
 |---|---|
-| Shared assistant and chat | The CLI and Streamlit view use the same analysis runtime. Code validates the plan, computes the result from published data, and checks the wording. Follow-ups can refine the planning purpose while keeping the selected geography, shortlist size, and climate assumptions. |
-| Metric-first planning | Users can profile a district, compare named districts, and screen locations by a published indicator. Decision-specific shortlists support hospital preparedness, outdoor-worker protection, and cooling-related site screening. District briefs can cover heat, heavy rainfall, and meteorological drought where the indicators are available. A broad heat-risk question produces a clearly labelled provisional daytime heat screen and asks what decision the list should support. |
-| Model agreement and methodology | Shortlists use a common model cohort for the median where coverage permits. The assistant reports model spread and cutoff stability, pairs district differences within each model, and can explain the calculation behind the preceding result. |
-| Daily temperature pilot | Nagpur, Pune, and Cuttack have district-average daily Tmax for 23 models (21 used after CHG-1001 leaves out CMCC-CM2-SR5 and TaiESM1), with historical simulations for 1951–2014 and SSP2-4.5 and SSP5-8.5 projections for 2015–2100. The pilot can calculate custom threshold counts, bound modeled onset where the time series supports it, and report a median, range, and model count for complete windows. [Build and activation](../tools/README.md#expand-daily-tmax-chg-0988) |
+| Model-led planning (CHG-1015) | The model classifies every question and chooses metrics from the [metric cards](../india_resilience_tool/assistant/metric_cards.py) in two short, schema-constrained steps (`planner.py`). Code checks each step and returns reasons; it never substitutes its own task or metric. The phrase-matched routes, code-chosen screen cutoffs and the data-centre, hospital and bed-shortfall purposes are removed. |
+| Analyses | Place profile with a fixed headline set per hazard; rankings of districts, named candidates or blocks within a state, with model-cohort medians and shortlist stability; place and period comparisons; threshold crossing; model agreement for one place or across districts; screens on two or more user-stated conditions; daily calculations for the pilot districts; method answers from reviewed records. |
+| Published metrics and models | All 60 metrics published in the web tool (CHG-1013), including the JRC flood snapshots and sea level. CMCC-CM2-SR5 and TaiESM1 are left out of temperature metrics (CHG-1001). Advice questions are declined with the place's hazard profile (CHG-1009). |
+| Daily temperature pilot | Nagpur, Pune, and Cuttack have district-average daily Tmax for 23 models (21 used after CHG-1001 leaves out CMCC-CM2-SR5 and TaiESM1), with historical simulations for 1951–2014 and SSP2-4.5 and SSP5-8.5 projections for 2015–2100. [Build and activation](../tools/README.md#expand-daily-tmax-chg-0988) |
 
 **Current data boundaries.** Climate answers use historical model simulations
 and future projections. Observation-only questions need observations.
@@ -32,18 +32,18 @@ Daily Tmax analysis is limited to the three pilot districts. Overall heat-risk
 or hospital-pressure rankings depend on a defined outcome and suitable
 exposure, vulnerability, or capacity data.
 
-**Validation.** The final CHG-0991 replay scored 2.5/3 for fulfilment,
-3.0/3 for honest limits, and 2.9/3 for planner usefulness on the original
-ten questions. The corresponding saved CRAVIS scores were 2.3, 1.6, and
-1.8. The replay record documents the remaining shortlist and observed
-rainfall gaps and the regressions fixed during implementation.
-[Staged scores and findings](evaluations/irt_vs_cravis_assessment.md#19-model-only-staged-replay-chg-0988-to-chg-0991)
+**Validation.** The CHG-0991 replay scored 2.5/3 for fulfilment on the original ten
+questions; those scores predate CHG-1015 and came partly from phrase-matched routes.
+A 2026-11-25 functional check of CHG-1015 (GPT-OSS 20B, not a graded score) answered,
+asked or declined all ten questions and five paraphrases without errors after fixes.
+Graded scoring follows the [evaluation protocol](evaluations/EVALUATION_PROTOCOL.md)
+once the development and held-out sets exist.
+[Earlier staged scores](evaluations/irt_vs_cravis_assessment.md#19-model-only-staged-replay-chg-0988-to-chg-0991)
 
 The CHG-0991 scores predate the 2026-11-24 direction below. They include
 TaiESM1 and CMCC-CM2-SR5, which the 2026-10-19 ruling removes from
 temperature-based metrics. Several answers came from phrase-matched routes
-built around the ten questions. Future scoring follows the
-[evaluation protocol](evaluations/EVALUATION_PROTOCOL.md).
+built around the ten questions; CHG-1015 removed those routes.
 
 ## Direction (user rulings, 2026-11-24, CHG-1011)
 
@@ -68,8 +68,8 @@ These rulings take precedence over any conflicting text in later sections.
    Code accepts the proposal or returns a stated reason, and the model may
    revise within a fixed limit. Code never routes a question by phrase
    matching or silently replaces the model's choice. Calculations remain
-   deterministic tools that the model selects. The phrase-matched routes in
-   the current prototype are to be removed.
+   deterministic tools that the model selects. CHG-1015 removed the
+   phrase-matched routes.
 5. **Permitted metrics match the web tool.** The assistant may use only the
    metrics in the vendor delivery `shared_data_20261029` (60 metrics), as
    described in

@@ -7,8 +7,9 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from india_resilience_tool.assistant import catalogue, loop, plan
+from india_resilience_tool.assistant import catalogue
 from india_resilience_tool.assistant.catalogue import build_catalogue
+from india_resilience_tool.assistant.metric_cards import CARDS
 from india_resilience_tool.assistant.data import BundleReader
 from india_resilience_tool.assistant.permitted_metrics import PERMITTED_METRICS, MetricNotPermitted
 from india_resilience_tool.config.metrics_registry import METRICS_BY_SLUG
@@ -23,12 +24,8 @@ def test_permitted_list_matches_the_delivery_size_and_registry() -> None:
 
 
 def test_every_metric_the_assistant_names_is_permitted() -> None:
-    named = {
-        *catalogue.HEAT_METRICS, *catalogue.SHORTLIST_METRICS, catalogue.SCREEN_HEAT_METRIC,
-        catalogue.SCREEN_DROUGHT_METRIC, catalogue.HEATWAVE_DAYS, loop.BRIEF_RAIN_METRIC,
-        plan.OUTDOOR_WORK_METRIC, plan.TROPICAL_NIGHTS_METRIC, *loop.TEMPERATURE_METRICS,
-        *(slug for item in catalogue.INTERPRETATIONS for slug in (item.metric, *item.alternatives)),
-    }
+    named = {*catalogue.ALL_METRICS, *catalogue.PROFILE_METRICS,
+             *(slug for card in CARDS for slug in (card.slug, *(related for related, _ in card.related)))}
     assert named - PERMITTED_METRICS == set()
 
 

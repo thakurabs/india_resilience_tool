@@ -6,6 +6,7 @@ so tests can point at a synthetic bundle. Nothing here writes to the bundle.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -15,6 +16,7 @@ import pandas as pd
 
 from india_resilience_tool.assistant.model_policy import excluded_models
 from india_resilience_tool.assistant.permitted_metrics import require_permitted
+from india_resilience_tool.config.metrics_registry import METRICS_BY_SLUG
 from india_resilience_tool.utils.naming import alias
 
 
@@ -56,29 +58,33 @@ class BundleReader:
         columns cannot be recomputed and are dropped.
         """
         if state is not None:
-            path = self._state_file(slug, "masters", state, level=level)
-            excluded = excluded_models(slug)
-            if not excluded:
-                return _read(path)
-            cache_key = (slug, state, level)
-            if cache_key not in self._recomputed:
-                annual_path = self._state_file(slug, "yearly_models", state, level=level)
-                if not annual_path.is_file():
-                    raise FileNotFoundError(
-                        f"Cannot exclude {', '.join(sorted(excluded))} from {slug}: no per-model yearly values "
-                        f"at {annual_path}")
-                # Read the model column unfiltered: an empty state file stores it as null type.
-                models = pd.read_parquet(annual_path, columns=["model"])["model"]
-                if not models.isin(excluded).any():  # Already published without these models.
-                    self._recomputed[cache_key] = _read(path)
-                else:
-                    self._recomputed[cache_key] = recompute_master(
-                        _read(path), pd.read_parquet(annual_path, columns=[f"{level}_key", "model", "scenario",
-                                                                            "year", "value"]),
-                        key=f"{level}_key", excluded=excluded)
-            return self._recomputed[cache_key]
+            return _display_scaled(slug, self._master_values(slug, state, level))
         frames = [self.master(slug, name, level=level) for name in self.states(slug, level=level)]
         return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
+
+    def _master_values(self, slug: str, state: str, level: str) -> pd.DataFrame:
+        """One state's master as published, or recomputed without excluded models (CHG-1001)."""
+        path = self._state_file(slug, "masters", state, level=level)
+        excluded = excluded_models(slug)
+        if not excluded:
+            return _read(path)
+        cache_key = (slug, state, level)
+        if cache_key not in self._recomputed:
+            annual_path = self._state_file(slug, "yearly_models", state, level=level)
+            if not annual_path.is_file():
+                raise FileNotFoundError(
+                    f"Cannot exclude {', '.join(sorted(excluded))} from {slug}: no per-model yearly values "
+                    f"at {annual_path}")
+            # Read the model column unfiltered: an empty state file stores it as null type.
+            models = pd.read_parquet(annual_path, columns=["model"])["model"]
+            if not models.isin(excluded).any():  # Already published without these models.
+                self._recomputed[cache_key] = _read(path)
+            else:
+                self._recomputed[cache_key] = recompute_master(
+                    _read(path), pd.read_parquet(annual_path, columns=[f"{level}_key", "model", "scenario",
+                                                                        "year", "value"]),
+                    key=f"{level}_key", excluded=excluded)
+        return self._recomputed[cache_key]
 
     def yearly_ensemble(self, slug: str, place: Place) -> pd.DataFrame:
         """Yearly ensemble mean/median for one district (all scenarios).
@@ -134,6 +140,19 @@ class BundleReader:
 
 
 _RECOMPUTED_STATISTICS = ("mean", "median")
+
+
+def _display_scaled(slug: str, master: pd.DataFrame) -> pd.DataFrame:
+    """Apply the registry's display scale to value columns (flood extent: fraction to %)."""
+    scale = getattr(METRICS_BY_SLUG[slug], "display_scale", None)
+    if scale in (None, 1, 1.0):
+        return master
+    scaled = master.copy()
+    for column in scaled.columns:
+        parts = column.split("__")
+        if len(parts) == 4 and parts[3] in _RECOMPUTED_STATISTICS:
+            scaled[column] = pd.to_numeric(scaled[column], errors="coerce") * float(scale)
+    return scaled
 
 
 def recompute_master(master: pd.DataFrame, annual: pd.DataFrame, *, key: str,
@@ -201,6 +220,8 @@ def resolve_place(query: str, places: list[Place], state_hint: Optional[str] = N
     Exact normalised matches win; a state name returns every district in that state. More
     than one district match means the name is ambiguous and the caller must ask.
     """
+    query = re.sub(r"(\w)['’]s\b", r"\1", query.strip())  # "Patna's" names Patna
+    query = re.sub(r"\s+district$", "", query, flags=re.IGNORECASE)  # "Nagpur district" names Nagpur
     if "," in query and not state_hint:
         district_part, state_part = (part.strip() for part in query.split(",", 1))
         if alias(state_part) in {alias(p.state) for p in places}:

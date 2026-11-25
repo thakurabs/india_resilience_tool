@@ -54,11 +54,6 @@ def model_spread(values: pd.Series) -> ModelSpread | None:
     return ModelSpread(float(np.median(valid)), float(valid.min()), float(valid.max()), len(valid))
 
 # One representative indicator per physical concern, in a stable order.
-_PROFILE_HIGHLIGHT_GROUPS = (
-    ("txge35_extreme_heat_days", "txge30_hot_days", "txx_annual_max", "tx90p_hot_days_pct"),
-    ("tasmin_tropical_nights_gt25",),
-    ("wbgt_outdoor_route_b_days_ge_30", "wbgt_shade_stull_days_ge_30", "twb_days_ge_28"),
-)
 
 
 @dataclass
@@ -223,184 +218,96 @@ def _require_district_keys(*masters: pd.DataFrame) -> str:
     return key
 
 
+_COMPARE = {">": pd.Series.gt, "≥": pd.Series.ge, "<": pd.Series.lt, "≤": pd.Series.le}
+
+
 @dataclass(frozen=True)
-class ScreenMinimum:
-    """Lower bound for one annual indicator in the joint district screen."""
+class Condition:
+    """A user-stated cutoff on one published value (CHG-1015: never chosen by code)."""
 
+    comparator: str
     value: float
-    inclusive: bool = True
 
-    @property
-    def symbol(self) -> str:
-        """Comparison symbol as displayed in the method and evidence."""
-        return "≥" if self.inclusive else ">"
+    def __post_init__(self) -> None:
+        if self.comparator not in _COMPARE:
+            raise ValueError(f"Unsupported comparator {self.comparator!r}")
 
     def meets(self, values: pd.Series) -> pd.Series:
-        """Compare using the stored values, with the selected boundary rule."""
-        return values.ge(self.value) if self.inclusive else values.gt(self.value)
+        """Compare stored values with the cutoff; missing values never meet it."""
+        return _COMPARE[self.comparator](values, self.value) & values.notna()
+
+    def describe(self, units: str = "") -> str:
+        """Readable form, e.g. "≥ 100 days"."""
+        return f"{self.comparator} {self.value:g}" + (f" {units}" if units else "")
 
 
-def screen_heat_drought(
-    heat: pd.DataFrame, heat_column: str, drought: pd.DataFrame, drought_column: str, *,
-    heat_minimum: ScreenMinimum, drought_minimum: ScreenMinimum, sort_by: Optional[str] = None,
-    previous_minima: Optional[tuple[ScreenMinimum, ScreenMinimum]] = None,
-    provisional: tuple[str, ...] = (),
-) -> OperationResult:
-    """Apply both lower bounds to aligned district masters and retain every published district."""
-    key = _require_district_keys(heat, drought)
-    heat_heading = "Tmax ≥35°C (days/year)"
-    drought_heading = "SPI-3 below −1 (months/year)"
+def screen_metrics(criteria: list[tuple[pd.DataFrame, str, str, Condition]]) -> OperationResult:
+    """Apply every user-stated cutoff to aligned district masters (logical AND).
+
+    Args:
+        criteria: For each metric, its master frame, value column, display heading and cutoff.
+
+    A district missing any input cannot be shown to meet all criteria and is reported as
+    unevaluable, never as failing or passing. Every published district is retained.
+    """
+    if len(criteria) < 2:
+        raise ValueError("A screen needs at least two criteria")
+    key = _require_district_keys(*(frame for frame, *_ in criteria))
     metadata = [key, "state", "district"]
-    districts = heat[[*metadata, heat_column]].rename(columns={heat_column: heat_heading}).merge(
-        drought[[*metadata, drought_column]].rename(columns={drought_column: drought_heading}),
-        on=key, how="outer", validate="one_to_one", suffixes=("", "_drought"),
-    )
-    for name in ("district", "state"):
-        districts[name] = districts[name].combine_first(districts.pop(f"{name}_drought"))
-
-    headings = [heat_heading, drought_heading]
-    values = districts[headings].apply(pd.to_numeric, errors="coerce").astype("float64")
+    merged: Optional[pd.DataFrame] = None
+    for frame, column, heading, _ in criteria:
+        part = frame[[*metadata, column]].rename(columns={column: heading})
+        if merged is None:
+            merged = part
+            continue
+        merged = merged.merge(part, on=key, how="outer", validate="one_to_one", suffixes=("", "_next"))
+        for name in ("district", "state"):
+            merged[name] = merged[name].combine_first(merged.pop(f"{name}_next"))
+    headings = [heading for *_, heading, _ in criteria]
+    values = merged[headings].apply(pd.to_numeric, errors="coerce").astype("float64")
     values = values.where(np.isfinite(values))
     evaluated = values.notna().all(axis=1)
-    hot = heat_minimum.meets(values[heat_heading])
-    dry = drought_minimum.meets(values[drought_heading])
-    meets_both = evaluated & hot & dry
-    districts["Screen result"] = np.select(
-        [~evaluated, hot & dry, hot, dry],
-        ["Unevaluable", "Both", "Heat only", "Drought only"], default="Neither",
-    )
-    qualifying = districts.loc[meets_both].sort_values(["state", "district"])
-
-    # A district near either boundary matters when it clears the other criterion.
+    passes = pd.DataFrame({heading: condition.meets(values[heading]) for *_, heading, condition in criteria})
+    met = passes.sum(axis=1)
+    meets_all = evaluated & passes.all(axis=1)
+    merged["Criteria met"] = np.where(~evaluated, "Unevaluable",
+                                      met.astype(str) + f" of {len(criteria)}")
+    qualifying = merged.loc[meets_all].sort_values(["state", "district"])
     near = []
-    for heading, minimum, other_passes in ((heat_heading, heat_minimum, dry), (drought_heading, drought_minimum, hot)):
-        pool = values[heading].loc[evaluated & other_passes]
+    for *_, heading, condition in criteria:
+        others = passes.drop(columns=heading).all(axis=1) & evaluated
+        pool = values[heading].loc[others]
         for meets in (True, False):
-            index = (pool.loc[minimum.meets(pool) == meets] - minimum.value).abs().nsmallest(1).index
+            index = (pool.loc[condition.meets(pool) == meets] - condition.value).abs().nsmallest(1).index
             if len(index):
                 i = index[0]
-                near.append({"district": districts.at[i, "district"], "state": districts.at[i, "state"],
+                near.append({"district": merged.at[i, "district"], "state": merged.at[i, "state"],
                              "indicator": heading, "value": float(pool.at[i]), "meets_cutoff": meets})
-
-    for heading, minimum in zip(headings, (heat_minimum, drought_minimum)):
-        raw = values[heading]
-        shown = raw.round(2)
-        districts[heading] = shown.where(minimum.meets(shown) == minimum.meets(raw), raw)
-    districts["_group"] = districts["Screen result"].map(
-        {"Both": 0, "Heat only": 1, "Drought only": 1, "Neither": 2, "Unevaluable": 3})
-    sort_heading = {"heat": heat_heading, "drought": drought_heading}.get(sort_by)
-    ordering = ["_group", "state", "district"]
-    if sort_heading:
-        districts["_sort"] = -values[sort_heading]
-        ordering.insert(1, "_sort")
-    columns = ["district", "state", *headings, "Screen result"]
-    facts = {"qualifying": [f"{row['district']} ({row['state']})"
-                            for row in qualifying[metadata].to_dict(orient="records")], "near_cutoff": near}
-    if provisional and evaluated.any():
-        sensitivity = []
-        for name, heading, minimum, other_passes, step in (
-            ("heat", heat_heading, heat_minimum, dry, 10), ("drought", drought_heading, drought_minimum, hot, .25),
-        ):
-            if name not in provisional:
-                continue
-            counts = [int((evaluated & other_passes & ScreenMinimum(value).meets(values[heading])).sum())
-                      for value in (minimum.value - step, minimum.value + step)]
-            sensitivity.append((name, step, *counts))
-        facts["sensitivity"] = sensitivity
-    if previous_minima is not None:
-        before_heat, before_drought = previous_minima
-        before = evaluated & before_heat.meets(values[heat_heading]) & before_drought.meets(values[drought_heading])
-        districts["Shortlist change"] = np.select(
-            [meets_both & ~before, before & ~meets_both], ["Entered", "Left"], default="")
-        facts["previous_qualifying"] = int(before.sum())
-        columns.append("Shortlist change")
-    districts = districts.sort_values(ordering)
-    displayed = districts[columns].astype(object)
-    counts = districts["Screen result"].value_counts()
+    merged["_group"] = np.select([meets_all, evaluated], [0, 1], default=2)
+    merged["_met"] = -met
+    merged = merged.sort_values(["_group", "_met", "state", "district"])
+    columns = ["district", "state", *headings, "Criteria met"]
+    shown = merged[columns].copy()
+    shown[headings] = shown[headings].apply(pd.to_numeric, errors="coerce").astype("float64").round(2)
+    shown = shown.astype(object)
+    names = [f"{row['district']} ({row['state']})" for row in qualifying[metadata].to_dict(orient="records")]
+    count = len(qualifying)
+    finding = (f"{count} district{'s' if count != 1 else ''} meet{'s' if count == 1 else ''} all "
+               f"{len(criteria)} criteria" + (f": {', '.join(names[:10])}" if names else "")
+               + (f", and {count - 10} more" if count > 10 else "") + ". "
+               f"All inputs were available for {int(evaluated.sum())} of {len(merged)} districts.")
+    criteria_text = "; ".join(f"{heading} {condition.describe()}" for *_, heading, condition in criteria)
     return OperationResult(
-        operation="screen_heat_drought",
-        title="Heat and meteorological drought screening evidence",
+        operation="screen",
+        title="Districts meeting every stated criterion",
         columns=columns,
-        rows=displayed.where(displayed.notna(), None).to_dict(orient="records"),
-        method=(f"Joined {heat_column} and {drought_column} by published district key. "
-                f"Applied {heat_minimum.symbol}{heat_minimum.value:g} heat days/year and "
-                f"{drought_minimum.symbol}{drought_minimum.value:g} drought months/year to the stored values. "
-                "Values are displayed to two decimals, with extra precision when rounding changes membership."),
-        coverage={"units_total": len(districts), "units_with_both": int(evaluated.sum()),
-                  "units_missing": int(counts.get("Unevaluable", 0)), "units_qualifying": len(qualifying),
-                  "units_heat_only": int(counts.get("Heat only", 0)),
-                  "units_drought_only": int(counts.get("Drought only", 0)),
-                  "units_neither": int(counts.get("Neither", 0))},
-        facts=facts,
-    )
-
-
-def screen_places(
-    frame: pd.DataFrame, column: str, candidates: list[Place], *, review_slots: int, metric_label: str,
-) -> OperationResult:
-    """Prioritize named districts for outdoor-heat assessment using the published annual indicator."""
-    if not 1 <= review_slots <= len(candidates):
-        raise ValueError("Review slots must be within the number of named districts.")
-    roster = pd.DataFrame(
-        [{"district_key": candidate.key, "district": candidate.district, "state": candidate.state}
-         for candidate in candidates],
-    )
-    values = frame.loc[frame["district_key"].isin(roster["district_key"]), ["district_key", column]]
-    scoped = roster.merge(values, on="district_key", how="left", validate="one_to_one")
-    ranking = rank(scoped, column, limit=len(candidates), higher_is_worse=True,
-                   label=metric_label, units="days/year", scope_label="the named districts")
-    rows = ranking.rows
-    evaluated = len(rows)
-    shortlist = [row for row in rows if row["rank"] <= review_slots]
-    tied = [row for row in shortlist if row["rank"] == shortlist[-1]["rank"]] if len(shortlist) > review_slots else []
-    first = shortlist[:len(shortlist) - len(tied)]
-    outside = rows[len(shortlist):]
-
-    def names(group: list[dict[str, Any]]) -> str:
-        return ", ".join(f"{row['district']} ({row['state']})" for row in group)
-
-    if first:
-        qualifier = " among the districts with data" if evaluated < len(candidates) else ""
-        finding = (f"**Review {names(first)} first for outdoor heat{qualifier}.** "
-                   "They have the most projected days per year with outdoor WBGT at or above 30°C "
-                   "among the candidates with values.")
-    elif tied:
-        finding = "**Use local evidence to allocate the review slots among the tied districts.**"
-    else:
-        finding = "**The shortlist is undetermined.** The published data has no value for any named district."
-
-    if tied:
-        remaining = review_slots - len(first)
-        finding += (f" {names(tied)} tie at {tied[0]['value']:g} days/year for "
-                    f"{remaining} remaining review {'slot' if remaining == 1 else 'slots'}.")
-    elif shortlist and outside:
-        alternatives = [row for row in outside if row["rank"] == outside[0]["rank"]]
-        gap = round(shortlist[-1]["value"] - alternatives[0]["value"], DISPLAY_DECIMALS)
-        finding += (f" Closest alternative{'s' if len(alternatives) > 1 else ''} by this measure: {names(alternatives)} "
-                    f"at {alternatives[0]['value']:g} days/year, {gap:g} fewer than the cutoff.")
-
-    valid = np.isfinite(pd.to_numeric(scoped[column], errors="coerce").astype("float64"))
-    missing = scoped.loc[~valid, ["district", "state"]]
-    missing_rows = missing.to_dict(orient="records")
-    coverage = f"{evaluated} of {len(candidates)} named districts had values."
-    if missing_rows:
-        coverage += f" Review priority is unresolved for {names(missing_rows)}."
-        if 0 < evaluated < review_slots:
-            coverage += f" The available values support only {evaluated} of the {review_slots} requested reviews."
-    details = (
-        [{**row, "review status": "Review first"} for row in first]
-        + [{**row, "review status": "Tie at cutoff"} for row in tied]
-        + [{**row, "review status": "Outside shortlist"} for row in outside]
-        + [{**row, "rank": None, "value": None, "review status": "No published value"} for row in missing_rows]
-    )
-    return OperationResult(
-        operation="screen_places",
-        title="Outdoor heat screening evidence",
-        columns=["rank", "district", "state", "value", "review status"],
-        rows=details,
-        method=f"Screened the named districts for {review_slots} reviews using {metric_label}. {ranking.method}",
-        coverage=ranking.coverage,
-        facts={"key_finding": finding, "coverage_text": coverage},
+        rows=shown.where(shown.notna(), None).to_dict(orient="records"),
+        method=(f"Joined the published values by district key and applied the stated cutoffs to the stored values: "
+                f"{criteria_text}. A district must meet all of them; a missing input makes it unevaluable. "
+                "Values are displayed to two decimals."),
+        coverage={"units_total": len(merged), "units_evaluated": int(evaluated.sum()),
+                  "units_missing": int((~evaluated).sum()), "units_qualifying": count},
+        facts={"qualifying": names, "near_cutoff": near, "key_finding": finding},
     )
 
 
@@ -499,53 +406,60 @@ def _compare_places_finding(rows: list[dict[str, Any]], *, units: str, metric_la
             f"({ordered[-1]['value']:g} {units}). This compares this metric only.")
 
 
-def profile(rows: dict[str, Optional[pd.Series]], entries: dict[str, Any], *, scenario: str, period: str,
-            statistic: str, baseline: tuple[str, str], place_label: str) -> OperationResult:
-    """Values of several metrics for one district: baseline, selected future, and change."""
+def headline_profile(rows: dict[str, Optional[pd.Series]], headlines: list[tuple[str, Any]], *, scenario: str,
+                     period: str, statistic: str, baseline: tuple[str, str], place_label: str) -> OperationResult:
+    """Fixed headline metrics for one place: reference value, selected future and change.
+
+    Args:
+        rows: The place's master row for each metric slug, or None when the place has none.
+        headlines: (hazard, MetricEntry) pairs in display order.
+
+    Present-day snapshots (JRC flood) show one value. Metrics without a reference-period
+    value (sea level, already a change) show the future value only. Missing values stay
+    blank, never zero.
+    """
     out: list[dict[str, Any]] = []
     gaps: list[str] = []
-    incomplete: list[str] = []
-    paired: dict[str, dict[str, Any]] = {}
-    for slug, entry in entries.items():
-        row = rows.get(slug)
-        base_col = entry.column(*baseline, statistic)
-        future_col = entry.column(scenario, period, statistic)
-        if row is None or base_col not in row or future_col not in row:
-            gaps.append(entry.label)
-            continue
-        base = pd.to_numeric(pd.Series([row[base_col]]), errors="coerce").iloc[0]
-        future = pd.to_numeric(pd.Series([row[future_col]]), errors="coerce").iloc[0]
-        change = future - base if math.isfinite(base) and math.isfinite(future) else None
-        values = {"metric": entry.label, "units": entry.units, "baseline": _round(base), "future": _round(future),
-                  "change": _round(change)}
-        out.append(values)
-        if values["change"] is None:
-            incomplete.append(entry.label)
+    changes: dict[str, float] = {}
+    for hazard, entry in headlines:
+        row = rows.get(entry.slug)
+        if entry.is_snapshot:
+            reference_column, future_column = None, entry.column("snapshot", "Current", statistic)
         else:
-            paired[slug] = values
-    notes = [f"Not available for this selection: {', '.join(gaps)}."] if gaps else []
-    if incomplete:
-        notes.append(f"Missing a value in one or both periods: {', '.join(incomplete)}.")
-    highlights = []
-    for group in _PROFILE_HIGHLIGHT_GROUPS:
-        slug = next((slug for slug in group if slug in paired), None)
-        if slug is not None:
-            summary = dict(paired[slug])
-            if summary["units"] == "days":
-                summary["units"] = "nights/year" if slug == "tasmin_tropical_nights_gt25" else "days/year"
-            highlights.append(summary)
-    # Match the direction stated in the summary to the displayed endpoint values.
-    changes = [row["future"] - row["baseline"] for row in paired.values()]
+            reference_column = entry.column(*baseline, statistic)
+            future_column = entry.column(scenario, period, statistic)
+        def value(column: Optional[str]) -> Optional[float]:
+            if row is None or column is None or column not in row:
+                return None
+            number = pd.to_numeric(pd.Series([row[column]]), errors="coerce").iloc[0]
+            return float(number) if math.isfinite(number) else None
+        reference, future = value(reference_column), value(future_column)
+        if future is None and reference is None:
+            gaps.append(f"{hazard} ({entry.label})")
+            continue
+        change = future - reference if future is not None and reference is not None else None
+        if change is not None:
+            changes[hazard] = change
+        out.append({"hazard": hazard, "metric": entry.label, "units": entry.units,
+                    "reference": _round(reference), "future": _round(future), "change": _round(change),
+                    "note": ("present-day snapshot" if entry.is_snapshot else
+                             "no reference-period value" if reference_column and reference is None else "")})
+    notes = [f"No published value for this place: {', '.join(gaps)}."] if gaps else []
+    rising = sorted((hazard for hazard, change in changes.items() if change > 0))
+    falling = sorted((hazard for hazard, change in changes.items() if change < 0))
+    finding = (f"For {place_label}, {len(out)} of {len(headlines)} headline hazards have published values."
+               + (f" Values rise for {', '.join(rising)}." if rising else "")
+               + (f" Values fall for {', '.join(falling)}." if falling else ""))
     return OperationResult(
         operation="profile",
-        title=f"Heat indicators for {place_label}",
-        columns=["metric", "units", "baseline", "future", "change"],
+        title=f"Headline climate hazards for {place_label}",
+        columns=["hazard", "metric", "units", "reference", "future", "change", "note"],
         rows=out,
-        method=f"baseline = {baseline[0]} {baseline[1]}; future = {scenario} {period}; statistic = ensemble {statistic}.",
-        coverage={"metrics_requested": len(entries), "metrics_returned": len(out), "metrics_compared": len(paired)},
+        method=(f"Reference = {baseline[0]} {baseline[1]}; future = {scenario} {period}; statistic = ensemble "
+                f"{statistic}. One reviewed headline metric per hazard; flood extent is a present-day snapshot."),
+        coverage={"metrics_requested": len(headlines), "metrics_returned": len(out), "metrics_compared": len(changes)},
         notes=notes,
-        facts={"highlights": highlights, "increasing": sum(value > 0 for value in changes),
-               "decreasing": sum(value < 0 for value in changes), "unchanged": changes.count(0)},
+        facts={"key_finding": finding, "rising": rising, "falling": falling},
     )
 
 

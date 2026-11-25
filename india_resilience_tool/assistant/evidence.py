@@ -3,27 +3,12 @@
 from __future__ import annotations
 
 import json
-import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
 from india_resilience_tool.assistant.catalogue import MetricEntry
-from india_resilience_tool.assistant.context import metric_named
-
-_METHOD_QUESTION = re.compile(
-    r"\b(?:methodology|formula|how (?:is|are|was|were|do|does|did)[^?\n]*\b(?:built|calculat\w*|comput\w*)|"
-    r"(?:which|what) (?:inputs?|weights?))\b", re.IGNORECASE)
-_COMPOSITE = re.compile(r"\b(?:heat[- ]risk (?:index|score)|composite (?:heat[- ])?(?:risk|index))\b", re.IGNORECASE)
-_OTHER_METHOD = re.compile(r"\b(?:cravis|ceew|wbgt|wet bulb|wet-bulb|apparent temperature)\b", re.IGNORECASE)
-_EXTERNAL_INDEX = re.compile(r"\b(?:cravis|kravis|gravis|ceew|external|another (?:source|tool|platform))\b", re.I)
-_RESULT_REFERENCE = re.compile(r"\b(?:this|that)\b|\b(?:your|previous|above) "
-                               r"(?:result|figure|value|number|ranking|calculation)\b", re.I)
-#: Heat-health outcomes that make an advice question a request for health actions (CHG-1009).
-HEAT_HEALTH = re.compile(
-    r"\b(?:heat(?:[- ]related)? (?:deaths?|illness(?:es)?|mortality)|heat[- ]health|heat action plans?|"
-    r"heat ?strokes?|sun ?strokes?)\b",
-    re.IGNORECASE)
+from india_resilience_tool.assistant.metric_cards import CARDS_BY_SLUG
 
 _GUIDE = "IRT Technical Guidance Note, `docs/technical_guidance_note.md`"
 _NASA = "[NASA NEX-GDDP-CMIP6](https://www.nccs.nasa.gov/data-collections/nex-gddp-cmip6/)"
@@ -104,46 +89,38 @@ _METHODS = {
 }
 
 
-def is_method_question(question: str) -> bool:
-    """Check whether a request asks how an indicator was calculated."""
-    return bool(_METHOD_QUESTION.search(question))
+def indicator_method(slugs: list[str], catalogue: dict[str, MetricEntry], *,
+                     bundle_manifest: Optional[Path] = None) -> tuple[str, list[str]]:
+    """Calculation details for the requested published metrics, or a statement that none applies.
 
-
-def is_result_method_followup(question: str) -> bool:
-    """Recognize a methodology question referring to the preceding result."""
-    return is_method_question(question) and bool(_RESULT_REFERENCE.search(question))
-
-
-def indicator_method(question: str, catalogue: dict[str, MetricEntry], *,
-                     bundle_manifest: Optional[Path] = None) -> Optional[tuple[str, list[str]]]:
-    """Return reviewed calculation details for clearly requested published measures."""
-    if not is_method_question(question):
-        return None
-    named = [slug for slug, entry in catalogue.items() if metric_named(question, entry.label, slug)]
-    if _COMPOSITE.search(question) and _EXTERNAL_INDEX.search(question):
-        return ("For that external score, share the exact index title, release, or methodology link. "
-                "The source should identify its input indicators, how they are put on a common scale, "
-                "how weights are assigned, and how the components are combined.", [])
-    composite = bool(_COMPOSITE.search(question) and not _OTHER_METHOD.search(question))
-    if not composite and (len(named) != 1 or named[0] not in _METHODS):
-        return None
-    parts = []
-    if composite:
-        parts.append("IRT has no approved composite heat-risk index. It publishes separate physical indicators. "
-                     "There are no approved component weights or composite input list. If you mean a score "
-                     "from another source, share the index title or methodology link.")
-    measures = named or [slug for slug in ("txge35_extreme_heat_days",) if slug in catalogue]
-    records = [(catalogue[slug], _METHODS[slug]) for slug in measures if slug in _METHODS]
-    sections = dict.fromkeys(record.section for _, record in records)
-    parts.extend(f"**{metric.label}**\n\nInput series are {record.inputs}. {record.calculation} "
-                 f"For illustration, {record.example[0].lower() + record.example[1:]}"
-                 for metric, record in records)
-    if sections:
-        parts.append("District values use physical area overlap to average grid-cell results. Period means summarize "
-                     "annual values for each model. A published ensemble mean weights available models equally. "
-                     "When IRT calculates an ensemble median, each eligible model contributes one value. "
-                     "These are spatial and model aggregation rules for climate-model outputs.")
-    citations = [f"{_GUIDE}, §§2 and 4" + (f" and {', '.join(sections)}." if sections else "."),
+    An empty ``slugs`` list means the question did not name a published metric, for example a
+    composite heat-risk score: IRT has none, so the answer asks for the external source.
+    """
+    if not slugs:
+        return ("IRT has no approved composite index: it publishes separate physical indicators, with no "
+                "component weights or composite input list. If you mean a score from another source, share the "
+                "index title or methodology link; that source should identify its input indicators, how they are "
+                "put on a common scale, how weights are assigned, and how the components are combined.", [])
+    parts, sections = [], []
+    for slug in slugs:
+        metric, record = catalogue.get(slug), _METHODS.get(slug)
+        if metric is None:
+            continue
+        if record is not None:
+            sections.append(record.section)
+            parts.append(f"**{metric.label}**\n\nInput series are {record.inputs}. {record.calculation} "
+                         f"For illustration, {record.example[0].lower() + record.example[1:]}")
+        else:
+            card = CARDS_BY_SLUG.get(slug)
+            summary = card.measures if card else metric.description
+            parts.append(f"**{metric.label}**\n\n{summary} {metric.description} "
+                         "IRT has no worked calculation record for this indicator yet.")
+    parts.append("District values use physical area overlap to average grid-cell results. Period means summarize "
+                 "annual values for each model. A published ensemble mean weights available models equally. "
+                 "When IRT calculates an ensemble median, each eligible model contributes one value. "
+                 "These are spatial and model aggregation rules for climate-model outputs.")
+    unique = list(dict.fromkeys(sections))
+    citations = [f"{_GUIDE}, §§2 and 4" + (f" and {', '.join(unique)}." if unique else "."),
                  f"Climate projection source — {_NASA}."]
     if bundle_manifest and bundle_manifest.is_file():
         try:
@@ -152,7 +129,7 @@ def indicator_method(question: str, catalogue: dict[str, MetricEntry], *,
             if type(version) is int:
                 citations.append(f"Published bundle schema version {version}.")
             signature = release.get("shade_method_signature")
-            if any("wbgt_" in slug for slug in measures) and isinstance(signature, str):
+            if any("wbgt_" in slug for slug in slugs) and isinstance(signature, str):
                 citations.append(f"Published shade method signature `{signature}`.")
         except (OSError, ValueError, AttributeError):
             citations.append("The published bundle version could not be read.")

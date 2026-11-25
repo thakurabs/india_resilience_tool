@@ -154,8 +154,8 @@ an isolated experiment, not a replacement operational rule.
 
 The [assistant product scope and architecture](assistant/ARCHITECTURE.md) describes
 place assessment, location screening, and future comparison for planning users
-(CHG-0817). The **Ask IRT** pilot uses published district heat indicators
-(CHG-0963) and supports a joint screen for heat and drought (CHG-0968).
+(CHG-0817). Its "Direction" section records the rulings of 2026-11-24 that the
+current assistant follows.
 
 Start the dashboard with `streamlit run main.py` and select **Ask IRT**.
 The Streamlit server needs access to the published `processed_optimised` bundle
@@ -164,25 +164,61 @@ and a running Ollama instance with `gpt-oss:20b`. It connects to
 The chat stays available when switching dashboard views in the same session.
 Use **New chat** to clear the conversation. Reloading the browser starts a new session.
 
-The UI and CLI share the same assistant in `india_resilience_tool/assistant/`.
-The assistant validates the analysis plan, runs the calculation on published data,
-and checks numbers quoted in its answers. It discloses draft interpretations and
-defaults with the method and provenance. Explicit shortlist sizes, comparison
-windows, and threshold operators carry through validation. If a question needs
-clarification, reply to the focused question or start a complete new request.
-When the required observation series or daily threshold count is unavailable,
-the assistant names the gap. Rankings, comparisons, and threshold crossings
-include a finding computed from the results.
-Routine district heat profiles summarize distinct indicators and coverage from
-the computed table after planning (CHG-0975). For model calls, the CLI
-`--trace` and `--json` outputs include server timings and token counts when
-the backend supplies them.
+To use the CLI:
+
+```bash
+python -m india_resilience_tool.assistant.cli "Which five districts in Maharashtra will see the most extreme-heat days by mid-century?"
+python -m india_resilience_tool.assistant.cli --chat --think medium
+python -m india_resilience_tool.assistant.cli --json --trace "Profile Nagpur"
+```
+
+### How it answers (CHG-1015)
+
+The model interprets every question; code checks and computes. Planning takes two
+short model steps (`india_resilience_tool/assistant/planner.py`):
+
+1. **Task.** The model classifies the request: place profile, ranking, place or
+   period comparison, threshold crossing, model agreement, screen on several
+   conditions, daily calculation, method question, advice, or unsupported. It also
+   extracts the places, state and any scenario, period or statistic the user stated.
+2. **Metrics.** Code passes the model a shortlist of the plain-language
+   [metric cards](india_resilience_tool/assistant/metric_cards.py). The model picks the
+   metric(s) and gives a one-line reason, which the answer shows. When readings would
+   differ materially, it asks one clarifying question instead.
+
+Code checks each step against the published data and the user's words. A failed check
+goes back to the model with its reason, at most twice; code never substitutes its own
+metric or task. Cutoffs and thresholds must come from the user: a proposed number the
+user did not state is sent back, so the assistant asks for it. A place name that
+matches several districts always becomes a question. The calculations, coverage, ties,
+model spread and the opening finding are written by code. For rankings, comparisons,
+crossings and model agreement, the model then explains the result, and numbers it
+quotes are checked against the result.
+
+A place profile uses a fixed headline set, one metric per hazard (daytime heat,
+night-time heat, humid heat, outdoor heat stress, extreme rainfall, drought, cold,
+river flooding, sea level), defined in `catalogue.py` and awaiting review. The JRC
+flood layers are present-day snapshots without scenarios. Blocks are ranked within
+one named state.
+
+Questions about what to do about heat-related illness or deaths are declined (D3
+option A, CHG-1009). For one named district, the answer attaches its headline hazard
+profile and points to the NCDC national action plan and state or district heat action
+plans without summarising them. Guidance quoted from curated official documents is
+the long-term goal (BL-0039).
+
+Thinking level matters. In the 2026-11-25 live check, `--think low` answered in 3–25 s
+but chose metrics less well; `medium` answered in 6–65 s and handled the method and
+onset questions correctly. The CLI and Streamlit view default to `low`. For model
+calls, `--trace` and `--json` show server timings and token counts.
+
+### Published metrics and models
 
 Ask IRT uses only the 60 metrics published in the web tool, taken from the vendor
 delivery `shared_data_20261029` (CHG-1013). Exposure and context metrics in the
 local bundle are excluded. When a metric is added to the tool, add it to
-`india_resilience_tool/assistant/permitted_metrics.py` and confirm the list with
-`python -m tools.optimized.assistant_permitted_metrics`.
+`india_resilience_tool/assistant/permitted_metrics.py`, give it a metric card, and
+confirm the list with `python -m tools.optimized.assistant_permitted_metrics`.
 
 Ask IRT leaves CMCC-CM2-SR5 and TaiESM1 out of every metric that needs daily
 temperature, following the 2026-10-19 ruling on their defective temperature
@@ -190,174 +226,26 @@ files (CHG-1001). The published bundle still includes them, so the assistant
 recomputes period means, medians and model counts from the remaining models.
 Its values for temperature metrics can therefore differ from the dashboard's.
 The first question about a metric and state takes a few seconds longer while
-the values are recomputed.
-
-Ask IRT can also compare heat, heavy rainfall and meteorological drought in
-a district brief when their published period values are available (CHG-0976).
-For heat-risk comparisons between two named districts, it can show a scoped
-indicator comparison and identify the local evidence needed to assess impacts.
-A broad shortlist with a specified geography and size can ask which heat
-condition to prioritize and carry those choices into the next turn (CHG-0977).
-Supported indicator-method questions use reviewed references (CHG-0978).
-Ask how a published indicator was calculated to see its input variables,
-calculation and a worked example (CHG-0985).
-Questions asking what to do about heat-related illness or deaths are declined
-(CHG-1009). For one named district, the answer attaches its published heat
-profile and points to the NCDC national action plan and state or district heat
-action plans without summarising them. Guidance quoted from curated official
-documents is the long-term goal (BL-0039).
-
-Try “Do models agree which districts in Maharashtra will see the largest
-increase in extreme heat days by mid-century?” Ask IRT builds a shortlist
-within each model, comparing annual means for the selected window with the
-1990–2010 model reference. It reports how many models selected each district
-and how many districts had complete annual values in all eligible models
-(CHG-0979).
-For a broad geographic agreement question, Ask IRT compares heat, heavy
-rainfall and meteorological drought on shared model and district coverage.
-It reports a separate result per indicator. Broad heat comparisons between
-two named districts show daytime heat, hot nights and humid heat where
-available (CHG-0984).
-
-### Heat shortlists for planning decisions
-
-Ask IRT can screen published districts or blocks across India or within one
-state (CHG-0980). State the decision, geography, and shortlist size. Ask IRT
-keeps those selections if it needs to ask about the planning purpose or the
-data-centre heat-rejection design.
-
-- “Which ten blocks in Maharashtra should we review for hospital surge
-  preparedness by mid-century?” ranks days in sustained hot spells and
-  shows warm-night and humid-heat context where available.
-- “Which ten districts across India should we shortlist to protect outdoor
-  workers?” ranks days when modeled outdoor WBGT reaches 30°C.
-- “Which ten districts in India should we shortlist for a data centre with
-  dry heat rejection?” ranks from lower to higher March–May dry-bulb
-  temperature. Evaporative heat rejection uses wet-bulb temperature.
-
-Each result uses one ranking measure. It includes ties at the cutoff, reports
-coverage, and checks whether membership varies across models when there are
-enough complete annual series. Estimating hospital bed shortfalls or site
-electricity bills requires additional local data.
-
-With a published catchment forecast, Ask IRT can rank districts by peak
-daily unmet hospital beds (CHG-0987). Ask “Rank the top five districts in
-Maharashtra by projected hospital bed shortfall.” Set
-`IRT_ASSISTANT_BED_FORECAST` to the local forecast JSON, or place it at
-`health_bed_forecast.json` in the optimized bundle. Use both dates in
-`YYYY-MM-DD` form to narrow the forecast window.
-[Forecast input contract](#hospital-bed-forecast-contract)
-
-For a broad heat-risk request with a stated geography and shortlist size,
-Ask IRT returns a provisional daytime heat screen using days with Tmax
-≥35°C (CHG-0981). For example, ask “Which five districts across India have
-the highest heat risk?” Then state a purpose, such as “Hospital
-preparedness,” to refine the list while keeping the geography, size and
-climate selections.
-
-#### Hospital bed forecast contract
-
-The JSON input uses `schema_version: 1` and has a `source`, upstream
-`method`, named `scenario`, `as_of`, `start_date`, and `end_date`. Dates
-use ISO format. `catchments` maps each non-overlapping reporting catchment ID
-to a canonical district key. The `daily` array supplies `catchment`, `date`,
-`expected_occupied_beds`, and `staffed_beds`. Both counts represent beds
-under the same forecast assumptions. The input uses aggregate data.
-
-For each day, IRT sums positive demand-minus-capacity differences across
-catchments in the district. It reports the largest daily shortfall in beds
-and the sum of the daily shortfalls in bed-days. A district needs a value
-for every listed catchment and every selected date. Missing or null values
-leave it unevaluable. The release supplies climate hazard indicators. The
-bed-shortfall analysis requires a separate validated forecast input.
+the values are recomputed; a first block ranking can take about 45 s.
 
 ### Daily climate pilot
 
-The optional Track 2 dataset lets Ask IRT calculate custom threshold counts,
-longest spells, seasonal totals and means, trends, and changes in variability
-for a named district. Set `IRT_ASSISTANT_DAILY_DIR` to the published pilot
-directory before starting Streamlit or CLI. The runtime also looks in
-`daily_series/` inside the optimized bundle. The pilot includes Nagpur, Pune
-and Cuttack. The model-only CHG-0988 bundle has daily Tmax from 23
-historical simulations (1951–2014) and the same models under SSP2-4.5 and
-SSP5-8.5 (2015–2100). Other variables retain the original three-model
-SSP2-4.5 coverage. Ask IRT uses climate-model outputs. An observation-only
-question needs an observed record.
-
-Decision shortlists use complete, matched models across eligible places where
-possible. The labeled published statistic is the fallback for sparse model
-coverage. Named-district heat comparisons summarize differences paired within
-each model. A follow-up asking how an IRT result was calculated returns the
-method used for that result.
-
-Threshold-onset answers distinguish the earliest complete modeled window
-from a crossing bracketed by an earlier below-threshold window. Future
-period summaries report the median, full range and count across models
-with complete years. Scenario comparisons use the same models.
+The optional daily dataset lets Ask IRT calculate custom threshold counts, longest
+spells, seasonal totals and means, trends, changes in variability, and the onset of
+an annual count for a named pilot district. Set `IRT_ASSISTANT_DAILY_DIR` to the
+published pilot directory before starting Streamlit or the CLI; the runtime also
+looks in `daily_series/` inside the optimized bundle. The pilot covers Nagpur, Pune
+and Cuttack. The CHG-0988 bundle has daily Tmax from historical simulations
+(1951–2014) and SSP2-4.5 and SSP5-8.5 projections (2015–2100); other variables keep
+the original three-model SSP2-4.5 coverage. Observed series are read when the bundle
+includes them (planned in CHG-1007). A threshold that no published metric uses, such
+as days above 40°C, is calculated on the daily series.
 [Build and verification commands](tools/README.md#expand-daily-tmax-chg-0988)
 
-Try “How many nights above 28°C will Cuttack see in June through September,
-2040–2050 under SSP2-4.5?” or “How many days above 40°C do the models project
-for Pune in 2081–2100 under SSP5-8.5?” Ask IRT shows annual evidence as a chart.
-CLI `--json` includes the same chart data. The calculation applies thresholds
-to the **district area-average series** for each model and year. It reports
-source, calendar coverage and the selected months.
-
-To use the CLI:
-
-```bash
-python -m india_resilience_tool.assistant.cli "Which five districts in Maharashtra will see the most extreme-heat days by mid-century?"
-python -m india_resilience_tool.assistant.cli --chat
-```
-
-Try this two-turn district ranking in **Ask IRT** or CLI chat mode (CHG-0962).
-
-1. Click **Rank Maharashtra districts by extreme-heat days** or ask “What are the five districts in Maharashtra with the most days at or above 35°C under SSP2-4.5 in 2040–2060? Use the ensemble mean.”
-2. “Only include districts averaging more than 90 nights a year above 25°C.”
-
-The follow-up applies one explicit tropical-night condition to the full district
-pool, then uses the previous ranking order and climate selections. The result
-shows both annual indicators and how many published districts could be evaluated.
-Open **Method and provenance** to inspect the calculation and climate selections.
-
-To screen for both heat and drought (CHG-0968), ask “Which districts face both
-serious heat and drought concerns?” The first reply applies any missing
-cutoffs provisionally and shows sensitivity to changing each provisional
-minimum separately (CHG-0982). You can confirm them or supply new minimums. The screen
-applies both cutoffs to the selected climate window and reports coverage,
-qualifying districts, and the districts nearest each cutoff. Open **Full district
-evidence** to inspect the results, including districts with missing values.
-
-Try “What if we use 1.75 months?” to change only the drought cutoff and see
-which districts enter or leave. An explicit single question also works:
-
-> Screen districts across India for heat and drought using at least 100 heat days
-> with Tmax ≥35°C and at least 2 drought months with SPI-3 below −1. Use SSP2-4.5,
-> 2040–2060, ensemble mean.
-
-These cutoffs are examples for planning. The indicators summarize annual
-conditions over the projection window. Testing same-month heat and drought
-events requires time-aligned inputs.
-
-To revise a shortlist for outdoor workers (CHG-0967), ask “Which five districts
-across India have the highest heat risk?” and follow up with “I meant humid heat
-affecting outdoor workers. Reconsider the shortlist.” The follow-up keeps the
-requested geography and shortlist size even after a decline. It ranks annual days
-with outdoor WBGT at or above 30°C and reports how many districts had values.
-
-For a decision brief about where to investigate outdoor heat further (CHG-0966),
-give 2–10 candidate districts, how many you can review, and the planning window.
-For example:
-
-> Our department can assess three of these eight districts for outdoor workers in
-> 2040–2060 under SSP2-4.5. Which should we review first? Districts: Akola, Dhule,
-> Jalgaon, Nagpur, Nandurbar, Parbhani, Wardha and Yavatmal.
-
-The brief uses projected annual days with outdoor WBGT at or above 30°C. It
-identifies the review priorities, the nearest alternative or ties at the cutoff,
-the number of candidates with data, and the local evidence needed for a detailed
-assessment. Open **Full candidate table** to inspect all named districts. Give
-the state in parentheses where a name is shared between districts.
+Try “How many days above 40°C do the models project for Pune in 2081–2100 under
+SSP5-8.5?” Ask IRT shows annual evidence as a chart; CLI `--json` includes the same
+chart data. Thresholds apply to the **district area-average series** for each model
+and year.
 
 The [representative question set](assistant/REPRESENTATIVE_QUESTIONS.md) is a
 working draft (CHG-0822): 43 questions and two conversation sequences, each

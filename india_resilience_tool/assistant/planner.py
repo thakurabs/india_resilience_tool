@@ -1,0 +1,632 @@
+"""Model-led planning: the model proposes, code checks and never substitutes (CHG-1015).
+
+Two short model steps suit a small model (ARCHITECTURE.md "Direction", rulings 1-4 and 9):
+
+1. **Task.** Classify the request and extract places, geography, selections and any daily
+   fields. Output follows ``TASK_SCHEMA``.
+2. **Metrics.** For tasks that need metrics, code passes a shortlist of metric cards and the
+   model picks the metric(s), states a one-line reason and any user-stated cutoffs, or asks
+   a clarifying question. Output follows ``METRIC_SCHEMA``.
+
+Code validates each step against the catalogue, the published selections and the user's
+words. A failed check returns its reason to the model (at most ``MAX_REVISIONS`` times);
+code never replaces the model's operation or metric with its own choice. Cutoffs must come
+from the user: a number in a proposed cutoff that does not appear in the conversation is
+sent back. Place names that match several districts always become a clarification.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import asdict, dataclass, field
+from typing import Any, Optional
+
+from india_resilience_tool.assistant.catalogue import DEFAULTS, SNAPSHOT, MetricEntry
+from india_resilience_tool.assistant.context import (
+    DEFAULT, MODEL, USER, Choice, stated_period, stated_scenario, stated_statistic,
+)
+from india_resilience_tool.assistant.daily_climate import (
+    DAILY_OPERATIONS, DAILY_SOURCES, DAILY_STATISTICS, DailyQuery, DailyRequest, DailyRequestError, build_daily_query,
+)
+from india_resilience_tool.assistant.data import Place, resolve_place
+from india_resilience_tool.assistant.llm import ChatModel, ModelError, parse_json
+from india_resilience_tool.assistant.metric_cards import CARDS, CARDS_BY_SLUG, MetricCard
+from india_resilience_tool.assistant.operations import Condition
+from india_resilience_tool.data.daily_climate import DailyClimateReader, DailyProduct
+
+TASKS = ("profile", "rank", "compare_places", "compare_periods", "threshold_crossing", "model_agreement",
+         "spatial_agreement", "screen", "daily", "method", "advice", "unsupported", "clarify")
+#: Tasks whose metrics the model chooses in step 2.
+METRIC_TASKS = frozenset({"rank", "compare_places", "compare_periods", "threshold_crossing", "model_agreement",
+                          "spatial_agreement", "screen", "method"})
+SINGLE_PLACE_TASKS = frozenset({"profile", "compare_periods", "threshold_crossing", "model_agreement", "daily"})
+SINGLE_METRIC_TASKS = frozenset({"compare_periods", "threshold_crossing", "model_agreement", "spatial_agreement"})
+YEARLY_MODEL_TASKS = frozenset({"threshold_crossing", "model_agreement", "spatial_agreement"})
+UNSUPPORTED_CATEGORIES = ("observed_records", "missing_metric", "composite_risk", "other")
+FAMILIES = tuple(sorted({card.family for card in CARDS}))
+COMPARATORS = ("≥", ">", "≤", "<")
+MAX_REVISIONS = 2
+MAX_LIMIT = 50
+CARD_SHORTLIST = 10
+SCENARIOS = ("historical", "ssp245", "ssp585")
+
+_NULLABLE_STRING = {"type": ["string", "null"]}
+_NULLABLE_NUMBER = {"type": ["number", "null"]}
+TASK_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "task": {"type": "string", "enum": list(TASKS)},
+        "places": {"type": "array", "items": {"type": "string"}},
+        "state": _NULLABLE_STRING,
+        "level": {"type": "string", "enum": ["district", "block"]},
+        "limit": {"type": ["integer", "null"]},
+        "scenario": {"type": ["string", "null"], "enum": [*SCENARIOS, None]},
+        "period": _NULLABLE_STRING,
+        "statistic": {"type": ["string", "null"], "enum": ["mean", "median", None]},
+        "compare_scenario": {"type": ["string", "null"], "enum": [*SCENARIOS, None]},
+        "compare_period": _NULLABLE_STRING,
+        "families": {"type": "array", "items": {"type": "string", "enum": list(FAMILIES)}},
+        "daily": {"type": ["object", "null"], "properties": {
+            "variable": {"type": "string", "enum": ["pr", "tasmax", "tasmin", "tas"]},
+            "source": {"type": "string", "enum": list(DAILY_SOURCES)},
+            "first_year": {"type": ["integer", "null"]}, "last_year": {"type": ["integer", "null"]},
+            "months": {"type": "array", "items": {"type": "integer"}},
+            "statistic": {"type": "string", "enum": list(DAILY_STATISTICS)},
+            "operation": {"type": "string", "enum": list(DAILY_OPERATIONS)},
+            "daily_comparator": {"type": ["string", "null"], "enum": [*COMPARATORS, None]},
+            "daily_value": _NULLABLE_NUMBER,
+            "annual_comparator": {"type": ["string", "null"], "enum": [*COMPARATORS, None]},
+            "annual_value": _NULLABLE_NUMBER,
+            "windows": {"type": "array", "items": {"type": "array", "items": {"type": "integer"}}},
+        }, "required": ["variable", "source", "statistic", "operation", "first_year", "last_year", "months",
+                        "daily_comparator", "daily_value", "annual_comparator", "annual_value"]},
+        "clarify_question": _NULLABLE_STRING,
+        "clarify_options": {"type": "array", "items": {"type": "string"}},
+        "unsupported_category": {"type": ["string", "null"], "enum": [*UNSUPPORTED_CATEGORIES, None]},
+        "unsupported_reason": _NULLABLE_STRING,
+    },
+    "required": ["task", "places", "families", "clarify_question", "clarify_options"],
+}
+METRIC_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "kind": {"type": "string", "enum": ["choose", "clarify"]},
+        "metrics": {"type": "array", "items": {"type": "string"}},
+        "reason": _NULLABLE_STRING,
+        "conditions": {"type": "array", "items": {"type": "object", "properties": {
+            "metric": {"type": "string"}, "comparator": {"type": "string", "enum": list(COMPARATORS)},
+            "value": {"type": "number"}}, "required": ["metric", "comparator", "value"]}},
+        "threshold": {"type": ["object", "null"], "properties": {
+            "comparator": {"type": "string", "enum": list(COMPARATORS)}, "value": {"type": "number"}}},
+        "clarify_question": _NULLABLE_STRING,
+        "clarify_options": {"type": "array", "items": {"type": "string"}},
+    },
+    "required": ["kind", "metrics", "reason", "clarify_question", "clarify_options"],
+}
+
+_TASK_GUIDE = """You read a user's question about climate in Indian districts and blocks and return a JSON task.
+You never compute numbers. Code runs the analysis on published climate-model data.
+
+Tasks:
+- profile: overview of one place's climate hazards ("main concerns", "tell me about"). places = [one place].
+- rank: top or bottom places by one metric. Use state (or places as a list of candidates) for scope, [] and no state for all India. Use limit.
+- compare_places: two to ten named places side by side, on one or more metrics. Use for "how or why does A differ from B"; the answer reports values only.
+- compare_periods: one place, one metric, between two periods or scenarios (default comparison: historical 1990-2010).
+- threshold_crossing: when one place's yearly value of a published metric first reaches a user-stated level.
+- model_agreement: do climate models agree on the direction of change for one place and one metric.
+- spatial_agreement: do models agree on which districts change most (within a state or India).
+- screen: districts meeting two or more conditions on different metrics (for example hot AND dry).
+- daily: a custom calculation on daily series (user-chosen daily threshold, spells, seasonal totals, trends, variability, onset of an annual count) for one district. Fill "daily".
+- method: how a published indicator is calculated, or questions about a composite index.
+- advice: what someone should do (actions, policies, interventions, preventing deaths or illness).
+- unsupported: outside what the data can answer; give unsupported_category and unsupported_reason.
+- clarify: the request is too ambiguous to classify; give clarify_question and two to four clarify_options.
+
+Rules:
+- families: hazard groups the question is about: {families}. Leave [] for profile, advice and unsupported.
+- Put every place the user names in places, spelled as written. Use state only if the user names it.
+- Leave scenario, period and statistic null unless the user states them. Mid-century = 2040-2060, near term = 2020-2040, late century = 2060-2080, high emissions = ssp585, intermediate = ssp245.
+- "historical" with 1990-2010 is a model simulation of past years, not observations or today's climate.
+- Never invent a number. Thresholds and cutoffs come only from the user's words.
+- Published temperature thresholds: daily maximum 30 and 35°C, nights above 25 and 28°C, nights at or below 10 and 5°C,
+  days at or below 15°C. A different threshold (for example days above 40°C) needs task daily.
+- Questions about observed weather records use daily with source "observed".
+- Return only the JSON task."""
+
+_METRIC_GUIDE = """You choose which published metric(s) answer the user's question, from the cards below.
+Each card says what the metric measures, what it is for and what it cannot show.
+
+Rules:
+- Choose the metric that clearly fits best and give a one-sentence reason a planner would understand.
+- If plausible readings would give materially different answers (for example "heat risk" could mean
+  daytime extremes, hot nights, humid heat or outdoor work), return kind "clarify" with a short question and
+  two to four options taken from the cards. Do not use the word "risk" in the question.
+- Never invent a cutoff, weight or composite score. conditions and threshold may only use numbers the user
+  stated. If a screen or threshold needs a number the user did not give, return kind "clarify" and ask for it.
+- Task "{task}": {task_rule}
+- Use metric ids exactly as written on the cards.
+- Return only the JSON."""
+
+_TASK_RULES = {
+    "rank": "choose one metric; add at most one condition the user stated as a filter.",
+    "compare_places": "choose one to four metrics that answer the comparison.",
+    "compare_periods": "choose one metric.",
+    "threshold_crossing": "choose one metric and give the user's threshold in that metric's units.",
+    "model_agreement": "choose one metric.",
+    "spatial_agreement": "choose one metric.",
+    "screen": "choose two or more metrics and give one user-stated condition for each.",
+    "method": "list the metrics whose calculation is asked about; [] for a composite or external index.",
+}
+_NUMBER = re.compile(r"[−-]?\d+(?:\.\d+)?")
+
+
+@dataclass
+class Plan:
+    """A checked plan: an analysis to run, a clarification to ask, or a decline."""
+
+    kind: str  # "analysis", "clarify" or "unsupported"
+    task: Optional[str] = None
+    metrics: list[MetricEntry] = field(default_factory=list)
+    reason: Optional[str] = None
+    places: list[Place] = field(default_factory=list)
+    state: Optional[str] = None
+    level: str = "district"
+    limit: int = 5
+    scenario: str = DEFAULTS["scenario"]
+    period: str = DEFAULTS["period"]
+    statistic: str = DEFAULTS["statistic"]
+    compare_scenario: Optional[str] = None
+    compare_period: Optional[str] = None
+    origins: dict[str, Choice] = field(default_factory=dict)
+    conditions: list[tuple[MetricEntry, Condition]] = field(default_factory=list)
+    threshold: Optional[Condition] = None
+    daily_query: Optional[DailyQuery] = None
+    daily_product: Optional[DailyProduct] = None
+    clarify_question: Optional[str] = None
+    clarify_options: list[str] = field(default_factory=list)
+    unsupported_category: Optional[str] = None
+    unsupported_reason: Optional[str] = None
+    snapshot: bool = False
+    computed_statistic: Optional[str] = None
+    analysis_method: Optional[str] = None
+    analysis_source: Optional[str] = None
+
+    @property
+    def metric(self) -> Optional[MetricEntry]:
+        """The first chosen metric, if any."""
+        return self.metrics[0] if self.metrics else None
+
+    @property
+    def operation(self) -> Optional[str]:
+        """Alias of ``task`` for presentation code."""
+        return self.task
+
+    def summary(self) -> dict[str, Any]:
+        """Compact, JSON-safe view for traces, follow-ups and the explanation prompt."""
+        fields: dict[str, Any] = {
+            "kind": self.kind, "task": self.task, "metrics": [m.slug for m in self.metrics], "reason": self.reason,
+            "places": [p.label for p in self.places], "state": self.state, "level": self.level, "limit": self.limit,
+            "scenario": self.scenario, "period": self.period, "statistic": self.statistic,
+            "origins": {k: {"origin": c.origin, "inherited": c.inherited} for k, c in self.origins.items()},
+        }
+        if self.compare_period:
+            fields["compare"] = [self.compare_scenario, self.compare_period]
+        if self.conditions:
+            fields["conditions"] = [{"metric": m.slug, "comparator": c.comparator, "value": c.value}
+                                    for m, c in self.conditions]
+        if self.threshold:
+            fields["threshold"] = {"comparator": self.threshold.comparator, "value": self.threshold.value}
+        if self.daily_query is not None:
+            fields["daily_query"] = asdict(self.daily_query)
+        if self.unsupported_category:
+            fields["unsupported_category"] = self.unsupported_category
+        if self.computed_statistic:
+            fields["computed_statistic"] = self.computed_statistic
+        return fields
+
+
+@dataclass(frozen=True)
+class Turn:
+    """What the planner needs from the conversation."""
+
+    question: str
+    previous: Optional[Plan] = None
+    pending_question: Optional[str] = None
+    pending_asked: Optional[str] = None
+
+    @property
+    def words(self) -> str:
+        """Every user-written text the plan may rely on."""
+        return "\n".join(part for part in (self.pending_question, self.question) if part)
+
+    def prompt(self) -> str:
+        """The user message for the model."""
+        if self.pending_question:
+            return (f"Original question: {self.pending_question}\nYou asked: {self.pending_asked}\n"
+                    f"The user replied: {self.question}\nReturn the plan for the original question using the reply.")
+        if self.previous is not None:
+            return (f"Previous plan (keep its fields unless the new message changes them): "
+                    f"{json.dumps(self.previous.summary(), ensure_ascii=False)}\n\nNew message: {self.question}")
+        return self.question
+
+
+def shortlist_cards(question: str, families: list[str], catalogue: dict[str, MetricEntry],
+                    limit: int = CARD_SHORTLIST) -> list[MetricCard]:
+    """Cards most relevant to the question: named families first, then word overlap.
+
+    This narrows what the model reads; it does not choose. The model may name any metric
+    on the shortlist, and a metric named in the question is always included.
+    """
+    words = _stems(question)
+    def overlap(card: MetricCard) -> int:
+        text = " ".join((card.slug.replace("_", " "), card.family, card.measures, *card.use_for,
+                         catalogue[card.slug].label))
+        return len(words & _stems(text))
+    eligible = [card for card in CARDS if card.slug in catalogue]
+    named = [card for card in eligible if card.slug in question or catalogue[card.slug].label.lower() in question.lower()]
+    ranked = sorted(eligible, key=lambda card: (card.family not in families, -overlap(card), card.slug))
+    return list(dict.fromkeys([*named, *ranked]))[:max(limit, len(named))]
+
+
+def _card_text(card: MetricCard, entry: MetricEntry) -> str:
+    related = "; ".join(f"{slug}: {why}" for slug, why in card.related)
+    return (f"- {card.slug} — {entry.label} [{entry.units}]. Measures: {card.measures} Use for: "
+            f"{'; '.join(card.use_for)}. Not for: {card.not_for}"
+            + (f" Related: {related}." if related else "") + (f" Note: {card.notes}" if card.notes else ""))
+
+
+class Planner:
+    """Turns a user turn into a checked ``Plan`` with at most two short model steps."""
+
+    def __init__(self, model: ChatModel, catalogue: dict[str, MetricEntry], places: list[Place],
+                 daily: Optional[DailyClimateReader] = None) -> None:
+        self.model = model
+        self.catalogue = catalogue
+        self.places = places
+        self.daily = daily
+
+    # ----- model steps ---------------------------------------------------------------------
+    def _ask_model(self, system: str, user: str, schema: dict[str, Any], check, trace: list,
+                   step: str) -> tuple[Optional[dict[str, Any]], list[str]]:
+        """Ask, check, and send failed checks back at most ``MAX_REVISIONS`` times."""
+        messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
+        errors: list[str] = []
+        for attempt in range(1, MAX_REVISIONS + 2):
+            reply = self.model.chat(messages, schema=schema)
+            try:
+                raw = parse_json(reply.text)
+                errors = check(raw)
+            except ModelError as exc:
+                raw, errors = None, [str(exc)]
+            trace.append({"step": step, "attempt": attempt, **reply.trace_metrics(), "raw": raw, "errors": errors})
+            if not errors:
+                return raw, []
+            messages += [{"role": "assistant", "content": reply.text},
+                         {"role": "user", "content": "That is not valid: " + "; ".join(errors) + ". Return a corrected JSON."}]
+        return None, errors
+
+    def plan(self, turn: Turn, trace: list) -> tuple[Optional[Plan], list[str]]:
+        """Return a checked plan, or None with the reasons the model could not fix."""
+        system = _TASK_GUIDE.format(families=", ".join(FAMILIES))
+        resolved: dict[str, Any] = {}
+
+        def check_task(raw: dict[str, Any]) -> list[str]:
+            resolved.clear()
+            errors, plan = self._check_task(raw, turn)
+            resolved["plan"] = plan
+            return errors
+
+        raw, errors = self._ask_model(system, turn.prompt(), TASK_SCHEMA, check_task, trace, "task")
+        if raw is None:
+            return None, errors
+        plan: Plan = resolved["plan"]
+        if plan.kind != "analysis" or plan.task not in METRIC_TASKS:
+            return plan, []
+        cards = shortlist_cards(turn.words, raw.get("families") or [], self.catalogue)
+        system = _METRIC_GUIDE.format(task=plan.task, task_rule=_TASK_RULES[plan.task])
+        user = (f"Question: {turn.words}\nTask: {plan.task}\nPlaces: {[p.label for p in plan.places]}\n\nCARDS:\n"
+                + "\n".join(_card_text(card, self.catalogue[card.slug]) for card in cards))
+
+        def check_metrics(choice: dict[str, Any]) -> list[str]:
+            return self._check_metrics(choice, plan, turn)
+
+        schema = METRIC_SCHEMA
+        if plan.task == "method":  # A method question is answered, never turned into a question.
+            schema = {**METRIC_SCHEMA, "properties": {**METRIC_SCHEMA["properties"],
+                                                      "kind": {"type": "string", "enum": ["choose"]}}}
+        choice, errors = self._ask_model(system, user, schema, check_metrics, trace, "metrics")
+        if choice is None:
+            return None, errors
+        return plan, []
+
+    # ----- step 1 checks -------------------------------------------------------------------
+    def _resolve_places(self, names: list[str], state: Optional[str]) -> tuple[list[Place], list[str], list[str]]:
+        """Canonical districts, names that matched nothing, and clarification options for ambiguous names."""
+        pool = self.places
+        found: list[Place] = []
+        missing: list[str] = []
+        options: list[str] = []
+        for name in names:
+            match = resolve_place(name, pool, state)
+            if match.kind == "state":
+                continue
+            if not match.matches:
+                missing.append(name)
+            elif len(match.matches) > 1:
+                options += [place.label for place in match.matches]
+            else:
+                found.append(match.matches[0])
+        return list(dict.fromkeys(found)), missing, options
+
+    def _selections(self, plan: Plan, raw: dict[str, Any], turn: Turn) -> list[str]:
+        """Fill scenario, period and statistic: the user's words, then the conversation, then defaults.
+
+        A model value that contradicts what the user wrote is sent back, not overridden.
+        """
+        errors: list[str] = []
+        stated = {"scenario": stated_scenario(turn.words), "period": stated_period(turn.words, _PERIODS),
+                  "statistic": stated_statistic(turn.words)}
+        for name in ("scenario", "period", "statistic"):
+            proposed, said = raw.get(name), stated[name]
+            if said and proposed and proposed != said:
+                errors.append(f"the user asked for {name} {said}, not {proposed}")
+                continue
+            inherited = turn.previous.origins.get(name) if turn.previous else None
+            if said:
+                choice = Choice(said, USER)
+            elif proposed:
+                choice = Choice(proposed, MODEL if proposed != DEFAULTS[name] else DEFAULT)
+            elif inherited is not None:
+                choice = Choice(getattr(turn.previous, name), inherited.origin, inherited=True)
+            else:
+                choice = Choice(DEFAULTS[name], DEFAULT)
+            plan.origins[name] = choice
+            setattr(plan, name, choice.value)
+        if plan.period not in _PERIODS:
+            errors.append(f"period must be one of {sorted(_PERIODS)}")
+        if plan.scenario == "historical" and plan.period != DEFAULTS["baseline_period"]:
+            errors.append(f"historical runs use {DEFAULTS['baseline_period']}")
+        if raw.get("compare_period") or raw.get("compare_scenario"):
+            plan.compare_scenario = raw.get("compare_scenario") or DEFAULTS["baseline_scenario"]
+            plan.compare_period = raw.get("compare_period") or DEFAULTS["baseline_period"]
+        elif plan.task == "compare_periods":
+            plan.compare_scenario, plan.compare_period = DEFAULTS["baseline_scenario"], DEFAULTS["baseline_period"]
+        return errors
+
+    def _check_task(self, raw: dict[str, Any], turn: Turn) -> tuple[list[str], Optional[Plan]]:
+        task = raw.get("task")
+        if task not in TASKS:
+            return [f"task must be one of {list(TASKS)}"], None
+        if task == "clarify":
+            question = (raw.get("clarify_question") or "").strip()
+            options = [o for o in raw.get("clarify_options") or [] if o.strip()][:4]
+            if not question or len(options) < 2:
+                return ["a clarification needs a question and two to four options"], None
+            return [], Plan("clarify", task=None, clarify_question=question, clarify_options=options)
+        if task == "unsupported":
+            category = raw.get("unsupported_category")
+            return [], Plan("unsupported", task="unsupported",
+                            unsupported_category=category if category in UNSUPPORTED_CATEGORIES else "other",
+                            unsupported_reason=(raw.get("unsupported_reason") or "").strip() or None)
+        level = raw.get("level") or "district"
+        state = raw.get("state")
+        known_states = {place.state for place in self.places}
+        if state and state not in known_states:
+            matches = [s for s in known_states if s.lower() == state.lower()]
+            if not matches:
+                return [f"{state} is not a published state name"], None
+            state = matches[0]
+        names = [name for name in raw.get("places") or [] if name.strip()]
+        state_names = [name for name in names if name.lower() in {s.lower() for s in known_states}]
+        if state_names and task in ("rank", "spatial_agreement", "screen") and not state:
+            state = next(s for s in known_states if s.lower() == state_names[0].lower())
+        if level == "block" and len(names) > len(state_names):
+            return ["block answers rank all blocks in one named state; put the state in state, not block names"], None
+        places, missing, options = self._resolve_places([n for n in names if n not in state_names], state)
+        plan = Plan("analysis", task=task, places=places, state=state, level=level)
+        if options:
+            return [], Plan("clarify", task=task, places=places, state=state, level=level,
+                            clarify_question="Which place do you mean?", clarify_options=options[:6])
+        if missing:
+            return [f"{', '.join(missing)} did not match a published district; spell it as the user wrote it, "
+                    "or use clarify"], None
+        if level == "block" and (task != "rank" or not state):
+            return ["block answers are available as a ranking within one named state"], None
+        if task in SINGLE_PLACE_TASKS and len(places) != 1:
+            if not places:
+                return [], Plan("clarify", task=task, clarify_question="Which district do you mean?",
+                                clarify_options=[])
+            return [f"task {task} needs exactly one place; use compare_places for several"], None
+        if task == "compare_places" and not 2 <= len(places) <= 10:
+            return ["compare_places needs two to ten named places"], None
+        if task == "advice":
+            plan.kind = "unsupported"
+            plan.unsupported_category = "advice"
+            errors = self._selections(plan, raw, turn) if places else []
+            return errors, plan
+        limit = raw.get("limit")
+        if limit is not None:
+            if not 1 <= int(limit) <= MAX_LIMIT:
+                return [f"limit must be between 1 and {MAX_LIMIT}"], None
+            plan.limit = int(limit)
+        elif turn.previous is not None and turn.previous.task == task:
+            plan.limit = turn.previous.limit
+        errors = [] if task in ("method", "daily") else self._selections(plan, raw, turn)
+        if task == "daily":
+            errors += self._check_daily(plan, raw.get("daily"), turn)
+        if task == "threshold_crossing" and self.daily is not None and self.daily.products:
+            unpublished = [t for t in _celsius_thresholds(turn.words) if t not in _PUBLISHED_CELSIUS]
+            if unpublished:
+                errors.append(f"no published metric uses {unpublished[0]:g}°C; use task daily with that daily threshold")
+        return errors, plan
+
+    def _check_daily(self, plan: Plan, daily: Optional[dict[str, Any]], turn: Turn) -> list[str]:
+        if self.daily is None or not self.daily.products:
+            plan.kind, plan.unsupported_category = "unsupported", "missing_metric"
+            plan.unsupported_reason = "No daily climate series are installed for custom daily calculations."
+            return []
+        if not daily or not daily.get("variable") or not daily.get("statistic") or not daily.get("operation"):
+            return ["task daily needs daily.variable (pr, tasmax, tasmin or tas), daily.statistic and daily.operation"]
+        unstated = [str(value) for value in (daily.get("daily_value"), daily.get("annual_value"))
+                    if value is not None and not _stated(value, turn.words)]
+        if unstated:
+            return [f"the user did not state {', '.join(unstated)}; ask for the threshold with clarify"]
+        windows = tuple(tuple(w) for w in daily.get("windows") or [] if len(w) == 2)
+        request = DailyRequest(
+            variable=daily.get("variable", ""), source=daily.get("source", "projection"),
+            scenario=stated_scenario(turn.words),
+            first_year=daily.get("first_year"), last_year=daily.get("last_year"),
+            months=tuple(daily.get("months") or ()), statistic=daily.get("statistic", "mean"),
+            operation=daily.get("operation", "series"), daily_comparator=daily.get("daily_comparator"),
+            daily_value=daily.get("daily_value"), annual_comparator=daily.get("annual_comparator"),
+            annual_value=daily.get("annual_value"), windows=windows)
+        try:
+            plan.daily_query, plan.daily_product = build_daily_query(request, self.daily, plan.places[0])
+        except DailyRequestError as exc:
+            plan.kind, plan.unsupported_category, plan.unsupported_reason = "unsupported", "missing_metric", str(exc)
+        return []
+
+    # ----- step 2 checks -------------------------------------------------------------------
+    def _check_metrics(self, choice: dict[str, Any], plan: Plan, turn: Turn) -> list[str]:
+        plan.metrics, plan.conditions, plan.threshold, plan.reason = [], [], None, None
+        if choice.get("kind") == "clarify" and plan.task == "method":
+            return ["a method question does not clarify: list the metrics asked about, or [] for a composite or "
+                    "external index"]
+        if choice.get("kind") == "clarify":
+            question = (choice.get("clarify_question") or "").strip()
+            options = [o.strip() for o in choice.get("clarify_options") or [] if o.strip()][:4]
+            # Small models often put the question in "reason" and the candidate metrics in "metrics".
+            if not question and (choice.get("reason") or "").strip().endswith("?"):
+                question = choice["reason"].strip()
+            if not options:
+                options = [self.catalogue[slug].label for slug in choice.get("metrics") or []
+                           if slug in self.catalogue][:4]
+            if not question:
+                return ["a clarification needs a question in clarify_question"]
+            plan.kind, plan.clarify_question, plan.clarify_options = "clarify", question, options
+            return []
+        slugs = list(dict.fromkeys(choice.get("metrics") or []))
+        unknown = [slug for slug in slugs if slug not in self.catalogue]
+        if unknown:
+            return [f"unknown metric ids {unknown}; use ids from the cards"]
+        if plan.task != "method" and not slugs:
+            return ["choose at least one metric, or clarify"]
+        if plan.task in SINGLE_METRIC_TASKS and len(slugs) != 1:
+            return [f"task {plan.task} uses exactly one metric"]
+        if plan.task == "compare_places" and len(slugs) > 4:
+            return ["compare at most four metrics"]
+        metrics = [self.catalogue[slug] for slug in slugs]
+        errors: list[str] = []
+        if plan.task in YEARLY_MODEL_TASKS:
+            errors += [f"{m.slug} has no per-model yearly series" for m in metrics if not m.has_yearly_models]
+        conditions = choice.get("conditions") or []
+        if plan.task == "screen":
+            if len(conditions) < 2 or len({c.get("metric") for c in conditions}) != len(conditions):
+                errors.append("a screen needs one user-stated condition on each of two or more different metrics; "
+                              "clarify if the user gave no cutoffs")
+        elif plan.task == "rank" and len(conditions) > 1:
+            errors.append("a ranking takes at most one condition; use screen for several")
+        elif plan.task not in ("rank", "screen") and conditions:
+            errors.append(f"task {plan.task} takes no conditions")
+        parsed: list[tuple[MetricEntry, Condition]] = []
+        for item in conditions:
+            slug, value = item.get("metric"), item.get("value")
+            if slug not in self.catalogue:
+                errors.append(f"condition metric {slug} is unknown")
+                continue
+            if not _stated(value, turn.words):
+                errors.append(f"the user did not state the cutoff {value:g}; ask for it with clarify")
+                continue
+            parsed.append((self.catalogue[slug], Condition(item.get("comparator", "≥"), float(value))))
+        threshold = choice.get("threshold")
+        if plan.task == "threshold_crossing":
+            if not threshold or threshold.get("value") is None:
+                errors.append("give the user's threshold, or clarify")
+            elif not _stated(threshold["value"], turn.words):
+                errors.append(f"the user did not state the threshold {threshold['value']:g}; ask for it with clarify")
+            else:
+                plan.threshold = Condition(threshold.get("comparator", "≥"), float(threshold["value"]))
+        if plan.task != "method":
+            errors += self._selection_errors(plan, [*metrics, *(m for m, _ in parsed)])
+        if errors:
+            return errors
+        plan.metrics, plan.conditions = metrics, parsed
+        plan.reason = (choice.get("reason") or "").strip() or None
+        return []
+
+    def _selection_errors(self, plan: Plan, metrics: list[MetricEntry]) -> list[str]:
+        """Each chosen metric must be published for the selection; snapshots use their own."""
+        errors: list[str] = []
+        snapshots = [m for m in metrics if m.is_snapshot]
+        if snapshots and len(snapshots) != len(metrics):
+            return ["present-day flood snapshots cannot be combined with scenario metrics in one analysis"]
+        if snapshots:
+            if plan.task not in ("rank", "compare_places", "screen"):
+                return ["flood snapshots have no periods; use rank, compare_places or screen"]
+            plan.snapshot = True
+            plan.scenario, plan.period = SNAPSHOT
+            plan.statistic = "mean"
+            return []
+        for metric in metrics:
+            if not metric.supports(plan.scenario, plan.period, plan.statistic, state=plan.state):
+                available = sorted({f"{s} {p} {st}" for s, p, st in metric.selections})
+                errors.append(f"{metric.slug} is not published for {plan.scenario} {plan.period} {plan.statistic}; "
+                              f"available: {', '.join(available[:8])}")
+            if plan.compare_period and not metric.supports(plan.compare_scenario, plan.compare_period, plan.statistic):
+                errors.append(f"{metric.slug} has no {plan.compare_scenario} {plan.compare_period} values")
+        return errors
+
+
+_PERIODS = frozenset({"1990-2010", "2020-2040", "2040-2060", "2060-2080"})
+_STOP = frozenset({"the", "a", "an", "of", "in", "and", "or", "for", "to", "is", "are", "which", "what", "how", "most",
+                   "with", "by", "on", "do", "does", "will", "be", "per", "year", "days"})
+_CELSIUS = re.compile(r"([−-]?\d+(?:\.\d+)?)\s*(?:°\s*c|degrees?\s*c(?:elsius)?)\b", re.IGNORECASE)
+
+
+def _stems(text: str) -> set[str]:
+    """Lower-case word stems for card matching ("working" and "workers" match "work")."""
+    stems = set()
+    for word in re.findall(r"[a-z0-9]+", text.lower()):
+        if word in _STOP:
+            continue
+        for suffix in ("ing", "ers", "ed", "es", "s"):
+            if word.endswith(suffix) and len(word) - len(suffix) >= 3:
+                word = word[: -len(suffix)]
+                break
+        stems.add(word)
+    return stems
+
+
+def _celsius_thresholds(text: str) -> list[float]:
+    return [float(value.replace("−", "-")) for value in _CELSIUS.findall(text)]
+
+
+def _published_celsius() -> frozenset[float]:
+    """Temperature thresholds that published metrics count (for example 35°C, 25°C, 28°C wet-bulb)."""
+    from india_resilience_tool.assistant.permitted_metrics import PERMITTED_METRICS
+    from india_resilience_tool.config.metrics_registry import METRICS_BY_SLUG
+    values = set()
+    for slug in PERMITTED_METRICS:
+        params = METRICS_BY_SLUG[slug].params or {}
+        if "thresh_k" in params:
+            values.add(round(float(params["thresh_k"]) - 273.15, 2))
+        if "thresh_c" in params:
+            values.add(float(params["thresh_c"]))
+        match = re.search(r"days_ge_(\d+)$", slug)
+        if match and slug.startswith("wbgt_"):
+            values.add(float(match.group(1)))
+    return frozenset(values)
+
+
+_PUBLISHED_CELSIUS = _published_celsius()
+
+
+def _stated(value: Any, text: str) -> bool:
+    """True when ``value`` appears as a number in the user's words (cutoffs are never invented)."""
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return False
+    return any(abs(float(token.replace("−", "-")) - number) < 1e-9 or abs(abs(float(token.replace("−", "-"))) - abs(number)) < 1e-9
+               for token in _NUMBER.findall(text))

@@ -33,8 +33,8 @@ def render(answer: Answer, show_trace: bool = False) -> str:
     """Plain-text rendering of an answer."""
     parts = [answer.text]
     table = answer.table
-    if table and answer.plan and answer.plan.operation == "screen_heat_drought":
-        matches = [row for row in table["rows"] if row["Screen result"] == "Both"]
+    if table and answer.plan and answer.plan.task == "screen":
+        matches = [row for row in table["rows"] if row["Criteria met"].startswith(str(len(answer.plan.conditions)) + " of")]
         if len(matches) > 10:
             parts += ["", "Showing the first 10 matches. Use --json with the screening question for all district rows."]
         table = {**table, "rows": matches[:10]} if matches else None
@@ -49,7 +49,7 @@ def render(answer: Answer, show_trace: bool = False) -> str:
             if metrics := step.get("model_metrics"):
                 details = ", ".join(f"{key.replace('_', ' ')} {value:g}" for key, value in metrics.items())
                 parts.append(f"  {step['step']}#{step['attempt']} server metrics — {details}")
-            if step["step"] == "resolve" and step.get("errors"):
+            if step["step"] in ("task", "metrics") and step.get("errors"):
                 raw = {k: v for k, v in (step.get("raw") or {}).items() if v not in (None, [], "")}
                 parts += [f"  plan attempt {step['attempt']} rejected: {'; '.join(step['errors'])}",
                           f"    proposed: {json.dumps(raw, ensure_ascii=False)[:400]}"]

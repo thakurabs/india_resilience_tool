@@ -73,9 +73,17 @@ def analysis_claim_errors(text: str, result: OperationResult) -> list[str]:
         return problems
     if _BROAD_HAZARD_COMPARISON.search(text):
         problems.append("Name the compared indicator and avoid a broader heat-hazard comparison.")
-    locations = [str(row["district"]) for row in result.rows]
-    values = {row["district"]: row["value"] for row in result.rows
-              if row["value"] is not None and locations.count(row["district"]) == 1}
+    if result.rows and "district" in result.rows[0]:
+        locations = [str(row["district"]) for row in result.rows]
+        values = {row["district"]: row["value"] for row in result.rows
+                  if row["value"] is not None and locations.count(row["district"]) == 1}
+    elif len(result.rows) == 1:
+        # One indicator compared across places: columns after "units" are "District, State" labels.
+        row = result.rows[0]
+        values = {name.split(",")[0]: row[name] for name in result.columns[2:]
+                  if "," in name and isinstance(row.get(name), (int, float))}
+    else:
+        values = {}
     if len(values) < 2:
         return problems
     names = "|".join(re.escape(name) for name in sorted(values, key=len, reverse=True))
