@@ -1,0 +1,112 @@
+"""ReEWS daily bulletin (CHG-1018a)."""
+from __future__ import annotations
+
+from email import policy
+from email.parser import BytesParser
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from early_warning import bulletin as b
+from early_warning.sites import Site
+from early_warning.tests.test_met_daily import _synthetic
+
+RUN = pd.Timestamp("2026-11-24T12:00Z")
+SITE = Site("S1", "Test landfill", "Tamil Nadu", 13.4, 80.1, short_name="Test <&>", unit_type="IWM")
+
+
+def _ifs_ens(rates_mm_h: list[float], last_h: int = 360) -> pd.DataFrame:
+    """ECMWF-ensemble archive rows: member m rains rates_mm_h[m] every hour (3-hourly then 6-hourly steps)."""
+    steps = list(range(3, 145, 3)) + list(range(150, last_h + 1, 6))
+    return pd.DataFrame([{"site_id": "S1", "model": "ifs_ens", "member": m, "run_time": RUN, "step_h": h,
+                          "valid_time": RUN + pd.Timedelta(hours=h), "tp_mm_since_run_start": r * h}
+                         for m, r in enumerate(rates_mm_h) for h in steps])
+
+
+def _gefs(rate_mm_h: float, last_h: int = 360) -> pd.DataFrame:
+    """GEFS long rows: one member, 6-hour rain buckets."""
+    return pd.DataFrame([{"site_id": "S1", "model": "gefs", "member": 0, "run_time": RUN, "short_name": "tp",
+                          "step_type": "accum", "start_step": h - 6, "end_step": h, "value": rate_mm_h * 6}
+                         for h in range(6, last_h + 1, 6)])
+
+
+def _tables(rates=(0.0, 1.0, 0.05), gefs_rate: float | None = 1.0) -> dict:
+    return {"ifs_ens": _ifs_ens(list(rates)), "gefs": None if gefs_rate is None else _gefs(gefs_rate),
+            "ifs_oper_sfc": _synthetic(RUN, last_h=360)}
+
+
+def test_rain_summary_chance_and_spread():
+    m = pd.DataFrame({"site_id": "S1", "day_end": RUN, "model": ["ifs_ens"] * 3 + ["gefs"],
+                      "member": [0, 1, 2, 0], "rain_mm": [0.0, 2.5, 10.0, 2.4]})
+    r = b.rain_summary(m).iloc[0]
+    assert (r.members, r.ifs_members, r.gefs_members) == (4, 3, 1)
+    assert r.rain_chance == pytest.approx(0.5)  # 2.5 counts, 2.4 does not
+    assert r.rain_low_mm == pytest.approx(np.quantile([0, 2.4, 2.5, 10], 0.25))
+    assert b.rain_summary(m.iloc[0:0]).empty
+
+
+def test_daily_rain_members_joins_both_ensembles_on_ist_days():
+    d = b.daily_rain_members(_ifs_ens([1.0]), _gefs(0.5))
+    assert set(d["model"]) == {"ifs_ens", "gefs"}
+    assert (d["day_end"].dt.hour == 0).all()  # 00 UTC = 05:30 IST
+    assert d[d.model == "ifs_ens"]["rain_mm"].iloc[0] == pytest.approx(24.0)
+    assert d[d.model == "gefs"]["rain_mm"].iloc[0] == pytest.approx(12.0)
+    assert b.daily_rain_members(None, None).empty
+
+
+def test_rain_timing_blocks_and_names():
+    t = b.rain_timing(_ifs_ens([1.0, 1.0, 0.0]))
+    assert set(t["block_end"].dt.hour) == {0, 6, 12, 18}
+    assert t["chance"].unique().tolist() == pytest.approx([2 / 3])
+    day_start = pd.Timestamp("2026-11-25T00:00Z")
+    assert b._timing_text(t, day_start, day_start + pd.Timedelta(days=1)) == "morning, afternoon, evening, night"
+    assert b._timing_text(b.rain_timing(_ifs_ens([1.0, 0.0, 0.0])), day_start, day_start + pd.Timedelta(days=1)) == ""
+
+
+def test_bulletin_days_full_days_1_to_14_only():
+    d = b.bulletin_days(_tables(), [SITE])
+    assert d["day_no"].tolist() == list(range(1, 15))
+    assert d["outlook"].tolist() == [False] * 7 + [True] * 7
+    # 12 UTC run: day 1 is the first full 00-00 UTC day, the partial first 12 h are not shown
+    assert d["day_start"].iloc[0] == pd.Timestamp("2026-11-25T00:00Z")
+    assert (d["day_end"] - d["day_start"] == pd.Timedelta(days=1)).all()
+    assert d["members"].eq(4).all() and d["rain_chance"].eq(0.5).all()
+    assert d["drying"].eq("Poor").all()  # rain likely overrides the ET0 class
+    assert d["wind_kmh"].iloc[0] == pytest.approx(18.0) and d["wind_from"].iloc[0] == "E"
+
+
+def test_bulletin_days_survives_missing_gefs_and_needs_ecmwf():
+    d = b.bulletin_days(_tables(gefs_rate=None), [SITE])
+    assert len(d) == 14 and d["members"].eq(3).all() and d["gefs_members"].eq(0).all()
+    assert d["rain_chance"].iloc[0] == pytest.approx(1 / 3)
+    assert d["drying"].iloc[0] in {"Good", "Fair", "Poor"}
+    no_main = _tables()
+    no_main["ifs_oper_sfc"] = None
+    assert b.bulletin_days(no_main, [SITE]).empty
+    dry = b.bulletin_days(_tables(rates=(0.0, 0.0, 0.0), gefs_rate=0.0), [SITE])
+    assert dry["rain_chance"].eq(0).all() and dry["rain_timing"].eq("").all()
+
+
+def test_site_headline():
+    d = b.bulletin_days(_tables(), [SITE])
+    assert b.site_headline(d)[0].startswith("Rain likely Wed 25")
+    dry = b.bulletin_days(_tables(rates=(0.0, 0.0, 0.0), gefs_rate=0.0), [SITE])
+    assert b.site_headline(dry) == ("No rain likely in the next 3 days", 0.0)
+    assert b.site_headline(dry.iloc[0:0])[0] == "No forecast available"
+
+
+def test_write_outbox_emails(tmp_path):
+    d = b.bulletin_days(_tables(), [SITE])
+    other = Site("S2", "No data site", "Delhi", 28.6, 77.2, short_name="Empty", unit_type="BMW")
+    paths = b.write_outbox("2026112412", d, [SITE, other], outbox=tmp_path)
+    assert [p.name for p in paths] == ["S1.eml", "S2.eml"] and paths[0].parent == tmp_path / "2026112412"
+    msg = BytesParser(policy=policy.default).parse(paths[0].open("rb"))
+    assert msg["To"] == b.NO_ADDRESS and msg["Subject"].startswith("ReEWS forecast for Test <&>: Rain likely")
+    text = msg.get_body(("plain",)).get_content()
+    page = msg.get_body(("html",)).get_content()
+    assert "DAYS 1-7" in text and "DAYS 8-14 (outlook)" in text and "14 Tue 08 Dec" in text
+    assert "Test &lt;&amp;&gt;" in page and "<table" in page
+    assert "cover" not in text.lower() and "alert" not in text.lower()
+    empty = BytesParser(policy=policy.default).parse(paths[1].open("rb"))
+    assert "No forecast could be prepared" in empty.get_body(("plain",)).get_content()

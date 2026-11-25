@@ -253,6 +253,22 @@ northern plains against 13 airports' METARs (day-1 forecasts, 15-24 Nov 2026; ev
 `<EWS_DATA_DIR>/experiments/rh_check_20261125/README.md`). Tests: `tests/test_met_daily.py`
 (including FAO-56 Example 18 and a guard that GEFS never feeds humidity or ET0).
 
+`bulletin.py` (CHG-1018a) builds the daily ReEWS forecast bulletin, one per site, for leachate
+management; it makes no cover or open-to-sky recommendation (user ruling). Full days 1-14 only
+(05:30-05:30 IST; the partial first and last periods of a run are not shown): chance of rain (share
+of the 50 ECMWF + 31 GEFS ensemble members with at least 2.5 mm that day), likely rain (their
+25th-75th percentile), rain timing (6-hour blocks where at least half the ECMWF members give 1 mm),
+and from the ECMWF main run max/min temperature, humidity, wind and gust in km/h with direction, and
+the drying class. Days 8-14 are an outlook (rain and temperature). GEFS is used for rain only.
+`--write` writes one multipart (plain text + HTML) email per site to `outbox/<run>/<site_id>.eml`,
+addressed to a placeholder: contacts will come from a private list and nothing is sent until SMTP
+is configured. `emails.py` still serves the 2024 replay drill only. Tests: `tests/test_bulletin.py`.
+
+```bash
+~/.venvs/ews/bin/python -m early_warning.bulletin --run 2026112412 --site GUM   # print one bulletin
+~/.venvs/ews/bin/python -m early_warning.bulletin --run 2026112412 --write      # 36 emails to the outbox
+```
+
 `site/index.html` is one self-contained file (Leaflet 1.9.4, BSD-2, is inlined from `vendor/`)
 with two tabs:
 

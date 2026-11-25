@@ -1,0 +1,294 @@
+"""Daily ReEWS forecast bulletin for every site: 14 days of rain chance, weather and drying (CHG-1018a).
+
+One bulletin per site and run, for the site manager's leachate management. It gives the forecast;
+it makes no cover or open-to-sky recommendation (user ruling, 2026-11-25).
+
+Content per day (days run 05:30 to 05:30 IST, i.e. 00 to 00 UTC; full days 1-14 only)
+    * ``rain_chance``: share of ensemble members with at least ``RAIN_DAY_MM`` (2.5 mm, the IMD
+      rainy-day threshold) in the day. Members: ECMWF ensemble (50) and GEFS (31). GEFS is used for
+      rain only; its 2 m humidity and temperature were measured too dry / too warm at night over
+      the northern plains (CHG-1022).
+    * ``rain_low_mm``/``rain_high_mm``: 25th and 75th percentiles of the same members' daily totals.
+    * ``rain_timing``: the 6-hour blocks (morning 05:30-11:30, afternoon 11:30-17:30, evening
+      17:30-23:30, night 23:30-05:30 IST) in which at least ``TIMING_CHANCE`` of the ECMWF ensemble
+      members give at least ``TIMING_MM`` mm. GEFS is not used for timing (its 0.5 degree files
+      after 240 h and its 6-hour buckets differ from ECMWF's steps).
+    * weather from the ECMWF main run only (:func:`early_warning.met_daily.bulletin_weather`):
+      max/min temperature, mean humidity, mean wind and top gust (km/h) with the direction the
+      wind comes from, and the drying class (Good / Fair / Poor from FAO-56 ET0, Poor when the
+      rain chance is at least 50 %).
+    Days 1-7 are shown in full; days 8-14 as an outlook (rain chance, likely rain, temperature).
+
+Missing data
+    A day is kept only when the ECMWF main run covers it fully (24 h of radiation) and at least one
+    ensemble member has its rain total. ``members`` counts the members used; a missing model
+    lowers it rather than failing the bulletin. A field without data shows "-".
+
+Outputs (``--write``): ``<EWS_DATA_DIR>/outbox/<run>/<site_id>.eml``, one multipart email per site
+(plain text and HTML), addressed to a placeholder until a private contact list exists; nothing is
+sent. Without ``--write`` one site's text is printed.
+
+Examples:
+    python -m early_warning.bulletin --run 2026112412 --site GUM
+    python -m early_warning.bulletin --run 2026112412 --write
+"""
+from __future__ import annotations
+
+import argparse
+import html
+import sys
+from email.message import EmailMessage
+from email.utils import formatdate
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from .config import DATA_DIR, FORECAST_UNITS_DIR
+from .met_daily import RAIN_DAY_MM, bulletin_weather, daily_weather
+from .rainfall import accumulation_from_messages, forecast_rolling_24h
+from .sites import Site, load_units
+
+IST = "Asia/Kolkata"
+OUTBOX_DIR = DATA_DIR / "outbox"
+DAYS, FULL_DAYS = 14, 7
+TIMING_MM, TIMING_CHANCE = 1.0, 0.5
+LIKELY_CHANCE = 0.5
+#: 6-hour block name by the UTC hour at which the block ends.
+BLOCKS = {6: "morning", 12: "afternoon", 18: "evening", 0: "night"}
+NO_ADDRESS = "manager-not-set@example.invalid"
+SENDER = "ReEWS forecasts <reews-not-configured@example.invalid>"
+DAY_COLUMNS = ["site_id", "day_no", "outlook", "day_start", "day_end", "day_label", "members", "ifs_members",
+               "gefs_members", "rain_chance", "rain_low_mm", "rain_high_mm", "rain_timing", "tmax_c", "tmin_c",
+               "rh_mean_pct", "wind_kmh", "gust_kmh", "wind_from", "et0_mm", "drying"]
+
+
+# ---------------------------------------------------------------- rain
+def daily_rain_members(ifs_ens: pd.DataFrame | None, gefs: pd.DataFrame | None) -> pd.DataFrame:
+    """Daily (00-00 UTC) rain per site and member from the ECMWF ensemble and GEFS."""
+    parts = []
+    if ifs_ens is not None and len(ifs_ens):
+        parts.append(forecast_rolling_24h(ifs_ens))
+    if gefs is not None and len(gefs):
+        tp = gefs[gefs["short_name"] == "tp"]
+        if len(tp):
+            parts.append(forecast_rolling_24h(accumulation_from_messages(tp)))
+    if not parts:
+        return pd.DataFrame(columns=["site_id", "model", "member", "day_end", "rain_mm"])
+    d = pd.concat(parts, ignore_index=True)
+    d = d[d["window_end"].dt.hour == 0]
+    return d.rename(columns={"window_end": "day_end", "rain_mm_24h": "rain_mm"})[
+        ["site_id", "model", "member", "day_end", "rain_mm"]]
+
+
+def rain_summary(members: pd.DataFrame) -> pd.DataFrame:
+    """Per site and day: member counts, chance of at least RAIN_DAY_MM, 25th-75th percentile totals."""
+    cols = ["site_id", "day_end", "members", "ifs_members", "gefs_members", "rain_chance", "rain_low_mm", "rain_high_mm"]
+    if members.empty:
+        return pd.DataFrame(columns=cols)
+    g = members.groupby(["site_id", "day_end"])
+    out = pd.DataFrame({
+        "members": g["rain_mm"].size(),
+        "ifs_members": g["model"].agg(lambda m: int((m == "ifs_ens").sum())),
+        "gefs_members": g["model"].agg(lambda m: int((m == "gefs").sum())),
+        "rain_chance": g["rain_mm"].agg(lambda x: float((x >= RAIN_DAY_MM).mean())),
+        "rain_low_mm": g["rain_mm"].quantile(0.25),
+        "rain_high_mm": g["rain_mm"].quantile(0.75),
+    }).reset_index()
+    return out[cols]
+
+
+def rain_timing(ifs_ens: pd.DataFrame | None) -> pd.DataFrame:
+    """Per site and 6-hour block (ending 00/06/12/18 UTC): share of ECMWF members with >= TIMING_MM."""
+    cols = ["site_id", "block_end", "chance"]
+    if ifs_ens is None or ifs_ens.empty:
+        return pd.DataFrame(columns=cols)
+    keys = ["site_id", "member", "run_time"]
+    e = ifs_ens.dropna(subset=["tp_mm_since_run_start"])[keys + ["step_h", "tp_mm_since_run_start"]]
+    zero = e[keys].drop_duplicates().assign(step_h=0, tp_mm_since_run_start=0.0)
+    e = pd.concat([e[e["step_h"] != 0], zero], ignore_index=True)
+    e["valid"] = e["run_time"] + pd.to_timedelta(e["step_h"], unit="h")
+    e = e[e["valid"].dt.hour.isin(list(BLOCKS))].sort_values(keys + ["step_h"])
+    e["prev_step"] = e.groupby(keys)["step_h"].shift()
+    e["inc"] = e.groupby(keys)["tp_mm_since_run_start"].diff()
+    e = e[(e["step_h"] - e["prev_step"]) == 6]  # only whole 6-hour blocks
+    out = e.groupby(["site_id", "valid"])["inc"].agg(lambda x: float((x >= TIMING_MM).mean())).reset_index()
+    return out.rename(columns={"valid": "block_end", "inc": "chance"})[cols]
+
+
+def _timing_text(blocks: pd.DataFrame, day_start: pd.Timestamp, day_end: pd.Timestamp) -> str:
+    b = blocks[(blocks["block_end"] > day_start) & (blocks["block_end"] <= day_end) & (blocks["chance"] >= TIMING_CHANCE)]
+    return ", ".join(BLOCKS[t.hour] for t in sorted(b["block_end"]))
+
+
+# ---------------------------------------------------------------- days
+def load_run(run: str, units_dir: Path = FORECAST_UNITS_DIR) -> dict[str, pd.DataFrame | None]:
+    """The run's tables the bulletin uses; a missing table is None."""
+    out = {}
+    for model in ("ifs_ens", "gefs", "ifs_oper_sfc"):
+        p = units_dir / f"model={model}" / f"run={run}.parquet"
+        out[model] = pd.read_parquet(p) if p.exists() else None
+    return out
+
+
+def bulletin_days(tables: dict[str, pd.DataFrame | None], units: list[Site]) -> pd.DataFrame:
+    """Full days 1-14 per site with the fields in the module docstring (km/h for wind)."""
+    lat = {u.site_id: u.latitude for u in units}
+    rain = rain_summary(daily_rain_members(tables.get("ifs_ens"), tables.get("gefs")))
+    blocks = rain_timing(tables.get("ifs_ens"))
+    sfc = tables.get("ifs_oper_sfc")
+    if sfc is None or sfc.empty or rain.empty:
+        return pd.DataFrame(columns=DAY_COLUMNS)
+    wx = bulletin_weather(daily_weather(sfc, lat), rain_chance=rain[["site_id", "day_end", "rain_chance"]])
+    wx = wx[wx["rs_hours"] >= 24].drop(columns=["rain_chance"])
+    d = wx.merge(rain, on=["site_id", "day_end"], how="inner").sort_values(["site_id", "day_end"])
+    d["day_no"] = d.groupby("site_id").cumcount() + 1
+    d = d[d["day_no"] <= DAYS].copy()
+    d["outlook"] = d["day_no"] > FULL_DAYS
+    d["day_label"] = [t.tz_convert(IST).strftime("%a %d %b") for t in d["day_start"]]
+    d["rain_timing"] = [_timing_text(blocks[blocks["site_id"] == s], a, b)
+                        for s, a, b in zip(d["site_id"], d["day_start"], d["day_end"])]
+    d["wind_kmh"], d["gust_kmh"] = d["wind_mean_ms"] * 3.6, d["gust_max_ms"] * 3.6
+    d["wind_from"] = d["wind_dir_compass"]
+    d.loc[d["rain_chance"] >= 0.5, "drying"] = "Poor"
+    return d[DAY_COLUMNS].reset_index(drop=True)
+
+
+def site_headline(days: pd.DataFrame) -> tuple[str, float]:
+    """(one-line summary of days 1-3, highest rain chance in days 1-3) for one site's days."""
+    first = days[days["day_no"] <= 3]
+    if first.empty:
+        return "No forecast available", float("nan")
+    top = float(first["rain_chance"].max())
+    wet = first[first["rain_chance"] >= LIKELY_CHANCE]
+    if len(wet):
+        return "Rain likely " + ", ".join(t.tz_convert(IST).strftime("%a %d") for t in wet["day_start"]), top
+    return ("Rain possible, chance up to " + _pct(top) if top >= 0.2 else "No rain likely") + " in the next 3 days", top
+
+
+# ---------------------------------------------------------------- rendering
+def _pct(v: float) -> str:
+    return "-" if v is None or not np.isfinite(v) else f"{v * 100:.0f} %"
+
+
+def _num(v: float, fmt: str = "{:.0f}") -> str:
+    return "-" if v is None or not np.isfinite(v) else fmt.format(v)
+
+
+def _rain(r) -> str:
+    if not np.isfinite(r.rain_high_mm):
+        return "-"
+    return "0 mm" if r.rain_high_mm < 0.5 else f"{r.rain_low_mm:.0f}-{r.rain_high_mm:.0f} mm"
+
+
+def _rows(days: pd.DataFrame) -> tuple[list[list[str]], list[list[str]]]:
+    full, outlook = [], []
+    for r in days.itertuples():
+        base = [f"{r.day_no} {r.day_label}", _pct(r.rain_chance), _rain(r)]
+        temp = f"{_num(r.tmax_c)} / {_num(r.tmin_c)}"
+        if r.outlook:
+            outlook.append(base + [temp])
+        else:
+            wind = f"{_num(r.wind_kmh)} ({_num(r.gust_kmh)}) {r.wind_from or '-'}"
+            full.append(base + [r.rain_timing or "-", temp, _num(r.rh_mean_pct, "{:.0f} %"), wind, r.drying or "-"])
+    return full, outlook
+
+
+FULL_HEAD = ["Day", "Chance of rain", "Likely rain", "Rain timing", "Max / min °C", "Humidity",
+             "Wind (gust) km/h, from", "Drying"]
+OUTLOOK_HEAD = ["Day", "Chance of rain", "Likely rain", "Max / min °C"]
+NOTES = [
+    "Each day runs from 05:30 to 05:30 IST.",
+    f"Chance of rain: share of {{members}} forecasts (ECMWF and NOAA ensembles) giving at least "
+    f"{RAIN_DAY_MM:g} mm that day. Likely rain: the middle half of those forecasts.",
+    "Rain timing: parts of the day when at least half the ECMWF forecasts give 1 mm or more.",
+    "Temperature, humidity, wind and drying: ECMWF main forecast. Drying conditions: how fast an open "
+    "surface dries (Good, Fair, Poor), from the FAO-56 reference evaporation; Poor when rain is likely.",
+    "Days 8-14 are an outlook and less certain than days 1-7.",
+]
+
+
+def _table_text(head: list[str], rows: list[list[str]]) -> str:
+    widths = [max(len(h), *(len(r[i]) for r in rows)) for i, h in enumerate(head)] if rows else [len(h) for h in head]
+    line = lambda cells: "  ".join(c.ljust(w) for c, w in zip(cells, widths)).rstrip()
+    return "\n".join([line(head), line(["-" * w for w in widths])] + [line(r) for r in rows])
+
+
+def _table_html(head: list[str], rows: list[list[str]]) -> str:
+    th = "".join(f'<th style="text-align:left;padding:4px 8px;border-bottom:1px solid #999">{html.escape(h)}</th>' for h in head)
+    body = "".join("<tr>" + "".join(f'<td style="padding:3px 8px;border-bottom:1px solid #ddd">{html.escape(c)}</td>'
+                                    for c in r) + "</tr>" for r in rows)
+    return f'<table style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:13px"><tr>{th}</tr>{body}</table>'
+
+
+def render(site: Site, days: pd.DataFrame, run_time: pd.Timestamp) -> tuple[str, str, str]:
+    """(subject, plain text, HTML) of one site's bulletin."""
+    headline, _ = site_headline(days)
+    subject = f"ReEWS forecast for {site.label}: {headline}"
+    run_ist = run_time.tz_convert(IST).strftime("%a %d %b %Y, %H:%M IST")
+    members = int(days["members"].max()) if len(days) else 0
+    notes = [n.format(members=members) for n in NOTES]
+    full, outlook = _rows(days)
+    title = f"14-day forecast for {site.label} ({site.unit_type}, {site.state})"
+    if days.empty:
+        text = f"{title}\nForecast run {run_ist}\n\nNo forecast could be prepared for this site from this run.\n"
+        return subject, text, f"<p><b>{html.escape(title)}</b></p><p>No forecast could be prepared from this run.</p>"
+    text = "\n".join([title, f"Forecast run: {run_ist}", "", headline, "", "DAYS 1-7", _table_text(FULL_HEAD, full), "",
+                      "DAYS 8-14 (outlook)", _table_text(OUTLOOK_HEAD, outlook), ""] + [f"* {n}" for n in notes]) + "\n"
+    page = (f'<div style="font-family:Arial,sans-serif;font-size:14px"><p style="font-size:16px"><b>{html.escape(title)}</b><br>'
+            f"Forecast run: {html.escape(run_ist)}</p><p><b>{html.escape(headline)}</b></p>"
+            f"<p><b>Days 1-7</b></p>{_table_html(FULL_HEAD, full)}<p><b>Days 8-14 (outlook)</b></p>"
+            f"{_table_html(OUTLOOK_HEAD, outlook)}<ul>" + "".join(f"<li>{html.escape(n)}</li>" for n in notes)
+            + "</ul></div>")
+    return subject, text, page
+
+
+def write_outbox(run: str, days: pd.DataFrame, units: list[Site], outbox: Path = OUTBOX_DIR) -> list[Path]:
+    """One .eml per site under ``outbox/<run>/`` (nothing is sent); returns the paths."""
+    run_time = pd.to_datetime(run, format="%Y%m%d%H").tz_localize("UTC")
+    folder = outbox / run
+    folder.mkdir(parents=True, exist_ok=True)
+    paths = []
+    for u in units:
+        subject, text, page = render(u, days[days["site_id"] == u.site_id], run_time)
+        msg = EmailMessage()
+        # Contacts are not in the repo (personal data); they will come from a private list (to be set up).
+        msg["From"], msg["To"], msg["Subject"], msg["Date"] = SENDER, NO_ADDRESS, subject, formatdate()
+        msg.set_content(text)
+        msg.add_alternative(page, subtype="html")
+        path = folder / f"{u.site_id}.eml"
+        tmp = path.with_suffix(".eml.part")
+        tmp.write_bytes(bytes(msg))
+        tmp.replace(path)
+        paths.append(path)
+    return paths
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--run", required=True, help="forecast run YYYYMMDDHH")
+    parser.add_argument("--site", help="site_id to print (default: the first site)")
+    parser.add_argument("--write", action="store_true", help="write one .eml per site to the outbox")
+    args = parser.parse_args(argv)
+    units = load_units()
+    days = bulletin_days(load_run(args.run), units)
+    if days.empty:
+        print(f"run {args.run}: no bulletin could be built (missing ECMWF main run or rain tables)", file=sys.stderr)
+        return 1
+    missing = sorted({u.site_id for u in units} - set(days["site_id"]))
+    print(f"run {args.run}: {days['site_id'].nunique()} sites, days per site {days.groupby('site_id').size().min()}-"
+          f"{days.groupby('site_id').size().max()}, members {int(days['members'].min())}-{int(days['members'].max())}"
+          + (f"; no forecast for {missing}" if missing else ""))
+    if args.write:
+        paths = write_outbox(args.run, days, units)
+        print(f"wrote {len(paths)} emails to {paths[0].parent}")
+        return 0
+    site = next(u for u in units if u.site_id == (args.site or units[0].site_id))
+    run_time = pd.to_datetime(args.run, format="%Y%m%d%H").tz_localize("UTC")
+    subject, text, _ = render(site, days[days["site_id"] == site.site_id], run_time)
+    print(f"\nSubject: {subject}\n\n{text}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
