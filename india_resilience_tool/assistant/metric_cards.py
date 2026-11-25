@@ -23,7 +23,7 @@ Sources: ``config/metrics_registry.py`` descriptions and ``docs/technical_guidan
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 #: Review status for every card until a scientist signs it off.
 DRAFT = "draft"
@@ -375,7 +375,8 @@ CARDS: tuple[MetricCard, ...] = (
         (("r95p_very_wet_precip", "95th percentile"),)),
     MetricCard(
         "r95ptot_contribution_pct", "extreme rainfall",
-        "Share of annual wet-day rainfall that comes from very wet days (above the local 95th percentile), in %.",
+        "Share of annual wet-day rainfall that comes from very wet days (above the local 95th percentile of wet "
+        "days, 1981–2010), in %.",
         ("whether rain is becoming more concentrated in heavy events",),
         "A share; a rising value can coincide with falling total rainfall.",
         (("r95p_very_wet_precip", "the amount in mm"),)),
@@ -483,5 +484,20 @@ CARDS: tuple[MetricCard, ...] = (
         (),
         "Only coastal units (within 1 km of the coastline) have values; inland units are blank, not zero."),
 )
+
+#: Metrics still calibrated on 1981–2010 although IRT adopted 1990–2010 as its single reference
+#: period (decision of 2026-06-24, not yet applied in code). Option A of 2026-11-25: cards state
+#: the period actually used and say that it will change.
+PLANNED_REFERENCE_NOTE = ("Calibrated on 1981–2010; IRT plans to move it to its standard 1990–2010 reference "
+                          "period, which will change the values.")
+_OLD_REFERENCE = frozenset({
+    "tx90p_hot_days_pct", "tn90p_warm_nights_pct", "wsdi_warm_spell_days", "hwfi_tmean_90p",
+    "hwfi_events_tmean_90p", "hwa_heatwave_amplitude", "r95p_very_wet_precip", "r95ptot_contribution_pct",
+    "r99p_extreme_wet_precip", "r95p_interannual_variability", "spi3_count_months_lt_minus1",
+    "spi3_count_events_lt_minus1", "spi3_max_spell_lt_minus1", "spi6_count_events_lt_minus1",
+    "spi6_max_spell_lt_minus1", "spi12_count_events_lt_minus1", "spi12_max_spell_lt_minus1",
+})
+CARDS = tuple(replace(card, notes=" ".join(part for part in (card.notes, PLANNED_REFERENCE_NOTE) if part))
+              if card.slug in _OLD_REFERENCE else card for card in CARDS)
 
 CARDS_BY_SLUG: dict[str, MetricCard] = {card.slug: card for card in CARDS}
