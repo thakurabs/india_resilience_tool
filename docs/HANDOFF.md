@@ -19,7 +19,7 @@ Until then, agents should keep the working ledger **in chat** and produce a
 - Live checkout: branch `add_flood_depth` @ `66ba9a6` + this HANDOFF commit, 56 commits ahead of origin (includes a parallel session's figure and QA-log commits), untracked scratch/diagnostics only
 - Release worktree: `D:/projects/irt_release_qdm_v1` (WSL `/mnt/d/projects/irt_release_qdm_v1`), branch `release/qdm_v1` @ `3b7115f`, clean apart from untracked `.scratch/` and the CHG-0727 test fix (uncommitted there)
 - Nothing pushed
-- Last Updated: 2026-10-29 (UTC); coastal section 2026-11-22 (CHG-0954 at `075da29`, branch then 85+ commits beyond `d1c8098`, not pushed); assistant section 2026-11-22 (CHG-0959, code at `e2fabc3`)
+- Last Updated: 2026-10-29 (UTC); coastal section 2026-11-25 (CHG-0955 at `adb56da`, not pushed); assistant section 2026-11-22 (CHG-0959, code at `e2fabc3`)
 - Notes:
   - Active programme: the qdm_v1 bias-correction release, specified by `docs/diagnostics/qdm_applicability/ROLLOUT_CONTRACTS.md` (CHG-0720, rev 6, frozen 2026-10-21). The release-branch copy carries amendments of 2026-10-21 (§1.4) and 2026-10-22 (§2.5).
   - Contract §8 steps 1–6 are done (CHG-0720..0723, CHG-0725, CHG-0726). Resume at **§8 step 7** (builder, then pilot; CHG-0728). Steps 2–9 are committed only on `release/qdm_v1`, never on the live checkout (§1.12).
@@ -90,6 +90,11 @@ Until then, agents should keep the working ledger **in chat** and produce a
 | CHG-0876 | APPLIED (user-confirmed) | `assistant/evaluations/irt_vs_cravis_R01_R10.md`, `MANIFEST.md` | Round-2 responses added to the comparison sheet as separately labelled columns, observations and score columns; round-1 content unchanged. | Round-1 text verified word for word; table columns consistent. | 44b8689 | — |
 | CHG-0872–CHG-0875 | APPLIED (user-confirmed) | `india_resilience_tool/assistant/{context,checks}.py` (new), `{loop,plan,cli}.py`, `tests/test_assistant_loop.py`, `assistant/ARCHITECTURE.md` §15.7, `MANIFEST.md` | Judge's R2-P01..P03 and R2-P05: selections with origins decided from the wording (user/default/model/inherited); omitted districts recovered from the question, never narrowed; typed resumable clarifications (`Answer.pending`) with code-written limits, numbered replies, reply-backed metric/district; malformed clarify-with-plan not executed; risk/vulnerability claims checked in every public field; code-written decline reasons; failed explanations replaced by a code-written finding; "today" never the 1990–2010 reference period. | 64 assistant tests (replays of the real round-2 plans); full suite 21 failed / 2,151 passed, identical failures to baseline; live R01–R10 ×1 three times (`runs/irt-20261122{,b,c}/`), final run: R10 attaches Nagpur profile, R09 resumes to an answer, R04 outdoor WBGT. | e2fabc3 | Trade-off: R03/R05 now ask which heat measure (model sent a malformed clarify) before answering. |
 | CHG-0959 | APPLIED (user-confirmed) | `docs/HANDOFF.md` | Persisted the assistant programme (CHG-0840..0876), open threads and resume steps. | Documentation only. | this commit | Requested directly by the user. |
+| CHG-0955 | APPLIED (user-confirmed) | `docs/coastal/national-run.md`, `docs/coastal/evidence/national_india_20261123_v6/`, `docs/coastal/evidence/checks_20261122/`, `docs/coastal/evidence/dem_test_20261124/` | National coastal map write-up moved to run v6 (local levels, smooth levels, Hooghly fix): per-state and all-scenario tables, terrain sensitivity range, v4/v5/v6 comparison, Climate Central update (people 20.1 M = 53% of their share), Kolkata correction (DeltaDTM is the lowest model in the core), open items refreshed; v6 and checks evidence. | v6 run 5 h 32 min, 4 passes, ordering 0 violations, tile edges 1.78% vs 2.1–2.5% interior, max level step 3 mm; docs only, no pytest. | adb56da | Coastal CHG ids 0956–0962 were allocated while the assistant session also used CHG-0959 (assistant HANDOFF row): read coastal 0959 as the Hooghly exclusion. |
+| CHG-0958 | APPLIED (user-confirmed) | `docs/coastal/evidence/dem_test_20261124/` | Six terrain models scored against GLL_DTM v2 (ICESat-2, heights above MSL) in the flood model's frame: DeltaDTM + our offsets best (52% within 0.5 m; CoastalDEM 38%); regional biases (Cauvery +1.18 m, Kerala +0.65 m, Kutch salt flats +0.5–1.0 m, Odisha −0.27 m). | Analysis scripts in the evidence folder; GLL datum confirmed from Vernimmen et al. 2020 sec. 2.5 (an earlier EGM96 pass superseded). | 1d99a27 | FathomDEM (Zenodo access request), ICESat-2 30 m checks (Earthdata login) and LandScan deferred by the user. |
+| CHG-0960 | APPLIED (user-confirmed) | `docs/coastal/evidence/dem_test_20261124/` | Sea-level offset checks: DTU22/DTU-UH22 MDT, ICESat-2-implied offsets along the whole coast, JRC GSW observational test; Kutch residual shown to be radar terrain over salt flats, not sea level. | Robustness across bare-ground thresholds and DEMs; GSW CSI table. | 1d99a27 | Led to CHG-0962 rejection. |
+| CHG-0961 | APPLIED (user-confirmed) | `tools/coastal/build_terrain_adjustment.py`, `tools/coastal/national_run.py` (`terrain_adjustment`), `examples/coastal/national_india_terrain_sensitivity.yml`, tests | Terrain sensitivity: ICESat-2-based correction field (5 km smoothing, faded where lidar is thin) and a full national run with it. Not adopted: totals +4%, states −45% to +146%, worse agreement with JRC GSW almost everywhere; reported as a range. | 59 coastal tests pass; sensitivity run 5 h 23 min, ordering 0 violations. | 1d99a27, adb56da | — |
+| CHG-0962 | REJECTED (user-confirmed) | — | Switch the mean-sea-level offset source to DTU-UH22 (everywhere, or Kutch only). | ICESat-2-implied offsets favour ours on six of seven coast segments; open Gulf of Kutch shore matches ours. | — | Offsets unchanged. |
 | CHG-0001 | SUGGESTED |  |  |  |  |  |
 
 Statuses:
@@ -120,14 +125,14 @@ Add sections per file as needed:
 
 ## Open Threads / Known Issues
 
-### Coastal national flood map (active, CHG-0954)
+### Coastal national flood map (active, CHG-0955)
 
-- [x] Method ruled 2026-11-10 (CHG-0819, `d1c8098`; do not reopen): Climate Central connected bathtub, no inland drop; lower = COAST-RP 100-yr + AR6 median, upper = lower + INCOIS gap.
-- [x] v4 national run done 2026-11-10 (`scratch/coastal/national_india_20261110_v4`); review maps and web map rebuilt 2026-11-14 (`.../review_maps/`, `.../webmap/index.html`); results in `docs/coastal/national-run.md` (CHG-0954).
-- [ ] Odisha yearly-high-water extent (4,658 km², ~40 km inland to Bhadrak): check against Climate Central's map and the Cyclone Fani 2019 satellite flood extent.
-- [ ] Kolkata core dry in ours, flooded in Climate Central's: check DeltaDTM against an independent elevation source (urban bias?).
-- [ ] Gulf of Khambhat / Kutch sea-level offsets (0.15–0.21 m) unverified; Kori Creek offset replacement (0.63 → 0.25 m) to review.
-- [ ] Flood defences (Sundarbans embankments, Kuttanad bunds) not represented; 72% of the lower estimate is land already below yearly high water.
+- [x] Method: Climate Central connected bathtub, no inland drop (CHG-0819); each cell judged against its own level (CHG-0956, `7d5ddad`); smooth level blend (CHG-0957, `50f8b81`); Hooghly-estuary points 18310/18312 excluded (coastal CHG-0959, `4eb35a6`). CHG-0956/0957/0959 are committed but not yet confirmed as "Applied" in this ledger.
+- [x] Main result = run v6 (`scratch/coastal/national_india_20261123_v6`; evidence `docs/coastal/evidence/national_india_20261123_v6/`); maps and web map in scratch; write-up `docs/coastal/national-run.md` (CHG-0955).
+- [x] Terrain and offsets checked against ICESat-2 (CHG-0958/0960); DeltaDTM kept; offsets unchanged (CHG-0962 rejected); terrain sensitivity run as a range only (CHG-0961, `scratch/coastal/national_india_20261124_v6_terrain`).
+- [ ] Flood defences (Sundarbans embankments, Kuttanad polders) not represented; most yearly-high-water land in West Bengal/Odisha is protected in reality.
+- [ ] Deferred by the user: FathomDEM (Zenodo access request, record 14511570), ICESat-2 30 m checks (NASA Earthdata login), LandScan population (ORNL registration).
+- [ ] Unverified offsets at Karwar (Karnataka) and Point Calimere (Tamil Nadu).
 - [ ] Presentation, publication into `processed_optimised`, Read the Docs section: each a separately approved step.
 
 ### IRT assistant prototype (active, CHG-0872..0875 at `e2fabc3`)
@@ -195,10 +200,10 @@ Add sections per file as needed:
 
 ### Coastal national flood map
 
-1) Read `docs/coastal/national-bathtub-method.md` (method note at top), then `docs/coastal/national-run.md`.
-2) v4 outputs: `scratch/coastal/national_india_20261110_v4/` (depth rasters, districts/blocks CSV, review maps, web map); compact copy in `docs/coastal/evidence/national_india_20261110/`.
-3) Run with the Windows `irt` env; the national run takes ~10 h (run in background, hourly status), review maps and web map ~20 min each.
-4) Next: the Odisha/Fani and Kolkata elevation checks (open threads above).
+1) Read `docs/coastal/national-bathtub-method.md` (dated method notes at the top), then `docs/coastal/national-run.md` (v6).
+2) v6 outputs: `scratch/coastal/national_india_20261123_v6/` (depth rasters, districts/blocks CSV, review maps, web map); compact copy in `docs/coastal/evidence/national_india_20261123_v6/`. Terrain evidence: `docs/coastal/evidence/dem_test_20261124/`.
+3) Run with the Windows `irt` env; the national run takes ~5.5 h (background, hourly status); review maps and web map ~20 min each.
+4) Next candidates (user's call): FathomDEM / ICESat-2 / LandScan checks, flood-defence handling, then presentation/publication.
 
 ### qdm_v1 release (active)
 
