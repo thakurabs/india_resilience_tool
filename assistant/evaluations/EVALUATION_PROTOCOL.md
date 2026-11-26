@@ -27,6 +27,12 @@ time windows and thresholds. They include pairs that differ by one
 consequential choice, follow-up revisions, ambiguous requests, requests for
 unavailable inputs, and out-of-scope requests.
 
+The first part of the development set is
+[`tuning_set.json`](tuning_set.json) (CHG-1024): 46 labelled questions used to tune
+planning at low reasoning, scored with
+`python -m tools.diagnostics.assistant_tuning_score`. Its labels are drafts awaiting
+review. Worked examples in the planner prompts must not reuse its wording.
+
 ## Guarding the golden benchmark
 
 1. **Paraphrase rule.** Each golden question has three to five paraphrases

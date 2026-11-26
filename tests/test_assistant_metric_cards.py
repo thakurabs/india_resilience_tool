@@ -30,3 +30,11 @@ def test_cards_on_the_old_reference_period_say_it_will_change() -> None:
 
 def test_cards_stay_draft_until_reviewed() -> None:
     assert {card.status for card in CARDS} == {DRAFT}
+
+
+def test_concern_defaults_use_permitted_metrics_and_stay_draft() -> None:
+    from india_resilience_tool.assistant.metric_cards import CONCERN_DEFAULTS
+    for item in CONCERN_DEFAULTS:
+        assert {item.default, *item.alternatives} <= PERMITTED_METRICS, item.concern
+        assert item.default not in item.alternatives and item.status == DRAFT
+    assert not any("risk" in item.concern for item in CONCERN_DEFAULTS)  # broad risk always asks

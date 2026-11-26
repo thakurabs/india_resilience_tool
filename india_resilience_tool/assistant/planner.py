@@ -58,7 +58,7 @@ TASK_SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {
         "task": {"type": "string", "enum": list(TASKS)},
-        "places": {"type": "array", "items": {"type": "string"}},
+        "places": {"type": "array", "items": {"type": "string"}, "maxItems": 10},
         "state": _NULLABLE_STRING,
         "level": {"type": "string", "enum": ["district", "block"]},
         "limit": {"type": ["integer", "null"]},
@@ -67,23 +67,24 @@ TASK_SCHEMA: dict[str, Any] = {
         "statistic": {"type": ["string", "null"], "enum": ["mean", "median", None]},
         "compare_scenario": {"type": ["string", "null"], "enum": [*SCENARIOS, None]},
         "compare_period": _NULLABLE_STRING,
-        "families": {"type": "array", "items": {"type": "string", "enum": list(FAMILIES)}},
+        "families": {"type": "array", "items": {"type": "string", "enum": list(FAMILIES)}, "maxItems": 4},
         "daily": {"type": ["object", "null"], "properties": {
             "variable": {"type": "string", "enum": ["pr", "tasmax", "tasmin", "tas"]},
             "source": {"type": "string", "enum": list(DAILY_SOURCES)},
             "first_year": {"type": ["integer", "null"]}, "last_year": {"type": ["integer", "null"]},
-            "months": {"type": "array", "items": {"type": "integer"}},
+            "months": {"type": "array", "items": {"type": "integer"}, "maxItems": 12},
             "statistic": {"type": "string", "enum": list(DAILY_STATISTICS)},
             "operation": {"type": "string", "enum": list(DAILY_OPERATIONS)},
             "daily_comparator": {"type": ["string", "null"], "enum": [*COMPARATORS, None]},
             "daily_value": _NULLABLE_NUMBER,
             "annual_comparator": {"type": ["string", "null"], "enum": [*COMPARATORS, None]},
             "annual_value": _NULLABLE_NUMBER,
-            "windows": {"type": "array", "items": {"type": "array", "items": {"type": "integer"}}},
+            "windows": {"type": "array", "items": {"type": "array", "items": {"type": "integer"}, "maxItems": 2},
+                        "maxItems": 2},
         }, "required": ["variable", "source", "statistic", "operation", "first_year", "last_year", "months",
                         "daily_comparator", "daily_value", "annual_comparator", "annual_value"]},
         "clarify_question": _NULLABLE_STRING,
-        "clarify_options": {"type": "array", "items": {"type": "string"}},
+        "clarify_options": {"type": "array", "items": {"type": "string"}, "maxItems": 4},
         "unsupported_category": {"type": ["string", "null"], "enum": [*UNSUPPORTED_CATEGORIES, None]},
         "unsupported_reason": _NULLABLE_STRING,
     },
@@ -93,18 +94,43 @@ METRIC_SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {
         "kind": {"type": "string", "enum": ["choose", "clarify"]},
-        "metrics": {"type": "array", "items": {"type": "string"}},
+        "metrics": {"type": "array", "items": {"type": "string"}, "maxItems": 4},
         "reason": _NULLABLE_STRING,
         "conditions": {"type": "array", "items": {"type": "object", "properties": {
             "metric": {"type": "string"}, "comparator": {"type": "string", "enum": list(COMPARATORS)},
-            "value": {"type": "number"}}, "required": ["metric", "comparator", "value"]}},
+            "value": {"type": "number"}}, "required": ["metric", "comparator", "value"]}, "maxItems": 4},
         "threshold": {"type": ["object", "null"], "properties": {
             "comparator": {"type": "string", "enum": list(COMPARATORS)}, "value": {"type": "number"}}},
         "clarify_question": _NULLABLE_STRING,
-        "clarify_options": {"type": "array", "items": {"type": "string"}},
+        "clarify_options": {"type": "array", "items": {"type": "string"}, "maxItems": 4},
     },
     "required": ["kind", "metrics", "reason", "clarify_question", "clarify_options"],
 }
+
+METHOD_SUBJECTS = ("published_metric", "composite_index", "external_source")
+
+
+def metric_schema(task: str, slugs: list[str]) -> dict[str, Any]:
+    """The metric-step schema for one call (CHG-1024).
+
+    Metric ids are restricted to the shortlisted cards, so an unknown id cannot be produced.
+    A method question must say what it is about (``subject``) and cannot clarify.
+    """
+    ids = {"type": "string", "enum": list(slugs)}
+    properties = dict(METRIC_SCHEMA["properties"])
+    properties["metrics"] = {"type": "array", "items": ids, "maxItems": 4}
+    condition = dict(properties["conditions"]["items"])
+    condition["properties"] = {**condition["properties"], "metric": ids}
+    properties["conditions"] = {"type": "array", "items": condition, "maxItems": 4}
+    if task in ("screen", "rank"):
+        properties["task"] = {"type": "string", "enum": ["screen", "rank"]}
+    required = list(METRIC_SCHEMA["required"])
+    if task == "method":
+        properties["kind"] = {"type": "string", "enum": ["choose"]}
+        properties["subject"] = {"type": "string", "enum": list(METHOD_SUBJECTS)}
+        required.append("subject")
+    return {**METRIC_SCHEMA, "properties": properties, "required": required}
+
 
 _TASK_GUIDE = """You read a user's question about climate in Indian districts and blocks and return a JSON task.
 You never compute numbers. Code runs the analysis on published climate-model data.
@@ -124,6 +150,17 @@ Tasks:
 - unsupported: outside what the data can answer; give unsupported_category and unsupported_reason.
 - clarify: the request is too ambiguous to classify; give clarify_question and two to four clarify_options.
 
+Decision rules (apply in order):
+1. A question asking which actions, policies or interventions someone should take is advice. "What should
+   <place> worry about" or "prepare for" asks about hazards: that is profile.
+2. A question about one place's hazards in general is profile.
+3. "Most", "highest", "longest", "coldest", "worst", "top" across places is rank, even without a number.
+4. Use screen only when the user joins two or more conditions on different hazards (both ... and ...).
+5. A change between two periods or scenarios for one place is compare_periods; set period to the later
+   period and compare_period to the earlier one (default 1990-2010).
+6. "When will ... reach N" on a published metric is threshold_crossing; on a temperature no metric uses, daily.
+7. Use daily with source "observed" only if the user says observed, observations or records.
+
 Rules:
 - families: hazard groups the question is about: {families}. Leave [] for profile, advice and unsupported.
 - Put every place the user names in places, spelled as written. Use state only if the user names it.
@@ -133,10 +170,34 @@ Rules:
 - Published temperature thresholds: daily maximum 30 and 35°C, nights above 25 and 28°C, nights at or below 10 and 5°C,
   days at or below 15°C. A different threshold (for example days above 40°C) needs task daily.
 - Questions about observed weather records use daily with source "observed".
-- Return only the JSON task."""
+- Return only the JSON task.
+
+Examples (fields not shown are null or []):
+Q: Which three districts in Madhya Pradesh will have the most nights above 25°C?
+A: {{"task": "rank", "places": [], "state": "Madhya Pradesh", "limit": 3, "families": ["night-time heat"]}}
+Q: How many days above 41°C will Nagpur have each year in 2041-2060?
+A: {{"task": "daily", "places": ["Nagpur"], "families": ["daytime heat"], "daily": {{"variable": "tasmax",
+   "source": "projection", "first_year": 2041, "last_year": 2060, "months": [], "statistic": "count",
+   "operation": "series", "daily_comparator": ">", "daily_value": 41, "annual_comparator": null, "annual_value": null}}}}
+Q: Is the observed monsoon rainfall in Pune trending up?
+A: {{"task": "daily", "places": ["Pune"], "families": ["extreme rainfall"], "daily": {{"variable": "pr",
+   "source": "observed", "first_year": null, "last_year": null, "months": [6, 7, 8, 9], "statistic": "total",
+   "operation": "trend", "daily_comparator": null, "daily_value": null, "annual_comparator": null, "annual_value": null}}}}
+Q: Which Bihar districts have more than 100 hot days and more than 2 drought months?
+A: {{"task": "screen", "places": [], "state": "Bihar", "families": ["daytime heat", "drought"]}}
+Q: How will warm nights in Indore change by late century under SSP2-4.5?
+A: {{"task": "compare_periods", "places": ["Indore"], "scenario": "ssp245", "period": "2060-2080",
+   "compare_scenario": "historical", "compare_period": "1990-2010", "families": ["night-time heat"]}}"""
 
 _METRIC_GUIDE = """You choose which published metric(s) answer the user's question, from the cards below.
 Each card says what the metric measures, what it is for and what it cannot show.
+
+Decision rules (apply in order):
+1. If the user names a metric, a quantity or a threshold that a card measures (for example "days at or above
+   35°C", "five-day rainfall", "tropical nights", "dry spells"), choose that card. Never clarify then.
+2. If one card clearly fits the concern, choose it and say why in one sentence.
+3. Clarify only when two cards would rank or compare places differently and the question gives no way to pick.
+4. Numbers in conditions and threshold come only from the user's words.
 
 Rules:
 - Choose the metric that clearly fits best and give a one-sentence reason a planner would understand.
@@ -147,17 +208,32 @@ Rules:
   stated. If a screen or threshold needs a number the user did not give, return kind "clarify" and ask for it.
 - Task "{task}": {task_rule}
 - Use metric ids exactly as written on the cards.
-- Return only the JSON."""
+- Return only the JSON.
+
+Examples (fields not shown are null or []):
+Question "Which three districts in Madhya Pradesh will have the most nights above 25°C?", task rank:
+{{"kind": "choose", "metrics": ["tasmin_tropical_nights_gt25"], "reason": "It counts nights above 25°C, the threshold asked."}}
+Question "Which Bihar districts have more than 100 hot days and more than 2 drought months?", task screen:
+{{"kind": "choose", "metrics": ["txge35_extreme_heat_days", "spi3_count_months_lt_minus1"],
+ "reason": "Hot days and drought months as stated.", "conditions": [{{"metric": "txge35_extreme_heat_days",
+ "comparator": ">", "value": 100}}, {{"metric": "spi3_count_months_lt_minus1", "comparator": ">", "value": 2}}]}}
+Question "Where is heat worst in Kerala?", task rank:
+{{"kind": "clarify", "metrics": [], "clarify_question": "Which kind of heat matters for your decision?",
+ "clarify_options": ["Very hot days", "Hot nights", "Humid heat", "Heat stress for outdoor work"]}}"""
 
 _TASK_RULES = {
-    "rank": "choose one metric; add at most one condition the user stated as a filter.",
+    "rank": ("choose one metric; add at most one condition the user stated as a filter. If the user joins "
+             "conditions on two hazards with cutoffs, set task to screen."),
     "compare_places": "choose one to four metrics that answer the comparison.",
     "compare_periods": "choose one metric.",
     "threshold_crossing": "choose one metric and give the user's threshold in that metric's units.",
     "model_agreement": "choose one metric.",
     "spatial_agreement": "choose one metric.",
-    "screen": "choose two or more metrics and give one user-stated condition for each.",
-    "method": "list the metrics whose calculation is asked about; [] for a composite or external index.",
+    "screen": ("choose two or more metrics and give one user-stated condition for each. If the user asks for the "
+               "most/longest/highest on one measure and gives no cutoffs, set task to rank instead."),
+    "method": ("set subject: published_metric when the user asks how an IRT indicator is calculated (list it in "
+               "metrics), composite_index for an overall IRT risk or index score, external_source for an index from "
+               "another organisation or tool."),
 }
 _NUMBER = re.compile(r"[−-]?\d+(?:\.\d+)?")
 
@@ -189,6 +265,7 @@ class Plan:
     unsupported_category: Optional[str] = None
     unsupported_reason: Optional[str] = None
     snapshot: bool = False
+    method_subject: Optional[str] = None
     computed_statistic: Optional[str] = None
     analysis_method: Optional[str] = None
     analysis_source: Optional[str] = None
@@ -265,8 +342,14 @@ def shortlist_cards(question: str, families: list[str], catalogue: dict[str, Met
                          catalogue[card.slug].label))
         return len(words & _stems(text))
     eligible = [card for card in CARDS if card.slug in catalogue]
-    named = [card for card in eligible if card.slug in question or catalogue[card.slug].label.lower() in question.lower()]
-    ranked = sorted(eligible, key=lambda card: (card.family not in families, -overlap(card), card.slug))
+    numbers = set(re.findall(r"\d+(?:\.\d+)?", question))
+    def names_it(card: MetricCard) -> bool:
+        label = catalogue[card.slug].label.lower()
+        threshold = set(re.findall(r"\d+(?:\.\d+)?", label))
+        return card.slug in question or label in question.lower() or bool(threshold and threshold <= numbers
+                                                                            and overlap(card) >= 2)
+    named = [card for card in eligible if names_it(card)]
+    ranked = sorted(eligible, key=lambda card: (-(overlap(card) + 2 * (card.family in families)), card.slug))
     return list(dict.fromkeys([*named, *ranked]))[:max(limit, len(named))]
 
 
@@ -301,6 +384,9 @@ class Planner:
                 errors = check(raw)
             except ModelError as exc:
                 raw, errors = None, [str(exc)]
+            except (TypeError, ValueError, KeyError, AttributeError) as exc:
+                # A malformed field (for example objects where ids belong) goes back to the model.
+                errors = [f"a field has the wrong type ({exc}); follow the JSON schema exactly"]
             trace.append({"step": step, "attempt": attempt, **reply.trace_metrics(), "raw": raw, "errors": errors,
                           "check_seconds": round(time.perf_counter() - checked, 4)})
             if not errors:
@@ -334,10 +420,7 @@ class Planner:
         def check_metrics(choice: dict[str, Any]) -> list[str]:
             return self._check_metrics(choice, plan, turn)
 
-        schema = METRIC_SCHEMA
-        if plan.task == "method":  # A method question is answered, never turned into a question.
-            schema = {**METRIC_SCHEMA, "properties": {**METRIC_SCHEMA["properties"],
-                                                      "kind": {"type": "string", "enum": ["choose"]}}}
+        schema = metric_schema(plan.task, [card.slug for card in cards])
         choice, errors = self._ask_model(system, user, schema, check_metrics, trace, "metrics")
         if choice is None:
             return None, errors
@@ -387,9 +470,13 @@ class Planner:
             plan.origins[name] = choice
             setattr(plan, name, choice.value)
         if plan.period not in _PERIODS:
-            errors.append(f"period must be one of {sorted(_PERIODS)}")
+            errors.append(f"period must be one of {sorted(_PERIODS)} (mid-century = 2040-2060), not {plan.period!r}")
         if plan.scenario == "historical" and plan.period != DEFAULTS["baseline_period"]:
             errors.append(f"historical runs use {DEFAULTS['baseline_period']}")
+        compare_period = raw.get("compare_period")
+        if compare_period and compare_period not in _PERIODS:
+            errors.append(f"compare_period must be a period code such as 1990-2010, not {compare_period!r}; "
+                          "period holds the later period and compare_period the earlier one")
         if raw.get("compare_period") or raw.get("compare_scenario"):
             plan.compare_scenario = raw.get("compare_scenario") or DEFAULTS["baseline_scenario"]
             plan.compare_period = raw.get("compare_period") or DEFAULTS["baseline_period"]
@@ -493,6 +580,8 @@ class Planner:
     # ----- step 2 checks -------------------------------------------------------------------
     def _check_metrics(self, choice: dict[str, Any], plan: Plan, turn: Turn) -> list[str]:
         plan.metrics, plan.conditions, plan.threshold, plan.reason = [], [], None, None
+        if plan.task in ("screen", "rank") and choice.get("task") in ("screen", "rank"):
+            plan.task = choice["task"]  # The model may revise screen/rank after reading the cards.
         if choice.get("kind") == "clarify" and plan.task == "method":
             return ["a method question does not clarify: list the metrics asked about, or [] for a composite or "
                     "external index"]
@@ -510,11 +599,20 @@ class Planner:
             plan.kind, plan.clarify_question, plan.clarify_options = "clarify", question, options
             return []
         slugs = list(dict.fromkeys(choice.get("metrics") or []))
+        if plan.task == "method":
+            subject = choice.get("subject")
+            if subject not in METHOD_SUBJECTS:
+                return [f"subject must be one of {list(METHOD_SUBJECTS)}"]
+            if subject == "published_metric" and not slugs:
+                return ["subject published_metric needs the metric in metrics"]
+            plan.method_subject = subject
+            if subject != "published_metric":
+                slugs = []
         unknown = [slug for slug in slugs if slug not in self.catalogue]
         if unknown:
             return [f"unknown metric ids {unknown}; use ids from the cards"]
         if plan.task != "method" and not slugs:
-            return ["choose at least one metric, or clarify"]
+            return ['put the chosen metric ids in "metrics", for example "kind": "choose", "metrics": ["<id>"]']
         if plan.task in SINGLE_METRIC_TASKS and len(slugs) != 1:
             return [f"task {plan.task} uses exactly one metric"]
         if plan.task == "compare_places" and len(slugs) > 4:
@@ -526,8 +624,9 @@ class Planner:
         conditions = choice.get("conditions") or []
         if plan.task == "screen":
             if len(conditions) < 2 or len({c.get("metric") for c in conditions}) != len(conditions):
-                errors.append("a screen needs one user-stated condition on each of two or more different metrics; "
-                              "clarify if the user gave no cutoffs")
+                errors.append('a screen needs "conditions" with one user-stated cutoff per metric, for example '
+                              '[{"metric": "<id>", "comparator": "≥", "value": 100}, ...]; clarify if the user gave '
+                              'no cutoffs, or use task rank for a single "most/longest/highest" question')
         elif plan.task == "rank" and len(conditions) > 1:
             errors.append("a ranking takes at most one condition; use screen for several")
         elif plan.task not in ("rank", "screen") and conditions:
@@ -545,7 +644,8 @@ class Planner:
         threshold = choice.get("threshold")
         if plan.task == "threshold_crossing":
             if not threshold or threshold.get("value") is None:
-                errors.append("give the user's threshold, or clarify")
+                errors.append('put the user\'s level in "threshold", for example "threshold": {"comparator": "≥", '
+                              '"value": 150}; clarify only if the user gave no level')
             elif not _stated(threshold["value"], turn.words):
                 errors.append(f"the user did not state the threshold {threshold['value']:g}; ask for it with clarify")
             else:

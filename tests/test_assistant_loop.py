@@ -204,13 +204,19 @@ def test_advice_for_several_places_declines_without_a_profile(bundle: Path) -> N
 
 
 def test_method_question_without_a_metric_explains_there_is_no_composite(bundle: Path) -> None:
-    assistant, _ = _assistant(bundle, [_task("method"), {"kind": "choose", "metrics": []}])
+    assistant, _ = _assistant(bundle, [_task("method"), {"kind": "choose", "metrics": [], "subject": "composite_index"}])
     answer = assistant.ask("What weights go into the heat-risk score?")
     assert "no approved composite index" in answer.text
 
 
+def test_method_question_about_an_external_index_asks_for_its_source(bundle: Path) -> None:
+    assistant, _ = _assistant(bundle, [_task("method"), {"kind": "choose", "metrics": [SLUG], "subject": "external_source"}])
+    answer = assistant.ask("How does the CEEW heat index combine indicators?")
+    assert "does not hold the methodology" in answer.text and answer.plan.metrics == []
+
+
 def test_method_question_for_a_metric_uses_its_reviewed_record(bundle: Path) -> None:
-    assistant, _ = _assistant(bundle, [_task("method"), {"kind": "choose", "metrics": [SLUG]}])
+    assistant, _ = _assistant(bundle, [_task("method"), {"kind": "choose", "metrics": [SLUG], "subject": "published_metric"}])
     answer = assistant.ask("How are extreme heat days calculated?")
     assert "Tmax ≥35°C" in answer.text and any("technical_guidance_note" in n for n in answer.notes)
 
@@ -363,7 +369,7 @@ def test_statistics_summary_reports_percentiles_by_stage_task_and_step() -> None
 # ----- live-run regressions (CHG-1015) -------------------------------------------------------------
 def test_a_method_question_cannot_be_answered_with_a_clarification(bundle: Path) -> None:
     ask = {"kind": "clarify", "metrics": [SLUG], "reason": "Which metric?"}
-    assistant, _ = _assistant(bundle, [_task("method"), ask, {"kind": "choose", "metrics": []}])
+    assistant, _ = _assistant(bundle, [_task("method"), ask, {"kind": "choose", "metrics": [], "subject": "composite_index"}])
     answer = assistant.ask("How is the heat risk index built?")
     assert "no approved composite index" in answer.text
     assert any("method question does not clarify" in e for s in answer.trace for e in s.get("errors") or [])
@@ -388,3 +394,42 @@ def test_card_shortlist_matches_word_stems() -> None:
     catalogue = {slug: type("E", (), {"label": slug})() for slug in METRICS}
     cards = shortlist_cards("people working outdoors in the heat", [], catalogue, limit=1)
     assert cards[0].slug == OUTDOOR
+
+
+def test_a_malformed_field_is_sent_back_instead_of_crashing(bundle: Path) -> None:
+    bad = {"kind": "choose", "metrics": [{"id": SLUG}], "reason": "x"}
+    assistant, _ = _assistant(bundle, [_task("rank", state="Alpha", limit=1), bad, _choose(SLUG), "ok"])
+    answer = assistant.ask("Which Alpha district is hottest?")
+    assert answer.plan.metric.slug == SLUG
+    assert any("wrong type" in e for s in answer.trace for e in s.get("errors") or [])
+
+
+def test_the_metric_step_may_turn_a_screen_into_a_ranking(bundle: Path) -> None:
+    assistant, _ = _assistant(bundle, [_task("screen", state="Alpha"), {**_choose(SLUG), "task": "rank"}, "ok"])
+    answer = assistant.ask("Which Alpha districts have the most extreme heat days?")
+    assert answer.kind == "analysis" and answer.plan.task == "rank"
+
+
+def test_shortlist_keeps_a_card_whose_threshold_the_user_names() -> None:
+    from india_resilience_tool.assistant.catalogue import ALL_METRICS
+    from india_resilience_tool.assistant.planner import shortlist_cards
+    catalogue = {slug: type("E", (), {"label": METRICS_BY_SLUG[slug].label})() for slug in ALL_METRICS}
+    cards = shortlist_cards("districts with at least 120 days at or above 35°C and 2 months of SPI-3 drought",
+                            ["average temperature", "drought"], catalogue)
+    assert SLUG in [card.slug for card in cards]
+
+
+def test_a_failed_low_reasoning_plan_is_retried_once_at_medium(bundle: Path) -> None:
+    class ThinkingScript(ScriptedModel):
+        think = "low"
+        seen: list = []
+
+        def chat(self, messages, schema=None):
+            self.seen.append(self.think)
+            return super().chat(messages, schema)
+
+    model = ThinkingScript([_task("rank", state="Nowhere")] * 3 + [_task("rank", state="Alpha", limit=1),
+                                                                   _choose(SLUG), "ok"])
+    answer = Assistant(model, bundle, slugs=METRICS).ask("Which Alpha district is hottest?")
+    assert answer.kind == "analysis" and model.seen[:3] == ["low"] * 3 and model.seen[3] == "medium"
+    assert model.think == "low" and any(step["step"] == "escalate" for step in answer.trace)

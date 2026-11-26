@@ -207,9 +207,16 @@ profile and points to the NCDC national action plan and state or district heat a
 plans without summarising them. Guidance quoted from curated official documents is
 the long-term goal (BL-0039).
 
-Thinking level matters. In the 2026-11-25 live check, `--think low` answered in 3–25 s
-but chose metrics less well; `medium` answered in 6–65 s and handled the method and
-onset questions correctly. The CLI and Streamlit view default to `low`.
+**Low reasoning (CHG-1024).** The planner is tuned so `--think low` (the CLI and
+Streamlit default) plans as well as `medium`: metric ids are restricted to the shortlisted
+cards, method questions state their subject explicitly, both prompts carry ordered
+decision rules and worked examples, error messages show the expected field, and a plan
+that still fails at low is retried once at medium. On the 46-question tuning set
+(`assistant/evaluations/tuning_set.json`, draft labels) low reasoning passed 43 questions,
+up from 24, with no needless clarifications, median 10.4 s and 90th percentile 13.7 s;
+medium passed 42 with median 16.5 s. These scores are on the questions used for tuning,
+so they overstate performance on new questions until the held-out set is scored. Re-score
+with `python -m tools.diagnostics.assistant_tuning_score --think low --out <file>`.
 
 **Response statistics (CHG-1023).** Model calls stream, so each answer records the time
 to the first token, the time to the first answer token, how long the model reasoned and

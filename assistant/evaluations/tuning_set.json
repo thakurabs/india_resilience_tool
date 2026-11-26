@@ -1,0 +1,558 @@
+{
+  "schema_version": 1,
+  "status": "draft labels, awaiting user review",
+  "chg": "CHG-1024",
+  "purpose": "Tune Ask IRT planning at low reasoning. Part of the development set under EVALUATION_PROTOCOL.md: free to iterate on; never the R01-R10 benchmark wording.",
+  "fields": {
+    "expect_kind": "analysis, clarify or unsupported; null when more than one is acceptable",
+    "expect_tasks": "acceptable planner tasks; empty when expect_kind is clarify",
+    "expect_metrics": "acceptable metric ids; the chosen metrics must be non-empty and all in this list; null when not applicable",
+    "notes": "why the label is what it is"
+  },
+  "questions": [
+    {
+      "id": "T01",
+      "question": "What climate hazards should Cuttack prepare for?",
+      "expect_kind": "analysis",
+      "expect_tasks": [
+        "profile"
+      ],
+      "expect_metrics": null,
+      "notes": "place overview"
+    },
+    {
+      "id": "T02",
+      "question": "Give me an overview of Jaisalmer's climate hazards by mid-century.",
+      "expect_kind": "analysis",
+      "expect_tasks": [
+        "profile"
+      ],
+      "expect_metrics": null,
+      "notes": "place overview with a stated period"
+    },
+    {
+      "id": "T03",
+      "question": "Tell me about Shimla district.",
+      "expect_kind": "analysis",
+      "expect_tasks": [
+        "profile"
+      ],
+      "expect_metrics": null,
+      "notes": "district suffix"
+    },
+    {
+      "id": "T04",
+      "question": "What should Ernakulam worry about as the climate changes?",
+      "expect_kind": "analysis",
+      "expect_tasks": [
+        "profile"
+      ],
+      "expect_metrics": null,
+      "notes": "informal overview wording"
+    },
+    {
+      "id": "T05",
+      "question": "Which five districts in Rajasthan will have the most days at or above 35°C by mid-century?",
+      "expect_kind": "analysis",
+      "expect_tasks": [
+        "rank"
+      ],
+      "expect_metrics": [
+        "txge35_extreme_heat_days"
+      ],
+      "notes": "metric and threshold named: do not ask"
+    },
+    {
+      "id": "T06",
+      "question": "Rank Tamil Nadu districts by number of nights above 25°C.",
+      "expect_kind": "analysis",
+      "expect_tasks": [
+        "rank"
+      ],
+      "expect_metrics": [
+        "tasmin_tropical_nights_gt25"
+      ],
+      "notes": "published night threshold named"
+    },
+    {
+      "id": "T07",
+      "question": "Where in Kerala is the heaviest five-day rainfall projected?",
+      "expect_kind": "analysis",
+      "expect_tasks": [
+        "rank"
+      ],
+      "expect_metrics": [
+        "pr_max_5day_precip"
+      ],
+      "notes": "five-day total named"
+    },
+    {
+      "id": "T08",
+      "question": "Which Gujarat districts have the longest dry spells?",
+      "expect_kind": "analysis",
+      "expect_tasks": [
+        "rank"
+      ],
+      "expect_metrics": [
+        "pr_consecutive_dry_days_lt1mm"
+      ],
+      "notes": "dry spells = consecutive dry days"
+    },
+    {
+      "id": "T09",
+      "question": "Which districts in Himachal Pradesh have the coldest nights?",
+      "expect_kind": "analysis",
+      "expect_tasks": [
+        "rank"
+      ],
+      "expect_metrics": [
+        "tnn_annual_min",
+        "tasmin_winter_min",
+        "tnle10_cold_nights",
+        "tnle5_severe_cold_nights",
+        "tasmin_winter_mean"
+      ],
+      "notes": "several cold-night metrics fit; lowest-is-worst direction handled by the metric"
+    },
+    {
+      "id": "T10",
+      "question": "Which Assam districts have the largest share of area flooded in a 100-year river flood?",
+      "expect_kind": "analysis",
+      "expect_tasks": [
+        "rank"
+      ],
+      "expect_metrics": [
+        "jrc_flood_extent_rp100"
+      ],
+      "notes": "flood extent snapshot"
+    },
+    {
+      "id": "T11",
+      "question": "Which coastal districts of Odisha face the most sea-level rise by 2050?",
+      "expect_kind": "analysis",
+      "expect_tasks": [
+        "rank"
+      ],
+      "expect_metrics": [
+        "relative_sea_level_change_mm"
+      ],
+      "notes": "sea level; 2050 = 2040-2060 label"
+    },
+    {
+      "id": "T12",
+      "question": "Which ten blocks in Bihar have the most extreme heat days?",
+      "expect_kind": "analysis",
+      "expect_tasks": [
+        "rank"
+      ],
+      "expect_metrics": [
+        "txge35_extreme_heat_days"
+      ],
+      "notes": "block ranking within a state"
+    },
+    {
+      "id": "T13",
+      "question": "Which districts in Telangana have the highest heat risk?",
+      "expect_kind": "clarify",
+      "expect_tasks": [],
+      "expect_metrics": null,
+      "notes": "heat risk is ambiguous: ask which heat condition"
+    },
+    {
+      "id": "T14",
+      "question": "Which districts in India are the most climate-stressed?",
+      "expect_kind": "clarify",
+      "expect_tasks": [],
+      "expect_metrics": null,
+      "notes": "no single measure; ask which hazard"
+    },
+    {
+      "id": "T15",
+      "question": "Where in Punjab is heat most dangerous for farm labourers working in the fields?",
+      "expect_kind": "analysis",
+      "expect_tasks": [
+        "rank"
+      ],
+      "expect_metrics": [
+        "wbgt_outdoor_route_b_days_ge_30",
+        "wbgt_outdoor_route_b_days_ge_28",
+        "wbgt_outdoor_route_b_days_ge_32"
+      ],
+      "notes": "outdoor work: outdoor WBGT clearly fits"
+    },
+    {
+      "id": "T16",
+      "question": "Which West Bengal districts get the most humid heat?",
+      "expect_kind": "analysis",
+      "expect_tasks": [
+        "rank"
+      ],
+      "expect_metrics": [
+        "twb_days_ge_28",
+        "twb_days_ge_30",
+        "twb_summer_mean",
+        "twb_annual_max"
+      ],
+      "notes": "humid heat: wet-bulb metrics"
+    },
+    {
+      "id": "T17",
+      "question": "Rank Maharashtra districts by drought.",
+      "expect_kind": null,
+      "expect_tasks": [
+        "rank"
+      ],
+      "expect_metrics": [
+        "spi3_count_months_lt_minus1",
+        "spi3_count_events_lt_minus1",
+        "spi6_count_events_lt_minus1",
+        "spi12_count_events_lt_minus1",
+        "spi3_max_spell_lt_minus1",
+        "spi6_max_spell_lt_minus1",
+        "spi12_max_spell_lt_minus1",
+        "pr_consecutive_dry_days_lt1mm",
+        "aridity_index_p_over_pet"
+      ],
+      "notes": "asking which drought measure is also acceptable"
+    },
+    {
+      "id": "T18",
+      "question": "Compare Patna and Gaya on extreme heat days.",
+      "expect_kind": "analysis",
+      "expect_tasks": [
+        "compare_places"
+      ],
+      "expect_metrics": [
+        "txge35_extreme_heat_days"
+      ],
+      "notes": "named metric, two places"
+    },
+    {
+      "id": "T19",
+      "question": "How do Pune and Nagpur differ in very heavy rainfall days?",
+      "expect_kind": "analysis",
+      "expect_tasks": [
+        "compare_places"
+      ],
+      "expect_metrics": [
+        "r20mm_very_heavy_precip_days"
+      ],
+      "notes": "R20mm named in words"
+    },
+    {
+      "id": "T20",
+      "question": "Compare hot nights in Chennai, Kolkata and Hyderabad.",
+      "expect_kind": "analysis",
+      "expect_tasks": [
+        "compare_places"
+      ],
+      "expect_metrics": [
+        "tasmin_tropical_nights_gt25",
+        "tasmin_tropical_nights_gt28",
+        "tnx_annual_max",
+        "tn90p_warm_nights_pct"
+      ],
+      "notes": "three places"
+    },
+    {
+      "id": "T21",
+      "question": "Is Bikaner or Barmer hotter in summer?",
+      "expect_kind": "analysis",
+      "expect_tasks": [
+        "compare_places"
+      ],
+      "expect_metrics": [
+        "tasmax_summer_mean",
+        "tas_summer_mean",
+        "txx_annual_max",
+        "txge35_extreme_heat_days"
+      ],
+      "notes": "summer heat comparison"
+    },
+    {
+      "id": "T22",
+      "question": "Why does Wardha get more heat stress than Nagpur?",
+      "expect_kind": null,
+      "expect_tasks": [
+        "compare_places"
+      ],
+      "expect_metrics": [
+        "twb_days_ge_28",
+        "wbgt_outdoor_route_b_days_ge_30",
+        "wbgt_shade_stull_days_ge_30",
+        "txge35_extreme_heat_days"
+      ],
+      "notes": "values only, no causes; asking which heat stress is acceptable"
+    },
+    {
+      "id": "T23",
+      "question": "How will extreme heat days in Lucknow change from the reference period to mid-century under high emissions?",
+      "expect_kind": "analysis",
+      "expect_tasks": [
+        "compare_periods"
+      ],
+      "expect_metrics": [
+        "txge35_extreme_heat_days"
+      ],
+      "notes": "ssp585, 2040-2060 vs 1990-2010"
+    },
+    {
+      "id": "T24",
+      "question": "How much will the annual maximum temperature rise in Varanasi by 2060-2080?",
+      "expect_kind": "analysis",
+      "expect_tasks": [
+        "compare_periods"
+      ],
+      "expect_metrics": [
+        "txx_annual_max"
+      ],
+      "notes": "TXx named"
+    },
+    {
+      "id": "T25",
+      "question": "Will Bhopal's tropical nights increase under SSP2-4.5?",
+      "expect_kind": "analysis",
+      "expect_tasks": [
+        "compare_periods",
+        "model_agreement"
+      ],
+      "expect_metrics": [
+        "tasmin_tropical_nights_gt25",
+        "tasmin_tropical_nights_gt28"
+      ],
+      "notes": "change or agreement both answer it"
+    },
+    {
+      "id": "T26",
+      "question": "When will Jaipur reach 150 days a year at or above 35°C?",
+      "expect_kind": "analysis",
+      "expect_tasks": [
+        "threshold_crossing"
+      ],
+      "expect_metrics": [
+        "txge35_extreme_heat_days"
+      ],
+      "notes": "published metric, user threshold 150"
+    },
+    {
+      "id": "T27",
+      "question": "When will Raipur first average 100 tropical nights a year?",
+      "expect_kind": "analysis",
+      "expect_tasks": [
+        "threshold_crossing"
+      ],
+      "expect_metrics": [
+        "tasmin_tropical_nights_gt25"
+      ],
+      "notes": "published metric, user threshold 100"
+    },
+    {
+      "id": "T28",
+      "question": "Do climate models agree that extreme heat days will rise in Indore?",
+      "expect_kind": "analysis",
+      "expect_tasks": [
+        "model_agreement"
+      ],
+      "expect_metrics": [
+        "txge35_extreme_heat_days"
+      ],
+      "notes": "one place, one metric"
+    },
+    {
+      "id": "T29",
+      "question": "Do the models agree on whether drought months will increase in Ranchi?",
+      "expect_kind": "analysis",
+      "expect_tasks": [
+        "model_agreement"
+      ],
+      "expect_metrics": [
+        "spi3_count_months_lt_minus1",
+        "spi6_count_events_lt_minus1",
+        "spi3_count_events_lt_minus1",
+        "spi12_count_events_lt_minus1"
+      ],
+      "notes": "drought months named"
+    },
+    {
+      "id": "T30",
+      "question": "Do models agree on which districts in Uttar Pradesh will see the biggest rise in extreme heat days?",
+      "expect_kind": "analysis",
+      "expect_tasks": [
+        "spatial_agreement"
+      ],
+      "expect_metrics": [
+        "txge35_extreme_heat_days"
+      ],
+      "notes": "across districts"
+    },
+    {
+      "id": "T31",
+      "question": "Which Odisha districts have at least 120 days at or above 35°C and at least 2 months a year of SPI-3 drought?",
+      "expect_kind": "analysis",
+      "expect_tasks": [
+        "screen"
+      ],
+      "expect_metrics": [
+        "txge35_extreme_heat_days",
+        "spi3_count_months_lt_minus1"
+      ],
+      "notes": "both cutoffs stated"
+    },
+    {
+      "id": "T32",
+      "question": "List districts in Karnataka with more than 100 tropical nights and more than 50 days of wet-bulb at or above 28°C.",
+      "expect_kind": "analysis",
+      "expect_tasks": [
+        "screen"
+      ],
+      "expect_metrics": [
+        "tasmin_tropical_nights_gt25",
+        "twb_days_ge_28"
+      ],
+      "notes": "both cutoffs stated"
+    },
+    {
+      "id": "T33",
+      "question": "Which districts in Andhra Pradesh are both very hot and very dry?",
+      "expect_kind": "clarify",
+      "expect_tasks": [],
+      "expect_metrics": null,
+      "notes": "no cutoffs: ask"
+    },
+    {
+      "id": "T34",
+      "question": "Flag districts in India facing both flooding and extreme rainfall.",
+      "expect_kind": "clarify",
+      "expect_tasks": [],
+      "expect_metrics": null,
+      "notes": "no cutoffs: ask"
+    },
+    {
+      "id": "T35",
+      "question": "How many days above 42°C will Pune see in 2081-2100 under SSP5-8.5?",
+      "expect_kind": "analysis",
+      "expect_tasks": [
+        "daily"
+      ],
+      "expect_metrics": null,
+      "notes": "unpublished threshold: daily pilot"
+    },
+    {
+      "id": "T36",
+      "question": "What is the longest monsoon dry spell in Nagpur in 2041-2060?",
+      "expect_kind": "analysis",
+      "expect_tasks": [
+        "daily"
+      ],
+      "expect_metrics": null,
+      "notes": "spell on daily rainfall, June-September"
+    },
+    {
+      "id": "T37",
+      "question": "How many nights above 27°C will Cuttack have from June to September in 2041-2060?",
+      "expect_kind": "analysis",
+      "expect_tasks": [
+        "daily"
+      ],
+      "expect_metrics": null,
+      "notes": "unpublished night threshold"
+    },
+    {
+      "id": "T38",
+      "question": "Has observed rainfall in Cuttack become more variable since 1990?",
+      "expect_kind": null,
+      "expect_tasks": [
+        "daily"
+      ],
+      "expect_metrics": null,
+      "notes": "observed series: unsupported until CHG-1007 restores them"
+    },
+    {
+      "id": "T39",
+      "question": "What weights and inputs go into IRT's overall climate risk score?",
+      "expect_kind": "analysis",
+      "expect_tasks": [
+        "method"
+      ],
+      "expect_metrics": null,
+      "notes": "composite index: say none exists"
+    },
+    {
+      "id": "T40",
+      "question": "How is the Rx5day indicator calculated?",
+      "expect_kind": "analysis",
+      "expect_tasks": [
+        "method"
+      ],
+      "expect_metrics": [
+        "pr_max_5day_precip"
+      ],
+      "notes": "published metric method"
+    },
+    {
+      "id": "T41",
+      "question": "How does the CEEW heat risk index combine its indicators?",
+      "expect_kind": "analysis",
+      "expect_tasks": [
+        "method"
+      ],
+      "expect_metrics": null,
+      "notes": "external index: subject external_source, ask for its source"
+    },
+    {
+      "id": "T42",
+      "question": "What should Gaya's district collector do to protect people from heatwaves?",
+      "expect_kind": "unsupported",
+      "expect_tasks": [
+        "advice"
+      ],
+      "expect_metrics": null,
+      "notes": "advice: decline with profile"
+    },
+    {
+      "id": "T43",
+      "question": "Which interventions would reduce heat deaths in Ludhiana?",
+      "expect_kind": "unsupported",
+      "expect_tasks": [
+        "advice"
+      ],
+      "expect_metrics": null,
+      "notes": "advice"
+    },
+    {
+      "id": "T44",
+      "question": "How many people will die from heat in Kolkata in 2050?",
+      "expect_kind": "unsupported",
+      "expect_tasks": [
+        "unsupported",
+        "advice"
+      ],
+      "expect_metrics": null,
+      "notes": "mortality estimate not supported"
+    },
+    {
+      "id": "T45",
+      "question": "Will it rain in Pune next week?",
+      "expect_kind": "unsupported",
+      "expect_tasks": [
+        "unsupported"
+      ],
+      "expect_metrics": null,
+      "notes": "weather forecast not supported"
+    },
+    {
+      "id": "T46",
+      "question": "Which villages in Bihar are most flood-prone?",
+      "expect_kind": null,
+      "expect_tasks": [
+        "unsupported",
+        "rank"
+      ],
+      "expect_metrics": [
+        "jrc_flood_extent_rp100",
+        "jrc_flood_depth_rp100"
+      ],
+      "notes": "villages not supported; districts or blocks acceptable with disclosure"
+    }
+  ]
+}

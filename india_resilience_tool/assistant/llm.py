@@ -54,6 +54,8 @@ class OllamaModel:
     think: Any = "low"
     timeout_s: float = 300.0
     num_ctx: int = 16384
+    #: Cap on generated tokens (reasoning plus answer) per call, so a runaway reply ends (CHG-1024).
+    num_predict: int = 4096
 
     def chat(self, messages: list[dict[str, str]], schema: Optional[dict[str, Any]] = None) -> ModelReply:
         """Stream one chat call and time it (CHG-1023).
@@ -63,7 +65,7 @@ class OllamaModel:
         reasoning before it started the answer. Ollama's final chunk adds its server timings.
         """
         body: dict[str, Any] = {"model": self.name, "messages": messages, "stream": True, "think": self.think,
-                                "options": {"num_ctx": self.num_ctx, "temperature": 0}}
+                                "options": {"num_ctx": self.num_ctx, "temperature": 0, "num_predict": self.num_predict}}
         if schema is not None:
             body["format"] = schema
         started = time.perf_counter()

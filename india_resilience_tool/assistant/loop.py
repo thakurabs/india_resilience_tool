@@ -126,6 +126,13 @@ class Assistant:
         #: Seconds to build the catalogue and readers; reported once, with the first answer.
         self.startup_seconds: Optional[float] = time.perf_counter() - started
 
+    #: Thinking level for one retry when planning fails at a lower level (CHG-1024).
+    escalation_think = "medium"
+
+    def _escalate(self) -> bool:
+        """Whether a failed plan may be retried at ``escalation_think``."""
+        return getattr(self.model, "think", None) in ("low", False, None) and hasattr(self.model, "think")
+
     @property
     def block_catalogue(self) -> dict[str, MetricEntry]:
         """Catalogue of block masters, built on first use."""
@@ -170,6 +177,15 @@ class Assistant:
             turn = Turn(question, previous=previous)
         try:
             plan, errors = self.planner.plan(turn, trace)
+            if plan is None and self._escalate():
+                # Low reasoning could not produce a valid plan: try once more at medium (CHG-1024).
+                trace.append({"step": "escalate", "think": self.escalation_think, "errors": errors})
+                previous_think = self.model.think
+                self.model.think = self.escalation_think
+                try:
+                    plan, errors = self.planner.plan(turn, trace)
+                finally:
+                    self.model.think = previous_think
         except ModelError as exc:
             return Answer("error", f"The model could not be reached: {exc}", trace=trace,
                           seconds=time.perf_counter() - started)
@@ -253,7 +269,7 @@ class Assistant:
             return self._profile(plan)
         if task == "method":
             text, citations = evidence.indicator_method(
-                [m.slug for m in plan.metrics], self.catalogue,
+                [m.slug for m in plan.metrics], self.catalogue, subject=plan.method_subject or "published_metric",
                 bundle_manifest=self.reader.bundle_root / "bundle_manifest.json")
             return ops.OperationResult("method", "Indicator method", [], [], "Reviewed calculation records.",
                                        notes=citations, facts={"key_finding": text})

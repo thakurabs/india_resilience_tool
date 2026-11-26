@@ -501,3 +501,66 @@ CARDS = tuple(replace(card, notes=" ".join(part for part in (card.notes, PLANNED
               if card.slug in _OLD_REFERENCE else card for card in CARDS)
 
 CARDS_BY_SLUG: dict[str, MetricCard] = {card.slug: card for card in CARDS}
+
+
+@dataclass(frozen=True)
+class ConcernDefault:
+    """A reviewed default metric for a common concern (CHG-1024, DRAFT for scientific review).
+
+    When a question clearly names the concern and nothing more specific, the model may use
+    the default and disclose it, instead of asking. Broad concerns such as "heat risk" or
+    "climate risk" deliberately have no default: they always lead to a clarifying question.
+    Not read by runtime code until reviewed.
+    """
+
+    concern: str
+    default: str
+    alternatives: tuple[str, ...]
+    ask_when: str
+    status: str = DRAFT
+
+
+CONCERN_DEFAULTS: tuple[ConcernDefault, ...] = (
+    ConcernDefault("very hot days, daytime heat", "txge35_extreme_heat_days",
+                   ("txx_annual_max", "tasmax_summer_mean"),
+                   "the user asks how hot the hottest day gets (use annual maximum) rather than how often"),
+    ConcernDefault("peak daytime temperature", "txx_annual_max", ("hwa_heatwave_amplitude",),
+                   "the user asks about heatwave peaks specifically"),
+    ConcernDefault("hot nights, no relief at night", "tasmin_tropical_nights_gt25",
+                   ("tasmin_tropical_nights_gt28", "tnx_annual_max"),
+                   "the user names a stricter night threshold"),
+    ConcernDefault("humid heat", "twb_days_ge_28", ("twb_days_ge_30", "twb_annual_max", "twb_summer_mean"),
+                   "the user asks about the most extreme humid days only"),
+    ConcernDefault("heat stress for outdoor work", "wbgt_outdoor_route_b_days_ge_30",
+                   ("wbgt_outdoor_route_b_days_ge_28", "wbgt_outdoor_route_b_days_ge_32"),
+                   "the user names a work-rest standard with a different WBGT level"),
+    ConcernDefault("heat stress indoors or in shade", "wbgt_shade_stull_days_ge_30",
+                   ("wbgt_shade_stull_days_ge_28", "wbgt_shade_stull_days_ge_32"),
+                   "it is unclear whether the work is in the sun or in shade"),
+    ConcernDefault("heatwaves", "hwfi_tmean_90p", ("hwfi_events_tmean_90p", "wsdi_warm_spell_days"),
+                   "the user asks how many separate heatwave episodes occur (use the event count)"),
+    ConcernDefault("heat that is unusual for the place", "tx90p_hot_days_pct", ("wsdi_warm_spell_days",),
+                   "the user wants absolute heat compared between places (then use days at or above 35°C)"),
+    ConcernDefault("extreme rainfall events", "pr_max_5day_precip", ("pr_max_1day_precip", "r20mm_very_heavy_precip_days"),
+                   "the user asks about short intense bursts or drainage (use one-day maximum)"),
+    ConcernDefault("how often heavy rain falls", "r20mm_very_heavy_precip_days", ("r95p_very_wet_precip",),
+                   "the user asks about rain relative to local norms"),
+    ConcernDefault("rain becoming more concentrated", "r95ptot_contribution_pct", ("r95p_very_wet_precip",), ""),
+    ConcernDefault("dry spells", "pr_consecutive_dry_days_lt1mm", ("spi3_max_spell_lt_minus1",),
+                   "the user means rainfall deficits rather than runs of rainless days"),
+    ConcernDefault("drought", "spi3_count_months_lt_minus1",
+                   ("spi6_count_events_lt_minus1", "spi12_count_events_lt_minus1", "aridity_index_p_over_pet"),
+                   "the user's purpose implies long-term water supply (use SPI-12) or climate dryness (aridity)"),
+    ConcernDefault("long-term water shortage", "spi12_count_events_lt_minus1", ("spi12_max_spell_lt_minus1",), ""),
+    ConcernDefault("how dry the climate is", "aridity_index_p_over_pet", (), ""),
+    ConcernDefault("cold nights", "tnle10_cold_nights", ("tnle5_severe_cold_nights", "tnn_annual_min"),
+                   "the user asks about severe frost-level cold (use nights at or below 5°C)"),
+    ConcernDefault("cold spells", "tnle10_consecutive_cold_nights", ("csdi_cold_spell_days",),
+                   "the user means cold relative to local norms (use the cold spell duration index)"),
+    ConcernDefault("coldest night of the year", "tnn_annual_min", ("tasmin_winter_min",), ""),
+    ConcernDefault("river flooding", "jrc_flood_extent_rp100", ("jrc_flood_depth_rp100",),
+                   "the user asks how deep floods get (use flood depth)"),
+    ConcernDefault("sea-level rise", "relative_sea_level_change_mm", (), ""),
+    ConcernDefault("overall warming", "tas_annual_mean", ("tas_summer_mean", "tas_winter_mean"),
+                   "the user names a season"),
+)

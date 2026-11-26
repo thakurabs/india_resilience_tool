@@ -89,18 +89,26 @@ _METHODS = {
 }
 
 
-def indicator_method(slugs: list[str], catalogue: dict[str, MetricEntry], *,
-                     bundle_manifest: Optional[Path] = None) -> tuple[str, list[str]]:
-    """Calculation details for the requested published metrics, or a statement that none applies.
+_EXTERNAL_INDEX = ("For an index from another organisation, share its exact title, release or methodology link. "
+                   "That source should identify its input indicators, how they are put on a common scale, how "
+                   "weights are assigned, and how the components are combined.")
 
-    An empty ``slugs`` list means the question did not name a published metric, for example a
-    composite heat-risk score: IRT has none, so the answer asks for the external source.
+
+def indicator_method(slugs: list[str], catalogue: dict[str, MetricEntry], *, subject: str = "published_metric",
+                     bundle_manifest: Optional[Path] = None) -> tuple[str, list[str]]:
+    """Calculation details for published metrics, or what IRT can say about a composite or external index.
+
+    Args:
+        slugs: Published metrics whose calculation is asked about (``subject="published_metric"``).
+        subject: ``published_metric``, ``composite_index`` (an overall IRT score; none exists) or
+            ``external_source`` (another organisation's index; ask for its source).
     """
-    if not slugs:
+    if subject == "external_source":
+        return ("IRT does not hold the methodology of indices published by other organisations. "
+                + _EXTERNAL_INDEX, [])
+    if subject == "composite_index" or not slugs:
         return ("IRT has no approved composite index: it publishes separate physical indicators, with no "
-                "component weights or composite input list. If you mean a score from another source, share the "
-                "index title or methodology link; that source should identify its input indicators, how they are "
-                "put on a common scale, how weights are assigned, and how the components are combined.", [])
+                "component weights or composite input list. " + _EXTERNAL_INDEX, [])
     parts, sections = [], []
     for slug in slugs:
         metric, record = catalogue.get(slug), _METHODS.get(slug)
