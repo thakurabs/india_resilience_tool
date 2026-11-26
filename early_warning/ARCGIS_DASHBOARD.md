@@ -27,6 +27,49 @@ just before the CHG-1018c writes in `arcgis/reews_20261125_130316/` (`*_before.j
 Dashboard back, put `dashboard_before.json`'s `data` back with `item.update(data=...)` and republish the
 alert web map; the sections below describe that older Dashboard.
 
+## Open issues: fix before rollout
+
+### EWS-BUG-01: list and map selections fight each other (Dashboard UI)
+
+Recorded 2026-11-26; user ruling: fix later, but **before rollout**.
+
+ArcGIS Dashboards combines (AND) the site list's selection and the map's selection when both filter
+the same panels. On the **public** Dashboard today:
+
+* clicking a dot on the map and then a different site in the list leaves the Selected site panel,
+  chart and table **empty** (the panels query `where=1=0`; reproduced headless on 2026-11-25);
+* clicking the selected list item again clears the list selection and the list's zoom action then
+  zooms the map back out to India.
+
+Tried in the private test Dashboard **ReEWS TEST (private, do not share)**
+(`a013f8f2ffd74b6bbf4aa599237353e9`), built by `arcgis_reews.fix_interactions` and
+`python -m early_warning.arcgis_reews --test-copy`:
+
+1. list filter also filters the map's site layer by `site_id`: panels no longer go empty and a second
+   list click no longer zooms out (zoom/flash `requiresSelection: true`), **but** the map then shows only
+   the selected dot, and the map's "Initial view" button returns to India with only that dot;
+2. same filter matched on `fc_run` (one value for all sites) instead: "Initial view" still does not show
+   all dots, probably because the list and the map layer read the same data source (layer 12), so
+   Dashboards filters by the selected feature and ignores the field map (not verified).
+
+Wanted behaviour (user, 2026-11-26): a list click zooms the map and updates the panels; a map click opens
+the pop-up and updates the panels (and ideally highlights and scrolls to the site in the list, which
+Dashboards has no action for); "Initial view" shows India with all sites; no click order leaves the
+panels empty.
+
+Next steps when picked up:
+
+* test headless, which needs a test Dashboard and test web map shared with Everyone for the test
+  (the user shares; tools cannot make items public);
+* first variant to try: give the list its own hidden copy of the site layer in the test web map, so its
+  filter on the visible layer crosses data sources and the `fc_run` match is honoured;
+* fallback: option A (the list drives the panels and zooms; a map click only opens the pop-up);
+* longer term: ArcGIS Experience Builder, whose widgets share one selection.
+
+The test Dashboard also has the shorter table headers (Day, Rain %, Rain mm, Timing, Max/min °C,
+Humidity %, Wind km/h, Drying); the public one still has the longer, cut-off headers. Whole-number
+percentages and "Wed 25" day labels are already live (data change, 2026-11-25).
+
 ---
 
 ## Superseded: heavy-rain alert Dashboard as built on 2026-11-17

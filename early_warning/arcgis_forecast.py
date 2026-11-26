@@ -109,13 +109,14 @@ def forecast_day_rows(days: pd.DataFrame, units: list[Site], run_time: pd.Timest
         full = r.day_no <= FULL_DAYS
         attrs = {
             "site_id": r.site_id, "short_name": u.label, "state": u.state, "day_no": r.day_no, "outlook": r.outlook,
-            "day_start": _ms(r.day_start), "day_end": _ms(r.day_end), "day_label": r.day_label,
+            "day_start": _ms(r.day_start), "day_end": _ms(r.day_end),
+            "day_label": r.day_start.tz_convert(IST).strftime("%a %d"),  # short: fits the Dashboard table
             "chart_label": f"{r.day_no} {r.day_start.tz_convert(IST):%a}",
-            "rain_chance_pct": r.rain_chance * 100 if np.isfinite(r.rain_chance) else None,
+            "rain_chance_pct": round(r.rain_chance * 100) if np.isfinite(r.rain_chance) else None,
             "rain_low_mm": r.rain_low_mm, "rain_high_mm": r.rain_high_mm, "likely_rain": _rain(r),
             "rain_timing": (r.rain_timing or "-") if full else None, "tmax_c": r.tmax_c, "tmin_c": r.tmin_c,
             "temp_text": f"{_num(r.tmax_c)} / {_num(r.tmin_c)}",
-            "rh_mean_pct": r.rh_mean_pct if full else None, "wind_kmh": r.wind_kmh if full else None,
+            "rh_mean_pct": round(r.rh_mean_pct) if full and np.isfinite(r.rh_mean_pct) else None, "wind_kmh": r.wind_kmh if full else None,
             "gust_kmh": r.gust_kmh if full else None, "wind_from": r.wind_from if full else None,
             "wind_text": f"{_num(r.wind_kmh)} ({_num(r.gust_kmh)}) {r.wind_from or '-'}" if full else None,
             "drying": r.drying if full else None, "members": r.members, "ifs_members": r.ifs_members,

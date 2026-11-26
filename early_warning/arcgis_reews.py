@@ -54,9 +54,10 @@ OLD_SITES, OLD_DAILY = "ews_sites", "ews_daily"
 LIST, DETAILS, CHART, TABLE, MAP, RICHTEXT = "f5bde729", "edb5b9e9", "e04b29be", "4ff1b7e0", "c6d8d919", "1d69a958"
 INDICATOR_TYPE = "indicatorWidget"
 
-TABLE_COLUMNS = [("Day", "day_label"), ("Chance of rain (%)", "rain_chance_pct"), ("Likely rain", "likely_rain"),
-                 ("Rain timing", "rain_timing"), ("Max / min °C", "temp_text"), ("Humidity (%)", "rh_mean_pct"),
-                 ("Wind (gust) km/h, from", "wind_text"), ("Drying", "drying")]
+#: Short headers so the columns are not cut off; the info button explains each one.
+TABLE_COLUMNS = [("Day", "day_label"), ("Rain %", "rain_chance_pct"), ("Rain mm", "likely_rain"),
+                 ("Timing", "rain_timing"), ("Max/min °C", "temp_text"), ("Humidity %", "rh_mean_pct"),
+                 ("Wind km/h", "wind_text"), ("Drying", "drying")]
 CHART_INFO = ("<p>Share of the 81 ensemble forecasts (50 ECMWF, 31 NOAA) giving at least 2.5 mm of rain that day. "
               "Each day runs from 05:30 to 05:30 IST. Days 8-14 are an outlook and less certain.</p>")
 TABLE_INFO = ("<p>Likely rain: the middle half of the ensemble forecasts. Rain timing: parts of the day when at least "
@@ -173,6 +174,42 @@ def rework_dashboard(old: dict, webmap_id: str, status_widget_id: str | None = N
     return d
 
 
+def fix_interactions(d: dict) -> dict:
+    """Clicks and table headers on a reworked Dashboard (CHG-1018c follow-up; pure, idempotent).
+
+    Dashboards combines (AND) the list's and the map's selections, so a map click followed by a
+    list click on another site left the panels empty. The list's filter action now also filters
+    the map's site layer, which clears an earlier map selection. That filter matches on ``fc_run``
+    (the forecast run, the same for every site), so all sites stay on the map and the map's
+    "Initial view" shows every site again (a site_id filter left only the selected dot; user test,
+    2026-11-26). The list's zoom only acts when a site is selected, so a second click on the same
+    item does not zoom back out to India. Map clicks still open the pop-up and filter the panels.
+    """
+    d = copy.deepcopy(d)
+    widgets = d["desktopView"]["widgets"]
+    map_id = _widget(widgets, MAP)["id"]
+    list_w = _widget(widgets, LIST)
+    out_fields = list_w["datasets"][0]["outFields"]
+    if "fc_run" not in out_fields:
+        out_fields.append("fc_run")  # the map-layer filter's field must be in the list's data
+    for event in list_w.get("events", []):
+        for action in event.get("actions", []):
+            if action["type"] == "filter":
+                layer_target = f"{map_id}#{WEBMAP_SITES}"
+                action["targets"] = [t for t in action["targets"] if t["targetId"] != layer_target]
+                action["targets"].append({"targetId": layer_target, "by": "whereClause", "requiresSelection": False,
+                                          "fieldMap": [{"sourceName": "fc_run", "targetName": "fc_run"}]})
+            elif action["type"] in ("zoom", "flashGeometry"):
+                for t in action["targets"]:
+                    t["requiresSelection"] = True
+    table = _widget(widgets, TABLE)
+    fields = [f for _t, f in TABLE_COLUMNS]
+    template = table["columnSettings"][0]
+    table["columnSettings"] = [dict(template, title=t, fieldName=f) for t, f in TABLE_COLUMNS]
+    table["dataSettings"]["valueFields"] = fields
+    return d
+
+
 def is_reworked(d: dict) -> bool:
     """True for a Dashboard JSON that is already the ReEWS Dashboard (so a rework is not applied twice)."""
     view = d["desktopView"]
@@ -212,11 +249,35 @@ def _backup(item, folder: Path, label: str) -> Path:
     return path
 
 
+TEST_TITLE = "ReEWS TEST (private, do not share)"
+
+
+def save_test_copy(gis, source_item, data: dict):
+    """Create or update the owner's private test Dashboard (never shared) with ``data``."""
+    me = gis.users.me.username
+    hits = [i for i in gis.content.search(f'title:"{TEST_TITLE}" AND owner:{me}', item_type="Dashboard", max_items=5)
+            if i.title == TEST_TITLE]
+    if hits:
+        item = hits[0]
+        item.update(data=json.dumps(data))
+    else:
+        from arcgis.gis import ItemProperties, ItemTypeEnum
+
+        props = ItemProperties(title=TEST_TITLE, item_type=ItemTypeEnum.DASHBOARD, tags=["ReEWS", "test"],
+                               snippet="Private test copy of the ReEWS Dashboard", type_keywords=source_item.typeKeywords)
+        item = gis.content.folders.get().add(item_properties=props, text=json.dumps(data)).result()
+    if item.access != "private":
+        raise RuntimeError(f"test Dashboard {item.id} is {item.access}, expected private")
+    return item
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--publish-webmap", action="store_true", help="WRITE: replace the web map's data")
     parser.add_argument("--publish-dashboard", action="store_true", help="WRITE: replace the Dashboard's data")
     parser.add_argument("--rename", action="store_true", help="WRITE: retitle the four items to ReEWS")
+    parser.add_argument("--test-copy", action="store_true",
+                        help="WRITE: create or update a PRIVATE test Dashboard with the new JSON (public one untouched)")
     args = parser.parse_args(argv)
     from arcgis.features import FeatureLayerCollection
     from arcgis.gis import GIS
@@ -231,9 +292,8 @@ def main(argv: list[str] | None = None) -> int:
     webmap = build_webmap(FeatureLayerCollection.fromitem(items["view"]).url, vr)
     old_dash = items["dashboard"].get_data()
     reworked = is_reworked(old_dash)
-    dash = old_dash if reworked else rework_dashboard(old_dash, items["webmap"].id)
-    if reworked:
-        print("the live Dashboard is already the ReEWS Dashboard; its data is left as it is")
+    dash = fix_interactions(old_dash if reworked else rework_dashboard(old_dash, items["webmap"].id))
+    changed = dash != old_dash
     problems = check_dashboard(dash)
     for name, data in (("webmap_new", webmap), ("dashboard_new", dash), ("dashboard_current", old_dash),
                        ("webmap_current", items["webmap"].get_data())):
@@ -241,20 +301,25 @@ def main(argv: list[str] | None = None) -> int:
     print(f"JSON written to {out}; Dashboard check: {problems or 'ok'}")
     if problems:
         return 1
-    print("ArcGIS Online writes " + ("now:" if (args.publish_webmap or args.publish_dashboard or args.rename) else
-                                     "the flags would make (nothing sent):"))
+    writing = args.publish_webmap or args.publish_dashboard or args.rename or args.test_copy
+    print("ArcGIS Online writes " + ("now:" if writing else "the flags would make (nothing sent):"))
     print(f"  - web map {items['webmap'].id}: replace data ({len(webmap['operationalLayers'])} layers, "
           f"tables {[t['id'] for t in webmap['tables']]}); site layer {WEBMAP_SITES} = layer 12")
-    if not reworked:
-        print(f"  - Dashboard {items['dashboard'].id}: replace data (status banner, site list, details, chart, table; "
-              f"{len(old_dash['desktopView']['widgets'])} -> {len(dash['desktopView']['widgets'])} elements)")
+    what = "rework + clicks/table" if not reworked else "clicks/table"
+    print(f"  - Dashboard {items['dashboard'].id}: " + (f"replace data ({what})" if changed else "no change needed"))
+    print(f"  - private test Dashboard '{TEST_TITLE}': create or update with the same JSON")
     for k, item in items.items():
-        print(f"  - rename {k} {item.id}: '{item.title}' -> '{NEW_TITLES[k]}'")
+        if item.title != NEW_TITLES[k]:
+            print(f"  - rename {k} {item.id}: '{item.title}' -> '{NEW_TITLES[k]}'")
     if args.publish_webmap:
         print(f"  backup: {_backup(items['webmap'], out, 'webmap')}")
         items["webmap"].update(item_properties={"snippet": NEW_SNIPPETS["webmap"]}, data=json.dumps(webmap))
         print("  done: web map")
-    if args.publish_dashboard and not reworked:
+    if args.test_copy:
+        test = save_test_copy(gis, items["dashboard"], dash)
+        print(f"  done: private test Dashboard {test.id} (access {test.access}): "
+              f"{gis.url}/apps/dashboards/{test.id}")
+    if args.publish_dashboard and changed:
         print(f"  backup: {_backup(items['dashboard'], out, 'dashboard')}")
         items["dashboard"].update(item_properties={"snippet": NEW_SNIPPETS["dashboard"]}, data=json.dumps(dash))
         print("  done: Dashboard")

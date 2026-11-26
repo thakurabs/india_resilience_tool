@@ -84,3 +84,21 @@ def test_rework_is_recognised_and_not_applied_twice():
     assert not ar.is_reworked(OLD) and ar.is_reworked(new)
     with pytest.raises(ValueError):
         ar.rework_dashboard(new, WEBMAP)  # main() checks is_reworked first, so this is never reached
+
+
+def test_fix_interactions_list_clears_map_selection_and_no_zoom_out():
+    new = ar.fix_interactions(ar.rework_dashboard(OLD, WEBMAP))
+    assert ar.check_dashboard(new) == []
+    lst = _w(new, ar.LIST)
+    actions = {a["type"]: a for e in lst["events"] for a in e["actions"]}
+    map_id = _w(new, ar.MAP)["id"]
+    layer_t = [t for t in actions["filter"]["targets"] if t["targetId"] == f"{map_id}#reews_sites"]
+    assert len(layer_t) == 1 and layer_t[0]["fieldMap"] == [{"sourceName": "fc_run", "targetName": "fc_run"}]
+    assert "fc_run" in lst["datasets"][0]["outFields"]  # same value for all sites: no dot is hidden
+    assert all(t["requiresSelection"] for t in actions["zoom"]["targets"] + actions["flashGeometry"]["targets"])
+    # map clicks still drive the panels (not the list)
+    m_targets = [t["targetId"].split("#")[0][:8] for l in _w(new, ar.MAP)["layers"] for e in l["events"]
+                 for a in e["actions"] for t in a["targets"]]
+    assert m_targets == [ar.DETAILS, ar.CHART, ar.TABLE]
+    assert [c["title"] for c in _w(new, ar.TABLE)["columnSettings"]][:3] == ["Day", "Rain %", "Rain mm"]
+    assert ar.fix_interactions(new) == new  # idempotent
