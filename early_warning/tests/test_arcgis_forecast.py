@@ -95,3 +95,65 @@ def test_schema_writes_unknown_partial_and_complete():
     done = {"source_tables": {"forecast_days", "run_status"}, "source_layers": {"forecast_sites"},
             "view_tables": {"forecast_days", "run_status"}, "view_layers": {"forecast_sites"}}
     assert af.schema_writes(done) == []
+
+
+# ---------------------------------------------------------------- publishing (CHG-1019), fake service
+class _Feature:
+    def __init__(self, attributes):
+        self.attributes = attributes
+
+
+class _FakeLayer:
+    def __init__(self, name, log, rows=()):
+        self.properties = type("P", (), {"name": name})()
+        self.log, self.rows = log, list(rows)
+
+    def delete_features(self, where):
+        self.log.append(f"delete {self.properties.name}")
+        self.rows = []
+        return {"deleteResults": []}
+
+    def edit_features(self, adds):
+        self.log.append(f"add {self.properties.name}")
+        self.rows += [a["attributes"] for a in adds]
+        return {"addResults": [{"success": True} for _ in adds]}
+
+    def query(self, where="1=1", return_count_only=False, out_fields="*"):
+        if return_count_only:
+            return len(self.rows)
+        return type("R", (), {"features": [_Feature(r) for r in self.rows]})()
+
+
+def _fake_service(monkeypatch, status_rows=()):
+    log = []
+    tables = [_FakeLayer("forecast_days", log), _FakeLayer("run_status", log, status_rows)]
+    layers = [_FakeLayer("forecast_sites", log)]
+    flc = type("F", (), {"tables": tables, "layers": layers})()
+    monkeypatch.setattr(af, "_find", lambda gis, title: (None, flc))
+    return log, {x.properties.name: x for x in tables + layers}
+
+
+def test_publish_rows_writes_run_status_last_and_counts_read_back(monkeypatch, capsys):
+    log, parts = _fake_service(monkeypatch)
+    days = b.bulletin_days(_tables(), [SITE])
+    day_rows, status, feats = af.build_rows("2026112412", days, [SITE], now=datetime(2026, 11, 26, 0, 30, tzinfo=timezone.utc))
+    af.publish_rows(None, day_rows, status, feats)
+    assert [e for e in log if e.startswith("delete")] == ["delete forecast_days", "delete forecast_sites", "delete run_status"]
+    assert log[-1] == "add run_status"
+    assert af.read_counts(None) == {"forecast_days": len(day_rows), "forecast_sites": 1, "run_status": 1}
+    assert parts["run_status"].rows[0]["status"] == "ok"
+
+
+def test_publish_failure_names_the_run_still_shown_and_touches_only_run_status(monkeypatch, capsys):
+    ok = af.run_status_row("2026112412", "ok", n_sites=36, days_per_site=14)["attributes"]
+    log, parts = _fake_service(monkeypatch, [ok])
+    assert af.shown_run(None) == "2026112412"
+    assert af.publish_failure(None, "2026112512", "wait: not published") == "2026112412"
+    assert log == ["delete run_status", "add run_status"]
+    row = parts["run_status"].rows[0]
+    assert row["status"] == "failed" and "Tue 24 Nov, 17:30 IST" in row["banner_text"]
+    # a second failure in a row still names the last good run
+    assert af.shown_run(None) == "2026112412"
+    assert af.publish_failure(None, "2026112612", "fetch") == "2026112412"
+    log, _ = _fake_service(monkeypatch)
+    assert af.shown_run(None) is None

@@ -1,30 +1,45 @@
-"""Daily forecast update for every active site (CHG-0888).
+"""Daily ReEWS update: the 12 UTC run, site bulletins and the public Dashboard (CHG-1019).
 
-One run a day, the 00 UTC forecast (user decision, 2026-11-17). Steps, in order:
+One run a day, the 12 UTC forecast, so the bulletin is ready by about 06:00 IST (user decision,
+2026-11-25; replaces the 00 UTC alert update of CHG-0888). The scheduler starts it at about
+01:45 IST (20:15 UTC). Steps, in order:
 
 1. take a lock, so two updates never overlap;
-2. wait until the run is published: ECMWF main and ensemble (last step's index) and NOAA GFS and
-   GEFS (last lead file), checking every ``--poll-min`` minutes until ``--deadline`` (UTC);
-3. fetch it (:mod:`early_warning.fetch_current`; a part already on disk is skipped), retrying
-   once after a pause;
+2. wait until the run is published: ECMWF main and ensemble (index of the 360 h step) and NOAA GFS
+   and GEFS (360 h file), checking every ``--poll-min`` minutes and giving up ``--deadline-h`` hours
+   after the run time (default 12 h: 00:00 UTC, 05:30 IST);
+3. fetch it (:mod:`early_warning.fetch_current`; a part already on disk is skipped), retrying the
+   missing parts once after 10 minutes;
 4. verify the six per-site tables: present, every active site, rain values not all empty;
-5. delete the run's raw GRIB files, keeping their manifests (sizes, SHA-256, timings) under
-   ``<data>/daily/manifests/`` (user decision: keep only site extracts). Raw files are deleted
-   only after step 4 passes;
-6. rebuild the page (:mod:`early_warning.build_page`) and publish ``sites`` and ``daily`` to
-   ArcGIS Online (:mod:`early_warning.arcgis_publish`), then read the row counts back.
+5. build the bulletin (:mod:`early_warning.bulletin`), require days 1-14 for every active site, and
+   write one email per site to ``<data>/outbox/<run>/`` (nothing is sent);
+6. publish to ArcGIS Online (:mod:`early_warning.arcgis_forecast`): ``forecast_days``, then
+   ``forecast_sites``, then ``run_status`` = ok, so the banner changes after the data; CSV copies go
+   to ``<data>/arcgis/<run>/``;
+7. read the row counts back (sites x 14 days, sites, 1 status row);
+8. delete the run's raw GRIB, keeping the manifests under ``<data>/daily/manifests/``. A failed run
+   keeps its raw files, so a rerun with ``--run`` skips what is already fetched.
 
-Every run writes ``<data>/daily/logs/daily_<run>.log`` and ``<data>/daily/status.json``. The exit
-code is non-zero on failure. Failure emails are not part of this (deferred by the user); the
-Dashboard shows the forecast time and marks it when it is out of date.
+On a failure after the lock, the last good forecast stays on the Dashboard, ``run_status`` is set to
+``failed`` (its banner names the run still shown, read from the live status row) and the exit code
+is 1. If the failure comes during step 6, ``forecast_days`` or ``forecast_sites`` may already hold
+the new run while the banner names the older one; ``status.json`` records the failed step. Operator
+emails wait for SMTP; sending the bulletins to site managers is a later step (off until approved).
 
-Without ``--apply`` nothing is fetched, deleted or published: it reports the run, whether it is
-published, what is already on disk and what each step would do.
+Every ``--apply`` run writes ``<data>/daily/logs/daily_<run>.log`` and ``<data>/daily/status.json``
+(``last_success_run`` = the last run published with status ok). Exit codes: 0 ok, 1 failed, 2
+another update holds the lock.
 
-Example:
-    python -m early_warning.daily_update                 # dry run for today's 00 UTC run
-    python -m early_warning.daily_update --apply         # what the scheduler runs
-    python -m early_warning.daily_update --run 2026111700 --apply --deadline 23:59
+Without ``--apply`` nothing is fetched, written, deleted or published: it reports the run, the
+deadline, whether the run is published (HEAD requests only), what is on disk and what each step
+would do. ``--apply --no-publish`` runs steps 1-5 and 8 and leaves ArcGIS Online untouched,
+including the failure banner (a local test of the job).
+
+Examples:
+    python -m early_warning.daily_update                        # dry run for the latest 12 UTC run
+    python -m early_warning.daily_update --apply --no-publish   # local test: fetch, bulletins, no ArcGIS
+    python -m early_warning.daily_update --apply                # what the scheduler runs
+    python -m early_warning.daily_update --run 2026112512 --apply --deadline-h 30
 """
 from __future__ import annotations
 
@@ -35,19 +50,28 @@ import shutil
 import sys
 import time
 import traceback
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Callable
+from typing import TYPE_CHECKING, Any, Callable
 
 import requests
 
 from .config import DATA_DIR, FORECAST_UNITS_DIR
+
+if TYPE_CHECKING:
+    import pandas as pd
+
+    from .sites import Site
 
 DAILY_DIR = DATA_DIR / "daily"
 RAW_DIRS = (DATA_DIR / "raw" / "ecmwf", DATA_DIR / "raw" / "noaa")
 MODELS = ("ifs_oper", "ifs_ens", "ifs_oper_sfc", "ifs_ens_gust", "gfs", "gefs")
 RAIN_MODELS = {"ifs_oper": "tp_mm_since_run_start", "ifs_ens": "tp_mm_since_run_start"}
 LAST_STEP_H = 360  # CHG-1015: 15 days; GEFS beyond 240 h is in the 0.5 degree files
+RUN_HOUR = 12  # CHG-1019: the 12 UTC run only
+DEADLINE_H = 12.0  # hours after the run time: 00:00 UTC = 05:30 IST
+FETCH_RETRY_S = 600
 LOCK_STALE_H = 6
 NOMADS_PUB = "https://nomads.ncep.noaa.gov/pub/data/nccf/com"
 USER_AGENT = "ews-demo/0.1 (daily update)"
@@ -58,9 +82,10 @@ class UpdateFailed(RuntimeError):
 
 
 def default_run(now: datetime) -> datetime:
-    """Today's 00 UTC run."""
+    """The latest 12 UTC run at or before ``now`` (01:45 IST on the 26th -> 12 UTC on the 25th)."""
     now = now.astimezone(timezone.utc)
-    return datetime(now.year, now.month, now.day, tzinfo=timezone.utc)
+    run = datetime(now.year, now.month, now.day, RUN_HOUR, tzinfo=timezone.utc)
+    return run if now >= run else run - timedelta(days=1)
 
 
 def run_id(run: datetime) -> str:
@@ -134,7 +159,7 @@ def wait_for_publication(run: datetime, deadline: datetime, poll_s: float, log: 
             return True
         missing = sorted(k for k, ok in status.items() if not ok)
         if clock() + timedelta(seconds=poll_s) > deadline:
-            log(f"deadline {deadline:%H:%M} UTC reached; still missing: {missing}")
+            log(f"deadline {deadline:%d %b %H:%M} UTC reached; still missing: {missing}")
             return False
         log(f"waiting for {missing}; next check in {poll_s / 60:.0f} min")
         sleep(poll_s)
@@ -161,6 +186,31 @@ def verify_outputs(run: datetime, site_ids: set[str], units_dir: Path = FORECAST
     return rows
 
 
+def verify_bulletin(days: "pd.DataFrame", site_ids: set[str], n_days: int | None = None) -> dict[str, int]:
+    """Sites and days of the bulletin; raises UpdateFailed unless every site has days 1..n_days."""
+    from .bulletin import DAYS
+
+    n_days = DAYS if n_days is None else n_days
+    if days.empty:
+        raise UpdateFailed("bulletin: no days could be built (ECMWF main run or rain tables missing)")
+    lacking = site_ids - set(days["site_id"])
+    if lacking:
+        raise UpdateFailed(f"bulletin: no forecast for {sorted(lacking)}")
+    per_site = days[days["site_id"].isin(site_ids)].groupby("site_id")["day_no"].agg(lambda d: sorted(d) == list(range(1, n_days + 1)))
+    short = sorted(per_site.index[~per_site])
+    if short:
+        raise UpdateFailed(f"bulletin: days 1-{n_days} incomplete for {short}")
+    return {"sites": len(site_ids), "days_per_site": n_days, "rows": int(days["site_id"].isin(site_ids).sum()),
+            "members_min": int(days["members"].min()), "members_max": int(days["members"].max())}
+
+
+def verify_published(counts: dict[str, int], expected: dict[str, int]) -> None:
+    """Raises UpdateFailed when the counts read back differ from the rows sent."""
+    wrong = {k: (counts.get(k), v) for k, v in expected.items() if counts.get(k) != v}
+    if wrong:
+        raise UpdateFailed(f"service holds {counts}, expected {expected}")
+
+
 def clean_raw(run: datetime, raw_dirs: tuple[Path, ...] = RAW_DIRS, keep_dir: Path = DAILY_DIR / "manifests") -> int:
     """Move the run's manifests to ``keep_dir`` and delete its raw folders; returns bytes freed."""
     freed = 0
@@ -177,111 +227,202 @@ def clean_raw(run: datetime, raw_dirs: tuple[Path, ...] = RAW_DIRS, keep_dir: Pa
     return freed
 
 
-def verify_published(run: datetime, n_sites: int) -> dict[str, int]:
-    """Row counts read back from the hosted service; raises UpdateFailed on a mismatch."""
-    from arcgis.features import FeatureLayerCollection
+# ---------------------------------------------------------------- the real steps (network, files, ArcGIS)
+def _fetch(rid: str) -> int:
+    from . import fetch_current
+
+    return fetch_current.main(["--run", rid])
+
+
+def _build_days(rid: str, units: list["Site"]) -> "pd.DataFrame":
+    from .bulletin import bulletin_days, load_run
+
+    return bulletin_days(load_run(rid), units)
+
+
+def _write_outbox(rid: str, days: "pd.DataFrame", units: list["Site"]) -> list[Path]:
+    from .bulletin import write_outbox
+
+    return write_outbox(rid, days, units)
+
+
+def _gis():
     from arcgis.gis import GIS
 
     from .arcgis_publish import PROFILE
-    from .config import ARCGIS_ITEMS
 
-    gis = GIS(profile=PROFILE)
-    item = gis.content.get(ARCGIS_ITEMS["source"])  # by id: the title changes with the ReEWS rename
-    flc = FeatureLayerCollection.fromitem(item)
-    sites = next(l for l in flc.layers if l.properties.name == "sites")
-    daily = next(t for t in flc.tables if t.properties.name == "daily")
-    counts = {"sites": sites.query(return_count_only=True), "daily": daily.query(return_count_only=True)}
-    if counts["sites"] != n_sites or counts["daily"] != n_sites * 8:
-        raise UpdateFailed(f"service holds {counts}, expected {n_sites} sites and {n_sites * 8} daily rows")
-    return counts
+    return GIS(profile=PROFILE)
+
+
+def _publish(rid: str, days: "pd.DataFrame", units: list["Site"]) -> dict[str, int]:
+    """Publish the run (status ok last); returns the row counts sent."""
+    from . import arcgis_forecast as af
+
+    day_rows, status, site_feats = af.build_rows(rid, days, units)
+    af.write_local(rid, day_rows, status, site_feats)
+    af.publish_rows(_gis(), day_rows, status, site_feats)
+    return {"forecast_days": len(day_rows), af.SITES_LAYER[1]: len(site_feats), "run_status": 1}
+
+
+def _read_back() -> dict[str, int]:
+    from .arcgis_forecast import read_counts
+
+    return read_counts(_gis())
+
+
+def _publish_failure(rid: str, message: str) -> str | None:
+    from .arcgis_forecast import publish_failure
+
+    return publish_failure(_gis(), rid, message)
+
+
+@dataclass
+class Steps:
+    """The job's side effects, replaceable in tests."""
+
+    check: Callable[[datetime], dict[str, bool]] = check_published
+    fetch: Callable[[str], int] = _fetch
+    build_days: Callable[[str, list], Any] = _build_days
+    write_outbox: Callable[[str, Any, list], list[Path]] = _write_outbox
+    publish: Callable[[str, Any, list], dict[str, int]] = _publish
+    read_back: Callable[[], dict[str, int]] = _read_back
+    publish_failure: Callable[[str, str], str | None] = _publish_failure
+    clean: Callable[[datetime], int] = clean_raw
+    verify_tables: Callable[[datetime, set[str]], dict[str, int]] = verify_outputs
+    sleep: Callable[[float], None] = time.sleep
+    clock: Callable[[], datetime] = field(default=lambda: datetime.now(timezone.utc))
 
 
 # ---------------------------------------------------------------- driver
+def run_update(run: datetime, deadline: datetime, units: list["Site"], log: Callable[[str], None],
+               steps: Steps | None = None, *, poll_s: float = 1200.0, publish: bool = True,
+               keep_raw: bool = False, daily_dir: Path = DAILY_DIR) -> int:
+    """Steps 1-8 of the module docstring for one run; returns the exit code (0 ok, 1 failed, 2 locked)."""
+    steps = steps or Steps()
+    rid, site_ids = run_id(run), {u.site_id for u in units}
+    status_path, lock = daily_dir / "status.json", daily_dir / "update.lock"
+    previous = json.loads(status_path.read_text(encoding="utf-8")) if status_path.exists() else {}
+    status: dict[str, Any] = {"run": rid, "started_utc": steps.clock().isoformat(timespec="seconds"),
+                              "status": "running", "publish": publish, "steps": {}}
+    if not acquire_lock(lock):
+        log(f"another update holds {lock}; exiting")
+        return 2
+    stage = "wait"
+
+    def timed(name: str, t0: float) -> None:
+        status["steps"][f"{name}_s"] = round(time.monotonic() - t0)
+
+    try:
+        t0 = time.monotonic()
+        if not wait_for_publication(run, deadline, poll_s, log, check=steps.check, clock=steps.clock, sleep=steps.sleep):
+            raise UpdateFailed(f"run {rid} not published by {deadline:%d %b %H:%M} UTC")
+        timed(stage, t0)
+
+        stage, t0 = "fetch", time.monotonic()
+        if steps.fetch(rid) != 0:
+            log(f"fetch reported errors; retrying the missing parts in {FETCH_RETRY_S // 60} min")
+            steps.sleep(FETCH_RETRY_S)
+            if steps.fetch(rid) != 0:
+                raise UpdateFailed("fetch failed twice")
+        timed(stage, t0)
+
+        stage = "verify"
+        status["rows"] = steps.verify_tables(run, site_ids)
+        log(f"verified tables: {status['rows']}")
+
+        stage, t0 = "bulletin", time.monotonic()
+        days = steps.build_days(rid, units)
+        status["bulletin"] = verify_bulletin(days, site_ids)
+        status["outbox"] = len(steps.write_outbox(rid, days, units))
+        log(f"bulletin: {status['bulletin']}; {status['outbox']} emails in the outbox (nothing sent)")
+        timed(stage, t0)
+
+        if publish:
+            stage, t0 = "publish", time.monotonic()
+            expected = steps.publish(rid, days, units)
+            stage = "read_back"
+            counts = steps.read_back()
+            verify_published(counts, expected)
+            status["published"] = counts
+            log(f"published and read back: {counts}")
+            timed("publish", t0)
+        else:
+            log("--no-publish: ArcGIS Online left untouched")
+
+        stage = "clean"
+        if keep_raw:
+            log("--keep-raw: raw GRIB kept")
+        else:
+            freed = steps.clean(run)
+            status["raw_freed_mb"] = round(freed / 1e6, 1)
+            log(f"raw GRIB deleted ({freed / 1e9:.2f} GB); manifests kept")
+        status["status"] = "ok"
+        log(f"done: run {rid}")
+        return 0
+    except Exception as exc:  # recorded in status.json and the log; the scheduler sees the exit code
+        status.update(status="failed", failed_step=stage, error=repr(exc))
+        log(f"FAILED at {stage}: {exc!r}\n{traceback.format_exc()}")
+        if publish and stage != "clean":  # a clean-up failure leaves a good publish in place
+            message = f"{stage}: {exc}"
+            if stage in ("publish", "read_back"):
+                message += " (forecast tables may already hold this run)"
+            try:
+                shown = steps.publish_failure(rid, message)
+                status["failure_banner"] = {"set": True, "shown_run": shown}
+                log(f"run_status set to failed; the Dashboard keeps run {shown or 'none'}")
+            except Exception as exc2:  # e.g. ArcGIS itself is down
+                status["failure_banner"] = {"set": False, "error": repr(exc2)}
+                log(f"could not set run_status to failed: {exc2!r}")
+        return 1
+    finally:
+        status["finished_utc"] = steps.clock().isoformat(timespec="seconds")
+        published_ok = publish and "published" in status
+        status["last_success_run"] = rid if published_ok else previous.get("last_success_run")
+        status_path.parent.mkdir(parents=True, exist_ok=True)
+        status_path.write_text(json.dumps(status, indent=1), encoding="utf-8")
+        lock.unlink(missing_ok=True)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--run", help="forecast run YYYYMMDD00 (default: today's 00 UTC run)")
-    parser.add_argument("--apply", action="store_true", help="fetch, clean, build and publish (default: dry run)")
-    parser.add_argument("--deadline", default="12:00", help="stop waiting for publication at this UTC time (HH:MM)")
+    parser.add_argument("--run", help="forecast run YYYYMMDD12 (default: the latest 12 UTC run)")
+    parser.add_argument("--apply", action="store_true", help="fetch, build, publish and clean (default: dry run)")
+    parser.add_argument("--no-publish", action="store_true", help="with --apply: leave ArcGIS Online untouched")
+    parser.add_argument("--deadline-h", type=float, default=DEADLINE_H,
+                        help="stop waiting for publication this many hours after the run time")
     parser.add_argument("--poll-min", type=float, default=20, help="minutes between publication checks")
     parser.add_argument("--keep-raw", action="store_true", help="keep the raw GRIB files of this run")
     args = parser.parse_args(argv)
     now = datetime.now(timezone.utc)
     run = datetime.strptime(args.run, "%Y%m%d%H").replace(tzinfo=timezone.utc) if args.run else default_run(now)
-    if run.hour != 0:
-        parser.error("only the 00 UTC run is updated daily")
-    hh, mm = map(int, args.deadline.split(":"))
-    deadline = max(now, datetime(now.year, now.month, now.day, hh, mm, tzinfo=timezone.utc))
+    if run.hour != RUN_HOUR:
+        parser.error(f"only the {RUN_HOUR:02d} UTC run is updated daily")
+    deadline = run + timedelta(hours=args.deadline_h)
 
     from .sites import load_units
 
-    site_ids = {u.site_id for u in load_units()}
-    log = Log(DAILY_DIR / "logs" / f"daily_{run_id(run)}.log" if args.apply else None)
+    units = load_units()
+    rid = run_id(run)
     if not args.apply:
-        on_disk = [m for m in MODELS if (FORECAST_UNITS_DIR / f"model={m}" / f"run={run_id(run)}.parquet").exists()]
-        raw = [str(d / f"run={run_id(run)}") for d in RAW_DIRS if (d / f"run={run_id(run)}").exists()]
-        log(f"run {run_id(run)} · {len(site_ids)} active sites · deadline {deadline:%H:%M} UTC")
+        log = Log(None)
+        on_disk = [m for m in MODELS if (FORECAST_UNITS_DIR / f"model={m}" / f"run={rid}.parquet").exists()]
+        raw = [str(d / f"run={rid}") for d in RAW_DIRS if (d / f"run={rid}").exists()]
+        log(f"run {rid} · {len(units)} active sites · deadline {deadline:%d %b %H:%M} UTC"
+            + (" (already passed)" if deadline < now else ""))
         log(f"published: {check_published(run)}")
         log(f"tables already on disk: {on_disk or 'none'}; raw folders present: {raw or 'none'}")
-        log("an --apply would: wait for publication, fetch the missing parts, verify the 6 tables, "
-            f"{'keep' if args.keep_raw else 'delete'} the raw GRIB (manifests kept), rebuild the page, "
-            "publish sites and daily, and read the counts back")
+        log("an --apply would: wait for publication, fetch the missing parts, verify the 6 tables, build the "
+            f"14-day bulletin and write {len(units)} emails to the outbox (nothing sent), "
+            + ("leave ArcGIS untouched, " if args.no_publish else
+               "publish forecast_days, forecast_sites and run_status, read the counts back, ")
+            + f"{'keep' if args.keep_raw else 'delete'} the raw GRIB (manifests kept)"
+            + ("" if args.no_publish else "; on failure set run_status to failed"))
         return 0
-
-    status_path = DAILY_DIR / "status.json"
-    status = {"run": run_id(run), "started_utc": now.isoformat(timespec="seconds"), "status": "running", "steps": {}}
-    lock = DAILY_DIR / "update.lock"
-    if not acquire_lock(lock):
-        log(f"another update holds {lock}; exiting")
-        return 2
-    try:
-        from . import arcgis_publish, build_page, fetch_current
-
-        t = time.time()
-        if not wait_for_publication(run, deadline, args.poll_min * 60, log):
-            raise UpdateFailed(f"run {run_id(run)} not published by {deadline:%H:%M} UTC")
-        status["steps"]["wait_s"] = round(time.time() - t)
-
-        t = time.time()
-        rc = fetch_current.main(["--run", run_id(run)])
-        if rc != 0:
-            log("fetch reported errors; retrying the missing parts in 10 minutes")
-            time.sleep(600)
-            rc = fetch_current.main(["--run", run_id(run)])
-        if rc != 0:
-            raise UpdateFailed("fetch failed twice")
-        status["steps"]["fetch_s"] = round(time.time() - t)
-
-        status["rows"] = verify_outputs(run, site_ids)
-        log(f"verified tables: {status['rows']}")
-        if not args.keep_raw:
-            freed = clean_raw(run)
-            status["raw_freed_mb"] = round(freed / 1e6, 1)
-            log(f"raw GRIB deleted ({freed / 1e9:.2f} GB); manifests kept under {DAILY_DIR / 'manifests'}")
-
-        t = time.time()
-        if build_page.main(["--today-run", run_id(run)]) != 0:
-            raise UpdateFailed("build_page failed")
-        if arcgis_publish.main(["--today-run", run_id(run), "--publish"]) != 0:
-            raise UpdateFailed("arcgis_publish failed")
-        status["published"] = verify_published(run, len(site_ids))
-        status["steps"]["build_publish_s"] = round(time.time() - t)
-        status["status"] = "ok"
-        log(f"done: service holds {status['published']}")
-        return 0
-    except Exception as exc:  # recorded in status.json and the log; the scheduler sees the exit code
-        status["status"] = "failed"
-        status["error"] = f"{exc!r}"
-        log(f"FAILED: {exc!r}\n{traceback.format_exc()}")
-        return 1
-    finally:
-        status["finished_utc"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
-        if status["status"] == "ok":
-            status["last_success_run"] = run_id(run)
-        elif status_path.exists():
-            status["last_success_run"] = json.loads(status_path.read_text(encoding="utf-8")).get("last_success_run")
-        status_path.parent.mkdir(parents=True, exist_ok=True)
-        status_path.write_text(json.dumps(status, indent=1), encoding="utf-8")
-        lock.unlink(missing_ok=True)
+    log = Log(DAILY_DIR / "logs" / f"daily_{rid}.log")
+    log(f"run {rid}: {len(units)} active sites, deadline {deadline:%d %b %H:%M} UTC"
+        + (", no publish" if args.no_publish else ""))
+    return run_update(run, deadline, units, log, poll_s=args.poll_min * 60, publish=not args.no_publish,
+                      keep_raw=args.keep_raw)
 
 
 if __name__ == "__main__":

@@ -193,9 +193,25 @@ observed spells and scorecards. Rules, as implemented:
 ~/.venvs/ews/bin/python -m early_warning.arcgis_publish --publish          # daily: sites + daily only
 ```
 
-The Today tab and the Dashboard stay on the 12 Nov 2026 00 UTC run by ruling (14 Nov 2026): no refresh
-is scheduled. To go live later, run steps 1, 3 and the daily publish above for a new `--run` /
-`--today-run`, or schedule them (twice daily, after each ECMWF run is published).
+The old Today page and the `sites`/`daily` alert layers are no longer refreshed; the daily job below
+does not call `build_page` or `arcgis_publish`.
+
+**Daily job** (`daily_update.py`, CHG-1019): one run a day, the 12 UTC forecast, started by a
+scheduler at about 01:45 IST. It takes a lock, waits for ECMWF (main and ensemble), GFS and GEFS to
+publish the 360 h step (polls every 20 min, gives up 12 h after the run time = 05:30 IST), fetches
+(`fetch_current`, one retry), checks the six tables, builds the bulletin and requires days 1-14 for
+every active site, writes the outbox emails (nothing is sent), publishes `forecast_days`, then
+`forecast_sites`, then `run_status` = ok (`arcgis_forecast`), reads the counts back (sites x 14, sites,
+1), and only then deletes the raw GRIB (manifests kept under `daily/manifests/`). On a failure the
+last good forecast stays, `run_status` is set to failed with a banner naming the run still shown
+(read from the live status row), raw files are kept for a rerun, and the exit code is 1 (2 if
+another run holds the lock). Log: `daily/logs/daily_<run>.log`; summary: `daily/status.json`.
+
+```bash
+~/.venvs/ews/bin/python -m early_warning.daily_update                        # dry run (HEAD checks only)
+~/.venvs/ews/bin/python -m early_warning.daily_update --apply --no-publish   # local test, ArcGIS untouched
+~/.venvs/ews/bin/python -m early_warning.daily_update --apply                # what the scheduler runs
+```
 `--community --no-grid --publish` replaces the community layers and leaves the hosted GHSL grid untouched.
 
 `arcgis_publish.py` (CHG-0851) turns the Today data (`build_today`, so the wording matches the page)

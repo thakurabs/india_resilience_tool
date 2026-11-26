@@ -257,16 +257,66 @@ def apply_schema(gis) -> list[str]:
     return done
 
 
+def build_rows(run: str, days: pd.DataFrame, units: list[Site],
+               now: datetime | None = None) -> tuple[list[dict], dict, list[dict]]:
+    """(``forecast_days`` rows, ``run_status`` row with status ok, ``forecast_sites`` points) of one run."""
+    run_time = pd.to_datetime(run, format="%Y%m%d%H").tz_localize("UTC")
+    site_feats = site_features(days, units, run_time)
+    order = {f["attributes"]["site_id"]: f["attributes"]["fc_order"] for f in site_feats}
+    day_rows = forecast_day_rows(days, units, run_time, order)
+    status = run_status_row(run, "ok", n_sites=int(days["site_id"].nunique()),
+                            days_per_site=int(days.groupby("site_id").size().min()), now=now)
+    return day_rows, status, site_feats
+
+
+def _sublayers(gis) -> dict[str, Any]:
+    """Name -> layer or table of the source service."""
+    _item, flc = _find(gis, SERVICE_TITLE)
+    return {x.properties.name: x for x in list(flc.tables) + list(flc.layers)}
+
+
 def publish_rows(gis, days_rows: list[dict], status_row: dict, site_feats: list[dict]) -> None:
-    """Replace the rows of tables 10 and 11 and layer 12 in the source service."""
+    """Replace the rows of table 10, layer 12 and then table 11 in the source service.
+
+    ``run_status`` goes last (CHG-1019), so the banner only reports the new run once its rows are in.
+    """
     from .arcgis_publish import _replace_rows
 
-    _item, flc = _find(gis, SERVICE_TITLE)
-    tables = {t.properties.name: t for t in flc.tables}
-    layers = {lyr.properties.name: lyr for lyr in flc.layers}
-    _replace_rows(tables["forecast_days"], days_rows, "forecast_days")
-    _replace_rows(tables["run_status"], [status_row], "run_status")
-    _replace_rows(layers[SITES_LAYER[1]], site_feats, SITES_LAYER[1])
+    parts = _sublayers(gis)
+    _replace_rows(parts["forecast_days"], days_rows, "forecast_days")
+    _replace_rows(parts[SITES_LAYER[1]], site_feats, SITES_LAYER[1])
+    _replace_rows(parts["run_status"], [status_row], "run_status")
+
+
+def read_counts(gis) -> dict[str, int]:
+    """Row counts of ``forecast_days``, ``forecast_sites`` and ``run_status`` in the source service."""
+    parts = _sublayers(gis)
+    return {name: int(parts[name].query(where="1=1", return_count_only=True))
+            for name in ("forecast_days", SITES_LAYER[1], "run_status")}
+
+
+def shown_run(gis) -> str | None:
+    """The run the Dashboard shows now (YYYYMMDDHH), from the ``run_status`` row; None if none."""
+    rows = _sublayers(gis)["run_status"].query(where="1=1", out_fields="run,status,forecast_run").features
+    if not rows:
+        return None
+    a = rows[0].attributes
+    if a.get("status") == "ok" and a.get("run"):
+        return str(a["run"])
+    ms = a.get("forecast_run")  # after a failure: the older run still shown
+    return pd.Timestamp(ms, unit="ms", tz="UTC").strftime("%Y%m%d%H") if ms else None
+
+
+def publish_failure(gis, run: str, message: str) -> str | None:
+    """Set ``run_status`` to failed for ``run``, naming the run still shown; returns that run.
+
+    Only table 11 is written: the forecast rows of the last good run stay as they are.
+    """
+    from .arcgis_publish import _replace_rows
+
+    shown = shown_run(gis)
+    _replace_rows(_sublayers(gis)["run_status"], [run_status_row(run, "failed", message, shown_run=shown)], "run_status")
+    return shown
 
 
 # ---------------------------------------------------------------- driver
@@ -277,6 +327,14 @@ def write_csv(path: Path, fields: list[dict], rows: list[dict]) -> Path:
         w.writeheader()
         w.writerows(r["attributes"] for r in rows)
     return path
+
+
+def write_local(run: str, day_rows: list[dict], status: dict, site_feats: list[dict], out_dir: Path = OUT_DIR) -> list[Path]:
+    """CSV copies of the three tables under ``<out_dir>/<run>/``."""
+    out = out_dir / run
+    return [write_csv(out / "forecast_days.csv", FORECAST_DAY_FIELDS, day_rows),
+            write_csv(out / "run_status.csv", RUN_STATUS_FIELDS, [status]),
+            write_csv(out / "forecast_sites.csv", SITE_FORECAST_FIELDS, site_feats)]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -290,16 +348,8 @@ def main(argv: list[str] | None = None) -> int:
     days = bulletin_days(load_run(args.run), units)
     if days.empty:
         parser.error(f"run {args.run}: no bulletin could be built")
-    run_time = pd.to_datetime(args.run, format="%Y%m%d%H").tz_localize("UTC")
-    site_feats = site_features(days, units, run_time)
-    order = {f["attributes"]["site_id"]: f["attributes"]["fc_order"] for f in site_feats}
-    day_rows = forecast_day_rows(days, units, run_time, order)
-    status = run_status_row(args.run, "ok", n_sites=days["site_id"].nunique(),
-                            days_per_site=int(days.groupby("site_id").size().min()))
-    out = OUT_DIR / args.run
-    written = [write_csv(out / "forecast_days.csv", FORECAST_DAY_FIELDS, day_rows),
-               write_csv(out / "run_status.csv", RUN_STATUS_FIELDS, [status]),
-               write_csv(out / "forecast_sites.csv", SITE_FORECAST_FIELDS, site_feats)]
+    day_rows, status, site_feats = build_rows(args.run, days, units)
+    written = write_local(args.run, day_rows, status, site_feats)
     print(f"run {args.run}: {len(day_rows)} forecast_days rows, {len(site_feats)} sites; local copies: "
           + ", ".join(str(p) for p in written))
     state = None
@@ -316,8 +366,8 @@ def main(argv: list[str] | None = None) -> int:
         print("  - " + desc)
     print("Row writes " + ("now:" if args.publish else "a --publish would make (nothing sent):"))
     print(f"  - table 10 forecast_days: delete all rows, add {len(day_rows)}")
-    print("  - table 11 run_status: delete all rows, add 1")
     print(f"  - layer 12 forecast_sites: delete all rows, add {len(site_feats)} points")
+    print("  - table 11 run_status: delete all rows, add 1 (last, so the banner changes after the data)")
     if args.apply_schema:
         for d in apply_schema(gis):
             print(f"  done: {d}")
