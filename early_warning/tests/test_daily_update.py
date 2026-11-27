@@ -119,9 +119,9 @@ class Fake:
     """Records calls; each step can be told to fail."""
 
     def __init__(self, published=True, fetch_rc=(0,), days=None, counts=None, publish_raises=None,
-                 failure_raises=None, send_raises=None):
+                 failure_raises=None, send_raises=None, archive_raises=None):
         self.calls: list[str] = []
-        self.send_raises, self.notice = send_raises, None
+        self.send_raises, self.notice, self.archive_raises = send_raises, None, archive_raises
         self.published, self.fetch_rc = published, list(fetch_rc)
         self.days = _days() if days is None else days
         self.counts = dict(EXPECTED) if counts is None else counts
@@ -167,8 +167,14 @@ class Fake:
             self.calls.append(f"notify {to}")
             self.notice = message
 
+        def archive(rid, days, units):
+            self.calls.append("archive")
+            if self.archive_raises:
+                raise self.archive_raises
+            return {"forecast_archive": 28, "site_archive": 2}
+
         return du.Steps(check=lambda r: {"ecmwf_oper": self.published, "gfs": True}, fetch=fetch,
-                        send_emails=send_emails, notify_operator=notify,
+                        send_emails=send_emails, notify_operator=notify, archive=archive,
                         build_days=lambda rid, units: self.days, write_outbox=lambda rid, d, u: ["a.eml", "b.eml"],
                         publish=publish, read_back=lambda: self.counts, publish_failure=failure,
                         clean=rec("clean", 5_000_000_000), verify_tables=lambda run, ids: {"gefs": 10},
@@ -186,7 +192,7 @@ def _run(tmp_path, fake, **kw):
 def test_job_success_publishes_then_cleans_and_records_the_run(tmp_path):
     fake = Fake()
     rc, status = _run(tmp_path, fake)
-    assert rc == 0 and fake.calls == ["fetch", "publish", "clean"]
+    assert rc == 0 and fake.calls == ["fetch", "publish", "archive", "clean"]
     assert status["status"] == "ok" and status["last_success_run"] == "2026112512"
     assert status["published"] == EXPECTED and status["outbox"] == 2 and status["raw_freed_mb"] == 5000.0
     assert status["bulletin"]["days_per_site"] == 14
@@ -261,7 +267,7 @@ def test_main_rejects_a_00_utc_run():
 def test_job_sends_emails_only_when_asked_after_publishing(tmp_path):
     fake = Fake()
     rc, status = _run(tmp_path, fake, send_email=True)
-    assert rc == 0 and fake.calls == ["fetch", "publish", "send_emails", "clean"]
+    assert rc == 0 and fake.calls == ["fetch", "publish", "archive", "send_emails", "clean"]
     assert status["emails"]["sent"] == 2 and status["send_email"] is True
     fake = Fake()
     _run(tmp_path, fake)
@@ -284,3 +290,22 @@ def test_job_failure_notifies_the_operator_only_when_configured(tmp_path):
     fake = Fake(published=False)
     _run(tmp_path, fake, operator_email=None)
     assert not any(c.startswith("notify") for c in fake.calls)
+
+
+def test_job_archive_failure_keeps_the_forecast_published_and_raw_files(tmp_path):
+    fake = Fake(archive_raises=RuntimeError("forecast_archive: 3 of 28 adds failed"))
+    rc, status = _run(tmp_path, fake, operator_email="ops@example.org")
+    assert rc == 1 and status["failed_step"] == "archive" and "publish_failure" not in fake.calls
+    assert "clean" not in fake.calls and status["last_success_run"] == "2026112512"
+    assert "adds failed" in fake.notice
+
+
+def test_archive_csv_is_monthly_and_a_rerun_replaces_its_rows(tmp_path):
+    import pandas as pd
+    rows = lambda run, n: [{"attributes": {"run": run, "site_id": f"S{i}", "day_no": 1}} for i in range(n)]  # noqa: E731
+    du.write_archive_csv("2026112612", rows("2026112612", 3), rows("2026112612", 1), tmp_path)
+    du.write_archive_csv("2026112712", rows("2026112712", 2), rows("2026112712", 1), tmp_path)
+    du.write_archive_csv("2026112612", rows("2026112612", 4), rows("2026112612", 1), tmp_path)  # rerun
+    d = pd.read_csv(tmp_path / "forecast_archive_202611.csv", dtype={"run": str})
+    assert d.groupby("run").size().to_dict() == {"2026112612": 4, "2026112712": 2}
+    assert (tmp_path / "site_archive_202611.csv").exists()

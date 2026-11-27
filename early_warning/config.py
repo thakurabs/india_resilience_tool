@@ -83,4 +83,6 @@ ARCGIS_COMMUNITY_SITES = ("GUM", "BLR", "MUM")
 ARCGIS_ITEMS = {"source": "b551a3b97117427cb8c4ea688b8c7444", "view": "fee34c74080f42eb9764fdf0700cff6a",
                 "webmap": "5e8163d91ef34f0dac57d04994487095", "dashboard": "eb8a4137b763492a92dfb15b9dda17e7",
                 # CHG-1030: the daily job as an ArcGIS Online notebook (both private)
-                "notebook_code": "66f645a4b4e94225bb344190d7be0ba3", "notebook": "deb3f51a1ac747cba4d07a76ae7f9741"}
+                "notebook_code": "66f645a4b4e94225bb344190d7be0ba3", "notebook": "deb3f51a1ac747cba4d07a76ae7f9741",
+                # CHG-1033: forecast archive web map and Dashboard (created private for review)
+                "archive_webmap": "aec22dbd51ba438b8fdc7e90fd22aa41", "archive_dashboard": "5a6d655c9fb44a45bda03b86d98b4c0c"}

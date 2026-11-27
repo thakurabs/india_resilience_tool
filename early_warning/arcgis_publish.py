@@ -61,6 +61,7 @@ WGS84 = {"wkid": 4326}
 BATCH = 1000
 #: Removed from the hosted service on 2026-11-27 (CHG-1032); never written again.
 RETIRED = {"sites", "india_outline", "daily"}
+REQUEST_TIMEOUT_S = 120
 #: Rings drawn per site (km); ring people come from community.json (``ghsl_rings``).
 RADII_KM = (1.0, 3.0, 5.0)
 TIER_LABEL = {"prepare": "Prepare now", "headsup": "Heads-up", "watch": "Watch", "clear": "Clear"}
@@ -150,7 +151,9 @@ def sign_in():
     """ArcGIS Online session: the stored profile, or the notebook owner when the profile is "home" (CHG-1030)."""
     from arcgis.gis import GIS
 
-    return GIS("home") if PROFILE == "home" else GIS(profile=PROFILE)
+    # 120 s per request instead of the API's 600 s: a hung request (seen once, 2026-11-27) fails fast
+    # and the caller's retry or failure path takes over.
+    return GIS("home", timeout=REQUEST_TIMEOUT_S) if PROFILE == "home" else GIS(profile=PROFILE, timeout=REQUEST_TIMEOUT_S)
 
 
 # ---------------------------------------------------------------- formatting (mirrors page_template.html)

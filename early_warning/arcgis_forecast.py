@@ -73,8 +73,23 @@ SITE_FORECAST_FIELDS = [
     _f("fc_max_chance_3d", "float", "Highest chance of rain, days 1-3 (%)"), _f("fc_order", "int", "List order"),
     _f("fc_run", "date", "Forecast run"),
 ]
+#: CHG-1033 archive: every run kept, compact columns (no member counts, no separate wind fields).
+#: ``issued`` is the first forecast day (05:30 IST start; the morning the bulletin goes out) as
+#: "YYYY-MM-DD Ddd", so a text sort is a date sort and the Dashboard can list the issue dates.
+_ARCHIVE_KEYS = [_f("run", alias="Run", length=10), _f("issued", alias="Forecast issued", length=16),
+                 _f("forecast_run", "date", "Forecast run")]
+ARCHIVE_DAY_COLUMNS = ["site_id", "short_name", "state", "day_no", "outlook", "day_start", "day_label", "chart_label",
+                       "rain_chance_pct", "rain_low_mm", "rain_high_mm", "likely_rain", "rain_timing", "tmax_c", "tmin_c",
+                       "temp_text", "rh_mean_pct", "wind_text", "drying"]
+ARCHIVE_SITE_COLUMNS = ["site_id", "short_name", "full_name", "state", "unit_type", "fc_headline", "fc_max_chance_3d",
+                        "fc_order"]
+_BY_NAME = {f["name"]: f for f in FORECAST_DAY_FIELDS + SITE_FORECAST_FIELDS}
+FORECAST_ARCHIVE_FIELDS = _ARCHIVE_KEYS + [_BY_NAME[c] for c in ARCHIVE_DAY_COLUMNS]
+SITE_ARCHIVE_FIELDS = _ARCHIVE_KEYS + [_BY_NAME[c] for c in ARCHIVE_SITE_COLUMNS]
 #: (id, name, fields) of the tables this module adds.
-TABLES = [(10, "forecast_days", FORECAST_DAY_FIELDS), (11, "run_status", RUN_STATUS_FIELDS)]
+TABLES = [(10, "forecast_days", FORECAST_DAY_FIELDS), (11, "run_status", RUN_STATUS_FIELDS),
+          (13, "forecast_archive", FORECAST_ARCHIVE_FIELDS), (14, "site_archive", SITE_ARCHIVE_FIELDS)]
+ARCHIVE_TABLES = ("forecast_archive", "site_archive")
 #: (id, name, geometry, fields) of the point layer this module adds.
 SITES_LAYER = (12, "forecast_sites", "esriGeometryPoint", SITE_FORECAST_FIELDS)
 
@@ -170,6 +185,48 @@ def run_status_row(run: str, status: str, message: str = "", n_sites: int = 0, d
              "status_message": message[:1000] or None, "banner_text": banner, "next_update": _ms(next_update),
              "sites": n_sites, "days_per_site": days_per_site}
     return {"attributes": attrs}
+
+
+def issued_label(run: str) -> str:
+    """The issue date of a run's bulletin: its first full forecast day in IST, e.g. "2026-11-27 Fri"."""
+    run_time = pd.to_datetime(run, format="%Y%m%d%H").tz_localize("UTC")
+    day1 = (run_time + pd.Timedelta(days=1)).normalize().tz_convert(IST)  # 00 UTC next day = 05:30 IST
+    return day1.strftime("%Y-%m-%d %a")
+
+
+def archive_rows(run: str, day_rows: list[dict], site_feats: list[dict]) -> tuple[list[dict], list[dict]]:
+    """(``forecast_archive`` rows, ``site_archive`` rows) of one run from the rows just published."""
+    keys = {"run": run, "issued": issued_label(run),
+            "forecast_run": _ms(pd.to_datetime(run, format="%Y%m%d%H").tz_localize("UTC"))}
+    days = [{"attributes": {**keys, **{c: r["attributes"].get(c) for c in ARCHIVE_DAY_COLUMNS}}} for r in day_rows]
+    sites = [{"attributes": {**keys, **{c: f["attributes"].get(c) for c in ARCHIVE_SITE_COLUMNS}}} for f in site_feats]
+    return days, sites
+
+
+def _replace_run(layer, rows: list[dict], run: str, name: str, batch: int = 1000) -> int:
+    """Delete this run's rows, add the new ones, and return the run's row count read back."""
+    if not run.isdigit():
+        raise ValueError(f"bad run id {run!r}")
+    res = layer.delete_features(where=f"run = '{run}'")
+    failed = [r for r in (res or {}).get("deleteResults", []) if not r.get("success")]
+    if failed:
+        raise RuntimeError(f"{name}: {len(failed)} rows of run {run} could not be deleted")
+    for start in range(0, len(rows), batch):
+        chunk = rows[start:start + batch]
+        bad = [r for r in layer.edit_features(adds=chunk).get("addResults", []) if not r.get("success")]
+        if bad:
+            raise RuntimeError(f"{name}: {len(bad)} of {len(chunk)} adds failed, first: {bad[0]}")
+    n = int(layer.query(where=f"run = '{run}'", return_count_only=True))
+    if n != len(rows):
+        raise RuntimeError(f"{name}: run {run} holds {n} rows after the append, expected {len(rows)}")
+    return n
+
+
+def append_archive(gis, run: str, days: list[dict], sites: list[dict]) -> dict[str, int]:
+    """Add one run to the archive tables (a rerun of the same run replaces its rows); returns row counts."""
+    parts = _sublayers(gis)
+    return {"forecast_archive": _replace_run(parts["forecast_archive"], days, run, "forecast_archive"),
+            "site_archive": _replace_run(parts["site_archive"], sites, run, "site_archive")}
 
 
 # ---------------------------------------------------------------- schema
@@ -343,6 +400,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--check-live", action="store_true", help="sign in read-only and list what the service lacks")
     parser.add_argument("--apply-schema", action="store_true", help="WRITE: add the tables and fields (CHG-1018b)")
     parser.add_argument("--publish", action="store_true", help="WRITE: replace table rows and update site fields")
+    parser.add_argument("--archive", action="store_true",
+                        help="WRITE: add this run to the archive tables 13/14 (replaces the run's rows if present; CHG-1033)")
     args = parser.parse_args(argv)
     units = load_units()
     days = bulletin_days(load_run(args.run), units)
@@ -354,7 +413,7 @@ def main(argv: list[str] | None = None) -> int:
           + ", ".join(str(p) for p in written))
     state = None
     gis = None
-    if args.check_live or args.apply_schema or args.publish:
+    if args.check_live or args.apply_schema or args.publish or args.archive:
         from .arcgis_publish import sign_in
 
         gis = sign_in()
@@ -373,6 +432,9 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  done: {d}")
     if args.publish:
         publish_rows(gis, day_rows, status, site_feats)
+    if args.archive:
+        a_days, a_sites = archive_rows(args.run, day_rows, site_feats)
+        print(f"  archived run {args.run}: {append_archive(gis, args.run, a_days, a_sites)}")
     return 0
 
 

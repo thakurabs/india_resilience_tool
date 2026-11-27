@@ -16,7 +16,9 @@ One run a day, the 12 UTC forecast, so the bulletin is ready by about 06:00 IST 
 6. publish to ArcGIS Online (:mod:`early_warning.arcgis_forecast`): ``forecast_days``, then
    ``forecast_sites``, then ``run_status`` = ok, so the banner changes after the data; CSV copies go
    to ``<data>/arcgis/<run>/``;
-7. read the row counts back (sites x 14 days, sites, 1 status row);
+7. read the row counts back (sites x 14 days, sites, 1 status row), then append the run to the
+   archive tables ``forecast_archive`` and ``site_archive`` (CHG-1033; a rerun replaces its rows) and
+   to the monthly CSV files under ``<data>/archive/``;
 8. with ``--send-email`` only: email each site's bulletin to the private contact list through the
    Gmail API (:mod:`early_warning.mailer`, CHG-1031; each site once per run, recorded in
    ``outbox/<run>/sent.json``);
@@ -27,7 +29,7 @@ On a failure after the lock, the last good forecast stays on the Dashboard, ``ru
 ``failed`` (its banner names the run still shown, read from the live status row) and the exit code
 is 1. If the failure comes during step 6, ``forecast_days`` or ``forecast_sites`` may already hold
 the new run while the banner names the older one; ``status.json`` records the failed step. A
-failure while emailing or cleaning up leaves the published forecast and its banner as they are.
+failure while archiving, emailing or cleaning up leaves the published forecast and its banner as they are.
 When ``EWS_OPERATOR_EMAIL`` is set, every failure also emails that address (Gmail API).
 
 Paths and sign-in come from the environment (:mod:`early_warning.config`): ``EWS_DATA_DIR``,
@@ -282,6 +284,43 @@ def _publish_failure(rid: str, message: str) -> str | None:
     return publish_failure(_gis(), rid, message)
 
 
+ARCHIVE_DIR = DATA_DIR / "archive"
+
+
+def write_archive_csv(run: str, days: list[dict], sites: list[dict], folder: Path = ARCHIVE_DIR) -> list[Path]:
+    """Keep the archive rows as monthly CSV files too (``forecast_archive_YYYYMM.csv``,
+    ``site_archive_YYYYMM.csv``); a rerun of the same run replaces its rows."""
+    import pandas as pd
+
+    folder.mkdir(parents=True, exist_ok=True)
+    out = []
+    for name, rows in (("forecast_archive", days), ("site_archive", sites)):
+        path = folder / f"{name}_{run[:6]}.csv"
+        new = pd.DataFrame([r["attributes"] for r in rows])
+        if path.exists():
+            old = pd.read_csv(path, dtype={"run": str})
+            new = pd.concat([old[old["run"] != run], new], ignore_index=True)
+        tmp = path.with_suffix(".csv.part")
+        new.to_csv(tmp, index=False)
+        tmp.replace(path)
+        out.append(path)
+    return out
+
+
+def _archive(rid: str, days: "pd.DataFrame", units: list["Site"]) -> dict[str, int]:
+    """Append the run to the archive tables 13/14 and the monthly CSV files (CHG-1033)."""
+    from . import arcgis_forecast as af
+
+    day_rows, _status, site_feats = af.build_rows(rid, days, units)
+    a_days, a_sites = af.archive_rows(rid, day_rows, site_feats)
+    write_archive_csv(rid, a_days, a_sites)
+    try:
+        return af.append_archive(_gis(), rid, a_days, a_sites)
+    except Exception:  # one retry: the append replaces the run's rows, so repeating it is safe
+        time.sleep(60)
+        return af.append_archive(_gis(), rid, a_days, a_sites)
+
+
 def _send_emails(rid: str) -> dict[str, int]:
     """Send the run's bulletins to the private contact list (CHG-1031); each site once."""
     from .config import SECRETS_DIR
@@ -308,6 +347,7 @@ class Steps:
     read_back: Callable[[], dict[str, int]] = _read_back
     publish_failure: Callable[[str, str], str | None] = _publish_failure
     clean: Callable[[datetime], int] = clean_raw
+    archive: Callable[[str, Any, list], dict[str, int]] = _archive
     send_emails: Callable[[str], dict[str, int]] = _send_emails
     notify_operator: Callable[[str, str, str], None] = _notify_operator
     verify_tables: Callable[[datetime, set[str]], dict[str, int]] = verify_outputs
@@ -369,6 +409,9 @@ def run_update(run: datetime, deadline: datetime, units: list["Site"], log: Call
             status["published"] = counts
             log(f"published and read back: {counts}")
             timed("publish", t0)
+            stage = "archive"
+            status["archived"] = steps.archive(rid, days, units)
+            log(f"archived: {status['archived']}")
         else:
             log("--no-publish: ArcGIS Online left untouched")
 
@@ -390,7 +433,7 @@ def run_update(run: datetime, deadline: datetime, units: list["Site"], log: Call
     except Exception as exc:  # recorded in status.json and the log; the scheduler sees the exit code
         status.update(status="failed", failed_step=stage, error=repr(exc))
         log(f"FAILED at {stage}: {exc!r}\n{traceback.format_exc()}")
-        if publish and stage not in ("send", "clean"):  # the forecast published fine before these steps
+        if publish and stage not in ("archive", "send", "clean"):  # the forecast published fine before these
             message = f"{stage}: {exc}"
             if stage in ("publish", "read_back"):
                 message += " (forecast tables may already hold this run)"
@@ -412,7 +455,7 @@ def run_update(run: datetime, deadline: datetime, units: list["Site"], log: Call
         return 1
     finally:
         status["finished_utc"] = steps.clock().isoformat(timespec="seconds")
-        published_ok = publish and "published" in status
+        published_ok = publish and "published" in status  # a later archive/email failure keeps it published
         status["last_success_run"] = rid if published_ok else previous.get("last_success_run")
         status_path.parent.mkdir(parents=True, exist_ok=True)
         status_path.write_text(json.dumps(status, indent=1), encoding="utf-8")

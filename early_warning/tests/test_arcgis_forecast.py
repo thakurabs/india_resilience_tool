@@ -22,7 +22,8 @@ def test_schema_definitions():
     for fields in (af.FORECAST_DAY_FIELDS, af.RUN_STATUS_FIELDS, af.SITE_FORECAST_FIELDS):
         assert len(set(_names(fields))) == len(fields)
         assert all(len(n) <= 31 for n in _names(fields))
-    assert [(i, n) for i, n, _ in af.TABLES] == [(10, "forecast_days"), (11, "run_status")]
+    assert [(i, n) for i, n, _ in af.TABLES] == [(10, "forecast_days"), (11, "run_status"), (13, "forecast_archive"),
+                                                 (14, "site_archive")]
     d = af._table_definition(10, "forecast_days", af.FORECAST_DAY_FIELDS)
     assert d["type"] == "Table" and d["fields"][0]["type"] == "esriFieldTypeOID"
     v = af._view_definition(11, "run_status")
@@ -90,10 +91,12 @@ def test_schema_writes_unknown_partial_and_complete():
     partial = af.schema_writes({"source_tables": {"daily", "forecast_days", "run_status"}, "source_layers": {"sites"},
                                 "view_tables": {"daily"}, "view_layers": {"sites"}})
     assert [t for t, *_ in partial] == ["source", "view"]
-    assert partial[0][2]["tables"] == [] and [l["name"] for l in partial[0][2]["layers"]] == ["forecast_sites"]
-    assert [x["name"] for x in partial[1][2]["tables"]] == ["forecast_days", "run_status"]
-    done = {"source_tables": {"forecast_days", "run_status"}, "source_layers": {"forecast_sites"},
-            "view_tables": {"forecast_days", "run_status"}, "view_layers": {"forecast_sites"}}
+    assert [t["name"] for t in partial[0][2]["tables"]] == ["forecast_archive", "site_archive"]
+    assert [l["name"] for l in partial[0][2]["layers"]] == ["forecast_sites"]
+    assert [x["name"] for x in partial[1][2]["tables"]] == ["forecast_days", "run_status", "forecast_archive", "site_archive"]
+    names = {"forecast_days", "run_status", "forecast_archive", "site_archive"}
+    done = {"source_tables": names, "source_layers": {"forecast_sites"},
+            "view_tables": names, "view_layers": {"forecast_sites"}}
     assert af.schema_writes(done) == []
 
 
@@ -157,3 +160,40 @@ def test_publish_failure_names_the_run_still_shown_and_touches_only_run_status(m
     assert af.publish_failure(None, "2026112612", "fetch") == "2026112412"
     log, _ = _fake_service(monkeypatch)
     assert af.shown_run(None) is None
+
+
+def test_archive_rows_are_compact_keyed_by_run_and_issue_date(monkeypatch, capsys):
+    days = b.bulletin_days(_tables(), [SITE])
+    day_rows, _status, feats = af.build_rows("2026112412", days, [SITE])
+    a_days, a_sites = af.archive_rows("2026112412", day_rows, feats)
+    assert len(a_days) == len(day_rows) and len(a_sites) == 1
+    first = a_days[0]["attributes"]
+    assert first["run"] == "2026112412" and first["issued"] == "2026-11-25 Wed"
+    assert set(first) == {f["name"] for f in af.FORECAST_ARCHIVE_FIELDS}
+    assert set(a_sites[0]["attributes"]) == {f["name"] for f in af.SITE_ARCHIVE_FIELDS}
+    assert first["rain_chance_pct"] == day_rows[0]["attributes"]["rain_chance_pct"]
+
+
+def test_replace_run_deletes_only_that_run_and_checks_the_count():
+    class L:
+        def __init__(self):
+            self.rows, self.deleted = [{"run": "2026112412"}, {"run": "2026112512"}], []
+
+        def delete_features(self, where):
+            self.deleted.append(where)
+            run = where.split("'")[1]
+            self.rows = [r for r in self.rows if r["run"] != run]
+            return {"deleteResults": []}
+
+        def edit_features(self, adds):
+            self.rows += [a["attributes"] for a in adds]
+            return {"addResults": [{"success": True} for _ in adds]}
+
+        def query(self, where, return_count_only):
+            return sum(r["run"] == where.split("'")[1] for r in self.rows)
+
+    lyr = L()
+    assert af._replace_run(lyr, [{"attributes": {"run": "2026112512"}}] * 3, "2026112512", "t") == 3
+    assert lyr.deleted == ["run = '2026112512'"] and sum(r["run"] == "2026112412" for r in lyr.rows) == 1
+    with pytest.raises(ValueError):
+        af._replace_run(lyr, [], "1' OR '1'='1", "t")
