@@ -208,13 +208,9 @@ def build_webmap(service_url: str, vr_symbols: dict[str, dict]) -> dict:
                       popup=_popup("{name}", "{category} village · {subdistrict}, {district} · LGD {lgd}<br>"
                                    "Survey of India village boundary (internal use only)"),
                       min_scale=COMMUNITY_SCALE)
-    outline = _layer("ews_outline", "India (IRT outline)", u(7),
-                     {"type": "simple", "symbol": {"type": "esriSFS", "style": "esriSFSNull", "color": [0, 0, 0, 0],
-                                                   "outline": {"type": "esriSLS", "style": "esriSLSSolid",
-                                                               "color": [90, 90, 90, 200], "width": 1}}},
-                     visible=False)  # the India Topographic basemap carries the boundary; kept switchable
+    # CHG-1032: the hidden IRT outline (layer 7) was removed; the India Topographic basemap carries the boundary.
     return {
-        "operationalLayers": [outline, built, people, bands, villages, water_areas, water_lines, settlements, facilities,
+        "operationalLayers": [built, people, bands, villages, water_areas, water_lines, settlements, facilities,
                               sites],
         "tables": [{"id": "reews_days", "title": "14-day forecast (forecast_days)", "url": u(10)},
                    {"id": "reews_status", "title": "Forecast status (run_status)", "url": u(11)}],

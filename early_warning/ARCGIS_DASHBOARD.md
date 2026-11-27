@@ -19,8 +19,11 @@ header "ReEWS"; left column = status banner (one-row list on `run_status`) over 
 (`forecast_sites` by `fc_order`); centre = map (sites coloured by highest chance of rain in days 1-3:
 under 20 %, 20-49 %, 50 % or more); right column = selected site (the `forecast_sites` pop-up), chance
 of rain per day (chart, 14 bars) and the 14-day table. List and map clicks filter the right column by
-`site_id`; with nothing selected it shows the first site in the list. The old layer 0 `sites` and
-table 8 `daily` (12 Nov alert data) are no longer drawn; they remain in the service and view.
+`site_id`; with nothing selected it shows the first site in the list. The old layer 0 `sites`,
+table 8 `daily` (12 Nov alert data) and the hidden layer 7 `india_outline` were removed from the
+service, the public view and the web map on 27 Nov 2026 (CHG-1032; rows and definitions backed up
+under `<EWS_DATA_DIR>/arcgis/drop_dead_layers_20261127_102307/`). The sections below that describe
+the old alert Dashboard (layers 0 and 8) are kept as history.
 
 Backups: definitions before CHG-1018b in `arcgis/backup_20261125_113621/`; web map and Dashboard JSON
 just before the CHG-1018c writes in `arcgis/reews_20261125_130316/` (`*_before.json`). To roll the

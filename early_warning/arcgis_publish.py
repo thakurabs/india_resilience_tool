@@ -59,6 +59,8 @@ PROFILE = ARCGIS_PROFILE  # "ews" on the workstation (EWS_ARCGIS_PROFILE)
 IST = timezone(timedelta(hours=5, minutes=30))
 WGS84 = {"wkid": 4326}
 BATCH = 1000
+#: Removed from the hosted service on 2026-11-27 (CHG-1032); never written again.
+RETIRED = {"sites", "india_outline", "daily"}
 #: Rings drawn per site (km); ring people come from community.json (``ghsl_rings``).
 RADII_KM = (1.0, 3.0, 5.0)
 TIER_LABEL = {"prepare": "Prepare now", "headsup": "Heads-up", "watch": "Watch", "clear": "Clear"}
@@ -585,7 +587,12 @@ def main(argv: list[str] | None = None) -> int:
         docs = {sid: json.loads((COMMUNITY_DIR / sid / "community.json").read_text(encoding="utf-8")) for sid in today["community"]}
     outline = json.loads(OUTLINE.read_text()) if OUTLINE.exists() else None
     payload = build_payload(today, docs, outline, include_grid=not args.no_grid)
-    selected = ["sites", "daily"] + ([n for _i, n, _g, _f, c in LAYERS if c and n in payload] if args.community else [])
+    # CHG-1032: layers 0 sites, 7 india_outline and 8 daily were removed from the ReEWS service and its
+    # public view on 2026-11-27 (rows backed up under <data>/arcgis/drop_dead_layers_*). Only the
+    # community layers that the ReEWS map still draws can be refreshed from here.
+    if args.publish and not args.community:
+        parser.error("the alert layers sites/daily were retired (CHG-1032); only --community --publish remains")
+    selected = [n for _i, n, _g, _f, c in LAYERS if c and n in payload and n not in RETIRED] if args.community else []
     out_dir = OUT_DIR / run
     written = write_local(payload, out_dir)
     size = sum(p.stat().st_size for p in written)
