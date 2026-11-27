@@ -57,7 +57,7 @@ LIKELY_CHANCE = 0.5
 #: 6-hour block name by the UTC hour at which the block ends.
 BLOCKS = {6: "morning", 12: "afternoon", 18: "evening", 0: "night"}
 NO_ADDRESS = "manager-not-set@example.invalid"
-SENDER = "ReEWS forecasts <reews-not-configured@example.invalid>"
+SENDER = "IRT Forecasts <reews-not-configured@example.invalid>"
 DAY_COLUMNS = ["site_id", "day_no", "outlook", "day_start", "day_end", "day_label", "members", "ifs_members",
                "gefs_members", "rain_chance", "rain_low_mm", "rain_high_mm", "rain_timing", "tmax_c", "tmin_c",
                "rh_mean_pct", "wind_kmh", "gust_kmh", "wind_from", "et0_mm", "drying"]

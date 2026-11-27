@@ -27,7 +27,7 @@ ARCGIS_PROFILE = os.environ.get("EWS_ARCGIS_PROFILE", "ews")
 #: service (CHG-1031). In the notebook: /arcgis/home/.reews (the owner's private workspace).
 SECRETS_DIR = Path(os.environ.get("EWS_SECRETS_DIR", Path.home() / ".reews"))
 #: Bulletin sender (Google Workspace account, Gmail API, scope gmail.send only).
-MAIL_FROM = "ReEWS forecasts <noreply@resilience.org.in>"
+MAIL_FROM = "IRT Forecasts <noreply@resilience.org.in>"
 #: Where replies to the bulletin go (a mailbox someone reads); unset until chosen.
 MAIL_REPLY_TO = os.environ.get("EWS_MAIL_REPLY_TO") or None
 #: Who gets the failure notice of the daily job; unset = no notice.
