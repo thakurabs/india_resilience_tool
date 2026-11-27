@@ -166,6 +166,29 @@ def site_headline(days: pd.DataFrame) -> tuple[str, float]:
     return ("Rain possible, chance up to " + _pct(top) if top >= 0.2 else "No rain likely") + " in the next 3 days", top
 
 
+def subject_line(site: Site, days: pd.DataFrame, run_time: pd.Timestamp) -> str:
+    """Email subject, option A (user ruling 2026-11-27): "{site}, {issue day}: {short 3-day headline}".
+
+    The issue date (the first forecast day) makes each day's subject different. Headlines, from days
+    1-3: "Rain likely Sat, Sun" (days with a chance of at least 50 %), "Rain possible (up to 35%)"
+    (highest chance 20-49 %), "Dry next 3 days" (below 20 %).
+    """
+    issued = (days["day_start"].min() if len(days) else (run_time + pd.Timedelta(days=1)).normalize())
+    when = issued.tz_convert(IST).strftime("%a %d %b")
+    first = days[days["day_no"] <= 3]
+    if first.empty:
+        return f"{site.label}, {when}: No forecast available"
+    wet = first[first["rain_chance"] >= LIKELY_CHANCE]
+    top = float(first["rain_chance"].max())
+    if len(wet):
+        headline = "Rain likely " + ", ".join(t.tz_convert(IST).strftime("%a") for t in wet["day_start"])
+    elif top >= 0.2:
+        headline = f"Rain possible (up to {top * 100:.0f}%)"
+    else:
+        headline = "Dry next 3 days"
+    return f"{site.label}, {when}: {headline}"
+
+
 # ---------------------------------------------------------------- rendering
 def _pct(v: float) -> str:
     return "-" if v is None or not np.isfinite(v) else f"{v * 100:.0f} %"
@@ -220,7 +243,7 @@ def render(site: Site, days: pd.DataFrame, run_time: pd.Timestamp) -> tuple[str,
     from .bulletin_html import render_html
 
     headline, _ = site_headline(days)
-    subject = f"ReEWS forecast for {site.label}: {headline}"
+    subject = subject_line(site, days, run_time)
     run_ist = run_time.tz_convert(IST).strftime("%a %d %b %Y, %H:%M IST")
     members = int(days["members"].max()) if len(days) else 0
     notes = [n.format(members=members) for n in NOTES]
@@ -249,8 +272,10 @@ def write_outbox(run: str, days: pd.DataFrame, units: list[Site], outbox: Path =
         msg.set_content(text)
         msg.add_alternative(page, subtype="html")
         html_part = msg.get_payload()[-1]
-        for cid, data in images().items():  # the HTML's cid: images (Gmail blocks data: images)
-            html_part.add_related(data, maintype="image", subtype="png", cid=f"<{cid}>", filename=f"{cid}.png")
+        # the cid: images this HTML uses (Gmail blocks data: images), inline and unnamed so mail apps
+        # do not list them as attachments
+        for cid, data in images(page).items():
+            html_part.add_related(data, maintype="image", subtype="png", cid=f"<{cid}>", disposition="inline")
         path = folder / f"{u.site_id}.eml"
         tmp = path.with_suffix(".eml.part")
         tmp.write_bytes(bytes(msg))

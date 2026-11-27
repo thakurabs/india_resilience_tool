@@ -27,6 +27,8 @@ from .config import ARCGIS_ITEMS, PACKAGE_DIR
 ASSETS = PACKAGE_DIR / "assets"
 IMAGES = {"logo": "irt_logo.png", "likely": "rain_likely.png", "possible": "rain_possible.png"}
 LIKELY, POSSIBLE = 0.5, 0.10
+#: Logo display size; the PNG is 3x this (sharp on phones and high-density screens).
+LOGO_W, LOGO_H = 40, 64
 IST = "Asia/Kolkata"
 DASHBOARD_URL = f"https://resilienceaction.maps.arcgis.com/apps/dashboards/{ARCGIS_ITEMS['dashboard']}"
 
@@ -34,9 +36,11 @@ INK, MUTED, RULE, BLUE, PANEL, HEAD, STRIPE = "#30251c", "#695748", "#ebe0cf", "
 FONT = "font-family:Arial,Helvetica,sans-serif"
 
 
-def images() -> dict[str, bytes]:
-    """cid -> PNG bytes of the logo and the two rain icons."""
-    return {cid: (ASSETS / name).read_bytes() for cid, name in IMAGES.items()}
+def images(html_text: str | None = None) -> dict[str, bytes]:
+    """cid -> PNG bytes of the logo and rain icons; with ``html_text``, only those it uses
+    (an unused image would show as a stray attachment)."""
+    return {cid: (ASSETS / name).read_bytes() for cid, name in IMAGES.items()
+            if html_text is None or f"cid:{cid}" in html_text}
 
 
 def _e(s) -> str:
@@ -111,8 +115,8 @@ def render_html(site, days: pd.DataFrame, run_time: pd.Timestamp, members: int, 
     header = (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td valign="top">'
               f'<h1 style="margin:0 0 4px;{FONT};font-size:22px;line-height:1.2;color:{INK}">{_e(site.label)}</h1>'
               f'<p style="margin:0;{FONT};font-size:14px;color:{MUTED}">{sub}</p></td>'
-              f'<td width="94" align="right" valign="top"><img src="cid:logo" width="86" height="44" alt="IRT" '
-              f'style="display:block;border:0"></td></tr></table>')
+              f'<td width="52" align="right" valign="top"><img src="cid:logo" width="{LOGO_W}" height="{LOGO_H}" alt="IRT" '
+              f'style="display:block;border:0;width:{LOGO_W}px;height:{LOGO_H}px"></td></tr></table>')
     if first is None:
         body = (f'<p style="{FONT};font-size:14px;color:{INK}">No forecast could be prepared for this site from the '
                 f'forecast run of {_e(run_ist)}.</p>')

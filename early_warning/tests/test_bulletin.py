@@ -102,7 +102,7 @@ def test_write_outbox_emails(tmp_path):
     paths = b.write_outbox("2026112412", d, [SITE, other], outbox=tmp_path)
     assert [p.name for p in paths] == ["S1.eml", "S2.eml"] and paths[0].parent == tmp_path / "2026112412"
     msg = BytesParser(policy=policy.default).parse(paths[0].open("rb"))
-    assert msg["To"] == b.NO_ADDRESS and msg["Subject"].startswith("ReEWS forecast for Test <&>: Rain likely")
+    assert msg["To"] == b.NO_ADDRESS and msg["Subject"].startswith("Test <&>, ") and ": Rain likely" in msg["Subject"]
     text = msg.get_body(("plain",)).get_content()
     page = msg.get_body(("html",)).get_content()
     assert "DAYS 1-7" in text and "DAYS 8-14 (outlook)" in text and "14 Tue 08 Dec" in text
@@ -111,8 +111,24 @@ def test_write_outbox_emails(tmp_path):
     assert "cid:logo" in page and "data:image" not in page
     assert not any(k in page for k in ("<style", "<input", ":checked", "clip-path", "display:grid", "position:absolute"))
     related = [p for p in msg.walk() if p.get_content_maintype() == "image"]
-    assert sorted(p["Content-ID"] for p in related) == ["<likely>", "<logo>", "<possible>"]
+    used = sorted(f"<{c}>" for c in ("logo", "likely", "possible") if f"cid:{c}" in page)
+    assert sorted(p["Content-ID"] for p in related) == used and "<logo>" in used  # only images the HTML uses
+    assert all(p.get_content_disposition() == "inline" and p.get_filename() is None for p in related)
     assert page.count("Days 8–14 outlook") == 1 and len(paths[0].read_bytes()) < 102_000  # Gmail clips at 102 kB
     assert "cover" not in text.lower() and "alert" not in text.lower()
     empty = BytesParser(policy=policy.default).parse(paths[1].open("rb"))
     assert "No forecast could be prepared" in empty.get_body(("plain",)).get_content()
+
+
+def test_subject_line_is_site_date_and_short_headline():
+    rt = RUN
+    d = b.bulletin_days(_tables(), [SITE])
+    assert b.subject_line(SITE, d, rt) == "Test <&>, Wed 25 Nov: Rain likely " + ", ".join(
+        t.tz_convert(b.IST).strftime("%a") for t in d[(d.day_no <= 3) & (d.rain_chance >= 0.5)]["day_start"])
+    dry = d.assign(rain_chance=0.1)
+    assert b.subject_line(SITE, dry, rt) == "Test <&>, Wed 25 Nov: Dry next 3 days"
+    some = d.assign(rain_chance=0.1)
+    some.loc[some.day_no == 2, "rain_chance"] = 0.35
+    assert b.subject_line(SITE, some, rt) == "Test <&>, Wed 25 Nov: Rain possible (up to 35%)"
+    assert b.subject_line(SITE, d.iloc[0:0], rt) == "Test <&>, Wed 25 Nov: No forecast available"
+    assert "ReEWS" not in b.subject_line(SITE, d, rt)
