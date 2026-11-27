@@ -105,10 +105,13 @@ def test_write_outbox_emails(tmp_path):
     assert msg["To"] == b.NO_ADDRESS and msg["Subject"].startswith("Test <&>, ") and ": Rain likely" in msg["Subject"]
     text = msg.get_body(("plain",)).get_content()
     page = msg.get_body(("html",)).get_content()
-    assert "DAYS 1-7" in text and "DAYS 8-14 (outlook)" in text and "14 Tue 08 Dec" in text
+    assert "DAYS 1-7" in text and "DAYS 8-14 (outlook, less certain)" in text and "Tue 08" in text
+    assert "Next 7 days:" in text and "Reply to this email (info@resilience.org.in)" in text and "(-)" not in text
     assert "Test &lt;&amp;&gt;" in page and "<table" in page
     # CHG-1034: email-safe HTML: cid images attached, none of the constructs Gmail/Outlook strip
     assert "cid:logo" in page and "data:image" not in page
+    assert 'href="mailto:info@resilience.org.in?subject=Re%3A%20Test' in page  # reply link with subject
+    assert "Next 7 days:" in page and "forecast dashboard" in page and "ReEWS" not in page
     assert ('FAO-56 reference evaporation (<a href="https://www.fao.org/4/x0490e/x0490e00.htm" '
             'style="color:#185abc">Allen et al., 1998</a>)') in page  # citation linked in the HTML
     assert "FAO-56 reference evaporation (Allen et al., 1998, https://www.fao.org/4/x0490e/x0490e00.htm)" in text
@@ -135,3 +138,47 @@ def test_subject_line_is_site_date_and_short_headline():
     assert b.subject_line(SITE, some, rt) == "Test <&>, Wed 25 Nov: Rain possible (up to 35%)"
     assert b.subject_line(SITE, d.iloc[0:0], rt) == "Test <&>, Wed 25 Nov: No forecast available"
     assert "ReEWS" not in b.subject_line(SITE, d, rt)
+
+
+def test_week_totals_sum_each_member_before_taking_percentiles():
+    day = lambda i: pd.Timestamp("2026-11-25T00:00Z") + pd.Timedelta(days=i)  # noqa: E731
+    days = pd.DataFrame({"site_id": "S1", "day_no": range(1, 8), "day_end": [day(i) for i in range(1, 8)]})
+    # 4 members with constant daily rain 0, 1, 2, 3 mm -> weekly 0, 7, 14, 21; one member misses a day
+    rows = [{"site_id": "S1", "model": "ifs_ens", "member": m, "day_end": day(i), "rain_mm": float(m)}
+            for m in range(4) for i in range(1, 8)]
+    rows += [{"site_id": "S1", "model": "gefs", "member": 9, "day_end": day(i), "rain_mm": 99.0} for i in range(1, 7)]
+    w = b.week_totals(pd.DataFrame(rows), days)
+    assert w["week_low_mm"].iloc[0] == pytest.approx(5.25) and w["week_high_mm"].iloc[0] == pytest.approx(15.75)
+    assert b.week_totals(pd.DataFrame(columns=["site_id", "model", "member", "day_end", "rain_mm"]), days).empty
+
+
+def test_bulletin_days_carry_week_range_and_wet_days():
+    d = b.bulletin_days(_tables(), [SITE])
+    assert d["week_high_mm"].nunique() == 1 and d["week_high_mm"].iloc[0] >= d["week_low_mm"].iloc[0] >= 0
+    assert d["wet_days"].iloc[0] == 7  # every day has a 50 % chance in the synthetic run
+
+
+def test_summary_sentence_groups_wet_and_dry_runs():
+    from early_warning.bulletin_html import summary
+    t0 = pd.Timestamp("2026-11-26T00:00Z")
+    def days(chances, high=8.0):
+        return pd.DataFrame({"day_no": range(1, len(chances) + 1), "rain_chance": chances, "rain_high_mm": high,
+                             "day_start": [t0 + pd.Timedelta(days=i) for i in range(len(chances))]})
+    assert summary(days([0.68, 0.77, 0.44, 0.0, 0.05, 0.35, 0.70])) == (
+        "Rain likely today and tomorrow (up to 8 mm a day); dry Sun and Mon; rain likely Wed (up to 8 mm a day).")
+    assert summary(days([0.0] * 7)) == "Dry for the next 7 days."
+    assert summary(days([0.0, 0.3, 0.0, 0.0, 0.25, 0.0, 0.0])) == "Mostly dry; showers possible tomorrow, Mon."
+    assert summary(days([0.9] * 7, high=20)) == "Rain likely today–Wed (up to 20 mm a day)."
+
+
+def test_wind_text_heavy_rain_notice_and_drying_chip():
+    from early_warning import bulletin_html as h
+    assert h.wind_text("NNE", 7.2, 27.4) == "NNE 7, gust 27" and h.wind_text("N", 11, float("nan")) == "N 11"
+    assert h.mm_range(2.2, 6.4) == "2–6 mm" and h.mm_range(0, 0.3) == "0 mm" and h.mm_range(1, float("nan")) == "—"
+    d = b.bulletin_days(_tables(), [SITE])
+    assert h.heavy_days(d).empty
+    wet = d.assign(rain_high_mm=70.0)
+    page = h.render_html(SITE, wet, RUN, 81, subject="S")
+    assert "Heavy rain possible:" in page and "64.5 mm" in page
+    assert "Heavy rain possible" not in h.render_html(SITE, d, RUN, 81, subject="S")
+    assert "#a5281f" in h._chip("Poor") and h._chip(None) == "—"

@@ -1,35 +1,44 @@
-"""Email-safe HTML for the ReEWS site bulletin (CHG-1034).
+"""Email-safe HTML for the IRT Forecasts site bulletin (CHG-1034).
 
 Layout after the design shared on 27 Nov 2026 (``ReEWS_Bangalore_Forecast.html``), rebuilt so it
-survives Gmail and Outlook:
+looks the same in Gmail, Outlook and phone mail apps:
 
-* images are attachments referenced by ``cid:`` (Gmail and Outlook block ``data:`` images);
-* no ``<style>`` tricks: no radio-button tabs, ``clip-path``, CSS grid or positioning (Gmail and
-  Outlook strip them, which left an empty box); everything is nested tables with inline styles;
+* images are inline attachments referenced by ``cid:`` (Gmail and Outlook block ``data:`` images);
+* no ``<style>`` tricks (tabs, ``clip-path``, grid, positioning): nested tables, inline styles;
 * the rain-chance bar in the 7-day strip is a table cell with a height, which every client draws.
 
-Sections: header (site, unit type, state, issue date, logo); day 1 panel (icon, high/low, chance,
-likely rain, timing, humidity, wind, drying); days 1-7 strip (icon, high/low, chance bar); days
-1-7 table; days 8-14 outlook table; notes and links. Units: deg C, mm, km/h, %; days run 05:30-05:30
-IST. A missing value shows "-". Icons: three drops when the chance of at least 2.5 mm is 50 % or
-more, one drop from 10 %, a dash below 10 %.
+Sections: header (site, unit type and state, issue line, logo); heavy-rain notice (only when a
+day's likely rain reaches IMD "heavy", 64.5 mm or more); one-sentence summary of days 1-7; 7-day
+rain range and wet days; day 1 panel; days 1-7 strip; days 1-7 table; days 8-14 outlook; "how to
+read this" notes, dashboard link, reply link and closing line.
+
+Definitions: chance of rain = share of members with at least 2.5 mm that day; likely rain = 25th-75th
+percentile of the members' daily totals; 7-day rain = 25th-75th percentile of the members' 7-day
+totals (:func:`early_warning.bulletin.week_totals`); a wet day has a chance of 50 % or more; drying
+from FAO-56 ET0 (Good >= 5, Fair 3-5, Poor < 3 mm/day, Poor when rain is likely). Units: deg C, mm,
+km/h, %. Days run 05:30-05:30 IST. A missing value shows "—". Icons: three drops at 50 % or more,
+one drop from 10 %, a dash below 10 %.
 """
 from __future__ import annotations
 
 import html
-from pathlib import Path
+from datetime import datetime
+from urllib.parse import quote
 
 import numpy as np
 import pandas as pd
 
-from .config import ARCGIS_ITEMS, PACKAGE_DIR
+from .config import ARCGIS_ITEMS, MAIL_REPLY_TO, PACKAGE_DIR
 
 ASSETS = PACKAGE_DIR / "assets"
 IMAGES = {"logo": "irt_logo.png", "likely": "rain_likely.png", "possible": "rain_possible.png"}
-LIKELY, POSSIBLE = 0.5, 0.10
+LIKELY, POSSIBLE, SHOWERS = 0.5, 0.10, 0.2
+#: IMD "heavy rain" starts at 64.5 mm in 24 h; flagged when a day's likely range reaches it.
+HEAVY_MM = 64.5
 #: Logo display size; the PNG is 3x this (sharp on phones and high-density screens).
 LOGO_W, LOGO_H = 40, 64
 IST = "Asia/Kolkata"
+DASH = "—"
 DASHBOARD_URL = f"https://resilienceaction.maps.arcgis.com/apps/dashboards/{ARCGIS_ITEMS['dashboard']}"
 #: FAO Irrigation and Drainage Paper 56 (Allen et al. 1998), the ET0 method behind the drying class.
 FAO56_URL = "https://www.fao.org/4/x0490e/x0490e00.htm"
@@ -38,6 +47,8 @@ FAO56_CITE = "Allen et al., 1998"
 
 INK, MUTED, RULE, BLUE, PANEL, HEAD, STRIPE = "#30251c", "#695748", "#ebe0cf", "#185abc", "#fff0c2", "#ffe8ad", "#faf3e8"
 FONT = "font-family:Arial,Helvetica,sans-serif"
+#: Drying chips: (text colour, background).
+DRYING = {"Good": ("#1e6b2a", "#e2f2e4"), "Fair": ("#7a5000", "#fdeec2"), "Poor": ("#a5281f", "#fbe3e0")}
 
 
 def images(html_text: str | None = None) -> dict[str, bytes]:
@@ -47,36 +58,114 @@ def images(html_text: str | None = None) -> dict[str, bytes]:
             if html_text is None or f"cid:{cid}" in html_text}
 
 
+# ---------------------------------------------------------------- formatting
 def _e(s) -> str:
     return html.escape("" if s is None else str(s))
 
 
+def _ok(v) -> bool:
+    return v is not None and not (isinstance(v, float) and not np.isfinite(v)) and not pd.isna(v)
+
+
 def _num(v, fmt="{:.0f}") -> str:
-    return "-" if v is None or (isinstance(v, float) and not np.isfinite(v)) or pd.isna(v) else fmt.format(v)
+    return fmt.format(v) if _ok(v) else DASH
 
 
 def _pct(v) -> str:
-    return "-" if v is None or pd.isna(v) else f"{v * 100:.0f}%"
+    return f"{v * 100:.0f}%" if _ok(v) else DASH
 
 
-def _rain(r) -> str:
-    if pd.isna(r.rain_high_mm):
-        return "-"
-    return "0 mm" if r.rain_high_mm < 0.5 else f"{r.rain_low_mm:.0f}–{r.rain_high_mm:.0f} mm"
+def mm_range(low, high, unit: bool = True) -> str:
+    """Likely rain as "2–6 mm" ("0 mm" when the upper end is under half a millimetre)."""
+    if not _ok(high):
+        return DASH
+    u = " mm" if unit else ""
+    return f"0{u}" if high < 0.5 else f"{low:.0f}–{high:.0f}{u}"
+
+
+def wind_text(direction, speed, gust) -> str:
+    """ "NNE 7, gust 27" (the gust is left out when the forecast has none for that day)."""
+    base = f"{direction or DASH} {_num(speed)}"
+    return f"{base}, gust {_num(gust)}" if _ok(gust) else base
+
+
+def _wind_cell(direction, speed, gust) -> str:
+    """Table cell: "NNE 7" on one line, a smaller "gust 27" under it (no mid-phrase wrapping)."""
+    top = _nowrap(_e(f"{direction or DASH} {_num(speed)}"))
+    return top + (f'<br><span style="white-space:nowrap;font-size:12px;color:{MUTED}">gust {_num(gust)}</span>'
+                  if _ok(gust) else "")
+
+
+def day_name(t: pd.Timestamp, day_no: int) -> str:
+    return "today" if day_no == 1 else "tomorrow" if day_no == 2 else t.tz_convert(IST).strftime("%a")
+
+
+def _span(names: list[str]) -> str:
+    if len(names) == 1:
+        return names[0]
+    if len(names) == 2:
+        return f"{names[0]} and {names[1]}"
+    return f"{names[0]}–{names[-1]}"
+
+
+def summary(days: pd.DataFrame) -> str:
+    """One sentence for days 1-7, e.g. "Rain likely today and tomorrow (up to 8 mm a day); dry
+    Sun and Mon; rain likely Wed (up to 8 mm a day)." Wet = chance >= 50 %; dry = below 20 %."""
+    week = days[days["day_no"] <= 7].sort_values("day_no")
+    if week.empty:
+        return ""
+    kind = ["wet" if c >= LIKELY else "dry" if c < SHOWERS else "possible" for c in week["rain_chance"]]
+    runs, cur = [], []
+    for k, r in zip(kind, week.itertuples()):
+        if cur and cur[0][0] != k:
+            runs.append(cur)
+            cur = []
+        cur.append((k, r))
+    runs.append(cur)
+    if "wet" not in kind:
+        poss = [day_name(r.day_start, r.day_no) for k, r in zip(kind, week.itertuples()) if k == "possible"]
+        if not poss:
+            return "Dry for the next 7 days."
+        return f"Mostly dry; showers possible {', '.join(poss)}."
+    parts = []
+    for run in runs:
+        k, rows = run[0][0], [r for _k, r in run]
+        names = [day_name(r.day_start, r.day_no) for r in rows]
+        if k == "wet":
+            top = max((r.rain_high_mm for r in rows if _ok(r.rain_high_mm)), default=float("nan"))
+            parts.append(f"rain likely {_span(names)}" + (f" (up to {top:.0f} mm a day)" if _ok(top) and top >= 0.5 else ""))
+        elif k == "dry" and len(rows) >= 2:
+            parts.append(f"dry {_span(names)}")
+    text = "; ".join(parts)
+    return text[0].upper() + text[1:] + "."
+
+
+def heavy_days(days: pd.DataFrame) -> pd.DataFrame:
+    """Days 1-7 whose likely rain (upper end) reaches IMD heavy rain, 64.5 mm."""
+    week = days[days["day_no"] <= 7]
+    return week[week["rain_high_mm"] >= HEAVY_MM]
+
+
+def _chip(drying) -> str:
+    if drying not in DRYING:
+        return DASH
+    fg, bg = DRYING[drying]
+    return (f'<span style="display:inline-block;padding:1px 8px;border-radius:9px;background-color:{bg};'
+            f'color:{fg};font-weight:bold;white-space:nowrap">{_e(drying)}</span>')
 
 
 def _icon(chance, size: int) -> str:
-    if chance is not None and not pd.isna(chance) and chance >= POSSIBLE:
+    if _ok(chance) and chance >= POSSIBLE:
         cid = "likely" if chance >= LIKELY else "possible"
         alt = "rain likely" if chance >= LIKELY else "rain possible"
         return (f'<img src="cid:{cid}" width="{size}" height="{size}" alt="{alt}" '
                 f'style="display:block;border:0;margin:0 auto">')
-    return f'<div style="height:{size}px;line-height:{size}px;color:#897868;{FONT};font-size:16px">—</div>'
+    return f'<div style="height:{size}px;line-height:{size}px;color:#897868;{FONT};font-size:16px">{DASH}</div>'
 
 
 def _bar(chance, height: int = 36) -> str:
     """A vertical bar of the rain chance, drawn with table cells (Outlook-safe)."""
-    c = 0.0 if chance is None or pd.isna(chance) else float(chance)
+    c = float(chance) if _ok(chance) else 0.0
     fill = max(0, min(height, round(c * height)))
     top = f'<tr><td height="{height - fill}" style="font-size:0;line-height:0">&nbsp;</td></tr>' if height - fill else ""
     bottom = (f'<tr><td height="{fill}" bgcolor="#3a83b7" style="font-size:0;line-height:0;border-radius:3px 3px 0 0">&nbsp;</td></tr>'
@@ -85,17 +174,16 @@ def _bar(chance, height: int = 36) -> str:
             f'style="border-bottom:1px solid #c8ddeb">{top}{bottom}</table>')
 
 
-def _th(text: str, align: str = "left") -> str:
-    return f'<th scope="col" align="{align}" bgcolor="{HEAD}" style="padding:8px 6px;{FONT};font-size:13px;color:#514136">{_e(text)}</th>'
+def _th(text: str) -> str:
+    return (f'<th scope="col" align="left" bgcolor="{HEAD}" style="padding:8px 6px;{FONT};font-size:13px;'
+            f'line-height:1.3;color:#514136">{text}</th>')
 
 
 def _row(cells: list[str], i: int) -> str:
     bg = "#ffffff" if i % 2 == 0 else STRIPE
-    first, rest = cells[0], cells[1:]
-    tds = "".join(f'<td style="padding:8px 6px;border-bottom:1px solid {RULE};{FONT};font-size:14px;color:{INK}">{c}</td>'
-                  for c in rest)
-    return (f'<tr bgcolor="{bg}"><th scope="row" align="left" style="padding:8px 6px;border-bottom:1px solid {RULE};'
-            f'{FONT};font-size:14px;color:{INK}">{first}</th>{tds}</tr>')
+    td = f'padding:8px 6px;border-bottom:1px solid {RULE};{FONT};font-size:14px;line-height:1.35;color:{INK}'
+    return (f'<tr bgcolor="{bg}"><th scope="row" align="left" style="{td};white-space:nowrap">{cells[0]}</th>'
+            + "".join(f'<td style="{td}">{c}</td>' for c in cells[1:]) + "</tr>")
 
 
 def _table(head: list[str], rows: list[list[str]]) -> str:
@@ -108,41 +196,79 @@ def _h2(text: str, sub: str) -> str:
             f'<p style="margin:0 0 10px;{FONT};font-size:13px;color:{MUTED}">{_e(sub)}</p>')
 
 
-def render_html(site, days: pd.DataFrame, run_time: pd.Timestamp, members: int, notes: list[str]) -> str:
-    """The bulletin HTML for one site; images are ``cid:logo``, ``cid:likely``, ``cid:possible``."""
-    run_ist = run_time.tz_convert(IST).strftime("%a %d %b %Y, %H:%M IST")
-    full, outlook = days[~days["outlook"]], days[days["outlook"]]
-    first = days.iloc[0] if len(days) else None
-    issued = first["day_start"].tz_convert(IST).strftime("%a %d %b %Y") if first is not None else ""
-    sub = " · ".join(_e(x) for x in (site.unit_type, site.state, issued) if x)
+def _gap(px: int) -> str:
+    return f'<div style="height:{px}px;line-height:{px}px;font-size:0">&nbsp;</div>'
 
+
+def _nowrap(s: str) -> str:
+    return f'<span style="white-space:nowrap">{s}</span>'
+
+
+# ---------------------------------------------------------------- page
+def render_html(site, days: pd.DataFrame, run_time: pd.Timestamp, members: int, notes: list[str] | None = None,
+                subject: str = "", issued_at: datetime | None = None) -> str:
+    """The bulletin HTML for one site; images are ``cid:logo``, ``cid:likely``, ``cid:possible``.
+
+    ``notes`` is accepted for compatibility and not used: the "how to read this" text is written
+    here. ``subject`` fills the reply link; ``issued_at`` (default now) is the issue time shown.
+    """
+    issued_at = pd.Timestamp(issued_at or pd.Timestamp.now(tz="UTC"))
+    issued_at = issued_at.tz_localize("UTC") if issued_at.tzinfo is None else issued_at
+    issue_line = (f"Issued {issued_at.tz_convert(IST):%a %d %b, %H:%M} IST &nbsp;·&nbsp; from the forecast of "
+                  f"{run_time.tz_convert(IST):%a %d %b, %H:%M} IST")
+    sub = " · ".join(_e(x) for x in (site.unit_type, site.state) if x)
     header = (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td valign="top">'
               f'<h1 style="margin:0 0 4px;{FONT};font-size:22px;line-height:1.2;color:{INK}">{_e(site.label)}</h1>'
-              f'<p style="margin:0;{FONT};font-size:14px;color:{MUTED}">{sub}</p></td>'
-              f'<td width="52" align="right" valign="top"><img src="cid:logo" width="{LOGO_W}" height="{LOGO_H}" alt="IRT" '
-              f'style="display:block;border:0;width:{LOGO_W}px;height:{LOGO_H}px"></td></tr></table>')
-    if first is None:
-        body = (f'<p style="{FONT};font-size:14px;color:{INK}">No forecast could be prepared for this site from the '
-                f'forecast run of {_e(run_ist)}.</p>')
-        return _page(site, header + body, notes, run_ist)
+              f'<p style="margin:0 0 3px;{FONT};font-size:14px;color:{MUTED}">{sub}</p>'
+              f'<p style="margin:0;{FONT};font-size:12px;line-height:1.4;color:{MUTED}">{issue_line}</p></td>'
+              f'<td width="52" align="right" valign="top"><img src="cid:logo" width="{LOGO_W}" height="{LOGO_H}" '
+              f'alt="IRT" style="display:block;border:0;width:{LOGO_W}px;height:{LOGO_H}px"></td></tr></table>')
+    if days.empty:
+        body = (f'{_gap(16)}<p style="{FONT};font-size:15px;color:{INK}">No forecast could be prepared for this '
+                f'site from this forecast run. The next bulletin will follow as usual.</p>')
+        return _page(site, header + body, subject)
+
+    days = days.sort_values("day_no")
+    first = days.iloc[0]
+    full, outlook = days[~days["outlook"].astype(bool)], days[days["outlook"].astype(bool)]
+
+    heavy = heavy_days(days)
+    notice = ""
+    if len(heavy):
+        when = ", ".join(f"{day_name(r.day_start, r.day_no)} (up to {r.rain_high_mm:.0f} mm)" for r in heavy.itertuples())
+        notice = (f'{_gap(14)}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#fbe3e0" '
+                  f'style="background-color:#fbe3e0;border-left:4px solid #a5281f"><tr><td style="padding:10px 12px;{FONT};'
+                  f'font-size:14px;line-height:1.45;color:#5c1a14"><b>Heavy rain possible:</b> {_e(when)}. '
+                  f'IMD classes 64.5 mm or more in a day as heavy rain.</td></tr></table>')
+
+    week_lo, week_hi, wet = first.week_low_mm, first.week_high_mm, int(first.wet_days or 0)
+    week = (f"<b>Next 7 days:</b> {mm_range(week_lo, week_hi)} of rain likely &nbsp;·&nbsp; "
+            f"{wet} wet day{'s' if wet != 1 else ''}")
+    summary_block = (f'{_gap(14)}<p style="margin:0 0 4px;{FONT};font-size:16px;line-height:1.45;color:{INK}">'
+                     f'{_e(summary(days))}</p>'
+                     f'<p style="margin:0;{FONT};font-size:14px;line-height:1.45;color:#514136">{week}</p>')
 
     timing = (f"Rain most likely in the <b>{_e(first.rain_timing)}</b>" if first.rain_timing
               else "No part of the day stands out for rain")
-    panel = (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="{PANEL}" '
-             f'style="background-color:{PANEL};border-radius:10px;margin-top:16px"><tr><td style="padding:14px">'
-             f'<p style="margin:0 0 8px;{FONT};font-size:13px;color:{MUTED}">Today, {_e(first.day_label)} (05:30–05:30 IST)</p>'
+    facts = " &nbsp;·&nbsp; ".join(_nowrap(x) for x in (
+        f"<b>Humidity</b> {_num(first.rh_mean_pct, '{:.0f}%')}",
+        f"<b>Wind</b> {_e(wind_text(first.wind_from, first.wind_kmh, first.gust_kmh))} km/h",
+        f"<b>Drying</b> {_chip(first.drying)}"))
+    panel = (f'{_gap(16)}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="{PANEL}" '
+             f'style="background-color:{PANEL};border-radius:10px"><tr><td style="padding:14px">'
+             f'<p style="margin:0 0 8px;{FONT};font-size:13px;color:{MUTED}">Today, {_e(first.day_label)} '
+             f'(05:30–05:30 IST)</p>'
              f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>'
              f'<td width="70" valign="top">{_icon(first.rain_chance, 62)}</td>'
              f'<td valign="top" style="{FONT};font-size:14px;color:#514136;padding-right:8px">'
-             f'<span style="font-size:24px;font-weight:bold;color:{INK}">{_num(first.tmax_c)}°</span> '
-             f'<span style="font-size:18px;color:{MUTED}">/ {_num(first.tmin_c)}°C</span><br>high / low</td>'
-             f'<td width="48%" valign="top" style="{FONT};font-size:14px;line-height:1.55;color:#514136">'
+             + _nowrap(f'<span style="font-size:24px;font-weight:bold;color:{INK}">{_num(first.tmax_c)}°</span>'
+                       f'<span style="font-size:18px;color:{MUTED}"> / {_num(first.tmin_c)}°C</span>')
+             + f'<br>high / low</td>'
+             f'<td width="50%" valign="top" style="{FONT};font-size:14px;line-height:1.55;color:#514136">'
              f'<b style="color:{BLUE};font-size:18px">{_pct(first.rain_chance)}</b> chance of rain<br>'
-             f'<b>{_rain(first)}</b> likely<br>{timing}</td></tr></table>'
-             f'<p style="margin:10px 0 0;{FONT};font-size:14px;line-height:1.5;color:#514136">'
-             f'<b>Humidity</b> {_num(first.rh_mean_pct, "{:.0f}%")} &nbsp;·&nbsp; <b>Wind</b> '
-             f'{_e(first.wind_from or "-")} {_num(first.wind_kmh)} km/h, gusts {_num(first.gust_kmh)} km/h '
-             f'&nbsp;·&nbsp; <b>Drying</b> {_e(first.drying or "-")}</p></td></tr></table>')
+             f'<b>{mm_range(first.rain_low_mm, first.rain_high_mm)}</b> likely<br>{timing}</td></tr></table>'
+             f'<p style="margin:10px 0 0;{FONT};font-size:14px;line-height:1.7;color:#514136">{facts}</p>'
+             f'</td></tr></table>')
 
     cells = []
     for i, r in enumerate(full.itertuples()):
@@ -151,46 +277,54 @@ def render_html(site, days: pd.DataFrame, run_time: pd.Timestamp, members: int, 
         cells.append(f'<td width="14%" align="center" valign="top"{bg} style="padding:8px 2px;{FONT};font-size:14px;color:{INK}">'
                      f'<b>{d:%a}</b><br><span style="color:{MUTED}">{d:%d}</span>'
                      f'<div style="margin:4px 0">{_icon(r.rain_chance, 30)}</div>'
-                     f'<b>{_num(r.tmax_c)}°</b> <span style="color:{MUTED}">{_num(r.tmin_c)}°</span>'
+                     f'<b>{_num(r.tmax_c)}°</b><br><span style="color:{MUTED}">{_num(r.tmin_c)}°</span>'
                      f'<div style="margin:6px 0 2px">{_bar(r.rain_chance)}</div>'
                      f'<b style="color:{BLUE}">{_pct(r.rain_chance)}</b></td>')
-    strip = (_h2("Days 1–7", "High / low (°C) and chance of rain")
+    strip = (_h2("Days 1–7", "High and low (°C), chance of rain")
              + '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="table-layout:fixed;'
              f'border-top:1px solid {RULE};border-bottom:1px solid {RULE}"><tr>{"".join(cells)}</tr></table>')
 
-    short = lambda r: r.day_start.tz_convert(IST).strftime("%a %d")  # noqa: E731  "Thu 26": fits a phone
-    detail = _table(["Day", "Rain", "Timing", "Humidity", "Wind km/h (gust)", "Drying"],
-                    [[short(r), _rain(r), _e((r.rain_timing or "-").capitalize()), _num(r.rh_mean_pct, "{:.0f}%"),
-                      f"{_e(r.wind_from or '-')} {_num(r.wind_kmh)} ({_num(r.gust_kmh)})", _e(r.drying or "-")]
+    short = lambda r: r.day_start.tz_convert(IST).strftime("%a %d")  # noqa: E731
+    detail = _table(["Day", "Rain<br>(mm)", "Timing", "Humid-<br>ity", "Wind<br>(km/h)", "Drying"],
+                    [[short(r), mm_range(r.rain_low_mm, r.rain_high_mm, unit=False),
+                      _e((r.rain_timing or DASH).capitalize()), _num(r.rh_mean_pct, "{:.0f}%"),
+                      _wind_cell(r.wind_from, r.wind_kmh, r.gust_kmh), _chip(r.drying)]
                      for r in full.itertuples()])
-    out_rows = [[short(r), _pct(r.rain_chance), _rain(r), f"{_num(r.tmax_c)}° / {_num(r.tmin_c)}°C"]
-                for r in outlook.itertuples()]
+    out_rows = [[short(r), _pct(r.rain_chance), mm_range(r.rain_low_mm, r.rain_high_mm, unit=False),
+                 f"{_num(r.tmax_c)}° / {_num(r.tmin_c)}°"] for r in outlook.itertuples()]
     outlook_html = (_h2("Days 8–14 outlook", "Less certain than days 1–7.")
-                    + _table(["Day", "Rain chance", "Likely rain", "High / low"], out_rows)) if out_rows else ""
+                    + _table(["Day", "Chance<br>of rain", "Rain<br>(mm)", "High / low<br>(°C)"], out_rows)) if out_rows else ""
 
-    body = (header + panel
-            + f'<div style="height:22px;line-height:22px">&nbsp;</div>{strip}'
-            + f'<div style="height:14px;line-height:14px">&nbsp;</div>{detail}'
-            + f'<div style="height:24px;line-height:24px">&nbsp;</div>{outlook_html}')
-    return _page(site, body, [n.format(members=members) for n in notes], run_ist)
+    body = (header + notice + summary_block + panel + _gap(22) + strip + _gap(14) + detail + _gap(24) + outlook_html)
+    return _page(site, body, subject, members)
 
 
-def _page(site, body: str, notes: list[str], run_ist: str) -> str:
-    link = f'{FAO56_TEXT} (<a href="{FAO56_URL}" style="color:{BLUE}">{FAO56_CITE}</a>)'
-    note_items = "".join(f'<li style="margin:0 0 4px">{_e(n).replace(FAO56_TEXT, link)}</li>' for n in notes)
-    footer = (f'<div style="height:22px;line-height:22px">&nbsp;</div>'
-              f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid {RULE}">'
-              f'<tr><td style="padding:12px 2px 0;{FONT};font-size:12px;line-height:1.5;color:{MUTED}">'
-              f'<p style="margin:0 0 6px">Forecast run: {_e(run_ist)}. Icons: three drops when the chance of at least '
-              f'2.5 mm is 50% or more, one drop from 10%, a dash below 10%.</p>'
-              f'<ul style="margin:0 0 8px;padding-left:18px">{note_items}</ul>'
+def _page(site, body: str, subject: str, members: int = 0) -> str:
+    fao = f'{FAO56_TEXT} (<a href="{FAO56_URL}" style="color:{BLUE}">{FAO56_CITE}</a>)'
+    reply_to = MAIL_REPLY_TO or "info@resilience.org.in"
+    reply = f"mailto:{reply_to}?subject={quote('Re: ' + subject if subject else 'IRT Forecasts')}"
+    items = [
+        f"<b>Chance of rain:</b> the share of {members or 81} forecasts (ECMWF and NOAA) that give at least 2.5 mm that day.",
+        "<b>Rain (mm):</b> the likely range, the middle half of those forecasts. The 7-day figure is the same range for "
+        "the week's total; a wet day has a 50% chance or more.",
+        "<b>Timing:</b> the parts of the day when most ECMWF forecasts give 1 mm or more.",
+        f"<b>Drying:</b> how fast an open surface dries, from the {fao}; Poor when rain is likely.",
+        "Each day runs from 05:30 to 05:30 IST. Icons: three drops at a 50% chance or more, one drop from 10%. "
+        "Days 8–14 are less certain.",
+    ]
+    note_items = "".join(f'<li style="margin:0 0 5px">{x}</li>' for x in items)
+    footer = (f'{_gap(22)}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid {RULE}">'
+              f'<tr><td style="padding:14px 2px 0;{FONT};font-size:12px;line-height:1.55;color:{MUTED}">'
+              f'<p style="margin:0 0 6px;font-size:13px;color:#514136"><b>How to read this forecast</b></p>'
+              f'<ul style="margin:0 0 12px;padding-left:18px">{note_items}</ul>'
               f'<p style="margin:0 0 6px">All sites, maps and past forecasts: '
-              f'<a href="{DASHBOARD_URL}" style="color:{BLUE}">ReEWS Dashboard</a>.</p>'
-              f'<p style="margin:0">This forecast gives conditions only; decisions on site operations rest with the '
+              f'<a href="{DASHBOARD_URL}" style="color:{BLUE}">forecast dashboard</a>.</p>'
+              f'<p style="margin:0 0 6px">Questions or feedback? <a href="{reply}" style="color:{BLUE}">Reply to this email</a>.</p>'
+              f'<p style="margin:0">This bulletin describes the expected weather; operational decisions remain with the '
               f'site team.</p></td></tr></table>')
     return ('<!doctype html><html lang="en"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width, initial-scale=1.0">'
-            f'<title>ReEWS | {_e(site.label)}</title></head>'
+            f'<title>IRT Forecasts | {_e(site.label)}</title></head>'
             f'<body style="margin:0;background-color:#f8f5ef">'
             '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#f8f5ef"><tr>'
             '<td align="center" style="padding:16px 6px">'

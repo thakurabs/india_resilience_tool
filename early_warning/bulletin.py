@@ -44,7 +44,7 @@ import numpy as np
 import pandas as pd
 
 from .bulletin_html import images
-from .config import DATA_DIR, FORECAST_UNITS_DIR
+from .config import DATA_DIR, FORECAST_UNITS_DIR, MAIL_REPLY_TO
 from .met_daily import RAIN_DAY_MM, bulletin_weather, daily_weather
 from .rainfall import accumulation_from_messages, forecast_rolling_24h
 from .sites import Site, load_units
@@ -60,7 +60,8 @@ NO_ADDRESS = "manager-not-set@example.invalid"
 SENDER = "IRT Forecasts <reews-not-configured@example.invalid>"
 DAY_COLUMNS = ["site_id", "day_no", "outlook", "day_start", "day_end", "day_label", "members", "ifs_members",
                "gefs_members", "rain_chance", "rain_low_mm", "rain_high_mm", "rain_timing", "tmax_c", "tmin_c",
-               "rh_mean_pct", "wind_kmh", "gust_kmh", "wind_from", "et0_mm", "drying"]
+               "rh_mean_pct", "wind_kmh", "gust_kmh", "wind_from", "et0_mm", "drying",
+               "week_low_mm", "week_high_mm", "wet_days"]
 
 
 # ---------------------------------------------------------------- rain
@@ -131,10 +132,33 @@ def load_run(run: str, units_dir: Path = FORECAST_UNITS_DIR) -> dict[str, pd.Dat
     return out
 
 
+def week_totals(members: pd.DataFrame, days: pd.DataFrame) -> pd.DataFrame:
+    """Per site: 25th-75th percentile of the members' rain totals over days 1-7 (CHG-1034).
+
+    Each member's 7 daily totals are summed first, then the percentiles are taken: adding the
+    daily ranges would overstate the spread. Only members with all 7 days count; a site with no
+    such member gets NaN.
+    """
+    cols = ["site_id", "week_low_mm", "week_high_mm"]
+    first = days[days["day_no"] <= FULL_DAYS][["site_id", "day_end"]]
+    if members.empty or first.empty:
+        return pd.DataFrame(columns=cols)
+    m = members.merge(first, on=["site_id", "day_end"], how="inner")
+    g = m.groupby(["site_id", "model", "member"])["rain_mm"].agg(["sum", "count"]).reset_index()
+    n_days = first.groupby("site_id").size().rename("n_days").reset_index()
+    g = g.merge(n_days, on="site_id")
+    g = g[g["count"] == g["n_days"]]
+    q = g.groupby("site_id")["sum"].quantile([0.25, 0.75]).unstack()
+    return q.rename(columns={0.25: "week_low_mm", 0.75: "week_high_mm"}).reset_index()[cols]
+
+
 def bulletin_days(tables: dict[str, pd.DataFrame | None], units: list[Site]) -> pd.DataFrame:
-    """Full days 1-14 per site with the fields in the module docstring (km/h for wind)."""
+    """Full days 1-14 per site with the fields in the module docstring (km/h for wind), plus the
+    7-day rain range (``week_low_mm``/``week_high_mm``, :func:`week_totals`) and ``wet_days`` (days
+    1-7 with a rain chance of at least 50 %), repeated on each of the site's rows."""
     lat = {u.site_id: u.latitude for u in units}
-    rain = rain_summary(daily_rain_members(tables.get("ifs_ens"), tables.get("gefs")))
+    member_days = daily_rain_members(tables.get("ifs_ens"), tables.get("gefs"))
+    rain = rain_summary(member_days)
     blocks = rain_timing(tables.get("ifs_ens"))
     sfc = tables.get("ifs_oper_sfc")
     if sfc is None or sfc.empty or rain.empty:
@@ -151,7 +175,10 @@ def bulletin_days(tables: dict[str, pd.DataFrame | None], units: list[Site]) -> 
     d["wind_kmh"], d["gust_kmh"] = d["wind_mean_ms"] * 3.6, d["gust_max_ms"] * 3.6
     d["wind_from"] = d["wind_dir_compass"]
     d.loc[d["rain_chance"] >= 0.5, "drying"] = "Poor"
-    return d[DAY_COLUMNS].reset_index(drop=True)
+    d = d.merge(week_totals(member_days, d), on="site_id", how="left")
+    wet = d[(d["day_no"] <= FULL_DAYS) & (d["rain_chance"] >= LIKELY_CHANCE)].groupby("site_id").size()
+    d["wet_days"] = d["site_id"].map(wet).fillna(0).astype(int)
+    return d.reindex(columns=DAY_COLUMNS).sort_values(["site_id", "day_no"]).reset_index(drop=True)
 
 
 def site_headline(days: pd.DataFrame) -> tuple[str, float]:
@@ -205,21 +232,23 @@ def _rain(r) -> str:
 
 
 def _rows(days: pd.DataFrame) -> tuple[list[list[str]], list[list[str]]]:
+    from .bulletin_html import DASH, mm_range, wind_text
+
     full, outlook = [], []
     for r in days.itertuples():
-        base = [f"{r.day_no} {r.day_label}", _pct(r.rain_chance), _rain(r)]
+        d = r.day_start.tz_convert(IST).strftime("%a %d")
+        base = [d, _pct(r.rain_chance).replace(" ", ""), mm_range(r.rain_low_mm, r.rain_high_mm, unit=False)]
         temp = f"{_num(r.tmax_c)} / {_num(r.tmin_c)}"
         if r.outlook:
             outlook.append(base + [temp])
         else:
-            wind = f"{_num(r.wind_kmh)} ({_num(r.gust_kmh)}) {r.wind_from or '-'}"
-            full.append(base + [r.rain_timing or "-", temp, _num(r.rh_mean_pct, "{:.0f} %"), wind, r.drying or "-"])
+            full.append(base + [(r.rain_timing or DASH).capitalize(), temp, _num(r.rh_mean_pct, "{:.0f}%"),
+                                wind_text(r.wind_from, r.wind_kmh, r.gust_kmh), r.drying or DASH])
     return full, outlook
 
 
-FULL_HEAD = ["Day", "Chance of rain", "Likely rain", "Rain timing", "Max / min °C", "Humidity",
-             "Wind (gust) km/h, from", "Drying"]
-OUTLOOK_HEAD = ["Day", "Chance of rain", "Likely rain", "Max / min °C"]
+FULL_HEAD = ["Day", "Chance", "Rain (mm)", "Timing", "High / low °C", "Humidity", "Wind (km/h)", "Drying"]
+OUTLOOK_HEAD = ["Day", "Chance", "Rain (mm)", "High / low °C"]
 NOTES = [
     "Each day runs from 05:30 to 05:30 IST.",
     f"Chance of rain: share of {{members}} forecasts (ECMWF and NOAA ensembles) giving at least "
@@ -237,25 +266,34 @@ def _table_text(head: list[str], rows: list[list[str]]) -> str:
     return "\n".join([line(head), line(["-" * w for w in widths])] + [line(r) for r in rows])
 
 
-def render(site: Site, days: pd.DataFrame, run_time: pd.Timestamp) -> tuple[str, str, str]:
+def render(site: Site, days: pd.DataFrame, run_time: pd.Timestamp,
+           issued_at: pd.Timestamp | None = None) -> tuple[str, str, str]:
     """(subject, plain text, HTML) of one site's bulletin; the HTML uses ``cid:`` images
-    (:mod:`early_warning.bulletin_html`, CHG-1034)."""
-    from .bulletin_html import FAO56_CITE, FAO56_TEXT, FAO56_URL, render_html
+    (:mod:`early_warning.bulletin_html`, CHG-1034). ``issued_at`` defaults to now."""
+    from .bulletin_html import FAO56_CITE, FAO56_TEXT, FAO56_URL, mm_range, render_html, summary
 
-    headline, _ = site_headline(days)
+    issued_at = issued_at or pd.Timestamp.now(tz="UTC")
     subject = subject_line(site, days, run_time)
-    run_ist = run_time.tz_convert(IST).strftime("%a %d %b %Y, %H:%M IST")
     members = int(days["members"].max()) if len(days) else 0
-    # plain text has no links: the FAO-56 address follows the phrase
-    notes = [n.format(members=members).replace(FAO56_TEXT, f"{FAO56_TEXT} ({FAO56_CITE}, {FAO56_URL})") for n in NOTES]
-    full, outlook = _rows(days)
-    title = f"14-day forecast for {site.label} ({site.unit_type}, {site.state})"
-    page = render_html(site, days, run_time, members, NOTES)
+    page = render_html(site, days, run_time, members, subject=subject, issued_at=issued_at)
+    title = f"{site.label} ({site.unit_type}, {site.state}): 14-day forecast"
+    issue = (f"Issued {issued_at.tz_convert(IST):%a %d %b, %H:%M} IST, from the forecast of "
+             f"{run_time.tz_convert(IST):%a %d %b, %H:%M} IST")
+    reply = f"Questions or feedback? Reply to this email ({MAIL_REPLY_TO or 'info@resilience.org.in'})."
     if days.empty:
-        text = f"{title}\nForecast run {run_ist}\n\nNo forecast could be prepared for this site from this run.\n"
+        text = (f"{title}\n{issue}\n\nNo forecast could be prepared for this site from this forecast run. "
+                f"The next bulletin will follow as usual.\n\n{reply}\n")
         return subject, text, page
-    text = "\n".join([title, f"Forecast run: {run_ist}", "", headline, "", "DAYS 1-7", _table_text(FULL_HEAD, full), "",
-                      "DAYS 8-14 (outlook)", _table_text(OUTLOOK_HEAD, outlook), ""] + [f"* {n}" for n in notes]) + "\n"
+    first = days.sort_values("day_no").iloc[0]
+    wet = int(first.wet_days or 0)
+    week = f"Next 7 days: {mm_range(first.week_low_mm, first.week_high_mm)} of rain likely, {wet} wet day{'s' if wet != 1 else ''}."
+    # plain text has no links: the FAO-56 address follows the citation
+    notes = [n.format(members=members).replace(FAO56_TEXT, f"{FAO56_TEXT} ({FAO56_CITE}, {FAO56_URL})") for n in NOTES]
+    full, outlook = _rows(days.sort_values("day_no"))
+    text = "\n".join([title, issue, "", summary(days), week, "", "DAYS 1-7", _table_text(FULL_HEAD, full), "",
+                      "DAYS 8-14 (outlook, less certain)", _table_text(OUTLOOK_HEAD, outlook), "",
+                      "How to read this forecast"] + [f"* {n}" for n in notes]
+                     + ["", reply, "This bulletin describes the expected weather; operational decisions remain with the site team."]) + "\n"
     return subject, text, page
 
 
