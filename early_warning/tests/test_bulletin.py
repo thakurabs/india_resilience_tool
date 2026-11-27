@@ -109,8 +109,9 @@ def test_write_outbox_emails(tmp_path):
     assert "Test &lt;&amp;&gt;" in page and "<table" in page
     # CHG-1034: email-safe HTML: cid images attached, none of the constructs Gmail/Outlook strip
     assert "cid:logo" in page and "data:image" not in page
-    assert '<a href="https://www.fao.org/4/x0490e/x0490e00.htm"' in page  # FAO-56 linked in the HTML
-    assert "FAO-56 reference evaporation (https://www.fao.org/4/x0490e/x0490e00.htm)" in text
+    assert ('FAO-56 reference evaporation (<a href="https://www.fao.org/4/x0490e/x0490e00.htm" '
+            'style="color:#185abc">Allen et al., 1998</a>)') in page  # citation linked in the HTML
+    assert "FAO-56 reference evaporation (Allen et al., 1998, https://www.fao.org/4/x0490e/x0490e00.htm)" in text
     assert not any(k in page for k in ("<style", "<input", ":checked", "clip-path", "display:grid", "position:absolute"))
     related = [p for p in msg.walk() if p.get_content_maintype() == "image"]
     used = sorted(f"<{c}>" for c in ("logo", "likely", "possible") if f"cid:{c}" in page)

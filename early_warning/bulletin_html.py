@@ -34,6 +34,7 @@ DASHBOARD_URL = f"https://resilienceaction.maps.arcgis.com/apps/dashboards/{ARCG
 #: FAO Irrigation and Drainage Paper 56 (Allen et al. 1998), the ET0 method behind the drying class.
 FAO56_URL = "https://www.fao.org/4/x0490e/x0490e00.htm"
 FAO56_TEXT = "FAO-56 reference evaporation"
+FAO56_CITE = "Allen et al., 1998"
 
 INK, MUTED, RULE, BLUE, PANEL, HEAD, STRIPE = "#30251c", "#695748", "#ebe0cf", "#185abc", "#fff0c2", "#ffe8ad", "#faf3e8"
 FONT = "font-family:Arial,Helvetica,sans-serif"
@@ -175,7 +176,7 @@ def render_html(site, days: pd.DataFrame, run_time: pd.Timestamp, members: int, 
 
 
 def _page(site, body: str, notes: list[str], run_ist: str) -> str:
-    link = f'<a href="{FAO56_URL}" style="color:{BLUE}">{FAO56_TEXT}</a>'
+    link = f'{FAO56_TEXT} (<a href="{FAO56_URL}" style="color:{BLUE}">{FAO56_CITE}</a>)'
     note_items = "".join(f'<li style="margin:0 0 4px">{_e(n).replace(FAO56_TEXT, link)}</li>' for n in notes)
     footer = (f'<div style="height:22px;line-height:22px">&nbsp;</div>'
               f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid {RULE}">'
