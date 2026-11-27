@@ -35,7 +35,6 @@ Examples:
 from __future__ import annotations
 
 import argparse
-import html
 import sys
 from email.message import EmailMessage
 from email.utils import formatdate
@@ -44,6 +43,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from .bulletin_html import images
 from .config import DATA_DIR, FORECAST_UNITS_DIR
 from .met_daily import RAIN_DAY_MM, bulletin_weather, daily_weather
 from .rainfall import accumulation_from_messages, forecast_rolling_24h
@@ -214,15 +214,11 @@ def _table_text(head: list[str], rows: list[list[str]]) -> str:
     return "\n".join([line(head), line(["-" * w for w in widths])] + [line(r) for r in rows])
 
 
-def _table_html(head: list[str], rows: list[list[str]]) -> str:
-    th = "".join(f'<th style="text-align:left;padding:4px 8px;border-bottom:1px solid #999">{html.escape(h)}</th>' for h in head)
-    body = "".join("<tr>" + "".join(f'<td style="padding:3px 8px;border-bottom:1px solid #ddd">{html.escape(c)}</td>'
-                                    for c in r) + "</tr>" for r in rows)
-    return f'<table style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:13px"><tr>{th}</tr>{body}</table>'
-
-
 def render(site: Site, days: pd.DataFrame, run_time: pd.Timestamp) -> tuple[str, str, str]:
-    """(subject, plain text, HTML) of one site's bulletin."""
+    """(subject, plain text, HTML) of one site's bulletin; the HTML uses ``cid:`` images
+    (:mod:`early_warning.bulletin_html`, CHG-1034)."""
+    from .bulletin_html import render_html
+
     headline, _ = site_headline(days)
     subject = f"ReEWS forecast for {site.label}: {headline}"
     run_ist = run_time.tz_convert(IST).strftime("%a %d %b %Y, %H:%M IST")
@@ -230,16 +226,12 @@ def render(site: Site, days: pd.DataFrame, run_time: pd.Timestamp) -> tuple[str,
     notes = [n.format(members=members) for n in NOTES]
     full, outlook = _rows(days)
     title = f"14-day forecast for {site.label} ({site.unit_type}, {site.state})"
+    page = render_html(site, days, run_time, members, NOTES)
     if days.empty:
         text = f"{title}\nForecast run {run_ist}\n\nNo forecast could be prepared for this site from this run.\n"
-        return subject, text, f"<p><b>{html.escape(title)}</b></p><p>No forecast could be prepared from this run.</p>"
+        return subject, text, page
     text = "\n".join([title, f"Forecast run: {run_ist}", "", headline, "", "DAYS 1-7", _table_text(FULL_HEAD, full), "",
                       "DAYS 8-14 (outlook)", _table_text(OUTLOOK_HEAD, outlook), ""] + [f"* {n}" for n in notes]) + "\n"
-    page = (f'<div style="font-family:Arial,sans-serif;font-size:14px"><p style="font-size:16px"><b>{html.escape(title)}</b><br>'
-            f"Forecast run: {html.escape(run_ist)}</p><p><b>{html.escape(headline)}</b></p>"
-            f"<p><b>Days 1-7</b></p>{_table_html(FULL_HEAD, full)}<p><b>Days 8-14 (outlook)</b></p>"
-            f"{_table_html(OUTLOOK_HEAD, outlook)}<ul>" + "".join(f"<li>{html.escape(n)}</li>" for n in notes)
-            + "</ul></div>")
     return subject, text, page
 
 
@@ -256,6 +248,9 @@ def write_outbox(run: str, days: pd.DataFrame, units: list[Site], outbox: Path =
         msg["From"], msg["To"], msg["Subject"], msg["Date"] = SENDER, NO_ADDRESS, subject, formatdate()
         msg.set_content(text)
         msg.add_alternative(page, subtype="html")
+        html_part = msg.get_payload()[-1]
+        for cid, data in images().items():  # the HTML's cid: images (Gmail blocks data: images)
+            html_part.add_related(data, maintype="image", subtype="png", cid=f"<{cid}>", filename=f"{cid}.png")
         path = folder / f"{u.site_id}.eml"
         tmp = path.with_suffix(".eml.part")
         tmp.write_bytes(bytes(msg))

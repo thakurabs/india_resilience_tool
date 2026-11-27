@@ -107,6 +107,12 @@ def test_write_outbox_emails(tmp_path):
     page = msg.get_body(("html",)).get_content()
     assert "DAYS 1-7" in text and "DAYS 8-14 (outlook)" in text and "14 Tue 08 Dec" in text
     assert "Test &lt;&amp;&gt;" in page and "<table" in page
+    # CHG-1034: email-safe HTML: cid images attached, none of the constructs Gmail/Outlook strip
+    assert "cid:logo" in page and "data:image" not in page
+    assert not any(k in page for k in ("<style", "<input", ":checked", "clip-path", "display:grid", "position:absolute"))
+    related = [p for p in msg.walk() if p.get_content_maintype() == "image"]
+    assert sorted(p["Content-ID"] for p in related) == ["<likely>", "<logo>", "<possible>"]
+    assert page.count("Days 8–14 outlook") == 1 and len(paths[0].read_bytes()) < 102_000  # Gmail clips at 102 kB
     assert "cover" not in text.lower() and "alert" not in text.lower()
     empty = BytesParser(policy=policy.default).parse(paths[1].open("rb"))
     assert "No forecast could be prepared" in empty.get_body(("plain",)).get_content()
