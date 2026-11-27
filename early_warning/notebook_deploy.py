@@ -48,6 +48,12 @@ PRIVATE_FOLDER = "reews_private"
 SECRET_FILES = ["gmail_token.json", "contacts.csv", "settings.json"]
 #: Minutes before ArcGIS stops a run: covers a 1-2 h wait for publication plus a 30-40 min fetch.
 TIMEOUT_MIN = 180
+#: Nightly start, UTC cron (minute hour day month weekday): 20:15 UTC = 01:45 IST. The 12 UTC run's
+#: last source (ECMWF ensemble, 360 h) was complete at 19:47 UTC on 25 and 26 Nov 2026 (GFS 17:04,
+#: GEFS 18:18, ECMWF main 19:34), so a normal night starts fetching at once and ends about 02:15 IST.
+SCHEDULE_CRON = "15 20 ? * 1,2,3,4,5,6,7"  # Quartz style: "?" day of month, every weekday
+TASK_TITLE = "ReEWS daily update"
+TASK_MAX_RUNS = 1000
 
 PARAMS_CELL = '''# parameters (a run can override these: RUN = "2026112612", EXTRA_ARGS = ["--no-publish"])
 RUN = None
@@ -163,6 +169,33 @@ def execute(gis, extra: list[str], run: str | None, timeout: int = TIMEOUT_MIN) 
     return nbm.execute_notebook(item, update_portal_item=True, parameters=params, timeout=timeout, future=True).result()
 
 
+def notebook_tasks(gis) -> list:
+    """The owner's scheduled tasks on the job notebook (matched by item id)."""
+    out = []
+    for t in gis.users.me.tasks.all:
+        if t.properties.get("itemId") == ARCGIS_ITEMS["notebook"]:
+            out.append(t)
+    return out
+
+
+def schedule(gis, cron: str = SCHEDULE_CRON) -> dict:
+    """Create the nightly task, or update the existing one's time; returns its properties."""
+    tasks = notebook_tasks(gis)
+    if len(tasks) > 1:
+        raise RuntimeError(f"{len(tasks)} tasks on the notebook; expected at most one: {[t.properties.get('id') for t in tasks]}")
+    if tasks:
+        task = tasks[0]
+        if not task.update(cron=cron, task_type="ExecuteNotebook", occurences=TASK_MAX_RUNS):
+            raise RuntimeError("task update failed")
+    else:
+        item = gis.content.get(ARCGIS_ITEMS["notebook"])
+        task = gis.users.me.tasks.create(item=item, cron=cron, task_type="ExecuteNotebook",
+                                         occurences=TASK_MAX_RUNS, title=TASK_TITLE)
+        if isinstance(task, dict):
+            raise RuntimeError(f"task not created: {task}")
+    return task.properties
+
+
 def notebook_output(gis) -> str:
     """The text printed by the notebook's last run."""
     item = gis.content.get(ARCGIS_ITEMS["notebook"])
@@ -183,6 +216,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--upload-secrets", action="store_true", help=f"WRITE: copy {SECRET_FILES} from {SECRETS_DIR}")
     parser.add_argument("--execute", action="store_true", help="run the notebook once now (headless)")
     parser.add_argument("--run", help="forecast run for --execute (default: the job's latest 12 UTC run)")
+    parser.add_argument("--schedule", action="store_true", help=f"WRITE: nightly task at cron '{SCHEDULE_CRON}' (UTC)")
     args = parser.parse_args(argv)
     zip_path = build_zip(BUILD_DIR / "reews_daily_job_code.zip")
     nb_path = BUILD_DIR / "reews_daily_job.ipynb"
@@ -191,7 +225,7 @@ def main(argv: list[str] | None = None) -> int:
     secrets = [f for f in SECRET_FILES if (SECRETS_DIR / f).exists()]
     print(f"items: code {ARCGIS_ITEMS.get('notebook_code') or 'not created'}, notebook {ARCGIS_ITEMS.get('notebook') or 'not created'}; "
           f"private files ready in {SECRETS_DIR}: {secrets or 'none'}")
-    if not (args.upload_code or args.upload_secrets or args.execute):
+    if not (args.upload_code or args.upload_secrets or args.execute or args.schedule):
         print("nothing sent: --upload-code, --upload-secrets and --execute write to or run on ArcGIS Online")
         return 0
     gis = _gis()
@@ -199,6 +233,10 @@ def main(argv: list[str] | None = None) -> int:
         print(upload_code(gis, zip_path, nb_path))
     if args.upload_secrets:
         print(f"uploaded to /arcgis/home/{PRIVATE_FOLDER}: {upload_secrets(gis)}")
+    if args.schedule:
+        props = schedule(gis)
+        print("task:", {k: props.get(k) for k in ("id", "title", "status", "cronSchedule", "nextStart",
+                                                    "maxOccurrences", "parameters")})
     if args.execute:
         t = time.time()
         res = execute(gis, extra, args.run)

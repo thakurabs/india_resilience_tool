@@ -67,3 +67,39 @@ python early_warning/smtp_diag.py      # on any machine; prints RESULT_JSON
 ```
 
 In an ArcGIS Online notebook, paste the file into one cell and run it.
+
+## "Esri says notebooks cannot reach external servers; how does the Gmail API work?"
+
+The Esri Community reply ("we do not allow ArcGIS Online Notebooks to connect to external servers,
+and so we don't allow connections to email servers") is from an older GeoNet thread. Today's rule,
+in Esri's Architecture Center, is narrower: network access is constrained so that *non-standard
+ports and protocols such as SMTP* are not possible. Ordinary web traffic is allowed. The tests
+above show exactly that: everything on ports 80 and 443 (HTTP/HTTPS) gets out (Google, ECMWF,
+NOAA, portquiz.net), and everything else is refused, including port 8080, which has nothing to do
+with email.
+
+The Gmail API is not SMTP. It is a web service: the notebook sends an HTTPS request to
+`gmail.googleapis.com` on port 443, the same kind of request a browser makes, with the message in
+the request body. Google's servers then deliver it by SMTP from Google's side. The same Esri reply
+recommends SendGrid, which works the same way (an HTTPS API), which is consistent: Esri blocks the
+SMTP protocol and ports, not HTTPS services that send mail for you.
+
+## Live demo for IT
+
+A private notebook item (local copy `early_warning/smtp_demo.ipynb`, git-ignored like all notebooks), "SMTP check from ArcGIS Online notebooks (demo, private)" (item
+`4c6787ac8d3241a99c75a47f5ce43537`), holds the check in six short cells: DNS lookup, HTTPS, raw
+connections to Gmail/Office 365/SendGrid on every mail port, the portquiz.net control, `smtplib`
+EHLO/STARTTLS, and an optional cell where the viewer types their own SMTP server and account.
+Open it in ArcGIS Online, choose **Kernel > Restart & Clear Output**, and run the cells in front of
+the viewer (interactive Standard notebooks use no credits).
+
+To rule out anything in our notebook, the viewer can create a brand-new notebook (Content > Create >
+Notebook, Standard) and paste only this:
+
+```python
+import smtplib
+smtplib.SMTP("smtp.gmail.com", 587, timeout=15)
+```
+
+It fails with `OSError: [Errno 101] Network is unreachable` in a notebook and returns an SMTP
+connection on any office laptop.
