@@ -145,6 +145,10 @@ def upload_secrets(gis, src: Path = SECRETS_DIR) -> list[str]:
         raise RuntimeError(f"none of {SECRET_FILES} in {src}")
     home = gis.notebook_server[0].data_access.folders[0]
     folder = next((f for f in home.folders if f.name == PRIVATE_FOLDER), None) or home.create_folder(PRIVATE_FOLDER)
+    names = {f.name for f in files}
+    for old in folder.files:  # the workspace upload does not overwrite: remove the old copy first
+        if old.name in names and not old.delete():
+            raise RuntimeError(f"could not replace {old.name} in /arcgis/home/{PRIVATE_FOLDER}")
     results = folder.upload([str(f) for f in files])
     if not all(r is True for r in results):
         raise RuntimeError(f"upload results {results}")
