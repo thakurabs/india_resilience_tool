@@ -240,13 +240,14 @@ def _table_text(head: list[str], rows: list[list[str]]) -> str:
 def render(site: Site, days: pd.DataFrame, run_time: pd.Timestamp) -> tuple[str, str, str]:
     """(subject, plain text, HTML) of one site's bulletin; the HTML uses ``cid:`` images
     (:mod:`early_warning.bulletin_html`, CHG-1034)."""
-    from .bulletin_html import render_html
+    from .bulletin_html import FAO56_TEXT, FAO56_URL, render_html
 
     headline, _ = site_headline(days)
     subject = subject_line(site, days, run_time)
     run_ist = run_time.tz_convert(IST).strftime("%a %d %b %Y, %H:%M IST")
     members = int(days["members"].max()) if len(days) else 0
-    notes = [n.format(members=members) for n in NOTES]
+    # plain text has no links: the FAO-56 address follows the phrase
+    notes = [n.format(members=members).replace(FAO56_TEXT, f"{FAO56_TEXT} ({FAO56_URL})") for n in NOTES]
     full, outlook = _rows(days)
     title = f"14-day forecast for {site.label} ({site.unit_type}, {site.state})"
     page = render_html(site, days, run_time, members, NOTES)
