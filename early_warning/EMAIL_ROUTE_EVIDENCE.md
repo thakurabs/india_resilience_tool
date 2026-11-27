@@ -1,9 +1,17 @@
-# Why ReEWS email cannot use SMTP from ArcGIS Online notebooks
+# Why ReEWS email cannot use Gmail's SMTP from ArcGIS Online notebooks
 
 Tested 26 Nov 2026 (CHG-1031). Script: `early_warning/smtp_diag.py`. Raw results:
 `<EWS_DATA_DIR>/experiments/smtp_check_20261126/smtp_diag_{notebook,workstation}.json`.
 
 ## Conclusion
+
+> **Correction, 27 Nov 2026.** The block is by **port**, not by protocol. SMTP itself does get out
+> of a notebook when the mail server listens on port 80: SMTP2GO's relay (`mail.smtp2go.com:80`)
+> answered `220 ... ESMTP` from inside the notebook and offers STARTTLS (encryption) and login on
+> that port. Gmail, Office 365 and SendGrid do not offer SMTP on port 80 or 443 (Gmail's
+> `smtp.gmail.com` times out on both, from the notebook and the workstation alike), so **Gmail's
+> SMTP cannot be used from a notebook**. See "SMTP on ports 80 and 443" below.
+
 
 ArcGIS Online notebooks can make outgoing connections **only on ports 80 and 443 (web)**. Every
 other outgoing TCP port is refused before it leaves Esri's network, including all mail ports
@@ -17,7 +25,8 @@ An Esri staff reply on the Esri Community says the same about email servers
 ([thread](https://community.esri.com/t5/arcgis-notebooks-questions/notifications-script-error-oserror-errno-99-cannot/m-p/233748)).
 
 Email from the notebook therefore goes over HTTPS (port 443): the Gmail API (working, test email
-sent from `noreply@resilience.org.in` on 26 Nov 2026) or the SendGrid web API.
+sent from `noreply@resilience.org.in` on 26 Nov 2026) or the SendGrid web API; or over SMTP on port
+80 through a relay that offers it (SMTP2GO; see the correction above).
 
 ## The test
 
@@ -103,3 +112,20 @@ smtplib.SMTP("smtp.gmail.com", 587, timeout=15)
 
 It fails with `OSError: [Errno 101] Network is unreachable` in a notebook and returns an SMTP
 connection on any office laptop.
+
+## SMTP on ports 80 and 443 (tested 27 Nov 2026)
+
+Since 80 and 443 are open, can SMTP use them? Only if the mail server listens there. Raw connection
+plus SMTP greeting, notebook vs workstation:
+
+| Server : port | ArcGIS Online notebook | Workstation |
+|---|---|---|
+| smtp.gmail.com : 80 | timeout, nothing answers | timeout, nothing answers |
+| smtp.gmail.com : 443 | timeout, nothing answers | timeout, nothing answers |
+| mail.smtp2go.com : 80 | **`220 mail.smtp2go.com ESMTP`** | `220 mail.smtp2go.com ESMTP` |
+| mail.smtp2go.com : 2525 / 8025 | refused (non-web port) | `220 ... ESMTP` |
+
+On port 80 SMTP2GO offers STARTTLS (checked from the workstation: `STARTTLS 220`, then AUTH PLAIN,
+LOGIN, CRAM-MD5, SCRAM), so the password and message are encrypted after the greeting. Using it needs
+an SMTP2GO account and sender-domain verification (DNS records for resilience.org.in); Gmail's SMTP
+remains impossible from the notebook because Google offers no SMTP on ports 80/443.
