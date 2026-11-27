@@ -1,7 +1,7 @@
 # National coastal flood map: all-India run and Climate Central comparison — CHG-0813
 
 **Date:** 7 November 2026; results updated 24 November 2026 (CHG-0955, run v6).
-**Method:** [national-bathtub-method.md](national-bathtub-method.md).
+**Method:** [method-step-by-step.md](method-step-by-step.md) (consolidated, step by step); dated decisions in [national-bathtub-method.md](national-bathtub-method.md).
 **Pilots:** [Odisha](national-odisha-pilot.md), [Kerala](national-kerala-test.md).
 **Spec:** `examples/coastal/national_india.yml`. **Evidence (current, v6):**
 `evidence/national_india_20261123_v6/` (district table, point levels, run summary, run log,
@@ -345,8 +345,12 @@ is visual only, because their data cannot be downloaded freely.
 
 ## Open items
 
-- **Flood defences** (Sundarbans embankments, Kuttanad and other polders) are not represented;
-  most land flooded at yearly high water in West Bengal and Odisha is protected in reality.
+- **Flood defences: decided, not represented** (user ruling, 27 November 2026). The map shows
+  land below the water level that the sea can reach, as Climate Central's global maps do
+  (Kulp & Strauss 2019 do not consider defences, for lack of data). No defended-area overlay or
+  separate count of people behind embankments. Readers should know that much of the land flooded
+  at yearly high water (Sundarbans, Kuttanad and other polders) is protected by embankments in
+  reality.
 - **Terrain:** DeltaDTM is too high in the Cauvery delta, on the Kerala coast and over the Kutch
   salt flats (ICESat-2); the 1 km lidar correction did not improve agreement with observations.
   Next candidates: FathomDEM (Zenodo access request needed) and ICESat-2 tracks at 30 m (NASA
