@@ -15,6 +15,23 @@ DATA_DIR = Path(os.environ.get("EWS_DATA_DIR", "/mnt/d/projects/emergency_warnin
 FORECAST_DIR = DATA_DIR / "forecast"
 #: Current forecasts for the full unit list (rain, wind and gust from IFS, GFS and GEFS).
 FORECAST_UNITS_DIR = DATA_DIR / "forecast_units"
+#: Raw GRIB of current runs (about 5 GB a run, deleted after each daily run). The ArcGIS Online
+#: notebook puts it on the container's temporary disk (CHG-1030).
+RAW_DIR = Path(os.environ.get("EWS_RAW_DIR", DATA_DIR / "raw"))
+
+#: ArcGIS Online sign-in: a stored profile name (workstation), or "home" inside an ArcGIS Online
+#: notebook, which signs in as the notebook's owner (CHG-1030).
+ARCGIS_PROFILE = os.environ.get("EWS_ARCGIS_PROFILE", "ews")
+
+#: Private files: the Gmail API token and the site contact list. Never in the repo or the public
+#: service (CHG-1031). In the notebook: /arcgis/home/.reews (the owner's private workspace).
+SECRETS_DIR = Path(os.environ.get("EWS_SECRETS_DIR", Path.home() / ".reews"))
+#: Bulletin sender (Google Workspace account, Gmail API, scope gmail.send only).
+MAIL_FROM = "ReEWS forecasts <noreply@resilience.org.in>"
+#: Where replies to the bulletin go (a mailbox someone reads); unset until chosen.
+MAIL_REPLY_TO = os.environ.get("EWS_MAIL_REPLY_TO") or None
+#: Who gets the failure notice of the daily job; unset = no notice.
+OPERATOR_EMAIL = os.environ.get("EWS_OPERATOR_EMAIL") or None
 
 #: Provisional shared trigger: mm of rain in a rolling 24-hour window.
 THRESHOLD_MM_24H = 65.0
@@ -64,4 +81,6 @@ ARCGIS_COMMUNITY_SITES = ("GUM", "BLR", "MUM")
 #: ArcGIS Online items of the ReEWS Dashboard (org resilienceaction.maps.arcgis.com). Code finds
 #: them by id, not title, so renaming an item does not break the publish steps (CHG-1018c).
 ARCGIS_ITEMS = {"source": "b551a3b97117427cb8c4ea688b8c7444", "view": "fee34c74080f42eb9764fdf0700cff6a",
-                "webmap": "5e8163d91ef34f0dac57d04994487095", "dashboard": "eb8a4137b763492a92dfb15b9dda17e7"}
+                "webmap": "5e8163d91ef34f0dac57d04994487095", "dashboard": "eb8a4137b763492a92dfb15b9dda17e7",
+                # CHG-1030: the daily job as an ArcGIS Online notebook (both private)
+                "notebook_code": "66f645a4b4e94225bb344190d7be0ba3", "notebook": "deb3f51a1ac747cba4d07a76ae7f9741"}

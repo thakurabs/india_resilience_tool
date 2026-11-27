@@ -49,13 +49,13 @@ from typing import Any, Iterable
 
 import numpy as np
 
-from .config import ARCGIS_ITEMS, DATA_DIR, THRESHOLD_MM_24H
+from .config import ARCGIS_ITEMS, ARCGIS_PROFILE, DATA_DIR, THRESHOLD_MM_24H
 
 SERVICE_TITLE = "EWS Today (heavy rain)"
 SERVICE_NAME = "ews_today_heavy_rain"
 SERVICE_TAGS = ["early warning", "heavy rainfall", "Re Sustainability", "EWS"]
 OUT_DIR = DATA_DIR / "arcgis"
-PROFILE = "ews"
+PROFILE = ARCGIS_PROFILE  # "ews" on the workstation (EWS_ARCGIS_PROFILE)
 IST = timezone(timedelta(hours=5, minutes=30))
 WGS84 = {"wkid": 4326}
 BATCH = 1000
@@ -142,6 +142,13 @@ LAYERS: list[tuple[int, str, str | None, list[dict], bool]] = [
     (8, "daily", None, DAILY_FIELDS, False),
     (9, "villages", "esriGeometryPolygon", VILLAGE_FIELDS, True),  # Survey of India, internal use only (CHG-0886)
 ]
+
+
+def sign_in():
+    """ArcGIS Online session: the stored profile, or the notebook owner when the profile is "home" (CHG-1030)."""
+    from arcgis.gis import GIS
+
+    return GIS("home") if PROFILE == "home" else GIS(profile=PROFILE)
 
 
 # ---------------------------------------------------------------- formatting (mirrors page_template.html)

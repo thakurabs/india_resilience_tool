@@ -1,0 +1,211 @@
+"""Run the ReEWS daily job in an ArcGIS Online notebook: build, upload, run (CHG-1030).
+
+ArcGIS Online runs the job as a scheduled notebook task (Standard runtime, 1.5 credits an hour,
+about 0.75-1 credit a run). The repo stays the source of truth: the notebook downloads a zip of
+the job's modules from a private item at the start of every run, so a deploy is "rebuild the zip
+and replace the item's file". The notebook itself only installs eccodes, unpacks the code, sets
+the paths and calls :func:`early_warning.daily_update.main` in the same Python process (so
+``GIS("home")`` signs in as the notebook's owner).
+
+Layout inside the notebook:
+
+* ``/arcgis/home/reews_data``    persistent: forecast tables, outbox, logs, ``daily/status.json``
+  (``EWS_DATA_DIR``; files in ``/arcgis/home`` survive between runs, checked 2026-11-26);
+* ``/tmp/reews_raw``             temporary: raw GRIB, about 5 GB, deleted by the job (``EWS_RAW_DIR``);
+* ``/arcgis/home/reews_private`` private: ``gmail_token.json``, ``contacts.csv`` and
+  ``settings.json`` (``reply_to``, ``operator_email``, ``daily_args``) (``EWS_SECRETS_DIR``).
+  Uploaded from ``~/.reews`` with ``--upload-secrets``; never in an item or the repo.
+
+Steps (nothing is written to ArcGIS Online without a flag):
+
+    python -m early_warning.notebook_deploy                    # build zip + notebook locally, list writes
+    python -m early_warning.notebook_deploy --upload-code      # create/update the 2 private items
+    python -m early_warning.notebook_deploy --upload-secrets   # copy ~/.reews files to the workspace
+    python -m early_warning.notebook_deploy --execute -- --no-publish   # run the notebook once now
+
+``--execute`` passes everything after ``--`` to ``daily_update`` (``--apply`` is always added).
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+import zipfile
+from pathlib import Path
+
+from .config import ARCGIS_ITEMS, DATA_DIR, PACKAGE_DIR, SECRETS_DIR
+
+#: The modules the daily job imports (daily_update and everything it loads), plus the site lists.
+MODULES = ["__init__", "config", "sites", "ecmwf_open", "fetch_current", "rainfall", "met_daily", "bulletin",
+           "arcgis_publish", "arcgis_forecast", "mailer", "daily_update"]
+DATA_FILES = ["units.csv", "sites.csv"]
+BUILD_DIR = DATA_DIR / "notebook"
+CODE_TITLE = "ReEWS daily job code (private)"
+NOTEBOOK_TITLE = "ReEWS daily job (private)"
+RUNTIME = {"notebookRuntimeName": "ArcGIS Notebook Python 3 Standard", "notebookRuntimeVersion": "15.0"}
+PRIVATE_FOLDER = "reews_private"
+SECRET_FILES = ["gmail_token.json", "contacts.csv", "settings.json"]
+#: Minutes before ArcGIS stops a run: covers a 1-2 h wait for publication plus a 30-40 min fetch.
+TIMEOUT_MIN = 180
+
+PARAMS_CELL = '''# parameters (a run can override these: RUN = "2026112612", EXTRA_ARGS = ["--no-publish"])
+RUN = None
+EXTRA_ARGS = []'''
+
+SETUP_CELL = '''import json, os, subprocess, sys, time, zipfile
+from arcgis.gis import GIS
+t0 = time.time()
+r = subprocess.run([sys.executable, "-m", "pip", "install", "-q", "eccodes"], capture_output=True, text=True)
+if r.returncode:
+    raise RuntimeError("pip install eccodes failed: " + r.stderr[-500:])
+gis = GIS("home")
+code = "/tmp/reews_code"
+os.makedirs(code, exist_ok=True)
+z = gis.content.get("%CODE_ITEM%").download(save_path="/tmp", file_name="reews_code.zip")
+zipfile.ZipFile(z).extractall(code)
+private = "/arcgis/home/%PRIVATE%"
+settings = json.load(open(f"{private}/settings.json")) if os.path.exists(f"{private}/settings.json") else {}
+os.environ.update(EWS_DATA_DIR="/arcgis/home/reews_data", EWS_RAW_DIR="/tmp/reews_raw",
+                  EWS_ARCGIS_PROFILE="home", EWS_SECRETS_DIR=private)
+for key, env in (("reply_to", "EWS_MAIL_REPLY_TO"), ("operator_email", "EWS_OPERATOR_EMAIL")):
+    if settings.get(key):
+        os.environ[env] = settings[key]
+sys.path.insert(0, code)
+print(f"setup {time.time() - t0:.0f} s as {gis.users.me.username}; settings: {sorted(settings)}")'''
+
+RUN_CELL = '''from early_warning import daily_update
+args = ["--apply"] + (["--run", RUN] if RUN else []) + list(settings.get("daily_args", [])) + list(EXTRA_ARGS)
+print("daily_update", " ".join(args))
+rc = daily_update.main(args)
+print(f"exit {rc} after {(time.time() - t0) / 60:.1f} min")
+if rc != 0:
+    raise SystemExit(f"daily_update failed with exit code {rc}; see /arcgis/home/reews_data/daily/")'''
+
+
+def build_zip(out: Path) -> Path:
+    """Zip the job's modules and site lists as ``early_warning/...``."""
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+        for m in MODULES:
+            z.write(PACKAGE_DIR / f"{m}.py", f"early_warning/{m}.py")
+        for f in DATA_FILES:
+            z.write(PACKAGE_DIR / f, f"early_warning/{f}")
+    return out
+
+
+def notebook_json(code_item: str) -> dict:
+    """The production notebook: parameters, setup, run."""
+    cells = [(PARAMS_CELL, ["parameters"]),
+             (SETUP_CELL.replace("%CODE_ITEM%", code_item).replace("%PRIVATE%", PRIVATE_FOLDER), []),
+             (RUN_CELL, [])]
+    return {"nbformat": 4, "nbformat_minor": 5,
+            "metadata": {"kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"},
+                         "esriNotebookRuntime": RUNTIME},
+            "cells": [{"cell_type": "code", "metadata": {"tags": tags}, "execution_count": None, "outputs": [],
+                       "source": src} for src, tags in cells]}
+
+
+def _gis():
+    from .arcgis_publish import sign_in
+
+    return sign_in()
+
+
+def upload_code(gis, zip_path: Path, nb_path: Path) -> dict[str, str]:
+    """Create (first time) or update the private code and notebook items; returns their ids."""
+    from arcgis.gis import ItemProperties, ItemTypeEnum
+
+    ids = {}
+    folder = gis.content.folders.get()
+    for key, title, kind, path in (("notebook_code", CODE_TITLE, ItemTypeEnum.CODE_SAMPLE, zip_path),
+                                   ("notebook", NOTEBOOK_TITLE, ItemTypeEnum.NOTEBOOK, nb_path)):
+        item = gis.content.get(ARCGIS_ITEMS[key]) if ARCGIS_ITEMS.get(key) else None
+        if key == "notebook":  # the notebook names the code item
+            nb_path.write_text(json.dumps(notebook_json(ids["notebook_code"]), indent=1), encoding="utf-8")
+        if item is None:
+            props = ItemProperties(title=title, item_type=kind, tags=["ReEWS"],
+                                   type_keywords=["Notebook", "Python"] if key == "notebook" else [])
+            item = folder.add(props, file=str(path)).result()
+            print(f"created {key}: {item.id} ({item.access}); add it to config.ARCGIS_ITEMS['{key}']")
+        else:
+            if not item.update(data=str(path)):
+                raise RuntimeError(f"could not update {key} {item.id}")
+            print(f"updated {key}: {item.id} ({item.access})")
+        if item.access != "private":
+            raise RuntimeError(f"{key} {item.id} is shared ({item.access}); it must stay private")
+        ids[key] = item.id
+    return ids
+
+
+def upload_secrets(gis, src: Path = SECRETS_DIR) -> list[str]:
+    """Copy the private files that exist in ``src`` to ``/arcgis/home/reews_private``."""
+    files = [src / f for f in SECRET_FILES if (src / f).exists()]
+    if not files:
+        raise RuntimeError(f"none of {SECRET_FILES} in {src}")
+    home = gis.notebook_server[0].data_access.folders[0]
+    folder = next((f for f in home.folders if f.name == PRIVATE_FOLDER), None) or home.create_folder(PRIVATE_FOLDER)
+    results = folder.upload([str(f) for f in files])
+    if not all(r is True for r in results):
+        raise RuntimeError(f"upload results {results}")
+    return [f.name for f in files]
+
+
+def execute(gis, extra: list[str], run: str | None, timeout: int = TIMEOUT_MIN) -> dict:
+    """Run the notebook once now (headless) with the given daily_update arguments; returns the job record."""
+    item = gis.content.get(ARCGIS_ITEMS["notebook"])
+    params = json.dumps({"EXTRA_ARGS": extra, **({"RUN": run} if run else {})})  # one JSON object
+    nbm = gis.notebook_server[0].notebooksmanager
+    return nbm.execute_notebook(item, update_portal_item=True, parameters=params, timeout=timeout, future=True).result()
+
+
+def notebook_output(gis) -> str:
+    """The text printed by the notebook's last run."""
+    item = gis.content.get(ARCGIS_ITEMS["notebook"])
+    path = item.download(save_path=str(BUILD_DIR), file_name="last_run.ipynb")
+    out = []
+    for c in json.loads(Path(path).read_text(encoding="utf-8"))["cells"]:
+        for o in c.get("outputs", []):
+            out.append("".join(o.get("text", "")) or f"{o.get('ename', '')}: {o.get('evalue', '')}")
+    return "\n".join(out)
+
+
+def main(argv: list[str] | None = None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    extra = argv[argv.index("--") + 1:] if "--" in argv else []
+    argv = argv[:argv.index("--")] if "--" in argv else argv
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--upload-code", action="store_true", help="WRITE: create/update the private code and notebook items")
+    parser.add_argument("--upload-secrets", action="store_true", help=f"WRITE: copy {SECRET_FILES} from {SECRETS_DIR}")
+    parser.add_argument("--execute", action="store_true", help="run the notebook once now (headless)")
+    parser.add_argument("--run", help="forecast run for --execute (default: the job's latest 12 UTC run)")
+    args = parser.parse_args(argv)
+    zip_path = build_zip(BUILD_DIR / "reews_daily_job_code.zip")
+    nb_path = BUILD_DIR / "reews_daily_job.ipynb"
+    nb_path.write_text(json.dumps(notebook_json(ARCGIS_ITEMS.get("notebook_code") or "<code item id>"), indent=1), encoding="utf-8")
+    print(f"built {zip_path} ({zip_path.stat().st_size / 1e3:.0f} kB, {len(MODULES)} modules) and {nb_path}")
+    secrets = [f for f in SECRET_FILES if (SECRETS_DIR / f).exists()]
+    print(f"items: code {ARCGIS_ITEMS.get('notebook_code') or 'not created'}, notebook {ARCGIS_ITEMS.get('notebook') or 'not created'}; "
+          f"private files ready in {SECRETS_DIR}: {secrets or 'none'}")
+    if not (args.upload_code or args.upload_secrets or args.execute):
+        print("nothing sent: --upload-code, --upload-secrets and --execute write to or run on ArcGIS Online")
+        return 0
+    gis = _gis()
+    if args.upload_code:
+        print(upload_code(gis, zip_path, nb_path))
+    if args.upload_secrets:
+        print(f"uploaded to /arcgis/home/{PRIVATE_FOLDER}: {upload_secrets(gis)}")
+    if args.execute:
+        t = time.time()
+        res = execute(gis, extra, args.run)
+        print(f"notebook run {res.get('status')} after {(time.time() - t) / 60:.1f} min")
+        for m in res.get("messages", []):
+            if m.get("level") == "ERROR":
+                print("  ERROR", m.get("message", "")[:1000])
+        print(notebook_output(gis)[-4000:])
+        return 0 if str(res.get("status", "")).upper() == "COMPLETED" else 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

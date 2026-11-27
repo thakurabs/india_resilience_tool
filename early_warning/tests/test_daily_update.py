@@ -119,8 +119,9 @@ class Fake:
     """Records calls; each step can be told to fail."""
 
     def __init__(self, published=True, fetch_rc=(0,), days=None, counts=None, publish_raises=None,
-                 failure_raises=None):
+                 failure_raises=None, send_raises=None):
         self.calls: list[str] = []
+        self.send_raises, self.notice = send_raises, None
         self.published, self.fetch_rc = published, list(fetch_rc)
         self.days = _days() if days is None else days
         self.counts = dict(EXPECTED) if counts is None else counts
@@ -156,7 +157,18 @@ class Fake:
             self.calls.append(f"sleep {s:.0f}")
             self.t[0] += timedelta(seconds=s)
 
+        def send_emails(rid):
+            self.calls.append("send_emails")
+            if self.send_raises:
+                raise self.send_raises
+            return {"sent": 2, "already_sent": 0, "no_contacts": 0}
+
+        def notify(to, rid, message):
+            self.calls.append(f"notify {to}")
+            self.notice = message
+
         return du.Steps(check=lambda r: {"ecmwf_oper": self.published, "gfs": True}, fetch=fetch,
+                        send_emails=send_emails, notify_operator=notify,
                         build_days=lambda rid, units: self.days, write_outbox=lambda rid, d, u: ["a.eml", "b.eml"],
                         publish=publish, read_back=lambda: self.counts, publish_failure=failure,
                         clean=rec("clean", 5_000_000_000), verify_tables=lambda run, ids: {"gefs": 10},
@@ -244,3 +256,31 @@ def test_job_keep_raw_and_lock_held(tmp_path):
 def test_main_rejects_a_00_utc_run():
     with pytest.raises(SystemExit):
         du.main(["--run", "2026112500"])
+
+
+def test_job_sends_emails_only_when_asked_after_publishing(tmp_path):
+    fake = Fake()
+    rc, status = _run(tmp_path, fake, send_email=True)
+    assert rc == 0 and fake.calls == ["fetch", "publish", "send_emails", "clean"]
+    assert status["emails"]["sent"] == 2 and status["send_email"] is True
+    fake = Fake()
+    _run(tmp_path, fake)
+    assert "send_emails" not in fake.calls
+
+
+def test_job_email_failure_keeps_the_published_forecast_and_tells_the_operator(tmp_path):
+    fake = Fake(send_raises=RuntimeError("Gmail send failed: HTTP 403"))
+    rc, status = _run(tmp_path, fake, send_email=True, operator_email="ops@example.org")
+    assert rc == 1 and status["failed_step"] == "send"
+    assert "publish_failure" not in fake.calls and "clean" not in fake.calls
+    assert status["last_success_run"] == "2026112512"  # the forecast itself was published
+    assert fake.calls[-1] == "notify ops@example.org" and "HTTP 403" in fake.notice and status["operator_notified"] is True
+
+
+def test_job_failure_notifies_the_operator_only_when_configured(tmp_path):
+    fake = Fake(published=False)
+    rc, status = _run(tmp_path, fake, operator_email="ops@example.org")
+    assert rc == 1 and "notify ops@example.org" in fake.calls and "Step wait failed" in fake.notice
+    fake = Fake(published=False)
+    _run(tmp_path, fake, operator_email=None)
+    assert not any(c.startswith("notify") for c in fake.calls)

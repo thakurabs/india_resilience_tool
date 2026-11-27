@@ -50,12 +50,12 @@ import eccodes
 import pandas as pd
 import requests
 
-from .config import DATA_DIR, FORECAST_UNITS_DIR
+from .config import FORECAST_UNITS_DIR, RAW_DIR
 from .ecmwf_open import STREAMS, FetchError, _decode, _get, parse_steps, step_url
 from .sites import Site, load_units
 
 STEPS = "3:144:3,150:360:6"
-RAW_ECMWF, RAW_NOAA = DATA_DIR / "raw" / "ecmwf", DATA_DIR / "raw" / "noaa"
+RAW_ECMWF, RAW_NOAA = RAW_DIR / "ecmwf", RAW_DIR / "noaa"  # EWS_RAW_DIR (CHG-1030)
 RAIN_COLUMNS = ["site_id", "model", "member", "run_time", "step_h", "valid_time", "tp_mm_since_run_start",
                 "grid_lat", "grid_lon", "grid_dist_km", "source_last_modified", "source_host", "fetched_at"]
 #: (stream, mirror): data come from Google first for both streams (CHG-1021), because AWS throttles

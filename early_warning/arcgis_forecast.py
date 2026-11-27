@@ -38,7 +38,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from .arcgis_publish import OUT_DIR, PROFILE, SERVICE_NAME, SERVICE_TITLE, _f, _layer_definition
+from .arcgis_publish import OUT_DIR, SERVICE_NAME, SERVICE_TITLE, _f, _layer_definition
 from .bulletin import FULL_DAYS, IST, _num, _pct, _rain, bulletin_days, load_run, site_headline
 from .config import ARCGIS_ITEMS
 from .sites import Site, load_units
@@ -355,9 +355,9 @@ def main(argv: list[str] | None = None) -> int:
     state = None
     gis = None
     if args.check_live or args.apply_schema or args.publish:
-        from arcgis.gis import GIS
+        from .arcgis_publish import sign_in
 
-        gis = GIS(profile=PROFILE)
+        gis = sign_in()
         state = live_state(gis)
         print(f"read live schema as {gis.users.me.username}: source {sorted(state['source_layers'] | state['source_tables'])}; "
               f"view {sorted(state['view_layers'] | state['view_tables'])}")

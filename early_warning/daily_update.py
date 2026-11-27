@@ -17,14 +17,22 @@ One run a day, the 12 UTC forecast, so the bulletin is ready by about 06:00 IST 
    ``forecast_sites``, then ``run_status`` = ok, so the banner changes after the data; CSV copies go
    to ``<data>/arcgis/<run>/``;
 7. read the row counts back (sites x 14 days, sites, 1 status row);
-8. delete the run's raw GRIB, keeping the manifests under ``<data>/daily/manifests/``. A failed run
+8. with ``--send-email`` only: email each site's bulletin to the private contact list through the
+   Gmail API (:mod:`early_warning.mailer`, CHG-1031; each site once per run, recorded in
+   ``outbox/<run>/sent.json``);
+9. delete the run's raw GRIB, keeping the manifests under ``<data>/daily/manifests/``. A failed run
    keeps its raw files, so a rerun with ``--run`` skips what is already fetched.
 
 On a failure after the lock, the last good forecast stays on the Dashboard, ``run_status`` is set to
 ``failed`` (its banner names the run still shown, read from the live status row) and the exit code
 is 1. If the failure comes during step 6, ``forecast_days`` or ``forecast_sites`` may already hold
-the new run while the banner names the older one; ``status.json`` records the failed step. Operator
-emails wait for SMTP; sending the bulletins to site managers is a later step (off until approved).
+the new run while the banner names the older one; ``status.json`` records the failed step. A
+failure while emailing or cleaning up leaves the published forecast and its banner as they are.
+When ``EWS_OPERATOR_EMAIL`` is set, every failure also emails that address (Gmail API).
+
+Paths and sign-in come from the environment (:mod:`early_warning.config`): ``EWS_DATA_DIR``,
+``EWS_RAW_DIR`` (raw GRIB; the notebook uses temporary disk), ``EWS_ARCGIS_PROFILE`` ("home" in an
+ArcGIS Online notebook, CHG-1030) and ``EWS_SECRETS_DIR`` (Gmail token, contact list).
 
 Every ``--apply`` run writes ``<data>/daily/logs/daily_<run>.log`` and ``<data>/daily/status.json``
 (``last_success_run`` = the last run published with status ok). Exit codes: 0 ok, 1 failed, 2
@@ -32,7 +40,7 @@ another update holds the lock.
 
 Without ``--apply`` nothing is fetched, written, deleted or published: it reports the run, the
 deadline, whether the run is published (HEAD requests only), what is on disk and what each step
-would do. ``--apply --no-publish`` runs steps 1-5 and 8 and leaves ArcGIS Online untouched,
+would do. ``--apply --no-publish`` runs steps 1-5, 8 and 9 and leaves ArcGIS Online untouched,
 including the failure banner (a local test of the job).
 
 Examples:
@@ -57,7 +65,7 @@ from typing import TYPE_CHECKING, Any, Callable
 
 import requests
 
-from .config import DATA_DIR, FORECAST_UNITS_DIR
+from .config import DATA_DIR, FORECAST_UNITS_DIR, OPERATOR_EMAIL, RAW_DIR
 
 if TYPE_CHECKING:
     import pandas as pd
@@ -65,7 +73,7 @@ if TYPE_CHECKING:
     from .sites import Site
 
 DAILY_DIR = DATA_DIR / "daily"
-RAW_DIRS = (DATA_DIR / "raw" / "ecmwf", DATA_DIR / "raw" / "noaa")
+RAW_DIRS = (RAW_DIR / "ecmwf", RAW_DIR / "noaa")  # EWS_RAW_DIR (CHG-1030)
 MODELS = ("ifs_oper", "ifs_ens", "ifs_oper_sfc", "ifs_ens_gust", "gfs", "gefs")
 RAIN_MODELS = {"ifs_oper": "tp_mm_since_run_start", "ifs_ens": "tp_mm_since_run_start"}
 LAST_STEP_H = 360  # CHG-1015: 15 days; GEFS beyond 240 h is in the 0.5 degree files
@@ -247,11 +255,9 @@ def _write_outbox(rid: str, days: "pd.DataFrame", units: list["Site"]) -> list[P
 
 
 def _gis():
-    from arcgis.gis import GIS
+    from .arcgis_publish import sign_in
 
-    from .arcgis_publish import PROFILE
-
-    return GIS(profile=PROFILE)
+    return sign_in()
 
 
 def _publish(rid: str, days: "pd.DataFrame", units: list["Site"]) -> dict[str, int]:
@@ -276,6 +282,20 @@ def _publish_failure(rid: str, message: str) -> str | None:
     return publish_failure(_gis(), rid, message)
 
 
+def _send_emails(rid: str) -> dict[str, int]:
+    """Send the run's bulletins to the private contact list (CHG-1031); each site once."""
+    from .config import SECRETS_DIR
+    from .mailer import default_sender, load_contacts, send_run
+
+    return send_run(rid, load_contacts(SECRETS_DIR / "contacts.csv"), default_sender())
+
+
+def _notify_operator(to: str, rid: str, message: str) -> None:
+    from .mailer import default_sender, operator_notice
+
+    operator_notice(to, f"ReEWS daily update FAILED for run {rid}", message, default_sender())
+
+
 @dataclass
 class Steps:
     """The job's side effects, replaceable in tests."""
@@ -288,6 +308,8 @@ class Steps:
     read_back: Callable[[], dict[str, int]] = _read_back
     publish_failure: Callable[[str, str], str | None] = _publish_failure
     clean: Callable[[datetime], int] = clean_raw
+    send_emails: Callable[[str], dict[str, int]] = _send_emails
+    notify_operator: Callable[[str, str, str], None] = _notify_operator
     verify_tables: Callable[[datetime, set[str]], dict[str, int]] = verify_outputs
     sleep: Callable[[float], None] = time.sleep
     clock: Callable[[], datetime] = field(default=lambda: datetime.now(timezone.utc))
@@ -296,14 +318,15 @@ class Steps:
 # ---------------------------------------------------------------- driver
 def run_update(run: datetime, deadline: datetime, units: list["Site"], log: Callable[[str], None],
                steps: Steps | None = None, *, poll_s: float = 1200.0, publish: bool = True,
-               keep_raw: bool = False, daily_dir: Path = DAILY_DIR) -> int:
+               keep_raw: bool = False, send_email: bool = False, operator_email: str | None = OPERATOR_EMAIL,
+               daily_dir: Path = DAILY_DIR) -> int:
     """Steps 1-8 of the module docstring for one run; returns the exit code (0 ok, 1 failed, 2 locked)."""
     steps = steps or Steps()
     rid, site_ids = run_id(run), {u.site_id for u in units}
     status_path, lock = daily_dir / "status.json", daily_dir / "update.lock"
     previous = json.loads(status_path.read_text(encoding="utf-8")) if status_path.exists() else {}
     status: dict[str, Any] = {"run": rid, "started_utc": steps.clock().isoformat(timespec="seconds"),
-                              "status": "running", "publish": publish, "steps": {}}
+                              "status": "running", "publish": publish, "send_email": send_email, "steps": {}}
     if not acquire_lock(lock):
         log(f"another update holds {lock}; exiting")
         return 2
@@ -349,6 +372,11 @@ def run_update(run: datetime, deadline: datetime, units: list["Site"], log: Call
         else:
             log("--no-publish: ArcGIS Online left untouched")
 
+        if send_email:
+            stage = "send"
+            status["emails"] = steps.send_emails(rid)
+            log(f"emails: {status['emails']}")
+
         stage = "clean"
         if keep_raw:
             log("--keep-raw: raw GRIB kept")
@@ -362,7 +390,7 @@ def run_update(run: datetime, deadline: datetime, units: list["Site"], log: Call
     except Exception as exc:  # recorded in status.json and the log; the scheduler sees the exit code
         status.update(status="failed", failed_step=stage, error=repr(exc))
         log(f"FAILED at {stage}: {exc!r}\n{traceback.format_exc()}")
-        if publish and stage != "clean":  # a clean-up failure leaves a good publish in place
+        if publish and stage not in ("send", "clean"):  # the forecast published fine before these steps
             message = f"{stage}: {exc}"
             if stage in ("publish", "read_back"):
                 message += " (forecast tables may already hold this run)"
@@ -373,6 +401,14 @@ def run_update(run: datetime, deadline: datetime, units: list["Site"], log: Call
             except Exception as exc2:  # e.g. ArcGIS itself is down
                 status["failure_banner"] = {"set": False, "error": repr(exc2)}
                 log(f"could not set run_status to failed: {exc2!r}")
+        if operator_email:
+            try:
+                steps.notify_operator(operator_email, rid, f"Step {stage} failed: {exc!r}\n\n"
+                                      f"Banner set: {status.get('failure_banner')}\n\n{traceback.format_exc()}")
+                status["operator_notified"] = True
+            except Exception as exc3:
+                status["operator_notified"] = repr(exc3)
+                log(f"could not email the operator: {exc3!r}")
         return 1
     finally:
         status["finished_utc"] = steps.clock().isoformat(timespec="seconds")
@@ -392,6 +428,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="stop waiting for publication this many hours after the run time")
     parser.add_argument("--poll-min", type=float, default=20, help="minutes between publication checks")
     parser.add_argument("--keep-raw", action="store_true", help="keep the raw GRIB files of this run")
+    parser.add_argument("--send-email", action="store_true",
+                        help="with --apply: email each site's bulletin to the private contact list (CHG-1031)")
     args = parser.parse_args(argv)
     now = datetime.now(timezone.utc)
     run = datetime.strptime(args.run, "%Y%m%d%H").replace(tzinfo=timezone.utc) if args.run else default_run(now)
@@ -415,6 +453,7 @@ def main(argv: list[str] | None = None) -> int:
             f"14-day bulletin and write {len(units)} emails to the outbox (nothing sent), "
             + ("leave ArcGIS untouched, " if args.no_publish else
                "publish forecast_days, forecast_sites and run_status, read the counts back, ")
+            + ("email the bulletins to the contact list, " if args.send_email else "")
             + f"{'keep' if args.keep_raw else 'delete'} the raw GRIB (manifests kept)"
             + ("" if args.no_publish else "; on failure set run_status to failed"))
         return 0
@@ -422,7 +461,7 @@ def main(argv: list[str] | None = None) -> int:
     log(f"run {rid}: {len(units)} active sites, deadline {deadline:%d %b %H:%M} UTC"
         + (", no publish" if args.no_publish else ""))
     return run_update(run, deadline, units, log, poll_s=args.poll_min * 60, publish=not args.no_publish,
-                      keep_raw=args.keep_raw)
+                      keep_raw=args.keep_raw, send_email=args.send_email)
 
 
 if __name__ == "__main__":
