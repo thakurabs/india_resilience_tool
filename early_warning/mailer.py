@@ -16,8 +16,8 @@ service):
 
 Sending a run takes the bulletins already written to ``outbox/<run>/<site_id>.eml``
 (:mod:`early_warning.bulletin`), sets From, To and Reply-To, and sends one email per site. Each
-accepted email is recorded in ``outbox/<run>/sent.json``, so a rerun never sends a site twice.
-A site without contacts is skipped and listed. ``--test-to`` sends to one address only, with
+accepted email is recorded in ``outbox/<run>/sent.json`` (key "site|address"), so a rerun never sends anyone a duplicate.
+Each address gets its own copy (no one sees another recipient). A site without contacts is skipped and listed. ``--test-to`` sends to one address only, with
 "[TEST]" in the subject, and records nothing.
 
 Nothing is sent without ``--send``. Examples:
@@ -141,8 +141,15 @@ def _record(folder: Path, sent: dict) -> None:
     tmp.replace(folder / SENT_LOG)
 
 
+def _done(sent: dict, sid: str, addr: str) -> bool:
+    """True if this site's bulletin already went to this address (``sent.json`` keys are
+    "site|address"; a bare site key from before CHG-1031b counts as sent to everyone)."""
+    return f"{sid}|{addr.lower()}" in sent or sid in sent
+
+
 def plan(run: str, contacts: dict[str, list[str]], outbox: Path = OUTBOX_DIR, sites: list[str] | None = None) -> dict:
-    """What a send would do: ``send`` (site -> addresses), ``already_sent``, ``no_contacts``."""
+    """What a send would do: ``send`` (site -> addresses still to send), ``already_sent`` (sites
+    sent to every address), ``no_contacts``."""
     folder = outbox / run
     if not folder.exists():
         raise MailError(f"no outbox for run {run} at {folder}")
@@ -152,28 +159,35 @@ def plan(run: str, contacts: dict[str, list[str]], outbox: Path = OUTBOX_DIR, si
         sid = eml.stem
         if sites and sid not in sites:
             continue
-        if sid in done:
-            out["already_sent"].append(sid)
-        elif not contacts.get(sid):
+        if not contacts.get(sid):
             out["no_contacts"].append(sid)
+            continue
+        todo = [a for a in contacts[sid] if not _done(done, sid, a)]
+        if todo:
+            out["send"][sid] = todo
         else:
-            out["send"][sid] = contacts[sid]
+            out["already_sent"].append(sid)
     return out
 
 
 def send_run(run: str, contacts: dict[str, list[str]], sender, outbox: Path = OUTBOX_DIR,
              sites: list[str] | None = None, log: Callable[[str], None] = print) -> dict:
-    """Send each site's bulletin once; returns counts. Stops at the first failed send (recorded ones stay recorded)."""
+    """Send each site's bulletin to each of its addresses separately (every recipient sees only their
+    own address; user ruling 2026-11-28), once per run; returns counts. Stops at the first failed
+    send; emails already sent stay recorded in ``sent.json``."""
     folder = outbox / run
     p = plan(run, contacts, outbox, sites)
     sent = _sent(folder)
-    for sid, to in p["send"].items():
-        msg_id = sender.send(address(_read(folder / f"{sid}.eml"), to))
-        sent[sid] = {"to": to, "gmail_id": msg_id, "utc": datetime.now(timezone.utc).isoformat(timespec="seconds")}
-        _record(folder, sent)
+    n = 0
+    for sid, addresses in p["send"].items():
+        for addr in addresses:
+            msg_id = sender.send(address(_read(folder / f"{sid}.eml"), [addr]))
+            sent[f"{sid}|{addr.lower()}"] = {"gmail_id": msg_id, "utc": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+            _record(folder, sent)
+            n += 1
     if p["no_contacts"]:
         log(f"no contacts for {p['no_contacts']}; not sent")
-    return {"sent": len(p["send"]), "already_sent": len(p["already_sent"]), "no_contacts": len(p["no_contacts"])}
+    return {"sent": n, "sites": len(p["send"]), "already_sent": len(p["already_sent"]), "no_contacts": len(p["no_contacts"])}
 
 
 def send_test(run: str, site: str, to: str, sender, outbox: Path = OUTBOX_DIR) -> str:

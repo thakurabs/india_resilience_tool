@@ -75,16 +75,22 @@ def test_send_run_sets_headers_sends_each_site_once_and_skips_sites_without_cont
     sender = m.GmailSender(_token(tmp_path), post=post)
     contacts = {"GUM": ["a@x.org", "b@x.org"], "BLR": ["c@x.org"]}
     logs = []
-    assert m.send_run("2026112512", contacts, sender, outbox, log=logs.append) == {"sent": 2, "already_sent": 0, "no_contacts": 1}
+    assert m.send_run("2026112512", contacts, sender, outbox, log=logs.append) == {
+        "sent": 3, "sites": 2, "already_sent": 0, "no_contacts": 1}
     first = post.sent[0]
     assert first["From"] == m.MAIL_FROM and first["To"] == "c@x.org" and first["Reply-To"] == "team@x.org"
     assert first.get_body(("html",)).get_content().strip() == "<p>html BLR</p>" and "MUM" in logs[0]
+    # every recipient gets a separate copy showing only their own address (user ruling 2026-11-28)
+    assert [msg["To"] for msg in post.sent] == ["c@x.org", "a@x.org", "b@x.org"]
+    assert all(msg["Cc"] is None and msg["Bcc"] is None for msg in post.sent)
     assert post.token_calls == 1  # one refresh for the whole run
     sent = json.loads((outbox / "2026112512" / m.SENT_LOG).read_text())
-    assert set(sent) == {"BLR", "GUM"} and sent["GUM"]["to"] == ["a@x.org", "b@x.org"]
-    # a rerun sends nothing twice
+    assert set(sent) == {"BLR|c@x.org", "GUM|a@x.org", "GUM|b@x.org"}
+    # a rerun sends nothing twice; a newly added address gets only its own copy
     assert m.send_run("2026112512", contacts, sender, outbox, log=logs.append)["already_sent"] == 2
-    assert len(post.sent) == 2
+    contacts["GUM"].append("new@x.org")
+    assert m.send_run("2026112512", contacts, sender, outbox, log=logs.append)["sent"] == 1
+    assert len(post.sent) == 4 and post.sent[-1]["To"] == "new@x.org"
 
 
 def test_send_test_goes_to_one_address_marked_test_and_is_not_recorded(tmp_path):
