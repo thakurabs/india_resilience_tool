@@ -215,8 +215,8 @@ def render_html(site, days: pd.DataFrame, run_time: pd.Timestamp, members: int, 
     """
     issued_at = pd.Timestamp(issued_at or pd.Timestamp.now(tz="UTC"))
     issued_at = issued_at.tz_localize("UTC") if issued_at.tzinfo is None else issued_at
-    issue_line = (f"Issued {issued_at.tz_convert(IST):%a %d %b, %H:%M} IST &nbsp;·&nbsp; from the forecast of "
-                  f"{run_time.tz_convert(IST):%a %d %b, %H:%M} IST")
+    # Issue time only (user ruling 2026-11-28): the model run stays in the archive and status.json.
+    issue_line = f"Issued {issued_at.tz_convert(IST):%a %d %b, %H:%M} IST"
     sub = " · ".join(_e(x) for x in (site.unit_type, site.state) if x)
     header = (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td valign="top">'
               f'<h1 style="margin:0 0 4px;{FONT};font-size:22px;line-height:1.2;color:{INK}">{_e(site.label)}</h1>'

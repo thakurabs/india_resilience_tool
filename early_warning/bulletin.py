@@ -277,8 +277,7 @@ def render(site: Site, days: pd.DataFrame, run_time: pd.Timestamp,
     members = int(days["members"].max()) if len(days) else 0
     page = render_html(site, days, run_time, members, subject=subject, issued_at=issued_at)
     title = f"{site.label} ({site.unit_type}, {site.state}): 14-day forecast"
-    issue = (f"Issued {issued_at.tz_convert(IST):%a %d %b, %H:%M} IST, from the forecast of "
-             f"{run_time.tz_convert(IST):%a %d %b, %H:%M} IST")
+    issue = f"Issued {issued_at.tz_convert(IST):%a %d %b, %H:%M} IST"
     reply = f"Questions or feedback? Reply to this email ({MAIL_REPLY_TO or 'info@resilience.org.in'})."
     if days.empty:
         text = (f"{title}\n{issue}\n\nNo forecast could be prepared for this site from this forecast run. "

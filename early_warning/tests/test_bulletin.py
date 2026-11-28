@@ -112,6 +112,7 @@ def test_write_outbox_emails(tmp_path):
     assert "cid:logo" in page and "data:image" not in page
     assert 'href="mailto:info@resilience.org.in?subject=Re%3A%20Test' in page  # reply link with subject
     assert "Next 7 days:" in page and "forecast dashboard" in page and "ReEWS" not in page
+    assert "Issued " in page and "from the forecast of" not in page and "from the forecast of" not in text
     assert ('FAO-56 reference evaporation (<a href="https://www.fao.org/4/x0490e/x0490e00.htm" '
             'style="color:#185abc">Allen et al., 1998</a>)') in page  # citation linked in the HTML
     assert "FAO-56 reference evaporation (Allen et al., 1998, https://www.fao.org/4/x0490e/x0490e00.htm)" in text
