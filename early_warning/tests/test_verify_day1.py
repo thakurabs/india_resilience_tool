@@ -42,3 +42,11 @@ def test_issued_run_and_due_days():
     assert v.issued_run(pd.Timestamp("2026-11-29")) == "2026112812"
     due = v.due_days(pd.Timestamp("2026-11-30"), {"2026-11-27"}, back=4)
     assert [f"{d:%Y-%m-%d}" for d in due] == ["2026-11-26", "2026-11-28", "2026-11-29"]
+
+
+def test_amount_flag_catches_rain_well_beyond_the_forecast():
+    """Regression guard: Bargur 27 Nov 2026, forecast 2-5 mm (p90 7.1), IMD 21.8 mm."""
+    assert v.amount_flag(21.8, 7.1, 4.8) == "5× more than forecast"
+    assert v.amount_flag(9.0, 3.0, 2.0) == ""             # under 10 mm: not flagged
+    assert v.amount_flag(12.0, 15.0, 8.0) == ""           # inside the forecast spread
+    assert v.amount_flag(float("nan"), 3.0, 2.0) == "" and v.amount_flag(15.0, 0.2, 0.1) == "30× more than forecast"

@@ -62,6 +62,9 @@ AWC = "https://aviationweather.gov/api/data"
 UA = {"User-Agent": "irt-forecast-verification/0.1"}
 AIRPORT_MAX_KM = 50.0
 RAIN_DAY_MM = 2.5
+#: Amount flag (2026-11-28, after Bargur 27 Nov: forecast 2-5 mm, IMD 21.8 mm): observed at least this
+#: much AND above the members' 90th percentile -> "more than forecast", whatever the rain-day verdict.
+AMOUNT_FLAG_MM = 10.0
 OKTAS = {"FEW": 1.5, "SCT": 3.5, "BKN": 6.0, "OVC": 8.0, "OVX": 8.0, "VV": 8.0,
          "SKC": 0.0, "CLR": 0.0, "NSC": 0.0, "NCD": 0.0, "CAVOK": 0.0}
 KT_TO_KMH = 1.852
@@ -192,12 +195,14 @@ def window_rain(tables: dict, start: pd.Timestamp, end: pd.Timestamp) -> pd.Data
         if len(tp):
             parts.append(forecast_rolling_24h(accumulation_from_messages(tp)))
     if not parts:
-        return pd.DataFrame(columns=["site_id", "fc_win_chance", "fc_win_low", "fc_win_high", "fc_win_members"])
+        return pd.DataFrame(columns=["site_id", "fc_win_chance", "fc_win_low", "fc_win_high", "fc_win_p90",
+                                     "fc_win_max", "fc_win_members"])
     m = pd.concat(parts, ignore_index=True)
     m = m[m["window_end"] == end]
     q = m.groupby("site_id")["rain_mm_24h"]
     return pd.DataFrame({"fc_win_chance": q.agg(lambda x: float((x >= RAIN_DAY_MM).mean())),
                          "fc_win_low": q.quantile(0.25), "fc_win_high": q.quantile(0.75),
+                         "fc_win_p90": q.quantile(0.9), "fc_win_max": q.max(),
                          "fc_win_members": q.size()}).reset_index()
 
 
@@ -210,6 +215,14 @@ def rain_verdict(chance: float, observed: float) -> str:
     if chance < 0.2:
         return "missed rain" if rained else "correct dry"
     return "possible, rained" if rained else "possible, stayed dry"
+
+
+def amount_flag(observed: float, p90: float, high: float) -> str:
+    """ "N× more than forecast" when observed >= 10 mm and above the 90th percentile, else ""."""
+    if observed != observed or p90 != p90 or observed < AMOUNT_FLAG_MM or observed <= p90:
+        return ""
+    ref = high if high == high and high >= 0.5 else max(p90, 0.5)
+    return f"{observed / ref:.0f}× more than forecast"
 
 
 def check_day(day: pd.Timestamp, units, units_dir: Path = FORECAST_UNITS_DIR, imd=None, metar_get=None,
@@ -262,6 +275,7 @@ def check_day(day: pd.Timestamp, units, units_dir: Path = FORECAST_UNITS_DIR, im
             r.update(win.loc[u.site_id].to_dict())
         r["obs_rain"] = imd_at(grid, u.latitude, u.longitude)
         r["rain_verdict"] = rain_verdict(r.get("fc_win_chance", f.rain_chance), r["obs_rain"])
+        r["amount_flag"] = amount_flag(r["obs_rain"], r.get("fc_win_p90", np.nan), r.get("fc_win_high", np.nan))
         pair = nearest_reporting(u)
         if pair:
             icao, name, dist = pair
@@ -296,7 +310,8 @@ def scorecard(history: pd.DataFrame, end_day: pd.Timestamp, days: int) -> dict:
     v = h["rain_verdict"].value_counts()
     rain_days = int(v.get("hit", 0) + v.get("missed rain", 0) + v.get("possible, rained", 0))
     scored = int(v.get("hit", 0) + v.get("missed rain", 0) + v.get("false alarm", 0) + v.get("correct dry", 0))
-    return {"site_days": len(h), "rain_days": rain_days, "hits": int(v.get("hit", 0)), "missed": int(v.get("missed rain", 0)),
+    under = int((h["amount_flag"].fillna("").astype(str) != "").sum()) if "amount_flag" in h else 0
+    return {"site_days": len(h), "rain_days": rain_days, "under": under, "hits": int(v.get("hit", 0)), "missed": int(v.get("missed rain", 0)),
             "false_alarms": int(v.get("false alarm", 0)),
             "correct": int(v.get("hit", 0) + v.get("correct dry", 0)), "scored": scored,
             "tmax_mae": float((h["fc_tmax"] - h["obs_tmax"]).abs().mean()) if "obs_tmax" in h else float("nan"),
@@ -308,18 +323,25 @@ def report_html(day: pd.Timestamp, res: pd.DataFrame, history: pd.DataFrame) -> 
     from .bulletin_html import BLUE, FONT, HEAD, INK, MUTED, RULE, STRIPE
 
     issued = f"{day:%a %d %b}"
-    subject = f"Forecast check: {issued} (day 1), {int((res['rain_verdict'].isin(['hit', 'correct dry'])).sum())}/" \
-              f"{int(res['rain_verdict'].isin(['hit', 'correct dry', 'false alarm', 'missed rain']).sum())} rain calls right"
+    n_flag = int((res.get("amount_flag", pd.Series(dtype=str)).fillna("").astype(str) != "").sum())
+    subject = (f"Forecast check: {issued} (day 1), {int((res['rain_verdict'].isin(['hit', 'correct dry'])).sum())}/"
+               f"{int(res['rain_verdict'].isin(['hit', 'correct dry', 'false alarm', 'missed rain']).sum())} rain calls right"
+               + (f", ⚠️ {n_flag} much wetter than forecast" if n_flag else ""))
     th = lambda t: f'<th align="left" bgcolor="{HEAD}" style="padding:6px 5px;{FONT};font-size:12px;color:#514136">{t}</th>'  # noqa: E731
     td = f'padding:6px 5px;border-bottom:1px solid {RULE};{FONT};font-size:12.5px;color:{INK};vertical-align:top'
     order = {"missed rain": 0, "false alarm": 1, "hit": 2, "possible, rained": 3, "possible, stayed dry": 4,
              "correct dry": 5, "no observation": 6}
-    res = res.assign(_o=res["rain_verdict"].map(order)).sort_values(["_o", "site"])
+    flagged = res.get("amount_flag", pd.Series("", index=res.index)).fillna("").astype(str) != ""
+    res = res.assign(_o=res["rain_verdict"].map(order), _f=~flagged).sort_values(["_f", "_o", "site"])
     rows = []
     for i, r in enumerate(res.itertuples()):
         label, colour = VERDICT_STYLE.get(r.rain_verdict, (r.rain_verdict, INK))
         fc_rain = (f"{_f(getattr(r, 'fc_win_chance', np.nan) * 100)}%, "
-                   f"{_f(getattr(r, 'fc_win_low', np.nan))}–{_f(getattr(r, 'fc_win_high', np.nan))} mm")
+                   f"{_f(getattr(r, 'fc_win_low', np.nan))}–{_f(getattr(r, 'fc_win_high', np.nan))} mm"
+                   f'<br><span style="color:{MUTED};font-size:11px">wettest {_f(getattr(r, "fc_win_max", np.nan))} mm</span>')
+        flag = getattr(r, "amount_flag", "")
+        flag = (f'<br><span style="color:#a5281f;font-weight:bold">⚠️ {html.escape(flag)}</span>'
+                if isinstance(flag, str) and flag else "")
         has_air = isinstance(getattr(r, "airport", None), str)
         temp = (f"{_f(r.fc_tmax)}/{_f(r.fc_tmin)} vs {_f(r.obs_tmax)}/{_f(r.obs_tmin)} "
                 f"({_err(r.fc_tmax, r.obs_tmax, '°', 3)}, {_err(r.fc_tmin, r.obs_tmin, '°', 3)})") if has_air else "—"
@@ -333,13 +355,14 @@ def report_html(day: pd.Timestamp, res: pd.DataFrame, history: pd.DataFrame) -> 
         rows.append(f'<tr bgcolor="{bg}"><td style="{td}"><b>{html.escape(r.site)}</b><br>'
                     f'<span style="color:{MUTED};font-size:11px">{html.escape(r.airport if has_air else "no reporting airport within 50 km")}</span></td>'
                     f'<td style="{td}">{fc_rain}</td><td style="{td}"><b>{_f(r.obs_rain, "{:.1f}")} mm</b></td>'
-                    f'<td style="{td};color:{colour};white-space:nowrap"><b>{label}</b></td>'
+                    f'<td style="{td};color:{colour};white-space:nowrap"><b>{label}</b>{flag}</td>'
                     f'<td style="{td}">{temp}</td><td style="{td}">{rh}</td><td style="{td}">{wind}</td><td style="{td}">{sky}</td></tr>')
     s7, s30 = scorecard(history, day, 7), scorecard(history, day, 30)
 
     def card(s, n):
         return (f"<b>Last {n} days</b> ({s['site_days']} site-days): rain calls right {s['correct']}/{s['scored']}; "
                 f"rain days caught {s['hits']}, missed {s['missed']}; false alarms {s['false_alarms']}; "
+                f"much more rain than forecast {s['under']}; "
                 f"temperature error (mean, absolute) max {_f(s['tmax_mae'], '{:.1f}')}°, min {_f(s['tmin_mae'], '{:.1f}')}°.")
     page = (f'<div style="{FONT};color:{INK};max-width:980px">'
             f'<h1 style="font-size:20px;margin:0 0 4px">Day-1 forecast check: {html.escape(issued)}</h1>'
@@ -354,6 +377,8 @@ def report_html(day: pd.Timestamp, res: pd.DataFrame, history: pd.DataFrame) -> 
             "members; observed = IMD real-time gridded rainfall (gauge-based, 0.25°) at the site's cell, preliminary. "
             "A rain day is 2.5 mm or more. Hit: forecast likely (50%+) and it rained; missed rain: forecast dry (under 20%) "
             "and it rained; false alarm: forecast likely and it stayed dry; possible (20–49%) is shown, not scored. "
+            "⚠️ much more than forecast: observed 10 mm or more and above the wettest 10% of forecasts (times the "
+            "forecast's likely high end). Flagged rows are listed first. "
             "Weather: nearest airport within 50 km (METAR), 05:30–05:30 IST; temperatures are whole degrees sampled every "
             "30–60 minutes, so true extremes can be slightly beyond them; sky from 08:30–17:30 IST cloud reports. "
             "Errors in red: over 3° (temperature), 15 points (humidity), 8 km/h (wind).</p></div>")
