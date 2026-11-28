@@ -6,6 +6,18 @@ within each future period, plus one historical baseline column over the
 baseline window shared by the Rx5day and CDD source masters. It is a selectable
 Asset Risk (Hydropower Plants) metric.
 
+Ensemble method (CHG-1041, methodology change): the CV is computed for each
+climate model from that model's own yearly series, and the ensemble mean and
+median of those per-model CVs are published, like every other metric. Before
+CHG-1041 the CV was taken of the year-by-year ensemble-mean series; averaging
+models whose wet and dry years fall at different times cancels most of the
+year-to-year swings, so that CV was about four times too small (Maharashtra,
+SSP2-4.5 2040-2060: 0.15 against 0.63) and ranked units differently.
+
+Missing data: a model contributes a CV for a window only when it has at least
+two finite yearly values in that window; a unit with no contributing model is
+NaN, never zero.
+
 The computation was moved unchanged out of the retired proposal-bundle builder
 (CHG-0778); only the module, CLI and state discovery are new.
 
@@ -22,7 +34,6 @@ from typing import Optional, Sequence
 import numpy as np
 import pandas as pd
 
-from india_resilience_tool.analysis.timeseries import load_block_yearly, load_district_yearly
 from india_resilience_tool.app.geography import list_available_states_from_processed_root
 from india_resilience_tool.config.metrics_registry import METRICS_BY_SLUG
 from india_resilience_tool.config.paths import get_paths_config, resolve_processed_root
@@ -46,6 +57,8 @@ ID_COLUMNS_BY_LEVEL = {
 SUPPORTED_SCENARIOS = ("ssp245", "ssp585")
 SUPPORTED_PERIODS = ("2020-2040", "2040-2060", "2060-2080")
 SUPPORTED_STAT = "mean"
+#: Ensemble statistics of the per-model CVs written for every selection (CHG-1041).
+ENSEMBLE_STATS = ("mean", "median")
 PERIOD_YEAR_WINDOWS = {
     "2020-2040": (2020, 2040),
     "2040-2060": (2040, 2060),
@@ -185,66 +198,65 @@ def _resolve_baseline_column(df: pd.DataFrame, metric_slug: str) -> Optional[str
     )
 
 
-def _empty_varcfg() -> dict[str, tuple[str, ...]]:
-    return {"district_yearly_candidates": (), "block_yearly_candidates": ()}
-
-
-def _load_legacy_yearly_series(
-    *,
-    metric_slug: str,
-    level: str,
-    state_name: str,
-    district_name: str,
-    block_name: str | None,
-    scenario: str,
-    data_dir: Path,
-) -> pd.DataFrame:
-    ts_root = resolve_processed_root(metric_slug, data_dir=data_dir, mode="portfolio")
-    if level == "district":
-        return load_district_yearly(
-            ts_root=ts_root,
-            state_dir=state_name,
-            district_display=district_name,
-            scenario_name=scenario,
-            varcfg=_empty_varcfg(),
-            normalize_fn=alias,
-        )
-    return load_block_yearly(
-        ts_root=ts_root,
-        state_dir=state_name,
-        district_display=district_name,
-        block_display=str(block_name or ""),
-        scenario_name=scenario,
-        varcfg=_empty_varcfg(),
-        normalize_fn=alias,
-    )
-
-
-def _prepare_yearly_window(df: pd.DataFrame, *, start_year: int, end_year: int) -> pd.DataFrame:
-    """Return the yearly mean series filtered to an inclusive ``[start, end]`` window."""
-    out = df.copy()
-    out["year"] = pd.to_numeric(out.get("year"), errors="coerce")
-    out["mean"] = pd.to_numeric(out.get("mean"), errors="coerce")
-    out = out.dropna(subset=["year", "mean"])
-    out["year"] = out["year"].astype(int)
-    out = out[(out["year"] >= start_year) & (out["year"] <= end_year)]
-    if out.empty:
-        return pd.DataFrame(columns=["year", "mean"])
-    out = out.groupby("year", as_index=False)["mean"].mean().sort_values("year").reset_index(drop=True)
-    return out
-
-
-def _compute_r95p_interannual_variability_from_yearly(
-    yearly: pd.DataFrame, *, start_year: int, end_year: int
-) -> float:
-    prepared = _prepare_yearly_window(yearly, start_year=start_year, end_year=end_year)
-    if len(prepared) < 2:
+def _cv(values: pd.Series) -> float:
+    """Coefficient of variation (population std / |mean|); NaN below two finite values."""
+    finite = pd.to_numeric(values, errors="coerce").dropna()
+    if len(finite) < 2:
         return float("nan")
-    mean_value = float(prepared["mean"].mean())
-    std_value = float(prepared["mean"].std(ddof=0))
-    if abs(mean_value) < 1e-6:
-        return std_value
-    return std_value / abs(mean_value)
+    mean_value = float(finite.mean())
+    std_value = float(finite.std(ddof=0))
+    return std_value if abs(mean_value) < 1e-6 else std_value / abs(mean_value)
+
+
+def _unit_directory_index(metric_slug: str, *, level: str, state_name: str, data_dir: Path) -> dict[tuple, Path]:
+    """Map normalised (district,) or (district, block) names to their per-model folders.
+
+    Folder names use underscores for spaces (``Mumbai_Suburban``); master rows use spaces.
+    """
+    state_root = resolve_processed_root(metric_slug, data_dir=data_dir, mode="portfolio") / state_name
+    index: dict[tuple, Path] = {}
+    if level == "district":
+        for folder in (state_root / "districts").glob("*"):
+            if folder.is_dir() and folder.name != "ensembles":
+                index[(alias(folder.name.replace("_", " ")),)] = folder
+    else:
+        for district in (state_root / "blocks").glob("*"):
+            if district.is_dir() and district.name != "ensembles":
+                for block in district.glob("*"):
+                    if block.is_dir():
+                        index[(alias(district.name.replace("_", " ")), alias(block.name.replace("_", " ")))] = block
+    return index
+
+
+def _load_model_yearly_series(unit_dir: Optional[Path]) -> pd.DataFrame:
+    """Read every model's yearly values for one unit: columns ``model, scenario, year, value``.
+
+    Files are ``<unit>/<model>/<scenario>/<unit>_yearly.csv``. A missing folder or file
+    contributes nothing (the unit is then NaN, as for a coverage-gated unit).
+    """
+    columns = ["model", "scenario", "year", "value"]
+    if unit_dir is None or not unit_dir.is_dir():
+        return pd.DataFrame(columns=columns)
+    frames = []
+    for path in unit_dir.glob(f"*/*/{unit_dir.name}_yearly.csv"):
+        frame = pd.read_csv(path, usecols=lambda c: c in ("year", "value"))
+        frame["model"], frame["scenario"] = path.parent.parent.name, path.parent.name
+        frames.append(frame)
+    if not frames:
+        return pd.DataFrame(columns=columns)
+    out = pd.concat(frames, ignore_index=True)
+    out["year"] = pd.to_numeric(out["year"], errors="coerce")
+    out["value"] = pd.to_numeric(out["value"], errors="coerce")
+    return out.dropna(subset=["year"]).astype({"year": int})[columns]
+
+
+def _ensemble_cv(series: pd.DataFrame, *, scenario: str, start_year: int, end_year: int) -> dict[str, float]:
+    """Per-model CV over ``[start_year, end_year]``, summarised as ensemble mean and median."""
+    window = series[(series["scenario"] == scenario) & series["year"].between(start_year, end_year)]
+    per_model = window.groupby("model")["value"].apply(_cv).dropna()
+    if per_model.empty:
+        return {stat: float("nan") for stat in ENSEMBLE_STATS}
+    return {"mean": float(per_model.mean()), "median": float(per_model.median())}
 
 
 def _resolve_hydropower_baseline_token(*, level: str, state_name: str, data_dir: Path) -> str:
@@ -297,60 +309,31 @@ def compute_r95p_interannual_variability_master_frame(
     baseline_token = _resolve_hydropower_baseline_token(level=level, state_name=state_name, data_dir=data_dir)
     hist_start, hist_end = BASELINE_YEAR_WINDOWS[baseline_token]
 
-    for scenario in SUPPORTED_SCENARIOS:
-        for period in SUPPORTED_PERIODS:
-            start_year, end_year = PERIOD_YEAR_WINDOWS[period]
-            values: list[float] = []
-            for _, row in output.iterrows():
-                yearly = _load_legacy_yearly_series(
-                    metric_slug=HELPER_SOURCE_METRIC_SLUG,
-                    level=level,
-                    state_name=str(row["state"]),
-                    district_name=str(row["district"]),
-                    block_name=str(row["block"]) if level == "block" and "block" in row else None,
-                    scenario=scenario,
-                    data_dir=data_dir,
-                )
-                if yearly.empty:
-                    # CHG-0177: coverage-gated unit (no retained grid cell -> the
-                    # ensemble yearly was benignly dropped). Emit NaN like every
-                    # other metric does for this unit. The historical finite-guard
-                    # below still hard-fails a state whose units are all empty.
-                    values.append(float("nan"))
-                    continue
-                values.append(
-                    _compute_r95p_interannual_variability_from_yearly(
-                        yearly, start_year=start_year, end_year=end_year
-                    )
-                )
-            output[f"{HELPER_METRIC_SLUG}__{scenario}__{period}__{SUPPORTED_STAT}"] = values
-
-    hist_values: list[float] = []
+    folders = _unit_directory_index(HELPER_SOURCE_METRIC_SLUG, level=level, state_name=state_name, data_dir=data_dir)
+    windows = [(scenario, period, *PERIOD_YEAR_WINDOWS[period])
+               for scenario in SUPPORTED_SCENARIOS for period in SUPPORTED_PERIODS]
+    windows.append(("historical", baseline_token, hist_start, hist_end))
+    columns: dict[str, list[float]] = {
+        f"{HELPER_METRIC_SLUG}__{scenario}__{period}__{stat}": []
+        for scenario, period, _, _ in windows for stat in ENSEMBLE_STATS
+    }
     for _, row in output.iterrows():
-        yearly = _load_legacy_yearly_series(
-            metric_slug=HELPER_SOURCE_METRIC_SLUG,
-            level=level,
-            state_name=str(row["state"]),
-            district_name=str(row["district"]),
-            block_name=str(row["block"]) if level == "block" and "block" in row else None,
-            scenario="historical",
-            data_dir=data_dir,
-        )
-        if yearly.empty:
-            # CHG-0177: coverage-gated unit. If EVERY unit is empty the
-            # finite-guard below still raises.
-            hist_values.append(float("nan"))
-            continue
-        hist_values.append(
-            _compute_r95p_interannual_variability_from_yearly(yearly, start_year=hist_start, end_year=hist_end)
-        )
+        key = (alias(str(row["district"])),) if level == "district" else (alias(str(row["district"])), alias(str(row["block"])))
+        # CHG-0177: a coverage-gated unit has no yearly files and stays NaN.
+        series = _load_model_yearly_series(folders.get(key))
+        for scenario, period, first, last in windows:
+            stats = _ensemble_cv(series, scenario=scenario, start_year=first, end_year=last)
+            for stat in ENSEMBLE_STATS:
+                columns[f"{HELPER_METRIC_SLUG}__{scenario}__{period}__{stat}"].append(stats[stat])
+    for name, values in columns.items():
+        output[name] = values
+    hist_values = output[f"{HELPER_METRIC_SLUG}__historical__{baseline_token}__{SUPPORTED_STAT}"]
     hist_window = f"{hist_start}-{hist_end}"
     if not np.isfinite(pd.Series(hist_values, dtype=float)).any():
         raise TargetBuildError(
             f"Hydropower helper historical values for metric={HELPER_SOURCE_METRIC_SLUG!r}, "
             f"level={level!r}, state={state_name!r}, window={hist_window!r} contain no finite values."
         )
-    output[f"{HELPER_METRIC_SLUG}__historical__{baseline_token}__{SUPPORTED_STAT}"] = hist_values
 
     if not _resolve_baseline_column(output, HELPER_METRIC_SLUG):
         raise TargetBuildError(
@@ -451,7 +434,7 @@ def build_r95p_interannual_variability(
 def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     """Parse CLI flags for the R95p variability builder."""
     parser = argparse.ArgumentParser(
-        description="Build r95p_interannual_variability admin masters from r95p_very_wet_precip yearly ensembles."
+        description="Build r95p_interannual_variability admin masters: per-model CV of r95p_very_wet_precip yearly values, ensemble mean and median (CHG-1041)."
     )
     parser.add_argument(
         "--level",

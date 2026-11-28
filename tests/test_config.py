@@ -171,7 +171,7 @@ def test_r95p_interannual_variability_is_exposed_as_dashboard_derived_metric() -
     assert cfg["selection_mode"] == "scenario_period"
     assert cfg["supported_levels"] == ["district", "block"]
     assert cfg["supported_spatial_families"] == ["admin"]
-    assert cfg["supported_statistics"] == ["mean"]
+    assert cfg["supported_statistics"] == ["mean", "median"]  # per-model ensemble (CHG-1041)
     assert cfg["supports_yearly_trend"] is False
     assert cfg["supports_baseline_comparison"] is False
     assert cfg["supports_scenario_comparison"] is False

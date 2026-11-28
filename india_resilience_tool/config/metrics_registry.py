@@ -2783,13 +2783,14 @@ DASHBOARD_ONLY_METRICS_RAW: list[dict[str, Any]] = [
         "display_units": "ratio",
         "display_scale": 1.0,
         "description": (
-            "Coefficient of variation of annual R95p values within the selected future period; "
-            "used as the hydropower-sector variability input."
+            "Coefficient of variation of annual R95p values within the selected future period, "
+            "computed for each climate model and summarised as the ensemble mean or median "
+            "(CHG-1041); used as the hydropower-sector variability input."
         ),
         "source_type": "derived",
         "supports_yearly_trend": False,
         "selection_mode": "scenario_period",
-        "supported_statistics": ("mean",),
+        "supported_statistics": ("mean", "median"),
         "supports_baseline_comparison": False,
         "supports_scenario_comparison": False,
         "admin_rebuild_command": "python -m tools.pipeline.build_r95p_interannual_variability",

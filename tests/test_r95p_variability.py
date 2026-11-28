@@ -1,4 +1,4 @@
-"""Tests for the r95p_interannual_variability builder (CHG-0778).
+"""Tests for the r95p_interannual_variability builder (CHG-0778; per-model ensemble CHG-1041).
 
 The six computation tests moved here unchanged from the retired proposal-bundle
 builder tests; the builder test covers the new state discovery and write path.
@@ -46,10 +46,19 @@ def _write_district_yearly(
     scenario: str,
     rows: list[dict[str, object]],
 ) -> None:
-    root = tmp_path / "processed" / slug / state_name / district_name
-    root.mkdir(parents=True, exist_ok=True)
-    df = pd.DataFrame(rows)
-    df.to_csv(root / "district_yearly_ensemble_stats.csv", index=False)
+    """Write per-model yearly files: ``districts/<D>/<model>/<scenario>/<D>_yearly.csv`` (CHG-1041).
+
+    Rows carry ``year``, ``mean`` (the yearly value), ``scenario`` and an optional ``model``
+    (default ``M1``). Folder names use underscores for spaces, as the pipeline writes them.
+    """
+    folder = district_name.replace(" ", "_")
+    frame = pd.DataFrame(rows)
+    if "model" not in frame:
+        frame["model"] = "M1"
+    for (model, scen), group in frame.groupby(["model", "scenario"]):
+        root = tmp_path / "processed" / slug / state_name / "districts" / folder / str(model) / str(scen)
+        root.mkdir(parents=True, exist_ok=True)
+        group.rename(columns={"mean": "value"})[["year", "value"]].to_csv(root / f"{folder}_yearly.csv", index=False)
 
 
 def _seed_hydropower_baseline_source_masters(
@@ -289,7 +298,7 @@ def test_compute_r95p_helper_coverage_gated_unit_is_nan_not_raise(tmp_path: Path
     _write_master(tmp_path, slug="r95p_very_wet_precip", state_name=state_name, level="district", df=ids)
     _seed_hydropower_baseline_source_masters(tmp_path, ids=ids, state_name=state_name)
     # Only the covered unit gets a yearly ensemble file; the coverage-gated unit
-    # (Andrott) has no file, so _load_legacy_yearly_series returns empty for it.
+    # (Andrott) has no files, so it has no per-model series.
     _write_r95p_yearly_with_historical(
         tmp_path,
         state_name=state_name,
@@ -402,3 +411,50 @@ def test_build_r95p_discovers_states_with_all_sources_and_writes_masters(tmp_pat
     out = pd.read_csv(target)
     hist_col = "r95p_interannual_variability__historical__1990-2010__mean"
     assert round(float(out[hist_col].iloc[0]), 6) == round(5.0 / 15.0, 6)
+
+
+def _seed_state(tmp_path: Path, state_name: str, districts: list[str]) -> None:
+    ids = pd.DataFrame({"state": state_name, "district": districts,
+                        "district_key": [f"{state_name.lower()}|{d.lower()}" for d in districts]})
+    _write_master(tmp_path, slug="r95p_very_wet_precip", state_name=state_name, level="district", df=ids)
+    _seed_hydropower_baseline_source_masters(tmp_path, ids=ids, state_name=state_name)
+
+
+def _model_rows(model: str, values: list[float], start: int = 2020) -> list[dict[str, object]]:
+    rows = [{"year": start + i, "mean": v, "scenario": scen, "model": model}
+            for scen in ("ssp245", "ssp585") for i, v in enumerate(values)]
+    return rows + [{"year": 1995 + i, "mean": v, "scenario": "historical", "model": model} for i, v in enumerate(values)]
+
+
+def test_cv_is_computed_per_model_before_the_ensemble_summary(tmp_path: Path) -> None:
+    # CHG-1041 regression guard: two models with opposite wet and dry years. The old method took the
+    # CV of the year-by-year ensemble mean ([15, 15] -> 0); each model's own CV is 5/15.
+    state_name = "Telangana"
+    _seed_state(tmp_path, state_name, ["A"])
+    _write_district_yearly(tmp_path, slug="r95p_very_wet_precip", state_name=state_name, district_name="A",
+                           scenario="ignored", rows=_model_rows("M1", [10.0, 20.0]) + _model_rows("M2", [20.0, 10.0]))
+    out = compute_r95p_interannual_variability_master_frame(level="district", state_name=state_name, data_dir=tmp_path)
+    for stat in ("mean", "median"):
+        assert round(float(out[f"r95p_interannual_variability__ssp245__2020-2040__{stat}"].iloc[0]), 6) == round(5 / 15, 6)
+
+
+def test_ensemble_mean_and_median_of_per_model_cvs_differ_for_a_skewed_ensemble(tmp_path: Path) -> None:
+    state_name = "Telangana"
+    _seed_state(tmp_path, state_name, ["A"])
+    rows = (_model_rows("M1", [10.0, 10.0]) + _model_rows("M2", [10.0, 10.0])  # CV 0, 0
+            + _model_rows("M3", [10.0, 30.0]))  # CV 10/20 = 0.5
+    _write_district_yearly(tmp_path, slug="r95p_very_wet_precip", state_name=state_name, district_name="A",
+                           scenario="ignored", rows=rows)
+    out = compute_r95p_interannual_variability_master_frame(level="district", state_name=state_name, data_dir=tmp_path)
+    assert float(out["r95p_interannual_variability__ssp245__2020-2040__median"].iloc[0]) == 0.0
+    assert round(float(out["r95p_interannual_variability__ssp245__2020-2040__mean"].iloc[0]), 6) == round(0.5 / 3, 6)
+    assert "r95p_interannual_variability__historical__1990-2010__median" in out.columns
+
+
+def test_unit_folders_with_underscores_match_names_with_spaces(tmp_path: Path) -> None:
+    state_name = "Maharashtra"
+    _seed_state(tmp_path, state_name, ["Mumbai Suburban"])
+    _write_district_yearly(tmp_path, slug="r95p_very_wet_precip", state_name=state_name,
+                           district_name="Mumbai Suburban", scenario="ignored", rows=_model_rows("M1", [10.0, 20.0]))
+    out = compute_r95p_interannual_variability_master_frame(level="district", state_name=state_name, data_dir=tmp_path)
+    assert round(float(out["r95p_interannual_variability__ssp245__2020-2040__mean"].iloc[0]), 6) == round(5 / 15, 6)

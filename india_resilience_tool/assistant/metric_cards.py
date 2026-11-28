@@ -383,7 +383,7 @@ CARDS: tuple[MetricCard, ...] = (
     MetricCard(
         "r95p_interannual_variability", "extreme rainfall",
         "Year-to-year variability of very-wet-day rainfall within a period: the coefficient of variation of "
-        "annual R95p (ratio).",
+        "annual R95p (ratio), computed for each climate model and summarised across models (CHG-1041).",
         ("how erratic heavy-rain years are", "hydropower and water-supply planning"),
         "Variability of heavy-rain totals, not of total annual rainfall.",
         (("r95p_very_wet_precip", "the average amount"),)),

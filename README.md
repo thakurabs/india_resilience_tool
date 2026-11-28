@@ -443,7 +443,7 @@ R95p interannual variability builder (Asset Risk (Hydropower Plants)):
 python -m tools.pipeline.build_r95p_interannual_variability --help
 ```
 
-This offline builder writes `r95p_interannual_variability` masters for admin `district` and `block` units under `IRT_DATA_DIR/processed/r95p_interannual_variability/<state>/`: the per-period coefficient of variation of annual R95p (`r95p_very_wet_precip`) plus one historical baseline column on the epoch shared by the Rx5day and CDD masters. `prepare_dashboard dashboard-package` runs it after the climate masters.
+This offline builder writes `r95p_interannual_variability` masters for admin `district` and `block` units under `IRT_DATA_DIR/processed/r95p_interannual_variability/<state>/`: the per-period coefficient of variation of annual R95p (`r95p_very_wet_precip`), computed for each climate model from its own yearly series and published as the ensemble mean and median (CHG-1041; previously the CV of the ensemble-mean series, which averaging made about four times too small), plus one historical baseline column on the epoch shared by the Rx5day and CDD masters. `prepare_dashboard dashboard-package` runs it after the climate masters.
 
 Composite indices are retired: Thematic and Sector-wise domains list their individual metrics (Sector-wise lists live in `DOMAINS` in `config/metrics_registry.py`), and no composite, proposal-bundle or frozen-ruler code remains (CHG-0775/0779).
 
