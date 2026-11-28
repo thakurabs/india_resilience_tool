@@ -27,6 +27,9 @@ Fields and units
     * ``rs_mj_m2``: incoming solar radiation over the day, de-accumulated from ECMWF ``ssrd``
       (J m-2 since the run start) or NOAA ``sdswrf`` (W m-2 averaged over buckets).
     * ``pressure_kpa``: mean surface pressure.
+    * ``cloud_pct`` (%): daytime cloud cover, the mean of the instantaneous total cloud cover
+      (ECMWF ``tcc``, 0-1) at 03, 06, 09 and 12 UTC (08:30-17:30 IST; 06 and 12 UTC only after
+      144 h). NaN when the run has no ``tcc`` (runs fetched before CHG-1035).
     * ``et0_mm``: FAO-56 Penman-Monteith reference evapotranspiration (Allen et al. 1998, eq. 6)
       for a grass reference surface, used here as the "drying conditions" index. The 2 m wind
       comes from the 10 m mean speed with eq. 47; net radiation from Rs with albedo 0.23 and
@@ -57,12 +60,14 @@ TMAX_NAMES = {"mx2t3", "mx2t6", "tmax"}
 TMIN_NAMES = {"mn2t3", "mn2t6", "tmin"}
 GUST_NAMES = {"10fg", "gust"}
 RADIATION_NAMES = {"ssrd", "sdswrf"}
+CLOUD_NAMES = {"tcc"}
+DAYTIME_UTC_HOURS = (3, 6, 9, 12)  # 08:30-17:30 IST
 SOLAR_CONSTANT = 0.0820  # MJ m-2 min-1
 STEFAN_BOLTZMANN = 4.903e-9  # MJ K-4 m-2 day-1
 DAILY_COLUMNS = ["model", "site_id", "member", "run_time", "day_start", "day_end", "tmax_c", "tmin_c",
                  "rh_mean_pct", "rh_min_pct", "rh_max_pct", "ea_kpa", "wind_mean_ms", "wind_max_ms",
                  "wind_dir_deg", "wind_dir_compass", "gust_max_ms", "rs_mj_m2", "rs_hours", "pressure_kpa",
-                 "et0_mm"]
+                 "et0_mm", "cloud_pct"]
 
 
 # ---------------------------------------------------------------- physics
@@ -211,6 +216,14 @@ def daily_weather(frame: pd.DataFrame, lat_by_site: dict[str, float]) -> pd.Data
     gust = f[f["short_name"].isin(GUST_NAMES)].groupby(keys)["value"].max().rename("gust_max_ms")
     sp = f[(f["short_name"] == "sp") & instant].groupby(keys)["value"].mean().div(1000).rename("pressure_kpa")
     out = out.join(gust, how="outer").join(sp, how="outer")
+    day_cloud = f["short_name"].isin(CLOUD_NAMES) & instant & f["valid_time"].dt.hour.isin(DAYTIME_UTC_HOURS)
+    if day_cloud.any():
+        cl = f[day_cloud]
+        pct = np.where(cl["units"].astype(str).str.contains("%"), cl["value"], cl["value"] * 100.0) \
+            if "units" in cl else cl["value"] * 100.0
+        out = out.join(cl.assign(pct=pct).groupby(keys)["pct"].mean().clip(0, 100).rename("cloud_pct"), how="outer")
+    else:
+        out["cloud_pct"] = np.nan
 
     rad_rows = []
     rad = f[f["short_name"].isin(RADIATION_NAMES)]

@@ -18,7 +18,9 @@ percentile of the members' daily totals; 7-day rain = 25th-75th percentile of th
 totals (:func:`early_warning.bulletin.week_totals`); a wet day has a chance of 50 % or more; drying
 from FAO-56 ET0 (Good >= 5, Fair 3-5, Poor < 3 mm/day, Poor when rain is likely). Units: deg C, mm,
 km/h, %. Days run 05:30-05:30 IST. A missing value shows "—". One threshold set everywhere: rain
-likely at 50 % or more (three-drop icon), possible 20-49 % (one drop), dry below 20 % (dash).
+likely at 50 % or more (three-drop icon), possible 20-49 % (one drop), dry below 20 %. A dry day shows
+its daytime sky from ECMWF total cloud cover (CHG-1035): clear < 30 %, partly cloudy 30-70 %, cloudy
+>= 70 %; a dash only when cloud cover is missing.
 """
 from __future__ import annotations
 
@@ -32,7 +34,12 @@ import pandas as pd
 from .config import ARCGIS_ITEMS, MAIL_REPLY_TO, PACKAGE_DIR
 
 ASSETS = PACKAGE_DIR / "assets"
-IMAGES = {"logo": "irt_logo.png", "likely": "rain_likely.png", "possible": "rain_possible.png"}
+IMAGES = {"logo": "irt_logo.png", "likely": "rain_likely.png", "possible": "rain_possible.png",
+          "clear": "sky_clear.png", "partly": "sky_partly.png", "cloudy": "sky_cloudy.png"}
+#: Sky classes from daytime cloud cover (%), on the okta scale: clear below 30 % (about 0-2 oktas),
+#: cloudy from 70 % (about 6-8 oktas), partly cloudy between (CHG-1035).
+CLEAR_PCT, CLOUDY_PCT = 30.0, 70.0
+SKY_WORD = {"clear": "Clear", "partly": "Partly cloudy", "cloudy": "Cloudy"}
 #: One set of thresholds for icons, summary, subject and panel (CHG-1034 consistency audit, 2026-11-28):
 #: dry below 20 %, rain possible 20-49 %, rain likely 50 % or more (chance of at least 2.5 mm in the day).
 LIKELY, POSSIBLE = 0.5, 0.2
@@ -177,11 +184,30 @@ def _chip(drying) -> str:
             f'color:{fg};font-weight:bold;white-space:nowrap">{_e(drying)}</span>')
 
 
-def _icon(chance, size: int) -> str:
+def sky_class(cloud_pct) -> str | None:
+    """ "clear", "partly" or "cloudy" from daytime cloud cover (%); None when unknown."""
+    if not _ok(cloud_pct):
+        return None
+    return "clear" if cloud_pct < CLEAR_PCT else "cloudy" if cloud_pct >= CLOUDY_PCT else "partly"
+
+
+def icon_kind(chance, cloud_pct=None) -> str | None:
+    """The day's icon: rain first (likely >= 50 %, possible 20-49 %), else the sky class."""
+    if _ok(chance) and chance >= LIKELY:
+        return "likely"
     if _ok(chance) and chance >= POSSIBLE:
-        cid = "likely" if chance >= LIKELY else "possible"
-        alt = "rain likely" if chance >= LIKELY else "rain possible"
-        return (f'<img src="cid:{cid}" width="{size}" height="{size}" alt="{alt}" '
+        return "possible"
+    return sky_class(cloud_pct)
+
+
+ICON_ALT = {"likely": "rain likely", "possible": "rain possible", "clear": "clear", "partly": "partly cloudy",
+            "cloudy": "cloudy"}
+
+
+def _icon(chance, size: int, cloud_pct=None) -> str:
+    kind = icon_kind(chance, cloud_pct)
+    if kind:
+        return (f'<img src="cid:{kind}" width="{size}" height="{size}" alt="{ICON_ALT[kind]}" '
                 f'style="display:block;border:0;margin:0 auto">')
     return f'<div style="height:{size}px;line-height:{size}px;color:#897868;{FONT};font-size:16px">{DASH}</div>'
 
@@ -281,11 +307,12 @@ def render_html(site, days: pd.DataFrame, run_time: pd.Timestamp, members: int, 
              f'<p style="margin:0 0 8px;{FONT};font-size:13px;color:{MUTED}">Today, {_e(first.day_label)} '
              f'(05:30–05:30 IST)</p>'
              f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>'
-             f'<td width="70" valign="top">{_icon(first.rain_chance, 62)}</td>'
+             f'<td width="70" valign="top">{_icon(first.rain_chance, 62, first.cloud_pct)}</td>'
              f'<td valign="top" style="{FONT};font-size:14px;color:#514136;padding-right:8px">'
              + _nowrap(f'<span style="font-size:24px;font-weight:bold;color:{INK}">{_num(first.tmax_c)}°</span>'
                        f'<span style="font-size:18px;color:{MUTED}"> / {_num(first.tmin_c)}°C</span>')
-             + f'<br>high / low</td>'
+             + f'<br>high / low' + (f'<br><span style="color:{INK}">{SKY_WORD[sky_class(first.cloud_pct)]}</span>'
+                                     if sky_class(first.cloud_pct) else "") + '</td>'
              f'<td width="50%" valign="top" style="{FONT};font-size:14px;line-height:1.55;color:#514136">'
              f'<b style="color:{BLUE};font-size:18px">{_pct(first.rain_chance)}</b> chance of rain '
              f'<span style="font-size:12px;color:{MUTED};white-space:nowrap">(2.5 mm+)</span><br>'
@@ -316,7 +343,7 @@ def _strip(rows: pd.DataFrame, title: str, sub: str, muted: bool) -> str:
         d = r.day_start.tz_convert(IST)
         cells.append(f'<td width="14%" align="center" valign="top"{bg} style="padding:8px 2px;{FONT};font-size:14px;color:{ink}">'
                      f'<b>{d:%a}</b><br><span style="color:{MUTED}">{d:%d}</span>'
-                     f'<div style="margin:4px 0">{_icon(r.rain_chance, 30)}</div>'
+                     f'<div style="margin:4px 0">{_icon(r.rain_chance, 30, r.cloud_pct)}</div>'
                      f'<b>{_num(r.tmax_c)}°</b><br><span style="color:{MUTED}">{_num(r.tmin_c)}°</span>'
                      f'<div style="margin:6px 0 2px">{_bar(r.rain_chance, muted=muted)}</div>'
                      f'<b style="color:{chance_c}">{_pct(r.rain_chance)}</b><br>'
@@ -338,8 +365,10 @@ def _page(site, body: str, subject: str, members: int = 0) -> str:
         "<b>Timing:</b> the parts of the day when most ECMWF forecasts give 1 mm or more; marked light when the chance "
         "of 2.5 mm is below 50%.",
         f"<b>Drying:</b> how fast an open surface dries, from the {fao}; Poor when rain is likely.",
-        "Each day runs from 05:30 to 05:30 IST. Rain likely: 50% or more (three drops); rain possible: 20–49% "
-        "(one drop); dry: below 20%. Days 8–14 are less certain.",
+        "<b>Icons:</b> rain likely, 50% or more (three drops); rain possible, 20–49% (one drop); on dry days the "
+        "daytime sky (08:30–17:30 IST, ECMWF cloud cover): clear below 30% cloud, partly cloudy 30–70%, cloudy "
+        "70% or more.",
+        "Each day runs from 05:30 to 05:30 IST. Days 8–14 are less certain.",
     ]
     note_items = "".join(f'<li style="margin:0 0 5px">{x}</li>' for x in items)
     footer = (f'{_gap(22)}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid {RULE}">'

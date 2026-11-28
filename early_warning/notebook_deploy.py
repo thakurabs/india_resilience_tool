@@ -39,7 +39,8 @@ from .config import ARCGIS_ITEMS, DATA_DIR, PACKAGE_DIR, SECRETS_DIR
 #: The modules the daily job imports (daily_update and everything it loads), plus the site lists.
 MODULES = ["__init__", "config", "sites", "ecmwf_open", "fetch_current", "rainfall", "met_daily", "bulletin_html", "bulletin",
            "arcgis_publish", "arcgis_forecast", "mailer", "daily_update"]
-DATA_FILES = ["units.csv", "sites.csv", "assets/irt_logo.png", "assets/rain_likely.png", "assets/rain_possible.png"]
+DATA_FILES = ["units.csv", "sites.csv", "assets/irt_logo.png", "assets/rain_likely.png", "assets/rain_possible.png",
+              "assets/sky_clear.png", "assets/sky_partly.png", "assets/sky_cloudy.png"]
 BUILD_DIR = DATA_DIR / "notebook"
 CODE_TITLE = "ReEWS daily job code (private)"
 NOTEBOOK_TITLE = "ReEWS daily job (private)"

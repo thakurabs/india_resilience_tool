@@ -9,7 +9,8 @@ Parts (each skipped when its outputs already exist):
   published; raw GRIB kept.
 * ``ifs_sfc``   - IFS main-forecast surface weather: 2 m temperature (2t, and its max/min over the
   last 3 or 6 h), 2 m dew point (2d), 10 m wind (10u, 10v), gust (10fg), surface solar radiation
-  downwards (ssrd, J m-2 since the run start) and surface pressure (sp); ensemble gust (10fg) only.
+  downwards (ssrd, J m-2 since the run start), surface pressure (sp) and total cloud cover (tcc, 0-1,
+  CHG-1035); ensemble gust (10fg) only.
   ECMWF open data publish 10fg over the last hour every 3 h to 90 h, not at all from 93 to 144 h,
   and over 6 h after that; the periods are kept in the output. Temperature, humidity and wind
   come from the main forecast here and their ensemble spread from GEFS: the ECMWF ensemble has no
@@ -66,7 +67,9 @@ MIRROR = {"oper": "google", "enfo": "google"}
 #: CHG-1020: a step that still fails on its mirror after the retries is fetched whole (index and
 #: ranges) from the other mirror.
 FALLBACK_MIRROR = {"google": "aws", "aws": "google"}
-OPER_SFC = {"2t", "mx2t3", "mn2t3", "mx2t6", "mn2t6", "2d", "10u", "10v", "10fg", "ssrd", "sp"}
+#: CHG-1035: ``tcc`` (total cloud cover, 0-1, instantaneous; about 0.47 MB a step, 40 MB a run) for the
+#: bulletin's sky icons. Main run only: the ensemble's would be about 2 GB a night.
+OPER_SFC = {"2t", "mx2t3", "mn2t3", "mx2t6", "mn2t6", "2d", "10u", "10v", "10fg", "ssrd", "sp", "tcc"}
 SFC_PARAMS = {"oper": (OPER_SFC, "ifs_oper_sfc"), "enfo": ({"10fg"}, "ifs_ens_gust")}
 INDIA_BOX = {"subregion": "", "leftlon": 68, "rightlon": 98, "toplat": 38, "bottomlat": 6}
 #: The NOMADS filter rejects a request naming a field the file lacks: the GEFS 0.5 degree files

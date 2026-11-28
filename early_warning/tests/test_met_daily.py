@@ -210,3 +210,20 @@ def test_bulletin_weather_takes_humidity_and_et0_from_ecmwf_only():
     assert b["drying"].iloc[1] == "Poor"  # 80 % rain chance overrides the ET0 class
     with pytest.raises(ValueError):
         bulletin_weather(gefs.assign(model="gefs"))
+
+
+
+def test_cloud_pct_is_the_daytime_mean_of_total_cloud_cover():
+    """CHG-1035: tcc (0-1) at 03, 06, 09, 12 UTC averaged as %, other hours ignored."""
+    run = pd.Timestamp("2026-11-27T12:00Z")
+    rows = []
+    # steps 15-24 from a 12 UTC run = 03-12 UTC on the 28th (daytime); 27-36 = evening and night
+    for h, v in ((15, 0.2), (18, 0.4), (21, 0.6), (24, 0.8), (27, 1.0), (30, 1.0), (33, 1.0), (36, 1.0)):
+        rows.append({"model": "ifs_oper_sfc", "site_id": "S1", "member": 0, "run_time": run, "short_name": "tcc",
+                     "units": "(0 - 1)", "step_type": "instant", "start_step": h, "end_step": h,
+                     "valid_time": run + pd.Timedelta(hours=h), "value": v})
+    out = daily_weather(pd.DataFrame(rows), {"S1": 13.0})
+    day = out[out["day_end"] == pd.Timestamp("2026-11-29T00:00Z")]
+    assert day["cloud_pct"].iloc[0] == pytest.approx(50.0)   # mean of 0.2, 0.4, 0.6, 0.8; night cloud ignored
+    no_tcc = daily_weather(pd.DataFrame(rows).assign(short_name="2t"), {"S1": 13.0})
+    assert no_tcc["cloud_pct"].isna().all()

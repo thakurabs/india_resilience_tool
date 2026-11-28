@@ -61,7 +61,7 @@ SENDER = "IRT Forecasts <reews-not-configured@example.invalid>"
 DAY_COLUMNS = ["site_id", "day_no", "outlook", "day_start", "day_end", "day_label", "members", "ifs_members",
                "gefs_members", "rain_chance", "rain_low_mm", "rain_high_mm", "rain_timing", "tmax_c", "tmin_c",
                "rh_mean_pct", "wind_kmh", "gust_kmh", "wind_from", "et0_mm", "drying",
-               "week_low_mm", "week_high_mm", "wet_days"]
+               "week_low_mm", "week_high_mm", "wet_days", "cloud_pct"]
 
 
 # ---------------------------------------------------------------- rain

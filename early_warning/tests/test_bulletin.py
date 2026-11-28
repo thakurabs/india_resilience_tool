@@ -216,4 +216,18 @@ def test_chance_is_labelled_and_notes_explain_light_rain_and_week_total():
     _s, text, page = b.render(SITE, d, RUN)
     assert "chance of rain (2.5 mm or more)" in page and "(2.5 mm+)" in page
     assert "less than the daily highs added up" in page and "less than the daily highs added up" in text
-    assert "possible: 20–49%" in page and "one drop from 10%" not in page
+    assert "rain possible, 20–49%" in page and "one drop from 10%" not in page
+
+
+
+def test_sky_icon_follows_rain_first_then_cloud_cover():
+    from early_warning import bulletin_html as h
+    assert [h.sky_class(c) for c in (0, 29.9, 30, 69.9, 70, 100, float("nan"))] == [
+        "clear", "clear", "partly", "partly", "cloudy", "cloudy", None]
+    assert h.icon_kind(0.6, 5) == "likely" and h.icon_kind(0.3, 5) == "possible"   # rain wins over sky
+    assert h.icon_kind(0.1, 10) == "clear" and h.icon_kind(0.1, 50) == "partly" and h.icon_kind(0.0, 90) == "cloudy"
+    assert h.icon_kind(0.0, None) is None                                           # dash only without cloud data
+    d = b.bulletin_days(_tables(), [SITE]).assign(rain_chance=0.0, cloud_pct=10.0)
+    page = h.render_html(SITE, d, RUN, 81, subject="S")
+    assert "cid:clear" in page and ">Clear</span>" in page and "cid:likely" not in page
+    assert set(h.images(page)) == {"logo", "clear"}                                 # only the images used
