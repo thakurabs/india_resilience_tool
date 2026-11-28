@@ -184,3 +184,36 @@ def test_wind_text_heavy_rain_notice_and_drying_chip():
     assert "Heavy rain possible:" in page and "64.5 mm" in page
     assert "Heavy rain possible" not in h.render_html(SITE, d, RUN, 81, subject="S")
     assert "#a5281f" in h._chip("Poor") and h._chip(None) == "—"
+
+
+def test_consistency_guard_timing_wording_follows_the_chance():
+    from early_warning import bulletin_html as h
+    assert h.timing_phrase(0.68, "afternoon") == "Rain most likely in the <b>afternoon</b>"
+    assert h.timing_phrase(0.30, "afternoon") == "Light shower likely in the <b>afternoon</b> (mostly under 2.5 mm)"
+    assert h.timing_phrase(0.30, "") == "No part of the day stands out for rain"
+    assert h.timing_cell(0.68, "afternoon") == "Afternoon" and h.timing_cell(0.30, "afternoon") == "Afternoon (light)"
+    assert h.timing_cell(0.9, "") == "—"
+
+
+def test_consistency_guard_one_threshold_set_for_icon_summary_and_subject():
+    """Regression guard (2026-11-28 audit): a one-drop icon at 10-19 % contradicted 'dry' in the summary."""
+    from early_warning import bulletin_html as h
+    t0 = pd.Timestamp("2026-11-26T00:00Z")
+    for chance in (0.0, 0.05, 0.15, 0.19, 0.20, 0.35, 0.49, 0.50, 0.9):
+        icon = h._icon(chance, 30)
+        icon_kind = "likely" if "cid:likely" in icon else "possible" if "cid:possible" in icon else "dry"
+        days = pd.DataFrame({"day_no": range(1, 8), "rain_chance": [chance] + [0.0] * 6, "rain_high_mm": 5.0,
+                             "rain_low_mm": 1.0, "day_start": [t0 + pd.Timedelta(days=i) for i in range(7)]})
+        text = h.summary(days)
+        summary_kind = "likely" if "rain likely today" in text.lower() else "possible" if "today" in text else "dry"
+        subject = b.subject_line(SITE, days, RUN)
+        subject_kind = "likely" if "Rain likely" in subject else "possible" if "Rain possible" in subject else "dry"
+        assert icon_kind == summary_kind == subject_kind, (chance, icon_kind, summary_kind, subject_kind)
+
+
+def test_chance_is_labelled_and_notes_explain_light_rain_and_week_total():
+    d = b.bulletin_days(_tables(), [SITE])
+    _s, text, page = b.render(SITE, d, RUN)
+    assert "chance of rain (2.5 mm or more)" in page and "(2.5 mm+)" in page
+    assert "less than the daily highs added up" in page and "less than the daily highs added up" in text
+    assert "possible: 20–49%" in page and "one drop from 10%" not in page

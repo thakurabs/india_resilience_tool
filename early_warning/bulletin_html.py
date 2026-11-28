@@ -17,8 +17,8 @@ Definitions: chance of rain = share of members with at least 2.5 mm that day; li
 percentile of the members' daily totals; 7-day rain = 25th-75th percentile of the members' 7-day
 totals (:func:`early_warning.bulletin.week_totals`); a wet day has a chance of 50 % or more; drying
 from FAO-56 ET0 (Good >= 5, Fair 3-5, Poor < 3 mm/day, Poor when rain is likely). Units: deg C, mm,
-km/h, %. Days run 05:30-05:30 IST. A missing value shows "—". Icons: three drops at 50 % or more,
-one drop from 10 %, a dash below 10 %.
+km/h, %. Days run 05:30-05:30 IST. A missing value shows "—". One threshold set everywhere: rain
+likely at 50 % or more (three-drop icon), possible 20-49 % (one drop), dry below 20 % (dash).
 """
 from __future__ import annotations
 
@@ -33,7 +33,10 @@ from .config import ARCGIS_ITEMS, MAIL_REPLY_TO, PACKAGE_DIR
 
 ASSETS = PACKAGE_DIR / "assets"
 IMAGES = {"logo": "irt_logo.png", "likely": "rain_likely.png", "possible": "rain_possible.png"}
-LIKELY, POSSIBLE, SHOWERS = 0.5, 0.10, 0.2
+#: One set of thresholds for icons, summary, subject and panel (CHG-1034 consistency audit, 2026-11-28):
+#: dry below 20 %, rain possible 20-49 %, rain likely 50 % or more (chance of at least 2.5 mm in the day).
+LIKELY, POSSIBLE = 0.5, 0.2
+SHOWERS = POSSIBLE
 #: IMD "heavy rain" starts at 64.5 mm in 24 h; flagged when a day's likely range reaches it.
 HEAVY_MM = 64.5
 #: Logo display size; the PNG is 3x this (sharp on phones and high-density screens).
@@ -95,6 +98,25 @@ def _wind_cell(direction, speed, gust) -> str:
     top = _nowrap(_e(f"{direction or DASH} {_num(speed)}"))
     return top + (f'<br><span style="white-space:nowrap;font-size:12px;color:{MUTED}">gust {_num(gust)}</span>'
                   if _ok(gust) else "")
+
+
+def timing_phrase(chance, timing: str) -> str:
+    """Day-1 panel timing line. Timing counts ECMWF members with >= 1 mm in a 6-hour block; the chance
+    counts all members with >= 2.5 mm in the day. When the chance is below 50 % a named block means a
+    light shower, said so (user ruling 2026-11-28, option B)."""
+    if not timing:
+        return "No part of the day stands out for rain"
+    if _ok(chance) and chance >= LIKELY:
+        return f"Rain most likely in the <b>{_e(timing)}</b>"
+    return f"Light shower likely in the <b>{_e(timing)}</b> (mostly under 2.5 mm)"
+
+
+def timing_cell(chance, timing: str) -> str:
+    """Table timing: "Afternoon", or "Afternoon (light)" when the chance of 2.5 mm is below 50 %."""
+    if not timing:
+        return DASH
+    t = timing.capitalize()
+    return t if _ok(chance) and chance >= LIKELY else f"{t} (light)"
 
 
 def day_name(t: pd.Timestamp, day_no: int) -> str:
@@ -249,8 +271,7 @@ def render_html(site, days: pd.DataFrame, run_time: pd.Timestamp, members: int, 
                      f'{_e(summary(days))}</p>'
                      f'<p style="margin:0;{FONT};font-size:14px;line-height:1.45;color:#514136">{week}</p>')
 
-    timing = (f"Rain most likely in the <b>{_e(first.rain_timing)}</b>" if first.rain_timing
-              else "No part of the day stands out for rain")
+    timing = timing_phrase(first.rain_chance, first.rain_timing)
     facts = " &nbsp;·&nbsp; ".join(_nowrap(x) for x in (
         f"<b>Humidity</b> {_num(first.rh_mean_pct, '{:.0f}%')}",
         f"<b>Wind</b> {_e(wind_text(first.wind_from, first.wind_kmh, first.gust_kmh))} km/h",
@@ -266,7 +287,8 @@ def render_html(site, days: pd.DataFrame, run_time: pd.Timestamp, members: int, 
                        f'<span style="font-size:18px;color:{MUTED}"> / {_num(first.tmin_c)}°C</span>')
              + f'<br>high / low</td>'
              f'<td width="50%" valign="top" style="{FONT};font-size:14px;line-height:1.55;color:#514136">'
-             f'<b style="color:{BLUE};font-size:18px">{_pct(first.rain_chance)}</b> chance of rain<br>'
+             f'<b style="color:{BLUE};font-size:18px">{_pct(first.rain_chance)}</b> chance of rain '
+             f'<span style="font-size:12px;color:{MUTED};white-space:nowrap">(2.5 mm+)</span><br>'
              f'<b>{mm_range(first.rain_low_mm, first.rain_high_mm)}</b> likely<br>{timing}</td></tr></table>'
              f'<p style="margin:10px 0 0;{FONT};font-size:14px;line-height:1.7;color:#514136">{facts}</p>'
              f'</td></tr></table>')
@@ -275,11 +297,11 @@ def render_html(site, days: pd.DataFrame, run_time: pd.Timestamp, members: int, 
     # narrow week-1 details table. Every number appears once.
     short = lambda r: r.day_start.tz_convert(IST).strftime("%a %d")  # noqa: E731
     details = _table(["Day", "Timing", "Humidity", "Wind (km/h)", "Drying"],
-                     [[short(r), _e((r.rain_timing or DASH).capitalize()), _num(r.rh_mean_pct, "{:.0f}%"),
+                     [[short(r), _e(timing_cell(r.rain_chance, r.rain_timing)), _num(r.rh_mean_pct, "{:.0f}%"),
                        _wind_cell(r.wind_from, r.wind_kmh, r.gust_kmh), _chip(r.drying)] for r in full.itertuples()])
     week2 = (_gap(18) + _strip(outlook, "Week 2 outlook", "Less certain than week 1.", muted=True)) if len(outlook) else ""
     body = (header + notice + summary_block + panel + _gap(22)
-            + _strip(full, "Week 1", "High and low (°C), chance of rain, likely rain (mm)", muted=False)
+            + _strip(full, "Week 1", "High and low (°C), chance of rain (2.5 mm or more), likely rain (mm)", muted=False)
             + week2 + _gap(18) + _h2("Week 1 details", "Rain timing, humidity, wind and drying") + details)
     return _page(site, body, subject, members)
 
@@ -310,12 +332,14 @@ def _page(site, body: str, subject: str, members: int = 0) -> str:
     reply = f"mailto:{reply_to}?subject={quote('Re: ' + subject if subject else 'IRT Forecasts')}"
     items = [
         f"<b>Chance of rain:</b> the share of {members or 81} forecasts (ECMWF and NOAA) that give at least 2.5 mm that day.",
-        "<b>Rain (mm):</b> the likely range, the middle half of those forecasts. The 7-day figure is the same range for "
-        "the week's total; a wet day has a 50% chance or more.",
-        "<b>Timing:</b> the parts of the day when most ECMWF forecasts give 1 mm or more.",
+        "<b>Rain (mm):</b> the likely range, the middle half of those forecasts; small amounts can fall on a day with a "
+        "low chance. The 7-day figure is the same range for the week's total, so it is less than the daily highs "
+        "added up (wet days rarely all reach their high end). A wet day has a 50% chance or more.",
+        "<b>Timing:</b> the parts of the day when most ECMWF forecasts give 1 mm or more; marked light when the chance "
+        "of 2.5 mm is below 50%.",
         f"<b>Drying:</b> how fast an open surface dries, from the {fao}; Poor when rain is likely.",
-        "Each day runs from 05:30 to 05:30 IST. Icons: three drops at a 50% chance or more, one drop from 10%. "
-        "Days 8–14 are less certain.",
+        "Each day runs from 05:30 to 05:30 IST. Rain likely: 50% or more (three drops); rain possible: 20–49% "
+        "(one drop); dry: below 20%. Days 8–14 are less certain.",
     ]
     note_items = "".join(f'<li style="margin:0 0 5px">{x}</li>' for x in items)
     footer = (f'{_gap(22)}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid {RULE}">'

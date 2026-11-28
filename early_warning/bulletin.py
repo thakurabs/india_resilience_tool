@@ -232,7 +232,7 @@ def _rain(r) -> str:
 
 
 def _rows(days: pd.DataFrame) -> tuple[list[list[str]], list[list[str]]]:
-    from .bulletin_html import DASH, mm_range, wind_text
+    from .bulletin_html import DASH, mm_range, timing_cell, wind_text
 
     full, outlook = [], []
     for r in days.itertuples():
@@ -242,7 +242,7 @@ def _rows(days: pd.DataFrame) -> tuple[list[list[str]], list[list[str]]]:
         if r.outlook:
             outlook.append(base + [temp])
         else:
-            full.append(base + [(r.rain_timing or DASH).capitalize(), temp, _num(r.rh_mean_pct, "{:.0f}%"),
+            full.append(base + [timing_cell(r.rain_chance, r.rain_timing), temp, _num(r.rh_mean_pct, "{:.0f}%"),
                                 wind_text(r.wind_from, r.wind_kmh, r.gust_kmh), r.drying or DASH])
     return full, outlook
 
@@ -253,7 +253,10 @@ NOTES = [
     "Each day runs from 05:30 to 05:30 IST.",
     f"Chance of rain: share of {{members}} forecasts (ECMWF and NOAA ensembles) giving at least "
     f"{RAIN_DAY_MM:g} mm that day. Likely rain: the middle half of those forecasts.",
-    "Rain timing: parts of the day when at least half the ECMWF forecasts give 1 mm or more.",
+    "Rain timing: parts of the day when at least half the ECMWF forecasts give 1 mm or more; marked light "
+    "when the chance of 2.5 mm is below 50%.",
+    "Rain likely: chance of 50% or more; possible: 20-49%; dry: below 20%. The 7-day rain range is for the week's "
+    "total, so it is less than the daily highs added up.",
     "Temperature, humidity, wind and drying: ECMWF main forecast. Drying conditions: how fast an open "
     "surface dries (Good, Fair, Poor), from the FAO-56 reference evaporation; Poor when rain is likely.",
     "Days 8-14 are an outlook and less certain than days 1-7.",
