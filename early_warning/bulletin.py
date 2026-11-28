@@ -61,7 +61,7 @@ SENDER = "IRT Forecasts <reews-not-configured@example.invalid>"
 DAY_COLUMNS = ["site_id", "day_no", "outlook", "day_start", "day_end", "day_label", "members", "ifs_members",
                "gefs_members", "rain_chance", "rain_low_mm", "rain_high_mm", "rain_timing", "tmax_c", "tmin_c",
                "rh_mean_pct", "wind_kmh", "gust_kmh", "wind_from", "et0_mm", "drying",
-               "week_low_mm", "week_high_mm", "wet_days", "cloud_pct"]
+               "week_low_mm", "week_high_mm", "wet_days", "cloud_pct", "rain_possible_mm"]
 
 
 # ---------------------------------------------------------------- rain
@@ -126,10 +126,35 @@ def _timing_text(blocks: pd.DataFrame, day_start: pd.Timestamp, day_end: pd.Time
 def load_run(run: str, units_dir: Path = FORECAST_UNITS_DIR) -> dict[str, pd.DataFrame | None]:
     """The run's tables the bulletin uses; a missing table is None."""
     out = {}
-    for model in ("ifs_ens", "gefs", "ifs_oper_sfc"):
+    for model in ("ifs_ens", "gefs", "ifs_oper_sfc", "ifs_ens_nb"):
         p = units_dir / f"model={model}" / f"run={run}.parquet"
         out[model] = pd.read_parquet(p) if p.exists() else None
     return out
+
+
+#: "Up to N mm possible" (CHG-1037): the 90th percentile across ECMWF ensemble members of each member's
+#: wettest grid point within 25 km of the site (neighbourhood maximum, NMEP; Schwartz and Sobash 2017).
+POSSIBLE_PCTL = 0.9
+
+
+def possible_rain(nb: pd.DataFrame | None, windows_end_hour: int = 0) -> pd.DataFrame:
+    """Per site and day (ending 00 UTC, or ``windows_end_hour``): ``rain_possible_mm`` (NMEP 90th percentile).
+
+    ``nb`` is the ``ifs_ens_nb`` table (ensemble tp since run start at every grid point within 25 km).
+    Runs fetched before CHG-1037 have no table: the result is empty and the bulletin shows no figure.
+    """
+    cols = ["site_id", "day_end", "rain_possible_mm"]
+    if nb is None or nb.empty:
+        return pd.DataFrame(columns=cols)
+    from .rainfall import forecast_rolling_24h
+
+    f = nb.assign(model="nb", member=nb["member"] * 1000 + nb["point"])
+    w = forecast_rolling_24h(f[["site_id", "model", "member", "run_time", "step_h", "tp_mm_since_run_start"]])
+    w = w[w["window_end"].dt.hour == windows_end_hour]
+    w = w.assign(true_member=w["member"] // 1000)
+    wettest = w.groupby(["site_id", "true_member", "window_end"])["rain_mm_24h"].max().reset_index()
+    p = wettest.groupby(["site_id", "window_end"])["rain_mm_24h"].quantile(POSSIBLE_PCTL).reset_index()
+    return p.rename(columns={"window_end": "day_end", "rain_mm_24h": "rain_possible_mm"})[cols]
 
 
 def week_totals(members: pd.DataFrame, days: pd.DataFrame) -> pd.DataFrame:
@@ -176,6 +201,7 @@ def bulletin_days(tables: dict[str, pd.DataFrame | None], units: list[Site]) -> 
     d["wind_from"] = d["wind_dir_compass"]
     d.loc[d["rain_chance"] >= 0.5, "drying"] = "Poor"
     d = d.merge(week_totals(member_days, d), on="site_id", how="left")
+    d = d.merge(possible_rain(tables.get("ifs_ens_nb")), on=["site_id", "day_end"], how="left")
     wet = d[(d["day_no"] <= FULL_DAYS) & (d["rain_chance"] >= LIKELY_CHANCE)].groupby("site_id").size()
     d["wet_days"] = d["site_id"].map(wet).fillna(0).astype(int)
     return d.reindex(columns=DAY_COLUMNS).sort_values(["site_id", "day_no"]).reset_index(drop=True)
@@ -232,12 +258,14 @@ def _rain(r) -> str:
 
 
 def _rows(days: pd.DataFrame) -> tuple[list[list[str]], list[list[str]]]:
-    from .bulletin_html import DASH, mm_range, timing_cell, wind_text
+    from .bulletin_html import DASH, mm_range, possible_mm, timing_cell, wind_text
 
     full, outlook = [], []
     for r in days.itertuples():
         d = r.day_start.tz_convert(IST).strftime("%a %d")
-        base = [d, _pct(r.rain_chance).replace(" ", ""), mm_range(r.rain_low_mm, r.rain_high_mm, unit=False)]
+        n = possible_mm(r)
+        base = [d, _pct(r.rain_chance).replace(" ", ""), mm_range(r.rain_low_mm, r.rain_high_mm, unit=False),
+                f"{n:.0f}" if n else DASH]
         temp = f"{_num(r.tmax_c)} / {_num(r.tmin_c)}"
         if r.outlook:
             outlook.append(base + [temp])
@@ -247,14 +275,16 @@ def _rows(days: pd.DataFrame) -> tuple[list[list[str]], list[list[str]]]:
     return full, outlook
 
 
-FULL_HEAD = ["Day", "Chance", "Rain (mm)", "Timing", "High / low °C", "Humidity", "Wind (km/h)", "Drying"]
-OUTLOOK_HEAD = ["Day", "Chance", "Rain (mm)", "High / low °C"]
+FULL_HEAD = ["Day", "Chance", "Rain (mm)", "Up to (mm)", "Timing", "High / low °C", "Humidity", "Wind (km/h)", "Drying"]
+OUTLOOK_HEAD = ["Day", "Chance", "Rain (mm)", "Up to (mm)", "High / low °C"]
 NOTES = [
     "Each day runs from 05:30 to 05:30 IST.",
     f"Chance of rain: share of {{members}} forecasts (ECMWF and NOAA ensembles) giving at least "
     f"{RAIN_DAY_MM:g} mm that day. Likely rain: the middle half of those forecasts.",
     "Rain timing: parts of the day when at least half the ECMWF forecasts give 1 mm or more; marked light "
     "when the chance of 2.5 mm is below 50%.",
+    "Up to (mm): the wettest 1 in 10 ECMWF ensemble forecasts within 25 km of the site (neighbourhood maximum, NMEP; "
+    "Schwartz & Sobash, 2017, https://doi.org/10.1175/MWR-D-16-0400.1); shown when well above the likely range.",
     "Rain likely: chance of 50% or more; possible: 20-49%; dry: below 20%. The 7-day rain range is for the week's "
     "total, so it is less than the daily highs added up.",
     "Temperature, humidity, wind and drying: ECMWF main forecast. Drying conditions: how fast an open "

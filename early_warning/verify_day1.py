@@ -243,6 +243,9 @@ def check_day(day: pd.Timestamp, units, units_dir: Path = FORECAST_UNITS_DIR, im
     d1 = days[days["day_no"] == 1].set_index("site_id")
     win_start = pd.Timestamp(f"{day:%Y-%m-%d}T03:00Z")
     win = window_rain(tables, win_start, win_start + pd.Timedelta(days=1)).set_index("site_id")
+    from .bulletin import possible_rain  # CHG-1037: NMEP "up to N mm possible" over IMD's window
+    pos = possible_rain(tables.get("ifs_ens_nb"), windows_end_hour=3)
+    pos = pos[pos["day_end"] == win_start + pd.Timedelta(days=1)].set_index("site_id")["rain_possible_mm"]
     stations = airports() if stations is None else stations
     hours = min(360, int((pd.Timestamp.now(tz="UTC") - win_start).total_seconds() // 3600) + 30)
     cache: dict[str, list] = {}
@@ -273,6 +276,7 @@ def check_day(day: pd.Timestamp, units, units_dir: Path = FORECAST_UNITS_DIR, im
              "fc_cloud": f.cloud_pct, "fc_sky": sky_class(f.cloud_pct)}
         if u.site_id in win.index:
             r.update(win.loc[u.site_id].to_dict())
+        r["fc_win_possible"] = float(pos.get(u.site_id, np.nan))
         r["obs_rain"] = imd_at(grid, u.latitude, u.longitude)
         r["rain_verdict"] = rain_verdict(r.get("fc_win_chance", f.rain_chance), r["obs_rain"])
         r["amount_flag"] = amount_flag(r["obs_rain"], r.get("fc_win_p90", np.nan), r.get("fc_win_high", np.nan))
@@ -311,7 +315,10 @@ def scorecard(history: pd.DataFrame, end_day: pd.Timestamp, days: int) -> dict:
     rain_days = int(v.get("hit", 0) + v.get("missed rain", 0) + v.get("possible, rained", 0))
     scored = int(v.get("hit", 0) + v.get("missed rain", 0) + v.get("false alarm", 0) + v.get("correct dry", 0))
     under = int((h["amount_flag"].fillna("").astype(str) != "").sum()) if "amount_flag" in h else 0
-    return {"site_days": len(h), "rain_days": rain_days, "under": under, "hits": int(v.get("hit", 0)), "missed": int(v.get("missed rain", 0)),
+    big = h[h["obs_rain"] >= AMOUNT_FLAG_MM] if "obs_rain" in h else h.iloc[0:0]
+    poss_ok = (big["fc_win_possible"] >= AMOUNT_FLAG_MM) if "fc_win_possible" in big else pd.Series(dtype=bool)
+    return {"site_days": len(h), "rain_days": rain_days, "under": under,
+            "big": int(poss_ok.notna().sum() if len(poss_ok) else 0), "big_warned": int(poss_ok.sum()) if len(poss_ok) else 0, "hits": int(v.get("hit", 0)), "missed": int(v.get("missed rain", 0)),
             "false_alarms": int(v.get("false alarm", 0)),
             "correct": int(v.get("hit", 0) + v.get("correct dry", 0)), "scored": scored,
             "tmax_mae": float((h["fc_tmax"] - h["obs_tmax"]).abs().mean()) if "obs_tmax" in h else float("nan"),
@@ -338,7 +345,8 @@ def report_html(day: pd.Timestamp, res: pd.DataFrame, history: pd.DataFrame) -> 
         label, colour = VERDICT_STYLE.get(r.rain_verdict, (r.rain_verdict, INK))
         fc_rain = (f"{_f(getattr(r, 'fc_win_chance', np.nan) * 100)}%, "
                    f"{_f(getattr(r, 'fc_win_low', np.nan))}–{_f(getattr(r, 'fc_win_high', np.nan))} mm"
-                   f'<br><span style="color:{MUTED};font-size:11px">wettest {_f(getattr(r, "fc_win_max", np.nan))} mm</span>')
+                   f'<br><span style="color:{MUTED};font-size:11px">up to {_f(getattr(r, "fc_win_possible", np.nan))} mm '
+                   f'(NMEP 25 km) · wettest {_f(getattr(r, "fc_win_max", np.nan))} mm</span>')
         flag = getattr(r, "amount_flag", "")
         flag = (f'<br><span style="color:#a5281f;font-weight:bold">⚠️ {html.escape(flag)}</span>'
                 if isinstance(flag, str) and flag else "")
@@ -363,6 +371,7 @@ def report_html(day: pd.Timestamp, res: pd.DataFrame, history: pd.DataFrame) -> 
         return (f"<b>Last {n} days</b> ({s['site_days']} site-days): rain calls right {s['correct']}/{s['scored']}; "
                 f"rain days caught {s['hits']}, missed {s['missed']}; false alarms {s['false_alarms']}; "
                 f"much more rain than forecast {s['under']}; "
+                f"10 mm+ days with 'up to 10 mm+ possible' {s['big_warned']}/{s['big']}; "
                 f"temperature error (mean, absolute) max {_f(s['tmax_mae'], '{:.1f}')}°, min {_f(s['tmin_mae'], '{:.1f}')}°.")
     page = (f'<div style="{FONT};color:{INK};max-width:980px">'
             f'<h1 style="font-size:20px;margin:0 0 4px">Day-1 forecast check: {html.escape(issued)}</h1>'

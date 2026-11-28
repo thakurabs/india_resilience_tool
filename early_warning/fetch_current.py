@@ -83,6 +83,12 @@ GEFS_MEMBERS = ["gec00"] + [f"gep{i:02d}" for i in range(1, 31)]
 NOMADS = "https://nomads.ncep.noaa.gov/cgi-bin/"
 NOMADS_GAP_S = 0.6  # about 100 requests a minute; NOMADS blocks faster clients
 _lock = threading.Lock()
+#: CHG-1037: ensemble rain is also kept at every grid point within this distance of each site, for the
+#: bulletin's "up to N mm possible" (neighbourhood maximum, NMEP; Schwartz and Sobash 2017). 25 km
+#: chosen by the 27 Oct - 27 Nov 2026 backtest against IMD (possible_rain_backtest).
+NEIGHBOUR_KM = 25.0
+NB_COLUMNS = ["site_id", "member", "run_time", "step_h", "point", "grid_lat", "grid_lon", "grid_dist_km",
+              "tp_mm_since_run_start"]
 
 
 class NoMessages(RuntimeError):
@@ -200,9 +206,72 @@ def publication_time(run: datetime, stream: str, step_h: int, tries: int = 6) ->
     return None
 
 
+def _km(a: float, b: float, c: float, d: float) -> float:
+    import math
+    p = math.pi / 180
+    return 6371 * 2 * math.asin(math.sqrt(math.sin((c - a) * p / 2) ** 2
+                                          + math.cos(a * p) * math.cos(c * p) * math.sin((d - b) * p / 2) ** 2))
+
+
+def neighbour_points(geometry: tuple, sites: list[Site], radius_km: float = NEIGHBOUR_KM) -> dict[str, list[tuple]]:
+    """site_id -> [(flat index, lat, lon, km)] of the grid points within ``radius_km`` of the site.
+
+    ``geometry`` = (Ni, Nj, lat of first point, lon of first point, dlat, dlon) of a regular
+    lat/lon grid scanned north to south and west to east (ECMWF open data: 90N, 180E, 0.25 deg).
+    The nearest point is always included (it lies within half a grid diagonal).
+    """
+    ni, nj, lat0, lon0, dlat, dlon = geometry
+    out = {}
+    for s in sites:
+        r0 = round((lat0 - s.latitude) / dlat)
+        c0 = round(((s.longitude - lon0) % 360.0) / dlon)
+        span = int(radius_km // (111.0 * min(dlat, dlon))) + 2
+        pts = []
+        for dr in range(-span, span + 1):
+            for dc in range(-span, span + 1):
+                r, c = r0 + dr, (c0 + dc) % ni
+                if not 0 <= r < nj:
+                    continue
+                la, lo = lat0 - r * dlat, (lon0 + c * dlon + 180.0) % 360.0 - 180.0
+                d = _km(s.latitude, s.longitude, la, lo)
+                if d <= radius_km or (dr == 0 and dc == 0):
+                    pts.append((r * ni + c, la, lo, d))
+        out[s.site_id] = sorted(pts, key=lambda p: p[3])
+    return out
+
+
+def decode_neighbourhood(message: bytes, sites: list[Site], run: datetime, step_h: int,
+                         cache: dict) -> list[dict]:
+    """Ensemble tp (mm since run start) at every grid point within NEIGHBOUR_KM of each site."""
+    gid = eccodes.codes_new_from_message(message)
+    try:
+        g = lambda k: eccodes.codes_get(gid, k)  # noqa: E731
+        geometry = (g("Ni"), g("Nj"), g("latitudeOfFirstGridPointInDegrees"), g("longitudeOfFirstGridPointInDegrees"),
+                    g("jDirectionIncrementInDegrees"), g("iDirectionIncrementInDegrees"))
+        if geometry not in cache:
+            cache[geometry] = neighbour_points(geometry, sites)
+        pts = cache[geometry]
+        flat = [p[0] for sid in pts for p in pts[sid]]
+        vals = eccodes.codes_get_double_elements(gid, "values", flat)
+        scale = 1000.0 if g("units") == "m" else 1.0
+        member, miss = int(g("number")), g("missingValue")
+    finally:
+        eccodes.codes_release(gid)
+    rows, k = [], 0
+    for sid, plist in pts.items():
+        for n, (_i, la, lo, d) in enumerate(plist):
+            v = vals[k]
+            k += 1
+            rows.append({"site_id": sid, "member": member, "run_time": run, "step_h": step_h, "point": n,
+                         "grid_lat": la, "grid_lon": lo, "grid_dist_km": round(d, 1),
+                         "tp_mm_since_run_start": None if v == miss else float(v) * scale})
+    return rows
+
+
 def fetch_ifs_rain(run: datetime, sites: list[Site], steps: list[int]) -> None:
     """IFS main forecast and ensemble rain, archive format (mm since run start)."""
     root, manifest = RAW_ECMWF / f"run={run:%Y%m%d%H}", {"run": f"{run:%Y%m%d%H}", "streams": {}}
+    nb_rows, nb_cache = [], {}
     for stream in ("oper", "enfo"):
         t0, rows, files = time.time(), [], []
         # A step served by AWS keeps its own time; otherwise the run's last step stands for the run.
@@ -211,23 +280,29 @@ def fetch_ifs_rain(run: datetime, sites: list[Site], steps: list[int]) -> None:
         def one(h: int):
             resps, info = _ecmwf_step(run, stream, h, {"tp"}, "")
             out = []
+            nb = []
             for r in resps:
                 for row in _decode(r.content, sites, run, h):
                     row.update(source_last_modified=info["last_modified"] or published, source_host=info["host"],
                                model=STREAMS[stream][1], run_time=run)
                     out.append(row)
-            return info, out
+                if stream == "enfo":
+                    nb += decode_neighbourhood(r.content, sites, run, h, nb_cache)
+            return info, out, nb
 
         with ThreadPoolExecutor(max_workers=3) as pool:
-            for n, (info, out) in enumerate(pool.map(one, steps), 1):
+            for n, (info, out, nb) in enumerate(pool.map(one, steps), 1):
                 files.append(info)
                 rows += out
+                nb_rows += nb
                 if n % 8 == 0 or n == len(steps):
                     log(f"IFS {stream} rain {n}/{len(steps)} steps, {sum(f['bytes'] for f in files) / 1e9:.2f} GB")
         manifest["streams"][stream] = {"mirror": MIRROR[stream], "seconds": round(time.time() - t0, 1),
                                        "bytes": sum(f["bytes"] for f in files), "files": files}
         _manifest(root, "rain", manifest)
         _save(STREAMS[stream][1], run, pd.DataFrame(rows)[RAIN_COLUMNS[:-1]], ["site_id", "member", "step_h"])
+    if nb_rows:  # CHG-1037: neighbourhood rain for "up to N mm possible"
+        _save("ifs_ens_nb", run, pd.DataFrame(nb_rows)[NB_COLUMNS], ["site_id", "member", "point", "step_h"])
 
 
 def fetch_ifs_sfc(run: datetime, sites: list[Site], steps: list[int]) -> None:
@@ -321,7 +396,7 @@ def fetch_noaa(run: datetime, sites: list[Site], steps: list[int]) -> None:
         _save(model, run, pd.DataFrame(rows), ["site_id", "member", "short_name", "end_step"])
 
 
-PARTS = {"ifs_rain": (fetch_ifs_rain, ["ifs_oper", "ifs_ens"]), "ifs_sfc": (fetch_ifs_sfc, ["ifs_oper_sfc", "ifs_ens_gust"]),
+PARTS = {"ifs_rain": (fetch_ifs_rain, ["ifs_oper", "ifs_ens", "ifs_ens_nb"]), "ifs_sfc": (fetch_ifs_sfc, ["ifs_oper_sfc", "ifs_ens_gust"]),
          "noaa": (fetch_noaa, ["gfs", "gefs"])}
 
 

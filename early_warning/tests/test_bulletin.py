@@ -167,10 +167,12 @@ def test_summary_sentence_groups_wet_and_dry_runs():
         return pd.DataFrame({"day_no": range(1, len(chances) + 1), "rain_chance": chances, "rain_high_mm": high,
                              "day_start": [t0 + pd.Timedelta(days=i) for i in range(len(chances))]})
     assert summary(days([0.68, 0.77, 0.44, 0.0, 0.05, 0.35, 0.70])) == (
-        "Rain likely today and tomorrow (up to 8 mm a day); dry Sun and Mon; rain likely Wed (up to 8 mm a day).")
+        "Rain likely today and tomorrow (0–8 mm a day); dry Sun and Mon; rain likely Wed (0–8 mm).")
     assert summary(days([0.0] * 7)) == "Dry for the next 7 days."
     assert summary(days([0.0, 0.3, 0.0, 0.0, 0.25, 0.0, 0.0])) == "Mostly dry; showers possible tomorrow, Mon."
-    assert summary(days([0.9] * 7, high=20)) == "Rain likely today–Wed (up to 20 mm a day)."
+    assert summary(days([0.9] * 7, high=20)) == "Rain likely today–Wed (0–20 mm a day)."
+    with_low = days([0.6] + [0.0] * 6).assign(rain_low_mm=2.2, rain_high_mm=5.4)
+    assert summary(with_low) == "Rain likely today (2–5 mm); dry tomorrow–Wed."   # no "up to" in the summary
 
 
 def test_wind_text_heavy_rain_notice_and_drying_chip():
@@ -231,3 +233,43 @@ def test_sky_icon_follows_rain_first_then_cloud_cover():
     page = h.render_html(SITE, d, RUN, 81, subject="S")
     assert "cid:clear" in page and ">Clear</span>" in page and "cid:likely" not in page
     assert set(h.images(page)) == {"logo", "clear"}                                 # only the images used
+
+
+def test_neighbour_points_cover_25_km_around_the_site_on_the_ecmwf_grid():
+    """CHG-1037: ECMWF open data grid starts at 90N, 180E; Bargur's nearest point is 12.25N 78.50E (11.5 km)."""
+    from early_warning.fetch_current import neighbour_points
+    bargur = Site("BARGUR", "Bargur", "Tamil Nadu", 12.309623, 78.413461)
+    pts = neighbour_points((1440, 721, 90.0, 180.0, 0.25, 0.25), [bargur])["BARGUR"]
+    flat, la, lo, d = pts[0]
+    assert (la, lo) == (12.25, 78.5) and round(d, 1) == 11.5 and flat == round((90 - 12.25) / 0.25) * 1440 + 1034
+    assert 1 < len(pts) <= 6 and all(p[3] <= 25.0 for p in pts)
+
+
+def test_possible_rain_is_the_members_90th_percentile_of_their_wettest_point():
+    run = pd.Timestamp("2026-11-26T12:00Z")
+    rows = []
+    for m in range(10):
+        for point, scale in ((0, 1.0), (1, 3.0)):          # point 1 is three times wetter
+            for step, cum in ((12, 0.0), (36, 2.0 * (m + 1) * scale)):
+                rows.append({"site_id": "S1", "member": m, "run_time": run, "step_h": step, "point": point,
+                             "tp_mm_since_run_start": cum})
+    p = b.possible_rain(pd.DataFrame(rows))
+    day = p[p["day_end"] == pd.Timestamp("2026-11-28T00:00Z")]
+    wettest = [2.0 * (m + 1) * 3.0 for m in range(10)]
+    assert day["rain_possible_mm"].iloc[0] == pytest.approx(np.percentile(wettest, 90))
+    assert b.possible_rain(None).empty
+
+
+def test_possible_amount_shown_only_when_it_adds_and_feeds_the_heavy_notice():
+    from early_warning import bulletin_html as h
+    row = lambda n, high: type("R", (), {"rain_possible_mm": n, "rain_high_mm": high})()  # noqa: E731
+    assert h.possible_mm(row(11.4, 4.8)) == 11.4
+    assert h.possible_mm(row(4.0, 1.0)) is None          # under 5 mm
+    assert h.possible_mm(row(9.0, 8.0)) is None          # not well above the likely range
+    assert h.possible_mm(row(float("nan"), 2.0)) is None
+    dry = lambda n: type("R", (), {"rain_possible_mm": n, "rain_high_mm": 0.0, "rain_chance": 0.14})()  # noqa: E731
+    assert h.possible_mm(dry(8.0)) is None and h.possible_mm(dry(12.0)) == 12.0   # dry day: only from 10 mm
+    d = b.bulletin_days(_tables(), [SITE]).assign(rain_possible_mm=70.0, rain_high_mm=5.0)
+    page = h.render_html(SITE, d, RUN, 81, subject="S")
+    assert "up to <b>70 mm</b> possible" in page and "Heavy rain possible:" in page
+    assert 'href="https://doi.org/10.1175/MWR-D-16-0400.1"' in page and "Schwartz &amp; Sobash, 2017" in page

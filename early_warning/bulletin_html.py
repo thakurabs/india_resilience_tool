@@ -55,6 +55,11 @@ DASHBOARD_URL = f"https://resilienceaction.maps.arcgis.com/apps/dashboards/{ARCG
 FAO56_URL = "https://www.fao.org/4/x0490e/x0490e00.htm"
 FAO56_TEXT = "FAO-56 reference evaporation"
 FAO56_CITE = "Allen et al., 1998"
+#: "Up to N mm possible" (CHG-1037): NMEP, Schwartz and Sobash (2017), Mon. Wea. Rev. 145, 3397-3418.
+NMEP_URL = "https://doi.org/10.1175/MWR-D-16-0400.1"
+NMEP_CITE = "Schwartz & Sobash, 2017"
+POSSIBLE_MIN_MM = 5.0
+DRY_POSSIBLE_MIN_MM = 10.0
 
 INK, MUTED, RULE, BLUE, PANEL, HEAD, STRIPE = "#30251c", "#695748", "#ebe0cf", "#185abc", "#fff0c2", "#ffe8ad", "#faf3e8"
 FONT = "font-family:Arial,Helvetica,sans-serif"
@@ -162,18 +167,38 @@ def summary(days: pd.DataFrame) -> str:
         k, rows = run[0][0], [r for _k, r in run]
         names = [day_name(r.day_start, r.day_no) for r in rows]
         if k == "wet":
-            top = max((r.rain_high_mm for r in rows if _ok(r.rain_high_mm)), default=float("nan"))
-            parts.append(f"rain likely {_span(names)}" + (f" (up to {top:.0f} mm a day)" if _ok(top) and top >= 0.5 else ""))
+            # the likely range, not "up to" (that phrase belongs to the NMEP "possible" amount)
+            lo = min((r.rain_low_mm for r in rows if _ok(getattr(r, "rain_low_mm", None))), default=float("nan"))
+            hi = max((r.rain_high_mm for r in rows if _ok(r.rain_high_mm)), default=float("nan"))
+            rng = mm_range(lo if _ok(lo) else 0.0, hi) if _ok(hi) and hi >= 0.5 else ""
+            per = " a day" if len(rows) > 1 else ""
+            parts.append(f"rain likely {_span(names)}" + (f" ({rng}{per})" if rng else ""))
         elif k == "dry" and len(rows) >= 2:
             parts.append(f"dry {_span(names)}")
     text = "; ".join(parts)
     return text[0].upper() + text[1:] + "."
 
 
+def possible_mm(row) -> float | None:
+    """The "up to N mm possible" amount to show, or None: shown when it is at least 5 mm (10 mm on a dry
+    day, chance below 20 %, so a dry icon never sits next to a small "up to") and adds to the likely
+    range (at least 1.5 times its upper end and 2 mm above it)."""
+    n = getattr(row, "rain_possible_mm", None)
+    chance = getattr(row, "rain_chance", None)
+    floor = DRY_POSSIBLE_MIN_MM if (_ok(chance) and chance < POSSIBLE) else POSSIBLE_MIN_MM
+    if not _ok(n) or n < floor:
+        return None
+    high = getattr(row, "rain_high_mm", None)
+    if _ok(high) and (n < 1.5 * high or n - high < 2.0):
+        return None
+    return float(n)
+
+
 def heavy_days(days: pd.DataFrame) -> pd.DataFrame:
-    """Days 1-7 whose likely rain (upper end) reaches IMD heavy rain, 64.5 mm."""
+    """Days 1-7 whose likely rain (upper end) or "possible" amount reaches IMD heavy rain, 64.5 mm."""
     week = days[days["day_no"] <= 7]
-    return week[week["rain_high_mm"] >= HEAVY_MM]
+    poss = week["rain_possible_mm"] if "rain_possible_mm" in week else pd.Series(float("nan"), index=week.index)
+    return week[(week["rain_high_mm"] >= HEAVY_MM) | (poss >= HEAVY_MM)]
 
 
 def _chip(drying) -> str:
@@ -284,7 +309,8 @@ def render_html(site, days: pd.DataFrame, run_time: pd.Timestamp, members: int, 
     heavy = heavy_days(days)
     notice = ""
     if len(heavy):
-        when = ", ".join(f"{day_name(r.day_start, r.day_no)} (up to {r.rain_high_mm:.0f} mm)" for r in heavy.itertuples())
+        when = ", ".join(f"{day_name(r.day_start, r.day_no)} (up to "
+                         f"{max(r.rain_high_mm, getattr(r, 'rain_possible_mm', 0) or 0):.0f} mm)" for r in heavy.itertuples())
         notice = (f'{_gap(14)}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#fbe3e0" '
                   f'style="background-color:#fbe3e0;border-left:4px solid #a5281f"><tr><td style="padding:10px 12px;{FONT};'
                   f'font-size:14px;line-height:1.45;color:#5c1a14"><b>Heavy rain possible:</b> {_e(when)}. '
@@ -316,7 +342,10 @@ def render_html(site, days: pd.DataFrame, run_time: pd.Timestamp, members: int, 
              f'<td width="50%" valign="top" style="{FONT};font-size:14px;line-height:1.55;color:#514136">'
              f'<b style="color:{BLUE};font-size:18px">{_pct(first.rain_chance)}</b> chance of rain '
              f'<span style="font-size:12px;color:{MUTED};white-space:nowrap">(2.5 mm+)</span><br>'
-             f'<b>{mm_range(first.rain_low_mm, first.rain_high_mm)}</b> likely<br>{timing}</td></tr></table>'
+             f'<b>{mm_range(first.rain_low_mm, first.rain_high_mm)}</b> likely'
+             + (f' &nbsp;·&nbsp; <span style="white-space:nowrap">up to <b>{possible_mm(first):.0f} mm</b> possible</span>'
+                if possible_mm(first) else "")
+             + f'<br>{timing}</td></tr></table>'
              f'<p style="margin:10px 0 0;{FONT};font-size:14px;line-height:1.7;color:#514136">{facts}</p>'
              f'</td></tr></table>')
 
@@ -348,7 +377,9 @@ def _strip(rows: pd.DataFrame, title: str, sub: str, muted: bool) -> str:
                      f'<div style="margin:6px 0 2px">{_bar(r.rain_chance, muted=muted)}</div>'
                      f'<b style="color:{chance_c}">{_pct(r.rain_chance)}</b><br>'
                      f'<span style="font-size:12px;color:{mm_c};white-space:nowrap">'
-                     f'{mm_range(r.rain_low_mm, r.rain_high_mm, unit=False)}</span></td>')
+                     f'{mm_range(r.rain_low_mm, r.rain_high_mm, unit=False)}</span>'
+                     + (f'<br><span style="font-size:11px;color:{MUTED};white-space:nowrap">up to {possible_mm(r):.0f}</span>'
+                        if possible_mm(r) else "") + '</td>')
     return (_h2(title, sub) + '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="table-layout:fixed;'
             f'border-top:1px solid {RULE};border-bottom:1px solid {RULE}"><tr>{"".join(cells)}</tr></table>')
 
@@ -362,6 +393,9 @@ def _page(site, body: str, subject: str, members: int = 0) -> str:
         "<b>Rain (mm):</b> the likely range, the middle half of those forecasts; small amounts can fall on a day with a "
         "low chance. The 7-day figure is the same range for the week's total, so it is less than the daily highs "
         "added up (wet days rarely all reach their high end). A wet day has a 50% chance or more.",
+        f"<b>Up to N mm possible:</b> the wettest 1 in 10 ECMWF ensemble forecasts anywhere within 25 km of the site, a "
+        f'neighbourhood-maximum method (NMEP; <a href="{NMEP_URL}" style="color:{BLUE}">{_e(NMEP_CITE)}</a>) that allows '
+        "for rain bands forecast slightly out of place. Shown when it is well above the likely range.",
         "<b>Timing:</b> the parts of the day when most ECMWF forecasts give 1 mm or more; marked light when the chance "
         "of 2.5 mm is below 50%.",
         f"<b>Drying:</b> how fast an open surface dries, from the {fao}; Poor when rain is likely.",
