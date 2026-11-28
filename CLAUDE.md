@@ -21,6 +21,8 @@ Apply the closest `CLAUDE.md` alongside the applicable `AGENTS.md`.
   dump, report that the query was tried.
 - Report graphify staleness or schema warnings and verify affected claims
   against the source. Graph rebuilds require explicit approval.
+- A claim about what is currently published, displayed, defaulted or decided
+  must cite a repo file read in this session; memory is not a source.
 - Write the **PERFECT HANDOFF POINT** when a chat message clearly asks to
   end or pause the session, such as "wrap up", "handoff", or "stop here for
   today". `/quit` and `/new` never reach Claude, so a handoff must be
