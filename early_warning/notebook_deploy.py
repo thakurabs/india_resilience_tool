@@ -38,7 +38,7 @@ from .config import ARCGIS_ITEMS, DATA_DIR, PACKAGE_DIR, SECRETS_DIR
 
 #: The modules the daily job imports (daily_update and everything it loads), plus the site lists.
 MODULES = ["__init__", "config", "sites", "ecmwf_open", "fetch_current", "rainfall", "met_daily", "bulletin_html", "bulletin",
-           "arcgis_publish", "arcgis_forecast", "mailer", "daily_update"]
+           "arcgis_publish", "arcgis_forecast", "mailer", "daily_update", "verify_day1"]
 DATA_FILES = ["units.csv", "sites.csv", "assets/irt_logo.png", "assets/rain_likely.png", "assets/rain_possible.png",
               "assets/sky_clear.png", "assets/sky_partly.png", "assets/sky_cloudy.png"]
 BUILD_DIR = DATA_DIR / "notebook"
@@ -55,8 +55,13 @@ TIMEOUT_MIN = 180
 SCHEDULE_CRON = "15 20 ? * 1,2,3,4,5,6,7"  # Quartz style: "?" day of month, every weekday
 TASK_TITLE = "ReEWS daily update"
 TASK_MAX_RUNS = 1000
+#: CHG-1036: the private day-1 check, 21:00 IST, after IMD's real-time rainfall is usually published.
+VERIFY_CRON = "30 15 ? * 1,2,3,4,5,6,7"
+VERIFY_TITLE = "ReEWS day-1 check"
 
-PARAMS_CELL = '''# parameters (a run can override these: RUN = "2026112612", EXTRA_ARGS = ["--no-publish"])
+PARAMS_CELL = '''# parameters (a run can override these: RUN = "2026112612", EXTRA_ARGS = ["--no-publish"],
+# MODE = "verify" for the private day-1 check, CHG-1036)
+MODE = "daily"
 RUN = None
 EXTRA_ARGS = []'''
 
@@ -81,10 +86,14 @@ for key, env in (("reply_to", "EWS_MAIL_REPLY_TO"), ("operator_email", "EWS_OPER
 sys.path.insert(0, code)
 print(f"setup {time.time() - t0:.0f} s as {gis.users.me.username}; settings: {sorted(settings)}")'''
 
-RUN_CELL = '''from early_warning import daily_update
-args = ["--apply"] + (["--run", RUN] if RUN else []) + list(settings.get("daily_args", [])) + list(EXTRA_ARGS)
-print("daily_update", " ".join(args))
-rc = daily_update.main(args)
+RUN_CELL = '''if MODE == "verify":
+    from early_warning import verify_day1 as job
+    args = ["--apply"] + list(EXTRA_ARGS)
+else:
+    from early_warning import daily_update as job
+    args = ["--apply"] + (["--run", RUN] if RUN else []) + list(settings.get("daily_args", [])) + list(EXTRA_ARGS)
+print(MODE, " ".join(args))
+rc = job.main(args)
 print(f"exit {rc} after {(time.time() - t0) / 60:.1f} min")
 if rc != 0:
     raise SystemExit(f"daily_update failed with exit code {rc}; see /arcgis/home/reews_data/daily/")'''
@@ -162,12 +171,14 @@ def upload_secrets(gis, src: Path = SECRETS_DIR) -> list[str]:
     return [f.name for f in files]
 
 
-def execute(gis, extra: list[str], run: str | None, timeout: int = TIMEOUT_MIN) -> dict:
-    """Run the notebook once now (headless) with the given daily_update arguments; returns the job record."""
+def execute(gis, extra: list[str], run: str | None, timeout: int = TIMEOUT_MIN, mode: str = "daily") -> dict:
+    """Run the notebook once now (headless) with the given arguments; returns the job record."""
     item = gis.content.get(ARCGIS_ITEMS["notebook"])
-    params = json.dumps({"EXTRA_ARGS": extra, **({"RUN": run} if run else {})})  # one JSON object
+    params = json.dumps({"MODE": mode, "EXTRA_ARGS": extra, **({"RUN": run} if run else {})})  # one JSON object
     nbm = gis.notebook_server[0].notebooksmanager
-    return nbm.execute_notebook(item, update_portal_item=True, parameters=params, timeout=timeout, future=True).result()
+    # only a daily run writes its output back to the item; a check run leaves the item untouched
+    return nbm.execute_notebook(item, update_portal_item=(mode == "daily"), parameters=params, timeout=timeout,
+                                save_parameters=False, future=True).result()
 
 
 def notebook_tasks(gis) -> list:
@@ -179,22 +190,33 @@ def notebook_tasks(gis) -> list:
     return out
 
 
-def schedule(gis, cron: str = SCHEDULE_CRON) -> dict:
-    """Create the nightly task, or update the existing one's time; returns its properties."""
-    tasks = notebook_tasks(gis)
+def schedule(gis, cron: str = SCHEDULE_CRON, title: str = TASK_TITLE, parameters: dict | None = None) -> dict:
+    """Create a scheduled task on the notebook (matched by title), or update it; returns its properties.
+
+    Each task injects its own ``MODE`` and never saves it into the notebook
+    (``saveInjectedParameters: False``): the API's create() defaults to saving, which would let the
+    day-1 check's ``MODE = "verify"`` stick and turn the nightly bulletin run into a check.
+    """
+    parameters = parameters or {"MODE": "daily"}
+    tasks = [t for t in notebook_tasks(gis) if t.properties.get("title") == title]
     if len(tasks) > 1:
-        raise RuntimeError(f"{len(tasks)} tasks on the notebook; expected at most one: {[t.properties.get('id') for t in tasks]}")
+        raise RuntimeError(f"{len(tasks)} tasks titled {title!r}; expected at most one")
     if tasks:
         task = tasks[0]
-        if not task.update(cron=cron, task_type="ExecuteNotebook", occurences=TASK_MAX_RUNS):
-            raise RuntimeError("task update failed")
     else:
         item = gis.content.get(ARCGIS_ITEMS["notebook"])
-        task = gis.users.me.tasks.create(item=item, cron=cron, task_type="ExecuteNotebook",
-                                         occurences=TASK_MAX_RUNS, title=TASK_TITLE)
+        task = gis.users.me.tasks.create(item=item, cron=cron, task_type="ExecuteNotebook", occurences=TASK_MAX_RUNS,
+                                         title=title, parameters=parameters)
         if isinstance(task, dict):
             raise RuntimeError(f"task not created: {task}")
-    return task.properties
+    fixed = {"notebookParameters": parameters, "saveInjectedParameters": False}
+    if not task.update(cron=cron, task_type="ExecuteNotebook", occurences=TASK_MAX_RUNS, parameters=fixed):
+        raise RuntimeError("could not set the task's parameters")
+    props = task.properties
+    saved = (props.get("parameters") or {}).get("saveInjectedParameters")
+    if saved is not False:
+        raise RuntimeError(f"task {title!r} would save injected parameters ({props.get('parameters')})")
+    return props
 
 
 def notebook_output(gis) -> str:
@@ -217,7 +239,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--upload-secrets", action="store_true", help=f"WRITE: copy {SECRET_FILES} from {SECRETS_DIR}")
     parser.add_argument("--execute", action="store_true", help="run the notebook once now (headless)")
     parser.add_argument("--run", help="forecast run for --execute (default: the job's latest 12 UTC run)")
+    parser.add_argument("--mode", default="daily", choices=["daily", "verify"], help="notebook mode for --execute")
     parser.add_argument("--schedule", action="store_true", help=f"WRITE: nightly task at cron '{SCHEDULE_CRON}' (UTC)")
+    parser.add_argument("--schedule-verify", action="store_true",
+                        help=f"WRITE: private day-1 check task at cron '{VERIFY_CRON}' (UTC, CHG-1036)")
     args = parser.parse_args(argv)
     zip_path = build_zip(BUILD_DIR / "reews_daily_job_code.zip")
     nb_path = BUILD_DIR / "reews_daily_job.ipynb"
@@ -226,7 +251,7 @@ def main(argv: list[str] | None = None) -> int:
     secrets = [f for f in SECRET_FILES if (SECRETS_DIR / f).exists()]
     print(f"items: code {ARCGIS_ITEMS.get('notebook_code') or 'not created'}, notebook {ARCGIS_ITEMS.get('notebook') or 'not created'}; "
           f"private files ready in {SECRETS_DIR}: {secrets or 'none'}")
-    if not (args.upload_code or args.upload_secrets or args.execute or args.schedule):
+    if not (args.upload_code or args.upload_secrets or args.execute or args.schedule or args.schedule_verify):
         print("nothing sent: --upload-code, --upload-secrets and --execute write to or run on ArcGIS Online")
         return 0
     gis = _gis()
@@ -234,18 +259,22 @@ def main(argv: list[str] | None = None) -> int:
         print(upload_code(gis, zip_path, nb_path))
     if args.upload_secrets:
         print(f"uploaded to /arcgis/home/{PRIVATE_FOLDER}: {upload_secrets(gis)}")
+    if args.schedule_verify:
+        props = schedule(gis, VERIFY_CRON, VERIFY_TITLE, {"MODE": "verify"})
+        print("verify task:", {k: props.get(k) for k in ("id", "title", "cronSchedule", "nextStart", "parameters")})
     if args.schedule:
         props = schedule(gis)
         print("task:", {k: props.get(k) for k in ("id", "title", "status", "cronSchedule", "nextStart",
                                                     "maxOccurrences", "parameters")})
     if args.execute:
         t = time.time()
-        res = execute(gis, extra, args.run)
+        res = execute(gis, extra, args.run, mode=args.mode)
         print(f"notebook run {res.get('status')} after {(time.time() - t) / 60:.1f} min")
         for m in res.get("messages", []):
             if m.get("level") == "ERROR":
                 print("  ERROR", m.get("message", "")[:1000])
-        print(notebook_output(gis)[-4000:])
+        if args.mode == "daily":
+            print(notebook_output(gis)[-4000:])
         return 0 if str(res.get("status", "")).upper() == "COMPLETED" else 1
     return 0
 

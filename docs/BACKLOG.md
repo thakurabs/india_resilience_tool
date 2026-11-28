@@ -41,6 +41,12 @@ Entry fields:
 
 ## Next
 
+### BL-0041 — Check the ReEWS sky icons against airport cloud reports
+- `Area`: early warning, bulletin, verification
+- `Why deferred`: the clear / partly cloudy / cloudy icons (CHG-1035, ECMWF daytime total cloud cover, cut-offs 30 % and 70 %) went live on 2026-11-28; a fair check needs two to four weeks of forecasts.
+- `Dependency / trigger`: about 2026-12-12, once the nightly forecast tables carry `tcc` for 14+ days; METARs for the paired airports (Chennai for Gummidipoondi, Hyderabad for Dundigal, Jodhpur or Barmer for Balotra, Dibrugarh for Assam, plus Delhi).
+- `Done when`: day-1 sky class is compared with the METAR daytime cloud class (0-2 oktas clear, 3-5 partly cloudy, 6-8 cloudy) per site and day; exact agreement and clear-vs-overcast misses are reported to the user; the 30 % / 70 % cut-offs are confirmed or changed (target: at least 70 % exact, under 5 % clear-vs-overcast).
+
 ### BL-0031 — Make bias-corrected (QDM) inputs part of the routine pipeline
 - `Area`: compute pipeline, data contracts, wet-bulb metrics
 - `Why deferred`: the corrected `twb_*` release (`qdm_v1`) was published by hand on 2026-10-27 so it could be reviewed quickly. Its corrected-input machinery (input policy, catalog, preflight, QDM builder) lives only on `release/qdm_v1`. Meanwhile `processed/twb_*` stays uncorrected, so any routine rebuild of `twb_*` silently reverts the published values (README.md "Wet-bulb (twb) metrics").
