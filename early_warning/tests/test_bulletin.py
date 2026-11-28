@@ -120,7 +120,8 @@ def test_write_outbox_emails(tmp_path):
     used = sorted(f"<{c}>" for c in ("logo", "likely", "possible") if f"cid:{c}" in page)
     assert sorted(p["Content-ID"] for p in related) == used and "<logo>" in used  # only images the HTML uses
     assert all(p.get_content_disposition() == "inline" and p.get_filename() is None for p in related)
-    assert page.count("Days 8–14 outlook") == 1 and len(paths[0].read_bytes()) < 102_000  # Gmail clips at 102 kB
+    assert page.count("Week 2 outlook") == 1 and page.count("Week 1 details") == 1
+    assert "Days 8–14 outlook" not in page and len(paths[0].read_bytes()) < 102_000  # Gmail clips at 102 kB
     assert "cover" not in text.lower() and "alert" not in text.lower()
     empty = BytesParser(policy=policy.default).parse(paths[1].open("rb"))
     assert "No forecast could be prepared" in empty.get_body(("plain",)).get_content()

@@ -9,8 +9,9 @@ looks the same in Gmail, Outlook and phone mail apps:
 
 Sections: header (site, unit type and state, issue line, logo); heavy-rain notice (only when a
 day's likely rain reaches IMD "heavy", 64.5 mm or more); one-sentence summary of days 1-7; 7-day
-rain range and wet days; day 1 panel; days 1-7 strip; days 1-7 table; days 8-14 outlook; "how to
-read this" notes, dashboard link, reply link and closing line.
+rain range and wet days; day 1 panel; week 1 strip and week 2 outlook strip (same layout: icon,
+high/low, rain-chance bar, chance, likely rain; week 2 in lighter colours); week 1 details table
+(timing, humidity, wind, drying); "how to read this" notes, dashboard link, reply link and closing line.
 
 Definitions: chance of rain = share of members with at least 2.5 mm that day; likely rain = 25th-75th
 percentile of the members' daily totals; 7-day rain = 25th-75th percentile of the members' 7-day
@@ -163,12 +164,12 @@ def _icon(chance, size: int) -> str:
     return f'<div style="height:{size}px;line-height:{size}px;color:#897868;{FONT};font-size:16px">{DASH}</div>'
 
 
-def _bar(chance, height: int = 36) -> str:
+def _bar(chance, height: int = 36, muted: bool = False) -> str:
     """A vertical bar of the rain chance, drawn with table cells (Outlook-safe)."""
     c = float(chance) if _ok(chance) else 0.0
     fill = max(0, min(height, round(c * height)))
     top = f'<tr><td height="{height - fill}" style="font-size:0;line-height:0">&nbsp;</td></tr>' if height - fill else ""
-    bottom = (f'<tr><td height="{fill}" bgcolor="#3a83b7" style="font-size:0;line-height:0;border-radius:3px 3px 0 0">&nbsp;</td></tr>'
+    bottom = (f'<tr><td height="{fill}" bgcolor="{"#9cc0dc" if muted else "#3a83b7"}" style="font-size:0;line-height:0;border-radius:3px 3px 0 0">&nbsp;</td></tr>'
               if fill else "")
     return (f'<table role="presentation" width="22" cellpadding="0" cellspacing="0" align="center" '
             f'style="border-bottom:1px solid #c8ddeb">{top}{bottom}</table>')
@@ -270,33 +271,37 @@ def render_html(site, days: pd.DataFrame, run_time: pd.Timestamp, members: int, 
              f'<p style="margin:10px 0 0;{FONT};font-size:14px;line-height:1.7;color:#514136">{facts}</p>'
              f'</td></tr></table>')
 
+    # Layout chosen 2026-11-28: the same strip for both weeks (week 2 in lighter colours), then one
+    # narrow week-1 details table. Every number appears once.
+    short = lambda r: r.day_start.tz_convert(IST).strftime("%a %d")  # noqa: E731
+    details = _table(["Day", "Timing", "Humidity", "Wind (km/h)", "Drying"],
+                     [[short(r), _e((r.rain_timing or DASH).capitalize()), _num(r.rh_mean_pct, "{:.0f}%"),
+                       _wind_cell(r.wind_from, r.wind_kmh, r.gust_kmh), _chip(r.drying)] for r in full.itertuples()])
+    week2 = (_gap(18) + _strip(outlook, "Week 2 outlook", "Less certain than week 1.", muted=True)) if len(outlook) else ""
+    body = (header + notice + summary_block + panel + _gap(22)
+            + _strip(full, "Week 1", "High and low (°C), chance of rain, likely rain (mm)", muted=False)
+            + week2 + _gap(18) + _h2("Week 1 details", "Rain timing, humidity, wind and drying") + details)
+    return _page(site, body, subject, members)
+
+
+def _strip(rows: pd.DataFrame, title: str, sub: str, muted: bool) -> str:
+    """7 day columns: day, icon, high/low, rain-chance bar, chance, likely rain (mm). ``muted`` = lighter
+    colours for the less certain outlook (no opacity: Outlook ignores it)."""
+    ink, chance_c, mm_c = (MUTED, "#5f86b5", "#8a7a6b") if muted else (INK, BLUE, "#514136")
     cells = []
-    for i, r in enumerate(full.itertuples()):
-        bg = ' bgcolor="#fff4df"' if i == 0 else ""
+    for i, r in enumerate(rows.itertuples()):
+        bg = ' bgcolor="#fff4df"' if (i == 0 and not muted) else ""
         d = r.day_start.tz_convert(IST)
-        cells.append(f'<td width="14%" align="center" valign="top"{bg} style="padding:8px 2px;{FONT};font-size:14px;color:{INK}">'
+        cells.append(f'<td width="14%" align="center" valign="top"{bg} style="padding:8px 2px;{FONT};font-size:14px;color:{ink}">'
                      f'<b>{d:%a}</b><br><span style="color:{MUTED}">{d:%d}</span>'
                      f'<div style="margin:4px 0">{_icon(r.rain_chance, 30)}</div>'
                      f'<b>{_num(r.tmax_c)}°</b><br><span style="color:{MUTED}">{_num(r.tmin_c)}°</span>'
-                     f'<div style="margin:6px 0 2px">{_bar(r.rain_chance)}</div>'
-                     f'<b style="color:{BLUE}">{_pct(r.rain_chance)}</b></td>')
-    strip = (_h2("Days 1–7", "High and low (°C), chance of rain")
-             + '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="table-layout:fixed;'
-             f'border-top:1px solid {RULE};border-bottom:1px solid {RULE}"><tr>{"".join(cells)}</tr></table>')
-
-    short = lambda r: r.day_start.tz_convert(IST).strftime("%a %d")  # noqa: E731
-    detail = _table(["Day", "Rain<br>(mm)", "Timing", "Humid-<br>ity", "Wind<br>(km/h)", "Drying"],
-                    [[short(r), mm_range(r.rain_low_mm, r.rain_high_mm, unit=False),
-                      _e((r.rain_timing or DASH).capitalize()), _num(r.rh_mean_pct, "{:.0f}%"),
-                      _wind_cell(r.wind_from, r.wind_kmh, r.gust_kmh), _chip(r.drying)]
-                     for r in full.itertuples()])
-    out_rows = [[short(r), _pct(r.rain_chance), mm_range(r.rain_low_mm, r.rain_high_mm, unit=False),
-                 f"{_num(r.tmax_c)}° / {_num(r.tmin_c)}°"] for r in outlook.itertuples()]
-    outlook_html = (_h2("Days 8–14 outlook", "Less certain than days 1–7.")
-                    + _table(["Day", "Chance<br>of rain", "Rain<br>(mm)", "High / low<br>(°C)"], out_rows)) if out_rows else ""
-
-    body = (header + notice + summary_block + panel + _gap(22) + strip + _gap(14) + detail + _gap(24) + outlook_html)
-    return _page(site, body, subject, members)
+                     f'<div style="margin:6px 0 2px">{_bar(r.rain_chance, muted=muted)}</div>'
+                     f'<b style="color:{chance_c}">{_pct(r.rain_chance)}</b><br>'
+                     f'<span style="font-size:12px;color:{mm_c};white-space:nowrap">'
+                     f'{mm_range(r.rain_low_mm, r.rain_high_mm, unit=False)}</span></td>')
+    return (_h2(title, sub) + '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="table-layout:fixed;'
+            f'border-top:1px solid {RULE};border-bottom:1px solid {RULE}"><tr>{"".join(cells)}</tr></table>')
 
 
 def _page(site, body: str, subject: str, members: int = 0) -> str:
