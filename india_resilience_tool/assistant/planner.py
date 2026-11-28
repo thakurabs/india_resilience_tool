@@ -25,7 +25,7 @@ from typing import Any, Optional
 
 from india_resilience_tool.assistant.catalogue import DEFAULTS, SNAPSHOT, MetricEntry
 from india_resilience_tool.assistant.context import (
-    DEFAULT, MODEL, USER, Choice, stated_period, stated_scenario, stated_statistic,
+    BASELINE, DEFAULT, MODEL, USER, Choice, named_periods, named_scenarios, stated_selections, stated_statistic,
 )
 from india_resilience_tool.assistant.daily_climate import (
     DAILY_OPERATIONS, DAILY_SOURCES, DAILY_STATISTICS, DailyQuery, DailyRequest, DailyRequestError, build_daily_query,
@@ -269,6 +269,8 @@ class Plan:
     computed_statistic: Optional[str] = None
     analysis_method: Optional[str] = None
     analysis_source: Optional[str] = None
+    #: Disclosure when an unstated statistic falls back to the only one published (CHG-1038).
+    statistic_note: Optional[str] = None
 
     @property
     def metric(self) -> Optional[MetricEntry]:
@@ -448,11 +450,20 @@ class Planner:
     def _selections(self, plan: Plan, raw: dict[str, Any], turn: Turn) -> list[str]:
         """Fill scenario, period and statistic: the user's words, then the conversation, then defaults.
 
-        A model value that contradicts what the user wrote is sent back, not overridden.
+        A model value that contradicts what the user wrote is sent back, not overridden. Reference
+        wording ("baseline", "historical", "1990-2010") is the comparison when a later time or
+        scenario is also named, and the selection itself otherwise (CHG-1036). A value the user
+        named anywhere in the question is labelled as theirs, whichever field it sits in.
         """
         errors: list[str] = []
-        stated = {"scenario": stated_scenario(turn.words), "period": stated_period(turn.words, _PERIODS),
-                  "statistic": stated_statistic(turn.words)}
+        wording = stated_selections(turn.words, _PERIODS)
+        if wording.baseline_comparison and raw.get("scenario") == BASELINE[0]:
+            return ["the user compares a later time with historical 1990-2010: put the later scenario and period "
+                    "in scenario and period (null if not stated), and historical 1990-2010 in compare_scenario "
+                    "and compare_period"]
+        stated = {"scenario": wording.scenario, "period": wording.period, "statistic": stated_statistic(turn.words)}
+        named = {"scenario": named_scenarios(turn.words), "period": named_periods(turn.words, _PERIODS),
+                 "statistic": {stated["statistic"]} - {None}}
         for name in ("scenario", "period", "statistic"):
             proposed, said = raw.get(name), stated[name]
             if said and proposed and proposed != said:
@@ -461,6 +472,8 @@ class Planner:
             inherited = turn.previous.origins.get(name) if turn.previous else None
             if said:
                 choice = Choice(said, USER)
+            elif proposed in named[name]:
+                choice = Choice(proposed, USER)
             elif proposed:
                 choice = Choice(proposed, MODEL if proposed != DEFAULTS[name] else DEFAULT)
             elif inherited is not None:
@@ -482,6 +495,15 @@ class Planner:
             plan.compare_period = raw.get("compare_period") or DEFAULTS["baseline_period"]
         elif plan.task == "compare_periods":
             plan.compare_scenario, plan.compare_period = DEFAULTS["baseline_scenario"], DEFAULTS["baseline_period"]
+        if plan.compare_period:
+            pair = (plan.compare_scenario, plan.compare_period)
+            if plan.compare_scenario in named["scenario"] and plan.compare_period in named["period"]:
+                origin = USER
+            elif pair == (DEFAULTS["baseline_scenario"], DEFAULTS["baseline_period"]):
+                origin = DEFAULT
+            else:
+                origin = MODEL
+            plan.origins["compare_period"] = Choice(plan.compare_period, origin)
         return errors
 
     def _check_task(self, raw: dict[str, Any], turn: Turn) -> tuple[list[str], Optional[Plan]]:
@@ -565,7 +587,7 @@ class Planner:
         windows = tuple(tuple(w) for w in daily.get("windows") or [] if len(w) == 2)
         request = DailyRequest(
             variable=daily.get("variable", ""), source=daily.get("source", "projection"),
-            scenario=stated_scenario(turn.words),
+            scenario=stated_selections(turn.words, _PERIODS).scenario,
             first_year=daily.get("first_year"), last_year=daily.get("last_year"),
             months=tuple(daily.get("months") or ()), statistic=daily.get("statistic", "mean"),
             operation=daily.get("operation", "series"), daily_comparator=daily.get("daily_comparator"),
@@ -671,6 +693,7 @@ class Planner:
             plan.scenario, plan.period = SNAPSHOT
             plan.statistic = "mean"
             return []
+        self._fall_back_to_published_statistic(plan, metrics)
         for metric in metrics:
             if not metric.supports(plan.scenario, plan.period, plan.statistic, state=plan.state):
                 available = sorted({f"{s} {p} {st}" for s, p, st in metric.selections})
@@ -679,6 +702,27 @@ class Planner:
             if plan.compare_period and not metric.supports(plan.compare_scenario, plan.compare_period, plan.statistic):
                 errors.append(f"{metric.slug} has no {plan.compare_scenario} {plan.compare_period} values")
         return errors
+
+    @staticmethod
+    def _fall_back_to_published_statistic(plan: Plan, metrics: list[MetricEntry]) -> None:
+        """Use the ensemble mean when the statistic was not stated and a metric publishes only the mean.
+
+        The median default (CHG-1038) cannot apply to metrics published with a mean column only
+        (``r95p_interannual_variability``). A statistic the user stated is never changed; the
+        normal availability check then reports it.
+        """
+        origin = plan.origins.get("statistic")
+        if plan.statistic == "mean" or (origin is not None and origin.origin == USER):
+            return
+        lacking = [m for m in metrics if not m.supports(plan.scenario, plan.period, plan.statistic, state=plan.state)
+                   and m.supports(plan.scenario, plan.period, "mean", state=plan.state)]
+        if not lacking:
+            return
+        plan.statistic = "mean"
+        if origin is not None:
+            plan.origins["statistic"] = Choice("mean", origin.origin, inherited=origin.inherited)
+        plan.statistic_note = (f"{', '.join(m.label for m in lacking)} is published as an ensemble mean only, "
+                               "so this answer uses the mean instead of the median.")
 
 
 _PERIODS = frozenset({"1990-2010", "2020-2040", "2040-2060", "2060-2080"})

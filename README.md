@@ -197,9 +197,22 @@ quotes are checked against the result.
 
 A place profile uses a fixed headline set, one metric per hazard (daytime heat,
 night-time heat, humid heat, outdoor heat stress, extreme rainfall, drought, cold,
-river flooding, sea level), defined in `catalogue.py` and awaiting review. The JRC
-flood layers are present-day snapshots without scenarios. Blocks are ranked within
-one named state.
+river flooding, sea level), defined in `catalogue.py`. Humid heat uses the wet-bulb
+annual maximum and drought the longest dry spell (user review 2026-11-28, CHG-1039).
+The JRC flood layers are present-day snapshots without scenarios. Blocks are ranked
+within one named state.
+
+When the user names no statistic, answers use the ensemble median (CHG-1038); the
+three metrics published with a mean only (the two JRC flood snapshots and
+`r95p_interannual_variability`) use that value and say so. Unstated scenario and period
+default to SSP2-4.5 and 2040–2060 (draft defaults); the median and the 1990–2010
+comparison are reviewed defaults. Reference wording ("baseline", "reference period",
+"historical", "1990–2010") means the comparison when a later time or scenario is also
+named, and the historical runs otherwise; every value the user named is labelled as
+theirs in the answer's selection line (CHG-1036). Threshold crossings report the first single year
+and the first year the trailing 20-year average reaches the threshold; relative change
+is given for counts (days, events, months) and amounts in mm when the reference is
+at least 1; results from fewer than 10 models are marked indicative (CHG-1040).
 
 Questions about what to do about heat-related illness or deaths are declined (D3
 option A, CHG-1009). For one named district, the answer attaches its headline hazard

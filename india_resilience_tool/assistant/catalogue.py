@@ -21,11 +21,13 @@ from india_resilience_tool.config.metrics_registry import METRICS_BY_SLUG
 #: Every metric the assistant may use, in a stable order.
 ALL_METRICS: tuple[str, ...] = tuple(sorted(PERMITTED_METRICS))
 
-#: Draft global defaults, disclosed in every answer that relies on them.
+#: Global defaults, disclosed in every answer that relies on them. Scenario and period are
+#: drafts; the ensemble median is the user's choice (2026-11-28, CHG-1038): it matches the mean
+#: for most metrics and is not pulled up by a few models for skewed counts of rare events.
 DEFAULTS: dict[str, str] = {
     "scenario": "ssp245",
     "period": "2040-2060",
-    "statistic": "mean",
+    "statistic": "median",
     "baseline_scenario": "historical",
     "baseline_period": "1990-2010",
 }
@@ -41,14 +43,17 @@ SCENARIO_LABELS: dict[str, str] = {
 }
 
 #: Fixed headline metrics for a place profile, one or two per hazard (user ruling 2026-11-25).
-#: DRAFT for scientific review. Order is the order shown.
+#: Reviewed by the user 2026-11-28 (CHG-1039): humid heat uses the wet-bulb annual maximum (the
+#: >=28 °C day count is below 1 in 42% of districts); drought uses the longest dry spell, which
+#: covers every district, compares across places and is first in the web tool's Drought Risk list
+#: (SPI is relative to each place's own normal and blank in 23 districts). Order is the order shown.
 PROFILE_HEADLINES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("Daytime heat", ("txge35_extreme_heat_days",)),
     ("Night-time heat", ("tasmin_tropical_nights_gt25",)),
-    ("Humid heat", ("twb_days_ge_28",)),
+    ("Humid heat", ("twb_annual_max",)),
     ("Outdoor heat stress", ("wbgt_outdoor_route_b_days_ge_30",)),
     ("Extreme rainfall", ("pr_max_5day_precip",)),
-    ("Drought", ("spi3_count_months_lt_minus1",)),
+    ("Drought", ("pr_consecutive_dry_days_lt1mm",)),
     ("Cold", ("tnle10_cold_nights",)),
     ("River flooding", ("jrc_flood_extent_rp100",)),
     ("Sea level", ("relative_sea_level_change_mm",)),

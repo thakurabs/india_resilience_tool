@@ -27,7 +27,7 @@ from india_resilience_tool.assistant.catalogue import (
     ALL_METRICS, DEFAULTS, PROFILE_HEADLINES, SCENARIO_LABELS, MetricEntry, build_catalogue,
 )
 from india_resilience_tool.assistant.checks import analysis_claim_errors, unsupported_claims
-from india_resilience_tool.assistant.context import USER
+from india_resilience_tool.assistant.context import REVIEWED_DEFAULTS, USER
 from india_resilience_tool.assistant.daily_climate import execute_daily_query
 from india_resilience_tool.assistant.data import BundleReader
 from india_resilience_tool.assistant.llm import ChatModel, ModelError
@@ -546,8 +546,12 @@ class Assistant:
             notes.append(f"{coverage['units_missing']} of {coverage['units_total']} {plan.level}s have no value and "
                          "are excluded.")
         if plan.origins and plan.task not in ("method", "daily"):
-            parts = [f"{getattr(plan, name)} — {choice.describe()}" for name, choice in plan.origins.items()]
+            parts = [(f"compared with {plan.compare_scenario} {plan.compare_period}" if name == "compare_period"
+                      else str(getattr(plan, name))) + f" — {choice.describe(draft=name not in REVIEWED_DEFAULTS)}"
+                     for name, choice in plan.origins.items()]
             notes.append("Selection: " + "; ".join(parts) + ".")
+        if plan.statistic_note:
+            notes.append(plan.statistic_note)
         if result.method:
             notes.append(f"Method: {result.method}")
         climate_model = [m for m in plan.metrics if not m.is_snapshot and m.slug != "relative_sea_level_change_mm"]

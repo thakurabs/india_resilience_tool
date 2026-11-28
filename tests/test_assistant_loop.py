@@ -14,6 +14,7 @@ import pandas as pd
 import pytest
 import requests
 
+from india_resilience_tool.assistant.catalogue import PROFILE_HEADLINES
 from india_resilience_tool.assistant.cli import render
 from india_resilience_tool.assistant.llm import OllamaModel, ScriptedModel
 from india_resilience_tool.assistant.loop import Assistant
@@ -21,12 +22,12 @@ from india_resilience_tool.config.metrics_registry import METRICS_BY_SLUG
 
 SLUG = "txge35_extreme_heat_days"
 OUTDOOR = "wbgt_outdoor_route_b_days_ge_30"
-DROUGHT = "spi3_count_months_lt_minus1"
+DROUGHT = "pr_consecutive_dry_days_lt1mm"  # the profile's drought headline (CHG-1039)
 FLOOD = "jrc_flood_extent_rp100"
 METRICS = (SLUG, OUTDOOR, DROUGHT)
 
 
-def _write_metric(root: Path, slug: str, *, snapshot: bool = False) -> None:
+def _write_metric(root: Path, slug: str, *, snapshot: bool = False, stats: tuple[str, ...] = ("mean", "median")) -> None:
     prefix = METRICS_BY_SLUG[slug].periods_metric_col
     folder = root / "metrics" / slug
     states = {"Alpha": ["Nagpur", "Wardha", "Akola"], "Beta": ["Akola", "Kota"]}
@@ -39,7 +40,7 @@ def _write_metric(root: Path, slug: str, *, snapshot: bool = False) -> None:
             else:
                 for scenario, period, base in [("historical", "1990-2010", 50), ("ssp245", "2040-2060", 80),
                                                ("ssp585", "2040-2060", 95)]:
-                    for stat in ("mean", "median"):
+                    for stat in stats:
                         row[f"{prefix}__{scenario}__{period}__{stat}"] = float(base + 10 * i)
             rows.append(row)
         path = folder / "masters" / "admin" / "district" / f"state={state}.parquet"
@@ -119,6 +120,64 @@ def test_a_selection_contradicting_the_users_words_is_sent_back(bundle: Path) ->
     answer = assistant.ask("Rank Alpha districts under high emissions")
     assert "the user asked for scenario ssp585" in answer.trace[0]["errors"][0]
     assert answer.plan.scenario == "ssp585" and answer.plan.origins["scenario"].origin == "user"
+
+
+# CHG-1036: reference wording is the comparison when a later time is named, the selection otherwise.
+_CHANGE = {"places": ["Nagpur"]}
+
+
+@pytest.mark.parametrize("question", [
+    "How will extreme heat days in Nagpur change from the baseline by mid-century?",
+    "How will extreme heat days in Nagpur change from historical levels by mid-century?",
+    "How will extreme heat days in Nagpur change from 1990-2010 by mid-century?",
+    "How much will extreme heat days in Nagpur increase compared with the reference period by the 2050s?",
+])
+def test_reference_wording_with_a_later_time_is_the_comparison(bundle: Path, question: str) -> None:
+    plan = _task("compare_periods", period="2040-2060", compare_scenario="historical", compare_period="1990-2010",
+                 **_CHANGE)
+    assistant, _ = _assistant(bundle, [plan, _choose(SLUG), "ok"])
+    answer = assistant.ask(question)
+    assert answer.kind == "analysis" and not any(step.get("errors") for step in answer.trace)
+    assert (answer.plan.scenario, answer.plan.period) == ("ssp245", "2040-2060")
+    assert answer.plan.origins["period"].origin == "user"
+    assert answer.plan.origins["scenario"].origin == "default"
+    assert answer.plan.origins["compare_period"].origin == "user"
+
+
+def test_reference_put_in_the_main_selection_is_sent_back_with_where_it_belongs(bundle: Path) -> None:
+    wrong = _task("compare_periods", scenario="historical", period="2040-2060", **_CHANGE)
+    right = _task("compare_periods", period="2040-2060", compare_scenario="historical", compare_period="1990-2010",
+                  **_CHANGE)
+    assistant, _ = _assistant(bundle, [wrong, right, _choose(SLUG), "ok"])
+    answer = assistant.ask("How will extreme heat days in Nagpur change from the baseline by mid-century?")
+    assert "compare_scenario and compare_period" in answer.trace[0]["errors"][0]
+    assert answer.kind == "analysis" and answer.plan.compare_period == "1990-2010"
+
+
+def test_both_periods_and_the_scenario_named_are_all_labelled_as_the_users(bundle: Path) -> None:
+    # Live regression 2026-11-28: this answer said "Your question gave no time period or emissions scenario".
+    plan = _task("compare_periods", scenario="ssp245", period="2040-2060", compare_scenario="historical",
+                 compare_period="1990-2010", **_CHANGE)
+    assistant, _ = _assistant(bundle, [plan, _choose(SLUG), "ok"])
+    answer = assistant.ask("How will extreme heat days in Nagpur change from 1990-2010 to 2040-2060 under SSP2-4.5?")
+    assert {name: choice.origin for name, choice in answer.plan.origins.items() if name != "statistic"} == {
+        "scenario": "user", "period": "user", "compare_period": "user"}
+    assert "gave no" not in answer.text
+
+
+def test_reference_wording_alone_selects_the_historical_runs(bundle: Path) -> None:
+    plan = _task("compare_places", places=["Nagpur", "Wardha"])
+    assistant, _ = _assistant(bundle, [plan, _choose(SLUG), "ok"])
+    answer = assistant.ask("Compare extreme heat days in Nagpur and Wardha in the baseline period")
+    assert (answer.plan.scenario, answer.plan.period) == ("historical", "1990-2010")
+    assert answer.plan.origins["scenario"].origin == "user" and answer.plan.origins["period"].origin == "user"
+
+
+def test_a_reviewed_default_is_not_called_a_draft(bundle: Path) -> None:
+    assistant, _ = _assistant(bundle, [_task("rank", state="Alpha", limit=1), _choose(SLUG), "ok"])
+    selection = next(n for n in assistant.ask("Which district in Alpha is hottest?").notes if n.startswith("Selection:"))
+    assert "median — default, not in your question" in selection
+    assert "ssp245 — draft default" in selection
 
 
 def test_repeated_invalid_plans_end_in_an_error_not_a_guess(bundle: Path) -> None:
@@ -229,6 +288,48 @@ def test_profile_shows_the_fixed_headline_set_without_a_metric_step(bundle: Path
     flood = next(row for row in answer.table["rows"] if row["hazard"] == "River flooding")
     assert flood["reference"] is None and flood["note"] == "present-day snapshot"
     assert not model.replies
+
+
+def test_profile_headline_set_is_the_reviewed_one() -> None:
+    # CHG-1039 (user review 2026-11-28): humid heat = wet-bulb annual maximum, drought = longest dry spell.
+    headlines = dict(PROFILE_HEADLINES)
+    assert headlines["Humid heat"] == ("twb_annual_max",)
+    assert headlines["Drought"] == ("pr_consecutive_dry_days_lt1mm",)
+    assert len(headlines) == 9
+
+
+def test_unstated_statistic_defaults_to_the_ensemble_median(bundle: Path) -> None:
+    # CHG-1038: a question naming no statistic reads the median column, not the mean.
+    prefix = METRICS_BY_SLUG[SLUG].periods_metric_col
+    path = bundle / "metrics" / SLUG / "masters" / "admin" / "district" / "state=Alpha.parquet"
+    frame = pd.read_parquet(path)
+    frame.loc[frame["district"] == "Nagpur", f"{prefix}__ssp245__2040-2060__median"] = 77.0
+    frame.to_parquet(path)
+    assistant, _ = _assistant(bundle, [_task("profile", places=["Nagpur"])])
+    answer = assistant.ask("What are the main climate concerns for Nagpur?")
+    heat = next(row for row in answer.table["rows"] if row["hazard"] == "Daytime heat")
+    assert answer.plan.statistic == "median" and answer.plan.origins["statistic"].origin == "default"
+    assert heat["future"] == 77.0  # the mean column holds 80
+    flood = next(row for row in answer.table["rows"] if row["hazard"] == "River flooding")
+    assert flood["future"] is not None  # the snapshot is one value stored as "mean"
+
+
+def test_a_mean_only_metric_falls_back_to_the_mean_and_says_so(tmp_path: Path) -> None:
+    # CHG-1038: r95p_interannual_variability publishes only a mean; an unstated statistic uses it.
+    cv = "r95p_interannual_variability"
+    _write_metric(tmp_path, cv, stats=("mean",))
+    model = ScriptedModel([_task("rank", state="Alpha", limit=1), _choose(cv), "Akola leads."])
+    answer = Assistant(model, tmp_path, slugs=(cv,)).ask("Where in Alpha does very wet rainfall vary most?")
+    assert answer.kind == "analysis" and answer.plan.statistic == "mean"
+    assert "published as an ensemble mean only" in " ".join(answer.notes)
+
+
+def test_a_stated_median_is_not_replaced_by_the_mean(tmp_path: Path) -> None:
+    cv = "r95p_interannual_variability"
+    _write_metric(tmp_path, cv, stats=("mean",))
+    model = ScriptedModel([_task("rank", state="Alpha", limit=1, statistic="median"), _choose(cv)] * 6)
+    answer = Assistant(model, tmp_path, slugs=(cv,)).ask("Rank Alpha districts by the median rainfall variability")
+    assert answer.plan is None or answer.plan.statistic != "mean"
 
 
 def test_flood_snapshot_uses_its_own_selection_and_display_scale(bundle: Path) -> None:

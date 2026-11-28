@@ -195,13 +195,15 @@ def test_filtered_rank_handles_empty_and_single_district_inputs(
     assert ranked.coverage["units_qualifying"] == qualifying
 
 
-def test_compare_reports_relative_change_only_for_day_counts() -> None:
+@pytest.mark.parametrize(("units", "expected_pct"), [
+    ("days", 50.0), ("events", 50.0), ("months", 50.0), ("mm", 50.0),  # counts and rainfall amounts (CHG-1040)
+    ("°C", None), ("%", None), ("ratio", None), ("m", None),
+])
+def test_compare_reports_relative_change_only_for_counts_and_amounts(units: str, expected_pct: float | None) -> None:
     row = pd.Series({"a": 20.0, "b": 30.0})
-    days = ops.compare(row, "a", "b", label_a="A", label_b="B", units="days", place_label="P", metric_label="m")
-    assert days.rows[0]["change"] == 10.0
-    assert days.rows[0]["change_pct"] == 50.0
-    temp = ops.compare(row, "a", "b", label_a="A", label_b="B", units="°C", place_label="P", metric_label="m")
-    assert temp.rows[0]["change_pct"] is None
+    result = ops.compare(row, "a", "b", label_a="A", label_b="B", units=units, place_label="P", metric_label="m")
+    assert result.rows[0]["change"] == 10.0
+    assert result.rows[0]["change_pct"] == expected_pct
 
 
 def test_compare_skips_relative_change_for_near_zero_reference() -> None:
@@ -224,7 +226,8 @@ def _yearly(model: str | None, values_by_year: dict[int, float], scenario_split:
     return pd.DataFrame(rows)
 
 
-def test_threshold_crossing_uses_ten_year_average_and_scenario_join() -> None:
+def test_threshold_crossing_uses_twenty_year_average_and_scenario_join() -> None:
+    # CHG-1040: the sustained window is 20 years, the length of the published periods.
     years = range(1990, 2101)
     ramp = {y: (0.0 if y < 2040 else 100.0) for y in years}
     ensemble = _yearly(None, ramp)
@@ -232,9 +235,19 @@ def test_threshold_crossing_uses_ten_year_average_and_scenario_join() -> None:
     result = ops.threshold_crossing(ensemble, models, scenario="ssp245", threshold=50.0, units="days",
                                     metric_label="m", place_label="p")
     assert result.facts["first_single_year"] == 2040
-    assert result.facts["first_10yr_average_year"] == 2044  # window 2035-2044 averages 50
+    assert result.facts["sustained_window_years"] == 20
+    assert result.facts["first_sustained_year"] == 2049  # window 2030-2049 averages 50
     assert result.facts["models_crossing"] == 1 and result.facts["models_total"] == 2
-    assert result.facts["key_finding"].startswith("The ensemble 10-year average first reaches 50 days in 2044")
+    assert result.facts["key_finding"].startswith("The ensemble 20-year average first reaches 50 days in 2049")
+
+
+def test_threshold_crossing_flags_fewer_than_ten_models_as_indicative() -> None:
+    values = {y: (0.0 if y < 2040 else 100.0) for y in range(1990, 2101)}
+    nine = pd.concat([_yearly(f"M{i}", values) for i in range(9)])
+    ten = pd.concat([_yearly(f"M{i}", values) for i in range(10)])
+    kwargs = dict(scenario="ssp245", threshold=50.0, units="days", metric_label="m", place_label="p")
+    assert any("indicative" in n for n in ops.threshold_crossing(_yearly(None, values), nine, **kwargs).notes)
+    assert not any("indicative" in n for n in ops.threshold_crossing(_yearly(None, values), ten, **kwargs).notes)
 
 
 def test_threshold_crossing_flags_premise_already_met_in_historical_runs() -> None:
@@ -248,7 +261,7 @@ def test_threshold_crossing_reports_never_reached() -> None:
     values = {y: 10.0 for y in range(1990, 2101)}
     result = ops.threshold_crossing(_yearly(None, values), _yearly("A", values), scenario="ssp245",
                                     threshold=50.0, units="days", metric_label="m", place_label="p")
-    assert result.facts["first_10yr_average_year"] is None
+    assert result.facts["first_sustained_year"] is None
     assert any("does not reach" in note for note in result.notes)
 
 

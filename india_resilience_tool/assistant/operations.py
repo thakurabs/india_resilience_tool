@@ -3,18 +3,22 @@
 Pure functions over pandas frames read from the published bundle. The model chooses an
 operation and its parameters; these functions do every calculation. Each returns an
 ``OperationResult`` that carries its method, coverage and notes so the answer can disclose
-them. Methods here are prototype choices marked for scientific review:
+them. Method parameters (user-reviewed 2026-11-28, CHG-1040):
 
 - Ranking ties: values equal at the displayed precision (0.1) are tied; all units tied
   with the last place in the shortlist are included.
-- Relative (%) change: only for count metrics (units "days"); temperatures and percentage
-  metrics report absolute change only (a relative change of a temperature or a percentage
-  is not meaningful).
+- Relative (%) change: for counts (days, events, months) and amounts in mm, and only when
+  the reference value is at least 1; temperatures, ratios and percentage metrics report
+  absolute change only (a relative change of those is not meaningful).
 - Threshold crossing: series = historical model runs up to 2014, then the chosen scenario.
-  "First single year" and "first year the trailing 10-year average reaches the threshold"
-  are both reported; the per-model view uses the 10-year average.
+  "First single year" and "first year the trailing 20-year average reaches the threshold"
+  are both reported (20 years = the length of the published periods); the per-model view
+  uses the 20-year average.
 - Model agreement: change = mean over the future period minus mean over 1990-2010, per
-  model; agreement = share of models whose change has the same sign as the median change.
+  model; reported as counts of models with the same sign as the median change, with no
+  qualitative label (no reviewed cutoff exists for words such as "robust").
+- Fewer than 10 contributing models (about half the usual ensemble) adds an
+  "indicative" note; results are not withheld for that reason.
 """
 
 from __future__ import annotations
@@ -31,9 +35,13 @@ import pandas as pd
 from india_resilience_tool.assistant.data import Place
 
 DISPLAY_DECIMALS = 1
-ROLLING_YEARS = 10
+#: Trailing window for a "sustained" threshold crossing: the length of the published periods (CHG-1040).
+ROLLING_YEARS = 20
 HISTORICAL_LAST_YEAR = 2014
-MIN_MODELS = 5
+#: Below this many contributing models a result carries an "indicative" note (CHG-1040).
+MIN_MODELS = 10
+#: Units for which a relative (%) change is reported (CHG-1040).
+RELATIVE_CHANGE_UNITS = frozenset({"days", "events", "months", "mm"})
 
 
 class ModelSpread(NamedTuple):
@@ -103,7 +111,7 @@ def _round(value: Any) -> Optional[float]:
 
 
 def _relative_change_allowed(units: str) -> bool:
-    return units.strip().lower() == "days"
+    return units.strip().lower() in RELATIVE_CHANGE_UNITS
 
 
 def rank(frame: pd.DataFrame, column: str, *, limit: int, higher_is_worse: bool, label: str, units: str,
@@ -323,7 +331,9 @@ def compare(frame_row: pd.Series, column_a: str, column_b: str, *, label_a: str,
         if abs(a) >= 1.0:
             relative = 100.0 * change / a
         else:
-            notes.append("Relative change not reported: the reference value is below 1 day.")
+            unit = units.strip()
+            singular = unit[:-1] if unit.endswith("s") else unit  # "1 day", "1 event", "1 mm"
+            notes.append(f"Relative change not reported: the reference value is below 1 {singular}.")
     elif change is not None:
         notes.append(f"Relative change not reported for metrics in {units}; absolute change only.")
     if change is None:
@@ -424,7 +434,8 @@ def headline_profile(rows: dict[str, Optional[pd.Series]], headlines: list[tuple
     for hazard, entry in headlines:
         row = rows.get(entry.slug)
         if entry.is_snapshot:
-            reference_column, future_column = None, entry.column("snapshot", "Current", statistic)
+            # A snapshot is one published value (stored as "mean"), not a model ensemble (CHG-1038).
+            reference_column, future_column = None, entry.column("snapshot", "Current", "mean")
         else:
             reference_column = entry.column(*baseline, statistic)
             future_column = entry.column(scenario, period, statistic)
@@ -507,7 +518,8 @@ def threshold_crossing(ensemble: pd.DataFrame, models: pd.DataFrame, *, scenario
         "threshold": float(threshold),
         "comparator": comparator,
         "first_single_year": first_single,
-        "first_10yr_average_year": first_sustained,
+        "first_sustained_year": first_sustained,
+        "sustained_window_years": ROLLING_YEARS,
         "models_total": model_count,
         "models_crossing": len(per_model),
         "model_year_earliest": min(per_model) if per_model else None,
@@ -516,11 +528,11 @@ def threshold_crossing(ensemble: pd.DataFrame, models: pd.DataFrame, *, scenario
         "series_last_year": last_year,
     }
     if first_sustained is None:
-        notes.append(f"The ensemble 10-year average does not reach {threshold:g} {units} by {last_year}.")
-        facts["key_finding"] = (f"The ensemble 10-year average does not reach {threshold:g} {units} by {last_year}; "
-                                f"{len(per_model)} of {model_count} models reach it.")
+        notes.append(f"The ensemble {ROLLING_YEARS}-year average does not reach {threshold:g} {units} by {last_year}.")
+        facts["key_finding"] = (f"The ensemble {ROLLING_YEARS}-year average does not reach {threshold:g} {units} "
+                                f"by {last_year}; {len(per_model)} of {model_count} models reach it.")
     else:
-        facts["key_finding"] = (f"The ensemble 10-year average first reaches {threshold:g} {units} in {first_sustained}"
+        facts["key_finding"] = (f"The ensemble {ROLLING_YEARS}-year average first reaches {threshold:g} {units} in {first_sustained}"
                                 + (f"; the first single year meeting the criterion is {first_single}" if first_single else "")
                                 + f"; {len(per_model)} of {model_count} models reach it by {last_year}.")
     rows = [{"measure": "first single year (ensemble median)", "year": first_single},
