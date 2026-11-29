@@ -38,7 +38,7 @@ from .config import ARCGIS_ITEMS, DATA_DIR, PACKAGE_DIR, SECRETS_DIR
 
 #: The modules the daily job imports (daily_update and everything it loads), plus the site lists.
 MODULES = ["__init__", "config", "sites", "ecmwf_open", "fetch_current", "rainfall", "met_daily", "bulletin_html", "bulletin",
-           "arcgis_publish", "arcgis_forecast", "mailer", "daily_update", "verify_day1"]
+           "arcgis_publish", "arcgis_forecast", "mailer", "daily_update", "verify_day1", "training_data"]
 DATA_FILES = ["units.csv", "sites.csv", "assets/irt_logo.png", "assets/rain_likely.png", "assets/rain_possible.png",
               "assets/sky_clear.png", "assets/sky_partly.png", "assets/sky_cloudy.png"]
 BUILD_DIR = DATA_DIR / "notebook"
@@ -97,6 +97,51 @@ rc = job.main(args)
 print(f"exit {rc} after {(time.time() - t0) / 60:.1f} min")
 if rc != 0:
     raise SystemExit(f"daily_update failed with exit code {rc}; see /arcgis/home/reews_data/daily/")'''
+
+
+#: A separate, private, unscheduled notebook for one-off training-data downloads (post-processing study,
+#: 2026-11-29). It shares the code zip but never touches the daily notebook or its tasks.
+TRAINING_TITLE = "ReEWS training data download (private)"
+TRAINING_OUT = "/arcgis/home/reews_training/ecmwf_day1"
+TRAINING_CELL = '''# parameters
+START, END = "2024-02-02", "2026-11-28"'''
+TRAINING_RUN = '''import os, subprocess, sys, zipfile
+from arcgis.gis import GIS
+subprocess.run([sys.executable, "-m", "pip", "install", "-q", "eccodes"], check=True)
+gis = GIS("home"); code = "/tmp/reews_code"; os.makedirs(code, exist_ok=True)
+zipfile.ZipFile(gis.content.get("%CODE_ITEM%").download(save_path="/tmp", file_name="reews_code.zip")).extractall(code)
+sys.path.insert(0, code)
+from early_warning import training_data
+rc = training_data.main(["--start", START, "--end", END, "--out", "%OUT%"])
+print("exit", rc)'''
+
+
+def training_notebook_json(code_item: str) -> dict:
+    cells = [(TRAINING_CELL, ["parameters"]), (TRAINING_RUN.replace("%CODE_ITEM%", code_item).replace("%OUT%", TRAINING_OUT), [])]
+    return {"nbformat": 4, "nbformat_minor": 5,
+            "metadata": {"kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"},
+                         "esriNotebookRuntime": RUNTIME},
+            "cells": [{"cell_type": "code", "metadata": {"tags": t}, "execution_count": None, "outputs": [], "source": c}
+                      for c, t in cells]}
+
+
+def upload_training(gis) -> str:
+    """Create or update the private training notebook; returns its id."""
+    from arcgis.gis import ItemProperties, ItemTypeEnum
+
+    path = BUILD_DIR / "reews_training_data.ipynb"
+    path.write_text(json.dumps(training_notebook_json(ARCGIS_ITEMS["notebook_code"]), indent=1), encoding="utf-8")
+    item = gis.content.get(ARCGIS_ITEMS["training_notebook"]) if ARCGIS_ITEMS.get("training_notebook") else None
+    if item is None:
+        item = gis.content.folders.get().add(ItemProperties(title=TRAINING_TITLE, item_type=ItemTypeEnum.NOTEBOOK,
+                                                            tags=["ReEWS", "training"], type_keywords=["Notebook", "Python"]),
+                                             file=str(path)).result()
+        print(f"created training notebook {item.id} ({item.access}); add it to config.ARCGIS_ITEMS['training_notebook']")
+    elif not item.update(data=str(path)):
+        raise RuntimeError("could not update the training notebook")
+    if item.access != "private":
+        raise RuntimeError(f"training notebook {item.id} is shared ({item.access}); it must stay private")
+    return item.id
 
 
 def build_zip(out: Path) -> Path:
@@ -240,6 +285,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--execute", action="store_true", help="run the notebook once now (headless)")
     parser.add_argument("--run", help="forecast run for --execute (default: the job's latest 12 UTC run)")
     parser.add_argument("--mode", default="daily", choices=["daily", "verify"], help="notebook mode for --execute")
+    parser.add_argument("--training-upload", action="store_true", help="WRITE: create/update the private training notebook")
+    parser.add_argument("--training-execute", nargs=2, metavar=("START", "END"),
+                        help="run the training notebook once for forecast days START..END (YYYY-MM-DD)")
     parser.add_argument("--schedule", action="store_true", help=f"WRITE: nightly task at cron '{SCHEDULE_CRON}' (UTC)")
     parser.add_argument("--schedule-verify", action="store_true",
                         help=f"WRITE: private day-1 check task at cron '{VERIFY_CRON}' (UTC, CHG-1036)")
@@ -251,7 +299,8 @@ def main(argv: list[str] | None = None) -> int:
     secrets = [f for f in SECRET_FILES if (SECRETS_DIR / f).exists()]
     print(f"items: code {ARCGIS_ITEMS.get('notebook_code') or 'not created'}, notebook {ARCGIS_ITEMS.get('notebook') or 'not created'}; "
           f"private files ready in {SECRETS_DIR}: {secrets or 'none'}")
-    if not (args.upload_code or args.upload_secrets or args.execute or args.schedule or args.schedule_verify):
+    if not (args.upload_code or args.upload_secrets or args.execute or args.schedule or args.schedule_verify
+            or args.training_upload or args.training_execute):
         print("nothing sent: --upload-code, --upload-secrets and --execute write to or run on ArcGIS Online")
         return 0
     gis = _gis()
@@ -259,6 +308,18 @@ def main(argv: list[str] | None = None) -> int:
         print(upload_code(gis, zip_path, nb_path))
     if args.upload_secrets:
         print(f"uploaded to /arcgis/home/{PRIVATE_FOLDER}: {upload_secrets(gis)}")
+    if args.training_upload:
+        print("training notebook:", upload_training(gis))
+    if args.training_execute:
+        item = gis.content.get(ARCGIS_ITEMS["training_notebook"])
+        t = time.time()
+        res = gis.notebook_server[0].notebooksmanager.execute_notebook(
+            item, update_portal_item=True, save_parameters=False, timeout=TIMEOUT_MIN,
+            parameters=json.dumps({"START": args.training_execute[0], "END": args.training_execute[1]}), future=True).result()
+        print(f"training run {res.get('status')} after {(time.time() - t) / 60:.1f} min")
+        for m in res.get("messages", []):
+            if m.get("level") == "ERROR":
+                print("  ERROR", m.get("message", "")[:1500])
     if args.schedule_verify:
         props = schedule(gis, VERIFY_CRON, VERIFY_TITLE, {"MODE": "verify"})
         print("verify task:", {k: props.get(k) for k in ("id", "title", "cronSchedule", "nextStart", "parameters")})
