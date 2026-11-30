@@ -258,8 +258,10 @@ def daily_weather(frame: pd.DataFrame, lat_by_site: dict[str, float]) -> pd.Data
     return out.reindex(columns=DAILY_COLUMNS).sort_values(["model", "site_id", "member", "day_end"]).reset_index(drop=True)
 
 
-#: Drying classes from daily ET0 (mm/day), CHG-1017. Provisional starting values chosen for the
-#: bulletin, not taken from a published scale; review against site feedback.
+#: Drying classes from daily ET0 (mm/day), CHG-1017. No published classification exists; the cut-offs
+#: match the band edges of FAO-56 Table 2 for humid and sub-humid tropics (2-3 / 3-5 / 5-7 mm/day for
+#: cool / moderate / warm), which FAO gives as typical ranges "not intended for direct application"
+#: (https://www.fao.org/4/x0490e/x0490e04.htm). The bulletin shows ET0 next to the class (CHG-1054).
 DRYING_GOOD_MM = 5.0
 DRYING_FAIR_MM = 3.0
 #: A day is "wet" for drying when the chance of at least RAIN_DAY_MM is at least WET_CHANCE.

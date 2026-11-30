@@ -262,7 +262,9 @@ pressure and FAO-56 Penman-Monteith reference evapotranspiration ET0 (mm/day, Al
 the "drying conditions" index. ET0 is blank for incomplete days (e.g. the first day of a 12 UTC run).
 `member_summary` gives the ensemble median and 10-90 % range. `drying_class` maps ET0 to Good
 (>= 5 mm/day), Fair (3-5) or Poor (< 3, or when at least half the ensemble members give 2.5 mm or
-more); absolute cut-offs, provisional (CHG-1017a, user kept absolute only). `bulletin_weather`
+more); absolute cut-offs (CHG-1017a, user kept absolute only). No published classification exists:
+the cut-offs match FAO-56 Table 2's typical ranges for humid tropics, cited as such; the bulletin
+shows ET0 next to the class ("Good 6 mm/day") or "rain likely" when rain forces Poor (CHG-1054). `bulletin_weather`
 (CHG-1022) takes humidity, ET0 and the drying class from the ECMWF main run only and adds GEFS
 10-90 % ranges for temperature and wind: GFS 2 m humidity was 23-52 points too dry over the
 northern plains against 13 airports' METARs (day-1 forecasts, 15-24 Nov 2026; evidence and method in
@@ -271,9 +273,10 @@ northern plains against 13 airports' METARs (day-1 forecasts, 15-24 Nov 2026; ev
 
 `bulletin.py` (CHG-1018a) builds the daily ReEWS forecast bulletin, one per site, for leachate
 management; it makes no cover or open-to-sky recommendation (user ruling). Full days 1-14 only
-(05:30-05:30 IST; the partial first and last periods of a run are not shown): chance of rain (share
-of the 50 ECMWF + 31 GEFS ensemble members with at least 2.5 mm that day), likely rain (their
-25th-75th percentile), rain timing (6-hour blocks where at least half the ECMWF members give 1 mm),
+(05:30-05:30 IST; the partial first and last periods of a run are not shown): probability of rain
+(share of the 50 ECMWF + 31 GEFS ensemble members with at least 2.5 mm that day; the email says
+"probability" since CHG-1053, the Dashboard still labels it "chance"), likely rain (their
+25th-75th percentile), "heavier rain possible" (NMEP, shown in brackets in the day columns), rain timing (6-hour blocks where at least half the ECMWF members give 1 mm),
 and from the ECMWF main run max/min temperature, humidity, wind and gust in km/h with direction, and
 the drying class. Days 8-14 are an outlook (rain and temperature). GEFS is used for rain only.
 `--write` writes one multipart (plain text + HTML) email per site to `outbox/<run>/<site_id>.eml`,

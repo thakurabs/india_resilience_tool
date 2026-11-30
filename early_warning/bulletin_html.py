@@ -8,14 +8,16 @@ looks the same in Gmail, Outlook and phone mail apps:
 * the rain-chance bar in the 7-day strip is a table cell with a height, which every client draws.
 
 Sections: header (site, unit type and state, issue line, logo); heavy-rain notice (only when a
-day's likely rain reaches IMD "heavy", 64.5 mm or more); one-sentence summary of days 1-7; 7-day
-rain range and wet days; day 1 panel; week 1 strip and week 2 outlook strip (same layout: icon,
-high/low, rain-chance bar, chance, likely rain; week 2 in lighter colours); week 1 details table
+day's likely rain reaches IMD "heavy", 64.5 mm or more); day 1 panel; week 1 strip and week 2
+outlook strip (same layout: icon, high/low, rain-probability bar, probability, likely rain, and the
+"heavier rain possible" amount in brackets; week 2 in lighter colours); week 1 details table
 (timing, humidity, wind, drying); "how to read this" notes, dashboard link, reply link and closing line.
+CHG-1053 (2026-11-30, user feedback): the summary sentence and 7-day line above the day 1 panel were
+dropped; "chance of rain" became "probability of rain"; the strip shows "(17)" instead of "up to 17",
+explained in the week 1 legend.
 
-Definitions: chance of rain = share of members with at least 2.5 mm that day; likely rain = 25th-75th
-percentile of the members' daily totals; 7-day rain = 25th-75th percentile of the members' 7-day
-totals (:func:`early_warning.bulletin.week_totals`); a wet day has a chance of 50 % or more; drying
+Definitions: probability of rain = share of members with at least 2.5 mm that day; likely rain =
+25th-75th percentile of the members' daily totals; drying
 from FAO-56 ET0 (Good >= 5, Fair 3-5, Poor < 3 mm/day, Poor when rain is likely). Units: deg C, mm,
 km/h, %. Days run 05:30-05:30 IST. A missing value shows "—". One threshold set everywhere: rain
 likely at 50 % or more (three-drop icon), possible 20-49 % (one drop), dry below 20 %. A dry day shows
@@ -60,6 +62,8 @@ NMEP_URL = "https://doi.org/10.1175/MWR-D-16-0400.1"
 NMEP_CITE = "Schwartz & Sobash, 2017"
 POSSIBLE_MIN_MM = 5.0
 DRY_POSSIBLE_MIN_MM = 10.0
+#: Week 1 legend (CHG-1053, user choice 2026-11-30): the bracketed label matches the bracketed amount.
+WEEK1_LEGEND = "High/low (°C) · probability of rain (2.5 mm+) · likely rain (mm) · (heavier rain possible, mm)"
 
 INK, MUTED, RULE, BLUE, PANEL, HEAD, STRIPE = "#30251c", "#695748", "#ebe0cf", "#185abc", "#fff0c2", "#ffe8ad", "#faf3e8"
 FONT = "font-family:Arial,Helvetica,sans-serif"
@@ -209,6 +213,24 @@ def _chip(drying) -> str:
             f'color:{fg};font-weight:bold;white-space:nowrap">{_e(drying)}</span>')
 
 
+def drying_detail(drying, et0_mm, chance) -> str:
+    """Plain words after the drying chip (CHG-1054): "rain likely" when the probability of rain is 50 %
+    or more (the class is then Poor whatever the evaporation), else the day's FAO-56 reference
+    evaporation, e.g. "6 mm/day"; empty when there is no class or no ET0."""
+    if drying not in DRYING:
+        return ""
+    if _ok(chance) and chance >= LIKELY:
+        return "rain likely"
+    return f"{et0_mm:.0f} mm/day" if _ok(et0_mm) else ""
+
+
+def _drying_cell(drying, et0_mm, chance) -> str:
+    """The drying chip followed by its plain-words detail in muted text."""
+    detail = drying_detail(drying, et0_mm, chance)
+    return _chip(drying) + (f' <span style="font-size:12px;color:{MUTED};white-space:nowrap">{_e(detail)}</span>'
+                            if detail else "")
+
+
 def sky_class(cloud_pct) -> str | None:
     """ "clear", "partly" or "cloudy" from daytime cloud cover (%); None when unknown."""
     if not _ok(cloud_pct):
@@ -316,18 +338,13 @@ def render_html(site, days: pd.DataFrame, run_time: pd.Timestamp, members: int, 
                   f'font-size:14px;line-height:1.45;color:#5c1a14"><b>Heavy rain possible:</b> {_e(when)}. '
                   f'IMD classes 64.5 mm or more in a day as heavy rain.</td></tr></table>')
 
-    week_lo, week_hi, wet = first.week_low_mm, first.week_high_mm, int(first.wet_days or 0)
-    week = (f"<b>Next 7 days:</b> {mm_range(week_lo, week_hi)} of rain likely &nbsp;·&nbsp; "
-            f"{wet} wet day{'s' if wet != 1 else ''}")
-    summary_block = (f'{_gap(14)}<p style="margin:0 0 4px;{FONT};font-size:16px;line-height:1.45;color:{INK}">'
-                     f'{_e(summary(days))}</p>'
-                     f'<p style="margin:0;{FONT};font-size:14px;line-height:1.45;color:#514136">{week}</p>')
-
+    # The summary sentence and 7-day line above "Today" were dropped on user feedback (CHG-1053,
+    # 2026-11-30); the subject line keeps the 3-day headline.
     timing = timing_phrase(first.rain_chance, first.rain_timing)
     facts = " &nbsp;·&nbsp; ".join(_nowrap(x) for x in (
         f"<b>Humidity</b> {_num(first.rh_mean_pct, '{:.0f}%')}",
         f"<b>Wind</b> {_e(wind_text(first.wind_from, first.wind_kmh, first.gust_kmh))} km/h",
-        f"<b>Drying</b> {_chip(first.drying)}"))
+        f"<b>Drying</b> {_drying_cell(first.drying, first.et0_mm, first.rain_chance)}"))
     panel = (f'{_gap(16)}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="{PANEL}" '
              f'style="background-color:{PANEL};border-radius:10px"><tr><td style="padding:14px">'
              f'<p style="margin:0 0 8px;{FONT};font-size:13px;color:{MUTED}">Today, {_e(first.day_label)} '
@@ -340,7 +357,7 @@ def render_html(site, days: pd.DataFrame, run_time: pd.Timestamp, members: int, 
              + f'<br>high / low' + (f'<br><span style="color:{INK}">{SKY_WORD[sky_class(first.cloud_pct)]}</span>'
                                      if sky_class(first.cloud_pct) else "") + '</td>'
              f'<td width="50%" valign="top" style="{FONT};font-size:14px;line-height:1.55;color:#514136">'
-             f'<b style="color:{BLUE};font-size:18px">{_pct(first.rain_chance)}</b> chance of rain '
+             f'<b style="color:{BLUE};font-size:18px">{_pct(first.rain_chance)}</b> probability of rain '
              f'<span style="font-size:12px;color:{MUTED};white-space:nowrap">(2.5 mm+)</span><br>'
              f'<b>{mm_range(first.rain_low_mm, first.rain_high_mm)}</b> likely'
              + (f' &nbsp;·&nbsp; <span style="white-space:nowrap">up to <b>{possible_mm(first):.0f} mm</b> possible</span>'
@@ -354,10 +371,11 @@ def render_html(site, days: pd.DataFrame, run_time: pd.Timestamp, members: int, 
     short = lambda r: r.day_start.tz_convert(IST).strftime("%a %d")  # noqa: E731
     details = _table(["Day", "Timing", "Humidity", "Wind (km/h)", "Drying"],
                      [[short(r), _e(timing_cell(r.rain_chance, r.rain_timing)), _num(r.rh_mean_pct, "{:.0f}%"),
-                       _wind_cell(r.wind_from, r.wind_kmh, r.gust_kmh), _chip(r.drying)] for r in full.itertuples()])
+                       _wind_cell(r.wind_from, r.wind_kmh, r.gust_kmh), _drying_cell(r.drying, r.et0_mm, r.rain_chance)]
+                      for r in full.itertuples()])
     week2 = (_gap(18) + _strip(outlook, "Week 2 outlook", "Less certain than week 1.", muted=True)) if len(outlook) else ""
-    body = (header + notice + summary_block + panel + _gap(22)
-            + _strip(full, "Week 1", "High and low (°C), chance of rain (2.5 mm or more), likely rain (mm)", muted=False)
+    body = (header + notice + panel + _gap(22)
+            + _strip(full, "Week 1", WEEK1_LEGEND, muted=False)
             + week2 + _gap(18) + _h2("Week 1 details", "Rain timing, humidity, wind and drying") + details)
     return _page(site, body, subject, members)
 
@@ -378,7 +396,7 @@ def _strip(rows: pd.DataFrame, title: str, sub: str, muted: bool) -> str:
                      f'<b style="color:{chance_c}">{_pct(r.rain_chance)}</b><br>'
                      f'<span style="font-size:12px;color:{mm_c};white-space:nowrap">'
                      f'{mm_range(r.rain_low_mm, r.rain_high_mm, unit=False)}</span>'
-                     + (f'<br><span style="font-size:11px;color:{MUTED};white-space:nowrap">up to {possible_mm(r):.0f}</span>'
+                     + (f'<br><span style="font-size:11px;color:{MUTED};white-space:nowrap">({possible_mm(r):.0f})</span>'
                         if possible_mm(r) else "") + '</td>')
     return (_h2(title, sub) + '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="table-layout:fixed;'
             f'border-top:1px solid {RULE};border-bottom:1px solid {RULE}"><tr>{"".join(cells)}</tr></table>')
@@ -389,16 +407,18 @@ def _page(site, body: str, subject: str, members: int = 0) -> str:
     reply_to = MAIL_REPLY_TO or "info@resilience.org.in"
     reply = f"mailto:{reply_to}?subject={quote('Re: ' + subject if subject else 'IRT Forecasts')}"
     items = [
-        f"<b>Chance of rain:</b> the share of {members or 81} forecasts (ECMWF and NOAA) that give at least 2.5 mm that day.",
+        f"<b>Probability of rain:</b> the share of {members or 81} forecasts (ECMWF and NOAA) that give at least 2.5 mm "
+        "that day.",
         "<b>Rain (mm):</b> the likely range, the middle half of those forecasts; small amounts can fall on a day with a "
-        "low chance. The 7-day figure is the same range for the week's total, so it is less than the daily highs "
-        "added up (wet days rarely all reach their high end). A wet day has a 50% chance or more.",
-        f"<b>Up to N mm possible:</b> the wettest 1 in 10 ECMWF ensemble forecasts anywhere within 25 km of the site, a "
-        f'neighbourhood-maximum method (NMEP; <a href="{NMEP_URL}" style="color:{BLUE}">{_e(NMEP_CITE)}</a>) that allows '
-        "for rain bands forecast slightly out of place. Shown when it is well above the likely range.",
-        "<b>Timing:</b> the parts of the day when most ECMWF forecasts give 1 mm or more; marked light when the chance "
-        "of 2.5 mm is below 50%.",
-        f"<b>Drying:</b> how fast an open surface dries, from the {fao}; Poor when rain is likely.",
+        "low probability.",
+        "<b>Heavier rain possible</b> (in brackets; \"up to N mm possible\" for today): it is the wettest 1 in 10 "
+        f'ECMWF forecasts within 25 km of the site (NMEP; <a href="{NMEP_URL}" style="color:{BLUE}">{_e(NMEP_CITE)}</a>). '
+        "Shown only when well above the likely range.",
+        "<b>Timing:</b> the parts of the day when most ECMWF forecasts give 1 mm or more; marked light when the "
+        "probability of 2.5 mm is below 50%.",
+        "<b>Drying:</b> how fast wet ground and open surfaces dry out, shown as the depth of water a wet surface can "
+        "lose in a day: Good 5 mm or more, Fair 3–5 mm, Poor under 3 mm, and Poor whenever rain is likely. From the "
+        f"{fao}; the bands follow FAO-56's typical ranges for humid tropical climates.",
         "<b>Icons:</b> rain likely, 50% or more (three drops); rain possible, 20–49% (one drop); on dry days the "
         "daytime sky (08:30–17:30 IST, ECMWF cloud cover): clear below 30% cloud, partly cloudy 30–70%, cloudy "
         "70% or more.",

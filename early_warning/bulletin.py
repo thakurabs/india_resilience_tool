@@ -257,6 +257,16 @@ def _rain(r) -> str:
     return "0 mm" if r.rain_high_mm < 0.5 else f"{r.rain_low_mm:.0f}-{r.rain_high_mm:.0f} mm"
 
 
+def _drying_text(r) -> str:
+    """Plain-text drying cell: "Good (6 mm/day)", "Poor (rain likely)" or a dash (CHG-1054)."""
+    from .bulletin_html import DASH, drying_detail
+
+    if not r.drying:
+        return DASH
+    detail = drying_detail(r.drying, getattr(r, "et0_mm", float("nan")), r.rain_chance)
+    return f"{r.drying} ({detail})" if detail else r.drying
+
+
 def _rows(days: pd.DataFrame) -> tuple[list[list[str]], list[list[str]]]:
     from .bulletin_html import DASH, mm_range, possible_mm, timing_cell, wind_text
 
@@ -271,24 +281,26 @@ def _rows(days: pd.DataFrame) -> tuple[list[list[str]], list[list[str]]]:
             outlook.append(base + [temp])
         else:
             full.append(base + [timing_cell(r.rain_chance, r.rain_timing), temp, _num(r.rh_mean_pct, "{:.0f}%"),
-                                wind_text(r.wind_from, r.wind_kmh, r.gust_kmh), r.drying or DASH])
+                                wind_text(r.wind_from, r.wind_kmh, r.gust_kmh), _drying_text(r)])
     return full, outlook
 
 
-FULL_HEAD = ["Day", "Chance", "Rain (mm)", "Up to (mm)", "Timing", "High / low °C", "Humidity", "Wind (km/h)", "Drying"]
-OUTLOOK_HEAD = ["Day", "Chance", "Rain (mm)", "Up to (mm)", "High / low °C"]
+FULL_HEAD = ["Day", "Probability", "Rain (mm)", "Heavier possible (mm)", "Timing", "High / low °C", "Humidity",
+             "Wind (km/h)", "Drying"]
+OUTLOOK_HEAD = ["Day", "Probability", "Rain (mm)", "Heavier possible (mm)", "High / low °C"]
 NOTES = [
     "Each day runs from 05:30 to 05:30 IST.",
-    f"Chance of rain: share of {{members}} forecasts (ECMWF and NOAA ensembles) giving at least "
+    f"Probability of rain: share of {{members}} forecasts (ECMWF and NOAA ensembles) giving at least "
     f"{RAIN_DAY_MM:g} mm that day. Likely rain: the middle half of those forecasts.",
     "Rain timing: parts of the day when at least half the ECMWF forecasts give 1 mm or more; marked light "
-    "when the chance of 2.5 mm is below 50%.",
-    "Up to (mm): the wettest 1 in 10 ECMWF ensemble forecasts within 25 km of the site (neighbourhood maximum, NMEP; "
-    "Schwartz & Sobash, 2017, https://doi.org/10.1175/MWR-D-16-0400.1); shown when well above the likely range.",
-    "Rain likely: chance of 50% or more; possible: 20-49%; dry: below 20%. The 7-day rain range is for the week's "
-    "total, so it is less than the daily highs added up.",
-    "Temperature, humidity, wind and drying: ECMWF main forecast. Drying conditions: how fast an open "
-    "surface dries (Good, Fair, Poor), from the FAO-56 reference evaporation; Poor when rain is likely.",
+    "when the probability of 2.5 mm is below 50%.",
+    "Heavier possible (mm): it is the wettest 1 in 10 ECMWF forecasts within 25 km of the site (NMEP; "
+    "Schwartz & Sobash, 2017, https://doi.org/10.1175/MWR-D-16-0400.1). Shown only when well above the likely range.",
+    "Rain likely: probability of 50% or more; possible: 20-49%; dry: below 20%.",
+    "Temperature, humidity, wind and drying: ECMWF main forecast. Drying: how fast wet ground and open surfaces "
+    "dry out, shown as the depth of water a wet surface can lose in a day: Good 5 mm or more, Fair 3-5 mm, Poor "
+    "under 3 mm, and Poor whenever rain is likely. From the FAO-56 reference evaporation; the bands follow "
+    "FAO-56's typical ranges for humid tropical climates.",
     "Days 8-14 are an outlook and less certain than days 1-7.",
 ]
 
@@ -303,7 +315,7 @@ def render(site: Site, days: pd.DataFrame, run_time: pd.Timestamp,
            issued_at: pd.Timestamp | None = None) -> tuple[str, str, str]:
     """(subject, plain text, HTML) of one site's bulletin; the HTML uses ``cid:`` images
     (:mod:`early_warning.bulletin_html`, CHG-1034). ``issued_at`` defaults to now."""
-    from .bulletin_html import FAO56_CITE, FAO56_TEXT, FAO56_URL, mm_range, render_html, summary
+    from .bulletin_html import FAO56_CITE, FAO56_TEXT, FAO56_URL, render_html
 
     issued_at = issued_at or pd.Timestamp.now(tz="UTC")
     subject = subject_line(site, days, run_time)
@@ -316,13 +328,11 @@ def render(site: Site, days: pd.DataFrame, run_time: pd.Timestamp,
         text = (f"{title}\n{issue}\n\nNo forecast could be prepared for this site from this forecast run. "
                 f"The next bulletin will follow as usual.\n\n{reply}\n")
         return subject, text, page
-    first = days.sort_values("day_no").iloc[0]
-    wet = int(first.wet_days or 0)
-    week = f"Next 7 days: {mm_range(first.week_low_mm, first.week_high_mm)} of rain likely, {wet} wet day{'s' if wet != 1 else ''}."
-    # plain text has no links: the FAO-56 address follows the citation
+    # plain text has no links: the FAO-56 address follows the citation. The summary sentence and the
+    # 7-day line were dropped with the HTML (CHG-1053).
     notes = [n.format(members=members).replace(FAO56_TEXT, f"{FAO56_TEXT} ({FAO56_CITE}, {FAO56_URL})") for n in NOTES]
     full, outlook = _rows(days.sort_values("day_no"))
-    text = "\n".join([title, issue, "", summary(days), week, "", "DAYS 1-7", _table_text(FULL_HEAD, full), "",
+    text = "\n".join([title, issue, "", "DAYS 1-7", _table_text(FULL_HEAD, full), "",
                       "DAYS 8-14 (outlook, less certain)", _table_text(OUTLOOK_HEAD, outlook), "",
                       "How to read this forecast"] + [f"* {n}" for n in notes]
                      + ["", reply, "This bulletin describes the expected weather; operational decisions remain with the site team."]) + "\n"

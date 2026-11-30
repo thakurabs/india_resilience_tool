@@ -106,12 +106,12 @@ def test_write_outbox_emails(tmp_path):
     text = msg.get_body(("plain",)).get_content()
     page = msg.get_body(("html",)).get_content()
     assert "DAYS 1-7" in text and "DAYS 8-14 (outlook, less certain)" in text and "Tue 08" in text
-    assert "Next 7 days:" in text and "Reply to this email (info@resilience.org.in)" in text and "(-)" not in text
+    assert "Next 7 days:" not in text and "Reply to this email (info@resilience.org.in)" in text and "(-)" not in text
     assert "Test &lt;&amp;&gt;" in page and "<table" in page
     # CHG-1034: email-safe HTML: cid images attached, none of the constructs Gmail/Outlook strip
     assert "cid:logo" in page and "data:image" not in page
     assert 'href="mailto:info@resilience.org.in?subject=Re%3A%20Test' in page  # reply link with subject
-    assert "Next 7 days:" in page and "forecast dashboard" in page and "ReEWS" not in page
+    assert "Next 7 days:" not in page and "forecast dashboard" in page and "ReEWS" not in page
     assert "Issued " in page and "from the forecast of" not in page and "from the forecast of" not in text
     assert ('FAO-56 reference evaporation (<a href="https://www.fao.org/4/x0490e/x0490e00.htm" '
             'style="color:#185abc">Allen et al., 1998</a>)') in page  # citation linked in the HTML
@@ -213,13 +213,48 @@ def test_consistency_guard_one_threshold_set_for_icon_summary_and_subject():
         assert icon_kind == summary_kind == subject_kind, (chance, icon_kind, summary_kind, subject_kind)
 
 
-def test_chance_is_labelled_and_notes_explain_light_rain_and_week_total():
+def test_probability_wording_and_no_summary_lines_above_today():
+    """CHG-1053 (user feedback 2026-11-30): "probability of rain", no summary sentence or 7-day line."""
+    from early_warning import bulletin_html as h
     d = b.bulletin_days(_tables(), [SITE])
     _s, text, page = b.render(SITE, d, RUN)
-    assert "chance of rain (2.5 mm or more)" in page and "(2.5 mm+)" in page
-    assert "less than the daily highs added up" in page and "less than the daily highs added up" in text
+    assert "probability of rain (2.5 mm+)" in page and "probability</b>" not in page
+    assert "Probability of rain:" in page and "Probability of rain:" in text
+    assert "chance of rain" not in page.lower() and "chance of rain" not in text.lower()
+    assert "daily highs added up" not in page and "daily highs added up" not in text
+    assert h.summary(d) not in page and h.summary(d) not in text
+    assert page.index("Today, ") < page.index("Week 1")             # the panel now follows the header
     assert "rain possible, 20–49%" in page and "one drop from 10%" not in page
 
+
+def test_strip_shows_possible_amount_in_brackets_explained_in_the_week_1_legend():
+    """CHG-1053: the day columns show "(17)", not "up to 17"; the panel keeps "up to N mm possible"."""
+    from early_warning import bulletin_html as h
+    d = b.bulletin_days(_tables(), [SITE]).assign(rain_possible_mm=17.0, rain_low_mm=0.0, rain_high_mm=9.0)
+    page = h.render_html(SITE, d, RUN, 81, subject="S")
+    assert ">(17)</span>" in page and ">up to 17</span>" not in page
+    assert "· (heavier rain possible, mm)" in page and "1 day in 10" not in page
+    assert "(in brackets; &quot;up to N mm possible&quot; for today)" in page or '(in brackets; "up to N mm possible" for today)' in page
+    assert "up to <b>17 mm</b> possible" in page                     # today's panel keeps the words
+    _s, text, _p = b.render(SITE, d, RUN)
+    assert "Heavier possible (mm)" in text and "Up to (mm)" not in text
+
+
+
+def test_drying_shows_the_evaporation_or_rain_likely_never_a_contradiction():
+    """CHG-1054: "Good (6 mm/day)" on dry days; "Poor (rain likely)" when rain is 50 %+ (no number)."""
+    from early_warning import bulletin_html as h
+    assert h.drying_detail("Good", 6.2, 0.1) == "6 mm/day"
+    assert h.drying_detail("Poor", 6.2, 0.55) == "rain likely"          # rain wins over a high ET0
+    assert h.drying_detail("Poor", 2.4, 0.0) == "2 mm/day"              # Poor from slow drying shows the number
+    assert h.drying_detail(None, 5.0, 0.0) == "" and h.drying_detail("Fair", float("nan"), 0.1) == ""
+    d = b.bulletin_days(_tables(), [SITE]).assign(rain_chance=0.1, et0_mm=6.2, drying="Good")
+    _s, text, page = b.render(SITE, d, RUN)
+    assert ">6 mm/day</span>" in page and "Good (6 mm/day)" in text
+    wet = d.assign(rain_chance=0.6, drying="Poor")
+    _s, text, page = b.render(SITE, wet, RUN)
+    assert ">rain likely</span>" in page and "Poor (rain likely)" in text and "mm/day</span>" not in page
+    assert "Good 5 mm or more, Fair 3–5 mm, Poor under 3 mm" in page
 
 
 def test_sky_icon_follows_rain_first_then_cloud_cover():
