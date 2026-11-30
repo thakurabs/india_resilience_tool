@@ -264,7 +264,9 @@ the "drying conditions" index. ET0 is blank for incomplete days (e.g. the first 
 (>= 5 mm/day), Fair (3-5) or Poor (< 3, or when at least half the ensemble members give 2.5 mm or
 more); absolute cut-offs (CHG-1017a, user kept absolute only). No published classification exists:
 the cut-offs match FAO-56 Table 2's typical ranges for humid tropics, cited as such; the bulletin
-shows ET0 next to the class ("Good 6 mm/day") or "rain likely" when rain forces Poor (CHG-1054). `bulletin_weather`
+shows ET0 next to the class ("Good 6 mm/day") or "rain likely" when rain forces Poor (CHG-1054). Since CHG-1056 the email calls it "Potential drying condition (reference
+evapotranspiration, mm/day)", explains ET0 and the FAO-56 Table 2 benchmark in the footer, lists numbered
+references, and links the public forecast archive Dashboard. `bulletin_weather`
 (CHG-1022) takes humidity, ET0 and the drying class from the ECMWF main run only and adds GEFS
 10-90 % ranges for temperature and wind: GFS 2 m humidity was 23-52 points too dry over the
 northern plains against 13 airports' METARs (day-1 forecasts, 15-24 Nov 2026; evidence and method in

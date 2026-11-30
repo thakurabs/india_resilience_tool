@@ -216,7 +216,8 @@ def site_headline(days: pd.DataFrame) -> tuple[str, float]:
     wet = first[first["rain_chance"] >= LIKELY_CHANCE]
     if len(wet):
         return "Rain likely " + ", ".join(t.tz_convert(IST).strftime("%a %d") for t in wet["day_start"]), top
-    return ("Rain possible, chance up to " + _pct(top) if top >= 0.2 else "No rain likely") + " in the next 3 days", top
+    # "probability" as in the email (CHG-1055)
+    return ("Rain possible, probability up to " + _pct(top) if top >= 0.2 else "No rain likely") + " in the next 3 days", top
 
 
 def subject_line(site: Site, days: pd.DataFrame, run_time: pd.Timestamp) -> str:
@@ -286,7 +287,7 @@ def _rows(days: pd.DataFrame) -> tuple[list[list[str]], list[list[str]]]:
 
 
 FULL_HEAD = ["Day", "Probability", "Rain (mm)", "Heavier possible (mm)", "Timing", "High / low °C", "Humidity",
-             "Wind (km/h)", "Drying"]
+             "Wind (km/h)", "Potential drying (ET0, mm/day)"]
 OUTLOOK_HEAD = ["Day", "Probability", "Rain (mm)", "Heavier possible (mm)", "High / low °C"]
 NOTES = [
     "Each day runs from 05:30 to 05:30 IST.",
@@ -294,13 +295,12 @@ NOTES = [
     f"{RAIN_DAY_MM:g} mm that day. Likely rain: the middle half of those forecasts.",
     "Rain timing: parts of the day when at least half the ECMWF forecasts give 1 mm or more; marked light "
     "when the probability of 2.5 mm is below 50%.",
-    "Heavier possible (mm): it is the wettest 1 in 10 ECMWF forecasts within 25 km of the site (NMEP; "
-    "Schwartz & Sobash, 2017, https://doi.org/10.1175/MWR-D-16-0400.1). Shown only when well above the likely range.",
+    "Heavier possible (mm): the wettest 1 in 10 ECMWF forecasts within 25 km of the site [2]. Shown only when "
+    "well above the likely range.",
     "Rain likely: probability of 50% or more; possible: 20-49%; dry: below 20%.",
-    "Temperature, humidity, wind and drying: ECMWF main forecast. Drying: how fast wet ground and open surfaces "
-    "dry out, shown as the depth of water a wet surface can lose in a day: Good 5 mm or more, Fair 3-5 mm, Poor "
-    "under 3 mm, and Poor whenever rain is likely. From the FAO-56 reference evaporation; the bands follow "
-    "FAO-56's typical ranges for humid tropical climates.",
+    "Potential drying condition: how fast wet ground and open surfaces dry out, from the reference "
+    "evapotranspiration (ET0, below): Good 5 mm/day or more, Fair 3-5, Poor under 3, and Poor whenever rain is "
+    "likely. Temperature, humidity, wind and ET0 come from the ECMWF main forecast.",
     "Days 8-14 are an outlook and less certain than days 1-7.",
 ]
 
@@ -315,7 +315,8 @@ def render(site: Site, days: pd.DataFrame, run_time: pd.Timestamp,
            issued_at: pd.Timestamp | None = None) -> tuple[str, str, str]:
     """(subject, plain text, HTML) of one site's bulletin; the HTML uses ``cid:`` images
     (:mod:`early_warning.bulletin_html`, CHG-1034). ``issued_at`` defaults to now."""
-    from .bulletin_html import FAO56_CITE, FAO56_TEXT, FAO56_URL, render_html
+    from .bulletin_html import (ARCHIVE_URL, DASHBOARD_URL, ET0_ABOUT, ET0_BENCHMARK, FAO56_REF, FAO56_URL, NMEP_REF,
+                                NMEP_URL, render_html)
 
     issued_at = issued_at or pd.Timestamp.now(tz="UTC")
     subject = subject_line(site, days, run_time)
@@ -328,14 +329,17 @@ def render(site: Site, days: pd.DataFrame, run_time: pd.Timestamp,
         text = (f"{title}\n{issue}\n\nNo forecast could be prepared for this site from this forecast run. "
                 f"The next bulletin will follow as usual.\n\n{reply}\n")
         return subject, text, page
-    # plain text has no links: the FAO-56 address follows the citation. The summary sentence and the
-    # 7-day line were dropped with the HTML (CHG-1053).
-    notes = [n.format(members=members).replace(FAO56_TEXT, f"{FAO56_TEXT} ({FAO56_CITE}, {FAO56_URL})") for n in NOTES]
+    # Same order as the HTML footer (CHG-1056): notes, what ET0 is and the benchmark, links, references.
+    # Plain text has no links, so the addresses are written out.
+    notes = [n.format(members=members) for n in NOTES]
     full, outlook = _rows(days.sort_values("day_no"))
     text = "\n".join([title, issue, "", "DAYS 1-7", _table_text(FULL_HEAD, full), "",
                       "DAYS 8-14 (outlook, less certain)", _table_text(OUTLOOK_HEAD, outlook), "",
                       "How to read this forecast"] + [f"* {n}" for n in notes]
-                     + ["", reply, "This bulletin describes the expected weather; operational decisions remain with the site team."]) + "\n"
+                     + ["", "What is reference evapotranspiration (ET0)?", ET0_ABOUT, ET0_BENCHMARK, "",
+                        f"All sites and maps: {DASHBOARD_URL}", f"Past forecasts: {ARCHIVE_URL}", "",
+                        reply, "This bulletin describes the expected weather; operational decisions remain with the site team.",
+                        "", "References", f"[1] {FAO56_REF} {FAO56_URL}", f"[2] {NMEP_REF} {NMEP_URL}"]) + "\n"
     return subject, text, page
 
 

@@ -54,9 +54,28 @@ IST = "Asia/Kolkata"
 DASH = "—"
 DASHBOARD_URL = f"https://resilienceaction.maps.arcgis.com/apps/dashboards/{ARCGIS_ITEMS['dashboard']}"
 #: FAO Irrigation and Drainage Paper 56 (Allen et al. 1998), the ET0 method behind the drying class.
-FAO56_URL = "https://www.fao.org/4/x0490e/x0490e00.htm"
+#: Linked to Chapter 1's ET0 section, which also holds Table 2, the benchmark (user, 2026-11-30).
+FAO56_URL = "https://www.fao.org/4/X0490E/x0490e04.htm#reference%20crop%20evapotranspiration%20(eto)"
 FAO56_TEXT = "FAO-56 reference evaporation"
 FAO56_CITE = "Allen et al., 1998"
+FAO56_REF = ("Allen, R.G., Pereira, L.S., Raes, D. and Smith, M. (1998). Crop evapotranspiration: guidelines for "
+             "computing crop water requirements. FAO Irrigation and Drainage Paper 56. FAO, Rome.")
+NMEP_REF = ("Schwartz, C.S. and Sobash, R.A. (2017). Generating probabilistic forecasts from convection-allowing "
+            "ensembles using neighborhood approaches: a review and recommendations. Monthly Weather Review 145, "
+            "3397-3418.")
+#: Site Head wording (feedback 2026-11-30, CHG-1056).
+DRYING_LABEL = "Potential drying condition"
+DRYING_UNIT = "reference evapotranspiration, mm/day"
+ARCHIVE_URL = f"https://resilienceaction.maps.arcgis.com/apps/dashboards/{ARCGIS_ITEMS['archive_dashboard']}"
+#: The ET0 explanation and benchmark in the footer (FAO-56 Chapter 1 and Table 2).
+ET0_ABOUT = ("Reference evapotranspiration (ET0) is the depth of water, in mm per day, that the day's weather could "
+             "evaporate from well-watered short grass. It is worked out from temperature, humidity, wind and "
+             "sunshine with the FAO Penman-Monteith method [1]. The higher it is, the faster wet ground and open "
+             "surfaces dry.")
+ET0_BENCHMARK = ("Benchmark: FAO's typical ET0 for humid and sub-humid tropical climates is 2–3 mm/day in cool "
+                 "weather, 3–5 mm/day in moderate weather and 5–7 mm/day in warm weather [1, Table 2]. We use these "
+                 "as the bands: Poor under 3 mm/day, Fair 3–5, Good 5 or more. FAO gives them as typical values, "
+                 "not fixed standards.")
 #: "Up to N mm possible" (CHG-1037): NMEP, Schwartz and Sobash (2017), Mon. Wea. Rev. 145, 3397-3418.
 NMEP_URL = "https://doi.org/10.1175/MWR-D-16-0400.1"
 NMEP_CITE = "Schwartz & Sobash, 2017"
@@ -344,7 +363,7 @@ def render_html(site, days: pd.DataFrame, run_time: pd.Timestamp, members: int, 
     facts = " &nbsp;·&nbsp; ".join(_nowrap(x) for x in (
         f"<b>Humidity</b> {_num(first.rh_mean_pct, '{:.0f}%')}",
         f"<b>Wind</b> {_e(wind_text(first.wind_from, first.wind_kmh, first.gust_kmh))} km/h",
-        f"<b>Drying</b> {_drying_cell(first.drying, first.et0_mm, first.rain_chance)}"))
+        f"<b>{DRYING_LABEL}</b> {_drying_cell(first.drying, first.et0_mm, first.rain_chance)}"))
     panel = (f'{_gap(16)}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="{PANEL}" '
              f'style="background-color:{PANEL};border-radius:10px"><tr><td style="padding:14px">'
              f'<p style="margin:0 0 8px;{FONT};font-size:13px;color:{MUTED}">Today, {_e(first.day_label)} '
@@ -369,14 +388,16 @@ def render_html(site, days: pd.DataFrame, run_time: pd.Timestamp, members: int, 
     # Layout chosen 2026-11-28: the same strip for both weeks (week 2 in lighter colours), then one
     # narrow week-1 details table. Every number appears once.
     short = lambda r: r.day_start.tz_convert(IST).strftime("%a %d")  # noqa: E731
-    details = _table(["Day", "Timing", "Humidity", "Wind (km/h)", "Drying"],
+    drying_head = (f'{DRYING_LABEL}<br><span style="font-weight:normal;font-size:11px">'
+                   f'({DRYING_UNIT})</span>')
+    details = _table(["Day", "Timing", "Humidity", "Wind (km/h)", drying_head],
                      [[short(r), _e(timing_cell(r.rain_chance, r.rain_timing)), _num(r.rh_mean_pct, "{:.0f}%"),
                        _wind_cell(r.wind_from, r.wind_kmh, r.gust_kmh), _drying_cell(r.drying, r.et0_mm, r.rain_chance)]
                       for r in full.itertuples()])
     week2 = (_gap(18) + _strip(outlook, "Week 2 outlook", "Less certain than week 1.", muted=True)) if len(outlook) else ""
     body = (header + notice + panel + _gap(22)
             + _strip(full, "Week 1", WEEK1_LEGEND, muted=False)
-            + week2 + _gap(18) + _h2("Week 1 details", "Rain timing, humidity, wind and drying") + details)
+            + week2 + _gap(18) + _h2("Week 1 details", f"Rain timing, humidity, wind and {DRYING_LABEL.lower()}") + details)
     return _page(site, body, subject, members)
 
 
@@ -403,37 +424,46 @@ def _strip(rows: pd.DataFrame, title: str, sub: str, muted: bool) -> str:
 
 
 def _page(site, body: str, subject: str, members: int = 0) -> str:
-    fao = f'{FAO56_TEXT} (<a href="{FAO56_URL}" style="color:{BLUE}">{FAO56_CITE}</a>)'
     reply_to = MAIL_REPLY_TO or "info@resilience.org.in"
     reply = f"mailto:{reply_to}?subject={quote('Re: ' + subject if subject else 'IRT Forecasts')}"
+    a = lambda url, text: f'<a href="{url}" style="color:{BLUE}">{_e(text)}</a>'  # noqa: E731
+    # CHG-1056 (feedback 2026-11-30): plain notes first, then what ET0 is and the benchmark, then the
+    # links, then numbered references, so a Site Head reads the useful part first.
     items = [
         f"<b>Probability of rain:</b> the share of {members or 81} forecasts (ECMWF and NOAA) that give at least 2.5 mm "
         "that day.",
         "<b>Rain (mm):</b> the likely range, the middle half of those forecasts; small amounts can fall on a day with a "
         "low probability.",
-        "<b>Heavier rain possible</b> (in brackets; \"up to N mm possible\" for today): it is the wettest 1 in 10 "
-        f'ECMWF forecasts within 25 km of the site (NMEP; <a href="{NMEP_URL}" style="color:{BLUE}">{_e(NMEP_CITE)}</a>). '
-        "Shown only when well above the likely range.",
+        "<b>Heavier rain possible</b> (in brackets; \"up to N mm possible\" for today): the wettest 1 in 10 ECMWF "
+        "forecasts within 25 km of the site [2]. Shown only when well above the likely range.",
         "<b>Timing:</b> the parts of the day when most ECMWF forecasts give 1 mm or more; marked light when the "
         "probability of 2.5 mm is below 50%.",
-        "<b>Drying:</b> how fast wet ground and open surfaces dry out, shown as the depth of water a wet surface can "
-        "lose in a day: Good 5 mm or more, Fair 3–5 mm, Poor under 3 mm, and Poor whenever rain is likely. From the "
-        f"{fao}; the bands follow FAO-56's typical ranges for humid tropical climates.",
+        f"<b>{DRYING_LABEL}:</b> how fast wet ground and open surfaces dry out, from the reference "
+        "evapotranspiration (ET0, below): Good 5 mm/day or more, Fair 3–5, Poor under 3, and Poor whenever rain "
+        "is likely.",
         "<b>Icons:</b> rain likely, 50% or more (three drops); rain possible, 20–49% (one drop); on dry days the "
         "daytime sky (08:30–17:30 IST, ECMWF cloud cover): clear below 30% cloud, partly cloudy 30–70%, cloudy "
         "70% or more.",
         "Each day runs from 05:30 to 05:30 IST. Days 8–14 are less certain.",
     ]
     note_items = "".join(f'<li style="margin:0 0 5px">{x}</li>' for x in items)
+    refs = "".join(f'<li style="margin:0 0 4px">{r}</li>' for r in (
+        f"{_e(FAO56_REF)} {a(FAO56_URL, 'Chapter 1: reference evapotranspiration and Table 2')}",
+        f"{_e(NMEP_REF)} {a(NMEP_URL, 'doi:10.1175/MWR-D-16-0400.1')}"))
+    head = 'style="margin:0 0 6px;font-size:13px;color:#514136"'
     footer = (f'{_gap(22)}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid {RULE}">'
               f'<tr><td style="padding:14px 2px 0;{FONT};font-size:12px;line-height:1.55;color:{MUTED}">'
-              f'<p style="margin:0 0 6px;font-size:13px;color:#514136"><b>How to read this forecast</b></p>'
+              f'<p {head}><b>How to read this forecast</b></p>'
               f'<ul style="margin:0 0 12px;padding-left:18px">{note_items}</ul>'
-              f'<p style="margin:0 0 6px">All sites, maps and past forecasts: '
-              f'<a href="{DASHBOARD_URL}" style="color:{BLUE}">forecast dashboard</a>.</p>'
-              f'<p style="margin:0 0 6px">Questions or feedback? <a href="{reply}" style="color:{BLUE}">Reply to this email</a>.</p>'
-              f'<p style="margin:0">This bulletin describes the expected weather; operational decisions remain with the '
-              f'site team.</p></td></tr></table>')
+              f'<p {head}><b>What is reference evapotranspiration (ET0)?</b></p>'
+              f'<p style="margin:0 0 6px">{_e(ET0_ABOUT)}</p>'
+              f'<p style="margin:0 0 12px">{_e(ET0_BENCHMARK)}</p>'
+              f'<p style="margin:0 0 6px">All sites and maps: {a(DASHBOARD_URL, "forecast dashboard")}. '
+              f'Past forecasts: {a(ARCHIVE_URL, "forecast archive")}.</p>'
+              f'<p style="margin:0 0 12px">Questions or feedback? {a(reply, "Reply to this email")}. This bulletin '
+              f'describes the expected weather; operational decisions remain with the site team.</p>'
+              f'<p {head}><b>References</b></p>'
+              f'<ol style="margin:0;padding-left:18px">{refs}</ol></td></tr></table>')
     return ('<!doctype html><html lang="en"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width, initial-scale=1.0">'
             f'<title>IRT Forecasts | {_e(site.label)}</title></head>'

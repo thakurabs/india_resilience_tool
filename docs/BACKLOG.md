@@ -41,6 +41,12 @@ Entry fields:
 
 ## Next
 
+### BL-0043 — Give the ReEWS forecast its own address (reews.resilience.org.in) through an ArcGIS Hub site
+- `Area`: early warning, ArcGIS Online, publishing
+- `Why deferred`: raised 2026-11-30; needs a licence check, a DNS change by whoever runs resilience.org.in, and a decision on what is public. Today the forecast is reached only by long ArcGIS links: public Dashboard `eb8a4137b763492a92dfb15b9dda17e7`, private archive Dashboard `5a6d655c9fb44a45bda03b86d98b4c0c` (org `resilienceaction.maps.arcgis.com`).
+- `Dependency / trigger`: (1) confirm the org's Hub licence allows a custom domain (Hub Basic vs Premium was not confirmed from Esri's docs); (2) decide whether the archive Dashboard is shared publicly (still private, awaiting review) and whether the Survey of India villages layer may appear on a public site (user kept it, "internal use only"); (3) the DNS admin adds a CNAME record `reews` → `hub.arcgis.com` (Esri accepts only CNAME, not A records, and no proxy; Hub issues and renews the HTTPS certificate itself, own certificates are not allowed). Docs: https://doc.arcgis.com/en/hub/sites/custom-domain.htm, https://doc.arcgis.com/en/hub/sites/domain-faqs.htm.
+- `Done when`: a Hub site (one page: the public Dashboard embedded, a short "how to read" text matching the email notes, links to the archive if shared and to the feedback address info@resilience.org.in) is live at https://reews.resilience.org.in with a valid certificate; the address works on a phone; the bulletin footer's "forecast dashboard" link (`bulletin_html.DASHBOARD_URL`) points to it.
+
 ### BL-0041 — Check the ReEWS sky icons against airport cloud reports
 - `Area`: early warning, bulletin, verification
 - `Why deferred`: the clear / partly cloudy / cloudy icons (CHG-1035, ECMWF daytime total cloud cover, cut-offs 30 % and 70 %) went live on 2026-11-28; a fair check needs two to four weeks of forecasts.
@@ -252,6 +258,18 @@ Related: `BL-0013` (threshold-heavy saturation), `BL-0016` (baseline semantics),
 - `Done when`: the change-lens and redundancy decisions are recorded; `config/proposal_bundles.py` declares the Kind-A/Kind-B split explicitly rather than implying it; sector scoring reads the committed frozen rulers instead of `_score_by_reference_distribution`; blocks score against the district-fitted ruler without refit; per-lens decomposition columns are published; the Jensen gap (`|district_direct - area_weighted_block_rollup|`, threshold < 10) is reported before and after per bundle; one bundle is piloted end to end and physically read before the other seven are touched; masters and `state_values` are republished with `ruler_id` stamped in `bundle_manifest.json`; and `docs/lens_scoring_methodology.md`, the vendor data contract, `README.md` and `MANIFEST.md` record the changed meaning of the sector score columns.
 
 ## Later
+
+### BL-0042 — Try a storm-resolving WRF run for Bargur-like missed heavy rain (ReEWS)
+- `Area`: early warning, rainfall forecasting, research
+- `Why deferred`: the rainfall study (CHG-1050, CHG-1052) showed that recalibration (EMOS), ECMWF's AIFS ensemble and the two combined do not catch local 20 mm+ bands such as Bargur on 26-27 Nov 2026 (IMD 22.8 and 21.8 mm; every forecast under 12 mm). A storm-resolving run is the remaining physical option, but it is a new project with uncertain gain (user, 2026-11-30); machine-learning post-processing was judged too much work for too little gain.
+- `Dependency / trigger`: when the user wants to revisit missed heavy rain. Needs WRF + WPS installed (check conda-forge first), terrain and land-use data, and GFS/GEFS 0.25° starting fields (free on AWS/NOMADS); WRF runs on the workstation's 48 CPU cores, not the GPU, and not in the ArcGIS notebook.
+- `Done when`: a one-day case study (Bargur, 27 Nov 2026; 9 km outer / 3 km inner domain about 300 km wide, a few GEFS members) reports whether 3 km WRF produces a 20 mm+ band near the site and the measured run time per member; the user then decides whether a trigger-only setup (run where the ensemble's "possible" amount is 10 mm or more) is worth a hindcast against IMD scored as in CHG-1050.
+
+### BL-0044 — Re-score the ReEWS rainfall study against IMD's final gridded rainfall
+- `Area`: early warning, rainfall verification, research
+- `Why deferred`: the study (CHG-1050 EMOS/EMOS+, CHG-1052 AIFS vs IFS) was scored against IMD's preliminary real-time 0.25° grid (`<EWS_DATA_DIR>/obs/imd_rt/`), which uses fewer gauges than the final dataset; noise in the truth lowers every score and may exaggerate misses such as Bargur. IMD's final 0.25° yearly files cover 2024 and 2025 (checked 2026-11-29: both full length, 2025 complete at all 4,964 land cells; the IMD page text still says 1901-2024); 2026 is not published yet. Parked by the user on 2026-11-30.
+- `Dependency / trigger`: any time for 2024-2025 (699 of the 1,031 study days, held-out years A in full and B for Jun-Dec 2025); again when IMD publishes 2026 (held-out year C, which includes Bargur 26-27 Nov). Download: POST `rain=<year>` to https://www.imdpune.gov.in/cmpg/Griddata/rainfall.php (binary, 135 x 129 grid from 6.5N 66.5E, 365/366 daily records, -999 missing, about 25 MB a year) into `<EWS_DATA_DIR>/obs/imd_final/`.
+- `Done when`: (1) preliminary vs final compared at the 1,244 study points (bias, correlation, how often they disagree on 20 mm+ days); (2) raw, NMEP, EMOS (`heldout_sites.parquet`), EMOS+ (`heldout_sites_plus.parquet`) and AIFS/IFS (`aifs_vs_ifs_sites.parquet`) re-scored against final IMD on the same days, with CRPS, Brier, reliability, ROC area and coverage when "possible" is shown, side by side with the preliminary scores; (3) the user is told whether any CHG-1050/1052 conclusion changes.
 
 ### BL-0007 — Migrate processed-data storage to build/published/archive Parquet serving
 - `Area`: storage, architecture

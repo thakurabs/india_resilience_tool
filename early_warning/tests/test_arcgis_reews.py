@@ -71,6 +71,24 @@ def test_chart_and_table_read_forecast_days_fields():
         assert out <= known
 
 
+def test_align_with_email_sets_probability_wording_and_is_idempotent():
+    """CHG-1055: the live Dashboard's chart and table texts match the email."""
+    live = ar.fix_interactions(ar.rework_dashboard(OLD, WEBMAP))
+    old_chart = _w(live, ar.CHART)                                               # as published before CHG-1055
+    old_chart.update({"name": "Chance of rain", "title": "Chance of rain per day (%)", "moreInfo": "<p>old</p>"})
+    old_chart["chartConfig"]["series"][0]["name"] = "Chance of rain (%)"
+    _w(live, ar.TABLE)["columnSettings"][1]["title"] = "Chance of rain (%)"     # the public table's long header
+    new = ar.align_with_email(live)
+    assert _w(new, ar.TABLE)["columnSettings"][1]["title"] == "Probability of rain (%)"
+    chart, table = _w(new, ar.CHART), _w(new, ar.TABLE)
+    assert chart["title"] == "Probability of rain per day (%)" and chart["chartConfig"]["series"][0]["name"] == "Probability of rain (%)"
+    assert "number in brackets" in table["moreInfo"] and "Poor whenever rain is likely" in table["moreInfo"]
+    text = json.dumps(new)
+    assert "Chance of rain" not in text and "chance of rain" not in text
+    assert ar.align_with_email(new) == new and ar.check_dashboard(new) == []
+    assert _w(live, ar.CHART)["title"] != chart["title"]                          # the input is not modified
+
+
 def test_map_layer_and_rename_titles():
     new = ar.rework_dashboard(OLD, WEBMAP)
     m = _w(new, ar.MAP)

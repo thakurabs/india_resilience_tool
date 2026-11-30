@@ -127,9 +127,9 @@ def _popup(title: str, text: str, field_infos: list[dict] | None = None) -> dict
 #: Site pop-up = the Dashboard's "Selected site" Details panel, which shows the layer pop-up (CHG-0882).
 SITE_POPUP_HTML = (
     "<b>{full_name}</b> · {state} · {unit_type}<br><br><b>Next 3 days:</b> {fc_headline}<br>"
-    "Highest chance of rain in days 1-3: {fc_max_chance_3d} %<br><br>"
+    "Highest probability of rain in days 1-3: {fc_max_chance_3d} %<br><br>"
     "The 14-day forecast for this site is in the chart and table below. Each day runs from 05:30 to "
-    "05:30 IST. Chance of rain: share of the ECMWF and NOAA ensemble forecasts giving at least 2.5 mm.")
+    "05:30 IST. Probability of rain: share of the ECMWF and NOAA ensemble forecasts giving at least 2.5 mm.")
 SITE_FIELD_INFOS = [{"fieldName": "fc_max_chance_3d", "visible": True, "format": {"digitSeparator": False, "places": 0}}]
 
 
@@ -173,7 +173,7 @@ def build_webmap(service_url: str, vr_symbols: dict[str, dict]) -> dict:
     """Web map JSON over the service at ``service_url`` (…/FeatureServer). Layers listed bottom to top."""
     u = lambda i: f"{service_url.rstrip('/')}/{i}"  # noqa: E731
     dark_halo = [255, 255, 255, 220]
-    sites = _layer("reews_sites", "Sites (chance of rain, next 3 days)", u(12), rain_renderer(),
+    sites = _layer("reews_sites", "Sites (probability of rain, next 3 days)", u(12), rain_renderer(),
                    popup=_popup("{short_name}: {fc_headline}", SITE_POPUP_HTML, SITE_FIELD_INFOS),
                    order_by=[{"field": "fc_max_chance_3d", "order": "ascending"}])  # wetter sites draw on top
     facilities = _layer("ews_facilities", "Facilities within 5 km", u(1), facility_renderer(vr_symbols),
@@ -262,7 +262,7 @@ def main(argv: list[str] | None = None) -> int:
 
         props = ItemProperties(title=WEBMAP_TITLE, item_type=ItemTypeEnum.WEB_MAP, tags=SERVICE_TAGS,
                                extent=[[66, 6], [98, 37.5]],
-                               snippet="ReEWS map: sites by chance of rain in the next 3 days and the community within 5 km",
+                               snippet="ReEWS map: sites by probability of rain in the next 3 days and the community within 5 km",
                                type_keywords=["ArcGIS Online", "Explorer Web Map", "Map", "Online Map", "Web Map"])
         wm = gis.content.folders.get().add(item_properties=props, text=json.dumps(data)).result()
     print(f"Done: {wm.homepage}")

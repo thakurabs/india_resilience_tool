@@ -39,7 +39,7 @@ import numpy as np
 import pandas as pd
 
 from .arcgis_publish import OUT_DIR, SERVICE_NAME, SERVICE_TITLE, _f, _layer_definition
-from .bulletin import FULL_DAYS, IST, _num, _pct, _rain, bulletin_days, load_run, site_headline
+from .bulletin import FULL_DAYS, IST, _drying_text, _num, _pct, _rain, bulletin_days, load_run, site_headline
 from .config import ARCGIS_ITEMS
 from .sites import Site, load_units
 
@@ -111,6 +111,15 @@ def _clean(v: Any) -> Any:
     return v
 
 
+def _likely_rain_text(r) -> str:
+    """Dashboard "Rain mm" as in the email (CHG-1055): the likely range, then the heavier-rain-possible
+    amount in brackets when the email shows it, e.g. "0-9 mm (17)"."""
+    from .bulletin_html import possible_mm
+
+    n = possible_mm(r)
+    return f"{_rain(r)} ({n:.0f})" if n else _rain(r)
+
+
 def forecast_day_rows(days: pd.DataFrame, units: list[Site], run_time: pd.Timestamp,
                       order: dict[str, int] | None = None) -> list[dict]:
     """``forecast_days`` features (attributes only), in list order (``order``: site_id -> position,
@@ -128,13 +137,13 @@ def forecast_day_rows(days: pd.DataFrame, units: list[Site], run_time: pd.Timest
             "day_label": r.day_start.tz_convert(IST).strftime("%a %d"),  # short: fits the Dashboard table
             "chart_label": f"{r.day_no} {r.day_start.tz_convert(IST):%a}",
             "rain_chance_pct": round(r.rain_chance * 100) if np.isfinite(r.rain_chance) else None,
-            "rain_low_mm": r.rain_low_mm, "rain_high_mm": r.rain_high_mm, "likely_rain": _rain(r),
+            "rain_low_mm": r.rain_low_mm, "rain_high_mm": r.rain_high_mm, "likely_rain": _likely_rain_text(r),
             "rain_timing": (r.rain_timing or "-") if full else None, "tmax_c": r.tmax_c, "tmin_c": r.tmin_c,
             "temp_text": f"{_num(r.tmax_c)} / {_num(r.tmin_c)}",
             "rh_mean_pct": round(r.rh_mean_pct) if full and np.isfinite(r.rh_mean_pct) else None, "wind_kmh": r.wind_kmh if full else None,
             "gust_kmh": r.gust_kmh if full else None, "wind_from": r.wind_from if full else None,
             "wind_text": f"{_num(r.wind_kmh)} ({_num(r.gust_kmh)}) {r.wind_from or '-'}" if full else None,
-            "drying": r.drying if full else None, "members": r.members, "ifs_members": r.ifs_members,
+            "drying": _drying_text(r) if full and r.drying else None, "members": r.members, "ifs_members": r.ifs_members,
             "gefs_members": r.gefs_members, "forecast_run": _ms(run_time)}
         rows.append({"attributes": {k: _clean(v) for k, v in attrs.items()}})
     return rows

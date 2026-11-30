@@ -45,7 +45,7 @@ NEW_TITLES = {"source": "ReEWS data", "view": "ReEWS data — public view", "web
 NEW_SNIPPETS = {
     "source": "Daily 14-day forecast for Re Sustainability sites: editable source (organisation only)",
     "view": "Daily 14-day forecast for Re Sustainability sites: read-only public view",
-    "webmap": "ReEWS map: sites by chance of rain in the next 3 days and the community within 5 km",
+    "webmap": "ReEWS map: sites by probability of rain in the next 3 days and the community within 5 km",
     "dashboard": "Daily 14-day rain, temperature, humidity, wind and drying forecast for Re Sustainability sites",
 }
 HEADER = {"title": "ReEWS", "subtitle": "Daily 14-day forecast for Re Sustainability sites"}
@@ -58,12 +58,19 @@ INDICATOR_TYPE = "indicatorWidget"
 TABLE_COLUMNS = [("Day", "day_label"), ("Rain %", "rain_chance_pct"), ("Rain mm", "likely_rain"),
                  ("Timing", "rain_timing"), ("Max/min °C", "temp_text"), ("Humidity %", "rh_mean_pct"),
                  ("Wind km/h", "wind_text"), ("Drying", "drying")]
-CHART_INFO = ("<p>Share of the 81 ensemble forecasts (50 ECMWF, 31 NOAA) giving at least 2.5 mm of rain that day. "
-              "Each day runs from 05:30 to 05:30 IST. Days 8-14 are an outlook and less certain.</p>")
-TABLE_INFO = ("<p>Likely rain: the middle half of the ensemble forecasts. Rain timing: parts of the day when at least "
-              "half the ECMWF forecasts give 1 mm or more. Temperature, humidity, wind and drying come from the ECMWF "
-              "main forecast; drying (Good, Fair, Poor) is how fast an open surface dries, from the FAO-56 reference "
-              "evaporation, and is Poor when rain is likely. Days 8-14 show rain and temperature only.</p>")
+#: Chart and table texts match the email's notes (CHG-1055, after CHG-1053/1054).
+CHART_NAME, CHART_TITLE, CHART_SERIES = "Probability of rain", "Probability of rain per day (%)", "Probability of rain (%)"
+CHART_INFO = ("<p>Probability of rain: the share of the 81 ensemble forecasts (50 ECMWF, 31 NOAA) giving at least "
+              "2.5 mm of rain that day. Each day runs from 05:30 to 05:30 IST. Days 8-14 are an outlook and less "
+              "certain.</p>")
+TABLE_INFO = ("<p><b>Likely rain:</b> the likely range, the middle half of the ensemble forecasts. The number in brackets "
+              "is the heavier rain possible: the wettest 1 in 10 ECMWF forecasts within 25 km of the site (NMEP; "
+              "Schwartz &amp; Sobash, 2017), shown only when well above the likely range. <b>Rain timing:</b> parts of "
+              "the day when at least half the ECMWF forecasts give 1 mm or more. <b>Drying:</b> how fast wet ground "
+              "and open surfaces dry out, shown as the depth of water a wet surface can lose in a day: Good 5 mm or "
+              "more, Fair 3–5 mm, Poor under 3 mm, and Poor whenever rain is likely (FAO-56 reference evaporation; "
+              "the bands follow FAO-56's typical ranges for humid tropical climates). Temperature, humidity, wind "
+              "and drying come from the ECMWF main forecast. Days 8-14 show rain and temperature only.</p>")
 STATUS_INFO = "<p>When the forecast was last updated, or a notice if today's update failed.</p>"
 
 
@@ -140,12 +147,12 @@ def rework_dashboard(old: dict, webmap_id: str, status_widget_id: str | None = N
 
     chart = _widget(widgets, CHART)
     _dataset(chart, WEBMAP_DAYS, ["OBJECTID ASC"], ["day_no", "chart_label", "rain_chance_pct", "OBJECTID"], 14)
-    chart.update({"name": "Chance of rain", "title": "Chance of rain per day (%)", "moreInfo": CHART_INFO})
+    chart.update({"name": CHART_NAME, "title": CHART_TITLE, "moreInfo": CHART_INFO})
     cfg = chart["chartConfig"]
     value_axis = cfg["axes"][1]
     value_axis.update({"minimum": 0, "maximum": 100, "guides": []})
     bar = cfg["series"][0]
-    bar.update({"id": "rain_chance_pct", "name": "Chance of rain (%)", "x": "chart_label", "y": "rain_chance_pct"})
+    bar.update({"id": "rain_chance_pct", "name": CHART_SERIES, "x": "chart_label", "y": "rain_chance_pct"})
     cfg["series"] = [bar]
     cfg["legend"]["visible"] = False
 
@@ -207,6 +214,23 @@ def fix_interactions(d: dict) -> dict:
     template = table["columnSettings"][0]
     table["columnSettings"] = [dict(template, title=t, fieldName=f) for t, f in TABLE_COLUMNS]
     table["dataSettings"]["valueFields"] = fields
+    return d
+
+
+def align_with_email(d: dict) -> dict:
+    """Chart and table wording as in the email (CHG-1055; pure, idempotent): "probability of rain",
+    and the info texts that explain the bracketed heavier-rain amount and the drying detail."""
+    d = copy.deepcopy(d)
+    widgets = d["desktopView"]["widgets"]
+    chart = _widget(widgets, CHART)
+    chart.update({"name": CHART_NAME, "title": CHART_TITLE, "moreInfo": CHART_INFO})
+    for s in chart["chartConfig"]["series"]:
+        if s.get("y") == "rain_chance_pct":
+            s["name"] = CHART_SERIES
+    table = _widget(widgets, TABLE)
+    table["moreInfo"] = TABLE_INFO
+    for col in table.get("columnSettings", []):   # the public table still has the long headers
+        col["title"] = col.get("title", "").replace("Chance of rain", "Probability of rain")
     return d
 
 
@@ -292,7 +316,10 @@ def main(argv: list[str] | None = None) -> int:
     webmap = build_webmap(FeatureLayerCollection.fromitem(items["view"]).url, vr)
     old_dash = items["dashboard"].get_data()
     reworked = is_reworked(old_dash)
-    dash = fix_interactions(old_dash if reworked else rework_dashboard(old_dash, items["webmap"].id))
+    # Public Dashboard: wording only (CHG-1055). The click fix (EWS-BUG-01) and short headers stay in
+    # the private test copy until they are verified (user ruling 2026-11-26: fix before rollout).
+    dash = align_with_email(old_dash if reworked else rework_dashboard(old_dash, items["webmap"].id))
+    test_dash = fix_interactions(dash)
     changed = dash != old_dash
     problems = check_dashboard(dash)
     for name, data in (("webmap_new", webmap), ("dashboard_new", dash), ("dashboard_current", old_dash),
@@ -305,10 +332,10 @@ def main(argv: list[str] | None = None) -> int:
     print("ArcGIS Online writes " + ("now:" if writing else "the flags would make (nothing sent):"))
     print(f"  - web map {items['webmap'].id}: replace data ({len(webmap['operationalLayers'])} layers, "
           f"tables {[t['id'] for t in webmap['tables']]}); site layer {WEBMAP_SITES} = layer 12")
-    what = "rework + clicks/table" if not reworked else "clicks/table"
+    what = "rework + wording" if not reworked else "wording (probability, info texts)"
     print(f"  - Dashboard {items['dashboard'].id}: " + (f"replace data ({what})" if changed else "no change needed"))
     print(f"  - private test Dashboard '{TEST_TITLE}': create or update with the same JSON")
-    for k, item in items.items():
+    for k, item in ((k, items[k]) for k in NEW_TITLES):
         if item.title != NEW_TITLES[k]:
             print(f"  - rename {k} {item.id}: '{item.title}' -> '{NEW_TITLES[k]}'")
     if args.publish_webmap:
@@ -316,7 +343,7 @@ def main(argv: list[str] | None = None) -> int:
         items["webmap"].update(item_properties={"snippet": NEW_SNIPPETS["webmap"]}, data=json.dumps(webmap))
         print("  done: web map")
     if args.test_copy:
-        test = save_test_copy(gis, items["dashboard"], dash)
+        test = save_test_copy(gis, items["dashboard"], test_dash)
         print(f"  done: private test Dashboard {test.id} (access {test.access}): "
               f"{gis.url}/apps/dashboards/{test.id}")
     if args.publish_dashboard and changed:
@@ -324,7 +351,7 @@ def main(argv: list[str] | None = None) -> int:
         items["dashboard"].update(item_properties={"snippet": NEW_SNIPPETS["dashboard"]}, data=json.dumps(dash))
         print("  done: Dashboard")
     if args.rename:
-        for k, item in items.items():
+        for k, item in ((k, items[k]) for k in NEW_TITLES):
             item.update(item_properties={"title": NEW_TITLES[k], "snippet": NEW_SNIPPETS[k]})
             print(f"  done: {k} is now '{gis.content.get(item.id).title}'")
     return 0

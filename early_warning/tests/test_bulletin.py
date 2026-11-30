@@ -113,9 +113,15 @@ def test_write_outbox_emails(tmp_path):
     assert 'href="mailto:info@resilience.org.in?subject=Re%3A%20Test' in page  # reply link with subject
     assert "Next 7 days:" not in page and "forecast dashboard" in page and "ReEWS" not in page
     assert "Issued " in page and "from the forecast of" not in page and "from the forecast of" not in text
-    assert ('FAO-56 reference evaporation (<a href="https://www.fao.org/4/x0490e/x0490e00.htm" '
-            'style="color:#185abc">Allen et al., 1998</a>)') in page  # citation linked in the HTML
-    assert "FAO-56 reference evaporation (Allen et al., 1998, https://www.fao.org/4/x0490e/x0490e00.htm)" in text
+    # CHG-1056: numbered references at the end; FAO-56 linked to Chapter 1's ET0 section (with Table 2)
+    fao = "https://www.fao.org/4/X0490E/x0490e04.htm#reference%20crop%20evapotranspiration%20(eto)"
+    assert f'<a href="{fao}" style="color:#185abc">' in page and "Allen, R.G., Pereira, L.S., Raes, D. and Smith, M. (1998)" in page
+    assert f"[1] Allen, R.G., Pereira, L.S., Raes, D. and Smith, M. (1998)" in text and fao in text
+    assert "What is reference evapotranspiration (ET0)?" in page and "What is reference evapotranspiration (ET0)?" in text
+    assert "2–3 mm/day in cool weather, 3–5 mm/day in moderate weather and 5–7 mm/day in warm weather" in page
+    archive = "https://resilienceaction.maps.arcgis.com/apps/dashboards/5a6d655c9fb44a45bda03b86d98b4c0c"
+    assert f'href="{archive}"' in page and f"Past forecasts: {archive}" in text
+    assert page.index("How to read this forecast") < page.index("What is reference") < page.index(">References<")
     assert not any(k in page for k in ("<style", "<input", ":checked", "clip-path", "display:grid", "position:absolute"))
     related = [p for p in msg.walk() if p.get_content_maintype() == "image"]
     used = sorted(f"<{c}>" for c in ("logo", "likely", "possible") if f"cid:{c}" in page)
@@ -254,7 +260,9 @@ def test_drying_shows_the_evaporation_or_rain_likely_never_a_contradiction():
     wet = d.assign(rain_chance=0.6, drying="Poor")
     _s, text, page = b.render(SITE, wet, RUN)
     assert ">rain likely</span>" in page and "Poor (rain likely)" in text and "mm/day</span>" not in page
-    assert "Good 5 mm or more, Fair 3–5 mm, Poor under 3 mm" in page
+    assert "Good 5 mm/day or more, Fair 3–5, Poor under 3" in page
+    assert "<b>Potential drying condition</b>" in page and "(reference evapotranspiration, mm/day)" in page
+    assert "Potential drying (ET0, mm/day)" in text and ">Drying<" not in page
 
 
 def test_sky_icon_follows_rain_first_then_cloud_cover():
@@ -307,4 +315,4 @@ def test_possible_amount_shown_only_when_it_adds_and_feeds_the_heavy_notice():
     d = b.bulletin_days(_tables(), [SITE]).assign(rain_possible_mm=70.0, rain_high_mm=5.0)
     page = h.render_html(SITE, d, RUN, 81, subject="S")
     assert "up to <b>70 mm</b> possible" in page and "Heavy rain possible:" in page
-    assert 'href="https://doi.org/10.1175/MWR-D-16-0400.1"' in page and "Schwartz &amp; Sobash, 2017" in page
+    assert 'href="https://doi.org/10.1175/MWR-D-16-0400.1"' in page and "Schwartz, C.S. and Sobash, R.A. (2017)" in page

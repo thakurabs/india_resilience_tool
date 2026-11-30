@@ -45,7 +45,7 @@ MAX_RUNS = 2000  # the date list holds up to this many forecasts (about 5 years)
 
 DATES_INFO = ("<p>Every forecast the daily job has issued, newest first. A date is the morning the "
               "bulletin went out (first forecast day, 05:30 IST). Pick one to see its sites.</p>")
-SITES_INFO = "<p>The sites of the picked forecast, wettest first (highest chance of rain in its days 1-3).</p>"
+SITES_INFO = "<p>The sites of the picked forecast, wettest first (highest probability of rain in its days 1-3).</p>"
 
 
 def _id() -> str:
