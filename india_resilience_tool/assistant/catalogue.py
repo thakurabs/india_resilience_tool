@@ -16,6 +16,7 @@ from typing import Optional
 from pyarrow.parquet import read_schema
 
 from india_resilience_tool.assistant.permitted_metrics import PERMITTED_METRICS, require_permitted
+from india_resilience_tool.assistant.sources import DataSources, resolve_sources
 from india_resilience_tool.config.metrics_registry import METRICS_BY_SLUG
 
 #: Every metric the assistant may use, in a stable order.
@@ -59,6 +60,19 @@ PROFILE_HEADLINES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("Sea level", ("relative_sea_level_change_mm",)),
 )
 PROFILE_METRICS: tuple[str, ...] = tuple(slug for _, slugs in PROFILE_HEADLINES for slug in slugs)
+
+#: Notes shown with a profile row (user-approved wording, 2026-11-29, CHG-1039).
+PROFILE_ROW_NOTES: dict[str, str] = {
+    "pr_consecutive_dry_days_lt1mm": (
+        "Climate models project more monsoon rain for most of India, so yearly drought measures like this one "
+        "show little change. This measure counts the longest dry run of the year, which always falls in the dry "
+        "season. It cannot show dry breaks during the monsoon, which are shorter but matter most for crops and "
+        "water. A small change here does not mean drought risk will stay the same."),
+}
+#: Why a profile row is blank when the blank is expected (CHG-1039).
+PROFILE_BLANK_NOTES: dict[str, str] = {
+    "relative_sea_level_change_mm": "not coastal (sea level is published for coastal districts only)",
+}
 
 MasterSelection = tuple[str, str, str]
 
@@ -111,21 +125,22 @@ def parse_master_columns(columns: list[str], prefix: str) -> frozenset[MasterSel
     return frozenset(selections)
 
 
-def build_catalogue(bundle_root: Path, slugs: tuple[str, ...] = ALL_METRICS, *,
+def build_catalogue(bundle_root: "Path | DataSources", slugs: tuple[str, ...] = ALL_METRICS, *,
                     level: str = "district") -> dict[str, MetricEntry]:
     """Build catalogue entries from the registry and published master schemas.
 
-    Metrics without published masters at ``level`` are left out.
+    Metrics without published masters at ``level`` are left out. Paths come from ``DataSources``
+    (CHG-1046); a plain bundle path is resolved the same way.
 
     Raises:
         MetricNotPermitted: if a slug is not published in the web tool.
     """
+    sources = bundle_root if isinstance(bundle_root, DataSources) else resolve_sources(Path(bundle_root))
     entries: dict[str, MetricEntry] = {}
     for slug in slugs:
         require_permitted(slug)  # Only metrics published in the web tool (CHG-1013).
         spec = METRICS_BY_SLUG[slug]
-        metric_root = bundle_root / "metrics" / slug
-        masters = sorted((metric_root / "masters" / "admin" / level).glob("state=*.parquet"))
+        masters = [sources.metric_file(slug, "masters", state, level) for state in sources.states(slug, "masters", level)]
         if not masters:
             continue
         # Only selectable statistics (provenance columns such as n_models are not values).
@@ -144,7 +159,7 @@ def build_catalogue(bundle_root: Path, slugs: tuple[str, ...] = ALL_METRICS, *,
             higher_is_worse=bool(spec.rank_higher_is_worse),
             description=(spec.description or "").strip(),
             master_selections=selections,
-            has_yearly_ensemble=(metric_root / "yearly_ensemble" / "admin" / level).is_dir(),
-            has_yearly_models=(metric_root / "yearly_models" / "admin" / level).is_dir(),
+            has_yearly_ensemble=sources.metric_dir(slug, "yearly_ensemble", level).is_dir(),
+            has_yearly_models=sources.metric_dir(slug, "yearly_models", level).is_dir(),
         )
     return entries

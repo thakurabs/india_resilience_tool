@@ -29,6 +29,15 @@ def _format_table(table: dict) -> str:
     return "\n".join([*headings, line, "-" * len(line), *body])
 
 
+def _step_label(step: dict) -> str:
+    """One trace step for the timing line; the escalation marker has no time of its own (CHG-1058)."""
+    if step.get("step") == "escalate":
+        return f"retry at {step.get('think', 'medium')}"
+    attempt = f"#{step['attempt']}" if "attempt" in step else ""
+    seconds = f" {step['seconds']}s" if "seconds" in step else ""
+    return f"{step.get('step', '?')}{attempt}{seconds}"
+
+
 def render(answer: Answer, show_trace: bool = False) -> str:
     """Plain-text rendering of an answer."""
     parts = [answer.text]
@@ -42,7 +51,7 @@ def render(answer: Answer, show_trace: bool = False) -> str:
         parts += ["", _format_table(table)]
     if answer.notes:
         parts += ["", "Notes:", *[f"- {n}" for n in answer.notes]]
-    timing = ", ".join(f"{t['step']}{'#' + str(t['attempt']) if 'attempt' in t else ''} {t['seconds']}s" for t in answer.trace)
+    timing = ", ".join(_step_label(t) for t in answer.trace)
     parts += ["", f"[{answer.kind}; {answer.seconds:.1f}s total; {timing}]"]
     if show_trace:
         if answer.stats.get("stages"):
@@ -76,6 +85,8 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--trace", action="store_true", help="Show the resolved plan")
     args = parser.parse_args(argv)
     assistant = Assistant(OllamaModel(name=args.model, think=args.think))
+    if args.trace or args.chat:
+        print(assistant.sources_report())  # which bundle and daily series are read (CHG-1046)
     if args.chat:
         previous = None
         pending = None

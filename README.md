@@ -202,6 +202,11 @@ annual maximum and drought the longest dry spell (user review 2026-11-28, CHG-10
 The JRC flood layers are present-day snapshots without scenarios. Blocks are ranked
 within one named state.
 
+A value the assistant read from the user's wording (for example SSP5-8.5 for "if emissions keep
+rising") is called its interpretation, never a default, so the user can check it (user ruling
+2026-11-29). Profiles add a caveat under the drought row (yearly measures cannot show dry breaks
+during the monsoon) and say "not coastal" for sea level inland (CHG-1039).
+
 When the user names no statistic, answers use the ensemble median (CHG-1038); the
 three metrics published with a mean only (the two JRC flood snapshots and
 `r95p_interannual_variability`) use that value and say so. Unstated scenario and period
@@ -209,8 +214,10 @@ default to SSP2-4.5 and 2040–2060 (draft defaults); the median and the 1990–
 comparison are reviewed defaults. Reference wording ("baseline", "reference period",
 "historical", "1990–2010") means the comparison when a later time or scenario is also
 named, and the historical runs otherwise; every value the user named is labelled as
-theirs in the answer's selection line (CHG-1036). Threshold crossings report the first single year
-and the first year the trailing 20-year average reaches the threshold; relative change
+theirs in the answer's selection line (CHG-1036). Threshold crossings and daily onsets are dated per model on a centred 20-year average labelled
+by its middle year, and reported as the median model year, the 10–90% range and the number of
+models that reach the threshold, as IPCC AR6 dates warming levels; no single-year crossing is
+reported and crossings after the 2081–2100 window cannot be dated (CHG-1047); relative change
 is given for counts (days, events, months) and amounts in mm when the reference is
 at least 1; results from fewer than 10 models are marked indicative (CHG-1040).
 
@@ -262,7 +269,12 @@ The optional daily dataset lets Ask IRT calculate custom threshold counts, longe
 spells, seasonal totals and means, trends, changes in variability, and the onset of
 an annual count for a named pilot district. Set `IRT_ASSISTANT_DAILY_DIR` to the
 published pilot directory before starting Streamlit or the CLI; the runtime also
-looks in `daily_series/` inside the optimized bundle. The pilot covers Nagpur, Pune
+looks in `daily_series/` inside the optimized bundle. All data locations are resolved once in
+`india_resilience_tool/assistant/sources.py` (CHG-1046): the published bundle and the daily
+folder, nothing else. `--trace` and `--chat` print which bundle (path and schema version) and
+daily folder are in use and whether daily series are installed; Streamlit logs the same
+report, and every answer's statistics record it. States come from the published geometry,
+so a stray state file is reported and ignored. The pilot covers Nagpur, Pune
 and Cuttack. The CHG-0988 bundle has daily Tmax from historical simulations
 (1951–2014) and SSP2-4.5 and SSP5-8.5 projections (2015–2100); other variables keep
 the original three-model SSP2-4.5 coverage. Observed series are read when the bundle

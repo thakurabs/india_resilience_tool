@@ -458,3 +458,13 @@ def test_unit_folders_with_underscores_match_names_with_spaces(tmp_path: Path) -
                            district_name="Mumbai Suburban", scenario="ignored", rows=_model_rows("M1", [10.0, 20.0]))
     out = compute_r95p_interannual_variability_master_frame(level="district", state_name=state_name, data_dir=tmp_path)
     assert round(float(out["r95p_interannual_variability__ssp245__2020-2040__mean"].iloc[0]), 6) == round(5 / 15, 6)
+
+
+def test_unit_names_with_glob_characters_are_read(tmp_path: Path) -> None:
+    # CHG-1041 regression: Telangana blocks "Shankarampet[A]"/"[R]" were blank because "[A]" was read as a pattern.
+    state_name = "Telangana"
+    _seed_state(tmp_path, state_name, ["Shankarampet[A]"])
+    _write_district_yearly(tmp_path, slug="r95p_very_wet_precip", state_name=state_name,
+                           district_name="Shankarampet[A]", scenario="ignored", rows=_model_rows("M1", [10.0, 20.0]))
+    out = compute_r95p_interannual_variability_master_frame(level="district", state_name=state_name, data_dir=tmp_path)
+    assert round(float(out["r95p_interannual_variability__ssp245__2020-2040__mean"].iloc[0]), 6) == round(5 / 15, 6)

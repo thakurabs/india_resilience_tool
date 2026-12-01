@@ -160,6 +160,27 @@ def test_headline_profile_keeps_gaps_blank_and_marks_snapshots() -> None:
     assert result.facts["rising"] == ["Heat"]
 
 
+def test_profile_attaches_row_notes_and_explains_expected_blanks() -> None:
+    # CHG-1039 (user-approved wording 2026-11-29): drought caveat under its row; sea level inland is "not coastal".
+    class Entry:
+        def __init__(self, slug: str) -> None:
+            self.slug, self.label, self.units, self.is_snapshot = slug, slug.title(), "days", False
+
+        def column(self, scenario: str, period: str, statistic: str) -> str:
+            return f"{self.slug}__{scenario}__{period}__{statistic}"
+
+    dry, sea = Entry("dry"), Entry("sea")
+    rows = {"dry": pd.Series({"dry__historical__1990-2010__median": 99.1, "dry__ssp245__2040-2060__median": 98.4}),
+            "sea": None}
+    result = ops.headline_profile(rows, [("Drought", dry), ("Sea level", sea)], scenario="ssp245",
+                                  period="2040-2060", statistic="median", baseline=("historical", "1990-2010"),
+                                  place_label="X", row_notes={"dry": "caveat text"},
+                                  blank_notes={"sea": "not coastal (published for coastal districts only)"})
+    assert "Drought: caveat text" in result.notes
+    assert "Sea level: not coastal (published for coastal districts only)." in result.notes
+    assert not any(note.startswith("No published value") for note in result.notes)
+
+
 def test_filtered_rank_counts_incomplete_districts_and_keeps_cutoff_ties() -> None:
     score = _districts([200, 100, 100.04, np.inf, 250, 125])
     score["district_key"] = ["a", "b", "c", "d", "e", "g"]
@@ -226,43 +247,56 @@ def _yearly(model: str | None, values_by_year: dict[int, float], scenario_split:
     return pd.DataFrame(rows)
 
 
-def test_threshold_crossing_uses_twenty_year_average_and_scenario_join() -> None:
-    # CHG-1040: the sustained window is 20 years, the length of the published periods.
-    years = range(1990, 2101)
-    ramp = {y: (0.0 if y < 2040 else 100.0) for y in years}
-    ensemble = _yearly(None, ramp)
-    models = pd.concat([_yearly("A", ramp), _yearly("B", {y: 0.0 for y in years})])
-    result = ops.threshold_crossing(ensemble, models, scenario="ssp245", threshold=50.0, units="days",
+def _ramp(step_year: int) -> dict[int, float]:
+    return {y: (0.0 if y < step_year else 100.0) for y in range(1951, 2101)}
+
+
+def test_threshold_crossing_dates_each_model_on_a_centred_twenty_year_window() -> None:
+    # CHG-1047: a step to 100 in 2040 makes the centred window (y-10 .. y+9) average 50 first at y = 2040
+    # (2030-2049 holds ten zeros and ten hundreds). The year is the window's middle, not its end.
+    models = pd.concat([_yearly("A", _ramp(2040)), _yearly("B", _ramp(2060)), _yearly("C", _ramp(2050)),
+                        _yearly("D", {y: 0.0 for y in range(1951, 2101)})])
+    result = ops.threshold_crossing(models, scenario="ssp245", threshold=50.0, units="days",
                                     metric_label="m", place_label="p")
-    assert result.facts["first_single_year"] == 2040
-    assert result.facts["sustained_window_years"] == 20
-    assert result.facts["first_sustained_year"] == 2049  # window 2030-2049 averages 50
-    assert result.facts["models_crossing"] == 1 and result.facts["models_total"] == 2
-    assert result.facts["key_finding"].startswith("The ensemble 20-year average first reaches 50 days in 2049")
+    facts = result.facts
+    assert facts["models_total"] == 4 and facts["models_crossing"] == 3
+    assert facts["crossing_year_median"] == 2050 and facts["median_window"] == "2040-2059"
+    assert (facts["crossing_year_p10"], facts["crossing_year_p90"]) == (2042, 2058)
+    assert facts["last_datable_year"] == 2091  # last complete centred window 2081-2100
+    assert "3 of 4 models" in facts["key_finding"]
+    assert any("1 of 4 models do not reach it" in note for note in result.notes)
+
+
+def test_threshold_crossing_reports_no_single_year_headline() -> None:
+    spike = {y: 0.0 for y in range(1951, 2101)}
+    spike[2030] = 1000.0  # one extreme year: centred mean 50 at windows containing 2030
+    result = ops.threshold_crossing(_yearly("A", spike), scenario="ssp245", threshold=60.0, units="days",
+                                    metric_label="m", place_label="p")
+    assert result.facts["models_crossing"] == 0
+    assert "first_single_year" not in result.facts
 
 
 def test_threshold_crossing_flags_fewer_than_ten_models_as_indicative() -> None:
-    values = {y: (0.0 if y < 2040 else 100.0) for y in range(1990, 2101)}
-    nine = pd.concat([_yearly(f"M{i}", values) for i in range(9)])
-    ten = pd.concat([_yearly(f"M{i}", values) for i in range(10)])
+    nine = pd.concat([_yearly(f"M{i}", _ramp(2040)) for i in range(9)])
+    ten = pd.concat([_yearly(f"M{i}", _ramp(2040)) for i in range(10)])
     kwargs = dict(scenario="ssp245", threshold=50.0, units="days", metric_label="m", place_label="p")
-    assert any("indicative" in n for n in ops.threshold_crossing(_yearly(None, values), nine, **kwargs).notes)
-    assert not any("indicative" in n for n in ops.threshold_crossing(_yearly(None, values), ten, **kwargs).notes)
+    assert any("indicative" in n for n in ops.threshold_crossing(nine, **kwargs).notes)
+    assert not any("indicative" in n for n in ops.threshold_crossing(ten, **kwargs).notes)
 
 
 def test_threshold_crossing_flags_premise_already_met_in_historical_runs() -> None:
-    values = {y: 80.0 for y in range(1990, 2101)}
-    result = ops.threshold_crossing(_yearly(None, values), _yearly("A", values), scenario="ssp245",
-                                    threshold=50.0, units="days", metric_label="m", place_label="p")
+    values = {y: 80.0 for y in range(1951, 2101)}
+    result = ops.threshold_crossing(_yearly("A", values), scenario="ssp245", threshold=50.0, units="days",
+                                    metric_label="m", place_label="p")
     assert any(note.startswith("Premise check") for note in result.notes)
 
 
 def test_threshold_crossing_reports_never_reached() -> None:
-    values = {y: 10.0 for y in range(1990, 2101)}
-    result = ops.threshold_crossing(_yearly(None, values), _yearly("A", values), scenario="ssp245",
-                                    threshold=50.0, units="days", metric_label="m", place_label="p")
-    assert result.facts["first_sustained_year"] is None
-    assert any("does not reach" in note for note in result.notes)
+    values = {y: 10.0 for y in range(1951, 2101)}
+    result = ops.threshold_crossing(_yearly("A", values), scenario="ssp245", threshold=50.0, units="days",
+                                    metric_label="m", place_label="p")
+    assert result.facts["crossing_year_median"] is None
+    assert result.facts["key_finding"].startswith("None of 1 models reach")
 
 
 def test_model_agreement_counts_signs_against_the_median_and_names_dissenters() -> None:

@@ -15,7 +15,7 @@ import numpy as np
 import pandas as pd
 
 from india_resilience_tool.assistant.data import Place
-from india_resilience_tool.assistant.operations import ModelSpread, OperationResult, model_spread
+from india_resilience_tool.assistant.operations import ROLLING_YEARS, ModelSpread, OperationResult, model_spread
 from india_resilience_tool.compute.daily_climate import MIN_VALID_AREA, DailyCondition, annual_statistics
 from india_resilience_tool.data.daily_climate import DAILY_LABELS, DAILY_UNITS, DailyClimateReader, DailyProduct
 
@@ -209,34 +209,47 @@ def _describe_variability(annual: pd.DataFrame, query: DailyQuery, units: str) -
 
 
 def _describe_crossing(annual: pd.DataFrame, condition: DailyCondition) -> tuple[pd.DataFrame, str]:
+    """Per-model onset on a centred 20-year average labelled by its middle year (CHG-1047).
+
+    Same method as published-metric crossings (``operations.threshold_crossing``): the year is
+    the middle of the first qualifying window (``y-10`` to ``y+9``), summarised as the median and
+    10-90% range across the models that reach it. No single-year onset is reported.
+    """
+    before, after = ROLLING_YEARS // 2, ROLLING_YEARS // 2 - 1
     rows = []
     for model, group in annual.groupby("model"):
         yearly = group.set_index("year").value.sort_index()
-        rolling = yearly.rolling(10, min_periods=10).mean()
-        single = yearly.index[condition.matches(yearly)]
-        sustained = rolling.index[condition.matches(rolling)]
-        end = int(sustained[0]) if len(sustained) else None
-        if end is None:
-            status = "No crossing in complete windows" if rolling.notna().any() else "No complete window"
-        elif pd.notna(rolling.get(end - 1, np.nan)):
+        centred = yearly.rolling(ROLLING_YEARS, min_periods=ROLLING_YEARS, center=True).mean()
+        sustained = centred.index[condition.matches(centred)]
+        middle = int(sustained[0]) if len(sustained) else None
+        if middle is None:
+            status = "No crossing in complete windows" if centred.notna().any() else "No complete window"
+        elif pd.notna(centred.get(middle - 1, np.nan)):
             status = "Bracketed by prior complete window"
-        elif rolling.loc[rolling.index < end].notna().any():
+        elif centred.loc[centred.index < middle].notna().any():
             status = "Data gap before first qualifying window"
         else:
             status = "Already above in first complete window"
-        rows.append({"model": model, "first year": int(single[0]) if len(single) else None,
-                     "first qualifying 10-year window ends": end, "onset evidence": status})
+        rows.append({"model": model, "onset year (window middle)": middle,
+                     "window": f"{middle - before}–{middle + after}" if middle is not None else None,
+                     "onset evidence": status})
     evidence = pd.DataFrame(rows, dtype=object)
-    reached = evidence["first qualifying 10-year window ends"].dropna()
-    finding = f"{len(reached)} of {len(rows)} series met the criterion on a complete trailing 10-year average."
+    if evidence.empty or (evidence["onset evidence"] == "No complete window").all():
+        return evidence, (f"An onset needs at least {ROLLING_YEARS} consecutive complete years for a "
+                          f"{ROLLING_YEARS}-year average. The selected range is shorter, so no onset year can be "
+                          "given. Widen the range, or ask for the yearly counts instead.")
+    reached = pd.to_numeric(evidence["onset year (window middle)"], errors="coerce").dropna()
+    finding = (f"{len(reached)} of {len(rows)} series met the criterion on a centred {ROLLING_YEARS}-year average "
+               "(the year shown is the middle of the window).")
     if len(reached):
-        start, end = min(reached), max(reached)
-        years = str(start) if start == end else f"{start}–{end}"
+        median, p10, p90 = (int(round(float(np.percentile(reached, q)))) for q in (50, 10, 90))
+        finding += (f" Median onset around {median} (the {median - before}–{median + after} average); "
+                    f"10-90% of these series between {p10} and {p90}.")
         bracketed = sum(row["onset evidence"] == "Bracketed by prior complete window" for row in rows)
-        finding += f" The first qualifying windows end in {years}. {bracketed} had a preceding complete window below the cutoff."
+        finding += f" {bracketed} had a preceding complete window below the cutoff."
         if bracketed < len(reached):
-            finding += " For the other qualifying models, the onset could be earlier than the first qualifying window shown."
-    return evidence, finding + " The table also shows first qualifying individual years."
+            finding += " For the other qualifying series, the onset could be earlier than the first window shown."
+    return evidence, finding
 
 
 def _window_means(annual: pd.DataFrame, first: int, last: int) -> pd.Series:
@@ -255,17 +268,17 @@ def _onset_context(annual: pd.DataFrame, query: DailyQuery, product: DailyProduc
     """Describe the earliest supported historical window and future quantities."""
     boundary = product.historical_through
     years_with_data = annual.groupby("year").value.count().gt(0)
-    complete_decades = years_with_data.rolling(10, min_periods=10).sum()
-    prior = [int(end) for end in complete_decades.index[complete_decades.eq(10)]
+    complete_windows = years_with_data.rolling(ROLLING_YEARS, min_periods=ROLLING_YEARS).sum()
+    prior = [int(end) for end in complete_windows.index[complete_windows.eq(ROLLING_YEARS)]
              if boundary is not None and end <= boundary]
     narrative = []
     for end in prior:
-        means = _window_means(annual, end - 9, end)
+        means = _window_means(annual, end - ROLLING_YEARS + 1, end)
         spread = model_spread(means)
         if spread is None:
             continue
         count = int(query.crossing_condition.matches(means).sum())
-        narrative.append(f"In the earliest complete historical simulation window ({end - 9}–{end}), "
+        narrative.append(f"In the earliest complete historical simulation window ({end - ROLLING_YEARS + 1}–{end}), "
                          f"{count} of {len(means)} models already met the threshold. The modeled count was "
                          f"{_spread_text(spread, 'days/year', len(product.models))}.")
         if count:

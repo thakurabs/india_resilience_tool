@@ -495,6 +495,9 @@ class Planner:
             plan.compare_period = raw.get("compare_period") or DEFAULTS["baseline_period"]
         elif plan.task == "compare_periods":
             plan.compare_scenario, plan.compare_period = DEFAULTS["baseline_scenario"], DEFAULTS["baseline_period"]
+        if plan.task == "threshold_crossing" and plan.origins.get("period", Choice("", USER)).origin != USER:
+            # A crossing runs over the whole series; an unstated period is not used, so it is not disclosed.
+            plan.origins.pop("period", None)
         if plan.compare_period:
             pair = (plan.compare_scenario, plan.compare_period)
             if plan.compare_scenario in named["scenario"] and plan.compare_period in named["period"]:

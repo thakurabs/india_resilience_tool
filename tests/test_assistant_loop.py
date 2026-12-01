@@ -180,6 +180,29 @@ def test_a_reviewed_default_is_not_called_a_draft(bundle: Path) -> None:
     assert "ssp245 — draft default" in selection
 
 
+def test_an_interpreted_scenario_is_never_called_unstated_or_a_default(bundle: Path) -> None:
+    # Live regression 2026-11-29 (ruling: selection honesty): the model read "if emissions keep rising" as
+    # SSP5-8.5, and the answer said "Your question gave no emissions scenario ... (draft default)".
+    plan = _task("compare_periods", scenario="ssp585", period="2040-2060", compare_scenario="historical",
+                 compare_period="1990-2010", **_CHANGE)
+    assistant, _ = _assistant(bundle, [plan, _choose(SLUG), "ok"])
+    answer = assistant.ask("How will extreme heat days in Nagpur change by mid-century if emissions keep rising?")
+    assert answer.plan.origins["scenario"].origin == "model"
+    assert "gave no emissions scenario" not in answer.text
+    assert "read your question as SSP5-8.5" in answer.text and "not a default" in answer.text
+    selection = next(n for n in answer.notes if n.startswith("Selection:"))
+    assert "ssp585 — the assistant's interpretation, not a default" in selection
+
+
+def test_a_crossing_does_not_disclose_a_period_it_does_not_use(bundle: Path) -> None:
+    # Live regression 2026-11-29: a crossing answer said "Your question gave no time period, so this uses 2040-2060".
+    plan = _task("threshold_crossing", places=["Nagpur"], scenario="ssp245")
+    assistant, _ = _assistant(bundle, [plan, _choose(SLUG, threshold={"comparator": "≥", "value": 125}), "ok"])
+    answer = assistant.ask("When will Nagpur reach 125 extreme heat days a year under SSP2-4.5?")
+    assert answer.kind == "analysis" and "period" not in answer.plan.origins
+    assert "gave no time period" not in answer.text
+
+
 def test_repeated_invalid_plans_end_in_an_error_not_a_guess(bundle: Path) -> None:
     assistant, _ = _assistant(bundle, [_task("rank", state="Nowhere")] * 3)
     answer = assistant.ask("Rank districts in Nowhere")
@@ -534,3 +557,5 @@ def test_a_failed_low_reasoning_plan_is_retried_once_at_medium(bundle: Path) -> 
     answer = Assistant(model, bundle, slugs=METRICS).ask("Which Alpha district is hottest?")
     assert answer.kind == "analysis" and model.seen[:3] == ["low"] * 3 and model.seen[3] == "medium"
     assert model.think == "low" and any(step["step"] == "escalate" for step in answer.trace)
+    # CHG-1058 regression: printing an answer that needed the retry used to crash with KeyError: 'seconds'.
+    assert "retry at medium" in render(answer) and "retry at medium" in render(answer, show_trace=True)

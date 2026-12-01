@@ -17,7 +17,7 @@ from typing import Optional
 import pandas as pd
 
 from india_resilience_tool.assistant.model_policy import excluded_models
-from india_resilience_tool.assistant.permitted_metrics import require_permitted
+from india_resilience_tool.assistant.sources import DataSources, resolve_sources
 from india_resilience_tool.config.metrics_registry import METRICS_BY_SLUG
 from india_resilience_tool.utils.naming import alias
 
@@ -54,20 +54,21 @@ def _timed(method):
 class BundleReader:
     """Cached reader over ``<bundle_root>/metrics/<slug>/...`` district files."""
 
-    def __init__(self, bundle_root: Path) -> None:
-        self.bundle_root = Path(bundle_root)
+    def __init__(self, bundle_root: "Path | DataSources") -> None:
+        # Paths come only from DataSources (CHG-1046); a plain path is resolved the same way.
+        self.sources = bundle_root if isinstance(bundle_root, DataSources) else resolve_sources(Path(bundle_root))
+        self.bundle_root = self.sources.bundle_root
         self._recomputed: dict[tuple[str, str, str], pd.DataFrame] = {}
         #: Seconds spent in public reads since construction (CHG-1023 stage timing).
         self.read_seconds = 0.0
 
     def _state_file(self, slug: str, family: str, state: str, *, level: str = "district") -> Path:
-        require_permitted(slug)  # Every metric read passes through here (CHG-1013).
-        return self.bundle_root / "metrics" / slug / family / "admin" / level / f"state={state}.parquet"
+        # Permitted metrics only (CHG-1013); the path is built by DataSources (CHG-1046).
+        return self.sources.metric_file(slug, family, state, level)
 
     def states(self, slug: str, *, level: str = "district") -> list[str]:
-        """States with a published master for ``slug`` at the requested level."""
-        folder = self._state_file(slug, "masters", "", level=level).parent
-        return sorted(path.stem.split("=", 1)[1] for path in folder.glob("state=*.parquet"))
+        """States with a published master for ``slug``, limited to the published geometry."""
+        return self.sources.states(slug, "masters", level)
 
     @_timed
     def master(self, slug: str, state: Optional[str] = None, *, level: str = "district") -> pd.DataFrame:
@@ -141,9 +142,8 @@ class BundleReader:
         for experiment, window in windows:
             start, end = map(int, window.split("-"))
             filters.append([("scenario", "==", experiment), ("year", ">=", start), ("year", "<=", end)])
-        directory = self._state_file(slug, "yearly_models", "", level=level).parent
-        files = ([self._state_file(slug, "yearly_models", state, level=level)] if state
-                 else sorted(directory.glob("state=*.parquet")))
+        files = [self._state_file(slug, "yearly_models", name, level=level)
+                 for name in ([state] if state else self.sources.states(slug, "yearly_models", level))]
         excluded = excluded_models(slug)
         frames = [pd.read_parquet(path, columns=columns, filters=filters) for path in files if path.is_file()]
         # Filter models after reading: an empty state file stores ``model`` as null type,

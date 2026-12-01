@@ -28,6 +28,7 @@ Email: absthakur@resilience.org.in
 from __future__ import annotations
 
 import argparse
+import glob
 from pathlib import Path
 from typing import Optional, Sequence
 
@@ -238,7 +239,8 @@ def _load_model_yearly_series(unit_dir: Optional[Path]) -> pd.DataFrame:
     if unit_dir is None or not unit_dir.is_dir():
         return pd.DataFrame(columns=columns)
     frames = []
-    for path in unit_dir.glob(f"*/*/{unit_dir.name}_yearly.csv"):
+    # Escape the unit name: folder names such as "Shankarampet[A]" contain glob metacharacters.
+    for path in unit_dir.glob(f"*/*/{glob.escape(unit_dir.name)}_yearly.csv"):
         frame = pd.read_csv(path, usecols=lambda c: c in ("year", "value"))
         frame["model"], frame["scenario"] = path.parent.parent.name, path.parent.name
         frames.append(frame)

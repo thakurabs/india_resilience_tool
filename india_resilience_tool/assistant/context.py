@@ -65,7 +65,7 @@ class Choice:
         """Plain-language origin for disclosures; ``draft`` marks a default not yet reviewed."""
         default = "draft default" if draft else "default"
         text = {USER: "from your question", DEFAULT: f"{default}, not in your question",
-                MODEL: "chosen by the assistant, not in your question"}[self.origin]
+                MODEL: "the assistant's interpretation, not a default"}[self.origin]
         return text + (", carried over from the earlier question" if self.inherited else "")
 
 

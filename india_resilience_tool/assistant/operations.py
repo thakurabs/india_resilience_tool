@@ -10,10 +10,11 @@ them. Method parameters (user-reviewed 2026-11-28, CHG-1040):
 - Relative (%) change: for counts (days, events, months) and amounts in mm, and only when
   the reference value is at least 1; temperatures, ratios and percentage metrics report
   absolute change only (a relative change of those is not meaningful).
-- Threshold crossing: series = historical model runs up to 2014, then the chosen scenario.
-  "First single year" and "first year the trailing 20-year average reaches the threshold"
-  are both reported (20 years = the length of the published periods); the per-model view
-  uses the 20-year average.
+- Threshold crossing (CHG-1047, user ruling 2026-11-29): per model, historical runs to 2014 then
+  the scenario; centred 20-year average (the length of the published periods) labelled by its
+  middle year; first window meeting the threshold. Reported as the median model year, the
+  10-90% range and the count of models reaching it, as IPCC AR6 dates warming levels. No
+  single-year crossing is reported.
 - Model agreement: change = mean over the future period minus mean over 1990-2010, per
   model; reported as counts of models with the same sign as the median change, with no
   qualitative label (no reviewed cutoff exists for words such as "robust").
@@ -35,8 +36,10 @@ import pandas as pd
 from india_resilience_tool.assistant.data import Place
 
 DISPLAY_DECIMALS = 1
-#: Trailing window for a "sustained" threshold crossing: the length of the published periods (CHG-1040).
+#: Centred window for a threshold crossing: the length of the published periods (CHG-1040, CHG-1047).
 ROLLING_YEARS = 20
+#: Years before and after the labelled middle year in a centred window (pandas: y-10 .. y+9).
+_WINDOW_BEFORE, _WINDOW_AFTER = ROLLING_YEARS // 2, ROLLING_YEARS // 2 - 1
 HISTORICAL_LAST_YEAR = 2014
 #: Below this many contributing models a result carries an "indicative" note (CHG-1040).
 MIN_MODELS = 10
@@ -417,7 +420,9 @@ def _compare_places_finding(rows: list[dict[str, Any]], *, units: str, metric_la
 
 
 def headline_profile(rows: dict[str, Optional[pd.Series]], headlines: list[tuple[str, Any]], *, scenario: str,
-                     period: str, statistic: str, baseline: tuple[str, str], place_label: str) -> OperationResult:
+                     period: str, statistic: str, baseline: tuple[str, str], place_label: str,
+                     row_notes: Optional[dict[str, str]] = None,
+                     blank_notes: Optional[dict[str, str]] = None) -> OperationResult:
     """Fixed headline metrics for one place: reference value, selected future and change.
 
     Args:
@@ -430,6 +435,7 @@ def headline_profile(rows: dict[str, Optional[pd.Series]], headlines: list[tuple
     """
     out: list[dict[str, Any]] = []
     gaps: list[str] = []
+    explained: list[str] = []
     changes: dict[str, float] = {}
     for hazard, entry in headlines:
         row = rows.get(entry.slug)
@@ -446,7 +452,10 @@ def headline_profile(rows: dict[str, Optional[pd.Series]], headlines: list[tuple
             return float(number) if math.isfinite(number) else None
         reference, future = value(reference_column), value(future_column)
         if future is None and reference is None:
-            gaps.append(f"{hazard} ({entry.label})")
+            if blank_notes and entry.slug in blank_notes:  # an expected blank, e.g. sea level inland (CHG-1039)
+                explained.append(f"{hazard}: {blank_notes[entry.slug]}.")
+            else:
+                gaps.append(f"{hazard} ({entry.label})")
             continue
         change = future - reference if future is not None and reference is not None else None
         if change is not None:
@@ -456,6 +465,10 @@ def headline_profile(rows: dict[str, Optional[pd.Series]], headlines: list[tuple
                     "note": ("present-day snapshot" if entry.is_snapshot else
                              "no reference-period value" if reference_column and reference is None else "")})
     notes = [f"No published value for this place: {', '.join(gaps)}."] if gaps else []
+    notes += explained
+    shown = {row["metric"] for row in out}
+    notes += [f"{hazard}: {row_notes[entry.slug]}" for hazard, entry in headlines
+              if row_notes and entry.slug in row_notes and entry.label in shown]
     rising = sorted((hazard for hazard, change in changes.items() if change > 0))
     falling = sorted((hazard for hazard, change in changes.items() if change < 0))
     finding = (f"For {place_label}, {len(out)} of {len(headlines)} headline hazards have published values."
@@ -487,67 +500,78 @@ def _first_year(series: pd.Series, threshold: float, comparator: str) -> Optiona
     return int(hits.index[0]) if not hits.empty else None
 
 
-def threshold_crossing(ensemble: pd.DataFrame, models: pd.DataFrame, *, scenario: str, threshold: float,
-                       units: str, metric_label: str, place_label: str, comparator: str = "≥") -> OperationResult:
-    """When a district's yearly value first reaches ``threshold`` (ensemble and per model)."""
-    series = _scenario_series(ensemble, scenario, "median")
-    rolling = series.rolling(ROLLING_YEARS, min_periods=ROLLING_YEARS).mean()
-    first_single = _first_year(series, threshold, comparator)
-    first_sustained = _first_year(rolling, threshold, comparator)
-    notes: list[str] = []
-    if first_sustained is not None and first_sustained <= HISTORICAL_LAST_YEAR:
-        notes.append("Premise check: the threshold is already reached in the historical model runs, so the "
-                     "question of when it starts has no future answer; the earliest years are reported.")
-    elif first_sustained is not None and first_sustained < HISTORICAL_LAST_YEAR + ROLLING_YEARS:
-        notes.append(f"The first {ROLLING_YEARS}-year window reaching the threshold mixes historical runs and "
-                     f"{scenario} years.")
+def threshold_crossing(models: pd.DataFrame, *, scenario: str, threshold: float, units: str, metric_label: str,
+                       place_label: str, comparator: str = "≥") -> OperationResult:
+    """When a district's yearly value reaches ``threshold``: per-model crossing years (CHG-1047).
+
+    Method (user ruling 2026-11-29, following IPCC AR6 practice for warming levels and the
+    per-model crossing approach of Joshi et al. 2011): for each model, join historical runs to
+    2014 with the scenario from 2015, take the centred 20-year average labelled by its middle
+    year (window ``y-10`` to ``y+9``), and find the first window that meets the criterion. The
+    answer reports the median model year, the 10-90% range across models and how many models
+    reach it. A single-year crossing is not reported: one unusual year says little about a trend.
+    Crossings after the last complete window (centred on the final year minus 9) cannot be dated.
+    """
     per_model: list[int] = []
     model_count = 0
-    for _, group in models.groupby("model"):
-        model_series = _scenario_series(group, scenario, "value")
-        if model_series.empty:
+    already: list[str] = []
+    last_centre: Optional[int] = None
+    for model_name, group in models.groupby("model"):
+        series = _scenario_series(group, scenario, "value")
+        if series.empty:
             continue
         model_count += 1
-        year = _first_year(model_series.rolling(ROLLING_YEARS, min_periods=ROLLING_YEARS).mean(), threshold, comparator)
-        if year is not None:
-            per_model.append(year)
+        centred = series.rolling(ROLLING_YEARS, min_periods=ROLLING_YEARS, center=True).mean()
+        complete = centred.dropna()
+        if complete.empty:
+            continue
+        last_centre = int(complete.index.max()) if last_centre is None else max(last_centre, int(complete.index.max()))
+        year = _first_year(complete, threshold, comparator)
+        if year is None:
+            continue
+        if year == int(complete.index.min()) and year + _WINDOW_AFTER <= HISTORICAL_LAST_YEAR:
+            already.append(str(model_name))
+        per_model.append(year)
+    notes: list[str] = []
     if model_count and model_count < MIN_MODELS:
         notes.append(f"Only {model_count} models available; per-model results are indicative.")
-    last_year = int(series.index.max()) if not series.empty else None
-    facts = {
-        "threshold": float(threshold),
-        "comparator": comparator,
-        "first_single_year": first_single,
-        "first_sustained_year": first_sustained,
-        "sustained_window_years": ROLLING_YEARS,
-        "models_total": model_count,
-        "models_crossing": len(per_model),
-        "model_year_earliest": min(per_model) if per_model else None,
-        "model_year_median": int(np.median(per_model)) if per_model else None,
-        "model_year_latest": max(per_model) if per_model else None,
-        "series_last_year": last_year,
-    }
-    if first_sustained is None:
-        notes.append(f"The ensemble {ROLLING_YEARS}-year average does not reach {threshold:g} {units} by {last_year}.")
-        facts["key_finding"] = (f"The ensemble {ROLLING_YEARS}-year average does not reach {threshold:g} {units} "
-                                f"by {last_year}; {len(per_model)} of {model_count} models reach it.")
+    if already:
+        notes.append(f"Premise check: {len(already)} of {model_count} models already meet the threshold in their "
+                     "earliest historical 20-year window, so for them the crossing has no future date.")
+    facts: dict[str, Any] = {"threshold": float(threshold), "comparator": comparator, "models_total": model_count,
+                             "models_crossing": len(per_model), "window_years": ROLLING_YEARS,
+                             "last_datable_year": last_centre}
+    window_text = f"{ROLLING_YEARS}-year average"
+    last_window = (f"{last_centre - _WINDOW_BEFORE}-{last_centre + _WINDOW_AFTER}" if last_centre is not None else "")
+    if per_model:
+        median = int(round(float(np.median(per_model))))
+        p10, p90 = (int(round(float(np.percentile(per_model, q)))) for q in (10, 90))
+        facts.update(crossing_year_median=median, crossing_year_p10=p10, crossing_year_p90=p90,
+                     median_window=f"{median - _WINDOW_BEFORE}-{median + _WINDOW_AFTER}")
+        facts["key_finding"] = (
+            f"{len(per_model)} of {model_count} models reach {comparator}{threshold:g} {units} on a {window_text} by "
+            f"the {last_window} window. Their median crossing is around {median} (the {facts['median_window']} "
+            f"average); 10-90% of these models cross between {p10} and {p90}.")
     else:
-        facts["key_finding"] = (f"The ensemble {ROLLING_YEARS}-year average first reaches {threshold:g} {units} in {first_sustained}"
-                                + (f"; the first single year meeting the criterion is {first_single}" if first_single else "")
-                                + f"; {len(per_model)} of {model_count} models reach it by {last_year}.")
-    rows = [{"measure": "first single year (ensemble median)", "year": first_single},
-            {"measure": f"first year the {ROLLING_YEARS}-year average reaches the threshold", "year": first_sustained},
-            {"measure": "models reaching it", "year": f"{len(per_model)} of {model_count}"},
-            {"measure": "model range (earliest / median / latest)",
-             "year": f"{facts['model_year_earliest']} / {facts['model_year_median']} / {facts['model_year_latest']}"}]
+        facts.update(crossing_year_median=None, crossing_year_p10=None, crossing_year_p90=None, median_window=None)
+        facts["key_finding"] = (f"None of {model_count} models reach {comparator}{threshold:g} {units} on a "
+                                f"{window_text} by the {last_window} window.")
+    if per_model and len(per_model) < model_count:
+        notes.append(f"{model_count - len(per_model)} of {model_count} models do not reach it by the {last_window} "
+                     "window; later crossings cannot be dated because the projections end in 2100.")
+    rows = [{"measure": "models reaching the threshold", "value": f"{len(per_model)} of {model_count}"},
+            {"measure": "median crossing year (middle of the 20-year window)", "value": facts["crossing_year_median"]},
+            {"measure": "10-90% of crossing models", "value": (f"{facts['crossing_year_p10']}-{facts['crossing_year_p90']}"
+                                                               if per_model else None)},
+            {"measure": "last datable window", "value": last_window or None}]
     return OperationResult(
         operation="threshold_crossing",
         title=f"{metric_label} reaching {threshold:g} {units} in {place_label} ({scenario})",
-        columns=["measure", "year"],
+        columns=["measure", "value"],
         rows=rows,
-        method=(f"Yearly ensemble median: historical runs to {HISTORICAL_LAST_YEAR}, then {scenario}. "
-                f"Crossing criterion {comparator}{threshold:g} {units}. "
-                f"Sustained = trailing {ROLLING_YEARS}-year average; year shown = last year of the window."),
+        method=(f"Per model: historical runs to {HISTORICAL_LAST_YEAR}, then {scenario}; centred {window_text} "
+                f"labelled by its middle year; first window meeting {comparator}{threshold:g} {units}. "
+                "Median and 10-90% range across the models that cross."),
         coverage={"models_total": model_count},
         notes=notes,
         facts=facts,

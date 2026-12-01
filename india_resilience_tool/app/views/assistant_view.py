@@ -50,6 +50,7 @@ def _ask(chat: _Chat, question: str) -> Answer:
     if chat.assistant is None:
         try:
             chat.assistant = Assistant(OllamaModel())
+            _LOG.info("Ask IRT data sources: %s", chat.assistant.sources_report())  # CHG-1046
         except (OSError, ValueError):
             _LOG.exception("Could not open the assistant data bundle")
             return Answer("error", "The published climate data bundle could not be opened. "

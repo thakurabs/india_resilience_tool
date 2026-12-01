@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 import re
 import time
 from dataclasses import dataclass, field
@@ -24,12 +23,14 @@ import pandas as pd
 from india_resilience_tool.assistant import evidence, stats
 from india_resilience_tool.assistant import operations as ops
 from india_resilience_tool.assistant.catalogue import (
-    ALL_METRICS, DEFAULTS, PROFILE_HEADLINES, SCENARIO_LABELS, MetricEntry, build_catalogue,
+    ALL_METRICS, DEFAULTS, PROFILE_BLANK_NOTES, PROFILE_HEADLINES, PROFILE_ROW_NOTES, SCENARIO_LABELS,
+    MetricEntry, build_catalogue,
 )
 from india_resilience_tool.assistant.checks import analysis_claim_errors, unsupported_claims
-from india_resilience_tool.assistant.context import REVIEWED_DEFAULTS, USER
+from india_resilience_tool.assistant.context import DEFAULT, REVIEWED_DEFAULTS, USER
 from india_resilience_tool.assistant.daily_climate import execute_daily_query
 from india_resilience_tool.assistant.data import BundleReader
+from india_resilience_tool.assistant.sources import resolve_sources
 from india_resilience_tool.assistant.llm import ChatModel, ModelError
 from india_resilience_tool.assistant.model_policy import daily_excluded_models
 from india_resilience_tool.assistant.planner import Plan, Planner, Turn
@@ -109,19 +110,16 @@ class Assistant:
     def __init__(self, model: ChatModel, bundle_root: Optional[Path] = None,
                  slugs: tuple[str, ...] = ALL_METRICS, *, daily_root: Optional[Path] = None) -> None:
         started = time.perf_counter()
-        if bundle_root is None:
-            from india_resilience_tool.data.optimized_bundle import resolve_optimized_bundle_root
-            bundle_root = resolve_optimized_bundle_root()
+        # Every location the assistant reads is resolved here, once (CHG-1046; see sources.py).
+        self.sources = resolve_sources(bundle_root, daily_root)
         self.model = model
-        self.reader = BundleReader(Path(bundle_root))
-        self.catalogue = build_catalogue(Path(bundle_root), slugs)
+        self.reader = BundleReader(self.sources)
+        self.catalogue = build_catalogue(self.sources, slugs)
         if not self.catalogue:
-            raise FileNotFoundError(f"No published metrics under {bundle_root}")
+            raise FileNotFoundError(f"No published metrics under {self.sources.bundle_root}")
         self._block_catalogue: Optional[dict[str, MetricEntry]] = None
         self.places = self.reader.places(next(iter(self.catalogue)))
-        self.daily = DailyClimateReader(daily_root or Path(os.getenv("IRT_ASSISTANT_DAILY_DIR") or
-                                                           (Path(bundle_root) / "daily_series")),
-                                        excluded_models=daily_excluded_models())
+        self.daily = DailyClimateReader(self.sources.daily_root, excluded_models=daily_excluded_models())
         self.planner = Planner(model, self.catalogue, self.places, self.daily)
         #: Seconds to build the catalogue and readers; reported once, with the first answer.
         self.startup_seconds: Optional[float] = time.perf_counter() - started
@@ -137,8 +135,12 @@ class Assistant:
     def block_catalogue(self) -> dict[str, MetricEntry]:
         """Catalogue of block masters, built on first use."""
         if self._block_catalogue is None:
-            self._block_catalogue = build_catalogue(self.reader.bundle_root, tuple(self.catalogue), level="block")
+            self._block_catalogue = build_catalogue(self.sources, tuple(self.catalogue), level="block")
         return self._block_catalogue
+
+    def sources_report(self) -> str:
+        """Startup report: which bundle and daily series this assistant reads (CHG-1046)."""
+        return self.sources.report(len(self.catalogue))
 
     # ----- public --------------------------------------------------------------------------
     def ask(self, question: str, previous: Optional[Plan] = None, pending: Optional[Pending] = None) -> Answer:
@@ -158,6 +160,7 @@ class Assistant:
             answer, question=question, model_name=getattr(self.model, "name", "unknown"),
             think=getattr(self.model, "think", None), read_seconds=self.reader.read_seconds - reads_before,
             startup_seconds=self.startup_seconds, include_question=stats.include_questions())
+        answer.stats["sources"] = self.sources.describe()  # what was read, for every answer (CHG-1046)
         self.startup_seconds = None
         path = stats.log_path()
         if path is not None:
@@ -270,7 +273,7 @@ class Assistant:
         if task == "method":
             text, citations = evidence.indicator_method(
                 [m.slug for m in plan.metrics], self.catalogue, subject=plan.method_subject or "published_metric",
-                bundle_manifest=self.reader.bundle_root / "bundle_manifest.json")
+                bundle_manifest=self.sources.manifest_path())
             return ops.OperationResult("method", "Indicator method", [], [], "Reviewed calculation records.",
                                        notes=citations, facts={"key_finding": text})
         if task == "daily":
@@ -309,8 +312,7 @@ class Assistant:
                                label_b=f"{plan.scenario} {plan.period}", units=entry.units,
                                place_label=place.label, metric_label=entry.label)
         if task == "threshold_crossing":
-            return ops.threshold_crossing(self.reader.yearly_ensemble(entry.slug, place),
-                                          self.reader.yearly_models(entry.slug, place), scenario=plan.scenario,
+            return ops.threshold_crossing(self.reader.yearly_models(entry.slug, place), scenario=plan.scenario,
                                           threshold=plan.threshold.value, units=entry.units, metric_label=entry.label,
                                           place_label=place.label, comparator=plan.threshold.comparator)
         return ops.model_agreement(self.reader.yearly_models(entry.slug, place), scenario=plan.scenario,
@@ -335,7 +337,8 @@ class Assistant:
                 match = frame[frame["district_key"] == place.key]
                 rows[slug] = match.iloc[0] if not match.empty else None
         return ops.headline_profile(rows, headlines, scenario=plan.scenario, period=plan.period,
-                                    statistic=plan.statistic, baseline=baseline, place_label=place.label)
+                                    statistic=plan.statistic, baseline=baseline, place_label=place.label,
+                                    row_notes=PROFILE_ROW_NOTES, blank_notes=PROFILE_BLANK_NOTES)
 
     def _rank(self, plan: Plan) -> ops.OperationResult:
         """Rank one metric; median across a common model cohort where coverage permits (CHG-0989)."""
@@ -529,14 +532,24 @@ class Assistant:
         if plan.snapshot:
             lines.append("Flood values are a present-day snapshot from the JRC flood model, with no future scenario.")
         elif plan.task not in ("method", "daily"):
-            unstated = [(name, value) for name, value in (("time period", plan.period),
-                                                          ("emissions scenario", SCENARIO_LABELS.get(plan.scenario,
-                                                                                                     plan.scenario)))
-                        if (choice := plan.origins.get("period" if name == "time period" else "scenario")) is not None
-                        and choice.origin != USER and not choice.inherited]
-            if unstated and plan.scenario != "historical":
-                lines.append(f"Your question gave no {' or '.join(n for n, _ in unstated)}, so this uses "
-                             f"{' under '.join(v for _, v in unstated)} (draft default{'s' if len(unstated) > 1 else ''}).")
+            # Selection honesty (user ruling 2026-11-29, CHG-1044): "your question gave no X" only for a real
+            # default; a value the assistant read from the wording is called its reading, never a default.
+            readings = []
+            for name, field, value in (("time period", "period", plan.period),
+                                       ("emissions scenario", "scenario", SCENARIO_LABELS.get(plan.scenario,
+                                                                                               plan.scenario))):
+                choice = plan.origins.get(field)
+                if choice is not None and not choice.inherited and choice.origin != USER:
+                    readings.append((name, value, choice.origin == DEFAULT))
+            defaults = [(n, v) for n, v, is_default in readings if is_default]
+            interpreted = [(n, v) for n, v, is_default in readings if not is_default]
+            if defaults and plan.scenario != "historical":
+                lines.append(f"Your question gave no {' or '.join(n for n, _ in defaults)}, so this uses "
+                             f"{' under '.join(v for _, v in defaults)} (draft default{'s' if len(defaults) > 1 else ''}).")
+            if interpreted:
+                lines.append("The assistant read your question as "
+                             + " and ".join(f"{v} for the {n}" for n, v in interpreted)
+                             + "; this is its interpretation, not a default, so check it matches what you meant.")
         return lines
 
     def _disclosures(self, plan: Plan, result: ops.OperationResult, words: str) -> list[str]:
