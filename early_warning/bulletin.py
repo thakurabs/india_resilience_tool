@@ -199,7 +199,8 @@ def bulletin_days(tables: dict[str, pd.DataFrame | None], units: list[Site]) -> 
                         for s, a, b in zip(d["site_id"], d["day_start"], d["day_end"])]
     d["wind_kmh"], d["gust_kmh"] = d["wind_mean_ms"] * 3.6, d["gust_max_ms"] * 3.6
     d["wind_from"] = d["wind_dir_compass"]
-    d.loc[d["rain_chance"] >= 0.5, "drying"] = "Poor"
+    # CHG-1057: rain no longer forces the drying class (it describes evaporative demand); the
+    # bulletin flags "rain likely" beside it instead.
     d = d.merge(week_totals(member_days, d), on="site_id", how="left")
     d = d.merge(possible_rain(tables.get("ifs_ens_nb")), on=["site_id", "day_end"], how="left")
     wet = d[(d["day_no"] <= FULL_DAYS) & (d["rain_chance"] >= LIKELY_CHANCE)].groupby("site_id").size()
@@ -269,7 +270,7 @@ def _drying_text(r) -> str:
 
 
 def _rows(days: pd.DataFrame) -> tuple[list[list[str]], list[list[str]]]:
-    from .bulletin_html import DASH, mm_range, possible_mm, timing_cell, wind_text
+    from .bulletin_html import DASH, mm_range, possible_mm, wind_text
 
     full, outlook = [], []
     for r in days.itertuples():
@@ -281,26 +282,24 @@ def _rows(days: pd.DataFrame) -> tuple[list[list[str]], list[list[str]]]:
         if r.outlook:
             outlook.append(base + [temp])
         else:
-            full.append(base + [timing_cell(r.rain_chance, r.rain_timing), temp, _num(r.rh_mean_pct, "{:.0f}%"),
+            full.append(base + [temp, _num(r.rh_mean_pct, "{:.0f}%"),
                                 wind_text(r.wind_from, r.wind_kmh, r.gust_kmh), _drying_text(r)])
     return full, outlook
 
 
-FULL_HEAD = ["Day", "Probability", "Rain (mm)", "Heavier possible (mm)", "Timing", "High / low °C", "Humidity",
+FULL_HEAD = ["Day", "Probability", "Rain (mm)", "Heavier possible (mm)", "High / low °C", "Humidity",
              "Wind (km/h)", "Potential drying (ET0, mm/day)"]
 OUTLOOK_HEAD = ["Day", "Probability", "Rain (mm)", "Heavier possible (mm)", "High / low °C"]
 NOTES = [
     "Each day runs from 05:30 to 05:30 IST.",
     f"Probability of rain: share of {{members}} forecasts (ECMWF and NOAA ensembles) giving at least "
     f"{RAIN_DAY_MM:g} mm that day. Likely rain: the middle half of those forecasts.",
-    "Rain timing: parts of the day when at least half the ECMWF forecasts give 1 mm or more; marked light "
-    "when the probability of 2.5 mm is below 50%.",
     "Heavier possible (mm): the wettest 1 in 10 ECMWF forecasts within 25 km of the site [2]. Shown only when "
     "well above the likely range.",
     "Rain likely: probability of 50% or more; possible: 20-49%; dry: below 20%.",
-    "Potential drying condition: how fast wet ground and open surfaces dry out, from the reference "
-    "evapotranspiration (ET0, below): Good 5 mm/day or more, Fair 3-5, Poor under 3, and Poor whenever rain is "
-    "likely. Temperature, humidity, wind and ET0 come from the ECMWF main forecast.",
+    "Potential drying condition: how strongly the weather dries wet ground and open surfaces, from the reference "
+    "evapotranspiration (ET0, table below). Rain does not change it; rainy days (probability 50% or more) are "
+    "marked 'rain likely'. Temperature, humidity, wind and ET0 come from the ECMWF main forecast.",
     "Days 8-14 are an outlook and less certain than days 1-7.",
 ]
 
@@ -315,8 +314,8 @@ def render(site: Site, days: pd.DataFrame, run_time: pd.Timestamp,
            issued_at: pd.Timestamp | None = None) -> tuple[str, str, str]:
     """(subject, plain text, HTML) of one site's bulletin; the HTML uses ``cid:`` images
     (:mod:`early_warning.bulletin_html`, CHG-1034). ``issued_at`` defaults to now."""
-    from .bulletin_html import (ARCHIVE_URL, DASHBOARD_URL, ET0_ABOUT, ET0_BENCHMARK, FAO56_REF, FAO56_URL, NMEP_REF,
-                                NMEP_URL, render_html)
+    from .bulletin_html import (ARCHIVE_URL, DASHBOARD_URL, DRYING_NOTE, ET0_ABOUT, FAO56_REF, FAO56_URL, NMEP_REF,
+                                NMEP_URL, drying_band_rows, render_html)
 
     issued_at = issued_at or pd.Timestamp.now(tz="UTC")
     subject = subject_line(site, days, run_time)
@@ -336,7 +335,9 @@ def render(site: Site, days: pd.DataFrame, run_time: pd.Timestamp,
     text = "\n".join([title, issue, "", "DAYS 1-7", _table_text(FULL_HEAD, full), "",
                       "DAYS 8-14 (outlook, less certain)", _table_text(OUTLOOK_HEAD, outlook), "",
                       "How to read this forecast"] + [f"* {n}" for n in notes]
-                     + ["", "What is reference evapotranspiration (ET0)?", ET0_ABOUT, ET0_BENCHMARK, "",
+                     + ["", "What is reference evapotranspiration (ET0)?", ET0_ABOUT, "",
+                        _table_text(["ET0 (mm/day)", "Potential drying condition", "Meaning"],
+                                    [list(r) for r in drying_band_rows()]), DRYING_NOTE, "",
                         f"All sites and maps: {DASHBOARD_URL}", f"Past forecasts: {ARCHIVE_URL}", "",
                         reply, "This bulletin describes the expected weather; operational decisions remain with the site team.",
                         "", "References", f"[1] {FAO56_REF} {FAO56_URL}", f"[2] {NMEP_REF} {NMEP_URL}"]) + "\n"

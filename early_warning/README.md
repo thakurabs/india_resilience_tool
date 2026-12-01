@@ -266,7 +266,15 @@ more); absolute cut-offs (CHG-1017a, user kept absolute only). No published clas
 the cut-offs match FAO-56 Table 2's typical ranges for humid tropics, cited as such; the bulletin
 shows ET0 next to the class ("Good 6 mm/day") or "rain likely" when rain forces Poor (CHG-1054). Since CHG-1056 the email calls it "Potential drying condition (reference
 evapotranspiration, mm/day)", explains ET0 and the FAO-56 Table 2 benchmark in the footer, lists numbered
-references, and links the public forecast archive Dashboard. `bulletin_weather`
+references, and links the public forecast archive Dashboard. CHG-1057 replaced Good/Fair/Poor with the "atmospheric drying potential" bands
+Low (< 2 mm/day), Moderate (2-4), High (4-6), Very high (>= 6), proposed operational thresholds
+(`met_daily.DRYING_BANDS`); rain no longer forces a class, the bulletin marks "rain likely" beside it. The
+email also gained the Resilience Actions logo, lost the Timing column, and reads Week 1 forecast, its
+details, then the Week 2 outlook. `notebook_deploy.DATA_FILES` takes the images from `bulletin_html.IMAGES`. Final CHG-1057 layout: a
+[Resilience Actions | IRT] logo lockup (both 38 px high) at the top right; the site name shrinks only when
+its longest word would not fit a 360 px phone; the word under today's temperature follows the icon;
+premium styling (`bulletin_html.PREMIUM`: brand stripe, small-caps titles, soft-gloss Today panel, card
+shadow, glossy chips) falls back to the flat look in clients that ignore gradients and shadows (Outlook desktop). `bulletin_weather`
 (CHG-1022) takes humidity, ET0 and the drying class from the ECMWF main run only and adds GEFS
 10-90 % ranges for temperature and wind: GFS 2 m humidity was 23-52 points too dry over the
 northern plains against 13 airports' METARs (day-1 forecasts, 15-24 Nov 2026; evidence and method in

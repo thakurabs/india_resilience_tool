@@ -82,7 +82,7 @@ def test_align_with_email_sets_probability_wording_and_is_idempotent():
     assert _w(new, ar.TABLE)["columnSettings"][1]["title"] == "Probability of rain (%)"
     chart, table = _w(new, ar.CHART), _w(new, ar.TABLE)
     assert chart["title"] == "Probability of rain per day (%)" and chart["chartConfig"]["series"][0]["name"] == "Probability of rain (%)"
-    assert "number in brackets" in table["moreInfo"] and "Poor whenever rain is likely" in table["moreInfo"]
+    assert "number in brackets" in table["moreInfo"] and "Moderate 2–4, High 4–6" in table["moreInfo"]
     text = json.dumps(new)
     assert "Chance of rain" not in text and "chance of rain" not in text
     assert ar.align_with_email(new) == new and ar.check_dashboard(new) == []

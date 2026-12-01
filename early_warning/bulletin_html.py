@@ -36,7 +36,7 @@ import pandas as pd
 from .config import ARCGIS_ITEMS, MAIL_REPLY_TO, PACKAGE_DIR
 
 ASSETS = PACKAGE_DIR / "assets"
-IMAGES = {"logo": "irt_logo.png", "likely": "rain_likely.png", "possible": "rain_possible.png",
+IMAGES = {"logo": "irt_logo.png", "ralogo": "resilience_actions_logo.png", "likely": "rain_likely.png", "possible": "rain_possible.png",
           "clear": "sky_clear.png", "partly": "sky_partly.png", "cloudy": "sky_cloudy.png"}
 #: Sky classes from daytime cloud cover (%), on the okta scale: clear below 30 % (about 0-2 oktas),
 #: cloudy from 70 % (about 6-8 oktas), partly cloudy between (CHG-1035).
@@ -50,6 +50,12 @@ SHOWERS = POSSIBLE
 HEAVY_MM = 64.5
 #: Logo display size; the PNG is 3x this (sharp on phones and high-density screens).
 LOGO_W, LOGO_H = 40, 64
+#: Option A lockup (CHG-1057): both logos LOCKUP_H px high with a hairline divider; widths follow the PNGs'
+#: aspect ratios (524 x 214 and 121 x 192), so the lockup is 93 + 17 + 24 = 134 px wide.
+LOCKUP_H = 38
+RA_LOGO_W = 93
+IRT_LOCKUP_W = 24
+LOCKUP_RULE = "#d9cfbf"
 IST = "Asia/Kolkata"
 DASH = "—"
 DASHBOARD_URL = f"https://resilienceaction.maps.arcgis.com/apps/dashboards/{ARCGIS_ITEMS['dashboard']}"
@@ -72,10 +78,8 @@ ET0_ABOUT = ("Reference evapotranspiration (ET0) is the depth of water, in mm pe
              "evaporate from well-watered short grass. It is worked out from temperature, humidity, wind and "
              "sunshine with the FAO Penman-Monteith method [1]. The higher it is, the faster wet ground and open "
              "surfaces dry.")
-ET0_BENCHMARK = ("Benchmark: FAO's typical ET0 for humid and sub-humid tropical climates is 2–3 mm/day in cool "
-                 "weather, 3–5 mm/day in moderate weather and 5–7 mm/day in warm weather [1, Table 2]. We use these "
-                 "as the bands: Poor under 3 mm/day, Fair 3–5, Good 5 or more. FAO gives them as typical values, "
-                 "not fixed standards.")
+#: Footer note under the drying table (CHG-1057, wording from the user's feedback, 2026-12-01).
+DRYING_NOTE = "These are proposed operational thresholds, not published universal drying-condition thresholds."
 #: "Up to N mm possible" (CHG-1037): NMEP, Schwartz and Sobash (2017), Mon. Wea. Rev. 145, 3397-3418.
 NMEP_URL = "https://doi.org/10.1175/MWR-D-16-0400.1"
 NMEP_CITE = "Schwartz & Sobash, 2017"
@@ -87,7 +91,18 @@ WEEK1_LEGEND = "High/low (°C) · probability of rain (2.5 mm+) · likely rain (
 INK, MUTED, RULE, BLUE, PANEL, HEAD, STRIPE = "#30251c", "#695748", "#ebe0cf", "#185abc", "#fff0c2", "#ffe8ad", "#faf3e8"
 FONT = "font-family:Arial,Helvetica,sans-serif"
 #: Drying chips: (text colour, background).
-DRYING = {"Good": ("#1e6b2a", "#e2f2e4"), "Fair": ("#7a5000", "#fdeec2"), "Poor": ("#a5281f", "#fbe3e0")}
+#: Atmospheric drying potential chips (CHG-1057): one light-to-dark scale, since low drying is not "bad" as such.
+#: (text, background, border); the border keeps every chip visible on the yellow Today panel.
+#: Premium styling trial (user, 2026-12-01): A brand stripe, B typography, C soft-gloss Today panel,
+#: D card depth, E glossy pills. Every effect falls back to the flat look in clients
+#: that ignore it (Outlook desktop ignores gradients, shadows and rounded corners).
+PREMIUM = True   # switched on by the user, 2026-12-01
+#: Brand stripe colours, left to right as in the Resilience Actions logo.
+BRAND_STRIPE = ["#e5243b", "#dda63a", "#4c9f38", "#c5192d", "#ff3a21", "#26bde2", "#fcc30b", "#a21942",
+                "#fd6925", "#dd1367", "#fd9d24", "#bf8b2e", "#3f7e44", "#0a97d9", "#56c02b", "#00689d", "#19486a"]
+#: Colours chosen by the user (2026-12-01): Low orange, Moderate amber, High blue, Very high green.
+DRYING = {"Low": ("#8a3a10", "#fbdcc8", "#e0915f"), "Moderate": ("#6b4e00", "#fbecb8", "#d4a72c"),
+          "High": ("#1d4f8c", "#d7e6f8", "#7fa6d6"), "Very high": ("#1e6b2a", "#d6efd8", "#6fb37a")}
 
 
 def images(html_text: str | None = None) -> dict[str, bytes]:
@@ -227,27 +242,76 @@ def heavy_days(days: pd.DataFrame) -> pd.DataFrame:
 def _chip(drying) -> str:
     if drying not in DRYING:
         return DASH
-    fg, bg = DRYING[drying]
-    return (f'<span style="display:inline-block;padding:1px 8px;border-radius:9px;background-color:{bg};'
-            f'color:{fg};font-weight:bold;white-space:nowrap">{_e(drying)}</span>')
+    fg, bg, edge = DRYING[drying]
+    gloss = (f"background-image:linear-gradient(180deg,#ffffff 0%,{bg} 55%,{bg} 100%);"
+             "box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 1px 1px rgba(0,0,0,.06);") if PREMIUM else ""
+    return (f'<span style="display:inline-block;padding:0 7px;border:1px solid {edge};border-radius:9px;'
+            f'background-color:{bg};{gloss}color:{fg};font-weight:bold;white-space:nowrap">{_e(drying)}</span>')
 
 
 def drying_detail(drying, et0_mm, chance) -> str:
-    """Plain words after the drying chip (CHG-1054): "rain likely" when the probability of rain is 50 %
-    or more (the class is then Poor whatever the evaporation), else the day's FAO-56 reference
-    evaporation, e.g. "6 mm/day"; empty when there is no class or no ET0."""
+    """Plain words after the drying chip (CHG-1057): the day's reference evapotranspiration rounded
+    down to one decimal, so a value near a band edge never looks like the wrong band (1.96 is "1.9"),
+    then " · rain likely" when the probability of rain is 50 % or more; empty without a class."""
     if drying not in DRYING:
         return ""
+    # rounded DOWN to 0.1 so the shown value always lies in its band (1.96 is Low and shows 1.9, not 2.0)
+    parts = [f"{np.floor(et0_mm * 10 + 1e-9) / 10:.1f} mm/day"] if _ok(et0_mm) else []
     if _ok(chance) and chance >= LIKELY:
-        return "rain likely"
-    return f"{et0_mm:.0f} mm/day" if _ok(et0_mm) else ""
+        parts.append("rain likely")
+    return " · ".join(parts)
 
 
-def _drying_cell(drying, et0_mm, chance) -> str:
-    """The drying chip followed by its plain-words detail in muted text."""
+def drying_band_rows() -> list[tuple[str, str, str]]:
+    """(ET0 range, class, interpretation) for the footer table, from ``met_daily.DRYING_BANDS``."""
+    from .met_daily import DRYING_BANDS
+
+    rows = []
+    for i, (low, name, meaning) in enumerate(DRYING_BANDS):
+        high = DRYING_BANDS[i + 1][0] if i + 1 < len(DRYING_BANDS) else None
+        rng = f"Below {high:.1f}" if i == 0 else (f"{low:.1f} and above" if high is None else f"{low:.1f}–{high:.1f}")
+        rows.append((rng, name, meaning))
+    return rows
+
+
+def _drying_table() -> str:
+    """Compact footer table of the drying bands: ET0 range, coloured class chip, interpretation; ruled
+    cells and a shaded header row, like the details table (CHG-1057)."""
+    edge = f"border:1px solid {RULE}"
+    cell = (f'align="center" style="padding:4px 10px;{edge};{FONT};font-size:12px;line-height:1.4;color:{MUTED};'
+            f'vertical-align:middle;text-align:center"')
+    head = "".join(f'<th scope="col" bgcolor="{HEAD}" {cell.replace(f"color:{MUTED}", "color:#514136")}>{h}</th>'
+                   for h in ("ET0 (mm/day)", DRYING_LABEL, "Meaning"))
+    rows = "".join(f'<tr bgcolor="{"#ffffff" if i % 2 == 0 else STRIPE}"><td {cell}>{_e(r)}</td><td {cell}>{_chip(c)}</td>'
+                   f'<td {cell}>{_e(m)}</td></tr>' for i, (r, c, m) in enumerate(drying_band_rows()))
+    return (f'<table role="presentation" align="center" cellpadding="0" cellspacing="0" '
+            f'style="border-collapse:collapse;margin:0 auto;{edge}">'
+            f'<tr>{head}</tr>{rows}</table>')
+
+
+def _drying_cell(drying, et0_mm, chance, glue: bool = False) -> str:
+    """The drying chip followed by its plain-words detail in muted text. ``glue`` keeps the chip and its
+    value on one line (Today panel, user 2026-12-01); in the narrow details table they may stack on a
+    phone, which keeps the four columns within a 360 px screen."""
     detail = drying_detail(drying, et0_mm, chance)
-    return _chip(drying) + (f' <span style="font-size:12px;color:{MUTED};white-space:nowrap">{_e(detail)}</span>'
-                            if detail else "")
+    if not detail:
+        return _chip(drying)
+    # the chip and its value ("Moderate 3.6 mm/day") never separate; "· rain likely" may wrap on a phone
+    first, *rest = detail.split(" · ")
+    small = f"font-size:12px;color:{MUTED}"
+    value = f'<span style="{small};white-space:nowrap">{_e(first)}</span>'
+    head = f'<span style="white-space:nowrap">{_chip(drying)} {value}</span>' if glue else f"{_chip(drying)} {value}"
+    return head + "".join(f' <span style="{small};white-space:nowrap">· {_e(x)}</span>' for x in rest)
+
+
+#: The word under today's temperature matches the icon (CHG-1057): rain first, then the sky.
+ICON_WORD = {"likely": "Rain likely", "possible": "Showers possible", **SKY_WORD}
+
+
+def icon_word(chance, cloud_pct=None) -> str | None:
+    """The word for the day's icon, e.g. "Showers possible" under a one-drop icon, never "Clear"."""
+    kind = icon_kind(chance, cloud_pct)
+    return ICON_WORD.get(kind) if kind else None
 
 
 def sky_class(cloud_pct) -> str | None:
@@ -290,15 +354,16 @@ def _bar(chance, height: int = 36, muted: bool = False) -> str:
 
 
 def _th(text: str) -> str:
-    return (f'<th scope="col" align="left" bgcolor="{HEAD}" style="padding:8px 6px;{FONT};font-size:13px;'
-            f'line-height:1.3;color:#514136">{text}</th>')
+    return (f'<th scope="col" align="center" bgcolor="{HEAD}" style="padding:8px 6px;{FONT};font-size:13px;'
+            f'line-height:1.3;color:#514136;text-align:center">{text}</th>')
 
 
 def _row(cells: list[str], i: int) -> str:
     bg = "#ffffff" if i % 2 == 0 else STRIPE
-    td = f'padding:8px 6px;border-bottom:1px solid {RULE};{FONT};font-size:14px;line-height:1.35;color:{INK}'
-    return (f'<tr bgcolor="{bg}"><th scope="row" align="left" style="{td};white-space:nowrap">{cells[0]}</th>'
-            + "".join(f'<td style="{td}">{c}</td>' for c in cells[1:]) + "</tr>")
+    td = (f'padding:8px 6px;border-bottom:1px solid {RULE};{FONT};font-size:14px;line-height:1.35;color:{INK};'
+          f'text-align:center')
+    return (f'<tr bgcolor="{bg}"><th scope="row" align="center" style="{td};white-space:nowrap">{cells[0]}</th>'
+            + "".join(f'<td align="center" style="{td}">{c}</td>' for c in cells[1:]) + "</tr>")
 
 
 def _table(head: list[str], rows: list[list[str]]) -> str:
@@ -307,12 +372,26 @@ def _table(head: list[str], rows: list[list[str]]) -> str:
 
 
 def _h2(text: str, sub: str) -> str:
+    if PREMIUM:
+        return (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>'
+                f'<td style="border-top:1px solid {RULE};padding-top:12px">'
+                f'<h2 style="margin:0 0 3px;{FONT};font-size:13px;line-height:1.3;color:{INK};text-transform:uppercase;'
+                f'letter-spacing:.09em;font-weight:bold">{_e(text)}</h2>'
+                f'<p style="margin:0 0 10px;{FONT};font-size:12px;color:{MUTED}">{_e(sub)}</p></td></tr></table>')
     return (f'<h2 style="margin:0 0 2px;{FONT};font-size:16px;line-height:1.3;color:{INK}">{_e(text)}</h2>'
             f'<p style="margin:0 0 10px;{FONT};font-size:13px;color:{MUTED}">{_e(sub)}</p>')
 
 
 def _gap(px: int) -> str:
     return f'<div style="height:{px}px;line-height:{px}px;font-size:0">&nbsp;</div>'
+
+
+def site_name_px(label: str) -> int:
+    """Header font size for the site name (CHG-1057, user 2026-12-01): 22 px, smaller only when the
+    longest word would not fit the name column (56 % of a 360 px phone less padding, about 163 px; bold
+    Arial needs up to about 0.68 em per character), never below 15 px; the column still wraps as a last resort."""
+    longest = max((len(w) for w in str(label).split()), default=1)
+    return max(15, min(22, int(163 / (0.68 * longest))))
 
 
 def _nowrap(s: str) -> str:
@@ -332,12 +411,23 @@ def render_html(site, days: pd.DataFrame, run_time: pd.Timestamp, members: int, 
     # Issue time only (user ruling 2026-11-28): the model run stays in the archive and status.json.
     issue_line = f"Issued {issued_at.tz_convert(IST):%a %d %b, %H:%M} IST"
     sub = " · ".join(_e(x) for x in (site.unit_type, site.state) if x)
-    header = (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td valign="top">'
-              f'<h1 style="margin:0 0 4px;{FONT};font-size:22px;line-height:1.2;color:{INK}">{_e(site.label)}</h1>'
+    # CHG-1057 option A (user 2026-12-01): a partner lockup at the right, [Resilience Actions | IRT], both
+    # exactly LOCKUP_H px high with a hairline divider (fixed heights keep them level on every screen).
+    logos = (f'<table role="presentation" align="right" cellpadding="0" cellspacing="0"><tr>'
+             f'<td valign="middle" style="padding-right:8px;border-right:1px solid {LOCKUP_RULE}">'
+             f'<img src="cid:ralogo" width="{RA_LOGO_W}" height="{LOCKUP_H}" alt="Resilience Actions, a Re Sustainability '
+             f'Initiative" style="display:block;border:0;width:{RA_LOGO_W}px;height:{LOCKUP_H}px"></td>'
+             f'<td valign="middle" style="padding-left:8px">'
+             f'<img src="cid:logo" width="{IRT_LOCKUP_W}" height="{LOCKUP_H}" alt="IRT" '
+             f'style="display:block;border:0;width:{IRT_LOCKUP_W}px;height:{LOCKUP_H}px"></td></tr></table>')
+    header = (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="table-layout:fixed"><tr>'
+              f'<td width="56%" valign="top" style="overflow-wrap:anywhere;word-wrap:break-word;padding-right:8px">'
+              f'<h1 style="margin:0 0 4px;{FONT};font-size:{site_name_px(site.label)}px;line-height:1.2;color:{INK}">'
+              f'{_e(site.label)}</h1>'
               f'<p style="margin:0 0 3px;{FONT};font-size:14px;color:{MUTED}">{sub}</p>'
               f'<p style="margin:0;{FONT};font-size:12px;line-height:1.4;color:{MUTED}">{issue_line}</p></td>'
-              f'<td width="52" align="right" valign="top"><img src="cid:logo" width="{LOGO_W}" height="{LOGO_H}" '
-              f'alt="IRT" style="display:block;border:0;width:{LOGO_W}px;height:{LOGO_H}px"></td></tr></table>')
+              f'<td width="44%" valign="top" align="right">{logos}</td>'
+              f'</tr></table>')
     if days.empty:
         body = (f'{_gap(16)}<p style="{FONT};font-size:15px;color:{INK}">No forecast could be prepared for this '
                 f'site from this forecast run. The next bulletin will follow as usual.</p>')
@@ -359,45 +449,54 @@ def render_html(site, days: pd.DataFrame, run_time: pd.Timestamp, members: int, 
 
     # The summary sentence and 7-day line above "Today" were dropped on user feedback (CHG-1053,
     # 2026-11-30); the subject line keeps the 3-day headline.
-    timing = timing_phrase(first.rain_chance, first.rain_timing)
-    facts = " &nbsp;·&nbsp; ".join(_nowrap(x) for x in (
-        f"<b>Humidity</b> {_num(first.rh_mean_pct, '{:.0f}%')}",
-        f"<b>Wind</b> {_e(wind_text(first.wind_from, first.wind_kmh, first.gust_kmh))} km/h",
-        f"<b>{DRYING_LABEL}</b> {_drying_cell(first.drying, first.et0_mm, first.rain_chance)}"))
+    # The drying fact keeps its label and its value as two unbreakable pieces that may wrap apart: held on
+    # one line, "Potential drying condition [chip] 2.9 mm/day · rain likely" is wider than a phone (CHG-1057).
+    # CHG-1057: humidity and wind on one line, the drying condition on its own line below
+    facts = (" &nbsp;·&nbsp; ".join((
+        _nowrap(f"<b>Humidity</b> {_num(first.rh_mean_pct, '{:.0f}%')}"),
+        _nowrap(f"<b>Wind</b> {_e(wind_text(first.wind_from, first.wind_kmh, first.gust_kmh))} km/h")))
+        + "<br>" + _nowrap(f"<b>{DRYING_LABEL}</b>") + " "
+        + _drying_cell(first.drying, first.et0_mm, first.rain_chance, glue=True))
     panel = (f'{_gap(16)}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="{PANEL}" '
-             f'style="background-color:{PANEL};border-radius:10px"><tr><td style="padding:14px">'
-             f'<p style="margin:0 0 8px;{FONT};font-size:13px;color:{MUTED}">Today, {_e(first.day_label)} '
-             f'(05:30–05:30 IST)</p>'
+             f'style="background-color:{PANEL};border-radius:{12 if PREMIUM else 10}px'
+             + (';background-image:linear-gradient(180deg,#fffaea 0%,#fff3cc 45%,#ffe8a6 100%);border:1px solid #f3dc97;'
+                'box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 2px 6px rgba(140,100,20,.10)' if PREMIUM else '')
+             + f'"><tr><td style="padding:14px">'
+             f'<p style="margin:0 0 8px;{FONT};font-size:13px;color:{MUTED}">Today, {_e(first.day_label)}</p>'
              f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>'
              f'<td width="70" valign="top">{_icon(first.rain_chance, 62, first.cloud_pct)}</td>'
              f'<td valign="top" style="{FONT};font-size:14px;color:#514136;padding-right:8px">'
-             + _nowrap(f'<span style="font-size:24px;font-weight:bold;color:{INK}">{_num(first.tmax_c)}°</span>'
+             + _nowrap(f'<span style="font-size:{32 if PREMIUM else 24}px;font-weight:{"normal" if PREMIUM else "bold"};'
+                       f'letter-spacing:{"-.02em" if PREMIUM else "0"};color:{INK}">{_num(first.tmax_c)}°</span>'
                        f'<span style="font-size:18px;color:{MUTED}"> / {_num(first.tmin_c)}°C</span>')
-             + f'<br>high / low' + (f'<br><span style="color:{INK}">{SKY_WORD[sky_class(first.cloud_pct)]}</span>'
-                                     if sky_class(first.cloud_pct) else "") + '</td>'
+             + f'<br>high / low' + (f'<br><span style="color:{INK}">{icon_word(first.rain_chance, first.cloud_pct)}</span>'
+                                     if icon_word(first.rain_chance, first.cloud_pct) else "") + '</td>'
              f'<td width="50%" valign="top" style="{FONT};font-size:14px;line-height:1.55;color:#514136">'
              f'<b style="color:{BLUE};font-size:18px">{_pct(first.rain_chance)}</b> probability of rain '
              f'<span style="font-size:12px;color:{MUTED};white-space:nowrap">(2.5 mm+)</span><br>'
              f'<b>{mm_range(first.rain_low_mm, first.rain_high_mm)}</b> likely'
-             + (f' &nbsp;·&nbsp; <span style="white-space:nowrap">up to <b>{possible_mm(first):.0f} mm</b> possible</span>'
+             # may wrap (only "12 mm" stays together): held on one line it made the panel wider than a phone
+             + (f' &nbsp;·&nbsp; up to <b style="white-space:nowrap">{possible_mm(first):.0f} mm</b> possible'
                 if possible_mm(first) else "")
-             + f'<br>{timing}</td></tr></table>'
+             + '</td></tr></table>'
              f'<p style="margin:10px 0 0;{FONT};font-size:14px;line-height:1.7;color:#514136">{facts}</p>'
              f'</td></tr></table>')
 
-    # Layout chosen 2026-11-28: the same strip for both weeks (week 2 in lighter colours), then one
-    # narrow week-1 details table. Every number appears once.
+    # CHG-1057 (feedback 2026-12-01): time order — week 1 forecast, its details (timing dropped), then
+    # the week 2 outlook. Every number appears once.
     short = lambda r: r.day_start.tz_convert(IST).strftime("%a %d")  # noqa: E731
     drying_head = (f'{DRYING_LABEL}<br><span style="font-weight:normal;font-size:11px">'
                    f'({DRYING_UNIT})</span>')
-    details = _table(["Day", "Timing", "Humidity", "Wind (km/h)", drying_head],
-                     [[short(r), _e(timing_cell(r.rain_chance, r.rain_timing)), _num(r.rh_mean_pct, "{:.0f}%"),
+    details = _table(["Day", "Humidity", "Wind (km/h)", drying_head],
+                     [[short(r), _num(r.rh_mean_pct, "{:.0f}%"),
                        _wind_cell(r.wind_from, r.wind_kmh, r.gust_kmh), _drying_cell(r.drying, r.et0_mm, r.rain_chance)]
                       for r in full.itertuples()])
-    week2 = (_gap(18) + _strip(outlook, "Week 2 outlook", "Less certain than week 1.", muted=True)) if len(outlook) else ""
+    week2 = (_gap(22) + _strip(outlook, "Week 2 outlook", "Less certain than week 1; same layout.", muted=True)
+             if len(outlook) else "")
     body = (header + notice + panel + _gap(22)
-            + _strip(full, "Week 1", WEEK1_LEGEND, muted=False)
-            + week2 + _gap(18) + _h2("Week 1 details", f"Rain timing, humidity, wind and {DRYING_LABEL.lower()}") + details)
+            + _strip(full, "Week 1 forecast", WEEK1_LEGEND, muted=False)
+            + _gap(18) + _h2("Week 1 forecast details", f"Humidity, wind and {DRYING_LABEL.lower()}") + details
+            + week2)
     return _page(site, body, subject, members)
 
 
@@ -436,11 +535,9 @@ def _page(site, body: str, subject: str, members: int = 0) -> str:
         "low probability.",
         "<b>Heavier rain possible</b> (in brackets; \"up to N mm possible\" for today): the wettest 1 in 10 ECMWF "
         "forecasts within 25 km of the site [2]. Shown only when well above the likely range.",
-        "<b>Timing:</b> the parts of the day when most ECMWF forecasts give 1 mm or more; marked light when the "
-        "probability of 2.5 mm is below 50%.",
-        f"<b>{DRYING_LABEL}:</b> how fast wet ground and open surfaces dry out, from the reference "
-        "evapotranspiration (ET0, below): Good 5 mm/day or more, Fair 3–5, Poor under 3, and Poor whenever rain "
-        "is likely.",
+        f"<b>{DRYING_LABEL}:</b> how strongly the weather dries wet ground and open surfaces, from the reference "
+        "evapotranspiration (ET0, table below). Rain does not change it; rainy days (probability 50% or more) "
+        "are marked \"rain likely\".",
         "<b>Icons:</b> rain likely, 50% or more (three drops); rain possible, 20–49% (one drop); on dry days the "
         "daytime sky (08:30–17:30 IST, ECMWF cloud cover): clear below 30% cloud, partly cloudy 30–70%, cloudy "
         "70% or more.",
@@ -456,8 +553,8 @@ def _page(site, body: str, subject: str, members: int = 0) -> str:
               f'<p {head}><b>How to read this forecast</b></p>'
               f'<ul style="margin:0 0 12px;padding-left:18px">{note_items}</ul>'
               f'<p {head}><b>What is reference evapotranspiration (ET0)?</b></p>'
-              f'<p style="margin:0 0 6px">{_e(ET0_ABOUT)}</p>'
-              f'<p style="margin:0 0 12px">{_e(ET0_BENCHMARK)}</p>'
+              f'<p style="margin:0 0 8px">{_e(ET0_ABOUT)}</p>' + _drying_table()
+              + f'<p style="margin:4px 0 12px;font-size:11px">{_e(DRYING_NOTE)}</p>'
               f'<p style="margin:0 0 6px">All sites and maps: {a(DASHBOARD_URL, "forecast dashboard")}. '
               f'Past forecasts: {a(ARCHIVE_URL, "forecast archive")}.</p>'
               f'<p style="margin:0 0 12px">Questions or feedback? {a(reply, "Reply to this email")}. This bulletin '
@@ -471,9 +568,29 @@ def _page(site, body: str, subject: str, members: int = 0) -> str:
             '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#f8f5ef"><tr>'
             '<td align="center" style="padding:16px 6px">'
             '<!--[if mso]><table role="presentation" width="660" cellpadding="0" cellspacing="0"><tr><td><![endif]-->'
-            '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#ffffff" style="max-width:660px">'
-            f'<tr><td style="padding:22px 16px 20px">{body}{footer}</td></tr></table>'
-            '<!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>')
+            + _card(body + footer)
+            + '<!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>')
+
+
+def _brand_stripe() -> str:
+    """A: a 5 px multicolour bar in the logo's colours (plain table cells, shown by every client)."""
+    cells = "".join(f'<td height="5" bgcolor="{c}" style="background-color:{c};font-size:0;line-height:0">&nbsp;</td>'
+                    for c in BRAND_STRIPE)
+    return (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="table-layout:fixed">'
+            f'<tr>{cells}</tr></table>')
+
+
+def _card(inner: str) -> str:
+    """The white card; with PREMIUM, the brand stripe on top (A) and a hairline border, rounded corners
+    and a soft shadow (D, ignored by Outlook desktop)."""
+    if not PREMIUM:
+        return ('<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#ffffff" '
+                f'style="max-width:660px"><tr><td style="padding:22px 16px 20px">{inner}</td></tr></table>')
+    return ('<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#ffffff" '
+            'style="max-width:660px;border:1px solid #e9dfcd;border-radius:14px;border-collapse:separate;overflow:hidden;'
+            'box-shadow:0 6px 24px rgba(70,50,20,.10),0 1px 3px rgba(70,50,20,.06)">'
+            f'<tr><td style="padding:0;border-radius:14px 14px 0 0;overflow:hidden">{_brand_stripe()}</td></tr>'
+            f'<tr><td style="padding:22px 18px 22px">{inner}</td></tr></table>')
 
 
 def preview(html_text: str) -> str:

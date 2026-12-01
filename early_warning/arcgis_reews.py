@@ -66,10 +66,10 @@ CHART_INFO = ("<p>Probability of rain: the share of the 81 ensemble forecasts (5
 TABLE_INFO = ("<p><b>Likely rain:</b> the likely range, the middle half of the ensemble forecasts. The number in brackets "
               "is the heavier rain possible: the wettest 1 in 10 ECMWF forecasts within 25 km of the site (NMEP; "
               "Schwartz &amp; Sobash, 2017), shown only when well above the likely range. <b>Rain timing:</b> parts of "
-              "the day when at least half the ECMWF forecasts give 1 mm or more. <b>Drying:</b> how fast wet ground "
-              "and open surfaces dry out, shown as the depth of water a wet surface can lose in a day: Good 5 mm or "
-              "more, Fair 3–5 mm, Poor under 3 mm, and Poor whenever rain is likely (FAO-56 reference evaporation; "
-              "the bands follow FAO-56's typical ranges for humid tropical climates). Temperature, humidity, wind "
+              "the day when at least half the ECMWF forecasts give 1 mm or more. <b>Drying:</b> potential drying condition, how strongly the weather dries wet ground "
+              "and open surfaces, from the reference evapotranspiration (ET0, FAO-56): Low under 2 mm/day, "
+              "Moderate 2–4, High 4–6, Very high 6 or more (proposed operational thresholds, not published "
+              "universal ones). Rain does not change it; rainy days are marked rain likely. Temperature, humidity, wind "
               "and drying come from the ECMWF main forecast. Days 8-14 show rain and temperature only.</p>")
 STATUS_INFO = "<p>When the forecast was last updated, or a notice if today's update failed.</p>"
 

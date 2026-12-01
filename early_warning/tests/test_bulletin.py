@@ -72,7 +72,8 @@ def test_bulletin_days_full_days_1_to_14_only():
     assert d["day_start"].iloc[0] == pd.Timestamp("2026-11-25T00:00Z")
     assert (d["day_end"] - d["day_start"] == pd.Timedelta(days=1)).all()
     assert d["members"].eq(4).all() and d["rain_chance"].eq(0.5).all()
-    assert d["drying"].eq("Poor").all()  # rain likely overrides the ET0 class
+    from early_warning.met_daily import drying_class
+    assert d["drying"].tolist() == [drying_class(e) for e in d["et0_mm"]]   # CHG-1057: rain does not override
     assert d["wind_kmh"].iloc[0] == pytest.approx(18.0) and d["wind_from"].iloc[0] == "E"
 
 
@@ -80,7 +81,7 @@ def test_bulletin_days_survives_missing_gefs_and_needs_ecmwf():
     d = b.bulletin_days(_tables(gefs_rate=None), [SITE])
     assert len(d) == 14 and d["members"].eq(3).all() and d["gefs_members"].eq(0).all()
     assert d["rain_chance"].iloc[0] == pytest.approx(1 / 3)
-    assert d["drying"].iloc[0] in {"Good", "Fair", "Poor"}
+    assert d["drying"].iloc[0] in {"Low", "Moderate", "High", "Very high"}
     no_main = _tables()
     no_main["ifs_oper_sfc"] = None
     assert b.bulletin_days(no_main, [SITE]).empty
@@ -118,16 +119,22 @@ def test_write_outbox_emails(tmp_path):
     assert f'<a href="{fao}" style="color:#185abc">' in page and "Allen, R.G., Pereira, L.S., Raes, D. and Smith, M. (1998)" in page
     assert f"[1] Allen, R.G., Pereira, L.S., Raes, D. and Smith, M. (1998)" in text and fao in text
     assert "What is reference evapotranspiration (ET0)?" in page and "What is reference evapotranspiration (ET0)?" in text
-    assert "2–3 mm/day in cool weather, 3–5 mm/day in moderate weather and 5–7 mm/day in warm weather" in page
+    for rng, cls in (("Below 2.0", "Low"), ("2.0–4.0", "Moderate"), ("4.0–6.0", "High"), ("6.0 and above", "Very high")):
+        assert f">{rng}</td>" in page and f">{cls}</span>" in page and rng.replace("–", "-") in text.replace("–", "-")
+    assert "proposed operational thresholds, not published universal drying-condition thresholds" in page
+    assert "(05:30–05:30 IST)" not in page and "cid:ralogo" in page                # CHG-1057
+    assert page.index("Week 1 forecast<") < page.index("Week 1 forecast details") < page.index("Week 2 outlook")
+    assert ">Timing</th>" not in page and "Timing" not in text.split("DAYS 8-14")[0].split("\n")[3]   # column dropped
     archive = "https://resilienceaction.maps.arcgis.com/apps/dashboards/5a6d655c9fb44a45bda03b86d98b4c0c"
     assert f'href="{archive}"' in page and f"Past forecasts: {archive}" in text
     assert page.index("How to read this forecast") < page.index("What is reference") < page.index(">References<")
     assert not any(k in page for k in ("<style", "<input", ":checked", "clip-path", "display:grid", "position:absolute"))
     related = [p for p in msg.walk() if p.get_content_maintype() == "image"]
-    used = sorted(f"<{c}>" for c in ("logo", "likely", "possible") if f"cid:{c}" in page)
-    assert sorted(p["Content-ID"] for p in related) == used and "<logo>" in used  # only images the HTML uses
+    from early_warning.bulletin_html import IMAGES
+    used = sorted(f"<{c}>" for c in IMAGES if f"cid:{c}" in page)
+    assert sorted(p["Content-ID"] for p in related) == used and {"<logo>", "<ralogo>"} <= set(used)  # only images used
     assert all(p.get_content_disposition() == "inline" and p.get_filename() is None for p in related)
-    assert page.count("Week 2 outlook") == 1 and page.count("Week 1 details") == 1
+    assert page.count("Week 2 outlook") == 1 and page.count("Week 1 forecast details") == 1
     assert "Days 8–14 outlook" not in page and len(paths[0].read_bytes()) < 102_000  # Gmail clips at 102 kB
     assert "cover" not in text.lower() and "alert" not in text.lower()
     empty = BytesParser(policy=policy.default).parse(paths[1].open("rb"))
@@ -191,7 +198,7 @@ def test_wind_text_heavy_rain_notice_and_drying_chip():
     page = h.render_html(SITE, wet, RUN, 81, subject="S")
     assert "Heavy rain possible:" in page and "64.5 mm" in page
     assert "Heavy rain possible" not in h.render_html(SITE, d, RUN, 81, subject="S")
-    assert "#a5281f" in h._chip("Poor") and h._chip(None) == "—"
+    assert "#fbdcc8" in h._chip("Low") and "#d6efd8" in h._chip("Very high") and h._chip(None) == "—"   # orange / green
 
 
 def test_consistency_guard_timing_wording_follows_the_chance():
@@ -241,26 +248,29 @@ def test_strip_shows_possible_amount_in_brackets_explained_in_the_week_1_legend(
     assert ">(17)</span>" in page and ">up to 17</span>" not in page
     assert "· (heavier rain possible, mm)" in page and "1 day in 10" not in page
     assert "(in brackets; &quot;up to N mm possible&quot; for today)" in page or '(in brackets; "up to N mm possible" for today)' in page
-    assert "up to <b>17 mm</b> possible" in page                     # today's panel keeps the words
+    assert 'up to <b style="white-space:nowrap">17 mm</b> possible' in page   # today's panel keeps the words
     _s, text, _p = b.render(SITE, d, RUN)
     assert "Heavier possible (mm)" in text and "Up to (mm)" not in text
 
 
 
-def test_drying_shows_the_evaporation_or_rain_likely_never_a_contradiction():
-    """CHG-1054: "Good (6 mm/day)" on dry days; "Poor (rain likely)" when rain is 50 %+ (no number)."""
+def test_drying_band_with_evaporation_and_rain_flag():
+    """CHG-1057: the ET0 band always, the value to one decimal, and "rain likely" beside it on rainy days."""
     from early_warning import bulletin_html as h
-    assert h.drying_detail("Good", 6.2, 0.1) == "6 mm/day"
-    assert h.drying_detail("Poor", 6.2, 0.55) == "rain likely"          # rain wins over a high ET0
-    assert h.drying_detail("Poor", 2.4, 0.0) == "2 mm/day"              # Poor from slow drying shows the number
-    assert h.drying_detail(None, 5.0, 0.0) == "" and h.drying_detail("Fair", float("nan"), 0.1) == ""
-    d = b.bulletin_days(_tables(), [SITE]).assign(rain_chance=0.1, et0_mm=6.2, drying="Good")
+    assert h.drying_detail("Very high", 6.2, 0.1) == "6.2 mm/day"
+    assert h.drying_detail("Moderate", 3.04, 0.55) == "3.0 mm/day · rain likely"   # rain flagged, class kept
+    assert h.drying_detail("Low", 1.96, 0.0) == "1.9 mm/day"             # rounded down: stays inside its band
+    assert h.drying_detail("Moderate", 2.0, 0.0) == "2.0 mm/day" and h.drying_detail("High", 5.99, 0.0) == "5.9 mm/day"
+    assert h.drying_detail(None, 5.0, 0.0) == "" and h.drying_detail("High", float("nan"), 0.6) == "rain likely"
+    d = b.bulletin_days(_tables(), [SITE]).assign(rain_chance=0.1, et0_mm=6.2, drying="Very high")
     _s, text, page = b.render(SITE, d, RUN)
-    assert ">6 mm/day</span>" in page and "Good (6 mm/day)" in text
-    wet = d.assign(rain_chance=0.6, drying="Poor")
+    assert ">6.2 mm/day</span>" in page and "Very high (6.2 mm/day)" in text
+    wet = d.assign(rain_chance=0.6, et0_mm=3.0, drying="Moderate")
     _s, text, page = b.render(SITE, wet, RUN)
-    assert ">rain likely</span>" in page and "Poor (rain likely)" in text and "mm/day</span>" not in page
-    assert "Good 5 mm/day or more, Fair 3–5, Poor under 3" in page
+    # the chip and its value sit in one unbreakable span; "· rain likely" may wrap on its own
+    assert '<span style="white-space:nowrap"><span style="display:inline-block' in page and ">3.0 mm/day</span></span>" in page
+    assert ">· rain likely</span>" in page
+    assert "Moderate (3.0 mm/day · rain likely)" in text
     assert "<b>Potential drying condition</b>" in page and "(reference evapotranspiration, mm/day)" in page
     assert "Potential drying (ET0, mm/day)" in text and ">Drying<" not in page
 
@@ -275,7 +285,7 @@ def test_sky_icon_follows_rain_first_then_cloud_cover():
     d = b.bulletin_days(_tables(), [SITE]).assign(rain_chance=0.0, cloud_pct=10.0)
     page = h.render_html(SITE, d, RUN, 81, subject="S")
     assert "cid:clear" in page and ">Clear</span>" in page and "cid:likely" not in page
-    assert set(h.images(page)) == {"logo", "clear"}                                 # only the images used
+    assert set(h.images(page)) == {"logo", "ralogo", "clear"}                       # only the images used
 
 
 def test_neighbour_points_cover_25_km_around_the_site_on_the_ecmwf_grid():
@@ -314,5 +324,25 @@ def test_possible_amount_shown_only_when_it_adds_and_feeds_the_heavy_notice():
     assert h.possible_mm(dry(8.0)) is None and h.possible_mm(dry(12.0)) == 12.0   # dry day: only from 10 mm
     d = b.bulletin_days(_tables(), [SITE]).assign(rain_possible_mm=70.0, rain_high_mm=5.0)
     page = h.render_html(SITE, d, RUN, 81, subject="S")
-    assert "up to <b>70 mm</b> possible" in page and "Heavy rain possible:" in page
+    assert 'up to <b style="white-space:nowrap">70 mm</b> possible' in page and "Heavy rain possible:" in page
     assert 'href="https://doi.org/10.1175/MWR-D-16-0400.1"' in page and "Schwartz, C.S. and Sobash, R.A. (2017)" in page
+
+
+def test_notebook_package_carries_every_email_image():
+    """Regression guard (CHG-1057): a new email image missing from the notebook zip would fail the nightly job."""
+    from early_warning import notebook_deploy as nd
+    from early_warning.bulletin_html import ASSETS, IMAGES
+    assert {f"assets/{n}" for n in IMAGES.values()} <= set(nd.DATA_FILES)
+    assert all((ASSETS / n).exists() for n in IMAGES.values())
+
+
+def test_word_under_today_follows_the_icon_and_drying_has_its_own_line():
+    """CHG-1057 regression guard: a rain icon was labelled "Clear" (Gummidipoondi, 1 Dec 2026)."""
+    from early_warning import bulletin_html as h
+    assert h.icon_word(0.28, 10) == "Showers possible" and h.icon_word(0.6, 10) == "Rain likely"
+    assert h.icon_word(0.1, 10) == "Clear" and h.icon_word(0.1, 50) == "Partly cloudy" and h.icon_word(0.0, None) is None
+    d = b.bulletin_days(_tables(), [SITE]).assign(rain_chance=0.28, cloud_pct=10.0)
+    page = h.render_html(SITE, d, RUN, 81, subject="S")
+    panel = page[page.index("Today, "):page.index("Week 1 forecast")]
+    assert ">Showers possible</span>" in panel and ">Clear</span>" not in panel
+    assert "km/h</span><br><span style=\"white-space:nowrap\"><b>Potential drying condition</b>" in panel

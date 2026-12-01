@@ -42,9 +42,9 @@ Missing data
     The first day of a 12 UTC run and any day with a gap therefore has NaN ET0.
 
 Drying classes
-    :func:`drying_class` maps ET0 to Good (>= 5 mm/day), Fair (3-5) or Poor (< 3), and to Poor
-    whenever at least half the ensemble members give 2.5 mm or more that day. These cut-offs are
-    provisional starting values (CHG-1017).
+    :func:`drying_class` maps ET0 to the atmospheric drying potential: Low (< 2 mm/day), Moderate
+    (2-4), High (4-6) or Very high (>= 6), proposed operational thresholds (CHG-1057, replacing the
+    Good/Fair/Poor classes of CHG-1017). Rain does not change the class.
 """
 from __future__ import annotations
 
@@ -258,31 +258,27 @@ def daily_weather(frame: pd.DataFrame, lat_by_site: dict[str, float]) -> pd.Data
     return out.reindex(columns=DAILY_COLUMNS).sort_values(["model", "site_id", "member", "day_end"]).reset_index(drop=True)
 
 
-#: Drying classes from daily ET0 (mm/day), CHG-1017. No published classification exists; the cut-offs
-#: match the band edges of FAO-56 Table 2 for humid and sub-humid tropics (2-3 / 3-5 / 5-7 mm/day for
-#: cool / moderate / warm), which FAO gives as typical ranges "not intended for direct application"
-#: (https://www.fao.org/4/x0490e/x0490e04.htm). The bulletin shows ET0 next to the class (CHG-1054).
-DRYING_GOOD_MM = 5.0
-DRYING_FAIR_MM = 3.0
-#: A day is "wet" for drying when the chance of at least RAIN_DAY_MM is at least WET_CHANCE.
+#: Atmospheric drying potential from daily ET0 (mm/day), CHG-1057 (user feedback 2026-12-01): proposed
+#: operational thresholds, not published universal drying-condition thresholds. Classes describe the
+#: weather's evaporative demand only; rain does not change them (a rainy day is flagged separately).
+#: (lower bound mm/day, class, interpretation); a value on a boundary takes the upper class.
+DRYING_BANDS = [(0.0, "Low", "Relatively low evaporative demand"), (2.0, "Moderate", "Moderate evaporative demand"),
+                (4.0, "High", "High evaporative demand"), (6.0, "Very high", "Very high evaporative demand")]
+#: A day is "wet" when the probability of at least RAIN_DAY_MM is at least WET_CHANCE (flag only).
 #: 2.5 mm/day is the IMD rainy-day threshold.
 RAIN_DAY_MM = 2.5
 WET_CHANCE = 0.5
 
 
 def drying_class(et0_mm: float, rain_chance: float | None = None) -> str | None:
-    """'Good' (ET0 >= 5 mm), 'Fair' (3-5 mm) or 'Poor' (< 3 mm, or rain likely); None if ET0 is NaN.
+    """'Low' (ET0 < 2 mm/day), 'Moderate' (2-4), 'High' (4-6) or 'Very high' (>= 6); None if ET0 is NaN.
 
-    ``rain_chance`` is the fraction of ensemble members (0-1) with at least RAIN_DAY_MM that day;
-    at or above WET_CHANCE the day is 'Poor' whatever the ET0, because rain undoes the drying.
+    ``rain_chance`` is accepted for compatibility and not used: since CHG-1057 rain no longer forces
+    a class, because evaporative demand does not depend on it; the bulletin flags rainy days instead.
     """
-    if rain_chance is not None and np.isfinite(rain_chance) and rain_chance >= WET_CHANCE:
-        return "Poor"
     if et0_mm is None or not np.isfinite(et0_mm):
         return None
-    if et0_mm >= DRYING_GOOD_MM:
-        return "Good"
-    return "Fair" if et0_mm >= DRYING_FAIR_MM else "Poor"
+    return [name for low, name, _ in DRYING_BANDS if et0_mm >= low][-1] if et0_mm >= 0 else DRYING_BANDS[0][1]
 
 
 #: CHG-1022: the bulletin's humidity, ET0 and drying class come from the ECMWF main run only. GFS

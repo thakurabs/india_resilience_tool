@@ -141,13 +141,13 @@ def test_fetch_plan_reaches_15_days_and_gefs_switches_grid():
     assert {"2t", "2d", "ssrd", "sp", "10u", "10v"} <= fetch_current.SFC_PARAMS["oper"][0]
 
 
-def test_drying_class_cutoffs_and_rain_override():
-    assert [drying_class(x) for x in (6.0, 5.0, 4.99, 3.0, 2.99, 0.0)] == ["Good", "Good", "Fair", "Fair", "Poor", "Poor"]
-    assert drying_class(float("nan")) is None
-    assert drying_class(6.0, rain_chance=0.5) == "Poor"
-    assert drying_class(6.0, rain_chance=0.49) == "Good"
-    assert drying_class(float("nan"), rain_chance=0.8) == "Poor"
-    assert drying_class(6.0, rain_chance=float("nan")) == "Good"
+def test_drying_class_bands_and_rain_does_not_override():
+    """CHG-1057: Low < 2, Moderate 2-4, High 4-6, Very high >= 6 mm/day; a boundary takes the upper class."""
+    assert [drying_class(x) for x in (0.0, 1.99, 2.0, 3.99, 4.0, 5.99, 6.0, 9.0)] == [
+        "Low", "Low", "Moderate", "Moderate", "High", "High", "Very high", "Very high"]
+    assert drying_class(float("nan")) is None and drying_class(float("nan"), rain_chance=0.8) is None
+    assert drying_class(6.0, rain_chance=0.9) == "Very high"            # rain no longer forces a class
+    assert drying_class(1.0, rain_chance=0.9) == "Low"
 
 
 def test_ecmwf_step_falls_back_to_the_other_mirror(monkeypatch):
@@ -207,7 +207,7 @@ def test_bulletin_weather_takes_humidity_and_et0_from_ecmwf_only():
     assert b["et0_mm"].tolist() == pytest.approx(ifs["et0_mm"].tolist(), nan_ok=True)
     assert not any(c.startswith("gefs_rh") or c.startswith("gefs_et0") or c.startswith("gefs_ea") for c in b.columns)
     assert b["gefs_members"].iloc[0] == 3 and "gefs_tmax_c_p90" in b
-    assert b["drying"].iloc[1] == "Poor"  # 80 % rain chance overrides the ET0 class
+    assert b["drying"].iloc[1] == drying_class(b["et0_mm"].iloc[1])     # CHG-1057: rain does not override
     with pytest.raises(ValueError):
         bulletin_weather(gefs.assign(model="gefs"))
 

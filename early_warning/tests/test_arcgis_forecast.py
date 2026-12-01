@@ -43,7 +43,7 @@ def test_forecast_day_rows_match_schema_and_hide_outlook_detail():
     assert first["day_no"] == 1 and first["outlook"] == 0 and first["rain_chance_pct"] == pytest.approx(50.0)
     assert first["day_start"] == int(pd.Timestamp("2026-11-25T00:00Z").timestamp() * 1000)
     assert first["chart_label"] == "1 Wed" and first["wind_text"].endswith(" E")
-    assert first["drying"] == "Poor (rain likely)"                    # CHG-1055: same words as the email
+    assert first["drying"].endswith("mm/day · rain likely)")          # CHG-1057: band + value + rain flag
     assert outlook["outlook"] == 1 and outlook["rh_mean_pct"] is None and outlook["drying"] is None
     assert outlook["temp_text"] and outlook["likely_rain"]
     assert all(isinstance(v, (int, float, str, type(None))) for v in first.values())
@@ -52,9 +52,9 @@ def test_forecast_day_rows_match_schema_and_hide_outlook_detail():
 def test_dashboard_rain_and_drying_text_match_the_email():
     """CHG-1055: "Rain mm" carries the bracketed heavier-rain amount; drying shows mm/day on dry days."""
     days = b.bulletin_days(_tables(), [SITE]).assign(rain_chance=0.1, rain_low_mm=0.0, rain_high_mm=9.0,
-                                                    rain_possible_mm=17.0, et0_mm=6.2, drying="Good")
+                                                    rain_possible_mm=17.0, et0_mm=6.2, drying="Very high")
     first = af.forecast_day_rows(days, [SITE], RUN)[0]["attributes"]
-    assert first["likely_rain"] == "0-9 mm (17)" and first["drying"] == "Good (6 mm/day)"
+    assert first["likely_rain"] == "0-9 mm (17)" and first["drying"] == "Very high (6.2 mm/day)"
     plain = af.forecast_day_rows(days.assign(rain_possible_mm=float("nan")), [SITE], RUN)[0]["attributes"]
     assert plain["likely_rain"] == "0-9 mm"
     some = days.assign(rain_chance=0.35)
