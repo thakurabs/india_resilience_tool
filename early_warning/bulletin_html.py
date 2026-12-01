@@ -4,7 +4,9 @@ Layout after the design shared on 27 Nov 2026 (``ReEWS_Bangalore_Forecast.html``
 looks the same in Gmail, Outlook and phone mail apps:
 
 * images are inline attachments referenced by ``cid:`` (Gmail and Outlook block ``data:`` images);
-* no ``<style>`` tricks (tabs, ``clip-path``, grid, positioning): nested tables, inline styles;
+* no ``<style>`` tricks (tabs, ``clip-path``, grid, positioning): nested tables, inline styles; the
+  one ``<style>`` rule only enlarges the header logos on wide screens (CHG-1058), and every layout
+  still works when a client drops it;
 * the rain-chance bar in the 7-day strip is a table cell with a height, which every client draws.
 
 Sections: header (site, unit type and state, issue line, logo); heavy-rain notice (only when a
@@ -56,6 +58,13 @@ LOCKUP_H = 38
 RA_LOGO_W = 93
 IRT_LOCKUP_W = 24
 LOCKUP_RULE = "#d9cfbf"
+#: CHG-1058 (user 2026-12-01): on screens at least WIDE_MIN_PX wide the lockup grows to LOCKUP_H_WIDE px
+#: (137 + 17 + 35 = 189 px, inside the 44 % logo column of the 660 px card). The phone size above stays the
+#: inline default, so clients that ignore the media query (Outlook desktop) show today's layout unchanged.
+WIDE_MIN_PX = 600
+LOCKUP_H_WIDE = 56
+RA_LOGO_W_WIDE = 137
+IRT_LOCKUP_W_WIDE = 35
 IST = "Asia/Kolkata"
 DASH = "—"
 DASHBOARD_URL = f"https://resilienceaction.maps.arcgis.com/apps/dashboards/{ARCGIS_ITEMS['dashboard']}"
@@ -415,10 +424,10 @@ def render_html(site, days: pd.DataFrame, run_time: pd.Timestamp, members: int, 
     # exactly LOCKUP_H px high with a hairline divider (fixed heights keep them level on every screen).
     logos = (f'<table role="presentation" align="right" cellpadding="0" cellspacing="0"><tr>'
              f'<td valign="middle" style="padding-right:8px;border-right:1px solid {LOCKUP_RULE}">'
-             f'<img src="cid:ralogo" width="{RA_LOGO_W}" height="{LOCKUP_H}" alt="Resilience Actions, a Re Sustainability '
+             f'<img class="ra-logo" src="cid:ralogo" width="{RA_LOGO_W}" height="{LOCKUP_H}" alt="Resilience Actions, a Re Sustainability '
              f'Initiative" style="display:block;border:0;width:{RA_LOGO_W}px;height:{LOCKUP_H}px"></td>'
              f'<td valign="middle" style="padding-left:8px">'
-             f'<img src="cid:logo" width="{IRT_LOCKUP_W}" height="{LOCKUP_H}" alt="IRT" '
+             f'<img class="irt-logo" src="cid:logo" width="{IRT_LOCKUP_W}" height="{LOCKUP_H}" alt="IRT" '
              f'style="display:block;border:0;width:{IRT_LOCKUP_W}px;height:{LOCKUP_H}px"></td></tr></table>')
     header = (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="table-layout:fixed"><tr>'
               f'<td width="56%" valign="top" style="overflow-wrap:anywhere;word-wrap:break-word;padding-right:8px">'
@@ -563,13 +572,23 @@ def _page(site, body: str, subject: str, members: int = 0) -> str:
               f'<ol style="margin:0;padding-left:18px">{refs}</ol></td></tr></table>')
     return ('<!doctype html><html lang="en"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width, initial-scale=1.0">'
-            f'<title>IRT Forecasts | {_e(site.label)}</title></head>'
+            f'<title>IRT Forecasts | {_e(site.label)}</title>{_wide_logo_style()}</head>'
             f'<body style="margin:0;background-color:#f8f5ef">'
             '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#f8f5ef"><tr>'
             '<td align="center" style="padding:16px 6px">'
             '<!--[if mso]><table role="presentation" width="660" cellpadding="0" cellspacing="0"><tr><td><![endif]-->'
             + _card(body + footer)
             + '<!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>')
+
+
+def _wide_logo_style() -> str:
+    """CHG-1058: the header lockup at LOCKUP_H_WIDE px on screens WIDE_MIN_PX or wider. ``!important``
+    beats the inline phone size; Gmail keeps class selectors in a head ``<style>``."""
+    return ('<style type="text/css">'
+            f'@media only screen and (min-width:{WIDE_MIN_PX}px){{'
+            f'.ra-logo{{width:{RA_LOGO_W_WIDE}px !important;height:{LOCKUP_H_WIDE}px !important}}'
+            f'.irt-logo{{width:{IRT_LOCKUP_W_WIDE}px !important;height:{LOCKUP_H_WIDE}px !important}}}}'
+            '</style>')
 
 
 def _brand_stripe() -> str:

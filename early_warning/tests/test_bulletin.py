@@ -128,7 +128,16 @@ def test_write_outbox_emails(tmp_path):
     archive = "https://resilienceaction.maps.arcgis.com/apps/dashboards/5a6d655c9fb44a45bda03b86d98b4c0c"
     assert f'href="{archive}"' in page and f"Past forecasts: {archive}" in text
     assert page.index("How to read this forecast") < page.index("What is reference") < page.index(">References<")
-    assert not any(k in page for k in ("<style", "<input", ":checked", "clip-path", "display:grid", "position:absolute"))
+    assert not any(k in page for k in ("<input", ":checked", "clip-path", "display:grid", "position:absolute"))
+    # CHG-1058: the only <style> is the wide-screen logo rule; the inline (phone) default stays 38 px
+    from early_warning import bulletin_html as bh
+    assert page.count("<style") == 1 and page.index("<style") < page.index("</head>")
+    style = page[page.index("<style"):page.index("</style>")]
+    assert f"@media only screen and (min-width:{bh.WIDE_MIN_PX}px)" in style and "max-width" not in style
+    assert f".ra-logo{{width:{bh.RA_LOGO_W_WIDE}px !important;height:{bh.LOCKUP_H_WIDE}px !important}}" in style
+    assert f".irt-logo{{width:{bh.IRT_LOCKUP_W_WIDE}px !important;height:{bh.LOCKUP_H_WIDE}px !important}}" in style
+    assert 'class="ra-logo" src="cid:ralogo" width="93" height="38"' in page and "width:93px;height:38px" in page
+    assert 'class="irt-logo" src="cid:logo" width="24" height="38"' in page and "width:24px;height:38px" in page
     related = [p for p in msg.walk() if p.get_content_maintype() == "image"]
     from early_warning.bulletin_html import IMAGES
     used = sorted(f"<{c}>" for c in IMAGES if f"cid:{c}" in page)
