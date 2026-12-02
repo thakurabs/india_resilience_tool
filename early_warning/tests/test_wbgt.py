@@ -47,8 +47,9 @@ def test_liljegren_matches_recorded_reference_values():
 
 
 def test_band_edges_and_missing():
-    assert [w.wbgt_band(v) for v in (27.99, 28.0, 29.99, 30.0, 31.99, 32.0, 40.0)] == \
-        ["Low", "Moderate", "Moderate", "High", "High", "Very high", "Very high"]
+    # five bands, revised 2026-12-02 (ISO 7243 / US military heat categories): 25 / 28 / 30 / 32
+    assert [w.wbgt_band(v) for v in (24.99, 25.0, 27.99, 28.0, 29.99, 30.0, 31.99, 32.0, 40.0)] == \
+        ["Low", "Moderate", "Moderate", "High", "High", "Very high", "Very high", "Extreme", "Extreme"]
     assert w.wbgt_band(float("nan")) is None and w.wbgt_band(None) is None
 
 
@@ -81,7 +82,7 @@ def test_days_one_to_six_reported_later_days_dropped():
     assert d.iloc[0]["wbgt_reason"] == "partial day"
     # constant weather: the peak follows the sun, around midday IST, and sits above the shade value
     assert set(ok["wbgt_peak_ist"]) <= {"11:00", "12:00", "13:00", "14:00"}
-    assert ok["wbgt_max_c"].between(31.0, 37.0).all() and ok["wbgt_band"].isin(["High", "Very high"]).all()
+    assert ok["wbgt_max_c"].between(31.0, 37.0).all() and ok["wbgt_band"].isin(["High", "Very high", "Extreme"]).all()
 
 
 def test_more_sun_and_humidity_raise_wbgt_wind_lowers_it():

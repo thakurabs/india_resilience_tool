@@ -363,7 +363,8 @@ def render(site: Site, days: pd.DataFrame, run_time: pd.Timestamp,
     """(subject, plain text, HTML) of one site's bulletin; the HTML uses ``cid:`` images
     (:mod:`early_warning.bulletin_html`, CHG-1034). ``issued_at`` defaults to now."""
     from .bulletin_html import (ARCHIVE_URL, BEAUFORT_REF, BEAUFORT_URL, DASHBOARD_URL, DRYING_NOTE, ET0_ABOUT,
-                                FAO56_REF, FAO56_URL, HEAVY_ABOUT, LILJEGREN_REF, LILJEGREN_URL, NMEP_REF, NMEP_URL,
+                                FAO56_REF, FAO56_URL, HEAVY_ABOUT, ISO7243_REF, ISO7243_URL, LILJEGREN_REF, LILJEGREN_URL,
+                                MILITARY_REF, MILITARY_URL, NMEP_REF, NMEP_URL,
                                 WBGT_ACCURACY, WBGT_ABOUT, WBGT_NOTE, WIND_ABOUT, drying_band_rows, heavy_days,
                                 render_html, wbgt_band_rows)
 
@@ -401,7 +402,8 @@ def render(site: Site, days: pd.DataFrame, run_time: pd.Timestamp,
                         f"All sites and maps: {DASHBOARD_URL}", f"Past forecasts: {ARCHIVE_URL}", "",
                         reply, "This bulletin describes the expected weather; operational decisions remain with the site team.",
                         "", "References", f"[1] {FAO56_REF} {FAO56_URL}", f"[2] {NMEP_REF} {NMEP_URL}",
-                        f"[3] {LILJEGREN_REF} {LILJEGREN_URL}", f"[4] {BEAUFORT_REF} {BEAUFORT_URL}"]) + "\n"
+                        f"[3] {LILJEGREN_REF} {LILJEGREN_URL}", f"[4] {BEAUFORT_REF} {BEAUFORT_URL}",
+                        f"[5] {ISO7243_REF} {ISO7243_URL}", f"[6] {MILITARY_REF} {MILITARY_URL}"]) + "\n"
     return subject, text, page
 
 

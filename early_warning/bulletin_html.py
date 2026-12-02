@@ -103,13 +103,20 @@ WBGT_ABOUT = ("Wet bulb globe temperature (WBGT) is a heat-stress index that com
               "is usually lower.")
 WBGT_ACCURACY = ("Checked against airport weather reports at 18 sites (March to June 2025): the forecast was usually "
                  "within about 1.3 °C, with no overall bias. Day 7 is worked out from six-hourly forecast steps.")
-WBGT_NOTE = "The bands use the same thresholds as IRT's climate indicators of outdoor WBGT (28, 30 and 32 °C)."
+WBGT_NOTE = ("The bands follow the ISO 7243 reference values for acclimatised workers (stress begins near 25 °C for "
+             "heavy work and 28 °C for moderate work) [5] and the US military heat categories (32 °C and above is "
+             "their highest) [6]; 28, 30 and 32 °C are also the thresholds of IRT's long-term heat indicators.")
+ISO7243_REF = ("ISO 7243:2017. Ergonomics of the thermal environment: assessment of heat stress using the WBGT (wet bulb "
+               "globe temperature) index. International Organization for Standardization, Geneva.")
+ISO7243_URL = "https://www.iso.org/standard/67188.html"
+MILITARY_REF = "US Army (2019). WBGT aids safe work, training, exercise; sets flag conditions."
+MILITARY_URL = "https://www.army.mil/article/222263/wbgt_aids_safe_work_training_exercise_sets_flag_conditions"
 LILJEGREN_REF = ("Liljegren, J.C., Carhart, R.A., Lawday, P., Tschopp, S. and Sharp, R. (2008). Modeling the wet bulb "
                  "globe temperature using standard meteorological measurements. Journal of Occupational and "
                  "Environmental Hygiene 5(10), 645-655.")
 LILJEGREN_URL = "https://doi.org/10.1080/15459620802310770"
 BEAUFORT_REF = "Met Office. Beaufort wind force scale."
-BEAUFORT_URL = "https://metoffice.gov.uk/guide/weather/marine/beaufort-scale"
+BEAUFORT_URL = "https://weather.metoffice.gov.uk/guides/coast-and-sea/beaufort-scale"
 HEAVY_ABOUT = ("shown when the upper end of the likely rain reaches 64.5 mm in a day, IMD's threshold for heavy rain "
                "(very heavy from 115.6 mm, extremely heavy from 204.5 mm). In past checks of next-day forecasts about "
                "4 in 10 warnings were followed by heavy rain at the site; later days are less certain. \"Heavy rain "
@@ -117,7 +124,8 @@ HEAVY_ABOUT = ("shown when the upper end of the likely rain reaches 64.5 mm in a
 WIND_ABOUT = "words follow the Beaufort scale for the day's mean wind [4]; gusts are not classified."
 #: Heat chips (user 2026-12-02): a heat scale distinct from the drying chips. (text, background, border).
 HEAT = {"Low": ("#33553a", "#e2efe1", "#9cbf9c"), "Moderate": ("#6b5300", "#fff2b3", "#d9b93a"),
-        "High": ("#8a2e0a", "#fdd5bf", "#e5865a"), "Very high": ("#ffffff", "#b3261e", "#8c1c16")}
+        "High": ("#8a3a0a", "#fddcb5", "#e8955a"), "Very high": ("#ffffff", "#d9541e", "#b34416"),
+        "Extreme": ("#ffffff", "#8e1b14", "#6a120d")}
 HEAVY_RED, HEAVY_BG, NEARBY_INK, NEARBY_BG = "#a5281f", "#fbe3e0", "#6b4a00", "#fdf0cc"
 
 #: Week 1 legend (CHG-1053, user choice 2026-11-30): the bracketed label matches the bracketed amount.
@@ -652,7 +660,9 @@ def _page(site, body: str, subject: str, members: int = 0) -> str:
         f"{_e(FAO56_REF)} {a(FAO56_URL, 'Chapter 1: reference evapotranspiration and Table 2')}",
         f"{_e(NMEP_REF)} {a(NMEP_URL, 'doi:10.1175/MWR-D-16-0400.1')}",
         f"{_e(LILJEGREN_REF)} {a(LILJEGREN_URL, 'doi:10.1080/15459620802310770')}",
-        f"{_e(BEAUFORT_REF)} {a(BEAUFORT_URL, 'metoffice.gov.uk')}"))
+        f"{_e(BEAUFORT_REF)} {a(BEAUFORT_URL, 'weather.metoffice.gov.uk')}",
+        f"{_e(ISO7243_REF)} {a(ISO7243_URL, 'iso.org')}",
+        f"{_e(MILITARY_REF)} {a(MILITARY_URL, 'army.mil')}"))
     head = 'style="margin:0 0 6px;font-size:13px;color:#514136"'
     footer = (f'{_gap(22)}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid {RULE}">'
               f'<tr><td style="padding:14px 2px 0;{FONT};font-size:12px;line-height:1.55;color:{MUTED}">'

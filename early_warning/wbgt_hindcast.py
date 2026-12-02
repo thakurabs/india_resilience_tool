@@ -326,7 +326,7 @@ def _md(df: pd.DataFrame) -> str:
     return head + "".join("| " + " | ".join(map(str, r)) + " |\n" for r in df.itertuples(index=False))
 
 
-BAND_RANK = {"Low": 0, "Moderate": 1, "High": 2, "Very high": 3}
+BAND_RANK = {"Low": 0, "Moderate": 1, "High": 2, "Very high": 3, "Extreme": 4}
 
 
 def run_score(root: Path = ROOT) -> Path:

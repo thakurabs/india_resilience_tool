@@ -278,19 +278,23 @@ shadow, glossy chips) falls back to the flat look in clients that ignore gradien
 CHG-1058: the logo pair grows to 56 px on screens 600 px or wider (one media-query `<style>`; phones and clients
 that drop it keep 38 px).
 
-CHG-1060-1062 (2026-12-02) add three things to the email and Dashboard:
+CHG-1060-1062 (2026-12-02) add three things to the email and Dashboard. The full methodology of the
+forecast system (sources, every calculation, thresholds, validation, limits, change record) is kept in
+[METHODOLOGY.md](METHODOLOGY.md), a living document updated with each methodology change.
+
 - **Outdoor WBGT** (`wbgt.py`): daily peak sun-exposed WBGT, Liljegren et al. (2008) via `thermofeel` 2.3.0,
   from the ECMWF main forecast at every whole IST hour (temperature, vapour pressure, wind, pressure linear in
   time; radiation shaped by the top-of-atmosphere flux within each interval; direct fraction from Erbs et al.
   1982). Days 1-6 are 3-hourly; day 7 is 6-hourly with the 6 h maximum temperature placed at 13:30 IST.
   Input range checks stop a unit error (thermofeel returns a finite wrong value for pressure in the wrong
-  unit). Bands Low < 28, Moderate 28-30, High 30-32, Very high >= 32 deg C (the thresholds of IRT's
-  `wbgt_outdoor_route_b_days_ge_*` climate metrics). Email column "Outdoor WBGT (°C)" in Week 1 details,
+  unit). Bands (revised 2026-12-02 on physiological grounds) Low < 25, Moderate 25-28, High 28-30, Very high
+  30-32, Extreme >= 32 deg C: ISO 7243:2017 reference values for acclimatised workers and the US military heat
+  categories; 28/30/32 also match IRT's `wbgt_outdoor_route_b_days_ge_*` climate metrics. Email column "Outdoor WBGT (°C)" in Week 1 details,
   where Timing was, one decimal, days 1-7. No bias correction (user ruling).
 - **Hindcast check** (`wbgt_hindcast.py`, study): 122 past 12 UTC runs, Mar-Jun 2025, 36 units, against ERA5
   hourly and a station-anchored value (ISD-Lite airport T, Td, wind with ERA5 radiation, 18 sites). Forecast
   minus station, peak 11:00-15:00 IST: bias -0.10 to +0.12 deg C on days 1-6 (+0.31 day 7), typical error
-  1.19-1.45, same band 55-62 %, >= 30 deg C days caught 86-91 %. ERA5 runs 0.5 deg C above the stations (dew
+  1.19-1.45, same band 53-59 % with the five bands (94 % within one band), >= 30 deg C days caught 86-91 %. ERA5 runs 0.5 deg C above the stations (dew
   point too high), so it is not used to correct. Outputs under `<EWS_DATA_DIR>/experiments/wbgt_hindcast/report/`.
 - **Heavy rain, two tiers** and **Beaufort wind words** (`categories.py`): "Heavy rain warning" when the
   likely upper end at the site reaches IMD heavy rain (64.5 mm; very heavy 115.6, extremely heavy 204.5), in a

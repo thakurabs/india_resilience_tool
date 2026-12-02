@@ -51,9 +51,12 @@ Daily value
     values in time; it is not a correction against observations. Callers choose which days to show
     (the bulletin shows days 1-7).
 
-Bands (user decision 2026-12-02)
-    Low < 28, Moderate 28-30, High 30-32, Very high >= 32 deg C: the thresholds of IRT's published
-    climate metrics ``wbgt_outdoor_route_b_days_ge_28/30/32``. Plain labels, no advice.
+Bands (user decision 2026-12-02, revised the same day on physiological grounds)
+    Low < 25, Moderate 25-28, High 28-30, Very high 30-32, Extreme >= 32 deg C. 28, 30 and 32 are the
+    thresholds of IRT's climate metrics ``wbgt_outdoor_route_b_days_ge_28/30/32``; 25 is added because
+    heat stress starts there for heavy work. They line up with ISO 7243:2017 Annex A reference values for
+    acclimatised workers (about 33 resting, 30 light, 28 moderate, 25-26 heavy work) and the US military
+    heat categories (flags at 27.8, 29.5, 31.1 and 32.2 deg C). Plain labels, no advice.
 
 Missing and non-finite values
     Missing inputs give NaN, never a fill. thermofeel does not raise on bad input: some wrong units
@@ -81,8 +84,8 @@ MAX_SOLVER_NAN_FRACTION = 0.01
 #: (thermofeel gives a finite but wrong WBGT for e.g. pressure in the wrong unit, so NaN checks miss it).
 INPUT_RANGES = {"t_c": (-40.0, 60.0), "rh_pct": (0.0, 100.0), "pressure_hpa": (450.0, 1100.0),
                 "wind_10m_ms": (0.0, 75.0), "ssrd_w_m2": (0.0, 1500.0)}
-#: (lower bound deg C, label): Low < 28 <= Moderate < 30 <= High < 32 <= Very high.
-WBGT_BANDS = [(-np.inf, "Low"), (28.0, "Moderate"), (30.0, "High"), (32.0, "Very high")]
+#: (lower bound deg C, label): Low < 25 <= Moderate < 28 <= High < 30 <= Very high < 32 <= Extreme.
+WBGT_BANDS = [(-np.inf, "Low"), (25.0, "Moderate"), (28.0, "High"), (30.0, "Very high"), (32.0, "Extreme")]
 TEMP_NAMES, DEW_NAMES, RH_NAMES = {"2t"}, {"2d"}, {"2r"}
 U_NAMES, V_NAMES, PRESSURE_NAMES = {"10u"}, {"10v"}, {"sp"}
 RADIATION_NAMES = {"ssrd", "sdswrf"}

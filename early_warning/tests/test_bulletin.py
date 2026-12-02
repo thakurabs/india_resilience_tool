@@ -380,8 +380,9 @@ def test_wbgt_column_bands_and_footer_chg1062():
     start = details.index('<th scope="col"')
     heads = details[start:details.index("</tr>", start)]
     assert heads.index("Outdoor WBGT") < heads.index("Humid&shy;ity")     # where the timing column was
-    assert "What is outdoor WBGT?" in page and "Below 28.0" in page and "32.0 and above" in page
-    assert "doi:10.1080/15459620802310770" in page and "metoffice.gov.uk/guide/weather/marine/beaufort-scale" in page
-    assert h._wbgt_cell(float("nan"), None) == "—" and "#b3261e" in h._chip("Very high", h.HEAT)
+    assert "What is outdoor WBGT?" in page and "Below 25.0" in page and "28.0–30.0" in page and "32.0 and above" in page
+    assert ">Extreme</span>" in page and "iso.org/standard/67188" in page and "army.mil/article/222263" in page
+    assert "doi:10.1080/15459620802310770" in page and "weather.metoffice.gov.uk/guides/coast-and-sea/beaufort-scale" in page
+    assert h._wbgt_cell(float("nan"), None) == "—" and "#8e1b14" in h._chip("Extreme", h.HEAT) and "#d9541e" in h._chip("Very high", h.HEAT)
     subject, text, _ = b.render(SITE, d, RUN)
-    assert "Outdoor WBGT °C" in text and "30.4 High" in text and "(Gentle breeze)" in text and "[3] Liljegren" in text
+    assert "Outdoor WBGT °C" in text and "30.4 High" in text and "(Gentle breeze)" in text and "[3] Liljegren" in text and "[5] ISO 7243:2017" in text and "[6] US Army" in text

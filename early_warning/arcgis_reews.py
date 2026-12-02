@@ -74,8 +74,9 @@ TABLE_INFO = ("<p><b>Likely rain:</b> the likely range, the middle half of the e
               "universal ones). Rain does not change it; rainy days are marked rain likely. Temperature, humidity, wind "
               "and drying come from the ECMWF main forecast. Days 8-14 show rain and temperature only.</p>"
               "<p><b>Outdoor WBGT:</b> wet bulb globe temperature, the day's peak heat stress outdoors in the sun "
-              "(temperature, humidity, wind and sunshine; Liljegren et al., 2008): Low under 28 °C, Moderate 28–30, "
-              "High 30–32, Very high 32 or more. Days 1-7. <b>Heavy rain:</b> a warning when the upper end of the "
+              "(temperature, humidity, wind and sunshine; Liljegren et al., 2008): Low under 25 °C, Moderate 25–28, "
+              "High 28–30, Very high 30–32, Extreme 32 or more (ISO 7243 reference values; US military heat "
+              "categories). Days 1-7. <b>Heavy rain:</b> a warning when the upper end of the "
               "likely rain reaches 64.5 mm (IMD heavy rain; very heavy from 115.6, extremely heavy from 204.5 mm); "
               "\"possible nearby\" when only the heavier-rain amount within 25 km does. <b>Wind</b> words follow "
               "the Beaufort scale.</p>")
