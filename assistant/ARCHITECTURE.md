@@ -5,9 +5,6 @@ The shared runtime lives in `india_resilience_tool/assistant/`. The progress
 snapshot and [runtime flow](#runtime-flow-as-built) below describe the code at
 commit `b7e6f4a` (2026-12-01).
 
-Open the [interactive codebase map](codebase/index.html) in a browser to
-follow the runtime's Python files, source excerpts, and call relationships.
-
 **Design record:** CHG-0817 describes the intended product, and CHG-0846
 records the 2026-11-13 working notes in §15. The numbered sections describe
 the design and its open decisions.
