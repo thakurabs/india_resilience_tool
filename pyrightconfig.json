@@ -1,0 +1,20 @@
+{
+  "include": [
+    "india_resilience_tool",
+    "early_warning",
+    "assistant",
+    "tools",
+    "main.py",
+    "paths.py"
+  ],
+  "exclude": [
+    "**/node_modules",
+    "**/__pycache__",
+    "outputs",
+    "logs",
+    "exports",
+    "graphify-out",
+    "qa",
+    "tools/legacy"
+  ]
+}
