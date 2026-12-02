@@ -650,3 +650,20 @@ def test_a_model_reading_equal_to_the_default_is_not_called_a_default(bundle: Pa
     answer = assistant.ask("Which Alpha district will have the most heat days over the next thirty years?")
     assert answer.plan.origins["period"].origin == "model"
     assert "gave no time period" not in answer.text and "interpretation, not a default" in answer.text
+
+
+def test_every_task_field_is_required_so_none_can_be_dropped() -> None:
+    # With only some fields required the model omitted state, level and limit (CHG-1068 regression guard).
+    from india_resilience_tool.assistant.planner import TASK_SCHEMA
+
+    assert set(TASK_SCHEMA["required"]) == set(TASK_SCHEMA["properties"])
+
+
+def test_a_state_the_user_named_but_the_plan_left_out_is_sent_back(bundle: Path) -> None:
+    # "Which districts in Rajasthan ..." planned without a state used to rank all of India (CHG-1068).
+    assistant, _ = _assistant(bundle, [_task("rank", limit=1), _task("rank", state="Beta", limit=1),
+                                       _choose(SLUG), "Kota leads."])
+    answer = assistant.ask("Which district in Beta has the most heat days?")
+    rejected = [step for step in answer.trace if step["step"] == "task" and step["errors"]]
+    assert "the user named Beta" in rejected[0]["errors"][0]
+    assert answer.plan.state == "Beta" and {row["state"] for row in answer.table["rows"]} == {"Beta"}

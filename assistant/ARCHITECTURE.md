@@ -140,11 +140,12 @@ One question passes through these steps (`loop.Assistant.ask`):
    a clarification) and `_TASK_GUIDE` with today's date and a field list
    generated from `TASK_SCHEMA` (CHG-1067). The model returns JSON under
    `TASK_SCHEMA`: the task, places, state, level, limit, the scenario, period
-   and statistic the user states or describes (each required, value or null),
-   hazard families and daily fields.
+   and statistic the user states or describes, hazard families and daily
+   fields. Every field is required, value or null (CHG-1068).
 3. **Task checks (code).** Places resolve to published districts (several
    matches become a clarification); state, level and place counts are checked
-   per task; `_selections` fills scenario, period and statistic from the
+   per task, and a state named in the question but missing from a rank, screen
+   or spatial-agreement plan is sent back (CHG-1068); `_selections` fills scenario, period and statistic from the
    wording, then the model's reading, then the conversation, then
    `catalogue.DEFAULTS`, recording each origin (`context.Choice`); a value the
    model proposes is its reading even when it equals the default (CHG-1067). A model value that contradicts the wording is

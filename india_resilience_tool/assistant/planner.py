@@ -45,6 +45,8 @@ METRIC_TASKS = frozenset({"rank", "compare_places", "compare_periods", "threshol
 SINGLE_PLACE_TASKS = frozenset({"profile", "compare_periods", "threshold_crossing", "model_agreement", "daily"})
 SINGLE_METRIC_TASKS = frozenset({"compare_periods", "threshold_crossing", "model_agreement", "spatial_agreement"})
 YEARLY_MODEL_TASKS = frozenset({"threshold_crossing", "model_agreement", "spatial_agreement"})
+#: Tasks whose scope is one state, or all of India when no state is given.
+STATE_SCOPED_TASKS = frozenset({"rank", "spatial_agreement", "screen"})
 UNSUPPORTED_CATEGORIES = ("observed_records", "missing_metric", "composite_risk", "other")
 FAMILIES = tuple(sorted({card.family for card in CARDS}))
 COMPARATORS = ("≥", ">", "≤", "<")
@@ -123,10 +125,10 @@ TASK_SCHEMA: dict[str, Any] = {
                                            "for task unsupported: why it cannot be answered, else null"),
         "unsupported_reason": _described(_NULLABLE_STRING, "for task unsupported: one plain sentence, else null"),
     },
-    # Selections are required so the model decides each one (value or null) instead of omitting it (CHG-1067).
-    "required": ["task", "places", "families", "scenario", "period", "statistic", "compare_scenario",
-                 "compare_period", "clarify_question", "clarify_options"],
 }
+# Every field is required, so the model decides each one (value or null) instead of omitting it: with only
+# some fields required the model dropped state, level and limit (CHG-1068, regression from CHG-1067).
+TASK_SCHEMA["required"] = list(TASK_SCHEMA["properties"])
 
 
 def field_guide(schema: dict[str, Any], indent: str = "") -> str:
@@ -608,6 +610,11 @@ class Planner:
         state_names = [name for name in names if name.lower() in {s.lower() for s in known_states}]
         if state_names and task in ("rank", "spatial_agreement", "screen") and not state:
             state = next(s for s in known_states if s.lower() == state_names[0].lower())
+        if task in STATE_SCOPED_TASKS and not state and not names:
+            # A state the user named but the plan left out would silently widen the scope to India (CHG-1068).
+            named = _named_states(turn.words, known_states)
+            if named:
+                return [f"the user named {named[0]}: put it in state (state is null only for all of India)"], None
         if level == "block" and len(names) > len(state_names):
             return ["block answers rank all blocks in one named state; put the state in state, not block names"], None
         places, missing, options = self._resolve_places([n for n in names if n not in state_names], state)
@@ -818,6 +825,12 @@ def _stems(text: str) -> set[str]:
                 break
         stems.add(word)
     return stems
+
+
+def _named_states(text: str, states: set[str]) -> list[str]:
+    """Published state names that appear as whole words in ``text``, longest first (CHG-1068)."""
+    return [state for state in sorted(states, key=len, reverse=True)
+            if re.search(rf"(?<![A-Za-z]){re.escape(state)}(?![A-Za-z])", text, re.IGNORECASE)]
 
 
 def _celsius_thresholds(text: str) -> list[float]:
