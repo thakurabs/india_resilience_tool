@@ -58,6 +58,8 @@ FORECAST_DAY_FIELDS = [
     _f("tmin_c", "float", "Min temperature (°C)"), _f("temp_text", alias="Max / min °C"),
     _f("rh_mean_pct", "float", "Humidity (%)"), _f("wind_kmh", "float", "Wind (km/h)"), _f("gust_kmh", "float", "Gust (km/h)"),
     _f("wind_from", alias="Wind from"), _f("wind_text", alias="Wind (gust) km/h, from"), _f("drying", alias="Drying"),
+    _f("wbgt_max_c", "float", "Outdoor WBGT (°C)"), _f("wbgt_band", alias="Outdoor WBGT band"),
+    _f("wbgt_text", alias="Outdoor WBGT °C"), _f("heavy_rain", alias="Heavy rain"), _f("beaufort", alias="Wind (Beaufort)"),
     _f("members", "int", "Forecasts used"), _f("ifs_members", "int", "ECMWF forecasts"),
     _f("gefs_members", "int", "NOAA forecasts"), _f("forecast_run", "date", "Forecast run"),
 ]
@@ -80,7 +82,7 @@ _ARCHIVE_KEYS = [_f("run", alias="Run", length=10), _f("issued", alias="Forecast
                  _f("forecast_run", "date", "Forecast run")]
 ARCHIVE_DAY_COLUMNS = ["site_id", "short_name", "state", "day_no", "outlook", "day_start", "day_label", "chart_label",
                        "rain_chance_pct", "rain_low_mm", "rain_high_mm", "likely_rain", "rain_timing", "tmax_c", "tmin_c",
-                       "temp_text", "rh_mean_pct", "wind_text", "drying"]
+                       "temp_text", "rh_mean_pct", "wind_text", "drying", "wbgt_text", "heavy_rain", "beaufort"]
 ARCHIVE_SITE_COLUMNS = ["site_id", "short_name", "full_name", "state", "unit_type", "fc_headline", "fc_max_chance_3d",
                         "fc_order"]
 _BY_NAME = {f["name"]: f for f in FORECAST_DAY_FIELDS + SITE_FORECAST_FIELDS}
@@ -143,10 +145,38 @@ def forecast_day_rows(days: pd.DataFrame, units: list[Site], run_time: pd.Timest
             "rh_mean_pct": round(r.rh_mean_pct) if full and np.isfinite(r.rh_mean_pct) else None, "wind_kmh": r.wind_kmh if full else None,
             "gust_kmh": r.gust_kmh if full else None, "wind_from": r.wind_from if full else None,
             "wind_text": f"{_num(r.wind_kmh)} ({_num(r.gust_kmh)}) {r.wind_from or '-'}" if full else None,
-            "drying": _drying_text(r) if full and r.drying else None, "members": r.members, "ifs_members": r.ifs_members,
+            "drying": _drying_text(r) if full and r.drying else None,
+            # CHG-1062: outdoor WBGT (days 1-7), heavy-rain tier (days 1-7) and Beaufort name (days 1-7)
+            "wbgt_max_c": round(float(r.wbgt_max_c), 1) if full and _finite(getattr(r, "wbgt_max_c", None)) else None,
+            "wbgt_band": getattr(r, "wbgt_band", None) if full and _finite(getattr(r, "wbgt_max_c", None)) else None,
+            "wbgt_text": (f"{float(r.wbgt_max_c):.1f} {r.wbgt_band}" if full and _finite(getattr(r, "wbgt_max_c", None))
+                          else None),
+            "heavy_rain": _heavy_text(r) if full else None,
+            "beaufort": getattr(r, "beaufort_name", None) if full else None,
+            "members": r.members, "ifs_members": r.ifs_members,
             "gefs_members": r.gefs_members, "forecast_run": _ms(run_time)}
         rows.append({"attributes": {k: _clean(v) for k, v in attrs.items()}})
     return rows
+
+
+def _finite(v) -> bool:
+    try:
+        return v is not None and bool(np.isfinite(float(v)))
+    except (TypeError, ValueError):
+        return False
+
+
+def _heavy_text(r) -> str | None:
+    """Dashboard heavy-rain text, as in the email: "Warning: very heavy, likely up to 130 mm" or
+    "Possible nearby: up to 90 mm within 25 km" (CHG-1062)."""
+    from .bulletin_html import heavy_tier
+
+    tier, cls, mm = heavy_tier(r)
+    if tier == "warning":
+        return f"Warning: {str(cls).lower()}, likely up to {mm:.0f} mm"
+    if tier == "nearby":
+        return f"Possible nearby: up to {mm:.0f} mm within 25 km"
+    return None
 
 
 def site_rows(days: pd.DataFrame, units: list[Site], run_time: pd.Timestamp) -> dict[str, dict]:
@@ -216,6 +246,9 @@ def _replace_run(layer, rows: list[dict], run: str, name: str, batch: int = 1000
     """Delete this run's rows, add the new ones, and return the run's row count read back."""
     if not run.isdigit():
         raise ValueError(f"bad run id {run!r}")
+    from .arcgis_publish import only_known_fields
+
+    rows = only_known_fields(layer, rows, name)
     res = layer.delete_features(where=f"run = '{run}'")
     failed = [r for r in (res or {}).get("deleteResults", []) if not r.get("success")]
     if failed:
@@ -282,6 +315,43 @@ def schema_writes(state: dict | None) -> list[tuple[str, str, Any]]:
                        "read-only)", {"tables": [_view_definition(i, n) for i, n, _ in view_tables],
                                       "layers": [_view_definition(lid, lname, geom)] if view_layer else []}))
     return writes
+
+
+#: Tables whose existing schema gets new fields added in place (CHG-1062): name -> field list.
+FIELD_TABLES = {"forecast_days": FORECAST_DAY_FIELDS, "forecast_archive": FORECAST_ARCHIVE_FIELDS}
+
+
+def missing_fields(gis) -> dict[str, dict[str, list[str]]]:
+    """Read-only: {"source"|"view": {table: [field names the table lacks]}} for FIELD_TABLES."""
+    out = {}
+    for key, title in (("source", SERVICE_TITLE), ("view", PUBLIC_VIEW_TITLE)):
+        _item, flc = _find(gis, title)
+        tables = {t.properties.name: t for t in flc.tables}
+        out[key] = {}
+        for name, fields in FIELD_TABLES.items():
+            if name in tables:
+                have = {f["name"] for f in tables[name].properties.fields}
+                lack = [f["name"] for f in fields if f["name"] not in have]
+                if lack:
+                    out[key][name] = lack
+    return out
+
+
+def apply_fields(gis) -> dict[str, list[str]]:
+    """WRITE: add the missing FIELD_TABLES fields to the source tables, then read back the source and
+    the view. Returns what the view still lacks (a hosted view may need its definition refreshed)."""
+    _item, flc = _find(gis, SERVICE_TITLE)
+    tables = {t.properties.name: t for t in flc.tables}
+    for name, lack in missing_fields(gis)["source"].items():
+        defs = [f for f in FIELD_TABLES[name] if f["name"] in lack]
+        res = tables[name].manager.add_to_definition({"fields": defs})
+        if not res.get("success"):
+            raise RuntimeError(f"adding {lack} to {name}: {res}")
+        print(f"  added to source {name}: {lack}")
+    after = missing_fields(gis)
+    if after["source"]:
+        raise RuntimeError(f"source still lacks {after['source']}")
+    return after["view"]
 
 
 def _find(gis, title: str):
@@ -409,6 +479,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--check-live", action="store_true", help="sign in read-only and list what the service lacks")
     parser.add_argument("--apply-schema", action="store_true", help="WRITE: add the tables and fields (CHG-1018b)")
     parser.add_argument("--publish", action="store_true", help="WRITE: replace table rows and update site fields")
+    parser.add_argument("--apply-fields", action="store_true",
+                        help="WRITE: add the CHG-1062 fields (WBGT, heavy rain, Beaufort) to forecast_days and forecast_archive")
     parser.add_argument("--archive", action="store_true",
                         help="WRITE: add this run to the archive tables 13/14 (replaces the run's rows if present; CHG-1033)")
     args = parser.parse_args(argv)
@@ -422,7 +494,7 @@ def main(argv: list[str] | None = None) -> int:
           + ", ".join(str(p) for p in written))
     state = None
     gis = None
-    if args.check_live or args.apply_schema or args.publish or args.archive:
+    if args.check_live or args.apply_schema or args.apply_fields or args.publish or args.archive:
         from .arcgis_publish import sign_in
 
         gis = sign_in()
@@ -436,6 +508,11 @@ def main(argv: list[str] | None = None) -> int:
     print(f"  - table 10 forecast_days: delete all rows, add {len(day_rows)}")
     print(f"  - layer 12 forecast_sites: delete all rows, add {len(site_feats)} points")
     print("  - table 11 run_status: delete all rows, add 1 (last, so the banner changes after the data)")
+    if gis is not None:
+        print(f"Fields missing (read-only check): {missing_fields(gis)}")
+    if args.apply_fields:
+        view_lack = apply_fields(gis)
+        print(f"  view still lacks: {view_lack or 'nothing'}")
     if args.apply_schema:
         for d in apply_schema(gis):
             print(f"  done: {d}")

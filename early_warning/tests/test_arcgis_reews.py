@@ -120,3 +120,14 @@ def test_fix_interactions_list_clears_map_selection_and_no_zoom_out():
     assert m_targets == [ar.DETAILS, ar.CHART, ar.TABLE]
     assert [c["title"] for c in _w(new, ar.TABLE)["columnSettings"]][:3] == ["Day", "Rain %", "Rain mm"]
     assert ar.fix_interactions(new) == new  # idempotent
+
+
+def test_align_adds_wbgt_and_heavy_rain_columns_once_chg1062():
+    live = ar.fix_interactions(ar.rework_dashboard(OLD, WEBMAP))
+    new = ar.align_with_email(live)
+    cols = [c["fieldName"] for c in _w(new, ar.TABLE)["columnSettings"]]
+    i = cols.index("temp_text")
+    assert cols[i + 1:i + 3] == ["wbgt_text", "heavy_rain"] and cols.count("wbgt_text") == 1
+    assert {"wbgt_text", "heavy_rain"} <= set(_w(new, ar.TABLE)["dataSettings"]["valueFields"])
+    assert "Outdoor WBGT" in _w(new, ar.TABLE)["moreInfo"] and "Beaufort" in _w(new, ar.TABLE)["moreInfo"]
+    assert ar.align_with_email(new) == new and ar.check_dashboard(new) == []

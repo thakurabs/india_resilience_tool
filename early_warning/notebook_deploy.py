@@ -39,7 +39,8 @@ from .bulletin_html import IMAGES as _EMAIL_IMAGES
 
 #: The modules the daily job imports (daily_update and everything it loads), plus the site lists.
 MODULES = ["__init__", "config", "sites", "ecmwf_open", "fetch_current", "rainfall", "met_daily", "bulletin_html", "bulletin",
-           "arcgis_publish", "arcgis_forecast", "mailer", "daily_update", "verify_day1", "training_data"]
+           "arcgis_publish", "arcgis_forecast", "mailer", "daily_update", "verify_day1", "training_data",
+           "categories", "wbgt"]
 #: Site lists plus every image the email uses, taken from ``bulletin_html.IMAGES`` so a new image can
 #: never be left out of the package (a missing file would fail the nightly job; CHG-1057).
 DATA_FILES = ["units.csv", "sites.csv"] + [f"assets/{name}" for name in _EMAIL_IMAGES.values()]
@@ -70,9 +71,10 @@ EXTRA_ARGS = []'''
 SETUP_CELL = '''import json, os, subprocess, sys, time, zipfile
 from arcgis.gis import GIS
 t0 = time.time()
-r = subprocess.run([sys.executable, "-m", "pip", "install", "-q", "eccodes"], capture_output=True, text=True)
+r = subprocess.run([sys.executable, "-m", "pip", "install", "-q", "eccodes", "thermofeel==2.3.0"],
+                   capture_output=True, text=True)  # thermofeel: outdoor WBGT (CHG-1062)
 if r.returncode:
-    raise RuntimeError("pip install eccodes failed: " + r.stderr[-500:])
+    raise RuntimeError("pip install eccodes thermofeel failed: " + r.stderr[-500:])
 gis = GIS("home")
 code = "/tmp/reews_code"
 os.makedirs(code, exist_ok=True)

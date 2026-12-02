@@ -58,6 +58,8 @@ INDICATOR_TYPE = "indicatorWidget"
 TABLE_COLUMNS = [("Day", "day_label"), ("Rain %", "rain_chance_pct"), ("Rain mm", "likely_rain"),
                  ("Timing", "rain_timing"), ("Max/min °C", "temp_text"), ("Humidity %", "rh_mean_pct"),
                  ("Wind km/h", "wind_text"), ("Drying", "drying")]
+#: CHG-1062 columns, placed after the temperature column (added in place by align_with_email).
+NEW_COLUMNS = [("Outdoor WBGT °C", "wbgt_text"), ("Heavy rain", "heavy_rain")]
 #: Chart and table texts match the email's notes (CHG-1055, after CHG-1053/1054).
 CHART_NAME, CHART_TITLE, CHART_SERIES = "Probability of rain", "Probability of rain per day (%)", "Probability of rain (%)"
 CHART_INFO = ("<p>Probability of rain: the share of the 81 ensemble forecasts (50 ECMWF, 31 NOAA) giving at least "
@@ -70,7 +72,13 @@ TABLE_INFO = ("<p><b>Likely rain:</b> the likely range, the middle half of the e
               "and open surfaces, from the reference evapotranspiration (ET0, FAO-56): Low under 2 mm/day, "
               "Moderate 2–4, High 4–6, Very high 6 or more (proposed operational thresholds, not published "
               "universal ones). Rain does not change it; rainy days are marked rain likely. Temperature, humidity, wind "
-              "and drying come from the ECMWF main forecast. Days 8-14 show rain and temperature only.</p>")
+              "and drying come from the ECMWF main forecast. Days 8-14 show rain and temperature only.</p>"
+              "<p><b>Outdoor WBGT:</b> wet bulb globe temperature, the day's peak heat stress outdoors in the sun "
+              "(temperature, humidity, wind and sunshine; Liljegren et al., 2008): Low under 28 °C, Moderate 28–30, "
+              "High 30–32, Very high 32 or more. Days 1-7. <b>Heavy rain:</b> a warning when the upper end of the "
+              "likely rain reaches 64.5 mm (IMD heavy rain; very heavy from 115.6, extremely heavy from 204.5 mm); "
+              "\"possible nearby\" when only the heavier-rain amount within 25 km does. <b>Wind</b> words follow "
+              "the Beaufort scale.</p>")
 STATUS_INFO = "<p>When the forecast was last updated, or a notice if today's update failed.</p>"
 
 
@@ -217,6 +225,25 @@ def fix_interactions(d: dict) -> dict:
     return d
 
 
+def add_new_columns(table: dict) -> None:
+    """Insert the NEW_COLUMNS after the temperature column if missing (idempotent; CHG-1062), and make
+    sure the table's data carries their fields."""
+    cols = table.setdefault("columnSettings", [])
+    have = {c.get("fieldName") for c in cols}
+    after = next((i for i, c in enumerate(cols) if c.get("fieldName") == "temp_text"), len(cols) - 1)
+    template = cols[0] if cols else {}
+    for k, (title, field) in enumerate(c for c in NEW_COLUMNS if c[1] not in have):
+        cols.insert(after + 1 + k, dict(template, title=title, fieldName=field))
+    vf = table.setdefault("dataSettings", {}).setdefault("valueFields", [])
+    for _t, field in NEW_COLUMNS:
+        if field not in vf:
+            vf.append(field)
+    for ds in table.get("datasets", []):
+        out = ds.get("outFields")
+        if isinstance(out, list) and "*" not in out:
+            out.extend(f for _t, f in NEW_COLUMNS if f not in out)
+
+
 def align_with_email(d: dict) -> dict:
     """Chart and table wording as in the email (CHG-1055; pure, idempotent): "probability of rain",
     and the info texts that explain the bracketed heavier-rain amount and the drying detail."""
@@ -229,6 +256,7 @@ def align_with_email(d: dict) -> dict:
             s["name"] = CHART_SERIES
     table = _widget(widgets, TABLE)
     table["moreInfo"] = TABLE_INFO
+    add_new_columns(table)
     for col in table.get("columnSettings", []):   # the public table still has the long headers
         col["title"] = col.get("title", "").replace("Chance of rain", "Probability of rain")
     return d

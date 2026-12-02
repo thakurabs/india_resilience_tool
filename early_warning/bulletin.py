@@ -45,6 +45,7 @@ import pandas as pd
 
 from .bulletin_html import images
 from .config import DATA_DIR, FORECAST_UNITS_DIR, MAIL_REPLY_TO
+from .categories import beaufort, heavy_rain_tier
 from .met_daily import RAIN_DAY_MM, bulletin_weather, daily_weather
 from .rainfall import accumulation_from_messages, forecast_rolling_24h
 from .sites import Site, load_units
@@ -61,7 +62,9 @@ SENDER = "IRT Forecasts <reews-not-configured@example.invalid>"
 DAY_COLUMNS = ["site_id", "day_no", "outlook", "day_start", "day_end", "day_label", "members", "ifs_members",
                "gefs_members", "rain_chance", "rain_low_mm", "rain_high_mm", "rain_timing", "tmax_c", "tmin_c",
                "rh_mean_pct", "wind_kmh", "gust_kmh", "wind_from", "et0_mm", "drying",
-               "week_low_mm", "week_high_mm", "wet_days", "cloud_pct", "rain_possible_mm"]
+               "week_low_mm", "week_high_mm", "wet_days", "cloud_pct", "rain_possible_mm",
+               "wbgt_max_c", "wbgt_band", "wbgt_note", "heavy_tier", "heavy_class", "heavy_mm",
+               "beaufort_force", "beaufort_name"]
 
 
 # ---------------------------------------------------------------- rain
@@ -203,9 +206,32 @@ def bulletin_days(tables: dict[str, pd.DataFrame | None], units: list[Site]) -> 
     # bulletin flags "rain likely" beside it instead.
     d = d.merge(week_totals(member_days, d), on="site_id", how="left")
     d = d.merge(possible_rain(tables.get("ifs_ens_nb")), on=["site_id", "day_end"], how="left")
+    # CHG-1062: daily peak outdoor WBGT (days 1-7, ECMWF main forecast), heavy-rain tier, Beaufort wind
+    d = d.merge(_wbgt_days(sfc, units), on=["site_id", "day_end"], how="left")
+    week2 = d["day_no"] > FULL_DAYS
+    d.loc[week2, ["wbgt_max_c", "wbgt_band", "wbgt_note"]] = np.nan
+    tiers = [heavy_rain_tier(h, p) for h, p in zip(d["rain_high_mm"], d["rain_possible_mm"])]
+    d["heavy_tier"], d["heavy_class"], d["heavy_mm"] = (list(x) for x in zip(*tiers)) if tiers else ([], [], [])
+    bf = [beaufort(k) for k in d["wind_kmh"]]
+    d["beaufort_force"], d["beaufort_name"] = (list(x) for x in zip(*bf)) if bf else ([], [])
     wet = d[(d["day_no"] <= FULL_DAYS) & (d["rain_chance"] >= LIKELY_CHANCE)].groupby("site_id").size()
     d["wet_days"] = d["site_id"].map(wet).fillna(0).astype(int)
     return d.reindex(columns=DAY_COLUMNS).sort_values(["site_id", "day_no"]).reset_index(drop=True)
+
+
+def _wbgt_days(sfc: pd.DataFrame, units: list[Site]) -> pd.DataFrame:
+    """Daily peak outdoor WBGT per site from the ECMWF main forecast (:mod:`early_warning.wbgt`);
+    an empty frame (no WBGT columns filled) if it cannot be computed, so the bulletin still goes out."""
+    from .wbgt import WbgtError, site_daily_wbgt
+
+    cols = ["site_id", "day_end", "wbgt_max_c", "wbgt_band", "wbgt_note"]
+    try:
+        w = site_daily_wbgt(sfc[sfc["member"] == 0] if "member" in sfc else sfc,
+                            {u.site_id: (u.latitude, u.longitude) for u in units})
+    except (WbgtError, ImportError) as exc:
+        print(f"WBGT not computed: {exc}")
+        return pd.DataFrame(columns=cols)
+    return w[cols] if len(w) else pd.DataFrame(columns=cols)
 
 
 def site_headline(days: pd.DataFrame) -> tuple[str, float]:
@@ -241,7 +267,22 @@ def subject_line(site: Site, days: pd.DataFrame, run_time: pd.Timestamp) -> str:
         headline = f"Rain possible (up to {top * 100:.0f}%)"
     else:
         headline = "Dry next 3 days"
-    return f"{site.label}, {when}: {headline}"
+    return f"{heavy_prefix(days)}{site.label}, {when}: {headline}"
+
+
+def heavy_prefix(days: pd.DataFrame) -> str:
+    """Subject prefix for heavy-rain warning days 1-7 (CHG-1062): "Heavy rain warning Thu, Fri: ",
+    with the highest IMD class of those days; "" when there is none."""
+    from .bulletin_html import heavy_days
+
+    if days.empty:
+        return ""
+    w = heavy_days(days, "warning").sort_values("day_no")
+    if w.empty:
+        return ""
+    order = ["Heavy", "Very heavy", "Extremely heavy"]
+    top = max(w["heavy_class"], key=lambda c: order.index(c) if c in order else 0)
+    return f"{top} rain warning {', '.join(t.tz_convert(IST).strftime('%a') for t in w['day_start'])}: "
 
 
 # ---------------------------------------------------------------- rendering
@@ -282,13 +323,17 @@ def _rows(days: pd.DataFrame) -> tuple[list[list[str]], list[list[str]]]:
         if r.outlook:
             outlook.append(base + [temp])
         else:
-            full.append(base + [temp, _num(r.rh_mean_pct, "{:.0f}%"),
-                                wind_text(r.wind_from, r.wind_kmh, r.gust_kmh), _drying_text(r)])
+            wbgt = getattr(r, "wbgt_max_c", None)
+            wbgt_t = f"{wbgt:.1f} {r.wbgt_band}" if wbgt is not None and np.isfinite(wbgt) else DASH
+            wind = wind_text(r.wind_from, r.wind_kmh, r.gust_kmh)
+            name = getattr(r, "beaufort_name", None)
+            full.append(base + [temp, wbgt_t, _num(r.rh_mean_pct, "{:.0f}%"),
+                                f"{wind} ({name})" if isinstance(name, str) else wind, _drying_text(r)])
     return full, outlook
 
 
-FULL_HEAD = ["Day", "Probability", "Rain (mm)", "Heavier possible (mm)", "High / low °C", "Humidity",
-             "Wind (km/h)", "Potential drying (ET0, mm/day)"]
+FULL_HEAD = ["Day", "Probability", "Rain (mm)", "Heavier possible (mm)", "High / low °C", "Outdoor WBGT °C",
+             "Humidity", "Wind (km/h)", "Potential drying (ET0, mm/day)"]
 OUTLOOK_HEAD = ["Day", "Probability", "Rain (mm)", "Heavier possible (mm)", "High / low °C"]
 NOTES = [
     "Each day runs from 05:30 to 05:30 IST.",
@@ -300,6 +345,9 @@ NOTES = [
     "Potential drying condition: how strongly the weather dries wet ground and open surfaces, from the reference "
     "evapotranspiration (ET0, table below). Rain does not change it; rainy days (probability 50% or more) are "
     "marked 'rain likely'. Temperature, humidity, wind and ET0 come from the ECMWF main forecast.",
+    "Outdoor WBGT (°C): the day's peak heat stress outdoors in the sun; bands below. Days 1-7 only.",
+    "Heavy rain warning: {heavy_about}",
+    "Wind {wind_about}",
     "Days 8-14 are an outlook and less certain than days 1-7.",
 ]
 
@@ -314,8 +362,10 @@ def render(site: Site, days: pd.DataFrame, run_time: pd.Timestamp,
            issued_at: pd.Timestamp | None = None) -> tuple[str, str, str]:
     """(subject, plain text, HTML) of one site's bulletin; the HTML uses ``cid:`` images
     (:mod:`early_warning.bulletin_html`, CHG-1034). ``issued_at`` defaults to now."""
-    from .bulletin_html import (ARCHIVE_URL, DASHBOARD_URL, DRYING_NOTE, ET0_ABOUT, FAO56_REF, FAO56_URL, NMEP_REF,
-                                NMEP_URL, drying_band_rows, render_html)
+    from .bulletin_html import (ARCHIVE_URL, BEAUFORT_REF, BEAUFORT_URL, DASHBOARD_URL, DRYING_NOTE, ET0_ABOUT,
+                                FAO56_REF, FAO56_URL, HEAVY_ABOUT, LILJEGREN_REF, LILJEGREN_URL, NMEP_REF, NMEP_URL,
+                                WBGT_ACCURACY, WBGT_ABOUT, WBGT_NOTE, WIND_ABOUT, drying_band_rows, heavy_days,
+                                render_html, wbgt_band_rows)
 
     issued_at = issued_at or pd.Timestamp.now(tz="UTC")
     subject = subject_line(site, days, run_time)
@@ -330,17 +380,28 @@ def render(site: Site, days: pd.DataFrame, run_time: pd.Timestamp,
         return subject, text, page
     # Same order as the HTML footer (CHG-1056): notes, what ET0 is and the benchmark, links, references.
     # Plain text has no links, so the addresses are written out.
-    notes = [n.format(members=members) for n in NOTES]
+    notes = [n.format(members=members, heavy_about=HEAVY_ABOUT, wind_about=WIND_ABOUT) for n in NOTES]
+    warn, near = heavy_days(days, "warning"), heavy_days(days, "nearby")
+    alerts = ([f"HEAVY RAIN WARNING: " + "; ".join(f"{t.tz_convert(IST):%a %d}: {str(c).lower()} rain, likely up to {m:.0f} mm"
+                                                   for t, c, m in zip(warn["day_start"], warn["heavy_class"], warn["heavy_mm"]))
+               + ". IMD classes 64.5 mm or more in a day as heavy rain.", ""] if len(warn) else [])
+    alerts += ([f"Heavy rain possible nearby: " + "; ".join(f"{t.tz_convert(IST):%a %d}: up to {m:.0f} mm within 25 km"
+                                                           for t, m in zip(near["day_start"], near["heavy_mm"])) + ".", ""]
+               if len(near) else [])
     full, outlook = _rows(days.sort_values("day_no"))
-    text = "\n".join([title, issue, "", "DAYS 1-7", _table_text(FULL_HEAD, full), "",
+    text = "\n".join([title, issue, ""] + alerts + ["DAYS 1-7", _table_text(FULL_HEAD, full), "",
                       "DAYS 8-14 (outlook, less certain)", _table_text(OUTLOOK_HEAD, outlook), "",
                       "How to read this forecast"] + [f"* {n}" for n in notes]
                      + ["", "What is reference evapotranspiration (ET0)?", ET0_ABOUT, "",
                         _table_text(["ET0 (mm/day)", "Potential drying condition", "Meaning"],
                                     [list(r) for r in drying_band_rows()]), DRYING_NOTE, "",
+                        "What is outdoor WBGT?", WBGT_ABOUT, "",
+                        _table_text(["Outdoor WBGT (°C)", "Heat stress"], [list(r) for r in wbgt_band_rows()]),
+                        f"{WBGT_NOTE} {WBGT_ACCURACY}", "",
                         f"All sites and maps: {DASHBOARD_URL}", f"Past forecasts: {ARCHIVE_URL}", "",
                         reply, "This bulletin describes the expected weather; operational decisions remain with the site team.",
-                        "", "References", f"[1] {FAO56_REF} {FAO56_URL}", f"[2] {NMEP_REF} {NMEP_URL}"]) + "\n"
+                        "", "References", f"[1] {FAO56_REF} {FAO56_URL}", f"[2] {NMEP_REF} {NMEP_URL}",
+                        f"[3] {LILJEGREN_REF} {LILJEGREN_URL}", f"[4] {BEAUFORT_REF} {BEAUFORT_URL}"]) + "\n"
     return subject, text, page
 
 

@@ -210,3 +210,28 @@ def test_replace_run_deletes_only_that_run_and_checks_the_count():
     assert lyr.deleted == ["run = '2026112512'"] and sum(r["run"] == "2026112412" for r in lyr.rows) == 1
     with pytest.raises(ValueError):
         af._replace_run(lyr, [], "1' OR '1'='1", "t")
+
+
+def test_chg1062_dashboard_fields_wbgt_heavy_rain_beaufort():
+    days = b.bulletin_days(_tables(), [SITE]).assign(wbgt_max_c=30.44, wbgt_band="High", beaufort_name="Light breeze",
+                                                     rain_high_mm=120.0)
+    rows = [r["attributes"] for r in af.forecast_day_rows(days, [SITE], RUN)]
+    first, last = rows[0], rows[-1]
+    assert first["wbgt_max_c"] == 30.4 and first["wbgt_band"] == "High" and first["wbgt_text"] == "30.4 High"
+    assert first["heavy_rain"] == "Warning: very heavy, likely up to 120 mm" and first["beaufort"] == "Light breeze"
+    assert last["day_no"] > 7 and last["wbgt_text"] is None and last["heavy_rain"] is None and last["beaufort"] is None
+    names = {f["name"] for f in af.FORECAST_DAY_FIELDS}
+    assert {"wbgt_max_c", "wbgt_band", "wbgt_text", "heavy_rain", "beaufort"} <= names
+    assert {"wbgt_text", "heavy_rain", "beaufort"} <= {f["name"] for f in af.FORECAST_ARCHIVE_FIELDS}
+    nearby = days.assign(rain_high_mm=10.0, rain_possible_mm=90.0)
+    assert af.forecast_day_rows(nearby, [SITE], RUN)[0]["attributes"]["heavy_rain"] == "Possible nearby: up to 90 mm within 25 km"
+
+
+def test_unknown_fields_left_out_until_the_live_table_has_them():
+    from types import SimpleNamespace
+
+    from early_warning.arcgis_publish import only_known_fields
+    layer = SimpleNamespace(properties=SimpleNamespace(fields=[{"name": "site_id"}, {"name": "tmax_c"}]))
+    feats = [{"attributes": {"site_id": "S1", "tmax_c": 30.0, "wbgt_text": "30.4 High"}}]
+    assert only_known_fields(layer, feats, "t") == [{"attributes": {"site_id": "S1", "tmax_c": 30.0}}]
+    assert only_known_fields(SimpleNamespace(), feats) is feats          # no schema to read: unchanged

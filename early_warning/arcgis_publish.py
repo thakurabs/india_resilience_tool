@@ -539,8 +539,23 @@ def _sublayer(flc, name: str):
     raise RuntimeError(f"layer {name!r} is missing from the service; delete the item and publish again")
 
 
+def only_known_fields(layer, features: list[dict], name: str = "") -> list[dict]:
+    """The features with attributes the live layer has no field for removed (CHG-1062: new code can
+    then run before its fields are added, without failing the nightly job). Prints what was dropped."""
+    try:
+        known = {f["name"] for f in layer.properties.fields}
+    except Exception:  # no schema to read (e.g. a test double): send as is
+        return features
+    extra = sorted({k for f in features for k in f.get("attributes", {})} - known)
+    if not extra:
+        return features
+    print(f"  {name}: no field yet for {extra}; left out")
+    return [{**f, "attributes": {k: v for k, v in f["attributes"].items() if k in known}} for f in features]
+
+
 def _replace_rows(layer, features: list[dict], name: str) -> None:
     """Delete every row, then add the new rows in batches; raise on any failed add."""
+    features = only_known_fields(layer, features, name)
     print(f"  {name}: deleting all rows")
     res = layer.delete_features(where="1=1")
     failed = [r for r in (res or {}).get("deleteResults", []) if not r.get("success")]

@@ -205,8 +205,16 @@ def test_wind_text_heavy_rain_notice_and_drying_chip():
     assert h.heavy_days(d).empty
     wet = d.assign(rain_high_mm=70.0)
     page = h.render_html(SITE, wet, RUN, 81, subject="S")
-    assert "Heavy rain possible:" in page and "64.5 mm" in page
-    assert "Heavy rain possible" not in h.render_html(SITE, d, RUN, 81, subject="S")
+    # CHG-1062: likely rain at the site >= 64.5 mm -> red "Heavy rain warning", day tag, Today line, subject prefix
+    assert "<b>Heavy rain warning</b>" in page and "heavy rain, likely up to 70 mm" in page and "64.5 mm" in page
+    assert ">HEAVY</span>" in page and "Heavy rain warning today:</b> likely up to 70 mm" in page
+    assert b.subject_line(SITE, wet, RUN).startswith("Heavy rain warning ")
+    very = d.assign(rain_high_mm=120.0)
+    assert "very heavy rain, likely up to 120 mm" in h.render_html(SITE, very, RUN, 81, subject="S")
+    assert b.subject_line(SITE, very, RUN).startswith("Very heavy rain warning ")
+    dry_page = h.render_html(SITE, d, RUN, 81, subject="S")
+    assert "Heavy rain warning</b>" not in dry_page and ">HEAVY</span>" not in dry_page
+    assert not b.subject_line(SITE, d, RUN).startswith("Heavy")
     assert "#fbdcc8" in h._chip("Low") and "#d6efd8" in h._chip("Very high") and h._chip(None) == "—"   # orange / green
 
 
@@ -280,7 +288,7 @@ def test_drying_band_with_evaporation_and_rain_flag():
     assert '<span style="white-space:nowrap"><span style="display:inline-block' in page and ">3.0 mm/day</span></span>" in page
     assert ">· rain likely</span>" in page
     assert "Moderate (3.0 mm/day · rain likely)" in text
-    assert "<b>Potential drying condition</b>" in page and "(reference evapotranspiration, mm/day)" in page
+    assert "<b>Potential drying condition</b>" in page and "(reference evapo&shy;transpiration, mm/day)" in page  # soft hyphen: fits 360 px (CHG-1062)
     assert "Potential drying (ET0, mm/day)" in text and ">Drying<" not in page
 
 
@@ -333,7 +341,10 @@ def test_possible_amount_shown_only_when_it_adds_and_feeds_the_heavy_notice():
     assert h.possible_mm(dry(8.0)) is None and h.possible_mm(dry(12.0)) == 12.0   # dry day: only from 10 mm
     d = b.bulletin_days(_tables(), [SITE]).assign(rain_possible_mm=70.0, rain_high_mm=5.0)
     page = h.render_html(SITE, d, RUN, 81, subject="S")
-    assert 'up to <b style="white-space:nowrap">70 mm</b> possible' in page and "Heavy rain possible:" in page
+    # CHG-1062: only the 25 km amount reaches 64.5 mm -> amber "possible nearby", no warning, no tag, no prefix
+    assert 'up to <b style="white-space:nowrap">70 mm</b> possible' in page and "<b>Heavy rain possible nearby</b>" in page
+    assert "up to 70 mm within 25 km" in page and "Heavy rain warning</b>" not in page and ">HEAVY</span>" not in page
+    assert not b.subject_line(SITE, d, RUN).startswith("Heavy")
     assert 'href="https://doi.org/10.1175/MWR-D-16-0400.1"' in page and "Schwartz, C.S. and Sobash, R.A. (2017)" in page
 
 
@@ -354,4 +365,23 @@ def test_word_under_today_follows_the_icon_and_drying_has_its_own_line():
     page = h.render_html(SITE, d, RUN, 81, subject="S")
     panel = page[page.index("Today, "):page.index("Week 1 forecast")]
     assert ">Showers possible</span>" in panel and ">Clear</span>" not in panel
-    assert "km/h</span><br><span style=\"white-space:nowrap\"><b>Potential drying condition</b>" in panel
+    assert "</span><br><span style=\"white-space:nowrap\"><b>Potential drying condition</b>" in panel
+    assert "km/h (" in panel  # CHG-1062: Beaufort name after today's wind
+
+
+def test_wbgt_column_bands_and_footer_chg1062():
+    from early_warning import bulletin_html as h
+    d = b.bulletin_days(_tables(), [SITE]).assign(wbgt_max_c=30.44, wbgt_band="High", beaufort_name="Gentle breeze")
+    d.loc[d["day_no"] > 7, ["wbgt_max_c", "wbgt_band"]] = [float("nan"), None]
+    page = h.render_html(SITE, d, RUN, 81, subject="S")
+    details = page[page.index("Week 1 forecast details"):page.index("Week 2 outlook") if "Week 2 outlook" in page else None]
+    assert "Outdoor WBGT" in details and ">High</span><br><span style=\"white-space:nowrap\">30.4</span>" in details  # number below the pill
+    assert ">Gentle breeze</span>" in details
+    start = details.index('<th scope="col"')
+    heads = details[start:details.index("</tr>", start)]
+    assert heads.index("Outdoor WBGT") < heads.index("Humid&shy;ity")     # where the timing column was
+    assert "What is outdoor WBGT?" in page and "Below 28.0" in page and "32.0 and above" in page
+    assert "doi:10.1080/15459620802310770" in page and "metoffice.gov.uk/guide/weather/marine/beaufort-scale" in page
+    assert h._wbgt_cell(float("nan"), None) == "—" and "#b3261e" in h._chip("Very high", h.HEAT)
+    subject, text, _ = b.render(SITE, d, RUN)
+    assert "Outdoor WBGT °C" in text and "30.4 High" in text and "(Gentle breeze)" in text and "[3] Liljegren" in text

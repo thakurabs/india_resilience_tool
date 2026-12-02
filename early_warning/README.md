@@ -274,7 +274,36 @@ details, then the Week 2 outlook. `notebook_deploy.DATA_FILES` takes the images 
 [Resilience Actions | IRT] logo lockup (both 38 px high) at the top right; the site name shrinks only when
 its longest word would not fit a 360 px phone; the word under today's temperature follows the icon;
 premium styling (`bulletin_html.PREMIUM`: brand stripe, small-caps titles, soft-gloss Today panel, card
-shadow, glossy chips) falls back to the flat look in clients that ignore gradients and shadows (Outlook desktop). `bulletin_weather`
+shadow, glossy chips) falls back to the flat look in clients that ignore gradients and shadows (Outlook desktop).
+CHG-1058: the logo pair grows to 56 px on screens 600 px or wider (one media-query `<style>`; phones and clients
+that drop it keep 38 px).
+
+CHG-1060-1062 (2026-12-02) add three things to the email and Dashboard:
+- **Outdoor WBGT** (`wbgt.py`): daily peak sun-exposed WBGT, Liljegren et al. (2008) via `thermofeel` 2.3.0,
+  from the ECMWF main forecast at every whole IST hour (temperature, vapour pressure, wind, pressure linear in
+  time; radiation shaped by the top-of-atmosphere flux within each interval; direct fraction from Erbs et al.
+  1982). Days 1-6 are 3-hourly; day 7 is 6-hourly with the 6 h maximum temperature placed at 13:30 IST.
+  Input range checks stop a unit error (thermofeel returns a finite wrong value for pressure in the wrong
+  unit). Bands Low < 28, Moderate 28-30, High 30-32, Very high >= 32 deg C (the thresholds of IRT's
+  `wbgt_outdoor_route_b_days_ge_*` climate metrics). Email column "Outdoor WBGT (°C)" in Week 1 details,
+  where Timing was, one decimal, days 1-7. No bias correction (user ruling).
+- **Hindcast check** (`wbgt_hindcast.py`, study): 122 past 12 UTC runs, Mar-Jun 2025, 36 units, against ERA5
+  hourly and a station-anchored value (ISD-Lite airport T, Td, wind with ERA5 radiation, 18 sites). Forecast
+  minus station, peak 11:00-15:00 IST: bias -0.10 to +0.12 deg C on days 1-6 (+0.31 day 7), typical error
+  1.19-1.45, same band 55-62 %, >= 30 deg C days caught 86-91 %. ERA5 runs 0.5 deg C above the stations (dew
+  point too high), so it is not used to correct. Outputs under `<EWS_DATA_DIR>/experiments/wbgt_hindcast/report/`.
+- **Heavy rain, two tiers** and **Beaufort wind words** (`categories.py`): "Heavy rain warning" when the
+  likely upper end at the site reaches IMD heavy rain (64.5 mm; very heavy 115.6, extremely heavy 204.5), in a
+  red banner, a red outline and HEAVY tag on the Week 1 day, a Today line and a subject prefix; "Heavy rain
+  possible nearby" (amber, banner only) when only the 25 km amount reaches 64.5 mm. Day-1 check, Feb 2024-Nov
+  2026: the warning fired 1.7 times per site per year and heavy rain followed 43 % of the time (24 % caught);
+  the nearby trigger 6.3 times, 22 % (47 % caught). Wind words follow the Beaufort scale for the day's mean
+  wind. Dashboard fields `wbgt_max_c`, `wbgt_band`, `wbgt_text`, `heavy_rain`, `beaufort` (`arcgis_forecast
+  --apply-fields` adds them to the live tables; until then `arcgis_publish.only_known_fields` leaves them out),
+  and table columns "Outdoor WBGT °C" and "Heavy rain" (`arcgis_reews.align_with_email`). The notebook installs
+  `thermofeel==2.3.0`. Tests: `tests/test_wbgt.py`, `tests/test_wbgt_hindcast.py`, `tests/test_categories.py`.
+
+`bulletin_weather`
 (CHG-1022) takes humidity, ET0 and the drying class from the ECMWF main run only and adds GEFS
 10-90 % ranges for temperature and wind: GFS 2 m humidity was 23-52 points too dry over the
 northern plains against 13 airports' METARs (day-1 forecasts, 15-24 Nov 2026; evidence and method in

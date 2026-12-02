@@ -94,6 +94,32 @@ NMEP_URL = "https://doi.org/10.1175/MWR-D-16-0400.1"
 NMEP_CITE = "Schwartz & Sobash, 2017"
 POSSIBLE_MIN_MM = 5.0
 DRY_POSSIBLE_MIN_MM = 10.0
+#: CHG-1062 (user decisions 2026-12-02): outdoor WBGT column, two-tier heavy-rain warning, Beaufort wind words.
+WBGT_HEAD = "Outdoor WBGT"
+WBGT_UNIT = "°C"
+WBGT_ABOUT = ("Wet bulb globe temperature (WBGT) is a heat-stress index that combines air temperature, humidity, "
+              "wind and sunshine. The value shown is the day's highest outdoor value in the sun, worked out from the "
+              "ECMWF forecast with the Liljegren method [3]. It is a different number from the air temperature and "
+              "is usually lower.")
+WBGT_ACCURACY = ("Checked against airport weather reports at 18 sites (March to June 2025): the forecast was usually "
+                 "within about 1.3 °C, with no overall bias. Day 7 is worked out from six-hourly forecast steps.")
+WBGT_NOTE = "The bands use the same thresholds as IRT's climate indicators of outdoor WBGT (28, 30 and 32 °C)."
+LILJEGREN_REF = ("Liljegren, J.C., Carhart, R.A., Lawday, P., Tschopp, S. and Sharp, R. (2008). Modeling the wet bulb "
+                 "globe temperature using standard meteorological measurements. Journal of Occupational and "
+                 "Environmental Hygiene 5(10), 645-655.")
+LILJEGREN_URL = "https://doi.org/10.1080/15459620802310770"
+BEAUFORT_REF = "Met Office. Beaufort wind force scale."
+BEAUFORT_URL = "https://metoffice.gov.uk/guide/weather/marine/beaufort-scale"
+HEAVY_ABOUT = ("shown when the upper end of the likely rain reaches 64.5 mm in a day, IMD's threshold for heavy rain "
+               "(very heavy from 115.6 mm, extremely heavy from 204.5 mm). In past checks of next-day forecasts about "
+               "4 in 10 warnings were followed by heavy rain at the site; later days are less certain. \"Heavy rain "
+               "possible nearby\" means only the heavier-rain amount within 25 km reaches 64.5 mm, and is less certain.")
+WIND_ABOUT = "words follow the Beaufort scale for the day's mean wind [4]; gusts are not classified."
+#: Heat chips (user 2026-12-02): a heat scale distinct from the drying chips. (text, background, border).
+HEAT = {"Low": ("#33553a", "#e2efe1", "#9cbf9c"), "Moderate": ("#6b5300", "#fff2b3", "#d9b93a"),
+        "High": ("#8a2e0a", "#fdd5bf", "#e5865a"), "Very high": ("#ffffff", "#b3261e", "#8c1c16")}
+HEAVY_RED, HEAVY_BG, NEARBY_INK, NEARBY_BG = "#a5281f", "#fbe3e0", "#6b4a00", "#fdf0cc"
+
 #: Week 1 legend (CHG-1053, user choice 2026-11-30): the bracketed label matches the bracketed amount.
 WEEK1_LEGEND = "High/low (°C) · probability of rain (2.5 mm+) · likely rain (mm) · (heavier rain possible, mm)"
 
@@ -152,11 +178,13 @@ def wind_text(direction, speed, gust) -> str:
     return f"{base}, gust {_num(gust)}" if _ok(gust) else base
 
 
-def _wind_cell(direction, speed, gust) -> str:
-    """Table cell: "NNE 7" on one line, a smaller "gust 27" under it (no mid-phrase wrapping)."""
+def _wind_cell(direction, speed, gust, name=None) -> str:
+    """Table cell: "NNE 7" on one line, a smaller "gust 27" under it (no mid-phrase wrapping) and the
+    Beaufort name (CHG-1062)."""
     top = _nowrap(_e(f"{direction or DASH} {_num(speed)}"))
-    return top + (f'<br><span style="white-space:nowrap;font-size:12px;color:{MUTED}">gust {_num(gust)}</span>'
-                  if _ok(gust) else "")
+    small = f"white-space:nowrap;font-size:12px;color:{MUTED}"
+    return (top + (f'<br><span style="{small}">gust {_num(gust)}</span>' if _ok(gust) else "")
+            + (f'<br><span style="font-size:12px;color:{MUTED}">{_e(name)}</span>' if _ok(name) and name else ""))  # may wrap
 
 
 def timing_phrase(chance, timing: str) -> str:
@@ -241,20 +269,61 @@ def possible_mm(row) -> float | None:
     return float(n)
 
 
-def heavy_days(days: pd.DataFrame) -> pd.DataFrame:
-    """Days 1-7 whose likely rain (upper end) or "possible" amount reaches IMD heavy rain, 64.5 mm."""
+def heavy_tier(r) -> tuple[str | None, str | None, float | None]:
+    """(tier, IMD class, amount) of one day row, always from its rain amounts (CHG-1062)."""
+    from .categories import heavy_rain_tier
+
+    return heavy_rain_tier(getattr(r, "rain_high_mm", None), getattr(r, "rain_possible_mm", None))
+
+
+def heavy_days(days: pd.DataFrame, tier: str = "warning") -> pd.DataFrame:
+    """Days 1-7 in a heavy-rain tier: "warning" (likely rain at the site reaches 64.5 mm) or "nearby"
+    (only the 25 km "possible" amount does), with ``heavy_class`` and ``heavy_mm`` (CHG-1062)."""
     week = days[days["day_no"] <= 7]
-    poss = week["rain_possible_mm"] if "rain_possible_mm" in week else pd.Series(float("nan"), index=week.index)
-    return week[(week["rain_high_mm"] >= HEAVY_MM) | (poss >= HEAVY_MM)]
+    t = [heavy_tier(r) for r in week.itertuples()]
+    out = week.assign(heavy_tier=[x[0] for x in t], heavy_class=[x[1] for x in t], heavy_mm=[x[2] for x in t])
+    return out[out["heavy_tier"] == tier]
 
 
-def _chip(drying) -> str:
-    if drying not in DRYING:
+def wbgt_band_rows() -> list[tuple[str, str]]:
+    """(WBGT range, band) for the footer table, from ``wbgt.WBGT_BANDS``."""
+    from .wbgt import WBGT_BANDS
+
+    rows = []
+    for i, (low, name) in enumerate(WBGT_BANDS):
+        high = WBGT_BANDS[i + 1][0] if i + 1 < len(WBGT_BANDS) else None
+        rows.append((f"Below {high:.1f}" if i == 0 else (f"{low:.1f} and above" if high is None else
+                                                         f"{low:.1f}–{high:.1f}"), name))
+    return rows
+
+
+def _wbgt_cell(value, band) -> str:
+    """Heat chip with the value to one decimal below it (user 2026-12-02)."""
+    if not _ok(value):
         return DASH
-    fg, bg, edge = DRYING[drying]
+    return f'{_chip(band, HEAT, small=True)}<br><span style="white-space:nowrap">{value:.1f}</span>'
+
+
+def _band_table(head: tuple[str, str], rows: list[tuple[str, str]], palette: dict) -> str:
+    edge = f"border:1px solid {RULE}"
+    cell = (f'align="center" style="padding:4px 10px;{edge};{FONT};font-size:12px;line-height:1.4;color:{MUTED};'
+            f'vertical-align:middle;text-align:center"')
+    th = "".join(f'<th scope="col" bgcolor="{HEAD}" {cell.replace(f"color:{MUTED}", "color:#514136")}>{h}</th>' for h in head)
+    body = "".join(f'<tr bgcolor="{"#ffffff" if i % 2 == 0 else STRIPE}"><td {cell}>{_e(r)}</td><td {cell}>{_chip(c, palette)}</td></tr>'
+                   for i, (r, c) in enumerate(rows))
+    return (f'<table role="presentation" align="center" cellpadding="0" cellspacing="0" '
+            f'style="border-collapse:collapse;margin:0 auto;{edge}"><tr>{th}</tr>{body}</table>')
+
+
+def _chip(drying, palette: dict | None = None, small: bool = False) -> str:
+    """A coloured band chip; ``small`` = 12 px text for the five-column details table (CHG-1062)."""
+    palette = DRYING if palette is None else palette
+    if drying not in palette:
+        return DASH
+    fg, bg, edge = palette[drying]
     gloss = (f"background-image:linear-gradient(180deg,#ffffff 0%,{bg} 55%,{bg} 100%);"
              "box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 1px 1px rgba(0,0,0,.06);") if PREMIUM else ""
-    return (f'<span style="display:inline-block;padding:0 7px;border:1px solid {edge};border-radius:9px;'
+    return (f'<span style="display:inline-block;padding:0 {5 if small else 7}px;{"font-size:12px;" if small else ""}border:1px solid {edge};border-radius:9px;'
             f'background-color:{bg};{gloss}color:{fg};font-weight:bold;white-space:nowrap">{_e(drying)}</span>')
 
 
@@ -298,18 +367,19 @@ def _drying_table() -> str:
             f'<tr>{head}</tr>{rows}</table>')
 
 
-def _drying_cell(drying, et0_mm, chance, glue: bool = False) -> str:
+def _drying_cell(drying, et0_mm, chance, glue: bool = False, small: bool = False) -> str:
     """The drying chip followed by its plain-words detail in muted text. ``glue`` keeps the chip and its
     value on one line (Today panel, user 2026-12-01); in the narrow details table they may stack on a
     phone, which keeps the four columns within a 360 px screen."""
     detail = drying_detail(drying, et0_mm, chance)
     if not detail:
-        return _chip(drying)
+        return _chip(drying, small=small)
     # the chip and its value ("Moderate 3.6 mm/day") never separate; "· rain likely" may wrap on a phone
     first, *rest = detail.split(" · ")
     small = f"font-size:12px;color:{MUTED}"
     value = f'<span style="{small};white-space:nowrap">{_e(first)}</span>'
-    head = f'<span style="white-space:nowrap">{_chip(drying)} {value}</span>' if glue else f"{_chip(drying)} {value}"
+    head = (f'<span style="white-space:nowrap">{_chip(drying)} {value}</span>' if glue
+            else f"{_chip(drying, small=small)} {value}")
     return head + "".join(f' <span style="{small};white-space:nowrap">· {_e(x)}</span>' for x in rest)
 
 
@@ -363,13 +433,13 @@ def _bar(chance, height: int = 36, muted: bool = False) -> str:
 
 
 def _th(text: str) -> str:
-    return (f'<th scope="col" align="center" bgcolor="{HEAD}" style="padding:8px 6px;{FONT};font-size:13px;'
+    return (f'<th scope="col" align="center" bgcolor="{HEAD}" style="padding:8px 4px;{FONT};font-size:13px;'
             f'line-height:1.3;color:#514136;text-align:center">{text}</th>')
 
 
 def _row(cells: list[str], i: int) -> str:
     bg = "#ffffff" if i % 2 == 0 else STRIPE
-    td = (f'padding:8px 6px;border-bottom:1px solid {RULE};{FONT};font-size:14px;line-height:1.35;color:{INK};'
+    td = (f'padding:8px 4px;border-bottom:1px solid {RULE};{FONT};font-size:14px;line-height:1.35;color:{INK};'
           f'text-align:center')
     return (f'<tr bgcolor="{bg}"><th scope="row" align="center" style="{td};white-space:nowrap">{cells[0]}</th>'
             + "".join(f'<td align="center" style="{td}">{c}</td>' for c in cells[1:]) + "</tr>")
@@ -446,15 +516,23 @@ def render_html(site, days: pd.DataFrame, run_time: pd.Timestamp, members: int, 
     first = days.iloc[0]
     full, outlook = days[~days["outlook"].astype(bool)], days[days["outlook"].astype(bool)]
 
-    heavy = heavy_days(days)
+    # CHG-1062: two-tier heavy-rain banner (user 2026-12-02): red warning, amber "possible nearby".
+    warn, nearby = heavy_days(days, "warning"), heavy_days(days, "nearby")
     notice = ""
-    if len(heavy):
-        when = ", ".join(f"{day_name(r.day_start, r.day_no)} (up to "
-                         f"{max(r.rain_high_mm, getattr(r, 'rain_possible_mm', 0) or 0):.0f} mm)" for r in heavy.itertuples())
-        notice = (f'{_gap(14)}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#fbe3e0" '
-                  f'style="background-color:#fbe3e0;border-left:4px solid #a5281f"><tr><td style="padding:10px 12px;{FONT};'
-                  f'font-size:14px;line-height:1.45;color:#5c1a14"><b>Heavy rain possible:</b> {_e(when)}. '
-                  f'IMD classes 64.5 mm or more in a day as heavy rain.</td></tr></table>')
+    if len(warn):
+        when = "; ".join(f"{day_name(r.day_start, r.day_no)}: {str(r.heavy_class).lower()} rain, likely up to "
+                         f"{r.heavy_mm:.0f} mm" for r in warn.itertuples())
+        notice += (f'{_gap(14)}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="{HEAVY_BG}" '
+                   f'style="background-color:{HEAVY_BG};border-left:4px solid {HEAVY_RED}"><tr><td style="padding:10px 12px;{FONT};'
+                   f'font-size:14px;line-height:1.45;color:#5c1a14"><b>Heavy rain warning</b> &nbsp;{_e(when)}. '
+                   f'IMD classes 64.5 mm or more in a day as heavy rain.</td></tr></table>')
+    if len(nearby):
+        when = "; ".join(f"{day_name(r.day_start, r.day_no)}: up to {r.heavy_mm:.0f} mm within 25 km"
+                         for r in nearby.itertuples())
+        notice += (f'{_gap(10)}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="{NEARBY_BG}" '
+                   f'style="background-color:{NEARBY_BG};border-left:4px solid #d4a72c"><tr><td style="padding:8px 12px;{FONT};'
+                   f'font-size:13px;line-height:1.45;color:{NEARBY_INK}"><b>Heavy rain possible nearby</b> &nbsp;{_e(when)}. '
+                   f'Less certain than a warning.</td></tr></table>')
 
     # The summary sentence and 7-day line above "Today" were dropped on user feedback (CHG-1053,
     # 2026-11-30); the subject line keeps the 3-day headline.
@@ -463,7 +541,8 @@ def render_html(site, days: pd.DataFrame, run_time: pd.Timestamp, members: int, 
     # CHG-1057: humidity and wind on one line, the drying condition on its own line below
     facts = (" &nbsp;·&nbsp; ".join((
         _nowrap(f"<b>Humidity</b> {_num(first.rh_mean_pct, '{:.0f}%')}"),
-        _nowrap(f"<b>Wind</b> {_e(wind_text(first.wind_from, first.wind_kmh, first.gust_kmh))} km/h")))
+        _nowrap(f"<b>Wind</b> {_e(wind_text(first.wind_from, first.wind_kmh, first.gust_kmh))} km/h"
+                + (f" ({_e(first.beaufort_name)})" if _ok(getattr(first, "beaufort_name", None)) else ""))))
         + "<br>" + _nowrap(f"<b>{DRYING_LABEL}</b>") + " "
         + _drying_cell(first.drying, first.et0_mm, first.rain_chance, glue=True))
     panel = (f'{_gap(16)}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="{PANEL}" '
@@ -472,7 +551,10 @@ def render_html(site, days: pd.DataFrame, run_time: pd.Timestamp, members: int, 
                 'box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 2px 6px rgba(140,100,20,.10)' if PREMIUM else '')
              + f'"><tr><td style="padding:14px">'
              f'<p style="margin:0 0 8px;{FONT};font-size:13px;color:{MUTED}">Today, {_e(first.day_label)}</p>'
-             f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>'
+             + (f'<p style="margin:0 0 10px;{FONT};font-size:14px;line-height:1.45;color:{HEAVY_RED}"><b>'
+                f'{_e(heavy_tier(first)[1])} rain warning today:</b> likely up to {heavy_tier(first)[2] or 0:.0f} mm</p>'
+                if heavy_tier(first)[0] == "warning" else "")
+             + f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>'
              f'<td width="70" valign="top">{_icon(first.rain_chance, 62, first.cloud_pct)}</td>'
              f'<td valign="top" style="{FONT};font-size:14px;color:#514136;padding-right:8px">'
              + _nowrap(f'<span style="font-size:{32 if PREMIUM else 24}px;font-weight:{"normal" if PREMIUM else "bold"};'
@@ -493,18 +575,23 @@ def render_html(site, days: pd.DataFrame, run_time: pd.Timestamp, members: int, 
 
     # CHG-1057 (feedback 2026-12-01): time order — week 1 forecast, its details (timing dropped), then
     # the week 2 outlook. Every number appears once.
-    short = lambda r: r.day_start.tz_convert(IST).strftime("%a %d")  # noqa: E731
+    # day on two lines ("Wed" over "03"): the fifth column (CHG-1062) must still fit a 360 px phone
+    short = lambda r: r.day_start.tz_convert(IST).strftime("%a<br>%d")  # noqa: E731
     drying_head = (f'{DRYING_LABEL}<br><span style="font-weight:normal;font-size:11px">'
-                   f'({DRYING_UNIT})</span>')
-    details = _table(["Day", "Humidity", "Wind (km/h)", drying_head],
-                     [[short(r), _num(r.rh_mean_pct, "{:.0f}%"),
-                       _wind_cell(r.wind_from, r.wind_kmh, r.gust_kmh), _drying_cell(r.drying, r.et0_mm, r.rain_chance)]
+                   f'({DRYING_UNIT.replace("evapotranspiration", "evapo&shy;transpiration")})</span>')
+    wbgt_head = f'{WBGT_HEAD}<br><span style="font-weight:normal;font-size:11px">({WBGT_UNIT})</span>'
+    # CHG-1062: outdoor WBGT where the timing column was; Beaufort name under the wind
+    details = _table(["Day", wbgt_head, "Humid&shy;ity", "Wind (km/h)", drying_head],
+                     [[short(r), _wbgt_cell(getattr(r, "wbgt_max_c", None), getattr(r, "wbgt_band", None)),
+                       _num(r.rh_mean_pct, "{:.0f}%"),
+                       _wind_cell(r.wind_from, r.wind_kmh, r.gust_kmh, getattr(r, "beaufort_name", None)),
+                       _drying_cell(r.drying, r.et0_mm, r.rain_chance, small=True)]
                       for r in full.itertuples()])
     week2 = (_gap(22) + _strip(outlook, "Week 2 outlook", "Less certain than week 1; same layout.", muted=True)
              if len(outlook) else "")
     body = (header + notice + panel + _gap(22)
             + _strip(full, "Week 1 forecast", WEEK1_LEGEND, muted=False)
-            + _gap(18) + _h2("Week 1 forecast details", f"Humidity, wind and {DRYING_LABEL.lower()}") + details
+            + _gap(18) + _h2("Week 1 forecast details", f"Outdoor WBGT, humidity, wind and {DRYING_LABEL.lower()}") + details
             + week2)
     return _page(site, body, subject, members)
 
@@ -517,8 +604,13 @@ def _strip(rows: pd.DataFrame, title: str, sub: str, muted: bool) -> str:
     for i, r in enumerate(rows.itertuples()):
         bg = ' bgcolor="#fff4df"' if (i == 0 and not muted) else ""
         d = r.day_start.tz_convert(IST)
-        cells.append(f'<td width="14%" align="center" valign="top"{bg} style="padding:8px 2px;{FONT};font-size:14px;color:{ink}">'
-                     f'<b>{d:%a}</b><br><span style="color:{MUTED}">{d:%d}</span>'
+        # CHG-1062: a heavy-rain warning day gets a red outline and a "Heavy" tag (week 1 only)
+        warn = (not muted) and heavy_tier(r)[0] == "warning"
+        edge = f"border:2px solid {HEAVY_RED};" if warn else ""
+        tag = (f'<br><span style="display:inline-block;margin-top:2px;padding:0 4px;border-radius:6px;background-color:{HEAVY_RED};'
+               f'color:#ffffff;font-size:10px;font-weight:bold;letter-spacing:.02em">HEAVY</span>') if warn else ""
+        cells.append(f'<td width="14%" align="center" valign="top"{bg} style="padding:8px 2px;{edge}{FONT};font-size:14px;color:{ink}">'
+                     f'<b>{d:%a}</b><br><span style="color:{MUTED}">{d:%d}</span>{tag}'
                      f'<div style="margin:4px 0">{_icon(r.rain_chance, 30, r.cloud_pct)}</div>'
                      f'<b>{_num(r.tmax_c)}°</b><br><span style="color:{MUTED}">{_num(r.tmin_c)}°</span>'
                      f'<div style="margin:6px 0 2px">{_bar(r.rain_chance, muted=muted)}</div>'
@@ -550,12 +642,17 @@ def _page(site, body: str, subject: str, members: int = 0) -> str:
         "<b>Icons:</b> rain likely, 50% or more (three drops); rain possible, 20–49% (one drop); on dry days the "
         "daytime sky (08:30–17:30 IST, ECMWF cloud cover): clear below 30% cloud, partly cloudy 30–70%, cloudy "
         "70% or more.",
+        f"<b>{WBGT_HEAD} (°C):</b> the day's peak heat stress outdoors in the sun (table below). Days 1–7 only.",
+        f"<b>Heavy rain warning:</b> {_e(HEAVY_ABOUT)}",
+        f"<b>Wind</b> {_e(WIND_ABOUT)}",
         "Each day runs from 05:30 to 05:30 IST. Days 8–14 are less certain.",
     ]
     note_items = "".join(f'<li style="margin:0 0 5px">{x}</li>' for x in items)
     refs = "".join(f'<li style="margin:0 0 4px">{r}</li>' for r in (
         f"{_e(FAO56_REF)} {a(FAO56_URL, 'Chapter 1: reference evapotranspiration and Table 2')}",
-        f"{_e(NMEP_REF)} {a(NMEP_URL, 'doi:10.1175/MWR-D-16-0400.1')}"))
+        f"{_e(NMEP_REF)} {a(NMEP_URL, 'doi:10.1175/MWR-D-16-0400.1')}",
+        f"{_e(LILJEGREN_REF)} {a(LILJEGREN_URL, 'doi:10.1080/15459620802310770')}",
+        f"{_e(BEAUFORT_REF)} {a(BEAUFORT_URL, 'metoffice.gov.uk')}"))
     head = 'style="margin:0 0 6px;font-size:13px;color:#514136"'
     footer = (f'{_gap(22)}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid {RULE}">'
               f'<tr><td style="padding:14px 2px 0;{FONT};font-size:12px;line-height:1.55;color:{MUTED}">'
@@ -564,6 +661,10 @@ def _page(site, body: str, subject: str, members: int = 0) -> str:
               f'<p {head}><b>What is reference evapotranspiration (ET0)?</b></p>'
               f'<p style="margin:0 0 8px">{_e(ET0_ABOUT)}</p>' + _drying_table()
               + f'<p style="margin:4px 0 12px;font-size:11px">{_e(DRYING_NOTE)}</p>'
+              f'<p {head}><b>What is outdoor WBGT?</b></p>'
+              f'<p style="margin:0 0 8px">{_e(WBGT_ABOUT)}</p>'
+              + _band_table((f"{WBGT_HEAD} (°C)", "Heat stress"), wbgt_band_rows(), HEAT)
+              + f'<p style="margin:4px 0 12px;font-size:11px">{_e(WBGT_NOTE)} {_e(WBGT_ACCURACY)}</p>'
               f'<p style="margin:0 0 6px">All sites and maps: {a(DASHBOARD_URL, "forecast dashboard")}. '
               f'Past forecasts: {a(ARCHIVE_URL, "forecast archive")}.</p>'
               f'<p style="margin:0 0 12px">Questions or feedback? {a(reply, "Reply to this email")}. This bulletin '
