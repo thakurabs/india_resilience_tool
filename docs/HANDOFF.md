@@ -4,12 +4,10 @@ This file is the **persistent** project handoff + change ledger used by AI agent
 
 ## Update policy (important)
 
-- Agents MUST NOT modify this file unless the user confirms applied work in the format:
-  - `Applied CHG-0007`
-  - `Applied: CHG-0007, CHG-0008; Rejected: CHG-0006`
-
-Until then, agents should keep the working ledger **in chat** and produce a
-**PERFECT HANDOFF POINT** section at the end of any session-ending message.
+- Agents update this file in the same commit as the approved change it records
+  (rule in `AGENTS.md`, "Change records and Git handoff"). The commit hash
+  identifies the change; a `CHG-xxxx` label may be shared by two sessions.
+- Uncommitted proposals stay in chat and in the **PERFECT HANDOFF POINT**.
 
 ---
 
@@ -19,7 +17,7 @@ Until then, agents should keep the working ledger **in chat** and produce a
 - Live checkout: branch `add_flood_depth` @ `66ba9a6` + this HANDOFF commit, 56 commits ahead of origin (includes a parallel session's figure and QA-log commits), untracked scratch/diagnostics only
 - Release worktree: `D:/projects/irt_release_qdm_v1` (WSL `/mnt/d/projects/irt_release_qdm_v1`), branch `release/qdm_v1` @ `3b7115f`, clean apart from untracked `.scratch/` and the CHG-0727 test fix (uncommitted there)
 - Nothing pushed
-- Last Updated: 2026-10-29 (UTC); coastal section 2026-11-27 (CHG-0956/0957/0959 confirmed; code to `adb56da`, not pushed); assistant section 2026-11-22 (CHG-0959, code at `e2fabc3`)
+- Last Updated: 2026-10-29 (UTC); coastal section 2026-11-27 (CHG-0956/0957/0959 confirmed; code to `adb56da`, not pushed); assistant section 2026-12-01 (CHG-1036..1062, code at `b7e6f4a`)
 - Notes:
   - Active programme: the qdm_v1 bias-correction release, specified by `docs/diagnostics/qdm_applicability/ROLLOUT_CONTRACTS.md` (CHG-0720, rev 6, frozen 2026-10-21). The release-branch copy carries amendments of 2026-10-21 (§1.4) and 2026-10-22 (§2.5).
   - Contract §8 steps 1–6 are done (CHG-0720..0723, CHG-0725, CHG-0726). Resume at **§8 step 7** (builder, then pilot; CHG-0728). Steps 2–9 are committed only on `release/qdm_v1`, never on the live checkout (§1.12).
@@ -108,6 +106,17 @@ Until then, agents should keep the working ledger **in chat** and produce a
 | CHG-1015 | APPLIED (user-confirmed) | `india_resilience_tool/assistant/planner.py` (new), `assistant/{loop,evidence,context,cli}.py`, `plan.py` (removed), tests, `assistant/ARCHITECTURE.md`, `README.md`, `MANIFEST.md` | Model-led planner replaces the phrase-matched routes: the model classifies the question and chooses metrics from the cards in two schema-constrained steps; code checks each step and returns reasons, never substituting a task or metric. Code-chosen screen cutoffs and the data-centre, hospital and bed-shortfall purposes removed. Absorbs CHG-1002 and CHG-1008. | Functional check on GPT-OSS 20B: R01–R10 and five paraphrases answered, asked or declined without errors (not a graded score). | aba4124, 5d1c369 | The two file deletions landed in 5d1c369. |
 | CHG-1023 | APPLIED (user-confirmed) | `india_resilience_tool/assistant/{stats,llm,loop,planner,data,cli}.py`, `tools/diagnostics/assistant_stats_summary.py` (new), `tests/test_assistant_loop.py`, `README.md`, `tools/README.md`, `MANIFEST.md` | Response statistics: streamed model calls with time to first token, reasoning time and server timings; stage times per answer; optional JSON-lines log (`IRT_ASSISTANT_STATS_LOG`), question text only with `IRT_ASSISTANT_STATS_QUESTIONS=1`; summary tool. | Assistant tests pass. | 7b0efcf | ~2.3 s before the first token of every model call is unexplained. Question-text logging default not ruled by the user (off). |
 | CHG-1024 | APPLIED (user-confirmed) | `india_resilience_tool/assistant/{planner,loop,llm,evidence,metric_cards}.py`, `assistant/evaluations/tuning_set.json` (new), `tools/diagnostics/assistant_tuning_score.py` (new), `assistant/evaluations/EVALUATION_PROTOCOL.md`, tests, `README.md`, `tools/README.md`, `MANIFEST.md` | Low-reasoning tuning: explicit method subject, decision rules and worked examples in the planner prompts; one retry at medium thinking when low fails to plan; output-token cap; 46-question tuning set and scorer; 21 draft concern defaults (not yet used by the planner). | 94 assistant tests; full suite 21 failures, same list as before. Tuning set at low: 24 → 43/46, needless clarifications 17 → 0, median 10.4 s; medium 42/46, median 16.5 s. Scores are on the tuning questions and overstate new-question performance. | beb5a26 | Concern defaults and tuning labels (incl. T22, T38) await review in `scratch/assistant_tuning/2026-11-25/chg1024_review.md`. |
+| CHG-1036 (Ask IRT) | APPLIED (user-confirmed) | `india_resilience_tool/assistant/{context,planner,loop}.py`, `tests/test_assistant_loop.py` | "Baseline", "historical", "reference period" and "1990–2010" read by role: the comparison when a later time is named, otherwise the selection; user-named values labelled as the user's. | Related assistant tests pass. Four baseline-wording questions answered at the first attempt (GPT-OSS 20B). | b57f6f7 | Label also used by early-warning commits `defb543`, `4b6e106`. |
+| CHG-1038 | APPLIED (user-confirmed) | `india_resilience_tool/assistant/{catalogue,planner,loop,operations}.py`, tests | Ensemble median is the Ask IRT default (user ruling 2026-11-28); a metric published only as a mean uses the mean and says so. | Related assistant tests pass. | b57f6f7 | Web tool still defaults to the mean. |
+| CHG-1039 | APPLIED (user-confirmed) | `india_resilience_tool/assistant/{catalogue,loop,operations}.py`, tests | Profile headlines: humid heat = `twb_annual_max`, drought = `pr_consecutive_dry_days_lt1mm`; drought caveat and "not coastal" note for blank sea level. | Nagpur profile shows the caveat and the note (GPT-OSS 20B). | b57f6f7, b7e6f4a | Wording user-approved 2026-11-29. |
+| CHG-1040 | APPLIED (user-confirmed) | `india_resilience_tool/assistant/operations.py`, `tests/test_assistant_operations.py` | Relative change for counts and mm when the reference is at least 1; "indicative" note below 10 models. | Related assistant tests pass. | b57f6f7 | Its 20-year trailing crossing window is superseded by CHG-1047. |
+| CHG-1041 | APPLIED (user-confirmed) | `india_resilience_tool/compute/r95p_variability.py`, `india_resilience_tool/config/metrics_registry.py`, `india_resilience_tool/assistant/metric_cards.py`, `tests/test_r95p_variability.py`, `tests/test_config.py`, `README.md`, `tools/README.md`, `MANIFEST.md` | Rainfall variability (`r95p_interannual_variability`) is the CV per model, published as ensemble mean and median; the old CV of the ensemble-mean series was about 4x too small. Bracketed unit names fixed later. | Published to `processed_optimised` at district and block level, parity 0 issues each; Lakshadweep yearly files regenerated in staging and matched exactly. | 5792729, b7e6f4a | Web tool not yet updated; it differs from `processed_optimised` until the user pushes the set. |
+| CHG-1043 | APPLIED (user-confirmed) | `CLAUDE.md` | Claims about what is currently published, displayed, defaulted or decided must cite a repo file read in the session. | Documentation only. | 01752fa | — |
+| CHG-1044 | APPLIED (user-confirmed) | `india_resilience_tool/assistant/{loop,context}.py`, `tests/test_assistant_loop.py` | Selection honesty: "your question gave no …" only for real defaults; an interpreted value is called the assistant's interpretation, not a default. | Related assistant tests pass. | b7e6f4a | User ruling 2026-11-29. |
+| CHG-1046 | APPLIED (user-confirmed) | `india_resilience_tool/assistant/sources.py` (new), `assistant/{data,catalogue,loop,cli}.py`, `app/views/assistant_view.py`, `tests/test_assistant_sources.py` (new) | One data-access module builds every path; states from the published geometry; start-up report; sources recorded in every answer's statistics. | Guard test: no other assistant module builds data paths. | b7e6f4a | — |
+| CHG-1047 | APPLIED (user-confirmed) | `india_resilience_tool/assistant/{operations,daily_climate,planner,loop}.py`, tests, `README.md` | Crossings and daily onsets dated per model on a centred 20-year average labelled by its middle year: median, 10–90% range, models reaching; no single-year headline; an unused period is not disclosed. | 144 related assistant tests pass. Crossing answer "20 of 21 models, median around 2040 (2030–2049)". | b7e6f4a | User ruling 2026-11-29. |
+| CHG-1058 (Ask IRT) | APPLIED (user-confirmed) | `india_resilience_tool/assistant/cli.py`, `tests/test_assistant_loop.py` | CLI timing line shows "retry at medium" instead of crashing on the escalation step. | Regression test added. | b7e6f4a | Label also used by early-warning commit `b271db7`. |
+| CHG-1062 | APPLIED (user-confirmed) | `assistant/ARCHITECTURE.md`, `AGENTS.md`, `docs/HANDOFF.md` | ARCHITECTURE.md describes the code at `b7e6f4a` (progress table, rulings 10–13, runtime flow as built, data-access and observability notes). Change-record rule: commit hash is the identity, labels may repeat, HANDOFF updated in the change's own commit. | Documentation only. | this commit | — |
 | CHG-0001 | SUGGESTED |  |  |  |  |  |
 
 Statuses:
@@ -148,14 +157,19 @@ Add sections per file as needed:
 - [ ] Unverified offsets at Karwar (Karnataka) and Point Calimere (Tamil Nadu).
 - [ ] Presentation, publication into `processed_optimised`, Read the Docs section: each a separately approved step.
 
-### IRT assistant prototype (active, CHG-1001..1024, 2026-11-27)
+### IRT assistant prototype (active, CHG-1001..1062, 2026-12-01)
+
+- [x] Selections read by role and labelled honestly (CHG-1036, CHG-1044); median default (CHG-1038); headline set with drought caveat (CHG-1039); method parameters (CHG-1040); per-model crossing years (CHG-1047); one data-access module (CHG-1046); rainfall variability fixed and published (CHG-1041). Code at `b7e6f4a`; `assistant/ARCHITECTURE.md` updated to match (CHG-1062).
+- [ ] Next: walk through the runtime flow step by step (ARCHITECTURE.md "Runtime flow (as built)") to decide flow improvements and features.
+- [ ] Intent accuracy (D2): about 40 reworded questions with expected scenario and period ("next thirty years" was misread as 2020–2040), reviewed by the user, then scored at low reasoning.
+- [ ] Daily pilot expansion (CHG-1045, approved, not started) together with CHG-1007 (IMD observations).
+- [ ] `metric_cards.py` docstring still says no runtime code reads the cards; `CONCERN_DEFAULTS` is unused and names `twb_days_ge_28` for humid heat, unlike the headline set.
 
 - [x] Review of CHG-0960..1000 (2026-11-24) and user rulings recorded in `assistant/ARCHITECTURE.md` "Direction" (CHG-1011) and `assistant/evaluations/EVALUATION_PROTOCOL.md` (CHG-1012).
 - [x] Ruled-out temperature models excluded (CHG-1001); advice declined (CHG-1009); permitted metrics limited to the web tool's 60 (CHG-1013).
 - [x] Model-led planner replaced the phrase-matched routes (CHG-1015, absorbs CHG-1002/1008); response statistics (CHG-1023); low-reasoning tuning with one retry at medium (CHG-1024).
 - [ ] Review the drafts: metric cards (CHG-1014), 21 concern defaults and 46 tuning labels incl. T22/T38 (`scratch/assistant_tuning/2026-11-25/chg1024_review.md`), profile headline set. Then wire approved defaults into the planner (embedding-based card shortlist).
 - [ ] Fix the failing monsoon dry-spell daily request (tuning T36); explain the ~2.3 s first-token delay.
-- [ ] Note: CHG-1015..1024 ids were also used by the early-warning session (CHG-1015..1032); search `git log --all` and the Markdown files before allocating.
 - [ ] CHG-1007 rebuild the daily pilot bundle with IMD observations restored and without the two models.
 - [ ] Development (~100) and held-out (~30) question sets; compare GPT-OSS 20B with DeepSeek V4 Flash.
 - [ ] Ask IRT changes CHG-0963..0991, CHG-0999 and CHG-1000 are committed but have no ledger rows here; CHG ids 0957/0958/0960–0962 were used by both coastal and assistant work.
@@ -223,7 +237,7 @@ Add sections per file as needed:
    `$P -m india_resilience_tool.assistant.cli --chat` (a reply to a clarification resumes the question; `--trace` shows rejected plans).
 3) Tests: `$P -m pytest tests/test_assistant_operations.py tests/test_assistant_loop.py tests/test_assistant_model_policy.py tests/test_assistant_permitted_metrics.py tests/test_daily_climate.py -q` (173 pass on 2026-11-25). Full suite only as `pytest tests -q` (never from repo root: `early_warning/tests` needs eccodes); baseline 21 failures.
 4) Live probe runs go to the git-ignored `assistant/evaluations/cravis/runs/`; latest `irt-20261122c/`.
-5) Grep `git log --all` and `*.md` before allocating a CHG id: several sessions share the number space.
+5) CHG labels: take the next number after the highest in `git log`; a repeated label is fine because the commit hash identifies the change (AGENTS.md).
 
 ### Coastal national flood map
 

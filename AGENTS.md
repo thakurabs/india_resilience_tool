@@ -48,12 +48,20 @@ when available. In every technical response give the **Working Snapshot**
 
 ## Change records and Git handoff
 
-- Give every proposed change a `CHG-xxxx` ID. In code-change responses list the
-  ID, files, brief summary, and status: `SUGGESTED`, `APPLIED (user-confirmed)`,
-  `REJECTED`, or `SUPERSEDED`.
-- Update [docs/HANDOFF.md](docs/HANDOFF.md) only when the user explicitly confirms
-  the specific change IDs as applied, for example `Applied CHG-xxxx`. Keep
-  interim updates in chat.
+- Identify applied changes by commit hash; the hash is the record of identity.
+  Give a proposed change a short `CHG-xxxx` label so it can be discussed and
+  approved in chat. Pick the next number after the highest one seen in
+  `git log`; do not search further or renumber. A label used by two sessions
+  is harmless because each commit hash differs.
+- In code-change responses list the label, files, brief summary, and status:
+  `SUGGESTED`, `APPLIED (user-confirmed)`, `REJECTED`, or `SUPERSEDED`. Put the
+  label(s) in the commit message.
+- The user's approval to commit is the confirmation; no separate "Applied" step.
+  When a commit carries an approved change, record it in
+  [docs/HANDOFF.md](docs/HANDOFF.md) in the same commit: update the affected
+  section's state, decisions and open threads, and add a ledger row with the
+  label, commit hash, and one-line summary. Record `REJECTED` or `SUPERSEDED`
+  only when the user says so. Keep uncommitted proposals in chat.
 - Update [docs/BACKLOG.md](docs/BACKLOG.md) only when the user asks to capture
   or revise deferred work. Follow its inclusion criteria.
 - After applied changes, review Git status and give copy-pasteable `git add`

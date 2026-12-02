@@ -2,7 +2,8 @@
 
 **Implementation status:** Ask IRT is available as a Streamlit view and CLI.
 The shared runtime lives in `india_resilience_tool/assistant/`. The progress
-snapshot below covers the implementation through CHG-1015.
+snapshot and [runtime flow](#runtime-flow-as-built) below describe the code at
+commit `b7e6f4a` (2026-12-01).
 
 Open the [interactive codebase map](codebase/index.html) in a browser to
 follow the runtime's Python files, source excerpts, and call relationships.
@@ -17,14 +18,18 @@ future comparison as the first delivery journeys.
 
 ## Implementation progress
 
-Snapshot dated 2026-11-25 (CHG-1015). [Setup and examples](../README.md#ask-irt)
+Snapshot dated 2026-12-01 (commit `b7e6f4a`). [Setup and examples](../README.md#ask-irt)
 
 | Milestone | Delivered capability |
 |---|---|
-| Model-led planning (CHG-1015) | The model classifies every question and chooses metrics from the [metric cards](../india_resilience_tool/assistant/metric_cards.py) in two short, schema-constrained steps (`planner.py`). Code checks each step and returns reasons; it never substitutes its own task or metric. The phrase-matched routes, code-chosen screen cutoffs and the data-centre, hospital and bed-shortfall purposes are removed. |
+| Model-led planning (CHG-1015, CHG-1024) | The model classifies every question and chooses metrics from the [metric cards](../india_resilience_tool/assistant/metric_cards.py) in two short, schema-constrained steps (`planner.py`). Code checks each step and returns reasons; it never substitutes its own task or metric. A plan that fails at low reasoning is retried once at medium. The phrase-matched routes, code-chosen screen cutoffs and the data-centre, hospital and bed-shortfall purposes are removed. |
+| Reading the user's selections (CHG-1036, CHG-1044) | Code reads scenario, period, statistic and the 1990–2010 reference from the wording (`context.py`) and records where each value came from: the user, a default, or the assistant's interpretation. "Baseline", "historical", "reference period" and "1990–2010" are the comparison when a later time is also named, and the selection otherwise. The answer says "your question gave no …" only for real defaults and calls an interpreted value the assistant's interpretation. |
 | Analyses | Place profile with a fixed headline set per hazard; rankings of districts, named candidates or blocks within a state, with model-cohort medians and shortlist stability; place and period comparisons; threshold crossing; model agreement for one place or across districts; screens on two or more user-stated conditions; daily calculations for the pilot districts; method answers from reviewed records. |
-| Published metrics and models | All 60 metrics published in the web tool (CHG-1013), including the JRC flood snapshots and sea level. CMCC-CM2-SR5 and TaiESM1 are left out of temperature metrics (CHG-1001). Advice questions are declined with the place's hazard profile (CHG-1009). |
-| Daily temperature pilot | Nagpur, Pune, and Cuttack have district-average daily Tmax for 23 models (21 used after CHG-1001 leaves out CMCC-CM2-SR5 and TaiESM1), with historical simulations for 1951–2014 and SSP2-4.5 and SSP5-8.5 projections for 2015–2100. [Build and activation](../tools/README.md#expand-daily-tmax-chg-0988) |
+| Ensemble statistic and methods (CHG-1038, CHG-1040, CHG-1047) | The ensemble median is the default; a metric published only as a mean (rainfall variability) uses the mean and says so. Relative change is given for counts and mm when the reference is at least 1. Fewer than 10 models adds an "indicative" note. Threshold crossings and daily onsets are dated per model on a centred 20-year average labelled by its middle year, reported as the median model year, the 10–90% range and the number of models reaching it; no single-year headline. |
+| Profile headlines (CHG-1039) | Daytime heat, night-time heat, humid heat (wet-bulb annual maximum), outdoor heat stress, extreme rainfall, drought (longest dry spell, with a caveat on monsoon dry breaks), cold, river flooding and sea level ("not coastal" when blank). |
+| Published metrics and models | All 60 metrics published in the web tool (CHG-1013), including the JRC flood snapshots and sea level. CMCC-CM2-SR5 and TaiESM1 are left out of temperature metrics and period statistics are recomputed without them (CHG-1001). Rainfall variability is computed per model (CHG-1041). Advice questions are declined with the place's hazard profile (CHG-1009). |
+| Data access (CHG-1046) | `sources.py` resolves the two roots Ask IRT reads (the published bundle and the optional daily series) once at start-up and builds every path. States come from the published geometry; metric files for other states are ignored and reported. A start-up report names the bundle, schema version, metric count and daily status, and every answer's statistics record the sources. |
+| Daily temperature pilot | Nagpur, Pune, and Cuttack have district-average daily Tmax for 23 models (21 used after CHG-1001 leaves out CMCC-CM2-SR5 and TaiESM1), with historical simulations for 1951–2014 and SSP2-4.5 and SSP5-8.5 projections for 2015–2100. Daily analyses are off unless `IRT_ASSISTANT_DAILY_DIR` (or `<bundle>/daily_series`) holds a manifest. [Build and activation](../tools/README.md#expand-daily-tmax-chg-0988) |
 
 **Current data boundaries.** Climate answers use historical model simulations
 and future projections. Observation-only questions need observations.
@@ -36,8 +41,13 @@ exposure, vulnerability, or capacity data.
 questions; those scores predate CHG-1015 and came partly from phrase-matched routes.
 A 2026-11-25 functional check of CHG-1015 (GPT-OSS 20B, not a graded score) answered,
 asked or declined all ten questions and five paraphrases without errors after fixes.
-Graded scoring follows the [evaluation protocol](evaluations/EVALUATION_PROTOCOL.md)
-once the development and held-out sets exist.
+Functional checks on 2026-11-29/30 (GPT-OSS 20B, not graded) answered four
+baseline-wording questions at the first attempt, showed the drought caveat and
+"not coastal" note in a Nagpur profile, and dated a crossing as "20 of 21 models,
+median around 2040". Intent on reworded questions is not yet measured; "next thirty
+years" was misread as 2020–2040. Graded scoring follows the
+[evaluation protocol](evaluations/EVALUATION_PROTOCOL.md) once the development and
+held-out sets exist.
 [Earlier staged scores](evaluations/irt_vs_cravis_assessment.md#19-model-only-staged-replay-chg-0988-to-chg-0991)
 
 The CHG-0991 scores predate the 2026-11-24 direction below. They include
@@ -95,6 +105,80 @@ These rulings take precedence over any conflicting text in later sections.
    constrained: code supplies a short list of relevant metric descriptions,
    output is schema-constrained, and choices are measured against a
    labelled question set.
+
+Later rulings (2026-11-25 to 2026-11-29):
+
+10. **Ensemble median by default (2026-11-28).** It matches the mean for
+    about two thirds of metrics and is not pulled up by a few models for
+    skewed counts of rare events. Ask IRT and the web tool are handled
+    separately for now; the web tool still defaults to the mean.
+    The 1990–2010 baseline is confirmed.
+11. **Fixed profile headline set (2026-11-25, revised 2026-11-28).** One or
+    two reviewed metrics per hazard, listed in `catalogue.PROFILE_HEADLINES`;
+    the drought caveat and "not coastal" wording are approved.
+12. **Selection honesty (2026-11-29).** Never say the user did not specify
+    something they did, never call a non-default a default, and describe an
+    interpretation as an interpretation. Capturing the intent correctly
+    comes before labelling it precisely; intent is measured on reworded
+    questions.
+13. **Crossing years (2026-11-29).** Per model, centred 20-year window
+    labelled by its middle year; report the median model year, the 10–90%
+    range and the number of models reaching the level; no single-year
+    headline.
+
+## Runtime flow (as built)
+
+One question passes through these steps (`loop.Assistant.ask`):
+
+1. **Start-up (once).** `sources.resolve_sources` fixes the bundle and daily
+   roots; `catalogue.build_catalogue` reads each permitted metric's master
+   schemas to learn which scenario, period and statistic combinations exist;
+   the district list comes from the first metric's masters.
+2. **Task step (model).** `planner.Planner.plan` sends the question (with the
+   previous plan for a follow-up, or the original question and the reply for
+   a clarification) and `_TASK_GUIDE`. The model returns JSON under
+   `TASK_SCHEMA`: the task, places, state, level, limit, any stated scenario,
+   period and statistic, hazard families and daily fields.
+3. **Task checks (code).** Places resolve to published districts (several
+   matches become a clarification); state, level and place counts are checked
+   per task; `_selections` fills scenario, period and statistic from the
+   wording, then the conversation, then `catalogue.DEFAULTS`, recording each
+   origin (`context.Choice`). A model value that contradicts the wording is
+   sent back. Failed checks return to the model at most twice; a plan that
+   still fails at low reasoning is retried once at medium.
+4. **Metric step (model).** For metric tasks, `shortlist_cards` passes up to
+   ten metric cards (named families and word overlap; a metric the question
+   names is always included). The model chooses metric ids from that list
+   (the schema allows no others), gives a one-line reason and any user-stated
+   cutoffs, or asks a clarifying question.
+5. **Metric checks (code).** Metric counts per task, per-model yearly data for
+   crossing and agreement tasks, cutoffs that appear in the user's words, and
+   availability of the exact selection. A metric published only as a mean
+   switches an unstated median to the mean, with a note.
+6. **Execution (code).** `Assistant._execute` reads only what the plan needs
+   through `data.BundleReader` (period masters, or per-model yearly values
+   for medians, shortlist stability, paired differences, crossings and
+   agreement) and runs a deterministic function in `operations.py` or
+   `daily_climate.py`. Temperature metrics drop CMCC-CM2-SR5 and TaiESM1 and
+   recompute period statistics.
+7. **Answer (code, then model).** Code writes the finding and the opening
+   lines: indicator used and why, hazard-not-risk and not-today notes, and
+   the selection-honesty wording. For rankings, comparisons, crossings and
+   agreement the model adds a short explanation from the result JSON; numbers
+   not in the result, risk wording or claims of observation send it back
+   once, after which only the code-written finding is shown.
+8. **Disclosures and audit (code).** Notes carry coverage, each selection's
+   origin, the method, usage-rule disclosures and the data source. A last
+   check removes any risk or vulnerability claim from every public field.
+   `stats.answer_record` times each stage and records the sources; it is
+   appended to `IRT_ASSISTANT_STATS_LOG` when set.
+
+Clarifications return a pending question; the reply (or an option number) is
+planned together with the original question. Advice questions are declined
+with the place's headline profile and pointers to official plans. The
+Streamlit view (`app/views/assistant_view.py`) and the CLI (`cli.py`) are thin
+presentation layers over the same `Assistant`; both use GPT-OSS 20B through
+Ollama (`llm.OllamaModel`, low reasoning by default).
 
 ## 1. Purpose and users
 
@@ -274,6 +358,13 @@ Metric master columns follow `{metric}__{scenario}__{period}__{statistic}`.
 Paths are resolved internally using existing helpers, never accepted from the
 model or user as arbitrary filesystem strings.
 
+As built (CHG-1046), `india_resilience_tool/assistant/sources.py` is the only
+module that builds data paths. Ask IRT reads `metrics/<slug>/{masters,
+yearly_ensemble,yearly_models}/admin/<level>/state=<State>.parquet` for the 60
+permitted metrics, `bundle_manifest.json`, the state lists in `geometry/admin/`,
+and the optional daily series. It does not read `processed`, raw model files,
+`state_values/` or `context/`. `tests/test_assistant_sources.py` guards this.
+
 Build a semantic catalogue from the metric registry, dashboard domain/grouping
 metadata, manifest, and observed artifacts. Record configured availability
 separately from observed availability, including metric visibility and any
@@ -425,6 +516,15 @@ duration, cache hits, warnings, and user-visible result IDs. Redact internal
 absolute paths from ordinary responses and follow the project's retention policy
 for conversational content. Operational limits and retention settings must be
 specified before deployment.
+
+As built: each answer carries a trace of model calls, checks, reads and
+execution, and a statistics record (CHG-1023) with stage timings, token counts,
+the reasoning level and the data sources (CHG-1046). Records go to
+`IRT_ASSISTANT_STATS_LOG` only when it is set, and question text only when
+`IRT_ASSISTANT_STATS_QUESTIONS=1`. The CLI prints a timing line; the start-up
+report is printed by the CLI and logged by the Streamlit view. Not yet built:
+result caching beyond per-file reads, row and size limits, cancellation, export
+and a retention policy.
 
 ## 12. Validation and acceptance
 
