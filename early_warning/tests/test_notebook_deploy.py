@@ -34,3 +34,11 @@ def test_notebook_names_the_code_item_sets_paths_and_has_a_parameters_cell():
     assert '"--apply"' in run["source"] and "raise SystemExit" in run["source"]
     text = json.dumps(nb)
     assert "refresh_token" not in text and "@" not in text.replace("@example", "")
+
+
+def test_thermofeel_install_failure_is_not_fatal():
+    """Crash audit 2026-12-02: a failed optional install must not stop the nightly job."""
+    cell = nd.SETUP_CELL
+    eccodes_fails = cell.index('raise RuntimeError("pip install eccodes failed')
+    thermo = cell.index('"thermofeel==2.3.0"')
+    assert eccodes_fails < thermo and "raise" not in cell[thermo:cell.index("gis = GIS")]

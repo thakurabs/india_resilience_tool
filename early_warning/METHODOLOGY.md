@@ -45,6 +45,7 @@ flowchart LR
 - **Waiting:** the job polls every 20 minutes until ECMWF (main and ensemble), GFS and GEFS have
   all published their 360 h step, and gives up at 05:30 IST (12 h after the run time). On normal
   nights ECMWF's ensemble is complete by about 01:15 IST, so fetching starts at once.
+- **What can fail without stopping the emails:** the archive step (logged, operator emailed, redone later with `arcgis_forecast --archive`), the outdoor WBGT calculation and the `thermofeel` install (the column is left blank).
 - **Checks before publishing:** six forecast tables must be present, every active unit must have
   days 1-14, and row counts are read back after publishing (units x 14 days, units, 1 status row).
 - **Emails:** each recipient gets their own copy (no shared To or Cc), once per run; a sent log
@@ -158,7 +159,7 @@ summarised per forecast day (`met_daily.daily_weather`).
 | --- | --- | --- |
 | High / low (°C) | largest and smallest of the day's period maximum/minimum messages (3-hourly to 144 h, 6-hourly after) and its instantaneous 2 m temperatures | whole degrees |
 | Humidity (%) | mean over the day's instants of relative humidity from 2 m temperature and dew point (FAO-56 eq. 11 saturation vapour pressure), capped at 100 % | 8 instants a day to 144 h, 4 after; sampled extremes understate the true range |
-| Wind (km/h) and direction | mean 10 m speed over the day's instants; direction the vector-mean wind blows from, as a 16-point compass name | whole km/h |
+| Wind (km/h) and direction | mean 10 m speed over the day's instants; direction the vector-mean wind blows from, as a 16-point compass name | whole km/h; Week 1 details show "NE 13 (35)": mean wind, gust in brackets, Beaufort word below |
 | Gust (km/h) | largest 10 m gust message of the day | ECMWF open data publish no gust from 93 to 144 h, so those days may show none |
 | Wind word | Beaufort force of the day's mean wind, by whole knots (`categories.beaufort`) | gusts are not classified |
 
@@ -350,6 +351,7 @@ only (`verify_day1.py`, CHG-1036).
   and dew point, mean wind and highest gust, and daytime sky from cloud amounts (FEW 1.5, SCT 3.5,
   BKN 6, OVC 8 oktas, same 30 % / 70 % classes as the icons). Units without an airport get the
   rain check only.
+- **Network errors** (CHG-1059): the IMD request is tried three times (pauses 30 and 120 s); if it still fails the day stays due for the next evening. A failed airport list gives a rain-only check, and an error on one day leaves that day due without stopping the others.
 - **State:** `verify/checked.json` (days reported) and `verify/results.csv` (one row per unit and
   day, for 7- and 30-day scorecards). A day stays due until IMD's file is available, so a missed
   evening is caught up the next evening.
@@ -407,13 +409,14 @@ season for WBGT, and thresholds for drying that are proposed rather than publish
 
 | Item | Status |
 | --- | --- |
-| Day-1 check stops on a network error (IMD lookup failed 1 Dec 2026, 21:01 IST) | Fix proposed (CHG-1059), awaiting approval |
+| Day-1 check stops on a network error (IMD lookup failed 1 Dec 2026, 21:01 IST) | Fixed in code (CHG-1059: IMD request retried 3 times, then the day stays due; airport list failure leaves a rain-only check; one day's error no longer stops the others); not yet deployed |
 | Dashboard list and map clicks conflict (EWS-BUG-01) | Partial fix in a private test Dashboard; to fix before wider rollout |
 | Sky icons against airport cloud reports | Check planned about 12 Dec 2026 (BL-0041) |
 | Re-score rain against IMD final gridded rainfall | Backlog (BL-0044) |
 | WRF case study of a Bargur-like missed event | Backlog (BL-0042) |
 | IMD real-time endpoint is undocumented; ECMWF's AWS mirror throttles | Accepted; Google mirror first, AWS fallback |
 | Gmail sign-in on noreply@ can be revoked by a password change | Accepted; sign-in procedure documented in the repo |
+| If publishing to ArcGIS fails, no emails go out that night (email and Dashboard never disagree) | Accepted (user, 2 Dec 2026): the job itself runs on ArcGIS Online, so an outage there stops everything; the same holds on any cloud platform |
 
 ## Change record
 
@@ -423,6 +426,7 @@ will be renumbered in `docs/HANDOFF.md`.
 
 | Date | Change | Methodology effect |
 | --- | --- | --- |
+| 2026-12-02 | CHG-1059, CHG-1062 | Crash audit: day-1 check survives network errors; archive, WBGT and optional-install failures no longer stop the emails; wind column "NE 13 (35)" with the Beaufort word below |
 | 2026-12-02 | CHG-1062 | Outdoor WBGT column (days 1-7), five heat bands (revised the same day: 25/28/30/32 °C), two-tier IMD heavy-rain warning, Beaufort wind words, Dashboard fields; this methodology document added to the repo |
 | 2026-12-02 | CHG-1060, CHG-1061 | WBGT method (Liljegren via thermofeel, day-7 pin) and the March-June 2025 hindcast check; no bias correction |
 | 2026-12-01 | CHG-1058 | Logo pair 56 px on wide screens (presentation only) |

@@ -121,7 +121,8 @@ HEAVY_ABOUT = ("shown when the upper end of the likely rain reaches 64.5 mm in a
                "(very heavy from 115.6 mm, extremely heavy from 204.5 mm). In past checks of next-day forecasts about "
                "4 in 10 warnings were followed by heavy rain at the site; later days are less certain. \"Heavy rain "
                "possible nearby\" means only the heavier-rain amount within 25 km reaches 64.5 mm, and is less certain.")
-WIND_ABOUT = "words follow the Beaufort scale for the day's mean wind [4]; gusts are not classified."
+WIND_ABOUT = ("in the Week 1 details is the day's mean wind and its direction, with the strongest gust in brackets "
+              "(km/h); the words follow the Beaufort scale for the mean wind [4]. Gusts are not classified.")
 #: Heat chips (user 2026-12-02): a heat scale distinct from the drying chips. (text, background, border).
 HEAT = {"Low": ("#33553a", "#e2efe1", "#9cbf9c"), "Moderate": ("#6b5300", "#fff2b3", "#d9b93a"),
         "High": ("#8a3a0a", "#fddcb5", "#e8955a"), "Very high": ("#ffffff", "#d9541e", "#b34416"),
@@ -187,12 +188,12 @@ def wind_text(direction, speed, gust) -> str:
 
 
 def _wind_cell(direction, speed, gust, name=None) -> str:
-    """Table cell: "NNE 7" on one line, a smaller "gust 27" under it (no mid-phrase wrapping) and the
-    Beaufort name (CHG-1062)."""
+    """Table cell, option B (user 2026-12-02): "NE 13 (35)" on one line, the gust in brackets as the
+    heavier rain is in the Week 1 strip, and the Beaufort word below in muted text (it may wrap)."""
     top = _nowrap(_e(f"{direction or DASH} {_num(speed)}"))
-    small = f"white-space:nowrap;font-size:12px;color:{MUTED}"
-    return (top + (f'<br><span style="{small}">gust {_num(gust)}</span>' if _ok(gust) else "")
-            + (f'<br><span style="font-size:12px;color:{MUTED}">{_e(name)}</span>' if _ok(name) and name else ""))  # may wrap
+    if _ok(gust):  # the bracketed gust may drop to its own line on a 360 px phone ("ENE 12" + "(31)")
+        top += f' <span style="color:{MUTED};white-space:nowrap">({_num(gust)})</span>'
+    return top + (f'<br><span style="font-size:12px;color:{MUTED}">{_e(name)}</span>' if _ok(name) and name else "")
 
 
 def timing_phrase(chance, timing: str) -> str:
@@ -589,7 +590,8 @@ def render_html(site, days: pd.DataFrame, run_time: pd.Timestamp, members: int, 
                    f'({DRYING_UNIT.replace("evapotranspiration", "evapo&shy;transpiration")})</span>')
     wbgt_head = f'{WBGT_HEAD}<br><span style="font-weight:normal;font-size:11px">({WBGT_UNIT})</span>'
     # CHG-1062: outdoor WBGT where the timing column was; Beaufort name under the wind
-    details = _table(["Day", wbgt_head, "Humid&shy;ity", "Wind (km/h)", drying_head],
+    wind_head = 'Wind (gust)<br><span style="font-weight:normal;font-size:11px">(km/h)</span>'
+    details = _table(["Day", wbgt_head, "Humid&shy;ity", wind_head, drying_head],
                      [[short(r), _wbgt_cell(getattr(r, "wbgt_max_c", None), getattr(r, "wbgt_band", None)),
                        _num(r.rh_mean_pct, "{:.0f}%"),
                        _wind_cell(r.wind_from, r.wind_kmh, r.gust_kmh, getattr(r, "beaufort_name", None)),

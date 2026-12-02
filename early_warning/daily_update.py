@@ -410,8 +410,18 @@ def run_update(run: datetime, deadline: datetime, units: list["Site"], log: Call
             log(f"published and read back: {counts}")
             timed("publish", t0)
             stage = "archive"
-            status["archived"] = steps.archive(rid, days, units)
-            log(f"archived: {status['archived']}")
+            try:  # the forecast is already published: an archive failure must not stop the site emails
+                status["archived"] = steps.archive(rid, days, units)
+                log(f"archived: {status['archived']}")
+            except Exception as exc:
+                status["archive_error"] = repr(exc)
+                log(f"archive failed, continuing to the emails: {exc!r}")
+                if operator_email:
+                    try:
+                        steps.notify_operator(operator_email, rid, f"Archive of run {rid} failed (forecast and emails "
+                                              f"unaffected): {exc!r}\n\n{traceback.format_exc()}")
+                    except Exception as exc3:
+                        log(f"could not email the operator: {exc3!r}")
         else:
             log("--no-publish: ArcGIS Online left untouched")
 

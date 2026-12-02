@@ -278,6 +278,12 @@ shadow, glossy chips) falls back to the flat look in clients that ignore gradien
 CHG-1058: the logo pair grows to 56 px on screens 600 px or wider (one media-query `<style>`; phones and clients
 that drop it keep 38 px).
 
+Crash audit (2026-12-02, CHG-1059): the day-1 check retries the IMD request three times and then leaves
+the day due (a DNS failure stopped it on 1 Dec), works rain-only when the airport list fails, and checks each
+day separately; in the daily job an archive failure no longer stops the site emails, any WBGT error or a
+failed `thermofeel` install leaves the WBGT column blank, and a NaN drying class or member count no longer
+crashes the email. The Week 1 wind cell reads "NE 13 (35)" (gust in brackets) with the Beaufort word below.
+
 CHG-1060-1062 (2026-12-02) add three things to the email and Dashboard. The full methodology of the
 forecast system (sources, every calculation, thresholds, validation, limits, change record) is kept in
 [METHODOLOGY.md](METHODOLOGY.md), a living document updated with each methodology change.

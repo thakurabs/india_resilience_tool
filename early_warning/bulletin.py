@@ -222,14 +222,14 @@ def bulletin_days(tables: dict[str, pd.DataFrame | None], units: list[Site]) -> 
 def _wbgt_days(sfc: pd.DataFrame, units: list[Site]) -> pd.DataFrame:
     """Daily peak outdoor WBGT per site from the ECMWF main forecast (:mod:`early_warning.wbgt`);
     an empty frame (no WBGT columns filled) if it cannot be computed, so the bulletin still goes out."""
-    from .wbgt import WbgtError, site_daily_wbgt
+    from .wbgt import site_daily_wbgt
 
     cols = ["site_id", "day_end", "wbgt_max_c", "wbgt_band", "wbgt_note"]
     try:
         w = site_daily_wbgt(sfc[sfc["member"] == 0] if "member" in sfc else sfc,
                             {u.site_id: (u.latitude, u.longitude) for u in units})
-    except (WbgtError, ImportError) as exc:
-        print(f"WBGT not computed: {exc}")
+    except Exception as exc:  # WBGT is an extra: any failure leaves the column blank, never stops the bulletin
+        print(f"WBGT not computed ({type(exc).__name__}): {exc}")
         return pd.DataFrame(columns=cols)
     return w[cols] if len(w) else pd.DataFrame(columns=cols)
 
@@ -300,11 +300,18 @@ def _rain(r) -> str:
     return "0 mm" if r.rain_high_mm < 0.5 else f"{r.rain_low_mm:.0f}-{r.rain_high_mm:.0f} mm"
 
 
+def _finite(v) -> bool:
+    try:
+        return v is not None and bool(np.isfinite(float(v)))
+    except (TypeError, ValueError):
+        return False
+
+
 def _drying_text(r) -> str:
     """Plain-text drying cell: "Good (6 mm/day)", "Poor (rain likely)" or a dash (CHG-1054)."""
     from .bulletin_html import DASH, drying_detail
 
-    if not r.drying:
+    if not isinstance(r.drying, str) or not r.drying:  # NaN (a day without ET0) is truthy: guard by type
         return DASH
     detail = drying_detail(r.drying, getattr(r, "et0_mm", float("nan")), r.rain_chance)
     return f"{r.drying} ({detail})" if detail else r.drying
@@ -325,15 +332,16 @@ def _rows(days: pd.DataFrame) -> tuple[list[list[str]], list[list[str]]]:
         else:
             wbgt = getattr(r, "wbgt_max_c", None)
             wbgt_t = f"{wbgt:.1f} {r.wbgt_band}" if wbgt is not None and np.isfinite(wbgt) else DASH
-            wind = wind_text(r.wind_from, r.wind_kmh, r.gust_kmh)
+            # wind option B (2026-12-02): "NNE 7 (27), Gentle breeze", the gust in brackets as in the HTML
+            wind = f"{r.wind_from or DASH} {_num(r.wind_kmh)}" + (f" ({_num(r.gust_kmh)})" if _finite(r.gust_kmh) else "")
             name = getattr(r, "beaufort_name", None)
             full.append(base + [temp, wbgt_t, _num(r.rh_mean_pct, "{:.0f}%"),
-                                f"{wind} ({name})" if isinstance(name, str) else wind, _drying_text(r)])
+                                f"{wind}, {name}" if isinstance(name, str) else wind, _drying_text(r)])
     return full, outlook
 
 
 FULL_HEAD = ["Day", "Probability", "Rain (mm)", "Heavier possible (mm)", "High / low °C", "Outdoor WBGT °C",
-             "Humidity", "Wind (km/h)", "Potential drying (ET0, mm/day)"]
+             "Humidity", "Wind (gust) km/h", "Potential drying (ET0, mm/day)"]
 OUTLOOK_HEAD = ["Day", "Probability", "Rain (mm)", "Heavier possible (mm)", "High / low °C"]
 NOTES = [
     "Each day runs from 05:30 to 05:30 IST.",
@@ -370,7 +378,8 @@ def render(site: Site, days: pd.DataFrame, run_time: pd.Timestamp,
 
     issued_at = issued_at or pd.Timestamp.now(tz="UTC")
     subject = subject_line(site, days, run_time)
-    members = int(days["members"].max()) if len(days) else 0
+    top = days["members"].max() if len(days) else 0
+    members = int(top) if pd.notna(top) else 0  # missing count: the notes fall back to "81"
     page = render_html(site, days, run_time, members, subject=subject, issued_at=issued_at)
     title = f"{site.label} ({site.unit_type}, {site.state}): 14-day forecast"
     issue = f"Issued {issued_at.tz_convert(IST):%a %d %b, %H:%M} IST"

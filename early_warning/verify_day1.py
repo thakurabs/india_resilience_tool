@@ -42,6 +42,7 @@ import argparse
 import html
 import json
 import math
+import time
 import sys
 from datetime import datetime, timezone
 from email.message import EmailMessage
@@ -72,13 +73,27 @@ DAYTIME_UTC = range(3, 13)
 
 
 # ---------------------------------------------------------------- IMD rainfall
-def imd_grid(file_date: pd.Timestamp, cache: Path = IMD_DIR, fetch=None) -> np.ndarray | None:
-    """IMD real-time rainfall grid (mm) for the 24 h ending 08:30 IST on ``file_date``; None if not published."""
+#: CHG-1059: attempts and pauses (s) for the IMD request; a DNS or connection failure on 1 Dec 2026
+#: (21:01 IST) stopped the whole check. After the last attempt the day stays due for the next evening.
+IMD_ATTEMPTS, IMD_PAUSE_S = 3, (30, 120)
+
+
+def imd_grid(file_date: pd.Timestamp, cache: Path = IMD_DIR, fetch=None, sleep=time.sleep) -> np.ndarray | None:
+    """IMD real-time rainfall grid (mm) for the 24 h ending 08:30 IST on ``file_date``; None if not
+    published or not reachable (network errors are retried IMD_ATTEMPTS times, then treated as "not yet")."""
     path = cache / f"{file_date:%Y%m%d}.bin"
     if not path.exists():
         fetch = fetch or (lambda d: requests.post(IMD_URL, data={"rain": d}, headers=UA, timeout=120).content)
-        blob = fetch(f"{file_date:%d%m%Y}")
-        if len(blob) != IMD_SHAPE[0] * IMD_SHAPE[1] * 4:
+        blob = None
+        for attempt in range(IMD_ATTEMPTS):
+            try:
+                blob = fetch(f"{file_date:%d%m%Y}")
+                break
+            except requests.RequestException as exc:
+                print(f"IMD request for {file_date:%Y-%m-%d} failed (attempt {attempt + 1}/{IMD_ATTEMPTS}): {exc}")
+                if attempt + 1 < IMD_ATTEMPTS:
+                    sleep(IMD_PAUSE_S[min(attempt, len(IMD_PAUSE_S) - 1)])
+        if blob is None or len(blob) != IMD_SHAPE[0] * IMD_SHAPE[1] * 4:
             return None
         cache.mkdir(parents=True, exist_ok=True)
         path.write_bytes(blob)
@@ -104,7 +119,12 @@ def km(a: float, b: float, c: float, d: float) -> float:
 def airports(get=None) -> list[dict]:
     get = get or (lambda: requests.get(f"{AWC}/stationinfo", params={"bbox": "6,68,37,98", "format": "json"},
                                        headers=UA, timeout=60).json())
-    return [s for s in get() if s.get("country") == "IN" and str(s.get("icaoId", "")).startswith("V")]
+    try:  # CHG-1059: without the station list the check still runs, rain only
+        stations = get() or []
+    except Exception as exc:
+        print(f"airport list unavailable ({exc}); weather columns left out")
+        return []
+    return [s for s in stations if s.get("country") == "IN" and str(s.get("icaoId", "")).startswith("V")]
 
 
 def pair_airports(units, stations: list[dict], reporting: set[str] | None = None) -> dict[str, tuple[str, str, float]]:
@@ -418,6 +438,43 @@ def _save(checked: set[str], history: pd.DataFrame) -> None:
     history.to_csv(VERIFY_DIR / "results.csv", index=False)
 
 
+def _check_and_send(d: pd.Timestamp, units, stations, checked: set, history: pd.DataFrame, args):
+    """Check one day and email its report; returns the updated (checked, history), or None when
+    nothing changed (IMD not yet published, a local preview, no recipient)."""
+    res = check_day(d, units, stations=stations)
+    if res is None:
+        print(f"{d:%Y-%m-%d}: IMD rainfall not yet published or not reachable; will try again")
+        return None
+    if res.empty:
+        print(f"{d:%Y-%m-%d}: no forecast for this day")
+        checked = checked | {f"{d:%Y-%m-%d}"}
+        _save(checked, history)
+        return checked, history
+    hist = pd.concat([history[history.get("day", pd.Series(dtype=str)) != f"{d:%Y-%m-%d}"] if len(history) else history, res],
+                     ignore_index=True)
+    subject, page = report_html(d, res, hist)
+    print(f"{d:%Y-%m-%d}: {subject}")
+    if args.day and not args.apply:
+        out = VERIFY_DIR / f"report_{d:%Y%m%d}.html"
+        out.write_text(page, encoding="utf-8")
+        print(f"  written {out}")
+        return None
+    if not args.to:
+        print("  no recipient (EWS_OPERATOR_EMAIL unset); not sent")
+        return None
+    from .mailer import address, default_sender
+
+    msg = EmailMessage()
+    msg["Subject"] = subject
+    msg.set_content("This report needs an HTML-capable mail client.")
+    msg.add_alternative(page, subtype="html")
+    default_sender().send(address(msg, [args.to]))
+    checked = checked | {f"{d:%Y-%m-%d}"}
+    _save(checked, hist)
+    print(f"  sent to {args.to}")
+    return checked, hist
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--apply", action="store_true", help="check and email every day that is due")
@@ -435,37 +492,18 @@ def main(argv: list[str] | None = None) -> int:
         print(f"due (forecast on disk, not yet checked): {[f'{d:%Y-%m-%d}' for d in days] or 'none'}; nothing sent")
         return 0
     stations = airports()
+    failed = []
     for d in days:
-        res = check_day(d, units, stations=stations)
-        if res is None:
-            print(f"{d:%Y-%m-%d}: IMD rainfall not yet published; will try again")
+        try:  # CHG-1059: one day's error is reported and left due; the other days still go out
+            sent = _check_and_send(d, units, stations, checked, history, args)
+        except Exception as exc:
+            print(f"{d:%Y-%m-%d}: check failed ({type(exc).__name__}: {exc}); left due for the next run")
+            failed.append(f"{d:%Y-%m-%d}")
             continue
-        if res.empty:
-            print(f"{d:%Y-%m-%d}: no forecast for this day")
-            checked.add(f"{d:%Y-%m-%d}")
-            continue
-        hist = pd.concat([history[history.get("day", pd.Series(dtype=str)) != f"{d:%Y-%m-%d}"] if len(history) else history, res],
-                         ignore_index=True)
-        subject, page = report_html(d, res, hist)
-        print(f"{d:%Y-%m-%d}: {subject}")
-        if args.day and not args.apply:
-            out = VERIFY_DIR / f"report_{d:%Y%m%d}.html"
-            out.write_text(page, encoding="utf-8")
-            print(f"  written {out}")
-            continue
-        if not args.to:
-            print("  no recipient (EWS_OPERATOR_EMAIL unset); not sent")
-            continue
-        from .mailer import address, default_sender
-
-        msg = EmailMessage()
-        msg["Subject"] = subject
-        msg.set_content("This report needs an HTML-capable mail client.")
-        msg.add_alternative(page, subtype="html")
-        default_sender().send(address(msg, [args.to]))
-        history, checked = hist, checked | {f"{d:%Y-%m-%d}"}
-        _save(checked, history)
-        print(f"  sent to {args.to}")
+        if sent is not None:
+            checked, history = sent
+    if failed:
+        print(f"days left due after errors: {failed}")
     return 0
 
 

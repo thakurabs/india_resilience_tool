@@ -50,3 +50,54 @@ def test_amount_flag_catches_rain_well_beyond_the_forecast():
     assert v.amount_flag(9.0, 3.0, 2.0) == ""             # under 10 mm: not flagged
     assert v.amount_flag(12.0, 15.0, 8.0) == ""           # inside the forecast spread
     assert v.amount_flag(float("nan"), 3.0, 2.0) == "" and v.amount_flag(15.0, 0.2, 0.1) == "30× more than forecast"
+
+
+def test_imd_network_error_is_retried_then_treated_as_not_yet(tmp_path):
+    """CHG-1059 regression guard: a DNS failure on 1 Dec 2026 (21:01 IST) stopped the whole check."""
+    import requests
+    calls, pauses = [], []
+
+    def down(d):
+        calls.append(d)
+        raise requests.ConnectionError("Failed to resolve 'imdpune.gov.in'")
+    assert v.imd_grid(pd.Timestamp("2026-12-01"), tmp_path, fetch=down, sleep=pauses.append) is None
+    assert len(calls) == v.IMD_ATTEMPTS and pauses == list(v.IMD_PAUSE_S)[:v.IMD_ATTEMPTS - 1]
+    assert not any(tmp_path.iterdir())                      # nothing cached: the day stays due
+    good = np.zeros(v.IMD_SHAPE, dtype="<f4").tobytes()
+    flaky = iter([requests.Timeout("slow"), good])
+    def once(d):
+        x = next(flaky)
+        if isinstance(x, Exception):
+            raise x
+        return x
+    assert v.imd_grid(pd.Timestamp("2026-12-02"), tmp_path, fetch=once, sleep=lambda s: None) is not None
+
+
+def test_airport_list_failure_leaves_a_rain_only_check():
+    def down():
+        raise ValueError("no JSON")
+    assert v.airports(get=down) == []
+    assert v.airports(get=lambda: None) == []
+
+
+def test_one_failing_day_does_not_stop_the_others(monkeypatch, tmp_path):
+    """CHG-1059: each day is checked and sent on its own; an error leaves only that day due."""
+    import types
+    days = [pd.Timestamp("2026-11-30"), pd.Timestamp("2026-12-01")]
+    monkeypatch.setattr(v, "_state", lambda: (set(), pd.DataFrame()))
+    monkeypatch.setattr(v, "due_days", lambda today, checked: days)
+    monkeypatch.setattr(v, "issued_run", lambda d: "X")
+    monkeypatch.setattr(v, "FORECAST_UNITS_DIR", tmp_path)
+    (tmp_path / "model=ifs_oper_sfc").mkdir()
+    (tmp_path / "model=ifs_oper_sfc" / "run=X.parquet").write_bytes(b"")
+    monkeypatch.setattr(v, "airports", lambda: [])
+    import early_warning.sites as sites
+    monkeypatch.setattr(sites, "load_units", lambda: [])
+    done = []
+    def one(d, units, stations, checked, history, args):
+        if d == days[0]:
+            raise RuntimeError("report failed")
+        done.append(d)
+        return checked | {f"{d:%Y-%m-%d}"}, history
+    monkeypatch.setattr(v, "_check_and_send", one)
+    assert v.main(["--apply"]) == 0 and done == [days[1]]

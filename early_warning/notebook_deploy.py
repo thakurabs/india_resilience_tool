@@ -71,10 +71,13 @@ EXTRA_ARGS = []'''
 SETUP_CELL = '''import json, os, subprocess, sys, time, zipfile
 from arcgis.gis import GIS
 t0 = time.time()
-r = subprocess.run([sys.executable, "-m", "pip", "install", "-q", "eccodes", "thermofeel==2.3.0"],
-                   capture_output=True, text=True)  # thermofeel: outdoor WBGT (CHG-1062)
+r = subprocess.run([sys.executable, "-m", "pip", "install", "-q", "eccodes"], capture_output=True, text=True)
 if r.returncode:
-    raise RuntimeError("pip install eccodes thermofeel failed: " + r.stderr[-500:])
+    raise RuntimeError("pip install eccodes failed: " + r.stderr[-500:])
+# thermofeel (outdoor WBGT, CHG-1062) is optional: if it fails to install, the bulletin goes out without WBGT
+r = subprocess.run([sys.executable, "-m", "pip", "install", "-q", "thermofeel==2.3.0"], capture_output=True, text=True)
+if r.returncode:
+    print("thermofeel not installed; outdoor WBGT left out tonight: " + r.stderr[-300:])
 gis = GIS("home")
 code = "/tmp/reews_code"
 os.makedirs(code, exist_ok=True)

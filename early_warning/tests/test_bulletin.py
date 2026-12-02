@@ -385,4 +385,39 @@ def test_wbgt_column_bands_and_footer_chg1062():
     assert "doi:10.1080/15459620802310770" in page and "weather.metoffice.gov.uk/guides/coast-and-sea/beaufort-scale" in page
     assert h._wbgt_cell(float("nan"), None) == "—" and "#8e1b14" in h._chip("Extreme", h.HEAT) and "#d9541e" in h._chip("Very high", h.HEAT)
     subject, text, _ = b.render(SITE, d, RUN)
-    assert "Outdoor WBGT °C" in text and "30.4 High" in text and "(Gentle breeze)" in text and "[3] Liljegren" in text and "[5] ISO 7243:2017" in text and "[6] US Army" in text
+    assert "Outdoor WBGT °C" in text and "30.4 High" in text and ", Gentle breeze" in text and "[3] Liljegren" in text and "[5] ISO 7243:2017" in text and "[6] US Army" in text
+
+
+def test_plain_text_survives_a_day_without_drying_class():
+    """Regression guard (2026-12-02): a NaN drying class made the plain-text table crash (len of float)."""
+    d = b.bulletin_days(_tables(), [SITE]).assign(drying=float("nan"), et0_mm=float("nan"))
+    subject, text, page = b.render(SITE, d, RUN)
+    assert "DAYS 1-7" in text and b._drying_text(next(d.itertuples())) == "—"
+
+
+def test_wbgt_failure_of_any_kind_never_stops_the_bulletin(monkeypatch):
+    """Crash audit 2026-12-02: WBGT is an extra; an unexpected error leaves the column blank."""
+    import early_warning.wbgt as w
+    monkeypatch.setattr(w, "site_daily_wbgt", lambda *a, **k: (_ for _ in ()).throw(KeyError("valid_time")))
+    d = b.bulletin_days(_tables(), [SITE])
+    assert len(d) and d["wbgt_max_c"].isna().all()
+    b.render(SITE, d, RUN)
+
+
+def test_missing_member_count_does_not_crash_the_email():
+    d = b.bulletin_days(_tables(), [SITE]).assign(members=float("nan"))
+    subject, text, page = b.render(SITE, d, RUN)
+    assert "81 forecasts" in page
+
+
+def test_wind_cell_option_b_gust_in_brackets_and_word_below():
+    """User choice 2026-12-02: "NE 13 (35)" with the Beaufort word under it; no gust, no brackets."""
+    from early_warning import bulletin_html as h
+    cell = h._wind_cell("NE", 13.2, 34.6, "Gentle breeze")
+    assert "NE 13" in cell and "nowrap\">(35)</span>" in cell and cell.index("(35)") < cell.index("Gentle breeze")
+    assert "gust" not in cell
+    plain = h._wind_cell("E", 10.0, float("nan"), "Light breeze")
+    assert "(" not in plain.split("<br>")[0] and "Light breeze" in plain
+    d = b.bulletin_days(_tables(), [SITE])
+    page = h.render_html(SITE, d, RUN, 81, subject="S")
+    assert "Wind (gust)" in page and "strongest gust in brackets" in page

@@ -292,12 +292,16 @@ def test_job_failure_notifies_the_operator_only_when_configured(tmp_path):
     assert not any(c.startswith("notify") for c in fake.calls)
 
 
-def test_job_archive_failure_keeps_the_forecast_published_and_raw_files(tmp_path):
+def test_job_archive_failure_still_sends_the_emails(tmp_path):
+    """Regression guard (2026-12-02 crash audit): an archive failure after publishing used to stop the
+    job before the site emails. The forecast is already published, so the emails still go out, the
+    operator is told, and the archive can be redone later (`arcgis_forecast --archive`)."""
     fake = Fake(archive_raises=RuntimeError("forecast_archive: 3 of 28 adds failed"))
-    rc, status = _run(tmp_path, fake, operator_email="ops@example.org")
-    assert rc == 1 and status["failed_step"] == "archive" and "publish_failure" not in fake.calls
-    assert "clean" not in fake.calls and status["last_success_run"] == "2026112512"
-    assert "adds failed" in fake.notice
+    rc, status = _run(tmp_path, fake, operator_email="ops@example.org", send_email=True)
+    assert rc == 0 and status["status"] == "ok" and "adds failed" in status["archive_error"]
+    assert fake.calls.index("archive") < fake.calls.index("send_emails") and "publish_failure" not in fake.calls
+    assert "notify ops@example.org" in fake.calls and "adds failed" in fake.notice
+    assert status["last_success_run"] == "2026112512"
 
 
 def test_archive_csv_is_monthly_and_a_rerun_replaces_its_rows(tmp_path):
