@@ -379,10 +379,13 @@ written first and the emails go out only after it reads back correctly.
   as of 2 Dec 2026).
 - **Recipients:** a private contacts list per unit, kept outside the repo; each address gets its
   own copy. Test sends go to one address with "[TEST]" in the subject and are not recorded as sent.
-- **New fields:** the Outdoor WBGT, heavy-rain and Beaufort fields need adding to the live tables
-  once (`arcgis_forecast --apply-fields`); until then publishing leaves them out rather than
-  failing (`arcgis_publish.only_known_fields`). As of 2 Dec 2026 this step and the notebook upload
-  were awaiting sign-off.
+- **New fields (live 2 Dec 2026):** `wbgt_max_c`, `wbgt_band`, `wbgt_text`, `heavy_rain` and
+  `beaufort` were added to the live tables with `arcgis_forecast --apply-fields`. The source service
+  has hosted views, which refuse schema changes while `sourceSchemaChangesAllowed` is false, so the
+  step switches it on, adds the fields, switches it back off and then shows the fields in the view
+  (definitions saved first under `<EWS_DATA_DIR>/arcgis/schema_backups/`). Publishing leaves out any
+  field a live table does not have (`arcgis_publish.only_known_fields`). Both Dashboards show
+  "Outdoor WBGT °C" and "Heavy rain" after the temperature column.
 
 ## Limitations, known issues and open items
 

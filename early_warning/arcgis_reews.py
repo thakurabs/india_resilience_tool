@@ -235,10 +235,8 @@ def add_new_columns(table: dict) -> None:
     template = cols[0] if cols else {}
     for k, (title, field) in enumerate(c for c in NEW_COLUMNS if c[1] not in have):
         cols.insert(after + 1 + k, dict(template, title=title, fieldName=field))
-    vf = table.setdefault("dataSettings", {}).setdefault("valueFields", [])
-    for _t, field in NEW_COLUMNS:
-        if field not in vf:
-            vf.append(field)
+    # the table draws columns in valueFields order, so that list follows the column order too
+    table.setdefault("dataSettings", {})["valueFields"] = [c["fieldName"] for c in cols]
     for ds in table.get("datasets", []):
         out = ds.get("outFields")
         if isinstance(out, list) and "*" not in out:

@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import json
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -40,7 +41,7 @@ import pandas as pd
 
 from .arcgis_publish import OUT_DIR, SERVICE_NAME, SERVICE_TITLE, _f, _layer_definition
 from .bulletin import FULL_DAYS, IST, _drying_text, _num, _pct, _rain, bulletin_days, load_run, site_headline
-from .config import ARCGIS_ITEMS
+from .config import ARCGIS_ITEMS, DATA_DIR
 from .sites import Site, load_units
 
 PUBLIC_VIEW_TITLE = f"{SERVICE_TITLE} — public view"
@@ -337,21 +338,55 @@ def missing_fields(gis) -> dict[str, dict[str, list[str]]]:
     return out
 
 
-def apply_fields(gis) -> dict[str, list[str]]:
-    """WRITE: add the missing FIELD_TABLES fields to the source tables, then read back the source and
-    the view. Returns what the view still lacks (a hosted view may need its definition refreshed)."""
+def apply_fields(gis, backup_dir: Path | None = None) -> dict[str, dict[str, list[str]]]:
+    """WRITE: add the missing FIELD_TABLES fields to the source tables and show them in the public view.
+
+    A source with hosted views refuses schema changes while its ``sourceSchemaChangesAllowed`` is false
+    ("Schema changes are not allowed for service"; production was false on 2 Dec 2026). Steps, tested
+    on a throwaway service with a view first: save the current definitions to ``backup_dir``; set
+    ``sourceSchemaChangesAllowed`` true if needed; add the fields to the source tables; put the setting
+    back to its original value; add the new fields to the view tables (``visible: true``), since a view
+    does not pick up fields added to its source on its own. Returns ``missing_fields`` read back after."""
     _item, flc = _find(gis, SERVICE_TITLE)
-    tables = {t.properties.name: t for t in flc.tables}
-    for name, lack in missing_fields(gis)["source"].items():
-        defs = [f for f in FIELD_TABLES[name] if f["name"] in lack]
-        res = tables[name].manager.add_to_definition({"fields": defs})
-        if not res.get("success"):
-            raise RuntimeError(f"adding {lack} to {name}: {res}")
-        print(f"  added to source {name}: {lack}")
+    _vitem, vflc = _find(gis, PUBLIC_VIEW_TITLE)
+    if backup_dir is not None:
+        backup_dir.mkdir(parents=True, exist_ok=True)
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        snap = {"service": dict(flc.properties), "view": dict(vflc.properties),
+                "source_tables": {t.properties.name: dict(t.properties) for t in flc.tables},
+                "view_tables": {t.properties.name: dict(t.properties) for t in vflc.tables}}
+        (backup_dir / f"schema_before_{stamp}.json").write_text(json.dumps(snap, indent=1, default=str), encoding="utf-8")
+    lacking = missing_fields(gis)
+    if lacking["source"]:
+        allowed = flc.properties.get("sourceSchemaChangesAllowed")
+        if allowed is False:
+            if not flc.manager.update_definition({"sourceSchemaChangesAllowed": True}).get("success"):
+                raise RuntimeError("could not allow schema changes on the source service")
+            print("  sourceSchemaChangesAllowed: false -> true (temporarily)")
+        try:
+            tables = {t.properties.name: t for t in _find(gis, SERVICE_TITLE)[1].tables}
+            for name, lack in lacking["source"].items():
+                defs = [f for f in FIELD_TABLES[name] if f["name"] in lack]
+                res = tables[name].manager.add_to_definition({"fields": defs})
+                if not res.get("success"):
+                    raise RuntimeError(f"adding {lack} to {name}: {res}")
+                print(f"  added to source {name}: {lack}")
+        finally:
+            if allowed is False:
+                res = _find(gis, SERVICE_TITLE)[1].manager.update_definition({"sourceSchemaChangesAllowed": False})
+                print(f"  sourceSchemaChangesAllowed restored to false: {res.get('success')}")
+    view_lack = missing_fields(gis)["view"]
+    if view_lack:
+        vtables = {t.properties.name: t for t in _find(gis, PUBLIC_VIEW_TITLE)[1].tables}
+        for name, lack in view_lack.items():
+            res = vtables[name].manager.update_definition({"fields": [{"name": n, "visible": True} for n in lack]})
+            if not res.get("success"):
+                raise RuntimeError(f"showing {lack} in view {name}: {res}")
+            print(f"  shown in view {name}: {lack}")
     after = missing_fields(gis)
-    if after["source"]:
-        raise RuntimeError(f"source still lacks {after['source']}")
-    return after["view"]
+    if after["source"] or after["view"]:
+        raise RuntimeError(f"still missing after the update: {after}")
+    return after
 
 
 def _find(gis, title: str):
@@ -511,8 +546,8 @@ def main(argv: list[str] | None = None) -> int:
     if gis is not None:
         print(f"Fields missing (read-only check): {missing_fields(gis)}")
     if args.apply_fields:
-        view_lack = apply_fields(gis)
-        print(f"  view still lacks: {view_lack or 'nothing'}")
+        after = apply_fields(gis, backup_dir=DATA_DIR / "arcgis" / "schema_backups")
+        print(f"  fields missing after the update: {after}")
     if args.apply_schema:
         for d in apply_schema(gis):
             print(f"  done: {d}")

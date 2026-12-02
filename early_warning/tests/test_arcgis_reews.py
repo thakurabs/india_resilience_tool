@@ -128,6 +128,7 @@ def test_align_adds_wbgt_and_heavy_rain_columns_once_chg1062():
     cols = [c["fieldName"] for c in _w(new, ar.TABLE)["columnSettings"]]
     i = cols.index("temp_text")
     assert cols[i + 1:i + 3] == ["wbgt_text", "heavy_rain"] and cols.count("wbgt_text") == 1
-    assert {"wbgt_text", "heavy_rain"} <= set(_w(new, ar.TABLE)["dataSettings"]["valueFields"])
+    vf = _w(new, ar.TABLE)["dataSettings"]["valueFields"]
+    assert vf == cols and vf[i + 1:i + 3] == ["wbgt_text", "heavy_rain"]   # the table draws columns in this order
     assert "Outdoor WBGT" in _w(new, ar.TABLE)["moreInfo"] and "Beaufort" in _w(new, ar.TABLE)["moreInfo"]
     assert ar.align_with_email(new) == new and ar.check_dashboard(new) == []
