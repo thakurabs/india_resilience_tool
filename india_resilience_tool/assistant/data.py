@@ -16,6 +16,7 @@ from typing import Optional
 
 import pandas as pd
 
+from india_resilience_tool.assistant.catalogue import missing_columns
 from india_resilience_tool.assistant.model_policy import excluded_models
 from india_resilience_tool.assistant.sources import DataSources, resolve_sources
 from india_resilience_tool.config.metrics_registry import METRICS_BY_SLUG
@@ -54,10 +55,17 @@ def _timed(method):
 class BundleReader:
     """Cached reader over ``<bundle_root>/metrics/<slug>/...`` district files."""
 
-    def __init__(self, bundle_root: "Path | DataSources") -> None:
-        # Paths come only from DataSources (CHG-1046); a plain path is resolved the same way.
+    def __init__(self, bundle_root: "Path | DataSources", *, check_columns: bool = False) -> None:
+        """
+        Args:
+            bundle_root: Resolved sources, or a bundle path resolved the same way (CHG-1046).
+            check_columns: Check each master against the catalogue's published-selection
+                mapping when it is first read, and fail loudly on a mismatch (CHG-1064).
+        """
         self.sources = bundle_root if isinstance(bundle_root, DataSources) else resolve_sources(Path(bundle_root))
         self.bundle_root = self.sources.bundle_root
+        self.check_columns = check_columns
+        self._checked: set[tuple[str, str, str]] = set()
         self._recomputed: dict[tuple[str, str, str], pd.DataFrame] = {}
         #: Seconds spent in public reads since construction (CHG-1023 stage timing).
         self.read_seconds = 0.0
@@ -86,6 +94,13 @@ class BundleReader:
     def _master_values(self, slug: str, state: str, level: str) -> pd.DataFrame:
         """One state's master as published, or recomputed without excluded models (CHG-1001)."""
         path = self._state_file(slug, "masters", state, level=level)
+        if self.check_columns and (slug, state, level) not in self._checked:
+            missing = missing_columns(slug, _read(path).columns)
+            if missing:
+                raise ValueError(
+                    f"The published {slug} master for {state} ({level}) lacks {len(missing)} column(s) the "
+                    f"catalogue expects, e.g. {missing[0]}; update catalogue.published_selections (CHG-1064)")
+            self._checked.add((slug, state, level))
         excluded = excluded_models(slug)
         if not excluded:
             return _read(path)
@@ -152,8 +167,18 @@ class BundleReader:
         frames = [frame for frame in frames if not frame.empty]
         return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame(columns=columns)
 
-    def places(self, slug: str) -> list[Place]:
-        """Every district published for ``slug``."""
+    def places(self, slug: Optional[str] = None) -> list[Place]:
+        """Every published district: from the published geometry (CHG-1065), else from ``slug``'s masters.
+
+        The geometry is the published list of districts, so a district missing from one
+        metric is still recognised by name. Bundles without geometry (test fixtures) fall
+        back to the masters of ``slug``.
+        """
+        named = self.sources.districts()
+        if named:
+            return [Place(state, district, key) for state, district, key in named]
+        if slug is None:
+            return []
         frame = self.master(slug)
         if frame.empty:
             return []

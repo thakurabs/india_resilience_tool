@@ -14,6 +14,7 @@ import pandas as pd
 import pytest
 import requests
 
+from india_resilience_tool.assistant import catalogue as catalogue_module
 from india_resilience_tool.assistant.catalogue import PROFILE_HEADLINES
 from india_resilience_tool.assistant.cli import render
 from india_resilience_tool.assistant.llm import OllamaModel, ScriptedModel
@@ -38,8 +39,11 @@ def _write_metric(root: Path, slug: str, *, snapshot: bool = False, stats: tuple
             if snapshot:
                 row[f"{prefix}__snapshot__Current__mean"] = 0.1 * (i + 1)
             else:
-                for scenario, period, base in [("historical", "1990-2010", 50), ("ssp245", "2040-2060", 80),
-                                               ("ssp585", "2040-2060", 95)]:
+                # Every published pair (CHG-1064 mapping); tests read the 1990-2010 and 2040-2060 values.
+                for scenario, period, base in [("historical", "1990-2010", 50), ("ssp245", "2020-2040", 70),
+                                               ("ssp245", "2040-2060", 80), ("ssp245", "2060-2080", 90),
+                                               ("ssp585", "2020-2040", 75), ("ssp585", "2040-2060", 95),
+                                               ("ssp585", "2060-2080", 110)]:
                     for stat in stats:
                         row[f"{prefix}__{scenario}__{period}__{stat}"] = float(base + 10 * i)
             rows.append(row)
@@ -337,9 +341,17 @@ def test_unstated_statistic_defaults_to_the_ensemble_median(bundle: Path) -> Non
     assert flood["future"] is not None  # the snapshot is one value stored as "mean"
 
 
-def test_a_mean_only_metric_falls_back_to_the_mean_and_says_so(tmp_path: Path) -> None:
-    # CHG-1038: r95p_interannual_variability publishes only a mean; an unstated statistic uses it.
+def _mean_only(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make the catalogue treat every metric as published with a mean only (CHG-1064 mapping)."""
+    original = catalogue_module.published_selections
+    monkeypatch.setattr(catalogue_module, "published_selections",
+                        lambda slug: frozenset(s for s in original(slug) if s[2] == "mean"))
+
+
+def test_a_mean_only_metric_falls_back_to_the_mean_and_says_so(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # CHG-1038: a metric published with a mean only (r95p before CHG-1041); an unstated statistic uses it.
     cv = "r95p_interannual_variability"
+    _mean_only(monkeypatch)
     _write_metric(tmp_path, cv, stats=("mean",))
     model = ScriptedModel([_task("rank", state="Alpha", limit=1), _choose(cv), "Akola leads."])
     answer = Assistant(model, tmp_path, slugs=(cv,)).ask("Where in Alpha does very wet rainfall vary most?")
@@ -347,8 +359,9 @@ def test_a_mean_only_metric_falls_back_to_the_mean_and_says_so(tmp_path: Path) -
     assert "published as an ensemble mean only" in " ".join(answer.notes)
 
 
-def test_a_stated_median_is_not_replaced_by_the_mean(tmp_path: Path) -> None:
+def test_a_stated_median_is_not_replaced_by_the_mean(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     cv = "r95p_interannual_variability"
+    _mean_only(monkeypatch)
     _write_metric(tmp_path, cv, stats=("mean",))
     model = ScriptedModel([_task("rank", state="Alpha", limit=1, statistic="median"), _choose(cv)] * 6)
     answer = Assistant(model, tmp_path, slugs=(cv,)).ask("Rank Alpha districts by the median rainfall variability")
@@ -421,7 +434,8 @@ def test_ollama_streams_and_records_timing_reasoning_and_tokens(
     replies = iter([json.dumps(_task("rank", state="Alpha", limit=1)), json.dumps(_choose(SLUG)), "Akola leads."])
     monkeypatch.setattr("india_resilience_tool.assistant.llm.requests.post",
                         lambda *args, **kwargs: _StreamedReply(next(replies)))
-    answer = Assistant(OllamaModel(think="medium"), bundle, slugs=METRICS).ask("Rank the heat days in Alpha.")
+    answer = Assistant(OllamaModel(think="medium"), bundle, slugs=METRICS,
+                       warm_up=False).ask("Rank the heat days in Alpha.")
     metrics = [step["model_metrics"] for step in answer.trace if step["step"] in ("task", "metrics", "explain")]
     assert len(metrics) == 3
     for item in metrics:
@@ -559,3 +573,80 @@ def test_a_failed_low_reasoning_plan_is_retried_once_at_medium(bundle: Path) -> 
     assert model.think == "low" and any(step["step"] == "escalate" for step in answer.trace)
     # CHG-1058 regression: printing an answer that needed the retry used to crash with KeyError: 'seconds'.
     assert "retry at medium" in render(answer) and "retry at medium" in render(answer, show_trace=True)
+
+
+# ----- start-up: fixed selection mapping, geometry districts, model warm-up, task prompt (CHG-1064..1067) ------
+def test_published_selections_follow_the_three_groups() -> None:
+    standard = catalogue_module.published_selections(SLUG)
+    assert len(standard) == 14 and ("historical", "1990-2010", "median") in standard
+    assert catalogue_module.published_selections(FLOOD) == {("snapshot", "Current", "mean")}
+    sea = catalogue_module.published_selections("relative_sea_level_change_mm")
+    assert len(sea) == 12 and not any(scenario == "historical" for scenario, _, _ in sea)
+
+
+def _write_geometry(bundle: Path, districts: dict[str, list[str]]) -> None:
+    folder = bundle / "geometry" / "admin" / "district"
+    folder.mkdir(parents=True)
+    for state, names in districts.items():
+        features = [{"type": "Feature", "geometry": None, "properties": {
+            "district_name": name, "district_key": f"{state.lower()}|{name.lower()}"}} for name in names]
+        (folder / f"state={state}.geojson").write_text(json.dumps({"type": "FeatureCollection", "features": features}))
+
+
+def test_a_master_lacking_a_promised_column_fails_loudly(bundle: Path) -> None:
+    # A republish that drops a column must not pass silently (CHG-1064 guard on read).
+    _write_geometry(bundle, {"Alpha": ["Nagpur", "Wardha", "Akola"], "Beta": ["Akola", "Kota"]})
+    prefix = METRICS_BY_SLUG[SLUG].periods_metric_col
+    path = bundle / "metrics" / SLUG / "masters" / "admin" / "district" / "state=Alpha.parquet"
+    pd.read_parquet(path).drop(columns=[f"{prefix}__ssp585__2060-2080__median"]).to_parquet(path)
+    assistant, _ = _assistant(bundle, [_task("rank", state="Alpha", limit=1), _choose(SLUG), "ok"])
+    answer = assistant.ask("Which Alpha district has the most heat days?")
+    assert answer.kind == "error" and "catalogue.published_selections" in answer.text
+
+
+def test_districts_come_from_the_published_geometry(bundle: Path) -> None:
+    # A district with geometry but no row in the first metric is still recognised (CHG-1065).
+    _write_geometry(bundle, {"Alpha": ["Nagpur", "Wardha", "Akola", "Gondia"], "Beta": ["Akola", "Kota"]})
+    assistant, _ = _assistant(bundle, [])
+    assert "Gondia" in {place.district for place in assistant.places} and len(assistant.places) == 6
+
+
+def test_ollama_keeps_the_model_loaded_and_warm_up_loads_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = []
+
+    class _Loaded:
+        def raise_for_status(self) -> None:
+            return None
+
+    monkeypatch.setattr("india_resilience_tool.assistant.llm.requests.post",
+                        lambda url, json=None, **kwargs: calls.append((url, json)) or _Loaded())
+    OllamaModel().warm_up()
+    assert calls[0][0].endswith("/api/generate") and calls[0][1]["keep_alive"] == "30m"
+    calls.clear()
+    monkeypatch.setattr("india_resilience_tool.assistant.llm.requests.post",
+                        lambda url, json=None, **kwargs: calls.append((url, json)) or _StreamedReply("ok"))
+    OllamaModel().chat([{"role": "user", "content": "hi"}])
+    assert calls[0][1]["keep_alive"] == "30m"
+
+
+def test_the_task_prompt_lists_every_field_and_todays_date(bundle: Path) -> None:
+    from datetime import date
+
+    from india_resilience_tool.assistant.planner import TASK_SCHEMA, Planner
+
+    prompt = Planner(ScriptedModel([]), {}, [], today=date(2026, 12, 2)).task_prompt()
+    assert "Today's date is 02 December 2026." in prompt
+    for name, spec in TASK_SCHEMA["properties"].items():
+        assert spec.get("description") and f"- {name}" in prompt
+    for name in TASK_SCHEMA["properties"]["daily"]["properties"]:
+        assert f"  - {name}" in prompt
+
+
+def test_a_model_reading_equal_to_the_default_is_not_called_a_default(bundle: Path) -> None:
+    # "Next thirty years" read as 2040-2060 used to be labelled "your question gave no time period" because
+    # the value equals the default (CHG-1067 regression guard; selection-honesty ruling 2026-11-29).
+    assistant, _ = _assistant(bundle, [_task("rank", state="Alpha", limit=1, scenario=None, period="2040-2060"),
+                                       _choose(SLUG), "Akola leads."])
+    answer = assistant.ask("Which Alpha district will have the most heat days over the next thirty years?")
+    assert answer.plan.origins["period"].origin == "model"
+    assert "gave no time period" not in answer.text and "interpretation, not a default" in answer.text

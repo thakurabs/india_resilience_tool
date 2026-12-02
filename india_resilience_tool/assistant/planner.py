@@ -21,6 +21,7 @@ import json
 import re
 import time
 from dataclasses import asdict, dataclass, field
+from datetime import date
 from typing import Any, Optional
 
 from india_resilience_tool.assistant.catalogue import DEFAULTS, SNAPSHOT, MetricEntry
@@ -54,42 +55,94 @@ SCENARIOS = ("historical", "ssp245", "ssp585")
 
 _NULLABLE_STRING = {"type": ["string", "null"]}
 _NULLABLE_NUMBER = {"type": ["number", "null"]}
+
+
+def _described(spec: dict[str, Any], text: str) -> dict[str, Any]:
+    """A schema property with its meaning; the meaning is also written into the prompt (CHG-1067)."""
+    return {**spec, "description": text}
+
+
 TASK_SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {
-        "task": {"type": "string", "enum": list(TASKS)},
-        "places": {"type": "array", "items": {"type": "string"}, "maxItems": 10},
-        "state": _NULLABLE_STRING,
-        "level": {"type": "string", "enum": ["district", "block"]},
-        "limit": {"type": ["integer", "null"]},
-        "scenario": {"type": ["string", "null"], "enum": [*SCENARIOS, None]},
-        "period": _NULLABLE_STRING,
-        "statistic": {"type": ["string", "null"], "enum": ["mean", "median", None]},
-        "compare_scenario": {"type": ["string", "null"], "enum": [*SCENARIOS, None]},
-        "compare_period": _NULLABLE_STRING,
-        "families": {"type": "array", "items": {"type": "string", "enum": list(FAMILIES)}, "maxItems": 4},
-        "daily": {"type": ["object", "null"], "properties": {
-            "variable": {"type": "string", "enum": ["pr", "tasmax", "tasmin", "tas"]},
-            "source": {"type": "string", "enum": list(DAILY_SOURCES)},
-            "first_year": {"type": ["integer", "null"]}, "last_year": {"type": ["integer", "null"]},
-            "months": {"type": "array", "items": {"type": "integer"}, "maxItems": 12},
-            "statistic": {"type": "string", "enum": list(DAILY_STATISTICS)},
-            "operation": {"type": "string", "enum": list(DAILY_OPERATIONS)},
-            "daily_comparator": {"type": ["string", "null"], "enum": [*COMPARATORS, None]},
-            "daily_value": _NULLABLE_NUMBER,
-            "annual_comparator": {"type": ["string", "null"], "enum": [*COMPARATORS, None]},
-            "annual_value": _NULLABLE_NUMBER,
-            "windows": {"type": "array", "items": {"type": "array", "items": {"type": "integer"}, "maxItems": 2},
-                        "maxItems": 2},
+        "task": _described({"type": "string", "enum": list(TASKS)}, "one task from the list above"),
+        "places": _described({"type": "array", "items": {"type": "string"}, "maxItems": 10},
+                             "every place the user names, spelled as written"),
+        "state": _described(_NULLABLE_STRING, "the state the user names, else null"),
+        "level": _described({"type": "string", "enum": ["district", "block"]},
+                            "district, or block only for a ranking within one named state"),
+        "limit": _described({"type": ["integer", "null"]}, "how many places the user wants in a ranking, else null"),
+        "scenario": _described({"type": ["string", "null"], "enum": [*SCENARIOS, None]},
+                               "emissions scenario the user states or describes in words (ssp245 intermediate or "
+                               "moderate action; ssp585 very high, or emissions that keep rising; historical for past "
+                               "model runs), else null"),
+        "period": _described(_NULLABLE_STRING, "the later 20-year period the user states or describes (2020-2040, "
+                                               "2040-2060, 2060-2080, or 1990-2010 with historical); for a span such "
+                                               "as 'the next 30 years' or 'by 2050', the period containing its end "
+                                               "year counted from today's date; else null"),
+        "statistic": _described({"type": ["string", "null"], "enum": ["mean", "median", None]},
+                                "ensemble statistic only if the user says mean or median, else null"),
+        "compare_scenario": _described({"type": ["string", "null"], "enum": [*SCENARIOS, None]},
+                                       "for a change: the scenario it is measured from, else null"),
+        "compare_period": _described(_NULLABLE_STRING, "for a change: the earlier period it is measured from "
+                                                       "(usually 1990-2010), else null"),
+        "families": _described({"type": "array", "items": {"type": "string", "enum": list(FAMILIES)}, "maxItems": 4},
+                               "hazard groups the question is about; [] for profile, advice and unsupported"),
+        "daily": _described({"type": ["object", "null"], "properties": {
+            "variable": _described({"type": "string", "enum": ["pr", "tasmax", "tasmin", "tas"]},
+                                   "pr rainfall, tasmax daily maximum, tasmin daily minimum, tas daily mean temperature"),
+            "source": _described({"type": "string", "enum": list(DAILY_SOURCES)},
+                                 "projection (climate models), or observed only if the user says observed or records"),
+            "first_year": _described({"type": ["integer", "null"]}, "first year the user states, else null"),
+            "last_year": _described({"type": ["integer", "null"]}, "last year the user states, else null"),
+            "months": _described({"type": "array", "items": {"type": "integer"}, "maxItems": 12},
+                                 "month numbers of a season (1-12); [] for the whole year"),
+            "statistic": _described({"type": "string", "enum": list(DAILY_STATISTICS)},
+                                    "count of days meeting the daily condition, longest spell of such days, total, or "
+                                    "mean, per year"),
+            "operation": _described({"type": "string", "enum": list(DAILY_OPERATIONS)},
+                                    "series (yearly values and their average), trend, variability (change in "
+                                    "year-to-year spread), or crossing (when the yearly value first reaches a level)"),
+            "daily_comparator": _described({"type": ["string", "null"], "enum": [*COMPARATORS, None]},
+                                           "comparison for the user's daily threshold, else null"),
+            "daily_value": _described(_NULLABLE_NUMBER, "the user's daily threshold (for example 41 for days above "
+                                                        "41°C), else null"),
+            "annual_comparator": _described({"type": ["string", "null"], "enum": [*COMPARATORS, None]},
+                                            "comparison for the user's yearly level in a crossing, else null"),
+            "annual_value": _described(_NULLABLE_NUMBER, "the user's yearly level in a crossing, else null"),
+            "windows": _described({"type": "array", "items": {"type": "array", "items": {"type": "integer"},
+                                                              "maxItems": 2}, "maxItems": 2},
+                                  "for variability: two [first year, last year] windows to compare, else []"),
         }, "required": ["variable", "source", "statistic", "operation", "first_year", "last_year", "months",
                         "daily_comparator", "daily_value", "annual_comparator", "annual_value"]},
-        "clarify_question": _NULLABLE_STRING,
-        "clarify_options": {"type": "array", "items": {"type": "string"}, "maxItems": 4},
-        "unsupported_category": {"type": ["string", "null"], "enum": [*UNSUPPORTED_CATEGORIES, None]},
-        "unsupported_reason": _NULLABLE_STRING,
+            "only for task daily: the custom calculation on daily series, else null"),
+        "clarify_question": _described(_NULLABLE_STRING, "for task clarify: one short question, else null"),
+        "clarify_options": _described({"type": "array", "items": {"type": "string"}, "maxItems": 4},
+                                      "for task clarify: two to four answers to choose from, else []"),
+        "unsupported_category": _described({"type": ["string", "null"], "enum": [*UNSUPPORTED_CATEGORIES, None]},
+                                           "for task unsupported: why it cannot be answered, else null"),
+        "unsupported_reason": _described(_NULLABLE_STRING, "for task unsupported: one plain sentence, else null"),
     },
-    "required": ["task", "places", "families", "clarify_question", "clarify_options"],
+    # Selections are required so the model decides each one (value or null) instead of omitting it (CHG-1067).
+    "required": ["task", "places", "families", "scenario", "period", "statistic", "compare_scenario",
+                 "compare_period", "clarify_question", "clarify_options"],
 }
+
+
+def field_guide(schema: dict[str, Any], indent: str = "") -> str:
+    """One line per schema field with its allowed values and meaning, for the prompt (CHG-1067).
+
+    Generated from the schema sent to the backend, so the prompt and the schema cannot drift.
+    Backends that do not enforce the schema still see every field and what it means.
+    """
+    lines = []
+    for name, spec in schema.get("properties", {}).items():
+        values = [value for value in spec.get("enum", []) if value is not None]
+        allowed = f" [{', '.join(map(str, values))}]" if values and len(values) <= 6 else ""
+        lines.append(f"{indent}- {name}{allowed}: {spec.get('description', '')}")
+        if spec.get("properties"):
+            lines.append(field_guide(spec, indent + "  "))
+    return "\n".join(lines)
 METRIC_SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {
@@ -134,6 +187,10 @@ def metric_schema(task: str, slugs: list[str]) -> dict[str, Any]:
 
 _TASK_GUIDE = """You read a user's question about climate in Indian districts and blocks and return a JSON task.
 You never compute numbers. Code runs the analysis on published climate-model data.
+Today's date is {today}.
+
+JSON fields (allowed values in brackets):
+{fields}
 
 Tasks:
 - profile: overview of one place's climate hazards ("main concerns", "tell me about"). places = [one place].
@@ -164,7 +221,7 @@ Decision rules (apply in order):
 Rules:
 - families: hazard groups the question is about: {families}. Leave [] for profile, advice and unsupported.
 - Put every place the user names in places, spelled as written. Use state only if the user names it.
-- Leave scenario, period and statistic null unless the user states them. Mid-century = 2040-2060, near term = 2020-2040, late century = 2060-2080, high emissions = ssp585, intermediate = ssp245.
+- Leave scenario, period and statistic null unless the user states or describes them. Mid-century = 2040-2060, near term = 2020-2040, late century = 2060-2080, high emissions = ssp585, intermediate = ssp245.
 - "historical" with 1990-2010 is a model simulation of past years, not observations or today's climate.
 - Never invent a number. Thresholds and cutoffs come only from the user's words.
 - Published temperature thresholds: daily maximum 30 and 35°C, nights above 25 and 28°C, nights at or below 10 and 5°C,
@@ -366,11 +423,22 @@ class Planner:
     """Turns a user turn into a checked ``Plan`` with at most two short model steps."""
 
     def __init__(self, model: ChatModel, catalogue: dict[str, MetricEntry], places: list[Place],
-                 daily: Optional[DailyClimateReader] = None) -> None:
+                 daily: Optional[DailyClimateReader] = None, *, today: Optional[date] = None) -> None:
+        """
+        Args:
+            today: Date written into the task prompt; the current date when omitted (CHG-1067).
+        """
         self.model = model
         self.catalogue = catalogue
         self.places = places
         self.daily = daily
+        self.today = today
+
+    def task_prompt(self) -> str:
+        """The task-step system prompt: guide, today's date and the generated field list (CHG-1067)."""
+        today = self.today or date.today()
+        return _TASK_GUIDE.format(families=", ".join(FAMILIES), today=today.strftime("%d %B %Y"),
+                                  fields=field_guide(TASK_SCHEMA))
 
     # ----- model steps ---------------------------------------------------------------------
     def _ask_model(self, system: str, user: str, schema: dict[str, Any], check, trace: list,
@@ -399,7 +467,7 @@ class Planner:
 
     def plan(self, turn: Turn, trace: list) -> tuple[Optional[Plan], list[str]]:
         """Return a checked plan, or None with the reasons the model could not fix."""
-        system = _TASK_GUIDE.format(families=", ".join(FAMILIES))
+        system = self.task_prompt()
         resolved: dict[str, Any] = {}
 
         def check_task(raw: dict[str, Any]) -> list[str]:
@@ -474,8 +542,12 @@ class Planner:
                 choice = Choice(said, USER)
             elif proposed in named[name]:
                 choice = Choice(proposed, USER)
+            elif proposed and inherited is not None and proposed == getattr(turn.previous, name):
+                choice = Choice(proposed, inherited.origin, inherited=True)  # kept from the earlier question
             elif proposed:
-                choice = Choice(proposed, MODEL if proposed != DEFAULTS[name] else DEFAULT)
+                # The prompt asks for null unless the wording states or describes a value, so a proposed
+                # value is the model's reading even when it equals the default (CHG-1067; ruling 2026-11-29).
+                choice = Choice(proposed, MODEL)
             elif inherited is not None:
                 choice = Choice(getattr(turn.previous, name), inherited.origin, inherited=True)
             else:

@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import threading
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -108,21 +109,40 @@ class Assistant:
     )
 
     def __init__(self, model: ChatModel, bundle_root: Optional[Path] = None,
-                 slugs: tuple[str, ...] = ALL_METRICS, *, daily_root: Optional[Path] = None) -> None:
+                 slugs: tuple[str, ...] = ALL_METRICS, *, daily_root: Optional[Path] = None,
+                 warm_up: bool = True) -> None:
+        """
+        Args:
+            model: Chat backend.
+            bundle_root: Published bundle; resolved from the environment when omitted.
+            slugs: Metrics to catalogue (all permitted metrics by default).
+            daily_root: Optional daily series folder.
+            warm_up: Load the model in the background now, if the backend supports it (CHG-1066).
+        """
         started = time.perf_counter()
         # Every location the assistant reads is resolved here, once (CHG-1046; see sources.py).
         self.sources = resolve_sources(bundle_root, daily_root)
         self.model = model
-        self.reader = BundleReader(self.sources)
+        if warm_up and callable(getattr(model, "warm_up", None)):
+            # Load a local model while the catalogue is built (CHG-1066); errors are logged only.
+            threading.Thread(target=self._warm_up, name="irt-assistant-warm-up", daemon=True).start()
+        self.reader = BundleReader(self.sources, check_columns=True)  # mapping checked on read (CHG-1064)
         self.catalogue = build_catalogue(self.sources, slugs)
         if not self.catalogue:
             raise FileNotFoundError(f"No published metrics under {self.sources.bundle_root}")
         self._block_catalogue: Optional[dict[str, MetricEntry]] = None
-        self.places = self.reader.places(next(iter(self.catalogue)))
+        self.places = self.reader.places(next(iter(self.catalogue)))  # published geometry first (CHG-1065)
         self.daily = DailyClimateReader(self.sources.daily_root, excluded_models=daily_excluded_models())
         self.planner = Planner(model, self.catalogue, self.places, self.daily)
         #: Seconds to build the catalogue and readers; reported once, with the first answer.
         self.startup_seconds: Optional[float] = time.perf_counter() - started
+
+    def _warm_up(self) -> None:
+        try:
+            seconds = self.model.warm_up()
+            _LOG.info("Ask IRT model %s loaded in %.1f s", getattr(self.model, "name", "?"), seconds)
+        except ModelError as exc:
+            _LOG.warning("Ask IRT model warm-up failed: %s", exc)
 
     #: Thinking level for one retry when planning fails at a lower level (CHG-1024).
     escalation_think = "medium"

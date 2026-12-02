@@ -161,6 +161,11 @@ Start the dashboard with `streamlit run main.py` and select **Ask IRT**.
 The Streamlit server needs access to the published `processed_optimised` bundle
 and a running Ollama instance with `gpt-oss:20b`. It connects to
 `localhost:11434` by default and respects `IRT_ASSISTANT_OLLAMA_URL`.
+On start-up the assistant loads the model in the background and asks Ollama to keep it
+loaded for 30 minutes after each request (CHG-1066). The metric catalogue opens no files:
+published scenario, period and statistic combinations come from a fixed mapping in
+`catalogue.py`, checked against each master when it is first read, and district names come
+from the published geometry (CHG-1064, CHG-1065).
 The chat stays available when switching dashboard views in the same session.
 Use **New chat** to clear the conversation. Reloading the browser starts a new session.
 
@@ -203,13 +208,15 @@ The JRC flood layers are present-day snapshots without scenarios. Blocks are ran
 within one named state.
 
 A value the assistant read from the user's wording (for example SSP5-8.5 for "if emissions keep
-rising") is called its interpretation, never a default, so the user can check it (user ruling
-2026-11-29). Profiles add a caveat under the drought row (yearly measures cannot show dry breaks
+rising") is called its interpretation, never a default, even when it equals the default, so the
+user can check it (user ruling 2026-11-29, CHG-1067). The task prompt carries today's date and
+a field list generated from its JSON schema; a span such as "the next 30 years" maps to the
+published period containing its end year. Profiles add a caveat under the drought row (yearly measures cannot show dry breaks
 during the monsoon) and say "not coastal" for sea level inland (CHG-1039).
 
 When the user names no statistic, answers use the ensemble median (CHG-1038); the
-three metrics published with a mean only (the two JRC flood snapshots and
-`r95p_interannual_variability`) use that value and say so. Unstated scenario and period
+two metrics published with a mean only (the JRC flood snapshots) use that value and
+say so. Unstated scenario and period
 default to SSP2-4.5 and 2040–2060 (draft defaults); the median and the 1990–2010
 comparison are reviewed defaults. Reference wording ("baseline", "reference period",
 "historical", "1990–2010") means the comparison when a later time or scenario is also

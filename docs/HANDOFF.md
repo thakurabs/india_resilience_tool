@@ -118,6 +118,10 @@ This file is the **persistent** project handoff + change ledger used by AI agent
 | CHG-1058 (Ask IRT) | APPLIED (user-confirmed) | `india_resilience_tool/assistant/cli.py`, `tests/test_assistant_loop.py` | CLI timing line shows "retry at medium" instead of crashing on the escalation step. | Regression test added. | b7e6f4a | Label also used by early-warning commit `b271db7`. |
 | CHG-1062 | APPLIED (user-confirmed) | `assistant/ARCHITECTURE.md`, `AGENTS.md`, `docs/HANDOFF.md` | ARCHITECTURE.md describes the code at `b7e6f4a` (progress table, rulings 10–13, runtime flow as built, data-access and observability notes). Change-record rule: commit hash is the identity, labels may repeat, HANDOFF updated in the change's own commit. | Documentation only. | 5304cb2 | — |
 | CHG-1063 | APPLIED (user-confirmed) | `assistant/codebase/index.html` (removed), `assistant/ARCHITECTURE.md`, `MANIFEST.md` | Retired the hand-built interactive codebase map (snapshot `5238862`, 24 Nov; it still showed `plan.py` and `hospital_capacity.py` and lacked `planner.py`, `sources.py` and five other modules). ARCHITECTURE.md "Runtime flow (as built)" replaces it. | Documentation only. | this commit | Untracked draft copy left in `scratch/assistant-codebase/`. |
+| CHG-1064 | APPLIED (user-confirmed) | `india_resilience_tool/assistant/{catalogue,data,loop}.py`, `tests/test_assistant_loop.py` | Catalogue takes published selections from a fixed mapping (standard, JRC snapshot, sea level without historical) and opens no files; each master is checked against it on first read and a mismatch fails loudly. | Start-up 18.6 s → 2.0 s; all 2,160 published state files match the mapping (0 violations); related tests pass. | this commit | `parse_master_columns` removed (no other users). |
+| CHG-1065 | APPLIED (user-confirmed) | `india_resilience_tool/assistant/{sources,data,loop}.py`, tests | District list from the published geometry instead of the first metric's masters. | 784 geometry districts match the keys of all 60 metrics exactly. | this commit | Fixtures without geometry fall back to the masters. |
+| CHG-1066 | APPLIED (user-confirmed) | `india_resilience_tool/assistant/{llm,loop}.py`, tests | Ollama `keep_alive` 30 min on every request; background `warm_up()` at start-up with the same `num_ctx` (a different `num_ctx` forced a second 16 s load). | First call's load 13–17 s → 0.01 s when the model is resident; answers 4–14 s. | this commit | Hosted backends need no warm-up; the method is Ollama-only. |
+| CHG-1067 | APPLIED (user-confirmed) | `india_resilience_tool/assistant/planner.py`, tests, `README.md` | Field descriptions in `TASK_SCHEMA`, written into the prompt by `field_guide`; today's date in the prompt; selection fields required; span rule (i) in the period description; a proposed value is the model's reading even when it equals the default. | "Next thirty years if emissions keep rising" now reads SSP5-8.5 2040-2060, labelled as the assistant's interpretation (was 2020-2040, or "your question gave no time period"). Regression test added. | this commit | Span rule is in the prompt only; D2 adds the code mapping and the measured set. |
 | CHG-0001 | SUGGESTED |  |  |  |  |  |
 
 Statuses:
@@ -158,10 +162,14 @@ Add sections per file as needed:
 - [ ] Unverified offsets at Karwar (Karnataka) and Point Calimere (Tamil Nadu).
 - [ ] Presentation, publication into `processed_optimised`, Read the Docs section: each a separately approved step.
 
-### IRT assistant prototype (active, CHG-1001..1062, 2026-12-01)
+### IRT assistant prototype (active, CHG-1001..1067, 2026-12-02)
 
 - [x] Selections read by role and labelled honestly (CHG-1036, CHG-1044); median default (CHG-1038); headline set with drought caveat (CHG-1039); method parameters (CHG-1040); per-model crossing years (CHG-1047); one data-access module (CHG-1046); rainfall variability fixed and published (CHG-1041). Code at `b7e6f4a`; `assistant/ARCHITECTURE.md` updated to match (CHG-1062).
-- [ ] Next: walk through the runtime flow step by step (ARCHITECTURE.md "Runtime flow (as built)") to decide flow improvements and features.
+- [x] Runtime-flow walkthrough steps 1–3 done; start-up, warm-up and task-prompt fixes CHG-1064..1067.
+- [ ] Next: walkthrough steps 4–8 (metric shortlist and choice, execution, answer, disclosures).
+- [ ] Explanation step calls a +29.4% change "29.4 percentage points"; method note shows raw column names; findings say "ssp585 2020-2040" (step 7).
+- [ ] "How many hot days will Pune have by 2050?" is classed as daily and declined when daily series are off, instead of using the published extreme-heat days (same at HEAD before CHG-1067).
+- [ ] Held-out selection questions to be written by a fresh session (prompt given in chat 2026-12-02).
 - [ ] Intent accuracy (D2): about 40 reworded questions with expected scenario and period ("next thirty years" was misread as 2020–2040), reviewed by the user, then scored at low reasoning.
 - [ ] Daily pilot expansion (CHG-1045, approved, not started) together with CHG-1007 (IMD observations).
 - [ ] `metric_cards.py` docstring still says no runtime code reads the cards; `CONCERN_DEFAULTS` is unused and names `twb_days_ge_28` for humid heat, unlike the headline set.

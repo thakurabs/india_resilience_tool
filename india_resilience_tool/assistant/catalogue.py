@@ -1,19 +1,20 @@
 """Metric catalogue: what each permitted metric is and what is published for it.
 
-Labels, units, descriptions and ranking direction come from ``metrics_registry``. Exact
-scenario, period and statistic combinations come from each state master's Parquet schema.
-Only the metrics published in the web tool are catalogued (CHG-1013). Which metric answers
-a question is chosen by the model from the metric cards (CHG-1015), not by code.
+Labels, units, descriptions, ranking direction and statistics come from ``metrics_registry``.
+Scenario and period combinations are a fixed mapping (CHG-1064): on 2026-12-02 all 60
+permitted metrics published the same combinations in every state, in three groups (standard,
+present-day flood snapshot, sea level without historical runs). The catalogue therefore reads
+no files; the reader checks each master it opens against this mapping and fails loudly if a
+republish changed the columns (``missing_columns``). Only the metrics published in the web tool
+are catalogued (CHG-1013). Which metric answers a question is chosen by the model from the
+metric cards (CHG-1015), not by code.
 """
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
-
-from pyarrow.parquet import read_schema
+from typing import Iterable, Optional
 
 from india_resilience_tool.assistant.permitted_metrics import PERMITTED_METRICS, require_permitted
 from india_resilience_tool.assistant.sources import DataSources, resolve_sources
@@ -35,6 +36,17 @@ DEFAULTS: dict[str, str] = {
 
 #: Scenario and period of the present-day JRC flood snapshots.
 SNAPSHOT = ("snapshot", "Current")
+
+#: Published scenario-period pairs (CHG-1064). Statistics come from the registry's
+#: ``supported_statistics``. Checked against every master the reader opens.
+FUTURE_PERIODS: tuple[str, ...] = ("2020-2040", "2040-2060", "2060-2080")
+FUTURE_PAIRS: tuple[tuple[str, str], ...] = tuple(
+    (scenario, period) for scenario in ("ssp245", "ssp585") for period in FUTURE_PERIODS)
+STANDARD_PAIRS: tuple[tuple[str, str], ...] = (("historical", "1990-2010"), *FUTURE_PAIRS)
+#: Present-day layers with one value and no scenario (JRC river flood).
+SNAPSHOT_METRICS = frozenset({"jrc_flood_depth_rp100", "jrc_flood_extent_rp100"})
+#: Metrics published for future periods only (AR6 sea level has no historical model runs).
+FUTURE_ONLY_METRICS = frozenset({"relative_sea_level_change_mm"})
 
 SCENARIO_LABELS: dict[str, str] = {
     "historical": "historical model runs",
@@ -111,26 +123,31 @@ class MetricEntry:
         return (scenario, period, statistic) in available
 
 
-_COLUMN_RE = re.compile(
-    r"^(?P<prefix>.+?)__(?P<scenario>[a-z0-9]+)__(?P<period>\d{4}-\d{4}|Current)__(?P<stat>[a-z0-9_]+)$")
+def published_selections(slug: str) -> frozenset[MasterSelection]:
+    """The (scenario, period, statistic) combinations published for ``slug`` (CHG-1064 mapping)."""
+    if slug in SNAPSHOT_METRICS:
+        return frozenset({(*SNAPSHOT, "mean")})
+    pairs = FUTURE_PAIRS if slug in FUTURE_ONLY_METRICS else STANDARD_PAIRS
+    statistics = METRICS_BY_SLUG[slug].supported_statistics
+    return frozenset((scenario, period, statistic) for scenario, period in pairs for statistic in statistics)
 
 
-def parse_master_columns(columns: list[str], prefix: str) -> frozenset[MasterSelection]:
-    """Return exact (scenario, period, statistic) tuples published under ``prefix``."""
-    selections = set()
-    for name in columns:
-        match = _COLUMN_RE.fullmatch(name)
-        if match and match.group("prefix") == prefix:
-            selections.add((match.group("scenario"), match.group("period"), match.group("stat")))
-    return frozenset(selections)
+def missing_columns(slug: str, columns: Iterable[str]) -> list[str]:
+    """Columns the mapping promises for ``slug`` that a published master lacks, sorted."""
+    prefix = METRICS_BY_SLUG[slug].periods_metric_col
+    expected = {f"{prefix}__{scenario}__{period}__{statistic}"
+                for scenario, period, statistic in published_selections(slug)}
+    return sorted(expected - set(columns))
 
 
 def build_catalogue(bundle_root: "Path | DataSources", slugs: tuple[str, ...] = ALL_METRICS, *,
                     level: str = "district") -> dict[str, MetricEntry]:
-    """Build catalogue entries from the registry and published master schemas.
+    """Build catalogue entries from the registry and the published-selection mapping.
 
-    Metrics without published masters at ``level`` are left out. Paths come from ``DataSources``
-    (CHG-1046); a plain bundle path is resolved the same way.
+    No metric file is opened (CHG-1064): the selections come from ``published_selections``
+    and the states from the folder listing. Metrics without published masters at ``level``
+    are left out. Paths come from ``DataSources`` (CHG-1046); a plain bundle path is
+    resolved the same way.
 
     Raises:
         MetricNotPermitted: if a slug is not published in the web tool.
@@ -140,17 +157,11 @@ def build_catalogue(bundle_root: "Path | DataSources", slugs: tuple[str, ...] = 
     for slug in slugs:
         require_permitted(slug)  # Only metrics published in the web tool (CHG-1013).
         spec = METRICS_BY_SLUG[slug]
-        masters = [sources.metric_file(slug, "masters", state, level) for state in sources.states(slug, "masters", level)]
-        if not masters:
+        states = sources.states(slug, "masters", level)
+        if not states:
             continue
-        # Only selectable statistics (provenance columns such as n_models are not values).
-        selections = {
-            path.stem.removeprefix("state="): frozenset(
-                selection for selection in parse_master_columns(read_schema(path).names, spec.periods_metric_col)
-                if selection[2] in spec.supported_statistics
-            )
-            for path in masters
-        }
+        published = published_selections(slug)
+        selections = {state: published for state in states}
         entries[slug] = MetricEntry(
             slug=slug,
             label=spec.label.strip(),

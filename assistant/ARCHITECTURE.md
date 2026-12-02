@@ -127,20 +127,27 @@ Later rulings (2026-11-25 to 2026-11-29):
 
 One question passes through these steps (`loop.Assistant.ask`):
 
-1. **Start-up (once).** `sources.resolve_sources` fixes the bundle and daily
-   roots; `catalogue.build_catalogue` reads each permitted metric's master
-   schemas to learn which scenario, period and statistic combinations exist;
-   the district list comes from the first metric's masters.
+1. **Start-up (once, about 2 s).** `sources.resolve_sources` fixes the bundle
+   and daily roots; `catalogue.build_catalogue` takes each metric's scenario,
+   period and statistic combinations from a fixed mapping (three groups:
+   standard, JRC snapshot, sea level without historical) and opens no files;
+   each master is checked against the mapping when first read (CHG-1064). The
+   district list comes from the published geometry (CHG-1065). A local Ollama
+   model is loaded in the background and kept loaded for 30 minutes after
+   each request (CHG-1066).
 2. **Task step (model).** `planner.Planner.plan` sends the question (with the
    previous plan for a follow-up, or the original question and the reply for
-   a clarification) and `_TASK_GUIDE`. The model returns JSON under
-   `TASK_SCHEMA`: the task, places, state, level, limit, any stated scenario,
-   period and statistic, hazard families and daily fields.
+   a clarification) and `_TASK_GUIDE` with today's date and a field list
+   generated from `TASK_SCHEMA` (CHG-1067). The model returns JSON under
+   `TASK_SCHEMA`: the task, places, state, level, limit, the scenario, period
+   and statistic the user states or describes (each required, value or null),
+   hazard families and daily fields.
 3. **Task checks (code).** Places resolve to published districts (several
    matches become a clarification); state, level and place counts are checked
    per task; `_selections` fills scenario, period and statistic from the
-   wording, then the conversation, then `catalogue.DEFAULTS`, recording each
-   origin (`context.Choice`). A model value that contradicts the wording is
+   wording, then the model's reading, then the conversation, then
+   `catalogue.DEFAULTS`, recording each origin (`context.Choice`); a value the
+   model proposes is its reading even when it equals the default (CHG-1067). A model value that contradicts the wording is
    sent back. Failed checks return to the model at most twice; a plan that
    still fails at low reasoning is retried once at medium.
 4. **Metric step (model).** For metric tasks, `shortlist_cards` passes up to
@@ -519,9 +526,10 @@ execution, and a statistics record (CHG-1023) with stage timings, token counts,
 the reasoning level and the data sources (CHG-1046). Records go to
 `IRT_ASSISTANT_STATS_LOG` only when it is set, and question text only when
 `IRT_ASSISTANT_STATS_QUESTIONS=1`. The CLI prints a timing line; the start-up
-report is printed by the CLI and logged by the Streamlit view. Not yet built:
-result caching beyond per-file reads, row and size limits, cancellation, export
-and a retention policy.
+report is printed by the CLI and logged by the Streamlit view. Start-up takes
+about 2 s (CHG-1064, measured 2026-12-02; was 18.6 s). Not yet built: result
+caching beyond per-file reads, row and size limits, cancellation, export and a
+retention policy.
 
 ## 12. Validation and acceptance
 

@@ -56,6 +56,27 @@ class OllamaModel:
     num_ctx: int = 16384
     #: Cap on generated tokens (reasoning plus answer) per call, so a runaway reply ends (CHG-1024).
     num_predict: int = 4096
+    #: How long Ollama keeps the model loaded after each request (CHG-1066; Ollama's default is 5 min).
+    keep_alive: str = "30m"
+
+    def warm_up(self) -> float:
+        """Load the model into memory without generating, and return the seconds taken (CHG-1066).
+
+        Local backends only: a hosted API keeps its models loaded, so it needs no warm-up.
+
+        Raises:
+            ModelError: when the server cannot be reached or refuses the request.
+        """
+        started = time.perf_counter()
+        try:
+            # Same context size as chat(): a different num_ctx makes Ollama load the model again.
+            response = requests.post(f"{self.base_url}/api/generate",
+                                     json={"model": self.name, "keep_alive": self.keep_alive,
+                                           "options": {"num_ctx": self.num_ctx}}, timeout=self.timeout_s)
+            response.raise_for_status()
+        except requests.RequestException as exc:
+            raise ModelError(f"Ollama warm-up failed: {exc}") from exc
+        return time.perf_counter() - started
 
     def chat(self, messages: list[dict[str, str]], schema: Optional[dict[str, Any]] = None) -> ModelReply:
         """Stream one chat call and time it (CHG-1023).
@@ -65,7 +86,7 @@ class OllamaModel:
         reasoning before it started the answer. Ollama's final chunk adds its server timings.
         """
         body: dict[str, Any] = {"model": self.name, "messages": messages, "stream": True, "think": self.think,
-                                "options": {"num_ctx": self.num_ctx, "temperature": 0, "num_predict": self.num_predict}}
+                                "keep_alive": self.keep_alive, "options": {"num_ctx": self.num_ctx, "temperature": 0, "num_predict": self.num_predict}}
         if schema is not None:
             body["format"] = schema
         started = time.perf_counter()

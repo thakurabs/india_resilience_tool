@@ -79,6 +79,27 @@ class DataSources:
                 self.ignored_files.append(note)
         return [state for state in found if state in allowed]
 
+    def districts(self) -> list[tuple[str, str, str]]:
+        """``(state, district, district_key)`` for every district in the published geometry (CHG-1065).
+
+        Reads only the feature properties of ``geometry/admin/district/state=*.geojson``.
+        Returns ``[]`` when the bundle has no district geometry.
+
+        Raises:
+            ValueError: when a feature lacks ``district_name`` or ``district_key``.
+        """
+        rows: list[tuple[str, str, str]] = []
+        folder = self.bundle_root / "geometry" / "admin" / "district"
+        for state in self.geometry_states.get("district", ()):
+            path = folder / f"state={state}.geojson"
+            features = json.loads(path.read_text(encoding="utf-8")).get("features") or []
+            for feature in features:
+                props = feature.get("properties") or {}
+                if not props.get("district_name") or not props.get("district_key"):
+                    raise ValueError(f"A district in {path.name} lacks district_name or district_key")
+                rows.append((state, str(props["district_name"]), str(props["district_key"])))
+        return rows
+
     def describe(self) -> dict[str, Any]:
         """Plain record of what was read, for the startup report and answer statistics."""
         return {
