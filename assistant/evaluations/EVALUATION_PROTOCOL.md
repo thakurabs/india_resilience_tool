@@ -20,7 +20,7 @@ gitignored folders. This protocol separates measuring from building.
 |---|---|---|
 | **Golden benchmark** (R01–R10) | Continuity with the CRAVIS comparison and the first prototype scores | Wording frozen as in [`cravis/config/probes.json`](cravis/config/probes.json). Scored at milestones only. Never used to design or debug a change. |
 | **Development set** (target about 100 questions) | Day-to-day building and debugging | Each question is labelled with the expected task, the expected metric or metrics, or `should_ask` with the consequential ambiguity. Developers may iterate against it freely. |
-| **Held-out set** (target about 30 questions) | Evidence that improvements generalize | Written fresh and kept sealed from development sessions. Scored blind by an independent grader. A question whose failure is used to change the code moves to the development set and is replaced. |
+| **Held-out set** (target about 30 questions) | Evidence that improvements generalize | Written fresh and kept sealed from development sessions. Scored blind by an independent grader. A question whose failure is used to change the code moves to the development set and is replaced. Run at milestones only (a baseline, a finished batch of work, a deployment decision, a model choice), not after every change. |
 
 The development and held-out sets cover unfamiliar places, wording, hazards,
 time windows and thresholds. They include pairs that differ by one
@@ -32,6 +32,13 @@ The first part of the development set is
 planning at low reasoning, scored with
 `python -m tools.diagnostics.assistant_tuning_score`. Its labels are drafts awaiting
 review. Worked examples in the planner prompts must not reuse its wording.
+
+The first held-out part is a 30-question selection set (scenario, period, statistic) written
+by a fresh session on 2026-12-02 and stored outside the repository at
+`D:\projects\irt_heldout\selection_v1.json`. Development sessions do not open it or its detail
+files. A grading session scores it with `python -m tools.diagnostics.assistant_heldout_score`,
+which prints totals only (CHG-1072). Weak categories lead to new development questions written
+in the same area, not to copies of held-out wording.
 
 ## Guarding the golden benchmark
 
