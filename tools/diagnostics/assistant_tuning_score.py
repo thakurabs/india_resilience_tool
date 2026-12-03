@@ -60,22 +60,30 @@ def score_answer(item: dict[str, Any], answer: Any, defaults: Optional[dict[str,
     task = getattr(plan, "task", None)
     metrics = [m.slug for m in getattr(plan, "metrics", [])] if plan else []
     expected_kind, tasks, allowed = item.get("expect_kind"), item.get("expect_tasks") or [], item.get("expect_metrics")
-    kind_ok = None if expected_kind is None else answer.kind == expected_kind
+    kinds = expected_kind if isinstance(expected_kind, list) else [expected_kind] if expected_kind else []
+    kind_ok = None if not kinds else answer.kind in kinds
     task_ok = None
     if answer.kind != "clarify" and tasks:
         task_ok = task in tasks
     metric_ok = None
     if allowed is not None and answer.kind == "analysis":
         metric_ok = bool(metrics) and set(metrics) <= set(allowed)
-    needless_ask = answer.kind == "clarify" and expected_kind not in (None, "clarify")
+    needless_ask = answer.kind == "clarify" and bool(kinds) and "clarify" not in kinds
+    # Method subject (composite index, external source) and number-free clarifying options (label review, CHG-1083).
+    subject_ok = (None if not item.get("expect_subject") or answer.kind != "analysis"
+                  else getattr(plan, "method_subject", None) == item["expect_subject"])
+    options_ok = None
+    if item.get("expect_no_numbers_in_options") and answer.kind == "clarify":
+        options_ok = not any(ch.isdigit() for option in getattr(plan, "clarify_options", []) or [] for ch in option)
     selections: dict[str, Any] = {}
     if defaults is not None and has_selection_labels(item):
         selections, _ = score_selections(item, answer, defaults)
     selection_ok = all(f["value"] and f["label"] for f in selections.values()) if selections else None
-    checks = [value for value in (kind_ok, task_ok, metric_ok, selection_ok) if value is not None]
+    checks = [value for value in (kind_ok, task_ok, metric_ok, selection_ok, subject_ok, options_ok) if value is not None]
     return {"id": item["id"], "category": item.get("category", "tuning"), "kind": answer.kind, "task": task,
             "metrics": metrics, "kind_ok": kind_ok, "task_ok": task_ok, "metric_ok": metric_ok,
             "selection_ok": selection_ok, "selections": selections, "needless_ask": needless_ask,
+            "subject_ok": subject_ok, "options_ok": options_ok,
             "expects_caveat": bool(item.get("expect_caveat")),
             "passed": all(checks) and not needless_ask and answer.kind != "error",
             "seconds": round(answer.seconds, 2), "model_calls": answer.stats.get("model_calls"),
@@ -99,6 +107,7 @@ def summarize(results: list[dict[str, Any]]) -> dict[str, Any]:
     return {"questions": len(results), "passed": sum(r["passed"] for r in results),
             "by_category": {name: f"{sum(v)}/{len(v)}" for name, v in sorted(by_category.items())},
             "kind": share("kind_ok"), "task": share("task_ok"), "metric": share("metric_ok"),
+            "method_subject": share("subject_ok"), "clarify_options_without_numbers": share("options_ok"),
             "selection": share("selection_ok"),
             "selection_by_field": {name: {part: f"{sum(v)}/{len(v)}" for part, v in parts.items()}
                                    for name, parts in sorted(by_field.items())},

@@ -68,3 +68,33 @@ def test_setup_turns_are_asked_first_and_their_plan_carries_over() -> None:
     answer, kinds = ask_with_setup(FakeAssistant(), {"setup": ["first"], "question": "now under high emissions"})
     assert kinds == ["analysis"] and calls[0] == ("first", None)
     assert calls[1][0] == "now under high emissions" and calls[1][1].name == "first"
+
+
+# ----- label review (CHG-1083): one concept table, kind lists, method subject, number-free options ---------
+def test_every_concept_tagged_label_lists_exactly_its_concepts_metrics() -> None:
+    # Guards rules A1-A8: the same wording must accept the same metrics in every question.
+    import json
+
+    from india_resilience_tool.assistant.permitted_metrics import PERMITTED_METRICS
+    from tools.diagnostics.assistant_tuning_score import EVALUATIONS
+
+    concepts = json.loads((EVALUATIONS / "label_concepts.json").read_text(encoding="utf-8"))["concepts"]
+    assert all(set(c["metrics"]) <= PERMITTED_METRICS for c in concepts.values())
+    mismatched = [item["id"] for item in load_items(list(DEFAULT_SETS)) if item.get("concept")
+                  and item.get("expect_metrics") is not None
+                  and sorted(item["expect_metrics"]) != sorted(concepts[item["concept"]]["metrics"])]
+    unknown = [item["id"] for item in load_items(list(DEFAULT_SETS)) if item.get("concept") and item["concept"] not in concepts]
+    assert mismatched == [] and unknown == []
+
+
+def test_kind_lists_subject_and_number_free_options_are_scored() -> None:
+    either = {"id": "Z2", "question": "q", "expect_kind": ["clarify", "unsupported"], "expect_tasks": ["unsupported"]}
+    assert score_answer(either, _answer(kind="unsupported", task="unsupported"), DEFAULTS)["passed"]
+    assert not score_answer(either, _answer(kind="analysis"), DEFAULTS)["passed"]
+    method = {"id": "Z3", "question": "q", "expect_kind": "analysis", "expect_tasks": ["method"],
+              "expect_subject": "composite_index"}
+    assert not score_answer(method, _answer(task="method", method_subject="published_metric"), DEFAULTS)["passed"]
+    assert score_answer(method, _answer(task="method", method_subject="composite_index"), DEFAULTS)["passed"]
+    ask = {"id": "Z4", "question": "q", "expect_kind": "clarify", "expect_no_numbers_in_options": True}
+    assert not score_answer(ask, _answer(kind="clarify", clarify_options=["at least 50 days"]), DEFAULTS)["passed"]
+    assert score_answer(ask, _answer(kind="clarify", clarify_options=["very hot days", "dry spells"]), DEFAULTS)["passed"]

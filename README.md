@@ -283,7 +283,7 @@ the values are recomputed; a first block ranking can take about 45 s.
 
 The optional daily dataset lets Ask IRT calculate custom threshold counts, longest
 spells, seasonal totals and means, trends, changes in variability, and the onset of
-an annual count for a named pilot district. Set `IRT_ASSISTANT_DAILY_DIR` to the
+an annual count for a named pilot district. A dry-spell request without a stated threshold uses the 1 mm dry-day convention of the published Consecutive Dry Days indicator and says so (CHG-1083). Set `IRT_ASSISTANT_DAILY_DIR` to the
 published pilot directory before starting Streamlit or the CLI; the runtime also
 looks in `daily_series/` inside the optimized bundle. All data locations are resolved once in
 `india_resilience_tool/assistant/sources.py` (CHG-1046): the published bundle and the daily

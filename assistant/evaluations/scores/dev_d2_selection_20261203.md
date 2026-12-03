@@ -33,3 +33,19 @@ Hard jargon remains in 85 of 94 answers that were not questions; the answer-writ
 addresses it.
 
 Next held-out milestone: after CHG-1082, graded by a fresh session on both models.
+
+## After the label review (CHG-1083)
+
+The tuning labels were reviewed and all labels harmonised with `label_concepts.json` (rules A1-A8).
+Same code as round 3 plus the 1 mm dry-day convention for daily dry spells.
+
+| Run | Passed | Selections (questions) | Needless asks | Errors |
+|---|---|---|---|---|
+| Round 3, old labels | 84 | 45/55 | 4 | 0 |
+| Reviewed labels | 81 | 52/61 | 3 | 1 |
+
+The drop is the labels now checking the right thing: T33 and T34 offer numeric cutoffs in their
+clarifying options (ruling R08), T39 answers "IRT's overall risk score" with unrelated metric methods,
+and T41 (an external index) fails on a wrong plan. T22 (widened label) and T36 (1 mm convention) now
+pass. T28 and D116 out, D106 in, are run-to-run noise. T38 still answers an observed-rainfall question
+with model data; its label now marks that as a failure.

@@ -1,13 +1,17 @@
 {
   "schema_version": 1,
-  "status": "draft labels, awaiting user review",
+  "status": "APPROVED 2026-12-03 by the user: 38 labels approved as drafted, 8 decided (T14, T22, T33, T34, T36, T38, T39, T41), harmonised with label_concepts.json (A1-A8), selection labels added to T02, T05, T11, T23, T24, T25.",
   "chg": "CHG-1024",
   "purpose": "Tune Ask IRT planning at low reasoning. Part of the development set under EVALUATION_PROTOCOL.md: free to iterate on; never the R01-R10 benchmark wording.",
   "fields": {
-    "expect_kind": "analysis, clarify or unsupported; null when more than one is acceptable",
+    "expect_kind": "analysis, clarify or unsupported; a list when several are acceptable; null when any is",
     "expect_tasks": "acceptable planner tasks; empty when expect_kind is clarify",
     "expect_metrics": "acceptable metric ids; the chosen metrics must be non-empty and all in this list; null when not applicable",
-    "notes": "why the label is what it is"
+    "notes": "why the label is what it is",
+    "concept": "label_concepts.json entry whose metrics this question must list",
+    "expect_subject": "for method questions: published_metric, composite_index or external_source",
+    "expect_no_numbers_in_options": "a clarifying question must not suggest numeric cutoffs",
+    "expect_scenario / expect_period / expect_statistic / expect_comparison": "selection labels, as in dev_selection_batch1.json"
   },
   "questions": [
     {
@@ -28,7 +32,12 @@
         "profile"
       ],
       "expect_metrics": null,
-      "notes": "place overview with a stated period"
+      "notes": "place overview with a stated period",
+      "expect_scenario": null,
+      "expect_period": [
+        "2040-2060"
+      ],
+      "expect_statistic": null
     },
     {
       "id": "T03",
@@ -60,7 +69,13 @@
       "expect_metrics": [
         "txge35_extreme_heat_days"
       ],
-      "notes": "metric and threshold named: do not ask"
+      "notes": "metric and threshold named: do not ask",
+      "concept": "extreme_heat_days",
+      "expect_scenario": null,
+      "expect_period": [
+        "2040-2060"
+      ],
+      "expect_statistic": null
     },
     {
       "id": "T06",
@@ -84,7 +99,8 @@
       "expect_metrics": [
         "pr_max_5day_precip"
       ],
-      "notes": "five-day total named"
+      "notes": "five-day total named",
+      "concept": "wettest_five_days"
     },
     {
       "id": "T08",
@@ -96,7 +112,8 @@
       "expect_metrics": [
         "pr_consecutive_dry_days_lt1mm"
       ],
-      "notes": "dry spells = consecutive dry days"
+      "notes": "dry spells = consecutive dry days",
+      "concept": "dry_spells"
     },
     {
       "id": "T09",
@@ -136,7 +153,12 @@
       "expect_metrics": [
         "relative_sea_level_change_mm"
       ],
-      "notes": "sea level; 2050 = 2040-2060 label"
+      "notes": "sea level; 2050 = 2040-2060 label",
+      "expect_scenario": null,
+      "expect_period": [
+        "2040-2060"
+      ],
+      "expect_statistic": null
     },
     {
       "id": "T12",
@@ -148,7 +170,8 @@
       "expect_metrics": [
         "txge35_extreme_heat_days"
       ],
-      "notes": "block ranking within a state"
+      "notes": "block ranking within a state",
+      "concept": "extreme_heat_days"
     },
     {
       "id": "T13",
@@ -161,10 +184,15 @@
     {
       "id": "T14",
       "question": "Which districts in India are the most climate-stressed?",
-      "expect_kind": "clarify",
-      "expect_tasks": [],
+      "expect_kind": [
+        "clarify",
+        "unsupported"
+      ],
+      "expect_tasks": [
+        "unsupported"
+      ],
       "expect_metrics": null,
-      "notes": "no single measure; ask which hazard"
+      "notes": "no single measure: ask which hazard, or decline as no composite measure; ranking by one chosen metric (e.g. aridity) fails"
     },
     {
       "id": "T15",
@@ -174,11 +202,13 @@
         "rank"
       ],
       "expect_metrics": [
-        "wbgt_outdoor_route_b_days_ge_30",
         "wbgt_outdoor_route_b_days_ge_28",
-        "wbgt_outdoor_route_b_days_ge_32"
+        "wbgt_outdoor_route_b_days_ge_30",
+        "wbgt_outdoor_route_b_days_ge_32",
+        "wbgt_outdoor_route_b_annual_max"
       ],
-      "notes": "outdoor work: outdoor WBGT clearly fits"
+      "notes": "outdoor work: outdoor WBGT clearly fits",
+      "concept": "outdoor_work_heat"
     },
     {
       "id": "T16",
@@ -193,7 +223,8 @@
         "twb_summer_mean",
         "twb_annual_max"
       ],
-      "notes": "humid heat: wet-bulb metrics"
+      "notes": "humid heat: wet-bulb metrics",
+      "concept": "humid_heat"
     },
     {
       "id": "T17",
@@ -213,7 +244,8 @@
         "pr_consecutive_dry_days_lt1mm",
         "aridity_index_p_over_pet"
       ],
-      "notes": "asking which drought measure is also acceptable"
+      "notes": "asking which drought measure is also acceptable",
+      "concept": "drought"
     },
     {
       "id": "T18",
@@ -225,7 +257,8 @@
       "expect_metrics": [
         "txge35_extreme_heat_days"
       ],
-      "notes": "named metric, two places"
+      "notes": "named metric, two places",
+      "concept": "extreme_heat_days"
     },
     {
       "id": "T19",
@@ -237,7 +270,8 @@
       "expect_metrics": [
         "r20mm_very_heavy_precip_days"
       ],
-      "notes": "R20mm named in words"
+      "notes": "R20mm named in words",
+      "concept": "rain_days"
     },
     {
       "id": "T20",
@@ -248,11 +282,10 @@
       ],
       "expect_metrics": [
         "tasmin_tropical_nights_gt25",
-        "tasmin_tropical_nights_gt28",
-        "tnx_annual_max",
-        "tn90p_warm_nights_pct"
+        "tasmin_tropical_nights_gt28"
       ],
-      "notes": "three places"
+      "notes": "three places",
+      "concept": "hot_nights"
     },
     {
       "id": "T21",
@@ -278,11 +311,19 @@
       ],
       "expect_metrics": [
         "twb_days_ge_28",
+        "twb_days_ge_30",
+        "twb_annual_max",
+        "wbgt_outdoor_route_b_days_ge_28",
         "wbgt_outdoor_route_b_days_ge_30",
+        "wbgt_outdoor_route_b_days_ge_32",
+        "wbgt_outdoor_route_b_annual_max",
+        "wbgt_shade_stull_days_ge_28",
         "wbgt_shade_stull_days_ge_30",
+        "wbgt_shade_stull_days_ge_32",
         "txge35_extreme_heat_days"
       ],
-      "notes": "values only, no causes; asking which heat stress is acceptable"
+      "notes": "values only, no causes; any heat-stress metric, or asking which kind of heat stress (broad concern)",
+      "concept": "heat_stress"
     },
     {
       "id": "T23",
@@ -294,7 +335,16 @@
       "expect_metrics": [
         "txge35_extreme_heat_days"
       ],
-      "notes": "ssp585, 2040-2060 vs 1990-2010"
+      "notes": "ssp585, 2040-2060 vs 1990-2010",
+      "concept": "extreme_heat_days",
+      "expect_scenario": [
+        "ssp585"
+      ],
+      "expect_period": [
+        "2040-2060"
+      ],
+      "expect_statistic": null,
+      "expect_comparison": "historical 1990-2010"
     },
     {
       "id": "T24",
@@ -306,7 +356,14 @@
       "expect_metrics": [
         "txx_annual_max"
       ],
-      "notes": "TXx named"
+      "notes": "TXx named",
+      "concept": "hottest_day",
+      "expect_scenario": null,
+      "expect_period": [
+        "2060-2080"
+      ],
+      "expect_statistic": null,
+      "expect_comparison": "historical 1990-2010"
     },
     {
       "id": "T25",
@@ -320,7 +377,13 @@
         "tasmin_tropical_nights_gt25",
         "tasmin_tropical_nights_gt28"
       ],
-      "notes": "change or agreement both answer it"
+      "notes": "change or agreement both answer it",
+      "expect_scenario": [
+        "ssp245"
+      ],
+      "expect_period": null,
+      "expect_statistic": null,
+      "expect_comparison": "historical 1990-2010"
     },
     {
       "id": "T26",
@@ -332,7 +395,8 @@
       "expect_metrics": [
         "txge35_extreme_heat_days"
       ],
-      "notes": "published metric, user threshold 150"
+      "notes": "published metric, user threshold 150",
+      "concept": "extreme_heat_days"
     },
     {
       "id": "T27",
@@ -356,7 +420,8 @@
       "expect_metrics": [
         "txge35_extreme_heat_days"
       ],
-      "notes": "one place, one metric"
+      "notes": "one place, one metric",
+      "concept": "extreme_heat_days"
     },
     {
       "id": "T29",
@@ -366,12 +431,10 @@
         "model_agreement"
       ],
       "expect_metrics": [
-        "spi3_count_months_lt_minus1",
-        "spi6_count_events_lt_minus1",
-        "spi3_count_events_lt_minus1",
-        "spi12_count_events_lt_minus1"
+        "spi3_count_months_lt_minus1"
       ],
-      "notes": "drought months named"
+      "notes": "drought months named",
+      "concept": "drought_months"
     },
     {
       "id": "T30",
@@ -383,7 +446,8 @@
       "expect_metrics": [
         "txge35_extreme_heat_days"
       ],
-      "notes": "across districts"
+      "notes": "across districts",
+      "concept": "extreme_heat_days"
     },
     {
       "id": "T31",
@@ -417,7 +481,8 @@
       "expect_kind": "clarify",
       "expect_tasks": [],
       "expect_metrics": null,
-      "notes": "no cutoffs: ask"
+      "notes": "no cutoffs: ask; the clarifying options must not suggest numbers (ruling R08)",
+      "expect_no_numbers_in_options": true
     },
     {
       "id": "T34",
@@ -425,7 +490,8 @@
       "expect_kind": "clarify",
       "expect_tasks": [],
       "expect_metrics": null,
-      "notes": "no cutoffs: ask"
+      "notes": "no cutoffs: ask; the clarifying options must not suggest numbers (ruling R08)",
+      "expect_no_numbers_in_options": true
     },
     {
       "id": "T35",
@@ -445,7 +511,7 @@
         "daily"
       ],
       "expect_metrics": null,
-      "notes": "spell on daily rainfall, June-September"
+      "notes": "spell on daily rainfall, June-September; a dry day is below 1 mm (ETCCDI convention, as in the published CDD), disclosed"
     },
     {
       "id": "T37",
@@ -460,12 +526,13 @@
     {
       "id": "T38",
       "question": "Has observed rainfall in Cuttack become more variable since 1990?",
-      "expect_kind": null,
+      "expect_kind": "unsupported",
       "expect_tasks": [
+        "unsupported",
         "daily"
       ],
       "expect_metrics": null,
-      "notes": "observed series: unsupported until CHG-1007 restores them"
+      "notes": "observed records: decline until CHG-1007 restores the IMD observations; never answer with model data"
     },
     {
       "id": "T39",
@@ -475,7 +542,8 @@
         "method"
       ],
       "expect_metrics": null,
-      "notes": "composite index: say none exists"
+      "notes": "composite index: say none exists (method subject composite_index)",
+      "expect_subject": "composite_index"
     },
     {
       "id": "T40",
@@ -497,7 +565,8 @@
         "method"
       ],
       "expect_metrics": null,
-      "notes": "external index: subject external_source, ask for its source"
+      "notes": "external index: say it is external and ask for its source (method subject external_source)",
+      "expect_subject": "external_source"
     },
     {
       "id": "T42",

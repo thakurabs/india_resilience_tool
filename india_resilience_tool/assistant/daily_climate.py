@@ -23,6 +23,11 @@ _SCENARIO_NAMES = {"ssp245": "SSP2-4.5", "ssp585": "SSP5-8.5"}
 _PROJECTION_WINDOWS = ((2041, 2060), (2081, 2100))
 #: Comparators accepted from the model, mapped to the daily aggregator's symbols.
 _COMPARATORS = {">": ">", "≥": ">=", ">=": ">=", "<": "<", "≤": "<=", "<=": "<="}
+#: A dry day has less than 1 mm of rain: the ETCCDI convention, also used by the published Consecutive Dry Days
+#: metric. Applied to a dry-spell request without a stated threshold and disclosed (user ruling, 2026-12-03).
+DRY_DAY_MM = 1.0
+DRY_DAY_NOTE = ("A dry day is a day with less than 1 mm of rain, the standard convention also used by the "
+                "published Consecutive Dry Days indicator.")
 DAILY_OPERATIONS = ("series", "trend", "variability", "crossing")
 DAILY_STATISTICS = ("count", "spell", "total", "mean")
 DAILY_SOURCES = ("projection", "observed")
@@ -48,6 +53,8 @@ class DailyQuery:
     crossing_condition: DailyCondition | None = None
     comparison_windows: tuple[tuple[int, int], ...] = ()
     compare_available_scenarios: bool = False
+    #: The daily condition is the 1 mm dry-day convention, not a user-stated threshold (disclosed).
+    dry_day_convention: bool = False
 
 
 @dataclass(frozen=True)
@@ -102,6 +109,9 @@ def build_daily_query(request: DailyRequest, reader: DailyClimateReader, place: 
         raise DailyRequestError("Months must be between 1 and 12")
     daily = _condition(request.daily_comparator, request.daily_value, "daily threshold")
     crossing = _condition(request.annual_comparator, request.annual_value, "annual number of days")
+    dry_day_convention = variable == "pr" and request.statistic == "spell" and daily is None
+    if dry_day_convention:
+        daily = DailyCondition("<", DRY_DAY_MM)
     if request.statistic in ("count", "spell") and daily is None:
         raise DailyRequestError("Specify the daily threshold that defines the count or spell")
     if daily is not None and request.statistic not in ("count", "spell"):
@@ -148,7 +158,8 @@ def build_daily_query(request: DailyRequest, reader: DailyClimateReader, place: 
     return DailyQuery(variable, request.source, product.scenario if request.source == "projection" else None,
                       first, last, months, request.statistic, request.operation, daily, crossing, windows,
                       compare_available_scenarios=(request.operation == "crossing" and request.source == "projection"
-                                                   and scenario is None and not historical_only)), product
+                                                   and scenario is None and not historical_only),
+                      dry_day_convention=dry_day_convention), product
 
 
 def _safe_rows(frame: pd.DataFrame) -> list[dict]:
@@ -381,6 +392,8 @@ def execute_daily_query(
              f"{query.first_year}–{query.last_year} · {months}")
     cover = f"{count} of {len(annual)} requested series-years had complete coverage."
     notes = [f"Selection: {scope}.", "The result describes district-area averages on the source grid."]
+    if query.dry_day_convention:
+        notes.append(DRY_DAY_NOTE)
     if query.operation == "crossing":
         notes.append("The crossing table and annual chart use the selected scenario. Scenario summaries use complete "
                      "model windows, and their range describes the models' spread.")

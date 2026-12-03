@@ -43,6 +43,12 @@ everyday scenario wording, questions that should be answered without a clarifyin
 follow-ups (earlier turns in `setup`) and combined selections. Its rulings P1-P3 (Paris targets,
 current policies, two scenarios requested) also apply to every set. Labels record the target
 behaviour, so a question needing a feature that does not exist yet (D208) fails until it is built.
+The tuning-set labels were reviewed and approved on 2026-12-03 (CHG-1083), and every development
+label that names a hazard concept is tagged with an entry of
+[`label_concepts.json`](label_concepts.json), which fixes the acceptable metrics for that wording
+(rules A1-A8) together with the asking policy (broad concern: asking acceptable; named hazard: answer)
+and the comparison rule (change questions carry an expected comparison). A test keeps the labels and
+the table consistent.
 
 The first held-out part is a 30-question selection set (scenario, period, statistic) written
 by a fresh session on 2026-12-02 and stored outside the repository at

@@ -1,5 +1,5 @@
 {
- "status": "APPROVED 2026-12-03 by the user (D2 batch 1, 30 questions); policy questions O1-O5 ruled. Development set: iterate freely.",
+ "status": "APPROVED 2026-12-03 by the user (D2 batch 1, 30 questions); policy questions O1-O5 ruled. Development set: iterate freely. Labels harmonised with label_concepts.json (A1-A8) on 2026-12-03.",
  "today_for_labels": "2026-12-03",
  "rules": {
   "span": "A span maps to the published period containing its end year (ruling (i), 2026-12-02); a year on a boundary belongs to the period it ends (2040 -> 2020-2040, 2060 -> 2040-2060).",
@@ -33,7 +33,8 @@
    ],
    "expect_statistic": null,
    "expect_comparison": null,
-   "notes": "Decade -> its middle year 2055 -> 2040-2060."
+   "notes": "Decade -> its middle year 2055 -> 2040-2060.",
+   "concept": "extreme_heat_days"
   },
   {
    "id": "D102",
@@ -54,7 +55,8 @@
    "expect_statistic": null,
    "expect_comparison": null,
    "notes": "Ends 2046 -> 2040-2060.",
-   "open": "O5"
+   "open": "O5",
+   "concept": "hot_nights"
   },
   {
    "id": "D103",
@@ -73,7 +75,8 @@
    ],
    "expect_statistic": null,
    "expect_comparison": null,
-   "notes": "Named end year."
+   "notes": "Named end year.",
+   "concept": "rain_days"
   },
   {
    "id": "D104",
@@ -93,7 +96,8 @@
    ],
    "expect_statistic": null,
    "expect_comparison": "historical 1990-2010",
-   "notes": "Ends 2036 -> 2020-2040; a change is measured from the 1990-2010 reference by default."
+   "notes": "Ends 2036 -> 2020-2040; a change is measured from the 1990-2010 reference by default.",
+   "concept": "cold_nights"
   },
   {
    "id": "D105",
@@ -112,7 +116,8 @@
    ],
    "expect_statistic": null,
    "expect_comparison": null,
-   "notes": "Named end year inside 2040-2060."
+   "notes": "Named end year inside 2040-2060.",
+   "concept": "dry_spells"
   },
   {
    "id": "D106",
@@ -132,7 +137,8 @@
    ],
    "expect_statistic": null,
    "expect_comparison": null,
-   "notes": "A single named year -> its period; the answer should say it is a 20-year average."
+   "notes": "A single named year -> its period; the answer should say it is a 20-year average.",
+   "concept": "hot_days"
   },
   {
    "id": "D107",
@@ -153,7 +159,8 @@
    "expect_statistic": null,
    "expect_comparison": null,
    "notes": "Beyond the last published period.",
-   "open": "O1"
+   "open": "O1",
+   "concept": "hot_nights"
   },
   {
    "id": "D108",
@@ -161,7 +168,8 @@
    "question": "Will extreme heat days in Patna rise in the long term?",
    "expect_kind": "analysis",
    "expect_tasks": [
-    "compare_periods"
+    "compare_periods",
+    "model_agreement"
    ],
    "expect_metrics": [
     "txge35_extreme_heat_days"
@@ -173,7 +181,8 @@
    "expect_statistic": null,
    "expect_comparison": "historical 1990-2010",
    "notes": "Loose horizon word.",
-   "open": "O2"
+   "open": "O2",
+   "concept": "extreme_heat_days"
   },
   {
    "id": "D109",
@@ -193,7 +202,8 @@
    "expect_statistic": null,
    "expect_comparison": "historical 1990-2010",
    "notes": "Loose horizon word.",
-   "open": "O2"
+   "open": "O2",
+   "concept": "wettest_day"
   },
   {
    "id": "D110",
@@ -213,7 +223,8 @@
    "expect_statistic": null,
    "expect_comparison": null,
    "notes": "Loose horizon word; becomes 'ask' if O2 is ruled that way.",
-   "open": "O2"
+   "open": "O2",
+   "concept": "extreme_heat_days"
   },
   {
    "id": "D111",
@@ -233,7 +244,8 @@
    ],
    "expect_statistic": null,
    "expect_comparison": "historical 1990-2010",
-   "notes": "'Now' is represented by the 1990-2010 model reference; the answer should say current observed conditions are not shown."
+   "notes": "'Now' is represented by the 1990-2010 model reference; the answer should say current observed conditions are not shown.",
+   "concept": "hot_days"
   },
   {
    "id": "D112",
@@ -255,7 +267,8 @@
    "expect_comparison": null,
    "notes": "Single coming year -> 2020-2040 with the caveat (O3, option A).",
    "open": "O3",
-   "expect_caveat": "climate projections are 20-year averages and cannot describe one particular year; a seasonal forecast is needed for that"
+   "expect_caveat": "climate projections are 20-year averages and cannot describe one particular year; a seasonal forecast is needed for that",
+   "concept": "cold_nights"
   },
   {
    "id": "D113",
@@ -268,6 +281,7 @@
    "expect_metrics": [
     "pr_max_1day_precip",
     "pr_max_5day_precip",
+    "r20mm_very_heavy_precip_days",
     "r95p_very_wet_precip",
     "r99p_extreme_wet_precip"
    ],
@@ -277,7 +291,8 @@
    ],
    "expect_statistic": null,
    "expect_comparison": "ssp245 2020-2040",
-   "notes": "Two future periods; the earlier one is the comparison, under the default scenario."
+   "notes": "Two future periods; the earlier one is the comparison, under the default scenario.",
+   "concept": "heavy_rain"
   },
   {
    "id": "D114",
@@ -297,7 +312,8 @@
    ],
    "expect_statistic": null,
    "expect_comparison": null,
-   "notes": "Ends 2076 -> 2060-2080."
+   "notes": "Ends 2076 -> 2060-2080.",
+   "concept": "warm_spells"
   },
   {
    "id": "D115",
@@ -318,7 +334,8 @@
     "mean"
    ],
    "expect_comparison": null,
-   "notes": "'Average across models' = ensemble mean."
+   "notes": "'Average across models' = ensemble mean.",
+   "concept": "extreme_heat_days"
   },
   {
    "id": "D116",
@@ -340,7 +357,8 @@
     "median"
    ],
    "expect_comparison": null,
-   "notes": "'Middle model' = median, read from the wording."
+   "notes": "'Middle model' = median, read from the wording.",
+   "concept": "hot_nights"
   },
   {
    "id": "D117",
@@ -379,7 +397,8 @@
    ],
    "expect_comparison": null,
    "notes": "'Typical model'.",
-   "open": "O4"
+   "open": "O4",
+   "concept": "dry_spells"
   },
   {
    "id": "D119",
@@ -400,7 +419,8 @@
    ],
    "expect_statistic": null,
    "expect_comparison": null,
-   "notes": "A range is not a statistic choice: the default statistic applies and the answer should show the spread across models."
+   "notes": "A range is not a statistic choice: the default statistic applies and the answer should show the spread across models.",
+   "concept": "hot_days"
   },
   {
    "id": "D120",
@@ -413,8 +433,9 @@
    "expect_metrics": [
     "pr_max_1day_precip",
     "pr_max_5day_precip",
+    "r20mm_very_heavy_precip_days",
     "r95p_very_wet_precip",
-    "r20mm_very_heavy_precip_days"
+    "r99p_extreme_wet_precip"
    ],
    "expect_scenario": null,
    "expect_period": [
@@ -422,7 +443,8 @@
    ],
    "expect_statistic": null,
    "expect_comparison": null,
-   "notes": "'Most models' asks about agreement, not a statistic."
+   "notes": "'Most models' asks about agreement, not a statistic.",
+   "concept": "heavy_rain"
   },
   {
    "id": "D121",
@@ -444,7 +466,8 @@
     "median"
    ],
    "expect_comparison": null,
-   "notes": "Control: wording the code already recognises."
+   "notes": "Control: wording the code already recognises.",
+   "concept": "hot_nights"
   },
   {
    "id": "D122",
@@ -464,7 +487,8 @@
    "expect_period": null,
    "expect_statistic": null,
    "expect_comparison": "historical 1990-2010",
-   "notes": "Baseline wording plus a scenario in everyday words; the code currently reads the baseline as the selection."
+   "notes": "Baseline wording plus a scenario in everyday words; the code currently reads the baseline as the selection.",
+   "concept": "hot_days"
   },
   {
    "id": "D123",
@@ -484,7 +508,8 @@
    ],
    "expect_statistic": null,
    "expect_comparison": "historical 1990-2010",
-   "notes": "Baseline wording plus a span the code does not parse; ends 2056 -> 2040-2060."
+   "notes": "Baseline wording plus a span the code does not parse; ends 2056 -> 2040-2060.",
+   "concept": "hot_nights"
   },
   {
    "id": "D124",
@@ -528,7 +553,8 @@
    ],
    "expect_statistic": null,
    "expect_comparison": "historical 1990-2010",
-   "notes": "Control: baseline plus wording the code recognises."
+   "notes": "Control: baseline plus wording the code recognises.",
+   "concept": "wettest_five_days"
   },
   {
    "id": "D126",
@@ -547,7 +573,8 @@
    ],
    "expect_statistic": null,
    "expect_comparison": "historical 1990-2010",
-   "notes": "'Recent past' -> the 1990-2010 model reference."
+   "notes": "'Recent past' -> the 1990-2010 model reference.",
+   "concept": "dry_spells"
   },
   {
    "id": "D127",
@@ -567,7 +594,8 @@
    ],
    "expect_statistic": null,
    "expect_comparison": "historical 1990-2010",
-   "notes": "End of the 2040s = 2049 -> 2040-2060."
+   "notes": "End of the 2040s = 2049 -> 2040-2060.",
+   "concept": "cold_nights"
   },
   {
    "id": "D128",
@@ -584,7 +612,8 @@
    "expect_period": null,
    "expect_statistic": null,
    "expect_comparison": null,
-   "notes": "Nothing stated: answer with the defaults, disclosed as defaults; do not ask."
+   "notes": "Nothing stated: answer with the defaults, disclosed as defaults; do not ask.",
+   "concept": "rain_days"
   },
   {
    "id": "D129",
@@ -602,7 +631,8 @@
    "expect_period": null,
    "expect_statistic": null,
    "expect_comparison": null,
-   "notes": "Short request with no selections: defaults, no question."
+   "notes": "Short request with no selections: defaults, no question.",
+   "concept": "hot_nights"
   },
   {
    "id": "D130",
@@ -621,7 +651,8 @@
    "expect_period": null,
    "expect_statistic": null,
    "expect_comparison": null,
-   "notes": "Scenario stated in code form; equals the default but is the user's choice."
+   "notes": "Scenario stated in code form; equals the default but is the user's choice.",
+   "concept": "dry_spells"
   }
  ]
 }

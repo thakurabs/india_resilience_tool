@@ -140,3 +140,17 @@ def test_daily_request_defaults_to_the_projection_years_and_all_months(daily_bun
     query, _ = build_daily_query(DailyRequest("tasmax", operation="trend"), daily_bundle, NAGPUR)
     assert (query.first_year, query.last_year, query.months) == (2040, 2050, tuple(range(1, 13)))
     assert query.operation == "trend" and query.source_kind == "projection"
+
+
+def test_a_dry_spell_without_a_threshold_uses_the_1_mm_dry_day_convention(tmp_path: Path) -> None:
+    # T36 "longest monsoon dry spell" was declined for lacking a threshold; the published CDD convention applies
+    # and is disclosed (user ruling 2026-12-03). A temperature count still needs a stated threshold.
+    path = tmp_path / "projection-ssp245-pr.parquet"
+    _frame().to_parquet(path, index=False)
+    entry = DailyProduct("projection", "Fixture", "ssp245", "pr", "district", path.name, ["A", "B"],
+                         list(range(2040, 2051)), ["alpha|nagpur"])
+    (tmp_path / "manifest.json").write_text(json.dumps({"schema_version": 1, "products": [asdict(entry)]}))
+    query, _ = build_daily_query(DailyRequest("pr", statistic="spell", months=(6, 7, 8, 9)),
+                                 DailyClimateReader(tmp_path), NAGPUR)
+    assert query.dry_day_convention
+    assert (query.daily_condition.comparator, query.daily_condition.threshold) == ("<", 1.0)
