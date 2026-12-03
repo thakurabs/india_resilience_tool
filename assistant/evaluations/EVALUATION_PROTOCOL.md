@@ -37,7 +37,7 @@ The first held-out part is a 30-question selection set (scenario, period, statis
 by a fresh session on 2026-12-02 and stored outside the repository at
 `D:\projects\irt_heldout\selection_v1.json`. Development sessions do not open it or its detail
 files. A grading session scores it with `python -m tools.diagnostics.assistant_heldout_score`,
-which prints totals only (CHG-1072). Weak categories lead to new development questions written
+which prints totals only (CHG-1072). Score records live in `assistant/evaluations/scores/`; the first is the 2026-12-02 baseline (CHG-1074). Weak categories lead to new development questions written
 in the same area, not to copies of held-out wording.
 
 ## Guarding the golden benchmark
@@ -61,6 +61,24 @@ in the same area, not to copies of held-out wording.
    and short excerpts of the answers. Full transcripts may stay in the
    ignored `cravis/runs/` folder, but the score record must not depend on
    them.
+
+## Plain-language criterion (CHG-1074)
+
+Answers are written for planners, so milestone grading adds an eighth criterion,
+**plain language**, on the same 1–3 scale. It is graded by a person or by a model other than
+the one under test, never by the session that changed the code.
+
+- **3:** reads naturally to a non-specialist; no codes, field names or column names; any
+  technical term needed (for example SPI) is explained in a few words; numbers carry units and
+  periods in words ("SSP5-8.5 (very high emissions), 2040–2060").
+- **2:** understandable, but with a code, an unexplained technical term or stiff template
+  wording.
+- **1:** a planner would need help to read it: raw codes or column names, or field names in prose.
+
+The scorers count objective jargon automatically (`tools/diagnostics/assistant_answer_checks.py`:
+column names, metric ids, scenario codes, field names; technical terms separately) as supporting
+evidence. Score records report those counts at every milestone; the graded criterion starts once
+the code-written answer wording has been reworked.
 
 ## Ideal answers under the 2026-11-24 rulings
 
