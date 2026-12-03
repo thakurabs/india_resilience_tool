@@ -38,6 +38,11 @@ questions on time spans, years and decades, statistic wording and reference-peri
 labelled with the expected scenario, period, statistic and comparison as well as kind, task and
 metrics. Its policy rulings O1-O5 (end of century, loose horizon words, horizons under a decade,
 "typical model", "next 20 years") apply to every set.
+[`dev_selection_batch2.json`](dev_selection_batch2.json) (CHG-1076, approved 2026-12-03) adds 25:
+everyday scenario wording, questions that should be answered without a clarifying question,
+follow-ups (earlier turns in `setup`) and combined selections. Its rulings P1-P3 (Paris targets,
+current policies, two scenarios requested) also apply to every set. Labels record the target
+behaviour, so a question needing a feature that does not exist yet (D208) fails until it is built.
 
 The first held-out part is a 30-question selection set (scenario, period, statistic) written
 by a fresh session on 2026-12-02 and stored outside the repository at
