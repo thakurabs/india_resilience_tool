@@ -148,12 +148,18 @@ One question passes through these steps (`loop.Assistant.ask`):
    or spatial-agreement plan is sent back (CHG-1068); `_selections` fills scenario, period and statistic from the
    wording, then the model's reading, then the conversation, then
    `catalogue.DEFAULTS`, recording each origin (`context.Choice`); a value the
-   model proposes is its reading even when it equals the default (CHG-1067). A model value that contradicts the wording is
+   model proposes is its reading even when it equals the default (CHG-1067).
+   Code reads time values (spans from today, years, decades) and attaches the
+   ruled disclosures; everyday scenario, time and statistic wording is read by
+   the model from a ruling table in the prompt. Declines or questions caused
+   only by a missing selection, daily counts without a stated threshold and
+   impossible comparisons are sent back (CHG-1078, CHG-1079). A model value that contradicts the wording is
    sent back. Failed checks return to the model at most twice; a plan that
    still fails at low reasoning is retried once at medium.
 4. **Metric step (model).** For metric tasks, `shortlist_cards` passes up to
    ten metric cards (named families and word overlap; a metric the question
-   names is always included). The model chooses metric ids from that list
+   names, and in a follow-up the previous answer's metric, is always included;
+   CHG-1081). The model chooses metric ids from that list
    (the schema allows no others), gives a one-line reason and any user-stated
    cutoffs, or asks a clarifying question.
 5. **Metric checks (code).** Metric counts per task, per-model yearly data for

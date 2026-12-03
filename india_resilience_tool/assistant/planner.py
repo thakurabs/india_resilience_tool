@@ -26,7 +26,8 @@ from typing import Any, Optional
 
 from india_resilience_tool.assistant.catalogue import DEFAULTS, SNAPSHOT, MetricEntry
 from india_resilience_tool.assistant.context import (
-    BASELINE, DEFAULT, MODEL, USER, Choice, named_periods, named_scenarios, stated_selections, stated_statistic,
+    BASELINE, DEFAULT, MODEL, USER, Choice, StatedSelections, named_periods, named_scenarios, stated_selections,
+    stated_statistic,
 )
 from india_resilience_tool.assistant.daily_climate import (
     DAILY_OPERATIONS, DAILY_SOURCES, DAILY_STATISTICS, DailyQuery, DailyRequest, DailyRequestError, build_daily_query,
@@ -81,9 +82,12 @@ TASK_SCHEMA: dict[str, Any] = {
         "period": _described(_NULLABLE_STRING, "the later 20-year period the user states or describes (2020-2040, "
                                                "2040-2060, 2060-2080, or 1990-2010 with historical); for a span such "
                                                "as 'the next 30 years' or 'by 2050', the period containing its end "
-                                               "year counted from today's date; else null"),
+                                               "year counted from today's date; 'near future', 'coming years' or "
+                                               "'soon' = 2020-2040; 'long term' = 2060-2080; else null"),
         "statistic": _described({"type": ["string", "null"], "enum": ["mean", "median", None]},
-                                "ensemble statistic only if the user says mean or median, else null"),
+                                "the ensemble statistic the user states or describes: 'average across models' or "
+                                "'multi-model mean' = mean; 'middle model', 'median model' or 'typical model' = "
+                                "median; else null"),
         "compare_scenario": _described({"type": ["string", "null"], "enum": [*SCENARIOS, None]},
                                        "for a change: the scenario it is measured from, else null"),
         "compare_period": _described(_NULLABLE_STRING, "for a change: the earlier period it is measured from "
@@ -124,6 +128,9 @@ TASK_SCHEMA: dict[str, Any] = {
         "unsupported_category": _described({"type": ["string", "null"], "enum": [*UNSUPPORTED_CATEGORIES, None]},
                                            "for task unsupported: why it cannot be answered, else null"),
         "unsupported_reason": _described(_NULLABLE_STRING, "for task unsupported: one plain sentence, else null"),
+        "low_emission_request": _described({"type": "boolean"},
+                                           "true when the user asks about meeting the Paris targets, strong climate "
+                                           "action or sharp emission cuts (that scenario is not published), else false"),
     },
 }
 # Every field is required, so the model decides each one (value or null) instead of omitting it: with only
@@ -195,15 +202,20 @@ JSON fields (allowed values in brackets):
 {fields}
 
 Tasks:
-- profile: overview of one place's climate hazards ("main concerns", "tell me about"). places = [one place].
+- profile: overview of one place's climate hazards in general, when no single hazard is named ("main concerns",
+  "what should it prepare for"). places = [one place].
 - rank: top or bottom places by one metric. Use state (or places as a list of candidates) for scope, [] and no state for all India. Use limit.
 - compare_places: two to ten named places side by side, on one or more metrics. Use for "how or why does A differ from B"; the answer reports values only.
-- compare_periods: one place, one metric, between two periods or scenarios (default comparison: historical 1990-2010).
+- compare_periods: one place and one named hazard: how much or how many, how it will change, "show" or "tell me
+  about" it, whether it will rise. The answer gives the value and its change from 1990-2010, so use it even when no
+  period, scenario or threshold is given (defaults apply). Also for a change between two periods or scenarios.
 - threshold_crossing: when one place's yearly value of a published metric first reaches a user-stated level.
-- model_agreement: do climate models agree on the direction of change for one place and one metric.
+- model_agreement: do climate models agree on the direction of change for one place and one metric ("do the models
+  agree", "what do most models say").
 - spatial_agreement: do models agree on which districts change most (within a state or India).
 - screen: districts meeting two or more conditions on different metrics (for example hot AND dry).
-- daily: a custom calculation on daily series (user-chosen daily threshold, spells, seasonal totals, trends, variability, onset of an annual count) for one district. Fill "daily".
+- daily: a custom calculation on daily series (user-chosen daily threshold, spells, seasonal totals, trends, variability, onset of an annual count) for one district. Fill "daily". Not for published hazards such as hot days,
+  extreme heat days, hot nights or cold nights without a threshold the user states: those are compare_periods or rank.
 - method: how a published indicator is calculated, or questions about a composite index.
 - advice: what someone should do (actions, policies, interventions, preventing deaths or illness).
 - unsupported: outside what the data can answer; give unsupported_category and unsupported_reason.
@@ -211,23 +223,43 @@ Tasks:
 
 Decision rules (apply in order):
 1. A question asking which actions, policies or interventions someone should take is advice. "What should
-   <place> worry about" or "prepare for" asks about hazards: that is profile.
-2. A question about one place's hazards in general is profile.
-3. "Most", "highest", "longest", "coldest", "worst", "top" across places is rank, even without a number.
-4. Use screen only when the user joins two or more conditions on different hazards (both ... and ...).
-5. A change between two periods or scenarios for one place is compare_periods; set period to the later
+   <place> worry about" or "prepare for" asks about hazards: that is profile. "Should I worry about <hazard>" or
+   "where is it most dangerous" asks about a hazard, not advice.
+2. A question about one place's hazards in general is profile; about one named hazard in one place it is
+   compare_periods, even with no period, scenario or threshold given.
+3. Never use unsupported or clarify because a period, scenario, statistic or threshold is missing: defaults apply,
+   and the next step chooses among the published metrics. Never ask what threshold or definition a hazard uses.
+4. "Most", "highest", "longest", "coldest", "worst", "top" across places is rank, even without a number.
+5. Use screen only when the user joins two or more conditions on different hazards (both ... and ...).
+6. A change between two periods or scenarios for one place is compare_periods; set period to the later
    period and compare_period to the earlier one (default 1990-2010).
-6. "When will ... reach N" on a published metric is threshold_crossing; on a temperature no metric uses, daily.
-7. Use daily with source "observed" only if the user says observed, observations or records.
+7. "When will ... reach N" on a published metric is threshold_crossing; on a temperature no metric uses, daily.
+8. Use daily with source "observed" only if the user says observed, observations or records.
 
 Rules:
 - families: hazard groups the question is about: {families}. Leave [] for profile, advice and unsupported.
 - Put every place the user names in places, spelled as written. Use state only if the user names it.
-- Leave scenario, period and statistic null unless the user states or describes them. Mid-century = 2040-2060, near term = 2020-2040, late century = 2060-2080, high emissions = ssp585, intermediate = ssp245.
+- Leave scenario, period and statistic null unless the user states or describes them. Leave scenario null when the
+  question says nothing about emissions, policy or climate action.
+- Reading everyday wording (user rulings; your reading is shown to the user as an interpretation):
+  scenario: "if nothing changes", "business as usual", "emissions keep rising or growing", "the world does nothing",
+  "worst case", "high emissions" = ssp585; "moderate", "intermediate", "middle of the road", "current policies" =
+  ssp245; "Paris targets met", "strong climate action", "sharp emission cuts" = ssp245 with low_emission_request true.
+  time: mid-century = 2040-2060; "near future", "coming years", "soon", near term = 2020-2040; "long term", "distant
+  future", late century = 2060-2080; a span such as "next 30 years" = the period containing its end year from today;
+  "end of the century" = 2060-2080; "in the future" with no horizon = null.
+  statistic: "average across models", "multi-model mean" = mean; "middle model", "median model", "typical model",
+  "typical projection" = median; a range or spread across models is not a statistic (null).
+  reference: "baseline", "reference period", "historical", "recent past", "now" or "today" set against a later time =
+  compare_scenario historical, compare_period 1990-2010.
 - "historical" with 1990-2010 is a model simulation of past years, not observations or today's climate.
 - Never invent a number. Thresholds and cutoffs come only from the user's words.
 - Published temperature thresholds: daily maximum 30 and 35°C, nights above 25 and 28°C, nights at or below 10 and 5°C,
   days at or below 15°C. A different threshold (for example days above 40°C) needs task daily.
+- Published hazards, which never need a threshold from the user: hot days, extreme heat days, hottest day of the year,
+  hot or tropical nights, warm spells, heatwaves, cold nights, cold days, wet-bulb or humid heat, outdoor heat stress,
+  heavy or very heavy rain days, wettest day or five days, dry spells, drought months, river flood depth and extent,
+  sea level.
 - Questions about observed weather records use daily with source "observed".
 - Return only the JSON task.
 
@@ -244,6 +276,15 @@ A: {{"task": "daily", "places": ["Pune"], "families": ["extreme rainfall"], "dai
    "operation": "trend", "daily_comparator": null, "daily_value": null, "annual_comparator": null, "annual_value": null}}}}
 Q: Which Bihar districts have more than 100 hot days and more than 2 drought months?
 A: {{"task": "screen", "places": [], "state": "Bihar", "families": ["daytime heat", "drought"]}}
+Q: Will Sambalpur get more nights at or below 10°C?
+A: {{"task": "compare_periods", "places": ["Sambalpur"], "compare_scenario": "historical", "compare_period": "1990-2010",
+   "families": ["cold"]}}
+Q: How many warm nights will Gaya have by 2050?
+A: {{"task": "compare_periods", "places": ["Gaya"], "period": "2040-2060", "compare_scenario": "historical",
+   "compare_period": "1990-2010", "families": ["night-time heat"]}}
+Q: If the world carries on as it is, how will peak wet-bulb heat in Kolkata change by the 2060s?
+A: {{"task": "compare_periods", "places": ["Kolkata"], "scenario": "ssp585", "period": "2060-2080",
+   "compare_scenario": "historical", "compare_period": "1990-2010", "families": ["humid heat"]}}
 Q: How will warm nights in Indore change by late century under SSP2-4.5?
 A: {{"task": "compare_periods", "places": ["Indore"], "scenario": "ssp245", "period": "2060-2080",
    "compare_scenario": "historical", "compare_period": "1990-2010", "families": ["night-time heat"]}}"""
@@ -252,6 +293,8 @@ _METRIC_GUIDE = """You choose which published metric(s) answer the user's questi
 Each card says what the metric measures, what it is for and what it cannot show.
 
 Decision rules (apply in order):
+0. For a follow-up, keep the previous metric(s) unless the new message asks about a different hazard or measure.
+   "Mean" or "median" means the ensemble statistic, not a metric.
 1. If the user names a metric, a quantity or a threshold that a card measures (for example "days at or above
    35°C", "five-day rainfall", "tropical nights", "dry spells"), choose that card. Never clarify then.
 2. If one card clearly fits the concern, choose it and say why in one sentence.
@@ -330,6 +373,9 @@ class Plan:
     analysis_source: Optional[str] = None
     #: Disclosure when an unstated statistic falls back to the only one published (CHG-1038).
     statistic_note: Optional[str] = None
+    #: Disclosures the selections need: time after 2080, a horizon under ten years, an unpublished
+    #: low-emission scenario (user rulings O1, O3 and P1; CHG-1079).
+    selection_notes: list[str] = field(default_factory=list)
 
     @property
     def metric(self) -> Optional[MetricEntry]:
@@ -391,11 +437,12 @@ class Turn:
 
 
 def shortlist_cards(question: str, families: list[str], catalogue: dict[str, MetricEntry],
-                    limit: int = CARD_SHORTLIST) -> list[MetricCard]:
+                    limit: int = CARD_SHORTLIST, *, keep: tuple[str, ...] | list[str] = ()) -> list[MetricCard]:
     """Cards most relevant to the question: named families first, then word overlap.
 
     This narrows what the model reads; it does not choose. The model may name any metric
-    on the shortlist, and a metric named in the question is always included.
+    on the shortlist; a metric named in the question, and the previous answer's metrics in a
+    follow-up (``keep``, CHG-1081), are always included first.
     """
     words = _stems(question)
     def overlap(card: MetricCard) -> int:
@@ -409,7 +456,8 @@ def shortlist_cards(question: str, families: list[str], catalogue: dict[str, Met
         threshold = set(re.findall(r"\d+(?:\.\d+)?", label))
         return card.slug in question or label in question.lower() or bool(threshold and threshold <= numbers
                                                                             and overlap(card) >= 2)
-    named = [card for card in eligible if names_it(card)]
+    named = [CARDS_BY_SLUG[slug] for slug in keep if slug in CARDS_BY_SLUG and slug in catalogue]
+    named += [card for card in eligible if names_it(card)]
     ranked = sorted(eligible, key=lambda card: (-(overlap(card) + 2 * (card.family in families)), card.slug))
     return list(dict.fromkeys([*named, *ranked]))[:max(limit, len(named))]
 
@@ -484,10 +532,13 @@ class Planner:
         plan: Plan = resolved["plan"]
         if plan.kind != "analysis" or plan.task not in METRIC_TASKS:
             return plan, []
-        cards = shortlist_cards(turn.words, raw.get("families") or [], self.catalogue)
+        previous = [m.slug for m in turn.previous.metrics if m.slug in self.catalogue] if turn.previous else []
+        cards = shortlist_cards(turn.words, raw.get("families") or [], self.catalogue, keep=previous)
         system = _METRIC_GUIDE.format(task=plan.task, task_rule=_TASK_RULES[plan.task])
-        user = (f"Question: {turn.words}\nTask: {plan.task}\nPlaces: {[p.label for p in plan.places]}\n\nCARDS:\n"
-                + "\n".join(_card_text(card, self.catalogue[card.slug]) for card in cards))
+        follow_up = ("\nPrevious answer used: " + ", ".join(f"{slug} ({self.catalogue[slug].label})" for slug in previous)
+                     + ". Keep it unless the new message asks about a different hazard or measure.") if previous else ""
+        user = (f"Question: {turn.words}\nTask: {plan.task}\nPlaces: {[p.label for p in plan.places]}{follow_up}\n\n"
+                "CARDS:\n" + "\n".join(_card_text(card, self.catalogue[card.slug]) for card in cards))
 
         def check_metrics(choice: dict[str, Any]) -> list[str]:
             return self._check_metrics(choice, plan, turn)
@@ -526,13 +577,19 @@ class Planner:
         named anywhere in the question is labelled as theirs, whichever field it sits in.
         """
         errors: list[str] = []
-        wording = stated_selections(turn.words, _PERIODS)
+        wording = stated_selections(turn.words, _PERIODS, (self.today or date.today()).year)
+        if wording.baseline_only and (raw.get("scenario") not in (None, BASELINE[0])
+                                      or raw.get("period") not in (None, BASELINE[1])):
+            # Reference wording with a later time the code could not read ("from the baseline if emissions keep
+            # rising"): the reference is the comparison, not a contradiction of the model's reading (CHG-1079).
+            wording = StatedSelections(None, None, baseline_comparison=True, notes=wording.notes)
         if wording.baseline_comparison and raw.get("scenario") == BASELINE[0]:
             return ["the user compares a later time with historical 1990-2010: put the later scenario and period "
                     "in scenario and period (null if not stated), and historical 1990-2010 in compare_scenario "
                     "and compare_period"]
         stated = {"scenario": wording.scenario, "period": wording.period, "statistic": stated_statistic(turn.words)}
-        named = {"scenario": named_scenarios(turn.words), "period": named_periods(turn.words, _PERIODS),
+        named = {"scenario": named_scenarios(turn.words),
+                 "period": named_periods(turn.words, _PERIODS, (self.today or date.today()).year),
                  "statistic": {stated["statistic"]} - {None}}
         for name in ("scenario", "period", "statistic"):
             proposed, said = raw.get(name), stated[name]
@@ -560,6 +617,22 @@ class Planner:
             errors.append(f"period must be one of {sorted(_PERIODS)} (mid-century = 2040-2060), not {plan.period!r}")
         if plan.scenario == "historical" and plan.period != DEFAULTS["baseline_period"]:
             errors.append(f"historical runs use {DEFAULTS['baseline_period']}")
+        if raw.get("compare_scenario") == BASELINE[0] and raw.get("compare_period") not in (None, BASELINE[1]):
+            # Caught here, where the model can fix it; the metric step cannot change comparison fields (CHG-1079).
+            errors.append("historical model runs cover only 1990-2010: compare with historical 1990-2010, or with an "
+                          "earlier later period under the same scenario as the question")
+        later = sorted(p for p in named["period"] if p != BASELINE[1])
+        if plan.task == "compare_periods" and len(later) >= 2 and BASELINE[0] not in named["scenario"]:
+            # Two later periods named ("between the 2030s and the 2070s"): the earlier one is the comparison.
+            if raw.get("compare_period") == BASELINE[1]:
+                errors.append("the user compares two later periods, not the 1990-2010 reference: put the later one in "
+                              "period and the earlier one in compare_period, with the same scenario in compare_scenario")
+            elif not raw.get("compare_period"):
+                raw = {**raw, "compare_scenario": plan.scenario, "compare_period": later[0]}
+        if plan.origins.get("period") is not None and plan.origins["period"].origin == USER:
+            plan.selection_notes += [note for note in wording.notes if note not in plan.selection_notes]
+        if raw.get("low_emission_request") and plan.scenario == "ssp245":
+            plan.selection_notes.append(LOW_EMISSION_NOTE)
         compare_period = raw.get("compare_period")
         if compare_period and compare_period not in _PERIODS:
             errors.append(f"compare_period must be a period code such as 1990-2010, not {compare_period!r}; "
@@ -574,7 +647,8 @@ class Planner:
             plan.origins.pop("period", None)
         if plan.compare_period:
             pair = (plan.compare_scenario, plan.compare_period)
-            if plan.compare_scenario in named["scenario"] and plan.compare_period in named["period"]:
+            if plan.compare_period in named["period"] and (plan.compare_scenario in named["scenario"]
+                                                            or plan.compare_scenario == plan.scenario):
                 origin = USER
             elif pair == (DEFAULTS["baseline_scenario"], DEFAULTS["baseline_period"]):
                 origin = DEFAULT
@@ -592,9 +666,15 @@ class Planner:
             options = [o for o in raw.get("clarify_options") or [] if o.strip()][:4]
             if not question or len(options) < 2:
                 return ["a clarification needs a question and two to four options"], None
+            if _DEFINITION_QUESTION.search(" ".join([question, *options])):
+                return ["do not ask about a hazard's threshold or definition at this step: choose the task, and the "
+                        "next step offers the published metrics and asks for a cutoff only if one is needed"], None
             return [], Plan("clarify", task=None, clarify_question=question, clarify_options=options)
         if task == "unsupported":
             category = raw.get("unsupported_category")
+            if category in (None, "other", "missing_metric") and _MISSING_SELECTION.search(raw.get("unsupported_reason") or ""):
+                return ["a missing period, scenario, statistic or threshold is not a reason to decline: defaults apply "
+                        "and the next step chooses among the published metrics; choose the task the question asks for"], None
             return [], Plan("unsupported", task="unsupported",
                             unsupported_category=category if category in UNSUPPORTED_CATEGORIES else "other",
                             unsupported_reason=(raw.get("unsupported_reason") or "").strip() or None)
@@ -646,6 +726,13 @@ class Planner:
             plan.limit = int(limit)
         elif turn.previous is not None and turn.previous.task == task:
             plan.limit = turn.previous.limit
+        daily = raw.get("daily") or {}
+        if (task == "daily" and daily.get("variable") in ("tasmax", "tasmin", "tas") and daily.get("source") != "observed"
+                and daily.get("statistic") in ("count", "spell") and daily.get("daily_value") is None):
+            # "How many hot days" names a published hazard, not a custom daily count (CHG-1078).
+            return ["no daily temperature threshold was stated: for a published hazard such as hot days, extreme heat "
+                    "days or hot nights use compare_periods or rank, which choose a published metric; use daily only "
+                    "with a threshold the user states"], None
         errors = [] if task in ("method", "daily") else self._selections(plan, raw, turn)
         if task == "daily":
             errors += self._check_daily(plan, raw.get("daily"), turn)
@@ -808,6 +895,14 @@ class Planner:
 
 
 _PERIODS = frozenset({"1990-2010", "2020-2040", "2040-2060", "2060-2080"})
+#: A task-step question about a hazard's threshold or definition, which the metric step settles (CHG-1078).
+_DEFINITION_QUESTION = re.compile(r"\bthreshold|\bdefin(?:e|es|ed|ition)\b|°\s*C|\bdegrees?\b|\bcut-?off", re.IGNORECASE)
+#: A decline whose only reason is an unstated selection (CHG-1078).
+_MISSING_SELECTION = re.compile(r"\b(?:no|not|without|missing|unspecified)\b[^.]{0,60}\b(?:specif\w*|period|scenario"
+                                r"|time ?frame|threshold|statistic|year)\b", re.IGNORECASE)
+#: Disclosure when a low-emission request is answered with SSP2-4.5 (user ruling P1, 2026-12-03).
+LOW_EMISSION_NOTE = ("A low-emission scenario such as meeting the Paris targets is not published, so this uses "
+                     "SSP2-4.5 (intermediate emissions), the closest available.")
 _STOP = frozenset({"the", "a", "an", "of", "in", "and", "or", "for", "to", "is", "are", "which", "what", "how", "most",
                    "with", "by", "on", "do", "does", "will", "be", "per", "year", "days"})
 _CELSIUS = re.compile(r"([−-]?\d+(?:\.\d+)?)\s*(?:°\s*c|degrees?\s*c(?:elsius)?)\b", re.IGNORECASE)

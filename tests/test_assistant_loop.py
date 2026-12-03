@@ -647,7 +647,7 @@ def test_a_model_reading_equal_to_the_default_is_not_called_a_default(bundle: Pa
     # the value equals the default (CHG-1067 regression guard; selection-honesty ruling 2026-11-29).
     assistant, _ = _assistant(bundle, [_task("rank", state="Alpha", limit=1, scenario=None, period="2040-2060"),
                                        _choose(SLUG), "Akola leads."])
-    answer = assistant.ask("Which Alpha district will have the most heat days over the next thirty years?")
+    answer = assistant.ask("Which Alpha district will have the most heat days in the years ahead?")
     assert answer.plan.origins["period"].origin == "model"
     assert "gave no time period" not in answer.text and "interpretation, not a default" in answer.text
 
@@ -667,3 +667,111 @@ def test_a_state_the_user_named_but_the_plan_left_out_is_sent_back(bundle: Path)
     rejected = [step for step in answer.trace if step["step"] == "task" and step["errors"]]
     assert "the user named Beta" in rejected[0]["errors"][0]
     assert answer.plan.state == "Beta" and {row["state"] for row in answer.table["rows"]} == {"Beta"}
+
+
+
+# ----- D2: routing, time grammar, reference wording, follow-ups (CHG-1078..1081) ----------------------------
+def test_time_spans_map_to_the_period_containing_their_end_year() -> None:
+    from india_resilience_tool.assistant.context import AFTER_LAST_NOTE, SHORT_HORIZON_NOTE, stated_selections
+
+    periods = {"1990-2010", "2020-2040", "2040-2060", "2060-2080"}
+    read = lambda text: stated_selections(text, periods, 2026)  # noqa: E731
+    assert read("over the next 30 years").period == "2040-2060"
+    assert read("over the next 20 years").period == "2040-2060"  # ruling O5: ends 2046, not a fixed 2020-2040
+    assert read("over the next decade").period == "2020-2040"
+    assert read("in 15 years").period == "2040-2060" and read("by 2060").period == "2040-2060"
+    next_year = read("next year")
+    assert next_year.period == "2020-2040" and SHORT_HORIZON_NOTE in next_year.notes  # ruling O3
+    century = read("by the end of the century")
+    assert century.period == "2060-2080" and AFTER_LAST_NOTE in century.notes  # ruling O1
+    assert read("in 2095").period == "2060-2080"
+
+
+def test_reference_wording_with_a_later_reading_is_the_comparison_not_a_contradiction(bundle: Path) -> None:
+    # "From the baseline if emissions keep rising" used to fail: code read the reference as the selection.
+    assistant, _ = _assistant(bundle, [_task("compare_periods", places=["Nagpur"], scenario="ssp585",
+                                             compare_scenario="historical", compare_period="1990-2010"),
+                                       _choose(SLUG), "Nagpur rises."])
+    answer = assistant.ask("How much will heat days in Nagpur rise from the historical baseline if emissions keep rising?")
+    assert answer.kind == "analysis" and answer.plan.scenario == "ssp585"
+    assert (answer.plan.compare_scenario, answer.plan.compare_period) == ("historical", "1990-2010")
+    assert not any(step.get("errors") for step in answer.trace)
+
+
+def test_two_later_periods_compare_with_each_other(bundle: Path) -> None:
+    assistant, _ = _assistant(bundle, [
+        _task("compare_periods", places=["Nagpur"], period="2060-2080", compare_scenario="historical",
+              compare_period="1990-2010"),
+        _task("compare_periods", places=["Nagpur"], period="2060-2080", compare_scenario="ssp245",
+              compare_period="2020-2040"),
+        _choose(SLUG), "ok"])
+    answer = assistant.ask("How will heat days in Nagpur change between the 2030s and the 2070s?")
+    rejected = [step for step in answer.trace if step["step"] == "task" and step["errors"]]
+    assert "two later periods" in rejected[0]["errors"][0]
+    assert answer.plan.compare_period == "2020-2040" and answer.plan.origins["compare_period"].origin == "user"
+
+
+def test_a_decline_or_definition_question_for_a_missing_selection_is_sent_back(bundle: Path) -> None:
+    assistant, _ = _assistant(bundle, [
+        _task("unsupported", unsupported_category="other", unsupported_reason="No period or scenario specified."),
+        _task("clarify", clarify_question="What threshold for heat days should I use?",
+              clarify_options=["35 °C", "40 °C"]),
+        _task("compare_periods", places=["Nagpur"]), _choose(SLUG), "ok"])
+    answer = assistant.ask("Will Nagpur see more heat days?")
+    errors = [step["errors"][0] for step in answer.trace if step["step"] == "task" and step["errors"]]
+    assert "not a reason to decline" in errors[0] and "threshold or definition" in errors[1]
+    assert answer.kind == "analysis" and answer.plan.task == "compare_periods"
+
+
+def test_time_and_low_emission_disclosures_are_shown(bundle: Path) -> None:
+    assistant, _ = _assistant(bundle, [_task("compare_periods", places=["Nagpur"], scenario="ssp245",
+                                             low_emission_request=True), _choose(SLUG), "ok"])
+    answer = assistant.ask("If the Paris targets are met, how many heat days will Nagpur have next year?")
+    assert "closest available" in answer.text and "seasonal forecast" in answer.text
+    assert answer.plan.period == "2020-2040"
+
+
+def test_a_follow_up_tells_the_metric_step_which_metric_the_previous_answer_used(bundle: Path) -> None:
+    class Recording(ScriptedModel):
+        seen: list = []
+
+        def chat(self, messages, schema=None):
+            self.seen.append(messages[-1]["content"])
+            return super().chat(messages, schema)
+
+    model = Recording([_task("rank", state="Alpha", limit=1), _choose(SLUG), "ok",
+                       _task("rank", state="Alpha", limit=1, scenario="ssp585"), _choose(SLUG), "ok"])
+    assistant = Assistant(model, bundle, slugs=(*METRICS, FLOOD))
+    first = assistant.ask("Which Alpha district has the most heat days?")
+    assistant.ask("Now under high emissions.", previous=first.remember_plan(None))
+    metric_prompt = [text for text in model.seen if text.startswith("Question: Now under")][0]
+    assert f"Previous answer used: {SLUG}" in metric_prompt
+
+
+
+def test_a_daily_temperature_count_without_a_stated_threshold_is_sent_back(bundle: Path) -> None:
+    # "How many hot days will X have" was planned as a daily count and declined for lacking a threshold (CHG-1078).
+    daily = {"variable": "tasmax", "source": "projection", "statistic": "count", "operation": "series",
+             "first_year": None, "last_year": None, "months": [], "daily_comparator": None, "daily_value": None,
+             "annual_comparator": None, "annual_value": None}
+    assistant, _ = _assistant(bundle, [_task("daily", places=["Nagpur"], daily=daily),
+                                       _task("compare_periods", places=["Nagpur"]), _choose(SLUG), "ok"])
+    answer = assistant.ask("How many heat days will Nagpur have?")
+    rejected = [step for step in answer.trace if step["step"] == "task" and step["errors"]]
+    assert "no daily temperature threshold" in rejected[0]["errors"][0]
+    assert answer.kind == "analysis" and answer.plan.task == "compare_periods"
+
+
+
+def test_a_historical_comparison_outside_1990_2010_is_sent_back_at_the_task_step(bundle: Path) -> None:
+    # The metric step cannot change comparison fields, so this used to waste every retry and end in an error.
+    assistant, _ = _assistant(bundle, [
+        _task("compare_periods", places=["Nagpur"], period="2060-2080", compare_scenario="historical",
+              compare_period="2020-2040"),
+        _task("compare_periods", places=["Nagpur"], period="2060-2080", compare_scenario="ssp245",
+              compare_period="2020-2040"),
+        _choose(SLUG), "ok"])
+    answer = assistant.ask("How will heat days in Nagpur change between the 2030s and the 2070s?")
+    rejected = [step for step in answer.trace if step["step"] == "task" and step["errors"]]
+    assert "historical model runs cover only 1990-2010" in rejected[0]["errors"][0]
+    assert answer.kind == "analysis" and answer.plan.compare_scenario == "ssp245"

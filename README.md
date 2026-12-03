@@ -211,7 +211,16 @@ A value the assistant read from the user's wording (for example SSP5-8.5 for "if
 rising") is called its interpretation, never a default, even when it equals the default, so the
 user can check it (user ruling 2026-11-29, CHG-1067). The task prompt carries today's date and
 a field list generated from its JSON schema; a span such as "the next 30 years" maps to the
-published period containing its end year. Profiles add a caveat under the drought row (yearly measures cannot show dry breaks
+published period containing its end year. Code reads time values (spans, years, decades) and adds
+the user-ruled disclosures: a horizon under ten years shows 2020-2040 with a note that projections
+are 20-year averages, a time after 2080 shows 2060-2080 as the latest published period, and a
+Paris-targets request is answered with SSP2-4.5 as the closest available scenario. Everyday
+scenario, time and statistic wording ("if nothing changes", "coming years", "the typical model")
+is read by the model from a ruling table in its prompt and shown as its interpretation (CHG-1079,
+CHG-1080). A question about one named hazard in one place is answered as a period comparison with
+defaults; a decline or a threshold question caused only by a missing selection is sent back to the
+model (CHG-1078). In a follow-up the metric step keeps the previous metric unless the new message
+names another hazard (CHG-1081). Profiles add a caveat under the drought row (yearly measures cannot show dry breaks
 during the monsoon) and say "not coastal" for sea level inland (CHG-1039).
 
 When the user names no statistic, answers use the ensemble median (CHG-1038); the

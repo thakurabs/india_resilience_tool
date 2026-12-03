@@ -570,6 +570,8 @@ class Assistant:
                 lines.append("The assistant read your question as "
                              + " and ".join(f"{v} for the {n}" for n, v in interpreted)
                              + "; this is its interpretation, not a default, so check it matches what you meant.")
+        if plan.task not in ("method", "daily"):
+            lines += plan.selection_notes  # time after 2080, short horizons, unpublished low-emission path (CHG-1079)
         return lines
 
     def _disclosures(self, plan: Plan, result: ops.OperationResult, words: str) -> list[str]:

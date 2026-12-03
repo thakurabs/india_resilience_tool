@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from datetime import date
 from typing import Iterable, Optional
 
 
@@ -29,10 +30,31 @@ REVIEWED_DEFAULTS = frozenset({"statistic", "compare_period"})  # median 2026-11
 
 _PERIOD_PHRASES: tuple[tuple[re.Pattern, str], ...] = (
     (re.compile(r"\bmid[- ]?century\b|\bmiddle of the century\b|\b2050s\b", re.IGNORECASE), "2040-2060"),
-    (re.compile(r"\bnear[- ]term\b|\bcoming (?:two )?decades\b|\bnext (?:two decades|20 years)\b|\b2030s\b",
-                re.IGNORECASE), "2020-2040"),
-    (re.compile(r"\blate[- ]century\b|\bend of (?:the )?century\b|\b2070s\b", re.IGNORECASE), "2060-2080"),
+    # "Next 20 years" is a span, read from today's date below (ruling O5, CHG-1079), not a fixed phrase.
+    (re.compile(r"\bnear[- ]term\b|\b2030s\b", re.IGNORECASE), "2020-2040"),
+    (re.compile(r"\blate[- ]century\b|\b2070s\b", re.IGNORECASE), "2060-2080"),
 )
+#: Spans counted from today: "next 30 years", "next decade", "in 15 years", "two decades from now" (CHG-1079).
+_N = (r"(?P<n>\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty|thirty|forty|fifty|sixty"
+      r"|seventy)")
+_NUMBER_WORDS = {"a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7,
+                 "eight": 8, "nine": 9, "ten": 10, "fifteen": 15, "twenty": 20, "thirty": 30, "forty": 40,
+                 "fifty": 50, "sixty": 60, "seventy": 70}
+_SPANS = (
+    re.compile(rf"\bnext\s+(?:{_N}\s+)?(?P<unit>years?|decades?)\b", re.IGNORECASE),
+    re.compile(rf"\bin\s+{_N}\s+(?P<unit>years?|decades?)\b", re.IGNORECASE),
+    re.compile(rf"\b{_N}\s+(?P<unit>years?|decades?)\s+from\s+now\b", re.IGNORECASE),
+)
+#: After the last published period (ruling O1): shown as 2060-2080 with a disclosure.
+_AFTER_LAST = re.compile(r"\bend of (?:the |this )?century\b|\bby 2100\b|\b20[89]0s\b", re.IGNORECASE)
+LAST_PERIOD = "2060-2080"
+NEAREST_PERIOD = "2020-2040"
+#: Disclosures for time readings (user rulings O1 and O3, 2026-12-03).
+AFTER_LAST_NOTE = ("The latest published period is 2060-2080, so it is shown for a time after 2080, such as the end "
+                   "of the century.")
+SHORT_HORIZON_NOTE = ("Climate projections are 20-year averages: they cannot say what one particular year or the "
+                      "next few years will be like (that needs a seasonal forecast). This shows the typical value "
+                      "for 2020-2040.")
 _PERIOD_LITERAL = re.compile(r"\b(\d{4})\s*(?:-|–|to)\s*(\d{4})\b")
 _YEAR = re.compile(r"\b(20[1-9]\d|2100)\b")
 _DECADE = re.compile(r"\b(20[1-9])0s\b")
@@ -69,25 +91,49 @@ class Choice:
         return text + (", carried over from the earlier question" if self.inherited else "")
 
 
-def stated_period(text: str, periods: Iterable[str]) -> Optional[str]:
-    """Return the one later period the wording names, or None.
+def _time_reading(text: str, periods: Iterable[str], year: Optional[int] = None) -> tuple[set[str], tuple[str, ...]]:
+    """Later periods the wording names, and the disclosures its time words need (CHG-1036, CHG-1079).
 
-    Named intervals are kept so availability can be checked; lone years and decades map to
-    published future periods. The 1990-2010 reference is not a later period: it is reported by
-    ``stated_selections`` as the baseline (CHG-1036).
+    Named intervals are kept so availability can be checked. Phrases, lone years and decades map to
+    published periods; a span counted from today maps to the period containing its end year (ruling
+    (i)); a year on a boundary belongs to the period it ends. A horizon under ten years maps to
+    2020-2040 and a time after 2080 to 2060-2080, each with its disclosure (rulings O3 and O1). The
+    1990-2010 reference is not a later period.
     """
     published = set(periods)
+    future = sorted(p for p in published if int(p[:4]) >= 2015)
+    year = year or date.today().year
     found = {f"{start}-{end}" for start, end in _PERIOD_LITERAL.findall(text)}
-    for pattern, period in _PERIOD_PHRASES:
-        if pattern.search(text):
-            found.add(period)
+    found |= {period for pattern, period in _PERIOD_PHRASES if pattern.search(text)}
+    notes: list[str] = []
+    ends = [int(d + "5") for d in _DECADE.findall(text)]  # "the 2060s" -> 2065
+    ends += [int(y) for y in _YEAR.findall(_PERIOD_LITERAL.sub(" ", text))]
+    for pattern in _SPANS:
+        for match in pattern.finditer(text):
+            count = match.group("n")
+            count = 1 if count is None else int(count) if count.isdigit() else _NUMBER_WORDS[count.lower()]
+            span = count * (10 if match.group("unit").lower().startswith("decade") else 1)
+            if span < 10:
+                found.add(NEAREST_PERIOD)
+                notes.append(SHORT_HORIZON_NOTE)
+            else:
+                ends.append(year + span)
+    if _AFTER_LAST.search(text):
+        ends.append(2100)
+    for end in ends:
+        within = {p for p in future if int(p[:4]) < end <= int(p[5:])}
+        if within:
+            found |= within
+        elif future and end > max(int(p[5:]) for p in future):
+            found.add(LAST_PERIOD)
+            notes.append(AFTER_LAST_NOTE)
     found.discard(BASELINE[1])
-    if not found:
-        future = sorted(p for p in published if int(p[:4]) >= 2015)
-        years = [int(d + "5") for d in _DECADE.findall(text)]  # "the 2060s" -> 2065
-        years += [int(y) for y in _YEAR.findall(_PERIOD_LITERAL.sub(" ", text))]
-        for year in years:
-            found.update(p for p in future if int(p[:4]) < year <= int(p[5:]))
+    return found, tuple(dict.fromkeys(notes))
+
+
+def stated_period(text: str, periods: Iterable[str], year: Optional[int] = None) -> Optional[str]:
+    """Return the one later period the wording names, or None (see ``_time_reading``)."""
+    found, _ = _time_reading(text, periods, year)
     return found.pop() if len(found) == 1 else None
 
 
@@ -111,6 +157,8 @@ class StatedSelections:
     period: Optional[str]
     baseline_only: bool = False
     baseline_comparison: bool = False
+    #: Disclosures the time wording needs (rulings O1 and O3, CHG-1079).
+    notes: tuple[str, ...] = ()
 
 
 def named_scenarios(text: str) -> set[str]:
@@ -119,24 +167,21 @@ def named_scenarios(text: str) -> set[str]:
     return named | ({BASELINE[0]} if _BASELINE_WORDS.search(text) else set())
 
 
-def named_periods(text: str, periods: Iterable[str]) -> set[str]:
-    """Every published period the wording names: intervals, phrases, lone years and the reference."""
-    published = set(periods)
-    found = {f"{start}-{end}" for start, end in _PERIOD_LITERAL.findall(text)}
-    found |= {period for pattern, period in _PERIOD_PHRASES if pattern.search(text)}
-    years = [int(d + "5") for d in _DECADE.findall(text)] + [int(y) for y in _YEAR.findall(_PERIOD_LITERAL.sub(" ", text))]
-    found |= {p for p in published if int(p[:4]) >= 2015 for y in years if int(p[:4]) < y <= int(p[5:])}
-    return (found & published) | ({BASELINE[1]} if _BASELINE_WORDS.search(text) else set())
+def named_periods(text: str, periods: Iterable[str], year: Optional[int] = None) -> set[str]:
+    """Every published period the wording names: intervals, phrases, years, spans and the reference."""
+    found, _ = _time_reading(text, periods, year)
+    return (found & set(periods)) | ({BASELINE[1]} if _BASELINE_WORDS.search(text) else set())
 
 
-def stated_selections(text: str, periods: Iterable[str]) -> StatedSelections:
-    """Read scenario, period and the reference from the wording, each in its role."""
-    scenario, period = stated_scenario(text), stated_period(text, periods)
+def stated_selections(text: str, periods: Iterable[str], year: Optional[int] = None) -> StatedSelections:
+    """Read scenario, period, the reference and time disclosures from the wording, each in its role."""
+    scenario, period = stated_scenario(text), stated_period(text, periods, year)
+    _, notes = _time_reading(text, periods, year)
     if not _BASELINE_WORDS.search(text):
-        return StatedSelections(scenario, period)
+        return StatedSelections(scenario, period, notes=notes)
     if scenario is None and period is None:
-        return StatedSelections(*BASELINE, baseline_only=True)
-    return StatedSelections(scenario, period, baseline_comparison=True)
+        return StatedSelections(*BASELINE, baseline_only=True, notes=notes)
+    return StatedSelections(scenario, period, baseline_comparison=True, notes=notes)
 
 
 def stated_statistic(text: str) -> Optional[str]:

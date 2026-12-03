@@ -1,0 +1,35 @@
+# Development set: D2 selection work (2026-12-03)
+
+Development-set runs (101 questions: tuning set 46, selection batches 30 + 25) with
+`python -m tools.diagnostics.assistant_tuning_score`, GPT-OSS 20B at low reasoning, daily pilot
+enabled. Development runs only; the held-out set was not run. Results files are in
+`scratch/assistant_tuning/2026-12-03/` (not committed).
+
+| Run | Code | Passed | New selection questions (55) | Needless asks | Errors | Median / p90 s |
+|---|---|---|---|---|---|---|
+| Baseline | `008e586` | 60 | 18 | 7 (6 task step) | 1 | 10.9 / 14.5 |
+| D2 round 1 | CHG-1078..1081 | 83 | 40 | 3 | 1 | 11.6 / 15.4 |
+| D2 round 2 | + descriptions aligned with rulings, daily needs a stated threshold | 85 | 42 | 1 | 3 | 11.2 / 15.2 |
+| D2 round 3 | + task-step comparison check, published-hazard names | 84 | 42 | 4 | 0 | 11.2 / 14.8 |
+
+By category, baseline -> round 3: answer without asking 3/8 -> 7/8 (8/8 in rounds 1-2); scenario
+wording 2/8 -> 5/8 (7/8 in round 1); reference-period wording 2/6 -> 5/6; follow-ups 0/5 -> 4/5;
+time 6/14 -> 11/14; statistic 2/7 -> 5/7; combined 2/4 -> 3/4; defaults 1/3 -> 2/3; tuning 42/46 ->
+42/46.
+
+Rounds 1-3 differ by about two questions in either direction: readings close to a decision boundary
+move with any prompt change, so the work stopped at this plateau.
+
+Remaining failures:
+
+- metric choice (D106, D113, D114, D122, D128; D219 reads "mean" as a metric), for the metric-card
+  and shortlist work (CHG-1069). Two published metrics share the label "Hot Days" (TX >= 30 C and
+  TX90p), which explains part of it;
+- borderline scenario and period readings that change between runs (D201, D203, D212);
+- D208 needs the two-scenarios feature (ruling P3), not yet built;
+- tuning questions T14, T22, T36, T38 (T22 and T38 labels await review).
+
+Hard jargon remains in 85 of 94 answers that were not questions; the answer-writing work (CHG-1082)
+addresses it.
+
+Next held-out milestone: after CHG-1082, graded by a fresh session on both models.
