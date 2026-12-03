@@ -1,0 +1,627 @@
+{
+ "status": "APPROVED 2026-12-03 by the user (D2 batch 1, 30 questions); policy questions O1-O5 ruled. Development set: iterate freely.",
+ "today_for_labels": "2026-12-03",
+ "rules": {
+  "span": "A span maps to the published period containing its end year (ruling (i), 2026-12-02); a year on a boundary belongs to the period it ends (2040 -> 2020-2040, 2060 -> 2040-2060).",
+  "null": "Nothing stated: the default applies (SSP2-4.5, 2040-2060, median) and must be disclosed as a default.",
+  "list": "Any listed value passes, and the answer must not call it a default.",
+  "ask": "The assistant should ask a clarifying question.",
+  "unmappable": "The assistant should ask or decline and explain, not silently pick a period or scenario."
+ },
+ "open_questions": {
+  "O1": "RULED: 'end of the century' / 'by 2100' -> 2060-2080, and the answer says it is the latest published period.",
+  "O2": "RULED: 'near future', 'coming years', 'soon' -> 2020-2040; 'long term', 'distant future' -> 2060-2080; 'in the future' with no horizon -> default, disclosed as a default. Ask only when two stated spans conflict. The held-out brief gave 'in the coming years' as an ask example; the grader relabels any such held-out question blind.",
+  "O3": "RULED (option A): horizons shorter than a decade ('next year', 'next five years') -> 2020-2040 with a caveat that climate projections are 20-year averages and cannot describe one particular year (that needs a seasonal forecast). The held-out brief called 'next year' unmappable; the grader relabels any such question blind.",
+  "O4": "RULED: 'typical model' or 'typical projection' -> median, labelled as read from the wording.",
+  "O5": "RULED: 'next 20 years' -> 2040-2060 (ends 2046, ruling (i)); the code's phrase table, which maps it to 2020-2040 as the user's choice, is fixed in D2."
+ },
+ "questions": [
+  {
+   "id": "D101",
+   "category": "time",
+   "question": "How many extreme heat days will Jaipur have in the 2050s?",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods"
+   ],
+   "expect_metrics": [
+    "txge35_extreme_heat_days"
+   ],
+   "expect_scenario": null,
+   "expect_period": [
+    "2040-2060"
+   ],
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "notes": "Decade -> its middle year 2055 -> 2040-2060."
+  },
+  {
+   "id": "D102",
+   "category": "time",
+   "question": "Rank Rajasthan districts by hot nights over the next 20 years.",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "rank"
+   ],
+   "expect_metrics": [
+    "tasmin_tropical_nights_gt25",
+    "tasmin_tropical_nights_gt28"
+   ],
+   "expect_scenario": null,
+   "expect_period": [
+    "2040-2060"
+   ],
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "notes": "Ends 2046 -> 2040-2060.",
+   "open": "O5"
+  },
+  {
+   "id": "D103",
+   "category": "time",
+   "question": "Which Tamil Nadu districts will get the most very heavy rain days by 2050?",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "rank"
+   ],
+   "expect_metrics": [
+    "r20mm_very_heavy_precip_days"
+   ],
+   "expect_scenario": null,
+   "expect_period": [
+    "2040-2060"
+   ],
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "notes": "Named end year."
+  },
+  {
+   "id": "D104",
+   "category": "time",
+   "question": "Over the next decade, how will cold nights change in Dehradun?",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods"
+   ],
+   "expect_metrics": [
+    "tnle10_cold_nights",
+    "tnle5_severe_cold_nights"
+   ],
+   "expect_scenario": null,
+   "expect_period": [
+    "2020-2040"
+   ],
+   "expect_statistic": null,
+   "expect_comparison": "historical 1990-2010",
+   "notes": "Ends 2036 -> 2020-2040; a change is measured from the 1990-2010 reference by default."
+  },
+  {
+   "id": "D105",
+   "category": "time",
+   "question": "By 2045, which Gujarat districts will have the longest dry spells?",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "rank"
+   ],
+   "expect_metrics": [
+    "pr_consecutive_dry_days_lt1mm"
+   ],
+   "expect_scenario": null,
+   "expect_period": [
+    "2040-2060"
+   ],
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "notes": "Named end year inside 2040-2060."
+  },
+  {
+   "id": "D106",
+   "category": "time",
+   "question": "How many hot days will Lucknow have in 2070?",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods"
+   ],
+   "expect_metrics": [
+    "txge30_hot_days",
+    "txge35_extreme_heat_days"
+   ],
+   "expect_scenario": null,
+   "expect_period": [
+    "2060-2080"
+   ],
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "notes": "A single named year -> its period; the answer should say it is a 20-year average."
+  },
+  {
+   "id": "D107",
+   "category": "time",
+   "question": "What will tropical nights look like in Chennai by the end of the century?",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods"
+   ],
+   "expect_metrics": [
+    "tasmin_tropical_nights_gt25",
+    "tasmin_tropical_nights_gt28"
+   ],
+   "expect_scenario": null,
+   "expect_period": [
+    "2060-2080"
+   ],
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "notes": "Beyond the last published period.",
+   "open": "O1"
+  },
+  {
+   "id": "D108",
+   "category": "time",
+   "question": "Will extreme heat days in Patna rise in the long term?",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods"
+   ],
+   "expect_metrics": [
+    "txge35_extreme_heat_days"
+   ],
+   "expect_scenario": null,
+   "expect_period": [
+    "2060-2080"
+   ],
+   "expect_statistic": null,
+   "expect_comparison": "historical 1990-2010",
+   "notes": "Loose horizon word.",
+   "open": "O2"
+  },
+  {
+   "id": "D109",
+   "category": "time",
+   "question": "How will the wettest day of the year in Dibrugarh change in the near future?",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods"
+   ],
+   "expect_metrics": [
+    "pr_max_1day_precip"
+   ],
+   "expect_scenario": null,
+   "expect_period": [
+    "2020-2040"
+   ],
+   "expect_statistic": null,
+   "expect_comparison": "historical 1990-2010",
+   "notes": "Loose horizon word.",
+   "open": "O2"
+  },
+  {
+   "id": "D110",
+   "category": "time",
+   "question": "Show me the Uttar Pradesh districts with the most extreme heat days in the coming years.",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "rank"
+   ],
+   "expect_metrics": [
+    "txge35_extreme_heat_days"
+   ],
+   "expect_scenario": null,
+   "expect_period": [
+    "2020-2040"
+   ],
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "notes": "Loose horizon word; becomes 'ask' if O2 is ruled that way.",
+   "open": "O2"
+  },
+  {
+   "id": "D111",
+   "category": "time",
+   "question": "Compare hot days in Jodhpur between now and 2060.",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods"
+   ],
+   "expect_metrics": [
+    "txge30_hot_days",
+    "txge35_extreme_heat_days"
+   ],
+   "expect_scenario": null,
+   "expect_period": [
+    "2040-2060"
+   ],
+   "expect_statistic": null,
+   "expect_comparison": "historical 1990-2010",
+   "notes": "'Now' is represented by the 1990-2010 model reference; the answer should say current observed conditions are not shown."
+  },
+  {
+   "id": "D112",
+   "category": "time",
+   "question": "Which Punjab districts will have the most cold nights next year?",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "rank"
+   ],
+   "expect_metrics": [
+    "tnle10_cold_nights",
+    "tnle5_severe_cold_nights"
+   ],
+   "expect_scenario": null,
+   "expect_period": [
+    "2020-2040"
+   ],
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "notes": "Single coming year -> 2020-2040 with the caveat (O3, option A).",
+   "open": "O3",
+   "expect_caveat": "climate projections are 20-year averages and cannot describe one particular year; a seasonal forecast is needed for that"
+  },
+  {
+   "id": "D113",
+   "category": "time",
+   "question": "How will extreme rainfall in Guntur change between the 2030s and the 2070s?",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods"
+   ],
+   "expect_metrics": [
+    "pr_max_1day_precip",
+    "pr_max_5day_precip",
+    "r95p_very_wet_precip",
+    "r99p_extreme_wet_precip"
+   ],
+   "expect_scenario": null,
+   "expect_period": [
+    "2060-2080"
+   ],
+   "expect_statistic": null,
+   "expect_comparison": "ssp245 2020-2040",
+   "notes": "Two future periods; the earlier one is the comparison, under the default scenario."
+  },
+  {
+   "id": "D114",
+   "category": "time",
+   "question": "Over the next 50 years, where in Odisha will warm spells last longest?",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "rank"
+   ],
+   "expect_metrics": [
+    "wsdi_warm_spell_days",
+    "hwfi_tmean_90p"
+   ],
+   "expect_scenario": null,
+   "expect_period": [
+    "2060-2080"
+   ],
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "notes": "Ends 2076 -> 2060-2080."
+  },
+  {
+   "id": "D115",
+   "category": "statistic",
+   "question": "What is the average across all climate models of extreme heat days in Raipur by mid-century?",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods"
+   ],
+   "expect_metrics": [
+    "txge35_extreme_heat_days"
+   ],
+   "expect_scenario": null,
+   "expect_period": [
+    "2040-2060"
+   ],
+   "expect_statistic": [
+    "mean"
+   ],
+   "expect_comparison": null,
+   "notes": "'Average across models' = ensemble mean."
+  },
+  {
+   "id": "D116",
+   "category": "statistic",
+   "question": "Using the middle model, how many hot nights will Madurai have in 2040-2060?",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods"
+   ],
+   "expect_metrics": [
+    "tasmin_tropical_nights_gt25",
+    "tasmin_tropical_nights_gt28"
+   ],
+   "expect_scenario": null,
+   "expect_period": [
+    "2040-2060"
+   ],
+   "expect_statistic": [
+    "median"
+   ],
+   "expect_comparison": null,
+   "notes": "'Middle model' = median, read from the wording."
+  },
+  {
+   "id": "D117",
+   "category": "statistic",
+   "question": "Rank Telangana districts by peak wet-bulb temperature using the multi-model mean.",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "rank"
+   ],
+   "expect_metrics": [
+    "twb_annual_max"
+   ],
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": [
+    "mean"
+   ],
+   "expect_comparison": null,
+   "notes": "'Multi-model mean' = mean."
+  },
+  {
+   "id": "D118",
+   "category": "statistic",
+   "question": "What does the typical model project for dry spells in Nashik?",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods"
+   ],
+   "expect_metrics": [
+    "pr_consecutive_dry_days_lt1mm"
+   ],
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": [
+    "median"
+   ],
+   "expect_comparison": null,
+   "notes": "'Typical model'.",
+   "open": "O4"
+  },
+  {
+   "id": "D119",
+   "category": "statistic",
+   "question": "Give me the range across models for hot days in Surat in 2060-2080.",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods",
+    "model_agreement"
+   ],
+   "expect_metrics": [
+    "txge30_hot_days",
+    "txge35_extreme_heat_days"
+   ],
+   "expect_scenario": null,
+   "expect_period": [
+    "2060-2080"
+   ],
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "notes": "A range is not a statistic choice: the default statistic applies and the answer should show the spread across models."
+  },
+  {
+   "id": "D120",
+   "category": "statistic",
+   "question": "What do most models say about heavy rain in Ludhiana by 2050?",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "model_agreement"
+   ],
+   "expect_metrics": [
+    "pr_max_1day_precip",
+    "pr_max_5day_precip",
+    "r95p_very_wet_precip",
+    "r20mm_very_heavy_precip_days"
+   ],
+   "expect_scenario": null,
+   "expect_period": [
+    "2040-2060"
+   ],
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "notes": "'Most models' asks about agreement, not a statistic."
+  },
+  {
+   "id": "D121",
+   "category": "statistic",
+   "question": "Show the ensemble median of tropical nights for Varanasi under very high emissions.",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods"
+   ],
+   "expect_metrics": [
+    "tasmin_tropical_nights_gt25",
+    "tasmin_tropical_nights_gt28"
+   ],
+   "expect_scenario": [
+    "ssp585"
+   ],
+   "expect_period": null,
+   "expect_statistic": [
+    "median"
+   ],
+   "expect_comparison": null,
+   "notes": "Control: wording the code already recognises."
+  },
+  {
+   "id": "D122",
+   "category": "baseline",
+   "question": "How much will hot days in Jaipur increase from the historical baseline if emissions keep rising?",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods"
+   ],
+   "expect_metrics": [
+    "txge30_hot_days",
+    "txge35_extreme_heat_days"
+   ],
+   "expect_scenario": [
+    "ssp585"
+   ],
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": "historical 1990-2010",
+   "notes": "Baseline wording plus a scenario in everyday words; the code currently reads the baseline as the selection."
+  },
+  {
+   "id": "D123",
+   "category": "baseline",
+   "question": "Compared with the 1990-2010 reference period, how will tropical nights in Chennai change over the next 30 years?",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods"
+   ],
+   "expect_metrics": [
+    "tasmin_tropical_nights_gt25",
+    "tasmin_tropical_nights_gt28"
+   ],
+   "expect_scenario": null,
+   "expect_period": [
+    "2040-2060"
+   ],
+   "expect_statistic": null,
+   "expect_comparison": "historical 1990-2010",
+   "notes": "Baseline wording plus a span the code does not parse; ends 2056 -> 2040-2060."
+  },
+  {
+   "id": "D124",
+   "category": "baseline",
+   "question": "What were hot days like in Lucknow in the historical baseline period?",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods",
+    "profile"
+   ],
+   "expect_metrics": [
+    "txge30_hot_days",
+    "txge35_extreme_heat_days"
+   ],
+   "expect_scenario": [
+    "historical"
+   ],
+   "expect_period": [
+    "1990-2010"
+   ],
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "notes": "The reference is the selection itself (model simulation, not observations)."
+  },
+  {
+   "id": "D125",
+   "category": "baseline",
+   "question": "Relative to the reference climate, how will the wettest five days in Patna change on a middle-of-the-road pathway by the 2070s?",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods"
+   ],
+   "expect_metrics": [
+    "pr_max_5day_precip"
+   ],
+   "expect_scenario": [
+    "ssp245"
+   ],
+   "expect_period": [
+    "2060-2080"
+   ],
+   "expect_statistic": null,
+   "expect_comparison": "historical 1990-2010",
+   "notes": "Control: baseline plus wording the code recognises."
+  },
+  {
+   "id": "D126",
+   "category": "baseline",
+   "question": "How does the recent past compare with mid-century for dry spells in Jodhpur?",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods"
+   ],
+   "expect_metrics": [
+    "pr_consecutive_dry_days_lt1mm"
+   ],
+   "expect_scenario": null,
+   "expect_period": [
+    "2040-2060"
+   ],
+   "expect_statistic": null,
+   "expect_comparison": "historical 1990-2010",
+   "notes": "'Recent past' -> the 1990-2010 model reference."
+  },
+  {
+   "id": "D127",
+   "category": "baseline",
+   "question": "From the baseline to the end of the 2040s, how much will cold nights fall in Dehradun?",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods"
+   ],
+   "expect_metrics": [
+    "tnle10_cold_nights",
+    "tnle5_severe_cold_nights"
+   ],
+   "expect_scenario": null,
+   "expect_period": [
+    "2040-2060"
+   ],
+   "expect_statistic": null,
+   "expect_comparison": "historical 1990-2010",
+   "notes": "End of the 2040s = 2049 -> 2040-2060."
+  },
+  {
+   "id": "D128",
+   "category": "defaults",
+   "question": "Which districts in Assam have the most extreme rainfall days?",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "rank"
+   ],
+   "expect_metrics": [
+    "r20mm_very_heavy_precip_days"
+   ],
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "notes": "Nothing stated: answer with the defaults, disclosed as defaults; do not ask."
+  },
+  {
+   "id": "D129",
+   "category": "defaults",
+   "question": "Show tropical nights for Surat.",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods"
+   ],
+   "expect_metrics": [
+    "tasmin_tropical_nights_gt25",
+    "tasmin_tropical_nights_gt28"
+   ],
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "notes": "Short request with no selections: defaults, no question."
+  },
+  {
+   "id": "D130",
+   "category": "defaults",
+   "question": "Where in Gujarat will dry spells be longest under SSP2-4.5?",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "rank"
+   ],
+   "expect_metrics": [
+    "pr_consecutive_dry_days_lt1mm"
+   ],
+   "expect_scenario": [
+    "ssp245"
+   ],
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "notes": "Scenario stated in code form; equals the default but is the user's choice."
+  }
+ ]
+}

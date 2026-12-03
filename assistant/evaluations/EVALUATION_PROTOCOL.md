@@ -32,6 +32,12 @@ The first part of the development set is
 planning at low reasoning, scored with
 `python -m tools.diagnostics.assistant_tuning_score`. Its labels are drafts awaiting
 review. Worked examples in the planner prompts must not reuse its wording.
+The selection part of the development set starts with
+[`dev_selection_batch1.json`](dev_selection_batch1.json) (CHG-1075, approved 2026-12-03): 30
+questions on time spans, years and decades, statistic wording and reference-period wording, each
+labelled with the expected scenario, period, statistic and comparison as well as kind, task and
+metrics. Its policy rulings O1-O5 (end of century, loose horizon words, horizons under a decade,
+"typical model", "next 20 years") apply to every set.
 
 The first held-out part is a 30-question selection set (scenario, period, statistic) written
 by a fresh session on 2026-12-02 and stored outside the repository at
