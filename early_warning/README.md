@@ -363,6 +363,18 @@ more). All publish code finds the items by id (`config.ARCGIS_ITEMS`), so the re
 `arcgis/reews_<time>/`; `--publish-webmap`, `--publish-dashboard` and `--rename` write after backing
 up. Tests: `tests/test_arcgis_reews.py` (against the Dashboard JSON backed up on 2026-11-25).
 
+CHG-1075 (2026-12-03): both public Dashboards are titled **IRT NWFS** ("IRT NWFS: daily site
+forecast", header subtitle "14-day site forecasts"; "IRT NWFS: forecast archive", subtitle
+"Forecast archive"). The service, web maps, notebook tasks and emails keep "ReEWS". The header
+carries the email's [Resilience Actions | IRT] lockup at the right: the header's logo slot sits left
+and draws a wide image too small, so the lockup is the header's background image (right-aligned,
+fit-height, about 54 px of logo in the 62 px header). `arcgis_reews.lockup_png` builds the PNG from
+`assets/`, and `--upload-logo` creates or updates it in place as the public image item
+`config.ARCGIS_ITEMS["dashboard_logo"]`, so its URL never changes. `brand_header` sets the header on
+every `--publish-dashboard`, and the archive copies the live header (publish the live Dashboard
+first). The short subtitles keep the logos clear of the text on a 390 px phone. `--test-copy` puts the
+same JSON on the private test Dashboard, which cannot be rendered headless (PKCE sign-in).
+
 `site/index.html` is one self-contained file (Leaflet 1.9.4, BSD-2, is inlined from `vendor/`)
 with two tabs:
 

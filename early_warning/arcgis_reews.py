@@ -3,7 +3,9 @@
 Turns the heavy-rain alert Dashboard into the daily ReEWS forecast Dashboard, reusing its layout and
 element ids:
 
-* header: "ReEWS", subtitle about the daily 14-day forecast;
+* header: "IRT NWFS" (was "ReEWS" until 2026-12-03), subtitle about the daily 14-day forecast, and
+  the [Resilience Actions | IRT] lockup at the right as the header background (``brand_header``,
+  ``--upload-logo``);
 * top left: the forecast status banner (a one-row list on ``run_status``) replaces the forecast-time
   text; the four priority-count indicators are removed and the site list takes their space;
 * site list: ``forecast_sites``, wettest first (``fc_order``), name, state and the next-3-days line;
@@ -40,15 +42,31 @@ from typing import Any
 from .arcgis_publish import OUT_DIR, PROFILE
 from .config import ARCGIS_ITEMS
 
+#: Item titles. The Dashboard is "IRT NWFS" (user, 2026-12-03); the service and web map keep ReEWS.
 NEW_TITLES = {"source": "ReEWS data", "view": "ReEWS data — public view", "webmap": "ReEWS map",
-              "dashboard": "ReEWS: daily site forecast"}
+              "dashboard": "IRT NWFS: daily site forecast"}
 NEW_SNIPPETS = {
     "source": "Daily 14-day forecast for Re Sustainability sites: editable source (organisation only)",
     "view": "Daily 14-day forecast for Re Sustainability sites: read-only public view",
     "webmap": "ReEWS map: sites by probability of rain in the next 3 days and the community within 5 km",
     "dashboard": "Daily 14-day rain, temperature, humidity, wind and drying forecast for Re Sustainability sites",
 }
-HEADER = {"title": "ReEWS", "subtitle": "Daily 14-day forecast for Re Sustainability sites"}
+#: Short subtitle so the right-hand logos do not overlap it on a 390 px phone (user, 2026-12-03).
+HEADER = {"title": "IRT NWFS", "subtitle": "14-day site forecasts"}
+#: Header titles the reworked Dashboard has carried before (is_reworked must still recognise them).
+PAST_HEADER_TITLES = ("ReEWS",)
+#: Header logo (user, 2026-12-03): the email's partner lockup [Resilience Actions | IRT] at the RIGHT of
+#: the header, as large as the header allows. The header's logo slot sits left and drew the wide lockup
+#: too small (user test), so the lockup is the header's background image instead: right-aligned and
+#: fitted to the header height (62 px with title and subtitle; preview 2026-12-03, about 54 px of logo).
+#: The PNG carries its own transparent padding (top/bottom and right) and is about 3x display size,
+#: so it stays sharp on high-density screens. It is a public ArcGIS Online image item
+#: (config.ARCGIS_ITEMS["dashboard_logo"]), created or updated in place by --upload-logo.
+LOGO_PX_H, LOGO_GAP_PX, LOGO_RULE_PX, LOGO_RULE = 144, 24, 3, (0xD9, 0xCF, 0xBF, 255)  # rule colour as in the email
+LOGO_PAD_V_PX, LOGO_PAD_R_PX = 12, 36
+HEADER_BACKGROUND = {"backgroundImageSizing": "fit-height", "normalBackgroundImagePlacement": "right",
+                     "horizontalBackgroundImagePlacement": "middle"}
+LOGO_TITLE = "IRT NWFS Dashboard logo (Resilience Actions | IRT)"
 WEBMAP_SITES, WEBMAP_DAYS, WEBMAP_STATUS = "reews_sites", "reews_days", "reews_status"
 OLD_SITES, OLD_DAILY = "ews_sites", "ews_daily"
 LIST, DETAILS, CHART, TABLE, MAP, RICHTEXT = "f5bde729", "edb5b9e9", "e04b29be", "4ff1b7e0", "c6d8d919", "1d69a958"
@@ -261,10 +279,48 @@ def align_with_email(d: dict) -> dict:
     return d
 
 
+def brand_header(d: dict, logo_url: str | None = None) -> dict:
+    """The header title and subtitle from HEADER and, with ``logo_url``, the lockup as the header's
+    right-aligned background image (pure, idempotent). Any image in the left logo slot is removed.
+    Without ``logo_url`` the header's images are left as they are."""
+    d = copy.deepcopy(d)
+    header = d["desktopView"]["header"]
+    header.update(HEADER)
+    if logo_url:
+        header.pop("logoImageURL", None)
+        header.update({"backgroundImageURL": logo_url, "logoSize": "small", **HEADER_BACKGROUND})
+    return d
+
+
+def lockup_png(assets: Path | None = None) -> bytes:
+    """The header lockup PNG: Resilience Actions logo, a hairline rule, the IRT logo, all LOGO_PX_H px
+    high (the email's option A lockup, CHG-1057), with LOGO_PAD_V_PX transparent rows above and below
+    and LOGO_PAD_R_PX transparent columns at the right, so the image keeps clear of the header's edge."""
+    import io
+
+    from PIL import Image
+
+    assets = assets or Path(__file__).parent / "assets"
+    logos = []
+    for name in ("resilience_actions_logo.png", "irt_logo.png"):
+        img = Image.open(assets / name).convert("RGBA")
+        logos.append(img.resize((round(img.width * LOGO_PX_H / img.height), LOGO_PX_H), Image.LANCZOS))
+    ra, irt = logos
+    width = ra.width + 2 * LOGO_GAP_PX + LOGO_RULE_PX + irt.width
+    out = Image.new("RGBA", (width + LOGO_PAD_R_PX, LOGO_PX_H + 2 * LOGO_PAD_V_PX), (0, 0, 0, 0))
+    out.paste(ra, (0, LOGO_PAD_V_PX), ra)
+    out.paste(Image.new("RGBA", (LOGO_RULE_PX, LOGO_PX_H), LOGO_RULE), (ra.width + LOGO_GAP_PX, LOGO_PAD_V_PX))
+    out.paste(irt, (width - irt.width, LOGO_PAD_V_PX), irt)
+    buf = io.BytesIO()
+    out.save(buf, format="PNG", optimize=True)
+    return buf.getvalue()
+
+
 def is_reworked(d: dict) -> bool:
-    """True for a Dashboard JSON that is already the ReEWS Dashboard (so a rework is not applied twice)."""
+    """True for a Dashboard JSON that is already the reworked forecast Dashboard (so a rework is not
+    applied twice). The header title may be the current one or an earlier one (PAST_HEADER_TITLES)."""
     view = d["desktopView"]
-    return view["header"].get("title") == HEADER["title"] and not any(
+    return view["header"].get("title") in (HEADER["title"], *PAST_HEADER_TITLES) and not any(
         w["id"].startswith(RICHTEXT) or w["type"] == INDICATOR_TYPE for w in view["widgets"])
 
 
@@ -322,13 +378,45 @@ def save_test_copy(gis, source_item, data: dict):
     return item
 
 
+def logo_url(gis, item_id: str) -> str:
+    """The public URL of the logo image item (what the Dashboard header loads)."""
+    return f"{gis.url}/sharing/rest/content/items/{item_id}/data"
+
+
+def upload_logo(gis, png: bytes, folder: Path):
+    """Create or update the public lockup image item (WRITE). Updates in place when
+    config.ARCGIS_ITEMS["dashboard_logo"] is set, so the Dashboards' logo URL does not change."""
+    from arcgis.gis import ItemProperties, ItemTypeEnum, SharingLevel
+
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / "dashboard_lockup.png"
+    path.write_bytes(png)
+    item_id = ARCGIS_ITEMS.get("dashboard_logo")
+    if item_id:
+        item = gis.content.get(item_id)
+        if item is None:
+            raise RuntimeError(f"logo item {item_id} in config.ARCGIS_ITEMS not found")
+        if not item.update(data=str(path)):
+            raise RuntimeError(f"could not update logo item {item_id}")
+    else:
+        props = ItemProperties(title=LOGO_TITLE, item_type=ItemTypeEnum.IMAGE, tags=["IRT", "NWFS", "logo"],
+                               snippet="Header logo of the IRT NWFS Dashboards: Resilience Actions and IRT")
+        item = gis.content.folders.get().add(item_properties=props, file=str(path)).result()
+        print(f"  created logo item {item.id}; add it to config.ARCGIS_ITEMS['dashboard_logo']")
+    if item.access != "public":
+        item.sharing.sharing_level = SharingLevel.EVERYONE  # the header image must load for anonymous visitors
+    return item
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--publish-webmap", action="store_true", help="WRITE: replace the web map's data")
     parser.add_argument("--publish-dashboard", action="store_true", help="WRITE: replace the Dashboard's data")
-    parser.add_argument("--rename", action="store_true", help="WRITE: retitle the four items to ReEWS")
+    parser.add_argument("--rename", action="store_true", help="WRITE: retitle the four items (see NEW_TITLES)")
     parser.add_argument("--test-copy", action="store_true",
                         help="WRITE: create or update a PRIVATE test Dashboard with the new JSON (public one untouched)")
+    parser.add_argument("--upload-logo", action="store_true",
+                        help="WRITE: create or update the PUBLIC header logo image item (the lockup PNG)")
     args = parser.parse_args(argv)
     from arcgis.features import FeatureLayerCollection
     from arcgis.gis import GIS
@@ -341,11 +429,17 @@ def main(argv: list[str] | None = None) -> int:
     out.mkdir(parents=True, exist_ok=True)
     vr = json.loads(VR_SYMBOLS.read_text(encoding="utf-8"))["symbols"]
     webmap = build_webmap(FeatureLayerCollection.fromitem(items["view"]).url, vr)
+    logo_item = None
+    if args.upload_logo:
+        logo_item = upload_logo(gis, lockup_png(), out)
+        print(f"  done: logo item {logo_item.id} (access {logo_item.access}): {logo_url(gis, logo_item.id)}")
+    logo_id = logo_item.id if logo_item else ARCGIS_ITEMS.get("dashboard_logo")
     old_dash = items["dashboard"].get_data()
     reworked = is_reworked(old_dash)
     # Public Dashboard: wording only (CHG-1055). The click fix (EWS-BUG-01) and short headers stay in
     # the private test copy until they are verified (user ruling 2026-11-26: fix before rollout).
     dash = align_with_email(old_dash if reworked else rework_dashboard(old_dash, items["webmap"].id))
+    dash = brand_header(dash, logo_url(gis, logo_id) if logo_id else None)
     test_dash = fix_interactions(dash)
     changed = dash != old_dash
     problems = check_dashboard(dash)
@@ -355,11 +449,13 @@ def main(argv: list[str] | None = None) -> int:
     print(f"JSON written to {out}; Dashboard check: {problems or 'ok'}")
     if problems:
         return 1
-    writing = args.publish_webmap or args.publish_dashboard or args.rename or args.test_copy
+    writing = args.publish_webmap or args.publish_dashboard or args.rename or args.test_copy or args.upload_logo
+    if not logo_id:
+        print("  (no logo item yet: --upload-logo creates the public lockup image; the header gets the title only)")
     print("ArcGIS Online writes " + ("now:" if writing else "the flags would make (nothing sent):"))
     print(f"  - web map {items['webmap'].id}: replace data ({len(webmap['operationalLayers'])} layers, "
           f"tables {[t['id'] for t in webmap['tables']]}); site layer {WEBMAP_SITES} = layer 12")
-    what = "rework + wording" if not reworked else "wording (probability, info texts)"
+    what = "rework + wording" if not reworked else "wording (probability, info texts) and header"
     print(f"  - Dashboard {items['dashboard'].id}: " + (f"replace data ({what})" if changed else "no change needed"))
     print(f"  - private test Dashboard '{TEST_TITLE}': create or update with the same JSON")
     for k, item in ((k, items[k]) for k in NEW_TITLES):

@@ -87,4 +87,6 @@ ARCGIS_ITEMS = {"source": "b551a3b97117427cb8c4ea688b8c7444", "view": "fee34c740
                 # CHG-1033: forecast archive web map and Dashboard (created private for review)
                 "archive_webmap": "aec22dbd51ba438b8fdc7e90fd22aa41", "archive_dashboard": "5a6d655c9fb44a45bda03b86d98b4c0c",
                 # post-processing study: separate private notebook for training-data downloads (never scheduled)
-                "training_notebook": "8bccfb806be547539cbae19fb7ee7a37"}
+                "training_notebook": "8bccfb806be547539cbae19fb7ee7a37",
+                # IRT NWFS Dashboard header logo: public image item, [Resilience Actions | IRT] lockup
+                "dashboard_logo": "94596380c76b4412ad31c2fdb21a6bc5"}

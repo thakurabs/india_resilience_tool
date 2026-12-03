@@ -39,6 +39,16 @@ def test_dashboard_chains_date_to_site_to_days_and_needs_a_selection():
     assert live["desktopView"]["widgets"][0]["datasets"][0]["dataSource"] == {"layerId": "reews_days"}  # untouched
 
 
+def test_archive_header_is_irt_nwfs_and_keeps_the_live_logo():
+    live = _live()
+    live["desktopView"]["header"].update({"backgroundImageURL": "https://x/logo/data",
+                                          "normalBackgroundImagePlacement": "right"})
+    h = aa.dashboard_json(live, "WM")["desktopView"]["header"]
+    assert (h["title"], h["subtitle"]) == ("IRT NWFS", "Forecast archive")
+    assert h["backgroundImageURL"] == "https://x/logo/data" and h["normalBackgroundImagePlacement"] == "right"
+    assert aa.DASHBOARD_TITLE == "IRT NWFS: forecast archive"
+
+
 def test_check_reports_unplaced_widgets_and_dangling_targets():
     d = aa.dashboard_json(_live(), "WM")
     d["desktopView"]["layout"]["rootElement"]["elements"].pop(0)

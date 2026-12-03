@@ -7,7 +7,7 @@ rain chance in days 1-3, list order). This module builds, from those tables:
 * a web map, "ReEWS archive data", holding three tables of the public view (no map layers):
   ``archive_dates`` (``site_archive`` limited to ``fc_order = 1``, so one row per forecast),
   ``archive_sites`` and ``archive_days``;
-* a Dashboard, "ReEWS: forecast archive", with three steps left to right: the list of forecast
+* a Dashboard, "IRT NWFS: forecast archive", with three steps left to right: the list of forecast
   dates (newest first; only dates that exist can be picked), the sites of the picked date (wettest
   first, with that day's headline), and the 14-day table and rain-chance chart of the picked site.
   The table and chart are copied from the live Dashboard so they read the same. Nothing is shown in
@@ -37,8 +37,13 @@ from .arcgis_publish import OUT_DIR
 from .config import ARCGIS_ITEMS
 
 WEBMAP_TITLE = "ReEWS archive data"
-DASHBOARD_TITLE = "ReEWS: forecast archive"
-SNIPPET = "Past ReEWS 14-day site forecasts: pick a forecast date, then a site"
+#: The Dashboard is "IRT NWFS" (user, 2026-12-03); the web map keeps ReEWS.
+DASHBOARD_TITLE = "IRT NWFS: forecast archive"
+SNIPPETS = {"archive_webmap": "Past ReEWS 14-day site forecasts: tables behind the archive Dashboard",
+            "archive_dashboard": "Past IRT NWFS 14-day site forecasts: pick a forecast date, then a site"}
+#: Header text, short so the right-hand logos (from the live Dashboard's header) do not overlap it on a
+#: 390 px phone (preview 2026-12-03); logo and colours come from the live Dashboard's header.
+HEADER_TITLE, HEADER_SUBTITLE = "IRT NWFS", "Forecast archive"
 DATES, SITES, DAYS = "archive_dates", "archive_sites", "archive_days"
 LIVE_CHART, LIVE_TABLE = "e04b29be", "4ff1b7e0"  # widget ids in the live Dashboard (copied, not changed)
 MAX_RUNS = 2000  # the date list holds up to this many forecasts (about 5 years)
@@ -116,7 +121,7 @@ def dashboard_json(live: dict, webmap_id: str) -> dict:
              "events": [_filter([(ids["table"], "site_id"), (ids["chart"], "site_id")])]}
     chart = _copy_live(live, LIVE_CHART, webmap_id, ids["chart"], ["day_no ASC"])
     table = _copy_live(live, LIVE_TABLE, webmap_id, ids["table"], ["day_no ASC"])
-    header = dict(live["desktopView"]["header"], title="ReEWS archive", subtitle="Past 14-day site forecasts")
+    header = dict(live["desktopView"]["header"], title=HEADER_TITLE, subtitle=HEADER_SUBTITLE)
     layout = {"type": "dockingLayout", "rootElement": {
         "type": "stackLayoutElement", "orientation": "col", "id": _id(), "width": 1, "height": 1, "elements": [
             {"type": "itemLayoutElement", "id": ids["dates"], "width": 0.16, "height": 1},
@@ -156,13 +161,17 @@ def _publish_item(gis, key: str, title: str, kind, data: dict) -> Any:
 
     item = gis.content.get(ARCGIS_ITEMS[key]) if ARCGIS_ITEMS.get(key) else None
     if item is None:
-        props = ItemProperties(title=title, item_type=kind, snippet=SNIPPET, tags=["ReEWS", "archive"])
+        props = ItemProperties(title=title, item_type=kind, snippet=SNIPPETS[key], tags=["ReEWS", "archive"])
         item = gis.content.folders.get().add(props, text=json.dumps(data)).result()
         print(f"created {key}: {item.id} ({item.access}); add it to config.ARCGIS_ITEMS['{key}']")
     else:
-        if not item.update(data=json.dumps(data)):
+        backup = OUT_DIR / f"archive_{datetime.now(timezone.utc):%Y%m%d_%H%M%S}" / f"{key}_before.json"
+        backup.parent.mkdir(parents=True, exist_ok=True)
+        backup.write_text(json.dumps({"title": item.title, "snippet": item.snippet, "data": item.get_data()}, indent=1),
+                          encoding="utf-8")
+        if not item.update(item_properties={"title": title, "snippet": SNIPPETS[key]}, data=json.dumps(data)):
             raise RuntimeError(f"could not update {key} {item.id}")
-        print(f"updated {key}: {item.id} ({item.access})")
+        print(f"updated {key}: {item.id} ({item.access}) as '{title}'; backup {backup}")
     return item
 
 
