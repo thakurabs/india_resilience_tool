@@ -49,16 +49,12 @@ from typing import Any, Optional
 
 import numpy as np
 
-from tools.diagnostics.assistant_answer_checks import clarify_step, jargon_findings, jargon_summary
+from tools.diagnostics.assistant_answer_checks import (
+    ASKED, SELECTION_FIELDS, clarify_step, jargon_findings, jargon_summary, parse_think, score_selections,
+)
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-FIELDS = ("scenario", "period", "statistic")
-ASKED = "clarify"
-
-
-def _think(value: str) -> Any:
-    """``false``/``true`` become booleans (on/off backends such as Qwen); other values pass through."""
-    return {"false": False, "true": True, "none": None}.get(value.lower(), value)
+FIELDS = SELECTION_FIELDS
 
 
 def _category(item: dict[str, Any]) -> str:
@@ -73,50 +69,10 @@ def _category(item: dict[str, Any]) -> str:
     return {"scenario": "scenario", "period": "time", "statistic": "statistic"}.get(stated[0] if stated else "", "defaults")
 
 
-def score_field(label: Any, kind: str, plan: Any, name: str, default: str) -> Optional[dict[str, bool]]:
-    """Score one selection field; ``None`` when the label does not apply.
-
-    Args:
-        label: The expected value: a list of acceptable values, ``None``, ``"ask"`` or ``"unmappable"``.
-        kind: The answer kind (``analysis``, ``clarify``, ``unsupported`` or ``error``).
-        plan: The answer's plan, or ``None``.
-        name: ``scenario``, ``period`` or ``statistic``.
-        default: The catalogue default for ``name``.
-    """
-    if label == "ask":
-        return {"value": kind == ASKED, "label": kind == ASKED}
-    if label == "unmappable":
-        ok = kind in (ASKED, "unsupported")
-        return {"value": ok, "label": ok}
-    if kind != "analysis" or plan is None:
-        return {"value": False, "label": False}
-    value = getattr(plan, name, None)
-    choice = (getattr(plan, "origins", None) or {}).get(name)
-    origin = getattr(choice, "origin", None)
-    if label is None:
-        # Nothing stated: the default applies and must be disclosed as a default (or carry no origin).
-        return {"value": value == default, "label": origin in (None, "default")}
-    return {"value": value in label, "label": origin != "default"}
-
-
 def score_item(item: dict[str, Any], answer: Any, defaults: dict[str, str]) -> dict[str, Any]:
-    """Score one answer against one held-out label."""
-    plan, kind = answer.plan, answer.kind
-    expects_ask = any(item.get(f"expect_{name}") == "ask" for name in FIELDS)
-    fields: dict[str, Any] = {}
-    for name in FIELDS:
-        key = f"expect_{name}"
-        # A missing label is not scored; when a question should be asked, only the "ask" fields count.
-        if key not in item or (expects_ask and item[key] != "ask"):
-            continue
-        result = score_field(item[key], kind, plan, name, defaults[name])
-        if result is not None:
-            fields[name] = result
-    comparison = item.get("expect_comparison")
-    if comparison and not expects_ask:
-        got = f"{getattr(plan, 'compare_scenario', None)} {getattr(plan, 'compare_period', None)}" if plan else None
-        fields["comparison"] = {"value": kind == "analysis" and got == comparison,
-                                "label": kind == "analysis" and got == comparison}
+    """Score one answer against one held-out label (rules in ``assistant_answer_checks``)."""
+    kind = answer.kind
+    fields, expects_ask = score_selections(item, answer, defaults)
     return {
         "id": item.get("id"), "category": _category(item), "kind": kind, "expects_ask": expects_ask,
         "fields": fields, "passed": bool(fields) and all(f["value"] and f["label"] for f in fields.values()),
@@ -189,7 +145,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     from india_resilience_tool.assistant.llm import OllamaModel
     from india_resilience_tool.assistant.loop import Assistant
 
-    assistant = Assistant(OllamaModel(name=args.model, think=_think(args.think)), args.bundle, daily_root=args.daily_dir)
+    assistant = Assistant(OllamaModel(name=args.model, think=parse_think(args.think)), args.bundle, daily_root=args.daily_dir)
     results, records, started = [], [], time.perf_counter()
     for number, item in enumerate(items, 1):
         answer = assistant.ask(item["question"])

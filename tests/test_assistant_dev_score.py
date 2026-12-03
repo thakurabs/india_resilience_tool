@@ -1,0 +1,70 @@
+"""Development-set scoring (tools/diagnostics/assistant_tuning_score.py, CHG-1077).
+
+Made-up answers; the real development files are only loaded, never run through a model.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from india_resilience_tool.assistant.context import Choice
+from tools.diagnostics.assistant_answer_checks import score_field
+from tools.diagnostics.assistant_tuning_score import DEFAULT_SETS, ask_with_setup, load_items, score_answer
+
+DEFAULTS = {"scenario": "ssp245", "period": "2040-2060", "statistic": "median"}
+
+
+def _answer(kind: str = "analysis", **plan_fields) -> SimpleNamespace:
+    fields = {"task": "rank", "metrics": [], "scenario": "ssp245", "period": "2040-2060", "statistic": "median",
+              "compare_scenario": None, "compare_period": None, "origins": {}, **plan_fields}
+    return SimpleNamespace(kind=kind, plan=SimpleNamespace(**fields), seconds=1.0, text="", notes=[], trace=[],
+                           stats={"model_calls": 2, "revisions": 0})
+
+
+def test_an_all_label_needs_every_value_answered() -> None:
+    label = {"all": ["ssp585", "ssp245"]}
+    assert not score_field(label, "analysis", SimpleNamespace(scenario="ssp585"), "scenario", "ssp245")["value"]
+    both = SimpleNamespace(scenario="ssp585", scenarios=["ssp585", "ssp245"])
+    assert score_field(label, "analysis", both, "scenario", "ssp245")["value"]
+
+
+def test_a_wrong_selection_fails_the_question_even_when_task_and_metric_pass() -> None:
+    item = {"id": "Z1", "question": "q", "expect_kind": "analysis", "expect_tasks": ["rank"], "expect_metrics": None,
+            "expect_period": ["2040-2060"], "category": "time"}
+    misread = _answer(period="2020-2040", origins={"period": Choice("2020-2040", "user")})
+    result = score_answer(item, misread, DEFAULTS)
+    assert result["task_ok"] and result["selection_ok"] is False and not result["passed"]
+    assert score_answer(item, _answer(origins={"period": Choice("2040-2060", "model")}), DEFAULTS)["passed"]
+
+
+def test_the_development_files_load_with_unique_ids_and_known_categories() -> None:
+    # Guards the committed sets: a copied question with a repeated id or an unknown category is caught here.
+    items = load_items(list(DEFAULT_SETS))
+    assert len(items) == len({item["id"] for item in items}) >= 100
+    assert {item.get("category", "tuning") for item in items} <= {
+        "tuning", "time", "statistic", "baseline", "defaults", "scenario", "no_ask", "follow_up", "combined"}
+    assert all(item["question"].strip() for item in items)
+
+
+def test_a_repeated_id_across_files_is_refused(tmp_path: Path) -> None:
+    for name in ("a.json", "b.json"):
+        (tmp_path / name).write_text('{"questions": [{"id": "X", "question": "q"}]}', encoding="utf-8")
+    with pytest.raises(ValueError, match="appears twice"):
+        load_items([tmp_path / "a.json", tmp_path / "b.json"])
+
+
+def test_setup_turns_are_asked_first_and_their_plan_carries_over() -> None:
+    calls = []
+
+    class FakeAssistant:
+        def ask(self, question, previous=None, pending=None):
+            calls.append((question, previous))
+            plan = SimpleNamespace(name=question)
+            return SimpleNamespace(kind="analysis", pending=None, remember_plan=lambda prior: plan)
+
+    answer, kinds = ask_with_setup(FakeAssistant(), {"setup": ["first"], "question": "now under high emissions"})
+    assert kinds == ["analysis"] and calls[0] == ("first", None)
+    assert calls[1][0] == "now under high emissions" and calls[1][1].name == "first"

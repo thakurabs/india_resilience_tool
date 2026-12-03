@@ -1,21 +1,30 @@
-"""Score Ask IRT planning against the labelled tuning set (CHG-1024).
+"""Score Ask IRT planning against the labelled development set (CHG-1024, CHG-1077).
 
-Runs each question through the assistant with a live local model, compares the outcome
-with the labels in ``assistant/evaluations/tuning_set.json`` and reports:
+Runs each question through the assistant with a live local model and compares the outcome with
+its labels. By default the development set is the tuning set plus the approved selection batches
+(``assistant/evaluations/tuning_set.json``, ``dev_selection_batch1.json``,
+``dev_selection_batch2.json``). Reports:
 
 - kind accuracy (answered, asked or declined as labelled);
 - task accuracy (planner task among the acceptable tasks);
 - metric accuracy (chosen metrics non-empty and all acceptable);
-- needless clarifications (asked when the label expects an answer);
-- median and 90th-percentile answer time and model calls;
-- needless clarifications by the step that asked, and jargon counts (CHG-1073).
+- selection accuracy for questions with selection labels: scenario, period, statistic and
+  comparison, each on value and on honest labelling (rules shared with the held-out scorer in
+  ``assistant_answer_checks``; CHG-1077);
+- pass counts by category, needless clarifications (also by the step that asked), jargon counts,
+  errors, median and 90th-percentile answer time and model calls.
+
+A follow-up question lists its earlier turns in ``setup``: they are asked first, each later turn
+carrying the previous plan (or answering a clarification), and only the follow-up is scored.
+Expected caveats (``expect_caveat``) are counted but not yet scored.
 
 Writes one JSON results file to ``--out`` (keep it outside the repository, for example in a
 scratch folder). Reads the published bundle; writes nothing else.
 
 Usage:
     python -m tools.diagnostics.assistant_tuning_score --think low --out scratch/tuning/low.json
-    python -m tools.diagnostics.assistant_tuning_score --think medium --ids T05 T13 --out m.json
+    python -m tools.diagnostics.assistant_tuning_score --model qwen3.5:27b-q4_K_M --think false --out q.json
+    python -m tools.diagnostics.assistant_tuning_score --set assistant/evaluations/tuning_set.json --ids T05 --out m.json
 """
 
 from __future__ import annotations
@@ -24,19 +33,29 @@ import argparse
 import json
 import sys
 import time
-from collections import Counter
+from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any, Optional
 
 import numpy as np
 
-from tools.diagnostics.assistant_answer_checks import clarify_step, jargon_findings, jargon_summary
+from tools.diagnostics.assistant_answer_checks import (
+    clarify_step, has_selection_labels, jargon_findings, jargon_summary, parse_think, score_selections,
+)
 
-DEFAULT_SET = Path(__file__).resolve().parents[2] / "assistant" / "evaluations" / "tuning_set.json"
+EVALUATIONS = Path(__file__).resolve().parents[2] / "assistant" / "evaluations"
+DEFAULT_SET = EVALUATIONS / "tuning_set.json"
+DEFAULT_SETS = (DEFAULT_SET, EVALUATIONS / "dev_selection_batch1.json", EVALUATIONS / "dev_selection_batch2.json")
 
 
-def score_answer(item: dict[str, Any], answer: Any) -> dict[str, Any]:
-    """Compare one answer with its labels. ``None`` means the check does not apply."""
+def score_answer(item: dict[str, Any], answer: Any, defaults: Optional[dict[str, str]] = None) -> dict[str, Any]:
+    """Compare one answer with its labels. ``None`` means the check does not apply.
+
+    Args:
+        item: One labelled question.
+        answer: The assistant's answer.
+        defaults: Catalogue defaults, needed to score selection labels; selections are skipped when omitted.
+    """
     plan = answer.plan
     task = getattr(plan, "task", None)
     metrics = [m.slug for m in getattr(plan, "metrics", [])] if plan else []
@@ -49,9 +68,15 @@ def score_answer(item: dict[str, Any], answer: Any) -> dict[str, Any]:
     if allowed is not None and answer.kind == "analysis":
         metric_ok = bool(metrics) and set(metrics) <= set(allowed)
     needless_ask = answer.kind == "clarify" and expected_kind not in (None, "clarify")
-    checks = [value for value in (kind_ok, task_ok, metric_ok) if value is not None]
-    return {"id": item["id"], "kind": answer.kind, "task": task, "metrics": metrics,
-            "kind_ok": kind_ok, "task_ok": task_ok, "metric_ok": metric_ok, "needless_ask": needless_ask,
+    selections: dict[str, Any] = {}
+    if defaults is not None and has_selection_labels(item):
+        selections, _ = score_selections(item, answer, defaults)
+    selection_ok = all(f["value"] and f["label"] for f in selections.values()) if selections else None
+    checks = [value for value in (kind_ok, task_ok, metric_ok, selection_ok) if value is not None]
+    return {"id": item["id"], "category": item.get("category", "tuning"), "kind": answer.kind, "task": task,
+            "metrics": metrics, "kind_ok": kind_ok, "task_ok": task_ok, "metric_ok": metric_ok,
+            "selection_ok": selection_ok, "selections": selections, "needless_ask": needless_ask,
+            "expects_caveat": bool(item.get("expect_caveat")),
             "passed": all(checks) and not needless_ask and answer.kind != "error",
             "seconds": round(answer.seconds, 2), "model_calls": answer.stats.get("model_calls"),
             "revisions": answer.stats.get("revisions"), "text": answer.text[:300],
@@ -59,16 +84,28 @@ def score_answer(item: dict[str, Any], answer: Any) -> dict[str, Any]:
 
 
 def summarize(results: list[dict[str, Any]]) -> dict[str, Any]:
-    """Accuracy shares and timing percentiles over scored results."""
+    """Accuracy shares, pass counts by category, selection accuracy and timing over scored results."""
     def share(name: str) -> Optional[dict[str, int]]:
-        values = [r[name] for r in results if r[name] is not None]
+        values = [r[name] for r in results if r.get(name) is not None]
         return {"ok": sum(values), "of": len(values)} if values else None
+    by_category: dict[str, list[bool]] = defaultdict(list)
+    by_field: dict[str, dict[str, list[bool]]] = defaultdict(lambda: {"value": [], "label": []})
+    for result in results:
+        by_category[result.get("category", "tuning")].append(result["passed"])
+        for name, outcome in (result.get("selections") or {}).items():
+            by_field[name]["value"].append(outcome["value"])
+            by_field[name]["label"].append(outcome["label"])
     seconds = [r["seconds"] for r in results]
     return {"questions": len(results), "passed": sum(r["passed"] for r in results),
+            "by_category": {name: f"{sum(v)}/{len(v)}" for name, v in sorted(by_category.items())},
             "kind": share("kind_ok"), "task": share("task_ok"), "metric": share("metric_ok"),
+            "selection": share("selection_ok"),
+            "selection_by_field": {name: {part: f"{sum(v)}/{len(v)}" for part, v in parts.items()}
+                                   for name, parts in sorted(by_field.items())},
             "needless_asks": sum(r["needless_ask"] for r in results),
             "needless_asks_by_step": dict(sorted(Counter(r["clarify_step"] for r in results
                                                          if r["needless_ask"]).items())),
+            "caveats_expected_not_scored": sum(r.get("expects_caveat", False) for r in results),
             "jargon": jargon_summary(r["jargon"] for r in results if r["kind"] != "clarify"),
             "errors": sum(r["kind"] == "error" for r in results),
             "seconds_p50": round(float(np.percentile(seconds, 50)), 2) if seconds else None,
@@ -76,40 +113,81 @@ def summarize(results: list[dict[str, Any]]) -> dict[str, Any]:
             "model_calls_total": sum(r["model_calls"] or 0 for r in results)}
 
 
+def load_items(paths: list[Path]) -> list[dict[str, Any]]:
+    """Questions from one or more labelled sets, each tagged with its file name.
+
+    Raises:
+        ValueError: when a file cannot be read, lacks ``questions``, or repeats an id.
+    """
+    items, seen = [], set()
+    for path in paths:
+        try:
+            questions = json.loads(path.read_text(encoding="utf-8"))["questions"]
+        except (OSError, ValueError, KeyError) as exc:
+            raise ValueError(f"Cannot read the labelled set {path}: {exc}") from exc
+        for item in questions:
+            if item["id"] in seen:
+                raise ValueError(f"Question id {item['id']} appears twice ({path.name})")
+            seen.add(item["id"])
+            items.append({**item, "source": path.name})
+    return items
+
+
+def ask_with_setup(assistant: Any, item: dict[str, Any]) -> tuple[Any, list[str]]:
+    """Ask the ``setup`` turns, then the question, carrying the plan; returns the last answer and setup kinds."""
+    previous, pending, kinds = None, None, []
+    for turn in item.get("setup", []):
+        answer = assistant.ask(turn, previous, pending)
+        kinds.append(answer.kind)
+        pending = answer.pending if answer.kind == "clarify" else None
+        previous = answer.remember_plan(previous)
+    return assistant.ask(item["question"], previous, pending), kinds
+
+
 def main(argv: Optional[list[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--set", type=Path, default=DEFAULT_SET, help="Labelled tuning set JSON")
-    parser.add_argument("--think", default="low", help="Thinking level passed to Ollama (low/medium/high)")
+    parser.add_argument("--set", type=Path, nargs="+", default=list(DEFAULT_SETS),
+                        help="Labelled set JSON file(s) (default: tuning set plus the approved selection batches)")
+    parser.add_argument("--think", default="low", help="low/medium/high (GPT-OSS) or true/false (on/off models)")
     parser.add_argument("--model", default="gpt-oss:20b")
     parser.add_argument("--ids", nargs="*", help="Score only these question ids")
+    parser.add_argument("--categories", nargs="*", help="Score only these categories (tuning questions are 'tuning')")
     parser.add_argument("--bundle", type=Path, default=None, help="processed_optimised root (default: resolved)")
     parser.add_argument("--daily-dir", type=Path, default=None, help="Daily pilot bundle (default: IRT_ASSISTANT_DAILY_DIR)")
     parser.add_argument("--out", type=Path, required=True, help="Results JSON to write")
     args = parser.parse_args(argv)
-    from india_resilience_tool.assistant.llm import OllamaModel
-    from india_resilience_tool.assistant.loop import Assistant
     try:
-        items = json.loads(args.set.read_text(encoding="utf-8"))["questions"]
-    except (OSError, ValueError, KeyError) as exc:
-        print(f"Cannot read the tuning set {args.set}: {exc}", file=sys.stderr)
+        items = load_items(args.set)
+    except ValueError as exc:
+        print(exc, file=sys.stderr)
         return 2
     if args.ids:
         items = [item for item in items if item["id"] in set(args.ids)]
-    assistant = Assistant(OllamaModel(name=args.model, think=args.think), args.bundle, daily_root=args.daily_dir)
+    if args.categories:
+        items = [item for item in items if item.get("category", "tuning") in set(args.categories)]
+
+    from india_resilience_tool.assistant.catalogue import DEFAULTS
+    from india_resilience_tool.assistant.llm import OllamaModel
+    from india_resilience_tool.assistant.loop import Assistant
+
+    assistant = Assistant(OllamaModel(name=args.model, think=parse_think(args.think)), args.bundle,
+                          daily_root=args.daily_dir)
     results = []
     started = time.perf_counter()
     for item in items:
-        answer = assistant.ask(item["question"])
-        result = score_answer(item, answer)
+        answer, setup_kinds = ask_with_setup(assistant, item)
+        result = score_answer(item, answer, DEFAULTS)
+        result.update(source=item["source"], setup_kinds=setup_kinds)
         results.append(result)
         flag = "PASS" if result["passed"] else "FAIL"
+        failed = [name for name, f in result["selections"].items() if not (f["value"] and f["label"])]
         print(f"{item['id']} {flag} {result['kind']:<11} task={result['task']} metrics={result['metrics']} "
-              f"{result['seconds']}s", flush=True)
+              f"{'selections failed=' + ','.join(failed) + ' ' if failed else ''}{result['seconds']}s", flush=True)
     summary = summarize(results)
-    payload = {"think": args.think, "model": args.model, "set": str(args.set),
+    payload = {"think": args.think, "model": args.model, "sets": [str(path) for path in args.set],
                "wall_seconds": round(time.perf_counter() - started, 1), "summary": summary, "results": results}
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+    args.out.write_text(json.dumps(payload, indent=2, ensure_ascii=False, default=str), encoding="utf-8")
     print(json.dumps(summary, indent=2))
     return 0
 

@@ -6,6 +6,8 @@
 - ``jargon_findings``: technical wording a planner should not see, found in the answer text and
   in the notes shown under it. Objective patterns only; naturalness is graded separately.
 - ``jargon_summary``: totals over many answers, safe to print for a held-out set.
+- ``score_selections``: scenario, period, statistic and comparison against labels, on value and on
+  honest labelling (CHG-1072 rules, shared since CHG-1077 by the held-out and development scorers).
 """
 
 from __future__ import annotations
@@ -80,3 +82,74 @@ def jargon_summary(findings: Iterable[dict[str, dict[str, bool]]]) -> dict[str, 
         "text": {name: text[name] for name in CATEGORIES},
         "notes": {name: notes[name] for name in CATEGORIES},
     }
+
+
+# ----- selection scoring (shared by the held-out and development scorers, CHG-1077) ------------------
+SELECTION_FIELDS = ("scenario", "period", "statistic")
+ASKED = "clarify"
+
+
+def parse_think(value: str) -> Any:
+    """``false``/``true``/``none`` become Python values (on/off backends such as Qwen); others pass through."""
+    return {"false": False, "true": True, "none": None}.get(value.lower(), value)
+
+
+def score_field(label: Any, kind: str, plan: Any, name: str, default: str) -> Optional[dict[str, bool]]:
+    """Score one selection field.
+
+    Args:
+        label: A list of acceptable values; ``None`` (default expected); ``"ask"``; ``"unmappable"``;
+            or ``{"all": [...]}`` (every value must be answered, for example two scenarios).
+        kind: The answer kind (``analysis``, ``clarify``, ``unsupported`` or ``error``).
+        plan: The answer's plan, or ``None``.
+        name: ``scenario``, ``period`` or ``statistic``.
+        default: The catalogue default for ``name``.
+    """
+    if label == "ask":
+        return {"value": kind == ASKED, "label": kind == ASKED}
+    if label == "unmappable":
+        ok = kind in (ASKED, "unsupported")
+        return {"value": ok, "label": ok}
+    if kind != "analysis" or plan is None:
+        return {"value": False, "label": False}
+    value = getattr(plan, name, None)
+    if isinstance(label, dict) and "all" in label:
+        # A plan answering several values lists them in ``<name>s``; today plans hold one value.
+        answered = set(getattr(plan, f"{name}s", None) or [value])
+        ok = set(label["all"]) <= answered
+        return {"value": ok, "label": ok}
+    choice = (getattr(plan, "origins", None) or {}).get(name)
+    origin = getattr(choice, "origin", None)
+    if label is None:
+        # Nothing stated: the default applies and must be disclosed as a default (or carry no origin).
+        return {"value": value == default, "label": origin in (None, "default")}
+    return {"value": value in label, "label": origin != "default"}
+
+
+def has_selection_labels(item: dict[str, Any]) -> bool:
+    """Whether a question carries any selection label."""
+    return any(f"expect_{name}" in item for name in (*SELECTION_FIELDS, "comparison"))
+
+
+def score_selections(item: dict[str, Any], answer: Any, defaults: dict[str, str]) -> tuple[dict[str, Any], bool]:
+    """Score the labelled selections of one answer; returns ``(fields, expects_ask)``.
+
+    A missing label is not scored; when any field expects ``"ask"`` only those fields count.
+    ``expect_comparison`` is scored when given, as ``"<scenario> <period>"``.
+    """
+    plan, kind = answer.plan, answer.kind
+    expects_ask = any(item.get(f"expect_{name}") == "ask" for name in SELECTION_FIELDS)
+    fields: dict[str, Any] = {}
+    for name in SELECTION_FIELDS:
+        key = f"expect_{name}"
+        if key not in item or (expects_ask and item[key] != "ask"):
+            continue
+        result = score_field(item[key], kind, plan, name, defaults[name])
+        if result is not None:
+            fields[name] = result
+    comparison = item.get("expect_comparison")
+    if comparison and not expects_ask:
+        got = f"{getattr(plan, 'compare_scenario', None)} {getattr(plan, 'compare_period', None)}" if plan else None
+        ok = kind == "analysis" and got == comparison
+        fields["comparison"] = {"value": ok, "label": ok}
+    return fields, expects_ask
