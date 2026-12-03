@@ -7,7 +7,8 @@ with the labels in ``assistant/evaluations/tuning_set.json`` and reports:
 - task accuracy (planner task among the acceptable tasks);
 - metric accuracy (chosen metrics non-empty and all acceptable);
 - needless clarifications (asked when the label expects an answer);
-- median and 90th-percentile answer time and model calls.
+- median and 90th-percentile answer time and model calls;
+- needless clarifications by the step that asked, and jargon counts (CHG-1073).
 
 Writes one JSON results file to ``--out`` (keep it outside the repository, for example in a
 scratch folder). Reads the published bundle; writes nothing else.
@@ -23,10 +24,13 @@ import argparse
 import json
 import sys
 import time
+from collections import Counter
 from pathlib import Path
 from typing import Any, Optional
 
 import numpy as np
+
+from tools.diagnostics.assistant_answer_checks import clarify_step, jargon_findings, jargon_summary
 
 DEFAULT_SET = Path(__file__).resolve().parents[2] / "assistant" / "evaluations" / "tuning_set.json"
 
@@ -50,7 +54,8 @@ def score_answer(item: dict[str, Any], answer: Any) -> dict[str, Any]:
             "kind_ok": kind_ok, "task_ok": task_ok, "metric_ok": metric_ok, "needless_ask": needless_ask,
             "passed": all(checks) and not needless_ask and answer.kind != "error",
             "seconds": round(answer.seconds, 2), "model_calls": answer.stats.get("model_calls"),
-            "revisions": answer.stats.get("revisions"), "text": answer.text[:300]}
+            "revisions": answer.stats.get("revisions"), "text": answer.text[:300],
+            "clarify_step": clarify_step(answer), "jargon": jargon_findings(answer)}
 
 
 def summarize(results: list[dict[str, Any]]) -> dict[str, Any]:
@@ -62,6 +67,9 @@ def summarize(results: list[dict[str, Any]]) -> dict[str, Any]:
     return {"questions": len(results), "passed": sum(r["passed"] for r in results),
             "kind": share("kind_ok"), "task": share("task_ok"), "metric": share("metric_ok"),
             "needless_asks": sum(r["needless_ask"] for r in results),
+            "needless_asks_by_step": dict(sorted(Counter(r["clarify_step"] for r in results
+                                                         if r["needless_ask"]).items())),
+            "jargon": jargon_summary(r["jargon"] for r in results if r["kind"] != "clarify"),
             "errors": sum(r["kind"] == "error" for r in results),
             "seconds_p50": round(float(np.percentile(seconds, 50)), 2) if seconds else None,
             "seconds_p90": round(float(np.percentile(seconds, 90)), 2) if seconds else None,

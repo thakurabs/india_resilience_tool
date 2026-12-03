@@ -25,7 +25,9 @@ Scoring per field:
 - ``expect_comparison`` is scored only when it is given;
 - a missing label is not scored, and when any field expects ``"ask"`` only those fields count.
 
-A question passes when every scored field passes on both value and label. Categories come from
+A question passes when every scored field passes on both value and label. Totals also split
+needless clarifying questions by the step that asked (task, place or metric) and count jargon in
+answer text and notes (CHG-1073, ``assistant_answer_checks``). Categories come from
 ``category`` when present, otherwise from the labels (ask, combined, time, scenario, statistic,
 defaults).
 
@@ -41,11 +43,13 @@ import argparse
 import json
 import sys
 import time
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any, Optional
 
 import numpy as np
+
+from tools.diagnostics.assistant_answer_checks import clarify_step, jargon_findings, jargon_summary
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 FIELDS = ("scenario", "period", "statistic")
@@ -117,6 +121,7 @@ def score_item(item: dict[str, Any], answer: Any, defaults: dict[str, str]) -> d
         "id": item.get("id"), "category": _category(item), "kind": kind, "expects_ask": expects_ask,
         "fields": fields, "passed": bool(fields) and all(f["value"] and f["label"] for f in fields.values()),
         "seconds": round(float(getattr(answer, "seconds", 0.0)), 2),
+        "clarify_step": clarify_step(answer), "jargon": jargon_findings(answer),
     }
 
 
@@ -139,6 +144,8 @@ def summarize(results: list[dict[str, Any]]) -> dict[str, Any]:
                      for name, parts in sorted(by_field.items())},
         "asked_when_expected": f"{sum(r['expects_ask'] for r in asked)}/{sum(r['expects_ask'] for r in results)}",
         "needless_asks": sum(not r["expects_ask"] for r in asked),
+        "needless_asks_by_step": dict(sorted(Counter(r["clarify_step"] for r in asked if not r["expects_ask"]).items())),
+        "jargon": jargon_summary(r["jargon"] for r in results if r["kind"] != ASKED),
         "errors": sum(r["kind"] == "error" for r in results),
         "seconds_median": round(float(np.median(seconds)), 1) if seconds else None,
         "seconds_p90": round(float(np.percentile(seconds, 90)), 1) if seconds else None,

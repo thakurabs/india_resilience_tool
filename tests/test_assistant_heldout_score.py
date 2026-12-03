@@ -49,3 +49,32 @@ def test_the_summary_holds_totals_only() -> None:
     summary = summarize([score_item(item, _answer(kind="clarify"), DEFAULTS)])
     assert summary["passed"] == 1 and summary["asked_when_expected"] == "1/1" and summary["needless_asks"] == 0
     assert "secret wording" not in str(summary) and "X5" not in str(summary)
+
+
+# ----- CHG-1073: which step asked, and jargon counts -----------------------------------------------
+def test_clarify_step_tells_task_place_and_metric_questions_apart() -> None:
+    from tools.diagnostics.assistant_answer_checks import clarify_step
+
+    def asked(*steps: dict) -> SimpleNamespace:
+        return SimpleNamespace(kind="clarify", trace=list(steps))
+
+    assert clarify_step(asked({"step": "task", "raw": {"task": "clarify"}, "errors": []})) == "task"
+    assert clarify_step(asked({"step": "task", "raw": {"task": "rank"}, "errors": []})) == "place"
+    assert clarify_step(asked({"step": "task", "raw": {"task": "rank"}, "errors": []},
+                              {"step": "metrics", "raw": {"kind": "clarify"}, "errors": []})) == "metric"
+    assert clarify_step(SimpleNamespace(kind="analysis", trace=[])) is None
+
+
+def test_jargon_findings_flag_codes_columns_and_ids_but_not_plain_wording() -> None:
+    from tools.diagnostics.assistant_answer_checks import jargon_findings, jargon_summary
+
+    plain = SimpleNamespace(text="Under SSP5-8.5, Ranchi has 40 more very hot days a year by 2040-2060.",
+                            notes=["Values are climate-model estimates."])
+    coded = SimpleNamespace(text="txge35_extreme_heat_days rises in ssp585 2020-2040.",
+                            notes=["Method: Change = days_tx_ge_35C__ssp585__2020-2040__median minus ..."])
+    found = jargon_findings(coded)
+    assert found["text"]["metric_ids"] and found["text"]["scenario_codes"] and found["notes"]["column_names"]
+    assert not found["notes"]["scenario_codes"]  # the code inside a column name is counted once, as a column
+    assert not any(jargon_findings(plain)["text"].values())
+    summary = jargon_summary([jargon_findings(plain), found])
+    assert summary["answers_with_hard_jargon"] == 1 and summary["notes"]["column_names"] == 1
