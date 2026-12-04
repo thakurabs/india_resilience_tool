@@ -26,8 +26,8 @@ from typing import Any, Optional
 
 from india_resilience_tool.assistant.catalogue import DEFAULTS, SNAPSHOT, MetricEntry
 from india_resilience_tool.assistant.context import (
-    BASELINE, DEFAULT, MODEL, USER, Choice, StatedSelections, named_periods, named_scenarios, stated_selections,
-    stated_statistic,
+    BASELINE, DEFAULT, MODEL, USER, Choice, StatedSelections, named_periods, named_scenarios, selection_only,
+    stated_selections, stated_statistic,
 )
 from india_resilience_tool.assistant.daily_climate import (
     DAILY_OPERATIONS, DAILY_SOURCES, DAILY_STATISTICS, DailyQuery, DailyRequest, DailyRequestError, build_daily_query,
@@ -776,6 +776,11 @@ class Planner:
         plan.metrics, plan.conditions, plan.threshold, plan.reason = [], [], None, None
         if plan.task in ("screen", "rank") and choice.get("task") in ("screen", "rank"):
             plan.task = choice["task"]  # The model may revise screen/rank after reading the cards.
+        kept = self._kept_metrics(plan, turn)
+        if kept and (choice.get("kind") == "clarify" or set(choice.get("metrics") or []) != set(kept)):
+            # "And with the mean instead?" changes only a selection: the earlier metric stays (CHG-1069c, D219).
+            return [f"the new message changes only the statistic, period or scenario: keep the previous answer's "
+                    f"metric(s) {kept} with kind choose"]
         if choice.get("kind") == "clarify" and plan.task == "method":
             return ["a method question does not clarify: list the metrics asked about, or [] for a composite or "
                     "external index"]
@@ -857,6 +862,33 @@ class Planner:
         plan.metrics, plan.conditions = metrics, parsed
         plan.reason = (choice.get("reason") or "").strip() or None
         return []
+
+    def _kept_metrics(self, plan: Plan, turn: Turn) -> list[str]:
+        """The previous answer's metrics when a follow-up changes only a selection, else [] (CHG-1069c).
+
+        Returns [] when the earlier metrics could not serve the new plan (not published for the new
+        selection, wrong count for the task, no per-model series), so the check never traps the model
+        in a choice the later checks reject; the model then chooses as usual.
+        """
+        if (turn.previous is None or turn.pending_question or plan.task == "method"
+                or not turn.previous.metrics or not selection_only(turn.question)):
+            return []
+        metrics = [m for m in turn.previous.metrics if m.slug in self.catalogue]
+        if len(metrics) != len(turn.previous.metrics) or any(m.is_snapshot for m in metrics):
+            return []
+        if plan.task in SINGLE_METRIC_TASKS and len(metrics) != 1:
+            return []
+        if plan.task in YEARLY_MODEL_TASKS and not all(m.has_yearly_models for m in metrics):
+            return []
+        statistic_stated = plan.origins.get("statistic", Choice("", DEFAULT)).origin == USER
+        for metric in metrics:
+            statistics = (plan.statistic,) if statistic_stated else (plan.statistic, "mean")
+            if not any(metric.supports(plan.scenario, plan.period, stat, state=plan.state) for stat in statistics):
+                return []
+            if plan.compare_period and not any(metric.supports(plan.compare_scenario, plan.compare_period, stat)
+                                               for stat in statistics):
+                return []
+        return [m.slug for m in metrics]
 
     def _selection_errors(self, plan: Plan, metrics: list[MetricEntry]) -> list[str]:
         """Each chosen metric must be published for the selection; snapshots use their own."""

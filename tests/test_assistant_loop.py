@@ -798,3 +798,35 @@ def test_a_later_comparison_period_without_a_scenario_keeps_the_questions_scenar
                                              compare_period="2020-2040"), _choose(SLUG), "ok"])
     answer = assistant.ask("How will heat days in Nagpur change between the 2030s and the 2070s?")
     assert answer.kind == "analysis" and (answer.plan.compare_scenario, answer.plan.compare_period) == ("ssp245", "2020-2040")
+
+
+# ----- CHG-1069c: a statistic- or time-only follow-up keeps the metric ---------------------------------------
+def test_selection_only_wording_names_a_selection_and_nothing_else() -> None:
+    from india_resilience_tool.assistant.context import selection_only
+
+    for text in ("And with the mean instead?", "What about mid-century?", "And under SSP2-4.5?",
+                 "Same for the 2070s under high emissions, please", "And the median by 2050?"):
+        assert selection_only(text), text
+    for text in ("And the mean temperature?", "What about hot nights?", "And for Pune?",
+                 "And in 2050 for days above 35°C?", "Thanks", "With lower emissions?"):
+        assert not selection_only(text), text
+
+
+def test_a_statistic_only_follow_up_keeps_the_previous_metric(bundle: Path) -> None:
+    # D219: "And with the mean instead?" after a dry-spell ranking was read as Annual Mean Temperature.
+    assistant, model = _assistant(bundle, [_task("rank", state="Alpha", scenario="ssp585"), _choose(DROUGHT), "ok"])
+    first = assistant.ask("Rank Alpha districts by the longest dry spells under high emissions.")
+    model.replies[:] = [_task("rank", state="Alpha", statistic="mean"), _choose(SLUG), _choose(DROUGHT), "ok"]
+    second = assistant.ask("And with the mean instead?", previous=first.remember_plan(None))
+    assert second.plan.metric.slug == DROUGHT and second.plan.statistic == "mean"
+    assert second.plan.scenario == "ssp585" and second.plan.origins["scenario"].inherited
+    assert any("keep the previous answer's metric" in error for step in second.trace for error in step.get("errors") or [])
+
+
+def test_a_follow_up_naming_a_new_measure_leaves_the_metric_to_the_model(bundle: Path) -> None:
+    assistant, model = _assistant(bundle, [_task("rank", state="Alpha"), _choose(DROUGHT), "ok"])
+    first = assistant.ask("Rank Alpha districts by the longest dry spells.")
+    model.replies[:] = [_task("rank", state="Alpha", statistic="mean"), _choose(SLUG), "ok"]
+    second = assistant.ask("And the mean extreme heat days instead?", previous=first.remember_plan(None))
+    assert second.plan.metric.slug == SLUG
+    assert not any(step.get("errors") for step in second.trace)

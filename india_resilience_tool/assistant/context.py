@@ -188,3 +188,30 @@ def stated_statistic(text: str) -> Optional[str]:
     """Return the ensemble statistic the wording names, or None."""
     named = [stat for stat, pattern in _STATISTIC_WORDS.items() if pattern.search(text)]
     return named[0] if len(named) == 1 else None
+
+
+#: Words a follow-up may carry beside its selection wording without naming a new measure (CHG-1069c).
+_SELECTION_FILLER = frozenset("""
+a about again also an and are be but by can case do for from give how i if in instead is it just let's lets look
+me now of ok okay one only please rather same scenario period statistic show so than that the then this those to
+too try under use using value values version what what's whats with would you emissions model models year years
+decade decades century
+""".split())
+
+
+def selection_only(text: str) -> bool:
+    """True when the wording changes only the statistic, period or scenario (CHG-1069c).
+
+    "And with the mean instead?" or "What about mid-century?" names a selection and nothing else,
+    so a follow-up keeps the earlier metric. Any other content word (a hazard, a place, a number
+    such as a threshold) returns False and leaves the metric to the model.
+    """
+    patterns = [pattern for pattern, _ in _PERIOD_PHRASES] + list(_SPANS) + [
+        _AFTER_LAST, _PERIOD_LITERAL, _DECADE, _YEAR, _BASELINE_WORDS,
+        *_SCENARIO_WORDS.values(), *_STATISTIC_WORDS.values()]
+    rest, matched = text, False
+    for pattern in patterns:
+        rest, count = pattern.subn(" ", rest)
+        matched = matched or count > 0
+    words = re.findall(r"[a-z0-9']+", rest.lower().replace("’", "'"))
+    return matched and all(word in _SELECTION_FILLER for word in words)
