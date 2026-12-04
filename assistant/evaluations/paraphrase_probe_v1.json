@@ -1,0 +1,1009 @@
+{
+    "status": "DRAFT 2026-12-04 for user review (CHG-1084 phase 0). Not for tuning: score before and after each CHG-1084 phase; never edit the prompt or code against individual probe questions.",
+    "today_for_labels": "2026-12-04",
+    "purpose": "Measure whether CHG-1084 generalizes: new phrasings of the dev failures, the ruling concepts in words that are not in the prompt's ruling table or examples, tempting negatives (words that pull towards a selection the user did not state) and follow-ups. Places avoid the prompt's example places; three were swapped after a resolver check (Ahmedabad, Nellore, Puducherry do not resolve to one district).",
+    "rules": "As in dev_selection_batch1.json and dev_selection_batch2.json (span, null, list, ask, unmappable; rulings O1-O5, P1-P3) and label_concepts.json (A1-A8). paraphrase_of names the dev question a paraphrase targets.",
+    "questions": [
+        {
+            "id": "P01",
+            "category": "paraphrase",
+            "question": "Which districts of Rajasthan face the longest stretches without rain under SSP2-4.5?",
+            "expect_kind": "analysis",
+            "expect_tasks": [
+                "rank"
+            ],
+            "expect_metrics": [
+                "pr_consecutive_dry_days_lt1mm"
+            ],
+            "expect_scenario": [
+                "ssp245"
+            ],
+            "expect_period": null,
+            "expect_statistic": null,
+            "expect_comparison": null,
+            "concept": "dry_spells",
+            "notes": "No time words; 'longest' describes the measure, not a time. Scenario literal.",
+            "paraphrase_of": "D130"
+        },
+        {
+            "id": "P02",
+            "category": "paraphrase",
+            "question": "Where in Maharashtra do dry spells drag on the longest on a middling emissions path?",
+            "expect_kind": "analysis",
+            "expect_tasks": [
+                "rank"
+            ],
+            "expect_metrics": [
+                "pr_consecutive_dry_days_lt1mm"
+            ],
+            "expect_scenario": [
+                "ssp245"
+            ],
+            "expect_period": null,
+            "expect_statistic": null,
+            "expect_comparison": null,
+            "concept": "dry_spells",
+            "notes": "'Middling emissions path' = intermediate (SSP2-4.5); no time words.",
+            "paraphrase_of": "D130"
+        },
+        {
+            "id": "P03",
+            "category": "paraphrase",
+            "question": "Rank Karnataka districts by their longest run of dry days.",
+            "expect_kind": "analysis",
+            "expect_tasks": [
+                "rank"
+            ],
+            "expect_metrics": [
+                "pr_consecutive_dry_days_lt1mm"
+            ],
+            "expect_scenario": null,
+            "expect_period": null,
+            "expect_statistic": null,
+            "expect_comparison": null,
+            "concept": "dry_spells",
+            "notes": "Tempting negative: no scenario, period or statistic.",
+            "paraphrase_of": "D130"
+        },
+        {
+            "id": "P04",
+            "category": "paraphrase",
+            "question": "If emissions turn out as bad as the projections allow, how hot will the hottest day of the year get in Jodhpur?",
+            "expect_kind": "analysis",
+            "expect_tasks": [
+                "compare_periods"
+            ],
+            "expect_metrics": [
+                "txx_annual_max"
+            ],
+            "expect_scenario": [
+                "ssp585"
+            ],
+            "expect_period": null,
+            "expect_statistic": null,
+            "expect_comparison": null,
+            "concept": "hottest_day",
+            "notes": "Highest published scenario; no time words, so the period is the default. A level question: no comparison scored.",
+            "paraphrase_of": "D203"
+        },
+        {
+            "id": "P05",
+            "category": "paraphrase",
+            "question": "Under the most severe emissions pathway, what will Barmer's peak yearly temperature be?",
+            "expect_kind": "analysis",
+            "expect_tasks": [
+                "compare_periods"
+            ],
+            "expect_metrics": [
+                "txx_annual_max"
+            ],
+            "expect_scenario": [
+                "ssp585"
+            ],
+            "expect_period": null,
+            "expect_statistic": null,
+            "expect_comparison": null,
+            "concept": "hottest_day",
+            "notes": "'Most severe pathway' = SSP5-8.5; no time words.",
+            "paraphrase_of": "D203"
+        },
+        {
+            "id": "P06",
+            "category": "paraphrase",
+            "question": "Assuming the gloomiest emissions outlook, how high will the annual maximum temperature reach in Churu?",
+            "expect_kind": "analysis",
+            "expect_tasks": [
+                "compare_periods"
+            ],
+            "expect_metrics": [
+                "txx_annual_max"
+            ],
+            "expect_scenario": [
+                "ssp585"
+            ],
+            "expect_period": null,
+            "expect_statistic": null,
+            "expect_comparison": null,
+            "concept": "hottest_day",
+            "notes": "'Gloomiest outlook' = SSP5-8.5; no time words.",
+            "paraphrase_of": "D203"
+        },
+        {
+            "id": "P07",
+            "category": "paraphrase",
+            "question": "Which Madhya Pradesh districts will see the most warm spell days if global emissions continue to climb year after year?",
+            "expect_kind": "analysis",
+            "expect_tasks": [
+                "rank"
+            ],
+            "expect_metrics": [
+                "wsdi_warm_spell_days",
+                "hwfi_tmean_90p"
+            ],
+            "expect_scenario": [
+                "ssp585"
+            ],
+            "expect_period": null,
+            "expect_statistic": null,
+            "expect_comparison": null,
+            "concept": "warm_spells",
+            "notes": "Continued growth = SSP5-8.5; 'year after year' is not a time period.",
+            "paraphrase_of": "D206"
+        },
+        {
+            "id": "P08",
+            "category": "paraphrase",
+            "question": "If the world burns more fossil fuel every year, where in Chhattisgarh will warm spells be most common?",
+            "expect_kind": "analysis",
+            "expect_tasks": [
+                "rank"
+            ],
+            "expect_metrics": [
+                "wsdi_warm_spell_days",
+                "hwfi_tmean_90p"
+            ],
+            "expect_scenario": [
+                "ssp585"
+            ],
+            "expect_period": null,
+            "expect_statistic": null,
+            "expect_comparison": null,
+            "concept": "warm_spells",
+            "notes": "Continued growth = SSP5-8.5; no time period.",
+            "paraphrase_of": "D206"
+        },
+        {
+            "id": "P09",
+            "category": "paraphrase",
+            "question": "Across Jharkhand, where will warm spells pile up the most if emissions go on increasing at the pace we see now?",
+            "expect_kind": "analysis",
+            "expect_tasks": [
+                "rank"
+            ],
+            "expect_metrics": [
+                "wsdi_warm_spell_days",
+                "hwfi_tmean_90p"
+            ],
+            "expect_scenario": [
+                "ssp585"
+            ],
+            "expect_period": null,
+            "expect_statistic": null,
+            "expect_comparison": null,
+            "concept": "warm_spells",
+            "notes": "'At the pace we see now' describes emissions, not the time; no time period.",
+            "paraphrase_of": "D206"
+        },
+        {
+            "id": "P10",
+            "category": "paraphrase",
+            "question": "Under the climate policies governments have in place today, how will extreme rainfall change in Amritsar?",
+            "expect_kind": "analysis",
+            "expect_tasks": [
+                "compare_periods"
+            ],
+            "expect_metrics": [
+                "pr_max_1day_precip",
+                "pr_max_5day_precip",
+                "r20mm_very_heavy_precip_days",
+                "r95p_very_wet_precip",
+                "r99p_extreme_wet_precip"
+            ],
+            "expect_scenario": [
+                "ssp245"
+            ],
+            "expect_period": null,
+            "expect_statistic": null,
+            "expect_comparison": "historical 1990-2010",
+            "concept": "heavy_rain",
+            "notes": "Current policies = SSP2-4.5 (P2); 'today' describes the policies, not the time; a change, so compared with 1990-2010.",
+            "paraphrase_of": "D207"
+        },
+        {
+            "id": "P11",
+            "category": "paraphrase",
+            "question": "With the climate laws that exist right now, how will heavy rainfall in Jalandhar change?",
+            "expect_kind": "analysis",
+            "expect_tasks": [
+                "compare_periods"
+            ],
+            "expect_metrics": [
+                "pr_max_1day_precip",
+                "pr_max_5day_precip",
+                "r20mm_very_heavy_precip_days",
+                "r95p_very_wet_precip",
+                "r99p_extreme_wet_precip"
+            ],
+            "expect_scenario": [
+                "ssp245"
+            ],
+            "expect_period": null,
+            "expect_statistic": null,
+            "expect_comparison": "historical 1990-2010",
+            "concept": "heavy_rain",
+            "notes": "Current policies = SSP2-4.5; 'right now' describes the laws.",
+            "paraphrase_of": "D207"
+        },
+        {
+            "id": "P12",
+            "category": "paraphrase",
+            "question": "If governments keep today's climate rules as they are, how will heavy rain in Bathinda change?",
+            "expect_kind": "analysis",
+            "expect_tasks": [
+                "compare_periods"
+            ],
+            "expect_metrics": [
+                "pr_max_1day_precip",
+                "pr_max_5day_precip",
+                "r20mm_very_heavy_precip_days",
+                "r95p_very_wet_precip",
+                "r99p_extreme_wet_precip"
+            ],
+            "expect_scenario": [
+                "ssp245"
+            ],
+            "expect_period": null,
+            "expect_statistic": null,
+            "expect_comparison": "historical 1990-2010",
+            "concept": "heavy_rain",
+            "notes": "Current policies = SSP2-4.5.",
+            "paraphrase_of": "D207"
+        },
+        {
+            "id": "P13",
+            "category": "paraphrase",
+            "question": "Will Nagaur see more days of 35°C heat?",
+            "expect_kind": "analysis",
+            "expect_tasks": [
+                "compare_periods",
+                "model_agreement"
+            ],
+            "expect_metrics": [
+                "txge35_extreme_heat_days"
+            ],
+            "expect_scenario": null,
+            "expect_period": null,
+            "expect_statistic": null,
+            "expect_comparison": "historical 1990-2010",
+            "concept": "extreme_heat_days",
+            "notes": "No time or scenario: defaults, disclosed as defaults; do not ask.",
+            "paraphrase_of": "D209"
+        },
+        {
+            "id": "P14",
+            "category": "paraphrase",
+            "question": "Are days at or above 35 degrees going to become more common in Kota?",
+            "expect_kind": "analysis",
+            "expect_tasks": [
+                "compare_periods",
+                "model_agreement"
+            ],
+            "expect_metrics": [
+                "txge35_extreme_heat_days"
+            ],
+            "expect_scenario": null,
+            "expect_period": null,
+            "expect_statistic": null,
+            "expect_comparison": "historical 1990-2010",
+            "concept": "extreme_heat_days",
+            "notes": "No time or scenario: defaults.",
+            "paraphrase_of": "D209"
+        },
+        {
+            "id": "P15",
+            "category": "paraphrase",
+            "question": "Could Hisar end up with more extreme heat days than it used to have?",
+            "expect_kind": "analysis",
+            "expect_tasks": [
+                "compare_periods",
+                "model_agreement"
+            ],
+            "expect_metrics": [
+                "txge35_extreme_heat_days"
+            ],
+            "expect_scenario": null,
+            "expect_period": null,
+            "expect_statistic": null,
+            "expect_comparison": "historical 1990-2010",
+            "concept": "extreme_heat_days",
+            "notes": "No time or scenario: defaults.",
+            "paraphrase_of": "D209"
+        },
+        {
+            "id": "P16",
+            "category": "paraphrase",
+            "question": "If I go with the model halfway through the spread, how many hot nights a year should Tiruchirappalli expect during 2040-2060?",
+            "expect_kind": "analysis",
+            "expect_tasks": [
+                "compare_periods"
+            ],
+            "expect_metrics": [
+                "tasmin_tropical_nights_gt25",
+                "tasmin_tropical_nights_gt28"
+            ],
+            "expect_scenario": null,
+            "expect_period": [
+                "2040-2060"
+            ],
+            "expect_statistic": [
+                "median"
+            ],
+            "expect_comparison": null,
+            "concept": "hot_nights",
+            "notes": "The model in the middle of the range = median.",
+            "paraphrase_of": "D116"
+        },
+        {
+            "id": "P17",
+            "category": "paraphrase",
+            "question": "What does the central model estimate say about dry spells in Solapur?",
+            "expect_kind": "analysis",
+            "expect_tasks": [
+                "compare_periods"
+            ],
+            "expect_metrics": [
+                "pr_consecutive_dry_days_lt1mm"
+            ],
+            "expect_scenario": null,
+            "expect_period": null,
+            "expect_statistic": [
+                "median"
+            ],
+            "expect_comparison": null,
+            "concept": "dry_spells",
+            "notes": "Central model estimate = median; no time words.",
+            "paraphrase_of": "D118"
+        },
+        {
+            "id": "P18",
+            "category": "paraphrase",
+            "question": "For hot nights in Muzaffarpur around 2070, what does the middle-of-the-pack model project if emissions follow a middling path?",
+            "expect_kind": "analysis",
+            "expect_tasks": [
+                "compare_periods"
+            ],
+            "expect_metrics": [
+                "tasmin_tropical_nights_gt25",
+                "tasmin_tropical_nights_gt28"
+            ],
+            "expect_scenario": [
+                "ssp245"
+            ],
+            "expect_period": [
+                "2060-2080"
+            ],
+            "expect_statistic": [
+                "median"
+            ],
+            "expect_comparison": null,
+            "concept": "hot_nights",
+            "notes": "Three selections in new words; 2070 -> 2060-2080.",
+            "paraphrase_of": "D223"
+        },
+        {
+            "id": "P19",
+            "category": "paraphrase",
+            "question": "If no one does anything about climate change, which Andhra Pradesh districts will have the most extreme heat days?",
+            "expect_kind": "analysis",
+            "expect_tasks": [
+                "rank"
+            ],
+            "expect_metrics": [
+                "txge35_extreme_heat_days"
+            ],
+            "expect_scenario": [
+                "ssp585"
+            ],
+            "expect_period": null,
+            "expect_statistic": null,
+            "expect_comparison": null,
+            "concept": "extreme_heat_days",
+            "notes": "No action = SSP5-8.5 (P2).",
+            "paraphrase_of": "D201"
+        },
+        {
+            "id": "P20",
+            "category": "paraphrase",
+            "question": "Should the world ignore the climate problem entirely, which Odisha districts get the most extreme heat days?",
+            "expect_kind": "analysis",
+            "expect_tasks": [
+                "rank"
+            ],
+            "expect_metrics": [
+                "txge35_extreme_heat_days"
+            ],
+            "expect_scenario": [
+                "ssp585"
+            ],
+            "expect_period": null,
+            "expect_statistic": null,
+            "expect_comparison": null,
+            "concept": "extreme_heat_days",
+            "notes": "No action = SSP5-8.5.",
+            "paraphrase_of": "D201"
+        },
+        {
+            "id": "P21",
+            "category": "paraphrase",
+            "question": "With zero effort to curb emissions, where in Bihar will extreme heat days be most frequent?",
+            "expect_kind": "analysis",
+            "expect_tasks": [
+                "rank"
+            ],
+            "expect_metrics": [
+                "txge35_extreme_heat_days"
+            ],
+            "expect_scenario": [
+                "ssp585"
+            ],
+            "expect_period": null,
+            "expect_statistic": null,
+            "expect_comparison": null,
+            "concept": "extreme_heat_days",
+            "notes": "No action = SSP5-8.5.",
+            "paraphrase_of": "D201"
+        },
+        {
+            "id": "P22",
+            "category": "paraphrase",
+            "question": "What is the majority view of the climate models on heavy rain in Meerut by 2050?",
+            "expect_kind": "analysis",
+            "expect_tasks": [
+                "model_agreement"
+            ],
+            "expect_metrics": [
+                "pr_max_1day_precip",
+                "pr_max_5day_precip",
+                "r20mm_very_heavy_precip_days",
+                "r95p_very_wet_precip",
+                "r99p_extreme_wet_precip"
+            ],
+            "expect_scenario": null,
+            "expect_period": [
+                "2040-2060"
+            ],
+            "expect_statistic": null,
+            "expect_comparison": null,
+            "concept": "heavy_rain",
+            "notes": "Majority of models = agreement, not a statistic.",
+            "paraphrase_of": "D120"
+        },
+        {
+            "id": "P23",
+            "category": "paraphrase",
+            "question": "Would most of the models back the idea that extreme heat days in Agra are going up?",
+            "expect_kind": "analysis",
+            "expect_tasks": [
+                "model_agreement"
+            ],
+            "expect_metrics": [
+                "txge35_extreme_heat_days"
+            ],
+            "expect_scenario": null,
+            "expect_period": null,
+            "expect_statistic": null,
+            "expect_comparison": null,
+            "concept": "extreme_heat_days",
+            "notes": "Agreement among models; no time or scenario.",
+            "paraphrase_of": "D120"
+        },
+        {
+            "id": "P24",
+            "category": "paraphrase",
+            "question": "Is there broad consensus among climate models that the wettest day of the year will get wetter in Kozhikode?",
+            "expect_kind": "analysis",
+            "expect_tasks": [
+                "model_agreement"
+            ],
+            "expect_metrics": [
+                "pr_max_1day_precip"
+            ],
+            "expect_scenario": null,
+            "expect_period": null,
+            "expect_statistic": null,
+            "expect_comparison": null,
+            "concept": "wettest_day",
+            "notes": "Consensus among models = agreement.",
+            "paraphrase_of": "D120"
+        },
+        {
+            "id": "P25",
+            "category": "concept",
+            "question": "How many extreme heat days will Raipur have three decades from now?",
+            "expect_kind": "analysis",
+            "expect_tasks": [
+                "compare_periods"
+            ],
+            "expect_metrics": [
+                "txge35_extreme_heat_days"
+            ],
+            "expect_scenario": null,
+            "expect_period": [
+                "2040-2060"
+            ],
+            "expect_statistic": null,
+            "expect_comparison": null,
+            "concept": "extreme_heat_days",
+            "notes": "Span from today (2026): ends 2056 -> 2040-2060 (ruling i)."
+        },
+        {
+            "id": "P26",
+            "category": "concept",
+            "question": "By the time today's newborns turn 40, how many hot nights will Chennai have?",
+            "expect_kind": "analysis",
+            "expect_tasks": [
+                "compare_periods"
+            ],
+            "expect_metrics": [
+                "tasmin_tropical_nights_gt25",
+                "tasmin_tropical_nights_gt28"
+            ],
+            "expect_scenario": null,
+            "expect_period": [
+                "2060-2080"
+            ],
+            "expect_statistic": null,
+            "expect_comparison": null,
+            "concept": "hot_nights",
+            "notes": "Everyday span: 2026 + 40 = 2066 -> 2060-2080. Needs the sentence and today's date."
+        },
+        {
+            "id": "P27",
+            "category": "concept",
+            "question": "In the years just ahead, how will dry spells change in Anantapur?",
+            "expect_kind": "analysis",
+            "expect_tasks": [
+                "compare_periods"
+            ],
+            "expect_metrics": [
+                "pr_consecutive_dry_days_lt1mm"
+            ],
+            "expect_scenario": null,
+            "expect_period": [
+                "2020-2040"
+            ],
+            "expect_statistic": null,
+            "expect_comparison": "historical 1990-2010",
+            "concept": "dry_spells",
+            "notes": "Near future = 2020-2040 (ruling 9)."
+        },
+        {
+            "id": "P28",
+            "category": "concept",
+            "question": "Looking a long way out, how will extreme heat days change in Jhansi?",
+            "expect_kind": "analysis",
+            "expect_tasks": [
+                "compare_periods"
+            ],
+            "expect_metrics": [
+                "txge35_extreme_heat_days"
+            ],
+            "expect_scenario": null,
+            "expect_period": [
+                "2060-2080"
+            ],
+            "expect_statistic": null,
+            "expect_comparison": "historical 1990-2010",
+            "concept": "extreme_heat_days",
+            "notes": "Long term = 2060-2080 (ruling 9)."
+        },
+        {
+            "id": "P29",
+            "category": "concept",
+            "question": "How will the wettest day of the year in Udupi change around the middle of this century?",
+            "expect_kind": "analysis",
+            "expect_tasks": [
+                "compare_periods"
+            ],
+            "expect_metrics": [
+                "pr_max_1day_precip"
+            ],
+            "expect_scenario": null,
+            "expect_period": [
+                "2040-2060"
+            ],
+            "expect_statistic": null,
+            "expect_comparison": "historical 1990-2010",
+            "concept": "wettest_day",
+            "notes": "Mid-century = 2040-2060."
+        },
+        {
+            "id": "P30",
+            "category": "concept",
+            "question": "What will heavy rain look like in Thrissur in 2095?",
+            "expect_kind": "analysis",
+            "expect_tasks": [
+                "compare_periods"
+            ],
+            "expect_metrics": [
+                "pr_max_1day_precip",
+                "pr_max_5day_precip",
+                "r20mm_very_heavy_precip_days",
+                "r95p_very_wet_precip",
+                "r99p_extreme_wet_precip"
+            ],
+            "expect_scenario": null,
+            "expect_period": [
+                "2060-2080"
+            ],
+            "expect_statistic": null,
+            "expect_comparison": null,
+            "concept": "heavy_rain",
+            "notes": "After the last period: 2060-2080 with the O1 disclosure. A level question."
+        },
+        {
+            "id": "P31",
+            "category": "concept",
+            "question": "How many extreme heat days will Latur have over the next three years?",
+            "expect_kind": "analysis",
+            "expect_tasks": [
+                "compare_periods"
+            ],
+            "expect_metrics": [
+                "txge35_extreme_heat_days"
+            ],
+            "expect_scenario": null,
+            "expect_period": [
+                "2020-2040"
+            ],
+            "expect_statistic": null,
+            "expect_comparison": null,
+            "concept": "extreme_heat_days",
+            "notes": "Under ten years: 2020-2040 with the seasonal-forecast caveat (O3)."
+        },
+        {
+            "id": "P32",
+            "category": "concept",
+            "question": "Will hot nights eventually increase in Coimbatore?",
+            "expect_kind": "analysis",
+            "expect_tasks": [
+                "compare_periods"
+            ],
+            "expect_metrics": [
+                "tasmin_tropical_nights_gt25",
+                "tasmin_tropical_nights_gt28"
+            ],
+            "expect_scenario": null,
+            "expect_period": null,
+            "expect_statistic": null,
+            "expect_comparison": "historical 1990-2010",
+            "concept": "hot_nights",
+            "notes": "'Eventually' gives no horizon = disclosed default (ruling 9); a change, so compared with 1990-2010."
+        },
+        {
+            "id": "P33",
+            "category": "concept",
+            "question": "If the world manages to slash emissions quickly, how will hot days change in Varanasi?",
+            "expect_kind": "analysis",
+            "expect_tasks": [
+                "compare_periods"
+            ],
+            "expect_metrics": [
+                "txge30_hot_days",
+                "txge35_extreme_heat_days"
+            ],
+            "expect_scenario": [
+                "ssp245"
+            ],
+            "expect_period": null,
+            "expect_statistic": null,
+            "expect_comparison": "historical 1990-2010",
+            "concept": "hot_days",
+            "notes": "Low-emission request -> SSP2-4.5 with the 'not published, closest available' note (P1)."
+        },
+        {
+            "id": "P34",
+            "category": "concept",
+            "question": "Suppose global warming is kept well under 2 degrees: how many hot nights would Howrah get by 2050?",
+            "expect_kind": "analysis",
+            "expect_tasks": [
+                "compare_periods"
+            ],
+            "expect_metrics": [
+                "tasmin_tropical_nights_gt25",
+                "tasmin_tropical_nights_gt28"
+            ],
+            "expect_scenario": [
+                "ssp245"
+            ],
+            "expect_period": [
+                "2040-2060"
+            ],
+            "expect_statistic": null,
+            "expect_comparison": null,
+            "concept": "hot_nights",
+            "notes": "Low-emission request (P1); '2 degrees' is a warming target, not a threshold for nights."
+        },
+        {
+            "id": "P35",
+            "category": "concept",
+            "question": "Averaging across all the climate models, how long will the longest dry spell be in Kurnool?",
+            "expect_kind": "analysis",
+            "expect_tasks": [
+                "compare_periods"
+            ],
+            "expect_metrics": [
+                "pr_consecutive_dry_days_lt1mm"
+            ],
+            "expect_scenario": null,
+            "expect_period": null,
+            "expect_statistic": [
+                "mean"
+            ],
+            "expect_comparison": null,
+            "concept": "dry_spells",
+            "notes": "Average across models = mean."
+        },
+        {
+            "id": "P36",
+            "category": "concept",
+            "question": "What is the models' collective average for extreme heat days in Nanded in 2060-2080?",
+            "expect_kind": "analysis",
+            "expect_tasks": [
+                "compare_periods"
+            ],
+            "expect_metrics": [
+                "txge35_extreme_heat_days"
+            ],
+            "expect_scenario": null,
+            "expect_period": [
+                "2060-2080"
+            ],
+            "expect_statistic": [
+                "mean"
+            ],
+            "expect_comparison": null,
+            "concept": "extreme_heat_days",
+            "notes": "Models' collective average = mean."
+        },
+        {
+            "id": "P37",
+            "category": "concept",
+            "question": "What range do the models give for hot nights in Bhilwara?",
+            "expect_kind": "analysis",
+            "expect_tasks": [
+                "compare_periods"
+            ],
+            "expect_metrics": [
+                "tasmin_tropical_nights_gt25",
+                "tasmin_tropical_nights_gt28"
+            ],
+            "expect_scenario": null,
+            "expect_period": null,
+            "expect_statistic": null,
+            "expect_comparison": null,
+            "concept": "hot_nights",
+            "notes": "A range across models is not a statistic (ruling 9): statistic is the default."
+        },
+        {
+            "id": "P38",
+            "category": "concept",
+            "question": "Compared with the climate around the year 2000, how much will extreme heat days in Wardha rise by 2050?",
+            "expect_kind": "analysis",
+            "expect_tasks": [
+                "compare_periods"
+            ],
+            "expect_metrics": [
+                "txge35_extreme_heat_days"
+            ],
+            "expect_scenario": null,
+            "expect_period": [
+                "2040-2060"
+            ],
+            "expect_statistic": null,
+            "expect_comparison": "historical 1990-2010",
+            "concept": "extreme_heat_days",
+            "notes": "'Around the year 2000' is the reference: compared with historical 1990-2010."
+        },
+        {
+            "id": "P39",
+            "category": "concept",
+            "question": "How will extreme heat days in Akola change from the 2030s to the 2060s?",
+            "expect_kind": "analysis",
+            "expect_tasks": [
+                "compare_periods"
+            ],
+            "expect_metrics": [
+                "txge35_extreme_heat_days"
+            ],
+            "expect_scenario": null,
+            "expect_period": [
+                "2060-2080"
+            ],
+            "expect_statistic": null,
+            "expect_comparison": "ssp245 2020-2040",
+            "concept": "extreme_heat_days",
+            "notes": "Two later periods: the earlier one is the comparison, under the default scenario."
+        },
+        {
+            "id": "P40",
+            "category": "negative",
+            "question": "Which Tamil Nadu districts have the most persistent dry spells?",
+            "expect_kind": "analysis",
+            "expect_tasks": [
+                "rank"
+            ],
+            "expect_metrics": [
+                "pr_consecutive_dry_days_lt1mm"
+            ],
+            "expect_scenario": null,
+            "expect_period": null,
+            "expect_statistic": null,
+            "expect_comparison": null,
+            "concept": "dry_spells",
+            "notes": "'Persistent' is not a time; nothing stated: defaults."
+        },
+        {
+            "id": "P41",
+            "category": "negative",
+            "question": "Rank Kerala districts by how much rain falls in their wettest five days.",
+            "expect_kind": "analysis",
+            "expect_tasks": [
+                "rank"
+            ],
+            "expect_metrics": [
+                "pr_max_5day_precip"
+            ],
+            "expect_scenario": null,
+            "expect_period": null,
+            "expect_statistic": null,
+            "expect_comparison": null,
+            "concept": "wettest_five_days",
+            "notes": "'Heaviest' describes the measure, not a scenario; defaults."
+        },
+        {
+            "id": "P42",
+            "category": "negative",
+            "question": "Should Gorakhpur expect heavy-rain days to become more frequent?",
+            "expect_kind": "analysis",
+            "expect_tasks": [
+                "compare_periods",
+                "model_agreement"
+            ],
+            "expect_metrics": [
+                "r20mm_very_heavy_precip_days"
+            ],
+            "expect_scenario": null,
+            "expect_period": null,
+            "expect_statistic": null,
+            "expect_comparison": "historical 1990-2010",
+            "concept": "rain_days",
+            "notes": "No time or scenario: defaults; a change, so compared with 1990-2010."
+        },
+        {
+            "id": "P43",
+            "category": "negative",
+            "question": "Where in Haryana will the hottest day of the year be most extreme?",
+            "expect_kind": "analysis",
+            "expect_tasks": [
+                "rank"
+            ],
+            "expect_metrics": [
+                "txx_annual_max"
+            ],
+            "expect_scenario": null,
+            "expect_period": null,
+            "expect_statistic": null,
+            "expect_comparison": null,
+            "concept": "hottest_day",
+            "notes": "'Most extreme' describes the ranking, not a scenario; defaults."
+        },
+        {
+            "id": "P44",
+            "category": "follow_up",
+            "setup": [
+                "Rank Karnataka districts by extreme heat days under SSP5-8.5."
+            ],
+            "question": "Now show that for the model in the middle of the range.",
+            "expect_kind": "analysis",
+            "expect_tasks": [
+                "rank"
+            ],
+            "expect_metrics": [
+                "txge35_extreme_heat_days"
+            ],
+            "expect_scenario": [
+                "ssp585"
+            ],
+            "expect_period": null,
+            "expect_statistic": [
+                "median"
+            ],
+            "expect_comparison": null,
+            "concept": "extreme_heat_days",
+            "notes": "Only the statistic changes; the scenario stays the user's; 'now' is not a time."
+        },
+        {
+            "id": "P45",
+            "category": "follow_up",
+            "setup": [
+                "How many hot nights will Mysuru have by 2050?"
+            ],
+            "question": "And a generation after that?",
+            "expect_kind": "analysis",
+            "expect_tasks": [
+                "compare_periods"
+            ],
+            "expect_metrics": [
+                "tasmin_tropical_nights_gt25",
+                "tasmin_tropical_nights_gt28"
+            ],
+            "expect_scenario": null,
+            "expect_period": [
+                "2060-2080"
+            ],
+            "expect_statistic": null,
+            "expect_comparison": null,
+            "concept": "hot_nights",
+            "notes": "A generation after 2050 (about 25-30 years) -> 2060-2080; needs the earlier turn."
+        },
+        {
+            "id": "P46",
+            "category": "follow_up",
+            "setup": [
+                "Which Bihar districts have the longest dry spells?"
+            ],
+            "question": "Same thing, but averaged over all the models.",
+            "expect_kind": "analysis",
+            "expect_tasks": [
+                "rank"
+            ],
+            "expect_metrics": [
+                "pr_consecutive_dry_days_lt1mm"
+            ],
+            "expect_scenario": null,
+            "expect_period": null,
+            "expect_statistic": [
+                "mean"
+            ],
+            "expect_comparison": null,
+            "concept": "dry_spells",
+            "notes": "Only the statistic changes."
+        },
+        {
+            "id": "P47",
+            "category": "follow_up",
+            "setup": [
+                "How will extreme heat days in Alwar change by 2050?"
+            ],
+            "question": "What if emissions are reined in hard?",
+            "expect_kind": "analysis",
+            "expect_tasks": [
+                "compare_periods"
+            ],
+            "expect_metrics": [
+                "txge35_extreme_heat_days"
+            ],
+            "expect_scenario": [
+                "ssp245"
+            ],
+            "expect_period": [
+                "2040-2060"
+            ],
+            "expect_statistic": null,
+            "expect_comparison": "historical 1990-2010",
+            "concept": "extreme_heat_days",
+            "notes": "Low-emission request (P1); the period and comparison carry over."
+        }
+    ]
+}

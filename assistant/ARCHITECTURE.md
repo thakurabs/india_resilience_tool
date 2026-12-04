@@ -3,7 +3,8 @@
 **Implementation status:** Ask IRT is available as a Streamlit view and CLI.
 The shared runtime lives in `india_resilience_tool/assistant/`. The progress
 snapshot and [runtime flow](#runtime-flow-as-built) below describe the code at
-commit `b7e6f4a` (2026-12-01).
+commit `1d77e44` (2026-12-04). A redesign of how selections are read is planned
+([CHG-1084](#planned-chg-1084-the-model-reads-the-question-code-checks-the-reading)).
 
 **Design record:** CHG-0817 describes the intended product, and CHG-0846
 records the 2026-11-13 working notes in §15. The numbered sections describe
@@ -15,7 +16,7 @@ future comparison as the first delivery journeys.
 
 ## Implementation progress
 
-Snapshot dated 2026-12-01 (commit `b7e6f4a`). [Setup and examples](../README.md#ask-irt)
+Snapshot dated 2026-12-04 (commit `1d77e44`). [Setup and examples](../README.md#ask-irt)
 
 | Milestone | Delivered capability |
 |---|---|
@@ -26,6 +27,9 @@ Snapshot dated 2026-12-01 (commit `b7e6f4a`). [Setup and examples](../README.md#
 | Profile headlines (CHG-1039) | Daytime heat, night-time heat, humid heat (wet-bulb annual maximum), outdoor heat stress, extreme rainfall, drought (longest dry spell, with a caveat on monsoon dry breaks), cold, river flooding and sea level ("not coastal" when blank). |
 | Published metrics and models | All 60 metrics published in the web tool (CHG-1013), including the JRC flood snapshots and sea level. CMCC-CM2-SR5 and TaiESM1 are left out of temperature metrics and period statistics are recomputed without them (CHG-1001). Rainfall variability is computed per model (CHG-1041). Advice questions are declined with the place's hazard profile (CHG-1009). |
 | Data access (CHG-1046) | `sources.py` resolves the two roots Ask IRT reads (the published bundle and the optional daily series) once at start-up and builds every path. States come from the published geometry; metric files for other states are ignored and reported. A start-up report names the bundle, schema version, metric count and daily status, and every answer's statistics record the sources. |
+| Metric choice (CHG-1069a, CHG-1069c, CHG-1069d) | Cards contrast easily confused metrics. A ranking or comparison on a "risk" with no named measure asks first (ruling 3). A follow-up that changes only the statistic, period or scenario keeps the previous metric. Ask IRT labels the percentile indices "Unusually Hot Days (TX90p)" and "Unusually Warm Nights (TN90p)", so "hot days" and "warm nights" name the count metrics; a metric named in the question is shortlisted and must be chosen. Metric choice is correct on 82 of 82 dev questions that score it. |
+| Evaluation (CHG-1072 to CHG-1077, CHG-1083) | A development set of 101 questions (tuning set plus two approved selection batches, labels harmonised in `label_concepts.json`) and a sealed held-out set scored by a fresh session. Scores: held-out 10/30 for GPT-OSS 20B and Qwen 3.5 27B (2026-12-02); dev 84-86/101 on GPT-OSS (2026-12-04, run-to-run noise about ±2). A paraphrase probe (47 questions) measures generalization for CHG-1084. [Protocol](evaluations/EVALUATION_PROTOCOL.md) |
+| Latency (CHG-1064 to CHG-1066, CHG-1085) | Start-up about 2 s; the model is warmed and kept loaded. The client connects to `127.0.0.1` (`localhost` added 2 s per call on Windows): median about 5 s per question at low reasoning on the workstation, nearly all of it model calls. Ollama serves two requests at once (`OLLAMA_NUM_PARALLEL=2`, 2026-12-04). |
 | Daily temperature pilot | Nagpur, Pune, and Cuttack have district-average daily Tmax for 23 models (21 used after CHG-1001 leaves out CMCC-CM2-SR5 and TaiESM1), with historical simulations for 1951–2014 and SSP2-4.5 and SSP5-8.5 projections for 2015–2100. Daily analyses are off unless `IRT_ASSISTANT_DAILY_DIR` (or `<bundle>/daily_series`) holds a manifest. [Build and activation](../tools/README.md#expand-daily-tmax-chg-0988) |
 
 **Current data boundaries.** Climate answers use historical model simulations
@@ -42,9 +46,8 @@ Functional checks on 2026-11-29/30 (GPT-OSS 20B, not graded) answered four
 baseline-wording questions at the first attempt, showed the drought caveat and
 "not coastal" note in a Nagpur profile, and dated a crossing as "20 of 21 models,
 median around 2040". Intent on reworded questions is not yet measured; "next thirty
-years" was misread as 2020–2040. Graded scoring follows the
-[evaluation protocol](evaluations/EVALUATION_PROTOCOL.md) once the development and
-held-out sets exist.
+years" was misread as 2020–2040. Graded scoring now follows the
+[evaluation protocol](evaluations/EVALUATION_PROTOCOL.md): see the Evaluation row above.
 [Earlier staged scores](evaluations/irt_vs_cravis_assessment.md#19-model-only-staged-replay-chg-0988-to-chg-0991)
 
 The CHG-0991 scores predate the 2026-11-24 direction below. They include
@@ -134,7 +137,7 @@ One question passes through these steps (`loop.Assistant.ask`):
    each master is checked against the mapping when first read (CHG-1064). The
    district list comes from the published geometry (CHG-1065). A local Ollama
    model is loaded in the background and kept loaded for 30 minutes after
-   each request (CHG-1066).
+   each request (CHG-1066); the client connects to `127.0.0.1:11434` (CHG-1085).
 2. **Task step (model).** `planner.Planner.plan` sends the question (with the
    previous plan for a follow-up, or the original question and the reply for
    a clarification) and `_TASK_GUIDE` with today's date and a field list
@@ -158,13 +161,16 @@ One question passes through these steps (`loop.Assistant.ask`):
    still fails at low reasoning is retried once at medium.
 4. **Metric step (model).** For metric tasks, `shortlist_cards` passes up to
    ten metric cards (named families and word overlap; a metric the question
-   names, and in a follow-up the previous answer's metric, is always included;
-   CHG-1081). The model chooses metric ids from that list
+   names, by label or by its name before the bracket, and in a follow-up the
+   previous answer's metric, is always included; CHG-1081, CHG-1069d). The model chooses metric ids from that list
    (the schema allows no others), gives a one-line reason and any user-stated
    cutoffs, or asks a clarifying question.
 5. **Metric checks (code).** Metric counts per task, per-model yearly data for
    crossing and agreement tasks, cutoffs that appear in the user's words, and
-   availability of the exact selection. A metric published only as a mean
+   availability of the exact selection. A follow-up that changes only a
+   selection must keep the previous metric (CHG-1069c); a metric named in the
+   question must be chosen (CHG-1069d); a risk ranking with no named measure
+   must ask first (CHG-1069a). Each is sent back, never substituted. A metric published only as a mean
    switches an unstated median to the mean, with a note.
 6. **Execution (code).** `Assistant._execute` reads only what the plan needs
    through `data.BundleReader` (period masters, or per-model yearly values
@@ -190,6 +196,20 @@ with the place's headline profile and pointers to official plans. The
 Streamlit view (`app/views/assistant_view.py`) and the CLI (`cli.py`) are thin
 presentation layers over the same `Assistant`; both use GPT-OSS 20B through
 Ollama (`llm.OllamaModel`, low reasoning by default).
+
+## Planned: CHG-1084, the model reads the question, code checks the reading
+
+Design draft: [design_chg1084_model_reads_selections.md](design_chg1084_model_reads_selections.md)
+(2026-12-04, not implemented). Steps 2-3 above still let code read part of the
+question's meaning: `context.py` phrase lists for scenario, period, statistic and
+reference wording fill or overrule selections, and regexes trigger the "risk" and
+"today" notes and the selection-only follow-up check. CHG-1084 moves that reading to
+the model. The model quotes the user's words behind each selection. Code checks only
+facts that do not depend on wording: the quote is in the question, time arithmetic,
+literal values, published data. A blind second reading checks what role each
+everyday-wording quote plays. Generalization is measured on the paraphrase probe
+(`evaluations/paraphrase_probe_v1.json`), not on the development set. The runtime
+flow above is rewritten when the selection reading moves (design phase 2).
 
 ## 1. Purpose and users
 

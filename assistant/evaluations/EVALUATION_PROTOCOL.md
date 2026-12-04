@@ -57,6 +57,17 @@ files. A grading session scores it with `python -m tools.diagnostics.assistant_h
 which prints totals only (CHG-1072). Score records live in `assistant/evaluations/scores/`; the first is the 2026-12-02 baseline (CHG-1074). Weak categories lead to new development questions written
 in the same area, not to copies of held-out wording.
 
+A **paraphrase probe** sits between the development and held-out sets:
+[`paraphrase_probe_v1.json`](paraphrase_probe_v1.json) (CHG-1086, labels approved 2026-12-04), 47
+questions written to measure whether CHG-1084 generalizes. It has three kinds of question. Some
+reword the dev failures. Some state the ruling concepts in words that appear neither in the
+prompt's ruling table nor in its examples. Tempting negatives contain words that pull towards a
+selection the user did not state ("longest", "at the pace we see now"). There are also follow-ups.
+It is scored before and after each change it measures
+(`assistant_tuning_score --set assistant/evaluations/paraphrase_probe_v1.json`). It is **not for
+tuning**: no prompt or code edit may target an individual probe question. A probe question that has
+been used to change the code moves to the development set and is replaced.
+
 ## Guarding the golden benchmark
 
 1. **Paraphrase rule.** Each golden question has three to five paraphrases
