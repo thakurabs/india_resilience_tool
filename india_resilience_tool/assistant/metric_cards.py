@@ -93,6 +93,8 @@ CARDS: tuple[MetricCard, ...] = (
         "Percentage of days when the daily maximum temperature is above the local 90th percentile for that "
         "time of year (1981–2010 reference).",
         ("how much more often unusually hot days occur than in the past", "change in locally unusual heat"),
+        "Not for counting 'hot days' as people usually mean it: use the counts of days at or above 30°C or 35°C. "
+        "Despite the shared name, this is the share of days that are unusually hot for that place. "
         "Not a measure of absolute heat. " + _RELATIVE,
         (("txge35_extreme_heat_days", "absolute 35°C threshold, comparable between places"),),
         "About 10% everywhere in the reference period by construction."),
@@ -100,7 +102,8 @@ CARDS: tuple[MetricCard, ...] = (
         "wsdi_warm_spell_days", "heatwaves",
         "Days per year inside warm spells: runs of at least 6 days with daily maximum above the local 90th "
         "percentile (1981–2010 reference).",
-        ("how much time is spent in prolonged locally unusual heat",),
+        ("how much time is spent in prolonged locally unusual heat", "'warm spells', 'how long hot spells last'"),
+        "About runs of hot days; for hot nights use Tropical Nights. "
         "Relative to local climate; a warm spell in a hill district can be much cooler than an ordinary day in the "
         "plains. " + _RELATIVE,
         (("hwfi_tmean_90p", "uses daily mean temperature and 5-day spells"),
@@ -109,7 +112,8 @@ CARDS: tuple[MetricCard, ...] = (
         "hwfi_tmean_90p", "heatwaves",
         "Days per year inside heatwave spells: runs of at least 5 days with daily mean temperature above the "
         "local 90th percentile (1981–2010 reference).",
-        ("time spent in sustained hot spells", "persistence of heat, day and night combined"),
+        ("time spent in sustained hot spells", "persistence of heat, day and night combined",
+         "'heatwave days', 'time spent in warm spells'"),
         "Relative to local climate and not an IMD heatwave declaration. " + _RELATIVE,
         (("hwfi_events_tmean_90p", "number of spells, based on daily maximum"),
          ("wsdi_warm_spell_days", "daily maximum and 6-day spells"))),
@@ -155,6 +159,7 @@ CARDS: tuple[MetricCard, ...] = (
         "Percentage of nights with daily minimum temperature above the local 90th percentile for that time of "
         "year (1981–2010 reference).",
         ("change in locally unusual warm nights",),
+        "Not warm spells (runs of hot days): for warm spells use WSDI. "
         "Not a measure of absolute night-time heat. " + _RELATIVE,
         (("tasmin_tropical_nights_gt25", "absolute 25°C threshold"),),
         "About 10% everywhere in the reference period by construction."),
@@ -163,7 +168,9 @@ CARDS: tuple[MetricCard, ...] = (
         "tas_annual_mean", "average temperature",
         "Annual average of daily mean temperature, in °C.",
         ("overall warming", "comparing typical temperatures between places"),
-        "Hides extremes and seasons; a small change in the mean can hide a large change in hot days.",
+        "Hides extremes and seasons; a small change in the mean can hide a large change in hot days. Not what "
+        "'the mean' or 'the average' means in a follow-up: there it is the ensemble statistic of the metric already "
+        "shown.",
         (("tas_summer_mean", "March–May only"),)),
     MetricCard(
         "tas_summer_mean", "average temperature",
@@ -341,21 +348,25 @@ CARDS: tuple[MetricCard, ...] = (
     MetricCard(
         "pr_max_1day_precip", "extreme rainfall",
         "The year's largest one-day rainfall total, in mm.",
-        ("intensity of the heaviest rain day", "short-duration flash-flood and drainage concern"),
+        ("intensity of the heaviest rain day", "short-duration flash-flood and drainage concern",
+         "'wettest day of the year', 'heaviest one-day rain'"),
+        "Not a count of rain days: for 'how many heavy rain days' use R20mm. "
         "Not flood depth or extent; ignores terrain, drainage and river flow.",
         (("pr_max_5day_precip", "five-day totals, for multi-day events"),
          ("r20mm_very_heavy_precip_days", "how often heavy rain days occur"))),
     MetricCard(
         "pr_max_5day_precip", "extreme rainfall",
         "The year's largest five-day rainfall total, in mm.",
-        ("multi-day heavy rain events", "river and landslide concern from sustained rain"),
+        ("multi-day heavy rain events", "river and landslide concern from sustained rain", "'wettest five days'"),
         "Not flood depth or extent.",
         (("pr_max_1day_precip", "single heaviest day"),
          ("jrc_flood_depth_rp100", "modelled river flood depth"))),
     MetricCard(
         "r20mm_very_heavy_precip_days", "extreme rainfall",
         "Days per year with 20 mm of rain or more.",
-        ("how often heavy rain days occur",),
+        ("how often heavy rain days occur",
+         "any question counting rain days: 'heavy rain days', 'very heavy rain days', 'extreme rainfall days'"),
+        "Not the amount of rain on the wettest day (Rx1day) or over five days (Rx5day). "
         "A fixed threshold: common in wet regions, rare in dry ones.",
         (("r95p_very_wet_precip", "rain on locally extreme days"),)),
     MetricCard(
@@ -363,6 +374,7 @@ CARDS: tuple[MetricCard, ...] = (
         "Annual rainfall that falls on very wet days (above the local 95th percentile of wet days, 1981–2010), "
         "in mm.",
         ("how much rain comes from locally heavy days",),
+        "An amount of rain (mm), not a count of days. "
         "Relative to local climate; not comparable as absolute intensity between wet and dry regions.",
         (("r95ptot_contribution_pct", "the same rain as a share of the total"),
          ("r99p_extreme_wet_precip", "99th percentile, rarer days"))),
@@ -371,7 +383,7 @@ CARDS: tuple[MetricCard, ...] = (
         "Annual rainfall that falls on extremely wet days (above the local 99th percentile of wet days, "
         "1981–2010), in mm.",
         ("rain from the rarest heavy days",),
-        "Relative to local climate; many years have zero.",
+        "An amount of rain (mm), not a count of days. Relative to local climate; many years have zero.",
         (("r95p_very_wet_precip", "95th percentile"),)),
     MetricCard(
         "r95ptot_contribution_pct", "extreme rainfall",

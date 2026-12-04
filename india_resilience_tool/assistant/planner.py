@@ -638,8 +638,11 @@ class Planner:
             errors.append(f"compare_period must be a period code such as 1990-2010, not {compare_period!r}; "
                           "period holds the later period and compare_period the earlier one")
         if raw.get("compare_period") or raw.get("compare_scenario"):
-            plan.compare_scenario = raw.get("compare_scenario") or DEFAULTS["baseline_scenario"]
             plan.compare_period = raw.get("compare_period") or DEFAULTS["baseline_period"]
+            # A later comparison period with no scenario keeps the question's scenario: historical runs cover only
+            # 1990-2010 (CHG-1079 follow-up; was historical 2020-2040, an impossible selection).
+            plan.compare_scenario = raw.get("compare_scenario") or (
+                DEFAULTS["baseline_scenario"] if plan.compare_period == DEFAULTS["baseline_period"] else plan.scenario)
         elif plan.task == "compare_periods":
             plan.compare_scenario, plan.compare_period = DEFAULTS["baseline_scenario"], DEFAULTS["baseline_period"]
         if plan.task == "threshold_crossing" and plan.origins.get("period", Choice("", USER)).origin != USER:
@@ -790,6 +793,12 @@ class Planner:
             plan.kind, plan.clarify_question, plan.clarify_options = "clarify", question, options
             return []
         slugs = list(dict.fromkeys(choice.get("metrics") or []))
+        if (plan.task in RISK_SENSITIVE_TASKS and _RISK_WORDS.search(turn.words)
+                and not _names_a_metric(turn.words, self.catalogue)):
+            # "Highest heat risk": no published metric measures a risk, so one focused question comes first
+            # (ruling 3; R03 ideal answer). Enforced in code because the model's choice here swings with card wording.
+            return ["the user asks about a risk, which no single published metric measures: return kind clarify "
+                    "with one short question on which aspect matters, with options taken from the cards"]
         if plan.task == "method":
             subject = choice.get("subject")
             if subject not in METHOD_SUBJECTS:
@@ -895,6 +904,9 @@ class Planner:
 
 
 _PERIODS = frozenset({"1990-2010", "2020-2040", "2040-2060", "2060-2080"})
+#: Ranking or comparing places on a "risk" needs one focused question first (ruling 3, R03; CHG-1069a).
+RISK_SENSITIVE_TASKS = frozenset({"rank", "compare_places", "screen", "spatial_agreement"})
+_RISK_WORDS = re.compile(r"\brisk(?:s|y)?\b", re.IGNORECASE)
 #: A task-step question about a hazard's threshold or definition, which the metric step settles (CHG-1078).
 _DEFINITION_QUESTION = re.compile(r"\bthreshold|\bdefin(?:e|es|ed|ition)\b|°\s*C|\bdegrees?\b|\bcut-?off", re.IGNORECASE)
 #: A decline whose only reason is an unstated selection (CHG-1078).
@@ -920,6 +932,13 @@ def _stems(text: str) -> set[str]:
                 break
         stems.add(word)
     return stems
+
+
+def _names_a_metric(text: str, catalogue: dict[str, MetricEntry]) -> bool:
+    """True when the wording names a published metric, its label or a number (a threshold or cutoff)."""
+    lowered = text.lower()
+    return bool(re.search(r"\d", text)) or any(slug in lowered or entry.label.lower() in lowered
+                                                for slug, entry in catalogue.items())
 
 
 def _named_states(text: str, states: set[str]) -> list[str]:

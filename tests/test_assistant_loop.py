@@ -775,3 +775,26 @@ def test_a_historical_comparison_outside_1990_2010_is_sent_back_at_the_task_step
     rejected = [step for step in answer.trace if step["step"] == "task" and step["errors"]]
     assert "historical model runs cover only 1990-2010" in rejected[0]["errors"][0]
     assert answer.kind == "analysis" and answer.plan.compare_scenario == "ssp245"
+
+
+def test_a_risk_ranking_without_a_named_measure_must_ask_first(bundle: Path) -> None:
+    # "Highest heat risk": one focused question first (ruling 3, R03 ideal), enforced in code because the model's
+    # choice swung with card wording (CHG-1069a). A named measure or threshold is answered directly.
+    assistant, _ = _assistant(bundle, [
+        _task("rank", state="Alpha", limit=1), _choose(SLUG),
+        {"kind": "clarify", "metrics": [], "reason": None, "clarify_question": "Which kind of heat matters?",
+         "clarify_options": ["Very hot days", "Outdoor heat stress"]}])
+    answer = assistant.ask("Which Alpha districts have the highest heat risk?")
+    rejected = [step for step in answer.trace if step["step"] == "metrics" and step["errors"]]
+    assert "no single published metric measures" in rejected[0]["errors"][0] and answer.kind == "clarify"
+    named, _ = _assistant(bundle, [_task("rank", state="Alpha", limit=1), _choose(SLUG), "ok"])
+    assert named.ask("Which Alpha districts have the highest risk of days above 35°C?").kind == "analysis"
+
+
+
+def test_a_later_comparison_period_without_a_scenario_keeps_the_questions_scenario(bundle: Path) -> None:
+    # The comparison defaulted to "historical 2020-2040", which does not exist, and the analysis failed.
+    assistant, _ = _assistant(bundle, [_task("compare_periods", places=["Nagpur"], period="2060-2080",
+                                             compare_period="2020-2040"), _choose(SLUG), "ok"])
+    answer = assistant.ask("How will heat days in Nagpur change between the 2030s and the 2070s?")
+    assert answer.kind == "analysis" and (answer.plan.compare_scenario, answer.plan.compare_period) == ("ssp245", "2020-2040")

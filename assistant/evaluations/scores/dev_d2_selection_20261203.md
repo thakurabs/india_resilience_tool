@@ -49,3 +49,23 @@ clarifying options (ruling R08), T39 answers "IRT's overall risk score" with unr
 and T41 (an external index) fails on a wrong plan. T22 (widened label) and T36 (1 mm convention) now
 pass. T28 and D116 out, D106 in, are run-to-run noise. T38 still answers an observed-rainfall question
 with model data; its label now marks that as a failure.
+
+## Card contrasts and risk check (CHG-1069a)
+
+Shortlist recall was already 83/83 when step 2 named the right family (79/83 with no family), so every
+metric failure was a selection miss, not a retrieval miss. CHG-1069a added contrast wording to the
+confusable cards (rain days vs amounts, warm spells vs warm nights, "the mean" in follow-ups, a TX90p
+warning that it does not count hot days) and a code check: a ranking or comparison on a "risk" with no
+named measure must ask first (ruling 3, R03). It also fixed a comparison default ("historical
+2020-2040").
+
+| Run | Passed | Selection accuracy (right card shortlisted) | Needless asks | Errors |
+|---|---|---|---|---|
+| Reviewed labels | 81 | 77/83 | 3 | 1 |
+| CHG-1069a | 86 | 78/81 | 1 | 2 (D113 since fixed) |
+
+Fixed: D114 (warm spells), D122 (hot days), D128 (rain days); T13 asks again. Card wording interacted:
+two drafted heat additions flipped T13 from asking to answering (bisected), so they were dropped and the
+risk check made T13 independent of wording. Still open: T28 (picks TX90p for "extreme heat days"; fails
+with the original card too), D106 (asks which "hot day" because two published metrics share the label),
+D219 ("mean instead", CHG-1069c).
