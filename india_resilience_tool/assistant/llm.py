@@ -45,12 +45,18 @@ class ChatModel(Protocol):
         """Return the assistant reply; when ``schema`` is given the reply must be JSON."""
 
 
+#: Local Ollama server (CHG-1085).
+DEFAULT_OLLAMA_URL = "http://127.0.0.1:11434"
+
+
 @dataclass
 class OllamaModel:
     """Local Ollama backend. ``think`` is passed through (gpt-oss: "low"/"medium"/"high")."""
 
     name: str = "gpt-oss:20b"
-    base_url: str = field(default_factory=lambda: os.getenv("IRT_ASSISTANT_OLLAMA_URL", "http://localhost:11434"))
+    #: 127.0.0.1, not "localhost": on Windows "localhost" tries IPv6 first and every request waited about 2 s
+    #: before falling back to IPv4 (measured 2.0 s vs 0.02 s per request, CHG-1085).
+    base_url: str = field(default_factory=lambda: os.getenv("IRT_ASSISTANT_OLLAMA_URL", DEFAULT_OLLAMA_URL))
     think: Any = "low"
     timeout_s: float = 300.0
     num_ctx: int = 16384

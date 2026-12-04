@@ -872,3 +872,12 @@ def test_a_metric_named_in_the_question_is_sent_back_when_the_model_picks_anothe
     answer = assistant.ask("Which Alpha districts get the most extreme heat days?")
     assert answer.plan.metric.slug == SLUG
     assert any("named the published metric" in error for step in answer.trace for error in step.get("errors") or [])
+
+
+# ----- CHG-1085: Ollama address -----------------------------------------------------------------------------
+def test_ollama_defaults_to_the_ipv4_loopback_not_localhost(monkeypatch: pytest.MonkeyPatch) -> None:
+    # "localhost" on Windows tried IPv6 first and added about 2 s to every model call.
+    monkeypatch.delenv("IRT_ASSISTANT_OLLAMA_URL", raising=False)
+    assert OllamaModel().base_url == "http://127.0.0.1:11434"
+    monkeypatch.setenv("IRT_ASSISTANT_OLLAMA_URL", "http://gpu-box:11434")
+    assert OllamaModel().base_url == "http://gpu-box:11434"

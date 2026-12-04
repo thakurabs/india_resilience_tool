@@ -160,7 +160,7 @@ current assistant follows.
 Start the dashboard with `streamlit run main.py` and select **Ask IRT**.
 The Streamlit server needs access to the published `processed_optimised` bundle
 and a running Ollama instance with `gpt-oss:20b`. It connects to
-`localhost:11434` by default and respects `IRT_ASSISTANT_OLLAMA_URL`.
+`127.0.0.1:11434` by default (not `localhost`, which costs about 2 s per request on Windows) and respects `IRT_ASSISTANT_OLLAMA_URL`.
 On start-up the assistant loads the model in the background and asks Ollama to keep it
 loaded for 30 minutes after each request (CHG-1066). The metric catalogue opens no files:
 published scenario, period and statistic combinations come from a fixed mapping in
