@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 import time
 from collections import Counter, defaultdict
@@ -45,7 +46,31 @@ from tools.diagnostics.assistant_answer_checks import (
 
 EVALUATIONS = Path(__file__).resolve().parents[2] / "assistant" / "evaluations"
 DEFAULT_SET = EVALUATIONS / "tuning_set.json"
-DEFAULT_SETS = (DEFAULT_SET, EVALUATIONS / "dev_selection_batch1.json", EVALUATIONS / "dev_selection_batch2.json")
+DEFAULT_SETS = (DEFAULT_SET, EVALUATIONS / "dev_selection_batch1.json", EVALUATIONS / "dev_selection_batch2.json",
+                EVALUATIONS / "dev_selection_batch3.json")
+
+
+#: Send-back reasons by the check that raised them, matched on the planner's message wording (CHG-1084
+#: follow-up). Quote checks are the ones the CHG-1084 kill criterion counts.
+SEND_BACK_CHECKS: tuple[tuple[str, re.Pattern], ...] = (
+    ("quote_not_in_question", re.compile(r"^evidence\.\w+ \".*\" is not in the question")),
+    ("quote_sets_two_fields", re.compile(r"^the words \".*\" are quoted for both")),
+    ("no_words_for_value", re.compile(r"^no words in the question set ")),
+    ("quote_value_mismatch", re.compile(r"^the words \".*\" give ")),
+    ("contradicts_wording", re.compile(r"^the user asked for ")),
+)
+QUOTE_CHECKS = frozenset({"quote_not_in_question", "quote_sets_two_fields", "no_words_for_value", "quote_value_mismatch"})
+
+
+def send_backs(answer: Any) -> list[dict[str, Any]]:
+    """Every rejected model reply in an answer's trace, with the check behind each reason."""
+    found = []
+    for step in answer.trace:
+        for reason in [*(step.get("errors") or []), *(step.get("problems") or [])]:
+            check = next((name for name, pattern in SEND_BACK_CHECKS if pattern.search(str(reason))), "other")
+            found.append({"step": step.get("step"), "attempt": step.get("attempt"), "check": check,
+                          "reason": str(reason)[:300]})
+    return found
 
 
 def score_answer(item: dict[str, Any], answer: Any, defaults: Optional[dict[str, str]] = None) -> dict[str, Any]:
@@ -87,7 +112,7 @@ def score_answer(item: dict[str, Any], answer: Any, defaults: Optional[dict[str,
             "expects_caveat": bool(item.get("expect_caveat")),
             "passed": all(checks) and not needless_ask and answer.kind != "error",
             "seconds": round(answer.seconds, 2), "model_calls": answer.stats.get("model_calls"),
-            "revisions": answer.stats.get("revisions"), "text": answer.text[:300],
+            "revisions": answer.stats.get("revisions"), "send_backs": send_backs(answer), "text": answer.text[:300],
             "clarify_step": clarify_step(answer), "jargon": jargon_findings(answer)}
 
 
@@ -119,7 +144,11 @@ def summarize(results: list[dict[str, Any]]) -> dict[str, Any]:
             "errors": sum(r["kind"] == "error" for r in results),
             "seconds_p50": round(float(np.percentile(seconds, 50)), 2) if seconds else None,
             "seconds_p90": round(float(np.percentile(seconds, 90)), 2) if seconds else None,
-            "model_calls_total": sum(r["model_calls"] or 0 for r in results)}
+            "model_calls_total": sum(r["model_calls"] or 0 for r in results),
+            "send_backs_by_check": dict(sorted(Counter(b["check"] for r in results
+                                                       for b in r.get("send_backs") or []).items())),
+            "questions_with_quote_send_back": sum(any(b["check"] in QUOTE_CHECKS for b in r.get("send_backs") or [])
+                                                  for r in results)}
 
 
 def load_items(paths: list[Path]) -> list[dict[str, Any]]:

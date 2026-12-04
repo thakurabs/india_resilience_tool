@@ -66,7 +66,7 @@ selection the user did not state ("longest", "at the pace we see now"). There ar
 It is scored before and after each change it measures
 (`assistant_tuning_score --set assistant/evaluations/paraphrase_probe_v1.json`). It is **not for
 tuning**: no prompt or code edit may target an individual probe question. A probe question that has
-been used to change the code moves to the development set and is replaced.
+been used to change the code moves to the development set and is replaced. On 2026-12-04 P16, P45 and P46 moved to [`dev_selection_batch3.json`](dev_selection_batch3.json) (D301-D303) after the CHG-1084 phase-1 follow-up used their failures; P48-P50 replace them.
 
 ## Guarding the golden benchmark
 

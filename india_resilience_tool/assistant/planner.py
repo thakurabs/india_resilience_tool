@@ -26,7 +26,8 @@ from typing import Any, Optional
 
 from india_resilience_tool.assistant.catalogue import DEFAULTS, SNAPSHOT, MetricEntry
 from india_resilience_tool.assistant.context import (
-    BASELINE, DEFAULT, MODEL, USER, Choice, StatedSelections, literal_value, named_periods, named_scenarios, quote_in,
+    BASELINE, DEFAULT, MODEL, USER, Choice, StatedSelections, literal_value, named_periods, named_scenarios,
+    normalise_quote, quote_in,
     selection_only, stated_selections, stated_statistic,
 )
 from india_resilience_tool.assistant.daily_climate import (
@@ -205,8 +206,8 @@ def metric_schema(task: str, slugs: list[str]) -> dict[str, Any]:
 RULINGS: tuple[tuple[str, str, str, tuple[str, ...]], ...] = (
     ("scenario", "emissions keep growing with little or no action, or the highest pathway the projections offer",
      "ssp585", ("emissions left unchecked", "the high-end pathway")),
-    ("scenario", "the climate policies already in place, or a middle pathway", "ssp245",
-     ("as currently legislated", "a halfway pathway")),
+    ("scenario", "the climate policies already in place, or a middle emissions pathway", "ssp245",
+     ("as currently legislated",)),
     ("scenario", "deep or rapid emission cuts, or meeting a warming target: that scenario is not published, so use "
      "ssp245 and set low_emission_request true", "ssp245", ("net zero reached early",)),
     ("scenario", "words about how fast emissions grow today describe the scenario, not the time",
@@ -477,7 +478,9 @@ class Turn:
                     f"The user replied: {self.question}\nReturn the plan for the original question using the reply.")
         if self.previous is not None:
             return (f"Previous plan (keep its fields unless the new message changes them): "
-                    f"{json.dumps(self.previous.summary(), ensure_ascii=False)}\n\nNew message: {self.question}")
+                    f"{json.dumps(self.previous.summary(), ensure_ascii=False)}\n\nNew message: {self.question}\n"
+                    "evidence quotes only words in the new message; a value kept from the previous plan needs no "
+                    "evidence.")
         return self.question
 
 
@@ -650,6 +653,14 @@ class Planner:
                 # Check 1 (CHG-1084): quoted evidence must be the user's own words.
                 errors.append(f'evidence.{name} "{quote}" is not in the question: copy the user\'s words exactly, '
                               f"or use null")
+        quoted = [(name, normalise_quote(evidence.get(name) or "")) for name in ("scenario", "period", "statistic")]
+        quoted = [(name, text) for name, text in quoted if text]
+        for i, (first, a) in enumerate(quoted):
+            for second, b in quoted[i + 1:]:
+                if a in b or b in a:
+                    # Structural (CHG-1084 follow-up): the same words cannot set two selections.
+                    errors.append(f'the words "{evidence[first]}" are quoted for both {first} and {second}: words set '
+                                  f"one selection; use null for the other")
         for name in ("scenario", "period", "statistic"):
             proposed, said = raw.get(name), stated[name]
             if said and proposed and proposed != said:

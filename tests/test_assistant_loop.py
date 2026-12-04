@@ -967,7 +967,8 @@ def test_the_rulings_table_is_in_the_prompt_and_its_examples_are_not_dev_or_prob
 
     evaluations = Path(__file__).resolve().parents[1] / "assistant" / "evaluations"
     questions = []
-    for name in ("tuning_set.json", "dev_selection_batch1.json", "dev_selection_batch2.json", "paraphrase_probe_v1.json"):
+    for name in ("tuning_set.json", "dev_selection_batch1.json", "dev_selection_batch2.json", "dev_selection_batch3.json",
+                 "paraphrase_probe_v1.json"):
         for item in json.loads((evaluations / name).read_text(encoding="utf-8"))["questions"]:
             questions += [text.lower() for text in [*item.get("setup", []), item["question"]]]
     examples = [e.lower() for *_, items in RULINGS for e in items]
@@ -975,3 +976,24 @@ def test_the_rulings_table_is_in_the_prompt_and_its_examples_are_not_dev_or_prob
     prompt_questions = [line[3:].strip().lower() for line in _TASK_GUIDE.splitlines() if line.startswith("Q: ")]
     assert not [q for q in prompt_questions if q in questions]
     assert all(idea in rulings_text() for _, idea, _, _ in RULINGS)
+
+
+def test_one_quote_cannot_set_two_selections(bundle: Path) -> None:
+    # "halfway through the spread" was quoted as both the scenario and the statistic (CHG-1084 follow-up).
+    words = "the model halfway through the spread"
+    assistant, _ = _assistant(bundle, [
+        _task("compare_periods", places=["Nagpur"], scenario="ssp245", statistic="median",
+              evidence=_evidence(scenario=words, statistic="halfway through the spread")),
+        _task("compare_periods", places=["Nagpur"], statistic="median",
+              evidence=_evidence(statistic="halfway through the spread")),
+        _choose(SLUG), "ok"])
+    answer = assistant.ask(f"Going by {words}, how many heat days will Nagpur have?")
+    assert any("are quoted for both scenario and statistic" in e for e in _errors(answer))
+    assert answer.plan.scenario == "ssp245" and answer.plan.origins["scenario"].origin == "default"
+
+
+def test_a_follow_up_prompt_says_evidence_comes_from_the_new_message_only(bundle: Path) -> None:
+    from india_resilience_tool.assistant.planner import Plan, Turn
+
+    prompt = Turn("And a generation after that?", previous=Plan("analysis", task="compare_periods")).prompt()
+    assert "evidence quotes only words in the new message" in prompt

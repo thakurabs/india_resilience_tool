@@ -98,3 +98,20 @@ def test_kind_lists_subject_and_number_free_options_are_scored() -> None:
     ask = {"id": "Z4", "question": "q", "expect_kind": "clarify", "expect_no_numbers_in_options": True}
     assert not score_answer(ask, _answer(kind="clarify", clarify_options=["at least 50 days"]), DEFAULTS)["passed"]
     assert score_answer(ask, _answer(kind="clarify", clarify_options=["very hot days", "dry spells"]), DEFAULTS)["passed"]
+
+
+def test_send_backs_are_recorded_with_the_check_behind_each_reason() -> None:
+    # CHG-1084 kill criterion: quote-check send-backs must be countable from the results.
+    from tools.diagnostics.assistant_tuning_score import send_backs, summarize
+
+    answer = _answer()
+    answer.trace = [{"step": "task", "attempt": 1, "errors": [
+        'evidence.period "by then" is not in the question: copy the user\'s words exactly, or use null',
+        "no words in the question set period 2060-2080: copy the user's words into evidence.period, or set period to null",
+        "the user asked for period 2040-2060, not 2020-2040", "a field has the wrong type"]},
+        {"step": "explain", "attempt": 1, "problems": ["a number not in the result"]}]
+    checks = [b["check"] for b in send_backs(answer)]
+    assert checks == ["quote_not_in_question", "no_words_for_value", "contradicts_wording", "other", "other"]
+    result = score_answer({"id": "X", "expect_kind": "analysis"}, answer)
+    summary = summarize([result])
+    assert summary["questions_with_quote_send_back"] == 1 and summary["send_backs_by_check"]["other"] == 2
