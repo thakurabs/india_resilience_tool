@@ -339,6 +339,13 @@ would make option (b) a reasonable deployment default there.
 1. **Schema, evidence checks 1-6 and labels** (§4.1-4.3), plus the concept rulings table (§4.5).
    The old readers stay only as the literal cross-check.
 1b. **Role check** (check 7), parallel with the metric step; the probe is run with it on and off.
+
+   *As built (phase 1, 2026-12-04):* `evidence` plus checks 1-5 and the two-tier labels; `RULINGS`
+   rendered into the prompt. The flags `about_present` and `about_risk` and the field
+   `follow_up_changes` move to the phases that use them (2 and 3): a field nothing reads would change
+   the model's output without being measurable. While the old whole-question readers remain
+   (phase 1), they still fill values and catch contradictions first. A worded reference that lands
+   on 1990-2010 is disclosed as the assistant's reading, not as a default.
 2. **Removals** (§4.4), daily-scenario fix, the two flags replacing the caveat and risk regexes.
 3. **`follow_up_changes`** replaces `selection_only`, and the metric step is skipped when it lists
    no `hazard` or `task` (§6.2).

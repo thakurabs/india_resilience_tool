@@ -560,12 +560,17 @@ class Assistant:
                                                                                                plan.scenario))):
                 choice = plan.origins.get(field)
                 if choice is not None and not choice.inherited and choice.origin != USER:
-                    readings.append((name, value, choice.origin == DEFAULT))
-            defaults = [(n, v) for n, v, is_default in readings if is_default]
-            interpreted = [(n, v) for n, v, is_default in readings if not is_default]
+                    readings.append((name, value, choice.origin == DEFAULT, choice.quote))
+            defaults = [(n, v) for n, v, is_default, _ in readings if is_default]
+            quoted = [(n, v, q) for n, v, is_default, q in readings if not is_default and q]
+            interpreted = [(n, v) for n, v, is_default, q in readings if not is_default and not q]
             if defaults and plan.scenario != "historical":
                 lines.append(f"Your question gave no {' or '.join(n for n, _ in defaults)}, so this uses "
                              f"{' under '.join(v for _, v in defaults)} (draft default{'s' if len(defaults) > 1 else ''}).")
+            if quoted:
+                # CHG-1084: name the user's words behind each reading (ruling 7 wording).
+                lines.append("The assistant read " + " and ".join(f"\u201c{q}\u201d as {v} for the {n}" for n, v, q in quoted)
+                             + "; this is its interpretation, so check it matches what you meant.")
             if interpreted:
                 lines.append("The assistant read your question as "
                              + " and ".join(f"{v} for the {n}" for n, v in interpreted)

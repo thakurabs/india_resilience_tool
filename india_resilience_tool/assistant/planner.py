@@ -26,8 +26,8 @@ from typing import Any, Optional
 
 from india_resilience_tool.assistant.catalogue import DEFAULTS, SNAPSHOT, MetricEntry
 from india_resilience_tool.assistant.context import (
-    BASELINE, DEFAULT, MODEL, USER, Choice, StatedSelections, named_periods, named_scenarios, selection_only,
-    stated_selections, stated_statistic,
+    BASELINE, DEFAULT, MODEL, USER, Choice, StatedSelections, literal_value, named_periods, named_scenarios, quote_in,
+    selection_only, stated_selections, stated_statistic,
 )
 from india_resilience_tool.assistant.daily_climate import (
     DAILY_OPERATIONS, DAILY_SOURCES, DAILY_STATISTICS, DailyQuery, DailyRequest, DailyRequestError, build_daily_query,
@@ -57,6 +57,13 @@ CARD_SHORTLIST = 10
 SCENARIOS = ("historical", "ssp245", "ssp585")
 
 _NULLABLE_STRING = {"type": ["string", "null"]}
+#: Quoted evidence per selection (CHG-1084): no words, no value; code checks the words are the user's.
+EVIDENCE_FIELDS: dict[str, str] = {
+    "scenario": "words about emissions, policy or climate action that set scenario",
+    "period": "words about time that set period",
+    "statistic": "words about averaging or choosing among the models that set statistic",
+    "comparison": "words naming what a change is measured from (a past reference or an earlier period)",
+}
 _NULLABLE_NUMBER = {"type": ["number", "null"]}
 
 
@@ -76,22 +83,20 @@ TASK_SCHEMA: dict[str, Any] = {
                             "district, or block only for a ranking within one named state"),
         "limit": _described({"type": ["integer", "null"]}, "how many places the user wants in a ranking, else null"),
         "scenario": _described({"type": ["string", "null"], "enum": [*SCENARIOS, None]},
-                               "emissions scenario the user states or describes in words (ssp245 intermediate or "
-                               "moderate action; ssp585 very high, or emissions that keep rising; historical for past "
-                               "model runs), else null"),
-        "period": _described(_NULLABLE_STRING, "the later 20-year period the user states or describes (2020-2040, "
-                                               "2040-2060, 2060-2080, or 1990-2010 with historical); for a span such "
-                                               "as 'the next 30 years' or 'by 2050', the period containing its end "
-                                               "year counted from today's date; 'near future', 'coming years' or "
-                                               "'soon' = 2020-2040; 'long term' = 2060-2080; else null"),
+                               "emissions scenario the user's words set (see Reading the user's words), else null"),
+        "period": _described(_NULLABLE_STRING, "the later 20-year period the user's words set (2020-2040, 2040-2060, "
+                                               "2060-2080, or 1990-2010 with historical), else null"),
         "statistic": _described({"type": ["string", "null"], "enum": ["mean", "median", None]},
-                                "the ensemble statistic the user states or describes: 'average across models' or "
-                                "'multi-model mean' = mean; 'middle model', 'median model' or 'typical model' = "
-                                "median; else null"),
+                                "the ensemble statistic the user's words set, else null"),
         "compare_scenario": _described({"type": ["string", "null"], "enum": [*SCENARIOS, None]},
                                        "for a change: the scenario it is measured from, else null"),
         "compare_period": _described(_NULLABLE_STRING, "for a change: the earlier period it is measured from "
                                                        "(usually 1990-2010), else null"),
+        "evidence": _described({"type": "object", "properties": {
+            name: _described(_NULLABLE_STRING, text) for name, text in EVIDENCE_FIELDS.items()},
+            "required": list(EVIDENCE_FIELDS)},
+            "the user's exact words behind each selection, copied character for character from the question; null "
+            "when the question says nothing about it. A selection without words behind it must be null"),
         "families": _described({"type": "array", "items": {"type": "string", "enum": list(FAMILIES)}, "maxItems": 4},
                                "hazard groups the question is about; [] for profile, advice and unsupported"),
         "daily": _described({"type": ["object", "null"], "properties": {
@@ -194,6 +199,48 @@ def metric_schema(task: str, slugs: list[str]) -> dict[str, Any]:
     return {**METRIC_SCHEMA, "properties": properties, "required": required}
 
 
+#: The user's rulings on reading everyday wording, written as ideas with examples (CHG-1084 §4.5). One
+#: source: rendered into the task prompt by ``rulings_text``. Examples must not appear in any dev or probe
+#: question (tests/test_assistant_loop.py). Rulings O1-O5, P1-P3 and 9 (2026-12-02/03).
+RULINGS: tuple[tuple[str, str, str, tuple[str, ...]], ...] = (
+    ("scenario", "emissions keep growing with little or no action, or the highest pathway the projections offer",
+     "ssp585", ("emissions left unchecked", "the high-end pathway")),
+    ("scenario", "the climate policies already in place, or a middle pathway", "ssp245",
+     ("as currently legislated", "a halfway pathway")),
+    ("scenario", "deep or rapid emission cuts, or meeting a warming target: that scenario is not published, so use "
+     "ssp245 and set low_emission_request true", "ssp245", ("net zero reached early",)),
+    ("scenario", "words about how fast emissions grow today describe the scenario, not the time",
+     "set the scenario only; period stays null without time words", ()),
+    ("period", "a span or an age counted from today's date", "the period containing its end year",
+     ("thirty years on", "when today's students retire")),
+    ("period", "the next few years or the coming decade (code adds a note that projections are 20-year averages)",
+     "2020-2040", ("shortly",)),
+    ("period", "around the middle of the century", "2040-2060", ("halfway through the century",)),
+    ("period", "far ahead, late in the century, or after 2080 (the latest published period)", "2060-2080",
+     ("generations from now",)),
+    ("period", "no horizon at all", "null", ("someday",)),
+    ("statistic", "an average over the models", "mean", ("pooling all the models",)),
+    ("statistic", "the central or middle model", "median", ("the midpoint model",)),
+    ("statistic", "a range or spread across the models is not a statistic", "null", ()),
+    ("comparison", "a past reference set against a later time", "compare_scenario historical, compare_period "
+     "1990-2010", ("than our grandparents knew",)),
+    ("comparison", "two later periods: the earlier one is the comparison, under the same scenario",
+     "compare_period = the earlier period", ()),
+    ("any", "words that describe the measure (longest, most, heaviest, hottest) or the place are not selections",
+     "null", ()),
+)
+
+
+def rulings_text() -> str:
+    """The rulings table as prompt lines (CHG-1084 §4.5)."""
+    lines = ["Reading the user's words (user rulings). For each selection, copy the user's words into evidence, then",
+             "set the value; with no words behind it, leave both null. Your reading is shown to the user with the words:"]
+    for field_name, idea, value, examples in RULINGS:
+        example = f" (e.g. {', '.join(repr(e) for e in examples)})" if examples else ""
+        lines.append(f"- {field_name}: {idea}{example} -> {value}")
+    return "\n".join(lines)
+
+
 _TASK_GUIDE = """You read a user's question about climate in Indian districts and blocks and return a JSON task.
 You never compute numbers. Code runs the analysis on published climate-model data.
 Today's date is {today}.
@@ -239,19 +286,7 @@ Decision rules (apply in order):
 Rules:
 - families: hazard groups the question is about: {families}. Leave [] for profile, advice and unsupported.
 - Put every place the user names in places, spelled as written. Use state only if the user names it.
-- Leave scenario, period and statistic null unless the user states or describes them. Leave scenario null when the
-  question says nothing about emissions, policy or climate action.
-- Reading everyday wording (user rulings; your reading is shown to the user as an interpretation):
-  scenario: "if nothing changes", "business as usual", "emissions keep rising or growing", "the world does nothing",
-  "worst case", "high emissions" = ssp585; "moderate", "intermediate", "middle of the road", "current policies" =
-  ssp245; "Paris targets met", "strong climate action", "sharp emission cuts" = ssp245 with low_emission_request true.
-  time: mid-century = 2040-2060; "near future", "coming years", "soon", near term = 2020-2040; "long term", "distant
-  future", late century = 2060-2080; a span such as "next 30 years" = the period containing its end year from today;
-  "end of the century" = 2060-2080; "in the future" with no horizon = null.
-  statistic: "average across models", "multi-model mean" = mean; "middle model", "median model", "typical model",
-  "typical projection" = median; a range or spread across models is not a statistic (null).
-  reference: "baseline", "reference period", "historical", "recent past", "now" or "today" set against a later time =
-  compare_scenario historical, compare_period 1990-2010.
+{rulings}
 - "historical" with 1990-2010 is a model simulation of past years, not observations or today's climate.
 - Never invent a number. Thresholds and cutoffs come only from the user's words.
 - Published temperature thresholds: daily maximum 30 and 35°C, nights above 25 and 28°C, nights at or below 10 and 5°C,
@@ -276,18 +311,27 @@ A: {{"task": "daily", "places": ["Pune"], "families": ["extreme rainfall"], "dai
    "operation": "trend", "daily_comparator": null, "daily_value": null, "annual_comparator": null, "annual_value": null}}}}
 Q: Which Bihar districts have more than 100 hot days and more than 2 drought months?
 A: {{"task": "screen", "places": [], "state": "Bihar", "families": ["daytime heat", "drought"]}}
+Q: Which districts of Assam have the longest wet spells?
+A: {{"task": "rank", "places": [], "state": "Assam", "families": ["extreme rainfall"]}}
+   ("longest" describes the measure: every evidence field is null, so scenario, period and statistic are null)
 Q: Will Sambalpur get more nights at or below 10°C?
 A: {{"task": "compare_periods", "places": ["Sambalpur"], "compare_scenario": "historical", "compare_period": "1990-2010",
    "families": ["cold"]}}
 Q: How many warm nights will Gaya have by 2050?
 A: {{"task": "compare_periods", "places": ["Gaya"], "period": "2040-2060", "compare_scenario": "historical",
-   "compare_period": "1990-2010", "families": ["night-time heat"]}}
+   "compare_period": "1990-2010", "families": ["night-time heat"], "evidence": {{"scenario": null, "period": "by 2050",
+   "statistic": null, "comparison": null}}}}
 Q: If the world carries on as it is, how will peak wet-bulb heat in Kolkata change by the 2060s?
 A: {{"task": "compare_periods", "places": ["Kolkata"], "scenario": "ssp585", "period": "2060-2080",
-   "compare_scenario": "historical", "compare_period": "1990-2010", "families": ["humid heat"]}}
+   "compare_scenario": "historical", "compare_period": "1990-2010", "families": ["humid heat"], "evidence": {{"scenario":
+   "If the world carries on as it is", "period": "by the 2060s", "statistic": null, "comparison": null}}}}
 Q: How will warm nights in Indore change by late century under SSP2-4.5?
 A: {{"task": "compare_periods", "places": ["Indore"], "scenario": "ssp245", "period": "2060-2080",
-   "compare_scenario": "historical", "compare_period": "1990-2010", "families": ["night-time heat"]}}"""
+   "compare_scenario": "historical", "compare_period": "1990-2010", "families": ["night-time heat"], "evidence":
+   {{"scenario": "under SSP2-4.5", "period": "by late century", "statistic": null, "comparison": null}}}}
+Q: Pooling all the models, how many cold nights will Shimla have in 2060-2080?
+A: {{"task": "compare_periods", "places": ["Shimla"], "period": "2060-2080", "statistic": "mean", "families": ["cold"],
+   "evidence": {{"scenario": null, "period": "in 2060-2080", "statistic": "Pooling all the models", "comparison": null}}}}"""
 
 _METRIC_GUIDE = """You choose which published metric(s) answer the user's question, from the cards below.
 Each card says what the metric measures, what it is for and what it cannot show.
@@ -393,7 +437,8 @@ class Plan:
             "kind": self.kind, "task": self.task, "metrics": [m.slug for m in self.metrics], "reason": self.reason,
             "places": [p.label for p in self.places], "state": self.state, "level": self.level, "limit": self.limit,
             "scenario": self.scenario, "period": self.period, "statistic": self.statistic,
-            "origins": {k: {"origin": c.origin, "inherited": c.inherited} for k, c in self.origins.items()},
+            "origins": {k: {"origin": c.origin, "inherited": c.inherited, **({"quote": c.quote} if c.quote else {})}
+                        for k, c in self.origins.items()},
         }
         if self.compare_period:
             fields["compare"] = [self.compare_scenario, self.compare_period]
@@ -489,7 +534,7 @@ class Planner:
         """The task-step system prompt: guide, today's date and the generated field list (CHG-1067)."""
         today = self.today or date.today()
         return _TASK_GUIDE.format(families=", ".join(FAMILIES), today=today.strftime("%d %B %Y"),
-                                  fields=field_guide(TASK_SCHEMA))
+                                  fields=field_guide(TASK_SCHEMA), rulings=rulings_text())
 
     # ----- model steps ---------------------------------------------------------------------
     def _ask_model(self, system: str, user: str, schema: dict[str, Any], check, trace: list,
@@ -572,6 +617,11 @@ class Planner:
     def _selections(self, plan: Plan, raw: dict[str, Any], turn: Turn) -> list[str]:
         """Fill scenario, period and statistic: the user's words, then the conversation, then defaults.
 
+        CHG-1084 phase 1: the model quotes the user's words behind each selection (``evidence``). A quote
+        must be in the question (check 1); a value needs a quote unless code reads it or it carries over
+        (check 2); a quote that states a value literally or as a definite time must match (checks 4-5). A
+        value read from everyday wording is disclosed as the assistant's reading of the quote.
+
         A model value that contradicts what the user wrote is sent back, not overridden. Reference
         wording ("baseline", "historical", "1990-2010") is the comparison when a later time or
         scenario is also named, and the selection itself otherwise (CHG-1036). A value the user
@@ -592,22 +642,41 @@ class Planner:
         named = {"scenario": named_scenarios(turn.words),
                  "period": named_periods(turn.words, _PERIODS, (self.today or date.today()).year),
                  "statistic": {stated["statistic"]} - {None}}
+        evidence = raw.get("evidence") if isinstance(raw.get("evidence"), dict) else {}
+        year = (self.today or date.today()).year
+        for name in ("scenario", "period", "statistic", "comparison"):
+            quote = (evidence.get(name) or "").strip() or None
+            if quote and not quote_in(quote, turn.words):
+                # Check 1 (CHG-1084): quoted evidence must be the user's own words.
+                errors.append(f'evidence.{name} "{quote}" is not in the question: copy the user\'s words exactly, '
+                              f"or use null")
         for name in ("scenario", "period", "statistic"):
             proposed, said = raw.get(name), stated[name]
             if said and proposed and proposed != said:
                 errors.append(f"the user asked for {name} {said}, not {proposed}")
                 continue
             inherited = turn.previous.origins.get(name) if turn.previous else None
+            quote = (evidence.get(name) or "").strip() or None
+            literal = literal_value(name, quote, _PERIODS, year) if quote else None
+            carried = proposed and inherited is not None and proposed == getattr(turn.previous, name)
+            if proposed and literal and literal != proposed:
+                # Checks 4 and 5: a quote that states a value literally, or a definite time, must match it.
+                errors.append(f'the words "{quote}" give {name} {literal}, not {proposed}')
+                continue
+            if proposed and not quote and not said and proposed not in named[name] and not carried:
+                # Check 2: no words, no value. Stops a period or scenario the user never gave, for any wording.
+                errors.append(f"no words in the question set {name} {proposed}: copy the user's words into "
+                              f"evidence.{name}, or set {name} to null")
+                continue
             if said:
                 choice = Choice(said, USER)
-            elif proposed in named[name]:
+            elif proposed in named[name] or (proposed and literal == proposed):
                 choice = Choice(proposed, USER)
-            elif proposed and inherited is not None and proposed == getattr(turn.previous, name):
-                choice = Choice(proposed, inherited.origin, inherited=True)  # kept from the earlier question
+            elif carried:
+                choice = Choice(proposed, inherited.origin, inherited=True, quote=inherited.quote)  # earlier question
             elif proposed:
-                # The prompt asks for null unless the wording states or describes a value, so a proposed
-                # value is the model's reading even when it equals the default (CHG-1067; ruling 2026-11-29).
-                choice = Choice(proposed, MODEL)
+                # Everyday wording the model read: disclosed as its reading of the quoted words (ruling 7, CHG-1084).
+                choice = Choice(proposed, MODEL, quote=quote)
             elif inherited is not None:
                 choice = Choice(getattr(turn.previous, name), inherited.origin, inherited=True)
             else:
@@ -622,6 +691,7 @@ class Planner:
             # Caught here, where the model can fix it; the metric step cannot change comparison fields (CHG-1079).
             errors.append("historical model runs cover only 1990-2010: compare with historical 1990-2010, or with an "
                           "earlier later period under the same scenario as the question")
+        derived_comparison = False
         later = sorted(p for p in named["period"] if p != BASELINE[1])
         if plan.task == "compare_periods" and len(later) >= 2 and BASELINE[0] not in named["scenario"]:
             # Two later periods named ("between the 2030s and the 2070s"): the earlier one is the comparison.
@@ -630,6 +700,7 @@ class Planner:
                               "period and the earlier one in compare_period, with the same scenario in compare_scenario")
             elif not raw.get("compare_period"):
                 raw = {**raw, "compare_scenario": plan.scenario, "compare_period": later[0]}
+                derived_comparison = True  # read by code from two named later periods
         if plan.origins.get("period") is not None and plan.origins["period"].origin == USER:
             plan.selection_notes += [note for note in wording.notes if note not in plan.selection_notes]
         if raw.get("low_emission_request") and plan.scenario == "ssp245":
@@ -649,16 +720,24 @@ class Planner:
         if plan.task == "threshold_crossing" and plan.origins.get("period", Choice("", USER)).origin != USER:
             # A crossing runs over the whole series; an unstated period is not used, so it is not disclosed.
             plan.origins.pop("period", None)
+        comparison_quote = (evidence.get("comparison") or "").strip() or None
         if plan.compare_period:
             pair = (plan.compare_scenario, plan.compare_period)
             if plan.compare_period in named["period"] and (plan.compare_scenario in named["scenario"]
                                                             or plan.compare_scenario == plan.scenario):
                 origin = USER
             elif pair == (DEFAULTS["baseline_scenario"], DEFAULTS["baseline_period"]):
-                origin = DEFAULT
+                # The 1990-2010 reference: the user's reading when they worded it, else the default (ruling 7).
+                origin = MODEL if comparison_quote else DEFAULT
+            elif not comparison_quote and not derived_comparison:
+                # Check 2 for comparisons: anything but the default 1990-2010 reference needs the user's words.
+                errors.append(f"no words in the question set the comparison {plan.compare_scenario} "
+                              f"{plan.compare_period}: copy them into evidence.comparison, or leave the comparison null")
+                origin = MODEL
             else:
                 origin = MODEL
-            plan.origins["compare_period"] = Choice(plan.compare_period, origin)
+            plan.origins["compare_period"] = Choice(plan.compare_period, origin,
+                                                    quote=comparison_quote if origin == MODEL else None)
         return errors
 
     def _check_task(self, raw: dict[str, Any], turn: Turn) -> tuple[list[str], Optional[Plan]]:

@@ -85,6 +85,11 @@ def _task(task: str, **fields) -> dict:
     return {"task": task, "places": [], **fields}
 
 
+def _evidence(**quotes: str) -> dict:
+    """The task step's quoted evidence (CHG-1084): the user's words per selection, null elsewhere."""
+    return {name: quotes.get(name) for name in ("scenario", "period", "statistic", "comparison")}
+
+
 def _choose(*metrics: str, **fields) -> dict:
     return {"kind": "choose", "metrics": list(metrics), "reason": "It fits the question.", **fields}
 
@@ -188,14 +193,16 @@ def test_an_interpreted_scenario_is_never_called_unstated_or_a_default(bundle: P
     # Live regression 2026-11-29 (ruling: selection honesty): the model read "if emissions keep rising" as
     # SSP5-8.5, and the answer said "Your question gave no emissions scenario ... (draft default)".
     plan = _task("compare_periods", scenario="ssp585", period="2040-2060", compare_scenario="historical",
-                 compare_period="1990-2010", **_CHANGE)
+                 compare_period="1990-2010", evidence=_evidence(scenario="if emissions keep rising",
+                                                                period="by mid-century"), **_CHANGE)
     assistant, _ = _assistant(bundle, [plan, _choose(SLUG), "ok"])
     answer = assistant.ask("How will extreme heat days in Nagpur change by mid-century if emissions keep rising?")
     assert answer.plan.origins["scenario"].origin == "model"
     assert "gave no emissions scenario" not in answer.text
-    assert "read your question as SSP5-8.5" in answer.text and "not a default" in answer.text
+    # CHG-1084: the reading names the user's words (ruling 7 wording).
+    assert "read \u201cif emissions keep rising\u201d as SSP5-8.5" in answer.text
     selection = next(n for n in answer.notes if n.startswith("Selection:"))
-    assert "ssp585 — the assistant's interpretation, not a default" in selection
+    assert "ssp585 — the assistant's reading of \u201cif emissions keep rising\u201d, not a default" in selection
 
 
 def test_a_crossing_does_not_disclose_a_period_it_does_not_use(bundle: Path) -> None:
@@ -645,11 +652,12 @@ def test_the_task_prompt_lists_every_field_and_todays_date(bundle: Path) -> None
 def test_a_model_reading_equal_to_the_default_is_not_called_a_default(bundle: Path) -> None:
     # "Next thirty years" read as 2040-2060 used to be labelled "your question gave no time period" because
     # the value equals the default (CHG-1067 regression guard; selection-honesty ruling 2026-11-29).
-    assistant, _ = _assistant(bundle, [_task("rank", state="Alpha", limit=1, scenario=None, period="2040-2060"),
+    assistant, _ = _assistant(bundle, [_task("rank", state="Alpha", limit=1, scenario=None, period="2040-2060",
+                                             evidence=_evidence(period="in the years ahead")),
                                        _choose(SLUG), "Akola leads."])
     answer = assistant.ask("Which Alpha district will have the most heat days in the years ahead?")
     assert answer.plan.origins["period"].origin == "model"
-    assert "gave no time period" not in answer.text and "interpretation, not a default" in answer.text
+    assert "gave no time period" not in answer.text and "\u201cin the years ahead\u201d as 2040-2060" in answer.text
 
 
 def test_every_task_field_is_required_so_none_can_be_dropped() -> None:
@@ -690,7 +698,9 @@ def test_time_spans_map_to_the_period_containing_their_end_year() -> None:
 def test_reference_wording_with_a_later_reading_is_the_comparison_not_a_contradiction(bundle: Path) -> None:
     # "From the baseline if emissions keep rising" used to fail: code read the reference as the selection.
     assistant, _ = _assistant(bundle, [_task("compare_periods", places=["Nagpur"], scenario="ssp585",
-                                             compare_scenario="historical", compare_period="1990-2010"),
+                                             compare_scenario="historical", compare_period="1990-2010",
+                                             evidence=_evidence(scenario="if emissions keep rising",
+                                                                comparison="from the historical baseline")),
                                        _choose(SLUG), "Nagpur rises."])
     answer = assistant.ask("How much will heat days in Nagpur rise from the historical baseline if emissions keep rising?")
     assert answer.kind == "analysis" and answer.plan.scenario == "ssp585"
@@ -725,7 +735,9 @@ def test_a_decline_or_definition_question_for_a_missing_selection_is_sent_back(b
 
 def test_time_and_low_emission_disclosures_are_shown(bundle: Path) -> None:
     assistant, _ = _assistant(bundle, [_task("compare_periods", places=["Nagpur"], scenario="ssp245",
-                                             low_emission_request=True), _choose(SLUG), "ok"])
+                                             low_emission_request=True,
+                                             evidence=_evidence(scenario="If the Paris targets are met")),
+                                       _choose(SLUG), "ok"])
     answer = assistant.ask("If the Paris targets are met, how many heat days will Nagpur have next year?")
     assert "closest available" in answer.text and "seasonal forecast" in answer.text
     assert answer.plan.period == "2020-2040"
@@ -881,3 +893,85 @@ def test_ollama_defaults_to_the_ipv4_loopback_not_localhost(monkeypatch: pytest.
     assert OllamaModel().base_url == "http://127.0.0.1:11434"
     monkeypatch.setenv("IRT_ASSISTANT_OLLAMA_URL", "http://gpu-box:11434")
     assert OllamaModel().base_url == "http://gpu-box:11434"
+
+
+# ----- CHG-1084 phase 1: quoted evidence --------------------------------------------------------------------
+def _errors(answer) -> list[str]:
+    return [error for step in answer.trace for error in step.get("errors") or []]
+
+
+def test_a_period_with_no_words_behind_it_is_sent_back_and_the_default_applies(bundle: Path) -> None:
+    # D130: "longest" was read as 2060-2080. No quote, no value: the model is sent back and gives null.
+    assistant, _ = _assistant(bundle, [_task("rank", state="Alpha", period="2060-2080"),
+                                       _task("rank", state="Alpha"), _choose(DROUGHT), "ok"])
+    answer = assistant.ask("Where in Alpha will dry spells be longest?")
+    assert any("no words in the question set period 2060-2080" in e for e in _errors(answer))
+    assert answer.plan.period == "2040-2060" and answer.plan.origins["period"].origin == "default"
+
+
+def test_a_quote_that_is_not_in_the_question_is_sent_back(bundle: Path) -> None:
+    assistant, _ = _assistant(bundle, [
+        _task("rank", state="Alpha", scenario="ssp585", evidence=_evidence(scenario="if nothing changes")),
+        _task("rank", state="Alpha", scenario="ssp585", evidence=_evidence(scenario="if no one acts")),
+        _choose(SLUG), "ok"])
+    answer = assistant.ask("If no one acts, which Alpha districts get the most heat days?")
+    assert any('evidence.scenario "if nothing changes" is not in the question' in e for e in _errors(answer))
+    assert answer.plan.scenario == "ssp585" and answer.plan.origins["scenario"].quote == "if no one acts"
+
+
+def test_a_span_quote_must_match_the_period_its_end_year_falls_in(bundle: Path) -> None:
+    # Time arithmetic stays in code: "over the next thirty years" from 2026 ends 2056 -> 2040-2060.
+    from datetime import date
+
+    assistant, _ = _assistant(bundle, [
+        _task("compare_periods", places=["Nagpur"], period="2020-2040",
+              evidence=_evidence(period="over the next thirty years")),
+        _task("compare_periods", places=["Nagpur"], period="2040-2060",
+              evidence=_evidence(period="over the next thirty years")),
+        _choose(SLUG), "ok"])
+    assistant.planner.today = date(2026, 12, 4)
+    answer = assistant.ask("How many heat days will Nagpur have over the next thirty years?")
+    # Phase 1 still reads the whole question first ("the user asked for ..."); phase 2 leaves check 4 alone.
+    assert any("2040-2060, not 2020-2040" in e for e in _errors(answer))
+    assert answer.plan.period == "2040-2060" and answer.plan.origins["period"].origin == "user"
+
+
+def test_a_comparison_with_no_words_is_sent_back_and_a_worded_reference_is_not_a_default(bundle: Path) -> None:
+    assistant, _ = _assistant(bundle, [
+        _task("compare_periods", places=["Nagpur"], compare_scenario="ssp245", compare_period="2020-2040"),
+        _task("compare_periods", places=["Nagpur"], compare_scenario="historical", compare_period="1990-2010",
+              evidence=_evidence(comparison="than our parents had")),
+        _choose(SLUG), "ok"])
+    answer = assistant.ask("Will Nagpur get more heat days than our parents had?")
+    assert any("no words in the question set the comparison ssp245 2020-2040" in e for e in _errors(answer))
+    choice = answer.plan.origins["compare_period"]
+    assert choice.origin == "model" and choice.quote == "than our parents had"
+
+
+def test_quotes_match_after_normalising_case_quotes_and_edge_punctuation() -> None:
+    from india_resilience_tool.assistant.context import literal_value, quote_in
+
+    assert quote_in("If No One Acts,", "if no one acts, which districts…")
+    assert quote_in("today’s pace", "at today's pace")
+    assert not quote_in("", "anything") and not quote_in("by 2070", "by 2050")
+    periods = {"1990-2010", "2020-2040", "2040-2060", "2060-2080"}
+    assert literal_value("scenario", "under SSP5-8.5", periods) == "ssp585"
+    assert literal_value("scenario", "if nothing changes", periods) is None  # everyday wording: the model reads it
+    assert literal_value("period", "by 2050", periods, 2026) == "2040-2060"
+    assert literal_value("statistic", "the middle model", periods) is None
+
+
+def test_the_rulings_table_is_in_the_prompt_and_its_examples_are_not_dev_or_probe_wording() -> None:
+    # CHG-1084 §4.5: one rulings source; examples must not leak evaluation wording into the prompt.
+    from india_resilience_tool.assistant.planner import RULINGS, _TASK_GUIDE, rulings_text
+
+    evaluations = Path(__file__).resolve().parents[1] / "assistant" / "evaluations"
+    questions = []
+    for name in ("tuning_set.json", "dev_selection_batch1.json", "dev_selection_batch2.json", "paraphrase_probe_v1.json"):
+        for item in json.loads((evaluations / name).read_text(encoding="utf-8"))["questions"]:
+            questions += [text.lower() for text in [*item.get("setup", []), item["question"]]]
+    examples = [e.lower() for *_, items in RULINGS for e in items]
+    assert not [e for e in examples if any(e in q for q in questions)]
+    prompt_questions = [line[3:].strip().lower() for line in _TASK_GUIDE.splitlines() if line.startswith("Q: ")]
+    assert not [q for q in prompt_questions if q in questions]
+    assert all(idea in rulings_text() for _, idea, _, _ in RULINGS)

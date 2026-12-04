@@ -82,12 +82,15 @@ class Choice:
     value: str
     origin: str
     inherited: bool = False
+    #: The user's words behind a value the model read (CHG-1084), shown with an interpretation.
+    quote: Optional[str] = None
 
     def describe(self, *, draft: bool = True) -> str:
         """Plain-language origin for disclosures; ``draft`` marks a default not yet reviewed."""
         default = "draft default" if draft else "default"
-        text = {USER: "from your question", DEFAULT: f"{default}, not in your question",
-                MODEL: "the assistant's interpretation, not a default"}[self.origin]
+        reading = (f"the assistant's reading of \u201c{self.quote}\u201d, not a default" if self.quote
+                   else "the assistant's interpretation, not a default")
+        text = {USER: "from your question", DEFAULT: f"{default}, not in your question", MODEL: reading}[self.origin]
         return text + (", carried over from the earlier question" if self.inherited else "")
 
 
@@ -187,6 +190,43 @@ def stated_selections(text: str, periods: Iterable[str], year: Optional[int] = N
 def stated_statistic(text: str) -> Optional[str]:
     """Return the ensemble statistic the wording names, or None."""
     named = [stat for stat, pattern in _STATISTIC_WORDS.items() if pattern.search(text)]
+    return named[0] if len(named) == 1 else None
+
+
+#: Scenario names written as codes (SSP5-8.5, ssp245, RCP 8.5): literal values, not everyday wording (CHG-1084).
+_SCENARIO_CODES: dict[str, re.Pattern] = {
+    "ssp585": re.compile(r"\bssp\s*5\s*-?\s*8\.?5\b|\bssp585\b|\brcp\s*8\.?5\b", re.IGNORECASE),
+    "ssp245": re.compile(r"\bssp\s*2\s*-?\s*4\.?5\b|\bssp245\b|\brcp\s*4\.?5\b", re.IGNORECASE),
+}
+_QUOTE_MARKS = str.maketrans({"\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"', "\u2013": "-", "\u2014": "-"})
+
+
+def normalise_quote(text: str) -> str:
+    """Lower case, straight quotes and dashes, single spaces, no punctuation at the edges (CHG-1084)."""
+    text = " ".join(text.translate(_QUOTE_MARKS).lower().split())
+    return text.strip(" \"'.,;:!?()[]")
+
+
+def quote_in(quote: str, words: str) -> bool:
+    """True when ``quote`` is a non-empty span of the user's ``words`` after normalising both (check 1)."""
+    wanted = normalise_quote(quote)
+    return bool(wanted) and wanted in normalise_quote(words)
+
+
+def literal_value(field: str, quote: str, periods: Iterable[str], year: Optional[int] = None) -> Optional[str]:
+    """The value a quote states literally or as a definite time, else None (checks 4 and 5, CHG-1084).
+
+    Scenario codes, "mean" or "median", and time values the converter reads (period literals, years,
+    decades, spans counted from today) are literal. Everyday wording returns None: the model reads it.
+    """
+    if field == "scenario":
+        named = [s for s, pattern in _SCENARIO_CODES.items() if pattern.search(quote)]
+    elif field == "statistic":
+        named = [s for s, pattern in _STATISTIC_WORDS.items() if pattern.search(quote)]
+    elif field == "period":
+        named = sorted(_time_reading(quote, periods, year)[0] & set(periods))
+    else:
+        return None
     return named[0] if len(named) == 1 else None
 
 
