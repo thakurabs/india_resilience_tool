@@ -830,3 +830,45 @@ def test_a_follow_up_naming_a_new_measure_leaves_the_metric_to_the_model(bundle:
     second = assistant.ask("And the mean extreme heat days instead?", previous=first.remember_plan(None))
     assert second.plan.metric.slug == SLUG
     assert not any(step.get("errors") for step in second.trace)
+
+
+# ----- CHG-1069d: Ask IRT-only labels and a metric named in the question ------------------------------------
+def test_everyday_names_point_at_the_count_metrics_not_the_percentile_indices() -> None:
+    # Label concepts A8 and A1: "hot days" are absolute counts, "warm nights" are tropical-night counts.
+    from types import SimpleNamespace
+
+    from india_resilience_tool.assistant.catalogue import ASSISTANT_LABELS
+    from india_resilience_tool.assistant.permitted_metrics import PERMITTED_METRICS
+    from india_resilience_tool.assistant.planner import named_metric
+
+    assert set(ASSISTANT_LABELS) <= set(PERMITTED_METRICS)
+    catalogue = {slug: SimpleNamespace(label=ASSISTANT_LABELS.get(slug, METRICS_BY_SLUG[slug].label))
+                 for slug in PERMITTED_METRICS}
+    assert named_metric("How many hot days will Lucknow have?", catalogue) == "txge30_hot_days"
+    assert named_metric("Will warm nights increase in Chennai?", catalogue) is None
+    assert named_metric("Are unusually hot days rising?", catalogue) == "tx90p_hot_days_pct"
+
+
+def test_named_metric_takes_the_longest_unique_name() -> None:
+    from types import SimpleNamespace
+
+    from india_resilience_tool.assistant.planner import named_metric
+
+    catalogue = {slug: SimpleNamespace(label=label) for slug, label in (
+        ("cold", "Cold Nights (TN <= 10°C)"), ("severe", "Severe Cold Nights (TN <= 5°C)"),
+        ("trop25", "Tropical Nights (TR, TN > 25°C)"), ("trop28", "Tropical Nights (TR, TN > 28°C)"),
+        ("heat", "Extreme Heat Days (TX ≥ 35°C)"))}
+    assert named_metric("Where are severe cold nights most common?", catalogue) == "severe"
+    assert named_metric("Do models agree that extreme heat days will rise?", catalogue) == "heat"
+    assert named_metric("Will there be more than one extreme heat day?", catalogue) == "heat"
+    assert named_metric("Tropical nights in Chennai", catalogue) is None  # shared name
+    assert named_metric("Extreme heat days and cold nights in Pune", catalogue) is None  # two names
+    assert named_metric("Where is heat worst?", catalogue) is None
+
+
+def test_a_metric_named_in_the_question_is_sent_back_when_the_model_picks_another(bundle: Path) -> None:
+    # T28: "extreme heat days" was answered with the percentile hot-day index.
+    assistant, _ = _assistant(bundle, [_task("rank", state="Alpha"), _choose(OUTDOOR), _choose(SLUG), "ok"])
+    answer = assistant.ask("Which Alpha districts get the most extreme heat days?")
+    assert answer.plan.metric.slug == SLUG
+    assert any("named the published metric" in error for step in answer.trace for error in step.get("errors") or [])

@@ -1,6 +1,7 @@
 """Metric catalogue: what each permitted metric is and what is published for it.
 
-Labels, units, descriptions, ranking direction and statistics come from ``metrics_registry``.
+Labels, units, descriptions, ranking direction and statistics come from ``metrics_registry``
+(``ASSISTANT_LABELS`` overrides two colliding labels, CHG-1069d).
 Scenario and period combinations are a fixed mapping (CHG-1064): on 2026-12-02 all 60
 permitted metrics published the same combinations in every state, in three groups (standard,
 present-day flood snapshot, sea level without historical runs). The catalogue therefore reads
@@ -86,6 +87,15 @@ PROFILE_BLANK_NOTES: dict[str, str] = {
     "relative_sea_level_change_mm": "not coastal (sea level is published for coastal districts only)",
 }
 
+#: Ask IRT-only labels where a registry label collides with another metric's everyday name (user ruling
+#: 2026-12-04, CHG-1069d). "Hot days" are the absolute counts and "warm nights" the tropical-night counts
+#: (label concepts A8 and A1); the percentile indices measure heat unusual for the place. Dashboard labels
+#: are unchanged.
+ASSISTANT_LABELS: dict[str, str] = {
+    "tx90p_hot_days_pct": "Unusually Hot Days (TX90p)",
+    "tn90p_warm_nights_pct": "Unusually Warm Nights (TN90p)",
+}
+
 MasterSelection = tuple[str, str, str]
 
 
@@ -164,7 +174,7 @@ def build_catalogue(bundle_root: "Path | DataSources", slugs: tuple[str, ...] = 
         selections = {state: published for state in states}
         entries[slug] = MetricEntry(
             slug=slug,
-            label=spec.label.strip(),
+            label=ASSISTANT_LABELS.get(slug, spec.label.strip()),
             units=spec.display_units or spec.units or "",
             column_prefix=spec.periods_metric_col,
             higher_is_worse=bool(spec.rank_higher_is_worse),

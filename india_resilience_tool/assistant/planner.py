@@ -457,7 +457,8 @@ def shortlist_cards(question: str, families: list[str], catalogue: dict[str, Met
         return card.slug in question or label in question.lower() or bool(threshold and threshold <= numbers
                                                                             and overlap(card) >= 2)
     named = [CARDS_BY_SLUG[slug] for slug in keep if slug in CARDS_BY_SLUG and slug in catalogue]
-    named += [card for card in eligible if names_it(card)]
+    by_name = named_metric(question, catalogue)  # "extreme heat days" without the bracket (CHG-1069d)
+    named += [card for card in eligible if names_it(card) or card.slug == by_name]
     ranked = sorted(eligible, key=lambda card: (-(overlap(card) + 2 * (card.family in families)), card.slug))
     return list(dict.fromkeys([*named, *ranked]))[:max(limit, len(named))]
 
@@ -781,6 +782,11 @@ class Planner:
             # "And with the mean instead?" changes only a selection: the earlier metric stays (CHG-1069c, D219).
             return [f"the new message changes only the statistic, period or scenario: keep the previous answer's "
                     f"metric(s) {kept} with kind choose"]
+        by_name = None if kept or plan.task == "method" else named_metric(turn.question, self.catalogue)
+        if by_name and choice.get("kind") != "clarify" and by_name not in (choice.get("metrics") or []):
+            # The user named one published metric ("extreme heat days"): another one is sent back (CHG-1069d, T28).
+            return [f"the user named the published metric \"{self.catalogue[by_name].label}\": include {by_name} in "
+                    f"metrics"]
         if choice.get("kind") == "clarify" and plan.task == "method":
             return ["a method question does not clarify: list the metrics asked about, or [] for a composite or "
                     "external index"]
@@ -971,6 +977,30 @@ def _names_a_metric(text: str, catalogue: dict[str, MetricEntry]) -> bool:
     lowered = text.lower()
     return bool(re.search(r"\d", text)) or any(slug in lowered or entry.label.lower() in lowered
                                                 for slug, entry in catalogue.items())
+
+
+def named_metric(text: str, catalogue: dict[str, MetricEntry]) -> Optional[str]:
+    """The one metric whose name (its label before any bracket) the wording uses, or None (CHG-1069d).
+
+    The longest name wins where one sits inside another ("severe cold nights" over "cold nights").
+    None when the wording uses no name, two different names, or a name several metrics share
+    ("tropical nights"). A trailing plural "s" is optional ("extreme heat day").
+    """
+    lowered = text.lower()
+    names: dict[str, list[str]] = {}
+    for slug, entry in catalogue.items():
+        names.setdefault(entry.label.split("(")[0].strip().lower(), []).append(slug)
+    spans: list[tuple[int, int, str]] = []
+    for name in names:
+        body = re.escape(name[:-1]) + "s?" if name.endswith("s") else re.escape(name)
+        pattern = rf"(?<![a-z0-9]){body}(?![a-z0-9])"
+        spans += [(m.start(), m.end(), name) for m in re.finditer(pattern, lowered)]
+    kept = {name for start, end, name in spans
+            if not any(s <= start and end <= e and (e - s) > (end - start) for s, e, _ in spans)}
+    if len(kept) != 1:
+        return None
+    slugs = names[kept.pop()]
+    return slugs[0] if len(slugs) == 1 else None
 
 
 def _named_states(text: str, states: set[str]) -> list[str]:
