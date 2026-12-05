@@ -188,6 +188,9 @@ def main(argv: Optional[list[str]] = None) -> int:
                         help="Labelled set JSON file(s) (default: tuning set plus the approved selection batches)")
     parser.add_argument("--think", default="low", help="low/medium/high (GPT-OSS) or true/false (on/off models)")
     parser.add_argument("--model", default="gpt-oss:20b")
+    parser.add_argument("--task-think", default=None,
+                        help="Reasoning for the task step only (CHG-1084 D4), e.g. medium for GPT-OSS or low for "
+                             "Qwen 3.8; other steps use --think. Check the model's levels in Ollama /api/show")
     parser.add_argument("--ids", nargs="*", help="Score only these question ids")
     parser.add_argument("--categories", nargs="*", help="Score only these categories (tuning questions are 'tuning')")
     parser.add_argument("--bundle", type=Path, default=None, help="processed_optimised root (default: resolved)")
@@ -208,8 +211,9 @@ def main(argv: Optional[list[str]] = None) -> int:
     from india_resilience_tool.assistant.llm import OllamaModel
     from india_resilience_tool.assistant.loop import Assistant
 
+    step_think = {"task": parse_think(args.task_think)} if args.task_think is not None else None
     assistant = Assistant(OllamaModel(name=args.model, think=parse_think(args.think)), args.bundle,
-                          daily_root=args.daily_dir)
+                          daily_root=args.daily_dir, step_think=step_think)
     results = []
     started = time.perf_counter()
     for item in items:
@@ -222,7 +226,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         print(f"{item['id']} {flag} {result['kind']:<11} task={result['task']} metrics={result['metrics']} "
               f"{'selections failed=' + ','.join(failed) + ' ' if failed else ''}{result['seconds']}s", flush=True)
     summary = summarize(results)
-    payload = {"think": args.think, "model": args.model, "sets": [str(path) for path in args.set],
+    payload = {"think": args.think, "task_think": args.task_think, "model": args.model, "sets": [str(path) for path in args.set],
                "wall_seconds": round(time.perf_counter() - started, 1), "summary": summary, "results": results}
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(payload, indent=2, ensure_ascii=False, default=str), encoding="utf-8")

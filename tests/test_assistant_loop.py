@@ -997,3 +997,21 @@ def test_a_follow_up_prompt_says_evidence_comes_from_the_new_message_only(bundle
 
     prompt = Turn("And a generation after that?", previous=Plan("analysis", task="compare_periods")).prompt()
     assert "evidence quotes only words in the new message" in prompt
+
+
+# ----- CHG-1084 D4: reasoning per planning step -------------------------------------------------------------
+def test_a_step_can_read_at_its_own_reasoning_setting_without_changing_the_model(bundle: Path) -> None:
+    class Recording(ScriptedModel):
+        thinks: list = []
+        think = "low"
+
+        def chat(self, messages, schema=None, think=None):
+            self.thinks.append(think)
+            return super().chat(messages, schema)
+
+    model = Recording([_task("rank", state="Alpha", limit=1), _choose(SLUG), "Akola leads."])
+    answer = Assistant(model, bundle, slugs=(*METRICS, FLOOD), warm_up=False, step_think={"task": "medium"}).ask(
+        "Top district in Alpha for heat days?")
+    assert answer.kind == "analysis"
+    assert model.thinks == ["medium", None, None] and model.think == "low"  # task step only; explanation untouched
+    assert next(step for step in answer.trace if step["step"] == "task")["think"] == "medium"

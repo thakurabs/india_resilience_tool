@@ -110,7 +110,7 @@ class Assistant:
 
     def __init__(self, model: ChatModel, bundle_root: Optional[Path] = None,
                  slugs: tuple[str, ...] = ALL_METRICS, *, daily_root: Optional[Path] = None,
-                 warm_up: bool = True) -> None:
+                 warm_up: bool = True, step_think: Optional[dict[str, Any]] = None) -> None:
         """
         Args:
             model: Chat backend.
@@ -118,6 +118,7 @@ class Assistant:
             slugs: Metrics to catalogue (all permitted metrics by default).
             daily_root: Optional daily series folder.
             warm_up: Load the model in the background now, if the backend supports it (CHG-1066).
+            step_think: Reasoning per planning step, e.g. ``{"task": "medium"}`` (CHG-1084 D4).
         """
         started = time.perf_counter()
         # Every location the assistant reads is resolved here, once (CHG-1046; see sources.py).
@@ -133,7 +134,7 @@ class Assistant:
         self._block_catalogue: Optional[dict[str, MetricEntry]] = None
         self.places = self.reader.places(next(iter(self.catalogue)))  # published geometry first (CHG-1065)
         self.daily = DailyClimateReader(self.sources.daily_root, excluded_models=daily_excluded_models())
-        self.planner = Planner(model, self.catalogue, self.places, self.daily)
+        self.planner = Planner(model, self.catalogue, self.places, self.daily, step_think=step_think)
         #: Seconds to build the catalogue and readers; reported once, with the first answer.
         self.startup_seconds: Optional[float] = time.perf_counter() - started
 

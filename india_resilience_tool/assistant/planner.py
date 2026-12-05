@@ -522,11 +522,15 @@ class Planner:
     """Turns a user turn into a checked ``Plan`` with at most two short model steps."""
 
     def __init__(self, model: ChatModel, catalogue: dict[str, MetricEntry], places: list[Place],
-                 daily: Optional[DailyClimateReader] = None, *, today: Optional[date] = None) -> None:
+                 daily: Optional[DailyClimateReader] = None, *, today: Optional[date] = None,
+                 step_think: Optional[dict[str, Any]] = None) -> None:
         """
         Args:
             today: Date written into the task prompt; the current date when omitted (CHG-1067).
+            step_think: Reasoning setting per planning step ("task", "metrics") that overrides the
+                model's own for that step only (CHG-1084 D4); steps not listed use the model's setting.
         """
+        self.step_think = dict(step_think or {})
         self.model = model
         self.catalogue = catalogue
         self.places = places
@@ -545,8 +549,9 @@ class Planner:
         """Ask, check, and send failed checks back at most ``MAX_REVISIONS`` times."""
         messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
         errors: list[str] = []
+        think = self.step_think.get(step)
         for attempt in range(1, MAX_REVISIONS + 2):
-            reply = self.model.chat(messages, schema=schema)
+            reply = self.model.chat(messages, schema=schema, **({"think": think} if think is not None else {}))
             checked = time.perf_counter()
             try:
                 raw = parse_json(reply.text)
@@ -556,7 +561,8 @@ class Planner:
             except (TypeError, ValueError, KeyError, AttributeError) as exc:
                 # A malformed field (for example objects where ids belong) goes back to the model.
                 errors = [f"a field has the wrong type ({exc}); follow the JSON schema exactly"]
-            trace.append({"step": step, "attempt": attempt, **reply.trace_metrics(), "raw": raw, "errors": errors,
+            trace.append({"step": step, "attempt": attempt, **({"think": think} if think is not None else {}),
+                          **reply.trace_metrics(), "raw": raw, "errors": errors,
                           "check_seconds": round(time.perf_counter() - checked, 4)})
             if not errors:
                 return raw, []

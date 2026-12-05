@@ -42,7 +42,11 @@ class ChatModel(Protocol):
     name: str
 
     def chat(self, messages: list[dict[str, str]], schema: Optional[dict[str, Any]] = None) -> ModelReply:
-        """Return the assistant reply; when ``schema`` is given the reply must be JSON."""
+        """Return the assistant reply; when ``schema`` is given the reply must be JSON.
+
+        Backends may also accept a keyword ``think`` that overrides the reasoning setting for one call
+        (``OllamaModel``, ``ScriptedModel``); the planner passes it only for steps given their own setting.
+        """
 
 
 #: Local Ollama server (CHG-1085).
@@ -84,14 +88,19 @@ class OllamaModel:
             raise ModelError(f"Ollama warm-up failed: {exc}") from exc
         return time.perf_counter() - started
 
-    def chat(self, messages: list[dict[str, str]], schema: Optional[dict[str, Any]] = None) -> ModelReply:
+    def chat(self, messages: list[dict[str, str]], schema: Optional[dict[str, Any]] = None, *,
+             think: Any = None) -> ModelReply:
         """Stream one chat call and time it (CHG-1023).
+
+        ``think`` overrides the reasoning setting for this call only (CHG-1084 D4: the planner can read the
+        question at a higher setting than the other steps without changing the shared ``self.think``).
 
         Streaming gives client-side timings that a single response cannot: the first token of
         any kind, the first answer token (time to first token), and how long the model spent
         reasoning before it started the answer. Ollama's final chunk adds its server timings.
         """
-        body: dict[str, Any] = {"model": self.name, "messages": messages, "stream": True, "think": self.think,
+        body: dict[str, Any] = {"model": self.name, "messages": messages, "stream": True,
+                                "think": self.think if think is None else think,
                                 "keep_alive": self.keep_alive, "options": {"num_ctx": self.num_ctx, "temperature": 0, "num_predict": self.num_predict}}
         if schema is not None:
             body["format"] = schema
@@ -173,7 +182,8 @@ class ScriptedModel:
     name: str = "scripted"
     calls: list[list[dict[str, str]]] = field(default_factory=list)
 
-    def chat(self, messages: list[dict[str, str]], schema: Optional[dict[str, Any]] = None) -> ModelReply:
+    def chat(self, messages: list[dict[str, str]], schema: Optional[dict[str, Any]] = None, *,
+             think: Any = None) -> ModelReply:
         self.calls.append(messages)
         if not self.replies:
             raise ModelError("ScriptedModel has no replies left")

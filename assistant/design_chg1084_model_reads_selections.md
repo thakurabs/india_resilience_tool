@@ -291,6 +291,34 @@ about 4.4 s of task reasoning, minus some send-backs). Options to measure on the
 The reasoning setting becomes **per step** (task, metric, role check, answer) rather than one
 value for every call, so option (b) or (c) is a configuration, not a code change.
 
+### 6.3a D4 measured (2026-12-04)
+
+Record: `evaluations/scores/chg1084_d4_reasoning_20261204.md`.
+
+| Setup | Probe 44 common | Dev 101 | Median / p90 s | Unneeded asks |
+|---|---|---|---|---|
+| GPT-OSS low everywhere | 37, 37 | 88, 87 | 5.1 / 6.9 | 0 |
+| GPT-OSS task step medium | 40, 39 | 89, 88 | 11.1 / 17-20 | 2 |
+| Qwen 3.8 all off | 37 | 88 | 8.5 / 10.1 | 14 |
+| Qwen 3.8 task step low | 37 | 87 | 12.2 / 15.5 | 13 |
+
+Observations:
+- More reasoning on the task step is the measured lever for reading meaning. GPT-OSS gains on
+  both runs, on exactly the everyday-wording failures: time words, "central model", "ignore the
+  climate problem", "consensus among models". It also needs fewer quote send-backs. The cost is
+  time on this workstation (median doubles); it shrinks on a faster provider.
+- Qwen 3.8 with reasoning off is a close second; low reasoning gives it nothing (Ollama advertises
+  off, low, medium, xhigh for Qwen 3.8, and silently runs unknown levels at medium).
+- Unneeded clarifying questions are a metric-step habit: all of Qwen's 14, mostly hazards with
+  several acceptable published metrics (heavy rain, humid heat, hot days), which the concept table
+  says to answer without asking. GPT-OSS medium asked instead of declining on observed rainfall and
+  heat deaths.
+
+**Decision (user, 2026-12-04):** development stays at low reasoning everywhere; the task step at
+medium is measured at milestones and chosen at deployment (option b is the likely deployment
+setting on a fast provider). The unneeded-clarification habit is fixed next for both models, as a
+general rule on when the metric step may ask, not a word list.
+
 ### 6.4 Budget, per deployment target
 
 The reasoning option (D4) is chosen on **accuracy**, measured on the probe. Latency is judged on
@@ -339,6 +367,12 @@ would make option (b) a reasonable deployment default there.
 1. **Schema, evidence checks 1-6 and labels** (§4.1-4.3), plus the concept rulings table (§4.5).
    The old readers stay only as the literal cross-check.
 1b. **Role check** (check 7), parallel with the metric step; the probe is run with it on and off.
+   *Measured and not adopted (2026-12-04, user decision):* version 1 (same model and setting as the task
+   step) cost 2 probe questions on both GPT-OSS runs and 3 on Qwen; version 2 (medium reasoning, the
+   earlier question as context, roles and fallback fixed) was right in 4 of 6 disagreements but still
+   35/35 against 37/37 on the probe, and doubled the slowest answers. A second reader no stronger than
+   the first adds noise. See `evaluations/scores/chg1084_phase1b_role_check_20261204.md`. The per-call
+   reasoning setting it introduced is kept for D4.
 
    *As built (phase 1, 2026-12-04):* `evidence` plus checks 1-5 and the two-tier labels; `RULINGS`
    rendered into the prompt. The flags `about_present` and `about_risk` and the field
@@ -374,4 +408,6 @@ Docs: `assistant/ARCHITECTURE.md` runtime flow, `MANIFEST.md`, `docs/HANDOFF.md`
   the probe.
 - **D4** Reasoning for the semantic reading (§6.3): measure (a) low, (b) medium on the task step
   only, (c) targeted medium on doubt, on the probe, then choose. Low stays the setting until then.
+  *Measured 2026-12-04 (§6.3a):* (b) on GPT-OSS gains 3 probe questions at twice the time; Qwen 3.8 low gains
+  nothing. **Decided:** low stays the development default; (b) measured at milestones, chosen at deployment.
 - **D5** Probe size: about 50 (recommended) or smaller.
