@@ -73,6 +73,21 @@ def send_backs(answer: Any) -> list[dict[str, Any]]:
     return found
 
 
+def daily_matches(expected: dict[str, Any], query: Any) -> bool:
+    """Whether a daily calculation used the labelled variable, daily condition and months (T37: nights on tasmin).
+
+    ``months`` [] means the whole year. A daily answer without a query (for example a published metric chosen
+    instead) does not match.
+    """
+    if query is None:
+        return False
+    condition = getattr(query, "daily_condition", None)
+    months = tuple(expected.get("months") or range(1, 13))
+    return (query.variable == expected["variable"] and condition is not None
+            and condition.comparator == expected["comparator"] and float(condition.threshold) == float(expected["value"])
+            and tuple(sorted(query.months)) == months)
+
+
 def score_answer(item: dict[str, Any], answer: Any, defaults: Optional[dict[str, str]] = None) -> dict[str, Any]:
     """Compare one answer with its labels. ``None`` means the check does not apply.
 
@@ -100,15 +115,19 @@ def score_answer(item: dict[str, Any], answer: Any, defaults: Optional[dict[str,
     options_ok = None
     if item.get("expect_no_numbers_in_options") and answer.kind == "clarify":
         options_ok = not any(ch.isdigit() for option in getattr(plan, "clarify_options", []) or [] for ch in option)
+    daily_ok = None
+    if item.get("expect_daily") and answer.kind == "analysis":
+        daily_ok = daily_matches(item["expect_daily"], getattr(plan, "daily_query", None))
     selections: dict[str, Any] = {}
     if defaults is not None and has_selection_labels(item):
         selections, _ = score_selections(item, answer, defaults)
     selection_ok = all(f["value"] and f["label"] for f in selections.values()) if selections else None
-    checks = [value for value in (kind_ok, task_ok, metric_ok, selection_ok, subject_ok, options_ok) if value is not None]
+    checks = [value for value in (kind_ok, task_ok, metric_ok, selection_ok, subject_ok, options_ok, daily_ok)
+              if value is not None]
     return {"id": item["id"], "category": item.get("category", "tuning"), "kind": answer.kind, "task": task,
             "metrics": metrics, "kind_ok": kind_ok, "task_ok": task_ok, "metric_ok": metric_ok,
             "selection_ok": selection_ok, "selections": selections, "needless_ask": needless_ask,
-            "subject_ok": subject_ok, "options_ok": options_ok,
+            "subject_ok": subject_ok, "options_ok": options_ok, "daily_ok": daily_ok,
             "expects_caveat": bool(item.get("expect_caveat")),
             "passed": all(checks) and not needless_ask and answer.kind != "error",
             "seconds": round(answer.seconds, 2), "model_calls": answer.stats.get("model_calls"),
@@ -133,6 +152,7 @@ def summarize(results: list[dict[str, Any]]) -> dict[str, Any]:
             "by_category": {name: f"{sum(v)}/{len(v)}" for name, v in sorted(by_category.items())},
             "kind": share("kind_ok"), "task": share("task_ok"), "metric": share("metric_ok"),
             "method_subject": share("subject_ok"), "clarify_options_without_numbers": share("options_ok"),
+            "daily_calculation": share("daily_ok"),
             "selection": share("selection_ok"),
             "selection_by_field": {name: {part: f"{sum(v)}/{len(v)}" for part, v in parts.items()}
                                    for name, parts in sorted(by_field.items())},

@@ -136,7 +136,9 @@ CARDS: tuple[MetricCard, ...] = (
     # ----- Night-time heat --------------------------------------------------------------
     MetricCard(
         "tasmin_tropical_nights_gt25", "night-time heat",
-        "Nights per year when the daily minimum temperature stays above 25°C.",
+        "Nights per year when the daily minimum temperature stays above 25°C. The default for 'tropical nights' when no "
+        "threshold is given (user ruling 2026-12-05): the international ETCCDI index counts nights above 20°C, which is "
+        "not published, and 25°C is the nearest published threshold.",
         ("lack of night-time relief from heat", "ranking places by warm nights"),
         "Ignores humidity and daytime heat.",
         (("tasmin_tropical_nights_gt28", "stricter 28°C threshold"),
@@ -144,7 +146,8 @@ CARDS: tuple[MetricCard, ...] = (
          ("tn90p_warm_nights_pct", "warm relative to local climate"))),
     MetricCard(
         "tasmin_tropical_nights_gt28", "night-time heat",
-        "Nights per year when the daily minimum temperature stays above 28°C.",
+        "Nights per year when the daily minimum temperature stays above 28°C. Use only when the user names 28°C or asks "
+        "for very warm nights; plain 'tropical nights' means the 25°C count.",
         ("very warm nights in the hottest places",),
         "Rare outside the hottest and most humid places, so many places read zero.",
         (("tasmin_tropical_nights_gt25", "25°C threshold; more places have values"),)),

@@ -55,6 +55,7 @@ AFTER_LAST_NOTE = ("The latest published period is 2060-2080, so it is shown for
 SHORT_HORIZON_NOTE = ("Climate projections are 20-year averages: they cannot say what one particular year or the "
                       "next few years will be like (that needs a seasonal forecast). This shows the typical value "
                       "for 2020-2040.")
+CLOSE_PERIOD_NOTE = "Projections are published as 20-year periods, so {asked} is shown as the published {period} period."
 _PERIOD_LITERAL = re.compile(r"\b(\d{4})\s*(?:-|–|to)\s*(\d{4})\b")
 _YEAR = re.compile(r"\b(20[1-9]\d|2100)\b")
 _DECADE = re.compile(r"\b(20[1-9])0s\b")
@@ -106,9 +107,19 @@ def _time_reading(text: str, periods: Iterable[str], year: Optional[int] = None)
     published = set(periods)
     future = sorted(p for p in published if int(p[:4]) >= 2015)
     year = year or date.today().year
-    found = {f"{start}-{end}" for start, end in _PERIOD_LITERAL.findall(text)}
-    found |= {period for pattern, period in _PERIOD_PHRASES if pattern.search(text)}
+    found = set()
     notes: list[str] = []
+    for start, end in _PERIOD_LITERAL.findall(text):
+        literal = f"{start}-{end}"
+        close = [p for p in published if literal not in published
+                 and abs(int(start) - int(p[:4])) <= 2 and abs(int(end) - int(p[5:])) <= 2]
+        if len(close) == 1:
+            # "2041-2060" is the published 2040-2060 period, said so (user ruling 2026-12-05).
+            found.add(close[0])
+            notes.append(CLOSE_PERIOD_NOTE.format(asked=literal, period=close[0]))
+        else:
+            found.add(literal)
+    found |= {period for pattern, period in _PERIOD_PHRASES if pattern.search(text)}
     ends = [int(d + "5") for d in _DECADE.findall(text)]  # "the 2060s" -> 2065
     ends += [int(y) for y in _YEAR.findall(_PERIOD_LITERAL.sub(" ", text))]
     for pattern in _SPANS:
@@ -135,8 +146,13 @@ def _time_reading(text: str, periods: Iterable[str], year: Optional[int] = None)
 
 
 def stated_period(text: str, periods: Iterable[str], year: Optional[int] = None) -> Optional[str]:
-    """Return the one later period the wording names, or None (see ``_time_reading``)."""
+    """Return the one published later period the wording names, or None (see ``_time_reading``).
+
+    A literal interval that is not a published period ("2041-2060", the years of a daily calculation) is
+    not a stated period: demanding it made every answer fail ("the user asked for period 2041-2060", T36).
+    """
     found, _ = _time_reading(text, periods, year)
+    found &= set(periods)
     return found.pop() if len(found) == 1 else None
 
 

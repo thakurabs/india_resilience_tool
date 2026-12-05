@@ -381,9 +381,11 @@ _TASK_RULES = {
     "spatial_agreement": "choose one metric.",
     "screen": ("choose two or more metrics and give one user-stated condition for each. If the user asks for the "
                "most/longest/highest on one measure and gives no cutoffs, set task to rank instead."),
-    "method": ("set subject: published_metric when the user asks how an IRT indicator is calculated (list it in "
-               "metrics), composite_index for an overall IRT risk or index score, external_source for an index from "
-               "another organisation or tool."),
+    "method": ("set subject: published_metric when the user asks how one IRT indicator is calculated (list it in "
+               "metrics); composite_index when the user asks about an overall score, index or rating that combines "
+               "indicators (its weights, inputs or how it is combined) - IRT publishes no such score, so metrics is [] "
+               "and individual indicators are not listed in its place; external_source for an index from another "
+               "organisation or tool (metrics [])."),
 }
 _NUMBER = re.compile(r"[−-]?\d+(?:\.\d+)?")
 

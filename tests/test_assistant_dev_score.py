@@ -115,3 +115,20 @@ def test_send_backs_are_recorded_with_the_check_behind_each_reason() -> None:
     result = score_answer({"id": "X", "expect_kind": "analysis"}, answer)
     summary = summarize([result])
     assert summary["questions_with_quote_send_back"] == 1 and summary["send_backs_by_check"]["other"] == 2
+
+
+def test_a_daily_answer_must_use_the_labelled_variable_condition_and_months() -> None:
+    # T37: "nights above 27°C" was computed on the daily maximum (122 of 122 days) and still scored as a pass.
+    from india_resilience_tool.compute.daily_climate import DailyCondition
+    from tools.diagnostics.assistant_tuning_score import daily_matches
+
+    label = {"variable": "tasmin", "comparator": ">", "value": 27, "months": [6, 7, 8, 9]}
+    query = lambda variable, months=(6, 7, 8, 9): SimpleNamespace(  # noqa: E731
+        variable=variable, months=months, daily_condition=DailyCondition(">", 27.0))
+    assert daily_matches(label, query("tasmin"))
+    assert not daily_matches(label, query("tasmax"))
+    assert not daily_matches(label, query("tasmin", tuple(range(1, 13))))
+    assert not daily_matches(label, None)
+    assert daily_matches({**label, "months": []}, query("tasmin", tuple(range(1, 13))))
+    item = {"id": "T37", "expect_kind": "analysis", "expect_tasks": ["daily"], "expect_daily": label}
+    assert not score_answer(item, _answer(task="daily", daily_query=query("tasmax")))["passed"]

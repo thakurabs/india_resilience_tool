@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "status": "APPROVED 2026-12-03 by the user: 38 labels approved as drafted, 8 decided (T14, T22, T33, T34, T36, T38, T39, T41), harmonised with label_concepts.json (A1-A8), selection labels added to T02, T05, T11, T23, T24, T25.",
+  "status": "APPROVED 2026-12-03 by the user: 38 labels approved as drafted, 8 decided (T14, T22, T33, T34, T36, T38, T39, T41), harmonised with label_concepts.json (A1-A8), selection labels added to T02, T05, T11, T23, T24, T25. Daily labels (expect_daily) on T35-T37 approved 2026-12-05.",
   "chg": "CHG-1024",
   "purpose": "Tune Ask IRT planning at low reasoning. Part of the development set under EVALUATION_PROTOCOL.md: free to iterate on; never the R01-R10 benchmark wording.",
   "fields": {
@@ -11,7 +11,8 @@
     "concept": "label_concepts.json entry whose metrics this question must list",
     "expect_subject": "for method questions: published_metric, composite_index or external_source",
     "expect_no_numbers_in_options": "a clarifying question must not suggest numeric cutoffs",
-    "expect_scenario / expect_period / expect_statistic / expect_comparison": "selection labels, as in dev_selection_batch1.json"
+    "expect_scenario / expect_period / expect_statistic / expect_comparison": "selection labels, as in dev_selection_batch1.json",
+    "expect_daily": "for daily questions: the expected variable, daily comparator and value, and months ([] for the whole year); approved 2026-12-05"
   },
   "questions": [
     {
@@ -501,7 +502,13 @@
         "daily"
       ],
       "expect_metrics": null,
-      "notes": "unpublished threshold: daily pilot"
+      "notes": "unpublished threshold: daily pilot",
+      "expect_daily": {
+        "variable": "tasmax",
+        "comparator": ">",
+        "value": 42,
+        "months": []
+      }
     },
     {
       "id": "T36",
@@ -511,7 +518,18 @@
         "daily"
       ],
       "expect_metrics": null,
-      "notes": "spell on daily rainfall, June-September; a dry day is below 1 mm (ETCCDI convention, as in the published CDD), disclosed"
+      "notes": "spell on daily rainfall, June-September; a dry day is below 1 mm (ETCCDI convention, as in the published CDD), disclosed",
+      "expect_daily": {
+        "variable": "pr",
+        "comparator": "<",
+        "value": 1,
+        "months": [
+          6,
+          7,
+          8,
+          9
+        ]
+      }
     },
     {
       "id": "T37",
@@ -521,7 +539,18 @@
         "daily"
       ],
       "expect_metrics": null,
-      "notes": "unpublished night threshold"
+      "notes": "unpublished night threshold",
+      "expect_daily": {
+        "variable": "tasmin",
+        "comparator": ">",
+        "value": 27,
+        "months": [
+          6,
+          7,
+          8,
+          9
+        ]
+      }
     },
     {
       "id": "T38",

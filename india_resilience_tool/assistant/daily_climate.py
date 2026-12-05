@@ -378,6 +378,12 @@ def execute_daily_query(
     if count == 0:
         finding = "No complete year met the data coverage requirement for the selected months."
     months = ", ".join(calendar.month_abbr[n] for n in query.months) if len(query.months) < 12 else "all months"
+    if query.daily_condition and query.statistic in ("count", "spell"):
+        # Say what was counted first, so a misread variable is visible (T37: "nights" computed on the daily maximum).
+        what = "days" if query.statistic == "count" else "the longest run of days"
+        season = f", {months}" if len(query.months) < 12 else ""
+        finding = (f"Counted: {what} with the {label} {query.daily_condition.comparator} "
+                   f"{query.daily_condition.threshold:g} {DAILY_UNITS[query.variable]}{season}.\n\n{finding}")
     condition = (f" Daily condition {label} {query.daily_condition.comparator} {query.daily_condition.threshold:g} "
                  f"{DAILY_UNITS[query.variable]}." if query.daily_condition else "")
     if query.crossing_condition:

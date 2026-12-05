@@ -1044,3 +1044,50 @@ def test_a_risk_question_about_one_hazard_still_asks_first(bundle: Path) -> None
     assistant, _ = _assistant(bundle, [_task("rank", state="Alpha", families=["daytime heat"]), _ASK])
     answer = assistant.ask("Which Alpha districts have the highest heat risk?")
     assert answer.kind == "clarify" and not _errors(answer)
+
+
+# ----- T35/T36: daily years versus published periods -------------------------------------------------------
+def test_an_unpublished_interval_is_not_demanded_as_the_period() -> None:
+    # T36 failed in every run: "the user asked for period 2041-2060, not 2040-2060", which no reply can satisfy.
+    from india_resilience_tool.assistant.context import stated_selections
+
+    periods = {"1990-2010", "2020-2040", "2040-2060", "2060-2080"}
+    assert stated_selections("the longest monsoon dry spell in Nagpur in 2033-2052", periods, 2026).period is None
+    assert stated_selections("hot days in Nagpur in 2040-2060", periods, 2026).period == "2040-2060"
+
+
+def test_a_close_interval_is_shown_as_the_published_period_with_a_note() -> None:
+    # User ruling 2026-12-05: 2041-2060 is the published 2040-2060 period, said so.
+    from india_resilience_tool.assistant.context import CLOSE_PERIOD_NOTE, stated_selections
+
+    periods = {"1990-2010", "2020-2040", "2040-2060", "2060-2080"}
+    read = stated_selections("extreme heat days in Nagpur in 2041-2060", periods, 2026)
+    assert read.period == "2040-2060"
+    assert CLOSE_PERIOD_NOTE.format(asked="2041-2060", period="2040-2060") in read.notes
+    assert stated_selections("hot days in 2081-2100", periods, 2026).period is None  # not close to any period
+
+
+def test_the_task_prompt_stays_without_the_reverted_daily_additions() -> None:
+    # 2026-12-05: the season rule, daily variable meanings and the longer late-period ruling cost about four probe
+    # questions together on GPT-OSS at low (prompt dilution); removed, T35-T37 to be solved separately.
+    from datetime import date
+
+    from india_resilience_tool.assistant.planner import Planner
+
+    prompt = Planner(None, {}, [], today=date(2026, 12, 5)).task_prompt()
+    assert "A question limited to a season" not in prompt and "never declined for a late period" not in prompt
+
+
+def test_tropical_nights_without_a_threshold_default_to_25_c_and_say_the_standard_is_20() -> None:
+    from india_resilience_tool.assistant.metric_cards import CARDS_BY_SLUG
+
+    assert "default for 'tropical nights'" in CARDS_BY_SLUG["tasmin_tropical_nights_gt25"].measures
+    assert "20°C" in CARDS_BY_SLUG["tasmin_tropical_nights_gt25"].measures
+
+
+def test_the_method_rule_says_an_overall_combined_score_is_a_composite_index() -> None:
+    # T39: "weights and inputs of IRT's overall climate risk score" was answered with four published metrics.
+    from india_resilience_tool.assistant.planner import _TASK_RULES
+
+    assert "an overall score, index or rating that combines indicators" in _TASK_RULES["method"]
+    assert "individual indicators are not listed in its place" in _TASK_RULES["method"]

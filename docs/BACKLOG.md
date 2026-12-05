@@ -257,6 +257,14 @@ Related: `BL-0013` (threshold-heavy saturation), `BL-0016` (baseline semantics),
 
 - `Done when`: the change-lens and redundancy decisions are recorded; `config/proposal_bundles.py` declares the Kind-A/Kind-B split explicitly rather than implying it; sector scoring reads the committed frozen rulers instead of `_score_by_reference_distribution`; blocks score against the district-fitted ruler without refit; per-lens decomposition columns are published; the Jensen gap (`|district_direct - area_weighted_block_rollup|`, threshold < 10) is reported before and after per bundle; one bundle is piloted end to end and physically read before the other seven are touched; masters and `state_values` are republished with `ruler_id` stamped in `bundle_manifest.json`; and `docs/lens_scoring_methodology.md`, the vendor data contract, `README.md` and `MANIFEST.md` record the changed meaning of the sector score columns.
 
+### BL-0045 — Ask IRT: read daily-calculation questions correctly (T35, T36, T37)
+- `Area`: Ask IRT, planning
+- `Why deferred`: three task-prompt additions fixed these questions but, together, cost about four paraphrase-probe questions on GPT-OSS 20B at low reasoning (prompt dilution; ablation 2026-12-05). They were removed and the questions are to be solved in a focused pass (user decision 2026-12-05).
+- `Dependency / trigger`: after the code-side watch-item fixes are committed; before or alongside CHG-1084 phase 2.
+- `Problems`: T35 (a daily question for 2081-2100 declined as "beyond the latest published period", though daily series run to 2100); T36 (a season-limited question, the monsoon dry spell, answered with an annual published metric instead of a daily calculation); T37 ("nights above 27°C" sometimes computed on the daily maximum: 122 of 122 nights). The answer now states what was counted, and the scorer checks the daily variable, condition and months (`expect_daily`).
+- `Approach to try`: deliver each fix where only daily reading sees it (the daily field descriptions) or as a check on the model's own decline reason, not as general task rules; measure on the probe and dev set (both models) against the code-side baseline.
+- `Done when`: T35-T37 pass on both runs at low reasoning without lowering the probe or dev scores beyond noise.
+
 ## Later
 
 ### BL-0042 — Try a storm-resolving WRF run for Bargur-like missed heavy rain (ReEWS)
@@ -430,7 +438,7 @@ Related: `BL-0013` (threshold-heavy saturation), `BL-0016` (baseline semantics),
 ### BL-0038 — Publish national daily climate series for districts and blocks
 - `Area`: Ask IRT, climate data pipeline
 - `Why deferred`: CHG-0969 built the daily area-weighted precipitation and temperature pilot for Nagpur and Pune in Maharashtra and Cuttack in Odisha. Daily coverage for other districts and all blocks remains future work.
-- `Dependency / trigger`: resume when national daily coverage is prioritized. Use the existing pilot and the [staged rollout plan](../assistant/evaluations/irt_vs_cravis_assessment.md#121-chg-0969-revised-scope--daily-district-and-block-climate-series).
+- `Dependency / trigger`: resume when national daily coverage is prioritized. The user flagged expanding daily coverage as a serious priority on 2026-12-05 (only 3 pilot districts; few dev questions can use daily calculations). Use the existing pilot and the [staged rollout plan](../assistant/evaluations/irt_vs_cravis_assessment.md#121-chg-0969-revised-scope--daily-district-and-block-climate-series).
 - `Done when`: daily precipitation, Tmax, Tmin and mean temperature where available are published for districts and blocks across India. The coverage manifest identifies missing units and years, source, model, scenario, calendar and valid polygon area. Ask IRT can read the published series for custom daily analyses.
 
 ### BL-0039 — Ask IRT: guidance quoted from curated official documents
