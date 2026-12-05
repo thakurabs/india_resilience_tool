@@ -1015,3 +1015,32 @@ def test_a_step_can_read_at_its_own_reasoning_setting_without_changing_the_model
     assert answer.kind == "analysis"
     assert model.thinks == ["medium", None, None] and model.think == "low"  # task step only; explanation untouched
     assert next(step for step in answer.trace if step["step"] == "task")["think"] == "medium"
+
+
+# ----- CHG-1069b: choose and disclose instead of asking -----------------------------------------------------
+_ASK = {"kind": "clarify", "metrics": [], "clarify_question": "Which measure?", "clarify_options": ["A", "B"]}
+
+
+def test_a_one_hazard_question_is_answered_with_the_other_measures_listed(bundle: Path) -> None:
+    # Qwen 3.8 asked "which kind?" for named hazards with several acceptable metrics (14 unneeded asks, D4 record).
+    _write_metric(bundle, "txge30_hot_days")
+    model = ScriptedModel([_task("rank", state="Alpha", families=["daytime heat"]), _ASK, _choose(SLUG), "ok"])
+    answer = Assistant(model, bundle, slugs=(*METRICS, FLOOD, "txge30_hot_days"), warm_up=False).ask(
+        "Which Alpha districts get the hottest days?")
+    assert answer.kind == "analysis" and answer.plan.metric.slug == SLUG
+    assert any("the question is about one hazard (daytime heat)" in e for e in _errors(answer))
+    assert "Other published measures of this: Hot Days (TX ≥ 30°C)." in answer.text
+
+
+def test_a_broad_question_across_hazards_may_still_ask(bundle: Path) -> None:
+    assistant, _ = _assistant(bundle, [_task("rank", state="Alpha", families=["daytime heat", "workplace heat stress"]),
+                                       _ASK])
+    answer = assistant.ask("Where in Alpha is heat worst?")
+    assert answer.kind == "clarify" and not _errors(answer)
+
+
+def test_a_risk_question_about_one_hazard_still_asks_first(bundle: Path) -> None:
+    # Ruling 3 (R03): a risk with no named measure gets one focused question, even within one hazard group.
+    assistant, _ = _assistant(bundle, [_task("rank", state="Alpha", families=["daytime heat"]), _ASK])
+    answer = assistant.ask("Which Alpha districts have the highest heat risk?")
+    assert answer.kind == "clarify" and not _errors(answer)

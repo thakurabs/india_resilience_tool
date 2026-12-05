@@ -343,14 +343,17 @@ Decision rules (apply in order):
 1. If the user names a metric, a quantity or a threshold that a card measures (for example "days at or above
    35°C", "five-day rainfall", "tropical nights", "dry spells"), choose that card. Never clarify then.
 2. If one card clearly fits the concern, choose it and say why in one sentence.
-3. Clarify only when two cards would rank or compare places differently and the question gives no way to pick.
-4. Numbers in conditions and threshold come only from the user's words.
+3. If the question names one hazard or measure and several cards measure it (for example several rainfall or
+   humid-heat cards), choose the card that fits best and say why; the answer lists the other cards. Never clarify then.
+4. Clarify only when the question names no single hazard (a broad concern across hazards) and the cards would rank
+   or compare places differently.
+5. Numbers in conditions and threshold come only from the user's words.
 
 Rules:
 - Choose the metric that clearly fits best and give a one-sentence reason a planner would understand.
-- If plausible readings would give materially different answers (for example "heat risk" could mean
-  daytime extremes, hot nights, humid heat or outdoor work), return kind "clarify" with a short question and
-  two to four options taken from the cards. Do not use the word "risk" in the question.
+- If a broad concern has plausible readings that would give materially different answers (for example "heat
+  risk" could mean daytime extremes, hot nights, humid heat or outdoor work), return kind "clarify" with a short
+  question and two to four options taken from the cards. Do not use the word "risk" in the question.
 - Never invent a cutoff, weight or composite score. conditions and threshold may only use numbers the user
   stated. If a screen or threshold needs a number the user did not give, return kind "clarify" and ask for it.
 - Task "{task}": {task_rule}
@@ -391,6 +394,10 @@ class Plan:
 
     kind: str  # "analysis", "clarify" or "unsupported"
     task: Optional[str] = None
+    #: Hazard groups the task step found in the question (its ``families``): one group means a named hazard.
+    families: list[str] = field(default_factory=list)
+    #: Other published measures of the chosen hazard, listed in the answer (choose and disclose, CHG-1069b).
+    alternatives: list[str] = field(default_factory=list)
     metrics: list[MetricEntry] = field(default_factory=list)
     reason: Optional[str] = None
     places: list[Place] = field(default_factory=list)
@@ -798,7 +805,8 @@ class Planner:
         if level == "block" and len(names) > len(state_names):
             return ["block answers rank all blocks in one named state; put the state in state, not block names"], None
         places, missing, options = self._resolve_places([n for n in names if n not in state_names], state)
-        plan = Plan("analysis", task=task, places=places, state=state, level=level)
+        plan = Plan("analysis", task=task, places=places, state=state, level=level,
+                    families=[f for f in dict.fromkeys(raw.get("families") or []) if f in FAMILIES])
         if options:
             return [], Plan("clarify", task=task, places=places, state=state, level=level,
                             clarify_question="Which place do you mean?", clarify_options=options[:6])
@@ -886,6 +894,12 @@ class Planner:
         if choice.get("kind") == "clarify" and plan.task == "method":
             return ["a method question does not clarify: list the metrics asked about, or [] for a composite or "
                     "external index"]
+        if (choice.get("kind") == "clarify" and len(plan.families) == 1
+                and not (_RISK_WORDS.search(turn.words) and not _names_a_metric(turn.words, self.catalogue))):
+            # Choose and disclose (CHG-1069b; concept table: a named hazard is answered without asking). One hazard
+            # group comes from the task step's own reading, not from word lists; a risk question still asks (ruling 3).
+            return [f"the question is about one hazard ({plan.families[0]}): choose the card that fits best and say "
+                    "why in reason; the answer lists the other cards, so do not ask"]
         if choice.get("kind") == "clarify":
             question = (choice.get("clarify_question") or "").strip()
             options = [o.strip() for o in choice.get("clarify_options") or [] if o.strip()][:4]
@@ -963,7 +977,17 @@ class Planner:
             return errors
         plan.metrics, plan.conditions = metrics, parsed
         plan.reason = (choice.get("reason") or "").strip() or None
+        plan.alternatives = self._alternatives(metrics, turn)
         return []
+
+    def _alternatives(self, metrics: list[MetricEntry], turn: Turn) -> list[str]:
+        """Other shortlisted cards of the chosen metric's hazard group, for a one-metric answer (at most three)."""
+        if len(metrics) != 1 or metrics[0].slug not in CARDS_BY_SLUG:
+            return []
+        family = CARDS_BY_SLUG[metrics[0].slug].family
+        cards = shortlist_cards(turn.words, [family], self.catalogue)
+        return [self.catalogue[c.slug].label for c in cards
+                if c.family == family and c.slug != metrics[0].slug][:3]
 
     def _kept_metrics(self, plan: Plan, turn: Turn) -> list[str]:
         """The previous answer's metrics when a follow-up changes only a selection, else [] (CHG-1069c).

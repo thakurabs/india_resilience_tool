@@ -545,6 +545,9 @@ class Assistant:
             lines.append(f"Indicator{'s' if len(plan.metrics) > 1 else ''} used: {labels}."
                          + (f" {self._readable(plan.reason)}" if plan.reason and not unsupported_claims(plan.reason)
                             else ""))
+        if plan.alternatives and plan.task not in ("method", "daily"):
+            # Choose and disclose (CHG-1069b): the user can ask for another published measure instead.
+            lines.append("Other published measures of this: " + ", ".join(plan.alternatives) + ".")
         if plan.task != "method" and RISK_QUESTION_RE.search(words):
             lines.append("This measures a climate hazard, not overall risk: risk also depends on who is exposed and "
                          "how well they can cope.")
