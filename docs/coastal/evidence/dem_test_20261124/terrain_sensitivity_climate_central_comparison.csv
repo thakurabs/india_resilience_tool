@@ -1,0 +1,4 @@
+scenario,ours_with_drop_people_m,ours_with_drop_pct,ours_no_drop_people_m,ours_no_drop_pct,ours_with_drop_km2,ours_no_drop_km2,rann_in_no_drop_km2,cc_coastaldem_people_m,cc_coastaldem_pct,cc_srtm_people_m,cc_meritdem_people_m
+Today,,,22.93,1.57,,22765,411,31,2.6,4.0,4.1
+"2050, SSP2-4.5 / RCP4.5",,,25.53,1.75,,25315,446,36 (34-37),3.0 (2.9-3.2),5.1 (4.6-5.6),8.1 (6.8-9.2)
+"2050, SSP5-8.5 / RCP8.5",,,25.92,1.78,,25740,451,36 (34-38),3.1 (2.9-3.2),5.2 (4.7-5.7),8.3 (7.1-9.4)

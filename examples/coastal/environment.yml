@@ -1,0 +1,19 @@
+name: irt-coastal
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11
+  - hydromt_sfincs=1.2.1
+  - hydromt=0.10.1
+  - numpy=1.26.4
+  - pandas=2.2.3
+  - geopandas=1.0.1
+  - xarray=2024.10.0
+  - pytest=8.3.5
+  - pyarrow=15.0.2
+  - xugrid=0.14.1
+  - pydantic=2.10.6
+  - pydantic-settings=2.8.1
+  - zarr=2.18.3
+  - numcodecs=0.15.1
+  - rasterio=1.4.3

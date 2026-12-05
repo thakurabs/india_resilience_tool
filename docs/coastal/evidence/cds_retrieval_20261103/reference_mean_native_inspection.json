@@ -1,0 +1,99 @@
+{
+  "attributes": {
+    "Conventions": "CF-1.6",
+    "featureType": "timeSeries",
+    "id": "annual_msl",
+    "naming_authority": "https://deltares.nl/en",
+    "Metadata_Conventions": "Unidata Dataset Discovery v1.0",
+    "title": "Annual mean sea level",
+    "summary": "Dataset produced by interpolation of Sea-level-rise from the gridded SLR projections onto the Global Tide and Surge Model (GTSM) version 3.0 output locations",
+    "date_created": "2021-06-16 14:13:04.033562 UTC",
+    "project": "GTSMip and C3S_435_Lot8 Deltares",
+    "acknowledgment": "The development of this dataset was financed with Deltares Strategic Research Program. Additional funding was received by Contract C3S_435_Lot8 Deltares",
+    "license": "Copernicus Products License",
+    "institution": "Deltares",
+    "sea_name": "global",
+    "source": "Mean sea level from model described in Le Bars 2018 (https://doi.org/10.1029/2018EF000849). For the period 1950-2016 the model is constrained by observations. For the period 2016-2060 this is the RCP8.5 ensemble mean from the AR5 IPCC report with Antarctic contribution from the SROCC report. The reference period used is between 1986 to 2005.",
+    "keywords": "sea-level rise; climate change; water level; climate; tides; hydrography; global tide and surge model;",
+    "keywords_vocabulary": "http://www.eionet.europa.eu/gemet",
+    "standard_name_vocabulary": "",
+    "geospatial_lat_min": "-84.712",
+    "geospatial_lat_max": "83.65",
+    "geospatial_lon_min": "-179.985",
+    "geospatial_lon_max": "179.956",
+    "geospatial_lat_units": "degrees_north",
+    "geospatial_lat_resolution": "point",
+    "geospatial_lon_units": "degrees_east",
+    "geospatial_lon_resolution": "point",
+    "geospatial_vertical_min": "-0.068",
+    "geospatial_vertical_max": "0.12",
+    "geospatial_vertical_units": "m",
+    "geospatial_vertical_positive": "up",
+    "time_coverage_start": "1986-01-01",
+    "time_coverage_end": "1986-01-01",
+    "experiment": "",
+    "date_modified": "2021-04-09 22:31:48.071424 UTC",
+    "contact": "Please contact Copernicus User Support on the Copernicus Climate Change Service website (https://climate.copernicus.eu/).",
+    "history": "This is version 1 of the dataset"
+  },
+  "dimensions": {
+    "stations": 43119,
+    "time": 1
+  },
+  "variables": {
+    "station_x_coordinate": {
+      "dimensions": [
+        "stations"
+      ],
+      "attributes": {
+        "_FillValue": "-999",
+        "units": "degrees_east",
+        "short_name": "longitude",
+        "long_name": "longitude",
+        "crs": "EPSG:4326",
+        "scale_factor": "0.001"
+      }
+    },
+    "station_y_coordinate": {
+      "dimensions": [
+        "stations"
+      ],
+      "attributes": {
+        "_FillValue": "-999",
+        "units": "degrees_north",
+        "short_name": "latitude",
+        "long_name": "latitude",
+        "crs": "EPSG:4326",
+        "scale_factor": "0.001"
+      }
+    },
+    "time": {
+      "dimensions": [
+        "time"
+      ],
+      "attributes": {
+        "units": "days since 1986-01-01 00:00:00",
+        "calendar": "proleptic_gregorian"
+      }
+    },
+    "stations": {
+      "dimensions": [
+        "stations"
+      ],
+      "attributes": {}
+    },
+    "mean_sea_level": {
+      "dimensions": [
+        "stations",
+        "time"
+      ],
+      "attributes": {
+        "_FillValue": "nan",
+        "units": "m",
+        "long_name": "mean_sea_level",
+        "short_name": "mean_sea_level",
+        "coordinates": "station_x_coordinate station_y_coordinate"
+      }
+    }
+  }
+}

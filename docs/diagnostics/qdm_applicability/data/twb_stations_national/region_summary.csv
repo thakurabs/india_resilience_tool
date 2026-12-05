@@ -1,0 +1,7 @@
+region,n,RH_bias_median,RH_bias_p10,RH_bias_p90,RH_within_5,Td_bias_median,T_bias_median,full_era5_err_twb_mean_median,hold_raw_abserr_twb_mean_median,hold_corr_abserr_twb_mean_median,hold_era5_abserr_twb_mean_median,hold_corr_closer_twb_mean,full_era5_err_d_ge_28_median,hold_raw_abserr_d_ge_28_median,hold_corr_abserr_d_ge_28_median,hold_era5_abserr_d_ge_28_median,hold_corr_closer_d_ge_28,full_era5_err_d_27_28_median,hold_raw_abserr_d_27_28_median,hold_corr_abserr_d_27_28_median,hold_era5_abserr_d_27_28_median,hold_corr_closer_d_27_28
+Central (lat 18-24),15.0,0.51,-3.2,2.03,1.0,0.06,0.14,-0.3,1.3,0.32,0.32,0.8,-0.05,3.3,0.15,0.13,0.93,-0.42,9.39,0.25,0.63,0.87
+East + Northeast (lon>=84),15.0,0.08,-2.87,2.02,1.0,-0.05,0.17,-0.11,0.59,0.2,0.2,0.8,-1.36,25.01,1.58,1.14,0.87,-2.3,31.92,5.22,3.56,0.8
+Northwest + Gangetic plain (lat 24-30),15.0,0.26,-3.0,1.54,1.0,0.05,0.03,-0.18,1.68,0.31,0.26,1.0,-1.71,6.45,0.6,0.63,0.93,-1.03,7.87,3.32,3.02,0.73
+South (lat<18),25.0,-0.54,-2.04,0.94,1.0,0.04,0.27,-0.31,0.5,0.22,0.31,0.6,-0.05,1.26,0.13,0.13,0.64,-1.97,6.08,2.16,2.26,0.84
+ALL (headline),70.0,0.0,-2.63,1.89,1.0,0.05,0.2,-0.25,1.05,0.3,0.29,0.77,-0.35,4.37,0.35,0.38,0.81,-1.93,8.34,2.43,2.99,0.81
+ALL incl. elevation-flagged,70.0,0.0,-2.63,1.89,1.0,0.05,0.2,-0.25,1.05,0.3,0.29,0.77,-0.35,4.37,0.35,0.38,0.81,-1.93,8.34,2.43,2.99,0.81

@@ -1,0 +1,14 @@
+{
+  "hydromt_sfincs": "1.2.1",
+  "hydromt": "0.10.1",
+  "numpy": "1.26.4",
+  "pandas": "2.2.3",
+  "scipy": "1.17.1",
+  "matplotlib": "3.10.9",
+  "rasterio": "1.4.3",
+  "geopandas": "1.0.1",
+  "pyproj": "3.7.2",
+  "xarray": "2024.10.0",
+  "netCDF4": "1.7.4",
+  "python": "3.11.17 (main, Oct  7 2026, 00:02:24) [GCC 15.3.0]"
+}

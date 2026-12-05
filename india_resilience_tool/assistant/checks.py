@@ -1,0 +1,103 @@
+"""Checks on any text the assistant publishes (assessment R2-P03, CHG-0875).
+
+Round 2 checked only the model's explanation; a model-written assumption shown in the notes
+still claimed "heat-stress risk for outdoor workers" (R04). These checks apply to every
+public field. A blanket ban on the word "risk" would also reject legitimate limits ("hazard
+does not establish overall risk"), so a sentence is flagged only when it mentions risk or
+vulnerability without one of the caveat forms below.
+"""
+
+from __future__ import annotations
+
+import re
+
+from india_resilience_tool.assistant.operations import OperationResult
+
+RISK_TERMS = re.compile(r"\brisk(?:s|y)?\b|\bvulnerab\w*", re.IGNORECASE)
+_NEGATION = r"(?:cannot|can't|can not|unable to|does not|doesn't|do not|don't|did not|is not|isn't|are not|aren't|not)"
+_LIMIT_VERBS = (r"(?:measure|measures|assess|assesses|establish|establishes|show|shows|rank|estimate|estimates|"
+                r"capture|captures|represent|represents|tell|determine|indicate|indicates|include|includes|cover|"
+                r"covers|explain|compare|mean|means|equal|equals)")
+CAVEATS = re.compile(
+    "|".join([
+        rf"\b{_NEGATION}\s+(?:\w+\s+){{0,2}}?{_LIMIT_VERBS}\b",   # "cannot measure overall risk"
+        r"\bno (?:approved|composite|overall)\b",                  # "there is no approved heat-risk index"
+        r"\bnot (?:a measure of |the same as )?(?:overall )?(?:heat[- ])?risk\b",
+        r"\brather than (?:overall )?(?:heat[- ])?risk\b",
+        r"\bwithout (?:an? )?(?:approved )?(?:heat[- ])?(?:risk|vulnerability)\b",
+        r"\boutside (?:what|the scope)\b",
+    ]),
+    re.IGNORECASE,
+)
+_SENTENCES = re.compile(r"(?<=[.!?])\s+|\n+")
+
+
+def unsupported_claims(text: str) -> list[str]:
+    """Sentences that assert risk or vulnerability rather than stating a limit."""
+    return [s.strip() for s in _SENTENCES.split(text or "")
+            if RISK_TERMS.search(s) and not CAVEATS.search(s)]
+
+
+_BROAD_HAZARD_COMPARISON = re.compile(
+    r"\b(?:higher|greater|lower|less|more)\s+(?:overall\s+|extreme[-\u2011 ]+)?heat hazard\b", re.IGNORECASE)
+_MODEL_MAGNITUDE = re.compile(
+    r"\b(?:models?|ensemble)(?:\s+(?:all|also|largely|unanimously|closely|strongly))*\s+"
+    r"(?:agree|agrees|agreed)\s+(?:on|about)\s+"
+    r"(?:the |its )?(?:magnitude|size|amount|exact increase|median increase)\b", re.IGNORECASE)
+_CROSS_DISTRICT_SUPERLATIVE = re.compile(
+    r"\b(?:largest|greatest|highest) (?:projected )?(?:change|increase|warming)\s+"
+    r"(?:among|across|of)\s+(?:all )?(?:districts|places)\b", re.IGNORECASE)
+_LOCATION_DIRECTION = r"(?:[^.!?]|(?<=\d)\.(?=\d))*?\b(higher|more|greater|lower|less|fewer)\b[^.!?]*?\bthan\b"
+_LOCATION_VALUE = (
+    r"\s*(?:\([^)]*\)\s*)?(?:has|had|averages|experiences|recorded|is projected to have|at|with)\s+"
+    r"(?:(?:about|roughly|approximately)\s+)?([+-]?\d+(?:\.\d+)?)\s+"
+    r"(?!more\b|fewer\b|less\b)(?:[a-z-]+\s+){0,2}(?:days|nights|months|°C|percent|percentage points)\b"
+    r"(?!\s+(?:more|fewer|less|higher|lower)\b)"
+)
+
+
+def analysis_claim_errors(text: str, result: OperationResult) -> list[str]:
+    """Check clear factual claims against the rows and facts for the chosen analysis."""
+    if not text.strip():
+        return ["State a finding from the result; the explanation is empty."]
+    problems = []
+    if result.operation == "model_agreement":
+        facts = result.facts
+        if (facts.get("smallest_change") != facts.get("largest_change")
+                and _MODEL_MAGNITUDE.search(text)):
+            problems.append("Model agreement here is about direction. The size of the change varies across models.")
+        if _CROSS_DISTRICT_SUPERLATIVE.search(text):
+            problems.append("This analysis measures agreement for one district only.")
+        return problems
+    if result.operation != "compare_places":
+        return problems
+    if _BROAD_HAZARD_COMPARISON.search(text):
+        problems.append("Name the compared indicator and avoid a broader heat-hazard comparison.")
+    if result.rows and "district" in result.rows[0]:
+        locations = [str(row["district"]) for row in result.rows]
+        values = {row["district"]: row["value"] for row in result.rows
+                  if row["value"] is not None and locations.count(row["district"]) == 1}
+    elif len(result.rows) == 1:
+        # One indicator compared across places: columns after "units" are "District, State" labels.
+        row = result.rows[0]
+        values = {name.split(",")[0]: row[name] for name in result.columns[2:]
+                  if "," in name and isinstance(row.get(name), (int, float))}
+    else:
+        values = {}
+    if len(values) < 2:
+        return problems
+    names = "|".join(re.escape(name) for name in sorted(values, key=len, reverse=True))
+    canonical = {name.casefold(): value for name, value in values.items()}
+    place = rf"(?<!\w)({names})(?!\w)"
+    for first, direction, second in re.findall(place + _LOCATION_DIRECTION + r"\s+" + place, text, re.IGNORECASE):
+        a, b = canonical[first.casefold()], canonical[second.casefold()]
+        higher = direction.lower() in ("higher", "more", "greater")
+        if (higher and a <= b) or (not higher and a >= b):
+            problems.append("The stated comparison direction conflicts with the district values.")
+            break
+    for name, number in re.findall(place + _LOCATION_VALUE, text, re.IGNORECASE):
+        actual = canonical[name.casefold()]
+        if abs(float(number) - actual) > 0.051 and round(actual) != float(number):
+            problems.append(f"The quoted value for {name} belongs to a different result.")
+            break
+    return problems

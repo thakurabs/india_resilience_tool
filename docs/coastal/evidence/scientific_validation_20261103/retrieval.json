@@ -1,0 +1,31 @@
+[
+  {
+    "file": "incois_qc.pdf",
+    "url": "https://incois.gov.in/documents/Reports/ResearchPublications/RP_2025_20251226171445.pdf",
+    "status": 200,
+    "bytes": 1483193,
+    "sha256": "cfab8091832cf28ced0c8f9c211499c91140ea899e198f5641db75cfc2baa857",
+    "content_type": "application/pdf"
+  },
+  {
+    "file": "river_discharge.xlsx",
+    "url": "https://data.mendeley.com/public-files/datasets/xyd7r5j8df/files/9ff8714d-5888-4e19-8505-77eb2d422761/file_downloaded",
+    "status": 200,
+    "bytes": 15883,
+    "sha256": "b082f7a4f71448d9c2cf36b2a01745c65cb2a7155b50211539ae5de4e20c65ce",
+    "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+  },
+  {
+    "file": "incois_paradip_metadata.xml",
+    "url": "https://incois.gov.in/essdp/xml/352145d5-ad4e-4472-a9f7-77a8d934ba6e.xml",
+    "status": 200,
+    "bytes": 15053,
+    "sha256": "6a571f8b2e7046f671dedde624b44010758a59c3b7838e24d48caa8bc598251d",
+    "content_type": "application/xml"
+  },
+  {
+    "file": "incois_tgmap.html",
+    "url": "https://tsunami.incois.gov.in/TEWS/TGMap.jsp",
+    "error": "SSLError: HTTPSConnectionPool(host='tsunami.incois.gov.in', port=443): Max retries exceeded with url: /TEWS/TGMap.jsp (Caused by SSLError(SSLCertVerificationError(1, '[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certif"
+  }
+]

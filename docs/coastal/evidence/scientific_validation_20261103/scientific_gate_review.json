@@ -1,0 +1,99 @@
+{
+  "change_id": "CHG-0801",
+  "snapshot": "9ab5f5f plus uncommitted CHG-0801",
+  "scientific_validation_complete": false,
+  "publication_ready": false,
+  "outcome": "INCOMPLETE_WITH_FAILED_NATIVE_GRID_GATE",
+  "observational_metrics_computed": false,
+  "historical_hindcast_runs": 0,
+  "coastal_scope_extended": false,
+  "provider_request_sent": false,
+  "charges_accepted": false,
+  "free_historical_observation_access_confirmed": false,
+  "conditional_candidate_event": "Phailin 2013; selection pending original observations, datum, timing and holdout qualification",
+  "protocol_sha256": "3c3a62b61e34666d771fc33a0911591d988fcbb5b19e3f63337d83c91096def7",
+  "gates": [
+    {
+      "id": "vertical_reference",
+      "status": "INCOMPLETE",
+      "reason": "Global permanent-tide, local bathymetric reference/epoch, gauge-benchmark/geoid ties and land-motion treatment remain unresolved."
+    },
+    {
+      "id": "terrain_and_channels",
+      "status": "INCOMPLETE",
+      "reason": "Terrain/barriers lack local independent accuracy evidence; unsupported channel beds are assumed 2/5/10 m. Native-input representation remains unstable across grids."
+    },
+    {
+      "id": "historical_forcing",
+      "status": "INCOMPLETE",
+      "reason": "No observation-qualified historical event selected. Existing complete prescribed RP100 future hydrographs are not a historical hindcast."
+    },
+    {
+      "id": "historical_workflow",
+      "status": "INCOMPLETE",
+      "reason": "Core validator currently accepts only SSP245/585 future design years; historical clock/forcing/reference handling is not implemented/tested."
+    },
+    {
+      "id": "native_grid_area",
+      "status": "FAIL",
+      "measured_absolute_change_pct": 46.068249258160236,
+      "acceptance_limit_pct": 10,
+      "evidence": "docs/coastal/evidence/paradip_experiment_20261103/quality_checks.json"
+    },
+    {
+      "id": "grid_p90_depth",
+      "status": "PASS",
+      "measured_abs_change_m": 0.010587215423583984,
+      "acceptance_limit_m": 0.15,
+      "evidence": "numerical_review.json"
+    },
+    {
+      "id": "domain_screening",
+      "status": "PARTIAL",
+      "reason": "20/24 km comparison has modest area/p90 changes; full historical boundary adequacy is not established.",
+      "measured_p90_abs_change_m": 0.0040482282638549805
+    },
+    {
+      "id": "water_volume_budget",
+      "status": "INCOMPLETE",
+      "reason": "Complete inflow/outflow/storage residual has not been verified."
+    },
+    {
+      "id": "gauge_observations",
+      "status": "INCOMPLETE",
+      "qualified_series_count": 0,
+      "metrics": null,
+      "reason": "Operating station and historical study found; event time series, independent extraction and benchmark metadata not obtained."
+    },
+    {
+      "id": "independent_depth_marks",
+      "status": "INCOMPLETE",
+      "qualified_marks_count": 0,
+      "required_minimum": 20,
+      "metrics": null,
+      "reason": "No event- and datum-tied independent spatial depth/high-water dataset acquired."
+    },
+    {
+      "id": "observed_extent",
+      "status": "INCOMPLETE",
+      "qualified_raster_count": 0,
+      "metrics": null,
+      "reason": "No licensed georeferenced, temporally matched Paradip coastal observation mask qualified. Climate Central screenshot and regional compound-flood maps do not supply one."
+    },
+    {
+      "id": "future_assumptions",
+      "status": "INCOMPLETE",
+      "reason": "AR6 adapter and additive treatment are functionally checked; future storm statistics, morphology and local land-motion assumptions need specialist review."
+    },
+    {
+      "id": "scientific_signoff",
+      "status": "INCOMPLETE",
+      "reason": "No written specialist signoff; automated metric scores cannot issue it."
+    }
+  ],
+  "previous_result_sources": {
+    "docs/coastal/evidence/paradip_experiment_20261103/quality_checks.json": "13cff7aed322be654660424a2cb50c13d431edd678c437df25ec5a93b6edc98d",
+    "docs/coastal/evidence/grid_attribution_20261103/grid_attribution.json": "30f2a6700b44e976a7d2f757c585d752f0b1aaa9904246ff0905eed1aed3cc14"
+  },
+  "data_request_draft": "../../paradip-validation-data-request.md"
+}

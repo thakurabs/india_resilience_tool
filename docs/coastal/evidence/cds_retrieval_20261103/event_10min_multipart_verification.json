@@ -1,0 +1,20 @@
+{
+  "provider_etag": "de2f85086f1df5fd59f19bcfa34756b6-5",
+  "trials": [
+    {
+      "part_bytes": 52428800,
+      "computed_etag": "de2f85086f1df5fd59f19bcfa34756b6-5",
+      "matches_provider_etag": true
+    },
+    {
+      "part_bytes": 50000000,
+      "computed_etag": "f9a826b695b285f40ec301b36d9e7c77-5",
+      "matches_provider_etag": false
+    },
+    {
+      "part_bytes": 50331648,
+      "computed_etag": "7a3a50b7cdafa430739a2c4df6881a1c-5",
+      "matches_provider_etag": false
+    }
+  ]
+}

@@ -1,0 +1,116 @@
+{
+  "change_id": "CHG-0792",
+  "created_utc": "2026-11-02T15:41:08.738521+00:00",
+  "status": "INPUT_PREPARATION_ONLY",
+  "real_simulation_run": false,
+  "centre_lonlat": [
+    86.65,
+    20.27
+  ],
+  "projected_crs": "EPSG:32645",
+  "reporting_area_m2": 225000000.0,
+  "candidate_envelope_area_m2": 625000000.0,
+  "candidate_cell_size_m": 100,
+  "candidate_grid_shape": [
+    250,
+    250
+  ],
+  "physical_domain_reviewed": false,
+  "reference": {
+    "map_url": "https://coastal.climatecentral.org/coastal-risk-finder?contiguous=true&elevation_model=best_available&forecast_year=2050&mapType=crf_year&pathway=ssp5rcp85&percentile=p50&return_level=return_level_100&rl_model=coast_rp&slr_model=ipcc_2021_med&theme=sea_level_rise&x=86.65&y=20.27&z=12",
+    "documentation_url": "https://docs.google.com/document/d/1lD0PFsw4b7uLKrPoH6W3SYdeEdr6tmnx5xqibypfpbY/edit",
+    "scenario": "ssp585",
+    "representative_year": 2050,
+    "quantile": 0.5,
+    "return_period_years": 100,
+    "water_reference": "local MHHW",
+    "terrain": "CoastalDEM v3.0 per current documentation",
+    "comparison_kind": "qualitative_extent_only; no public numeric Indian risk cards",
+    "capture_metadata": "reference/capture.json"
+  },
+  "source_dsm": {
+    "path": "/tmp/paradip-copdem-n20-e086.tif",
+    "sha256": "0c4b6911c594af84a822f8f525197dfcc3f3f868212bce31ec06aaf32aefa765",
+    "url": "https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N20_00_E086_00_DEM/Copernicus_DSM_COG_10_N20_00_E086_00_DEM.tif",
+    "documentation_url": "https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM",
+    "units": "m",
+    "vertical_datum": "EGM2008",
+    "crop": "inputs/copdem_source_dsm_egm2008_m.tif",
+    "crop_sha256": "df82b145d656ff38d40309e563d0817840af5b302d7adcbb8712ce427a046bcc",
+    "quality_flags": [
+      "DSM_INCLUDES_BUILDINGS_AND_VEGETATION",
+      "NO_BATHYMETRY",
+      "OCEAN_ZERO_IS_NOT_GROUND_OR_BATHYMETRY",
+      "NOT_CLIMATE_CENTRAL_COASTALDEM"
+    ]
+  },
+  "administrative_sources": {
+    "blocks": {
+      "path": "/mnt/d/projects/irt_data/blocks_4326.geojson",
+      "sha256": "361fef5842817c3cb60cb09d085b7a20f9dc160dd1d8fa2bc81efe77254d4b74"
+    },
+    "districts": {
+      "path": "/mnt/d/projects/irt_data/districts_4326.geojson",
+      "sha256": "da5799101f7b15aecaef6d150c36f7079cadcbac293d410de737f35ffd3684e2"
+    }
+  },
+  "selected_admins": {
+    "districts": [
+      {
+        "district_lgd_code": 355,
+        "district_name": "Jagatsinghapur",
+        "state_name": "Odisha",
+        "admin_id": "355"
+      },
+      {
+        "district_lgd_code": 360,
+        "district_name": "Kendrapara",
+        "state_name": "Odisha",
+        "admin_id": "360"
+      }
+    ],
+    "blocks": [
+      {
+        "block_lgd_code": 3388,
+        "block_name": "Erasama",
+        "dist_lgd_code": 355,
+        "district_name": "Jagatsinghapur",
+        "state_name": "Odisha",
+        "admin_id": "3388",
+        "district_id": "355"
+      },
+      {
+        "block_lgd_code": 3390,
+        "block_name": "Kujang",
+        "dist_lgd_code": 355,
+        "district_name": "Jagatsinghapur",
+        "state_name": "Odisha",
+        "admin_id": "3390",
+        "district_id": "355"
+      },
+      {
+        "block_lgd_code": 3438,
+        "block_name": "Mahakalapada",
+        "dist_lgd_code": 360,
+        "district_name": "Kendrapara",
+        "state_name": "Odisha",
+        "admin_id": "3438",
+        "district_id": "360"
+      }
+    ]
+  },
+  "source_assets": {
+    "inputs/blocks.geojson": "03bdf8984303d7d262426a18bf9e95d281fae5ebb1c4966bc2fb39a63bbe0911",
+    "inputs/candidate_envelope.geojson": "3da4edb018244480249efce964fec8e8ec99d9de74a9b53ab1e957ced3139488",
+    "inputs/copdem_source_dsm_egm2008_m.tif": "df82b145d656ff38d40309e563d0817840af5b302d7adcbb8712ce427a046bcc",
+    "inputs/districts.geojson": "092e8fc2f46d2029b2c0fd1b3b9e94aea8431536d8c21d378291d7b32b4d7616",
+    "inputs/reporting_roi.geojson": "a563377b67a14fe77e0bfaa335e734ec9595fcd1f45ccb9186b9bd4da6649b58"
+  },
+  "remaining_scientific_inputs": [
+    "Reviewed bare-earth topography merged with nearshore/estuary bathymetry",
+    "Documented terrain/local-MSL/MHHW transformations and temporal-reference audit",
+    "RP100 coastal return level plus a full sourced event hydrograph",
+    "Exact regional AR6 target and event-baseline projections",
+    "Reviewed marine mask, Manning roughness and physical/open-ocean boundaries"
+  ]
+}

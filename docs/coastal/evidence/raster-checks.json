@@ -1,0 +1,27 @@
+{
+  "crs": "EPSG:32645",
+  "shape": [
+    12,
+    20
+  ],
+  "transform": [
+    100.0,
+    0.0,
+    430000.0,
+    0.0,
+    -100.0,
+    2251200.0,
+    0.0,
+    0.0,
+    1.0
+  ],
+  "units": "m",
+  "cog_layout": "COG",
+  "valid_land_cells": 203,
+  "valid_dry_cells": 96,
+  "nodata_cells": 37,
+  "minimum_valid_depth_m": 0.0,
+  "maximum_valid_depth_m": 1.7280453443527222,
+  "raster_valid_land_area_m2": 2030000,
+  "raster_inundated_area_m2": 950000
+}

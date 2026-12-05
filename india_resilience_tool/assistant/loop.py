@@ -1,0 +1,709 @@
+"""Ask IRT: plan with the model, check and compute in code, explain from the result (CHG-1015).
+
+``Planner`` (``planner.py``) is the only place a question is interpreted: the model proposes
+the task and metrics, code checks them and never substitutes its own choice. This module
+runs the checked plan with the deterministic operations, writes the code-owned parts of the
+answer (finding, disclosures, declines), asks the model to explain analysis results, and
+verifies the explanation against the computed numbers.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import re
+import threading
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Optional
+
+import numpy as np
+import pandas as pd
+
+from india_resilience_tool.assistant import evidence, stats
+from india_resilience_tool.assistant import operations as ops
+from india_resilience_tool.assistant.catalogue import (
+    ALL_METRICS, DEFAULTS, PROFILE_BLANK_NOTES, PROFILE_HEADLINES, PROFILE_ROW_NOTES, SCENARIO_LABELS,
+    MetricEntry, build_catalogue,
+)
+from india_resilience_tool.assistant.checks import analysis_claim_errors, unsupported_claims
+from india_resilience_tool.assistant.context import DEFAULT, REVIEWED_DEFAULTS, USER
+from india_resilience_tool.assistant.daily_climate import execute_daily_query
+from india_resilience_tool.assistant.data import BundleReader
+from india_resilience_tool.assistant.sources import resolve_sources
+from india_resilience_tool.assistant.llm import ChatModel, ModelError
+from india_resilience_tool.assistant.model_policy import daily_excluded_models
+from india_resilience_tool.assistant.planner import Plan, Planner, Turn
+from india_resilience_tool.assistant.rules import rules_for
+from india_resilience_tool.data.daily_climate import DailyClimateReader
+
+_LOG = logging.getLogger(__name__)
+NUMBER_RE = re.compile(r"(?<![A-Za-z0-9_])-?\d+(?:,\d{3})*(?:\.\d+)?")
+# Question wording about risk, which a hazard metric cannot measure (CHG-0864). Disclosure only.
+RISK_QUESTION_RE = re.compile(r"\b(risks?|risky|vulnerab\w*|deaths?|mortality|dying)\b", re.IGNORECASE)
+# Wording about the present, which model projections cannot describe (R2-P05). Disclosure only.
+TODAY_RE = re.compile(r"\b(today|now|nowadays|currently|current|present(?:ly)?|these days|at the moment|recent(?:ly)?"
+                      r"|this year)\b", re.IGNORECASE)
+GENERIC_DECLINE = "This is outside what the published climate data can answer."
+DECLINE_REASONS: dict[str, str] = {
+    "advice": "Recommending actions or policies is outside what this assistant does: it reports climate hazard data.",
+    "observed_records": "Observed weather records are not available for this question: the published values are "
+                        "climate-model output.",
+    "composite_risk": "There is no approved composite risk index, so I cannot rank, compare or explain overall risk.",
+    "missing_metric": "No published indicator measures what you asked for.",
+}
+#: Tasks whose results the model explains in prose; the others get code-written findings only.
+EXPLAINED_TASKS = frozenset({"rank", "compare_places", "compare_periods", "threshold_crossing", "model_agreement"})
+
+
+@dataclass
+class Pending:
+    """A clarification waiting for the user's reply."""
+
+    question: str
+    plan: Plan
+    asked: str
+
+
+@dataclass
+class Answer:
+    """What the assistant returns for one question."""
+
+    kind: str
+    text: str
+    table: Optional[dict[str, Any]] = None
+    plan: Optional[Plan] = None
+    notes: list[str] = field(default_factory=list)
+    trace: list[dict[str, Any]] = field(default_factory=list)
+    seconds: float = 0.0
+    unverified_numbers: list[str] = field(default_factory=list)
+    pending: Optional[Pending] = None
+    coverage: dict[str, Any] = field(default_factory=dict)
+    chart: Optional[dict[str, Any]] = None
+    #: Response statistics for this answer (CHG-1023; see ``stats.answer_record``).
+    stats: dict[str, Any] = field(default_factory=dict)
+
+    def remember_plan(self, previous: Optional[Plan]) -> Optional[Plan]:
+        """Keep the latest analysis for follow-up questions."""
+        return self.plan if self.kind == "analysis" and self.plan is not None else previous
+
+
+def _units(entry: MetricEntry) -> str:
+    return "days/year" if entry.units == "days" else entry.units
+
+
+class Assistant:
+    """District and block climate assistant over the published metrics."""
+
+    _EXPLAIN_PROMPT = (
+        "You write the answer to a user's climate question for a planner, using ONLY the JSON result given. "
+        "Lead with the finding in one or two sentences, then the key supporting values. Copy numbers exactly as they "
+        "appear in the result; do not calculate new numbers, percentages or averages. Do not give causes or advice. "
+        "If the result notes missing data or ties, say so plainly. Keep it under 150 words. "
+        "Name scenarios exactly as given in scenario_label. Describe historical results as model simulations and "
+        "future results as model projections; never as measurements or observed records. "
+        "Use plain words, never data field names. For metrics measured in %, describe changes as percentage points. "
+        "Never use the word 'risk': the values measure a hazard. Do not repeat the method or caveats; they are "
+        "appended separately."
+    )
+
+    def __init__(self, model: ChatModel, bundle_root: Optional[Path] = None,
+                 slugs: tuple[str, ...] = ALL_METRICS, *, daily_root: Optional[Path] = None,
+                 warm_up: bool = True, step_think: Optional[dict[str, Any]] = None) -> None:
+        """
+        Args:
+            model: Chat backend.
+            bundle_root: Published bundle; resolved from the environment when omitted.
+            slugs: Metrics to catalogue (all permitted metrics by default).
+            daily_root: Optional daily series folder.
+            warm_up: Load the model in the background now, if the backend supports it (CHG-1066).
+            step_think: Reasoning per planning step, e.g. ``{"task": "medium"}`` (CHG-1084 D4).
+        """
+        started = time.perf_counter()
+        # Every location the assistant reads is resolved here, once (CHG-1046; see sources.py).
+        self.sources = resolve_sources(bundle_root, daily_root)
+        self.model = model
+        if warm_up and callable(getattr(model, "warm_up", None)):
+            # Load a local model while the catalogue is built (CHG-1066); errors are logged only.
+            threading.Thread(target=self._warm_up, name="irt-assistant-warm-up", daemon=True).start()
+        self.reader = BundleReader(self.sources, check_columns=True)  # mapping checked on read (CHG-1064)
+        self.catalogue = build_catalogue(self.sources, slugs)
+        if not self.catalogue:
+            raise FileNotFoundError(f"No published metrics under {self.sources.bundle_root}")
+        self._block_catalogue: Optional[dict[str, MetricEntry]] = None
+        self.places = self.reader.places(next(iter(self.catalogue)))  # published geometry first (CHG-1065)
+        self.daily = DailyClimateReader(self.sources.daily_root, excluded_models=daily_excluded_models())
+        self.planner = Planner(model, self.catalogue, self.places, self.daily, step_think=step_think)
+        #: Seconds to build the catalogue and readers; reported once, with the first answer.
+        self.startup_seconds: Optional[float] = time.perf_counter() - started
+
+    def _warm_up(self) -> None:
+        try:
+            seconds = self.model.warm_up()
+            _LOG.info("Ask IRT model %s loaded in %.1f s", getattr(self.model, "name", "?"), seconds)
+        except ModelError as exc:
+            _LOG.warning("Ask IRT model warm-up failed: %s", exc)
+
+    #: Thinking level for one retry when planning fails at a lower level (CHG-1024).
+    escalation_think = "medium"
+
+    def _escalate(self) -> bool:
+        """Whether a failed plan may be retried at ``escalation_think``."""
+        return getattr(self.model, "think", None) in ("low", False, None) and hasattr(self.model, "think")
+
+    @property
+    def block_catalogue(self) -> dict[str, MetricEntry]:
+        """Catalogue of block masters, built on first use."""
+        if self._block_catalogue is None:
+            self._block_catalogue = build_catalogue(self.sources, tuple(self.catalogue), level="block")
+        return self._block_catalogue
+
+    def sources_report(self) -> str:
+        """Startup report: which bundle and daily series this assistant reads (CHG-1046)."""
+        return self.sources.report(len(self.catalogue))
+
+    # ----- public --------------------------------------------------------------------------
+    def ask(self, question: str, previous: Optional[Plan] = None, pending: Optional[Pending] = None) -> Answer:
+        """Answer one message and attach its response statistics (CHG-1023).
+
+        Args:
+            question: The user's message.
+            previous: The last analysis plan, for follow-up questions.
+            pending: The clarification this message answers, from ``Answer.pending``.
+
+        When ``IRT_ASSISTANT_STATS_LOG`` names a file, the statistics are appended to it; a
+        write failure is logged and never affects the answer.
+        """
+        reads_before = self.reader.read_seconds
+        answer = self._ask(question, previous, pending)
+        answer.stats = stats.answer_record(
+            answer, question=question, model_name=getattr(self.model, "name", "unknown"),
+            think=getattr(self.model, "think", None), read_seconds=self.reader.read_seconds - reads_before,
+            startup_seconds=self.startup_seconds, include_question=stats.include_questions())
+        answer.stats["sources"] = self.sources.describe()  # what was read, for every answer (CHG-1046)
+        self.startup_seconds = None
+        path = stats.log_path()
+        if path is not None:
+            try:
+                stats.append_record(answer.stats, path)
+            except OSError as exc:
+                _LOG.warning("Could not write the Ask IRT statistics log %s: %s", path, exc)
+        return answer
+
+    def _ask(self, question: str, previous: Optional[Plan], pending: Optional[Pending]) -> Answer:
+        started = time.perf_counter()
+        trace: list[dict[str, Any]] = []
+        if pending is not None:
+            question = self._chosen_option(question, pending)
+            turn = Turn(question, pending_question=pending.question, pending_asked=pending.asked)
+        else:
+            turn = Turn(question, previous=previous)
+        try:
+            plan, errors = self.planner.plan(turn, trace)
+            if plan is None and self._escalate():
+                # Low reasoning could not produce a valid plan: try once more at medium (CHG-1024).
+                trace.append({"step": "escalate", "think": self.escalation_think, "errors": errors})
+                previous_think = self.model.think
+                self.model.think = self.escalation_think
+                try:
+                    plan, errors = self.planner.plan(turn, trace)
+                finally:
+                    self.model.think = previous_think
+        except ModelError as exc:
+            return Answer("error", f"The model could not be reached: {exc}", trace=trace,
+                          seconds=time.perf_counter() - started)
+        if plan is None:
+            return Answer("error", self._readable("I could not turn this into a supported analysis: "
+                                                  + "; ".join(errors) + "."),
+                          trace=trace, seconds=time.perf_counter() - started)
+        original = turn.pending_question or question
+        if plan.kind == "clarify":
+            return self._clarify(original, plan, trace, started)
+        if plan.kind == "unsupported":
+            return self._audit(self._decline(turn.words, plan, trace, started))
+        t0 = time.perf_counter()
+        try:
+            result = self._execute(plan)
+        except (KeyError, ValueError, FileNotFoundError, OSError) as exc:
+            return Answer("error", f"The analysis could not be completed: {exc}", plan=plan, trace=trace,
+                          seconds=time.perf_counter() - started)
+        trace.append({"step": "execute", "task": plan.task, "rows": len(result.rows),
+                      "seconds": round(time.perf_counter() - t0, 2)})
+        plan.analysis_method = result.method
+        return self._audit(self._answer(original, turn.words, plan, result, trace, started))
+
+    # ----- clarifications and declines --------------------------------------------------------
+    def _clarify(self, original: str, plan: Plan, trace: list, started: float) -> Answer:
+        asked = plan.clarify_question or "Could you say a little more about what you need?"
+        if unsupported_claims(asked):
+            asked = "Which aspect matters most for your decision?"
+        plan.clarify_question = self._readable(asked)
+        plan.clarify_options = [self._readable(option) for option in plan.clarify_options]
+        text = plan.clarify_question + "".join(f"\n  {n}. {o}" for n, o in enumerate(plan.clarify_options, 1))
+        return Answer("clarify", text, plan=plan, trace=trace, seconds=time.perf_counter() - started,
+                      pending=Pending(original, plan, text))
+
+    def _decline(self, words: str, plan: Plan, trace: list, started: float) -> Answer:
+        """Decline with a code-written reason; advice about one place attaches its headline profile."""
+        category = plan.unsupported_category or "other"
+        reason = DECLINE_REASONS.get(category)
+        if reason is None or category == "missing_metric" and plan.unsupported_reason:
+            detail = self._readable(plan.unsupported_reason or "").strip().rstrip(".")
+            reason = (f"{detail}." if detail and not unsupported_claims(detail) and category == "missing_metric"
+                      else f"This is outside what I can answer from the published data: {detail}." if detail
+                      and not unsupported_claims(detail) else GENERIC_DECLINE)
+        text = reason
+        if category == "advice":
+            if len(plan.places) == 1:
+                profile_plan = Plan("analysis", task="profile", places=plan.places, scenario=plan.scenario,
+                                    period=plan.period, statistic=plan.statistic, origins=dict(plan.origins))
+                t0 = time.perf_counter()
+                result = self._execute(profile_plan)
+                trace.append({"step": "execute", "task": "profile (advice decline)", "rows": len(result.rows),
+                              "seconds": round(time.perf_counter() - t0, 2)})
+                if result.rows:
+                    text += (f"\n\nThe table below shows the published hazard data for {plan.places[0].label}. It "
+                             "describes climate hazards only: projections cannot show how many people may be harmed "
+                             "or which interventions would work.\n\n" + evidence.ADVICE_POINTERS)
+                    return Answer("unsupported", text, plan=plan, trace=trace,
+                                  table={"title": result.title, "columns": result.columns, "rows": result.rows},
+                                  notes=self._disclosures(profile_plan, result, words),
+                                  seconds=time.perf_counter() - started)
+            text += "\n\n" + evidence.ADVICE_POINTERS
+        else:
+            text += ("\n\nI can profile a place's climate hazards, rank or compare places on a published indicator, "
+                     "compare periods or scenarios, screen districts on conditions you set, and check whether "
+                     "climate models agree.")
+        return Answer("unsupported", text, plan=plan, trace=trace, seconds=time.perf_counter() - started)
+
+    @staticmethod
+    def _chosen_option(reply: str, pending: Pending) -> str:
+        """Turn a numbered reply ("2", "option 2") into the option it chose."""
+        match = re.fullmatch(r"\s*(?:option\s*)?(\d+)\s*\.?\s*", reply, re.IGNORECASE)
+        options = pending.plan.clarify_options
+        if match and 1 <= int(match.group(1)) <= len(options):
+            return options[int(match.group(1)) - 1]
+        return reply
+
+    # ----- execution ---------------------------------------------------------------------------
+    def _execute(self, plan: Plan) -> ops.OperationResult:
+        task = plan.task
+        if task == "profile":
+            return self._profile(plan)
+        if task == "method":
+            text, citations = evidence.indicator_method(
+                [m.slug for m in plan.metrics], self.catalogue, subject=plan.method_subject or "published_metric",
+                bundle_manifest=self.sources.manifest_path())
+            return ops.OperationResult("method", "Indicator method", [], [], "Reviewed calculation records.",
+                                       notes=citations, facts={"key_finding": text})
+        if task == "daily":
+            return execute_daily_query(self.daily, plan.daily_product, plan.places[0], plan.daily_query)
+        if task == "rank":
+            return self._rank(plan)
+        if task == "screen":
+            criteria = []
+            for metric, condition in plan.conditions:
+                frame = self.reader.master(metric.slug, plan.state)
+                heading = f"{metric.label} ({_units(metric)})"
+                criteria.append((frame, metric.column(plan.scenario, plan.period, plan.statistic), heading, condition))
+            return ops.screen_metrics(criteria)
+        if task == "compare_places":
+            return self._compare_places(plan)
+        if task == "spatial_agreement":
+            entry, baseline = plan.metric, DEFAULTS["baseline_period"]
+            annual = self.reader.model_windows(entry.slug, state=plan.state, scenario=plan.scenario,
+                                               period=plan.period, baseline_period=baseline)
+            places = [p for p in self.places if plan.state is None or p.state == plan.state]
+            units = "percentage points" if entry.units == "%" else _units(entry)
+            return ops.spatial_agreement(annual, places, scenario=plan.scenario, period=plan.period,
+                                         baseline_period=baseline, limit=plan.limit, metric_label=entry.label,
+                                         units=units, higher_is_worse=entry.higher_is_worse,
+                                         scope=plan.state or "India")
+        entry, place = plan.metric, plan.places[0]
+        if task == "compare_periods":
+            frame = self.reader.master(entry.slug, place.state)
+            matches = frame[frame["district_key"] == place.key]
+            if matches.empty:
+                return ops.OperationResult("compare", f"{entry.label} for {place.label}", [], [], "",
+                                           notes=[f"No published row for {place.label}."])
+            return ops.compare(matches.iloc[0], entry.column(plan.compare_scenario, plan.compare_period, plan.statistic),
+                               entry.column(plan.scenario, plan.period, plan.statistic),
+                               label_a=f"{plan.compare_scenario} {plan.compare_period}",
+                               label_b=f"{plan.scenario} {plan.period}", units=entry.units,
+                               place_label=place.label, metric_label=entry.label)
+        if task == "threshold_crossing":
+            return ops.threshold_crossing(self.reader.yearly_models(entry.slug, place), scenario=plan.scenario,
+                                          threshold=plan.threshold.value, units=entry.units, metric_label=entry.label,
+                                          place_label=place.label, comparator=plan.threshold.comparator)
+        return ops.model_agreement(self.reader.yearly_models(entry.slug, place), scenario=plan.scenario,
+                                   period=plan.period, baseline_period=DEFAULTS["baseline_period"], units=entry.units,
+                                   metric_label=entry.label, place_label=place.label)
+
+    def _profile(self, plan: Plan) -> ops.OperationResult:
+        place = plan.places[0]
+        baseline = (DEFAULTS["baseline_scenario"], DEFAULTS["baseline_period"])
+        headlines, rows = [], {}
+        for hazard, slugs in PROFILE_HEADLINES:
+            for slug in slugs:
+                entry = self.catalogue.get(slug)
+                if entry is None:
+                    continue
+                headlines.append((hazard, entry))
+                try:
+                    frame = self.reader.master(slug, place.state)
+                except FileNotFoundError:
+                    rows[slug] = None
+                    continue
+                match = frame[frame["district_key"] == place.key]
+                rows[slug] = match.iloc[0] if not match.empty else None
+        return ops.headline_profile(rows, headlines, scenario=plan.scenario, period=plan.period,
+                                    statistic=plan.statistic, baseline=baseline, place_label=place.label,
+                                    row_notes=PROFILE_ROW_NOTES, blank_notes=PROFILE_BLANK_NOTES)
+
+    def _rank(self, plan: Plan) -> ops.OperationResult:
+        """Rank one metric; median across a common model cohort where coverage permits (CHG-0989)."""
+        metric, level, state = plan.metric, plan.level, plan.state
+        if level == "block":
+            metric = self.block_catalogue.get(metric.slug)
+            if metric is None:
+                raise ValueError(f"{plan.metric.label} has no block values")
+        key = f"{level}_key"
+        selection = (plan.scenario, plan.period, plan.statistic)
+        column = metric.column(*selection)
+        scope = f"{level}s in {state or 'India'}"
+        frame = self.reader.master(metric.slug, state, level=level).copy()
+        if plan.places:
+            frame = frame[frame[key].isin({p.key for p in plan.places})]
+            scope = "the named districts"
+        if frame[key].isna().any() or frame[key].duplicated().any():
+            raise ValueError(f"Each {level} needs a unique administrative key")
+        units = _units(metric)
+        if plan.conditions:
+            criterion, condition = plan.conditions[0]
+            filter_frame = self.reader.master(criterion.slug, state)
+            result = ops.rank_with_filter(
+                frame, column, filter_frame, criterion.column(*selection), limit=plan.limit,
+                higher_is_worse=metric.higher_is_worse, label=metric.label, units=units, scope_label=scope,
+                filter_label=criterion.label, comparator=condition.comparator, threshold=condition.value)
+            plan.computed_statistic = plan.statistic
+            return result
+        panel = pd.DataFrame()
+        if metric.has_yearly_models and not plan.snapshot:
+            try:
+                annual = self.reader.model_windows(metric.slug, state=state, scenario=plan.scenario,
+                                                   period=plan.period, level=level)
+                panel = ops.shortlist_model_levels(annual, candidates=pd.Index(frame[key]), level=level,
+                                                   scenario=plan.scenario, period=plan.period)
+            except (KeyError, ValueError, OSError):
+                pass
+        explicitly_mean = plan.origins.get("statistic") is not None and plan.origins["statistic"].origin == USER
+        published = frame.loc[np.isfinite(pd.to_numeric(frame[column], errors="coerce")), key]
+        rank_panel = panel.reindex(published).dropna(axis=1)
+        use_median = not explicitly_mean and len(rank_panel.columns) >= 2 and len(rank_panel) > 0
+        details: dict[str, str] = {}
+        rank_column = column
+        if use_median:
+            rank_column = "_model_median"
+            frame[rank_column] = frame[key].map(rank_panel.median(axis=1))
+            for name, values in (("_model_low", rank_panel.min(axis=1)), ("_model_high", rank_panel.max(axis=1))):
+                frame[name] = frame[key].map(values.round(ops.DISPLAY_DECIMALS))
+            details = {"_model_low": "Model minimum", "_model_high": "Model maximum"}
+        result = ops.rank(frame, rank_column, limit=plan.limit, higher_is_worse=metric.higher_is_worse,
+                          label=metric.label, units=units, scope_label=scope, details=details, level=level,
+                          include_keys=True)
+        plan.computed_statistic = "median across models" if use_median else plan.statistic
+        if use_median:
+            result.title += " · Median across models"
+            result.coverage["models_in_rank"] = len(rank_panel.columns)
+            result.method = ("Ranks the median of complete per-model period averages on common model coverage. "
+                             f"Ties are equal at {ops.DISPLAY_DECIMALS} decimal place.")
+            result.notes.append(f"Median and range use the same {len(rank_panel.columns)} models in every ranked place.")
+            if result.coverage["units_with_values"] > plan.limit:
+                stability = ops.model_cutoff_membership(
+                    rank_panel, selected=result.facts["selected_keys"], candidates=len(rank_panel),
+                    limit=plan.limit, highest_first=metric.higher_is_worse)
+                result.coverage["shortlist_stability"] = stability
+                if stability.get("variable_membership"):
+                    result.columns.append("Models selecting this place")
+                    for row, unit in zip(result.rows, result.facts["selected_keys"]):
+                        row["Models selecting this place"] = stability["selected_model_counts"].get(unit)
+        else:
+            result.notes.append(f"Ranking uses the published ensemble {plan.statistic}.")
+        return result
+
+    def _compare_places(self, plan: Plan) -> ops.OperationResult:
+        """Each chosen metric for each named place, with matched-model differences for two places."""
+        places, selection = plan.places, (plan.scenario, plan.period, plan.statistic)
+        columns = ["indicator", "units", *(place.label for place in places)]
+        rows, paired_counts = [], 0
+        for metric in plan.metrics:
+            column = metric.column(*selection)
+            values = []
+            for place in places:
+                frame = self.reader.master(metric.slug, place.state)
+                series = frame.loc[frame["district_key"].eq(place.key), column] if column in frame else pd.Series([])
+                value = pd.to_numeric(series, errors="coerce").iloc[0] if len(series) == 1 else np.nan
+                values.append(round(float(value), ops.DISPLAY_DECIMALS) if np.isfinite(value) else None)
+            row = dict(zip(columns, (metric.label, _units(metric), *values)))
+            if len(places) == 2 and metric.has_yearly_models and not plan.snapshot:
+                try:
+                    annual = pd.concat([self.reader.model_windows(metric.slug, state=state, scenario=plan.scenario,
+                                                                  period=plan.period)
+                                        for state in dict.fromkeys(p.state for p in places)], ignore_index=True)
+                    levels = ops.paired_place_levels(annual, places=places, scenario=plan.scenario, period=plan.period)
+                except (KeyError, ValueError, OSError):
+                    levels = pd.DataFrame()
+                if len(levels.columns) >= 2:
+                    differences = levels.iloc[0] - levels.iloc[1]
+                    spread = ops.model_spread(differences)
+                    higher = int(differences.round(ops.DISPLAY_DECIMALS).gt(0).sum())
+                    lower = int(differences.round(ops.DISPLAY_DECIMALS).lt(0).sum())
+                    row.update({"median paired difference": round(spread.median, ops.DISPLAY_DECIMALS),
+                                "model difference range": f"{spread.low:.1f} to {spread.high:.1f}",
+                                "matched models": spread.count, f"models higher in {places[0].district}": higher,
+                                f"models higher in {places[1].district}": lower})
+                    paired_counts += 1
+            rows.append(row)
+        all_columns = list(dict.fromkeys(name for row in rows for name in row))
+        rows = [{name: row.get(name) for name in all_columns} for row in rows]
+        complete = [row for row in rows if all(row[p.label] is not None for p in places)]
+        findings = []
+        for row in complete:
+            values = {p.label: row[p.label] for p in places}
+            best = max(values, key=values.get)
+            findings.append(f"{row['indicator']}: {best} is highest at {values[best]:g} {row['units']}")
+        finding = (f"{len(complete)} of {len(rows)} indicators have values for every place. " + "; ".join(findings) + "."
+                   if complete else "No chosen indicator had published values for every named place.")
+        return ops.OperationResult(
+            "compare_places", "Published indicators by place", all_columns, rows,
+            f"Same scenario, period and ensemble {plan.statistic} for each place. For two places, paired "
+            "differences subtract the second place from the first within each model.",
+            coverage={"indicators_compared": len(complete), "indicators_requested": len(rows),
+                      "indicators_with_paired_models": paired_counts},
+            facts={"key_finding": finding})
+
+    # ----- the written answer --------------------------------------------------------------------
+    @staticmethod
+    def _rank_finding(plan: Plan, result: ops.OperationResult) -> str:
+        """Lead with the computed leader, coverage and shortlist stability (code-written)."""
+        rows, coverage = result.rows, result.coverage
+        if not rows:
+            return "No published values matched this selection."
+        name_field = "block" if plan.level == "block" else "district"
+        leaders = [row for row in rows if row["rank"] == 1]
+        units = _units(plan.metric)
+        names = ", ".join(f"{row[name_field]} ({row['state']})" for row in leaders)
+        verb = "tie for first at" if len(leaders) > 1 else "leads at"
+        text = f"**{names}** {verb} {leaders[0]['value']:g} {units}."
+        if "units_total" in coverage and "units_with_values" in coverage:
+            text += f" {coverage['units_with_values']} of {coverage['units_total']} published {plan.level}s had values."
+        stability = coverage.get("shortlist_stability") or {}
+        if stability.get("variable_membership"):
+            text += (f" {stability['variable_membership']} {plan.level}s enter or leave the top {plan.limit} across "
+                     f"{coverage.get('models_in_rank', 'the')} models.")
+        return text
+
+    def _answer(self, original: str, words: str, plan: Plan, result: ops.OperationResult, trace: list,
+                started: float) -> Answer:
+        finding = str(result.facts.get("key_finding") or (self._rank_finding(plan, result) if plan.task == "rank"
+                                                           else self._code_summary(result)))
+        lead = self._lead(words, plan)
+        problems: list[str] = []
+        bad: list[str] = []
+        text = finding
+        if plan.task in EXPLAINED_TASKS and result.rows:
+            try:
+                prose, bad, problems = self._explain(original, plan, result, trace)
+                if prose and prose != finding:
+                    text = f"{finding}\n\n{prose}"
+            except ModelError as exc:
+                trace.append({"step": "explain", "error": str(exc)})
+        if plan.task == "daily":
+            text = "\n\n".join(part for part in (finding, result.facts.get("scope"), result.facts.get("conditions"),
+                                                 result.facts.get("coverage_text")) if part)
+            plan.analysis_source = result.facts.get("source_label")
+        text = "\n\n".join([*lead, text]) if lead else text
+        notes = self._disclosures(plan, result, words)
+        if problems:
+            notes.insert(0, "Check: the written explanation did not pass the checks, so only the finding written by "
+                            "code is shown.")
+        table = ({"title": result.title, "columns": result.columns, "rows": result.rows} if result.rows else None)
+        chart = None
+        if plan.task == "daily" and result.facts.get("annual_rows"):
+            chart = {"title": f"Annual {plan.daily_query.statistic} ({result.facts['units']}) · "
+                              f"{result.facts['source_label']}",
+                     "source": result.facts["source_label"], "rows": result.facts["annual_rows"]}
+        return Answer("analysis", text, table=table, plan=plan, notes=notes, trace=trace, chart=chart,
+                      seconds=time.perf_counter() - started, unverified_numbers=bad, coverage=result.coverage)
+
+    def _lead(self, words: str, plan: Plan) -> list[str]:
+        """Opening lines written by code: what was measured and what the user did not state."""
+        lines: list[str] = []
+        if plan.metrics and plan.task not in ("method",):
+            labels = ", ".join(m.label for m in plan.metrics)
+            lines.append(f"Indicator{'s' if len(plan.metrics) > 1 else ''} used: {labels}."
+                         + (f" {self._readable(plan.reason)}" if plan.reason and not unsupported_claims(plan.reason)
+                            else ""))
+        if plan.alternatives and plan.task not in ("method", "daily"):
+            # Choose and disclose (CHG-1069b): the user can ask for another published measure instead.
+            lines.append("Other published measures of this: " + ", ".join(plan.alternatives) + ".")
+        if plan.task != "method" and RISK_QUESTION_RE.search(words):
+            lines.append("This measures a climate hazard, not overall risk: risk also depends on who is exposed and "
+                         "how well they can cope.")
+        if plan.task != "method" and TODAY_RE.search(words):
+            lines.append("Current observed conditions are not shown: every value is a climate-model estimate.")
+        if plan.snapshot:
+            lines.append("Flood values are a present-day snapshot from the JRC flood model, with no future scenario.")
+        elif plan.task not in ("method", "daily"):
+            # Selection honesty (user ruling 2026-11-29, CHG-1044): "your question gave no X" only for a real
+            # default; a value the assistant read from the wording is called its reading, never a default.
+            readings = []
+            for name, field, value in (("time period", "period", plan.period),
+                                       ("emissions scenario", "scenario", SCENARIO_LABELS.get(plan.scenario,
+                                                                                               plan.scenario))):
+                choice = plan.origins.get(field)
+                if choice is not None and not choice.inherited and choice.origin != USER:
+                    readings.append((name, value, choice.origin == DEFAULT, choice.quote))
+            defaults = [(n, v) for n, v, is_default, _ in readings if is_default]
+            quoted = [(n, v, q) for n, v, is_default, q in readings if not is_default and q]
+            interpreted = [(n, v) for n, v, is_default, q in readings if not is_default and not q]
+            if defaults and plan.scenario != "historical":
+                lines.append(f"Your question gave no {' or '.join(n for n, _ in defaults)}, so this uses "
+                             f"{' under '.join(v for _, v in defaults)} (draft default{'s' if len(defaults) > 1 else ''}).")
+            if quoted:
+                # CHG-1084: name the user's words behind each reading (ruling 7 wording).
+                lines.append("The assistant read " + " and ".join(f"\u201c{q}\u201d as {v} for the {n}" for n, v, q in quoted)
+                             + "; this is its interpretation, so check it matches what you meant.")
+            if interpreted:
+                lines.append("The assistant read your question as "
+                             + " and ".join(f"{v} for the {n}" for n, v in interpreted)
+                             + "; this is its interpretation, not a default, so check it matches what you meant.")
+        if plan.task not in ("method", "daily"):
+            lines += plan.selection_notes  # time after 2080, short horizons, unpublished low-emission path (CHG-1079)
+        return lines
+
+    def _disclosures(self, plan: Plan, result: ops.OperationResult, words: str) -> list[str]:
+        notes = list(result.notes)
+        coverage = result.coverage
+        if coverage.get("units_missing") and plan.task == "rank" and not plan.conditions:
+            notes.append(f"{coverage['units_missing']} of {coverage['units_total']} {plan.level}s have no value and "
+                         "are excluded.")
+        if plan.origins and plan.task not in ("method", "daily"):
+            parts = [(f"compared with {plan.compare_scenario} {plan.compare_period}" if name == "compare_period"
+                      else str(getattr(plan, name))) + f" — {choice.describe(draft=name not in REVIEWED_DEFAULTS)}"
+                     for name, choice in plan.origins.items()]
+            notes.append("Selection: " + "; ".join(parts) + ".")
+        if plan.statistic_note:
+            notes.append(plan.statistic_note)
+        if result.method:
+            notes.append(f"Method: {result.method}")
+        climate_model = [m for m in plan.metrics if not m.is_snapshot and m.slug != "relative_sea_level_change_mm"]
+        families = ("heat", "climate-model") if climate_model or plan.task == "profile" else ("heat",)
+        for rule in rules_for([m.slug for m in plan.metrics], families):
+            if rule.enforcement == "disclose" and rule.disclosure:
+                notes.append(rule.disclosure)
+        return notes
+
+    def _readable(self, text: str) -> str:
+        """Replace metric ids with their labels and list syntax with plain text."""
+        for slug in sorted(self.catalogue, key=len, reverse=True):
+            text = text.replace(slug, self.catalogue[slug].label)
+        return re.sub(r"\[([^\[\]]*)\]", lambda m: re.sub(r"['\"]", "", m.group(1)), text)
+
+    # ----- explanation and its checks ------------------------------------------------------------
+    def _allowed_numbers(self, plan: Plan, result: ops.OperationResult) -> list[float]:
+        allowed = result.numbers() + [float(plan.limit)]
+        if plan.threshold is not None:
+            allowed.append(plan.threshold.value)
+        allowed += [condition.value for _, condition in plan.conditions]
+        for period in (plan.period, plan.compare_period or "", DEFAULTS["baseline_period"]):
+            allowed += [float(x) for x in re.findall(r"\d{4}", period)]
+        allowed += [2.0, 4.5, 5.0, 8.5, 245.0, 585.0, 10.0, ops.HISTORICAL_LAST_YEAR]
+        for metric in plan.metrics:
+            allowed += [float(x) for x in re.findall(r"\d+(?:\.\d+)?", metric.label)]
+        return allowed
+
+    @staticmethod
+    def _unverified(text: str, allowed: list[float]) -> list[str]:
+        bad: list[str] = []
+        for token in NUMBER_RE.findall(text):
+            value = float(token.replace(",", ""))
+            if abs(value) <= 3 and value == int(value):
+                continue
+            if not any(abs(abs(value) - abs(a)) <= 0.051 or round(abs(a)) == abs(value) for a in allowed):
+                bad.append(token)
+        return bad
+
+    @staticmethod
+    def _wording_problems(text: str) -> list[str]:
+        problems: list[str] = []
+        if unsupported_claims(text):
+            problems.append("Do not describe the values as risk or vulnerability: the data measures a hazard.")
+        if re.search(r"\b(?:was|were|have been|has been)\s+(?:observed|measured|recorded)\b|"
+                     r"\b(?:observations?|station records?) (?:show|report|indicate)\b", text, re.I):
+            problems.append("The values come from climate models; do not describe them as observations.")
+        return problems
+
+    @staticmethod
+    def _code_summary(result: ops.OperationResult) -> str:
+        items = []
+        for row in result.rows[:10]:
+            items.append(", ".join(f"{c} {row[c]}" for c in result.columns if row.get(c) is not None))
+        return f"{result.title}: " + "; ".join(items) + "." if items else result.title
+
+    def _explain(self, question: str, plan: Plan, result: ops.OperationResult,
+                 trace: list) -> tuple[str, list[str], list[str]]:
+        payload = {"plan": plan.summary(), "scenario_label": SCENARIO_LABELS.get(plan.scenario, plan.scenario),
+                   "title": result.title, "columns": result.columns, "rows": result.rows[:20],
+                   "facts": {k: v for k, v in result.facts.items() if k != "selected_keys"}, "notes": result.notes}
+        user = (f"Question: {question}\n\nResult data:\n{json.dumps(payload, default=str)}\n\n"
+                "The key finding is already shown to the user; add the supporting values and what they mean, in "
+                "plain sentences.")
+        messages = [{"role": "system", "content": self._EXPLAIN_PROMPT}, {"role": "user", "content": user}]
+        allowed = self._allowed_numbers(plan, result)
+        text, bad, problems = "", [], []
+        for attempt in (1, 2):
+            reply = self.model.chat(messages)
+            text = reply.text.strip()
+            bad = self._unverified(text, allowed)
+            problems = (["Write plain sentences, not JSON."] if text.startswith(("{", "[")) else [])
+            if bad:
+                problems.append(f"These numbers are not in the result: {bad}. Use only numbers from the result.")
+            problems += self._wording_problems(text) + analysis_claim_errors(text, result)
+            trace.append({"step": "explain", "attempt": attempt, **reply.trace_metrics(), "unverified": bad,
+                          "problems": problems})
+            if not problems:
+                return text, [], []
+            messages += [{"role": "assistant", "content": text}, {"role": "user", "content": " ".join(problems)}]
+        return "", bad, problems
+
+    @staticmethod
+    def _modeled_source(plan: Plan) -> str:
+        if plan.snapshot:
+            return "JRC present-day river flood model"
+        projection = f"future climate-model projections under {SCENARIO_LABELS.get(plan.scenario, plan.scenario)}"
+        if plan.scenario == "historical":
+            return "Historical climate-model simulations"
+        if plan.compare_scenario == "historical" or plan.task in ("profile", "model_agreement", "spatial_agreement",
+                                                                   "threshold_crossing"):
+            return f"Historical climate-model simulations and {projection}"
+        return projection[0].upper() + projection[1:]
+
+    def _audit(self, answer: Answer) -> Answer:
+        """Last check over every public field: no risk or vulnerability claims survive."""
+        removed = [n for n in answer.notes if unsupported_claims(n)]
+        answer.notes = [n for n in answer.notes if n not in removed]
+        claims = unsupported_claims(answer.text)
+        if claims:
+            answer.text = GENERIC_DECLINE if answer.kind == "unsupported" else (
+                "The written answer did not pass the checks; see the table below.")
+        if removed or claims:
+            answer.trace.append({"step": "audit", "removed_notes": removed, "text_claims": claims, "seconds": 0.0})
+        if answer.kind == "analysis" and answer.plan and answer.table and answer.plan.task != "method":
+            source = answer.plan.analysis_source or self._modeled_source(answer.plan)
+            answer.plan.analysis_source = source
+            answer.table["source"] = source
+            if answer.plan.task != "daily":
+                answer.notes.append(f"Data: {source}.")
+        return answer

@@ -1,0 +1,1165 @@
+"""Model-led planning: the model proposes, code checks and never substitutes (CHG-1015).
+
+Two short model steps suit a small model (ARCHITECTURE.md "Direction", rulings 1-4 and 9):
+
+1. **Task.** Classify the request and extract places, geography, selections and any daily
+   fields. Output follows ``TASK_SCHEMA``.
+2. **Metrics.** For tasks that need metrics, code passes a shortlist of metric cards and the
+   model picks the metric(s), states a one-line reason and any user-stated cutoffs, or asks
+   a clarifying question. Output follows ``METRIC_SCHEMA``.
+
+Code validates each step against the catalogue, the published selections and the user's
+words. A failed check returns its reason to the model (at most ``MAX_REVISIONS`` times);
+code never replaces the model's operation or metric with its own choice. Cutoffs must come
+from the user: a number in a proposed cutoff that does not appear in the conversation is
+sent back. Place names that match several districts always become a clarification.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import time
+from dataclasses import asdict, dataclass, field
+from datetime import date
+from typing import Any, Optional
+
+from india_resilience_tool.assistant.catalogue import DEFAULTS, SNAPSHOT, MetricEntry
+from india_resilience_tool.assistant.context import (
+    BASELINE, DEFAULT, MODEL, USER, Choice, StatedSelections, literal_value, named_periods, named_scenarios,
+    normalise_quote, quote_in,
+    selection_only, stated_selections, stated_statistic,
+)
+from india_resilience_tool.assistant.daily_climate import (
+    DAILY_OPERATIONS, DAILY_SOURCES, DAILY_STATISTICS, DailyQuery, DailyRequest, DailyRequestError, build_daily_query,
+)
+from india_resilience_tool.assistant.data import Place, resolve_place
+from india_resilience_tool.assistant.llm import ChatModel, ModelError, parse_json
+from india_resilience_tool.assistant.metric_cards import CARDS, CARDS_BY_SLUG, MetricCard
+from india_resilience_tool.assistant.operations import Condition
+from india_resilience_tool.data.daily_climate import DailyClimateReader, DailyProduct
+
+TASKS = ("profile", "rank", "compare_places", "compare_periods", "threshold_crossing", "model_agreement",
+         "spatial_agreement", "screen", "daily", "method", "advice", "unsupported", "clarify")
+#: Tasks whose metrics the model chooses in step 2.
+METRIC_TASKS = frozenset({"rank", "compare_places", "compare_periods", "threshold_crossing", "model_agreement",
+                          "spatial_agreement", "screen", "method"})
+SINGLE_PLACE_TASKS = frozenset({"profile", "compare_periods", "threshold_crossing", "model_agreement", "daily"})
+SINGLE_METRIC_TASKS = frozenset({"compare_periods", "threshold_crossing", "model_agreement", "spatial_agreement"})
+YEARLY_MODEL_TASKS = frozenset({"threshold_crossing", "model_agreement", "spatial_agreement"})
+#: Tasks whose scope is one state, or all of India when no state is given.
+STATE_SCOPED_TASKS = frozenset({"rank", "spatial_agreement", "screen"})
+UNSUPPORTED_CATEGORIES = ("observed_records", "missing_metric", "composite_risk", "other")
+FAMILIES = tuple(sorted({card.family for card in CARDS}))
+COMPARATORS = ("≥", ">", "≤", "<")
+MAX_REVISIONS = 2
+MAX_LIMIT = 50
+CARD_SHORTLIST = 10
+SCENARIOS = ("historical", "ssp245", "ssp585")
+
+_NULLABLE_STRING = {"type": ["string", "null"]}
+#: Quoted evidence per selection (CHG-1084): no words, no value; code checks the words are the user's.
+EVIDENCE_FIELDS: dict[str, str] = {
+    "scenario": "words about emissions, policy or climate action that set scenario",
+    "period": "words about time that set period",
+    "statistic": "words about averaging or choosing among the models that set statistic",
+    "comparison": "words naming what a change is measured from (a past reference or an earlier period)",
+}
+_NULLABLE_NUMBER = {"type": ["number", "null"]}
+
+
+def _described(spec: dict[str, Any], text: str) -> dict[str, Any]:
+    """A schema property with its meaning; the meaning is also written into the prompt (CHG-1067)."""
+    return {**spec, "description": text}
+
+
+TASK_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "task": _described({"type": "string", "enum": list(TASKS)}, "one task from the list above"),
+        "places": _described({"type": "array", "items": {"type": "string"}, "maxItems": 10},
+                             "every place the user names, spelled as written"),
+        "state": _described(_NULLABLE_STRING, "the state the user names, else null"),
+        "level": _described({"type": "string", "enum": ["district", "block"]},
+                            "district, or block only for a ranking within one named state"),
+        "limit": _described({"type": ["integer", "null"]}, "how many places the user wants in a ranking, else null"),
+        "scenario": _described({"type": ["string", "null"], "enum": [*SCENARIOS, None]},
+                               "emissions scenario the user's words set (see Reading the user's words), else null"),
+        "period": _described(_NULLABLE_STRING, "the later 20-year period the user's words set (2020-2040, 2040-2060, "
+                                               "2060-2080, or 1990-2010 with historical), else null"),
+        "statistic": _described({"type": ["string", "null"], "enum": ["mean", "median", None]},
+                                "the ensemble statistic the user's words set, else null"),
+        "compare_scenario": _described({"type": ["string", "null"], "enum": [*SCENARIOS, None]},
+                                       "for a change: the scenario it is measured from, else null"),
+        "compare_period": _described(_NULLABLE_STRING, "for a change: the earlier period it is measured from "
+                                                       "(usually 1990-2010), else null"),
+        "evidence": _described({"type": "object", "properties": {
+            name: _described(_NULLABLE_STRING, text) for name, text in EVIDENCE_FIELDS.items()},
+            "required": list(EVIDENCE_FIELDS)},
+            "the user's exact words behind each selection, copied character for character from the question; null "
+            "when the question says nothing about it. A selection without words behind it must be null"),
+        "families": _described({"type": "array", "items": {"type": "string", "enum": list(FAMILIES)}, "maxItems": 4},
+                               "hazard groups the question is about; [] for profile, advice and unsupported"),
+        "daily": _described({"type": ["object", "null"], "properties": {
+            "variable": _described({"type": "string", "enum": ["pr", "tasmax", "tasmin", "tas"]},
+                                   "pr rainfall, tasmax daily maximum, tasmin daily minimum, tas daily mean temperature"),
+            "source": _described({"type": "string", "enum": list(DAILY_SOURCES)},
+                                 "projection (climate models), or observed only if the user says observed or records"),
+            "first_year": _described({"type": ["integer", "null"]}, "first year the user states, else null"),
+            "last_year": _described({"type": ["integer", "null"]}, "last year the user states, else null"),
+            "months": _described({"type": "array", "items": {"type": "integer"}, "maxItems": 12},
+                                 "month numbers of a season (1-12); [] for the whole year"),
+            "statistic": _described({"type": "string", "enum": list(DAILY_STATISTICS)},
+                                    "count of days meeting the daily condition, longest spell of such days, total, or "
+                                    "mean, per year"),
+            "operation": _described({"type": "string", "enum": list(DAILY_OPERATIONS)},
+                                    "series (yearly values and their average), trend, variability (change in "
+                                    "year-to-year spread), or crossing (when the yearly value first reaches a level)"),
+            "daily_comparator": _described({"type": ["string", "null"], "enum": [*COMPARATORS, None]},
+                                           "comparison for the user's daily threshold, else null"),
+            "daily_value": _described(_NULLABLE_NUMBER, "the user's daily threshold (for example 41 for days above "
+                                                        "41°C), else null"),
+            "annual_comparator": _described({"type": ["string", "null"], "enum": [*COMPARATORS, None]},
+                                            "comparison for the user's yearly level in a crossing, else null"),
+            "annual_value": _described(_NULLABLE_NUMBER, "the user's yearly level in a crossing, else null"),
+            "windows": _described({"type": "array", "items": {"type": "array", "items": {"type": "integer"},
+                                                              "maxItems": 2}, "maxItems": 2},
+                                  "for variability: two [first year, last year] windows to compare, else []"),
+        }, "required": ["variable", "source", "statistic", "operation", "first_year", "last_year", "months",
+                        "daily_comparator", "daily_value", "annual_comparator", "annual_value"]},
+            "only for task daily: the custom calculation on daily series, else null"),
+        "clarify_question": _described(_NULLABLE_STRING, "for task clarify: one short question, else null"),
+        "clarify_options": _described({"type": "array", "items": {"type": "string"}, "maxItems": 4},
+                                      "for task clarify: two to four answers to choose from, else []"),
+        "unsupported_category": _described({"type": ["string", "null"], "enum": [*UNSUPPORTED_CATEGORIES, None]},
+                                           "for task unsupported: why it cannot be answered, else null"),
+        "unsupported_reason": _described(_NULLABLE_STRING, "for task unsupported: one plain sentence, else null"),
+        "low_emission_request": _described({"type": "boolean"},
+                                           "true when the user asks about meeting the Paris targets, strong climate "
+                                           "action or sharp emission cuts (that scenario is not published), else false"),
+    },
+}
+# Every field is required, so the model decides each one (value or null) instead of omitting it: with only
+# some fields required the model dropped state, level and limit (CHG-1068, regression from CHG-1067).
+TASK_SCHEMA["required"] = list(TASK_SCHEMA["properties"])
+
+
+def field_guide(schema: dict[str, Any], indent: str = "") -> str:
+    """One line per schema field with its allowed values and meaning, for the prompt (CHG-1067).
+
+    Generated from the schema sent to the backend, so the prompt and the schema cannot drift.
+    Backends that do not enforce the schema still see every field and what it means.
+    """
+    lines = []
+    for name, spec in schema.get("properties", {}).items():
+        values = [value for value in spec.get("enum", []) if value is not None]
+        allowed = f" [{', '.join(map(str, values))}]" if values and len(values) <= 6 else ""
+        lines.append(f"{indent}- {name}{allowed}: {spec.get('description', '')}")
+        if spec.get("properties"):
+            lines.append(field_guide(spec, indent + "  "))
+    return "\n".join(lines)
+METRIC_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "kind": {"type": "string", "enum": ["choose", "clarify"]},
+        "metrics": {"type": "array", "items": {"type": "string"}, "maxItems": 4},
+        "reason": _NULLABLE_STRING,
+        "conditions": {"type": "array", "items": {"type": "object", "properties": {
+            "metric": {"type": "string"}, "comparator": {"type": "string", "enum": list(COMPARATORS)},
+            "value": {"type": "number"}}, "required": ["metric", "comparator", "value"]}, "maxItems": 4},
+        "threshold": {"type": ["object", "null"], "properties": {
+            "comparator": {"type": "string", "enum": list(COMPARATORS)}, "value": {"type": "number"}}},
+        "clarify_question": _NULLABLE_STRING,
+        "clarify_options": {"type": "array", "items": {"type": "string"}, "maxItems": 4},
+    },
+    "required": ["kind", "metrics", "reason", "clarify_question", "clarify_options"],
+}
+
+METHOD_SUBJECTS = ("published_metric", "composite_index", "external_source")
+
+
+def metric_schema(task: str, slugs: list[str]) -> dict[str, Any]:
+    """The metric-step schema for one call (CHG-1024).
+
+    Metric ids are restricted to the shortlisted cards, so an unknown id cannot be produced.
+    A method question must say what it is about (``subject``) and cannot clarify.
+    """
+    ids = {"type": "string", "enum": list(slugs)}
+    properties = dict(METRIC_SCHEMA["properties"])
+    properties["metrics"] = {"type": "array", "items": ids, "maxItems": 4}
+    condition = dict(properties["conditions"]["items"])
+    condition["properties"] = {**condition["properties"], "metric": ids}
+    properties["conditions"] = {"type": "array", "items": condition, "maxItems": 4}
+    if task in ("screen", "rank"):
+        properties["task"] = {"type": "string", "enum": ["screen", "rank"]}
+    required = list(METRIC_SCHEMA["required"])
+    if task == "method":
+        properties["kind"] = {"type": "string", "enum": ["choose"]}
+        properties["subject"] = {"type": "string", "enum": list(METHOD_SUBJECTS)}
+        required.append("subject")
+    return {**METRIC_SCHEMA, "properties": properties, "required": required}
+
+
+#: The user's rulings on reading everyday wording, written as ideas with examples (CHG-1084 §4.5). One
+#: source: rendered into the task prompt by ``rulings_text``. Examples must not appear in any dev or probe
+#: question (tests/test_assistant_loop.py). Rulings O1-O5, P1-P3 and 9 (2026-12-02/03).
+RULINGS: tuple[tuple[str, str, str, tuple[str, ...]], ...] = (
+    ("scenario", "emissions keep growing with little or no action, or the highest pathway the projections offer",
+     "ssp585", ("emissions left unchecked", "the high-end pathway")),
+    ("scenario", "the climate policies already in place, or a middle emissions pathway", "ssp245",
+     ("as currently legislated",)),
+    ("scenario", "deep or rapid emission cuts, or meeting a warming target: that scenario is not published, so use "
+     "ssp245 and set low_emission_request true", "ssp245", ("net zero reached early",)),
+    ("scenario", "words about how fast emissions grow today describe the scenario, not the time",
+     "set the scenario only; period stays null without time words", ()),
+    ("period", "a span or an age counted from today's date", "the period containing its end year",
+     ("thirty years on", "when today's students retire")),
+    ("period", "the next few years or the coming decade (code adds a note that projections are 20-year averages)",
+     "2020-2040", ("shortly",)),
+    ("period", "around the middle of the century", "2040-2060", ("halfway through the century",)),
+    ("period", "far ahead, late in the century, or after 2080 (the latest published period)", "2060-2080",
+     ("generations from now",)),
+    ("period", "no horizon at all", "null", ("someday",)),
+    ("statistic", "an average over the models", "mean", ("pooling all the models",)),
+    ("statistic", "the central or middle model", "median", ("the midpoint model",)),
+    ("statistic", "a range or spread across the models is not a statistic", "null", ()),
+    ("comparison", "a past reference set against a later time", "compare_scenario historical, compare_period "
+     "1990-2010", ("than our grandparents knew",)),
+    ("comparison", "two later periods: the earlier one is the comparison, under the same scenario",
+     "compare_period = the earlier period", ()),
+    ("any", "words that describe the measure (longest, most, heaviest, hottest) or the place are not selections",
+     "null", ()),
+)
+
+
+def rulings_text() -> str:
+    """The rulings table as prompt lines (CHG-1084 §4.5)."""
+    lines = ["Reading the user's words (user rulings). For each selection, copy the user's words into evidence, then",
+             "set the value; with no words behind it, leave both null. Your reading is shown to the user with the words:"]
+    for field_name, idea, value, examples in RULINGS:
+        example = f" (e.g. {', '.join(repr(e) for e in examples)})" if examples else ""
+        lines.append(f"- {field_name}: {idea}{example} -> {value}")
+    return "\n".join(lines)
+
+
+_TASK_GUIDE = """You read a user's question about climate in Indian districts and blocks and return a JSON task.
+You never compute numbers. Code runs the analysis on published climate-model data.
+Today's date is {today}.
+
+JSON fields (allowed values in brackets):
+{fields}
+
+Tasks:
+- profile: overview of one place's climate hazards in general, when no single hazard is named ("main concerns",
+  "what should it prepare for"). places = [one place].
+- rank: top or bottom places by one metric. Use state (or places as a list of candidates) for scope, [] and no state for all India. Use limit.
+- compare_places: two to ten named places side by side, on one or more metrics. Use for "how or why does A differ from B"; the answer reports values only.
+- compare_periods: one place and one named hazard: how much or how many, how it will change, "show" or "tell me
+  about" it, whether it will rise. The answer gives the value and its change from 1990-2010, so use it even when no
+  period, scenario or threshold is given (defaults apply). Also for a change between two periods or scenarios.
+- threshold_crossing: when one place's yearly value of a published metric first reaches a user-stated level.
+- model_agreement: do climate models agree on the direction of change for one place and one metric ("do the models
+  agree", "what do most models say").
+- spatial_agreement: do models agree on which districts change most (within a state or India).
+- screen: districts meeting two or more conditions on different metrics (for example hot AND dry).
+- daily: a custom calculation on daily series (user-chosen daily threshold, spells, seasonal totals, trends, variability, onset of an annual count) for one district. Fill "daily". Not for published hazards such as hot days,
+  extreme heat days, hot nights or cold nights without a threshold the user states: those are compare_periods or rank.
+- method: how a published indicator is calculated, or questions about a composite index.
+- advice: what someone should do (actions, policies, interventions, preventing deaths or illness).
+- unsupported: outside what the data can answer; give unsupported_category and unsupported_reason.
+- clarify: the request is too ambiguous to classify; give clarify_question and two to four clarify_options.
+
+Decision rules (apply in order):
+1. A question asking which actions, policies or interventions someone should take is advice. "What should
+   <place> worry about" or "prepare for" asks about hazards: that is profile. "Should I worry about <hazard>" or
+   "where is it most dangerous" asks about a hazard, not advice.
+2. A question about one place's hazards in general is profile; about one named hazard in one place it is
+   compare_periods, even with no period, scenario or threshold given.
+3. Never use unsupported or clarify because a period, scenario, statistic or threshold is missing: defaults apply,
+   and the next step chooses among the published metrics. Never ask what threshold or definition a hazard uses.
+4. "Most", "highest", "longest", "coldest", "worst", "top" across places is rank, even without a number.
+5. Use screen only when the user joins two or more conditions on different hazards (both ... and ...).
+6. A change between two periods or scenarios for one place is compare_periods; set period to the later
+   period and compare_period to the earlier one (default 1990-2010).
+7. "When will ... reach N" on a published metric is threshold_crossing; on a temperature no metric uses, daily.
+8. Use daily with source "observed" only if the user says observed, observations or records.
+
+Rules:
+- families: hazard groups the question is about: {families}. Leave [] for profile, advice and unsupported.
+- Put every place the user names in places, spelled as written. Use state only if the user names it.
+{rulings}
+- "historical" with 1990-2010 is a model simulation of past years, not observations or today's climate.
+- Never invent a number. Thresholds and cutoffs come only from the user's words.
+- Published temperature thresholds: daily maximum 30 and 35°C, nights above 25 and 28°C, nights at or below 10 and 5°C,
+  days at or below 15°C. A different threshold (for example days above 40°C) needs task daily.
+- Published hazards, which never need a threshold from the user: hot days, extreme heat days, hottest day of the year,
+  hot or tropical nights, warm spells, heatwaves, cold nights, cold days, wet-bulb or humid heat, outdoor heat stress,
+  heavy or very heavy rain days, wettest day or five days, dry spells, drought months, river flood depth and extent,
+  sea level.
+- Questions about observed weather records use daily with source "observed".
+- Return only the JSON task.
+
+Examples (fields not shown are null or []):
+Q: Which three districts in Madhya Pradesh will have the most nights above 25°C?
+A: {{"task": "rank", "places": [], "state": "Madhya Pradesh", "limit": 3, "families": ["night-time heat"]}}
+Q: How many days above 41°C will Nagpur have each year in 2041-2060?
+A: {{"task": "daily", "places": ["Nagpur"], "families": ["daytime heat"], "daily": {{"variable": "tasmax",
+   "source": "projection", "first_year": 2041, "last_year": 2060, "months": [], "statistic": "count",
+   "operation": "series", "daily_comparator": ">", "daily_value": 41, "annual_comparator": null, "annual_value": null}}}}
+Q: Is the observed monsoon rainfall in Pune trending up?
+A: {{"task": "daily", "places": ["Pune"], "families": ["extreme rainfall"], "daily": {{"variable": "pr",
+   "source": "observed", "first_year": null, "last_year": null, "months": [6, 7, 8, 9], "statistic": "total",
+   "operation": "trend", "daily_comparator": null, "daily_value": null, "annual_comparator": null, "annual_value": null}}}}
+Q: Which Bihar districts have more than 100 hot days and more than 2 drought months?
+A: {{"task": "screen", "places": [], "state": "Bihar", "families": ["daytime heat", "drought"]}}
+Q: Which districts of Assam have the longest wet spells?
+A: {{"task": "rank", "places": [], "state": "Assam", "families": ["extreme rainfall"]}}
+   ("longest" describes the measure: every evidence field is null, so scenario, period and statistic are null)
+Q: Will Sambalpur get more nights at or below 10°C?
+A: {{"task": "compare_periods", "places": ["Sambalpur"], "compare_scenario": "historical", "compare_period": "1990-2010",
+   "families": ["cold"]}}
+Q: How many warm nights will Gaya have by 2050?
+A: {{"task": "compare_periods", "places": ["Gaya"], "period": "2040-2060", "compare_scenario": "historical",
+   "compare_period": "1990-2010", "families": ["night-time heat"], "evidence": {{"scenario": null, "period": "by 2050",
+   "statistic": null, "comparison": null}}}}
+Q: If the world carries on as it is, how will peak wet-bulb heat in Kolkata change by the 2060s?
+A: {{"task": "compare_periods", "places": ["Kolkata"], "scenario": "ssp585", "period": "2060-2080",
+   "compare_scenario": "historical", "compare_period": "1990-2010", "families": ["humid heat"], "evidence": {{"scenario":
+   "If the world carries on as it is", "period": "by the 2060s", "statistic": null, "comparison": null}}}}
+Q: How will warm nights in Indore change by late century under SSP2-4.5?
+A: {{"task": "compare_periods", "places": ["Indore"], "scenario": "ssp245", "period": "2060-2080",
+   "compare_scenario": "historical", "compare_period": "1990-2010", "families": ["night-time heat"], "evidence":
+   {{"scenario": "under SSP2-4.5", "period": "by late century", "statistic": null, "comparison": null}}}}
+Q: Pooling all the models, how many cold nights will Shimla have in 2060-2080?
+A: {{"task": "compare_periods", "places": ["Shimla"], "period": "2060-2080", "statistic": "mean", "families": ["cold"],
+   "evidence": {{"scenario": null, "period": "in 2060-2080", "statistic": "Pooling all the models", "comparison": null}}}}"""
+
+_METRIC_GUIDE = """You choose which published metric(s) answer the user's question, from the cards below.
+Each card says what the metric measures, what it is for and what it cannot show.
+
+Decision rules (apply in order):
+0. For a follow-up, keep the previous metric(s) unless the new message asks about a different hazard or measure.
+   "Mean" or "median" means the ensemble statistic, not a metric.
+1. If the user names a metric, a quantity or a threshold that a card measures (for example "days at or above
+   35°C", "five-day rainfall", "tropical nights", "dry spells"), choose that card. Never clarify then.
+2. If one card clearly fits the concern, choose it and say why in one sentence.
+3. If the question names one hazard or measure and several cards measure it (for example several rainfall or
+   humid-heat cards), choose the card that fits best and say why; the answer lists the other cards. Never clarify then.
+4. Clarify only when the question names no single hazard (a broad concern across hazards) and the cards would rank
+   or compare places differently.
+5. Numbers in conditions and threshold come only from the user's words.
+
+Rules:
+- Choose the metric that clearly fits best and give a one-sentence reason a planner would understand.
+- If a broad concern has plausible readings that would give materially different answers (for example "heat
+  risk" could mean daytime extremes, hot nights, humid heat or outdoor work), return kind "clarify" with a short
+  question and two to four options taken from the cards. Do not use the word "risk" in the question.
+- Never invent a cutoff, weight or composite score. conditions and threshold may only use numbers the user
+  stated. If a screen or threshold needs a number the user did not give, return kind "clarify" and ask for it.
+- Task "{task}": {task_rule}
+- Use metric ids exactly as written on the cards.
+- Return only the JSON.
+
+Examples (fields not shown are null or []):
+Question "Which three districts in Madhya Pradesh will have the most nights above 25°C?", task rank:
+{{"kind": "choose", "metrics": ["tasmin_tropical_nights_gt25"], "reason": "It counts nights above 25°C, the threshold asked."}}
+Question "Which Bihar districts have more than 100 hot days and more than 2 drought months?", task screen:
+{{"kind": "choose", "metrics": ["txge35_extreme_heat_days", "spi3_count_months_lt_minus1"],
+ "reason": "Hot days and drought months as stated.", "conditions": [{{"metric": "txge35_extreme_heat_days",
+ "comparator": ">", "value": 100}}, {{"metric": "spi3_count_months_lt_minus1", "comparator": ">", "value": 2}}]}}
+Question "Where is heat worst in Kerala?", task rank:
+{{"kind": "clarify", "metrics": [], "clarify_question": "Which kind of heat matters for your decision?",
+ "clarify_options": ["Very hot days", "Hot nights", "Humid heat", "Heat stress for outdoor work"]}}"""
+
+_TASK_RULES = {
+    "rank": ("choose one metric; add at most one condition the user stated as a filter. If the user joins "
+             "conditions on two hazards with cutoffs, set task to screen."),
+    "compare_places": "choose one to four metrics that answer the comparison.",
+    "compare_periods": "choose one metric.",
+    "threshold_crossing": "choose one metric and give the user's threshold in that metric's units.",
+    "model_agreement": "choose one metric.",
+    "spatial_agreement": "choose one metric.",
+    "screen": ("choose two or more metrics and give one user-stated condition for each. If the user asks for the "
+               "most/longest/highest on one measure and gives no cutoffs, set task to rank instead."),
+    "method": ("set subject: published_metric when the user asks how one IRT indicator is calculated (list it in "
+               "metrics); composite_index when the user asks about an overall score, index or rating that combines "
+               "indicators (its weights, inputs or how it is combined) - IRT publishes no such score, so metrics is [] "
+               "and individual indicators are not listed in its place; external_source for an index from another "
+               "organisation or tool (metrics [])."),
+}
+_NUMBER = re.compile(r"[−-]?\d+(?:\.\d+)?")
+
+
+@dataclass
+class Plan:
+    """A checked plan: an analysis to run, a clarification to ask, or a decline."""
+
+    kind: str  # "analysis", "clarify" or "unsupported"
+    task: Optional[str] = None
+    #: Hazard groups the task step found in the question (its ``families``): one group means a named hazard.
+    families: list[str] = field(default_factory=list)
+    #: Other published measures of the chosen hazard, listed in the answer (choose and disclose, CHG-1069b).
+    alternatives: list[str] = field(default_factory=list)
+    metrics: list[MetricEntry] = field(default_factory=list)
+    reason: Optional[str] = None
+    places: list[Place] = field(default_factory=list)
+    state: Optional[str] = None
+    level: str = "district"
+    limit: int = 5
+    scenario: str = DEFAULTS["scenario"]
+    period: str = DEFAULTS["period"]
+    statistic: str = DEFAULTS["statistic"]
+    compare_scenario: Optional[str] = None
+    compare_period: Optional[str] = None
+    origins: dict[str, Choice] = field(default_factory=dict)
+    conditions: list[tuple[MetricEntry, Condition]] = field(default_factory=list)
+    threshold: Optional[Condition] = None
+    daily_query: Optional[DailyQuery] = None
+    daily_product: Optional[DailyProduct] = None
+    clarify_question: Optional[str] = None
+    clarify_options: list[str] = field(default_factory=list)
+    unsupported_category: Optional[str] = None
+    unsupported_reason: Optional[str] = None
+    snapshot: bool = False
+    method_subject: Optional[str] = None
+    computed_statistic: Optional[str] = None
+    analysis_method: Optional[str] = None
+    analysis_source: Optional[str] = None
+    #: Disclosure when an unstated statistic falls back to the only one published (CHG-1038).
+    statistic_note: Optional[str] = None
+    #: Disclosures the selections need: time after 2080, a horizon under ten years, an unpublished
+    #: low-emission scenario (user rulings O1, O3 and P1; CHG-1079).
+    selection_notes: list[str] = field(default_factory=list)
+
+    @property
+    def metric(self) -> Optional[MetricEntry]:
+        """The first chosen metric, if any."""
+        return self.metrics[0] if self.metrics else None
+
+    @property
+    def operation(self) -> Optional[str]:
+        """Alias of ``task`` for presentation code."""
+        return self.task
+
+    def summary(self) -> dict[str, Any]:
+        """Compact, JSON-safe view for traces, follow-ups and the explanation prompt."""
+        fields: dict[str, Any] = {
+            "kind": self.kind, "task": self.task, "metrics": [m.slug for m in self.metrics], "reason": self.reason,
+            "places": [p.label for p in self.places], "state": self.state, "level": self.level, "limit": self.limit,
+            "scenario": self.scenario, "period": self.period, "statistic": self.statistic,
+            "origins": {k: {"origin": c.origin, "inherited": c.inherited, **({"quote": c.quote} if c.quote else {})}
+                        for k, c in self.origins.items()},
+        }
+        if self.compare_period:
+            fields["compare"] = [self.compare_scenario, self.compare_period]
+        if self.conditions:
+            fields["conditions"] = [{"metric": m.slug, "comparator": c.comparator, "value": c.value}
+                                    for m, c in self.conditions]
+        if self.threshold:
+            fields["threshold"] = {"comparator": self.threshold.comparator, "value": self.threshold.value}
+        if self.daily_query is not None:
+            fields["daily_query"] = asdict(self.daily_query)
+        if self.unsupported_category:
+            fields["unsupported_category"] = self.unsupported_category
+        if self.computed_statistic:
+            fields["computed_statistic"] = self.computed_statistic
+        return fields
+
+
+@dataclass(frozen=True)
+class Turn:
+    """What the planner needs from the conversation."""
+
+    question: str
+    previous: Optional[Plan] = None
+    pending_question: Optional[str] = None
+    pending_asked: Optional[str] = None
+
+    @property
+    def words(self) -> str:
+        """Every user-written text the plan may rely on."""
+        return "\n".join(part for part in (self.pending_question, self.question) if part)
+
+    def prompt(self) -> str:
+        """The user message for the model."""
+        if self.pending_question:
+            return (f"Original question: {self.pending_question}\nYou asked: {self.pending_asked}\n"
+                    f"The user replied: {self.question}\nReturn the plan for the original question using the reply.")
+        if self.previous is not None:
+            return (f"Previous plan (keep its fields unless the new message changes them): "
+                    f"{json.dumps(self.previous.summary(), ensure_ascii=False)}\n\nNew message: {self.question}\n"
+                    "evidence quotes only words in the new message; a value kept from the previous plan needs no "
+                    "evidence.")
+        return self.question
+
+
+def shortlist_cards(question: str, families: list[str], catalogue: dict[str, MetricEntry],
+                    limit: int = CARD_SHORTLIST, *, keep: tuple[str, ...] | list[str] = ()) -> list[MetricCard]:
+    """Cards most relevant to the question: named families first, then word overlap.
+
+    This narrows what the model reads; it does not choose. The model may name any metric
+    on the shortlist; a metric named in the question, and the previous answer's metrics in a
+    follow-up (``keep``, CHG-1081), are always included first.
+    """
+    words = _stems(question)
+    def overlap(card: MetricCard) -> int:
+        text = " ".join((card.slug.replace("_", " "), card.family, card.measures, *card.use_for,
+                         catalogue[card.slug].label))
+        return len(words & _stems(text))
+    eligible = [card for card in CARDS if card.slug in catalogue]
+    numbers = set(re.findall(r"\d+(?:\.\d+)?", question))
+    def names_it(card: MetricCard) -> bool:
+        label = catalogue[card.slug].label.lower()
+        threshold = set(re.findall(r"\d+(?:\.\d+)?", label))
+        return card.slug in question or label in question.lower() or bool(threshold and threshold <= numbers
+                                                                            and overlap(card) >= 2)
+    named = [CARDS_BY_SLUG[slug] for slug in keep if slug in CARDS_BY_SLUG and slug in catalogue]
+    by_name = named_metric(question, catalogue)  # "extreme heat days" without the bracket (CHG-1069d)
+    named += [card for card in eligible if names_it(card) or card.slug == by_name]
+    ranked = sorted(eligible, key=lambda card: (-(overlap(card) + 2 * (card.family in families)), card.slug))
+    return list(dict.fromkeys([*named, *ranked]))[:max(limit, len(named))]
+
+
+def _card_text(card: MetricCard, entry: MetricEntry) -> str:
+    related = "; ".join(f"{slug}: {why}" for slug, why in card.related)
+    return (f"- {card.slug} — {entry.label} [{entry.units}]. Measures: {card.measures} Use for: "
+            f"{'; '.join(card.use_for)}. Not for: {card.not_for}"
+            + (f" Related: {related}." if related else "") + (f" Note: {card.notes}" if card.notes else ""))
+
+
+class Planner:
+    """Turns a user turn into a checked ``Plan`` with at most two short model steps."""
+
+    def __init__(self, model: ChatModel, catalogue: dict[str, MetricEntry], places: list[Place],
+                 daily: Optional[DailyClimateReader] = None, *, today: Optional[date] = None,
+                 step_think: Optional[dict[str, Any]] = None) -> None:
+        """
+        Args:
+            today: Date written into the task prompt; the current date when omitted (CHG-1067).
+            step_think: Reasoning setting per planning step ("task", "metrics") that overrides the
+                model's own for that step only (CHG-1084 D4); steps not listed use the model's setting.
+        """
+        self.step_think = dict(step_think or {})
+        self.model = model
+        self.catalogue = catalogue
+        self.places = places
+        self.daily = daily
+        self.today = today
+
+    def task_prompt(self) -> str:
+        """The task-step system prompt: guide, today's date and the generated field list (CHG-1067)."""
+        today = self.today or date.today()
+        return _TASK_GUIDE.format(families=", ".join(FAMILIES), today=today.strftime("%d %B %Y"),
+                                  fields=field_guide(TASK_SCHEMA), rulings=rulings_text())
+
+    # ----- model steps ---------------------------------------------------------------------
+    def _ask_model(self, system: str, user: str, schema: dict[str, Any], check, trace: list,
+                   step: str) -> tuple[Optional[dict[str, Any]], list[str]]:
+        """Ask, check, and send failed checks back at most ``MAX_REVISIONS`` times."""
+        messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
+        errors: list[str] = []
+        think = self.step_think.get(step)
+        for attempt in range(1, MAX_REVISIONS + 2):
+            reply = self.model.chat(messages, schema=schema, **({"think": think} if think is not None else {}))
+            checked = time.perf_counter()
+            try:
+                raw = parse_json(reply.text)
+                errors = check(raw)
+            except ModelError as exc:
+                raw, errors = None, [str(exc)]
+            except (TypeError, ValueError, KeyError, AttributeError) as exc:
+                # A malformed field (for example objects where ids belong) goes back to the model.
+                errors = [f"a field has the wrong type ({exc}); follow the JSON schema exactly"]
+            trace.append({"step": step, "attempt": attempt, **({"think": think} if think is not None else {}),
+                          **reply.trace_metrics(), "raw": raw, "errors": errors,
+                          "check_seconds": round(time.perf_counter() - checked, 4)})
+            if not errors:
+                return raw, []
+            messages += [{"role": "assistant", "content": reply.text},
+                         {"role": "user", "content": "That is not valid: " + "; ".join(errors) + ". Return a corrected JSON."}]
+        return None, errors
+
+    def plan(self, turn: Turn, trace: list) -> tuple[Optional[Plan], list[str]]:
+        """Return a checked plan, or None with the reasons the model could not fix."""
+        system = self.task_prompt()
+        resolved: dict[str, Any] = {}
+
+        def check_task(raw: dict[str, Any]) -> list[str]:
+            resolved.clear()
+            errors, plan = self._check_task(raw, turn)
+            resolved["plan"] = plan
+            return errors
+
+        raw, errors = self._ask_model(system, turn.prompt(), TASK_SCHEMA, check_task, trace, "task")
+        if raw is None:
+            return None, errors
+        plan: Plan = resolved["plan"]
+        if plan.kind != "analysis" or plan.task not in METRIC_TASKS:
+            return plan, []
+        previous = [m.slug for m in turn.previous.metrics if m.slug in self.catalogue] if turn.previous else []
+        cards = shortlist_cards(turn.words, raw.get("families") or [], self.catalogue, keep=previous)
+        system = _METRIC_GUIDE.format(task=plan.task, task_rule=_TASK_RULES[plan.task])
+        follow_up = ("\nPrevious answer used: " + ", ".join(f"{slug} ({self.catalogue[slug].label})" for slug in previous)
+                     + ". Keep it unless the new message asks about a different hazard or measure.") if previous else ""
+        user = (f"Question: {turn.words}\nTask: {plan.task}\nPlaces: {[p.label for p in plan.places]}{follow_up}\n\n"
+                "CARDS:\n" + "\n".join(_card_text(card, self.catalogue[card.slug]) for card in cards))
+
+        def check_metrics(choice: dict[str, Any]) -> list[str]:
+            return self._check_metrics(choice, plan, turn)
+
+        schema = metric_schema(plan.task, [card.slug for card in cards])
+        choice, errors = self._ask_model(system, user, schema, check_metrics, trace, "metrics")
+        if choice is None:
+            return None, errors
+        return plan, []
+
+    # ----- step 1 checks -------------------------------------------------------------------
+    def _resolve_places(self, names: list[str], state: Optional[str]) -> tuple[list[Place], list[str], list[str]]:
+        """Canonical districts, names that matched nothing, and clarification options for ambiguous names."""
+        pool = self.places
+        found: list[Place] = []
+        missing: list[str] = []
+        options: list[str] = []
+        for name in names:
+            match = resolve_place(name, pool, state)
+            if match.kind == "state":
+                continue
+            if not match.matches:
+                missing.append(name)
+            elif len(match.matches) > 1:
+                options += [place.label for place in match.matches]
+            else:
+                found.append(match.matches[0])
+        return list(dict.fromkeys(found)), missing, options
+
+    def _selections(self, plan: Plan, raw: dict[str, Any], turn: Turn) -> list[str]:
+        """Fill scenario, period and statistic: the user's words, then the conversation, then defaults.
+
+        CHG-1084 phase 1: the model quotes the user's words behind each selection (``evidence``). A quote
+        must be in the question (check 1); a value needs a quote unless code reads it or it carries over
+        (check 2); a quote that states a value literally or as a definite time must match (checks 4-5). A
+        value read from everyday wording is disclosed as the assistant's reading of the quote.
+
+        A model value that contradicts what the user wrote is sent back, not overridden. Reference
+        wording ("baseline", "historical", "1990-2010") is the comparison when a later time or
+        scenario is also named, and the selection itself otherwise (CHG-1036). A value the user
+        named anywhere in the question is labelled as theirs, whichever field it sits in.
+        """
+        errors: list[str] = []
+        wording = stated_selections(turn.words, _PERIODS, (self.today or date.today()).year)
+        if wording.baseline_only and (raw.get("scenario") not in (None, BASELINE[0])
+                                      or raw.get("period") not in (None, BASELINE[1])):
+            # Reference wording with a later time the code could not read ("from the baseline if emissions keep
+            # rising"): the reference is the comparison, not a contradiction of the model's reading (CHG-1079).
+            wording = StatedSelections(None, None, baseline_comparison=True, notes=wording.notes)
+        if wording.baseline_comparison and raw.get("scenario") == BASELINE[0]:
+            return ["the user compares a later time with historical 1990-2010: put the later scenario and period "
+                    "in scenario and period (null if not stated), and historical 1990-2010 in compare_scenario "
+                    "and compare_period"]
+        stated = {"scenario": wording.scenario, "period": wording.period, "statistic": stated_statistic(turn.words)}
+        named = {"scenario": named_scenarios(turn.words),
+                 "period": named_periods(turn.words, _PERIODS, (self.today or date.today()).year),
+                 "statistic": {stated["statistic"]} - {None}}
+        evidence = raw.get("evidence") if isinstance(raw.get("evidence"), dict) else {}
+        year = (self.today or date.today()).year
+        for name in ("scenario", "period", "statistic", "comparison"):
+            quote = (evidence.get(name) or "").strip() or None
+            if quote and not quote_in(quote, turn.words):
+                # Check 1 (CHG-1084): quoted evidence must be the user's own words.
+                errors.append(f'evidence.{name} "{quote}" is not in the question: copy the user\'s words exactly, '
+                              f"or use null")
+        quoted = [(name, normalise_quote(evidence.get(name) or "")) for name in ("scenario", "period", "statistic")]
+        quoted = [(name, text) for name, text in quoted if text]
+        for i, (first, a) in enumerate(quoted):
+            for second, b in quoted[i + 1:]:
+                if a in b or b in a:
+                    # Structural (CHG-1084 follow-up): the same words cannot set two selections.
+                    errors.append(f'the words "{evidence[first]}" are quoted for both {first} and {second}: words set '
+                                  f"one selection; use null for the other")
+        for name in ("scenario", "period", "statistic"):
+            proposed, said = raw.get(name), stated[name]
+            if said and proposed and proposed != said:
+                errors.append(f"the user asked for {name} {said}, not {proposed}")
+                continue
+            inherited = turn.previous.origins.get(name) if turn.previous else None
+            quote = (evidence.get(name) or "").strip() or None
+            literal = literal_value(name, quote, _PERIODS, year) if quote else None
+            carried = proposed and inherited is not None and proposed == getattr(turn.previous, name)
+            if proposed and literal and literal != proposed:
+                # Checks 4 and 5: a quote that states a value literally, or a definite time, must match it.
+                errors.append(f'the words "{quote}" give {name} {literal}, not {proposed}')
+                continue
+            if proposed and not quote and not said and proposed not in named[name] and not carried:
+                # Check 2: no words, no value. Stops a period or scenario the user never gave, for any wording.
+                errors.append(f"no words in the question set {name} {proposed}: copy the user's words into "
+                              f"evidence.{name}, or set {name} to null")
+                continue
+            if said:
+                choice = Choice(said, USER)
+            elif proposed in named[name] or (proposed and literal == proposed):
+                choice = Choice(proposed, USER)
+            elif carried:
+                choice = Choice(proposed, inherited.origin, inherited=True, quote=inherited.quote)  # earlier question
+            elif proposed:
+                # Everyday wording the model read: disclosed as its reading of the quoted words (ruling 7, CHG-1084).
+                choice = Choice(proposed, MODEL, quote=quote)
+            elif inherited is not None:
+                choice = Choice(getattr(turn.previous, name), inherited.origin, inherited=True)
+            else:
+                choice = Choice(DEFAULTS[name], DEFAULT)
+            plan.origins[name] = choice
+            setattr(plan, name, choice.value)
+        if plan.period not in _PERIODS:
+            errors.append(f"period must be one of {sorted(_PERIODS)} (mid-century = 2040-2060), not {plan.period!r}")
+        if plan.scenario == "historical" and plan.period != DEFAULTS["baseline_period"]:
+            errors.append(f"historical runs use {DEFAULTS['baseline_period']}")
+        if raw.get("compare_scenario") == BASELINE[0] and raw.get("compare_period") not in (None, BASELINE[1]):
+            # Caught here, where the model can fix it; the metric step cannot change comparison fields (CHG-1079).
+            errors.append("historical model runs cover only 1990-2010: compare with historical 1990-2010, or with an "
+                          "earlier later period under the same scenario as the question")
+        derived_comparison = False
+        later = sorted(p for p in named["period"] if p != BASELINE[1])
+        if plan.task == "compare_periods" and len(later) >= 2 and BASELINE[0] not in named["scenario"]:
+            # Two later periods named ("between the 2030s and the 2070s"): the earlier one is the comparison.
+            if raw.get("compare_period") == BASELINE[1]:
+                errors.append("the user compares two later periods, not the 1990-2010 reference: put the later one in "
+                              "period and the earlier one in compare_period, with the same scenario in compare_scenario")
+            elif not raw.get("compare_period"):
+                raw = {**raw, "compare_scenario": plan.scenario, "compare_period": later[0]}
+                derived_comparison = True  # read by code from two named later periods
+        if plan.origins.get("period") is not None and plan.origins["period"].origin == USER:
+            plan.selection_notes += [note for note in wording.notes if note not in plan.selection_notes]
+        if raw.get("low_emission_request") and plan.scenario == "ssp245":
+            plan.selection_notes.append(LOW_EMISSION_NOTE)
+        compare_period = raw.get("compare_period")
+        if compare_period and compare_period not in _PERIODS:
+            errors.append(f"compare_period must be a period code such as 1990-2010, not {compare_period!r}; "
+                          "period holds the later period and compare_period the earlier one")
+        if raw.get("compare_period") or raw.get("compare_scenario"):
+            plan.compare_period = raw.get("compare_period") or DEFAULTS["baseline_period"]
+            # A later comparison period with no scenario keeps the question's scenario: historical runs cover only
+            # 1990-2010 (CHG-1079 follow-up; was historical 2020-2040, an impossible selection).
+            plan.compare_scenario = raw.get("compare_scenario") or (
+                DEFAULTS["baseline_scenario"] if plan.compare_period == DEFAULTS["baseline_period"] else plan.scenario)
+        elif plan.task == "compare_periods":
+            plan.compare_scenario, plan.compare_period = DEFAULTS["baseline_scenario"], DEFAULTS["baseline_period"]
+        if plan.task == "threshold_crossing" and plan.origins.get("period", Choice("", USER)).origin != USER:
+            # A crossing runs over the whole series; an unstated period is not used, so it is not disclosed.
+            plan.origins.pop("period", None)
+        comparison_quote = (evidence.get("comparison") or "").strip() or None
+        if plan.compare_period:
+            pair = (plan.compare_scenario, plan.compare_period)
+            if plan.compare_period in named["period"] and (plan.compare_scenario in named["scenario"]
+                                                            or plan.compare_scenario == plan.scenario):
+                origin = USER
+            elif pair == (DEFAULTS["baseline_scenario"], DEFAULTS["baseline_period"]):
+                # The 1990-2010 reference: the user's reading when they worded it, else the default (ruling 7).
+                origin = MODEL if comparison_quote else DEFAULT
+            elif not comparison_quote and not derived_comparison:
+                # Check 2 for comparisons: anything but the default 1990-2010 reference needs the user's words.
+                errors.append(f"no words in the question set the comparison {plan.compare_scenario} "
+                              f"{plan.compare_period}: copy them into evidence.comparison, or leave the comparison null")
+                origin = MODEL
+            else:
+                origin = MODEL
+            plan.origins["compare_period"] = Choice(plan.compare_period, origin,
+                                                    quote=comparison_quote if origin == MODEL else None)
+        return errors
+
+    def _check_task(self, raw: dict[str, Any], turn: Turn) -> tuple[list[str], Optional[Plan]]:
+        task = raw.get("task")
+        if task not in TASKS:
+            return [f"task must be one of {list(TASKS)}"], None
+        if task == "clarify":
+            question = (raw.get("clarify_question") or "").strip()
+            options = [o for o in raw.get("clarify_options") or [] if o.strip()][:4]
+            if not question or len(options) < 2:
+                return ["a clarification needs a question and two to four options"], None
+            if _DEFINITION_QUESTION.search(" ".join([question, *options])):
+                return ["do not ask about a hazard's threshold or definition at this step: choose the task, and the "
+                        "next step offers the published metrics and asks for a cutoff only if one is needed"], None
+            return [], Plan("clarify", task=None, clarify_question=question, clarify_options=options)
+        if task == "unsupported":
+            category = raw.get("unsupported_category")
+            if category in (None, "other", "missing_metric") and _MISSING_SELECTION.search(raw.get("unsupported_reason") or ""):
+                return ["a missing period, scenario, statistic or threshold is not a reason to decline: defaults apply "
+                        "and the next step chooses among the published metrics; choose the task the question asks for"], None
+            return [], Plan("unsupported", task="unsupported",
+                            unsupported_category=category if category in UNSUPPORTED_CATEGORIES else "other",
+                            unsupported_reason=(raw.get("unsupported_reason") or "").strip() or None)
+        level = raw.get("level") or "district"
+        state = raw.get("state")
+        known_states = {place.state for place in self.places}
+        if state and state not in known_states:
+            matches = [s for s in known_states if s.lower() == state.lower()]
+            if not matches:
+                return [f"{state} is not a published state name"], None
+            state = matches[0]
+        names = [name for name in raw.get("places") or [] if name.strip()]
+        state_names = [name for name in names if name.lower() in {s.lower() for s in known_states}]
+        if state_names and task in ("rank", "spatial_agreement", "screen") and not state:
+            state = next(s for s in known_states if s.lower() == state_names[0].lower())
+        if task in STATE_SCOPED_TASKS and not state and not names:
+            # A state the user named but the plan left out would silently widen the scope to India (CHG-1068).
+            named = _named_states(turn.words, known_states)
+            if named:
+                return [f"the user named {named[0]}: put it in state (state is null only for all of India)"], None
+        if level == "block" and len(names) > len(state_names):
+            return ["block answers rank all blocks in one named state; put the state in state, not block names"], None
+        places, missing, options = self._resolve_places([n for n in names if n not in state_names], state)
+        plan = Plan("analysis", task=task, places=places, state=state, level=level,
+                    families=[f for f in dict.fromkeys(raw.get("families") or []) if f in FAMILIES])
+        if options:
+            return [], Plan("clarify", task=task, places=places, state=state, level=level,
+                            clarify_question="Which place do you mean?", clarify_options=options[:6])
+        if missing:
+            return [f"{', '.join(missing)} did not match a published district; spell it as the user wrote it, "
+                    "or use clarify"], None
+        if level == "block" and (task != "rank" or not state):
+            return ["block answers are available as a ranking within one named state"], None
+        if task in SINGLE_PLACE_TASKS and len(places) != 1:
+            if not places:
+                return [], Plan("clarify", task=task, clarify_question="Which district do you mean?",
+                                clarify_options=[])
+            return [f"task {task} needs exactly one place; use compare_places for several"], None
+        if task == "compare_places" and not 2 <= len(places) <= 10:
+            return ["compare_places needs two to ten named places"], None
+        if task == "advice":
+            plan.kind = "unsupported"
+            plan.unsupported_category = "advice"
+            errors = self._selections(plan, raw, turn) if places else []
+            return errors, plan
+        limit = raw.get("limit")
+        if limit is not None:
+            if not 1 <= int(limit) <= MAX_LIMIT:
+                return [f"limit must be between 1 and {MAX_LIMIT}"], None
+            plan.limit = int(limit)
+        elif turn.previous is not None and turn.previous.task == task:
+            plan.limit = turn.previous.limit
+        daily = raw.get("daily") or {}
+        if (task == "daily" and daily.get("variable") in ("tasmax", "tasmin", "tas") and daily.get("source") != "observed"
+                and daily.get("statistic") in ("count", "spell") and daily.get("daily_value") is None):
+            # "How many hot days" names a published hazard, not a custom daily count (CHG-1078).
+            return ["no daily temperature threshold was stated: for a published hazard such as hot days, extreme heat "
+                    "days or hot nights use compare_periods or rank, which choose a published metric; use daily only "
+                    "with a threshold the user states"], None
+        errors = [] if task in ("method", "daily") else self._selections(plan, raw, turn)
+        if task == "daily":
+            errors += self._check_daily(plan, raw.get("daily"), turn)
+        if task == "threshold_crossing" and self.daily is not None and self.daily.products:
+            unpublished = [t for t in _celsius_thresholds(turn.words) if t not in _PUBLISHED_CELSIUS]
+            if unpublished:
+                errors.append(f"no published metric uses {unpublished[0]:g}°C; use task daily with that daily threshold")
+        return errors, plan
+
+    def _check_daily(self, plan: Plan, daily: Optional[dict[str, Any]], turn: Turn) -> list[str]:
+        if self.daily is None or not self.daily.products:
+            plan.kind, plan.unsupported_category = "unsupported", "missing_metric"
+            plan.unsupported_reason = "No daily climate series are installed for custom daily calculations."
+            return []
+        if not daily or not daily.get("variable") or not daily.get("statistic") or not daily.get("operation"):
+            return ["task daily needs daily.variable (pr, tasmax, tasmin or tas), daily.statistic and daily.operation"]
+        unstated = [str(value) for value in (daily.get("daily_value"), daily.get("annual_value"))
+                    if value is not None and not _stated(value, turn.words)]
+        if unstated:
+            return [f"the user did not state {', '.join(unstated)}; ask for the threshold with clarify"]
+        windows = tuple(tuple(w) for w in daily.get("windows") or [] if len(w) == 2)
+        request = DailyRequest(
+            variable=daily.get("variable", ""), source=daily.get("source", "projection"),
+            scenario=stated_selections(turn.words, _PERIODS).scenario,
+            first_year=daily.get("first_year"), last_year=daily.get("last_year"),
+            months=tuple(daily.get("months") or ()), statistic=daily.get("statistic", "mean"),
+            operation=daily.get("operation", "series"), daily_comparator=daily.get("daily_comparator"),
+            daily_value=daily.get("daily_value"), annual_comparator=daily.get("annual_comparator"),
+            annual_value=daily.get("annual_value"), windows=windows)
+        try:
+            plan.daily_query, plan.daily_product = build_daily_query(request, self.daily, plan.places[0])
+        except DailyRequestError as exc:
+            plan.kind, plan.unsupported_category, plan.unsupported_reason = "unsupported", "missing_metric", str(exc)
+        return []
+
+    # ----- step 2 checks -------------------------------------------------------------------
+    def _check_metrics(self, choice: dict[str, Any], plan: Plan, turn: Turn) -> list[str]:
+        plan.metrics, plan.conditions, plan.threshold, plan.reason = [], [], None, None
+        if plan.task in ("screen", "rank") and choice.get("task") in ("screen", "rank"):
+            plan.task = choice["task"]  # The model may revise screen/rank after reading the cards.
+        kept = self._kept_metrics(plan, turn)
+        if kept and (choice.get("kind") == "clarify" or set(choice.get("metrics") or []) != set(kept)):
+            # "And with the mean instead?" changes only a selection: the earlier metric stays (CHG-1069c, D219).
+            return [f"the new message changes only the statistic, period or scenario: keep the previous answer's "
+                    f"metric(s) {kept} with kind choose"]
+        by_name = None if kept or plan.task == "method" else named_metric(turn.question, self.catalogue)
+        if by_name and choice.get("kind") != "clarify" and by_name not in (choice.get("metrics") or []):
+            # The user named one published metric ("extreme heat days"): another one is sent back (CHG-1069d, T28).
+            return [f"the user named the published metric \"{self.catalogue[by_name].label}\": include {by_name} in "
+                    f"metrics"]
+        if choice.get("kind") == "clarify" and plan.task == "method":
+            return ["a method question does not clarify: list the metrics asked about, or [] for a composite or "
+                    "external index"]
+        if (choice.get("kind") == "clarify" and len(plan.families) == 1
+                and not (_RISK_WORDS.search(turn.words) and not _names_a_metric(turn.words, self.catalogue))):
+            # Choose and disclose (CHG-1069b; concept table: a named hazard is answered without asking). One hazard
+            # group comes from the task step's own reading, not from word lists; a risk question still asks (ruling 3).
+            return [f"the question is about one hazard ({plan.families[0]}): choose the card that fits best and say "
+                    "why in reason; the answer lists the other cards, so do not ask"]
+        if choice.get("kind") == "clarify":
+            question = (choice.get("clarify_question") or "").strip()
+            options = [o.strip() for o in choice.get("clarify_options") or [] if o.strip()][:4]
+            # Small models often put the question in "reason" and the candidate metrics in "metrics".
+            if not question and (choice.get("reason") or "").strip().endswith("?"):
+                question = choice["reason"].strip()
+            if not options:
+                options = [self.catalogue[slug].label for slug in choice.get("metrics") or []
+                           if slug in self.catalogue][:4]
+            if not question:
+                return ["a clarification needs a question in clarify_question"]
+            plan.kind, plan.clarify_question, plan.clarify_options = "clarify", question, options
+            return []
+        slugs = list(dict.fromkeys(choice.get("metrics") or []))
+        if (plan.task in RISK_SENSITIVE_TASKS and _RISK_WORDS.search(turn.words)
+                and not _names_a_metric(turn.words, self.catalogue)):
+            # "Highest heat risk": no published metric measures a risk, so one focused question comes first
+            # (ruling 3; R03 ideal answer). Enforced in code because the model's choice here swings with card wording.
+            return ["the user asks about a risk, which no single published metric measures: return kind clarify "
+                    "with one short question on which aspect matters, with options taken from the cards"]
+        if plan.task == "method":
+            subject = choice.get("subject")
+            if subject not in METHOD_SUBJECTS:
+                return [f"subject must be one of {list(METHOD_SUBJECTS)}"]
+            if subject == "published_metric" and not slugs:
+                return ["subject published_metric needs the metric in metrics"]
+            plan.method_subject = subject
+            if subject != "published_metric":
+                slugs = []
+        unknown = [slug for slug in slugs if slug not in self.catalogue]
+        if unknown:
+            return [f"unknown metric ids {unknown}; use ids from the cards"]
+        if plan.task != "method" and not slugs:
+            return ['put the chosen metric ids in "metrics", for example "kind": "choose", "metrics": ["<id>"]']
+        if plan.task in SINGLE_METRIC_TASKS and len(slugs) != 1:
+            return [f"task {plan.task} uses exactly one metric"]
+        if plan.task == "compare_places" and len(slugs) > 4:
+            return ["compare at most four metrics"]
+        metrics = [self.catalogue[slug] for slug in slugs]
+        errors: list[str] = []
+        if plan.task in YEARLY_MODEL_TASKS:
+            errors += [f"{m.slug} has no per-model yearly series" for m in metrics if not m.has_yearly_models]
+        conditions = choice.get("conditions") or []
+        if plan.task == "screen":
+            if len(conditions) < 2 or len({c.get("metric") for c in conditions}) != len(conditions):
+                errors.append('a screen needs "conditions" with one user-stated cutoff per metric, for example '
+                              '[{"metric": "<id>", "comparator": "≥", "value": 100}, ...]; clarify if the user gave '
+                              'no cutoffs, or use task rank for a single "most/longest/highest" question')
+        elif plan.task == "rank" and len(conditions) > 1:
+            errors.append("a ranking takes at most one condition; use screen for several")
+        elif plan.task not in ("rank", "screen") and conditions:
+            errors.append(f"task {plan.task} takes no conditions")
+        parsed: list[tuple[MetricEntry, Condition]] = []
+        for item in conditions:
+            slug, value = item.get("metric"), item.get("value")
+            if slug not in self.catalogue:
+                errors.append(f"condition metric {slug} is unknown")
+                continue
+            if not _stated(value, turn.words):
+                errors.append(f"the user did not state the cutoff {value:g}; ask for it with clarify")
+                continue
+            parsed.append((self.catalogue[slug], Condition(item.get("comparator", "≥"), float(value))))
+        threshold = choice.get("threshold")
+        if plan.task == "threshold_crossing":
+            if not threshold or threshold.get("value") is None:
+                errors.append('put the user\'s level in "threshold", for example "threshold": {"comparator": "≥", '
+                              '"value": 150}; clarify only if the user gave no level')
+            elif not _stated(threshold["value"], turn.words):
+                errors.append(f"the user did not state the threshold {threshold['value']:g}; ask for it with clarify")
+            else:
+                plan.threshold = Condition(threshold.get("comparator", "≥"), float(threshold["value"]))
+        if plan.task != "method":
+            errors += self._selection_errors(plan, [*metrics, *(m for m, _ in parsed)])
+        if errors:
+            return errors
+        plan.metrics, plan.conditions = metrics, parsed
+        plan.reason = (choice.get("reason") or "").strip() or None
+        plan.alternatives = self._alternatives(metrics, turn)
+        return []
+
+    def _alternatives(self, metrics: list[MetricEntry], turn: Turn) -> list[str]:
+        """Other shortlisted cards of the chosen metric's hazard group, for a one-metric answer (at most three)."""
+        if len(metrics) != 1 or metrics[0].slug not in CARDS_BY_SLUG:
+            return []
+        family = CARDS_BY_SLUG[metrics[0].slug].family
+        cards = shortlist_cards(turn.words, [family], self.catalogue)
+        return [self.catalogue[c.slug].label for c in cards
+                if c.family == family and c.slug != metrics[0].slug][:3]
+
+    def _kept_metrics(self, plan: Plan, turn: Turn) -> list[str]:
+        """The previous answer's metrics when a follow-up changes only a selection, else [] (CHG-1069c).
+
+        Returns [] when the earlier metrics could not serve the new plan (not published for the new
+        selection, wrong count for the task, no per-model series), so the check never traps the model
+        in a choice the later checks reject; the model then chooses as usual.
+        """
+        if (turn.previous is None or turn.pending_question or plan.task == "method"
+                or not turn.previous.metrics or not selection_only(turn.question)):
+            return []
+        metrics = [m for m in turn.previous.metrics if m.slug in self.catalogue]
+        if len(metrics) != len(turn.previous.metrics) or any(m.is_snapshot for m in metrics):
+            return []
+        if plan.task in SINGLE_METRIC_TASKS and len(metrics) != 1:
+            return []
+        if plan.task in YEARLY_MODEL_TASKS and not all(m.has_yearly_models for m in metrics):
+            return []
+        statistic_stated = plan.origins.get("statistic", Choice("", DEFAULT)).origin == USER
+        for metric in metrics:
+            statistics = (plan.statistic,) if statistic_stated else (plan.statistic, "mean")
+            if not any(metric.supports(plan.scenario, plan.period, stat, state=plan.state) for stat in statistics):
+                return []
+            if plan.compare_period and not any(metric.supports(plan.compare_scenario, plan.compare_period, stat)
+                                               for stat in statistics):
+                return []
+        return [m.slug for m in metrics]
+
+    def _selection_errors(self, plan: Plan, metrics: list[MetricEntry]) -> list[str]:
+        """Each chosen metric must be published for the selection; snapshots use their own."""
+        errors: list[str] = []
+        snapshots = [m for m in metrics if m.is_snapshot]
+        if snapshots and len(snapshots) != len(metrics):
+            return ["present-day flood snapshots cannot be combined with scenario metrics in one analysis"]
+        if snapshots:
+            if plan.task not in ("rank", "compare_places", "screen"):
+                return ["flood snapshots have no periods; use rank, compare_places or screen"]
+            plan.snapshot = True
+            plan.scenario, plan.period = SNAPSHOT
+            plan.statistic = "mean"
+            return []
+        self._fall_back_to_published_statistic(plan, metrics)
+        for metric in metrics:
+            if not metric.supports(plan.scenario, plan.period, plan.statistic, state=plan.state):
+                available = sorted({f"{s} {p} {st}" for s, p, st in metric.selections})
+                errors.append(f"{metric.slug} is not published for {plan.scenario} {plan.period} {plan.statistic}; "
+                              f"available: {', '.join(available[:8])}")
+            if plan.compare_period and not metric.supports(plan.compare_scenario, plan.compare_period, plan.statistic):
+                errors.append(f"{metric.slug} has no {plan.compare_scenario} {plan.compare_period} values")
+        return errors
+
+    @staticmethod
+    def _fall_back_to_published_statistic(plan: Plan, metrics: list[MetricEntry]) -> None:
+        """Use the ensemble mean when the statistic was not stated and a metric publishes only the mean.
+
+        The median default (CHG-1038) cannot apply to metrics published with a mean column only
+        (``r95p_interannual_variability``). A statistic the user stated is never changed; the
+        normal availability check then reports it.
+        """
+        origin = plan.origins.get("statistic")
+        if plan.statistic == "mean" or (origin is not None and origin.origin == USER):
+            return
+        lacking = [m for m in metrics if not m.supports(plan.scenario, plan.period, plan.statistic, state=plan.state)
+                   and m.supports(plan.scenario, plan.period, "mean", state=plan.state)]
+        if not lacking:
+            return
+        plan.statistic = "mean"
+        if origin is not None:
+            plan.origins["statistic"] = Choice("mean", origin.origin, inherited=origin.inherited)
+        plan.statistic_note = (f"{', '.join(m.label for m in lacking)} is published as an ensemble mean only, "
+                               "so this answer uses the mean instead of the median.")
+
+
+_PERIODS = frozenset({"1990-2010", "2020-2040", "2040-2060", "2060-2080"})
+#: Ranking or comparing places on a "risk" needs one focused question first (ruling 3, R03; CHG-1069a).
+RISK_SENSITIVE_TASKS = frozenset({"rank", "compare_places", "screen", "spatial_agreement"})
+_RISK_WORDS = re.compile(r"\brisk(?:s|y)?\b", re.IGNORECASE)
+#: A task-step question about a hazard's threshold or definition, which the metric step settles (CHG-1078).
+_DEFINITION_QUESTION = re.compile(r"\bthreshold|\bdefin(?:e|es|ed|ition)\b|°\s*C|\bdegrees?\b|\bcut-?off", re.IGNORECASE)
+#: A decline whose only reason is an unstated selection (CHG-1078).
+_MISSING_SELECTION = re.compile(r"\b(?:no|not|without|missing|unspecified)\b[^.]{0,60}\b(?:specif\w*|period|scenario"
+                                r"|time ?frame|threshold|statistic|year)\b", re.IGNORECASE)
+#: Disclosure when a low-emission request is answered with SSP2-4.5 (user ruling P1, 2026-12-03).
+LOW_EMISSION_NOTE = ("A low-emission scenario such as meeting the Paris targets is not published, so this uses "
+                     "SSP2-4.5 (intermediate emissions), the closest available.")
+_STOP = frozenset({"the", "a", "an", "of", "in", "and", "or", "for", "to", "is", "are", "which", "what", "how", "most",
+                   "with", "by", "on", "do", "does", "will", "be", "per", "year", "days"})
+_CELSIUS = re.compile(r"([−-]?\d+(?:\.\d+)?)\s*(?:°\s*c|degrees?\s*c(?:elsius)?)\b", re.IGNORECASE)
+
+
+def _stems(text: str) -> set[str]:
+    """Lower-case word stems for card matching ("working" and "workers" match "work")."""
+    stems = set()
+    for word in re.findall(r"[a-z0-9]+", text.lower()):
+        if word in _STOP:
+            continue
+        for suffix in ("ing", "ers", "ed", "es", "s"):
+            if word.endswith(suffix) and len(word) - len(suffix) >= 3:
+                word = word[: -len(suffix)]
+                break
+        stems.add(word)
+    return stems
+
+
+def _names_a_metric(text: str, catalogue: dict[str, MetricEntry]) -> bool:
+    """True when the wording names a published metric, its label or a number (a threshold or cutoff)."""
+    lowered = text.lower()
+    return bool(re.search(r"\d", text)) or any(slug in lowered or entry.label.lower() in lowered
+                                                for slug, entry in catalogue.items())
+
+
+def named_metric(text: str, catalogue: dict[str, MetricEntry]) -> Optional[str]:
+    """The one metric whose name (its label before any bracket) the wording uses, or None (CHG-1069d).
+
+    The longest name wins where one sits inside another ("severe cold nights" over "cold nights").
+    None when the wording uses no name, two different names, or a name several metrics share
+    ("tropical nights"). A trailing plural "s" is optional ("extreme heat day").
+    """
+    lowered = text.lower()
+    names: dict[str, list[str]] = {}
+    for slug, entry in catalogue.items():
+        names.setdefault(entry.label.split("(")[0].strip().lower(), []).append(slug)
+    spans: list[tuple[int, int, str]] = []
+    for name in names:
+        body = re.escape(name[:-1]) + "s?" if name.endswith("s") else re.escape(name)
+        pattern = rf"(?<![a-z0-9]){body}(?![a-z0-9])"
+        spans += [(m.start(), m.end(), name) for m in re.finditer(pattern, lowered)]
+    kept = {name for start, end, name in spans
+            if not any(s <= start and end <= e and (e - s) > (end - start) for s, e, _ in spans)}
+    if len(kept) != 1:
+        return None
+    slugs = names[kept.pop()]
+    return slugs[0] if len(slugs) == 1 else None
+
+
+def _named_states(text: str, states: set[str]) -> list[str]:
+    """Published state names that appear as whole words in ``text``, longest first (CHG-1068)."""
+    return [state for state in sorted(states, key=len, reverse=True)
+            if re.search(rf"(?<![A-Za-z]){re.escape(state)}(?![A-Za-z])", text, re.IGNORECASE)]
+
+
+def _celsius_thresholds(text: str) -> list[float]:
+    return [float(value.replace("−", "-")) for value in _CELSIUS.findall(text)]
+
+
+def _published_celsius() -> frozenset[float]:
+    """Temperature thresholds that published metrics count (for example 35°C, 25°C, 28°C wet-bulb)."""
+    from india_resilience_tool.assistant.permitted_metrics import PERMITTED_METRICS
+    from india_resilience_tool.config.metrics_registry import METRICS_BY_SLUG
+    values = set()
+    for slug in PERMITTED_METRICS:
+        params = METRICS_BY_SLUG[slug].params or {}
+        if "thresh_k" in params:
+            values.add(round(float(params["thresh_k"]) - 273.15, 2))
+        if "thresh_c" in params:
+            values.add(float(params["thresh_c"]))
+        match = re.search(r"days_ge_(\d+)$", slug)
+        if match and slug.startswith("wbgt_"):
+            values.add(float(match.group(1)))
+    return frozenset(values)
+
+
+_PUBLISHED_CELSIUS = _published_celsius()
+
+
+def _stated(value: Any, text: str) -> bool:
+    """True when ``value`` appears as a number in the user's words (cutoffs are never invented)."""
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return False
+    return any(abs(float(token.replace("−", "-")) - number) < 1e-9 or abs(abs(float(token.replace("−", "-"))) - abs(number)) < 1e-9
+               for token in _NUMBER.findall(text))

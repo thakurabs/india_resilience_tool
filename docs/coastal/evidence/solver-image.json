@@ -1,0 +1,12 @@
+{
+  "repository": "deltares/sfincs-cpu",
+  "tag": "sfincs-v2.3.0-mt-Faber-Release",
+  "image_config": "sha256:ca0f84f140ba3dee26d0d83f52823ff544212f214f84996ab6218da629e1202c",
+  "layers": [
+    "sha256:7e49dc6156b0b532730614d83a65ae5e7ce61e966b0498703d333b4d03505e4f",
+    "sha256:52477c9daaa599507ca0f6ddd4a9e0d49a26567658deac08ab163f80a97dbafa",
+    "sha256:73f8d9ae5ef4433d472de4cc4c15752a36f3e41a56aabb9a9594d0a19506bc90",
+    "sha256:0177d6993a6e8c8bcd5e67d8c3127402903e6f12924bed455503e84e5478b999"
+  ],
+  "executable_sha256": "7919d50399900fba8358cdf52f3ddd163309eb796953beb72437ae125a5ef850"
+}

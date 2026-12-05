@@ -1,0 +1,38 @@
+..........                                                               [100%]
+=============================== warnings summary ===============================
+tests/test_paradip_pilot.py::test_initialization_preserves_gates_and_full_admins
+tests/test_paradip_pilot.py::test_unpinned_or_nonfinite_source_is_rejected
+tests/test_paradip_pilot.py::test_source_tampering_is_reported
+tests/test_paradip_pilot.py::test_reference_capture_cannot_clear_scientific_blockers
+tests/test_paradip_pilot.py::test_incomplete_scientific_audit_remains_blocked[None]
+tests/test_paradip_pilot.py::test_incomplete_scientific_audit_remains_blocked[audit1]
+tests/test_paradip_pilot.py::test_incomplete_scientific_audit_remains_blocked[audit2]
+tests/test_paradip_pilot.py::test_incomplete_scientific_audit_remains_blocked[audit3]
+tests/test_paradip_pilot.py::test_scenario_change_cannot_reuse_the_reference
+  /tmp/irt-coastal-env/lib/python3.11/site-packages/rasterio/transform.py:178: PendingDeprecationWarning: Use `@` matmul instead of `*` mul operator for matrix multiplication
+    return Affine.translation(west, north) * Affine.scale(xsize, -ysize)
+
+tests/test_paradip_pilot.py::test_initialization_preserves_gates_and_full_admins
+tests/test_paradip_pilot.py::test_source_tampering_is_reported
+tests/test_paradip_pilot.py::test_reference_capture_cannot_clear_scientific_blockers
+tests/test_paradip_pilot.py::test_incomplete_scientific_audit_remains_blocked[None]
+tests/test_paradip_pilot.py::test_incomplete_scientific_audit_remains_blocked[audit1]
+tests/test_paradip_pilot.py::test_incomplete_scientific_audit_remains_blocked[audit2]
+tests/test_paradip_pilot.py::test_incomplete_scientific_audit_remains_blocked[audit3]
+tests/test_paradip_pilot.py::test_scenario_change_cannot_reuse_the_reference
+  /tmp/irt-coastal-env/lib/python3.11/site-packages/rasterio/windows.py:360: PendingDeprecationWarning: Use `@` matmul instead of `*` mul operator for matrix multiplication
+    x, y = transform * (window.col_off or 0.0, window.row_off or 0.0)
+
+tests/test_paradip_pilot.py::test_initialization_preserves_gates_and_full_admins
+tests/test_paradip_pilot.py::test_source_tampering_is_reported
+tests/test_paradip_pilot.py::test_reference_capture_cannot_clear_scientific_blockers
+tests/test_paradip_pilot.py::test_incomplete_scientific_audit_remains_blocked[None]
+tests/test_paradip_pilot.py::test_incomplete_scientific_audit_remains_blocked[audit1]
+tests/test_paradip_pilot.py::test_incomplete_scientific_audit_remains_blocked[audit2]
+tests/test_paradip_pilot.py::test_incomplete_scientific_audit_remains_blocked[audit3]
+tests/test_paradip_pilot.py::test_scenario_change_cannot_reuse_the_reference
+  /tmp/irt-coastal-env/lib/python3.11/site-packages/rasterio/windows.py:361: PendingDeprecationWarning: Use `@` matmul instead of `*` mul operator for matrix multiplication
+    return Affine.translation(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+10 passed, 25 warnings in 4.92s

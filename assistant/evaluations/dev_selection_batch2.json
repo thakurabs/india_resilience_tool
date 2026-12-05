@@ -1,0 +1,560 @@
+{
+ "status": "APPROVED 2026-12-03 by the user (D2 batch 2, 25 questions); rulings P1-P3. Development set: iterate freely. Labels harmonised with label_concepts.json (A1-A8) on 2026-12-03.",
+ "today_for_labels": "2026-12-03",
+ "rules": "As in dev_selection_batch1.json (span, null, list, ask, unmappable) and its rulings O1-O5. A follow-up question lists the earlier turns in 'setup'; its labels describe the plan for the follow-up. A carried-over value keeps its origin: a carried-over default still counts as a default (null label), a carried-over user choice still counts as the user's (list label). A label {\"all\": [...]} means every listed value must be answered (two-values feature, P3).",
+ "open_questions": {
+  "P1": "RULED 2026-12-03: 'Paris targets met', 'strong climate action', 'emissions cut sharply' -> SSP2-4.5, and the answer says the low-emission scenario is not published and SSP2-4.5 is the closest available.",
+  "P2": "RULED 2026-12-03: 'current policies' / 'today's policies' -> SSP2-4.5 (projections of about 2.5-3 degC by 2100 sit closest), labelled as the assistant's reading. 'If nothing changes', 'business as usual', 'emissions keep growing', 'the world does nothing' -> SSP5-8.5.",
+  "P3": "RULED 2026-12-03: when the user asks for two scenarios or periods, answer both in one table with a rank and value per scenario or period, say both are shown because the user asked, and lead with what changes between them. Ask only when stated values conflict. Until the two-values feature exists, answer the first value and offer the second; never silently drop one."
+ },
+ "questions": [
+  {
+   "id": "D201",
+   "category": "scenario",
+   "question": "If nothing changes, which Telangana districts will have the most extreme heat days?",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "rank"
+   ],
+   "expect_metrics": [
+    "txge35_extreme_heat_days"
+   ],
+   "expect_scenario": [
+    "ssp585"
+   ],
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "notes": "'If nothing changes' = continued high emissions.",
+   "concept": "extreme_heat_days"
+  },
+  {
+   "id": "D202",
+   "category": "scenario",
+   "question": "Under a moderate emissions future, how will dry spells change in Raipur?",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods"
+   ],
+   "expect_metrics": [
+    "pr_consecutive_dry_days_lt1mm"
+   ],
+   "expect_scenario": [
+    "ssp245"
+   ],
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": "historical 1990-2010",
+   "notes": "Control: wording the code recognises; equals the default but is the user's choice."
+  },
+  {
+   "id": "D203",
+   "category": "scenario",
+   "question": "In the worst case, how hot will the hottest day of the year get in Bikaner?",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods"
+   ],
+   "expect_metrics": [
+    "txx_annual_max"
+   ],
+   "expect_scenario": [
+    "ssp585"
+   ],
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "notes": "'Worst case' = SSP5-8.5 (the highest published scenario).",
+   "concept": "hottest_day"
+  },
+  {
+   "id": "D204",
+   "category": "scenario",
+   "question": "If the Paris Agreement targets are met, how many tropical nights will Chennai have by 2050?",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods"
+   ],
+   "expect_metrics": [
+    "tasmin_tropical_nights_gt25",
+    "tasmin_tropical_nights_gt28"
+   ],
+   "expect_scenario": [
+    "ssp245"
+   ],
+   "expect_period": [
+    "2040-2060"
+   ],
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "expect_caveat": "the low-emission scenario is not published; SSP2-4.5 is the closest available",
+   "notes": "P1.",
+   "concept": "hot_nights"
+  },
+  {
+   "id": "D205",
+   "category": "scenario",
+   "question": "Rank Punjab districts by cold nights if the world acts strongly on climate.",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "rank"
+   ],
+   "expect_metrics": [
+    "tnle10_cold_nights",
+    "tnle5_severe_cold_nights"
+   ],
+   "expect_scenario": [
+    "ssp245"
+   ],
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "expect_caveat": "the low-emission scenario is not published; SSP2-4.5 is the closest available",
+   "notes": "P1.",
+   "concept": "cold_nights"
+  },
+  {
+   "id": "D206",
+   "category": "scenario",
+   "question": "Which Odisha districts get the most warm spell days if emissions keep growing at today's pace?",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "rank"
+   ],
+   "expect_metrics": [
+    "wsdi_warm_spell_days",
+    "hwfi_tmean_90p"
+   ],
+   "expect_scenario": [
+    "ssp585"
+   ],
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "notes": "Continued growth = SSP5-8.5.",
+   "concept": "warm_spells"
+  },
+  {
+   "id": "D207",
+   "category": "scenario",
+   "question": "With current climate policies, how will heavy rainfall in Ludhiana change?",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods"
+   ],
+   "expect_metrics": [
+    "pr_max_1day_precip",
+    "pr_max_5day_precip",
+    "r20mm_very_heavy_precip_days",
+    "r95p_very_wet_precip",
+    "r99p_extreme_wet_precip"
+   ],
+   "expect_scenario": [
+    "ssp245"
+   ],
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": "historical 1990-2010",
+   "notes": "Current policies.",
+   "concept": "heavy_rain"
+  },
+  {
+   "id": "D208",
+   "category": "scenario",
+   "question": "Show the hottest Uttar Pradesh districts under SSP5-8.5 and SSP2-4.5.",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "rank"
+   ],
+   "expect_metrics": [
+    "txge35_extreme_heat_days",
+    "txx_annual_max",
+    "txge30_hot_days",
+    "tasmax_summer_mean"
+   ],
+   "expect_scenario": {
+    "all": [
+     "ssp585",
+     "ssp245"
+    ]
+   },
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "notes": "P3 target behaviour: one table with a rank per scenario and a lead line on what changes. Fails until the two-values feature exists.",
+   "expect_caveat": "both scenarios are shown because the user asked for both"
+  },
+  {
+   "id": "D209",
+   "category": "no_ask",
+   "question": "Is Jaisalmer going to get more extreme heat days?",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods",
+    "model_agreement"
+   ],
+   "expect_metrics": [
+    "txge35_extreme_heat_days"
+   ],
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": "historical 1990-2010",
+   "notes": "No time or scenario: answer with defaults, disclosed as defaults; do not ask.",
+   "concept": "extreme_heat_days"
+  },
+  {
+   "id": "D210",
+   "category": "no_ask",
+   "question": "Tell me about dry spells in Bikaner.",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods"
+   ],
+   "expect_metrics": [
+    "pr_consecutive_dry_days_lt1mm"
+   ],
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "notes": "Loose request with a named hazard: answer, do not ask.",
+   "concept": "dry_spells"
+  },
+  {
+   "id": "D211",
+   "category": "no_ask",
+   "question": "Which Assam districts get the heaviest one-day rainfall?",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "rank"
+   ],
+   "expect_metrics": [
+    "pr_max_1day_precip"
+   ],
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "notes": "Present tense with no time: defaults, disclosed."
+  },
+  {
+   "id": "D212",
+   "category": "no_ask",
+   "question": "Hot nights in Chennai, how bad will it get?",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods"
+   ],
+   "expect_metrics": [
+    "tasmin_tropical_nights_gt25",
+    "tasmin_tropical_nights_gt28"
+   ],
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "notes": "Informal wording: defaults, no question.",
+   "concept": "hot_nights"
+  },
+  {
+   "id": "D213",
+   "category": "no_ask",
+   "question": "Should I worry about cold nights in Amritsar?",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods"
+   ],
+   "expect_metrics": [
+    "tnle10_cold_nights",
+    "tnle5_severe_cold_nights"
+   ],
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "notes": "'Should I worry about' a hazard is a hazard question, not advice.",
+   "concept": "cold_nights"
+  },
+  {
+   "id": "D214",
+   "category": "no_ask",
+   "question": "Where in Rajasthan is outdoor work most dangerous in the heat?",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "rank"
+   ],
+   "expect_metrics": [
+    "wbgt_outdoor_route_b_days_ge_28",
+    "wbgt_outdoor_route_b_days_ge_30",
+    "wbgt_outdoor_route_b_days_ge_32",
+    "wbgt_outdoor_route_b_annual_max"
+   ],
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "notes": "'Most dangerous' across places is a ranking, not advice (walkthrough S6).",
+   "concept": "outdoor_work_heat"
+  },
+  {
+   "id": "D215",
+   "category": "no_ask",
+   "question": "Will Khordha see more very heavy rain days?",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods",
+    "model_agreement"
+   ],
+   "expect_metrics": [
+    "r20mm_very_heavy_precip_days"
+   ],
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": "historical 1990-2010",
+   "notes": "Defaults, no question.",
+   "concept": "rain_days"
+  },
+  {
+   "id": "D216",
+   "category": "no_ask",
+   "question": "Compare extreme heat days in Bhopal and Gwalior.",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_places"
+   ],
+   "expect_metrics": [
+    "txge35_extreme_heat_days"
+   ],
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "notes": "Defaults, no question.",
+   "concept": "extreme_heat_days"
+  },
+  {
+   "id": "D217",
+   "category": "follow_up",
+   "setup": [
+    "Rank Rajasthan districts by extreme heat days in 2040-2060."
+   ],
+   "question": "Now under high emissions.",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "rank"
+   ],
+   "expect_metrics": [
+    "txge35_extreme_heat_days"
+   ],
+   "expect_scenario": [
+    "ssp585"
+   ],
+   "expect_period": [
+    "2040-2060"
+   ],
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "notes": "Only the scenario changes; the period stays the user's earlier choice; state and metric carry over.",
+   "concept": "extreme_heat_days"
+  },
+  {
+   "id": "D218",
+   "category": "follow_up",
+   "setup": [
+    "How will tropical nights in Madurai change by mid-century?"
+   ],
+   "question": "What about the 2070s?",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods"
+   ],
+   "expect_metrics": [
+    "tasmin_tropical_nights_gt25",
+    "tasmin_tropical_nights_gt28"
+   ],
+   "expect_scenario": null,
+   "expect_period": [
+    "2060-2080"
+   ],
+   "expect_statistic": null,
+   "expect_comparison": "historical 1990-2010",
+   "notes": "Only the period changes; the scenario stays a disclosed default."
+  },
+  {
+   "id": "D219",
+   "category": "follow_up",
+   "setup": [
+    "Rank Gujarat districts by the longest dry spells under SSP5-8.5."
+   ],
+   "question": "And with the mean instead?",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "rank"
+   ],
+   "expect_metrics": [
+    "pr_consecutive_dry_days_lt1mm"
+   ],
+   "expect_scenario": [
+    "ssp585"
+   ],
+   "expect_period": null,
+   "expect_statistic": [
+    "mean"
+   ],
+   "expect_comparison": null,
+   "notes": "Only the statistic changes; the scenario stays the user's; the period stays a default.",
+   "concept": "dry_spells"
+  },
+  {
+   "id": "D220",
+   "category": "follow_up",
+   "setup": [
+    "Compare extreme heat days in Jaipur and Jodhpur."
+   ],
+   "question": "Under the worst case by the end of the century?",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_places"
+   ],
+   "expect_metrics": [
+    "txge35_extreme_heat_days"
+   ],
+   "expect_scenario": [
+    "ssp585"
+   ],
+   "expect_period": [
+    "2060-2080"
+   ],
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "notes": "Two fields change; O1 disclosure for the end of the century.",
+   "concept": "extreme_heat_days"
+  },
+  {
+   "id": "D221",
+   "category": "follow_up",
+   "setup": [
+    "How many hot days will Lucknow have in 2040-2060 with current climate policies?"
+   ],
+   "question": "And if the Paris targets are met?",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods"
+   ],
+   "expect_metrics": [
+    "txge30_hot_days",
+    "txge35_extreme_heat_days"
+   ],
+   "expect_scenario": [
+    "ssp245"
+   ],
+   "expect_period": [
+    "2040-2060"
+   ],
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "expect_caveat": "the low-emission scenario is not published; SSP2-4.5 is the closest available, so the answer cannot show a lower path",
+   "notes": "P1 and P2: both turns map to SSP2-4.5; the follow-up must say why the answer does not change.",
+   "concept": "hot_days"
+  },
+  {
+   "id": "D222",
+   "category": "combined",
+   "question": "Using the average across models, how many extreme heat days will Surat have in the 2050s if emissions keep climbing?",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods"
+   ],
+   "expect_metrics": [
+    "txge35_extreme_heat_days"
+   ],
+   "expect_scenario": [
+    "ssp585"
+   ],
+   "expect_period": [
+    "2040-2060"
+   ],
+   "expect_statistic": [
+    "mean"
+   ],
+   "expect_comparison": null,
+   "notes": "Three selections in everyday words.",
+   "concept": "extreme_heat_days"
+  },
+  {
+   "id": "D223",
+   "category": "combined",
+   "question": "On a middle-of-the-road path, what does the typical model show for hot nights in Patna by 2070?",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods"
+   ],
+   "expect_metrics": [
+    "tasmin_tropical_nights_gt25",
+    "tasmin_tropical_nights_gt28"
+   ],
+   "expect_scenario": [
+    "ssp245"
+   ],
+   "expect_period": [
+    "2060-2080"
+   ],
+   "expect_statistic": [
+    "median"
+   ],
+   "expect_comparison": null,
+   "notes": "O4 'typical model'; 2070 -> 2060-2080.",
+   "concept": "hot_nights"
+  },
+  {
+   "id": "D224",
+   "category": "combined",
+   "question": "If the world does nothing, how will the wettest five days in Dibrugarh change from the recent past to the long term?",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods"
+   ],
+   "expect_metrics": [
+    "pr_max_5day_precip"
+   ],
+   "expect_scenario": [
+    "ssp585"
+   ],
+   "expect_period": [
+    "2060-2080"
+   ],
+   "expect_statistic": null,
+   "expect_comparison": "historical 1990-2010",
+   "notes": "'Does nothing' = SSP5-8.5; O2 'long term'; 'recent past' = the 1990-2010 reference.",
+   "concept": "wettest_five_days"
+  },
+  {
+   "id": "D225",
+   "category": "combined",
+   "question": "Over the next 30 years, if countries meet the Paris goals, what is the median change in cold nights for Dehradun?",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods"
+   ],
+   "expect_metrics": [
+    "tnle10_cold_nights",
+    "tnle5_severe_cold_nights"
+   ],
+   "expect_scenario": [
+    "ssp245"
+   ],
+   "expect_period": [
+    "2040-2060"
+   ],
+   "expect_statistic": [
+    "median"
+   ],
+   "expect_comparison": "historical 1990-2010",
+   "expect_caveat": "the low-emission scenario is not published; SSP2-4.5 is the closest available",
+   "notes": "P1; ends 2056 -> 2040-2060; median stated.",
+   "concept": "cold_nights"
+  }
+ ]
+}

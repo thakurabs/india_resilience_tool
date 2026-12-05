@@ -1,0 +1,136 @@
+{
+  "change_id": "CHG-0801",
+  "qualification_scope": "Bounded independent observational source qualification; not an exhaustive catalogue or completed physical validation.",
+  "records": [
+    {
+      "key": "pandey2021",
+      "role": "published_historical_validation",
+      "url": "https://doi.org/10.1029/2020JC016810",
+      "finding": "Phailin 2013 has published local gauge comparisons using INCOIS observations. Linked archives identify tracks and river discharge, not a retrieved gauge series. Regional flood maps also include hydrological contributions.",
+      "checked_utc": "2026-11-03",
+      "reader": "Firecrawl connected reader",
+      "page_status": 200,
+      "source_url": "https://agupubs.onlinelibrary.wiley.com/doi/full/10.1029/2020JC016810"
+    },
+    {
+      "key": "incois_qc",
+      "role": "observation_archive_access",
+      "url": "https://doi.org/10.1007/s10236-025-01760-w",
+      "finding": "Original provider-hosted PDF data statement says underlying data are available from INCOIS on request. No observations reconstructed from plotted figures are admitted.",
+      "checked_utc": "2026-11-03",
+      "reader": "Firecrawl connected reader",
+      "page_status": 200,
+      "source_url": "https://incois.gov.in/documents/Reports/ResearchPublications/RP_2025_20251226171445.pdf"
+    },
+    {
+      "key": "incois_station_list",
+      "role": "current_station_catalogue",
+      "url": "https://tsunami.incois.gov.in/TEWS/Link.do?function=tgStationList",
+      "finding": "Paradeep station para is listed at 20.2667 N, 86.7 E. This does not establish identity/datum continuity with the historical paper's 20.24 N, 86.64 E.",
+      "checked_utc": "2026-11-03",
+      "reader": "Firecrawl connected reader",
+      "page_status": 200,
+      "source_url": "https://tsunami.incois.gov.in/TEWS/Link.do?function=tgStationList"
+    },
+    {
+      "key": "paradeep_recent",
+      "role": "recent_observation_visualization",
+      "url": "https://tsunami.incois.gov.in/TEWS/Link.do?function=tgChartNat&stationName=Paradeep&sensorName=RAD&timePeriod=1&flag=0",
+      "finding": "Recent 1/7/30-day display and radar/encoder sensor metadata found. No historical event archive, absolute datum or reuse grant obtained.",
+      "checked_utc": "2026-11-03",
+      "reader": "Firecrawl connected reader",
+      "page_status": 200,
+      "source_url": "https://tsunami.incois.gov.in/TEWS/Link.do?function=tgChartNat&stationName=Paradeep&sensorName=RAD&timePeriod=1&flag=0"
+    },
+    {
+      "key": "incois_erddap",
+      "role": "bounded_catalogue_query",
+      "url": "https://erddap.incois.gov.in/erddap/search/index.json?page=1&itemsPerPage=1000&searchFor=tide",
+      "finding": "Query returned a no-matching-resource error. This is a bounded negative result, not proof of global absence.",
+      "checked_utc": "2026-11-03",
+      "reader": "Firecrawl connected reader",
+      "page_status": 404,
+      "source_url": "https://erddap.incois.gov.in/erddap/search/index.json?page=1&itemsPerPage=1000&searchFor=tide"
+    },
+    {
+      "key": "track_archive",
+      "role": "downloaded_supporting_river_data",
+      "url": "https://doi.org/10.17632/xyd7r5j8df.1",
+      "finding": "Repository identifies River discharge data, CC BY 4.0. Actual XLSX retrieved and inspected for 1999/2013 daily discharge in m3/s; not water-level observations or surveyed river beds.",
+      "checked_utc": "2026-11-03",
+      "reader": "Firecrawl connected reader",
+      "page_status": 200,
+      "source_url": "https://data.mendeley.com/datasets/xyd7r5j8df/1"
+    },
+    {
+      "key": "river_archive",
+      "role": "cyclone_track_archive",
+      "url": "https://doi.org/10.17632/mdvzh7prjz.1",
+      "finding": "Repository identifies Best track data, CC BY 4.0. Titles differ from the linked paper's citation labels; catalogue contents determine qualification.",
+      "checked_utc": "2026-11-03",
+      "reader": "Firecrawl connected reader",
+      "page_status": 200,
+      "source_url": "https://data.mendeley.com/datasets/mdvzh7prjz/1"
+    },
+    {
+      "key": "bhuvan_cyclone",
+      "role": "satellite_observation_candidates",
+      "url": "https://bhuvan-app1.nrsc.gov.in/disaster/usrtasks/cyclone/cyclone.php?uname=empty",
+      "finding": "Date-labelled Phailin layers and Fani flood/damage maps found. Paradip footprint, native georeferencing, coastal attribution, timing and reuse terms remain unqualified.",
+      "checked_utc": "2026-11-03",
+      "reader": "Firecrawl connected reader",
+      "page_status": 200,
+      "source_url": "https://bhuvan-app1.nrsc.gov.in/disaster/usrtasks/cyclone/cyclone.php?uname=empty"
+    },
+    {
+      "key": "psmsl_metadata",
+      "role": "local_vertical_reference",
+      "url": "https://psmsl.org/data/obtaining/stations/1161.php",
+      "finding": "Monthly means and RLR/benchmark/chart-datum relations exist. No event-resolution series or EGM2008 ellipsoidal benchmark tie established.",
+      "checked_utc": "2026-11-03",
+      "reader": "Firecrawl connected reader",
+      "page_status": 200,
+      "source_url": "https://psmsl.org/data/obtaining/stations/1161.php"
+    },
+    {
+      "key": "dtu_paper",
+      "role": "mean_surface_reference",
+      "url": "https://essd.copernicus.org/articles/15/4065/2023/",
+      "finding": "Original methods confirm averaging period but the inspected global metadata do not resolve the adopted permanent-tide transformation.",
+      "checked_utc": "2026-11-03",
+      "reader": "Firecrawl connected reader",
+      "page_status": 200,
+      "source_url": "https://essd.copernicus.org/articles/15/4065/2023/"
+    },
+    {
+      "key": "incois_request",
+      "role": "old_request_route",
+      "url": "https://incois.gov.in/portal/datainfo/drform.jsp",
+      "finding": "Missing-page content despite HTTP 200; not a usable form or accepted data request.",
+      "checked_utc": "2026-11-03",
+      "reader": "Firecrawl connected reader",
+      "page_status": 404,
+      "source_url": "https://incois.gov.in/portal/datainfo/drform.jsp"
+    },
+    {
+      "key": "current_contact",
+      "role": "current_data_enquiry_route",
+      "url": "https://incois.gov.in/site/contactus.jsp",
+      "finding": "Official page has a Data Requests Enquiry contact. No message sent, form submitted, fee accepted or reuse permission obtained.",
+      "checked_utc": "2026-11-03",
+      "reader": "Firecrawl connected reader",
+      "page_status": 200,
+      "source_url": "https://incois.gov.in/site/contactus.jsp"
+    },
+    {
+      "key": "incois_archive_policy",
+      "role": "historical_access_terms",
+      "url": "https://incois.gov.in/documents/RTI/RTI%20Applications%20from%20%20April%202023-March%202024.pdf",
+      "page": 8,
+      "checked_utc": "2026-11-03",
+      "reader": "web PDF text, original official disclosure",
+      "finding": "Historical response describes tide-gauge data as chargeable and request-based. Current fees, waiver eligibility and derived/public-tool reuse rights are not confirmed."
+    }
+  ]
+}
+

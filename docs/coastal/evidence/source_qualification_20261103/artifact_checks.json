@@ -1,0 +1,115 @@
+{
+  "checks": [
+    {
+      "check": "worldcover extraction completed",
+      "passed": true
+    },
+    {
+      "check": "worldcover SHA256 matches",
+      "passed": true
+    },
+    {
+      "check": "worldcover crop covers envelope",
+      "passed": true
+    },
+    {
+      "check": "worldcover finite and unmasked",
+      "passed": true
+    },
+    {
+      "check": "WorldCover declared classes only",
+      "passed": true
+    },
+    {
+      "check": "egm2008 extraction completed",
+      "passed": true
+    },
+    {
+      "check": "egm2008 SHA256 matches",
+      "passed": true
+    },
+    {
+      "check": "egm2008 crop covers envelope",
+      "passed": true
+    },
+    {
+      "check": "egm2008 finite and unmasked",
+      "passed": true
+    },
+    {
+      "check": "EGM2008 metre units",
+      "passed": true
+    },
+    {
+      "check": "GEBCO elevation SHA256 matches",
+      "passed": true
+    },
+    {
+      "check": "GEBCO tid SHA256 matches",
+      "passed": true
+    },
+    {
+      "check": "GEBCO elevation metres",
+      "passed": true
+    },
+    {
+      "check": "GEBCO subset finite",
+      "passed": true
+    },
+    {
+      "check": "GEBCO TID and elevation aligned",
+      "passed": true
+    },
+    {
+      "check": "DTU21 extraction completed",
+      "passed": true
+    },
+    {
+      "check": "DTU21 subset SHA256 matches",
+      "passed": true
+    },
+    {
+      "check": "DTU21 finite decoded metre heights",
+      "passed": true
+    },
+    {
+      "check": "Geoid subtraction agrees with explicit inverse PROJ grid shift",
+      "passed": true
+    },
+    {
+      "check": "AR6 extraction completed",
+      "passed": true
+    },
+    {
+      "check": "AR6 source SHA256 matches",
+      "passed": true
+    },
+    {
+      "check": "AR6 adapter matches independently selected median",
+      "passed": true
+    },
+    {
+      "check": "AR6 required representative years present",
+      "passed": true
+    },
+    {
+      "check": "AR6 median records finite",
+      "passed": true
+    },
+    {
+      "check": "AR6 exact Paradip regional ID",
+      "passed": true
+    },
+    {
+      "check": "Datum not marked scientifically resolved",
+      "passed": true
+    }
+  ],
+  "total_passed": 26,
+  "water_geometry": {
+    "method": "WorldCover permanent-water fraction averaged onto native GEBCO cells; >50% water compared with TID=0 land",
+    "majority_water_cells": 1577,
+    "majority_water_but_gebco_land_cells": 214,
+    "interpretation": "water geometry diagnostic only; includes rivers/lakes, not an approved marine classification"
+  }
+}

@@ -1,0 +1,4 @@
+case,roi_valid_land_m2,roi_inundated_m2
+coarse,96330000.0,13480000.0
+fine,99090000.0,7270000.0
+frozen,96510000.0,13880000.0

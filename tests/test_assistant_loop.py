@@ -1,0 +1,1093 @@
+"""Model-led planning and the answer loop on a synthetic bundle (CHG-1015).
+
+No network and no model: a ScriptedModel replays fixed replies. The tests guard the
+one-authority rule (code checks the model's plan and never substitutes its own choice),
+cutoffs that must come from the user, clarifications, declines and the written answer.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pandas as pd
+import pytest
+import requests
+
+from india_resilience_tool.assistant import catalogue as catalogue_module
+from india_resilience_tool.assistant.catalogue import PROFILE_HEADLINES
+from india_resilience_tool.assistant.cli import render
+from india_resilience_tool.assistant.llm import OllamaModel, ScriptedModel
+from india_resilience_tool.assistant.loop import Assistant
+from india_resilience_tool.config.metrics_registry import METRICS_BY_SLUG
+
+SLUG = "txge35_extreme_heat_days"
+OUTDOOR = "wbgt_outdoor_route_b_days_ge_30"
+DROUGHT = "pr_consecutive_dry_days_lt1mm"  # the profile's drought headline (CHG-1039)
+FLOOD = "jrc_flood_extent_rp100"
+METRICS = (SLUG, OUTDOOR, DROUGHT)
+
+
+def _write_metric(root: Path, slug: str, *, snapshot: bool = False, stats: tuple[str, ...] = ("mean", "median")) -> None:
+    prefix = METRICS_BY_SLUG[slug].periods_metric_col
+    folder = root / "metrics" / slug
+    states = {"Alpha": ["Nagpur", "Wardha", "Akola"], "Beta": ["Akola", "Kota"]}
+    for state, districts in states.items():
+        rows = []
+        for i, district in enumerate(districts):
+            row = {"state": state, "district": district, "district_key": f"{state.lower()}|{district.lower()}"}
+            if snapshot:
+                row[f"{prefix}__snapshot__Current__mean"] = 0.1 * (i + 1)
+            else:
+                # Every published pair (CHG-1064 mapping); tests read the 1990-2010 and 2040-2060 values.
+                for scenario, period, base in [("historical", "1990-2010", 50), ("ssp245", "2020-2040", 70),
+                                               ("ssp245", "2040-2060", 80), ("ssp245", "2060-2080", 90),
+                                               ("ssp585", "2020-2040", 75), ("ssp585", "2040-2060", 95),
+                                               ("ssp585", "2060-2080", 110)]:
+                    for stat in stats:
+                        row[f"{prefix}__{scenario}__{period}__{stat}"] = float(base + 10 * i)
+            rows.append(row)
+        path = folder / "masters" / "admin" / "district" / f"state={state}.parquet"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        pd.DataFrame(rows).to_parquet(path)
+        if snapshot:
+            continue
+        yearly, models = [], []
+        for i, district in enumerate(districts):
+            key = f"{state.lower()}|{district.lower()}"
+            for year in range(1990, 2061):
+                scenario = "historical" if year <= 2014 else "ssp245"
+                value = 40.0 + (year - 1990) + 10 * i
+                yearly.append({"year": year, "mean": value, "median": value, "scenario": scenario, "district_key": key})
+                for model in ("M1", "M2", "M3", "M4", "M5"):
+                    models.append({"year": year, "value": value, "scenario": scenario, "model": model,
+                                   "district_key": key})
+        for family, frame in (("yearly_ensemble", yearly), ("yearly_models", models)):
+            path = folder / family / "admin" / "district" / f"state={state}.parquet"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            pd.DataFrame(frame).to_parquet(path)
+
+
+@pytest.fixture()
+def bundle(tmp_path: Path) -> Path:
+    for slug in METRICS:
+        _write_metric(tmp_path, slug)
+    _write_metric(tmp_path, FLOOD, snapshot=True)
+    return tmp_path
+
+
+def _assistant(bundle: Path, replies: list) -> tuple[Assistant, ScriptedModel]:
+    model = ScriptedModel(list(replies))
+    return Assistant(model, bundle, slugs=(*METRICS, FLOOD)), model
+
+
+def _task(task: str, **fields) -> dict:
+    return {"task": task, "places": [], **fields}
+
+
+def _evidence(**quotes: str) -> dict:
+    """The task step's quoted evidence (CHG-1084): the user's words per selection, null elsewhere."""
+    return {name: quotes.get(name) for name in ("scenario", "period", "statistic", "comparison")}
+
+
+def _choose(*metrics: str, **fields) -> dict:
+    return {"kind": "choose", "metrics": list(metrics), "reason": "It fits the question.", **fields}
+
+
+# ----- one authority: the model chooses, code checks ------------------------------------------------
+def test_rank_uses_the_models_metric_and_discloses_its_reason_and_defaults(bundle: Path) -> None:
+    assistant, model = _assistant(bundle, [_task("rank", state="Alpha", limit=2), _choose(SLUG),
+                                           "Akola has the most days."])
+    answer = assistant.ask("Top 2 hottest districts in Alpha?")
+    assert answer.kind == "analysis" and answer.plan.metric.slug == SLUG
+    assert answer.text.startswith("Indicator used: Extreme Heat Days")
+    assert "It fits the question." in answer.text and "draft default" in answer.text
+    assert [row["district"] for row in answer.table["rows"]] == ["Akola", "Wardha"]
+    assert not model.replies
+
+
+def test_code_never_replaces_the_models_metric_choice(bundle: Path) -> None:
+    # The old phrase route forced outdoor WBGT for "outdoor workers"; now the model's choice stands.
+    assistant, _ = _assistant(bundle, [_task("rank", state="Alpha", limit=1), _choose(SLUG), "Akola leads."])
+    answer = assistant.ask("Where in Alpha is heat worst for outdoor workers?")
+    assert answer.plan.metric.slug == SLUG
+    assert not any(step.get("errors") for step in answer.trace)
+
+
+def test_unknown_metric_is_sent_back_and_the_revision_is_used(bundle: Path) -> None:
+    assistant, _ = _assistant(bundle, [_task("rank", state="Alpha", limit=1), _choose("days_above_40"),
+                                       _choose(SLUG), "Akola leads."])
+    answer = assistant.ask("Which district in Alpha is hottest?")
+    rejected = [step for step in answer.trace if step["step"] == "metrics" and step["errors"]]
+    assert "unknown metric" in rejected[0]["errors"][0]
+    assert answer.plan.metric.slug == SLUG
+
+
+def test_a_selection_contradicting_the_users_words_is_sent_back(bundle: Path) -> None:
+    assistant, _ = _assistant(bundle, [_task("rank", state="Alpha", scenario="ssp245"),
+                                       _task("rank", state="Alpha", scenario="ssp585"), _choose(SLUG), "ok"])
+    answer = assistant.ask("Rank Alpha districts under high emissions")
+    assert "the user asked for scenario ssp585" in answer.trace[0]["errors"][0]
+    assert answer.plan.scenario == "ssp585" and answer.plan.origins["scenario"].origin == "user"
+
+
+# CHG-1036: reference wording is the comparison when a later time is named, the selection otherwise.
+_CHANGE = {"places": ["Nagpur"]}
+
+
+@pytest.mark.parametrize("question", [
+    "How will extreme heat days in Nagpur change from the baseline by mid-century?",
+    "How will extreme heat days in Nagpur change from historical levels by mid-century?",
+    "How will extreme heat days in Nagpur change from 1990-2010 by mid-century?",
+    "How much will extreme heat days in Nagpur increase compared with the reference period by the 2050s?",
+])
+def test_reference_wording_with_a_later_time_is_the_comparison(bundle: Path, question: str) -> None:
+    plan = _task("compare_periods", period="2040-2060", compare_scenario="historical", compare_period="1990-2010",
+                 **_CHANGE)
+    assistant, _ = _assistant(bundle, [plan, _choose(SLUG), "ok"])
+    answer = assistant.ask(question)
+    assert answer.kind == "analysis" and not any(step.get("errors") for step in answer.trace)
+    assert (answer.plan.scenario, answer.plan.period) == ("ssp245", "2040-2060")
+    assert answer.plan.origins["period"].origin == "user"
+    assert answer.plan.origins["scenario"].origin == "default"
+    assert answer.plan.origins["compare_period"].origin == "user"
+
+
+def test_reference_put_in_the_main_selection_is_sent_back_with_where_it_belongs(bundle: Path) -> None:
+    wrong = _task("compare_periods", scenario="historical", period="2040-2060", **_CHANGE)
+    right = _task("compare_periods", period="2040-2060", compare_scenario="historical", compare_period="1990-2010",
+                  **_CHANGE)
+    assistant, _ = _assistant(bundle, [wrong, right, _choose(SLUG), "ok"])
+    answer = assistant.ask("How will extreme heat days in Nagpur change from the baseline by mid-century?")
+    assert "compare_scenario and compare_period" in answer.trace[0]["errors"][0]
+    assert answer.kind == "analysis" and answer.plan.compare_period == "1990-2010"
+
+
+def test_both_periods_and_the_scenario_named_are_all_labelled_as_the_users(bundle: Path) -> None:
+    # Live regression 2026-11-28: this answer said "Your question gave no time period or emissions scenario".
+    plan = _task("compare_periods", scenario="ssp245", period="2040-2060", compare_scenario="historical",
+                 compare_period="1990-2010", **_CHANGE)
+    assistant, _ = _assistant(bundle, [plan, _choose(SLUG), "ok"])
+    answer = assistant.ask("How will extreme heat days in Nagpur change from 1990-2010 to 2040-2060 under SSP2-4.5?")
+    assert {name: choice.origin for name, choice in answer.plan.origins.items() if name != "statistic"} == {
+        "scenario": "user", "period": "user", "compare_period": "user"}
+    assert "gave no" not in answer.text
+
+
+def test_reference_wording_alone_selects_the_historical_runs(bundle: Path) -> None:
+    plan = _task("compare_places", places=["Nagpur", "Wardha"])
+    assistant, _ = _assistant(bundle, [plan, _choose(SLUG), "ok"])
+    answer = assistant.ask("Compare extreme heat days in Nagpur and Wardha in the baseline period")
+    assert (answer.plan.scenario, answer.plan.period) == ("historical", "1990-2010")
+    assert answer.plan.origins["scenario"].origin == "user" and answer.plan.origins["period"].origin == "user"
+
+
+def test_a_reviewed_default_is_not_called_a_draft(bundle: Path) -> None:
+    assistant, _ = _assistant(bundle, [_task("rank", state="Alpha", limit=1), _choose(SLUG), "ok"])
+    selection = next(n for n in assistant.ask("Which district in Alpha is hottest?").notes if n.startswith("Selection:"))
+    assert "median — default, not in your question" in selection
+    assert "ssp245 — draft default" in selection
+
+
+def test_an_interpreted_scenario_is_never_called_unstated_or_a_default(bundle: Path) -> None:
+    # Live regression 2026-11-29 (ruling: selection honesty): the model read "if emissions keep rising" as
+    # SSP5-8.5, and the answer said "Your question gave no emissions scenario ... (draft default)".
+    plan = _task("compare_periods", scenario="ssp585", period="2040-2060", compare_scenario="historical",
+                 compare_period="1990-2010", evidence=_evidence(scenario="if emissions keep rising",
+                                                                period="by mid-century"), **_CHANGE)
+    assistant, _ = _assistant(bundle, [plan, _choose(SLUG), "ok"])
+    answer = assistant.ask("How will extreme heat days in Nagpur change by mid-century if emissions keep rising?")
+    assert answer.plan.origins["scenario"].origin == "model"
+    assert "gave no emissions scenario" not in answer.text
+    # CHG-1084: the reading names the user's words (ruling 7 wording).
+    assert "read \u201cif emissions keep rising\u201d as SSP5-8.5" in answer.text
+    selection = next(n for n in answer.notes if n.startswith("Selection:"))
+    assert "ssp585 — the assistant's reading of \u201cif emissions keep rising\u201d, not a default" in selection
+
+
+def test_a_crossing_does_not_disclose_a_period_it_does_not_use(bundle: Path) -> None:
+    # Live regression 2026-11-29: a crossing answer said "Your question gave no time period, so this uses 2040-2060".
+    plan = _task("threshold_crossing", places=["Nagpur"], scenario="ssp245")
+    assistant, _ = _assistant(bundle, [plan, _choose(SLUG, threshold={"comparator": "≥", "value": 125}), "ok"])
+    answer = assistant.ask("When will Nagpur reach 125 extreme heat days a year under SSP2-4.5?")
+    assert answer.kind == "analysis" and "period" not in answer.plan.origins
+    assert "gave no time period" not in answer.text
+
+
+def test_repeated_invalid_plans_end_in_an_error_not_a_guess(bundle: Path) -> None:
+    assistant, _ = _assistant(bundle, [_task("rank", state="Nowhere")] * 3)
+    answer = assistant.ask("Rank districts in Nowhere")
+    assert answer.kind == "error" and "not a published state" in answer.text
+
+
+# ----- cutoffs come from the user -------------------------------------------------------------------
+def test_a_cutoff_the_user_did_not_state_is_rejected_and_becomes_a_question(bundle: Path) -> None:
+    invented = _choose(SLUG, DROUGHT, conditions=[{"metric": SLUG, "comparator": "≥", "value": 100},
+                                                 {"metric": DROUGHT, "comparator": "≥", "value": 2}])
+    ask = {"kind": "clarify", "metrics": [], "clarify_question": "What cutoffs count as very hot and dry?",
+           "clarify_options": []}
+    assistant, _ = _assistant(bundle, [_task("screen", state="Alpha"), invented, ask])
+    answer = assistant.ask("Which Alpha districts are both very hot and drought prone?")
+    assert answer.kind == "clarify" and answer.pending is not None
+    errors = [step["errors"] for step in answer.trace if step["step"] == "metrics"][0]
+    assert any("did not state the cutoff 100" in error for error in errors)
+
+
+def test_a_screen_applies_stated_cutoffs_with_and_logic(bundle: Path) -> None:
+    stated = _choose(SLUG, DROUGHT, conditions=[{"metric": SLUG, "comparator": "≥", "value": 90},
+                                               {"metric": DROUGHT, "comparator": ">", "value": 85}])
+    assistant, _ = _assistant(bundle, [_task("screen", state="Alpha"), stated])
+    answer = assistant.ask("Alpha districts with at least 90 hot days and more than 85 drought months")
+    assert answer.kind == "analysis" and answer.plan.task == "screen"
+    assert answer.text.splitlines()[-1].startswith("2 districts meet all 2 criteria")
+    met = {row["district"]: row["Criteria met"] for row in answer.table["rows"]}
+    assert met == {"Akola": "2 of 2", "Wardha": "2 of 2", "Nagpur": "0 of 2"}
+
+
+def test_a_threshold_crossing_needs_the_users_threshold(bundle: Path) -> None:
+    assistant, _ = _assistant(bundle, [_task("threshold_crossing", places=["Nagpur"]),
+                                       _choose(SLUG, threshold={"comparator": "≥", "value": 45}),
+                                       _choose(SLUG, threshold={"comparator": "≥", "value": 60}), "ok"])
+    answer = assistant.ask("When will Nagpur reach 60 extreme heat days?")
+    assert answer.plan.threshold.value == 60
+    assert any("did not state the threshold 45" in e for s in answer.trace for e in s.get("errors") or [])
+
+
+# ----- clarifications ---------------------------------------------------------------------------------
+def test_an_ambiguous_place_is_always_a_question_with_options(bundle: Path) -> None:
+    assistant, model = _assistant(bundle, [_task("profile", places=["Akola"])])
+    answer = assistant.ask("Tell me about Akola")
+    assert answer.kind == "clarify" and answer.plan.clarify_options == ["Akola, Alpha", "Akola, Beta"]
+    assert not model.replies
+
+
+def test_a_numbered_reply_resumes_the_original_question(bundle: Path) -> None:
+    ask = {"kind": "clarify", "metrics": [], "clarify_question": "Which heat matters?",
+           "clarify_options": ["Daytime extremes", "Outdoor work"]}
+    assistant, model = _assistant(bundle, [_task("rank", limit=2), ask])
+    first = assistant.ask("Top 2 districts for heat risk")
+    assert first.kind == "clarify"
+    model.replies[:] = [_task("rank", limit=2), _choose(SLUG), "ok"]
+    second = assistant.ask("1", pending=first.pending)
+    assert second.kind == "analysis"
+    prompt = model.calls[-3][1]["content"]
+    assert "Original question: Top 2 districts for heat risk" in prompt and "Daytime extremes" in prompt
+
+
+def test_a_clarifying_question_about_risk_is_reworded(bundle: Path) -> None:
+    ask = {"kind": "clarify", "metrics": [], "clarify_question": "Which heat risk do you mean?",
+           "clarify_options": ["Hot days", "Outdoor work"]}
+    assistant, _ = _assistant(bundle, [_task("rank"), ask])
+    answer = assistant.ask("Top districts for heat risk")
+    assert "risk" not in answer.plan.clarify_question.lower()
+
+
+# ----- declines, methods, profiles ------------------------------------------------------------------
+def test_advice_is_declined_with_the_profile_and_pointers(bundle: Path) -> None:
+    assistant, model = _assistant(bundle, [_task("advice", places=["Wardha's"])])
+    answer = assistant.ask("How can Wardha's officials cut heatstroke deaths?")
+    assert answer.kind == "unsupported" and answer.table is not None
+    assert "do not summarise" in answer.text and not model.replies
+
+
+def test_advice_for_several_places_declines_without_a_profile(bundle: Path) -> None:
+    assistant, _ = _assistant(bundle, [_task("advice", places=["Nagpur", "Wardha"])])
+    answer = assistant.ask("What should Nagpur and Wardha do about heat deaths?")
+    assert answer.kind == "unsupported" and answer.table is None and "do not summarise" in answer.text
+
+
+def test_method_question_without_a_metric_explains_there_is_no_composite(bundle: Path) -> None:
+    assistant, _ = _assistant(bundle, [_task("method"), {"kind": "choose", "metrics": [], "subject": "composite_index"}])
+    answer = assistant.ask("What weights go into the heat-risk score?")
+    assert "no approved composite index" in answer.text
+
+
+def test_method_question_about_an_external_index_asks_for_its_source(bundle: Path) -> None:
+    assistant, _ = _assistant(bundle, [_task("method"), {"kind": "choose", "metrics": [SLUG], "subject": "external_source"}])
+    answer = assistant.ask("How does the CEEW heat index combine indicators?")
+    assert "does not hold the methodology" in answer.text and answer.plan.metrics == []
+
+
+def test_method_question_for_a_metric_uses_its_reviewed_record(bundle: Path) -> None:
+    assistant, _ = _assistant(bundle, [_task("method"), {"kind": "choose", "metrics": [SLUG], "subject": "published_metric"}])
+    answer = assistant.ask("How are extreme heat days calculated?")
+    assert "Tmax ≥35°C" in answer.text and any("technical_guidance_note" in n for n in answer.notes)
+
+
+def test_profile_shows_the_fixed_headline_set_without_a_metric_step(bundle: Path) -> None:
+    assistant, model = _assistant(bundle, [_task("profile", places=["Nagpur"])])
+    answer = assistant.ask("What are the main climate concerns for Nagpur?")
+    hazards = [row["hazard"] for row in answer.table["rows"]]
+    assert hazards == ["Daytime heat", "Outdoor heat stress", "Drought", "River flooding"]
+    flood = next(row for row in answer.table["rows"] if row["hazard"] == "River flooding")
+    assert flood["reference"] is None and flood["note"] == "present-day snapshot"
+    assert not model.replies
+
+
+def test_profile_headline_set_is_the_reviewed_one() -> None:
+    # CHG-1039 (user review 2026-11-28): humid heat = wet-bulb annual maximum, drought = longest dry spell.
+    headlines = dict(PROFILE_HEADLINES)
+    assert headlines["Humid heat"] == ("twb_annual_max",)
+    assert headlines["Drought"] == ("pr_consecutive_dry_days_lt1mm",)
+    assert len(headlines) == 9
+
+
+def test_unstated_statistic_defaults_to_the_ensemble_median(bundle: Path) -> None:
+    # CHG-1038: a question naming no statistic reads the median column, not the mean.
+    prefix = METRICS_BY_SLUG[SLUG].periods_metric_col
+    path = bundle / "metrics" / SLUG / "masters" / "admin" / "district" / "state=Alpha.parquet"
+    frame = pd.read_parquet(path)
+    frame.loc[frame["district"] == "Nagpur", f"{prefix}__ssp245__2040-2060__median"] = 77.0
+    frame.to_parquet(path)
+    assistant, _ = _assistant(bundle, [_task("profile", places=["Nagpur"])])
+    answer = assistant.ask("What are the main climate concerns for Nagpur?")
+    heat = next(row for row in answer.table["rows"] if row["hazard"] == "Daytime heat")
+    assert answer.plan.statistic == "median" and answer.plan.origins["statistic"].origin == "default"
+    assert heat["future"] == 77.0  # the mean column holds 80
+    flood = next(row for row in answer.table["rows"] if row["hazard"] == "River flooding")
+    assert flood["future"] is not None  # the snapshot is one value stored as "mean"
+
+
+def _mean_only(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make the catalogue treat every metric as published with a mean only (CHG-1064 mapping)."""
+    original = catalogue_module.published_selections
+    monkeypatch.setattr(catalogue_module, "published_selections",
+                        lambda slug: frozenset(s for s in original(slug) if s[2] == "mean"))
+
+
+def test_a_mean_only_metric_falls_back_to_the_mean_and_says_so(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # CHG-1038: a metric published with a mean only (r95p before CHG-1041); an unstated statistic uses it.
+    cv = "r95p_interannual_variability"
+    _mean_only(monkeypatch)
+    _write_metric(tmp_path, cv, stats=("mean",))
+    model = ScriptedModel([_task("rank", state="Alpha", limit=1), _choose(cv), "Akola leads."])
+    answer = Assistant(model, tmp_path, slugs=(cv,)).ask("Where in Alpha does very wet rainfall vary most?")
+    assert answer.kind == "analysis" and answer.plan.statistic == "mean"
+    assert "published as an ensemble mean only" in " ".join(answer.notes)
+
+
+def test_a_stated_median_is_not_replaced_by_the_mean(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    cv = "r95p_interannual_variability"
+    _mean_only(monkeypatch)
+    _write_metric(tmp_path, cv, stats=("mean",))
+    model = ScriptedModel([_task("rank", state="Alpha", limit=1, statistic="median"), _choose(cv)] * 6)
+    answer = Assistant(model, tmp_path, slugs=(cv,)).ask("Rank Alpha districts by the median rainfall variability")
+    assert answer.plan is None or answer.plan.statistic != "mean"
+
+
+def test_flood_snapshot_uses_its_own_selection_and_display_scale(bundle: Path) -> None:
+    assistant, _ = _assistant(bundle, [_task("rank", state="Alpha", limit=1), _choose(FLOOD), "ok"])
+    answer = assistant.ask("Which Alpha district has the largest flood extent?")
+    assert answer.plan.snapshot and answer.plan.scenario == "snapshot"
+    assert answer.table["rows"][0]["value"] == pytest.approx(30.0)  # 0.3 stored as a fraction
+    assert "present-day snapshot" in answer.text
+
+
+def test_unsupported_reasons_are_written_by_code(bundle: Path) -> None:
+    assistant, _ = _assistant(bundle, [_task("unsupported", unsupported_category="composite_risk",
+                                             unsupported_reason="anything")])
+    answer = assistant.ask("Rank districts by overall heat risk index")
+    assert answer.kind == "unsupported" and "no approved composite risk index" in answer.text
+
+
+# ----- the written answer -----------------------------------------------------------------------------
+def test_an_explanation_with_unverified_numbers_is_replaced_by_the_code_finding(bundle: Path) -> None:
+    assistant, _ = _assistant(bundle, [_task("rank", state="Alpha", limit=1), _choose(SLUG),
+                                       "Akola has 123.4 days.", "Akola has 999.9 days."])
+    answer = assistant.ask("Which Alpha district has the most extreme heat days?")
+    assert "123.4" not in answer.text and "999.9" not in answer.text
+    assert "**Akola (Alpha)** leads at" in answer.text
+    assert answer.notes[0].startswith("Check: the written explanation did not pass")
+
+
+def test_a_follow_up_keeps_the_previous_limit_and_marks_inherited_selections(bundle: Path) -> None:
+    assistant, model = _assistant(bundle, [_task("rank", state="Alpha", limit=2, scenario="ssp585"),
+                                           _choose(SLUG), "ok"])
+    first = assistant.ask("Top 2 Alpha districts under high emissions")
+    model.replies[:] = [_task("rank", state="Alpha"), _choose(OUTDOOR), "ok"]
+    second = assistant.ask("Now use outdoor WBGT", previous=first.remember_plan(None))
+    assert second.plan.limit == 2 and second.plan.scenario == "ssp585"
+    assert second.plan.origins["scenario"].inherited
+
+
+class _StreamedReply:
+    """Fake streaming Ollama response: reasoning chunks, answer chunks, then the final timings."""
+
+    def __init__(self, content: str) -> None:
+        final = {"done": True, "total_duration": 4_000_000_000, "load_duration": 100_000_000,
+                 "prompt_eval_duration": 500_000_000, "eval_duration": 2_500_000_000,
+                 "prompt_eval_count": 123, "eval_count": 45}
+        chunks = [{"message": {"thinking": "Let me think."}, "done": False},
+                  {"message": {"content": content[: len(content) // 2]}, "done": False},
+                  {"message": {"content": content[len(content) // 2:]}, "done": False}, final]
+        self.lines = [json.dumps(chunk).encode() for chunk in chunks]
+
+    def __enter__(self) -> "_StreamedReply":
+        return self
+
+    def __exit__(self, *args: object) -> None:
+        return None
+
+    def raise_for_status(self) -> None:
+        return None
+
+    def iter_lines(self):
+        return iter(self.lines)
+
+
+def test_ollama_streams_and_records_timing_reasoning_and_tokens(
+    bundle: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    replies = iter([json.dumps(_task("rank", state="Alpha", limit=1)), json.dumps(_choose(SLUG)), "Akola leads."])
+    monkeypatch.setattr("india_resilience_tool.assistant.llm.requests.post",
+                        lambda *args, **kwargs: _StreamedReply(next(replies)))
+    answer = Assistant(OllamaModel(think="medium"), bundle, slugs=METRICS,
+                       warm_up=False).ask("Rank the heat days in Alpha.")
+    metrics = [step["model_metrics"] for step in answer.trace if step["step"] in ("task", "metrics", "explain")]
+    assert len(metrics) == 3
+    for item in metrics:
+        assert {k: item[k] for k in ("server_total_seconds", "load_seconds", "prompt_eval_seconds",
+                                     "generation_seconds", "prompt_eval_tokens", "generated_tokens",
+                                     "reasoning_chars")} == {
+            "server_total_seconds": 4.0, "load_seconds": 0.1, "prompt_eval_seconds": 0.5, "generation_seconds": 2.5,
+            "prompt_eval_tokens": 123, "generated_tokens": 45, "reasoning_chars": 13}
+        assert 0 <= item["first_token_seconds"] <= item["first_content_seconds"]
+        assert item["reasoning_seconds"] >= 0
+    assert answer.plan.metric.slug == SLUG and "Akola leads." in answer.text
+    assert "generation seconds 2.5" in render(answer, show_trace=True)
+
+
+def test_statistics_are_attached_and_logged_without_question_text(
+    bundle: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from india_resilience_tool.assistant import stats
+    log = tmp_path / "logs" / "stats.jsonl"
+    monkeypatch.setenv(stats.STATS_LOG_ENV, str(log))
+    monkeypatch.delenv(stats.STATS_QUESTIONS_ENV, raising=False)
+    assistant, _ = _assistant(bundle, [_task("rank", state="Alpha", limit=1), _choose(SLUG), "Akola leads."])
+    first = assistant.ask("Which Alpha district has the most hot days?")
+    assistant.planner.model.replies[:] = [_task("profile", places=["Nagpur"])]
+    second = assistant.ask("Tell me about Nagpur")
+    records = stats.load_records(log)
+    assert [r["task"] for r in records] == ["rank", "profile"]
+    assert "startup_seconds" in records[0] and "startup_seconds" not in records[1]
+    assert "question" not in records[0] and records[0]["question_chars"] == len("Which Alpha district has the most hot days?")
+    assert [c["step"] for c in records[0]["calls"]] == ["task", "metrics", "explain"]
+    assert set(records[0]["stages"]) == set(stats.STAGE_FIELDS) and records[0]["stages"]["data_read"] > 0
+    assert first.stats == records[0] and second.stats["model_calls"] == 1
+
+
+def test_question_text_is_logged_only_when_enabled(
+    bundle: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from india_resilience_tool.assistant import stats
+    log = tmp_path / "stats.jsonl"
+    monkeypatch.setenv(stats.STATS_LOG_ENV, str(log))
+    monkeypatch.setenv(stats.STATS_QUESTIONS_ENV, "1")
+    assistant, _ = _assistant(bundle, [_task("profile", places=["Nagpur"])])
+    assistant.ask("Tell me about Nagpur")
+    assert stats.load_records(log)[0]["question"] == "Tell me about Nagpur"
+
+
+def test_a_failed_statistics_write_does_not_affect_the_answer(
+    bundle: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from india_resilience_tool.assistant import stats
+    blocker = tmp_path / "file"
+    blocker.write_text("x")
+    monkeypatch.setenv(stats.STATS_LOG_ENV, str(blocker / "stats.jsonl"))  # parent is a file
+    assistant, _ = _assistant(bundle, [_task("profile", places=["Nagpur"])])
+    assert assistant.ask("Tell me about Nagpur").kind == "analysis"
+
+
+def test_statistics_summary_reports_percentiles_by_stage_task_and_step() -> None:
+    from india_resilience_tool.assistant import stats
+    records = [{"task": "rank", "kind": "analysis", "stages": {"total": t, "planning": t / 2},
+                "calls": [{"step": "task", "seconds": t / 2, "first_content_seconds": 0.5}]} for t in (1.0, 2.0, 3.0, 10.0)]
+    summary = stats.summarize(records)
+    assert summary["answers"] == 4 and summary["stages"]["total"]["p50"] == 2.5
+    assert summary["stages"]["total"]["max"] == 10.0 and summary["stages"]["execute"] is None
+    assert summary["by_task"]["rank"]["answers"] == 4
+    assert summary["model_calls"]["task"]["first_content_seconds"]["n"] == 4
+
+
+# ----- live-run regressions (CHG-1015) -------------------------------------------------------------
+def test_a_method_question_cannot_be_answered_with_a_clarification(bundle: Path) -> None:
+    ask = {"kind": "clarify", "metrics": [SLUG], "reason": "Which metric?"}
+    assistant, _ = _assistant(bundle, [_task("method"), ask, {"kind": "choose", "metrics": [], "subject": "composite_index"}])
+    answer = assistant.ask("How is the heat risk index built?")
+    assert "no approved composite index" in answer.text
+    assert any("method question does not clarify" in e for s in answer.trace for e in s.get("errors") or [])
+
+
+def test_a_clarification_written_in_the_reason_field_is_kept(bundle: Path) -> None:
+    # gpt-oss:20b put the question in "reason" and the candidates in "metrics" (2026-11-25 live run).
+    ask = {"kind": "clarify", "metrics": [SLUG, OUTDOOR], "reason": "Which kind of heat should I rank?"}
+    assistant, _ = _assistant(bundle, [_task("rank"), ask])
+    answer = assistant.ask("Top districts for heat danger")
+    assert answer.kind == "clarify" and answer.plan.clarify_question == "Which kind of heat should I rank?"
+    assert answer.plan.clarify_options == ["Extreme Heat Days (TX ≥ 35°C)", "Outdoor WBGT Days (≥ 30°C, Route B)"]
+
+
+def test_district_suffix_in_a_place_name_is_accepted(bundle: Path) -> None:
+    assistant, _ = _assistant(bundle, [_task("profile", places=["Nagpur district"])])
+    assert assistant.ask("Main climate concerns for Nagpur district?").kind == "analysis"
+
+
+def test_card_shortlist_matches_word_stems() -> None:
+    from india_resilience_tool.assistant.planner import shortlist_cards
+    catalogue = {slug: type("E", (), {"label": slug})() for slug in METRICS}
+    cards = shortlist_cards("people working outdoors in the heat", [], catalogue, limit=1)
+    assert cards[0].slug == OUTDOOR
+
+
+def test_a_malformed_field_is_sent_back_instead_of_crashing(bundle: Path) -> None:
+    bad = {"kind": "choose", "metrics": [{"id": SLUG}], "reason": "x"}
+    assistant, _ = _assistant(bundle, [_task("rank", state="Alpha", limit=1), bad, _choose(SLUG), "ok"])
+    answer = assistant.ask("Which Alpha district is hottest?")
+    assert answer.plan.metric.slug == SLUG
+    assert any("wrong type" in e for s in answer.trace for e in s.get("errors") or [])
+
+
+def test_the_metric_step_may_turn_a_screen_into_a_ranking(bundle: Path) -> None:
+    assistant, _ = _assistant(bundle, [_task("screen", state="Alpha"), {**_choose(SLUG), "task": "rank"}, "ok"])
+    answer = assistant.ask("Which Alpha districts have the most extreme heat days?")
+    assert answer.kind == "analysis" and answer.plan.task == "rank"
+
+
+def test_shortlist_keeps_a_card_whose_threshold_the_user_names() -> None:
+    from india_resilience_tool.assistant.catalogue import ALL_METRICS
+    from india_resilience_tool.assistant.planner import shortlist_cards
+    catalogue = {slug: type("E", (), {"label": METRICS_BY_SLUG[slug].label})() for slug in ALL_METRICS}
+    cards = shortlist_cards("districts with at least 120 days at or above 35°C and 2 months of SPI-3 drought",
+                            ["average temperature", "drought"], catalogue)
+    assert SLUG in [card.slug for card in cards]
+
+
+def test_a_failed_low_reasoning_plan_is_retried_once_at_medium(bundle: Path) -> None:
+    class ThinkingScript(ScriptedModel):
+        think = "low"
+        seen: list = []
+
+        def chat(self, messages, schema=None):
+            self.seen.append(self.think)
+            return super().chat(messages, schema)
+
+    model = ThinkingScript([_task("rank", state="Nowhere")] * 3 + [_task("rank", state="Alpha", limit=1),
+                                                                   _choose(SLUG), "ok"])
+    answer = Assistant(model, bundle, slugs=METRICS).ask("Which Alpha district is hottest?")
+    assert answer.kind == "analysis" and model.seen[:3] == ["low"] * 3 and model.seen[3] == "medium"
+    assert model.think == "low" and any(step["step"] == "escalate" for step in answer.trace)
+    # CHG-1058 regression: printing an answer that needed the retry used to crash with KeyError: 'seconds'.
+    assert "retry at medium" in render(answer) and "retry at medium" in render(answer, show_trace=True)
+
+
+# ----- start-up: fixed selection mapping, geometry districts, model warm-up, task prompt (CHG-1064..1067) ------
+def test_published_selections_follow_the_three_groups() -> None:
+    standard = catalogue_module.published_selections(SLUG)
+    assert len(standard) == 14 and ("historical", "1990-2010", "median") in standard
+    assert catalogue_module.published_selections(FLOOD) == {("snapshot", "Current", "mean")}
+    sea = catalogue_module.published_selections("relative_sea_level_change_mm")
+    assert len(sea) == 12 and not any(scenario == "historical" for scenario, _, _ in sea)
+
+
+def _write_geometry(bundle: Path, districts: dict[str, list[str]]) -> None:
+    folder = bundle / "geometry" / "admin" / "district"
+    folder.mkdir(parents=True)
+    for state, names in districts.items():
+        features = [{"type": "Feature", "geometry": None, "properties": {
+            "district_name": name, "district_key": f"{state.lower()}|{name.lower()}"}} for name in names]
+        (folder / f"state={state}.geojson").write_text(json.dumps({"type": "FeatureCollection", "features": features}))
+
+
+def test_a_master_lacking_a_promised_column_fails_loudly(bundle: Path) -> None:
+    # A republish that drops a column must not pass silently (CHG-1064 guard on read).
+    _write_geometry(bundle, {"Alpha": ["Nagpur", "Wardha", "Akola"], "Beta": ["Akola", "Kota"]})
+    prefix = METRICS_BY_SLUG[SLUG].periods_metric_col
+    path = bundle / "metrics" / SLUG / "masters" / "admin" / "district" / "state=Alpha.parquet"
+    pd.read_parquet(path).drop(columns=[f"{prefix}__ssp585__2060-2080__median"]).to_parquet(path)
+    assistant, _ = _assistant(bundle, [_task("rank", state="Alpha", limit=1), _choose(SLUG), "ok"])
+    answer = assistant.ask("Which Alpha district has the most heat days?")
+    assert answer.kind == "error" and "catalogue.published_selections" in answer.text
+
+
+def test_districts_come_from_the_published_geometry(bundle: Path) -> None:
+    # A district with geometry but no row in the first metric is still recognised (CHG-1065).
+    _write_geometry(bundle, {"Alpha": ["Nagpur", "Wardha", "Akola", "Gondia"], "Beta": ["Akola", "Kota"]})
+    assistant, _ = _assistant(bundle, [])
+    assert "Gondia" in {place.district for place in assistant.places} and len(assistant.places) == 6
+
+
+def test_ollama_keeps_the_model_loaded_and_warm_up_loads_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = []
+
+    class _Loaded:
+        def raise_for_status(self) -> None:
+            return None
+
+    monkeypatch.setattr("india_resilience_tool.assistant.llm.requests.post",
+                        lambda url, json=None, **kwargs: calls.append((url, json)) or _Loaded())
+    OllamaModel().warm_up()
+    assert calls[0][0].endswith("/api/generate") and calls[0][1]["keep_alive"] == "30m"
+    calls.clear()
+    monkeypatch.setattr("india_resilience_tool.assistant.llm.requests.post",
+                        lambda url, json=None, **kwargs: calls.append((url, json)) or _StreamedReply("ok"))
+    OllamaModel().chat([{"role": "user", "content": "hi"}])
+    assert calls[0][1]["keep_alive"] == "30m"
+
+
+def test_the_task_prompt_lists_every_field_and_todays_date(bundle: Path) -> None:
+    from datetime import date
+
+    from india_resilience_tool.assistant.planner import TASK_SCHEMA, Planner
+
+    prompt = Planner(ScriptedModel([]), {}, [], today=date(2026, 12, 2)).task_prompt()
+    assert "Today's date is 02 December 2026." in prompt
+    for name, spec in TASK_SCHEMA["properties"].items():
+        assert spec.get("description") and f"- {name}" in prompt
+    for name in TASK_SCHEMA["properties"]["daily"]["properties"]:
+        assert f"  - {name}" in prompt
+
+
+def test_a_model_reading_equal_to_the_default_is_not_called_a_default(bundle: Path) -> None:
+    # "Next thirty years" read as 2040-2060 used to be labelled "your question gave no time period" because
+    # the value equals the default (CHG-1067 regression guard; selection-honesty ruling 2026-11-29).
+    assistant, _ = _assistant(bundle, [_task("rank", state="Alpha", limit=1, scenario=None, period="2040-2060",
+                                             evidence=_evidence(period="in the years ahead")),
+                                       _choose(SLUG), "Akola leads."])
+    answer = assistant.ask("Which Alpha district will have the most heat days in the years ahead?")
+    assert answer.plan.origins["period"].origin == "model"
+    assert "gave no time period" not in answer.text and "\u201cin the years ahead\u201d as 2040-2060" in answer.text
+
+
+def test_every_task_field_is_required_so_none_can_be_dropped() -> None:
+    # With only some fields required the model omitted state, level and limit (CHG-1068 regression guard).
+    from india_resilience_tool.assistant.planner import TASK_SCHEMA
+
+    assert set(TASK_SCHEMA["required"]) == set(TASK_SCHEMA["properties"])
+
+
+def test_a_state_the_user_named_but_the_plan_left_out_is_sent_back(bundle: Path) -> None:
+    # "Which districts in Rajasthan ..." planned without a state used to rank all of India (CHG-1068).
+    assistant, _ = _assistant(bundle, [_task("rank", limit=1), _task("rank", state="Beta", limit=1),
+                                       _choose(SLUG), "Kota leads."])
+    answer = assistant.ask("Which district in Beta has the most heat days?")
+    rejected = [step for step in answer.trace if step["step"] == "task" and step["errors"]]
+    assert "the user named Beta" in rejected[0]["errors"][0]
+    assert answer.plan.state == "Beta" and {row["state"] for row in answer.table["rows"]} == {"Beta"}
+
+
+
+# ----- D2: routing, time grammar, reference wording, follow-ups (CHG-1078..1081) ----------------------------
+def test_time_spans_map_to_the_period_containing_their_end_year() -> None:
+    from india_resilience_tool.assistant.context import AFTER_LAST_NOTE, SHORT_HORIZON_NOTE, stated_selections
+
+    periods = {"1990-2010", "2020-2040", "2040-2060", "2060-2080"}
+    read = lambda text: stated_selections(text, periods, 2026)  # noqa: E731
+    assert read("over the next 30 years").period == "2040-2060"
+    assert read("over the next 20 years").period == "2040-2060"  # ruling O5: ends 2046, not a fixed 2020-2040
+    assert read("over the next decade").period == "2020-2040"
+    assert read("in 15 years").period == "2040-2060" and read("by 2060").period == "2040-2060"
+    next_year = read("next year")
+    assert next_year.period == "2020-2040" and SHORT_HORIZON_NOTE in next_year.notes  # ruling O3
+    century = read("by the end of the century")
+    assert century.period == "2060-2080" and AFTER_LAST_NOTE in century.notes  # ruling O1
+    assert read("in 2095").period == "2060-2080"
+
+
+def test_reference_wording_with_a_later_reading_is_the_comparison_not_a_contradiction(bundle: Path) -> None:
+    # "From the baseline if emissions keep rising" used to fail: code read the reference as the selection.
+    assistant, _ = _assistant(bundle, [_task("compare_periods", places=["Nagpur"], scenario="ssp585",
+                                             compare_scenario="historical", compare_period="1990-2010",
+                                             evidence=_evidence(scenario="if emissions keep rising",
+                                                                comparison="from the historical baseline")),
+                                       _choose(SLUG), "Nagpur rises."])
+    answer = assistant.ask("How much will heat days in Nagpur rise from the historical baseline if emissions keep rising?")
+    assert answer.kind == "analysis" and answer.plan.scenario == "ssp585"
+    assert (answer.plan.compare_scenario, answer.plan.compare_period) == ("historical", "1990-2010")
+    assert not any(step.get("errors") for step in answer.trace)
+
+
+def test_two_later_periods_compare_with_each_other(bundle: Path) -> None:
+    assistant, _ = _assistant(bundle, [
+        _task("compare_periods", places=["Nagpur"], period="2060-2080", compare_scenario="historical",
+              compare_period="1990-2010"),
+        _task("compare_periods", places=["Nagpur"], period="2060-2080", compare_scenario="ssp245",
+              compare_period="2020-2040"),
+        _choose(SLUG), "ok"])
+    answer = assistant.ask("How will heat days in Nagpur change between the 2030s and the 2070s?")
+    rejected = [step for step in answer.trace if step["step"] == "task" and step["errors"]]
+    assert "two later periods" in rejected[0]["errors"][0]
+    assert answer.plan.compare_period == "2020-2040" and answer.plan.origins["compare_period"].origin == "user"
+
+
+def test_a_decline_or_definition_question_for_a_missing_selection_is_sent_back(bundle: Path) -> None:
+    assistant, _ = _assistant(bundle, [
+        _task("unsupported", unsupported_category="other", unsupported_reason="No period or scenario specified."),
+        _task("clarify", clarify_question="What threshold for heat days should I use?",
+              clarify_options=["35 °C", "40 °C"]),
+        _task("compare_periods", places=["Nagpur"]), _choose(SLUG), "ok"])
+    answer = assistant.ask("Will Nagpur see more heat days?")
+    errors = [step["errors"][0] for step in answer.trace if step["step"] == "task" and step["errors"]]
+    assert "not a reason to decline" in errors[0] and "threshold or definition" in errors[1]
+    assert answer.kind == "analysis" and answer.plan.task == "compare_periods"
+
+
+def test_time_and_low_emission_disclosures_are_shown(bundle: Path) -> None:
+    assistant, _ = _assistant(bundle, [_task("compare_periods", places=["Nagpur"], scenario="ssp245",
+                                             low_emission_request=True,
+                                             evidence=_evidence(scenario="If the Paris targets are met")),
+                                       _choose(SLUG), "ok"])
+    answer = assistant.ask("If the Paris targets are met, how many heat days will Nagpur have next year?")
+    assert "closest available" in answer.text and "seasonal forecast" in answer.text
+    assert answer.plan.period == "2020-2040"
+
+
+def test_a_follow_up_tells_the_metric_step_which_metric_the_previous_answer_used(bundle: Path) -> None:
+    class Recording(ScriptedModel):
+        seen: list = []
+
+        def chat(self, messages, schema=None):
+            self.seen.append(messages[-1]["content"])
+            return super().chat(messages, schema)
+
+    model = Recording([_task("rank", state="Alpha", limit=1), _choose(SLUG), "ok",
+                       _task("rank", state="Alpha", limit=1, scenario="ssp585"), _choose(SLUG), "ok"])
+    assistant = Assistant(model, bundle, slugs=(*METRICS, FLOOD))
+    first = assistant.ask("Which Alpha district has the most heat days?")
+    assistant.ask("Now under high emissions.", previous=first.remember_plan(None))
+    metric_prompt = [text for text in model.seen if text.startswith("Question: Now under")][0]
+    assert f"Previous answer used: {SLUG}" in metric_prompt
+
+
+
+def test_a_daily_temperature_count_without_a_stated_threshold_is_sent_back(bundle: Path) -> None:
+    # "How many hot days will X have" was planned as a daily count and declined for lacking a threshold (CHG-1078).
+    daily = {"variable": "tasmax", "source": "projection", "statistic": "count", "operation": "series",
+             "first_year": None, "last_year": None, "months": [], "daily_comparator": None, "daily_value": None,
+             "annual_comparator": None, "annual_value": None}
+    assistant, _ = _assistant(bundle, [_task("daily", places=["Nagpur"], daily=daily),
+                                       _task("compare_periods", places=["Nagpur"]), _choose(SLUG), "ok"])
+    answer = assistant.ask("How many heat days will Nagpur have?")
+    rejected = [step for step in answer.trace if step["step"] == "task" and step["errors"]]
+    assert "no daily temperature threshold" in rejected[0]["errors"][0]
+    assert answer.kind == "analysis" and answer.plan.task == "compare_periods"
+
+
+
+def test_a_historical_comparison_outside_1990_2010_is_sent_back_at_the_task_step(bundle: Path) -> None:
+    # The metric step cannot change comparison fields, so this used to waste every retry and end in an error.
+    assistant, _ = _assistant(bundle, [
+        _task("compare_periods", places=["Nagpur"], period="2060-2080", compare_scenario="historical",
+              compare_period="2020-2040"),
+        _task("compare_periods", places=["Nagpur"], period="2060-2080", compare_scenario="ssp245",
+              compare_period="2020-2040"),
+        _choose(SLUG), "ok"])
+    answer = assistant.ask("How will heat days in Nagpur change between the 2030s and the 2070s?")
+    rejected = [step for step in answer.trace if step["step"] == "task" and step["errors"]]
+    assert "historical model runs cover only 1990-2010" in rejected[0]["errors"][0]
+    assert answer.kind == "analysis" and answer.plan.compare_scenario == "ssp245"
+
+
+def test_a_risk_ranking_without_a_named_measure_must_ask_first(bundle: Path) -> None:
+    # "Highest heat risk": one focused question first (ruling 3, R03 ideal), enforced in code because the model's
+    # choice swung with card wording (CHG-1069a). A named measure or threshold is answered directly.
+    assistant, _ = _assistant(bundle, [
+        _task("rank", state="Alpha", limit=1), _choose(SLUG),
+        {"kind": "clarify", "metrics": [], "reason": None, "clarify_question": "Which kind of heat matters?",
+         "clarify_options": ["Very hot days", "Outdoor heat stress"]}])
+    answer = assistant.ask("Which Alpha districts have the highest heat risk?")
+    rejected = [step for step in answer.trace if step["step"] == "metrics" and step["errors"]]
+    assert "no single published metric measures" in rejected[0]["errors"][0] and answer.kind == "clarify"
+    named, _ = _assistant(bundle, [_task("rank", state="Alpha", limit=1), _choose(SLUG), "ok"])
+    assert named.ask("Which Alpha districts have the highest risk of days above 35°C?").kind == "analysis"
+
+
+
+def test_a_later_comparison_period_without_a_scenario_keeps_the_questions_scenario(bundle: Path) -> None:
+    # The comparison defaulted to "historical 2020-2040", which does not exist, and the analysis failed.
+    assistant, _ = _assistant(bundle, [_task("compare_periods", places=["Nagpur"], period="2060-2080",
+                                             compare_period="2020-2040"), _choose(SLUG), "ok"])
+    answer = assistant.ask("How will heat days in Nagpur change between the 2030s and the 2070s?")
+    assert answer.kind == "analysis" and (answer.plan.compare_scenario, answer.plan.compare_period) == ("ssp245", "2020-2040")
+
+
+# ----- CHG-1069c: a statistic- or time-only follow-up keeps the metric ---------------------------------------
+def test_selection_only_wording_names_a_selection_and_nothing_else() -> None:
+    from india_resilience_tool.assistant.context import selection_only
+
+    for text in ("And with the mean instead?", "What about mid-century?", "And under SSP2-4.5?",
+                 "Same for the 2070s under high emissions, please", "And the median by 2050?"):
+        assert selection_only(text), text
+    for text in ("And the mean temperature?", "What about hot nights?", "And for Pune?",
+                 "And in 2050 for days above 35°C?", "Thanks", "With lower emissions?"):
+        assert not selection_only(text), text
+
+
+def test_a_statistic_only_follow_up_keeps_the_previous_metric(bundle: Path) -> None:
+    # D219: "And with the mean instead?" after a dry-spell ranking was read as Annual Mean Temperature.
+    assistant, model = _assistant(bundle, [_task("rank", state="Alpha", scenario="ssp585"), _choose(DROUGHT), "ok"])
+    first = assistant.ask("Rank Alpha districts by the longest dry spells under high emissions.")
+    model.replies[:] = [_task("rank", state="Alpha", statistic="mean"), _choose(SLUG), _choose(DROUGHT), "ok"]
+    second = assistant.ask("And with the mean instead?", previous=first.remember_plan(None))
+    assert second.plan.metric.slug == DROUGHT and second.plan.statistic == "mean"
+    assert second.plan.scenario == "ssp585" and second.plan.origins["scenario"].inherited
+    assert any("keep the previous answer's metric" in error for step in second.trace for error in step.get("errors") or [])
+
+
+def test_a_follow_up_naming_a_new_measure_leaves_the_metric_to_the_model(bundle: Path) -> None:
+    assistant, model = _assistant(bundle, [_task("rank", state="Alpha"), _choose(DROUGHT), "ok"])
+    first = assistant.ask("Rank Alpha districts by the longest dry spells.")
+    model.replies[:] = [_task("rank", state="Alpha", statistic="mean"), _choose(SLUG), "ok"]
+    second = assistant.ask("And the mean extreme heat days instead?", previous=first.remember_plan(None))
+    assert second.plan.metric.slug == SLUG
+    assert not any(step.get("errors") for step in second.trace)
+
+
+# ----- CHG-1069d: Ask IRT-only labels and a metric named in the question ------------------------------------
+def test_everyday_names_point_at_the_count_metrics_not_the_percentile_indices() -> None:
+    # Label concepts A8 and A1: "hot days" are absolute counts, "warm nights" are tropical-night counts.
+    from types import SimpleNamespace
+
+    from india_resilience_tool.assistant.catalogue import ASSISTANT_LABELS
+    from india_resilience_tool.assistant.permitted_metrics import PERMITTED_METRICS
+    from india_resilience_tool.assistant.planner import named_metric
+
+    assert set(ASSISTANT_LABELS) <= set(PERMITTED_METRICS)
+    catalogue = {slug: SimpleNamespace(label=ASSISTANT_LABELS.get(slug, METRICS_BY_SLUG[slug].label))
+                 for slug in PERMITTED_METRICS}
+    assert named_metric("How many hot days will Lucknow have?", catalogue) == "txge30_hot_days"
+    assert named_metric("Will warm nights increase in Chennai?", catalogue) is None
+    assert named_metric("Are unusually hot days rising?", catalogue) == "tx90p_hot_days_pct"
+
+
+def test_named_metric_takes_the_longest_unique_name() -> None:
+    from types import SimpleNamespace
+
+    from india_resilience_tool.assistant.planner import named_metric
+
+    catalogue = {slug: SimpleNamespace(label=label) for slug, label in (
+        ("cold", "Cold Nights (TN <= 10°C)"), ("severe", "Severe Cold Nights (TN <= 5°C)"),
+        ("trop25", "Tropical Nights (TR, TN > 25°C)"), ("trop28", "Tropical Nights (TR, TN > 28°C)"),
+        ("heat", "Extreme Heat Days (TX ≥ 35°C)"))}
+    assert named_metric("Where are severe cold nights most common?", catalogue) == "severe"
+    assert named_metric("Do models agree that extreme heat days will rise?", catalogue) == "heat"
+    assert named_metric("Will there be more than one extreme heat day?", catalogue) == "heat"
+    assert named_metric("Tropical nights in Chennai", catalogue) is None  # shared name
+    assert named_metric("Extreme heat days and cold nights in Pune", catalogue) is None  # two names
+    assert named_metric("Where is heat worst?", catalogue) is None
+
+
+def test_a_metric_named_in_the_question_is_sent_back_when_the_model_picks_another(bundle: Path) -> None:
+    # T28: "extreme heat days" was answered with the percentile hot-day index.
+    assistant, _ = _assistant(bundle, [_task("rank", state="Alpha"), _choose(OUTDOOR), _choose(SLUG), "ok"])
+    answer = assistant.ask("Which Alpha districts get the most extreme heat days?")
+    assert answer.plan.metric.slug == SLUG
+    assert any("named the published metric" in error for step in answer.trace for error in step.get("errors") or [])
+
+
+# ----- CHG-1085: Ollama address -----------------------------------------------------------------------------
+def test_ollama_defaults_to_the_ipv4_loopback_not_localhost(monkeypatch: pytest.MonkeyPatch) -> None:
+    # "localhost" on Windows tried IPv6 first and added about 2 s to every model call.
+    monkeypatch.delenv("IRT_ASSISTANT_OLLAMA_URL", raising=False)
+    assert OllamaModel().base_url == "http://127.0.0.1:11434"
+    monkeypatch.setenv("IRT_ASSISTANT_OLLAMA_URL", "http://gpu-box:11434")
+    assert OllamaModel().base_url == "http://gpu-box:11434"
+
+
+# ----- CHG-1084 phase 1: quoted evidence --------------------------------------------------------------------
+def _errors(answer) -> list[str]:
+    return [error for step in answer.trace for error in step.get("errors") or []]
+
+
+def test_a_period_with_no_words_behind_it_is_sent_back_and_the_default_applies(bundle: Path) -> None:
+    # D130: "longest" was read as 2060-2080. No quote, no value: the model is sent back and gives null.
+    assistant, _ = _assistant(bundle, [_task("rank", state="Alpha", period="2060-2080"),
+                                       _task("rank", state="Alpha"), _choose(DROUGHT), "ok"])
+    answer = assistant.ask("Where in Alpha will dry spells be longest?")
+    assert any("no words in the question set period 2060-2080" in e for e in _errors(answer))
+    assert answer.plan.period == "2040-2060" and answer.plan.origins["period"].origin == "default"
+
+
+def test_a_quote_that_is_not_in_the_question_is_sent_back(bundle: Path) -> None:
+    assistant, _ = _assistant(bundle, [
+        _task("rank", state="Alpha", scenario="ssp585", evidence=_evidence(scenario="if nothing changes")),
+        _task("rank", state="Alpha", scenario="ssp585", evidence=_evidence(scenario="if no one acts")),
+        _choose(SLUG), "ok"])
+    answer = assistant.ask("If no one acts, which Alpha districts get the most heat days?")
+    assert any('evidence.scenario "if nothing changes" is not in the question' in e for e in _errors(answer))
+    assert answer.plan.scenario == "ssp585" and answer.plan.origins["scenario"].quote == "if no one acts"
+
+
+def test_a_span_quote_must_match_the_period_its_end_year_falls_in(bundle: Path) -> None:
+    # Time arithmetic stays in code: "over the next thirty years" from 2026 ends 2056 -> 2040-2060.
+    from datetime import date
+
+    assistant, _ = _assistant(bundle, [
+        _task("compare_periods", places=["Nagpur"], period="2020-2040",
+              evidence=_evidence(period="over the next thirty years")),
+        _task("compare_periods", places=["Nagpur"], period="2040-2060",
+              evidence=_evidence(period="over the next thirty years")),
+        _choose(SLUG), "ok"])
+    assistant.planner.today = date(2026, 12, 4)
+    answer = assistant.ask("How many heat days will Nagpur have over the next thirty years?")
+    # Phase 1 still reads the whole question first ("the user asked for ..."); phase 2 leaves check 4 alone.
+    assert any("2040-2060, not 2020-2040" in e for e in _errors(answer))
+    assert answer.plan.period == "2040-2060" and answer.plan.origins["period"].origin == "user"
+
+
+def test_a_comparison_with_no_words_is_sent_back_and_a_worded_reference_is_not_a_default(bundle: Path) -> None:
+    assistant, _ = _assistant(bundle, [
+        _task("compare_periods", places=["Nagpur"], compare_scenario="ssp245", compare_period="2020-2040"),
+        _task("compare_periods", places=["Nagpur"], compare_scenario="historical", compare_period="1990-2010",
+              evidence=_evidence(comparison="than our parents had")),
+        _choose(SLUG), "ok"])
+    answer = assistant.ask("Will Nagpur get more heat days than our parents had?")
+    assert any("no words in the question set the comparison ssp245 2020-2040" in e for e in _errors(answer))
+    choice = answer.plan.origins["compare_period"]
+    assert choice.origin == "model" and choice.quote == "than our parents had"
+
+
+def test_quotes_match_after_normalising_case_quotes_and_edge_punctuation() -> None:
+    from india_resilience_tool.assistant.context import literal_value, quote_in
+
+    assert quote_in("If No One Acts,", "if no one acts, which districts…")
+    assert quote_in("today’s pace", "at today's pace")
+    assert not quote_in("", "anything") and not quote_in("by 2070", "by 2050")
+    periods = {"1990-2010", "2020-2040", "2040-2060", "2060-2080"}
+    assert literal_value("scenario", "under SSP5-8.5", periods) == "ssp585"
+    assert literal_value("scenario", "if nothing changes", periods) is None  # everyday wording: the model reads it
+    assert literal_value("period", "by 2050", periods, 2026) == "2040-2060"
+    assert literal_value("statistic", "the middle model", periods) is None
+
+
+def test_the_rulings_table_is_in_the_prompt_and_its_examples_are_not_dev_or_probe_wording() -> None:
+    # CHG-1084 §4.5: one rulings source; examples must not leak evaluation wording into the prompt.
+    from india_resilience_tool.assistant.planner import RULINGS, _TASK_GUIDE, rulings_text
+
+    evaluations = Path(__file__).resolve().parents[1] / "assistant" / "evaluations"
+    questions = []
+    for name in ("tuning_set.json", "dev_selection_batch1.json", "dev_selection_batch2.json", "dev_selection_batch3.json",
+                 "paraphrase_probe_v1.json"):
+        for item in json.loads((evaluations / name).read_text(encoding="utf-8"))["questions"]:
+            questions += [text.lower() for text in [*item.get("setup", []), item["question"]]]
+    examples = [e.lower() for *_, items in RULINGS for e in items]
+    assert not [e for e in examples if any(e in q for q in questions)]
+    prompt_questions = [line[3:].strip().lower() for line in _TASK_GUIDE.splitlines() if line.startswith("Q: ")]
+    assert not [q for q in prompt_questions if q in questions]
+    assert all(idea in rulings_text() for _, idea, _, _ in RULINGS)
+
+
+def test_one_quote_cannot_set_two_selections(bundle: Path) -> None:
+    # "halfway through the spread" was quoted as both the scenario and the statistic (CHG-1084 follow-up).
+    words = "the model halfway through the spread"
+    assistant, _ = _assistant(bundle, [
+        _task("compare_periods", places=["Nagpur"], scenario="ssp245", statistic="median",
+              evidence=_evidence(scenario=words, statistic="halfway through the spread")),
+        _task("compare_periods", places=["Nagpur"], statistic="median",
+              evidence=_evidence(statistic="halfway through the spread")),
+        _choose(SLUG), "ok"])
+    answer = assistant.ask(f"Going by {words}, how many heat days will Nagpur have?")
+    assert any("are quoted for both scenario and statistic" in e for e in _errors(answer))
+    assert answer.plan.scenario == "ssp245" and answer.plan.origins["scenario"].origin == "default"
+
+
+def test_a_follow_up_prompt_says_evidence_comes_from_the_new_message_only(bundle: Path) -> None:
+    from india_resilience_tool.assistant.planner import Plan, Turn
+
+    prompt = Turn("And a generation after that?", previous=Plan("analysis", task="compare_periods")).prompt()
+    assert "evidence quotes only words in the new message" in prompt
+
+
+# ----- CHG-1084 D4: reasoning per planning step -------------------------------------------------------------
+def test_a_step_can_read_at_its_own_reasoning_setting_without_changing_the_model(bundle: Path) -> None:
+    class Recording(ScriptedModel):
+        thinks: list = []
+        think = "low"
+
+        def chat(self, messages, schema=None, think=None):
+            self.thinks.append(think)
+            return super().chat(messages, schema)
+
+    model = Recording([_task("rank", state="Alpha", limit=1), _choose(SLUG), "Akola leads."])
+    answer = Assistant(model, bundle, slugs=(*METRICS, FLOOD), warm_up=False, step_think={"task": "medium"}).ask(
+        "Top district in Alpha for heat days?")
+    assert answer.kind == "analysis"
+    assert model.thinks == ["medium", None, None] and model.think == "low"  # task step only; explanation untouched
+    assert next(step for step in answer.trace if step["step"] == "task")["think"] == "medium"
+
+
+# ----- CHG-1069b: choose and disclose instead of asking -----------------------------------------------------
+_ASK = {"kind": "clarify", "metrics": [], "clarify_question": "Which measure?", "clarify_options": ["A", "B"]}
+
+
+def test_a_one_hazard_question_is_answered_with_the_other_measures_listed(bundle: Path) -> None:
+    # Qwen 3.8 asked "which kind?" for named hazards with several acceptable metrics (14 unneeded asks, D4 record).
+    _write_metric(bundle, "txge30_hot_days")
+    model = ScriptedModel([_task("rank", state="Alpha", families=["daytime heat"]), _ASK, _choose(SLUG), "ok"])
+    answer = Assistant(model, bundle, slugs=(*METRICS, FLOOD, "txge30_hot_days"), warm_up=False).ask(
+        "Which Alpha districts get the hottest days?")
+    assert answer.kind == "analysis" and answer.plan.metric.slug == SLUG
+    assert any("the question is about one hazard (daytime heat)" in e for e in _errors(answer))
+    assert "Other published measures of this: Hot Days (TX ≥ 30°C)." in answer.text
+
+
+def test_a_broad_question_across_hazards_may_still_ask(bundle: Path) -> None:
+    assistant, _ = _assistant(bundle, [_task("rank", state="Alpha", families=["daytime heat", "workplace heat stress"]),
+                                       _ASK])
+    answer = assistant.ask("Where in Alpha is heat worst?")
+    assert answer.kind == "clarify" and not _errors(answer)
+
+
+def test_a_risk_question_about_one_hazard_still_asks_first(bundle: Path) -> None:
+    # Ruling 3 (R03): a risk with no named measure gets one focused question, even within one hazard group.
+    assistant, _ = _assistant(bundle, [_task("rank", state="Alpha", families=["daytime heat"]), _ASK])
+    answer = assistant.ask("Which Alpha districts have the highest heat risk?")
+    assert answer.kind == "clarify" and not _errors(answer)
+
+
+# ----- T35/T36: daily years versus published periods -------------------------------------------------------
+def test_an_unpublished_interval_is_not_demanded_as_the_period() -> None:
+    # T36 failed in every run: "the user asked for period 2041-2060, not 2040-2060", which no reply can satisfy.
+    from india_resilience_tool.assistant.context import stated_selections
+
+    periods = {"1990-2010", "2020-2040", "2040-2060", "2060-2080"}
+    assert stated_selections("the longest monsoon dry spell in Nagpur in 2033-2052", periods, 2026).period is None
+    assert stated_selections("hot days in Nagpur in 2040-2060", periods, 2026).period == "2040-2060"
+
+
+def test_a_close_interval_is_shown_as_the_published_period_with_a_note() -> None:
+    # User ruling 2026-12-05: 2041-2060 is the published 2040-2060 period, said so.
+    from india_resilience_tool.assistant.context import CLOSE_PERIOD_NOTE, stated_selections
+
+    periods = {"1990-2010", "2020-2040", "2040-2060", "2060-2080"}
+    read = stated_selections("extreme heat days in Nagpur in 2041-2060", periods, 2026)
+    assert read.period == "2040-2060"
+    assert CLOSE_PERIOD_NOTE.format(asked="2041-2060", period="2040-2060") in read.notes
+    assert stated_selections("hot days in 2081-2100", periods, 2026).period is None  # not close to any period
+
+
+def test_the_task_prompt_stays_without_the_reverted_daily_additions() -> None:
+    # 2026-12-05: the season rule, daily variable meanings and the longer late-period ruling cost about four probe
+    # questions together on GPT-OSS at low (prompt dilution); removed, T35-T37 to be solved separately.
+    from datetime import date
+
+    from india_resilience_tool.assistant.planner import Planner
+
+    prompt = Planner(None, {}, [], today=date(2026, 12, 5)).task_prompt()
+    assert "A question limited to a season" not in prompt and "never declined for a late period" not in prompt
+
+
+def test_tropical_nights_without_a_threshold_default_to_25_c_and_say_the_standard_is_20() -> None:
+    from india_resilience_tool.assistant.metric_cards import CARDS_BY_SLUG
+
+    assert "default for 'tropical nights'" in CARDS_BY_SLUG["tasmin_tropical_nights_gt25"].measures
+    assert "20°C" in CARDS_BY_SLUG["tasmin_tropical_nights_gt25"].measures
+
+
+def test_the_method_rule_says_an_overall_combined_score_is_a_composite_index() -> None:
+    # T39: "weights and inputs of IRT's overall climate risk score" was answered with four published metrics.
+    from india_resilience_tool.assistant.planner import _TASK_RULES
+
+    assert "an overall score, index or rating that combines indicators" in _TASK_RULES["method"]
+    assert "individual indicators are not listed in its place" in _TASK_RULES["method"]

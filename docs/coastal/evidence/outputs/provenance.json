@@ -1,0 +1,73 @@
+{
+  "identity": {
+    "config_sha256": "af614fe6ddf485d6aa3f6ee8983eedb12e3b4f132499886d66f6606ccf923ddc",
+    "sources": {
+      "terrain": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/functional_20261031/terrain.tif",
+        "source": "IRT deterministic synthetic functional test; not real pilot data",
+        "units": "m",
+        "sha256": "0c12fed18d958b2e8108fa6bdd9840b656d986c6b5cf4914fbf92b952a442847"
+      },
+      "roughness": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/functional_20261031/roughness.tif",
+        "source": "IRT deterministic synthetic functional test; not real pilot data",
+        "units": "s m-1/3",
+        "sha256": "8de55d5d9b64003a5c0a6f3163cf44101001709740916dbc0874fc4cf29f150c"
+      },
+      "marine": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/functional_20261031/marine.tif",
+        "source": "IRT deterministic synthetic functional test; not real pilot data",
+        "sha256": "0cde8e72c84fa6994615aba79bea907b2dc16cab2e78b6c83b7f90b3dc2403fe"
+      },
+      "domain": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/functional_20261031/domain.geojson",
+        "source": "IRT deterministic synthetic functional test; not real pilot data",
+        "sha256": "b587ad72ebb75f0e2b430ae106b75a3027f62f62027f29b992982bc988d24f1a"
+      },
+      "boundary": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/functional_20261031/boundary.geojson",
+        "source": "IRT deterministic synthetic functional test; not real pilot data",
+        "sha256": "2ba539ef519fea98be40aac0e6fcb3ba3fc522a570db7af9ca1d6744af0e6ddb"
+      },
+      "blocks": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/functional_20261031/blocks.geojson",
+        "source": "IRT deterministic synthetic functional test; not real pilot data",
+        "sha256": "7996d89e055f07ba3ca037d19eb226cba4535f8b9e1baff97ac49bc6641cb74b"
+      },
+      "districts": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/functional_20261031/districts.geojson",
+        "source": "IRT deterministic synthetic functional test; not real pilot data",
+        "sha256": "a5714e482aeb457c9206bc98f1689ebf257abc097927985a2d8540701e0a2946"
+      },
+      "hydrograph": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/functional_20261031/hydrograph.csv",
+        "source": "IRT deterministic synthetic functional test; not real pilot data",
+        "sha256": "36ea8b62ad9000d07f56e0effbe2bf3d670dcf4825b6c2885362fdf7c02e7c64"
+      },
+      "slr": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/functional_20261031/slr.csv",
+        "source": "IRT deterministic synthetic functional test; not real pilot data",
+        "sha256": "b1697f45914d7896ab70743dc0071d5042294358f24bd003f240a2bad6f39c5c"
+      }
+    }
+  },
+  "prepared_sha256": "1184c3319844b208bdf50d2cf5d3a7112521897a1aa2a214284d98467765dc92",
+  "executed_sha256": "c1f68350dd70aa7ce0b68334d7765627b176b9d128f5066b56772dd6a624c4b3",
+  "steps": [
+    "maximum of all zsmax intervals minus model bed; clip at zero",
+    "exclude existing marine and inactive cells",
+    "COG export",
+    "exact pixel intersection weighted statistics independently at both admin levels"
+  ],
+  "units": "m",
+  "inundation_rule": "depth >= 0.1 m",
+  "area_method": "projected grid m2; exact polygon/pixel intersection",
+  "quantile_method": "area-weighted inverse empirical CDF",
+  "scientifically_validated": false,
+  "outputs": {
+    "max_depth_m.tif": "fc56c4efa96e2366aaa48138af288db724b5459d537c8ffacd7df85b58b81c08",
+    "inundation_extent.tif": "b3706f0c341935cff42ecc7b7c845c31b7ef997d40d8285ad84910900294df7e",
+    "blocks.csv": "43709082dc060c813fb06446446084555633f3aeb80724b0ba110186a778fd39",
+    "districts.csv": "115a72bd7fbe301e8751bbec076e2e98459f9e976d5e40a1622bf304035e4b00"
+  }
+}

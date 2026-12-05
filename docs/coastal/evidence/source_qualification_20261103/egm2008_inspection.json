@@ -1,0 +1,149 @@
+{
+  "source_url": "https://cdn.proj.org/us_nga_egm08_25.tif",
+  "checked_utc": "2026-11-03T04:31:54.548033+00:00",
+  "bbox_wgs84": [
+    86.5299,
+    20.1567,
+    86.7699,
+    20.3832
+  ],
+  "vertical_transformation_applied": false,
+  "crs": "EPSG:4979",
+  "source_shape": [
+    4321,
+    8640
+  ],
+  "source_bounds": [
+    -180.02083333333334,
+    -90.02083333333333,
+    179.97916666666666,
+    90.02083333333333
+  ],
+  "crop_bounds": [
+    86.47916666666666,
+    20.10416666666667,
+    86.81249999999997,
+    20.4375
+  ],
+  "source_transform": [
+    0.041666666666666664,
+    0.0,
+    -180.02083333333334,
+    0.0,
+    -0.041666666666666664,
+    90.02083333333333,
+    0.0,
+    0.0,
+    1.0
+  ],
+  "source_nodata": null,
+  "units": [
+    "metre"
+  ],
+  "tags": {
+    "TIFFTAG_IMAGEDESCRIPTION": "WGS 84 (EPSG:4979) to EGM2008 height (EPSG:3855). Converted from egm08_25.gtx (last modified at 2018/10/08)",
+    "TIFFTAG_DATETIME": "2019:12:27 00:00:00",
+    "TIFFTAG_COPYRIGHT": "Derived from work by NGA. Public Domain",
+    "area_of_use": "World",
+    "target_crs_epsg_code": "3855",
+    "TYPE": "VERTICAL_OFFSET_GEOGRAPHIC_TO_VERTICAL",
+    "AREA_OR_POINT": "Point"
+  },
+  "band_tags": {},
+  "crop_shape": [
+    8,
+    8
+  ],
+  "valid_pixels": 64,
+  "missing_pixels": 0,
+  "min": -63.31041717529297,
+  "max": -62.591278076171875,
+  "centre_sample": [
+    -63.0834846496582
+  ],
+  "crop_file": "egm2008_paradip_native.tif",
+  "crop_sha256": "fa3904426e4e1b5d751d147c7a137e917d6928fc989419914d3a3af30a7acd92",
+  "range_bytes_received": 295364,
+  "range_requests": [
+    [
+      0,
+      1023,
+      "689bdab49485354ff045929a52e142920c073bb5a29b97dd9dfa582ebee14bc2"
+    ],
+    [
+      0,
+      7,
+      "42e84c6af5ee82db1352c966ba32a8a4bc4d9cb7aeae453d65c57b4443dd40b3"
+    ],
+    [
+      86,
+      87,
+      "5aeca385d8b781825b07bbec7c858b7170426c88088935850bc13dd6402368a5"
+    ],
+    [
+      88,
+      327,
+      "ae22081d939287c90affc3defb67a08f8cc931136c7943a637c9f452523da628"
+    ],
+    [
+      328,
+      331,
+      "df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119"
+    ],
+    [
+      687,
+      794,
+      "765c3f8cfb36f5f6f1e1e19547d7f3d38cbc32207fc7c57cef49031fff63967f"
+    ],
+    [
+      835,
+      854,
+      "e8814309db589a4fe37a5c1dafc80a8ec360ec2b461dd4bf83039f24a41b59fc"
+    ],
+    [
+      855,
+      894,
+      "4daa138f38ca96032a53e087b2458d56b63cfd17516c62630be91ad9b308c6fe"
+    ],
+    [
+      663,
+      686,
+      "036d001fcd1f52c383477ab737bb44235611790e179cb4ffa4992d9e63e0112f"
+    ],
+    [
+      895,
+      942,
+      "2dd8ddcb9359f78996cff47a4873558e152b82f0521f5e8d78b19e0ec7a1f407"
+    ],
+    [
+      795,
+      834,
+      "f9a841ff2b076c7890dd3c4d6f885c16f51cadf70b4d0bef68aabeba4e84f552"
+    ],
+    [
+      332,
+      662,
+      "aa163471e161b3479ba31f303993e800ec5b1c5b6bed79ccf6eaab0de29b3d9a"
+    ],
+    [
+      4096,
+      5566,
+      "b67b5879bc50c813a05c44b1ecea89b10f09f60185c86cfe43706e73dd78bcef"
+    ],
+    [
+      0,
+      3254,
+      "0d0fc0425d8a300e4b65c0f149b6bd2c90af94b66ced335d0c9545ffd93290a7"
+    ],
+    [
+      32011961,
+      32154122,
+      "b8b15f20194be9140a32f80f5c34a4dcec28d4f1a49b2297ba133e32e91e38e1"
+    ],
+    [
+      32154123,
+      32300709,
+      "a2f07ea82977c534f68f2b62fcbe5e0e91d36bc75a70432d0b738f9c52471f7e"
+    ]
+  ]
+}

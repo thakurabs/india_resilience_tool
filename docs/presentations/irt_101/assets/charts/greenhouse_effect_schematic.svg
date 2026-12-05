@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 800" role="img" aria-labelledby="title description">
+<title id="title">The greenhouse effect: sunlight enters, Earth emits heat, greenhouse gases absorb and re-emit some heat</title>
+<desc id="description">Some incoming sunlight is reflected back to space, shown by a yellow arrow branching upward from a cloud. The remaining incoming yellow sunlight warms Earth's surface. The warm surface emits infrared radiation, shown by orange arrows. Greenhouse gases absorb some infrared energy and emit infrared radiation in all directions, including back toward the surface and out toward space. Some surface radiation also escapes directly to space. Adding greenhouse gases initially reduces outgoing energy for the same temperatures, creating an energy imbalance that causes warming. Scenario forcing levels are changes relative to pre-industrial conditions, not temperatures or the total natural greenhouse effect.</desc>
+<defs>
+  <marker id="ghg-sun-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#D4A323"/></marker>
+  <marker id="ghg-heat-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#A8461A"/></marker>
+</defs>
+<rect width="1440" height="800" fill="#FBFAF6"/>
+<g font-family="Inter, Arial, sans-serif" fill="#14283A">
+  <text x="36" y="48" font-size="30" font-weight="700">Sunlight comes in. Some outgoing heat is absorbed and sent back.</text>
+  <text x="36" y="84" font-size="22" fill="#5B6773">Greenhouse gases absorb and re-emit infrared radiation: the energy Earth gives off as heat.</text>
+  <rect x="32" y="116" width="880" height="526" rx="20" fill="#FFFFFF" stroke="#D9D2C3" stroke-width="2"/>
+  <rect x="964" y="116" width="444" height="526" rx="20" fill="#FFFFFF" stroke="#D9D2C3" stroke-width="2"/>
+  <text x="60" y="154" font-size="18" font-weight="700" fill="#A8461A" letter-spacing="1">THE NATURAL GREENHOUSE EFFECT</text>
+  <text x="992" y="154" font-size="18" font-weight="700" fill="#A8461A" letter-spacing="1">WHY “EXTRA” HEAT?</text>
+  <text x="992" y="194" font-size="27" font-weight="700">More greenhouse gases</text>
+  <rect x="60" y="318" width="824" height="114" rx="28" fill="#E8F0F7"/>
+  <text x="76" y="345" font-size="20" fill="#3D76AE">Atmosphere</text>
+  <g transform="translate(145 216)">
+    <circle r="37" fill="#F4D570"/>
+    <g stroke="#D4A323" stroke-width="4" stroke-linecap="round"><path d="M0-48V-60M0 48V60M-48 0H-60M48 0H60M-34-34-43-43M34 34 43 43M34-34 43-43M-34 34-43 43"/></g>
+  </g>
+  <path d="M180 258 310 528" stroke="#D4A323" stroke-width="10" fill="none" marker-end="url(#ghg-sun-arrow)"/>
+  <path d="M188 334C177 330 181 316 193 316C194 301 215 300 222 313C237 309 247 326 236 334Z" fill="#FFFFFF" stroke="#879C94" stroke-width="2"/>
+  <path d="M211 313Q230 280 230 222" stroke="#D4A323" stroke-width="5" fill="none" marker-end="url(#ghg-sun-arrow)"/>
+  <text x="265" y="223" font-size="20" font-weight="600">Sunlight</text>
+  <text x="265" y="248" font-size="19">reflected to space</text>
+  <text x="76" y="468" font-size="22" font-weight="700">1 · Sunlight</text>
+  <text x="76" y="499" font-size="21">warms the surface</text>
+  <rect x="60" y="550" width="824" height="44" rx="9" fill="#456F67"/>
+  <path d="M60 550 159 536 245 550 344 541 424 550 536 538 620 550 733 541 884 550" fill="#456F67"/>
+  <text x="472" y="580" text-anchor="middle" font-size="23" font-weight="600" fill="#FFFFFF">Earth's surface</text>
+  <path d="M475 532V392" stroke="#A8461A" stroke-width="9" fill="none" marker-end="url(#ghg-heat-arrow)"/>
+  <text x="353" y="624" font-size="22" font-weight="700">2 · The warm surface emits heat</text>
+  <g>
+    <rect x="418" y="333" width="114" height="50" rx="25" fill="#FFFFFF" stroke="#3D76AE" stroke-width="2"/>
+    <text x="475" y="366" text-anchor="middle" font-size="24" font-weight="700" fill="#3D76AE">CO₂</text>
+    <text x="288" y="391" font-size="21" fill="#3D76AE">CH₄</text>
+    <text x="725" y="395" font-size="21" fill="#3D76AE">H₂O</text>
+    <text x="607" y="348" font-size="21" fill="#3D76AE">CO₂</text>
+  </g>
+  <path d="M500 330Q572 285 572 215" stroke="#A8461A" stroke-width="7" fill="none" marker-end="url(#ghg-heat-arrow)"/>
+  <text x="401" y="190" font-size="22" font-weight="600">Some heat escapes</text>
+  <text x="401" y="219" font-size="21">to space</text>
+  <path d="M522 375Q664 415 664 529" stroke="#A8461A" stroke-width="7" fill="none" marker-end="url(#ghg-heat-arrow)"/>
+  <text x="525" y="470" font-size="22" font-weight="600">Some heat</text>
+  <text x="525" y="500" font-size="21">returns</text>
+  <path d="M823 533V229" stroke="#A8461A" stroke-width="4" fill="none" marker-end="url(#ghg-heat-arrow)"/>
+  <text x="700" y="235" font-size="18" fill="#5B6773">Escapes</text>
+  <text x="700" y="260" font-size="18" fill="#5B6773">directly</text>
+  <rect x="245" y="260" width="276" height="58" rx="8" fill="#FFFFFF"/>
+  <text x="255" y="283" font-size="20" font-weight="700">3 · Gases absorb heat</text>
+  <text x="255" y="309" font-size="20" font-weight="700">and emit it up and down</text>
+  <g text-anchor="middle">
+    <rect x="992" y="235" width="388" height="85" rx="14" fill="#E8F0F7"/>
+    <text x="1186" y="270" font-size="23" font-weight="600">More gases such as CO₂</text>
+    <text x="1186" y="300" font-size="21">strengthen this effect.</text>
+    <path d="M1186 331V365" stroke="#A8461A" stroke-width="4" marker-end="url(#ghg-heat-arrow)"/>
+    <rect x="992" y="382" width="388" height="85" rx="14" fill="#FAE7DA"/>
+    <text x="1186" y="417" font-size="23" font-weight="600">At first, less heat escapes</text>
+    <text x="1186" y="447" font-size="21">for the same temperatures.</text>
+    <path d="M1186 478V512" stroke="#A8461A" stroke-width="4" marker-end="url(#ghg-heat-arrow)"/>
+    <rect x="992" y="529" width="388" height="79" rx="14" fill="#14283A"/>
+    <text x="1186" y="562" font-size="24" font-weight="700" fill="#FFFFFF">Earth gains energy</text>
+    <text x="1186" y="592" font-size="23" fill="#FFFFFF">and warms.</text>
+  </g>
+  <rect x="32" y="672" width="1376" height="95" rx="18" fill="#14283A"/>
+  <text x="60" y="711" font-size="20" font-weight="700" fill="#F0A35E">CONNECTING TO 4.5 AND 8.5</text>
+  <text x="60" y="746" font-size="26" fill="#FFFFFF">They describe additional climate forcing in W/m² by 2100, relative to 1750—not degrees of warming.</text>
+</g>
+</svg>

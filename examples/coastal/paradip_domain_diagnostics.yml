@@ -1,0 +1,13 @@
+change_id: CHG-0807
+parent_spec: paradip_experiment.yml
+terrain_spec: paradip_terrain.yml
+native_sources: ../../scratch/coastal/domain_native_20261105_v4/native_sources.json
+work_dir: ../../scratch/coastal/paradip_domains_20261105
+widths_m: [32000, 40000]
+area_limit_pct: 5
+depth_limit_m: 0.15
+conditions:
+  high_level:
+    config: ../../scratch/coastal/paradip_forcing_ladder_20261105/level_400/config.json
+  delta_rp100:
+    config: ../../scratch/coastal/paradip_terrain_20261105/deltadtm_land/config.json

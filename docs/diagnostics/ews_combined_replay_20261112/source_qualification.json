@@ -1,0 +1,848 @@
+{
+  "gfs_native_parity": {
+    "source_url": "https://noaa-gfs-bdp-pds.s3.amazonaws.com/gfs.20241130/00/atmos/gfs.t00z.pgrb2.0p25.f024",
+    "last_modified": "Sat, 30 Nov 2024 03:43:19 GMT",
+    "range_bytes": 483729,
+    "points": [
+      {
+        "site_id": "GUM",
+        "ncss_mm": 104.5625,
+        "noaa_mm": 104.5625,
+        "absolute_error_mm": 0.0,
+        "matched": true
+      },
+      {
+        "site_id": "JAJ",
+        "ncss_mm": 0.1875,
+        "noaa_mm": 0.1875,
+        "absolute_error_mm": 0.0,
+        "matched": true
+      },
+      {
+        "site_id": "HAL",
+        "ncss_mm": 0.5,
+        "noaa_mm": 0.5,
+        "absolute_error_mm": 0.0,
+        "matched": true
+      }
+    ],
+    "passed": true
+  },
+  "gefs_coarse_vs_native_check": {
+    "source_cell": {
+      "lat": 13,
+      "lon": 80
+    },
+    "member": 0,
+    "run": "2024-11-30T00:00:00+00:00",
+    "window_start_h": 24,
+    "window_end_h": 48,
+    "native_sum_mm": 17.900000000000002,
+    "iri_mm": 22.03000020235777,
+    "absolute_error_mm": 4.130000202357767,
+    "parts": [
+      {
+        "start_h": 24,
+        "end_h": 30,
+        "rain_mm": 6.1000000000000005,
+        "bytes": 262508,
+        "source_url": "https://noaa-gefs-pds.s3.amazonaws.com/gefs.20241130/00/atmos/pgrb2sp25/gec00.t00z.pgrb2s.0p25.f030"
+      },
+      {
+        "start_h": 30,
+        "end_h": 36,
+        "rain_mm": 8.8,
+        "bytes": 264373,
+        "source_url": "https://noaa-gefs-pds.s3.amazonaws.com/gefs.20241130/00/atmos/pgrb2sp25/gec00.t00z.pgrb2s.0p25.f036"
+      },
+      {
+        "start_h": 36,
+        "end_h": 42,
+        "rain_mm": 1.5,
+        "bytes": 261785,
+        "source_url": "https://noaa-gefs-pds.s3.amazonaws.com/gefs.20241130/00/atmos/pgrb2sp25/gec00.t00z.pgrb2s.0p25.f042"
+      },
+      {
+        "start_h": 42,
+        "end_h": 48,
+        "rain_mm": 1.5,
+        "bytes": 261436,
+        "source_url": "https://noaa-gefs-pds.s3.amazonaws.com/gefs.20241130/00/atmos/pgrb2sp25/gec00.t00z.pgrb2s.0p25.f048"
+      }
+    ],
+    "note": "One published one-degree cell and one day; not a parity claim for all sites/cycles or a replacement for quarter-degree forecasts.",
+    "matched": false
+  },
+  "gfs_download": {
+    "generated_at": "2026-11-12T08:18:44.797900+00:00",
+    "expected_runs": 76,
+    "complete_runs": 76,
+    "results": [
+      {
+        "run": "2024-10-01T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5504849,
+        "downloaded_bytes": 5838025
+      },
+      {
+        "run": "2024-10-02T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5493729,
+        "downloaded_bytes": 5826907
+      },
+      {
+        "run": "2024-10-03T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5457047,
+        "downloaded_bytes": 5790228
+      },
+      {
+        "run": "2024-10-04T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5458724,
+        "downloaded_bytes": 5791911
+      },
+      {
+        "run": "2024-10-05T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5470962,
+        "downloaded_bytes": 5804152
+      },
+      {
+        "run": "2024-10-06T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5498070,
+        "downloaded_bytes": 5831260
+      },
+      {
+        "run": "2024-10-07T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5508019,
+        "downloaded_bytes": 5841214
+      },
+      {
+        "run": "2024-10-08T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5537386,
+        "downloaded_bytes": 5870581
+      },
+      {
+        "run": "2024-10-09T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5575230,
+        "downloaded_bytes": 5908424
+      },
+      {
+        "run": "2024-10-10T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5562527,
+        "downloaded_bytes": 5895726
+      },
+      {
+        "run": "2024-10-11T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5535776,
+        "downloaded_bytes": 5868978
+      },
+      {
+        "run": "2024-10-12T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5567224,
+        "downloaded_bytes": 5900426
+      },
+      {
+        "run": "2024-10-13T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5587410,
+        "downloaded_bytes": 5920613
+      },
+      {
+        "run": "2024-10-14T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5665187,
+        "downloaded_bytes": 5998393
+      },
+      {
+        "run": "2024-10-15T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5639997,
+        "downloaded_bytes": 5973206
+      },
+      {
+        "run": "2024-10-16T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5633619,
+        "downloaded_bytes": 5966826
+      },
+      {
+        "run": "2024-10-17T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5598084,
+        "downloaded_bytes": 5931290
+      },
+      {
+        "run": "2024-10-18T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5559422,
+        "downloaded_bytes": 5892629
+      },
+      {
+        "run": "2024-10-19T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5529260,
+        "downloaded_bytes": 5862459
+      },
+      {
+        "run": "2024-10-20T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5533846,
+        "downloaded_bytes": 5867050
+      },
+      {
+        "run": "2024-10-21T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5528642,
+        "downloaded_bytes": 5861846
+      },
+      {
+        "run": "2024-10-22T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5553493,
+        "downloaded_bytes": 5886696
+      },
+      {
+        "run": "2024-10-23T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5508047,
+        "downloaded_bytes": 5841249
+      },
+      {
+        "run": "2024-10-24T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5500319,
+        "downloaded_bytes": 5833518
+      },
+      {
+        "run": "2024-10-25T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5504024,
+        "downloaded_bytes": 5837217
+      },
+      {
+        "run": "2024-10-26T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5476170,
+        "downloaded_bytes": 5809362
+      },
+      {
+        "run": "2024-10-27T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5486073,
+        "downloaded_bytes": 5819264
+      },
+      {
+        "run": "2024-10-28T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5465722,
+        "downloaded_bytes": 5798915
+      },
+      {
+        "run": "2024-10-29T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5463524,
+        "downloaded_bytes": 5796711
+      },
+      {
+        "run": "2024-10-30T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5497977,
+        "downloaded_bytes": 5831170
+      },
+      {
+        "run": "2024-10-31T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5501715,
+        "downloaded_bytes": 5834907
+      },
+      {
+        "run": "2024-11-01T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5492496,
+        "downloaded_bytes": 5825682
+      },
+      {
+        "run": "2024-11-02T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5509764,
+        "downloaded_bytes": 5842945
+      },
+      {
+        "run": "2024-11-03T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5537754,
+        "downloaded_bytes": 5870937
+      },
+      {
+        "run": "2024-11-04T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5497769,
+        "downloaded_bytes": 5830940
+      },
+      {
+        "run": "2024-11-05T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5475944,
+        "downloaded_bytes": 5809113
+      },
+      {
+        "run": "2024-11-06T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5473101,
+        "downloaded_bytes": 5806248
+      },
+      {
+        "run": "2024-11-07T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5462091,
+        "downloaded_bytes": 5795234
+      },
+      {
+        "run": "2024-11-08T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5459293,
+        "downloaded_bytes": 5792429
+      },
+      {
+        "run": "2024-11-09T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5473218,
+        "downloaded_bytes": 5806362
+      },
+      {
+        "run": "2024-11-10T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5505340,
+        "downloaded_bytes": 5838479
+      },
+      {
+        "run": "2024-11-11T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5482755,
+        "downloaded_bytes": 5815894
+      },
+      {
+        "run": "2024-11-12T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5537343,
+        "downloaded_bytes": 5870478
+      },
+      {
+        "run": "2024-11-13T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5544432,
+        "downloaded_bytes": 5877565
+      },
+      {
+        "run": "2024-11-14T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5538176,
+        "downloaded_bytes": 5871304
+      },
+      {
+        "run": "2024-11-15T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5557640,
+        "downloaded_bytes": 5890764
+      },
+      {
+        "run": "2024-11-16T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5580921,
+        "downloaded_bytes": 5914052
+      },
+      {
+        "run": "2024-11-17T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5593982,
+        "downloaded_bytes": 5927113
+      },
+      {
+        "run": "2024-11-18T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5588610,
+        "downloaded_bytes": 5921744
+      },
+      {
+        "run": "2024-11-19T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5545582,
+        "downloaded_bytes": 5878708
+      },
+      {
+        "run": "2024-11-20T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5525705,
+        "downloaded_bytes": 5858826
+      },
+      {
+        "run": "2024-11-21T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5513725,
+        "downloaded_bytes": 5846862
+      },
+      {
+        "run": "2024-11-22T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5529655,
+        "downloaded_bytes": 5862788
+      },
+      {
+        "run": "2024-11-23T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5491720,
+        "downloaded_bytes": 5824861
+      },
+      {
+        "run": "2024-11-24T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5434304,
+        "downloaded_bytes": 5767440
+      },
+      {
+        "run": "2024-11-25T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5445482,
+        "downloaded_bytes": 5778628
+      },
+      {
+        "run": "2024-11-26T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5430880,
+        "downloaded_bytes": 5764033
+      },
+      {
+        "run": "2024-11-27T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5371752,
+        "downloaded_bytes": 5704904
+      },
+      {
+        "run": "2024-11-28T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5371568,
+        "downloaded_bytes": 5704713
+      },
+      {
+        "run": "2024-11-29T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5361944,
+        "downloaded_bytes": 5695089
+      },
+      {
+        "run": "2024-12-01T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5374829,
+        "downloaded_bytes": 5707956
+      },
+      {
+        "run": "2024-11-30T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5381529,
+        "downloaded_bytes": 5714660
+      },
+      {
+        "run": "2024-12-02T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5395372,
+        "downloaded_bytes": 5728509
+      },
+      {
+        "run": "2024-12-03T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5469178,
+        "downloaded_bytes": 5802313
+      },
+      {
+        "run": "2024-12-04T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5461018,
+        "downloaded_bytes": 5794156
+      },
+      {
+        "run": "2024-12-05T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5440131,
+        "downloaded_bytes": 5773264
+      },
+      {
+        "run": "2024-12-06T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5452521,
+        "downloaded_bytes": 5785659
+      },
+      {
+        "run": "2024-12-07T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5407041,
+        "downloaded_bytes": 5740180
+      },
+      {
+        "run": "2024-12-08T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5400075,
+        "downloaded_bytes": 5733215
+      },
+      {
+        "run": "2024-12-09T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5401232,
+        "downloaded_bytes": 5734376
+      },
+      {
+        "run": "2024-12-10T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5381097,
+        "downloaded_bytes": 5714234
+      },
+      {
+        "run": "2024-12-11T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5394280,
+        "downloaded_bytes": 5727420
+      },
+      {
+        "run": "2024-12-12T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5456867,
+        "downloaded_bytes": 5790002
+      },
+      {
+        "run": "2024-12-13T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5486455,
+        "downloaded_bytes": 5819600
+      },
+      {
+        "run": "2024-12-14T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5410385,
+        "downloaded_bytes": 5743522
+      },
+      {
+        "run": "2024-12-15T00:00:00+00:00",
+        "rows": 24,
+        "cached_bytes": 5376526,
+        "downloaded_bytes": 5709663
+      }
+    ],
+    "failures": [],
+    "downloaded_bytes": 442744017
+  },
+  "gefs_download": {
+    "generated_at": "2026-11-12T08:39:04.992073+00:00",
+    "expected_chunks": 33,
+    "completed_chunks": 33,
+    "results": [
+      {
+        "site": "GUM",
+        "start": "2024-10-08T00:00:00+00:00",
+        "end": "2024-10-14T00:00:00+00:00",
+        "rows": 1519,
+        "missing_values": 0,
+        "bytes": 7708,
+        "downloaded_bytes": 7708
+      },
+      {
+        "site": "GUM",
+        "start": "2024-10-01T00:00:00+00:00",
+        "end": "2024-10-07T00:00:00+00:00",
+        "rows": 1519,
+        "missing_values": 0,
+        "bytes": 7708,
+        "downloaded_bytes": 7708
+      },
+      {
+        "site": "GUM",
+        "start": "2024-10-15T00:00:00+00:00",
+        "end": "2024-10-21T00:00:00+00:00",
+        "rows": 1519,
+        "missing_values": 217,
+        "bytes": 7708,
+        "downloaded_bytes": 7708
+      },
+      {
+        "site": "GUM",
+        "start": "2024-10-29T00:00:00+00:00",
+        "end": "2024-11-04T00:00:00+00:00",
+        "rows": 1519,
+        "missing_values": 1302,
+        "bytes": 7708,
+        "downloaded_bytes": 7708
+      },
+      {
+        "site": "GUM",
+        "start": "2024-10-22T00:00:00+00:00",
+        "end": "2024-10-28T00:00:00+00:00",
+        "rows": 1519,
+        "missing_values": 217,
+        "bytes": 7708,
+        "downloaded_bytes": 7708
+      },
+      {
+        "site": "GUM",
+        "start": "2024-11-05T00:00:00+00:00",
+        "end": "2024-11-11T00:00:00+00:00",
+        "rows": 1519,
+        "missing_values": 217,
+        "bytes": 7708,
+        "downloaded_bytes": 7708
+      },
+      {
+        "site": "GUM",
+        "start": "2024-11-19T00:00:00+00:00",
+        "end": "2024-11-25T00:00:00+00:00",
+        "rows": 1519,
+        "missing_values": 0,
+        "bytes": 7708,
+        "downloaded_bytes": 7708
+      },
+      {
+        "site": "GUM",
+        "start": "2024-11-12T00:00:00+00:00",
+        "end": "2024-11-18T00:00:00+00:00",
+        "rows": 1519,
+        "missing_values": 0,
+        "bytes": 7708,
+        "downloaded_bytes": 7708
+      },
+      {
+        "site": "GUM",
+        "start": "2024-12-03T00:00:00+00:00",
+        "end": "2024-12-09T00:00:00+00:00",
+        "rows": 1519,
+        "missing_values": 0,
+        "bytes": 7708,
+        "downloaded_bytes": 7708
+      },
+      {
+        "site": "GUM",
+        "start": "2024-11-26T00:00:00+00:00",
+        "end": "2024-12-02T00:00:00+00:00",
+        "rows": 1519,
+        "missing_values": 0,
+        "bytes": 7708,
+        "downloaded_bytes": 7708
+      },
+      {
+        "site": "GUM",
+        "start": "2024-12-10T00:00:00+00:00",
+        "end": "2024-12-15T00:00:00+00:00",
+        "rows": 1302,
+        "missing_values": 0,
+        "bytes": 6836,
+        "downloaded_bytes": 6836
+      },
+      {
+        "site": "JAJ",
+        "start": "2024-10-01T00:00:00+00:00",
+        "end": "2024-10-07T00:00:00+00:00",
+        "rows": 1519,
+        "missing_values": 0,
+        "bytes": 7708,
+        "downloaded_bytes": 7708
+      },
+      {
+        "site": "JAJ",
+        "start": "2024-10-15T00:00:00+00:00",
+        "end": "2024-10-21T00:00:00+00:00",
+        "rows": 1519,
+        "missing_values": 217,
+        "bytes": 7708,
+        "downloaded_bytes": 7708
+      },
+      {
+        "site": "JAJ",
+        "start": "2024-10-08T00:00:00+00:00",
+        "end": "2024-10-14T00:00:00+00:00",
+        "rows": 1519,
+        "missing_values": 0,
+        "bytes": 7708,
+        "downloaded_bytes": 7708
+      },
+      {
+        "site": "JAJ",
+        "start": "2024-10-29T00:00:00+00:00",
+        "end": "2024-11-04T00:00:00+00:00",
+        "rows": 1519,
+        "missing_values": 1302,
+        "bytes": 7708,
+        "downloaded_bytes": 7708
+      },
+      {
+        "site": "JAJ",
+        "start": "2024-10-22T00:00:00+00:00",
+        "end": "2024-10-28T00:00:00+00:00",
+        "rows": 1519,
+        "missing_values": 217,
+        "bytes": 7708,
+        "downloaded_bytes": 7708
+      },
+      {
+        "site": "JAJ",
+        "start": "2024-11-05T00:00:00+00:00",
+        "end": "2024-11-11T00:00:00+00:00",
+        "rows": 1519,
+        "missing_values": 217,
+        "bytes": 7708,
+        "downloaded_bytes": 7708
+      },
+      {
+        "site": "JAJ",
+        "start": "2024-11-12T00:00:00+00:00",
+        "end": "2024-11-18T00:00:00+00:00",
+        "rows": 1519,
+        "missing_values": 0,
+        "bytes": 7708,
+        "downloaded_bytes": 7708
+      },
+      {
+        "site": "JAJ",
+        "start": "2024-11-19T00:00:00+00:00",
+        "end": "2024-11-25T00:00:00+00:00",
+        "rows": 1519,
+        "missing_values": 0,
+        "bytes": 7708,
+        "downloaded_bytes": 7708
+      },
+      {
+        "site": "JAJ",
+        "start": "2024-12-03T00:00:00+00:00",
+        "end": "2024-12-09T00:00:00+00:00",
+        "rows": 1519,
+        "missing_values": 0,
+        "bytes": 7708,
+        "downloaded_bytes": 7708
+      },
+      {
+        "site": "JAJ",
+        "start": "2024-11-26T00:00:00+00:00",
+        "end": "2024-12-02T00:00:00+00:00",
+        "rows": 1519,
+        "missing_values": 0,
+        "bytes": 7708,
+        "downloaded_bytes": 7708
+      },
+      {
+        "site": "HAL",
+        "start": "2024-10-01T00:00:00+00:00",
+        "end": "2024-10-07T00:00:00+00:00",
+        "rows": 1519,
+        "missing_values": 0,
+        "bytes": 7708,
+        "downloaded_bytes": 7708
+      },
+      {
+        "site": "JAJ",
+        "start": "2024-12-10T00:00:00+00:00",
+        "end": "2024-12-15T00:00:00+00:00",
+        "rows": 1302,
+        "missing_values": 0,
+        "bytes": 6836,
+        "downloaded_bytes": 6836
+      },
+      {
+        "site": "HAL",
+        "start": "2024-10-08T00:00:00+00:00",
+        "end": "2024-10-14T00:00:00+00:00",
+        "rows": 1519,
+        "missing_values": 0,
+        "bytes": 7708,
+        "downloaded_bytes": 7708
+      },
+      {
+        "site": "HAL",
+        "start": "2024-10-22T00:00:00+00:00",
+        "end": "2024-10-28T00:00:00+00:00",
+        "rows": 1519,
+        "missing_values": 217,
+        "bytes": 7708,
+        "downloaded_bytes": 7708
+      },
+      {
+        "site": "HAL",
+        "start": "2024-10-29T00:00:00+00:00",
+        "end": "2024-11-04T00:00:00+00:00",
+        "rows": 1519,
+        "missing_values": 1302,
+        "bytes": 7708,
+        "downloaded_bytes": 7708
+      },
+      {
+        "site": "HAL",
+        "start": "2024-10-15T00:00:00+00:00",
+        "end": "2024-10-21T00:00:00+00:00",
+        "rows": 1519,
+        "missing_values": 217,
+        "bytes": 7708,
+        "downloaded_bytes": 7708
+      },
+      {
+        "site": "HAL",
+        "start": "2024-11-05T00:00:00+00:00",
+        "end": "2024-11-11T00:00:00+00:00",
+        "rows": 1519,
+        "missing_values": 217,
+        "bytes": 7708,
+        "downloaded_bytes": 7708
+      },
+      {
+        "site": "HAL",
+        "start": "2024-11-12T00:00:00+00:00",
+        "end": "2024-11-18T00:00:00+00:00",
+        "rows": 1519,
+        "missing_values": 0,
+        "bytes": 7708,
+        "downloaded_bytes": 7708
+      },
+      {
+        "site": "HAL",
+        "start": "2024-11-19T00:00:00+00:00",
+        "end": "2024-11-25T00:00:00+00:00",
+        "rows": 1519,
+        "missing_values": 0,
+        "bytes": 7708,
+        "downloaded_bytes": 7708
+      },
+      {
+        "site": "HAL",
+        "start": "2024-11-26T00:00:00+00:00",
+        "end": "2024-12-02T00:00:00+00:00",
+        "rows": 1519,
+        "missing_values": 0,
+        "bytes": 7708,
+        "downloaded_bytes": 7708
+      },
+      {
+        "site": "HAL",
+        "start": "2024-12-10T00:00:00+00:00",
+        "end": "2024-12-15T00:00:00+00:00",
+        "rows": 1302,
+        "missing_values": 0,
+        "bytes": 6836,
+        "downloaded_bytes": 6836
+      },
+      {
+        "site": "HAL",
+        "start": "2024-12-03T00:00:00+00:00",
+        "end": "2024-12-09T00:00:00+00:00",
+        "rows": 1519,
+        "missing_values": 0,
+        "bytes": 7708,
+        "downloaded_bytes": 7708
+      }
+    ],
+    "failures": [],
+    "downloaded_bytes": 251748
+  },
+  "coarse_product_transport_parity": "31 members x 7 leads (217 values) matched between the documented NetCDF and DAP interfaces for Gummidipoondi 2024-11-30; this is within-product transport parity, not native-grid equivalence"
+}

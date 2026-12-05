@@ -1,64 +1,77 @@
-# Manual Smoke Test — IRT (5 minutes)
+# Manual dashboard smoke test
 
-Use this checklist after each deletion/move batch. It is intentionally quick and UI-focused.
+Run this checklist after dashboard changes, data refreshes, or repository
+cleanup. Use one published State/UT and the same individual climate metric at
+district and block levels.
 
-> Prereq: you need boundary files + processed data configured via `IRT_DATA_DIR` / `IRT_PROCESSED_ROOT`.
+## 1. Check the data root and launch
 
-## A) Launch
+Activate the `irt` Conda environment from the repository root. Check which
+data directory and optimized bundle the app will see.
 
 ```bash
+python -c "from india_resilience_tool.config.paths import get_paths_config; p = get_paths_config(); print(p.data_dir); print(p.optimized_output_root, p.optimized_output_root.is_dir())"
 streamlit run main.py
 ```
 
-Pass:
-- Page loads without exceptions.
-- Title renders.
+Open the local URL printed by Streamlit. Confirm **Dashboard** opens without
+an exception and that **Read the Docs** loads the Technical Guidance Note.
+Return to **Dashboard**. Choose a State/UT and an individual metric with
+published district and block values. For scenario comparison and trends,
+choose a metric with two published future scenarios, a baseline, and yearly
+values. Record the State/UT, metric, and scenario-period used.
 
-## B) District (ADM2) — Map → Rankings → Details
+## 2. Check district exploration
 
-1. Ensure admin level is **District**
-2. In the map-top ribbon:
-   - Select a **Risk domain**
-   - Select a **Metric**
-   - Select **Scenario** (SSP2-4.5 or SSP5-8.5)
-   - Select **Period**
-   - Select **Statistic** (Mean or Median)
-   - Select **Map mode** (Absolute and Change-from-baseline)
-3. Confirm the choropleth renders and hover tooltips work.
-4. Click a district; confirm the right-side details panel populates.
-5. Scroll the right-side panel; confirm the map/ribbon stay visible (right panel scrolls internally).
-6. Collapse the right panel to the rail; confirm the left workspace expands and the expand control is visible.
-7. Expand the right panel again; confirm the details panel returns.
-8. Click the “Open rankings table” control (if present); confirm it switches views.
-9. Switch to **Rankings table** view; confirm table renders and sorting modes work.
+1. Select **District** and **Single district focus**. Choose the domain,
+   metric, scenario, period, and statistic. In **Map view**, select
+   **Absolute value**. Confirm the map draws coloured districts and hover
+   shows the district name and value.
+2. Click a district. Confirm the details panel names that district and shows
+   its selected value. Check the trend and scenario comparison when the
+   selected metric has the required data.
+3. For a future selection with a baseline, switch to the change-from-baseline
+   map mode. Confirm the legend and values switch to change, then return to
+   **Absolute value**.
+4. Open **Rankings table**. Confirm it uses the same State/UT, metric and
+   scenario-period. Check that the ranking order changes when you change the
+   sort. Return to **Map view** and confirm the selected district and details
+   are still in sync.
+5. Collapse and expand the right panel. Confirm the selected district and
+   metric remain selected and both views still respond.
+6. Open **Case study export (single district, multi-index)**. Generate a report
+   for the selected district. Open the downloaded PDF and PDF-plus-CSV ZIP and
+   check that the selected district and metric appear in the contents.
 
-## C) District portfolio — add + compare + export
+## 3. Check block exploration
 
-1. Switch analysis focus to **Multi-district portfolio**
-2. Add 2+ districts using:
-   - Map click + “Add to portfolio”
-   - Rankings add/remove buttons
-   - Add by Location (single coordinate)
-3. Confirm portfolio summary badge updates and unit list shows items.
-4. Optional UX check: collapse/expand the right panel; confirm portfolio mode still works after expanding.
-5. In portfolio compare:
-   - Select 1–2 bundles
-   - Confirm comparison table builds
-   - Download CSV for the displayed table
-6. Trigger a case-study export (PDF and ZIP) and confirm downloaded files open.
+1. Select **Block** and choose a State/UT before opening the map or rankings.
+   Confirm **Single block focus** is available.
+2. Select a published block metric. Choose a district and block in the sidebar
+   and check the block name, parent district, and value in the details panel.
+   Check that **Rankings table** lists block rows for the same metric selection.
+3. Check that export controls either produce a readable result for the selected
+   block or clearly indicate when an export is unavailable.
 
-## D) Block (ADM3) — Map + Rankings + Details + portfolio
+## 4. Check portfolios
 
-1. Switch admin level to **Block**
-2. Repeat a minimal pass:
-   - Select bundle/metric/scenario/period/stat/mode
-   - Confirm block choropleth renders
-   - Click a block; details panel updates (and does not crash)
-   - Add 1–2 blocks to portfolio and confirm compare table builds
+1. In **Multi-district portfolio**, add one district from the map and another
+   with **+ Add** in the rankings. Confirm both appear in the portfolio.
+   Test **Add by Location** with a known coordinate in the selected State/UT
+   and confirm the resolved unit.
+2. Open the comparison. In **Select domains to compare**, choose a domain and
+   confirm its individual metrics appear. Use **Advanced metrics** to change
+   the selection. Check **Single scenario** and **Compare scenarios** with a
+   metric that supports both. Open the CSV download and confirm that it
+   contains the selected units and metrics.
+3. In **Multi-block portfolio**, add two blocks and confirm the comparison
+   lists the selected blocks with their parent districts. Remove one block and
+   confirm the comparison updates.
 
-## E) Record result
+## 5. Record the result
 
-For each batch, record:
-- PASS/FAIL
-- First exception stack trace (if FAIL)
-- Which step (A–D) failed
+Record the commit, data root, State/UT, geography level, metric,
+scenario-period, and the result of each section. Use **PASS**, **FAIL**, or
+**BLOCKED**. For a failure, capture the first failing action and the visible
+error or first traceback. For a blocked check, identify the missing data or
+feature needed to exercise it.

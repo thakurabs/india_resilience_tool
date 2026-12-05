@@ -1,0 +1,22 @@
+{
+  "captured_utc": "2026-11-02T15:49:06.209Z",
+  "reference_url": "https://coastal.climatecentral.org/coastal-risk-finder?contiguous=true&elevation_model=best_available&forecast_year=2050&mapType=crf_year&pathway=ssp5rcp85&percentile=p50&return_level=return_level_100&rl_model=coast_rp&slr_model=ipcc_2021_med&theme=sea_level_rise&x=86.65&y=20.27&z=12",
+  "actual_url": "https://coastal.climatecentral.org/coastal-risk-finder?contiguous=true&elevation_model=best_available&forecast_year=2050&map-settings=0111&mapType=crf_year&pathway=ssp5rcp85&percentile=p50&return_level=return_level_100&rl_model=coast_rp&slr_model=ipcc_2021_med&theme=sea_level_rise&unit-area=acre&unit-distance=ft&unit-temperature=F&unit-values=absolute&x=86.65&y=20.27&z=12",
+  "scenario_verified": true,
+  "map_render_verified": true,
+  "loaded_map_images": 60,
+  "displayed_scenario": "A 100-year flood in 2050",
+  "displayed_pathway": "unchecked heat-trapping pollution",
+  "viewport": {
+    "width": 1440,
+    "height": 1000
+  },
+  "browser_version": "145.0.7632.6",
+  "playwright_version": "1.58.2",
+  "image_sha256": "42c158f99397c693932333eeb3ce8356433e1f6372af78a23eec13b10ad1895a",
+  "georeferenced": false,
+  "numeric_flood_raster": false,
+  "comparison": "Qualitative extent reference only; includes basemap, labels and UI; no pixel-area or depth inference",
+  "attribution": "Climate Central Coastal Risk Finder; Google Maps attribution retained in image",
+  "scientific_validation": false
+}

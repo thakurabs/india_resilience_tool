@@ -1,0 +1,18 @@
+{
+  "experiment": "reanalysis",
+  "variable": [
+    "total_water_level"
+  ],
+  "temporal_aggregation": [
+    "10_min"
+  ],
+  "year": [
+    "1999"
+  ],
+  "month": [
+    "10"
+  ],
+  "version": [
+    "v3"
+  ]
+}

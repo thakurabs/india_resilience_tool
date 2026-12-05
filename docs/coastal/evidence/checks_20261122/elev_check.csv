@@ -1,0 +1,10 @@
+area,run,km2,median_dtm_m,median_gedtm_m,median_cop_dsm_m,median_gedtm_minus_dtm_m,median_dsm_minus_dtm_m,median_water_surface_m,share_below_surface_gedtm,share_below_surface_dsm,share_never_water_gsw,share_water_ge50pct_gsw,share_below_surface_dtm,share_flooded_in_run
+Odisha N20E086 flooded land,yearly_high_water__rp1,3138.5,2.08,2.4,2.15,0.26,0.04,3.32,0.88,0.831,0.742,0.0,,
+Odisha N20E086 flooded land,baseline__lower,3663.1,2.15,2.4,2.25,0.24,0.03,4.26,0.915,0.86,0.758,0.0,,
+Odisha N20E086 86.0-86.4E (inland Cuttack-Jagatsinghpur),yearly_high_water__rp1,264.0,2.19,2.5,2.12,0.44,-0.08,3.32,0.79,0.831,0.827,0.0,,
+Odisha N20E086 86.4-86.7E (mid delta),yearly_high_water__rp1,1602.6,2.14,2.3,2.22,0.22,0.03,3.32,0.893,0.843,0.686,0.0,,
+Odisha N20E086 86.7-87.0E (coast),yearly_high_water__rp1,1271.8,2.03,2.2,2.09,0.27,0.08,3.32,0.882,0.817,0.794,0.0,,
+Odisha N21E086 flooded land,yearly_high_water__rp1,335.8,2.44,2.6,2.37,0.11,-0.01,3.32,0.891,0.887,0.751,0.0,,
+Odisha N21E086 flooded land,baseline__lower,467.0,2.63,3.0,2.51,0.08,-0.05,4.26,0.91,0.875,0.801,0.0,,
+Kolkata core 88.30-88.42E 22.50-22.62N (all land),baseline__lower,156.9,4.14,7.2,7.61,3.14,3.6,4.26,0.15,0.19,,,0.529,0.477
+Kolkata core 88.30-88.42E 22.50-22.62N (all land),baseline__upper,156.9,4.14,7.2,7.61,3.14,3.6,5.15,0.262,0.252,,,0.812,0.747

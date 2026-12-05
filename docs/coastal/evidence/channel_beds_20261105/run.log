@@ -1,0 +1,12 @@
+Processing channel_bed_2m
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+Completed channel_bed_2m in 58.0s
+Processing channel_bed_10m
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+Completed channel_bed_10m in 58.9s

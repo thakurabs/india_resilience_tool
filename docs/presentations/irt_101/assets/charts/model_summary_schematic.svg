@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 800" role="img" aria-labelledby="title description">
+
+<title id="title">Combine five illustrative model period averages using the mean or median</title>
+<desc id="description">For the same district, scenario and period, five models give 80, 100, 110, 120 and 150 hot days per year. Sorted from low to high, the middle value, or median, is 110. Adding the five values and dividing by five gives the mean, 112. Their lowest-to-highest spread, 80 to 150, illustrates model disagreement and is not a confidence interval.</desc>
+<rect width="1440" height="800" fill="#FBFAF6"/>
+<g font-family="Inter, Arial, sans-serif" fill="#14283A">
+<text x="36" y="48" font-size="30" font-weight="700">Compare the models, then summarise their answers</text>
+<text x="36" y="84" font-size="22" fill="#5B6773">Same district + metric + scenario + period. Each model contributes its own period average.</text>
+<rect x="32" y="116" width="880" height="526" rx="20" fill="#FFFFFF" stroke="#D9D2C3" stroke-width="2"/>
+<rect x="964" y="116" width="444" height="526" rx="20" fill="#FFFFFF" stroke="#D9D2C3" stroke-width="2"/>
+<text x="60" y="154" font-size="18" font-weight="700" fill="#A8461A" letter-spacing="1">FIVE EXAMPLE MODELS</text>
+<text x="60" y="194" font-size="27" font-weight="700">Put their results in order: low to high</text>
+<text x="60" y="238" font-size="21" fill="#5B6773">Each card is one model, not one year.</text>
+<text x="992" y="154" font-size="18" font-weight="700" fill="#A8461A" letter-spacing="1">TWO WAYS TO SUMMARISE</text>
+<text x="992" y="194" font-size="27" font-weight="700">Mean or median</text>
+<rect x="68" y="290" width="148" height="150" rx="16" fill="#E8F0F7"/>
+<text x="142" y="326" text-anchor="middle" font-size="19" fill="#14283A">MODEL A</text>
+<text x="142" y="386" text-anchor="middle" font-size="43" font-weight="700" fill="#14283A">80</text>
+<text x="142" y="419" text-anchor="middle" font-size="18" fill="#14283A">hot days / year</text>
+<rect x="232" y="290" width="148" height="150" rx="16" fill="#E8F0F7"/>
+<text x="306" y="326" text-anchor="middle" font-size="19" fill="#14283A">MODEL B</text>
+<text x="306" y="386" text-anchor="middle" font-size="43" font-weight="700" fill="#14283A">100</text>
+<text x="306" y="419" text-anchor="middle" font-size="18" fill="#14283A">hot days / year</text>
+<rect x="396" y="290" width="148" height="150" rx="16" fill="#A8461A"/>
+<text x="470" y="326" text-anchor="middle" font-size="19" fill="#FFFFFF">MODEL C</text>
+<text x="470" y="386" text-anchor="middle" font-size="43" font-weight="700" fill="#FFFFFF">110</text>
+<text x="470" y="419" text-anchor="middle" font-size="18" fill="#FFFFFF">hot days / year</text>
+<rect x="560" y="290" width="148" height="150" rx="16" fill="#E8F0F7"/>
+<text x="634" y="326" text-anchor="middle" font-size="19" fill="#14283A">MODEL D</text>
+<text x="634" y="386" text-anchor="middle" font-size="43" font-weight="700" fill="#14283A">120</text>
+<text x="634" y="419" text-anchor="middle" font-size="18" fill="#14283A">hot days / year</text>
+<rect x="724" y="290" width="148" height="150" rx="16" fill="#E8F0F7"/>
+<text x="798" y="326" text-anchor="middle" font-size="19" fill="#14283A">MODEL E</text>
+<text x="798" y="386" text-anchor="middle" font-size="43" font-weight="700" fill="#14283A">150</text>
+<text x="798" y="419" text-anchor="middle" font-size="18" fill="#14283A">hot days / year</text>
+<path d="M470 447V474" stroke="#A8461A" stroke-width="3"/>
+<text x="470" y="505" text-anchor="middle" font-size="24" font-weight="700" fill="#A8461A">Middle value = median</text>
+<path d="M142 550V566H798V550" fill="none" stroke="#5B6773" stroke-width="2"/>
+<text x="470" y="609" text-anchor="middle" font-size="22" fill="#5B6773">Model spread: 80–150 hot days / year</text>
+<path d="M921 378H953" stroke="#A8461A" stroke-width="3"/><path d="M943 370 954 378 943 386" fill="none" stroke="#A8461A" stroke-width="3"/>
+<g text-anchor="middle"><text x="1186" y="263" font-size="22" font-weight="600" fill="#A8461A">MEDIAN: THE MIDDLE VALUE</text>
+<text x="1186" y="365" font-size="100" font-weight="700" fill="#A8461A">110</text>
+<text x="1186" y="404" font-size="26">hot days / year</text>
+<path d="M992 436H1380" stroke="#D9D2C3" stroke-width="2"/>
+<text x="1186" y="478" font-size="22" font-weight="600" fill="#3D76AE">MEAN: ADD AND DIVIDE BY 5</text>
+<text x="1186" y="553" font-size="64" font-weight="700" fill="#3D76AE">112</text>
+<text x="1186" y="595" font-size="23">560 ÷ 5 = 112 hot days / year</text></g>
+<rect x="32" y="672" width="1376" height="95" rx="18" fill="#14283A"/>
+<text x="60" y="711" font-size="20" font-weight="700" fill="#F0A35E">COMPARE MULTIPLE MODELS TO SEE HOW MUCH THEY AGREE</text>
+<text x="60" y="746" font-size="27" fill="#FFFFFF">Spread shows model disagreement, not the probability of each outcome.</text>
+</g>
+</svg>
