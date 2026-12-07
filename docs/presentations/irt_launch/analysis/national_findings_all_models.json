@@ -1,0 +1,728 @@
+{
+  "baseline": "1990-2010",
+  "mid": "2040-2060",
+  "late": "2060-2080",
+  "excluded_models": [],
+  "txge35": {
+    "ensemble": {
+      "n_districts": 784,
+      "base_median": 85.15414428710938,
+      "ssp245": {
+        "fut_median": 114.04381561279297,
+        "median_change": 28.37232780456543,
+        "median_pct_change": 35.52218246459961,
+        "share_up": 0.9948979591836735,
+        "ge_100": [
+          257,
+          461
+        ],
+        "ge_150": [
+          14,
+          76
+        ]
+      },
+      "ssp585": {
+        "fut_median": 123.22441101074219,
+        "median_change": 37.360076904296875,
+        "median_pct_change": 47.7276496887207,
+        "share_up": 0.9948979591836735,
+        "ge_100": [
+          257,
+          503
+        ],
+        "ge_150": [
+          14,
+          153
+        ]
+      }
+    },
+    "models": {
+      "ssp245": {
+        "n_models": 23,
+        "models_median_up": 23,
+        "median_change_range": [
+          4.3045654296875,
+          172.0927734375
+        ],
+        "units_with_ge80pct_models_up": 754,
+        "units_total": 784,
+        "threshold": 100,
+        "models_more_units_ge": 23,
+        "units_fut_ge_range": [
+          314,
+          700
+        ],
+        "units_base_ge_range": [
+          173,
+          309
+        ],
+        "units_fut_ge_median": 410.0
+      },
+      "ssp585": {
+        "n_models": 23,
+        "models_median_up": 23,
+        "median_change_range": [
+          5.931732177734375,
+          198.52566528320312
+        ],
+        "units_with_ge80pct_models_up": 761,
+        "units_total": 784,
+        "threshold": 100,
+        "models_more_units_ge": 23,
+        "units_fut_ge_range": [
+          345,
+          717
+        ],
+        "units_base_ge_range": [
+          173,
+          309
+        ],
+        "units_fut_ge_median": 456.0
+      }
+    },
+    "ensemble_from_models": {
+      "n_units": 784,
+      "n_models": 23,
+      "base_median": 85.15414428710938,
+      "ssp245": {
+        "fut_median": 114.04380798339844,
+        "median_change": 28.372325897216797,
+        "median_pct_change": 35.52217102050781,
+        "share_up": 0.9948979591836735,
+        "ge_100": [
+          257,
+          461
+        ],
+        "ge_150": [
+          14,
+          76
+        ]
+      },
+      "ssp585": {
+        "fut_median": 123.22441864013672,
+        "median_change": 37.360076904296875,
+        "median_pct_change": 47.72763442993164,
+        "share_up": 0.9948979591836735,
+        "ge_100": [
+          257,
+          503
+        ],
+        "ge_150": [
+          14,
+          153
+        ]
+      }
+    }
+  },
+  "txx": {
+    "ensemble": {
+      "n_districts": 784,
+      "base_median": 42.36792755126953,
+      "ssp245": {
+        "fut_median": 44.15747833251953,
+        "median_change": 1.7360038757324219,
+        "median_pct_change": 4.162020683288574,
+        "share_up": 1.0,
+        "ge_43": [
+          338,
+          447
+        ],
+        "ge_44": [
+          197,
+          403
+        ],
+        "ge_45": [
+          60,
+          312
+        ],
+        "ge_46": [
+          1,
+          179
+        ]
+      },
+      "ssp585": {
+        "fut_median": 44.55769348144531,
+        "median_change": 2.1225242614746094,
+        "median_pct_change": 5.070075035095215,
+        "share_up": 1.0,
+        "ge_43": [
+          338,
+          454
+        ],
+        "ge_44": [
+          197,
+          420
+        ],
+        "ge_45": [
+          60,
+          354
+        ],
+        "ge_46": [
+          1,
+          210
+        ]
+      }
+    },
+    "models": {
+      "ssp245": {
+        "n_models": 23,
+        "models_median_up": 23,
+        "median_change_range": [
+          0.6529617309570312,
+          9.131542205810547
+        ],
+        "units_with_ge80pct_models_up": 783,
+        "units_total": 784,
+        "threshold": 45,
+        "models_more_units_ge": 23,
+        "units_fut_ge_range": [
+          128,
+          635
+        ],
+        "units_base_ge_range": [
+          21,
+          143
+        ],
+        "units_fut_ge_median": 240.0
+      },
+      "ssp585": {
+        "n_models": 23,
+        "models_median_up": 23,
+        "median_change_range": [
+          0.7418022155761719,
+          10.095367431640625
+        ],
+        "units_with_ge80pct_models_up": 783,
+        "units_total": 784,
+        "threshold": 45,
+        "models_more_units_ge": 23,
+        "units_fut_ge_range": [
+          160,
+          665
+        ],
+        "units_base_ge_range": [
+          21,
+          143
+        ],
+        "units_fut_ge_median": 308.0
+      }
+    },
+    "ensemble_from_models": {
+      "n_units": 784,
+      "n_models": 23,
+      "base_median": 42.36792755126953,
+      "ssp245": {
+        "fut_median": 44.15747833251953,
+        "median_change": 1.7360038757324219,
+        "median_pct_change": 4.162016868591309,
+        "share_up": 1.0,
+        "ge_43": [
+          338,
+          447
+        ],
+        "ge_44": [
+          197,
+          403
+        ],
+        "ge_45": [
+          60,
+          312
+        ],
+        "ge_46": [
+          1,
+          179
+        ]
+      },
+      "ssp585": {
+        "fut_median": 44.55768585205078,
+        "median_change": 2.122523307800293,
+        "median_pct_change": 5.070085525512695,
+        "share_up": 1.0,
+        "ge_43": [
+          338,
+          454
+        ],
+        "ge_44": [
+          197,
+          420
+        ],
+        "ge_45": [
+          60,
+          354
+        ],
+        "ge_46": [
+          1,
+          210
+        ]
+      }
+    },
+    "ge45_by_state": {
+      "uttar pradesh": {
+        "base": 16,
+        "ssp245": 59,
+        "ssp585": 68
+      },
+      "madhya pradesh": {
+        "base": 11,
+        "ssp245": 51,
+        "ssp585": 52
+      },
+      "rajasthan": {
+        "base": 5,
+        "ssp245": 41,
+        "ssp585": 45
+      },
+      "chhattisgarh": {
+        "base": 10,
+        "ssp245": 25,
+        "ssp585": 28
+      },
+      "telangana": {
+        "base": 2,
+        "ssp245": 18,
+        "ssp585": 26
+      },
+      "maharashtra": {
+        "base": 10,
+        "ssp245": 23,
+        "ssp585": 23
+      },
+      "haryana": {
+        "base": 0,
+        "ssp245": 19,
+        "ssp585": 20
+      },
+      "punjab": {
+        "base": 2,
+        "ssp245": 17,
+        "ssp585": 19
+      },
+      "gujarat": {
+        "base": 0,
+        "ssp245": 16,
+        "ssp585": 18
+      },
+      "bihar": {
+        "base": 3,
+        "ssp245": 10,
+        "ssp585": 13
+      },
+      "delhi": {
+        "base": 0,
+        "ssp245": 9,
+        "ssp585": 11
+      },
+      "jharkhand": {
+        "base": 0,
+        "ssp245": 10,
+        "ssp585": 11
+      },
+      "odisha": {
+        "base": 1,
+        "ssp245": 9,
+        "ssp585": 10
+      },
+      "karnataka": {
+        "base": 0,
+        "ssp245": 1,
+        "ssp585": 5
+      },
+      "west bengal": {
+        "base": 0,
+        "ssp245": 4,
+        "ssp585": 4
+      },
+      "uttarakhand": {
+        "base": 0,
+        "ssp245": 0,
+        "ssp585": 1
+      }
+    }
+  },
+  "tropical_nights_gt25": {
+    "models": {
+      "ssp245": {
+        "n_models": 23,
+        "models_median_up": 22,
+        "median_change_range": [
+          -232.44931030273438,
+          60.44944763183594
+        ],
+        "units_with_ge80pct_models_up": 743,
+        "units_total": 784,
+        "threshold": 120,
+        "models_more_units_ge": 22,
+        "units_fut_ge_range": [
+          10,
+          696
+        ],
+        "units_base_ge_range": [
+          78,
+          676
+        ],
+        "units_fut_ge_median": 391.0
+      },
+      "ssp585": {
+        "n_models": 23,
+        "models_median_up": 22,
+        "median_change_range": [
+          -218.30245971679688,
+          73.88230895996094
+        ],
+        "units_with_ge80pct_models_up": 748,
+        "units_total": 784,
+        "threshold": 120,
+        "models_more_units_ge": 22,
+        "units_fut_ge_range": [
+          22,
+          700
+        ],
+        "units_base_ge_range": [
+          78,
+          676
+        ],
+        "units_fut_ge_median": 452.0
+      }
+    },
+    "ensemble_from_models": {
+      "n_units": 784,
+      "n_models": 23,
+      "base_median": 86.71522521972656,
+      "ssp245": {
+        "fut_median": 125.88011932373047,
+        "median_change": 24.224367141723633,
+        "median_pct_change": 31.86318588256836,
+        "share_up": 0.9553571428571429,
+        "ge_60": [
+          551,
+          620
+        ],
+        "ge_120": [
+          208,
+          428
+        ],
+        "ge_180": [
+          18,
+          62
+        ]
+      },
+      "ssp585": {
+        "fut_median": 140.2314453125,
+        "median_change": 37.17155075073242,
+        "median_pct_change": 52.42189407348633,
+        "share_up": 0.9961734693877551,
+        "ge_60": [
+          551,
+          636
+        ],
+        "ge_120": [
+          208,
+          507
+        ],
+        "ge_180": [
+          18,
+          87
+        ]
+      }
+    }
+  },
+  "pr_max_1day_precip": {
+    "ensemble": {
+      "n_districts": 784,
+      "base_median": 49.67168426513672,
+      "ssp245": {
+        "fut_median": 55.53279113769531,
+        "median_change": 6.100397109985352,
+        "median_pct_change": 12.136896133422852,
+        "share_up": 1.0
+      },
+      "ssp585": {
+        "fut_median": 56.7246208190918,
+        "median_change": 7.606054306030273,
+        "median_pct_change": 14.59196949005127,
+        "share_up": 1.0
+      }
+    },
+    "models": {
+      "ssp245": {
+        "n_models": 24,
+        "models_median_up": 24,
+        "median_change_range": [
+          2.6389694213867188,
+          10.701534271240234
+        ],
+        "units_with_ge80pct_models_up": 545,
+        "units_total": 784
+      },
+      "ssp585": {
+        "n_models": 24,
+        "models_median_up": 24,
+        "median_change_range": [
+          1.9776840209960938,
+          10.216232299804688
+        ],
+        "units_with_ge80pct_models_up": 653,
+        "units_total": 784
+      }
+    },
+    "ensemble_from_models": {
+      "n_units": 784,
+      "n_models": 24,
+      "base_median": 49.67168426513672,
+      "ssp245": {
+        "fut_median": 55.53279113769531,
+        "median_change": 6.100395202636719,
+        "median_pct_change": 12.136896133422852,
+        "share_up": 1.0
+      },
+      "ssp585": {
+        "fut_median": 56.72462463378906,
+        "median_change": 7.606054306030273,
+        "median_pct_change": 14.591974258422852,
+        "share_up": 1.0
+      }
+    }
+  },
+  "r20mm_very_heavy_precip_days": {
+    "ensemble": {
+      "n_districts": 784,
+      "base_median": 16.901226043701172,
+      "ssp245": {
+        "fut_median": 19.266027450561523,
+        "median_change": 2.3164772987365723,
+        "median_pct_change": 14.870490074157715,
+        "share_up": 1.0
+      },
+      "ssp585": {
+        "fut_median": 19.92397689819336,
+        "median_change": 3.1131677627563477,
+        "median_pct_change": 19.176082611083984,
+        "share_up": 1.0
+      }
+    },
+    "models": {
+      "ssp245": {
+        "n_models": 24,
+        "models_median_up": 21,
+        "median_change_range": [
+          -1.0586881637573242,
+          8.676190376281738
+        ],
+        "units_with_ge80pct_models_up": 314,
+        "units_total": 784
+      },
+      "ssp585": {
+        "n_models": 24,
+        "models_median_up": 22,
+        "median_change_range": [
+          -0.2598080635070801,
+          10.120404243469238
+        ],
+        "units_with_ge80pct_models_up": 339,
+        "units_total": 784
+      }
+    },
+    "ensemble_from_models": {
+      "n_units": 784,
+      "n_models": 24,
+      "base_median": 16.901226043701172,
+      "ssp245": {
+        "fut_median": 19.266027450561523,
+        "median_change": 2.3164772987365723,
+        "median_pct_change": 14.870490074157715,
+        "share_up": 1.0
+      },
+      "ssp585": {
+        "fut_median": 19.92397689819336,
+        "median_change": 3.1131677627563477,
+        "median_pct_change": 19.17607879638672,
+        "share_up": 1.0
+      }
+    }
+  },
+  "pr_consecutive_dry_days_lt1mm": {
+    "ensemble": {
+      "n_districts": 784,
+      "base_median": 86.907958984375,
+      "ssp245": {
+        "fut_median": 87.38397216796875,
+        "median_change": 0.3345146179199219,
+        "median_pct_change": 0.4111875891685486,
+        "share_up": 0.5471938775510204
+      },
+      "ssp585": {
+        "fut_median": 87.30841064453125,
+        "median_change": 0.807769775390625,
+        "median_pct_change": 1.1245510578155518,
+        "share_up": 0.5892857142857143
+      }
+    },
+    "models": {
+      "ssp245": {
+        "n_models": 24,
+        "models_median_up": 12,
+        "median_change_range": [
+          -3.0861568450927734,
+          4.643009185791016
+        ],
+        "units_with_ge80pct_models_up": 13,
+        "units_total": 784
+      },
+      "ssp585": {
+        "n_models": 24,
+        "models_median_up": 14,
+        "median_change_range": [
+          -5.409717559814453,
+          5.031658172607422
+        ],
+        "units_with_ge80pct_models_up": 13,
+        "units_total": 784
+      }
+    },
+    "ensemble_from_models": {
+      "n_units": 784,
+      "n_models": 24,
+      "base_median": 86.907958984375,
+      "ssp245": {
+        "fut_median": 87.38397216796875,
+        "median_change": 0.3345146179199219,
+        "median_pct_change": 0.41118699312210083,
+        "share_up": 0.5471938775510204
+      },
+      "ssp585": {
+        "fut_median": 87.30841064453125,
+        "median_change": 0.8077735900878906,
+        "median_pct_change": 1.1245591640472412,
+        "share_up": 0.5892857142857143
+      }
+    }
+  },
+  "wbgt_cities": {
+    "ensemble_base_ge150": 64,
+    "ensemble_late_ge150": 646,
+    "ensemble_n_cities": 900,
+    "cities_matched": 963,
+    "cities_eligible": 965,
+    "n_models": 18,
+    "models_more_cities": 18,
+    "base_ge150_range": [
+      46,
+      107
+    ],
+    "late_ge150_range": [
+      532,
+      914
+    ],
+    "late_ge150_median": 654.5,
+    "per_model": [
+      {
+        "model": "ACCESS-CM2",
+        "n": 963,
+        "base_ge150": 67,
+        "late_ge150": 740
+      },
+      {
+        "model": "ACCESS-ESM1-5",
+        "n": 927,
+        "base_ge150": 63,
+        "late_ge150": 634
+      },
+      {
+        "model": "CMCC-CM2-SR5",
+        "n": 963,
+        "base_ge150": 68,
+        "late_ge150": 722
+      },
+      {
+        "model": "CMCC-ESM2",
+        "n": 963,
+        "base_ge150": 62,
+        "late_ge150": 696
+      },
+      {
+        "model": "CanESM5",
+        "n": 963,
+        "base_ge150": 56,
+        "late_ge150": 758
+      },
+      {
+        "model": "EC-Earth3",
+        "n": 963,
+        "base_ge150": 67,
+        "late_ge150": 663
+      },
+      {
+        "model": "EC-Earth3-Veg-LR",
+        "n": 963,
+        "base_ge150": 96,
+        "late_ge150": 688
+      },
+      {
+        "model": "GFDL-CM4",
+        "n": 963,
+        "base_ge150": 46,
+        "late_ge150": 705
+      },
+      {
+        "model": "GFDL-ESM4",
+        "n": 963,
+        "base_ge150": 68,
+        "late_ge150": 610
+      },
+      {
+        "model": "INM-CM4-8",
+        "n": 963,
+        "base_ge150": 85,
+        "late_ge150": 662
+      },
+      {
+        "model": "INM-CM5-0",
+        "n": 963,
+        "base_ge150": 107,
+        "late_ge150": 616
+      },
+      {
+        "model": "KIOST-ESM",
+        "n": 963,
+        "base_ge150": 52,
+        "late_ge150": 532
+      },
+      {
+        "model": "MPI-ESM1-2-HR",
+        "n": 963,
+        "base_ge150": 60,
+        "late_ge150": 584
+      },
+      {
+        "model": "MPI-ESM1-2-LR",
+        "n": 963,
+        "base_ge150": 70,
+        "late_ge150": 607
+      },
+      {
+        "model": "MRI-ESM2-0",
+        "n": 963,
+        "base_ge150": 56,
+        "late_ge150": 637
+      },
+      {
+        "model": "NorESM2-LM",
+        "n": 963,
+        "base_ge150": 74,
+        "late_ge150": 647
+      },
+      {
+        "model": "NorESM2-MM",
+        "n": 963,
+        "base_ge150": 74,
+        "late_ge150": 647
+      },
+      {
+        "model": "TaiESM1",
+        "n": 963,
+        "base_ge150": 68,
+        "late_ge150": 914
+      }
+    ]
+  }
+}
