@@ -1,6 +1,10 @@
 # IRT launch deck (miniature launch, State-government-hosted)
 
-**Status:** planning. No slides built yet. Artifact URL and slug: none yet (add here on first publish).
+**Status:** first HTML version built 2026-12-07 (`irt_launch.html`, standalone). Not published as an artifact yet (add URL and slug here on first publish).
+
+**Present from:** `irt_launch.html` (any browser, offline). Arrow keys / click to advance, `N` speaker notes, `F` fullscreen.
+**Rebuild:** `python3 docs/presentations/irt_launch/build_standalone.py` (edit `project/slides/*.html`, `project/deck.css`, `project/deck.json`, not the HTML).
+**Maps:** `make_maps.py` (Windows irt env) → `assets/maps/`. **Screens:** captured from dev.resilience.org.in on 2026-12-07 with throwaway Playwright scripts (session scratchpad); upload used `assets/screens/demo_sites.csv` (five example plants), which added them to the dev account's portfolio. **Logos:** `assets/logos/` (IRT, Resilience Actions lockup; QR code for irt.resilience.org.in generated with the npm `qrcode` package).
 
 **Audience:** senior officials and large corporates. **Slot:** 5–10 minutes (build for ~7).
 **Pitch:** national (all of India is live), host State acknowledged, not featured.
@@ -21,9 +25,10 @@ Left out on purpose: Change Percentile / Level of Change columns, Curated Data S
 
 ## Slide 6 candidate findings
 
-**Decision (2026-12-07):** deck numbers exclude TaiESM1 (temperature defect below).
-The web-tool fix follows separately, so slide figures will not match the live
-`Mean` until the bundle is republished. The rain finding (below) is judged weak
+**Decision (2026-12-07, revised same day):** deck numbers use **all models**, matching
+what the web tool shows; the TaiESM1 effect is judged too small to matter in a 5-minute
+talk. (An earlier same-day decision to exclude TaiESM1 is superseded.) The defect
+below still needs its own fix. The rain finding (below) is judged weak
 for the launch; warm nights is the proposed replacement (pending confirmation).
 
 Computed by `analysis/national_findings.py` from the published bundle
