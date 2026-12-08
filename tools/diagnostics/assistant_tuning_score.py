@@ -11,8 +11,16 @@ its labels. By default the development set is the tuning set plus the approved s
 - selection accuracy for questions with selection labels: scenario, period, statistic and
   comparison, each on value and on honest labelling (rules shared with the held-out scorer in
   ``assistant_answer_checks``; CHG-1077);
-- pass counts by category, needless clarifications (also by the step that asked), jargon counts,
-  errors, median and 90th-percentile answer time and model calls.
+- journey labels (CHG-1108): the level answered at (``expect_level``), the place answered about
+  (``expect_place``: state, district, block), the area a block ranking covers (``expect_scope``)
+  and a briefing's template, focus, sections, formats and labelled gaps (``expect_briefing``).
+  They are checked only on answers and briefings, not on questions or declines. The checks read
+  ``plan.level``, ``plan.places`` (a block place carries ``block``), ``plan.state`` with
+  ``plan.scope_district``, and ``answer.briefing``; the wave 1 build adds the fields that do not
+  exist yet, and until then those items fail;
+- pass counts by category (journey items by conversation), the wave 1 exit count, needless
+  clarifications (also by the step that asked), jargon counts, errors, median and 90th-percentile
+  answer time and model calls.
 
 A follow-up question lists its earlier turns in ``setup``: they are asked first, each later turn
 carrying the previous plan (or answering a clarification), and only the follow-up is scored.
@@ -88,6 +96,35 @@ def daily_matches(expected: dict[str, Any], query: Any) -> bool:
             and tuple(sorted(query.months)) == months)
 
 
+def _same(a: Any, b: Any) -> bool:
+    return str(a or "").strip().casefold() == str(b or "").strip().casefold()
+
+
+def place_matches(expected: dict[str, Any], places: Any) -> bool:
+    """True when one planned place has the expected state, district and block (``None`` = a district)."""
+    return any(_same(getattr(place, "state", None), expected.get("state"))
+               and _same(getattr(place, "district", None), expected.get("district"))
+               and _same(getattr(place, "block", None), expected.get("block"))
+               for place in places or [])
+
+
+def scope_matches(expected: dict[str, Any], plan: Any) -> bool:
+    """True when a ranking covers the expected state and, for a district scope, that district only."""
+    return (_same(getattr(plan, "state", None), expected.get("state"))
+            and _same(getattr(plan, "scope_district", None), expected.get("district")))
+
+
+def briefing_matches(expected: dict[str, Any], briefing: Any) -> bool:
+    """True when a briefing has the expected template and focus and at least the expected sections, formats and gaps."""
+    if not isinstance(briefing, dict):
+        return False
+    return (briefing.get("template") == expected.get("template")
+            and (expected.get("focus") is None or briefing.get("focus") == expected["focus"])
+            and all(set(expected.get(key) or []) <= set(briefing.get(field) or [])
+                    for key, field in (("required_sections", "sections"), ("formats", "formats"),
+                                       ("gaps_labelled", "gaps_labelled"))))
+
+
 def score_answer(item: dict[str, Any], answer: Any, defaults: Optional[dict[str, str]] = None) -> dict[str, Any]:
     """Compare one answer with its labels. ``None`` means the check does not apply.
 
@@ -119,15 +156,28 @@ def score_answer(item: dict[str, Any], answer: Any, defaults: Optional[dict[str,
     if item.get("expect_daily") and answer.kind == "analysis":
         daily_ok = daily_matches(item["expect_daily"], getattr(plan, "daily_query", None))
     selections: dict[str, Any] = {}
-    if defaults is not None and has_selection_labels(item):
+    # An expected question or decline chooses no selections, so its null selection labels are not scored (CHG-1108).
+    expected_no_analysis = answer.kind in ("clarify", "unsupported") and answer.kind in kinds
+    if defaults is not None and has_selection_labels(item) and not expected_no_analysis:
         selections, _ = score_selections(item, answer, defaults)
     selection_ok = all(f["value"] and f["label"] for f in selections.values()) if selections else None
-    checks = [value for value in (kind_ok, task_ok, metric_ok, selection_ok, subject_ok, options_ok, daily_ok)
-              if value is not None]
-    return {"id": item["id"], "category": item.get("category", "tuning"), "kind": answer.kind, "task": task,
+    # Journey labels (CHG-1108): checked on answers and briefings only.
+    answered = answer.kind in ("analysis", "briefing") and plan is not None
+    level_ok = getattr(plan, "level", None) == item["expect_level"] if answered and item.get("expect_level") else None
+    place_ok = (place_matches(item["expect_place"], getattr(plan, "places", None))
+                if answered and item.get("expect_place") else None)
+    scope_ok = scope_matches(item["expect_scope"], plan) if answered and item.get("expect_scope") else None
+    briefing_ok = (briefing_matches(item["expect_briefing"], getattr(answer, "briefing", None))
+                   if answer.kind == "briefing" and item.get("expect_briefing") else None)
+    checks = [value for value in (kind_ok, task_ok, metric_ok, selection_ok, subject_ok, options_ok, daily_ok,
+                                  level_ok, place_ok, scope_ok, briefing_ok) if value is not None]
+    category = item.get("category") or (f"conversation {item['conversation']}" if item.get("conversation") else "tuning")
+    return {"id": item["id"], "category": category, "kind": answer.kind, "task": task,
             "metrics": metrics, "kind_ok": kind_ok, "task_ok": task_ok, "metric_ok": metric_ok,
             "selection_ok": selection_ok, "selections": selections, "needless_ask": needless_ask,
             "subject_ok": subject_ok, "options_ok": options_ok, "daily_ok": daily_ok,
+            "level_ok": level_ok, "place_ok": place_ok, "scope_ok": scope_ok, "briefing_ok": briefing_ok,
+            "wave1_exit": item.get("wave1_exit"),
             "expects_caveat": bool(item.get("expect_caveat")),
             "passed": all(checks) and not needless_ask and answer.kind != "error",
             "seconds": round(answer.seconds, 2), "model_calls": answer.stats.get("model_calls"),
@@ -153,6 +203,11 @@ def summarize(results: list[dict[str, Any]]) -> dict[str, Any]:
             "kind": share("kind_ok"), "task": share("task_ok"), "metric": share("metric_ok"),
             "method_subject": share("subject_ok"), "clarify_options_without_numbers": share("options_ok"),
             "daily_calculation": share("daily_ok"),
+            "level": share("level_ok"), "place": share("place_ok"), "scope": share("scope_ok"),
+            "briefing": share("briefing_ok"),
+            "wave1_exit_passed": (f"{sum(r['passed'] for r in results if r.get('wave1_exit'))}/"
+                                  f"{sum(1 for r in results if r.get('wave1_exit'))}"
+                                  if any(r.get("wave1_exit") for r in results) else None),
             "selection": share("selection_ok"),
             "selection_by_field": {name: {part: f"{sum(v)}/{len(v)}" for part, v in parts.items()}
                                    for name, parts in sorted(by_field.items())},

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 
@@ -132,3 +133,84 @@ def test_a_daily_answer_must_use_the_labelled_variable_condition_and_months() ->
     assert daily_matches({**label, "months": []}, query("tasmin", tuple(range(1, 13))))
     item = {"id": "T37", "expect_kind": "analysis", "expect_tasks": ["daily"], "expect_daily": label}
     assert not score_answer(item, _answer(task="daily", daily_query=query("tasmax")))["passed"]
+
+
+# ----- journey labels (CHG-1108) --------------------------------------------------------------------
+_NAGPUR = SimpleNamespace(state="Maharashtra", district="Nagpur", key="maharashtra|nagpur")
+_HINGNA = SimpleNamespace(state="Maharashtra", district="Nagpur", key="maharashtra|nagpur", block="Hingna")
+
+
+def test_a_block_question_answered_for_the_district_fails_on_level_and_place() -> None:
+    item = {"id": "J1", "expect_kind": "analysis", "expect_tasks": ["profile"], "expect_level": "block",
+            "expect_place": {"state": "Maharashtra", "district": "Nagpur", "block": "Hingna"}}
+    district = score_answer(item, _answer(task="profile", level="district", places=[_NAGPUR]))
+    assert district["level_ok"] is False and district["place_ok"] is False and not district["passed"]
+    assert score_answer(item, _answer(task="profile", level="block", places=[_HINGNA]))["passed"]
+    district_item = {**item, "expect_level": "district", "expect_place": {**item["expect_place"], "block": None}}
+    assert not score_answer(district_item, _answer(task="profile", level="district", places=[_HINGNA]))["passed"]
+
+
+def test_a_block_ranking_must_be_scoped_to_the_named_district() -> None:
+    item = {"id": "J2", "expect_kind": "analysis", "expect_tasks": ["rank"], "expect_level": "block",
+            "expect_scope": {"state": "Maharashtra", "district": "Nagpur"}}
+    whole_state = score_answer(item, _answer(level="block", state="Maharashtra"))
+    assert whole_state["scope_ok"] is False and not whole_state["passed"]
+    assert score_answer(item, _answer(level="block", state="Maharashtra", scope_district="Nagpur"))["passed"]
+
+
+def test_journey_checks_skip_questions_and_declines() -> None:
+    item = {"id": "J3", "expect_kind": ["clarify", "analysis"], "expect_level": "block",
+            "expect_place": {"state": "Maharashtra", "district": "Nagpur", "block": "Hingna"}}
+    asked = score_answer(item, _answer(kind="clarify", level="district", places=[]))
+    assert asked["level_ok"] is None and asked["place_ok"] is None
+
+
+def test_a_briefing_needs_its_template_sections_formats_and_labelled_gaps() -> None:
+    expected = {"template": "district", "focus": "heat", "required_sections": ["cover", "not_yet_included"],
+                "formats": ["html", "csv"], "gaps_labelled": ["guidance"]}
+    item = {"id": "J4", "expect_kind": "briefing", "expect_tasks": ["briefing"], "expect_briefing": expected}
+    full = {"template": "district", "focus": "heat", "sections": ["cover", "summary", "not_yet_included"],
+            "formats": ["html", "csv"], "gaps_labelled": ["guidance", "observations"]}
+
+    def briefing(content: Any) -> SimpleNamespace:
+        answer = _answer(kind="briefing", task="briefing")
+        answer.briefing = content
+        return answer
+
+    assert score_answer(item, briefing(full))["passed"]
+    assert not score_answer(item, briefing({**full, "sections": ["cover", "summary"]}))["passed"]
+    assert not score_answer(item, briefing({**full, "formats": ["html"]}))["passed"]
+    assert not score_answer(item, briefing(None))["passed"]
+    assert not score_answer(item, _answer(task="profile"))["passed"]  # an analysis is not a briefing
+
+
+def test_the_journey_set_labels_are_well_formed() -> None:
+    from tools.diagnostics.assistant_tuning_score import EVALUATIONS, summarize
+
+    items = load_items([EVALUATIONS / "journey_district_v1.json"])
+    assert all(item.get("expect_level") in ("district", "block") for item in items)
+    for item in items:
+        for key in ("expect_place", "expect_scope"):
+            if item.get(key):
+                assert {"state", "district"} <= set(item[key]), (item["id"], key)
+        if item.get("expect_briefing"):
+            assert item["expect_kind"] == "briefing" and item["expect_briefing"]["template"] == "district"
+    first = score_answer(items[0], _answer(task="profile", level="district", places=[_NAGPUR]))
+    assert first["category"] == "conversation A" and first["passed"]
+    assert summarize([first])["wave1_exit_passed"] == "1/1"
+
+
+def test_an_expected_question_is_not_failed_on_its_null_selection_labels() -> None:
+    item = {"id": "J5", "expect_kind": "clarify", "expect_tasks": [], "expect_scenario": None, "expect_period": None}
+    result = score_answer(item, _answer(kind="clarify"), DEFAULTS)
+    assert result["selection_ok"] is None and result["passed"]
+    answered = score_answer({**item, "expect_kind": "analysis"}, _answer(kind="clarify"), DEFAULTS)
+    assert not answered["passed"]  # an unexpected question still fails
+
+
+def test_a_briefings_selections_are_scored_like_an_analysis() -> None:
+    item = {"id": "J6", "expect_kind": "briefing", "expect_tasks": ["briefing"], "expect_scenario": ["ssp585"]}
+    briefing = _answer(kind="briefing", task="briefing", scenario="ssp585",
+                       origins={"scenario": Choice("ssp585", "model")})
+    briefing.briefing = None
+    assert score_answer(item, briefing, DEFAULTS)["selection_ok"] is True

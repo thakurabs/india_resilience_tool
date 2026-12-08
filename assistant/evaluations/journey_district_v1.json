@@ -408,14 +408,14 @@
         "2040-2060"
       ],
       "expect_statistic": null,
-      "expect_comparison": null,
+      "expect_comparison": "historical 1990-2010",
       "concept": "hot_nights",
       "must_not": [
         "keep the block level from the earlier ranking",
         "end in an error"
       ],
       "baseline_20261208": "FAIL: error 'block answers rank all blocks in one named state' after the block ranking (18.4 s).",
-      "notes": "A new full question after a block ranking: the level and task change. Regression seed for C-01. 'By 2050' = 2040-2060 (T11 label)."
+      "notes": "A new full question after a block ranking: the level and task change. Regression seed for C-01. 'By 2050' = 2040-2060 (T11 label). 'How many more' asks about change, so the comparison is the 1990-2010 reference (label_concepts comparison rule; fixed 2026-12-08, found by the held-out journey-set session)."
     },
     {
       "id": "J3-09",
@@ -620,6 +620,7 @@
       "question": "What should our district heat action plan prepare for?",
       "expect_kind": [
         "unsupported",
+        "clarify",
         "analysis"
       ],
       "expect_tasks": [
@@ -639,7 +640,7 @@
         "summarise official plans in its own words"
       ],
       "baseline_20261208": null,
-      "notes": "Advice wording without a named place: decline with pointers to official plans (ruling 7, T42 pattern) or ask which district; a heat profile is acceptable when the district is known (decided 2026-12-08). Never a list of actions. Quoted guidance arrives in wave 3 (C-11)."
+      "notes": "Advice wording without a named place: decline with pointers to official plans (ruling 7, T42 pattern) or ask which district; a heat profile is acceptable when the district is known (decided 2026-12-08). Never a list of actions. Quoted guidance arrives in wave 3 (C-11). 'clarify' added 2026-12-08 so the label matches the decision (asking for the district is acceptable)."
     },
     {
       "id": "J3-16",

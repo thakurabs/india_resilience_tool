@@ -1,6 +1,6 @@
 # CHG-1082 design: plain answers written for the user, checked by code
 
-Status: **DRAFT for review** (2026-12-08). Nothing here is implemented. Code references are to
+Status: **decisions D1-D5 taken 2026-12-08** (§10); design approved for implementation in the phases of §9. Nothing is implemented yet. Code references are to
 `5cfd398` plus CHG-1106. Capability C-04 of [docs/ask_irt_capability_map.md](../docs/ask_irt_capability_map.md),
 wave 1.
 
@@ -155,18 +155,15 @@ writes a scenario code or an unlisted number is sent back once, then falls back 
 Docs: `assistant/ARCHITECTURE.md` runtime flow, `README.md`, `MANIFEST.md`, `EVALUATION_PROTOCOL.md`
 (graded plain language starts), `docs/HANDOFF.md`.
 
-## 10. Decisions for the user
+## 10. Decisions (user, 2026-12-08)
 
-- **D1** Split the answer: the model writes the finding; code writes the "Based on" block
-  (recommended, keeps ruled wording exact). Alternative: the model writes everything, with
-  code-written disclosure sentences inserted at markers it must place.
-- **D2** Numbers: the model writes numbers directly and code checks them against the brief
-  (recommended; works today). Alternative: number placeholders filled by code.
-- **D3** No streaming of the model-written finding in wave 1 (recommended); live steps cover the
-  wait.
-- **D4** The scenario and period defaults (SSP2-4.5, 2040-2060) are still draft
-  (`context.REVIEWED_DEFAULTS` holds only the statistic and the reference period). Review them now,
-  so answers can say "IRT's standard choice" instead of "draft default"? Or keep the draft status
-  and word it plainly ("a provisional choice")?
-- **D5** Add profile and screen to the written tasks (recommended: profile is the most common
-  district answer).
+- **D1 Split.** The model writes the finding first; code writes the "Based on" block (indicator,
+  other measures, selections with their origin, caveats) from plain templates.
+- **D2 Write and check.** The model writes numbers directly; code checks each against the answer
+  brief (rounded forms allowed) and sends the text back once.
+- **D3 No streaming in wave 1.** The finding appears once it has passed the checks; the live steps
+  cover the wait.
+- **D4 Defaults approved.** SSP2-4.5 (intermediate emissions) and 2040-2060 become reviewed
+  defaults (`context.REVIEWED_DEFAULTS` gains scenario and period in phase 1). Answers say
+  "IRT's standard choice" instead of "draft default".
+- **D5 Profile and screen** are added to the tasks whose finding the model writes.

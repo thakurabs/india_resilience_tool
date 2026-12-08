@@ -110,7 +110,7 @@ def score_field(label: Any, kind: str, plan: Any, name: str, default: str) -> Op
     if label == "unmappable":
         ok = kind in (ASKED, "unsupported")
         return {"value": ok, "label": ok}
-    if kind != "analysis" or plan is None:
+    if kind not in ("analysis", "briefing") or plan is None:  # a briefing carries its selections too (CHG-1108)
         return {"value": False, "label": False}
     value = getattr(plan, name, None)
     if isinstance(label, dict) and "all" in label:

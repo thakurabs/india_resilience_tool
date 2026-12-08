@@ -97,6 +97,9 @@ seven conversations of the district officer's heat journey, the acceptance set f
 may run it freely, but no prompt or code change may target an individual item. Wave 1 exits when every
 wave 1 item passes on two runs, no turn invents a value, plain language averages at least 2.5 and latency
 stays within budget. A fresh session writes a small held-out journey set before the wave 1 milestone.
+The development scorer reads its journey labels (level, place, district scope, briefing) since CHG-1108
+(`assistant_tuning_score --set assistant/evaluations/journey_district_v1.json`); the baseline on 2026-12-08 at
+`ad626ad` was 8 of 26 wave 1 items on two runs (GPT-OSS 20B, low).
 
 ## Plain-language criterion (CHG-1074)
 
