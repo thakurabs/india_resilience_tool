@@ -562,7 +562,7 @@ Reference overlay contracts:
 | `portfolio_state_runtime.py` | Session-state wrappers around portfolio operations |
 | `portfolio_ui.py` | Portfolio right-panel UI and comparison workflows |
 | `ribbon.py` | Metric selection ribbon, master loading, and admin-master readiness checks |
-| `runtime.py` | Canonical app orchestrator (`run_app`). Routes the Ask IRT tab before dashboard data and geometry setup (CHG-0963) |
+| `runtime.py` | Canonical app orchestrator (`run_app`). Routes the Ask IRT tab, which links to the Chainlit chat page, before dashboard data and geometry setup (CHG-0963, CHG-1101) |
 | `sidebar.py` | Family/level/view selector widgets and jump-once helpers |
 | `sidebar_branding.py` | Sidebar logo/branding render block |
 | `state.py` | Session-state defaults, level constants, and level-aware helpers |
@@ -573,7 +573,7 @@ Reference overlay contracts:
 | File | Purpose |
 |------|---------|
 | `__init__.py` | Package marker |
-| `assistant_view.py` | Ask IRT Streamlit chat (CHG-0963). Keeps a session transcript, previous analysis and pending clarification, and shows computed tables, climate selections, coverage, and method notes from the shared assistant. CHG-0966 leads decision briefs with the finding and puts the full candidate table in an expander |
+| `ask_irt_link_view.py` | Ask IRT tab (CHG-1101): explains Ask IRT and links to the Chainlit chat page (`app/chainlit_app.py`). `chainlit_url` builds the address from the visitor's host on port 8000; `IRT_ASK_IRT_PORT` and `IRT_ASK_IRT_URL` override it. The Streamlit chat (`assistant_view.py`, CHG-0963) was retired |
 | `context_cards.py` | Render admin district/block context cards, including the retained Hydrological Context card and exposure context |
 | `details_panel.py` | Render the single-unit details panel and crosswalk context/actions |
 | `map_view.py` | Render Folium map with a key-free OpenStreetMap basemap and extract level-aware click payloads, including landing state clicks |
@@ -583,7 +583,7 @@ Reference overlay contracts:
 
 ### `india_resilience_tool/assistant/`
 
-Data-analysis assistant (CHG-0860; rebuilt in CHG-1015), following `assistant/ARCHITECTURE.md` "Direction". The model proposes the task and metrics; code checks, executes and writes the finding. The CLI and Ask IRT Streamlit view share the district-level heat operations and local Ollama backend. Interpretations, defaults and usage rules are `draft`.
+Data-analysis assistant (CHG-0860; rebuilt in CHG-1015), following `assistant/ARCHITECTURE.md` "Direction". The model proposes the task and metrics; code checks, executes and writes the finding. The CLI and the Ask IRT Chainlit page share the district-level heat operations and local Ollama backend. Interpretations, defaults and usage rules are `draft`.
 
 | File | Purpose |
 |---|---|
@@ -654,7 +654,7 @@ list, review slots, and projection window and resumes focused clarifications.
 records the closest alternative or a cutoff tie, and retains unevaluable
 districts. `loop.py` reports the computed findings and the evidence to verify next.
 CHG-0967 keeps the geography and size of a declined ranking in `plan.py`.
-`Answer.remember_plan` in `loop.py` carries it through CLI and Streamlit chat.
+`Answer.remember_plan` in `loop.py` carries it through the CLI and the Chainlit chat.
 An explicit revision for outdoor workers runs the published outdoor WBGT ranking,
 asks for a missing scope or size, and reports coverage and any comparable
 change in shortlist membership.

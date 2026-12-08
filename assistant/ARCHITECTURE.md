@@ -1,6 +1,6 @@
 # IRT Data Analysis Assistant — Product Scope and Proposed Architecture
 
-**Implementation status:** Ask IRT is available as a Streamlit view and CLI.
+**Implementation status:** Ask IRT is available as a Chainlit chat page and CLI (the Streamlit view was retired in CHG-1101).
 The shared runtime lives in `india_resilience_tool/assistant/`. The progress
 snapshot and [runtime flow](#runtime-flow-as-built) below describe the code at
 commit `1d77e44` (2026-12-04). A redesign of how selections are read is planned
@@ -193,8 +193,9 @@ One question passes through these steps (`loop.Assistant.ask`):
 Clarifications return a pending question; the reply (or an option number) is
 planned together with the original question. Advice questions are declined
 with the place's headline profile and pointers to official plans. The
-Streamlit view (`app/views/assistant_view.py`) and the CLI (`cli.py`) are thin
-presentation layers over the same `Assistant`; both use GPT-OSS 20B through
+Chainlit page (`app/chainlit_app.py`, CHG-1100) and the CLI (`cli.py`) are thin
+presentation layers over the same `Assistant`; the page shows each step live through
+`Assistant.ask(on_step=...)` (CHG-1099); both use GPT-OSS 20B through
 Ollama (`llm.OllamaModel`, low reasoning by default).
 
 ## Planned: CHG-1084, the model reads the question, code checks the reading
@@ -363,7 +364,7 @@ execution. Methodological evidence must be curated and versioned; supporting
 claims must be linked to the evidence actually used.
 
 The conversation service, catalogue, definitions, and analytical tools should
-remain independent of the presentation layer. A Streamlit chat panel is one
+remain independent of the presentation layer. A chat page is one
 possible integration, not a prerequisite for the analytical service. Model
 provider and deployment choices remain open.
 
@@ -553,7 +554,7 @@ execution, and a statistics record (CHG-1023) with stage timings, token counts,
 the reasoning level and the data sources (CHG-1046). Records go to
 `IRT_ASSISTANT_STATS_LOG` only when it is set, and question text only when
 `IRT_ASSISTANT_STATS_QUESTIONS=1`. The CLI prints a timing line; the start-up
-report is printed by the CLI and logged by the Streamlit view. Start-up takes
+report is printed by the CLI and logged by the Chainlit page. Start-up takes
 about 2 s (CHG-1064, measured 2026-12-02; was 18.6 s). Not yet built: result
 caching beyond per-file reads, row and size limits, cancellation, export and a
 retention policy.

@@ -70,9 +70,10 @@ def run_app() -> None:
     st.set_page_config(page_title="India Resilience Tool", layout="wide")
     view = _top_view_selector()
     if view == TOP_VIEW_ASSISTANT:
-        from india_resilience_tool.app.views.assistant_view import render_assistant_view
+        # The chat runs as a separate Chainlit page; this tab links to it (CHG-1101).
+        from india_resilience_tool.app.views.ask_irt_link_view import render_ask_irt_link
 
-        render_assistant_view()
+        render_ask_irt_link()
         return
     _run_dashboard(view)
 

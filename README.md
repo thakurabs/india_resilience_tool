@@ -157,17 +157,16 @@ place assessment, location screening, and future comparison for planning users
 (CHG-0817). Its "Direction" section records the rulings of 2026-11-24 that the
 current assistant follows.
 
-Start the dashboard with `streamlit run main.py` and select **Ask IRT**.
-The Streamlit server needs access to the published `processed_optimised` bundle
-and a running Ollama instance with `gpt-oss:20b`. It connects to
+Ask IRT runs as its own Chainlit chat page (below). The dashboard's **Ask IRT** tab
+links to it (CHG-1101); the earlier Streamlit chat was retired. The chat server needs
+access to the published `processed_optimised` bundle and a running Ollama instance with
+`gpt-oss:20b`. It connects to
 `127.0.0.1:11434` by default (not `localhost`, which costs about 2 s per request on Windows) and respects `IRT_ASSISTANT_OLLAMA_URL`.
 On start-up the assistant loads the model in the background and asks Ollama to keep it
 loaded for 30 minutes after each request (CHG-1066). The metric catalogue opens no files:
 published scenario, period and statistic combinations come from a fixed mapping in
 `catalogue.py`, checked against each master when it is first read, and district names come
 from the published geometry (CHG-1064, CHG-1065).
-The chat stays available when switching dashboard views in the same session.
-Use **New chat** to clear the conversation. Reloading the browser starts a new session.
 
 ### Chainlit chat (CHG-1100)
 
@@ -182,9 +181,20 @@ chainlit run india_resilience_tool/app/chainlit_app.py
 
 It opens at `http://localhost:8000` (`--port` changes this; `--headless` skips opening a
 browser). Settings live in `.chainlit/config.toml` and the welcome text in `chainlit.md`.
-The page reads the same bundle and model as the Streamlit view. One assistant serves every
-browser tab and answers one question at a time, so it is a development interface, not a
-multi-user service. Feedback buttons and saved history need a Chainlit data layer and are
+Use **New Chat** to clear the conversation.
+
+Chainlit listens only on this computer by default. To let others on the network use it,
+add `--host 0.0.0.0` and allow Python through Windows Firewall on private networks; they
+then open `http://<this-computer's-IP>:8000`. There is no login, so anyone who can reach
+the address can ask questions.
+
+The dashboard's **Ask IRT** tab sends visitors to the same host they used for the
+dashboard on port 8000, so someone who opened `http://10.0.0.5:8501` is sent to
+`http://10.0.0.5:8000`. Set `IRT_ASK_IRT_PORT` when Chainlit runs on another port, or
+`IRT_ASK_IRT_URL` for a different address altogether.
+
+One assistant serves every browser tab and answers one question at a time, so it is a
+development interface, not a multi-user service. Feedback buttons and saved history need a Chainlit data layer and are
 not set up yet. Chainlit is installed with pip; its tracing dependency needs OpenTelemetry
 1.38 (see `environment.yml`).
 
