@@ -25,9 +25,9 @@ from india_resilience_tool.assistant import evidence, stats
 from india_resilience_tool.assistant import operations as ops
 from india_resilience_tool.assistant.catalogue import (
     ALL_METRICS, DEFAULTS, PROFILE_BLANK_NOTES, PROFILE_HEADLINES, PROFILE_ROW_NOTES, SCENARIO_LABELS,
-    MetricEntry, build_catalogue,
+    MetricEntry, build_catalogue, selection_words,
 )
-from india_resilience_tool.assistant.checks import analysis_claim_errors, unsupported_claims
+from india_resilience_tool.assistant.checks import analysis_claim_errors, hard_jargon, unit_wording_problems, unsupported_claims
 from india_resilience_tool.assistant.context import DEFAULT, REVIEWED_DEFAULTS, USER
 from india_resilience_tool.assistant.daily_climate import execute_daily_query
 from india_resilience_tool.assistant.data import BundleReader
@@ -104,6 +104,12 @@ class _LiveTrace(list):
             _LOG.warning("Ask IRT on_step hook failed for step %r", step.get("step"), exc_info=True)
 
 
+def _second_person(text: str) -> str:
+    """Address the reader, not "the user", in a model-written reason shown to them (CHG-1082 phase 1)."""
+    text = re.sub(r"\bthe user['\u2019]s\b", "your", text, flags=re.IGNORECASE)
+    return re.sub(r"\bthe user\b", "you", text, flags=re.IGNORECASE)
+
+
 def _units(entry: MetricEntry) -> str:
     return "days/year" if entry.units == "days" else entry.units
 
@@ -118,7 +124,8 @@ class Assistant:
         "If the result notes missing data or ties, say so plainly. Keep it under 150 words. "
         "Name scenarios exactly as given in scenario_label. Describe historical results as model simulations and "
         "future results as model projections; never as measurements or observed records. "
-        "Use plain words, never data field names. For metrics measured in %, describe changes as percentage points. "
+        "Use plain words, never data field names or scenario codes. For metrics measured in %, describe changes as "
+        "percentage points; a change in a count (days, nights, events) is given in that unit or as a percent. "
         "Never use the word 'risk': the values measure a hazard. Do not repeat the method or caveats; they are "
         "appended separately."
     )
@@ -234,8 +241,11 @@ class Assistant:
             return Answer("error", f"The model could not be reached: {exc}", trace=trace,
                           seconds=time.perf_counter() - started)
         if plan is None:
-            return Answer("error", self._readable("I could not turn this into a supported analysis: "
-                                                  + "; ".join(errors) + "."),
+            # The planner's reasons are for the model, not the reader; they stay in the trace (CHG-1082 phase 1).
+            trace.append({"step": "unanswered", "errors": list(errors)})
+            return Answer("error", "I could not work out how to answer this from the published data. Try naming the "
+                                   "place and what you want to know, for example \"Which blocks of Nagpur district get "
+                                   "the most extreme heat days?\"",
                           trace=trace, seconds=time.perf_counter() - started)
         original = turn.pending_question or question
         if plan.kind == "clarify":
@@ -349,8 +359,8 @@ class Assistant:
                                            notes=[f"No published row for {place.label}."])
             return ops.compare(matches.iloc[0], entry.column(plan.compare_scenario, plan.compare_period, plan.statistic),
                                entry.column(plan.scenario, plan.period, plan.statistic),
-                               label_a=f"{plan.compare_scenario} {plan.compare_period}",
-                               label_b=f"{plan.scenario} {plan.period}", units=entry.units,
+                               label_a=selection_words(plan.compare_scenario, plan.compare_period),
+                               label_b=selection_words(plan.scenario, plan.period), units=entry.units,
                                place_label=place.label, metric_label=entry.label)
         if task == "threshold_crossing":
             return ops.threshold_crossing(self.reader.yearly_models(entry.slug, place), scenario=plan.scenario,
@@ -497,7 +507,7 @@ class Assistant:
                    if complete else "No chosen indicator had published values for every named place.")
         return ops.OperationResult(
             "compare_places", "Published indicators by place", all_columns, rows,
-            f"Same scenario, period and ensemble {plan.statistic} for each place. For two places, paired "
+            f"Same scenario, period and {plan.statistic} of the climate models for each place. For two places, paired "
             "differences subtract the second place from the first within each model.",
             coverage={"indicators_compared": len(complete), "indicators_requested": len(rows),
                       "indicators_with_paired_models": paired_counts},
@@ -543,7 +553,9 @@ class Assistant:
             text = "\n\n".join(part for part in (finding, result.facts.get("scope"), result.facts.get("conditions"),
                                                  result.facts.get("coverage_text")) if part)
             plan.analysis_source = result.facts.get("source_label")
-        text = "\n\n".join([*lead, text]) if lead else text
+        if lead:
+            # The finding comes first; what it is based on follows (CHG-1082 phase 1, decision D1).
+            text = f"{text}\n\n**Based on**\n" + "\n".join(f"- {line}" for line in lead)
         notes = self._disclosures(plan, result, words)
         if problems:
             notes.insert(0, "Check: the written explanation did not pass the checks, so only the finding written by "
@@ -562,12 +574,13 @@ class Assistant:
         lines: list[str] = []
         if plan.metrics and plan.task not in ("method",):
             labels = ", ".join(m.label for m in plan.metrics)
-            lines.append(f"Indicator{'s' if len(plan.metrics) > 1 else ''} used: {labels}."
-                         + (f" {self._readable(plan.reason)}" if plan.reason and not unsupported_claims(plan.reason)
+            lines.append(f"{labels}."
+                         + (f" {_second_person(self._readable(plan.reason))}"
+                            if plan.reason and not unsupported_claims(plan.reason) and not hard_jargon(plan.reason)
                             else ""))
         if plan.alternatives and plan.task not in ("method", "daily"):
             # Choose and disclose (CHG-1069b): the user can ask for another published measure instead.
-            lines.append("Other published measures of this: " + ", ".join(plan.alternatives) + ".")
+            lines.append("Other measures you can ask for: " + ", ".join(plan.alternatives) + ".")
         if plan.task != "method" and RISK_QUESTION_RE.search(words):
             lines.append("This measures a climate hazard, not overall risk: risk also depends on who is exposed and "
                          "how well they can cope.")
@@ -589,8 +602,8 @@ class Assistant:
             quoted = [(n, v, q) for n, v, is_default, q in readings if not is_default and q]
             interpreted = [(n, v) for n, v, is_default, q in readings if not is_default and not q]
             if defaults and plan.scenario != "historical":
-                lines.append(f"Your question gave no {' or '.join(n for n, _ in defaults)}, so this uses "
-                             f"{' under '.join(v for _, v in defaults)} (draft default{'s' if len(defaults) > 1 else ''}).")
+                lines.append(f"Your question gave no {' or '.join(n for n, _ in defaults)}, so this uses IRT's "
+                             f"standard choice: {' under '.join(v for _, v in defaults)}.")
             if quoted:
                 # CHG-1084: name the user's words behind each reading (ruling 7 wording).
                 lines.append("The assistant read " + " and ".join(f"\u201c{q}\u201d as {v} for the {n}" for n, v, q in quoted)
@@ -610,8 +623,11 @@ class Assistant:
             notes.append(f"{coverage['units_missing']} of {coverage['units_total']} {plan.level}s have no value and "
                          "are excluded.")
         if plan.origins and plan.task not in ("method", "daily"):
-            parts = [(f"compared with {plan.compare_scenario} {plan.compare_period}" if name == "compare_period"
-                      else str(getattr(plan, name))) + f" — {choice.describe(draft=name not in REVIEWED_DEFAULTS)}"
+            words_for = {"scenario": lambda: SCENARIO_LABELS.get(plan.scenario, plan.scenario),
+                         "compare_period": lambda: "compared with " + selection_words(plan.compare_scenario,
+                                                                                     plan.compare_period)}
+            parts = [(words_for[name]() if name in words_for else str(getattr(plan, name)))
+                     + f" — {choice.describe(draft=name not in REVIEWED_DEFAULTS)}"
                      for name, choice in plan.origins.items()]
             notes.append("Selection: " + "; ".join(parts) + ".")
         if plan.statistic_note:
@@ -691,6 +707,10 @@ class Assistant:
             if bad:
                 problems.append(f"These numbers are not in the result: {bad}. Use only numbers from the result.")
             problems += self._wording_problems(text) + analysis_claim_errors(text, result)
+            if hard_jargon(text, self.catalogue):
+                problems.append("Write scenarios and periods in words, for example \"SSP5-8.5 (very high emissions), "
+                                "2040-2060\"; never codes, data column names or field names.")
+            problems += unit_wording_problems(text, [m.units for m in plan.metrics])
             trace.append({"step": "explain", "attempt": attempt, **reply.trace_metrics(), "unverified": bad,
                           "problems": problems})
             if not problems:

@@ -33,7 +33,7 @@ RULES: tuple[UsageRule, ...] = (
             "not observed weather records; never describe them as observations."
         ),
         enforcement="disclose",
-        disclosure="Values are climate-model estimates (ensemble of CMIP6 models), not observed records.",
+        disclosure="Values are estimates from a set of global climate models (CMIP6), not observed records.",
     ),
     UsageRule(
         id="R-UNSUPPORTED-OBSERVED",

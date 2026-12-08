@@ -137,11 +137,13 @@ change of register only. Same checks.
 
 ## 9. Phases (each one commit; tests, dev, probe and journey set after each)
 
-1. **Code-written text first.** The answer brief; the "Based on" block in plain templates; the
-   hard-jargon check moved into the package and applied in tests to all code-written text;
-   error messages reworded for the user. Measure jargon: much of today's jargon may be
-   code-written, so this phase alone may move the counts most.
-2. **Model-written finding.** The writing step uses the brief, covers profile and screen, puts
+1. **Code-written text first.** The "Based on" block in plain templates after the finding;
+   scenarios, periods and master columns in words (`catalogue.selection_words`,
+   `column_words`) in findings, method notes, titles and the selection note; D4 wording; the
+   hard-jargon and unit-wording checks in the package, applied to the model's explanation and,
+   in tests, to all code-written text; a plain message when a question cannot be planned.
+   *Built 2026-12-08.* The answer brief moved to phase 2, where it is first used.
+2. **Model-written finding.** The answer brief (§4); the writing step uses it, covers profile and screen, puts
    the finding first and replaces the code finding (kept as fallback); jargon check on the
    model's text.
 3. **Re-explaining** (J3-21).

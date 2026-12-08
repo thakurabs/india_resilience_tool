@@ -178,12 +178,16 @@ One question passes through these steps (`loop.Assistant.ask`):
    agreement) and runs a deterministic function in `operations.py` or
    `daily_climate.py`. Temperature metrics drop CMCC-CM2-SR5 and TaiESM1 and
    recompute period statistics.
-7. **Answer (code, then model).** Code writes the finding and the opening
-   lines: indicator used and why, hazard-not-risk and not-today notes, and
-   the selection-honesty wording. For rankings, comparisons, crossings and
-   agreement the model adds a short explanation from the result JSON; numbers
-   not in the result, risk wording or claims of observation send it back
-   once, after which only the code-written finding is shown.
+7. **Answer (code, then model).** Code writes the finding. For rankings,
+   comparisons, crossings and agreement the model adds a short explanation
+   from the result JSON; numbers not in the result, risk wording, claims of
+   observation, scenario codes or data names, and "percentage points" for a
+   non-% metric send it back once, after which only the code-written finding
+   is shown. A **Based on** list follows the finding: the measure and why
+   (addressed to the reader), other measures to ask for, hazard-not-risk and
+   not-today notes, and the selection-honesty wording, all in words, never
+   codes (CHG-1082 phase 1). A question that cannot be planned gets a plain
+   message; the planner's reasons stay in the trace.
 8. **Disclosures and audit (code).** Notes carry coverage, each selection's
    origin, the method, usage-rule disclosures and the data source. A last
    check removes any risk or vulnerability claim from every public field.

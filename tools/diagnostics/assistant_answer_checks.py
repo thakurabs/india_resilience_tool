@@ -16,13 +16,10 @@ import re
 from collections import Counter
 from typing import Any, Iterable, Optional
 
-#: ``{metric}__{scenario}__{period}__{statistic}`` master column names.
-_COLUMN = re.compile(r"\b[A-Za-z0-9_]+__[a-z0-9]+__[A-Za-z0-9-]+__[a-z0-9_]+\b")
-#: Raw scenario codes; "SSP5-8.5" and "SSP2-4.5" are the plain forms.
-_SCENARIO_CODE = re.compile(r"\bssp\s?(?:245|585)\b", re.IGNORECASE)
-#: Data field names that leaked into prose.
-_FIELD = re.compile(r"\b(?:district_key|block_key|compare_period|compare_scenario|change_pct|units_with_values"
-                    r"|units_total|key_finding|model_count|n_models|statistic_note)\b")
+# The objective patterns live in the package so the assistant applies the same ones at run time (CHG-1082 phase 1).
+from india_resilience_tool.assistant.checks import COLUMN_NAME as _COLUMN  # noqa: E402
+from india_resilience_tool.assistant.checks import FIELD_NAME as _FIELD  # noqa: E402
+from india_resilience_tool.assistant.checks import SCENARIO_CODE as _SCENARIO_CODE  # noqa: E402
 #: Technical terms a planner may not know. Reported, not banned: some are needed with an explanation.
 TECHNICAL_TERMS = ("ensemble", "CMIP6", "NEX-GDDP", "SPI", "draft default", "percentile", "anomaly")
 _TERMS = re.compile(r"\b(?:" + "|".join(re.escape(term) for term in TECHNICAL_TERMS) + r")\b")

@@ -10,6 +10,7 @@ vulnerability without one of the caveat forms below.
 from __future__ import annotations
 
 import re
+from typing import Iterable
 
 from india_resilience_tool.assistant.operations import OperationResult
 
@@ -101,3 +102,31 @@ def analysis_claim_errors(text: str, result: OperationResult) -> list[str]:
             problems.append(f"The quoted value for {name} belongs to a different result.")
             break
     return problems
+
+
+# ----- reader-facing wording (CHG-1082 phase 1) ------------------------------------------------------
+#: ``{metric}__{scenario}__{period}__{statistic}`` master column names.
+COLUMN_NAME = re.compile(r"\b[A-Za-z0-9_]+__[a-z0-9]+__[A-Za-z0-9-]+__[a-z0-9_]+\b")
+#: Raw scenario codes; "SSP5-8.5" and "SSP2-4.5" are the plain forms.
+SCENARIO_CODE = re.compile(r"\bssp\s?(?:245|585)\b", re.IGNORECASE)
+#: Data field names that must not reach the reader.
+FIELD_NAME = re.compile(r"\b(?:district_key|block_key|compare_period|compare_scenario|change_pct|units_with_values"
+                        r"|units_total|key_finding|model_count|n_models|statistic_note)\b")
+_PERCENTAGE_POINTS = re.compile(r"\bpercentage[\s‑-]+points?\b", re.IGNORECASE)
+
+
+def hard_jargon(text: str, metric_ids: Iterable[str] = ()) -> list[str]:
+    """Codes and data names a reader should never see: master column names, scenario codes, field names and
+    metric ids. Objective patterns over the assistant's own text, not over the user's words."""
+    text = text or ""
+    found = [m.group(0) for pattern in (COLUMN_NAME, SCENARIO_CODE, FIELD_NAME) for m in pattern.finditer(text)]
+    found += [slug for slug in metric_ids if re.search(rf"(?<![\w-]){re.escape(slug)}(?![\w-])", text)]
+    return found
+
+
+def unit_wording_problems(text: str, units: Iterable[str]) -> list[str]:
+    """A change in a count or an amount is never "percentage points"; only metrics measured in % use them."""
+    if _PERCENTAGE_POINTS.search(text or "") and "%" not in {str(u).strip() for u in units}:
+        return ["This measure is not a percentage: give its change in its own unit or as a percent, never as "
+                "percentage points."]
+    return []

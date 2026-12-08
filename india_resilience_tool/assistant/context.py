@@ -9,7 +9,7 @@ disclosures and attached evidence follow the user rather than the model's JSON.
 Origins:
 
 - ``user``: stated in the question (or in a reply to a clarification);
-- ``default``: a declared draft default, because nothing was stated;
+- ``default``: a declared default ("IRT's standard choice" once reviewed), because nothing was stated;
 - ``model``: a non-default value the model proposed without support in the wording.
 
 A choice carried over from an earlier turn keeps its origin and is marked ``inherited``.
@@ -25,8 +25,9 @@ from typing import Iterable, Optional
 
 USER, DEFAULT, MODEL = "user", "default", "model"
 SELECTION_FIELDS = ("scenario", "period", "statistic")
-#: Defaults the user has reviewed; disclosed as "default" rather than "draft default".
-REVIEWED_DEFAULTS = frozenset({"statistic", "compare_period"})  # median 2026-11-28; baseline 1990-2010
+#: Defaults the user has reviewed; disclosed as "IRT's standard choice" rather than "a provisional choice".
+#: Median 2026-11-28; baseline 1990-2010; SSP2-4.5 and 2040-2060 approved 2026-12-08 (CHG-1082 decision D4).
+REVIEWED_DEFAULTS = frozenset({"statistic", "compare_period", "scenario", "period"})
 
 _PERIOD_PHRASES: tuple[tuple[re.Pattern, str], ...] = (
     (re.compile(r"\bmid[- ]?century\b|\bmiddle of the century\b|\b2050s\b", re.IGNORECASE), "2040-2060"),
@@ -88,7 +89,7 @@ class Choice:
 
     def describe(self, *, draft: bool = True) -> str:
         """Plain-language origin for disclosures; ``draft`` marks a default not yet reviewed."""
-        default = "draft default" if draft else "default"
+        default = "a provisional choice" if draft else "IRT's standard choice"
         reading = (f"the assistant's reading of \u201c{self.quote}\u201d, not a default" if self.quote
                    else "the assistant's interpretation, not a default")
         text = {USER: "from your question", DEFAULT: f"{default}, not in your question", MODEL: reading}[self.origin]

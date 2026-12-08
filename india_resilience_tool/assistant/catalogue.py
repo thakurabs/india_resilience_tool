@@ -57,6 +57,28 @@ SCENARIO_LABELS: dict[str, str] = {
     "snapshot": "present-day snapshot",
 }
 
+
+def selection_words(scenario: Optional[str], period: Optional[str]) -> str:
+    """A scenario and period in words for the reader, never as codes (CHG-1082 phase 1).
+
+    ``("ssp585", "2040-2060")`` -> "2040-2060 under SSP5-8.5 (very high emissions)";
+    ``("historical", "1990-2010")`` -> "1990-2010 (historical model runs)".
+    """
+    if scenario == "snapshot" or period in (None, "", "Current"):
+        return SCENARIO_LABELS.get(scenario or "", scenario or "") or str(period or "")
+    if scenario == "historical":
+        return f"{period} ({SCENARIO_LABELS['historical']})"
+    return f"{period} under {SCENARIO_LABELS.get(scenario or '', scenario or '')}"
+
+
+def column_words(column: str) -> str:
+    """A published master column (``metric__scenario__period__statistic``) in words, for method notes."""
+    parts = column.split("__")
+    if len(parts) != 4:
+        return column
+    _, scenario, period, statistic = parts
+    return f"{selection_words(scenario, period)}, {statistic} of the climate models"
+
 #: Fixed headline metrics for a place profile, one or two per hazard (user ruling 2026-11-25).
 #: Reviewed by the user 2026-11-28 (CHG-1039): humid heat uses the wet-bulb annual maximum (the
 #: >=28 °C day count is below 1 in 42% of districts); drought uses the longest dry spell, which

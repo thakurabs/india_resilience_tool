@@ -100,8 +100,11 @@ def test_rank_uses_the_models_metric_and_discloses_its_reason_and_defaults(bundl
                                            "Akola has the most days."])
     answer = assistant.ask("Top 2 hottest districts in Alpha?")
     assert answer.kind == "analysis" and answer.plan.metric.slug == SLUG
-    assert answer.text.startswith("Indicator used: Extreme Heat Days")
-    assert "It fits the question." in answer.text and "draft default" in answer.text
+    # CHG-1082 phase 1: the finding comes first; what it is based on follows, in plain words (no "draft default").
+    assert answer.text.startswith("**Akola (Alpha)** leads")
+    based_on = answer.text.split("**Based on**", 1)[1]
+    assert "Extreme Heat Days" in based_on and "It fits the question." in based_on
+    assert "IRT's standard choice" in based_on and "draft" not in answer.text
     assert [row["district"] for row in answer.table["rows"]] == ["Akola", "Wardha"]
     assert not model.replies
 
@@ -207,8 +210,10 @@ def test_reference_wording_alone_selects_the_historical_runs(bundle: Path) -> No
 def test_a_reviewed_default_is_not_called_a_draft(bundle: Path) -> None:
     assistant, _ = _assistant(bundle, [_task("rank", state="Alpha", limit=1), _choose(SLUG), "ok"])
     selection = next(n for n in assistant.ask("Which district in Alpha is hottest?").notes if n.startswith("Selection:"))
-    assert "median — default, not in your question" in selection
-    assert "ssp245 — draft default" in selection
+    # Decision D4 (2026-12-08): scenario and period defaults are reviewed too; no codes in the note (CHG-1082 phase 1).
+    assert "median — IRT's standard choice, not in your question" in selection
+    assert "SSP2-4.5 (intermediate emissions) — IRT's standard choice, not in your question" in selection
+    assert "draft" not in selection and "ssp245" not in selection
 
 
 def test_an_interpreted_scenario_is_never_called_unstated_or_a_default(bundle: Path) -> None:
@@ -224,7 +229,8 @@ def test_an_interpreted_scenario_is_never_called_unstated_or_a_default(bundle: P
     # CHG-1084: the reading names the user's words (ruling 7 wording).
     assert "read \u201cif emissions keep rising\u201d as SSP5-8.5" in answer.text
     selection = next(n for n in answer.notes if n.startswith("Selection:"))
-    assert "ssp585 — the assistant's reading of \u201cif emissions keep rising\u201d, not a default" in selection
+    assert ("SSP5-8.5 (very high emissions) — the assistant's reading of \u201cif emissions keep rising\u201d, not a "
+            "default") in selection
 
 
 def test_a_crossing_does_not_disclose_a_period_it_does_not_use(bundle: Path) -> None:
@@ -239,7 +245,11 @@ def test_a_crossing_does_not_disclose_a_period_it_does_not_use(bundle: Path) -> 
 def test_repeated_invalid_plans_end_in_an_error_not_a_guess(bundle: Path) -> None:
     assistant, _ = _assistant(bundle, [_task("rank", state="Nowhere")] * 3)
     answer = assistant.ask("Rank districts in Nowhere")
-    assert answer.kind == "error" and "not a published state" in answer.text
+    assert answer.kind == "error"
+    # CHG-1082 phase 1: the planner's reasons are for the model; the reader gets a plain message.
+    unanswered = next(step for step in answer.trace if step["step"] == "unanswered")
+    assert any("not a published state" in error for error in unanswered["errors"])
+    assert "not a published state" not in answer.text and answer.text.startswith("I could not work out how to answer")
 
 
 # ----- cutoffs come from the user -------------------------------------------------------------------
@@ -261,7 +271,7 @@ def test_a_screen_applies_stated_cutoffs_with_and_logic(bundle: Path) -> None:
     assistant, _ = _assistant(bundle, [_task("screen", state="Alpha"), stated])
     answer = assistant.ask("Alpha districts with at least 90 hot days and more than 85 drought months")
     assert answer.kind == "analysis" and answer.plan.task == "screen"
-    assert answer.text.splitlines()[-1].startswith("2 districts meet all 2 criteria")
+    assert answer.text.splitlines()[0].startswith("2 districts meet all 2 criteria")  # finding first (CHG-1082)
     met = {row["district"]: row["Criteria met"] for row in answer.table["rows"]}
     assert met == {"Akola": "2 of 2", "Wardha": "2 of 2", "Nagpur": "0 of 2"}
 
@@ -1054,7 +1064,7 @@ def test_a_one_hazard_question_is_answered_with_the_other_measures_listed(bundle
         "Which Alpha districts get the hottest days?")
     assert answer.kind == "analysis" and answer.plan.metric.slug == SLUG
     assert any("the question is about one hazard (daytime heat)" in e for e in _errors(answer))
-    assert "Other published measures of this: Days at or Above 30°C (TX ≥ 30°C)." in answer.text  # CHG-1106 label
+    assert "Other measures you can ask for: Days at or Above 30°C (TX ≥ 30°C)." in answer.text  # CHG-1106, CHG-1082
 
 
 def test_a_broad_question_across_hazards_may_still_ask(bundle: Path) -> None:
@@ -1116,3 +1126,73 @@ def test_the_method_rule_says_an_overall_combined_score_is_a_composite_index() -
 
     assert "an overall score, index or rating that combines indicators" in _TASK_RULES["method"]
     assert "individual indicators are not listed in its place" in _TASK_RULES["method"]
+
+
+# ----- CHG-1082 phase 1: reader-facing text has no codes or data names --------------------------------------
+def _public_parts(answer: Answer) -> list[str]:
+    table = answer.table or {}
+    return [answer.text, *answer.notes, str(table.get("title", "")), str(table.get("source", "")),
+            *map(str, table.get("columns", []))]
+
+
+_STATED = _choose(SLUG, DROUGHT, conditions=[{"metric": SLUG, "comparator": "≥", "value": 90},
+                                             {"metric": DROUGHT, "comparator": ">", "value": 85}])
+
+
+@pytest.mark.parametrize(("replies", "question"), [
+    ([_task("rank", state="Alpha", limit=2), _choose(SLUG), "ok"], "Top 2 hottest districts in Alpha?"),
+    ([_task("compare_periods", scenario="ssp585", period="2040-2060", compare_scenario="historical",
+            compare_period="1990-2010", **_CHANGE), _choose(SLUG), "ok"],
+     "How will extreme heat days in Nagpur change from 1990-2010 to 2040-2060 under SSP5-8.5?"),
+    ([_task("compare_places", places=["Nagpur", "Wardha"]), _choose(SLUG), "ok"],
+     "Compare extreme heat days in Nagpur and Wardha."),
+    ([_task("threshold_crossing", places=["Nagpur"], scenario="ssp245"),
+      _choose(SLUG, threshold={"comparator": "≥", "value": 125}), "ok"],
+     "When will Nagpur reach 125 extreme heat days a year under SSP2-4.5?"),
+    ([_task("profile", places=["Nagpur"])], "Profile Nagpur"),
+    ([_task("screen", state="Alpha"), _STATED], "Alpha districts with at least 90 hot days and more than 85 drought months"),
+])
+def test_code_written_text_shows_no_codes_or_data_names(bundle: Path, replies: list, question: str) -> None:
+    from india_resilience_tool.assistant.checks import hard_jargon
+
+    assistant, _ = _assistant(bundle, replies)
+    answer = assistant.ask(question)
+    assert answer.kind == "analysis"
+    assert [hit for part in _public_parts(answer) for hit in hard_jargon(part, assistant.catalogue)] == []
+    assert "draft default" not in " ".join(_public_parts(answer))
+
+
+def test_a_model_reason_addresses_the_reader_not_the_user(bundle: Path) -> None:
+    reason = _choose(SLUG)
+    reason["reason"] = "It counts days at or above 35 °C, matching the user’s request."
+    assistant, _ = _assistant(bundle, [_task("rank", state="Alpha", limit=1), reason, "ok"])
+    text = assistant.ask("Which district in Alpha is hottest?").text
+    assert "matching your request" in text and "the user" not in text
+
+
+def test_an_explanation_with_a_scenario_code_or_percentage_points_for_days_is_sent_back(bundle: Path) -> None:
+    plan = _task("compare_periods", scenario="ssp585", period="2040-2060", compare_scenario="historical",
+                 compare_period="1990-2010", **_CHANGE)
+    assistant, _ = _assistant(bundle, [plan, _choose(SLUG), "Days rise under ssp585 by 30 percentage points.",
+                                       "Extreme heat days rise by mid-century."])
+    answer = assistant.ask("How will extreme heat days in Nagpur change from 1990-2010 to 2040-2060 under SSP5-8.5?")
+    first = next(step for step in answer.trace if step["step"] == "explain" and step["attempt"] == 1)
+    assert any("never codes" in p for p in first["problems"])
+    assert any("never as percentage points" in p for p in first["problems"])
+    assert "ssp585" not in answer.text and "Extreme heat days rise by mid-century." in answer.text
+
+
+def test_reader_wording_checks_on_their_own() -> None:
+    from india_resilience_tool.assistant.catalogue import column_words, selection_words
+    from india_resilience_tool.assistant.checks import hard_jargon, unit_wording_problems
+
+    found = hard_jargon("Days under ssp245; see days_tx_ge_35C__ssp245__2040-2060__median and change_pct.")
+    assert {"days_tx_ge_35C__ssp245__2040-2060__median", "ssp245", "change_pct"} <= set(found)
+    assert hard_jargon("Under SSP5-8.5 (very high emissions), 2040-2060.") == []
+    assert hard_jargon("uses txge35_extreme_heat_days", ["txge35_extreme_heat_days"]) == ["txge35_extreme_heat_days"]
+    assert unit_wording_problems("a rise of 3 percentage points", ["days"])
+    assert not unit_wording_problems("a rise of 3 percentage points", ["%"])
+    assert selection_words("historical", "1990-2010") == "1990-2010 (historical model runs)"
+    assert selection_words("ssp585", "2040-2060") == "2040-2060 under SSP5-8.5 (very high emissions)"
+    assert column_words("days_tx_ge_35C__ssp245__2040-2060__median") == (
+        "2040-2060 under SSP2-4.5 (intermediate emissions), median of the climate models")

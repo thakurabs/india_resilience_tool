@@ -168,6 +168,14 @@ published scenario, period and statistic combinations come from a fixed mapping 
 `catalogue.py`, checked against each master when it is first read, and district names come
 from the published geometry (CHG-1064, CHG-1065).
 
+Answers lead with the finding; a short **Based on** list follows with the measure and why
+it was chosen, other measures the reader can ask for, and the selections with their origin
+(CHG-1082 phase 1). Code-written text names scenarios and periods in words (for example
+"2040-2060 under SSP5-8.5 (very high emissions)") and never shows scenario codes, data column
+names or field names; the model's explanation is sent back once if it does, or if it gives a
+change in a count as "percentage points". When a question cannot be planned, the reader gets
+a plain message and the planner's reasons stay in the trace.
+
 ### Chainlit chat (CHG-1100)
 
 A separate chat page shows each step live as the assistant works (reading the question,
@@ -255,8 +263,9 @@ during the monsoon) and say "not coastal" for sea level inland (CHG-1039).
 When the user names no statistic, answers use the ensemble median (CHG-1038); the
 two metrics published with a mean only (the JRC flood snapshots) use that value and
 say so. Unstated scenario and period
-default to SSP2-4.5 and 2040–2060 (draft defaults); the median and the 1990–2010
-comparison are reviewed defaults. Reference wording ("baseline", "reference period",
+default to SSP2-4.5 and 2040–2060; these, the median and the 1990–2010 comparison are
+reviewed defaults (scenario and period approved 2026-12-08), shown to the reader as "IRT's
+standard choice". Reference wording ("baseline", "reference period",
 "historical", "1990–2010") means the comparison when a later time or scenario is also
 named, and the historical runs otherwise; every value the user named is labelled as
 theirs in the answer's selection line (CHG-1036). Threshold crossings and daily onsets are dated per model on a centred 20-year average labelled

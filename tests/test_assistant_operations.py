@@ -224,13 +224,13 @@ def test_compare_reports_relative_change_only_for_counts_and_amounts(units: str,
     row = pd.Series({"a": 20.0, "b": 30.0})
     result = ops.compare(row, "a", "b", label_a="A", label_b="B", units=units, place_label="P", metric_label="m")
     assert result.rows[0]["change"] == 10.0
-    assert result.rows[0]["change_pct"] == expected_pct
+    assert result.rows[0]["change (%)"] == expected_pct
 
 
 def test_compare_skips_relative_change_for_near_zero_reference() -> None:
     row = pd.Series({"a": 0.2, "b": 3.0})
     result = ops.compare(row, "a", "b", label_a="A", label_b="B", units="days", place_label="P", metric_label="m")
-    assert result.rows[0]["change_pct"] is None
+    assert result.rows[0]["change (%)"] is None
     assert any("below 1 day" in note for note in result.notes)
 
 

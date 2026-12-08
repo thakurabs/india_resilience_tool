@@ -33,6 +33,7 @@ from typing import Any, NamedTuple, Optional
 import numpy as np
 import pandas as pd
 
+from india_resilience_tool.assistant.catalogue import SCENARIO_LABELS, column_words, selection_words
 from india_resilience_tool.assistant.data import Place
 
 DISPLAY_DECIMALS = 1
@@ -169,7 +170,7 @@ def rank(frame: pd.DataFrame, column: str, *, limit: int, higher_is_worse: bool,
         title=f"{direction.capitalize()} {label} among {scope_label}",
         columns=["rank", *names, "value", *details.values()],
         rows=rows,
-        method=f"Ranked by {column}; {direction} value first; ties = equal at {DISPLAY_DECIMALS} decimal place.",
+        method=f"Ranked by {column_words(column)}; {direction} value first; ties = equal at {DISPLAY_DECIMALS} decimal place.",
         coverage={"units_total": int(len(data)), "units_with_values": int(len(finite)),
                   "units_missing": int(len(missing)), "missing_examples": missing[level].head(10).tolist()},
         notes=notes,
@@ -342,7 +343,7 @@ def compare(frame_row: pd.Series, column_a: str, column_b: str, *, label_a: str,
     if change is None:
         notes.append("At least one value is missing; no change computed.")
     row = {"district": place_label, label_a: _round(a), label_b: _round(b), "change": _round(change),
-           "change_pct": _round(relative)}
+           "change (%)": _round(relative)}  # reader-facing column name (CHG-1082 phase 1)
     if change is None:
         finding = f"{metric_label} comparison for {place_label} is incomplete. At least one selection has no value."
     else:
@@ -354,9 +355,9 @@ def compare(frame_row: pd.Series, column_a: str, column_b: str, *, label_a: str,
     return OperationResult(
         operation="compare",
         title=f"{metric_label}: {label_a} vs {label_b} for {place_label}",
-        columns=["district", label_a, label_b, "change", "change_pct"],
+        columns=["district", label_a, label_b, "change", "change (%)"],
         rows=[row],
-        method=f"Change = {column_b} minus {column_a}.",
+        method=f"Change = the value for {column_words(column_b)} minus the value for {column_words(column_a)}.",
         facts={"key_finding": finding},
         notes=notes,
     )
@@ -387,7 +388,7 @@ def compare_places(frame: pd.DataFrame, column: str, keys: list[str], *, units: 
         title=f"{metric_label} by district ({selection_label})",
         columns=["district", "state", "value", "difference_from_first"],
         rows=rows,
-        method=f"Values of {column}; difference = district minus the first district listed. "
+        method=f"Values for {column_words(column)}; difference = district minus the first district listed. "
                "The data shows the values, not the reasons for the difference.",
         coverage={"requested": len(keys), "returned": len(rows)},
         notes=notes,
@@ -479,8 +480,9 @@ def headline_profile(rows: dict[str, Optional[pd.Series]], headlines: list[tuple
         title=f"Headline climate hazards for {place_label}",
         columns=["hazard", "metric", "units", "reference", "future", "change", "note"],
         rows=out,
-        method=(f"Reference = {baseline[0]} {baseline[1]}; future = {scenario} {period}; statistic = ensemble "
-                f"{statistic}. One reviewed headline metric per hazard; flood extent is a present-day snapshot."),
+        method=(f"Reference = {selection_words(baseline[0], baseline[1])}; future = {selection_words(scenario, period)}; "
+                f"statistic = {statistic} of the climate models. One reviewed headline metric per hazard; flood extent "
+                "is a present-day snapshot."),
         coverage={"metrics_requested": len(headlines), "metrics_returned": len(out), "metrics_compared": len(changes)},
         notes=notes,
         facts={"key_finding": finding, "rising": rising, "falling": falling},
@@ -566,10 +568,10 @@ def threshold_crossing(models: pd.DataFrame, *, scenario: str, threshold: float,
             {"measure": "last datable window", "value": last_window or None}]
     return OperationResult(
         operation="threshold_crossing",
-        title=f"{metric_label} reaching {threshold:g} {units} in {place_label} ({scenario})",
+        title=f"{metric_label} reaching {threshold:g} {units} in {place_label} ({SCENARIO_LABELS.get(scenario, scenario)})",
         columns=["measure", "value"],
         rows=rows,
-        method=(f"Per model: historical runs to {HISTORICAL_LAST_YEAR}, then {scenario}; centred {window_text} "
+        method=(f"Per model: historical runs to {HISTORICAL_LAST_YEAR}, then {SCENARIO_LABELS.get(scenario, scenario)}; centred {window_text} "
                 f"labelled by its middle year; first window meeting {comparator}{threshold:g} {units}. "
                 "Median and 10-90% range across the models that cross."),
         coverage={"models_total": model_count},
@@ -621,10 +623,10 @@ def model_agreement(models: pd.DataFrame, *, scenario: str, period: str, baselin
             {"measure": f"range of model changes ({units})", "value": f"{facts['smallest_change']} to {facts['largest_change']}"}]
     return OperationResult(
         operation="model_agreement",
-        title=f"Do models agree? {metric_label}, {place_label}, {scenario} {period} vs {baseline_period}",
+        title=f"Do models agree? {metric_label}, {place_label}, {selection_words(scenario, period)} vs {baseline_period}",
         columns=["measure", "value"],
         rows=rows,
-        method=(f"Per model: mean {f0}-{f1} ({scenario}) minus mean {b0}-{b1} (historical runs). "
+        method=(f"Per model: mean {f0}-{f1} ({SCENARIO_LABELS.get(scenario, scenario)}) minus mean {b0}-{b1} (historical runs). "
                 "Agreement = share of models with the same sign as the median change. "
                 "Agreement between models is not a probability."),
         coverage={"models_total": len(changes)},
@@ -728,9 +730,9 @@ def cross_hazard_model_agreement(
         rows.append(dict(zip(columns, (label, example, int(counts.max()), int(counts.gt(0).sum()), len(unanimous)))))
     return OperationResult(
         "spatial_agreement", f"Model shortlist agreement across hazards for {scope}", columns, rows,
-        (f"Each model's mean for {period} ({scenario}) minus {baseline_period} (historical). "
+        (f"Each model's mean for {selection_words(scenario, period)} minus {baseline_period} (historical model runs). "
          f"Each model selects up to {limit} districts on each indicator, including ties at one decimal place. "
-         "Selection uses adverse changes only. Model counts describe this ensemble."),
+         "Selection uses adverse changes only. Model counts describe this set of climate models."),
         coverage={"units_total": len(names), "units_comparable": len(keys), "models_used": len(models)},
         facts={"all_models_all_indicators": sorted(names[key].label for key in shared)},
     )
@@ -754,7 +756,8 @@ def spatial_agreement(
     direction = "increase" if higher_is_worse else "decrease"
     result = OperationResult(
         "spatial_agreement", f"Model shortlist agreement for {scope} · {metric_label}", columns, [],
-        (f"Mean annual value in {period} ({scenario}) minus {baseline_period} (historical) in each model. "
+        (f"Mean annual value in {selection_words(scenario, period)} minus {baseline_period} (historical model runs) "
+         "in each model. "
          "Require every year in both periods and use the same eligible district set in each model. "
          f"Each model selects up to {limit} districts with the largest {direction}, including cutoff ties at "
          f"{DISPLAY_DECIMALS} decimal place. List districts by model count, then median change in the adverse "
