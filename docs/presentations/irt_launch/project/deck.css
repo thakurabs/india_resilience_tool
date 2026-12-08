@@ -173,59 +173,236 @@ section.dark .card { background: #1E3850; border-color: #2D4C68; }
 #what .hz { font-size: 30px; padding: 14px 30px; }
 #what { padding-bottom: 200px; }
 
-/* ---------- v2: curtain launch slide ---------- */
-#curtain { padding: 0; overflow: hidden; }
-#curtain .stage { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 36px; text-align: center;
-  background: radial-gradient(ellipse at 50% 40%, #24425E 0%, #14283A 70%); }
-#curtain .stage-logo img { height: 150px; background: #F5F2EA; padding: 18px 28px; border-radius: 20px; }
-#curtain .stage h1 { font-size: 120px; }
-#curtain .stage-line { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 44px; font-weight: 500; color: var(--on-dark); }
-.launch-btn { margin-top: 20px; display: inline-flex; align-items: center; gap: 24px; padding: 34px 72px; border-radius: 999px; background: #E07A2F; color: #14283A;
-  font: 700 56px 'Space Grotesk', Arial, sans-serif; text-decoration: none; box-shadow: 0 0 0 0 rgba(240,163,94,0.7); animation: pulse 2.2s infinite; cursor: pointer; }
-.launch-btn:hover { background: #F0A35E; }
-.launch-arrow { font-size: 64px; }
-@keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(240,163,94,0.6); } 70% { box-shadow: 0 0 0 36px rgba(240,163,94,0); } 100% { box-shadow: 0 0 0 0 rgba(240,163,94,0); } }
-.launch-url { font-size: 34px; color: var(--on-dark-body); letter-spacing: 1px; }
-.curtain { position: absolute; top: 0; bottom: 0; width: 50.5%; z-index: 10; transition: clip-path 3s cubic-bezier(0.65, 0, 0.35, 1), filter 3s ease;
-  background: repeating-linear-gradient(90deg, #5E0B14 0px, #8E1622 30px, #B0222F 52px, #8E1622 74px, #5E0B14 104px); box-shadow: inset 0 -60px 80px rgba(0,0,0,0.35); }
-.curtain-l { left: 0; box-shadow: inset -30px 0 50px rgba(0,0,0,0.45), inset 0 -60px 80px rgba(0,0,0,0.35); }
-.curtain-r { right: 0; box-shadow: inset 30px 0 50px rgba(0,0,0,0.45), inset 0 -60px 80px rgba(0,0,0,0.35); }
-.valance { position: absolute; left: 0; right: 0; top: 0; height: 96px; z-index: 12;
-  background: repeating-linear-gradient(90deg, #6E0F19 0px, #A51D2B 40px, #6E0F19 80px); border-bottom: 10px solid #C9A227; box-shadow: 0 12px 30px rgba(0,0,0,0.5); }
-.curtain-plaque { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 13; background: #F5F2EA; border: 6px solid #C9A227; border-radius: 24px;
-  padding: 48px 80px; display: flex; flex-direction: column; align-items: center; gap: 18px; transition: opacity 0.8s ease; box-shadow: 0 20px 60px rgba(0,0,0,0.5); }
-.curtain-plaque .eyebrow { color: var(--orange-text); }
-.plaque-title { font: 700 76px 'Space Grotesk', Arial, sans-serif; color: var(--navy); }
-.plaque-logos { display: flex; gap: 64px; align-items: center; margin-top: 8px; }
-.plaque-logos img { height: 84px; }
-.curtain-open { position: absolute; width: 0; height: 0; }
-/* lift and open: each half gathers up and out towards its top outer corner (tableau curtain) */
-.curtain-l { clip-path: polygon(0 0, 100% 0, 100% 40%, 100% 100%, 60% 100%, 0 100%); }
-.curtain-r { clip-path: polygon(100% 0, 0 0, 0 40%, 0 100%, 40% 100%, 100% 100%); }
-#curtain:has(.curtain-open.visible) .curtain-l { clip-path: polygon(0 0, 34% 0, 18% 26%, 7% 52%, 2% 60%, 0 62%); filter: brightness(0.85); }
-#curtain:has(.curtain-open.visible) .curtain-r { clip-path: polygon(100% 0, 66% 0, 82% 26%, 93% 52%, 98% 60%, 100% 62%); filter: brightness(0.85); }
-#curtain:has(.curtain-open.visible) .curtain-plaque { opacity: 0; pointer-events: none; }
-#curtain .stage > * { opacity: 0; transition: opacity 1s ease 1.6s; }
-#curtain:has(.curtain-open.visible) .stage > * { opacity: 1; }
+
+/* v3.1: cover counter beside the map (keeps Kashmir clear); IRT logo top-right on content slides */
+.counter { display: flex; align-items: flex-end; gap: 28px; }
+.cnt { display: flex; flex-direction: column; gap: 4px; }
+.cnt b { font: 700 88px 'Space Grotesk', Arial, sans-serif; line-height: 1; color: #F0A35E; }
+.cnt span { font-size: 24px; color: var(--on-dark-body); }
+.cnt.fut { flex-direction: column; position: relative; padding-left: 72px; }
+.cnt.fut b { color: var(--heat); }
+.cnt-arrow { position: absolute; left: 0; bottom: 34px; font: 700 52px 'Space Grotesk', Arial, sans-serif; color: #8FA0B0; }
+.cnt.fut.fragment { transform: none; }
+.corner-logo { position: absolute; top: 72px; right: 128px; height: 76px; width: auto; z-index: 5; }
+.cnt .cnt-arrow { font-size: 56px; color: #8FA0B0; bottom: 30px; }
+
+/* v3.2: slide 6 — vector thumbnails, more room for the maps */
+#findings { gap: 18px; }
+#findings .find { padding: 24px 24px 18px; gap: 8px; }
+#findings .find .fnum { font-size: 64px; }
+#findings .find .fnum .arr { font-size: 44px; }
+#findings .find .flabel { font-size: 22px; line-height: 1.3; }
+#findings .find .fimg { gap: 4px; }
+#findings .find .fimg figcaption { font-size: 19px; }
+#findings .closing-line { font-size: 30px; }
+#findings .fine { font-size: 17px; }
+
+/* ---------- v4: curtain launch slide (ribbon, bow, red button, draw-open curtain) ---------- */
 .can-do { font-size: 30px; color: var(--ink); background: #FBFAF6; border-left: 8px solid var(--orange); padding: 18px 28px; border-radius: 8px; }
 .can-do b { color: var(--orange-text); }
-section.dark .curtain-plaque .plaque-title { color: var(--navy); }
-section.dark .curtain-plaque .eyebrow { color: var(--orange-text); }
-#what { padding-bottom: 170px; gap: 32px; }
-#what .stat { padding: 36px 40px 40px; }
-#what .stat .big { font-size: 120px; }
+#curtain { padding: 0; overflow: hidden; background: #050608; }
+#curtain .curtain-open { position: absolute; width: 0; height: 0; }
 
-/* v3: QR reveal */
-#curtain .stage { gap: 28px; }
-.stage-kicker { font: 700 30px 'Space Grotesk', Arial, sans-serif; letter-spacing: 6px; text-transform: uppercase; color: var(--on-dark-accent); }
-.qr-plate { display: block; width: 560px; height: 560px; padding: 26px; background: #FFFFFF; border-radius: 36px; border: 8px solid #C9A227;
+/* stage */
+#curtain .stage { position: absolute; inset: 0; background: #040506; }
+#curtain .stage-lights { position: absolute; inset: 0; opacity: 0; transition: opacity 1.6s ease;
+  background: radial-gradient(ellipse 42% 62% at 50% 40%, rgba(255,226,170,0.30), rgba(255,200,140,0.10) 55%, transparent 75%),
+              radial-gradient(ellipse 30% 90% at 50% -10%, rgba(255,240,200,0.18), transparent 70%); }
+#curtain .stage-floor { position: absolute; left: 10%; right: 10%; bottom: -60px; height: 260px; border-radius: 50%; opacity: 0; transition: opacity 1.6s ease;
+  background: radial-gradient(ellipse at 50% 40%, rgba(255,214,150,0.22), transparent 70%); }
+#curtain .stage-content { position: absolute; inset: 120px 0 40px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; text-align: center;
+  opacity: 0; transform: scale(0.94); transition: opacity 1.2s ease, transform 1.4s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.stage-kicker { font: 700 30px 'Space Grotesk', Arial, sans-serif; letter-spacing: 6px; text-transform: uppercase; color: #E9C55A; }
+.qr-plate { display: block; width: 520px; height: 520px; padding: 24px; background: #FFFFFF; border-radius: 36px; border: 8px solid #C9A227; box-sizing: border-box;
   box-shadow: 0 0 0 10px rgba(201,162,39,0.25), 0 0 90px rgba(240,163,94,0.45); cursor: pointer; transition: transform 300ms ease; }
 .qr-plate:hover { transform: scale(1.03); }
 .qr-plate img { width: 100%; height: 100%; display: block; }
-#curtain .launch-url { font: 700 48px 'Space Grotesk', Arial, sans-serif; color: var(--on-dark); letter-spacing: 0; }
-#curtain .stage-line { font-size: 32px; color: var(--on-dark-body); font-weight: 400; }
-#curtain:has(.curtain-open.visible) .qr-plate { animation: qrglow 2.4s ease-in-out 3s infinite; }
-@keyframes qrglow { 0%,100% { box-shadow: 0 0 0 10px rgba(201,162,39,0.25), 0 0 90px rgba(240,163,94,0.45); } 50% { box-shadow: 0 0 0 18px rgba(201,162,39,0.35), 0 0 140px rgba(240,163,94,0.7); } }
-#curtain .stage > * { transition: opacity 1.2s ease 1.8s; }
-#curtain .stage { padding-top: 96px; box-sizing: border-box; }
-.qr-plate { width: 540px; height: 540px; }
+#curtain .launch-url { font: 700 48px 'Space Grotesk', Arial, sans-serif; color: #F5F2EA; }
+#curtain .stage-line { font-size: 30px; color: #C9D3DC; }
+@keyframes qrglow { 0%,100% { box-shadow: 0 0 0 10px rgba(201,162,39,0.25), 0 0 90px rgba(240,163,94,0.45); } 50% { box-shadow: 0 0 0 18px rgba(201,162,39,0.35), 0 0 150px rgba(240,163,94,0.75); } }
+
+/* curtain halves: pleated velvet; scaleX from the outer edge bunches the pleats as they draw open */
+#curtain .curtain { position: absolute; top: 0; bottom: 0; width: 50.6%; z-index: 10; will-change: transform;
+  transition: transform 3.4s cubic-bezier(0.55, 0.05, 0.2, 1), filter 3.4s ease; }
+#curtain .curtain-l { left: 0; transform-origin: 0 50%; }
+#curtain .curtain-r { right: 0; transform-origin: 100% 50%; }
+#curtain .pleats { position: absolute; inset: 0;
+  background:
+    linear-gradient(180deg, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0.05) 16%, rgba(0,0,0,0) 45%, rgba(0,0,0,0.25) 82%, rgba(0,0,0,0.6) 100%),
+    repeating-linear-gradient(90deg, #36040A 0px, #620B15 16px, #941523 34px, #C02C39 46px, #D9434F 50px, #B32533 56px, #84111E 72px, #4E0710 90px, #36040A 100px); }
+#curtain .curtain-l .pleats { box-shadow: inset -40px 0 60px rgba(0,0,0,0.55); }
+#curtain .curtain-r .pleats { box-shadow: inset 40px 0 60px rgba(0,0,0,0.55); }
+#curtain .trim { position: absolute; top: 0; bottom: 0; width: 18px; background: linear-gradient(90deg, #6E500C, #C9A227 30%, #F7E7A1 50%, #C9A227 70%, #6E500C); }
+#curtain .curtain-l .trim { right: 0; }
+#curtain .curtain-r .trim { left: 0; }
+#curtain .hem { position: absolute; left: 0; right: 0; bottom: 0; height: 44px; border-top: 10px solid #C9A227;
+  background: repeating-linear-gradient(90deg, #EBC95E 0 2px, #9A7414 2px 3px, transparent 3px 6px);
+  -webkit-mask-image: linear-gradient(180deg, #000 70%, transparent); mask-image: linear-gradient(180deg, #000 70%, transparent); }
+#curtain .curtain-light { position: absolute; inset: 0; z-index: 11; pointer-events: none; transition: opacity 2.4s ease;
+  background: radial-gradient(ellipse 38% 55% at 50% 42%, rgba(255,190,160,0.20), transparent 70%); }
+
+/* ribbon: each half rides on its curtain; after the bow unties it slackens and drops */
+#curtain .ribbon-half { position: absolute; top: 548px; height: 58px; width: 100%;
+  background: linear-gradient(180deg, #6E500C 0%, #C9A227 18%, #F7E7A1 45%, #D4AF37 62%, #9A7414 85%, #5E440A 100%);
+  box-shadow: 0 6px 14px rgba(0,0,0,0.45); transition: transform 1.1s cubic-bezier(0.5, 0, 0.75, 0), opacity 0.9s ease; }
+#curtain .curtain-l .ribbon-half { transform-origin: 0 50%; }
+#curtain .curtain-r .ribbon-half { transform-origin: 100% 50%; }
+
+/* bow */
+#curtain .bow { position: absolute; left: 50%; top: 577px; width: 420px; height: 320px; transform: translate(-50%, -49%); z-index: 15; overflow: visible;
+  filter: drop-shadow(0 10px 14px rgba(0,0,0,0.5)); }
+#curtain .bow .loop, #curtain .bow .tail, #curtain .bow .knot { transform-box: fill-box; transition: transform 0.9s cubic-bezier(0.6, 0, 0.4, 1), opacity 0.8s ease; }
+#curtain .bow .loop-l { transform-origin: 100% 60%; }
+#curtain .bow .loop-r { transform-origin: 0% 60%; }
+#curtain .bow .tail-l { transform-origin: 90% 0%; }
+#curtain .bow .tail-r { transform-origin: 10% 0%; }
+#curtain .bow .knot { transform-origin: 50% 50%; }
+
+/* valance and tassels */
+#curtain .valance, #curtain .valance-tassels { position: absolute; left: 0; top: 0; width: 1920px; height: 200px; z-index: 14; pointer-events: none; }
+#curtain .valance { filter: drop-shadow(0 14px 18px rgba(0,0,0,0.6)); }
+#curtain .valance-tassels { z-index: 14; }
+
+/* tie-backs */
+#curtain .tieback { position: absolute; top: 470px; width: 110px; height: 240px; z-index: 13; opacity: 0; transform: translateY(-20px); transition: opacity 0.8s ease, transform 0.8s ease; }
+#curtain .tieback-l { left: 196px; }
+#curtain .tieback-r { right: 196px; }
+
+/* plaque */
+#curtain .curtain-plaque { position: absolute; left: 50%; top: 250px; transform: translateX(-50%); z-index: 13; background: #F5F2EA; border: 6px solid #C9A227; border-radius: 22px;
+  padding: 26px 64px 30px; display: flex; flex-direction: column; align-items: center; gap: 10px; box-shadow: 0 18px 50px rgba(0,0,0,0.55); transition: opacity 0.6s ease, transform 0.6s ease; }
+#curtain .plaque-eyebrow { font-size: 22px; font-weight: 600; letter-spacing: 4px; text-transform: uppercase; color: #A8461A; }
+#curtain .plaque-title { font: 700 58px 'Space Grotesk', Arial, sans-serif; color: #14283A; }
+#curtain .plaque-logos { display: flex; gap: 48px; align-items: center; }
+#curtain .plaque-logos img { height: 64px; }
+
+/* red launch button */
+#curtain .launch-red { position: absolute; left: 50%; bottom: 70px; transform: translateX(-50%); z-index: 20; border: 0; background: none; padding: 0; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; gap: 14px; transition: opacity 0.5s ease, transform 0.5s ease; }
+#curtain .lr-housing { width: 200px; height: 200px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(circle at 50% 35%, #5A5F66, #23272C 60%, #0E1012); box-shadow: 0 0 0 6px #C9A227, 0 16px 34px rgba(0,0,0,0.7), inset 0 4px 8px rgba(255,255,255,0.15);
+  animation: lrpulse 2s ease-in-out infinite; }
+#curtain .lr-dome { width: 150px; height: 150px; border-radius: 50%;
+  background: radial-gradient(circle at 38% 30%, #FFB3AE 0%, #FF4D4D 18%, #E01B24 42%, #A10C14 72%, #5E0308 100%);
+  box-shadow: 0 12px 0 #5E0308, 0 18px 24px rgba(0,0,0,0.55), inset 0 -10px 18px rgba(0,0,0,0.35);
+  transform: translateY(-8px); transition: transform 120ms ease, box-shadow 120ms ease; }
+#curtain .launch-red:hover .lr-dome { filter: brightness(1.08); }
+#curtain .launch-red.pressed .lr-dome, #curtain .launch-red:active .lr-dome { transform: translateY(4px); box-shadow: 0 2px 0 #5E0308, 0 4px 8px rgba(0,0,0,0.5), inset 0 -6px 12px rgba(0,0,0,0.4); }
+#curtain .lr-label { font: 700 26px 'Space Grotesk', Arial, sans-serif; letter-spacing: 5px; text-transform: uppercase; color: #F2D675; text-shadow: 0 2px 6px rgba(0,0,0,0.8); }
+@keyframes lrpulse { 0%,100% { box-shadow: 0 0 0 6px #C9A227, 0 16px 34px rgba(0,0,0,0.7), 0 0 0 0 rgba(255,60,60,0.0); }
+  50% { box-shadow: 0 0 0 6px #C9A227, 0 16px 34px rgba(0,0,0,0.7), 0 0 50px 14px rgba(255,60,60,0.45); } }
+
+/* ---- the launch sequence (fragment revealed by the button or the clicker) ----
+   0.0 s button presses and fades · 0.1 s bow unties · 0.6 s ribbon slackens and drops ·
+   1.0 s curtains draw open (3.4 s) · 1.6 s stage lights · 3.0 s QR and text · 4.2 s tie-backs */
+#curtain:has(.curtain-open.visible) .launch-red { opacity: 0; transform: translateX(-50%) scale(0.85); pointer-events: none; transition-delay: 0.25s; }
+#curtain:has(.curtain-open.visible) .bow .loop-l { transform: translate(-60px, 30px) rotate(-55deg) scale(0.15); opacity: 0; transition-delay: 0.1s; }
+#curtain:has(.curtain-open.visible) .bow .loop-r { transform: translate(60px, 30px) rotate(55deg) scale(0.15); opacity: 0; transition-delay: 0.1s; }
+#curtain:has(.curtain-open.visible) .bow .tail-l { transform: translate(-30px, 160px) rotate(25deg); opacity: 0; transition-delay: 0.35s; }
+#curtain:has(.curtain-open.visible) .bow .tail-r { transform: translate(30px, 160px) rotate(-25deg); opacity: 0; transition-delay: 0.35s; }
+#curtain:has(.curtain-open.visible) .bow .knot { transform: scale(0); opacity: 0; transition-delay: 0.55s; }
+#curtain:has(.curtain-open.visible) .curtain-l .ribbon-half { transform: rotate(14deg) translateY(30px); opacity: 0; transition-delay: 0.6s, 0.9s; }
+#curtain:has(.curtain-open.visible) .curtain-r .ribbon-half { transform: rotate(-14deg) translateY(30px); opacity: 0; transition-delay: 0.6s, 0.9s; }
+#curtain:has(.curtain-open.visible) .curtain-plaque { opacity: 0; transform: translateX(-50%) translateY(-30px); transition-delay: 0.3s; }
+#curtain:has(.curtain-open.visible) .curtain-l { transform: scaleX(0.14); filter: brightness(0.8); transition-delay: 1s; }
+#curtain:has(.curtain-open.visible) .curtain-r { transform: scaleX(0.14); filter: brightness(0.8); transition-delay: 1s; }
+#curtain:has(.curtain-open.visible) .curtain-light { opacity: 0; transition-delay: 1s; }
+#curtain:has(.curtain-open.visible) .stage-lights, #curtain:has(.curtain-open.visible) .stage-floor { opacity: 1; transition-delay: 1.6s; }
+#curtain:has(.curtain-open.visible) .stage-content { opacity: 1; transform: none; transition-delay: 3s; }
+#curtain:has(.curtain-open.visible) .qr-plate { animation: qrglow 2.4s ease-in-out 4.2s infinite; }
+#curtain:has(.curtain-open.visible) .tieback { opacity: 1; transform: none; transition-delay: 4.2s; }
+#curtain .bow, #curtain .tieback, #curtain .curtain-light { pointer-events: none; }
+#curtain:has(.curtain-open.visible) .curtain-plaque, #curtain:has(.curtain-open.visible) .curtain { pointer-events: none; }
+/* v4 polish */
+#curtain .curtain-plaque { top: 190px; }
+#curtain .tieback { top: 500px; }
+#curtain .tieback-l { left: 64px; }
+#curtain .tieback-r { right: 64px; }
+#curtain .lr-label { background: rgba(20,4,8,0.78); padding: 8px 22px; border-radius: 999px; border: 1px solid rgba(201,162,39,0.6); }
+#curtain .bow .loop, #curtain .bow .tail, #curtain .bow .knot { transition-duration: 1.15s, 1s; }
+#curtain:has(.curtain-open.visible) .bow .loop-l { transform: translate(-150px, 40px) rotate(-40deg) scale(0.2); }
+#curtain:has(.curtain-open.visible) .bow .loop-r { transform: translate(150px, 40px) rotate(40deg) scale(0.2); }
+
+/* ---------- v5: the ribbon pulls the curtains open ----------
+   0.00 s button presses and fades
+   0.10 s knot opens: loops shrink back into the knot and flatten, tails pull up into it, knot closes away (to ~1.0 s)
+   0.90 s each ribbon half, fixed to its curtain's inner edge, is reeled back to its side, dragging the curtain open (3.4 s)
+   0.90 s the plaque rides away with the left curtain's edge and leaves the screen
+   3.90 s the ribbon slides out of view into the wings; 1.6 s+ stage lights; 3.0 s QR and text */
+#curtain .tieback { display: none; }
+#curtain .bow .loop, #curtain .bow .tail, #curtain .bow .knot { transition: transform 0.85s cubic-bezier(0.55, 0, 0.45, 1), opacity 0.6s ease; }
+#curtain .bow .loop-l { transform-origin: 100% 55%; }
+#curtain .bow .loop-r { transform-origin: 0% 55%; }
+#curtain .bow .tail-l, #curtain .bow .tail-r { transform-origin: 50% 0%; }
+#curtain:has(.curtain-open.visible) .bow .loop-l { transform: scale(0.08, 0.25); opacity: 0; transition-delay: 0.1s, 0.45s; }
+#curtain:has(.curtain-open.visible) .bow .loop-r { transform: scale(0.08, 0.25); opacity: 0; transition-delay: 0.1s, 0.45s; }
+#curtain:has(.curtain-open.visible) .bow .tail-l { transform: scaleY(0.05); opacity: 0; transition-delay: 0.2s, 0.55s; }
+#curtain:has(.curtain-open.visible) .bow .tail-r { transform: scaleY(0.05); opacity: 0; transition-delay: 0.2s, 0.55s; }
+#curtain:has(.curtain-open.visible) .bow .knot { transform: scale(0.15, 0.6); opacity: 0; transition-delay: 0.6s, 0.75s; }
+
+/* ribbon halves live inside the curtains, so they track the inner edge as it is pulled back */
+#curtain .ribbon-half { transition: transform 0.9s cubic-bezier(0.5, 0, 0.8, 0.4), opacity 0.4s ease; }
+#curtain:has(.curtain-open.visible) .curtain-l .ribbon-half { transform: translateX(-105%); opacity: 1; transition-delay: 3.9s; }
+#curtain:has(.curtain-open.visible) .curtain-r .ribbon-half { transform: translateX(105%); opacity: 1; transition-delay: 3.9s; }
+#curtain:has(.curtain-open.visible) .curtain-l, #curtain:has(.curtain-open.visible) .curtain-r { transition-delay: 0.9s; }
+#curtain:has(.curtain-open.visible) .curtain-light { transition-delay: 0.9s; }
+
+/* the plaque rides away on the left curtain (same timing and easing as the curtain) */
+#curtain .curtain-plaque { transition: transform 3.4s cubic-bezier(0.55, 0.05, 0.2, 1), opacity 0.6s ease; }
+#curtain:has(.curtain-open.visible) .curtain-plaque { transform: translateX(calc(-50% - 1320px)); opacity: 1; transition-delay: 0.9s, 0s; }
+
+/* ---------- v6: swag tie-back drape (SVG folds animated in the slide's script) ---------- */
+#curtain .drape { position: absolute; inset: 0; width: 1920px; height: 1080px; z-index: 10; pointer-events: none; overflow: visible;
+  filter: drop-shadow(0 0 30px rgba(0,0,0,0.6)); }
+#curtain .curtain-plaque { transition: none; will-change: transform, opacity; }
+#curtain:has(.curtain-open.visible) .curtain-plaque { transform: none; }
+
+/* ---------- v7: sideways draw like the reference clip; lit stage with wooden floor; satin ribbon ---------- */
+#curtain .stage { background: #120A0C; }
+#curtain .stage-wall { position: absolute; left: 0; right: 0; top: 0; bottom: 250px;
+  background: radial-gradient(ellipse 70% 80% at 50% 45%, #6B5560, #3A2A32 60%, #1C1216 100%); }
+#curtain .stage-cones { position: absolute; left: 0; right: 0; top: 0; bottom: 250px; opacity: 0; transition: opacity 1.6s ease;
+  background:
+    linear-gradient(100deg, transparent 22%, rgba(255,236,200,0.16) 27%, transparent 33%),
+    linear-gradient(90deg, transparent 44%, rgba(255,236,200,0.18) 50%, transparent 56%),
+    linear-gradient(80deg, transparent 67%, rgba(255,236,200,0.16) 73%, transparent 78%); }
+#curtain .stage-floor { position: absolute; left: 0; right: 0; bottom: 0; height: 250px; border-radius: 0; opacity: 1;
+  background:
+    linear-gradient(180deg, rgba(0,0,0,0.55), rgba(0,0,0,0) 30%, rgba(0,0,0,0.35)),
+    repeating-linear-gradient(90deg, #6B4425 0 3px, #8A5A32 3px 90px, #7A4E2B 90px 93px, #9A6A3E 93px 180px); }
+#curtain .stage-lights { display: none; }
+#curtain .stage-content { inset: 200px 0 40px; justify-content: flex-start; padding-top: 30px; box-sizing: border-box; }
+#curtain:has(.curtain-open.visible) .stage-cones { opacity: 1; transition-delay: 2s; }
+#curtain:has(.curtain-open.visible) .stage-content { transition-delay: 3.4s; }
+#curtain .stage-kicker { text-shadow: 0 2px 8px rgba(0,0,0,0.8); }
+#curtain .launch-url { text-shadow: 0 2px 10px rgba(0,0,0,0.8); }
+#curtain .stage-line { color: #E9E4D8; text-shadow: 0 2px 8px rgba(0,0,0,0.9); }
+#curtain .qr-plate { width: 470px; height: 470px; }
+#curtain .valance { position: absolute; left: 0; top: 0; width: 1920px; height: 260px; z-index: 14; pointer-events: none; filter: drop-shadow(0 12px 16px rgba(0,0,0,0.6)); }
+#curtain .side-ropes { position: absolute; inset: 0; width: 1920px; height: 1080px; z-index: 13; pointer-events: none; }
+#curtain .drape { filter: drop-shadow(0 0 24px rgba(0,0,0,0.55)); }
+#curtain .curtain-plaque { top: 236px; }
+#curtain .bow { top: 577px; width: 440px; height: 340px; transform: translate(-50%, -50%); }
+#curtain .launch-red { bottom: 64px; }
+
+/* ---------- v7.1 ---------- */
+/* walkthrough screenshots: show the whole capture (1600x960), no cropping, so the sidebar logos stay in */
+.walk-screens { flex: none; align-self: center; height: 100%; max-height: 100%; aspect-ratio: 5 / 3; width: auto; background: #FFFFFF; }
+.walk-screens img { object-fit: contain; object-position: center; }
+/* curtain stage: black velvet back curtain to the floor, soft spotlight behind the QR */
+#curtain .stage { background: #050304; }
+#curtain .stage-wall { bottom: 0; background:
+  linear-gradient(180deg, rgba(0,0,0,0.6), rgba(0,0,0,0) 25%, rgba(0,0,0,0) 75%, rgba(0,0,0,0.7)),
+  repeating-linear-gradient(90deg, #070506 0px, #141012 22px, #1F191C 34px, #141012 46px, #070506 70px); }
+#curtain .stage-glow { position: absolute; inset: 0; opacity: 0; transition: opacity 1.8s ease;
+  background: radial-gradient(ellipse 34% 52% at 50% 50%, rgba(255,230,190,0.22), rgba(255,210,160,0.06) 55%, transparent 75%); }
+#curtain:has(.curtain-open.visible) .stage-glow { opacity: 1; transition-delay: 2s; }
+#curtain .stage-cones, #curtain .stage-floor { display: none; }
+
+/* announcement slide before the curtain */
+#announce { justify-content: center; padding-bottom: 200px; }
+#announce .announce-body { display: flex; flex-direction: column; gap: 40px; max-width: 1500px; }
+#announce .eyebrow { font-size: 30px; }
+#announce .announce-text { font: 600 72px/1.25 'Space Grotesk', Arial, sans-serif; color: var(--on-dark); letter-spacing: -0.5px; }
+/* no progress slider on the launch slide */
+body:has(#curtain.active) #progress { display: none; }

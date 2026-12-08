@@ -8,6 +8,12 @@ tool shows them) and ``districts_4326.geojson``; writes PNGs to ``assets/maps/``
 * ``txx45l_*.png``: the same maps on the light background (slide 6).
 * ``wbgt_cities_circles.png``: the two circle panels cropped from the approved
   World Cities Day figure (``docs/figures/wbgt_city_tiers/``), values unchanged.
+* ``*_thumb_*.svg``: vector thumbnails for slide 6 (simplified outlines, no district
+  hairlines, State borders only), sharp at any size.
+* ``wbgt_cities_dots.svg``: one dot per city (965 with data in both periods), red
+  where outdoor WBGT >= 32 degC on 150+ days a year, from the World Cities Day audit
+  table ``docs/figures/wbgt_city_tiers/city_comparison.csv`` (same values and layout
+  as the approved figure; cities without data in grey).
 * ``tn25_base.png`` / ``tn25_ssp585_mid.png``: districts with >= 120 nights/yr above
   25 degC, same periods (slide 6).
 
@@ -88,7 +94,56 @@ def main() -> None:
                          ("ssp585_mid", f"{prefix}__ssp585__2040-2060__mean")):
             n = render(j, states, j[col] >= thr, colour, theme, os.path.join(OUT, f"{key}_{lab}.png"))
             print(f"{key}_{lab}: {n} districts >= {thr} (unmatched/no value: {missing})")
-    crop_wbgt(os.path.abspath(os.path.join(HERE, "..", "..", "..")))
+        if key in ("txx45l", "tn25"):
+            tkey = "txx45" if key == "txx45l" else "tn25"
+            for lab, col in (("base", f"{prefix}__historical__1990-2010__mean"),
+                             ("ssp585_mid", f"{prefix}__ssp585__2040-2060__mean")):
+                render_thumb(j, states, j[col] >= thr, colour, os.path.join(OUT, f"{tkey}_thumb_{lab}.svg"))
+    repo = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
+    crop_wbgt(repo)
+    wbgt_dots(repo)
+
+
+def render_thumb(gdf: gpd.GeoDataFrame, states: gpd.GeoDataFrame, flag: pd.Series, colour: str, path: str) -> int:
+    """Vector thumbnail: simplified districts, no district edges, State borders only."""
+    fig, ax = plt.subplots(figsize=(4, 4.5))
+    fig.patch.set_alpha(0)
+    ax.set_facecolor("none")
+    # Dissolve before drawing: one outline for India, one shape for the highlighted
+    # districts. Fewer paths (smaller SVG) and no anti-aliasing seams between districts.
+    st = states.copy()
+    st["geometry"] = st.geometry.simplify(0.02, preserve_topology=True)
+    gpd.GeoSeries([st.union_all()], crs=st.crs).plot(ax=ax, color="#DCD6C8", linewidth=0)
+    hit = gdf[flag.fillna(False).to_numpy()]
+    if len(hit):
+        u = gpd.GeoSeries([hit.union_all()], crs=gdf.crs).simplify(0.02, preserve_topology=True)
+        u.plot(ax=ax, color=colour, linewidth=0)
+    st.boundary.plot(ax=ax, color="#FFFFFF", linewidth=0.7)
+    ax.set_axis_off()
+    ax.set_xlim(67.5, 98.0)
+    ax.set_ylim(6.0, 37.5)
+    fig.savefig(path, transparent=True, bbox_inches="tight", pad_inches=0.02)
+    plt.close(fig)
+    return int(len(hit))
+
+
+def wbgt_dots(repo: str) -> None:
+    """Two-panel dot graphic: cities with >= 150 days of outdoor WBGT >= 32 degC."""
+    df = pd.read_csv(os.path.join(repo, "docs", "figures", "wbgt_city_tiers", "city_comparison.csv"))
+    h = "wbgt_outdoor_route_b_days_ge_32_days__historical__1990-2010__mean"
+    f = "wbgt_outdoor_route_b_days_ge_32_days__ssp585__2060-2080__mean"
+    both = df[h].notna() & df[f].notna()
+    fig, axes = plt.subplots(1, 2, figsize=(8, 4))
+    fig.patch.set_alpha(0)
+    for ax, col in zip(axes, (h, f)):
+        c = ["#C9C3B6" if not ok else ("#B00026" if v >= 150 else "#E9B98F") for v, ok in zip(df[col], both)]
+        ax.scatter(df.plot_x, df.plot_y, s=26, c=c, linewidths=0)
+        ax.set_aspect("equal")
+        ax.set_axis_off()
+    fig.subplots_adjust(wspace=0.08, left=0, right=1, top=1, bottom=0)
+    fig.savefig(os.path.join(OUT, "wbgt_cities_dots.svg"), transparent=True, bbox_inches="tight", pad_inches=0.02)
+    plt.close(fig)
+    print(f"wbgt dots: paired cities {int(both.sum())}; >=150 days {int((df.loc[both, h] >= 150).sum())} -> {int((df.loc[both, f] >= 150).sum())}")
 
 
 def crop_wbgt(repo: str) -> None:

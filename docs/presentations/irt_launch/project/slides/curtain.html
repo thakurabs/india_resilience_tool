@@ -1,30 +1,226 @@
 <section id="curtain" class="dark" data-transition="fade">
+<!-- Stage revealed behind the curtain: black velvet back curtain to the floor, soft spotlight behind the QR -->
 <div class="stage no-advance">
+<div class="stage-wall"></div>
+<div class="stage-glow"></div>
+<div class="stage-content">
 <p class="stage-kicker">India Resilience Tool is live</p>
 <a class="qr-plate" href="https://irt.resilience.org.in"><img src="assets/logos/qr_irt_fancy.svg" alt="QR code: irt.resilience.org.in"></a>
 <p class="launch-url">irt.resilience.org.in</p>
 <p class="stage-line">Scan, or click, to explore every district and block in India.</p>
 </div>
-<div class="curtain curtain-l"></div>
-<div class="curtain curtain-r"></div>
-<div class="valance"></div>
+</div>
+
+<!-- Curtain: two velvet halves drawn as SVG folds, animated by the script below; satin ribbon rides on the inner edges -->
+<svg class="drape" viewBox="0 0 1920 1080" aria-hidden="true">
+<defs>
+<linearGradient id="pleat" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#3A030A"/><stop offset="0.2" stop-color="#7A0C17"/><stop offset="0.45" stop-color="#C4161F"/><stop offset="0.55" stop-color="#E42A2E"/><stop offset="0.75" stop-color="#9A0E19"/><stop offset="1" stop-color="#3A030A"/></linearGradient>
+<linearGradient id="drapeShade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0.6"/><stop offset="0.16" stop-color="#000" stop-opacity="0.1"/><stop offset="0.5" stop-color="#000" stop-opacity="0"/><stop offset="0.86" stop-color="#000" stop-opacity="0.3"/><stop offset="1" stop-color="#000" stop-opacity="0.7"/></linearGradient>
+<radialGradient id="curtainSpot" cx="0.5" cy="0.52" r="0.48"><stop offset="0" stop-color="#FF7A60" stop-opacity="0.22"/><stop offset="0.6" stop-color="#FF5A40" stop-opacity="0.06"/><stop offset="1" stop-color="#000" stop-opacity="0.35"/></radialGradient>
+<linearGradient id="satin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7A5A10"/><stop offset="0.12" stop-color="#B8901F"/><stop offset="0.38" stop-color="#F9E8A6"/><stop offset="0.5" stop-color="#FFF6D6"/><stop offset="0.62" stop-color="#E6C25A"/><stop offset="0.88" stop-color="#A57E18"/><stop offset="1" stop-color="#6A4C0C"/></linearGradient>
+</defs>
+<g class="drape-side" data-side="l"></g>
+<g class="drape-side" data-side="r" transform="translate(1920 0) scale(-1 1)"></g>
+<rect class="drape-light" x="0" y="0" width="1920" height="1080" fill="url(#curtainSpot)"/>
+</svg>
+
+<!-- Pelmet: gold rod, gathered red band, gold rope swags with rosettes and tassels; gold side ropes -->
+<svg class="valance" viewBox="0 0 1920 260" aria-hidden="true">
+<defs>
+<linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6E500C"/><stop offset="0.35" stop-color="#C9A227"/><stop offset="0.5" stop-color="#F7E7A1"/><stop offset="0.7" stop-color="#C9A227"/><stop offset="1" stop-color="#5E440A"/></linearGradient>
+<linearGradient id="goldH" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7A5A0E"/><stop offset="0.5" stop-color="#F7E7A1"/><stop offset="1" stop-color="#7A5A0E"/></linearGradient>
+<radialGradient id="rosette" cx="0.4" cy="0.35" r="0.7"><stop offset="0" stop-color="#FFF4C2"/><stop offset="0.5" stop-color="#D4AF37"/><stop offset="1" stop-color="#7A5A0E"/></radialGradient>
+<linearGradient id="bandPleat" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#3A030A"/><stop offset="0.45" stop-color="#B8141E"/><stop offset="0.55" stop-color="#D8262B"/><stop offset="1" stop-color="#3A030A"/></linearGradient>
+<pattern id="band" width="34" height="260" patternUnits="userSpaceOnUse"><rect width="34" height="260" fill="url(#bandPleat)"/></pattern>
+<linearGradient id="bandShade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0.65"/><stop offset="0.3" stop-color="#000" stop-opacity="0.1"/><stop offset="1" stop-color="#000" stop-opacity="0.55"/></linearGradient>
+<g id="tassel"><path d="M0 0 V22" stroke="url(#goldH)" stroke-width="4"/><ellipse cx="0" cy="34" rx="10" ry="13" fill="url(#rosette)"/><path d="M-9 46 Q0 41 9 46 L20 112 Q0 122 -20 112 Z" fill="url(#gold)"/><path d="M-12 62 L-15 110 M-5 60 L-6 116 M2 60 V118 M8 61 L10 114 M14 64 L17 108" stroke="#6E500C" stroke-width="2" opacity="0.7"/></g>
+<g id="ros"><circle r="24" fill="url(#rosette)"/><circle r="24" fill="none" stroke="#7A5A0E" stroke-width="2" stroke-dasharray="3 3"/><circle r="12" fill="#F2D675" stroke="#8A6410" stroke-width="2"/></g>
+</defs>
+<rect x="0" y="0" width="1920" height="200" fill="url(#band)"/>
+<rect x="0" y="0" width="1920" height="200" fill="url(#bandShade)"/>
+<path d="M0 200 Q48 214 96 200 T192 200 T288 200 T384 200 T480 200 T576 200 T672 200 T768 200 T864 200 T960 200 T1056 200 T1152 200 T1248 200 T1344 200 T1440 200 T1536 200 T1632 200 T1728 200 T1824 200 T1920 200 V180 H0 Z" fill="#5A0610"/>
+<rect x="0" y="22" width="1920" height="26" rx="13" fill="url(#gold)"/>
+<g fill="none">
+<path d="M-60 70 Q170 210 400 70 Q630 210 860 70 Q960 120 1060 70 Q1290 210 1520 70 Q1750 210 1980 70" stroke="url(#gold)" stroke-width="12"/>
+<path d="M-60 84 Q170 224 400 84 Q630 224 860 84 Q960 134 1060 84 Q1290 224 1520 84 Q1750 224 1980 84" stroke="#D9B44A" stroke-width="26" stroke-dasharray="2 3" opacity="0.95"/>
+</g>
+<use href="#tassel" x="400" y="74"/><use href="#tassel" x="860" y="74"/><use href="#tassel" x="1060" y="74"/><use href="#tassel" x="1520" y="74"/>
+<use href="#ros" x="400" y="70"/><use href="#ros" x="860" y="70"/><use href="#ros" x="1060" y="70"/><use href="#ros" x="1520" y="70"/>
+</svg>
+<svg class="side-ropes" viewBox="0 0 1920 1080" aria-hidden="true">
+<path d="M88 150 V1040" stroke="#C9A227" stroke-width="10"/><path d="M86 150 V1040" stroke="#F7E7A1" stroke-width="3" opacity="0.8"/><path d="M88 150 V1040" stroke="#6E500C" stroke-width="9" stroke-dasharray="3 6" opacity="0.5"/>
+<path d="M1832 150 V1040" stroke="#C9A227" stroke-width="10"/><path d="M1830 150 V1040" stroke="#F7E7A1" stroke-width="3" opacity="0.8"/><path d="M1832 150 V1040" stroke="#6E500C" stroke-width="9" stroke-dasharray="3 6" opacity="0.5"/>
+</svg>
+
+<!-- Plaque on the closed curtain -->
 <div class="curtain-plaque">
-<p class="eyebrow">Launch of</p>
+<p class="plaque-eyebrow">Launch of</p>
 <p class="plaque-title">India Resilience Tool</p>
 <div class="plaque-logos"><img src="assets/logos/IRT_logo_7.png" alt="IRT"><img src="assets/logos/resilience_actions_logo_transparent.png" alt="Resilience Actions, a Re Sustainability initiative"></div>
 </div>
+
+<!-- Satin bow at the centre of the ribbon -->
+<svg class="bow" viewBox="0 0 440 340" aria-hidden="true">
+<defs>
+<linearGradient id="bowSatin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF6D6"/><stop offset="0.3" stop-color="#F0CF61"/><stop offset="0.7" stop-color="#B8901F"/><stop offset="1" stop-color="#6A4C0C"/></linearGradient>
+<linearGradient id="bowInner" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5E440A"/><stop offset="1" stop-color="#9A7414"/></linearGradient>
+<linearGradient id="tailSatin" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8A6410"/><stop offset="0.45" stop-color="#F9E8A6"/><stop offset="0.6" stop-color="#E6C25A"/><stop offset="1" stop-color="#7A5A10"/></linearGradient>
+</defs>
+<g class="tail tail-l"><path d="M206 176 C 190 220, 160 262, 132 322 L 156 310 L 170 334 C 196 276, 214 228, 226 182 Z" fill="url(#tailSatin)"/><path d="M212 196 C 198 236, 178 270, 160 306" fill="none" stroke="#6A4C0C" stroke-width="2" opacity="0.5"/></g>
+<g class="tail tail-r"><path d="M234 176 C 250 220, 280 262, 308 322 L 284 310 L 270 334 C 244 276, 226 228, 214 182 Z" fill="url(#tailSatin)"/><path d="M228 196 C 242 236, 262 270, 280 306" fill="none" stroke="#6A4C0C" stroke-width="2" opacity="0.5"/></g>
+<g class="loop loop-l">
+<path d="M214 166 C 176 104, 92 58, 44 96 C 10 124, 30 196, 92 206 C 140 214, 186 196, 214 176 Z" fill="url(#bowSatin)"/>
+<path d="M206 168 C 170 128, 112 104, 82 128 C 64 144, 74 178, 110 184 C 146 190, 182 182, 206 174 Z" fill="url(#bowInner)" opacity="0.75"/>
+<path d="M56 108 C 92 80, 150 92, 196 150" fill="none" stroke="#FFF9E3" stroke-width="5" stroke-linecap="round" opacity="0.7"/>
+<path d="M60 188 C 100 200, 150 196, 196 178" fill="none" stroke="#6A4C0C" stroke-width="2.5" opacity="0.5"/>
+</g>
+<g class="loop loop-r">
+<path d="M226 166 C 264 104, 348 58, 396 96 C 430 124, 410 196, 348 206 C 300 214, 254 196, 226 176 Z" fill="url(#bowSatin)"/>
+<path d="M234 168 C 270 128, 328 104, 358 128 C 376 144, 366 178, 330 184 C 294 190, 258 182, 234 174 Z" fill="url(#bowInner)" opacity="0.75"/>
+<path d="M384 108 C 348 80, 290 92, 244 150" fill="none" stroke="#FFF9E3" stroke-width="5" stroke-linecap="round" opacity="0.7"/>
+<path d="M380 188 C 340 200, 290 196, 244 178" fill="none" stroke="#6A4C0C" stroke-width="2.5" opacity="0.5"/>
+</g>
+<g class="knot"><path d="M196 146 Q220 136 244 146 L 248 196 Q220 206 192 196 Z" fill="url(#bowSatin)"/><path d="M200 160 Q220 152 240 160" fill="none" stroke="#FFF9E3" stroke-width="4" stroke-linecap="round" opacity="0.8"/><path d="M198 188 Q220 196 242 188" fill="none" stroke="#6A4C0C" stroke-width="2" opacity="0.6"/></g>
+</svg>
+
+<!-- The launch button -->
+<button class="launch-red no-advance" type="button" aria-label="Launch the India Resilience Tool">
+<span class="lr-housing"><span class="lr-dome"></span></span>
+<span class="lr-label">Press to launch</span>
+</button>
+
 <span class="fragment curtain-open" data-fragment-index="1"></span>
+<script>
+(function () {
+  var sec = document.getElementById('curtain');
+  if (!sec) return;
+  var NS = 'http://www.w3.org/2000/svg';
+  var btn = sec.querySelector('.launch-red');
+  var plaque = sec.querySelector('.curtain-plaque');
+  var trigger = sec.querySelector('.curtain-open');
+  var light = sec.querySelector('.drape-light');
+
+  // ---- geometry (slide px; left half, the right half is mirrored) ----
+  var Y0 = 40, Y1 = 1080;            // rod and floor
+  var WC = 974, WO = 300;            // closed width (overlaps the seam) and gathered width at the side
+  var N = 26;                        // pleats per side
+  var K = 26;                        // vertical samples per fold
+  var LAG = 0.45;                    // seconds the hem lags the top: the gap opens as a slanted wedge
+  var DUR = 3.2, START = 0.9;        // curtain travel, after the knot opens
+  var RIB_Y = 577, RIB_H = 42, RIB_SAG = 34, PLAQUE_Y = 320;
+
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function clamp(t) { return t < 0 ? 0 : t > 1 ? 1 : t; }
+  function ease(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+  // open fraction of the fabric at height fraction f, s seconds after the press: the hem lags the top
+  function prog(s, f) { return ease(clamp((s - START - LAG * Math.pow(f, 1.3)) / DUR)); }
+
+  function el(tag, attrs, parent) { var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); parent.appendChild(e); return e; }
+  function f1(v) { return v.toFixed(1); }
+
+  var sides = [].map.call(sec.querySelectorAll('.drape-side'), function (g) {
+    var o = { stripes: [] };
+    for (var i = 0; i < N; i++) o.stripes.push(el('path', { fill: 'url(#pleat)' }, g));
+    o.shade = el('path', { fill: 'url(#drapeShade)' }, g);
+    o.edge = el('path', { fill: 'none', stroke: '#1A0105', 'stroke-width': 10, opacity: 0.45 }, g);
+    o.ribbon = el('path', { fill: 'url(#satin)' }, g);
+    o.ribEdge = el('path', { fill: 'none', stroke: '#5E440A', 'stroke-width': 1.5, opacity: 0.8 }, g);
+    return o;
+  });
+
+  var state = { p: [], rib: 1, taut: 0 };   // p[k]: open fraction at vertical sample k
+  for (var k = 0; k <= K; k++) state.p.push(0);
+
+  function foldPts(u) {
+    var pts = [];
+    for (var k = 0; k <= K; k++) {
+      var f = k / K, w = lerp(WC, WO, state.p[k]);
+      var belly = (state.p[0] - state.p[k]) * 60 * u * Math.sin(Math.PI * f);   // fabric drags behind the top
+      pts.push([u * w + belly, lerp(Y0, Y1, f)]);
+    }
+    return pts;
+  }
+  function polyD(a, b) { var d = 'M' + f1(a[0][0]) + ' ' + f1(a[0][1]), i; for (i = 1; i < a.length; i++) d += 'L' + f1(a[i][0]) + ' ' + f1(a[i][1]); for (i = b.length - 1; i >= 0; i--) d += 'L' + f1(b[i][0]) + ' ' + f1(b[i][1]); return d + 'Z'; }
+  function lineD(a) { var d = 'M' + f1(a[0][0]) + ' ' + f1(a[0][1]); for (var i = 1; i < a.length; i++) d += 'L' + f1(a[i][0]) + ' ' + f1(a[i][1]); return d; }
+  function xAt(pts, y) { for (var i = 1; i < pts.length; i++) if (pts[i][1] >= y) { var p = pts[i - 1], q = pts[i]; return lerp(p[0], q[0], (y - p[1]) / (q[1] - p[1])); } return pts[pts.length - 1][0]; }
+
+  // satin ribbon from the wing to the curtain's inner edge, with a gentle sag that pulls out when taut
+  function ribbonD(xEnd, sag) {
+    var n = 24, top = [], bot = [];
+    for (var i = 0; i <= n; i++) {
+      var s = i / n, x = lerp(-20, xEnd, s), y = RIB_Y - 26 * (1 - s) + sag * Math.sin(Math.PI * s);
+      top.push([x, y - RIB_H / 2]); bot.push([x, y + RIB_H / 2]);
+    }
+    return { band: polyD(top, bot), edge: lineD(top) + ' ' + lineD(bot) };
+  }
+
+  function draw() {
+    var folds = [], i;
+    for (i = 0; i <= N; i++) folds.push(foldPts(i / N));
+    var inner = folds[N], outer = folds[0];
+    var xEnd = xAt(inner, RIB_Y) * state.rib;
+    var r = ribbonD(xEnd, RIB_SAG * (1 - state.taut));
+    sides.forEach(function (o) {
+      for (i = 0; i < N; i++) o.stripes[i].setAttribute('d', polyD(folds[i], folds[i + 1]));
+      o.shade.setAttribute('d', polyD(outer, inner));
+      o.edge.setAttribute('d', lineD(inner));
+      o.ribbon.setAttribute('d', xEnd > 1 ? r.band : '');
+      o.ribEdge.setAttribute('d', xEnd > 1 ? r.edge : '');
+    });
+    var open = state.p[Math.round(K / 2)];
+    light.setAttribute('opacity', f1(1 - open));
+    if (plaque) {
+      var dx = (xAt(inner, PLAQUE_Y) - WC) * 1.9;
+      plaque.style.transform = 'translateX(calc(-50% + ' + f1(dx) + 'px))';
+      plaque.style.opacity = String(clamp(1 - (open - 0.55) / 0.3));
+    }
+  }
+
+  var raf = null;
+  function run(open) {
+    if (raf) cancelAnimationFrame(raf);
+    var t0 = performance.now(), from = state.p.slice(), fromRib = state.rib, fromTaut = state.taut;
+    function step(now) {
+      var s = (now - t0) / 1000, k;
+      if (open) {
+        for (k = 0; k <= K; k++) state.p[k] = prog(s, k / K);
+        state.taut = clamp((s - 0.6) / 0.6);                          // ribbon pulls taut as the knot lets go
+        state.rib = 1 - ease(clamp((s - START - DUR - 0.2) / 0.8));   // then slides into the wings
+      } else {
+        var c = ease(clamp(s / 1.4));
+        for (k = 0; k <= K; k++) state.p[k] = lerp(from[k], 0, c);
+        state.rib = lerp(fromRib, 1, c); state.taut = lerp(fromTaut, 0, c);
+      }
+      draw();
+      raf = s < (open ? START + DUR + LAG + 1.2 : 1.4) ? requestAnimationFrame(step) : null;
+    }
+    raf = requestAnimationFrame(step);
+  }
+  draw();
+  new MutationObserver(function () { run(trigger.classList.contains('visible')); })
+    .observe(trigger, { attributes: true, attributeFilter: ['class'] });
+
+  if (btn) btn.addEventListener('click', function (e) {
+    e.stopPropagation();
+    if (trigger.classList.contains('visible')) return;
+    btn.classList.add('pressed');
+    setTimeout(function () { btn.classList.remove('pressed'); }, 700);
+    setTimeout(function () { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); }, 220);
+  });
+})();
+</script>
 <aside>
 ## Launch moment (last slide)
-1. The slide opens on the **closed curtain**. Host invites the chief guest.
-2. **Press next (or click once)**: the curtain **lifts and opens to the sides**, revealing the QR code.
-3. The **chief guest clicks the QR code**: the live tool opens in a new tab. Pause for the photo; the audience can scan the code on screen.
-4. **Live demo** in that tab:
+1. The slide opens on the **closed curtain**, tied with a **gold satin ribbon and bow**, and a **red launch button**.
+2. The **chief guest presses the red button** (the clicker's next button does the same).
+3. The **knot opens**, the ribbon pulls taut and **draws the curtains apart**: they part from the centre and gather at the sides; the ribbon slides away into the wings; the plaque rides off with the left curtain; the stage lights come up and the **QR code** appears.
+4. Click the QR code to open the live tool in a new tab; the audience can scan it. Pause for the photo.
+5. **Live demo** in that tab:
    - Open a district (e.g. Nagpur): hot days today vs mid-century, rank in the State, trend 1950–2100.
    - Coordinate Analysis → upload a few sites → Add to Analysis → My Analysis → Compare Portfolio → Download Reports.
 
 ## Before the event
 - **Sign in to irt.resilience.org.in in this same browser** beforehand; otherwise the click lands on the sign-in page.
-- Once open, clicks elsewhere on the stage do not change slide.
+- Press ← to close the curtain again for a rehearsal.
 </aside>
 </section>
