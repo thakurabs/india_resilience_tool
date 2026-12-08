@@ -218,6 +218,154 @@ last by value.
 
 ---
 
+## 4. Sector-wise domains
+
+### WR-20 Sector information pop-up
+
+**Status:** Agreed (2026-12-08); text to be supplied by IRT.
+
+**Why:** the eight Sector-wise domains (Agricultural, Health, Industrial, Investment / Financial,
+Infrastructure, Asset Risk (Thermal Power Plants), Asset Risk (Hydropower Plants), Life & Livelihood
+Loss) each list three to five metrics, but nothing tells the user why those metrics belong to the
+sector. The ⓘ pop-up for a sector currently shows development wording ("Sector-wise climate-risk
+metrics for industry. Admin-only dashboard visibility depends on valid persisted proposal-bundle
+outputs.").
+
+**Requirement:**
+
+1. The ⓘ pop-up next to Risk Domain, when a sector is selected, shows:
+   - one sentence on what the sector covers;
+   - one line per metric in the sector, saying why it matters to that sector;
+   - for a metric with a threshold, the threshold value and its source (for example "115.6 mm, IMD
+     very heavy rain").
+2. The sectors and their metric lists stay as they are.
+3. The pop-up text is plain language, shown as supplied, with no development wording.
+
+**Check:** select Sector-wise → Industrial Risk and open ⓘ: four lines, one for each of wettest day,
+wettest 5 days, longest dry spell and hottest day, each with its reason; thresholds shown where
+supplied.
+
+**Supplied by IRT:** the pop-up text for all eight sectors, in [Appendix A](#appendix-a-sector-pop-up-text-wr-20),
+condensed from the per-sector reasoning and thresholds already decided in
+`docs/lens_scoring_methodology.md` §6-§13.
+
+**Not in scope now** (to take up when needed): a combined view of a sector's metrics in the profile,
+metric tabs above the table, Compare Portfolio opening on a sector's metrics, and threshold markers
+on charts, legends or tables.
+
+---
+
+## 5. Curated data sets
+
+### WR-22 Information button for each curated set
+
+**Status:** Agreed (2026-12-08); text to be supplied by IRT.
+
+**Why:** Curated Data Sets (Urban centres, Development priority areas, Infrastructure assets) pin sites
+on the map and fill the Ranking Table, but the user cannot see what a set contains, where it comes
+from, how current it is or how many sites it holds.
+
+**Requirement:**
+
+1. Each set in the panel (Tier 1, Tier 2 and Tier 3 Cities; Aspirational districts; Aspirational
+   blocks; Data centres; Airports; Seaports; Power plants) has an ⓘ button.
+2. The ⓘ shows: one line on what the set contains, its source, its date, and the number of sites.
+3. The application counts the sites from the set itself, so the number always matches what is shown.
+
+**Check:** open the ⓘ for Data centres: a description, source and date, and "103 sites".
+
+**Supplied by IRT:** description, source and date for each set (table below). The IRT team also
+confirms that each list matches its name: "Power plants" (858 sites) includes entries named
+"CHANDERIA CEMENT WORKS" and "CHANDERIA SMELTER", which may be captive plants or other facilities.
+
+| Set | What it contains | Source | Date |
+|---|---|---|---|
+| Tier 1 Cities | | | |
+| Tier 2 Cities | | | |
+| Tier 3 Cities | | | |
+| Aspirational districts | | | |
+| Aspirational blocks | | | |
+| Data centres | | | |
+| Airports | | | |
+| Seaports | | | |
+| Power plants | | | |
+
+---
+
+## 6. Fixes
+
+### WR-30 Aspirational districts set lists every district
+
+**Status:** Agreed; reported to the vendor by the IRT team before 2026-12-08.
+
+**Found (2026-12-06):** with Curated Data Sets → Development priority areas → Aspirational districts
+turned on, the map highlights only the aspirational districts, but the Ranking Table lists all 734
+districts, including Ludhiana and Patiala. Other curated sets filter correctly (data centres 103 rows,
+aspirational blocks 500 rows).
+
+**Requirement:** the Ranking Table lists only the districts in the set, as for the other curated sets.
+
+**Check:** the row count equals the number of districts the map highlights; Ludhiana and Patiala do
+not appear.
+
+### WR-31 Filter help tooltips
+
+**Status:** Agreed; sent to the vendor as plain text on 2026-12-08.
+
+**Found (2026-12-06):** hovering over the ⓘ next to any of the six filters (Risk Domain, Metric,
+Scenario, Period, Statistic, Map Mode) shows only "More information". The Risk Domain click pop-up
+reads "Risk domain A risk domain groups related metrics (indices) into a theme (e.g., heat risk, flood
+risk)."
+
+**Requirement:**
+
+1. The hover text for each filter reads:
+
+   | Filter | Hover text |
+   |---|---|
+   | Risk Domain | A group of related climate measures, such as heat or drought. |
+   | Metric | The climate measure shown on the map and in the tables. |
+   | Scenario | How emissions grow in future. Business as usual follows a middle path; Pessimistic assumes the highest emissions. Historical shows 1990-2010. |
+   | Period | The 20-year window: early century 2020-2040, mid-century 2040-2060, late century 2060-2080. |
+   | Statistic | How the climate models are combined: Mean is their average, Median is the middle model. |
+   | Map Mode | Show the value itself, or how much it has changed since 1990-2010. |
+
+2. The click pop-ups stay as they are, except that the Risk Domain pop-up's first sentence reads "A
+   risk domain groups related metrics into a theme, such as heat risk or flood risk."
+3. When a sector is selected, the Risk Domain click pop-up shows the sector text of WR-20.
+
+**Check:** none of the six hover tips reads "More information"; the Risk Domain pop-up's first
+sentence reads as above.
+
+### WR-32 Profile shows "N/A" before a metric is chosen
+
+**Status:** Agreed; reported to the vendor by the IRT team before 2026-12-08.
+
+**Found (2026-12-06):** with a district selected, changing the Risk Domain clears the metric, and the
+Resilience Profile shows "PROJECTED VALUE N/A", "Historical baseline N/A" and "Position: Not
+available, Insufficient data" until a metric is chosen, which reads as missing data.
+
+**Requirement:** until a metric is chosen, the profile shows "Choose a metric to see this place's
+profile". "Insufficient data" appears only when data is actually missing.
+
+**Check:** change the Risk Domain with a district selected: the prompt appears and no "N/A" is shown.
+
+### WR-33 Contradictory message after "Show on Map"
+
+**Status:** Agreed (2026-12-08).
+
+**Found (2026-12-08):** in Coordinate Analysis, after "Show on Map" for 22.985, 72.38, a message says
+"Showing the pin at these coordinates. The containing administrative geography could not be
+resolved.", while the panel says "This location is SANAND, GUJARAT".
+
+**Requirement:** the "could not be resolved" message appears only when the location cannot be placed in
+a district or block.
+
+**Check:** Show on Map for 22.985, 72.38: no "could not be resolved" message; the panel names Sanand,
+Gujarat.
+
+---
+
 ## Decision log
 
 | Date | Decision | Requirement |
@@ -228,3 +376,133 @@ last by value.
 | 2026-12-08 | Ranking Table: one list for any selection; three rank columns; colour by position in India; misleading columns removed | WR-10 to WR-16 |
 | 2026-12-08 | No "Rank in district" column | WR-11 |
 | 2026-12-08 | In "Change from baseline" mode, ranks and colour follow the change | WR-17 |
+| 2026-12-08 | Sectors and their metrics stay as they are; only the ⓘ pop-up explains each sector's metrics and thresholds; other sector-view ideas deferred | WR-20 |
+| 2026-12-08 | Pop-up text approved: thresholds shown as ranges without source labels; one closing line points to Read the Docs | Appendix A |
+| 2026-12-08 | Fixes recorded: aspirational districts table (WR-30) and profile "N/A" (WR-32) already reported; filter tooltip text sent to the vendor (WR-31) | WR-30 to WR-32 |
+| 2026-12-08 | Each curated set gets an ⓘ with description, source, date and site count; IRT supplies the text and checks the power plant list | WR-22 |
+| 2026-12-08 | "Could not be resolved" message shown only when a location really cannot be placed | WR-33 |
+
+---
+
+## Appendix A: Sector pop-up text (WR-20)
+
+Approved 2026-12-08. Show each sector's text as written: a title, one sentence on what the sector
+covers, one line per metric (metric name as in the Metric list, then the reason, then the threshold
+where there is one), and the closing lines. A threshold range runs from where harm starts to where it
+is severe.
+
+Closing lines, the same for every sector:
+
+> Thresholds are guide values; see Read the Docs for how they were set. These describe the climate
+> hazard only. They do not account for where assets are, or how they are built or protected.
+
+### Agricultural Risk
+
+Climate hazards that damage crops and livestock.
+
+- **Annual Maximum Temperature (TXx):** very hot days damage crops at flowering. Threshold: 35–45 °C.
+- **Extreme Heat Days (TX ≥ 35°C):** the more such days fall in the flowering season, the greater the
+  crop loss. Threshold: 15–60 days.
+- **Warm Spell Duration Index (WSDI):** long hot spells shorten grain filling and stress livestock and
+  pasture. Threshold: 6–18 days a year.
+- **SPI3: Count of drought events with SPI < -1:** how often drought episodes occur.
+- **SPI3: Maximum drought spell length with SPI < -1:** the longest drought. Threshold: 3–12 months.
+- **Maximum 5-day Precipitation (Rx5day):** heavy rain over several days waterlogs and floods standing
+  kharif crops. Threshold: 250–500 mm.
+- **Cold Nights (TN <= 10°C):** cold nights injure tropical crops. Threshold: 10–30 nights.
+
+### Health Risk
+
+Climate hazards that affect people's health: extreme heat, heat that does not ease at night, and
+extreme rain.
+
+- **Annual Maximum Temperature (TXx):** very hot days raise heat illness and deaths. Threshold:
+  40–45 °C.
+- **Warm Spell Duration Index (WSDI):** heat lasting several days is more dangerous than a single hot
+  day. Threshold: 6–18 days a year.
+- **Warmest Night:** hot nights stop the body recovering from daytime heat. Threshold: 28–32 °C.
+- **Maximum 1-day Precipitation (Rx1day):** the wettest day causes flood injuries and spreads
+  water-borne disease. Threshold: 115.6–204.5 mm.
+- **Consecutive Wet Days (CWD):** long wet spells cause waterlogging, where mosquitoes and other disease
+  carriers breed. Threshold: 7–15 days.
+
+### Industrial Risk
+
+Climate hazards that disrupt industrial sites and operations.
+
+- **Maximum 1-day Precipitation (Rx1day):** floods factory floors and cuts road, rail and power
+  supply. Threshold: 115.6–204.5 mm.
+- **Maximum 5-day Precipitation (Rx5day):** several days of heavy rain overwhelm site and regional
+  drainage. Threshold: 250–500 mm.
+- **Consecutive Dry Days (CDD):** long dry spells strain cooling and process water. Threshold:
+  30–90 days.
+- **Annual Maximum Temperature (TXx):** very hot days cut worker productivity and reduce equipment
+  output. Threshold: 40–45 °C.
+
+### Investment / Financial Risk
+
+Climate hazards that can disrupt fixed-location investments.
+
+- **Maximum 1-day Precipitation (Rx1day):** sudden floods damage assets and stop business. Threshold:
+  115.6–204.5 mm.
+- **Maximum 5-day Precipitation (Rx5day):** prolonged heavy rain floods sites and breaks supply
+  chains. Threshold: 250–500 mm.
+- **Extremely Wet Day Precipitation (R99p):** rain falling on the most extreme days. When it grows,
+  past design standards for drainage and flood protection fall out of date.
+- **Consecutive Dry Days (CDD):** long dry spells interrupt water-intensive operations. Threshold:
+  30–90 days.
+- **Heat Wave Frequency Index (HWFI, #Days):** persistent heat lowers labour productivity and pushes up
+  power demand. Threshold: 5–15 days a year.
+
+### Infrastructure Risk
+
+Climate hazards that damage roads, rail, bridges, drains and power lines, or interrupt their service.
+
+- **Maximum 1-day Precipitation (Rx1day):** overwhelms urban drains and culverts. Threshold:
+  115.6–204.5 mm.
+- **Maximum 5-day Precipitation (Rx5day):** saturated ground brings landslides, embankment overtopping
+  and bridge scour. Threshold: 250–500 mm.
+- **Annual Maximum Temperature (TXx):** buckles rails, softens roads, overheats transformers and makes
+  power lines sag. Threshold: 40–45 °C.
+
+### Asset Risk (Thermal Power Plants)
+
+Climate hazards affecting thermal power plants' cooling water and output.
+
+- **Consecutive Dry Days (CDD):** long dry spells reduce cooling water, so plants may cut output or
+  shut down. Threshold: 30–90 days.
+- **Annual Maximum Temperature (TXx):** hot air lowers plant efficiency and cooling capacity.
+  Threshold: 40–45 °C.
+- **SPI3: Count of months with SPI < -1 (moderate drought):** months of below-normal rain, a sign of low
+  river flows for cooling water.
+
+### Asset Risk (Hydropower Plants)
+
+Climate hazards affecting hydropower plants through river flows and their catchments.
+
+- **Maximum 5-day Precipitation (Rx5day):** extreme multi-day rain strains spillways, brings sediment
+  and can destroy plants in cloudbursts. Threshold: 250–500 mm.
+- **Consecutive Dry Days (CDD):** long dry spells reduce reservoir inflows and output. Threshold:
+  30–90 days.
+- **Very Wet Day Precipitation Interannual Variability (R95p CV):** how much heavy rainfall varies from
+  year to year, which makes water planning harder.
+
+### Life & Livelihood Loss Risk
+
+Climate hazards that threaten lives and outdoor or informal work.
+
+- **Maximum 1-day Precipitation (Rx1day):** flash floods cause drowning and collapse fragile housing.
+  Threshold: 115.6–204.5 mm.
+- **Maximum 5-day Precipitation (Rx5day):** prolonged flooding displaces people. Threshold: 250–500 mm.
+- **Consecutive Dry Days (CDD):** long dry spells destroy farm incomes and push people to migrate.
+  Threshold: 60–120 days.
+- **Warm Spell Duration Index (WSDI):** long hot spells raise deaths and endanger outdoor workers.
+  Threshold: 6–18 days a year.
+
+### Note for IRT: SPI3 drought-event threshold left out
+
+The decided threshold for "SPI3: Count of drought events with SPI < -1" is 3–12 events, set as a count
+over a 20-year period (`docs/lens_scoring_methodology.md` §12.4). The published metric is a yearly
+count: 1990-2010 district values range from 0.36 to 1.15 events a year (median 0.94). On a yearly basis
+the threshold would be 0.15–0.6 events a year, which almost every district already exceeds. The line
+therefore shows no threshold until the IRT team sets one in the published unit.

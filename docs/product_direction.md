@@ -228,8 +228,10 @@ saves; one existing saved analysis opened, no server write observed).
 
 ### 5.2 A site shows only as a pin
 
-**Today:** Coordinate Analysis resolves the place, drops a pin and shows no number until
-the site is added to the portfolio.
+**Today:** Coordinate Analysis resolves the place and drops a pin. Clicking the pin opens a
+tooltip with the value, "View Profile" and "Add to Analysis"; hovering shows only the site
+name. (Corrected 2026-12-08: the first walk recorded "no number until added to the
+portfolio" after an automated click missed the pin.)
 
 **Proposed:** when a site is shown (or any point on the map is clicked), open a **site
 card** at once:

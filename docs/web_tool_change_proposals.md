@@ -7,7 +7,10 @@ vendor. Items marked **Ruling needed** wait for a decision.
 **Agreed items move to [web_app_requirements.md](web_app_requirements.md).** Moved so far
 (2026-12-08): the Ranking Table redesign (D2, G1, G3; WR-10 to WR-16), metric direction (new fix
 G7; WR-01) and removal of two faulty climate models (WR-02). Not taken forward: reason labels for
-blank values. The text below is kept as the record of the proposals.
+blank values. C3 (2026-12-08): only the sector ⓘ pop-up is taken forward (WR-20); the sectors and
+their metric lists stay as decided, and the lens view, metric tabs, Compare Portfolio pre-selection
+and threshold markers are deferred until needed. The text below is kept as the record of the
+proposals.
 
 **Evidence:** a read-only walk of dev.resilience.org.in on 2026-12-06 (map, filters,
 Sector-wise, Coordinate Analysis, Curated Data Sets, Ranking Table, Resilience Profile,
@@ -93,9 +96,12 @@ login; saving and portfolios still need an account. **Ruling needed.**
 
 ### B. Bringing places and sites
 
-**B1. Site card.** *Today:* Coordinate Analysis resolves the place ("This location is
-SANAND, GUJARAT") and drops a pin, but shows no number until the site is added to the
-portfolio. Clicking the map at the pin shows nothing.
+**B1. Site card.** *Correction (2026-12-08):* clicking the pin already opens a tooltip with
+the value, "View Profile" and "Add to Analysis" (confirmed by hand on the dev tool; the
+earlier automated click missed the pin). Hovering shows only the site name. The remaining
+gap is that users must know to click the pin. *Originally recorded:* Coordinate Analysis
+resolves the place ("This location is SANAND, GUJARAT") and drops a pin, but shows no
+number until the site is added to the portfolio.
 *Build:* when a site is shown, or any point on the map is clicked, open a card at once:
 - place: block, district, state; "Values are for the whole block. Sites in the same block
   share values.";
