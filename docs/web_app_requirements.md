@@ -381,6 +381,7 @@ Gujarat.
 | 2026-12-08 | Fixes recorded: aspirational districts table (WR-30) and profile "N/A" (WR-32) already reported; filter tooltip text sent to the vendor (WR-31) | WR-30 to WR-32 |
 | 2026-12-08 | Each curated set gets an ⓘ with description, source, date and site count; IRT supplies the text and checks the power plant list | WR-22 |
 | 2026-12-08 | "Could not be resolved" message shown only when a location really cannot be placed | WR-33 |
+| 2026-12-08 | Site card not needed: clicking a coordinate pin already shows its value; the tooltip is not opened automatically | — |
 
 ---
 
@@ -504,5 +505,5 @@ Climate hazards that threaten lives and outdoor or informal work.
 The decided threshold for "SPI3: Count of drought events with SPI < -1" is 3–12 events, set as a count
 over a 20-year period (`docs/lens_scoring_methodology.md` §12.4). The published metric is a yearly
 count: 1990-2010 district values range from 0.36 to 1.15 events a year (median 0.94). On a yearly basis
-the threshold would be 0.15–0.6 events a year, which almost every district already exceeds. The line
-therefore shows no threshold until the IRT team sets one in the published unit.
+the threshold would be 0.15–0.6 events a year, which almost every district already exceeds. Decided
+2026-12-08: the line shows no threshold.
