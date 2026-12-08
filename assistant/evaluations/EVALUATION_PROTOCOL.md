@@ -90,6 +90,14 @@ been used to change the code moves to the development set and is replaced. On 20
    ignored `cravis/runs/` folder, but the score record must not depend on
    them.
 
+A **journey set** grades whole conversations against the capability map's waves
+([`docs/ask_irt_capability_map.md`](../../docs/ask_irt_capability_map.md)). The first is
+[`journey_district_v1.json`](journey_district_v1.json) (CHG-1105, approved 2026-12-08): 27 items in
+seven conversations of the district officer's heat journey, the acceptance set for wave 1. Development
+may run it freely, but no prompt or code change may target an individual item. Wave 1 exits when every
+wave 1 item passes on two runs, no turn invents a value, plain language averages at least 2.5 and latency
+stays within budget. A fresh session writes a small held-out journey set before the wave 1 milestone.
+
 ## Plain-language criterion (CHG-1074)
 
 Answers are written for planners, so milestone grading adds an eighth criterion,
