@@ -1056,6 +1056,9 @@ scientific safeguards, and completed editorial passes.
 | `manual_smoke_test.md` | Manual Streamlit smoke test for district/block exploration, portfolios, exports, and Read the Docs |
 | `module_responsibility_map.md` | Historical module responsibility notes |
 | `proposal_bundle_methodology.md` | Methodology narrative for sector climate hazard pressure proposal bundles |
+| `product_direction.md` | Draft product direction (CHG-1095): target users, five journeys, shared building blocks (hazard fingerprint, guidance library, briefing, sector lenses), web tool gaps from the 2026-12-06 walk, Ask IRT direction and rulings needed |
+| `web_app_requirements.md` | Agreed web application requirements for the vendor (CHG-1097): WR-nn items with why, requirement, check and IRT-supplied data; decision log. Separate from Ask IRT |
+| `web_tool_change_proposals.md` | Draft consolidated web app changes for the target users (CHG-1096): changes A1-G6 with checks and dependencies, journeys after the changes, phasing, who supplies what; agreed items move to `web_app_requirements.md` |
 | `pytest_baseline_failures.md` | Known/recorded pytest baseline failures |
 | `refactor_acceptance.md` | Refactor acceptance criteria/history |
 
