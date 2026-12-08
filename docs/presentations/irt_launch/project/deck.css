@@ -406,3 +406,5 @@ section.dark .card { background: #1E3850; border-color: #2D4C68; }
 #announce .announce-text { font: 600 72px/1.25 'Space Grotesk', Arial, sans-serif; color: var(--on-dark); letter-spacing: -0.5px; }
 /* no progress slider on the launch slide */
 body:has(#curtain.active) #progress { display: none; }
+#announce .announce-text { font-size: 68px; }
+#announce .nowrap { white-space: nowrap; }
