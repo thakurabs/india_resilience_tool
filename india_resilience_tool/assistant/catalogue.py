@@ -1,7 +1,8 @@
 """Metric catalogue: what each permitted metric is and what is published for it.
 
 Labels, units, descriptions, ranking direction and statistics come from ``metrics_registry``
-(``ASSISTANT_LABELS`` overrides two colliding labels, CHG-1069d).
+(``ASSISTANT_LABELS`` overrides three labels: two colliding names, CHG-1069d, and the 30 °C hot-day
+count, CHG-1106).
 Scenario and period combinations are a fixed mapping (CHG-1064): on 2026-12-02 all 60
 permitted metrics published the same combinations in every state, in three groups (standard,
 present-day flood snapshot, sea level without historical runs). The catalogue therefore reads
@@ -94,6 +95,10 @@ PROFILE_BLANK_NOTES: dict[str, str] = {
 ASSISTANT_LABELS: dict[str, str] = {
     "tx90p_hot_days_pct": "Unusually Hot Days (TX90p)",
     "tn90p_warm_nights_pct": "Unusually Warm Nights (TN90p)",
+    # "Hot days" is everyday wording for either absolute count (30 °C or 35 °C, concept A8), so it must not
+    # name one of them: the model chooses and discloses (user decision D3, 2026-12-08, CHG-1106). In Nagpur
+    # the 30 °C count is about 294 days a year, a measure that barely changes.
+    "txge30_hot_days": "Days at or Above 30°C (TX ≥ 30°C)",
 }
 
 MasterSelection = tuple[str, str, str]

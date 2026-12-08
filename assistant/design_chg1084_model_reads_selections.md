@@ -401,11 +401,15 @@ Docs: `assistant/ARCHITECTURE.md` runtime flow, `MANIFEST.md`, `docs/HANDOFF.md`
 
 - **D1 (decided 2026-12-04)** Quotes as the check, with the role check (§4.2, check 7). The
   quote-free `basis` field (§4.6) is the fallback only.
-- **D2** Two-tier labels (§4.3: literal or definite value = "from your question"; otherwise "the
-  assistant's reading of '…'"). Recommended, as it follows ruling 7's wording.
-- **D3** Keep `named_metric` (CHG-1069d)? It matches the catalogue's own names (a reference list,
-  not dev wording), but it fixes "hot days" to the 30 °C metric. Recommended: keep and watch it on
-  the probe.
+- **D2 (decided 2026-12-08)** Two-tier labels (§4.3: literal or definite value = "from your question";
+  otherwise "the assistant's reading of '…'"), as built in phase 1. Confirmed by the user.
+- **D3 (decided 2026-12-08)** Keep `named_metric` (CHG-1069d) for unambiguous published names, but not
+  for the everyday phrase "hot days": the model chooses between Hot Days (TX ≥ 30 °C) and Extreme
+  Heat Days (TX ≥ 35 °C) and says which it used (both allowed by concept A8). Reason: in Nagpur the
+  30 °C count is about 294 days a year, so a district officer's casual "hot days" would get a measure
+  that barely changes. Implemented as CHG-1106 (2026-12-08): an Ask IRT-only label for the 30 °C metric
+  (the CHG-1069d mechanism), so "hot days" names no metric; the six "hot days" dev and probe questions
+  still pass, now on the 35 °C count.
 - **D4** Reasoning for the semantic reading (§6.3): measure (a) low, (b) medium on the task step
   only, (c) targeted medium on doubt, on the probe, then choose. Low stays the setting until then.
   *Measured 2026-12-04 (§6.3a):* (b) on GPT-OSS gains 3 probe questions at twice the time; Qwen 3.8 low gains

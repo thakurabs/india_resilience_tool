@@ -878,7 +878,10 @@ def test_everyday_names_point_at_the_count_metrics_not_the_percentile_indices() 
     assert set(ASSISTANT_LABELS) <= set(PERMITTED_METRICS)
     catalogue = {slug: SimpleNamespace(label=ASSISTANT_LABELS.get(slug, METRICS_BY_SLUG[slug].label))
                  for slug in PERMITTED_METRICS}
-    assert named_metric("How many hot days will Lucknow have?", catalogue) == "txge30_hot_days"
+    # D3 (CHG-1106): the everyday phrase "hot days" names no metric; the model picks the 30 or 35 °C count.
+    assert named_metric("How many hot days will Lucknow have?", catalogue) is None
+    assert named_metric("How many extreme heat days will Lucknow have?", catalogue) == "txge35_extreme_heat_days"
+    assert named_metric("How many days at or above 30°C will Lucknow have?", catalogue) == "txge30_hot_days"
     assert named_metric("Will warm nights increase in Chennai?", catalogue) is None
     assert named_metric("Are unusually hot days rising?", catalogue) == "tx90p_hot_days_pct"
 
@@ -1051,7 +1054,7 @@ def test_a_one_hazard_question_is_answered_with_the_other_measures_listed(bundle
         "Which Alpha districts get the hottest days?")
     assert answer.kind == "analysis" and answer.plan.metric.slug == SLUG
     assert any("the question is about one hazard (daytime heat)" in e for e in _errors(answer))
-    assert "Other published measures of this: Hot Days (TX ≥ 30°C)." in answer.text
+    assert "Other published measures of this: Days at or Above 30°C (TX ≥ 30°C)." in answer.text  # CHG-1106 label
 
 
 def test_a_broad_question_across_hazards_may_still_ask(bundle: Path) -> None:
