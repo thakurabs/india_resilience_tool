@@ -1,7 +1,7 @@
 # IRT and Ask IRT: users, journeys and direction (draft for review)
 
 **Status:** draft, CHG-1095, 2026-12-06. Proposals only. Items marked **Ruling needed**
-wait for the user. Nothing here changes code, data or the vendor instruction set yet.
+wait for the user. **R-1, R-5 (for Ask IRT) and R-7 decided 2026-12-08 (CHG-1104, §7).** Nothing here changes code, data or the vendor instruction set yet.
 
 **Why this document exists.** Ask IRT work from 2026-12-01 to 12-05 concentrated on
 reading analyst wording into metric, scenario, period and statistic. A review on
@@ -19,11 +19,16 @@ read-only walk of `dev.resilience.org.in` on 2026-12-06 (section 5).
 
 ## 1. What we are building
 
-> **IRT is a resilience intelligence platform for Indian places and sites.** A user
-> brings a place or a list of sites and a concern. IRT finds the climate hazards that
-> matter to them, shows how those change by mid-century and how sure the models are,
-> explains what that means using reviewed thresholds and official plans, and hands over
-> a briefing they can share. It never invents numbers, methods or recommendations.
+> **IRT is a resilience intelligence platform for Indian places, sites and regions.** A
+> user brings a place, a list of sites or a region, and a concern. IRT finds the climate
+> hazards that matter to them, shows how those change in the coming decades and how sure
+> the models are, explains what that means using reviewed thresholds and, where available,
+> official plans, and hands over a briefing they can share. It never invents numbers,
+> methods or recommendations, and it says what it cannot tell.
+
+*Ruled 2026-12-08 (R-1), with edits to the draft: "regions" added; "by mid-century" became
+"in the coming decades"; official plans "where available" (quoting them waits for R-2);
+"it says what it cannot tell" added.*
 
 The web tool and Ask IRT are **two doors into the same product**. The web tool is for
 users who want to explore; Ask IRT is for users who want to ask. They share one set of
@@ -381,6 +386,9 @@ choose-and-disclose) remains necessary: it is one step of every journey. What is
 
 ### 6.3 Proposed order (replaces the queue in `docs/HANDOFF.md`, subject to review)
 
+[ask_irt_capability_map.md](ask_irt_capability_map.md) (CHG-1104) factors the five journeys into
+components and proposes waves that each close a journey; it refines the order below.
+
 1. Held-out milestone on GPT-OSS 20B and Qwen 3.8 (fresh session).
 2. Rulings: fingerprint scale, new ruling 7, sector lenses without scores, public access.
 3. Shared specifications: fingerprint, portfolio briefing, sector lenses (with the web
@@ -401,12 +409,12 @@ deployment.
 
 ## 7. Rulings needed
 
-| # | Question | Proposed |
-|---|---|---|
-| R-1 | Product statement (section 1) | Adopt |
-| R-2 | New Direction ruling 7: quoted guidance from a curated library | Adopt |
-| R-3 | Fingerprint common scale | National percentile band per hazard, fixed reference |
-| R-4 | Sector lenses without an aggregate score; sector list | Adopt; review list for corporates |
-| R-5 | First briefing to build | Portfolio briefing |
-| R-6 | Public read-only access for citizens | Discuss |
-| R-7 | First Ask IRT journey | Corporate portfolio (3.1) |
+| # | Question | Proposed | Decision |
+|---|---|---|---|
+| R-1 | Product statement (section 1) | Adopt | **Adopted with edits, 2026-12-08** (wording in section 1) |
+| R-2 | New Direction ruling 7: quoted guidance from a curated library | Adopt | Open (needed for wave 3 of the capability map) |
+| R-3 | Fingerprint common scale | National percentile band per hazard, fixed reference | Open (needed for wave 2) |
+| R-4 | Sector lenses without an aggregate score; sector list | Adopt; review list for corporates | Open (needed for wave 3) |
+| R-5 | First briefing to build | Portfolio briefing | **Ask IRT: district briefing first, 2026-12-08**; the briefing engine is built in wave 1 and ships with the district briefing, gaps (guidance, observations) labelled. The web tool's first Download Report briefing stays open |
+| R-6 | Public read-only access for citizens | Discuss | Open (needed for wave 4) |
+| R-7 | First Ask IRT journey | Corporate portfolio (3.1) | **District journey (3.3) first, 2026-12-08**, as in [ask_irt_capability_map.md](ask_irt_capability_map.md); corporate closes in wave 3 |
