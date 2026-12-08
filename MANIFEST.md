@@ -412,6 +412,7 @@ CHG-0038 scope note: `jrc_flood_depth_index_rp100` and `r95p_interannual_variabi
 | `paths.py` | Canonical path and data-contract configuration |
 | `environment.yml` | Canonical Conda environment |
 | `environment.freeze.yml` | Reference environment snapshot |
+| `chainlit.md`, `.chainlit/config.toml` | Ask IRT Chainlit page welcome text and settings (CHG-1100); `.chainlit/translations/` and `.files/` are regenerated at run time and ignored |
 | `requirements.txt` | Pointer/reference requirements file |
 | `requirements.freeze.txt` | Freeze/export reference |
 | `LICENSE` | License text |
@@ -537,6 +538,7 @@ Reference overlay contracts:
 | `__init__.py` | Package marker |
 | `_ui_text.py` | Shared UI label/caption text constants |
 | `case_study_runtime.py` | Runtime helpers for district-focused case-study export |
+| `chainlit_app.py` | Ask IRT Chainlit chat (CHG-1100), run with `chainlit run`. Shows each assistant step live through `Assistant.ask(on_step=...)` (CHG-1099), clarification options as buttons, table, Plotly model chart and method notes. One shared assistant answers one question at a time. Pure display helpers (`step_title`, `context_line`, `table_frame`, `chart_figure`) carry no Chainlit calls |
 | `color_range_controls.py` | Robust color-range default calculation for maps |
 | `crosswalk_runtime.py` | App-layer crosswalk navigation and overlay-state helpers |
 | `dashboard_bundle_runtime.py` | Runtime helpers for dashboard bundle-domain visibility (a domain is listed when any member metric has admin masters) and grouped labels |

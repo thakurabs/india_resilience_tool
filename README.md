@@ -169,6 +169,25 @@ from the published geometry (CHG-1064, CHG-1065).
 The chat stays available when switching dashboard views in the same session.
 Use **New chat** to clear the conversation. Reloading the browser starts a new session.
 
+### Chainlit chat (CHG-1100)
+
+A separate chat page shows each step live as the assistant works (reading the question,
+choosing indicators, checks sent back, computing, writing), clarification options as
+buttons, the results table, the model chart and the method notes. Run it from the
+repository root in the Windows `irt` environment, where Ollama is reachable:
+
+```bash
+chainlit run india_resilience_tool/app/chainlit_app.py
+```
+
+It opens at `http://localhost:8000` (`--port` changes this; `--headless` skips opening a
+browser). Settings live in `.chainlit/config.toml` and the welcome text in `chainlit.md`.
+The page reads the same bundle and model as the Streamlit view. One assistant serves every
+browser tab and answers one question at a time, so it is a development interface, not a
+multi-user service. Feedback buttons and saved history need a Chainlit data layer and are
+not set up yet. Chainlit is installed with pip; its tracing dependency needs OpenTelemetry
+1.38 (see `environment.yml`).
+
 To use the CLI:
 
 ```bash

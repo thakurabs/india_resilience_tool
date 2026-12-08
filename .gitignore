@@ -138,3 +138,7 @@ graphify-out/
 docs/diagnostics/wbgt_outdoor_route_b_pilot/ACCESS-CM2/yearly_metrics.csv
 docs/diagnostics/wbgt_outdoor_route_b_pilot/working_pilot/pilot_yearly.csv
 docs/diagnostics/wbgt_outdoor_route_b_pilot/working_pilot/index.html
+
+# Chainlit runtime files (CHG-1100): uploads and regenerated UI translations
+.files/
+.chainlit/translations/

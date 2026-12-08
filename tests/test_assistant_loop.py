@@ -123,6 +123,28 @@ def test_unknown_metric_is_sent_back_and_the_revision_is_used(bundle: Path) -> N
     assert answer.plan.metric.slug == SLUG
 
 
+# ----- live steps for a display (CHG-1099) -----------------------------------------------------------
+def test_on_step_sees_every_trace_entry_in_order_as_a_plain_list(bundle: Path) -> None:
+    assistant, _ = _assistant(bundle, [_task("rank", state="Alpha", limit=1), _choose("days_above_40"),
+                                       _choose(SLUG), "Akola leads."])
+    seen: list[dict] = []
+    answer = assistant.ask("Which district in Alpha is hottest?", on_step=seen.append)
+    assert seen == answer.trace and len(seen) >= 4  # task, rejected metrics, revised metrics, execute, ...
+    assert type(answer.trace) is list  # asdict and JSON need a plain list
+
+
+def test_a_failing_on_step_hook_never_changes_the_answer(bundle: Path) -> None:
+    replies = [_task("rank", state="Alpha", limit=2), _choose(SLUG), "Akola has the most days."]
+    plain = _assistant(bundle, replies)[0].ask("Top 2 hottest districts in Alpha?")
+
+    def broken(step: dict) -> None:
+        raise RuntimeError("display failed")
+
+    hooked = _assistant(bundle, replies)[0].ask("Top 2 hottest districts in Alpha?", on_step=broken)
+    assert (hooked.kind, hooked.text, hooked.table) == (plain.kind, plain.text, plain.table)
+    assert [step["step"] for step in hooked.trace] == [step["step"] for step in plain.trace]
+
+
 def test_a_selection_contradicting_the_users_words_is_sent_back(bundle: Path) -> None:
     assistant, _ = _assistant(bundle, [_task("rank", state="Alpha", scenario="ssp245"),
                                        _task("rank", state="Alpha", scenario="ssp585"), _choose(SLUG), "ok"])

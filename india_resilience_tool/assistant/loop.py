@@ -16,7 +16,7 @@ import threading
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 import numpy as np
 import pandas as pd
@@ -87,6 +87,21 @@ class Answer:
     def remember_plan(self, previous: Optional[Plan]) -> Optional[Plan]:
         """Keep the latest analysis for follow-up questions."""
         return self.plan if self.kind == "analysis" and self.plan is not None else previous
+
+
+class _LiveTrace(list):
+    """A trace list that reports each new step to a display hook as it is recorded (CHG-1099)."""
+
+    def __init__(self, on_step: Callable[[dict[str, Any]], None]) -> None:
+        super().__init__()
+        self._on_step = on_step
+
+    def append(self, step: dict[str, Any]) -> None:  # type: ignore[override]
+        super().append(step)
+        try:
+            self._on_step(step)
+        except Exception:  # noqa: BLE001 - a display hook must never change or stop an answer
+            _LOG.warning("Ask IRT on_step hook failed for step %r", step.get("step"), exc_info=True)
 
 
 def _units(entry: MetricEntry) -> str:
@@ -164,19 +179,23 @@ class Assistant:
         return self.sources.report(len(self.catalogue))
 
     # ----- public --------------------------------------------------------------------------
-    def ask(self, question: str, previous: Optional[Plan] = None, pending: Optional[Pending] = None) -> Answer:
+    def ask(self, question: str, previous: Optional[Plan] = None, pending: Optional[Pending] = None,
+            on_step: Optional[Callable[[dict[str, Any]], None]] = None) -> Answer:
         """Answer one message and attach its response statistics (CHG-1023).
 
         Args:
             question: The user's message.
             previous: The last analysis plan, for follow-up questions.
             pending: The clarification this message answers, from ``Answer.pending``.
+            on_step: Optional display hook called with each trace entry as it is recorded, on the
+                thread running ``ask`` (CHG-1099). Errors it raises are logged and ignored.
 
         When ``IRT_ASSISTANT_STATS_LOG`` names a file, the statistics are appended to it; a
         write failure is logged and never affects the answer.
         """
         reads_before = self.reader.read_seconds
-        answer = self._ask(question, previous, pending)
+        answer = self._ask(question, previous, pending, on_step)
+        answer.trace = list(answer.trace)  # a plain list again, for asdict and JSON (CHG-1099)
         answer.stats = stats.answer_record(
             answer, question=question, model_name=getattr(self.model, "name", "unknown"),
             think=getattr(self.model, "think", None), read_seconds=self.reader.read_seconds - reads_before,
@@ -191,9 +210,10 @@ class Assistant:
                 _LOG.warning("Could not write the Ask IRT statistics log %s: %s", path, exc)
         return answer
 
-    def _ask(self, question: str, previous: Optional[Plan], pending: Optional[Pending]) -> Answer:
+    def _ask(self, question: str, previous: Optional[Plan], pending: Optional[Pending],
+             on_step: Optional[Callable[[dict[str, Any]], None]] = None) -> Answer:
         started = time.perf_counter()
-        trace: list[dict[str, Any]] = []
+        trace: list[dict[str, Any]] = _LiveTrace(on_step) if on_step is not None else []
         if pending is not None:
             question = self._chosen_option(question, pending)
             turn = Turn(question, pending_question=pending.question, pending_asked=pending.asked)

@@ -57,5 +57,12 @@ dependencies:
   - pip:
       - streamlit==1.51.0
       - streamlit-folium==0.25.3
+      # Ask IRT Chainlit chat (CHG-1100). Its tracing dependency (traceloop-sdk via literalai)
+      # imports a name removed in OpenTelemetry 1.39, so OpenTelemetry stays on 1.38.
+      - chainlit==2.12.0
+      - opentelemetry-api==1.38.0
+      - opentelemetry-sdk==1.38.0
+      - opentelemetry-exporter-otlp-proto-grpc==1.38.0
+      - opentelemetry-exporter-otlp-proto-http==1.38.0
       - folium==0.20.0
       - climate-indices==2.2.0
