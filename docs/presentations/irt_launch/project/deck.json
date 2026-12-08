@@ -1,12 +1,32 @@
 {
   "v": 5,
-  "title": "India Resilience Tool — Launch",
+  "title": "India Resilience Tool \u2014 Launch",
   "cover": "cover",
   "faces": {
-    "inter": {"family": "Inter", "href": "https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap"},
-    "space-grotesk": {"family": "Space Grotesk", "href": "https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300..700&display=swap"}
+    "inter": {
+      "family": "Inter",
+      "href": "https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap"
+    },
+    "space-grotesk": {
+      "family": "Space Grotesk",
+      "href": "https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300..700&display=swap"
+    }
   },
-  "format": {"shared": ["project/deck.css"], "v": 1},
+  "format": {
+    "shared": [
+      "project/deck.css"
+    ],
+    "v": 1
+  },
   "lists": "css",
-  "order": ["cover", "why", "what", "walk-district", "walk-company", "findings", "uses", "close"]
+  "order": [
+    "cover",
+    "why",
+    "what",
+    "walk-district",
+    "walk-company",
+    "findings",
+    "uses",
+    "curtain"
+  ]
 }

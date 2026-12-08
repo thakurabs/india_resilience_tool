@@ -1,6 +1,6 @@
 # IRT launch deck (miniature launch, State-government-hosted)
 
-**Status:** first HTML version built 2026-12-07 (`irt_launch.html`, standalone). Not published as an artifact yet (add URL and slug here on first publish).
+**Status:** v3 built 2026-12-08: the v1 slides (cover → uses) followed by the curtain launch as the **last** slide, revealing a styled QR code with the IRT emblem (8 slides). Not published as an artifact yet (add URL and slug here on first publish).
 
 **Present from:** `irt_launch.html` (any browser, offline). Arrow keys / click to advance, `N` speaker notes, `F` fullscreen.
 **Rebuild:** `python3 docs/presentations/irt_launch/build_standalone.py` (edit `project/slides/*.html`, `project/deck.css`, `project/deck.json`, not the HTML).
@@ -10,7 +10,27 @@
 **Pitch:** national (all of India is live), host State acknowledged, not featured.
 **Walkthrough:** recorded (screen capture / screenshot sequence), live site as backup only.
 
-## Agreed outline (2026-12-07)
+## v3 run of show (2026-12-08, second round of organiser feedback)
+
+Feedback: the curtain raiser should be the **last** slide, preceded by the earlier deck; the curtain should **lift and open to the sides**, exposing a **fancy QR code with the IRT logo in the centre**.
+
+Order: cover (45°C reveal) · why · what · walkthrough: district officer · walkthrough: company · findings · uses · **curtain**. The old close slide is dropped (its QR moved behind the curtain).
+
+Curtain slide: closed curtain with plaque → next/click → each half gathers up and out to its top outer corner (clip-path sweep, 3 s) → QR plate (clickable link to irt.resilience.org.in, opens a new tab) with "India Resilience Tool is live", URL and "Scan, or click, to explore…". Demo script in its speaker notes.
+
+QR: `make_qr.js` (npm `qrcode`, error correction H, 4-module quiet zone, gradient rounded modules, navy finders, emblem `assets/logos/irt_icon.png` cropped from `IRT_logo_9.png`) → `assets/logos/qr_irt_fancy.svg`. Decoded with jsQR on 2026-12-08: alone, from the full 1920×1080 slide and from three crops, all → `https://irt.resilience.org.in`. An accent inside the finder cores broke decoding; keep them solid. Test with real phones before the event.
+
+## v2 run of show (2026-12-08, superseded)
+
+Feedback: "a brief 5 to 6 slide deck that includes a curtain opening to expose the link that will be clicked to mark the launch. We will then show the tool online."
+
+1. **Curtain** (slide 1): closed stage curtain with a "Launch of India Resilience Tool" plaque → next/click opens it → **Launch the tool** button (irt.resilience.org.in). The chief guest's click opens the live tool in a new tab. Clicks elsewhere on the open stage do not change slide (`.no-advance`).
+2. **Live demo** in that tab (script in slide 1's speaker notes).
+3. Back to the deck: why it matters · what IRT is (with a one-line "map · profile · rank · upload · compare · download" recap) · what the data shows for India · where it can be used · close (URL + QR).
+
+The live site redirects to `/login` when not signed in (checked 2026-12-07): **sign in beforehand in the presenting browser.** The two walkthrough slides (`walk-district.html`, `walk-company.html`) stay in `project/slides/` as backup but are out of `deck.json` order.
+
+## v1 outline (2026-12-07, superseded)
 
 1. Curtain raiser — national map, hot days now → 2050s reveal; "Every district and block in India can now see its climate future."
 2. Why it matters — State/district action plans; RBI 2023 survey (~95% of financial institutions report inadequate climate-risk data; `docs/technical_guidance_note.md` §1).

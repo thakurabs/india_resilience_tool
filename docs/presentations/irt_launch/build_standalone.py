@@ -407,6 +407,7 @@ VIEWER_JS = """
     if (e.target.closest('#notes')) return;
     if (e.target.closest('#progress')) return;
     if (e.target.closest('a')) return;
+    if (e.target.closest('.no-advance')) return;   // e.g. the launch stage: a near-miss on the button must not change slide
     if (document.querySelector('.info-pop.show')) { closeInfo(); return; }
     if (e.clientX < window.innerWidth / 4) prev(); else next();
   });
