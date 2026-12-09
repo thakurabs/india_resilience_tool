@@ -25,15 +25,28 @@ from india_resilience_tool.utils.naming import alias
 
 @dataclass(frozen=True)
 class Place:
-    """A canonical district."""
+    """A canonical district, or a block when ``block`` is set (gap fix 3); ``key`` is its admin key."""
 
     state: str
     district: str
     key: str
+    block: Optional[str] = None
+
+    @property
+    def level(self) -> str:
+        """``block`` or ``district``."""
+        return "block" if self.block else "district"
+
+    @property
+    def key_column(self) -> str:
+        """The master column holding this place's key."""
+        return f"{self.level}_key"
 
     @property
     def label(self) -> str:
-        """Human-readable name."""
+        """Human-readable name; a block names its district too."""
+        if self.block:
+            return f"{self.block} block, {self.district} district, {self.state}"
         return f"{self.district}, {self.state}"
 
 
@@ -167,6 +180,19 @@ class BundleReader:
         frames = [frame for frame in frames if not frame.empty]
         return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame(columns=columns)
 
+    def blocks(self, slug: Optional[str] = None) -> list[Place]:
+        """Every published block: from the block geometry, else from ``slug``'s block masters (gap fix 3)."""
+        named = self.sources.blocks()
+        if named:
+            return [Place(state, district, key, block=block) for state, district, block, key in named]
+        if slug is None:
+            return []
+        frame = self.master(slug, level="block")
+        if frame.empty:
+            return []
+        return [Place(str(s), str(d), str(k), block=str(b))
+                for s, d, b, k in zip(frame["state"], frame["district"], frame["block"], frame["block_key"])]
+
     def places(self, slug: Optional[str] = None) -> list[Place]:
         """Every published district: from the published geometry (CHG-1065), else from ``slug``'s masters.
 
@@ -295,3 +321,31 @@ def resolve_place(query: str, places: list[Place], state_hint: Optional[str] = N
     # returned as an ambiguity for the caller to ask about, never chosen silently (CHG-0861).
     prefix = tuple(p for p in pool if alias(p.district).startswith(wanted + " "))
     return PlaceMatch(query, prefix, "district" if prefix else "none")
+
+
+def resolve_block(query: str, blocks: list[Place], state_hint: Optional[str] = None) -> PlaceMatch:
+    """Resolve a block name to published blocks (gap fix 3).
+
+    Accepts "Hingna", "Hingna block", "Hingna, Nagpur", "Hingna block, Nagpur district, Maharashtra" (a block
+    place's own label). Exact normalised names win, then names equal without spaces ("Cuttack Sadar" ->
+    "Cuttacksadar"), then a name at a word boundary. More than one match (a block name used in several
+    districts) is an ambiguity for the caller to ask about, never chosen silently.
+    """
+    parts = [part.strip() for part in re.sub(r"(\w)['’]s\b", r"\1", query.strip()).split(",")]
+    name = re.sub(r"\s+block$", "", parts[0], flags=re.IGNORECASE)
+    states = {alias(p.state) for p in blocks}
+    district_hint = None
+    for part in parts[1:]:
+        if alias(part) in states:
+            state_hint = part
+        else:
+            district_hint = re.sub(r"\s+district$", "", part, flags=re.IGNORECASE)
+    pool = [p for p in blocks if (not state_hint or alias(p.state) == alias(state_hint))
+            and (not district_hint or alias(p.district) == alias(district_hint))]
+    wanted = alias(name)
+    for test in (lambda b: b == wanted, lambda b: b.replace(" ", "") == wanted.replace(" ", ""),
+                 lambda b: b.startswith(wanted + " ")):
+        found = tuple(p for p in pool if test(alias(p.block or "")))
+        if found:
+            return PlaceMatch(name, found, "block")
+    return PlaceMatch(name, (), "none")

@@ -156,7 +156,8 @@ class Assistant:
         self._block_catalogue: Optional[dict[str, MetricEntry]] = None
         self.places = self.reader.places(next(iter(self.catalogue)))  # published geometry first (CHG-1065)
         self.daily = DailyClimateReader(self.sources.daily_root, excluded_models=daily_excluded_models())
-        self.planner = Planner(model, self.catalogue, self.places, self.daily, step_think=step_think)
+        self.planner = Planner(model, self.catalogue, self.places, self.daily, step_think=step_think,
+                               blocks=lambda: self.reader.blocks(next(iter(self.block_catalogue), None)))
         #: Seconds to build the catalogue and readers; reported once, with the first answer.
         self.startup_seconds: Optional[float] = time.perf_counter() - started
 
@@ -352,8 +353,8 @@ class Assistant:
                                          scope=plan.state or "India")
         entry, place = plan.metric, plan.places[0]
         if task == "compare_periods":
-            frame = self.reader.master(entry.slug, place.state)
-            matches = frame[frame["district_key"] == place.key]
+            frame = self.reader.master(entry.slug, place.state, level=place.level)
+            matches = frame[frame[place.key_column] == place.key]
             if matches.empty:
                 return ops.OperationResult("compare", f"{entry.label} for {place.label}", [], [], "",
                                            notes=[f"No published row for {place.label}."])
@@ -381,11 +382,11 @@ class Assistant:
                     continue
                 headlines.append((hazard, entry))
                 try:
-                    frame = self.reader.master(slug, place.state)
+                    frame = self.reader.master(slug, place.state, level=place.level)
                 except FileNotFoundError:
                     rows[slug] = None
                     continue
-                match = frame[frame["district_key"] == place.key]
+                match = frame[frame[place.key_column] == place.key]  # a block place reads block masters
                 rows[slug] = match.iloc[0] if not match.empty else None
         return ops.headline_profile(rows, headlines, scenario=plan.scenario, period=plan.period,
                                     statistic=plan.statistic, baseline=baseline, place_label=place.label,
@@ -489,15 +490,16 @@ class Assistant:
             column = metric.column(*selection)
             values = []
             for place in places:
-                frame = self.reader.master(metric.slug, place.state)
-                series = frame.loc[frame["district_key"].eq(place.key), column] if column in frame else pd.Series([])
+                frame = self.reader.master(metric.slug, place.state, level=place.level)
+                series = (frame.loc[frame[place.key_column].eq(place.key), column] if column in frame
+                          else pd.Series([]))
                 value = pd.to_numeric(series, errors="coerce").iloc[0] if len(series) == 1 else np.nan
                 values.append(round(float(value), ops.DISPLAY_DECIMALS) if np.isfinite(value) else None)
             row = dict(zip(columns, (metric.label, _units(metric), *values)))
             if len(places) == 2 and metric.has_yearly_models and not plan.snapshot:
                 try:
                     annual = pd.concat([self.reader.model_windows(metric.slug, state=state, scenario=plan.scenario,
-                                                                  period=plan.period)
+                                                                  period=plan.period, level=places[0].level)
                                         for state in dict.fromkeys(p.state for p in places)], ignore_index=True)
                     levels = ops.paired_place_levels(annual, places=places, scenario=plan.scenario, period=plan.period)
                 except (KeyError, ValueError, OSError):

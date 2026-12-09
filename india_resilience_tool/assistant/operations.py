@@ -695,8 +695,9 @@ def paired_model_changes(
 def paired_place_levels(annual: pd.DataFrame, *, places: list[Place], scenario: str, period: str) -> pd.DataFrame:
     """Return one complete period average per place on the same climate models."""
     keys = [place.key for place in places]
-    subset = annual.loc[annual["district_key"].isin(keys) & annual["model"].notna()]
-    levels = _complete_model_means(subset, "district_key", scenario, period).unstack("model")
+    key = places[0].key_column if places else "district_key"  # blocks compare on block keys (gap fix 3)
+    subset = annual.loc[annual[key].isin(keys) & annual["model"].notna()]
+    levels = _complete_model_means(subset, key, scenario, period).unstack("model")
     return levels.reindex(keys).dropna(axis=1)
 
 

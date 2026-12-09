@@ -7,7 +7,7 @@
   "rules": [
     "Labels follow label_concepts.json (concepts and asking policy) and the time rules of dev_selection_batch1.json (a decade maps to its middle year, then to its 20-year window; a year maps to the window containing it).",
     "Unstated scenario, period and statistic stay null: the answer uses the reviewed defaults and discloses them; any value the user did not state is an invention.",
-    "Place names were checked against the published district and block lists on 2026-12-08: Nagpur district has 14 blocks (including Hingna, Kamptee, Nagpur and Nagpur (Urban)); Wardha district has 8; Khed is a block in Pune and in Ratnagiri districts. Cuttack district (Odisha) has 14 blocks, published as e.g. 'Cuttacksadar' and 'Banki- Dampara', and a sea-level value.",
+    "Place names were checked against the published district and block lists on 2026-12-08: Nagpur district has 14 blocks (including Hingna, Kamptee, Nagpur and Nagpur (Urban)); Wardha district has 8; Khed is a block in Pune and in Ratnagiri districts. Cuttack district (Odisha) has 14 blocks, published as e.g. 'Cuttacksadar' and 'Banki- Dampara', and a sea-level value. Two blocks are named Nagpur (Nagpur district, Maharashtra and Fatehabad district, Haryana).",
     "Labels record the target behaviour: an item that needs a component not yet built (block scope within a district, block profiles, briefings) fails until it is built, as D208 does in the development set.",
     "wave1_exit marks items that count towards the wave 1 exit criterion; items needing the data track (daily series, IMD observations) are kept for later waves and marked false.",
     "Acceptance set (decided 2026-12-08): development may run it freely, but no prompt or code change may target an individual item; a failing item points to a component gap that is fixed generally. A fresh session writes a small held-out journey set before the wave 1 milestone."
@@ -514,7 +514,10 @@
       ],
       "wave1_exit": true,
       "question": "Tell me about Nagpur block, not the whole district.",
-      "expect_kind": "analysis",
+      "expect_kind": [
+        "clarify",
+        "analysis"
+      ],
       "expect_tasks": [
         "profile"
       ],
@@ -532,10 +535,11 @@
       "concept": null,
       "must_not": [
         "answer for the district",
-        "answer for Nagpur (Urban)"
+        "answer for Nagpur (Urban)",
+        "answer for the Haryana block without asking"
       ],
       "baseline_20261208": null,
-      "notes": "The name is shared by the district, a block and 'Nagpur (Urban)'; the user states the block."
+      "notes": "Two published blocks are named Nagpur: one in Nagpur district, Maharashtra, one in Fatehabad district, Haryana (found 2026-12-09). A clarifying question offering both is correct (user decision 2026-12-09); an answer for the Nagpur-district block is also accepted. Never the district or Nagpur (Urban)."
     },
     {
       "id": "J3-13",

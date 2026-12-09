@@ -100,6 +100,26 @@ class DataSources:
                 rows.append((state, str(props["district_name"]), str(props["district_key"])))
         return rows
 
+    def blocks(self) -> list[tuple[str, str, str, str]]:
+        """``(state, district, block, block_key)`` for every block in the published geometry (gap fix 3).
+
+        Reads ``geometry/admin/block/state=*.geojson``; returns ``[]`` when the bundle has no block geometry.
+
+        Raises:
+            ValueError: when a feature lacks ``block_name`` or ``block_key``.
+        """
+        rows: list[tuple[str, str, str, str]] = []
+        folder = self.bundle_root / "geometry" / "admin" / "block"
+        for state in self.geometry_states.get("block", ()):
+            path = folder / f"state={state}.geojson"
+            for feature in json.loads(path.read_text(encoding="utf-8")).get("features") or []:
+                props = feature.get("properties") or {}
+                if not props.get("block_name") or not props.get("block_key"):
+                    raise ValueError(f"A block in {path.name} lacks block_name or block_key")
+                rows.append((state, str(props.get("district_name") or ""), str(props["block_name"]),
+                             str(props["block_key"])))
+        return rows
+
     def describe(self) -> dict[str, Any]:
         """Plain record of what was read, for the startup report and answer statistics."""
         return {

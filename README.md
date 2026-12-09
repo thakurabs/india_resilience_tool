@@ -168,7 +168,9 @@ published scenario, period and statistic combinations come from a fixed mapping 
 `catalogue.py`, checked against each master when it is first read, and district names come
 from the published geometry (CHG-1064, CHG-1065).
 
-Block rankings cover one state or one named district ("Which blocks in Nagpur district …"); for blocks of one
+Named blocks work as places for profiles, comparisons and changes over time ("the hazard profile of Hingna
+block"); a block name used in more than one district gets a clarifying question, and a name that is also a district
+(Nagpur) is read as the block only when the question says "block". Block rankings cover one state or one named district ("Which blocks in Nagpur district …"); for blocks of one
 district the finding says when the top blocks are closer than the climate models disagree about a single block,
 so their order is uncertain.
 

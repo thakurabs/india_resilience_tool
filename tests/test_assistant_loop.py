@@ -1218,11 +1218,13 @@ def test_reader_wording_checks_on_their_own() -> None:
 
 
 # ----- wave 1 gap fix 2: block rankings within one district (C-06) ------------------------------------------
-def _write_blocks(root: Path, slug: str = SLUG) -> None:
+def _write_blocks(root: Path, slug: str = SLUG, extra: tuple = ()) -> None:
     """Block masters and per-model series for Alpha: three Nagpur blocks within 1.5 days, one Wardha block far
-    higher; five models spread ±20 around each block, so the models disagree by 40 days about a single block."""
+    higher; five models spread ±20 around each block, so the models disagree by 40 days about a single block.
+    ``extra`` adds ``(district, block, value)`` rows."""
     prefix = METRICS_BY_SLUG[slug].periods_metric_col
-    blocks = [("Nagpur", "N1", 100.0), ("Nagpur", "N2", 101.0), ("Nagpur", "N3", 99.5), ("Wardha", "W1", 150.0)]
+    blocks = [("Nagpur", "N1", 100.0), ("Nagpur", "N2", 101.0), ("Nagpur", "N3", 99.5), ("Wardha", "W1", 150.0),
+              *extra]
     pairs = [("historical", "1990-2010"), ("ssp245", "2020-2040"), ("ssp245", "2040-2060"), ("ssp245", "2060-2080"),
              ("ssp585", "2020-2040"), ("ssp585", "2040-2060"), ("ssp585", "2060-2080")]
     rows, models = [], []
@@ -1293,3 +1295,64 @@ def test_a_ranking_of_one_district_is_sent_back_toward_its_blocks(bundle: Path) 
     first = next(step for step in answer.trace if step["step"] == "task")
     assert any('set level to block and keep "Nagpur" in places' in error for error in first["errors"])
     assert answer.kind == "analysis" and answer.plan.scope_district == "Nagpur"
+
+
+# ----- wave 1 gap fix 3: blocks as places (C-02) ------------------------------------------------------------
+def test_a_named_block_gets_its_own_profile(bundle: Path) -> None:
+    # Journey J3-09 (2026-12-08): "the hazard profile of Hingna block" got a clarifying question.
+    _write_blocks(bundle)
+    assistant, _ = _assistant(bundle, [_task("profile", places=["N1"], level="block")])
+    answer = assistant.ask("Give me the hazard profile of N1 block.")
+    place = answer.plan.places[0]
+    assert answer.kind == "analysis" and (place.block, place.district, answer.plan.level) == ("N1", "Nagpur", "block")
+    row = next(r for r in answer.table["rows"] if r["hazard"] == "Daytime heat")
+    assert row["future"] == 100.0  # read from the block master, not the district's
+
+
+def test_two_blocks_can_be_compared(bundle: Path) -> None:
+    # Journey J3-10: comparing two blocks ended in an error.
+    _write_blocks(bundle)
+    assistant, _ = _assistant(bundle, [_task("compare_places", places=["N1", "N2"], level="block"), _choose(SLUG), "ok"])
+    answer = assistant.ask("How does N1 compare with N2 on extreme heat days?")
+    assert answer.kind == "analysis" and [p.block for p in answer.plan.places] == ["N1", "N2"]
+    row = answer.table["rows"][0]
+    assert row["matched models"] == 5 and row["median paired difference"] == -1.0  # N1 minus N2, model by model
+
+
+def test_a_block_named_as_a_district_is_sent_to_block_level(bundle: Path) -> None:
+    _write_blocks(bundle)
+    as_district = _task("compare_places", places=["N1", "N2"])
+    assistant, _ = _assistant(bundle, [as_district, {**as_district, "level": "block"}, _choose(SLUG), "ok"])
+    answer = assistant.ask("How does N1 compare with N2 on extreme heat days?")
+    first = next(step for step in answer.trace if step["step"] == "task")
+    assert any("N1 is a block of Nagpur district, not a district: set level to block" in e for e in first["errors"])
+    assert answer.kind == "analysis" and answer.plan.level == "block"
+
+
+def test_a_name_shared_by_a_district_and_a_block_is_the_block_only_when_the_question_says_block(bundle: Path) -> None:
+    # "Nagpur" is a district and a block. The literal word "block" decides (a fact of the wording, like a number).
+    _write_blocks(bundle, extra=(("Nagpur", "Nagpur", 98.0),))
+    block_plan = _task("profile", places=["Nagpur"], level="block")
+    assistant, _ = _assistant(bundle, [block_plan])
+    said = assistant.ask("Tell me about Nagpur block.")
+    assert said.kind == "analysis" and said.plan.places[0].block == "Nagpur"
+    assistant, _ = _assistant(bundle, [block_plan, _task("profile", places=["Nagpur"])])
+    unsaid = assistant.ask("Tell me about Nagpur.")
+    first = next(step for step in unsaid.trace if step["step"] == "task")
+    assert any("names a district and the question does not say block" in e for e in first["errors"])
+    assert unsaid.plan.level == "district" and unsaid.plan.places[0].block is None
+
+
+def test_block_names_resolve_with_spelling_variants_ambiguity_and_their_own_label() -> None:
+    from india_resilience_tool.assistant.data import Place, resolve_block
+
+    blocks = [Place("Odisha", "Cuttack", "odisha|cuttack|cuttacksadar", block="Cuttacksadar"),
+              Place("Maharashtra", "Pune", "maharashtra|pune|khed", block="Khed"),
+              Place("Maharashtra", "Ratnagiri", "maharashtra|ratnagiri|khed", block="Khed")]
+    assert [p.block for p in resolve_block("Cuttack Sadar block", blocks).matches] == ["Cuttacksadar"]
+    assert len(resolve_block("Khed", blocks).matches) == 2  # asked about, never chosen
+    assert [p.district for p in resolve_block("Khed, Ratnagiri", blocks).matches] == ["Ratnagiri"]
+    label = blocks[1].label
+    assert label == "Khed block, Pune district, Maharashtra"
+    assert resolve_block(label, blocks).matches == (blocks[1],)
+

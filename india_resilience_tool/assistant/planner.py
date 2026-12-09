@@ -22,7 +22,7 @@ import re
 import time
 from dataclasses import asdict, dataclass, field
 from datetime import date
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 from india_resilience_tool.assistant.catalogue import DEFAULTS, SNAPSHOT, MetricEntry
 from india_resilience_tool.assistant.context import (
@@ -33,7 +33,7 @@ from india_resilience_tool.assistant.context import (
 from india_resilience_tool.assistant.daily_climate import (
     DAILY_OPERATIONS, DAILY_SOURCES, DAILY_STATISTICS, DailyQuery, DailyRequest, DailyRequestError, build_daily_query,
 )
-from india_resilience_tool.assistant.data import Place, resolve_place
+from india_resilience_tool.assistant.data import Place, resolve_block, resolve_place
 from india_resilience_tool.assistant.llm import ChatModel, ModelError, parse_json
 from india_resilience_tool.assistant.metric_cards import CARDS, CARDS_BY_SLUG, MetricCard
 from india_resilience_tool.assistant.operations import Condition
@@ -49,6 +49,9 @@ SINGLE_METRIC_TASKS = frozenset({"compare_periods", "threshold_crossing", "model
 YEARLY_MODEL_TASKS = frozenset({"threshold_crossing", "model_agreement", "spatial_agreement"})
 #: Tasks whose scope is one state, or all of India when no state is given.
 STATE_SCOPED_TASKS = frozenset({"rank", "spatial_agreement", "screen"})
+#: Tasks that work on named blocks as places (gap fix 3): a block profile, blocks compared, a block's change.
+BLOCK_PLACE_TASKS = frozenset({"profile", "compare_places", "compare_periods"})
+_SAYS_BLOCK = re.compile(r"\bblocks?\b", re.IGNORECASE)
 UNSUPPORTED_CATEGORIES = ("observed_records", "missing_metric", "composite_risk", "other")
 FAMILIES = tuple(sorted({card.family for card in CARDS}))
 COMPARATORS = ("≥", ">", "≤", "<")
@@ -91,6 +94,8 @@ TASK_SCHEMA: dict[str, Any] = {
         "level": _described({"type": "string", "enum": ["district", "block"]},
                             "district, or block only for a ranking of blocks within one named state or one named "
                             "district (put that district in places)"),
+        # Block places (gap fix 3) are reached through a send-back naming the block; adding them to this description
+        # made the model drop the district from block rankings (measured 2026-12-09, journey J3-05/J3-06/J3-24).
         "limit": _described({"type": ["integer", "null"]}, "how many places the user wants in a ranking, else null"),
         "scenario": _described({"type": ["string", "null"], "enum": [*SCENARIOS, None]},
                                "emissions scenario the user's words set (see Reading the user's words), else null"),
@@ -549,9 +554,11 @@ class Planner:
 
     def __init__(self, model: ChatModel, catalogue: dict[str, MetricEntry], places: list[Place],
                  daily: Optional[DailyClimateReader] = None, *, today: Optional[date] = None,
-                 step_think: Optional[dict[str, Any]] = None) -> None:
+                 step_think: Optional[dict[str, Any]] = None,
+                 blocks: Optional[Callable[[], list[Place]]] = None) -> None:
         """
         Args:
+            blocks: Loads the published block list on first use (gap fix 3); block places are refused without it.
             today: Date written into the task prompt; the current date when omitted (CHG-1067).
             step_think: Reasoning setting per planning step ("task", "metrics") that overrides the
                 model's own for that step only (CHG-1084 D4); steps not listed use the model's setting.
@@ -560,6 +567,8 @@ class Planner:
         self.model = model
         self.catalogue = catalogue
         self.places = places
+        self._load_blocks = blocks
+        self._blocks: Optional[list[Place]] = None
         self.daily = daily
         self.today = today
 
@@ -640,6 +649,41 @@ class Planner:
         return plan, []
 
     # ----- step 1 checks -------------------------------------------------------------------
+    def blocks(self) -> list[Place]:
+        """The published block list, loaded on first use; [] without a loader."""
+        if self._blocks is None:
+            self._blocks = self._load_blocks() if self._load_blocks is not None else []
+        return self._blocks
+
+    def _resolve_blocks(self, names: list[str], state: Optional[str],
+                        turn: Turn) -> tuple[list[Place], list[str], list[str], list[str]]:
+        """Blocks named as places: found, missing, clarification options, and reasons to send back (gap fix 3).
+
+        A name that is also a district ("Nagpur") is read as the block only when the question literally says
+        "block" (a fact of what the user wrote, like a stated number); otherwise the plan goes back to district
+        level. Code checks names against the published lists; it does not interpret the wording.
+        """
+        found: list[Place] = []
+        missing: list[str] = []
+        options: list[str] = []
+        earlier = (" The previous answer ranked blocks; this new question does not ask about a block."
+                   if turn.previous is not None and turn.previous.level == "block" else "")
+        for name in names:
+            match = resolve_block(name, self.blocks(), state)
+            as_district = resolve_place(name, self.places, state)
+            if match.matches and as_district.kind == "district" and as_district.matches and not _SAYS_BLOCK.search(turn.words):
+                return [], [], [], [f"\"{name}\" names a district and the question does not say block: set level to "
+                                    f"district.{earlier}"]
+            if len(match.matches) > 1:
+                options += [place.label for place in match.matches]
+            elif match.matches:
+                found.append(match.matches[0])
+            elif as_district.matches:
+                return [], [], [], [f"\"{name}\" is a district, not a published block: set level to district.{earlier}"]
+            else:
+                missing.append(name)
+        return list(dict.fromkeys(found)), missing, options, []
+
     def _resolve_places(self, names: list[str], state: Optional[str]) -> tuple[list[Place], list[str], list[str]]:
         """Canonical districts, names that matched nothing, and clarification options for ambiguous names."""
         pool = self.places
@@ -830,17 +874,23 @@ class Planner:
             named = _named_states(turn.words, known_states)
             if named:
                 return [f"the user named {named[0]}: put it in state (state is null only for all of India)"], None
-        if level == "block" and task != "rank":
+        if level == "block" and task != "rank" and task not in BLOCK_PLACE_TASKS:
             # A precise reason so one revision fixes it; the level often comes from an earlier block ranking (J3-08).
             earlier = (" The previous answer ranked blocks; this new question does not ask for a block ranking."
                        if turn.previous is not None and turn.previous.level == "block" else "")
-            return [f"level block is only for a ranking of blocks; task {task} works on districts: set level to "
-                    f"district.{earlier}"], None
-        if level == "block" and len(names) - len(state_names) > 1:
+            return [f"level block works only for a ranking of blocks, a block profile, blocks compared or a block's "
+                    f"change over time; task {task} works on districts: set level to district.{earlier}"], None
+        if level == "block" and task == "rank" and len(names) - len(state_names) > 1:
             # One named district scopes a block ranking to that district (wave 1 gap fix 2, C-06).
             return ["a block ranking covers one named state or one named district: name at most one district in "
                     "places"], None
-        places, missing, options = self._resolve_places([n for n in names if n not in state_names], state)
+        wanted = [n for n in names if n not in state_names]
+        if level == "block" and task in BLOCK_PLACE_TASKS:
+            places, missing, options, block_errors = self._resolve_blocks(wanted, state, turn)
+            if block_errors:
+                return block_errors, None
+        else:
+            places, missing, options = self._resolve_places(wanted, state)
         plan = Plan("analysis", task=task, places=places, state=state, level=level,
                     families=[f for f in dict.fromkeys(raw.get("families") or []) if f in FAMILIES],
                     follow_up_changes=([c for c in dict.fromkeys(raw.get("follow_up_changes") or [])
@@ -849,7 +899,12 @@ class Planner:
             return [], Plan("clarify", task=task, places=places, state=state, level=level,
                             clarify_question="Which place do you mean?", clarify_options=options[:6])
         if missing:
-            return [f"{', '.join(missing)} did not match a published district; spell it as the user wrote it, "
+            blocks = [b for name in missing for b in resolve_block(name, self.blocks(), state).matches[:1]]
+            if level == "district" and blocks:
+                # "How does Hingna compare with Kamptee?": the names are blocks, not districts (gap fix 3).
+                return [f"{blocks[0].block} is a block of {blocks[0].district} district, not a district: set level to "
+                        "block"], None
+            return [f"{', '.join(missing)} did not match a published {level}; spell it as the user wrote it, "
                     "or use clarify"], None
         if task == "rank" and level == "district" and len(places) == 1:
             # A ranking of one district has nothing to rank (structural, not a reading of the words). Journey J3-07:
@@ -862,8 +917,9 @@ class Planner:
             # stays in the plan so a follow-up carries the scope.
             plan.scope_district, plan.state = places[0].district, places[0].state
             state = plan.state
-        if level == "block" and (task != "rank" or not state):
-            return ["block answers are available as a ranking within one named state or one named district"], None
+        if level == "block" and task == "rank" and not state:
+            return ["a block ranking needs its area: put the district the user names in places, or the state in "
+                    "state"], None
         if task in SINGLE_PLACE_TASKS and len(places) != 1:
             if not places:
                 return [], Plan("clarify", task=task, clarify_question="Which district do you mean?",
