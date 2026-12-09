@@ -33,6 +33,7 @@ from india_resilience_tool.assistant.context import (
 from india_resilience_tool.assistant.daily_climate import (
     DAILY_OPERATIONS, DAILY_SOURCES, DAILY_STATISTICS, DailyQuery, DailyRequest, DailyRequestError, build_daily_query,
 )
+from india_resilience_tool.assistant.briefing import FOCUS_OPTIONS, FOCUS_QUESTION
 from india_resilience_tool.assistant.data import Place, resolve_block, resolve_place
 from india_resilience_tool.assistant.llm import ChatModel, ModelError, parse_json
 from india_resilience_tool.assistant.metric_cards import CARDS, CARDS_BY_SLUG, MetricCard
@@ -40,11 +41,12 @@ from india_resilience_tool.assistant.operations import Condition
 from india_resilience_tool.data.daily_climate import DailyClimateReader, DailyProduct
 
 TASKS = ("profile", "rank", "compare_places", "compare_periods", "threshold_crossing", "model_agreement",
-         "spatial_agreement", "screen", "daily", "method", "advice", "unsupported", "clarify")
+         "spatial_agreement", "screen", "daily", "method", "advice", "unsupported", "clarify", "briefing")
 #: Tasks whose metrics the model chooses in step 2.
 METRIC_TASKS = frozenset({"rank", "compare_places", "compare_periods", "threshold_crossing", "model_agreement",
                           "spatial_agreement", "screen", "method"})
-SINGLE_PLACE_TASKS = frozenset({"profile", "compare_periods", "threshold_crossing", "model_agreement", "daily"})
+SINGLE_PLACE_TASKS = frozenset({"profile", "compare_periods", "threshold_crossing", "model_agreement", "daily",
+                                "briefing"})
 SINGLE_METRIC_TASKS = frozenset({"compare_periods", "threshold_crossing", "model_agreement", "spatial_agreement"})
 YEARLY_MODEL_TASKS = frozenset({"threshold_crossing", "model_agreement", "spatial_agreement"})
 #: Tasks whose scope is one state, or all of India when no state is given.
@@ -286,6 +288,9 @@ Tasks:
 - advice: what someone should do (actions, policies, interventions, preventing deaths or illness).
 - unsupported: outside what the data can answer; give unsupported_category and unsupported_reason.
 - clarify: the request is too ambiguous to classify; give clarify_question and two to four clarify_options.
+- briefing: a briefing, report or document about one district to keep, share or attach ("make a briefing", "prepare
+  a report for our plan"). places = [one district]; families = the hazards it should focus on, [] for all hazards
+  or when none is named.
 
 Decision rules (apply in order):
 1. A question asking which actions, policies or interventions someone should take is advice. "What should
@@ -474,6 +479,8 @@ class Plan:
         }
         if self.compare_period:
             fields["compare"] = [self.compare_scenario, self.compare_period]
+        if self.task == "briefing":
+            fields["families"] = list(self.families)  # a follow-up briefing keeps its focus (CHG-1111)
         if self.conditions:
             fields["conditions"] = [{"metric": m.slug, "comparator": c.comparator, "value": c.value}
                                     for m, c in self.conditions]
@@ -927,6 +934,24 @@ class Planner:
             return [f"task {task} needs exactly one place; use compare_places for several"], None
         if task == "compare_places" and not 2 <= len(places) <= 10:
             return ["compare_places needs two to ten named places"], None
+        if task == "profile" and len(plan.families) == 1:
+            # A profile is the overview when no single hazard is named; one named hazard contradicts it (structural:
+            # the plan's own fields). Measured 2026-12-09: "Tell me more about the hot nights" after a profile kept
+            # task profile with families ["night-time heat"].
+            return [f"task profile is the overview when no single hazard is named; this plan names one hazard "
+                    f"({plan.families[0]}): use compare_periods for that hazard"], None
+        if task == "briefing":
+            # District briefing (CHG-1111, C-05): one district; no metric step; the focus comes from the families.
+            if level == "block":
+                return ["a briefing covers one district: set level to district and put the district in places"], None
+            replied_to_focus = bool(turn.pending_asked and turn.pending_asked.startswith(FOCUS_QUESTION))
+            if replied_to_focus and turn.question.strip().lower() == FOCUS_OPTIONS[0].lower():
+                plan.families = []  # the user picked our own "All the headline hazards" option (exact match)
+            if not plan.families and not replied_to_focus:
+                # No hazard named: suggest the headline hazards and ask (decision 2026-12-08, journey J3-20).
+                return [], Plan("clarify", task="briefing", places=places, state=state,
+                                clarify_question=FOCUS_QUESTION, clarify_options=list(FOCUS_OPTIONS))
+            return self._selections(plan, raw, turn), plan
         if task == "advice":
             plan.kind = "unsupported"
             plan.unsupported_category = "advice"

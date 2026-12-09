@@ -740,7 +740,9 @@
       },
       "expect_metrics": null,
       "expect_scenario": null,
-      "expect_period": null,
+      "expect_period": [
+        "2040-2060"
+      ],
       "expect_statistic": null,
       "expect_comparison": null,
       "concept": null,
@@ -772,7 +774,7 @@
         "omit the not-yet-included section"
       ],
       "baseline_20261208": "Not built (no briefing capability).",
-      "notes": "District briefing with a heat focus (docs/briefing_templates.md). Selections are the disclosed defaults unless the conversation set others."
+      "notes": "District briefing with a heat focus (docs/briefing_templates.md). Selections are the disclosed defaults unless the conversation set others. Period 2040-2060 carries over from 'by mid-century' in the earlier turn (template rule: a briefing after a conversation uses the selections the user set there; label fixed by user decision 2026-12-09)."
     },
     {
       "id": "J3-19",

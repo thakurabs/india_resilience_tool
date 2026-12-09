@@ -1,6 +1,7 @@
 # Briefing templates
 
-**Status:** district briefing approved by the user 2026-12-08 (CHG-1105; decisions in §4). Nothing is built yet. This file specifies
+**Status:** district briefing approved by the user 2026-12-08 (CHG-1105; decisions in §4); built 2026-12-09
+(CHG-1111, `india_resilience_tool/assistant/briefing.py`). The other templates are not built. This file specifies
 the briefing family of [product_direction.md](product_direction.md) §4.3 and capability C-05 of
 [ask_irt_capability_map.md](ask_irt_capability_map.md). Wave 1 builds the shared parts and the
 **district briefing** (decided 2026-12-08). The other four templates are added here when their
@@ -156,3 +157,13 @@ showing an increase.⟩
 5. **Periods:** the profile table shows 2020–2040 next to the chosen period; the trend section
    shows all three periods.
 6. **Review:** the user reviews this template for both Ask IRT and the web tool's Download Report.
+
+Build choices (user, 2026-12-09):
+
+7. **Saved to** `outputs/briefings/<date>_<place>_<focus>/` (ignored by git), overridable with
+   `IRT_ASSISTANT_BRIEFING_DIR`; the Chainlit page also offers the files as a download in the chat.
+8. **Trend chart:** a static SVG drawn by code inside the HTML (offline, prints cleanly, small file).
+9. **Cover:** the IRT logo (`early_warning/assets/irt_logo.png`, embedded) above the title and selections.
+10. **All-hazards briefing:** hotspot-block tables for the three hazards that change most in the district
+    (by relative change, where a relative change is defined); every hazard's block values go in the data
+    appendix and CSV.

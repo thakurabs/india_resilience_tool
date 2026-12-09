@@ -182,6 +182,18 @@ names or field names; the model's explanation is sent back once if it does, or i
 change in a count as "percentage points". When a question cannot be planned, the reader gets
 a plain message and the planner's reasons stay in the trace.
 
+### District briefings (CHG-1111)
+
+Ask for a briefing about one district ("Make a heat briefing for Nagpur district I can attach to our plan").
+Ask IRT writes a self-contained HTML page and a CSV of every value shown into
+`outputs/briefings/<date>_<district>_<focus>/` (ignored by git; set `IRT_ASSISTANT_BRIEFING_DIR` to use another
+folder); the Chainlit page also offers both as downloads. A named hazard gives a focused briefing (any heat
+hazard gives the four heat measures); with no hazard named, Ask IRT suggests the headline hazards and asks first.
+The briefing holds only values Ask IRT computes: the hazard profile with 2020-2040 and the range across models,
+every block of the district for the focus measures (for all hazards, the three that change most), a trend chart
+with model agreement, and a "Not yet included" section while official guidance and observations are missing. Print
+it to PDF from the browser. Template: [docs/briefing_templates.md](docs/briefing_templates.md).
+
 ### Chainlit chat (CHG-1100)
 
 A separate chat page shows each step live as the assistant works (reading the question,

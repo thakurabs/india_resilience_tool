@@ -20,6 +20,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+from pathlib import Path
 from typing import Any, Optional
 
 import chainlit as cl
@@ -241,6 +242,14 @@ async def _send(answer: Answer) -> None:
     """Send the answer: text, context line, table, chart, notes and any clarification buttons."""
     if answer.kind == "error":
         await cl.Message(content=f"**Could not answer.** {answer.text}").send()
+        return
+    if answer.kind == "briefing" and answer.briefing:
+        # The briefing files as downloads in the chat (CHG-1111); they are also saved under outputs/briefings.
+        files = [cl.File(name=Path(path).name, path=path, display="inline")
+                 for path in answer.briefing.get("files", {}).values()]
+        frame = table_frame(answer)
+        tables = [cl.Dataframe(name=answer.table.get("title", "Profile"), data=frame, display="inline")] if frame is not None else []
+        await cl.Message(content=answer.text, elements=[*files, *tables]).send()
         return
     options = clarify_options(answer)
     content = (answer.plan.clarify_question or answer.text) if options else answer.text

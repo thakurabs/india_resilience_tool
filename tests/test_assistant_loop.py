@@ -1356,3 +1356,77 @@ def test_block_names_resolve_with_spelling_variants_ambiguity_and_their_own_labe
     assert label == "Khed block, Pune district, Maharashtra"
     assert resolve_block(label, blocks).matches == (blocks[1],)
 
+
+
+# ----- district briefing (CHG-1111, C-05) -------------------------------------------------------------------
+def test_a_heat_briefing_is_written_with_its_sections_and_block_table(bundle: Path, tmp_path: Path,
+                                                                        monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("IRT_ASSISTANT_BRIEFING_DIR", str(tmp_path / "briefings"))
+    _write_blocks(bundle)
+    assistant, _ = _assistant(bundle, [_task("briefing", places=["Nagpur"], families=["daytime heat"])])
+    answer = assistant.ask("Make a heat briefing for Nagpur district.")
+    assert answer.kind == "briefing" and answer.briefing["focus"] == "heat"
+    assert answer.briefing["sections"][2] == "heat_profile" and answer.briefing["gaps_labelled"] == ["guidance",
+                                                                                                    "observations"]
+    page = Path(answer.briefing["files"]["html"]).read_text(encoding="utf-8")
+    assert "Nagpur district" in page and "N2" in page  # the district's blocks, from the block master
+    assert {row["hazard"] for row in answer.table["rows"]} == {"Daytime heat", "Outdoor heat stress"}
+
+
+def test_a_briefing_naming_no_hazard_asks_first_and_the_reply_gives_all_hazards(
+        bundle: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Journey J3-20/J3-22 (decision 2026-12-08): suggest the headline hazards and ask.
+    monkeypatch.setenv("IRT_ASSISTANT_BRIEFING_DIR", str(tmp_path / "briefings"))
+    request = _task("briefing", places=["Nagpur"])
+    assistant, model = _assistant(bundle, [request])
+    asked = assistant.ask("Prepare a district briefing for Nagpur.")
+    assert asked.kind == "clarify" and asked.plan.clarify_options[0] == "All the headline hazards"
+    model.replies[:] = [_task("briefing", places=["Nagpur"])]  # the reply to the focus question names no single hazard
+    answer = assistant.ask("Yes, all the headline hazards.", pending=asked.pending)
+    assert answer.kind == "briefing" and answer.briefing["focus"] == "all_headline_hazards"
+    assert answer.briefing["sections"][2] == "hazard_profile"
+
+
+def test_a_follow_up_briefing_keeps_the_place_and_changes_only_the_scenario(
+        bundle: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Journey J3-19: "Make the same briefing for the high-emissions scenario."
+    monkeypatch.setenv("IRT_ASSISTANT_BRIEFING_DIR", str(tmp_path / "briefings"))
+    assistant, model = _assistant(bundle, [_task("briefing", places=["Nagpur"], families=["daytime heat"])])
+    first = assistant.ask("Make a heat briefing for Nagpur district.")
+    assert first.remember_plan(None) is first.plan  # a briefing is kept for follow-ups
+    model.replies[:] = [_task("briefing", places=["Nagpur, Alpha"], families=["daytime heat"], scenario="ssp585",
+                              evidence=_evidence(scenario="high-emissions"), follow_up_changes=["scenario"])]
+    second = assistant.ask("Make the same briefing for the high-emissions scenario.", previous=first.remember_plan(None))
+    assert second.kind == "briefing" and second.plan.scenario == "ssp585" and second.briefing["focus"] == "heat"
+
+
+def test_a_briefing_naming_some_hazards_covers_those_only(bundle: Path, tmp_path: Path,
+                                                          monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("IRT_ASSISTANT_BRIEFING_DIR", str(tmp_path / "briefings"))
+    assistant, _ = _assistant(bundle, [_task("briefing", places=["Nagpur"], families=["drought", "daytime heat"])])
+    answer = assistant.ask("Make a briefing on drought and daytime heat for Nagpur.")
+    assert answer.briefing["focus"] == "selected_hazards"
+    assert {row["hazard"] for row in answer.table["rows"]} == {"Daytime heat", "Drought"}
+
+
+def test_a_profile_naming_one_hazard_is_sent_back_toward_that_hazard(bundle: Path) -> None:
+    # 2026-12-09: "Tell me more about the hot nights" after a profile kept task profile with one family.
+    one = _task("profile", places=["Nagpur"], families=["daytime heat"])
+    assistant, _ = _assistant(bundle, [one, _task("compare_periods", families=["daytime heat"], **_CHANGE),
+                                       _choose(SLUG), "ok"])
+    answer = assistant.ask("Tell me more about extreme heat days in Nagpur.")
+    first = next(step for step in answer.trace if step["step"] == "task")
+    assert any("use compare_periods for that hazard" in error for error in first["errors"])
+    assert answer.plan.task == "compare_periods"
+
+
+
+def test_picking_our_own_all_hazards_option_gives_an_all_hazards_briefing(bundle: Path, tmp_path: Path,
+                                                                          monkeypatch: pytest.MonkeyPatch) -> None:
+    # A clicked option arrives as "1" and becomes the option's own text: an exact match, not a reading.
+    monkeypatch.setenv("IRT_ASSISTANT_BRIEFING_DIR", str(tmp_path / "briefings"))
+    assistant, model = _assistant(bundle, [_task("briefing", places=["Nagpur"])])
+    asked = assistant.ask("Prepare a district briefing for Nagpur.")
+    model.replies[:] = [_task("briefing", places=["Nagpur"], families=["daytime heat"])]  # a partial reading
+    answer = assistant.ask("1", pending=asked.pending)
+    assert answer.kind == "briefing" and answer.briefing["focus"] == "all_headline_hazards"

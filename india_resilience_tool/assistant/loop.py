@@ -11,10 +11,12 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import re
 import threading
 import time
 from dataclasses import dataclass, field
+from datetime import date
 from pathlib import Path
 from typing import Any, Callable, Optional
 
@@ -27,12 +29,14 @@ from india_resilience_tool.assistant.catalogue import (
     ALL_METRICS, DEFAULTS, PROFILE_BLANK_NOTES, PROFILE_HEADLINES, PROFILE_ROW_NOTES, SCENARIO_LABELS,
     MetricEntry, build_catalogue, selection_words,
 )
+from india_resilience_tool.assistant import briefing as brief
 from india_resilience_tool.assistant.checks import analysis_claim_errors, hard_jargon, unit_wording_problems, unsupported_claims
 from india_resilience_tool.assistant.context import DEFAULT, REVIEWED_DEFAULTS, USER
 from india_resilience_tool.assistant.daily_climate import execute_daily_query
 from india_resilience_tool.assistant.data import BundleReader
 from india_resilience_tool.assistant.sources import resolve_sources
 from india_resilience_tool.assistant.llm import ChatModel, ModelError
+from india_resilience_tool.assistant.metric_cards import CARDS_BY_SLUG
 from india_resilience_tool.assistant.model_policy import daily_excluded_models
 from india_resilience_tool.assistant.planner import Plan, Planner, Turn
 from india_resilience_tool.assistant.rules import rules_for
@@ -83,10 +87,12 @@ class Answer:
     chart: Optional[dict[str, Any]] = None
     #: Response statistics for this answer (CHG-1023; see ``stats.answer_record``).
     stats: dict[str, Any] = field(default_factory=dict)
+    #: For ``kind == "briefing"``: template, focus, sections, formats, labelled gaps and file paths (CHG-1111).
+    briefing: Optional[dict[str, Any]] = None
 
     def remember_plan(self, previous: Optional[Plan]) -> Optional[Plan]:
-        """Keep the latest analysis for follow-up questions."""
-        return self.plan if self.kind == "analysis" and self.plan is not None else previous
+        """Keep the latest analysis or briefing for follow-up questions."""
+        return self.plan if self.kind in ("analysis", "briefing") and self.plan is not None else previous
 
 
 class _LiveTrace(list):
@@ -253,6 +259,8 @@ class Assistant:
             return self._clarify(original, plan, trace, started)
         if plan.kind == "unsupported":
             return self._audit(self._decline(turn.words, plan, trace, started))
+        if plan.task == "briefing":
+            return self._audit(self._briefing(turn.words, plan, trace, started))
         t0 = time.perf_counter()
         try:
             result = self._execute(plan)
@@ -316,6 +324,151 @@ class Assistant:
         if match and 1 <= int(match.group(1)) <= len(options):
             return options[int(match.group(1)) - 1]
         return reply
+
+    # ----- briefing (CHG-1111, C-05) -----------------------------------------------------------
+    _HEAT_FAMILIES = frozenset({"daytime heat", "night-time heat", "humid heat", "workplace heat stress", "heatwaves",
+                                "average temperature"})
+
+    def _briefing_focus(self, plan: Plan) -> tuple[str, list[tuple[str, MetricEntry]]]:
+        """``("heat" | "all", headline hazards)``: any heat family gives the heat rows (template §2)."""
+        headlines = [(hazard, self.catalogue[slugs[0]]) for hazard, slugs in PROFILE_HEADLINES
+                     if slugs[0] in self.catalogue]
+        families = set(plan.families)
+        if families and families <= self._HEAT_FAMILIES:  # heat only; "all hazards" lists every family
+            heat = [(h, e) for h, e in headlines if CARDS_BY_SLUG.get(e.slug) and
+                    CARDS_BY_SLUG[e.slug].family in self._HEAT_FAMILIES]
+            return "heat", heat
+        named = [(h, e) for h, e in headlines if CARDS_BY_SLUG.get(e.slug) and CARDS_BY_SLUG[e.slug].family in families]
+        return ("all", headlines) if not named or len(named) == len(headlines) else ("selected", named)
+
+    def _period_range(self, entry: MetricEntry, place: Any, scenario: str, period: str) -> tuple[Optional[float], Optional[float]]:
+        """Lowest and highest model average over a period for one place, where per-model series exist."""
+        if not entry.has_yearly_models or entry.is_snapshot:
+            return None, None
+        try:
+            means = ops.period_model_means(self.reader.yearly_models(entry.slug, place), "district_key", scenario, period)
+        except (KeyError, ValueError, OSError):
+            return None, None
+        spread = ops.model_spread(means)
+        if spread is None:
+            return None, None
+        return round(spread.low, ops.DISPLAY_DECIMALS), round(spread.high, ops.DISPLAY_DECIMALS)
+
+    def _briefing(self, words: str, plan: Plan, trace: list, started: float) -> Answer:
+        """Gather the district briefing from computed results, write the files and answer (template §2)."""
+        t0 = time.perf_counter()
+        place = plan.places[0]
+        focus, headlines = self._briefing_focus(plan)
+        frames: dict[str, Any] = {}
+        profile: list[brief.ProfileRow] = []
+        for hazard, entry in headlines:
+            try:
+                frame = frames.setdefault(entry.slug, self.reader.master(entry.slug, place.state))
+            except FileNotFoundError:
+                continue
+            match = frame[frame["district_key"] == place.key]
+            row = match.iloc[0] if not match.empty else None
+
+            def value(scenario: str, period: str) -> Optional[float]:
+                column = entry.column(scenario, period, plan.statistic) if not entry.is_snapshot else None
+                if row is None or column is None or column not in row.index:
+                    return None
+                number = pd.to_numeric(pd.Series([row[column]]), errors="coerce").iloc[0]
+                return round(float(number), ops.DISPLAY_DECIMALS) if np.isfinite(number) else None
+
+            reference = value(DEFAULTS["baseline_scenario"], DEFAULTS["baseline_period"])
+            near, future = value(plan.scenario, "2020-2040"), value(plan.scenario, plan.period)
+            change = round(future - reference, ops.DISPLAY_DECIMALS) if None not in (future, reference) else None
+            relative = (round(100.0 * change / reference, ops.DISPLAY_DECIMALS)
+                        if change is not None and abs(reference) >= 1 and ops.relative_change_allowed(entry.units)
+                        else None)
+            low, high = self._period_range(entry, place, plan.scenario, plan.period)
+            note = PROFILE_ROW_NOTES.get(entry.slug, "")
+            if future is None and entry.slug in PROFILE_BLANK_NOTES:
+                note = PROFILE_BLANK_NOTES[entry.slug]
+            profile.append(brief.ProfileRow(hazard, entry.label, _units(entry), reference, near, future, change,
+                                            relative, low, high, note))
+        # Hotspot blocks: every heat measure, or the three hazards that change most (decision 2026-12-09).
+        candidates = [r for r in profile if r.future is not None]
+        if focus in ("all", "selected"):
+            candidates = sorted((r for r in candidates if r.relative is not None), key=lambda r: -abs(r.relative))[:3]
+        entries = {e.label: (h, e) for h, e in headlines}
+        blocks: list[brief.BlockTable] = []
+        for row in candidates:
+            hazard, entry = entries[row.measure]
+            if entry.slug not in self.block_catalogue or entry.is_snapshot:
+                continue
+            block_plan = Plan("analysis", task="rank", places=[place], state=place.state, level="block",
+                              metrics=[entry], scenario=plan.scenario, period=plan.period, statistic=plan.statistic,
+                              limit=500)  # every block of the district
+            block_plan.scope_district = place.district
+            try:
+                ranked = self._rank(block_plan)
+            except (KeyError, ValueError, FileNotFoundError, OSError):
+                continue
+            blocks.append(brief.BlockTable(hazard, entry.label, _units(entry), [
+                (r["block"], r["value"], r.get("Model minimum"), r.get("Model maximum")) for r in ranked.rows]))
+        # Trends: the one or two measures that change most, with model agreement.
+        trends: list[brief.Trend] = []
+        leading = sorted((r for r in profile if r.relative is not None), key=lambda r: -abs(r.relative))[:2]
+        for row in leading:
+            hazard, entry = entries[row.measure]
+            frame = frames[entry.slug]
+            match = frame[frame["district_key"] == place.key]
+            ref_low, ref_high = self._period_range(entry, place, DEFAULTS["baseline_scenario"], DEFAULTS["baseline_period"])
+            points = [brief.TrendPoint("1990-2010", row.reference, ref_low, ref_high)]
+            for period in ("2020-2040", "2040-2060", "2060-2080"):
+                column = entry.column(plan.scenario, period, plan.statistic)
+                number = (pd.to_numeric(pd.Series([match.iloc[0][column]]), errors="coerce").iloc[0]
+                          if not match.empty and column in match.columns else np.nan)
+                low, high = self._period_range(entry, place, plan.scenario, period)
+                points.append(brief.TrendPoint(period, round(float(number), ops.DISPLAY_DECIMALS)
+                                               if np.isfinite(number) else None, low, high))
+            increase = total = None
+            if entry.has_yearly_models:
+                try:
+                    agreement = ops.model_agreement(
+                        self.reader.yearly_models(entry.slug, place), scenario=plan.scenario, period=plan.period,
+                        baseline_period=DEFAULTS["baseline_period"], units=_units(entry), metric_label=entry.label,
+                        place_label=place.label)
+                    increase, total = agreement.facts.get("models_increase"), agreement.facts.get("models_total")
+                except (KeyError, ValueError, OSError):
+                    pass
+            trends.append(brief.Trend(hazard, entry.label, _units(entry), points, increase, total))
+        data = brief.BriefingData(
+            place_label=place.label, district=place.district, state=place.state, focus=focus,
+            focus_label={"heat": "heat", "all": "all headline hazards"}.get(focus, ", ".join(h.lower() for h, _ in headlines)),
+            scenario_words=SCENARIO_LABELS.get(plan.scenario, plan.scenario), period=plan.period,
+            statistic=plan.statistic, selection_notes=self._lead(words, plan),
+            data_version=f"processed_optimised schema {self.sources.bundle_version or 'unknown'}",
+            produced=date.today(), profile=profile, blocks=blocks, trends=trends,
+            sections=brief.SECTIONS_HEAT if focus == "heat" else brief.SECTIONS_ALL)
+        root = Path(os.environ.get("IRT_ASSISTANT_BRIEFING_DIR") or Path.cwd() / "outputs" / "briefings")
+        try:
+            paths = brief.save(data, root)
+        except OSError as exc:
+            return Answer("error", f"The briefing could not be saved: {exc}", plan=plan, trace=trace,
+                          seconds=time.perf_counter() - started)
+        trace.append({"step": "execute", "task": "briefing", "rows": len(profile),
+                      "seconds": round(time.perf_counter() - t0, 2)})
+        summary = brief.summary_sentences(data)
+        text = (f"Briefing ready: {data.title} ({data.focus_label}).\n\n"
+                + "\n".join(f"- {s}" for s in summary)
+                + f"\n\nSaved as HTML and CSV in {paths['html'].parent}. It says plainly that official guidance "
+                  "and observed seasons are not included yet.")
+        lead = self._lead(words, plan)
+        if lead:
+            text += "\n\n**Based on**\n" + "\n".join(f"- {line}" for line in lead)
+        table = {"title": f"{'Heat' if focus == 'heat' else 'Hazard'} profile for {place.label}",
+                 "columns": ["hazard", "measure", "units", "1990-2010", "2020-2040", plan.period, "change"],
+                 "rows": [{"hazard": r.hazard, "measure": r.measure, "units": r.units, "1990-2010": r.reference,
+                           "2020-2040": r.near, plan.period: r.future, "change": r.change} for r in profile]}
+        info = {"template": "district", "focus": {"heat": "heat", "all": "all_headline_hazards"}.get(focus, "selected_hazards"),
+                "sections": list(data.sections), "formats": list(brief.FORMATS), "gaps_labelled": list(brief.GAPS),
+                "files": {kind: str(path) for kind, path in paths.items()}}
+        return Answer("briefing", text, table=table, plan=plan, notes=self._disclosures(plan, ops.OperationResult(
+            "briefing", data.title, [], [], ""), words), trace=trace, seconds=time.perf_counter() - started,
+            briefing=info)
 
     # ----- execution ---------------------------------------------------------------------------
     def _execute(self, plan: Plan) -> ops.OperationResult:

@@ -635,6 +635,16 @@ def model_agreement(models: pd.DataFrame, *, scenario: str, period: str, baselin
     )
 
 
+def relative_change_allowed(units: str) -> bool:
+    """Whether a relative (percent) change is reported for metrics in these units."""
+    return _relative_change_allowed(units)
+
+
+def period_model_means(annual: pd.DataFrame, key: str, scenario: str, period: str) -> pd.Series:
+    """Each model's average over a period, only where every year is present (indexed by place key and model)."""
+    return _complete_model_means(annual, key, scenario, period)
+
+
 def _complete_model_means(annual: pd.DataFrame, key: str, scenario: str, period: str) -> pd.Series:
     start, end = map(int, period.split("-"))
     frame = annual[(annual["scenario"] == scenario) & annual["year"].between(start, end)]
