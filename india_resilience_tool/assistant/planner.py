@@ -28,7 +28,7 @@ from india_resilience_tool.assistant.catalogue import DEFAULTS, SNAPSHOT, Metric
 from india_resilience_tool.assistant.context import (
     BASELINE, DEFAULT, MODEL, USER, Choice, StatedSelections, literal_value, named_periods, named_scenarios,
     normalise_quote, quote_in,
-    selection_only, stated_selections, stated_statistic,
+    stated_selections, stated_statistic,
 )
 from india_resilience_tool.assistant.daily_climate import (
     DAILY_OPERATIONS, DAILY_SOURCES, DAILY_STATISTICS, DailyQuery, DailyRequest, DailyRequestError, build_daily_query,
@@ -72,6 +72,14 @@ def _described(spec: dict[str, Any], text: str) -> dict[str, Any]:
     """A schema property with its meaning; the meaning is also written into the prompt (CHG-1067)."""
     return {**spec, "description": text}
 
+
+#: Parts of a question a follow-up can change (CHG-1084 phase 3). The model lists them; code keeps the rest.
+FOLLOW_UP_PARTS = ("place", "level", "hazard", "task", "scenario", "period", "statistic", "comparison", "limit")
+#: A follow-up changing only these keeps the earlier metrics without a metric call. Place and level are left out:
+#: measured 2026-12-08, GPT-OSS 20B at low reasoning never listed "hazard" when the hazard changed, so a list of
+#: ["place"] cannot rule out a new hazard; those follow-ups go through the metric step, which keeps the earlier
+#: measure unless the new message names another hazard.
+_METRIC_KEEPING_PARTS = frozenset({"scenario", "period", "statistic", "comparison", "limit"})
 
 TASK_SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -134,6 +142,10 @@ TASK_SCHEMA: dict[str, Any] = {
         "unsupported_category": _described({"type": ["string", "null"], "enum": [*UNSUPPORTED_CATEGORIES, None]},
                                            "for task unsupported: why it cannot be answered, else null"),
         "unsupported_reason": _described(_NULLABLE_STRING, "for task unsupported: one plain sentence, else null"),
+        "follow_up_changes": _described({"type": "array", "items": {"type": "string", "enum": list(FOLLOW_UP_PARTS)},
+                                         "maxItems": 4},
+                                        "only when a previous plan is shown: only the parts the new message changes, "
+                                        "usually one or two, each once; [] when there is no previous plan"),
         "low_emission_request": _described({"type": "boolean"},
                                            "true when the user asks about meeting the Paris targets, strong climate "
                                            "action or sharp emission cuts (that scenario is not published), else false"),
@@ -430,6 +442,8 @@ class Plan:
     #: Disclosures the selections need: time after 2080, a horizon under ten years, an unpublished
     #: low-emission scenario (user rulings O1, O3 and P1; CHG-1079).
     selection_notes: list[str] = field(default_factory=list)
+    #: Parts the model says a follow-up changes (CHG-1084 phase 3); [] without a previous plan.
+    follow_up_changes: list[str] = field(default_factory=list)
 
     @property
     def metric(self) -> Optional[MetricEntry]:
@@ -488,8 +502,8 @@ class Turn:
         if self.previous is not None:
             return (f"Previous plan (keep its fields unless the new message changes them): "
                     f"{json.dumps(self.previous.summary(), ensure_ascii=False)}\n\nNew message: {self.question}\n"
-                    "evidence quotes only words in the new message; a value kept from the previous plan needs no "
-                    "evidence.")
+                    "follow_up_changes lists only the parts the new message changes. evidence quotes only words in the "
+                    "new message; a value kept from the previous plan needs no evidence.")
         return self.question
 
 
@@ -596,6 +610,15 @@ class Planner:
         plan: Plan = resolved["plan"]
         if plan.kind != "analysis" or plan.task not in METRIC_TASKS:
             return plan, []
+        kept = self._kept_metrics(plan, turn)
+        if kept and turn.previous is not None and not turn.previous.threshold and not turn.previous.conditions:
+            # The follow-up changes neither hazard nor task, by the model's own reading: no metric call (design
+            # CHG-1084 §6.2 rule 2). Code is not substituting a choice; it keeps the earlier answer's metrics.
+            errors = self._check_metrics({"kind": "choose", "metrics": kept,
+                                          "reason": "Kept from your earlier question."}, plan, turn)
+            if not errors:
+                trace.append({"step": "metrics_kept", "metrics": kept, "changes": plan.follow_up_changes})
+                return plan, []
         previous = [m.slug for m in turn.previous.metrics if m.slug in self.catalogue] if turn.previous else []
         cards = shortlist_cards(turn.words, raw.get("families") or [], self.catalogue, keep=previous)
         system = _METRIC_GUIDE.format(task=plan.task, task_rule=_TASK_RULES[plan.task])
@@ -804,11 +827,19 @@ class Planner:
             named = _named_states(turn.words, known_states)
             if named:
                 return [f"the user named {named[0]}: put it in state (state is null only for all of India)"], None
+        if level == "block" and task != "rank":
+            # A precise reason so one revision fixes it; the level often comes from an earlier block ranking (J3-08).
+            earlier = (" The previous answer ranked blocks; this new question does not ask for a block ranking."
+                       if turn.previous is not None and turn.previous.level == "block" else "")
+            return [f"level block is only for a ranking of blocks; task {task} works on districts: set level to "
+                    f"district.{earlier}"], None
         if level == "block" and len(names) > len(state_names):
             return ["block answers rank all blocks in one named state; put the state in state, not block names"], None
         places, missing, options = self._resolve_places([n for n in names if n not in state_names], state)
         plan = Plan("analysis", task=task, places=places, state=state, level=level,
-                    families=[f for f in dict.fromkeys(raw.get("families") or []) if f in FAMILIES])
+                    families=[f for f in dict.fromkeys(raw.get("families") or []) if f in FAMILIES],
+                    follow_up_changes=([c for c in dict.fromkeys(raw.get("follow_up_changes") or [])
+                                        if c in FOLLOW_UP_PARTS] if turn.previous is not None else []))
         if options:
             return [], Plan("clarify", task=task, places=places, state=state, level=level,
                             clarify_question="Which place do you mean?", clarify_options=options[:6])
@@ -992,14 +1023,18 @@ class Planner:
                 if c.family == family and c.slug != metrics[0].slug][:3]
 
     def _kept_metrics(self, plan: Plan, turn: Turn) -> list[str]:
-        """The previous answer's metrics when a follow-up changes only a selection, else [] (CHG-1069c).
+        """The previous answer's metrics when a follow-up changes neither the hazard nor the task, else [].
+
+        The model says which parts the follow-up changes (``follow_up_changes``, CHG-1084 phase 3; it replaced
+        the ``selection_only`` word reader of CHG-1069c).
 
         Returns [] when the earlier metrics could not serve the new plan (not published for the new
         selection, wrong count for the task, no per-model series), so the check never traps the model
         in a choice the later checks reject; the model then chooses as usual.
         """
-        if (turn.previous is None or turn.pending_question or plan.task == "method"
-                or not turn.previous.metrics or not selection_only(turn.question)):
+        changes = set(plan.follow_up_changes)
+        if (turn.previous is None or turn.pending_question or plan.task == "method" or not turn.previous.metrics
+                or not changes or not changes <= _METRIC_KEEPING_PARTS):
             return []
         metrics = [m for m in turn.previous.metrics if m.slug in self.catalogue]
         if len(metrics) != len(turn.previous.metrics) or any(m.is_snapshot for m in metrics):

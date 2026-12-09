@@ -381,8 +381,18 @@ would make option (b) a reasonable deployment default there.
    (phase 1), they still fill values and catch contradictions first. A worded reference that lands
    on 1990-2010 is disclosed as the assistant's reading, not as a default.
 2. **Removals** (§4.4), daily-scenario fix, the two flags replacing the caveat and risk regexes.
-3. **`follow_up_changes`** replaces `selection_only`, and the metric step is skipped when it lists
-   no `hazard` or `task` (§6.2).
+3. *Built 2026-12-08 (wave 1 gap fix 1).* **`follow_up_changes`** replaces `selection_only`, and the metric step is skipped when it lists
+   no `hazard` or `task` (§6.2). As built: `level` joined the parts (a block ranking followed by a
+   district question changes it). Measured 2026-12-08 on GPT-OSS 20B low: the model ran away with an
+   uncapped list (hundreds of entries), over-listed unchanged parts and never listed `hazard`, and a
+   reworded follow-up prompt made it drop the place. The list is now capped at four, the original
+   follow-up wording is kept, and metrics are kept without a metric call only when the list holds
+   selection parts alone (scenario, period, statistic, comparison, limit); place and level changes go
+   through the metric step. Journey set 10 -> 11 of 26, errors 3 -> 0, p90 20.3 -> 8.0 s; the metric
+   step still runs when the earlier plan had a threshold
+   or cutoffs, because those must appear in the new message's words; a non-ranking task at block
+   level is sent back with that exact reason (journey J3-08 ended in an error after six revisions on
+   a misleading reason).
 4. **Reasoning option** (§6.3) measured on the probe and chosen by the user.
 
 Tests: `tests/test_assistant_loop.py` selection tests are rewritten around evidence (scripted

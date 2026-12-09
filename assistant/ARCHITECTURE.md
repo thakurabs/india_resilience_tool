@@ -27,7 +27,7 @@ Snapshot dated 2026-12-04 (commit `1d77e44`). [Setup and examples](../README.md#
 | Profile headlines (CHG-1039) | Daytime heat, night-time heat, humid heat (wet-bulb annual maximum), outdoor heat stress, extreme rainfall, drought (longest dry spell, with a caveat on monsoon dry breaks), cold, river flooding and sea level ("not coastal" when blank). |
 | Published metrics and models | All 60 metrics published in the web tool (CHG-1013), including the JRC flood snapshots and sea level. CMCC-CM2-SR5 and TaiESM1 are left out of temperature metrics and period statistics are recomputed without them (CHG-1001). Rainfall variability is computed per model (CHG-1041). Advice questions are declined with the place's hazard profile (CHG-1009). |
 | Data access (CHG-1046) | `sources.py` resolves the two roots Ask IRT reads (the published bundle and the optional daily series) once at start-up and builds every path. States come from the published geometry; metric files for other states are ignored and reported. A start-up report names the bundle, schema version, metric count and daily status, and every answer's statistics record the sources. |
-| Metric choice (CHG-1069a, CHG-1069c, CHG-1069d, CHG-1106) | Cards contrast easily confused metrics. A ranking or comparison on a "risk" with no named measure asks first (ruling 3). A follow-up that changes only the statistic, period or scenario keeps the previous metric. Ask IRT labels the percentile indices "Unusually Hot Days (TX90p)" and "Unusually Warm Nights (TN90p)", so "hot days" and "warm nights" name the count metrics; a metric named in the question is shortlisted and must be chosen. The 30 °C count is labelled "Days at or Above 30°C (TX ≥ 30°C)" (CHG-1106, decision D3), so "hot days" names neither count and the model chooses between the 30 °C and 35 °C metrics and discloses it (on 2026-12-08 it chose 35 °C on all six "hot days" dev and probe questions). Metric choice is correct on 82 of 82 dev questions that score it. |
+| Metric choice (CHG-1069a, CHG-1069c, CHG-1069d, CHG-1106) | Cards contrast easily confused metrics. A ranking or comparison on a "risk" with no named measure asks first (ruling 3). A follow-up whose `follow_up_changes` lists only selection parts keeps the previous metric without a metric call (CHG-1084 phase 3). Ask IRT labels the percentile indices "Unusually Hot Days (TX90p)" and "Unusually Warm Nights (TN90p)", so "hot days" and "warm nights" name the count metrics; a metric named in the question is shortlisted and must be chosen. The 30 °C count is labelled "Days at or Above 30°C (TX ≥ 30°C)" (CHG-1106, decision D3), so "hot days" names neither count and the model chooses between the 30 °C and 35 °C metrics and discloses it (on 2026-12-08 it chose 35 °C on all six "hot days" dev and probe questions). Metric choice is correct on 82 of 82 dev questions that score it. |
 | Evaluation (CHG-1072 to CHG-1077, CHG-1083) | A development set of 101 questions (tuning set plus two approved selection batches, labels harmonised in `label_concepts.json`) and a sealed held-out set scored by a fresh session. Scores: held-out 10/30 for GPT-OSS 20B and Qwen 3.5 27B (2026-12-02); dev 84-86/101 on GPT-OSS (2026-12-04, run-to-run noise about ±2). A paraphrase probe (47 questions) measures generalization for CHG-1084. [Protocol](evaluations/EVALUATION_PROTOCOL.md) |
 | Latency (CHG-1064 to CHG-1066, CHG-1085) | Start-up about 2 s; the model is warmed and kept loaded. The client connects to `127.0.0.1` (`localhost` added 2 s per call on Windows): median about 5 s per question at low reasoning on the workstation, nearly all of it model calls. Ollama serves two requests at once (`OLLAMA_NUM_PARALLEL=2`, 2026-12-04). |
 | Daily temperature pilot | Nagpur, Pune, and Cuttack have district-average daily Tmax for 23 models (21 used after CHG-1001 leaves out CMCC-CM2-SR5 and TaiESM1), with historical simulations for 1951–2014 and SSP2-4.5 and SSP5-8.5 projections for 2015–2100. Daily analyses are off unless `IRT_ASSISTANT_DAILY_DIR` (or `<bundle>/daily_series`) holds a manifest. [Build and activation](../tools/README.md#expand-daily-tmax-chg-0988) |
@@ -167,8 +167,15 @@ One question passes through these steps (`loop.Assistant.ask`):
    cutoffs, or asks a clarifying question.
 5. **Metric checks (code).** Metric counts per task, per-model yearly data for
    crossing and agreement tasks, cutoffs that appear in the user's words, and
-   availability of the exact selection. A follow-up that changes only a
-   selection must keep the previous metric (CHG-1069c); a metric named in the
+   availability of the exact selection. In a follow-up the model lists the
+   parts it changes (`follow_up_changes`: place, level, hazard, task,
+   scenario, period, statistic, comparison, limit; at most four; CHG-1084
+   phase 3). When it lists only selection parts (scenario, period, statistic,
+   comparison, limit), the previous metrics are kept and the metric step is
+   skipped unless the earlier plan had a threshold or cutoffs, in which case a
+   different choice is sent back. Place and level changes go through the
+   metric step: at low reasoning the model never listed "hazard" (measured
+   2026-12-08), so its list cannot rule out a new hazard; a metric named in the
    question must be chosen (CHG-1069d); a risk ranking with no named measure
    must ask first (CHG-1069a). Each is sent back, never substituted. A metric published only as a mean
    switches an unstated median to the mean, with a note.
@@ -208,7 +215,8 @@ Design draft: [design_chg1084_model_reads_selections.md](design_chg1084_model_re
 (2026-12-04, not implemented). Steps 2-3 above still let code read part of the
 question's meaning: `context.py` phrase lists for scenario, period, statistic and
 reference wording fill or overrule selections, and regexes trigger the "risk" and
-"today" notes and the selection-only follow-up check. CHG-1084 moves that reading to
+"today" notes (the selection-only follow-up check was replaced by the model's
+`follow_up_changes` in phase 3, 2026-12-08). CHG-1084 moves that reading to
 the model. The model quotes the user's words behind each selection. Code checks only
 facts that do not depend on wording: the quote is in the question, time arithmetic,
 literal values, published data. A blind second reading checks what role each

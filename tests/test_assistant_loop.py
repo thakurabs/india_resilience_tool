@@ -844,36 +844,55 @@ def test_a_later_comparison_period_without_a_scenario_keeps_the_questions_scenar
     assert answer.kind == "analysis" and (answer.plan.compare_scenario, answer.plan.compare_period) == ("ssp245", "2020-2040")
 
 
-# ----- CHG-1069c: a statistic- or time-only follow-up keeps the metric ---------------------------------------
-def test_selection_only_wording_names_a_selection_and_nothing_else() -> None:
-    from india_resilience_tool.assistant.context import selection_only
-
-    for text in ("And with the mean instead?", "What about mid-century?", "And under SSP2-4.5?",
-                 "Same for the 2070s under high emissions, please", "And the median by 2050?"):
-        assert selection_only(text), text
-    for text in ("And the mean temperature?", "What about hot nights?", "And for Pune?",
-                 "And in 2050 for days above 35°C?", "Thanks", "With lower emissions?"):
-        assert not selection_only(text), text
-
-
+# ----- follow-ups: the model lists what changes (CHG-1084 phase 3; replaced CHG-1069c's word reader) ----------
 def test_a_statistic_only_follow_up_keeps_the_previous_metric(bundle: Path) -> None:
     # D219: "And with the mean instead?" after a dry-spell ranking was read as Annual Mean Temperature.
     assistant, model = _assistant(bundle, [_task("rank", state="Alpha", scenario="ssp585"), _choose(DROUGHT), "ok"])
     first = assistant.ask("Rank Alpha districts by the longest dry spells under high emissions.")
-    model.replies[:] = [_task("rank", state="Alpha", statistic="mean"), _choose(SLUG), _choose(DROUGHT), "ok"]
+    model.replies[:] = [_task("rank", state="Alpha", statistic="mean", follow_up_changes=["statistic"]), "ok"]
     second = assistant.ask("And with the mean instead?", previous=first.remember_plan(None))
     assert second.plan.metric.slug == DROUGHT and second.plan.statistic == "mean"
     assert second.plan.scenario == "ssp585" and second.plan.origins["scenario"].inherited
-    assert any("keep the previous answer's metric" in error for step in second.trace for error in step.get("errors") or [])
+    # The model said only the statistic changes, so the metric step is skipped (design §6.2 rule 2).
+    assert any(step["step"] == "metrics_kept" for step in second.trace)
+    assert not any(step["step"] == "metrics" for step in second.trace) and not model.replies
 
 
 def test_a_follow_up_naming_a_new_measure_leaves_the_metric_to_the_model(bundle: Path) -> None:
     assistant, model = _assistant(bundle, [_task("rank", state="Alpha"), _choose(DROUGHT), "ok"])
     first = assistant.ask("Rank Alpha districts by the longest dry spells.")
-    model.replies[:] = [_task("rank", state="Alpha", statistic="mean"), _choose(SLUG), "ok"]
+    model.replies[:] = [_task("rank", state="Alpha", statistic="mean", follow_up_changes=["hazard", "statistic"]),
+                        _choose(SLUG), "ok"]
     second = assistant.ask("And the mean extreme heat days instead?", previous=first.remember_plan(None))
     assert second.plan.metric.slug == SLUG
     assert not any(step.get("errors") for step in second.trace)
+
+
+def test_a_place_change_still_goes_through_the_metric_step(bundle: Path) -> None:
+    # Journey J3-07 pattern, "Do the same for Wardha": the model's list cannot rule out a new hazard (it never listed
+    # "hazard" in the 2026-12-08 measurement), so the metric step runs and keeps the earlier measure itself.
+    assistant, model = _assistant(bundle, [_task("compare_periods", **_CHANGE), _choose(SLUG), "ok"])
+    first = assistant.ask("How will extreme heat days change in Nagpur?")
+    model.replies[:] = [_task("compare_periods", places=["Wardha"], follow_up_changes=["place"]), _choose(SLUG), "ok"]
+    second = assistant.ask("Do the same for Wardha.", previous=first.remember_plan(None))
+    assert second.plan.metric.slug == SLUG and second.plan.places[0].district == "Wardha" and not model.replies
+    assert any(step["step"] == "metrics" for step in second.trace)
+
+
+def test_a_new_district_question_after_a_block_ranking_is_sent_back_to_district_level(bundle: Path) -> None:
+    # Journey J3-08 (2026-12-08): the block level of the earlier ranking was kept and every revision failed on a
+    # misleading reason, ending in an error. The reason now names the level, so one revision fixes it.
+    from india_resilience_tool.assistant.planner import Plan
+
+    previous = Plan("analysis", task="rank", state="Alpha", level="block")
+    carried = _task("compare_periods", level="block", follow_up_changes=["place", "task", "hazard"], **_CHANGE)
+    fixed = {**carried, "level": "district"}
+    assistant, _ = _assistant(bundle, [carried, fixed, _choose(SLUG), "ok"])
+    answer = assistant.ask("How many more extreme heat days will Nagpur have?", previous=previous)
+    assert answer.kind == "analysis" and answer.plan.level == "district"
+    first = next(step for step in answer.trace if step["step"] == "task")
+    assert any("set level to district" in error and "previous answer ranked blocks" in error
+               for error in first["errors"])
 
 
 # ----- CHG-1069d: Ask IRT-only labels and a metric named in the question ------------------------------------
