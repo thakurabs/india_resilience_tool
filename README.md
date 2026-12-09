@@ -168,6 +168,10 @@ published scenario, period and statistic combinations come from a fixed mapping 
 `catalogue.py`, checked against each master when it is first read, and district names come
 from the published geometry (CHG-1064, CHG-1065).
 
+Block rankings cover one state or one named district ("Which blocks in Nagpur district …"); for blocks of one
+district the finding says when the top blocks are closer than the climate models disagree about a single block,
+so their order is uncertain.
+
 Answers lead with the finding; a short **Based on** list follows with the measure and why
 it was chosen, other measures the reader can ask for, and the selections with their origin
 (CHG-1082 phase 1). Code-written text names scenarios and periods in words (for example

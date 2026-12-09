@@ -270,9 +270,12 @@ def resolve_place(query: str, places: list[Place], state_hint: Optional[str] = N
     """
     query = re.sub(r"(\w)['’]s\b", r"\1", query.strip())  # "Patna's" names Patna
     query = re.sub(r"\s+district$", "", query, flags=re.IGNORECASE)  # "Nagpur district" names Nagpur
-    if "," in query and not state_hint:
+    if "," in query:
+        # "Nagpur, Maharashtra" (a plan's own place label, copied into a follow-up) also resolves when a state
+        # is already known, as long as the two agree (gap fix 2: block rankings always carry a state).
         district_part, state_part = (part.strip() for part in query.split(",", 1))
-        if alias(state_part) in {alias(p.state) for p in places}:
+        if (alias(state_part) in {alias(p.state) for p in places}
+                and (not state_hint or alias(state_part) == alias(state_hint))):
             query, state_hint = district_part, state_part
     wanted = alias(query)
     hint = alias(state_hint) if state_hint else None

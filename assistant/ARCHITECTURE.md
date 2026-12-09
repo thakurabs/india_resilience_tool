@@ -22,7 +22,7 @@ Snapshot dated 2026-12-04 (commit `1d77e44`). [Setup and examples](../README.md#
 |---|---|
 | Model-led planning (CHG-1015, CHG-1024) | The model classifies every question and chooses metrics from the [metric cards](../india_resilience_tool/assistant/metric_cards.py) in two short, schema-constrained steps (`planner.py`). Code checks each step and returns reasons; it never substitutes its own task or metric. A plan that fails at low reasoning is retried once at medium. The phrase-matched routes, code-chosen screen cutoffs and the data-centre, hospital and bed-shortfall purposes are removed. |
 | Reading the user's selections (CHG-1036, CHG-1044) | Code reads scenario, period, statistic and the 1990–2010 reference from the wording (`context.py`) and records where each value came from: the user, a default, or the assistant's interpretation. "Baseline", "historical", "reference period" and "1990–2010" are the comparison when a later time is also named, and the selection otherwise. The answer says "your question gave no …" only for real defaults and calls an interpreted value the assistant's interpretation. |
-| Analyses | Place profile with a fixed headline set per hazard; rankings of districts, named candidates or blocks within a state, with model-cohort medians and shortlist stability; place and period comparisons; threshold crossing; model agreement for one place or across districts; screens on two or more user-stated conditions; daily calculations for the pilot districts; method answers from reviewed records. |
+| Analyses | Place profile with a fixed headline set per hazard; rankings of districts, named candidates, or blocks within a state or one named district (gap fix 2, 2026-12-09), with model-cohort medians and shortlist stability; place and period comparisons; threshold crossing; model agreement for one place or across districts; screens on two or more user-stated conditions; daily calculations for the pilot districts; method answers from reviewed records. |
 | Ensemble statistic and methods (CHG-1038, CHG-1040, CHG-1047) | The ensemble median is the default; a metric published only as a mean (rainfall variability) uses the mean and says so. Relative change is given for counts and mm when the reference is at least 1. Fewer than 10 models adds an "indicative" note. Threshold crossings and daily onsets are dated per model on a centred 20-year average labelled by its middle year, reported as the median model year, the 10–90% range and the number of models reaching it; no single-year headline. |
 | Profile headlines (CHG-1039) | Daytime heat, night-time heat, humid heat (wet-bulb annual maximum), outdoor heat stress, extreme rainfall, drought (longest dry spell, with a caveat on monsoon dry breaks), cold, river flooding and sea level ("not coastal" when blank). |
 | Published metrics and models | All 60 metrics published in the web tool (CHG-1013), including the JRC flood snapshots and sea level. CMCC-CM2-SR5 and TaiESM1 are left out of temperature metrics and period statistics are recomputed without them (CHG-1001). Rainfall variability is computed per model (CHG-1041). Advice questions are declined with the place's hazard profile (CHG-1009). |
@@ -748,7 +748,12 @@ model, which in CRAVIS were the most reliable honesty mechanism. Examples:
 - Model historical runs are not observations.
 - Shade WBGT and outdoor WBGT measure different conditions; do not substitute one for the other.
 - Days >=35 C are not days >=40 C.
-- Block rankings are within the selected state.
+- Block rankings are within the selected state, or within one named district (`plan.scope_district`; block keys
+  are `state|district|block`). For blocks of one district, when the top N blocks shown (at least two) are closer
+  than the typical range across climate models for a single block, the finding says their order is uncertain
+  (ranking-honesty rule of the district briefing template, approved 2026-12-08). A district-level ranking of
+  a single named district has nothing to rank and is sent back toward that district's blocks or a wider scope
+  (structural check; journey J3-07).
 
 **b) Interpretation registry: how a broad concern becomes a defined analysis (empty;
 this is section 4's registry).** Entries map an intent to named metrics and rules; they are

@@ -1215,3 +1215,81 @@ def test_reader_wording_checks_on_their_own() -> None:
     assert selection_words("ssp585", "2040-2060") == "2040-2060 under SSP5-8.5 (very high emissions)"
     assert column_words("days_tx_ge_35C__ssp245__2040-2060__median") == (
         "2040-2060 under SSP2-4.5 (intermediate emissions), median of the climate models")
+
+
+# ----- wave 1 gap fix 2: block rankings within one district (C-06) ------------------------------------------
+def _write_blocks(root: Path, slug: str = SLUG) -> None:
+    """Block masters and per-model series for Alpha: three Nagpur blocks within 1.5 days, one Wardha block far
+    higher; five models spread ±20 around each block, so the models disagree by 40 days about a single block."""
+    prefix = METRICS_BY_SLUG[slug].periods_metric_col
+    blocks = [("Nagpur", "N1", 100.0), ("Nagpur", "N2", 101.0), ("Nagpur", "N3", 99.5), ("Wardha", "W1", 150.0)]
+    pairs = [("historical", "1990-2010"), ("ssp245", "2020-2040"), ("ssp245", "2040-2060"), ("ssp245", "2060-2080"),
+             ("ssp585", "2020-2040"), ("ssp585", "2040-2060"), ("ssp585", "2060-2080")]
+    rows, models = [], []
+    for district, block, base in blocks:
+        key = f"alpha|{district.lower()}|{block.lower()}"
+        rows.append({"block": block, "district": district, "state": "Alpha", "block_key": key,
+                     **{f"{prefix}__{s}__{p}__{stat}": base for s, p in pairs for stat in ("mean", "median")}})
+        for year in range(1990, 2061):
+            scenario = "historical" if year <= 2014 else "ssp245"
+            models += [{"year": year, "value": base + offset, "scenario": scenario, "model": f"M{i}", "block_key": key}
+                       for i, offset in enumerate((-20, -10, 0, 10, 20), start=1)]
+    for family, frame in (("masters", rows), ("yearly_models", models)):
+        path = root / "metrics" / slug / family / "admin" / "block" / "state=Alpha.parquet"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        pd.DataFrame(frame).to_parquet(path)
+
+
+def test_a_block_ranking_can_cover_one_named_district(bundle: Path) -> None:
+    # Journey J3-05 (2026-12-08): "blocks in Nagpur district" ranked every block in the state.
+    _write_blocks(bundle)
+    assistant, _ = _assistant(bundle, [_task("rank", places=["Nagpur"], level="block"), _choose(SLUG), "ok"])
+    answer = assistant.ask("Which blocks in Nagpur district get the most extreme heat days?")
+    assert answer.kind == "analysis" and (answer.plan.scope_district, answer.plan.state) == ("Nagpur", "Alpha")
+    assert [row["block"] for row in answer.table["rows"]] == ["N2", "N1", "N3"]  # no Wardha block
+    assert "3 of 3 published blocks of Nagpur district had values" in answer.text
+    # The top blocks are 1.5 days apart while the models disagree by 40 about one block (briefing-template rule).
+    assert "**N2** is highest at" in answer.text and "so their order is uncertain" in answer.text
+
+
+def test_a_follow_up_keeps_the_district_scope_of_a_block_ranking(bundle: Path) -> None:
+    # Journey J3-06: the model copies the plan's own place label ("Nagpur, Alpha") while the state is set, which
+    # place resolution rejected before gap fix 2.
+    _write_blocks(bundle)
+    assistant, model = _assistant(bundle, [_task("rank", places=["Nagpur"], level="block"), _choose(SLUG), "ok"])
+    first = assistant.ask("Which blocks in Nagpur district get the most extreme heat days?")
+    model.replies[:] = [_task("rank", places=["Nagpur, Alpha"], state="Alpha", level="block", scenario="ssp585",
+                              evidence=_evidence(scenario="high emissions"), follow_up_changes=["scenario"]), "ok"]
+    second = assistant.ask("And under high emissions?", previous=first.remember_plan(None))
+    assert second.kind == "analysis" and second.plan.scope_district == "Nagpur" and second.plan.scenario == "ssp585"
+    assert {row["block"] for row in second.table["rows"]} == {"N1", "N2", "N3"} and not model.replies
+
+
+def test_a_block_ranking_names_at_most_one_district(bundle: Path) -> None:
+    _write_blocks(bundle)
+    two = _task("rank", places=["Nagpur", "Wardha"], level="block")
+    assistant, _ = _assistant(bundle, [two, _task("rank", places=["Nagpur"], level="block"), _choose(SLUG), "ok"])
+    answer = assistant.ask("Which blocks in Nagpur and Wardha districts get the most extreme heat days?")
+    first = next(step for step in answer.trace if step["step"] == "task")
+    assert any("one named state or one named district" in error for error in first["errors"])
+
+
+def test_a_place_label_with_its_state_resolves_when_the_state_is_known() -> None:
+    from india_resilience_tool.assistant.data import Place, resolve_place
+
+    places = [Place("Maharashtra", "Nagpur", "maharashtra|nagpur"), Place("Odisha", "Cuttack", "odisha|cuttack")]
+    assert resolve_place("Nagpur, Maharashtra", places, "Maharashtra").kind == "district"
+    assert resolve_place("Nagpur, Maharashtra", places).kind == "district"
+    assert resolve_place("Nagpur, Maharashtra", places, "Odisha").kind == "none"  # the two states disagree
+
+
+def test_a_ranking_of_one_district_is_sent_back_toward_its_blocks(bundle: Path) -> None:
+    # Journey J3-07: "Do the same for Wardha district" after a block ranking came back as a district ranking of one
+    # place. Nothing can be ranked, so the plan is sent back with the two sensible readings (structural check).
+    _write_blocks(bundle)
+    one = _task("rank", places=["Nagpur"], level="district")
+    assistant, _ = _assistant(bundle, [one, _task("rank", places=["Nagpur"], level="block"), _choose(SLUG), "ok"])
+    answer = assistant.ask("Do the same for Nagpur district.")
+    first = next(step for step in answer.trace if step["step"] == "task")
+    assert any('set level to block and keep "Nagpur" in places' in error for error in first["errors"])
+    assert answer.kind == "analysis" and answer.plan.scope_district == "Nagpur"

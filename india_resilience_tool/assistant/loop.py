@@ -403,7 +403,14 @@ class Assistant:
         column = metric.column(*selection)
         scope = f"{level}s in {state or 'India'}"
         frame = self.reader.master(metric.slug, state, level=level).copy()
-        if plan.places:
+        if level == "block" and plan.scope_district and plan.places:
+            # Blocks of one district: block keys are "state|district|block" (gap fix 2, C-06).
+            district = plan.places[0]
+            frame = frame[frame[key].astype(str).str.startswith(f"{district.key}|")]
+            scope = f"blocks of {district.district} district, {district.state}"
+            if frame.empty:
+                raise ValueError(f"No published blocks for {district.label}")
+        elif plan.places:
             frame = frame[frame[key].isin({p.key for p in plan.places})]
             scope = "the named districts"
         if frame[key].isna().any() or frame[key].duplicated().any():
@@ -443,6 +450,17 @@ class Assistant:
                           label=metric.label, units=units, scope_label=scope, details=details, level=level,
                           include_keys=True)
         plan.computed_statistic = "median across models" if use_median else plan.statistic
+        if use_median and plan.scope_district:
+            # Ranking honesty (approved in the district briefing template, 2026-12-08): compare how far apart the
+            # blocks the question is about are (the top N shown, at least two) with how far the models disagree
+            # about a single block. All blocks would let one outlier hide a close race at the top (Cuttack).
+            values = pd.to_numeric(frame[rank_column], errors="coerce").dropna()
+            top = values.sort_values(ascending=not metric.higher_is_worse).head(max(plan.limit, 2))
+            widths = (frame["_model_high"] - frame["_model_low"]).dropna()
+            if len(top) >= 2 and len(widths):
+                result.facts["block_spread"] = round(float(top.max() - top.min()), ops.DISPLAY_DECIMALS)
+                result.facts["block_spread_count"] = int(len(top))
+                result.facts["typical_model_range"] = round(float(widths.median()), ops.DISPLAY_DECIMALS)
         if use_median:
             result.title += " · Median across models"
             result.coverage["models_in_rank"] = len(rank_panel.columns)
@@ -523,11 +541,21 @@ class Assistant:
         name_field = "block" if plan.level == "block" else "district"
         leaders = [row for row in rows if row["rank"] == 1]
         units = _units(plan.metric)
-        names = ", ".join(f"{row[name_field]} ({row['state']})" for row in leaders)
-        verb = "tie for first at" if len(leaders) > 1 else "leads at"
-        text = f"**{names}** {verb} {leaders[0]['value']:g} {units}."
+        # Blocks of one district are named without the state; the district is stated once (gap fix 2, C-06).
+        names = ", ".join(row[name_field] if plan.scope_district else f"{row[name_field]} ({row['state']})"
+                          for row in leaders)
+        spread, model_range = result.facts.get("block_spread"), result.facts.get("typical_model_range")
+        uncertain = spread is not None and model_range is not None and spread < model_range
+        verb = "tie for first at" if len(leaders) > 1 else ("is highest at" if uncertain else "leads at")
+        text = f"**{names}** {verb} {leaders[0]['value']:g} {units}"
+        count = result.facts.get("block_spread_count", 2)
+        text += (f", but the top {count} blocks are within {spread:g} {units} of each other, less than "
+                 f"the climate models disagree about a single block (typically {model_range:.0f} {units}), so their "
+                 "order is uncertain." if uncertain else ".")
         if "units_total" in coverage and "units_with_values" in coverage:
-            text += f" {coverage['units_with_values']} of {coverage['units_total']} published {plan.level}s had values."
+            where = f" of {plan.scope_district} district" if plan.scope_district else ""
+            text += (f" {coverage['units_with_values']} of {coverage['units_total']} published {plan.level}s{where} "
+                     "had values.")
         stability = coverage.get("shortlist_stability") or {}
         if stability.get("variable_membership"):
             text += (f" {stability['variable_membership']} {plan.level}s enter or leave the top {plan.limit} across "

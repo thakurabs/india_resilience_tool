@@ -89,7 +89,8 @@ TASK_SCHEMA: dict[str, Any] = {
                              "every place the user names, spelled as written"),
         "state": _described(_NULLABLE_STRING, "the state the user names, else null"),
         "level": _described({"type": "string", "enum": ["district", "block"]},
-                            "district, or block only for a ranking within one named state"),
+                            "district, or block only for a ranking of blocks within one named state or one named "
+                            "district (put that district in places)"),
         "limit": _described({"type": ["integer", "null"]}, "how many places the user wants in a ranking, else null"),
         "scenario": _described({"type": ["string", "null"], "enum": [*SCENARIOS, None]},
                                "emissions scenario the user's words set (see Reading the user's words), else null"),
@@ -442,6 +443,8 @@ class Plan:
     #: Disclosures the selections need: time after 2080, a horizon under ten years, an unpublished
     #: low-emission scenario (user rulings O1, O3 and P1; CHG-1079).
     selection_notes: list[str] = field(default_factory=list)
+    #: The district whose blocks a block ranking covers (gap fix 2, C-06); None for a whole state.
+    scope_district: Optional[str] = None
     #: Parts the model says a follow-up changes (CHG-1084 phase 3); [] without a previous plan.
     follow_up_changes: list[str] = field(default_factory=list)
 
@@ -833,8 +836,10 @@ class Planner:
                        if turn.previous is not None and turn.previous.level == "block" else "")
             return [f"level block is only for a ranking of blocks; task {task} works on districts: set level to "
                     f"district.{earlier}"], None
-        if level == "block" and len(names) > len(state_names):
-            return ["block answers rank all blocks in one named state; put the state in state, not block names"], None
+        if level == "block" and len(names) - len(state_names) > 1:
+            # One named district scopes a block ranking to that district (wave 1 gap fix 2, C-06).
+            return ["a block ranking covers one named state or one named district: name at most one district in "
+                    "places"], None
         places, missing, options = self._resolve_places([n for n in names if n not in state_names], state)
         plan = Plan("analysis", task=task, places=places, state=state, level=level,
                     families=[f for f in dict.fromkeys(raw.get("families") or []) if f in FAMILIES],
@@ -846,8 +851,19 @@ class Planner:
         if missing:
             return [f"{', '.join(missing)} did not match a published district; spell it as the user wrote it, "
                     "or use clarify"], None
+        if task == "rank" and level == "district" and len(places) == 1:
+            # A ranking of one district has nothing to rank (structural, not a reading of the words). Journey J3-07:
+            # "Do the same for Wardha district" after a block ranking came back as districts at low reasoning.
+            return [f"a ranking needs more than one place: to rank the blocks of {places[0].label}, set level to "
+                    f"block and keep \"{places[0].district}\" in places; to rank districts, name the state or several "
+                    "districts"], None
+        if level == "block" and task == "rank" and len(places) == 1:
+            # "Which blocks in Nagpur district ...": rank only that district's blocks (gap fix 2, C-06). The place
+            # stays in the plan so a follow-up carries the scope.
+            plan.scope_district, plan.state = places[0].district, places[0].state
+            state = plan.state
         if level == "block" and (task != "rank" or not state):
-            return ["block answers are available as a ranking within one named state"], None
+            return ["block answers are available as a ranking within one named state or one named district"], None
         if task in SINGLE_PLACE_TASKS and len(places) != 1:
             if not places:
                 return [], Plan("clarify", task=task, clarify_question="Which district do you mean?",
