@@ -1,0 +1,106 @@
+id: 07_legend_settings
+title: Reading the legend
+target_length_s: 120
+intro_card:
+  title: Reading the legend
+  subtitle: National and selection-based colour scales
+setup:
+  - { do: goto, url: "/" }
+  - { do: dismiss_overlays }
+segments:
+  - id: s01
+    narration: >-
+      The colours on the map only mean something next to the legend, and the legend
+      has a few settings worth knowing. Click the gear icon on the legend to open them.
+    actions:
+      - { do: click, target: { label: "Change scenario, period, and legend settings." } }
+      - { do: wait, s: 1.5 }
+    expect: [ "Legend settings" ]
+    hold: 0.5
+
+  - id: s02
+    narration: >-
+      You can change the scenario and period right here, without opening the filters.
+    spotlight: { text: "Legend settings" }
+    hold: 0.3
+
+  - id: s03
+    narration: >-
+      Map View Mode sets the colour scale. National, the default, uses one scale for
+      the whole of India, so a colour means the same thing wherever you look. This is
+      the right choice for comparing places across the country.
+    spotlight: { text: "Map View Mode" }
+    hold: 0.3
+
+  - id: s04
+    narration: >-
+      Selection-based stretches the colours across only the places you've selected,
+      which makes small differences between them easier to see. With nothing selected,
+      the tool tells you it needs at least two districts or two blocks.
+    actions:
+      - { do: click, target: { text: "Selection-based" } }
+      - { do: wait, s: 2.0 }
+    expect: [ "Selection-Based View is available when at least 2 districts or 2 blocks are selected." ]
+    hold: 0.5
+
+  - id: s04b
+    narration: >-
+      So let's select three districts in Karnataka: Bengaluru Urban, Mysuru and Dharwad.
+      Back in the legend settings, choose Selection-based and apply.
+    actions:
+      - { do: click, target: { role: button, name: "Cancel", exact: true } }
+      - { do: select, target: { role: button, name: "Select State(s)" }, option: "Karnataka" }
+      - { do: wait, s: 1.5 }
+      - { do: select_many, target: { role: button, name: "Select District(s)" }, options: [ "Bengaluru Urban", "Mysuru", "Dharwad" ], close_after: true }
+      - { do: wait, s: 2.0 }
+      - { do: click, target: { label: "Change scenario, period, and legend settings." } }
+      - { do: wait, s: 1.0 }
+      - { do: click, target: { text: "Selection-based" } }
+      - { do: click, target: { role: button, name: "Apply Settings", exact: true } }
+      - { do: wait, s: 3.0 }
+    expect: [ "3 districts in 1 State" ]
+    hold: 0.5
+
+  - id: s04c
+    narration: >-
+      The legend now runs from the lowest to the highest of just these three
+      districts, so the differences between them stand out. Switch back to National
+      whenever you want to compare against the whole country.
+    actions:
+      - { do: zoom_in, target: { label: "Change scenario, period, and legend settings." }, scale: 1.8, duration_s: 5 }
+      - { do: click, target: { label: "Change scenario, period, and legend settings." } }
+      - { do: wait, s: 1.0 }
+      - { do: click, target: { text: "National" } }
+      - { do: click, target: { role: button, name: "Apply Settings", exact: true } }
+      - { do: wait, s: 2.0 }
+      - { do: click, target: { label: "Change scenario, period, and legend settings." } }
+      - { do: wait, s: 1.0 }
+    hold: 0.5
+
+  - id: s05
+    narration: >-
+      Legend Mode controls where the colour breaks fall. Automatic sets them for you.
+      User Defined lets you set your own, which is useful when you need the same scale
+      across several maps.
+    actions:
+      - { do: click, target: { text: "User Defined" } }
+      - { do: wait, s: 2.0 }
+      - { do: click, target: { text: "Automatic" } }
+    spotlight: { text: "Legend Mode" }
+    hold: 0.5
+
+  - id: s06
+    narration: >-
+      Whatever you choose, the small line under the legend title always says which
+      setting is on: here, National and Automatic. Check it before you compare two
+      screenshots.
+    actions:
+      - { do: click, target: { role: button, name: "Cancel", exact: true } }
+      - { do: zoom_in, target: { text: "National · Automatic" }, scale: 2.0, duration_s: 5 }
+    expect: [ "National · Automatic" ]
+    hold: 1.5
+
+review_notes:
+  - "s05: in headless capture, clicking 'User Defined' showed no break-entry inputs (perhaps they appear only after Apply). The pilot must capture what User Defined actually offers; the 2026-10-26 Legend modes QA covered this and should be re-checked."
+  - "User ruling 2026-12-10: show both. s04 shows the 'at least 2 districts' note with nothing selected; s04b and s04c select the three Karnataka districts and show the stretched scale, then switch back to National. s05 continues in the reopened settings dialog."
+  - "s04c: the legend subtitle should read 'Selection-based · Automatic' while it's applied. The exact wording is to be confirmed in the pilot."

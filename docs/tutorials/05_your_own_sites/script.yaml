@@ -1,0 +1,111 @@
+id: 05_your_own_sites
+title: Analyse your own sites
+target_length_s: 180
+intro_card:
+  title: Analyse your own sites
+  subtitle: Adding locations by coordinates or from a file
+setup:
+  - { do: goto, url: "/" }
+  - { do: dismiss_overlays }
+segments:
+  - id: s01
+    narration: >-
+      If you manage specific sites, like offices, plants, warehouses or farms, you can
+      analyse them directly using their coordinates. In this video, we'll add one site
+      by hand, then upload a list of sites from a file.
+    hold: 0.5
+
+  - id: s02
+    narration: >-
+      Open Coordinate Analysis in the Spatial Panel. The tool tells you two things
+      here: your current choice of places will be cleared, and your sites will be
+      analysed using the block they fall in, the finest level the tool has. Click Use
+      Coordinate Analysis.
+    actions:
+      - { do: click, target: { text: "Coordinate Analysis" } }
+      - { do: wait, s: 2.5 }
+      - { do: click, target: { role: button, name: "Use Coordinate Analysis", exact: true }, optional: true }
+      - { do: wait, s: 1.0 }
+    expect: [ "Add Coordinates", "Upload Coordinates" ]
+    hold: 0.5
+
+  - id: s03
+    narration: >-
+      To add a single site, type its latitude and longitude, give it a name, and click
+      Show on Map to check that the pin lands in the right place.
+    actions:
+      - { do: type, target: { label_text: "Latitude" }, value: "15.3647", cps: 8 }
+      - { do: type, target: { label_text: "Longitude" }, value: "75.1240", cps: 8 }
+      - { do: type, target: { label_text: "Custom Name" }, value: "Site A - Hubballi", cps: 8 }
+      - { do: click, target: { role: button, name: "Show on Map", exact: true } }
+      - { do: wait, s: 3.0 }
+    hold: 0.5
+
+  - id: s04
+    narration: >-
+      If it looks right, click Add Coordinate. The site joins your list, labelled with
+      the block and district it falls in.
+    actions:
+      - { do: click, target: { role: button, name: "Add Coordinate", exact: true } }
+      - { do: wait, s: 2.5 }
+    hold: 0.5
+
+  - id: s05
+    narration: >-
+      For many sites, it's quicker to upload a file. Switch to Upload Coordinates. The
+      tool accepts a CSV file, an Excel spreadsheet, or a zipped shapefile. Open View
+      file upload guidelines to check the columns it expects. A simple file needs a
+      name, a latitude and a longitude for each site.
+    actions:
+      - { do: click, target: { text: "Upload Coordinates" } }
+      - { do: wait, s: 1.5 }
+      - { do: click, target: { text: "View file upload guidelines" } }
+      - { do: wait, s: 4.0 }
+      - { do: dismiss_overlays }
+    expect: [ "Comma separated file (.csv)", "Spreadsheet (.xlsx)", "Zipped shapefile (.zip)" ]
+    hold: 0.5
+
+  - id: s06
+    narration: >-
+      We'll upload a file of five sites across Karnataka. The pins appear on the map,
+      and nearby pins are grouped together, with a number showing how many each group
+      holds.
+    actions:
+      - { do: upload, target: { label_text: "Upload file" }, file: "docs/tutorials/assets/demo_sites.csv" }
+      - { do: click, target: { role: button, name: "Upload", exact: true } }
+      - { do: wait, s: 4.0 }
+    hold: 0.8
+
+  - id: s07
+    narration: >-
+      Click a pin to see which block, district and State it's in. From there, View
+      Profile opens the Resilience Profile for that site's block.
+    actions:
+      - { do: click, target: { map_pin: "Site C - Belagavi" } }
+      - { do: wait, s: 3.0 }
+    hold: 0.5
+
+  - id: s08
+    narration: >-
+      Click Add to Analysis to send all your sites to My Analysis. From there,
+      comparing, downloading and saving work exactly as they do for districts, as we
+      saw in the last video.
+    actions:
+      - { do: click, target: { role: button, name: "Add to Analysis", exact: true } }
+      - { do: wait, s: 2.5 }
+      - { do: open_right_panel, tab: "My Analysis" }
+      - { do: wait, s: 2.0 }
+    expect: [ "My Portfolio" ]
+    hold: 1.0
+
+  - id: s09
+    narration: >-
+      That's Coordinate Analysis: your own sites, measured with the same climate data
+      as every district in India.
+    hold: 1.5
+
+review_notes:
+  - "The demo file assets/demo_sites.csv uses neutral site names at real town centres (Hubballi, Mangaluru, Belagavi, Kalaburagi, Mysuru), not real company sites. Columns follow the format already accepted in the US10 QA runs: id, custom_name, lat, long."
+  - "s05: the content of 'View file upload guidelines' hasn't been captured yet. The narration only says 'a name, a latitude and a longitude'. The pilot will read the guideline text and adjust if needed."
+  - "s04 says the site is 'labelled with the block and district it falls in'. The curated-vs-upload QA report recorded 'name + resolved block' in the list. Please confirm whether the district is shown too."
+  - "Per qa/reports/UPLOAD_VALIDATION_HANDOFF.md, the upload has no value validation. The script deliberately uses clean data and doesn't demonstrate error handling."

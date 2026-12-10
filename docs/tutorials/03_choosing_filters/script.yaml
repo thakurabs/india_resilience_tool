@@ -1,0 +1,132 @@
+id: 03_choosing_filters
+title: Choosing what to look at
+target_length_s: 210
+intro_card:
+  title: Choosing what to look at
+  subtitle: Hazards, metrics, scenarios and time periods
+setup:
+  - { do: goto, url: "/" }
+  - { do: dismiss_overlays }
+segments:
+  - id: s01
+    narration: >-
+      The map can show many different measures of climate risk. In this video, we'll
+      use the Resilience Filters to choose exactly what you see.
+    hold: 0.5
+
+  - id: s02
+    narration: >-
+      Click Select Resilience Filters along the top to open them. There are six
+      choices, and they work from top to bottom.
+    actions:
+      - { do: click, target: { text: "Select Resilience Filters" } }
+      - { do: wait, s: 1.5 }
+    spotlight: { text: "Select Resilience Filters" }
+    expect: [ "Risk Domain", "Map Mode" ]
+    hold: 0.5
+
+  - id: s03
+    narration: >-
+      First, the Risk Domain: the kind of hazard. There's heat risk, drought, extreme
+      rainfall and flash floods, riverine floods, heat stress, cold, and sea level
+      rise.
+    actions:
+      - { do: open_list, target: { role: button, name: "Risk Domain", exact: true } }
+      - { do: wait, s: 4.0 }
+      - { do: close_list, target: { role: button, name: "Risk Domain", exact: true } }
+    expect: [ "Sea Level Rise" ]
+    hold: 0.3
+
+  - id: s04
+    narration: >-
+      Next, the Metric: the exact measure within that hazard. For Heat Risk, you can
+      choose temperatures, hot days, warm nights, heatwaves and more. Let's switch from
+      Hot Days to Extreme Heat Days, the days that reach thirty-five degrees or more.
+    actions:
+      - { do: select, target: { role: button, name: "Metric", exact: true }, option: "Extreme Heat Days (TX ≥ 35°C) (days)" }
+      - { do: wait, s: 2.5 }
+    expect: [ "Extreme Heat Days" ]
+    hold: 0.5
+
+  - id: s05
+    narration: >-
+      The Scenario is the future we're looking at. Business as usual follows a
+      middle path for global emissions. Pessimistic assumes emissions stay high, so
+      warming is greater. Historical shows the past, for reference. Let's choose
+      Pessimistic.
+    actions:
+      - { do: select, target: { role: button, name: "Scenario", exact: true }, option: "Pessimistic" }
+      - { do: wait, s: 2.5 }
+    expect: [ "Pessimistic" ]
+    hold: 0.5
+
+  - id: s06
+    narration: >-
+      The Period sets how far ahead we look: early, middle or late century. We'll
+      choose Late century. Watch how the map deepens in colour.
+    actions:
+      - { do: select, target: { role: button, name: "Period", exact: true }, option: "Late century" }
+      - { do: wait, s: 3.0 }
+    expect: [ "Late century" ]
+    hold: 1.0
+
+  - id: s07
+    narration: >-
+      The Statistic decides how the climate models are combined: the Mean, which is
+      the average, or the Median, the middle value. The mean is a good default.
+    spotlight: { role: button, name: "Statistic", exact: true }
+    hold: 0.5
+
+  - id: s08
+    narration: >-
+      The Map Mode is the most important choice of all. Absolute value shows how many
+      extreme heat days a place will have. Change from baseline shows how many more
+      than it had between nineteen ninety and twenty ten.
+    actions:
+      - { do: select, target: { role: button, name: "Map Mode", exact: true }, option: "Change from 1990-2010 baseline" }
+      - { do: wait, s: 3.0 }
+    spotlight: { role: button, name: "Map Mode", exact: true }
+    expect: [ "vs 1990–2010" ]
+    hold: 0.5
+
+  - id: s09
+    narration: >-
+      The two maps can tell very different stories. A place that's already hot may
+      not change much, while a cooler place may see the biggest increase. The legend
+      title always tells you which one you're looking at.
+    actions:
+      - { do: zoom_in, target: { text: "vs 1990–2010" }, scale: 1.8, duration_s: 5 }
+    hold: 1.0
+
+  - id: s10
+    narration: >-
+      Next to Thematic, the Sector-wise tab looks at risk from the point of view of a
+      sector: agriculture, health, industry, investment, infrastructure, power plants,
+      and lives and livelihoods. Each one brings together the hazards that matter for
+      that sector.
+    actions:
+      - { do: click, target: { role: button, name: "Sector-wise", exact: true } }
+      - { do: wait, s: 1.2 }
+      - { do: open_list, target: { role: button, name: "Risk Domain", exact: true } }
+      - { do: wait, s: 4.0 }
+      - { do: close_list, target: { role: button, name: "Risk Domain", exact: true } }
+    expect: [ "Agricultural Risk", "Life & Livelihood Loss Risk" ]
+    hold: 0.5
+
+  - id: s11
+    narration: >-
+      To go back to where you started, click the reset arrow next to the tabs. Your
+      filter choices also apply to every profile and table in the tool, so set them
+      first, and then explore places.
+    actions:
+      - { do: click, target: { role: button, name: "Thematic", exact: true } }
+      - { do: click, target: { label: "Reset resilience filters" } }
+      - { do: wait, s: 2.0 }
+    spotlight: { label: "Reset resilience filters" }
+    hold: 1.5
+
+review_notes:
+  - "s05 describes the scenarios in plain words: Business as usual = SSP2-4.5 (a middle path), Pessimistic = SSP5-8.5 (high emissions). Please check you're happy with that wording."
+  - "s10 describes the sector bundles ('brings together the hazards that matter for that sector'). Please confirm that matches how you'd like them described."
+  - "s11: after Reset, the panel may collapse, or Risk Domain may go back to 'Select' rather than Heat Risk. The pilot will show which; the narration doesn't depend on it."
+  - "The Change mode legend in s08 reads 'Change in Extreme Heat Days vs 1990–2010'. The expect check only matches 'vs 1990–2010'."

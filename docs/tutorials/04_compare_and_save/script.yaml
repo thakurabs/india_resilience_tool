@@ -1,0 +1,130 @@
+id: 04_compare_and_save
+title: Compare places and save your work
+target_length_s: 240
+intro_card:
+  title: Compare places and save your work
+  subtitle: Building a portfolio, comparing it, and coming back later
+setup:
+  - { do: goto, url: "/" }
+  - { do: dismiss_overlays }
+segments:
+  - id: s01
+    narration: >-
+      Often you want to look at more than one place: the districts where you work, or
+      where your sites are. In this video, we'll build a portfolio, compare it side by
+      side, download the results, and save the analysis to come back to later.
+    hold: 0.5
+
+  - id: s02
+    narration: >-
+      Start by choosing places. We'll pick Karnataka, then three districts: Bengaluru
+      Urban, Mysuru and Dharwad. You can pick as many as you like, even from more than
+      one State.
+    actions:
+      - { do: select, target: { role: button, name: "Select State(s)" }, option: "Karnataka" }
+      - { do: wait, s: 2.0 }
+      - { do: select_many, target: { role: button, name: "Select District(s)" }, options: [ "Bengaluru Urban", "Mysuru", "Dharwad" ], close_after: true }
+      - { do: wait, s: 2.0 }
+    expect: [ "3 districts in 1 State" ]
+    hold: 0.5
+
+  - id: s03
+    narration: >-
+      Now click Add to Analysis. This is the key step: it adds your selected places to
+      your portfolio.
+    actions:
+      - { do: click, target: { role: button, name: "Add to Analysis", exact: true } }
+      - { do: wait, s: 2.0 }
+    spotlight: { role: button, name: "Add to Analysis", exact: true }
+    expect: [ "3 districts added to your portfolio." ]
+    hold: 0.5
+
+  - id: s04
+    narration: >-
+      Open My Analysis in the right-hand panel. Under My Portfolio, you'll see your
+      three districts. Use the cross to remove one, or Clear Portfolio to start over.
+    actions:
+      - { do: open_right_panel, tab: "My Analysis" }
+      - { do: wait, s: 2.0 }
+    spotlight: { text: "My Portfolio" }
+    expect: [ "My Portfolio", "Clear Portfolio" ]
+    hold: 0.5
+
+  - id: s05
+    narration: >-
+      Below it is Compare Portfolio. Choose a Risk Domain and one or more metrics, then
+      tick the scenarios and periods you want. Let's add the Pessimistic scenario and
+      Late century alongside what we have.
+    actions:
+      - { do: scroll, target: { text: "Compare Portfolio" } }
+      - { do: click, target: { role: checkbox, name: "Pessimistic" } }
+      - { do: wait, s: 1.0 }
+      - { do: click, target: { role: checkbox, name: "Late century" } }
+      - { do: wait, s: 2.0 }
+    spotlight: { text: "Select Risk Domain to compare" }
+    hold: 0.5
+
+  - id: s06
+    narration: >-
+      The Table shows every place with its value, its baseline, the change, and how
+      large that change is compared with other districts. Each row is one place, in
+      one scenario and one period.
+    actions:
+      - { do: click, target: { text: "Table" } }
+      - { do: scroll, target: { text: "District Name" } }
+    expect: [ "Index Value", "Level of Change" ]
+    hold: 0.5
+
+  - id: s07
+    narration: >-
+      The Heatmap shows the same information as a colour grid, so you can spot at a
+      glance which place, and which future, stands out.
+    actions:
+      - { do: click, target: { text: "Heatmap" } }
+      - { do: wait, s: 2.5 }
+    expect: [ "Portfolio Comparison" ]
+    hold: 0.8
+
+  - id: s08
+    narration: >-
+      Download Reports lets you save the table, the heatmap, or both, to use in your
+      own reports.
+    actions:
+      - { do: click, target: { text: "Download Reports" } }
+      - { do: wait, s: 1.5 }
+    expect: [ "Download Table", "Download Heatmap", "Download All" ]
+    hold: 0.5
+
+  - id: s09
+    narration: >-
+      To keep this work, click Save Analysis in the Spatial Panel, give it a name, and
+      save.
+    actions:
+      - { do: click, target: { role: button, name: "Save Analysis", exact: true } }
+      - { do: wait, s: 1.2 }
+      - { do: type, target: { label_text: "Analysis Name" }, value: "Karnataka heat check", cps: 8 }
+      - { do: click, target: { role: button, name: "Save Analysis", exact: true, within: dialog } }
+      - { do: wait, s: 1.5 }
+    hold: 0.5
+
+  - id: s10
+    narration: >-
+      Next time you sign in, open Saved Analysis, and your places and filters come back
+      just as you left them.
+    actions:
+      - { do: open_right_panel, tab: "Saved Analysis" }
+      - { do: wait, s: 2.0 }
+    expect: [ "Karnataka heat check" ]
+    hold: 0.8
+
+  - id: s11
+    narration: >-
+      So: choose places, Add to Analysis, compare, download, and save. Next, we'll do
+      the same for your own sites, using coordinates.
+    hold: 1.5
+
+review_notes:
+  - "s09–s10 create a saved analysis called 'Karnataka heat check' on the shared QA login with every take. User ruling 2026-12-10: leave it behind, no teardown. The Saved Analysis tab contents are still to be confirmed in the pilot."
+  - "s06 describes the change columns only generally. The Ranking Table's 'Change Percentile' looks like the within-State rank of the projected value, not of the change (Dharwad 16 of 31 → 51.60% = 16/31), so the narration avoids explaining it. See video 6."
+  - "s07: the heatmap title reads 'Portfolio Comparison: Score · Mid-century · Mean' and the legend 'Risk / Pressure Score'. Neither is explained, so the narration stays general."
+  - "s05: checkbox selectors are assumed to be role=checkbox with the visible label as the name. The pilot will confirm."

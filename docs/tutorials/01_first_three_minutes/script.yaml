@@ -1,0 +1,114 @@
+id: 01_first_three_minutes
+title: Your first three minutes
+target_length_s: 150
+intro_card:
+  title: Your first three minutes
+  subtitle: Finding your way around the India Resilience Tool
+setup:
+  - { do: goto, url: "/" }
+  - { do: dismiss_overlays }
+segments:
+  - id: s01
+    narration: >-
+      Welcome to the India Resilience Tool. It shows how climate hazards like heat,
+      drought, heavy rain and flooding are expected to change across every district
+      and block in India. In the next few minutes, we'll find our way around the screen.
+    actions: []
+    hold: 0.5
+
+  - id: s02
+    narration: >-
+      When you open the tool, a map of India is already showing. Each district is
+      coloured by one measure. Right now that measure is Hot Days: the number of days
+      in a year when the maximum temperature reaches thirty degrees or more.
+    spotlight: { text: "Hot Days (days)" }
+    expect: [ "Hot Days (days)" ]
+    hold: 0.5
+
+  - id: s03
+    narration: >-
+      The legend in the corner tells you how to read the colours. Pale yellow means
+      fewer hot days, and deep red means more. Areas with stripes have no data. Under
+      the title, the legend also says which future it shows: Business as usual,
+      in the middle of this century.
+    spotlight: { label: "Change scenario, period, and legend settings." }
+    actions:
+      - { do: zoom_in, target: { text: "Hot Days (days)" }, scale: 1.8, duration_s: 6 }
+    expect: [ "Business as usual · Mid-century", "No data" ]
+    hold: 0.5
+
+  - id: s04
+    narration: >-
+      The screen has three parts. On the left is the Spatial Panel, where you choose
+      places.
+    spotlight: { text: "Spatial Panel" }
+    hold: 0.3
+
+  - id: s05
+    narration: >-
+      Along the top are the Resilience Filters, where you choose what to measure: the
+      hazard, the metric, the future scenario and the time period.
+    spotlight: { text: "Select Resilience Filters" }
+    hold: 0.3
+
+  - id: s06
+    narration: >-
+      And on the right is the panel for results: the Resilience Profile of a place,
+      your own analysis, and any analyses you have saved.
+    spotlight: { text: "Resilience Profile" }
+    hold: 0.5
+
+  - id: s07
+    narration: >-
+      You can move around the map just like any online map. Scroll or use these
+      buttons to zoom in and out. Turn on hover details, and the value for each
+      district appears as you move over it.
+    actions:
+      - { do: click, target: { label: "Zoom in" } }
+      - { do: wait, s: 1.2 }
+      - { do: click, target: { label: "Enable hover highlight & tooltip" } }
+      - { do: hover, target: { map: "Nagpur" } }
+      - { do: wait, s: 1.5 }
+      - { do: hover, target: { map: "Pune" } }
+    hold: 1.0
+
+  - id: s08
+    narration: >-
+      This button takes you back to the whole of India, and this one hides the place
+      labels if you want a cleaner map.
+    actions:
+      - { do: click, target: { label: "Reset map to default view" } }
+      - { do: wait, s: 1.0 }
+      - { do: click, target: { label: "Hide map labels" } }
+      - { do: wait, s: 1.5 }
+      - { do: click, target: { label: "Show map labels" } }
+    hold: 0.5
+
+  - id: s09
+    narration: >-
+      If you ever lose your way, click Reset at the top of the Spatial Panel. It clears
+      your places and filters so you can start again.
+    spotlight: { label: "Reset geography and filters" }
+    hold: 0.5
+
+  - id: s10
+    narration: >-
+      And the Quick Guide button at the top of the page walks you through the main
+      steps at any time.
+    actions:
+      - { do: click, target: { label: "Open Quick Guide" } }
+      - { do: wait, s: 2.5 }
+      - { do: click, target: { role: button, name: "Skip tour" } }
+    expect: [ "Step 1/8" ]
+    hold: 0.5
+
+  - id: s11
+    narration: >-
+      That's the layout. In the next video, we'll pick a district and read what the
+      tool says about it.
+    hold: 1.5
+
+review_notes:
+  - "s02 defines Hot Days as days with a maximum temperature of 30 °C or more, as the metric label says (TX ≥ 30°C)."
+  - "s07 hovers Nagpur and Pune because both sit near the centre of the national view. Any two well-known districts would do."
+  - "s08: the label of the 'Hide map labels' toggle probably changes to 'Show map labels' after the click. The pilot will confirm the exact text."
