@@ -1278,7 +1278,9 @@ Outdoor WBGT Route B is an approved **diagnostic programme**, using CarbonPlan's
 shade/QDM/sun method. Grid-first ACCESS-CM2 results power the working pilot;
 regional-first results remain diagnostic comparisons. UHE-Daily is a provisional
 reference; calibration remains 1985–2014 and
-IRT reporting remains 1990–2010. Preview reference acquisition without network
+IRT reporting remains 1990–2010. The UHE-Daily reference has no values over the sea, so with the
+95% land-coverage rule 31 coastal districts and 138 blocks have no shaded or outdoor WBGT values
+(the dashboard tooltip gives the reason; a coverage fix is planned). Preview reference acquisition without network
 access or writes with `python -m tools.data_acquisition.uhe_daily --sample --dry-run`.
 See [the programme and ordered acquisition/QC steps](docs/wbgt_outdoor_route_b.md).
 The local completion coordinator (`python -m tools.diagnostics.wbgt_route_b_finish`,

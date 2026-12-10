@@ -781,7 +781,7 @@ IRT reports annual means and threshold counts for both shaded and outdoor WBGT, 
 
 Annual calculations are completed at each grid cell before area weighting to districts and blocks. A threshold count can therefore be fractional: it represents the area-weighted number of qualifying days across the unit. An outdoor annual maximum is similarly an area-weighted summary of cell maxima, which may occur on different dates.
 
-The WBGT calculations use **18 models** with the required inputs. Annual results require complete 365-day cell-years, with 29 February excluded. Districts and blocks must meet a **95% reference-supported area requirement**. Missing results remain missing rather than being reported as zero.
+The WBGT calculations use **18 models** with the required inputs. Annual results require complete 365-day cell-years, with 29 February excluded. Districts and blocks must meet a **95% reference-supported area requirement**. Because the reference dataset has no values over the sea, 31 coastal districts and 138 blocks fall below it (among them Chennai, Surat and Ernakulam, and all of Andaman and Nicobar and Lakshadweep) and have no shaded or outdoor WBGT values; this is expected to change when coastal coverage is fixed. Missing results remain missing rather than being reported as zero.
 
 The WBGT indicators are available as additional diagnostics and are excluded from the Heat Stress composite score.
 
