@@ -188,12 +188,16 @@ One question passes through these steps (`loop.Assistant.ask`):
    agreement) and runs a deterministic function in `operations.py` or
    `daily_climate.py`. Temperature metrics drop CMCC-CM2-SR5 and TaiESM1 and
    recompute period statistics.
-7. **Answer (code, then model).** Code writes the finding. For rankings,
-   comparisons, crossings and agreement the model adds a short explanation
-   from the result JSON; numbers not in the result, risk wording, claims of
-   observation, scenario codes or data names, and "percentage points" for a
-   non-% metric send it back once, after which only the code-written finding
-   is shown. A **Based on** list follows the finding: the measure and why
+7. **Answer (code, then model).** Code writes a finding and builds the answer
+   brief (`answer_brief.py`, CHG-1082 phase 2, CHG-1123): plain measure names
+   and what they count, places, selections in words, key points with derived
+   facts, rows, allowed numbers and must-not lines. For profiles, rankings,
+   comparisons, crossings, agreement and screens the model writes the answer
+   from the brief, finding first; numbers not allowed, risk wording, claims of
+   observation, scenario codes or data names, bracketed metric codes, text that
+   names neither place nor measure, and "percentage points" for a non-% metric
+   send it back once, after which the code-written finding is shown instead.
+   Users see plain metric names (CHG-1119); the model's cards keep the codes. A **Based on** list follows the finding: the measure and why
    (addressed to the reader), other measures to ask for, hazard-not-risk and
    not-today notes, and the selection-honesty wording, all in words, never
    codes (CHG-1082 phase 1). A question that cannot be planned gets a plain
