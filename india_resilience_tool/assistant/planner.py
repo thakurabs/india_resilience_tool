@@ -1034,7 +1034,7 @@ class Planner:
             if not question and (choice.get("reason") or "").strip().endswith("?"):
                 question = choice["reason"].strip()
             if not options:
-                options = [self.catalogue[slug].label for slug in choice.get("metrics") or []
+                options = [self.catalogue[slug].name for slug in choice.get("metrics") or []
                            if slug in self.catalogue][:4]
             if not question:
                 return ["a clarification needs a question in clarify_question"]
@@ -1113,7 +1113,7 @@ class Planner:
             return []
         family = CARDS_BY_SLUG[metrics[0].slug].family
         cards = shortlist_cards(turn.words, [family], self.catalogue)
-        return [self.catalogue[c.slug].label for c in cards
+        return [self.catalogue[c.slug].name for c in cards
                 if c.family == family and c.slug != metrics[0].slug][:3]
 
     def _kept_metrics(self, plan: Plan, turn: Turn) -> list[str]:
@@ -1188,7 +1188,7 @@ class Planner:
         plan.statistic = "mean"
         if origin is not None:
             plan.origins["statistic"] = Choice("mean", origin.origin, inherited=origin.inherited)
-        plan.statistic_note = (f"{', '.join(m.label for m in lacking)} is published as an ensemble mean only, "
+        plan.statistic_note = (f"{', '.join(m.name for m in lacking)} is published as an ensemble mean only, "
                                "so this answer uses the mean instead of the median.")
 
 
@@ -1238,6 +1238,10 @@ def named_metric(text: str, catalogue: dict[str, MetricEntry]) -> Optional[str]:
     ("tropical nights"). A trailing plural "s" is optional ("extreme heat day").
     """
     lowered = text.lower()
+    # A reply that is exactly one of our own plain-name options names that metric (CHG-1119).
+    exact = [slug for slug, entry in catalogue.items() if entry.name.lower() == lowered.strip().rstrip(".")]
+    if len(exact) == 1:
+        return exact[0]
     names: dict[str, list[str]] = {}
     for slug, entry in catalogue.items():
         names.setdefault(entry.label.split("(")[0].strip().lower(), []).append(slug)

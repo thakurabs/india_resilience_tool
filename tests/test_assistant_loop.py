@@ -103,7 +103,7 @@ def test_rank_uses_the_models_metric_and_discloses_its_reason_and_defaults(bundl
     # CHG-1082 phase 1: the finding comes first; what it is based on follows, in plain words (no "draft default").
     assert answer.text.startswith("**Akola (Alpha)** leads")
     based_on = answer.text.split("**Based on**", 1)[1]
-    assert "Extreme Heat Days" in based_on and "It fits the question." in based_on
+    assert "Days at or above 35 °C" in based_on and "It fits the question." in based_on
     assert "IRT's standard choice" in based_on and "draft" not in answer.text
     assert [row["district"] for row in answer.table["rows"]] == ["Akola", "Wardha"]
     assert not model.replies
@@ -558,7 +558,7 @@ def test_a_clarification_written_in_the_reason_field_is_kept(bundle: Path) -> No
     assistant, _ = _assistant(bundle, [_task("rank"), ask])
     answer = assistant.ask("Top districts for heat danger")
     assert answer.kind == "clarify" and answer.plan.clarify_question == "Which kind of heat should I rank?"
-    assert answer.plan.clarify_options == ["Extreme Heat Days (TX ≥ 35°C)", "Outdoor WBGT Days (≥ 30°C, Route B)"]
+    assert answer.plan.clarify_options == ["Days at or above 35 °C", "Heat-stress days in the sun (30 °C and above)"]  # plain names (CHG-1119)
 
 
 def test_district_suffix_in_a_place_name_is_accepted(bundle: Path) -> None:
@@ -568,7 +568,7 @@ def test_district_suffix_in_a_place_name_is_accepted(bundle: Path) -> None:
 
 def test_card_shortlist_matches_word_stems() -> None:
     from india_resilience_tool.assistant.planner import shortlist_cards
-    catalogue = {slug: type("E", (), {"label": slug})() for slug in METRICS}
+    catalogue = {slug: type("E", (), {"label": slug, "name": slug})() for slug in METRICS}
     cards = shortlist_cards("people working outdoors in the heat", [], catalogue, limit=1)
     assert cards[0].slug == OUTDOOR
 
@@ -590,7 +590,7 @@ def test_the_metric_step_may_turn_a_screen_into_a_ranking(bundle: Path) -> None:
 def test_shortlist_keeps_a_card_whose_threshold_the_user_names() -> None:
     from india_resilience_tool.assistant.catalogue import ALL_METRICS
     from india_resilience_tool.assistant.planner import shortlist_cards
-    catalogue = {slug: type("E", (), {"label": METRICS_BY_SLUG[slug].label})() for slug in ALL_METRICS}
+    catalogue = {slug: type("E", (), {"label": METRICS_BY_SLUG[slug].label, "name": METRICS_BY_SLUG[slug].label})() for slug in ALL_METRICS}
     cards = shortlist_cards("districts with at least 120 days at or above 35°C and 2 months of SPI-3 drought",
                             ["average temperature", "drought"], catalogue)
     assert SLUG in [card.slug for card in cards]
@@ -905,8 +905,10 @@ def test_everyday_names_point_at_the_count_metrics_not_the_percentile_indices() 
     from india_resilience_tool.assistant.planner import named_metric
 
     assert set(ASSISTANT_LABELS) <= set(PERMITTED_METRICS)
-    catalogue = {slug: SimpleNamespace(label=ASSISTANT_LABELS.get(slug, METRICS_BY_SLUG[slug].label))
-                 for slug in PERMITTED_METRICS}
+    from india_resilience_tool.assistant.plain_labels import plain_name
+
+    labels = {slug: ASSISTANT_LABELS.get(slug, METRICS_BY_SLUG[slug].label) for slug in PERMITTED_METRICS}
+    catalogue = {slug: SimpleNamespace(label=label, name=plain_name(slug, label)) for slug, label in labels.items()}
     # D3 (CHG-1106): the everyday phrase "hot days" names no metric; the model picks the 30 or 35 °C count.
     assert named_metric("How many hot days will Lucknow have?", catalogue) is None
     assert named_metric("How many extreme heat days will Lucknow have?", catalogue) == "txge35_extreme_heat_days"
@@ -920,7 +922,7 @@ def test_named_metric_takes_the_longest_unique_name() -> None:
 
     from india_resilience_tool.assistant.planner import named_metric
 
-    catalogue = {slug: SimpleNamespace(label=label) for slug, label in (
+    catalogue = {slug: SimpleNamespace(label=label, name=label) for slug, label in (
         ("cold", "Cold Nights (TN <= 10°C)"), ("severe", "Severe Cold Nights (TN <= 5°C)"),
         ("trop25", "Tropical Nights (TR, TN > 25°C)"), ("trop28", "Tropical Nights (TR, TN > 28°C)"),
         ("heat", "Extreme Heat Days (TX ≥ 35°C)"))}
@@ -1083,7 +1085,7 @@ def test_a_one_hazard_question_is_answered_with_the_other_measures_listed(bundle
         "Which Alpha districts get the hottest days?")
     assert answer.kind == "analysis" and answer.plan.metric.slug == SLUG
     assert any("the question is about one hazard (daytime heat)" in e for e in _errors(answer))
-    assert "Other measures you can ask for: Days at or Above 30°C (TX ≥ 30°C)." in answer.text  # CHG-1106, CHG-1082
+    assert "Other measures you can ask for: Days at or above 30 °C." in answer.text  # CHG-1106, CHG-1082
 
 
 def test_a_broad_question_across_hazards_may_still_ask(bundle: Path) -> None:
@@ -1439,3 +1441,16 @@ def test_the_task_schema_offers_no_observed_daily_route() -> None:
 
     daily = TASK_SCHEMA["properties"]["daily"]
     assert "source" not in daily["properties"] and "source" not in daily["required"]
+
+
+def test_a_reply_that_is_one_of_our_plain_name_options_names_that_metric() -> None:
+    # CHG-1119: options show plain names; clicking one must still pick that metric (exact match on our own text).
+    from types import SimpleNamespace
+
+    from india_resilience_tool.assistant.planner import named_metric
+
+    catalogue = {"txge35_extreme_heat_days": SimpleNamespace(label="Extreme Heat Days (TX ≥ 35°C)",
+                                                             name="Days at or above 35 °C"),
+                 "txge30_hot_days": SimpleNamespace(label="Days at or Above 30°C (TX ≥ 30°C)",
+                                                    name="Days at or above 30 °C")}
+    assert named_metric("Days at or above 35 °C", catalogue) == "txge35_extreme_heat_days"

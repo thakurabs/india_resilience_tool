@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Iterable, Optional
 
 from india_resilience_tool.assistant.permitted_metrics import PERMITTED_METRICS, require_permitted
+from india_resilience_tool.assistant.plain_labels import plain_name
 from india_resilience_tool.assistant.sources import DataSources, resolve_sources
 from india_resilience_tool.config.metrics_registry import METRICS_BY_SLUG
 
@@ -139,6 +140,11 @@ class MetricEntry:
     master_selections: dict[str, frozenset[MasterSelection]]
     has_yearly_ensemble: bool
     has_yearly_models: bool
+
+    @property
+    def name(self) -> str:
+        """The plain, code-free name users see (CHG-1119); ``label`` keeps the code for the model."""
+        return plain_name(self.slug, self.label)
 
     def column(self, scenario: str, period: str, statistic: str) -> str:
         """Return the master column name for a selection."""

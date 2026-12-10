@@ -386,13 +386,13 @@ class Assistant:
             note = PROFILE_ROW_NOTES.get(entry.slug, "")
             if future is None and entry.slug in PROFILE_BLANK_NOTES:
                 note = PROFILE_BLANK_NOTES[entry.slug]
-            profile.append(brief.ProfileRow(hazard, entry.label, _units(entry), reference, near, future, change,
+            profile.append(brief.ProfileRow(hazard, entry.name, _units(entry), reference, near, future, change,
                                             relative, low, high, note))
         # Hotspot blocks: every heat measure, or the three hazards that change most (decision 2026-12-09).
         candidates = [r for r in profile if r.future is not None]
         if focus in ("all", "selected"):
             candidates = sorted((r for r in candidates if r.relative is not None), key=lambda r: -abs(r.relative))[:3]
-        entries = {e.label: (h, e) for h, e in headlines}
+        entries = {e.name: (h, e) for h, e in headlines}
         blocks: list[brief.BlockTable] = []
         for row in candidates:
             hazard, entry = entries[row.measure]
@@ -406,7 +406,7 @@ class Assistant:
                 ranked = self._rank(block_plan)
             except (KeyError, ValueError, FileNotFoundError, OSError):
                 continue
-            blocks.append(brief.BlockTable(hazard, entry.label, _units(entry), [
+            blocks.append(brief.BlockTable(hazard, entry.name, _units(entry), [
                 (r["block"], r["value"], r.get("Model minimum"), r.get("Model maximum")) for r in ranked.rows]))
         # Trends: the one or two measures that change most, with model agreement.
         trends: list[brief.Trend] = []
@@ -429,12 +429,12 @@ class Assistant:
                 try:
                     agreement = ops.model_agreement(
                         self.reader.yearly_models(entry.slug, place), scenario=plan.scenario, period=plan.period,
-                        baseline_period=DEFAULTS["baseline_period"], units=_units(entry), metric_label=entry.label,
+                        baseline_period=DEFAULTS["baseline_period"], units=_units(entry), metric_label=entry.name,
                         place_label=place.label)
                     increase, total = agreement.facts.get("models_increase"), agreement.facts.get("models_total")
                 except (KeyError, ValueError, OSError):
                     pass
-            trends.append(brief.Trend(hazard, entry.label, _units(entry), points, increase, total))
+            trends.append(brief.Trend(hazard, entry.name, _units(entry), points, increase, total))
         data = brief.BriefingData(
             place_label=place.label, district=place.district, state=place.state, focus=focus,
             focus_label={"heat": "heat", "all": "all headline hazards"}.get(focus, ", ".join(h.lower() for h, _ in headlines)),
@@ -489,7 +489,7 @@ class Assistant:
             criteria = []
             for metric, condition in plan.conditions:
                 frame = self.reader.master(metric.slug, plan.state)
-                heading = f"{metric.label} ({_units(metric)})"
+                heading = f"{metric.name} ({_units(metric)})"
                 criteria.append((frame, metric.column(plan.scenario, plan.period, plan.statistic), heading, condition))
             return ops.screen_metrics(criteria)
         if task == "compare_places":
@@ -501,7 +501,7 @@ class Assistant:
             places = [p for p in self.places if plan.state is None or p.state == plan.state]
             units = "percentage points" if entry.units == "%" else _units(entry)
             return ops.spatial_agreement(annual, places, scenario=plan.scenario, period=plan.period,
-                                         baseline_period=baseline, limit=plan.limit, metric_label=entry.label,
+                                         baseline_period=baseline, limit=plan.limit, metric_label=entry.name,
                                          units=units, higher_is_worse=entry.higher_is_worse,
                                          scope=plan.state or "India")
         entry, place = plan.metric, plan.places[0]
@@ -515,14 +515,14 @@ class Assistant:
                                entry.column(plan.scenario, plan.period, plan.statistic),
                                label_a=selection_words(plan.compare_scenario, plan.compare_period),
                                label_b=selection_words(plan.scenario, plan.period), units=entry.units,
-                               place_label=place.label, metric_label=entry.label)
+                               place_label=place.label, metric_label=entry.name)
         if task == "threshold_crossing":
             return ops.threshold_crossing(self.reader.yearly_models(entry.slug, place), scenario=plan.scenario,
-                                          threshold=plan.threshold.value, units=entry.units, metric_label=entry.label,
+                                          threshold=plan.threshold.value, units=entry.units, metric_label=entry.name,
                                           place_label=place.label, comparator=plan.threshold.comparator)
         return ops.model_agreement(self.reader.yearly_models(entry.slug, place), scenario=plan.scenario,
                                    period=plan.period, baseline_period=DEFAULTS["baseline_period"], units=entry.units,
-                                   metric_label=entry.label, place_label=place.label)
+                                   metric_label=entry.name, place_label=place.label)
 
     def _profile(self, plan: Plan) -> ops.OperationResult:
         place = plan.places[0]
@@ -551,7 +551,7 @@ class Assistant:
         if level == "block":
             metric = self.block_catalogue.get(metric.slug)
             if metric is None:
-                raise ValueError(f"{plan.metric.label} has no block values")
+                raise ValueError(f"{plan.metric.name} has no block values")
         key = f"{level}_key"
         selection = (plan.scenario, plan.period, plan.statistic)
         column = metric.column(*selection)
@@ -575,7 +575,7 @@ class Assistant:
             filter_frame = self.reader.master(criterion.slug, state)
             result = ops.rank_with_filter(
                 frame, column, filter_frame, criterion.column(*selection), limit=plan.limit,
-                higher_is_worse=metric.higher_is_worse, label=metric.label, units=units, scope_label=scope,
+                higher_is_worse=metric.higher_is_worse, label=metric.name, units=units, scope_label=scope,
                 filter_label=criterion.label, comparator=condition.comparator, threshold=condition.value)
             plan.computed_statistic = plan.statistic
             return result
@@ -601,7 +601,7 @@ class Assistant:
                 frame[name] = frame[key].map(values.round(ops.DISPLAY_DECIMALS))
             details = {"_model_low": "Model minimum", "_model_high": "Model maximum"}
         result = ops.rank(frame, rank_column, limit=plan.limit, higher_is_worse=metric.higher_is_worse,
-                          label=metric.label, units=units, scope_label=scope, details=details, level=level,
+                          label=metric.name, units=units, scope_label=scope, details=details, level=level,
                           include_keys=True)
         plan.computed_statistic = "median across models" if use_median else plan.statistic
         if use_median and plan.scope_district:
@@ -648,7 +648,7 @@ class Assistant:
                           else pd.Series([]))
                 value = pd.to_numeric(series, errors="coerce").iloc[0] if len(series) == 1 else np.nan
                 values.append(round(float(value), ops.DISPLAY_DECIMALS) if np.isfinite(value) else None)
-            row = dict(zip(columns, (metric.label, _units(metric), *values)))
+            row = dict(zip(columns, (metric.name, _units(metric), *values)))
             if len(places) == 2 and metric.has_yearly_models and not plan.snapshot:
                 try:
                     annual = pd.concat([self.reader.model_windows(metric.slug, state=state, scenario=plan.scenario,
@@ -756,7 +756,7 @@ class Assistant:
         """Opening lines written by code: what was measured and what the user did not state."""
         lines: list[str] = []
         if plan.metrics and plan.task not in ("method",):
-            labels = ", ".join(m.label for m in plan.metrics)
+            labels = ", ".join(m.name for m in plan.metrics)
             lines.append(f"{labels}."
                          + (f" {_second_person(self._readable(plan.reason))}"
                             if plan.reason and not unsupported_claims(plan.reason) and not hard_jargon(plan.reason)
@@ -827,7 +827,7 @@ class Assistant:
     def _readable(self, text: str) -> str:
         """Replace metric ids with their labels and list syntax with plain text."""
         for slug in sorted(self.catalogue, key=len, reverse=True):
-            text = text.replace(slug, self.catalogue[slug].label)
+            text = text.replace(slug, self.catalogue[slug].name)
         return re.sub(r"\[([^\[\]]*)\]", lambda m: re.sub(r"['\"]", "", m.group(1)), text)
 
     # ----- explanation and its checks ------------------------------------------------------------
@@ -840,7 +840,7 @@ class Assistant:
             allowed += [float(x) for x in re.findall(r"\d{4}", period)]
         allowed += [2.0, 4.5, 5.0, 8.5, 245.0, 585.0, 10.0, ops.HISTORICAL_LAST_YEAR]
         for metric in plan.metrics:
-            allowed += [float(x) for x in re.findall(r"\d+(?:\.\d+)?", metric.label)]
+            allowed += [float(x) for x in re.findall(r"\d+(?:\.\d+)?", f"{metric.label} {metric.name}")]
         return allowed
 
     @staticmethod

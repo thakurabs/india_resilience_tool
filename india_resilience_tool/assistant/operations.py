@@ -456,12 +456,12 @@ def headline_profile(rows: dict[str, Optional[pd.Series]], headlines: list[tuple
             if blank_notes and entry.slug in blank_notes:  # an expected blank, e.g. sea level inland (CHG-1039)
                 explained.append(f"{hazard}: {blank_notes[entry.slug]}.")
             else:
-                gaps.append(f"{hazard} ({entry.label})")
+                gaps.append(f"{hazard} ({entry.name})")
             continue
         change = future - reference if future is not None and reference is not None else None
         if change is not None:
             changes[hazard] = change
-        out.append({"hazard": hazard, "metric": entry.label, "units": entry.units,
+        out.append({"hazard": hazard, "metric": entry.name, "units": entry.units,
                     "reference": _round(reference), "future": _round(future), "change": _round(change),
                     "note": ("present-day snapshot" if entry.is_snapshot else
                              "no reference-period value" if reference_column and reference is None else "")})
@@ -469,7 +469,7 @@ def headline_profile(rows: dict[str, Optional[pd.Series]], headlines: list[tuple
     notes += explained
     shown = {row["metric"] for row in out}
     notes += [f"{hazard}: {row_notes[entry.slug]}" for hazard, entry in headlines
-              if row_notes and entry.slug in row_notes and entry.label in shown]
+              if row_notes and entry.slug in row_notes and entry.name in shown]
     rising = sorted((hazard for hazard, change in changes.items() if change > 0))
     falling = sorted((hazard for hazard, change in changes.items() if change < 0))
     finding = (f"For {place_label}, {len(out)} of {len(headlines)} headline hazards have published values."
@@ -735,7 +735,7 @@ def cross_hazard_model_agreement(
     for label, (frame, higher) in changes.items():
         counts = _adverse_model_shortlists(frame.loc[keys, models], limit, higher).sum(axis=1)
         leaders = counts.index[(counts == counts.max()) & counts.gt(0)]
-        example = names[leaders[0]].label if len(leaders) else None
+        example = names[leaders[0]].name if len(leaders) else None
         unanimous = set(counts.index[counts.eq(len(models))])
         shared &= unanimous
         rows.append(dict(zip(columns, (label, example, int(counts.max()), int(counts.gt(0).sum()), len(unanimous)))))
@@ -745,7 +745,7 @@ def cross_hazard_model_agreement(
          f"Each model selects up to {limit} districts on each indicator, including ties at one decimal place. "
          "Selection uses adverse changes only. Model counts describe this set of climate models."),
         coverage={"units_total": len(names), "units_comparable": len(keys), "models_used": len(models)},
-        facts={"all_models_all_indicators": sorted(names[key].label for key in shared)},
+        facts={"all_models_all_indicators": sorted(names[key].name for key in shared)},
     )
 
 

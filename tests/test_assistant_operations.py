@@ -140,6 +140,7 @@ def test_headline_profile_keeps_gaps_blank_and_marks_snapshots() -> None:
     class Entry:
         def __init__(self, slug: str, snapshot: bool = False) -> None:
             self.slug, self.label, self.units, self.is_snapshot = slug, slug.title(), "days", snapshot
+            self.name = self.label
 
         def column(self, scenario: str, period: str, statistic: str) -> str:
             return f"{self.slug}__{scenario}__{period}__{statistic}"
@@ -165,6 +166,7 @@ def test_profile_attaches_row_notes_and_explains_expected_blanks() -> None:
     class Entry:
         def __init__(self, slug: str) -> None:
             self.slug, self.label, self.units, self.is_snapshot = slug, slug.title(), "days", False
+            self.name = self.label
 
         def column(self, scenario: str, period: str, statistic: str) -> str:
             return f"{self.slug}__{scenario}__{period}__{statistic}"

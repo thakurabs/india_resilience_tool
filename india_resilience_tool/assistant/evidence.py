@@ -116,12 +116,12 @@ def indicator_method(slugs: list[str], catalogue: dict[str, MetricEntry], *, sub
             continue
         if record is not None:
             sections.append(record.section)
-            parts.append(f"**{metric.label}**\n\nInput series are {record.inputs}. {record.calculation} "
+            parts.append(f"**{metric.name}** (web tool: {metric.label})\n\nInput series are {record.inputs}. {record.calculation} "
                          f"For illustration, {record.example[0].lower() + record.example[1:]}")
         else:
             card = CARDS_BY_SLUG.get(slug)
             summary = card.measures if card else metric.description
-            parts.append(f"**{metric.label}**\n\n{summary} {metric.description} "
+            parts.append(f"**{metric.name}** (web tool: {metric.label})\n\n{summary} {metric.description} "
                          "IRT has no worked calculation record for this indicator yet.")
     parts.append("District values use physical area overlap to average grid-cell results. Period means summarize "
                  "annual values for each model. A published ensemble mean weights available models equally. "
