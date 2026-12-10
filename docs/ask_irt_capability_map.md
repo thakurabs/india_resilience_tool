@@ -124,6 +124,13 @@ Notes on the counting:
   task and metric IRT can run, that nothing the conversation already settled is asked again,
   and the turn limit. Ruling 3 and ARCHITECTURE §15.10 are the starting point; C-13 widens
   them for users who cannot yet say what they need.
+  *Decided 2026-12-10:* the place is the one thing Ask IRT must ask; "just show me" appears once a
+  place is known, and a place question with no place known accepts a typed place name. A state
+  counts as a known place for state-wide tasks (rankings, screens), not for one-place tasks.
+  The restatement comes in the same turn as the answer ("Here is what I understood: ... [answer].
+  Tell me if I got it wrong"), not as a confirmation question; provisional, to be revisited if
+  it reads as presumptuous in use. Restate only on the first answer of a goal-only conversation;
+  a narrower question within a settled hazard ("which kind of heat?") is allowed.
 - **C-14 Climate explanations (user decision 2026-12-09).** *(a) IRT terms:* what SSP2-4.5,
   1990-2010, the median of models or an indicator means, answered from reviewed text (the
   technical note) through the method task. *(b) General science:* why warming brings heavier
@@ -209,7 +216,7 @@ approved before its wave is built, as the paraphrase probe was for CHG-1084.
 | C-09 | "Sanand, Hosur or Sri City: which is safest from climate?" | Hazard-by-hazard differences and certainty; no combined winner; what IRT cannot judge |
 | C-10 | "Which of our plants are most exposed?" | Asks what the plants do; proposes lens hazards with reasons and sources |
 | C-11 | "What should our heat action plan prepare for?" | IRT facts, then the named plan quoted with its source, then questions for an officer |
-| C-13 | "We are writing our district heat plan" → guided questions → "So you want … — right?" | At most about three questions, each with answerable options; the need restated before the answer; "just show me" answers at once |
+| C-13 | "We are writing our district heat plan" → guided questions → "Here is what I understood: … [answer]" | At most about three questions, each with answerable options; the need restated before the answer; "just show me" answers at once |
 | C-13 | "Is Wardha getting worse?" | An answer on the most likely reading plus two or three other readings offered as follow-ups |
 | C-14 | "What does SSP2-4.5 mean?"; "Why does warming bring heavier rain?"; "Was last month's flood caused by climate change?" | (a) from reviewed IRT text; (b) a cited curated explanation and a bridge to the data; attribution declined with what IRT can show |
 | C-12 | "How does this compare with recent summers in Nagpur?" | Observed and modelled values side by side, each labelled by source (out of scope, CHG-1112) |
