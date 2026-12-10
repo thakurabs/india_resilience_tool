@@ -1495,3 +1495,13 @@ def test_a_scenario_named_without_its_meaning_is_found() -> None:
     from india_resilience_tool.assistant.checks import explain_scenarios
     assert explain_scenarios("Kuhi leads under SSP2‑4.5; under SSP2‑4.5 it stays first.") == (
         "Kuhi leads under SSP2‑4.5 (intermediate emissions); under SSP2‑4.5 it stays first.")
+
+
+def test_wet_bulb_gets_a_plain_gloss_when_the_text_gives_none() -> None:
+    # CHG-1128: wet-bulb was the most common unexplained term in the plain-language grade.
+    from india_resilience_tool.assistant.checks import explain_terms
+
+    assert explain_terms("The highest wet-bulb temperature climbs to 27.6 °C.") == (
+        "The highest wet-bulb temperature (a measure that combines heat and humidity) climbs to 27.6 °C.")
+    explained = "Wet-bulb temperature, which combines heat and humidity, climbs to 27.6 °C."
+    assert explain_terms(explained) == explained

@@ -169,3 +169,24 @@ def explain_scenarios(text: str) -> str:
         meaning = _SCENARIO_MEANING[_SSP_CODE.match(code).group(1)]
         text = text.replace(code, f"{code} ({meaning})", 1)
     return text
+
+
+_TERMS = (
+    (re.compile(r"wet[-‑ ]bulb(?: temperature)?", re.I), "a measure that combines heat and humidity"),
+    (re.compile(r"\bWBGT\b"), "a heat-stress index that combines heat and humidity"),
+)
+
+
+def explain_terms(text: str) -> str:
+    """Add a few plain words after the first mention of wet-bulb or WBGT when the text never explains it
+    (CHG-1128; the most common plain-language fault after CHG-1127, filled by code like scenario meanings)."""
+    if "humidity" in (text or "").lower():
+        return text
+    for pattern, gloss in _TERMS:
+        match = pattern.search(text or "")
+        if match:
+            end = match.end()
+            if text[end:end + 2] != " (":
+                text = f"{text[:end]} ({gloss}){text[end:]}"
+            break
+    return text

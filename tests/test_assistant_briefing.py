@@ -59,8 +59,9 @@ def test_every_number_in_the_summary_is_a_gathered_value() -> None:
                                                                               2060.0, float(len(data.blocks[0].rows))}
     labels = {row.measure for row in data.profile} | {t.measure for t in data.blocks} | {t.measure for t in data.trends}
     for sentence in brief.summary_sentences(data):
+        sentence = sentence.lower()
         for label in labels:  # numbers in a metric's own name ("TN > 25°C") are not values
-            sentence = sentence.replace(label, "")
+            sentence = sentence.replace(label.lower(), "")
         for token in re.findall(r"\d+(?:\.\d+)?", sentence):
             number = float(token)
             assert any(abs(number - value) <= 0.5 for value in gathered), (token, sentence)

@@ -32,7 +32,8 @@ from india_resilience_tool.assistant.catalogue import (
 from india_resilience_tool.assistant import briefing as brief
 from india_resilience_tool.assistant.answer_brief import brief_for_prompt, build_brief, names_subject
 from india_resilience_tool.assistant.checks import (analysis_claim_errors, hard_jargon, has_bracketed_code,
-                                                    explain_scenarios, unit_wording_problems, unsupported_claims)
+                                                    explain_scenarios, explain_terms, unit_wording_problems,
+                                                    unsupported_claims)
 from india_resilience_tool.assistant.context import DEFAULT, REVIEWED_DEFAULTS, USER
 from india_resilience_tool.assistant.daily_climate import execute_daily_query
 from india_resilience_tool.assistant.data import BundleReader
@@ -910,7 +911,7 @@ class Assistant:
             trace.append({"step": "explain", "attempt": attempt, **reply.trace_metrics(), "unverified": bad,
                           "problems": problems})
             if not problems:
-                return explain_scenarios(text), [], []
+                return explain_terms(explain_scenarios(text)), [], []
             messages += [{"role": "assistant", "content": text}, {"role": "user", "content": " ".join(problems)}]
         return "", bad, problems
 

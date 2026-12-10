@@ -143,6 +143,11 @@ def _unit_words(units: str, measure: str = "") -> str:
             "%": "%"}.get(units, units)
 
 
+def _mid(name: str) -> str:
+    """A measure name inside a sentence: first letter lower-case unless it starts an acronym (CHG-1128)."""
+    return name if len(name) > 1 and name[1].isupper() else name[:1].lower() + name[1:]
+
+
 def summary_sentences(data: BriefingData) -> list[str]:
     """Up to three findings, written from the gathered values only; fewer when a value is missing."""
     sentences: list[str] = []
@@ -155,14 +160,16 @@ def summary_sentences(data: BriefingData) -> list[str]:
         unit = _unit_words(row.units, row.measure)
         # Plain wording (CHG-1126): the largest change in proportion, with units and the scenario in words.
         sentences.append(
-            f"{row.hazard} changes the most: {row.measure} goes from {_about(row.reference)} {unit} in 1990–2010 to "
+            f"{row.hazard} changes the most: {_mid(row.measure)} goes from {_about(row.reference)} {unit} in 1990–2010 to "
             f"{_about(row.future)} {unit} in {_dash(data.period)} under {data.scenario_words}, a {direction} of "
             f"{_about(abs(row.change))} {unit}.")
     if data.blocks:
         table = data.blocks[0]
         top, low = table.rows[0], table.rows[-1]
-        text = (f"Across the district's {len(table.rows)} blocks, {table.measure} ranges from {_about(low[1])} "
-                f"({low[0]}) to {_about(top[1])} ({top[0]}) in {_dash(data.period)}.")
+        block_unit = _unit_words(table.units, table.measure)
+        text = (f"Across the district's {len(table.rows)} blocks, {_mid(table.measure)} ranges from "
+                f"{_about(low[1])} {block_unit} ({low[0]}) to {_about(top[1])} {block_unit} ({top[0]}) in "
+                f"{_dash(data.period)}.")
         if table.order_uncertain():
             text += (f" The top blocks are within {table.top_spread():g} {_unit_words(table.units)} of each other, "
                      "less than the climate models disagree about a single block, so their order is uncertain.")
@@ -170,9 +177,9 @@ def summary_sentences(data: BriefingData) -> list[str]:
     agreed = [t for t in data.trends if t.models_increase is not None and t.models_total]
     if agreed:
         trend = agreed[0]
-        share = ("All" if trend.models_increase == trend.models_total
+        share = ("All" if trend.models_increase == trend.models_total else "None of the" if not trend.models_increase
                  else f"{trend.models_increase} of the") + f" {trend.models_total} climate models IRT uses"
-        sentences.append(f"{share} show an increase in {trend.measure} in {_dash(data.period)} compared with "
+        sentences.append(f"{share} show an increase in {_mid(trend.measure)} in {_dash(data.period)} compared with "
                          "1990–2010.")
     return sentences[:3]
 
