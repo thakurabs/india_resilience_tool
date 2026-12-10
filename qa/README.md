@@ -117,6 +117,18 @@ Evidence lands in `runs/<id>_us-map-interactivity/` with a machine-generated
 calibration surfaces nothing even with `QA_SOFTWARE_GL=1`, deck.gl likely needs a real GL
 context — fall back to a headed / `xvfb-run` invocation.
 
+### Map-label zoom probes (label thresholds + disappearing names)
+
+```bash
+node qa/harness/map-label-thresholds.mjs      # per-mode on/off zoom of state, district and block names
+node qa/harness/map-label-zoom-sweep.mjs      # out-and-back zoom sweep + high-zoom pan grid
+node qa/harness/map-label-zoom-sweep.mjs fix  # same sweep with an in-page polygon-label layer (candidate fix)
+```
+
+Both read the map through the app's `window.__debugMap`. Evidence lands in
+`runs/2026-11-24_map-label-zoom/`, and the triaged report is `reports/us-map-label-zoom.md`. Each
+run takes about 10–20 minutes. Run one at a time, because concurrent runs rotate the refresh token.
+
 ## Auth scope note
 
 The saved-session approach covers the dashboard (US 09–17) and post-login
