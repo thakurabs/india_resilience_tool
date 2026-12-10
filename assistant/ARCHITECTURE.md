@@ -197,7 +197,12 @@ One question passes through these steps (`loop.Assistant.ask`):
    observation, scenario codes or data names, bracketed metric codes, text that
    names neither place nor measure, and "percentage points" for a non-% metric
    send it back once, after which the code-written finding is shown instead.
-   Users see plain metric names (CHG-1119); the model's cards keep the codes. A **Based on** list follows the finding: the measure and why
+   Users see plain metric names (CHG-1119); the model's cards keep the codes.
+   Code adds a scenario's meaning, or a few words on wet-bulb, WBGT or humid
+   heat, when the written text leaves them out (CHG-1127, CHG-1128, CHG-1129).
+   **Re-explaining (CHG-1130):** a follow-up whose `follow_up_changes` is only
+   `wording` reuses the previous plan and its brief; nothing is recomputed and
+   the model rewrites the brief in the simple register under the same checks. A **Based on** list follows the finding: the measure and why
    (addressed to the reader), other measures to ask for, hazard-not-risk and
    not-today notes, and the selection-honesty wording, all in words, never
    codes (CHG-1082 phase 1). A question that cannot be planned gets a plain

@@ -20,7 +20,7 @@ from __future__ import annotations
 import json
 import re
 import time
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import date
 from typing import Any, Callable, Optional
 
@@ -79,7 +79,8 @@ def _described(spec: dict[str, Any], text: str) -> dict[str, Any]:
 
 
 #: Parts of a question a follow-up can change (CHG-1084 phase 3). The model lists them; code keeps the rest.
-FOLLOW_UP_PARTS = ("place", "level", "hazard", "task", "scenario", "period", "statistic", "comparison", "limit")
+FOLLOW_UP_PARTS = ("place", "level", "hazard", "task", "scenario", "period", "statistic", "comparison", "limit",
+                   "wording")
 #: A follow-up changing only these keeps the earlier metrics without a metric call. Place and level are left out:
 #: measured 2026-12-08, GPT-OSS 20B at low reasoning never listed "hazard" when the hazard changed, so a list of
 #: ["place"] cannot rule out a new hazard; those follow-ups go through the metric step, which keeps the earlier
@@ -151,7 +152,9 @@ TASK_SCHEMA: dict[str, Any] = {
         "follow_up_changes": _described({"type": "array", "items": {"type": "string", "enum": list(FOLLOW_UP_PARTS)},
                                          "maxItems": 4},
                                         "only when a previous plan is shown: only the parts the new message changes, "
-                                        "usually one or two, each once; [] when there is no previous plan"),
+                                        "usually one or two, each once; ['wording'] alone when the user asks to explain "
+                                        "the previous answer again in simpler or other words; [] when there is no "
+                                        "previous plan"),
         "low_emission_request": _described({"type": "boolean"},
                                            "true when the user asks about meeting the Paris targets, strong climate "
                                            "action or sharp emission cuts (that scenario is not published), else false"),
@@ -454,6 +457,10 @@ class Plan:
     scope_district: Optional[str] = None
     #: Parts the model says a follow-up changes (CHG-1084 phase 3); [] without a previous plan.
     follow_up_changes: list[str] = field(default_factory=list)
+    #: The brief of the answer this plan produced (CHG-1082 phase 3); a later "say it more simply" rewrites it.
+    last_brief: Optional[dict[str, Any]] = None
+    #: True when the follow-up changes only the wording: no new analysis runs (CHG-1130).
+    reexplain: bool = False
 
     @property
     def metric(self) -> Optional[MetricEntry]:
@@ -624,6 +631,13 @@ class Planner:
         if raw is None:
             return None, errors
         plan: Plan = resolved["plan"]
+        previous = turn.previous
+        if (previous is not None and previous.last_brief and plan.kind == "analysis"
+                and plan.follow_up_changes == ["wording"]):
+            # Re-explaining (CHG-1082 phase 3, CHG-1130): only the wording changes, by the model's own reading, so the
+            # previous plan and its brief are reused; nothing is recomputed.
+            trace.append({"step": "reexplain", "task": previous.task})
+            return replace(previous, reexplain=True, follow_up_changes=["wording"]), []
         if plan.kind != "analysis" or plan.task not in METRIC_TASKS:
             return plan, []
         kept = self._kept_metrics(plan, turn)

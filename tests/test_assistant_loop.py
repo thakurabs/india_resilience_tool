@@ -1513,3 +1513,28 @@ def test_the_models_reason_line_says_measure_and_starts_with_a_capital() -> None
 
     assert _second_person("the user asked about the tropical nights metric") == (
         "You asked about the tropical nights measure")
+
+
+# ----- CHG-1130 (CHG-1082 phase 3): re-explaining the previous answer -------------------------------------
+def test_a_wording_only_follow_up_rewrites_the_previous_brief_without_a_new_analysis(bundle: Path) -> None:
+    assistant, model = _assistant(bundle, [_task("rank", state="Alpha", limit=2), _choose(SLUG),
+                                           "Akola leads in Alpha with 120 days a year."])
+    first = assistant.ask("Top 2 hottest districts in Alpha?")
+    model.replies[:] = [_task("rank", state="Alpha", limit=2, follow_up_changes=["wording"]),
+                        "Akola in Alpha gets the most very hot days: about 120 a year."]
+    second = assistant.ask("Explain that in simple words.", previous=first.remember_plan(None))
+    assert second.register == "simple" and second.brief["register"] == "simple"
+    assert not any(step["step"] == "execute" for step in second.trace)
+    assert [m.slug for m in second.plan.metrics] == [m.slug for m in first.plan.metrics]
+    assert second.text.startswith("Akola in Alpha gets the most very hot days")
+
+
+def test_a_re_explanation_with_a_new_number_is_sent_back(bundle: Path) -> None:
+    assistant, model = _assistant(bundle, [_task("rank", state="Alpha", limit=2), _choose(SLUG),
+                                           "Akola leads in Alpha with 120 days a year."])
+    first = assistant.ask("Top 2 hottest districts in Alpha?")
+    model.replies[:] = [_task("rank", state="Alpha", limit=2, follow_up_changes=["wording"]),
+                        "Akola in Alpha gets 999 hot days.", "Akola in Alpha gets about 120 hot days a year."]
+    second = assistant.ask("Say it more simply.", previous=first.remember_plan(None))
+    attempts = [step for step in second.trace if step["step"] == "explain"]
+    assert attempts[0]["unverified"] == ["999"] and "999" not in second.text

@@ -96,6 +96,8 @@ class Answer:
     briefing: Optional[dict[str, Any]] = None
     #: The answer brief the written answer came from (CHG-1082 phase 2); re-explaining reuses it.
     brief: Optional[dict[str, Any]] = None
+    #: "standard", or "simple" for a re-explained answer (CHG-1130).
+    register: Optional[str] = None
 
     def remember_plan(self, previous: Optional[Plan]) -> Optional[Plan]:
         """Keep the latest analysis or briefing for follow-up questions."""
@@ -144,7 +146,8 @@ class Assistant:
         "never calculate new numbers. Values for 1990-2010 are model "
         "simulations and later values are projections. Respect every must_not line. Under 140 words, no headings, "
         "no lists unless comparing more than three places. Do not repeat the 'Based on' lines; they are shown "
-        "separately."
+        "separately. When register is 'simple', write for someone with no science background: short sentences, "
+        "everyday words, the main point first, at most three numbers, and no new numbers."
     )
 
     def __init__(self, model: ChatModel, bundle_root: Optional[Path] = None,
@@ -272,6 +275,8 @@ class Assistant:
             return self._audit(self._decline(turn.words, plan, trace, started))
         if plan.task == "briefing":
             return self._audit(self._briefing(turn.words, plan, trace, started))
+        if plan.reexplain and plan.last_brief:
+            return self._audit(self._reexplain(original, plan, trace, started))
         t0 = time.perf_counter()
         try:
             result = self._execute(plan)
@@ -741,6 +746,7 @@ class Assistant:
         if plan.task in WRITTEN_TASKS and result.rows:
             allowed = self._allowed_numbers(plan, result) + [float(x) for x in NUMBER_RE.findall(finding.replace(",", ""))]
             answer_brief = build_brief(original, plan, result, [finding], lead, allowed)
+            plan.last_brief = answer_brief
             try:
                 prose, bad, problems = self._write(answer_brief, plan, result, trace)
                 if prose:
@@ -766,7 +772,24 @@ class Assistant:
                      "source": result.facts["source_label"], "rows": result.facts["annual_rows"]}
         return Answer("analysis", text, table=table, plan=plan, notes=notes, trace=trace, chart=chart,
                       seconds=time.perf_counter() - started, unverified_numbers=bad, coverage=result.coverage,
-                      brief=answer_brief)
+                      brief=answer_brief, register="standard" if answer_brief else None)
+
+    def _reexplain(self, question: str, plan: Plan, trace: list, started: float) -> Answer:
+        """The previous result in simpler words: the same brief, register 'simple', the same number checks."""
+        simple = dict(plan.last_brief or {}, register="simple", question=question)
+        result = ops.OperationResult(operation=plan.task or "", title=simple.get("title", ""),
+                                     columns=simple.get("columns", []), rows=simple.get("rows", []),
+                                     method=plan.analysis_method or "")
+        try:
+            prose, bad, problems = self._write(simple, plan, result, trace)
+        except ModelError as exc:
+            trace.append({"step": "explain", "error": str(exc)})
+            prose, bad, problems = "", [], ["model error"]
+        if not prose:
+            prose = "I could not rewrite the previous answer more simply; here it is again.\n\n" + " ".join(
+                simple.get("key_points", []))
+        return Answer("analysis", prose, plan=plan, trace=trace, seconds=time.perf_counter() - started,
+                      unverified_numbers=bad, brief=simple, register="simple")
 
     def _lead(self, words: str, plan: Plan) -> list[str]:
         """Opening lines written by code: what was measured and what the user did not state."""
