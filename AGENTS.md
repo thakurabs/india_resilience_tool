@@ -39,6 +39,13 @@ when available. In every technical response give the **Working Snapshot**
 - Document missing and masked data behavior. State units, baselines, and
   aggregation windows. Call out and test all methodology changes, including
   ranking, thresholds, baselines, calendar handling, and aggregation.
+- **Baseline periods are settled; do not re-raise them** (user decision 2026-12-10,
+  audit `docs/diagnostics/baseline_period_audit_20261210.md`). Published percentile
+  metrics (TX90p, TN90p, WSDI, the heatwave metrics, R95p, R99p, R95pTOT, TX10p,
+  TN10p, CSDI) use 1990–2010; the seven SPI metrics use 1981–2010 by choice
+  (30-year fits). The registry's `baseline_years = (1981, 2010)` on nine of those
+  metrics is unused configuration (the compute overrides or hard-codes 1990–2010),
+  and doc lines that state other baselines are known; both are left as they are.
 - Install geospatial packages through conda-forge. Keep `PROJ_LIB` and
   `PROJ_DATA` unset at the user and system level. Diagnose before repairing
   an environment. See [geospatial troubleshooting](README.md#geospatial-environment-troubleshooting).
