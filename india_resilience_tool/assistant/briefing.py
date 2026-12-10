@@ -160,9 +160,9 @@ def summary_sentences(data: BriefingData) -> list[str]:
         unit = _unit_words(row.units, row.measure)
         # Plain wording (CHG-1126): the largest change in proportion, with units and the scenario in words.
         sentences.append(
-            f"{row.hazard} changes the most: {_mid(row.measure)} goes from {_about(row.reference)} {unit} in 1990–2010 to "
-            f"{_about(row.future)} {unit} in {_dash(data.period)} under {data.scenario_words}, a {direction} of "
-            f"{_about(abs(row.change))} {unit}.")
+            f"{row.hazard} changes the most ({_mid(row.measure)}): from {_about(row.reference)} "
+            f"{unit} in 1990–2010 to {_about(row.future)} {unit} in {_dash(data.period)} under {data.scenario_words}, "
+            f"a {direction} of {_about(abs(row.change))} {unit}.")
     if data.blocks:
         table = data.blocks[0]
         top, low = table.rows[0], table.rows[-1]
@@ -171,7 +171,7 @@ def summary_sentences(data: BriefingData) -> list[str]:
                 f"{_about(low[1])} {block_unit} ({low[0]}) to {_about(top[1])} {block_unit} ({top[0]}) in "
                 f"{_dash(data.period)}.")
         if table.order_uncertain():
-            text += (f" The top blocks are within {table.top_spread():g} {_unit_words(table.units)} of each other, "
+            text += (f" The top blocks are within {table.top_spread():g} {block_unit} of each other, "
                      "less than the climate models disagree about a single block, so their order is uncertain.")
         sentences.append(text)
     agreed = [t for t in data.trends if t.models_increase is not None and t.models_total]

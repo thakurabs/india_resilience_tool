@@ -1505,3 +1505,11 @@ def test_wet_bulb_gets_a_plain_gloss_when_the_text_gives_none() -> None:
         "The highest wet-bulb temperature (a measure that combines heat and humidity) climbs to 27.6 °C.")
     explained = "Wet-bulb temperature, which combines heat and humidity, climbs to 27.6 °C."
     assert explain_terms(explained) == explained
+
+
+def test_the_models_reason_line_says_measure_and_starts_with_a_capital() -> None:
+    # CHG-1129: "you asked about agreement on the tropical nights metric" read as jargon in the grade.
+    from india_resilience_tool.assistant.loop import _second_person
+
+    assert _second_person("the user asked about the tropical nights metric") == (
+        "You asked about the tropical nights measure")

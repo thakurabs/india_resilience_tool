@@ -120,7 +120,10 @@ class _LiveTrace(list):
 def _second_person(text: str) -> str:
     """Address the reader, not "the user", in a model-written reason shown to them (CHG-1082 phase 1)."""
     text = re.sub(r"\bthe user['\u2019]s\b", "your", text, flags=re.IGNORECASE)
-    return re.sub(r"\bthe user\b", "you", text, flags=re.IGNORECASE)
+    text = re.sub(r"\bthe user\b", "you", text, flags=re.IGNORECASE)
+    # Plain wording (CHG-1129): "measure", not "metric"; a sentence starts with a capital.
+    text = re.sub(r"\bmetrics\b", "measures", re.sub(r"\bmetric\b", "measure", text))
+    return text[:1].upper() + text[1:]
 
 
 def _units(entry: MetricEntry) -> str:
@@ -460,7 +463,7 @@ class Assistant:
         trace.append({"step": "execute", "task": "briefing", "rows": len(profile),
                       "seconds": round(time.perf_counter() - t0, 2)})
         summary = brief.summary_sentences(data)
-        text = (f"Briefing ready: {data.title} ({data.focus_label}).\n\n"
+        text = (f"Your briefing on {data.focus_label} for {data.district} district, {data.state} is ready.\n\n"
                 + "\n".join(f"- {s}" for s in summary)
                 + "\n\nThe briefing is saved as a web page (HTML) and a spreadsheet (CSV) in your briefings folder. "
                   "It says plainly that official guidance "

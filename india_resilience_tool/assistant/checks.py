@@ -173,6 +173,7 @@ def explain_scenarios(text: str) -> str:
 
 _TERMS = (
     (re.compile(r"wet[-‑ ]bulb(?: temperature)?", re.I), "a measure that combines heat and humidity"),
+    (re.compile(r"\bhumid heat\b", re.I), "heat and humidity together"),
     (re.compile(r"\bWBGT\b"), "a heat-stress index that combines heat and humidity"),
 )
 
