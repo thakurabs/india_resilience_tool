@@ -1,6 +1,6 @@
 id: 02_district_profile
 title: How exposed is my district?
-target_length_s: 180
+target_length_s: 200
 intro_card:
   title: How exposed is my district?
   subtitle: Reading a Resilience Profile
@@ -9,132 +9,116 @@ setup:
   - { do: dismiss_overlays }
 segments:
   - id: s01
-    narration: >-
-      In this video, we'll pick one district and read its Resilience Profile: how
-      much a hazard is expected to change there, and how it compares with
-      neighbouring districts. Our example is Dharwad, in Karnataka.
-    hold: 0.5
+    beats:
+      - say: "In this video, we'll pick one district and read its Resilience Profile."
+        drift: true
+      - say: "The profile shows how much a hazard is expected to change there, and how the district compares with its neighbours."
+        drift: true
+      - say: "Our example is Dharwad, in Karnataka."
+        drift: true
 
   - id: s02
-    narration: >-
-      The quickest way to find a place is Search. Start typing a name, and the tool
-      lists matching districts and blocks, with the State each one is in.
-    actions:
-      - { do: click, target: { placeholder: "Search Geography" } }
-      - { do: type, target: { placeholder: "Search Geography" }, value: "Pune", cps: 6 }
-      - { do: wait, s: 2.0 }
-    spotlight: { placeholder: "Search Geography" }
-    expect: [ "DISTRICTS", "BLOCKS", "Pune City" ]
-    hold: 0.5
+    beats:
+      - say: "The quickest way to find a place is Search."
+        spotlight: { placeholder: "Search Geography" }
+      - say: "Start typing a name, and the tool lists the matching districts and blocks, with the State each one is in."
+        act_after: 0.3
+        actions:
+          - { do: type, target: { placeholder: "Search Geography" }, value: "Pune", cps: 6 }
+        expect: [ "DISTRICTS", "BLOCKS", "Pune City" ]
+      - say: "A block is a smaller area within a district."
+        spotlight: { text: "BLOCKS", expand: [ 4, 120, 40, 4 ] }
 
   - id: s03
-    narration: >-
-      You can also pick places from the lists. First choose a State. We'll choose
-      Karnataka, and the map zooms in to it.
-    actions:
-      - { do: clear, target: { placeholder: "Search Geography" } }
-      - { do: select, target: { role: button, name: "Select State(s)" }, option: "Karnataka" }
-      - { do: wait, s: 2.5 }
-    expect: [ "Karnataka" ]
-    hold: 0.5
+    beats:
+      - say: "You can also choose from the lists. First, pick a State."
+        spotlight: { role: button, name: "Select State(s)" }
+        act_after: 1.6
+        actions:
+          - { do: clear, target: { placeholder: "Search Geography" } }
+          - { do: select, target: { role: button, name: "Select State(s)" }, option: "Karnataka" }
+        expect: [ "Karnataka" ]
+      - say: "We'll pick Karnataka, and the map zooms in to it."
+        drift: true
+      - say: "Leave District selected, then choose Dharwad from the district list."
+        spotlight: { role: button, name: "Select District(s)" }
+        act_after: 1.8
+        actions:
+          - { do: select, target: { role: button, name: "Select District(s)" }, option: "Dharwad", close_after: true }
+      - say: "The chosen district gets a white outline on the map."
 
   - id: s04
-    narration: >-
-      Leave District selected, then open the district list and choose Dharwad. The
-      selected district gets a white outline on the map.
-    actions:
-      - { do: select, target: { role: button, name: "Select District(s)" }, option: "Dharwad", close_after: true }
-      - { do: wait, s: 2.5 }
-    expect: [ "Karnataka · 1 district" ]
-    hold: 0.5
+    beats:
+      - say: "Hover over a district, and a card shows its value, its baseline, its change and its rank."
+        act_after: 0.8
+        actions:
+          - { do: hover, target: { map: "Dharwad" } }
+        expect: [ "Baseline (1990-2010)" ]
+      - say: "For the full picture, open its Resilience Profile, in the panel on the right."
+        act_after: 0.6
+        actions:
+          - { do: open_right_panel, tab: "Resilience Profile" }
+        expect: [ "District climate profile" ]
 
   - id: s05
-    narration: >-
-      You can also simply click a district on the map. Either way, its Resilience
-      Profile opens in the panel on the right.
-    actions:
-      - { do: click, target: { map: "Dharwad" } }
-      - { do: wait, s: 2.5 }
-      - { do: open_right_panel, tab: "Resilience Profile" }
-    expect: [ "District climate profile" ]
-    hold: 0.5
+    beats:
+      - say: "The top of the profile repeats your choices. Hot Days, under Business as usual, for the years twenty forty to twenty sixty."
+        caption: "The top of the profile repeats your choices. Hot Days, under Business as usual, for the years 2040 to 2060."
+        spotlight: { text: "District climate profile", grow: true }
+        expect: [ "2040–2060" ]
+      - say: "The large number is the projection. Dharwad can expect about two hundred and thirty-eight hot days a year by mid-century."
+        caption: "The large number is the projection. Dharwad can expect about 238 hot days a year by mid-century."
+        spotlight: { text: "PROJECTED HOT DAYS", grow: true }
+        expect: [ "238.24 days" ]
+      - say: "Below it is the change. That's about forty-nine more hot days than the baseline, a rise of around twenty-six percent."
+        caption: "Below it is the change. That's about 49 more hot days than the baseline, a rise of around 26%."
+        spotlight: { contains: "+49.42 days", expand: [ 4, 6, 4, 6 ] }
+        expect: [ "+49.42 days", "+26.17%" ]
+      - say: "The baseline is the average for nineteen ninety to twenty ten. For Dharwad, it was about one hundred and eighty-nine days a year."
+        caption: "The baseline is the average for 1990 to 2010. For Dharwad, it was about 189 days a year."
+        spotlight: { text: "Historical baseline", grow: true }
+        expect: [ "188.82 days" ]
+      - say: "Position is the district's rank in its State. Dharwad is sixteenth of thirty-one in Karnataka. Rank one has the highest value."
+        caption: "Position is the district's rank in its State. Dharwad is 16th of 31 in Karnataka. Rank 1 has the highest value."
+        spotlight: { text: "16 of 31 in Karnataka", expand: [ 4, 6, 4, 6 ] }
+        expect: [ "16 of 31 in Karnataka" ]
 
   - id: s06
-    narration: >-
-      At the top, the profile repeats your choices: the measure, Hot Days, under
-      Business as usual, for the years twenty forty to twenty sixty.
-    spotlight: { text: "District climate profile" }
-    expect: [ "2040–2060" ]
-    hold: 0.3
+    beats:
+      - say: "Open Trend over time to follow the measure year by year, from the historical record to the end of the century."
+        act_after: 0.4
+        actions:
+          - { do: click, target: { text: "Trend over time" } }
+          - { do: scroll, target: { text: "Trend over time" } }
+        expect: [ "Show model members" ]
+      - say: "Each line is the average of many climate models."
+      - say: "Tick Show model members to see each model on its own. The spread shows how closely the models agree."
+        spotlight: { text: "Show model members", expand: [ 4, 6, 4, 30 ] }
+        act_after: 1.2
+        actions:
+          - { do: click, target: { text: "Show model members" } }
+          - { do: wait, s: 2.5 }
+          - { do: click, target: { text: "Show model members" } }
 
   - id: s07
-    narration: >-
-      The headline number is the projection. Dharwad is expected to have about two
-      hundred and thirty-eight hot days a year by mid-century.
-    actions:
-      - { do: zoom_in, target: { text: "PROJECTED HOT DAYS" }, scale: 1.6, duration_s: 5 }
-    expect: [ "238.24 days" ]
-    hold: 0.3
+    beats:
+      - say: "Scenario comparison puts the possible futures side by side."
+        act_after: 0.4
+        actions:
+          - { do: click, target: { text: "Scenario comparison" } }
+          - { do: scroll, target: { text: "Scenario comparison" } }
+        expect: [ "Pessimistic", "Late century" ]
+      - say: "For early, middle and late century, it compares Business as usual with Pessimistic, against the baseline."
+      - say: "Pessimistic means global emissions stay high, so warming is greater."
 
   - id: s08
-    narration: >-
-      Below it is the change: about forty-nine more hot days than the historical
-      baseline, an increase of around twenty-six percent. The baseline itself was
-      about one hundred and eighty-nine days a year, averaged over nineteen ninety
-      to twenty ten.
-    expect: [ "+49.42 days", "+26.17%", "188.82 days" ]
-    hold: 0.3
-
-  - id: s09
-    narration: >-
-      Position shows where Dharwad ranks among the districts of its State: sixteenth
-      of thirty-one in Karnataka.
-    spotlight: { text: "16 of 31 in Karnataka" }
-    expect: [ "16 of 31 in Karnataka" ]
-    hold: 0.5
-
-  - id: s10
-    narration: >-
-      Open Trend over time to see the full story. The chart follows the measure year
-      by year, from the historical record through to the end of the century, so you
-      can see whether the change is steady or speeds up.
-    actions:
-      - { do: click, target: { text: "Trend over time" } }
-      - { do: wait, s: 2.5 }
-      - { do: scroll, target: { text: "Trend over time" } }
-    expect: [ "Show model members" ]
-    hold: 0.5
-
-  - id: s11
-    narration: >-
-      Each line is an average of many climate models. Tick Show model members to see
-      the individual models, which gives you a sense of how much they agree.
-    actions:
-      - { do: click, target: { text: "Show model members" } }
-      - { do: wait, s: 2.5 }
-      - { do: click, target: { text: "Show model members" } }
-    hold: 0.5
-
-  - id: s12
-    narration: >-
-      Scenario comparison puts the futures side by side. For each period, early,
-      middle and late century, you can compare Business as usual with the
-      Pessimistic scenario, against the baseline.
-    actions:
-      - { do: click, target: { text: "Scenario comparison" } }
-      - { do: wait, s: 2.5 }
-      - { do: scroll, target: { text: "Scenario comparison" } }
-    expect: [ "Pessimistic", "Late century" ]
-    hold: 1.0
-
-  - id: s13
-    narration: >-
-      That's a Resilience Profile. To change what it measures, use the filters along
-      the top, which is the subject of our next video.
-    hold: 1.5
+    beats:
+      - say: "That's a Resilience Profile. In the next video, we'll change what the tool measures, using the filters."
+        drift: true
+        hold: 1.2
 
 review_notes:
-  - "s05 needs WebGL map clicks, which work in the headed recorder. If a click misses, the profile already opens from the s04 selection, so the segment still works without it."
-  - "s11 says each line is an average across climate models. Please confirm that the vendor's 'Mean' statistic means the multi-model mean (the 'Show model members' toggle suggests it does)."
-  - "s12: the app labels Late century as 2060–2080. The narration doesn't speak the years, so it stays correct if the label changes."
   - "Spoken numbers are rounded (238, 49, 26%, 189); the expect checks hold the exact on-screen values."
+  - "'Rank 1 has the highest value' is inferred from the live ranks: Dharwad 238.24 → 16, Bengaluru Urban 208.71 → 24, Mysuru 183.21 → 28 (2026-12-10)."
+  - "s04.1 needs the hover card inside a selected State. The 2026-12-10 probe showed District, State, Value, Baseline (1990-2010), change vs baseline and Rank."
+  - "'Each line is the average of many climate models' relies on the vendor's Mean being the multi-model mean (the wording was accepted 2026-12-10)."

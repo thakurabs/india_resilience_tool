@@ -1,6 +1,6 @@
 id: 01_first_three_minutes
 title: Your first three minutes
-target_length_s: 150
+target_length_s: 165
 intro_card:
   title: Your first three minutes
   subtitle: Finding your way around the India Resilience Tool
@@ -9,106 +9,126 @@ setup:
   - { do: dismiss_overlays }
 segments:
   - id: s01
-    narration: >-
-      Welcome to the India Resilience Tool. It shows how climate hazards like heat,
-      drought, heavy rain and flooding are expected to change across every district
-      and block in India. In the next few minutes, we'll find our way around the screen.
-    actions: []
-    hold: 0.5
+    beats:
+      - say: "Welcome to the India Resilience Tool."
+        drift: true
+      - say: "It shows how climate hazards, such as heat, drought, heavy rain and floods, are expected to change in every district and block of India."
+        drift: true
+      - say: "In the next few minutes, we'll find our way around the screen."
+        drift: true
 
   - id: s02
-    narration: >-
-      When you open the tool, a map of India is already showing. Each district is
-      coloured by one measure. Right now that measure is Hot Days: the number of days
-      in a year when the maximum temperature reaches thirty degrees or more.
-    spotlight: { text: "Hot Days (days)" }
-    expect: [ "Hot Days (days)" ]
-    hold: 0.5
+    beats:
+      - say: "When you open the tool, a map of India is already on screen."
+        spotlight: { css: ".maplibregl-canvas" }
+      - say: "Each district is coloured by one measure."
+        spotlight: { text: "Hot Days (days)" }
+      - say: "Right now, the measure is Hot Days. That's the number of days in a year when the day's highest temperature reaches thirty degrees Celsius or more."
+        caption: "Right now, the measure is Hot Days. That's the number of days in a year when the day's highest temperature reaches 30 °C or more."
+        spotlight: { text: "Hot Days (days)" }
+        expect: [ "Hot Days (days)" ]
 
   - id: s03
-    narration: >-
-      The legend in the corner tells you how to read the colours. Pale yellow means
-      fewer hot days, and deep red means more. Areas with stripes have no data. Under
-      the title, the legend also says which future it shows: Business as usual,
-      in the middle of this century.
-    spotlight: { label: "Change scenario, period, and legend settings." }
-    actions:
-      - { do: zoom_in, target: { text: "Hot Days (days)" }, scale: 1.8, duration_s: 6 }
-    expect: [ "Business as usual · Mid-century", "No data" ]
-    hold: 0.5
+    zoom: { target: { css: ".dashboard-map-legend" }, scale: 2.2 }
+    beats:
+      - say: "The legend, in the corner, shows how to read the colours."
+        spotlight: { css: ".dashboard-map-legend" }
+      - say: "Pale yellow means fewer hot days, and dark red means more."
+        spotlight: { label: "Select locations in legend color 1", parent: 1, expand: [ 18, 6, 4, 6 ] }
+      - say: "Areas with grey stripes have no data."
+        spotlight: { text: "No data", expand: [ 3, 4, 3, 26 ] }
+        expect: [ "No data" ]
+      - say: "Under the title, the legend also names the future it shows."
+        spotlight: { text: "Business as usual · Mid-century", expand: [ 3, 4, 3, 4 ] }
+        expect: [ "Business as usual · Mid-century" ]
+      - say: "Business as usual means global emissions follow a middle path. Mid-century means the years twenty forty to twenty sixty."
+        caption: "Business as usual means global emissions follow a middle path. Mid-century means the years 2040 to 2060."
+        spotlight: { text: "Business as usual · Mid-century", expand: [ 3, 4, 3, 4 ] }
+      - say: "The Key terms video explains these, and the other terms the tool uses."
 
   - id: s04
-    narration: >-
-      The screen has three parts. On the left is the Spatial Panel, where you choose
-      places.
-    spotlight: { text: "Spatial Panel" }
-    hold: 0.3
+    beats:
+      - say: "The screen has three parts."
+      - say: "On the left is the Spatial Panel, where you choose places."
+        spotlight: { text: "Spatial Panel", grow: tall }
+      - say: "Along the top are the Resilience Filters, where you choose what to measure."
+        spotlight: { text: "Select Resilience Filters", grow: true }
+      - say: "On the right is the results panel. It has three tabs."
+        spotlight: { label: "Expand resilience profile panel" }
+      - say: "Resilience Profile shows the details of one place."
+        spotlight: { text: "Resilience Profile", expand: [ 4, 6, 4, 6 ] }
+      - say: "My Analysis holds the places you choose to compare."
+        spotlight: { text: "My Analysis", expand: [ 4, 6, 4, 6 ] }
+      - say: "And Saved Analysis keeps the work you've saved."
+        spotlight: { text: "Saved Analysis", expand: [ 4, 6, 4, 6 ] }
 
   - id: s05
-    narration: >-
-      Along the top are the Resilience Filters, where you choose what to measure: the
-      hazard, the metric, the future scenario and the time period.
-    spotlight: { text: "Select Resilience Filters" }
-    hold: 0.3
+    beats:
+      - say: "You can move around the map like any online map, by dragging and scrolling."
+        drift: true
+      - say: "These buttons zoom in and out."
+        spotlight: { label: "Zoom in", expand: [ 2, 2, 40, 2 ] }
+        act_after: 1.2
+        actions:
+          - { do: click, target: { label: "Zoom in" } }
+      - say: "As you move over the map, each State is outlined, with its value and its rank in India."
+        act_after: 0.6
+        actions:
+          - { do: hover, target: { map: "Jaipur" } }
+          - { do: wait, s: 1.6 }
+          - { do: hover, target: { map: "Nagpur" } }
+      - say: "Once you choose a State, you'll see the same details for each district, along with its change from the baseline."
+      - say: "The baseline is the average for nineteen ninety to twenty ten. It's the recent past that future changes are measured against."
+        caption: "The baseline is the average for 1990 to 2010. It's the recent past that future changes are measured against."
 
   - id: s06
-    narration: >-
-      And on the right is the panel for results: the Resilience Profile of a place,
-      your own analysis, and any analyses you have saved.
-    spotlight: { text: "Resilience Profile" }
-    hold: 0.5
+    beats:
+      - say: "This button takes you back to the whole of India."
+        spotlight: { label: "Reset map to default view" }
+        act_after: 1.6
+        actions:
+          - { do: click, target: { label: "Reset map to default view" } }
+      - say: "This one hides the place labels, for a cleaner map."
+        spotlight: { label: [ "Hide map labels", "Show map labels" ] }
+        act_after: 1.4
+        actions:
+          - { do: click, target: { label: "Hide map labels" } }
+      - say: "Click it again to bring them back."
+        spotlight: { label: [ "Show map labels", "Hide map labels" ] }
+        act_after: 0.5
+        actions:
+          - { do: click, target: { label: [ "Show map labels", "Hide map labels" ] } }
+      - say: "And this one switches the hover details off and on."
+        spotlight: { label: "Enable hover highlight & tooltip" }
 
   - id: s07
-    narration: >-
-      You can move around the map just like any online map. Scroll or use these
-      buttons to zoom in and out. Turn on hover details, and the value for each
-      district appears as you move over it.
-    actions:
-      - { do: click, target: { label: "Zoom in" } }
-      - { do: wait, s: 1.2 }
-      - { do: click, target: { label: "Enable hover highlight & tooltip" } }
-      - { do: hover, target: { map: "Nagpur" } }
-      - { do: wait, s: 1.5 }
-      - { do: hover, target: { map: "Pune" } }
-    hold: 1.0
+    beats:
+      - say: "If you ever lose your way, click Reset, at the top of the Spatial Panel."
+        spotlight: { label: "Reset geography and filters" }
+      - say: "It clears your places and filters, so you can start again."
+        spotlight: { label: "Reset geography and filters" }
 
   - id: s08
-    narration: >-
-      This button takes you back to the whole of India, and this one hides the place
-      labels if you want a cleaner map.
-    actions:
-      - { do: click, target: { label: "Reset map to default view" } }
-      - { do: wait, s: 1.0 }
-      - { do: click, target: { label: "Hide map labels" } }
-      - { do: wait, s: 1.5 }
-      - { do: click, target: { label: "Show map labels" } }
-    hold: 0.5
+    beats:
+      - say: "The Quick Guide button, at the top of the page, walks you through the main steps at any time."
+        spotlight: { label: "Open Quick Guide" }
+        act_after: 2.6
+        actions:
+          - { do: click, target: { label: "Open Quick Guide" } }
+      - say: "Use Next to step through it, or Skip tour to close it."
+        spotlight: { role: button, name: "Skip tour" }
+        act_after: 2.2
+        actions:
+          - { do: click, target: { role: button, name: "Skip tour" } }
 
   - id: s09
-    narration: >-
-      If you ever lose your way, click Reset at the top of the Spatial Panel. It clears
-      your places and filters so you can start again.
-    spotlight: { label: "Reset geography and filters" }
-    hold: 0.5
-
-  - id: s10
-    narration: >-
-      And the Quick Guide button at the top of the page walks you through the main
-      steps at any time.
-    actions:
-      - { do: click, target: { label: "Open Quick Guide" } }
-      - { do: wait, s: 2.5 }
-      - { do: click, target: { role: button, name: "Skip tour" } }
-    expect: [ "Step 1/8" ]
-    hold: 0.5
-
-  - id: s11
-    narration: >-
-      That's the layout. In the next video, we'll pick a district and read what the
-      tool says about it.
-    hold: 1.5
+    beats:
+      - say: "That's the layout. In the next video, we'll pick a district and read what the tool says about it."
+        drift: true
+        hold: 1.2
 
 review_notes:
-  - "s02 defines Hot Days as days with a maximum temperature of 30 °C or more, as the metric label says (TX ≥ 30°C)."
-  - "s07 hovers Nagpur and Pune because both sit near the centre of the national view. Any two well-known districts would do."
-  - "s08: the label of the 'Hide map labels' toggle probably changes to 'Show map labels' after the click. The pilot will confirm the exact text."
+  - "CHG-1125 rewrite: segments are split into beats, one sentence each. Each beat is voiced and timed on its own, so every highlight changes when the voice reaches the thing it names."
+  - "Terms are defined at first use (Hot Days, Business as usual, Mid-century, baseline). The Key terms video (08) covers them in full."
+  - "Hover details are ON by default. The button labelled 'Enable hover highlight & tooltip' turns them OFF, and its label never changes (a vendor labelling issue). On the national view, hovering shows the State's value and rank in India (e.g. Rajasthan 270.99 days, 10 of 36). Inside a selected State, the district card adds the baseline and the change."
+  - "s05.3 hovers Jaipur then Nagpur, so two different States get outlined."

@@ -1056,7 +1056,7 @@ scientific safeguards, and completed editorial passes.
 |------|---------|
 | `BACKLOG.md` | Long-lived deferred work and shelved initiatives |
 | `HANDOFF.md` | Persistent handoff ledger |
-| `tutorials/` | CHG-1122..1124 video tutorials for new web-app users: one `script.yaml` per video (narration, actions, checks), demo upload file and logo in `assets/`. Rendered by `qa/harness/tutorial-recorder.mjs` (browser capture), `qa/harness/tutorial_tts.py` (edge-tts narration) and `qa/harness/tutorial_compose.py` (frames, timing, MP4); see `tutorials/README.md` |
+| `tutorials/` | CHG-1122..1125 video tutorials for new web-app users (eight videos): one `script.yaml` per video (segments of beats: narration, highlight, actions, checks), demo upload file and logo in `assets/`. Rendered by `qa/harness/tutorial-recorder.mjs` (browser capture), `qa/harness/tutorial_tts.py` (edge-tts narration) and `qa/harness/tutorial_compose.py` (frames, timing, MP4); see `tutorials/README.md` |
 | `aqueduct_field_contract.md`, `aqueduct_onboarding_methodology.md` | Offline Atlas source mapping, transfer method, ordered commands, and validation |
 | `climate_risk_indicator_inventory.md` | Working inventory for aligning dashboard taxonomy with proposed climate risk indicators |
 | `command_catalog.md` | Canonical operator-facing command catalog for dashboard prep workflows |

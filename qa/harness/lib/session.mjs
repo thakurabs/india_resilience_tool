@@ -9,8 +9,9 @@ import { AUTH_STATE, APP_URL } from './evidence.mjs';
  * Launch a headless browser with the saved login session and hand a page to
  * `fn`. Throws a clear error if the session hasn't been captured yet.
  * @param {(page: import('playwright').Page, ctx: import('playwright').BrowserContext) => Promise<void>} fn
+ * @param {{ viewport?: {width:number,height:number}, deviceScaleFactor?: number }} [opts]
  */
-export async function withSession(fn, { viewport } = {}) {
+export async function withSession(fn, { viewport, deviceScaleFactor } = {}) {
   if (!existsSync(AUTH_STATE)) {
     throw new Error(
       `No saved session at ${AUTH_STATE}. Run: node qa/harness/capture-session.mjs first.`,
@@ -33,6 +34,7 @@ export async function withSession(fn, { viewport } = {}) {
   const context = await browser.newContext({
     storageState: AUTH_STATE,
     viewport: viewport || { width: 1440, height: 900 },
+    ...(deviceScaleFactor ? { deviceScaleFactor } : {}),
   });
   const page = await context.newPage();
   try {

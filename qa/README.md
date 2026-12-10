@@ -129,6 +129,14 @@ Both read the map through the app's `window.__debugMap`. Evidence lands in
 `runs/2026-11-24_map-label-zoom/`, and the triaged report is `reports/us-map-label-zoom.md`. Each
 run takes about 10–20 minutes. Run one at a time, because concurrent runs rotate the refresh token.
 
+## Video tutorials (CHG-1123)
+
+`tutorial-recorder.mjs`, `tutorial_tts.py` and `tutorial_compose.py` turn a
+`docs/tutorials/<id>/script.yaml` into a narrated MP4. The steps, commands and
+dependencies are in [`docs/tutorials/README.md`](../docs/tutorials/README.md#rendering-a-video).
+The full ffmpeg lives in the gitignored `qa/.venv-video/` (static build from
+imageio-ffmpeg; only `qa/.venv-video/ffbin/` goes on PATH).
+
 ## Auth scope note
 
 The saved-session approach covers the dashboard (US 09–17) and post-login

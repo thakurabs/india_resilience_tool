@@ -1,6 +1,6 @@
 id: 06_ranking_table
 title: Where do my districts rank?
-target_length_s: 120
+target_length_s: 130
 intro_card:
   title: Where do my districts rank?
   subtitle: Using the Ranking Table
@@ -11,80 +11,55 @@ setup:
   - { do: select_many, target: { role: button, name: "Select District(s)" }, options: [ "Bengaluru Urban", "Mysuru", "Dharwad" ], close_after: true }
 segments:
   - id: s01
-    narration: >-
-      The map is good for patterns. When you want exact numbers for your places, use
-      the Ranking Table. We've already selected three districts in Karnataka.
-    expect: [ "3 districts in 1 State" ]
-    hold: 0.5
+    beats:
+      - say: "The map is good for spotting patterns. When you want exact numbers for your places, use the Ranking Table."
+        drift: true
+      - say: "We've already chosen three districts in Karnataka."
+        spotlight: { text: "3 districts in 1 State", expand: [ 4, 6, 4, 6 ] }
+        expect: [ "3 districts in 1 State" ]
 
   - id: s02
-    narration: >-
-      Under Select your views, switch from Map View to Ranking Table.
-    actions:
-      - { do: click, target: { text: "Ranking Table" } }
-      - { do: wait, s: 3.0 }
-    spotlight: { text: "Select your views" }
-    expect: [ "Rank", "District Name" ]
-    hold: 0.5
+    beats:
+      - say: "Under Select your views, switch from Map View to Ranking Table."
+        spotlight: { text: "Select your views", grow: true }
+        act_after: 1.8
+        actions:
+          - { do: click, target: { text: "Ranking Table" } }
+        expect: [ "Rank", "District Name" ]
+      - say: "The line above the table repeats your filters. Hot Days, Business as usual, mid-century, mean."
+        spotlight: { contains: "Hot Days (TX ≥ 30°C) days •", expand: [ 4, 6, 4, 6 ] }
+      - say: "Each row is one of your districts."
 
   - id: s03
-    narration: >-
-      The line above the table repeats your filters: Hot Days, Business as usual,
-      mid-century, mean. Each row is one of your districts.
-    expect: [ "Hot Days (TX ≥ 30°C) days • Business as usual • Mid-century • Mean" ]
-    hold: 0.3
+    beats:
+      - say: "Rank shows where each district stands among all the districts in its State. Rank one has the highest value."
+        caption: "Rank shows where each district stands among all the districts in its State. Rank 1 has the highest value."
+        spotlight: { text: "16 of 31 in Karnataka", expand: [ 4, 6, 4, 6 ] }
+      - say: "Dharwad is sixteenth of thirty-one. Bengaluru Urban is twenty-fourth, and Mysuru is twenty-eighth."
+        caption: "Dharwad is 16th of 31. Bengaluru Urban is 24th, and Mysuru is 28th."
+        expect: [ "16 of 31 in Karnataka", "24 of 31 in Karnataka", "28 of 31 in Karnataka" ]
+      - say: "Next come the projected value, the baseline, and the change between them."
+        spotlight: { text: "Index Value", expand: [ 4, 300, 4, 6 ] }
+        expect: [ "238.24 days", "188.82 days", "49.42 days" ]
+      - say: "All three districts gain about fifty hot days a year."
+        caption: "All three districts gain about 50 hot days a year."
+      - say: "The last column puts each district in one of five bands, from Very Low to Extreme."
+        spotlight: { text: "Level of Change", expand: [ 4, 6, 4, 6 ] }
+        expect: [ "Very Low (0-20%)", "Extreme (80-100%)" ]
 
   - id: s04
-    narration: >-
-      Rank shows where each district stands among all the districts of its State.
-      Dharwad is sixteenth of thirty-one in Karnataka, Bengaluru Urban twenty-fourth,
-      and Mysuru twenty-eighth.
-    actions:
-      - { do: zoom_in, target: { text: "16 of 31 in Karnataka" }, scale: 1.6, duration_s: 5 }
-    expect: [ "16 of 31 in Karnataka", "24 of 31 in Karnataka", "28 of 31 in Karnataka" ]
-    hold: 0.3
-
-  - id: s05
-    narration: >-
-      Then come the numbers: the projected value, the historical baseline, and the
-      absolute change between them. All three districts gain about fifty hot days a
-      year.
-    expect: [ "238.24 days", "188.82 days", "49.42 days" ]
-    hold: 0.3
-
-  - id: s06
-    narration: >-
-      The last column puts each district into one of five bands, from Very Low to
-      Extreme, so you can see which places stand out without reading every number.
-    actions:
-      - { do: scroll, target: { text: "Extreme (80-100%)" } }
-    spotlight: { text: "Level of Change" }
-    expect: [ "Very Low (0-20%)", "Extreme (80-100%)" ]
-    hold: 0.5
-
-  - id: s07
-    narration: >-
-      Use Hide Columns to keep only what you need, and the download button to save the
-      table as a file.
-    actions:
-      - { do: click, target: { label: "Hide or show table columns" } }
-      - { do: wait, s: 2.0 }
-      - { do: press, key: "Escape" }
-    spotlight: { label: "Download table" }
-    hold: 0.5
-
-  - id: s08
-    narration: >-
-      Tick the rows you want and click Add to Portfolio to carry them into My Analysis.
-      Switch back to Map View at any time.
-    actions:
-      - { do: click, target: { text: "Select All" } }
-      - { do: wait, s: 1.0 }
-      - { do: click, target: { text: "Map View" } }
-      - { do: wait, s: 2.0 }
-    spotlight: { text: "Add to Portfolio" }
-    hold: 1.5
+    beats:
+      - say: "To carry districts into My Analysis, tick the rows you want, or use Select All."
+        spotlight: { text: "Select All", expand: [ 4, 6, 4, 30 ] }
+      - say: "Then click Add to Analysis, above the table."
+        spotlight: { role: button, name: "Add to Analysis", exact: true }
+      - say: "Switch back to Map View at any time."
+        act_after: 0.4
+        actions:
+          - { do: click, target: { text: "Map View" } }
+        hold: 1.2
 
 review_notes:
-  - "Ruled 2026-12-10: leave as is for now (no vendor defect raised). s06 keeps avoiding the meaning. Background: on 2026-12-10 the values matched the within-State rank of the projected value, not of the change: Dharwad rank 16/31 → 51.60%, Bengaluru Urban 24/31 → 25.80% (= 8/31), Mysuru 28/31 → 12.90% (= 4/31). Dharwad has the smallest change of the three (49.42 days) yet the highest 'Level of Change'. Either the vendor's label is wrong or the computation is; the vendor would need to confirm which."
-  - "s04 'Rank … among all the districts of its State' matches the on-screen text ('16 of 31 in Karnataka')."
+  - "The Ranking Table has no hide-columns or download buttons (checked 2026-12-10). Those belong to the Compare Portfolio table in My Analysis (video 4). The first draft of this script wrongly described them here."
+  - "'Change Percentile' and the banding basis aren't explained (user ruling 2026-12-10: leave as is). The values follow the within-State rank of the projected value: Dharwad 16/31 → 51.60%."
+  - "s03.3's spotlight starts at 'Index Value' and extends 300 px to the right to take in Baseline and Absolute Change; adjust after the first capture if the columns differ."
