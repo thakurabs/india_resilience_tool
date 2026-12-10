@@ -108,8 +108,17 @@ async function shot(page, tag, { dismiss = true } = {}) {
   if (dismiss) await dismissOverlays(page, { tour: false });
   shotN += 1;
   const name = `${String(shotN).padStart(4, '0')}_${tag.replace(/[^\w-]+/g, '_').slice(0, 40)}.png`;
-  await page.screenshot({ path: join(SHOTS, name) });
-  return name;
+  // SwiftShader at 2x occasionally refuses a capture mid-render ("Unable to capture
+  // screenshot"); wait and retry before giving up.
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      await page.screenshot({ path: join(SHOTS, name) });
+      return name;
+    } catch (e) {
+      if (attempt >= 4) throw e;
+      await page.waitForTimeout(1500 * attempt);
+    }
+  }
 }
 
 /**
@@ -136,7 +145,11 @@ async function resolveTarget(page, t) {
   let loc;
   if (t.role) {
     loc = page.getByRole(t.role, { name: t.name, exact: !!t.exact });
-    if (t.within === 'dialog') loc = page.getByRole('dialog').getByRole(t.role, { name: t.name, exact: !!t.exact });
+    // Scope to an open dialog when one exists; otherwise the last visible match is used,
+    // which is the dialog's copy because dialogs render last in the DOM.
+    if (t.within === 'dialog' && (await page.getByRole('dialog').count())) {
+      loc = page.getByRole('dialog').getByRole(t.role, { name: t.name, exact: !!t.exact });
+    }
   } else if (t.label) {
     // A list of labels means "whichever is present" (toggles that rename themselves).
     const labels = Array.isArray(t.label) ? t.label : [t.label];
@@ -286,6 +299,15 @@ async function openRightPanel(page, seg, tab) {
  * @param {any} a
  */
 async function runAction(page, seg, a) {
+  // Conditional actions, for toggles: skip unless (or if) some text is on screen.
+  const shows = async (text) => {
+    const loc = page.getByText(text, { exact: true });
+    const n = await loc.count();
+    for (let i = 0; i < n; i += 1) if (await loc.nth(i).isVisible().catch(() => false)) return true;
+    return false;
+  };
+  if (a.unless_visible && (await shows(a.unless_visible))) return;
+  if (a.if_visible && !(await shows(a.if_visible))) return;
   switch (a.do) {
     case 'goto':
       await page.goto(new URL(a.url, APP_URL).href, { waitUntil: 'domcontentloaded' });
@@ -321,6 +343,7 @@ async function runAction(page, seg, a) {
       await page.mouse.move(c.x, c.y, { steps: 4 });
       await page.mouse.click(c.x, c.y);
       await page.waitForTimeout(300);
+      if (a.clear_first) await locator.fill('');
       seg.events.push({ kind: 'click', box, point: c, shot: await shot(page, 'focus') });
       const cps = a.cps || 7;
       for (const ch of String(a.value)) {
@@ -369,7 +392,8 @@ async function runAction(page, seg, a) {
       seg.events.push({ kind: 'state', shot: await shot(page, `press-${a.key}`) });
       return;
     case 'upload': {
-      const { locator } = await resolveTarget(page, a.target);
+      // File inputs are usually hidden, so take the first match without needing a box.
+      const locator = a.target.css ? page.locator(a.target.css).first() : (await resolveTarget(page, a.target)).locator;
       await locator.setInputFiles(resolve(REPO, a.file));
       await page.waitForTimeout(1500);
       seg.events.push({ kind: 'state', shot: await shot(page, 'upload') });

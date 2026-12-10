@@ -6,9 +6,10 @@ by driving the real app from a script file. A text-to-speech voice reads the
 narration, segment by segment, and the browser actions are timed to that audio.
 When the app changes, re-run the script instead of re-recording by hand.
 
-Status: scripts approved (CHG-1122) and rewritten in beats (CHG-1125). The recorder is
-built (CHG-1123). Video 1 was piloted (CHG-1124), and all eight videos were rendered as
-drafts on 2026-12-10 for review. None is approved to publish yet.
+Status (2026-12-10): scripts approved (CHG-1122), rewritten in beats (CHG-1125), and rewritten
+again as a duet in all eight videos (CHG-1130). The recorder is built (CHG-1123). The final voices
+wait for two recorded speakers (CHG-1131, `voice_recording/`). Until then, renders use edge-tts
+voices as drafts. None is approved to publish yet.
 
 ## The series
 
@@ -42,9 +43,15 @@ are fixed.
   stretched scale with three districts selected.
 - Plain wording for scenarios, sector bundles and the model mean was accepted as drafted.
 - CHG-1125 (2026-12-10): beats replace one-highlight segments; narration rewritten for speech;
-  terms defined at first use, plus a separate Key terms video (08). The duet format is used
-  only in video 8. The other videos keep one narrator, so viewers follow the instructions,
-  not the speakers.
+  terms defined at first use, plus a separate Key terms video (08).
+- CHG-1130 (2026-12-10): **duet in all eight videos.** An inquisitive learner asks what a new
+  user would ask; a patient teacher explains and does the clicks.
+- Voices (2026-12-10): edge-tts was judged too flat. Qwen3-TTS (local, GPU) is expressive, but
+  voices *described* as Indian came out American, both to the reviewer's ear and on the accent
+  check. Cloning from a real Indian speaker keeps the accent (test: 2/2 lines classified
+  "indian"). Decision: clone two consenting South Indian speakers (teacher, learner) using
+  the `voice_recording/` pack. Every voice sample is accent-checked
+  (`qa/harness/tutorial_accent_check.py`) before it goes to a reviewer.
 
 ## Conventions for every video
 
@@ -94,6 +101,12 @@ CPU (SwiftShader/llvmpipe, measured at 1–7 fps headless and headed), too chopp
 capture. The compositor animates the pointer, ripples, highlights, zooms and crossfades
 over sharp settled states instead. Map motion becomes a short crossfade.
 
+**Voices:** edge-tts is the draft voice. The final voices will be Qwen3-TTS clones of the two
+recorded speakers, run locally on the GPU from `qa/.venv-tts` (PyTorch with CUDA, `qwen-tts`,
+`speechbrain`; about 0.25× real time, so a 3-minute video takes about 12–15 minutes). Check
+accents with `qa/.venv-tts/bin/python qa/harness/tutorial_accent_check.py <wav>...`. Wiring
+Qwen cloning into `tutorial_tts.py` is the next step once recordings exist.
+
 **One-time setup:**
 - `uv tool install edge-tts` (voice: `en-IN-NeerjaNeural` by default; `--voice en-IN-PrabhatNeural` for a male voice)
 - `uv venv qa/.venv-video && uv pip install --python qa/.venv-video/bin/python imageio-ffmpeg`, then
@@ -140,8 +153,10 @@ put the written form in `caption`. Define a term the first time a video uses it.
 **Actions:** `goto`, `click` (add `optional: true` to skip a missing target), `hover`,
 `type` (typed at human speed), `clear`, `select`, `select_many`, `open_list`,
 `close_list`, `open_right_panel` (opens the results panel and picks a tab), `scroll`,
-`press`, `upload`, `wait` (holds the picture), `zoom_in` (applied after recording, on
-the 2× capture), `dismiss_overlays`.
+`press`, `upload` (a hidden file input can be targeted by `css`), `wait` (holds the picture),
+`zoom_in` (applied after recording, on the 2× capture), `dismiss_overlays`. Any action can
+carry `unless_visible: <text>` or `if_visible: <text>` to act only when that text is or isn't on
+screen (for toggles such as the legend gear).
 
 **Targets:** `{ role, name }` (accessible role and name), `{ label }` (aria-label; a list
 means whichever is present, for toggles that rename themselves), `{ text }` (visible

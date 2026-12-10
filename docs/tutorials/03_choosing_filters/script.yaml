@@ -1,6 +1,9 @@
 id: 03_choosing_filters
 title: Choosing what to look at
-target_length_s: 220
+target_length_s: 240
+voices:
+  narrator: en-IN-NeerjaNeural
+  learner: en-IN-PrabhatNeural
 intro_card:
   title: Choosing what to look at
   subtitle: Hazards, metrics, scenarios and time periods
@@ -10,9 +13,10 @@ setup:
 segments:
   - id: s01
     beats:
-      - say: "The map can show many different measures of climate risk."
+      - say: "The map always shows hot days. Can it show other things?"
+        voice: learner
         drift: true
-      - say: "In this video, we'll use the Resilience Filters to choose exactly what you see."
+      - say: "Many other things. The Resilience Filters let you choose exactly what you see."
         drift: true
 
   - id: s02
@@ -23,7 +27,9 @@ segments:
         actions:
           - { do: click, target: { text: "Select Resilience Filters" } }
         expect: [ "Risk Domain", "Map Mode" ]
-      - say: "There are six choices, and they work from left to right."
+      - say: "Six choices. Where do I begin?"
+        voice: learner
+      - say: "From the left. Each choice narrows down the next."
 
   - id: s03
     beats:
@@ -42,24 +48,26 @@ segments:
     beats:
       - say: "Next, the Metric. That's the exact measure within the hazard."
         spotlight: { role: button, name: "Metric", exact: true }
-      - say: "For heat, you can choose temperatures, hot days, warm nights, heatwaves and more."
-        act_after: 0.4
+        act_after: 1.8
         actions:
           - { do: open_list, target: { role: button, name: "Metric", exact: true } }
-          - { do: wait, s: 3.0 }
-      - say: "Let's switch to Extreme Heat Days. Those are days that reach thirty-five degrees Celsius or more."
-        caption: "Let's switch to Extreme Heat Days. Those are days that reach 35 °C or more."
-        act_after: 1.6
+          - { do: wait, s: 2.0 }
+      - say: "That's a long list."
+        voice: learner
+      - say: "For heat, you can choose temperatures, hot days, warm nights, heatwaves and more. Let's switch to Extreme Heat Days. Those are days that reach thirty-five degrees Celsius or more."
+        caption: "For heat, you can choose temperatures, hot days, warm nights, heatwaves and more. Let's switch to Extreme Heat Days. Those are days that reach 35 °C or more."
+        act_after: 6.0
         actions:
           - { do: select, target: { role: button, name: "Metric", exact: true }, option: "Extreme Heat Days (TX ≥ 35°C) (days)" }
         expect: [ "Extreme Heat Days" ]
 
   - id: s05
     beats:
-      - say: "The Scenario is the future we're looking at."
+      - say: "What's a scenario?"
+        voice: learner
         spotlight: { role: button, name: "Scenario", exact: true }
-      - say: "Business as usual means global emissions follow a middle path."
-        act_after: 0.3
+      - say: "One possible future. Business as usual means global emissions follow a middle path."
+        act_after: 0.6
         actions:
           - { do: open_list, target: { role: button, name: "Scenario", exact: true } }
       - say: "Pessimistic means emissions stay high, so warming is greater. Historical shows the recent past, for reference."
@@ -71,22 +79,28 @@ segments:
 
   - id: s06
     beats:
-      - say: "The Period sets how far ahead we look."
+      - say: "And the period?"
+        voice: learner
         spotlight: { role: button, name: "Period", exact: true }
-      - say: "Early century is twenty twenty to twenty forty. Mid-century is twenty forty to twenty sixty. Late century is twenty sixty to twenty eighty."
-        caption: "Early century is 2020 to 2040. Mid-century is 2040 to 2060. Late century is 2060 to 2080."
-        act_after: 0.3
+      - say: "It sets how far ahead we look. Early century is twenty twenty to twenty forty. Mid-century is twenty forty to twenty sixty. Late century is twenty sixty to twenty eighty."
+        caption: "It sets how far ahead we look. Early century is 2020 to 2040. Mid-century is 2040 to 2060. Late century is 2060 to 2080."
+        act_after: 0.6
         actions:
           - { do: open_list, target: { role: button, name: "Period", exact: true } }
-      - say: "We'll choose Late century. Watch how the map deepens in colour."
+      - say: "We'll choose Late century. Watch the map."
         act_after: 0.4
         actions:
           - { do: select, target: { role: button, name: "Period", exact: true }, option: "Late century" }
           - { do: wait, s: 1.5 }
         expect: [ "Late century" ]
+      - say: "Wow, it's much darker."
+        voice: learner
 
   - id: s07
     beats:
+      - say: "What's the Statistic?"
+        voice: learner
+        spotlight: { role: button, name: "Statistic", exact: true }
       - say: "The tool uses many climate models. The Statistic decides how their results are combined."
         spotlight: { role: button, name: "Statistic", exact: true }
       - say: "Mean is the average across the models. Median is the middle value. The mean is a good place to start."
@@ -105,16 +119,19 @@ segments:
           - { do: select, target: { role: button, name: "Map Mode", exact: true }, option: "Change from 1990-2010 baseline" }
           - { do: wait, s: 1.5 }
         expect: [ "vs 1990–2010" ]
-      - say: "The two maps can tell different stories. A place that's already hot may change little, while a cooler place may change the most."
+      - say: "The map looks quite different now."
+        voice: learner
         drift: true
-      - say: "The legend title always says which one you're looking at."
+      - say: "It can. A place that's already hot may change little, while a cooler place may change the most. The legend title always says which one you're looking at."
         spotlight: { contains: "vs 1990–2010", expand: [ 4, 6, 4, 6 ] }
 
   - id: s09
     beats:
-      - say: "Next to Thematic, the Sector-wise tab looks at risk from the point of view of a sector."
+      - say: "What's the Sector-wise tab?"
+        voice: learner
         spotlight: { role: button, name: "Sector-wise", exact: true }
-        act_after: 1.8
+      - say: "It looks at risk from the point of view of a sector."
+        act_after: 0.4
         actions:
           - { do: click, target: { role: button, name: "Sector-wise", exact: true } }
       - say: "There's agriculture, health, industry, investment, infrastructure, power plants, and lives and livelihoods."
@@ -128,17 +145,18 @@ segments:
 
   - id: s10
     beats:
-      - say: "To start again, click the reset arrow next to the tabs."
+      - say: "How do I undo all this?"
+        voice: learner
+      - say: "Click the reset arrow, next to the tabs."
         spotlight: { label: "Reset resilience filters" }
-        act_after: 1.6
+        act_after: 1.2
         actions:
           - { do: click, target: { role: button, name: "Thematic", exact: true } }
           - { do: click, target: { label: "Reset resilience filters" } }
-      - say: "Your filter choices apply to every profile and table in the tool. So set them first, and then explore places."
+      - say: "One tip. Your filters apply to every profile and table in the tool. So set them first, and then explore places."
         drift: true
         hold: 1.2
 
 review_notes:
-  - "Scenario wording (middle path / emissions stay high) and the sector-bundle wording were accepted 2026-12-10."
-  - "Period years come from the app's Scenario comparison labels (2020–2040, 2040–2060, 2060–2080)."
-  - "s08.3's change legend reads 'Change in Extreme Heat Days vs 1990–2010'; the expect check matches 'vs 1990–2010'."
+  - "Scenario and sector wording were accepted on 2026-12-10. Period years come from the app's labels."
+  - "s06.4 ('it's much darker') relies on the late-century Pessimistic map being visibly darker than the default. Check it on the first capture."

@@ -1,6 +1,9 @@
 id: 04_compare_and_save
 title: Compare places and save your work
-target_length_s: 220
+target_length_s: 240
+voices:
+  narrator: en-IN-NeerjaNeural
+  learner: en-IN-PrabhatNeural
 intro_card:
   title: Compare places and save your work
   subtitle: Building a portfolio, comparing it, and coming back later
@@ -10,9 +13,10 @@ setup:
 segments:
   - id: s01
     beats:
-      - say: "Often, you'll want to look at more than one place. Perhaps the districts where you work, or where your sites are."
+      - say: "My organisation works in several districts. Can I compare them all at once?"
+        voice: learner
         drift: true
-      - say: "In this video, we'll build a portfolio, compare it side by side, download the results, and save the work for later."
+      - say: "Yes. We'll build a portfolio, compare it side by side, download the results, and save the work for later."
         drift: true
 
   - id: s02
@@ -28,7 +32,9 @@ segments:
         actions:
           - { do: select_many, target: { role: button, name: "Select District(s)" }, options: [ "Bengaluru Urban", "Mysuru", "Dharwad" ], close_after: true }
         expect: [ "3 districts in 1 State" ]
-      - say: "You can pick as many places as you like, even from more than one State."
+      - say: "Can I mix districts from different States?"
+        voice: learner
+      - say: "You can. Pick as many places as you like, from as many States as you like."
 
   - id: s03
     beats:
@@ -41,15 +47,15 @@ segments:
 
   - id: s04
     beats:
-      - say: "Open My Analysis, in the panel on the right."
+      - say: "Where did they go?"
+        voice: learner
+      - say: "To My Analysis, in the panel on the right."
         act_after: 0.4
         actions:
           - { do: open_right_panel, tab: "My Analysis" }
         expect: [ "My Portfolio" ]
-      - say: "Under My Portfolio, you'll see your three districts."
+      - say: "Under My Portfolio, you'll see your three districts. Use the cross to remove one, or Clear Portfolio to start over."
         spotlight: { text: "My Portfolio", grow: true }
-      - say: "Use the cross to remove one, or Clear Portfolio to start over."
-        spotlight: { text: "Clear Portfolio", expand: [ 4, 6, 4, 6 ] }
 
   - id: s05
     beats:
@@ -59,6 +65,8 @@ segments:
           - { do: scroll, target: { text: "Compare Portfolio" } }
       - say: "Choose a Risk Domain and one or more metrics. Then tick the scenarios and periods you want."
         spotlight: { text: "Select Risk Domain to compare", grow: true }
+      - say: "Could I compare a worse future, further ahead?"
+        voice: learner
       - say: "Let's add the Pessimistic scenario, and Late century, to what we already have."
         act_after: 0.8
         actions:
@@ -67,19 +75,20 @@ segments:
 
   - id: s06
     beats:
-      - say: "The Table lists every place, with its value, its baseline, and the change."
+      - say: "The Table lists every place, with its value, its baseline, and the change. Each row is one place, in one scenario and one period."
         act_after: 0.3
         actions:
           - { do: click, target: { text: "Table" } }
           - { do: scroll, target: { text: "District Name" } }
         expect: [ "Index Value", "Level of Change" ]
-      - say: "Each row is one place, in one scenario and one period."
-      - say: "The Heatmap shows the same results as a grid of colours, so the place and future that stand out are easy to spot."
+      - say: "Is there a quicker way to see which stands out?"
+        voice: learner
+      - say: "The Heatmap. It shows the same results as a grid of colours."
         act_after: 0.4
         actions:
           - { do: click, target: { text: "Heatmap" } }
         expect: [ "Portfolio Comparison" ]
-      - say: "Download Reports saves the table, the heatmap, or both, to use in your own reports."
+      - say: "And Download Reports saves the table, the heatmap, or both, for your own reports."
         act_after: 0.4
         actions:
           - { do: click, target: { text: "Download Reports" } }
@@ -87,7 +96,9 @@ segments:
 
   - id: s07
     beats:
-      - say: "To keep this work, click Save Analysis, in the Spatial Panel."
+      - say: "Will all this be gone when I close the browser?"
+        voice: learner
+      - say: "Not if you save it. Click Save Analysis, in the Spatial Panel."
         spotlight: { role: button, name: "Save Analysis", exact: true }
         act_after: 1.6
         actions:
@@ -95,7 +106,7 @@ segments:
       - say: "Give it a name, and save."
         act_after: 0.3
         actions:
-          - { do: type, target: { label_text: "Analysis Name" }, value: "Karnataka heat check", cps: 8 }
+          - { do: type, target: { css: "input[type=\"text\"]" }, value: "Karnataka heat check", cps: 8, clear_first: true }
           - { do: click, target: { role: button, name: "Save Analysis", exact: true, within: dialog } }
       - say: "Next time you sign in, open Saved Analysis. Your places and filters come back, just as you left them."
         act_after: 1.2
@@ -107,11 +118,14 @@ segments:
     beats:
       - say: "So, choose places, add them to your analysis, compare, download, and save."
         drift: true
-      - say: "Next, we'll do the same for your own sites, using coordinates."
+      - say: "What about my own sites, like our offices?"
+        voice: learner
+        drift: true
+      - say: "That's the next video. We'll use their coordinates."
         drift: true
         hold: 1.2
 
 review_notes:
-  - "Each take leaves a saved analysis called 'Karnataka heat check' on the shared login (user ruling 2026-12-10: leave it)."
-  - "'Change Percentile' and 'Level of Change' are not explained (user ruling 2026-12-10: leave as is)."
-  - "s05.3 assumes the checkboxes are role=checkbox with the visible label as their name; the first capture will confirm."
+  - "Each take leaves a saved analysis called 'Karnataka heat check' on the shared login (user ruling 2026-12-10)."
+  - "The Save dialog's name field has no label. It is prefilled 'My Analysis - <date>', so s07.3 takes the last visible text input and clears it first."
+  - "'Change Percentile' and 'Level of Change' are not explained (user ruling 2026-12-10)."

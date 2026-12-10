@@ -1,6 +1,9 @@
 id: 07_legend_settings
 title: Reading the legend
-target_length_s: 130
+target_length_s: 150
+voices:
+  narrator: en-IN-NeerjaNeural
+  learner: en-IN-PrabhatNeural
 intro_card:
   title: Reading the legend
   subtitle: National and selection-based colour scales
@@ -10,15 +13,15 @@ setup:
 segments:
   - id: s01
     beats:
-      - say: "The colours on the map only mean something next to the legend. The legend has a few settings worth knowing."
-        spotlight: { css: ".dashboard-map-legend" }
-      - say: "Click the gear icon, on the legend, to open them."
+      - say: "I've noticed a small gear on the legend. What does it do?"
+        voice: learner
         spotlight: { label: "Change scenario, period, and legend settings." }
-        act_after: 1.2
+      - say: "It opens the legend settings. They're worth knowing, because they change what the colours mean."
+        act_after: 1.6
         actions:
           - { do: click, target: { label: "Change scenario, period, and legend settings." } }
         expect: [ "Legend settings" ]
-      - say: "You can change the scenario and period right here, without opening the filters."
+      - say: "You can also change the scenario and period here, without opening the filters."
         spotlight: { text: "Legend settings", grow: true }
 
   - id: s02
@@ -26,16 +29,20 @@ segments:
       - say: "Map View Mode sets the colour scale."
         spotlight: { text: "Map View Mode", expand: [ 4, 160, 34, 6 ] }
       - say: "National, the default, uses one scale for the whole of India. A colour means the same thing wherever you look."
-        spotlight: { text: "National", exact: true, expand: [ 4, 6, 4, 30 ] }
-      - say: "That's the right choice for comparing places across the country."
-      - say: "Selection-based stretches the colours across only the places you've chosen. Small differences between them become easier to see."
+        spotlight: { text: "National", expand: [ 4, 6, 4, 30 ] }
+      - say: "So that's the one for comparing places across the country?"
+        voice: learner
+      - say: "Exactly. Selection-based stretches the colours across only the places you've chosen, so small differences between them are easier to see."
         spotlight: { text: "Selection-based", expand: [ 4, 6, 4, 30 ] }
-        act_after: 2.0
+        act_after: 3.0
         actions:
           - { do: click, target: { text: "Selection-based" } }
-      - say: "With nothing chosen, the tool explains that it needs at least two districts or two blocks."
+      - say: "There's a note under it now."
+        voice: learner
         spotlight: { contains: "Selection-Based View is available", expand: [ 4, 6, 4, 6 ] }
         expect: [ "Selection-Based View is available when at least 2 districts or 2 blocks are selected." ]
+      - say: "It needs at least two districts, or two blocks, to compare."
+        spotlight: { contains: "Selection-Based View is available", expand: [ 4, 6, 4, 6 ] }
 
   - id: s03
     beats:
@@ -49,45 +56,52 @@ segments:
       - say: "Back in the legend settings, choose Selection-based, and apply."
         act_after: 0.3
         actions:
-          - { do: click, target: { label: "Change scenario, period, and legend settings." } }
+          - { do: click, target: { label: "Change scenario, period, and legend settings." }, unless_visible: "Apply Settings" }
           - { do: click, target: { text: "Selection-based" } }
           - { do: click, target: { role: button, name: "Apply Settings", exact: true } }
-      - say: "The legend now runs from the lowest to the highest of just these three districts, so the differences between them stand out."
+          - { do: click, target: { label: "Change scenario, period, and legend settings." }, if_visible: "Apply Settings" }
+      - say: "The numbers on the legend changed."
+        voice: learner
         spotlight: { css: ".dashboard-map-legend" }
+      - say: "Now it runs from the lowest to the highest of just these three districts. The line under the title says so too."
+        spotlight: { contains: "Selection-based: range of 3 selected districts", expand: [ 3, 4, 3, 4 ] }
+        expect: [ "Selection-based: range of 3 selected districts · Automatic" ]
       - say: "Switch back to National whenever you want to compare with the whole country."
         act_after: 0.4
         actions:
-          - { do: click, target: { label: "Change scenario, period, and legend settings." } }
-          - { do: click, target: { text: "National", exact: true } }
+          - { do: click, target: { label: "Change scenario, period, and legend settings." }, unless_visible: "Apply Settings" }
+          - { do: click, target: { text: "National" } }
           - { do: click, target: { role: button, name: "Apply Settings", exact: true } }
+          - { do: click, target: { label: "Change scenario, period, and legend settings." }, if_visible: "Apply Settings" }
 
   - id: s04
     beats:
-      - say: "Legend Mode sets where the colour breaks fall."
+      - say: "And Legend Mode?"
+        voice: learner
         act_after: 0.3
         actions:
-          - { do: click, target: { label: "Change scenario, period, and legend settings." } }
+          - { do: click, target: { label: "Change scenario, period, and legend settings." }, unless_visible: "Apply Settings" }
         spotlight: { text: "Legend Mode", expand: [ 4, 160, 34, 6 ] }
         spotlight_after: true
-      - say: "Automatic sets them for you. User Defined lets you set your own, which helps when several maps need the same scale."
+      - say: "It sets where the colour breaks fall. Automatic sets them for you. User Defined lets you set your own, which helps when several maps need the same scale."
         spotlight: { text: "User Defined", expand: [ 4, 6, 4, 30 ] }
-        act_after: 3.0
+        act_after: 4.5
         actions:
           - { do: click, target: { text: "User Defined" } }
           - { do: wait, s: 1.5 }
           - { do: click, target: { text: "Automatic" } }
-      - say: "Whatever you choose, the line under the legend title says which settings are on. Here, it's National and Automatic."
+      - say: "How do I know which settings are on?"
+        voice: learner
         act_after: 0.2
         actions:
-          - { do: click, target: { role: button, name: "Cancel", exact: true } }
+          - { do: click, target: { label: "Change scenario, period, and legend settings." }, if_visible: "Apply Settings" }
+      - say: "Look at the line under the legend title. Here, it says National and Automatic. Check it before you compare two maps or screenshots."
         spotlight: { text: "National · Automatic", expand: [ 3, 4, 3, 4 ] }
-        spotlight_after: true
         expect: [ "National · Automatic" ]
-      - say: "Check it before you compare two maps or screenshots."
-        spotlight: { text: "National · Automatic", expand: [ 3, 4, 3, 4 ] }
         hold: 1.2
 
 review_notes:
+  - "The legend settings box sits inside the legend. Apply applies without closing it, and the gear toggles it, so gear clicks are conditional (unless_visible / if_visible: 'Apply Settings')."
+  - "With three districts selected, the subtitle reads 'Selection-based: range of 3 selected districts · Automatic', and an 'Outside range' swatch appears (2026-12-10)."
   - "Shows both sides of Selection-based (user ruling 2026-12-10): the 'at least 2' note with nothing chosen, then the stretched scale with three districts."
-  - "What User Defined offers (break inputs) hasn't been captured yet. The first capture will show it; adjust s04.2 if it needs Apply first."
-  - "Targets of the form { text, exact: true } go through getByText, which is always exact, so 'exact' is redundant there but harmless."
+  - "What User Defined offers (break inputs) hasn't been captured yet. Check it on the first capture."

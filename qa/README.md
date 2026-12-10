@@ -135,7 +135,8 @@ run takes about 10–20 minutes. Run one at a time, because concurrent runs rota
 `docs/tutorials/<id>/script.yaml` into a narrated MP4. The steps, commands and
 dependencies are in [`docs/tutorials/README.md`](../docs/tutorials/README.md#rendering-a-video).
 The full ffmpeg lives in the gitignored `qa/.venv-video/` (static build from
-imageio-ffmpeg; only `qa/.venv-video/ffbin/` goes on PATH).
+imageio-ffmpeg; only `qa/.venv-video/ffbin/` goes on PATH). `tutorial_accent_check.py` scores
+which English accent a voice clip sounds like; it runs from the gitignored GPU venv `qa/.venv-tts/`.
 
 ## Auth scope note
 

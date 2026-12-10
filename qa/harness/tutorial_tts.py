@@ -14,8 +14,10 @@ Usage::
     python3 qa/harness/tutorial_tts.py docs/tutorials/01_first_three_minutes/script.yaml \
         --out qa/runs/<capture_dir>/audio [--voice en-IN-NeerjaNeural] [--rate +0%]
 
-A script may map roles to voices (``voices: {narrator: ..., learner: ...}``) and a
-beat may set ``voice: learner``; ``--voice`` overrides the narrator.
+A script maps roles to voices (``voices: {narrator: ..., learner: ...}``); a role is a
+voice name or ``{voice, rate, pitch}`` (e.g. ``{voice: en-IN-PrabhatNeural, rate: "+8%",
+pitch: "+4Hz"}``). A beat sets ``voice: learner`` and may override ``rate``/``pitch``.
+``--voice`` overrides the narrator.
 
 Writes ``<out>/<segment>.<beat>.wav`` and ``<out>/durations.json``
 (``{"voice", "rate", "seconds": {id: s}, "files": {id: name}}``), which
@@ -32,6 +34,7 @@ import json
 import shutil
 import subprocess
 import sys
+import time
 import wave
 from pathlib import Path
 from typing import Optional
@@ -41,7 +44,7 @@ import yaml
 DEFAULT_VOICE = "en-IN-NeerjaNeural"
 
 
-def voice_segment(text: str, voice: str, rate: str, out_wav: Path, cache: Path) -> float:
+def voice_segment(text: str, voice: str, rate: str, out_wav: Path, cache: Path, pitch: str = "+0Hz") -> float:
     """Voice one beat into ``out_wav`` and return its length in seconds.
 
     Args:
@@ -54,13 +57,20 @@ def voice_segment(text: str, voice: str, rate: str, out_wav: Path, cache: Path) 
     Raises:
         RuntimeError: when edge-tts or ffmpeg fails.
     """
-    key = hashlib.sha256(f"{voice}|{rate}|{text}".encode("utf-8")).hexdigest()[:16]
+    key = hashlib.sha256(f"{voice}|{rate}|{pitch}|{text}".encode("utf-8")).hexdigest()[:16]
     mp3 = cache / f"{key}.mp3"
-    if not mp3.exists():
-        r = subprocess.run(["edge-tts", "--voice", voice, f"--rate={rate}", "--text", text,
+    for attempt in range(1, 5):
+        if mp3.exists() and mp3.stat().st_size > 1000:
+            break
+        # The online service fails now and then; retry with a short back-off.
+        r = subprocess.run(["edge-tts", "--voice", voice, f"--rate={rate}", f"--pitch={pitch}", "--text", text,
                             "--write-media", str(mp3)], capture_output=True, text=True)
-        if r.returncode != 0 or not mp3.exists():
-            raise RuntimeError(f"edge-tts failed: {r.stderr.strip()[:300]}")
+        if r.returncode == 0 and mp3.exists() and mp3.stat().st_size > 1000:
+            break
+        mp3.unlink(missing_ok=True)
+        if attempt == 4:
+            raise RuntimeError(f"edge-tts failed after 4 tries: {r.stderr.strip()[:300]}")
+        time.sleep(2 * attempt)
     r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(mp3), "-ar", "48000", "-ac", "1",
                         "-sample_fmt", "s16", str(out_wav)], capture_output=True, text=True)
     if r.returncode != 0:
@@ -92,7 +102,7 @@ def main(argv: Optional[list[str]] = None) -> int:
 
     voices: dict = dict(script.get("voices") or {})
     if a.voice != DEFAULT_VOICE or "narrator" not in voices:
-        voices["narrator"] = a.voice
+        voices["narrator"] = {**(voices["narrator"] if isinstance(voices.get("narrator"), dict) else {}), "voice": a.voice}
     seconds: dict[str, float] = {}
     files: dict[str, str] = {}
     for seg in script["segments"]:
@@ -102,9 +112,15 @@ def main(argv: Optional[list[str]] = None) -> int:
                 continue
             bid = f"{seg['id']}.{i}"
             name = f"{bid}.wav"
-            # A beat may name a role from the script's `voices` map (e.g. learner) or a voice directly.
-            voice = voices.get(beat.get("voice"), beat.get("voice")) or voices.get("narrator", a.voice)
-            seconds[bid] = round(voice_segment(text, voice, a.rate, a.out / name, cache), 3)
+            # A beat names a role from the script's `voices` map (default: narrator). A role is a
+            # voice name or {voice, rate, pitch}; the beat may override rate and pitch.
+            role = voices.get(beat.get("voice") or "narrator", beat.get("voice")) or a.voice
+            if isinstance(role, str):
+                role = {"voice": role}
+            voice = role.get("voice", a.voice)
+            rate = beat.get("rate") or role.get("rate") or a.rate
+            pitch = beat.get("pitch") or role.get("pitch") or "+0Hz"
+            seconds[bid] = round(voice_segment(text, voice, rate, a.out / name, cache, pitch), 3)
             files[bid] = name
             print(f"  {bid}: {seconds[bid]:.1f}s")
     (a.out / "durations.json").write_text(json.dumps(

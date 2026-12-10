@@ -482,6 +482,9 @@ def main(argv: Optional[list[str]] = None) -> int:
     except OSError as e:
         print(f"cannot read {cap_path}: {e}", file=sys.stderr)
         return 2
+    if not cap.get("segments") or not cap["segments"][0].get("beats"):
+        print(f"capture has no beats to render (failures: {cap.get('failures')})", file=sys.stderr)
+        return 1
     if cap.get("failures"):
         print(f"warning: capture has failed beats: {cap['failures']}", file=sys.stderr)
 

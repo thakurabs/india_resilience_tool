@@ -1,18 +1,24 @@
 id: 05_your_own_sites
 title: Analyse your own sites
-target_length_s: 190
+target_length_s: 210
+voices:
+  narrator: en-IN-NeerjaNeural
+  learner: en-IN-PrabhatNeural
 intro_card:
   title: Analyse your own sites
   subtitle: Adding locations by coordinates or from a file
 setup:
   - { do: goto, url: "/" }
   - { do: dismiss_overlays }
+  # A place is already chosen, as it would be for most users, so the switch warning appears.
+  - { do: select, target: { role: button, name: "Select State(s)" }, option: "Karnataka" }
 segments:
   - id: s01
     beats:
-      - say: "If you manage particular sites, such as offices, plants, warehouses or farms, you can analyse them directly, using their coordinates."
+      - say: "We have offices and warehouses all over the country. Can I check each of them?"
+        voice: learner
         drift: true
-      - say: "In this video, we'll add one site by hand, then upload a list of sites from a file."
+      - say: "Yes, using their coordinates. We'll add one site by hand, then upload a list of sites from a file."
         drift: true
 
   - id: s02
@@ -22,9 +28,11 @@ segments:
         act_after: 1.4
         actions:
           - { do: click, target: { text: "Coordinate Analysis" } }
-      - say: "The tool tells you two things. Your current choice of places will be cleared."
+      - say: "It's warning me about something."
+        voice: learner
         spotlight: { role: button, name: "Use Coordinate Analysis", exact: true, grow: true }
-      - say: "And each site is analysed using the block it falls in. That's the smallest area the tool covers."
+      - say: "Two things. Your current choice of places will be cleared. And each site is analysed using the block it falls in, the smallest area the tool covers."
+        spotlight: { role: button, name: "Use Coordinate Analysis", exact: true, grow: true }
       - say: "Click Use Coordinate Analysis."
         act_after: 0.3
         actions:
@@ -36,12 +44,14 @@ segments:
       - say: "To add one site, type its latitude and longitude, and give it a name."
         act_after: 0.3
         actions:
-          - { do: type, target: { label_text: "Latitude" }, value: "15.3647", cps: 9 }
-          - { do: type, target: { label_text: "Longitude" }, value: "75.1240", cps: 9 }
-          - { do: type, target: { label_text: "Custom Name" }, value: "Site A - Hubballi", cps: 9 }
-      - say: "Click Show on Map, to check that the pin lands in the right place."
+          - { do: type, target: { placeholder: "17.8766" }, value: "15.3647", cps: 9 }
+          - { do: type, target: { placeholder: "79.2792" }, value: "75.1240", cps: 9 }
+          - { do: type, target: { placeholder: "Site 1" }, value: "Site A - Hubballi", cps: 9 }
+      - say: "How do I know I typed it correctly?"
+        voice: learner
+      - say: "Click Show on Map, and check that the pin lands in the right place."
         spotlight: { role: button, name: "Show on Map", exact: true }
-        act_after: 1.6
+        act_after: 1.2
         actions:
           - { do: click, target: { role: button, name: "Show on Map", exact: true } }
       - say: "If it looks right, click Add Coordinate. The site joins your list, with the block it falls in."
@@ -52,9 +62,11 @@ segments:
 
   - id: s04
     beats:
-      - say: "For many sites, it's quicker to upload a file. Switch to Upload Coordinates."
+      - say: "We have about fifty sites. Do I type them all?"
+        voice: learner
+      - say: "No. Upload a file instead. Switch to Upload Coordinates."
         spotlight: { text: "Upload Coordinates", expand: [ 4, 6, 4, 6 ] }
-        act_after: 2.2
+        act_after: 1.8
         actions:
           - { do: click, target: { text: "Upload Coordinates" } }
       - say: "The tool accepts a CSV file, an Excel spreadsheet, or a zipped shapefile."
@@ -72,9 +84,14 @@ segments:
       - say: "We'll upload a file of five sites across Karnataka."
         act_after: 0.6
         actions:
-          - { do: upload, target: { label_text: "Upload file" }, file: "docs/tutorials/assets/demo_sites.csv" }
+          - { do: upload, target: { css: "input[type=\"file\"]" }, file: "docs/tutorials/assets/demo_sites.csv" }
           - { do: click, target: { role: button, name: "Upload", exact: true } }
-      - say: "The pins appear on the map. Nearby pins are grouped, with a number showing how many each group holds."
+      - say: "Each site is listed in the panel, with buttons to zoom to it or remove it."
+        spotlight: { label: "Zoom to Site A - Hubballi, Hubali Urban", grow: true }
+      - say: "Some pins have numbers on them."
+        voice: learner
+        drift: true
+      - say: "Nearby pins are grouped, and the number shows how many sites each group holds."
         drift: true
       - say: "Click a pin to see which block, district and State it's in. View Profile then opens the Resilience Profile for that block."
         act_after: 0.6
@@ -90,12 +107,15 @@ segments:
           - { do: click, target: { role: button, name: "Add to Analysis", exact: true } }
           - { do: open_right_panel, tab: "My Analysis" }
         expect: [ "My Portfolio" ]
-      - say: "From there, comparing, downloading and saving work just as they do for districts."
-      - say: "Your own sites, measured with the same climate data as every district in India."
+      - say: "So I can compare and save them, like the districts?"
+        voice: learner
+      - say: "Exactly. Your own sites, measured with the same climate data as every district in India."
         drift: true
         hold: 1.2
 
 review_notes:
-  - "The demo file assets/demo_sites.csv uses neutral site names at real town centres (Hubballi, Mangaluru, Belagavi, Kalaburagi, Mysuru). Columns: id, custom_name, lat, long."
-  - "The 'View file upload guidelines' text hasn't been captured yet; the narration says only 'a name, a latitude and a longitude'. Check it on the first capture."
-  - "The upload has no value validation (qa/reports/UPLOAD_VALIDATION_HANDOFF.md). The script uses clean data only."
+  - "The demo file assets/demo_sites.csv has five neutral site names at real town centres. Columns: id, custom_name, lat, long."
+  - "The 'View file upload guidelines' text hasn't been captured yet. Check it on the first capture."
+  - "The coordinate inputs have no labels; they are targeted by placeholder (17.8766, 79.2792, Site 1). The file input is hidden and targeted by CSS."
+  - "Setup chooses Karnataka first. The 'Switch to Coordinate Analysis?' warning appears only when places are already chosen."
+  - "After upload, the sidebar lists each site as '<name>, <block>' with Zoom to and Remove buttons (e.g. 'Site A - Hubballi, Hubali Urban'). The block name 'Hubali Urban' is the app's spelling."

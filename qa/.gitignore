@@ -6,3 +6,5 @@ runs/
 node_modules/
 # Isolated video tooling for the tutorial recorder (static ffmpeg via imageio-ffmpeg).
 .venv-video/
+# Local open TTS models (PyTorch + qwen-tts) for tutorial narration.
+.venv-tts/

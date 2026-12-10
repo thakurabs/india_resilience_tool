@@ -1,6 +1,9 @@
 id: 02_district_profile
 title: How exposed is my district?
-target_length_s: 200
+target_length_s: 220
+voices:
+  narrator: en-IN-NeerjaNeural
+  learner: en-IN-PrabhatNeural
 intro_card:
   title: How exposed is my district?
   subtitle: Reading a Resilience Profile
@@ -10,42 +13,47 @@ setup:
 segments:
   - id: s01
     beats:
-      - say: "In this video, we'll pick one district and read its Resilience Profile."
+      - say: "I'd like to know how my own district is affected. Where do I start?"
+        voice: learner
         drift: true
-      - say: "The profile shows how much a hazard is expected to change there, and how the district compares with its neighbours."
+      - say: "With its Resilience Profile. It shows how much a hazard is expected to change there, and how the district compares with its neighbours."
         drift: true
-      - say: "Our example is Dharwad, in Karnataka."
+      - say: "Let's use Dharwad, in Karnataka, as our example."
         drift: true
 
   - id: s02
     beats:
-      - say: "The quickest way to find a place is Search."
+      - say: "How do I find it?"
+        voice: learner
+      - say: "The quickest way is Search. Start typing a name, and the tool lists the matching districts and blocks."
         spotlight: { placeholder: "Search Geography" }
-      - say: "Start typing a name, and the tool lists the matching districts and blocks, with the State each one is in."
-        act_after: 0.3
+        act_after: 2.6
         actions:
           - { do: type, target: { placeholder: "Search Geography" }, value: "Pune", cps: 6 }
         expect: [ "DISTRICTS", "BLOCKS", "Pune City" ]
-      - say: "A block is a smaller area within a district."
+      - say: "What's a block?"
+        voice: learner
+        spotlight: { text: "BLOCKS", expand: [ 4, 120, 40, 4 ] }
+      - say: "A smaller area within a district. It's the most detailed level the tool covers."
         spotlight: { text: "BLOCKS", expand: [ 4, 120, 40, 4 ] }
 
   - id: s03
     beats:
-      - say: "You can also choose from the lists. First, pick a State."
+      - say: "You can also choose from the lists. First, pick a State. We'll pick Karnataka."
         spotlight: { role: button, name: "Select State(s)" }
         act_after: 1.6
         actions:
           - { do: clear, target: { placeholder: "Search Geography" } }
           - { do: select, target: { role: button, name: "Select State(s)" }, option: "Karnataka" }
         expect: [ "Karnataka" ]
-      - say: "We'll pick Karnataka, and the map zooms in to it."
-        drift: true
-      - say: "Leave District selected, then choose Dharwad from the district list."
+      - say: "Then leave District selected, and choose Dharwad from the district list."
         spotlight: { role: button, name: "Select District(s)" }
-        act_after: 1.8
+        act_after: 1.6
         actions:
           - { do: select, target: { role: button, name: "Select District(s)" }, option: "Dharwad", close_after: true }
-      - say: "The chosen district gets a white outline on the map."
+      - say: "It's got a white outline now."
+        voice: learner
+      - say: "That's how the map marks the places you've chosen."
 
   - id: s04
     beats:
@@ -62,63 +70,77 @@ segments:
 
   - id: s05
     beats:
-      - say: "The top of the profile repeats your choices. Hot Days, under Business as usual, for the years twenty forty to twenty sixty."
-        caption: "The top of the profile repeats your choices. Hot Days, under Business as usual, for the years 2040 to 2060."
+      - say: "There's a lot here. What should I read first?"
+        voice: learner
+      - say: "The top line repeats your choices. Hot Days, under Business as usual, for the years twenty forty to twenty sixty."
+        caption: "The top line repeats your choices. Hot Days, under Business as usual, for the years 2040 to 2060."
         spotlight: { text: "District climate profile", grow: true }
         expect: [ "2040–2060" ]
-      - say: "The large number is the projection. Dharwad can expect about two hundred and thirty-eight hot days a year by mid-century."
-        caption: "The large number is the projection. Dharwad can expect about 238 hot days a year by mid-century."
+      - say: "Then the large number. Dharwad can expect about two hundred and thirty-eight hot days a year by mid-century."
+        caption: "Then the large number. Dharwad can expect about 238 hot days a year by mid-century."
         spotlight: { text: "PROJECTED HOT DAYS", grow: true }
         expect: [ "238.24 days" ]
-      - say: "Below it is the change. That's about forty-nine more hot days than the baseline, a rise of around twenty-six percent."
-        caption: "Below it is the change. That's about 49 more hot days than the baseline, a rise of around 26%."
+      - say: "Is that a lot more than now?"
+        voice: learner
+      - say: "Yes. It's about forty-nine more hot days than the baseline, a rise of around twenty-six percent."
+        caption: "Yes. It's about 49 more hot days than the baseline, a rise of around 26%."
         spotlight: { contains: "+49.42 days", expand: [ 4, 6, 4, 6 ] }
         expect: [ "+49.42 days", "+26.17%" ]
-      - say: "The baseline is the average for nineteen ninety to twenty ten. For Dharwad, it was about one hundred and eighty-nine days a year."
-        caption: "The baseline is the average for 1990 to 2010. For Dharwad, it was about 189 days a year."
+      - say: "The baseline, from nineteen ninety to twenty ten, was about one hundred and eighty-nine days a year."
+        caption: "The baseline, from 1990 to 2010, was about 189 days a year."
         spotlight: { text: "Historical baseline", grow: true }
         expect: [ "188.82 days" ]
-      - say: "Position is the district's rank in its State. Dharwad is sixteenth of thirty-one in Karnataka. Rank one has the highest value."
-        caption: "Position is the district's rank in its State. Dharwad is 16th of 31 in Karnataka. Rank 1 has the highest value."
+      - say: "And Position?"
+        voice: learner
+        spotlight: { text: "16 of 31 in Karnataka", expand: [ 4, 6, 4, 6 ] }
+      - say: "That's the district's rank in its State. Dharwad is sixteenth of thirty-one in Karnataka. Rank one has the highest value."
+        caption: "That's the district's rank in its State. Dharwad is 16th of 31 in Karnataka. Rank 1 has the highest value."
         spotlight: { text: "16 of 31 in Karnataka", expand: [ 4, 6, 4, 6 ] }
         expect: [ "16 of 31 in Karnataka" ]
 
   - id: s06
     beats:
-      - say: "Open Trend over time to follow the measure year by year, from the historical record to the end of the century."
-        act_after: 0.4
+      - say: "Can I see how it changes over the years?"
+        voice: learner
+      - say: "Open Trend over time. It follows the measure year by year, from the historical record to the end of the century."
+        act_after: 1.0
         actions:
           - { do: click, target: { text: "Trend over time" } }
           - { do: scroll, target: { text: "Trend over time" } }
         expect: [ "Show model members" ]
-      - say: "Each line is the average of many climate models."
-      - say: "Tick Show model members to see each model on its own. The spread shows how closely the models agree."
+      - say: "Each line is the average of many climate models. Tick Show model members to see each model on its own."
         spotlight: { text: "Show model members", expand: [ 4, 6, 4, 30 ] }
-        act_after: 1.2
+        act_after: 2.6
         actions:
           - { do: click, target: { text: "Show model members" } }
           - { do: wait, s: 2.5 }
           - { do: click, target: { text: "Show model members" } }
+      - say: "Why would I want that?"
+        voice: learner
+      - say: "The spread shows how closely the models agree. A narrow spread means more confidence."
 
   - id: s07
     beats:
+      - say: "And if the future turns out worse?"
+        voice: learner
       - say: "Scenario comparison puts the possible futures side by side."
-        act_after: 0.4
+        act_after: 0.6
         actions:
           - { do: click, target: { text: "Scenario comparison" } }
           - { do: scroll, target: { text: "Scenario comparison" } }
         expect: [ "Pessimistic", "Late century" ]
-      - say: "For early, middle and late century, it compares Business as usual with Pessimistic, against the baseline."
-      - say: "Pessimistic means global emissions stay high, so warming is greater."
+      - say: "For early, middle and late century, it compares Business as usual with Pessimistic, against the baseline. Pessimistic means emissions stay high, so warming is greater."
 
   - id: s08
     beats:
-      - say: "That's a Resilience Profile. In the next video, we'll change what the tool measures, using the filters."
+      - say: "Got it. Can I look at other hazards too?"
+        voice: learner
+        drift: true
+      - say: "Yes. In the next video, we'll change what the tool measures, using the filters."
         drift: true
         hold: 1.2
 
 review_notes:
   - "Spoken numbers are rounded (238, 49, 26%, 189); the expect checks hold the exact on-screen values."
-  - "'Rank 1 has the highest value' is inferred from the live ranks: Dharwad 238.24 → 16, Bengaluru Urban 208.71 → 24, Mysuru 183.21 → 28 (2026-12-10)."
-  - "s04.1 needs the hover card inside a selected State. The 2026-12-10 probe showed District, State, Value, Baseline (1990-2010), change vs baseline and Rank."
-  - "'Each line is the average of many climate models' relies on the vendor's Mean being the multi-model mean (the wording was accepted 2026-12-10)."
+  - "'Rank 1 has the highest value' is inferred from the live ranks on 2026-12-10 (238.24 → 16, 208.71 → 24, 183.21 → 28)."
+  - "'A narrow spread means more confidence' is the general reading of a model ensemble, not a statement the app makes; review the wording."

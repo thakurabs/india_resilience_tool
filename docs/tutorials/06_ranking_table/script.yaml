@@ -1,6 +1,9 @@
 id: 06_ranking_table
 title: Where do my districts rank?
-target_length_s: 130
+target_length_s: 150
+voices:
+  narrator: en-IN-NeerjaNeural
+  learner: en-IN-PrabhatNeural
 intro_card:
   title: Where do my districts rank?
   subtitle: Using the Ranking Table
@@ -12,9 +15,10 @@ setup:
 segments:
   - id: s01
     beats:
-      - say: "The map is good for spotting patterns. When you want exact numbers for your places, use the Ranking Table."
+      - say: "The map shows patterns, but I need exact numbers for my districts."
+        voice: learner
         drift: true
-      - say: "We've already chosen three districts in Karnataka."
+      - say: "Then use the Ranking Table. We've already chosen three districts in Karnataka."
         spotlight: { text: "3 districts in 1 State", expand: [ 4, 6, 4, 6 ] }
         expect: [ "3 districts in 1 State" ]
 
@@ -26,40 +30,43 @@ segments:
         actions:
           - { do: click, target: { text: "Ranking Table" } }
         expect: [ "Rank", "District Name" ]
-      - say: "The line above the table repeats your filters. Hot Days, Business as usual, mid-century, mean."
+      - say: "The line above the table repeats your filters. Hot Days, Business as usual, mid-century, mean. Each row is one of your districts."
         spotlight: { contains: "Hot Days (TX ≥ 30°C) days •", expand: [ 4, 6, 4, 6 ] }
-      - say: "Each row is one of your districts."
 
   - id: s03
     beats:
-      - say: "Rank shows where each district stands among all the districts in its State. Rank one has the highest value."
-        caption: "Rank shows where each district stands among all the districts in its State. Rank 1 has the highest value."
+      - say: "What does sixteen of thirty-one mean?"
+        voice: learner
+        caption: "What does 16 of 31 mean?"
         spotlight: { text: "16 of 31 in Karnataka", expand: [ 4, 6, 4, 6 ] }
-      - say: "Dharwad is sixteenth of thirty-one. Bengaluru Urban is twenty-fourth, and Mysuru is twenty-eighth."
-        caption: "Dharwad is 16th of 31. Bengaluru Urban is 24th, and Mysuru is 28th."
+      - say: "It's the district's rank among all thirty-one districts in Karnataka. Rank one has the highest value."
+        caption: "It's the district's rank among all 31 districts in Karnataka. Rank 1 has the highest value."
+        spotlight: { text: "16 of 31 in Karnataka", expand: [ 4, 6, 4, 6 ] }
+      - say: "So Dharwad is sixteenth. Bengaluru Urban is twenty-fourth, and Mysuru is twenty-eighth."
+        caption: "So Dharwad is 16th. Bengaluru Urban is 24th, and Mysuru is 28th."
         expect: [ "16 of 31 in Karnataka", "24 of 31 in Karnataka", "28 of 31 in Karnataka" ]
       - say: "Next come the projected value, the baseline, and the change between them."
         spotlight: { text: "Index Value", expand: [ 4, 300, 4, 6 ] }
         expect: [ "238.24 days", "188.82 days", "49.42 days" ]
-      - say: "All three districts gain about fifty hot days a year."
-        caption: "All three districts gain about 50 hot days a year."
-      - say: "The last column puts each district in one of five bands, from Very Low to Extreme."
+      - say: "They all gain about fifty hot days a year."
+        voice: learner
+        caption: "They all gain about 50 hot days a year."
+      - say: "That's right. And the last column puts each district in one of five bands, from Very Low to Extreme."
         spotlight: { text: "Level of Change", expand: [ 4, 6, 4, 6 ] }
         expect: [ "Very Low (0-20%)", "Extreme (80-100%)" ]
 
   - id: s04
     beats:
-      - say: "To carry districts into My Analysis, tick the rows you want, or use Select All."
+      - say: "Can I take these into My Analysis?"
+        voice: learner
+      - say: "Yes. Tick the rows you want, or use Select All. Then click Add to Analysis, above the table."
         spotlight: { text: "Select All", expand: [ 4, 6, 4, 30 ] }
-      - say: "Then click Add to Analysis, above the table."
-        spotlight: { role: button, name: "Add to Analysis", exact: true }
-      - say: "Switch back to Map View at any time."
-        act_after: 0.4
+      - say: "And switch back to Map View at any time."
+        act_after: 0.6
         actions:
           - { do: click, target: { text: "Map View" } }
         hold: 1.2
 
 review_notes:
-  - "The Ranking Table has no hide-columns or download buttons (checked 2026-12-10). Those belong to the Compare Portfolio table in My Analysis (video 4). The first draft of this script wrongly described them here."
-  - "'Change Percentile' and the banding basis aren't explained (user ruling 2026-12-10: leave as is). The values follow the within-State rank of the projected value: Dharwad 16/31 → 51.60%."
-  - "s03.3's spotlight starts at 'Index Value' and extends 300 px to the right to take in Baseline and Absolute Change; adjust after the first capture if the columns differ."
+  - "The Ranking Table has no hide-columns or download buttons (checked 2026-12-10); those belong to Compare Portfolio (video 4)."
+  - "'Change Percentile' and the banding basis aren't explained (user ruling 2026-12-10)."

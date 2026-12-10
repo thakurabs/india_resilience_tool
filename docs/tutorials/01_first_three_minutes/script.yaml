@@ -1,6 +1,9 @@
 id: 01_first_three_minutes
 title: Your first three minutes
-target_length_s: 165
+target_length_s: 200
+voices:
+  narrator: en-IN-NeerjaNeural    # the teacher: patient, explains and does the clicks
+  learner: en-IN-PrabhatNeural    # the learner: new to the tool, asks what a new user would ask
 intro_card:
   title: Your first three minutes
   subtitle: Finding your way around the India Resilience Tool
@@ -10,50 +13,58 @@ setup:
 segments:
   - id: s01
     beats:
-      - say: "Welcome to the India Resilience Tool."
+      - say: "Hi, I've just opened the India Resilience Tool for the first time. What am I looking at?"
+        voice: learner
         drift: true
-      - say: "It shows how climate hazards, such as heat, drought, heavy rain and floods, are expected to change in every district and block of India."
+      - say: "Welcome! The tool shows how climate hazards, such as heat, drought, heavy rain and floods, are expected to change in every district and block of India."
         drift: true
-      - say: "In the next few minutes, we'll find our way around the screen."
+      - say: "Let's spend a few minutes finding our way around the screen."
         drift: true
 
   - id: s02
     beats:
-      - say: "When you open the tool, a map of India is already on screen."
+      - say: "So there's already a map. What do the colours show?"
+        voice: learner
         spotlight: { css: ".maplibregl-canvas" }
-      - say: "Each district is coloured by one measure."
+      - say: "Each district is coloured by one measure. The title in the corner says which one."
         spotlight: { text: "Hot Days (days)" }
-      - say: "Right now, the measure is Hot Days. That's the number of days in a year when the day's highest temperature reaches thirty degrees Celsius or more."
-        caption: "Right now, the measure is Hot Days. That's the number of days in a year when the day's highest temperature reaches 30 °C or more."
+      - say: "Right now, it's Hot Days. That's the number of days in a year when the day's highest temperature reaches thirty degrees Celsius or more."
+        caption: "Right now, it's Hot Days. That's the number of days in a year when the day's highest temperature reaches 30 °C or more."
         spotlight: { text: "Hot Days (days)" }
         expect: [ "Hot Days (days)" ]
 
   - id: s03
     zoom: { target: { css: ".dashboard-map-legend" }, scale: 2.2 }
     beats:
-      - say: "The legend, in the corner, shows how to read the colours."
+      - say: "Let's look closer at the legend."
         spotlight: { css: ".dashboard-map-legend" }
       - say: "Pale yellow means fewer hot days, and dark red means more."
         spotlight: { label: "Select locations in legend color 1", parent: 1, expand: [ 18, 6, 4, 6 ] }
-      - say: "Areas with grey stripes have no data."
+      - say: "And the striped patches?"
+        voice: learner
+        spotlight: { text: "No data", expand: [ 3, 4, 3, 26 ] }
+      - say: "Grey stripes mean there's no data for that area."
         spotlight: { text: "No data", expand: [ 3, 4, 3, 26 ] }
         expect: [ "No data" ]
-      - say: "Under the title, the legend also names the future it shows."
+      - say: "What does Business as usual, Mid-century mean?"
+        voice: learner
         spotlight: { text: "Business as usual · Mid-century", expand: [ 3, 4, 3, 4 ] }
         expect: [ "Business as usual · Mid-century" ]
-      - say: "Business as usual means global emissions follow a middle path. Mid-century means the years twenty forty to twenty sixty."
-        caption: "Business as usual means global emissions follow a middle path. Mid-century means the years 2040 to 2060."
+      - say: "It tells you which future the map shows. Business as usual means global emissions follow a middle path."
         spotlight: { text: "Business as usual · Mid-century", expand: [ 3, 4, 3, 4 ] }
-      - say: "The Key terms video explains these, and the other terms the tool uses."
+      - say: "Mid-century means the years twenty forty to twenty sixty. Our Key terms video explains these, and the other terms, in more detail."
+        caption: "Mid-century means the years 2040 to 2060. Our Key terms video explains these, and the other terms, in more detail."
+        spotlight: { text: "Business as usual · Mid-century", expand: [ 3, 4, 3, 4 ] }
 
   - id: s04
     beats:
-      - say: "The screen has three parts."
-      - say: "On the left is the Spatial Panel, where you choose places."
+      - say: "Okay. And the rest of the screen?"
+        voice: learner
+      - say: "It has three parts. On the left is the Spatial Panel, where you choose places."
         spotlight: { text: "Spatial Panel", grow: tall }
       - say: "Along the top are the Resilience Filters, where you choose what to measure."
         spotlight: { text: "Select Resilience Filters", grow: true }
-      - say: "On the right is the results panel. It has three tabs."
+      - say: "And on the right is the results panel, with three tabs."
         spotlight: { label: "Expand resilience profile panel" }
       - say: "Resilience Profile shows the details of one place."
         spotlight: { text: "Resilience Profile", expand: [ 4, 6, 4, 6 ] }
@@ -64,11 +75,11 @@ segments:
 
   - id: s05
     beats:
-      - say: "You can move around the map like any online map, by dragging and scrolling."
-        drift: true
-      - say: "These buttons zoom in and out."
+      - say: "Can I zoom in on the map?"
+        voice: learner
+      - say: "Yes. Drag and scroll, like any online map, or use these buttons."
         spotlight: { label: "Zoom in", expand: [ 2, 2, 40, 2 ] }
-        act_after: 1.2
+        act_after: 1.6
         actions:
           - { do: click, target: { label: "Zoom in" } }
       - say: "As you move over the map, each State is outlined, with its value and its rank in India."
@@ -77,42 +88,41 @@ segments:
           - { do: hover, target: { map: "Jaipur" } }
           - { do: wait, s: 1.6 }
           - { do: hover, target: { map: "Nagpur" } }
-      - say: "Once you choose a State, you'll see the same details for each district, along with its change from the baseline."
-      - say: "The baseline is the average for nineteen ninety to twenty ten. It's the recent past that future changes are measured against."
-        caption: "The baseline is the average for 1990 to 2010. It's the recent past that future changes are measured against."
+      - say: "Once you choose a State, you'll see the same for each district, along with its change from the baseline."
+      - say: "The baseline?"
+        voice: learner
+      - say: "It's the average for nineteen ninety to twenty ten. That's the recent past we measure future changes against."
+        caption: "It's the average for 1990 to 2010. That's the recent past we measure future changes against."
 
   - id: s06
     beats:
-      - say: "This button takes you back to the whole of India."
+      - say: "What are the other buttons for?"
+        voice: learner
+        spotlight: { label: "Move map controls", parent: 1 }
+      - say: "This one takes you back to the whole of India."
         spotlight: { label: "Reset map to default view" }
-        act_after: 1.6
+        act_after: 1.2
         actions:
           - { do: click, target: { label: "Reset map to default view" } }
-      - say: "This one hides the place labels, for a cleaner map."
+      - say: "This one hides the place labels, for a cleaner map. Click it again to bring them back."
         spotlight: { label: [ "Hide map labels", "Show map labels" ] }
-        act_after: 1.4
+        act_after: 1.2
         actions:
           - { do: click, target: { label: "Hide map labels" } }
-      - say: "Click it again to bring them back."
-        spotlight: { label: [ "Show map labels", "Hide map labels" ] }
-        act_after: 0.5
-        actions:
+          - { do: wait, s: 1.2 }
           - { do: click, target: { label: [ "Show map labels", "Hide map labels" ] } }
       - say: "And this one switches the hover details off and on."
         spotlight: { label: "Enable hover highlight & tooltip" }
 
   - id: s07
     beats:
-      - say: "If you ever lose your way, click Reset, at the top of the Spatial Panel."
+      - say: "What if I get lost?"
+        voice: learner
+      - say: "Click Reset, at the top of the Spatial Panel. It clears your places and filters, so you can start again."
         spotlight: { label: "Reset geography and filters" }
-      - say: "It clears your places and filters, so you can start again."
-        spotlight: { label: "Reset geography and filters" }
-
-  - id: s08
-    beats:
-      - say: "The Quick Guide button, at the top of the page, walks you through the main steps at any time."
+      - say: "And the Quick Guide button, at the top of the page, walks you through the main steps at any time."
         spotlight: { label: "Open Quick Guide" }
-        act_after: 2.6
+        act_after: 3.0
         actions:
           - { do: click, target: { label: "Open Quick Guide" } }
       - say: "Use Next to step through it, or Skip tour to close it."
@@ -121,14 +131,16 @@ segments:
         actions:
           - { do: click, target: { role: button, name: "Skip tour" } }
 
-  - id: s09
+  - id: s08
     beats:
-      - say: "That's the layout. In the next video, we'll pick a district and read what the tool says about it."
+      - say: "That's clearer. What's next?"
+        voice: learner
+        drift: true
+      - say: "In the next video, we'll pick a district, and read what the tool says about it."
         drift: true
         hold: 1.2
 
 review_notes:
-  - "CHG-1125 rewrite: segments are split into beats, one sentence each. Each beat is voiced and timed on its own, so every highlight changes when the voice reaches the thing it names."
-  - "Terms are defined at first use (Hot Days, Business as usual, Mid-century, baseline). The Key terms video (08) covers them in full."
-  - "Hover details are ON by default. The button labelled 'Enable hover highlight & tooltip' turns them OFF, and its label never changes (a vendor labelling issue). On the national view, hovering shows the State's value and rank in India (e.g. Rajasthan 270.99 days, 10 of 36). Inside a selected State, the district card adds the baseline and the change."
-  - "s05.3 hovers Jaipur then Nagpur, so two different States get outlined."
+  - "Duet (user 2026-12-10): the learner (Prabhat) asks what a new user would ask; the teacher (Neerja) explains and does the clicks."
+  - "Hover details are ON by default. The button labelled 'Enable hover highlight & tooltip' turns them OFF, and its label never changes (a vendor labelling issue). On the national view, hovering shows the State's value and rank in India. Inside a selected State, the district card adds the baseline and the change."
+  - "s06.1 outlines the whole map toolbar: the parent of the 'Move map controls' handle. Adjust if the first capture shows a different box."
