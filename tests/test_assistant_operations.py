@@ -358,3 +358,23 @@ def test_compare_places_key_finding_reports_ties_and_skips_missing_values() -> N
     assert "A and B are equal (10 days)" in result.facts["key_finding"]
     single = ops.compare_places(frame, "col", ["s|a", "s|c"], units="days", metric_label="m", selection_label="sel")
     assert "key_finding" not in single.facts
+
+
+def test_a_published_exclusion_reason_explains_a_blank_profile_row() -> None:
+    # CHG-1125: WBGT is blank on the coast (coverage gate); the profile says why instead of listing a gap.
+    class Entry:
+        def __init__(self, slug: str) -> None:
+            self.slug, self.label, self.units, self.is_snapshot = slug, slug.title(), "days", False
+            self.name = self.label
+
+        def column(self, scenario: str, period: str, statistic: str) -> str:
+            return f"{self.slug}__{scenario}__{period}__{statistic}"
+
+    wbgt = Entry("wbgt")
+    row = pd.Series({"exclusion_reason": "coverage_below_gate_reference_support_dominant"})
+    result = ops.headline_profile({"wbgt": row}, [("Outdoor heat stress", wbgt)], scenario="ssp245",
+                                  period="2040-2060", statistic="median",
+                                  baseline=("historical", "1990-2010"), place_label="Chennai")
+    assert not any("No published value" in note for note in result.notes)
+    assert any(note.startswith("Outdoor heat stress: no value is published here") and "over the sea" in note
+               for note in result.notes)

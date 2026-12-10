@@ -420,6 +420,24 @@ def _compare_places_finding(rows: list[dict[str, Any]], *, units: str, metric_la
             f"({ordered[-1]['value']:g} {units}). This compares this metric only.")
 
 
+#: Plain wording for the ``exclusion_reason`` a master row may carry (WBGT coverage gate, CHG-0668); the user plans
+#: to fix the coastal coverage, after which these rows become eligible and the note disappears (CHG-1125).
+EXCLUSION_WORDS = {
+    "coverage_below_gate_reference_support_dominant": (
+        "no value is published here because the reference data used to correct this measure does not cover enough "
+        "of this area (it has no values over the sea)"),
+    "coverage_below_gate_grid_gap_dominant": (
+        "no value is published here because the climate-model grid does not cover enough of this area"),
+}
+
+
+def exclusion_note(row: Optional[pd.Series]) -> Optional[str]:
+    """The plain reason a place has no value, when its master row records one; None otherwise."""
+    if row is None or "exclusion_reason" not in row:
+        return None
+    return EXCLUSION_WORDS.get(str(row["exclusion_reason"]))
+
+
 def headline_profile(rows: dict[str, Optional[pd.Series]], headlines: list[tuple[str, Any]], *, scenario: str,
                      period: str, statistic: str, baseline: tuple[str, str], place_label: str,
                      row_notes: Optional[dict[str, str]] = None,
@@ -453,7 +471,10 @@ def headline_profile(rows: dict[str, Optional[pd.Series]], headlines: list[tuple
             return float(number) if math.isfinite(number) else None
         reference, future = value(reference_column), value(future_column)
         if future is None and reference is None:
-            if blank_notes and entry.slug in blank_notes:  # an expected blank, e.g. sea level inland (CHG-1039)
+            reason = exclusion_note(row)
+            if reason:  # a published exclusion, e.g. WBGT on the coast (CHG-1125)
+                explained.append(f"{hazard}: {reason}.")
+            elif blank_notes and entry.slug in blank_notes:  # an expected blank, e.g. sea level inland (CHG-1039)
                 explained.append(f"{hazard}: {blank_notes[entry.slug]}.")
             else:
                 gaps.append(f"{hazard} ({entry.name})")
