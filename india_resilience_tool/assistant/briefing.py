@@ -137,8 +137,10 @@ def _dash(period: str) -> str:
     return period.replace("-", "–")
 
 
-def _unit_words(units: str) -> str:
-    return {"days": "days a year", "days/year": "days a year", "°C": "°C", "mm": "mm", "%": "%"}.get(units, units)
+def _unit_words(units: str, measure: str = "") -> str:
+    count = "nights" if "night" in measure.lower() else "days"
+    return {"days": f"{count} a year", "days/year": f"{count} a year", "°C": "°C", "mm": "mm",
+            "%": "%"}.get(units, units)
 
 
 def summary_sentences(data: BriefingData) -> list[str]:
@@ -150,7 +152,7 @@ def summary_sentences(data: BriefingData) -> list[str]:
     if counted:
         row = counted[0]
         direction = "rise" if row.change > 0 else "fall"
-        unit = _unit_words(row.units)
+        unit = _unit_words(row.units, row.measure)
         # Plain wording (CHG-1126): the largest change in proportion, with units and the scenario in words.
         sentences.append(
             f"{row.hazard} changes the most: {row.measure} goes from {_about(row.reference)} {unit} in 1990–2010 to "
@@ -168,8 +170,10 @@ def summary_sentences(data: BriefingData) -> list[str]:
     agreed = [t for t in data.trends if t.models_increase is not None and t.models_total]
     if agreed:
         trend = agreed[0]
-        sentences.append(f"{trend.models_increase} of the {trend.models_total} climate models IRT uses show an "
-                         f"increase in {trend.measure} in {_dash(data.period)} compared with 1990–2010.")
+        share = ("All" if trend.models_increase == trend.models_total
+                 else f"{trend.models_increase} of the") + f" {trend.models_total} climate models IRT uses"
+        sentences.append(f"{share} show an increase in {trend.measure} in {_dash(data.period)} compared with "
+                         "1990–2010.")
     return sentences[:3]
 
 

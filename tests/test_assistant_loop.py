@@ -1483,3 +1483,15 @@ def test_the_brief_carries_the_code_finding_selections_and_allowed_numbers(bundl
     assert brief["metrics"][0]["name"] == "Days at or above 35 °C" and "35 °C" in brief["metrics"][0]["counts"]
     assert any("standard choice" in line for line in brief["selections"])
     assert 120.0 in brief["allowed_numbers"] and brief["register"] == "standard"
+
+
+def test_a_scenario_named_without_its_meaning_is_found() -> None:
+    # CHG-1127: follow-up answers wrote "under SSP2-4.5" with no meaning anywhere (plain-language grade).
+    from india_resilience_tool.assistant.checks import unexplained_scenarios
+
+    assert unexplained_scenarios("Kuhi leads in 2040-2060 under SSP2-4.5.") == ["SSP2-4.5"]
+    assert unexplained_scenarios("Under SSP2-4.5 (intermediate emissions), Kuhi leads.") == []
+    assert unexplained_scenarios("No scenario here.") == []
+    from india_resilience_tool.assistant.checks import explain_scenarios
+    assert explain_scenarios("Kuhi leads under SSP2‑4.5; under SSP2‑4.5 it stays first.") == (
+        "Kuhi leads under SSP2‑4.5 (intermediate emissions); under SSP2‑4.5 it stays first.")

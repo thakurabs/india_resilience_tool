@@ -142,3 +142,30 @@ _ORDINARY_WORD = re.compile(r"\b[a-z]{3,}\b")
 def has_bracketed_code(text: str) -> bool:
     """True when ``text`` shows a metric code in brackets (not a glossed technical term)."""
     return any(not _ORDINARY_WORD.search(match.group(0)) for match in BRACKETED_CODE.finditer(text or ""))
+
+
+_SSP_CODE = re.compile(r"SSP\s?([25])[-‑](\d\.\d)")
+_SCENARIO_MEANING = {"2": "intermediate emissions", "5": "very high emissions"}
+
+
+def unexplained_scenarios(text: str) -> list[str]:
+    """Scenario names (SSP2-4.5, SSP5-8.5) used without their meaning anywhere in ``text`` (CHG-1127)."""
+    lowered = (text or "").lower()
+    found = []
+    for match in _SSP_CODE.finditer(text or ""):
+        meaning = _SCENARIO_MEANING[match.group(1)]
+        if meaning not in lowered and match.group(0) not in found:
+            found.append(match.group(0))
+    return found
+
+
+def explain_scenarios(text: str) -> str:
+    """Add each scenario's meaning after its first mention when the text never gives it (CHG-1127).
+
+    Code fills it in rather than sending the text back: the model omitted the meaning in over half of first drafts
+    and fixed it on the retry, which cost a model call per answer for the same result.
+    """
+    for code in unexplained_scenarios(text):
+        meaning = _SCENARIO_MEANING[_SSP_CODE.match(code).group(1)]
+        text = text.replace(code, f"{code} ({meaning})", 1)
+    return text

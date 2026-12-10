@@ -49,13 +49,18 @@ GLOSSARY = {
     "model range": "how far apart the climate models are for one place",
     "relative change": "the change as a share of the 1990-2010 value",
     "snapshot": "a present-day map that does not change with the scenario or period",
+    "paired difference": "the change worked out for each climate model separately, then the middle value",
+    "window": "the 20-year periods used to date when a level is first reached",
+    "wet-bulb": "wet-bulb temperature combines heat and humidity; it reads lower than the air temperature",
+    "WBGT": "WBGT is a heat-stress index that combines heat, humidity and, outdoors, sun and wind",
 }
 
 
 def _glossary(texts: Iterable[str]) -> dict[str, str]:
     joined = " ".join(texts).lower()
     keys = {"models": "model", "10-90": "10-90", "enter or leave": "enter or leave", "model range": "disagree",
-            "relative change": "relative", "snapshot": "snapshot"}
+            "relative change": "relative", "snapshot": "snapshot", "paired difference": "paired",
+            "window": "window", "wet-bulb": "wet-bulb", "WBGT": "wbgt"}
     return {term: GLOSSARY[term] for term, marker in keys.items() if marker in joined}
 
 
@@ -96,7 +101,9 @@ def build_brief(question: str, plan: Any, result: Any, key_points: list[str], se
         "metrics": _metric_lines(getattr(plan, "metrics", []) or []),
         "selections": list(selections),
         "when": when,
-        "glossary": _glossary([*key_points, *(str(n) for n in getattr(result, "notes", []) or [])]),
+        "glossary": _glossary([*key_points, *(str(n) for n in getattr(result, "notes", []) or []),
+                               *(m.slug.replace("twb_", "wet-bulb ") for m in getattr(plan, "metrics", []) or []),
+                               *(f"{row.get('metric', '')} {row.get('hazard', '')}" for row in rows)]),
         "key_points": [p for p in key_points if p],
         "title": getattr(result, "title", ""),
         "columns": list(getattr(result, "columns", []) or []),
