@@ -413,8 +413,8 @@ deployment.
 |---|---|---|---|
 | R-1 | Product statement (section 1) | Adopt | **Adopted with edits, 2026-12-08** (wording in section 1) |
 | R-2 | New Direction ruling 7: quoted guidance from a curated library | Adopt | Open (needed for wave 3 of the capability map) |
-| R-3 | Fingerprint common scale | National percentile band per hazard, fixed reference | Open (needed for wave 2) |
-| R-4 | Sector lenses without an aggregate score; sector list | Adopt; review list for corporates | Open (needed for wave 3) |
+| R-3 | Fingerprint common scale | National percentile band per hazard, fixed reference | Open (wave 3 of the revised capability map). **2026-12-10:** the user asked first what the fingerprint is for and for a thorough analysis before anything is finalised; options compared in chat: rank within the selected future (hides change), fixed 1990-2010 baseline scale (shows change, saturates; a 'beyond the baseline range' band proposed), reviewed absolute thresholds (few hazards) |
+| R-4 | Sector lenses without an aggregate score; sector list | Adopt; review list for corporates | **Adopted 2026-12-10** for Ask IRT (wave 4): a lens is a reviewed set of hazards and metrics per sector with reasons and sources, no score. The web tool is handled separately (for example the lens thresholds in the i-button). Sector list and dossiers still need content review |
 | R-5 | First briefing to build | Portfolio briefing | **Ask IRT: district briefing first, 2026-12-08**; the briefing engine is built in wave 1 and ships with the district briefing, gaps (guidance, observations) labelled. The web tool's first Download Report briefing stays open |
-| R-6 | Public read-only access for citizens | Discuss | Open (needed for wave 4) |
+| R-6 | Public read-only access for citizens | Discuss | **Decided 2026-12-10:** the web tool's map is explorable without login; login is required only to save analyses, upload coordinates and download data or images. Ask IRT will probably stay behind a login |
 | R-7 | First Ask IRT journey | Corporate portfolio (3.1) | **District journey (3.3) first, 2026-12-08**, as in [ask_irt_capability_map.md](ask_irt_capability_map.md); corporate closes in wave 3 |

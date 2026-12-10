@@ -147,8 +147,8 @@ component is built.
 |---|---|---|---|
 | 1. Foundations (built) | C-01, C-02 (blocks), C-03, C-04 phase 1, C-06 within a district, C-05 engine with the district briefing | **J3, first version** (without guidance and observations); exits through the held-out journey grading, no further item tuning | R-1 (ruled) |
 | 2. Conversation quality | C-13 need-finding; C-04 phases 2-3 (CHG-1082: the model writes the finding, re-explaining); C-14a IRT terms | **J3 at full quality**; a new set of vague openers across the five journeys | none |
-| 3. Places, sites and several hazards | C-07, C-08, C-09, C-06 across a state; site comparison memo, shortlist note, citizen card | **J2**, **J4**, **J5** (moved up from wave 4: by now J5 is mostly assembled from built parts) | R-3, R-6 |
-| 4. Portfolios and meaning | C-10 sector lenses, portfolio screen (C-08 over many sites), C-11 quoted guidance, C-14b science explanations (same retrieve-quote-check machinery as C-11), portfolio briefing | **J1**; **J3** complete with guidance | R-4, R-2, R-5 |
+| 3. Places, sites and several hazards | C-07, C-08, C-09, C-06 across a state; site comparison memo, shortlist note, citizen card | **J2**, **J4**, **J5** (moved up from wave 4: by now J5 is mostly assembled from built parts) | R-3 (open: analysis of what the fingerprint is for comes first); R-6 decided 2026-12-10 (map without login; Ask IRT probably behind login, so the citizen card may reach citizens through the web tool) |
+| 4. Portfolios and meaning | C-10 sector lenses, portfolio screen (C-08 over many sites), C-11 quoted guidance, C-14b science explanations (same retrieve-quote-check machinery as C-11), portfolio briefing | **J1**; **J3** complete with guidance | R-4 (adopted 2026-12-10), R-2, R-5 |
 | Data track (parallel) | Daily expansion (BL-0038, CHG-1045); C-12 IMD observations out of scope (user decision 2026-12-09, CHG-1112) | Adds to J3 when the data lands | none |
 
 Every component has a wave:

@@ -181,7 +181,7 @@ def score_answer(item: dict[str, Any], answer: Any, defaults: Optional[dict[str,
             "expects_caveat": bool(item.get("expect_caveat")),
             "passed": all(checks) and not needless_ask and answer.kind != "error",
             "seconds": round(answer.seconds, 2), "model_calls": answer.stats.get("model_calls"),
-            "revisions": answer.stats.get("revisions"), "send_backs": send_backs(answer), "text": answer.text[:300],
+            "revisions": answer.stats.get("revisions"), "send_backs": send_backs(answer), "text": answer.text,  # full text for plain-language grading (CHG-1115)
             "clarify_step": clarify_step(answer), "jargon": jargon_findings(answer)}
 
 
