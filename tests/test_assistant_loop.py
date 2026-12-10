@@ -101,7 +101,9 @@ def test_rank_uses_the_models_metric_and_discloses_its_reason_and_defaults(bundl
     answer = assistant.ask("Top 2 hottest districts in Alpha?")
     assert answer.kind == "analysis" and answer.plan.metric.slug == SLUG
     # CHG-1082 phase 1: the finding comes first; what it is based on follows, in plain words (no "draft default").
-    assert answer.text.startswith("**Akola (Alpha)** leads")
+    # CHG-1082 phase 2: the written finding replaces the code finding, which stays in the brief's key points.
+    assert answer.text.startswith("Akola has the most days.")
+    assert answer.brief["key_points"][0].startswith("**Akola (Alpha)** leads")
     based_on = answer.text.split("**Based on**", 1)[1]
     assert "Days at or above 35 °C" in based_on and "It fits the question." in based_on
     assert "IRT's standard choice" in based_on and "draft" not in answer.text
@@ -299,7 +301,7 @@ def test_a_numbered_reply_resumes_the_original_question(bundle: Path) -> None:
     assistant, model = _assistant(bundle, [_task("rank", limit=2), ask])
     first = assistant.ask("Top 2 districts for heat risk")
     assert first.kind == "clarify"
-    model.replies[:] = [_task("rank", limit=2), _choose(SLUG), "ok"]
+    model.replies[:] = [_task("rank", limit=2), _choose(SLUG), "Akola leads in Alpha."]
     second = assistant.ask("1", pending=first.pending)
     assert second.kind == "analysis"
     prompt = model.calls[-3][1]["content"]
@@ -783,8 +785,8 @@ def test_a_follow_up_tells_the_metric_step_which_metric_the_previous_answer_used
             self.seen.append(messages[-1]["content"])
             return super().chat(messages, schema)
 
-    model = Recording([_task("rank", state="Alpha", limit=1), _choose(SLUG), "ok",
-                       _task("rank", state="Alpha", limit=1, scenario="ssp585"), _choose(SLUG), "ok"])
+    model = Recording([_task("rank", state="Alpha", limit=1), _choose(SLUG), "Akola leads in Alpha.",
+                       _task("rank", state="Alpha", limit=1, scenario="ssp585"), _choose(SLUG), "Akola leads in Alpha."])
     assistant = Assistant(model, bundle, slugs=(*METRICS, FLOOD))
     first = assistant.ask("Which Alpha district has the most heat days?")
     assistant.ask("Now under high emissions.", previous=first.remember_plan(None))
@@ -1195,12 +1197,12 @@ def test_an_explanation_with_a_scenario_code_or_percentage_points_for_days_is_se
     plan = _task("compare_periods", scenario="ssp585", period="2040-2060", compare_scenario="historical",
                  compare_period="1990-2010", **_CHANGE)
     assistant, _ = _assistant(bundle, [plan, _choose(SLUG), "Days rise under ssp585 by 30 percentage points.",
-                                       "Extreme heat days rise by mid-century."])
+                                       "Days at or above 35 °C in Nagpur rise by mid-century."])
     answer = assistant.ask("How will extreme heat days in Nagpur change from 1990-2010 to 2040-2060 under SSP5-8.5?")
     first = next(step for step in answer.trace if step["step"] == "explain" and step["attempt"] == 1)
     assert any("never codes" in p for p in first["problems"])
     assert any("never as percentage points" in p for p in first["problems"])
-    assert "ssp585" not in answer.text and "Extreme heat days rise by mid-century." in answer.text
+    assert "ssp585" not in answer.text and "Days at or above 35 °C in Nagpur rise by mid-century." in answer.text
 
 
 def test_reader_wording_checks_on_their_own() -> None:
@@ -1454,3 +1456,30 @@ def test_a_reply_that_is_one_of_our_plain_name_options_names_that_metric() -> No
                  "txge30_hot_days": SimpleNamespace(label="Days at or Above 30°C (TX ≥ 30°C)",
                                                     name="Days at or above 30 °C")}
     assert named_metric("Days at or above 35 °C", catalogue) == "txge35_extreme_heat_days"
+
+
+# ----- CHG-1082 phase 2: the model writes the answer from a code-built brief ------------------------------
+def test_a_written_answer_that_names_neither_place_nor_measure_falls_back_to_the_code_finding(bundle: Path) -> None:
+    assistant, _ = _assistant(bundle, [_task("rank", state="Alpha", limit=2), _choose(SLUG), "ok", "still ok"])
+    answer = assistant.ask("Top 2 hottest districts in Alpha?")
+    attempts = [step for step in answer.trace if step["step"] == "explain"]
+    assert len(attempts) == 2 and all(any("name the place" in p for p in s["problems"]) for s in attempts)
+    assert answer.text.startswith("**Akola (Alpha)** leads")
+
+
+def test_a_written_answer_with_a_bracketed_code_is_sent_back(bundle: Path) -> None:
+    coded = "Akola leads on Extreme Heat Days (TX ≥ 35°C) in Alpha."
+    assistant, _ = _assistant(bundle, [_task("rank", state="Alpha", limit=2), _choose(SLUG), coded,
+                                       "Akola leads on days at or above 35 °C in Alpha."])
+    answer = assistant.ask("Top 2 hottest districts in Alpha?")
+    first = next(step for step in answer.trace if step["step"] == "explain" and step["attempt"] == 1)
+    assert any("metric codes in brackets" in p for p in first["problems"])
+    assert answer.text.startswith("Akola leads on days at or above 35 °C")
+
+
+def test_the_brief_carries_the_code_finding_selections_and_allowed_numbers(bundle: Path) -> None:
+    assistant, _ = _assistant(bundle, [_task("rank", state="Alpha", limit=2), _choose(SLUG), "Akola leads in Alpha."])
+    brief = assistant.ask("Top 2 hottest districts in Alpha?").brief
+    assert brief["metrics"][0]["name"] == "Days at or above 35 °C" and "35 °C" in brief["metrics"][0]["counts"]
+    assert any("standard choice" in line for line in brief["selections"])
+    assert 120.0 in brief["allowed_numbers"] and brief["register"] == "standard"

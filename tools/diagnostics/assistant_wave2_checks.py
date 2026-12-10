@@ -21,23 +21,14 @@ import re
 from pathlib import Path
 from typing import Any, Callable, Iterable, Optional
 
+from india_resilience_tool.assistant.checks import has_bracketed_code
+
 CONCEPTS_PATH = Path(__file__).resolve().parents[2] / "assistant" / "evaluations" / "label_concepts.json"
 SLOTS = frozenset({"place", "hazard", "hazard_detail", "horizon", "scenario", "level", "purpose", "show_me"})
 HEAT_CONCEPTS = ("hot_days", "hottest_day", "extreme_heat_days", "hot_nights", "warm_spells", "humid_heat",
                  "outdoor_work_heat", "heat_stress")
 FLOOD_EXTRA = ("jrc_flood_depth_rp100", "jrc_flood_extent_rp100", "relative_sea_level_change_mm")
-#: Bracketed index codes that must not reach the visible text (user decision 2026-12-10). The set's
-#: grading regex puts ``\b`` after the code, which misses "(TX90p)" and flags the reviewed gloss
-#: "(WBGT, which combines heat, humidity, sun and wind)"; here a bracket that starts with a code
-#: fails only when it holds no ordinary word (three or more lower-case letters), e.g. "(TX ≥ 35°C)",
-#: "(TR, TN > 25°C)", "(Rx1day)" (CHG-1118).
-BRACKETED_CODE = re.compile(r"\((?:TX|TN|TR|TM|Rx\d?day|R\d+mm|R9\dp|WSDI|CSDI|CDD|CWD|SPI|Twb|WBGT)[^)]*\)")
-_ORDINARY_WORD = re.compile(r"\b[a-z]{3,}\b")
-
-
-def has_bracketed_code(text: str) -> bool:
-    """True when ``text`` shows a metric code in brackets (not a glossed technical term)."""
-    return any(not _ORDINARY_WORD.search(match.group(0)) for match in BRACKETED_CODE.finditer(text or ""))
+# The bracketed-code rule is shared with the runtime checks (CHG-1123).
 _NUMBER = re.compile(r"(?<![\w.])[−-]?\d+(?:[.,]\d+)?")
 _YEARISH = re.compile(r"^(?:19|20)\d{2}$")
 

@@ -130,3 +130,15 @@ def unit_wording_problems(text: str, units: Iterable[str]) -> list[str]:
         return ["This measure is not a percentage: give its change in its own unit or as a percent, never as "
                 "percentage points."]
     return []
+
+
+#: Bracketed index codes that must not reach users (user decision 2026-12-10, CHG-1118/CHG-1123). A bracket
+#: that starts with a code fails only when it holds no ordinary word, so "(TX ≥ 35°C)" and "(TX90p)" fail but
+#: the reviewed gloss "(WBGT, which combines heat, humidity, sun and wind)" passes.
+BRACKETED_CODE = re.compile(r"\((?:TX|TN|TR|TM|Rx\d?day|R\d+mm|R9\dp|WSDI|CSDI|CDD|CWD|SPI|Twb|WBGT)[^)]*\)")
+_ORDINARY_WORD = re.compile(r"\b[a-z]{3,}\b")
+
+
+def has_bracketed_code(text: str) -> bool:
+    """True when ``text`` shows a metric code in brackets (not a glossed technical term)."""
+    return any(not _ORDINARY_WORD.search(match.group(0)) for match in BRACKETED_CODE.finditer(text or ""))

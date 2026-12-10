@@ -30,7 +30,9 @@ from india_resilience_tool.assistant.catalogue import (
     MetricEntry, build_catalogue, selection_words,
 )
 from india_resilience_tool.assistant import briefing as brief
-from india_resilience_tool.assistant.checks import analysis_claim_errors, hard_jargon, unit_wording_problems, unsupported_claims
+from india_resilience_tool.assistant.answer_brief import brief_for_prompt, build_brief, names_subject
+from india_resilience_tool.assistant.checks import (analysis_claim_errors, hard_jargon, has_bracketed_code,
+                                                    unit_wording_problems, unsupported_claims)
 from india_resilience_tool.assistant.context import DEFAULT, REVIEWED_DEFAULTS, USER
 from india_resilience_tool.assistant.daily_climate import execute_daily_query
 from india_resilience_tool.assistant.data import BundleReader
@@ -57,8 +59,10 @@ DECLINE_REASONS: dict[str, str] = {
     "composite_risk": "There is no approved composite risk index, so I cannot rank, compare or explain overall risk.",
     "missing_metric": "No published indicator measures what you asked for.",
 }
-#: Tasks whose results the model explains in prose; the others get code-written findings only.
-EXPLAINED_TASKS = frozenset({"rank", "compare_places", "compare_periods", "threshold_crossing", "model_agreement"})
+#: Tasks whose answer the model writes from the answer brief (CHG-1082 phase 2 adds profile and screen); the
+#: code-written finding is the fallback when the written text fails its checks. Daily answers keep code text.
+WRITTEN_TASKS = frozenset({"rank", "compare_places", "compare_periods", "threshold_crossing", "model_agreement",
+                           "profile", "screen"})
 
 
 @dataclass
@@ -89,6 +93,8 @@ class Answer:
     stats: dict[str, Any] = field(default_factory=dict)
     #: For ``kind == "briefing"``: template, focus, sections, formats, labelled gaps and file paths (CHG-1111).
     briefing: Optional[dict[str, Any]] = None
+    #: The answer brief the written answer came from (CHG-1082 phase 2); re-explaining reuses it.
+    brief: Optional[dict[str, Any]] = None
 
     def remember_plan(self, previous: Optional[Plan]) -> Optional[Plan]:
         """Keep the latest analysis or briefing for follow-up questions."""
@@ -123,17 +129,15 @@ def _units(entry: MetricEntry) -> str:
 class Assistant:
     """District and block climate assistant over the published metrics."""
 
-    _EXPLAIN_PROMPT = (
-        "You write the answer to a user's climate question for a planner, using ONLY the JSON result given. "
-        "Lead with the finding in one or two sentences, then the key supporting values. Copy numbers exactly as they "
-        "appear in the result; do not calculate new numbers, percentages or averages. Do not give causes or advice. "
-        "If the result notes missing data or ties, say so plainly. Keep it under 150 words. "
-        "Name scenarios exactly as given in scenario_label. Describe historical results as model simulations and "
-        "future results as model projections; never as measurements or observed records. "
-        "Use plain words, never data field names or scenario codes. For metrics measured in %, describe changes as "
-        "percentage points; a change in a count (days, nights, events) is given in that unit or as a percent. "
-        "Never use the word 'risk': the values measure a hazard. Do not repeat the method or caveats; they are "
-        "appended separately."
+    _WRITE_PROMPT = (
+        "You write the answer to a planner's climate question from the brief given (JSON). Start with the finding "
+        "in one or two plain sentences that answer the question, naming the place and the measure by the names in "
+        "the brief; then give the key supporting values. Keep every key point (rephrase it, never contradict it). "
+        "Use only numbers listed in allowed_numbers, copied as they are (you may round them); never calculate new "
+        "numbers. Give periods and scenarios in words as the selections give them. Values for 1990-2010 are model "
+        "simulations and later values are projections. Respect every must_not line. Under 140 words, no headings, "
+        "no lists unless comparing more than three places. Do not repeat the 'Based on' lines; they are shown "
+        "separately."
     )
 
     def __init__(self, model: ChatModel, bundle_root: Optional[Path] = None,
@@ -725,11 +729,14 @@ class Assistant:
         problems: list[str] = []
         bad: list[str] = []
         text = finding
-        if plan.task in EXPLAINED_TASKS and result.rows:
+        answer_brief = None
+        if plan.task in WRITTEN_TASKS and result.rows:
+            allowed = self._allowed_numbers(plan, result) + [float(x) for x in NUMBER_RE.findall(finding.replace(",", ""))]
+            answer_brief = build_brief(original, plan, result, [finding], lead, allowed)
             try:
-                prose, bad, problems = self._explain(original, plan, result, trace)
-                if prose and prose != finding:
-                    text = f"{finding}\n\n{prose}"
+                prose, bad, problems = self._write(answer_brief, plan, result, trace)
+                if prose:
+                    text = prose  # the written finding replaces the code finding (design §9 phase 2)
             except ModelError as exc:
                 trace.append({"step": "explain", "error": str(exc)})
         if plan.task == "daily":
@@ -750,7 +757,8 @@ class Assistant:
                               f"{result.facts['source_label']}",
                      "source": result.facts["source_label"], "rows": result.facts["annual_rows"]}
         return Answer("analysis", text, table=table, plan=plan, notes=notes, trace=trace, chart=chart,
-                      seconds=time.perf_counter() - started, unverified_numbers=bad, coverage=result.coverage)
+                      seconds=time.perf_counter() - started, unverified_numbers=bad, coverage=result.coverage,
+                      brief=answer_brief)
 
     def _lead(self, words: str, plan: Plan) -> list[str]:
         """Opening lines written by code: what was measured and what the user did not state."""
@@ -871,16 +879,13 @@ class Assistant:
             items.append(", ".join(f"{c} {row[c]}" for c in result.columns if row.get(c) is not None))
         return f"{result.title}: " + "; ".join(items) + "." if items else result.title
 
-    def _explain(self, question: str, plan: Plan, result: ops.OperationResult,
-                 trace: list) -> tuple[str, list[str], list[str]]:
-        payload = {"plan": plan.summary(), "scenario_label": SCENARIO_LABELS.get(plan.scenario, plan.scenario),
-                   "title": result.title, "columns": result.columns, "rows": result.rows[:20],
-                   "facts": {k: v for k, v in result.facts.items() if k != "selected_keys"}, "notes": result.notes}
-        user = (f"Question: {question}\n\nResult data:\n{json.dumps(payload, default=str)}\n\n"
-                "The key finding is already shown to the user; add the supporting values and what they mean, in "
-                "plain sentences.")
-        messages = [{"role": "system", "content": self._EXPLAIN_PROMPT}, {"role": "user", "content": user}]
-        allowed = self._allowed_numbers(plan, result)
+    def _write(self, answer_brief: dict[str, Any], plan: Plan, result: ops.OperationResult,
+               trace: list) -> tuple[str, list[str], list[str]]:
+        """The model writes the answer from the brief; code checks it (one revision, then the code finding)."""
+        user = (f"Question: {answer_brief['question']}\n\nBrief:\n{json.dumps(brief_for_prompt(answer_brief), default=str)}"
+                "\n\nWrite the answer.")
+        messages = [{"role": "system", "content": self._WRITE_PROMPT}, {"role": "user", "content": user}]
+        allowed = list(answer_brief["allowed_numbers"])
         text, bad, problems = "", [], []
         for attempt in (1, 2):
             reply = self.model.chat(messages)
@@ -888,11 +893,15 @@ class Assistant:
             bad = self._unverified(text, allowed)
             problems = (["Write plain sentences, not JSON."] if text.startswith(("{", "[")) else [])
             if bad:
-                problems.append(f"These numbers are not in the result: {bad}. Use only numbers from the result.")
+                problems.append(f"These numbers are not in allowed_numbers: {bad}. Use only those numbers.")
             problems += self._wording_problems(text) + analysis_claim_errors(text, result)
             if hard_jargon(text, self.catalogue):
                 problems.append("Write scenarios and periods in words, for example \"SSP5-8.5 (very high emissions), "
                                 "2040-2060\"; never codes, data column names or field names.")
+            if has_bracketed_code(text):
+                problems.append("Do not write metric codes in brackets; use the measure's name from the brief.")
+            if not names_subject(text, answer_brief):
+                problems.append("Start with the finding and name the place and the measure from the brief.")
             problems += unit_wording_problems(text, [m.units for m in plan.metrics])
             trace.append({"step": "explain", "attempt": attempt, **reply.trace_metrics(), "unverified": bad,
                           "problems": problems})
