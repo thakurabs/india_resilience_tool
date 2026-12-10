@@ -132,9 +132,12 @@ class Assistant:
     _WRITE_PROMPT = (
         "You write the answer to a planner's climate question from the brief given (JSON). Start with the finding "
         "in one or two plain sentences that answer the question, naming the place and the measure by the names in "
-        "the brief; then give the key supporting values. Keep every key point (rephrase it, never contradict it). "
-        "Use only numbers listed in allowed_numbers, copied as they are (you may round them); never calculate new "
-        "numbers. Give periods and scenarios in words as the selections give them. Values for 1990-2010 are model "
+        "the brief, and say in that sentence the period and scenario exactly as 'when' gives them; then give the key "
+        "supporting values. Keep the meaning of every key point but say it in your own plain, everyday words: do "
+        "not copy their template wording. Give every value and every change with its unit (days, nights, °C, mm, "
+        "%). If you mention the climate models, a range or how settled a ranking is, explain it in a few words "
+        "using the glossary. Use only numbers listed in allowed_numbers, copied as they are (you may round them); "
+        "never calculate new numbers. Values for 1990-2010 are model "
         "simulations and later values are projections. Respect every must_not line. Under 140 words, no headings, "
         "no lists unless comparing more than three places. Do not repeat the 'Based on' lines; they are shown "
         "separately."
@@ -458,7 +461,8 @@ class Assistant:
         summary = brief.summary_sentences(data)
         text = (f"Briefing ready: {data.title} ({data.focus_label}).\n\n"
                 + "\n".join(f"- {s}" for s in summary)
-                + f"\n\nSaved as HTML and CSV in {paths['html'].parent}. It says plainly that official guidance "
+                + f"\n\nSaved as {paths['html'].name} and {paths['csv'].name} (folder: {paths['html'].parent.name}). "
+                  "It says plainly that official guidance "
                   "is not included yet and that observed seasons are not shown.")
         lead = self._lead(words, plan)
         if lead:

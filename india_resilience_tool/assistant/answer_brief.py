@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from typing import Any, Iterable, Optional
 
+from india_resilience_tool.assistant.catalogue import selection_words
 from india_resilience_tool.assistant.plain_labels import PLAIN_LABELS
 
 TASK_WORDS = {
@@ -37,6 +38,27 @@ MUST_NOT_TASK = {
 }
 
 
+#: Plain explanations of the model statistics an answer may mention (CHG-1126); added when the key points or
+#: rows use the term, so the writer can explain it in a few words instead of repeating it bare.
+GLOSSARY = {
+    "models": "IRT's values come from about 20 global climate models; the value shown is the middle model "
+              "(median) unless the selections say otherwise",
+    "10-90": "the 10-90 % range is where the middle eight in ten models fall",
+    "enter or leave": "places that enter or leave the top list when each climate model is used on its own; a "
+                      "small number means the list is settled",
+    "model range": "how far apart the climate models are for one place",
+    "relative change": "the change as a share of the 1990-2010 value",
+    "snapshot": "a present-day map that does not change with the scenario or period",
+}
+
+
+def _glossary(texts: Iterable[str]) -> dict[str, str]:
+    joined = " ".join(texts).lower()
+    keys = {"models": "model", "10-90": "10-90", "enter or leave": "enter or leave", "model range": "disagree",
+            "relative change": "relative", "snapshot": "snapshot"}
+    return {term: GLOSSARY[term] for term, marker in keys.items() if marker in joined}
+
+
 def _metric_lines(metrics: Iterable[Any]) -> list[dict[str, str]]:
     lines = []
     for metric in metrics:
@@ -61,6 +83,10 @@ def build_brief(question: str, plan: Any, result: Any, key_points: list[str], se
         register: ``standard``, or ``simple`` for re-explaining.
     """
     rows = list(getattr(result, "rows", []) or [])[:20]
+    when = selection_words(getattr(plan, "scenario", None), getattr(plan, "period", None))
+    if getattr(plan, "compare_period", None):
+        when = (f"{selection_words(plan.compare_scenario, plan.compare_period)} compared with "
+                f"{selection_words(plan.scenario, plan.period)}")
     return {
         "question": question,
         "task": TASK_WORDS.get(plan.task, plan.task),
@@ -69,6 +95,8 @@ def build_brief(question: str, plan: Any, result: Any, key_points: list[str], se
         "level": getattr(plan, "level", "district"),
         "metrics": _metric_lines(getattr(plan, "metrics", []) or []),
         "selections": list(selections),
+        "when": when,
+        "glossary": _glossary([*key_points, *(str(n) for n in getattr(result, "notes", []) or [])]),
         "key_points": [p for p in key_points if p],
         "title": getattr(result, "title", ""),
         "columns": list(getattr(result, "columns", []) or []),

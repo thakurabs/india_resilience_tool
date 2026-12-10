@@ -150,10 +150,12 @@ def summary_sentences(data: BriefingData) -> list[str]:
     if counted:
         row = counted[0]
         direction = "rise" if row.change > 0 else "fall"
+        unit = _unit_words(row.units)
+        # Plain wording (CHG-1126): the largest change in proportion, with units and the scenario in words.
         sentences.append(
-            f"{row.hazard} {direction}s the most of the measures with a relative change: {row.measure} goes from "
-            f"{_about(row.reference)} {_unit_words(row.units)} in 1990–2010 to {_about(row.future)} in "
-            f"{_dash(data.period)}, a change of {_about(abs(row.change))}.")
+            f"{row.hazard} changes the most: {row.measure} goes from {_about(row.reference)} {unit} in 1990–2010 to "
+            f"{_about(row.future)} {unit} in {_dash(data.period)} under {data.scenario_words}, a {direction} of "
+            f"{_about(abs(row.change))} {unit}.")
     if data.blocks:
         table = data.blocks[0]
         top, low = table.rows[0], table.rows[-1]
@@ -166,8 +168,8 @@ def summary_sentences(data: BriefingData) -> list[str]:
     agreed = [t for t in data.trends if t.models_increase is not None and t.models_total]
     if agreed:
         trend = agreed[0]
-        sentences.append(f"{trend.models_increase} of {trend.models_total} climate models show an increase in "
-                         f"{trend.measure} in {_dash(data.period)} compared with 1990–2010.")
+        sentences.append(f"{trend.models_increase} of the {trend.models_total} climate models IRT uses show an "
+                         f"increase in {trend.measure} in {_dash(data.period)} compared with 1990–2010.")
     return sentences[:3]
 
 
