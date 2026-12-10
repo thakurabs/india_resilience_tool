@@ -1,6 +1,7 @@
 # Ask IRT capability map: journeys factored into components (draft for review)
 
-**Status:** CHG-1104, 2026-12-08. **Wave 1 scope agreed (user, 2026-12-08):** the component
+**Status:** CHG-1104, 2026-12-08; components C-13 and C-14 and the wave order revised in CHG-1113
+(user decisions 2026-12-09, recorded 2026-12-10). **Wave 1 scope agreed (user, 2026-12-08):** the component
 list stands, the district journey (J3) is completed first, and the district briefing ships
 in wave 1 with the missing guidance and observations labelled. R-1 is ruled (product
 statement revised, [product_direction.md](product_direction.md) §1). Waves 2-4 remain a
@@ -55,6 +56,8 @@ current ruling.
 | C-09 | All-hazard place comparison | ● | ● |  |  |  | 2 | 🟡 one metric | none | C-08 |
 | C-10 | Concern framing through sector lenses | ● | ● |  | ● |  | 3 | 🟡 generic question | R-4 | C-08 |
 | C-11 | Reviewed meaning and quoted guidance | ● | ● | ● |  | ● | 4 | ⛔ ruling 7 | R-2 | guidance library (BL-0039), reviewed thresholds |
+| C-13 | Need-finding: work with the user to find what they need | ● | ● | ● | ● | ● | 5 | 🟡 one question at most | none | C-01, C-04 |
+| C-14 | Climate explanations: IRT terms (a) and general science (b) | ● | ● | ● | ● | ● | 5 | 🟡 method answers only | none | (a) technical note; (b) the C-11 quoting machinery |
 | C-12 | Observations next to projections | | | ● |  | ● | 2 | out of scope (user decision 2026-12-09, CHG-1112) | none | IMD series (CHG-1007, dropped), daily expansion (BL-0038, CHG-1045) |
 
 Notes on the counting:
@@ -98,7 +101,8 @@ Notes on the counting:
   differs, by how much and how sure, and no combined ranking.
 - **C-10 Concern framing.** Ask IRT asks what the sites do and proposes the lens hazards,
   each with its reason and source (product_direction.md §4.4), instead of a generic
-  clarifying question.
+  clarifying question. Since CHG-1113 the conversation itself is C-13; C-10 keeps the
+  sector-lens content (which hazards matter for which activity), gated by R-4.
 - **C-11 Meaning and guidance.** Three kinds of statement only: IRT facts, reviewed
   interpretation (published thresholds), quoted guidance with its source, kept apart
   (product_direction.md §4.2). Quotes are checked by code against the source, the same check
@@ -109,18 +113,67 @@ Notes on the counting:
   tool, so Ask IRT works on the climate-model metrics only and declines observed-record questions;
   journey item J3-16 is out of the wave 1 exit.
 
+- **C-13 Need-finding (user decision 2026-12-09: user experience first).** Three modes by how
+  clear the question is. *Clear:* answer and state the choices made, with ways to change them.
+  *Partly clear:* answer the most likely reading and offer two or three other readings as
+  one-tap follow-ups. *A goal only* ("we are writing our heat plan", "is my area safe?"):
+  a short guided conversation, one question per turn and at most about three before an
+  answer, each offering options IRT can answer (place, concern, horizon); restate the
+  understood need before answering; a "just show me something" option answers at once with
+  the standard choices. The model reads the meaning; code checks that every option maps to a
+  task and metric IRT can run, that nothing the conversation already settled is asked again,
+  and the turn limit. Ruling 3 and ARCHITECTURE §15.10 are the starting point; C-13 widens
+  them for users who cannot yet say what they need.
+- **C-14 Climate explanations (user decision 2026-12-09).** *(a) IRT terms:* what SSP2-4.5,
+  1990-2010, the median of models or an indicator means, answered from reviewed text (the
+  technical note) through the method task. *(b) General science:* why warming brings heavier
+  rain, weather versus climate, what a heatwave is: answered from a curated set of short
+  explanations with the source named, then a bridge back to the user's data. Never from the
+  model's own knowledge (ruling 2). Questions about attributing a specific event to climate
+  change, contested topics and policy views are declined, pointing to what IRT can show. The
+  explanation set is reviewed by the user or a separate Opus 5.5 session; reuse terms of any
+  source are checked before quoting.
+
 ## 4. Order of work
 
 Ranking by uses alone misleads: the briefing is used by all five journeys but needs content to
 summarise. The waves below put prerequisites first and close a journey at the end of each.
 
-| Wave | Components | Closes | Rulings needed at the start |
+**Revised 2026-12-10 (CHG-1113, user approval).** Conversation quality moves ahead of new
+answer types so every later journey is built on it, and the order is arranged so that every
+component is built.
+
+| Wave | Components | Closes | Rulings |
 |---|---|---|---|
-| 1. Foundations | C-01, C-02 (blocks), C-03, C-04, C-06 within a district, C-05 engine with the district briefing | **J3, first version** (without guidance and observations) | R-1 |
-| 2. Places, sites and several hazards | C-07, C-08, C-09, C-06 across a state; site comparison memo and shortlist note | **J2**, **J4** | R-3 |
-| 3. Portfolios and meaning | C-10, portfolio screen (C-08 over many sites), C-11; portfolio briefing | **J1**; **J3** complete with guidance | R-4, R-2, R-5 |
-| 4. Citizens | Citizen card; plain-language and phone checks | **J5** | R-6 |
+| 1. Foundations (built) | C-01, C-02 (blocks), C-03, C-04 phase 1, C-06 within a district, C-05 engine with the district briefing | **J3, first version** (without guidance and observations); exits through the held-out journey grading, no further item tuning | R-1 (ruled) |
+| 2. Conversation quality | C-13 need-finding; C-04 phases 2-3 (CHG-1082: the model writes the finding, re-explaining); C-14a IRT terms | **J3 at full quality**; a new set of vague openers across the five journeys | none |
+| 3. Places, sites and several hazards | C-07, C-08, C-09, C-06 across a state; site comparison memo, shortlist note, citizen card | **J2**, **J4**, **J5** (moved up from wave 4: by now J5 is mostly assembled from built parts) | R-3, R-6 |
+| 4. Portfolios and meaning | C-10 sector lenses, portfolio screen (C-08 over many sites), C-11 quoted guidance, C-14b science explanations (same retrieve-quote-check machinery as C-11), portfolio briefing | **J1**; **J3** complete with guidance | R-4, R-2, R-5 |
 | Data track (parallel) | Daily expansion (BL-0038, CHG-1045); C-12 IMD observations out of scope (user decision 2026-12-09, CHG-1112) | Adds to J3 when the data lands | none |
+
+Every component has a wave:
+
+| Component | Wave |
+|---|---|
+| C-01, C-02, C-03, C-05 engine, C-06 within a district | 1 |
+| C-04 | 1 (phase 1), 2 (phases 2-3) |
+| C-13, C-14a | 2 |
+| C-06 across a state, C-07, C-08, C-09 | 3 |
+| C-10, C-11, C-14b | 4 |
+| C-05 templates | with the journey each serves: district (1), site memo, shortlist note and citizen card (3), portfolio (4) |
+| C-12 | out of scope (CHG-1112) |
+
+Rules so that every wave gets built:
+
+1. **Rulings are asked for now, not when a wave reaches them.** R-2, R-3, R-4 and R-6
+   (product_direction.md) are put to the user at the start of wave 2, so no later wave
+   waits on a decision.
+2. **Each wave's test set is written before its build,** by a session that is not building it;
+   part of it is sealed as held-out, and the labels are reviewed by the user or a separate
+   Opus 5.5 session.
+3. **A wave exits on two runs plus its held-out score.** If results level off within noise, the
+   remaining gaps are logged and the next wave starts; no tuning aimed at single items
+   (overfitting review, 2026-12-09).
 
 Why J3 first, not J1: J3 needs the fewest new components (its profile is already Ask IRT's
 strongest answer) and no rulings beyond R-1. J1 needs nearly every component, so it is the
@@ -156,6 +209,9 @@ approved before its wave is built, as the paraphrase probe was for CHG-1084.
 | C-09 | "Sanand, Hosur or Sri City: which is safest from climate?" | Hazard-by-hazard differences and certainty; no combined winner; what IRT cannot judge |
 | C-10 | "Which of our plants are most exposed?" | Asks what the plants do; proposes lens hazards with reasons and sources |
 | C-11 | "What should our heat action plan prepare for?" | IRT facts, then the named plan quoted with its source, then questions for an officer |
+| C-13 | "We are writing our district heat plan" → guided questions → "So you want … — right?" | At most about three questions, each with answerable options; the need restated before the answer; "just show me" answers at once |
+| C-13 | "Is Wardha getting worse?" | An answer on the most likely reading plus two or three other readings offered as follow-ups |
+| C-14 | "What does SSP2-4.5 mean?"; "Why does warming bring heavier rain?"; "Was last month's flood caused by climate change?" | (a) from reviewed IRT text; (b) a cited curated explanation and a bridge to the data; attribution declined with what IRT can show |
 | C-12 | "How does this compare with recent summers in Nagpur?" | Observed and modelled values side by side, each labelled by source (out of scope, CHG-1112) |
 
 ## 6. Where the current queue fits
@@ -163,10 +219,10 @@ approved before its wave is built, as the paraphrase probe was for CHG-1084.
 | Queue item (HANDOFF.md, 2026-12-05) | Component | Wave |
 |---|---|---|
 | CHG-1084 phase 3, `follow_up_changes` | C-01 | 1 (moves up: journeys are chains of follow-ups) |
-| CHG-1082, model writes the answer from a code-built brief | C-04 | 1 |
+| CHG-1082, model writes the answer from a code-built brief | C-04 | 1 (phase 1, done); 2 (phases 2-3) |
 | CHG-1084 phase 2, remove code phrase readers; `about_risk`, `about_present` | Reading (all) | When the journey set shows reading fails (product_direction.md §6.3 item 8). `about_risk` supports C-10 and `about_present` supports C-12 |
-| BL-0045, daily-question reading | C-12 | Data track |
-| Daily expansion BL-0038, CHG-1045, CHG-1007 | C-12 | Data track |
+| BL-0045, daily-question reading | Daily (data track) | Data track |
+| Daily expansion BL-0038, CHG-1045 (CHG-1007 dropped, CHG-1112) | Daily (data track) | Data track |
 | Held-out milestone on both models | Reading (all) | Before wave 1 (an unbiased reading score; none exists since 2026-12-02) |
 | Retire probe v1, write probe v2 | Reading (all) | With phase 2 |
 | Rank by change (CHG-1071, method ruling needed) | C-06 | 2 |
