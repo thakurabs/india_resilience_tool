@@ -48,6 +48,7 @@ from typing import Any, Optional
 
 import numpy as np
 
+from tools.diagnostics.assistant_wave2_checks import wave2_checks
 from tools.diagnostics.assistant_answer_checks import (
     clarify_step, has_selection_labels, jargon_findings, jargon_summary, parse_think, score_selections,
 )
@@ -125,13 +126,16 @@ def briefing_matches(expected: dict[str, Any], briefing: Any) -> bool:
                                        ("gaps_labelled", "gaps_labelled"))))
 
 
-def score_answer(item: dict[str, Any], answer: Any, defaults: Optional[dict[str, str]] = None) -> dict[str, Any]:
+def score_answer(item: dict[str, Any], answer: Any, defaults: Optional[dict[str, str]] = None,
+                 setup_kinds: Optional[list[str]] = None, setup_answers: Optional[list[Any]] = None) -> dict[str, Any]:
     """Compare one answer with its labels. ``None`` means the check does not apply.
 
     Args:
         item: One labelled question.
         answer: The assistant's answer.
         defaults: Catalogue defaults, needed to score selection labels; selections are skipped when omitted.
+        setup_kinds: Kinds of the item's setup turns (wave 2 question counting).
+        setup_answers: The setup turns' answers (wave 2 carry-over and re-explaining checks).
     """
     plan = answer.plan
     task = getattr(plan, "task", None)
@@ -158,6 +162,9 @@ def score_answer(item: dict[str, Any], answer: Any, defaults: Optional[dict[str,
     selections: dict[str, Any] = {}
     # An expected question or decline chooses no selections, so its null selection labels are not scored (CHG-1108).
     expected_no_analysis = answer.kind in ("clarify", "unsupported") and answer.kind in kinds
+    wave2 = "expect_mode" in item  # wave 2 conversation labels (CHG-1118)
+    if wave2 and task == "method":
+        expected_no_analysis = True  # selection labels are not scored on method answers (wave 2 grading rule)
     if defaults is not None and has_selection_labels(item) and not expected_no_analysis:
         selections, _ = score_selections(item, answer, defaults)
     selection_ok = all(f["value"] and f["label"] for f in selections.values()) if selections else None
@@ -169,15 +176,17 @@ def score_answer(item: dict[str, Any], answer: Any, defaults: Optional[dict[str,
     scope_ok = scope_matches(item["expect_scope"], plan) if answered and item.get("expect_scope") else None
     briefing_ok = (briefing_matches(item["expect_briefing"], getattr(answer, "briefing", None))
                    if answer.kind == "briefing" and item.get("expect_briefing") else None)
+    extra = (wave2_checks(item, answer, list(setup_kinds or []), list(setup_answers or [])) if wave2 else {})
     checks = [value for value in (kind_ok, task_ok, metric_ok, selection_ok, subject_ok, options_ok, daily_ok,
-                                  level_ok, place_ok, scope_ok, briefing_ok) if value is not None]
+                                  level_ok, place_ok, scope_ok, briefing_ok, *extra.values()) if value is not None]
     category = item.get("category") or (f"conversation {item['conversation']}" if item.get("conversation") else "tuning")
     return {"id": item["id"], "category": category, "kind": answer.kind, "task": task,
             "metrics": metrics, "kind_ok": kind_ok, "task_ok": task_ok, "metric_ok": metric_ok,
             "selection_ok": selection_ok, "selections": selections, "needless_ask": needless_ask,
             "subject_ok": subject_ok, "options_ok": options_ok, "daily_ok": daily_ok,
             "level_ok": level_ok, "place_ok": place_ok, "scope_ok": scope_ok, "briefing_ok": briefing_ok,
-            "wave1_exit": item.get("wave1_exit"),
+            "wave1_exit": item.get("wave1_exit"), "wave2_exit": item.get("wave2_exit"),
+            "c13_mode": item.get("c13_mode"), "wave2": extra,
             "expects_caveat": bool(item.get("expect_caveat")),
             "passed": all(checks) and not needless_ask and answer.kind != "error",
             "seconds": round(answer.seconds, 2), "model_calls": answer.stats.get("model_calls"),
@@ -208,6 +217,12 @@ def summarize(results: list[dict[str, Any]]) -> dict[str, Any]:
             "wave1_exit_passed": (f"{sum(r['passed'] for r in results if r.get('wave1_exit'))}/"
                                   f"{sum(1 for r in results if r.get('wave1_exit'))}"
                                   if any(r.get("wave1_exit") for r in results) else None),
+            "wave2_exit_passed": (f"{sum(r['passed'] for r in results if r.get('wave2_exit'))}/"
+                                  f"{sum(1 for r in results if r.get('wave2_exit'))}"
+                                  if any(r.get("wave2_exit") for r in results) else None),
+            "wave2_checks": ({name: f"{sum(v)}/{len(v)}" for name, v in sorted(_wave2_outcomes(results).items())}
+                             or None),
+            "by_c13_mode": ({mode: f"{sum(v)}/{len(v)}" for mode, v in sorted(_by_mode(results).items())} or None),
             "selection": share("selection_ok"),
             "selection_by_field": {name: {part: f"{sum(v)}/{len(v)}" for part, v in parts.items()}
                                    for name, parts in sorted(by_field.items())},
@@ -224,6 +239,23 @@ def summarize(results: list[dict[str, Any]]) -> dict[str, Any]:
                                                        for b in r.get("send_backs") or []).items())),
             "questions_with_quote_send_back": sum(any(b["check"] in QUOTE_CHECKS for b in r.get("send_backs") or [])
                                                   for r in results)}
+
+
+def _wave2_outcomes(results: list[dict[str, Any]]) -> dict[str, list[bool]]:
+    outcomes: dict[str, list[bool]] = defaultdict(list)
+    for result in results:
+        for name, value in (result.get("wave2") or {}).items():
+            if value is not None:
+                outcomes[name].append(value)
+    return outcomes
+
+
+def _by_mode(results: list[dict[str, Any]]) -> dict[str, list[bool]]:
+    modes: dict[str, list[bool]] = defaultdict(list)
+    for result in results:
+        if result.get("wave2") is not None and "c13_mode" in result and result.get("wave2"):
+            modes[result.get("c13_mode") or "not need-finding"].append(result["passed"])
+    return modes
 
 
 def load_items(paths: list[Path]) -> list[dict[str, Any]]:
@@ -248,13 +280,20 @@ def load_items(paths: list[Path]) -> list[dict[str, Any]]:
 
 def ask_with_setup(assistant: Any, item: dict[str, Any]) -> tuple[Any, list[str]]:
     """Ask the ``setup`` turns, then the question, carrying the plan; returns the last answer and setup kinds."""
-    previous, pending, kinds = None, None, []
+    answer, kinds, _ = ask_with_setup_answers(assistant, item)
+    return answer, kinds
+
+
+def ask_with_setup_answers(assistant: Any, item: dict[str, Any]) -> tuple[Any, list[str], list[Any]]:
+    """As ``ask_with_setup``, also returning the setup turns' answers (wave 2 checks, CHG-1118)."""
+    previous, pending, kinds, answers = None, None, [], []
     for turn in item.get("setup", []):
         answer = assistant.ask(turn, previous, pending)
         kinds.append(answer.kind)
+        answers.append(answer)
         pending = answer.pending if answer.kind == "clarify" else None
         previous = answer.remember_plan(previous)
-    return assistant.ask(item["question"], previous, pending), kinds
+    return assistant.ask(item["question"], previous, pending), kinds, answers
 
 
 def main(argv: Optional[list[str]] = None) -> int:
@@ -292,8 +331,8 @@ def main(argv: Optional[list[str]] = None) -> int:
     results = []
     started = time.perf_counter()
     for item in items:
-        answer, setup_kinds = ask_with_setup(assistant, item)
-        result = score_answer(item, answer, DEFAULTS)
+        answer, setup_kinds, setup_answers = ask_with_setup_answers(assistant, item)
+        result = score_answer(item, answer, DEFAULTS, setup_kinds, setup_answers)
         result.update(source=item["source"], setup_kinds=setup_kinds)
         results.append(result)
         flag = "PASS" if result["passed"] else "FAIL"
