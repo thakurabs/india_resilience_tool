@@ -172,10 +172,11 @@ def summary_sentences(data: BriefingData) -> list[str]:
 
 
 def not_yet_included(data: BriefingData) -> list[str]:
-    """What a reader might expect that the briefing does not contain yet, with what is planned."""
+    """What a reader might expect that the briefing does not contain, with what is planned where something is."""
     gaps = ["Official guidance: quoted passages from national and state plans are planned (needs the guidance "
             "library).",
-            "Observed recent seasons: IMD observations next to the model values are planned."]
+            # Not planned: observed data is out of scope while the web tool has none (CHG-1112, 2026-12-09).
+            "Observed recent seasons: not shown. Every value is a climate-model estimate."]
     if data.focus == "heat":
         gaps.append("Local heat-action thresholds above 35 °C: available only where daily data exists.")
     return gaps

@@ -55,7 +55,7 @@ current ruling.
 | C-09 | All-hazard place comparison | ● | ● |  |  |  | 2 | 🟡 one metric | none | C-08 |
 | C-10 | Concern framing through sector lenses | ● | ● |  | ● |  | 3 | 🟡 generic question | R-4 | C-08 |
 | C-11 | Reviewed meaning and quoted guidance | ● | ● | ● |  | ● | 4 | ⛔ ruling 7 | R-2 | guidance library (BL-0039), reviewed thresholds |
-| C-12 | Observations next to projections | | | ● |  | ● | 2 | ❌ data | none | IMD series (CHG-1007), daily expansion (BL-0038, CHG-1045) |
+| C-12 | Observations next to projections | | | ● |  | ● | 2 | out of scope (user decision 2026-12-09, CHG-1112) | none | IMD series (CHG-1007, dropped), daily expansion (BL-0038, CHG-1045) |
 
 Notes on the counting:
 
@@ -105,6 +105,9 @@ Notes on the counting:
   CHG-1084 applies to the user's words.
 - **C-12 Observations.** IMD observed series next to model series, each labelled by source
   (ruling 8), so a user can compare projections with what they have lived through.
+  *Out of scope for now (user decision 2026-12-09, CHG-1112):* no observed data on the live web
+  tool, so Ask IRT works on the climate-model metrics only and declines observed-record questions;
+  journey item J3-16 is out of the wave 1 exit.
 
 ## 4. Order of work
 
@@ -117,7 +120,7 @@ summarise. The waves below put prerequisites first and close a journey at the en
 | 2. Places, sites and several hazards | C-07, C-08, C-09, C-06 across a state; site comparison memo and shortlist note | **J2**, **J4** | R-3 |
 | 3. Portfolios and meaning | C-10, portfolio screen (C-08 over many sites), C-11; portfolio briefing | **J1**; **J3** complete with guidance | R-4, R-2, R-5 |
 | 4. Citizens | Citizen card; plain-language and phone checks | **J5** | R-6 |
-| Data track (parallel) | C-12: IMD observations and daily expansion | Adds to J3 and J5 when the data lands | none |
+| Data track (parallel) | Daily expansion (BL-0038, CHG-1045); C-12 IMD observations out of scope (user decision 2026-12-09, CHG-1112) | Adds to J3 when the data lands | none |
 
 Why J3 first, not J1: J3 needs the fewest new components (its profile is already Ask IRT's
 strongest answer) and no rulings beyond R-1. J1 needs nearly every component, so it is the
@@ -153,7 +156,7 @@ approved before its wave is built, as the paraphrase probe was for CHG-1084.
 | C-09 | "Sanand, Hosur or Sri City: which is safest from climate?" | Hazard-by-hazard differences and certainty; no combined winner; what IRT cannot judge |
 | C-10 | "Which of our plants are most exposed?" | Asks what the plants do; proposes lens hazards with reasons and sources |
 | C-11 | "What should our heat action plan prepare for?" | IRT facts, then the named plan quoted with its source, then questions for an officer |
-| C-12 | "How does this compare with recent summers in Nagpur?" | Observed and modelled values side by side, each labelled by source |
+| C-12 | "How does this compare with recent summers in Nagpur?" | Observed and modelled values side by side, each labelled by source (out of scope, CHG-1112) |
 
 ## 6. Where the current queue fits
 
@@ -175,7 +178,8 @@ approved before its wave is built, as the paraphrase probe was for CHG-1084.
    the list grows when a journey's test set shows a gap.
 2. ~~J3 first or J1 first?~~ **Decided 2026-12-08:** J3 first.
 3. ~~Ship the district briefing before guidance exists?~~ **Decided 2026-12-08:** ship it in
-   wave 1, saying plainly that guidance and observations are not yet included.
+   wave 1, saying plainly that guidance and observations are not yet included. Since
+   CHG-1112 (2026-12-09) the briefing says observed seasons are not shown, without a plan to add them.
 4. Does the journey set use the current Chainlit page as its test interface, or the CLI?
 5. Who reviews the fingerprint, briefing and lens specifications jointly for the web tool and
    Ask IRT?

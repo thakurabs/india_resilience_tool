@@ -455,7 +455,7 @@ class Assistant:
         text = (f"Briefing ready: {data.title} ({data.focus_label}).\n\n"
                 + "\n".join(f"- {s}" for s in summary)
                 + f"\n\nSaved as HTML and CSV in {paths['html'].parent}. It says plainly that official guidance "
-                  "and observed seasons are not included yet.")
+                  "is not included yet and that observed seasons are not shown.")
         lead = self._lead(words, plan)
         if lead:
             text += "\n\n**Based on**\n" + "\n".join(f"- {line}" for line in lead)

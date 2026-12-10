@@ -84,7 +84,7 @@ values) → **site comparison memo** (❌ both).
 
 District heat profile (✅ web profile is the strongest surface; ✅ Ask profile) →
 hotspot blocks in the district (🟡) → season onset and length (🟡 Ask daily data covers
-three districts) → recent observations next to projections (❌ both; CHG-1007) →
+three districts) → recent observations next to projections (out of scope, user decision 2026-12-09, CHG-1112: no observed data on the live web tool) →
 official guidance quoted (⛔) → **district heat briefing** (❌ both).
 
 Data gap: the web tool's heat thresholds stop at 35 °C ("Hot Days" is ≥ 30 °C, 294 days a
@@ -100,8 +100,8 @@ note** (❌ both).
 ### 3.5 Concerned citizen: "Will my area in Chennai flood more in the future?"
 
 Find the place by name (🟡 district or block; no address) → plain-language summary in
-everyday terms (❌ both: jargon) → compare with what they have lived through (❌ no
-observations) → official citizen guidance (⛔) → **shareable summary card** (❌).
+everyday terms (❌ both: jargon) → compare with what they have lived through (out of scope,
+user decision 2026-12-09, CHG-1112: no observations) → official citizen guidance (⛔) → **shareable summary card** (❌).
 Login with an email code is a barrier for a public good (**Ruling needed:** public
 read-only access).
 
@@ -397,8 +397,8 @@ components and proposes waves that each close a journey; it refines the order be
    portfolio briefing.
 5. Plain-language answers (CHG-1082).
 6. Guidance library and retrieval (BL-0039).
-7. District journey: profiles, daily expansion and IMD observations (BL-0038, CHG-1045,
-   CHG-1007).
+7. District journey: profiles and daily expansion (BL-0038, CHG-1045). IMD observations
+   (CHG-1007) are out of scope (user decision 2026-12-09, CHG-1112).
 8. Reading work (CHG-1084 phase 2, BL-0045, probe v2) when the journey set shows reading
    is what fails.
 

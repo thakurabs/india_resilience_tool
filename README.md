@@ -349,8 +349,10 @@ report, and every answer's statistics record it. States come from the published 
 so a stray state file is reported and ignored. The pilot covers Nagpur, Pune
 and Cuttack. The CHG-0988 bundle has daily Tmax from historical simulations
 (1951–2014) and SSP2-4.5 and SSP5-8.5 projections (2015–2100); other variables keep
-the original three-model SSP2-4.5 coverage. Observed series are read when the bundle
-includes them (planned in CHG-1007). A threshold that no published metric uses, such
+the original three-model SSP2-4.5 coverage. Ask IRT does not answer from observed
+data (CHG-1112, 2026-12-09): the live web tool has none, so observed-record questions are
+declined. The observed IMD files were removed from the pilot bundles, and CHG-1007
+(observed series) is dropped; the daily reader's observed support is unused. A threshold that no published metric uses, such
 as days above 40°C, is calculated on the daily series.
 [Build and verification commands](tools/README.md#expand-daily-tmax-chg-0988)
 

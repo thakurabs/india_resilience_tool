@@ -1430,3 +1430,12 @@ def test_picking_our_own_all_hazards_option_gives_an_all_hazards_briefing(bundle
     model.replies[:] = [_task("briefing", places=["Nagpur"], families=["daytime heat"])]  # a partial reading
     answer = assistant.ask("1", pending=asked.pending)
     assert answer.kind == "briefing" and answer.briefing["focus"] == "all_headline_hazards"
+
+
+# ----- CHG-1112: observed-data answers are out of scope ---------------------------------------------------
+def test_the_task_schema_offers_no_observed_daily_route() -> None:
+    # 2026-12-09: an "observed" option drew "Will it rain in Pune next week?" into an observed daily rain count.
+    from india_resilience_tool.assistant.planner import TASK_SCHEMA
+
+    daily = TASK_SCHEMA["properties"]["daily"]
+    assert "source" not in daily["properties"] and "source" not in daily["required"]

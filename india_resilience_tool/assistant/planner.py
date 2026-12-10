@@ -31,7 +31,7 @@ from india_resilience_tool.assistant.context import (
     stated_selections, stated_statistic,
 )
 from india_resilience_tool.assistant.daily_climate import (
-    DAILY_OPERATIONS, DAILY_SOURCES, DAILY_STATISTICS, DailyQuery, DailyRequest, DailyRequestError, build_daily_query,
+    DAILY_OPERATIONS, DAILY_STATISTICS, DailyQuery, DailyRequest, DailyRequestError, build_daily_query,
 )
 from india_resilience_tool.assistant.briefing import FOCUS_OPTIONS, FOCUS_QUESTION
 from india_resilience_tool.assistant.data import Place, resolve_block, resolve_place
@@ -119,8 +119,6 @@ TASK_SCHEMA: dict[str, Any] = {
         "daily": _described({"type": ["object", "null"], "properties": {
             "variable": _described({"type": "string", "enum": ["pr", "tasmax", "tasmin", "tas"]},
                                    "pr rainfall, tasmax daily maximum, tasmin daily minimum, tas daily mean temperature"),
-            "source": _described({"type": "string", "enum": list(DAILY_SOURCES)},
-                                 "projection (climate models), or observed only if the user says observed or records"),
             "first_year": _described({"type": ["integer", "null"]}, "first year the user states, else null"),
             "last_year": _described({"type": ["integer", "null"]}, "last year the user states, else null"),
             "months": _described({"type": "array", "items": {"type": "integer"}, "maxItems": 12},
@@ -141,7 +139,7 @@ TASK_SCHEMA: dict[str, Any] = {
             "windows": _described({"type": "array", "items": {"type": "array", "items": {"type": "integer"},
                                                               "maxItems": 2}, "maxItems": 2},
                                   "for variability: two [first year, last year] windows to compare, else []"),
-        }, "required": ["variable", "source", "statistic", "operation", "first_year", "last_year", "months",
+        }, "required": ["variable", "statistic", "operation", "first_year", "last_year", "months",
                         "daily_comparator", "daily_value", "annual_comparator", "annual_value"]},
             "only for task daily: the custom calculation on daily series, else null"),
         "clarify_question": _described(_NULLABLE_STRING, "for task clarify: one short question, else null"),
@@ -305,7 +303,8 @@ Decision rules (apply in order):
 6. A change between two periods or scenarios for one place is compare_periods; set period to the later
    period and compare_period to the earlier one (default 1990-2010).
 7. "When will ... reach N" on a published metric is threshold_crossing; on a temperature no metric uses, daily.
-8. Use daily with source "observed" only if the user says observed, observations or records.
+8. Questions about observed weather or weather records are unsupported with unsupported_category
+   observed_records: only climate-model values are published.
 
 Rules:
 - families: hazard groups the question is about: {families}. Leave [] for profile, advice and unsupported.
@@ -319,7 +318,6 @@ Rules:
   hot or tropical nights, warm spells, heatwaves, cold nights, cold days, wet-bulb or humid heat, outdoor heat stress,
   heavy or very heavy rain days, wettest day or five days, dry spells, drought months, river flood depth and extent,
   sea level.
-- Questions about observed weather records use daily with source "observed".
 - Return only the JSON task.
 
 Examples (fields not shown are null or []):
@@ -327,12 +325,11 @@ Q: Which three districts in Madhya Pradesh will have the most nights above 25°C
 A: {{"task": "rank", "places": [], "state": "Madhya Pradesh", "limit": 3, "families": ["night-time heat"]}}
 Q: How many days above 41°C will Nagpur have each year in 2041-2060?
 A: {{"task": "daily", "places": ["Nagpur"], "families": ["daytime heat"], "daily": {{"variable": "tasmax",
-   "source": "projection", "first_year": 2041, "last_year": 2060, "months": [], "statistic": "count",
+   "first_year": 2041, "last_year": 2060, "months": [], "statistic": "count",
    "operation": "series", "daily_comparator": ">", "daily_value": 41, "annual_comparator": null, "annual_value": null}}}}
 Q: Is the observed monsoon rainfall in Pune trending up?
-A: {{"task": "daily", "places": ["Pune"], "families": ["extreme rainfall"], "daily": {{"variable": "pr",
-   "source": "observed", "first_year": null, "last_year": null, "months": [6, 7, 8, 9], "statistic": "total",
-   "operation": "trend", "daily_comparator": null, "daily_value": null, "annual_comparator": null, "annual_value": null}}}}
+A: {{"task": "unsupported", "places": ["Pune"], "unsupported_category": "observed_records",
+   "unsupported_reason": "Observed weather records are not available; only climate-model values are published."}}
 Q: Which Bihar districts have more than 100 hot days and more than 2 drought months?
 A: {{"task": "screen", "places": [], "state": "Bihar", "families": ["daytime heat", "drought"]}}
 Q: Which districts of Assam have the longest wet spells?
@@ -965,7 +962,7 @@ class Planner:
         elif turn.previous is not None and turn.previous.task == task:
             plan.limit = turn.previous.limit
         daily = raw.get("daily") or {}
-        if (task == "daily" and daily.get("variable") in ("tasmax", "tasmin", "tas") and daily.get("source") != "observed"
+        if (task == "daily" and daily.get("variable") in ("tasmax", "tasmin", "tas")
                 and daily.get("statistic") in ("count", "spell") and daily.get("daily_value") is None):
             # "How many hot days" names a published hazard, not a custom daily count (CHG-1078).
             return ["no daily temperature threshold was stated: for a published hazard such as hot days, extreme heat "
@@ -993,7 +990,7 @@ class Planner:
             return [f"the user did not state {', '.join(unstated)}; ask for the threshold with clarify"]
         windows = tuple(tuple(w) for w in daily.get("windows") or [] if len(w) == 2)
         request = DailyRequest(
-            variable=daily.get("variable", ""), source=daily.get("source", "projection"),
+            variable=daily.get("variable", ""), source="projection",  # observed answers out of scope (CHG-1112)
             scenario=stated_selections(turn.words, _PERIODS).scenario,
             first_year=daily.get("first_year"), last_year=daily.get("last_year"),
             months=tuple(daily.get("months") or ()), statistic=daily.get("statistic", "mean"),

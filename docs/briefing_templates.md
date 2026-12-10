@@ -67,7 +67,7 @@ J3-20, J3-22).
 | 3 | Hazard profile | One row per focus metric: hazard, measure, reference 1990–2010, 2020–2040, chosen period, change, model range (2020–2040 column decided 2026-12-08: district plans look at the 2030s) | Profile; headline set (ruling 11) | Row kept with the reason ("not coastal", "no published value") |
 | 4 | Hotspot blocks | For each focus metric with block values: all blocks of the district ranked (decided 2026-12-08), with values; a sentence on the spread (highest minus lowest) compared with the model range; how stable the top three are across models | Block ranking scoped to the district | Section omitted for a metric without block values, saying so |
 | 5 | Trend and model agreement | For the one or two focus metrics with the largest change: values for 2020–2040, 2040–2060 and 2060–2080 under the chosen scenario, as a small chart with the model range; how many models show an increase | Period comparison; model agreement | Periods without values are left out of the chart and named |
-| 6 | Not yet included | Official guidance (planned: quoted passages, wave 3); observed recent seasons (planned: IMD observations, data track); heat thresholds above 35 °C for local action plans (only where daily data exists) | Fixed text per gap | — |
+| 6 | Not yet included | Official guidance (planned: quoted passages, wave 3); observed recent seasons (not shown: every value is a climate-model estimate; observed data out of scope, CHG-1112); heat thresholds above 35 °C for local action plans (only where daily data exists) | Fixed text per gap | — |
 | 7 | Method and caveats | As §1.3 | Fixed text plus selections | — |
 | 8 | Data appendix | As §1.3 | All results | — |
 
@@ -143,7 +143,7 @@ showing an increase.⟩
 **Not yet included:**
 - Official guidance: quoted passages from national and state heat plans are planned (needs the
   guidance library).
-- Observed recent summers: IMD observations next to the model values are planned.
+- Observed recent summers: not shown. Every value is a climate-model estimate.
 - Local heat-action thresholds above 35 °C: available only where daily data exists (Nagpur is
   a pilot district; the daily series are not installed in the current bundle).
 

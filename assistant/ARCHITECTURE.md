@@ -98,7 +98,10 @@ These rulings take precedence over any conflicting text in later sections.
    ([BL-0039](../docs/BACKLOG.md#bl-0039--ask-irt-guidance-quoted-from-curated-official-documents)).
 8. **Daily series include observations.** The daily pilot bundle carries
    the IMD observed series alongside the model series, each labelled by
-   source.
+   source. *Deferred 2026-12-09 (CHG-1112, user decision):* Ask IRT answers
+   from climate-model metrics only while the live web tool has no observed
+   data; the task schema has no observed route and observed-record
+   questions are declined (`observed_records`).
 9. **Design for a small, fast model.** The deployment target is GPT-OSS 20B,
    with DeepSeek V4 Flash as the fallback if quality is insufficient.
    Response speed is a priority. Keep each model step small and
