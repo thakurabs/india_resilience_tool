@@ -13,16 +13,16 @@ setup:
 segments:
   - id: s01
     beats:
-      - say: "I've noticed a small gear on the legend. What does it do?"
+      - say: "I've noticed a small pencil on the legend. What does it do?"
         voice: learner
-        spotlight: { label: "Change scenario, period, and legend settings." }
+        spotlight: { label: "Open legend settings" }
       - say: "It opens the legend settings. They're worth knowing, because they change what the colours mean."
         act_after: 1.6
         actions:
-          - { do: click, target: { label: "Change scenario, period, and legend settings." } }
+          - { do: click, target: { label: "Open legend settings" } }
         expect: [ "Legend settings" ]
-      - say: "You can also change the scenario and period here, without opening the filters."
-        spotlight: { text: "Legend settings", grow: true }
+      - say: "There are two choices here. Map View Mode, and Legend Mode."
+        spotlight: { text: "Legend Settings", grow: true }
 
   - id: s02
     beats:
@@ -40,7 +40,7 @@ segments:
       - say: "There's a note under it now."
         voice: learner
         spotlight: { contains: "Selection-Based View is available", expand: [ 4, 6, 4, 6 ] }
-        expect: [ "Selection-Based View is available when at least 2 districts or 2 blocks are selected." ]
+        expect: [ "Selection-Based View is available" ]
       - say: "It needs at least two districts, or two blocks, to compare."
         spotlight: { contains: "Selection-Based View is available", expand: [ 4, 6, 4, 6 ] }
 
@@ -50,29 +50,30 @@ segments:
         act_after: 0.3
         actions:
           - { do: click, target: { role: button, name: "Cancel", exact: true } }
+          - { do: click, target: { label: "Expand administrative analysis" }, optional: true }
           - { do: select, target: { role: button, name: "Select State(s)" }, option: "Karnataka" }
           - { do: select_many, target: { role: button, name: "Select District(s)" }, options: [ "Bengaluru Urban", "Mysuru", "Dharwad" ], close_after: true }
         expect: [ "3 districts in 1 State" ]
       - say: "Back in the legend settings, choose Selection-based, and apply."
         act_after: 0.3
         actions:
-          - { do: click, target: { label: "Change scenario, period, and legend settings." }, unless_visible: "Apply Settings" }
+          - { do: click, target: { label: "Open legend settings" }, unless_visible: "Apply Settings" }
           - { do: click, target: { text: "Selection-based" } }
           - { do: click, target: { role: button, name: "Apply Settings", exact: true } }
-          - { do: click, target: { label: "Change scenario, period, and legend settings." }, if_visible: "Apply Settings" }
+          - { do: click, target: { label: "Open legend settings" }, if_visible: "Apply Settings" }
       - say: "The numbers on the legend changed."
         voice: learner
         spotlight: { css: ".dashboard-map-legend" }
-      - say: "Now it runs from the lowest to the highest of just these three districts. The line under the title says so too."
+      - say: "Now it runs from the lowest to the highest of just these three districts. The legend title says so too."
         spotlight: { contains: "Selection-based: range of 3 selected districts", expand: [ 3, 4, 3, 4 ] }
-        expect: [ "Selection-based: range of 3 selected districts · Automatic" ]
+        expect: [ "range of 3 selected districts" ]
       - say: "Switch back to National whenever you want to compare with the whole country."
         act_after: 0.4
         actions:
-          - { do: click, target: { label: "Change scenario, period, and legend settings." }, unless_visible: "Apply Settings" }
+          - { do: click, target: { label: "Open legend settings" }, unless_visible: "Apply Settings" }
           - { do: click, target: { text: "National" } }
           - { do: click, target: { role: button, name: "Apply Settings", exact: true } }
-          - { do: click, target: { label: "Change scenario, period, and legend settings." }, if_visible: "Apply Settings" }
+          - { do: click, target: { label: "Open legend settings" }, if_visible: "Apply Settings" }
 
   - id: s04
     beats:
@@ -80,7 +81,7 @@ segments:
         voice: learner
         act_after: 0.3
         actions:
-          - { do: click, target: { label: "Change scenario, period, and legend settings." }, unless_visible: "Apply Settings" }
+          - { do: click, target: { label: "Open legend settings" }, unless_visible: "Apply Settings" }
         spotlight: { text: "Legend Mode", expand: [ 4, 160, 34, 6 ] }
         spotlight_after: true
       - say: "It sets where the colour breaks fall. Automatic sets them for you. User Defined lets you set your own, which helps when several maps need the same scale."
@@ -94,14 +95,15 @@ segments:
         voice: learner
         act_after: 0.2
         actions:
-          - { do: click, target: { label: "Change scenario, period, and legend settings." }, if_visible: "Apply Settings" }
-      - say: "Look at the line under the legend title. Here, it says National and Automatic. Check it before you compare two maps or screenshots."
-        spotlight: { text: "National · Automatic", expand: [ 3, 4, 3, 4 ] }
-        expect: [ "National · Automatic" ]
+          - { do: click, target: { label: "Open legend settings" }, if_visible: "Apply Settings" }
+      - say: "Look at the legend title. Here, it says National and Automatic. Check it before you compare two maps or screenshots."
+        spotlight: { contains: "National • Hot Days (days) • Automatic", expand: [ 3, 4, 3, 4 ] }
+        expect: [ "National • Hot Days (days) • Automatic" ]
         hold: 1.2
 
 review_notes:
+  - "Live build 2026-12-11: the legend button is a pencil labelled 'Open legend settings'; the dialog holds only Map View Mode and Legend Mode (scenario and period moved to the filters)."
   - "The legend settings box sits inside the legend. Apply applies without closing it, and the gear toggles it, so gear clicks are conditional (unless_visible / if_visible: 'Apply Settings')."
-  - "With three districts selected, the subtitle reads 'Selection-based: range of 3 selected districts · Automatic', and an 'Outside range' swatch appears (2026-12-10)."
+  - "With three districts selected, the legend title reads 'Selection-based: range of 3 selected districts • Hot Days (days) • Automatic', and an 'Outside range' swatch appears (2026-12-10)."
   - "Shows both sides of Selection-based (user ruling 2026-12-10): the 'at least 2' note with nothing chosen, then the stretched scale with three districts."
   - "What User Defined offers (break inputs) hasn't been captured yet. Check it on the first capture."

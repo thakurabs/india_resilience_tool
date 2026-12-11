@@ -52,6 +52,18 @@ are fixed.
   "indian"). Decision: clone two consenting South Indian speakers (teacher, learner) using
   the `voice_recording/` pack. Every voice sample is accent-checked
   (`qa/harness/tutorial_accent_check.py`) before it goes to a reviewer.
+- Voices and casting (2026-12-11): six consenting speakers recorded (`qa/voices/README.md`).
+  Re-recording, longer recordings and blind listening are not possible. A fair audition on
+  lines no speaker read showed room noise in the recording is the main difference; Sandra's
+  voice is not usable. **Cast: Aditi teaches in all eight videos; Saurabh and Mahendra
+  alternate as the learner** (01, 03, 05, 07 Saurabh; 02, 04, 06, 08 Mahendra).
+- Voice generation (2026-12-11): never time-stretch or pitch-shift a clone (it distorted the
+  voices); pick among natural takes instead. Speaker gaps of at least 1 s; music about 12 dB
+  under the narration.
+- Live build (2026-12-11): the scripts follow the dev build as it is now (Administrative
+  Analysis collapsed, scenario and period in the filters, End century, two result tabs with
+  Saved Analysis inside My Analysis, no Sector-wise tab).
+- Music (2026-12-11): approved cues are listed in `qa/music/README.md` (audio gitignored).
 
 ## Conventions for every video
 
@@ -83,12 +95,19 @@ QA_SOFTWARE_GL=1 node qa/harness/tutorial-recorder.mjs docs/tutorials/01_first_t
 #    -> qa/runs/<stamp>_tutorial-01_first_three_minutes/capture.json + shots/
 #    A failed expect check stops the take (add --keep-going to collect every failure).
 
-# 2. Narration: voices each segment (sends the narration text to Microsoft's edge-tts service).
+# 2. Narration with the cloned voices (local GPU; nothing is uploaded). Teacher = narrator role.
 export PATH=$PWD/qa/.venv-video/ffbin:$PATH
-python3 qa/harness/tutorial_tts.py docs/tutorials/01_first_three_minutes/script.yaml --out qa/runs/<run>/audio
+R=qa/voices/refs
+qa/.venv-tts/bin/python qa/harness/tutorial_tts.py docs/tutorials/01_first_three_minutes/script.yaml \
+    --out qa/runs/<run>/audio \
+    --clone narrator=$R/aditi_teacher_statements_best.wav \
+    --clone learner=$R/saurabh_learner_statements_best.wav,$R/saurabh_learner_questions_best.wav
+#    -> <run>/audio/*.wav, durations.json, takes.json (per-sentence checks; flagged lines listed)
+#    Without --clone it falls back to edge-tts (sends the text to Microsoft's online service).
 
 # 3. Compose: builds the frames, lays the narration on one track, encodes H.264 + AAC with soft subtitles.
-python3 qa/harness/tutorial_compose.py qa/runs/<run> --audio-dir qa/runs/<run>/audio
+python3 qa/harness/tutorial_compose.py qa/runs/<run> --audio-dir qa/runs/<run>/audio \
+    --style premium --music qa/music/theme_india_1.wav
 #    -> <run>/01_first_three_minutes.mp4, subtitles.srt, timeline.json, narration.wav
 #    Add --burn-subtitles to draw the captions into the picture.
 ```
@@ -101,11 +120,17 @@ CPU (SwiftShader/llvmpipe, measured at 1–7 fps headless and headed), too chopp
 capture. The compositor animates the pointer, ripples, highlights, zooms and crossfades
 over sharp settled states instead. Map motion becomes a short crossfade.
 
-**Voices:** edge-tts is the draft voice. The final voices will be Qwen3-TTS clones of the two
-recorded speakers, run locally on the GPU from `qa/.venv-tts` (PyTorch with CUDA, `qwen-tts`,
-`speechbrain`; about 0.25× real time, so a 3-minute video takes about 12–15 minutes). Check
-accents with `qa/.venv-tts/bin/python qa/harness/tutorial_accent_check.py <wav>...`. Wiring
-Qwen cloning into `tutorial_tts.py` is the next step once recordings exist.
+**Voices:** one shared Qwen3-TTS model (1.7B Base, local GPU) clones every speaker from a
+reference clip and its exact transcript; there is no per-speaker model, so deleting a speaker's
+clips removes the voice. Each line is voiced sentence by sentence, four takes each; a take must
+be word for word (Whisper) and, for yes/no or echo questions, rise at the end; the best is chosen
+on likeness (ECAPA), predicted naturalness (UTMOS) and the speaker's own pace. Nothing is
+stretched. Reference clips are chosen by `qa/harness/tutorial_ref_search.py` (test several
+segments, keep the best; transcripts must not contain digits, which made a clone say an extra
+"ten"). `qa/harness/tutorial_voice_audition.py` compares speakers on lines no one read;
+`qa/harness/tutorial_asr.py` checks any audio against expected text. A 3-minute video takes about
+30–40 minutes of GPU time. Models download once into the Hugging Face and torch caches (Qwen3-TTS,
+Whisper large-v3-turbo, SpeechBrain ECAPA and accent ID, UTMOS22).
 
 **One-time setup:**
 - `uv tool install edge-tts` (voice: `en-IN-NeerjaNeural` by default; `--voice en-IN-PrabhatNeural` for a male voice)

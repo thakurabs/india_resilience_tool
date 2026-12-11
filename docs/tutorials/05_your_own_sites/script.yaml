@@ -10,6 +10,7 @@ intro_card:
 setup:
   - { do: goto, url: "/" }
   - { do: dismiss_overlays }
+  - { do: click, target: { label: "Expand administrative analysis" }, optional: true }
   # A place is already chosen, as it would be for most users, so the switch warning appears.
   - { do: select, target: { role: button, name: "Select State(s)" }, option: "Karnataka" }
 segments:
@@ -114,6 +115,7 @@ segments:
         hold: 1.2
 
 review_notes:
+  - "Live build 2026-12-11: Administrative Analysis starts collapsed, so setup opens it."
   - "The demo file assets/demo_sites.csv has five neutral site names at real town centres. Columns: id, custom_name, lat, long."
   - "The 'View file upload guidelines' text hasn't been captured yet. Check it on the first capture."
   - "The coordinate inputs have no labels; they are targeted by placeholder (17.8766, 79.2792, Site 1). The file input is hidden and targeted by CSS."

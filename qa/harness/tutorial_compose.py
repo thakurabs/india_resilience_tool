@@ -18,7 +18,12 @@ Playwright's bundled ffmpeg, which can only write silent VP8 WebM (draft quality
 Usage::
 
     python3 qa/harness/tutorial_compose.py <capture_dir> [--audio-dir DIR] [--ffmpeg PATH]
-        [--fps 30] [--out FILE] [--burn-subtitles]
+        [--fps 30] [--out FILE] [--burn-subtitles] [--style premium [--music FILE]]
+        [--only s02,s03] [--no-intro]
+
+``--style premium`` (CHG-1133, ``tutorial_premium.py``) frames the app in a window on a brand
+background, adds an automatic camera, refined highlights and pointer, tighter pacing, and a
+sound mix (clicks, whooshes, ducked music bed, -16 LUFS).
 
 Outputs, in ``<capture_dir>``: the video, ``subtitles.srt``, ``timeline.json``, and
 ``narration.wav`` when audio is given.
@@ -47,6 +52,7 @@ LEAD = 0.35            # quiet before the first beat of a segment
 BEAT_LEAD = 0.12       # quiet before each later beat
 BEAT_TAIL = 0.3        # pause after each beat's voice
 SEG_GAP = 0.35         # extra pause between segments
+TURN_GAP = 1.0         # minimum silence when the speaker changes (teacher <-> learner), user ask 2026-12-11
 DRIFT_SCALE = 1.03     # gentle centred zoom on static beats (drift: true)
 INTRO_S = 4.2          # intro card on screen
 INTRO_FADE = 0.7       # crossfade from intro card into the app
@@ -169,6 +175,7 @@ def build_timeline(cap: dict, durations: dict[str, float]) -> Timeline:
         t += INTRO_FADE + 0.4
     tl.cursor_from = t
     cursor = (W * 0.55, H * 0.55)
+    prev_role, prev_voice_end = None, -1e9
     for si, seg in enumerate(cap["segments"]):
         if si:
             t += SEG_GAP
@@ -176,6 +183,11 @@ def build_timeline(cap: dict, durations: dict[str, float]) -> Timeline:
         for bi, beat in enumerate(seg["beats"]):
             voice = durations.get(beat["id"]) or estimate_seconds(beat["say"]) if beat["say"] else 0.0
             lead = LEAD if bi == 0 else BEAT_LEAD
+            role = beat.get("voice") or "narrator"
+            if voice and prev_role is not None and role != prev_role:
+                # Turn-taking: hold the previous screen a little longer so that at least
+                # TURN_GAP seconds of quiet separate the two speakers.
+                t += max(0.0, prev_voice_end + TURN_GAP - (t + lead))
             events = beat["events"]
             need = sum(event_duration(e) for e in events)
             act0 = float(beat.get("act_after", 0.2))
@@ -194,8 +206,9 @@ def build_timeline(cap: dict, durations: dict[str, float]) -> Timeline:
             clock = start + act0
             pointer = [e for e in events if e["kind"] in ("click", "hover")]
             if box and not pointer and box["width"] < 420 and box["height"] < 180:
-                # Rest the pointer on the small thing being described.
-                p = (box["x"] + box["width"] * 0.72, box["y"] + box["height"] * 0.7)
+                # Rest the pointer just outside the bottom-right corner of the thing being
+                # described, so the arrow points at it without covering its text.
+                p = (box["x"] + box["width"] + 4, box["y"] + box["height"] + 2)
                 tl.moves.append(Move(start + 0.1, start + 0.1 + MOVE_S, cursor, p))
                 cursor = p
             for ev in events:
@@ -219,6 +232,8 @@ def build_timeline(cap: dict, durations: dict[str, float]) -> Timeline:
             tl.beats.append({"id": beat["id"], "start": round(start, 3), "voice_at": round(start + lead, 3),
                              "voice_s": round(voice, 3), "length": round(length, 3),
                              "caption": beat.get("caption") or beat["say"]})
+            if voice:
+                prev_role, prev_voice_end = role, start + lead + voice
             t = start + length
         if seg.get("zoom"):
             tl.zooms.append(Zoom(seg_start + 0.15, t - 0.1, seg["zoom"]["box"], float(seg["zoom"]["scale"])))
@@ -474,6 +489,11 @@ def main(argv: Optional[list[str]] = None) -> int:
     ap.add_argument("--out", type=Path)
     ap.add_argument("--burn-subtitles", action="store_true")
     ap.add_argument("--until", type=float, help="render only the first N seconds (preview)")
+    ap.add_argument("--style", choices=["plain", "premium"], default="plain",
+                    help="premium: framed window, automatic camera, refined highlights/pointer, finished sound mix")
+    ap.add_argument("--only", help="comma-separated segment ids to render (e.g. s02,s03), for look tests")
+    ap.add_argument("--no-intro", action="store_true", help="skip the intro card")
+    ap.add_argument("--music", type=Path, help="licensed music bed for --style premium (default: synthesized placeholder)")
     a = ap.parse_args(argv)
 
     cap_path = a.capture_dir / "capture.json"
@@ -487,6 +507,32 @@ def main(argv: Optional[list[str]] = None) -> int:
         return 1
     if cap.get("failures"):
         print(f"warning: capture has failed beats: {cap['failures']}", file=sys.stderr)
+    # Speaker roles come from the script (older captures don't record them); used for TURN_GAP.
+    try:
+        import yaml
+        script = yaml.safe_load(Path(cap["script"]).read_text(encoding="utf-8"))
+        roles = {f"{sg['id']}.{i}": b.get("voice") or "narrator"
+                 for sg in script["segments"] for i, b in enumerate(sg.get("beats") or [], 1)}
+        for sg in cap["segments"]:
+            for b in sg["beats"]:
+                b.setdefault("voice", roles.get(b["id"], "narrator"))
+    except (OSError, KeyError, TypeError, ImportError) as e:
+        print(f"warning: no speaker roles from the script ({e}); no turn gaps", file=sys.stderr)
+
+    if a.only:
+        keep = set(a.only.split(","))
+        cap["segments"] = [sg for sg in cap["segments"] if sg["id"] in keep]
+        if not cap["segments"]:
+            print(f"--only matched no segments: {a.only}", file=sys.stderr)
+            return 2
+        cap["setup_shot"] = cap["segments"][0]["beats"][0]["start_shot"]
+    if a.no_intro:
+        cap["intro"] = None
+    premium = a.style == "premium"
+    if premium:
+        # Tighter pacing: shorter pauses between beats and segments (dead air read as amateur).
+        global LEAD, BEAT_LEAD, BEAT_TAIL, SEG_GAP
+        LEAD, BEAT_LEAD, BEAT_TAIL, SEG_GAP = 0.25, 0.06, 0.15, 0.25
 
     durations: dict[str, float] = {}
     if a.audio_dir:
@@ -495,7 +541,11 @@ def main(argv: Optional[list[str]] = None) -> int:
     end = min(tl.total, a.until) if a.until else tl.total
 
     ffmpeg, full = find_ffmpeg(a.ffmpeg)
-    out = a.out or a.capture_dir / (f"{cap['id']}.mp4" if full else f"{cap['id']}_silent_draft.webm")
+    suffix = "_premium" if premium else ""
+    out = a.out or a.capture_dir / (f"{cap['id']}{suffix}.mp4" if full else f"{cap['id']}_silent_draft.webm")
+    if premium and not full:
+        print("--style premium needs a full ffmpeg (H.264 + AAC)", file=sys.stderr)
+        return 2
     write_srt(tl, a.capture_dir / "subtitles.srt")
     (a.capture_dir / "timeline.json").write_text(json.dumps({"total_s": tl.total, "beats": tl.beats}, indent=2))
 
@@ -508,11 +558,20 @@ def main(argv: Optional[list[str]] = None) -> int:
         cmd = [ffmpeg, "-y", "-loglevel", "error", "-f", "image2pipe", "-c:v", "mjpeg", "-r", str(a.fps), "-i", "pipe:0",
                "-c:v", "libvpx", "-b:v", "8M", "-qmin", "4", "-qmax", "30", "-pix_fmt", "yuv420p", str(video_tmp)]
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
-    r = Renderer(a.capture_dir / "shots", tl, float(cap.get("dpr", 2)))
+    if premium:
+        from tutorial_premium import PremiumRenderer  # same folder; imported only when needed
+        pr = PremiumRenderer(a.capture_dir / "shots", tl, float(cap.get("dpr", 2)), a.fps)
+    else:
+        r = Renderer(a.capture_dir / "shots", tl, float(cap.get("dpr", 2)))
     n = int(math.ceil(end * a.fps))
     last_key, last_bytes = None, b""
     for i in range(n):
         t = i / a.fps
+        if premium:
+            proc.stdin.write(pr.render(i).tobytes())
+            if i % (a.fps * 10) == 0:
+                print(f"  {t:6.1f}s / {end:.1f}s", flush=True)
+            continue
         key = r.frame_key(t)
         if key != last_key:
             img = r.render(t)
@@ -534,9 +593,20 @@ def main(argv: Optional[list[str]] = None) -> int:
     if full:
         inputs = ["-i", str(video_tmp)]
         maps = ["-map", "0:v"]
+        wav = None
         if a.audio_dir:
             wav = a.capture_dir / "narration.wav"
             build_narration_wav(tl, a.audio_dir, wav)
+        if premium:
+            from tutorial_premium import build_mix
+            seg_starts, seen = [], set()
+            for b in tl.beats:
+                sid = b["id"].split(".")[0]
+                if sid not in seen:
+                    seen.add(sid)
+                    seg_starts.append(b["start"])
+            wav = build_mix(tl, wav, a.capture_dir, ffmpeg, a.music, seg_starts[1:])
+        if wav:
             inputs += ["-i", str(wav)]
             maps += ["-map", "1:a"]
         srt = a.capture_dir / "subtitles.srt"

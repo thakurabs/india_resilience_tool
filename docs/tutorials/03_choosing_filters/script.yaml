@@ -82,17 +82,17 @@ segments:
       - say: "And the period?"
         voice: learner
         spotlight: { role: button, name: "Period", exact: true }
-      - say: "It sets how far ahead we look. Early century is twenty twenty to twenty forty. Mid-century is twenty forty to twenty sixty. Late century is twenty sixty to twenty eighty."
-        caption: "It sets how far ahead we look. Early century is 2020 to 2040. Mid-century is 2040 to 2060. Late century is 2060 to 2080."
+      - say: "It sets how far ahead we look. Early century is twenty twenty to twenty forty. Mid-century is twenty forty to twenty sixty. End century is twenty sixty to twenty eighty."
+        caption: "It sets how far ahead we look. Early century is 2020 to 2040. Mid-century is 2040 to 2060. End century is 2060 to 2080."
         act_after: 0.6
         actions:
           - { do: open_list, target: { role: button, name: "Period", exact: true } }
-      - say: "We'll choose Late century. Watch the map."
+      - say: "We'll choose End century. Watch the map."
         act_after: 0.4
         actions:
-          - { do: select, target: { role: button, name: "Period", exact: true }, option: "Late century" }
+          - { do: select, target: { role: button, name: "Period", exact: true }, option: "End century" }
           - { do: wait, s: 1.5 }
-        expect: [ "Late century" ]
+        expect: [ "End century" ]
       - say: "Wow, it's much darker."
         voice: learner
 
@@ -125,24 +125,6 @@ segments:
       - say: "It can. A place that's already hot may change little, while a cooler place may change the most. The legend title always says which one you're looking at."
         spotlight: { contains: "vs 1990–2010", expand: [ 4, 6, 4, 6 ] }
 
-  - id: s09
-    beats:
-      - say: "What's the Sector-wise tab?"
-        voice: learner
-        spotlight: { role: button, name: "Sector-wise", exact: true }
-      - say: "It looks at risk from the point of view of a sector."
-        act_after: 0.4
-        actions:
-          - { do: click, target: { role: button, name: "Sector-wise", exact: true } }
-      - say: "There's agriculture, health, industry, investment, infrastructure, power plants, and lives and livelihoods."
-        act_after: 0.3
-        actions:
-          - { do: open_list, target: { role: button, name: "Risk Domain", exact: true } }
-          - { do: wait, s: 4.0 }
-          - { do: close_list, target: { role: button, name: "Risk Domain", exact: true } }
-        expect: [ "Agricultural Risk", "Life & Livelihood Loss Risk" ]
-      - say: "Each one brings together the hazards that matter most for that sector."
-
   - id: s10
     beats:
       - say: "How do I undo all this?"
@@ -151,7 +133,6 @@ segments:
         spotlight: { label: "Reset resilience filters" }
         act_after: 1.2
         actions:
-          - { do: click, target: { role: button, name: "Thematic", exact: true } }
           - { do: click, target: { label: "Reset resilience filters" } }
       - say: "One tip. Your filters apply to every profile and table in the tool. So set them first, and then explore places."
         drift: true
@@ -159,4 +140,5 @@ segments:
 
 review_notes:
   - "Scenario and sector wording were accepted on 2026-12-10. Period years come from the app's labels."
-  - "s06.4 ('it's much darker') relies on the late-century Pessimistic map being visibly darker than the default. Check it on the first capture."
+  - "Live build 2026-12-11: the period list is Early, Mid- and End century (End century shows 2060-2080), and the Sector-wise tab and its sector domains are gone, so the sector segment was removed."
+  - "s06.4 ('it's much darker') relies on the end-century Pessimistic map being visibly darker than the default. Check it on the first capture."

@@ -137,6 +137,12 @@ dependencies are in [`docs/tutorials/README.md`](../docs/tutorials/README.md#ren
 The full ffmpeg lives in the gitignored `qa/.venv-video/` (static build from
 imageio-ffmpeg; only `qa/.venv-video/ffbin/` goes on PATH). `tutorial_accent_check.py` scores
 which English accent a voice clip sounds like; it runs from the gitignored GPU venv `qa/.venv-tts/`.
+The same venv runs the cloned voices: `tutorial_tts.py --clone` (Qwen3-TTS, best of 4 per
+sentence), `tutorial_asr.py` (Whisper check against expected text), `tutorial_ref_search.py`
+(choose each speaker's reference segment) and `tutorial_voice_audition.py` (compare speakers on
+unseen lines). `tutorial_premium.py` is the premium look and music mix; `tutorial_music.py` makes
+music cues with ACE-Step 1.5 (its own venv). Voice recordings (`qa/voices/`) and music
+(`qa/music/`) keep only their READMEs in git: recordings are personal data.
 
 ## Auth scope note
 

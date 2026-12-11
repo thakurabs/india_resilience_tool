@@ -27,10 +27,10 @@ segments:
         voice: learner
         spotlight: { css: ".maplibregl-canvas" }
       - say: "Each district is coloured by one measure. The title in the corner says which one."
-        spotlight: { text: "Hot Days (days)" }
+        spotlight: { contains: "Hot Days (days)" }
       - say: "Right now, it's Hot Days. That's the number of days in a year when the day's highest temperature reaches thirty degrees Celsius or more."
         caption: "Right now, it's Hot Days. That's the number of days in a year when the day's highest temperature reaches 30 °C or more."
-        spotlight: { text: "Hot Days (days)" }
+        spotlight: { contains: "Hot Days (days)" }
         expect: [ "Hot Days (days)" ]
 
   - id: s03
@@ -39,22 +39,13 @@ segments:
       - say: "Let's look closer at the legend."
         spotlight: { css: ".dashboard-map-legend" }
       - say: "Pale yellow means fewer hot days, and dark red means more."
-        spotlight: { label: "Select locations in legend color 1", parent: 1, expand: [ 18, 6, 4, 6 ] }
+        spotlight: { label: "Legend color scale", expand: [ 26, 6, 4, 6 ] }
       - say: "And the striped patches?"
         voice: learner
         spotlight: { text: "No data", expand: [ 3, 4, 3, 26 ] }
       - say: "Grey stripes mean there's no data for that area."
         spotlight: { text: "No data", expand: [ 3, 4, 3, 26 ] }
         expect: [ "No data" ]
-      - say: "What does Business as usual, Mid-century mean?"
-        voice: learner
-        spotlight: { text: "Business as usual · Mid-century", expand: [ 3, 4, 3, 4 ] }
-        expect: [ "Business as usual · Mid-century" ]
-      - say: "It tells you which future the map shows. Business as usual means global emissions follow a middle path."
-        spotlight: { text: "Business as usual · Mid-century", expand: [ 3, 4, 3, 4 ] }
-      - say: "Mid-century means the years twenty forty to twenty sixty. Our Key terms video explains these, and the other terms, in more detail."
-        caption: "Mid-century means the years 2040 to 2060. Our Key terms video explains these, and the other terms, in more detail."
-        spotlight: { text: "Business as usual · Mid-century", expand: [ 3, 4, 3, 4 ] }
 
   - id: s04
     beats:
@@ -62,16 +53,31 @@ segments:
         voice: learner
       - say: "It has three parts. On the left is the Spatial Panel, where you choose places."
         spotlight: { text: "Spatial Panel", grow: tall }
-      - say: "Along the top are the Resilience Filters, where you choose what to measure."
-        spotlight: { text: "Select Resilience Filters", grow: true }
-      - say: "And on the right is the results panel, with three tabs."
+      - say: "Along the top are the Resilience Filters, where you choose what to measure, and which future."
+        spotlight: { label: "Collapse resilience filters panel", grow: true }
+        spotlight_after: true
+        act_after: 0.8
+        actions:
+          - { do: click, target: { label: "Expand resilience filters panel" } }
+        expect: [ "Scenario", "Period" ]
+      - say: "What does Business as usual, Mid-century mean?"
+        voice: learner
+        spotlight: { label: "Scenario", expand: [ 30, 4, 4, 4 ] }
+      - say: "Scenario is the possible future. Business as usual means global emissions follow a middle path."
+        spotlight: { label: "Scenario", expand: [ 30, 4, 4, 4 ] }
+        expect: [ "Business as usual" ]
+      - say: "Period is the span of years. Mid-century means twenty forty to twenty sixty. Our Key terms video explains these, and the other terms, in more detail."
+        caption: "Period is the span of years. Mid-century means 2040 to 2060. Our Key terms video explains these, and the other terms, in more detail."
+        spotlight: { label: "Period", expand: [ 30, 4, 4, 4 ] }
+        expect: [ "Mid-century" ]
+      - say: "And on the right is the results panel, with two tabs."
         spotlight: { label: "Expand resilience profile panel" }
+        actions:
+          - { do: click, target: { label: "Collapse resilience filters panel" }, optional: true }
       - say: "Resilience Profile shows the details of one place."
         spotlight: { text: "Resilience Profile", expand: [ 4, 6, 4, 6 ] }
-      - say: "My Analysis holds the places you choose to compare."
+      - say: "My Analysis holds the places you choose to compare, and the work you've saved."
         spotlight: { text: "My Analysis", expand: [ 4, 6, 4, 6 ] }
-      - say: "And Saved Analysis keeps the work you've saved."
-        spotlight: { text: "Saved Analysis", expand: [ 4, 6, 4, 6 ] }
 
   - id: s05
     beats:
@@ -141,6 +147,7 @@ segments:
         hold: 1.2
 
 review_notes:
+  - "Live build 2026-12-11: the legend no longer names the scenario and period; they are the Scenario and Period filters, so s04 opens the filters bar to explain them. The results panel has two tabs; Saved Analysis is a section inside My Analysis."
   - "Duet (user 2026-12-10): the learner (Prabhat) asks what a new user would ask; the teacher (Neerja) explains and does the clicks."
   - "Hover details are ON by default. The button labelled 'Enable hover highlight & tooltip' turns them OFF, and its label never changes (a vendor labelling issue). On the national view, hovering shows the State's value and rank in India. Inside a selected State, the district card adds the baseline and the change."
   - "s06.1 outlines the whole map toolbar: the parent of the 'Move map controls' handle. Adjust if the first capture shows a different box."

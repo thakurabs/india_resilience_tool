@@ -10,6 +10,7 @@ intro_card:
 setup:
   - { do: goto, url: "/" }
   - { do: dismiss_overlays }
+  - { do: click, target: { label: "Expand administrative analysis" }, optional: true }
   - { do: select, target: { role: button, name: "Select State(s)" }, option: "Karnataka" }
   - { do: select_many, target: { role: button, name: "Select District(s)" }, options: [ "Bengaluru Urban", "Mysuru", "Dharwad" ], close_after: true }
 segments:
@@ -31,7 +32,7 @@ segments:
           - { do: click, target: { text: "Ranking Table" } }
         expect: [ "Rank", "District Name" ]
       - say: "The line above the table repeats your filters. Hot Days, Business as usual, mid-century, mean. Each row is one of your districts."
-        spotlight: { contains: "Hot Days (TX ≥ 30°C) days •", expand: [ 4, 6, 4, 6 ] }
+        spotlight: { contains: "Business as usual", parent: 1, expand: [ 4, 6, 4, 6 ] }
 
   - id: s03
     beats:
@@ -47,7 +48,7 @@ segments:
         expect: [ "16 of 31 in Karnataka", "24 of 31 in Karnataka", "28 of 31 in Karnataka" ]
       - say: "Next come the projected value, the baseline, and the change between them."
         spotlight: { text: "Index Value", expand: [ 4, 300, 4, 6 ] }
-        expect: [ "238.24 days", "188.82 days", "49.42 days" ]
+        expect: [ "238.24", "188.82", "49.42" ]
       - say: "They all gain about fifty hot days a year."
         voice: learner
         caption: "They all gain about 50 hot days a year."
@@ -68,5 +69,6 @@ segments:
         hold: 1.2
 
 review_notes:
+  - "Live build 2026-12-11: Administrative Analysis starts collapsed, so setup opens it."
   - "The Ranking Table has no hide-columns or download buttons (checked 2026-12-10); those belong to Compare Portfolio (video 4)."
   - "'Change Percentile' and the banding basis aren't explained (user ruling 2026-12-10)."

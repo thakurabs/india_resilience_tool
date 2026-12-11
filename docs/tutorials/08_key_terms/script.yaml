@@ -45,13 +45,13 @@ segments:
 
   - id: s04
     beats:
-      - say: "What do early, mid and late century mean?"
+      - say: "What do early, mid and end century mean?"
         voice: learner
         act_after: 0.4
         actions:
           - { do: open_list, target: { role: button, name: "Period", exact: true } }
-      - say: "They're twenty-year periods. Early century is twenty twenty to twenty forty. Mid-century is twenty forty to twenty sixty. Late century is twenty sixty to twenty eighty."
-        caption: "They're twenty-year periods. Early century is 2020 to 2040. Mid-century is 2040 to 2060. Late century is 2060 to 2080."
+      - say: "They're twenty-year periods. Early century is twenty twenty to twenty forty. Mid-century is twenty forty to twenty sixty. End century is twenty sixty to twenty eighty."
+        caption: "They're twenty-year periods. Early century is 2020 to 2040. Mid-century is 2040 to 2060. End century is 2060 to 2080."
         act_after: 9.0
         actions:
           - { do: close_list, target: { role: button, name: "Period", exact: true } }
@@ -91,6 +91,7 @@ segments:
         voice: learner
         act_after: 0.4
         actions:
+          - { do: click, target: { label: "Expand administrative analysis" }, optional: true }
           - { do: select, target: { role: button, name: "Select State(s)" }, option: "Karnataka" }
       - say: "India is divided into States, States into districts, and districts into blocks. A block is the smallest area the tool covers."
         spotlight: { text: "Select District/Block", grow: true }
@@ -123,6 +124,7 @@ segments:
         hold: 1.2
 
 review_notes:
+  - "Live build 2026-12-11: the period list is Early, Mid- and End century (End century shows 2060-2080); Administrative Analysis starts collapsed."
   - "Duet format: the learner (en-IN-PrabhatNeural) asks, the narrator (en-IN-NeerjaNeural) answers. The voices map lives in this script; the other videos use the narrator only."
   - "Definitions follow the wording accepted on 2026-12-10 (scenarios, mean/median as a combination of climate models). Period years come from the app's labels; the 1990–2010 baseline comes from the app ('Baseline (1990-2010)')."
   - "'Rank 1 has the highest value' is inferred from the live ranks on 2026-12-10 (238.24 → 16, 208.71 → 24, 183.21 → 28)."

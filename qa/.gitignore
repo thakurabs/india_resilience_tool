@@ -8,3 +8,10 @@ node_modules/
 .venv-video/
 # Local open TTS models (PyTorch + qwen-tts) for tutorial narration.
 .venv-tts/
+# Tutorial music library: audio is large and regenerable from qa/music/README.md, so only the README is tracked.
+music/*.wav
+music/*.mp3
+music/*.json
+# Tutorial voice recordings are personal data (speaker consent on file): never commit audio.
+voices/*
+!voices/README.md
