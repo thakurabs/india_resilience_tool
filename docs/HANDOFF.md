@@ -191,6 +191,7 @@ This file is the **persistent** project handoff + change ledger used by AI agent
 | CHG-1131 | APPLIED (user-confirmed) | `docs/tutorials/voice_recording/` (new: `voice_reading_scripts.docx`, `voice_consent_form.docx`, `make_docs.js`, `README.md`) | Video tutorials: voice recording pack. Printable A4 recording guide plus teacher and learner reading scripts (six mood sections each, about 90 s per voice, transcripts for cloning) and a voice consent form (scope, what we won't do, storage, withdrawal with 30/60-day deletion and re-voice, signatures). | Schema validation passed; rendered through Word and every page checked. | this commit | The form names Foundation for Resilience Actions (from the app footer); needs legal/HR review before use (DPDP Act). Retention periods are proposals. |
 | CHG-1130 | APPLIED (user-confirmed) | `docs/tutorials/0[1-7]*/script.yaml`, `docs/tutorials/README.md`, `qa/harness/tutorial-recorder.mjs`, `qa/harness/tutorial_tts.py`, `qa/harness/tutorial_compose.py`, `qa/harness/tutorial_accent_check.py` (new), `qa/.gitignore`, `qa/README.md`, `docs/HANDOFF.md` | Video tutorials: learner/teacher duet in all eight videos; per-role and per-beat voice rate/pitch; screenshot and TTS retries; conditional clicks (`unless_visible`/`if_visible`); hidden file-input uploads; compositor guard for an empty capture. Capture fixes: video 4 Save dialog field (unlabelled, prefilled), video 5 (warning needs a prior selection; inputs by placeholder), video 6 (the Ranking Table has no hide-columns or download buttons), video 7 (the legend gear toggles the settings box and Apply leaves it open). Accent checker added. | Renders of the pre-duet scripts: videos 1, 6 and 8 with 0 failed beats; 4, 5 and 7 failures fixed in the scripts (not re-rendered as duets yet). Accent checker validated 7/7 on controls. | this commit | User 2026-12-10: duet everywhere; edge-tts too flat; Qwen descriptions sound American (confirmed by the checker); clone real South Indian speakers. GPU venv `qa/.venv-tts` (gitignored). |
 | CHG-1131 | APPLIED (user-confirmed) | `assistant/design_c13_need_finding.md` (new), `MANIFEST.md`, `docs/HANDOFF.md` | C-13 design for the build, following the 2026-12-09/10 decisions: model reads clarity, other readings and the need; code builds options with runnable plans, tracks settled slots, enforces the three-question limit, adds show_me once a place is known, writes the restatement from the plan; answer fields the wave 2 scorer reads; six-step build order. | Doc-only. | this commit | Next: step 1 (`plan_is_runnable`, answer fields with mode derived from today's behaviour). |
+| CHG-1143 | APPLIED (user-confirmed) | `docs/HANDOFF.md` | Ask IRT HANDOFF section brought up to date for wave 2: heading, where it stands (settled rulings, wave 1 close, wave 2 done and open items, noise band), the stale 2026-12-05 review note and work queue pruned to what is still open; resume checklist points at the capability map and the C-13 design. | Doc-only. | this commit | Next: C-13 build step 1. |
 | CHG-1125 | APPLIED (user-confirmed) | `docs/tutorials/0*/script.yaml` (all rewritten), `docs/tutorials/08_key_terms/` (new), `docs/tutorials/README.md`, `qa/harness/tutorial-recorder.mjs`, `qa/harness/tutorial_tts.py`, `qa/harness/tutorial_compose.py`, `MANIFEST.md`, `docs/HANDOFF.md` | Video tutorials: beat-based scripts (one sentence per beat with its own voice clip, highlight, actions and checks, so highlights change when the voice names the target); narration rewritten for speech, with terms defined at first use; new Key terms video (08) as a learner (Prabhat) / teacher (Neerja) duet; per-beat voice roles, segment zoom, gentle drift, pointer resting on small highlights; `css`/`contains`/`parent`/`expand` targets; the recorder always writes its capture. Video 6 no longer describes hide-columns or download buttons the Ranking Table doesn't have. | Video 1 re-rendered: 33/33 beats show the named target (frame review). Full eight-video render was running at commit time. | this commit | Label shared with the Ask IRT CHG-1125 (`6435fe4`); hashes differ. User 2026-12-10: duet = inquisitive learner (Prabhat) and patient teacher (Neerja); scope beyond video 8 still to confirm. |
 | CHG-1126 | APPLIED (user-confirmed) | `india_resilience_tool/assistant/{answer_brief,briefing,loop}.py`, `docs/HANDOFF.md` | Writing step aimed at the plain-language causes (general, not item-targeted): the brief carries 'when' (period and scenario in words, stated in the opening) and a glossary of fixed plain explanations for model terms used; the prompt asks for units on every value and change and the key points in the writer's own words; briefing summary rewritten with units and the scenario ('Night-time heat changes the most: ... a rise of about 45 nights'); the briefing reply names the files instead of a long path. | 301 tests pass. Two runs: journey 22/25 and 23/25, dev+probe 128 and 125/151, hard jargon 0, errors 0; wave 2 set 10/43 (planning failures on vague openers, C-13 territory). Plain-language grade (separate session, full text): 2.22 -> 2.39; 21 threes, 33 twos, 0 ones; remaining: scenario codes left unexplained in follow-ups (11), wet-bulb and humid heat unexplained (9), briefing reply wording (7), statistical jargon (4), the metric-choice reason line (4). | this commit | Next iteration on those causes, then re-explaining (phase 3) and C-13. |
 | CHG-1127 | APPLIED (user-confirmed) | `india_resilience_tool/assistant/{checks,loop,answer_brief,briefing}.py`, `tests/test_assistant_loop.py`, `docs/HANDOFF.md` | Code adds a scenario's meaning after its first mention when the written text omits it (`explain_scenarios`); a send-back version was tried first and rejected: the model omitted the meaning in over half of first drafts, so send-backs rose from about 20 to 118 per dev run and medians by about 1.4 s for the same answers. Glossary entries for wet-bulb, WBGT, paired difference and window; briefing reply says 'nights a year' for night measures, 'All N models', and no file names. | 302 tests pass (1 new). Two runs: journey 23/25 and 22/25, dev+probe 128 and 127/151, hard jargon 0, errors 0; medians journey 6.5 and 6.7 s, dev 5.7 s. Plain-language grade (separate session): 2.39 -> 2.41 (22 threes, 32 twos); remaining: wet-bulb not explained (10), briefing summary wording (7), statistical terms (6), the metric-choice reason line (4), model counts without what they count (4). | this commit | Next: code adds the wet-bulb explanation like the scenario meaning; briefing summary fixes. |
@@ -280,49 +281,48 @@ Add sections per file as needed:
 - [ ] Map labels (CHG-1001, `qa/reports/us-map-label-zoom.md`): vendor requirement not yet sent. Open rulings: show district names in the national view? keep state names when zoomed in or hand over to districts at a set zoom?
 - [ ] Curated Data Sets (CHG-1115, `qa/reports/us-curated-datasets-flow.md`): should behave like uploaded coordinates once chosen; short vendor message drafted 2026-12-10, not yet sent. Decide later whether several sets can be combined.
 
-### IRT assistant prototype (active, CHG-1001..1087, 1069a-d, 1084 phase 1 and D4, 1099-1101, 2026-12-08)
+### IRT assistant prototype (active, wave 2: CHG-1115..1131, 2026-12-10..12)
 
-**Direction (2026-12-08, CHG-1104):** build against the journeys, factored into components
-(`docs/ask_irt_capability_map.md`). Decided: R-1 product statement adopted with edits; district
-journey first (R-7 superseded); district briefing first for Ask IRT, shipped in wave 1 with gaps
-labelled (R-5); twelve-component list stands. Before wave 1 code: approve the district journey test
-set, the district briefing template, wave 1 exit criteria and a CHG-1082 design; run the held-out
-milestone; confirm D2 and D3 (CHG-1084 design §9). **Done 2026-12-08 (CHG-1105):** district journey
-acceptance set `assistant/evaluations/journey_district_v1.json` (27 items, Nagpur, Wardha, Cuttack) and the
-district briefing template `docs/briefing_templates.md` approved. Baseline gaps found: block rankings cannot
-be scoped to a district; a new question after a block ranking inherits the block level. Still before wave 1
-code: wave 1 exit criteria are fixed in the set; a CHG-1082 design; the held-out milestone; a held-out
-journey set written by a fresh session (both started 2026-12-08 in separate agent sessions). D2 confirmed and
-D3 decided 2026-12-08 (keep the named-metric rule except for "hot days"; implemented as CHG-1106).
-Held-out milestone done 2026-12-08 (CHG-1107): GPT-OSS 11-12/30, Qwen 3.8 16/30; should-ask 0/4 needs a ruling. Sealed
-held-out journey set written (14 items, outside the repo) and awaits the user's label review. CHG-1082 design
-(`assistant/design_chg1082_plain_answers.md`): D1-D5 decided 2026-12-08 (split, write and check, no streaming,
-SSP2-4.5 and 2040-2060 approved as standard defaults, profile and screen written by the model). J3-08 comparison
-label fixed (historical 1990-2010).
-CHG-1082 phase 1 done 2026-12-08 (plain code-written answers, hard jargon 18/20 -> 0/23 on the journey set). Next:
-gap fixes in order: follow-ups (done 2026-12-09, CHG-1084 phase 3), block ranking within a district (done 2026-12-09, CHG-1109), blocks as places (done 2026-12-09, CHG-1110), briefing engine (done 2026-12-09, CHG-1111);
-observed data out of scope (CHG-1112, J3-16 out of the exit; wave 1 about 22/25 on two runs). Journey tuning frozen. Wave order revised (CHG-1113). Wave 1 closed 2026-12-10 with gaps logged
-(CHG-1114: held-out 10/14 and 9/14, metric 3-4/7; plain language 2.07 on openings); wave 2 = C-13 need-finding, CHG-1082 phases 2-3, C-14a IRT terms;
-rulings R-2, R-3, R-4, R-6 to be asked at the start of wave 2.
+**Where it stands (2026-12-12).** Build follows the journeys and components in
+`docs/ask_irt_capability_map.md` (waves revised CHG-1113). Settled: R-1 (product statement), R-3
+(fingerprint: J1/J2 table, fixed 1990-2010 quintiles plus a beyond-range band above the top 1 %),
+R-4 (adopted for Ask IRT), R-6 (map without login, Ask IRT probably behind login), R-5 (district
+briefing first), baselines (AGENTS.md note). Open rulings: R-2.
+
+**Wave 1 (closed with gaps 2026-12-10, CHG-1114).** District journey, blocks as places, block
+rankings within a district, follow-ups, briefing engine (CHG-1105..1112); observed-record questions
+out of scope (CHG-1112). Held-out journey set 10/14 and 9/14 (metric choice 3-4/7); plain language
+2.07 on openings. Gaps carried into wave 2.
+
+**Wave 2 = C-13 need-finding, CHG-1082 phases 2-3, C-14a IRT terms.** Standing commit approval for
+each wave 2 CHG (user, 2026-12-10; extended 2026-12-12 to finishing the wave without check-ins).
+- [x] Start and test set: scorer keeps full answers (CHG-1115); plain names for all 60 metrics
+  (CHG-1116); wave 2 acceptance set `assistant/evaluations/conversation_wave2_v1.json`, 43 items,
+  with an 18-item sealed held-out set outside the repo (CHG-1117; C-13 decisions Q1-Q4); scorer
+  checks for the wave 2 labels (CHG-1118, baseline 4/43).
+- [x] Plain names in every answer (CHG-1119, 10/43).
+- [x] CHG-1082 phase 2: code-built answer brief, model-written answer (CHG-1123, 11/43); blank
+  WBGT rows explained (CHG-1125); writing-step fixes CHG-1126..1129, plain-language grade
+  2.22 -> 2.65 (target 2.5).
+- [x] CHG-1082 phase 3, re-explaining (CHG-1130): journey 24/25 on both runs, dev+probe 127 and
+  126/151, wave 2 set 12/43.
+- [x] C-13 design `assistant/design_c13_need_finding.md` (CHG-1131), six-step build order.
+- [ ] C-13 build steps 1-5 (answer fields and `plan_is_runnable`; alternative readings; guided
+  questions; restatement; declines that offer what IRT can show), then C-14a IRT terms (step 6).
+- [ ] Wave 2 exit: journey set and dev+probe within noise on two runs, wave 2 set, latency budget,
+  then the sealed wave 2 held-out graded by a fresh session (never opened in a build session).
+
+Noise band for comparisons: journey 21-24/25, dev+probe 125-129/151.
 
 **Chat interface (2026-12-08):** Chainlit page added (CHG-1099 step hook, CHG-1100 page; `chainlit run india_resilience_tool/app/chainlit_app.py`). Streamlit Ask IRT view retired and the dashboard tab links to the page (CHG-1101); no login, by the user's decision. Open: feedback and history (data layer).
 
-**Next session starts with a review (user, 2026-12-05):** look back at the work done and reconsider what Ask IRT
-is building before taking up the queue below. Scores at `acb1405`: GPT-OSS 20B low probe 38-39/44 common, dev
-87-91/101; Qwen 3.8 27B off probe 42/44, dev 95/101 (142/151 overall at CHG-1069b); held-out still only the
-2026-12-02 baseline (10/30).
-
-Work queue at 2026-12-05 (not started; order proposed, to be revisited in the review):
-1. BL-0045: T35-T37 daily-question reading (deliver fixes where only daily reading sees them).
-2. CHG-1084 phase 2: remove the code phrase readers (scenario and period phrase lists, whole-question filling), daily scenario from the model, `about_risk` and `about_present` flags; rewrite the ARCHITECTURE runtime flow. Watch quote send-backs against the 10 % kill line.
-3. CHG-1084 phase 3: `follow_up_changes` replaces `selection_only` (may fold into CHG-1082).
-4. Retire probe v1 into the dev set and write probe v2 (v1 has informed several decisions).
-5. Held-out milestone: a fresh session grades the sealed set on GPT-OSS 20B and Qwen 3.8.
-6. CHG-1082: the model writes the visible answer from a code-built brief; code checks numbers, claims, disclosures and jargon (also fixes "29.4 percentage points", raw column names, "ssp585 2020-2040" in answers; clears most "other" send-backs).
-7. Daily data expansion (user priority): BL-0038 with CHG-1045. CHG-1007 (IMD observations) dropped (user decision 2026-12-09, CHG-1112).
-8. Deferred: metric-step decline option (T38, T44; matters at medium reasoning only); D123 picks TN90p (likely the CHG-1069d label); start-up check that the requested Ollama thinking level is valid for the model (unknown levels silently run at the default).
-9. Features: two scenarios or periods side by side (P3, D208); rank by change (CHG-1071, method ruling needed); missing daily data sends the plan back (CHG-1070); model range in period comparisons; single-period value task; numbers in clarifying options (T33, T34; ruling R08).
-10. Housekeeping: refresh `docs/pytest_baseline_failures.md` after a full-suite run; `metric_cards.py` docstring and unused `CONCERN_DEFAULTS`; prune stale items in this section.
+**Still open from the 2026-12-05 queue** (the rest is done or superseded by the waves):
+BL-0045 (T35-T37 daily-question reading); CHG-1084 phase 2 (remove the remaining code phrase
+readers); retire probe v1 into the dev set and write probe v2; daily data expansion (BL-0038 with
+CHG-1045, data track); features: two scenarios or periods side by side (P3, D208), rank by change
+(CHG-1071, method ruling needed), missing daily data sends the plan back (CHG-1070), numbers in
+clarifying options (T33, T34); housekeeping: refresh `docs/pytest_baseline_failures.md`,
+`metric_cards.py` docstring and unused `CONCERN_DEFAULTS`.
 
 Settings in force: development at low reasoning everywhere (GPT-OSS 20B main, Qwen 3.8 27B thinking off second);
 per-step reasoning available (`step_think`, scorer `--task-think`); `OLLAMA_NUM_PARALLEL=2`; Ollama at 127.0.0.1.
@@ -408,8 +408,8 @@ per-step reasoning available (`step_think`, scorer `--task-think`); `OLLAMA_NUM_
 
 ### IRT assistant prototype
 
-0) Start with `assistant/ARCHITECTURE.md` "Direction" (2026-11-24 rulings) and `assistant/evaluations/EVALUATION_PROTOCOL.md`; they override older sections.
-1) Read `assistant/evaluations/irt_vs_cravis_assessment.md` §10 (round-2 scores and R2-P01..P08), then `assistant/ARCHITECTURE.md` §15.7 status tables.
+0) Read the "IRT assistant prototype (active, wave 2 ...)" section above, then `docs/ask_irt_capability_map.md` §4 (waves, exit rules) and `assistant/design_c13_need_finding.md` (C-13 build order). `assistant/ARCHITECTURE.md` "Direction" and `assistant/evaluations/EVALUATION_PROTOCOL.md` hold the standing rulings.
+1) Measuring a change: journey set, dev set and paraphrase probe twice, wave 2 set once (`python -m tools.diagnostics.assistant_tuning_score --think low --daily-dir D:\projects\india_resilience_tool\scratch\daily_climate_pilot\chg0988 --set <sets> --out <file>`); never open `D:\projects\irt_heldout\` in a build session.
 2) Ollama must run on Windows (model `gpt-oss:20b`); WSL cannot reach port 11434, so use the Windows irt python:
    `export PYTHONIOENCODING=utf-8 WSLENV=PYTHONIOENCODING; P=/mnt/c/Users/22015611/AppData/Local/miniconda3/envs/irt/python.exe`
    `$P -m india_resilience_tool.assistant.cli --chat` (a reply to a clarification resumes the question; `--trace` shows rejected plans).
