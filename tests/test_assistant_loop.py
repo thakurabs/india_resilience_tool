@@ -1565,7 +1565,7 @@ def test_a_runnable_option_passes_the_planners_checks(bundle: Path) -> None:
     {"scenario": "historical"},                                                 # historical runs are 1990-2010
     {"task": "threshold_crossing"},                                             # needs the user's number
     {"task": "compare_places"},                                                 # needs two places
-    {"task": "rank", "places": [], "state": None},                              # a ranking needs an area
+    {"task": "rank", "places": [], "state": None, "level": "block"},            # a block ranking needs an area
     {"task": "compare_periods", "metrics": [FLOOD]},                            # a snapshot has no periods
 ])
 def test_an_option_the_planner_would_reject_is_not_runnable(bundle: Path, change: dict) -> None:
@@ -1716,13 +1716,16 @@ def test_the_clarity_reading_runs_beside_an_unchanged_task_prompt(bundle: Path) 
     assert any(step["step"] == "clarity" for step in answer.trace)
 
 
-def test_no_clarity_reading_for_a_follow_up(bundle: Path) -> None:
-    model = _RoutingModel([_task("profile", places=["Nagpur"])], {"clarity": "goal_only", "need": None, "families": []})
+def test_a_follow_up_uses_only_the_term_reading(bundle: Path) -> None:
+    # CHG-1147: the reading runs for follow-ups too, but a follow-up is never guided or given alternatives.
+    model = _RoutingModel([_task("profile", places=["Nagpur"])],
+                          {"clarity": "clear", "need": None, "families": [], "term": None})
     assistant = Assistant(model, bundle, slugs=(*METRICS, FLOOD), warm_up=False)
     first = assistant.ask("What should Nagpur plan for?")
+    model.clarity = {"clarity": "goal_only", "need": "a plan", "families": [], "term": None}
     model.replies[:] = [_task("profile", places=["Wardha"])]
     second = assistant.ask("And Wardha?", previous=first.plan)
-    assert not any(step["step"] == "clarity" for step in second.trace)
+    assert second.kind == "analysis" and second.plan.clarity is None and second.mode == "answer"
 
 
 def test_a_tapped_reading_runs_its_plan_with_the_changed_slot_as_the_users_choice(bundle: Path) -> None:
@@ -1745,3 +1748,65 @@ def test_a_follow_up_whose_hazard_groups_changed_goes_through_the_metric_step(bu
     second = assistant.ask("How about extreme heat days under high emissions?", previous=first.remember_plan(None))
     assert second.plan.metric.slug == SLUG
     assert not any(step["step"] == "metrics_kept" for step in second.trace)
+
+
+def test_a_term_question_planned_as_a_clarification_gets_the_reviewed_explanation(bundle: Path) -> None:
+    # W2-21 class: the task step asked "which aspect of SSP2-4.5?"; the term reading routes it to §2.1.
+    ask = _task("clarify", clarify_question="Which aspect?", clarify_options=["Emissions", "Policy"])
+    model = _RoutingModel([ask], {"clarity": "clear", "need": None, "families": [], "term": "scenarios"})
+    answer = Assistant(model, bundle, slugs=(*METRICS, FLOOD), warm_up=False).ask("What does SSP2-4.5 mean?")
+    assert answer.kind == "analysis" and answer.plan.method_subject == "irt_term"
+    assert answer.explanation == {"status": "reviewed", "sections": ["2.1"]}
+
+
+def test_a_measure_definition_follow_up_explains_the_previous_measure(bundle: Path) -> None:
+    model = _RoutingModel([_task("rank", state="Alpha", families=["daytime heat"]), _choose(SLUG), "Akola leads."],
+                          {"clarity": "clear", "need": None, "families": [], "term": None})
+    assistant = Assistant(model, bundle, slugs=(*METRICS, FLOOD), warm_up=False)
+    first = assistant.ask("Rank Alpha districts by extreme heat days.")
+    model.clarity = {"clarity": "clear", "need": None, "families": [], "term": "measure_definition"}
+    model.replies[:] = [_task("method"), {"kind": "choose", "metrics": [], "subject": "composite_index", "term": None}]
+    second = assistant.ask("What exactly counts as an extreme heat day?", previous=first.remember_plan(None))
+    assert second.plan.method_subject == "published_metric" and second.plan.metrics[0].slug == SLUG
+    assert second.explanation["status"] == "reviewed"
+
+
+def test_a_daily_count_at_a_published_threshold_over_a_published_period_is_sent_back(bundle: Path) -> None:
+    daily = {"variable": "tasmax", "first_year": 2040, "last_year": 2060, "months": [], "statistic": "count",
+             "operation": "series", "daily_comparator": ">", "daily_value": 35, "annual_comparator": None,
+             "annual_value": None}
+    assistant, _ = _assistant(bundle, [_task("daily", places=["Wardha"], daily=daily),
+                                       _task("compare_periods", places=["Wardha"], period="2040-2060",
+                                             evidence=_evidence(period="in 2040-2060")),
+                                       _choose(SLUG), "Wardha gets more very hot days."])
+    answer = assistant.ask("How many days above 35 °C will Wardha have in 2040-2060?")
+    sent_back = [s for s in answer.trace if s["step"] == "task" and s["errors"]]
+    assert sent_back and "published metric" in sent_back[0]["errors"][0]
+    assert answer.plan.task == "compare_periods" and answer.plan.metric.slug == SLUG
+
+
+def test_a_guided_reply_read_as_advice_stays_in_the_guided_conversation(bundle: Path) -> None:
+    # W2-02 class (2026-12-12): the place given in reply to the guided question was planned as advice.
+    model = _RoutingModel([_task("clarify", families=["daytime heat"])],
+                          {"clarity": "goal_only", "need": "a heat plan", "families": ["daytime heat"], "term": None})
+    assistant = Assistant(model, bundle, slugs=(*METRICS, FLOOD), warm_up=False)
+    first = assistant.ask("We are starting our district heat plan. Can you help?")
+    model.replies[:] = [_task("advice", places=["Wardha"])]
+    second = assistant.ask("Wardha district.", pending=first.pending)
+    assert second.mode == "guided_question" and second.question_slot == "hazard_detail"
+
+
+def test_advice_read_as_clear_is_declined_with_the_profile(bundle: Path) -> None:
+    model = _RoutingModel([_task("advice", places=["Wardha"])],
+                          {"clarity": "clear", "need": None, "families": [], "term": None})
+    answer = Assistant(model, bundle, slugs=(*METRICS, FLOOD), warm_up=False).ask(
+        "Which interventions would reduce heat deaths in Wardha?")
+    assert answer.mode == "decline" and answer.table is not None
+
+
+def test_a_briefing_focus_question_is_kept_when_the_reading_is_partly_clear(bundle: Path) -> None:
+    # J3-20 regression (2026-12-12): the partly-clear fallback replaced the briefing's focus question with a profile.
+    model = _RoutingModel([_task("briefing", places=["Wardha"])],
+                          {"clarity": "partly_clear", "need": None, "families": [], "term": None})
+    answer = Assistant(model, bundle, slugs=(*METRICS, FLOOD), warm_up=False).ask("Prepare a district briefing for Wardha.")
+    assert answer.kind == "clarify" and answer.plan.task == "briefing"

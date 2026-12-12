@@ -479,6 +479,8 @@ class Plan:
     clarity: Optional[str] = None
     #: The user's purpose in a few of their words, for the restatement (goal-only conversations).
     need: Optional[str] = None
+    #: The clarity reading's term (C-14a): an IRT term id, "measure_definition", "other" or None.
+    term_reading: Optional[str] = None
 
     @property
     def metric(self) -> Optional[MetricEntry]:
@@ -644,7 +646,7 @@ class Planner:
         reading_trace: list[dict[str, Any]] = []
         reader = None
         if self.read_clarity_step and turn.previous is None:
-            # The clarity reading runs alongside the task call (C-13); a new question or a reply to a question only.
+            # The clarity reading runs alongside the task call for a new question or a reply (C-13).
             reader = threading.Thread(target=lambda: reading.update(self.read_clarity(turn, reading_trace)),
                                       name="irt-clarity", daemon=True)
             reader.start()
@@ -656,8 +658,12 @@ class Planner:
                 reader = None
                 trace.extend(reading_trace)
             if reading.get("clarity") in CLARITY:
-                raw["clarity"], raw["need"] = reading["clarity"], reading.get("need")
-                if reading["clarity"] in ("goal_only", "show_me") and not raw.get("families"):
+                follow_up = turn.previous is not None
+                raw["clarity"] = None if follow_up else reading["clarity"]
+                raw["need"] = None if follow_up else reading.get("need")
+                raw["term"] = reading.get("term")
+                if (raw["clarity"] in ("goal_only", "show_me") or raw.get("task") == "unsupported") and not raw.get("families"):
+                    # Goal-only messages and declines use the hazards the reading found (guided slots, offers).
                     raw["families"] = [f for f in reading.get("families") or [] if f in FAMILIES]
             resolved.clear()
             errors, plan = self._check_task(raw, turn)
@@ -665,6 +671,7 @@ class Planner:
                 # The model's reading of the question (C-13, CHG-1145); code acts on it in the answer loop.
                 plan.clarity = raw.get("clarity") if raw.get("clarity") in CLARITY else None
                 plan.need = (raw.get("need") or "").strip() or None
+                plan.term_reading = raw.get("term") if raw.get("term") in (*TERM_IDS, "measure_definition") else None
             resolved["plan"] = plan
             return errors
 
@@ -673,6 +680,12 @@ class Planner:
             return None, errors
         plan: Plan = resolved["plan"]
         previous = turn.previous
+        if (self.read_clarity_step and previous is not None and not plan.follow_up_changes == ["wording"]
+                and (plan.kind != "analysis" or plan.task == "method" or set(plan.follow_up_changes) <= {"statistic"})):
+            # A follow-up that could be a term question (a clarification, a decline, a method plan, or no change but
+            # the statistic) gets the reading afterwards, for its term only (C-14a, CHG-1147); other follow-ups skip it.
+            term = self.read_clarity(turn, trace).get("term")
+            plan.term_reading = term if term in (*TERM_IDS, "measure_definition") else None
         if (previous is not None and previous.last_brief and plan.kind == "analysis"
                 and plan.follow_up_changes == ["wording"]):
             # Re-explaining (CHG-1082 phase 3, CHG-1130): only the wording changes, by the model's own reading, so the
@@ -709,22 +722,29 @@ class Planner:
 
     _CLARITY_PROMPT = (
         "You read a message to a climate data assistant for Indian districts and blocks and say how clear it is. "
-        "Return JSON with three fields.\n"
-        "clarity: goal_only when the user describes a goal, a job they have or a worry without asking for a "
-        "particular result yet; partly_clear when they ask something answerable but leave open which hazard, "
-        "which time or which comparison they mean, so a different reading would give a different answer (a "
-        "short question naming a place and a broad hazard such as heat, rain or drought, without saying which "
-        "measure, is partly_clear); clear when the result they want is plain, even if no period or scenario is "
-        "given; show_me when the user asks "
-        "you to just show something or to choose for them.\n"
+        "Return JSON with four fields.\n"
+        "clarity: goal_only when the user states a goal, a job they have or a worry and asks no question about a "
+        "result yet (at most whether you can help); a question asking which actions, interventions or policies to "
+        "take is clear, not goal_only; "
+        "partly_clear when the question names no specific measure, only a broad hazard (heat, rain, drought, "
+        "flooding) or no hazard at all, so different measures, periods or comparisons would give different "
+        "answers; clear when it names a specific measure (for example days above 35 °C, hot nights, the wettest "
+        "five days, drought months) or asks what a term means; show_me when the user asks you to just show "
+        "something or to choose for them.\n"
         "need: for goal_only or show_me, the user's purpose in a few of their own words, else null.\n"
         "families: the hazard groups the message names or clearly means, from: {families}; [] when it names none.\n"
-        "When an earlier exchange is shown, judge the conversation as it now stands. Return only the JSON.")
+        "term: only when the message asks what an IRT term or choice means or why IRT uses it (not when it asks for "
+        "results under a scenario, period or statistic), which one: scenarios (SSP2-4.5, SSP5-8.5, "
+        "emissions pathways), periods (the 20-year windows), baseline (the 1990-2010 reference), ensemble (the "
+        "median or mean of climate models), downscaling, measure_definition (what a measure counts or how it is "
+        "calculated), other (another term); null when it asks no such thing.\n"
+        "When an earlier exchange is shown, judge the latest message in that context. Return only the JSON.")
     CLARITY_SCHEMA: dict[str, Any] = {"type": "object", "properties": {
         "clarity": {"type": "string", "enum": list(CLARITY)},
         "need": _NULLABLE_STRING,
-        "families": {"type": "array", "maxItems": 4, "items": {"type": "string", "enum": list(FAMILIES)}}},
-        "required": ["clarity", "need", "families"]}
+        "families": {"type": "array", "maxItems": 4, "items": {"type": "string", "enum": list(FAMILIES)}},
+        "term": {"type": ["string", "null"], "enum": [*TERM_IDS, "measure_definition", None]}},
+        "required": ["clarity", "need", "families", "term"]}
 
     def read_clarity(self, turn: Turn, trace: list) -> dict[str, Any]:
         """The model's reading of how clear a message is, its purpose and the hazards it names (C-13, CHG-1145).
@@ -965,6 +985,15 @@ class Planner:
                             families=[f for f in raw.get("families") or [] if f in FAMILIES],
                             unsupported_category=category if category in UNSUPPORTED_CATEGORIES else "other",
                             unsupported_reason=(raw.get("unsupported_reason") or "").strip() or None)
+        daily = raw.get("daily") or {}
+        if (task == "daily" and daily.get("statistic") == "count" and daily.get("operation") == "series"
+                and daily.get("daily_value") in _PUBLISHED_YEARLY_COUNTS.get(daily.get("variable"), ())
+                and daily.get("daily_comparator") in (">", "≥") and not daily.get("months")
+                and f"{daily.get('first_year')}-{daily.get('last_year')}" in _PERIODS):
+            # A yearly count at a published threshold (days at or above 35 °C, nights above 25 °C) over a published
+            # period is a published metric, with block values and model ranges (structural check of the numbers).
+            return [f"days or nights beyond {daily['daily_value']:g}°C over the whole year are a published metric: use "
+                    "compare_periods (or rank), not daily"], None
         level = raw.get("level") or "district"
         state = raw.get("state")
         known_states = {place.state for place in self.places}
@@ -1075,14 +1104,6 @@ class Planner:
         elif turn.previous is not None and turn.previous.task == task:
             plan.limit = turn.previous.limit
         daily = raw.get("daily") or {}
-        if (task == "daily" and daily.get("statistic") == "count" and daily.get("operation") == "series"
-                and daily.get("daily_value") in _PUBLISHED_YEARLY_COUNTS.get(daily.get("variable"), ())
-                and daily.get("daily_comparator") in (">", "≥") and not daily.get("months")
-                and f"{daily.get('first_year')}-{daily.get('last_year')}" in _PERIODS):
-            # A yearly count at a published threshold (days at or above 35 °C, nights above 25 °C) over a published
-            # period is a published metric, with block values and model ranges (structural check of the numbers).
-            return [f"days or nights beyond {daily['daily_value']:g}°C over the whole year are a published metric: use "
-                    "compare_periods (or rank), not daily"], None
         if (task == "daily" and daily.get("variable") in ("tasmax", "tasmin", "tas")
                 and daily.get("statistic") in ("count", "spell") and daily.get("daily_value") is None):
             # "How many hot days" names a published hazard, not a custom daily count (CHG-1078).

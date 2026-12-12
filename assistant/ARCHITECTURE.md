@@ -152,7 +152,11 @@ One question passes through these steps (`loop.Assistant.ask`):
    (not a follow-up), `Planner.read_clarity` asks the model, in a separate small call that runs alongside the
    task step, how clear the message is (`clear`, `partly_clear`, `goal_only`, `show_me`), the user's purpose
    in their words and the hazards it names. The task prompt does not change: a combined schema was measured
-   and rejected because its example leaked into unrelated questions.
+   and rejected because its example leaked into unrelated questions. Since CHG-1147 the reading also says whether a
+   message asks what an IRT term or a measure means (`term`); a term question goes to its reviewed explanation
+   (`Assistant._route_term`), unless the task step read a change of scenario, period or place. A follow-up gets
+   the reading afterwards, for its term only, when it could be a term question (a clarification, a decline, a
+   method plan, or no change but the statistic); other follow-ups skip it, which keeps their time unchanged.
 3. **Task checks (code).** Places resolve to published districts (several
    matches become a clarification); state, level and place counts are checked
    per task, and a state named in the question but missing from a rank, screen

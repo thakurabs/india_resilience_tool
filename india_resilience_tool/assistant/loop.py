@@ -302,8 +302,8 @@ class Assistant:
             return None, [f"task {task} needs one place"]
         if task == "compare_places" and not (2 <= len(places) <= 10 and 1 <= len(slugs) <= 4):
             return None, ["compare_places needs two to ten places and one to four metrics"]
-        if task == "rank" and not (state or len(places) > 1):
-            return None, ["a ranking needs a state or several places"]
+        if task == "rank" and level == "block" and not (state or places):
+            return None, ["a block ranking needs a state or a district"]
         if state and state not in {p.state for p in self.places}:
             return None, ["the state is not published"]
         if level == "block" and task != "rank" and task not in BLOCK_PLACE_TASKS:
@@ -422,18 +422,22 @@ class Assistant:
                                    "place and what you want to know, for example \"Which blocks of Nagpur district get "
                                    "the most extreme heat days?\"",
                           trace=trace, seconds=time.perf_counter() - started)
+        plan = self._route_term(plan, previous, trace)
         original = turn.pending_question or question
         # A goal-only opener is guided; a question the task step reads as a method or term question is answered.
         goal_opener = (pending is None and previous is None and plan.clarity == "goal_only"
                        and plan.task != "method")
-        if plan.kind == "unsupported" and not ((goal_opener or guided) and plan.unsupported_category == "advice"):
-            # A goal stated as a request for help ("our heat plan: can IRT help?") reads as advice; with the model's
-            # goal-only reading it is guided instead (C-13), any other decline stands.
+        goal_advice = (goal_opener or guided) and plan.unsupported_category == "advice"
+        if plan.kind == "unsupported" and not goal_advice:
+            # A goal stated as a request for help ("our heat plan: can IRT help?"), or a reply inside a guided
+            # conversation, can read as advice; with the goal-only reading it is guided instead (C-13). A question
+            # asking which actions to take is read as clear by the clarity call, so it is declined (T43).
             return self._audit(self._decline(turn.words, plan, trace, started, previous))
         if guided or goal_opener:
             return self._guide(question, turn, plan, pending, trace, started)
-        if (plan.kind == "clarify" and plan.clarity == "partly_clear" and pending is None
+        if (plan.kind == "clarify" and plan.clarity == "partly_clear" and pending is None and plan.task != "briefing"
                 and plan.clarify_question not in PLACE_QUESTIONS and (plan.places or plan.state)):
+            # (A briefing's own focus question is kept: journey J3-20, 2026-12-12.)
             # Partly clear: answer the most likely reading with the standard choices, then offer others (design §1).
             spec = nf.standard_spec(list(plan.places), plan.state, nf.group_of(plan.families))
             standard, _ = self.plan_from_spec(spec) if spec else (None, [])
@@ -457,9 +461,32 @@ class Assistant:
                       "seconds": round(time.perf_counter() - t0, 2)})
         plan.analysis_method = result.method
         answer = self._answer(original, turn.words, plan, result, trace, started)
-        if plan.clarity == "partly_clear" and pending is None and answer.kind == "analysis":
+        if plan.clarity == "partly_clear" and pending is None and previous is None and answer.kind == "analysis":
             self._offer_readings(answer, plan)
         return self._audit(answer)
+
+    def _route_term(self, plan: Plan, previous: Optional[Plan], trace: list) -> Plan:
+        """A question about what an IRT term or a measure means goes to its reviewed explanation (C-14a, CHG-1147).
+
+        The model's term reading (from the clarity call) decides; code only routes: a known term to the
+        technical-note explanation, a measure definition to the method record of the measure in the plan or,
+        for a follow-up, of the previous answer's measure.
+        """
+        term = None if plan.reexplain else plan.term_reading
+        if plan.kind == "analysis" and set(plan.follow_up_changes) & {"scenario", "period", "comparison", "place"}:
+            term = None  # the task step read a change of scenario, period or place: a request for results (J3-03)
+        if term in terms.TERMS and not (plan.task == "method" and plan.method_subject == "irt_term"):
+            trace.append({"step": "term", "term": term, "replaces": plan.task})
+            return Plan("analysis", task="method", method_subject="irt_term", method_term=term, term_reading=term)
+        if term == "measure_definition" and not (plan.task == "method" and plan.method_subject == "published_metric"
+                                                 and plan.metrics):
+            metrics = list(plan.metrics) or (list(previous.metrics) if previous is not None else [])
+            if metrics:
+                trace.append({"step": "term", "term": term, "replaces": plan.task,
+                              "metrics": [m.slug for m in metrics]})
+                return Plan("analysis", task="method", method_subject="published_metric", metrics=metrics[:4],
+                            term_reading=term)
+        return plan
 
     # ----- C-13 need-finding (CHG-1145) ---------------------------------------------------------
     def _coastal(self, places: list[Place]) -> bool:

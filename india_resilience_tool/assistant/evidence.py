@@ -109,26 +109,28 @@ def indicator_method(slugs: list[str], catalogue: dict[str, MetricEntry], *, sub
     if subject == "composite_index" or not slugs:
         return ("IRT has no approved composite index: it publishes separate physical indicators, with no "
                 "component weights or composite input list. " + _EXTERNAL_INDEX, [])
-    parts, sections = [], []
+    parts, sections, labels = [], [], []
     for slug in slugs:
         metric, record = catalogue.get(slug), _METHODS.get(slug)
         if metric is None:
             continue
+        # The web tool's coded label goes to the method notes, not the visible text (user decision 2026-12-10).
+        labels.append(f"{metric.name} is called {metric.label} in the web tool.")
         if record is not None:
             sections.append(record.section)
-            parts.append(f"**{metric.name}** (web tool: {metric.label})\n\nInput series are {record.inputs}. {record.calculation} "
+            parts.append(f"**{metric.name}**\n\nInput series are {record.inputs}. {record.calculation} "
                          f"For illustration, {record.example[0].lower() + record.example[1:]}")
         else:
             card = CARDS_BY_SLUG.get(slug)
             summary = card.measures if card else metric.description
-            parts.append(f"**{metric.name}** (web tool: {metric.label})\n\n{summary} {metric.description} "
+            parts.append(f"**{metric.name}**\n\n{summary} {metric.description} "
                          "IRT has no worked calculation record for this indicator yet.")
     parts.append("District values use physical area overlap to average grid-cell results. Period means summarize "
                  "annual values for each model. A published ensemble mean weights available models equally. "
                  "When IRT calculates an ensemble median, each eligible model contributes one value. "
                  "These are spatial and model aggregation rules for climate-model outputs.")
     unique = list(dict.fromkeys(sections))
-    citations = [f"{_GUIDE}, §§2 and 4" + (f" and {', '.join(unique)}." if unique else "."),
+    citations = labels + [f"{_GUIDE}, §§2 and 4" + (f" and {', '.join(unique)}." if unique else "."),
                  f"Climate projection source — {_NASA}."]
     if bundle_manifest and bundle_manifest.is_file():
         try:

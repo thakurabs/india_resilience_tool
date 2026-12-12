@@ -280,9 +280,14 @@ def decline_offers(plan: Any, previous: Any = None) -> list[dict[str, Any]]:
                 hazard = GROUPS_BY_KEY[key]
                 offers.append({"label": f"Rank the districts of {state} on {measure_name(hazard.headline).lower()}",
                                "changes": ["task"], "maps_to": {**standard_spec([], state, hazard)}})
-    elif group is not None:
-        offers.append({"label": f"Which districts of India have the most {measure_name(group.headline).lower()}",
-                       "changes": ["task"],
-                       "maps_to": {"task": "rank", "metrics": [group.headline], "places": [], "state": None,
-                                   "level": "district", "period": DEFAULTS["period"], "scenario": DEFAULTS["scenario"]}})
+    else:
+        # No place: an all-India ranking on the headline measure of each hazard the question involves.
+        families = list(getattr(plan, "families", None) or [])
+        groups = [g for g in HAZARD_GROUPS if any(f in g.families for f in families)] or ([group] if group else [])
+        for hazard in groups[:2]:
+            offers.append({"label": f"Which districts of India have the most {measure_name(hazard.headline).lower()}",
+                           "changes": ["task"],
+                           "maps_to": {"task": "rank", "metrics": [hazard.headline], "places": [], "state": None,
+                                       "level": "district", "period": DEFAULTS["period"],
+                                       "scenario": DEFAULTS["scenario"]}})
     return offers[:3]
