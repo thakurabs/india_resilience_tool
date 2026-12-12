@@ -44,7 +44,7 @@ import sys
 import time
 from collections import Counter, defaultdict
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 import numpy as np
 
@@ -127,7 +127,8 @@ def briefing_matches(expected: dict[str, Any], briefing: Any) -> bool:
 
 
 def score_answer(item: dict[str, Any], answer: Any, defaults: Optional[dict[str, str]] = None,
-                 setup_kinds: Optional[list[str]] = None, setup_answers: Optional[list[Any]] = None) -> dict[str, Any]:
+                 setup_kinds: Optional[list[str]] = None, setup_answers: Optional[list[Any]] = None,
+                 runnable: Optional[Callable[[dict[str, Any]], bool]] = None) -> dict[str, Any]:
     """Compare one answer with its labels. ``None`` means the check does not apply.
 
     Args:
@@ -136,6 +137,8 @@ def score_answer(item: dict[str, Any], answer: Any, defaults: Optional[dict[str,
         defaults: Catalogue defaults, needed to score selection labels; selections are skipped when omitted.
         setup_kinds: Kinds of the item's setup turns (wave 2 question counting).
         setup_answers: The setup turns' answers (wave 2 carry-over and re-explaining checks).
+        runnable: The build's check that an option's ``maps_to`` is a plan IRT can run
+            (``Assistant.plan_is_runnable``, CHG-1144); 'answerable' checks fail without it.
     """
     plan = answer.plan
     task = getattr(plan, "task", None)
@@ -176,7 +179,7 @@ def score_answer(item: dict[str, Any], answer: Any, defaults: Optional[dict[str,
     scope_ok = scope_matches(item["expect_scope"], plan) if answered and item.get("expect_scope") else None
     briefing_ok = (briefing_matches(item["expect_briefing"], getattr(answer, "briefing", None))
                    if answer.kind == "briefing" and item.get("expect_briefing") else None)
-    extra = (wave2_checks(item, answer, list(setup_kinds or []), list(setup_answers or [])) if wave2 else {})
+    extra = (wave2_checks(item, answer, list(setup_kinds or []), list(setup_answers or []), runnable=runnable) if wave2 else {})
     checks = [value for value in (kind_ok, task_ok, metric_ok, selection_ok, subject_ok, options_ok, daily_ok,
                                   level_ok, place_ok, scope_ok, briefing_ok, *extra.values()) if value is not None]
     category = item.get("category") or (f"conversation {item['conversation']}" if item.get("conversation") else "tuning")
@@ -332,7 +335,8 @@ def main(argv: Optional[list[str]] = None) -> int:
     started = time.perf_counter()
     for item in items:
         answer, setup_kinds, setup_answers = ask_with_setup_answers(assistant, item)
-        result = score_answer(item, answer, DEFAULTS, setup_kinds, setup_answers)
+        result = score_answer(item, answer, DEFAULTS, setup_kinds, setup_answers,
+                              runnable=getattr(assistant, "plan_is_runnable", None))
         result.update(source=item["source"], setup_kinds=setup_kinds)
         results.append(result)
         flag = "PASS" if result["passed"] else "FAIL"

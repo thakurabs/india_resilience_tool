@@ -1207,6 +1207,8 @@ class Planner:
 
 
 _PERIODS = frozenset({"1990-2010", "2020-2040", "2040-2060", "2060-2080"})
+#: The published periods, for code outside the planner that builds plans (C-13 options, CHG-1144).
+PUBLISHED_PERIODS = _PERIODS
 #: Ranking or comparing places on a "risk" needs one focused question first (ruling 3, R03; CHG-1069a).
 RISK_SENSITIVE_TASKS = frozenset({"rank", "compare_places", "screen", "spatial_agreement"})
 _RISK_WORDS = re.compile(r"\brisk(?:s|y)?\b", re.IGNORECASE)

@@ -1538,3 +1538,42 @@ def test_a_re_explanation_with_a_new_number_is_sent_back(bundle: Path) -> None:
     second = assistant.ask("Say it more simply.", previous=first.remember_plan(None))
     attempts = [step for step in second.trace if step["step"] == "explain"]
     assert attempts[0]["unverified"] == ["999"] and "999" not in second.text
+
+
+# ----- C-13 runnable plans and answer modes (CHG-1144) ------------------------------------------------
+def _spec(**fields) -> dict:
+    base = {"task": "compare_periods", "metrics": [SLUG], "level": "district", "state": None,
+            "places": [{"state": "Alpha", "district": "Wardha", "block": None}], "period": "2040-2060",
+            "scenario": "ssp245"}
+    return {**base, **fields}
+
+
+def test_a_runnable_option_passes_the_planners_checks(bundle: Path) -> None:
+    assistant, _ = _assistant(bundle, [])
+    assert assistant.plan_is_runnable(_spec())
+    plan, errors = assistant.plan_from_spec(_spec(), user_slots=("horizon",))
+    assert not errors and plan.places[0].district == "Wardha" and plan.compare_period == "1990-2010"
+    assert plan.origins["period"].origin == "user" and plan.origins["scenario"].origin == "default"
+
+
+@pytest.mark.parametrize("change", [
+    {"metrics": ["not_a_metric"]},                                              # not permitted
+    {"places": [{"state": "Alpha", "district": "Nowhere", "block": None}]},     # does not resolve
+    {"places": [{"state": None, "district": "Akola", "block": None}]},          # ambiguous without its state
+    {"period": "2050-2070"},                                                    # not published
+    {"scenario": "historical"},                                                 # historical runs are 1990-2010
+    {"task": "threshold_crossing"},                                             # needs the user's number
+    {"task": "compare_places"},                                                 # needs two places
+    {"task": "rank", "places": [], "state": None},                              # a ranking needs an area
+    {"task": "compare_periods", "metrics": [FLOOD]},                            # a snapshot has no periods
+])
+def test_an_option_the_planner_would_reject_is_not_runnable(bundle: Path, change: dict) -> None:
+    assistant, _ = _assistant(bundle, [])
+    assert not assistant.plan_is_runnable(_spec(**change))
+
+
+def test_every_answer_carries_its_mode(bundle: Path) -> None:
+    assistant, _ = _assistant(bundle, [_task("profile", places=["Akola"])])
+    assert assistant.ask("Tell me about Akola").mode == "guided_question"
+    assistant, _ = _assistant(bundle, [_task("advice", places=["Nagpur", "Wardha"])])
+    assert assistant.ask("What should Nagpur and Wardha do about heat deaths?").mode == "decline"

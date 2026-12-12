@@ -34,14 +34,16 @@ from india_resilience_tool.assistant.answer_brief import brief_for_prompt, build
 from india_resilience_tool.assistant.checks import (analysis_claim_errors, hard_jargon, has_bracketed_code,
                                                     explain_scenarios, explain_terms, unit_wording_problems,
                                                     unsupported_claims)
-from india_resilience_tool.assistant.context import DEFAULT, REVIEWED_DEFAULTS, USER
+from india_resilience_tool.assistant.context import DEFAULT, REVIEWED_DEFAULTS, USER, Choice
 from india_resilience_tool.assistant.daily_climate import execute_daily_query
 from india_resilience_tool.assistant.data import BundleReader
 from india_resilience_tool.assistant.sources import resolve_sources
 from india_resilience_tool.assistant.llm import ChatModel, ModelError
 from india_resilience_tool.assistant.metric_cards import CARDS_BY_SLUG
 from india_resilience_tool.assistant.model_policy import daily_excluded_models
-from india_resilience_tool.assistant.planner import Plan, Planner, Turn
+from india_resilience_tool.assistant.data import Place
+from india_resilience_tool.assistant.planner import (BLOCK_PLACE_TASKS, METRIC_TASKS, PUBLISHED_PERIODS, SCENARIOS,
+                                                     SINGLE_PLACE_TASKS, Plan, Planner, Turn)
 from india_resilience_tool.assistant.rules import rules_for
 from india_resilience_tool.data.daily_climate import DailyClimateReader
 
@@ -98,6 +100,20 @@ class Answer:
     brief: Optional[dict[str, Any]] = None
     #: "standard", or "simple" for a re-explained answer (CHG-1130).
     register: Optional[str] = None
+    #: C-13 behaviour of this turn (design_c13_need_finding.md §4): answer, answer_with_alternatives,
+    #: guided_question, restate or decline; set for every answer by ``ask`` (CHG-1144).
+    mode: Optional[str] = None
+    #: Guided-question options, each ``{label, slot, maps_to, free_text}``; ``maps_to`` is a runnable plan.
+    options: list[dict[str, Any]] = field(default_factory=list)
+    #: The slot a guided question asks about (place, hazard, hazard_detail, horizon, ...).
+    question_slot: Optional[str] = None
+    #: Other readings offered after an answer or a decline, each ``{label, changes, maps_to}``.
+    alternative_readings: list[dict[str, Any]] = field(default_factory=list)
+    #: The understood need restated on the first answer of a goal-only conversation
+    #: (``{text, places, metrics, period, scenario, purpose}``).
+    restate: Optional[dict[str, Any]] = None
+    #: For an IRT-term or method answer: ``{status, sections}`` from the technical guidance note (C-14a).
+    explanation: Optional[dict[str, Any]] = None
 
     def remember_plan(self, previous: Optional[Plan]) -> Optional[Plan]:
         """Keep the latest analysis or briefing for follow-up questions."""
@@ -117,6 +133,19 @@ class _LiveTrace(list):
             self._on_step(step)
         except Exception:  # noqa: BLE001 - a display hook must never change or stop an answer
             _LOG.warning("Ask IRT on_step hook failed for step %r", step.get("step"), exc_info=True)
+
+
+def derive_mode(answer: "Answer") -> str:
+    """The C-13 mode of an answer from its kind and fields (design §4)."""
+    if answer.kind == "clarify":
+        return "guided_question"
+    if answer.kind == "unsupported":
+        return "decline"
+    if answer.restate and answer.restate.get("text") and answer.restate["text"] in (answer.text or ""):
+        return "restate"
+    if answer.alternative_readings:
+        return "answer_with_alternatives"
+    return "answer"
 
 
 def _second_person(text: str) -> str:
@@ -206,6 +235,80 @@ class Assistant:
         """Startup report: which bundle and daily series this assistant reads (CHG-1046)."""
         return self.sources.report(len(self.catalogue))
 
+    # ----- runnable plans (C-13, CHG-1144) ------------------------------------------------------
+    #: Tasks an option or alternative reading may map to: the analysis tasks that need no user number.
+    OPTION_TASKS = frozenset({"profile", "rank", "compare_places", "compare_periods", "model_agreement"})
+
+    def _spec_places(self, spec: dict[str, Any]) -> Optional[list[Place]]:
+        """The published places a ``maps_to`` names, or None when any does not resolve exactly."""
+        found: list[Place] = []
+        for item in spec.get("places") or []:
+            if not isinstance(item, dict):
+                return None
+            pool = self.planner.blocks() if item.get("block") else self.places
+            match = [p for p in pool if p.state == item.get("state") and p.district == item.get("district")
+                     and (p.block or None) == (item.get("block") or None)]
+            if len(match) != 1:
+                return None
+            found.append(match[0])
+        return found
+
+    def plan_from_spec(self, spec: dict[str, Any], user_slots: tuple[str, ...] = ()) -> tuple[Optional[Plan], list[str]]:
+        """A checked plan for a ``maps_to`` (an option, an alternative reading or a show-me plan).
+
+        The same structural checks the planner applies: a task an option may use, permitted and published
+        metrics, places that resolve, a published period and scenario, the place count each task needs.
+        Selections not named in ``user_slots`` are disclosed as IRT's standard choice.
+        """
+        task = spec.get("task")
+        if task not in self.OPTION_TASKS:
+            return None, [f"task {task!r} cannot be offered"]
+        slugs = list(spec.get("metrics") or [])
+        if any(slug not in self.catalogue for slug in slugs):
+            return None, ["a metric is not in the permitted catalogue"]
+        if task in METRIC_TASKS and not slugs:
+            return None, [f"task {task} needs a metric"]
+        places = self._spec_places(spec)
+        if places is None:
+            return None, ["a place does not resolve"]
+        state, level = spec.get("state"), spec.get("level") or "district"
+        period, scenario = spec.get("period") or DEFAULTS["period"], spec.get("scenario") or DEFAULTS["scenario"]
+        if period not in PUBLISHED_PERIODS or scenario not in SCENARIOS or (
+                scenario == "historical") != (period == DEFAULTS["baseline_period"]):
+            return None, ["the period or scenario is not published"]
+        if task in SINGLE_PLACE_TASKS and len(places) != 1:
+            return None, [f"task {task} needs one place"]
+        if task == "compare_places" and not (2 <= len(places) <= 10 and 1 <= len(slugs) <= 4):
+            return None, ["compare_places needs two to ten places and one to four metrics"]
+        if task == "rank" and not (state or len(places) > 1):
+            return None, ["a ranking needs a state or several places"]
+        if state and state not in {p.state for p in self.places}:
+            return None, ["the state is not published"]
+        if level == "block" and task != "rank" and task not in BLOCK_PLACE_TASKS:
+            return None, [f"task {task} works on districts"]
+        if places and level != places[0].level and task != "rank":
+            return None, ["the level does not match the places"]
+        origins = {name: Choice(value, USER if slot in user_slots else DEFAULT)
+                   for name, value, slot in (("scenario", scenario, "scenario"), ("period", period, "horizon"),
+                                             ("statistic", DEFAULTS["statistic"], "statistic"))}
+        plan = Plan("analysis", task=task, metrics=[self.catalogue[s] for s in slugs], places=places, state=state,
+                    level=level, scenario=scenario, period=period, statistic=DEFAULTS["statistic"], origins=origins,
+                    families=[CARDS_BY_SLUG[s].family for s in slugs if s in CARDS_BY_SLUG][:1])
+        if task == "rank" and level == "block" and len(places) == 1:
+            plan.scope_district, plan.state = places[0].district, places[0].state
+        if task == "compare_periods":
+            plan.compare_scenario, plan.compare_period = DEFAULTS["baseline_scenario"], DEFAULTS["baseline_period"]
+            plan.origins["compare_period"] = Choice(plan.compare_period, DEFAULT)
+        errors = self.planner._selection_errors(plan, plan.metrics) if plan.metrics else []
+        return (None, errors) if errors else (plan, [])
+
+    def plan_is_runnable(self, spec: dict[str, Any]) -> bool:
+        """True when a ``maps_to`` passes the planner's structural checks (the wave 2 'answerable' check)."""
+        try:
+            return self.plan_from_spec(spec)[0] is not None
+        except (KeyError, TypeError, ValueError):
+            return False
+
     # ----- public --------------------------------------------------------------------------
     def ask(self, question: str, previous: Optional[Plan] = None, pending: Optional[Pending] = None,
             on_step: Optional[Callable[[dict[str, Any]], None]] = None) -> Answer:
@@ -223,6 +326,7 @@ class Assistant:
         """
         reads_before = self.reader.read_seconds
         answer = self._ask(question, previous, pending, on_step)
+        answer.mode = answer.mode or derive_mode(answer)
         answer.trace = list(answer.trace)  # a plain list again, for asdict and JSON (CHG-1099)
         answer.stats = stats.answer_record(
             answer, question=question, model_name=getattr(self.model, "name", "unknown"),
