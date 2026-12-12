@@ -527,7 +527,9 @@ class Assistant:
         group = (nf.group_of(plan.families) or (nf.group_of_metric(plan.metrics[0].slug) if plan.metrics else None)
                  or (nf.GROUPS_BY_KEY.get(pending.group) if guided and pending.group else None))
         asked = list(pending.asked_slots) if guided else []
-        need = plan.need or (pending.need if guided else None)
+        # The opener's purpose wins: on a reply the reading can echo the planner's own instruction text (grade
+        # 2026-12-12: "Your aim: return the plan").
+        need = (pending.need if guided and pending.need else None) or plan.need
         period_choice = plan.origins.get("period") if plan.kind == "analysis" else None
         horizon_set = period_choice is not None and period_choice.origin != DEFAULT
         known = bool(places or state)

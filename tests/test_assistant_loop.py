@@ -1820,3 +1820,29 @@ def test_a_change_over_time_of_river_flooding_is_sent_to_rainfall(bundle: Path) 
     answer = assistant.ask("Flooding mostly, how will it change in Wardha?")
     sent_back = [s for s in answer.trace if s["step"] == "task" and s["errors"]]
     assert sent_back and "present-day snapshots" in sent_back[0]["errors"][0] and answer.kind == "analysis"
+
+
+def test_restatement_and_offer_wording_keep_units_and_read_plainly() -> None:
+    # Plain-language grade 2026-12-12: "35 °c" in restatements, "the most wettest five days" in offers.
+    from india_resilience_tool.assistant import need_finding as nf
+    assert nf.lower_first("Days at or above 35 °C") == "days at or above 35 °C"
+    offers = nf.decline_offers(type("P", (), {"places": [], "state": None, "families": ["extreme rainfall"],
+                                             "metrics": []})())
+    assert offers and offers[0]["label"] == "Rank the districts of India on wettest five days of the year"
+
+
+def test_a_measure_outside_the_detail_lists_still_belongs_to_its_hazard() -> None:
+    # "Will it get hotter?" answered with the annual mean temperature must not offer "Heat instead".
+    from india_resilience_tool.assistant import need_finding as nf
+    assert nf.group_of_metric("tas_annual_mean").key == "heat"
+
+
+def test_the_openers_purpose_is_kept_over_a_replys_reading(bundle: Path) -> None:
+    model = _RoutingModel([_task("clarify", families=["daytime heat"])],
+                          {"clarity": "goal_only", "need": "our heat plan", "families": ["daytime heat"], "term": None})
+    assistant = Assistant(model, bundle, slugs=(*METRICS, FLOOD), warm_up=False)
+    first = assistant.ask("We are writing our heat plan. Can you help?")
+    model.clarity = {"clarity": "goal_only", "need": "return the plan", "families": ["daytime heat"], "term": None}
+    model.replies[:] = [_task("clarify", places=["Wardha"], families=["daytime heat"])]
+    second = assistant.ask("Wardha district.", pending=first.pending)
+    assert second.pending.need == "our heat plan"

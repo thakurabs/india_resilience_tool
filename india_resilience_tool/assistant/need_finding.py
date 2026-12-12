@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from typing import Any, Iterable, Optional
 
 from india_resilience_tool.assistant.catalogue import DEFAULTS, SCENARIO_LABELS
+from india_resilience_tool.assistant.metric_cards import CARDS_BY_SLUG
 from india_resilience_tool.assistant.plain_labels import PLAIN_LABELS
 
 #: Slot names shared with the wave 2 labels (``settled``, ``question_slot``, option and reading slots).
@@ -84,11 +85,17 @@ def group_of(families: Iterable[str]) -> Optional[HazardGroup]:
 
 
 def group_of_metric(slug: Optional[str]) -> Optional[HazardGroup]:
-    """The hazard group whose headline or narrower measures include ``slug``."""
+    """The hazard group of a metric: by its headline or narrower measures, else by its card's family."""
     for group in HAZARD_GROUPS:
         if slug == group.headline or slug in {s for _, s in group.details}:
             return group
-    return None
+    card = CARDS_BY_SLUG.get(slug or "")
+    return group_of([card.family]) if card else None
+
+
+def lower_first(text: str) -> str:
+    """Lower-case only the first letter, so units such as °C keep their case mid-sentence."""
+    return text[:1].lower() + text[1:] if text and not text[:2].isupper() else text
 
 
 def place_dict(place: Any) -> dict[str, Optional[str]]:
@@ -237,8 +244,7 @@ def restatement(plan: Any, need: Optional[str]) -> dict[str, Any]:
     names = [p.block or p.district for p in plan.places] or ([plan.state] if plan.state else [])
     where = " and ".join(names) if len(names) <= 2 else ", ".join(names[:-1]) + " and " + names[-1]
     metrics = [m.slug for m in plan.metrics]
-    what = (", ".join(measure_name(s).lower() if not measure_name(s)[:2].isupper() else measure_name(s)
-                      for s in metrics) if metrics else "the main climate hazards")
+    what = ", ".join(lower_first(measure_name(s)) for s in metrics) if metrics else "the main climate hazards"
     scenario = SCENARIO_LABELS.get(plan.scenario, plan.scenario)
     purpose = (need or "").strip().rstrip(".")
     aim = f" Your aim: {purpose[:1].lower() + purpose[1:]}." if purpose else ""
@@ -278,14 +284,14 @@ def decline_offers(plan: Any, previous: Any = None) -> list[dict[str, Any]]:
         if state and not places and group is None:
             for key in ("drought", "rain"):
                 hazard = GROUPS_BY_KEY[key]
-                offers.append({"label": f"Rank the districts of {state} on {measure_name(hazard.headline).lower()}",
+                offers.append({"label": f"Rank the districts of {state} on {lower_first(measure_name(hazard.headline))}",
                                "changes": ["task"], "maps_to": {**standard_spec([], state, hazard)}})
     else:
         # No place: an all-India ranking on the headline measure of each hazard the question involves.
         families = list(getattr(plan, "families", None) or [])
         groups = [g for g in HAZARD_GROUPS if any(f in g.families for f in families)] or ([group] if group else [])
         for hazard in groups[:2]:
-            offers.append({"label": f"Which districts of India have the most {measure_name(hazard.headline).lower()}",
+            offers.append({"label": f"Rank the districts of India on {lower_first(measure_name(hazard.headline))}",
                            "changes": ["task"],
                            "maps_to": {"task": "rank", "metrics": [hazard.headline], "places": [], "state": None,
                                        "level": "district", "period": DEFAULTS["period"],
