@@ -19,6 +19,7 @@ from india_resilience_tool.assistant.catalogue import PROFILE_HEADLINES
 from india_resilience_tool.assistant.cli import render
 from india_resilience_tool.assistant.llm import OllamaModel, ScriptedModel
 from india_resilience_tool.assistant.loop import Assistant
+from india_resilience_tool.assistant.terms import NO_REVIEWED_TEXT, TERMS, metric_sections
 from india_resilience_tool.config.metrics_registry import METRICS_BY_SLUG
 
 SLUG = "txge35_extreme_heat_days"
@@ -78,7 +79,7 @@ def bundle(tmp_path: Path) -> Path:
 
 def _assistant(bundle: Path, replies: list) -> tuple[Assistant, ScriptedModel]:
     model = ScriptedModel(list(replies))
-    return Assistant(model, bundle, slugs=(*METRICS, FLOOD)), model
+    return Assistant(model, bundle, slugs=(*METRICS, FLOOD), read_clarity=False), model
 
 
 def _task(task: str, **fields) -> dict:
@@ -395,7 +396,7 @@ def test_a_mean_only_metric_falls_back_to_the_mean_and_says_so(tmp_path: Path, m
     _mean_only(monkeypatch)
     _write_metric(tmp_path, cv, stats=("mean",))
     model = ScriptedModel([_task("rank", state="Alpha", limit=1), _choose(cv), "Akola leads."])
-    answer = Assistant(model, tmp_path, slugs=(cv,)).ask("Where in Alpha does very wet rainfall vary most?")
+    answer = Assistant(model, tmp_path, slugs=(cv,), read_clarity=False).ask("Where in Alpha does very wet rainfall vary most?")
     assert answer.kind == "analysis" and answer.plan.statistic == "mean"
     assert "published as an ensemble mean only" in " ".join(answer.notes)
 
@@ -405,7 +406,7 @@ def test_a_stated_median_is_not_replaced_by_the_mean(tmp_path: Path, monkeypatch
     _mean_only(monkeypatch)
     _write_metric(tmp_path, cv, stats=("mean",))
     model = ScriptedModel([_task("rank", state="Alpha", limit=1, statistic="median"), _choose(cv)] * 6)
-    answer = Assistant(model, tmp_path, slugs=(cv,)).ask("Rank Alpha districts by the median rainfall variability")
+    answer = Assistant(model, tmp_path, slugs=(cv,), read_clarity=False).ask("Rank Alpha districts by the median rainfall variability")
     assert answer.plan is None or answer.plan.statistic != "mean"
 
 
@@ -476,7 +477,7 @@ def test_ollama_streams_and_records_timing_reasoning_and_tokens(
     monkeypatch.setattr("india_resilience_tool.assistant.llm.requests.post",
                         lambda *args, **kwargs: _StreamedReply(next(replies)))
     answer = Assistant(OllamaModel(think="medium"), bundle, slugs=METRICS,
-                       warm_up=False).ask("Rank the heat days in Alpha.")
+                       warm_up=False, read_clarity=False).ask("Rank the heat days in Alpha.")
     metrics = [step["model_metrics"] for step in answer.trace if step["step"] in ("task", "metrics", "explain")]
     assert len(metrics) == 3
     for item in metrics:
@@ -609,7 +610,7 @@ def test_a_failed_low_reasoning_plan_is_retried_once_at_medium(bundle: Path) -> 
 
     model = ThinkingScript([_task("rank", state="Nowhere")] * 3 + [_task("rank", state="Alpha", limit=1),
                                                                    _choose(SLUG), "ok"])
-    answer = Assistant(model, bundle, slugs=METRICS).ask("Which Alpha district is hottest?")
+    answer = Assistant(model, bundle, slugs=METRICS, read_clarity=False).ask("Which Alpha district is hottest?")
     assert answer.kind == "analysis" and model.seen[:3] == ["low"] * 3 and model.seen[3] == "medium"
     assert model.think == "low" and any(step["step"] == "escalate" for step in answer.trace)
     # CHG-1058 regression: printing an answer that needed the retry used to crash with KeyError: 'seconds'.
@@ -787,7 +788,7 @@ def test_a_follow_up_tells_the_metric_step_which_metric_the_previous_answer_used
 
     model = Recording([_task("rank", state="Alpha", limit=1), _choose(SLUG), "Akola leads in Alpha.",
                        _task("rank", state="Alpha", limit=1, scenario="ssp585"), _choose(SLUG), "Akola leads in Alpha."])
-    assistant = Assistant(model, bundle, slugs=(*METRICS, FLOOD))
+    assistant = Assistant(model, bundle, slugs=(*METRICS, FLOOD), read_clarity=False)
     first = assistant.ask("Which Alpha district has the most heat days?")
     assistant.ask("Now under high emissions.", previous=first.remember_plan(None))
     metric_prompt = [text for text in model.seen if text.startswith("Question: Now under")][0]
@@ -1068,7 +1069,7 @@ def test_a_step_can_read_at_its_own_reasoning_setting_without_changing_the_model
             return super().chat(messages, schema)
 
     model = Recording([_task("rank", state="Alpha", limit=1), _choose(SLUG), "Akola leads."])
-    answer = Assistant(model, bundle, slugs=(*METRICS, FLOOD), warm_up=False, step_think={"task": "medium"}).ask(
+    answer = Assistant(model, bundle, slugs=(*METRICS, FLOOD), warm_up=False, step_think={"task": "medium"}, read_clarity=False).ask(
         "Top district in Alpha for heat days?")
     assert answer.kind == "analysis"
     assert model.thinks == ["medium", None, None] and model.think == "low"  # task step only; explanation untouched
@@ -1083,7 +1084,7 @@ def test_a_one_hazard_question_is_answered_with_the_other_measures_listed(bundle
     # Qwen 3.8 asked "which kind?" for named hazards with several acceptable metrics (14 unneeded asks, D4 record).
     _write_metric(bundle, "txge30_hot_days")
     model = ScriptedModel([_task("rank", state="Alpha", families=["daytime heat"]), _ASK, _choose(SLUG), "ok"])
-    answer = Assistant(model, bundle, slugs=(*METRICS, FLOOD, "txge30_hot_days"), warm_up=False).ask(
+    answer = Assistant(model, bundle, slugs=(*METRICS, FLOOD, "txge30_hot_days"), warm_up=False, read_clarity=False).ask(
         "Which Alpha districts get the hottest days?")
     assert answer.kind == "analysis" and answer.plan.metric.slug == SLUG
     assert any("the question is about one hazard (daytime heat)" in e for e in _errors(answer))
@@ -1577,3 +1578,170 @@ def test_every_answer_carries_its_mode(bundle: Path) -> None:
     assert assistant.ask("Tell me about Akola").mode == "guided_question"
     assistant, _ = _assistant(bundle, [_task("advice", places=["Nagpur", "Wardha"])])
     assert assistant.ask("What should Nagpur and Wardha do about heat deaths?").mode == "decline"
+
+
+# ----- C-13 guided questions, alternative readings, restatement, decline offers (CHG-1145) ----------------
+def test_a_goal_only_opener_without_a_place_asks_for_it_with_a_typed_entry(bundle: Path) -> None:
+    assistant, _ = _assistant(bundle, [_task("clarify", clarity="goal_only", need="a heat plan",
+                                             families=["daytime heat"])])
+    answer = assistant.ask("Our team is writing a heat plan. Can you help?")
+    assert answer.mode == "guided_question" and answer.question_slot == "place"
+    assert answer.options == [{"label": "Type the district or block", "slot": "place", "maps_to": {}, "free_text": True}]
+    assert answer.pending.guided and answer.pending.asked_slots == ["place"] and answer.pending.group == "heat"
+
+
+def test_a_goal_only_opener_with_a_place_never_answers_at_once_and_offers_show_me(bundle: Path) -> None:
+    # The model planned a briefing; a goal-only first turn still gets one question (design §1).
+    assistant, _ = _assistant(bundle, [_task("briefing", places=["Wardha"], clarity="goal_only", need="a briefing")])
+    answer = assistant.ask("We must brief our collector on climate change in Wardha.")
+    assert answer.kind == "clarify" and answer.question_slot == "hazard"
+    assert answer.options[-1]["slot"] == "show_me"
+    assert all(assistant.plan_is_runnable(o["maps_to"]) for o in answer.options)
+    assert {o["label"] for o in answer.options} >= {"Heat", "Drought"}  # unpublished hazards are not offered
+
+
+def test_never_ask_a_settled_slot_and_answer_after_three_questions(bundle: Path) -> None:
+    opener = _task("clarify", clarity="goal_only", need="a heat plan", families=["daytime heat"])
+    assistant, model = _assistant(bundle, [opener])
+    first = assistant.ask("Our team is writing a heat plan. Can you help?")
+    model.replies[:] = [_task("clarify", places=["Wardha"], clarity="goal_only", families=["daytime heat"])]
+    second = assistant.ask("Wardha", pending=first.pending)
+    assert second.question_slot == "hazard_detail"  # place and hazard are settled
+    model.replies[:] = [_task("clarify", places=["Wardha"], clarity="goal_only", families=["daytime heat"])]
+    third = assistant.ask("The very hot days", pending=second.pending)
+    assert third.question_slot == "horizon" and third.pending.asked_slots == ["place", "hazard_detail", "horizon"]
+    model.replies[:] = [_task("clarify", places=["Wardha"], clarity="goal_only", families=["daytime heat"]),
+                        "Wardha gets more very hot days."]
+    fourth = assistant.ask("Not sure", pending=third.pending)
+    assert fourth.kind == "analysis" and fourth.mode == "restate"  # the limit is reached: standard choices
+    assert fourth.plan.places[0].district == "Wardha" and fourth.plan.metrics[0].slug == SLUG
+
+
+def test_show_me_runs_the_standard_plan_and_restates_the_need(bundle: Path) -> None:
+    assistant, model = _assistant(bundle, [_task("clarify", places=["Wardha"], clarity="goal_only",
+                                                 need="briefing the collector")])
+    first = assistant.ask("We must brief our collector on climate change in Wardha.")
+    calls = len(model.calls)
+    model.replies[:] = ["Wardha's headline hazards."]
+    answer = assistant.ask(str(len(first.options)), pending=first.pending)  # the last option is 'just show me'
+    assert answer.kind == "analysis" and answer.plan.task == "profile" and answer.mode == "restate"
+    assert answer.text.startswith("Here is what I understood") and "briefing the collector" in answer.text
+    assert answer.restate["period"] == "standard" and answer.restate["scenario"] is None
+    assert all(model.calls[i][0]["content"] != assistant.planner.task_prompt() for i in range(calls, len(model.calls)))
+
+
+def test_a_partly_clear_question_offers_other_runnable_readings(bundle: Path) -> None:
+    assistant, _ = _assistant(bundle, [_task("compare_periods", places=["Wardha"], clarity="partly_clear",
+                                             families=["daytime heat"]), _choose(SLUG), "Wardha gets hotter."])
+    answer = assistant.ask("Will Wardha get hotter?")
+    assert answer.mode == "answer_with_alternatives" and 2 <= len(answer.alternative_readings) <= 3
+    assert all(assistant.plan_is_runnable(r["maps_to"]) for r in answer.alternative_readings)
+    assert {c for r in answer.alternative_readings for c in r["changes"]} <= {"hazard", "hazard_detail", "horizon",
+                                                                              "scenario"}
+
+
+def test_a_clear_question_offers_no_alternative_readings(bundle: Path) -> None:
+    assistant, _ = _assistant(bundle, [_task("compare_periods", places=["Wardha"], clarity="clear",
+                                             families=["daytime heat"]), _choose(SLUG), "Wardha gets hotter."])
+    assert assistant.ask("How many days above 35 °C will Wardha have?").mode == "answer"
+
+
+def test_an_attribution_decline_offers_what_irt_can_show(bundle: Path) -> None:
+    assistant, _ = _assistant(bundle, [_task("unsupported", places=["Wardha"], families=["daytime heat"],
+                                             unsupported_category="attribution",
+                                             unsupported_reason="Attribution is not possible.")])
+    answer = assistant.ask("Was the 2019 heatwave in Wardha caused by climate change?")
+    assert answer.mode == "decline" and answer.plan.unsupported_category == "attribution"
+    assert answer.alternative_readings and all(assistant.plan_is_runnable(o["maps_to"])
+                                               for o in answer.alternative_readings)
+
+
+# ----- C-14a IRT terms from the technical guidance note (CHG-1146) -------------------------------------
+@pytest.mark.parametrize("term, section", [("scenarios", "2.1"), ("baseline", "2.2"), ("ensemble", "4.3")])
+def test_an_irt_term_is_answered_from_its_reviewed_note_section(bundle: Path, term: str, section: str) -> None:
+    assistant, _ = _assistant(bundle, [_task("method"), {"kind": "choose", "metrics": [], "subject": "irt_term",
+                                                         "term": term}])
+    answer = assistant.ask("What does that term mean?")
+    assert answer.explanation == {"status": "reviewed", "sections": list(TERMS[term].sections)}
+    assert section in answer.explanation["sections"] and answer.text.startswith(TERMS[term].text[:40])
+
+
+def test_a_term_the_note_does_not_cover_gets_no_improvised_explanation(bundle: Path) -> None:
+    assistant, _ = _assistant(bundle, [_task("method"), {"kind": "choose", "metrics": [], "subject": "irt_term",
+                                                         "term": "other"}])
+    answer = assistant.ask("How is model agreement decided?")
+    assert answer.explanation == {"status": "no_reviewed_explanation", "sections": []}
+    assert answer.text == NO_REVIEWED_TEXT
+
+
+def test_a_published_metric_explanation_cites_its_note_sections(bundle: Path) -> None:
+    assistant, _ = _assistant(bundle, [_task("method"), {"kind": "choose", "metrics": [SLUG], "subject": "published_metric"}])
+    answer = assistant.ask("What exactly counts as an extreme heat day?")
+    assert answer.explanation == {"status": "reviewed", "sections": ["5.1", "A.1"]}
+
+
+def test_the_baseline_explanation_does_not_claim_spi_uses_1990_2010() -> None:
+    # SPI is fitted on 1981-2010 (settled 2026-12-10, AGENTS.md); the note's baseline sentence predates that.
+    assert "SPI" not in TERMS["baseline"].text
+
+
+def test_sea_level_has_no_reviewed_explanation_in_the_note() -> None:
+    assert metric_sections("relative_sea_level_change_mm") == ()
+
+
+class _RoutingModel(ScriptedModel):
+    """Answers the clarity reading from a fixed reply and every other call from the queue, in any order."""
+
+    def __init__(self, replies: list, clarity: dict) -> None:
+        super().__init__(list(replies))
+        self.clarity = clarity
+        self.lock = __import__("threading").Lock()
+
+    def chat(self, messages, schema=None, *, think=None):  # type: ignore[override]
+        if messages[0]["content"].startswith("You read a message to a climate data assistant"):
+            from india_resilience_tool.assistant.llm import ModelReply
+            return ModelReply(text=json.dumps(self.clarity), seconds=0.0)
+        with self.lock:
+            return super().chat(messages, schema, think=think)
+
+
+def test_the_clarity_reading_runs_beside_an_unchanged_task_prompt(bundle: Path) -> None:
+    model = _RoutingModel([_task("briefing", places=["Wardha"])],
+                          {"clarity": "goal_only", "need": "briefing the collector", "families": ["drought"]})
+    assistant = Assistant(model, bundle, slugs=(*METRICS, FLOOD), warm_up=False)
+    answer = assistant.ask("We must brief our collector on climate change in Wardha.")
+    assert "clarity" not in assistant.planner.task_prompt()
+    assert answer.mode == "guided_question" and answer.question_slot == "hazard_detail"  # drought read as settled
+    assert answer.pending.need == "briefing the collector"
+    assert any(step["step"] == "clarity" for step in answer.trace)
+
+
+def test_no_clarity_reading_for_a_follow_up(bundle: Path) -> None:
+    model = _RoutingModel([_task("profile", places=["Nagpur"])], {"clarity": "goal_only", "need": None, "families": []})
+    assistant = Assistant(model, bundle, slugs=(*METRICS, FLOOD), warm_up=False)
+    first = assistant.ask("What should Nagpur plan for?")
+    model.replies[:] = [_task("profile", places=["Wardha"])]
+    second = assistant.ask("And Wardha?", previous=first.plan)
+    assert not any(step["step"] == "clarity" for step in second.trace)
+
+
+def test_a_tapped_reading_runs_its_plan_with_the_changed_slot_as_the_users_choice(bundle: Path) -> None:
+    assistant, model = _assistant(bundle, ["Wardha gets more very hot days later in the century."])
+    reading = {"label": "Later in the century (2060-2080)", "changes": ["horizon"], "maps_to": _spec(period="2060-2080")}
+    answer = assistant.run_reading(reading)
+    assert answer.kind == "analysis" and answer.plan.period == "2060-2080"
+    assert answer.plan.origins["period"].origin == "user" and answer.plan.origins["scenario"].origin == "default"
+    assert assistant.run_reading({"label": "x", "changes": [], "maps_to": _spec(period="2050-2070")}).kind == "error"
+
+
+def test_a_follow_up_whose_hazard_groups_changed_goes_through_the_metric_step(bundle: Path) -> None:
+    # J3-08 regression (2026-12-12): only scenario and period listed as changes, but the new message's hazard
+    # groups (night-time heat) differ from the earlier measure's, so the earlier metric is not kept.
+    assistant, model = _assistant(bundle, [_task("rank", state="Alpha", families=["drought"]), _choose(DROUGHT), "ok"])
+    first = assistant.ask("Rank Alpha districts by the longest dry spells.")
+    model.replies[:] = [_task("rank", state="Alpha", scenario="ssp585", families=["daytime heat"],
+                              follow_up_changes=["scenario"], evidence=_evidence(scenario="under high emissions")),
+                        _choose(SLUG), "ok"]
+    second = assistant.ask("How about extreme heat days under high emissions?", previous=first.remember_plan(None))
+    assert second.plan.metric.slug == SLUG
+    assert not any(step["step"] == "metrics_kept" for step in second.trace)

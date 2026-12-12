@@ -40,10 +40,13 @@ from india_resilience_tool.assistant.data import BundleReader
 from india_resilience_tool.assistant.sources import resolve_sources
 from india_resilience_tool.assistant.llm import ChatModel, ModelError
 from india_resilience_tool.assistant.metric_cards import CARDS_BY_SLUG
+from india_resilience_tool.assistant import need_finding as nf
+from india_resilience_tool.assistant import terms
 from india_resilience_tool.assistant.model_policy import daily_excluded_models
 from india_resilience_tool.assistant.data import Place
-from india_resilience_tool.assistant.planner import (BLOCK_PLACE_TASKS, METRIC_TASKS, PUBLISHED_PERIODS, SCENARIOS,
-                                                     SINGLE_PLACE_TASKS, Plan, Planner, Turn)
+from india_resilience_tool.assistant.planner import (BLOCK_PLACE_TASKS, METRIC_TASKS, PLACE_QUESTIONS,
+                                                     PUBLISHED_PERIODS, SCENARIOS, SINGLE_PLACE_TASKS, Plan, Planner,
+                                                     Turn)
 from india_resilience_tool.assistant.rules import rules_for
 from india_resilience_tool.data.daily_climate import DailyClimateReader
 
@@ -61,6 +64,13 @@ DECLINE_REASONS: dict[str, str] = {
                         "climate-model output.",
     "composite_risk": "There is no approved composite risk index, so I cannot rank, compare or explain overall risk.",
     "missing_metric": "No published indicator measures what you asked for.",
+    # Wave 2 decline categories (C-13 step 5, CHG-1145).
+    "attribution": "Whether climate change caused a particular past event is a question for event-attribution "
+                   "studies; IRT holds climate-model projections, which cannot answer it.",
+    "policy": "Judging whether a policy or target is good enough is outside what IRT does: it reports climate "
+              "hazard data, not policy assessments.",
+    "general_science": "I do not have a reviewed explanation of the science behind this yet, so I will not "
+                       "improvise one.",
 }
 #: Tasks whose answer the model writes from the answer brief (CHG-1082 phase 2 adds profile and screen); the
 #: code-written finding is the fallback when the written text fails its checks. Daily answers keep code text.
@@ -75,6 +85,14 @@ class Pending:
     question: str
     plan: Plan
     asked: str
+    #: A guided (goal-only) conversation (C-13, CHG-1145): slots asked so far, what is settled, the purpose.
+    guided: bool = False
+    asked_slots: list[str] = field(default_factory=list)
+    places: list[Place] = field(default_factory=list)
+    state: Optional[str] = None
+    group: Optional[str] = None
+    need: Optional[str] = None
+    options: list[dict[str, Any]] = field(default_factory=list)
 
 
 @dataclass
@@ -181,7 +199,8 @@ class Assistant:
 
     def __init__(self, model: ChatModel, bundle_root: Optional[Path] = None,
                  slugs: tuple[str, ...] = ALL_METRICS, *, daily_root: Optional[Path] = None,
-                 warm_up: bool = True, step_think: Optional[dict[str, Any]] = None) -> None:
+                 warm_up: bool = True, step_think: Optional[dict[str, Any]] = None,
+                 read_clarity: bool = True) -> None:
         """
         Args:
             model: Chat backend.
@@ -190,6 +209,8 @@ class Assistant:
             daily_root: Optional daily series folder.
             warm_up: Load the model in the background now, if the backend supports it (CHG-1066).
             step_think: Reasoning per planning step, e.g. ``{"task": "medium"}`` (CHG-1084 D4).
+            read_clarity: Read how clear each new question is in a parallel model call (C-13, CHG-1145);
+                off for scripted tests, whose replies come in a fixed order.
         """
         started = time.perf_counter()
         # Every location the assistant reads is resolved here, once (CHG-1046; see sources.py).
@@ -206,6 +227,7 @@ class Assistant:
         self.places = self.reader.places(next(iter(self.catalogue)))  # published geometry first (CHG-1065)
         self.daily = DailyClimateReader(self.sources.daily_root, excluded_models=daily_excluded_models())
         self.planner = Planner(model, self.catalogue, self.places, self.daily, step_think=step_think,
+                               read_clarity=read_clarity,
                                blocks=lambda: self.reader.blocks(next(iter(self.block_catalogue), None)))
         #: Seconds to build the catalogue and readers; reported once, with the first answer.
         self.startup_seconds: Optional[float] = time.perf_counter() - started
@@ -309,6 +331,26 @@ class Assistant:
         except (KeyError, TypeError, ValueError):
             return False
 
+    def run_reading(self, reading: dict[str, Any]) -> Answer:
+        """Answer a tapped alternative reading or decline offer (``{label, changes, maps_to}``) at once.
+
+        The reading's ``maps_to`` is checked like any option; its changed slots count as the user's choice.
+        """
+        started, trace = time.perf_counter(), []
+        slots = tuple(reading.get("changes") or [])
+        plan, errors = self.plan_from_spec(reading.get("maps_to") or {}, slots)
+        if plan is None:
+            trace.append({"step": "reading", "errors": errors})
+            return Answer("error", "That option cannot be run on the published data.", trace=trace, mode="answer",
+                          seconds=time.perf_counter() - started)
+        trace.append({"step": "reading", "task": plan.task, "label": reading.get("label")})
+        result = self._execute(plan)
+        plan.analysis_method = result.method
+        label = str(reading.get("label") or "")
+        answer = self._audit(self._answer(label, label, plan, result, trace, started))
+        answer.mode = derive_mode(answer)
+        return answer
+
     # ----- public --------------------------------------------------------------------------
     def ask(self, question: str, previous: Optional[Plan] = None, pending: Optional[Pending] = None,
             on_step: Optional[Callable[[dict[str, Any]], None]] = None) -> Answer:
@@ -351,6 +393,14 @@ class Assistant:
             turn = Turn(question, pending_question=pending.question, pending_asked=pending.asked)
         else:
             turn = Turn(question, previous=previous)
+        guided = pending is not None and pending.guided
+        chosen = next((o for o in pending.options if o["label"] == question), None) if guided else None
+        if chosen is not None and chosen["slot"] == "show_me":
+            # 'Just show me' tapped: the standard plan runs at once, no model call (decision Q1).
+            plan, _ = self.plan_from_spec(chosen["maps_to"])
+            if plan is not None:
+                trace.append({"step": "show_me", "task": plan.task})
+                return self._guided_answer(question, turn, plan, pending, trace, started)
         try:
             plan, errors = self.planner.plan(turn, trace)
             if plan is None and self._escalate():
@@ -373,10 +423,26 @@ class Assistant:
                                    "the most extreme heat days?\"",
                           trace=trace, seconds=time.perf_counter() - started)
         original = turn.pending_question or question
+        # A goal-only opener is guided; a question the task step reads as a method or term question is answered.
+        goal_opener = (pending is None and previous is None and plan.clarity == "goal_only"
+                       and plan.task != "method")
+        if plan.kind == "unsupported" and not ((goal_opener or guided) and plan.unsupported_category == "advice"):
+            # A goal stated as a request for help ("our heat plan: can IRT help?") reads as advice; with the model's
+            # goal-only reading it is guided instead (C-13), any other decline stands.
+            return self._audit(self._decline(turn.words, plan, trace, started, previous))
+        if guided or goal_opener:
+            return self._guide(question, turn, plan, pending, trace, started)
+        if (plan.kind == "clarify" and plan.clarity == "partly_clear" and pending is None
+                and plan.clarify_question not in PLACE_QUESTIONS and (plan.places or plan.state)):
+            # Partly clear: answer the most likely reading with the standard choices, then offer others (design §1).
+            spec = nf.standard_spec(list(plan.places), plan.state, nf.group_of(plan.families))
+            standard, _ = self.plan_from_spec(spec) if spec else (None, [])
+            if standard is not None:
+                trace.append({"step": "standard_plan", "task": standard.task, "clarity": "partly_clear"})
+                standard.clarity = "partly_clear"
+                plan = standard
         if plan.kind == "clarify":
             return self._clarify(original, plan, trace, started)
-        if plan.kind == "unsupported":
-            return self._audit(self._decline(turn.words, plan, trace, started))
         if plan.task == "briefing":
             return self._audit(self._briefing(turn.words, plan, trace, started))
         if plan.reexplain and plan.last_brief:
@@ -390,7 +456,117 @@ class Assistant:
         trace.append({"step": "execute", "task": plan.task, "rows": len(result.rows),
                       "seconds": round(time.perf_counter() - t0, 2)})
         plan.analysis_method = result.method
-        return self._audit(self._answer(original, turn.words, plan, result, trace, started))
+        answer = self._answer(original, turn.words, plan, result, trace, started)
+        if plan.clarity == "partly_clear" and pending is None and answer.kind == "analysis":
+            self._offer_readings(answer, plan)
+        return self._audit(answer)
+
+    # ----- C-13 need-finding (CHG-1145) ---------------------------------------------------------
+    def _coastal(self, places: list[Place]) -> bool:
+        """True when sea-level rise is published for every place given (coastal places)."""
+        slug = "relative_sea_level_change_mm"
+        if not places or slug not in self.catalogue:
+            return False
+        column = self.catalogue[slug].column(DEFAULTS["scenario"], DEFAULTS["period"], DEFAULTS["statistic"])
+        for place in places:
+            try:
+                frame = self.reader.master(slug, place.state, level=place.level)
+            except (FileNotFoundError, KeyError):
+                return False
+            row = frame[frame[place.key_column] == place.key]
+            if row.empty or column not in row or pd.isna(row.iloc[0][column]):
+                return False
+        return True
+
+    def _offer_readings(self, answer: Answer, plan: Plan) -> None:
+        """Partly clear question: offer two or three other runnable readings after the answer (design §3)."""
+        readings = [r for r in nf.alternative_readings(plan) if self.plan_is_runnable(r["maps_to"])]
+        if not readings:
+            return
+        answer.alternative_readings = readings
+        answer.text += "\n\n**Other ways to read your question**\n" + "\n".join(f"- {r['label']}" for r in readings)
+
+    def _guide(self, question: str, turn: Turn, plan: Plan, pending: Optional[Pending], trace: list,
+               started: float) -> Answer:
+        """A goal-only conversation: one guided question per turn, at most three, then the answer (design §1, §3).
+
+        The model reads clarity and the purpose; code decides the slot from what is settled, builds the options
+        from published choices and answers with the standard choices once nothing is left to ask, the limit is
+        reached, or the user asks to be shown something.
+        """
+        guided = pending is not None and pending.guided
+        places = list(plan.places) or (list(pending.places) if guided else [])
+        state = plan.state or (pending.state if guided else None)
+        group = (nf.group_of(plan.families) or (nf.group_of_metric(plan.metrics[0].slug) if plan.metrics else None)
+                 or (nf.GROUPS_BY_KEY.get(pending.group) if guided and pending.group else None))
+        asked = list(pending.asked_slots) if guided else []
+        need = plan.need or (pending.need if guided else None)
+        period_choice = plan.origins.get("period") if plan.kind == "analysis" else None
+        horizon_set = period_choice is not None and period_choice.origin != DEFAULT
+        known = bool(places or state)
+        slot = nf.next_slot(places, state, group, horizon_set, asked)
+        first_turn = not guided
+        wants_question = first_turn or plan.kind == "clarify" or plan.clarity == "goal_only"
+        if plan.clarity == "show_me" and known:
+            wants_question = False
+        if not known:
+            slot, wants_question = "place", True
+        trace.append({"step": "guide", "slot": slot, "asked": asked, "wants_question": wants_question,
+                      "clarity": plan.clarity})
+        if wants_question and slot and (len(asked) < nf.MAX_QUESTIONS or not known):
+            return self._guided_question(question, turn, plan, pending, slot, places, state, group, need, trace,
+                                         started)
+        answer_plan = plan if plan.kind == "analysis" and plan.task != "briefing" and plan.clarity != "show_me" else None
+        if answer_plan is None:
+            spec = nf.standard_spec(places, state, group, plan.period if horizon_set else None)
+            answer_plan, _ = self.plan_from_spec(spec, ("horizon",) if horizon_set else ()) if spec else (None, [])
+            if answer_plan is None:
+                return self._clarify(turn.pending_question or question, plan, trace, started)
+            trace.append({"step": "standard_plan", "task": answer_plan.task})
+        answer_plan.need = need
+        return self._guided_answer(question, turn, answer_plan, pending, trace, started)
+
+    def _guided_question(self, question: str, turn: Turn, plan: Plan, pending: Optional[Pending], slot: str,
+                         places: list[Place], state: Optional[str], group: Optional["nf.HazardGroup"],
+                         need: Optional[str], trace: list, started: float) -> Answer:
+        """One guided question with code-built, runnable options; 'just show me' once a place is known."""
+        period = plan.period if plan.kind == "analysis" else None
+        options = [o for o in nf.build_options(slot, places, state, group, self._coastal(places), period)
+                   if o["free_text"] or self.plan_is_runnable(o["maps_to"])]
+        show_me = nf.show_me_option(places, state, group, period) if (places or state) else None
+        if show_me is not None and self.plan_is_runnable(show_me["maps_to"]):
+            options.append(show_me)
+        asked = nf.question_text(slot, group)
+        text = asked + "".join(f"\n  {n}. {o['label']}" for n, o in enumerate(options, 1))
+        clarify_plan = Plan("clarify", places=places, state=state, families=list(plan.families), clarity="goal_only",
+                            need=need, clarify_question=asked, clarify_options=[o["label"] for o in options])
+        guided = pending is not None and pending.guided
+        conversation = f"{pending.question}\n{question}" if guided else (turn.pending_question or question)
+        follow = Pending(conversation, clarify_plan, text, guided=True,
+                         asked_slots=(list(pending.asked_slots) if guided else []) + [slot], places=places,
+                         state=state, group=group.key if group else None, need=need, options=options)
+        return Answer("clarify", text, plan=clarify_plan, trace=trace, seconds=time.perf_counter() - started,
+                      pending=follow, options=options, question_slot=slot, mode="guided_question")
+
+    def _guided_answer(self, question: str, turn: Turn, plan: Plan, pending: Optional[Pending], trace: list,
+                       started: float) -> Answer:
+        """The first answer of a goal-only conversation, opening with the understood need (design §3)."""
+        t0 = time.perf_counter()
+        try:
+            result = self._execute(plan)
+        except (KeyError, ValueError, FileNotFoundError, OSError) as exc:
+            return Answer("error", f"The analysis could not be completed: {exc}", plan=plan, trace=trace,
+                          seconds=time.perf_counter() - started)
+        trace.append({"step": "execute", "task": plan.task, "rows": len(result.rows),
+                      "seconds": round(time.perf_counter() - t0, 2)})
+        plan.analysis_method = result.method
+        original = (pending.question if pending is not None else None) or turn.pending_question or question
+        answer = self._answer(original, turn.words, plan, result, trace, started)
+        if answer.kind == "analysis":
+            need = plan.need or (pending.need if pending is not None else None)
+            answer.restate = nf.restatement(plan, need if need and not unsupported_claims(need) else None)
+            answer.text = f"{answer.restate['text']}\n\n{answer.text}"
+        return self._audit(answer)
 
     # ----- clarifications and declines --------------------------------------------------------
     def _clarify(self, original: str, plan: Plan, trace: list, started: float) -> Answer:
@@ -403,8 +579,22 @@ class Assistant:
         return Answer("clarify", text, plan=plan, trace=trace, seconds=time.perf_counter() - started,
                       pending=Pending(original, plan, text))
 
-    def _decline(self, words: str, plan: Plan, trace: list, started: float) -> Answer:
-        """Decline with a code-written reason; advice about one place attaches its headline profile."""
+    def _decline(self, words: str, plan: Plan, trace: list, started: float, previous: Optional[Plan] = None) -> Answer:
+        """Decline with a code-written reason and what IRT can show instead (C-13 step 5).
+
+        Advice about one place attaches its headline profile; otherwise one-tap readings built from the
+        question's places and hazard (or the previous answer's) are offered as ``alternative_readings``.
+        """
+        answer = self._decline_text(words, plan, trace, started)
+        if answer.table is None:
+            offers = [o for o in nf.decline_offers(plan, previous) if self.plan_is_runnable(o["maps_to"])]
+            if offers:
+                answer.alternative_readings = offers
+                answer.text += "\n\n**What I can show instead**\n" + "\n".join(f"- {o['label']}" for o in offers)
+        return answer
+
+    def _decline_text(self, words: str, plan: Plan, trace: list, started: float) -> Answer:
+        """The decline itself: a code-written reason; advice about one place attaches its headline profile."""
         category = plan.unsupported_category or "other"
         reason = DECLINE_REASONS.get(category)
         if reason is None or category == "missing_metric" and plan.unsupported_reason:
@@ -597,11 +787,28 @@ class Assistant:
         if task == "profile":
             return self._profile(plan)
         if task == "method":
+            if plan.method_subject == "irt_term":
+                # C-14a: the reviewed explanation of an IRT term, or an honest 'none yet' (CHG-1146).
+                text, explanation = terms.term_explanation(plan.method_term)
+                sections = explanation["sections"]
+                notes = ([f"Source: IRT Technical Guidance Note, §{', §'.join(sections)}."] if sections else [])
+                return ops.OperationResult("method", "IRT term", [], [], "Reviewed explanations of IRT terms.",
+                                           notes=notes, facts={"key_finding": text, "explanation": explanation})
+            slugs = [m.slug for m in plan.metrics]
             text, citations = evidence.indicator_method(
-                [m.slug for m in plan.metrics], self.catalogue, subject=plan.method_subject or "published_metric",
+                slugs, self.catalogue, subject=plan.method_subject or "published_metric",
                 bundle_manifest=self.sources.manifest_path())
+            explanation = None
+            if (plan.method_subject or "published_metric") == "published_metric" and slugs:
+                sections = [sec for slug in slugs for sec in terms.metric_sections(slug)]
+                covered = all(terms.metric_sections(slug) for slug in slugs)
+                explanation = ({"status": "reviewed", "sections": list(dict.fromkeys(sections))} if covered
+                               else {"status": "no_reviewed_explanation", "sections": []})
+                if not covered:
+                    text = ("IRT has no reviewed explanation of how this measure is worked out yet, so I will not "
+                            "improvise one. What is recorded about it:\n\n" + text)
             return ops.OperationResult("method", "Indicator method", [], [], "Reviewed calculation records.",
-                                       notes=citations, facts={"key_finding": text})
+                                       notes=citations, facts={"key_finding": text, "explanation": explanation})
         if task == "daily":
             return execute_daily_query(self.daily, plan.daily_product, plan.places[0], plan.daily_query)
         if task == "rank":
@@ -876,7 +1083,8 @@ class Assistant:
                      "source": result.facts["source_label"], "rows": result.facts["annual_rows"]}
         return Answer("analysis", text, table=table, plan=plan, notes=notes, trace=trace, chart=chart,
                       seconds=time.perf_counter() - started, unverified_numbers=bad, coverage=result.coverage,
-                      brief=answer_brief, register="standard" if answer_brief else None)
+                      brief=answer_brief, register="standard" if answer_brief else None,
+                      explanation=result.facts.get("explanation"))
 
     def _reexplain(self, question: str, plan: Plan, trace: list, started: float) -> Answer:
         """The previous result in simpler words: the same brief, register 'simple', the same number checks."""

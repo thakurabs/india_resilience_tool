@@ -182,6 +182,15 @@ names or field names; the model's explanation is sent back once if it does, or i
 change in a count as "percentage points". When a question cannot be planned, the reader gets
 a plain message and the planner's reasons stay in the trace.
 
+When a message states a goal rather than a question ("we are preparing our district's heat plan"), Ask IRT asks
+one short question at a time, at most three, with options it can answer and "just show me something" once it knows
+the place, then answers with a restatement of what it understood. A question with more than one plausible reading
+is answered on the most likely one, followed by two or three other readings to tap. Declines (event attribution,
+policy views, general science, observed weather, advice, overall risk) say what Ask IRT can show instead. Questions
+about IRT terms (the scenarios, periods, the 1990-2010 baseline, the median of models) are answered from the
+Technical Guidance Note with its sections cited; anything the note does not cover gets an honest "no reviewed
+explanation yet" (wave 2, CHG-1144 to CHG-1146).
+
 ### District briefings (CHG-1111)
 
 Ask for a briefing about one district ("Make a heat briefing for Nagpur district I can attach to our plan").

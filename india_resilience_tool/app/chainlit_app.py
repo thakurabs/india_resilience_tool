@@ -190,6 +190,28 @@ async def on_clarify(action: cl.Action) -> None:
     await _answer(action.payload["number"])
 
 
+@cl.action_callback("reading")
+async def on_reading(action: cl.Action) -> None:
+    """An alternative reading or a decline offer was clicked: run its plan at once (C-13, CHG-1145)."""
+    readings: list[dict[str, Any]] = cl.user_session.get("readings") or []
+    index = int(action.payload.get("index", -1))
+    if not 0 <= index < len(readings):
+        return
+    reading = readings[index]
+    await cl.Message(content=reading["label"], type="user_message").send()
+    try:
+        assistant = await _get_assistant()
+        answer = await asyncio.to_thread(assistant.run_reading, reading)
+    except (OSError, ValueError, KeyError):
+        _LOG.exception("Could not run the chosen reading")
+        await cl.Message(content="That option could not be run. Try asking it in your own words.").send()
+        return
+    if answer.kind != "error":
+        cl.user_session.set("pending", None)
+        cl.user_session.set("previous", answer.remember_plan(cl.user_session.get("previous")))
+    await _send(answer)
+
+
 async def _answer(question: str) -> None:
     if not question:
         return
@@ -273,4 +295,8 @@ async def _send(answer: Answer) -> None:
         content += "\n\nMethod and provenance"
     actions = [cl.Action(name="clarify", label=option, payload={"number": str(number), "label": option})
                for number, option in enumerate(options, start=1)]
+    # Other readings and decline offers as one-tap buttons (C-13); their text list stays in the answer.
+    cl.user_session.set("readings", list(answer.alternative_readings))
+    actions += [cl.Action(name="reading", label=reading["label"], payload={"index": index})
+                for index, reading in enumerate(answer.alternative_readings)]
     await cl.Message(content=content, elements=elements, actions=actions).send()

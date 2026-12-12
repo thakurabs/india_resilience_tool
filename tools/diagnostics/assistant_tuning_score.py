@@ -190,6 +190,7 @@ def score_answer(item: dict[str, Any], answer: Any, defaults: Optional[dict[str,
             "level_ok": level_ok, "place_ok": place_ok, "scope_ok": scope_ok, "briefing_ok": briefing_ok,
             "wave1_exit": item.get("wave1_exit"), "wave2_exit": item.get("wave2_exit"),
             "c13_mode": item.get("c13_mode"), "wave2": extra,
+            "mode": getattr(answer, "mode", None), "clarity": getattr(plan, "clarity", None),
             "expects_caveat": bool(item.get("expect_caveat")),
             "passed": all(checks) and not needless_ask and answer.kind != "error",
             "seconds": round(answer.seconds, 2), "model_calls": answer.stats.get("model_calls"),
@@ -312,6 +313,8 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--categories", nargs="*", help="Score only these categories (tuning questions are 'tuning')")
     parser.add_argument("--bundle", type=Path, default=None, help="processed_optimised root (default: resolved)")
     parser.add_argument("--daily-dir", type=Path, default=None, help="Daily pilot bundle (default: IRT_ASSISTANT_DAILY_DIR)")
+    parser.add_argument("--no-clarity", action="store_true",
+                        help="Skip the C-13 clarity reading (CHG-1145), for latency comparisons")
     parser.add_argument("--out", type=Path, required=True, help="Results JSON to write")
     args = parser.parse_args(argv)
     try:
@@ -330,7 +333,7 @@ def main(argv: Optional[list[str]] = None) -> int:
 
     step_think = {"task": parse_think(args.task_think)} if args.task_think is not None else None
     assistant = Assistant(OllamaModel(name=args.model, think=parse_think(args.think)), args.bundle,
-                          daily_root=args.daily_dir, step_think=step_think)
+                          daily_root=args.daily_dir, step_think=step_think, read_clarity=not args.no_clarity)
     results = []
     started = time.perf_counter()
     for item in items:

@@ -148,6 +148,11 @@ One question passes through these steps (`loop.Assistant.ask`):
    `TASK_SCHEMA`: the task, places, state, level, limit, the scenario, period
    and statistic the user states or describes, hazard families and daily
    fields. Every field is required, value or null (CHG-1068).
+2a. **Clarity reading (model, in parallel; wave 2, CHG-1145).** For a new question or a reply to a question
+   (not a follow-up), `Planner.read_clarity` asks the model, in a separate small call that runs alongside the
+   task step, how clear the message is (`clear`, `partly_clear`, `goal_only`, `show_me`), the user's purpose
+   in their words and the hazards it names. The task prompt does not change: a combined schema was measured
+   and rejected because its example leaked into unrelated questions.
 3. **Task checks (code).** Places resolve to published districts (several
    matches become a clarification); state, level and place counts are checked
    per task, and a state named in the question but missing from a rank, screen
@@ -216,6 +221,21 @@ One question passes through these steps (`loop.Assistant.ask`):
    check removes any risk or vulnerability claim from every public field.
    `stats.answer_record` times each stage and records the sources; it is
    appended to `IRT_ASSISTANT_STATS_LOG` when set.
+
+**Need-finding (C-13, CHG-1145; `need_finding.py`, design `assistant/design_c13_need_finding.md`).** A
+goal-only first message is never answered at once: code asks one question per turn about the first open slot
+(place, hazard, hazard detail, horizon; a slot asked once counts as settled; at most three questions), with
+options built from published choices, each carrying a `maps_to` plan that `Assistant.plan_is_runnable`
+accepts, a typed-place entry when no place is known and "just show me" once one is. A reply goes back through
+the planner with the whole conversation; when the model reads it as answerable, the limit is reached or the
+user asks to be shown something, the answer runs (the model's plan, or the standard plan for what is
+settled) and opens with a restatement written from the plan ("Here is what I understood ..."). A partly clear
+question is answered on its most likely reading, then two or three other runnable readings are offered
+(another hazard if the hazard was open, a later period or high emissions if unstated). Declines offer what IRT
+can show for the places and hazard involved. Every answer carries `mode` (answer, answer_with_alternatives,
+guided_question, restate, decline). **IRT terms (C-14a, CHG-1146; `terms.py`):** a method question about a
+term is answered from a fixed restatement of the Technical Guidance Note with its sections
+(`Answer.explanation`); a term the note does not cover gets "no reviewed explanation yet".
 
 Clarifications return a pending question; the reply (or an option number) is
 planned together with the original question. Advice questions are declined

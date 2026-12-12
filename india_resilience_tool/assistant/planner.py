@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import re
+import threading
 import time
 from dataclasses import asdict, dataclass, field, replace
 from datetime import date
@@ -35,6 +36,7 @@ from india_resilience_tool.assistant.daily_climate import (
 )
 from india_resilience_tool.assistant.briefing import FOCUS_OPTIONS, FOCUS_QUESTION
 from india_resilience_tool.assistant.data import Place, resolve_block, resolve_place
+from india_resilience_tool.assistant.terms import TERM_IDS
 from india_resilience_tool.assistant.llm import ChatModel, ModelError, parse_json
 from india_resilience_tool.assistant.metric_cards import CARDS, CARDS_BY_SLUG, MetricCard
 from india_resilience_tool.assistant.operations import Condition
@@ -54,7 +56,11 @@ STATE_SCOPED_TASKS = frozenset({"rank", "spatial_agreement", "screen"})
 #: Tasks that work on named blocks as places (gap fix 3): a block profile, blocks compared, a block's change.
 BLOCK_PLACE_TASKS = frozenset({"profile", "compare_places", "compare_periods"})
 _SAYS_BLOCK = re.compile(r"\bblocks?\b", re.IGNORECASE)
-UNSUPPORTED_CATEGORIES = ("observed_records", "missing_metric", "composite_risk", "other")
+UNSUPPORTED_CATEGORIES = ("observed_records", "missing_metric", "composite_risk", "attribution", "policy",
+                          "general_science", "other")
+CLARITY = ("clear", "partly_clear", "goal_only", "show_me")
+#: The planner's own questions about which place is meant (never answered with a guess).
+PLACE_QUESTIONS = ("Which place do you mean?", "Which district do you mean?")
 FAMILIES = tuple(sorted({card.family for card in CARDS}))
 COMPARATORS = ("≥", ">", "≤", "<")
 MAX_REVISIONS = 2
@@ -196,7 +202,7 @@ METRIC_SCHEMA: dict[str, Any] = {
     "required": ["kind", "metrics", "reason", "clarify_question", "clarify_options"],
 }
 
-METHOD_SUBJECTS = ("published_metric", "composite_index", "external_source")
+METHOD_SUBJECTS = ("published_metric", "irt_term", "composite_index", "external_source")
 
 
 def metric_schema(task: str, slugs: list[str]) -> dict[str, Any]:
@@ -217,7 +223,8 @@ def metric_schema(task: str, slugs: list[str]) -> dict[str, Any]:
     if task == "method":
         properties["kind"] = {"type": "string", "enum": ["choose"]}
         properties["subject"] = {"type": "string", "enum": list(METHOD_SUBJECTS)}
-        required.append("subject")
+        properties["term"] = {"type": ["string", "null"], "enum": [*TERM_IDS, None]}
+        required += ["subject", "term"]
     return {**METRIC_SCHEMA, "properties": properties, "required": required}
 
 
@@ -285,7 +292,8 @@ Tasks:
 - screen: districts meeting two or more conditions on different metrics (for example hot AND dry).
 - daily: a custom calculation on daily series (user-chosen daily threshold, spells, seasonal totals, trends, variability, onset of an annual count) for one district. Fill "daily". Not for published hazards such as hot days,
   extreme heat days, hot nights or cold nights without a threshold the user states: those are compare_periods or rank.
-- method: how a published indicator is calculated, or questions about a composite index.
+- method: how a published indicator is calculated, what an IRT term means (a scenario, the periods, the 1990-2010
+  reference, the median of models), or questions about a composite index.
 - advice: what someone should do (actions, policies, interventions, preventing deaths or illness).
 - unsupported: outside what the data can answer; give unsupported_category and unsupported_reason.
 - clarify: the request is too ambiguous to classify; give clarify_question and two to four clarify_options.
@@ -307,7 +315,9 @@ Decision rules (apply in order):
    period and compare_period to the earlier one (default 1990-2010).
 7. "When will ... reach N" on a published metric is threshold_crossing; on a temperature no metric uses, daily.
 8. Questions about observed weather or weather records are unsupported with unsupported_category
-   observed_records: only climate-model values are published.
+   observed_records: only climate-model values are published. Whether climate change caused a past event is
+   unsupported with attribution; whether a policy or target is good enough is policy; why the climate behaves
+   as it does in general is general_science.
 
 Rules:
 - families: hazard groups the question is about: {families}. Leave [] for profile, advice and unsupported.
@@ -408,7 +418,9 @@ _TASK_RULES = {
                "metrics); composite_index when the user asks about an overall score, index or rating that combines "
                "indicators (its weights, inputs or how it is combined) - IRT publishes no such score, so metrics is [] "
                "and individual indicators are not listed in its place; external_source for an index from another "
-               "organisation or tool (metrics [])."),
+               "organisation or tool (metrics []); irt_term when the user asks what an IRT term or choice means "
+               "(set term: scenarios, periods, baseline, ensemble for the mean or median of models, downscaling, or "
+               "other; metrics [])."),
 }
 _NUMBER = re.compile(r"[−-]?\d+(?:\.\d+)?")
 
@@ -445,6 +457,8 @@ class Plan:
     unsupported_reason: Optional[str] = None
     snapshot: bool = False
     method_subject: Optional[str] = None
+    #: For an ``irt_term`` method question: the reviewed term it asks about (C-14a, ``terms.TERM_IDS``).
+    method_term: Optional[str] = None
     computed_statistic: Optional[str] = None
     analysis_method: Optional[str] = None
     analysis_source: Optional[str] = None
@@ -461,6 +475,10 @@ class Plan:
     last_brief: Optional[dict[str, Any]] = None
     #: True when the follow-up changes only the wording: no new analysis runs (CHG-1130).
     reexplain: bool = False
+    #: The model's reading of how clear the question is (C-13, CHG-1145): clear, partly_clear, goal_only, show_me.
+    clarity: Optional[str] = None
+    #: The user's purpose in a few of their words, for the restatement (goal-only conversations).
+    need: Optional[str] = None
 
     @property
     def metric(self) -> Optional[MetricEntry]:
@@ -566,15 +584,17 @@ class Planner:
     def __init__(self, model: ChatModel, catalogue: dict[str, MetricEntry], places: list[Place],
                  daily: Optional[DailyClimateReader] = None, *, today: Optional[date] = None,
                  step_think: Optional[dict[str, Any]] = None,
-                 blocks: Optional[Callable[[], list[Place]]] = None) -> None:
+                 blocks: Optional[Callable[[], list[Place]]] = None, read_clarity: bool = True) -> None:
         """
         Args:
+            read_clarity: Run the clarity reading (C-13) alongside the task step for new questions and replies.
             blocks: Loads the published block list on first use (gap fix 3); block places are refused without it.
             today: Date written into the task prompt; the current date when omitted (CHG-1067).
             step_think: Reasoning setting per planning step ("task", "metrics") that overrides the
                 model's own for that step only (CHG-1084 D4); steps not listed use the model's setting.
         """
         self.step_think = dict(step_think or {})
+        self.read_clarity_step = read_clarity
         self.model = model
         self.catalogue = catalogue
         self.places = places
@@ -620,10 +640,31 @@ class Planner:
         """Return a checked plan, or None with the reasons the model could not fix."""
         system = self.task_prompt()
         resolved: dict[str, Any] = {}
+        reading: dict[str, Any] = {}
+        reading_trace: list[dict[str, Any]] = []
+        reader = None
+        if self.read_clarity_step and turn.previous is None:
+            # The clarity reading runs alongside the task call (C-13); a new question or a reply to a question only.
+            reader = threading.Thread(target=lambda: reading.update(self.read_clarity(turn, reading_trace)),
+                                      name="irt-clarity", daemon=True)
+            reader.start()
 
         def check_task(raw: dict[str, Any]) -> list[str]:
+            nonlocal reader
+            if reader is not None:
+                reader.join()
+                reader = None
+                trace.extend(reading_trace)
+            if reading.get("clarity") in CLARITY:
+                raw["clarity"], raw["need"] = reading["clarity"], reading.get("need")
+                if reading["clarity"] in ("goal_only", "show_me") and not raw.get("families"):
+                    raw["families"] = [f for f in reading.get("families") or [] if f in FAMILIES]
             resolved.clear()
             errors, plan = self._check_task(raw, turn)
+            if plan is not None:
+                # The model's reading of the question (C-13, CHG-1145); code acts on it in the answer loop.
+                plan.clarity = raw.get("clarity") if raw.get("clarity") in CLARITY else None
+                plan.need = (raw.get("need") or "").strip() or None
             resolved["plan"] = plan
             return errors
 
@@ -665,6 +706,41 @@ class Planner:
         if choice is None:
             return None, errors
         return plan, []
+
+    _CLARITY_PROMPT = (
+        "You read a message to a climate data assistant for Indian districts and blocks and say how clear it is. "
+        "Return JSON with three fields.\n"
+        "clarity: goal_only when the user describes a goal, a job they have or a worry without asking for a "
+        "particular result yet; partly_clear when they ask something answerable but leave open which hazard, "
+        "which time or which comparison they mean, so a different reading would give a different answer (a "
+        "short question naming a place and a broad hazard such as heat, rain or drought, without saying which "
+        "measure, is partly_clear); clear when the result they want is plain, even if no period or scenario is "
+        "given; show_me when the user asks "
+        "you to just show something or to choose for them.\n"
+        "need: for goal_only or show_me, the user's purpose in a few of their own words, else null.\n"
+        "families: the hazard groups the message names or clearly means, from: {families}; [] when it names none.\n"
+        "When an earlier exchange is shown, judge the conversation as it now stands. Return only the JSON.")
+    CLARITY_SCHEMA: dict[str, Any] = {"type": "object", "properties": {
+        "clarity": {"type": "string", "enum": list(CLARITY)},
+        "need": _NULLABLE_STRING,
+        "families": {"type": "array", "maxItems": 4, "items": {"type": "string", "enum": list(FAMILIES)}}},
+        "required": ["clarity", "need", "families"]}
+
+    def read_clarity(self, turn: Turn, trace: list) -> dict[str, Any]:
+        """The model's reading of how clear a message is, its purpose and the hazards it names (C-13, CHG-1145).
+
+        A separate small call, run alongside the task step so the task prompt is unchanged and no time is added
+        in series. ``{}`` when the model cannot be read.
+        """
+        def check(raw: dict[str, Any]) -> list[str]:
+            return [] if raw.get("clarity") in CLARITY and isinstance(raw.get("families", []), list) else [
+                f"clarity must be one of {list(CLARITY)}"]
+        try:
+            raw, _ = self._ask_model(self._CLARITY_PROMPT.format(families=", ".join(FAMILIES)), turn.prompt(),
+                                     self.CLARITY_SCHEMA, check, trace, "clarity")
+        except ModelError:
+            return {}
+        return raw or {}
 
     # ----- step 1 checks -------------------------------------------------------------------
     def blocks(self) -> list[Place]:
@@ -858,21 +934,35 @@ class Planner:
         task = raw.get("task")
         if task not in TASKS:
             return [f"task must be one of {list(TASKS)}"], None
+        goal_only = raw.get("clarity") == "goal_only"
         if task == "clarify":
             question = (raw.get("clarify_question") or "").strip()
             options = [o for o in raw.get("clarify_options") or [] if o.strip()][:4]
+            if goal_only:
+                # A goal-only opener: code builds the guided question and its options (C-13 design §3); the places
+                # it names are kept when they resolve, so the question is not asked again.
+                places, state = self._goal_places(raw, turn)
+                return [], Plan("clarify", task=None, places=places, state=state,
+                                level="block" if places and all(p.block for p in places) else "district",
+                                families=[f for f in raw.get("families") or [] if f in FAMILIES],
+                                clarify_question=question or None, clarify_options=options)
             if not question or len(options) < 2:
                 return ["a clarification needs a question and two to four options"], None
             if _DEFINITION_QUESTION.search(" ".join([question, *options])):
                 return ["do not ask about a hazard's threshold or definition at this step: choose the task, and the "
                         "next step offers the published metrics and asks for a cutoff only if one is needed"], None
-            return [], Plan("clarify", task=None, clarify_question=question, clarify_options=options)
+            places, state = self._goal_places(raw, turn) if raw.get("clarity") == "partly_clear" else ([], None)
+            return [], Plan("clarify", task=None, clarify_question=question, clarify_options=options, places=places,
+                            state=state, families=[f for f in raw.get("families") or [] if f in FAMILIES])
         if task == "unsupported":
             category = raw.get("unsupported_category")
             if category in (None, "other", "missing_metric") and _MISSING_SELECTION.search(raw.get("unsupported_reason") or ""):
                 return ["a missing period, scenario, statistic or threshold is not a reason to decline: defaults apply "
                         "and the next step chooses among the published metrics; choose the task the question asks for"], None
-            return [], Plan("unsupported", task="unsupported",
+            # Places and hazards named are kept (when they resolve) so the decline can offer what IRT can show.
+            places, state = self._goal_places(raw, turn)
+            return [], Plan("unsupported", task="unsupported", places=places, state=state,
+                            families=[f for f in raw.get("families") or [] if f in FAMILIES],
                             unsupported_category=category if category in UNSUPPORTED_CATEGORIES else "other",
                             unsupported_reason=(raw.get("unsupported_reason") or "").strip() or None)
         level = raw.get("level") or "district"
@@ -916,6 +1006,15 @@ class Planner:
         if options:
             return [], Plan("clarify", task=task, places=places, state=state, level=level,
                             clarify_question="Which place do you mean?", clarify_options=options[:6])
+        if missing and goal_only:
+            # A goal-only opener names an area loosely ("western Odisha"): the guided question asks for the place,
+            # so unmatched names are not sent back (C-13). Names that are blocks, and a written state, still count.
+            missing = []
+            plan.places, state = self._goal_places(raw, turn)
+            plan.state = state
+            if plan.places and all(p.block for p in plan.places):
+                plan.level = level = "block"
+            places = plan.places
         if missing:
             blocks = [b for name in missing for b in resolve_block(name, self.blocks(), state).matches[:1]]
             if level == "district" and blocks:
@@ -940,8 +1039,8 @@ class Planner:
                     "state"], None
         if task in SINGLE_PLACE_TASKS and len(places) != 1:
             if not places:
-                return [], Plan("clarify", task=task, clarify_question="Which district do you mean?",
-                                clarify_options=[])
+                return [], Plan("clarify", task=task, state=state, families=list(plan.families),
+                                clarify_question="Which district do you mean?", clarify_options=[])
             return [f"task {task} needs exactly one place; use compare_places for several"], None
         if task == "compare_places" and not 2 <= len(places) <= 10:
             return ["compare_places needs two to ten named places"], None
@@ -976,6 +1075,14 @@ class Planner:
         elif turn.previous is not None and turn.previous.task == task:
             plan.limit = turn.previous.limit
         daily = raw.get("daily") or {}
+        if (task == "daily" and daily.get("statistic") == "count" and daily.get("operation") == "series"
+                and daily.get("daily_value") in _PUBLISHED_YEARLY_COUNTS.get(daily.get("variable"), ())
+                and daily.get("daily_comparator") in (">", "≥") and not daily.get("months")
+                and f"{daily.get('first_year')}-{daily.get('last_year')}" in _PERIODS):
+            # A yearly count at a published threshold (days at or above 35 °C, nights above 25 °C) over a published
+            # period is a published metric, with block values and model ranges (structural check of the numbers).
+            return [f"days or nights beyond {daily['daily_value']:g}°C over the whole year are a published metric: use "
+                    "compare_periods (or rank), not daily"], None
         if (task == "daily" and daily.get("variable") in ("tasmax", "tasmin", "tas")
                 and daily.get("statistic") in ("count", "spell") and daily.get("daily_value") is None):
             # "How many hot days" names a published hazard, not a custom daily count (CHG-1078).
@@ -990,6 +1097,30 @@ class Planner:
             if unpublished:
                 errors.append(f"no published metric uses {unpublished[0]:g}°C; use task daily with that daily threshold")
         return errors, plan
+
+    def _goal_places(self, raw: dict[str, Any], turn: Turn) -> tuple[list[Place], Optional[str]]:
+        """Places a goal-only message names that resolve to one published district or block, and its state.
+
+        Unmatched or ambiguous names are left for the guided place question; a state counts when the model
+        gives it or the message writes a published state name.
+        """
+        known_states = {place.state for place in self.places}
+        state = raw.get("state") if raw.get("state") in known_states else None
+        state = state or next(iter(_named_states(turn.words, known_states)), None)
+        found: list[Place] = []
+        for name in raw.get("places") or []:
+            if not name.strip() or name.lower() in {s.lower() for s in known_states}:
+                continue
+            district = resolve_place(name, self.places, state)
+            if district.kind == "district" and len(district.matches) == 1:
+                found.append(district.matches[0])
+                continue
+            block = resolve_block(name, self.blocks(), state)
+            if len(block.matches) == 1:
+                found.append(block.matches[0])
+        if found and len({p.level for p in found}) > 1:
+            found = [p for p in found if p.level == "block"]  # a block named with its district is the block
+        return list(dict.fromkeys(found)), state or (found[0].state if found else None)
 
     def _check_daily(self, plan: Plan, daily: Optional[dict[str, Any]], turn: Turn) -> list[str]:
         if self.daily is None or not self.daily.products:
@@ -1068,6 +1199,7 @@ class Planner:
             if subject == "published_metric" and not slugs:
                 return ["subject published_metric needs the metric in metrics"]
             plan.method_subject = subject
+            plan.method_term = (choice.get("term") or "other") if subject == "irt_term" else None
             if subject != "published_metric":
                 slugs = []
         unknown = [slug for slug in slugs if slug not in self.catalogue]
@@ -1146,6 +1278,13 @@ class Planner:
             return []
         metrics = [m for m in turn.previous.metrics if m.slug in self.catalogue]
         if len(metrics) != len(turn.previous.metrics) or any(m.is_snapshot for m in metrics):
+            return []
+        earlier = {CARDS_BY_SLUG[m.slug].family for m in metrics if m.slug in CARDS_BY_SLUG}
+        if plan.families and earlier and not set(plan.families) & earlier:
+            # The model's own hazard groups for the new message differ from the earlier measures' (structural: two
+            # fields of the same plan disagree), so "hazard" was left out of follow_up_changes; the metric step
+            # chooses. Seen 2026-12-12: "How many more warm nights ... under high emissions?" after a heat-days
+            # ranking listed only scenario and period, with families ["night-time heat"].
             return []
         if plan.task in SINGLE_METRIC_TASKS and len(metrics) != 1:
             return []
@@ -1302,6 +1441,8 @@ def _published_celsius() -> frozenset[float]:
 
 
 _PUBLISHED_CELSIUS = _published_celsius()
+#: Daily thresholds whose yearly counts are published metrics (txge30/txge35, tropical nights 25/28 °C).
+_PUBLISHED_YEARLY_COUNTS = {"tasmax": (30, 35), "tasmin": (25, 28)}
 
 
 def _stated(value: Any, text: str) -> bool:
