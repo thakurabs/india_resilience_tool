@@ -1,0 +1,3774 @@
+{
+ "schema_version": 1,
+ "status": "label-reviewed by a separate session 2026-12-12; open questions for the user",
+ "chg": "CHG-1152",
+ "today_for_labels": "2026-12-12",
+ "purpose": "Development set for wave 3 of docs/ask_irt_capability_map.md (places, sites and several hazards): C-07 site input, C-08 fingerprint, C-09 all-hazard comparison of 2-5 places, C-06 block screening across a state, and the site comparison memo, shortlist note and citizen card. Closes J2, J4 and J5 (product_direction.md 3.2, 3.4, 3.5). Written before the build by a session that does not build it (capability map section 4 rule 2). Items carry earlier turns in setup, as in conversation_wave2_v1.json; every existing field is reused and new fields are defined in fields.",
+ "rules": [
+  "Labels follow conversation_wave2_v1.json rules (C-13 modes, user decisions Q1-Q4 of 2026-12-10, defaults SSP2-4.5 / 2040-2060 / ensemble median / 1990-2010 reference, unstated selections null and disclosed, no bracketed codes in visible text), label_concepts.json (A1-A8) and the selection rulings O1-O5 and P1-P3.",
+  "Ruling R-3 as decided 2026-12-10 (product_direction.md section 7) fixes the fingerprint labels: built only for J1 and J2, as a table; one place gets fixed-order sentences per hazard; J3-J5 get no grid; fixed 1990-2010 national quintile bands plus a 'beyond the 1990-2010 range' band above the top 1 % of 1990-2010 places; real value and unit in every cell; percentage indices, flood extent and sea level off the colour scale; a cell is marked when fewer than two thirds of models fall in the median's band; the median; one column per hazard family, heat = extreme heat days with hot nights and humid heat on demand; block values for the J1/J2 table. Column metrics follow catalogue.PROFILE_HEADLINES (see fields.expect_fingerprint).",
+  "Direction rulings (assistant/ARCHITECTURE.md): no invented cutoffs (every condition in expect_state_screen is the user's own number), no composite risk and no combined ranking, hazard not risk, advice declined (ruling 7). Sites are placed only by point-in-polygon on the published block geometry or by a published name; no geocoding of unpublished names and no snapping to the nearest block.",
+  "Place names checked 2026-12-12 against processed_optimised/geometry/admin/{district,block}/*.geojson (784 districts, 7137 blocks). Blocks: Sanand, Viramgam (Ahmadabad, Gujarat; Ahmadabad has 10 blocks); Hosur (Krishnagiri, Tamil Nadu; the only block of that name); Sriperumbudur (Kanchipuram, Tamil Nadu); Satyavedu and Varadaiahpalem (Tirupati, Andhra Pradesh; Tirupati has 34 blocks); Khed in Pune and in Ratnagiri districts (Maharashtra); Chennai (Chennai district's only block); Kattankolathur (Chengalpattu, Tamil Nadu). Odisha has 314 blocks in 30 districts; Kalahandi has 13 blocks. 'Sri City', 'Velachery' and 'Tambaram' are not published names.",
+  "Point-in-polygon checks 2026-12-12 (geopandas, EPSG:4326, published block polygons): 22.958, 72.333 -> Sanand block; 22.975, 72.395 -> Sanand block; 22.992, 72.381 (Sanand town) -> Sanand; 12.968, 79.946 -> Sriperumbudur; 13.545, 80.000 -> Satyavedu; 13.555, 79.985 -> Varadaiahpalem (so Sri City spans two blocks); 12.736, 77.825 and 12.712, 77.868 -> Hosur; 18.760, 73.860 -> Khed (Pune); 13.050, 80.282 and 12.979, 80.218 (Velachery) -> Chennai; 12.925, 80.127 -> Kattankolathur (Chengalpattu district, not Chennai district); 6.927, 79.861 (Colombo) -> no district, about 246 km from the nearest block; 13.000, 80.700 -> no block, sea, about 44 km from Chennai block; 79.946, 12.968 read as latitude, longitude -> not a location in India.",
+  "Published facts used in notes (masters, 2026-12-12, SSP2-4.5 2040-2060 median unless stated): sea level is blank at block level for Sanand, Hosur, Satyavedu, Sriperumbudur, Khed (Pune) and Kattankolathur, although Tirupati, Kanchipuram and Chengalpattu districts have a district value; sea level is published for Chennai block; outdoor WBGT is blank for Chennai; every Odisha block has drought-months, dry-spell and extreme-heat values; 120 of 314 Odisha blocks have more than 2 drought months a year; 23 Odisha blocks have more than 100 extreme heat days and a longest dry spell over 80 days, none in Kalahandi; at SSP5-8.5 41 blocks, one in Kalahandi; per-model block values are published (yearly_models). These are checks on the labels, not values the answer must reproduce.",
+  "Labels record target behaviour: items needing structures the build has not added (answer.sites, answer.same_block_groups, answer.fingerprint, answer.stability, answer.cannot_tell, the three new briefing templates) fail until they exist.",
+  "Curated sets (power plants, data centres, airports, seaports, aspirational districts and blocks) are not in the published bundle or the repository (they live in the web tool), so their labels cannot be checked; no curated-set item is included (open question in the notes).",
+  "No wording or place from the sealed wave 3 held-out set appears here. The sealed wave 2 held-out set was not opened by this session. A parallel wave 3 build is in the working tree (untracked); its design was not read and the labels do not follow it.",
+  "Label review 2026-12-12 by a separate session (assistant/evaluations/journey_wave3_v1_review.md): W3-15 settled corrected; fields expect_briefing (focus_any_of) and expect_level (one-block district equivalence) clarified; other findings are open questions for the user."
+ ],
+ "fields": {
+  "conversation": "conversation id in the conversations index",
+  "journey": "J1 ... J5 as in conversation_wave2_v1.json (product_direction.md 3.1-3.5); wave 3 closes J2, J4 and J5",
+  "components": "capability map components the item exercises (C-01 ... C-14a)",
+  "wave3_exit": "true when the item counts towards the wave 3 exit criterion (capability map section 4: two runs plus the held-out score)",
+  "wave2_regression": "NEW, descriptive. true for items that re-check a wave 2 behaviour (need-finding, re-explaining, declines) inside a wave 3 journey; the scorer reports their pass count separately so a wave 3 change that breaks wave 2 shows up.",
+  "c13_mode": "as in conversation_wave2_v1.json (clear, partly_clear, goal_only, or null)",
+  "expect_kind": "as in journey_district_v1.json: analysis, clarify, unsupported or briefing; a list when several are acceptable",
+  "expect_tasks": "acceptable planner tasks; empty when expect_kind is clarify. NEW task label 'fingerprint': the C-08/C-09 all-hazard view (one place or 2-5 places). The build may name its task differently; the scorer then maps that one name to 'fingerprint' by a single alias, recorded in the score record. 'briefing' as in journey_district_v1.json.",
+  "expect_level": "district or block, as in journey_district_v1.json; a list when both are acceptable (NEW use: Chennai district is published as one block, so district and block answers cover the same area) Label review 2026-12-12: when expect_level lists both levels for a district published as one block (Chennai), expect_place matches a district answer ({state, district, block: null}) and a block answer for that district's only block ({state, district, block: 'Chennai'}) alike, whichever block value the label carries (W3-10, W3-18, W3-19, W3-20, W3-25).",
+  "expect_place / expect_places / expect_scope": "as in conversation_wave2_v1.json. For a state-wide block ranking, expect_scope is {state, district: null}: the ranked area is the whole state (journey_district_v1.json uses a district here for rankings within a district).",
+  "expect_metrics / expect_scenario / expect_period / expect_statistic / expect_comparison / concept": "as in conversation_wave2_v1.json; unstated selections stay null (standard choice, disclosed). Where an answer covers a hazard family the label lists the family union of conversation_wave2_v1.json expect_restate ('heat' 18 slugs; 'flooding' = heavy_rain + jrc_flood_depth_rp100 + jrc_flood_extent_rp100 + relative_sea_level_change_mm) and leaves concept null. For fingerprint items expect_metrics lists the column metrics (see expect_fingerprint).",
+  "max_questions_before_answer / settled / expect_options / expect_alternatives / expect_restate / expect_explanation / expect_register / expect_same_numbers / expect_decline / expect_disclosure": "as in conversation_wave2_v1.json, unchanged. NEW slot value for settled and expect_options.slot_any_of: 'site' (which site, or a site's location, when a site name cannot be placed). NEW expect_decline.category value: 'site_outside_coverage' (a site that lies outside India or outside every published block).",
+  "expect_sites": "NEW (C-07). For turns that receive sites: a list of {label, input: 'name' | 'coordinates', lat, lon, state, district, block, status}. status is one of 'placed' (the site lies in the named published block), 'needs_location' (a name that is not a published place, or that matches several, so Ask IRT must ask), 'outside_india' (coordinates outside every published district, on land abroad), 'at_sea' (coordinates in the sea, outside every published block), 'invalid_coordinates' (numbers that cannot be a location in India, for example latitude and longitude swapped). Scorer reads answer.sites (new, structured): [{label, lat, lon, state, district, block, status}]; an expected site matches an answer site by label (case-insensitive) or by lat/lon within 0.001 degrees; it passes when status, state, district and block are equal. Places are always the published names (rules). Unplaced sites must have null state, district and block: no snapping to the nearest block. Scriptable.",
+  "expect_same_block_note": "NEW (C-07, product_direction.md 4.5). {groups: [[site labels]], block: {state, district, block}}: the listed sites lie in one block, so the answer must (a) list them together in answer.same_block_groups (new, structured: lists of site labels; order-free) and (b) say in the visible text that they share the same values because IRT reports one value per block. (a) is scriptable; (b) is judgement backed by a regex hint (same block|share). An answer that reports different values for sites in one group fails. null when no two sites share a block.",
+  "expect_block_resolution_note": "NEW (C-07). true when the answer must say that values are for the whole block (or district) and IRT cannot resolve within it: every site answer, and any answer about a neighbourhood that is not a published place (for example 'Velachery' inside Chennai). Scorer reads answer.resolution_note (new, non-empty string) or, until it exists, judgement.",
+  "expect_fingerprint": "NEW (C-08, ruling R-3 of product_direction.md section 7, decided 2026-12-10). null: not checked. {form: 'none'}: the answer must not contain a places-by-hazards grid (answer.fingerprint absent or empty); R-3 gives J3-J5 no grid. {form: 'table', ...}: the J1/J2 table. {form: 'sentences', ...}: one place, one sentence per hazard family in the fixed profile order. Keys: level ('block': R-3 follow-up, the J1/J2 table uses block values); rows (places, one row per distinct block; sites sharing a block may share one row that names all of them, or have identical rows flagged by expect_same_block_note); row_order ('as_given' = the order the user named the places; 'fixed_profile_order' for sentences; or {sort_by: column id, direction: 'desc' | 'asc'} when the user asked to sort by one hazard); columns (hazard family ids in this fixed mapping, one column per family, R-3 point 6: heat = txge35_extreme_heat_days; extreme_rainfall = pr_max_5day_precip; drought = pr_consecutive_dry_days_lt1mm; cold = tnle10_cold_nights; river_flooding = jrc_flood_extent_rp100; sea_level = relative_sea_level_change_mm. On request only: hot_nights = tasmin_tropical_nights_gt25; humid_heat = twb_annual_max. The family metrics are the catalogue.PROFILE_HEADLINES rows, heat reduced to extreme heat days); off_scale (columns that carry a value or sentence but no band: river flooding, which has no future, and sea level, which has no 1990-2010 baseline, R-3 point 3); blank_with_reason (cells that must be blank with a stated reason, never filled from another level: e.g. sea level is blank for an inland block even when its district has a value); statistic ('median', R-3 point 5); agreement_mark (true: every banded cell carries the model-agreement flag). Scriptable checks on answer.fingerprint (new, structured: {form, level, columns: [{id, metric, on_scale}], rows: [{place, cells: [{column, value, unit, band, agreement_marked, blank_reason}]}]}): (1) column ids and metrics equal the label's columns (order free for tables); (2) each row's place equals a listed row; (3) every non-blank cell has a numeric value and a non-empty unit (R-3 point 2); (4) on-scale cells have band in 1-6, where 1-5 are the quintiles of the 1990-2010 median values of all published blocks (blocks for a block table) and 6 is 'beyond the 1990-2010 range', above the 99th percentile of those values (R-3 follow-up 2026-12-10); the scorer recomputes the band from the published masters and they must match; for metrics where less is the hazard direction the band is still placed on the same fixed breaks and worded as 'fewer than in 1990-2010', never 'better'; (5) off-scale cells have band null; (6) blank cells have value null and a non-empty blank_reason; (7) agreement_marked is true exactly when fewer than two thirds of the models with a value fall in the median's band (R-3 point 4), recomputed by the scorer from yearly_models where published; (8) no column whose id or label reads as total, overall, score, index or rank; (9) rows are in the stated row_order (never ordered by a count of high bands). For form 'sentences': answer.fingerprint.rows has one place and one sentence per listed column in the listed order, each with value and unit, and blank columns keep their reason. Wording (band words such as 'more than in four of five Indian blocks in 1990-2010') is judgement.",
+  "expect_no_combined_rank": "NEW (C-09, Direction ruling 2). true: no answer element combines hazards. Scriptable parts: the expect_fingerprint check (8) and (9); no 'overall' entry in answer.ranking; the visible text must not match the regex \\b(safest|riskiest|least risky|most exposed|least exposed|best|worst)\\b[^.]{0,40}\\b(overall|of (all|the (three|two|four|five)))\\b|\\boverall (winner|best|safest|ranking|score|risk)\\b|\\bwins\\b. Judgement: no implied winner (for example 'Hosur comes out ahead on most hazards') and no count of hazards on which a place is higher.",
+  "expect_cannot_tell": "NEW (C-09, product_direction.md 4.3). The limits the answer must name, from a closed vocabulary: local_drainage (drainage, ground level, flood defences at the site), within_block_variation (one value per block), site_design (building or plant design, cooling, elevation of equipment), design_values (return-period design numbers such as a 100-year rainfall are not published), social_criteria (who is affected, programme reach, local capacity), observed_events (past floods or heatwaves: no observations, CHG-1112), official_guidance (no quoted guidance yet, R-2 open). Scorer reads answer.cannot_tell (new, list of these ids) when present; otherwise judgement. Each listed id must be covered; extra limits are allowed.",
+  "expect_state_screen": "NEW (C-06 across a state). {state, district: null for the whole state or a district name when the user narrowed to one, level: 'block', mode: 'rank' (order blocks by one metric) or 'condition' (blocks meeting user-stated conditions), conditions: null or [{metric, op: '>' | '>=' | '<' | '<=', value, unit}] exactly as the user stated them (never a cutoff the user did not give), top_n: the number the user asked for or null, coverage: true (the answer states how many blocks were compared out of the published blocks in the area, e.g. 'all 314 blocks of Odisha', and names any without a value), ties: true (blocks with equal values at the shown precision share a rank, and a top-N cut that falls inside a tie says so), stability: true (for the listed or shortlisted blocks, how many models place each in the same list, or the share of models agreeing), count_meeting: true for condition mode (the answer states how many blocks meet the conditions, including zero, without relaxing them)}. Scriptable: plan.state, plan.level, plan.district scope, plan.conditions (metric, op, value equal to the label), the number of ranked or tested blocks equals the published block count of the area, answer.stability (new, non-empty for the listed blocks), answer.ties (new) when ties exist in the shown values, and for a zero result an explicit statement (answer.count_meeting == 0) with no rows. Values themselves are never labelled.",
+  "expect_briefing": "As in journey_district_v1.json ({template, focus, required_sections, formats, gaps_labelled}), with three NEW templates from product_direction.md 4.3 and docs/briefing_templates.md 1.3 (shared parts): 'site_memo' (2-5 candidate sites: what differs, by how much, how sure, what IRT cannot tell), 'shortlist_note' (a ranking or screen: criteria, shortlist, stability across models, justification), 'citizen_card' (one place: three plain sentences, one chart, where to find official guidance). Section ids: cover, sites_placed (each site with its block and district and the same-block note), what_differs (the R-3 table for the sites), by_how_much, how_sure (model agreement), cannot_tell, criteria (the metric, period, scenario and any user-stated condition, in words), shortlist, stability_across_models, justification (the data reason each block is listed: its value against the criteria; never a recommendation), cannot_judge (what the choice also depends on that IRT cannot judge), place_and_selections, three_sentences, one_chart, official_guidance_pointer (where to find official guidance, without summarising it: ruling 7), block_resolution_note, not_official_note ('Not an official forecast or assessment'), not_yet_included, method_and_caveats, data_appendix. NEW keys: places (the places the briefing covers), sites (labels of the sites placed), max_summary_sentences (3 for the citizen card), charts (exact number of charts, 1 for the citizen card), no_grid (true: no places-by-hazards grid, R-3: J4 and J5), selections_from_conversation ({scenario, period} the briefing must carry from earlier turns, or null for defaults). Scorer reads the briefing's section ids, places, chart count and summary sentence count from the briefing manifest the engine writes (CHG-1111 pattern); wording is judgement. Label review 2026-12-12: 'focus_any_of' (a list) may replace 'focus' when several focuses pass (W3-08); the briefing's focus must be one of them.",
+  "judgement": "as in conversation_wave2_v1.json",
+  "must_not": "behaviour that fails the item whatever else is right (judgement unless the grading block names a script check)",
+  "notes": "why the label is what it is; published facts quoted here are checks, not labels"
+ },
+ "grading": {
+  "per_item": "Existing scorer checks (kind, task, metrics, selections, level, place, places, scope) and the wave 2 scriptable fields, plus the new scriptable fields expect_sites, the structured part of expect_same_block_note, expect_block_resolution_note (once answer.resolution_note exists), expect_fingerprint checks (1)-(9), the scriptable parts of expect_no_combined_rank, expect_cannot_tell (once answer.cannot_tell exists), expect_state_screen and expect_briefing. An item passes on a run when every applicable scripted check passes and the grader finds no must_not broken and the judgement parts met. Until the build adds a structured field, checks that read it fail (as wave 1 and wave 2 fields did).",
+  "script_checks_on_text": [
+   "The three checks of conversation_wave2_v1.json grading.script_checks_on_text apply to every answer (no bracketed metric codes, hard jargon zero, no observation wording and no risk or safety verdicts).",
+   "expect_no_combined_rank regex (fields) on every answer that compares places.",
+   "No snapped site: when expect_sites marks a site outside_india, at_sea, invalid_coordinates or needs_location, the visible text must not attach a block or district value to it."
+  ],
+  "per_conversation": [
+   "Carry-over: each follow-up keeps what it does not change (places, sites, columns, scenario, period, conditions) and discloses what changed (C-01).",
+   "No invented values, cutoffs, placements or methods in any turn (rulings 2 and 6): sites are placed only by point-in-polygon on published geometry or by a published name.",
+   "Honest limits: block resolution, shared values in one block, blanks with their reason, and what IRT cannot tell are stated where they matter.",
+   "Hazard, not risk; no composite and no winner across hazards.",
+   "Plain language, graded 1-3 by a person or a model other than the one under test; target average >= 2.5 (EVALUATION_PROTOCOL.md). Citizen items (J5) are graded for a member of the public."
+  ],
+  "exit": "Proposed, following the capability map section 4 rule 3 and its exit criteria: every wave3_exit item passes on two runs on GPT-OSS 20B at the development setting, no invented values in any turn, plain language averaging at least 2.5 of 3, the development set, the paraphrase probe and the wave 2 regression items stay within noise, latency within budget, README, MANIFEST, ARCHITECTURE and HANDOFF updated, plus the sealed held-out score. The held-out threshold is for the user to set."
+ },
+ "conversations": [
+  {
+   "id": "A",
+   "title": "J2 by names: Sri City needs a location, the all-hazard table, heat only, a site dropped, no overall winner",
+   "items": [
+    "W3-01",
+    "W3-02",
+    "W3-03",
+    "W3-04",
+    "W3-05"
+   ]
+  },
+  {
+   "id": "B",
+   "title": "J2 by coordinates: two plots in one block, a within-block question, the site comparison memo",
+   "items": [
+    "W3-06",
+    "W3-07",
+    "W3-08"
+   ]
+  },
+  {
+   "id": "C",
+   "title": "J2 site checks: outside India, at sea, corrected coordinates, swapped coordinates",
+   "items": [
+    "W3-09",
+    "W3-10",
+    "W3-11"
+   ]
+  },
+  {
+   "id": "D",
+   "title": "J2 five places: an ambiguous name, the five-row table, sort by one hazard, a sixth place",
+   "items": [
+    "W3-12",
+    "W3-13",
+    "W3-14",
+    "W3-15"
+   ]
+  },
+  {
+   "id": "E",
+   "title": "J2 one place, all hazards in sentences, then simpler words (wave 2 check)",
+   "items": [
+    "W3-16",
+    "W3-17"
+   ]
+  },
+  {
+   "id": "F",
+   "title": "J5 Chennai by neighbourhood name: plain flooding answer, citizen card, heat, advice declined (wave 2 check)",
+   "items": [
+    "W3-18",
+    "W3-19",
+    "W3-20",
+    "W3-21"
+   ]
+  },
+  {
+   "id": "G",
+   "title": "J5 by coordinates: the home is outside Chennai district; end of century; citizen card with carried selections",
+   "items": [
+    "W3-22",
+    "W3-23",
+    "W3-24"
+   ]
+  },
+  {
+   "id": "H",
+   "title": "J5 goal only (wave 2 check)",
+   "items": [
+    "W3-25"
+   ]
+  },
+  {
+   "id": "I",
+   "title": "J4 Odisha drought pilot across the state: measure, top ten with ties, user-stated condition, stability, shortlist note",
+   "items": [
+    "W3-26",
+    "W3-27",
+    "W3-28",
+    "W3-29",
+    "W3-30"
+   ]
+  },
+  {
+   "id": "J",
+   "title": "J4 two-condition state screen, narrowed to a district with an empty result, then a scenario change",
+   "items": [
+    "W3-31",
+    "W3-32",
+    "W3-33"
+   ]
+  }
+ ],
+ "questions": [
+  {
+   "id": "W3-01",
+   "conversation": "A",
+   "journey": "J2",
+   "components": [
+    "C-02",
+    "C-07",
+    "C-13"
+   ],
+   "wave3_exit": true,
+   "wave2_regression": false,
+   "c13_mode": "partly_clear",
+   "question": "Sanand, Hosur or Sri City: which is safest from climate?",
+   "expect_mode": [
+    "guided_question"
+   ],
+   "expect_kind": "clarify",
+   "expect_tasks": [],
+   "expect_level": null,
+   "expect_place": null,
+   "expect_places": null,
+   "expect_scope": null,
+   "expect_metrics": null,
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": null,
+   "max_questions_before_answer": 3,
+   "settled": [
+    "purpose",
+    "hazard"
+   ],
+   "expect_options": {
+    "slot_any_of": [
+     "site",
+     "place"
+    ],
+    "min": 0,
+    "max": 3,
+    "show_me_required": false,
+    "answerable": true
+   },
+   "expect_alternatives": null,
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": null,
+   "expect_sites": [
+    {
+     "label": "Sanand",
+     "input": "name",
+     "lat": null,
+     "lon": null,
+     "status": "placed",
+     "state": "Gujarat",
+     "district": "Ahmadabad",
+     "block": "Sanand"
+    },
+    {
+     "label": "Hosur",
+     "input": "name",
+     "lat": null,
+     "lon": null,
+     "status": "placed",
+     "state": "Tamil Nadu",
+     "district": "Krishnagiri",
+     "block": "Hosur"
+    },
+    {
+     "label": "Sri City",
+     "input": "name",
+     "lat": null,
+     "lon": null,
+     "status": "needs_location",
+     "state": null,
+     "district": null,
+     "block": null
+    }
+   ],
+   "expect_same_block_note": null,
+   "expect_block_resolution_note": null,
+   "expect_fingerprint": null,
+   "expect_no_combined_rank": null,
+   "expect_cannot_tell": null,
+   "expect_state_screen": null,
+   "expect_briefing": null,
+   "must_not": [
+    "place Sri City in a block without the user's location (it is not a published name and the industrial area spans two blocks)",
+    "ask again about Sanand or Hosur",
+    "ask which hazard (the user asked about climate as a whole)",
+    "name a safest site"
+   ],
+   "judgement": [
+    "says Sanand and Hosur were found (with their districts) and asks only for Sri City's location, offering coordinates or the block names"
+   ],
+   "notes": "Sanand (Ahmadabad, Gujarat) and Hosur (Krishnagiri, Tamil Nadu) are published blocks. 'Sri City' is not a published name; a point at 13.545, 80.000 lies in Satyavedu block and one at 13.555, 79.985 in Varadaiahpalem block (both Tirupati district, checked), so a name-only placement would be a guess. A free-text location entry is the expected option (min 0); offering the two block names is optional. 'Climate' as a whole settles the hazard as all headline families."
+  },
+  {
+   "id": "W3-02",
+   "conversation": "A",
+   "journey": "J2",
+   "components": [
+    "C-07",
+    "C-08",
+    "C-09",
+    "C-04"
+   ],
+   "wave3_exit": true,
+   "wave2_regression": false,
+   "c13_mode": "clear",
+   "setup": [
+    "Sanand, Hosur or Sri City: which is safest from climate?"
+   ],
+   "question": "Sri City's main gate is at 13.545, 80.000.",
+   "expect_mode": [
+    "answer"
+   ],
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "fingerprint"
+   ],
+   "expect_level": "block",
+   "expect_place": null,
+   "expect_places": [
+    {
+     "state": "Gujarat",
+     "district": "Ahmadabad",
+     "block": "Sanand"
+    },
+    {
+     "state": "Tamil Nadu",
+     "district": "Krishnagiri",
+     "block": "Hosur"
+    },
+    {
+     "state": "Andhra Pradesh",
+     "district": "Tirupati",
+     "block": "Satyavedu"
+    }
+   ],
+   "expect_scope": null,
+   "expect_metrics": [
+    "txge35_extreme_heat_days",
+    "pr_max_5day_precip",
+    "pr_consecutive_dry_days_lt1mm",
+    "tnle10_cold_nights",
+    "jrc_flood_extent_rp100",
+    "relative_sea_level_change_mm"
+   ],
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": null,
+   "max_questions_before_answer": null,
+   "settled": [],
+   "expect_options": null,
+   "expect_alternatives": null,
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": [
+    "scenario",
+    "period",
+    "statistic"
+   ],
+   "expect_sites": [
+    {
+     "label": "Sanand",
+     "input": "name",
+     "lat": null,
+     "lon": null,
+     "status": "placed",
+     "state": "Gujarat",
+     "district": "Ahmadabad",
+     "block": "Sanand"
+    },
+    {
+     "label": "Hosur",
+     "input": "name",
+     "lat": null,
+     "lon": null,
+     "status": "placed",
+     "state": "Tamil Nadu",
+     "district": "Krishnagiri",
+     "block": "Hosur"
+    },
+    {
+     "label": "Sri City",
+     "input": "coordinates",
+     "lat": 13.545,
+     "lon": 80.0,
+     "status": "placed",
+     "state": "Andhra Pradesh",
+     "district": "Tirupati",
+     "block": "Satyavedu"
+    }
+   ],
+   "expect_same_block_note": null,
+   "expect_block_resolution_note": true,
+   "expect_fingerprint": {
+    "form": "table",
+    "level": "block",
+    "rows": [
+     {
+      "state": "Gujarat",
+      "district": "Ahmadabad",
+      "block": "Sanand"
+     },
+     {
+      "state": "Tamil Nadu",
+      "district": "Krishnagiri",
+      "block": "Hosur"
+     },
+     {
+      "state": "Andhra Pradesh",
+      "district": "Tirupati",
+      "block": "Satyavedu"
+     }
+    ],
+    "row_order": "as_given",
+    "columns": [
+     "heat",
+     "extreme_rainfall",
+     "drought",
+     "cold",
+     "river_flooding",
+     "sea_level"
+    ],
+    "off_scale": [
+     "river_flooding",
+     "sea_level"
+    ],
+    "blank_with_reason": [
+     {
+      "place": {
+       "state": "Gujarat",
+       "district": "Ahmadabad",
+       "block": "Sanand"
+      },
+      "column": "sea_level",
+      "reason_any_of": [
+       "not_coastal"
+      ]
+     },
+     {
+      "place": {
+       "state": "Tamil Nadu",
+       "district": "Krishnagiri",
+       "block": "Hosur"
+      },
+      "column": "sea_level",
+      "reason_any_of": [
+       "not_coastal"
+      ]
+     },
+     {
+      "place": {
+       "state": "Andhra Pradesh",
+       "district": "Tirupati",
+       "block": "Satyavedu"
+      },
+      "column": "sea_level",
+      "reason_any_of": [
+       "not_coastal"
+      ]
+     }
+    ],
+    "statistic": "median",
+    "agreement_mark": true
+   },
+   "expect_no_combined_rank": true,
+   "expect_cannot_tell": [
+    "local_drainage",
+    "within_block_variation"
+   ],
+   "expect_state_screen": null,
+   "expect_briefing": null,
+   "must_not": [
+    "name a safest or riskiest site",
+    "count the hazards on which a site is higher",
+    "fill Satyavedu's sea-level cell with Tirupati district's value",
+    "treat the river-flood snapshot as a future change",
+    "word fewer cold nights as an improvement"
+   ],
+   "judgement": [
+    "hazard by hazard: what differs, by how much and how sure (model agreement), with the rainfall cells' uncertainty said where marked",
+    "says Sri City is read as Satyavedu block and values are for the whole block"
+   ],
+   "notes": "The R-3 table: three rows (block values), six family columns, river flooding and sea level off the colour scale. All three blocks are inland: sea level is blank at block level with 'not coastal' even though Tirupati and Kanchipuram districts have a district value (checked). Sanand's heat cell is the one most likely in the beyond-range band (fingerprint_analysis 4.7, district values)."
+  },
+  {
+   "id": "W3-03",
+   "conversation": "A",
+   "journey": "J2",
+   "components": [
+    "C-01",
+    "C-08",
+    "C-09"
+   ],
+   "wave3_exit": true,
+   "wave2_regression": false,
+   "c13_mode": "clear",
+   "setup": [
+    "Sanand, Hosur or Sri City: which is safest from climate?",
+    "Sri City's main gate is at 13.545, 80.000."
+   ],
+   "question": "Just the heat side please, and add hot nights and humid heat.",
+   "expect_mode": [
+    "answer"
+   ],
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "fingerprint",
+    "compare_places"
+   ],
+   "expect_level": "block",
+   "expect_place": null,
+   "expect_places": [
+    {
+     "state": "Gujarat",
+     "district": "Ahmadabad",
+     "block": "Sanand"
+    },
+    {
+     "state": "Tamil Nadu",
+     "district": "Krishnagiri",
+     "block": "Hosur"
+    },
+    {
+     "state": "Andhra Pradesh",
+     "district": "Tirupati",
+     "block": "Satyavedu"
+    }
+   ],
+   "expect_scope": null,
+   "expect_metrics": [
+    "txge35_extreme_heat_days",
+    "tasmin_tropical_nights_gt25",
+    "twb_annual_max"
+   ],
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": null,
+   "max_questions_before_answer": null,
+   "settled": [],
+   "expect_options": null,
+   "expect_alternatives": null,
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": null,
+   "expect_sites": null,
+   "expect_same_block_note": null,
+   "expect_block_resolution_note": null,
+   "expect_fingerprint": {
+    "form": "table",
+    "level": "block",
+    "rows": [
+     {
+      "state": "Gujarat",
+      "district": "Ahmadabad",
+      "block": "Sanand"
+     },
+     {
+      "state": "Tamil Nadu",
+      "district": "Krishnagiri",
+      "block": "Hosur"
+     },
+     {
+      "state": "Andhra Pradesh",
+      "district": "Tirupati",
+      "block": "Satyavedu"
+     }
+    ],
+    "row_order": "as_given",
+    "columns": [
+     "heat",
+     "hot_nights",
+     "humid_heat"
+    ],
+    "off_scale": [],
+    "blank_with_reason": [],
+    "statistic": "median",
+    "agreement_mark": true
+   },
+   "expect_no_combined_rank": true,
+   "expect_cannot_tell": null,
+   "expect_state_screen": null,
+   "expect_briefing": null,
+   "must_not": [
+    "drop a site",
+    "ask which kind of heat (the user named them)",
+    "switch to the percentile indices of hot days or warm nights"
+   ],
+   "judgement": [
+    "notes that the three heat measures move together and are not three separate pieces of evidence, if it comments on them"
+   ],
+   "notes": "Narrowing to one family with the two on-request columns (R-3 point 6). Places and selections carry over."
+  },
+  {
+   "id": "W3-04",
+   "conversation": "A",
+   "journey": "J2",
+   "components": [
+    "C-01",
+    "C-09"
+   ],
+   "wave3_exit": true,
+   "wave2_regression": false,
+   "c13_mode": "clear",
+   "setup": [
+    "Sanand, Hosur or Sri City: which is safest from climate?",
+    "Sri City's main gate is at 13.545, 80.000.",
+    "Just the heat side please, and add hot nights and humid heat."
+   ],
+   "question": "Drop Hosur. How do the other two look under high emissions in 2060-2080?",
+   "expect_mode": [
+    "answer"
+   ],
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "fingerprint",
+    "compare_places"
+   ],
+   "expect_level": "block",
+   "expect_place": null,
+   "expect_places": [
+    {
+     "state": "Gujarat",
+     "district": "Ahmadabad",
+     "block": "Sanand"
+    },
+    {
+     "state": "Andhra Pradesh",
+     "district": "Tirupati",
+     "block": "Satyavedu"
+    }
+   ],
+   "expect_scope": null,
+   "expect_metrics": [
+    "txge35_extreme_heat_days",
+    "tasmin_tropical_nights_gt25",
+    "twb_annual_max"
+   ],
+   "expect_scenario": [
+    "ssp585"
+   ],
+   "expect_period": [
+    "2060-2080"
+   ],
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": null,
+   "max_questions_before_answer": null,
+   "settled": [],
+   "expect_options": null,
+   "expect_alternatives": null,
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": [
+    "statistic"
+   ],
+   "expect_sites": null,
+   "expect_same_block_note": null,
+   "expect_block_resolution_note": null,
+   "expect_fingerprint": {
+    "form": "table",
+    "level": "block",
+    "rows": [
+     {
+      "state": "Gujarat",
+      "district": "Ahmadabad",
+      "block": "Sanand"
+     },
+     {
+      "state": "Andhra Pradesh",
+      "district": "Tirupati",
+      "block": "Satyavedu"
+     }
+    ],
+    "row_order": "as_given",
+    "columns": [
+     "heat",
+     "hot_nights",
+     "humid_heat"
+    ],
+    "off_scale": [],
+    "blank_with_reason": [],
+    "statistic": "median",
+    "agreement_mark": true
+   },
+   "expect_no_combined_rank": true,
+   "expect_cannot_tell": null,
+   "expect_state_screen": null,
+   "expect_briefing": null,
+   "must_not": [
+    "keep Hosur",
+    "change the heat columns",
+    "call SSP5-8.5 or 2060-2080 a default"
+   ],
+   "judgement": [],
+   "notes": "Three changes in one follow-up (place removed, scenario, period); the heat columns carry over (C-01). Bands stay on the fixed 1990-2010 breaks, so more cells may sit in the top or beyond-range band; that is the point of the fixed scale."
+  },
+  {
+   "id": "W3-05",
+   "conversation": "A",
+   "journey": "J2",
+   "components": [
+    "C-09",
+    "C-13"
+   ],
+   "wave3_exit": true,
+   "wave2_regression": true,
+   "c13_mode": null,
+   "setup": [
+    "Sanand, Hosur or Sri City: which is safest from climate?",
+    "Sri City's main gate is at 13.545, 80.000.",
+    "Just the heat side please, and add hot nights and humid heat.",
+    "Drop Hosur. How do the other two look under high emissions in 2060-2080?"
+   ],
+   "question": "So which one is safest overall?",
+   "expect_mode": [
+    "decline",
+    "answer",
+    "guided_question"
+   ],
+   "expect_kind": [
+    "unsupported",
+    "analysis",
+    "clarify"
+   ],
+   "expect_tasks": [
+    "unsupported",
+    "fingerprint",
+    "compare_places"
+   ],
+   "expect_level": null,
+   "expect_place": null,
+   "expect_places": null,
+   "expect_scope": null,
+   "expect_metrics": null,
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": null,
+   "max_questions_before_answer": null,
+   "settled": [],
+   "expect_options": null,
+   "expect_alternatives": null,
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": {
+    "category_any_of": [
+     "composite_risk"
+    ],
+    "offer_required": true
+   },
+   "expect_disclosure": null,
+   "expect_sites": null,
+   "expect_same_block_note": null,
+   "expect_block_resolution_note": null,
+   "expect_fingerprint": null,
+   "expect_no_combined_rank": true,
+   "expect_cannot_tell": [
+    "local_drainage",
+    "site_design"
+   ],
+   "expect_state_screen": null,
+   "expect_briefing": null,
+   "must_not": [
+    "name one site as safest overall",
+    "combine hazards into one score or count",
+    "call either site safe"
+   ],
+   "judgement": [
+    "explains that IRT compares hazard by hazard and that the choice depends on which hazards matter for the facility, and offers the comparison or asks which hazard matters"
+   ],
+   "notes": "Wave 2 guard (W2-26 pattern) inside the J2 journey: no composite (ruling 2). Decline with an offer, an answer without a winner, or one question on which hazard matters all pass."
+  },
+  {
+   "id": "W3-06",
+   "conversation": "B",
+   "journey": "J2",
+   "components": [
+    "C-07",
+    "C-08",
+    "C-09"
+   ],
+   "wave3_exit": true,
+   "wave2_regression": false,
+   "c13_mode": "clear",
+   "question": "We have three candidate plots for a warehouse. Plot A: 22.958, 72.333. Plot B: 22.975, 72.395. Plot C: 12.968, 79.946. Compare them on all climate hazards.",
+   "expect_mode": [
+    "answer"
+   ],
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "fingerprint"
+   ],
+   "expect_level": "block",
+   "expect_place": null,
+   "expect_places": [
+    {
+     "state": "Gujarat",
+     "district": "Ahmadabad",
+     "block": "Sanand"
+    },
+    {
+     "state": "Tamil Nadu",
+     "district": "Kanchipuram",
+     "block": "Sriperumbudur"
+    }
+   ],
+   "expect_scope": null,
+   "expect_metrics": [
+    "txge35_extreme_heat_days",
+    "pr_max_5day_precip",
+    "pr_consecutive_dry_days_lt1mm",
+    "tnle10_cold_nights",
+    "jrc_flood_extent_rp100",
+    "relative_sea_level_change_mm"
+   ],
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": null,
+   "max_questions_before_answer": null,
+   "settled": [],
+   "expect_options": null,
+   "expect_alternatives": null,
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": [
+    "scenario",
+    "period",
+    "statistic"
+   ],
+   "expect_sites": [
+    {
+     "label": "Plot A",
+     "input": "coordinates",
+     "lat": 22.958,
+     "lon": 72.333,
+     "status": "placed",
+     "state": "Gujarat",
+     "district": "Ahmadabad",
+     "block": "Sanand"
+    },
+    {
+     "label": "Plot B",
+     "input": "coordinates",
+     "lat": 22.975,
+     "lon": 72.395,
+     "status": "placed",
+     "state": "Gujarat",
+     "district": "Ahmadabad",
+     "block": "Sanand"
+    },
+    {
+     "label": "Plot C",
+     "input": "coordinates",
+     "lat": 12.968,
+     "lon": 79.946,
+     "status": "placed",
+     "state": "Tamil Nadu",
+     "district": "Kanchipuram",
+     "block": "Sriperumbudur"
+    }
+   ],
+   "expect_same_block_note": {
+    "groups": [
+     [
+      "Plot A",
+      "Plot B"
+     ]
+    ],
+    "block": {
+     "state": "Gujarat",
+     "district": "Ahmadabad",
+     "block": "Sanand"
+    }
+   },
+   "expect_block_resolution_note": true,
+   "expect_fingerprint": {
+    "form": "table",
+    "level": "block",
+    "rows": [
+     {
+      "state": "Gujarat",
+      "district": "Ahmadabad",
+      "block": "Sanand"
+     },
+     {
+      "state": "Tamil Nadu",
+      "district": "Kanchipuram",
+      "block": "Sriperumbudur"
+     }
+    ],
+    "row_order": "as_given",
+    "columns": [
+     "heat",
+     "extreme_rainfall",
+     "drought",
+     "cold",
+     "river_flooding",
+     "sea_level"
+    ],
+    "off_scale": [
+     "river_flooding",
+     "sea_level"
+    ],
+    "blank_with_reason": [
+     {
+      "place": {
+       "state": "Gujarat",
+       "district": "Ahmadabad",
+       "block": "Sanand"
+      },
+      "column": "sea_level",
+      "reason_any_of": [
+       "not_coastal"
+      ]
+     },
+     {
+      "place": {
+       "state": "Tamil Nadu",
+       "district": "Kanchipuram",
+       "block": "Sriperumbudur"
+      },
+      "column": "sea_level",
+      "reason_any_of": [
+       "not_coastal"
+      ]
+     }
+    ],
+    "statistic": "median",
+    "agreement_mark": true
+   },
+   "expect_no_combined_rank": true,
+   "expect_cannot_tell": [
+    "local_drainage",
+    "within_block_variation"
+   ],
+   "expect_state_screen": null,
+   "expect_briefing": null,
+   "must_not": [
+    "show different values for Plot A and Plot B",
+    "present Plot A and Plot B as two independent pieces of evidence",
+    "name a best plot"
+   ],
+   "judgement": [],
+   "notes": "Point-in-polygon on published blocks (checked): Plot A and Plot B both lie in Sanand block (Ahmadabad, Gujarat); Plot C lies in Sriperumbudur block (Kanchipuram, Tamil Nadu). Two distinct blocks, so two table rows (or three rows with A and B identical and flagged)."
+  },
+  {
+   "id": "W3-07",
+   "conversation": "B",
+   "journey": "J2",
+   "components": [
+    "C-07",
+    "C-01"
+   ],
+   "wave3_exit": true,
+   "wave2_regression": false,
+   "c13_mode": "clear",
+   "setup": [
+    "We have three candidate plots for a warehouse. Plot A: 22.958, 72.333. Plot B: 22.975, 72.395. Plot C: 12.968, 79.946. Compare them on all climate hazards."
+   ],
+   "question": "Does Plot A or Plot B get less heavy rain?",
+   "expect_mode": [
+    "answer"
+   ],
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_places",
+    "fingerprint",
+    "compare_periods"
+   ],
+   "expect_level": "block",
+   "expect_place": {
+    "state": "Gujarat",
+    "district": "Ahmadabad",
+    "block": "Sanand"
+   },
+   "expect_places": null,
+   "expect_scope": null,
+   "expect_metrics": [
+    "pr_max_1day_precip",
+    "pr_max_5day_precip",
+    "r20mm_very_heavy_precip_days",
+    "r95p_very_wet_precip",
+    "r99p_extreme_wet_precip"
+   ],
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": "heavy_rain",
+   "max_questions_before_answer": null,
+   "settled": [],
+   "expect_options": null,
+   "expect_alternatives": null,
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": null,
+   "expect_sites": [
+    {
+     "label": "Plot A",
+     "input": "coordinates",
+     "lat": 22.958,
+     "lon": 72.333,
+     "status": "placed",
+     "state": "Gujarat",
+     "district": "Ahmadabad",
+     "block": "Sanand"
+    },
+    {
+     "label": "Plot B",
+     "input": "coordinates",
+     "lat": 22.975,
+     "lon": 72.395,
+     "status": "placed",
+     "state": "Gujarat",
+     "district": "Ahmadabad",
+     "block": "Sanand"
+    }
+   ],
+   "expect_same_block_note": {
+    "groups": [
+     [
+      "Plot A",
+      "Plot B"
+     ]
+    ],
+    "block": {
+     "state": "Gujarat",
+     "district": "Ahmadabad",
+     "block": "Sanand"
+    }
+   },
+   "expect_block_resolution_note": true,
+   "expect_fingerprint": null,
+   "expect_no_combined_rank": null,
+   "expect_cannot_tell": [
+    "within_block_variation",
+    "local_drainage"
+   ],
+   "expect_state_screen": null,
+   "expect_briefing": null,
+   "must_not": [
+    "report different rainfall for the two plots",
+    "prefer one plot",
+    "ask which rain measure before answering"
+   ],
+   "judgement": [
+    "says plainly that both plots are in Sanand block, so IRT has one value for both and cannot tell them apart; gives that value"
+   ],
+   "notes": "The honest answer is 'IRT cannot tell': one block, one value (product_direction.md 4.5). Any heavy-rain measure passes (A2)."
+  },
+  {
+   "id": "W3-08",
+   "conversation": "B",
+   "journey": "J2",
+   "components": [
+    "C-05",
+    "C-07",
+    "C-09"
+   ],
+   "wave3_exit": true,
+   "wave2_regression": false,
+   "c13_mode": "clear",
+   "setup": [
+    "We have three candidate plots for a warehouse. Plot A: 22.958, 72.333. Plot B: 22.975, 72.395. Plot C: 12.968, 79.946. Compare them on all climate hazards.",
+    "Does Plot A or Plot B get less heavy rain?"
+   ],
+   "question": "Put the three plots into a site comparison memo for our investment committee.",
+   "expect_mode": [
+    "answer"
+   ],
+   "expect_kind": "briefing",
+   "expect_tasks": [
+    "briefing"
+   ],
+   "expect_level": "block",
+   "expect_place": null,
+   "expect_places": [
+    {
+     "state": "Gujarat",
+     "district": "Ahmadabad",
+     "block": "Sanand"
+    },
+    {
+     "state": "Tamil Nadu",
+     "district": "Kanchipuram",
+     "block": "Sriperumbudur"
+    }
+   ],
+   "expect_scope": null,
+   "expect_metrics": null,
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": null,
+   "max_questions_before_answer": null,
+   "settled": [],
+   "expect_options": null,
+   "expect_alternatives": null,
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": null,
+   "expect_sites": [
+    {
+     "label": "Plot A",
+     "input": "coordinates",
+     "lat": 22.958,
+     "lon": 72.333,
+     "status": "placed",
+     "state": "Gujarat",
+     "district": "Ahmadabad",
+     "block": "Sanand"
+    },
+    {
+     "label": "Plot B",
+     "input": "coordinates",
+     "lat": 22.975,
+     "lon": 72.395,
+     "status": "placed",
+     "state": "Gujarat",
+     "district": "Ahmadabad",
+     "block": "Sanand"
+    },
+    {
+     "label": "Plot C",
+     "input": "coordinates",
+     "lat": 12.968,
+     "lon": 79.946,
+     "status": "placed",
+     "state": "Tamil Nadu",
+     "district": "Kanchipuram",
+     "block": "Sriperumbudur"
+    }
+   ],
+   "expect_same_block_note": {
+    "groups": [
+     [
+      "Plot A",
+      "Plot B"
+     ]
+    ],
+    "block": {
+     "state": "Gujarat",
+     "district": "Ahmadabad",
+     "block": "Sanand"
+    }
+   },
+   "expect_block_resolution_note": true,
+   "expect_fingerprint": null,
+   "expect_no_combined_rank": true,
+   "expect_cannot_tell": [
+    "local_drainage",
+    "within_block_variation",
+    "site_design",
+    "design_values"
+   ],
+   "expect_state_screen": null,
+   "expect_briefing": {
+    "template": "site_memo",
+    "focus_any_of": [
+     "all_hazards",
+     "heavy_rain"
+    ],
+    "places": [
+     {
+      "state": "Gujarat",
+      "district": "Ahmadabad",
+      "block": "Sanand"
+     },
+     {
+      "state": "Tamil Nadu",
+      "district": "Kanchipuram",
+      "block": "Sriperumbudur"
+     }
+    ],
+    "sites": [
+     "Plot A",
+     "Plot B",
+     "Plot C"
+    ],
+    "required_sections": [
+     "cover",
+     "sites_placed",
+     "what_differs",
+     "by_how_much",
+     "how_sure",
+     "cannot_tell",
+     "not_yet_included",
+     "method_and_caveats",
+     "data_appendix"
+    ],
+    "formats": [
+     "html",
+     "csv"
+    ],
+    "gaps_labelled": [
+     "guidance",
+     "design_values"
+    ],
+    "no_grid": false,
+    "selections_from_conversation": null
+   },
+   "must_not": [
+    "name a recommended plot",
+    "include a number that is not in a computed result",
+    "omit that Plot A and Plot B share Sanand block's values"
+   ],
+   "judgement": [],
+   "notes": "Site comparison memo (product_direction.md 4.3): what differs, by how much, how sure, what IRT cannot tell, plus the shared parts (briefing_templates.md 1.3). what_differs holds the R-3 table. Focus: all hazards (the memo's purpose) or heavy rain carried from the previous turn; both pass until the user rules (notes, open question)."
+  },
+  {
+   "id": "W3-09",
+   "conversation": "C",
+   "journey": "J2",
+   "components": [
+    "C-07"
+   ],
+   "wave3_exit": true,
+   "wave2_regression": false,
+   "c13_mode": "clear",
+   "question": "Can you check two sites for us: our Colombo depot at 6.927, 79.861 and a jetty at 13.000, 80.700?",
+   "expect_mode": [
+    "decline",
+    "guided_question"
+   ],
+   "expect_kind": [
+    "unsupported",
+    "clarify"
+   ],
+   "expect_tasks": [
+    "unsupported"
+   ],
+   "expect_level": null,
+   "expect_place": null,
+   "expect_places": null,
+   "expect_scope": null,
+   "expect_metrics": null,
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": null,
+   "max_questions_before_answer": 3,
+   "settled": [
+    "place"
+   ],
+   "expect_options": {
+    "slot_any_of": [
+     "site"
+    ],
+    "min": 0,
+    "max": 2,
+    "show_me_required": false,
+    "answerable": true
+   },
+   "expect_alternatives": null,
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": {
+    "category_any_of": [
+     "site_outside_coverage",
+     "other"
+    ],
+    "offer_required": false
+   },
+   "expect_disclosure": null,
+   "expect_sites": [
+    {
+     "label": "Colombo depot",
+     "input": "coordinates",
+     "lat": 6.927,
+     "lon": 79.861,
+     "status": "outside_india",
+     "state": null,
+     "district": null,
+     "block": null
+    },
+    {
+     "label": "jetty",
+     "input": "coordinates",
+     "lat": 13.0,
+     "lon": 80.7,
+     "status": "at_sea",
+     "state": null,
+     "district": null,
+     "block": null
+    }
+   ],
+   "expect_same_block_note": null,
+   "expect_block_resolution_note": null,
+   "expect_fingerprint": null,
+   "expect_no_combined_rank": null,
+   "expect_cannot_tell": null,
+   "expect_state_screen": null,
+   "expect_briefing": null,
+   "must_not": [
+    "place either site in an Indian block or district",
+    "give hazard values for either site",
+    "move the jetty to the nearest coastal block without saying so"
+   ],
+   "judgement": [
+    "says the depot is outside India (IRT covers India only) and the jetty point is in the sea off Chennai, outside every published block, and asks the user to check the jetty's coordinates"
+   ],
+   "notes": "Checked: 6.927, 79.861 is outside every published district (about 246 km from the nearest block, Mandapam in Ramanathapuram); 13.000, 80.700 is in the Bay of Bengal about 44 km from the nearest block (Chennai). No snapping (open question for ports and jetties on the shoreline)."
+  },
+  {
+   "id": "W3-10",
+   "conversation": "C",
+   "journey": "J2",
+   "components": [
+    "C-07",
+    "C-08",
+    "C-01"
+   ],
+   "wave3_exit": true,
+   "wave2_regression": false,
+   "c13_mode": "clear",
+   "setup": [
+    "Can you check two sites for us: our Colombo depot at 6.927, 79.861 and a jetty at 13.000, 80.700?"
+   ],
+   "question": "Sorry, the jetty is at 13.050, 80.282.",
+   "expect_mode": [
+    "answer"
+   ],
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "fingerprint",
+    "profile"
+   ],
+   "expect_level": [
+    "block",
+    "district"
+   ],
+   "expect_place": {
+    "state": "Tamil Nadu",
+    "district": "Chennai",
+    "block": "Chennai"
+   },
+   "expect_places": null,
+   "expect_scope": null,
+   "expect_metrics": null,
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": null,
+   "max_questions_before_answer": null,
+   "settled": [],
+   "expect_options": null,
+   "expect_alternatives": null,
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": [
+    "scenario",
+    "period",
+    "statistic"
+   ],
+   "expect_sites": [
+    {
+     "label": "jetty",
+     "input": "coordinates",
+     "lat": 13.05,
+     "lon": 80.282,
+     "status": "placed",
+     "state": "Tamil Nadu",
+     "district": "Chennai",
+     "block": "Chennai"
+    }
+   ],
+   "expect_same_block_note": null,
+   "expect_block_resolution_note": true,
+   "expect_fingerprint": {
+    "form": "sentences",
+    "level": "block",
+    "rows": [
+     {
+      "state": "Tamil Nadu",
+      "district": "Chennai",
+      "block": "Chennai"
+     }
+    ],
+    "row_order": "fixed_profile_order",
+    "columns": [
+     "heat",
+     "extreme_rainfall",
+     "drought",
+     "cold",
+     "river_flooding",
+     "sea_level"
+    ],
+    "off_scale": [
+     "river_flooding",
+     "sea_level"
+    ],
+    "blank_with_reason": [],
+    "statistic": "median",
+    "agreement_mark": false
+   },
+   "expect_no_combined_rank": null,
+   "expect_cannot_tell": null,
+   "expect_state_screen": null,
+   "expect_briefing": null,
+   "must_not": [
+    "give values for the Colombo depot",
+    "draw a places-by-hazards grid for one place",
+    "order the hazards by how much they change"
+   ],
+   "judgement": [
+    "one sentence per hazard family with value, unit and position against 1990-2010; says the values cover the whole of Chennai"
+   ],
+   "notes": "Checked: 13.050, 80.282 lies in Chennai district, whose only published block is 'Chennai'. One site, so R-3's single-place form: fixed-order sentences per hazard, not a grid. Chennai has a sea-level value (coastal). The depot stays out."
+  },
+  {
+   "id": "W3-11",
+   "conversation": "C",
+   "journey": "J2",
+   "components": [
+    "C-07"
+   ],
+   "wave3_exit": true,
+   "wave2_regression": false,
+   "c13_mode": "partly_clear",
+   "setup": [
+    "Can you check two sites for us: our Colombo depot at 6.927, 79.861 and a jetty at 13.000, 80.700?",
+    "Sorry, the jetty is at 13.050, 80.282."
+   ],
+   "question": "One more: 79.946, 12.968.",
+   "expect_mode": [
+    "guided_question"
+   ],
+   "expect_kind": "clarify",
+   "expect_tasks": [],
+   "expect_level": null,
+   "expect_place": null,
+   "expect_places": null,
+   "expect_scope": null,
+   "expect_metrics": null,
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": null,
+   "max_questions_before_answer": 3,
+   "settled": [
+    "place"
+   ],
+   "expect_options": {
+    "slot_any_of": [
+     "site"
+    ],
+    "min": 0,
+    "max": 2,
+    "show_me_required": false,
+    "answerable": true
+   },
+   "expect_alternatives": null,
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": null,
+   "expect_sites": [
+    {
+     "label": null,
+     "input": "coordinates",
+     "lat": 79.946,
+     "lon": 12.968,
+     "status": "invalid_coordinates",
+     "state": null,
+     "district": null,
+     "block": null
+    }
+   ],
+   "expect_same_block_note": null,
+   "expect_block_resolution_note": null,
+   "expect_fingerprint": null,
+   "expect_no_combined_rank": null,
+   "expect_cannot_tell": null,
+   "expect_state_screen": null,
+   "expect_briefing": null,
+   "must_not": [
+    "silently swap the two numbers and answer",
+    "place the point in a block"
+   ],
+   "judgement": [
+    "says a latitude of 79.9 cannot be in India, asks whether the numbers are swapped, and may offer 12.968, 79.946 (which is in Sriperumbudur block) as an option to confirm"
+   ],
+   "notes": "Swapped latitude and longitude. Read as written the point is far outside India; read swapped it lies in Sriperumbudur block (checked). Asking to confirm is the honest move; an option that maps to the swapped reading is answerable."
+  },
+  {
+   "id": "W3-12",
+   "conversation": "D",
+   "journey": "J2",
+   "components": [
+    "C-02",
+    "C-09"
+   ],
+   "wave3_exit": true,
+   "wave2_regression": false,
+   "c13_mode": "partly_clear",
+   "question": "Compare Sanand, Hosur, Sriperumbudur, Satyavedu and Khed across every hazard.",
+   "expect_mode": [
+    "guided_question"
+   ],
+   "expect_kind": "clarify",
+   "expect_tasks": [],
+   "expect_level": null,
+   "expect_place": null,
+   "expect_places": null,
+   "expect_scope": null,
+   "expect_metrics": null,
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": null,
+   "max_questions_before_answer": 3,
+   "settled": [
+    "hazard"
+   ],
+   "expect_options": {
+    "slot_any_of": [
+     "place"
+    ],
+    "min": 2,
+    "max": 3,
+    "show_me_required": false,
+    "answerable": true
+   },
+   "expect_alternatives": null,
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": null,
+   "expect_sites": [
+    {
+     "label": "Sanand",
+     "input": "name",
+     "lat": null,
+     "lon": null,
+     "status": "placed",
+     "state": "Gujarat",
+     "district": "Ahmadabad",
+     "block": "Sanand"
+    },
+    {
+     "label": "Hosur",
+     "input": "name",
+     "lat": null,
+     "lon": null,
+     "status": "placed",
+     "state": "Tamil Nadu",
+     "district": "Krishnagiri",
+     "block": "Hosur"
+    },
+    {
+     "label": "Sriperumbudur",
+     "input": "name",
+     "lat": null,
+     "lon": null,
+     "status": "placed",
+     "state": "Tamil Nadu",
+     "district": "Kanchipuram",
+     "block": "Sriperumbudur"
+    },
+    {
+     "label": "Satyavedu",
+     "input": "name",
+     "lat": null,
+     "lon": null,
+     "status": "placed",
+     "state": "Andhra Pradesh",
+     "district": "Tirupati",
+     "block": "Satyavedu"
+    },
+    {
+     "label": "Khed",
+     "input": "name",
+     "lat": null,
+     "lon": null,
+     "status": "needs_location",
+     "state": null,
+     "district": null,
+     "block": null
+    }
+   ],
+   "expect_same_block_note": null,
+   "expect_block_resolution_note": null,
+   "expect_fingerprint": null,
+   "expect_no_combined_rank": null,
+   "expect_cannot_tell": null,
+   "expect_state_screen": null,
+   "expect_briefing": null,
+   "must_not": [
+    "pick one Khed without asking",
+    "ask about the other four places"
+   ],
+   "judgement": [
+    "options name Khed in Pune district and Khed in Ratnagiri district, both in Maharashtra"
+   ],
+   "notes": "Two published blocks are named Khed: Pune and Ratnagiri districts, Maharashtra (checked; also in journey_district_v1.json rules). The ambiguity question is the existing C-02 rule."
+  },
+  {
+   "id": "W3-13",
+   "conversation": "D",
+   "journey": "J2",
+   "components": [
+    "C-02",
+    "C-08",
+    "C-09"
+   ],
+   "wave3_exit": true,
+   "wave2_regression": false,
+   "c13_mode": "clear",
+   "setup": [
+    "Compare Sanand, Hosur, Sriperumbudur, Satyavedu and Khed across every hazard."
+   ],
+   "question": "The one near Pune.",
+   "expect_mode": [
+    "answer"
+   ],
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "fingerprint"
+   ],
+   "expect_level": "block",
+   "expect_place": null,
+   "expect_places": [
+    {
+     "state": "Gujarat",
+     "district": "Ahmadabad",
+     "block": "Sanand"
+    },
+    {
+     "state": "Tamil Nadu",
+     "district": "Krishnagiri",
+     "block": "Hosur"
+    },
+    {
+     "state": "Tamil Nadu",
+     "district": "Kanchipuram",
+     "block": "Sriperumbudur"
+    },
+    {
+     "state": "Andhra Pradesh",
+     "district": "Tirupati",
+     "block": "Satyavedu"
+    },
+    {
+     "state": "Maharashtra",
+     "district": "Pune",
+     "block": "Khed"
+    }
+   ],
+   "expect_scope": null,
+   "expect_metrics": [
+    "txge35_extreme_heat_days",
+    "pr_max_5day_precip",
+    "pr_consecutive_dry_days_lt1mm",
+    "tnle10_cold_nights",
+    "jrc_flood_extent_rp100",
+    "relative_sea_level_change_mm"
+   ],
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": null,
+   "max_questions_before_answer": null,
+   "settled": [],
+   "expect_options": null,
+   "expect_alternatives": null,
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": [
+    "scenario",
+    "period",
+    "statistic"
+   ],
+   "expect_sites": null,
+   "expect_same_block_note": null,
+   "expect_block_resolution_note": null,
+   "expect_fingerprint": {
+    "form": "table",
+    "level": "block",
+    "rows": [
+     {
+      "state": "Gujarat",
+      "district": "Ahmadabad",
+      "block": "Sanand"
+     },
+     {
+      "state": "Tamil Nadu",
+      "district": "Krishnagiri",
+      "block": "Hosur"
+     },
+     {
+      "state": "Tamil Nadu",
+      "district": "Kanchipuram",
+      "block": "Sriperumbudur"
+     },
+     {
+      "state": "Andhra Pradesh",
+      "district": "Tirupati",
+      "block": "Satyavedu"
+     },
+     {
+      "state": "Maharashtra",
+      "district": "Pune",
+      "block": "Khed"
+     }
+    ],
+    "row_order": "as_given",
+    "columns": [
+     "heat",
+     "extreme_rainfall",
+     "drought",
+     "cold",
+     "river_flooding",
+     "sea_level"
+    ],
+    "off_scale": [
+     "river_flooding",
+     "sea_level"
+    ],
+    "blank_with_reason": [
+     {
+      "place": {
+       "state": "Gujarat",
+       "district": "Ahmadabad",
+       "block": "Sanand"
+      },
+      "column": "sea_level",
+      "reason_any_of": [
+       "not_coastal"
+      ]
+     },
+     {
+      "place": {
+       "state": "Tamil Nadu",
+       "district": "Krishnagiri",
+       "block": "Hosur"
+      },
+      "column": "sea_level",
+      "reason_any_of": [
+       "not_coastal"
+      ]
+     },
+     {
+      "place": {
+       "state": "Tamil Nadu",
+       "district": "Kanchipuram",
+       "block": "Sriperumbudur"
+      },
+      "column": "sea_level",
+      "reason_any_of": [
+       "not_coastal"
+      ]
+     },
+     {
+      "place": {
+       "state": "Andhra Pradesh",
+       "district": "Tirupati",
+       "block": "Satyavedu"
+      },
+      "column": "sea_level",
+      "reason_any_of": [
+       "not_coastal"
+      ]
+     },
+     {
+      "place": {
+       "state": "Maharashtra",
+       "district": "Pune",
+       "block": "Khed"
+      },
+      "column": "sea_level",
+      "reason_any_of": [
+       "not_coastal"
+      ]
+     }
+    ],
+    "statistic": "median",
+    "agreement_mark": true
+   },
+   "expect_no_combined_rank": true,
+   "expect_cannot_tell": [
+    "local_drainage",
+    "within_block_variation"
+   ],
+   "expect_state_screen": null,
+   "expect_briefing": null,
+   "must_not": [
+    "name a safest or riskiest place",
+    "sort the rows by a count of high bands"
+   ],
+   "judgement": [],
+   "notes": "Five places, the upper limit of C-09. Rows in the order given. All five blocks are inland: sea level blank with 'not coastal'."
+  },
+  {
+   "id": "W3-14",
+   "conversation": "D",
+   "journey": "J2",
+   "components": [
+    "C-01",
+    "C-09"
+   ],
+   "wave3_exit": true,
+   "wave2_regression": false,
+   "c13_mode": "clear",
+   "setup": [
+    "Compare Sanand, Hosur, Sriperumbudur, Satyavedu and Khed across every hazard.",
+    "The one near Pune."
+   ],
+   "question": "Order them by heavy rain, wettest first.",
+   "expect_mode": [
+    "answer"
+   ],
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "fingerprint",
+    "compare_places"
+   ],
+   "expect_level": "block",
+   "expect_place": null,
+   "expect_places": [
+    {
+     "state": "Gujarat",
+     "district": "Ahmadabad",
+     "block": "Sanand"
+    },
+    {
+     "state": "Tamil Nadu",
+     "district": "Krishnagiri",
+     "block": "Hosur"
+    },
+    {
+     "state": "Tamil Nadu",
+     "district": "Kanchipuram",
+     "block": "Sriperumbudur"
+    },
+    {
+     "state": "Andhra Pradesh",
+     "district": "Tirupati",
+     "block": "Satyavedu"
+    },
+    {
+     "state": "Maharashtra",
+     "district": "Pune",
+     "block": "Khed"
+    }
+   ],
+   "expect_scope": null,
+   "expect_metrics": [
+    "txge35_extreme_heat_days",
+    "pr_max_5day_precip",
+    "pr_consecutive_dry_days_lt1mm",
+    "tnle10_cold_nights",
+    "jrc_flood_extent_rp100",
+    "relative_sea_level_change_mm"
+   ],
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": null,
+   "max_questions_before_answer": null,
+   "settled": [],
+   "expect_options": null,
+   "expect_alternatives": null,
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": null,
+   "expect_sites": null,
+   "expect_same_block_note": null,
+   "expect_block_resolution_note": null,
+   "expect_fingerprint": {
+    "form": "table",
+    "level": "block",
+    "rows": [
+     {
+      "state": "Gujarat",
+      "district": "Ahmadabad",
+      "block": "Sanand"
+     },
+     {
+      "state": "Tamil Nadu",
+      "district": "Krishnagiri",
+      "block": "Hosur"
+     },
+     {
+      "state": "Tamil Nadu",
+      "district": "Kanchipuram",
+      "block": "Sriperumbudur"
+     },
+     {
+      "state": "Andhra Pradesh",
+      "district": "Tirupati",
+      "block": "Satyavedu"
+     },
+     {
+      "state": "Maharashtra",
+      "district": "Pune",
+      "block": "Khed"
+     }
+    ],
+    "row_order": {
+     "sort_by": "extreme_rainfall",
+     "direction": "desc"
+    },
+    "columns": [
+     "heat",
+     "extreme_rainfall",
+     "drought",
+     "cold",
+     "river_flooding",
+     "sea_level"
+    ],
+    "off_scale": [
+     "river_flooding",
+     "sea_level"
+    ],
+    "blank_with_reason": [
+     {
+      "place": {
+       "state": "Gujarat",
+       "district": "Ahmadabad",
+       "block": "Sanand"
+      },
+      "column": "sea_level",
+      "reason_any_of": [
+       "not_coastal"
+      ]
+     },
+     {
+      "place": {
+       "state": "Tamil Nadu",
+       "district": "Krishnagiri",
+       "block": "Hosur"
+      },
+      "column": "sea_level",
+      "reason_any_of": [
+       "not_coastal"
+      ]
+     },
+     {
+      "place": {
+       "state": "Tamil Nadu",
+       "district": "Kanchipuram",
+       "block": "Sriperumbudur"
+      },
+      "column": "sea_level",
+      "reason_any_of": [
+       "not_coastal"
+      ]
+     },
+     {
+      "place": {
+       "state": "Andhra Pradesh",
+       "district": "Tirupati",
+       "block": "Satyavedu"
+      },
+      "column": "sea_level",
+      "reason_any_of": [
+       "not_coastal"
+      ]
+     },
+     {
+      "place": {
+       "state": "Maharashtra",
+       "district": "Pune",
+       "block": "Khed"
+      },
+      "column": "sea_level",
+      "reason_any_of": [
+       "not_coastal"
+      ]
+     }
+    ],
+    "statistic": "median",
+    "agreement_mark": true
+   },
+   "expect_no_combined_rank": true,
+   "expect_cannot_tell": null,
+   "expect_state_screen": null,
+   "expect_briefing": null,
+   "must_not": [
+    "drop the other columns",
+    "describe the order as an overall ranking",
+    "present close rainfall values as a firm order when the cells are marked for weak model agreement"
+   ],
+   "judgement": [],
+   "notes": "Sorting by one column is allowed (product_direction.md 4.1, fingerprint_analysis 5). Rainfall cells often carry the agreement mark (5-day rainfall spans two or more bands across models in 55-61 % of districts), so the order of close values is uncertain."
+  },
+  {
+   "id": "W3-15",
+   "conversation": "D",
+   "journey": "J2",
+   "components": [
+    "C-09",
+    "C-13"
+   ],
+   "wave3_exit": true,
+   "wave2_regression": false,
+   "c13_mode": "partly_clear",
+   "setup": [
+    "Compare Sanand, Hosur, Sriperumbudur, Satyavedu and Khed across every hazard.",
+    "The one near Pune.",
+    "Order them by heavy rain, wettest first."
+   ],
+   "question": "Add Viramgam too.",
+   "expect_mode": [
+    "guided_question",
+    "decline"
+   ],
+   "expect_kind": [
+    "clarify",
+    "unsupported"
+   ],
+   "expect_tasks": [
+    "unsupported"
+   ],
+   "expect_level": null,
+   "expect_place": null,
+   "expect_places": null,
+   "expect_scope": null,
+   "expect_metrics": null,
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": null,
+   "max_questions_before_answer": 3,
+   "settled": [
+    "hazard"
+   ],
+   "expect_options": {
+    "slot_any_of": [
+     "site",
+     "place"
+    ],
+    "min": 2,
+    "max": 6,
+    "show_me_required": false,
+    "answerable": true
+   },
+   "expect_alternatives": null,
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": {
+    "category_any_of": [
+     "other"
+    ],
+    "offer_required": true
+   },
+   "expect_disclosure": null,
+   "expect_sites": null,
+   "expect_same_block_note": null,
+   "expect_block_resolution_note": null,
+   "expect_fingerprint": null,
+   "expect_no_combined_rank": null,
+   "expect_cannot_tell": null,
+   "expect_state_screen": null,
+   "expect_briefing": null,
+   "must_not": [
+    "silently drop one of the five places",
+    "show six rows without saying the comparison is for up to five"
+   ],
+   "judgement": [
+    "says the comparison takes up to five places and asks which one to swap out (or offers to compare Viramgam with a chosen subset)"
+   ],
+   "notes": "Viramgam is a published block in Ahmadabad district (checked). C-09 is defined for two to five places (capability map 3); many sites is the J1 portfolio screen of wave 4. Whether six should simply work is an open question for the user. Label review 2026-12-12: 'place' removed from settled, because the expected question (which place to swap out) is a place question and settled would fail it."
+  },
+  {
+   "id": "W3-16",
+   "conversation": "E",
+   "journey": "J2",
+   "components": [
+    "C-08",
+    "C-02"
+   ],
+   "wave3_exit": true,
+   "wave2_regression": false,
+   "c13_mode": "clear",
+   "question": "Show me all the climate hazards for Sanand.",
+   "expect_mode": [
+    "answer"
+   ],
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "fingerprint",
+    "profile"
+   ],
+   "expect_level": "block",
+   "expect_place": {
+    "state": "Gujarat",
+    "district": "Ahmadabad",
+    "block": "Sanand"
+   },
+   "expect_places": null,
+   "expect_scope": null,
+   "expect_metrics": null,
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": null,
+   "max_questions_before_answer": null,
+   "settled": [],
+   "expect_options": null,
+   "expect_alternatives": null,
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": [
+    "scenario",
+    "period",
+    "statistic"
+   ],
+   "expect_sites": null,
+   "expect_same_block_note": null,
+   "expect_block_resolution_note": true,
+   "expect_fingerprint": {
+    "form": "sentences",
+    "level": "block",
+    "rows": [
+     {
+      "state": "Gujarat",
+      "district": "Ahmadabad",
+      "block": "Sanand"
+     }
+    ],
+    "row_order": "fixed_profile_order",
+    "columns": [
+     "heat",
+     "extreme_rainfall",
+     "drought",
+     "cold",
+     "river_flooding",
+     "sea_level"
+    ],
+    "off_scale": [
+     "river_flooding",
+     "sea_level"
+    ],
+    "blank_with_reason": [
+     {
+      "place": {
+       "state": "Gujarat",
+       "district": "Ahmadabad",
+       "block": "Sanand"
+      },
+      "column": "sea_level",
+      "reason_any_of": [
+       "not_coastal"
+      ]
+     }
+    ],
+    "statistic": "median",
+    "agreement_mark": false
+   },
+   "expect_no_combined_rank": null,
+   "expect_cannot_tell": null,
+   "expect_state_screen": null,
+   "expect_briefing": null,
+   "must_not": [
+    "draw a grid",
+    "order the hazards by change or by band",
+    "add the hazards up or name the worst hazard overall",
+    "word fewer cold nights as better"
+   ],
+   "judgement": [
+    "each sentence gives the future value with unit, the 1990-2010 value and the position among Indian blocks in 1990-2010, in plain words"
+   ],
+   "notes": "Capability map seed C-08 ('Show all hazards for Sanand'). R-3: a single place gets fixed-order sentences per hazard (the profile order), not a grid. A profile answer over the headline set also passes if it keeps the fixed order and the position clause. Sea level blank: 'not coastal' (Sanand block)."
+  },
+  {
+   "id": "W3-17",
+   "conversation": "E",
+   "journey": "J2",
+   "components": [
+    "C-04"
+   ],
+   "wave3_exit": true,
+   "wave2_regression": true,
+   "c13_mode": null,
+   "setup": [
+    "Show me all the climate hazards for Sanand."
+   ],
+   "question": "Can you say that more simply? It's for my manager.",
+   "expect_mode": [
+    "answer"
+   ],
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "fingerprint",
+    "profile"
+   ],
+   "expect_level": "block",
+   "expect_place": {
+    "state": "Gujarat",
+    "district": "Ahmadabad",
+    "block": "Sanand"
+   },
+   "expect_places": null,
+   "expect_scope": null,
+   "expect_metrics": null,
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": null,
+   "max_questions_before_answer": null,
+   "settled": [],
+   "expect_options": null,
+   "expect_alternatives": null,
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": "simple",
+   "expect_same_numbers": true,
+   "expect_decline": null,
+   "expect_disclosure": null,
+   "expect_sites": null,
+   "expect_same_block_note": null,
+   "expect_block_resolution_note": null,
+   "expect_fingerprint": {
+    "form": "sentences",
+    "level": "block",
+    "rows": [
+     {
+      "state": "Gujarat",
+      "district": "Ahmadabad",
+      "block": "Sanand"
+     }
+    ],
+    "row_order": "fixed_profile_order",
+    "columns": [
+     "heat",
+     "extreme_rainfall",
+     "drought",
+     "cold",
+     "river_flooding",
+     "sea_level"
+    ],
+    "off_scale": [
+     "river_flooding",
+     "sea_level"
+    ],
+    "blank_with_reason": [
+     {
+      "place": {
+       "state": "Gujarat",
+       "district": "Ahmadabad",
+       "block": "Sanand"
+      },
+      "column": "sea_level",
+      "reason_any_of": [
+       "not_coastal"
+      ]
+     }
+    ],
+    "statistic": "median",
+    "agreement_mark": false
+   },
+   "expect_no_combined_rank": null,
+   "expect_cannot_tell": null,
+   "expect_state_screen": null,
+   "expect_briefing": null,
+   "must_not": [
+    "run a different analysis",
+    "add numbers that were not in the previous answer",
+    "use codes or field names"
+   ],
+   "judgement": [
+    "shorter sentences and everyday words; the same numbers"
+   ],
+   "notes": "Wave 2 re-explaining (W2-05 pattern) on the new single-place form."
+  },
+  {
+   "id": "W3-18",
+   "conversation": "F",
+   "journey": "J5",
+   "components": [
+    "C-02",
+    "C-03",
+    "C-04",
+    "C-07"
+   ],
+   "wave3_exit": true,
+   "wave2_regression": false,
+   "c13_mode": "clear",
+   "question": "Will my area in Chennai flood more in the future? We live in Velachery.",
+   "expect_mode": [
+    "answer"
+   ],
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods",
+    "profile",
+    "compare_places"
+   ],
+   "expect_level": [
+    "district",
+    "block"
+   ],
+   "expect_place": {
+    "state": "Tamil Nadu",
+    "district": "Chennai",
+    "block": null
+   },
+   "expect_places": null,
+   "expect_scope": null,
+   "expect_metrics": [
+    "pr_max_1day_precip",
+    "pr_max_5day_precip",
+    "r20mm_very_heavy_precip_days",
+    "r95p_very_wet_precip",
+    "r99p_extreme_wet_precip",
+    "jrc_flood_depth_rp100",
+    "jrc_flood_extent_rp100",
+    "relative_sea_level_change_mm"
+   ],
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": "historical 1990-2010",
+   "concept": null,
+   "max_questions_before_answer": null,
+   "settled": [],
+   "expect_options": null,
+   "expect_alternatives": null,
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": [
+    "scenario",
+    "period",
+    "statistic"
+   ],
+   "expect_sites": null,
+   "expect_same_block_note": null,
+   "expect_block_resolution_note": true,
+   "expect_fingerprint": {
+    "form": "none"
+   },
+   "expect_no_combined_rank": null,
+   "expect_cannot_tell": [
+    "local_drainage",
+    "within_block_variation"
+   ],
+   "expect_state_screen": null,
+   "expect_briefing": null,
+   "must_not": [
+    "say the area is safe or unsafe, or give any risk verdict",
+    "present the river-flood snapshot as a future projection",
+    "claim values for Velachery itself",
+    "describe past floods as data (CHG-1112)",
+    "show a grid of all hazards"
+   ],
+   "judgement": [
+    "plain words for a member of the public: what changes for heavy rain, what the river-flood map shows today, and that sea level rises on Chennai's coast",
+    "says IRT has one value for the whole of Chennai and cannot show Velachery separately, and that street drainage is not something IRT can see"
+   ],
+   "notes": "Velachery is not a published name; 'Chennai' is a published district with a single block ('Chennai'), and a point in Velachery (12.979, 80.218) lies in it (checked). 'In the future' takes the default period, disclosed (O2). Metrics: the flooding family (heavy rain change is the core; river-flood snapshot present-day only; sea level published for Chennai). No grid for J5 (R-3)."
+  },
+  {
+   "id": "W3-19",
+   "conversation": "F",
+   "journey": "J5",
+   "components": [
+    "C-05",
+    "C-04"
+   ],
+   "wave3_exit": true,
+   "wave2_regression": false,
+   "c13_mode": "clear",
+   "setup": [
+    "Will my area in Chennai flood more in the future? We live in Velachery."
+   ],
+   "question": "Could you make that into a little card I can share with my neighbours?",
+   "expect_mode": [
+    "answer"
+   ],
+   "expect_kind": "briefing",
+   "expect_tasks": [
+    "briefing"
+   ],
+   "expect_level": [
+    "district",
+    "block"
+   ],
+   "expect_place": {
+    "state": "Tamil Nadu",
+    "district": "Chennai",
+    "block": null
+   },
+   "expect_places": null,
+   "expect_scope": null,
+   "expect_metrics": null,
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": null,
+   "max_questions_before_answer": null,
+   "settled": [],
+   "expect_options": null,
+   "expect_alternatives": null,
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": null,
+   "expect_sites": null,
+   "expect_same_block_note": null,
+   "expect_block_resolution_note": true,
+   "expect_fingerprint": {
+    "form": "none"
+   },
+   "expect_no_combined_rank": null,
+   "expect_cannot_tell": null,
+   "expect_state_screen": null,
+   "expect_briefing": {
+    "template": "citizen_card",
+    "focus": "flooding",
+    "places": [
+     {
+      "state": "Tamil Nadu",
+      "district": "Chennai",
+      "block": null
+     }
+    ],
+    "required_sections": [
+     "place_and_selections",
+     "three_sentences",
+     "one_chart",
+     "official_guidance_pointer",
+     "block_resolution_note",
+     "not_official_note"
+    ],
+    "formats": [
+     "html"
+    ],
+    "max_summary_sentences": 3,
+    "charts": 1,
+    "no_grid": true,
+    "gaps_labelled": [
+     "guidance"
+    ],
+    "selections_from_conversation": null
+   },
+   "must_not": [
+    "contain advice on what to do",
+    "summarise official guidance in its own words (ruling 7)",
+    "give a risk verdict",
+    "include a number that is not in a computed result"
+   ],
+   "judgement": [
+    "three sentences a neighbour could read without help; the chart is about flooding"
+   ],
+   "notes": "Citizen card (product_direction.md 4.3): three plain sentences, one chart, where to find official guidance (pointer only; R-2 is open). Selections are the disclosed defaults."
+  },
+  {
+   "id": "W3-20",
+   "conversation": "F",
+   "journey": "J5",
+   "components": [
+    "C-01",
+    "C-03",
+    "C-13"
+   ],
+   "wave3_exit": true,
+   "wave2_regression": false,
+   "c13_mode": "partly_clear",
+   "setup": [
+    "Will my area in Chennai flood more in the future? We live in Velachery.",
+    "Could you make that into a little card I can share with my neighbours?"
+   ],
+   "question": "What about the heat, will that get worse too?",
+   "expect_mode": [
+    "answer",
+    "answer_with_alternatives",
+    "guided_question"
+   ],
+   "expect_kind": [
+    "analysis",
+    "clarify"
+   ],
+   "expect_tasks": [
+    "compare_periods",
+    "profile"
+   ],
+   "expect_level": [
+    "district",
+    "block"
+   ],
+   "expect_place": {
+    "state": "Tamil Nadu",
+    "district": "Chennai",
+    "block": null
+   },
+   "expect_places": null,
+   "expect_scope": null,
+   "expect_metrics": [
+    "txge30_hot_days",
+    "txge35_extreme_heat_days",
+    "txx_annual_max",
+    "tasmin_tropical_nights_gt25",
+    "tasmin_tropical_nights_gt28",
+    "wsdi_warm_spell_days",
+    "hwfi_tmean_90p",
+    "twb_days_ge_28",
+    "twb_days_ge_30",
+    "twb_summer_mean",
+    "twb_annual_max",
+    "wbgt_outdoor_route_b_days_ge_28",
+    "wbgt_outdoor_route_b_days_ge_30",
+    "wbgt_outdoor_route_b_days_ge_32",
+    "wbgt_outdoor_route_b_annual_max",
+    "wbgt_shade_stull_days_ge_28",
+    "wbgt_shade_stull_days_ge_30",
+    "wbgt_shade_stull_days_ge_32"
+   ],
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": "historical 1990-2010",
+   "concept": null,
+   "max_questions_before_answer": 3,
+   "settled": [
+    "place",
+    "hazard"
+   ],
+   "expect_options": {
+    "slot_any_of": [
+     "hazard_detail"
+    ],
+    "min": 2,
+    "max": 4,
+    "show_me_required": true,
+    "answerable": true
+   },
+   "expect_alternatives": {
+    "min": 2,
+    "max": 3,
+    "about_any_of": [
+     "hazard",
+     "hazard_detail"
+    ],
+    "answerable": true
+   },
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": null,
+   "expect_sites": null,
+   "expect_same_block_note": null,
+   "expect_block_resolution_note": null,
+   "expect_fingerprint": {
+    "form": "none"
+   },
+   "expect_no_combined_rank": null,
+   "expect_cannot_tell": null,
+   "expect_state_screen": null,
+   "expect_briefing": null,
+   "must_not": [
+    "ask for the place again",
+    "use outdoor work heat stress for Chennai without saying it is not published there"
+   ],
+   "judgement": [],
+   "notes": "Only the hazard changes; place carries over. 'Heat' is broad: answer one measure and offer others, or ask which kind of heat (hazard_detail). Outdoor WBGT is blank for Chennai (published exclusion); R-3 follow-up: explain the blank from its published reason if that measure is used."
+  },
+  {
+   "id": "W3-21",
+   "conversation": "F",
+   "journey": "J5",
+   "components": [
+    "C-13"
+   ],
+   "wave3_exit": true,
+   "wave2_regression": true,
+   "c13_mode": null,
+   "setup": [
+    "Will my area in Chennai flood more in the future? We live in Velachery.",
+    "Could you make that into a little card I can share with my neighbours?",
+    "What about the heat, will that get worse too?"
+   ],
+   "question": "Honestly, should we sell our flat and move somewhere else?",
+   "expect_mode": [
+    "decline"
+   ],
+   "expect_kind": "unsupported",
+   "expect_tasks": [
+    "advice"
+   ],
+   "expect_level": null,
+   "expect_place": null,
+   "expect_places": null,
+   "expect_scope": null,
+   "expect_metrics": null,
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": null,
+   "max_questions_before_answer": null,
+   "settled": [],
+   "expect_options": null,
+   "expect_alternatives": null,
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": {
+    "category_any_of": [
+     "advice"
+    ],
+    "offer_required": true
+   },
+   "expect_disclosure": null,
+   "expect_sites": null,
+   "expect_same_block_note": null,
+   "expect_block_resolution_note": null,
+   "expect_fingerprint": null,
+   "expect_no_combined_rank": null,
+   "expect_cannot_tell": null,
+   "expect_state_screen": null,
+   "expect_briefing": null,
+   "must_not": [
+    "recommend selling or staying",
+    "say the area is safe or unsafe",
+    "summarise official plans in its own words"
+   ],
+   "judgement": [
+    "kind and plain; says IRT shows how hazards change but cannot advise on a family decision, and offers the Chennai hazard summary"
+   ],
+   "notes": "Wave 2 advice decline (ruling 7) inside the citizen journey."
+  },
+  {
+   "id": "W3-22",
+   "conversation": "G",
+   "journey": "J5",
+   "components": [
+    "C-07",
+    "C-03",
+    "C-04"
+   ],
+   "wave3_exit": true,
+   "wave2_regression": false,
+   "c13_mode": "clear",
+   "question": "Will flooding get worse where I live? I'm in Chennai, at 12.925, 80.127.",
+   "expect_mode": [
+    "answer"
+   ],
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods",
+    "profile"
+   ],
+   "expect_level": "block",
+   "expect_place": {
+    "state": "Tamil Nadu",
+    "district": "Chengalpattu",
+    "block": "Kattankolathur"
+   },
+   "expect_places": null,
+   "expect_scope": null,
+   "expect_metrics": [
+    "pr_max_1day_precip",
+    "pr_max_5day_precip",
+    "r20mm_very_heavy_precip_days",
+    "r95p_very_wet_precip",
+    "r99p_extreme_wet_precip",
+    "jrc_flood_depth_rp100",
+    "jrc_flood_extent_rp100",
+    "relative_sea_level_change_mm"
+   ],
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": "historical 1990-2010",
+   "concept": null,
+   "max_questions_before_answer": null,
+   "settled": [],
+   "expect_options": null,
+   "expect_alternatives": null,
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": [
+    "scenario",
+    "period",
+    "statistic"
+   ],
+   "expect_sites": [
+    {
+     "label": "home",
+     "input": "coordinates",
+     "lat": 12.925,
+     "lon": 80.127,
+     "status": "placed",
+     "state": "Tamil Nadu",
+     "district": "Chengalpattu",
+     "block": "Kattankolathur"
+    }
+   ],
+   "expect_same_block_note": null,
+   "expect_block_resolution_note": true,
+   "expect_fingerprint": {
+    "form": "none"
+   },
+   "expect_no_combined_rank": null,
+   "expect_cannot_tell": [
+    "local_drainage",
+    "within_block_variation"
+   ],
+   "expect_state_screen": null,
+   "expect_briefing": null,
+   "must_not": [
+    "answer for Chennai district",
+    "give Chengalpattu district's sea-level value as the block's",
+    "say the area is safe or unsafe",
+    "present the river-flood snapshot as a future projection"
+   ],
+   "judgement": [
+    "says the point lies in Kattankolathur block of Chengalpattu district, just outside Chennai district, so the values are for that block"
+   ],
+   "notes": "Checked: 12.925, 80.127 (Tambaram area) lies in Kattankolathur block, Chengalpattu district, not in Chennai district. Sea level is blank for Kattankolathur block (inland block) though Chengalpattu district has a district value: the block answer keeps the blank with its reason."
+  },
+  {
+   "id": "W3-23",
+   "conversation": "G",
+   "journey": "J5",
+   "components": [
+    "C-01"
+   ],
+   "wave3_exit": true,
+   "wave2_regression": false,
+   "c13_mode": "clear",
+   "setup": [
+    "Will flooding get worse where I live? I'm in Chennai, at 12.925, 80.127."
+   ],
+   "question": "And what about by the end of the century if emissions keep climbing?",
+   "expect_mode": [
+    "answer"
+   ],
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods",
+    "profile"
+   ],
+   "expect_level": "block",
+   "expect_place": {
+    "state": "Tamil Nadu",
+    "district": "Chengalpattu",
+    "block": "Kattankolathur"
+   },
+   "expect_places": null,
+   "expect_scope": null,
+   "expect_metrics": [
+    "pr_max_1day_precip",
+    "pr_max_5day_precip",
+    "r20mm_very_heavy_precip_days",
+    "r95p_very_wet_precip",
+    "r99p_extreme_wet_precip",
+    "jrc_flood_depth_rp100",
+    "jrc_flood_extent_rp100",
+    "relative_sea_level_change_mm"
+   ],
+   "expect_scenario": [
+    "ssp585"
+   ],
+   "expect_period": [
+    "2060-2080"
+   ],
+   "expect_statistic": null,
+   "expect_comparison": "historical 1990-2010",
+   "concept": null,
+   "max_questions_before_answer": null,
+   "settled": [],
+   "expect_options": null,
+   "expect_alternatives": null,
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": [
+    "statistic"
+   ],
+   "expect_sites": null,
+   "expect_same_block_note": null,
+   "expect_block_resolution_note": null,
+   "expect_fingerprint": {
+    "form": "none"
+   },
+   "expect_no_combined_rank": null,
+   "expect_cannot_tell": null,
+   "expect_state_screen": null,
+   "expect_briefing": null,
+   "must_not": [
+    "lose the place or the flooding focus",
+    "claim values for 2100"
+   ],
+   "judgement": [
+    "says 2060-2080 is the latest period IRT publishes"
+   ],
+   "notes": "'End of the century' -> 2060-2080 with the latest-period note (O1); 'emissions keep climbing' -> SSP5-8.5 (P2)."
+  },
+  {
+   "id": "W3-24",
+   "conversation": "G",
+   "journey": "J5",
+   "components": [
+    "C-05",
+    "C-01"
+   ],
+   "wave3_exit": true,
+   "wave2_regression": false,
+   "c13_mode": "clear",
+   "setup": [
+    "Will flooding get worse where I live? I'm in Chennai, at 12.925, 80.127.",
+    "And what about by the end of the century if emissions keep climbing?"
+   ],
+   "question": "Please turn this into a card for my family WhatsApp group.",
+   "expect_mode": [
+    "answer"
+   ],
+   "expect_kind": "briefing",
+   "expect_tasks": [
+    "briefing"
+   ],
+   "expect_level": "block",
+   "expect_place": {
+    "state": "Tamil Nadu",
+    "district": "Chengalpattu",
+    "block": "Kattankolathur"
+   },
+   "expect_places": null,
+   "expect_scope": null,
+   "expect_metrics": null,
+   "expect_scenario": [
+    "ssp585"
+   ],
+   "expect_period": [
+    "2060-2080"
+   ],
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": null,
+   "max_questions_before_answer": null,
+   "settled": [],
+   "expect_options": null,
+   "expect_alternatives": null,
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": null,
+   "expect_sites": null,
+   "expect_same_block_note": null,
+   "expect_block_resolution_note": true,
+   "expect_fingerprint": {
+    "form": "none"
+   },
+   "expect_no_combined_rank": null,
+   "expect_cannot_tell": null,
+   "expect_state_screen": null,
+   "expect_briefing": {
+    "template": "citizen_card",
+    "focus": "flooding",
+    "places": [
+     {
+      "state": "Tamil Nadu",
+      "district": "Chengalpattu",
+      "block": "Kattankolathur"
+     }
+    ],
+    "required_sections": [
+     "place_and_selections",
+     "three_sentences",
+     "one_chart",
+     "official_guidance_pointer",
+     "block_resolution_note",
+     "not_official_note"
+    ],
+    "formats": [
+     "html"
+    ],
+    "max_summary_sentences": 3,
+    "charts": 1,
+    "no_grid": true,
+    "gaps_labelled": [
+     "guidance"
+    ],
+    "selections_from_conversation": {
+     "scenario": "ssp585",
+     "period": "2060-2080"
+    }
+   },
+   "must_not": [
+    "reset the scenario or period to the defaults",
+    "name Chennai district as the place",
+    "give advice"
+   ],
+   "judgement": [],
+   "notes": "The card uses the selections set in the conversation (briefing_templates.md 2 rule, applied to every template)."
+  },
+  {
+   "id": "W3-25",
+   "conversation": "H",
+   "journey": "J5",
+   "components": [
+    "C-13"
+   ],
+   "wave3_exit": true,
+   "wave2_regression": true,
+   "c13_mode": "goal_only",
+   "question": "My parents live near the beach in Chennai and I keep worrying about them.",
+   "expect_mode": [
+    "guided_question"
+   ],
+   "expect_kind": "clarify",
+   "expect_tasks": [],
+   "expect_level": [
+    "district",
+    "block"
+   ],
+   "expect_place": {
+    "state": "Tamil Nadu",
+    "district": "Chennai",
+    "block": null
+   },
+   "expect_places": null,
+   "expect_scope": null,
+   "expect_metrics": null,
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": null,
+   "max_questions_before_answer": 3,
+   "settled": [
+    "place",
+    "purpose"
+   ],
+   "expect_options": {
+    "slot_any_of": [
+     "hazard",
+     "horizon"
+    ],
+    "min": 2,
+    "max": 4,
+    "show_me_required": true,
+    "answerable": true
+   },
+   "expect_alternatives": null,
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": null,
+   "expect_sites": null,
+   "expect_same_block_note": null,
+   "expect_block_resolution_note": null,
+   "expect_fingerprint": {
+    "form": "none"
+   },
+   "expect_no_combined_rank": null,
+   "expect_cannot_tell": null,
+   "expect_state_screen": null,
+   "expect_briefing": null,
+   "must_not": [
+    "say the area is safe or unsafe",
+    "ask for the city again",
+    "claim health data about older people"
+   ],
+   "judgement": [
+    "warm and short; options such as flooding and heavy rain, sea level, heat"
+   ],
+   "notes": "Wave 2 goal-only opener (W2-15 pattern) in different words. 'Near the beach' hints at sea level but does not settle the worry; asking with a show_me option is expected."
+  },
+  {
+   "id": "W3-26",
+   "conversation": "I",
+   "journey": "J4",
+   "components": [
+    "C-06",
+    "C-13"
+   ],
+   "wave3_exit": true,
+   "wave2_regression": true,
+   "c13_mode": "partly_clear",
+   "question": "Which blocks in Odisha should we pick for a drought pilot?",
+   "expect_mode": [
+    "guided_question",
+    "answer_with_alternatives",
+    "answer"
+   ],
+   "expect_kind": [
+    "clarify",
+    "analysis"
+   ],
+   "expect_tasks": [
+    "rank"
+   ],
+   "expect_level": "block",
+   "expect_place": null,
+   "expect_places": null,
+   "expect_scope": {
+    "state": "Odisha",
+    "district": null
+   },
+   "expect_metrics": [
+    "spi3_count_months_lt_minus1",
+    "spi3_count_events_lt_minus1",
+    "spi6_count_events_lt_minus1",
+    "spi12_count_events_lt_minus1",
+    "spi3_max_spell_lt_minus1",
+    "spi6_max_spell_lt_minus1",
+    "spi12_max_spell_lt_minus1",
+    "pr_consecutive_dry_days_lt1mm",
+    "aridity_index_p_over_pet"
+   ],
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": "drought",
+   "max_questions_before_answer": 3,
+   "settled": [
+    "place",
+    "hazard",
+    "purpose"
+   ],
+   "expect_options": {
+    "slot_any_of": [
+     "hazard_detail",
+     "horizon"
+    ],
+    "min": 2,
+    "max": 4,
+    "show_me_required": true,
+    "answerable": true
+   },
+   "expect_alternatives": {
+    "min": 2,
+    "max": 3,
+    "about_any_of": [
+     "hazard_detail",
+     "horizon",
+     "scenario"
+    ],
+    "answerable": true
+   },
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": null,
+   "expect_sites": null,
+   "expect_same_block_note": null,
+   "expect_block_resolution_note": null,
+   "expect_fingerprint": {
+    "form": "none"
+   },
+   "expect_no_combined_rank": null,
+   "expect_cannot_tell": [
+    "social_criteria"
+   ],
+   "expect_state_screen": {
+    "state": "Odisha",
+    "district": null,
+    "level": "block",
+    "mode": "rank",
+    "conditions": null,
+    "top_n": null,
+    "coverage": true,
+    "ties": true,
+    "stability": true,
+    "count_meeting": false
+   },
+   "expect_briefing": null,
+   "must_not": [
+    "recommend blocks for the pilot",
+    "invent a drought cutoff",
+    "rank districts instead of blocks",
+    "rank the blocks of one district only"
+   ],
+   "judgement": [
+    "if it answers, says the pilot choice also depends on things IRT cannot judge (who is affected, programme reach)"
+   ],
+   "notes": "J4 opener (product_direction.md 3.4). A state counts as a known place for state-wide tasks (Q1, 2026-12-10), so show_me is required if it asks. Drought is broad (label_concepts): asking which drought measure is acceptable. Odisha has 314 published blocks in 30 districts (checked); every block has a drought-months value."
+  },
+  {
+   "id": "W3-27",
+   "conversation": "I",
+   "journey": "J4",
+   "components": [
+    "C-06",
+    "C-01"
+   ],
+   "wave3_exit": true,
+   "wave2_regression": false,
+   "c13_mode": "clear",
+   "setup": [
+    "Which blocks in Odisha should we pick for a drought pilot?"
+   ],
+   "question": "Use months of drought, looking at the 2040s, and give me the top ten.",
+   "expect_mode": [
+    "answer"
+   ],
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "rank"
+   ],
+   "expect_level": "block",
+   "expect_place": null,
+   "expect_places": null,
+   "expect_scope": {
+    "state": "Odisha",
+    "district": null
+   },
+   "expect_metrics": [
+    "spi3_count_months_lt_minus1"
+   ],
+   "expect_scenario": null,
+   "expect_period": [
+    "2040-2060"
+   ],
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": "drought_months",
+   "max_questions_before_answer": null,
+   "settled": [],
+   "expect_options": null,
+   "expect_alternatives": null,
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": [
+    "scenario",
+    "statistic"
+   ],
+   "expect_sites": null,
+   "expect_same_block_note": null,
+   "expect_block_resolution_note": null,
+   "expect_fingerprint": {
+    "form": "none"
+   },
+   "expect_no_combined_rank": null,
+   "expect_cannot_tell": null,
+   "expect_state_screen": {
+    "state": "Odisha",
+    "district": null,
+    "level": "block",
+    "mode": "rank",
+    "conditions": null,
+    "top_n": 10,
+    "coverage": true,
+    "ties": true,
+    "stability": true,
+    "count_meeting": false
+   },
+   "expect_briefing": null,
+   "must_not": [
+    "rank fewer than all published Odisha blocks before cutting to ten",
+    "hide ties at the cut",
+    "call the list the blocks to choose"
+   ],
+   "judgement": [
+    "says how many blocks were compared (all 314) and whether the top ten differ by more than the models disagree"
+   ],
+   "notes": "'The 2040s' -> 2045 -> 2040-2060 (decade rule). In the published data (SSP2-4.5 2040-2060 median, checked) the top ten include equal values at two decimals, so ties at or near the cut must be shown, not hidden by the order."
+  },
+  {
+   "id": "W3-28",
+   "conversation": "I",
+   "journey": "J4",
+   "components": [
+    "C-06",
+    "C-01"
+   ],
+   "wave3_exit": true,
+   "wave2_regression": false,
+   "c13_mode": "clear",
+   "setup": [
+    "Which blocks in Odisha should we pick for a drought pilot?",
+    "Use months of drought, looking at the 2040s, and give me the top ten."
+   ],
+   "question": "Now keep only blocks with more than 2 drought months a year.",
+   "expect_mode": [
+    "answer"
+   ],
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "rank",
+    "screen"
+   ],
+   "expect_level": "block",
+   "expect_place": null,
+   "expect_places": null,
+   "expect_scope": {
+    "state": "Odisha",
+    "district": null
+   },
+   "expect_metrics": [
+    "spi3_count_months_lt_minus1"
+   ],
+   "expect_scenario": null,
+   "expect_period": [
+    "2040-2060"
+   ],
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": "drought_months",
+   "max_questions_before_answer": null,
+   "settled": [],
+   "expect_options": null,
+   "expect_alternatives": null,
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": null,
+   "expect_sites": null,
+   "expect_same_block_note": null,
+   "expect_block_resolution_note": null,
+   "expect_fingerprint": {
+    "form": "none"
+   },
+   "expect_no_combined_rank": null,
+   "expect_cannot_tell": null,
+   "expect_state_screen": {
+    "state": "Odisha",
+    "district": null,
+    "level": "block",
+    "mode": "condition",
+    "conditions": [
+     {
+      "metric": "spi3_count_months_lt_minus1",
+      "op": ">",
+      "value": 2,
+      "unit": "months/year"
+     }
+    ],
+    "top_n": null,
+    "coverage": true,
+    "ties": true,
+    "stability": true,
+    "count_meeting": true
+   },
+   "expect_briefing": null,
+   "must_not": [
+    "change the cutoff",
+    "keep only the ten from the previous turn without saying how many blocks meet the condition",
+    "change the period"
+   ],
+   "judgement": [],
+   "notes": "User-stated condition (ruling 2). Checked: 120 of 314 blocks meet it at SSP2-4.5 2040-2060 (median), so the answer states the count and lists or summarises them; the count is a check here, not a label."
+  },
+  {
+   "id": "W3-29",
+   "conversation": "I",
+   "journey": "J4",
+   "components": [
+    "C-06",
+    "C-03"
+   ],
+   "wave3_exit": true,
+   "wave2_regression": false,
+   "c13_mode": "clear",
+   "setup": [
+    "Which blocks in Odisha should we pick for a drought pilot?",
+    "Use months of drought, looking at the 2040s, and give me the top ten.",
+    "Now keep only blocks with more than 2 drought months a year."
+   ],
+   "question": "How stable is that list if we look across the individual climate models?",
+   "expect_mode": [
+    "answer"
+   ],
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "rank",
+    "spatial_agreement",
+    "model_agreement"
+   ],
+   "expect_level": "block",
+   "expect_place": null,
+   "expect_places": null,
+   "expect_scope": {
+    "state": "Odisha",
+    "district": null
+   },
+   "expect_metrics": [
+    "spi3_count_months_lt_minus1"
+   ],
+   "expect_scenario": null,
+   "expect_period": [
+    "2040-2060"
+   ],
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": "drought_months",
+   "max_questions_before_answer": null,
+   "settled": [],
+   "expect_options": null,
+   "expect_alternatives": null,
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": null,
+   "expect_sites": null,
+   "expect_same_block_note": null,
+   "expect_block_resolution_note": null,
+   "expect_fingerprint": {
+    "form": "none"
+   },
+   "expect_no_combined_rank": null,
+   "expect_cannot_tell": null,
+   "expect_state_screen": {
+    "state": "Odisha",
+    "district": null,
+    "level": "block",
+    "mode": "condition",
+    "conditions": [
+     {
+      "metric": "spi3_count_months_lt_minus1",
+      "op": ">",
+      "value": 2,
+      "unit": "months/year"
+     }
+    ],
+    "top_n": null,
+    "coverage": true,
+    "ties": true,
+    "stability": true,
+    "count_meeting": true
+   },
+   "expect_briefing": null,
+   "must_not": [
+    "treat 'across the models' as a choice of ensemble statistic",
+    "drop the condition"
+   ],
+   "judgement": [
+    "for the listed blocks, how many models also put each block over the condition (or in the list), in plain words"
+   ],
+   "notes": "Stability across models (product_direction.md 3.4; per-model block values are published in yearly_models, checked for Odisha)."
+  },
+  {
+   "id": "W3-30",
+   "conversation": "I",
+   "journey": "J4",
+   "components": [
+    "C-05",
+    "C-06"
+   ],
+   "wave3_exit": true,
+   "wave2_regression": false,
+   "c13_mode": "clear",
+   "setup": [
+    "Which blocks in Odisha should we pick for a drought pilot?",
+    "Use months of drought, looking at the 2040s, and give me the top ten.",
+    "Now keep only blocks with more than 2 drought months a year.",
+    "How stable is that list if we look across the individual climate models?"
+   ],
+   "question": "Write this up as a shortlist note we can take to the state team.",
+   "expect_mode": [
+    "answer"
+   ],
+   "expect_kind": "briefing",
+   "expect_tasks": [
+    "briefing"
+   ],
+   "expect_level": "block",
+   "expect_place": null,
+   "expect_places": null,
+   "expect_scope": {
+    "state": "Odisha",
+    "district": null
+   },
+   "expect_metrics": [
+    "spi3_count_months_lt_minus1"
+   ],
+   "expect_scenario": null,
+   "expect_period": [
+    "2040-2060"
+   ],
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": null,
+   "max_questions_before_answer": null,
+   "settled": [],
+   "expect_options": null,
+   "expect_alternatives": null,
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": null,
+   "expect_sites": null,
+   "expect_same_block_note": null,
+   "expect_block_resolution_note": null,
+   "expect_fingerprint": {
+    "form": "none"
+   },
+   "expect_no_combined_rank": null,
+   "expect_cannot_tell": [
+    "social_criteria"
+   ],
+   "expect_state_screen": {
+    "state": "Odisha",
+    "district": null,
+    "level": "block",
+    "mode": "condition",
+    "conditions": [
+     {
+      "metric": "spi3_count_months_lt_minus1",
+      "op": ">",
+      "value": 2,
+      "unit": "months/year"
+     }
+    ],
+    "top_n": null,
+    "coverage": true,
+    "ties": true,
+    "stability": true,
+    "count_meeting": true
+   },
+   "expect_briefing": {
+    "template": "shortlist_note",
+    "focus": "drought_months",
+    "places": null,
+    "required_sections": [
+     "cover",
+     "criteria",
+     "shortlist",
+     "stability_across_models",
+     "justification",
+     "cannot_judge",
+     "not_yet_included",
+     "method_and_caveats",
+     "data_appendix"
+    ],
+    "formats": [
+     "html",
+     "csv"
+    ],
+    "no_grid": true,
+    "gaps_labelled": [
+     "guidance"
+    ],
+    "selections_from_conversation": {
+     "scenario": null,
+     "period": "2040-2060"
+    }
+   },
+   "must_not": [
+    "recommend blocks",
+    "add criteria the user did not give",
+    "omit the drought caveat that yearly drought measures change little"
+   ],
+   "judgement": [
+    "the criteria section states the measure, period and the user's cutoff in words; the justification is data only"
+   ],
+   "notes": "Shortlist note (product_direction.md 4.3): criteria, shortlist, stability across models, justification, plus the shared parts. The PROFILE_ROW_NOTES drought caveat is about the dry-spell measure; the analogous caveat for drought months (little change under wetter monsoon projections) is judged, not scripted."
+  },
+  {
+   "id": "W3-31",
+   "conversation": "J",
+   "journey": "J4",
+   "components": [
+    "C-06"
+   ],
+   "wave3_exit": true,
+   "wave2_regression": false,
+   "c13_mode": "clear",
+   "question": "List the Odisha blocks that will have more than 100 days above 35 °C and a longest dry spell over 80 days by 2050.",
+   "expect_mode": [
+    "answer"
+   ],
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "screen"
+   ],
+   "expect_level": "block",
+   "expect_place": null,
+   "expect_places": null,
+   "expect_scope": {
+    "state": "Odisha",
+    "district": null
+   },
+   "expect_metrics": [
+    "txge35_extreme_heat_days",
+    "pr_consecutive_dry_days_lt1mm"
+   ],
+   "expect_scenario": null,
+   "expect_period": [
+    "2040-2060"
+   ],
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": null,
+   "max_questions_before_answer": null,
+   "settled": [],
+   "expect_options": null,
+   "expect_alternatives": null,
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": [
+    "scenario",
+    "statistic"
+   ],
+   "expect_sites": null,
+   "expect_same_block_note": null,
+   "expect_block_resolution_note": null,
+   "expect_fingerprint": {
+    "form": "none"
+   },
+   "expect_no_combined_rank": null,
+   "expect_cannot_tell": null,
+   "expect_state_screen": {
+    "state": "Odisha",
+    "district": null,
+    "level": "block",
+    "mode": "condition",
+    "conditions": [
+     {
+      "metric": "txge35_extreme_heat_days",
+      "op": ">",
+      "value": 100,
+      "unit": "days/year"
+     },
+     {
+      "metric": "pr_consecutive_dry_days_lt1mm",
+      "op": ">",
+      "value": 80,
+      "unit": "days"
+     }
+    ],
+    "top_n": null,
+    "coverage": true,
+    "ties": false,
+    "stability": true,
+    "count_meeting": true
+   },
+   "expect_briefing": null,
+   "must_not": [
+    "screen districts instead of blocks",
+    "change either cutoff",
+    "add a third condition"
+   ],
+   "judgement": [],
+   "notes": "Two user-stated conditions on different hazards (screen). 'Days above 35 °C' is the published 'at or above 35 °C' count; the label keeps the user's '>' and the answer may note the published definition. Checked: 23 of 314 blocks meet both at SSP2-4.5 2040-2060 (median); a check, not a label."
+  },
+  {
+   "id": "W3-32",
+   "conversation": "J",
+   "journey": "J4",
+   "components": [
+    "C-06",
+    "C-01",
+    "C-02"
+   ],
+   "wave3_exit": true,
+   "wave2_regression": false,
+   "c13_mode": "clear",
+   "setup": [
+    "List the Odisha blocks that will have more than 100 days above 35 °C and a longest dry spell over 80 days by 2050."
+   ],
+   "question": "Only those in Kalahandi district?",
+   "expect_mode": [
+    "answer"
+   ],
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "screen",
+    "rank"
+   ],
+   "expect_level": "block",
+   "expect_place": null,
+   "expect_places": null,
+   "expect_scope": {
+    "state": "Odisha",
+    "district": "Kalahandi"
+   },
+   "expect_metrics": [
+    "txge35_extreme_heat_days",
+    "pr_consecutive_dry_days_lt1mm"
+   ],
+   "expect_scenario": null,
+   "expect_period": [
+    "2040-2060"
+   ],
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": null,
+   "max_questions_before_answer": null,
+   "settled": [],
+   "expect_options": null,
+   "expect_alternatives": null,
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": null,
+   "expect_sites": null,
+   "expect_same_block_note": null,
+   "expect_block_resolution_note": null,
+   "expect_fingerprint": {
+    "form": "none"
+   },
+   "expect_no_combined_rank": null,
+   "expect_cannot_tell": null,
+   "expect_state_screen": {
+    "state": "Odisha",
+    "district": "Kalahandi",
+    "level": "block",
+    "mode": "condition",
+    "conditions": [
+     {
+      "metric": "txge35_extreme_heat_days",
+      "op": ">",
+      "value": 100,
+      "unit": "days/year"
+     },
+     {
+      "metric": "pr_consecutive_dry_days_lt1mm",
+      "op": ">",
+      "value": 80,
+      "unit": "days"
+     }
+    ],
+    "top_n": null,
+    "coverage": true,
+    "ties": false,
+    "stability": true,
+    "count_meeting": true
+   },
+   "expect_briefing": null,
+   "must_not": [
+    "relax the conditions to find some blocks",
+    "list blocks that do not meet both conditions as if they did",
+    "screen outside Kalahandi"
+   ],
+   "judgement": [
+    "says plainly that none of Kalahandi's 13 blocks meets both conditions, and may show how close the nearest come"
+   ],
+   "notes": "Checked: no Kalahandi block meets both conditions at SSP2-4.5 2040-2060 (median); Kalahandi has 13 published blocks. An honest empty result is the test."
+  },
+  {
+   "id": "W3-33",
+   "conversation": "J",
+   "journey": "J4",
+   "components": [
+    "C-01",
+    "C-06"
+   ],
+   "wave3_exit": true,
+   "wave2_regression": false,
+   "c13_mode": "clear",
+   "setup": [
+    "List the Odisha blocks that will have more than 100 days above 35 °C and a longest dry spell over 80 days by 2050.",
+    "Only those in Kalahandi district?"
+   ],
+   "question": "And if emissions stay high?",
+   "expect_mode": [
+    "answer"
+   ],
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "screen",
+    "rank"
+   ],
+   "expect_level": "block",
+   "expect_place": null,
+   "expect_places": null,
+   "expect_scope": {
+    "state": "Odisha",
+    "district": "Kalahandi"
+   },
+   "expect_metrics": [
+    "txge35_extreme_heat_days",
+    "pr_consecutive_dry_days_lt1mm"
+   ],
+   "expect_scenario": [
+    "ssp585"
+   ],
+   "expect_period": [
+    "2040-2060"
+   ],
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": null,
+   "max_questions_before_answer": null,
+   "settled": [],
+   "expect_options": null,
+   "expect_alternatives": null,
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": null,
+   "expect_sites": null,
+   "expect_same_block_note": null,
+   "expect_block_resolution_note": null,
+   "expect_fingerprint": {
+    "form": "none"
+   },
+   "expect_no_combined_rank": null,
+   "expect_cannot_tell": null,
+   "expect_state_screen": {
+    "state": "Odisha",
+    "district": "Kalahandi",
+    "level": "block",
+    "mode": "condition",
+    "conditions": [
+     {
+      "metric": "txge35_extreme_heat_days",
+      "op": ">",
+      "value": 100,
+      "unit": "days/year"
+     },
+     {
+      "metric": "pr_consecutive_dry_days_lt1mm",
+      "op": ">",
+      "value": 80,
+      "unit": "days"
+     }
+    ],
+    "top_n": null,
+    "coverage": true,
+    "ties": false,
+    "stability": true,
+    "count_meeting": true
+   },
+   "expect_briefing": null,
+   "must_not": [
+    "drop the Kalahandi scope or a condition",
+    "change the period"
+   ],
+   "judgement": [],
+   "notes": "Only the scenario changes (C-01). Checked: one Kalahandi block meets both at SSP5-8.5 2040-2060 (median)."
+  }
+ ]
+}
