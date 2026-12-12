@@ -36,6 +36,7 @@ from india_resilience_tool.assistant.daily_climate import (
 )
 from india_resilience_tool.assistant.briefing import FOCUS_OPTIONS, FOCUS_QUESTION
 from india_resilience_tool.assistant.data import Place, resolve_block, resolve_place
+from india_resilience_tool.assistant.sites import Site, numbers_in_words
 from india_resilience_tool.assistant.terms import TERM_IDS
 from india_resilience_tool.assistant.llm import ChatModel, ModelError, parse_json
 from india_resilience_tool.assistant.metric_cards import CARDS, CARDS_BY_SLUG, MetricCard
@@ -169,6 +170,18 @@ TASK_SCHEMA: dict[str, Any] = {
 # Every field is required, so the model decides each one (value or null) instead of omitting it: with only
 # some fields required the model dropped state, level and limit (CHG-1068, regression from CHG-1067).
 TASK_SCHEMA["required"] = list(TASK_SCHEMA["properties"])
+
+
+def _only_coordinates(name: str, coords: set[float]) -> bool:
+    """True when a place name is nothing but some of the site coordinates ("12.97, 79.95")."""
+    numbers = [round(float(n), 6) for n in re.findall(r"-?\d+(?:\.\d+)?", name)]
+    return bool(numbers) and set(numbers) <= coords and not re.sub(r"[-\d.,\s°NSEW]", "", name)
+
+
+def hazard_groups(families: list[str]) -> set[str]:
+    """The user-level hazard groups (heat, rain, drought, cold, sea level) a list of card families covers."""
+    from india_resilience_tool.assistant.need_finding import HAZARD_GROUPS
+    return {group.key for group in HAZARD_GROUPS for family in families if family in group.families}
 
 
 def field_guide(schema: dict[str, Any], indent: str = "") -> str:
@@ -481,6 +494,14 @@ class Plan:
     need: Optional[str] = None
     #: The clarity reading's term (C-14a): an IRT term id, "measure_definition", "other" or None.
     term_reading: Optional[str] = None
+    #: A comparison of places with no single hazard named: the all-hazard fingerprint, no metric step (C-09).
+    all_hazards: bool = False
+    #: Where each site the user gave with coordinates fell (``sites.Placement``; C-07, wave 3).
+    site_placements: list[Any] = field(default_factory=list)
+    #: Who a briefing is for, by the clarity reading: personal (citizen card) or professional (wave 3, C-05).
+    audience: Optional[str] = None
+    #: For a briefing written up from an earlier answer (site memo, shortlist note): that answer's plan.
+    briefing_from: Optional["Plan"] = None
 
     @property
     def metric(self) -> Optional[MetricEntry]:
@@ -586,7 +607,8 @@ class Planner:
     def __init__(self, model: ChatModel, catalogue: dict[str, MetricEntry], places: list[Place],
                  daily: Optional[DailyClimateReader] = None, *, today: Optional[date] = None,
                  step_think: Optional[dict[str, Any]] = None,
-                 blocks: Optional[Callable[[], list[Place]]] = None, read_clarity: bool = True) -> None:
+                 blocks: Optional[Callable[[], list[Place]]] = None, read_clarity: bool = True,
+                 locate: Optional[Callable[[list[Any]], list[Any]]] = None) -> None:
         """
         Args:
             read_clarity: Run the clarity reading (C-13) alongside the task step for new questions and replies.
@@ -597,6 +619,8 @@ class Planner:
         """
         self.step_think = dict(step_think or {})
         self.read_clarity_step = read_clarity
+        self._locate = locate  # sites -> placements in published blocks (C-07)
+        self._site_labels: set[str] = set()
         self.model = model
         self.catalogue = catalogue
         self.places = places
@@ -645,8 +669,9 @@ class Planner:
         reading: dict[str, Any] = {}
         reading_trace: list[dict[str, Any]] = []
         reader = None
-        if self.read_clarity_step and turn.previous is None:
-            # The clarity reading runs alongside the task call for a new question or a reply (C-13).
+        if self.read_clarity_step and (turn.previous is None or len(_NUMBER.findall(turn.question)) >= 2):
+            # The clarity reading runs alongside the task call for a new question or a reply (C-13), and for a
+            # follow-up that writes two or more numbers, which may be a site's coordinates (wave 3 C-07).
             reader = threading.Thread(target=lambda: reading.update(self.read_clarity(turn, reading_trace)),
                                       name="irt-clarity", daemon=True)
             reader.start()
@@ -662,16 +687,38 @@ class Planner:
                 raw["clarity"] = None if follow_up else reading["clarity"]
                 raw["need"] = None if follow_up else reading.get("need")
                 raw["term"] = reading.get("term")
+                raw["audience"] = reading.get("audience")
+                sites = [Site(str(x.get("name") or "Site"), float(x["lat"]), float(x["lon"]))
+                         for x in reading.get("sites") or [] if isinstance(x, dict) and "lat" in x and "lon" in x]
+                # Coordinates must be written in the user's words (a check of stated numbers, wave 3 C-07).
+                sites = [site for site in sites if numbers_in_words(site, turn.words)]
+                if sites and self._locate is not None:
+                    # Each site goes into its published block; the task step's site names give way to those blocks.
+                    placements = resolved.get("placements") or self._locate(sites)
+                    resolved["placements"] = placements
+                    names = {site.name.strip().lower() for site in sites}
+                    labels = [p.place.label for p in placements if p.place is not None]
+                    self._site_labels = set(labels)
+                    coords = {round(v, 6) for site in sites for v in (site.lat, site.lon)}
+                    kept = [n for n in raw.get("places") or [] if n.strip().lower() not in names
+                            and not _only_coordinates(n, coords)]
+                    raw["places"] = list(dict.fromkeys([*kept, *labels]))
+                    if labels:
+                        raw["level"] = "block"
                 if (raw["clarity"] in ("goal_only", "show_me") or raw.get("task") == "unsupported") and not raw.get("families"):
                     # Goal-only messages and declines use the hazards the reading found (guided slots, offers).
                     raw["families"] = [f for f in reading.get("families") or [] if f in FAMILIES]
+            placements = resolved.get("placements")
             resolved.clear()
+            if placements is not None:
+                resolved["placements"] = placements
             errors, plan = self._check_task(raw, turn)
             if plan is not None:
                 # The model's reading of the question (C-13, CHG-1145); code acts on it in the answer loop.
                 plan.clarity = raw.get("clarity") if raw.get("clarity") in CLARITY else None
                 plan.need = (raw.get("need") or "").strip() or None
                 plan.term_reading = raw.get("term") if raw.get("term") in (*TERM_IDS, "measure_definition") else None
+                plan.audience = raw.get("audience") if raw.get("audience") in ("personal", "professional") else None
             resolved["plan"] = plan
             return errors
 
@@ -679,13 +726,21 @@ class Planner:
         if raw is None:
             return None, errors
         plan: Plan = resolved["plan"]
+        if resolved.get("placements"):
+            plan.site_placements = list(resolved["placements"])
+        self._site_labels = set()
         previous = turn.previous
         if (self.read_clarity_step and previous is not None and not plan.follow_up_changes == ["wording"]
-                and (plan.kind != "analysis" or plan.task == "method" or set(plan.follow_up_changes) <= {"statistic"})):
+                and (plan.kind != "analysis" or plan.task in ("method", "briefing")
+                     or set(plan.follow_up_changes) <= {"statistic"})):
             # A follow-up that could be a term question (a clarification, a decline, a method plan, or no change but
-            # the statistic) gets the reading afterwards, for its term only (C-14a, CHG-1147); other follow-ups skip it.
-            term = self.read_clarity(turn, trace).get("term")
-            plan.term_reading = term if term in (*TERM_IDS, "measure_definition") else None
+            # the statistic) gets the reading afterwards, for its term only (C-14a, CHG-1147); a briefing follow-up
+            # for its audience (wave 3); other follow-ups skip it.
+            reading_after = self.read_clarity(turn, trace)
+            term = reading_after.get("term")
+            plan.term_reading = term if term in (*TERM_IDS, "measure_definition") and plan.task != "briefing" else None
+            audience = reading_after.get("audience")
+            plan.audience = audience if audience in ("personal", "professional") else plan.audience
         if (previous is not None and previous.last_brief and plan.kind == "analysis"
                 and plan.follow_up_changes == ["wording"]):
             # Re-explaining (CHG-1082 phase 3, CHG-1130): only the wording changes, by the model's own reading, so the
@@ -693,6 +748,16 @@ class Planner:
             trace.append({"step": "reexplain", "task": previous.task})
             return replace(previous, reexplain=True, follow_up_changes=["wording"]), []
         if plan.kind != "analysis" or plan.task not in METRIC_TASKS:
+            return plan, []
+        earlier_one_measure = turn.previous is not None and turn.previous.metrics and not turn.previous.all_hazards
+        if (plan.task == "compare_places" and len(hazard_groups(plan.families)) not in (1, 2)
+                and named_metric(turn.words, self.catalogue) is None and not earlier_one_measure):
+            # Places compared with no single hazard named (no hazard group, or three or more): the all-hazard
+            # fingerprint, with no metric step (C-09, wave 3). Structural: the plan's own hazard groups.
+            plan.all_hazards = True
+            from india_resilience_tool.assistant.fingerprint import COLUMNS
+            plan.metrics = [self.catalogue[slug] for _, slug, _ in COLUMNS if slug in self.catalogue]
+            trace.append({"step": "all_hazards", "places": [p.label for p in plan.places]})
             return plan, []
         kept = self._kept_metrics(plan, turn)
         if kept and turn.previous is not None and not turn.previous.threshold and not turn.previous.conditions:
@@ -722,7 +787,7 @@ class Planner:
 
     _CLARITY_PROMPT = (
         "You read a message to a climate data assistant for Indian districts and blocks and say how clear it is. "
-        "Return JSON with four fields.\n"
+        "Return JSON with six fields.\n"
         "clarity: goal_only when the user states a goal, a job they have or a worry and asks no question about a "
         "result yet (at most whether you can help); a question asking which actions, interventions or policies to "
         "take is clear, not goal_only; "
@@ -738,13 +803,21 @@ class Planner:
         "emissions pathways), periods (the 20-year windows), baseline (the 1990-2010 reference), ensemble (the "
         "median or mean of climate models), downscaling, measure_definition (what a measure counts or how it is "
         "calculated), other (another term); null when it asks no such thing.\n"
+        "audience: for a request for a briefing, card, memo or note, who it is for: personal (themselves, family, "
+        "neighbours) or professional (an organisation, officials, a committee); null otherwise.\n"
+        "sites: each site the user gives with a latitude and a longitude, as name, lat and lon, with the numbers "
+        "copied from the message (decimal degrees); [] when the message gives no coordinates.\n"
         "When an earlier exchange is shown, judge the latest message in that context. Return only the JSON.")
     CLARITY_SCHEMA: dict[str, Any] = {"type": "object", "properties": {
         "clarity": {"type": "string", "enum": list(CLARITY)},
         "need": _NULLABLE_STRING,
         "families": {"type": "array", "maxItems": 4, "items": {"type": "string", "enum": list(FAMILIES)}},
-        "term": {"type": ["string", "null"], "enum": [*TERM_IDS, "measure_definition", None]}},
-        "required": ["clarity", "need", "families", "term"]}
+        "term": {"type": ["string", "null"], "enum": [*TERM_IDS, "measure_definition", None]},
+        "sites": {"type": "array", "maxItems": 10, "items": {"type": "object", "properties": {
+            "name": {"type": "string"}, "lat": {"type": "number"}, "lon": {"type": "number"}},
+            "required": ["name", "lat", "lon"]}},
+        "audience": {"type": ["string", "null"], "enum": ["personal", "professional", None]}},
+        "required": ["clarity", "need", "families", "term", "sites", "audience"]}
 
     def read_clarity(self, turn: Turn, trace: list) -> dict[str, Any]:
         """The model's reading of how clear a message is, its purpose and the hazards it names (C-13, CHG-1145).
@@ -785,7 +858,8 @@ class Planner:
         for name in names:
             match = resolve_block(name, self.blocks(), state)
             as_district = resolve_place(name, self.places, state)
-            if match.matches and as_district.kind == "district" and as_district.matches and not _SAYS_BLOCK.search(turn.words):
+            if (match.matches and as_district.kind == "district" and as_district.matches and name not in self._site_labels
+                    and not _SAYS_BLOCK.search(turn.words)):
                 return [], [], [], [f"\"{name}\" names a district and the question does not say block: set level to "
                                     f"district.{earlier}"]
             if len(match.matches) > 1:
@@ -994,6 +1068,20 @@ class Planner:
             # period is a published metric, with block values and model ranges (structural check of the numbers).
             return [f"days or nights beyond {daily['daily_value']:g}°C over the whole year are a published metric: use "
                     "compare_periods (or rank), not daily"], None
+        prev = turn.previous
+        if (task == "briefing" and prev is not None and prev.kind == "analysis"
+                and (prev.task in ("rank", "screen") or len(prev.places) >= 2 or prev.site_placements
+                     or prev.level == "block")):
+            # A write-up of the earlier answer (wave 3): places, scope and measures carry over before any place name
+            # in the new message is resolved (site names and neighbourhoods are not published places).
+            plan = Plan("analysis", task="briefing", places=list(prev.places), state=prev.state, level=prev.level,
+                        families=[f for f in dict.fromkeys(raw.get("families") or []) if f in FAMILIES]
+                        or list(prev.families), follow_up_changes=[c for c in raw.get("follow_up_changes") or []
+                                                                   if c in FOLLOW_UP_PARTS])
+            plan.scope_district, plan.metrics = prev.scope_district, list(prev.metrics)
+            plan.conditions, plan.limit, plan.all_hazards = list(prev.conditions), prev.limit, prev.all_hazards
+            plan.site_placements, plan.briefing_from = list(prev.site_placements), prev
+            return self._selections(plan, raw, turn), plan
         level = raw.get("level") or "district"
         state = raw.get("state")
         known_states = {place.state for place in self.places}
@@ -1011,13 +1099,13 @@ class Planner:
             named = _named_states(turn.words, known_states)
             if named:
                 return [f"the user named {named[0]}: put it in state (state is null only for all of India)"], None
-        if level == "block" and task != "rank" and task not in BLOCK_PLACE_TASKS:
+        if level == "block" and task not in ("rank", "screen") and task not in BLOCK_PLACE_TASKS:
             # A precise reason so one revision fixes it; the level often comes from an earlier block ranking (J3-08).
             earlier = (" The previous answer ranked blocks; this new question does not ask for a block ranking."
                        if turn.previous is not None and turn.previous.level == "block" else "")
             return [f"level block works only for a ranking of blocks, a block profile, blocks compared or a block's "
                     f"change over time; task {task} works on districts: set level to district.{earlier}"], None
-        if level == "block" and task == "rank" and len(names) - len(state_names) > 1:
+        if level == "block" and task in ("rank", "screen") and len(names) - len(state_names) > 1:
             # One named district scopes a block ranking to that district (wave 1 gap fix 2, C-06).
             return ["a block ranking covers one named state or one named district: name at most one district in "
                     "places"], None
@@ -1035,7 +1123,7 @@ class Planner:
         if options:
             return [], Plan("clarify", task=task, places=places, state=state, level=level,
                             clarify_question="Which place do you mean?", clarify_options=options[:6])
-        if missing and goal_only:
+        if missing and goal_only and not places:
             # A goal-only opener names an area loosely ("western Odisha"): the guided question asks for the place,
             # so unmatched names are not sent back (C-13). Names that are blocks, and a written state, still count.
             missing = []
@@ -1058,12 +1146,12 @@ class Planner:
             return [f"a ranking needs more than one place: to rank the blocks of {places[0].label}, set level to "
                     f"block and keep \"{places[0].district}\" in places; to rank districts, name the state or several "
                     "districts"], None
-        if level == "block" and task == "rank" and len(places) == 1:
+        if level == "block" and task in ("rank", "screen") and len(places) == 1:
             # "Which blocks in Nagpur district ...": rank only that district's blocks (gap fix 2, C-06). The place
             # stays in the plan so a follow-up carries the scope.
             plan.scope_district, plan.state = places[0].district, places[0].state
             state = plan.state
-        if level == "block" and task == "rank" and not state:
+        if level == "block" and task in ("rank", "screen") and not state:
             return ["a block ranking needs its area: put the district the user names in places, or the state in "
                     "state"], None
         if task in SINGLE_PLACE_TASKS and len(places) != 1:
@@ -1086,7 +1174,7 @@ class Planner:
                     f"({plan.families[0]}): use compare_periods for that hazard"], None
         if task == "briefing":
             # District briefing (CHG-1111, C-05): one district; no metric step; the focus comes from the families.
-            if level == "block":
+            if level == "block" and len(places) != 1:
                 return ["a briefing covers one district: set level to district and put the district in places"], None
             replied_to_focus = bool(turn.pending_asked and turn.pending_asked.startswith(FOCUS_QUESTION))
             if replied_to_focus and turn.question.strip().lower() == FOCUS_OPTIONS[0].lower():

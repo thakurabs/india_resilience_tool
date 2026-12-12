@@ -378,3 +378,52 @@ def test_a_published_exclusion_reason_explains_a_blank_profile_row() -> None:
     assert not any("No published value" in note for note in result.notes)
     assert any(note.startswith("Outdoor heat stress: no value is published here") and "over the sea" in note
                for note in result.notes)
+
+
+# ----- wave 3 C-06: block screens and filtered block rankings across a state (CHG-1153) ---------------------
+def _blocks(values: list[float], column: str) -> "pd.DataFrame":
+    import pandas as pd
+    names = [f"B{i}" for i in range(len(values))]
+    return pd.DataFrame({"block_key": [f"s|d|{n.lower()}" for n in names], "state": "S", "district": "D",
+                         "block": names, column: values})
+
+
+def test_a_block_screen_counts_blocks_meeting_every_condition_including_zero() -> None:
+    from india_resilience_tool.assistant.operations import Condition, screen_metrics
+    dry = _blocks([1.0, 2.5, 3.0, 2.1], "dry")
+    hot = _blocks([90.0, 120.0, 80.0, 130.0], "hot")
+    result = screen_metrics([(dry, "dry", "Drought months", Condition(">", 2.0)),
+                             (hot, "hot", "Hot days", Condition(">", 100.0))], level="block")
+    assert result.coverage["units_qualifying"] == 2 and "block" in result.columns
+    assert {r["block"] for r in result.rows if r["Criteria met"] == "2 of 2"} == {"B1", "B3"}
+    none = screen_metrics([(dry, "dry", "Drought months", Condition(">", 9.0)),
+                           (hot, "hot", "Hot days", Condition(">", 100.0))], level="block")
+    assert none.coverage["units_qualifying"] == 0 and none.facts["qualifying"] == []
+
+
+def test_a_filtered_block_ranking_uses_block_keys_and_the_filters_own_units() -> None:
+    from india_resilience_tool.assistant.operations import rank_with_filter
+    frame = _blocks([5.0, 9.0, 7.0, 3.0], "rank_col")
+    filt = _blocks([1.0, 3.0, 2.5, 4.0], "filter_col")
+    result = rank_with_filter(frame, "rank_col", filt, "filter_col", limit=2, higher_is_worse=True, label="Dry spell",
+                              units="days", scope_label="blocks in S", filter_label="Drought months",
+                              comparator=">", threshold=2.0, level="block", filter_units="months/year")
+    assert [r["block"] for r in result.rows] == ["B1", "B2"] and result.coverage["units_qualifying"] == 3
+    assert "months/year" in result.columns[-1] and "nights" not in result.columns[-1]
+
+
+def test_a_ranking_reports_the_places_tied_at_the_cut() -> None:
+    from india_resilience_tool.assistant.operations import rank
+    frame = _blocks([5.0, 4.0, 4.0, 1.0], "v")
+    result = rank(frame, "v", limit=2, higher_is_worse=True, label="x", units="days", scope_label="s", level="block")
+    assert sorted(result.facts["tied_at_cut"]) == ["B1", "B2"] and len(result.rows) == 3
+
+
+def test_a_screen_is_repeated_model_by_model_for_its_stability() -> None:
+    import pandas as pd
+    from india_resilience_tool.assistant.operations import Condition, screen_model_membership
+    dry = pd.DataFrame({"M1": [3.0, 2.5], "M2": [2.6, 1.0], "M3": [2.1, 2.2]}, index=["a", "b"])
+    hot = pd.DataFrame({"M1": [120.0, 130.0], "M2": [110.0, 90.0], "M3": [80.0, 140.0]}, index=["a", "b"])
+    result = screen_model_membership([(dry, Condition(">", 2.0)), (hot, Condition(">", 100.0))], ["a", "b"])
+    assert result["models"] == 3 and result["selected_model_counts"] == {"a": 2, "b": 2}
+    assert result["shortlisted_in_every_model"] == 0

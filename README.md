@@ -191,6 +191,15 @@ about IRT terms (the scenarios, periods, the 1990-2010 baseline, the median of m
 Technical Guidance Note with its sections cited; anything the note does not cover gets an honest "no reviewed
 explanation yet" (wave 2, CHG-1144 to CHG-1146).
 
+Wave 3 (CHG-1153) adds places, sites and several hazards. Give sites as a name with latitude and longitude ("Plot A
+at 22.958, 72.333"): each is placed in its published block, the answer lists where each fell and says that values are
+for the whole block, sites in one block share values, and a point outside every block is refused (never moved to the
+nearest one). Two to five places compared with no single hazard named get the hazard fingerprint (ruling R-3): one
+column per hazard, the value and unit in every cell and the place's band among Indian blocks or districts in
+1990-2010, with no overall ranking and a line on what IRT cannot tell. Block rankings and screens run across a whole
+state, with how often each listed block stays on the list model by model. Follow-ups can write the result up as a
+site comparison memo, a shortlist note or, for a member of the public, a one-page citizen card.
+
 ### District briefings (CHG-1111)
 
 Ask for a briefing about one district ("Make a heat briefing for Nagpur district I can attach to our plan").

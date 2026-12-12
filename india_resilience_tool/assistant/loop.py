@@ -15,7 +15,7 @@ import os
 import re
 import threading
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from pathlib import Path
 from typing import Any, Callable, Optional
@@ -42,6 +42,10 @@ from india_resilience_tool.assistant.llm import ChatModel, ModelError
 from india_resilience_tool.assistant.metric_cards import CARDS_BY_SLUG
 from india_resilience_tool.assistant import need_finding as nf
 from india_resilience_tool.assistant import terms
+from india_resilience_tool.assistant import fingerprint as fp
+from india_resilience_tool.assistant import briefing_family as bf
+from india_resilience_tool.assistant.sites import (BLOCK_NOTE, SiteLocator, same_block_groups, same_block_notes,
+                                                   site_record)
 from india_resilience_tool.assistant.model_policy import daily_excluded_models
 from india_resilience_tool.assistant.data import Place
 from india_resilience_tool.assistant.planner import (BLOCK_PLACE_TASKS, METRIC_TASKS, PLACE_QUESTIONS,
@@ -64,6 +68,9 @@ DECLINE_REASONS: dict[str, str] = {
                         "climate-model output.",
     "composite_risk": "There is no approved composite risk index, so I cannot rank, compare or explain overall risk.",
     "missing_metric": "No published indicator measures what you asked for.",
+    # Wave 3 (C-07): every site the user gave falls outside the published blocks; the sites are listed above.
+    "site_outside_coverage": "IRT holds values only for places inside published Indian districts and blocks, so "
+                             "it cannot describe these points.",
     # Wave 2 decline categories (C-13 step 5, CHG-1145).
     "attribution": "Whether climate change caused a particular past event is a question for event-attribution "
                    "studies; IRT holds climate-model projections, which cannot answer it.",
@@ -132,6 +139,17 @@ class Answer:
     restate: Optional[dict[str, Any]] = None
     #: For an IRT-term or method answer: ``{status, sections}`` from the technical guidance note (C-14a).
     explanation: Optional[dict[str, Any]] = None
+    #: Wave 3 (C-07/C-08/C-09): each site with where it fell; groups of sites sharing a block; the note that
+    #: values are for the whole block; the structured fingerprint; the limits named (closed vocabulary).
+    sites: list[dict[str, Any]] = field(default_factory=list)
+    same_block_groups: list[list[str]] = field(default_factory=list)
+    resolution_note: Optional[str] = None
+    fingerprint: Optional[dict[str, Any]] = None
+    cannot_tell: list[str] = field(default_factory=list)
+    #: Wave 3 (C-06): stability across models of a block shortlist, ties at the cut, blocks meeting a screen.
+    stability: Optional[dict[str, Any]] = None
+    ties: Optional[list[str]] = None
+    count_meeting: Optional[int] = None
 
     def remember_plan(self, previous: Optional[Plan]) -> Optional[Plan]:
         """Keep the latest analysis or briefing for follow-up questions."""
@@ -189,7 +207,9 @@ class Assistant:
         "supporting values. Keep the meaning of every key point but say it in your own plain, everyday words: do "
         "not copy their template wording. Give every value and every change with its unit (days, nights, °C, mm, "
         "%). If you mention the climate models, a range, how settled a ranking is, wet-bulb temperature or WBGT, "
-        "explain it in a few words using the glossary. Use only numbers listed in allowed_numbers, copied as they are (you may round them); "
+        "explain it in a few words using the glossary. A higher value of a hazard measure means more of that hazard: "
+        "never call a place better, safer or better placed because its hazard value is higher. "
+        "Use only numbers listed in allowed_numbers, copied as they are (you may round them); "
         "never calculate new numbers. Values for 1990-2010 are model "
         "simulations and later values are projections. Respect every must_not line. Under 140 words, no headings, "
         "no lists unless comparing more than three places. Do not repeat the 'Based on' lines; they are shown "
@@ -224,10 +244,16 @@ class Assistant:
         if not self.catalogue:
             raise FileNotFoundError(f"No published metrics under {self.sources.bundle_root}")
         self._block_catalogue: Optional[dict[str, MetricEntry]] = None
+        self._fingerprint: Optional["fp.FingerprintBuilder"] = None
+        self._site_locator: Optional["SiteLocator"] = None
+        self._placements: list[Any] = []
+        if warm_up and callable(getattr(model, "warm_up", None)):
+            # Fingerprint band edges take about a minute for all blocks; compute them in the background (wave 3).
+            threading.Thread(target=self.fingerprint.warm, name="irt-fingerprint-edges", daemon=True).start()
         self.places = self.reader.places(next(iter(self.catalogue)))  # published geometry first (CHG-1065)
         self.daily = DailyClimateReader(self.sources.daily_root, excluded_models=daily_excluded_models())
         self.planner = Planner(model, self.catalogue, self.places, self.daily, step_think=step_think,
-                               read_clarity=read_clarity,
+                               read_clarity=read_clarity, locate=lambda sites: self.site_locator.locate(sites),
                                blocks=lambda: self.reader.blocks(next(iter(self.block_catalogue), None)))
         #: Seconds to build the catalogue and readers; reported once, with the first answer.
         self.startup_seconds: Optional[float] = time.perf_counter() - started
@@ -367,8 +393,22 @@ class Assistant:
         write failure is logged and never affects the answer.
         """
         reads_before = self.reader.read_seconds
+        self._placements = []
         answer = self._ask(question, previous, pending, on_step)
+        if answer.plan is not None and not answer.plan.site_placements and self._placements:
+            answer.plan.site_placements = list(self._placements)  # kept when a later step rebuilt the plan
         answer.mode = answer.mode or derive_mode(answer)
+        if answer.plan is not None and answer.plan.site_placements:
+            # Every answer about sites says where each one fell and that values are for the whole block (C-07).
+            placements = answer.plan.site_placements
+            lines = [p.sentence() + "." for p in placements]
+            lines += same_block_notes(placements) + [BLOCK_NOTE]
+            answer.text = "**Your sites**\n" + "\n".join(f"- {line}" for line in lines) + "\n\n" + answer.text
+            answer.sites = [site_record(p) for p in placements]
+            answer.same_block_groups = same_block_groups(placements)
+            answer.resolution_note = BLOCK_NOTE
+            if "within_block_variation" not in answer.cannot_tell:
+                answer.cannot_tell.append("within_block_variation")
         answer.trace = list(answer.trace)  # a plain list again, for asdict and JSON (CHG-1099)
         answer.stats = stats.answer_record(
             answer, question=question, model_name=getattr(self.model, "name", "unknown"),
@@ -423,6 +463,9 @@ class Assistant:
                                    "the most extreme heat days?\"",
                           trace=trace, seconds=time.perf_counter() - started)
         plan = self._route_term(plan, previous, trace)
+        self._placements = list(plan.site_placements)
+        if plan.site_placements:
+            plan = self._refuse_unplaced_sites(plan, trace)
         original = turn.pending_question or question
         # A goal-only opener is guided; a question the task step reads as a method or term question is answered.
         goal_opener = (pending is None and previous is None and plan.clarity == "goal_only"
@@ -464,6 +507,23 @@ class Assistant:
         if plan.clarity == "partly_clear" and pending is None and previous is None and answer.kind == "analysis":
             self._offer_readings(answer, plan)
         return self._audit(answer)
+
+    @property
+    def site_locator(self) -> "SiteLocator":
+        """Point-in-block placement on the published block geometry, built on first use (C-07)."""
+        if self._site_locator is None:
+            self._site_locator = SiteLocator(self.sources.block_geometry_files(), self.planner.blocks())
+        return self._site_locator
+
+    def _refuse_unplaced_sites(self, plan: Plan, trace: list) -> Plan:
+        """When no site the user gave falls inside a published block, decline honestly (C-07, wave 3)."""
+        trace.append({"step": "sites", "placed": [p.sentence() for p in plan.site_placements]})
+        if any(p.place is not None for p in plan.site_placements) or plan.places:
+            return plan
+        refusal = Plan("unsupported", task="unsupported", unsupported_category="site_outside_coverage",
+                       unsupported_reason="; ".join(p.sentence() for p in plan.site_placements))
+        refusal.site_placements = plan.site_placements
+        return refusal
 
     def _route_term(self, plan: Plan, previous: Optional[Plan], trace: list) -> Plan:
         """A question about what an IRT term or a measure means goes to its reviewed explanation (C-14a, CHG-1147).
@@ -694,6 +754,138 @@ class Assistant:
         return round(spread.low, ops.DISPLAY_DECIMALS), round(spread.high, ops.DISPLAY_DECIMALS)
 
     def _briefing(self, words: str, plan: Plan, trace: list, started: float) -> Answer:
+        """Route a briefing to its template (wave 3), else gather the district briefing (template §2)."""
+        source = plan.briefing_from
+        if source is not None and source.task in ("rank", "screen"):
+            return self._shortlist_note(words, plan, source, trace, started)
+        if len(plan.places) >= 2:
+            return self._site_memo(words, plan, trace, started)
+        if plan.audience == "personal" and plan.places:
+            return self._citizen_card(words, plan, trace, started)
+        if plan.places and plan.places[0].level == "block":
+            # A block has no district briefing: the card is its one-place write-up.
+            return self._citizen_card(words, plan, trace, started)
+        return self._district_briefing(words, plan, trace, started)
+
+    def _briefing_root(self) -> Path:
+        return Path(os.environ.get("IRT_ASSISTANT_BRIEFING_DIR") or Path.cwd() / "outputs" / "briefings")
+
+    def _family_answer(self, doc: "bf.FamilyDoc", focus: str, intro: str, plan: Plan, trace: list,
+                       started: float, words: str) -> Answer:
+        """Save a wave 3 document and answer with its summary and files (C-05)."""
+        try:
+            paths = bf.save(doc, self._briefing_root())
+        except OSError as exc:
+            return Answer("error", f"The document could not be saved: {exc}", plan=plan, trace=trace,
+                          seconds=time.perf_counter() - started)
+        kinds = "a web page (HTML) and a spreadsheet (CSV)" if "csv" in paths else "a web page (HTML)"
+        text = intro + "\n\n" + "\n".join(f"- {s}" for s in doc.summary) + f"\n\nIt is saved as {kinds} in your briefings folder."
+        lead = self._lead(words, plan)
+        if lead:
+            text += "\n\n**Based on**\n" + "\n".join(f"- {line}" for line in lead)
+        return Answer("briefing", text, plan=plan, trace=trace, seconds=time.perf_counter() - started,
+                      briefing=doc.info(paths, focus), resolution_note=BLOCK_NOTE if plan.level == "block" else None)
+
+    def _site_memo(self, words: str, plan: Plan, trace: list, started: float) -> Answer:
+        """Two to five places or sites written up as a site comparison memo (wave 3, C-05 with C-08/C-09)."""
+        places = plan.places[:5]
+        builder = self.fingerprint
+        table = builder.build(places, scenario=plan.scenario, period=plan.period, statistic=plan.statistic)
+        lines = fp.comparison_lines(table, builder.order_agreement(table))
+        placements = plan.site_placements
+        doc = bf.site_memo(table=table, comparison=lines, sites=[p.site.name for p in placements],
+                           placements=[p.sentence() + "." for p in placements] or [p.label for p in places],
+                           same_block=same_block_notes(placements), when=selection_words(plan.scenario, plan.period),
+                           data_version=f"processed_optimised schema {self.sources.bundle_version or 'unknown'}",
+                           cannot_tell=fp.CANNOT_TELL, notes=list(table.notes))
+        trace.append({"step": "execute", "task": "site_memo", "places": len(places)})
+        focus = "all_hazards"
+        return self._family_answer(doc, focus, f"Your site comparison memo for {len(places)} places is ready.", plan,
+                                   trace, started, words)
+
+    def _shortlist_note(self, words: str, plan: Plan, source: Plan, trace: list, started: float) -> Answer:
+        """The earlier ranking or screen written up as a shortlist note (wave 3, C-05 with C-06)."""
+        rerun = replace(source, scenario=plan.scenario, period=plan.period, statistic=plan.statistic,
+                        origins=dict(plan.origins))
+        result = self._execute(rerun)
+        stability = result.coverage.get("shortlist_stability") or {}
+        models = stability.get("models")
+        stab_lines = ([f"{stability.get('shortlisted_in_every_model', 0)} of {stability.get('shortlisted_comparable', 0)} "
+                       f"listed places are on the list in all {models} climate models; the table counts how many models "
+                       "select each place."] if models else
+                      ["Stability across models could not be computed for this list (the measure has no per-model values)."])
+        metric = rerun.metric
+        criteria = [f"Measure: {metric.name}." if metric else "Measures: as in the screen.",
+                    f"Period and scenario: {selection_words(rerun.scenario, rerun.period)}.",
+                    *[f"Condition: {m.name} {c.describe()}." for m, c in rerun.conditions]]
+        value_key = next((k for k in (result.columns or []) if k not in ("rank", "block", "district", "state")), None)
+        justification = [f"{r.get('block') or r.get('district')}: {value_key} {r.get(value_key)}" for r in result.rows[:15]
+                         if value_key]
+        scope = (f"blocks of {rerun.scope_district} district" if rerun.scope_district else
+                 f"{rerun.level}s in {rerun.state or 'India'}")
+        doc = bf.shortlist_note(rows=result.rows, criteria=criteria, stability=stab_lines, justification=justification,
+                                scope=scope, when=selection_words(rerun.scenario, rerun.period),
+                                data_version=f"processed_optimised schema {self.sources.bundle_version or 'unknown'}",
+                                notes=[result.method, *result.notes])
+        trace.append({"step": "execute", "task": "shortlist_note", "rows": len(result.rows)})
+        focus = metric.slug if metric else "screen"
+        answer = self._family_answer(doc, focus, f"Your shortlist note on {scope} is ready.", plan, trace, started, words)
+        answer.stability = stability or None
+        answer.count_meeting = result.coverage.get("units_qualifying")
+        return answer
+
+    def _citizen_card(self, words: str, plan: Plan, trace: list, started: float) -> Answer:
+        """One place for the public: three plain sentences, one chart, where to find official advice (wave 3)."""
+        place = plan.places[0]
+        group = nf.group_of(plan.families) or nf.GROUPS_BY_KEY["rain"]
+        entry = self.catalogue[plan.metrics[0].slug] if plan.metrics and not plan.metrics[0].is_snapshot else \
+            self.catalogue[group.headline]
+        frame = self.reader.master(entry.slug, place.state, level=place.level)
+        row = frame[frame[place.key_column] == place.key]
+
+        def value(scenario: str, period: str) -> Optional[float]:
+            column = entry.column(scenario, period, plan.statistic)
+            if row.empty or column not in row:
+                return None
+            number = pd.to_numeric(row.iloc[0][column], errors="coerce")
+            return round(float(number), ops.DISPLAY_DECIMALS) if np.isfinite(number) else None
+
+        base, future = value(DEFAULTS["baseline_scenario"], DEFAULTS["baseline_period"]), value(plan.scenario, plan.period)
+        name, units = nf.lower_first(entry.name), _units(entry)
+        when = selection_words(plan.scenario, plan.period)
+        where = place.block + " block" if place.block else place.district
+        sentences = []
+        if base is not None and future is not None:
+            direction = "more" if future > base else "less" if future < base else "about the same"
+            sentences.append(f"In {where}, the {name} is projected at about {future:g} {units} a year in {when}, "
+                             f"{direction} than about {base:g} {units} in 1990-2010.")
+        else:
+            sentences.append(f"IRT has no published value of the {name} for {where}.")
+        increase = total = None
+        if entry.has_yearly_models:
+            try:
+                agreement = ops.model_agreement(self.reader.yearly_models(entry.slug, place), scenario=plan.scenario,
+                                                period=plan.period, baseline_period=DEFAULTS["baseline_period"],
+                                                units=units, metric_label=entry.name, place_label=place.label)
+                increase, total = agreement.facts.get("models_increase"), agreement.facts.get("models_total")
+            except (KeyError, ValueError, OSError):
+                pass
+        sentences.append(f"{increase} of {total} climate models show an increase." if total else
+                         "How many climate models agree could not be worked out here.")
+        sentences.append("These are climate-model projections for the whole area, not a forecast for your street.")
+        points = [brief.TrendPoint("1990-2010", base, None, None)] + [
+            brief.TrendPoint(period, value(plan.scenario, period), None, None) for period in ("2020-2040", "2040-2060", "2060-2080")]
+        trend = brief.Trend(group.label, entry.name, units, points, increase, total)
+        resolution = (BLOCK_NOTE if place.level == "block" else
+                      "Values are for the whole district, not for your street or neighbourhood.")
+        doc = bf.citizen_card(place=place, sentences=sentences, trend=trend, when=when, resolution=resolution)
+        trace.append({"step": "execute", "task": "citizen_card", "metric": entry.slug})
+        answer = self._family_answer(doc, group.key if group.key != "rain" else "flooding",
+                                     f"Your card for {where} is ready to share.", plan, trace, started, words)
+        answer.resolution_note = resolution
+        return answer
+
+    def _district_briefing(self, words: str, plan: Plan, trace: list, started: float) -> Answer:
         """Gather the district briefing from computed results, write the files and answer (template §2)."""
         t0 = time.perf_counter()
         place = plan.places[0]
@@ -814,7 +1006,17 @@ class Assistant:
     def _execute(self, plan: Plan) -> ops.OperationResult:
         task = plan.task
         if task == "profile":
-            return self._profile(plan)
+            result = self._profile(plan)
+            if plan.places and plan.places[0].level == "block":
+                # One block or site: the fixed-order fingerprint sentences (ruling R-3, wave 3 C-08).
+                try:
+                    table = self.fingerprint.build(plan.places[:1], scenario=plan.scenario, period=plan.period,
+                                                   statistic=plan.statistic)
+                    result.facts["fingerprint"] = table.structured("sentences")
+                    result.facts["fingerprint_sentences"] = fp.single_place_sentences(table)
+                except (KeyError, ValueError, FileNotFoundError, OSError):
+                    pass
+            return result
         if task == "method":
             if plan.method_subject == "irt_term":
                 # C-14a: the reviewed explanation of an IRT term, or an honest 'none yet' (CHG-1146).
@@ -845,10 +1047,14 @@ class Assistant:
         if task == "screen":
             criteria = []
             for metric, condition in plan.conditions:
-                frame = self.reader.master(metric.slug, plan.state)
+                frame = self._scoped_master(metric.slug, plan)
                 heading = f"{metric.name} ({_units(metric)})"
                 criteria.append((frame, metric.column(plan.scenario, plan.period, plan.statistic), heading, condition))
-            return ops.screen_metrics(criteria)
+            result = ops.screen_metrics(criteria, level=plan.level)
+            self._screen_stability(plan, result)
+            return result
+        if task == "compare_places" and plan.all_hazards:
+            return self._all_hazards(plan)
         if task == "compare_places":
             return self._compare_places(plan)
         if task == "spatial_agreement":
@@ -929,11 +1135,12 @@ class Assistant:
         units = _units(metric)
         if plan.conditions:
             criterion, condition = plan.conditions[0]
-            filter_frame = self.reader.master(criterion.slug, state)
+            filter_frame = self._scoped_master(criterion.slug, plan)
             result = ops.rank_with_filter(
                 frame, column, filter_frame, criterion.column(*selection), limit=plan.limit,
                 higher_is_worse=metric.higher_is_worse, label=metric.name, units=units, scope_label=scope,
-                filter_label=criterion.label, comparator=condition.comparator, threshold=condition.value)
+                filter_label=criterion.name, comparator=condition.comparator, threshold=condition.value,
+                level=level, filter_units=_units(criterion))
             plan.computed_statistic = plan.statistic
             return result
         panel = pd.DataFrame()
@@ -990,6 +1197,64 @@ class Assistant:
         else:
             result.notes.append(f"Ranking uses the published ensemble {plan.statistic}.")
         return result
+
+    def _screen_stability(self, plan: Plan, result: ops.OperationResult) -> None:
+        """Repeat the screen model by model and count how many models pass each qualifying place (wave 3 C-06)."""
+        if not all(metric.has_yearly_models for metric, _ in plan.conditions):
+            return
+        key = f"{plan.level}_key"
+        names = {r.get("block") or r.get("district"): r for r in result.rows}
+        frame = self._scoped_master(plan.conditions[0][0].slug, plan)
+        label_col = "block" if plan.level == "block" else "district"
+        qualifying = [str(k) for k, n in zip(frame[key], frame[label_col])
+                      if n in names and str(names[n].get("Criteria met", "")).startswith(f"{len(plan.conditions)} of")]
+        per_metric = []
+        try:
+            for metric, condition in plan.conditions:
+                annual = self.reader.model_windows(metric.slug, state=plan.state, scenario=plan.scenario,
+                                                   period=plan.period, level=plan.level)
+                means = annual.groupby([key, "model"])["value"].mean().unstack("model")
+                per_metric.append((means, condition))
+        except (KeyError, ValueError, OSError):
+            return
+        stability = ops.screen_model_membership(per_metric, qualifying)
+        if stability:
+            result.coverage["shortlist_stability"] = stability
+            result.notes.append(f"Repeated model by model, {stability['shortlisted_in_every_model']} of "
+                                f"{stability['shortlisted_comparable']} qualifying {plan.level}s pass in all "
+                                f"{stability['models']} climate models.")
+
+    def _scoped_master(self, slug: str, plan: Plan) -> pd.DataFrame:
+        """A master at the plan's level for its state, narrowed to one district's blocks when the plan is scoped."""
+        frame = self.reader.master(slug, plan.state, level=plan.level)
+        if plan.level == "block" and plan.scope_district and plan.places:
+            frame = frame[frame["block_key"].astype(str).str.startswith(f"{plan.places[0].key}|")]
+        return frame
+
+    def _all_hazards(self, plan: Plan) -> ops.OperationResult:
+        """Two to five places on the hazard fingerprint: per hazard what differs and how sure (C-08/C-09, wave 3)."""
+        builder = self.fingerprint
+        table = builder.build(plan.places, scenario=plan.scenario, period=plan.period, statistic=plan.statistic)
+        lines = fp.comparison_lines(table, builder.order_agreement(table))
+        when = selection_words(plan.scenario, plan.period)
+        finding = (f"Hazard by hazard for {when} (each hazard on its own; they are never added together):\n"
+                   + "\n".join(f"- {line}" for line in lines) + f"\n\n{fp.CANNOT_TELL}")
+        if len({p.key for p in plan.places}) < len(plan.places):
+            finding += " Some of these sites are in the same block, so they share every value."
+        columns = ["place", *(hazard for hazard, _, _ in table.columns)]
+        return ops.OperationResult("compare_places", "Hazard fingerprint", columns, table.rows(),
+                                   "Fingerprint (ruling R-3): " + " ".join(table.notes),
+                                   coverage={"places": len(plan.places), "hazards": len(table.columns)},
+                                   notes=list(table.notes),
+                                   facts={"key_finding": finding, "fingerprint": table.structured("table"),
+                                          "cannot_tell": list(fp.CANNOT_TELL_IDS)})
+
+    @property
+    def fingerprint(self) -> "fp.FingerprintBuilder":
+        """The fingerprint builder, created on first use (band edges are cached in it)."""
+        if self._fingerprint is None:
+            self._fingerprint = fp.FingerprintBuilder(self.reader, self.catalogue)
+        return self._fingerprint
 
     def _compare_places(self, plan: Plan) -> ops.OperationResult:
         """Each chosen metric for each named place, with matched-model differences for two places."""
@@ -1083,7 +1348,7 @@ class Assistant:
         bad: list[str] = []
         text = finding
         answer_brief = None
-        if plan.task in WRITTEN_TASKS and result.rows:
+        if plan.task in WRITTEN_TASKS and result.rows and not plan.all_hazards:
             allowed = self._allowed_numbers(plan, result) + [float(x) for x in NUMBER_RE.findall(finding.replace(",", ""))]
             answer_brief = build_brief(original, plan, result, [finding], lead, allowed)
             plan.last_brief = answer_brief
@@ -1097,6 +1362,8 @@ class Assistant:
             text = "\n\n".join(part for part in (finding, result.facts.get("scope"), result.facts.get("conditions"),
                                                  result.facts.get("coverage_text")) if part)
             plan.analysis_source = result.facts.get("source_label")
+        if result.facts.get("fingerprint_sentences"):
+            text += "\n\n**Hazard by hazard**\n" + "\n".join(f"- {line}" for line in result.facts["fingerprint_sentences"])
         if lead:
             # The finding comes first; what it is based on follows (CHG-1082 phase 1, decision D1).
             text = f"{text}\n\n**Based on**\n" + "\n".join(f"- {line}" for line in lead)
@@ -1113,7 +1380,12 @@ class Assistant:
         return Answer("analysis", text, table=table, plan=plan, notes=notes, trace=trace, chart=chart,
                       seconds=time.perf_counter() - started, unverified_numbers=bad, coverage=result.coverage,
                       brief=answer_brief, register="standard" if answer_brief else None,
-                      explanation=result.facts.get("explanation"))
+                      explanation=result.facts.get("explanation"), fingerprint=result.facts.get("fingerprint"),
+                      cannot_tell=list(result.facts.get("cannot_tell") or []),
+                      resolution_note=BLOCK_NOTE if result.facts.get("fingerprint") else None,
+                      stability=result.coverage.get("shortlist_stability"),
+                      ties=list(result.facts.get("tied_at_cut") or []) or None,
+                      count_meeting=result.coverage.get("units_qualifying"))
 
     def _reexplain(self, question: str, plan: Plan, trace: list, started: float) -> Answer:
         """The previous result in simpler words: the same brief, register 'simple', the same number checks."""

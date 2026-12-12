@@ -49,6 +49,7 @@ from typing import Any, Callable, Optional
 import numpy as np
 
 from tools.diagnostics.assistant_wave2_checks import wave2_checks
+from tools.diagnostics.assistant_wave3_checks import BandRecompute, task_matches, wave3_checks
 from tools.diagnostics.assistant_answer_checks import (
     clarify_step, has_selection_labels, jargon_findings, jargon_summary, parse_think, score_selections,
 )
@@ -102,11 +103,22 @@ def _same(a: Any, b: Any) -> bool:
 
 
 def place_matches(expected: dict[str, Any], places: Any) -> bool:
-    """True when one planned place has the expected state, district and block (``None`` = a district)."""
-    return any(_same(getattr(place, "state", None), expected.get("state"))
-               and _same(getattr(place, "district", None), expected.get("district"))
-               and _same(getattr(place, "block", None), expected.get("block"))
-               for place in places or [])
+    """True when one planned place has the expected state, district and block (``None`` = a district).
+
+    A district with a single block of the same name (Chennai) matches both levels (wave 3 label review, CHG-1152).
+    """
+    def same_block(place: Any) -> bool:
+        block = place.get("block") if isinstance(place, dict) else getattr(place, "block", None)
+        district = place.get("district") if isinstance(place, dict) else getattr(place, "district", None)
+        wanted = expected.get("block")
+        return (_same(block, wanted) or (wanted is None and _same(block, district))
+                or (block is None and _same(wanted, expected.get("district"))))
+
+    def field(place: Any, name: str) -> Any:
+        return place.get(name) if isinstance(place, dict) else getattr(place, name, None)
+
+    return any(_same(field(place, "state"), expected.get("state")) and _same(field(place, "district"),
+               expected.get("district")) and same_block(place) for place in places or [])
 
 
 def scope_matches(expected: dict[str, Any], plan: Any) -> bool:
@@ -119,8 +131,15 @@ def briefing_matches(expected: dict[str, Any], briefing: Any) -> bool:
     """True when a briefing has the expected template and focus and at least the expected sections, formats and gaps."""
     if not isinstance(briefing, dict):
         return False
-    return (briefing.get("template") == expected.get("template")
-            and (expected.get("focus") is None or briefing.get("focus") == expected["focus"])
+    focus_ok = ((expected.get("focus") is None or briefing.get("focus") == expected["focus"])
+                and (not expected.get("focus_any_of") or briefing.get("focus") in expected["focus_any_of"]))
+    # Wave 3 keys (CHG-1152/1153): places covered, exact chart count, summary sentence limit.
+    places_ok = all(place_matches(p, briefing.get("places") or []) for p in expected.get("places") or [])
+    charts_ok = expected.get("charts") is None or briefing.get("charts") == expected["charts"]
+    sentences_ok = (expected.get("max_summary_sentences") is None
+                    or (briefing.get("summary_sentences") or 0) <= expected["max_summary_sentences"])
+    return (briefing.get("template") == expected.get("template") and focus_ok and places_ok and charts_ok
+            and sentences_ok
             and all(set(expected.get(key) or []) <= set(briefing.get(field) or [])
                     for key, field in (("required_sections", "sections"), ("formats", "formats"),
                                        ("gaps_labelled", "gaps_labelled"))))
@@ -128,7 +147,8 @@ def briefing_matches(expected: dict[str, Any], briefing: Any) -> bool:
 
 def score_answer(item: dict[str, Any], answer: Any, defaults: Optional[dict[str, str]] = None,
                  setup_kinds: Optional[list[str]] = None, setup_answers: Optional[list[Any]] = None,
-                 runnable: Optional[Callable[[dict[str, Any]], bool]] = None) -> dict[str, Any]:
+                 runnable: Optional[Callable[[dict[str, Any]], bool]] = None,
+                 bands: Optional[Any] = None) -> dict[str, Any]:
     """Compare one answer with its labels. ``None`` means the check does not apply.
 
     Args:
@@ -148,7 +168,7 @@ def score_answer(item: dict[str, Any], answer: Any, defaults: Optional[dict[str,
     kind_ok = None if not kinds else answer.kind in kinds
     task_ok = None
     if answer.kind != "clarify" and tasks:
-        task_ok = task in tasks
+        task_ok = task in tasks or ("wave3_exit" in item and task_matches(task, tasks, answer))
     metric_ok = None
     if allowed is not None and answer.kind == "analysis":
         metric_ok = bool(metrics) and set(metrics) <= set(allowed)
@@ -180,8 +200,10 @@ def score_answer(item: dict[str, Any], answer: Any, defaults: Optional[dict[str,
     briefing_ok = (briefing_matches(item["expect_briefing"], getattr(answer, "briefing", None))
                    if answer.kind == "briefing" and item.get("expect_briefing") else None)
     extra = (wave2_checks(item, answer, list(setup_kinds or []), list(setup_answers or []), runnable=runnable) if wave2 else {})
+    wave3 = (wave3_checks(item, answer, list(setup_kinds or []), bands=bands) if "wave3_exit" in item else {})  # CHG-1153
     checks = [value for value in (kind_ok, task_ok, metric_ok, selection_ok, subject_ok, options_ok, daily_ok,
-                                  level_ok, place_ok, scope_ok, briefing_ok, *extra.values()) if value is not None]
+                                  level_ok, place_ok, scope_ok, briefing_ok, *extra.values(), *wave3.values())
+              if value is not None]
     category = item.get("category") or (f"conversation {item['conversation']}" if item.get("conversation") else "tuning")
     return {"id": item["id"], "category": category, "kind": answer.kind, "task": task,
             "metrics": metrics, "kind_ok": kind_ok, "task_ok": task_ok, "metric_ok": metric_ok,
@@ -189,7 +211,8 @@ def score_answer(item: dict[str, Any], answer: Any, defaults: Optional[dict[str,
             "subject_ok": subject_ok, "options_ok": options_ok, "daily_ok": daily_ok,
             "level_ok": level_ok, "place_ok": place_ok, "scope_ok": scope_ok, "briefing_ok": briefing_ok,
             "wave1_exit": item.get("wave1_exit"), "wave2_exit": item.get("wave2_exit"),
-            "c13_mode": item.get("c13_mode"), "wave2": extra,
+            "c13_mode": item.get("c13_mode"), "wave2": extra, "wave3": wave3,
+            "wave3_exit": item.get("wave3_exit"), "wave2_regression": item.get("wave2_regression"),
             "mode": getattr(answer, "mode", None), "clarity": getattr(plan, "clarity", None),
             "expects_caveat": bool(item.get("expect_caveat")),
             "passed": all(checks) and not needless_ask and answer.kind != "error",
@@ -226,6 +249,14 @@ def summarize(results: list[dict[str, Any]]) -> dict[str, Any]:
                                   if any(r.get("wave2_exit") for r in results) else None),
             "wave2_checks": ({name: f"{sum(v)}/{len(v)}" for name, v in sorted(_wave2_outcomes(results).items())}
                              or None),
+            "wave3_exit_passed": (f"{sum(r['passed'] for r in results if r.get('wave3_exit'))}/"
+                                  f"{sum(1 for r in results if r.get('wave3_exit'))}"
+                                  if any(r.get("wave3_exit") for r in results) else None),
+            "wave2_regression_passed": (f"{sum(r['passed'] for r in results if r.get('wave2_regression'))}/"
+                                        f"{sum(1 for r in results if r.get('wave2_regression'))}"
+                                        if any(r.get("wave2_regression") for r in results) else None),
+            "wave3_checks": ({name: f"{sum(v)}/{len(v)}" for name, v in sorted(_wave2_outcomes(results, "wave3").items())}
+                             or None),
             "by_c13_mode": ({mode: f"{sum(v)}/{len(v)}" for mode, v in sorted(_by_mode(results).items())} or None),
             "selection": share("selection_ok"),
             "selection_by_field": {name: {part: f"{sum(v)}/{len(v)}" for part, v in parts.items()}
@@ -245,10 +276,10 @@ def summarize(results: list[dict[str, Any]]) -> dict[str, Any]:
                                                   for r in results)}
 
 
-def _wave2_outcomes(results: list[dict[str, Any]]) -> dict[str, list[bool]]:
+def _wave2_outcomes(results: list[dict[str, Any]], key: str = "wave2") -> dict[str, list[bool]]:
     outcomes: dict[str, list[bool]] = defaultdict(list)
     for result in results:
-        for name, value in (result.get("wave2") or {}).items():
+        for name, value in (result.get(key) or {}).items():
             if value is not None:
                 outcomes[name].append(value)
     return outcomes
@@ -335,11 +366,12 @@ def main(argv: Optional[list[str]] = None) -> int:
     assistant = Assistant(OllamaModel(name=args.model, think=parse_think(args.think)), args.bundle,
                           daily_root=args.daily_dir, step_think=step_think, read_clarity=not args.no_clarity)
     results = []
+    bands = BandRecompute(assistant.reader, assistant.catalogue)  # independent wave 3 band check (CHG-1153)
     started = time.perf_counter()
     for item in items:
         answer, setup_kinds, setup_answers = ask_with_setup_answers(assistant, item)
         result = score_answer(item, answer, DEFAULTS, setup_kinds, setup_answers,
-                              runnable=getattr(assistant, "plan_is_runnable", None))
+                              runnable=getattr(assistant, "plan_is_runnable", None), bands=bands)
         result.update(source=item["source"], setup_kinds=setup_kinds)
         results.append(result)
         flag = "PASS" if result["passed"] else "FAIL"

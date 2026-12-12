@@ -160,6 +160,8 @@ def rank(frame: pd.DataFrame, column: str, *, limit: int, higher_is_worse: bool,
         selected = finite[(finite["shown"] >= cutoff) if higher_is_worse else (finite["shown"] <= cutoff)]
         if len(selected) > limit:
             notes.append(f"{len(selected) - limit} more {level}(s) tie with the last place at {cutoff:g} {units} and are included.")
+    tied = (finite.loc[finite["shown"] == finite["shown"].iloc[min(limit, len(finite)) - 1], level].tolist()
+            if not finite.empty and (finite["shown"] == finite["shown"].iloc[min(limit, len(finite)) - 1]).sum() > 1 else [])
     rows = [{"rank": int(r["rank"]), **{name: r[name] for name in names}, "value": float(r["shown"]),
              **{heading: float(r[source]) if pd.notna(r[source]) and math.isfinite(float(r[source])) else None
                 for source, heading in details.items()}}
@@ -174,7 +176,7 @@ def rank(frame: pd.DataFrame, column: str, *, limit: int, higher_is_worse: bool,
         coverage={"units_total": int(len(data)), "units_with_values": int(len(finite)),
                   "units_missing": int(len(missing)), "missing_examples": missing[level].head(10).tolist()},
         notes=notes,
-        facts={"requested": int(limit), "returned": int(len(rows)),
+        facts={"requested": int(limit), "returned": int(len(rows)), "tied_at_cut": tied,
                **({"selected_keys": selected[key].tolist()} if include_keys else {})},
     )
 
@@ -182,13 +184,13 @@ def rank(frame: pd.DataFrame, column: str, *, limit: int, higher_is_worse: bool,
 def rank_with_filter(
     frame: pd.DataFrame, column: str, filter_frame: pd.DataFrame, filter_column: str, *,
     limit: int, higher_is_worse: bool, label: str, units: str, scope_label: str,
-    filter_label: str, comparator: str, threshold: float,
+    filter_label: str, comparator: str, threshold: float, level: str = "district", filter_units: str = "",
 ) -> OperationResult:
-    """Filter the full district pool by one annual indicator, then rank the qualifying districts."""
-    key = _require_district_keys(frame, filter_frame)
+    """Filter the full district (or block, wave 3) pool by one annual indicator, then rank the qualifying places."""
+    key = _require_district_keys(frame, filter_frame, level=level)
+    names = ["block", "district", "state"] if level == "block" else ["district", "state"]
     filter_rows = filter_frame[[key, filter_column]].rename(columns={filter_column: "filter_value"})
-    districts = frame[[key, "state", "district", column]].merge(filter_rows, on=key, how="outer",
-                                                                validate="one_to_one")
+    districts = frame[[key, *names, column]].merge(filter_rows, on=key, how="outer", validate="one_to_one")
     sort_values = pd.to_numeric(districts[column], errors="coerce")
     filter_values = pd.to_numeric(districts["filter_value"], errors="coerce").astype("float64")
     has_both = np.isfinite(sort_values) & np.isfinite(filter_values)
@@ -198,35 +200,36 @@ def rank_with_filter(
     shown = filter_values.round(DISPLAY_DECIMALS)
     districts["filter_value"] = shown.where(compare(shown, threshold) == passes, filter_values)
 
-    filter_heading = f"{filter_label} (nights/year)"
+    filter_units = filter_units or "nights/year"  # the historical default (warm-night filters)
+    filter_heading = f"{filter_label} ({filter_units})"
     days_units = "days/year" if units == "days" else units
     sort_heading = f"{label} ({days_units})"
     result = rank(districts.loc[qualifies], column, limit=limit, higher_is_worse=higher_is_worse,
                   label=label, units=days_units, scope_label=scope_label,
-                  details={"filter_value": filter_heading})
+                  details={"filter_value": filter_heading}, level=level, include_keys=True)
     for row in result.rows:
         row[sort_heading] = row.pop("value")
-    result.columns = ["rank", "district", "state", sort_heading, filter_heading]
+    result.columns = ["rank", *names, sort_heading, filter_heading]
     total, evaluated, qualifying = len(districts), int(has_both.sum()), int(qualifies.sum())
-    condition = f"{filter_label} {comparator} {str(threshold).removesuffix('.0')} nights/year"
+    condition = f"{filter_label} {comparator} {str(threshold).removesuffix('.0')} {filter_units}"
     result.title += f" with {condition}"
     result.method = (f"Applied {condition} to stored values before ranking. "
                      "Displayed extra precision where rounding would change the filter outcome. "
-                     f"The indicators summarize annual district conditions separately. {result.method}")
+                     f"The indicators summarize annual {level} conditions separately. {result.method}")
     result.coverage = {"units_total": total, "units_with_both": evaluated, "units_missing": total - evaluated,
                        "units_qualifying": qualifying}
     result.facts["key_finding"] = (
-        f"For {scope_label}, {evaluated} of {total} published districts had both values. "
+        f"For {scope_label}, {evaluated} of {total} published {level}s had both values. "
         f"{qualifying} met the filter ({condition})."
     )
     return result
 
 
-def _require_district_keys(*masters: pd.DataFrame) -> str:
-    key = "district_key"
+def _require_district_keys(*masters: pd.DataFrame, level: str = "district") -> str:
+    key = f"{level}_key"
     for master in masters:
         if key not in master or master[key].isna().any() or master[key].eq("").any() or master[key].duplicated().any():
-            raise ValueError("Each district master needs a non-empty, unique district key for every row.")
+            raise ValueError(f"Each {level} master needs a non-empty, unique {level} key for every row.")
     return key
 
 
@@ -253,19 +256,20 @@ class Condition:
         return f"{self.comparator} {self.value:g}" + (f" {units}" if units else "")
 
 
-def screen_metrics(criteria: list[tuple[pd.DataFrame, str, str, Condition]]) -> OperationResult:
-    """Apply every user-stated cutoff to aligned district masters (logical AND).
+def screen_metrics(criteria: list[tuple[pd.DataFrame, str, str, Condition]], *, level: str = "district") -> OperationResult:
+    """Apply every user-stated cutoff to aligned district (or block, wave 3 C-06) masters (logical AND).
 
     Args:
         criteria: For each metric, its master frame, value column, display heading and cutoff.
+        level: "district" or "block"; block rows also carry their block name.
 
-    A district missing any input cannot be shown to meet all criteria and is reported as
-    unevaluable, never as failing or passing. Every published district is retained.
+    A place missing any input cannot be shown to meet all criteria and is reported as
+    unevaluable, never as failing or passing. Every published place is retained.
     """
     if len(criteria) < 2:
         raise ValueError("A screen needs at least two criteria")
-    key = _require_district_keys(*(frame for frame, *_ in criteria))
-    metadata = [key, "state", "district"]
+    key = _require_district_keys(*(frame for frame, *_ in criteria), level=level)
+    metadata = [key, "state", "district", *(["block"] if level == "block" else [])]
     merged: Optional[pd.DataFrame] = None
     for frame, column, heading, _ in criteria:
         part = frame[[*metadata, column]].rename(columns={column: heading})
@@ -273,7 +277,7 @@ def screen_metrics(criteria: list[tuple[pd.DataFrame, str, str, Condition]]) -> 
             merged = part
             continue
         merged = merged.merge(part, on=key, how="outer", validate="one_to_one", suffixes=("", "_next"))
-        for name in ("district", "state"):
+        for name in metadata[1:]:
             merged[name] = merged[name].combine_first(merged.pop(f"{name}_next"))
     headings = [heading for *_, heading, _ in criteria]
     values = merged[headings].apply(pd.to_numeric, errors="coerce").astype("float64")
@@ -284,7 +288,7 @@ def screen_metrics(criteria: list[tuple[pd.DataFrame, str, str, Condition]]) -> 
     meets_all = evaluated & passes.all(axis=1)
     merged["Criteria met"] = np.where(~evaluated, "Unevaluable",
                                       met.astype(str) + f" of {len(criteria)}")
-    qualifying = merged.loc[meets_all].sort_values(["state", "district"])
+    qualifying = merged.loc[meets_all].sort_values(metadata[1:])
     near = []
     for *_, heading, condition in criteria:
         others = passes.drop(columns=heading).all(axis=1) & evaluated
@@ -293,29 +297,31 @@ def screen_metrics(criteria: list[tuple[pd.DataFrame, str, str, Condition]]) -> 
             index = (pool.loc[condition.meets(pool) == meets] - condition.value).abs().nsmallest(1).index
             if len(index):
                 i = index[0]
-                near.append({"district": merged.at[i, "district"], "state": merged.at[i, "state"],
+                near.append({**{name: merged.at[i, name] for name in metadata[1:]},
                              "indicator": heading, "value": float(pool.at[i]), "meets_cutoff": meets})
     merged["_group"] = np.select([meets_all, evaluated], [0, 1], default=2)
     merged["_met"] = -met
-    merged = merged.sort_values(["_group", "_met", "state", "district"])
-    columns = ["district", "state", *headings, "Criteria met"]
+    merged = merged.sort_values(["_group", "_met", *metadata[1:]])
+    columns = [*(["block"] if level == "block" else []), "district", "state", *headings, "Criteria met"]
     shown = merged[columns].copy()
     shown[headings] = shown[headings].apply(pd.to_numeric, errors="coerce").astype("float64").round(2)
     shown = shown.astype(object)
-    names = [f"{row['district']} ({row['state']})" for row in qualifying[metadata].to_dict(orient="records")]
+    names = [(f"{row['block']} block ({row['district']})" if level == "block" else f"{row['district']} ({row['state']})")
+             for row in qualifying[metadata].to_dict(orient="records")]
     count = len(qualifying)
-    finding = (f"{count} district{'s' if count != 1 else ''} meet{'s' if count == 1 else ''} all "
+    unit = level
+    finding = (f"{count} {unit}{'s' if count != 1 else ''} meet{'s' if count == 1 else ''} all "
                f"{len(criteria)} criteria" + (f": {', '.join(names[:10])}" if names else "")
                + (f", and {count - 10} more" if count > 10 else "") + ". "
-               f"All inputs were available for {int(evaluated.sum())} of {len(merged)} districts.")
+               f"All inputs were available for {int(evaluated.sum())} of {len(merged)} {unit}s.")
     criteria_text = "; ".join(f"{heading} {condition.describe()}" for *_, heading, condition in criteria)
     return OperationResult(
         operation="screen",
-        title="Districts meeting every stated criterion",
+        title=f"{level.capitalize()}s meeting every stated criterion",
         columns=columns,
         rows=shown.where(shown.notna(), None).to_dict(orient="records"),
-        method=(f"Joined the published values by district key and applied the stated cutoffs to the stored values: "
-                f"{criteria_text}. A district must meet all of them; a missing input makes it unevaluable. "
+        method=(f"Joined the published values by {level} key and applied the stated cutoffs to the stored values: "
+                f"{criteria_text}. A {level} must meet all of them; a missing input makes it unevaluable. "
                 "Values are displayed to two decimals."),
         coverage={"units_total": len(merged), "units_evaluated": int(evaluated.sum()),
                   "units_missing": int((~evaluated).sum()), "units_qualifying": count},
@@ -816,3 +822,31 @@ def spatial_agreement(
         for _, row in ordered.head(limit).iterrows()
     ]
     return result
+
+
+def screen_model_membership(per_metric: list[tuple[pd.DataFrame, "Condition"]], qualifying: list[str]) -> dict[str, Any]:
+    """How many models put each qualifying place through every condition (stability of a screen, wave 3 C-06).
+
+    Args:
+        per_metric: For each condition, a place-by-model frame of period means (index place key) and the cutoff.
+        qualifying: Keys that meet every condition on the published median.
+
+    Only models with a value for every condition are used; the counts describe this ensemble, not probabilities.
+    """
+    if not per_metric:
+        return {}
+    models = set(per_metric[0][0].columns)
+    for frame, _ in per_metric[1:]:
+        models &= set(frame.columns)
+    models = sorted(models)
+    if not models:
+        return {}
+    passes = None
+    for frame, condition in per_metric:
+        meets = frame[models].apply(condition.meets)
+        passes = meets if passes is None else (passes & meets.reindex(passes.index).fillna(False))
+    counts = passes.sum(axis=1) if passes is not None else pd.Series(dtype=int)
+    selected = {str(key): int(counts.get(key, 0)) for key in qualifying}
+    return {"models": len(models), "selected_model_counts": selected,
+            "shortlisted_comparable": len(selected),
+            "shortlisted_in_every_model": sum(v == len(models) for v in selected.values())}

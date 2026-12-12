@@ -1317,7 +1317,8 @@ def test_a_named_block_gets_its_own_profile(bundle: Path) -> None:
 def test_two_blocks_can_be_compared(bundle: Path) -> None:
     # Journey J3-10: comparing two blocks ended in an error.
     _write_blocks(bundle)
-    assistant, _ = _assistant(bundle, [_task("compare_places", places=["N1", "N2"], level="block"), _choose(SLUG), "ok"])
+    assistant, _ = _assistant(bundle, [_task("compare_places", places=["N1", "N2"], level="block",
+                                                     families=["daytime heat"]), _choose(SLUG), "ok"])
     answer = assistant.ask("How does N1 compare with N2 on extreme heat days?")
     assert answer.kind == "analysis" and [p.block for p in answer.plan.places] == ["N1", "N2"]
     row = answer.table["rows"][0]

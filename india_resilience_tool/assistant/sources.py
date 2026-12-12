@@ -55,6 +55,11 @@ class DataSources:
         """The published bundle manifest."""
         return self.bundle_root / "bundle_manifest.json"
 
+    def block_geometry_files(self) -> list[Path]:
+        """The published block polygon files (``geometry/admin/block/state=*.geojson``), for site placement (C-07)."""
+        folder = self.bundle_root / "geometry" / "admin" / "block"
+        return [folder / f"state={state}.geojson" for state in self.geometry_states.get("block", ())]
+
     def metric_dir(self, slug: str, family: str, level: str = "district") -> Path:
         """Folder holding one metric family's state files (permitted metrics only)."""
         require_permitted(slug)

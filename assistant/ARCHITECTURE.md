@@ -241,6 +241,16 @@ guided_question, restate, decline). **IRT terms (C-14a, CHG-1146; `terms.py`):**
 term is answered from a fixed restatement of the Technical Guidance Note with its sections
 (`Answer.explanation`); a term the note does not cover gets "no reviewed explanation yet".
 
+**Places, sites and several hazards (wave 3, CHG-1153; design `assistant/design_wave3.md`).** The clarity reading
+also returns sites with coordinates and, for briefing requests, the audience. Inside the task check each site is
+placed in its block (`sites.SiteLocator`) and the block names replace the site names, so the model's task and
+metric choices stay in charge; a point outside every block declines with `site_outside_coverage`. A comparison of
+places that names no single hazard (no hazard group, or three or more) skips the metric step and runs the hazard
+fingerprint (`fingerprint.py`, ruling R-3). Block rankings and screens run across a state or one district, with
+stability across models, ties at the cut and the count meeting a screen in the answer. A briefing that follows a
+ranking or screen becomes a shortlist note, one that follows two to five places a site memo, and a one-place
+briefing for a personal audience (or for a block) a citizen card (`briefing_family.py`).
+
 Clarifications return a pending question; the reply (or an option number) is
 planned together with the original question. Advice questions are declined
 with the place's headline profile and pointers to official plans. The

@@ -7,6 +7,7 @@ so tests can point at a synthetic bundle. Nothing here writes to the bundle.
 from __future__ import annotations
 
 import functools
+import threading
 import re
 import time
 from dataclasses import dataclass
@@ -50,18 +51,26 @@ class Place:
         return f"{self.district}, {self.state}"
 
 
+_TIMING = threading.local()
+
+
 def _timed(method):
-    """Add a public read's wall time to ``BundleReader.read_seconds`` (outermost call only)."""
+    """Add a public read's wall time to ``BundleReader.read_seconds`` (outermost call only).
+
+    Only reads on the thread that answers are counted; the fingerprint's background edge computation
+    (wave 3) runs on its own thread and is not part of any answer's read time.
+    """
     @functools.wraps(method)
     def wrapper(self, *args, **kwargs):
-        if getattr(self, "_timing", False):
+        if getattr(_TIMING, "active", False):
             return method(self, *args, **kwargs)
-        self._timing, started = True, time.perf_counter()
+        _TIMING.active, started = True, time.perf_counter()
         try:
             return method(self, *args, **kwargs)
         finally:
-            self._timing = False
-            self.read_seconds += time.perf_counter() - started
+            _TIMING.active = False
+            if threading.current_thread().name != "irt-fingerprint-edges":
+                self.read_seconds += time.perf_counter() - started
     return wrapper
 
 
