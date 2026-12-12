@@ -1073,6 +1073,11 @@ class Planner:
             return [f"task {task} needs exactly one place; use compare_places for several"], None
         if task == "compare_places" and not 2 <= len(places) <= 10:
             return ["compare_places needs two to ten named places"], None
+        if task in ("compare_periods", "model_agreement", "threshold_crossing") and plan.families == ["river flooding"]:
+            # River flood maps are present-day snapshots (structural: the only cards of that family have no periods),
+            # so a change over time for one place can only come from rainfall (W2-16, 2026-12-12: ended in an error).
+            return [f"river flood maps are present-day snapshots with no change over time: for how flooding pressure "
+                    f"changes in one place, set families to [\"extreme rainfall\"] (heavy rain is projected)"], None
         if task == "profile" and len(plan.families) == 1:
             # A profile is the overview when no single hazard is named; one named hazard contradicts it (structural:
             # the plan's own fields). Measured 2026-12-09: "Tell me more about the hot nights" after a profile kept

@@ -1810,3 +1810,13 @@ def test_a_briefing_focus_question_is_kept_when_the_reading_is_partly_clear(bund
                           {"clarity": "partly_clear", "need": None, "families": [], "term": None})
     answer = Assistant(model, bundle, slugs=(*METRICS, FLOOD), warm_up=False).ask("Prepare a district briefing for Wardha.")
     assert answer.kind == "clarify" and answer.plan.task == "briefing"
+
+
+def test_a_change_over_time_of_river_flooding_is_sent_to_rainfall(bundle: Path) -> None:
+    # W2-16 regression (2026-12-12): the flood maps have no periods, so the metric step could never succeed.
+    assistant, _ = _assistant(bundle, [_task("compare_periods", places=["Wardha"], families=["river flooding"]),
+                                       _task("compare_periods", places=["Wardha"], families=["drought"]),
+                                       _choose(DROUGHT), "Wardha's dry spells change little."])
+    answer = assistant.ask("Flooding mostly, how will it change in Wardha?")
+    sent_back = [s for s in answer.trace if s["step"] == "task" and s["errors"]]
+    assert sent_back and "present-day snapshots" in sent_back[0]["errors"][0] and answer.kind == "analysis"
