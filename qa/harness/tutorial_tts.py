@@ -50,7 +50,10 @@ to the speaker's own pace; the best mean rank is kept. Per-take results go to ``
 speaker reading questions, so the intonation starts from the right place.
 
 Each kept clip is lightly denoised, trimmed (the tail only once nearly silent, so the room echo
-dies away), faded and levelled to -20 LUFS. ``--seed`` fixes sampling; takes are cached by
+dies away), faded and levelled to -20 LUFS. Minimal mode (user 2026-12-11) leaves the delivery
+alone: whole lines, the model's own sampling settings and no noise reduction, keeping only the
+best-of-N selection, trims, fades and levelling. Minimal is the default since 2026-12-12 (user
+choice after comparing both on video 1); ``--standard`` restores the older processing. ``--seed`` fixes sampling; takes are cached by
 (model, reference audio hash, reference text, seed, temperature, takes, text).
 """
 
@@ -280,8 +283,12 @@ class QwenCloner:
     is time-stretched or pitch-shifted.
     """
 
-    def __init__(self, model: str = QWEN_MODEL, seed: int = 1234, takes: int = 4, temperature: float = 0.7) -> None:
+    def __init__(self, model: str = QWEN_MODEL, seed: int = 1234, takes: int = 4, temperature: float = 0.7,
+                 minimal: bool = False) -> None:
         self.model_name, self.seed, self.takes, self.temperature = model, seed, takes, temperature
+        # Minimal mode (user 2026-12-11): leave the model's delivery alone. Whole lines, the model's
+        # own sampling settings, no noise reduction on the voice; best-of-N selection still applies.
+        self.minimal = minimal
         self._tts = None
         self._prompts: dict[str, object] = {}
         self.judge = TakeJudge()
@@ -310,8 +317,10 @@ class QwenCloner:
         """Voice one sentence (best of N) into ``out_wav``; return its report entry."""
         ref_text = self._ref_text(ref_wav)
         ref_hash = hashlib.sha256(ref_wav.read_bytes()).hexdigest()[:16]
-        key = hashlib.sha256(f"{self.model_name}|{ref_hash}|{ref_text}|{self.seed}|{self.temperature}|"
+        temp = "model-default" if self.minimal else self.temperature
+        key = hashlib.sha256(f"{self.model_name}|{ref_hash}|{ref_text}|{self.seed}|{temp}|"
                              f"{self.takes}|{text}".encode()).hexdigest()[:16]
+        sampling = {} if self.minimal else {"temperature": self.temperature, "subtalker_temperature": self.temperature}
         cands: list[tuple[Path, dict]] = []
         for rnd in range(MAX_ROUNDS):
             tag = "" if rnd == 0 else f"_r{rnd}"
@@ -323,14 +332,12 @@ class QwenCloner:
                 torch.manual_seed(self.seed + 7919 * rnd)
                 torch.cuda.manual_seed_all(self.seed + 7919 * rnd)
                 wavs, sr = tts.generate_voice_clone(text=[text] * self.takes, language=["English"] * self.takes,
-                                                    voice_clone_prompt=self._prompt(ref_wav, ref_text),
-                                                    temperature=self.temperature,
-                                                    subtalker_temperature=self.temperature)
+                                                    voice_clone_prompt=self._prompt(ref_wav, ref_text), **sampling)
                 for r, w in zip(raws, wavs):
                     sf.write(str(r), w, sr)
             for k, raw in enumerate(raws):
                 cand = out_wav.with_name(f"{out_wav.stem}.r{rnd}t{k}.wav")
-                finish_clone_clip(raw, cand)
+                finish_clone_clip(raw, cand, denoise=not self.minimal)
                 sc = self.judge.score(text, cand, ref_wav)
                 sc["take"] = f"r{rnd}t{k}"
                 sc["passed"] = sc["wording_errors"] == 0 and sc["rise_ok"]
@@ -356,7 +363,7 @@ class QwenCloner:
             RuntimeError: when a reference transcript is missing or ffmpeg fails.
         """
         ref_s, ref_q = (refs, refs) if isinstance(refs, Path) else refs
-        sentences = split_sentences(text)
+        sentences = [text.strip()] if self.minimal else split_sentences(text)
         parts, reps = [], []
         for j, sent in enumerate(sentences):
             ref = ref_q if sent.rstrip().endswith("?") else ref_s
@@ -408,7 +415,7 @@ def join_sentences(parts: list[Path], pauses: list[float], out_wav: Path) -> Non
 # 20 ms fade-in. The compositor also lays a faint room tone under the narration.
 _HEAD = "silenceremove=start_periods=1:start_threshold=-40dB:start_silence=0.08"
 _TAIL = "silenceremove=start_periods=1:start_threshold=-55dB:start_silence=0.12"
-FINISH_AF = (f"afftdn=nr=10:nf=-50:tn=1,{_HEAD},areverse,{_TAIL},afade=t=in:d=0.35,areverse,"
+FINISH_AF = (f"{_HEAD},areverse,{_TAIL},afade=t=in:d=0.35,areverse,"
              "afade=t=in:d=0.02,loudnorm=I=-20:TP=-2:LRA=11")
 
 
@@ -419,13 +426,15 @@ def reference_pace(ref_wav: Path, ref_text: str) -> float:
     return 60.0 * len(_norm_tokens(ref_text)) / max(info.duration, 0.1)
 
 
-def finish_clone_clip(raw: Path, out_wav: Path) -> float:
-    """Denoise, trim, fade and level a raw cloned clip into ``out_wav`` (48 kHz mono s16); return seconds.
+def finish_clone_clip(raw: Path, out_wav: Path, denoise: bool = True) -> float:
+    """Trim, fade and level a raw cloned clip (with light noise reduction unless ``denoise`` is False)
+    into ``out_wav`` (48 kHz mono s16); return seconds.
 
     Raises:
         RuntimeError: when ffmpeg fails.
     """
-    r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(raw), "-af", FINISH_AF, "-ar", "48000",
+    af = ("afftdn=nr=10:nf=-50:tn=1," + FINISH_AF) if denoise else FINISH_AF
+    r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(raw), "-af", af, "-ar", "48000",
                         "-ac", "1", "-sample_fmt", "s16", str(out_wav)], capture_output=True, text=True)
     if r.returncode != 0:
         raise RuntimeError(f"ffmpeg failed on {raw}: {r.stderr.strip()[:300]}")
@@ -480,6 +489,10 @@ def main(argv: Optional[list[str]] = None) -> int:
     ap.add_argument("--seed", type=int, default=1234, help="sampling seed for cloned voices")
     ap.add_argument("--takes", type=int, default=4, help="cloned takes generated per line; the best is kept")
     ap.add_argument("--temperature", type=float, default=0.7, help="sampling temperature for cloned voices")
+    ap.add_argument("--standard", action="store_true",
+                    help="the older processing: sentence by sentence, temperature --temperature, light noise "
+                         "reduction. The default is minimal (user 2026-12-12): whole lines, the model's own "
+                         "sampling, no noise reduction; best-of-N selection and its checks apply in both")
     a = ap.parse_args(argv)
 
     clones: dict[str, tuple[Path, Path]] = {}
@@ -490,7 +503,7 @@ def main(argv: Optional[list[str]] = None) -> int:
             print(f"--clone needs ROLE=existing.wav[,questions.wav], got {c!r}", file=sys.stderr)
             return 2
         clones[role_name] = (parts[0], parts[1] if len(parts) > 1 else parts[0])
-    cloner = QwenCloner(seed=a.seed, takes=a.takes, temperature=a.temperature) if clones else None
+    cloner = QwenCloner(seed=a.seed, takes=a.takes, temperature=a.temperature, minimal=not a.standard) if clones else None
 
     for tool in (("ffmpeg",) if clones else ("edge-tts", "ffmpeg")):
         if not shutil.which(tool):

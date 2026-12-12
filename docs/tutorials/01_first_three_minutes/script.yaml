@@ -54,9 +54,10 @@ segments:
       - say: "It has three parts. On the left is the Spatial Panel, where you choose places."
         spotlight: { text: "Spatial Panel", grow: tall }
       - say: "Along the top are the Resilience Filters, where you choose what to measure, and which future."
+        spotlight_from: { label: "Expand resilience filters panel" }
         spotlight: { label: "Collapse resilience filters panel", grow: true }
         spotlight_after: true
-        act_after: 0.8
+        act_after: 1.4
         actions:
           - { do: click, target: { label: "Expand resilience filters panel" } }
         expect: [ "Scenario", "Period" ]

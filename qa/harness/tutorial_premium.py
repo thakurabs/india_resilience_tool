@@ -265,6 +265,12 @@ class PremiumRenderer:
             if sp.t0 <= t <= sp.t1:
                 k = smootherstep(min(1.0, (t - sp.t0) / 0.28, (sp.t1 - t) / 0.22))
                 b = sp.box
+                if sp.box_from:
+                    # Follow the target as it changes size: closed box before the click, then grow
+                    # into the open box over 0.45 s, in step with the screen change.
+                    u = smootherstep(min(1.0, max(0.0, (t - sp.t_change) / 0.45)))
+                    b = {key: sp.box_from[key] + (sp.box[key] - sp.box_from[key]) * u
+                         for key in ("x", "y", "width", "height")}
                 pad = 3 + 8 * (1 - k)
                 x0, y0 = self.to_win(b["x"] - pad, b["y"] - pad)
                 x1, y1 = self.to_win(b["x"] + b["width"] + pad, b["y"] + b["height"] + pad)

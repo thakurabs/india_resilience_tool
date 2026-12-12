@@ -122,10 +122,13 @@ over sharp settled states instead. Map motion becomes a short crossfade.
 
 **Voices:** one shared Qwen3-TTS model (1.7B Base, local GPU) clones every speaker from a
 reference clip and its exact transcript; there is no per-speaker model, so deleting a speaker's
-clips removes the voice. Each line is voiced sentence by sentence, four takes each; a take must
-be word for word (Whisper) and, for yes/no or echo questions, rise at the end; the best is chosen
-on likeness (ECAPA), predicted naturalness (UTMOS) and the speaker's own pace. Nothing is
-stretched. Reference clips are chosen by `qa/harness/tutorial_ref_search.py` (test several
+clips removes the voice. Each line is voiced whole, in four takes, with the model's own settings
+and no noise reduction (minimal mode, user choice 2026-12-12; `--standard` restores sentence-by-
+sentence takes with light noise reduction). A take must be word for word (Whisper) and, for
+yes/no or echo questions, rise at the end; the best is chosen on likeness (ECAPA), predicted
+naturalness (UTMOS) and the speaker's own pace. Nothing is stretched. References are single
+segments: joining 2-3 segments into one 15-30 s reference was tested on unseen lines and came out
+less natural for every speaker (2026-12-12). Reference clips are chosen by `qa/harness/tutorial_ref_search.py` (test several
 segments, keep the best; transcripts must not contain digits, which made a clone say an extra
 "ten"). `qa/harness/tutorial_voice_audition.py` compares speakers on lines no one read;
 `qa/harness/tutorial_asr.py` checks any audio against expected text. A 3-minute video takes about
@@ -162,6 +165,8 @@ segments:
         voice: learner                                   # optional role from `voices`
         spotlight: { text: "Hot Days (days)" }           # optional outline for this beat
         spotlight_after: true                            # resolve the outline after the actions
+        spotlight_from: { label: "Expand resilience filters panel" }   # box before the actions; the
+                                                         # outline grows into `spotlight` as the click lands
         actions: [ { do: click, target: { label: "Zoom in" } } ]
         act_after: 1.2                                   # seconds into the beat before actions start (default 0.2)
         expect: [ "Hot Days (days)" ]                    # visible text after the actions

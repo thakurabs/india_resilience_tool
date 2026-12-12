@@ -13,5 +13,5 @@ The scripts double as the transcripts for the cloning references, so speakers re
 for word. Each mood section can serve as its own reference clip, e.g. "Patient explaining"
 for most teacher lines and "Curious" for learner questions.
 
-Status 2026-12-10: draft v1.0. The consent form names Foundation for Resilience Actions (taken
+Status 2026-12-12: reading scripts v1.1 (clean-recording guidance added from the 2026-12-11 recordings: soft rooms, no echo, phone noise reduction off, 15-20 cm, airplane mode, 10 s of room silence, a level test); consent form v1.0. 2026-12-10: draft v1.0. The consent form names Foundation for Resilience Actions (taken
 from the web app footer); have legal or HR review it before use.

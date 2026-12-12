@@ -512,6 +512,12 @@ async function record(page) {
       };
       try {
         const spot = async () => (await resolveTarget(page, bt.spotlight).catch(() => ({ box: null }))).box;
+        // spotlight_from: the box before the actions (e.g. a closed panel). The compositor animates it
+        // into the spotlight box measured after them, so the outline grows with the panel as it opens.
+        if (bt.spotlight_from) {
+          beat.spotlight_from = (await resolveTarget(page, bt.spotlight_from).catch(() => ({ box: null }))).box;
+          if (!beat.spotlight_from) capture.failures.push({ beat: beat.id, error: 'spotlight_from target not found' });
+        }
         if (bt.spotlight && !bt.spotlight_after) beat.spotlight = await spot();
         for (const a of bt.actions || []) await runAction(page, beat, a);
         beat.expect_missing = await checkExpect(page, bt.expect);

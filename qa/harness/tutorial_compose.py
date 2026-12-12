@@ -94,6 +94,8 @@ class Spot:
     t0: float
     t1: float
     box: dict
+    box_from: Optional[dict] = None   # box before the beat's actions (a closed panel); grows into ``box``
+    t_change: float = 0.0             # when the outline starts to grow: as the click lands
 
 
 @dataclass
@@ -195,7 +197,17 @@ def build_timeline(cap: dict, durations: dict[str, float]) -> Timeline:
             start = t
             tl.changes.append(Change(start, beat["start_shot"], XFADE_S))
             box = beat.get("spotlight")
-            if box:
+            box_from = beat.get("spotlight_from")
+            if box and box_from:
+                # The outline fits the target before the click, then grows with it as the screen changes.
+                clock_c, t_change = start + act0, start + act0
+                for ev in events:
+                    if ev["kind"] == "click":
+                        t_change = clock_c + MOVE_S + 0.12
+                        break
+                    clock_c += event_duration(ev)
+                tl.spots.append(Spot(start + 0.1, start + length, box, box_from, t_change))
+            elif box:
                 if tl.spots and _same_box(tl.spots[-1].box, box) and tl.spots[-1].t1 >= start - SEG_GAP - 0.01:
                     tl.spots[-1].t1 = start + length
                 else:

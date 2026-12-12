@@ -114,6 +114,9 @@ def main(argv: Optional[list[str]] = None) -> int:
     ap.add_argument("--speakers", help="comma-separated names (default: every speaker with refs)")
     ap.add_argument("--best", action="store_true",
                     help="use the segments chosen by tutorial_ref_search.py (<speaker>_<role>_<kind>_best.wav)")
+    ap.add_argument("--joined", action="store_true",
+                    help="use joined references (<speaker>_<role>_<kind>_joined.wav: 2-3 best segments, 15-30 s), "
+                         "falling back to the _best clip where no joined version exists")
     a = ap.parse_args(argv)
     names = a.speakers.split(",") if a.speakers else sorted({p.name.split("_")[0] for p in REFS.glob("*_teacher_explaining.wav")})
     a.out.mkdir(parents=True, exist_ok=True)
@@ -123,7 +126,12 @@ def main(argv: Optional[list[str]] = None) -> int:
     cloner = QwenCloner()
     clips: list[dict] = []
     for spk in names:
-        if a.best:
+        if a.joined:
+            pick = lambda name: (REFS / f"{spk}_{name}_joined.wav") if (REFS / f"{spk}_{name}_joined.wav").exists() \
+                else REFS / f"{spk}_{name}_best.wav"
+            roles = {"teacher": (TEACHER_LINES, pick("teacher_statements"), pick("learner_questions")),
+                     "learner": (LEARNER_LINES, pick("learner_statements"), pick("learner_questions"))}
+        elif a.best:
             roles = {"teacher": (TEACHER_LINES, REFS / f"{spk}_teacher_statements_best.wav", REFS / f"{spk}_learner_questions_best.wav"),
                      "learner": (LEARNER_LINES, REFS / f"{spk}_learner_statements_best.wav", REFS / f"{spk}_learner_questions_best.wav")}
         else:
