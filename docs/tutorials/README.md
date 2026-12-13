@@ -116,6 +116,11 @@ python3 qa/harness/tutorial_compose.py qa/runs/<run> --audio-dir qa/runs/<run>/a
 #    Add --burn-subtitles to draw the captions into the picture.
 ```
 
+**YouTube upload pack:** `python3 qa/harness/tutorial_youtube_pack.py [--out <folder>]` copies the
+finished renders listed in its `VIDEOS` table into one folder per video, with a title, description
+(chapters from `timeline.json`), tags, a 1280x720 thumbnail from the intro card and the captions,
+plus `README.txt` (YouTube Studio settings). After a re-render, point that video's entry at the new run.
+
 Without `--audio-dir`, step 3 estimates narration at 140 words a minute. Without a full
 ffmpeg, it writes a silent VP8 WebM draft using Playwright's bundled ffmpeg.
 
