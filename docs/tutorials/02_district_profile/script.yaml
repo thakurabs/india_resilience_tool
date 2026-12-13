@@ -109,7 +109,7 @@ segments:
         act_after: 1.0
         actions:
           - { do: click, target: { text: "Trend over time" } }
-          - { do: scroll, target: { text: "Trend over time" } }
+          - { do: scroll, target: { text: "Trend over time" }, align: start }
         expect: [ "Show model members" ]
       - say: "Each line is the average of many climate models. Tick Show model members to see each model on its own."
         spotlight: { text: "Show model members", expand: [ 4, 6, 4, 30 ] }
@@ -130,7 +130,7 @@ segments:
         act_after: 0.6
         actions:
           - { do: click, target: { text: "Scenario comparison" } }
-          - { do: scroll, target: { text: "Scenario comparison" } }
+          - { do: scroll, target: { text: "Scenario comparison" }, align: start }
         expect: [ "Pessimistic", "End century" ]
       - say: "For early, mid and end century, it compares Business as usual with Pessimistic, against the baseline. Pessimistic means emissions stay high, so warming is greater."
 

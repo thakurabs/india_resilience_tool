@@ -105,6 +105,10 @@ qa/.venv-tts/bin/python qa/harness/tutorial_tts.py docs/tutorials/01_first_three
 #    -> <run>/audio/*.wav, durations.json, takes.json (per-sentence checks; flagged lines listed)
 #    Without --clone it falls back to edge-tts (sends the text to Microsoft's online service).
 
+# 2b. Visibility audit: flags sections left off-screen, error messages on screen, and highlights or
+#     clicks outside the camera's framing. Fix the script and re-capture until it reports 0 findings.
+python3 qa/harness/tutorial_audit.py qa/runs/<run> --audio-dir qa/runs/<run>/audio
+
 # 3. Compose: builds the frames, lays the narration on one track, encodes H.264 + AAC with soft subtitles.
 python3 qa/harness/tutorial_compose.py qa/runs/<run> --audio-dir qa/runs/<run>/audio \
     --style premium --music qa/music/theme_india_1.wav
@@ -159,6 +163,7 @@ setup: [ ...actions run before the first beat... ]
 segments:
   - id: s03
     zoom: { target: { css: ".dashboard-map-legend" }, scale: 2.2 }   # optional, holds for the whole segment
+    camera: wide                                         # optional: premium camera keeps the full screen
     beats:
       - say: "Right now, the measure is Hot Days."      # spoken by TTS
         caption: "..."                                   # optional subtitle text (digits, symbols)
@@ -175,6 +180,9 @@ segments:
 review_notes: [ ...open questions for the reviewer... ]
 ```
 
+`{stamp}` in any script string becomes the take's date and time ("13 Dec 08:14"): use it for names
+typed into the app, which refuses a second saved analysis with the same name.
+
 **Writing for the voice:** keep to one idea per beat and short sentences. Use commas
 where a pause should fall. Avoid colons and dashes. Spell numbers and units the way
 they should be spoken ("twenty forty to twenty sixty", "thirty degrees Celsius") and
@@ -184,6 +192,7 @@ put the written form in `caption`. Define a term the first time a video uses it.
 `type` (typed at human speed), `clear`, `select`, `select_many`, `open_list`,
 `close_list`, `open_right_panel` (opens the results panel and picks a tab), `scroll`,
 `press`, `upload` (a hidden file input can be targeted by `css`), `wait` (holds the picture),
+`scroll` (add `align: start` or `align: center` to bring a section that just opened into view),
 `zoom_in` (applied after recording, on the 2× capture), `dismiss_overlays`. Any action can
 carry `unless_visible: <text>` or `if_visible: <text>` to act only when that text is or isn't on
 screen (for toggles such as the legend gear).

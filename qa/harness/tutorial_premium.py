@@ -154,6 +154,11 @@ def camera_targets(tl, fps: int) -> list[tuple[float, float, float]]:
         w[1] = b["start"] + b["length"]
     plans = []
     for sid, (t0, t1) in segs.items():
+        if sid in getattr(tl, "wide_segments", set()):
+            # camera: wide (script segment option): the segment's targets are far apart or start at an
+            # edge the camera would reach late, so keep the whole screen in view.
+            plans.append((t0, t1, wide))
+            continue
         inside = lambda a, z=None: t0 - 0.05 <= a <= t1
         zoom = next((z for z in tl.zooms if inside(z.t0) and z.scale > 1.04 and z.t1 - z.t0 > 3), None)
         if zoom:

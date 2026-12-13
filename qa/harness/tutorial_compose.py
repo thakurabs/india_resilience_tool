@@ -115,6 +115,7 @@ class Timeline:
     spots: list[Spot] = field(default_factory=list)
     zooms: list[Zoom] = field(default_factory=list)
     beats: list[dict] = field(default_factory=list)
+    wide_segments: set = field(default_factory=set)   # segments the premium camera keeps at full view
     cursor_from: float = 0.0
     total: float = 0.0
 
@@ -179,6 +180,8 @@ def build_timeline(cap: dict, durations: dict[str, float]) -> Timeline:
     cursor = (W * 0.55, H * 0.55)
     prev_role, prev_voice_end = None, -1e9
     for si, seg in enumerate(cap["segments"]):
+        if seg.get("camera") == "wide":
+            tl.wide_segments.add(seg["id"])
         if si:
             t += SEG_GAP
         seg_start = t
@@ -528,6 +531,11 @@ def main(argv: Optional[list[str]] = None) -> int:
         for sg in cap["segments"]:
             for b in sg["beats"]:
                 b.setdefault("voice", roles.get(b["id"], "narrator"))
+        # Segment options read from the script (older captures don't carry them): camera: wide.
+        seg_opts = {sg["id"]: sg for sg in script["segments"]}
+        for sg in cap["segments"]:
+            if seg_opts.get(sg["id"], {}).get("camera"):
+                sg["camera"] = seg_opts[sg["id"]]["camera"]
     except (OSError, KeyError, TypeError, ImportError) as e:
         print(f"warning: no speaker roles from the script ({e}); no turn gaps", file=sys.stderr)
 

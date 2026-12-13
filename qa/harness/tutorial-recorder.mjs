@@ -60,7 +60,17 @@ function loadYaml(p) {
   return JSON.parse(json);
 }
 
-const script = loadYaml(resolve(scriptPath));
+// {stamp} in any script string becomes the take's date and time ("13 Dec 08:14"), so a name typed
+// into the app is unique per take (the app refuses a second saved analysis with the same name).
+const TAKE_STAMP = (() => {
+  const d = new Date();
+  const mon = d.toLocaleString('en-GB', { month: 'short' });
+  return `${d.getDate()} ${mon} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+})();
+const fillStamp = (v) => (typeof v === 'string' ? v.replaceAll('{stamp}', TAKE_STAMP)
+  : Array.isArray(v) ? v.map(fillStamp)
+  : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fillStamp(x)])) : v);
+const script = fillStamp(loadYaml(resolve(scriptPath)));
 const stamp = new Date().toISOString().replace(/[:.]/g, '-');
 const OUT = outIdx >= 0 ? resolve(argv[outIdx + 1]) : join(REPO, 'qa', 'runs', `${stamp}_tutorial-${script.id}`);
 const SHOTS = join(OUT, 'shots');
@@ -226,6 +236,41 @@ async function clickAt(page, seg, t, { settle = SETTLE_MS, tag = 'click', point 
   await page.mouse.click(c.x, c.y);
   await page.waitForTimeout(settle);
   seg.events.push({ kind: 'click', box, point: c, shot: await shot(page, tag) });
+  if (t && !t.map) (seg._check = seg._check || []).push(t);   // checked at the end of the beat
+}
+
+/**
+ * Visibility audit (2026-12-13): after a click or scroll, find the section around the point (the
+ * nearest ancestor clearly larger than the clicked element) and check that it fits inside its
+ * scrolling panel and the window. A section that continues below the visible area means viewers
+ * would not see what the narration talks about (video 2: Scenario comparison opened off-screen).
+ * Findings go to beat.offscreen and capture.offscreen; they are warnings, not failures.
+ */
+async function checkOffscreen(page, beat, point, label) {
+  const r = await page.evaluate(({ x, y }) => {
+    let el = document.elementFromPoint(x, y);
+    if (!el || el.tagName === 'CANVAS') return null;
+    const r0 = el.getBoundingClientRect();
+    let card = null;
+    for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) {
+      const rr = n.getBoundingClientRect();
+      if (rr.height >= Math.max(60, r0.height * 2.5) && rr.width >= r0.width * 0.8) { card = n; break; }
+    }
+    if (!card) return null;
+    let scroller = null;
+    for (let n = card.parentElement; n && n !== document.body; n = n.parentElement) {
+      const st = getComputedStyle(n);
+      if (/(auto|scroll)/.test(st.overflowY) && n.scrollHeight > n.clientHeight + 4) { scroller = n; break; }
+    }
+    const cr = card.getBoundingClientRect();
+    const bottom = scroller ? Math.min(scroller.getBoundingClientRect().bottom, innerHeight) : innerHeight;
+    return { hidden: Math.round(cr.bottom - bottom), card: { x: cr.x, y: cr.y, width: cr.width, height: cr.height },
+             visible_bottom: Math.round(bottom), text: (card.innerText || '').trim().split('\n')[0].slice(0, 60) };
+  }, point).catch(() => null);
+  if (r && r.hidden > 24) {
+    beat.offscreen = beat.offscreen || [];
+    beat.offscreen.push({ target: label, ...r });
+  }
 }
 
 /** Locate an option in an open listbox by exact (then partial) text. */
@@ -381,9 +426,13 @@ async function runAction(page, seg, a) {
       return;
     case 'scroll': {
       const { locator } = await resolveTarget(page, a.target);
-      if (locator) await locator.scrollIntoViewIfNeeded().catch(() => {});
+      // align: "start" brings the target to the top of its scrolling panel, so a section that has
+      // just opened shows its contents (the default only scrolls when the target is off-screen).
+      if (locator && a.align) await locator.evaluate((el, block) => el.scrollIntoView({ block, behavior: 'instant' }), a.align).catch(() => {});
+      else if (locator) await locator.scrollIntoViewIfNeeded().catch(() => {});
       await page.waitForTimeout(700);
       seg.events.push({ kind: 'state', shot: await shot(page, 'scroll') });
+      (seg._check = seg._check || []).push(a.target);
       return;
     }
     case 'press':
@@ -526,8 +575,35 @@ async function record(page) {
       } catch (e) {
         beat.error = String(e && e.message || e).split('\n')[0];
       }
+      // Visibility audit at the end of the beat: what the viewer sees while the narration goes on.
+      for (const t of beat._check || []) {
+        const b = await resolveTarget(page, t).then((r) => r.box).catch(() => null);
+        if (b) await checkOffscreen(page, beat, { x: b.x + b.width / 2, y: b.y + b.height / 2 }, JSON.stringify(t));
+      }
+      delete beat._check;
+      // Error audit: any visible alert or toast with error wording (e.g. "An analysis with this
+      // name already exists") means the step failed on screen, whatever the checks matched.
+      const alerts = await page.evaluate(() => {
+        const bad = /(already exists|error|failed|went wrong|invalid|not allowed|unable to|could not)/i;
+        const out = new Set();
+        for (const el of document.querySelectorAll('[role=alert],[role=status],[aria-live],[class*="toast"],[class*="Toast"],[class*="snackbar"],[class*="notification"]')) {
+          const r = el.getBoundingClientRect();
+          const t = (el.innerText || '').trim().replace(/\s+/g, ' ');
+          if (r.width > 2 && r.height > 2 && t && bad.test(t)) out.add(t.slice(0, 120));
+        }
+        return [...out];
+      }).catch(() => []);
+      if (alerts.length) beat.alerts = alerts;
       beat.end_shot = await shot(page, `${s.id}-${i + 1}-end`);
       seg.beats.push(beat);
+      for (const t of beat.alerts || []) {
+        console.log(`  ! ${beat.id}  ALERT on screen: "${t}"`);
+        (capture.alerts = capture.alerts || []).push({ beat: beat.id, text: t });
+      }
+      for (const o of beat.offscreen || []) {
+        console.log(`  ! ${beat.id}  OFFSCREEN: "${o.text}" continues ${o.hidden}px below the visible area (after ${o.target})`);
+        (capture.offscreen = capture.offscreen || []).push({ beat: beat.id, ...o });
+      }
       const bad = beat.error || beat.expect_missing.length || (bt.spotlight && !beat.spotlight);
       console.log(`  ${bad ? '✗' : '✓'} ${beat.id}  events=${beat.events.length}${beat.error ? `  ERROR: ${beat.error}` : ''}${beat.expect_missing.length ? `  MISSING: ${beat.expect_missing.join(' | ')}` : ''}${bt.spotlight && !beat.spotlight ? '  SPOTLIGHT NOT FOUND' : ''}`);
       if (bad) {

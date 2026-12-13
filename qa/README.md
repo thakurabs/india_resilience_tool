@@ -142,7 +142,9 @@ sentence), `tutorial_asr.py` (Whisper check against expected text), `tutorial_re
 (choose each speaker's reference segment) and `tutorial_voice_audition.py` (compare speakers on
 unseen lines). `tutorial_premium.py` is the premium look and music mix; `tutorial_music.py` makes
 music cues with ACE-Step 1.5 (its own venv). Voice recordings (`qa/voices/`) and music
-(`qa/music/`) keep only their READMEs in git: recordings are personal data.
+(`qa/music/`) keep only their READMEs in git: recordings are personal data. `tutorial_audit.py`
+checks a capture for sections left off-screen, error messages on screen, and highlights or clicks
+outside the camera's framing; run it before rendering.
 
 ## Auth scope note
 

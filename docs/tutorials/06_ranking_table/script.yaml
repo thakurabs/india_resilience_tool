@@ -15,6 +15,7 @@ setup:
   - { do: select_many, target: { role: button, name: "Select District(s)" }, options: [ "Bengaluru Urban", "Mysuru", "Dharwad" ], close_after: true }
 segments:
   - id: s01
+    camera: wide   # stays wide into s02, so the views box is never cut off by a camera move
     beats:
       - say: "The map shows patterns, but I need exact numbers for my districts."
         voice: learner
@@ -24,9 +25,10 @@ segments:
         expect: [ "3 districts in 1 State" ]
 
   - id: s02
+    camera: wide   # the views box (bottom left) and the filter line (top) are far apart
     beats:
       - say: "Under Select your views, switch from Map View to Ranking Table."
-        spotlight: { text: "Select your views", grow: true }
+        spotlight: { text: "Select your views", parent: 1, expand: [ 6, 6, 6, 6 ] }
         act_after: 1.8
         actions:
           - { do: click, target: { text: "Ranking Table" } }

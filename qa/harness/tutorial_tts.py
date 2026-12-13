@@ -235,7 +235,8 @@ class TakeJudge:
             # Runaway generation (babble far longer than the sentence): reject without transcribing.
             heard, errs, diffs = "", 99, ["runaway take, too long for the text"]
         else:
-            heard = self._load_asr()({"raw": x16, "sampling_rate": 16000},
+            # chunk_length_s lets Whisper transcribe takes longer than its 30 s window (long passages).
+            heard = self._load_asr()({"raw": x16, "sampling_rate": 16000}, chunk_length_s=30,
                                      generate_kwargs={"language": "english", "task": "transcribe"})["text"].strip()
             errs, diffs = wording_errors(text, heard)
         secs = len(x16) / 16000
