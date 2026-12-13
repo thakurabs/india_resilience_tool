@@ -187,9 +187,9 @@ BEFORE PUBLISHING: CHECK
   1. Public link. The descriptions point to {site}. The videos were recorded
      on the development site; change the link if the public address is
      different.
-  2. Voice credits. The descriptions say the voices are cloned, with consent,
-     from IRT team members, without naming anyone. Add names only if the
-     speakers agree.
+  2. Voice credits. The descriptions say the voices are cloned with
+     Qwen3-TTS, with consent, from members of the Foundation for Resilience
+     Actions, without naming anyone. Add names only if the speakers agree.
   3. Interface version. The screens show the development build of 11 to 13
      December 2026. If the public site looks different, the description
      already says the screens may differ slightly.
@@ -286,8 +286,8 @@ def main() -> None:
             *[f"{n}. {titles[n]}" for n in range(1, 9)],
             "",
             "About this video",
-            "The voices in this video are AI-generated. They were cloned, with consent, from members of the IRT "
-            "team. The music is original and was generated with ACE-Step 1.5. Screens are recorded from the "
+            "The voices in this video are AI-generated. They were cloned with Qwen3-TTS, with consent, from "
+            "members of the Foundation for Resilience Actions. The music is original and was generated with ACE-Step 1.5. Screens are recorded from the "
             "India Resilience Tool, and they may differ slightly from the current version.",
             "",
             "#IndiaResilienceTool #ClimateRisk #ClimateChange",
