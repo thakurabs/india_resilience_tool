@@ -1847,3 +1847,68 @@ def test_the_openers_purpose_is_kept_over_a_replys_reading(bundle: Path) -> None
     model.replies[:] = [_task("clarify", places=["Wardha"], families=["daytime heat"])]
     second = assistant.ask("Wardha district.", pending=first.pending)
     assert second.pending.need == "our heat plan"
+
+
+def test_a_river_snapshot_mixed_with_a_projection_answers_one_part_and_offers_the_other(bundle: Path) -> None:
+    # User decision 2026-12-13 (W2-60..62): the planner used to reject the mix outright; now the part named first is
+    # answered and the other is offered as a one-tap follow-up that IRT can run.
+    assistant, _ = _assistant(bundle, [_task("compare_places", places=["Nagpur", "Wardha"]), _choose(FLOOD, SLUG),
+                                       "Flood extent is higher in Wardha."])
+    answer = assistant.ask("Compare river flooding and extreme heat days in Nagpur and Wardha.")
+    assert answer.kind == "analysis" and answer.plan.snapshot
+    assert [m.slug for m in answer.plan.metrics] == [FLOOD] and answer.plan.held_metrics == [SLUG]
+    offer = answer.alternative_readings[0]
+    assert offer["maps_to"]["metrics"] == [SLUG] and assistant.plan_is_runnable(offer["maps_to"])
+    assert answer.mode == "answer_with_alternatives"
+
+
+def test_a_projection_named_first_keeps_the_projection_and_offers_the_snapshot(bundle: Path) -> None:
+    assistant, _ = _assistant(bundle, [_task("compare_places", places=["Nagpur", "Wardha"]), _choose(SLUG, FLOOD),
+                                       "Wardha has more extreme heat days."])
+    answer = assistant.ask("Compare extreme heat days and river flooding in Nagpur and Wardha.")
+    assert not answer.plan.snapshot and answer.plan.held_metrics == [FLOOD]
+    assert answer.alternative_readings[0]["maps_to"]["metrics"] == [FLOOD]
+
+
+def test_a_neighbourhood_named_with_its_published_place_is_answered_for_that_place(bundle: Path) -> None:
+    # W3-18 regression (2026-12-12): "my area in Chennai ... Velachery" came back as "is Velachery a ward?".
+    assistant, _ = _assistant(bundle, [_task("profile", places=["Nagpur", "Sitabuldi"])])
+    answer = assistant.ask("Will my area in Nagpur get hotter? We live in Sitabuldi.")
+    assert answer.kind == "analysis" and [p.district for p in answer.plan.places] == ["Nagpur"]
+    assert "Sitabuldi is not a published place name" in answer.text
+
+
+def test_an_unpublished_candidate_in_a_comparison_is_asked_for_as_a_site(bundle: Path) -> None:
+    # W3-01: "Sanand, Hosur or Sri City": the published candidates are kept and only the unpublished one's location
+    # is asked for; it is never placed in a guessed block.
+    assistant, _ = _assistant(bundle, [_task("compare_places", places=["Nagpur", "Wardha", "Sri City"])])
+    answer = assistant.ask("Nagpur, Wardha or Sri City: which is safest from climate?")
+    assert answer.kind == "clarify" and answer.question_slot == "site"
+    assert [p.district for p in answer.plan.places] == ["Nagpur", "Wardha"] and "Sri City" in answer.text
+    assert answer.options and all(o["free_text"] for o in answer.options)
+
+
+def test_a_follow_up_without_an_area_keeps_the_state_of_a_block_ranking(bundle: Path) -> None:
+    # W3-28 regression (2026-12-12): after a state block ranking, a follow-up plan with no state came back as
+    # "which district?" (the area did not carry).
+    _write_blocks(bundle)
+    assistant, model = _assistant(bundle, [_task("rank", state="Alpha", level="block", limit=2), _choose(SLUG), "ok"])
+    first = assistant.ask("Top 2 blocks in Alpha for extreme heat days?")
+    model.replies[:] = [_task("rank", level="block", limit=2, scenario="ssp585",
+                              evidence=_evidence(scenario="high emissions"), follow_up_changes=["scenario"]), "ok"]
+    second = assistant.ask("And under high emissions?", previous=first.remember_plan(None))
+    assert second.kind == "analysis" and second.plan.state == "Alpha" and second.plan.level == "block"
+
+
+def test_list_stability_after_a_ranking_is_not_read_as_one_place(bundle: Path) -> None:
+    # W3-29 regression (2026-12-12): "how stable is that list across the models?" became model_agreement with no
+    # place and the question "Which district do you mean?".
+    _write_blocks(bundle)
+    assistant, model = _assistant(bundle, [_task("rank", state="Alpha", level="block", limit=2), _choose(SLUG), "ok"])
+    first = assistant.ask("Top 2 blocks in Alpha for extreme heat days?")
+    model.replies[:] = [_task("model_agreement"), _task("rank", state="Alpha", level="block", limit=2), _choose(SLUG),
+                        "ok", "ok"]
+    second = assistant.ask("How stable is that list across the climate models?", previous=first.remember_plan(None))
+    sent_back = [s for s in second.trace if s["step"] == "task" and s.get("errors")]
+    assert sent_back and "how stable its list is" in sent_back[0]["errors"][0]
+    assert second.kind == "analysis" and second.plan.task == "rank"

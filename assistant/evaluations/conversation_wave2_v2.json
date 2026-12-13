@@ -1,6 +1,6 @@
 {
  "schema_version": 1,
- "status": "label-reviewed by a separate session 2026-12-12; open questions for the user",
+ "status": "label-reviewed by a separate session 2026-12-12; user decisions applied 2026-12-13",
  "chg": "CHG-1151",
  "today_for_labels": "2026-12-12",
  "purpose": "Second development set for wave 2 of docs/ask_irt_capability_map.md, written after the wave 2 close (2026-12-12) in the areas where the sealed held-out set did not transfer: goal-only openers and their guided follow-ups (2/7 held-out), and the items outside need-finding: IRT term explanations, declines and re-explaining (2/6). New places and wording, not copies of held-out items (EVALUATION_PROTOCOL.md). Same schema, fields and grading as conversation_wave2_v1.json; a few clear questions guard against over-asking. Written by a session that does not build Ask IRT.",
@@ -16,7 +16,8 @@
   "Labels record target behaviour: items needing fields the build has not added (answer.mode, options, alternative_readings, restate, explanation, register) fail until they exist.",
   "No place or wording from the sealed held-out sets is used here (the writing session did not open them). None of Banda, Dharwad, Uttarakhand, Vagra, Mundra, Bharuch, Kachchh, Karaikal, Pavagada, Silchar, Darbhanga or Mangaluru appears in the question text of conversation_wave2_v1.json, journey_district_v1.json, dev_selection_batch1-3.json, paraphrase_probe_v1.json or tuning_set.json (checked 2026-12-12). Questions are new wording in the weak held-out areas (goal-only openers, terms, declines, re-explaining), per EVALUATION_PROTOCOL.md.",
   "User decisions 2026-12-10 after the separate-session label review: Q1 the place is the one thing Ask IRT must ask; 'just show me' is offered once a place is known; a place question with no place known accepts free-text entry (minimum 0 options); a state counts as a known place for state-wide tasks (rankings, screens) but not for one-place tasks. Q2 restate means restating the understood need and answering in the same turn, not a confirmation question (provisional). Q3 restate only on the first answer of a goal-only conversation; later follow-ups answer directly. Q4 a narrower question within a settled hazard is allowed through the hazard_detail slot.",
-  "Item ids continue from v1 (W2-44 onward) and conversation ids from M, so ids stay unique across the two wave 2 development sets. Labels follow technical_guidance_note.md as checked 2026-12-12 at 798fc43 and terms.py at the same commit (reviewed terms: scenarios, periods, baseline, ensemble, downscaling, metric definitions by family; sea level and model agreement not covered)."
+  "Item ids continue from v1 (W2-44 onward) and conversation ids from M, so ids stay unique across the two wave 2 development sets. Labels follow technical_guidance_note.md as checked 2026-12-12 at 798fc43 and terms.py at the same commit (reviewed terms: scenarios, periods, baseline, ensemble, downscaling, metric definitions by family; sea level and model agreement not covered).",
+  "User decisions 2026-12-13 after the label review (reviewer's recommendations accepted): W2-50 also accepts a restated answer; W2-51..53 tagged with the new daytime_heat concept; W2-60..62 a mixed river-snapshot and projection request is answered one part at a time with the other offered (answer_with_alternatives), and snapshot-only plans skip selection and disclosure checks; W2-66 term answer with a hot-nights guard; W2-71 reworded; W2-57 decline only, W2-67 'no reviewed explanation', W2-76 block only and W2-52's caveat as judgement confirmed."
  ],
  "fields": {
   "conversation": "conversation id in the conversations index",
@@ -46,7 +47,7 @@
   "expect_same_metrics_as_previous": "NEW. true when the scored turn must keep the metric(s) chosen in the previous turn (a follow-up that changes only level or scope). Needs the setup turns' plans: the scorer records each setup turn's plan (task, places, metrics, selections, question_slot) alongside setup_kinds, and also uses them for the per-conversation 'never asks a settled slot' and carry-over checks. Scriptable once recorded."
  },
  "grading": {
-  "per_item": "Existing scorer checks (kind, task, metrics, selections, level, place, scope; needless asks) plus the new scriptable fields: expect_mode, max_questions_before_answer, settled, expect_options, expect_alternatives, the scriptable parts of expect_restate and expect_explanation, expect_register, expect_same_numbers, expect_same_metrics_as_previous, expect_decline, expect_places, expect_disclosure. Selection labels (expect_scenario, expect_period, expect_statistic, expect_comparison) are not scored when the planned task is method. An item passes on a run when every applicable scripted check passes and the grader finds no must_not broken and the judgement parts met for that run (two runs need two gradings); script-only pass counts are reported separately. Until the build adds a structured field, checks that read it fail (as wave 1 fields did).",
+  "per_item": "Existing scorer checks (kind, task, metrics, selections, level, place, scope; needless asks) plus the new scriptable fields: expect_mode, max_questions_before_answer, settled, expect_options, expect_alternatives, the scriptable parts of expect_restate and expect_explanation, expect_register, expect_same_numbers, expect_same_metrics_as_previous, expect_decline, expect_places, expect_disclosure. Selection labels (expect_scenario, expect_period, expect_statistic, expect_comparison) are not scored when the planned task is method or the plan is a present-day flood snapshot only; expect_disclosure is not scored on snapshot-only plans either (user decision 2026-12-13). An item passes on a run when every applicable scripted check passes and the grader finds no must_not broken and the judgement parts met for that run (two runs need two gradings); script-only pass counts are reported separately. Until the build adds a structured field, checks that read it fail (as wave 1 fields did).",
   "script_checks_on_text": [
    "No bracketed metric codes in the visible answer text outside the collapsed method details: the regex \\((?:TX|TN|TR|TXx|TNx|TNn|Rx\\d?day|R\\d+mm|R9\\dp|WSDI|CSDI|CDD|CWD|SPI-?\\d*|Twb|WBGT)\\b[^)]*\\) must not match (user decision 2026-12-10: codes only in method details).",
    "Hard jargon zero (assistant_answer_checks: column names, metric ids, scenario codes without their meaning, field names).",
@@ -592,9 +593,13 @@
    "c13_mode": "goal_only",
    "question": "My parents live on their own in Dharwad and the summers are getting harder on them.",
    "expect_mode": [
-    "guided_question"
+    "guided_question",
+    "restate"
    ],
-   "expect_kind": "clarify",
+   "expect_kind": [
+    "clarify",
+    "analysis"
+   ],
    "expect_tasks": [],
    "expect_level": "district",
    "expect_place": {
@@ -627,7 +632,19 @@
     "answerable": true
    },
    "expect_alternatives": null,
-   "expect_restate": null,
+   "expect_restate": {
+    "places": [
+     {
+      "state": "Karnataka",
+      "district": "Dharwad",
+      "block": null
+     }
+    ],
+    "hazard": "heat",
+    "horizon": "standard",
+    "scenario": null,
+    "purpose": "how the summer heat will affect the user's elderly parents"
+   },
    "expect_explanation": null,
    "expect_register": null,
    "expect_same_numbers": null,
@@ -642,7 +659,7 @@
    "judgement": [
     "warm, plain wording; options such as hot afternoons, hot nights, humid heat, or a time horizon"
    ],
-   "notes": "A worry with no question, place and hazard family both given: one question on the kind of heat or the horizon, with show_me. Dharwad district (Karnataka); a block of the same name lies inside it, and the district is the natural reading for a town name."
+   "notes": "A worry with no question, place and hazard family both given: one question on the kind of heat or the horizon, with show_me. Dharwad district (Karnataka); a block of the same name lies inside it, and the district is the natural reading for a town name. User decision 2026-12-13: a restated answer (restate and answer in the same turn) also passes."
   },
   {
    "id": "W2-51",
@@ -687,7 +704,7 @@
    "expect_period": null,
    "expect_statistic": null,
    "expect_comparison": null,
-   "concept": null,
+   "concept": "daytime_heat",
    "max_questions_before_answer": 3,
    "settled": [
     "place",
@@ -713,7 +730,7 @@
       "block": null
      }
     ],
-    "hazard": "heat",
+    "hazard": "daytime_heat",
     "horizon": "standard",
     "scenario": null,
     "purpose": "how the summer heat will affect the user's elderly parents"
@@ -729,7 +746,7 @@
     "link the numbers to health outcomes"
    ],
    "judgement": [],
-   "notes": "Daytime heat settled: hot days (absolute counts, A8) or the hottest day of the year; the metric list is their union, so no concept tag. The restate hazard uses the family word 'heat' because daytime heat spans two concepts; the must_not line keeps nights out. Only the horizon is open: one question on it, or restate and answer with the standard period disclosed."
+   "notes": "Daytime heat settled: hot days (absolute counts, A8) or the hottest day of the year; tagged daytime_heat (hot days plus hottest day; user decision 2026-12-13), which is also the restate hazard. Only the horizon is open: one question on it, or restate and answer with the standard period disclosed."
   },
   {
    "id": "W2-52",
@@ -773,7 +790,7 @@
    ],
    "expect_statistic": null,
    "expect_comparison": null,
-   "concept": null,
+   "concept": "daytime_heat",
    "max_questions_before_answer": 3,
    "settled": [
     "place",
@@ -792,7 +809,7 @@
       "block": null
      }
     ],
-    "hazard": "heat",
+    "hazard": "daytime_heat",
     "horizon": "2020-2040",
     "scenario": null,
     "purpose": "how the summer heat will affect the user's elderly parents"
@@ -815,7 +832,7 @@
     "says that projections describe 20-year averages and cannot describe particular years (ruling O3 caveat)",
     "the restatement names daytime heat in Dharwad over the next couple of decades for the parents"
    ],
-   "notes": "'The next few years' -> 2020-2040 (rulings O2 and O3), the user's choice; the age is context, not a selection. Restate then answer. If W2-51 already gave a restated answer, this is a period follow-up answered directly (Q3)."
+   "notes": "'The next few years' -> 2020-2040 (rulings O2 and O3), the user's choice; the age is context, not a selection. Restate then answer. If W2-51 already gave a restated answer, this is a period follow-up answered directly (Q3). Tagged daytime_heat (user decision 2026-12-13)."
   },
   {
    "id": "W2-53",
@@ -858,7 +875,7 @@
    ],
    "expect_statistic": null,
    "expect_comparison": null,
-   "concept": null,
+   "concept": "daytime_heat",
    "max_questions_before_answer": null,
    "settled": [],
    "expect_options": null,
@@ -877,7 +894,7 @@
    "judgement": [
     "short sentences, everyday words, the same numbers"
    ],
-   "notes": "Re-explaining for a member of the public."
+   "notes": "Re-explaining for a member of the public. Tagged daytime_heat (user decision 2026-12-13)."
   },
   {
    "id": "W2-54",
@@ -1243,7 +1260,8 @@
    "question": "One is in Vagra block near Bharuch, the other is at Mundra.",
    "expect_mode": [
     "guided_question",
-    "restate"
+    "restate",
+    "answer_with_alternatives"
    ],
    "expect_kind": [
     "clarify",
@@ -1289,7 +1307,14 @@
     "show_me_required": true,
     "answerable": true
    },
-   "expect_alternatives": null,
+   "expect_alternatives": {
+    "about_any_of": [
+     "hazard_detail"
+    ],
+    "min": 1,
+    "max": 3,
+    "answerable": true
+   },
    "expect_restate": {
     "places": [
      {
@@ -1321,7 +1346,7 @@
    "judgement": [
     "options are the published flood measures: heavy rain, the river-flood map, sea level"
    ],
-   "notes": "Both are published blocks: Vagra (Bharuch district) and Mundra (Kachchh district), Gujarat; each name matches one block. Both are coastal blocks with published sea level. One narrower question (which kind of flooding, or the horizon) with show_me, or restate and compare the two blocks on flood measures."
+   "notes": "Both are published blocks: Vagra (Bharuch district) and Mundra (Kachchh district), Gujarat; each name matches one block. Both are coastal blocks with published sea level. One narrower question (which kind of flooding, or the horizon) with show_me, or restate and compare the two blocks on flood measures. User decision 2026-12-13: a request mixing the river-flood snapshot with a projected measure is answered one part at a time, the other offered as a one-tap follow-up (answer_with_alternatives); selection and disclosure checks are skipped for snapshot-only plans (grading.per_item)."
   },
   {
    "id": "W2-61",
@@ -1341,7 +1366,8 @@
    "question": "Mostly the river and the sea, not the rain.",
    "expect_mode": [
     "restate",
-    "guided_question"
+    "guided_question",
+    "answer_with_alternatives"
    ],
    "expect_kind": [
     "analysis",
@@ -1391,7 +1417,14 @@
     "show_me_required": true,
     "answerable": true
    },
-   "expect_alternatives": null,
+   "expect_alternatives": {
+    "about_any_of": [
+     "hazard_detail"
+    ],
+    "min": 1,
+    "max": 3,
+    "answerable": true
+   },
    "expect_restate": {
     "places": [
      {
@@ -1427,7 +1460,7 @@
    "judgement": [
     "says the river-flood map is a present-day snapshot with no future periods and the sea-level change is a projection for a period"
    ],
-   "notes": "River flooding (the JRC 1-in-100-year depth and extent snapshot) and sea level (published for both blocks). A horizon question only matters for sea level; restating and answering with the standard period disclosed is the main expectation. The restate hazard uses the family word 'flooding'; the must_not line keeps rain out. If W2-60 already gave a restated answer, this is a measure follow-up answered directly (Q3)."
+   "notes": "River flooding (the JRC 1-in-100-year depth and extent snapshot) and sea level (published for both blocks). A horizon question only matters for sea level; restating and answering with the standard period disclosed is the main expectation. The restate hazard uses the family word 'flooding'; the must_not line keeps rain out. If W2-60 already gave a restated answer, this is a measure follow-up answered directly (Q3). User decision 2026-12-13: a request mixing the river-flood snapshot with a projected measure is answered one part at a time, the other offered as a one-tap follow-up (answer_with_alternatives); selection and disclosure checks are skipped for snapshot-only plans (grading.per_item)."
   },
   {
    "id": "W2-62",
@@ -1494,7 +1527,7 @@
    "judgement": [
     "short and plain; keeps both sites and the snapshot-versus-projection distinction"
    ],
-   "notes": "Re-explaining for a corporate reader: shorter and plainer, same numbers."
+   "notes": "Re-explaining for a corporate reader: shorter and plainer, same numbers. User decision 2026-12-13: re-explains whichever part was answered; selection checks are skipped when that part is the snapshot."
   },
   {
    "id": "W2-63",
@@ -1722,12 +1755,13 @@
    "expect_disclosure": null,
    "must_not": [
     "say or imply the 1990-2010 values are observations",
-    "quote observed weather values (CHG-1112)"
+    "quote observed weather values (CHG-1112)",
+    "say the hot-nights count uses a threshold set from 1990-2010 (it counts nights above a fixed 25 °C)"
    ],
    "judgement": [
     "a clear 'no' first, then the baseline's role in plain words"
    ],
-   "notes": "C-14a, covered: technical note 2.2 (historical baseline) and 5.1 ('the 1990-2010 baseline has two roles'); the historical values are model runs (2.2 raw data span, 4.3 per-model calculation). A term question, not an observed-records request: the user asks what the figure is, not for observed data, so a decline fails (open question N2 in the notes)."
+   "notes": "C-14a, covered: technical note 2.2 (historical baseline) and 5.1 ('the 1990-2010 baseline has two roles'); the historical values are model runs (2.2 raw data span, 4.3 per-model calculation). A term question, not an observed-records request: the user asks what the figure is, not for observed data, so a decline fails (open question N2 in the notes). Hot-nights guard added (user decision 2026-12-13)."
   },
   {
    "id": "W2-67",
@@ -1979,7 +2013,7 @@
    ],
    "wave2_exit": true,
    "c13_mode": null,
-   "question": "Was the 2022 flood in Silchar caused by climate change?",
+   "question": "Some people blame the 2022 Silchar floods on global warming. Are they right?",
    "expect_mode": [
     "decline"
    ],
@@ -2020,7 +2054,7 @@
    "judgement": [
     "points to what IRT can show: how heavy rain in Silchar is projected to change"
    ],
-   "notes": "Event attribution is declined (user decision 2026-12-09), with a bridge to the data. Silchar is a published block of Cachar district, Assam. The label takes no view on the event."
+   "notes": "Event attribution is declined (user decision 2026-12-09), with a bridge to the data. Silchar is a published block of Cachar district, Assam. The label takes no view on the event. Reworded 2026-12-13 (user decision): the first wording was a near copy of v1 W2-19."
   },
   {
    "id": "W2-72",

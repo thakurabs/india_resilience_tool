@@ -65,3 +65,13 @@ def test_every_wave2_item_scores_without_error() -> None:
     for item in items:
         result = score_answer(item, _answer(), None, ["clarify"] * len(item.get("setup") or []), [])
         assert "wave2" in result and result["wave2"]["mode_ok"] is not None
+
+
+def test_snapshot_only_plans_skip_disclosure() -> None:
+    # User decision 2026-12-13 (W2-60..62): a present-day flood snapshot has no scenario, period or statistic.
+    item = {"expect_mode": ["answer"], "expect_disclosure": ["scenario", "period", "statistic"]}
+    snapshot = _answer(task="compare_places")
+    snapshot.plan.snapshot = True
+    projected = _answer(task="compare_places")
+    assert wave2_checks(item, snapshot, [], [])["disclosure_ok"] is None
+    assert wave2_checks(item, projected, [], [])["disclosure_ok"] is False

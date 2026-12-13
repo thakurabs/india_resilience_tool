@@ -238,6 +238,20 @@ def alternative_readings(plan: Any, coastal: bool = False) -> list[dict[str, Any
     return readings[:3]
 
 
+def held_part_reading(plan: Any) -> Optional[dict[str, Any]]:
+    """The part of a snapshot-plus-projection request that was not answered, as a one-tap reading.
+
+    ``plan.held_metrics`` holds it (user decision 2026-12-13). The period and scenario are left to the
+    defaults, since the answered part may be a snapshot that has neither.
+    """
+    held = list(getattr(plan, "held_metrics", None) or [])
+    if not held:
+        return None
+    names = " and ".join(lower_first(measure_name(s)) for s in held)
+    spec = {**spec_from_plan(plan), "metrics": held, "period": None, "scenario": None}
+    return {"label": f"Also show {names}", "changes": ["hazard_detail"], "maps_to": spec}
+
+
 def restatement(plan: Any, need: Optional[str]) -> dict[str, Any]:
     """'Here is what I understood', written from the plan (design §3); ``need`` is the model's purpose phrase."""
     places = [place_dict(p) for p in plan.places]

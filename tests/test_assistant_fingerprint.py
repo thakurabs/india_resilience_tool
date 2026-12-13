@@ -77,3 +77,12 @@ def test_places_compared_on_one_hazard_still_choose_a_metric(bundle) -> None:  #
     assistant = Assistant(model, bundle, slugs=(*METRICS, FLOOD), warm_up=False, read_clarity=False)
     answer = assistant.ask("Compare extreme heat days in Nagpur and Kota.")
     assert not answer.plan.all_hazards and answer.plan.metrics[0].slug == SLUG
+
+
+def test_direction_words_are_neutral_and_count_aware() -> None:
+    # User decision 2026-12-13: falling cold nights read "fewer than in 1990-2010", never "better".
+    from india_resilience_tool.assistant.fingerprint import direction_words
+    assert direction_words(2.0, 5.0, "nights") == "fewer than"
+    assert direction_words(12.0, 5.0, "days/year") == "more than"
+    assert direction_words(160.0, 150.0, "mm") == "higher than"
+    assert direction_words(1.04, 0.96, "°C") == "the same as"  # equal at the one decimal shown

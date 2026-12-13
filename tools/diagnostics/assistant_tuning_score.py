@@ -186,8 +186,10 @@ def score_answer(item: dict[str, Any], answer: Any, defaults: Optional[dict[str,
     # An expected question or decline chooses no selections, so its null selection labels are not scored (CHG-1108).
     expected_no_analysis = answer.kind in ("clarify", "unsupported") and answer.kind in kinds
     wave2 = "expect_mode" in item  # wave 2 conversation labels (CHG-1118)
-    if wave2 and task == "method":
-        expected_no_analysis = True  # selection labels are not scored on method answers (wave 2 grading rule)
+    if wave2 and (task == "method" or getattr(plan, "snapshot", False)):
+        # Selection labels are not scored on method answers (wave 2 grading rule) or on snapshot-only plans, which
+        # have no scenario, period or statistic (user decision 2026-12-13, W2-60..62).
+        expected_no_analysis = True
     if defaults is not None and has_selection_labels(item) and not expected_no_analysis:
         selections, _ = score_selections(item, answer, defaults)
     selection_ok = all(f["value"] and f["label"] for f in selections.values()) if selections else None

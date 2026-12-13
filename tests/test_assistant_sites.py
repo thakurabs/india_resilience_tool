@@ -96,3 +96,43 @@ def test_a_site_outside_every_block_is_declined_honestly(bundle) -> None:  # noq
     assistant, _ = _site_assistant(bundle, [{"task": "profile", "places": ["Offshore rig"]}], sites)
     answer = assistant.ask("How will climate change affect our offshore rig at 15.0, 70.0?")
     assert answer.kind == "unsupported" and "not inside any published Indian block" in answer.text
+
+
+def _three_plots(bundle, replies):  # noqa: F811
+    sites = [{"name": "Plant A", "lat": 21.1, "lon": 79.1}, {"name": "Plant B", "lat": 21.2, "lon": 79.3},
+             {"name": "Plant C", "lat": 21.5, "lon": 80.5}]
+    first = {"task": "compare_places", "places": ["Plant A", "Plant B", "Plant C"], "families": []}
+    assistant, model = _site_assistant(bundle, [first, *replies], sites)
+    blocks = {p.block: p for p in assistant.planner.blocks()}
+    assistant._site_locator = _FakeLocator({"Plant A": blocks["N1"], "Plant B": blocks["N1"], "Plant C": blocks["N2"]})
+    opener = assistant.ask("Plant A at 21.1, 79.1, Plant B at 21.2, 79.3 and Plant C at 21.5, 80.5: compare them.")
+    return assistant, model, opener
+
+
+def test_a_follow_up_naming_earlier_sites_reads_them_as_their_block(bundle) -> None:  # noqa: F811
+    # W3-07 regression (2026-12-12): "Plot A or Plot B?" came back as "which blocks do you mean?". Both sites are in
+    # one block, so the comparison is sent back and the answer is for that block, repeating where each site fell.
+    replies = [{"task": "compare_places", "places": ["Plant A", "Plant B"], "families": ["extreme heat"]},
+               {"task": "compare_periods", "places": ["Plant A", "Plant B"], "families": ["extreme heat"]},
+               {"kind": "choose", "metrics": [SLUG], "reason": "It fits."}, "Both plants share N1's values."]
+    assistant, _, opener = _three_plots(bundle, replies)
+    answer = assistant.ask("Does Plant A or Plant B get more extreme heat?", previous=opener.plan)
+    sent_back = [s for s in answer.trace if s["step"] == "task" and s.get("errors")]
+    assert sent_back and "both in" in sent_back[0]["errors"][0]
+    assert answer.kind == "analysis" and [p.block for p in answer.plan.places] == ["N1"]
+    assert [p.site.name for p in answer.plan.site_placements] == ["Plant A", "Plant B"]
+    assert answer.same_block_groups and "Plant A" in answer.text
+
+
+def test_a_write_up_after_a_turn_on_some_sites_covers_every_site(bundle) -> None:  # noqa: F811
+    replies = [{"task": "compare_periods", "places": ["Plant A", "Plant B"], "families": ["extreme heat"]},
+               {"kind": "choose", "metrics": [SLUG], "reason": "It fits."}, "Both plants share N1's values.",
+               "Both plants share N1's values.", {"task": "briefing", "places": [], "families": []},
+               "The memo compares the plants."]
+    assistant, _, opener = _three_plots(bundle, replies)
+    narrowed = assistant.ask("How does extreme heat change at Plant A and Plant B?", previous=opener.plan)
+    assert [p.block for p in narrowed.plan.places] == ["N1"]
+    memo = assistant.ask("Put the three plants into a site comparison memo.", previous=narrowed.plan)
+    assert memo.kind == "briefing"
+    assert [p.block for p in memo.plan.places] == ["N1", "N2"]
+    assert [p.site.name for p in memo.plan.site_placements] == ["Plant A", "Plant B", "Plant C"]

@@ -1,5 +1,5 @@
 {
- "status": "APPROVED 2026-12-03 by the user (rules A1-A8). One source for which published metrics answer which wording in the development labels; a question tagged with a concept must list exactly these metrics (tests/test_assistant_dev_score.py). Replaces the unused draft concern defaults (metric_cards.CONCERN_DEFAULTS).",
+ "status": "APPROVED 2026-12-03 by the user (rules A1-A8); daytime_heat added by user decision 2026-12-13. One source for which published metrics answer which wording in the development labels; a question tagged with a concept must list exactly these metrics (tests/test_assistant_dev_score.py). Replaces the unused draft concern defaults (metric_cards.CONCERN_DEFAULTS).",
  "asking_policy": "A broad concern (marked broad) may be answered or met with one clarifying question; a named specific hazard is answered with any listed metric, without asking.",
  "comparison_rule": "A question about change (rise, increase, fall, more, change, from ... to) carries an expected comparison; a question about a level does not.",
  "concepts": {
@@ -9,6 +9,8 @@
                "metrics": ["txge30_hot_days", "txge35_extreme_heat_days"]},
   "hottest_day": {"wording": "hottest day of the year, annual maximum temperature",
                   "metrics": ["txx_annual_max"]},
+  "daytime_heat": {"wording": "daytime heat, hot afternoons (hot days plus the hottest day; added by user decision 2026-12-13)",
+                   "metrics": ["txge30_hot_days", "txge35_extreme_heat_days", "txx_annual_max"]},
   "hot_nights": {"wording": "hot nights, tropical nights, warm nights (counts, A1)",
                  "metrics": ["tasmin_tropical_nights_gt25", "tasmin_tropical_nights_gt28"]},
   "warm_spells": {"wording": "warm spells (A3)",

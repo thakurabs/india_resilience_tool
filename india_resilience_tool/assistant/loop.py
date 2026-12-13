@@ -197,6 +197,10 @@ def _units(entry: MetricEntry) -> str:
     return "days/year" if entry.units == "days" else entry.units
 
 
+#: Limit that lists every place meeting a shortlist note's condition (user decision 2026-12-13).
+SHORTLIST_ALL = 100_000
+
+
 class Assistant:
     """District and block climate assistant over the published metrics."""
 
@@ -208,7 +212,8 @@ class Assistant:
         "not copy their template wording. Give every value and every change with its unit (days, nights, °C, mm, "
         "%). If you mention the climate models, a range, how settled a ranking is, wet-bulb temperature or WBGT, "
         "explain it in a few words using the glossary. A higher value of a hazard measure means more of that hazard: "
-        "never call a place better, safer or better placed because its hazard value is higher. "
+        "never call a place better, safer or better placed because its hazard value is higher, and never call "
+        "fewer cold nights better or an improvement: say 'fewer than in 1990-2010'. "
         "Use only numbers listed in allowed_numbers, copied as they are (you may round them); "
         "never calculate new numbers. Values for 1990-2010 are model "
         "simulations and later values are projections. Respect every must_not line. Under 140 words, no headings, "
@@ -506,6 +511,8 @@ class Assistant:
         answer = self._answer(original, turn.words, plan, result, trace, started)
         if plan.clarity == "partly_clear" and pending is None and previous is None and answer.kind == "analysis":
             self._offer_readings(answer, plan)
+        if plan.held_metrics and answer.kind == "analysis":
+            self._offer_held_part(answer, plan)
         return self._audit(answer)
 
     @property
@@ -572,6 +579,16 @@ class Assistant:
             return
         answer.alternative_readings = readings
         answer.text += "\n\n**Other ways to read your question**\n" + "\n".join(f"- {r['label']}" for r in readings)
+
+    def _offer_held_part(self, answer: Answer, plan: Plan) -> None:
+        """Offer the other part of a request mixing a flood snapshot with a projection (user decision 2026-12-13)."""
+        reading = nf.held_part_reading(plan)
+        if reading is None or not self.plan_is_runnable(reading["maps_to"]):
+            return
+        answer.alternative_readings = [reading, *[r for r in answer.alternative_readings
+                                                  if r["maps_to"] != reading["maps_to"]]][:3]
+        answer.text += ("\n\nThe river-flood map is a present-day snapshot and cannot be shown in the same table "
+                        f"as projected measures, so this answer covers one part. **{reading['label']}** answers the other.")
 
     def _guide(self, question: str, turn: Turn, plan: Plan, pending: Optional[Pending], trace: list,
                started: float) -> Answer:
@@ -665,8 +682,14 @@ class Assistant:
         plan.clarify_question = self._readable(asked)
         plan.clarify_options = [self._readable(option) for option in plan.clarify_options]
         text = plan.clarify_question + "".join(f"\n  {n}. {o}" for n, o in enumerate(plan.clarify_options, 1))
-        return Answer("clarify", text, plan=plan, trace=trace, seconds=time.perf_counter() - started,
-                      pending=Pending(original, plan, text))
+        answer = Answer("clarify", text, plan=plan, trace=trace, seconds=time.perf_counter() - started,
+                        pending=Pending(original, plan, text))
+        if plan.clarify_slot == "site":
+            # A location for a name that is not published: typed by the user, never picked from guessed blocks.
+            answer.question_slot = "site"
+            answer.options = [{"label": "Type the location (coordinates or block)", "slot": "site", "maps_to": {},
+                               "free_text": True}]
+        return answer
 
     def _decline(self, words: str, plan: Plan, trace: list, started: float, previous: Optional[Plan] = None) -> Answer:
         """Decline with a code-written reason and what IRT can show instead (C-13 step 5).
@@ -807,7 +830,13 @@ class Assistant:
         """The earlier ranking or screen written up as a shortlist note (wave 3, C-05 with C-06)."""
         rerun = replace(source, scenario=plan.scenario, period=plan.period, statistic=plan.statistic,
                         origins=dict(plan.origins))
+        if rerun.task == "rank" and rerun.conditions:
+            # Every block that meets the user's condition, with the count: no top N the user did not ask for
+            # (user decision 2026-12-13; ruling 2). Stability is then model-by-model on the condition.
+            rerun = replace(rerun, limit=SHORTLIST_ALL)
         result = self._execute(rerun)
+        if rerun.task == "rank" and rerun.conditions:
+            self._condition_stability(rerun, result)
         stability = result.coverage.get("shortlist_stability") or {}
         models = stability.get("models")
         stab_lines = ([f"{stability.get('shortlisted_in_every_model', 0)} of {stability.get('shortlisted_comparable', 0)} "
@@ -819,8 +848,12 @@ class Assistant:
                     f"Period and scenario: {selection_words(rerun.scenario, rerun.period)}.",
                     *[f"Condition: {m.name} {c.describe()}." for m, c in rerun.conditions]]
         value_key = next((k for k in (result.columns or []) if k not in ("rank", "block", "district", "state")), None)
-        justification = [f"{r.get('block') or r.get('district')}: {value_key} {r.get(value_key)}" for r in result.rows[:15]
+        justification = [f"{r.get('block') or r.get('district')}: {value_key} {r.get(value_key)}" for r in result.rows
                          if value_key]
+        qualifying = result.coverage.get("units_qualifying")
+        if rerun.conditions and qualifying is not None:
+            justification.insert(0, f"{qualifying} {rerun.level}s meet the condition; all {qualifying} are listed, "
+                                    "highest first.")
         scope = (f"blocks of {rerun.scope_district} district" if rerun.scope_district else
                  f"{rerun.level}s in {rerun.state or 'India'}")
         doc = bf.shortlist_note(rows=result.rows, criteria=criteria, stability=stab_lines, justification=justification,
@@ -856,9 +889,9 @@ class Assistant:
         where = place.block + " block" if place.block else place.district
         sentences = []
         if base is not None and future is not None:
-            direction = "more" if future > base else "less" if future < base else "about the same"
+            direction = fp.direction_words(future, base, units).replace("the same as", "about the same as")
             sentences.append(f"In {where}, the {name} is projected at about {future:g} {units} a year in {when}, "
-                             f"{direction} than about {base:g} {units} in 1990-2010.")
+                             f"{direction} about {base:g} {units} in 1990-2010.")
         else:
             sentences.append(f"IRT has no published value of the {name} for {where}.")
         increase = total = None
@@ -1197,6 +1230,28 @@ class Assistant:
         else:
             result.notes.append(f"Ranking uses the published ensemble {plan.statistic}.")
         return result
+
+    def _condition_stability(self, plan: Plan, result: ops.OperationResult) -> None:
+        """Count how many models put each listed place through a filtered ranking's condition (shortlist note)."""
+        keys = [str(k) for k in result.facts.get("selected_keys") or []]
+        metric, condition = plan.conditions[0]
+        if not keys or not metric.has_yearly_models:
+            return
+        key = f"{plan.level}_key"
+        try:
+            annual = self.reader.model_windows(metric.slug, state=plan.state, scenario=plan.scenario,
+                                               period=plan.period, level=plan.level)
+        except (KeyError, ValueError, OSError):
+            return
+        means = annual.groupby([key, "model"])["value"].mean().unstack("model")
+        means.index = means.index.astype(str)
+        stability = ops.screen_model_membership([(means, condition)], keys)
+        if not stability:
+            return
+        result.coverage["shortlist_stability"] = stability
+        result.columns.append("Models meeting the condition")
+        for row, unit in zip(result.rows, keys):
+            row["Models meeting the condition"] = stability["selected_model_counts"].get(unit)
 
     def _screen_stability(self, plan: Plan, result: ops.OperationResult) -> None:
         """Repeat the screen model by model and count how many models pass each qualifying place (wave 3 C-06)."""

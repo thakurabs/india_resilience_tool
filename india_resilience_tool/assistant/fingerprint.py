@@ -21,7 +21,7 @@ from typing import Any, Optional
 import numpy as np
 import pandas as pd
 
-from india_resilience_tool.assistant.catalogue import DEFAULTS, MetricEntry, selection_words
+from india_resilience_tool.assistant.catalogue import DEFAULTS, SEA_LEVEL_BLANK_NOTE, MetricEntry, selection_words
 
 #: Columns in fixed order: (hazard family label, metric slug, banded). Heat is days at or above 35 °C; humid heat
 #: and hot nights are added on request (R-3 point 6). Flood extent and sea level are off the colour scale (point 3).
@@ -158,6 +158,22 @@ class FingerprintTable:
         return out
 
 
+def direction_words(value: float, baseline: float, units: str) -> str:
+    """Neutral direction words against 1990-2010: counts are "more" or "fewer", amounts "higher" or "lower".
+
+    Never "better" or "an improvement": falling cold nights are "fewer than in 1990-2010" (user decision 2026-12-13).
+    Compared at the one decimal shown.
+    """
+    shown, base = round(value, 1), round(baseline, 1)
+    if shown == base:
+        return "the same as"
+    first = (units or "").replace("/", " ").split()
+    counted = bool(first) and first[0] in ("days", "nights", "months", "events", "day", "night", "month", "event")
+    if shown > base:
+        return "more than" if counted else "higher than"
+    return "fewer than" if counted else "lower than"
+
+
 def single_place_sentences(table: FingerprintTable) -> list[str]:
     """Fixed-order sentences for one place (R-3: a single place gets sentences, not a grid)."""
     place = table.places[0]
@@ -172,7 +188,8 @@ def single_place_sentences(table: FingerprintTable) -> list[str]:
         value = f"{cell.value:.1f}".rstrip("0").rstrip(".")
         line = f"{hazard}: {value} {cell.units} in {when}"
         if cell.baseline is not None and slug not in ("jrc_flood_extent_rp100",):
-            line += f", against {cell.baseline:.1f}".rstrip("0").rstrip(".") + f" {cell.units} in 1990-2010"
+            base = f"{cell.baseline:.1f}".rstrip("0").rstrip(".")
+            line += f", {direction_words(cell.value, cell.baseline, cell.units)} {base} {cell.units} in 1990-2010"
         if banded and cell.band is not None:
             line += (f"; that is in the {BAND_WORDS[cell.band]} of Indian {unit_word} as they were in 1990-2010"
                      if cell.band < 6 else f"; that is beyond the range Indian {unit_word} had in 1990-2010")
@@ -299,7 +316,7 @@ class FingerprintBuilder:
                         from india_resilience_tool.assistant.operations import exclusion_note
                         note = exclusion_note(record)
                 if value is None and note is None and slug == "relative_sea_level_change_mm":
-                    note = "not coastal (sea level is published for coastal places only)"
+                    note = SEA_LEVEL_BLANK_NOTE
                 cell = Cell(hazard, slug, value, baseline, unit_word(slug, entry.units),
                             banded and edges is not None, note=note)
                 if cell.banded:

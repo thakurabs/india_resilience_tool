@@ -178,6 +178,11 @@ def _only_coordinates(name: str, coords: set[float]) -> bool:
     return bool(numbers) and set(numbers) <= coords and not re.sub(r"[-\d.,\s°NSEW]", "", name)
 
 
+def _only_coordinates_any(names: list[str]) -> bool:
+    """True when any name is written as numbers, such as coordinates the site step did not take."""
+    return any(re.search(r"\d", name) for name in names)
+
+
 def hazard_groups(families: list[str]) -> set[str]:
     """The user-level hazard groups (heat, rain, drought, cold, sea level) a list of card families covers."""
     from india_resilience_tool.assistant.need_finding import HAZARD_GROUPS
@@ -469,6 +474,9 @@ class Plan:
     unsupported_category: Optional[str] = None
     unsupported_reason: Optional[str] = None
     snapshot: bool = False
+    #: Metrics the user also asked for that cannot run in the same analysis (a present-day flood snapshot mixed
+    #: with projected measures): answered one part, the other offered as a follow-up (user decision 2026-12-13).
+    held_metrics: list[str] = field(default_factory=list)
     method_subject: Optional[str] = None
     #: For an ``irt_term`` method question: the reviewed term it asks about (C-14a, ``terms.TERM_IDS``).
     method_term: Optional[str] = None
@@ -477,6 +485,8 @@ class Plan:
     analysis_source: Optional[str] = None
     #: Disclosure when an unstated statistic falls back to the only one published (CHG-1038).
     statistic_note: Optional[str] = None
+    #: The slot a code-built clarification asks about ("site": the location of a name that is not published).
+    clarify_slot: Optional[str] = None
     #: Disclosures the selections need: time after 2080, a horizon under ten years, an unpublished
     #: low-emission scenario (user rulings O1, O3 and P1; CHG-1079).
     selection_notes: list[str] = field(default_factory=list)
@@ -498,6 +508,9 @@ class Plan:
     all_hazards: bool = False
     #: Where each site the user gave with coordinates fell (``sites.Placement``; C-07, wave 3).
     site_placements: list[Any] = field(default_factory=list)
+    #: Every placed site given so far in the conversation, carried from plan to plan, so a later turn can name a site
+    #: from two turns back ("Plot A") and a write-up covers all the sites (wave 3, C-07/C-05).
+    known_sites: list[Any] = field(default_factory=list)
     #: Who a briefing is for, by the clarity reading: personal (citizen card) or professional (wave 3, C-05).
     audience: Optional[str] = None
     #: For a briefing written up from an earlier answer (site memo, shortlist note): that answer's plan.
@@ -538,6 +551,15 @@ class Plan:
         if self.computed_statistic:
             fields["computed_statistic"] = self.computed_statistic
         return fields
+
+
+def _merge_sites(*groups: list[Any]) -> list[Any]:
+    """Placements in order of first mention, a site given again under the same name replacing the earlier one."""
+    merged: dict[str, Any] = {}
+    for group in groups:
+        for placement in group or []:
+            merged[placement.site.name.strip().lower()] = placement
+    return list(merged.values())
 
 
 @dataclass(frozen=True)
@@ -708,6 +730,9 @@ class Planner:
                 if (raw["clarity"] in ("goal_only", "show_me") or raw.get("task") == "unsupported") and not raw.get("families"):
                     # Goal-only messages and declines use the hazards the reading found (guided slots, offers).
                     raw["families"] = [f for f in reading.get("families") or [] if f in FAMILIES]
+            alias_errors = self._earlier_site_names(raw, turn, resolved)
+            if alias_errors:
+                return alias_errors
             placements = resolved.get("placements")
             resolved.clear()
             if placements is not None:
@@ -730,6 +755,8 @@ class Planner:
             plan.site_placements = list(resolved["placements"])
         self._site_labels = set()
         previous = turn.previous
+        plan.known_sites = _merge_sites(getattr(previous, "known_sites", None) or [],
+                                        getattr(previous, "site_placements", None) or [], plan.site_placements)
         if (self.read_clarity_step and previous is not None and not plan.follow_up_changes == ["wording"]
                 and (plan.kind != "analysis" or plan.task in ("method", "briefing")
                      or set(plan.follow_up_changes) <= {"statistic"})):
@@ -1081,6 +1108,11 @@ class Planner:
             plan.scope_district, plan.metrics = prev.scope_district, list(prev.metrics)
             plan.conditions, plan.limit, plan.all_hazards = list(prev.conditions), prev.limit, prev.all_hazards
             plan.site_placements, plan.briefing_from = list(prev.site_placements), prev
+            sites = [p for p in _merge_sites(prev.known_sites, prev.site_placements) if p.place is not None]
+            if prev.site_placements and len({p.place.label for p in sites}) > len(plan.places):
+                # A write-up after a turn about some of the sites covers every site given so far (W3-08).
+                plan.site_placements = sites
+                plan.places = list({p.place.label: p.place for p in sites}.values())
             return self._selections(plan, raw, turn), plan
         level = raw.get("level") or "district"
         state = raw.get("state")
@@ -1138,8 +1170,29 @@ class Planner:
                 # "How does Hingna compare with Kamptee?": the names are blocks, not districts (gap fix 3).
                 return [f"{blocks[0].block} is a block of {blocks[0].district} district, not a district: set level to "
                         "block"], None
-            return [f"{', '.join(missing)} did not match a published {level}; spell it as the user wrote it, "
-                    "or use clarify"], None
+            unpublished = [name for name in missing if not resolve_block(name, self.blocks(), None).matches
+                           and not resolve_place(name, self.places, None).matches]
+            if unpublished == missing and places and not _only_coordinates_any(missing):
+                names_text = " and ".join(missing)
+                if task in ("compare_places", "fingerprint"):
+                    # A candidate that is not a published name ("Sri City") is asked for as a site: its location,
+                    # never a guessed block; the published candidates are kept (wave 3, C-07; W3-01).
+                    found = ", ".join(p.label for p in places)
+                    return [], Plan("clarify", task=task, places=places, state=state, level=level,
+                                    families=list(plan.families), clarify_slot="site",
+                                    clarify_question=(f"I found {found}. {names_text} is not a published place name, "
+                                                      "so I need its location: give its coordinates (latitude, "
+                                                      "longitude) or the block it is in."))
+                if len(places) == 1 and task not in ("rank", "screen", "spatial_agreement"):
+                    # A neighbourhood named with its published place ("my area in Chennai ... Velachery"): answer
+                    # for the published place and say there are no values for the smaller name (W3-18).
+                    plan.selection_notes.append(
+                        f"{names_text} is not a published place name, so IRT has no separate values for it; the "
+                        f"values are for the whole of {places[0].label}.")
+                    missing = []
+            if missing:
+                return [f"{', '.join(missing)} did not match a published {level}; spell it as the user wrote it, "
+                        "or use clarify"], None
         if task == "rank" and level == "district" and len(places) == 1:
             # A ranking of one district has nothing to rank (structural, not a reading of the words). Journey J3-07:
             # "Do the same for Wardha district" after a block ranking came back as districts at low reasoning.
@@ -1151,9 +1204,23 @@ class Planner:
             # stays in the plan so a follow-up carries the scope.
             plan.scope_district, plan.state = places[0].district, places[0].state
             state = plan.state
+        if (level == "block" and task in ("rank", "screen") and not state and not wanted and prev is not None
+                and prev.state and prev.level == "block" and "place" not in plan.follow_up_changes):
+            # A follow-up on a block ranking or screen that does not change the area keeps it (C-01; W3-28 asked
+            # "which district?" after an Odisha block ranking).
+            state = plan.state = prev.state
+            if prev.scope_district:
+                plan.scope_district, plan.places = prev.scope_district, list(prev.places)
+                places = plan.places
         if level == "block" and task in ("rank", "screen") and not state:
             return ["a block ranking needs its area: put the district the user names in places, or the state in "
                     "state"], None
+        if (task in SINGLE_PLACE_TASKS and not places and prev is not None and prev.task in ("rank", "screen")
+                and "place" not in plan.follow_up_changes):
+            # "How stable is that list across the models?" after a ranking is about the list, not one place (W3-29).
+            return [f"the previous answer is a {prev.task} with no single place: to check how stable its list is "
+                    "across the climate models, repeat it (same task, state, level and metric); it reports how many "
+                    "models select each place"], None
         if task in SINGLE_PLACE_TASKS and len(places) != 1:
             if not places:
                 return [], Plan("clarify", task=task, state=state, families=list(plan.families),
@@ -1358,6 +1425,8 @@ class Planner:
                 errors.append(f"the user did not state the threshold {threshold['value']:g}; ask for it with clarify")
             else:
                 plan.threshold = Condition(threshold.get("comparator", "≥"), float(threshold["value"]))
+        if plan.task != "method" and not parsed:
+            metrics = self._split_snapshot_mix(plan, metrics)
         if plan.task != "method":
             errors += self._selection_errors(plan, [*metrics, *(m for m, _ in parsed)])
         if errors:
@@ -1413,6 +1482,55 @@ class Planner:
                                                for stat in statistics):
                 return []
         return [m.slug for m in metrics]
+
+    @staticmethod
+    def _earlier_site_names(raw: dict[str, Any], turn: Turn, resolved: dict[str, Any]) -> list[str]:
+        """Read a site named earlier in the conversation ("Plot A") as the block it was placed in (wave 3, C-07).
+
+        Site names are not published places, so a follow-up naming them would otherwise fail place resolution
+        and come back as a question. The matching placements carry over, so the answer repeats where each site
+        fell. When the named sites share one block, a comparison between them is sent back: IRT has one value.
+        """
+        previous = turn.previous
+        earlier = [p for p in _merge_sites(getattr(previous, "known_sites", None) or [],
+                                           getattr(previous, "site_placements", None) or []) if p.place is not None]
+        if not earlier:
+            return []
+        by_name = {p.site.name.strip().lower(): p for p in earlier}
+        names = [n for n in raw.get("places") or [] if isinstance(n, str)]
+        named = [by_name[n.strip().lower()] for n in names if n.strip().lower() in by_name]
+        if not named:
+            return []
+        current = [p for p in resolved.get("placements") or [] if p not in earlier]  # sites given in this message
+        resolved["placements"] = [*current, *[p for i, p in enumerate(named) if p not in named[:i]]]
+        raw["places"] = list(dict.fromkeys(by_name[n.strip().lower()].place.label if n.strip().lower() in by_name
+                                           else n for n in names))
+        raw["level"] = "block"
+        blocks = {p.place.label for p in named}
+        if len(named) >= 2 and len(blocks) == 1 and len(raw["places"]) == 1 and raw.get("task") in (
+                "compare_places", "fingerprint"):
+            sites = " and ".join(p.site.name for p in named)
+            return [f"{sites} are both in {next(iter(blocks))}, so IRT has one value for them and cannot compare "
+                    "them: answer for that one block (for example compare_periods) and say they share its values"]
+        return []
+
+    @staticmethod
+    def _split_snapshot_mix(plan: Plan, metrics: list[MetricEntry]) -> list[MetricEntry]:
+        """Keep one part of a request that mixes flood snapshots with projected measures; hold the other.
+
+        A present-day snapshot and a projection cannot share one analysis. The part of the first metric
+        named is answered (the projected part when the task cannot take snapshots); the other part goes to
+        ``plan.held_metrics`` and is offered as a one-tap follow-up (user decision 2026-12-13, W2-60..62).
+        """
+        plan.held_metrics = []
+        snapshots = [m for m in metrics if m.is_snapshot]
+        if not snapshots or len(snapshots) == len(metrics):
+            return metrics
+        projected = [m for m in metrics if not m.is_snapshot]
+        keep_snapshots = metrics[0].is_snapshot and plan.task in ("rank", "compare_places", "screen")
+        kept, held = (snapshots, projected) if keep_snapshots else (projected, snapshots)
+        plan.held_metrics = [m.slug for m in held]
+        return kept
 
     def _selection_errors(self, plan: Plan, metrics: list[MetricEntry]) -> list[str]:
         """Each chosen metric must be published for the selection; snapshots use their own."""

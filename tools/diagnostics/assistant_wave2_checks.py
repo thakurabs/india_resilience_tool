@@ -25,7 +25,7 @@ from india_resilience_tool.assistant.checks import has_bracketed_code
 
 CONCEPTS_PATH = Path(__file__).resolve().parents[2] / "assistant" / "evaluations" / "label_concepts.json"
 SLOTS = frozenset({"place", "hazard", "hazard_detail", "horizon", "scenario", "level", "purpose", "show_me"})
-HEAT_CONCEPTS = ("hot_days", "hottest_day", "extreme_heat_days", "hot_nights", "warm_spells", "humid_heat",
+HEAT_CONCEPTS = ("hot_days", "hottest_day", "daytime_heat", "extreme_heat_days", "hot_nights", "warm_spells", "humid_heat",
                  "outdoor_work_heat", "heat_stress")
 FLOOD_EXTRA = ("jrc_flood_depth_rp100", "jrc_flood_extent_rp100", "relative_sea_level_change_mm")
 # The bracketed-code rule is shared with the runtime checks (CHG-1123).
@@ -227,7 +227,7 @@ def wave2_checks(item: dict[str, Any], answer: Any, setup_kinds: list[str], setu
                            if places and answered else None)
 
     disclosure = item.get("expect_disclosure")
-    if disclosure and answered:
+    if disclosure and answered and not getattr(plan, "snapshot", False):  # a snapshot discloses nothing (2026-12-13)
         origins = getattr(plan, "origins", {}) or {}
         checks["disclosure_ok"] = all(getattr(origins.get(name), "origin", None) == "default" for name in disclosure)
     else:

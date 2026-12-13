@@ -106,9 +106,12 @@ PROFILE_ROW_NOTES: dict[str, str] = {
         "season. It cannot show dry breaks during the monsoon, which are shorter but matter most for crops and "
         "water. A small change here does not mean drought risk will stay the same."),
 }
+#: Sea level blank inland (user-approved wording 2026-12-13, replacing the district-only text of CHG-1039, which
+#: was wrong for inland blocks of coastal districts such as Satyavedu).
+SEA_LEVEL_BLANK_NOTE = "not on the coast (sea-level rise is published only for coastal districts and coastal blocks)"
 #: Why a profile row is blank when the blank is expected (CHG-1039).
 PROFILE_BLANK_NOTES: dict[str, str] = {
-    "relative_sea_level_change_mm": "not coastal (sea level is published for coastal districts only)",
+    "relative_sea_level_change_mm": SEA_LEVEL_BLANK_NOTE,
 }
 
 #: Ask IRT-only labels where a registry label collides with another metric's everyday name (user ruling
