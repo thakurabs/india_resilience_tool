@@ -220,8 +220,12 @@ buttons, the results table, the model chart and the method notes. Run it from th
 repository root in the Windows `irt` environment, where Ollama is reachable:
 
 ```bash
-chainlit run india_resilience_tool/app/chainlit_app.py
+python -m chainlit run india_resilience_tool/app/chainlit_app.py
 ```
+
+Start it through `python -m` so the repository root is on the import path: the package is
+not installed in the environment, and a bare `chainlit run` fails with
+`ModuleNotFoundError: No module named 'india_resilience_tool'`.
 
 It opens at `http://localhost:8000` (`--port` changes this; `--headless` skips opening a
 browser). Settings live in `.chainlit/config.toml` and the welcome text in `chainlit.md`.
