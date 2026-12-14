@@ -171,6 +171,12 @@ class _LiveTrace(list):
             _LOG.warning("Ask IRT on_step hook failed for step %r", step.get("step"), exc_info=True)
 
 
+def named_site_records(places: list[Place]) -> list[dict[str, Any]]:
+    """Candidates the user named by a published name, as site records beside coordinate sites (C-07)."""
+    return [{"label": p.block or p.district, "input": "name", "lat": None, "lon": None, "state": p.state,
+             "district": p.district, "block": p.block, "status": "placed"} for p in places]
+
+
 def derive_mode(answer: "Answer") -> str:
     """The C-13 mode of an answer from its kind and fields (design §4)."""
     if answer.kind == "clarify":
@@ -197,6 +203,16 @@ def _units(entry: MetricEntry) -> str:
     return "days/year" if entry.units == "days" else entry.units
 
 
+#: Hazard families whose values depend on ground conditions IRT cannot see (C-09 limits).
+FLOOD_FAMILIES = frozenset({"extreme rainfall", "river flooding", "sea level"})
+#: Plain lines for the closed list of limits (journey_wave3_v1 fields.expect_cannot_tell).
+LIMIT_LINES = {
+    "local_drainage": "Local drainage, ground level and flood defences at a site.",
+    "within_block_variation": "Differences inside a block or district: IRT has one value for the whole area.",
+    "site_design": "How a building or plant is designed, cooled or raised.",
+    "design_values": "Design values such as a 1-in-100-year rainfall total; these are not published.",
+    "social_criteria": "Who is affected, local capacity and programme reach; these need local knowledge.",
+}
 #: Limit that lists every place meeting a shortlist note's condition (user decision 2026-12-13).
 SHORTLIST_ALL = 100_000
 
@@ -409,11 +425,14 @@ class Assistant:
             lines = [p.sentence() + "." for p in placements]
             lines += same_block_notes(placements) + [BLOCK_NOTE]
             answer.text = "**Your sites**\n" + "\n".join(f"- {line}" for line in lines) + "\n\n" + answer.text
-            answer.sites = [site_record(p) for p in placements]
+            placed_blocks = {p.place.label for p in placements if p.place is not None}
+            answer.sites = [site_record(p) for p in placements] + named_site_records(
+                [p for p in answer.plan.places if p.label not in placed_blocks])
             answer.same_block_groups = same_block_groups(placements)
             answer.resolution_note = BLOCK_NOTE
             if "within_block_variation" not in answer.cannot_tell:
                 answer.cannot_tell.append("within_block_variation")
+        self._name_limits(answer)
         answer.trace = list(answer.trace)  # a plain list again, for asdict and JSON (CHG-1099)
         answer.stats = stats.answer_record(
             answer, question=question, model_name=getattr(self.model, "name", "unknown"),
@@ -484,8 +503,10 @@ class Assistant:
         if guided or goal_opener:
             return self._guide(question, turn, plan, pending, trace, started)
         if (plan.kind == "clarify" and plan.clarity == "partly_clear" and pending is None and plan.task != "briefing"
-                and plan.clarify_question not in PLACE_QUESTIONS and (plan.places or plan.state)):
-            # (A briefing's own focus question is kept: journey J3-20, 2026-12-12.)
+                and plan.clarify_question not in PLACE_QUESTIONS and plan.clarify_slot is None
+                and (plan.places or plan.state)):
+            # (A briefing's own focus question is kept: journey J3-20, 2026-12-12; so is a code-built site question:
+            # answering without the unpublished candidate would drop it, W3-01.)
             # Partly clear: answer the most likely reading with the standard choices, then offer others (design §1).
             spec = nf.standard_spec(list(plan.places), plan.state, nf.group_of(plan.families))
             standard, _ = self.plan_from_spec(spec) if spec else (None, [])
@@ -579,6 +600,36 @@ class Assistant:
             return
         answer.alternative_readings = readings
         answer.text += "\n\n**Other ways to read your question**\n" + "\n".join(f"- {r['label']}" for r in readings)
+
+    @staticmethod
+    def _name_limits(answer: Answer) -> None:
+        """Name what IRT cannot tell for the kind of answer (C-09 limits, product_direction.md 4.3 and 4.5).
+
+        One rule for every answer, by what it is about: sites and place answers on rain, river flooding or sea
+        level cannot see local drainage or differences inside a block; sites also not their design; a ranking or
+        screen chosen for a programme cannot weigh who is affected or local capacity; a site memo also has no
+        design values. Limits the answer names already are kept; new ones get a short visible line.
+        """
+        plan = answer.plan
+        if plan is None or answer.kind not in ("analysis", "briefing"):
+            return
+        wanted: list[str] = []
+        families = {CARDS_BY_SLUG[m.slug].family for m in plan.metrics if m.slug in CARDS_BY_SLUG}
+        if plan.site_placements:
+            wanted += ["local_drainage", "within_block_variation", "site_design"]
+        if plan.places and (families & FLOOD_FAMILIES or plan.all_hazards or plan.task == "profile"):
+            wanted += ["local_drainage", "within_block_variation"]
+        template = (answer.briefing or {}).get("template")
+        if plan.task in ("rank", "screen") or template == "shortlist_note":
+            wanted.append("social_criteria")
+        if template == "site_memo":
+            wanted += ["local_drainage", "within_block_variation", "site_design", "design_values"]
+        new = [w for w in dict.fromkeys(wanted) if w not in answer.cannot_tell]
+        if not new:
+            return
+        answer.cannot_tell += new
+        if answer.kind == "analysis":
+            answer.text += "\n\n**What IRT cannot tell**\n" + "\n".join(f"- {LIMIT_LINES[w]}" for w in new)
 
     def _offer_held_part(self, answer: Answer, plan: Plan) -> None:
         """Offer the other part of a request mixing a flood snapshot with a projection (user decision 2026-12-13)."""
@@ -689,6 +740,9 @@ class Assistant:
             answer.question_slot = "site"
             answer.options = [{"label": "Type the location (coordinates or block)", "slot": "site", "maps_to": {},
                                "free_text": True}]
+            answer.sites = named_site_records(plan.places) + [
+                {"label": name, "input": "name", "lat": None, "lon": None, "state": None, "district": None,
+                 "block": None, "status": "needs_location"} for name in plan.unplaced_names]
         return answer
 
     def _decline(self, words: str, plan: Plan, trace: list, started: float, previous: Optional[Plan] = None) -> Answer:

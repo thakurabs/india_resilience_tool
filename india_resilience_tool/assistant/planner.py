@@ -487,6 +487,8 @@ class Plan:
     statistic_note: Optional[str] = None
     #: The slot a code-built clarification asks about ("site": the location of a name that is not published).
     clarify_slot: Optional[str] = None
+    #: Names in a site question that are not published places and need a location (wave 3, C-07).
+    unplaced_names: list[str] = field(default_factory=list)
     #: Disclosures the selections need: time after 2080, a horizon under ten years, an unpublished
     #: low-emission scenario (user rulings O1, O3 and P1; CHG-1079).
     selection_notes: list[str] = field(default_factory=list)
@@ -722,7 +724,9 @@ class Planner:
                     labels = [p.place.label for p in placements if p.place is not None]
                     self._site_labels = set(labels)
                     coords = {round(v, 6) for site in sites for v in (site.lat, site.lon)}
+                    # A name inside a site's own name ("Sri City" for "Sri City's main gate") is that site.
                     kept = [n for n in raw.get("places") or [] if n.strip().lower() not in names
+                            and not any(n.strip().lower() in name for name in names)
                             and not _only_coordinates(n, coords)]
                     raw["places"] = list(dict.fromkeys([*kept, *labels]))
                     if labels:
@@ -1152,6 +1156,16 @@ class Planner:
                     families=[f for f in dict.fromkeys(raw.get("families") or []) if f in FAMILIES],
                     follow_up_changes=([c for c in dict.fromkeys(raw.get("follow_up_changes") or [])
                                         if c in FOLLOW_UP_PARTS] if turn.previous is not None else []))
+        if options and turn.pending_question:
+            # A reply to "Which place do you mean?" that writes one option's district ("the one near Pune") picks that
+            # option: a literal name from the code-built options, not a reading of the wording (W3-13).
+            pool = {p.label: p for p in [*self.blocks(), *self.places]}
+            picked = [pool[o] for o in options if o in pool and re.search(
+                rf"(?<!\w){re.escape(pool[o].district)}(?!\w)", turn.question, re.IGNORECASE)]
+            one_name = len({(pool[o].block or pool[o].district) for o in options if o in pool}) == 1
+            if len(picked) == 1 and one_name:  # only when the options are all the same ambiguous name
+                places = plan.places = list(dict.fromkeys([*places, *picked]))
+                options = []
         if options:
             return [], Plan("clarify", task=task, places=places, state=state, level=level,
                             clarify_question="Which place do you mean?", clarify_options=options[:6])
@@ -1172,6 +1186,16 @@ class Planner:
                         "block"], None
             unpublished = [name for name in missing if not resolve_block(name, self.blocks(), None).matches
                            and not resolve_place(name, self.places, None).matches]
+            if unpublished == missing and not places and task not in ("compare_places", "fingerprint", "rank",
+                                                                     "screen", "spatial_agreement"):
+                # The model kept only the unpublished name ("Velachery") although the user also wrote a published
+                # district ("my area in Chennai"): a literal name in the user's words, checked like a stated number.
+                written = list(dict.fromkeys(
+                    p for p in self.places if p.district.lower() not in {m.lower() for m in missing}
+                    and re.search(rf"(?<!\w){re.escape(p.district)}(?!\w)", turn.words, re.IGNORECASE)))
+                if len(written) == 1:
+                    places = plan.places = written
+                    plan.level = level = "district"
             if unpublished == missing and places and not _only_coordinates_any(missing):
                 names_text = " and ".join(missing)
                 if task in ("compare_places", "fingerprint"):
@@ -1179,7 +1203,7 @@ class Planner:
                     # never a guessed block; the published candidates are kept (wave 3, C-07; W3-01).
                     found = ", ".join(p.label for p in places)
                     return [], Plan("clarify", task=task, places=places, state=state, level=level,
-                                    families=list(plan.families), clarify_slot="site",
+                                    families=list(plan.families), clarify_slot="site", unplaced_names=list(missing),
                                     clarify_question=(f"I found {found}. {names_text} is not a published place name, "
                                                       "so I need its location: give its coordinates (latitude, "
                                                       "longitude) or the block it is in."))
@@ -1334,6 +1358,17 @@ class Planner:
         plan.metrics, plan.conditions, plan.threshold, plan.reason = [], [], None, None
         if plan.task in ("screen", "rank") and choice.get("task") in ("screen", "rank"):
             plan.task = choice["task"]  # The model may revise screen/rank after reading the cards.
+        prev = turn.previous
+        carried = ([{"metric": m.slug, "comparator": c.comparator, "value": c.value} for m, c in prev.conditions]
+                   if prev is not None and prev.conditions and prev.task == plan.task
+                   and not {"hazard", "task"} & set(plan.follow_up_changes) else [])
+        if carried and (choice.get("kind") == "clarify" or not choice.get("conditions")):
+            # A follow-up that narrows or re-times a screen keeps its cutoffs: the user stated them in an earlier
+            # turn (W3-32 asked for them again after "Only those in Kalahandi district?").
+            choice = {**choice, "kind": "choose", "metrics": list(dict.fromkeys(c["metric"] for c in carried))
+                      if plan.task == "screen" else (choice.get("metrics") or [m.slug for m in prev.metrics]),
+                      "conditions": carried}
+        earlier_cutoffs = {(c["metric"], float(c["value"])) for c in carried}
         kept = self._kept_metrics(plan, turn)
         if kept and (choice.get("kind") == "clarify" or set(choice.get("metrics") or []) != set(kept)):
             # "And with the mean instead?" changes only a selection: the earlier metric stays (CHG-1069c, D219).
@@ -1397,6 +1432,10 @@ class Planner:
         if plan.task in YEARLY_MODEL_TASKS:
             errors += [f"{m.slug} has no per-model yearly series" for m in metrics if not m.has_yearly_models]
         conditions = choice.get("conditions") or []
+        if plan.task == "screen" and len(conditions) == 1 and len(slugs) == 1:
+            # One stated cutoff ("keep only blocks with more than 2 drought months") is a filtered ranking, not a
+            # screen: structural, the same check the screen rule describes (W3-28 ended in an error, 2026-12-13).
+            plan.task = "rank"
         if plan.task == "screen":
             if len(conditions) < 2 or len({c.get("metric") for c in conditions}) != len(conditions):
                 errors.append('a screen needs "conditions" with one user-stated cutoff per metric, for example '
@@ -1412,7 +1451,7 @@ class Planner:
             if slug not in self.catalogue:
                 errors.append(f"condition metric {slug} is unknown")
                 continue
-            if not _stated(value, turn.words):
+            if not _stated(value, turn.words) and (slug, float(value)) not in earlier_cutoffs:
                 errors.append(f"the user did not state the cutoff {value:g}; ask for it with clarify")
                 continue
             parsed.append((self.catalogue[slug], Condition(item.get("comparator", "≥"), float(value))))

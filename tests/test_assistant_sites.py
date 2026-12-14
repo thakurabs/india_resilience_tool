@@ -136,3 +136,17 @@ def test_a_write_up_after_a_turn_on_some_sites_covers_every_site(bundle) -> None
     assert memo.kind == "briefing"
     assert [p.block for p in memo.plan.places] == ["N1", "N2"]
     assert [p.site.name for p in memo.plan.site_placements] == ["Plant A", "Plant B", "Plant C"]
+
+
+def test_a_reply_naming_one_options_district_picks_that_option(bundle) -> None:  # noqa: F811
+    # W3-13 regression (2026-12-13 run): "The one near Pune" did not settle which Khed, so the question repeated.
+    from test_assistant_loop import _write_blocks
+    _write_blocks(bundle, extra=(("Wardha", "N1", 140.0),))  # a second block named N1, in Wardha district
+    task = {"task": "compare_places", "places": ["N2", "N1"], "level": "block", "families": []}
+    model = _RoutingModel([task, task], {"clarity": "clear", "need": None, "families": [], "term": None, "sites": []})
+    assistant = Assistant(model, bundle, slugs=(*METRICS, FLOOD), warm_up=False)
+    first = assistant.ask("Compare N2 and N1 block across every hazard.")
+    assert first.kind == "clarify" and first.plan.clarify_question == "Which place do you mean?"
+    second = assistant.ask("The one in Wardha.", pending=first.pending)
+    assert second.kind == "analysis" and [(p.block, p.district) for p in second.plan.places] == [
+        ("N2", "Nagpur"), ("N1", "Wardha")]

@@ -1886,6 +1886,8 @@ def test_an_unpublished_candidate_in_a_comparison_is_asked_for_as_a_site(bundle:
     assert answer.kind == "clarify" and answer.question_slot == "site"
     assert [p.district for p in answer.plan.places] == ["Nagpur", "Wardha"] and "Sri City" in answer.text
     assert answer.options and all(o["free_text"] for o in answer.options)
+    assert [(s["label"], s["status"]) for s in answer.sites] == [
+        ("Nagpur", "placed"), ("Wardha", "placed"), ("Sri City", "needs_location")]
 
 
 def test_a_follow_up_without_an_area_keeps_the_state_of_a_block_ranking(bundle: Path) -> None:
@@ -1912,3 +1914,44 @@ def test_list_stability_after_a_ranking_is_not_read_as_one_place(bundle: Path) -
     sent_back = [s for s in second.trace if s["step"] == "task" and s.get("errors")]
     assert sent_back and "how stable its list is" in sent_back[0]["errors"][0]
     assert second.kind == "analysis" and second.plan.task == "rank"
+
+
+def test_a_screen_follow_up_keeps_the_cutoffs_the_user_stated_earlier(bundle: Path) -> None:
+    # W3-32 regression (2026-12-12): a follow-up on a screen asked for the cutoffs again, because the cutoff check read
+    # only the new message.
+    assistant, model = _assistant(bundle, [_task("screen", state="Alpha"), _STATED])
+    first = assistant.ask("Alpha districts with at least 90 hot days and more than 85 drought months")
+    ask = {"kind": "clarify", "metrics": [], "clarify_question": "What cutoffs should I use?", "clarify_options": []}
+    model.replies[:] = [_task("screen", state="Alpha", scenario="ssp585", evidence=_evidence(scenario="stay high"),
+                              follow_up_changes=["scenario"]), ask, "ok", "ok"]
+    second = assistant.ask("And if emissions stay high?", previous=first.remember_plan(None))
+    assert second.kind == "analysis" and second.plan.task == "screen" and second.plan.scenario == "ssp585"
+    assert [(m.slug, c.value) for m, c in second.plan.conditions] == [(SLUG, 90.0), (DROUGHT, 85.0)]
+
+
+def test_a_published_district_written_beside_an_unpublished_name_is_used(bundle: Path) -> None:
+    # W3-18 regression (2026-12-13 run): the model listed only "Velachery", although the user wrote "Chennai".
+    assistant, _ = _assistant(bundle, [_task("profile", places=["Sitabuldi"]), "ok"])
+    answer = assistant.ask("Will my area in Nagpur get hotter? We live in Sitabuldi.")
+    assert answer.kind == "analysis" and [p.district for p in answer.plan.places] == ["Nagpur"]
+    assert "Sitabuldi is not a published place name" in answer.text
+
+
+def test_a_screen_with_one_stated_cutoff_runs_as_a_filtered_ranking(bundle: Path) -> None:
+    # W3-28 regression (2026-12-13 run): "keep only blocks with more than 2 drought months" was planned as a screen with
+    # one condition, rejected three times, and ended in an error.
+    one = _choose(SLUG, conditions=[{"metric": SLUG, "comparator": "≥", "value": 90}])
+    assistant, _ = _assistant(bundle, [_task("screen", state="Alpha"), one, "ok", "ok"])
+    answer = assistant.ask("Keep only Alpha districts with at least 90 extreme heat days.")
+    assert answer.kind == "analysis" and answer.plan.task == "rank"
+    assert [(m.slug, c.value) for m, c in answer.plan.conditions] == [(SLUG, 90.0)]
+
+
+def test_answers_name_their_limits_by_what_they_are_about(bundle: Path) -> None:
+    # C-09 limits (product_direction.md 4.3/4.5): one rule for every answer, not per question.
+    assistant, _ = _assistant(bundle, [_task("rank", state="Alpha", limit=2), _choose(SLUG), "Akola leads."])
+    ranking = assistant.ask("Top 2 districts in Alpha for extreme heat days?")
+    assert ranking.cannot_tell == ["social_criteria"] and "**What IRT cannot tell**" in ranking.text
+    assistant, _ = _assistant(bundle, [_task("compare_places", places=["Nagpur", "Wardha"]), _choose(FLOOD), "ok"])
+    flood = assistant.ask("Compare river flooding in Nagpur and Wardha.")
+    assert {"local_drainage", "within_block_variation"} <= set(flood.cannot_tell)
