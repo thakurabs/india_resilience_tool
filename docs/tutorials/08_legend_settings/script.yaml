@@ -1,4 +1,4 @@
-id: 07_legend_settings
+id: 08_legend_settings
 title: Reading the legend
 target_length_s: 150
 voices:
@@ -73,7 +73,7 @@ segments:
           - { do: click, target: { label: "Open legend settings" }, unless_visible: "Apply Settings" }
           - { do: click, target: { text: "National" } }
           - { do: click, target: { role: button, name: "Apply Settings", exact: true } }
-          - { do: click, target: { label: "Open legend settings" }, if_visible: "Apply Settings" }
+          - { do: click, target: { label: "Open legend settings" }, unless_visible: "Apply Settings" }
 
   - id: s04
     beats:

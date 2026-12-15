@@ -1,12 +1,12 @@
 """YouTube upload pack for the tutorial series: videos, titles, descriptions, tags, thumbnails, captions.
 
 Copies the chosen finished renders (``VIDEOS`` lists the run folder and MP4 for each video, i.e. the
-cast: Aditi teaching, Saurabh and Mahendra alternating as learner, release of 2026-12-13) into one
+cast: Aditi teaching; learners Saurabh, Mahendra and, in video 4, Prathna; release of 2026-12-14) into one
 folder per video, and writes for each: ``title.txt`` (100 characters or fewer), ``description.txt``
 (summary, chapters from the run's ``timeline.json``, series list, AI-voice note), ``tags.txt``
 (500 characters or fewer), a 1280x720 thumbnail from the intro card (``shots/0001_intro.png``) and
-the English captions (``subtitles.srt``). Also writes ``README.txt`` (upload settings) and
-``index.json`` at the top. Videos already copied with the same size are not copied again.
+the English captions (``subtitles.srt``). Also writes ``README.txt`` (upload settings) at the top.
+Nothing in the pack names the speakers (user 2026-12-13: colleagues' names stay private). Videos already copied with the same size are not copied again.
 
 After a re-render, point the video's ``run`` (and ``mp4``) at the new folder and run again.
 
@@ -32,7 +32,7 @@ SITE = "https://irt.resilience.org.in"
 SERIES = "India Resilience Tool: video guides"
 
 VIDEOS = [
-    dict(n=1, run="2026-12-11T22-17-13-378Z_tutorial-01", mp4="video01_minimal.mp4", learner="Saurabh",
+    dict(n=1, run="2026-12-14T07-58-45-066Z_tutorial-01", mp4="video01_first_three_minutes.mp4", learner="Saurabh",
          title="Your first three minutes with the India Resilience Tool",
          hook="New to the India Resilience Tool? In three minutes, find your way around the screen: what the map colours mean, the three panels, the map buttons, and how to start again if you get lost.",
          learn=["What the map and its legend show, including the grey stripes for no data",
@@ -44,7 +44,7 @@ VIDEOS = [
                    "s04": "The three parts of the screen", "s05": "Zooming, hovering and the baseline",
                    "s06": "The map buttons", "s07": "Reset and the Quick Guide", "s08": "What's next"},
          tags=["getting started", "map legend", "climate map India"]),
-    dict(n=2, run="2026-12-13T07-41-03-071Z_tutorial-02", mp4="video02_district_profile.mp4", learner="Mahendra",
+    dict(n=2, run="2026-12-14T08-17-42-888Z_tutorial-02", mp4="video02_district_profile.mp4", learner="Mahendra",
          title="How exposed is my district? Reading a Resilience Profile",
          hook="Find your own district and read its Resilience Profile: how many hot days it can expect by mid-century, how much that changes from the baseline, its rank in the State, the year-by-year trend, and how the possible futures compare. We use Dharwad, in Karnataka, as the example.",
          learn=["Finding a district or block with Search or the lists",
@@ -55,7 +55,7 @@ VIDEOS = [
                    "s04": "Hover cards and the profile", "s05": "Reading the Resilience Profile",
                    "s06": "Trend over time", "s07": "Comparing scenarios", "s08": "What's next"},
          tags=["district climate risk", "Dharwad", "Karnataka", "hot days", "climate projections"]),
-    dict(n=3, run="2026-12-12T06-17-38-449Z_tutorial-03", mp4="video03_choosing_filters.mp4", learner="Saurabh",
+    dict(n=3, run="2026-12-14T08-03-16-979Z_tutorial-03", mp4="video03_choosing_filters.mp4", learner="Saurabh",
          title="Choosing what to look at: hazards, metrics, scenarios and time periods",
          hook="Use the Resilience Filters to change what the map shows: the hazard, the exact measure, the possible future, the time period, how the climate models are combined, and whether you see absolute values or the change from the baseline.",
          learn=["Risk Domain and Metric: the hazard, and the exact measure of it",
@@ -69,7 +69,19 @@ VIDEOS = [
                    "s10": "Resetting, and a tip"},
          first_chapter="The map can show much more",
          tags=["climate scenarios", "SSP", "heatwave", "extreme heat days", "drought", "floods"]),
-    dict(n=4, run="2026-12-13T08-04-12-872Z_tutorial-04", mp4="video04_compare_and_save.mp4", learner="Mahendra",
+    dict(n=4, run="2026-12-14T07-52-59-166Z_tutorial-04", mp4="video04_places_across_states.mp4", learner="Prathna",
+         title="Choosing districts and blocks across several States",
+         hook="Working in more than one State? Choose districts, or blocks, from several States at once: tick the States, pick places in each State's tab or on the map, check what you've chosen, and add them all to your analysis.",
+         learn=["Ticking several States, and the tag each State gets",
+                "The district list's State tabs, and the summary that counts your picks",
+                "Adding a district by clicking it on the map",
+                "Removing a State and its places",
+                "Ranks stay within each place's own State",
+                "Switching to blocks, and why to choose District or Block before adding places"],
+         chapters={"s01": "Places in more than one State", "s02": "Ticking the States", "s03": "Picking districts in each State",
+                   "s04": "On the map", "s05": "Add to Analysis and ranks", "s06": "Blocks across States", "s07": "Recap"},
+         tags=["multiple states", "district selection", "block selection", "Maharashtra", "Karnataka"]),
+    dict(n=5, run="2026-12-14T08-05-18-846Z_tutorial-05", mp4="video05_compare_and_save.mp4", learner="Mahendra",
          title="Compare places and save your work",
          hook="Working across several districts? Build a portfolio, compare the places side by side across scenarios and periods, download the results for your reports, and save the whole analysis to come back to later.",
          learn=["Choosing several places, even from different States",
@@ -82,7 +94,7 @@ VIDEOS = [
                    "s07": "Saving your analysis", "s08": "Recap"},
          skip={"s04"},
          tags=["portfolio analysis", "compare districts", "download climate data"]),
-    dict(n=5, run="2026-12-12T06-56-34-015Z_tutorial-05", mp4="video05_your_own_sites.mp4", learner="Saurabh",
+    dict(n=6, run="2026-12-14T10-18-52-499Z_tutorial-06", mp4="video06_your_own_sites.mp4", learner="Saurabh",
          title="Analyse your own sites by coordinates or from a file",
          hook="Check your own offices, warehouses or project sites. Add a site by its latitude and longitude, or upload a whole list from a CSV, Excel or shapefile, and see each site's climate hazards using the block it falls in.",
          learn=["Coordinate Analysis, and what the warning means",
@@ -93,7 +105,7 @@ VIDEOS = [
          chapters={"s01": "Checking your own sites", "s02": "Coordinate Analysis", "s03": "Adding one site",
                    "s04": "Uploading a file", "s05": "Your sites on the map", "s06": "Add to Analysis"},
          tags=["site screening", "asset climate risk", "coordinates", "CSV upload"]),
-    dict(n=6, run="2026-12-13T08-07-57-330Z_tutorial-06", mp4="video06_ranking_table.mp4", learner="Mahendra",
+    dict(n=7, run="2026-12-13T08-07-57-330Z_tutorial-06", mp4="video06_ranking_table.mp4", learner="Mahendra",
          title="Where do my districts rank? Using the Ranking Table",
          hook="Need exact numbers instead of colours? The Ranking Table lists your chosen districts with their rank in the State, the projected value, the baseline, the change and a five-level band.",
          learn=["Switching from Map View to the Ranking Table",
@@ -103,7 +115,7 @@ VIDEOS = [
          chapters={"s01": "Exact numbers for your districts", "s02": "Opening the Ranking Table",
                    "s03": "Reading the columns", "s04": "Adding rows to My Analysis"},
          tags=["district ranking", "climate data table"]),
-    dict(n=7, run="2026-12-12T07-26-17-000Z_tutorial-07", mp4="video07_legend_settings.mp4", learner="Saurabh",
+    dict(n=8, run="2026-12-14T08-55-30-044Z_tutorial-08", mp4="video08_legend_settings.mp4", learner="Saurabh",
          title="Reading the legend: national and selection-based colour scales",
          hook="The legend settings change what the map colours mean. Learn when to use the national scale, which keeps colours the same across India, and when to use the selection-based scale, which shows small differences between your chosen places.",
          learn=["Map View Mode: National or Selection-based",
@@ -113,7 +125,7 @@ VIDEOS = [
          chapters={"s01": "The legend settings", "s02": "National or Selection-based",
                    "s03": "Trying Selection-based", "s04": "Legend Mode and the legend title"},
          tags=["map legend", "colour scale"]),
-    dict(n=8, run="2026-12-12T07-42-38-609Z_tutorial-08", mp4="video08_key_terms.mp4", learner="Mahendra",
+    dict(n=9, run="2026-12-14T08-15-16-239Z_tutorial-09", mp4="video09_key_terms.mp4", learner="Mahendra",
          title="Key terms used in the India Resilience Tool, in plain language",
          hook="A quick plain-language guide to the words you'll meet in the India Resilience Tool: risk domain, metric, scenario, period, baseline, absolute value and change, mean and median, block, rank, and no data.",
          learn=["Risk domain and metric", "Scenarios and periods", "The baseline, and absolute value versus change",
@@ -131,11 +143,10 @@ README = """INDIA RESILIENCE TOOL: VIDEO GUIDES
 YouTube upload pack, 13 December 2026
 ====================================================================
 
-Eight 1080p tutorial videos. Aditi teaches throughout; the learner alternates:
-Saurabh (videos 1, 3, 5, 7) and Mahendra (videos 2, 4, 6, 8).
-Upload them in number order.
+Nine 1080p tutorial videos, each a conversation between a teacher and a
+learner. Upload them in number order.
 
-  #   Folder                   Length   Learner
+  #   Folder                   Length
 {rows}
 
 
@@ -155,7 +166,7 @@ WHAT EACH FOLDER HOLDS
 
 SETTINGS FOR EVERY VIDEO (YOUTUBE STUDIO)
 --------------------------------------------------------------------
-  Playlist ............ Create "{series}" and add the videos in order, 1 to 8.
+  Playlist ............ Create "{series}" and add the videos in order, 1 to 9.
   Audience ............ No, it's not made for kids.
   Altered content ..... YES. The voices are realistic AI clones of real people,
                         which YouTube requires you to disclose.
@@ -170,7 +181,7 @@ SETTINGS FOR EVERY VIDEO (YOUTUBE STUDIO)
   Licence ............. Standard YouTube Licence
   Comments ............ Your choice. "Hold potentially inappropriate comments
                         for review" is a safe default.
-  Visibility .......... Suggest Unlisted first, check all eight, then make
+  Visibility .......... Suggest Unlisted first, check all nine, then make
                         them Public.
 
 
@@ -210,8 +221,8 @@ def chapters_for(v: dict, timeline: dict) -> list[tuple[str, str]]:
     out: list[tuple[str, str]] = []
     first = True
     for seg, start in starts.items():
-        if seg in v.get("skip", set()):
-            continue
+        if seg in v.get("skip", set()) or (not first and seg not in v["chapters"]):
+            continue  # skipped, or a sub-segment (e.g. "s03b") that belongs to the chapter before it
         if first:
             label = v.get("first_chapter") or v["chapters"][seg]
             out.append(("0:00", label))
@@ -232,7 +243,7 @@ def copy_if_changed(src: Path, dst: Path) -> None:
 
 def readme_text(index: list[dict]) -> str:
     """Plain-text upload guide for the top of the pack."""
-    rows = "\n".join(f"  {e['n']}   {e['folder']:<24} {e['duration']:>5}   {e['learner']}" for e in index)
+    rows = "\n".join(f"  {e['n']}   {e['folder']:<24} {e['duration']:>5}" for e in index)
     return README.format(rows=rows, site=SITE, series=SERIES)
 
 
@@ -259,10 +270,10 @@ def main() -> None:
                         "-vf", "scale=1280:720:flags=lanczos", "-q:v", "2",
                         str(folder / f"{stem}_thumbnail.jpg")], check=True)
 
-        title = f"{v['title']} | IRT video guide {v['n']} of 8"
+        title = f"{v['title']} | IRT video guide {v['n']} of {len(VIDEOS)}"
         assert len(title) <= 100, (len(title), title)
         chaps = chapters_for(v, timeline)
-        nxt = f"Next: video {v['n'] + 1}, \"{titles[v['n'] + 1]}\"." if v["n"] < 8 else \
+        nxt = f"Next: video {v['n'] + 1}, \"{titles[v['n'] + 1]}\"." if v["n"] < len(VIDEOS) else \
             "This is the last video in the series. Start again from video 1 at any time."
         desc = "\n".join([
             v["hook"],
@@ -283,7 +294,7 @@ def main() -> None:
             "futures and time periods.",
             "",
             f"{SERIES}",
-            *[f"{n}. {titles[n]}" for n in range(1, 9)],
+            *[f"{n}. {titles[n]}" for n in range(1, len(VIDEOS) + 1)],
             "",
             "About this video",
             "The voices in this video are AI-generated. They were cloned with Qwen3-TTS, with consent, from "
@@ -298,9 +309,8 @@ def main() -> None:
         (folder / "title.txt").write_text(title + "\n", encoding="utf-8")
         (folder / "description.txt").write_text(desc + "\n", encoding="utf-8")
         (folder / "tags.txt").write_text(", ".join(tags) + "\n", encoding="utf-8")
-        index.append(dict(n=v["n"], folder=folder.name, title=title, duration=ts(dur), learner=v["learner"],
+        index.append(dict(n=v["n"], folder=folder.name, title=title, duration=ts(dur),
                           source=f"qa/runs/{run.name}/{v['mp4']}"))
-    (OUT / "index.json").write_text(json.dumps(index, indent=1), encoding="utf-8")
     (OUT / "README.txt").write_text(readme_text(index), encoding="utf-8", newline="\r\n")
     print(json.dumps(index, indent=1))
 

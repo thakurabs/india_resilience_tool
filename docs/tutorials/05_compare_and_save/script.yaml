@@ -1,4 +1,4 @@
-id: 04_compare_and_save
+id: 05_compare_and_save
 title: Compare places and save your work
 target_length_s: 240
 voices:
@@ -36,7 +36,7 @@ segments:
         expect: [ "3 districts in 1 State" ]
       - say: "Can I mix districts from different States?"
         voice: learner
-      - say: "You can. Pick as many places as you like, from as many States as you like."
+      - say: "You can. The previous video shows how, step by step."
 
   - id: s03
     beats:
@@ -63,6 +63,7 @@ segments:
     beats:
       - say: "Below it is Compare Portfolio."
         spotlight: { text: "Compare Portfolio", grow: true }
+        spotlight_after: true
         actions:
           - { do: scroll, target: { text: "Compare Portfolio" }, align: start }
       - say: "Choose a Risk Domain and one or more metrics. Then tick the scenarios and periods you want."
@@ -82,6 +83,9 @@ segments:
         actions:
           - { do: click, target: { text: "Table" } }
           - { do: scroll, target: { text: "District Name" }, align: center }
+          - { do: scroll, target: { text: "Absolute Change" }, align: center }
+        spotlight: { text: "Index Value", expand: [ 4, 200, 4, 6 ] }
+        spotlight_after: true
         expect: [ "Index Value", "Level of Change" ]
       - say: "Is there a quicker way to see which stands out?"
         voice: learner

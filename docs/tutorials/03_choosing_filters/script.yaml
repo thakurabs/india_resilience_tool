@@ -78,6 +78,7 @@ segments:
         expect: [ "Pessimistic" ]
 
   - id: s06
+    camera: wide
     beats:
       - say: "And the period?"
         voice: learner

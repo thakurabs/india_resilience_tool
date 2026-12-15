@@ -1,4 +1,4 @@
-id: 08_key_terms
+id: 09_key_terms
 title: Key terms
 target_length_s: 180
 voices:
@@ -117,7 +117,7 @@ segments:
       - say: "Last one. What does no data mean?"
         voice: learner
         spotlight: { text: "No data", expand: [ 3, 4, 3, 26 ] }
-      - say: "It means the tool doesn't have a reliable value for that area and that measure. Those areas are shown with grey stripes."
+      - say: "It means the tool doesn't have a reliable value for that area and that measure. On the map, those areas have grey stripes, like this sample in the legend."
         spotlight: { text: "No data", expand: [ 3, 4, 3, 26 ] }
       - say: "Those are the key terms. You can come back to this video at any time."
         drift: true

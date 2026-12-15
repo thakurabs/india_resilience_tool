@@ -1,4 +1,4 @@
-id: 05_your_own_sites
+id: 06_your_own_sites
 title: Analyse your own sites
 target_length_s: 210
 voices:
@@ -50,11 +50,21 @@ segments:
           - { do: type, target: { placeholder: "Site 1" }, value: "Site A - Hubballi", cps: 9 }
       - say: "How do I know I typed it correctly?"
         voice: learner
-      - say: "Click Show on Map, and check that the pin lands in the right place."
+      - say: "Click Show on Map."
         spotlight: { role: button, name: "Show on Map", exact: true }
-        act_after: 1.2
+        act_after: 0.6
         actions:
           - { do: click, target: { role: button, name: "Show on Map", exact: true } }
+
+  - id: s03b
+    beats:
+      - say: "A small purple dot marks the site. Check that it's in the right place."
+        spotlight: { css: ".maplibregl-marker", expand: [ 12, 12, 12, 12 ] }
+        actions:
+          - { do: zoom_in, target: { css: ".maplibregl-marker" }, scale: 2.4, duration_s: 4.5 }
+
+  - id: s03c
+    beats:
       - say: "If it looks right, click Add Coordinate. The site joins your list, with the block it falls in."
         spotlight: { role: button, name: "Add Coordinate", exact: true }
         act_after: 1.8
@@ -89,12 +99,20 @@ segments:
           - { do: click, target: { role: button, name: "Upload", exact: true } }
       - say: "Each site is listed in the panel, with buttons to zoom to it or remove it."
         spotlight: { label: "Zoom to Site A - Hubballi, Hubali Urban", grow: true }
-      - say: "Some pins have numbers on them."
+
+  - id: s05b
+    beats:
+      - say: "So each purple dot is one of them?"
         voice: learner
-        drift: true
-      - say: "Nearby pins are grouped, and the number shows how many sites each group holds."
-        drift: true
-      - say: "Click a pin to see which block, district and State it's in. View Profile then opens the Resilience Profile for that block."
+        spotlight: { css: ".maplibregl-marker", expand: [ 14, 14, 14, 14 ] }
+        actions:
+          - { do: zoom_in, target: { css: ".maplibregl-marker" }, scale: 2.0, duration_s: 7 }
+      - say: "Yes. Each dot is one site, and the block it falls in is outlined in white."
+        spotlight: { css: ".maplibregl-marker", expand: [ 14, 14, 14, 14 ] }
+
+  - id: s05c
+    beats:
+      - say: "Click a dot to see which block, district and State it's in. View Profile then opens the Resilience Profile for that block."
         act_after: 0.6
         actions:
           - { do: click, target: { map: "Belagavi", lnglat: [ 74.4977, 15.8497 ] } }
@@ -102,10 +120,10 @@ segments:
   - id: s06
     beats:
       - say: "Click Add to Analysis to send all your sites to My Analysis."
-        spotlight: { role: button, name: "Add to Analysis", exact: true }
+        spotlight: { css: ".dashboard-sidebar button:has-text('Add to Analysis')" }
         act_after: 1.6
         actions:
-          - { do: click, target: { role: button, name: "Add to Analysis", exact: true } }
+          - { do: click, target: { css: ".dashboard-sidebar button:has-text('Add to Analysis')" } }
           - { do: open_right_panel, tab: "My Analysis" }
         expect: [ "My Portfolio" ]
       - say: "So I can compare and save them, like the districts?"

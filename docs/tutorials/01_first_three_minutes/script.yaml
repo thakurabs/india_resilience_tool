@@ -82,9 +82,9 @@ segments:
 
   - id: s05
     beats:
-      - say: "Can I zoom in on the map?"
+      - say: "How do I zoom in on the map?"
         voice: learner
-      - say: "Yes. Drag and scroll, like any online map, or use these buttons."
+      - say: "Drag and scroll, like any online map, or use these buttons."
         spotlight: { label: "Zoom in", expand: [ 2, 2, 40, 2 ] }
         act_after: 1.6
         actions:

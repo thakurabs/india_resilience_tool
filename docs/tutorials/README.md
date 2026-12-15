@@ -18,11 +18,16 @@ voices as drafts. None is approved to publish yet.
 | 1 | `01_first_three_minutes/` | Your first three minutes | 2.5 min |
 | 2 | `02_district_profile/` | How exposed is my district? | 3 min |
 | 3 | `03_choosing_filters/` | Choosing what to look at | 3.5 min |
-| 4 | `04_compare_and_save/` | Compare places and save your work | 4 min |
-| 5 | `05_your_own_sites/` | Analyse your own sites | 3 min |
-| 6 | `06_ranking_table/` | Where do my districts rank? | 2 min |
-| 7 | `07_legend_settings/` | Reading the legend | 2 min |
-| 8 | `08_key_terms/` | Key terms (two voices: a learner asks, the narrator answers) | 3 min |
+| 4 | `04_places_across_states/` | Choosing places across States | 3.5 min |
+| 5 | `05_compare_and_save/` | Compare places and save your work | 4 min |
+| 6 | `06_your_own_sites/` | Analyse your own sites | 3 min |
+| 7 | `07_ranking_table/` | Where do my districts rank? | 2 min |
+| 8 | `08_legend_settings/` | Reading the legend | 2 min |
+| 9 | `09_key_terms/` | Key terms (two voices: a learner asks, the narrator answers) | 3 min |
+
+Renumbered 2026-12-14 (CHG-1160): video 4 is new (districts and blocks from more than one
+State, user request). Notes below dated before 2026-12-14 that say "video 4" to "video 8" mean
+today's videos 5 to 9.
 
 Share/Download and Curated Data Sets are left out until the defects in
 `qa/reports/us-share-feature.md` and `qa/reports/us-curated-datasets-flow.md`
@@ -57,6 +62,8 @@ are fixed.
   lines no speaker read showed room noise in the recording is the main difference; Sandra's
   voice is not usable. **Cast: Aditi teaches in all eight videos; Saurabh and Mahendra
   alternate as the learner** (01, 03, 05, 07 Saurabh; 02, 04, 06, 08 Mahendra).
+- Casting (2026-12-14): Prathna is the learner in the new video 4; the other videos keep their
+  learners (now 01, 03, 06, 08 Saurabh; 02, 05, 07, 09 Mahendra).
 - Voice generation (2026-12-11): never time-stretch or pitch-shift a clone (it distorted the
   voices); pick among natural takes instead. Speaker gaps of at least 1 s; music about 12 dB
   under the narration.

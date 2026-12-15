@@ -32,8 +32,8 @@ segments:
         actions:
           - { do: click, target: { label: "Expand administrative analysis" }, optional: true }
           - { do: wait, s: 1.0 }
-          - { do: type, target: { placeholder: "Search Geography" }, value: "Pune", cps: 6 }
-        expect: [ "DISTRICTS", "BLOCKS", "Pune City" ]
+          - { do: type, target: { placeholder: "Search Geography" }, value: "Dharwad", cps: 6 }
+        expect: [ "DISTRICTS", "BLOCKS" ]
       - say: "What's a block?"
         voice: learner
         spotlight: { contains: "BLOCKS", expand: [ 4, 120, 40, 4 ] }
@@ -116,16 +116,17 @@ segments:
         act_after: 2.6
         actions:
           - { do: click, target: { text: "Show model members" } }
-          - { do: wait, s: 2.5 }
-          - { do: click, target: { text: "Show model members" } }
       - say: "Why would I want that?"
         voice: learner
       - say: "The spread shows how closely the models agree. A narrow spread means more confidence."
 
   - id: s07
     beats:
-      - say: "And if the future turns out worse?"
+      - say: "What if the future turns out worse?"
         voice: learner
+        act_after: 0.4
+        actions:
+          - { do: click, target: { text: "Show model members" } }
       - say: "Scenario comparison puts the possible futures side by side."
         act_after: 0.6
         actions:
