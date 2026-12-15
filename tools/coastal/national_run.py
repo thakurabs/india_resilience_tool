@@ -1,0 +1,997 @@
+"""National static coastal inundation run (CHG-0812): levels, flooding, admin tables.
+
+For each COAST-RP point near the requested tiles the design water level, in the
+terrain's EGM2008 reference, is
+
+    level = RP100 (+ INCOIS uplift for the upper estimate)
+            + (DTU21 mean sea surface - EGM2008 geoid) + epoch offset
+            + AR6 relative sea-level rise for the scenario (0 for the baseline)
+
+Each ocean cell takes the level of its nearest COAST-RP point. Where COAST-RP has
+no nearby point (Lakshadweep, CHG-0813), the spec's ``proxy_points`` place flagged
+copies of a named COAST-RP point on each island, so the vertical offset, sea-level
+rise and island uplift are taken at the islands themselves. Flooding uses, by
+spec ``flood_mode``:
+
+* ``max_surface`` (default, CHG-0811..0819): ``bathtub.attenuated_flood``, the highest
+  water surface reachable from the sea, falling at ``rate_m_per_km``;
+* ``local_level`` (CHG-0956, Climate Central's method): ``bathtub.local_level_flood``,
+  where every cell is judged against the level of ITS OWN nearest COAST-RP point and
+  must connect to the sea through such cells; a higher level from another stretch of
+  coast never spreads onto lower-level coast. Needs rate 0 for every run.
+  ``local_level_interp`` (CHG-0957) sets how each cell's own level is made from the
+  points: ``nearest`` (v5; steps at the borders between points' areas) or ``shepard``
+  (default for new specs: a smooth blend of all points within ``local_level_radii_deg``
+  [1, 2] degrees, weights ((R-d)/(R d))^2 falling to 0 at R, the outer radius weighted by
+  ``local_level_weak_weight``; continuous wherever a point lies within the outer radius).
+  ``exclude_points`` (CHG-0959) maps COAST-RP indices to a reason; those points stay in
+  ``levels.csv`` (flagged ``excluded``) but set no water level anywhere.
+  ``terrain_adjustment`` (CHG-0961, sensitivity runs only) is a raster in metres subtracted
+  from DeltaDTM (positive = DeltaDTM too high), resampled bilinearly; absent = no change.
+
+Terrain is DeltaDTM, with open water = DeltaDTM water classes plus the GEDTM30 water
+mask. Tiles are run with a halo from neighbouring tiles so water can cross tile
+edges; only each tile's core is written and counted.
+
+Outputs in ``work_dir`` (git-ignored scratch):
+    levels.csv                          per COAST-RP point, every scenario and bound
+    depth/{scenario}__{bound}/{tile}.tif   max depth on land, m (0 dry, NoData water/unknown)
+    blocks.csv, districts.csv           flooded area/share per admin unit, area already
+                                        wet at yearly high water (COAST-RP RP1) and the
+                                        area beyond it, plus the riverine co-exposure
+                                        flag (blocks)
+    surface/{run}/{tile}.tif            stored water surface near tile edges (int16 cm),
+                                        used to pass water between tiles (CHG-0813d)
+    run.json                            inputs, hashes, settings, timings and exchange passes
+
+Optional spec blocks (CHG-0813c):
+    mdt_outlier       replace MSL-offset outliers by the median of neighbouring points
+    separate_areas    polygons (e.g. the Rann of Kutch salt flats) whose flooding is
+                      reported in separate columns and left out of the main areas
+    population        WorldPop raster; adds people on flooded land per run
+    comparison_runs   extra runs (e.g. annual flood + SLR, with or without the inland
+                      drop) for comparison with published screening studies
+
+Usage:
+    python -m tools.coastal.national_run --spec examples/coastal/national_odisha.yml [--dry-run]
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import time
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import yaml
+
+from tools.coastal import bathtub, pipeline
+
+PERIOD_YEAR = {"2020-2040": 2030, "2040-2060": 2050, "2060-2080": 2070}
+BOUNDS = ("lower", "upper")
+COMPARISON = "comparison"
+REFERENCE = ("yearly_high_water", "rp1")
+NODATA = -9999.0
+FLOOD_MODES = ("max_surface", "local_level")
+LEVEL_INTERPS = ("nearest", "shepard")
+
+
+def read_spec(path: Path) -> dict:
+    """Load the run spec; resolve paths relative to the spec file."""
+    spec = yaml.safe_load(path.read_text())
+    base = path.resolve().parent
+    for key in ("work_dir", "sources_dir", "admin_dir", "coast_rp_points", "incois",
+                "slr_master_dir", "riverine_extent_dir"):
+        spec[key] = (base / spec[key]).resolve()
+    spec["reuse_tiles"] = {k: str((base / v).resolve()) for k, v in spec.get("reuse_tiles", {}).items()}
+    if spec.get("proxy_points"):
+        spec["proxy_points"]["source"] = (base / spec["proxy_points"]["source"]).resolve()
+    spec["separate_areas"] = {k: (base / v).resolve() for k, v in spec.get("separate_areas", {}).items()}
+    if spec.get("population"):
+        spec["population"] = (base / spec["population"]).resolve()
+    if spec.get("terrain_adjustment"):
+        spec["terrain_adjustment"] = (base / spec["terrain_adjustment"]).resolve()
+    if not spec["tiles"] or spec["rate_m_per_km"] < 0 or spec["halo_deg"] <= 0:
+        raise ValueError("Need tiles, a non-negative rate and a positive halo")
+    mode = spec.setdefault("flood_mode", "max_surface")
+    if mode not in FLOOD_MODES:
+        raise ValueError(f"flood_mode must be one of {FLOOD_MODES}, got {mode!r}")
+    if mode == "local_level":
+        rates = [spec["rate_m_per_km"]] + [cr.get("rate_m_per_km", 0.0) for cr in spec.get("comparison_runs", [])]
+        if any(float(r) != 0.0 for r in rates):
+            raise ValueError("flood_mode local_level has no inland drop: every rate_m_per_km must be 0")
+    interp = spec.setdefault("local_level_interp", "nearest")
+    if interp not in LEVEL_INTERPS:
+        raise ValueError(f"local_level_interp must be one of {LEVEL_INTERPS}, got {interp!r}")
+    if interp != "nearest" and mode != "local_level":
+        raise ValueError("local_level_interp applies only to flood_mode local_level")
+    radii = spec.setdefault("local_level_radii_deg", [1.0, 2.0])
+    if len(radii) != 2 or not 0 < radii[0] < radii[1]:
+        raise ValueError("local_level_radii_deg must be [inner, outer] with 0 < inner < outer")
+    spec.setdefault("local_level_weak_weight", 0.01)
+    spec.setdefault("local_level_step_cells", 10)
+    spec.setdefault("local_level_k", 48)
+    excl = spec.setdefault("exclude_points", {}) or {}
+    if not isinstance(excl, dict) or any(not str(v).strip() for v in excl.values()):
+        raise ValueError("exclude_points must map a COAST-RP index to a non-empty reason")
+    spec["exclude_points"] = {int(k): str(v) for k, v in excl.items()}
+    return spec
+
+
+def region_bounds(spec: dict) -> list[float]:
+    """Window covering every tile plus halo and a margin for COAST-RP point lookup."""
+    from tools.coastal.national_sources import tile_bounds
+
+    b = np.array([tile_bounds(t, spec["halo_deg"]) for t in spec["tiles"]])
+    pad = spec.get("point_margin_deg", 0.5)
+    return [float(b[:, 0].min() - pad), float(b[:, 1].min() - pad),
+            float(b[:, 2].max() + pad), float(b[:, 3].max() + pad)]
+
+
+def reference_dir(spec: dict) -> Path:
+    """Folder for this region's geoid and mean-sea-surface windows.
+
+    Named after the region bounds so that different states never share (or
+    silently reuse) each other's windows.
+    """
+    w, s, e, n = region_bounds(spec)
+    return spec["sources_dir"] / "reference" / f"lon{w:.2f}_{e:.2f}_lat{s:.2f}_{n:.2f}"
+
+
+def scenarios(spec: dict) -> list[dict]:
+    """Baseline (no added SLR) plus each SSP x period requested."""
+    out = [{"name": "baseline", "ssp": None, "period": None, "year": None}]
+    for ssp in spec["ssps"]:
+        for period in spec["periods"]:
+            out.append({"name": f"{ssp}_{PERIOD_YEAR[period]}", "ssp": ssp, "period": period,
+                        "year": PERIOD_YEAR[period]})
+    return out
+
+
+def _sample(lat_axis: np.ndarray, lon_axis: np.ndarray, grid: np.ndarray, lat, lon) -> np.ndarray:
+    from scipy.interpolate import RegularGridInterpolator
+
+    if lat_axis[0] > lat_axis[-1]:
+        lat_axis, grid = lat_axis[::-1], grid[::-1]
+    f = RegularGridInterpolator((lat_axis, lon_axis), grid, bounds_error=True)
+    return f(np.column_stack([lat, lon]))
+
+
+def msl_above_geoid(spec: dict, lat: np.ndarray, lon: np.ndarray,
+                    ref: Path | None = None) -> tuple[np.ndarray, np.ndarray]:
+    """Mean sea level above the EGM2008 geoid near each point, plus the epoch offset (m).
+
+    DTU21 MSS minus EGM2008 is unreliable right at the shore (altimetry land
+    contamination: 0.47 m at a Ganjam point that reads 0.91 m 7 km offshore), so
+    the value is the median over DTU21 sea cells in an annulus around the point
+    (``mdt_annulus_km``, default 10-30 km). Sea = GEDTM30 water mask class 2 at
+    the cell centre, from the downloaded tile crops.
+
+    Returns:
+        (offset per point, number of sea cells used per point; a point below
+        ``mdt_min_cells`` takes the value of the nearest point that has enough)
+    """
+    import rasterio
+
+    ref = ref or reference_dir(spec)
+    d = np.load(ref / "dtu21_mss.npz")
+    with rasterio.open(ref / "egm2008_geoid.tif") as g:
+        a = g.read(1).astype(float)
+        gy = g.transform.f + (np.arange(g.height) + 0.5) * g.transform.e
+        gx = g.transform.c + (np.arange(g.width) + 0.5) * g.transform.a
+    glat, glon = np.meshgrid(d["lat"], d["lon"], indexing="ij")
+    mdt = d["mss"] - _sample(gy, gx, a, glat.ravel(), glon.ravel()).reshape(glat.shape)
+    sea = np.zeros(glat.shape, dtype=bool)
+    for crop in sorted((spec["sources_dir"] / "gedtm_mask").glob("*.tif")):
+        with rasterio.open(crop) as m:
+            rows, cols = rasterio.transform.rowcol(m.transform, glon.ravel(), glat.ravel())
+            rows, cols = np.asarray(rows), np.asarray(cols)
+            ok = (rows >= 0) & (rows < m.height) & (cols >= 0) & (cols < m.width)
+            band = m.read(1)
+            hit = np.zeros(glat.size, dtype=bool)
+            hit[ok] = band[rows[ok], cols[ok]] == 2
+            sea |= hit.reshape(glat.shape)
+    inner, outer = spec.get("mdt_annulus_km", [10.0, 30.0])
+    out, used = np.full(len(lat), np.nan), np.zeros(len(lat), dtype=int)
+    for i, (la, lo) in enumerate(zip(lat, lon)):
+        dist = np.hypot((glon - lo) * 111.32 * np.cos(np.radians(la)), (glat - la) * 110.574)
+        sel = sea & (dist >= inner) & (dist <= outer) & np.isfinite(mdt)
+        used[i] = int(sel.sum())
+        if used[i] >= spec.get("mdt_min_cells", 20):
+            out[i] = float(np.median(mdt[sel]))
+    good = np.isfinite(out)
+    if not good.any():
+        raise ValueError("No point has enough sea cells for the MSL offset")
+    # Points at the edge of the downloaded crops take the nearest good point's
+    # value; they are flagged with used == 0 or below the minimum in levels.csv.
+    for i in np.flatnonzero(~good):
+        dist = np.hypot((lon[good] - lon[i]) * np.cos(np.radians(lat[i])), lat[good] - lat[i])
+        out[i] = out[good][np.argmin(dist)]
+    return out + spec["epoch_offset_m"], used
+
+
+def replace_offset_outliers(lat: np.ndarray, lon: np.ndarray, offset: np.ndarray, radius_km: float,
+                            tol_m: float, min_neighbours: int = 3,
+                            max_iter: int = 10) -> tuple[np.ndarray, np.ndarray]:
+    """Replace mean-sea-level offsets that disagree with their neighbours (CHG-0813c).
+
+    Mean sea level above the geoid varies smoothly along a coast (typically a few
+    cm between points 20-60 km apart), so a point far from the median of its
+    neighbours within ``radius_km`` points to a geoid or mean-sea-surface error
+    (seen in Palk Bay, 2026-11-07). Iterative: flagged points are left out of
+    their neighbours' medians, so a cluster of bad points cannot hide itself.
+    Points with fewer than ``min_neighbours`` usable neighbours are left as they are.
+
+    Returns:
+        (offsets with outliers replaced by their neighbour median, replaced flag)
+    """
+    lat, lon, out = np.asarray(lat, float), np.asarray(lon, float), np.asarray(offset, float).copy()
+    dist = np.hypot((lon[None, :] - lon[:, None]) * 111.32 * np.cos(np.radians(lat[:, None])),
+                    (lat[None, :] - lat[:, None]) * 110.574)
+    near = (dist <= radius_km) & (dist > 0)
+    bad = np.zeros(len(out), dtype=bool)
+    for _ in range(max_iter):
+        new = False
+        med = np.full(len(out), np.nan)
+        for i in range(len(out)):
+            sel = near[i] & ~bad
+            if sel.sum() >= min_neighbours:
+                med[i] = np.median(offset[sel])
+        for i in np.flatnonzero(~bad & np.isfinite(med)):
+            if abs(offset[i] - med[i]) > tol_m:
+                bad[i] = new = True
+        if not new:
+            break
+    for i in np.flatnonzero(bad):
+        sel = near[i] & ~bad
+        if sel.sum() >= 1:
+            out[i] = float(np.median(offset[sel]))
+    return out, bad
+
+
+def point_slr_mm(spec: dict, points: pd.DataFrame) -> pd.DataFrame:
+    """AR6 relative SLR (published IRT district medians, mm) at each point's nearest coastal district."""
+    import geopandas as gpd
+
+    states = sorted(points.state.unique())
+    frames = []
+    for state in states:
+        f = spec["slr_master_dir"] / f"state={state}.parquet"
+        if f.is_file():
+            frames.append(pd.read_parquet(f))
+    slr = pd.concat(frames, ignore_index=True)
+    cols = [c for c in slr.columns if c.endswith("__median")]
+    slr = slr.dropna(subset=cols, how="all")
+    districts = gpd.read_file(spec["admin_dir"] / "districts_4326.geojson")
+    districts["k"] = districts.state_name.str.lower() + "|" + districts.district_name.str.lower()
+    slr["k"] = slr.state.str.lower() + "|" + slr.district.str.lower()
+    coastal = districts.merge(slr[["k", *cols]], on="k", how="inner")
+    if coastal.empty:
+        raise ValueError("No coastal district carries sea-level-rise values")
+    pts = gpd.GeoDataFrame(points, geometry=gpd.points_from_xy(points.lon, points.lat), crs="EPSG:4326")
+    j = gpd.sjoin_nearest(pts.to_crs("EPSG:7755"), coastal.to_crs("EPSG:7755")[["k", *cols, "geometry"]],
+                          how="left", distance_col="slr_district_dist_m")
+    j = j[~j.index.duplicated(keep="first")]
+    return j[["k", "slr_district_dist_m", *cols]].rename(columns={"k": "slr_district"})
+
+
+def proxy_points(spec: dict) -> pd.DataFrame:
+    """Flagged copies of a COAST-RP point placed where COAST-RP has none (CHG-0813).
+
+    Spec block::
+
+        proxy_points:
+          source: <global COAST-RP table with coast_rp_index, lon, lat, station, return periods>
+          groups:
+            - {state: Lakshadweep, coast_rp_index: 9804, sites: {Minicoy: [8.28, 73.05], ...}}
+
+    Each site gets the source point's return-period levels at the site's own
+    location. ``proxy_of`` and ``proxy_distance_km`` (to the source point) flag them.
+
+    Returns:
+        Rows in the ``coast_rp_points`` layout plus the flag columns; empty if none.
+    """
+    block = spec.get("proxy_points")
+    if not block:
+        return pd.DataFrame()
+    src = pd.read_csv(block["source"])
+    rows = []
+    for group in block["groups"]:
+        match = src[src.coast_rp_index == group["coast_rp_index"]]
+        if len(match) != 1:
+            raise ValueError(f"Proxy source point {group['coast_rp_index']} not found exactly once")
+        s = match.iloc[0]
+        for name, (lat, lon) in group["sites"].items():
+            dist = float(np.hypot((lon - s.lon) * 111.32 * np.cos(np.radians(lat)), (lat - s.lat) * 110.574))
+            rows.append({**s.to_dict(), "lat": float(lat), "lon": float(lon), "state": group["state"],
+                         "station": f"{s.station}_proxy_{name}", "dist_m": np.nan,
+                         "proxy_of": int(s.coast_rp_index), "proxy_site": name,
+                         "proxy_distance_km": round(dist, 1)})
+    return pd.DataFrame(rows)
+
+
+def flag_excluded_points(pts: pd.DataFrame, exclude: dict[int, str]) -> pd.DataFrame:
+    """Mark COAST-RP points the spec leaves out (CHG-0959); they stay listed in levels.csv.
+
+    Raises:
+        ValueError: if a listed index is not among the region's points.
+    """
+    pts = pts.copy()
+    idx = pts.coast_rp_index.astype("Int64")
+    missing = sorted(set(exclude) - set(idx.dropna().astype(int)))
+    if missing:
+        raise ValueError(f"exclude_points not found among the region's COAST-RP points: {missing}")
+    hit = idx.isin(list(exclude)).fillna(False).to_numpy(bool)
+    pts["excluded"] = hit
+    pts["exclude_reason"] = [exclude.get(int(i), "") if h else "" for i, h in zip(idx.fillna(-1), hit)]
+    return pts
+
+
+def used_points(levels: pd.DataFrame) -> pd.DataFrame:
+    """Points that set water levels: all but the excluded ones, re-indexed 0..n-1."""
+    if "excluded" not in levels:
+        return levels
+    return levels[~levels.excluded.astype(bool)].reset_index(drop=True)
+
+
+def point_levels(spec: dict) -> pd.DataFrame:
+    """Design levels (EGM2008 reference) for every point, scenario and bound."""
+    region = region_bounds(spec)
+    pts = pd.read_csv(spec["coast_rp_points"])
+    pts = pts[pts.lon.between(region[0], region[2]) & pts.lat.between(region[1], region[3])]
+    pts = pd.concat([pts, proxy_points(spec)], ignore_index=True)
+    for col in ("proxy_of", "proxy_site", "proxy_distance_km"):
+        if col not in pts:
+            pts[col] = np.nan
+    if pts.empty:
+        raise ValueError("No COAST-RP points in the region")
+    gauges = yaml.safe_load(spec["incois"].read_text())["gauges"]
+    pts["rp100_m"] = pts["100"].astype(float)
+    pts["uplift_m"] = bathtub.upper_uplift(pts.to_dict("records"), gauges)
+    pts["msl_above_geoid_m"], pts["msl_offset_sea_cells"] = msl_above_geoid(
+        spec, pts.lat.to_numpy(), pts.lon.to_numpy())
+    pts["msl_above_geoid_raw_m"] = pts.msl_above_geoid_m
+    pts["msl_offset_replaced"] = False
+    if spec.get("mdt_outlier"):
+        o = spec["mdt_outlier"]
+        pts["msl_above_geoid_m"], pts["msl_offset_replaced"] = replace_offset_outliers(
+            pts.lat.to_numpy(), pts.lon.to_numpy(), pts.msl_above_geoid_raw_m.to_numpy(),
+            o["radius_km"], o["tol_m"], o.get("min_neighbours", 3))
+    pts = pd.concat([pts, point_slr_mm(spec, pts)], axis=1)
+    # Reference: land already wet at a typical yearly high water (COAST-RP RP1, no
+    # added SLR). Tidal flats and marshes that DeltaDTM classes as land fall here.
+    pts[f"level_msl_m__{REFERENCE[0]}__{REFERENCE[1]}"] = pts["1"].astype(float)
+    pts[f"level_egm2008_m__{REFERENCE[0]}__{REFERENCE[1]}"] = pts["1"].astype(float) + pts.msl_above_geoid_m
+    for sc in scenarios(spec):
+        if sc["ssp"] is None:
+            slr_m = np.zeros(len(pts))
+        else:
+            col = f"relative_sea_level_change_mm__{sc['ssp']}__{sc['period']}__median"
+            slr_m = pts[col].to_numpy(float) / 1000.0
+            if not np.isfinite(slr_m).all():
+                raise ValueError(f"Missing sea-level rise for {sc['name']} at some points")
+        pts[f"slr_m__{sc['name']}"] = slr_m
+        for bound in BOUNDS:
+            above_msl = pts.rp100_m + (pts.uplift_m if bound == "upper" else 0.0) + slr_m
+            pts[f"level_msl_m__{sc['name']}__{bound}"] = above_msl
+            pts[f"level_egm2008_m__{sc['name']}__{bound}"] = above_msl + pts.msl_above_geoid_m
+    for cr in spec.get("comparison_runs", []):
+        slr_m = np.zeros(len(pts))
+        if cr.get("ssp"):
+            slr_m = pts[f"relative_sea_level_change_mm__{cr['ssp']}__{cr['period']}__median"].to_numpy(float) / 1000.0
+            if not np.isfinite(slr_m).all():
+                raise ValueError(f"Missing sea-level rise for comparison run {cr['name']}")
+        above_msl = pts[str(cr["return_period"])].astype(float) + slr_m
+        pts[f"level_msl_m__{cr['name']}__{COMPARISON}"] = above_msl
+        pts[f"level_egm2008_m__{cr['name']}__{COMPARISON}"] = above_msl + pts.msl_above_geoid_m
+    return flag_excluded_points(pts, spec.get("exclude_points", {}))
+
+
+def separate_mask(spec: dict, m: dict) -> np.ndarray:
+    """Index (1-based) of the separate area covering each tile-core cell; 0 = none."""
+    import geopandas as gpd
+    from rasterio.features import rasterize
+
+    c = m["core"]
+    t = m["transform"] * m["transform"].translation(int(c.col_off), int(c.row_off))
+    shape = (int(c.height), int(c.width))
+    out = np.zeros(shape, dtype=np.uint8)
+    for k, path in enumerate(spec["separate_areas"].values(), start=1):
+        geoms = list(gpd.read_file(path).to_crs("EPSG:4326").geometry)
+        out = np.where(rasterize(((g, k) for g in geoms), out_shape=shape, transform=t, fill=0,
+                                 dtype="uint8") > 0, k, out).astype(np.uint8)
+    return out
+
+
+def people_grid(spec: dict, m: dict, area: np.ndarray) -> np.ndarray:
+    """People per tile-core cell from the population raster, spread evenly within source cells."""
+    import rasterio
+    from rasterio.warp import Resampling, reproject
+    from rasterio.windows import from_bounds
+
+    c = m["core"]
+    t = m["transform"] * m["transform"].translation(int(c.col_off), int(c.row_off))
+    h, w = int(c.height), int(c.width)
+    west, north = t.c, t.f
+    east, south = west + w * t.a, north + h * t.e
+    density = np.zeros((h, w), dtype=float)
+    with rasterio.open(spec["population"]) as src:
+        win = from_bounds(west - 0.02, south - 0.02, east + 0.02, north + 0.02, src.transform).round_offsets().round_lengths()
+        pop = src.read(1, window=win, masked=True, boundless=True, fill_value=0).astype(float).filled(0.0)
+        st = src.window_transform(win)
+        lat = st.f + (np.arange(pop.shape[0]) + 0.5) * st.e
+        cell = (abs(st.a) * 111_320.0 * np.cos(np.radians(lat)))[:, None] * (abs(st.e) * 110_574.0)
+        reproject(np.clip(pop, 0, None) / cell, density, src_transform=st, src_crs=src.crs, dst_transform=t,
+                  dst_crs=m["crs"], resampling=Resampling.average)
+    return density * area
+
+
+def apply_terrain_adjustment(ground: np.ndarray, transform, crs, path: Path) -> np.ndarray:
+    """Subtract a terrain correction raster (metres, positive = DeltaDTM too high) from ``ground`` (CHG-0961).
+
+    The raster is resampled bilinearly onto the mosaic grid; cells it does not cover (NaN/NoData)
+    are left unchanged. Used for sensitivity runs only.
+    """
+    import rasterio
+    from rasterio.warp import Resampling, reproject
+
+    adj = np.full(ground.shape, np.nan)
+    with rasterio.open(path) as src:
+        reproject(rasterio.band(src, 1), adj, src_nodata=src.nodata, dst_transform=transform, dst_crs=crs,
+                  dst_nodata=np.nan, resampling=Resampling.bilinear)
+    return np.where(np.isfinite(adj) & np.isfinite(ground), ground - adj, ground)
+
+
+def load_mosaic(spec: dict, tile: str) -> dict:
+    """DeltaDTM terrain + union water for a tile plus halo, from all available tiles."""
+    import rasterio
+    from rasterio.transform import from_origin
+    from rasterio.warp import Resampling, reproject
+    from rasterio.windows import from_bounds
+
+    from tools.coastal.national_sources import tile_bounds
+
+    west, south, east, north = tile_bounds(tile, spec["halo_deg"])
+    src_dir = spec["sources_dir"] / "deltadtm"
+    with rasterio.open(src_dir / tile / f"terrain_{tile}.tif") as ref:
+        res, crs = ref.res[0], ref.crs
+        x0 = ref.transform.c + round((west - ref.transform.c) / res) * res
+        y0 = ref.transform.f + round((north - ref.transform.f) / res) * res
+    width, height = int(round((east - west) / res)), int(round((north - south) / res))
+    transform = from_origin(x0, y0, res, res)
+    ground = np.full((height, width), np.nan)
+    classes = np.full((height, width), 255, dtype=np.uint8)  # 255 = not covered
+    covered = np.zeros((height, width), dtype=bool)
+    for d in sorted(src_dir.iterdir()):
+        t = d.name
+        tb = tile_bounds(t)
+        if tb[2] <= west or tb[0] >= east or tb[3] <= south or tb[1] >= north:
+            continue
+        with rasterio.open(d / f"terrain_{t}.tif") as src, rasterio.open(d / f"mask_{t}.tif") as msk:
+            # destination window of this tile within the mosaic
+            w = from_bounds(*tb, transform).round_offsets().round_lengths()
+            r0, c0 = max(int(w.row_off), 0), max(int(w.col_off), 0)
+            r1, c1 = min(int(w.row_off + w.height), height), min(int(w.col_off + w.width), width)
+            if r1 <= r0 or c1 <= c0:
+                continue
+            sw = rasterio.windows.Window(c0 - int(w.col_off), r0 - int(w.row_off), c1 - c0, r1 - r0)
+            g = src.read(1, window=sw, masked=True).astype(float).filled(np.nan)
+            m = msk.read(1, window=sw)
+            ground[r0:r1, c0:c1] = g
+            classes[r0:r1, c0:c1] = m
+            covered[r0:r1, c0:c1] = True
+    ocean = classes == 1
+    conduit = np.isin(classes, (1, 2, 3))
+    gm = np.zeros((height, width), dtype=np.uint8)
+    with rasterio.open(spec["sources_dir"] / "gedtm_mask" / f"{tile}.tif") as gsrc:
+        reproject(gsrc.read(1), gm, src_transform=gsrc.transform, src_crs=gsrc.crs,
+                  dst_transform=transform, dst_crs=crs, resampling=Resampling.nearest,
+                  src_nodata=None)
+    conduit |= (gm == 2) & covered
+    ground[conduit] = np.nan
+    if spec.get("terrain_adjustment"):
+        ground = apply_terrain_adjustment(ground, transform, crs, spec["terrain_adjustment"])
+    lat = transform.f + (np.arange(height) + 0.5) * transform.e
+    dy = res * 110_574.0
+    dx = res * 111_320.0 * np.cos(np.radians(lat))
+    tb = tile_bounds(tile)
+    core = from_bounds(*tb, transform).round_offsets().round_lengths()
+    return dict(ground=ground, ocean=ocean, conduit=conduit, transform=transform, crs=crs,
+                dx=dx, dy=dy, lat=lat, core=core, covered=covered,
+                gedtm_only_water=int(((gm == 2) & covered & ~np.isin(classes, (1, 2, 3))).sum()))
+
+
+def nearest_point_index(m: dict, pts: pd.DataFrame, mask: np.ndarray | None = None) -> np.ndarray:
+    """Index of the nearest COAST-RP point for every cell in ``mask`` (default: ocean; -1 elsewhere)."""
+    from scipy.spatial import cKDTree
+
+    rows, cols = np.nonzero(m["ocean"] if mask is None else mask)
+    lon = m["transform"].c + (cols + 0.5) * m["transform"].a
+    lat = m["lat"][rows]
+    k = np.cos(np.radians(np.nanmean(pts.lat)))
+    tree = cKDTree(np.column_stack([pts.lon.to_numpy() * k, pts.lat.to_numpy()]))
+    _, idx = tree.query(np.column_stack([lon * k, lat]), workers=-1)
+    out = np.full(m["ocean"].shape, -1, dtype=np.int32)
+    out[rows, cols] = idx
+    return out
+
+
+def shepard_weights(lon: np.ndarray, lat: np.ndarray, pts: pd.DataFrame, radii=(1.0, 2.0),
+                    weak: float = 0.01, k: int = 48) -> tuple[np.ndarray, np.ndarray]:
+    """Smooth point-blending weights for cells at ``lon``/``lat`` (CHG-0957).
+
+    Modified Shepard weights ``((R - d) / (R d))**2`` over all points within the inner
+    radius, plus ``weak`` times the same kernel at the outer radius; distances in
+    degrees with longitude scaled by cos(mean point latitude), as in
+    :func:`nearest_point_index`. Each weight falls to zero at its radius, so the
+    blended level is continuous wherever a point lies within the outer radius;
+    beyond it the cell takes its nearest point. Rows sum to 1.
+
+    Returns:
+        (idx, w): ``(n, k)`` point indices and weights.
+    """
+    from scipy.spatial import cKDTree
+
+    kk = min(k, len(pts))
+    sc = np.cos(np.radians(np.nanmean(pts.lat)))
+    tree = cKDTree(np.column_stack([pts.lon.to_numpy() * sc, pts.lat.to_numpy()]))
+    d, idx = tree.query(np.column_stack([np.asarray(lon) * sc, np.asarray(lat)]), k=kk, workers=-1)
+    d, idx = d.reshape(len(lon), kk), idx.reshape(len(lon), kk)
+
+    def kern(r: float) -> np.ndarray:
+        return (np.clip(r - d, 0, None) / (r * np.maximum(d, 1e-9))) ** 2
+
+    w = kern(radii[0]) + weak * kern(radii[1])
+    none = w.sum(axis=1) == 0
+    w[none, 0] = 1.0
+    w /= w.sum(axis=1, keepdims=True)
+    return idx, w
+
+
+def coarse_level_weights(m: dict, pts: pd.DataFrame, spec: dict) -> dict:
+    """Shepard weights on a coarse node grid over the mosaic (every ``local_level_step_cells``)."""
+    h, w = m["ground"].shape
+    step = int(spec["local_level_step_cells"])
+    rr = np.unique(np.r_[np.arange(0, h, step), h - 1])
+    cc = np.unique(np.r_[np.arange(0, w, step), w - 1])
+    lon = m["transform"].c + (cc + 0.5) * m["transform"].a
+    lat = m["lat"][rr]
+    glon, glat = np.meshgrid(lon, lat)
+    idx, wt = shepard_weights(glon.ravel(), glat.ravel(), pts, spec["local_level_radii_deg"],
+                              spec["local_level_weak_weight"], spec["local_level_k"])
+    return dict(rows=rr, cols=cc, idx=idx, w=wt, shape=(h, w))
+
+
+def smooth_local_level(cw: dict, per_point: np.ndarray) -> np.ndarray:
+    """Each cell's own level: Shepard blend on the coarse nodes, bilinear to every cell."""
+    rr, cc = cw["rows"], cw["cols"]
+    node = (cw["w"] * per_point[cw["idx"]]).sum(axis=1).reshape(len(rr), len(cc))
+    h, w = cw["shape"]
+    fr, fc = np.arange(h), np.arange(w)
+    i = np.clip(np.searchsorted(rr, fr, side="right") - 1, 0, len(rr) - 2)
+    j = np.clip(np.searchsorted(cc, fc, side="right") - 1, 0, len(cc) - 2)
+    ty = ((fr - rr[i]) / (rr[i + 1] - rr[i]))[:, None]
+    tx = ((fc - cc[j]) / (cc[j + 1] - cc[j]))[None, :]
+    a, b = node[i][:, j], node[i][:, j + 1]
+    c, d = node[i + 1][:, j], node[i + 1][:, j + 1]
+    return (a * (1 - tx) + b * tx) * (1 - ty) + (c * (1 - tx) + d * tx) * ty
+
+
+def admin_raster(spec: dict, m: dict, blocks) -> tuple[np.ndarray, np.ndarray]:
+    """Block index (-1 = none) and cell area (m2) on the tile core grid.
+
+    Only blocks whose bounding box meets the tile core are burned (indices stay
+    positions in ``blocks``); a national run has thousands of blocks per tile otherwise.
+    """
+    from rasterio.features import rasterize
+    from rasterio.transform import array_bounds
+    from shapely.geometry import box
+
+    c = m["core"]
+    r0, c0, h, w = int(c.row_off), int(c.col_off), int(c.height), int(c.width)
+    t = m["transform"] * m["transform"].translation(c0, r0)
+    west, south, east, north = array_bounds(h, w, t)
+    near = blocks.sindex.query(box(west, south, east, north))
+    shapes = ((blocks.geometry.iloc[i], int(i)) for i in near)
+    if len(near) == 0:
+        idx = np.full((h, w), -1, dtype="int32")
+    else:
+        idx = rasterize(shapes, out_shape=(h, w), transform=t, fill=-1, dtype="int32")
+    area = (m["dx"][r0:r0 + h, None] * m["dy"]) * np.ones((1, w))
+    return idx, area
+
+
+def write_depth(path: Path, depth: np.ndarray, m: dict, tags: dict) -> None:
+    """Write a tile-core depth GeoTIFF (float32, deflate, NoData for water/unknown)."""
+    import rasterio
+
+    c = m["core"]
+    t = m["transform"] * m["transform"].translation(int(c.col_off), int(c.row_off))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with rasterio.open(path, "w", driver="GTiff", height=depth.shape[0], width=depth.shape[1], count=1,
+                       dtype="float32", crs=m["crs"], transform=t, nodata=NODATA, compress="deflate",
+                       predictor=3, tiled=True, blockxsize=512, blockysize=512) as dst:
+        dst.write(np.where(np.isfinite(depth), depth, NODATA).astype("float32"), 1)
+        dst.update_tags(units="m", **tags)
+
+
+# Stored water surfaces for the cross-tile exchange (CHG-0813d): int16 centimetres,
+# floored, so a stored value never overstates the water. Sentinels below.
+SURF_UNREACHED = -32768   # passable cell the water never reached
+SURF_BLOCKED = -32767     # impassable (unknown ground, not open water)
+SURF_INTERIOR = -32766    # deep inside the core: never read by a neighbour, not stored
+SURF_MIN_VALID = -32000
+
+
+def encode_surface(surface: np.ndarray, passable: np.ndarray, core, band: int) -> np.ndarray:
+    """int16 cm surface for storage; only the band within ``band`` cells of the core edge is kept."""
+    out = np.where(np.isfinite(surface), np.floor(np.nan_to_num(surface) * 100.0), SURF_UNREACHED)
+    out = np.where(passable, out, SURF_BLOCKED)
+    out = np.clip(out, -32768, 32767).astype(np.int16)
+    r0, c0 = int(core.row_off) + band, int(core.col_off) + band
+    r1, c1 = int(core.row_off + core.height) - band, int(core.col_off + core.width) - band
+    if r1 > r0 and c1 > c0:
+        out[r0:r1, c0:c1] = SURF_INTERIOR
+    return out
+
+
+def surface_path(spec: dict, key: tuple[str, str], tile: str) -> Path:
+    """Where a tile's stored mosaic surface for one run lives."""
+    return spec["work_dir"] / "surface" / f"{key[0]}__{key[1]}" / f"{tile}.tif"
+
+
+def write_surface(path: Path, data: np.ndarray, m: dict) -> None:
+    """Write a stored mosaic surface (int16 cm, deflate)."""
+    import rasterio
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with rasterio.open(path, "w", driver="GTiff", height=data.shape[0], width=data.shape[1], count=1,
+                       dtype="int16", crs=m["crs"], transform=m["transform"], compress="deflate",
+                       tiled=True, blockxsize=512, blockysize=512) as dst:
+        dst.write(data, 1)
+
+
+def neighbours(tile: str, tiles: set[str]) -> list[str]:
+    """The (up to 8) requested tiles adjacent to ``tile``."""
+    lat = int(tile[1:3]) * (1 if tile[0] == "N" else -1)
+    lon = int(tile[4:7]) * (1 if tile[3] == "E" else -1)
+    out = []
+    for dlat in (-1, 0, 1):
+        for dlon in (-1, 0, 1):
+            if dlat == dlon == 0:
+                continue
+            la, lo = lat + dlat, lon + dlon
+            t = f"{'N' if la >= 0 else 'S'}{abs(la):02d}{'E' if lo >= 0 else 'W'}{abs(lo):03d}"
+            if t in tiles:
+                out.append(t)
+    return out
+
+
+def boundary_improvements(spec: dict, tile: str, key: tuple[str, str], tiles: set[str]):
+    """Cells of ``tile``'s mosaic where a neighbour's core surface beats this tile's stored surface.
+
+    Only neighbour water at or above ``exchange_min_level_m`` (EGM2008, default -5 m)
+    is passed on. Along rivers the surface keeps falling with distance (0.2 m/km),
+    so without a floor water far below any land creeps up every connected river one
+    tile per pass and the exchange never settles (seen 2026-11-09: -18.6 m in the
+    Hooghly system after 22 passes). Water below the floor can only flood land lower
+    than it: in DeltaDTM that is mines, pits and artefacts (e.g. Neyveli, -97 m).
+
+    Returns:
+        (rows, cols, levels in m, improved): every shared cell where the neighbour
+        has water at or above the floor, seeded at the higher of the neighbour's
+        level and this tile's own stored level (so a re-run keeps all water received
+        in earlier passes and levels never fall), and a bool mask of the cells where
+        the neighbour is strictly higher (by more than 1 cm) or this tile never got
+        water. A re-run is needed only when ``improved.any()``.
+    """
+    import rasterio
+    from rasterio.windows import from_bounds
+
+    from tools.coastal.national_sources import tile_bounds
+
+    with rasterio.open(surface_path(spec, key, tile)) as own:
+        prev = own.read(1)
+        tt = own.transform
+        h, w = own.height, own.width
+    west, north = tt.c, tt.f
+    east, south = west + w * tt.a, north + h * tt.e
+    rows, cols, vals, imps = [], [], [], []
+    for nb in neighbours(tile, tiles):
+        nw, ns, ne, nn = tile_bounds(nb)
+        b = (max(nw, west), max(ns, south), min(ne, east), min(nn, north))
+        if b[2] <= b[0] or b[3] <= b[1]:
+            continue
+        dst = from_bounds(*b, tt).round_offsets().round_lengths()
+        with rasterio.open(surface_path(spec, key, nb)) as src:
+            sw = from_bounds(*b, src.transform).round_offsets().round_lengths()
+            hh, ww = min(int(dst.height), int(sw.height)), min(int(dst.width), int(sw.width))
+            their = src.read(1, window=rasterio.windows.Window(sw.col_off, sw.row_off, ww, hh))
+        r0, c0 = int(dst.row_off), int(dst.col_off)
+        mine = prev[r0:r0 + hh, c0:c0 + ww]
+        floor_cm = int(np.floor(float(spec.get("exchange_min_level_m", -5.0)) * 100.0))
+        ok = (their >= max(SURF_MIN_VALID, floor_cm)) & (mine != SURF_BLOCKED) & (mine != SURF_INTERIOR)
+        mine_valid = mine >= SURF_MIN_VALID
+        better = ok & (~mine_valid | (their.astype(np.int32) > mine.astype(np.int32) + 1))
+        rr, cc = np.nonzero(ok)
+        level = their[rr, cc].astype(np.int32)
+        level = np.where(mine_valid[rr, cc], np.maximum(level, mine[rr, cc].astype(np.int32)), level)
+        rows.append(rr + r0); cols.append(cc + c0); vals.append(level / 100.0); imps.append(better[rr, cc])
+    if not rows:
+        return np.array([], int), np.array([], int), np.array([], float), np.array([], bool)
+    rows, cols, vals, imps = (np.concatenate(rows), np.concatenate(cols), np.concatenate(vals),
+                              np.concatenate(imps))
+    if len(rows):  # a cell can sit in two neighbours' overlap only at corners; keep the highest
+        order = np.lexsort((-vals, cols, rows))
+        rows, cols, vals, imps = rows[order], cols[order], vals[order], imps[order]
+        first = np.ones(len(rows), dtype=bool)
+        first[1:] = (rows[1:] != rows[:-1]) | (cols[1:] != cols[:-1])
+        rows, cols, vals, imps = rows[first], cols[first], vals[first], imps[first]
+    return rows, cols, vals, imps
+
+
+def tally(static: dict, depth: np.ndarray, thr: float, seps: list[str]) -> dict:
+    """Per-block sums for one tile and run, sparse over the blocks present in the tile."""
+    idx, area, sep, pop, inb = static["idx"], static["area"], static["sep"], static["pop"], static["inb"]
+    ids = static["ids"]
+    pos = np.searchsorted(ids, idx[inb])
+    n = len(ids)
+    d, a, s_, p_ = depth[inb], area[inb], sep[inb], pop[inb]
+    wet = (d >= thr)
+    main = wet & (s_ == 0)
+    out = {"flooded": np.bincount(pos[main], weights=a[main], minlength=n),
+           "depth_sum": np.bincount(pos[main], weights=(a * d)[main], minlength=n),
+           "people": np.bincount(pos[main], weights=p_[main], minlength=n)}
+    for k, key in enumerate(seps, start=1):
+        w_ = wet & (s_ == k)
+        out[f"sep_area::{key}"] = np.bincount(pos[w_], weights=a[w_], minlength=n)
+        out[f"sep_people::{key}"] = np.bincount(pos[w_], weights=p_[w_], minlength=n)
+    return out
+
+
+def run(spec: dict) -> Path:
+    """Execute every tile x run; exchange water between tiles until nothing changes; write outputs.
+
+    Pass 1 floods each tile (core plus halo) from the sea in its own mosaic. Later
+    passes (CHG-0813d) re-run a tile only for the runs where a neighbour's core
+    surface is higher than this tile's surface on shared cells, seeding those cells
+    with the neighbour's level. Surfaces only rise, so the passes converge on the
+    result a single run over all tiles would give.
+    """
+    import geopandas as gpd
+
+    work = spec["work_dir"]
+    work.mkdir(parents=True, exist_ok=True)
+    levels = point_levels(spec)
+    levels.to_csv(work / "levels.csv", index=False)
+    levels = used_points(levels)  # excluded points (CHG-0959) stay listed but set no level
+    blocks = gpd.read_file(spec["admin_dir"] / "blocks_4326.geojson")
+    region = region_bounds(spec)
+    blocks = blocks.cx[region[0]:region[2], region[1]:region[3]].reset_index(drop=True)
+    blocks["block_area_m2"] = blocks.to_crs("EPSG:7755").area
+    runs = [REFERENCE] + [(sc["name"], b) for sc in scenarios(spec) for b in BOUNDS]
+    runs += [(cr["name"], COMPARISON) for cr in spec.get("comparison_runs", [])]
+    rates = {(cr["name"], COMPARISON): float(cr["rate_m_per_km"]) for cr in spec.get("comparison_runs", [])}
+    seps = list(spec.get("separate_areas", {}))
+    thr = spec["depth_threshold_m"]
+    tiles = list(spec["tiles"])
+    tile_set = set(tiles)
+    max_passes = int(spec.get("exchange_max_passes", 30))
+    modelled = np.zeros(len(blocks))
+    contrib: dict = {}
+    timings, tile_info, passes = [], {}, []
+
+    def prepare(tile: str) -> tuple[dict, dict, np.ndarray]:
+        m = load_mosaic(spec, tile)
+        idx, area = admin_raster(spec, m, blocks)
+        static = dict(idx=idx, area=area, inb=idx >= 0,
+                      sep=separate_mask(spec, m) if seps else np.zeros(idx.shape, dtype=np.uint8),
+                      pop=people_grid(spec, m, area) if spec.get("population") else np.zeros(idx.shape))
+        static["ids"] = np.unique(idx[static["inb"]])
+        nearest = nearest_point_index(m, levels)
+        if spec["flood_mode"] == "local_level":
+            if spec["local_level_interp"] == "shepard":
+                static["local_w"] = coarse_level_weights(m, levels, spec)
+            else:
+                # every passable cell is judged against its own nearest point (same tree and
+                # metric as the ocean seeds, so neighbouring tiles agree on shared cells)
+                static["local"] = nearest_point_index(m, levels, m["conduit"] | np.isfinite(m["ground"]))
+        return m, static, nearest
+
+    def flood(tile: str, m: dict, static: dict, nearest: np.ndarray, key: tuple[str, str], extra=None) -> None:
+        t1 = time.monotonic()
+        per_point = levels[f"level_egm2008_m__{key[0]}__{key[1]}"].to_numpy(float)
+        seed = np.where(nearest >= 0, per_point[np.clip(nearest, 0, None)], np.nan)
+        if extra is not None:
+            seed = bathtub.with_boundary_seeds(seed, *extra)
+        rate = rates.get(key, spec["rate_m_per_km"])
+        if spec["flood_mode"] == "local_level":
+            if "local_w" in static:
+                local = smooth_local_level(static["local_w"], per_point)
+            else:
+                loc = static["local"]
+                local = np.where(loc >= 0, per_point[np.clip(loc, 0, None)], np.nan)
+            surface = bathtub.local_level_flood(m["ground"], local, m["conduit"], seed)
+        else:
+            surface = bathtub.attenuated_flood(m["ground"], seed, m["conduit"], m["dx"], m["dy"], rate)
+        c = m["core"]
+        rs, cs = slice(int(c.row_off), int(c.row_off + c.height)), slice(int(c.col_off), int(c.col_off + c.width))
+        depth = bathtub.land_depth(surface, m["ground"], m["conduit"])[rs, cs]
+        write_depth(work / "depth" / f"{key[0]}__{key[1]}" / f"{tile}.tif", depth, m,
+                    dict(change_id="CHG-0813d", scenario=key[0], bound=key[1], rate_m_per_km=str(rate),
+                         flood_mode=spec["flood_mode"], local_level_interp=spec["local_level_interp"],
+                         method=((f"connected bathtub, inland drop {rate} m/km" if spec["flood_mode"] == "max_surface"
+                                  else "connected bathtub against each cell's own nearest-point level (CHG-0956)")
+                                 + "; DeltaDTM + GEDTM30 water union; cross-tile exchange"),
+                         vertical_reference="EGM2008 (DeltaDTM)",
+                         quality=("screening level; Climate Central-style connected bathtub (no inland drop)"
+                                  if rate == 0 else "screening level; drop calibrated to SFINCS at Paradip only")
+                                 + "; not observationally validated"))
+        band = int(np.ceil(spec["halo_deg"] / m["transform"].a)) + 2
+        passable = m["conduit"] | np.isfinite(m["ground"])
+        write_surface(surface_path(spec, key, tile), encode_surface(surface, passable, c, band), m)
+        contrib[(tile, key)] = (static["ids"], tally(static, depth, thr, seps))
+        timings.append(dict(tile=tile, scenario=key[0], bound=key[1], seconds=round(time.monotonic() - t1, 1),
+                            pass_number=len(passes) + 1, boundary_cells=0 if extra is None else int(len(extra[0]))))
+
+    # Pass 1: every tile, every run, from its own sea.
+    for tile in tiles:
+        t0 = time.monotonic()
+        m, static, nearest = prepare(tile)
+        c = m["core"]
+        land_core = np.isfinite(m["ground"][int(c.row_off):int(c.row_off + c.height),
+                                            int(c.col_off):int(c.col_off + c.width)])
+        sel = static["inb"] & land_core
+        modelled += np.bincount(static["idx"][sel], weights=static["area"][sel], minlength=len(blocks))
+        tile_info[tile] = dict(mosaic_shape=list(m["ground"].shape), ocean_cells=int(m["ocean"].sum()),
+                               conduit_cells=int(m["conduit"].sum()), gedtm_only_water_cells=m["gedtm_only_water"],
+                               load_seconds=round(time.monotonic() - t0, 1))
+        for key in runs:
+            flood(tile, m, static, nearest, key)
+        print(f"pass 1 {tile}: {tile_info[tile]} total {time.monotonic() - t0:.0f}s", flush=True)
+    passes.append({"pass": 1, "tiles": len(tiles), "tile_runs": len(tiles) * len(runs)})
+
+    # Later passes: pass water across tile edges until nothing changes. Each tile is
+    # checked against its neighbours' latest surfaces just before it is re-run.
+    changed = {key: set(tiles) for key in runs}
+    for number in range(2, max_passes + 2):
+        t0 = time.monotonic()
+        candidates = sorted({t for key in runs for t in tiles
+                             if any(nb in changed[key] for nb in neighbours(t, tile_set))})
+        dirty = {key: {t for t in tiles if any(nb in changed[key] for nb in neighbours(t, tile_set))} for key in runs}
+        changed = {key: set() for key in runs}
+        updated = 0
+        for tile in candidates:
+            per_run = {}
+            for key in runs:
+                if tile not in dirty[key] and not any(nb in changed[key] for nb in neighbours(tile, tile_set)):
+                    continue
+                imp = boundary_improvements(spec, tile, key, tile_set)
+                if imp[3].any():
+                    per_run[key] = imp
+            if not per_run:
+                continue
+            if number == max_passes + 1:
+                raise RuntimeError(f"Cross-tile exchange did not converge in {max_passes} passes "
+                                   f"({tile} still changing)")
+            m, static, nearest = prepare(tile)
+            for key, imp in per_run.items():
+                flood(tile, m, static, nearest, key, imp[:3])
+                changed[key].add(tile)
+            updated += 1
+            print(f"pass {number} {tile}: {len(per_run)} runs, "
+                  f"{sum(int(v[3].sum()) for v in per_run.values())} improved cells", flush=True)
+        passes.append({"pass": number, "tiles": updated,
+                       "tile_runs": sum(len(v) for v in changed.values()), "seconds": round(time.monotonic() - t0, 1)})
+        print(f"pass {number}: {updated} tiles updated in {time.monotonic() - t0:.0f}s", flush=True)
+        if not updated:
+            break
+
+    # Sum the (latest) per-tile contributions into block totals.
+    def total(name: str, key: tuple[str, str]) -> np.ndarray:
+        out = np.zeros(len(blocks))
+        for tile in tiles:
+            ids, parts = contrib[(tile, key)]
+            out[ids] += parts[name]
+        return out
+
+    flooded = {k: total("flooded", k) for k in runs}
+    depth_sum = {k: total("depth_sum", k) for k in runs}
+    extra = {}
+    if spec.get("population"):
+        extra.update({f"flooded_people__{n}__{b}": total("people", (n, b)) for n, b in runs})
+    for key in seps:
+        slug = slugify(key)
+        for n, b in runs:
+            extra[f"separate_flooded_km2__{slug}__{n}__{b}"] = total(f"sep_area::{key}", (n, b)) / 1e6
+            if spec.get("population"):
+                extra[f"separate_flooded_people__{slug}__{n}__{b}"] = total(f"sep_people::{key}", (n, b))
+    tables = admin_tables(spec, blocks, runs, flooded, depth_sum, modelled, extra)
+    pipeline.save_json(work / "run.json", {
+        "change_id": "CHG-0813d", "spec": {k: str(v) for k, v in spec.items()},
+        "tiles": tile_info, "timings": timings, "passes": passes,
+        "total_flood_seconds": round(sum(t["seconds"] for t in timings), 1),
+        "outputs": {p: pipeline.digest(work / p) for p in ("levels.csv", *tables)},
+    })
+    return work
+
+
+def slugify(name: str) -> str:
+    """Column-safe lower-case slug of a separate-area name."""
+    return "".join(ch if ch.isalnum() else "_" for ch in name.lower()).strip("_")
+
+
+def admin_tables(spec, blocks, runs, flooded, depth_sum, modelled, extra: dict | None = None) -> list[str]:
+    """Write block and district tables (requested states only) with the co-exposure flag.
+
+    Main ``flooded_*`` columns exclude any separate areas; ``extra`` holds per-block
+    columns (people, separate-area areas) that are summed to districts as they are.
+    """
+    main = [r for r in runs if r[1] != COMPARISON]
+    base = blocks[["state_name", "district_name", "block_name", "block_key", "block_lgd_code",
+                   "dist_lgd_code", "block_area_m2"]].copy()
+    base["modelled_land_km2"] = modelled / 1e6
+    cols = {}
+    for name, bound in runs:
+        a = flooded[(name, bound)]
+        cols[f"flooded_km2__{name}__{bound}"] = a / 1e6
+        cols[f"flooded_share__{name}__{bound}"] = a / base.block_area_m2.to_numpy()
+        with np.errstate(invalid="ignore", divide="ignore"):
+            cols[f"mean_depth_m__{name}__{bound}"] = np.where(a > 0, depth_sum[(name, bound)] / a, np.nan)
+    base = pd.concat([base, pd.DataFrame(cols, index=base.index)], axis=1)
+    ref = base[f"flooded_km2__{REFERENCE[0]}__{REFERENCE[1]}"]
+    beyond = {f"flooded_beyond_yearly_km2__{n}__{b}": (base[f"flooded_km2__{n}__{b}"] - ref).clip(lower=0)
+              for n, b in main[1:]}
+    base = pd.concat([base, pd.DataFrame(extra or {}, index=base.index), pd.DataFrame(beyond)], axis=1)
+    base = base[base.state_name.isin(spec["states"])].copy()
+    # Riverine co-exposure (JRC RP100 extent = share of block area flooded by rivers).
+    riv = pd.concat([pd.read_parquet(spec["riverine_extent_dir"] / f"state={s}.parquet") for s in spec["states"]])
+    col = [c for c in riv.columns if c.startswith("jrc_flood_extent_rp100__")][0]
+    riv["k"] = riv.state.str.lower() + "|" + riv.district.str.lower() + "|" + riv.block.str.lower()
+    base["k"] = base.state_name.str.lower() + "|" + base.district_name.str.lower() + "|" + base.block_name.str.lower()
+    base = base.merge(riv[["k", col]].rename(columns={col: "riverine_rp100_extent_share"}), on="k", how="left")
+    thr = spec["coexposure_min_share"]
+    co = {}
+    for name, bound in main[1:]:
+        coastal = base[f"flooded_share__{name}__{bound}"] >= thr
+        river = base.riverine_rp100_extent_share >= thr
+        co[f"coexposed__{name}__{bound}"] = np.where(base.riverine_rp100_extent_share.isna(), np.nan,
+                                                     (coastal & river).astype(float))
+    base = pd.concat([base, pd.DataFrame(co, index=base.index)], axis=1)
+    base = base.drop(columns="k")
+    base.to_csv(spec["work_dir"] / "blocks.csv", index=False)
+    area_cols = [c for c in base.columns if c.startswith(("flooded_km2__", "flooded_beyond_yearly_km2__"))]
+    area_cols += list(extra or {}) + ["modelled_land_km2", "block_area_m2"]
+    dist = base.groupby(["state_name", "district_name", "dist_lgd_code"], as_index=False)[area_cols].sum()
+    dist = pd.concat([dist, pd.DataFrame({f"flooded_share__{n}__{b}": dist[f"flooded_km2__{n}__{b}"] * 1e6 / dist.block_area_m2
+                                          for n, b in runs})], axis=1)
+    dist.rename(columns={"block_area_m2": "district_area_m2"}).to_csv(spec["work_dir"] / "districts.csv", index=False)
+    unmatched = int(base.riverine_rp100_extent_share.isna().sum())
+    print(f"blocks: {len(base)} ({unmatched} without a riverine match)", flush=True)
+    return ["blocks.csv", "districts.csv"]
+
+
+def main() -> None:
+    """CLI entry point."""
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--spec", type=Path, required=True)
+    parser.add_argument("--dry-run", action="store_true", help="Compute and print point levels; run no flooding")
+    args = parser.parse_args()
+    spec = read_spec(args.spec)
+    if args.dry_run:
+        lv = point_levels(spec)
+        cols = ["coast_rp_index", "proxy_site", "proxy_distance_km", "state", "lat", "lon", "rp100_m", "uplift_m", "msl_above_geoid_m",
+                "msl_offset_sea_cells", "msl_above_geoid_raw_m", "msl_offset_replaced", "slr_district",
+                "slr_m__ssp585_2050"]
+        print(lv[[c for c in cols if c in lv.columns]].to_string())
+        if lv.excluded.any():
+            print("EXCLUDED (set no level):\n" + lv.loc[lv.excluded, ["coast_rp_index", "lat", "lon", "exclude_reason"]].to_string())
+        print(f"{len(spec['tiles'])} tiles x {len(scenarios(spec))} scenarios x 2 bounds")
+        return
+    print(json.dumps({"work_dir": str(run(spec))}))
+
+
+if __name__ == "__main__":
+    main()

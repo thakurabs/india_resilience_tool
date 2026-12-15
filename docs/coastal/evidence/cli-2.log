@@ -1,0 +1,12 @@
+/mnt/d/projects/india_resilience_tool/scratch/coastal/functional_20261031/run
+2026-10-31 23:46:47,971 INFO Initializing sfincs model from hydromt_sfincs (v1.2.1).
+2026-10-31 23:46:47,986 INFO Writing model data to /mnt/d/projects/india_resilience_tool/scratch/coastal/functional_20261031/run/model
+2026-10-31 23:46:48,000 INFO Write raster file(s) for grid to 'gis' subfolder
+2026-10-31 23:46:48,062 INFO Write forcing files
+2026-10-31 23:46:48,073 INFO Write vector file(s) for forcing.bzs to 'gis' subfolder
+2026-10-31 23:46:48,086 INFO Created 12 records
+2026-10-31 23:46:48,087 WARNING zsini not in states, skipping
+2026-10-31 23:46:48,090 INFO Write forcing files
+2026-10-31 23:46:48,107 INFO Write vector file(s) for forcing.bzs to 'gis' subfolder
+2026-10-31 23:46:48,121 INFO Created 12 records
+2026-10-31 23:46:48,225 INFO Prepared /mnt/d/projects/india_resilience_tool/scratch/coastal/functional_20261031/run/model; 239 active cells

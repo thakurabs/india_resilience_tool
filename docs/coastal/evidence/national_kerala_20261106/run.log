@@ -1,0 +1,11 @@
+N08E076: {'mosaic_shape': [4680, 4680], 'ocean_cells': 12439855, 'conduit_cells': 12590509, 'gedtm_only_water_cells': 9562, 'load_seconds': 8.2} total 44s
+N08E077: {'mosaic_shape': [4680, 4680], 'ocean_cells': 3482937, 'conduit_cells': 3692915, 'gedtm_only_water_cells': 81759, 'load_seconds': 4.2} total 31s
+N09E076: {'mosaic_shape': [4680, 4680], 'ocean_cells': 6221763, 'conduit_cells': 6931104, 'gedtm_only_water_cells': 162996, 'load_seconds': 3.8} total 62s
+N10E075: {'mosaic_shape': [4680, 4680], 'ocean_cells': 15285239, 'conduit_cells': 15352170, 'gedtm_only_water_cells': 15707, 'load_seconds': 6.7} total 34s
+N10E076: {'mosaic_shape': [4680, 4680], 'ocean_cells': 2930130, 'conduit_cells': 3423780, 'gedtm_only_water_cells': 50897, 'load_seconds': 3.1} total 44s
+N11E075: {'mosaic_shape': [4680, 4680], 'ocean_cells': 10308699, 'conduit_cells': 10497770, 'gedtm_only_water_cells': 10886, 'load_seconds': 5.4} total 38s
+N11E076: {'mosaic_shape': [4680, 4680], 'ocean_cells': 63050, 'conduit_cells': 275508, 'gedtm_only_water_cells': 10340, 'load_seconds': 2.1} total 21s
+N12E074: {'mosaic_shape': [4680, 4680], 'ocean_cells': 13009665, 'conduit_cells': 13073637, 'gedtm_only_water_cells': 3626, 'load_seconds': 6.1} total 30s
+N12E075: {'mosaic_shape': [4680, 4680], 'ocean_cells': 2452397, 'conduit_cells': 2667288, 'gedtm_only_water_cells': 20100, 'load_seconds': 2.8} total 31s
+blocks: 152 (0 without a riverine match)
+{"work_dir": "D:\\projects\\india_resilience_tool\\scratch\\coastal\\national_kerala_20261106"}

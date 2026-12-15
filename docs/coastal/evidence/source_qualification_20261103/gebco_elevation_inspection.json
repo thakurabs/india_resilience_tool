@@ -1,0 +1,81 @@
+{
+  "source_url": "https://dap.ceda.ac.uk/thredds/dodsC/bodc/gebco/global/gebco_2026/ice_surface_elevation/netcdf/GEBCO_2026.nc",
+  "checked_utc": "2026-11-03T04:28:38.991765+00:00",
+  "vertical_transformation_applied": false,
+  "variable": "elevation",
+  "source_shape": [
+    43200,
+    86400
+  ],
+  "row_slice": [
+    26436,
+    26493
+  ],
+  "column_slice": [
+    63965,
+    64026
+  ],
+  "shape": [
+    58,
+    62
+  ],
+  "min": -31,
+  "max": 10,
+  "missing_pixels": 0,
+  "attributes": {
+    "standard_name": "height_above_mean_sea_level",
+    "long_name": "Elevation relative to sea level",
+    "units": "m",
+    "grid_mapping": "crs",
+    "sdn_parameter_urn": "SDN:P01::BATHHGHT",
+    "sdn_parameter_name": "Sea floor height (above mean sea level) {bathymetric height}",
+    "sdn_uom_urn": "SDN:P06::ULAA",
+    "sdn_uom_name": "Metres"
+  },
+  "histogram": {
+    "-31": 4,
+    "-30": 5,
+    "-29": 6,
+    "-28": 13,
+    "-27": 19,
+    "-26": 22,
+    "-25": 37,
+    "-24": 48,
+    "-23": 42,
+    "-22": 94,
+    "-21": 113,
+    "-20": 146,
+    "-19": 188,
+    "-18": 180,
+    "-17": 148,
+    "-16": 92,
+    "-15": 67,
+    "-14": 54,
+    "-13": 48,
+    "-12": 27,
+    "-11": 32,
+    "-10": 22,
+    "-9": 24,
+    "-8": 15,
+    "-7": 11,
+    "-6": 16,
+    "-5": 9,
+    "-4": 9,
+    "-3": 7,
+    "-2": 11,
+    "-1": 19,
+    "0": 59,
+    "1": 101,
+    "2": 428,
+    "3": 682,
+    "4": 481,
+    "5": 187,
+    "6": 75,
+    "7": 24,
+    "8": 19,
+    "9": 10,
+    "10": 2
+  },
+  "subset_file": "gebco_elevation_paradip.nc",
+  "subset_sha256": "c8c1d3bb6ef51c0cb38ff12180196687390409bed11063277522db48a88129e4"
+}

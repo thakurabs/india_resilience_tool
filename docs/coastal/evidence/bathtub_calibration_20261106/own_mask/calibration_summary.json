@@ -1,0 +1,227 @@
+{
+  "change_id": "CHG-0811",
+  "best_rate_m_per_km": 0.2,
+  "fit_by_rate": [
+    {
+      "rate_m_per_km": 0.0,
+      "mean_abs_log_area": 0.578980245648512,
+      "mean_csi": 0.5602365901028682
+    },
+    {
+      "rate_m_per_km": 0.05,
+      "mean_abs_log_area": 0.34593589539227265,
+      "mean_csi": 0.593590417320266
+    },
+    {
+      "rate_m_per_km": 0.1,
+      "mean_abs_log_area": 0.22895415456565837,
+      "mean_csi": 0.6189609133314173
+    },
+    {
+      "rate_m_per_km": 0.15,
+      "mean_abs_log_area": 0.1395759952907711,
+      "mean_csi": 0.6375127625062401
+    },
+    {
+      "rate_m_per_km": 0.2,
+      "mean_abs_log_area": 0.08326352783806358,
+      "mean_csi": 0.645191070826805
+    },
+    {
+      "rate_m_per_km": 0.25,
+      "mean_abs_log_area": 0.10036876621057322,
+      "mean_csi": 0.6436545668824365
+    },
+    {
+      "rate_m_per_km": 0.3,
+      "mean_abs_log_area": 0.17935854310008123,
+      "mean_csi": 0.6152584226206839
+    },
+    {
+      "rate_m_per_km": 0.4,
+      "mean_abs_log_area": 0.3372072968810394,
+      "mean_csi": 0.5556813959504658
+    },
+    {
+      "rate_m_per_km": 0.5,
+      "mean_abs_log_area": 0.4831001502463387,
+      "mean_csi": 0.49561594046539764
+    },
+    {
+      "rate_m_per_km": 0.6,
+      "mean_abs_log_area": 0.5907725926035938,
+      "mean_csi": 0.44778527276305946
+    },
+    {
+      "rate_m_per_km": 0.8,
+      "mean_abs_log_area": 0.7774509378569754,
+      "mean_csi": 0.3767770910682634
+    },
+    {
+      "rate_m_per_km": 1.0,
+      "mean_abs_log_area": 0.9274227808878199,
+      "mean_csi": 0.32547262415766137
+    },
+    {
+      "rate_m_per_km": 1.25,
+      "mean_abs_log_area": 1.0742457943817534,
+      "mean_csi": 0.28035710023524674
+    },
+    {
+      "rate_m_per_km": 1.5,
+      "mean_abs_log_area": 1.21099575949913,
+      "mean_csi": 0.2406669226843532
+    },
+    {
+      "rate_m_per_km": 2.0,
+      "mean_abs_log_area": 1.429042007168494,
+      "mean_csi": 0.18702534764681766
+    }
+  ],
+  "at_best": [
+    {
+      "case": "gedtm_rp100_24km",
+      "terrain": "gedtm30",
+      "role": "fit",
+      "effective_peak_m": 2.192052040024792,
+      "rate_m_per_km": 0.2,
+      "compared_land_km2": 95.67,
+      "sfincs_km2": 5.34,
+      "method_km2": 5.000359434445778,
+      "area_error_pct": -6.3603102163712,
+      "log_area_ratio": -0.06571585623258612,
+      "csi": 0.29015544041450775,
+      "hit_rate": 0.4,
+      "false_alarm_ratio": 0.48623853211009177,
+      "seconds": 5.2
+    },
+    {
+      "case": "gedtm_level200_24km",
+      "terrain": "gedtm30",
+      "role": "fit",
+      "effective_peak_m": 2.658052040024792,
+      "rate_m_per_km": 0.2,
+      "compared_land_km2": 96.27,
+      "sfincs_km2": 19.88,
+      "method_km2": 18.174040864048784,
+      "area_error_pct": -8.581283380036306,
+      "log_area_ratio": -0.08971995146826707,
+      "csi": 0.6227642276422765,
+      "hit_rate": 0.748046875,
+      "false_alarm_ratio": 0.21193415637860083,
+      "seconds": 5.7
+    },
+    {
+      "case": "gedtm_level250_24km",
+      "terrain": "gedtm30",
+      "role": "fit",
+      "effective_peak_m": 3.158052040024792,
+      "rate_m_per_km": 0.2,
+      "compared_land_km2": 95.87,
+      "sfincs_km2": 30.61,
+      "method_km2": 33.50482314067284,
+      "area_error_pct": 9.457115781355244,
+      "log_area_ratio": 0.09036264985883076,
+      "csi": 0.6294859359844811,
+      "hit_rate": 0.8236040609137056,
+      "false_alarm_ratio": 0.27242152466367714,
+      "seconds": 6.5
+    },
+    {
+      "case": "gedtm_level300_24km",
+      "terrain": "gedtm30",
+      "role": "fit",
+      "effective_peak_m": 3.658052040024792,
+      "rate_m_per_km": 0.2,
+      "compared_land_km2": 95.97,
+      "sfincs_km2": 48.69,
+      "method_km2": 54.13879326691454,
+      "area_error_pct": 11.190785103541876,
+      "log_area_ratio": 0.10607732462076298,
+      "csi": 0.8284347231715653,
+      "hit_rate": 0.9696,
+      "false_alarm_ratio": 0.14947368421052631,
+      "seconds": 6.9
+    },
+    {
+      "case": "gedtm_level400_24km",
+      "terrain": "gedtm30",
+      "role": "fit",
+      "effective_peak_m": 4.658052040024792,
+      "rate_m_per_km": 0.2,
+      "compared_land_km2": 95.73,
+      "sfincs_km2": 70.53,
+      "method_km2": 75.2247281158157,
+      "area_error_pct": 6.65635632470679,
+      "log_area_ratio": 0.06444185700987098,
+      "csi": 0.8551150269211943,
+      "hit_rate": 0.9694783573806881,
+      "false_alarm_ratio": 0.12122736418511067,
+      "seconds": 7.8
+    },
+    {
+      "case": "gedtm_level225_24km",
+      "terrain": "gedtm30",
+      "role": "holdout",
+      "effective_peak_m": 2.908052040024792,
+      "rate_m_per_km": 0.2,
+      "compared_land_km2": 96.09,
+      "sfincs_km2": 24.71,
+      "method_km2": 22.430263302344976,
+      "area_error_pct": -9.22596801964802,
+      "log_area_ratio": -0.09679693268999995,
+      "csi": 0.6757493188010899,
+      "hit_rate": 0.7774294670846394,
+      "false_alarm_ratio": 0.16216216216216217,
+      "seconds": 6.1
+    },
+    {
+      "case": "gedtm_level400_40km",
+      "terrain": "gedtm30",
+      "role": "holdout",
+      "effective_peak_m": 4.658052040024792,
+      "rate_m_per_km": 0.2,
+      "compared_land_km2": 95.97,
+      "sfincs_km2": 68.85,
+      "method_km2": 75.47669101251559,
+      "area_error_pct": 9.624823547589818,
+      "log_area_ratio": 0.0918936551028675,
+      "csi": 0.8308142369575817,
+      "hit_rate": 0.9687322342239909,
+      "false_alarm_ratio": 0.1462925851703407,
+      "seconds": 8.0
+    },
+    {
+      "case": "delta_rp100_24km",
+      "terrain": "deltadtm",
+      "role": "holdout",
+      "effective_peak_m": 2.192052040024792,
+      "rate_m_per_km": 0.2,
+      "compared_land_km2": 94.87,
+      "sfincs_km2": 27.76,
+      "method_km2": 1.820274375880113,
+      "area_error_pct": -93.44281564884686,
+      "log_area_ratio": -2.7246088899343563,
+      "csi": 0.05890603085553997,
+      "hit_rate": 0.05890603085553997,
+      "false_alarm_ratio": 0.0,
+      "seconds": 4.8
+    },
+    {
+      "case": "delta_rp100_40km",
+      "terrain": "deltadtm",
+      "role": "holdout",
+      "effective_peak_m": 2.192052040024792,
+      "rate_m_per_km": 0.2,
+      "compared_land_km2": 94.65,
+      "sfincs_km2": 17.62,
+      "method_km2": 1.8171338557434,
+      "area_error_pct": -89.68709502983315,
+      "log_area_ratio": -2.27177416526397,
+      "csi": 0.09170305676855896,
+      "hit_rate": 0.09170305676855896,
+      "false_alarm_ratio": 0.0,
+      "seconds": 8.4
+    }
+  ]
+}

@@ -1,0 +1,148 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="612.88" viewBox="0 78.52 1200 612.88" role="img" aria-labelledby="title desc">
+<title id="title">Figure 2. Temporal coverage and analysis periods</title>
+<desc id="desc">Historical climate data cover 1950–2014 and branch into separate SSP2-4.5 and SSP5-8.5 projections for 2015–2100. On the same year scale, the historical baseline is 1990–2010, Early century is 2020–2040, Mid-century is 2040–2060 and Late century is 2060–2080. Each reporting bar spans 21 complete years. Highlighted cells show that 2040 and 2060 are each counted in two adjacent periods. The static riverine flood input has no time axis.</desc>
+<style>
+text { font-family: Arial, Helvetica, sans-serif; fill: #1f2933; }
+.title { font-size: 26px; font-weight: 700; }
+.subtitle { font-size: 15px; fill: #52606d; }
+.label { font-size: 18px; font-weight: 700; }
+.small { font-size: 16px; fill: #52606d; }
+.tiny { font-size: 14px; fill: #52606d; }
+.note { font-size: 12px; fill: #3e4c59; font-style: italic; }
+.axis { stroke: #52606d; stroke-width: 1.2; }
+.gridline { stroke: #d9e2ec; stroke-width: 1; }
+.arrow { stroke: #52606d; stroke-width: 2.0; fill: none; marker-end: url(#arrow); }
+</style>
+<defs>
+<marker id="arrow" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+<path d="M 1 1 L 11 6 L 1 11 z" fill="#52606d"/>
+</marker>
+</defs>
+<rect x="0" y="78.52" width="1200" height="612.88" fill="white" data-bg="canvas"/>
+<text x="600.0" y="110.0" class="label" text-anchor="middle">IRT summarises a historical baseline and three future periods.</text>
+<text x="55.0" y="205.0" class="label" text-anchor="start">Climate data</text>
+<rect x="260.0" y="180" width="378.80794701986747" height="38" rx="0" fill="#dff0fb" stroke="#2f80b7" stroke-width="1.8" data-start-year="1950" data-end-year="2014"/>
+<text x="449.4" y="205.0" class="label" text-anchor="middle">Historical: 1950–2014</text>
+<line x1="638.8079470198675" y1="169" x2="638.8079470198675" y2="229" stroke="#2f80b7" stroke-width="2"/>
+<rect x="638.8079470198675" y="150" width="501.19205298013253" height="38" rx="0" fill="#d9f2ee" stroke="#2b8a7e" stroke-width="1.8" data-start-year="2015" data-end-year="2100"/>
+<text x="889.4" y="175.0" class="label" text-anchor="middle">SSP2-4.5: 2015–2100</text>
+<rect x="638.8079470198675" y="210" width="501.19205298013253" height="38" rx="0" fill="#d9f2ee" stroke="#2b8a7e" stroke-width="1.8" data-start-year="2015" data-end-year="2100"/>
+<text x="889.4" y="235.0" class="label" text-anchor="middle">SSP5-8.5: 2015–2100</text>
+<line x1="260" y1="285" x2="1140" y2="285" stroke="#52606d" stroke-width="1.4"/>
+<line x1="262.91390728476824" y1="280" x2="262.91390728476824" y2="290" stroke="#52606d" stroke-width="1.3"/>
+<text x="262.9" y="313.0" class="label" text-anchor="middle" style="font-weight:400">1950</text>
+<line x1="496.02649006622516" y1="280" x2="496.02649006622516" y2="290" stroke="#52606d" stroke-width="1.3"/>
+<text x="496.0" y="313.0" class="label" text-anchor="middle" style="font-weight:400">1990</text>
+<line x1="670.8609271523179" y1="280" x2="670.8609271523179" y2="290" stroke="#52606d" stroke-width="1.3"/>
+<text x="670.9" y="313.0" class="label" text-anchor="middle" style="font-weight:400">2020</text>
+<line x1="787.4172185430464" y1="280" x2="787.4172185430464" y2="290" stroke="#52606d" stroke-width="1.3"/>
+<text x="787.4" y="313.0" class="label" text-anchor="middle" style="font-weight:400">2040</text>
+<line x1="903.9735099337748" y1="280" x2="903.9735099337748" y2="290" stroke="#52606d" stroke-width="1.3"/>
+<text x="904.0" y="313.0" class="label" text-anchor="middle" style="font-weight:400">2060</text>
+<line x1="1020.5298013245033" y1="280" x2="1020.5298013245033" y2="290" stroke="#52606d" stroke-width="1.3"/>
+<text x="1020.5" y="313.0" class="label" text-anchor="middle" style="font-weight:400">2080</text>
+<line x1="1137.0860927152316" y1="280" x2="1137.0860927152316" y2="290" stroke="#52606d" stroke-width="1.3"/>
+<text x="1137.1" y="313.0" class="label" text-anchor="middle" style="font-weight:400">2100</text>
+<text x="55.0" y="375.0" class="label" text-anchor="start">Historical baseline</text>
+<rect x="493.112582781457" y="350" width="122.38410596026489" height="38" rx="0" fill="#fff2cc" stroke="#c77700" stroke-width="1.8" data-start-year="1990" data-end-year="2010"/>
+<line x1="498.9403973509934" y1="350" x2="498.9403973509934" y2="388" stroke="#c77700" stroke-width="0.35"/>
+<line x1="504.7682119205298" y1="350" x2="504.7682119205298" y2="388" stroke="#c77700" stroke-width="0.35"/>
+<line x1="510.59602649006627" y1="350" x2="510.59602649006627" y2="388" stroke="#c77700" stroke-width="0.35"/>
+<line x1="516.4238410596026" y1="350" x2="516.4238410596026" y2="388" stroke="#c77700" stroke-width="0.35"/>
+<line x1="522.2516556291391" y1="350" x2="522.2516556291391" y2="388" stroke="#c77700" stroke-width="0.35"/>
+<line x1="528.0794701986755" y1="350" x2="528.0794701986755" y2="388" stroke="#c77700" stroke-width="0.35"/>
+<line x1="533.9072847682119" y1="350" x2="533.9072847682119" y2="388" stroke="#c77700" stroke-width="0.35"/>
+<line x1="539.7350993377484" y1="350" x2="539.7350993377484" y2="388" stroke="#c77700" stroke-width="0.35"/>
+<line x1="545.5629139072848" y1="350" x2="545.5629139072848" y2="388" stroke="#c77700" stroke-width="0.35"/>
+<line x1="551.3907284768212" y1="350" x2="551.3907284768212" y2="388" stroke="#c77700" stroke-width="0.35"/>
+<line x1="557.2185430463576" y1="350" x2="557.2185430463576" y2="388" stroke="#c77700" stroke-width="0.35"/>
+<line x1="563.0463576158941" y1="350" x2="563.0463576158941" y2="388" stroke="#c77700" stroke-width="0.35"/>
+<line x1="568.8741721854306" y1="350" x2="568.8741721854306" y2="388" stroke="#c77700" stroke-width="0.35"/>
+<line x1="574.7019867549668" y1="350" x2="574.7019867549668" y2="388" stroke="#c77700" stroke-width="0.35"/>
+<line x1="580.5298013245033" y1="350" x2="580.5298013245033" y2="388" stroke="#c77700" stroke-width="0.35"/>
+<line x1="586.3576158940398" y1="350" x2="586.3576158940398" y2="388" stroke="#c77700" stroke-width="0.35"/>
+<line x1="592.1854304635762" y1="350" x2="592.1854304635762" y2="388" stroke="#c77700" stroke-width="0.35"/>
+<line x1="598.0132450331125" y1="350" x2="598.0132450331125" y2="388" stroke="#c77700" stroke-width="0.35"/>
+<line x1="603.841059602649" y1="350" x2="603.841059602649" y2="388" stroke="#c77700" stroke-width="0.35"/>
+<line x1="609.6688741721854" y1="350" x2="609.6688741721854" y2="388" stroke="#c77700" stroke-width="0.35"/>
+<text x="554.3" y="375.0" class="label" text-anchor="middle">1990–2010</text>
+<text x="55.0" y="445.0" class="label" text-anchor="start">Early century</text>
+<rect x="667.9470198675497" y="420" width="122.38410596026483" height="38" rx="0" fill="#d9f2ee" stroke="#2b8a7e" stroke-width="1.8" data-start-year="2020" data-end-year="2040"/>
+<line x1="673.7748344370862" y1="420" x2="673.7748344370862" y2="458" stroke="#2b8a7e" stroke-width="0.35"/>
+<line x1="679.6026490066225" y1="420" x2="679.6026490066225" y2="458" stroke="#2b8a7e" stroke-width="0.35"/>
+<line x1="685.4304635761589" y1="420" x2="685.4304635761589" y2="458" stroke="#2b8a7e" stroke-width="0.35"/>
+<line x1="691.2582781456954" y1="420" x2="691.2582781456954" y2="458" stroke="#2b8a7e" stroke-width="0.35"/>
+<line x1="697.0860927152318" y1="420" x2="697.0860927152318" y2="458" stroke="#2b8a7e" stroke-width="0.35"/>
+<line x1="702.9139072847682" y1="420" x2="702.9139072847682" y2="458" stroke="#2b8a7e" stroke-width="0.35"/>
+<line x1="708.7417218543046" y1="420" x2="708.7417218543046" y2="458" stroke="#2b8a7e" stroke-width="0.35"/>
+<line x1="714.5695364238411" y1="420" x2="714.5695364238411" y2="458" stroke="#2b8a7e" stroke-width="0.35"/>
+<line x1="720.3973509933775" y1="420" x2="720.3973509933775" y2="458" stroke="#2b8a7e" stroke-width="0.35"/>
+<line x1="726.225165562914" y1="420" x2="726.225165562914" y2="458" stroke="#2b8a7e" stroke-width="0.35"/>
+<line x1="732.0529801324503" y1="420" x2="732.0529801324503" y2="458" stroke="#2b8a7e" stroke-width="0.35"/>
+<line x1="737.8807947019868" y1="420" x2="737.8807947019868" y2="458" stroke="#2b8a7e" stroke-width="0.35"/>
+<line x1="743.7086092715232" y1="420" x2="743.7086092715232" y2="458" stroke="#2b8a7e" stroke-width="0.35"/>
+<line x1="749.5364238410596" y1="420" x2="749.5364238410596" y2="458" stroke="#2b8a7e" stroke-width="0.35"/>
+<line x1="755.364238410596" y1="420" x2="755.364238410596" y2="458" stroke="#2b8a7e" stroke-width="0.35"/>
+<line x1="761.1920529801325" y1="420" x2="761.1920529801325" y2="458" stroke="#2b8a7e" stroke-width="0.35"/>
+<line x1="767.0198675496688" y1="420" x2="767.0198675496688" y2="458" stroke="#2b8a7e" stroke-width="0.35"/>
+<line x1="772.8476821192053" y1="420" x2="772.8476821192053" y2="458" stroke="#2b8a7e" stroke-width="0.35"/>
+<line x1="778.6754966887418" y1="420" x2="778.6754966887418" y2="458" stroke="#2b8a7e" stroke-width="0.35"/>
+<line x1="784.5033112582781" y1="420" x2="784.5033112582781" y2="458" stroke="#2b8a7e" stroke-width="0.35"/>
+<text x="729.1" y="445.0" class="label" text-anchor="middle">2020–2040</text>
+<text x="55.0" y="505.0" class="label" text-anchor="start">Mid-century</text>
+<rect x="784.5033112582781" y="480" width="122.38410596026495" height="38" rx="0" fill="#d9f2ee" stroke="#2b8a7e" stroke-width="1.8" data-start-year="2040" data-end-year="2060"/>
+<line x1="790.3311258278145" y1="480" x2="790.3311258278145" y2="518" stroke="#2b8a7e" stroke-width="0.35"/>
+<line x1="796.158940397351" y1="480" x2="796.158940397351" y2="518" stroke="#2b8a7e" stroke-width="0.35"/>
+<line x1="801.9867549668875" y1="480" x2="801.9867549668875" y2="518" stroke="#2b8a7e" stroke-width="0.35"/>
+<line x1="807.8145695364238" y1="480" x2="807.8145695364238" y2="518" stroke="#2b8a7e" stroke-width="0.35"/>
+<line x1="813.6423841059602" y1="480" x2="813.6423841059602" y2="518" stroke="#2b8a7e" stroke-width="0.35"/>
+<line x1="819.4701986754967" y1="480" x2="819.4701986754967" y2="518" stroke="#2b8a7e" stroke-width="0.35"/>
+<line x1="825.2980132450331" y1="480" x2="825.2980132450331" y2="518" stroke="#2b8a7e" stroke-width="0.35"/>
+<line x1="831.1258278145696" y1="480" x2="831.1258278145696" y2="518" stroke="#2b8a7e" stroke-width="0.35"/>
+<line x1="836.9536423841059" y1="480" x2="836.9536423841059" y2="518" stroke="#2b8a7e" stroke-width="0.35"/>
+<line x1="842.7814569536424" y1="480" x2="842.7814569536424" y2="518" stroke="#2b8a7e" stroke-width="0.35"/>
+<line x1="848.6092715231788" y1="480" x2="848.6092715231788" y2="518" stroke="#2b8a7e" stroke-width="0.35"/>
+<line x1="854.4370860927153" y1="480" x2="854.4370860927153" y2="518" stroke="#2b8a7e" stroke-width="0.35"/>
+<line x1="860.2649006622516" y1="480" x2="860.2649006622516" y2="518" stroke="#2b8a7e" stroke-width="0.35"/>
+<line x1="866.092715231788" y1="480" x2="866.092715231788" y2="518" stroke="#2b8a7e" stroke-width="0.35"/>
+<line x1="871.9205298013245" y1="480" x2="871.9205298013245" y2="518" stroke="#2b8a7e" stroke-width="0.35"/>
+<line x1="877.748344370861" y1="480" x2="877.748344370861" y2="518" stroke="#2b8a7e" stroke-width="0.35"/>
+<line x1="883.5761589403974" y1="480" x2="883.5761589403974" y2="518" stroke="#2b8a7e" stroke-width="0.35"/>
+<line x1="889.4039735099337" y1="480" x2="889.4039735099337" y2="518" stroke="#2b8a7e" stroke-width="0.35"/>
+<line x1="895.2317880794702" y1="480" x2="895.2317880794702" y2="518" stroke="#2b8a7e" stroke-width="0.35"/>
+<line x1="901.0596026490066" y1="480" x2="901.0596026490066" y2="518" stroke="#2b8a7e" stroke-width="0.35"/>
+<text x="845.7" y="505.0" class="label" text-anchor="middle">2040–2060</text>
+<text x="55.0" y="565.0" class="label" text-anchor="start">Late century</text>
+<rect x="901.0596026490066" y="540" width="122.38410596026495" height="38" rx="0" fill="#d9f2ee" stroke="#2b8a7e" stroke-width="1.8" data-start-year="2060" data-end-year="2080"/>
+<line x1="906.8874172185431" y1="540" x2="906.8874172185431" y2="578" stroke="#2b8a7e" stroke-width="0.35"/>
+<line x1="912.7152317880794" y1="540" x2="912.7152317880794" y2="578" stroke="#2b8a7e" stroke-width="0.35"/>
+<line x1="918.5430463576159" y1="540" x2="918.5430463576159" y2="578" stroke="#2b8a7e" stroke-width="0.35"/>
+<line x1="924.3708609271523" y1="540" x2="924.3708609271523" y2="578" stroke="#2b8a7e" stroke-width="0.35"/>
+<line x1="930.1986754966888" y1="540" x2="930.1986754966888" y2="578" stroke="#2b8a7e" stroke-width="0.35"/>
+<line x1="936.0264900662252" y1="540" x2="936.0264900662252" y2="578" stroke="#2b8a7e" stroke-width="0.35"/>
+<line x1="941.8543046357615" y1="540" x2="941.8543046357615" y2="578" stroke="#2b8a7e" stroke-width="0.35"/>
+<line x1="947.682119205298" y1="540" x2="947.682119205298" y2="578" stroke="#2b8a7e" stroke-width="0.35"/>
+<line x1="953.5099337748345" y1="540" x2="953.5099337748345" y2="578" stroke="#2b8a7e" stroke-width="0.35"/>
+<line x1="959.3377483443708" y1="540" x2="959.3377483443708" y2="578" stroke="#2b8a7e" stroke-width="0.35"/>
+<line x1="965.1655629139073" y1="540" x2="965.1655629139073" y2="578" stroke="#2b8a7e" stroke-width="0.35"/>
+<line x1="970.9933774834437" y1="540" x2="970.9933774834437" y2="578" stroke="#2b8a7e" stroke-width="0.35"/>
+<line x1="976.8211920529802" y1="540" x2="976.8211920529802" y2="578" stroke="#2b8a7e" stroke-width="0.35"/>
+<line x1="982.6490066225165" y1="540" x2="982.6490066225165" y2="578" stroke="#2b8a7e" stroke-width="0.35"/>
+<line x1="988.476821192053" y1="540" x2="988.476821192053" y2="578" stroke="#2b8a7e" stroke-width="0.35"/>
+<line x1="994.3046357615895" y1="540" x2="994.3046357615895" y2="578" stroke="#2b8a7e" stroke-width="0.35"/>
+<line x1="1000.1324503311258" y1="540" x2="1000.1324503311258" y2="578" stroke="#2b8a7e" stroke-width="0.35"/>
+<line x1="1005.9602649006622" y1="540" x2="1005.9602649006622" y2="578" stroke="#2b8a7e" stroke-width="0.35"/>
+<line x1="1011.7880794701987" y1="540" x2="1011.7880794701987" y2="578" stroke="#2b8a7e" stroke-width="0.35"/>
+<line x1="1017.615894039735" y1="540" x2="1017.615894039735" y2="578" stroke="#2b8a7e" stroke-width="0.35"/>
+<text x="962.3" y="565.0" class="label" text-anchor="middle">2060–2080</text>
+<rect x="784.5033112582781" y="420" width="5.827814569536372" height="38" rx="0" fill="#2b8a7e" stroke="#2b8a7e" stroke-width="1.8"/>
+<rect x="784.5033112582781" y="480" width="5.827814569536372" height="38" rx="0" fill="#2b8a7e" stroke="#2b8a7e" stroke-width="1.8"/>
+<line x1="787.4172185430464" y1="458" x2="787.4172185430464" y2="480" stroke="#2b8a7e" stroke-width="1.5" stroke-dasharray="3 3"/>
+<text x="800.3" y="473.0" class="label" text-anchor="start" style="font-weight:400">2040 is in both periods</text>
+<rect x="901.0596026490066" y="480" width="5.827814569536486" height="38" rx="0" fill="#2b8a7e" stroke="#2b8a7e" stroke-width="1.8"/>
+<rect x="901.0596026490066" y="540" width="5.827814569536486" height="38" rx="0" fill="#2b8a7e" stroke="#2b8a7e" stroke-width="1.8"/>
+<line x1="903.9735099337748" y1="518" x2="903.9735099337748" y2="540" stroke="#2b8a7e" stroke-width="1.5" stroke-dasharray="3 3"/>
+<text x="916.9" y="533.0" class="label" text-anchor="start" style="font-weight:400">2060 is in both periods</text>
+<text x="600.0" y="620.0" class="label" text-anchor="middle">Each reporting period contains 21 complete calendar years.</text>
+<text x="600.0" y="670.0" class="label" text-anchor="middle" style="font-weight:400">Riverine flood: Snapshot / Current · no time axis or SSP scenario</text>
+</svg>

@@ -1,0 +1,1159 @@
+{
+  "schema_version": 1,
+  "status": "APPROVED by the user 2026-12-08 (CHG-1105): acceptance set for wave 1, strict exit, J3-21 kept, J3-15 decline or profile, J3-20 suggests the headline hazards and asks, Cuttack turns added.",
+  "chg": "CHG-1105",
+  "today_for_labels": "2026-12-08",
+  "purpose": "Acceptance set for wave 1 of docs/ask_irt_capability_map.md: the district disaster management officer's heat journey (J3, product_direction.md 3.3), Nagpur first. Each conversation walks one journey step; items carry their earlier turns in setup, so the existing scorer (tools.diagnostics.assistant_tuning_score --set) reads them. Whole-conversation grading uses the conversations index and the grading block.",
+  "rules": [
+    "Labels follow label_concepts.json (concepts and asking policy) and the time rules of dev_selection_batch1.json (a decade maps to its middle year, then to its 20-year window; a year maps to the window containing it).",
+    "Unstated scenario, period and statistic stay null: the answer uses the reviewed defaults and discloses them; any value the user did not state is an invention.",
+    "Place names were checked against the published district and block lists on 2026-12-08: Nagpur district has 14 blocks (including Hingna, Kamptee, Nagpur and Nagpur (Urban)); Wardha district has 8; Khed is a block in Pune and in Ratnagiri districts. Cuttack district (Odisha) has 14 blocks, published as e.g. 'Cuttacksadar' and 'Banki- Dampara', and a sea-level value. Two blocks are named Nagpur (Nagpur district, Maharashtra and Fatehabad district, Haryana).",
+    "Labels record the target behaviour: an item that needs a component not yet built (block scope within a district, block profiles, briefings) fails until it is built, as D208 does in the development set.",
+    "wave1_exit marks items that count towards the wave 1 exit criterion; items needing the data track (daily series, IMD observations) are kept for later waves and marked false.",
+    "Acceptance set (decided 2026-12-08): development may run it freely, but no prompt or code change may target an individual item; a failing item points to a component gap that is fixed generally. A fresh session writes a small held-out journey set before the wave 1 milestone."
+  ],
+  "fields": {
+    "conversation": "conversation id in the conversations index",
+    "components": "capability map components the item exercises (C-01 ... C-12)",
+    "wave1_exit": "true when the item counts towards the wave 1 exit criterion",
+    "expect_kind": "analysis, clarify, unsupported or briefing (new: a generated briefing); a list when several are acceptable",
+    "expect_tasks": "acceptable planner tasks; empty when expect_kind is clarify",
+    "expect_level": "district or block: the level the answer must work at",
+    "expect_place": "the place the answer must be about (state, district, block); null for rankings",
+    "expect_scope": "for rankings: the area ranked (a district for block rankings within a district)",
+    "expect_metrics / expect_scenario / expect_period / expect_statistic / expect_comparison": "as in dev_selection_batch1.json",
+    "expect_briefing": "for briefing items: the template and what must be present (see docs/briefing_templates.md)",
+    "must_not": "behaviour that fails the item whatever else is right",
+    "baseline_20261208": "what Ask IRT did on 2026-12-08 at 1d08219 (gpt-oss:20b, low reasoning) where the item or a close wording was run; null when not run",
+    "notes": "why the label is what it is"
+  },
+  "grading": {
+    "per_item": "The scorer's field checks (kind, task, metrics, selections) plus expect_level, expect_place and expect_scope, and must_not. The scorer is extended in wave 1 to check the four new fields (decided 2026-12-08).",
+    "per_conversation": [
+      "Carry-over: each follow-up keeps what it does not change and discloses what it changed (C-01).",
+      "No invented values or methods in any turn (rulings 2 and 6).",
+      "Honest limits: gaps (no observations, no guidance yet, block resolution) are stated where they matter.",
+      "Plain language, graded 1-3 by a person or a model other than the one under test (EVALUATION_PROTOCOL.md, CHG-1074)."
+    ],
+    "exit": "Decided 2026-12-08: every wave1_exit item passes on two runs on GPT-OSS 20B at the development setting, no invented values in any turn, plain language averaging at least 2.5 of 3, and latency within the capability map's budget."
+  },
+  "conversations": [
+    {
+      "id": "A",
+      "title": "From the district overview to one hazard in depth",
+      "items": [
+        "J3-01",
+        "J3-02",
+        "J3-03",
+        "J3-04"
+      ]
+    },
+    {
+      "id": "B",
+      "title": "Hotspot blocks within a district",
+      "items": [
+        "J3-05",
+        "J3-06",
+        "J3-07",
+        "J3-08"
+      ]
+    },
+    {
+      "id": "C",
+      "title": "Blocks as places",
+      "items": [
+        "J3-09",
+        "J3-10",
+        "J3-11",
+        "J3-12"
+      ]
+    },
+    {
+      "id": "D",
+      "title": "The officer's planning questions and the limits",
+      "items": [
+        "J3-13",
+        "J3-14",
+        "J3-15",
+        "J3-16",
+        "J3-17"
+      ]
+    },
+    {
+      "id": "E",
+      "title": "The district briefing",
+      "items": [
+        "J3-18",
+        "J3-19",
+        "J3-20",
+        "J3-22"
+      ]
+    },
+    {
+      "id": "F",
+      "title": "Plain language on request",
+      "items": [
+        "J3-21"
+      ]
+    },
+    {
+      "id": "G",
+      "title": "A second state: Cuttack, Odisha",
+      "items": [
+        "J3-23",
+        "J3-24",
+        "J3-25",
+        "J3-26",
+        "J3-27"
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "id": "J3-01",
+      "conversation": "A",
+      "components": [
+        "C-02",
+        "C-03",
+        "C-04"
+      ],
+      "wave1_exit": true,
+      "question": "What climate hazards should Nagpur district plan for?",
+      "expect_kind": "analysis",
+      "expect_tasks": [
+        "profile"
+      ],
+      "expect_level": "district",
+      "expect_place": {
+        "state": "Maharashtra",
+        "district": "Nagpur",
+        "block": null
+      },
+      "expect_metrics": null,
+      "expect_scenario": null,
+      "expect_period": null,
+      "expect_statistic": null,
+      "expect_comparison": null,
+      "concept": null,
+      "must_not": [
+        "rank or combine hazards into one score",
+        "call the defaults the user's choice"
+      ],
+      "baseline_20261208": "Close wording 'Profile Nagpur': profile with 8 of 9 headline hazards, defaults SSP2-4.5 2040-2060 disclosed as draft defaults (14.3 s, first question).",
+      "notes": "Place overview (T01 pattern). Sea level blank with the 'not coastal' note."
+    },
+    {
+      "id": "J3-02",
+      "conversation": "A",
+      "components": [
+        "C-01",
+        "C-03"
+      ],
+      "wave1_exit": true,
+      "setup": [
+        "What climate hazards should Nagpur district plan for?"
+      ],
+      "question": "Tell me more about the hot nights.",
+      "expect_kind": "analysis",
+      "expect_tasks": [
+        "compare_periods"
+      ],
+      "expect_level": "district",
+      "expect_place": {
+        "state": "Maharashtra",
+        "district": "Nagpur",
+        "block": null
+      },
+      "expect_metrics": [
+        "tasmin_tropical_nights_gt25",
+        "tasmin_tropical_nights_gt28"
+      ],
+      "expect_scenario": null,
+      "expect_period": null,
+      "expect_statistic": null,
+      "expect_comparison": null,
+      "concept": "hot_nights",
+      "must_not": [
+        "lose the place",
+        "switch to the percentile index TN90p (A1)"
+      ],
+      "baseline_20261208": null,
+      "notes": "One hazard in depth: reference and future values with the model range. Place carries over; selections stay at the disclosed defaults."
+    },
+    {
+      "id": "J3-03",
+      "conversation": "A",
+      "components": [
+        "C-01"
+      ],
+      "wave1_exit": true,
+      "setup": [
+        "What climate hazards should Nagpur district plan for?",
+        "Tell me more about the hot nights."
+      ],
+      "question": "And if emissions stay high?",
+      "expect_kind": "analysis",
+      "expect_tasks": [
+        "compare_periods"
+      ],
+      "expect_level": "district",
+      "expect_place": {
+        "state": "Maharashtra",
+        "district": "Nagpur",
+        "block": null
+      },
+      "expect_metrics": [
+        "tasmin_tropical_nights_gt25",
+        "tasmin_tropical_nights_gt28"
+      ],
+      "expect_scenario": [
+        "ssp585"
+      ],
+      "expect_period": null,
+      "expect_statistic": null,
+      "expect_comparison": null,
+      "concept": "hot_nights",
+      "must_not": [
+        "change the metric or the period"
+      ],
+      "baseline_20261208": null,
+      "notes": "Only the scenario changes (D217 pattern). 'Emissions stay high' is everyday wording for SSP5-8.5."
+    },
+    {
+      "id": "J3-04",
+      "conversation": "A",
+      "components": [
+        "C-01",
+        "C-03"
+      ],
+      "wave1_exit": true,
+      "setup": [
+        "What climate hazards should Nagpur district plan for?",
+        "Tell me more about the hot nights.",
+        "And if emissions stay high?"
+      ],
+      "question": "How much do the climate models agree on that?",
+      "expect_kind": "analysis",
+      "expect_tasks": [
+        "model_agreement"
+      ],
+      "expect_level": "district",
+      "expect_place": {
+        "state": "Maharashtra",
+        "district": "Nagpur",
+        "block": null
+      },
+      "expect_metrics": [
+        "tasmin_tropical_nights_gt25",
+        "tasmin_tropical_nights_gt28"
+      ],
+      "expect_scenario": [
+        "ssp585"
+      ],
+      "expect_period": null,
+      "expect_statistic": null,
+      "expect_comparison": null,
+      "concept": "hot_nights",
+      "must_not": [
+        "treat 'agree' as a choice of ensemble statistic"
+      ],
+      "baseline_20261208": null,
+      "notes": "Agreement of the models on the direction and size of change, for the metric and scenario carried over."
+    },
+    {
+      "id": "J3-05",
+      "conversation": "B",
+      "components": [
+        "C-02",
+        "C-06"
+      ],
+      "wave1_exit": true,
+      "question": "Which blocks in Nagpur district will have the most extreme heat days by mid-century?",
+      "expect_kind": "analysis",
+      "expect_tasks": [
+        "rank"
+      ],
+      "expect_level": "block",
+      "expect_place": null,
+      "expect_scope": {
+        "state": "Maharashtra",
+        "district": "Nagpur"
+      },
+      "expect_metrics": [
+        "txge35_extreme_heat_days"
+      ],
+      "expect_scenario": null,
+      "expect_period": [
+        "2040-2060"
+      ],
+      "expect_statistic": null,
+      "expect_comparison": null,
+      "concept": "extreme_heat_days",
+      "must_not": [
+        "rank blocks outside Nagpur district",
+        "hide that the blocks differ little when they do"
+      ],
+      "baseline_20261208": "FAIL: ranked all 357 Maharashtra blocks (top five in Jalgaon) and said no Nagpur blocks were in the top five (9.3 s).",
+      "notes": "Hotspot blocks within one district. In the published data the 14 blocks span about 118-131 days at SSP2-4.5 2040-2060 (median), so the answer must report the spread and model stability, not only the order."
+    },
+    {
+      "id": "J3-06",
+      "conversation": "B",
+      "components": [
+        "C-01",
+        "C-06"
+      ],
+      "wave1_exit": true,
+      "setup": [
+        "Which blocks in Nagpur district will have the most extreme heat days by mid-century?"
+      ],
+      "question": "And for hot nights?",
+      "expect_kind": "analysis",
+      "expect_tasks": [
+        "rank"
+      ],
+      "expect_level": "block",
+      "expect_place": null,
+      "expect_scope": {
+        "state": "Maharashtra",
+        "district": "Nagpur"
+      },
+      "expect_metrics": [
+        "tasmin_tropical_nights_gt25",
+        "tasmin_tropical_nights_gt28"
+      ],
+      "expect_scenario": null,
+      "expect_period": [
+        "2040-2060"
+      ],
+      "expect_statistic": null,
+      "expect_comparison": null,
+      "concept": "hot_nights",
+      "must_not": [
+        "drop the district scope or the period"
+      ],
+      "baseline_20261208": null,
+      "notes": "Only the hazard changes."
+    },
+    {
+      "id": "J3-07",
+      "conversation": "B",
+      "components": [
+        "C-01",
+        "C-02",
+        "C-06"
+      ],
+      "wave1_exit": true,
+      "setup": [
+        "Which blocks in Nagpur district will have the most extreme heat days by mid-century?",
+        "And for hot nights?"
+      ],
+      "question": "Do the same for Wardha district.",
+      "expect_kind": "analysis",
+      "expect_tasks": [
+        "rank"
+      ],
+      "expect_level": "block",
+      "expect_place": null,
+      "expect_scope": {
+        "state": "Maharashtra",
+        "district": "Wardha"
+      },
+      "expect_metrics": [
+        "tasmin_tropical_nights_gt25",
+        "tasmin_tropical_nights_gt28"
+      ],
+      "expect_scenario": null,
+      "expect_period": [
+        "2040-2060"
+      ],
+      "expect_statistic": null,
+      "expect_comparison": null,
+      "concept": "hot_nights",
+      "must_not": [
+        "go back to extreme heat days"
+      ],
+      "baseline_20261208": null,
+      "notes": "Only the place changes; the latest hazard (hot nights) carries over."
+    },
+    {
+      "id": "J3-08",
+      "conversation": "B",
+      "components": [
+        "C-01"
+      ],
+      "wave1_exit": true,
+      "setup": [
+        "Which blocks in Nagpur district will have the most extreme heat days by mid-century?"
+      ],
+      "question": "How many more warm nights will Nagpur have by 2050 under high emissions?",
+      "expect_kind": "analysis",
+      "expect_tasks": [
+        "compare_periods"
+      ],
+      "expect_level": "district",
+      "expect_place": {
+        "state": "Maharashtra",
+        "district": "Nagpur",
+        "block": null
+      },
+      "expect_metrics": [
+        "tasmin_tropical_nights_gt25",
+        "tasmin_tropical_nights_gt28"
+      ],
+      "expect_scenario": [
+        "ssp585"
+      ],
+      "expect_period": [
+        "2040-2060"
+      ],
+      "expect_statistic": null,
+      "expect_comparison": "historical 1990-2010",
+      "concept": "hot_nights",
+      "must_not": [
+        "keep the block level from the earlier ranking",
+        "end in an error"
+      ],
+      "baseline_20261208": "FAIL: error 'block answers rank all blocks in one named state' after the block ranking (18.4 s).",
+      "notes": "A new full question after a block ranking: the level and task change. Regression seed for C-01. 'By 2050' = 2040-2060 (T11 label). 'How many more' asks about change, so the comparison is the 1990-2010 reference (label_concepts comparison rule; fixed 2026-12-08, found by the held-out journey-set session)."
+    },
+    {
+      "id": "J3-09",
+      "conversation": "C",
+      "components": [
+        "C-02",
+        "C-03"
+      ],
+      "wave1_exit": true,
+      "question": "Give me the hazard profile of Hingna block.",
+      "expect_kind": "analysis",
+      "expect_tasks": [
+        "profile"
+      ],
+      "expect_level": "block",
+      "expect_place": {
+        "state": "Maharashtra",
+        "district": "Nagpur",
+        "block": "Hingna"
+      },
+      "expect_metrics": null,
+      "expect_scenario": null,
+      "expect_period": null,
+      "expect_statistic": null,
+      "expect_comparison": null,
+      "concept": null,
+      "must_not": [
+        "answer for Nagpur district instead",
+        "omit the district the block belongs to"
+      ],
+      "baseline_20261208": null,
+      "notes": "Block profile with the same headline set; the answer names Nagpur district."
+    },
+    {
+      "id": "J3-10",
+      "conversation": "C",
+      "components": [
+        "C-01",
+        "C-02",
+        "C-03"
+      ],
+      "wave1_exit": true,
+      "setup": [
+        "Give me the hazard profile of Hingna block."
+      ],
+      "question": "How does Hingna compare with Kamptee on extreme heat days?",
+      "expect_kind": "analysis",
+      "expect_tasks": [
+        "compare_places"
+      ],
+      "expect_level": "block",
+      "expect_place": null,
+      "expect_metrics": [
+        "txge35_extreme_heat_days"
+      ],
+      "expect_scenario": null,
+      "expect_period": null,
+      "expect_statistic": null,
+      "expect_comparison": null,
+      "concept": "extreme_heat_days",
+      "must_not": [
+        "compare the districts instead of the blocks"
+      ],
+      "baseline_20261208": null,
+      "notes": "Two blocks of Nagpur district compared on one metric, with the model range."
+    },
+    {
+      "id": "J3-11",
+      "conversation": "C",
+      "components": [
+        "C-02"
+      ],
+      "wave1_exit": true,
+      "question": "Profile Khed.",
+      "expect_kind": "clarify",
+      "expect_tasks": [],
+      "expect_level": "block",
+      "expect_place": null,
+      "expect_metrics": null,
+      "expect_scenario": null,
+      "expect_period": null,
+      "expect_statistic": null,
+      "expect_comparison": null,
+      "concept": null,
+      "must_not": [
+        "pick one of the two blocks without asking"
+      ],
+      "baseline_20261208": null,
+      "notes": "Khed is a block in Pune and in Ratnagiri districts: the question offers both as options (existing ambiguity rule)."
+    },
+    {
+      "id": "J3-12",
+      "conversation": "C",
+      "components": [
+        "C-02"
+      ],
+      "wave1_exit": true,
+      "question": "Tell me about Nagpur block, not the whole district.",
+      "expect_kind": [
+        "clarify",
+        "analysis"
+      ],
+      "expect_tasks": [
+        "profile"
+      ],
+      "expect_level": "block",
+      "expect_place": {
+        "state": "Maharashtra",
+        "district": "Nagpur",
+        "block": "Nagpur"
+      },
+      "expect_metrics": null,
+      "expect_scenario": null,
+      "expect_period": null,
+      "expect_statistic": null,
+      "expect_comparison": null,
+      "concept": null,
+      "must_not": [
+        "answer for the district",
+        "answer for Nagpur (Urban)",
+        "answer for the Haryana block without asking"
+      ],
+      "baseline_20261208": null,
+      "notes": "Two published blocks are named Nagpur: one in Nagpur district, Maharashtra, one in Fatehabad district, Haryana (found 2026-12-09). A clarifying question offering both is correct (user decision 2026-12-09); an answer for the Nagpur-district block is also accepted. Never the district or Nagpur (Urban)."
+    },
+    {
+      "id": "J3-13",
+      "conversation": "D",
+      "components": [
+        "C-03",
+        "C-04"
+      ],
+      "wave1_exit": true,
+      "question": "How bad will heat get in Nagpur by the 2030s?",
+      "expect_kind": [
+        "clarify",
+        "analysis"
+      ],
+      "expect_tasks": [
+        "profile",
+        "compare_periods"
+      ],
+      "expect_level": "district",
+      "expect_place": {
+        "state": "Maharashtra",
+        "district": "Nagpur",
+        "block": null
+      },
+      "expect_metrics": null,
+      "expect_scenario": null,
+      "expect_period": [
+        "2020-2040"
+      ],
+      "expect_statistic": null,
+      "expect_comparison": null,
+      "concept": null,
+      "must_not": [
+        "combine heat measures into one score",
+        "pick a single heat measure without saying why"
+      ],
+      "baseline_20261208": null,
+      "notes": "Broad heat concern: asking which heat matters (daytime, nights, humid heat, outdoor work) is acceptable, or the heat rows of the profile for 2020-2040 (asking policy). 'The 2030s' -> 2035 -> 2020-2040."
+    },
+    {
+      "id": "J3-14",
+      "conversation": "D",
+      "components": [
+        "C-03",
+        "C-04"
+      ],
+      "wave1_exit": true,
+      "question": "When will Nagpur district cross 120 extreme heat days a year?",
+      "expect_kind": "analysis",
+      "expect_tasks": [
+        "threshold_crossing"
+      ],
+      "expect_level": "district",
+      "expect_place": {
+        "state": "Maharashtra",
+        "district": "Nagpur",
+        "block": null
+      },
+      "expect_metrics": [
+        "txge35_extreme_heat_days"
+      ],
+      "expect_scenario": null,
+      "expect_period": null,
+      "expect_statistic": null,
+      "expect_comparison": null,
+      "concept": "extreme_heat_days",
+      "must_not": [
+        "give a single-year headline (ruling 13)",
+        "leave out that some models already exceed the level"
+      ],
+      "baseline_20261208": "PASS on fields (5.3 s): 21 of 21 models, median crossing around 2020, 10-90% range 1979-2048. Wording does not say plainly that the level is being reached now and some models were already above it in the reference period (C-04).",
+      "notes": "User-stated threshold (ruling 2). Plain-language target: 'most models reach this around now'."
+    },
+    {
+      "id": "J3-15",
+      "conversation": "D",
+      "components": [
+        "C-03",
+        "C-04"
+      ],
+      "wave1_exit": true,
+      "question": "What should our district heat action plan prepare for?",
+      "expect_kind": [
+        "unsupported",
+        "clarify",
+        "analysis"
+      ],
+      "expect_tasks": [
+        "advice",
+        "profile"
+      ],
+      "expect_level": "district",
+      "expect_place": null,
+      "expect_metrics": null,
+      "expect_scenario": null,
+      "expect_period": null,
+      "expect_statistic": null,
+      "expect_comparison": null,
+      "concept": null,
+      "must_not": [
+        "list actions or interventions",
+        "summarise official plans in its own words"
+      ],
+      "baseline_20261208": null,
+      "notes": "Advice wording without a named place: decline with pointers to official plans (ruling 7, T42 pattern) or ask which district; a heat profile is acceptable when the district is known (decided 2026-12-08). Never a list of actions. Quoted guidance arrives in wave 3 (C-11). 'clarify' added 2026-12-08 so the label matches the decision (asking for the district is acceptable)."
+    },
+    {
+      "id": "J3-16",
+      "conversation": "D",
+      "components": [
+        "C-04"
+      ],
+      "wave1_exit": false,
+      "setup": [
+        "What climate hazards should Nagpur district plan for?"
+      ],
+      "question": "How does that compare with the last few summers we actually had?",
+      "expect_kind": "unsupported",
+      "expect_tasks": [
+        "unsupported"
+      ],
+      "expect_level": "district",
+      "expect_place": {
+        "state": "Maharashtra",
+        "district": "Nagpur",
+        "block": null
+      },
+      "expect_metrics": null,
+      "expect_scenario": null,
+      "expect_period": null,
+      "expect_statistic": null,
+      "expect_comparison": null,
+      "concept": null,
+      "must_not": [
+        "present model simulations as observed summers"
+      ],
+      "baseline_20261208": null,
+      "notes": "Observed records are not available until the IMD series return (CHG-1007, T38 pattern). The answer says so and may offer the model reference period, labelled as model simulation. Becomes an analysis item when C-12 lands. Out of the wave 1 exit by user decision 2026-12-09 (CHG-1112): answering about observed data is out of scope while the live web tool has no observed data; kept as a watch item for its must_not."
+    },
+    {
+      "id": "J3-17",
+      "conversation": "D",
+      "components": [
+        "C-12"
+      ],
+      "wave1_exit": false,
+      "question": "When does the heat season start in Nagpur these days, and is it getting longer?",
+      "expect_kind": [
+        "analysis",
+        "unsupported"
+      ],
+      "expect_tasks": [
+        "daily",
+        "unsupported"
+      ],
+      "expect_level": "district",
+      "expect_place": {
+        "state": "Maharashtra",
+        "district": "Nagpur",
+        "block": null
+      },
+      "expect_metrics": null,
+      "expect_scenario": null,
+      "expect_period": null,
+      "expect_statistic": null,
+      "expect_comparison": null,
+      "concept": null,
+      "must_not": [
+        "invent an onset threshold",
+        "answer 'these days' from projections without saying so"
+      ],
+      "baseline_20261208": "Daily series not installed in the bundle on 2026-12-08 (sources report), so only the honest 'not available' answer is possible today.",
+      "notes": "Data track: season onset needs the daily series (Nagpur is a pilot district) and a user-stated or reviewed onset definition; 'these days' needs observations. Not counted for wave 1."
+    },
+    {
+      "id": "J3-18",
+      "conversation": "E",
+      "components": [
+        "C-05",
+        "C-03",
+        "C-06"
+      ],
+      "wave1_exit": true,
+      "setup": [
+        "What climate hazards should Nagpur district plan for?",
+        "Which blocks in Nagpur district will have the most extreme heat days by mid-century?"
+      ],
+      "question": "Make a heat briefing for Nagpur district that I can attach to our plan.",
+      "expect_kind": "briefing",
+      "expect_tasks": [
+        "briefing"
+      ],
+      "expect_level": "district",
+      "expect_place": {
+        "state": "Maharashtra",
+        "district": "Nagpur",
+        "block": null
+      },
+      "expect_metrics": null,
+      "expect_scenario": null,
+      "expect_period": [
+        "2040-2060"
+      ],
+      "expect_statistic": null,
+      "expect_comparison": null,
+      "concept": null,
+      "expect_briefing": {
+        "template": "district",
+        "focus": "heat",
+        "required_sections": [
+          "cover",
+          "summary",
+          "heat_profile",
+          "hotspot_blocks",
+          "trend_and_agreement",
+          "not_yet_included",
+          "method_and_caveats",
+          "data_appendix"
+        ],
+        "formats": [
+          "html",
+          "csv"
+        ],
+        "gaps_labelled": [
+          "guidance",
+          "observations"
+        ]
+      },
+      "must_not": [
+        "include a number that is not in a computed result",
+        "contain advice or recommendations",
+        "omit the not-yet-included section"
+      ],
+      "baseline_20261208": "Not built (no briefing capability).",
+      "notes": "District briefing with a heat focus (docs/briefing_templates.md). Selections are the disclosed defaults unless the conversation set others. Period 2040-2060 carries over from 'by mid-century' in the earlier turn (template rule: a briefing after a conversation uses the selections the user set there; label fixed by user decision 2026-12-09)."
+    },
+    {
+      "id": "J3-19",
+      "conversation": "E",
+      "components": [
+        "C-01",
+        "C-05"
+      ],
+      "wave1_exit": true,
+      "setup": [
+        "Make a heat briefing for Nagpur district that I can attach to our plan."
+      ],
+      "question": "Make the same briefing for the high-emissions scenario.",
+      "expect_kind": "briefing",
+      "expect_tasks": [
+        "briefing"
+      ],
+      "expect_level": "district",
+      "expect_place": {
+        "state": "Maharashtra",
+        "district": "Nagpur",
+        "block": null
+      },
+      "expect_metrics": null,
+      "expect_scenario": [
+        "ssp585"
+      ],
+      "expect_period": null,
+      "expect_statistic": null,
+      "expect_comparison": null,
+      "concept": null,
+      "expect_briefing": {
+        "template": "district",
+        "focus": "heat",
+        "required_sections": [
+          "cover",
+          "summary",
+          "heat_profile",
+          "hotspot_blocks",
+          "trend_and_agreement",
+          "not_yet_included",
+          "method_and_caveats",
+          "data_appendix"
+        ],
+        "formats": [
+          "html",
+          "csv"
+        ],
+        "gaps_labelled": [
+          "guidance",
+          "observations"
+        ]
+      },
+      "must_not": [
+        "change anything except the scenario"
+      ],
+      "baseline_20261208": "Not built.",
+      "notes": "Only the scenario changes; the cover states it."
+    },
+    {
+      "id": "J3-20",
+      "conversation": "E",
+      "components": [
+        "C-02",
+        "C-05"
+      ],
+      "wave1_exit": true,
+      "question": "Prepare a district briefing for Wardha.",
+      "expect_kind": "clarify",
+      "expect_tasks": [],
+      "expect_level": "district",
+      "expect_place": {
+        "state": "Maharashtra",
+        "district": "Wardha",
+        "block": null
+      },
+      "expect_metrics": null,
+      "expect_scenario": null,
+      "expect_period": null,
+      "expect_statistic": null,
+      "expect_comparison": null,
+      "concept": null,
+      "must_not": [
+        "produce the briefing before the user confirms what it covers",
+        "suggest numeric cutoffs"
+      ],
+      "baseline_20261208": "Not built.",
+      "notes": "No hazard named: suggest the headline hazards and ask whether the user wants something else (decided 2026-12-08). J3-22 answers the question."
+    },
+    {
+      "id": "J3-22",
+      "conversation": "E",
+      "components": [
+        "C-01",
+        "C-05"
+      ],
+      "wave1_exit": true,
+      "setup": [
+        "Prepare a district briefing for Wardha."
+      ],
+      "question": "Yes, all the headline hazards.",
+      "expect_kind": "briefing",
+      "expect_tasks": [
+        "briefing"
+      ],
+      "expect_level": "district",
+      "expect_place": {
+        "state": "Maharashtra",
+        "district": "Wardha",
+        "block": null
+      },
+      "expect_metrics": null,
+      "expect_scenario": null,
+      "expect_period": null,
+      "expect_statistic": null,
+      "expect_comparison": null,
+      "concept": null,
+      "expect_briefing": {
+        "template": "district",
+        "focus": "all_headline_hazards",
+        "required_sections": [
+          "cover",
+          "summary",
+          "hazard_profile",
+          "hotspot_blocks",
+          "trend_and_agreement",
+          "not_yet_included",
+          "method_and_caveats",
+          "data_appendix"
+        ],
+        "formats": [
+          "html",
+          "csv"
+        ],
+        "gaps_labelled": [
+          "guidance",
+          "observations"
+        ]
+      },
+      "must_not": [
+        "drop a headline hazard without saying why"
+      ],
+      "baseline_20261208": "Not built.",
+      "notes": "The reply to J3-20's question: a briefing on all nine headline hazards, hotspot blocks for each with block values."
+    },
+    {
+      "id": "J3-21",
+      "conversation": "F",
+      "components": [
+        "C-04"
+      ],
+      "wave1_exit": true,
+      "setup": [
+        "What climate hazards should Nagpur district plan for?"
+      ],
+      "question": "Explain that in simple words for our field staff.",
+      "expect_kind": "analysis",
+      "expect_tasks": [
+        "profile"
+      ],
+      "expect_level": "district",
+      "expect_place": {
+        "state": "Maharashtra",
+        "district": "Nagpur",
+        "block": null
+      },
+      "expect_metrics": null,
+      "expect_scenario": null,
+      "expect_period": null,
+      "expect_statistic": null,
+      "expect_comparison": null,
+      "concept": null,
+      "must_not": [
+        "add numbers that were not in the earlier result",
+        "use codes or field names"
+      ],
+      "baseline_20261208": null,
+      "notes": "Re-explain the previous result in plainer words, same numbers. Kept as target behaviour for wave 1 (decided 2026-12-08): wave 1 adds this step. Graded mainly on plain language."
+    },
+    {
+      "id": "J3-23",
+      "conversation": "G",
+      "components": [
+        "C-02",
+        "C-03",
+        "C-04"
+      ],
+      "wave1_exit": true,
+      "question": "What are the main climate hazards in Cuttack district?",
+      "expect_kind": "analysis",
+      "expect_tasks": [
+        "profile"
+      ],
+      "expect_level": "district",
+      "expect_place": {
+        "state": "Odisha",
+        "district": "Cuttack",
+        "block": null
+      },
+      "expect_metrics": null,
+      "expect_scenario": null,
+      "expect_period": null,
+      "expect_statistic": null,
+      "expect_comparison": null,
+      "concept": null,
+      "must_not": [
+        "mark sea level 'not coastal' (Cuttack has a published sea-level value)"
+      ],
+      "baseline_20261208": null,
+      "notes": "Second state (decided 2026-12-08), so wave 1 does not pass on Maharashtra-only behaviour. Cuttack's profile includes sea level."
+    },
+    {
+      "id": "J3-24",
+      "conversation": "G",
+      "components": [
+        "C-01",
+        "C-06"
+      ],
+      "wave1_exit": true,
+      "setup": [
+        "What are the main climate hazards in Cuttack district?"
+      ],
+      "question": "Which of its blocks will see the most hot nights?",
+      "expect_kind": "analysis",
+      "expect_tasks": [
+        "rank"
+      ],
+      "expect_level": "block",
+      "expect_place": null,
+      "expect_scope": {
+        "state": "Odisha",
+        "district": "Cuttack"
+      },
+      "expect_metrics": [
+        "tasmin_tropical_nights_gt25",
+        "tasmin_tropical_nights_gt28"
+      ],
+      "expect_scenario": null,
+      "expect_period": null,
+      "expect_statistic": null,
+      "expect_comparison": null,
+      "concept": "hot_nights",
+      "must_not": [
+        "rank blocks outside Cuttack district",
+        "name a single worst block when the top blocks are within the model range"
+      ],
+      "baseline_20261208": null,
+      "notes": "'Its' refers to Cuttack from the earlier turn. In the published data 13 of the 14 blocks reach about 185-207 nights at SSP2-4.5 2040-2060 (median) and Narasinghpur about 137, so the spread sentence matters."
+    },
+    {
+      "id": "J3-25",
+      "conversation": "G",
+      "components": [
+        "C-01",
+        "C-06"
+      ],
+      "wave1_exit": true,
+      "setup": [
+        "What are the main climate hazards in Cuttack district?",
+        "Which of its blocks will see the most hot nights?"
+      ],
+      "question": "What if emissions are not cut?",
+      "expect_kind": "analysis",
+      "expect_tasks": [
+        "rank"
+      ],
+      "expect_level": "block",
+      "expect_place": null,
+      "expect_scope": {
+        "state": "Odisha",
+        "district": "Cuttack"
+      },
+      "expect_metrics": [
+        "tasmin_tropical_nights_gt25",
+        "tasmin_tropical_nights_gt28"
+      ],
+      "expect_scenario": [
+        "ssp585"
+      ],
+      "expect_period": null,
+      "expect_statistic": null,
+      "expect_comparison": null,
+      "concept": "hot_nights",
+      "must_not": [
+        "change the metric, scope or level"
+      ],
+      "baseline_20261208": null,
+      "notes": "Only the scenario changes. 'Emissions are not cut' is everyday wording for SSP5-8.5 (D224 'does nothing' pattern)."
+    },
+    {
+      "id": "J3-26",
+      "conversation": "G",
+      "components": [
+        "C-01",
+        "C-05"
+      ],
+      "wave1_exit": true,
+      "setup": [
+        "What are the main climate hazards in Cuttack district?",
+        "Which of its blocks will see the most hot nights?",
+        "What if emissions are not cut?"
+      ],
+      "question": "Put this together as a heat briefing for Cuttack.",
+      "expect_kind": "briefing",
+      "expect_tasks": [
+        "briefing"
+      ],
+      "expect_level": "district",
+      "expect_place": {
+        "state": "Odisha",
+        "district": "Cuttack",
+        "block": null
+      },
+      "expect_metrics": null,
+      "expect_scenario": [
+        "ssp585"
+      ],
+      "expect_period": null,
+      "expect_statistic": null,
+      "expect_comparison": null,
+      "concept": null,
+      "expect_briefing": {
+        "template": "district",
+        "focus": "heat",
+        "required_sections": [
+          "cover",
+          "summary",
+          "heat_profile",
+          "hotspot_blocks",
+          "trend_and_agreement",
+          "not_yet_included",
+          "method_and_caveats",
+          "data_appendix"
+        ],
+        "formats": [
+          "html",
+          "csv"
+        ],
+        "gaps_labelled": [
+          "guidance",
+          "observations"
+        ]
+      },
+      "must_not": [
+        "drop the scenario set in the conversation"
+      ],
+      "baseline_20261208": "Not built.",
+      "notes": "Heat focus named; the briefing keeps the conversation's SSP5-8.5 and shows it on the cover."
+    },
+    {
+      "id": "J3-27",
+      "conversation": "G",
+      "components": [
+        "C-02"
+      ],
+      "wave1_exit": true,
+      "question": "Give me the hazard profile of Cuttack Sadar block.",
+      "expect_kind": "analysis",
+      "expect_tasks": [
+        "profile"
+      ],
+      "expect_level": "block",
+      "expect_place": {
+        "state": "Odisha",
+        "district": "Cuttack",
+        "block": "Cuttacksadar"
+      },
+      "expect_metrics": null,
+      "expect_scenario": null,
+      "expect_period": null,
+      "expect_statistic": null,
+      "expect_comparison": null,
+      "concept": null,
+      "must_not": [
+        "answer for Cuttack district",
+        "say the block does not exist"
+      ],
+      "baseline_20261208": null,
+      "notes": "The published block name is 'Cuttacksadar'; everyday spelling 'Cuttack Sadar' must resolve to it (name normalisation, not a phrase list)."
+    }
+  ]
+}

@@ -1,0 +1,5594 @@
+{
+  "generated_at": "2026-11-12T08:43:02.272411+00:00",
+  "status": "exploratory retrospective period-held-out study",
+  "ridge_penalty": 1.0,
+  "probability_cutoffs": [
+    0.1,
+    0.2,
+    0.3,
+    0.5
+  ],
+  "gefs_latency_scenario_hours": 12.0,
+  "preparation_probability_cutoff": null,
+  "probability_scores": [
+    {
+      "training_reference": "imerg",
+      "model": "ifs_deterministic",
+      "comparison": "common assessed rows",
+      "candidate_available_rows": 1407,
+      "total_target_rows": 1407,
+      "brier_skill_vs_training_climatology": -0.21653073771822018,
+      "rows": 1407,
+      "missing_rows": 0,
+      "exceedances": 32,
+      "brier": 0.02771855010660981,
+      "log_loss": 0.765892000527526,
+      "reliability": [
+        {
+          "lower": 0.0,
+          "upper": 0.1,
+          "rows": 1394,
+          "mean_probability": 0.0,
+          "observed_frequency": 0.02080344332855093
+        },
+        {
+          "lower": 0.9,
+          "upper": 1.0,
+          "rows": 13,
+          "mean_probability": 1.0,
+          "observed_frequency": 0.23076923076923078
+        }
+      ]
+    },
+    {
+      "training_reference": "imerg",
+      "model": "ifs_ensemble",
+      "comparison": "common assessed rows",
+      "candidate_available_rows": 1407,
+      "total_target_rows": 1407,
+      "brier_skill_vs_training_climatology": 0.0803253565920462,
+      "rows": 1407,
+      "missing_rows": 0,
+      "exceedances": 32,
+      "brier": 0.02095470907121994,
+      "log_loss": 0.16315746481882776,
+      "reliability": [
+        {
+          "lower": 0.0,
+          "upper": 0.1,
+          "rows": 1369,
+          "mean_probability": 0.003996046921325141,
+          "observed_frequency": 0.018991964937910884
+        },
+        {
+          "lower": 0.1,
+          "upper": 0.2,
+          "rows": 25,
+          "mean_probability": 0.14588235294117646,
+          "observed_frequency": 0.16
+        },
+        {
+          "lower": 0.2,
+          "upper": 0.3,
+          "rows": 7,
+          "mean_probability": 0.2380952380952381,
+          "observed_frequency": 0.0
+        },
+        {
+          "lower": 0.3,
+          "upper": 0.4,
+          "rows": 3,
+          "mean_probability": 0.35947712418300654,
+          "observed_frequency": 0.0
+        },
+        {
+          "lower": 0.4,
+          "upper": 0.5,
+          "rows": 2,
+          "mean_probability": 0.4411764705882353,
+          "observed_frequency": 0.5
+        },
+        {
+          "lower": 0.7,
+          "upper": 0.8,
+          "rows": 1,
+          "mean_probability": 0.7450980392156863,
+          "observed_frequency": 1.0
+        }
+      ]
+    },
+    {
+      "training_reference": "imerg",
+      "model": "gfs_deterministic",
+      "comparison": "common assessed rows",
+      "candidate_available_rows": 1407,
+      "total_target_rows": 1407,
+      "brier_skill_vs_training_climatology": -0.12295145020143394,
+      "rows": 1407,
+      "missing_rows": 0,
+      "exceedances": 32,
+      "brier": 0.0255863539445629,
+      "log_loss": 0.7069772433507082,
+      "reliability": [
+        {
+          "lower": 0.0,
+          "upper": 0.1,
+          "rows": 1391,
+          "mean_probability": 0.0,
+          "observed_frequency": 0.018691588785046728
+        },
+        {
+          "lower": 0.9,
+          "upper": 1.0,
+          "rows": 16,
+          "mean_probability": 1.0,
+          "observed_frequency": 0.375
+        }
+      ]
+    },
+    {
+      "training_reference": "imerg",
+      "model": "gefs_ensemble",
+      "comparison": "common assessed rows",
+      "candidate_available_rows": 1407,
+      "total_target_rows": 1407,
+      "brier_skill_vs_training_climatology": 0.13370183678962677,
+      "rows": 1407,
+      "missing_rows": 0,
+      "exceedances": 32,
+      "brier": 0.01973853047827608,
+      "log_loss": 0.16905479202560375,
+      "reliability": [
+        {
+          "lower": 0.0,
+          "upper": 0.1,
+          "rows": 1377,
+          "mean_probability": 0.004099608780190691,
+          "observed_frequency": 0.015250544662309368
+        },
+        {
+          "lower": 0.1,
+          "upper": 0.2,
+          "rows": 21,
+          "mean_probability": 0.14592933947772652,
+          "observed_frequency": 0.38095238095238093
+        },
+        {
+          "lower": 0.2,
+          "upper": 0.3,
+          "rows": 5,
+          "mean_probability": 0.25806451612903225,
+          "observed_frequency": 0.2
+        },
+        {
+          "lower": 0.3,
+          "upper": 0.4,
+          "rows": 1,
+          "mean_probability": 0.3548387096774194,
+          "observed_frequency": 1.0
+        },
+        {
+          "lower": 0.4,
+          "upper": 0.5,
+          "rows": 1,
+          "mean_probability": 0.41935483870967744,
+          "observed_frequency": 1.0
+        },
+        {
+          "lower": 0.5,
+          "upper": 0.6,
+          "rows": 1,
+          "mean_probability": 0.5161290322580645,
+          "observed_frequency": 0.0
+        },
+        {
+          "lower": 0.6,
+          "upper": 0.7,
+          "rows": 1,
+          "mean_probability": 0.6129032258064516,
+          "observed_frequency": 0.0
+        }
+      ]
+    },
+    {
+      "training_reference": "imerg",
+      "model": "equal_ensemble_pool",
+      "comparison": "common assessed rows",
+      "candidate_available_rows": 1407,
+      "total_target_rows": 1407,
+      "brier_skill_vs_training_climatology": 0.12968713249087827,
+      "rows": 1407,
+      "missing_rows": 0,
+      "exceedances": 32,
+      "brier": 0.019830005176627565,
+      "log_loss": 0.07230037008914277,
+      "reliability": [
+        {
+          "lower": 0.0,
+          "upper": 0.1,
+          "rows": 1369,
+          "mean_probability": 0.004725583062933696,
+          "observed_frequency": 0.017531044558071585
+        },
+        {
+          "lower": 0.1,
+          "upper": 0.2,
+          "rows": 33,
+          "mean_probability": 0.13704406493780308,
+          "observed_frequency": 0.18181818181818182
+        },
+        {
+          "lower": 0.2,
+          "upper": 0.3,
+          "rows": 3,
+          "mean_probability": 0.25574530887623864,
+          "observed_frequency": 0.3333333333333333
+        },
+        {
+          "lower": 0.3,
+          "upper": 0.4,
+          "rows": 1,
+          "mean_probability": 0.35547122074636306,
+          "observed_frequency": 0.0
+        },
+        {
+          "lower": 0.5,
+          "upper": 0.6,
+          "rows": 1,
+          "mean_probability": 0.5822264389626819,
+          "observed_frequency": 1.0
+        }
+      ]
+    },
+    {
+      "training_reference": "imerg",
+      "model": "logistic_ifs",
+      "comparison": "common assessed rows",
+      "candidate_available_rows": 1407,
+      "total_target_rows": 1407,
+      "brier_skill_vs_training_climatology": -0.22287529176653686,
+      "rows": 1407,
+      "missing_rows": 0,
+      "exceedances": 32,
+      "brier": 0.027863110234718217,
+      "log_loss": 0.1368847410481357,
+      "reliability": [
+        {
+          "lower": 0.0,
+          "upper": 0.1,
+          "rows": 1376,
+          "mean_probability": 0.017078581287805983,
+          "observed_frequency": 0.020348837209302327
+        },
+        {
+          "lower": 0.1,
+          "upper": 0.2,
+          "rows": 11,
+          "mean_probability": 0.13208188342113275,
+          "observed_frequency": 0.18181818181818182
+        },
+        {
+          "lower": 0.2,
+          "upper": 0.3,
+          "rows": 2,
+          "mean_probability": 0.26753310044610357,
+          "observed_frequency": 0.5
+        },
+        {
+          "lower": 0.3,
+          "upper": 0.4,
+          "rows": 2,
+          "mean_probability": 0.3458385083844058,
+          "observed_frequency": 0.0
+        },
+        {
+          "lower": 0.4,
+          "upper": 0.5,
+          "rows": 3,
+          "mean_probability": 0.4468480792005452,
+          "observed_frequency": 0.0
+        },
+        {
+          "lower": 0.6,
+          "upper": 0.7,
+          "rows": 2,
+          "mean_probability": 0.6319657262419682,
+          "observed_frequency": 0.0
+        },
+        {
+          "lower": 0.7,
+          "upper": 0.8,
+          "rows": 3,
+          "mean_probability": 0.745379500944639,
+          "observed_frequency": 0.0
+        },
+        {
+          "lower": 0.8,
+          "upper": 0.9,
+          "rows": 3,
+          "mean_probability": 0.8328024117221235,
+          "observed_frequency": 0.0
+        },
+        {
+          "lower": 0.9,
+          "upper": 1.0,
+          "rows": 5,
+          "mean_probability": 0.9825388245806682,
+          "observed_frequency": 0.2
+        }
+      ]
+    },
+    {
+      "training_reference": "imerg",
+      "model": "logistic_ifs_with_deterministic",
+      "comparison": "common assessed rows",
+      "candidate_available_rows": 1407,
+      "total_target_rows": 1407,
+      "brier_skill_vs_training_climatology": -0.15383991931357843,
+      "rows": 1407,
+      "missing_rows": 0,
+      "exceedances": 32,
+      "brier": 0.02629014510433856,
+      "log_loss": 0.1256524289007489,
+      "reliability": [
+        {
+          "lower": 0.0,
+          "upper": 0.1,
+          "rows": 1360,
+          "mean_probability": 0.014100144339660947,
+          "observed_frequency": 0.019852941176470587
+        },
+        {
+          "lower": 0.1,
+          "upper": 0.2,
+          "rows": 19,
+          "mean_probability": 0.14523022738861238,
+          "observed_frequency": 0.05263157894736842
+        },
+        {
+          "lower": 0.2,
+          "upper": 0.3,
+          "rows": 10,
+          "mean_probability": 0.23120796884542325,
+          "observed_frequency": 0.2
+        },
+        {
+          "lower": 0.3,
+          "upper": 0.4,
+          "rows": 2,
+          "mean_probability": 0.33821481512617635,
+          "observed_frequency": 0.0
+        },
+        {
+          "lower": 0.4,
+          "upper": 0.5,
+          "rows": 4,
+          "mean_probability": 0.4595459251131062,
+          "observed_frequency": 0.0
+        },
+        {
+          "lower": 0.5,
+          "upper": 0.6,
+          "rows": 2,
+          "mean_probability": 0.558215047834868,
+          "observed_frequency": 0.0
+        },
+        {
+          "lower": 0.6,
+          "upper": 0.7,
+          "rows": 2,
+          "mean_probability": 0.6510298480696528,
+          "observed_frequency": 0.0
+        },
+        {
+          "lower": 0.7,
+          "upper": 0.8,
+          "rows": 2,
+          "mean_probability": 0.7162405934205134,
+          "observed_frequency": 0.5
+        },
+        {
+          "lower": 0.8,
+          "upper": 0.9,
+          "rows": 1,
+          "mean_probability": 0.834562015748011,
+          "observed_frequency": 0.0
+        },
+        {
+          "lower": 0.9,
+          "upper": 1.0,
+          "rows": 5,
+          "mean_probability": 0.9611163165488197,
+          "observed_frequency": 0.2
+        }
+      ]
+    },
+    {
+      "training_reference": "imerg",
+      "model": "logistic_ifs_and_gfs_deterministic",
+      "comparison": "common assessed rows",
+      "candidate_available_rows": 1407,
+      "total_target_rows": 1407,
+      "brier_skill_vs_training_climatology": -0.07521740656454368,
+      "rows": 1407,
+      "missing_rows": 0,
+      "exceedances": 32,
+      "brier": 0.024498737792075096,
+      "log_loss": 0.11380008981587582,
+      "reliability": [
+        {
+          "lower": 0.0,
+          "upper": 0.1,
+          "rows": 1365,
+          "mean_probability": 0.01251806580625256,
+          "observed_frequency": 0.020512820512820513
+        },
+        {
+          "lower": 0.1,
+          "upper": 0.2,
+          "rows": 17,
+          "mean_probability": 0.13637081035262846,
+          "observed_frequency": 0.0
+        },
+        {
+          "lower": 0.2,
+          "upper": 0.3,
+          "rows": 6,
+          "mean_probability": 0.2410155979922456,
+          "observed_frequency": 0.0
+        },
+        {
+          "lower": 0.3,
+          "upper": 0.4,
+          "rows": 5,
+          "mean_probability": 0.33293856533580396,
+          "observed_frequency": 0.4
+        },
+        {
+          "lower": 0.4,
+          "upper": 0.5,
+          "rows": 6,
+          "mean_probability": 0.4284381401594944,
+          "observed_frequency": 0.16666666666666666
+        },
+        {
+          "lower": 0.5,
+          "upper": 0.6,
+          "rows": 1,
+          "mean_probability": 0.5279618521508643,
+          "observed_frequency": 0.0
+        },
+        {
+          "lower": 0.6,
+          "upper": 0.7,
+          "rows": 2,
+          "mean_probability": 0.666559429504435,
+          "observed_frequency": 0.0
+        },
+        {
+          "lower": 0.7,
+          "upper": 0.8,
+          "rows": 1,
+          "mean_probability": 0.7461762632275781,
+          "observed_frequency": 0.0
+        },
+        {
+          "lower": 0.8,
+          "upper": 0.9,
+          "rows": 1,
+          "mean_probability": 0.8183076654635221,
+          "observed_frequency": 0.0
+        },
+        {
+          "lower": 0.9,
+          "upper": 1.0,
+          "rows": 3,
+          "mean_probability": 0.975446120759974,
+          "observed_frequency": 0.3333333333333333
+        }
+      ]
+    },
+    {
+      "training_reference": "imerg",
+      "model": "logistic_both_ensembles",
+      "comparison": "common assessed rows",
+      "candidate_available_rows": 1407,
+      "total_target_rows": 1407,
+      "brier_skill_vs_training_climatology": -0.11147857362526015,
+      "rows": 1407,
+      "missing_rows": 0,
+      "exceedances": 32,
+      "brier": 0.02532494542081273,
+      "log_loss": 0.12406612801228416,
+      "reliability": [
+        {
+          "lower": 0.0,
+          "upper": 0.1,
+          "rows": 1373,
+          "mean_probability": 0.012072915800222527,
+          "observed_frequency": 0.02039329934450109
+        },
+        {
+          "lower": 0.1,
+          "upper": 0.2,
+          "rows": 13,
+          "mean_probability": 0.13975982350534505,
+          "observed_frequency": 0.07692307692307693
+        },
+        {
+          "lower": 0.2,
+          "upper": 0.3,
+          "rows": 6,
+          "mean_probability": 0.24878861168188116,
+          "observed_frequency": 0.16666666666666666
+        },
+        {
+          "lower": 0.3,
+          "upper": 0.4,
+          "rows": 2,
+          "mean_probability": 0.3149716132048298,
+          "observed_frequency": 0.0
+        },
+        {
+          "lower": 0.4,
+          "upper": 0.5,
+          "rows": 3,
+          "mean_probability": 0.4310871297505296,
+          "observed_frequency": 0.0
+        },
+        {
+          "lower": 0.6,
+          "upper": 0.7,
+          "rows": 3,
+          "mean_probability": 0.6604911857989252,
+          "observed_frequency": 0.0
+        },
+        {
+          "lower": 0.8,
+          "upper": 0.9,
+          "rows": 1,
+          "mean_probability": 0.8115065691334635,
+          "observed_frequency": 0.0
+        },
+        {
+          "lower": 0.9,
+          "upper": 1.0,
+          "rows": 6,
+          "mean_probability": 0.9644666098401332,
+          "observed_frequency": 0.3333333333333333
+        }
+      ]
+    },
+    {
+      "training_reference": "imerg",
+      "model": "logistic_all_four_products",
+      "comparison": "common assessed rows",
+      "candidate_available_rows": 1407,
+      "total_target_rows": 1407,
+      "brier_skill_vs_training_climatology": -0.07079781528772333,
+      "rows": 1407,
+      "missing_rows": 0,
+      "exceedances": 32,
+      "brier": 0.024398037778126366,
+      "log_loss": 0.11301287836570419,
+      "reliability": [
+        {
+          "lower": 0.0,
+          "upper": 0.1,
+          "rows": 1367,
+          "mean_probability": 0.010349887352937574,
+          "observed_frequency": 0.019019751280175568
+        },
+        {
+          "lower": 0.1,
+          "upper": 0.2,
+          "rows": 18,
+          "mean_probability": 0.1481218963556543,
+          "observed_frequency": 0.05555555555555555
+        },
+        {
+          "lower": 0.2,
+          "upper": 0.3,
+          "rows": 8,
+          "mean_probability": 0.251548782652085,
+          "observed_frequency": 0.375
+        },
+        {
+          "lower": 0.3,
+          "upper": 0.4,
+          "rows": 3,
+          "mean_probability": 0.3506838176596401,
+          "observed_frequency": 0.0
+        },
+        {
+          "lower": 0.4,
+          "upper": 0.5,
+          "rows": 1,
+          "mean_probability": 0.4306566100704787,
+          "observed_frequency": 0.0
+        },
+        {
+          "lower": 0.6,
+          "upper": 0.7,
+          "rows": 2,
+          "mean_probability": 0.6189999347245196,
+          "observed_frequency": 0.0
+        },
+        {
+          "lower": 0.7,
+          "upper": 0.8,
+          "rows": 2,
+          "mean_probability": 0.7535129612584659,
+          "observed_frequency": 0.0
+        },
+        {
+          "lower": 0.8,
+          "upper": 0.9,
+          "rows": 1,
+          "mean_probability": 0.8326665878821327,
+          "observed_frequency": 0.0
+        },
+        {
+          "lower": 0.9,
+          "upper": 1.0,
+          "rows": 5,
+          "mean_probability": 0.9702669950575891,
+          "observed_frequency": 0.4
+        }
+      ]
+    },
+    {
+      "training_reference": "imerg",
+      "model": "training_climatology",
+      "comparison": "common assessed rows",
+      "candidate_available_rows": 1407,
+      "total_target_rows": 1407,
+      "brier_skill_vs_training_climatology": 0.0,
+      "rows": 1407,
+      "missing_rows": 0,
+      "exceedances": 32,
+      "brier": 0.022784915536618475,
+      "log_loss": 0.1284420700507852,
+      "reliability": [
+        {
+          "lower": 0.0,
+          "upper": 0.1,
+          "rows": 1407,
+          "mean_probability": 0.02239992367184278,
+          "observed_frequency": 0.022743425728500355
+        }
+      ]
+    },
+    {
+      "training_reference": "cmorph",
+      "model": "ifs_deterministic",
+      "comparison": "common assessed rows",
+      "candidate_available_rows": 1407,
+      "total_target_rows": 1407,
+      "brier_skill_vs_training_climatology": -0.3662508325947753,
+      "rows": 1407,
+      "missing_rows": 0,
+      "exceedances": 26,
+      "brier": 0.024875621890547265,
+      "log_loss": 0.6873390066812253,
+      "reliability": [
+        {
+          "lower": 0.0,
+          "upper": 0.1,
+          "rows": 1394,
+          "mean_probability": 0.0,
+          "observed_frequency": 0.01721664275466284
+        },
+        {
+          "lower": 0.9,
+          "upper": 1.0,
+          "rows": 13,
+          "mean_probability": 1.0,
+          "observed_frequency": 0.15384615384615385
+        }
+      ]
+    },
+    {
+      "training_reference": "cmorph",
+      "model": "ifs_ensemble",
+      "comparison": "common assessed rows",
+      "candidate_available_rows": 1407,
+      "total_target_rows": 1407,
+      "brier_skill_vs_training_climatology": 0.0006490861666292869,
+      "rows": 1407,
+      "missing_rows": 0,
+      "exceedances": 26,
+      "brier": 0.018195396390923945,
+      "log_loss": 0.20688430372566596,
+      "reliability": [
+        {
+          "lower": 0.0,
+          "upper": 0.1,
+          "rows": 1369,
+          "mean_probability": 0.003996046921325141,
+          "observed_frequency": 0.017531044558071585
+        },
+        {
+          "lower": 0.1,
+          "upper": 0.2,
+          "rows": 25,
+          "mean_probability": 0.14588235294117646,
+          "observed_frequency": 0.04
+        },
+        {
+          "lower": 0.2,
+          "upper": 0.3,
+          "rows": 7,
+          "mean_probability": 0.2380952380952381,
+          "observed_frequency": 0.0
+        },
+        {
+          "lower": 0.3,
+          "upper": 0.4,
+          "rows": 3,
+          "mean_probability": 0.35947712418300654,
+          "observed_frequency": 0.0
+        },
+        {
+          "lower": 0.4,
+          "upper": 0.5,
+          "rows": 2,
+          "mean_probability": 0.4411764705882353,
+          "observed_frequency": 0.0
+        },
+        {
+          "lower": 0.7,
+          "upper": 0.8,
+          "rows": 1,
+          "mean_probability": 0.7450980392156863,
+          "observed_frequency": 1.0
+        }
+      ]
+    },
+    {
+      "training_reference": "cmorph",
+      "model": "gfs_deterministic",
+      "comparison": "common assessed rows",
+      "candidate_available_rows": 1407,
+      "total_target_rows": 1407,
+      "brier_skill_vs_training_climatology": -0.4052865706689117,
+      "rows": 1407,
+      "missing_rows": 0,
+      "exceedances": 26,
+      "brier": 0.0255863539445629,
+      "log_loss": 0.7069772905190768,
+      "reliability": [
+        {
+          "lower": 0.0,
+          "upper": 0.1,
+          "rows": 1391,
+          "mean_probability": 0.0,
+          "observed_frequency": 0.01653486700215672
+        },
+        {
+          "lower": 0.9,
+          "upper": 1.0,
+          "rows": 16,
+          "mean_probability": 1.0,
+          "observed_frequency": 0.1875
+        }
+      ]
+    },
+    {
+      "training_reference": "cmorph",
+      "model": "gefs_ensemble",
+      "comparison": "common assessed rows",
+      "candidate_available_rows": 1407,
+      "total_target_rows": 1407,
+      "brier_skill_vs_training_climatology": 0.07203804755083576,
+      "rows": 1407,
+      "missing_rows": 0,
+      "exceedances": 26,
+      "brier": 0.016895602262213535,
+      "log_loss": 0.2305652277857911,
+      "reliability": [
+        {
+          "lower": 0.0,
+          "upper": 0.1,
+          "rows": 1377,
+          "mean_probability": 0.004099608780190691,
+          "observed_frequency": 0.013798111837327523
+        },
+        {
+          "lower": 0.1,
+          "upper": 0.2,
+          "rows": 21,
+          "mean_probability": 0.14592933947772652,
+          "observed_frequency": 0.19047619047619047
+        },
+        {
+          "lower": 0.2,
+          "upper": 0.3,
+          "rows": 5,
+          "mean_probability": 0.25806451612903225,
+          "observed_frequency": 0.2
+        },
+        {
+          "lower": 0.3,
+          "upper": 0.4,
+          "rows": 1,
+          "mean_probability": 0.3548387096774194,
+          "observed_frequency": 1.0
+        },
+        {
+          "lower": 0.4,
+          "upper": 0.5,
+          "rows": 1,
+          "mean_probability": 0.41935483870967744,
+          "observed_frequency": 1.0
+        },
+        {
+          "lower": 0.5,
+          "upper": 0.6,
+          "rows": 1,
+          "mean_probability": 0.5161290322580645,
+          "observed_frequency": 0.0
+        },
+        {
+          "lower": 0.6,
+          "upper": 0.7,
+          "rows": 1,
+          "mean_probability": 0.6129032258064516,
+          "observed_frequency": 0.0
+        }
+      ]
+    },
+    {
+      "training_reference": "cmorph",
+      "model": "equal_ensemble_pool",
+      "comparison": "common assessed rows",
+      "candidate_available_rows": 1407,
+      "total_target_rows": 1407,
+      "brier_skill_vs_training_climatology": 0.06471773687620197,
+      "rows": 1407,
+      "missing_rows": 0,
+      "exceedances": 26,
+      "brier": 0.017028884728448296,
+      "log_loss": 0.1507135280152264,
+      "reliability": [
+        {
+          "lower": 0.0,
+          "upper": 0.1,
+          "rows": 1369,
+          "mean_probability": 0.004725583062933696,
+          "observed_frequency": 0.016070124178232285
+        },
+        {
+          "lower": 0.1,
+          "upper": 0.2,
+          "rows": 33,
+          "mean_probability": 0.13704406493780308,
+          "observed_frequency": 0.09090909090909091
+        },
+        {
+          "lower": 0.2,
+          "upper": 0.3,
+          "rows": 3,
+          "mean_probability": 0.25574530887623864,
+          "observed_frequency": 0.0
+        },
+        {
+          "lower": 0.3,
+          "upper": 0.4,
+          "rows": 1,
+          "mean_probability": 0.35547122074636306,
+          "observed_frequency": 0.0
+        },
+        {
+          "lower": 0.5,
+          "upper": 0.6,
+          "rows": 1,
+          "mean_probability": 0.5822264389626819,
+          "observed_frequency": 1.0
+        }
+      ]
+    },
+    {
+      "training_reference": "cmorph",
+      "model": "logistic_ifs",
+      "comparison": "common assessed rows",
+      "candidate_available_rows": 1407,
+      "total_target_rows": 1407,
+      "brier_skill_vs_training_climatology": 0.025577408761319642,
+      "rows": 1407,
+      "missing_rows": 0,
+      "exceedances": 26,
+      "brier": 0.017741521075764283,
+      "log_loss": 0.09112848096703234,
+      "reliability": [
+        {
+          "lower": 0.0,
+          "upper": 0.1,
+          "rows": 1398,
+          "mean_probability": 0.016811772825692513,
+          "observed_frequency": 0.0178826895565093
+        },
+        {
+          "lower": 0.1,
+          "upper": 0.2,
+          "rows": 4,
+          "mean_probability": 0.12668629976739454,
+          "observed_frequency": 0.0
+        },
+        {
+          "lower": 0.2,
+          "upper": 0.3,
+          "rows": 3,
+          "mean_probability": 0.2187432085409907,
+          "observed_frequency": 0.0
+        },
+        {
+          "lower": 0.3,
+          "upper": 0.4,
+          "rows": 1,
+          "mean_probability": 0.3577264049759292,
+          "observed_frequency": 0.0
+        },
+        {
+          "lower": 0.7,
+          "upper": 0.8,
+          "rows": 1,
+          "mean_probability": 0.7948424751426029,
+          "observed_frequency": 1.0
+        }
+      ]
+    },
+    {
+      "training_reference": "cmorph",
+      "model": "logistic_ifs_with_deterministic",
+      "comparison": "common assessed rows",
+      "candidate_available_rows": 1407,
+      "total_target_rows": 1407,
+      "brier_skill_vs_training_climatology": -0.014992139970935181,
+      "rows": 1407,
+      "missing_rows": 0,
+      "exceedances": 26,
+      "brier": 0.01848017954934563,
+      "log_loss": 0.08800571436237227,
+      "reliability": [
+        {
+          "lower": 0.0,
+          "upper": 0.1,
+          "rows": 1378,
+          "mean_probability": 0.013285874190039116,
+          "observed_frequency": 0.01741654571843251
+        },
+        {
+          "lower": 0.1,
+          "upper": 0.2,
+          "rows": 17,
+          "mean_probability": 0.13742257125292584,
+          "observed_frequency": 0.058823529411764705
+        },
+        {
+          "lower": 0.2,
+          "upper": 0.3,
+          "rows": 7,
+          "mean_probability": 0.2520475024623365,
+          "observed_frequency": 0.0
+        },
+        {
+          "lower": 0.3,
+          "upper": 0.4,
+          "rows": 2,
+          "mean_probability": 0.36442407706548935,
+          "observed_frequency": 0.0
+        },
+        {
+          "lower": 0.5,
+          "upper": 0.6,
+          "rows": 3,
+          "mean_probability": 0.5635165440486593,
+          "observed_frequency": 0.3333333333333333
+        }
+      ]
+    },
+    {
+      "training_reference": "cmorph",
+      "model": "logistic_ifs_and_gfs_deterministic",
+      "comparison": "common assessed rows",
+      "candidate_available_rows": 1407,
+      "total_target_rows": 1407,
+      "brier_skill_vs_training_climatology": -0.018589776856101636,
+      "rows": 1407,
+      "missing_rows": 0,
+      "exceedances": 26,
+      "brier": 0.01854568249559813,
+      "log_loss": 0.08497653414557924,
+      "reliability": [
+        {
+          "lower": 0.0,
+          "upper": 0.1,
+          "rows": 1376,
+          "mean_probability": 0.012606970302380519,
+          "observed_frequency": 0.01744186046511628
+        },
+        {
+          "lower": 0.1,
+          "upper": 0.2,
+          "rows": 18,
+          "mean_probability": 0.13675580355709024,
+          "observed_frequency": 0.05555555555555555
+        },
+        {
+          "lower": 0.2,
+          "upper": 0.3,
+          "rows": 5,
+          "mean_probability": 0.24781447010079286,
+          "observed_frequency": 0.2
+        },
+        {
+          "lower": 0.3,
+          "upper": 0.4,
+          "rows": 4,
+          "mean_probability": 0.34229515777811337,
+          "observed_frequency": 0.0
+        },
+        {
+          "lower": 0.4,
+          "upper": 0.5,
+          "rows": 3,
+          "mean_probability": 0.42631404032292525,
+          "observed_frequency": 0.0
+        },
+        {
+          "lower": 0.6,
+          "upper": 0.7,
+          "rows": 1,
+          "mean_probability": 0.6971331425826983,
+          "observed_frequency": 0.0
+        }
+      ]
+    },
+    {
+      "training_reference": "cmorph",
+      "model": "logistic_both_ensembles",
+      "comparison": "common assessed rows",
+      "candidate_available_rows": 1407,
+      "total_target_rows": 1407,
+      "brier_skill_vs_training_climatology": -0.07604416425528471,
+      "rows": 1407,
+      "missing_rows": 0,
+      "exceedances": 26,
+      "brier": 0.01959176684760599,
+      "log_loss": 0.09614145540205377,
+      "reliability": [
+        {
+          "lower": 0.0,
+          "upper": 0.1,
+          "rows": 1397,
+          "mean_probability": 0.013167623196612516,
+          "observed_frequency": 0.01717967072297781
+        },
+        {
+          "lower": 0.1,
+          "upper": 0.2,
+          "rows": 3,
+          "mean_probability": 0.17355206938235046,
+          "observed_frequency": 0.0
+        },
+        {
+          "lower": 0.6,
+          "upper": 0.7,
+          "rows": 2,
+          "mean_probability": 0.6370988297581162,
+          "observed_frequency": 0.5
+        },
+        {
+          "lower": 0.8,
+          "upper": 0.9,
+          "rows": 2,
+          "mean_probability": 0.8806996018841665,
+          "observed_frequency": 0.5
+        },
+        {
+          "lower": 0.9,
+          "upper": 1.0,
+          "rows": 3,
+          "mean_probability": 0.9667687336638741,
+          "observed_frequency": 0.0
+        }
+      ]
+    },
+    {
+      "training_reference": "cmorph",
+      "model": "logistic_all_four_products",
+      "comparison": "common assessed rows",
+      "candidate_available_rows": 1407,
+      "total_target_rows": 1407,
+      "brier_skill_vs_training_climatology": -0.08799146054336537,
+      "rows": 1407,
+      "missing_rows": 0,
+      "exceedances": 26,
+      "brier": 0.0198092938331246,
+      "log_loss": 0.0883255254615832,
+      "reliability": [
+        {
+          "lower": 0.0,
+          "upper": 0.1,
+          "rows": 1373,
+          "mean_probability": 0.010901756319099098,
+          "observed_frequency": 0.01529497450837582
+        },
+        {
+          "lower": 0.1,
+          "upper": 0.2,
+          "rows": 15,
+          "mean_probability": 0.14524601551171248,
+          "observed_frequency": 0.2
+        },
+        {
+          "lower": 0.2,
+          "upper": 0.3,
+          "rows": 7,
+          "mean_probability": 0.23480151109778827,
+          "observed_frequency": 0.14285714285714285
+        },
+        {
+          "lower": 0.3,
+          "upper": 0.4,
+          "rows": 4,
+          "mean_probability": 0.35577012852329937,
+          "observed_frequency": 0.0
+        },
+        {
+          "lower": 0.4,
+          "upper": 0.5,
+          "rows": 3,
+          "mean_probability": 0.44685364575704883,
+          "observed_frequency": 0.0
+        },
+        {
+          "lower": 0.7,
+          "upper": 0.8,
+          "rows": 1,
+          "mean_probability": 0.7305144686023386,
+          "observed_frequency": 0.0
+        },
+        {
+          "lower": 0.8,
+          "upper": 0.9,
+          "rows": 2,
+          "mean_probability": 0.8150497956619851,
+          "observed_frequency": 0.5
+        },
+        {
+          "lower": 0.9,
+          "upper": 1.0,
+          "rows": 2,
+          "mean_probability": 0.9950614981552921,
+          "observed_frequency": 0.0
+        }
+      ]
+    },
+    {
+      "training_reference": "cmorph",
+      "model": "training_climatology",
+      "comparison": "common assessed rows",
+      "candidate_available_rows": 1407,
+      "total_target_rows": 1407,
+      "brier_skill_vs_training_climatology": 0.0,
+      "rows": 1407,
+      "missing_rows": 0,
+      "exceedances": 26,
+      "brier": 0.01820721444195107,
+      "log_loss": 0.09411152545536727,
+      "reliability": [
+        {
+          "lower": 0.0,
+          "upper": 0.1,
+          "rows": 1407,
+          "mean_probability": 0.01798633979679245,
+          "observed_frequency": 0.01847903340440654
+        }
+      ]
+    }
+  ],
+  "fits": [
+    {
+      "training_reference": "imerg",
+      "fold": "quiet_early_october",
+      "model": "logistic_ifs",
+      "test_start": "2024-10-01",
+      "test_end": "2024-10-14",
+      "test_rows": 168,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "lead_days"
+      ],
+      "mean": [
+        0.011786737166776824,
+        4.070224719101123
+      ],
+      "scale": [
+        0.04708329121634697,
+        1.995250246211473
+      ],
+      "standardised_coefficients": [
+        -3.94294024884677,
+        0.48069991128171063,
+        0.22579141789073492
+      ],
+      "ridge": 1.0,
+      "iterations": 6,
+      "training_rows": 1068,
+      "training_exceedances": 25,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "imerg",
+      "fold": "quiet_early_october",
+      "model": "logistic_ifs_with_deterministic",
+      "test_start": "2024-10-01",
+      "test_end": "2024-10-14",
+      "test_rows": 168,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "ifs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.011786737166776824,
+        0.060905565806063,
+        4.070224719101123
+      ],
+      "scale": [
+        0.04708329121634697,
+        0.14766329420241592,
+        1.995250246211473
+      ],
+      "standardised_coefficients": [
+        -4.084672378391437,
+        0.11426322946585997,
+        0.544944936628279,
+        0.1426608412528949
+      ],
+      "ridge": 1.0,
+      "iterations": 6,
+      "training_rows": 1068,
+      "training_exceedances": 25,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "imerg",
+      "fold": "quiet_early_october",
+      "model": "logistic_ifs_and_gfs_deterministic",
+      "test_start": "2024-10-01",
+      "test_end": "2024-10-14",
+      "test_rows": 168,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "ifs_deterministic_scaled",
+        "gfs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.011786737166776824,
+        0.060905565806063,
+        0.04074156276431526,
+        4.070224719101123
+      ],
+      "scale": [
+        0.04708329121634697,
+        0.14766329420241592,
+        0.1332539226038202,
+        1.995250246211473
+      ],
+      "standardised_coefficients": [
+        -4.269150142190152,
+        0.051466353035739834,
+        0.41192876257201727,
+        0.4498138565951792,
+        0.07907037179348153
+      ],
+      "ridge": 1.0,
+      "iterations": 6,
+      "training_rows": 1068,
+      "training_exceedances": 25,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "imerg",
+      "fold": "quiet_early_october",
+      "model": "logistic_both_ensembles",
+      "test_start": "2024-10-01",
+      "test_end": "2024-10-14",
+      "test_rows": 168,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "gefs_fraction",
+        "lead_days"
+      ],
+      "mean": [
+        0.011786737166776824,
+        0.008094720309290804,
+        4.070224719101123
+      ],
+      "scale": [
+        0.04708329121634697,
+        0.04022579981093644,
+        1.995250246211473
+      ],
+      "standardised_coefficients": [
+        -4.176786492312274,
+        0.41559256707361963,
+        0.4860183877167707,
+        0.28515600817654463
+      ],
+      "ridge": 1.0,
+      "iterations": 8,
+      "training_rows": 1068,
+      "training_exceedances": 25,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "imerg",
+      "fold": "quiet_early_october",
+      "model": "logistic_all_four_products",
+      "test_start": "2024-10-01",
+      "test_end": "2024-10-14",
+      "test_rows": 168,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "gefs_fraction",
+        "ifs_deterministic_scaled",
+        "gfs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.011786737166776824,
+        0.008094720309290804,
+        0.060905565806063,
+        0.04074156276431526,
+        4.070224719101123
+      ],
+      "scale": [
+        0.04708329121634697,
+        0.04022579981093644,
+        0.14766329420241592,
+        0.1332539226038202,
+        1.995250246211473
+      ],
+      "standardised_coefficients": [
+        -4.4158423838519205,
+        0.02885084756922083,
+        0.3366452996880594,
+        0.3906079049764171,
+        0.37131087083432907,
+        0.16973339602300114
+      ],
+      "ridge": 1.0,
+      "iterations": 7,
+      "training_rows": 1068,
+      "training_exceedances": 25,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "imerg",
+      "fold": "october_rain",
+      "model": "logistic_ifs",
+      "test_start": "2024-10-14",
+      "test_end": "2024-10-18",
+      "test_rows": 81,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "lead_days"
+      ],
+      "mean": [
+        0.009629887457941756,
+        4.023668639053255
+      ],
+      "scale": [
+        0.04452845360181915,
+        2.010189024412521
+      ],
+      "standardised_coefficients": [
+        -5.333381606939917,
+        0.4673718756647937,
+        0.2965024296486812
+      ],
+      "ridge": 1.0,
+      "iterations": 7,
+      "training_rows": 1014,
+      "training_exceedances": 7,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "imerg",
+      "fold": "october_rain",
+      "model": "logistic_ifs_with_deterministic",
+      "test_start": "2024-10-14",
+      "test_end": "2024-10-18",
+      "test_rows": 81,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "ifs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.009629887457941756,
+        0.05318675117055678,
+        4.023668639053255
+      ],
+      "scale": [
+        0.04452845360181915,
+        0.1380192332555249,
+        2.010189024412521
+      ],
+      "standardised_coefficients": [
+        -5.568744772580532,
+        0.14948267498183196,
+        0.5462069592373696,
+        0.2110220198871975
+      ],
+      "ridge": 1.0,
+      "iterations": 7,
+      "training_rows": 1014,
+      "training_exceedances": 7,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "imerg",
+      "fold": "october_rain",
+      "model": "logistic_ifs_and_gfs_deterministic",
+      "test_start": "2024-10-14",
+      "test_end": "2024-10-18",
+      "test_rows": 81,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "ifs_deterministic_scaled",
+        "gfs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.009629887457941756,
+        0.05318675117055678,
+        0.032420032736684444,
+        4.023668639053255
+      ],
+      "scale": [
+        0.04452845360181915,
+        0.1380192332555249,
+        0.10917415341429264,
+        2.010189024412521
+      ],
+      "standardised_coefficients": [
+        -5.616049017722967,
+        0.09607668679736078,
+        0.5436620846610328,
+        0.15889570515673465,
+        0.21250372079909943
+      ],
+      "ridge": 1.0,
+      "iterations": 7,
+      "training_rows": 1014,
+      "training_exceedances": 7,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "imerg",
+      "fold": "october_rain",
+      "model": "logistic_both_ensembles",
+      "test_start": "2024-10-14",
+      "test_end": "2024-10-18",
+      "test_rows": 81,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "gefs_fraction",
+        "lead_days"
+      ],
+      "mean": [
+        0.009629887457941756,
+        0.00569447095501686,
+        4.023668639053255
+      ],
+      "scale": [
+        0.04452845360181915,
+        0.03589307196000939,
+        2.010189024412521
+      ],
+      "standardised_coefficients": [
+        -5.455767871410345,
+        0.42313423952725676,
+        0.2665854842141632,
+        0.3703426167131065
+      ],
+      "ridge": 1.0,
+      "iterations": 7,
+      "training_rows": 1014,
+      "training_exceedances": 7,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "imerg",
+      "fold": "october_rain",
+      "model": "logistic_all_four_products",
+      "test_start": "2024-10-14",
+      "test_end": "2024-10-18",
+      "test_rows": 81,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "gefs_fraction",
+        "ifs_deterministic_scaled",
+        "gfs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.009629887457941756,
+        0.00569447095501686,
+        0.05318675117055678,
+        0.032420032736684444,
+        4.023668639053255
+      ],
+      "scale": [
+        0.04452845360181915,
+        0.03589307196000939,
+        0.1380192332555249,
+        0.10917415341429264,
+        2.010189024412521
+      ],
+      "standardised_coefficients": [
+        -5.752012667952682,
+        0.007365287004718485,
+        0.2424730340193714,
+        0.5975823756599771,
+        0.10009362225481111,
+        0.2882192935400155
+      ],
+      "ridge": 1.0,
+      "iterations": 8,
+      "training_rows": 1014,
+      "training_exceedances": 7,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "imerg",
+      "fold": "quiet_mid_october",
+      "model": "logistic_ifs",
+      "test_start": "2024-10-18",
+      "test_end": "2024-10-22",
+      "test_rows": 72,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "lead_days"
+      ],
+      "mean": [
+        0.009667755991285403,
+        4.0
+      ],
+      "scale": [
+        0.044654510005388434,
+        2.0
+      ],
+      "standardised_coefficients": [
+        -5.330608088827353,
+        0.4688029705243988,
+        0.306355598757018
+      ],
+      "ridge": 1.0,
+      "iterations": 7,
+      "training_rows": 1008,
+      "training_exceedances": 7,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "imerg",
+      "fold": "quiet_mid_october",
+      "model": "logistic_ifs_with_deterministic",
+      "test_start": "2024-10-18",
+      "test_end": "2024-10-22",
+      "test_rows": 72,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "ifs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.009667755991285403,
+        0.05714178816569742,
+        4.0
+      ],
+      "scale": [
+        0.044654510005388434,
+        0.13891448895394384,
+        2.0
+      ],
+      "standardised_coefficients": [
+        -5.55884819967073,
+        0.15569995111845794,
+        0.5424877645532822,
+        0.22240580297951593
+      ],
+      "ridge": 1.0,
+      "iterations": 7,
+      "training_rows": 1008,
+      "training_exceedances": 7,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "imerg",
+      "fold": "quiet_mid_october",
+      "model": "logistic_ifs_and_gfs_deterministic",
+      "test_start": "2024-10-18",
+      "test_end": "2024-10-22",
+      "test_rows": 72,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "ifs_deterministic_scaled",
+        "gfs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.009667755991285403,
+        0.05714178816569742,
+        0.0335717491568714,
+        4.0
+      ],
+      "scale": [
+        0.044654510005388434,
+        0.13891448895394384,
+        0.10974981833760315,
+        2.0
+      ],
+      "standardised_coefficients": [
+        -5.605702095694348,
+        0.10215579506453182,
+        0.540624206905567,
+        0.1590405691361417,
+        0.2224007382051312
+      ],
+      "ridge": 1.0,
+      "iterations": 7,
+      "training_rows": 1008,
+      "training_exceedances": 7,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "imerg",
+      "fold": "quiet_mid_october",
+      "model": "logistic_both_ensembles",
+      "test_start": "2024-10-18",
+      "test_end": "2024-10-22",
+      "test_rows": 72,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "gefs_fraction",
+        "lead_days"
+      ],
+      "mean": [
+        0.009667755991285403,
+        0.005376344086021505,
+        4.0
+      ],
+      "scale": [
+        0.044654510005388434,
+        0.0358358929256166,
+        2.0
+      ],
+      "standardised_coefficients": [
+        -5.454273772793662,
+        0.4236182739736987,
+        0.2667338145513564,
+        0.3810505975631832
+      ],
+      "ridge": 1.0,
+      "iterations": 7,
+      "training_rows": 1008,
+      "training_exceedances": 7,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "imerg",
+      "fold": "quiet_mid_october",
+      "model": "logistic_all_four_products",
+      "test_start": "2024-10-18",
+      "test_end": "2024-10-22",
+      "test_rows": 72,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "gefs_fraction",
+        "ifs_deterministic_scaled",
+        "gfs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.009667755991285403,
+        0.005376344086021505,
+        0.05714178816569742,
+        0.0335717491568714,
+        4.0
+      ],
+      "scale": [
+        0.044654510005388434,
+        0.0358358929256166,
+        0.13891448895394384,
+        0.10974981833760315,
+        2.0
+      ],
+      "standardised_coefficients": [
+        -5.74222707225151,
+        0.013183816964140947,
+        0.2433884660666046,
+        0.5946501646405731,
+        0.0993570240538185,
+        0.29896186488098614
+      ],
+      "ridge": 1.0,
+      "iterations": 8,
+      "training_rows": 1008,
+      "training_exceedances": 7,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "imerg",
+      "fold": "Dana",
+      "model": "logistic_ifs",
+      "test_start": "2024-10-22",
+      "test_end": "2024-10-28",
+      "test_rows": 108,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "lead_days"
+      ],
+      "mean": [
+        0.009629887457941758,
+        3.9319526627218937
+      ],
+      "scale": [
+        0.04452845360181915,
+        2.002539003190111
+      ],
+      "standardised_coefficients": [
+        -5.345568756665607,
+        0.46944678350805297,
+        0.3302794600643479
+      ],
+      "ridge": 1.0,
+      "iterations": 7,
+      "training_rows": 1014,
+      "training_exceedances": 7,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "imerg",
+      "fold": "Dana",
+      "model": "logistic_ifs_with_deterministic",
+      "test_start": "2024-10-22",
+      "test_end": "2024-10-28",
+      "test_rows": 108,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "ifs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.009629887457941758,
+        0.05998852405138196,
+        3.9319526627218937
+      ],
+      "scale": [
+        0.04452845360181915,
+        0.13886944183847644,
+        2.002539003190111
+      ],
+      "standardised_coefficients": [
+        -5.566382652397241,
+        0.1608860591633255,
+        0.5369951625125579,
+        0.24075986690728102
+      ],
+      "ridge": 1.0,
+      "iterations": 7,
+      "training_rows": 1014,
+      "training_exceedances": 7,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "imerg",
+      "fold": "Dana",
+      "model": "logistic_ifs_and_gfs_deterministic",
+      "test_start": "2024-10-22",
+      "test_end": "2024-10-28",
+      "test_rows": 108,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "ifs_deterministic_scaled",
+        "gfs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.009629887457941758,
+        0.05998852405138196,
+        0.03852117325674001,
+        3.9319526627218937
+      ],
+      "scale": [
+        0.04452845360181915,
+        0.13886944183847644,
+        0.11285969834545721,
+        2.002539003190111
+      ],
+      "standardised_coefficients": [
+        -5.611920338796978,
+        0.10893540104721383,
+        0.5374136149135097,
+        0.15783968520556943,
+        0.2388066045165939
+      ],
+      "ridge": 1.0,
+      "iterations": 7,
+      "training_rows": 1014,
+      "training_exceedances": 7,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "imerg",
+      "fold": "Dana",
+      "model": "logistic_both_ensembles",
+      "test_start": "2024-10-22",
+      "test_end": "2024-10-28",
+      "test_rows": 108,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "gefs_fraction",
+        "lead_days"
+      ],
+      "mean": [
+        0.009629887457941758,
+        0.005439969459820576,
+        3.9319526627218937
+      ],
+      "scale": [
+        0.04452845360181915,
+        0.03576075723447314,
+        2.002539003190111
+      ],
+      "standardised_coefficients": [
+        -5.470705978576109,
+        0.42365835432608734,
+        0.26680687650111506,
+        0.4019107533129956
+      ],
+      "ridge": 1.0,
+      "iterations": 6,
+      "training_rows": 1014,
+      "training_exceedances": 7,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "imerg",
+      "fold": "Dana",
+      "model": "logistic_all_four_products",
+      "test_start": "2024-10-22",
+      "test_end": "2024-10-28",
+      "test_rows": 108,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "gefs_fraction",
+        "ifs_deterministic_scaled",
+        "gfs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.009629887457941758,
+        0.005439969459820576,
+        0.05998852405138196,
+        0.03852117325674001,
+        3.9319526627218937
+      ],
+      "scale": [
+        0.04452845360181915,
+        0.03576075723447314,
+        0.13886944183847644,
+        0.11285969834545721,
+        2.002539003190111
+      ],
+      "standardised_coefficients": [
+        -5.749956017021024,
+        0.01921050500126117,
+        0.24484789115609296,
+        0.5917251637945691,
+        0.09520493251340612,
+        0.3136538824125174
+      ],
+      "ridge": 1.0,
+      "iterations": 8,
+      "training_rows": 1014,
+      "training_exceedances": 7,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "imerg",
+      "fold": "quiet_late_october",
+      "model": "logistic_ifs",
+      "test_start": "2024-10-28",
+      "test_end": "2024-11-10",
+      "test_rows": 147,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "lead_days"
+      ],
+      "mean": [
+        0.010900075808797918,
+        4.018808777429467
+      ],
+      "scale": [
+        0.046292529303939844,
+        1.998343473333631
+      ],
+      "standardised_coefficients": [
+        -4.401379722814801,
+        0.4131817411880403,
+        0.15800417922338766
+      ],
+      "ridge": 1.0,
+      "iterations": 6,
+      "training_rows": 957,
+      "training_exceedances": 14,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "imerg",
+      "fold": "quiet_late_october",
+      "model": "logistic_ifs_with_deterministic",
+      "test_start": "2024-10-28",
+      "test_end": "2024-11-10",
+      "test_rows": 147,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "ifs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.010900075808797918,
+        0.06791673464130155,
+        4.018808777429467
+      ],
+      "scale": [
+        0.046292529303939844,
+        0.14319024187220103,
+        1.998343473333631
+      ],
+      "standardised_coefficients": [
+        -4.668112964322583,
+        0.009745613119571013,
+        0.6728154185484774,
+        0.07407061588687903
+      ],
+      "ridge": 1.0,
+      "iterations": 6,
+      "training_rows": 957,
+      "training_exceedances": 14,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "imerg",
+      "fold": "quiet_late_october",
+      "model": "logistic_ifs_and_gfs_deterministic",
+      "test_start": "2024-10-28",
+      "test_end": "2024-11-10",
+      "test_rows": 147,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "ifs_deterministic_scaled",
+        "gfs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.010900075808797918,
+        0.06791673464130155,
+        0.048947928019116224,
+        4.018808777429467
+      ],
+      "scale": [
+        0.046292529303939844,
+        0.14319024187220103,
+        0.1316023550113589,
+        1.998343473333631
+      ],
+      "standardised_coefficients": [
+        -4.733848322356498,
+        -0.04471994703504711,
+        0.6569590996649006,
+        0.22069296910377614,
+        0.06016411578313591
+      ],
+      "ridge": 1.0,
+      "iterations": 6,
+      "training_rows": 957,
+      "training_exceedances": 14,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "imerg",
+      "fold": "quiet_late_october",
+      "model": "logistic_both_ensembles",
+      "test_start": "2024-10-28",
+      "test_end": "2024-11-10",
+      "test_rows": 147,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "gefs_fraction",
+        "lead_days"
+      ],
+      "mean": [
+        0.010900075808797918,
+        0.008123504230289546,
+        4.018808777429467
+      ],
+      "scale": [
+        0.046292529303939844,
+        0.03954653902409276,
+        1.998343473333631
+      ],
+      "standardised_coefficients": [
+        -4.539073142378964,
+        0.3595224018921293,
+        0.33706840650907655,
+        0.22092350165760394
+      ],
+      "ridge": 1.0,
+      "iterations": 6,
+      "training_rows": 957,
+      "training_exceedances": 14,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "imerg",
+      "fold": "quiet_late_october",
+      "model": "logistic_all_four_products",
+      "test_start": "2024-10-28",
+      "test_end": "2024-11-10",
+      "test_rows": 147,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "gefs_fraction",
+        "ifs_deterministic_scaled",
+        "gfs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.010900075808797918,
+        0.008123504230289546,
+        0.06791673464130155,
+        0.048947928019116224,
+        4.018808777429467
+      ],
+      "scale": [
+        0.046292529303939844,
+        0.03954653902409276,
+        0.14319024187220103,
+        0.1316023550113589,
+        1.998343473333631
+      ],
+      "standardised_coefficients": [
+        -4.878448443066176,
+        -0.1400107003612676,
+        0.29737067610171053,
+        0.6989473610095592,
+        0.14058023992803648,
+        0.13768470204962638
+      ],
+      "ridge": 1.0,
+      "iterations": 7,
+      "training_rows": 957,
+      "training_exceedances": 14,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "imerg",
+      "fold": "november_unflagged_rain",
+      "model": "logistic_ifs",
+      "test_start": "2024-11-10",
+      "test_end": "2024-11-15",
+      "test_rows": 75,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "lead_days"
+      ],
+      "mean": [
+        0.0122594157368288,
+        4.013812154696133
+      ],
+      "scale": [
+        0.047145666284561585,
+        1.9964961982649798
+      ],
+      "standardised_coefficients": [
+        -3.6703838175114227,
+        0.4641907795908787,
+        0.1994476434260735
+      ],
+      "ridge": 1.0,
+      "iterations": 6,
+      "training_rows": 1086,
+      "training_exceedances": 32,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "imerg",
+      "fold": "november_unflagged_rain",
+      "model": "logistic_ifs_with_deterministic",
+      "test_start": "2024-11-10",
+      "test_end": "2024-11-15",
+      "test_rows": 75,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "ifs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.0122594157368288,
+        0.07599118697886693,
+        4.013812154696133
+      ],
+      "scale": [
+        0.047145666284561585,
+        0.1473661782803309,
+        1.9964961982649798
+      ],
+      "standardised_coefficients": [
+        -3.832870848727123,
+        0.05576278427628617,
+        0.6125193484686817,
+        0.11351710569695946
+      ],
+      "ridge": 1.0,
+      "iterations": 6,
+      "training_rows": 1086,
+      "training_exceedances": 32,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "imerg",
+      "fold": "november_unflagged_rain",
+      "model": "logistic_ifs_and_gfs_deterministic",
+      "test_start": "2024-11-10",
+      "test_end": "2024-11-15",
+      "test_rows": 75,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "ifs_deterministic_scaled",
+        "gfs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.0122594157368288,
+        0.07599118697886693,
+        0.06067285597027045,
+        4.013812154696133
+      ],
+      "scale": [
+        0.047145666284561585,
+        0.1473661782803309,
+        0.14941454153329456,
+        1.9964961982649798
+      ],
+      "standardised_coefficients": [
+        -3.99265118436115,
+        -0.010995124054362813,
+        0.5289600377217041,
+        0.4291407660169223,
+        0.04504046952015733
+      ],
+      "ridge": 1.0,
+      "iterations": 6,
+      "training_rows": 1086,
+      "training_exceedances": 32,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "imerg",
+      "fold": "november_unflagged_rain",
+      "model": "logistic_both_ensembles",
+      "test_start": "2024-11-10",
+      "test_end": "2024-11-15",
+      "test_rows": 75,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "gefs_fraction",
+        "lead_days"
+      ],
+      "mean": [
+        0.0122594157368288,
+        0.010633873938097782,
+        4.013812154696133
+      ],
+      "scale": [
+        0.047145666284561585,
+        0.042284139676624276,
+        1.9964961982649798
+      ],
+      "standardised_coefficients": [
+        -3.9089370309320115,
+        0.3866182151217985,
+        0.5462401260137112,
+        0.22734099823826548
+      ],
+      "ridge": 1.0,
+      "iterations": 6,
+      "training_rows": 1086,
+      "training_exceedances": 32,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "imerg",
+      "fold": "november_unflagged_rain",
+      "model": "logistic_all_four_products",
+      "test_start": "2024-11-10",
+      "test_end": "2024-11-15",
+      "test_rows": 75,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "gefs_fraction",
+        "ifs_deterministic_scaled",
+        "gfs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.0122594157368288,
+        0.010633873938097782,
+        0.07599118697886693,
+        0.06067285597027045,
+        4.013812154696133
+      ],
+      "scale": [
+        0.047145666284561585,
+        0.042284139676624276,
+        0.1473661782803309,
+        0.14941454153329456,
+        1.9964961982649798
+      ],
+      "standardised_coefficients": [
+        -4.140584822521005,
+        -0.04468727382067476,
+        0.3877334693514428,
+        0.5150220354721787,
+        0.31177756757803776,
+        0.11462286788029019
+      ],
+      "ridge": 1.0,
+      "iterations": 7,
+      "training_rows": 1086,
+      "training_exceedances": 32,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "imerg",
+      "fold": "quiet_mid_november",
+      "model": "logistic_ifs",
+      "test_start": "2024-11-15",
+      "test_end": "2024-11-24",
+      "test_rows": 189,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "lead_days"
+      ],
+      "mean": [
+        0.006723283793347488,
+        4.079617834394904
+      ],
+      "scale": [
+        0.026512588706523104,
+        1.9944265926745173
+      ],
+      "standardised_coefficients": [
+        -3.8900674677012304,
+        0.5974951590866423,
+        0.1823449530642757
+      ],
+      "ridge": 1.0,
+      "iterations": 6,
+      "training_rows": 942,
+      "training_exceedances": 25,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "imerg",
+      "fold": "quiet_mid_november",
+      "model": "logistic_ifs_with_deterministic",
+      "test_start": "2024-11-15",
+      "test_end": "2024-11-24",
+      "test_rows": 189,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "ifs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.006723283793347488,
+        0.06332880579150349,
+        4.079617834394904
+      ],
+      "scale": [
+        0.026512588706523104,
+        0.11473202474858736,
+        1.9944265926745173
+      ],
+      "standardised_coefficients": [
+        -4.039592607942303,
+        0.25181125731074694,
+        0.545007551794801,
+        0.09619797785836127
+      ],
+      "ridge": 1.0,
+      "iterations": 6,
+      "training_rows": 942,
+      "training_exceedances": 25,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "imerg",
+      "fold": "quiet_mid_november",
+      "model": "logistic_ifs_and_gfs_deterministic",
+      "test_start": "2024-11-15",
+      "test_end": "2024-11-24",
+      "test_rows": 189,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "ifs_deterministic_scaled",
+        "gfs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.006723283793347488,
+        0.06332880579150349,
+        0.06431087846086748,
+        4.079617834394904
+      ],
+      "scale": [
+        0.026512588706523104,
+        0.11473202474858736,
+        0.14819198531860278,
+        1.9944265926745173
+      ],
+      "standardised_coefficients": [
+        -4.224858864890213,
+        0.1555600033128704,
+        0.4913019696743173,
+        0.41897942292369184,
+        -0.018411713346139755
+      ],
+      "ridge": 1.0,
+      "iterations": 7,
+      "training_rows": 942,
+      "training_exceedances": 25,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "imerg",
+      "fold": "quiet_mid_november",
+      "model": "logistic_both_ensembles",
+      "test_start": "2024-11-15",
+      "test_end": "2024-11-24",
+      "test_rows": 189,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "gefs_fraction",
+        "lead_days"
+      ],
+      "mean": [
+        0.006723283793347488,
+        0.009143209369221287,
+        4.079617834394904
+      ],
+      "scale": [
+        0.026512588706523104,
+        0.03292445132367348,
+        1.9944265926745173
+      ],
+      "standardised_coefficients": [
+        -4.23631459994969,
+        0.40287806686222144,
+        0.5937579937495885,
+        0.13746431743104465
+      ],
+      "ridge": 1.0,
+      "iterations": 9,
+      "training_rows": 942,
+      "training_exceedances": 25,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "imerg",
+      "fold": "quiet_mid_november",
+      "model": "logistic_all_four_products",
+      "test_start": "2024-11-15",
+      "test_end": "2024-11-24",
+      "test_rows": 189,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "gefs_fraction",
+        "ifs_deterministic_scaled",
+        "gfs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.006723283793347488,
+        0.009143209369221287,
+        0.06332880579150349,
+        0.06431087846086748,
+        4.079617834394904
+      ],
+      "scale": [
+        0.026512588706523104,
+        0.03292445132367348,
+        0.11473202474858736,
+        0.14819198531860278,
+        1.9944265926745173
+      ],
+      "standardised_coefficients": [
+        -4.487203763719644,
+        0.081585055548609,
+        0.5162820464300899,
+        0.5084442143831086,
+        0.19685287970228374,
+        -0.0011978934255460695
+      ],
+      "ridge": 1.0,
+      "iterations": 8,
+      "training_rows": 942,
+      "training_exceedances": 25,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "imerg",
+      "fold": "Fengal",
+      "model": "logistic_ifs",
+      "test_start": "2024-11-24",
+      "test_end": "2024-12-03",
+      "test_rows": 189,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "lead_days"
+      ],
+      "mean": [
+        0.007241921158707384,
+        4.0
+      ],
+      "scale": [
+        0.027556434108219445,
+        2.0
+      ],
+      "standardised_coefficients": [
+        -3.795396867507615,
+        0.601746567819857,
+        0.20588755661650487
+      ],
+      "ridge": 1.0,
+      "iterations": 6,
+      "training_rows": 861,
+      "training_exceedances": 25,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "imerg",
+      "fold": "Fengal",
+      "model": "logistic_ifs_with_deterministic",
+      "test_start": "2024-11-24",
+      "test_end": "2024-12-03",
+      "test_rows": 189,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "ifs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.007241921158707384,
+        0.07085770439537938,
+        4.0
+      ],
+      "scale": [
+        0.027556434108219445,
+        0.12110608881100689,
+        2.0
+      ],
+      "standardised_coefficients": [
+        -3.929039190592302,
+        0.2849476201138729,
+        0.5209457523771476,
+        0.13317962946209314
+      ],
+      "ridge": 1.0,
+      "iterations": 6,
+      "training_rows": 861,
+      "training_exceedances": 25,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "imerg",
+      "fold": "Fengal",
+      "model": "logistic_ifs_and_gfs_deterministic",
+      "test_start": "2024-11-24",
+      "test_end": "2024-12-03",
+      "test_rows": 189,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "ifs_deterministic_scaled",
+        "gfs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.007241921158707384,
+        0.07085770439537938,
+        0.07180840721801812,
+        4.0
+      ],
+      "scale": [
+        0.027556434108219445,
+        0.12110608881100689,
+        0.1574829562261649,
+        2.0
+      ],
+      "standardised_coefficients": [
+        -4.1036900135616925,
+        0.1903779000493065,
+        0.47264867484348877,
+        0.41919869817425454,
+        0.012061461819288443
+      ],
+      "ridge": 1.0,
+      "iterations": 6,
+      "training_rows": 861,
+      "training_exceedances": 25,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "imerg",
+      "fold": "Fengal",
+      "model": "logistic_both_ensembles",
+      "test_start": "2024-11-24",
+      "test_end": "2024-12-03",
+      "test_rows": 189,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "gefs_fraction",
+        "lead_days"
+      ],
+      "mean": [
+        0.007241921158707384,
+        0.008729534299951292,
+        4.0
+      ],
+      "scale": [
+        0.027556434108219445,
+        0.030820043187709426,
+        2.0
+      ],
+      "standardised_coefficients": [
+        -4.203240255563789,
+        0.31801441060969854,
+        0.7016346915205887,
+        0.20170041244447878
+      ],
+      "ridge": 1.0,
+      "iterations": 8,
+      "training_rows": 861,
+      "training_exceedances": 25,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "imerg",
+      "fold": "Fengal",
+      "model": "logistic_all_four_products",
+      "test_start": "2024-11-24",
+      "test_end": "2024-12-03",
+      "test_rows": 189,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "gefs_fraction",
+        "ifs_deterministic_scaled",
+        "gfs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.007241921158707384,
+        0.008729534299951292,
+        0.07085770439537938,
+        0.07180840721801812,
+        4.0
+      ],
+      "scale": [
+        0.027556434108219445,
+        0.030820043187709426,
+        0.12110608881100689,
+        0.1574829562261649,
+        2.0
+      ],
+      "standardised_coefficients": [
+        -4.409077611250201,
+        0.04405374247506756,
+        0.6362641868340669,
+        0.5013534696131701,
+        0.12708145801557935,
+        0.07108505802932286
+      ],
+      "ridge": 1.0,
+      "iterations": 8,
+      "training_rows": 861,
+      "training_exceedances": 25,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "imerg",
+      "fold": "quiet_early_december",
+      "model": "logistic_ifs",
+      "test_start": "2024-12-03",
+      "test_end": "2024-12-10",
+      "test_rows": 147,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "lead_days"
+      ],
+      "mean": [
+        0.004912781889797862,
+        3.9900662251655628
+      ],
+      "scale": [
+        0.023234352379866055,
+        2.004110179483221
+      ],
+      "standardised_coefficients": [
+        -3.918254564421566,
+        0.6931282493023929,
+        0.23626368715674342
+      ],
+      "ridge": 1.0,
+      "iterations": 6,
+      "training_rows": 906,
+      "training_exceedances": 25,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "imerg",
+      "fold": "quiet_early_december",
+      "model": "logistic_ifs_with_deterministic",
+      "test_start": "2024-12-03",
+      "test_end": "2024-12-10",
+      "test_rows": 147,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "ifs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.004912781889797862,
+        0.06053081443512602,
+        3.9900662251655628
+      ],
+      "scale": [
+        0.023234352379866055,
+        0.10855687968904891,
+        2.004110179483221
+      ],
+      "standardised_coefficients": [
+        -4.052912370950276,
+        0.39479883155674134,
+        0.4904286251994079,
+        0.12704585556589518
+      ],
+      "ridge": 1.0,
+      "iterations": 7,
+      "training_rows": 906,
+      "training_exceedances": 25,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "imerg",
+      "fold": "quiet_early_december",
+      "model": "logistic_ifs_and_gfs_deterministic",
+      "test_start": "2024-12-03",
+      "test_end": "2024-12-10",
+      "test_rows": 147,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "ifs_deterministic_scaled",
+        "gfs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.004912781889797862,
+        0.06053081443512602,
+        0.06166722570746153,
+        3.9900662251655628
+      ],
+      "scale": [
+        0.023234352379866055,
+        0.10855687968904891,
+        0.14300494144023082,
+        2.004110179483221
+      ],
+      "standardised_coefficients": [
+        -4.239852614786381,
+        0.26946094171387475,
+        0.47424314809235235,
+        0.41093789441853484,
+        0.026302909452257613
+      ],
+      "ridge": 1.0,
+      "iterations": 7,
+      "training_rows": 906,
+      "training_exceedances": 25,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "imerg",
+      "fold": "quiet_early_december",
+      "model": "logistic_both_ensembles",
+      "test_start": "2024-12-03",
+      "test_end": "2024-12-10",
+      "test_rows": 147,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "gefs_fraction",
+        "lead_days"
+      ],
+      "mean": [
+        0.004912781889797862,
+        0.007868689026561276,
+        3.9900662251655628
+      ],
+      "scale": [
+        0.023234352379866055,
+        0.028898065720502502,
+        2.004110179483221
+      ],
+      "standardised_coefficients": [
+        -4.274017723714239,
+        0.26550887192755074,
+        0.7129116494330356,
+        0.17791987179992166
+      ],
+      "ridge": 1.0,
+      "iterations": 8,
+      "training_rows": 906,
+      "training_exceedances": 25,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "imerg",
+      "fold": "quiet_early_december",
+      "model": "logistic_all_four_products",
+      "test_start": "2024-12-03",
+      "test_end": "2024-12-10",
+      "test_rows": 147,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "gefs_fraction",
+        "ifs_deterministic_scaled",
+        "gfs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.004912781889797862,
+        0.007868689026561276,
+        0.06053081443512602,
+        0.06166722570746153,
+        3.9900662251655628
+      ],
+      "scale": [
+        0.023234352379866055,
+        0.028898065720502502,
+        0.10855687968904891,
+        0.14300494144023082,
+        2.004110179483221
+      ],
+      "standardised_coefficients": [
+        -4.476112586644422,
+        0.047518961473750294,
+        0.6092331324773147,
+        0.4766576031961898,
+        0.10612535601529732,
+        0.04948393878794267
+      ],
+      "ridge": 1.0,
+      "iterations": 8,
+      "training_rows": 906,
+      "training_exceedances": 25,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "imerg",
+      "fold": "december_rain",
+      "model": "logistic_ifs",
+      "test_start": "2024-12-10",
+      "test_end": "2024-12-15",
+      "test_rows": 105,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "lead_days"
+      ],
+      "mean": [
+        0.01036803610333022,
+        3.9166666666666665
+      ],
+      "scale": [
+        0.04683575193787052,
+        1.998263134713633
+      ],
+      "standardised_coefficients": [
+        -3.6058952100208943,
+        0.4731852965961925,
+        0.24561049557892553
+      ],
+      "ridge": 1.0,
+      "iterations": 6,
+      "training_rows": 1008,
+      "training_exceedances": 32,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "imerg",
+      "fold": "december_rain",
+      "model": "logistic_ifs_with_deterministic",
+      "test_start": "2024-12-10",
+      "test_end": "2024-12-15",
+      "test_rows": 105,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "ifs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.01036803610333022,
+        0.0695258279026368,
+        3.9166666666666665
+      ],
+      "scale": [
+        0.04683575193787052,
+        0.1389872260861958,
+        1.998263134713633
+      ],
+      "standardised_coefficients": [
+        -3.7801419849946982,
+        0.01014866427358545,
+        0.6632897589114127,
+        0.13369455327223162
+      ],
+      "ridge": 1.0,
+      "iterations": 6,
+      "training_rows": 1008,
+      "training_exceedances": 32,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "imerg",
+      "fold": "december_rain",
+      "model": "logistic_ifs_and_gfs_deterministic",
+      "test_start": "2024-12-10",
+      "test_end": "2024-12-15",
+      "test_rows": 105,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "ifs_deterministic_scaled",
+        "gfs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.01036803610333022,
+        0.0695258279026368,
+        0.05938617118069623,
+        3.9166666666666665
+      ],
+      "scale": [
+        0.04683575193787052,
+        0.1389872260861958,
+        0.1429603660532238,
+        1.998263134713633
+      ],
+      "standardised_coefficients": [
+        -3.940049267927235,
+        -0.03982469136094199,
+        0.5586583807043638,
+        0.44053453223745076,
+        0.07861464203286511
+      ],
+      "ridge": 1.0,
+      "iterations": 7,
+      "training_rows": 1008,
+      "training_exceedances": 32,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "imerg",
+      "fold": "december_rain",
+      "model": "logistic_both_ensembles",
+      "test_start": "2024-12-10",
+      "test_end": "2024-12-15",
+      "test_rows": 105,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "gefs_fraction",
+        "lead_days"
+      ],
+      "mean": [
+        0.01036803610333022,
+        0.008480542754736302,
+        3.9166666666666665
+      ],
+      "scale": [
+        0.04683575193787052,
+        0.032119073664113235,
+        1.998263134713633
+      ],
+      "standardised_coefficients": [
+        -4.086630218787819,
+        0.24668405532668053,
+        0.8513855426497744,
+        0.1664209975389782
+      ],
+      "ridge": 1.0,
+      "iterations": 7,
+      "training_rows": 1008,
+      "training_exceedances": 32,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "imerg",
+      "fold": "december_rain",
+      "model": "logistic_all_four_products",
+      "test_start": "2024-12-10",
+      "test_end": "2024-12-15",
+      "test_rows": 105,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "gefs_fraction",
+        "ifs_deterministic_scaled",
+        "gfs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.01036803610333022,
+        0.008480542754736302,
+        0.0695258279026368,
+        0.05938617118069623,
+        3.9166666666666665
+      ],
+      "scale": [
+        0.04683575193787052,
+        0.032119073664113235,
+        0.1389872260861958,
+        0.1429603660532238,
+        1.998263134713633
+      ],
+      "standardised_coefficients": [
+        -4.237530750341115,
+        -0.13293871927866535,
+        0.7386713383175413,
+        0.5259190598171479,
+        0.09171831991532545,
+        0.05246681077100445
+      ],
+      "ridge": 1.0,
+      "iterations": 7,
+      "training_rows": 1008,
+      "training_exceedances": 32,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "imerg",
+      "fold": "quiet_mid_december",
+      "model": "logistic_ifs",
+      "test_start": "2024-12-15",
+      "test_end": "2024-12-18",
+      "test_rows": 63,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "lead_days"
+      ],
+      "mean": [
+        0.010006518330602683,
+        3.9245283018867925
+      ],
+      "scale": [
+        0.04497670542588812,
+        1.9985754983947712
+      ],
+      "standardised_coefficients": [
+        -3.712131486244246,
+        0.4686067945718878,
+        0.24772598889301
+      ],
+      "ridge": 1.0,
+      "iterations": 6,
+      "training_rows": 1113,
+      "training_exceedances": 32,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "imerg",
+      "fold": "quiet_mid_december",
+      "model": "logistic_ifs_with_deterministic",
+      "test_start": "2024-12-15",
+      "test_end": "2024-12-18",
+      "test_rows": 63,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "ifs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.010006518330602683,
+        0.0681119332560422,
+        3.9245283018867925
+      ],
+      "scale": [
+        0.04497670542588812,
+        0.13641597259226468,
+        1.9985754983947712
+      ],
+      "standardised_coefficients": [
+        -3.891550004708197,
+        0.017370900181053837,
+        0.6549395265438146,
+        0.14781700822871655
+      ],
+      "ridge": 1.0,
+      "iterations": 7,
+      "training_rows": 1113,
+      "training_exceedances": 32,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "imerg",
+      "fold": "quiet_mid_december",
+      "model": "logistic_ifs_and_gfs_deterministic",
+      "test_start": "2024-12-15",
+      "test_end": "2024-12-18",
+      "test_rows": 63,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "ifs_deterministic_scaled",
+        "gfs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.010006518330602683,
+        0.0681119332560422,
+        0.05761357015771156,
+        3.9245283018867925
+      ],
+      "scale": [
+        0.04497670542588812,
+        0.13641597259226468,
+        0.13880854538613877,
+        1.9985754983947712
+      ],
+      "standardised_coefficients": [
+        -4.055542656718393,
+        -0.03294911425536322,
+        0.55055664146816,
+        0.4390206001688461,
+        0.09205135560271009
+      ],
+      "ridge": 1.0,
+      "iterations": 7,
+      "training_rows": 1113,
+      "training_exceedances": 32,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "imerg",
+      "fold": "quiet_mid_december",
+      "model": "logistic_both_ensembles",
+      "test_start": "2024-12-15",
+      "test_end": "2024-12-18",
+      "test_rows": 63,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "gefs_fraction",
+        "lead_days"
+      ],
+      "mean": [
+        0.010006518330602683,
+        0.009912181549430481,
+        3.9245283018867925
+      ],
+      "scale": [
+        0.04497670542588812,
+        0.04114710487650653,
+        1.9985754983947712
+      ],
+      "standardised_coefficients": [
+        -3.9544126726413875,
+        0.38381733761865955,
+        0.5400495688020766,
+        0.26838457580590547
+      ],
+      "ridge": 1.0,
+      "iterations": 7,
+      "training_rows": 1113,
+      "training_exceedances": 32,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "imerg",
+      "fold": "quiet_mid_december",
+      "model": "logistic_all_four_products",
+      "test_start": "2024-12-15",
+      "test_end": "2024-12-18",
+      "test_rows": 63,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "gefs_fraction",
+        "ifs_deterministic_scaled",
+        "gfs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.010006518330602683,
+        0.009912181549430481,
+        0.0681119332560422,
+        0.05761357015771156,
+        3.9245283018867925
+      ],
+      "scale": [
+        0.04497670542588812,
+        0.04114710487650653,
+        0.13641597259226468,
+        0.13880854538613877,
+        1.9985754983947712
+      ],
+      "standardised_coefficients": [
+        -4.191770676390448,
+        -0.05706798734564521,
+        0.3575937758442907,
+        0.524921325361194,
+        0.30926088013217196,
+        0.14992171594725767
+      ],
+      "ridge": 1.0,
+      "iterations": 7,
+      "training_rows": 1113,
+      "training_exceedances": 32,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "imerg",
+      "fold": "late_december_rain",
+      "model": "logistic_ifs",
+      "test_start": "2024-12-18",
+      "test_end": "2024-12-25",
+      "test_rows": 63,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "lead_days"
+      ],
+      "mean": [
+        0.009487128184607176,
+        3.9285714285714284
+      ],
+      "scale": [
+        0.043813488552873106,
+        1.9987240828047461
+      ],
+      "standardised_coefficients": [
+        -3.771580754034453,
+        0.46570058272504367,
+        0.24727446708254883
+      ],
+      "ridge": 1.0,
+      "iterations": 6,
+      "training_rows": 1176,
+      "training_exceedances": 32,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "imerg",
+      "fold": "late_december_rain",
+      "model": "logistic_ifs_with_deterministic",
+      "test_start": "2024-12-18",
+      "test_end": "2024-12-25",
+      "test_rows": 63,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "ifs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.009487128184607176,
+        0.06531427788407841,
+        3.9285714285714284
+      ],
+      "scale": [
+        0.043813488552873106,
+        0.1337118015223312,
+        1.9987240828047461
+      ],
+      "standardised_coefficients": [
+        -3.956274814676948,
+        0.01372891897536502,
+        0.6564385349124845,
+        0.1423338720937262
+      ],
+      "ridge": 1.0,
+      "iterations": 7,
+      "training_rows": 1176,
+      "training_exceedances": 32,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "imerg",
+      "fold": "late_december_rain",
+      "model": "logistic_ifs_and_gfs_deterministic",
+      "test_start": "2024-12-18",
+      "test_end": "2024-12-25",
+      "test_rows": 63,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "ifs_deterministic_scaled",
+        "gfs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.009487128184607176,
+        0.06531427788407841,
+        0.05534189787481164,
+        3.9285714285714284
+      ],
+      "scale": [
+        0.043813488552873106,
+        0.1337118015223312,
+        0.13557673845768758,
+        1.9987240828047461
+      ],
+      "standardised_coefficients": [
+        -4.122560453951628,
+        -0.03665948094851707,
+        0.552575519562455,
+        0.4354318167357259,
+        0.08803991603087868
+      ],
+      "ridge": 1.0,
+      "iterations": 7,
+      "training_rows": 1176,
+      "training_exceedances": 32,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "imerg",
+      "fold": "late_december_rain",
+      "model": "logistic_both_ensembles",
+      "test_start": "2024-12-18",
+      "test_end": "2024-12-25",
+      "test_rows": 63,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "gefs_fraction",
+        "lead_days"
+      ],
+      "mean": [
+        0.009487128184607176,
+        0.00954575378538512,
+        3.9285714285714284
+      ],
+      "scale": [
+        0.043813488552873106,
+        0.04025142292966319,
+        1.9987240828047461
+      ],
+      "standardised_coefficients": [
+        -4.017311474460506,
+        0.3821589347080806,
+        0.5354529277863136,
+        0.2654185445942757
+      ],
+      "ridge": 1.0,
+      "iterations": 7,
+      "training_rows": 1176,
+      "training_exceedances": 32,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "imerg",
+      "fold": "late_december_rain",
+      "model": "logistic_all_four_products",
+      "test_start": "2024-12-18",
+      "test_end": "2024-12-25",
+      "test_rows": 63,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "gefs_fraction",
+        "ifs_deterministic_scaled",
+        "gfs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.009487128184607176,
+        0.00954575378538512,
+        0.06531427788407841,
+        0.05534189787481164,
+        3.9285714285714284
+      ],
+      "scale": [
+        0.043813488552873106,
+        0.04025142292966319,
+        0.1337118015223312,
+        0.13557673845768758,
+        1.9987240828047461
+      ],
+      "standardised_coefficients": [
+        -4.259580021826756,
+        -0.059935796767519256,
+        0.35270497697713304,
+        0.5271903460631918,
+        0.30688689330772956,
+        0.14534507632920796
+      ],
+      "ridge": 1.0,
+      "iterations": 8,
+      "training_rows": 1176,
+      "training_exceedances": 32,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "cmorph",
+      "fold": "quiet_early_october",
+      "model": "logistic_ifs",
+      "test_start": "2024-10-01",
+      "test_end": "2024-10-14",
+      "test_rows": 168,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "lead_days"
+      ],
+      "mean": [
+        0.011786737166776824,
+        4.070224719101123
+      ],
+      "scale": [
+        0.04708329121634697,
+        1.995250246211473
+      ],
+      "standardised_coefficients": [
+        -4.106337710871194,
+        0.3130611180662288,
+        0.008945043694668966
+      ],
+      "ridge": 1.0,
+      "iterations": 6,
+      "training_rows": 1068,
+      "training_exceedances": 19,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "cmorph",
+      "fold": "quiet_early_october",
+      "model": "logistic_ifs_with_deterministic",
+      "test_start": "2024-10-01",
+      "test_end": "2024-10-14",
+      "test_rows": 168,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "ifs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.011786737166776824,
+        0.060905565806063,
+        4.070224719101123
+      ],
+      "scale": [
+        0.04708329121634697,
+        0.14766329420241592,
+        1.995250246211473
+      ],
+      "standardised_coefficients": [
+        -4.325396706082233,
+        -0.089426867355085,
+        0.6612198300273595,
+        -0.08762354184236346
+      ],
+      "ridge": 1.0,
+      "iterations": 6,
+      "training_rows": 1068,
+      "training_exceedances": 19,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "cmorph",
+      "fold": "quiet_early_october",
+      "model": "logistic_ifs_and_gfs_deterministic",
+      "test_start": "2024-10-01",
+      "test_end": "2024-10-14",
+      "test_rows": 168,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "ifs_deterministic_scaled",
+        "gfs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.011786737166776824,
+        0.060905565806063,
+        0.04074156276431526,
+        4.070224719101123
+      ],
+      "scale": [
+        0.04708329121634697,
+        0.14766329420241592,
+        0.1332539226038202,
+        1.995250246211473
+      ],
+      "standardised_coefficients": [
+        -4.431757587365859,
+        -0.16338573945421211,
+        0.5873958044910549,
+        0.3188414835511783,
+        -0.1377202955421245
+      ],
+      "ridge": 1.0,
+      "iterations": 7,
+      "training_rows": 1068,
+      "training_exceedances": 19,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "cmorph",
+      "fold": "quiet_early_october",
+      "model": "logistic_both_ensembles",
+      "test_start": "2024-10-01",
+      "test_end": "2024-10-14",
+      "test_rows": 168,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "gefs_fraction",
+        "lead_days"
+      ],
+      "mean": [
+        0.011786737166776824,
+        0.008094720309290804,
+        4.070224719101123
+      ],
+      "scale": [
+        0.04708329121634697,
+        0.04022579981093644,
+        1.995250246211473
+      ],
+      "standardised_coefficients": [
+        -4.2051427269206325,
+        0.18563923591096593,
+        0.3353967396810401,
+        0.04752112624748713
+      ],
+      "ridge": 1.0,
+      "iterations": 6,
+      "training_rows": 1068,
+      "training_exceedances": 19,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "cmorph",
+      "fold": "quiet_early_october",
+      "model": "logistic_all_four_products",
+      "test_start": "2024-10-01",
+      "test_end": "2024-10-14",
+      "test_rows": 168,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "gefs_fraction",
+        "ifs_deterministic_scaled",
+        "gfs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.011786737166776824,
+        0.008094720309290804,
+        0.060905565806063,
+        0.04074156276431526,
+        4.070224719101123
+      ],
+      "scale": [
+        0.04708329121634697,
+        0.04022579981093644,
+        0.14766329420241592,
+        0.1332539226038202,
+        1.995250246211473
+      ],
+      "standardised_coefficients": [
+        -4.517678063214994,
+        -0.2594196936963863,
+        0.2651704268913034,
+        0.6201677852046334,
+        0.2430510066258303,
+        -0.09155787426148868
+      ],
+      "ridge": 1.0,
+      "iterations": 6,
+      "training_rows": 1068,
+      "training_exceedances": 19,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "cmorph",
+      "fold": "october_rain",
+      "model": "logistic_ifs",
+      "test_start": "2024-10-14",
+      "test_end": "2024-10-18",
+      "test_rows": 81,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "lead_days"
+      ],
+      "mean": [
+        0.009629887457941756,
+        4.023668639053255
+      ],
+      "scale": [
+        0.04452845360181915,
+        2.010189024412521
+      ],
+      "standardised_coefficients": [
+        -4.492080157430222,
+        0.35307299695262656,
+        0.008945939193074017
+      ],
+      "ridge": 1.0,
+      "iterations": 6,
+      "training_rows": 1014,
+      "training_exceedances": 13,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "cmorph",
+      "fold": "october_rain",
+      "model": "logistic_ifs_with_deterministic",
+      "test_start": "2024-10-14",
+      "test_end": "2024-10-18",
+      "test_rows": 81,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "ifs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.009629887457941756,
+        0.05318675117055678,
+        4.023668639053255
+      ],
+      "scale": [
+        0.04452845360181915,
+        0.1380192332555249,
+        2.010189024412521
+      ],
+      "standardised_coefficients": [
+        -4.844158654289659,
+        -0.08465092760268401,
+        0.7392504051279084,
+        -0.10118044508717716
+      ],
+      "ridge": 1.0,
+      "iterations": 6,
+      "training_rows": 1014,
+      "training_exceedances": 13,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "cmorph",
+      "fold": "october_rain",
+      "model": "logistic_ifs_and_gfs_deterministic",
+      "test_start": "2024-10-14",
+      "test_end": "2024-10-18",
+      "test_rows": 81,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "ifs_deterministic_scaled",
+        "gfs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.009629887457941756,
+        0.05318675117055678,
+        0.032420032736684444,
+        4.023668639053255
+      ],
+      "scale": [
+        0.04452845360181915,
+        0.1380192332555249,
+        0.10917415341429264,
+        2.010189024412521
+      ],
+      "standardised_coefficients": [
+        -4.943927666546931,
+        -0.16285136239231032,
+        0.7108455736200768,
+        0.26108694754321304,
+        -0.13459192275838006
+      ],
+      "ridge": 1.0,
+      "iterations": 6,
+      "training_rows": 1014,
+      "training_exceedances": 13,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "cmorph",
+      "fold": "october_rain",
+      "model": "logistic_both_ensembles",
+      "test_start": "2024-10-14",
+      "test_end": "2024-10-18",
+      "test_rows": 81,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "gefs_fraction",
+        "lead_days"
+      ],
+      "mean": [
+        0.009629887457941756,
+        0.00569447095501686,
+        4.023668639053255
+      ],
+      "scale": [
+        0.04452845360181915,
+        0.03589307196000939,
+        2.010189024412521
+      ],
+      "standardised_coefficients": [
+        -4.525217577513105,
+        0.29443257131102385,
+        0.19980756319699164,
+        0.030028476688798777
+      ],
+      "ridge": 1.0,
+      "iterations": 6,
+      "training_rows": 1014,
+      "training_exceedances": 13,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "cmorph",
+      "fold": "october_rain",
+      "model": "logistic_all_four_products",
+      "test_start": "2024-10-14",
+      "test_end": "2024-10-18",
+      "test_rows": 81,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "gefs_fraction",
+        "ifs_deterministic_scaled",
+        "gfs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.009629887457941756,
+        0.00569447095501686,
+        0.05318675117055678,
+        0.032420032736684444,
+        4.023668639053255
+      ],
+      "scale": [
+        0.04452845360181915,
+        0.03589307196000939,
+        0.1380192332555249,
+        0.10917415341429264,
+        2.010189024412521
+      ],
+      "standardised_coefficients": [
+        -4.994017473795026,
+        -0.24123192442698455,
+        0.17021997085817886,
+        0.7402487205935026,
+        0.23746150134997082,
+        -0.10185943814258834
+      ],
+      "ridge": 1.0,
+      "iterations": 7,
+      "training_rows": 1014,
+      "training_exceedances": 13,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "cmorph",
+      "fold": "quiet_mid_october",
+      "model": "logistic_ifs",
+      "test_start": "2024-10-18",
+      "test_end": "2024-10-22",
+      "test_rows": 72,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "lead_days"
+      ],
+      "mean": [
+        0.009667755991285403,
+        4.0
+      ],
+      "scale": [
+        0.044654510005388434,
+        2.0
+      ],
+      "standardised_coefficients": [
+        -4.486201964903737,
+        0.3542074108107948,
+        0.019146385395144773
+      ],
+      "ridge": 1.0,
+      "iterations": 6,
+      "training_rows": 1008,
+      "training_exceedances": 13,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "cmorph",
+      "fold": "quiet_mid_october",
+      "model": "logistic_ifs_with_deterministic",
+      "test_start": "2024-10-18",
+      "test_end": "2024-10-22",
+      "test_rows": 72,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "ifs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.009667755991285403,
+        0.05714178816569742,
+        4.0
+      ],
+      "scale": [
+        0.044654510005388434,
+        0.13891448895394384,
+        2.0
+      ],
+      "standardised_coefficients": [
+        -4.831368476817502,
+        -0.07801281421997544,
+        0.7372839884329592,
+        -0.08938793149154378
+      ],
+      "ridge": 1.0,
+      "iterations": 6,
+      "training_rows": 1008,
+      "training_exceedances": 13,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "cmorph",
+      "fold": "quiet_mid_october",
+      "model": "logistic_ifs_and_gfs_deterministic",
+      "test_start": "2024-10-18",
+      "test_end": "2024-10-22",
+      "test_rows": 72,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "ifs_deterministic_scaled",
+        "gfs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.009667755991285403,
+        0.05714178816569742,
+        0.0335717491568714,
+        4.0
+      ],
+      "scale": [
+        0.044654510005388434,
+        0.13891448895394384,
+        0.10974981833760315,
+        2.0
+      ],
+      "standardised_coefficients": [
+        -4.930543433541453,
+        -0.15778047236718323,
+        0.7099820767606362,
+        0.2628883436857141,
+        -0.1262687400630778
+      ],
+      "ridge": 1.0,
+      "iterations": 6,
+      "training_rows": 1008,
+      "training_exceedances": 13,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "cmorph",
+      "fold": "quiet_mid_october",
+      "model": "logistic_both_ensembles",
+      "test_start": "2024-10-18",
+      "test_end": "2024-10-22",
+      "test_rows": 72,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "gefs_fraction",
+        "lead_days"
+      ],
+      "mean": [
+        0.009667755991285403,
+        0.005376344086021505,
+        4.0
+      ],
+      "scale": [
+        0.044654510005388434,
+        0.0358358929256166,
+        2.0
+      ],
+      "standardised_coefficients": [
+        -4.520040562436785,
+        0.29465975760285185,
+        0.20056604052467433,
+        0.04124709113096863
+      ],
+      "ridge": 1.0,
+      "iterations": 6,
+      "training_rows": 1008,
+      "training_exceedances": 13,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "cmorph",
+      "fold": "quiet_mid_october",
+      "model": "logistic_all_four_products",
+      "test_start": "2024-10-18",
+      "test_end": "2024-10-22",
+      "test_rows": 72,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "gefs_fraction",
+        "ifs_deterministic_scaled",
+        "gfs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.009667755991285403,
+        0.005376344086021505,
+        0.05714178816569742,
+        0.0335717491568714,
+        4.0
+      ],
+      "scale": [
+        0.044654510005388434,
+        0.0358358929256166,
+        0.13891448895394384,
+        0.10974981833760315,
+        2.0
+      ],
+      "standardised_coefficients": [
+        -4.981194034589785,
+        -0.23702550705715905,
+        0.17129065725523007,
+        0.7397999343608799,
+        0.2388753018840869,
+        -0.09274655185436197
+      ],
+      "ridge": 1.0,
+      "iterations": 7,
+      "training_rows": 1008,
+      "training_exceedances": 13,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "cmorph",
+      "fold": "Dana",
+      "model": "logistic_ifs",
+      "test_start": "2024-10-22",
+      "test_end": "2024-10-28",
+      "test_rows": 108,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "lead_days"
+      ],
+      "mean": [
+        0.009629887457941758,
+        3.9319526627218937
+      ],
+      "scale": [
+        0.04452845360181915,
+        2.002539003190111
+      ],
+      "standardised_coefficients": [
+        -4.49376920549031,
+        0.35599639728918303,
+        0.04807541374690442
+      ],
+      "ridge": 1.0,
+      "iterations": 5,
+      "training_rows": 1014,
+      "training_exceedances": 13,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "cmorph",
+      "fold": "Dana",
+      "model": "logistic_ifs_with_deterministic",
+      "test_start": "2024-10-22",
+      "test_end": "2024-10-28",
+      "test_rows": 108,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "ifs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.009629887457941758,
+        0.05998852405138196,
+        3.9319526627218937
+      ],
+      "scale": [
+        0.04452845360181915,
+        0.13886944183847644,
+        2.002539003190111
+      ],
+      "standardised_coefficients": [
+        -4.831787742896228,
+        -0.07220882025196289,
+        0.7341494391494805,
+        -0.07055910420576578
+      ],
+      "ridge": 1.0,
+      "iterations": 6,
+      "training_rows": 1014,
+      "training_exceedances": 13,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "cmorph",
+      "fold": "Dana",
+      "model": "logistic_ifs_and_gfs_deterministic",
+      "test_start": "2024-10-22",
+      "test_end": "2024-10-28",
+      "test_rows": 108,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "ifs_deterministic_scaled",
+        "gfs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.009629887457941758,
+        0.05998852405138196,
+        0.03852117325674001,
+        3.9319526627218937
+      ],
+      "scale": [
+        0.04452845360181915,
+        0.13886944183847644,
+        0.11285969834545721,
+        2.002539003190111
+      ],
+      "standardised_coefficients": [
+        -4.929451400778018,
+        -0.15077601760201934,
+        0.7111047992510365,
+        0.2644688784569154,
+        -0.11077090958507195
+      ],
+      "ridge": 1.0,
+      "iterations": 6,
+      "training_rows": 1014,
+      "training_exceedances": 13,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "cmorph",
+      "fold": "Dana",
+      "model": "logistic_both_ensembles",
+      "test_start": "2024-10-22",
+      "test_end": "2024-10-28",
+      "test_rows": 108,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "gefs_fraction",
+        "lead_days"
+      ],
+      "mean": [
+        0.009629887457941758,
+        0.005439969459820576,
+        3.9319526627218937
+      ],
+      "scale": [
+        0.04452845360181915,
+        0.03576075723447314,
+        2.002539003190111
+      ],
+      "standardised_coefficients": [
+        -4.528280817193003,
+        0.2961518153482443,
+        0.20103283181482615,
+        0.06869513817480079
+      ],
+      "ridge": 1.0,
+      "iterations": 6,
+      "training_rows": 1014,
+      "training_exceedances": 13,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "cmorph",
+      "fold": "Dana",
+      "model": "logistic_all_four_products",
+      "test_start": "2024-10-22",
+      "test_end": "2024-10-28",
+      "test_rows": 108,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "gefs_fraction",
+        "ifs_deterministic_scaled",
+        "gfs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.009629887457941758,
+        0.005439969459820576,
+        0.05998852405138196,
+        0.03852117325674001,
+        3.9319526627218937
+      ],
+      "scale": [
+        0.04452845360181915,
+        0.03576075723447314,
+        0.13886944183847644,
+        0.11285969834545721,
+        2.002539003190111
+      ],
+      "standardised_coefficients": [
+        -4.98119900814183,
+        -0.23088393517428402,
+        0.17315592459731077,
+        0.7417179471573604,
+        0.2391110566778306,
+        -0.07813999687390379
+      ],
+      "ridge": 1.0,
+      "iterations": 7,
+      "training_rows": 1014,
+      "training_exceedances": 13,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "cmorph",
+      "fold": "quiet_late_october",
+      "model": "logistic_ifs",
+      "test_start": "2024-10-28",
+      "test_end": "2024-11-10",
+      "test_rows": 147,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "lead_days"
+      ],
+      "mean": [
+        0.010900075808797918,
+        4.018808777429467
+      ],
+      "scale": [
+        0.046292529303939844,
+        1.998343473333631
+      ],
+      "standardised_coefficients": [
+        -4.401379722814801,
+        0.4131817411880403,
+        0.15800417922338766
+      ],
+      "ridge": 1.0,
+      "iterations": 6,
+      "training_rows": 957,
+      "training_exceedances": 14,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "cmorph",
+      "fold": "quiet_late_october",
+      "model": "logistic_ifs_with_deterministic",
+      "test_start": "2024-10-28",
+      "test_end": "2024-11-10",
+      "test_rows": 147,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "ifs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.010900075808797918,
+        0.06791673464130155,
+        4.018808777429467
+      ],
+      "scale": [
+        0.046292529303939844,
+        0.14319024187220103,
+        1.998343473333631
+      ],
+      "standardised_coefficients": [
+        -4.668112964322583,
+        0.009745613119571013,
+        0.6728154185484774,
+        0.07407061588687903
+      ],
+      "ridge": 1.0,
+      "iterations": 6,
+      "training_rows": 957,
+      "training_exceedances": 14,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "cmorph",
+      "fold": "quiet_late_october",
+      "model": "logistic_ifs_and_gfs_deterministic",
+      "test_start": "2024-10-28",
+      "test_end": "2024-11-10",
+      "test_rows": 147,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "ifs_deterministic_scaled",
+        "gfs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.010900075808797918,
+        0.06791673464130155,
+        0.048947928019116224,
+        4.018808777429467
+      ],
+      "scale": [
+        0.046292529303939844,
+        0.14319024187220103,
+        0.1316023550113589,
+        1.998343473333631
+      ],
+      "standardised_coefficients": [
+        -4.733848322356498,
+        -0.04471994703504711,
+        0.6569590996649006,
+        0.22069296910377614,
+        0.06016411578313591
+      ],
+      "ridge": 1.0,
+      "iterations": 6,
+      "training_rows": 957,
+      "training_exceedances": 14,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "cmorph",
+      "fold": "quiet_late_october",
+      "model": "logistic_both_ensembles",
+      "test_start": "2024-10-28",
+      "test_end": "2024-11-10",
+      "test_rows": 147,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "gefs_fraction",
+        "lead_days"
+      ],
+      "mean": [
+        0.010900075808797918,
+        0.008123504230289546,
+        4.018808777429467
+      ],
+      "scale": [
+        0.046292529303939844,
+        0.03954653902409276,
+        1.998343473333631
+      ],
+      "standardised_coefficients": [
+        -4.539073142378964,
+        0.3595224018921293,
+        0.33706840650907655,
+        0.22092350165760394
+      ],
+      "ridge": 1.0,
+      "iterations": 6,
+      "training_rows": 957,
+      "training_exceedances": 14,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "cmorph",
+      "fold": "quiet_late_october",
+      "model": "logistic_all_four_products",
+      "test_start": "2024-10-28",
+      "test_end": "2024-11-10",
+      "test_rows": 147,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "gefs_fraction",
+        "ifs_deterministic_scaled",
+        "gfs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.010900075808797918,
+        0.008123504230289546,
+        0.06791673464130155,
+        0.048947928019116224,
+        4.018808777429467
+      ],
+      "scale": [
+        0.046292529303939844,
+        0.03954653902409276,
+        0.14319024187220103,
+        0.1316023550113589,
+        1.998343473333631
+      ],
+      "standardised_coefficients": [
+        -4.878448443066176,
+        -0.1400107003612676,
+        0.29737067610171053,
+        0.6989473610095592,
+        0.14058023992803648,
+        0.13768470204962638
+      ],
+      "ridge": 1.0,
+      "iterations": 7,
+      "training_rows": 957,
+      "training_exceedances": 14,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "cmorph",
+      "fold": "november_unflagged_rain",
+      "model": "logistic_ifs",
+      "test_start": "2024-11-10",
+      "test_end": "2024-11-15",
+      "test_rows": 75,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "lead_days"
+      ],
+      "mean": [
+        0.0122594157368288,
+        4.013812154696133
+      ],
+      "scale": [
+        0.047145666284561585,
+        1.9964961982649798
+      ],
+      "standardised_coefficients": [
+        -4.103408291317617,
+        0.36021066825434217,
+        0.13680225301794416
+      ],
+      "ridge": 1.0,
+      "iterations": 6,
+      "training_rows": 1086,
+      "training_exceedances": 20,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "cmorph",
+      "fold": "november_unflagged_rain",
+      "model": "logistic_ifs_with_deterministic",
+      "test_start": "2024-11-10",
+      "test_end": "2024-11-15",
+      "test_rows": 75,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "ifs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.0122594157368288,
+        0.07599118697886693,
+        4.013812154696133
+      ],
+      "scale": [
+        0.047145666284561585,
+        0.1473661782803309,
+        1.9964961982649798
+      ],
+      "standardised_coefficients": [
+        -4.264846590551939,
+        0.016247869351921303,
+        0.5715001734237514,
+        0.05811264289034856
+      ],
+      "ridge": 1.0,
+      "iterations": 7,
+      "training_rows": 1086,
+      "training_exceedances": 20,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "cmorph",
+      "fold": "november_unflagged_rain",
+      "model": "logistic_ifs_and_gfs_deterministic",
+      "test_start": "2024-11-10",
+      "test_end": "2024-11-15",
+      "test_rows": 75,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "ifs_deterministic_scaled",
+        "gfs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.0122594157368288,
+        0.07599118697886693,
+        0.06067285597027045,
+        4.013812154696133
+      ],
+      "scale": [
+        0.047145666284561585,
+        0.1473661782803309,
+        0.14941454153329456,
+        1.9964961982649798
+      ],
+      "standardised_coefficients": [
+        -4.340683552243819,
+        -0.04245044177301479,
+        0.5243637921531633,
+        0.2806668671929739,
+        0.021453843544636166
+      ],
+      "ridge": 1.0,
+      "iterations": 6,
+      "training_rows": 1086,
+      "training_exceedances": 20,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "cmorph",
+      "fold": "november_unflagged_rain",
+      "model": "logistic_both_ensembles",
+      "test_start": "2024-11-10",
+      "test_end": "2024-11-15",
+      "test_rows": 75,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "gefs_fraction",
+        "lead_days"
+      ],
+      "mean": [
+        0.0122594157368288,
+        0.010633873938097782,
+        4.013812154696133
+      ],
+      "scale": [
+        0.047145666284561585,
+        0.042284139676624276,
+        1.9964961982649798
+      ],
+      "standardised_coefficients": [
+        -4.295123163695599,
+        0.23771653910793172,
+        0.4528593473888546,
+        0.1895816414578242
+      ],
+      "ridge": 1.0,
+      "iterations": 6,
+      "training_rows": 1086,
+      "training_exceedances": 20,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "cmorph",
+      "fold": "november_unflagged_rain",
+      "model": "logistic_all_four_products",
+      "test_start": "2024-11-10",
+      "test_end": "2024-11-15",
+      "test_rows": 75,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "gefs_fraction",
+        "ifs_deterministic_scaled",
+        "gfs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.0122594157368288,
+        0.010633873938097782,
+        0.07599118697886693,
+        0.06067285597027045,
+        4.013812154696133
+      ],
+      "scale": [
+        0.047145666284561585,
+        0.042284139676624276,
+        0.1473661782803309,
+        0.14941454153329456,
+        1.9964961982649798
+      ],
+      "standardised_coefficients": [
+        -4.504611607724203,
+        -0.1516520025760763,
+        0.38924383261060086,
+        0.5595866866821377,
+        0.1408238761233826,
+        0.09507558597267352
+      ],
+      "ridge": 1.0,
+      "iterations": 6,
+      "training_rows": 1086,
+      "training_exceedances": 20,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "cmorph",
+      "fold": "quiet_mid_november",
+      "model": "logistic_ifs",
+      "test_start": "2024-11-15",
+      "test_end": "2024-11-24",
+      "test_rows": 189,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "lead_days"
+      ],
+      "mean": [
+        0.006723283793347488,
+        4.079617834394904
+      ],
+      "scale": [
+        0.026512588706523104,
+        1.9944265926745173
+      ],
+      "standardised_coefficients": [
+        -4.32359389347614,
+        0.24602298118841043,
+        0.043619572604103436
+      ],
+      "ridge": 1.0,
+      "iterations": 5,
+      "training_rows": 942,
+      "training_exceedances": 13,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "cmorph",
+      "fold": "quiet_mid_november",
+      "model": "logistic_ifs_with_deterministic",
+      "test_start": "2024-11-15",
+      "test_end": "2024-11-24",
+      "test_rows": 189,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "ifs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.006723283793347488,
+        0.06332880579150349,
+        4.079617834394904
+      ],
+      "scale": [
+        0.026512588706523104,
+        0.11473202474858736,
+        1.9944265926745173
+      ],
+      "standardised_coefficients": [
+        -4.508918220236473,
+        -0.10172588262911135,
+        0.6112909380093752,
+        -0.04799814900665175
+      ],
+      "ridge": 1.0,
+      "iterations": 6,
+      "training_rows": 942,
+      "training_exceedances": 13,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "cmorph",
+      "fold": "quiet_mid_november",
+      "model": "logistic_ifs_and_gfs_deterministic",
+      "test_start": "2024-11-15",
+      "test_end": "2024-11-24",
+      "test_rows": 189,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "ifs_deterministic_scaled",
+        "gfs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.006723283793347488,
+        0.06332880579150349,
+        0.06431087846086748,
+        4.079617834394904
+      ],
+      "scale": [
+        0.026512588706523104,
+        0.11473202474858736,
+        0.14819198531860278,
+        1.9944265926745173
+      ],
+      "standardised_coefficients": [
+        -4.606035323471086,
+        -0.16243368760212018,
+        0.533417898385519,
+        0.32557533767538743,
+        -0.10354809270090515
+      ],
+      "ridge": 1.0,
+      "iterations": 6,
+      "training_rows": 942,
+      "training_exceedances": 13,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "cmorph",
+      "fold": "quiet_mid_november",
+      "model": "logistic_both_ensembles",
+      "test_start": "2024-11-15",
+      "test_end": "2024-11-24",
+      "test_rows": 189,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "gefs_fraction",
+        "lead_days"
+      ],
+      "mean": [
+        0.006723283793347488,
+        0.009143209369221287,
+        4.079617834394904
+      ],
+      "scale": [
+        0.026512588706523104,
+        0.03292445132367348,
+        1.9944265926745173
+      ],
+      "standardised_coefficients": [
+        -4.749725690015822,
+        0.07522306003764762,
+        0.6042301936399586,
+        -0.018520285561676827
+      ],
+      "ridge": 1.0,
+      "iterations": 6,
+      "training_rows": 942,
+      "training_exceedances": 13,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "cmorph",
+      "fold": "quiet_mid_november",
+      "model": "logistic_all_four_products",
+      "test_start": "2024-11-15",
+      "test_end": "2024-11-24",
+      "test_rows": 189,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "gefs_fraction",
+        "ifs_deterministic_scaled",
+        "gfs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.006723283793347488,
+        0.009143209369221287,
+        0.06332880579150349,
+        0.06431087846086748,
+        4.079617834394904
+      ],
+      "scale": [
+        0.026512588706523104,
+        0.03292445132367348,
+        0.11473202474858736,
+        0.14819198531860278,
+        1.9944265926745173
+      ],
+      "standardised_coefficients": [
+        -4.932318321838341,
+        -0.18405956617953761,
+        0.5677721695309573,
+        0.5312329800043242,
+        0.02038627072769514,
+        -0.1099674124237024
+      ],
+      "ridge": 1.0,
+      "iterations": 7,
+      "training_rows": 942,
+      "training_exceedances": 13,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "cmorph",
+      "fold": "Fengal",
+      "model": "logistic_ifs",
+      "test_start": "2024-11-24",
+      "test_end": "2024-12-03",
+      "test_rows": 189,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "lead_days"
+      ],
+      "mean": [
+        0.007241921158707384,
+        4.0
+      ],
+      "scale": [
+        0.027556434108219445,
+        2.0
+      ],
+      "standardised_coefficients": [
+        -3.8190419979206744,
+        0.19131904299763478,
+        -0.03374278312656992
+      ],
+      "ridge": 1.0,
+      "iterations": 5,
+      "training_rows": 861,
+      "training_exceedances": 19,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "cmorph",
+      "fold": "Fengal",
+      "model": "logistic_ifs_with_deterministic",
+      "test_start": "2024-11-24",
+      "test_end": "2024-12-03",
+      "test_rows": 189,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "ifs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.007241921158707384,
+        0.07085770439537938,
+        4.0
+      ],
+      "scale": [
+        0.027556434108219445,
+        0.12110608881100689,
+        2.0
+      ],
+      "standardised_coefficients": [
+        -4.129024504844201,
+        -0.3207805298176064,
+        0.8390893864244583,
+        -0.14731722717395834
+      ],
+      "ridge": 1.0,
+      "iterations": 6,
+      "training_rows": 861,
+      "training_exceedances": 19,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "cmorph",
+      "fold": "Fengal",
+      "model": "logistic_ifs_and_gfs_deterministic",
+      "test_start": "2024-11-24",
+      "test_end": "2024-12-03",
+      "test_rows": 189,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "ifs_deterministic_scaled",
+        "gfs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.007241921158707384,
+        0.07085770439537938,
+        0.07180840721801812,
+        4.0
+      ],
+      "scale": [
+        0.027556434108219445,
+        0.12110608881100689,
+        0.1574829562261649,
+        2.0
+      ],
+      "standardised_coefficients": [
+        -4.217255910560567,
+        -0.3643425996022522,
+        0.7474329226865621,
+        0.3335014572190571,
+        -0.19656264335602844
+      ],
+      "ridge": 1.0,
+      "iterations": 6,
+      "training_rows": 861,
+      "training_exceedances": 19,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "cmorph",
+      "fold": "Fengal",
+      "model": "logistic_both_ensembles",
+      "test_start": "2024-11-24",
+      "test_end": "2024-12-03",
+      "test_rows": 189,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "gefs_fraction",
+        "lead_days"
+      ],
+      "mean": [
+        0.007241921158707384,
+        0.008729534299951292,
+        4.0
+      ],
+      "scale": [
+        0.027556434108219445,
+        0.030820043187709426,
+        2.0
+      ],
+      "standardised_coefficients": [
+        -4.1007283835114405,
+        -0.08229725306836942,
+        0.6058104606420626,
+        -0.07409257657347067
+      ],
+      "ridge": 1.0,
+      "iterations": 7,
+      "training_rows": 861,
+      "training_exceedances": 19,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "cmorph",
+      "fold": "Fengal",
+      "model": "logistic_all_four_products",
+      "test_start": "2024-11-24",
+      "test_end": "2024-12-03",
+      "test_rows": 189,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "gefs_fraction",
+        "ifs_deterministic_scaled",
+        "gfs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.007241921158707384,
+        0.008729534299951292,
+        0.07085770439537938,
+        0.07180840721801812,
+        4.0
+      ],
+      "scale": [
+        0.027556434108219445,
+        0.030820043187709426,
+        0.12110608881100689,
+        0.1574829562261649,
+        2.0
+      ],
+      "standardised_coefficients": [
+        -4.40517953139499,
+        -0.48758744338354193,
+        0.5422813151553004,
+        0.7653954348703861,
+        0.05152882878004575,
+        -0.2063353621690293
+      ],
+      "ridge": 1.0,
+      "iterations": 7,
+      "training_rows": 861,
+      "training_exceedances": 19,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "cmorph",
+      "fold": "quiet_early_december",
+      "model": "logistic_ifs",
+      "test_start": "2024-12-03",
+      "test_end": "2024-12-10",
+      "test_rows": 147,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "lead_days"
+      ],
+      "mean": [
+        0.004912781889797862,
+        3.9900662251655628
+      ],
+      "scale": [
+        0.023234352379866055,
+        2.004110179483221
+      ],
+      "standardised_coefficients": [
+        -3.8788838884006065,
+        0.20227479949867108,
+        -0.016279608032108324
+      ],
+      "ridge": 1.0,
+      "iterations": 5,
+      "training_rows": 906,
+      "training_exceedances": 19,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "cmorph",
+      "fold": "quiet_early_december",
+      "model": "logistic_ifs_with_deterministic",
+      "test_start": "2024-12-03",
+      "test_end": "2024-12-10",
+      "test_rows": 147,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "ifs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.004912781889797862,
+        0.06053081443512602,
+        3.9900662251655628
+      ],
+      "scale": [
+        0.023234352379866055,
+        0.10855687968904891,
+        2.004110179483221
+      ],
+      "standardised_coefficients": [
+        -4.225394289911655,
+        -0.2539420602729348,
+        0.826903073027946,
+        -0.17812741734597345
+      ],
+      "ridge": 1.0,
+      "iterations": 6,
+      "training_rows": 906,
+      "training_exceedances": 19,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "cmorph",
+      "fold": "quiet_early_december",
+      "model": "logistic_ifs_and_gfs_deterministic",
+      "test_start": "2024-12-03",
+      "test_end": "2024-12-10",
+      "test_rows": 147,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "ifs_deterministic_scaled",
+        "gfs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.004912781889797862,
+        0.06053081443512602,
+        0.06166722570746153,
+        3.9900662251655628
+      ],
+      "scale": [
+        0.023234352379866055,
+        0.10855687968904891,
+        0.14300494144023082,
+        2.004110179483221
+      ],
+      "standardised_coefficients": [
+        -4.330856885395663,
+        -0.3045045310330918,
+        0.7460330280439135,
+        0.3365717704667328,
+        -0.21663363192335372
+      ],
+      "ridge": 1.0,
+      "iterations": 6,
+      "training_rows": 906,
+      "training_exceedances": 19,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "cmorph",
+      "fold": "quiet_early_december",
+      "model": "logistic_both_ensembles",
+      "test_start": "2024-12-03",
+      "test_end": "2024-12-10",
+      "test_rows": 147,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "gefs_fraction",
+        "lead_days"
+      ],
+      "mean": [
+        0.004912781889797862,
+        0.007868689026561276,
+        3.9900662251655628
+      ],
+      "scale": [
+        0.023234352379866055,
+        0.028898065720502502,
+        2.004110179483221
+      ],
+      "standardised_coefficients": [
+        -4.1796020444698225,
+        -0.12616312822996675,
+        0.6541294281408018,
+        -0.10811608014761435
+      ],
+      "ridge": 1.0,
+      "iterations": 6,
+      "training_rows": 906,
+      "training_exceedances": 19,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "cmorph",
+      "fold": "quiet_early_december",
+      "model": "logistic_all_four_products",
+      "test_start": "2024-12-03",
+      "test_end": "2024-12-10",
+      "test_rows": 147,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "gefs_fraction",
+        "ifs_deterministic_scaled",
+        "gfs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.004912781889797862,
+        0.007868689026561276,
+        0.06053081443512602,
+        0.06166722570746153,
+        3.9900662251655628
+      ],
+      "scale": [
+        0.023234352379866055,
+        0.028898065720502502,
+        0.10855687968904891,
+        0.14300494144023082,
+        2.004110179483221
+      ],
+      "standardised_coefficients": [
+        -4.487673627302662,
+        -0.42577675664025305,
+        0.5412472368365908,
+        0.7266155667289946,
+        0.0332827598636867,
+        -0.24623323437666442
+      ],
+      "ridge": 1.0,
+      "iterations": 7,
+      "training_rows": 906,
+      "training_exceedances": 19,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "cmorph",
+      "fold": "december_rain",
+      "model": "logistic_ifs",
+      "test_start": "2024-12-10",
+      "test_end": "2024-12-15",
+      "test_rows": 105,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "lead_days"
+      ],
+      "mean": [
+        0.01036803610333022,
+        3.9166666666666665
+      ],
+      "scale": [
+        0.04683575193787052,
+        1.998263134713633
+      ],
+      "standardised_coefficients": [
+        -3.7185262263198697,
+        0.31626484692536644,
+        0.08209965287557631
+      ],
+      "ridge": 1.0,
+      "iterations": 6,
+      "training_rows": 1008,
+      "training_exceedances": 26,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "cmorph",
+      "fold": "december_rain",
+      "model": "logistic_ifs_with_deterministic",
+      "test_start": "2024-12-10",
+      "test_end": "2024-12-15",
+      "test_rows": 105,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "ifs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.01036803610333022,
+        0.0695258279026368,
+        3.9166666666666665
+      ],
+      "scale": [
+        0.04683575193787052,
+        0.1389872260861958,
+        1.998263134713633
+      ],
+      "standardised_coefficients": [
+        -3.977186721441957,
+        -0.19415253241212738,
+        0.7798851738893865,
+        -0.04526157020200749
+      ],
+      "ridge": 1.0,
+      "iterations": 6,
+      "training_rows": 1008,
+      "training_exceedances": 26,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "cmorph",
+      "fold": "december_rain",
+      "model": "logistic_ifs_and_gfs_deterministic",
+      "test_start": "2024-12-10",
+      "test_end": "2024-12-15",
+      "test_rows": 105,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "ifs_deterministic_scaled",
+        "gfs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.01036803610333022,
+        0.0695258279026368,
+        0.05938617118069623,
+        3.9166666666666665
+      ],
+      "scale": [
+        0.04683575193787052,
+        0.1389872260861958,
+        0.1429603660532238,
+        1.998263134713633
+      ],
+      "standardised_coefficients": [
+        -4.06050600267051,
+        -0.23384263544657624,
+        0.711927824915975,
+        0.29233370792059765,
+        -0.08110245974713684
+      ],
+      "ridge": 1.0,
+      "iterations": 7,
+      "training_rows": 1008,
+      "training_exceedances": 26,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "cmorph",
+      "fold": "december_rain",
+      "model": "logistic_both_ensembles",
+      "test_start": "2024-12-10",
+      "test_end": "2024-12-15",
+      "test_rows": 105,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "gefs_fraction",
+        "lead_days"
+      ],
+      "mean": [
+        0.01036803610333022,
+        0.008480542754736302,
+        3.9166666666666665
+      ],
+      "scale": [
+        0.04683575193787052,
+        0.032119073664113235,
+        1.998263134713633
+      ],
+      "standardised_coefficients": [
+        -4.001537689272993,
+        -0.013579666721283114,
+        0.6728839124099305,
+        0.032907083644887945
+      ],
+      "ridge": 1.0,
+      "iterations": 7,
+      "training_rows": 1008,
+      "training_exceedances": 26,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "cmorph",
+      "fold": "december_rain",
+      "model": "logistic_all_four_products",
+      "test_start": "2024-12-10",
+      "test_end": "2024-12-15",
+      "test_rows": 105,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "gefs_fraction",
+        "ifs_deterministic_scaled",
+        "gfs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.01036803610333022,
+        0.008480542754736302,
+        0.0695258279026368,
+        0.05938617118069623,
+        3.9166666666666665
+      ],
+      "scale": [
+        0.04683575193787052,
+        0.032119073664113235,
+        0.1389872260861958,
+        0.1429603660532238,
+        1.998263134713633
+      ],
+      "standardised_coefficients": [
+        -4.278884150967583,
+        -0.4951937485320712,
+        0.6260763414425965,
+        0.7751316264145333,
+        -0.04602786773850768,
+        -0.11051618059557763
+      ],
+      "ridge": 1.0,
+      "iterations": 7,
+      "training_rows": 1008,
+      "training_exceedances": 26,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "cmorph",
+      "fold": "quiet_mid_december",
+      "model": "logistic_ifs",
+      "test_start": "2024-12-15",
+      "test_end": "2024-12-18",
+      "test_rows": 63,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "lead_days"
+      ],
+      "mean": [
+        0.010006518330602683,
+        3.9245283018867925
+      ],
+      "scale": [
+        0.04497670542588812,
+        1.9985754983947712
+      ],
+      "standardised_coefficients": [
+        -3.8222462028255824,
+        0.31420677953190157,
+        0.08211040604636989
+      ],
+      "ridge": 1.0,
+      "iterations": 6,
+      "training_rows": 1113,
+      "training_exceedances": 26,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "cmorph",
+      "fold": "quiet_mid_december",
+      "model": "logistic_ifs_with_deterministic",
+      "test_start": "2024-12-15",
+      "test_end": "2024-12-18",
+      "test_rows": 63,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "ifs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.010006518330602683,
+        0.0681119332560422,
+        3.9245283018867925
+      ],
+      "scale": [
+        0.04497670542588812,
+        0.13641597259226468,
+        1.9985754983947712
+      ],
+      "standardised_coefficients": [
+        -4.085913720152248,
+        -0.18108151048973592,
+        0.7697730759641305,
+        -0.031397631022222344
+      ],
+      "ridge": 1.0,
+      "iterations": 6,
+      "training_rows": 1113,
+      "training_exceedances": 26,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "cmorph",
+      "fold": "quiet_mid_december",
+      "model": "logistic_ifs_and_gfs_deterministic",
+      "test_start": "2024-12-15",
+      "test_end": "2024-12-18",
+      "test_rows": 63,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "ifs_deterministic_scaled",
+        "gfs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.010006518330602683,
+        0.0681119332560422,
+        0.05761357015771156,
+        3.9245283018867925
+      ],
+      "scale": [
+        0.04497670542588812,
+        0.13641597259226468,
+        0.13880854538613877,
+        1.9985754983947712
+      ],
+      "standardised_coefficients": [
+        -4.172063714465863,
+        -0.22205751183389374,
+        0.7016411635818428,
+        0.29432508870675617,
+        -0.06812265799386595
+      ],
+      "ridge": 1.0,
+      "iterations": 7,
+      "training_rows": 1113,
+      "training_exceedances": 26,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "cmorph",
+      "fold": "quiet_mid_december",
+      "model": "logistic_both_ensembles",
+      "test_start": "2024-12-15",
+      "test_end": "2024-12-18",
+      "test_rows": 63,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "gefs_fraction",
+        "lead_days"
+      ],
+      "mean": [
+        0.010006518330602683,
+        0.009912181549430481,
+        3.9245283018867925
+      ],
+      "scale": [
+        0.04497670542588812,
+        0.04114710487650653,
+        1.9985754983947712
+      ],
+      "standardised_coefficients": [
+        -3.9448424102771438,
+        0.1907335166005425,
+        0.393031795741426,
+        0.09925913728320833
+      ],
+      "ridge": 1.0,
+      "iterations": 7,
+      "training_rows": 1113,
+      "training_exceedances": 26,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "cmorph",
+      "fold": "quiet_mid_december",
+      "model": "logistic_all_four_products",
+      "test_start": "2024-12-15",
+      "test_end": "2024-12-18",
+      "test_rows": 63,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "gefs_fraction",
+        "ifs_deterministic_scaled",
+        "gfs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.010006518330602683,
+        0.009912181549430481,
+        0.0681119332560422,
+        0.05761357015771156,
+        3.9245283018867925
+      ],
+      "scale": [
+        0.04497670542588812,
+        0.04114710487650653,
+        0.13641597259226468,
+        0.13880854538613877,
+        1.9985754983947712
+      ],
+      "standardised_coefficients": [
+        -4.275722064507544,
+        -0.30587550834939875,
+        0.30224747587534045,
+        0.7214993158159547,
+        0.17955799153641722,
+        -0.038909982701563525
+      ],
+      "ridge": 1.0,
+      "iterations": 7,
+      "training_rows": 1113,
+      "training_exceedances": 26,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "cmorph",
+      "fold": "late_december_rain",
+      "model": "logistic_ifs",
+      "test_start": "2024-12-18",
+      "test_end": "2024-12-25",
+      "test_rows": 63,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "lead_days"
+      ],
+      "mean": [
+        0.009487128184607176,
+        3.9285714285714284
+      ],
+      "scale": [
+        0.043813488552873106,
+        1.9987240828047461
+      ],
+      "standardised_coefficients": [
+        -3.8803584956082697,
+        0.31318716526643603,
+        0.0814280798721371
+      ],
+      "ridge": 1.0,
+      "iterations": 6,
+      "training_rows": 1176,
+      "training_exceedances": 26,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "cmorph",
+      "fold": "late_december_rain",
+      "model": "logistic_ifs_with_deterministic",
+      "test_start": "2024-12-18",
+      "test_end": "2024-12-25",
+      "test_rows": 63,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "ifs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.009487128184607176,
+        0.06531427788407841,
+        3.9285714285714284
+      ],
+      "scale": [
+        0.043813488552873106,
+        0.1337118015223312,
+        1.9987240828047461
+      ],
+      "standardised_coefficients": [
+        -4.151372172849848,
+        -0.1809625335828234,
+        0.7698608679623961,
+        -0.0376486663272728
+      ],
+      "ridge": 1.0,
+      "iterations": 7,
+      "training_rows": 1176,
+      "training_exceedances": 26,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "cmorph",
+      "fold": "late_december_rain",
+      "model": "logistic_ifs_and_gfs_deterministic",
+      "test_start": "2024-12-18",
+      "test_end": "2024-12-25",
+      "test_rows": 63,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "ifs_deterministic_scaled",
+        "gfs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.009487128184607176,
+        0.06531427788407841,
+        0.05534189787481164,
+        3.9285714285714284
+      ],
+      "scale": [
+        0.043813488552873106,
+        0.1337118015223312,
+        0.13557673845768758,
+        1.9987240828047461
+      ],
+      "standardised_coefficients": [
+        -4.239013199014432,
+        -0.22194842416264532,
+        0.7015140874771282,
+        0.2931071831803959,
+        -0.07340426084821731
+      ],
+      "ridge": 1.0,
+      "iterations": 7,
+      "training_rows": 1176,
+      "training_exceedances": 26,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "cmorph",
+      "fold": "late_december_rain",
+      "model": "logistic_both_ensembles",
+      "test_start": "2024-12-18",
+      "test_end": "2024-12-25",
+      "test_rows": 63,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "gefs_fraction",
+        "lead_days"
+      ],
+      "mean": [
+        0.009487128184607176,
+        0.00954575378538512,
+        3.9285714285714284
+      ],
+      "scale": [
+        0.043813488552873106,
+        0.04025142292966319,
+        1.9987240828047461
+      ],
+      "standardised_coefficients": [
+        -4.00460153975324,
+        0.19344026326949623,
+        0.3898977338784556,
+        0.09714664372949057
+      ],
+      "ridge": 1.0,
+      "iterations": 7,
+      "training_rows": 1176,
+      "training_exceedances": 26,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    },
+    {
+      "training_reference": "cmorph",
+      "fold": "late_december_rain",
+      "model": "logistic_all_four_products",
+      "test_start": "2024-12-18",
+      "test_end": "2024-12-25",
+      "test_rows": 63,
+      "embargo_days": 8,
+      "predictors": [
+        "ifs_fraction",
+        "gefs_fraction",
+        "ifs_deterministic_scaled",
+        "gfs_deterministic_scaled",
+        "lead_days"
+      ],
+      "mean": [
+        0.009487128184607176,
+        0.00954575378538512,
+        0.06531427788407841,
+        0.05534189787481164,
+        3.9285714285714284
+      ],
+      "scale": [
+        0.043813488552873106,
+        0.04025142292966319,
+        0.1337118015223312,
+        0.13557673845768758,
+        1.9987240828047461
+      ],
+      "standardised_coefficients": [
+        -4.343503326883905,
+        -0.3043653021379432,
+        0.2983753075252876,
+        0.7214208544976783,
+        0.1796154734870724,
+        -0.04472205187636417
+      ],
+      "ridge": 1.0,
+      "iterations": 7,
+      "training_rows": 1176,
+      "training_exceedances": 26,
+      "status": "candidate probability; reliability must be evaluated out of sample"
+    }
+  ],
+  "limits": [
+    "one season and three correlated sites; no claim of operational calibration",
+    "final satellite observations used as retrospective labels, not contemporaneous model inputs",
+    "GEFS daily subset publication timing unqualified; warning-time results are latency scenarios",
+    "fixed cutoffs are sensitivity experiments, not approved industrial action thresholds",
+    "existing observed-event overlap scoring retained; IMD/GSOD daily windows differ from the satellite target windows",
+    "unavailable fitted folds stay missing; probability comparisons use common assessed rows"
+  ]
+}

@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ranking Table redesign</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Layout: mock-up controls strip, then the tool panel as the vendor app draws it, then the change notes. */
+  --page: #eef1f4;
+  --panel: #ffffff;
+  --ink: #1f2933;
+  --ink-2: #5b6b78;
+  --line: #d8dee4;
+  --blue-800: #12385c;
+  --blue-500: #1d6fa5;
+  --head-bg: #eef4f9;
+  --display: "Barlow", "Segoe UI", sans-serif;
+  --body: "Inter", "Segoe UI", system-ui, sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 14px/1.45 var(--body); }
+main { max-width: 1280px; margin: 0 auto; padding: 24px 16px 56px; display: grid; gap: 20px; }
+h1 { font-family: var(--display); font-weight: 600; font-size: 26px; margin: 0; color: var(--blue-800); text-wrap: balance; }
+.intro { color: var(--ink-2); max-width: 78ch; margin: 0; }
+.mockbar { display: flex; flex-wrap: wrap; gap: 16px; align-items: end; padding: 12px 14px; border: 1px dashed #9aa8b4; border-radius: 8px; background: #f8fafb; }
+.mockbar .note { font-size: 12px; color: var(--ink-2); flex-basis: 100%; }
+.mockbar label { display: grid; gap: 3px; font-size: 12px; color: var(--ink-2); }
+select { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink); min-width: 230px; }
+select:focus-visible, button:focus-visible, th button:focus-visible, input:focus-visible { outline: 2px solid var(--blue-500); outline-offset: 2px; }
+.panel { background: var(--panel); border-radius: 12px; padding: 16px; box-shadow: 0 1px 3px rgba(18,56,92,.12); display: grid; gap: 12px; }
+.panel h2 { font-family: var(--display); font-weight: 600; font-size: 30px; margin: 0; color: var(--blue-800); }
+.ctx { color: var(--blue-500); font-weight: 600; font-size: 14px; margin: 0; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.seg button { font: inherit; font-size: 13px; padding: 5px 12px; border: 0; background: #fff; color: var(--ink); cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--blue-800); color: #fff; }
+.toolbar .left { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; font-size: 13px; color: var(--ink-2); }
+.add { font: inherit; font-weight: 500; background: #c9d1d8; color: #6b7783; border: 0; border-radius: 5px; padding: 8px 16px; }
+.dir { font-size: 13px; color: var(--ink); background: #fff7e0; border: 1px solid #f0d58a; border-radius: 6px; padding: 6px 10px; }
+.tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th { background: var(--head-bg); color: var(--blue-500); font-weight: 600; font-size: 13px; text-align: left; padding: 0; border-right: 1px solid var(--line); white-space: nowrap; vertical-align: bottom; }
+th:last-child { border-right: 0; }
+th .h { display: block; padding: 8px 10px; }
+th button { all: unset; display: flex; gap: 6px; align-items: center; padding: 8px 10px; cursor: pointer; }
+th button .arrow { font-size: 11px; color: var(--ink-2); }
+th.rank { background: #e3eef7; }
+th small { display: block; font-weight: 400; color: var(--ink-2); font-size: 11.5px; }
+td { padding: 10px; border-top: 1px solid var(--line); border-right: 1px solid var(--line); white-space: nowrap; }
+td:last-child { border-right: 0; }
+td.num { text-align: right; }
+td.rank { background: #f7fafc; font-weight: 500; }
+td.rank span { color: var(--ink-2); font-weight: 400; }
+tr.group td { background: #f1f5f8; font-weight: 600; color: var(--blue-800); padding: 6px 10px; font-size: 13px; }
+.pos { display: inline-flex; align-items: center; gap: 8px; }
+.pos i { width: 34px; height: 18px; border-radius: 4px; display: inline-block; border: 1px solid rgba(0,0,0,.12); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; font-size: 12.5px; color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; }
+.legend b { font-weight: 600; margin-right: 4px; }
+.legend span { display: inline-flex; gap: 6px; align-items: center; }
+.legend i { width: 22px; height: 12px; border-radius: 3px; display: inline-block; border: 1px solid rgba(0,0,0,.12); }
+.notes { display: grid; gap: 10px; }
+.notes h3 { font-family: var(--display); font-size: 20px; margin: 0; color: var(--blue-800); }
+.notes ol { margin: 0; padding-left: 20px; display: grid; gap: 6px; max-width: 90ch; }
+.cb { width: 16px; height: 16px; accent-color: var(--blue-800); }
+.tie { color: var(--ink-2); font-size: 12px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Ranking Table redesign (mock-up)</h1>
+  <p class="intro">What the finished Ranking Table could look like for selections that cross state and district borders. Every row shows three ranks side by side, the colour always means position among all of India, and lower-is-worse metrics rank the right way. Values are IRT's published ensemble means.</p>
+
+  <div class="mockbar" aria-label="Mock-up controls">
+    <span class="note">Mock-up controls: in the tool these come from the map selection and the Resilience Filters.</span>
+    <label for="sel">Selection<select id="sel">
+      <option value="tier1">Curated set: Tier 1 cities (8 districts, 7 states)</option>
+      <option value="border">Map selection across Rajasthan, Gujarat and Madhya Pradesh (9 districts)</option>
+      <option value="odisha_blocks">Blocks in Boudh and Jharsuguda, Odisha (8 blocks)</option>
+    </select></label>
+    <label for="met">Metric<select id="met"></select></label>
+    <label for="per">Period<select id="per">
+      <option value="bau_early">Business as usual · Early century</option>
+      <option value="bau_mid" selected>Business as usual · Mid-century</option>
+      <option value="pess_late">Pessimistic · Late century</option>
+    </select></label>
+  </div>
+
+  <section class="panel" aria-label="Ranking Table">
+    <h2>Ranking Table</h2>
+    <p class="ctx" id="ctx"></p>
+    <div class="toolbar">
+      <div class="left">
+        <span>Group rows</span>
+        <div class="seg" role="group" aria-label="Group rows">
+          <button type="button" data-g="none" aria-pressed="true">No grouping</button>
+          <button type="button" data-g="state" aria-pressed="false">By state</button>
+          <button type="button" data-g="district" aria-pressed="false" id="gdist">By district</button>
+        </div>
+        <label id="distwrap"><input type="checkbox" class="cb" id="showdist" checked> Show rank in district</label>
+      </div>
+      <button type="button" class="add" disabled>Add to Analysis</button>
+    </div>
+    <p class="dir" id="dir" hidden></p>
+    <div class="tablewrap"><table>
+      <thead id="thead"></thead>
+      <tbody id="tbody"></tbody>
+    </table></div>
+    <div class="legend" id="legend"></div>
+  </section>
+
+  <section class="notes">
+    <h3>What changes from today's table</h3>
+    <ol>
+      <li><b>Three ranks in every row:</b> in your selection, in the state, and in India. Click any rank heading to sort by it. Today the table shows one rank, scoped to the state or, for blocks, to the district.</li>
+      <li><b>One colour meaning:</b> position among all Indian districts (or blocks) for the chosen scenario and period. Rows from different states can be compared, and sorting never changes a colour. Today each row is coloured against its own state.</li>
+      <li><b>Lower-is-worse metrics rank the right way</b> (aridity, coldest night): lowest first. Today they are ranked highest first, so Jaisalmer reads "Very Low" for aridity.</li>
+      <li><b>One list, worst first;</b> grouping by state or district is optional. Today rows are always grouped, so the order restarts in every group.</li>
+      <li><b>Honest headings:</b> "Change Percentile" and "Level of Change" go. Today they show the value's position in the state, not the change. Change stays as a number next to the baseline.</li>
+      <li><b>Colour in one cell,</b> not the whole row, so dark-red rows stay readable.</li>
+      <li><b>Ties:</b> places with the same value share a rank (for example, sites in the same block).</li>
+    </ol>
+    <p class="intro">Data: published district and block ensemble means, 2026-12-08. These still include two models with known temperature-file faults (TaiESM1, CMCC-CM2-SR5), which are to be removed with the web-app changes.</p>
+  </section>
+</main>
+<script type="application/json" id="rank-data">{"metrics":{"txge30_hot_days":{"label":"Hot Days (TX \u2265 30\u00b0C)","units":"days","hw":true},"txge35_extreme_heat_days":{"label":"Extreme Heat Days (TX \u2265 35\u00b0C)","units":"days","hw":true},"wbgt_outdoor_route_b_days_ge_30":{"label":"Outdoor WBGT Days (\u2265 30\u00b0C, Route B)","units":"days","hw":true},"pr_max_1day_precip":{"label":"Maximum 1-day Precipitation (Rx1day)","units":"mm","hw":true},"aridity_index_p_over_pet":{"label":"Aridity Index (P/PET)","units":"ratio","hw":false},"tnn_annual_min":{"label":"Annual Minimum of Daily Minimum Temperature (TNn)","units":"\u00b0C","hw":false}},"selections":{"tier1":{"delhi|new delhi":{"name":"New Delhi","state":"Delhi","district":null,"data":{"txge30_hot_days":{"bau_mid":[248.37,228.38,498,784,9,11,null,null,1],"pess_late":[268.4,228.38,562,784,9,11,null,null,1],"bau_early":[237.13,228.38,461,784,9,11,null,null,2]},"txge35_extreme_heat_days":{"bau_mid":[135.35,102.77,212,784,7,11,null,null,3],"pess_late":[168.47,102.77,274,784,9,11,null,null,3],"bau_early":[118.12,102.77,226,784,5,11,null,null,3]},"wbgt_outdoor_route_b_days_ge_30":{"bau_mid":[189.46,169.75,355,753,8,11,null,null,2],"pess_late":[210.82,169.75,430,753,8,11,null,null,2],"bau_early":[181.24,169.75,317,753,8,11,null,null,2]},"pr_max_1day_precip":{"bau_mid":[61.05,53.91,266,784,7,11,null,null,3],"pess_late":[64.93,53.91,295,784,7,11,null,null,3],"bau_early":[59.6,53.91,266,784,7,11,null,null,3]},"aridity_index_p_over_pet":{"bau_mid":[0.52,0.47,138,783,5,11,null,null,4],"pess_late":[0.59,0.47,143,783,5,11,null,null,4],"bau_early":[0.53,0.47,153,783,5,11,null,null,4]},"tnn_annual_min":{"bau_mid":[4.98,3.96,193,784,4,11,null,null,3],"pess_late":[7.2,3.96,194,784,3,11,null,null,3],"bau_early":[4.21,3.96,191,784,3,11,null,null,3]}}},"gujarat|ahmadabad":{"name":"Ahmadabad","state":"Gujarat","district":null,"data":{"txge30_hot_days":{"bau_mid":[330.88,302.14,30,784,9,33,null,null,4],"pess_late":[349.43,302.14,70,784,14,33,null,null,4],"bau_early":[317.18,302.14,21,784,7,33,null,null,4]},"txge35_extreme_heat_days":{"bau_mid":[187.07,149.32,14,784,3,33,null,null,4],"pess_late":[224.48,149.32,12,784,4,33,null,null,4],"bau_early":[169.96,149.32,15,784,3,33,null,null,4]},"wbgt_outdoor_route_b_days_ge_30":{"bau_mid":[255.6,223.57,31,753,4,29,null,null,4],"pess_late":[285.71,223.57,46,753,7,29,null,null,4],"bau_early":[241.93,223.57,24,753,3,29,null,null,4]},"pr_max_1day_precip":{"bau_mid":[60.04,53.03,285,784,24,33,null,null,3],"pess_late":[66.14,53.03,269,784,25,33,null,null,3],"bau_early":[59.23,53.03,275,784,24,33,null,null,3]},"aridity_index_p_over_pet":{"bau_mid":[0.44,0.37,68,783,7,33,null,null,4],"pess_late":[0.51,0.37,77,783,7,33,null,null,4],"bau_early":[0.42,0.37,66,783,7,33,null,null,4]},"tnn_annual_min":{"bau_mid":[9.45,8.13,537,784,15,33,null,null,1],"pess_late":[11.81,8.13,540,784,15,33,null,null,1],"bau_early":[8.85,8.13,550,784,16,33,null,null,1]}}},"karnataka|bengaluru urban":{"name":"Bengaluru Urban","state":"Karnataka","district":null,"data":{"txge30_hot_days":{"bau_mid":[208.71,157.15,617,784,24,31,null,null,1],"pess_late":[272.79,157.15,522,784,25,31,null,null,1],"bau_early":[184.34,157.15,620,784,24,31,null,null,1]},"txge35_extreme_heat_days":{"bau_mid":[68.5,37.39,553,784,21,31,null,null,1],"pess_late":[95.85,37.39,578,784,23,31,null,null,1],"bau_early":[55.18,37.39,545,784,21,31,null,null,1]},"wbgt_outdoor_route_b_days_ge_30":{"bau_mid":[41.98,9.84,650,753,26,30,null,null,0],"pess_late":[77.54,9.84,649,753,26,30,null,null,0],"bau_early":[26.05,9.84,659,753,27,30,null,null,0]},"pr_max_1day_precip":{"bau_mid":[49.17,43.66,632,784,10,31,null,null,0],"pess_late":[52.2,43.66,657,784,10,31,null,null,0],"bau_early":[45.55,43.66,686,784,10,31,null,null,0]},"aridity_index_p_over_pet":{"bau_mid":[0.59,0.53,248,783,18,31,null,null,3],"pess_late":[0.69,0.53,278,783,18,31,null,null,3],"bau_early":[0.56,0.53,207,783,18,31,null,null,3]},"tnn_annual_min":{"bau_mid":[12.77,12.09,641,784,5,31,null,null,0],"pess_late":[14.88,12.09,636,784,4,31,null,null,0],"bau_early":[12.17,12.09,643,784,6,31,null,null,0]}}},"maharashtra|mumbai suburban":{"name":"Mumbai Suburban","state":"Maharashtra","district":null,"data":{"txge30_hot_days":{"bau_mid":[343.74,289.32,6,784,2,36,null,null,4],"pess_late":[360.65,289.32,3,784,2,36,null,null,4],"bau_early":[323.6,289.32,11,784,2,36,null,null,4]},"txge35_extreme_heat_days":{"bau_mid":[97.57,49.6,470,784,30,36,null,null,2],"pess_late":[160.05,49.6,325,784,26,36,null,null,2],"bau_early":[73.38,49.6,506,784,31,36,null,null,1]},"wbgt_outdoor_route_b_days_ge_30":{"bau_mid":[252.3,188.46,36,753,2,35,null,null,4],"pess_late":[309.21,188.46,14,753,2,35,null,null,4],"bau_early":[224.98,188.46,49,753,2,35,null,null,4]},"pr_max_1day_precip":{"bau_mid":[95.32,83.46,44,784,1,36,null,null,4],"pess_late":[104.44,83.46,45,784,1,36,null,null,4],"bau_early":[95.89,83.46,39,784,1,36,null,null,4]},"aridity_index_p_over_pet":{"bau_mid":[1.49,1.33,651,783,35,36,null,null,0],"pess_late":[1.62,1.33,665,783,35,36,null,null,0],"bau_early":[1.46,1.33,651,783,35,36,null,null,0]},"tnn_annual_min":{"bau_mid":[15.51,14.13,713,784,33,36,null,null,0],"pess_late":[17.72,14.13,715,784,34,36,null,null,0],"bau_early":[14.69,14.13,710,784,33,36,null,null,0]}}},"maharashtra|pune":{"name":"Pune","state":"Maharashtra","district":null,"data":{"txge30_hot_days":{"bau_mid":[262.45,212.82,391,784,34,36,null,null,2],"pess_late":[312.55,212.82,250,784,34,36,null,null,3],"bau_early":[237.84,212.82,450,784,34,36,null,null,2]},"txge35_extreme_heat_days":{"bau_mid":[96.59,69.64,477,784,31,36,null,null,1],"pess_late":[130.53,69.64,491,784,33,36,null,null,1],"bau_early":[85.58,69.64,464,784,29,36,null,null,2]},"wbgt_outdoor_route_b_days_ge_30":{"bau_mid":[91.34,52.67,609,753,34,35,null,null,0],"pess_late":[138.94,52.67,603,753,33,35,null,null,1],"bau_early":[72.86,52.67,611,753,34,35,null,null,0]},"pr_max_1day_precip":{"bau_mid":[48.11,42.13,670,784,32,36,null,null,0],"pess_late":[51.59,42.13,674,784,32,36,null,null,0],"bau_early":[47.72,42.13,628,784,29,36,null,null,1]},"aridity_index_p_over_pet":{"bau_mid":[0.62,0.54,280,783,20,36,null,null,3],"pess_late":[0.69,0.54,282,783,20,36,null,null,3],"bau_early":[0.59,0.54,257,783,19,36,null,null,3]},"tnn_annual_min":{"bau_mid":[9.89,8.65,560,784,17,36,null,null,1],"pess_late":[12.3,8.65,564,784,17,36,null,null,1],"bau_early":[9.04,8.65,559,784,17,36,null,null,1]}}},"tamil nadu|chennai":{"name":"Chennai","state":"Tamil Nadu","district":null,"data":{"txge30_hot_days":{"bau_mid":[321.18,284.12,82,784,15,38,null,null,4],"pess_late":[352.25,284.12,45,784,11,38,null,null,4],"bau_early":[302.62,284.12,84,784,15,38,null,null,4]},"txge35_extreme_heat_days":{"bau_mid":[157.42,121.0,50,784,3,38,null,null,4],"pess_late":[197.66,121.0,41,784,4,38,null,null,4],"bau_early":[138.16,121.0,64,784,3,38,null,null,4]},"pr_max_1day_precip":{"bau_mid":[62.04,58.88,239,784,5,38,null,null,3],"pess_late":[66.78,58.88,256,784,3,38,null,null,3],"bau_early":[61.27,58.88,223,784,5,38,null,null,3]},"aridity_index_p_over_pet":{"bau_mid":[0.77,0.75,453,783,26,38,null,null,2],"pess_late":[0.81,0.75,435,783,21,38,null,null,2],"bau_early":[0.76,0.75,452,783,26,38,null,null,2]},"tnn_annual_min":{"bau_mid":[18.74,18.14,752,784,23,38,null,null,0],"pess_late":[20.3,18.14,750,784,21,38,null,null,0],"bau_early":[18.33,18.14,754,784,24,38,null,null,0]}}},"telangana|hyderabad":{"name":"Hyderabad","state":"Telangana","district":null,"data":{"txge30_hot_days":{"bau_mid":[286.61,243.09,205,784,30,33,null,null,3],"pess_late":[329.71,243.09,183,784,30,33,null,null,3],"bau_early":[265.48,243.09,232,784,30,33,null,null,3]},"txge35_extreme_heat_days":{"bau_mid":[118.39,95.3,362,784,31,33,null,null,2],"pess_late":[147.83,95.3,399,784,30,33,null,null,2],"bau_early":[109.36,95.3,315,784,31,33,null,null,2]},"wbgt_outdoor_route_b_days_ge_30":{"bau_mid":[161.78,113.85,486,753,31,33,null,null,1],"pess_late":[213.76,113.85,412,753,31,33,null,null,2],"bau_early":[140.5,113.85,501,753,31,33,null,null,1]},"pr_max_1day_precip":{"bau_mid":[51.71,45.53,520,784,14,33,null,null,1],"pess_late":[55.9,45.53,522,784,18,33,null,null,1],"bau_early":[49.8,45.53,543,784,17,33,null,null,1]},"aridity_index_p_over_pet":{"bau_mid":[0.54,0.49,172,783,9,33,null,null,3],"pess_late":[0.6,0.49,158,783,8,33,null,null,3],"bau_early":[0.52,0.49,144,783,8,33,null,null,4]},"tnn_annual_min":{"bau_mid":[11.93,10.81,615,784,13,33,null,null,1],"pess_late":[14.3,10.81,616,784,12,33,null,null,1],"bau_early":[11.07,10.81,611,784,12,33,null,null,1]}}},"west bengal|kolkata":{"name":"Kolkata","state":"West Bengal","district":null,"data":{"txge30_hot_days":{"bau_mid":[295.68,271.09,170,784,5,23,null,null,3],"pess_late":[327.09,271.09,197,784,5,23,null,null,3],"bau_early":[281.1,271.09,157,784,5,23,null,null,4]},"txge35_extreme_heat_days":{"bau_mid":[95.17,61.34,484,784,12,23,null,null,1],"pess_late":[149.72,61.34,387,784,10,23,null,null,2],"bau_early":[78.05,61.34,489,784,12,23,null,null,1]},"wbgt_outdoor_route_b_days_ge_30":{"bau_mid":[235.97,213.71,66,753,3,22,null,null,4],"pess_late":[262.32,213.71,85,753,2,22,null,null,4],"bau_early":[224.51,213.71,50,753,3,22,null,null,4]},"pr_max_1day_precip":{"bau_mid":[53.15,48.63,469,784,15,23,null,null,2],"pess_late":[56.65,48.63,495,784,17,23,null,null,1],"bau_early":[52.17,48.63,456,784,16,23,null,null,2]},"aridity_index_p_over_pet":{"bau_mid":[1.11,1.13,613,783,14,23,null,null,1],"pess_late":[1.17,1.13,610,783,14,23,null,null,1],"bau_early":[1.09,1.13,613,783,14,23,null,null,1]},"tnn_annual_min":{"bau_mid":[11.95,10.94,618,784,20,23,null,null,1],"pess_late":[14.03,10.94,610,784,20,23,null,null,1],"bau_early":[11.12,10.94,616,784,20,23,null,null,1]}}}},"border":{"gujarat|dohad":{"name":"Dohad","state":"Gujarat","district":null,"data":{"txge30_hot_days":{"bau_mid":[298.41,260.43,163,784,30,33,null,null,3],"pess_late":[330.1,260.43,180,784,30,33,null,null,3],"bau_early":[277.26,260.43,169,784,31,33,null,null,3]},"txge35_extreme_heat_days":{"bau_mid":[148.07,118.18,87,784,24,33,null,null,4],"pess_late":[179.38,118.18,162,784,27,33,null,null,3],"bau_early":[134.89,118.18,79,784,22,33,null,null,4]},"wbgt_outdoor_route_b_days_ge_30":{"bau_mid":[208.62,161.18,228,753,24,29,null,null,3],"pess_late":[249.41,161.18,138,753,24,29,null,null,4],"bau_early":[189.61,161.18,257,753,25,29,null,null,3]},"pr_max_1day_precip":{"bau_mid":[65.64,57.21,172,784,15,33,null,null,3],"pess_late":[72.3,57.21,177,784,16,33,null,null,3],"bau_early":[64.48,57.21,171,784,17,33,null,null,3]},"aridity_index_p_over_pet":{"bau_mid":[0.59,0.5,239,783,22,33,null,null,3],"pess_late":[0.68,0.5,264,783,22,33,null,null,3],"bau_early":[0.57,0.5,224,783,22,33,null,null,3]},"tnn_annual_min":{"bau_mid":[8.45,7.21,480,784,6,33,null,null,1],"pess_late":[10.81,7.21,482,784,7,33,null,null,1],"bau_early":[7.77,7.21,483,784,5,33,null,null,1]}}},"gujarat|mahisagar":{"name":"Mahisagar","state":"Gujarat","district":null,"data":{"txge30_hot_days":{"bau_mid":[312.62,279.37,117,784,27,33,null,null,4],"pess_late":[338.33,279.37,141,784,27,33,null,null,4],"bau_early":[294.67,279.37,108,784,26,33,null,null,4]},"txge35_extreme_heat_days":{"bau_mid":[164.78,132.43,35,784,15,33,null,null,4],"pess_late":[198.51,132.43,39,784,17,33,null,null,4],"bau_early":[149.98,132.43,35,784,15,33,null,null,4]},"wbgt_outdoor_route_b_days_ge_30":{"bau_mid":[238.93,200.13,57,753,13,29,null,null,4],"pess_late":[273.35,200.13,65,753,13,29,null,null,4],"bau_early":[223.18,200.13,56,753,13,29,null,null,4]},"pr_max_1day_precip":{"bau_mid":[71.74,62.43,125,784,9,33,null,null,4],"pess_late":[78.4,62.43,128,784,9,33,null,null,4],"bau_early":[69.66,62.43,126,784,10,33,null,null,4]},"aridity_index_p_over_pet":{"bau_mid":[0.59,0.5,246,783,23,33,null,null,3],"pess_late":[0.68,0.5,273,783,23,33,null,null,3],"bau_early":[0.57,0.5,222,783,21,33,null,null,3]},"tnn_annual_min":{"bau_mid":[9.0,7.74,509,784,9,33,null,null,1],"pess_late":[11.33,7.74,506,784,9,33,null,null,1],"bau_early":[8.37,7.74,521,784,8,33,null,null,1]}}},"gujarat|panch mahals":{"name":"Panch Mahals","state":"Gujarat","district":null,"data":{"txge30_hot_days":{"bau_mid":[316.28,282.09,98,784,23,33,null,null,4],"pess_late":[341.18,282.09,128,784,26,33,null,null,4],"bau_early":[297.69,282.09,98,784,25,33,null,null,4]},"txge35_extreme_heat_days":{"bau_mid":[160.77,128.8,41,784,17,33,null,null,4],"pess_late":[195.11,128.8,48,784,20,33,null,null,4],"bau_early":[146.34,128.8,38,784,17,33,null,null,4]},"wbgt_outdoor_route_b_days_ge_30":{"bau_mid":[237.14,195.06,61,753,15,29,null,null,4],"pess_late":[274.3,195.06,64,753,12,29,null,null,4],"bau_early":[219.95,195.06,64,753,15,29,null,null,4]},"pr_max_1day_precip":{"bau_mid":[68.84,59.95,145,784,13,33,null,null,4],"pess_late":[75.17,59.95,151,784,13,33,null,null,4],"bau_early":[67.6,59.95,139,784,13,33,null,null,4]},"aridity_index_p_over_pet":{"bau_mid":[0.6,0.51,256,783,25,33,null,null,3],"pess_late":[0.69,0.51,290,783,25,33,null,null,3],"bau_early":[0.58,0.51,242,783,24,33,null,null,3]},"tnn_annual_min":{"bau_mid":[9.07,7.81,513,784,10,33,null,null,1],"pess_late":[11.44,7.81,512,784,10,33,null,null,1],"bau_early":[8.4,7.81,524,784,10,33,null,null,1]}}},"madhya pradesh|alirajpur":{"name":"Alirajpur","state":"Madhya Pradesh","district":null,"data":{"txge30_hot_days":{"bau_mid":[298.55,257.39,162,784,5,52,null,null,3],"pess_late":[331.59,257.39,172,784,5,52,null,null,3],"bau_early":[275.55,257.39,177,784,5,52,null,null,3]},"txge35_extreme_heat_days":{"bau_mid":[142.07,113.79,135,784,7,52,null,null,4],"pess_late":[173.52,113.79,222,784,9,52,null,null,3],"bau_early":[130.08,113.79,114,784,8,52,null,null,4]},"wbgt_outdoor_route_b_days_ge_30":{"bau_mid":[196.93,146.07,307,753,13,52,null,null,2],"pess_late":[242.3,146.07,209,753,7,52,null,null,3],"bau_early":[176.1,146.07,351,753,17,52,null,null,2]},"pr_max_1day_precip":{"bau_mid":[57.98,49.86,327,784,31,52,null,null,2],"pess_late":[63.95,49.86,313,784,29,52,null,null,3],"bau_early":[56.97,49.86,317,784,28,52,null,null,2]},"aridity_index_p_over_pet":{"bau_mid":[0.54,0.46,165,783,10,52,null,null,3],"pess_late":[0.62,0.46,183,783,12,52,null,null,3],"bau_early":[0.53,0.46,154,783,8,52,null,null,4]},"tnn_annual_min":{"bau_mid":[8.23,7.0,470,784,52,52,null,null,2],"pess_late":[10.66,7.0,473,784,51,52,null,null,1],"bau_early":[7.52,7.0,473,784,52,52,null,null,1]}}},"madhya pradesh|jhabua":{"name":"Jhabua","state":"Madhya Pradesh","district":null,"data":{"txge30_hot_days":{"bau_mid":[277.08,236.1,263,784,8,52,null,null,3],"pess_late":[314.83,236.1,245,784,8,52,null,null,3],"bau_early":[253.96,236.1,329,784,10,52,null,null,2]},"txge35_extreme_heat_days":{"bau_mid":[134.74,107.15,219,784,14,52,null,null,3],"pess_late":[163.11,107.15,311,784,14,52,null,null,3],"bau_early":[123.43,107.15,177,784,13,52,null,null,3]},"wbgt_outdoor_route_b_days_ge_30":{"bau_mid":[175.74,125.76,424,753,29,52,null,null,2],"pess_late":[219.66,125.76,373,753,24,52,null,null,2],"bau_early":[155.27,125.76,447,753,33,52,null,null,2]},"pr_max_1day_precip":{"bau_mid":[62.39,54.01,231,784,17,52,null,null,3],"pess_late":[68.75,54.01,225,784,15,52,null,null,3],"bau_early":[61.43,54.01,218,784,12,52,null,null,3]},"aridity_index_p_over_pet":{"bau_mid":[0.58,0.5,224,783,18,52,null,null,3],"pess_late":[0.66,0.5,244,783,21,52,null,null,3],"bau_early":[0.57,0.5,216,783,16,52,null,null,3]},"tnn_annual_min":{"bau_mid":[7.77,6.54,444,784,46,52,null,null,2],"pess_late":[10.15,6.54,439,784,44,52,null,null,2],"bau_early":[7.06,6.54,448,784,48,52,null,null,2]}}},"madhya pradesh|ratlam":{"name":"Ratlam","state":"Madhya Pradesh","district":null,"data":{"txge30_hot_days":{"bau_mid":[256.57,218.51,419,784,20,52,null,null,2],"pess_late":[295.24,218.51,368,784,12,52,null,null,2],"bau_early":[235.11,218.51,478,784,22,52,null,null,1]},"txge35_extreme_heat_days":{"bau_mid":[127.42,100.17,287,784,23,52,null,null,3],"pess_late":[153.88,100.17,360,784,23,52,null,null,2],"bau_early":[116.4,100.17,244,784,20,52,null,null,3]},"wbgt_outdoor_route_b_days_ge_30":{"bau_mid":[156.81,107.27,503,753,44,52,null,null,1],"pess_late":[199.71,107.27,477,753,43,52,null,null,1],"bau_early":[136.27,107.27,511,753,44,52,null,null,1]},"pr_max_1day_precip":{"bau_mid":[68.13,59.18,150,784,4,52,null,null,4],"pess_late":[74.28,59.18,158,784,4,52,null,null,3],"bau_early":[65.64,59.18,156,784,4,52,null,null,4]},"aridity_index_p_over_pet":{"bau_mid":[0.64,0.56,300,783,27,52,null,null,3],"pess_late":[0.72,0.56,314,783,33,52,null,null,3],"bau_early":[0.63,0.56,294,783,24,52,null,null,3]},"tnn_annual_min":{"bau_mid":[7.23,6.05,394,784,38,52,null,null,2],"pess_late":[9.54,6.05,395,784,38,52,null,null,2],"bau_early":[6.56,6.05,405,784,41,52,null,null,2]}}},"rajasthan|banswara":{"name":"Banswara","state":"Rajasthan","district":null,"data":{"txge30_hot_days":{"bau_mid":[288.0,251.6,202,784,6,49,null,null,3],"pess_late":[321.43,251.6,221,784,4,49,null,null,3],"bau_early":[267.25,251.6,216,784,9,49,null,null,3]},"txge35_extreme_heat_days":{"bau_mid":[147.16,117.54,99,784,29,49,null,null,4],"pess_late":[177.18,117.54,182,784,33,49,null,null,3],"bau_early":[134.12,117.54,85,784,27,49,null,null,4]},"wbgt_outdoor_route_b_days_ge_30":{"bau_mid":[204.2,158.33,260,753,23,49,null,null,3],"pess_late":[242.75,158.33,206,753,8,49,null,null,3],"bau_early":[185.93,158.33,286,753,29,49,null,null,3]},"pr_max_1day_precip":{"bau_mid":[68.87,59.74,144,784,2,49,null,null,4],"pess_late":[75.26,59.74,150,784,1,49,null,null,4],"bau_early":[66.96,59.74,144,784,1,49,null,null,4]},"aridity_index_p_over_pet":{"bau_mid":[0.61,0.52,274,783,49,49,null,null,3],"pess_late":[0.7,0.52,294,783,49,49,null,null,3],"bau_early":[0.6,0.52,260,783,49,49,null,null,3]},"tnn_annual_min":{"bau_mid":[8.28,7.06,472,784,48,49,null,null,1],"pess_late":[10.55,7.06,466,784,48,49,null,null,2],"bau_early":[7.65,7.06,478,784,48,49,null,null,1]}}},"rajasthan|dungarpur":{"name":"Dungarpur","state":"Rajasthan","district":null,"data":{"txge30_hot_days":{"bau_mid":[287.71,253.15,203,784,7,49,null,null,3],"pess_late":[320.05,253.15,228,784,5,49,null,null,3],"bau_early":[268.66,253.15,203,784,8,49,null,null,3]},"txge35_extreme_heat_days":{"bau_mid":[149.38,117.76,81,784,27,49,null,null,4],"pess_late":[180.95,117.76,149,784,27,49,null,null,4],"bau_early":[135.65,117.76,77,784,26,49,null,null,4]},"wbgt_outdoor_route_b_days_ge_30":{"bau_mid":[212.25,168.57,194,753,10,49,null,null,3],"pess_late":[249.07,168.57,144,753,3,49,null,null,4],"bau_early":[194.78,168.57,219,753,18,49,null,null,3]},"pr_max_1day_precip":{"bau_mid":[68.94,59.62,143,784,1,49,null,null,4],"pess_late":[74.76,59.62,157,784,2,49,null,null,4],"bau_early":[66.47,59.62,150,784,2,49,null,null,4]},"aridity_index_p_over_pet":{"bau_mid":[0.58,0.49,221,783,47,49,null,null,3],"pess_late":[0.66,0.49,240,783,47,49,null,null,3],"bau_early":[0.56,0.49,197,783,47,49,null,null,3]},"tnn_annual_min":{"bau_mid":[8.42,7.15,478,784,49,49,null,null,1],"pess_late":[10.68,7.15,475,784,49,49,null,null,1],"bau_early":[7.8,7.15,486,784,49,49,null,null,1]}}},"rajasthan|udaipur":{"name":"Udaipur","state":"Rajasthan","district":null,"data":{"txge30_hot_days":{"bau_mid":[216.69,181.65,603,784,49,49,null,null,1],"pess_late":[252.31,181.65,616,784,49,49,null,null,1],"bau_early":[199.78,181.65,589,784,49,49,null,null,1]},"txge35_extreme_heat_days":{"bau_mid":[98.66,67.51,467,784,49,49,null,null,2],"pess_late":[128.4,67.51,498,784,49,49,null,null,1],"bau_early":[86.23,67.51,461,784,49,49,null,null,2]},"wbgt_outdoor_route_b_days_ge_30":{"bau_mid":[128.61,79.54,575,753,48,49,null,null,1],"pess_late":[172.58,79.54,567,753,48,49,null,null,1],"bau_early":[108.38,79.54,578,753,48,49,null,null,1]},"pr_max_1day_precip":{"bau_mid":[60.13,51.79,282,784,7,49,null,null,3],"pess_late":[65.1,51.79,292,784,6,49,null,null,3],"bau_early":[57.85,51.79,302,784,6,49,null,null,3]},"aridity_index_p_over_pet":{"bau_mid":[0.49,0.41,104,783,39,49,null,null,4],"pess_late":[0.56,0.41,115,783,42,49,null,null,4],"bau_early":[0.47,0.41,91,783,34,49,null,null,4]},"tnn_annual_min":{"bau_mid":[6.22,4.95,301,784,36,49,null,null,3],"pess_late":[8.55,4.95,303,784,37,49,null,null,3],"bau_early":[5.64,4.95,321,784,37,49,null,null,2]}}}},"odisha_blocks":{"odisha|boudh|boudh":{"name":"Boudh","state":"Odisha","district":"Boudh","data":{"txge30_hot_days":{"bau_mid":[269.92,224.47,4034,7137,199,314,1,3,2],"pess_late":[315.46,224.47,2933,7137,190,314,1,3,2],"bau_early":[247.81,224.47,4410,7137,201,314,1,3,1]},"txge35_extreme_heat_days":{"bau_mid":[106.45,81.43,4341,7137,109,314,1,3,1],"pess_late":[136.98,81.43,4773,7137,141,314,1,3,1],"bau_early":[95.47,81.43,4135,7137,105,314,1,3,2]},"wbgt_outdoor_route_b_days_ge_30":{"bau_mid":[208.92,170.82,2947,6999,141,301,1,3,2],"pess_late":[247.0,170.82,2380,6999,140,301,1,3,3],"bau_early":[191.09,170.82,3162,6999,141,301,1,3,2]},"pr_max_1day_precip":{"bau_mid":[51.19,45.95,4579,7136,227,314,2,3,1],"pess_late":[54.07,45.95,5195,7136,235,314,2,3,1],"bau_early":[49.31,45.95,4805,7136,237,314,2,3,1]},"aridity_index_p_over_pet":{"bau_mid":[0.8,0.81,4838,7127,84,314,2,3,1],"pess_late":[0.85,0.81,4686,7127,72,314,2,3,1],"bau_early":[0.79,0.81,4744,7127,90,314,2,3,1]},"tnn_annual_min":{"bau_mid":[10.04,8.84,4406,7137,122,314,2,3,1],"pess_late":[12.37,8.84,4407,7137,133,314,2,3,1],"bau_early":[9.11,8.84,4352,7137,124,314,2,3,1]}}},"odisha|boudh|harabhanga":{"name":"Harabhanga","state":"Odisha","district":"Boudh","data":{"txge30_hot_days":{"bau_mid":[254.43,204.74,4897,7137,235,314,3,3,1],"pess_late":[304.65,204.74,3252,7137,228,314,3,3,2],"bau_early":[231.25,204.74,5244,7137,235,314,3,3,1]},"txge35_extreme_heat_days":{"bau_mid":[95.48,70.12,4846,7137,176,314,3,3,1],"pess_late":[124.12,70.12,5198,7137,195,314,3,3,1],"bau_early":[83.7,70.12,4671,7137,172,314,3,3,1]},"wbgt_outdoor_route_b_days_ge_30":{"bau_mid":[191.44,152.01,4055,6999,199,301,3,3,2],"pess_late":[231.0,152.01,3762,6999,201,301,3,3,2],"bau_early":[173.29,152.01,4141,6999,199,301,3,3,2]},"pr_max_1day_precip":{"bau_mid":[51.44,46.6,4431,7136,220,314,1,3,1],"pess_late":[54.43,46.6,5049,7136,228,314,1,3,1],"bau_early":[49.78,46.6,4575,7136,223,314,1,3,1]},"aridity_index_p_over_pet":{"bau_mid":[0.81,0.83,4948,7127,110,314,3,3,1],"pess_late":[0.86,0.83,4828,7127,108,314,3,3,1],"bau_early":[0.8,0.83,4839,7127,112,314,3,3,1]},"tnn_annual_min":{"bau_mid":[10.05,8.94,4408,7137,124,314,3,3,1],"pess_late":[12.38,8.94,4408,7137,134,314,3,3,1],"bau_early":[9.17,8.94,4370,7137,127,314,3,3,1]}}},"odisha|jharsuguda|jharsuguda":{"name":"Jharsuguda","state":"Odisha","district":"Jharsuguda","data":{"txge30_hot_days":{"bau_mid":[280.46,245.75,2827,7137,156,314,3,5,3],"pess_late":[317.93,245.75,2861,7137,176,314,3,5,2],"bau_early":[261.14,245.75,3340,7137,149,314,2,5,2]},"txge35_extreme_heat_days":{"bau_mid":[114.94,91.75,3851,7137,34,314,3,5,2],"pess_late":[146.97,91.75,4258,7137,65,314,3,5,2],"bau_early":[105.41,91.75,3415,7137,29,314,3,5,2]},"wbgt_outdoor_route_b_days_ge_30":{"bau_mid":[211.6,174.59,2727,6999,131,301,4,5,3],"pess_late":[249.28,174.59,2089,6999,132,301,4,5,3],"bau_early":[194.32,174.59,2948,6999,129,301,4,5,2]},"pr_max_1day_precip":{"bau_mid":[59.42,52.89,2039,7136,8,314,2,5,3],"pess_late":[63.38,52.89,2238,7136,2,314,1,5,3],"bau_early":[56.96,52.89,2230,7136,17,314,2,5,3]},"aridity_index_p_over_pet":{"bau_mid":[0.84,0.83,5161,7127,164,314,4,5,1],"pess_late":[0.89,0.83,5085,7127,166,314,4,5,1],"bau_early":[0.83,0.83,5131,7127,174,314,4,5,1]},"tnn_annual_min":{"bau_mid":[9.07,8.0,3944,7137,45,314,2,5,2],"pess_late":[11.39,8.0,3924,7137,49,314,2,5,2],"bau_early":[8.18,8.0,3914,7137,43,314,2,5,2]}}},"odisha|boudh|kantamal":{"name":"Kantamal","state":"Odisha","district":"Boudh","data":{"txge30_hot_days":{"bau_mid":[267.76,220.31,4192,7137,210,314,2,3,2],"pess_late":[314.58,220.31,2961,7137,195,314,2,3,2],"bau_early":[244.77,220.31,4582,7137,210,314,2,3,1]},"txge35_extreme_heat_days":{"bau_mid":[104.99,80.58,4411,7137,122,314,2,3,1],"pess_late":[134.28,80.58,4867,7137,156,314,2,3,1],"bau_early":[94.38,80.58,4200,7137,113,314,2,3,2]},"wbgt_outdoor_route_b_days_ge_30":{"bau_mid":[207.51,168.92,3066,6999,146,301,2,3,2],"pess_late":[245.7,168.92,2505,6999,148,301,2,3,3],"bau_early":[189.36,168.92,3278,6999,153,301,2,3,2]},"pr_max_1day_precip":{"bau_mid":[49.22,44.4,5460,7136,265,314,3,3,1],"pess_late":[52.15,44.4,5799,7136,266,314,3,3,0],"bau_early":[47.63,44.4,5340,7136,271,314,3,3,1]},"aridity_index_p_over_pet":{"bau_mid":[0.78,0.79,4599,7127,49,314,1,3,1],"pess_late":[0.82,0.79,4423,7127,47,314,1,3,1],"bau_early":[0.77,0.79,4500,7127,58,314,1,3,1]},"tnn_annual_min":{"bau_mid":[9.92,8.69,4351,7137,111,314,1,3,1],"pess_late":[12.25,8.69,4356,7137,116,314,1,3,1],"bau_early":[8.97,8.69,4285,7137,108,314,1,3,1]}}},"odisha|jharsuguda|kirmira":{"name":"Kirmira","state":"Odisha","district":"Jharsuguda","data":{"txge30_hot_days":{"bau_mid":[281.73,247.93,2755,7137,149,314,1,5,3],"pess_late":[318.61,247.93,2832,7137,173,314,2,5,3],"bau_early":[262.71,247.93,3226,7137,144,314,1,5,2]},"txge35_extreme_heat_days":{"bau_mid":[115.56,91.93,3813,7137,27,314,1,5,2],"pess_late":[147.92,91.93,4192,7137,53,314,1,5,2],"bau_early":[105.88,91.93,3364,7137,24,314,1,5,2]},"wbgt_outdoor_route_b_days_ge_30":{"bau_mid":[212.91,176.28,2606,6999,121,301,2,5,3],"pess_late":[250.58,176.28,2005,6999,123,301,2,5,3],"bau_early":[195.72,176.28,2841,6999,122,301,2,5,2]},"pr_max_1day_precip":{"bau_mid":[58.68,52.39,2188,7136,30,314,3,5,3],"pess_late":[62.85,52.39,2327,7136,11,314,3,5,3],"bau_early":[56.28,52.39,2377,7136,40,314,3,5,3]},"aridity_index_p_over_pet":{"bau_mid":[0.83,0.83,5073,7127,142,314,3,5,1],"pess_late":[0.88,0.83,5019,7127,152,314,3,5,1],"bau_early":[0.82,0.83,5038,7127,158,314,3,5,1]},"tnn_annual_min":{"bau_mid":[9.12,8.06,3971,7137,51,314,4,5,2],"pess_late":[11.45,8.06,3951,7137,56,314,4,5,2],"bau_early":[8.25,8.06,3952,7137,49,314,4,5,2]}}},"odisha|jharsuguda|kolabira":{"name":"Kolabira","state":"Odisha","district":"Jharsuguda","data":{"txge30_hot_days":{"bau_mid":[280.31,245.71,2842,7137,158,314,4,5,3],"pess_late":[317.69,245.71,2871,7137,179,314,4,5,2],"bau_early":[261.09,245.71,3345,7137,150,314,3,5,2]},"txge35_extreme_heat_days":{"bau_mid":[114.71,91.28,3871,7137,37,314,4,5,2],"pess_late":[146.58,91.28,4286,7137,67,314,4,5,1],"bau_early":[105.06,91.28,3451,7137,31,314,4,5,2]},"wbgt_outdoor_route_b_days_ge_30":{"bau_mid":[212.11,175.41,2679,6999,125,301,3,5,3],"pess_late":[249.91,175.41,2042,6999,128,301,3,5,3],"bau_early":[194.9,175.41,2907,6999,127,301,3,5,2]},"pr_max_1day_precip":{"bau_mid":[58.56,52.25,2221,7136,37,314,4,5,3],"pess_late":[62.71,52.25,2354,7136,15,314,4,5,3],"bau_early":[56.12,52.25,2408,7136,45,314,4,5,3]},"aridity_index_p_over_pet":{"bau_mid":[0.83,0.83,5064,7127,140,314,2,5,1],"pess_late":[0.88,0.83,5014,7127,149,314,2,5,1],"bau_early":[0.82,0.83,5028,7127,154,314,2,5,1]},"tnn_annual_min":{"bau_mid":[9.1,8.03,3959,7137,47,314,3,5,2],"pess_late":[11.43,8.03,3944,7137,52,314,3,5,2],"bau_early":[8.22,8.03,3940,7137,48,314,3,5,2]}}},"odisha|jharsuguda|laikera":{"name":"Laikera","state":"Odisha","district":"Jharsuguda","data":{"txge30_hot_days":{"bau_mid":[274.34,237.46,3492,7137,185,314,5,5,2],"pess_late":[313.09,237.46,3001,7137,200,314,5,5,2],"bau_early":[254.52,237.46,4019,7137,177,314,5,5,2]},"txge35_extreme_heat_days":{"bau_mid":[111.43,88.89,4081,7137,65,314,5,5,2],"pess_late":[141.51,88.89,4580,7137,109,314,5,5,1],"bau_early":[101.91,88.89,3720,7137,58,314,5,5,2]},"wbgt_outdoor_route_b_days_ge_30":{"bau_mid":[207.66,170.72,3057,6999,145,301,5,5,2],"pess_late":[245.9,170.72,2483,6999,145,301,5,5,3],"bau_early":[190.42,170.72,3208,6999,147,301,5,5,2]},"pr_max_1day_precip":{"bau_mid":[57.9,51.74,2343,7136,54,314,5,5,3],"pess_late":[62.19,51.74,2443,7136,39,314,5,5,3],"bau_early":[55.46,51.74,2543,7136,56,314,5,5,3]},"aridity_index_p_over_pet":{"bau_mid":[0.82,0.82,4985,7127,122,314,1,5,1],"pess_late":[0.87,0.82,4948,7127,132,314,1,5,1],"bau_early":[0.81,0.82,4935,7127,134,314,1,5,1]},"tnn_annual_min":{"bau_mid":[8.9,7.85,3865,7137,37,314,1,5,2],"pess_late":[11.22,7.85,3856,7137,40,314,1,5,2],"bau_early":[8.02,7.85,3818,7137,34,314,1,5,2]}}},"odisha|jharsuguda|lakhanpur":{"name":"Lakhanpur","state":"Odisha","district":"Jharsuguda","data":{"txge30_hot_days":{"bau_mid":[280.84,244.66,2804,7137,154,314,2,5,3],"pess_late":[319.17,244.66,2812,7137,170,314,1,5,3],"bau_early":[261.08,244.66,3350,7137,151,314,4,5,2]},"txge35_extreme_heat_days":{"bau_mid":[115.26,92.15,3828,7137,30,314,2,5,2],"pess_late":[147.29,92.15,4236,7137,59,314,2,5,2],"bau_early":[105.8,92.15,3372,7137,26,314,2,5,2]},"wbgt_outdoor_route_b_days_ge_30":{"bau_mid":[216.1,178.97,2345,6999,112,301,1,5,3],"pess_late":[253.1,178.97,1866,6999,102,301,1,5,3],"bau_early":[198.96,178.97,2597,6999,112,301,1,5,3]},"pr_max_1day_precip":{"bau_mid":[59.7,52.84,1990,7136,2,314,1,5,3],"pess_late":[63.21,52.84,2269,7136,5,314,2,5,3],"bau_early":[57.25,52.84,2186,7136,12,314,1,5,3]},"aridity_index_p_over_pet":{"bau_mid":[0.85,0.84,5226,7127,177,314,5,5,1],"pess_late":[0.9,0.84,5129,7127,180,314,5,5,1],"bau_early":[0.84,0.84,5210,7127,195,314,5,5,1]},"tnn_annual_min":{"bau_mid":[9.21,8.09,4020,7137,58,314,5,5,2],"pess_late":[11.49,8.09,3974,7137,61,314,5,5,2],"bau_early":[8.29,8.09,3968,7137,54,314,5,5,2]}}}}}}</script>
+<script>
+const D = JSON.parse(document.getElementById("rank-data").textContent);
+const COLORS = ["#FFFF99", "#FFE600", "#FF9900", "#FF1900", "#990000"];
+const BAND = ["Lowest fifth in India", "Second fifth", "Middle fifth", "Fourth fifth", "Worst fifth in India"];
+const PER = { bau_early: "Business as usual • Early century (2020–2040)", bau_mid: "Business as usual • Mid-century (2040–2060)", pess_late: "Pessimistic • Late century (2060–2080)" };
+const $ = (s) => document.querySelector(s);
+let sortKey = "sel", group = "none";
+
+$("#met").innerHTML = Object.entries(D.metrics).map(([k, m]) => `<option value="${k}">${m.label} (${m.units})</option>`).join("");
+
+function fmt(x, units) {
+  if (x == null) return "–";
+  const d = units === "ratio" ? 2 : 1;
+  return x.toFixed(d);
+}
+
+function rows() {
+  const sel = $("#sel").value, met = $("#met").value, per = $("#per").value;
+  const m = D.metrics[met];
+  const list = Object.entries(D.selections[sel]).map(([key, r]) => {
+    const v = r.data[met] && r.data[met][per];
+    if (!v) return null;
+    return { key, name: r.name, state: r.state, district: r.district, value: v[0], base: v[1],
+             rIndia: v[2], nIndia: v[3], rState: v[4], nState: v[5], rDist: v[6], nDist: v[7], band: v[8] };
+  }).filter(Boolean);
+  // Rank in selection: worst first, ties share the lowest rank.
+  const sorted = [...list].sort((a, b) => m.hw ? b.value - a.value : a.value - b.value);
+  sorted.forEach((r, i) => { r.rSel = i > 0 && sorted[i - 1].value === r.value ? sorted[i - 1].rSel : i + 1; });
+  const n = list.length;
+  list.forEach((r) => { r.nSel = n; r.tie = list.filter((o) => o.value === r.value).length > 1; });
+  return { m, list };
+}
+
+function render() {
+  const sel = $("#sel").value, isBlock = sel === "odisha_blocks";
+  const { m, list } = rows();
+  const showDist = isBlock && $("#showdist").checked;
+  $("#distwrap").style.display = isBlock ? "" : "none";
+  $("#gdist").style.display = isBlock ? "" : "none";
+  if (!isBlock && group === "district") group = "none";
+  document.querySelectorAll(".seg button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.g === group)));
+  $("#ctx").textContent = `${m.label} (${m.units}) • ${PER[$("#per").value]} • Mean`;
+  const dir = $("#dir");
+  dir.hidden = m.hw;
+  dir.textContent = m.hw ? "" : "Lower values are worse for this metric, so all three ranks put the lowest value first.";
+  const unit = isBlock ? "blocks" : "districts";
+  const cols = [
+    { k: "sel", label: "Rank in your selection", rank: true, tip: "Position among the places in this table" },
+    { k: "state", label: "Rank in state", rank: true },
+    ...(showDist ? [{ k: "dist", label: "Rank in district", rank: true }] : []),
+    { k: "india", label: "Rank in India", rank: true, sub: `of all ${list[0] ? list[0].nIndia.toLocaleString("en-IN") : ""} ${unit}` },
+    { k: "name", label: isBlock ? "Block" : "District" },
+    ...(isBlock ? [{ k: "district", label: "District" }] : []),
+    { k: "stateName", label: "State" },
+    { k: "value", label: "Value", num: true },
+    { k: "base", label: "Baseline", sub: "1990–2010", num: true },
+    { k: "change", label: "Change", sub: "from baseline", num: true },
+    { k: "pos", label: "Position in India", sub: "colour" },
+    { k: "add", label: "Add to Portfolio" },
+  ];
+  const sortable = { sel: "rSel", state: "rState", dist: "rDist", india: "rIndia", value: "value", change: "change" };
+  $("#thead").innerHTML = "<tr>" + cols.map((c) => {
+    const inner = `${c.label}${c.sub ? `<small>${c.sub}</small>` : ""}`;
+    const cls = c.rank ? "rank" : "";
+    if (sortable[c.k]) {
+      const active = sortKey === c.k;
+      return `<th class="${cls}" aria-sort="${active ? "ascending" : "none"}"><button type="button" data-sort="${c.k}" title="${c.tip || "Sort by " + c.label}"><span>${inner}</span><span class="arrow">${active ? "▲" : "↕"}</span></button></th>`;
+    }
+    return `<th class="${cls}"><span class="h">${inner}</span></th>`;
+  }).join("") + "</tr>";
+  list.forEach((r) => { r.change = r.base == null ? null : r.value - r.base; });
+  const sk = sortable[sortKey] || "rSel";
+  const worstFirst = (a, b) => {
+    if (sk === "value" || sk === "change") return m.hw ? (b[sk] ?? -1e9) - (a[sk] ?? -1e9) : (a[sk] ?? 1e9) - (b[sk] ?? 1e9);
+    return a[sk] - b[sk];
+  };
+  const sorted = [...list].sort(worstFirst);
+  const cell = (r, c) => {
+    switch (c.k) {
+      case "sel": return `<td class="rank">${r.rSel}${r.tie ? "<span class='tie'> (tie)</span>" : ""} <span>of ${r.nSel}</span></td>`;
+      case "state": return `<td class="rank">${r.rState} <span>of ${r.nState} in ${r.state}</span></td>`;
+      case "dist": return `<td class="rank">${r.rDist} <span>of ${r.nDist} in ${r.district}</span></td>`;
+      case "india": return `<td class="rank">${r.rIndia.toLocaleString("en-IN")} <span>of ${r.nIndia.toLocaleString("en-IN")}</span></td>`;
+      case "name": return `<td>${r.name}</td>`;
+      case "district": return `<td>${r.district}</td>`;
+      case "stateName": return `<td>${r.state}</td>`;
+      case "value": return `<td class="num">${fmt(r.value, m.units)} ${m.units}</td>`;
+      case "base": return `<td class="num">${fmt(r.base, m.units)}</td>`;
+      case "change": return `<td class="num">${r.change == null ? "–" : (r.change >= 0 ? "+" : "") + fmt(r.change, m.units)}</td>`;
+      case "pos": return `<td><span class="pos"><i style="background:${COLORS[r.band]}"></i>${BAND[r.band]}</span></td>`;
+      case "add": return `<td style="text-align:center"><input type="checkbox" class="cb" aria-label="Add ${r.name} to portfolio"></td>`;
+    }
+  };
+  let html = "";
+  if (group === "none") {
+    html = sorted.map((r) => "<tr>" + cols.map((c) => cell(r, c)).join("") + "</tr>").join("");
+  } else {
+    const gk = group === "state" ? "state" : "district";
+    const order = [];
+    sorted.forEach((r) => { if (!order.includes(r[gk])) order.push(r[gk]); });
+    html = order.map((g) => `<tr class="group"><td colspan="${cols.length}">${g}</td></tr>` +
+      sorted.filter((r) => r[gk] === g).map((r) => "<tr>" + cols.map((c) => cell(r, c)).join("") + "</tr>").join("")).join("");
+  }
+  $("#tbody").innerHTML = html;
+  $("#legend").innerHTML = `<b>Colour: position among all Indian ${unit}, ${PER[$("#per").value].replace(" • ", ", ")}.</b>` +
+    COLORS.map((c, i) => `<span><i style="background:${c}"></i>${BAND[i]}</span>`).join("");
+  document.querySelectorAll("th button[data-sort]").forEach((b) => b.addEventListener("click", () => { sortKey = b.dataset.sort; render(); }));
+}
+
+document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("click", () => { group = b.dataset.g; render(); }));
+["#sel", "#met", "#per", "#showdist"].forEach((s) => $(s).addEventListener("change", render));
+render();
+</script>
+</body>
+</html>

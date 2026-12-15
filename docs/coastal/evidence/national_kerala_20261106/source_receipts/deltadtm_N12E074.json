@@ -1,0 +1,70 @@
+{
+  "change_id": "CHG-0805",
+  "doi": "10.4121/21997565.v4",
+  "product_version": "1.1",
+  "license": "CC BY 4.0",
+  "tile": "N12E074",
+  "reference": "EGM2008, mask 255 is clipped at 30 m; water classes excluded",
+  "records": {
+    "terrain": {
+      "archive_url": "https://data.4tu.nl/file/1da2e70f-6c4d-4b03-86bd-b53e789cc629/672eba4c-1334-44c6-8119-8879ded25912",
+      "archive_bytes": 17279481550,
+      "etag": "\"1733899064.872604-17279481550-3226409894\"",
+      "bytes_transferred": 2426138,
+      "member": "DeltaDTM_v1_1_N12E074.tif",
+      "member_crc32": "10ab053e",
+      "path": "D:\\projects\\india_resilience_tool\\scratch\\coastal\\national_sources\\deltadtm\\N12E074\\terrain_N12E074.tif",
+      "sha256": "0df40e79219e4cf789056fdea36fdd2f36f8132612a3f21453d2287f7a2edc59",
+      "crs": "EPSG:4326",
+      "shape": [
+        3600,
+        3600
+      ],
+      "bounds": [
+        73.99986111111112,
+        12.00013888888889,
+        74.99986111111112,
+        13.00013888888889
+      ],
+      "nodata": -9999.0,
+      "tags": {
+        "TIFFTAG_DOCUMENTNAME": "DeltaDTM v1.1.1. doi 10.4121/21997565",
+        "TIFFTAG_IMAGEDESCRIPTION": "A global coastal digital terrain model, based on CopernicusDEM, ESA WorldCover, ICESat-2 and GEDI data. For more information, see Pronk et al. (2024) DeltaDTM: A global coastal digital terrain model.",
+        "TIFFTAG_SOFTWARE": "DeltaDTM.jl v1.1.1",
+        "TIFFTAG_ARTIST": "Maarten Pronk (maarten.pronk@deltares.nl)",
+        "TIFFTAG_COPYRIGHT": "CC-BY 4.0",
+        "AREA_OR_POINT": "Area"
+      },
+      "vertical_reference": "EGM2008",
+      "reference_evidence": "provider README declares EGM2008; native tile embeds only EPSG:4326",
+      "reference_url": "https://data.4tu.nl/file/1da2e70f-6c4d-4b03-86bd-b53e789cc629/71c77b5f-b340-4fdb-a1b1-1d255b8ddb0f",
+      "qualification": "Provider-declared vertical reference is not a locally measured datum tie."
+    },
+    "mask": {
+      "archive_url": "https://data.4tu.nl/file/1da2e70f-6c4d-4b03-86bd-b53e789cc629/bfe0fbc1-fdf3-40d0-a62c-adc58bfd9478",
+      "archive_bytes": 428178062,
+      "etag": "\"1733899095.132639-428178062-3867286902\"",
+      "bytes_transferred": 780714,
+      "member": "masks/DeltaDTM_v1_1_N12E074.tif",
+      "member_crc32": "3ef9b9b7",
+      "path": "D:\\projects\\india_resilience_tool\\scratch\\coastal\\national_sources\\deltadtm\\N12E074\\mask_N12E074.tif",
+      "sha256": "948e71d8223cbba5c926ae35ea63b5c2135b88a36e3bc64c66776349ad122e81",
+      "crs": "EPSG:4326",
+      "shape": [
+        3600,
+        3600
+      ],
+      "bounds": [
+        73.99986111111112,
+        12.00013888888889,
+        74.99986111111112,
+        13.00013888888889
+      ],
+      "nodata": null,
+      "tags": {
+        "AREA_OR_POINT": "Area"
+      }
+    }
+  },
+  "scientifically_validated": false
+}

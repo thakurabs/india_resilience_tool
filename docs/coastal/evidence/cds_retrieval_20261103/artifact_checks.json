@@ -1,0 +1,52 @@
+{
+  "checks": {
+    "event_bytes_match": true,
+    "event_sha256_matches": true,
+    "event_within_cap": true,
+    "event_provider_md5_matches": true,
+    "reference_mean_bytes_match": true,
+    "reference_mean_sha256_matches": true,
+    "reference_mean_within_cap": true,
+    "reference_mean_provider_md5_matches": true,
+    "event_10min_bytes_match": true,
+    "event_10min_sha256_matches": true,
+    "event_10min_within_cap": true,
+    "event_10min_provider_multipart_etag_matches": true,
+    "event_10min_not_quarantined": true,
+    "eight_nearby_stations": true,
+    "units_m": true,
+    "source_timestep_600s": true,
+    "all_month_timestamp_counts": true,
+    "all_window_timestamp_counts": true,
+    "nearest_window_complete": true,
+    "nearest_full_month_missing_value_flagged": true,
+    "hourly_time_step_3600s": true,
+    "no_rp100_claim": true,
+    "no_datum_transformation_claim": true,
+    "all_extracted_times_and_masks_match": true,
+    "extracted_peak_values_and_csv_hashes_match": true,
+    "raw_missing_values_preserved": true,
+    "all_29_annual_fields_at_8_stations": true,
+    "annual_station_year_keys_unique": true,
+    "annual_values_finite": true,
+    "annual_and_event_station_alignment": true,
+    "recorded_baseline_means_match_native_values": true,
+    "epoch_deltas_match_native_annual_means": true
+  },
+  "passed": 32,
+  "total": 32,
+  "quality_notes": {
+    "source_baseline_residual_m_by_station": {
+      "18320": 2.3283064365386964e-11,
+      "16970": 2.3283064365386964e-11,
+      "16969": 2.3283064365386964e-11,
+      "16971": 2.3283064365386964e-11,
+      "16968": 2.3283064365386964e-11,
+      "34780": 2.3283064365386964e-11,
+      "16972": -0.00010000002221204341,
+      "16967": 2.3283064365386964e-11
+    },
+    "initial_exact_zero_check": "Not satisfied at station 16972 (-0.000100000022 m); actual residual retained rather than forced to zero. This is not a scientific-validation gate."
+  },
+  "scope": "Source integrity, source metadata, timestamps, decoded samples, masks and annual means. No solver or observational validation."
+}

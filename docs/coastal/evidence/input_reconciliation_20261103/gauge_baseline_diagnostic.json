@@ -1,0 +1,58 @@
+{
+  "source_url": "https://psmsl.org/data/obtaining/rlr.monthly.data/1161.rlrdata",
+  "sha256": "42d74185db2bd18b0b8916d34003cabb39b407592141d6c7b1379e501b3b6dcd",
+  "units": "mm relative to station RLR datum, not geoid height",
+  "periods": [
+    {
+      "start": 1986,
+      "stop": 2005,
+      "expected_months": 240,
+      "valid_months": 168,
+      "coverage": 0.7,
+      "raw_available_month_mean_rlr_mm": 6987.130952380952,
+      "attention_flagged": 0,
+      "absent_years": [
+        1997,
+        2000,
+        2001,
+        2004
+      ],
+      "adopted_for_epoch_bridge": false
+    },
+    {
+      "start": 1993,
+      "stop": 2012,
+      "expected_months": 240,
+      "valid_months": 170,
+      "coverage": 0.7083333333333334,
+      "raw_available_month_mean_rlr_mm": 7021.735294117647,
+      "attention_flagged": 1,
+      "absent_years": [
+        1997,
+        2000,
+        2001,
+        2004
+      ],
+      "adopted_for_epoch_bridge": false
+    },
+    {
+      "start": 1995,
+      "stop": 2014,
+      "expected_months": 240,
+      "valid_months": 168,
+      "coverage": 0.7,
+      "raw_available_month_mean_rlr_mm": 7042.166666666667,
+      "attention_flagged": 1,
+      "absent_years": [
+        1997,
+        2000,
+        2001,
+        2004
+      ],
+      "adopted_for_epoch_bridge": false
+    }
+  ],
+  "quality_rule": "exclude -99999 and nonzero attention/MTL flag; missing_days=99 means unknown, not 99 missing days",
+  "epoch_bridge_resolved": false,
+  "reason": "raw means have approximately 30% missing months and incomplete annual/seasonal sampling"
+}

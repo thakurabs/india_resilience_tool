@@ -1,0 +1,5 @@
+source,method,published_value_m,published_reference,converted_above_msl_m,conversion,notes
+COAST-RP (Dullaart et al. 2021),global GTSM tide+surge with synthetic cyclones; station 18320,1.534,above SLR-free MSL,1.534,none,our LOWER estimate; storm part only 0.27 m above COAST-RP RP1 (1.271 m)
+INCOIS TR-04 (2025) Table 1,component distributions (AR6 MSL + FES2014 high tide + LISCoAsT surge + 0.2 Hs) summed and GEV-fitted,2.62,above 1995-2014 MSL (present day = 2020),2.59,minus 2020 MSL term 0.03 m,our UPPER estimate at Paradip = 1.534 + 1.056
+Unnikrishnan et al. (2004) JGR,Paradip tide gauge hourly 1974-1988 plus historical extremes; r-largest/GEV,4.88,above gauge zero,3.10,minus 1.78 m (MSL above chart datum; gauge zero assumed = chart datum),includes historical cyclone extremes; may contain wave effects
+Khairnar et al. (2026) Sci Rep,Survey of India hourly tide gauge 1966-2021 annual maxima; extreme value distribution,5.34 +/- 0.27,not stated (Survey of India tide data are normally referenced to chart datum),3.56 +/- 0.27,minus 1.78 m (MSL above chart datum),record includes the 1999 super cyclone; datum assumption flagged

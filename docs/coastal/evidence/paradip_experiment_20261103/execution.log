@@ -1,0 +1,60 @@
+Processing baseline
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+Completed baseline in 59.3s
+Processing channel_2m
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+Completed channel_2m in 58.5s
+Processing channel_10m
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+Completed channel_10m in 57.2s
+Processing datum_minus_020m
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+Completed datum_minus_020m in 56.8s
+Processing datum_plus_020m
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+Completed datum_plus_020m in 59.4s
+Processing surge_short
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+Completed surge_short in 57.9s
+Processing surge_long
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+Completed surge_long in 59.1s
+Processing surge_phase_6h
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+Completed surge_phase_6h in 57.7s
+Processing grid_100m
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+Completed grid_100m in 425.4s
+Processing envelope_20km
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+Completed envelope_20km in 39.1s

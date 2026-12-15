@@ -16,10 +16,29 @@ dependencies:
   - rasterio
   - shapely
   - pyproj
+  - exactextract
 
   # Pipeline / analytics
   - scipy
-  - pyarrow
+  # Keep Arrow on conda-forge. Do not install/reinstall pyarrow with pip in
+  # this environment; mixed pip/conda Arrow DLLs can break Streamlit components.
+  - libarrow=21.0.0=*_cpu
+  - libarrow-acero=21.0.0=*_cpu
+  - libarrow-compute=21.0.0=*_cpu
+  - libarrow-dataset=21.0.0=*_cpu
+  - libarrow-substrait=21.0.0=*_cpu
+  - pyarrow-core=21.0.0=*_cpu
+  - pyarrow=21.0.0
+  - openpyxl>=3.1
+
+  # Streamlit chart/component dependencies made explicit for dashboard startup
+  - altair>=5,<6
+  - plotly
+  - jsonschema
+  - jsonschema-specifications
+  - referencing
+  - attrs
+  - rpds-py
 
   # Tools retained under tools/
   - boto3
@@ -27,6 +46,8 @@ dependencies:
   - s3fs
   - h5netcdf
   - h5py
+  - markdown-it-py
+  - mdit-py-plugins
   - tqdm
 
   # Tests (suite is the safety gate for refactors)
@@ -36,5 +57,12 @@ dependencies:
   - pip:
       - streamlit==1.51.0
       - streamlit-folium==0.25.3
+      # Ask IRT Chainlit chat (CHG-1100). Its tracing dependency (traceloop-sdk via literalai)
+      # imports a name removed in OpenTelemetry 1.39, so OpenTelemetry stays on 1.38.
+      - chainlit==2.12.0
+      - opentelemetry-api==1.38.0
+      - opentelemetry-sdk==1.38.0
+      - opentelemetry-exporter-otlp-proto-grpc==1.38.0
+      - opentelemetry-exporter-otlp-proto-http==1.38.0
       - folium==0.20.0
-      - climate-indices
+      - climate-indices==2.2.0

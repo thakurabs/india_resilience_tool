@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 780" role="img" aria-labelledby="title description">
+<title id="title">Three mechanisms connecting warming, moisture and tropical rainfall</title>
+<desc id="description">Wet gets wetter: more moisture transported by unchanged winds strengthens moisture convergence. Rich get richer: additional low-level moisture can favour convection in existing tropical rain belts, subject to other changes. MASC, mean advection of stratification change: stronger warming aloft increases stability; existing vertical motion acting on the changed temperature structure tends to oppose and weaken circulation. These are competing large-scale mechanisms, not universal district rainfall predictions.</desc>
+<defs>
+<marker id="blue-arrow" markerWidth="18" markerHeight="18" refX="14" refY="9" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 L18 9 L0 18Z" fill="#3D76AE"/></marker>
+<marker id="gray-arrow" markerWidth="18" markerHeight="18" refX="14" refY="9" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 L18 9 L0 18Z" fill="#71808C"/></marker>
+<g id="cloud"><path d="M-50 20 C-78 20 -78 -20 -49 -22 C-40 -57 10 -62 26 -28 C58 -40 84 -1 59 20 Z" fill="#E1ECF5" stroke="#3D76AE" stroke-width="2"/></g>
+<g id="rain" stroke="#3D76AE" stroke-width="4" stroke-linecap="round"><path d="M-30 0 l-8 18 M0 0 l-8 18 M30 0 l-8 18"/></g>
+</defs>
+<rect width="1440" height="780" fill="#FBFAF6"/>
+<g font-family="Inter, Arial, sans-serif" fill="#14283A">
+<text x="36" y="48" font-size="30" font-weight="700">More moisture and changing circulation act together</text>
+<text x="36" y="84" font-size="22" fill="#5B6773">Three conceptual mechanisms. Arrows show tendencies, not measured amounts.</text>
+<g fill="#FFFFFF" stroke="#D9D2C3" stroke-width="2">
+<rect x="32" y="116" width="440" height="478" rx="20"/><rect x="500" y="116" width="440" height="478" rx="20"/><rect x="968" y="116" width="440" height="478" rx="20"/>
+</g>
+<text x="60" y="157" font-size="25" font-weight="700">1 · Wet gets wetter</text>
+<text x="60" y="190" font-size="20" fill="#5B6773">More moisture, unchanged circulation</text>
+<text x="60" y="235" font-size="19">Historical</text>
+<text x="60" y="371" font-size="19">Warmer</text>
+<g fill="#E8F0F7"><rect x="322" y="255" width="120" height="72" rx="12"/><rect x="322" y="391" width="120" height="72" rx="12"/></g>
+<g fill="#3D76AE"><circle cx="92" cy="278" r="4"/><circle cx="114" cy="296" r="4"/><circle cx="137" cy="280" r="4"/><circle cx="92" cy="411" r="5"/><circle cx="114" cy="429" r="5"/><circle cx="137" cy="413" r="5"/><circle cx="112" cy="398" r="5"/><circle cx="145" cy="437" r="5"/><circle cx="83" cy="443" r="5"/></g>
+<path d="M168 291 H304" stroke="#3D76AE" stroke-width="4" marker-end="url(#blue-arrow)"/>
+<path d="M168 427 H304" stroke="#3D76AE" stroke-width="10" marker-end="url(#blue-arrow)"/>
+<text x="382" y="285" text-anchor="middle" font-size="18">Moisture</text><text x="382" y="309" text-anchor="middle" font-size="18">converges</text>
+<text x="382" y="421" text-anchor="middle" font-size="18">More</text><text x="382" y="445" text-anchor="middle" font-size="18">moisture</text>
+<text x="60" y="510" font-size="21" font-weight="600">Greater moisture convergence</text>
+<text x="60" y="542" font-size="20">can increase rainfall minus evaporation.</text>
+<text x="60" y="574" font-size="17" fill="#5B6773">A broad moisture-budget tendency.</text>
+
+<text x="528" y="157" font-size="25" font-weight="700">2 · Rich get richer</text>
+<text x="528" y="190" font-size="20" fill="#5B6773">An existing tropical rain belt</text>
+<use href="#cloud" transform="translate(720 287)"/><use href="#rain" transform="translate(720 329)"/>
+<path d="M554 443 H679" fill="none" stroke="#3D76AE" stroke-width="7" marker-end="url(#blue-arrow)"/>
+<path d="M886 443 H761" fill="none" stroke="#3D76AE" stroke-width="7" marker-end="url(#blue-arrow)"/>
+<path d="M720 445 V366" fill="none" stroke="#3D76AE" stroke-width="8" marker-end="url(#blue-arrow)"/>
+<text x="720" y="235" text-anchor="middle" font-size="20">Potential for more rain</text>
+<text x="720" y="484" text-anchor="middle" font-size="18" fill="#5B6773">Extra low-level moisture feeds ascent</text>
+<text x="528" y="525" font-size="21" font-weight="600">More moisture can favour convection.</text>
+<text x="528" y="557" font-size="20">Other changes can offset this locally.</text>
+
+<text x="996" y="157" font-size="25" font-weight="700">3 · MASC</text>
+<text x="996" y="190" font-size="20" fill="#5B6773">Mean advection of stratification change</text>
+<text x="996" y="240" font-size="19">Greater warming aloft</text>
+<rect x="1004" y="258" width="364" height="24" rx="8" fill="#D2601A"/>
+<text x="996" y="428" font-size="19">Smaller warming near the surface</text>
+<rect x="1004" y="446" width="184" height="24" rx="8" fill="#F0A35E"/>
+<path d="M1035 389 V309" stroke="#71808C" stroke-width="7" marker-end="url(#gray-arrow)"/>
+<path d="M1343 309 V389" stroke="#71808C" stroke-width="7" marker-end="url(#gray-arrow)"/>
+<text x="1188" y="327" text-anchor="middle" font-size="20" font-weight="600">More stable</text>
+<text x="1188" y="358" text-anchor="middle" font-size="18">Existing vertical motion</text>
+<text x="1188" y="384" text-anchor="middle" font-size="18">acts on the changed profile</text>
+<text x="996" y="525" font-size="21" font-weight="600">Tends to weaken tropical circulation.</text>
+<text x="996" y="557" font-size="20">Can offset moisture-driven increases.</text>
+
+<rect x="32" y="618" width="1376" height="116" rx="18" fill="#14283A"/>
+<text x="60" y="656" font-size="23" fill="#F5F2EA" font-weight="600">The balance varies by region. These mechanisms do not predict every district’s rainfall.</text>
+<text x="60" y="690" font-size="21" fill="#C9D3DC">IRT’s district results come from the models; this schematic does not attribute those changes.</text>
+<text x="36" y="763" font-size="17" fill="#5B6773">Held &amp; Soden (2006) · Chou et al. (2009) · Ma, Xie &amp; Kosaka (2012) · Conceptual schematic</text>
+</g>
+</svg>

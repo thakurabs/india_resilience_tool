@@ -1,0 +1,69 @@
+{
+  "change_ids": [
+    "CHG-0804",
+    "CHG-0805",
+    "CHG-0806"
+  ],
+  "starting_snapshot": "add_flood_depth@ec738af",
+  "date": "2026-11-05",
+  "experiments": {
+    "CHG-0804": {
+      "package": "docs/coastal/evidence/forcing_ladder_20261105",
+      "new_real_cases_completed": 5,
+      "control_checks_passed": 20,
+      "output_checks_passed": 54,
+      "output_hashes_verified": true,
+      "area_accounting_residuals_zero": true,
+      "completed_solver_logs_verified": true
+    },
+    "CHG-0805": {
+      "package": "docs/coastal/evidence/terrain_20261105",
+      "new_real_cases_completed": 1,
+      "control_checks_passed": 4,
+      "output_checks_passed": 18,
+      "output_hashes_verified": true,
+      "area_accounting_residuals_zero": true,
+      "completed_solver_logs_verified": true
+    },
+    "CHG-0806": {
+      "package": "docs/coastal/evidence/channel_beds_20261105",
+      "new_real_cases_completed": 2,
+      "control_checks_passed": 8,
+      "output_checks_passed": 27,
+      "output_hashes_verified": true,
+      "area_accounting_residuals_zero": true,
+      "completed_solver_logs_verified": true
+    }
+  },
+  "tests": {
+    "command": "IRT_SFINCS_EXECUTABLE=/tmp/irt-coastal-solver-verified/usr/local/bin/sfincs IRT_SFINCS_LOADER=/tmp/irt-coastal-solver-verified/usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2 IRT_SFINCS_LIBRARY_PATH=/tmp/irt-coastal-solver-verified/usr/lib/x86_64-linux-gnu:/tmp/irt-coastal-solver-verified/usr/local/lib /tmp/irt-coastal-env/bin/python -m pytest -q tests/test_coastal_pipeline.py tests/test_coastal_real_pilot.py tests/test_paradip_pilot.py tests/test_coastal_grid_diagnostics.py tests/test_coastal_validation_metrics.py tests/test_coastal_reference_cases.py tests/test_coastal_controlled_cases.py tests/test_coastal_deltadtm.py",
+    "passed": 226,
+    "skipped": 0,
+    "synthetic_solver_executions": 3,
+    "new_tests": 22,
+    "log_sha256": "4866a97300629ac0cb475f3399de0161c77568c8354a82ed4150333d383bab33"
+  },
+  "code_hashes": {
+    "tools/coastal/pipeline.py": "8cb9b53b79e9e802dfbe07010c2ed07a3ce328505ff2639cdf43fe90ad095c81",
+    "tools/coastal/controlled_cases.py": "991feabf7fef850d0ab27a7f7ed25914a1fea8eb62fb25a5cbc1f83a05bba265",
+    "tools/coastal/deltadtm.py": "0312f13ac0c0a57306c430598232024f0d73dd25f27f9c26dd35056f01655db1",
+    "tests/test_coastal_controlled_cases.py": "3a5d7a1765a36a837184299faf0c72a66aeca15c9d68b0b22a391400aca1326c",
+    "tests/test_coastal_deltadtm.py": "cd6e327869e3f6171d0d25088ca3f427b49b5d74912229a7b8edc30404d26d0f"
+  },
+  "new_real_simulations": 8,
+  "total_retained_real_campaign_simulations": 22,
+  "new_cogs": 24,
+  "new_admin_tables": 16,
+  "interpolated_pixel_depth_area_screen": "FAILED; preserved, not retuned",
+  "native_grid_convergence": "FAILED original gate preserved",
+  "historical_observations": "No new independent observation scoring",
+  "replacement_rp100_adopted": false,
+  "locally_validated_terrain_selected": false,
+  "domain_boundary_adequacy": "Wet physical-domain land edges recorded; stronger forcing/lower terrain need renewed checks",
+  "graph_refresh": {
+    "command": "timeout 30s graphify update .",
+    "exit_code": 124,
+    "current_graph_confirmed": false
+  },
+  "scientifically_validated": false
+}

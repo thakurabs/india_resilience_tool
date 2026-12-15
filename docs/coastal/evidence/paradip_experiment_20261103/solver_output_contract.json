@@ -1,0 +1,16 @@
+{
+  "release_tag": "v2.3.0_mt_Faber_release",
+  "source_tree_sha": "e829fd2e1554b3b1d3b36b8e721e5071a673161a",
+  "source_url": "https://github.com/Deltares/SFINCS/tree/v2.3.0_mt_Faber_release",
+  "facts": [
+    "NetCDF maxima are output only where zsmax-zb exceeds huthresh.",
+    "Per-step wet duration uses the configured independent twet_threshold.",
+    "The raw inp variable carries these configuration attributes.",
+    "xarray timedelta decoding must be disabled when validating raw duration seconds."
+  ],
+  "files": {
+    "sfincs_input.f90": "6174860e14064f9dc7b0e4eee1f179da70afec93e1b6ec45a72b067de5e28ea9",
+    "sfincs_continuity.f90": "daf42bc264e18bcab197823038c55ecc07a441adf1923f0c6da482006be14272",
+    "sfincs_ncoutput.F90": "d6262d8cdd3a4540bf76d82d0237ae496fd56eab810562802744b639a22b00e8"
+  }
+}

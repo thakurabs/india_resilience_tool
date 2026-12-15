@@ -1,0 +1,58 @@
+<section id="wins-list" data-transition="fade">
+<div class="head">
+<p class="eyebrow">02 · Wins</p>
+<h2>Two big wins</h2>
+</div>
+<div class="row big-cards win-cards" style="flex:1">
+<div class="card rise" style="--i:0">
+<p class="num">v2.1</p>
+<h3>IRT v2.1 is live</h3>
+<div style="display:flex; flex-wrap:wrap; gap:12px">
+<p class="tag tag-live">All of India on one interactive map</p>
+<p class="tag tag-live">Districts and blocks across several States</p>
+<p class="tag tag-live">A colour bar you can edit</p>
+</div>
+<p class="label">Months of design work and back-and-forth with the vendor, now in users’ hands.</p>
+</div>
+<div class="card rise" style="--i:1">
+<p class="num" style="font-size:80px">₹5xN lakh<span style="font-size:0.4em; font-weight:600"> a year, not spent</span></p>
+<h3>Coastal flooding, built in-house</h3>
+<p class="label"><b>N</b> = number of 8-layer bundles. Climate Central quoted <b>₹5 lakh a year for 8 layers</b>, and the data would stay theirs. We rebuilt their published method ourselves, and our map shows the same hotspots.</p>
+<span class="map-link compare-btn" data-map-key="coastal" data-map-title="100-year coastal flood in 2050, SSP2-4.5 (Business as usual): Odisha and West Bengal" data-map-captions="Climate Central · Coastal Risk Finder|IRT · our connected bathtub model" data-map-src="Left: coastal.climatecentral.org, captured 19 Nov 2026 (map data © Google). Right: IRT coastal web map, national run v4 (tiles © Esri). Same centre and zoom.">Compare with Climate Central</span>
+<p class="tag tag-next">Working model, still being refined</p>
+</div>
+</div>
+<div class="footer"><p>India Resilience Tool</p><p class="pnum"></p></div>
+<aside>
+## Win 1 · IRT v2.1 is live
+- The whole of India on **one interactive map**
+- Select districts and blocks **across several States** at once
+- **Editable colour bar**: set the thresholds that matter to you
+- Months of design work and back-and-forth with the vendor to get here
+
+## Win 2 · Coastal flooding, built in-house
+- **₹5xN lakh a year**, where **N is the number of 8-layer bundles**
+- Climate Central quoted **₹5 lakh a year for 8 layers**, and the data would stay theirs
+- We rebuilt their **published method** ourselves
+- Click **Compare with Climate Central**: same place, scenario and settings. Left is theirs, right is ours
+- Shared hotspots: **Sundarbans and the Hooghly mouth**, **Mahanadi delta (Kendrapara, Paradip)**, **Puri coast**
+- Differences: theirs floods **central Kolkata** and further up the Hooghly; ours floods more around **Chilika**. Likely cause: elevation data (their CoastalDEM is corrected for cities; our DeltaDTM may keep some building height)
+
+## How the bathtub model works
+1. **Height map:** elevation for every 30 m square of land (DeltaDTM, free)
+2. **Water level:** the 100-year storm tide (COAST-RP) plus sea-level rise by 2050 (IPCC). "100-year" means a 1-in-100 chance in any year, not once a century
+3. **Fill the bathtub:** land below that level floods **only if water can reach it from the sea**; a field behind a ridge stays dry
+4. **Count:** area and people, by district and block
+
+- Ignores embankments and the time water takes to arrive or drain, so it is a **screening map**, not street-level depth
+- Same method as Climate Central, so the maps compare directly; runs for the whole **7,500 km coast**. A detailed flood model at Paradip was too slow nationally, so it is only a check
+- Two versions: the one shown uses Climate Central's water level; a higher one adds **waves** (INCOIS) and is closer to measured cyclone extremes
+
+## If asked
+- **How close is it?** At the annual flood level (Climate Central's only published India figure, Kulp and Strauss 2019): **about 22 M people vs their 31 M** (1.5% vs 2.6% of the population). Same pattern, somewhat smaller
+- **Is it final?** No. Still checking Kolkata's elevation and the levels on cyclone coasts. But it runs nationally, and it's ours
+- **Same result with their elevation data?** Much closer, not identical, and we can't test it (CoastalDEM is licensed). Other differences: the water-level reference (their local high tide vs our offshore conversion; 20 to 30 cm moves a lot of delta land), how levels are spread between COAST-RP points (about 22 km apart), small rules (open water, connectivity, the 0.1 m depth threshold, DEM version: v3.0 now, v1 in their India numbers), and web-map resampling. The claim: **same hotspots; terrain explains most of the rest**
+- **What is COAST-RP?** A free global dataset of storm tide (tide plus surge) at points along every coast (Dullaart et al. 2021, VU Amsterdam). Built from a global tide-and-surge model run with historical weather **plus thousands of years of synthetic cyclones**. Gives 1-, 10- and 100-year levels; 270 points for India. **No waves**, which is why it is our lower estimate; INCOIS is 0.7 to 2.5 m higher at every Indian gauge
+- **One-liner for the room:** COAST-RP tells us how high the sea climbs in a once-in-100-years storm, every 20 km or so along the coast; we add sea-level rise and fill the bathtub to that height
+</aside>
+</section>

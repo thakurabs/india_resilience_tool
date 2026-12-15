@@ -1,0 +1,17 @@
+/mnt/d/projects/india_resilience_tool/scratch/coastal/functional_20261031/run/outputs
+2026-10-31 23:46:51,875 INFO Initializing sfincs model from hydromt_sfincs (v1.2.1).
+2026-10-31 23:46:51,950 INFO Model read
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+2026-10-31 23:46:52,287 WARNING Replacing result: inp
+2026-10-31 23:46:52,287 WARNING Replacing result: msk
+2026-10-31 23:46:52,287 WARNING Replacing result: zb
+2026-10-31 23:46:52,288 WARNING Replacing result: zs
+2026-10-31 23:46:52,288 WARNING Replacing result: h
+2026-10-31 23:46:52,288 WARNING Replacing result: zsmax
+2026-10-31 23:46:52,288 WARNING Replacing result: hmax
+2026-10-31 23:46:52,289 WARNING Replacing result: total_runtime
+2026-10-31 23:46:52,289 WARNING Replacing result: average_dt
+2026-10-31 23:46:52,289 WARNING Replacing result: status
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found

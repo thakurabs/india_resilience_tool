@@ -1,0 +1,10 @@
+run,method,km2,visible_steps,step_gt5cm
+baseline__lower,A,39745.3284157172,2937.0,800643.0
+baseline__lower,Aprime,40547.948051005995,605.0,59695.0
+baseline__lower,nearest,40748.792529280756,7077.0,1062559.0
+baseline__upper,A,57751.921694065146,1672.0,844851.0
+baseline__upper,Aprime,58464.17206546109,106.0,60068.0
+baseline__upper,nearest,58540.46291594115,4810.0,1064305.0
+yearly_high_water__rp1,A,27436.044929477743,1580.0,630279.0
+yearly_high_water__rp1,Aprime,27298.87944028629,419.0,54438.0
+yearly_high_water__rp1,nearest,26552.797095874164,7387.0,949312.0

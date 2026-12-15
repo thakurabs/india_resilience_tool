@@ -1,0 +1,111 @@
+[
+  {
+    "name": "event_total_hourly",
+    "url": "https://cds.climate.copernicus.eu/api/retrieve/v1/processes/sis-water-level-change-timeseries-cmip6/costing",
+    "request": {
+      "experiment": "reanalysis",
+      "variable": [
+        "total_water_level"
+      ],
+      "temporal_aggregation": [
+        "hourly"
+      ],
+      "year": [
+        "1999"
+      ],
+      "month": [
+        "10"
+      ],
+      "version": [
+        "v3"
+      ]
+    },
+    "status": 200,
+    "response": {
+      "id": "size",
+      "cost": 1.0,
+      "limit": 100.0
+    }
+  },
+  {
+    "name": "event_total_10min",
+    "url": "https://cds.climate.copernicus.eu/api/retrieve/v1/processes/sis-water-level-change-timeseries-cmip6/costing",
+    "request": {
+      "experiment": "reanalysis",
+      "variable": [
+        "total_water_level"
+      ],
+      "temporal_aggregation": [
+        "10_min"
+      ],
+      "year": [
+        "1999"
+      ],
+      "month": [
+        "10"
+      ],
+      "version": [
+        "v3"
+      ]
+    },
+    "status": 200,
+    "response": {
+      "id": "size",
+      "cost": 1.0,
+      "limit": 100.0
+    }
+  },
+  {
+    "name": "event_surge_hourly",
+    "url": "https://cds.climate.copernicus.eu/api/retrieve/v1/processes/sis-water-level-change-timeseries-cmip6/costing",
+    "request": {
+      "experiment": "reanalysis",
+      "variable": [
+        "storm_surge_residual"
+      ],
+      "temporal_aggregation": [
+        "hourly"
+      ],
+      "year": [
+        "1999"
+      ],
+      "month": [
+        "10"
+      ],
+      "version": [
+        "v3"
+      ]
+    },
+    "status": 200,
+    "response": {
+      "id": "size",
+      "cost": 1.0,
+      "limit": 100.0
+    }
+  },
+  {
+    "name": "event_mean",
+    "url": "https://cds.climate.copernicus.eu/api/retrieve/v1/processes/sis-water-level-change-timeseries-cmip6/costing",
+    "request": {
+      "experiment": "historical",
+      "variable": [
+        "mean_sea_level"
+      ],
+      "temporal_aggregation": [
+        "annual"
+      ],
+      "year": [
+        "1999"
+      ],
+      "version": [
+        "v1"
+      ]
+    },
+    "status": 200,
+    "response": {
+      "id": "size",
+      "cost": 1.0,
+      "limit": 100.0
+    }
+  }
+]

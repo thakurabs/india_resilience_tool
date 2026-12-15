@@ -1,0 +1,15 @@
+{
+  "experiment": "historical",
+  "variable": [
+    "mean_sea_level"
+  ],
+  "temporal_aggregation": [
+    "annual"
+  ],
+  "year": [
+    "1999"
+  ],
+  "version": [
+    "v1"
+  ]
+}

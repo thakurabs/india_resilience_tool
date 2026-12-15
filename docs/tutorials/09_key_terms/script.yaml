@@ -1,0 +1,131 @@
+id: 09_key_terms
+title: Key terms
+target_length_s: 180
+voices:
+  narrator: en-IN-NeerjaNeural
+  learner: en-IN-PrabhatNeural
+intro_card:
+  title: Key terms
+  subtitle: The words the India Resilience Tool uses, in plain language
+setup:
+  - { do: goto, url: "/" }
+  - { do: dismiss_overlays }
+segments:
+  - id: s01
+    beats:
+      - say: "This video explains the words you'll meet in the India Resilience Tool. Each one takes only a few seconds."
+        drift: true
+
+  - id: s02
+    beats:
+      - say: "What's the difference between a risk domain and a metric?"
+        voice: learner
+        act_after: 0.4
+        actions:
+          - { do: click, target: { text: "Select Resilience Filters" } }
+      - say: "A risk domain is the kind of hazard, such as heat, drought or floods."
+        spotlight: { role: button, name: "Risk Domain", exact: true }
+      - say: "A metric is one exact measure of that hazard. For example, the number of hot days in a year."
+        spotlight: { role: button, name: "Metric", exact: true }
+
+  - id: s03
+    beats:
+      - say: "And the scenarios?"
+        voice: learner
+        act_after: 0.4
+        actions:
+          - { do: open_list, target: { role: button, name: "Scenario", exact: true } }
+      - say: "A scenario is one possible future, based on how much the world keeps emitting."
+      - say: "Business as usual means global emissions follow a middle path."
+      - say: "Pessimistic means emissions stay high, so warming is greater."
+      - say: "Historical shows the recent past, for reference."
+        act_after: 2.0
+        actions:
+          - { do: close_list, target: { role: button, name: "Scenario", exact: true } }
+
+  - id: s04
+    beats:
+      - say: "What do early, mid and end century mean?"
+        voice: learner
+        act_after: 0.4
+        actions:
+          - { do: open_list, target: { role: button, name: "Period", exact: true } }
+      - say: "They're twenty-year periods. Early century is twenty twenty to twenty forty. Mid-century is twenty forty to twenty sixty. End century is twenty sixty to twenty eighty."
+        caption: "They're twenty-year periods. Early century is 2020 to 2040. Mid-century is 2040 to 2060. End century is 2060 to 2080."
+        act_after: 9.0
+        actions:
+          - { do: close_list, target: { role: button, name: "Period", exact: true } }
+
+  - id: s05
+    beats:
+      - say: "What's the baseline?"
+        voice: learner
+      - say: "The baseline is the average for nineteen ninety to twenty ten. It's the recent past that future changes are measured against."
+        caption: "The baseline is the average for 1990 to 2010. It's the recent past that future changes are measured against."
+      - say: "So, a change of plus fifty hot days means fifty more hot days a year than in the baseline."
+        caption: "So, a change of +50 hot days means 50 more hot days a year than in the baseline."
+
+  - id: s06
+    beats:
+      - say: "And absolute value versus change?"
+        voice: learner
+        spotlight: { role: button, name: "Map Mode", exact: true }
+      - say: "Absolute value is how much there will be, for example two hundred hot days a year."
+        caption: "Absolute value is how much there will be, for example 200 hot days a year."
+        spotlight: { role: button, name: "Map Mode", exact: true }
+      - say: "Change is how much that differs from the baseline. Map Mode switches between the two."
+        spotlight: { role: button, name: "Map Mode", exact: true }
+
+  - id: s07
+    beats:
+      - say: "Why do I have to choose between mean and median?"
+        voice: learner
+        spotlight: { role: button, name: "Statistic", exact: true }
+      - say: "The tool uses many climate models, and each gives a slightly different answer."
+      - say: "The mean is the average across them. The median is the middle value. Both are fair summaries, and the mean is a good place to start."
+        spotlight: { role: button, name: "Statistic", exact: true }
+
+  - id: s08
+    beats:
+      - say: "What's a block?"
+        voice: learner
+        act_after: 0.4
+        actions:
+          - { do: click, target: { label: "Expand administrative analysis" }, optional: true }
+          - { do: select, target: { role: button, name: "Select State(s)" }, option: "Karnataka" }
+      - say: "India is divided into States, States into districts, and districts into blocks. A block is the smallest area the tool covers."
+        spotlight: { text: "Select District/Block", grow: true }
+
+  - id: s09
+    beats:
+      - say: "And rank?"
+        voice: learner
+        act_after: 0.4
+        actions:
+          - { do: select, target: { role: button, name: "Select District(s)" }, option: "Dharwad", close_after: true }
+          - { do: open_right_panel, tab: "Resilience Profile" }
+        expect: [ "16 of 31 in Karnataka" ]
+      - say: "Rank compares a district with the others in its State. Rank one has the highest value."
+        caption: "Rank compares a district with the others in its State. Rank 1 has the highest value."
+        spotlight: { text: "16 of 31 in Karnataka", expand: [ 4, 6, 4, 6 ] }
+      - say: "Here, Dharwad is sixteenth of thirty-one districts in Karnataka for hot days."
+        caption: "Here, Dharwad is 16th of 31 districts in Karnataka for hot days."
+        spotlight: { text: "16 of 31 in Karnataka", expand: [ 4, 6, 4, 6 ] }
+
+  - id: s10
+    beats:
+      - say: "Last one. What does no data mean?"
+        voice: learner
+        spotlight: { text: "No data", expand: [ 3, 4, 3, 26 ] }
+      - say: "It means the tool doesn't have a reliable value for that area and that measure. On the map, those areas have grey stripes, like this sample in the legend."
+        spotlight: { text: "No data", expand: [ 3, 4, 3, 26 ] }
+      - say: "Those are the key terms. You can come back to this video at any time."
+        drift: true
+        hold: 1.2
+
+review_notes:
+  - "Live build 2026-12-11: the period list is Early, Mid- and End century (End century shows 2060-2080); Administrative Analysis starts collapsed."
+  - "Duet format: the learner (en-IN-PrabhatNeural) asks, the narrator (en-IN-NeerjaNeural) answers. The voices map lives in this script; the other videos use the narrator only."
+  - "Definitions follow the wording accepted on 2026-12-10 (scenarios, mean/median as a combination of climate models). Period years come from the app's labels; the 1990–2010 baseline comes from the app ('Baseline (1990-2010)')."
+  - "'Rank 1 has the highest value' is inferred from the live ranks on 2026-12-10 (238.24 → 16, 208.71 → 24, 183.21 → 28)."
+  - "'No data' wording is generic on purpose; the reasons vary by metric (masking, missing sources)."

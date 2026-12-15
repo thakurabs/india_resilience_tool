@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="634.88" viewBox="0 53.52 1200 634.88" role="img" aria-labelledby="title desc">
+<title id="title">Figure 5. Counting hot days before spatial averaging</title>
+<desc id="desc">A line chart and numbered tiles show the same five daily temperatures for two equal-area cells: city 36, 37, 38, 37, 36°C and valley 28, 29, 30, 29, 28°C. Their daily district average is 32, 33, 34, 33, 32°C. Filled markers and highlighted tiles identify temperatures at or above 35°C. Two parallel calculation paths below show the effect of operation order. Counting first gives five city days and zero valley days, averaging 2.5. Averaging temperatures first gives zero qualifying days. The 2.5 is a spatial mean over the five-day example, not an event lasting 2.5 days.</desc>
+<style>
+text { font-family: Arial, Helvetica, sans-serif; fill: #1f2933; }
+.title { font-size: 26px; font-weight: 700; }
+.subtitle { font-size: 15px; fill: #52606d; }
+.label { font-size: 18px; font-weight: 700; }
+.small { font-size: 16px; fill: #52606d; }
+.tiny { font-size: 14px; fill: #52606d; }
+.note { font-size: 12px; fill: #3e4c59; font-style: italic; }
+.axis { stroke: #52606d; stroke-width: 1.2; }
+.gridline { stroke: #d9e2ec; stroke-width: 1; }
+.arrow { stroke: #52606d; stroke-width: 2.0; fill: none; marker-end: url(#arrow); }
+</style>
+<defs>
+<marker id="arrow" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+<path d="M 1 1 L 11 6 L 1 11 z" fill="#52606d"/>
+</marker>
+</defs>
+<rect x="0" y="53.52" width="1200" height="634.88" fill="white" data-bg="canvas"/>
+<text x="600.0" y="85.0" class="label" text-anchor="middle">The order of calculation changes the result.</text>
+<text x="600.0" y="125.0" class="label" text-anchor="middle" style="font-weight:400">Five days · two equal-area cells · threshold 35°C</text>
+<text x="100.0" y="175.0" class="label" text-anchor="start">Daily maximum temperature (°C)</text>
+<text x="925.0" y="175.0" class="label" text-anchor="middle">The same values, day by day (°C)</text>
+<line x1="100" y1="383.3333333333333" x2="640" y2="383.3333333333333" stroke="#d9e2ec" stroke-width="0.9"/>
+<text x="84.0" y="389.3" class="label" text-anchor="end" style="font-weight:400">28</text>
+<line x1="100" y1="350.0" x2="640" y2="350.0" stroke="#d9e2ec" stroke-width="0.9"/>
+<text x="84.0" y="356.0" class="label" text-anchor="end" style="font-weight:400">30</text>
+<line x1="100" y1="316.66666666666663" x2="640" y2="316.66666666666663" stroke="#d9e2ec" stroke-width="0.9"/>
+<text x="84.0" y="322.7" class="label" text-anchor="end" style="font-weight:400">32</text>
+<line x1="100" y1="283.3333333333333" x2="640" y2="283.3333333333333" stroke="#d9e2ec" stroke-width="0.9"/>
+<text x="84.0" y="289.3" class="label" text-anchor="end" style="font-weight:400">34</text>
+<line x1="100" y1="250.0" x2="640" y2="250.0" stroke="#d9e2ec" stroke-width="0.9"/>
+<text x="84.0" y="256.0" class="label" text-anchor="end" style="font-weight:400">36</text>
+<line x1="100" y1="216.66666666666669" x2="640" y2="216.66666666666669" stroke="#d9e2ec" stroke-width="0.9"/>
+<text x="84.0" y="222.7" class="label" text-anchor="end" style="font-weight:400">38</text>
+<line x1="100" y1="200" x2="100" y2="400" stroke="#52606d" stroke-width="1.4"/>
+<line x1="100" y1="400" x2="640" y2="400" stroke="#52606d" stroke-width="1.4"/>
+<line x1="100" y1="266.6666666666667" x2="640" y2="266.6666666666667" stroke="#c77700" stroke-width="2" stroke-dasharray="6 5"/>
+<text x="115.0" y="290.7" class="label" text-anchor="start" style="font-weight:400">35°C threshold</text>
+<polyline points="130.0,250.0 245.0,233.3 360.0,216.7 475.0,233.3 590.0,250.0" fill="none" stroke="#b8324f" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="130" cy="250.0" r="5" fill="#b8324f" stroke="#b8324f" stroke-width="2" data-series="City cell" data-temperature="36"/>
+<circle cx="245" cy="233.33333333333331" r="5" fill="#b8324f" stroke="#b8324f" stroke-width="2" data-series="City cell" data-temperature="37"/>
+<circle cx="360" cy="216.66666666666669" r="5" fill="#b8324f" stroke="#b8324f" stroke-width="2" data-series="City cell" data-temperature="38"/>
+<circle cx="475" cy="233.33333333333331" r="5" fill="#b8324f" stroke="#b8324f" stroke-width="2" data-series="City cell" data-temperature="37"/>
+<circle cx="590" cy="250.0" r="5" fill="#b8324f" stroke="#b8324f" stroke-width="2" data-series="City cell" data-temperature="36"/>
+<line x1="100" y1="460" x2="125" y2="460" stroke="#b8324f" stroke-width="2.8"/>
+<text x="135.0" y="466.0" class="label" text-anchor="start" style="font-weight:400">City cell</text>
+<polyline points="130.0,383.3 245.0,366.7 360.0,350.0 475.0,366.7 590.0,383.3" fill="none" stroke="#2f80b7" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="130" cy="383.3333333333333" r="5" fill="white" stroke="#2f80b7" stroke-width="2" data-series="Valley cell" data-temperature="28"/>
+<circle cx="245" cy="366.6666666666667" r="5" fill="white" stroke="#2f80b7" stroke-width="2" data-series="Valley cell" data-temperature="29"/>
+<circle cx="360" cy="350.0" r="5" fill="white" stroke="#2f80b7" stroke-width="2" data-series="Valley cell" data-temperature="30"/>
+<circle cx="475" cy="366.6666666666667" r="5" fill="white" stroke="#2f80b7" stroke-width="2" data-series="Valley cell" data-temperature="29"/>
+<circle cx="590" cy="383.3333333333333" r="5" fill="white" stroke="#2f80b7" stroke-width="2" data-series="Valley cell" data-temperature="28"/>
+<line x1="305" y1="460" x2="330" y2="460" stroke="#2f80b7" stroke-width="2.8"/>
+<text x="340.0" y="466.0" class="label" text-anchor="start" style="font-weight:400">Valley cell</text>
+<polyline points="130.0,316.7 245.0,300.0 360.0,283.3 475.0,300.0 590.0,316.7" fill="none" stroke="#52606d" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="7 5"/>
+<circle cx="130" cy="316.66666666666663" r="5" fill="white" stroke="#52606d" stroke-width="2" data-series="District average" data-temperature="32.0"/>
+<circle cx="245" cy="300.0" r="5" fill="white" stroke="#52606d" stroke-width="2" data-series="District average" data-temperature="33.0"/>
+<circle cx="360" cy="283.3333333333333" r="5" fill="white" stroke="#52606d" stroke-width="2" data-series="District average" data-temperature="34.0"/>
+<circle cx="475" cy="300.0" r="5" fill="white" stroke="#52606d" stroke-width="2" data-series="District average" data-temperature="33.0"/>
+<circle cx="590" cy="316.66666666666663" r="5" fill="white" stroke="#52606d" stroke-width="2" data-series="District average" data-temperature="32.0"/>
+<line x1="510" y1="460" x2="535" y2="460" stroke="#52606d" stroke-width="2.8" stroke-dasharray="7 5"/>
+<text x="545.0" y="466.0" class="label" text-anchor="start" style="font-weight:400">District average</text>
+<text x="130.0" y="430.0" class="label" text-anchor="middle" style="font-weight:400">Day 1</text>
+<text x="842.0" y="230.0" class="label" text-anchor="middle" style="font-weight:400">Day 1</text>
+<text x="245.0" y="430.0" class="label" text-anchor="middle" style="font-weight:400">Day 2</text>
+<text x="907.0" y="230.0" class="label" text-anchor="middle" style="font-weight:400">Day 2</text>
+<text x="360.0" y="430.0" class="label" text-anchor="middle" style="font-weight:400">Day 3</text>
+<text x="972.0" y="230.0" class="label" text-anchor="middle" style="font-weight:400">Day 3</text>
+<text x="475.0" y="430.0" class="label" text-anchor="middle" style="font-weight:400">Day 4</text>
+<text x="1037.0" y="230.0" class="label" text-anchor="middle" style="font-weight:400">Day 4</text>
+<text x="590.0" y="430.0" class="label" text-anchor="middle" style="font-weight:400">Day 5</text>
+<text x="1102.0" y="230.0" class="label" text-anchor="middle" style="font-weight:400">Day 5</text>
+<text x="690.0" y="279.0" class="label" text-anchor="start" style="font-weight:400">City cell</text>
+<rect x="815" y="250" width="54" height="44" rx="4" fill="#fde2e7" stroke="#b8324f" stroke-width="1.8"/>
+<text x="842.0" y="279.0" class="label" text-anchor="middle">36</text>
+<rect x="880" y="250" width="54" height="44" rx="4" fill="#fde2e7" stroke="#b8324f" stroke-width="1.8"/>
+<text x="907.0" y="279.0" class="label" text-anchor="middle">37</text>
+<rect x="945" y="250" width="54" height="44" rx="4" fill="#fde2e7" stroke="#b8324f" stroke-width="1.8"/>
+<text x="972.0" y="279.0" class="label" text-anchor="middle">38</text>
+<rect x="1010" y="250" width="54" height="44" rx="4" fill="#fde2e7" stroke="#b8324f" stroke-width="1.8"/>
+<text x="1037.0" y="279.0" class="label" text-anchor="middle">37</text>
+<rect x="1075" y="250" width="54" height="44" rx="4" fill="#fde2e7" stroke="#b8324f" stroke-width="1.8"/>
+<text x="1102.0" y="279.0" class="label" text-anchor="middle">36</text>
+<text x="690.0" y="349.0" class="label" text-anchor="start" style="font-weight:400">Valley cell</text>
+<rect x="815" y="320" width="54" height="44" rx="4" fill="white" stroke="#8b95a1" stroke-width="1.8"/>
+<text x="842.0" y="349.0" class="label" text-anchor="middle">28</text>
+<rect x="880" y="320" width="54" height="44" rx="4" fill="white" stroke="#8b95a1" stroke-width="1.8"/>
+<text x="907.0" y="349.0" class="label" text-anchor="middle">29</text>
+<rect x="945" y="320" width="54" height="44" rx="4" fill="white" stroke="#8b95a1" stroke-width="1.8"/>
+<text x="972.0" y="349.0" class="label" text-anchor="middle">30</text>
+<rect x="1010" y="320" width="54" height="44" rx="4" fill="white" stroke="#8b95a1" stroke-width="1.8"/>
+<text x="1037.0" y="349.0" class="label" text-anchor="middle">29</text>
+<rect x="1075" y="320" width="54" height="44" rx="4" fill="white" stroke="#8b95a1" stroke-width="1.8"/>
+<text x="1102.0" y="349.0" class="label" text-anchor="middle">28</text>
+<text x="925.0" y="402.0" class="label" text-anchor="middle" style="font-weight:400">Highlighted tiles and filled markers: ≥ 35°C</text>
+<line x1="80" y1="492" x2="1140" y2="492" stroke="#d9e2ec" stroke-width="1"/>
+<line x1="600" y1="510" x2="600" y2="665" stroke="#d9e2ec" stroke-width="1"/>
+<text x="300.0" y="530.0" class="label" text-anchor="middle" style="fill:#2b8a7e">Count first (IRT)</text>
+<text x="300.0" y="566.0" class="label" text-anchor="middle" style="font-weight:400">City: 5 days; valley: 0 days</text>
+<path class="arrow" d="M 300.0 578.0 L 300.0 601.0"/>
+<text x="300.0" y="630.0" class="label" text-anchor="middle" style="font-weight:400">Average the two cell counts</text>
+<text x="300.0" y="667.0" class="label" text-anchor="middle">(5 + 0) ÷ 2 = 2.5 hot days</text>
+<text x="900.0" y="530.0" class="label" text-anchor="middle">Average temperatures first</text>
+<text x="900.0" y="566.0" class="label" text-anchor="middle" style="font-weight:400">32, 33, 34, 33, 32°C</text>
+<path class="arrow" d="M 900.0 578.0 L 900.0 601.0"/>
+<text x="900.0" y="630.0" class="label" text-anchor="middle" style="font-weight:400">Count days at or above 35°C</text>
+<text x="900.0" y="667.0" class="label" text-anchor="middle">0 hot days</text>
+</svg>

@@ -1,0 +1,141 @@
+id: 05_compare_and_save
+title: Compare places and save your work
+target_length_s: 240
+voices:
+  narrator: en-IN-NeerjaNeural
+  learner: en-IN-PrabhatNeural
+intro_card:
+  title: Compare places and save your work
+  subtitle: Building a portfolio, comparing it, and coming back later
+setup:
+  - { do: goto, url: "/" }
+  - { do: dismiss_overlays }
+segments:
+  - id: s01
+    beats:
+      - say: "My organisation works in several districts. Can I compare them all at once?"
+        voice: learner
+        drift: true
+      - say: "Yes. We'll build a portfolio, compare it side by side, download the results, and save the work for later."
+        drift: true
+
+  - id: s02
+    beats:
+      - say: "Start by choosing places. Open Administrative Analysis, and pick Karnataka."
+        spotlight: { role: button, name: "Select State(s)" }
+        spotlight_after: true
+        act_after: 1.4
+        actions:
+          - { do: click, target: { label: "Expand administrative analysis" }, optional: true }
+          - { do: select, target: { role: button, name: "Select State(s)" }, option: "Karnataka" }
+      - say: "Then three districts. Bengaluru Urban, Mysuru, and Dharwad."
+        spotlight: { role: button, name: "Select District(s)" }
+        act_after: 0.4
+        actions:
+          - { do: select_many, target: { role: button, name: "Select District(s)" }, options: [ "Bengaluru Urban", "Mysuru", "Dharwad" ], close_after: true }
+        expect: [ "3 districts in 1 State" ]
+      - say: "Can I mix districts from different States?"
+        voice: learner
+      - say: "You can. The previous video shows how, step by step."
+
+  - id: s03
+    beats:
+      - say: "Now click Add to Analysis. This is the key step. It adds the places you've chosen to your portfolio."
+        spotlight: { role: button, name: "Add to Analysis", exact: true }
+        act_after: 1.6
+        actions:
+          - { do: click, target: { role: button, name: "Add to Analysis", exact: true } }
+        expect: [ "3 districts added to your portfolio." ]
+
+  - id: s04
+    beats:
+      - say: "Where did they go?"
+        voice: learner
+      - say: "To My Analysis, in the panel on the right."
+        act_after: 0.4
+        actions:
+          - { do: open_right_panel, tab: "My Analysis" }
+        expect: [ "My Portfolio" ]
+      - say: "Under My Portfolio, you'll see your three districts. Use the cross to remove one, or Clear Portfolio to start over."
+        spotlight: { text: "My Portfolio", grow: true }
+
+  - id: s05
+    beats:
+      - say: "Below it is Compare Portfolio."
+        spotlight: { text: "Compare Portfolio", grow: true }
+        spotlight_after: true
+        actions:
+          - { do: scroll, target: { text: "Compare Portfolio" }, align: start }
+      - say: "Choose a Risk Domain and one or more metrics. Then tick the scenarios and periods you want."
+        spotlight: { text: "Select Risk Domain to compare", grow: true }
+      - say: "Could I compare a worse future, further ahead?"
+        voice: learner
+      - say: "Let's add the Pessimistic scenario, and End century, to what we already have."
+        act_after: 0.8
+        actions:
+          - { do: click, target: { role: checkbox, name: "Pessimistic" } }
+          - { do: click, target: { role: checkbox, name: "End century" } }
+
+  - id: s06
+    beats:
+      - say: "The Table lists every place, with its value, its baseline, and the change. Each row is one place, in one scenario and one period."
+        act_after: 0.3
+        actions:
+          - { do: click, target: { text: "Table" } }
+          - { do: scroll, target: { text: "District Name" }, align: center }
+          - { do: scroll, target: { text: "Absolute Change" }, align: center }
+        spotlight: { text: "Index Value", expand: [ 4, 200, 4, 6 ] }
+        spotlight_after: true
+        expect: [ "Index Value", "Level of Change" ]
+      - say: "Is there a quicker way to see which stands out?"
+        voice: learner
+      - say: "Open Visualizations. It shows the same results as a grid of colours, with one tab for each period."
+        act_after: 0.4
+        actions:
+          - { do: click, target: { text: "Visualizations" } }
+          - { do: wait, s: 1.0 }
+          - { do: scroll, target: { contains: "Portfolio Comparison: Score" }, align: start }
+        expect: [ "Portfolio Comparison" ]
+      - say: "And Download Reports saves the table, the colour grid, or both, for your own reports."
+        act_after: 0.4
+        actions:
+          - { do: click, target: { text: "Download Reports" } }
+        expect: [ "Download Table", "Download Visualization", "Download All" ]
+
+  - id: s07
+    beats:
+      - say: "Will all this be gone when I close the browser?"
+        voice: learner
+      - say: "Not if you save it. Click Save Analysis, in the Spatial Panel."
+        spotlight: { role: button, name: "Save Analysis", exact: true }
+        act_after: 1.6
+        actions:
+          - { do: click, target: { role: button, name: "Save Analysis", exact: true } }
+      - say: "Give it a name, and save."
+        act_after: 0.3
+        actions:
+          - { do: type, target: { css: "input[type=\"text\"]" }, value: "Karnataka heat check, {stamp}", cps: 8, clear_first: true }
+          - { do: click, target: { role: button, name: "Save Analysis", exact: true, within: dialog } }
+      - say: "Next time you sign in, look under Saved Analysis, in My Analysis. Your places and filters come back, just as you left them."
+        spotlight: { contains: "Karnataka heat check, {stamp}", expand: [ 4, 6, 4, 6 ] }
+        spotlight_after: true
+        actions:
+          - { do: scroll, target: { text: "Saved Analysis" }, align: start }
+        expect: [ "Karnataka heat check, {stamp}" ]
+
+  - id: s08
+    beats:
+      - say: "So, choose places, add them to your analysis, compare, download, and save."
+        drift: true
+      - say: "What about my own sites, like our offices?"
+        voice: learner
+        drift: true
+      - say: "That's the next video. We'll use their coordinates."
+        drift: true
+        hold: 1.2
+
+review_notes:
+  - "Live build 2026-12-11: Administrative Analysis starts collapsed (s02 opens it); Saved Analysis is a section inside My Analysis (already open after saving); the period is End century; the Heatmap tab is now Visualizations."
+  - "Each take leaves a saved analysis on the shared login (user ruling 2026-12-10). Since 2026-12-13 its name carries the take's date and time ('Karnataka heat check, 13 Dec 08:14'): the app refuses a second analysis with the same name, which had left the save dialog open with an error in the 2026-12-12 render."
+  - "The Save dialog's name field has no label. It is prefilled 'My Analysis - <date>', so s07.3 takes the last visible text input and clears it first."
+  - "'Change Percentile' and 'Level of Change' are not explained (user ruling 2026-12-10)."

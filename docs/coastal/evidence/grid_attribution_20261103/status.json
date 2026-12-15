@@ -1,0 +1,94 @@
+{
+  "change_id": "CHG-0800",
+  "working_snapshot": "80c5ca2 plus uncommitted CHG-0800",
+  "original_change_commit": "80c5ca2",
+  "real_sfincs_additional_runs": 1,
+  "control_invariants_passed": 7,
+  "output_checks_passed": 15,
+  "pytest_passed": 156,
+  "controlled_refinement_limit_met": true,
+  "native_grid_convergence_established": false,
+  "scientifically_validated": false,
+  "vertical_reference_fully_resolved": false,
+  "subgrid_workflow_implemented": false,
+  "manual_map_review": "Three panels inspected; frozen grid preserves coarse flood pattern; native fine input case differs substantially. No quantitative Climate Central agreement claimed.",
+  "graphify_update": "Bounded 30 second retry timed out (124); MANIFEST updated.",
+  "files": {
+    "area_summary.csv": {
+      "sha256": "6e70616c083e75bb80a0ccf297890d723f6b98ce86759c449e8576d87995caac",
+      "bytes": 124
+    },
+    "config.json": {
+      "sha256": "20c2d28dfb70428b087c6df1b79ce1eefb079ac02c07e48616f103fe01111fdd",
+      "bytes": 7150
+    },
+    "controlled_refinement.png": {
+      "sha256": "ab29297fb677f35e1e7d74ba28dc6c100b5d04e1e60b66c239b2813d29ffca1e",
+      "bytes": 172871
+    },
+    "executed.json": {
+      "sha256": "31d05a9a5b3237f56258b39d79140f8f498ec0cd32cbf5c1c1f32db3a7c67485",
+      "bytes": 2787
+    },
+    "execution.log": {
+      "sha256": "296956793d2f8f62256aa3646fef49b5b4e64c40e829402ed9d39803af0b88e4",
+      "bytes": 177
+    },
+    "experiment.json": {
+      "sha256": "971e66ae2a730a2b7befeddfc8c8f07094e93c00296ab45a89c0b04cc9ac45e3",
+      "bytes": 14080
+    },
+    "graphify-update.log": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "grid_attribution.json": {
+      "sha256": "30f2a6700b44e976a7d2f757c585d752f0b1aaa9904246ff0905eed1aed3cc14",
+      "bytes": 4767
+    },
+    "outputs/blocks.csv": {
+      "sha256": "79b498eca64e4fe2581c4a0815d1ec8d7726cd6f2398baf0d5e7bdd20f6ab1d2",
+      "bytes": 1950
+    },
+    "outputs/depth_validity.tif": {
+      "sha256": "b2b9b91143d0ad7b7f9a8f36ddd0de0493f1666bf2c11af99df0d4a1c03beb76",
+      "bytes": 3015
+    },
+    "outputs/districts.csv": {
+      "sha256": "62295d63ac2ecb5b55f342a68fc2043244e2ef6aca0274b903546b8dbb4d334c",
+      "bytes": 1396
+    },
+    "outputs/inundation_extent.tif": {
+      "sha256": "3d9bcd9877820b4674d7e64ec24db5bf70bfd7b5ca3d8b12ac4d9384da7a2174",
+      "bytes": 3226
+    },
+    "outputs/max_depth_m.tif": {
+      "sha256": "5f93dc0f965e76f10ccd7bd52b5c8050d4f9ceb462d6f650d17d5c0bb9e39eb5",
+      "bytes": 21006
+    },
+    "outputs/provenance.json": {
+      "sha256": "e0f770e20632ad31d6485f3d53c2d8a679fe76e3a2903010878e7c492e47f807",
+      "bytes": 6255
+    },
+    "prepared.json": {
+      "sha256": "e3555885a6e6d7530fcbfed50bd71803afffcf9eb032264a6697e9f42b5c2992",
+      "bytes": 14432
+    },
+    "sfincs.inp": {
+      "sha256": "ed504dc6c9ee24d1d3ff6c9d895f29256fd074b641c82e228d7e7030e18d41b9",
+      "bytes": 1629
+    },
+    "solver.log": {
+      "sha256": "e9cadd99de0d8112f0d7b882eb41b62f285d761e2edd94581feb62c31981ce5f",
+      "bytes": 3199
+    },
+    "specification.yml": {
+      "sha256": "a4e6aab8aafc56b1e4336b11d79c749f46f0d20237dcfde9bcfe03bf5822c705",
+      "bytes": 336
+    },
+    "tests.log": {
+      "sha256": "8014952d30b390cb4f77403a7ad3cfef5968c6d76add3df109d46dda71ba06c5",
+      "bytes": 8807
+    }
+  }
+}

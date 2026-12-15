@@ -1,0 +1,6 @@
+{
+  "method": "WorldCover permanent-water fraction averaged onto native GEBCO cells; >50% water compared with TID=0 land",
+  "majority_water_cells": 1577,
+  "majority_water_but_gebco_land_cells": 214,
+  "interpretation": "water geometry diagnostic only; includes rivers/lakes, not an approved marine classification"
+}

@@ -1,0 +1,17 @@
+# Session state = credentials-equivalent. Never commit.
+.auth/
+# Run artifacts (screenshots, DOM dumps, console logs) are large + transient.
+runs/
+# Node noise if a local install ever happens here.
+node_modules/
+# Isolated video tooling for the tutorial recorder (static ffmpeg via imageio-ffmpeg).
+.venv-video/
+# Local open TTS models (PyTorch + qwen-tts) for tutorial narration.
+.venv-tts/
+# Tutorial music library: audio is large and regenerable from qa/music/README.md, so only the README is tracked.
+music/*.wav
+music/*.mp3
+music/*.json
+# Tutorial voice recordings are personal data (speaker consent on file): never commit audio.
+voices/*
+!voices/README.md

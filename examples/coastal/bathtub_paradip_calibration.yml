@@ -1,0 +1,49 @@
+change_id: CHG-0811
+# Paths are relative to this file. Outputs go to an ignored scratch directory.
+work_dir: ../../scratch/coastal/bathtub_calibration_20261106_union
+# Open water = union of both products' water masks (a creek in either counts).
+# The first run without the union (each product's own mask) is retained in
+# scratch/coastal/bathtub_calibration_20261106_ownmask: DeltaDTM's own mask
+# misses creeks and under-floods by ~90% against SFINCS.
+# Same 0.44 x 0.42 degree window as the CHG-0807 expanded native sources.
+bounds_wgs84: [86.43, 20.06, 86.87, 20.48]
+centre_lonlat: [86.65, 20.27]
+reporting_width_m: 15000
+depth_threshold_m: 0.10
+# A 200 m SFINCS cell counts as wet in the method when at least this share of
+# its method land is wet; used only for the cell-agreement (CSI) score.
+cell_wet_fraction: 0.5
+# Candidate inland drop rates, metres of water surface per km travelled.
+rates_m_per_km: [0.0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.8, 1.0, 1.25, 1.5, 2.0]
+terrains:
+  gedtm30:
+    kind: gedtm30          # mask value 2 = water; ocean = largest edge-connected water body
+    terrain: ../../scratch/coastal/domain_native_20261105_v4/terrain.tif
+    mask: ../../scratch/coastal/domain_native_20261105_v4/terrain_mask.tif
+    union_water_with: deltadtm
+  deltadtm:
+    kind: deltadtm         # Copernicus WBM classes: 1 ocean, 2 lake, 3 river; 255 clipped at 30 m
+    terrain: ../../scratch/coastal/deltadtm_20261105_v4/terrain_N20E086.tif
+    mask: ../../scratch/coastal/deltadtm_20261105_v4/mask_N20E086.tif
+    union_water_with: gedtm30
+# effective_peak_m is the SFINCS boundary peak in the terrain's EGM2008 reference
+# (total level above assumed 1995-2014 MSL + 0.658052 m MSL-above-geoid offset).
+cases:
+  - {name: gedtm_rp100_24km, terrain: gedtm30, role: fit, effective_peak_m: 2.192052040024792,
+     sfincs: ../../docs/coastal/evidence/reference_cases_20261104/rp100_no_slr/outputs}
+  - {name: gedtm_level200_24km, terrain: gedtm30, role: fit, effective_peak_m: 2.658052040024792,
+     sfincs: ../../docs/coastal/evidence/forcing_ladder_20261105/level_200/outputs}
+  - {name: gedtm_level250_24km, terrain: gedtm30, role: fit, effective_peak_m: 3.158052040024792,
+     sfincs: ../../docs/coastal/evidence/forcing_ladder_20261105/level_250/outputs}
+  - {name: gedtm_level300_24km, terrain: gedtm30, role: fit, effective_peak_m: 3.658052040024792,
+     sfincs: ../../docs/coastal/evidence/forcing_ladder_20261105/level_300/outputs}
+  - {name: gedtm_level400_24km, terrain: gedtm30, role: fit, effective_peak_m: 4.658052040024792,
+     sfincs: ../../docs/coastal/evidence/forcing_ladder_20261105/level_400/outputs}
+  - {name: gedtm_level225_24km, terrain: gedtm30, role: holdout, effective_peak_m: 2.908052040024792,
+     sfincs: ../../docs/coastal/evidence/forcing_ladder_20261105/level_225_withheld/outputs}
+  - {name: gedtm_level400_40km, terrain: gedtm30, role: holdout, effective_peak_m: 4.658052040024792,
+     sfincs: ../../docs/coastal/evidence/domain_diagnostics_20261105/high_level_40km/outputs}
+  - {name: delta_rp100_24km, terrain: deltadtm, role: holdout, effective_peak_m: 2.192052040024792,
+     sfincs: ../../docs/coastal/evidence/terrain_20261105/deltadtm_land/outputs}
+  - {name: delta_rp100_40km, terrain: deltadtm, role: holdout, effective_peak_m: 2.192052040024792,
+     sfincs: ../../docs/coastal/evidence/domain_diagnostics_20261105/delta_rp100_40km/outputs}

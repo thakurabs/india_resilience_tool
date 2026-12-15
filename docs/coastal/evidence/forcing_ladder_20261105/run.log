@@ -1,0 +1,30 @@
+Processing level_200
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+Completed level_200 in 58.5s
+Processing level_250
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+Completed level_250 in 61.6s
+Processing level_300
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+Completed level_300 in 62.4s
+Processing level_400
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+Completed level_400 in 68.0s
+Processing level_225_withheld
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+Completed level_225_withheld in 62.4s

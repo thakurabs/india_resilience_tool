@@ -1,0 +1,6 @@
+record_id,agency_id,station_name,latitude,longitude
+,,,degrees_north,degrees_east
+cochin-174-ind-uhslc_fd,UHSLC_FD,Cochin,9.967,76.267
+minicoy-153-ind-uhslc_fd,UHSLC_FD,Minicoy,8.117,73.05
+port_blair-908-ind-uhslc_fd,UHSLC_FD,Port_Blair,11.683,92.767
+vishakhapatnam-157-ind-uhslc_fd,UHSLC_FD,Vishakhapatnam,17.683,83.283

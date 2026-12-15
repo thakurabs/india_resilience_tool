@@ -1,0 +1,11 @@
+change_id: CHG-0804
+parent_spec: paradip_experiment.yml
+parent_config: ../../scratch/coastal/paradip_reference_cases_20261104/rp100_no_slr/config.json
+work_dir: ../../scratch/coastal/paradip_forcing_ladder_20261105
+cases:
+- {name: level_200, kind: level, peak_above_reference_msl_m: 2.0}
+- {name: level_250, kind: level, peak_above_reference_msl_m: 2.5}
+- {name: level_300, kind: level, peak_above_reference_msl_m: 3.0}
+- {name: level_400, kind: level, peak_above_reference_msl_m: 4.0}
+- {name: level_225_withheld, kind: level, peak_above_reference_msl_m: 2.25, role: withheld}
+interpolation: {low: level_200, high: level_250, withheld: level_225_withheld}

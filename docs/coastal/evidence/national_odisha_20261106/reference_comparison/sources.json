@@ -1,0 +1,25 @@
+{
+  "change_id": "CHG-0815",
+  "retrieved": "2026-11-06",
+  "aqueduct_floods_v2": {
+    "index": "https://aqueduct.wridata.org/AqueductFloods20/index.html",
+    "dataset_page": "https://datasets.wri.org/datasets/aqueduct-floods-hazard-maps",
+    "local_dir": "scratch/coastal/refs_20261106/aqueduct (git-ignored)",
+    "files_sha256": {
+      "inuncoast_historical_nosub_hist_rp0001_5.tif": "cf60d820ee9a8f87808fddc74054ec8443dfa68db164f4abb8dacb98833a2933",
+      "inuncoast_historical_nosub_hist_rp0100_0.tif": "03886accac54b4a6f7ebaff05e657aea115f05714d2376029edc3629ac871cb1",
+      "inuncoast_rcp8p5_nosub_2050_rp0100_0.tif": "79dee0e9761393223ce8fc1d9a1fcd4a71f5fc213053801eded703cb62234a52"
+    },
+    "notes": "30 arc-second (about 1 km) coastal inundation depth, m; no subsidence; 2050 uses RCP8.5"
+  },
+  "khairnar_2026": {
+    "citation": "Khairnar G., Mahendra R.S., Mohanty P.C., Joseph S., Nair T.M.B. (2026). Assessment of coastal exposure of climate-driven oceanic hazards along the East Coast of India using geospatial techniques. Scientific Reports 16, 23427.",
+    "doi": "10.1038/s41598-026-52919-4",
+    "full_text_route": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC13408968/fullTextXML (PMC web page serves a reCAPTCHA to scripts)",
+    "table_2_paradip": "mean tidal range 2.51 m; extreme water level 5.34 +/- 0.27 m; SLR 2.33 +/- 0.76 mm/yr (1966-2021); total 100-yr flooding level 6 m"
+  },
+  "incois_tr04_2025": "https://incois.gov.in/documents/Reports/TechnicalReports/TR_ESSO-INCOIS-OMDA-TR-04%282025%29_20250725114934.pdf (sha256 4ce91178420eb38ce9e62c8baacdc776ca6a9a8f7f07f7e377ec6f918ddfd471)",
+  "unnikrishnan_2004": "Unnikrishnan A.S., Sundar D., Blackman D. (2004). Analysis of extreme sea level along the east coast of India. J. Geophys. Res. Oceans. doi:10.1029/2003JC002217 (value as recorded in docs/coastal/paradip-priority-followup.md)",
+  "psmsl_1161": "https://psmsl.org/data/obtaining/stations/1161.php ; https://psmsl.org/data/obtaining/rlr.diagrams/1161.php",
+  "khristodas_2022": "https://www.researchgate.net/publication/362325981_ASSESSMENT_OF_CLIMATE-INDUCED_SEA-LEVEL_RISE_SCENARIOS_AND_ITS_INUNDATION_IN_COASTAL_ODISHA_INDIA (values as reported in search results: 992.7 km2 at 0.5 m and 1720.1 km2 at 1 m SLR; full text not read)"
+}

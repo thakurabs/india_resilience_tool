@@ -1,0 +1,14 @@
+change_id: CHG-0805
+parent_spec: paradip_experiment.yml
+parent_config: ../../scratch/coastal/paradip_reference_cases_20261104/rp100_no_slr/config.json
+work_dir: ../../scratch/coastal/paradip_terrain_20261105
+cases:
+- name: deltadtm_land
+  kind: terrain
+  sources:
+    terrain:
+      path: ../../scratch/coastal/deltadtm_20261105_v4/terrain_N20E086.tif
+      sha256: fc3a24f96970440f28caf5b6a701e425feef996b79aacb4b4cfd16dd359a1b73
+    mask:
+      path: ../../scratch/coastal/deltadtm_20261105_v4/mask_N20E086.tif
+      sha256: 811805cff7011f8706e7ee5021730ebd7d9666a2ac0cc9fc1a565e2d937caf0b

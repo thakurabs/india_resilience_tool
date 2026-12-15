@@ -1,0 +1,106 @@
+{
+  "synthetic": false,
+  "work_dir": "run",
+  "scenario": {
+    "ssp": "ssp585",
+    "year": 2050,
+    "return_period_years": 100,
+    "slr_quantile": 0.5
+  },
+  "depth_threshold_m": 0.1,
+  "minimum_coverage": 0.95,
+  "connectivity_ceiling_m": 15,
+  "connectivity_rationale": "24000 m envelope with four-neighbour water/lowland connectivity and ocean perimeter seeds; no administrative clipping. Disconnected water excluded; ceiling 15 m. Land-edge wetting assessed in report.",
+  "initial_water_level_m": 1.2620520399297972,
+  "maximum_slr_distance_m": 30000,
+  "slr_location_id": 1161,
+  "references": {
+    "terrain_datum": "EGM2008",
+    "water_level_datum": "EGM2008",
+    "initial_datum": "EGM2008",
+    "model_datum": "EGM2008",
+    "datum_evidence": "DTU21 WGS84 MSS minus EGM2008 geoid, plus model epoch difference 0.0039000001270323888; unresolved permanent-tide and nominal bathymetry references flagged. Model labels describe the assumed frame, not a resolved conversion.",
+    "slr_baseline": "1995-2014",
+    "event_slr_reference_year": "1995-2014",
+    "status": "unresolved_sensitivity",
+    "unresolved_transformations": [
+      "DTU21 global permanent-tide convention is not established by the inspected metadata; nominal h_MSS minus geoid is an assumption tested at +/-0.2 m.",
+      "GEBCO nominal MSL is heterogeneous and its local epoch/chart-datum residuals are not measured.",
+      "Relative/geocentric mean-surface and local land-motion treatment is approximate; no subsidence correction has been calibrated."
+    ],
+    "sensitivity_offset_m": 0,
+    "sensitivity_rationale": "Explicit +/- datum perturbations are stress tests, not confidence bounds; no publication/readiness claim."
+  },
+  "event": {
+    "units": "m",
+    "timezone": "UTC",
+    "start": "2020-01-01T00:00:00+00:00",
+    "stop": "2020-01-06T00:00:00+00:00",
+    "duration_seconds": 432000,
+    "return_period_years": 100,
+    "return_level_m": 2.192052040024792,
+    "return_level_source": "Author COAST-RP table, HGRAPHER revision 629ef2850b8371d0bfe862bbbf0bbef2d62cf2a1, station 18320: 1.534 m above SLR-free MSL; model reference offset 0.658052040024792 m. This is a distribution-based design scenario, not a historical RP assignment.",
+    "shape_source": "CDS GTSMv3 total 10-min minus hourly surge (linearly interpolated) minus 1999 annual mean; compact prescribed cosine surge added, tide unscaled.",
+    "shape_description": "{\"shape\": \"compact cosine bell\", \"surge_amplitude_m\": 0.752496446739987, \"surge_full_support_hours\": 36, \"surge_peak_hours_from_start\": 53.0, \"tide_phase_shift_hours\": 6, \"initial_surge_m\": 0.0, \"final_surge_m\": 0.0, \"design_peak_m_above_slr_free_msl\": 1.534, \"duration_is_prescribed_not_validated\": true}; source dates shifted to an arbitrary simulation clock; stationary future storms; initial sea connectivity, no rainfall/river discharge/waves.",
+    "future_storm_assumption": "stationary design event; additive relative SLR only"
+  },
+  "maximum_forcing_gap_seconds": 600,
+  "map_interval_seconds": 3600,
+  "timeout_seconds": 7200,
+  "solver": {
+    "version": "SFINCS 2.3.0 mt Faber",
+    "sha256": "7919d50399900fba8358cdf52f3ddd163309eb796953beb72437ae125a5ef850"
+  },
+  "inputs": {
+    "terrain": {
+      "path": "inputs/terrain.tif",
+      "units": "m",
+      "source": "GEDTM30 v1.2 EGM2008 predicted land terrain (CC BY 4.0, https://zenodo.org/records/18887460); GEBCO2026 supported negative bathymetry; unsupported connected channel beds explicitly assumed 2/5/10 m below nominal DTU21 mean surface."
+    },
+    "roughness": {
+      "path": "inputs/roughness.tif",
+      "units": "s m-1/3",
+      "source": "ESA WorldCover 2021 v200; official HydroMT-SFINCS 1.2.1 esa_worldcover_mapping.csv values, explicit configuration table; marine n=0.02 s m-1/3."
+    },
+    "marine": {
+      "path": "inputs/marine.tif",
+      "source": "Coast-connected union of GEDTM provider water and ESA WorldCover water fractions >=0.25; disconnected water excluded; resolution dependence tested."
+    },
+    "domain": {
+      "path": "inputs/domain.geojson",
+      "source": "Physical coast-connected valid terrain below 15 m in a 24 km envelope, tested against 20 km; no administrative clipping."
+    },
+    "boundary": {
+      "path": "inputs/boundary.geojson",
+      "source": "All supported negative-bathymetry marine perimeter cells; uniform small-domain forcing from station18320, no rainfall or river-discharge contribution."
+    },
+    "hydrograph": {
+      "path": "inputs/hydrograph.csv",
+      "source": "COAST-RP author table from https://github.com/jobdullaart/HGRAPHER/tree/629ef2850b8371d0bfe862bbbf0bbef2d62cf2a1 plus CDS tidal decomposition and prescribed compact cosine surge, 18/36/72-hour support and phase sensitivity; not COAST-HG reproduction."
+    },
+    "slr": {
+      "path": "../../source_qualification_20261103/paradip_ar6_adapter_all_quantiles.csv",
+      "source": "NASA/IPCC AR6 total regional SSP585 medium confidence; location1161, median2050=189 mm above1995\u20132014; exact adapter CSV, no extrapolation."
+    },
+    "blocks": {
+      "path": "../blocks.geojson",
+      "source": "IRT canonical LGD block polygons intersecting the physical model envelope; full polygons and IDs retained, partial coverage flagged."
+    },
+    "districts": {
+      "path": "../districts.geojson",
+      "source": "IRT canonical LGD districts; direct raster intersection statistics on full polygons, partial coverage flagged."
+    }
+  },
+  "initial_condition_mode": "coast_connected",
+  "experiment_purpose": "reference_sensitivity",
+  "quality_flags": [
+    "ASSUMED_CHANNEL_BED",
+    "NOMINAL_GEBCO_MSL",
+    "UNIFORM_COASTAL_BOUNDARY",
+    "PRESCRIBED_SURGE_SHAPE",
+    "COASTAL_TERRAIN_NOT_LOCALLY_VALIDATED",
+    "COARSE_GRID_CHANNEL_REPRESENTATION"
+  ],
+  "solver_depth_tolerance_m": 0.001,
+  "allow_shallow_censored_nodata": true
+}

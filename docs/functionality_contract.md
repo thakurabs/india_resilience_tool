@@ -68,7 +68,6 @@ These scripts count as “functionality” even if they are not part of the Stre
 After cleanup, they must remain runnable (relocated under `tools/`):
 - Index computation pipeline:
   - `python -m tools.pipeline.compute_indices_multiprocess ...`
-  - `python -m tools.pipeline.compute_indices ...` (single-process / debug)
 - Master CSV builder:
   - `python -m tools.pipeline.build_master_metrics ...`
 - Diagnostics / sanity checks:

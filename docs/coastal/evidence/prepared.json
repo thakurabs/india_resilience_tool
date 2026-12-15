@@ -1,0 +1,180 @@
+{
+  "created_utc": "2026-10-31T23:46:48.141097+00:00",
+  "identity": {
+    "config_sha256": "af614fe6ddf485d6aa3f6ee8983eedb12e3b4f132499886d66f6606ccf923ddc",
+    "sources": {
+      "terrain": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/functional_20261031/terrain.tif",
+        "source": "IRT deterministic synthetic functional test; not real pilot data",
+        "units": "m",
+        "sha256": "0c12fed18d958b2e8108fa6bdd9840b656d986c6b5cf4914fbf92b952a442847"
+      },
+      "roughness": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/functional_20261031/roughness.tif",
+        "source": "IRT deterministic synthetic functional test; not real pilot data",
+        "units": "s m-1/3",
+        "sha256": "8de55d5d9b64003a5c0a6f3163cf44101001709740916dbc0874fc4cf29f150c"
+      },
+      "marine": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/functional_20261031/marine.tif",
+        "source": "IRT deterministic synthetic functional test; not real pilot data",
+        "sha256": "0cde8e72c84fa6994615aba79bea907b2dc16cab2e78b6c83b7f90b3dc2403fe"
+      },
+      "domain": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/functional_20261031/domain.geojson",
+        "source": "IRT deterministic synthetic functional test; not real pilot data",
+        "sha256": "b587ad72ebb75f0e2b430ae106b75a3027f62f62027f29b992982bc988d24f1a"
+      },
+      "boundary": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/functional_20261031/boundary.geojson",
+        "source": "IRT deterministic synthetic functional test; not real pilot data",
+        "sha256": "2ba539ef519fea98be40aac0e6fcb3ba3fc522a570db7af9ca1d6744af0e6ddb"
+      },
+      "blocks": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/functional_20261031/blocks.geojson",
+        "source": "IRT deterministic synthetic functional test; not real pilot data",
+        "sha256": "7996d89e055f07ba3ca037d19eb226cba4535f8b9e1baff97ac49bc6641cb74b"
+      },
+      "districts": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/functional_20261031/districts.geojson",
+        "source": "IRT deterministic synthetic functional test; not real pilot data",
+        "sha256": "a5714e482aeb457c9206bc98f1689ebf257abc097927985a2d8540701e0a2946"
+      },
+      "hydrograph": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/functional_20261031/hydrograph.csv",
+        "source": "IRT deterministic synthetic functional test; not real pilot data",
+        "sha256": "36ea8b62ad9000d07f56e0effbe2bf3d670dcf4825b6c2885362fdf7c02e7c64"
+      },
+      "slr": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/functional_20261031/slr.csv",
+        "source": "IRT deterministic synthetic functional test; not real pilot data",
+        "sha256": "b1697f45914d7896ab70743dc0071d5042294358f24bd003f240a2bad6f39c5c"
+      }
+    }
+  },
+  "effective_configuration": {
+    "synthetic": true,
+    "work_dir": "/mnt/d/projects/india_resilience_tool/scratch/coastal/functional_20261031/run",
+    "inputs": {
+      "terrain": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/functional_20261031/terrain.tif",
+        "source": "IRT deterministic synthetic functional test; not real pilot data",
+        "units": "m"
+      },
+      "roughness": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/functional_20261031/roughness.tif",
+        "source": "IRT deterministic synthetic functional test; not real pilot data",
+        "units": "s m-1/3"
+      },
+      "marine": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/functional_20261031/marine.tif",
+        "source": "IRT deterministic synthetic functional test; not real pilot data"
+      },
+      "domain": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/functional_20261031/domain.geojson",
+        "source": "IRT deterministic synthetic functional test; not real pilot data"
+      },
+      "boundary": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/functional_20261031/boundary.geojson",
+        "source": "IRT deterministic synthetic functional test; not real pilot data"
+      },
+      "blocks": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/functional_20261031/blocks.geojson",
+        "source": "IRT deterministic synthetic functional test; not real pilot data"
+      },
+      "districts": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/functional_20261031/districts.geojson",
+        "source": "IRT deterministic synthetic functional test; not real pilot data"
+      },
+      "hydrograph": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/functional_20261031/hydrograph.csv",
+        "source": "IRT deterministic synthetic functional test; not real pilot data"
+      },
+      "slr": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/functional_20261031/slr.csv",
+        "source": "IRT deterministic synthetic functional test; not real pilot data"
+      }
+    },
+    "scenario": {
+      "ssp": "ssp585",
+      "year": 2050,
+      "return_period_years": 100,
+      "slr_quantile": 0.5
+    },
+    "depth_threshold_m": 0.1,
+    "minimum_coverage": 0.99,
+    "connectivity_ceiling_m": 10,
+    "connectivity_rationale": "Artificial open western ocean; retain four-neighbour connected terrain below 10 m; administrative boundaries are reporting only.",
+    "initial_water_level_m": 0,
+    "maximum_slr_distance_m": 200000,
+    "slr_location_id": "synthetic_paradip",
+    "references": {
+      "terrain_datum": "SYNTHETIC_MSL",
+      "water_level_datum": "SYNTHETIC_MSL",
+      "initial_datum": "SYNTHETIC_MSL",
+      "model_datum": "SYNTHETIC_MSL",
+      "datum_evidence": "All artificial elevations constructed on one arbitrary datum; no transformation",
+      "slr_baseline": "1995-2014",
+      "event_slr_reference_year": 2020
+    },
+    "event": {
+      "units": "m",
+      "timezone": "UTC",
+      "start": "2020-01-01T00:00:00Z",
+      "stop": "2020-01-01T01:00:00Z",
+      "duration_seconds": 3600,
+      "return_period_years": 100,
+      "return_level_m": 1.5,
+      "return_level_source": "Artificial 1.5 m peak labelled RP100 for plumbing only; no frequency inference",
+      "shape_source": "Analytic synthetic sin-squared pulse sampled every 300 s",
+      "shape_description": "1 hour sin-squared pulse, zero at endpoints, peak at 30 min",
+      "future_storm_assumption": "stationary design event; additive relative SLR only"
+    },
+    "maximum_forcing_gap_seconds": 300,
+    "map_interval_seconds": 300,
+    "timeout_seconds": 120,
+    "solver": {
+      "version": "SFINCS 2.3.0 mt Faber",
+      "sha256": "7919d50399900fba8358cdf52f3ddd163309eb796953beb72437ae125a5ef850"
+    },
+    "_config_path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/functional_20261031/config.json",
+    "_config_sha256": "af614fe6ddf485d6aa3f6ee8983eedb12e3b4f132499886d66f6606ccf923ddc"
+  },
+  "software": {
+    "hydromt_sfincs": "1.2.1",
+    "hydromt": "0.10.1",
+    "numpy": "1.26.4",
+    "pandas": "2.2.3",
+    "rasterio": "1.4.3",
+    "geopandas": "1.0.1",
+    "pyproj": "3.7.2",
+    "xarray": "2024.10.0",
+    "netCDF4": "1.7.4"
+  },
+  "python": "3.11.17 (main, Oct  7 2026, 00:02:24) [GCC 15.3.0]",
+  "slr_increment_m": 0.2,
+  "active_cells": 239,
+  "land_cells": 203,
+  "quality_flags": [
+    "SYNTHETIC_NOT_SCIENTIFICALLY_VALIDATED"
+  ],
+  "steps": [
+    "validate references and full event",
+    "subtract AR6 event baseline from target",
+    "four-neighbour coastal connectivity",
+    "HydroMT regular-grid model write"
+  ],
+  "model_files": {
+    "gis/bnd.geojson": "9fc15427a8b83a371c98ab37f5abc4f0b99842d623581dc59b0dd27afa62e0bf",
+    "gis/dep.tif": "e86f61d05a7223b8947f2d94c33c9107daa8a86cffb602979cdf6224982e7909",
+    "gis/manning.tif": "6549f919f861ef4b681218aae030443ebb24b8427df706565b8ba9716a2cc32f",
+    "gis/msk.tif": "12ba6cb656797e7da4150d8e6fcf90aac9c0c3bb061b3b4e0c1c6c0df9cde6b6",
+    "sfincs.bnd": "a821815cd55b4d6efadde775cf6bf180af38772968d4cc382c228fdc5b9853e0",
+    "sfincs.bzs": "6acd898e4ba61bf8041646e3c11f8e1c5ad40736b1525adc6e597157f3fb397a",
+    "sfincs.dep": "c6b93c0774231cf90346708a7a9c41cf13d37606e537431f41330bae0207a142",
+    "sfincs.ind": "f55f9153c329a1c3edd2c145ebddcea6252e6def2ec5055fe593373b2ab6b226",
+    "sfincs.inp": "50748336b502a9c6b1d5a2e1777af46d6c0f121360bb2c890693702a74e605db",
+    "sfincs.man": "5345611c21285c6aa7f7c0f982c656759f428862000260e4c71d72f5396d6837",
+    "sfincs.msk": "01a296e7bc3b93d98d1c2a0dd8c307e40300499b069d68ef4fed3988bd5a779e"
+  }
+}

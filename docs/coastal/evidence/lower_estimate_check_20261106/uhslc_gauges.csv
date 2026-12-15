@@ -1,0 +1,4 @@
+gauge,uhslc_id,complete_years,first_year,last_year,observed_yearly_max_mean_m,observed_highest_m,observed_highest_year,gev_rp100_m,gev_rp100_bootstrap_p5_m,gev_rp100_bootstrap_p95_m,gtsm_era5_rp1,gtsm_era5_rp100
+Visakhapatnam,157,11,2012,2024,1.278,1.631,2017,1.957,1.396,136592776.841,0.973,1.083
+Cochin,174,10,2012,2022,0.725,1.1,2012,1.189,0.802,4.063,0.725,0.818
+Minicoy,153,3,2012,2014,0.752,0.763,2012,0.818,0.745,0.818,0.568,0.604

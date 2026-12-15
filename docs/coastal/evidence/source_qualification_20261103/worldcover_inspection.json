@@ -1,0 +1,335 @@
+{
+  "source_url": "https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_N18E084_Map.tif",
+  "checked_utc": "2026-11-03T04:31:54.538819+00:00",
+  "bbox_wgs84": [
+    86.5299,
+    20.1567,
+    86.7699,
+    20.3832
+  ],
+  "vertical_transformation_applied": false,
+  "crs": "EPSG:4326",
+  "source_shape": [
+    36000,
+    36000
+  ],
+  "source_bounds": [
+    84.0,
+    18.0,
+    87.0,
+    21.0
+  ],
+  "crop_bounds": [
+    86.52983333333333,
+    20.156666666666666,
+    86.76991666666666,
+    20.38325
+  ],
+  "source_transform": [
+    8.333333333333333e-05,
+    0.0,
+    84.0,
+    0.0,
+    -8.333333333333333e-05,
+    21.0,
+    0.0,
+    0.0,
+    1.0
+  ],
+  "source_nodata": 0.0,
+  "units": [
+    null
+  ],
+  "tags": {
+    "algorithm_version": "V2.0.0",
+    "copyright": "ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium",
+    "creation_time": "2022-10-21 07:35:40.236136",
+    "legend": "10  Tree cover\n20  Shrubland\n30  Grassland\n40  Cropland\n50  Built-up\n60  Bare/sparse vegetation\n70  Snow and ice\n80  Permanent water bodies\n90  Herbaceous wetland\n95  Mangroves\n100 Moss and lichen\n",
+    "license": "CC-BY 4.0 - https://creativecommons.org/licenses/by/4.0/",
+    "product_crs": "EPSG:4326",
+    "product_grid": "3x3 degree tiling grid",
+    "product_tile": "N18E084",
+    "product_type": "LandCover Map",
+    "product_version": "V2.0.0",
+    "reference": "https://esa-worldcover.org",
+    "time_end": "2021-12-31T23:59:59Z",
+    "time_start": "2021-01-01T00:00:00Z",
+    "title": "ESA WorldCover product at 10m resolution for year 2021",
+    "AREA_OR_POINT": "Area"
+  },
+  "band_tags": {},
+  "crop_shape": [
+    2719,
+    2881
+  ],
+  "valid_pixels": 7833439,
+  "missing_pixels": 0,
+  "min": 10.0,
+  "max": 95.0,
+  "class_counts": {
+    "10": 863478,
+    "20": 45095,
+    "30": 281052,
+    "40": 1960190,
+    "50": 224032,
+    "60": 129010,
+    "80": 3935500,
+    "90": 46730,
+    "95": 348352
+  },
+  "crop_file": "worldcover_paradip_native.tif",
+  "crop_sha256": "72006b740b3a17f6305256d10c938a1c51f17499f3d1fffa2401681ee86ba9d3",
+  "range_bytes_received": 491851,
+  "range_requests": [
+    [
+      0,
+      1023,
+      "7577b2f61911332bd481f88fbac65cf6b005af21918b72d6f65b0a5dfc5e4060"
+    ],
+    [
+      0,
+      7,
+      "759fcd6f5906166396d3eafa913581d7b04e19d0f58acba35de203377842b889"
+    ],
+    [
+      192,
+      193,
+      "78b4be1f9eeef9da65c393e4385f67edd142709b400ca7d900bd952e0c3cf727"
+    ],
+    [
+      194,
+      445,
+      "c5dec7a5c0cfde3f566992c418b48d47f0b036c1b125d6046cfca0332aea11cc"
+    ],
+    [
+      446,
+      449,
+      "dc9183a3c6cd8349cb3fc6689400c51edc3307d4b6a56d424878e04c710cf05d"
+    ],
+    [
+      450,
+      1985,
+      "f0385a545730c3bb960d14df6bc06ec1412b73e867be1b4bd587d6f42e369e49"
+    ],
+    [
+      3080,
+      3103,
+      "5ceb70055944d77a7e6e58a18208fd7d35862fe613a8f354f79f38af1d0cdf66"
+    ],
+    [
+      3104,
+      3151,
+      "e29f6663247f44333fa8e924f621036d4394c171ae624d5490c013b37e4d4911"
+    ],
+    [
+      3152,
+      3215,
+      "b6093cdbd0103bc46a1486c7ca6d97ab5c4dd2ebd18eb38ecf9f1590b4a9e77e"
+    ],
+    [
+      3216,
+      3231,
+      "0036e1b4ce12e9e7dbc3a7b2e88a2accc5d40f0b2b8fdc745c7ba0ae8f6caf2d"
+    ],
+    [
+      3232,
+      3239,
+      "3a946b31d1699ce93b57f751fdfaa63e0f58e1932ad21b9512f2f027bd3d786d"
+    ],
+    [
+      1986,
+      3079,
+      "9a828ab33c45a4ce871a05920e51520a5158d4eb055ea4b84137b5fdaed9555f"
+    ],
+    [
+      3240,
+      3241,
+      "707bf0b938f307b5c222e670598b865d5e1f8a8003df82c7abbf7c9f8fa4d720"
+    ],
+    [
+      3242,
+      3433,
+      "1f46b3009929227b398ca922e903480cb58fafcf344f5b2fe2a4b21c965bb4fe"
+    ],
+    [
+      3434,
+      3437,
+      "d35a15ef86e852ad38b31ad961d94cf308272b99f4c6ae50b578d81945d29b76"
+    ],
+    [
+      3438,
+      4973,
+      "f0385a545730c3bb960d14df6bc06ec1412b73e867be1b4bd587d6f42e369e49"
+    ],
+    [
+      4974,
+      4975,
+      "707bf0b938f307b5c222e670598b865d5e1f8a8003df82c7abbf7c9f8fa4d720"
+    ],
+    [
+      5168,
+      5171,
+      "6c6fed6196361db1fbc2b62fa71a67e84b9fb552cedd0098c852c2968eeb3b12"
+    ],
+    [
+      6708,
+      6709,
+      "707bf0b938f307b5c222e670598b865d5e1f8a8003df82c7abbf7c9f8fa4d720"
+    ],
+    [
+      6902,
+      6905,
+      "9168f1e59711fbcbbb2f58a331b9033bb4b9014b1aad8b3663eb5f176439a64b"
+    ],
+    [
+      8442,
+      8443,
+      "707bf0b938f307b5c222e670598b865d5e1f8a8003df82c7abbf7c9f8fa4d720"
+    ],
+    [
+      8636,
+      8639,
+      "f283d9d92e16d78b20c973406dd40d59562a7091844560d7fffa2a0f551a26c1"
+    ],
+    [
+      10176,
+      10177,
+      "707bf0b938f307b5c222e670598b865d5e1f8a8003df82c7abbf7c9f8fa4d720"
+    ],
+    [
+      10370,
+      10373,
+      "0b7e0abcdfbce6effd144f2e1172134975ba585014be063a685ead5ae4157abf"
+    ],
+    [
+      11910,
+      11911,
+      "707bf0b938f307b5c222e670598b865d5e1f8a8003df82c7abbf7c9f8fa4d720"
+    ],
+    [
+      12104,
+      12107,
+      "df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119"
+    ],
+    [
+      4976,
+      5167,
+      "9109aa7ffd981d854221ac919e40c9d06d1dc509c2a72e83f26427462b6eed81"
+    ],
+    [
+      5172,
+      6707,
+      "f0385a545730c3bb960d14df6bc06ec1412b73e867be1b4bd587d6f42e369e49"
+    ],
+    [
+      6710,
+      6901,
+      "5e23e9442602009ebbfe3e9e75fa6d3098cff671fd9bc4a4d230d1496a847e39"
+    ],
+    [
+      6906,
+      8441,
+      "f0385a545730c3bb960d14df6bc06ec1412b73e867be1b4bd587d6f42e369e49"
+    ],
+    [
+      8444,
+      8635,
+      "beb5b0b14d9a7f2dbadc7b5a3ba870fac7b7f65e01b4b676f28a6bf3c31e018c"
+    ],
+    [
+      8640,
+      10175,
+      "f0385a545730c3bb960d14df6bc06ec1412b73e867be1b4bd587d6f42e369e49"
+    ],
+    [
+      10178,
+      10369,
+      "f57fc6e988dc36d7b796a86639af29a09f33d5768bceecf82d5666a81f7cc3fd"
+    ],
+    [
+      10374,
+      11909,
+      "f0385a545730c3bb960d14df6bc06ec1412b73e867be1b4bd587d6f42e369e49"
+    ],
+    [
+      11912,
+      12103,
+      "6de039490bb9c0e574afcbb5aaf8b6169aa75152e9c30fa0b372062a70559a85"
+    ],
+    [
+      12108,
+      13643,
+      "f0385a545730c3bb960d14df6bc06ec1412b73e867be1b4bd587d6f42e369e49"
+    ],
+    [
+      16384,
+      20479,
+      "8d592b5ad422b3446929aace3d2ae224cd50681537a4a51e0a2c612b039bc708"
+    ],
+    [
+      12288,
+      16383,
+      "3e6454ad12fcda4bf295d84e7ce8e1e601854fcd7b2900026fa8227a86193c8a"
+    ],
+    [
+      34584314,
+      34634968,
+      "f1fb223f4873492e2d6d019e65a61a3ab0dfc38431501e5e9766e6831699a14c"
+    ],
+    [
+      34634977,
+      34682449,
+      "f16ae9b12c59c6ed94139e4b3df50cb4dafe27414f6dd29b4a081d406aff650e"
+    ],
+    [
+      34682458,
+      34738028,
+      "dec60fe4712fbb4a4347bbc186a2a2b73a421c6bfa7d3db96244c164bc71361a"
+    ],
+    [
+      34738037,
+      34772945,
+      "d51c93d762a6dc36f0a7f1b6b2eb32288df449343a406bd660a2437da2ffb0d0"
+    ],
+    [
+      36380140,
+      36429742,
+      "87b6517ee9557601228803dfd90c0629b2c16da53fb0ed19bf1e6d883126487d"
+    ],
+    [
+      36429751,
+      36525419,
+      "e2916f110db7fdbba03c3b1a02acd219bb9ce92f4c5eaf5ae23e735250de94b9"
+    ],
+    [
+      36525428,
+      36586611,
+      "6e3874c2622e4202cd7435433d0e5ebac8ec269d7c99c467d0a7ef7f872bf0ae"
+    ],
+    [
+      36586620,
+      36589206,
+      "58505ef4cbabb9d785f4a039df2efd37373c7260ccbe97deda598f8e39578fbd"
+    ],
+    [
+      38218932,
+      38279537,
+      "9d3b7683bb32611201e77986f9d6279d7676348d11368c8ee4b7c54e4d42bf00"
+    ],
+    [
+      38279546,
+      38288309,
+      "6bd7e49cfbaf94c8add48c378e540685b33ac168949691fe2c820e24396371fb"
+    ],
+    [
+      38288318,
+      38289394,
+      "1700714b958558e80165534c7aa19411b3f7b39a5b481da57fae4873020bdef1"
+    ],
+    [
+      38289403,
+      38290479,
+      "1700714b958558e80165534c7aa19411b3f7b39a5b481da57fae4873020bdef1"
+    ]
+  ]
+}
