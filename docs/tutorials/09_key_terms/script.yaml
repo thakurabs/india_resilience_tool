@@ -59,6 +59,7 @@ segments:
   - id: s05
     beats:
       - say: "What's the baseline?"
+        take: "2026:r0t0"   # picked by ear 2026-12-15 (CHG-1161)
         voice: learner
       - say: "The baseline is the average for nineteen ninety to twenty ten. It's the recent past that future changes are measured against."
         caption: "The baseline is the average for 1990 to 2010. It's the recent past that future changes are measured against."
@@ -99,6 +100,7 @@ segments:
   - id: s09
     beats:
       - say: "And rank?"
+        take: "2026:r0t1"   # picked by ear 2026-12-15 (CHG-1161)
         voice: learner
         act_after: 0.4
         actions:
@@ -115,6 +117,7 @@ segments:
   - id: s10
     beats:
       - say: "Last one. What does no data mean?"
+        take: "2026:r0t1"   # picked by ear 2026-12-15 (CHG-1161)
         voice: learner
         spotlight: { text: "No data", expand: [ 3, 4, 3, 26 ] }
       - say: "It means the tool doesn't have a reliable value for that area and that measure. On the map, those areas have grey stripes, like this sample in the legend."

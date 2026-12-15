@@ -93,6 +93,7 @@ segments:
       - say: "So a rank compares Pune with the rest of Maharashtra, not with Dharwad."
         voice: learner
       - say: "Exactly. Let's go back to the map."
+        take: "2026:r0t0"   # picked by ear 2026-12-15 (CHG-1161)
         act_after: 1.2
         actions:
           - { do: click, target: { text: "Map View" } }

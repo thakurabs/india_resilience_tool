@@ -105,7 +105,7 @@ VIDEOS = [
          chapters={"s01": "Checking your own sites", "s02": "Coordinate Analysis", "s03": "Adding one site",
                    "s04": "Uploading a file", "s05": "Your sites on the map", "s06": "Add to Analysis"},
          tags=["site screening", "asset climate risk", "coordinates", "CSV upload"]),
-    dict(n=7, run="2026-12-13T08-07-57-330Z_tutorial-06", mp4="video06_ranking_table.mp4", learner="Mahendra",
+    dict(n=7, run="2026-12-13T08-07-57-330Z_tutorial-06", mp4="video07_ranking_table.mp4", learner="Mahendra",
          title="Where do my districts rank? Using the Ranking Table",
          hook="Need exact numbers instead of colours? The Ranking Table lists your chosen districts with their rank in the State, the projected value, the baseline, the change and a five-level band.",
          learn=["Switching from Map View to the Ranking Table",

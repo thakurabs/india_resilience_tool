@@ -108,6 +108,7 @@ segments:
         actions:
           - { do: zoom_in, target: { css: ".maplibregl-marker" }, scale: 2.0, duration_s: 7 }
       - say: "Yes. Each dot is one site, and the block it falls in is outlined in white."
+        take: "2026:r0t0"   # picked by ear 2026-12-15 (CHG-1161)
         spotlight: { css: ".maplibregl-marker", expand: [ 14, 14, 14, 14 ] }
 
   - id: s05c

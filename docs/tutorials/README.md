@@ -189,8 +189,15 @@ segments:
         expect: [ "Hot Days (days)" ]                    # visible text after the actions
         drift: true                                      # gentle 3% zoom on a beat with no actions
         hold: 0.25                                       # extra pause after the voice
+        take: "2026:r0t1"                                # optional: keep this cloned take (batch seed:take), picked by ear
 review_notes: [ ...open questions for the reviewer... ]
 ```
+
+**Picking a take by ear (CHG-1161):** the automatic checks can pass a take that sounds wrong
+(likeness to the speaker is one of three ranking criteria, so a take with very low likeness can win).
+List a line's cached takes, listen, and set `take:` on the beat; the voice tool then uses that take.
+A highlight measured after a beat's actions (`spotlight_after`, or a target that only appears after
+them) is shown once the actions have played out.
 
 `{stamp}` in any script string becomes the take's date and time ("13 Dec 08:14"): use it for names
 typed into the app, which refuses a second saved analysis with the same name.

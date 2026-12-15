@@ -33,6 +33,7 @@ segments:
       - say: "So that's the one for comparing places across the country?"
         voice: learner
       - say: "Exactly. Selection-based stretches the colours across only the places you've chosen, so small differences between them are easier to see."
+        take: "2026:r0t0"   # picked by ear 2026-12-15 (CHG-1161)
         spotlight: { text: "Selection-based", expand: [ 4, 6, 4, 30 ] }
         act_after: 3.0
         actions:

@@ -53,7 +53,7 @@ Each kept clip is lightly denoised, trimmed (the tail only once nearly silent, s
 dies away), faded and levelled to -20 LUFS. Minimal mode (user 2026-12-11) leaves the delivery
 alone: whole lines, the model's own sampling settings and no noise reduction, keeping only the
 best-of-N selection, trims, fades and levelling. Minimal is the default since 2026-12-12 (user
-choice after comparing both on video 1); ``--standard`` restores the older processing. ``--seed`` fixes sampling; takes are cached by
+choice after comparing both on video 1); ``--standard`` restores the older processing. A beat's ``take: "SEED:rRtK"`` keeps that cached take, chosen by ear (CHG-1161). ``--seed`` fixes sampling; takes are cached by
 (model, reference audio hash, reference text, seed, temperature, takes, text).
 """
 
@@ -314,15 +314,33 @@ class QwenCloner:
             raise RuntimeError(f"missing reference transcript {ref_txt}")
         return " ".join(ref_txt.read_text(encoding="utf-8").split())
 
-    def _sentence(self, text: str, ref_wav: Path, out_wav: Path, cache: Path) -> dict:
-        """Voice one sentence (best of N) into ``out_wav``; return its report entry."""
+    def _sentence(self, text: str, ref_wav: Path, out_wav: Path, cache: Path, pick: str | None = None) -> dict:
+        """Voice one sentence (best of N) into ``out_wav``; return its report entry.
+
+        ``pick`` ("SEED:rRtK", e.g. "2026:r0t1") keeps that exact take of the batch generated with
+        SEED, chosen by ear (CHG-1161), instead of ranking the takes. Still a natural take: nothing
+        is edited.
+        """
         ref_text = self._ref_text(ref_wav)
         ref_hash = hashlib.sha256(ref_wav.read_bytes()).hexdigest()[:16]
         temp = "model-default" if self.minimal else self.temperature
-        key = hashlib.sha256(f"{self.model_name}|{ref_hash}|{ref_text}|{self.seed}|{temp}|"
+        seed = int(pick.split(":")[0]) if pick else self.seed
+        key = hashlib.sha256(f"{self.model_name}|{ref_hash}|{ref_text}|{seed}|{temp}|"
                              f"{self.takes}|{text}".encode()).hexdigest()[:16]
         sampling = {} if self.minimal else {"temperature": self.temperature, "subtalker_temperature": self.temperature}
         cands: list[tuple[Path, dict]] = []
+        if pick:
+            take = pick.split(":")[1]
+            rnd, k = int(take[1]), int(take[3])
+            raw = cache / f"qwen_{key}{'' if rnd == 0 else f'_r{rnd}'}_t{k}.wav"
+            if not (raw.exists() and raw.stat().st_size > 1000):
+                raise RuntimeError(f"picked take {pick} for {text!r} is not in the cache ({raw.name}); "
+                                   "generate that batch first")
+            finish_clone_clip(raw, out_wav, denoise=not self.minimal)
+            sc = self.judge.score(text, out_wav, ref_wav)
+            sc["take"], sc["passed"] = take, sc["wording_errors"] == 0 and sc["rise_ok"]
+            return {"text": text, "ref": ref_wav.name, "ref_wpm": round(reference_pace(ref_wav, ref_text), 1),
+                    "chosen": take, "picked": pick, "flagged": False, "takes": [sc]}
         for rnd in range(MAX_ROUNDS):
             tag = "" if rnd == 0 else f"_r{rnd}"
             raws = [cache / f"qwen_{key}{tag}_t{k}.wav" for k in range(self.takes)]
@@ -354,7 +372,8 @@ class QwenCloner:
         return {"text": text, "ref": ref_wav.name, "ref_wpm": round(ref_pace, 1), "chosen": best[1]["take"],
                 "flagged": not best[1]["passed"], "takes": [c[1] for c in cands]}
 
-    def voice(self, text: str, refs: "Path | tuple[Path, Path]", out_wav: Path, cache: Path, bid: str = "") -> float:
+    def voice(self, text: str, refs: "Path | tuple[Path, Path]", out_wav: Path, cache: Path, bid: str = "",
+              pick: str | None = None) -> float:
         """Voice a line into ``out_wav`` (48 kHz mono s16), sentence by sentence; return seconds.
 
         ``refs`` is one reference clip, or (statements clip, questions clip): a sentence ending in
@@ -369,7 +388,7 @@ class QwenCloner:
         for j, sent in enumerate(sentences):
             ref = ref_q if sent.rstrip().endswith("?") else ref_s
             part = out_wav.with_name(f"{out_wav.stem}.s{j}.wav")
-            reps.append(self._sentence(sent, ref, part, cache))
+            reps.append(self._sentence(sent, ref, part, cache, pick if len(sentences) == 1 else None))
             parts.append(part)
         join_sentences(parts, [SENTENCE_PAUSE.get(s.rstrip()[-1], 0.38) for s in sentences], out_wav)
         for part in parts:
@@ -535,7 +554,8 @@ def main(argv: Optional[list[str]] = None) -> int:
             # voice name or {voice, rate, pitch}; the beat may override rate and pitch.
             role_name = beat.get("voice") or "narrator"
             if cloner and role_name in clones:
-                seconds[bid] = round(cloner.voice(text, clones[role_name], a.out / name, cache, bid), 3)
+                pick = str(beat["take"]) if beat.get("take") else None
+                seconds[bid] = round(cloner.voice(text, clones[role_name], a.out / name, cache, bid, pick), 3)
                 files[bid] = name
                 rep = cloner.report[bid]
                 flag = "  FLAGGED: no take passed" if rep["flagged"] else ""

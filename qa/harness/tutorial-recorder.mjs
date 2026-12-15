@@ -571,7 +571,11 @@ async function record(page) {
         for (const a of bt.actions || []) await runAction(page, beat, a);
         beat.expect_missing = await checkExpect(page, bt.expect);
         // A target may only exist after the actions (a panel that opens), or move because of them.
-        if (bt.spotlight && !beat.spotlight) beat.spotlight = await spot();
+        if (bt.spotlight && !beat.spotlight) {
+          beat.spotlight = await spot();
+          // Measured after the actions: the compositor shows it once they have played out.
+          if (beat.spotlight && (bt.actions || []).length) beat.spotlight_after = true;
+        }
       } catch (e) {
         beat.error = String(e && e.message || e).split('\n')[0];
       }

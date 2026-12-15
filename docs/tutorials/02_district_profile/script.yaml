@@ -117,6 +117,7 @@ segments:
         actions:
           - { do: click, target: { text: "Show model members" } }
       - say: "Why would I want that?"
+        take: "2026:r0t3"   # picked by ear 2026-12-15 (CHG-1161)
         voice: learner
       - say: "The spread shows how closely the models agree. A narrow spread means more confidence."
 

@@ -211,10 +211,14 @@ def build_timeline(cap: dict, durations: dict[str, float]) -> Timeline:
                     clock_c += event_duration(ev)
                 tl.spots.append(Spot(start + 0.1, start + length, box, box_from, t_change))
             elif box:
+                # A box measured after the beat's actions (spotlight_after, or a target that only appears
+                # after them) shows once the actions have played out; shown earlier it would sit where the
+                # target will be, over something else, while the click or scroll is still happening.
+                t_on = start + act0 + need if beat.get("spotlight_after") and events else start + 0.1
                 if tl.spots and _same_box(tl.spots[-1].box, box) and tl.spots[-1].t1 >= start - SEG_GAP - 0.01:
                     tl.spots[-1].t1 = start + length
                 else:
-                    tl.spots.append(Spot(start + 0.1, start + length, box))
+                    tl.spots.append(Spot(t_on, start + length, box))
             if beat.get("drift") and not events:
                 tl.zooms.append(Zoom(start, start + length, {"x": W / 2, "y": H / 2, "width": 1, "height": 1},
                                      DRIFT_SCALE, length / 2))
