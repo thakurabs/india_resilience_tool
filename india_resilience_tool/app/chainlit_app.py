@@ -10,6 +10,10 @@ buttons, the results table, the model chart and the method notes. It reads the s
 published bundle and model as the Streamlit view; the model choice follows
 ``OllamaModel`` defaults and the ``IRT_ASSISTANT_*`` environment variables.
 
+Every turn is appended to the conversation log (CHG-1161, ``assistant/conversation_log.py``):
+``logs/ask_irt/<UTC date>.jsonl`` by default; read it back with
+``python -m tools.diagnostics.ask_irt_log_show --last``.
+
 One ``Assistant`` is shared by every browser session and answers one question at a time:
 the assistant changes its model's reasoning setting during a retry, so concurrent calls
 are not safe. This is a development interface, not a multi-user service.
@@ -28,6 +32,7 @@ import pandas as pd
 import plotly.graph_objects as go
 
 from india_resilience_tool.assistant.catalogue import SCENARIO_LABELS
+from india_resilience_tool.assistant.conversation_log import ConversationLog
 from india_resilience_tool.assistant.llm import OllamaModel
 from india_resilience_tool.assistant.loop import Answer, Assistant, Pending
 from india_resilience_tool.assistant.planner import Plan
@@ -55,6 +60,7 @@ _STARTERS = (
 _assistant: Optional[Assistant] = None
 _assistant_lock = asyncio.Lock()   # builds the shared assistant once
 _question_lock = asyncio.Lock()    # one question at a time (see module docstring)
+_conversation_log = ConversationLog.from_env()  # one JSON line per turn (CHG-1161)
 
 
 # ----- shared assistant ------------------------------------------------------------------------
@@ -166,7 +172,20 @@ async def start() -> None:
     """A new conversation: no earlier analysis, no open question; start loading the assistant."""
     cl.user_session.set("previous", None)
     cl.user_session.set("pending", None)
+    cl.user_session.set("turns", 0)
     asyncio.create_task(_warm())
+
+
+async def _log_turn(*, source: str, question: str, shown: Optional[str] = None, answer: Optional[Answer] = None,
+                    error: Optional[str] = None, previous: Optional[Plan] = None,
+                    pending: Optional[Pending] = None) -> None:
+    """Record one turn in the conversation log off the event loop; never fails the answer (CHG-1161)."""
+    turn = int(cl.user_session.get("turns") or 0) + 1
+    cl.user_session.set("turns", turn)
+    model = getattr(_assistant, "model", None)
+    await asyncio.to_thread(_conversation_log.record, session=str(cl.user_session.get("id")), turn=turn,
+                            source=source, question=question, shown=shown, answer=answer, error=error,
+                            previous=previous, pending=pending, model=model)
 
 
 async def _warm() -> None:
@@ -179,7 +198,7 @@ async def _warm() -> None:
 @cl.on_message
 async def on_message(message: cl.Message) -> None:
     """Answer a typed question (or a typed reply to a clarifying question)."""
-    await _answer(message.content.strip())
+    await _answer(message.content.strip(), source="typed")
 
 
 @cl.action_callback("clarify")
@@ -187,7 +206,7 @@ async def on_clarify(action: cl.Action) -> None:
     """A clarification option was clicked: answer it as the user's reply."""
     await action.remove()
     await cl.Message(content=action.payload["label"], type="user_message").send()
-    await _answer(action.payload["number"])
+    await _answer(action.payload["number"], source="clarify", shown=action.payload["label"])
 
 
 @cl.action_callback("reading")
@@ -199,26 +218,30 @@ async def on_reading(action: cl.Action) -> None:
         return
     reading = readings[index]
     await cl.Message(content=reading["label"], type="user_message").send()
+    previous: Optional[Plan] = cl.user_session.get("previous")
     try:
         assistant = await _get_assistant()
         answer = await asyncio.to_thread(assistant.run_reading, reading)
-    except (OSError, ValueError, KeyError):
+    except (OSError, ValueError, KeyError) as exc:
         _LOG.exception("Could not run the chosen reading")
+        await _log_turn(source="reading", question=reading["label"], error=repr(exc), previous=previous)
         await cl.Message(content="That option could not be run. Try asking it in your own words.").send()
         return
+    await _log_turn(source="reading", question=reading["label"], answer=answer, previous=previous)
     if answer.kind != "error":
         cl.user_session.set("pending", None)
         cl.user_session.set("previous", answer.remember_plan(cl.user_session.get("previous")))
     await _send(answer)
 
 
-async def _answer(question: str) -> None:
+async def _answer(question: str, *, source: str, shown: Optional[str] = None) -> None:
     if not question:
         return
     try:
         assistant = await _get_assistant()
-    except (OSError, ValueError):
+    except (OSError, ValueError) as exc:
         _LOG.exception("Could not open the assistant data bundle")
+        await _log_turn(source=source, question=question, shown=shown, error=f"bundle: {exc!r}")
         await cl.Message(content="The published climate data bundle could not be opened. "
                                  "Check the IRT data directory and try again.").send()
         return
@@ -232,6 +255,7 @@ async def _answer(question: str) -> None:
     previous: Optional[Plan] = cl.user_session.get("previous")
     pending: Optional[Pending] = cl.user_session.get("pending")
     answer: Optional[Answer] = None
+    error: Optional[str] = None
     async with cl.Step(name="Analysing published data", type="run", default_open=True,
                        auto_collapse=True, show_input=False) as run:
         async with _question_lock:
@@ -242,14 +266,17 @@ async def _answer(question: str) -> None:
                     step = await asyncio.wait_for(steps.get(), timeout=0.25)
                 except asyncio.TimeoutError:
                     continue
-                async with cl.Step(name=step_title(step), type="tool", show_input=False) as shown:
-                    shown.output = step_detail(step)
+                async with cl.Step(name=step_title(step), type="tool", show_input=False) as step_box:
+                    step_box.output = step_detail(step)
             try:
                 answer = work.result()
-            except (OSError, ValueError, KeyError):
+            except (OSError, ValueError, KeyError) as exc:
                 _LOG.exception("Could not complete the assistant request")
+                error = repr(exc)
         run.name = f"Analysed in {answer.seconds:.1f} s" if answer else "Analysis failed"
 
+    await _log_turn(source=source, question=question, shown=shown, answer=answer, error=error,
+                    previous=previous, pending=pending)
     if answer is None:
         await cl.Message(content="The analysis could not be completed. Check the local model and "
                                  "data bundle, then try again.").send()

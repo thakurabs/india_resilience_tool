@@ -618,7 +618,13 @@ the reasoning level and the data sources (CHG-1046). Records go to
 `IRT_ASSISTANT_STATS_LOG` only when it is set, and question text only when
 `IRT_ASSISTANT_STATS_QUESTIONS=1`. The CLI prints a timing line; the start-up
 report is printed by the CLI and logged by the Chainlit page. Start-up takes
-about 2 s (CHG-1064, measured 2026-12-02; was 18.6 s). Not yet built: result
+about 2 s (CHG-1064, measured 2026-12-02; was 18.6 s). The Chainlit page also
+writes a conversation log (CHG-1161, `conversation_log.py`), on by default: one
+JSON line per turn with the user's words, the full trace and the answer shown,
+in `logs/ask_irt/` (`IRT_ASSISTANT_LOG=off` disables it). It is a development
+record of real use; unlike the statistics log it stores question text, so a
+user notice, retention period and access control are required before
+deployment. Not yet built: result
 caching beyond per-file reads, row and size limits, cancellation, export and a
 retention policy.
 

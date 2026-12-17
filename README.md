@@ -246,6 +246,23 @@ development interface, not a multi-user service. Feedback buttons and saved hist
 not set up yet. Chainlit is installed with pip; its tracing dependency needs OpenTelemetry
 1.38 (see `environment.yml`).
 
+**Conversation log (CHG-1161).** Every Chainlit turn is appended as one JSON line to
+`logs/ask_irt/<UTC date>.jsonl` (gitignored): the user's words or the button they clicked, the
+plan carried in from an earlier turn, every step with its attempt, time, model output and
+send-back reasons, and what the user was shown. Prompts are not stored; the line records the
+model, reasoning setting and git commit instead. `IRT_ASSISTANT_LOG_DIR` changes the folder and
+`IRT_ASSISTANT_LOG=off` turns it off; a failed write only logs a warning. Read it back with:
+
+```bash
+python -m tools.diagnostics.ask_irt_log_show --last        # latest turn, step by step
+python -m tools.diagnostics.ask_irt_log_show --sessions    # one line per conversation
+python -m tools.diagnostics.ask_irt_log_show --session <id prefix> --full
+```
+
+The log holds what users type, including site coordinates and organisation names. It is a
+development record only: production needs a notice to users, a retention period, restricted
+access and probably a database. No IP address is recorded.
+
 To use the CLI:
 
 ```bash
