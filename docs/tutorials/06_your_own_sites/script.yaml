@@ -31,9 +31,9 @@ segments:
           - { do: click, target: { text: "Coordinate Analysis" } }
       - say: "It's warning me about something."
         voice: learner
-        spotlight: { role: button, name: "Use Coordinate Analysis", exact: true, grow: true }
+        spotlight: { role: button, name: "Use Coordinate Analysis", exact: true, grow: true, expand: [ 24, 24, 24, 24 ] }   # grow stops inside the dialog; pad out to its edge
       - say: "Two things. Your current choice of places will be cleared. And each site is analysed using the block it falls in, the smallest area the tool covers."
-        spotlight: { role: button, name: "Use Coordinate Analysis", exact: true, grow: true }
+        spotlight: { role: button, name: "Use Coordinate Analysis", exact: true, grow: true, expand: [ 24, 24, 24, 24 ] }   # grow stops inside the dialog; pad out to its edge
       - say: "Click Use Coordinate Analysis."
         act_after: 0.3
         actions:

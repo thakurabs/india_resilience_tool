@@ -29,12 +29,12 @@ segments:
       - say: "Map View Mode sets the colour scale."
         spotlight: { text: "Map View Mode", expand: [ 4, 160, 34, 6 ] }
       - say: "National, the default, uses one scale for the whole of India. A colour means the same thing wherever you look."
-        spotlight: { text: "National", expand: [ 4, 6, 4, 30 ] }
+        spotlight: { text: "National", expand: [ 4, 6, 4, 6 ] }   # the target already includes the radio button
       - say: "So that's the one for comparing places across the country?"
         voice: learner
       - say: "Exactly. Selection-based stretches the colours across only the places you've chosen, so small differences between them are easier to see."
         take: "2026:r0t0"   # picked by ear 2026-12-15 (CHG-1161)
-        spotlight: { text: "Selection-based", expand: [ 4, 6, 4, 30 ] }
+        spotlight: { text: "Selection-based", expand: [ 4, 6, 4, 6 ] }   # the target already includes the radio button
         act_after: 3.0
         actions:
           - { do: click, target: { text: "Selection-based" } }

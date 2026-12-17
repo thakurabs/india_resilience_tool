@@ -84,7 +84,7 @@ segments:
           - { do: click, target: { text: "Table" } }
           - { do: scroll, target: { text: "District Name" }, align: center }
           - { do: scroll, target: { text: "Absolute Change" }, align: center }
-        spotlight: { text: "Index Value", expand: [ 4, 200, 4, 6 ] }
+        spotlight: { text: "Index Value", expand: [ 4, 211, 370, 2 ] }   # the value, baseline and change columns, all rows
         spotlight_after: true
         expect: [ "Index Value", "Level of Change" ]
       - say: "Is there a quicker way to see which stands out?"

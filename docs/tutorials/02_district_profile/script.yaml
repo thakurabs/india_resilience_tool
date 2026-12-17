@@ -36,9 +36,9 @@ segments:
         expect: [ "DISTRICTS", "BLOCKS" ]
       - say: "What's a block?"
         voice: learner
-        spotlight: { contains: "BLOCKS", expand: [ 4, 120, 40, 4 ] }
+        spotlight: { contains: "BLOCKS", expand: [ 4, 4, 46, 4 ] }   # the BLOCKS group: header and its match, list width
       - say: "A smaller area within a district. It's the most detailed level the tool covers."
-        spotlight: { contains: "BLOCKS", expand: [ 4, 120, 40, 4 ] }
+        spotlight: { contains: "BLOCKS", expand: [ 4, 4, 46, 4 ] }   # the BLOCKS group: header and its match, list width
 
   - id: s03
     beats:
@@ -102,6 +102,7 @@ segments:
         expect: [ "16 of 31 in Karnataka" ]
 
   - id: s06
+    camera: wide   # keep the whole chart, x axis included, in view while the trend and spread are explained
     beats:
       - say: "Can I see how it changes over the years?"
         voice: learner
