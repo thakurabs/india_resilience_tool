@@ -369,6 +369,35 @@ def compare(frame_row: pd.Series, column_a: str, column_b: str, *, label_a: str,
     )
 
 
+def single_value(frame_row: pd.Series, column: str, *, label: str, units: str, place_label: str,
+                 metric_label: str, blank_note: Optional[str] = None) -> OperationResult:
+    """One place's published value for one selection, with no comparison (S1, CHG-1162).
+
+    Used for a change question on a measure published only as projections (sea-level rise), whose
+    values are already a change from their own reference period. A missing value is reported as
+    missing, with ``blank_note`` saying why when the blank is expected (inland places for sea level).
+    """
+    value = pd.to_numeric(pd.Series([frame_row.get(column)]), errors="coerce").iloc[0]
+    row = {"district": place_label, label: _round(value)}
+    notes: list[str] = []
+    if math.isfinite(value):
+        finding = f"{metric_label} for {place_label} is {row[label]:g} {units} in {label}."
+    else:
+        finding = f"{metric_label} has no published value for {place_label} in {label}."
+        if blank_note:
+            finding += f" {place_label} is {blank_note}."
+            notes.append(f"{place_label}: {blank_note}.")
+    return OperationResult(
+        operation="value",
+        title=f"{metric_label} for {place_label} ({label})",
+        columns=["district", label],
+        rows=[row],
+        method=f"Published value for {column_words(column)}.",
+        facts={"key_finding": finding},
+        notes=notes,
+    )
+
+
 def compare_places(frame: pd.DataFrame, column: str, keys: list[str], *, units: str, metric_label: str,
                    selection_label: str) -> OperationResult:
     """One metric for several named districts side by side, with differences from the first."""

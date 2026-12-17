@@ -156,6 +156,41 @@ class Answer:
         return self.plan if self.kind in ("analysis", "briefing") and self.plan is not None else previous
 
 
+def give_up_text(trace: list[dict[str, Any]], errors: list[str]) -> str:
+    """What the user is told when no plan passed the checks: what was understood and why it stopped (S1, CHG-1162).
+
+    Built by code from the last task reading that passed its checks; the checks' own messages are written for
+    the model and stay in the trace. Never asks the user to name what they already named.
+    """
+    understood = next((s.get("raw") for s in reversed(trace) if s.get("step") == "task" and not s.get("errors")
+                       and isinstance(s.get("raw"), dict)), None) or {}
+    places = [p for p in understood.get("places") or [] if isinstance(p, str) and p.strip()]
+    hazards = [f for f in understood.get("families") or [] if isinstance(f, str)]
+    period, scenario = understood.get("period"), understood.get("scenario")
+    read = []
+    if hazards:
+        read.append(" and ".join(hazards))
+    if places:
+        read.append("in " + " and ".join(places))
+    if period:
+        read.append(selection_words(scenario or DEFAULTS["scenario"], period))
+    unpublished = any(re.search(r"not published|has no |no published|snapshots? have no", e) for e in errors)
+    comparison = unpublished and any(re.search(r"historical|compar", e) for e in errors)
+    if comparison:
+        reason, way_on = ("IRT does not publish that measure for the comparison this needs.",
+                          "You could ask the same question without the comparison, or for another period.")
+    elif unpublished:
+        reason, way_on = ("IRT does not publish that measure for the period or scenario this needs.",
+                          "You could ask for another period or scenario, or ask which measures IRT has for this hazard.")
+    else:
+        reason, way_on = ("I could not turn it into a calculation on the published data.",
+                          "You could ask about one measure at a time, or ask which measures IRT has for this hazard.")
+    if read:
+        return f"I could not answer this. I read it as {', '.join(read)}. {reason} {way_on}"
+    return (f"I could not answer this. {reason} Try naming the place and what you want to know, for example "
+            "\"Which blocks of Nagpur district get the most extreme heat days?\"")
+
+
 class _LiveTrace(list):
     """A trace list that reports each new step to a display hook as it is recorded (CHG-1099)."""
 
@@ -482,10 +517,7 @@ class Assistant:
         if plan is None:
             # The planner's reasons are for the model, not the reader; they stay in the trace (CHG-1082 phase 1).
             trace.append({"step": "unanswered", "errors": list(errors)})
-            return Answer("error", "I could not work out how to answer this from the published data. Try naming the "
-                                   "place and what you want to know, for example \"Which blocks of Nagpur district get "
-                                   "the most extreme heat days?\"",
-                          trace=trace, seconds=time.perf_counter() - started)
+            return Answer("error", give_up_text(trace, errors), trace=trace, seconds=time.perf_counter() - started)
         plan = self._route_term(plan, previous, trace)
         self._placements = list(plan.site_placements)
         if plan.site_placements:
@@ -1161,6 +1193,12 @@ class Assistant:
             if matches.empty:
                 return ops.OperationResult("compare", f"{entry.label} for {place.label}", [], [], "",
                                            notes=[f"No published row for {place.label}."])
+            if not plan.compare_period:
+                # A future-only measure with its unrequested comparison dropped (S1, CHG-1162): one value.
+                return ops.single_value(matches.iloc[0], entry.column(plan.scenario, plan.period, plan.statistic),
+                                        label=selection_words(plan.scenario, plan.period), units=entry.units,
+                                        place_label=place.label, metric_label=entry.name,
+                                        blank_note=PROFILE_BLANK_NOTES.get(entry.slug))
             return ops.compare(matches.iloc[0], entry.column(plan.compare_scenario, plan.compare_period, plan.statistic),
                                entry.column(plan.scenario, plan.period, plan.statistic),
                                label_a=selection_words(plan.compare_scenario, plan.compare_period),

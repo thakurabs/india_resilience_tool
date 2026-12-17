@@ -25,7 +25,7 @@ from dataclasses import asdict, dataclass, field, replace
 from datetime import date
 from typing import Any, Callable, Optional
 
-from india_resilience_tool.assistant.catalogue import DEFAULTS, SNAPSHOT, MetricEntry
+from india_resilience_tool.assistant.catalogue import DEFAULTS, FUTURE_ONLY_METRICS, FUTURE_ONLY_NOTES, SNAPSHOT, MetricEntry
 from india_resilience_tool.assistant.context import (
     BASELINE, DEFAULT, MODEL, USER, Choice, StatedSelections, literal_value, named_periods, named_scenarios,
     normalise_quote, quote_in,
@@ -662,7 +662,12 @@ class Planner:
     # ----- model steps ---------------------------------------------------------------------
     def _ask_model(self, system: str, user: str, schema: dict[str, Any], check, trace: list,
                    step: str) -> tuple[Optional[dict[str, Any]], list[str]]:
-        """Ask, check, and send failed checks back at most ``MAX_REVISIONS`` times."""
+        """Ask, check, and send failed checks back at most ``MAX_REVISIONS`` times.
+
+        A revision is asked even when the previous one repeated the same choice: at low reasoning a third
+        attempt, or the retry at medium, often succeeds (S1 gate 2026-12-17: stopping on a repeat lost T39,
+        W2-14 and W2-16). Repeats are to be removed by offering only valid options (S2-S5), not by stopping.
+        """
         messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
         errors: list[str] = []
         think = self.step_think.get(step)
@@ -1584,6 +1589,7 @@ class Planner:
             plan.scenario, plan.period = SNAPSHOT
             plan.statistic = "mean"
             return []
+        self._drop_unrequested_comparison(plan, metrics)
         self._fall_back_to_published_statistic(plan, metrics)
         for metric in metrics:
             if not metric.supports(plan.scenario, plan.period, plan.statistic, state=plan.state):
@@ -1593,6 +1599,29 @@ class Planner:
             if plan.compare_period and not metric.supports(plan.compare_scenario, plan.compare_period, plan.statistic):
                 errors.append(f"{metric.slug} has no {plan.compare_scenario} {plan.compare_period} values")
         return errors
+
+    @staticmethod
+    def _drop_unrequested_comparison(plan: Plan, metrics: list[MetricEntry]) -> None:
+        """Drop the default 1990-2010 comparison for a measure published only as projections (S1, CHG-1162).
+
+        Sea-level rise has no historical model runs; its values are already a rise from its own reference
+        period. A comparison the user did not ask for (origin ``default``) is removed and the plan answers
+        the future value, with a note; a comparison the user worded is kept and checked as before.
+        Measured 2026-12-17 (conversation log): "will kolkata submerge due to sea level rise by 2050" sent the
+        measure step back three times and escalated, though only the task step sets the comparison.
+        """
+        origin = plan.origins.get("compare_period")
+        if not plan.compare_period or origin is None or origin.origin != DEFAULT:
+            return
+        future_only = [m for m in metrics if m.slug in FUTURE_ONLY_METRICS]
+        if not future_only or len(future_only) != len(metrics):
+            return
+        plan.compare_scenario = plan.compare_period = None
+        plan.origins.pop("compare_period", None)
+        for metric in future_only:
+            note = FUTURE_ONLY_NOTES.get(metric.slug)
+            if note and note not in plan.selection_notes:
+                plan.selection_notes.append(note)
 
     @staticmethod
     def _fall_back_to_published_statistic(plan: Plan, metrics: list[MetricEntry]) -> None:

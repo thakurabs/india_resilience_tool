@@ -252,7 +252,7 @@ def test_repeated_invalid_plans_end_in_an_error_not_a_guess(bundle: Path) -> Non
     # CHG-1082 phase 1: the planner's reasons are for the model; the reader gets a plain message.
     unanswered = next(step for step in answer.trace if step["step"] == "unanswered")
     assert any("not a published state" in error for error in unanswered["errors"])
-    assert "not a published state" not in answer.text and answer.text.startswith("I could not work out how to answer")
+    assert "not a published state" not in answer.text and answer.text.startswith("I could not answer this.")  # S1 wording
 
 
 # ----- cutoffs come from the user -------------------------------------------------------------------
@@ -608,8 +608,9 @@ def test_a_failed_low_reasoning_plan_is_retried_once_at_medium(bundle: Path) -> 
             self.seen.append(self.think)
             return super().chat(messages, schema)
 
-    model = ThinkingScript([_task("rank", state="Nowhere")] * 3 + [_task("rank", state="Alpha", limit=1),
-                                                                   _choose(SLUG), "ok"])
+    # The three failures differ, so the repeat stop (S1, CHG-1162) does not apply and escalation runs.
+    model = ThinkingScript([_task("rank", state=name) for name in ("Nowhere", "Elsewhere", "Atlantis")]
+                           + [_task("rank", state="Alpha", limit=1), _choose(SLUG), "ok"])
     answer = Assistant(model, bundle, slugs=METRICS, read_clarity=False).ask("Which Alpha district is hottest?")
     assert answer.kind == "analysis" and model.seen[:3] == ["low"] * 3 and model.seen[3] == "medium"
     assert model.think == "low" and any(step["step"] == "escalate" for step in answer.trace)

@@ -50,6 +50,12 @@ STANDARD_PAIRS: tuple[tuple[str, str], ...] = (("historical", "1990-2010"), *FUT
 SNAPSHOT_METRICS = frozenset({"jrc_flood_depth_rp100", "jrc_flood_extent_rp100"})
 #: Metrics published for future periods only (AR6 sea level has no historical model runs).
 FUTURE_ONLY_METRICS = frozenset({"relative_sea_level_change_mm"})
+#: Why a future-only metric is shown without the default 1990-2010 comparison (S1, CHG-1162): its values are
+#: already a change from the measure's own reference period (metric card: from the 1995-2014 average).
+FUTURE_ONLY_NOTES: dict[str, str] = {
+    "relative_sea_level_change_mm": "Sea-level rise is published only as projections: each value is already the "
+                                    "rise from the 1995–2014 average, so it is not compared with 1990–2010.",
+}
 
 SCENARIO_LABELS: dict[str, str] = {
     "historical": "historical model runs",
@@ -106,9 +112,11 @@ PROFILE_ROW_NOTES: dict[str, str] = {
         "season. It cannot show dry breaks during the monsoon, which are shorter but matter most for crops and "
         "water. A small change here does not mean drought risk will stay the same."),
 }
-#: Sea level blank inland (user-approved wording 2026-12-13, replacing the district-only text of CHG-1039, which
-#: was wrong for inland blocks of coastal districts such as Satyavedu).
-SEA_LEVEL_BLANK_NOTE = "not on the coast (sea-level rise is published only for coastal districts and coastal blocks)"
+#: Sea level blank inland. User decision 2026-12-17 (S1, CHG-1162): states the published rule (metric card: units
+#: within 1 km of the coastline) instead of "not on the coast", which read wrongly for Kolkata on the tidal Hooghly.
+#: Earlier wording (2026-12-13) replaced the district-only text of CHG-1039 for inland blocks such as Satyavedu.
+SEA_LEVEL_BLANK_NOTE = ("outside the coastal band used for sea-level rise (values are published only for districts "
+                        "and blocks within 1 km of the coastline)")
 #: Why a profile row is blank when the blank is expected (CHG-1039).
 PROFILE_BLANK_NOTES: dict[str, str] = {
     "relative_sea_level_change_mm": SEA_LEVEL_BLANK_NOTE,

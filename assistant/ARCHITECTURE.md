@@ -118,8 +118,10 @@ Later rulings (2026-11-25 to 2026-11-29):
     The 1990–2010 baseline is confirmed.
 11. **Fixed profile headline set (2026-11-25, revised 2026-11-28).** One or
     two reviewed metrics per hazard, listed in `catalogue.PROFILE_HEADLINES`;
-    the drought caveat and the sea-level blank wording ("not on the coast", revised
-    2026-12-13 for inland blocks of coastal districts) are approved.
+    the drought caveat and the sea-level blank wording are approved ("not on the coast",
+    revised 2026-12-13 for inland blocks of coastal districts; since 2026-12-17 "outside the
+    coastal band used for sea-level rise (values are published only for districts and blocks
+    within 1 km of the coastline)", which no longer calls a tidal-river city such as Kolkata inland).
 12. **Selection honesty (2026-11-29).** Never say the user did not specify
     something they did, never call a non-default a default, and describe an
     interpretation as an interpretation. Capturing the intent correctly
