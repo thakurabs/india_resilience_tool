@@ -411,6 +411,28 @@ Baseline 2026-12-13 (bundle on the hard disk) against S5+S6 2026-12-18 (bundle o
   - the P35 watch item (S2);
   - spatial context (section 9).
 
+## 8g. After the plan: CHG-1168 and the second model (2026-12-18)
+
+- **Qwen 3.8 27B (thinking off) on the S5+S6 code:** wave 3 15/33, wave 2 39/43, regression 148/178.
+  - 16 of its regression losses were one pattern. The clarity reading flagged terms inside results questions
+    ("average across all climate models", "moderate emissions"), and `_route_term` answered with the term's
+    explanation instead of the data.
+- **CHG-1168** (`loop._route_term`): when the task step planned results for a place or area, a term in the
+  question is wording, not a question about the term.
+- **Both models after CHG-1168:**
+
+  | Set | GPT-OSS 20B low | Qwen 3.8 27B off |
+  |---|---|---|
+  | Regression (178) | 150 (journey 18/25) | 166 (journey 22/25) |
+  | Wave 2 (43) | 36 | 39 |
+  | Wave 3 (33) | 10 | 14 |
+  | Median / p90 s | 5.7-7.2 / 6.9-13.4 | 6.9-8.4 / 9.1-12.2 |
+
+  - Qwen's 16 term-routed items all pass.
+  - GPT-OSS's journey drop is not from CHG-1168: its number of explanation answers is unchanged at 3, and
+    follow-ups have no clarity reading. The losses are J3-24/J3-25 (see CHG-1169), J3-06/J3-07 (scope lost
+    in that run) and P08, P28, P35 (measure and selection noise).
+
 ## 9. After S6: spatial context (capability item, user decision 2026-12-17)
 
 **Why.** Ask IRT has almost no spatial context. It matches names to places, places a site's coordinates in a block

@@ -72,3 +72,32 @@ def test_s6_numbers_the_user_wrote_are_not_unverified(bundle: Path) -> None:
     answer = assistant.ask("Top 2 hottest districts in Alpha by 2050?")
     explain = [s for s in answer.trace if s["step"] == "explain"]
     assert len(explain) == 1 and not explain[0]["unverified"] and not model.replies
+
+
+# ----- CHG-1168: a term inside a results question is wording -------------------------------------------------
+def test_a_term_inside_a_results_question_for_a_place_gets_the_results(bundle: Path) -> None:
+    # Qwen 3.8 27B (2026-12-18): the clarity reading flagged "average across all climate models" as a question
+    # about the ensemble, and 16 regression questions got the term's explanation instead of the data.
+    from test_assistant_loop import _RoutingModel
+    from india_resilience_tool.assistant.loop import Assistant
+    from test_assistant_loop import FLOOD, METRICS
+
+    model = _RoutingModel([_task("compare_periods", places=["Nagpur"]), _choose(SLUG), "ok"],
+                          {"clarity": "clear", "need": None, "families": ["daytime heat"], "term": "ensemble"})
+    assistant = Assistant(model, bundle, slugs=(*METRICS, FLOOD), warm_up=False)
+    answer = assistant.ask("What is the average across all climate models of extreme heat days in Nagpur?")
+    assert answer.kind == "analysis" and answer.plan.task == "compare_periods"
+    assert not any(step["step"] == "term" for step in answer.trace)
+
+
+def test_a_term_question_without_a_place_still_gets_the_explanation(bundle: Path) -> None:
+    from test_assistant_loop import _RoutingModel
+    from india_resilience_tool.assistant.loop import Assistant
+    from test_assistant_loop import FLOOD, METRICS
+
+    model = _RoutingModel([_task("method"), {"kind": "choose", "metrics": [], "subject": "irt_term", "term": "ensemble"}],
+                          {"clarity": "clear", "need": None, "families": [], "term": "ensemble"})
+    assistant = Assistant(model, bundle, slugs=(*METRICS, FLOOD), warm_up=False)
+    answer = assistant.ask("What does the ensemble median mean?")
+    assert answer.plan.task == "method" and answer.plan.method_subject == "irt_term"
+    assert answer.explanation and answer.explanation["status"] == "reviewed"

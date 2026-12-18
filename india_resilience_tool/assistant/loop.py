@@ -597,6 +597,13 @@ class Assistant:
         term = None if plan.reexplain else plan.term_reading
         if plan.kind == "analysis" and set(plan.follow_up_changes) & {"scenario", "period", "comparison", "place"}:
             term = None  # the task step read a change of scenario, period or place: a request for results (J3-03)
+        if (plan.kind == "analysis" and plan.task != "method"
+                and (plan.places or plan.state or plan.scope_district or plan.site_placements)):
+            # The task step planned results for a place or area: a term in the question ("average across all climate
+            # models", "moderate emissions") is wording, not a question about the term (CHG-1168). Measured
+            # 2026-12-18: Qwen 3.8 27B's clarity reading flagged such terms and 16 regression questions got the
+            # term's explanation instead of the data. The scenario and statistic are still explained under Based on.
+            term = None
         if term in terms.TERMS and not (plan.task == "method" and plan.method_subject == "irt_term"):
             trace.append({"step": "term", "term": term, "replaces": plan.task})
             return Plan("analysis", task="method", method_subject="irt_term", method_term=term, term_reading=term)
