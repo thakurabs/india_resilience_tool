@@ -31,8 +31,8 @@ from india_resilience_tool.assistant.catalogue import (
 )
 from india_resilience_tool.assistant import briefing as brief
 from india_resilience_tool.assistant.answer_brief import brief_for_prompt, build_brief, names_subject
-from india_resilience_tool.assistant.checks import (analysis_claim_errors, hard_jargon, has_bracketed_code,
-                                                    explain_scenarios, explain_terms, unit_wording_problems,
+from india_resilience_tool.assistant.checks import (analysis_claim_errors, hard_jargon, explain_scenarios,
+                                                    explain_terms, strip_bracketed_codes, unit_wording_problems,
                                                     unsupported_claims)
 from india_resilience_tool.assistant.context import DEFAULT, REVIEWED_DEFAULTS, USER, Choice
 from india_resilience_tool.assistant.daily_climate import execute_daily_query
@@ -1515,7 +1515,13 @@ class Assistant:
         text = finding
         answer_brief = None
         if plan.task in WRITTEN_TASKS and result.rows and not plan.all_hazards:
-            allowed = self._allowed_numbers(plan, result) + [float(x) for x in NUMBER_RE.findall(finding.replace(",", ""))]
+            allowed = (self._allowed_numbers(plan, result) + [float(x) for x in NUMBER_RE.findall(finding.replace(",", ""))]
+                       # S6 (CHG-1167): numbers the user wrote, the 20-year period length, and numbers in the plan's
+                       # notes and the chosen measures' cards (the 1995-2014 sea-level reference) are not invented.
+                       + [float(x) for x in NUMBER_RE.findall(f"{original} {words}".replace(",", ""))] + [20.0]
+                       + [float(x) for x in NUMBER_RE.findall(" ".join(plan.selection_notes).replace(",", ""))]
+                       + [float(x) for m in plan.metrics if m.slug in CARDS_BY_SLUG
+                          for x in NUMBER_RE.findall(CARDS_BY_SLUG[m.slug].measures.replace(",", ""))])
             answer_brief = build_brief(original, plan, result, [finding], lead, allowed)
             plan.last_brief = answer_brief
             try:
@@ -1708,8 +1714,10 @@ class Assistant:
             if hard_jargon(text, self.catalogue):
                 problems.append("Write scenarios and periods in words, for example \"SSP5-8.5 (very high emissions), "
                                 "2040-2060\"; never codes, data column names or field names.")
-            if has_bracketed_code(text):
-                problems.append("Do not write metric codes in brackets; use the measure's name from the brief.")
+            # S6 (CHG-1167): metric codes in brackets are removed by code (was a send-back). The check that the answer
+            # names the place and the measure stays: it tests our output against the brief, and an answer that fails
+            # it falls back to the code finding.
+            text = strip_bracketed_codes(text)
             if not names_subject(text, answer_brief):
                 problems.append("Start with the finding and name the place and the measure from the brief.")
             problems += unit_wording_problems(text, [m.units for m in plan.metrics])

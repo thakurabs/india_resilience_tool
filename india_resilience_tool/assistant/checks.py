@@ -144,6 +144,17 @@ def has_bracketed_code(text: str) -> bool:
     return any(not _ORDINARY_WORD.search(match.group(0)) for match in BRACKETED_CODE.finditer(text or ""))
 
 
+def strip_bracketed_codes(text: str) -> str:
+    """Remove metric codes shown in brackets, such as " (TX90p)" (S6, CHG-1167; was a send-back).
+
+    Brackets holding ordinary words (a glossed technical term) are kept, as ``has_bracketed_code`` decides.
+    """
+    def keep(match: re.Match) -> str:
+        return match.group(0) if _ORDINARY_WORD.search(match.group(0)) else ""
+    return re.sub(r"\s+([,.;:])", r"\1", re.sub(r"\s?" + BRACKETED_CODE.pattern, lambda m: keep(m) if keep(m) else "",
+                                                 text or ""))
+
+
 _SSP_CODE = re.compile(r"SSP\s?([25])[-‑](\d\.\d)")
 _SCENARIO_MEANING = {"2": "intermediate emissions", "5": "very high emissions"}
 

@@ -926,12 +926,13 @@ def test_named_metric_takes_the_longest_unique_name() -> None:
     assert named_metric("Where is heat worst?", catalogue) is None
 
 
-def test_a_metric_named_in_the_question_is_sent_back_when_the_model_picks_another(bundle: Path) -> None:
-    # T28: "extreme heat days" was answered with the percentile hot-day index.
-    assistant, _ = _assistant(bundle, [_task("rank", state="Alpha"), _choose(OUTDOOR), _choose(SLUG), "ok"])
+def test_a_metric_named_in_the_question_is_included_when_the_model_picks_another(bundle: Path) -> None:
+    # T28: "extreme heat days" was answered with the percentile hot-day index. S5 (CHG-1166): code includes the
+    # named measure first (was a send-back); a ranking takes the first measure.
+    assistant, model = _assistant(bundle, [_task("rank", state="Alpha"), _choose(OUTDOOR), "ok"])
     answer = assistant.ask("Which Alpha districts get the most extreme heat days?")
-    assert answer.plan.metric.slug == SLUG
-    assert any("named the published metric" in error for step in answer.trace for error in step.get("errors") or [])
+    assert answer.plan.metric.slug == SLUG and not model.replies
+    assert not any(step.get("errors") for step in answer.trace if step["step"] == "metrics")
 
 
 # ----- CHG-1085: Ollama address -----------------------------------------------------------------------------
@@ -1453,14 +1454,13 @@ def test_a_written_answer_that_names_neither_place_nor_measure_falls_back_to_the
     assert answer.text.startswith("**Akola (Alpha)** leads")
 
 
-def test_a_written_answer_with_a_bracketed_code_is_sent_back(bundle: Path) -> None:
-    coded = "Akola leads on Extreme Heat Days (TX ≥ 35°C) in Alpha."
-    assistant, _ = _assistant(bundle, [_task("rank", state="Alpha", limit=2), _choose(SLUG), coded,
-                                       "Akola leads on days at or above 35 °C in Alpha."])
+def test_a_written_answer_with_a_bracketed_code_has_it_removed(bundle: Path) -> None:
+    # S6 (CHG-1167): code removes the bracketed code (was a send-back).
+    coded = "Akola leads on days at or above 35 °C (TX ≥ 35°C) in Alpha."
+    assistant, model = _assistant(bundle, [_task("rank", state="Alpha", limit=2), _choose(SLUG), coded])
     answer = assistant.ask("Top 2 hottest districts in Alpha?")
-    first = next(step for step in answer.trace if step["step"] == "explain" and step["attempt"] == 1)
-    assert any("metric codes in brackets" in p for p in first["problems"])
-    assert answer.text.startswith("Akola leads on days at or above 35 °C")
+    assert answer.text.startswith("Akola leads on days at or above 35 °C in Alpha.") and not model.replies
+    assert "(TX" not in answer.text
 
 
 def test_the_brief_carries_the_code_finding_selections_and_allowed_numbers(bundle: Path) -> None:

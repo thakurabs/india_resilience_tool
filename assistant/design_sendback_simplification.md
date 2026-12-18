@@ -347,6 +347,70 @@ Offer only valid answers at the measure step, plus three task-step shapes that e
   - **Latency:** medians 5.9 s (regression), 5.9 s (wave 2), 7.8 s (wave 3). The 91 s maximum (W3-02) was one
     model call with no send-back, so it was not retries.
 
+## 8e. S5 and S6 as built (CHG-1166, CHG-1167)
+
+**S5, measure step** (`_check_metrics`). Code acts only on facts it can read; where it cannot be sure, the send-back
+stays.
+- The earlier answer's measure is kept by code when a follow-up changes only a selection.
+- A published measure the user named is included by code (it replaces the choice for a one-measure task). A
+  method question about a named measure takes it as its subject.
+- Cutoffs on a task that takes none are dropped.
+- Several cutoffs on a ranking make it a screen; a screen with one measure and no cutoff is a ranking.
+- A screen with no cutoffs and no number anywhere in the question gets a code-built question
+  (`_ask_for_levels`).
+- Threshold crossing: one level-like number in the question (`_level_numbers`: not years, scenario codes or
+  period bounds) is the threshold; none gets a code-built question; several stay with the model.
+- Kept: cutoffs the user did not state, when the question has numbers (a fact check).
+
+**S6, writing step** (`loop._write`, `checks.strip_bracketed_codes`).
+- The allowed numbers add the numbers the user wrote, the 20-year period length, and numbers in the plan's notes
+  and the chosen measures' cards (the 1995-2014 sea-level reference).
+- Metric codes in brackets are removed by code.
+- **Kept after testing:** the check that the answer names the place and the measure. It tests our output against
+  the brief, and an answer failing it falls back to the code finding; removing it let a placeholder answer "ok"
+  through in the tests. Also kept: the risk or vulnerability wording check (on our output).
+
+**Tests:**
+- `tests/test_assistant_sendback_s5s6.py`: 8 tests.
+- `tests/test_assistant_loop.py`: two tests now assert the repair.
+
+**Gate 2026-12-18** (bundle on C:; compared with S4):
+- **Regression:** 155/178, the best of all runs; journey 22/25; development+probe 133; errors 0; questions with
+  a send-back 17% to 4%; model calls 519 to 490.
+- **Wave 2:** 33/43 (S4 34); errors 0.
+  - The losses checked: W2-16 now answers heavy rainfall (D2) and fails only a mode label written before that
+    ruling; W2-29 had failed before; W2-18 passed 2/2 on replay.
+- **Wave 3:** 10/33 (S4 9); errors 0; questions with a send-back 27% to 6%.
+- **Latency:** medians 5.7 / 5.7 / 6.9 s; p90 7.2 / 7.8 / 10.9 s.
+  - The one long answer, W3-02 at 118 s, was a single model call with no send-back, second in the first set of
+    the run, so a model reload is the likely cause (not confirmed).
+
+## 8f. Where the simplification ended (S1-S6, 2026-12-17/18)
+
+Baseline 2026-12-13 (bundle on the hard disk) against S5+S6 2026-12-18 (bundle on the SSD copy):
+
+| Set | Passed | Questions with any send-back | Model calls | Median / p90 s |
+|---|---|---|---|---|
+| Regression (178) | 151 -> 155 (journey 22 -> 22) | 28% -> 4% | 536 -> 490 | 7.3 / 16.7 -> 5.7 / 7.2 |
+| Wave 2 (43) | 37 -> 33 | 44% -> 12% | 123 -> 99 | 14.4 / 24.7 -> 5.7 / 7.8 |
+| Wave 3 (33) | 12 -> 10 | 48% -> 6% | 89 -> 61 | 12.4 / 26.8 -> 6.9 / 10.9 |
+
+- **Gates (D3).**
+  - The 10% send-back target is met on the regression set and wave 3; wave 2 is at 12%.
+  - The median gate of 6.2 s is met on regression and wave 2, but not on wave 3 (6.9 s).
+  - p90 is within 15 s everywhere.
+  - The 35 s maximum is met except for one single-call outlier.
+  - Much of the speed comes from the SSD data copy, measured at S1 with model calls unchanged.
+- **Accuracy.** The regression set is up. Waves 2 and 3 are within their run-to-run swings (wave 2 33-37 and
+  wave 3 7-12 across these runs), but sit below the baseline's single run. Their items depend mostly on the
+  model's reading of the question, which the simplification does not change. Two runs per set, or the held-out
+  sets, are needed to separate a real change of 2-4 items from noise.
+- **Not done here:**
+  - the messy-language probe set and its baseline on `8c909f3` (separate session);
+  - the held-out overlap fix and the wave 3 exit;
+  - the P35 watch item (S2);
+  - spatial context (section 9).
+
 ## 9. After S6: spatial context (capability item, user decision 2026-12-17)
 
 **Why.** Ask IRT has almost no spatial context. It matches names to places, places a site's coordinates in a block

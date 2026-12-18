@@ -1464,13 +1464,15 @@ class Planner:
         kept = self._kept_metrics(plan, turn)
         if kept and (choice.get("kind") == "clarify" or set(choice.get("metrics") or []) != set(kept)):
             # "And with the mean instead?" changes only a selection: the earlier metric stays (CHG-1069c, D219).
-            return [f"the new message changes only the statistic, period or scenario: keep the previous answer's "
-                    f"metric(s) {kept} with kind choose"]
-        by_name = None if kept or plan.task == "method" else named_metric(turn.question, self.catalogue)
-        if by_name and choice.get("kind") != "clarify" and by_name not in (choice.get("metrics") or []):
-            # The user named one published metric ("extreme heat days"): another one is sent back (CHG-1069d, T28).
-            return [f"the user named the published metric \"{self.catalogue[by_name].label}\": include {by_name} in "
-                    f"metrics"]
+            # S5 (CHG-1166): code keeps it (was a send-back).
+            choice = {**choice, "kind": "choose", "metrics": list(kept)}
+        by_name = None if kept else named_metric(turn.question, self.catalogue)
+        if (by_name and plan.task != "method" and choice.get("kind") != "clarify"
+                and by_name not in (choice.get("metrics") or [])):
+            # The user named one published metric ("extreme heat days", CHG-1069d, T28): code includes it, replacing
+            # the choice for a one-measure task (S5, CHG-1166; was a send-back).
+            others = [] if plan.task in SINGLE_METRIC_TASKS else list(choice.get("metrics") or [])[:3]
+            choice = {**choice, "metrics": [by_name, *others]}
         if choice.get("kind") == "clarify" and plan.task == "method":
             return ["a method question does not clarify: list the metrics asked about, or [] for a composite or "
                     "external index"]
@@ -1505,7 +1507,9 @@ class Planner:
             if subject not in METHOD_SUBJECTS:
                 return [f"subject must be one of {list(METHOD_SUBJECTS)}"]
             if subject == "published_metric" and not slugs:
-                return ["subject published_metric needs the metric in metrics"]
+                if not by_name:
+                    return ["subject published_metric needs the metric in metrics"]
+                slugs = [by_name]  # the measure the user named (S5, CHG-1166; was a send-back, T39)
             plan.method_subject = subject
             plan.method_term = (choice.get("term") or "other") if subject == "irt_term" else None
             if subject != "published_metric":
@@ -1524,6 +1528,16 @@ class Planner:
         if plan.task in YEARLY_MODEL_TASKS:
             errors += [f"{m.slug} has no per-model yearly series" for m in metrics if not m.has_yearly_models]
         conditions = choice.get("conditions") or []
+        stated_numbers = _level_numbers(turn.words)
+        if plan.task not in ("rank", "screen") and conditions:
+            conditions = []  # this task takes no cutoffs (S5, CHG-1166; was a send-back)
+        if plan.task == "rank" and len(conditions) > 1:
+            plan.task = "screen"  # several cutoffs are a screen (S5, CHG-1166; was a send-back)
+        if plan.task == "screen" and not conditions and len(slugs) == 1:
+            plan.task = "rank"  # one measure and no cutoff: a ranking (S5, CHG-1166; was a send-back)
+        if plan.task == "screen" and not conditions and not stated_numbers and not earlier_cutoffs:
+            # No cutoffs anywhere in the question: code asks (cutoffs must come from the user; S5, was a send-back).
+            return self._ask_for_levels(plan, [self.catalogue[s] for s in slugs], "cutoff")
         if plan.task == "screen" and len(conditions) == 1 and len(slugs) == 1:
             # One stated cutoff ("keep only blocks with more than 2 drought months") is a filtered ranking, not a
             # screen: structural, the same check the screen rule describes (W3-28 ended in an error, 2026-12-13).
@@ -1548,6 +1562,13 @@ class Planner:
                 continue
             parsed.append((self.catalogue[slug], Condition(item.get("comparator", "≥"), float(value))))
         threshold = choice.get("threshold")
+        if plan.task == "threshold_crossing" and (not threshold or threshold.get("value") is None):
+            # The level the series must reach (S5, CHG-1166; was a send-back): one number in the question is it; none
+            # means code asks; several stay with the model.
+            if len(stated_numbers) == 1:
+                threshold = {"comparator": "≥", "value": stated_numbers[0]}
+            elif not stated_numbers:
+                return self._ask_for_levels(plan, metrics, "level")
         if plan.task == "threshold_crossing":
             if not threshold or threshold.get("value") is None:
                 errors.append('put the user\'s level in "threshold", for example "threshold": {"comparator": "≥", '
@@ -1687,6 +1708,15 @@ class Planner:
                 errors.append(f"{metric.slug} has no {plan.compare_scenario} {plan.compare_period} values")
         return errors
 
+    @staticmethod
+    def _ask_for_levels(plan: Plan, metrics: list[MetricEntry], what: str) -> list[str]:
+        """Code asks for cutoffs or a level the question does not give (S5, CHG-1166); returns no errors."""
+        names = " and ".join(m.name[:1].lower() + m.name[1:] for m in metrics) or "the measures"
+        question = (f"What level of {names} should it reach?" if what == "level"
+                    else f"What cutoff should each measure meet ({names})?")
+        plan.kind, plan.clarify_question, plan.clarify_options = "clarify", question, []
+        return []
+
     def _runnable_cards(self, cards: list[MetricCard], plan: Plan, turn: Turn, previous: list[str]) -> list[MetricCard]:
         """Shortlisted cards whose measure can run for this plan (S4, CHG-1165; CHG-1160 widened).
 
@@ -1795,6 +1825,14 @@ def _stems(text: str) -> set[str]:
                 break
         stems.add(word)
     return stems
+
+
+def _level_numbers(words: str) -> list[float]:
+    """Numbers in the user's words that can be a level or cutoff: not years, scenario codes or period bounds (S5)."""
+    text = re.sub(r"\bssp\s*\d[\d.\-]*", " ", words, flags=re.IGNORECASE)
+    text = re.sub(r"\b(?:rcp|ssp)\b", " ", text, flags=re.IGNORECASE)
+    values = [float(x) for x in re.findall(r"(?<![\w.])\d+(?:\.\d+)?(?![\w.])", text.replace(",", ""))]
+    return [v for v in dict.fromkeys(values) if not 1900 <= v <= 2100]
 
 
 def _names_a_metric(text: str, catalogue: dict[str, MetricEntry]) -> bool:
