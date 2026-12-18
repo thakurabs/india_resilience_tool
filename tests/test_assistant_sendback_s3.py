@@ -109,3 +109,35 @@ def test_a_state_still_settles_a_name_published_in_two_states(bundle: Path) -> N
     assistant, _ = _assistant(bundle, [_task("compare_periods", places=["Akola"], state="Beta"), _choose(SLUG), "ok"])
     answer = assistant.ask("How will extreme heat days change in Akola?")
     assert answer.kind == "analysis" and answer.plan.places[0].state == "Beta"
+
+
+# ----- S4 (CHG-1165): offer only valid answers ---------------------------------------------------------------
+def test_s4_one_named_hazard_offers_choose_only_and_risk_offers_clarify_only(bundle: Path) -> None:
+    from india_resilience_tool.assistant.planner import metric_schema
+
+    assistant, model = _assistant(bundle, [_task("compare_periods", places=["Nagpur"], families=["daytime heat"]),
+                                           _choose(SLUG), "ok"])
+    assistant.ask("How will extreme heat days change in Nagpur?")
+    schema = next(c for c in model.calls if "CARDS:" in c[-1]["content"])
+    assert schema  # the measure call happened
+    assert metric_schema("compare_periods", [SLUG], kinds=("choose",))["properties"]["kind"]["enum"] == ["choose"]
+    single = metric_schema("compare_periods", [SLUG])
+    assert single["properties"]["metrics"]["maxItems"] == 1 and single["properties"]["conditions"]["maxItems"] == 0
+    assert metric_schema("rank", [SLUG])["properties"]["conditions"]["maxItems"] == 4
+
+
+def test_s4_several_named_blocks_to_order_are_compared(bundle: Path) -> None:
+    # W3-01 and W3-03 ended in errors on "a block ranking covers one named district".
+    from test_assistant_loop import _write_blocks
+
+    _write_blocks(bundle)
+    assistant, _ = _assistant(bundle, [_task("rank", places=["N1", "W1"], level="block"), _choose(SLUG), "ok"])
+    answer = assistant.ask("N1 or W1: which gets fewer extreme heat days?")
+    assert answer.kind == "analysis" and not _task_errors(answer)
+    assert answer.plan.task == "compare_places" and [p.block for p in answer.plan.places] == ["N1", "W1"]
+
+
+def test_s4_a_one_place_view_of_several_places_compares_them(bundle: Path) -> None:
+    assistant, _ = _assistant(bundle, [_task("compare_periods", places=["Nagpur", "Wardha"]), _choose(SLUG), "ok"])
+    answer = assistant.ask("How do extreme heat days compare in Nagpur and Wardha?")
+    assert answer.kind == "analysis" and not _task_errors(answer) and answer.plan.task == "compare_places"

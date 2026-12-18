@@ -314,6 +314,39 @@ send-back:
     the model reads "put the three plots into a site comparison memo" as change over time.
   - **Medians:** 5.8 s regression, 5.7 s wave 2, 6.4-7.0 s wave 3.
 
+## 8d. S4 as built (CHG-1165)
+
+Offer only valid answers at the measure step, plus three task-step shapes that ended in errors after S3.
+- **`metric_schema(task, slugs, kinds=...)`.** Each measure call offers only:
+  - choose, when one hazard is named and the question does not ask about risk;
+  - clarify, when it is a risk question with no named measure;
+  - both, otherwise.
+
+  Conditions are offered only to rank and screen; one-measure tasks take one measure. The matching checks stay
+  as safety nets.
+- **`Planner._runnable_cards`** (CHG-1160 widened). The shortlist drops measures that are:
+  - not published for the plan's scenario and period;
+  - not published for a comparison the user worded;
+  - missing per-model yearly series for a task that needs them.
+
+  Named and previous measures stay, so the check can explain; the shortlist is never emptied.
+- **Task step.**
+  - Several named blocks to rank are a comparison of those blocks. Unmatched names, such as a site, go to the
+    comparison's site question (W3-01, W3-03, which errored).
+  - A one-place view (profile, change over time) of 2-10 places is a comparison.
+  - "How stable is that list?" after a ranking repeats the ranking (W3-29).
+- **Tests:** `tests/test_assistant_sendback_s3.py` adds 3 S4 tests; the W3-29 test asserts the repeat.
+- **Gate 2026-12-18** (bundle on C:; compared with S3):
+  - **Regression:** 153/178, the best so far; journey 21/25; development+probe 132; errors 0;
+    measure-step send-backs 24 to 15.
+  - **Wave 2:** 34/43 (S3 37, S2 35, S1 33, baseline 37); errors 0; questions with a send-back 12%.
+  - **Wave 3:** 9/33 (S3 11 and 10); errors 1 to 0; task-step send-backs 14 to 1.
+  - **The seven lost wave 2 and 3 items were checked.** Four had already flipped between earlier runs. The three
+    that had always passed were replayed twice on S4: W2-19 2/2, W2-27 2/2, W3-27 1/2 (in the failed run the
+    model chose another drought measure, not an S4 path). They are run-to-run noise.
+  - **Latency:** medians 5.9 s (regression), 5.9 s (wave 2), 7.8 s (wave 3). The 91 s maximum (W3-02) was one
+    model call with no send-back, so it was not retries.
+
 ## 9. After S6: spatial context (capability item, user decision 2026-12-17)
 
 **Why.** Ask IRT has almost no spatial context. It matches names to places, places a site's coordinates in a block

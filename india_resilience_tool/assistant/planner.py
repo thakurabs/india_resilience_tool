@@ -224,18 +224,23 @@ METRIC_SCHEMA: dict[str, Any] = {
 METHOD_SUBJECTS = ("published_metric", "irt_term", "composite_index", "external_source")
 
 
-def metric_schema(task: str, slugs: list[str]) -> dict[str, Any]:
-    """The metric-step schema for one call (CHG-1024).
+def metric_schema(task: str, slugs: list[str], *, kinds: tuple[str, ...] = ("choose", "clarify")) -> dict[str, Any]:
+    """The metric-step schema for one call (CHG-1024; S4, CHG-1165: offer only valid answers).
 
     Metric ids are restricted to the shortlisted cards, so an unknown id cannot be produced.
-    A method question must say what it is about (``subject``) and cannot clarify.
+    A method question must say what it is about (``subject``) and cannot clarify. ``kinds`` limits
+    choose/clarify for this call (one named hazard: choose; a risk question: clarify); conditions are
+    offered only to rank and screen, and a one-measure task takes one measure. The matching checks
+    stay as safety nets.
     """
     ids = {"type": "string", "enum": list(slugs)}
     properties = dict(METRIC_SCHEMA["properties"])
-    properties["metrics"] = {"type": "array", "items": ids, "maxItems": 4}
+    properties["kind"] = {"type": "string", "enum": list(kinds)}
+    properties["metrics"] = {"type": "array", "items": ids, "maxItems": 1 if task in SINGLE_METRIC_TASKS else 4}
     condition = dict(properties["conditions"]["items"])
     condition["properties"] = {**condition["properties"], "metric": ids}
-    properties["conditions"] = {"type": "array", "items": condition, "maxItems": 4}
+    properties["conditions"] = {"type": "array", "items": condition,
+                                "maxItems": 4 if task in ("rank", "screen") else 0}
     if task in ("screen", "rank"):
         properties["task"] = {"type": "string", "enum": ["screen", "rank"]}
     required = list(METRIC_SCHEMA["required"])
@@ -818,6 +823,7 @@ class Planner:
         cards = shortlist_cards(turn.words, plan.families or raw.get("families") or [],
                                 self.catalogue, keep=previous,
                                 allow_snapshots=plan.task in ("rank", "compare_places", "screen"))
+        cards = self._runnable_cards(cards, plan, turn, previous)
         system = _METRIC_GUIDE.format(task=plan.task, task_rule=_TASK_RULES[plan.task])
         follow_up = ("\nPrevious answer used: " + ", ".join(f"{slug} ({self.catalogue[slug].label})" for slug in previous)
                      + ". Keep it unless the new message asks about a different hazard or measure.") if previous else ""
@@ -827,7 +833,12 @@ class Planner:
         def check_metrics(choice: dict[str, Any]) -> list[str]:
             return self._check_metrics(choice, plan, turn)
 
-        schema = metric_schema(plan.task, [card.slug for card in cards])
+        # Choose or clarify, offered per call (S4, CHG-1165; were send-backs): a risk question with no named measure
+        # must ask (ruling 3); a question about one hazard must choose (CHG-1069b); otherwise either.
+        risk_words = bool(_RISK_WORDS.search(turn.words)) and not _names_a_metric(turn.words, self.catalogue)
+        kinds = (("clarify",) if plan.task in RISK_SENSITIVE_TASKS and risk_words
+                 else ("choose",) if len(plan.families) == 1 and not risk_words else ("choose", "clarify"))
+        schema = metric_schema(plan.task, [card.slug for card in cards], kinds=kinds)
         choice, errors = self._ask_model(system, user, schema, check_metrics, trace, "metrics")
         if choice is None:
             return None, errors
@@ -1187,6 +1198,14 @@ class Planner:
             # Task works on districts only: code sets the level (S3, CHG-1164; was a send-back, J3-08).
             level = "district"
         named_places = [n for n in names if n not in state_names]
+        if task in ("rank", "screen") and len(named_places) >= 2:
+            # Several named blocks to order ("Sanand, Hosur or Sri City: which is safest?") are a comparison of
+            # those blocks, not a ranking of an area (S4, CHG-1165; were send-backs ending in errors, W3-01, W3-03).
+            # Names that match nothing (a site such as Sri City) are left to the comparison's site question.
+            in_districts = [bool(self._district_match(n, state).matches) for n in named_places]
+            in_blocks = [bool(self._block_match(n, state).matches) for n in named_places]
+            if sum(in_blocks) >= 2 and not any(in_districts):
+                task, level = "compare_places", "block"
         if task in BLOCK_PLACE_TASKS and named_places and not any(n in self._site_labels for n in named_places):
             # The level follows the published names (S3, CHG-1164; were send-backs): every name a block and none a
             # district -> block; every name a district and the question not saying "block" -> district.
@@ -1309,15 +1328,22 @@ class Planner:
                             clarify_options=[])
         if (task in SINGLE_PLACE_TASKS and not places and prev is not None and prev.task in ("rank", "screen")
                 and "place" not in plan.follow_up_changes):
-            # "How stable is that list across the models?" after a ranking is about the list, not one place (W3-29).
-            return [f"the previous answer is a {prev.task} with no single place: to check how stable its list is "
-                    "across the climate models, repeat it (same task, state, level and metric); it reports how many "
-                    "models select each place"], None
+            # "How stable is that list across the models?" after a ranking is about the list, not one place (W3-29):
+            # code repeats the earlier ranking, which reports how many models select each place (S4, CHG-1165;
+            # was a send-back).
+            task = plan.task = prev.task
+            plan.state, plan.level, plan.scope_district = prev.state, prev.level, prev.scope_district
+            places = plan.places = list(prev.places)
+            state, level = plan.state, plan.level
         if task in SINGLE_PLACE_TASKS and len(places) != 1:
             if not places:
                 return [], Plan("clarify", task=task, state=state, families=list(plan.families),
                                 clarify_question="Which district do you mean?", clarify_options=[])
-            return [f"task {task} needs exactly one place; use compare_places for several"], None
+            if task in ("profile", "compare_periods") and 2 <= len(places) <= 10:
+                # Several places for a one-place view: compare them (S4, CHG-1165; was a send-back).
+                task = plan.task = "compare_places"
+            else:
+                return [f"task {task} needs exactly one place; use compare_places for several"], None
         if task == "compare_places" and not 2 <= len(places) <= 10:
             return ["compare_places needs two to ten named places"], None
         if task in ("compare_periods", "model_agreement", "threshold_crossing") and plan.families == ["river flooding"]:
@@ -1660,6 +1686,35 @@ class Planner:
             if plan.compare_period and not metric.supports(plan.compare_scenario, plan.compare_period, plan.statistic):
                 errors.append(f"{metric.slug} has no {plan.compare_scenario} {plan.compare_period} values")
         return errors
+
+    def _runnable_cards(self, cards: list[MetricCard], plan: Plan, turn: Turn, previous: list[str]) -> list[MetricCard]:
+        """Shortlisted cards whose measure can run for this plan (S4, CHG-1165; CHG-1160 widened).
+
+        A measure not published for the plan's scenario and period (with either ensemble statistic), for a
+        comparison the user worded, or without per-model yearly series for a task that needs them, is not
+        offered: choosing it could only be sent back. A measure the user named, or the previous answer's,
+        stays so the check can say why it cannot run. If nothing would remain, the shortlist is unchanged.
+        """
+        named = {*previous, named_metric(turn.question, self.catalogue) or ""}
+        compare_origin = getattr(plan.origins.get("compare_period"), "origin", None)
+
+        def runs(card: MetricCard) -> bool:
+            entry = self.catalogue[card.slug]
+            if card.slug in named or entry.is_snapshot:
+                return True
+            if plan.task in YEARLY_MODEL_TASKS and not entry.has_yearly_models:
+                return False
+            if plan.task in ("method", "daily"):
+                return True
+            stats = (plan.statistic, "mean", "median")
+            if not any(entry.supports(plan.scenario, plan.period, s, state=plan.state) for s in stats):
+                return False
+            if plan.compare_period and not (compare_origin == DEFAULT and card.slug in FUTURE_ONLY_METRICS):
+                return any(entry.supports(plan.compare_scenario, plan.compare_period, s) for s in stats)
+            return True
+
+        kept = [card for card in cards if runs(card)]
+        return kept or cards
 
     @staticmethod
     def _drop_unrequested_comparison(plan: Plan, metrics: list[MetricEntry]) -> None:

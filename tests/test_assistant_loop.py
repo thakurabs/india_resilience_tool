@@ -1893,16 +1893,16 @@ def test_a_follow_up_without_an_area_keeps_the_state_of_a_block_ranking(bundle: 
 
 def test_list_stability_after_a_ranking_is_not_read_as_one_place(bundle: Path) -> None:
     # W3-29 regression (2026-12-12): "how stable is that list across the models?" became model_agreement with no
-    # place and the question "Which district do you mean?".
+    # place and the question "Which district do you mean?". Since S4 (CHG-1165) code repeats the earlier ranking,
+    # which reports how many models select each place (was a send-back).
     _write_blocks(bundle)
     assistant, model = _assistant(bundle, [_task("rank", state="Alpha", level="block", limit=2), _choose(SLUG), "ok"])
     first = assistant.ask("Top 2 blocks in Alpha for extreme heat days?")
-    model.replies[:] = [_task("model_agreement"), _task("rank", state="Alpha", level="block", limit=2), _choose(SLUG),
-                        "ok", "ok"]
+    model.replies[:] = [_task("model_agreement"), _choose(SLUG), "ok", "ok"]
     second = assistant.ask("How stable is that list across the climate models?", previous=first.remember_plan(None))
-    sent_back = [s for s in second.trace if s["step"] == "task" and s.get("errors")]
-    assert sent_back and "how stable its list is" in sent_back[0]["errors"][0]
+    assert not [s for s in second.trace if s["step"] == "task" and s.get("errors")]
     assert second.kind == "analysis" and second.plan.task == "rank"
+    assert (second.plan.state, second.plan.level, second.plan.limit) == ("Alpha", "block", 2)
 
 
 def test_a_screen_follow_up_keeps_the_cutoffs_the_user_stated_earlier(bundle: Path) -> None:
