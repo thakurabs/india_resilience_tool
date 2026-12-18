@@ -25,7 +25,12 @@ routes and the distinction between live forecasts and historical runs.
 
 **Demo page (CHG-0844–0849, 12 November 2026).** `units.csv` lists all 37 Re Sustainability
 units from `Unit_1.xlsx` (36 active; states looked up from the IRT state boundaries;
-`load_units()` in `sites.py`). The Today tab ranks every active unit on one current
+`load_units()` in `sites.py`). CHG-1168 (2026-12-18) added three IWM sites from the site contact
+sheet, with coordinates from their Google Maps listings checked against OpenStreetMap and public
+records: Virudhunagar (`TNWML_VIRUDHUNAGAR`), Tumakuru (`RSISPL_TUMKUR`) and Maneri
+(`IWM_MANERI`), so 40 units, 39 active. The private `contacts.csv` holds every address from that
+sheet for its 22 IWM sites, plus monitoring copies; Samba and the BMW units have no contacts and
+get no email. The Today tab ranks every active unit on one current
 forecast (`priority.py`), and the five highest-priority sites get a community map
 (`community.py`). The 2024 replay is unchanged and still covers Gummidipoondi, Jajpur and
 Haldia (`sites.csv`). The demo uses the 12 Nov 2026 00 UTC forecast; nothing refreshes
