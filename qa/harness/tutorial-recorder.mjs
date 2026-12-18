@@ -289,6 +289,49 @@ async function findOption(page, text) {
 
 async function listOpen(page) { return (await page.locator('li[role="option"]').count()) > 0; }
 
+// In-flight data requests (fetch/XHR) on the recorded page, counted by trackRequests().
+let inflight = 0;
+
+/** Count the page's fetch/XHR requests so settleMap() can tell when data has stopped arriving. */
+function trackRequests(page) {
+  const isData = (r) => ['fetch', 'xhr'].includes(r.resourceType());
+  page.on('request', (r) => { if (isData(r)) inflight += 1; });
+  const done = (r) => { if (isData(r)) inflight = Math.max(0, inflight - 1); };
+  page.on('requestfinished', done);
+  page.on('requestfailed', done);
+}
+
+/**
+ * Wait until the map has finished redrawing after a change: no data request in flight for
+ * 0.5 s, then no map render for 0.8 s (capped at `cap` ms overall). A choice such as a new
+ * metric recolours districts in pieces as their values arrive; the software-rendered map
+ * takes seconds, and a screenshot taken too early shows a half-coloured map (CHG-1163).
+ * @param {import('playwright').Page} page
+ * @param {number} [cap]
+ */
+async function settleMap(page, cap = 8000) {
+  const t0 = Date.now();
+  let quietSince = null;
+  while (Date.now() - t0 < cap) {
+    if (inflight === 0) {
+      quietSince ??= Date.now();
+      if (Date.now() - quietSince >= 500) break;
+    } else quietSince = null;
+    await page.waitForTimeout(100);
+  }
+  const left = Math.max(0, cap - (Date.now() - t0));
+  await page.evaluate((ms) => new Promise((res) => {
+    const m = window.__debugMap;
+    if (!m) return res();
+    let t;
+    const finish = () => { clearTimeout(t); clearTimeout(stop); m.off('render', kick); res(); };
+    const kick = () => { clearTimeout(t); t = setTimeout(finish, 800); };
+    const stop = setTimeout(finish, ms);
+    m.on('render', kick);
+    kick();
+  }), left).catch(() => {});
+}
+
 async function pickOptions(page, seg, a, options) {
   if (!(await listOpen(page))) await clickAt(page, seg, a.target, { settle: 700, tag: 'open-list' });
   for (const o of options) {
@@ -299,6 +342,7 @@ async function pickOptions(page, seg, a, options) {
     await page.mouse.move(c.x, c.y, { steps: 4 });
     await page.mouse.click(c.x, c.y);
     await page.waitForTimeout(700);
+    await settleMap(page);
     seg.events.push({ kind: 'click', box, point: c, shot: await shot(page, `opt-${o}`) });
   }
   if (a.close_after && (await listOpen(page))) await clickAt(page, seg, a.target, { settle: 900, tag: 'close-list' });
@@ -517,6 +561,7 @@ await withSession(async (page, ctx) => {
 
 /** Play the whole script on one page. */
 async function record(page) {
+  trackRequests(page);
   await page.emulateMedia({ reducedMotion: 'reduce' }).catch(() => {});
 
   // Untimed warm-up pass: load once so tiles, fonts and API responses are cached.

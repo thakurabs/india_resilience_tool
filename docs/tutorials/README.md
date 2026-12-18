@@ -134,7 +134,10 @@ ffmpeg, it writes a silent VP8 WebM draft using Playwright's bundled ffmpeg.
 **Why screenshots, not screen recording:** the WSL browser draws the WebGL map on the
 CPU (SwiftShader/llvmpipe, measured at 1–7 fps headless and headed), too choppy for live
 capture. The compositor animates the pointer, ripples, highlights, zooms and crossfades
-over sharp settled states instead. Map motion becomes a short crossfade.
+over sharp settled states instead. Map motion becomes a short crossfade. After an option is
+chosen from a list, the recorder waits until no data request is in flight and the map has stopped
+redrawing (at most 8 s) before the screenshot, so a new metric, period or map mode isn't caught
+half-coloured (CHG-1163).
 
 **Voices:** one shared Qwen3-TTS model (1.7B Base, local GPU) clones every speaker from a
 reference clip and its exact transcript; there is no per-speaker model, so deleting a speaker's
