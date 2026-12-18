@@ -222,6 +222,48 @@ whose removal costs a gate stays, and the reason is recorded.
   differing failures, and the give-up wording assertion follows the new text.
 
 
+## 8b. S2 as built (CHG-1163)
+
+All in `Planner._selections` (`planner.py`); no prompt change.
+- Removed: check 1 (quote must be in the question letter for letter) and the same-words-for-two-fields check.
+  Quotes are kept only as disclosure text.
+- Repairs replacing send-backs:
+  - a literal value code reads from the question wins over the model's ("the user asked for X, not Y");
+  - a quote that states a value literally or as a definite time sets it (checks 4 and 5);
+  - a value with no words behind it gives way to the earlier turn's value or the default (check 2);
+  - historical with a later period, or reference wording beside a later time, moves to the comparison;
+  - historical as the main scenario takes 1990-2010;
+  - a historical comparison outside 1990-2010 becomes 1990-2010;
+  - two named later periods make the earlier one the comparison and the later one the period;
+  - a comparison with no words behind it, other than the 1990-2010 reference, falls back to that reference.
+- Offered instead of checked: `period` and `compare_period` are schema enums of the published periods. The
+  remaining period-code errors are safety nets only.
+- D1 guard 2 holds as before: a model reading is shown under "Based on" in the answer text, with its quote.
+- Tests:
+  - nine `test_assistant_loop.py` tests now assert the repair instead of the send-back;
+  - new `test_s2_a_typo_in_the_question_costs_no_send_back` (the live Kolkata typo).
+- **Literal-value check added after the gate.** W3-05 showed the cost of dropping check 1. The model quoted
+  "ssp585" and "2060-2080" from an earlier turn, and they were labelled as the user's. A quote that is a literal
+  value is now honoured only when code reads that value in the question. This checks the value, not the spelling.
+  Two tests cover it, and W3-05 passed 2/2 live afterwards.
+- **Gate 2026-12-17** (bundle on C:, compared with S1 on the same data):
+
+  | Set | Passed | Errors | Questions with any send-back | Task-step send-backs | p50 / p90 / max s |
+  |---|---|---|---|---|---|
+  | Wave 3 | 11/33 (S1 12) | 0 (S1 2) | 13 (14) | 13 (26) | 7.2 / 11.6 / 17.4 (max was 64.0) |
+  | Wave 2 | 35/43 (S1 33) | 0 (S1 2) | 15 (17) | 17 (22) | 6.7 / 10.1 / 29.4 (69.8) |
+  | Regression | 148/178 (S1 147) | 0 (S1 2) | 36 (53) | 6 (32) | 5.8 / 7.7 / 24.7 (32.2) |
+
+  - Journey 21/25 and development+probe 127 are inside their noise bands.
+  - Questions with a send-back on the regression set fell from 30% to 20%.
+  - The 35 s worst case is now met on all three sets, and p90 is far inside 15 s.
+  - The 6.2 s median is met on the regression set only (wave 2 6.7 s, wave 3 7.2 s).
+  - **Watch item:** P35 ("Averaging across all the climate models") lost "mean" in the gate run. In a two-run
+    replay the model quoted it in other words and kept mean. The likely cause is a run where the model gave the
+    value with no quote, which S2 now drops to the default instead of sending back. Selection accuracy is within
+    noise (118 vs 119 of 134). If the messy-language probe or held-out shows lost readings, restore check 2 as
+    a send-back. It asks for evidence; it does not check spelling.
+
 ## 9. After S6: spatial context (capability item, user decision 2026-12-17)
 
 **Why.** Ask IRT has almost no spatial context. It matches names to places, places a site's coordinates in a block

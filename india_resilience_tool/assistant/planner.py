@@ -28,7 +28,6 @@ from typing import Any, Callable, Optional
 from india_resilience_tool.assistant.catalogue import DEFAULTS, FUTURE_ONLY_METRICS, FUTURE_ONLY_NOTES, SNAPSHOT, MetricEntry
 from india_resilience_tool.assistant.context import (
     BASELINE, DEFAULT, MODEL, USER, Choice, StatedSelections, literal_value, named_periods, named_scenarios,
-    normalise_quote, quote_in,
     stated_selections, stated_statistic,
 )
 from india_resilience_tool.assistant.daily_climate import (
@@ -70,6 +69,8 @@ CARD_SHORTLIST = 10
 SCENARIOS = ("historical", "ssp245", "ssp585")
 
 _NULLABLE_STRING = {"type": ["string", "null"]}
+#: The published periods as a schema choice (S2, CHG-1163): an unpublished period cannot be returned.
+_PERIOD_CHOICE = {"type": ["string", "null"], "enum": ["1990-2010", "2020-2040", "2040-2060", "2060-2080", None]}
 #: Quoted evidence per selection (CHG-1084): no words, no value; code checks the words are the user's.
 EVIDENCE_FIELDS: dict[str, str] = {
     "scenario": "words about emissions, policy or climate action that set scenario",
@@ -109,13 +110,13 @@ TASK_SCHEMA: dict[str, Any] = {
         "limit": _described({"type": ["integer", "null"]}, "how many places the user wants in a ranking, else null"),
         "scenario": _described({"type": ["string", "null"], "enum": [*SCENARIOS, None]},
                                "emissions scenario the user's words set (see Reading the user's words), else null"),
-        "period": _described(_NULLABLE_STRING, "the later 20-year period the user's words set (2020-2040, 2040-2060, "
+        "period": _described(_PERIOD_CHOICE, "the later 20-year period the user's words set (2020-2040, 2040-2060, "
                                                "2060-2080, or 1990-2010 with historical), else null"),
         "statistic": _described({"type": ["string", "null"], "enum": ["mean", "median", None]},
                                 "the ensemble statistic the user's words set, else null"),
         "compare_scenario": _described({"type": ["string", "null"], "enum": [*SCENARIOS, None]},
                                        "for a change: the scenario it is measured from, else null"),
-        "compare_period": _described(_NULLABLE_STRING, "for a change: the earlier period it is measured from "
+        "compare_period": _described(_PERIOD_CHOICE, "for a change: the earlier period it is measured from "
                                                        "(usually 1990-2010), else null"),
         "evidence": _described({"type": "object", "properties": {
             name: _described(_NULLABLE_STRING, text) for name, text in EVIDENCE_FIELDS.items()},
@@ -946,48 +947,38 @@ class Planner:
             # Reference wording with a later time the code could not read ("from the baseline if emissions keep
             # rising"): the reference is the comparison, not a contradiction of the model's reading (CHG-1079).
             wording = StatedSelections(None, None, baseline_comparison=True, notes=wording.notes)
-        if wording.baseline_comparison and raw.get("scenario") == BASELINE[0]:
-            return ["the user compares a later time with historical 1990-2010: put the later scenario and period "
-                    "in scenario and period (null if not stated), and historical 1990-2010 in compare_scenario "
-                    "and compare_period"]
+        if raw.get("scenario") == BASELINE[0] and (wording.baseline_comparison
+                                                   or raw.get("period") not in (None, BASELINE[1])):
+            # S2 (CHG-1163): historical runs exist only for 1990-2010, so historical with a later time, or with
+            # reference wording beside a later time, is the comparison. Code moves it instead of sending it back.
+            raw = {**raw, "scenario": None, "compare_scenario": BASELINE[0], "compare_period": BASELINE[1],
+                   "period": None if raw.get("period") == BASELINE[1] else raw.get("period")}
         stated = {"scenario": wording.scenario, "period": wording.period, "statistic": stated_statistic(turn.words)}
         named = {"scenario": named_scenarios(turn.words),
                  "period": named_periods(turn.words, _PERIODS, (self.today or date.today()).year),
                  "statistic": {stated["statistic"]} - {None}}
         evidence = raw.get("evidence") if isinstance(raw.get("evidence"), dict) else {}
         year = (self.today or date.today()).year
-        for name in ("scenario", "period", "statistic", "comparison"):
-            quote = (evidence.get(name) or "").strip() or None
-            if quote and not quote_in(quote, turn.words):
-                # Check 1 (CHG-1084): quoted evidence must be the user's own words.
-                errors.append(f'evidence.{name} "{quote}" is not in the question: copy the user\'s words exactly, '
-                              f"or use null")
-        quoted = [(name, normalise_quote(evidence.get(name) or "")) for name in ("scenario", "period", "statistic")]
-        quoted = [(name, text) for name, text in quoted if text]
-        for i, (first, a) in enumerate(quoted):
-            for second, b in quoted[i + 1:]:
-                if a in b or b in a:
-                    # Structural (CHG-1084 follow-up): the same words cannot set two selections.
-                    errors.append(f'the words "{evidence[first]}" are quoted for both {first} and {second}: words set '
-                                  f"one selection; use null for the other")
+        # S2 (CHG-1163, user decision D1 2026-12-17): the quotes are not checked against the user's spelling. A
+        # reading of everyday wording is disclosed in the answer ("read 'pessimistic conditions' as SSP5-8.5") so
+        # the user can correct it; values code reads literally (years, decades, SSP codes, mean/median) win.
         for name in ("scenario", "period", "statistic"):
             proposed, said = raw.get(name), stated[name]
-            if said and proposed and proposed != said:
-                errors.append(f"the user asked for {name} {said}, not {proposed}")
-                continue
             inherited = turn.previous.origins.get(name) if turn.previous else None
             quote = (evidence.get(name) or "").strip() or None
             literal = literal_value(name, quote, _PERIODS, year) if quote else None
+            if literal and literal != said and literal not in named[name]:
+                # A quote that is a literal value ("ssp585", "2060-2080") the question does not state is not the
+                # user's words (W3-05, S2 gate 2026-12-17: values from an earlier turn were labelled as the user's).
+                # A fact check of the value code reads, not of spelling.
+                literal = quote = None
             carried = proposed and inherited is not None and proposed == getattr(turn.previous, name)
-            if proposed and literal and literal != proposed:
-                # Checks 4 and 5: a quote that states a value literally, or a definite time, must match it.
-                errors.append(f'the words "{quote}" give {name} {literal}, not {proposed}')
-                continue
-            if proposed and not quote and not said and proposed not in named[name] and not carried:
-                # Check 2: no words, no value. Stops a period or scenario the user never gave, for any wording.
-                errors.append(f"no words in the question set {name} {proposed}: copy the user's words into "
-                              f"evidence.{name}, or set {name} to null")
-                continue
+            if said and proposed and proposed != said:
+                proposed = said  # the user's literal value, read by code, wins (was a send-back)
+            elif proposed and literal and literal != proposed:
+                proposed = literal  # a quote stating a value literally sets that value (was checks 4 and 5)
+            elif proposed and not quote and not said and proposed not in named[name] and not carried:
+                proposed = None  # no words behind it: the earlier turn's value or the default applies (was check 2)
             if said:
                 choice = Choice(said, USER)
             elif proposed in named[name] or (proposed and literal == proposed):
@@ -1006,21 +997,22 @@ class Planner:
         if plan.period not in _PERIODS:
             errors.append(f"period must be one of {sorted(_PERIODS)} (mid-century = 2040-2060), not {plan.period!r}")
         if plan.scenario == "historical" and plan.period != DEFAULTS["baseline_period"]:
-            errors.append(f"historical runs use {DEFAULTS['baseline_period']}")
+            # Historical runs cover only 1990-2010 (S2 repair; was a send-back).
+            plan.period = DEFAULTS["baseline_period"]
+            plan.origins["period"] = Choice(plan.period, DEFAULT)
         if raw.get("compare_scenario") == BASELINE[0] and raw.get("compare_period") not in (None, BASELINE[1]):
-            # Caught here, where the model can fix it; the metric step cannot change comparison fields (CHG-1079).
-            errors.append("historical model runs cover only 1990-2010: compare with historical 1990-2010, or with an "
-                          "earlier later period under the same scenario as the question")
+            # Historical runs cover only 1990-2010 (S2 repair; was a send-back, CHG-1079).
+            raw = {**raw, "compare_period": BASELINE[1]}
         derived_comparison = False
         later = sorted(p for p in named["period"] if p != BASELINE[1])
         if plan.task == "compare_periods" and len(later) >= 2 and BASELINE[0] not in named["scenario"]:
             # Two later periods named ("between the 2030s and the 2070s"): the earlier one is the comparison.
-            if raw.get("compare_period") == BASELINE[1]:
-                errors.append("the user compares two later periods, not the 1990-2010 reference: put the later one in "
-                              "period and the earlier one in compare_period, with the same scenario in compare_scenario")
-            elif not raw.get("compare_period"):
+            if raw.get("compare_period") in (None, BASELINE[1]):  # S2: code sets it (was a send-back for 1990-2010)
                 raw = {**raw, "compare_scenario": plan.scenario, "compare_period": later[0]}
                 derived_comparison = True  # read by code from two named later periods
+                if plan.period not in later[1:]:  # the later named period is the one compared (S2 repair)
+                    plan.period = later[-1]
+                    plan.origins["period"] = Choice(plan.period, USER)
         if plan.origins.get("period") is not None and plan.origins["period"].origin == USER:
             plan.selection_notes += [note for note in wording.notes if note not in plan.selection_notes]
         if raw.get("low_emission_request") and plan.scenario == "ssp245":
@@ -1050,10 +1042,10 @@ class Planner:
                 # The 1990-2010 reference: the user's reading when they worded it, else the default (ruling 7).
                 origin = MODEL if comparison_quote else DEFAULT
             elif not comparison_quote and not derived_comparison:
-                # Check 2 for comparisons: anything but the default 1990-2010 reference needs the user's words.
-                errors.append(f"no words in the question set the comparison {plan.compare_scenario} "
-                              f"{plan.compare_period}: copy them into evidence.comparison, or leave the comparison null")
-                origin = MODEL
+                # No words behind a comparison other than the 1990-2010 reference: the reference applies (S2 repair;
+                # was check 2 for comparisons, a send-back).
+                plan.compare_scenario, plan.compare_period = DEFAULTS["baseline_scenario"], DEFAULTS["baseline_period"]
+                origin = DEFAULT
             else:
                 origin = MODEL
             plan.origins["compare_period"] = Choice(plan.compare_period, origin,
@@ -1646,6 +1638,7 @@ class Planner:
 
 
 _PERIODS = frozenset({"1990-2010", "2020-2040", "2040-2060", "2060-2080"})
+assert set(_PERIOD_CHOICE["enum"]) - {None} == _PERIODS  # the schema choice and the published periods agree
 #: The published periods, for code outside the planner that builds plans (C-13 options, CHG-1144).
 PUBLISHED_PERIODS = _PERIODS
 #: Ranking or comparing places on a "risk" needs one focused question first (ruling 3, R03; CHG-1069a).

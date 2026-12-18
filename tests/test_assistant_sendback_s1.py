@@ -124,3 +124,37 @@ def test_give_up_suggestion_follows_the_reason() -> None:
     assert "one measure at a time" in screen and "comparison" not in screen
     period = give_up_text(read, ["spi3 is not published for ssp585 2060-2080 median; available: ..."])
     assert "another period or scenario" in period and "comparison" not in period
+
+
+def test_s2_a_typo_in_the_question_costs_no_send_back(bundle: Path) -> None:
+    # Live 2026-12-17: the model quoted "pessimistic conditions" for "pessimistic conditioons" and was sent back
+    # to copy the typo (one call, about 5 s). S2 (CHG-1163, decision D1): the reading is disclosed instead.
+    plan = _task("compare_periods", places=["Wardha"], scenario="ssp585", period="2040-2060",
+                 compare_scenario="historical", compare_period="1990-2010",
+                 evidence={"scenario": "pessimistic conditions", "period": "by 2050", "statistic": None,
+                           "comparison": None})
+    assistant, model = _assistant(bundle, [plan, _choose(SEA), "ok"])
+    answer = assistant.ask("will wardha submerge due to sea level rise by 2050 under pessimistic conditioons?")
+    assert answer.kind == "analysis" and not any(step.get("errors") for step in answer.trace)
+    assert answer.plan.scenario == "ssp585" and answer.plan.origins["scenario"].origin == "model"
+    assert "pessimistic conditions" in answer.text and not model.replies
+
+
+def test_s2_a_literal_quote_the_question_does_not_state_is_not_the_users(bundle: Path) -> None:
+    # W3-05 (S2 gate 2026-12-17): the model quoted "ssp585" and "2060-2080" from an earlier turn; with the
+    # quote-in-question check gone they were labelled as the user's. Code checks the value against the words.
+    plan = _task("rank", state="Alpha", scenario="ssp585", period="2060-2080",
+                 evidence={"scenario": "ssp585", "period": "2060-2080", "statistic": None, "comparison": None})
+    assistant, _ = _assistant(bundle, [plan, _choose(SLUG), "ok"])
+    answer = assistant.ask("Which Alpha districts get the most heat days?")
+    assert not any(step.get("errors") for step in answer.trace)
+    assert answer.plan.origins["scenario"].origin == "default" and answer.plan.scenario == "ssp245"
+    assert answer.plan.origins["period"].origin == "default" and answer.plan.period == "2040-2060"
+
+
+def test_s2_a_literal_value_the_user_wrote_keeps_its_user_label(bundle: Path) -> None:
+    plan = _task("rank", state="Alpha", scenario="ssp585",
+                 evidence={"scenario": "SSP5-8.5", "period": None, "statistic": None, "comparison": None})
+    assistant, _ = _assistant(bundle, [plan, _choose(SLUG), "ok"])
+    answer = assistant.ask("Which Alpha districts get the most heat days under SSP5-8.5?")
+    assert answer.plan.scenario == "ssp585" and answer.plan.origins["scenario"].origin == "user"

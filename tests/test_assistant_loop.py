@@ -151,11 +151,11 @@ def test_a_failing_on_step_hook_never_changes_the_answer(bundle: Path) -> None:
     assert [step["step"] for step in hooked.trace] == [step["step"] for step in plain.trace]
 
 
-def test_a_selection_contradicting_the_users_words_is_sent_back(bundle: Path) -> None:
-    assistant, _ = _assistant(bundle, [_task("rank", state="Alpha", scenario="ssp245"),
-                                       _task("rank", state="Alpha", scenario="ssp585"), _choose(SLUG), "ok"])
+def test_a_selection_contradicting_the_users_words_takes_the_users_value(bundle: Path) -> None:
+    # S2 (CHG-1163): the literal value code reads wins; no send-back (was "the user asked for scenario ...").
+    assistant, model = _assistant(bundle, [_task("rank", state="Alpha", scenario="ssp245"), _choose(SLUG), "ok"])
     answer = assistant.ask("Rank Alpha districts under high emissions")
-    assert "the user asked for scenario ssp585" in answer.trace[0]["errors"][0]
+    assert not _errors(answer) and not model.replies
     assert answer.plan.scenario == "ssp585" and answer.plan.origins["scenario"].origin == "user"
 
 
@@ -181,15 +181,14 @@ def test_reference_wording_with_a_later_time_is_the_comparison(bundle: Path, que
     assert answer.plan.origins["compare_period"].origin == "user"
 
 
-def test_reference_put_in_the_main_selection_is_sent_back_with_where_it_belongs(bundle: Path) -> None:
+def test_reference_put_in_the_main_selection_is_moved_to_the_comparison(bundle: Path) -> None:
+    # S2: historical with a later period is the comparison; code moves it (was a send-back).
     wrong = _task("compare_periods", scenario="historical", period="2040-2060", **_CHANGE)
-    right = _task("compare_periods", period="2040-2060", compare_scenario="historical", compare_period="1990-2010",
-                  **_CHANGE)
-    assistant, _ = _assistant(bundle, [wrong, right, _choose(SLUG), "ok"])
+    assistant, _ = _assistant(bundle, [wrong, _choose(SLUG), "ok"])
     answer = assistant.ask("How will extreme heat days in Nagpur change from the baseline by mid-century?")
-    assert "compare_scenario and compare_period" in answer.trace[0]["errors"][0]
-    assert answer.kind == "analysis" and answer.plan.compare_period == "1990-2010"
-
+    assert answer.kind == "analysis" and not _errors(answer)
+    assert (answer.plan.compare_scenario, answer.plan.compare_period) == ("historical", "1990-2010")
+    assert (answer.plan.scenario, answer.plan.period) == ("ssp245", "2040-2060")
 
 def test_both_periods_and_the_scenario_named_are_all_labelled_as_the_users(bundle: Path) -> None:
     # Live regression 2026-11-28: this answer said "Your question gave no time period or emissions scenario".
@@ -745,17 +744,14 @@ def test_reference_wording_with_a_later_reading_is_the_comparison_not_a_contradi
 
 
 def test_two_later_periods_compare_with_each_other(bundle: Path) -> None:
+    # S2: code sets the earlier named period as the comparison (was a send-back when the model gave 1990-2010).
     assistant, _ = _assistant(bundle, [
         _task("compare_periods", places=["Nagpur"], period="2060-2080", compare_scenario="historical",
               compare_period="1990-2010"),
-        _task("compare_periods", places=["Nagpur"], period="2060-2080", compare_scenario="ssp245",
-              compare_period="2020-2040"),
         _choose(SLUG), "ok"])
     answer = assistant.ask("How will heat days in Nagpur change between the 2030s and the 2070s?")
-    rejected = [step for step in answer.trace if step["step"] == "task" and step["errors"]]
-    assert "two later periods" in rejected[0]["errors"][0]
+    assert not _errors(answer) and answer.plan.period == "2060-2080"
     assert answer.plan.compare_period == "2020-2040" and answer.plan.origins["compare_period"].origin == "user"
-
 
 def test_a_decline_or_definition_question_for_a_missing_selection_is_sent_back(bundle: Path) -> None:
     assistant, _ = _assistant(bundle, [
@@ -811,19 +807,15 @@ def test_a_daily_temperature_count_without_a_stated_threshold_is_sent_back(bundl
 
 
 
-def test_a_historical_comparison_outside_1990_2010_is_sent_back_at_the_task_step(bundle: Path) -> None:
-    # The metric step cannot change comparison fields, so this used to waste every retry and end in an error.
+def test_a_historical_comparison_outside_1990_2010_is_repaired_at_the_task_step(bundle: Path) -> None:
+    # Historical runs cover only 1990-2010; with two later periods named, the earlier one is the comparison (S2).
     assistant, _ = _assistant(bundle, [
         _task("compare_periods", places=["Nagpur"], period="2060-2080", compare_scenario="historical",
               compare_period="2020-2040"),
-        _task("compare_periods", places=["Nagpur"], period="2060-2080", compare_scenario="ssp245",
-              compare_period="2020-2040"),
         _choose(SLUG), "ok"])
     answer = assistant.ask("How will heat days in Nagpur change between the 2030s and the 2070s?")
-    rejected = [step for step in answer.trace if step["step"] == "task" and step["errors"]]
-    assert "historical model runs cover only 1990-2010" in rejected[0]["errors"][0]
-    assert answer.kind == "analysis" and answer.plan.compare_scenario == "ssp245"
-
+    assert answer.kind == "analysis" and not _errors(answer)
+    assert (answer.plan.compare_scenario, answer.plan.compare_period) == ("ssp245", "2020-2040")
 
 def test_a_risk_ranking_without_a_named_measure_must_ask_first(bundle: Path) -> None:
     # "Highest heat risk": one focused question first (ruling 3, R03 ideal), enforced in code because the model's
@@ -960,53 +952,53 @@ def _errors(answer) -> list[str]:
     return [error for step in answer.trace for error in step.get("errors") or []]
 
 
-def test_a_period_with_no_words_behind_it_is_sent_back_and_the_default_applies(bundle: Path) -> None:
-    # D130: "longest" was read as 2060-2080. No quote, no value: the model is sent back and gives null.
-    assistant, _ = _assistant(bundle, [_task("rank", state="Alpha", period="2060-2080"),
-                                       _task("rank", state="Alpha"), _choose(DROUGHT), "ok"])
+def test_a_period_with_no_words_behind_it_gives_way_to_the_default(bundle: Path) -> None:
+    # D130: "longest" was read as 2060-2080. No words, no value: the default applies, with no send-back (S2).
+    assistant, _ = _assistant(bundle, [_task("rank", state="Alpha", period="2060-2080"), _choose(DROUGHT), "ok"])
     answer = assistant.ask("Where in Alpha will dry spells be longest?")
-    assert any("no words in the question set period 2060-2080" in e for e in _errors(answer))
+    assert not _errors(answer)
     assert answer.plan.period == "2040-2060" and answer.plan.origins["period"].origin == "default"
 
-
-def test_a_quote_that_is_not_in_the_question_is_sent_back(bundle: Path) -> None:
+def test_a_reworded_quote_is_disclosed_not_sent_back(bundle: Path) -> None:
+    # S2 (decision D1): quotes are not checked against the user's spelling; the reading is shown in the answer.
     assistant, _ = _assistant(bundle, [
         _task("rank", state="Alpha", scenario="ssp585", evidence=_evidence(scenario="if nothing changes")),
-        _task("rank", state="Alpha", scenario="ssp585", evidence=_evidence(scenario="if no one acts")),
         _choose(SLUG), "ok"])
     answer = assistant.ask("If no one acts, which Alpha districts get the most heat days?")
-    assert any('evidence.scenario "if nothing changes" is not in the question' in e for e in _errors(answer))
-    assert answer.plan.scenario == "ssp585" and answer.plan.origins["scenario"].quote == "if no one acts"
+    assert not _errors(answer)
+    choice = answer.plan.origins["scenario"]
+    assert answer.plan.scenario == "ssp585" and choice.origin == "model" and choice.quote == "if nothing changes"
+    assert "if nothing changes" in answer.text  # disclosed in the answer text, not only in the notes (D1 guard)
 
-
-def test_a_span_quote_must_match_the_period_its_end_year_falls_in(bundle: Path) -> None:
-    # Time arithmetic stays in code: "over the next thirty years" from 2026 ends 2056 -> 2040-2060.
+def test_a_span_quote_sets_the_period_its_end_year_falls_in(bundle: Path) -> None:
+    # Time arithmetic stays in code: "over the next thirty years" from 2026 ends 2056 -> 2040-2060 (S2: code
+    # sets it; was a send-back).
     from datetime import date
 
     assistant, _ = _assistant(bundle, [
         _task("compare_periods", places=["Nagpur"], period="2020-2040",
               evidence=_evidence(period="over the next thirty years")),
-        _task("compare_periods", places=["Nagpur"], period="2040-2060",
-              evidence=_evidence(period="over the next thirty years")),
         _choose(SLUG), "ok"])
     assistant.planner.today = date(2026, 12, 4)
     answer = assistant.ask("How many heat days will Nagpur have over the next thirty years?")
-    # Phase 1 still reads the whole question first ("the user asked for ..."); phase 2 leaves check 4 alone.
-    assert any("2040-2060, not 2020-2040" in e for e in _errors(answer))
+    assert not _errors(answer)
     assert answer.plan.period == "2040-2060" and answer.plan.origins["period"].origin == "user"
 
-
-def test_a_comparison_with_no_words_is_sent_back_and_a_worded_reference_is_not_a_default(bundle: Path) -> None:
+def test_a_comparison_with_no_words_falls_back_and_a_worded_reference_is_not_a_default(bundle: Path) -> None:
+    # S2: a comparison with no words behind it gives way to the 1990-2010 reference (was a send-back).
     assistant, _ = _assistant(bundle, [
         _task("compare_periods", places=["Nagpur"], compare_scenario="ssp245", compare_period="2020-2040"),
+        _choose(SLUG), "ok"])
+    answer = assistant.ask("Will Nagpur get more heat days than our parents had?")
+    assert not _errors(answer)
+    assert (answer.plan.compare_scenario, answer.plan.compare_period) == ("historical", "1990-2010")
+    assert answer.plan.origins["compare_period"].origin == "default"
+    worded, _ = _assistant(bundle, [
         _task("compare_periods", places=["Nagpur"], compare_scenario="historical", compare_period="1990-2010",
               evidence=_evidence(comparison="than our parents had")),
         _choose(SLUG), "ok"])
-    answer = assistant.ask("Will Nagpur get more heat days than our parents had?")
-    assert any("no words in the question set the comparison ssp245 2020-2040" in e for e in _errors(answer))
-    choice = answer.plan.origins["compare_period"]
+    choice = worded.ask("Will Nagpur get more heat days than our parents had?").plan.origins["compare_period"]
     assert choice.origin == "model" and choice.quote == "than our parents had"
-
 
 def test_quotes_match_after_normalising_case_quotes_and_edge_punctuation() -> None:
     from india_resilience_tool.assistant.context import literal_value, quote_in
@@ -1038,19 +1030,17 @@ def test_the_rulings_table_is_in_the_prompt_and_its_examples_are_not_dev_or_prob
     assert all(idea in rulings_text() for _, idea, _, _ in RULINGS)
 
 
-def test_one_quote_cannot_set_two_selections(bundle: Path) -> None:
-    # "halfway through the spread" was quoted as both the scenario and the statistic (CHG-1084 follow-up).
+def test_overlapping_quotes_are_disclosed_not_sent_back(bundle: Path) -> None:
+    # CHG-1084 follow-up sent back "halfway through the spread" quoted for two selections; S2 (D1) discloses both
+    # readings instead. A literal statistic word is not needed: the model's reading is shown for the user to check.
     words = "the model halfway through the spread"
     assistant, _ = _assistant(bundle, [
         _task("compare_periods", places=["Nagpur"], scenario="ssp245", statistic="median",
               evidence=_evidence(scenario=words, statistic="halfway through the spread")),
-        _task("compare_periods", places=["Nagpur"], statistic="median",
-              evidence=_evidence(statistic="halfway through the spread")),
         _choose(SLUG), "ok"])
     answer = assistant.ask(f"Going by {words}, how many heat days will Nagpur have?")
-    assert any("are quoted for both scenario and statistic" in e for e in _errors(answer))
-    assert answer.plan.scenario == "ssp245" and answer.plan.origins["scenario"].origin == "default"
-
+    assert not _errors(answer)
+    assert answer.plan.origins["statistic"].origin == "model" and answer.plan.statistic == "median"
 
 def test_a_follow_up_prompt_says_evidence_comes_from_the_new_message_only(bundle: Path) -> None:
     from india_resilience_tool.assistant.planner import Plan, Turn
