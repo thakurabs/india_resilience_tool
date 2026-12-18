@@ -385,7 +385,8 @@ written first and the emails go out only after it reads back correctly.
 - **Sender authentication (checked 18 Dec 2026):** `resilience.org.in` publishes SPF
   (`include:_spf.google.com`), a Google DKIM key and DMARC `p=none`; the site teams' domain is also
   on Google Workspace. Delivery problems are not monitored automatically: a bounce comes back to
-  the `noreply@` mailbox, which the job does not read (sending scope is `gmail.send` only).
+  the `noreply@` mailbox, which the job does not read (sending scope is `gmail.send` only); the
+  operator checks that mailbox by hand (user, 18 Dec 2026).
 - **New fields (live 2 Dec 2026):** `wbgt_max_c`, `wbgt_band`, `wbgt_text`, `heavy_rain` and
   `beaufort` were added to the live tables with `arcgis_forecast --apply-fields`. The source service
   has hosted views, which refuse schema changes while `sourceSchemaChangesAllowed` is false, so the
@@ -425,7 +426,7 @@ season for WBGT, and thresholds for drying that are proposed rather than publish
 | Re-score rain against IMD final gridded rainfall | Backlog (BL-0044) |
 | WRF case study of a Bargur-like missed event | Backlog (BL-0042) |
 | IMD real-time endpoint is undocumented; ECMWF's AWS mirror throttles | Accepted; Google mirror first, AWS fallback |
-| Bounced or spam-filtered emails are not detected by the job; bounces land in the unread `noreply@` mailbox | Open (raised 18 Dec 2026, before the first send to site teams) |
+| Bounced or spam-filtered emails are not detected by the job; bounces land in the unread `noreply@` mailbox | Accepted: IT does not allow automatic forwarding, so bounces are checked by hand in the `noreply@` mailbox under a `Bounces` label (user, 18 Dec 2026) |
 | Gmail sign-in on noreply@ can be revoked by a password change | Accepted; sign-in procedure documented in the repo |
 | If publishing to ArcGIS fails, no emails go out that night (email and Dashboard never disagree) | Accepted (user, 2 Dec 2026): the job itself runs on ArcGIS Online, so an outage there stops everything; the same holds on any cloud platform |
 
