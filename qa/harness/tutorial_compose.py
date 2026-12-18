@@ -512,6 +512,7 @@ def main(argv: Optional[list[str]] = None) -> int:
                     help="premium: framed window, automatic camera, refined highlights/pointer, finished sound mix")
     ap.add_argument("--only", help="comma-separated segment ids to render (e.g. s02,s03), for look tests")
     ap.add_argument("--no-intro", action="store_true", help="skip the intro card")
+    ap.add_argument("--no-brand", action="store_true", help="premium: leave out the IRT and Resilience Actions logo card (top right)")
     ap.add_argument("--music", type=Path, help="licensed music bed for --style premium (default: synthesized placeholder)")
     a = ap.parse_args(argv)
 
@@ -584,7 +585,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
     if premium:
         from tutorial_premium import PremiumRenderer  # same folder; imported only when needed
-        pr = PremiumRenderer(a.capture_dir / "shots", tl, float(cap.get("dpr", 2)), a.fps)
+        pr = PremiumRenderer(a.capture_dir / "shots", tl, float(cap.get("dpr", 2)), a.fps, brand=not a.no_brand)
     else:
         r = Renderer(a.capture_dir / "shots", tl, float(cap.get("dpr", 2)))
     n = int(math.ceil(end * a.fps))

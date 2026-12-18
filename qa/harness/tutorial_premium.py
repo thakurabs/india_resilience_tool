@@ -185,11 +185,46 @@ def camera_targets(tl, fps: int) -> list[tuple[float, float, float]]:
     return out
 
 
+ASSETS = Path(__file__).resolve().parents[2] / "docs" / "tutorials" / "assets"
+BRAND_LOGOS = (ASSETS / "irt_logo.png", ASSETS / "resilience_actions_logo.png")
+
+
+def make_brand_card(logo_h: int = 38) -> Optional[Image.Image]:
+    """Logo card for the top right of the frame (CHG-1165, user choice 'C1').
+
+    A white card with 10 px corners and a faint shadow holds the IRT mark, a thin divider and
+    the Resilience Actions logo, each ``logo_h`` px tall. Returns the card with its shadow
+    (RGBA), or None when a logo file is missing.
+    """
+    if not all(f.exists() for f in BRAND_LOGOS):
+        return None
+    logos = []
+    for f in BRAND_LOGOS:
+        im = Image.open(f).convert("RGBA")
+        im = im.crop(im.getbbox())
+        logos.append(im.resize((round(im.width * logo_h / im.height), logo_h), Image.LANCZOS))
+    gap, px, py, rad, sh = 18, 22, 9, 10, 10
+    w = logos[0].width + 2 * gap + 1 + logos[1].width + 2 * px
+    h = logo_h + 2 * py
+    card = Image.new("RGBA", (w + 2 * sh, h + 2 * sh + 3), (0, 0, 0, 0))
+    shadow = Image.new("RGBA", card.size, (0, 0, 0, 0))
+    ImageDraw.Draw(shadow).rounded_rectangle((sh, sh + 3, sh + w, sh + h + 3), radius=rad, fill=(0, 0, 0, 38))
+    card.alpha_composite(shadow.filter(ImageFilter.GaussianBlur(6)))
+    d = ImageDraw.Draw(card)
+    d.rounded_rectangle((sh, sh, sh + w, sh + h), radius=rad, fill=(255, 255, 255, 238))
+    x = sh + px
+    card.alpha_composite(logos[0], (x, sh + py))
+    x += logos[0].width + gap
+    d.line([(x, sh + py + 5), (x, sh + py + logo_h - 5)], fill=(90, 100, 95, 110), width=1)
+    card.alpha_composite(logos[1], (x + gap + 1, sh + py))
+    return card
+
+
 # ---------------------------------------------------------------- renderer
 class PremiumRenderer:
     """Draws premium frames; ``render(i)`` must be called with increasing frame indices."""
 
-    def __init__(self, shots_dir: Path, tl, dpr: float, fps: int):
+    def __init__(self, shots_dir: Path, tl, dpr: float, fps: int, brand: bool = True):
         self.dir, self.tl, self.dpr, self.fps = shots_dir, tl, dpr, fps
         self._full: dict[str, Image.Image] = {}
         self.bg = make_background()
@@ -199,6 +234,13 @@ class PremiumRenderer:
         self.cam = Camera()
         self.targets = camera_targets(tl, fps)
         self.view = (APP_W / 2, APP_H / 2, 1.0)
+        # Logo card, right-aligned with the window and centred in the margin above it; it fades
+        # in as the intro card gives way to the app.
+        self.brand = make_brand_card() if brand else None
+        if self.brand is not None:
+            sh = 10
+            self.brand_at = (WX + WW - (self.brand.width - sh), WY // 2 - (self.brand.height - 3) // 2)
+        self.brand_from = max(0.0, getattr(tl, "cursor_from", 0.0) - 1.0)
 
     def full(self, name: str) -> Image.Image:
         if name not in self._full:
@@ -316,6 +358,13 @@ class PremiumRenderer:
 
         frame = self.bg.copy()
         frame.paste(win, (WX, WY), self.mask)
+        if self.brand is not None and t >= self.brand_from:
+            k = smootherstep(min(1.0, (t - self.brand_from) / 0.6))
+            card = self.brand
+            if k < 1:
+                card = card.copy()
+                card.putalpha(card.getchannel("A").point(lambda v: int(v * k)))
+            frame.alpha_composite(card, self.brand_at)
         return frame.convert("RGB")
 
 

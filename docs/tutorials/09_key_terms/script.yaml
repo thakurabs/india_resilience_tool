@@ -6,7 +6,7 @@ voices:
   learner: en-IN-PrabhatNeural
 intro_card:
   title: Key terms
-  subtitle: The words the India Resilience Tool uses, in plain language
+  subtitle: What the words in the tool mean
 setup:
   - { do: goto, url: "/" }
   - { do: dismiss_overlays }

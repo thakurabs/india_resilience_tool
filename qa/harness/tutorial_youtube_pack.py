@@ -12,7 +12,7 @@ After a re-render, point the video's ``run`` (and ``mp4``) at the new folder and
 
 Usage::
 
-    python3 qa/harness/tutorial_youtube_pack.py [--out /mnt/d/IRT_YouTube_tutorials_2026-12-13]
+    python3 qa/harness/tutorial_youtube_pack.py [--out /mnt/d/IRT_YouTube_tutorials]
 """
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 RUNS = REPO / "qa/runs"
 FF = str(REPO / "qa/.venv-video/ffbin/ffmpeg")
-DEFAULT_OUT = Path("/mnt/d/IRT_YouTube_tutorials_2026-12-13")
+DEFAULT_OUT = Path("/mnt/d/IRT_YouTube_tutorials")
 
 SITE = "https://irt.resilience.org.in"
 SERIES = "India Resilience Tool: video guides"
@@ -126,8 +126,8 @@ VIDEOS = [
                    "s03": "Trying Selection-based", "s04": "Legend Mode and the legend title"},
          tags=["map legend", "colour scale"]),
     dict(n=9, run="2026-12-14T08-15-16-239Z_tutorial-09", mp4="video09_key_terms.mp4", learner="Mahendra",
-         title="Key terms used in the India Resilience Tool, in plain language",
-         hook="A quick plain-language guide to the words you'll meet in the India Resilience Tool: risk domain, metric, scenario, period, baseline, absolute value and change, mean and median, block, rank, and no data.",
+         title="Key terms in the India Resilience Tool, explained",
+         hook="A quick guide to the words you'll meet in the India Resilience Tool: risk domain, metric, scenario, period, baseline, absolute value and change, mean and median, block, rank, and no data.",
          learn=["Risk domain and metric", "Scenarios and periods", "The baseline, and absolute value versus change",
                 "Mean and median", "Blocks, rank and no data"],
          chapters={"s01": "Introduction", "s02": "Risk domain and metric", "s03": "Scenarios",

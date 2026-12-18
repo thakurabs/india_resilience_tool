@@ -121,6 +121,8 @@ python3 qa/harness/tutorial_compose.py qa/runs/<run> --audio-dir qa/runs/<run>/a
     --style premium --music qa/music/theme_india_1.wav
 #    -> <run>/01_first_three_minutes.mp4, subtitles.srt, timeline.json, narration.wav
 #    Add --burn-subtitles to draw the captions into the picture.
+#    Premium frames carry the IRT and Resilience Actions logo card at the top right, from
+#    docs/tutorials/assets/ (CHG-1165); --no-brand leaves it out.
 ```
 
 **YouTube upload pack:** `python3 qa/harness/tutorial_youtube_pack.py [--out <folder>]` copies the
