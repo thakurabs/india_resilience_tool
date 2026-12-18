@@ -1,5 +1,5 @@
 site_id,site_name,short_name,unit_sort_code,unit_type,state,latitude,longitude,active,manager_email,backup_email,first_site_action
-IWM_ASSAM,"Re Sustainability Limited, Assam",Assam,IWM - Assam,IWM,Assam,27.41161,94.921685,true,,,
+IWM_ASSAM,"Re Sustainability Limited, Assam",Dibrugarh,IWM - Assam,IWM,Assam,27.41161,94.921685,true,,,
 BMW_RAJAHMUNDRY,"Medicare Environmental Management Private Limited, Rajahmundry",Rajahmundry,BMW - Rajahmundry,BMW,Andhra Pradesh,17.04829,81.942204,true,,,
 BMW_CHENNAI,Re Sustainability IWM Solutions Limited,Chennai (BMW),BMW - Chennai,BMW,Tamil Nadu,12.529652,79.953662,true,,,
 BMW_GAZIABAD,"Medicare Environmental Management Private Limited, Gaziabad",Ghaziabad,BMW - Gaziabad,BMW,Uttar Pradesh,28.655872,77.56438,true,,,
