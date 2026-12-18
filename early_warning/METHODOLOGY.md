@@ -1,6 +1,6 @@
 # ReEWS forecast system: methodology
 
-Last updated: 2026-12-02. Living document: update it in the same change as any methodology
+Last updated: 2026-12-18. Living document: update it in the same change as any methodology
 change (a new threshold, source, formula, band or validation result), add a row to the change
 record, and keep numbers traceable to code or to a stored study output.
 
@@ -13,13 +13,15 @@ and what is known about its accuracy.
 
 | Product | Audience | Content |
 | --- | --- | --- |
-| Daily site email | Site teams listed for each unit (4 units with contacts as of 2 Dec 2026) | Today panel, Week 1 forecast strip, Week 1 details, Week 2 outlook, heavy-rain warning when triggered, explanatory footer |
-| Public forecast Dashboard | Anyone with the link | Map and list of all 36 units, 14-day table and rain chart per unit |
+| Daily site email | Site teams listed for each unit: every address on the site contact sheet for the 22 integrated waste management units, plus three Resilience Actions monitoring copies (from 18 Dec 2026, CHG-1168); Samba and the bio-medical waste units have no contacts and get no email | Today panel, Week 1 forecast strip, Week 1 details, Week 2 outlook, heavy-rain warning when triggered, explanatory footer |
+| Public forecast Dashboard | Anyone with the link | Map and list of all 39 units, 14-day table and rain chart per unit |
 | Forecast archive Dashboard | Anyone with the link | Every past run, by issue date |
 | Day-1 check report | Operator only | Yesterday's day-1 forecast against IMD rainfall and airport weather reports |
 
-- **Units covered:** the 36 active units in `early_warning/units.csv` (integrated waste management
-  and bio-medical waste units across 19 states).
+- **Units covered:** the 39 active units in `early_warning/units.csv` (integrated waste management
+  and bio-medical waste units across 19 states). CHG-1168 (18 Dec 2026) added Virudhunagar,
+  Tumakuru and Maneri; their coordinates come from the sites' Google Maps listings, checked against
+  OpenStreetMap and public records. Study results below that name 36 units predate them.
 - **What it is not:** the system describes expected weather only. It gives no operational advice
   (for example on covering or opening cells), raises no automated alerts beyond the heavy-rain
   warning in the email, and decisions stay with the site team (user rulings, Nov 2026).
@@ -34,7 +36,7 @@ and the status row last, so the banner only reports a run once its data is in.
 ```mermaid
 flowchart LR
     A["Start 01:45 IST<br/>scheduled ArcGIS task"] --> B["Wait for sources<br/>poll 20 min, to 05:30 IST"]
-    B --> C["Fetch and sample<br/>4 sources, 36 units"]
+    B --> C["Fetch and sample<br/>4 sources, 39 units"]
     C --> D["Check and build<br/>14 days, every unit"]
     D --> E["Publish Dashboard<br/>days, sites, status"]
     E --> F["Archive the run"]
@@ -378,7 +380,12 @@ written first and the emails go out only after it reads back correctly.
   wide with no sideways scrolling, and each email under Gmail's 102 kB clipping limit (about 50 kB
   as of 2 Dec 2026).
 - **Recipients:** a private contacts list per unit, kept outside the repo; each address gets its
-  own copy. Test sends go to one address with "[TEST]" in the subject and are not recorded as sent.
+  own copy. A site without contacts is skipped and listed in the log. Test sends go to one address
+  with "[TEST]" in the subject and are not recorded as sent.
+- **Sender authentication (checked 18 Dec 2026):** `resilience.org.in` publishes SPF
+  (`include:_spf.google.com`), a Google DKIM key and DMARC `p=none`; the site teams' domain is also
+  on Google Workspace. Delivery problems are not monitored automatically: a bounce comes back to
+  the `noreply@` mailbox, which the job does not read (sending scope is `gmail.send` only).
 - **New fields (live 2 Dec 2026):** `wbgt_max_c`, `wbgt_band`, `wbgt_text`, `heavy_rain` and
   `beaufort` were added to the live tables with `arcgis_forecast --apply-fields`. The source service
   has hosted views, which refuse schema changes while `sourceSchemaChangesAllowed` is false, so the
@@ -408,16 +415,17 @@ season for WBGT, and thresholds for drying that are proposed rather than publish
 - **Archive comparability:** archive rows before 2 Dec 2026 use the Good/Fair/Poor drying classes
   and have no WBGT, heavy-rain or Beaufort fields.
 
-**Known issues and open items (as of 2 Dec 2026)**
+**Known issues and open items (as of 18 Dec 2026)**
 
 | Item | Status |
 | --- | --- |
 | Day-1 check stops on a network error (IMD lookup failed 1 Dec 2026, 21:01 IST) | Fixed in code (CHG-1059: IMD request retried 3 times, then the day stays due; airport list failure leaves a rain-only check; one day's error no longer stops the others); not yet deployed |
-| Dashboard list and map clicks conflict (EWS-BUG-01) | Partial fix in a private test Dashboard; to fix before wider rollout |
+| Dashboard list and map clicks conflict (EWS-BUG-01) | Partial fix in a private test Dashboard; no longer blocks the rollout to site teams (user, 18 Dec 2026: the Dashboard is fine as it is) |
 | Sky icons against airport cloud reports | Check planned about 12 Dec 2026 (BL-0041) |
 | Re-score rain against IMD final gridded rainfall | Backlog (BL-0044) |
 | WRF case study of a Bargur-like missed event | Backlog (BL-0042) |
 | IMD real-time endpoint is undocumented; ECMWF's AWS mirror throttles | Accepted; Google mirror first, AWS fallback |
+| Bounced or spam-filtered emails are not detected by the job; bounces land in the unread `noreply@` mailbox | Open (raised 18 Dec 2026, before the first send to site teams) |
 | Gmail sign-in on noreply@ can be revoked by a password change | Accepted; sign-in procedure documented in the repo |
 | If publishing to ArcGIS fails, no emails go out that night (email and Dashboard never disagree) | Accepted (user, 2 Dec 2026): the job itself runs on ArcGIS Online, so an outage there stops everything; the same holds on any cloud platform |
 
@@ -429,6 +437,7 @@ will be renumbered in `docs/HANDOFF.md`.
 
 | Date | Change | Methodology effect |
 | --- | --- | --- |
+| 2026-12-18 | CHG-1168 | Three IWM units added (Virudhunagar, Tumakuru, Maneri; 39 active); contacts for all 22 IWM units from the site contact sheet; no method change |
 | 2026-12-02 | CHG-1059, CHG-1062 | Crash audit: day-1 check survives network errors; archive, WBGT and optional-install failures no longer stop the emails; wind column "NE 13 (35)" with the Beaufort word below |
 | 2026-12-02 | CHG-1062 | Outdoor WBGT column (days 1-7), five heat bands (revised the same day: 25/28/30/32 °C), two-tier IMD heavy-rain warning, Beaufort wind words, Dashboard fields; this methodology document added to the repo |
 | 2026-12-02 | CHG-1060, CHG-1061 | WBGT method (Liljegren via thermofeel, day-7 pin) and the March-June 2025 hindcast check; no bias correction |
