@@ -111,14 +111,13 @@ def _three_plots(bundle, replies):  # noqa: F811
 
 def test_a_follow_up_naming_earlier_sites_reads_them_as_their_block(bundle) -> None:  # noqa: F811
     # W3-07 regression (2026-12-12): "Plot A or Plot B?" came back as "which blocks do you mean?". Both sites are in
-    # one block, so the comparison is sent back and the answer is for that block, repeating where each site fell.
+    # one block, so the answer is for that block, repeating where each site fell (S3: code sets it; was a send-back).
     replies = [{"task": "compare_places", "places": ["Plant A", "Plant B"], "families": ["extreme heat"]},
-               {"task": "compare_periods", "places": ["Plant A", "Plant B"], "families": ["extreme heat"]},
                {"kind": "choose", "metrics": [SLUG], "reason": "It fits."}, "Both plants share N1's values."]
     assistant, _, opener = _three_plots(bundle, replies)
     answer = assistant.ask("Does Plant A or Plant B get more extreme heat?", previous=opener.plan)
-    sent_back = [s for s in answer.trace if s["step"] == "task" and s.get("errors")]
-    assert sent_back and "both in" in sent_back[0]["errors"][0]
+    assert not [s for s in answer.trace if s["step"] == "task" and s.get("errors")]
+    assert answer.plan.task == "compare_periods"
     assert answer.kind == "analysis" and [p.block for p in answer.plan.places] == ["N1"]
     assert [p.site.name for p in answer.plan.site_placements] == ["Plant A", "Plant B"]
     assert answer.same_block_groups and "Plant A" in answer.text

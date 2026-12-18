@@ -566,6 +566,8 @@ class Assistant:
             self._offer_readings(answer, plan)
         if plan.held_metrics and answer.kind == "analysis":
             self._offer_held_part(answer, plan)
+        if plan.flood_substituted and answer.kind == "analysis":
+            self._offer_flood_map(answer, plan)
         return self._audit(answer)
 
     @property
@@ -662,6 +664,23 @@ class Assistant:
         answer.cannot_tell += new
         if answer.kind == "analysis":
             answer.text += "\n\n**What IRT cannot tell**\n" + "\n".join(f"- {LIMIT_LINES[w]}" for w in new)
+
+    def _offer_flood_map(self, answer: Answer, plan: Plan) -> None:
+        """Offer the present-day river-flood map after a rainfall answer stood in for river flooding (D2, S3).
+
+        The map has no single-place view, so the offer ranks the districts of the place's state by the share of
+        area flooded in a 1-in-100-year river flood, which shows where the place stands today.
+        """
+        state = plan.places[0].state if plan.places else plan.state
+        slug = "jrc_flood_extent_rp100"
+        if not state or slug not in self.catalogue:
+            return
+        spec = {"task": "rank", "metrics": [slug], "places": [], "state": state, "level": "district",
+                "period": None, "scenario": None}
+        if not self.plan_is_runnable(spec):
+            return
+        reading = {"label": f"Show today's river-flood map for {state}", "changes": ["hazard_detail"], "maps_to": spec}
+        answer.alternative_readings = [reading, *answer.alternative_readings][:3]
 
     def _offer_held_part(self, answer: Answer, plan: Plan) -> None:
         """Offer the other part of a request mixing a flood snapshot with a projection (user decision 2026-12-13)."""

@@ -264,6 +264,56 @@ All in `Planner._selections` (`planner.py`); no prompt change.
     noise (118 vs 119 of 134). If the messy-language probe or held-out shows lost readings, restore check 2 as
     a send-back. It asks for evidence; it does not check spelling.
 
+## 8c. S3 as built (CHG-1164)
+
+`Planner._check_task` and the name resolvers (`planner.py`), with `data.close_names`. Each change replaces a
+send-back:
+- **Level follows the published names.** For tasks that take blocks as places (profile, compare places, change
+  over time), the level is set from the names:
+  - every name a block and none a district: block;
+  - every name a district and the question not saying "block": district;
+  - a task that works only on districts: district.
+- **Misspelt names (P6).** `close_names` uses a similarity of at least 0.85 and only names of five or more letters.
+  - One clear match (beating the next by 0.05) is used, and the answer says "I read "Nagpure" as Nagpur" under
+    Based on.
+  - Several close matches give the code-built "Which place do you mean?".
+  - This covers district, block and state names.
+- **Ranking one district** ranks its blocks.
+- **A block ranking with no area** gets a code-built question: "Which state or district should the block ranking
+  cover?"
+- **A profile naming one hazard** becomes that hazard's change over time.
+- **Daily counts** at a published threshold, and "how many hot days" with no threshold, use the published
+  measures.
+- **Two earlier sites in one block** are answered for the block; the existing same-block note says they share
+  it.
+- **River flooding over time (D2).** Heavy rainfall stands in, `RIVER_FLOOD_NOTE` says so under Based on, and
+  "Show today's river-flood map for <state>" is offered: a one-tap state ranking of the flood-extent snapshot.
+- **Kept as send-backs:**
+  - a block ranking naming several districts;
+  - a block name in a district-only task (the model should change the task);
+  - an unmatched name with no close match;
+  - decline or clarify misuse.
+- **Tests:** nine existing tests now assert the repair; `tests/test_assistant_sendback_s3.py` adds 11.
+- **Fixes found by the gate** (the first S3 gate failed: journey 18/25, wave 3 9/33):
+  - **A written district or state scopes a block ranking before code asks** (J3-05, J3-07, W2-13, W2-14). The
+    user wrote the district and the model left it out; the old send-back pointed at it, while the new question
+    asked the user again.
+  - **A district in the state field moves to places** (W2-13).
+  - **Snapshot cards are not offered to a task that cannot run them** (narrow CHG-1160; W2-16). Without it,
+    D2's rainfall plan was still shown the flood cards.
+  - **A state narrows an ambiguous name, never hides a place published elsewhere** (`_district_match`,
+    `_block_match`; W3-13, W3-14). "The one near Pune" set the state to Maharashtra, and four blocks in other
+    states stopped matching.
+- **Gate 2026-12-18 after the fixes** (bundle on C:):
+  - **Regression:** 151 and 152/178 in two runs; journey 21/25 both; development+probe 130 and 131 (band
+    125-129); errors 0; questions with a send-back 15-18% (S2 20%).
+  - **Wave 2:** 37/43, its best; errors 0; questions with a send-back 16% (S2 35%).
+  - **Wave 3:** 11 and 10/33 (S1 12, S2 11). One error each run (W3-03, W3-01), on the block-ranking-of-several-
+    districts send-back that S3 keeps; S4 should replace it.
+  - **W3-08** failed in all four S3 runs, but two runs on the S2 commit fail it identically, so it is not from S3:
+    the model reads "put the three plots into a site comparison memo" as change over time.
+  - **Medians:** 5.8 s regression, 5.7 s wave 2, 6.4-7.0 s wave 3.
+
 ## 9. After S6: spatial context (capability item, user decision 2026-12-17)
 
 **Why.** Ask IRT has almost no spatial context. It matches names to places, places a site's coordinates in a block

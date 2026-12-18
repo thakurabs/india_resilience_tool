@@ -6,6 +6,7 @@ so tests can point at a synthetic bundle. Nothing here writes to the bundle.
 
 from __future__ import annotations
 
+import difflib
 import functools
 import threading
 import re
@@ -358,3 +359,28 @@ def resolve_block(query: str, blocks: list[Place], state_hint: Optional[str] = N
         if found:
             return PlaceMatch(name, found, "block")
     return PlaceMatch(name, (), "none")
+
+
+#: Similarity a misspelt name needs to match a published one (S3, CHG-1164). "Kolkatta" -> "Kolkata" is 0.93,
+#: "Ahmedabad" -> "Ahmadabad" 0.89; shorter names than ``FUZZY_MIN_LENGTH`` are never matched loosely.
+FUZZY_CUTOFF = 0.85
+FUZZY_MIN_LENGTH = 5
+
+
+def close_names(query: str, names: list[str], *, cutoff: float = FUZZY_CUTOFF) -> list[str]:
+    """Published names that a misspelt ``query`` most likely means, best first (S3, CHG-1164).
+
+    Typo tolerance only where code owns the vocabulary (plan principle P6): place and state names. The
+    caller uses a single clear candidate and says so in the answer, and asks when several are close.
+    A candidate counts as clear when it beats the next by at least 0.05.
+    """
+    wanted = alias(query)
+    if len(wanted.replace(" ", "")) < FUZZY_MIN_LENGTH:
+        return []
+    scored = sorted(((difflib.SequenceMatcher(None, wanted, alias(name)).ratio(), name) for name in set(names)),
+                    reverse=True)
+    close = [(score, name) for score, name in scored if score >= cutoff]
+    if len(close) >= 2 and close[0][0] - close[1][0] >= 0.05:
+        return [close[0][1]]
+    return [name for _, name in close]
+

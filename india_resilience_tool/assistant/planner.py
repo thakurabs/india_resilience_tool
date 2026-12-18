@@ -34,7 +34,7 @@ from india_resilience_tool.assistant.daily_climate import (
     DAILY_OPERATIONS, DAILY_STATISTICS, DailyQuery, DailyRequest, DailyRequestError, build_daily_query,
 )
 from india_resilience_tool.assistant.briefing import FOCUS_OPTIONS, FOCUS_QUESTION
-from india_resilience_tool.assistant.data import Place, resolve_block, resolve_place
+from india_resilience_tool.assistant.data import Place, close_names, resolve_block, resolve_place
 from india_resilience_tool.assistant.sites import Site, numbers_in_words
 from india_resilience_tool.assistant.terms import TERM_IDS
 from india_resilience_tool.assistant.llm import ChatModel, ModelError, parse_json
@@ -478,6 +478,9 @@ class Plan:
     #: Metrics the user also asked for that cannot run in the same analysis (a present-day flood snapshot mixed
     #: with projected measures): answered one part, the other offered as a follow-up (user decision 2026-12-13).
     held_metrics: list[str] = field(default_factory=list)
+    #: River flooding asked as a change over time, answered with heavy rainfall (user decision D2, S3); the
+    #: answer offers the present-day flood map.
+    flood_substituted: bool = False
     method_subject: Optional[str] = None
     #: For an ``irt_term`` method question: the reviewed term it asks about (C-14a, ``terms.TERM_IDS``).
     method_term: Optional[str] = None
@@ -593,7 +596,8 @@ class Turn:
 
 
 def shortlist_cards(question: str, families: list[str], catalogue: dict[str, MetricEntry],
-                    limit: int = CARD_SHORTLIST, *, keep: tuple[str, ...] | list[str] = ()) -> list[MetricCard]:
+                    limit: int = CARD_SHORTLIST, *, keep: tuple[str, ...] | list[str] = (),
+                    allow_snapshots: bool = True) -> list[MetricCard]:
     """Cards most relevant to the question: named families first, then word overlap.
 
     This narrows what the model reads; it does not choose. The model may name any metric
@@ -605,7 +609,11 @@ def shortlist_cards(question: str, families: list[str], catalogue: dict[str, Met
         text = " ".join((card.slug.replace("_", " "), card.family, card.measures, *card.use_for,
                          catalogue[card.slug].label))
         return len(words & _stems(text))
-    eligible = [card for card in CARDS if card.slug in catalogue]
+    published = [card for card in CARDS if card.slug in catalogue]
+    eligible = published
+    if not allow_snapshots:
+        # Present-day snapshots cannot run for this task (CHG-1160, needed by D2 in S3): not offered unless named.
+        eligible = [card for card in eligible if not catalogue[card.slug].is_snapshot]
     numbers = set(re.findall(r"\d+(?:\.\d+)?", question))
     def names_it(card: MetricCard) -> bool:
         label = catalogue[card.slug].label.lower()
@@ -614,7 +622,7 @@ def shortlist_cards(question: str, families: list[str], catalogue: dict[str, Met
                                                                             and overlap(card) >= 2)
     named = [CARDS_BY_SLUG[slug] for slug in keep if slug in CARDS_BY_SLUG and slug in catalogue]
     by_name = named_metric(question, catalogue)  # "extreme heat days" without the bracket (CHG-1069d)
-    named += [card for card in eligible if names_it(card) or card.slug == by_name]
+    named += [card for card in published if names_it(card) or card.slug == by_name]  # named snapshots stay
     ranked = sorted(eligible, key=lambda card: (-(overlap(card) + 2 * (card.family in families)), card.slug))
     return list(dict.fromkeys([*named, *ranked]))[:max(limit, len(named))]
 
@@ -646,6 +654,7 @@ class Planner:
         self.read_clarity_step = read_clarity
         self._locate = locate  # sites -> placements in published blocks (C-07)
         self._site_labels: set[str] = set()
+        self._name_notes: list[str] = []  # "I read 'Kolkatta' as Kolkata" for the plan being checked (S3)
         self.model = model
         self.catalogue = catalogue
         self.places = places
@@ -806,7 +815,9 @@ class Planner:
                 trace.append({"step": "metrics_kept", "metrics": kept, "changes": plan.follow_up_changes})
                 return plan, []
         previous = [m.slug for m in turn.previous.metrics if m.slug in self.catalogue] if turn.previous else []
-        cards = shortlist_cards(turn.words, raw.get("families") or [], self.catalogue, keep=previous)
+        cards = shortlist_cards(turn.words, plan.families or raw.get("families") or [],
+                                self.catalogue, keep=previous,
+                                allow_snapshots=plan.task in ("rank", "compare_places", "screen"))
         system = _METRIC_GUIDE.format(task=plan.task, task_rule=_TASK_RULES[plan.task])
         follow_up = ("\nPrevious answer used: " + ", ".join(f"{slug} ({self.catalogue[slug].label})" for slug in previous)
                      + ". Keep it unless the new message asks about a different hazard or measure.") if previous else ""
@@ -893,8 +904,8 @@ class Planner:
         earlier = (" The previous answer ranked blocks; this new question does not ask about a block."
                    if turn.previous is not None and turn.previous.level == "block" else "")
         for name in names:
-            match = resolve_block(name, self.blocks(), state)
-            as_district = resolve_place(name, self.places, state)
+            match = self._block_match(name, state)
+            as_district = self._district_match(name, state)
             if (match.matches and as_district.kind == "district" and as_district.matches and name not in self._site_labels
                     and not _SAYS_BLOCK.search(turn.words)):
                 return [], [], [], [f"\"{name}\" names a district and the question does not say block: set level to "
@@ -906,8 +917,32 @@ class Planner:
             elif as_district.matches:
                 return [], [], [], [f"\"{name}\" is a district, not a published block: set level to district.{earlier}"]
             else:
-                missing.append(name)
+                in_scope = [b for b in self.blocks() if not state or b.state == state]
+                close = close_names(name, [b.block or "" for b in in_scope])
+                matched = [b for b in in_scope if b.block in close]
+                if len(close) == 1 and len(matched) == 1:  # a misspelt block name (S3, CHG-1164)
+                    found.append(matched[0])
+                    self._name_notes.append(f"I read \"{name}\" as {matched[0].label}.")
+                elif matched:
+                    options += [b.label for b in matched]
+                else:
+                    missing.append(name)
         return list(dict.fromkeys(found)), missing, options, []
+
+    def _district_match(self, name: str, state: Optional[str]):
+        """``resolve_place`` within the state, else in any state (S3, CHG-1164).
+
+        A state only narrows an ambiguous name; it never hides a place published elsewhere. W3-13 (S3 gate
+        2026-12-18): "The one near Pune" set the state to Maharashtra and four Gujarat, Tamil Nadu and Andhra
+        Pradesh blocks in the same comparison stopped matching.
+        """
+        match = resolve_place(name, self.places, state)
+        return match if match.matches or not state else resolve_place(name, self.places, None)
+
+    def _block_match(self, name: str, state: Optional[str]):
+        """``resolve_block`` within the state, else in any state (S3, CHG-1164; see ``_district_match``)."""
+        match = resolve_block(name, self.blocks(), state)
+        return match if match.matches or not state else resolve_block(name, self.blocks(), None)
 
     def _resolve_places(self, names: list[str], state: Optional[str]) -> tuple[list[Place], list[str], list[str]]:
         """Canonical districts, names that matched nothing, and clarification options for ambiguous names."""
@@ -916,11 +951,22 @@ class Planner:
         missing: list[str] = []
         options: list[str] = []
         for name in names:
-            match = resolve_place(name, pool, state)
+            match = self._district_match(name, state)
             if match.kind == "state":
                 continue
             if not match.matches:
-                missing.append(name)
+                # A misspelt district name (S3, CHG-1164): one clear published match is used and disclosed,
+                # several close ones are asked about; code owns the list of names (P6).
+                in_scope = [p for p in pool if not state or p.state == state]
+                close = close_names(name, [p.district for p in in_scope])
+                matched = [p for p in in_scope if p.district in close]
+                if len(close) == 1 and len(matched) == 1:
+                    found.append(matched[0])
+                    self._name_notes.append(f"I read \"{name}\" as {matched[0].label}.")
+                elif matched:
+                    options += [p.label for p in matched]
+                else:
+                    missing.append(name)
             elif len(match.matches) > 1:
                 options += [place.label for place in match.matches]
             else:
@@ -930,15 +976,14 @@ class Planner:
     def _selections(self, plan: Plan, raw: dict[str, Any], turn: Turn) -> list[str]:
         """Fill scenario, period and statistic: the user's words, then the conversation, then defaults.
 
-        CHG-1084 phase 1: the model quotes the user's words behind each selection (``evidence``). A quote
-        must be in the question (check 1); a value needs a quote unless code reads it or it carries over
-        (check 2); a quote that states a value literally or as a definite time must match (checks 4-5). A
-        value read from everyday wording is disclosed as the assistant's reading of the quote.
-
-        A model value that contradicts what the user wrote is sent back, not overridden. Reference
-        wording ("baseline", "historical", "1990-2010") is the comparison when a later time or
-        scenario is also named, and the selection itself otherwise (CHG-1036). A value the user
-        named anywhere in the question is labelled as theirs, whichever field it sits in.
+        The model quotes the user's words behind each selection (``evidence``, CHG-1084). Since S2
+        (CHG-1163, decision D1) the quotes are not checked against the user's spelling: a reading of
+        everyday wording is disclosed in the answer. Code repairs instead of sending back: a literal
+        value it reads in the question wins (a literal quote counts only when the question states that
+        value); a value with no words behind it falls back to the earlier turn or the default; comparison
+        shapes are set by code. Reference wording ("baseline", "historical", "1990-2010") is the
+        comparison when a later time or scenario is also named, and the selection itself otherwise
+        (CHG-1036). A value the user named anywhere in the question is labelled as theirs.
         """
         errors: list[str] = []
         wording = stated_selections(turn.words, _PERIODS, (self.today or date.today()).year)
@@ -1093,9 +1138,8 @@ class Planner:
                 and daily.get("daily_comparator") in (">", "≥") and not daily.get("months")
                 and f"{daily.get('first_year')}-{daily.get('last_year')}" in _PERIODS):
             # A yearly count at a published threshold (days at or above 35 °C, nights above 25 °C) over a published
-            # period is a published metric, with block values and model ranges (structural check of the numbers).
-            return [f"days or nights beyond {daily['daily_value']:g}°C over the whole year are a published metric: use "
-                    "compare_periods (or rank), not daily"], None
+            # period is a published metric (structural check of the numbers): code uses it (S3; was a send-back).
+            task = raw["task"] = "compare_periods" if raw.get("places") else "rank"
         prev = turn.previous
         if (task == "briefing" and prev is not None and prev.kind == "analysis"
                 and (prev.task in ("rank", "screen") or len(prev.places) >= 2 or prev.site_placements
@@ -1118,10 +1162,17 @@ class Planner:
         level = raw.get("level") or "district"
         state = raw.get("state")
         known_states = {place.state for place in self.places}
+        self._name_notes = []
         if state and state not in known_states:
-            matches = [s for s in known_states if s.lower() == state.lower()]
-            if not matches:
+            matches = [s for s in known_states if s.lower() == state.lower()] or close_names(state, list(known_states))
+            if not matches and resolve_place(state, self.places, None).kind == "district":
+                # A district in the state field ("Nagpur", W2-13): it is a place, not the area (S3, CHG-1164).
+                raw = {**raw, "places": [*(raw.get("places") or []), state]}
+                state, matches = None, [None]
+            if len(matches) != 1:
                 return [f"{state} is not a published state name"], None
+            if matches[0] is not None and matches[0].lower() != state.lower():  # a misspelt state (S3, CHG-1164)
+                self._name_notes.append(f"I read \"{state}\" as {matches[0]}.")
             state = matches[0]
         names = [name for name in raw.get("places") or [] if name.strip()]
         state_names = [name for name in names if name.lower() in {s.lower() for s in known_states}]
@@ -1133,11 +1184,18 @@ class Planner:
             if named:
                 return [f"the user named {named[0]}: put it in state (state is null only for all of India)"], None
         if level == "block" and task not in ("rank", "screen") and task not in BLOCK_PLACE_TASKS:
-            # A precise reason so one revision fixes it; the level often comes from an earlier block ranking (J3-08).
-            earlier = (" The previous answer ranked blocks; this new question does not ask for a block ranking."
-                       if turn.previous is not None and turn.previous.level == "block" else "")
-            return [f"level block works only for a ranking of blocks, a block profile, blocks compared or a block's "
-                    f"change over time; task {task} works on districts: set level to district.{earlier}"], None
+            # Task works on districts only: code sets the level (S3, CHG-1164; was a send-back, J3-08).
+            level = "district"
+        named_places = [n for n in names if n not in state_names]
+        if task in BLOCK_PLACE_TASKS and named_places and not any(n in self._site_labels for n in named_places):
+            # The level follows the published names (S3, CHG-1164; were send-backs): every name a block and none a
+            # district -> block; every name a district and the question not saying "block" -> district.
+            as_district = [bool(self._district_match(n, state).matches) for n in named_places]
+            as_block = [bool(self._block_match(n, state).matches) for n in named_places]
+            if level == "district" and all(as_block) and not any(as_district):
+                level = "block"
+            elif level == "block" and all(as_district) and (not any(as_block) or not _SAYS_BLOCK.search(turn.words)):
+                level = "district"
         if level == "block" and task in ("rank", "screen") and len(names) - len(state_names) > 1:
             # One named district scopes a block ranking to that district (wave 1 gap fix 2, C-06).
             return ["a block ranking covers one named state or one named district: name at most one district in "
@@ -1153,6 +1211,7 @@ class Planner:
                     families=[f for f in dict.fromkeys(raw.get("families") or []) if f in FAMILIES],
                     follow_up_changes=([c for c in dict.fromkeys(raw.get("follow_up_changes") or [])
                                         if c in FOLLOW_UP_PARTS] if turn.previous is not None else []))
+        plan.selection_notes += [n for n in self._name_notes if n not in plan.selection_notes]  # misspelt names
         if options and turn.pending_question:
             # A reply to "Which place do you mean?" that writes one option's district ("the one near Pune") picks that
             # option: a literal name from the code-built options, not a reading of the wording (W3-13).
@@ -1214,12 +1273,9 @@ class Planner:
             if missing:
                 return [f"{', '.join(missing)} did not match a published {level}; spell it as the user wrote it, "
                         "or use clarify"], None
-        if task == "rank" and level == "district" and len(places) == 1:
-            # A ranking of one district has nothing to rank (structural, not a reading of the words). Journey J3-07:
-            # "Do the same for Wardha district" after a block ranking came back as districts at low reasoning.
-            return [f"a ranking needs more than one place: to rank the blocks of {places[0].label}, set level to "
-                    f"block and keep \"{places[0].district}\" in places; to rank districts, name the state or several "
-                    "districts"], None
+        if task in ("rank", "screen") and level == "district" and len(places) == 1 and places[0].level == "district":
+            # A ranking of one district has nothing to rank: rank its blocks (S3, CHG-1164; was a send-back, J3-07).
+            level = plan.level = "block"
         if level == "block" and task in ("rank", "screen") and len(places) == 1:
             # "Which blocks in Nagpur district ...": rank only that district's blocks (gap fix 2, C-06). The place
             # stays in the plan so a follow-up carries the scope.
@@ -1234,8 +1290,23 @@ class Planner:
                 plan.scope_district, plan.places = prev.scope_district, list(prev.places)
                 places = plan.places
         if level == "block" and task in ("rank", "screen") and not state:
-            return ["a block ranking needs its area: put the district the user names in places, or the state in "
-                    "state"], None
+            # The area may be written in the question though the model left it out ("Which blocks in Nagpur district
+            # ...", J3-05; "Do the same for Wardha district", J3-07): a published name in the user's words is a fact
+            # code reads, like a stated number. One district scopes the ranking; one state sets the area.
+            written = list({p.label: p for p in self.places if re.search(
+                rf"(?<!\w){re.escape(p.district)}(?!\w)", turn.words, re.IGNORECASE)}.values())
+            named_state = _named_states(turn.words, known_states)
+            if len(written) == 1:
+                places = plan.places = written
+                plan.scope_district, plan.state = written[0].district, written[0].state
+                state = plan.state
+            elif len(named_state) == 1:
+                state = plan.state = named_state[0]
+        if level == "block" and task in ("rank", "screen") and not state:
+            # No area named or written: code asks (S3, CHG-1164; was a send-back).
+            return [], Plan("clarify", task=task, level="block", families=list(plan.families),
+                            clarify_question="Which state or district should the block ranking cover?",
+                            clarify_options=[])
         if (task in SINGLE_PLACE_TASKS and not places and prev is not None and prev.task in ("rank", "screen")
                 and "place" not in plan.follow_up_changes):
             # "How stable is that list across the models?" after a ranking is about the list, not one place (W3-29).
@@ -1250,16 +1321,15 @@ class Planner:
         if task == "compare_places" and not 2 <= len(places) <= 10:
             return ["compare_places needs two to ten named places"], None
         if task in ("compare_periods", "model_agreement", "threshold_crossing") and plan.families == ["river flooding"]:
-            # River flood maps are present-day snapshots (structural: the only cards of that family have no periods),
-            # so a change over time for one place can only come from rainfall (W2-16, 2026-12-12: ended in an error).
-            return [f"river flood maps are present-day snapshots with no change over time: for how flooding pressure "
-                    f"changes in one place, set families to [\"extreme rainfall\"] (heavy rain is projected)"], None
+            # River flood maps are present-day snapshots, so a change over time uses heavy rainfall, the closest
+            # projected driver, said plainly, with the flood map offered (user decision D2, 2026-12-17; S3).
+            plan.families = ["extreme rainfall"]
+            plan.flood_substituted = True
+            plan.selection_notes.append(RIVER_FLOOD_NOTE)
         if task == "profile" and len(plan.families) == 1:
-            # A profile is the overview when no single hazard is named; one named hazard contradicts it (structural:
-            # the plan's own fields). Measured 2026-12-09: "Tell me more about the hot nights" after a profile kept
-            # task profile with families ["night-time heat"].
-            return [f"task profile is the overview when no single hazard is named; this plan names one hazard "
-                    f"({plan.families[0]}): use compare_periods for that hazard"], None
+            # A profile is the overview when no single hazard is named; one named hazard means that hazard's change
+            # over time (S3, CHG-1164; was a send-back; "Tell me more about the hot nights" after a profile).
+            task = plan.task = "compare_periods"
         if task == "briefing":
             # District briefing (CHG-1111, C-05): one district; no metric step; the focus comes from the families.
             if level == "block" and len(places) != 1:
@@ -1287,10 +1357,9 @@ class Planner:
         daily = raw.get("daily") or {}
         if (task == "daily" and daily.get("variable") in ("tasmax", "tasmin", "tas")
                 and daily.get("statistic") in ("count", "spell") and daily.get("daily_value") is None):
-            # "How many hot days" names a published hazard, not a custom daily count (CHG-1078).
-            return ["no daily temperature threshold was stated: for a published hazard such as hot days, extreme heat "
-                    "days or hot nights use compare_periods or rank, which choose a published metric; use daily only "
-                    "with a threshold the user states"], None
+            # "How many hot days" names a published hazard, not a custom daily count (CHG-1078): code uses the
+            # published measures (S3, CHG-1164; was a send-back).
+            task = plan.task = "compare_periods" if len(places) == 1 else "rank"
         errors = [] if task in ("method", "daily") else self._selections(plan, raw, turn)
         if task == "daily":
             errors += self._check_daily(plan, raw.get("daily"), turn)
@@ -1545,9 +1614,9 @@ class Planner:
         blocks = {p.place.label for p in named}
         if len(named) >= 2 and len(blocks) == 1 and len(raw["places"]) == 1 and raw.get("task") in (
                 "compare_places", "fingerprint"):
-            sites = " and ".join(p.site.name for p in named)
-            return [f"{sites} are both in {next(iter(blocks))}, so IRT has one value for them and cannot compare "
-                    "them: answer for that one block (for example compare_periods) and say they share its values"]
+            # One value for both: answer for the block (S3, CHG-1164; was a send-back); the answer's same-block note
+            # says they share it.
+            raw["task"] = "compare_periods"
         return []
 
     @staticmethod
@@ -1650,6 +1719,8 @@ _DEFINITION_QUESTION = re.compile(r"\bthreshold|\bdefin(?:e|es|ed|ition)\b|°\s*
 _MISSING_SELECTION = re.compile(r"\b(?:no|not|without|missing|unspecified)\b[^.]{0,60}\b(?:specif\w*|period|scenario"
                                 r"|time ?frame|threshold|statistic|year)\b", re.IGNORECASE)
 #: Disclosure when a low-emission request is answered with SSP2-4.5 (user ruling P1, 2026-12-03).
+RIVER_FLOOD_NOTE = ("IRT has no projection of river flooding; heavy rainfall is the closest projected driver, so this "
+                    "shows how heavy rainfall changes. The present-day river-flood map can be shown separately.")
 LOW_EMISSION_NOTE = ("A low-emission scenario such as meeting the Paris targets is not published, so this uses "
                      "SSP2-4.5 (intermediate emissions), the closest available.")
 _STOP = frozenset({"the", "a", "an", "of", "in", "and", "or", "for", "to", "is", "are", "which", "what", "how", "most",

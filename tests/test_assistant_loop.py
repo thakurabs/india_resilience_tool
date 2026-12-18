@@ -793,16 +793,15 @@ def test_a_follow_up_tells_the_metric_step_which_metric_the_previous_answer_used
 
 
 
-def test_a_daily_temperature_count_without_a_stated_threshold_is_sent_back(bundle: Path) -> None:
+def test_a_daily_temperature_count_without_a_stated_threshold_uses_the_published_measure(bundle: Path) -> None:
+    # S3 (CHG-1164): code switches to the published measures (was a send-back).
     # "How many hot days will X have" was planned as a daily count and declined for lacking a threshold (CHG-1078).
     daily = {"variable": "tasmax", "source": "projection", "statistic": "count", "operation": "series",
              "first_year": None, "last_year": None, "months": [], "daily_comparator": None, "daily_value": None,
              "annual_comparator": None, "annual_value": None}
-    assistant, _ = _assistant(bundle, [_task("daily", places=["Nagpur"], daily=daily),
-                                       _task("compare_periods", places=["Nagpur"]), _choose(SLUG), "ok"])
+    assistant, _ = _assistant(bundle, [_task("daily", places=["Nagpur"], daily=daily), _choose(SLUG), "ok"])
     answer = assistant.ask("How many heat days will Nagpur have?")
-    rejected = [step for step in answer.trace if step["step"] == "task" and step["errors"]]
-    assert "no daily temperature threshold" in rejected[0]["errors"][0]
+    assert not [s for s in answer.trace if s["step"] == "task" and s.get("errors")]
     assert answer.kind == "analysis" and answer.plan.task == "compare_periods"
 
 
@@ -875,20 +874,17 @@ def test_a_place_change_still_goes_through_the_metric_step(bundle: Path) -> None
     assert any(step["step"] == "metrics" for step in second.trace)
 
 
-def test_a_new_district_question_after_a_block_ranking_is_sent_back_to_district_level(bundle: Path) -> None:
-    # Journey J3-08 (2026-12-08): the block level of the earlier ranking was kept and every revision failed on a
-    # misleading reason, ending in an error. The reason now names the level, so one revision fixes it.
+def test_a_new_district_question_after_a_block_ranking_goes_to_district_level(bundle: Path) -> None:
+    # Journey J3-08 (2026-12-08): the block level of the earlier ranking was kept and every revision failed. Since
+    # S3 (CHG-1164) code sets the level from the published names (was a send-back).
     from india_resilience_tool.assistant.planner import Plan
 
     previous = Plan("analysis", task="rank", state="Alpha", level="block")
     carried = _task("compare_periods", level="block", follow_up_changes=["place", "task", "hazard"], **_CHANGE)
-    fixed = {**carried, "level": "district"}
-    assistant, _ = _assistant(bundle, [carried, fixed, _choose(SLUG), "ok"])
+    assistant, _ = _assistant(bundle, [carried, _choose(SLUG), "ok"])
     answer = assistant.ask("How many more extreme heat days will Nagpur have?", previous=previous)
     assert answer.kind == "analysis" and answer.plan.level == "district"
-    first = next(step for step in answer.trace if step["step"] == "task")
-    assert any("set level to district" in error and "previous answer ranked blocks" in error
-               for error in first["errors"])
+    assert not [s for s in answer.trace if s["step"] == "task" and s.get("errors")]
 
 
 # ----- CHG-1069d: Ask IRT-only labels and a metric named in the question ------------------------------------
@@ -1281,16 +1277,15 @@ def test_a_place_label_with_its_state_resolves_when_the_state_is_known() -> None
     assert resolve_place("Nagpur, Maharashtra", places, "Odisha").kind == "none"  # the two states disagree
 
 
-def test_a_ranking_of_one_district_is_sent_back_toward_its_blocks(bundle: Path) -> None:
-    # Journey J3-07: "Do the same for Wardha district" after a block ranking came back as a district ranking of one
-    # place. Nothing can be ranked, so the plan is sent back with the two sensible readings (structural check).
+def test_a_ranking_of_one_district_ranks_its_blocks(bundle: Path) -> None:
+    # Journey J3-07: "Do the same for Wardha district" came back as a district ranking of one place. Since S3
+    # (CHG-1164) code ranks that district's blocks (was a send-back).
     _write_blocks(bundle)
     one = _task("rank", places=["Nagpur"], level="district")
-    assistant, _ = _assistant(bundle, [one, _task("rank", places=["Nagpur"], level="block"), _choose(SLUG), "ok"])
+    assistant, _ = _assistant(bundle, [one, _choose(SLUG), "ok"])
     answer = assistant.ask("Do the same for Nagpur district.")
-    first = next(step for step in answer.trace if step["step"] == "task")
-    assert any('set level to block and keep "Nagpur" in places' in error for error in first["errors"])
-    assert answer.kind == "analysis" and answer.plan.scope_district == "Nagpur"
+    assert not [s for s in answer.trace if s["step"] == "task" and s.get("errors")]
+    assert answer.kind == "analysis" and answer.plan.scope_district == "Nagpur" and answer.plan.level == "block"
 
 
 # ----- wave 1 gap fix 3: blocks as places (C-02) ------------------------------------------------------------
@@ -1316,13 +1311,13 @@ def test_two_blocks_can_be_compared(bundle: Path) -> None:
     assert row["matched models"] == 5 and row["median paired difference"] == -1.0  # N1 minus N2, model by model
 
 
-def test_a_block_named_as_a_district_is_sent_to_block_level(bundle: Path) -> None:
+def test_a_block_named_as_a_district_goes_to_block_level(bundle: Path) -> None:
+    # S3 (CHG-1164): every name is a published block and none a district, so code sets block (was a send-back).
     _write_blocks(bundle)
     as_district = _task("compare_places", places=["N1", "N2"])
-    assistant, _ = _assistant(bundle, [as_district, {**as_district, "level": "block"}, _choose(SLUG), "ok"])
+    assistant, _ = _assistant(bundle, [as_district, _choose(SLUG), "ok"])
     answer = assistant.ask("How does N1 compare with N2 on extreme heat days?")
-    first = next(step for step in answer.trace if step["step"] == "task")
-    assert any("N1 is a block of Nagpur district, not a district: set level to block" in e for e in first["errors"])
+    assert not [s for s in answer.trace if s["step"] == "task" and s.get("errors")]
     assert answer.kind == "analysis" and answer.plan.level == "block"
 
 
@@ -1333,10 +1328,9 @@ def test_a_name_shared_by_a_district_and_a_block_is_the_block_only_when_the_ques
     assistant, _ = _assistant(bundle, [block_plan])
     said = assistant.ask("Tell me about Nagpur block.")
     assert said.kind == "analysis" and said.plan.places[0].block == "Nagpur"
-    assistant, _ = _assistant(bundle, [block_plan, _task("profile", places=["Nagpur"])])
+    assistant, _ = _assistant(bundle, [block_plan])
     unsaid = assistant.ask("Tell me about Nagpur.")
-    first = next(step for step in unsaid.trace if step["step"] == "task")
-    assert any("names a district and the question does not say block" in e for e in first["errors"])
+    assert not [s for s in unsaid.trace if s["step"] == "task" and s.get("errors")]  # S3: code sets district (was a send-back)
     assert unsaid.plan.level == "district" and unsaid.plan.places[0].block is None
 
 
@@ -1406,15 +1400,14 @@ def test_a_briefing_naming_some_hazards_covers_those_only(bundle: Path, tmp_path
     assert {row["hazard"] for row in answer.table["rows"]} == {"Daytime heat", "Drought"}
 
 
-def test_a_profile_naming_one_hazard_is_sent_back_toward_that_hazard(bundle: Path) -> None:
-    # 2026-12-09: "Tell me more about the hot nights" after a profile kept task profile with one family.
+def test_a_profile_naming_one_hazard_becomes_that_hazards_change(bundle: Path) -> None:
+    # 2026-12-09: "Tell me more about the hot nights" after a profile kept task profile with one family. Since S3
+    # (CHG-1164) code runs the change over time for that hazard (was a send-back).
     one = _task("profile", places=["Nagpur"], families=["daytime heat"])
-    assistant, _ = _assistant(bundle, [one, _task("compare_periods", families=["daytime heat"], **_CHANGE),
-                                       _choose(SLUG), "ok"])
+    assistant, _ = _assistant(bundle, [one, _choose(SLUG), "ok"])
     answer = assistant.ask("Tell me more about extreme heat days in Nagpur.")
-    first = next(step for step in answer.trace if step["step"] == "task")
-    assert any("use compare_periods for that hazard" in error for error in first["errors"])
-    assert answer.plan.task == "compare_periods"
+    assert not [s for s in answer.trace if s["step"] == "task" and s.get("errors")]
+    assert answer.plan.task == "compare_periods" and answer.kind == "analysis"
 
 
 
@@ -1763,18 +1756,18 @@ def test_a_measure_definition_follow_up_explains_the_previous_measure(bundle: Pa
     assert second.explanation["status"] == "reviewed"
 
 
-def test_a_daily_count_at_a_published_threshold_over_a_published_period_is_sent_back(bundle: Path) -> None:
+def test_a_daily_count_at_a_published_threshold_over_a_published_period_uses_the_published_metric(bundle: Path) -> None:
+    # S3 (CHG-1164): code switches to the published measure (was a send-back).
     daily = {"variable": "tasmax", "first_year": 2040, "last_year": 2060, "months": [], "statistic": "count",
              "operation": "series", "daily_comparator": ">", "daily_value": 35, "annual_comparator": None,
              "annual_value": None}
-    assistant, _ = _assistant(bundle, [_task("daily", places=["Wardha"], daily=daily),
-                                       _task("compare_periods", places=["Wardha"], period="2040-2060",
+    assistant, _ = _assistant(bundle, [_task("daily", places=["Wardha"], daily=daily, period="2040-2060",
                                              evidence=_evidence(period="in 2040-2060")),
                                        _choose(SLUG), "Wardha gets more very hot days."])
     answer = assistant.ask("How many days above 35 °C will Wardha have in 2040-2060?")
-    sent_back = [s for s in answer.trace if s["step"] == "task" and s["errors"]]
-    assert sent_back and "published metric" in sent_back[0]["errors"][0]
+    assert not [s for s in answer.trace if s["step"] == "task" and s.get("errors")]
     assert answer.plan.task == "compare_periods" and answer.plan.metric.slug == SLUG
+    assert answer.plan.period == "2040-2060"
 
 
 def test_a_guided_reply_read_as_advice_stays_in_the_guided_conversation(bundle: Path) -> None:
@@ -1804,14 +1797,19 @@ def test_a_briefing_focus_question_is_kept_when_the_reading_is_partly_clear(bund
     assert answer.kind == "clarify" and answer.plan.task == "briefing"
 
 
-def test_a_change_over_time_of_river_flooding_is_sent_to_rainfall(bundle: Path) -> None:
-    # W2-16 regression (2026-12-12): the flood maps have no periods, so the metric step could never succeed.
+def test_a_change_over_time_of_river_flooding_answers_rainfall_and_offers_the_flood_map(bundle: Path) -> None:
+    # W2-16 regression (2026-12-12): the flood maps have no periods. User decision D2 (2026-12-17, S3): heavy
+    # rainfall stands in, the answer says so, and the present-day flood map is offered (was a send-back).
+    from india_resilience_tool.assistant.planner import RIVER_FLOOD_NOTE
+
     assistant, _ = _assistant(bundle, [_task("compare_periods", places=["Wardha"], families=["river flooding"]),
-                                       _task("compare_periods", places=["Wardha"], families=["drought"]),
                                        _choose(DROUGHT), "Wardha's dry spells change little."])
     answer = assistant.ask("Flooding mostly, how will it change in Wardha?")
-    sent_back = [s for s in answer.trace if s["step"] == "task" and s["errors"]]
-    assert sent_back and "present-day snapshots" in sent_back[0]["errors"][0] and answer.kind == "analysis"
+    assert not [s for s in answer.trace if s["step"] == "task" and s.get("errors")] and answer.kind == "analysis"
+    assert answer.plan.families == ["extreme rainfall"] and answer.plan.flood_substituted
+    assert RIVER_FLOOD_NOTE in answer.text
+    offer = answer.alternative_readings[0]
+    assert offer["maps_to"]["task"] == "rank" and offer["maps_to"]["metrics"] == ["jrc_flood_extent_rp100"]
 
 
 def test_restatement_and_offer_wording_keep_units_and_read_plainly() -> None:
