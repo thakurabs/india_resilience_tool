@@ -33,7 +33,7 @@ def test_cli_hook_prints_to_stderr_not_stdout(capsys) -> None:
     LiveView(detail=True, stream=False).on_step({"step": "execute", "task": "rank", "seconds": 0.2, "rows": 5})
     captured = capsys.readouterr()
     assert captured.out == ""                                   # --json stdout stays parseable
-    assert "> Computing from published data: rank · 0.2 s" in captured.err and "rows: 5" in captured.err
+    assert "✓ Computing from published data: rank · 0.2 s" in captured.err and "rows: 5" in captured.err
 
 
 def test_streamed_pieces_are_labelled_by_call_and_kind_and_steps_start_on_a_new_line(capsys) -> None:
@@ -50,7 +50,7 @@ def test_streamed_pieces_are_labelled_by_call_and_kind_and_steps_start_on_a_new_
     view.on_token(2, "done", "")
     err = capsys.readouterr().err
     assert "  [model call 1 reasoning] The user asks about heat.\n" in err
-    assert '  [model call 1 output] {"task": \n> Choosing indicators' in err
+    assert '  [model call 1 output] {"task": \n↻ Choosing indicators' in err
     assert '  [model call 2 output] {"clarity": "clear"} \n' in err
     assert err.index("[model call 2 output]") > err.index('"rank"}')
     assert "model output:" not in err                      # already streamed, not repeated
@@ -108,3 +108,32 @@ def test_steps_merged_into_the_live_trace_are_reported() -> None:
     trace.append({"step": "task"})
     trace.extend([{"step": "clarity"}, {"step": "clarity", "attempt": 2}])
     assert [s["step"] for s in seen] == ["task", "clarity", "clarity"] and len(trace) == 3
+
+
+def test_status_marks_and_context_meter(capsys) -> None:
+    from india_resilience_tool.assistant.cli import context_use, step_status
+
+    assert step_status(SENT_BACK) == "sent_back"
+    assert step_status({"step": "unanswered", "errors": ["x"]}) == "failed"
+    assert step_status({"step": "escalate"}) == "info" and step_status({"step": "execute"}) == "ok"
+    step = {"step": "task", "seconds": 3.8, "model_metrics": {"prompt_eval_tokens": 3735, "generated_tokens": 184}}
+    assert context_use(step, 16384) == (3735, 184, 16384)
+    assert context_use({"step": "execute"}, 16384) is None
+    view = LiveView(stream=True, num_ctx=16384)
+    view.on_step(step)
+    view.on_step({"step": "explain", "model_metrics": {"prompt_eval_tokens": 1635, "generated_tokens": 271}})
+    err = capsys.readouterr().err
+    assert "3,919 / 16,384 tokens (24%)" in err and "read 3,735, written 184" in err
+    summary = view.context_summary().plain
+    assert "fullest call 3,919 / 16,384 tokens (24%)" in summary and "2 model calls" in summary
+    assert "5,370 tokens read, 455 written in all" in summary
+    view.reset()
+    assert view.context_summary() is None
+
+
+def test_plain_render_is_unchanged_and_never_has_colour_codes() -> None:
+    from india_resilience_tool.assistant.cli import render
+    from india_resilience_tool.assistant.loop import Answer
+
+    text = render(Answer("analysis", "**Akola** leads.", notes=["A note."], seconds=1.0, trace=[]))
+    assert "\033[" not in text and text.startswith("**Akola** leads.") and "- A note." in text

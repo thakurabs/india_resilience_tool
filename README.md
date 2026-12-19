@@ -315,6 +315,15 @@ sent back, the model server's timings and token counts. `--steps names` gives on
 a real false: before CHG-1173 the CLI sent the text `"false"` and Qwen kept thinking (one profile took 96 s;
 13.6 s with thinking off). The scorers were not affected.
 
+In a terminal the CLI is drawn in colour with `rich` (CHG-1174; in `environment.yml`, install into an
+existing environment with `conda install -n irt -c conda-forge rich`): each finished step gets a mark (✓
+passed, ↻ sent back, ✗ gave up), send-back reasons are yellow, timings dim, streamed reasoning dim, and the
+answer is drawn as Markdown with a table. Each model call shows how full its context window was, as a
+meter (green below 60 %, yellow below 85 %, red above) with tokens read and written; after the answer one
+line gives the fullest call and the totals. Every call starts from a fresh prompt (a follow-up carries the
+previous plan, not the chat), so the window does not fill up over a conversation. `--color never` or
+`NO_COLOR` gives plain text; piped output and `--json` are always plain.
+
 From Windows PowerShell, the launcher sets the data folder (default `C:\irt_data\processed_optimised`),
 finds the `irt` python and starts a chat; `-Qwen` switches to `qwen3.8:27b` with thinking off, and any
 other arguments go to the CLI:

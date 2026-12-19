@@ -49,6 +49,8 @@ dependencies:
   - markdown-it-py
   - mdit-py-plugins
   - tqdm
+  # Ask IRT command line: colour, Markdown answers, tables (CHG-1174)
+  - rich
 
   # Tests (suite is the safety gate for refactors)
   - pytest
