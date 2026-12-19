@@ -69,7 +69,10 @@ async def _get_assistant() -> Assistant:
     global _assistant
     async with _assistant_lock:
         if _assistant is None:
-            _assistant = await asyncio.to_thread(Assistant, OllamaModel())
+            # The page logs each turn itself with button labels and sources (CHG-1161), so the
+            # assistant's own per-ask log is off here to avoid a second line per turn (CHG-1172).
+            _assistant = await asyncio.to_thread(Assistant, OllamaModel(),
+                                                 conversation_log=ConversationLog(enabled=False))
             _LOG.info("Ask IRT data sources: %s", _assistant.sources_report())
         return _assistant
 

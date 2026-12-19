@@ -1,9 +1,14 @@
-"""Ask IRT conversation log (CHG-1161).
+"""Ask IRT conversation log (CHG-1161; every caller since CHG-1172).
 
 Appends one JSON line per conversation turn to ``<log dir>/<UTC date>.jsonl`` so a real
 conversation can be retraced afterwards: what the user typed or clicked, every workflow step
 (attempts, send-back reasons, model output, timings), the plan, and what the user was shown.
 Prompts are not stored; they are rebuilt from the code at the recorded git commit.
+
+``Assistant.ask`` records every turn, so the CLI, the scorers and scripts are logged; the field
+``interface`` says which (``cli``, ``tuning``, ``heldout``, ``python`` for scripts). The Chainlit page
+records its own turns with button labels (``interface`` ``chainlit``) and switches the assistant's off.
+Held-out runs log next to their detail file, outside the repository.
 
 The log holds what users type, including site coordinates and organisation names. It is a
 development record: before production it needs a user notice, a retention period, restricted
@@ -125,7 +130,7 @@ class ConversationLog:
         """Append one turn; return the file written, or None when off or the write failed.
 
         Args:
-            session: Random id of the browser conversation.
+            session: Random id of the conversation (a browser session, a CLI run, a scoring run).
             turn: Turn number within the session, from 1.
             source: How the turn arrived: ``typed``, ``clarify`` (an option button) or ``reading``
                 (an alternative-reading button).
@@ -136,6 +141,7 @@ class ConversationLog:
             previous: The plan carried into this turn as context for a follow-up.
             pending: The clarification this turn replies to.
             model: The model backend; its name and reasoning setting are recorded.
+            interface: The caller: ``chainlit``, ``cli``, ``tuning``, ``heldout`` or ``python``.
         """
         if not self.enabled:
             return None

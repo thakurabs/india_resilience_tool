@@ -15,6 +15,7 @@ import os
 import re
 import threading
 import time
+import uuid
 from dataclasses import dataclass, field, replace
 from datetime import date
 from pathlib import Path
@@ -34,6 +35,7 @@ from india_resilience_tool.assistant.answer_brief import brief_for_prompt, build
 from india_resilience_tool.assistant.checks import (analysis_claim_errors, hard_jargon, explain_scenarios,
                                                     explain_terms, strip_bracketed_codes, unit_wording_problems,
                                                     unsupported_claims)
+from india_resilience_tool.assistant.conversation_log import ConversationLog
 from india_resilience_tool.assistant.context import DEFAULT, REVIEWED_DEFAULTS, USER, Choice
 from india_resilience_tool.assistant.daily_climate import execute_daily_query
 from india_resilience_tool.assistant.data import BundleReader
@@ -276,7 +278,8 @@ class Assistant:
     def __init__(self, model: ChatModel, bundle_root: Optional[Path] = None,
                  slugs: tuple[str, ...] = ALL_METRICS, *, daily_root: Optional[Path] = None,
                  warm_up: bool = True, step_think: Optional[dict[str, Any]] = None,
-                 read_clarity: bool = True) -> None:
+                 read_clarity: bool = True, conversation_log: Optional[ConversationLog] = None,
+                 interface: str = "python") -> None:
         """
         Args:
             model: Chat backend.
@@ -287,8 +290,17 @@ class Assistant:
             step_think: Reasoning per planning step, e.g. ``{"task": "medium"}`` (CHG-1084 D4).
             read_clarity: Read how clear each new question is in a parallel model call (C-13, CHG-1145);
                 off for scripted tests, whose replies come in a fixed order.
+            conversation_log: Where every ``ask`` is recorded (CHG-1172); from ``IRT_ASSISTANT_LOG_DIR`` and
+                ``IRT_ASSISTANT_LOG`` when omitted, so every caller logs unless logging is switched off.
+            interface: Caller recorded with each turn, e.g. ``cli``, ``tuning``, ``heldout``.
         """
         started = time.perf_counter()
+        self.conversation_log = conversation_log if conversation_log is not None else ConversationLog.from_env()
+        self.interface = interface
+        #: One random id per Assistant: a CLI chat, a scoring run or a script is one logged session.
+        self.log_session = uuid.uuid4().hex
+        self._log_turns = 0
+        self._log_lock = threading.Lock()
         # Every location the assistant reads is resolved here, once (CHG-1046; see sources.py).
         self.sources = resolve_sources(bundle_root, daily_root)
         self.model = model
@@ -446,8 +458,34 @@ class Assistant:
                 thread running ``ask`` (CHG-1099). Errors it raises are logged and ignored.
 
         When ``IRT_ASSISTANT_STATS_LOG`` names a file, the statistics are appended to it; a
-        write failure is logged and never affects the answer.
+        write failure is logged and never affects the answer. Every call, answered or failed, is
+        recorded in ``conversation_log`` (CHG-1172).
         """
+        try:
+            answer = self._respond(question, previous, pending, on_step)
+        except Exception as exc:
+            self._log_turn(question, previous, pending, error=repr(exc))
+            raise
+        self._log_turn(question, previous, pending, answer=answer)
+        return answer
+
+    def _log_turn(self, question: str, previous: Optional[Plan], pending: Optional[Pending], *,
+                  answer: Optional[Answer] = None, error: Optional[str] = None) -> None:
+        """Append this turn to the conversation log; never raises (CHG-1172)."""
+        try:
+            with self._log_lock:
+                self._log_turns += 1
+                turn = self._log_turns
+            self.conversation_log.record(
+                session=self.log_session, turn=turn, source="clarify" if pending is not None else "typed",
+                question=question, answer=answer, error=error, previous=previous, pending=pending,
+                model=self.model, interface=self.interface)
+        except Exception as exc:  # the answer must go out whatever the log does
+            _LOG.warning("Ask IRT conversation log not written: %s", exc)
+
+    def _respond(self, question: str, previous: Optional[Plan], pending: Optional[Pending],
+                 on_step: Optional[Callable[[dict[str, Any]], None]]) -> Answer:
+        """The body of ``ask``: plan, compute, write and attach statistics."""
         reads_before = self.reader.read_seconds
         self._placements = []
         answer = self._ask(question, previous, pending, on_step)

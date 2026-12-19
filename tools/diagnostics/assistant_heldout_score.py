@@ -142,10 +142,14 @@ def main(argv: Optional[list[str]] = None) -> int:
     items = items.get("questions", items) if isinstance(items, dict) else items
 
     from india_resilience_tool.assistant.catalogue import DEFAULTS
+    from india_resilience_tool.assistant.conversation_log import ConversationLog
     from india_resilience_tool.assistant.llm import OllamaModel
     from india_resilience_tool.assistant.loop import Assistant
 
-    assistant = Assistant(OllamaModel(name=args.model, think=parse_think(args.think)), args.bundle, daily_root=args.daily_dir)
+    # Held-out turns are logged next to the detail file, never under logs/ in the repository (CHG-1172).
+    held_out_log = ConversationLog(detail.parent / "ask_irt_log", enabled=ConversationLog.from_env().enabled)
+    assistant = Assistant(OllamaModel(name=args.model, think=parse_think(args.think)), args.bundle, daily_root=args.daily_dir,
+                          conversation_log=held_out_log, interface="heldout")
     results, records, started = [], [], time.perf_counter()
     for number, item in enumerate(items, 1):
         answer = assistant.ask(item["question"])

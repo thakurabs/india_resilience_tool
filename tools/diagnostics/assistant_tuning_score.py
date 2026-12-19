@@ -366,7 +366,8 @@ def main(argv: Optional[list[str]] = None) -> int:
 
     step_think = {"task": parse_think(args.task_think)} if args.task_think is not None else None
     assistant = Assistant(OllamaModel(name=args.model, think=parse_think(args.think)), args.bundle,
-                          daily_root=args.daily_dir, step_think=step_think, read_clarity=not args.no_clarity)
+                          daily_root=args.daily_dir, step_think=step_think, read_clarity=not args.no_clarity,
+                          interface="tuning")  # every item in logs/ask_irt (CHG-1172)
     results = []
     bands = BandRecompute(assistant.reader, assistant.catalogue)  # independent wave 3 band check (CHG-1153)
     started = time.perf_counter()

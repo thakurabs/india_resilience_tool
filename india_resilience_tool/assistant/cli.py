@@ -84,7 +84,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--json", action="store_true", help="Print the full answer as JSON")
     parser.add_argument("--trace", action="store_true", help="Show the resolved plan")
     args = parser.parse_args(argv)
-    assistant = Assistant(OllamaModel(name=args.model, think=args.think))
+    assistant = Assistant(OllamaModel(name=args.model, think=args.think), interface="cli")  # logged (CHG-1172)
     if args.trace or args.chat:
         print(assistant.sources_report())  # which bundle and daily series are read (CHG-1046)
     if args.chat:

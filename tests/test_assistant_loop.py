@@ -1944,3 +1944,61 @@ def test_answers_name_their_limits_by_what_they_are_about(bundle: Path) -> None:
     assistant, _ = _assistant(bundle, [_task("compare_places", places=["Nagpur", "Wardha"]), _choose(FLOOD), "ok"])
     flood = assistant.ask("Compare river flooding in Nagpur and Wardha.")
     assert {"local_drainage", "within_block_variation"} <= set(flood.cannot_tell)
+
+
+# ----- every ask is logged, whoever calls (CHG-1172) --------------------------------------------------
+def test_every_ask_is_logged_with_interface_session_and_turn(bundle: Path, tmp_path: Path) -> None:
+    from india_resilience_tool.assistant.conversation_log import ConversationLog
+
+    model = ScriptedModel([_task("rank", state="Alpha", limit=1), _choose(SLUG), "Akola leads.",
+                           _task("rank", state="Alpha", limit=2), _choose(SLUG), "Akola and Wardha lead."])
+    log = ConversationLog(tmp_path / "log")
+    assistant = Assistant(model, bundle, slugs=(*METRICS, FLOOD), read_clarity=False,
+                          conversation_log=log, interface="cli")
+    first = assistant.ask("Hottest district in Alpha?")
+    assistant.ask("And the top 2?", previous=first.remember_plan(None))
+    entries = [json.loads(line) for path in sorted((tmp_path / "log").glob("*.jsonl"))
+               for line in path.read_text(encoding="utf-8").splitlines()]
+    assert [e["turn"] for e in entries] == [1, 2]
+    assert {e["interface"] for e in entries} == {"cli"}
+    assert len({e["session"] for e in entries}) == 1 and entries[0]["session"] == assistant.log_session
+    assert entries[0]["question"] == "Hottest district in Alpha?" and entries[0]["source"] == "typed"
+    assert entries[0]["answer"]["text"].startswith("Akola leads.")
+    assert entries[1]["previous_plan"] is not None
+    assert entries[0]["setup"]["model"] == "scripted"
+
+
+def test_a_failed_ask_is_logged_and_still_raises(bundle: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from india_resilience_tool.assistant.conversation_log import ConversationLog
+
+    assistant = Assistant(ScriptedModel([]), bundle, slugs=(*METRICS, FLOOD), read_clarity=False,
+                          conversation_log=ConversationLog(tmp_path / "log"), interface="tuning")
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("bundle vanished")
+
+    monkeypatch.setattr(assistant, "_respond", boom)
+    with pytest.raises(RuntimeError, match="bundle vanished"):
+        assistant.ask("Hottest district in Alpha?")
+    (entry,) = [json.loads(line) for line in next((tmp_path / "log").glob("*.jsonl")).read_text(encoding="utf-8").splitlines()]
+    assert entry["answer"] is None and "bundle vanished" in entry["error"] and entry["interface"] == "tuning"
+
+
+def test_a_broken_log_never_fails_the_answer(bundle: Path, tmp_path: Path) -> None:
+    class Broken:
+        def record(self, **kwargs):
+            raise RuntimeError("disk full")
+
+    model = ScriptedModel([_task("rank", state="Alpha", limit=1), _choose(SLUG), "Akola leads."])
+    assistant = Assistant(model, bundle, slugs=(*METRICS, FLOOD), read_clarity=False, conversation_log=Broken())
+    assert assistant.ask("Hottest district in Alpha?").text.startswith("Akola leads.")
+
+
+def test_the_log_follows_the_environment_when_not_given(bundle: Path, tmp_path: Path,
+                                                        monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("IRT_ASSISTANT_LOG", "on")
+    monkeypatch.setenv("IRT_ASSISTANT_LOG_DIR", str(tmp_path / "envlog"))
+    model = ScriptedModel([_task("rank", state="Alpha", limit=1), _choose(SLUG), "Akola leads."])
+    Assistant(model, bundle, slugs=(*METRICS, FLOOD), read_clarity=False).ask("Hottest district in Alpha?")
+    (entry,) = [json.loads(line) for line in next((tmp_path / "envlog").glob("*.jsonl")).read_text(encoding="utf-8").splitlines()]
+    assert entry["interface"] == "python"

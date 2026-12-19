@@ -8,6 +8,7 @@ Examples::
     python -m tools.diagnostics.ask_irt_log_show --session 3f2a   # every turn of a session (id prefix)
     python -m tools.diagnostics.ask_irt_log_show --last --full    # model output in full
 
+Each turn shows the caller (``chainlit``, ``cli``, ``tuning``, ``heldout``, ``python``; CHG-1172).
 Reads ``logs/ask_irt/*.jsonl`` (or ``--dir``, or ``IRT_ASSISTANT_LOG_DIR``); writes nothing.
 """
 
@@ -47,7 +48,7 @@ def format_turn(entry: dict[str, Any], *, full: bool = False) -> str:
     lines = [
         "=" * 100,
         f"{entry.get('time')}  session {str(entry.get('session'))[:8]}  turn {entry.get('turn')}  "
-        f"({entry.get('source')})  model {setup.get('model')} think={setup.get('think')}  commit {setup.get('commit')}",
+        f"({entry.get('source')}, {entry.get('interface') or 'chainlit'})  model {setup.get('model')} think={setup.get('think')}  commit {setup.get('commit')}",
         f"USER: {entry.get('shown') or entry.get('question')}"
         + (f"   [sent as: {entry.get('question')}]" if entry.get("shown") else ""),
     ]
@@ -101,6 +102,8 @@ def format_turn(entry: dict[str, Any], *, full: bool = False) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     """Command-line entry point; returns the exit status."""
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")  # the Windows console crashed on non-ASCII model text
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--dir", type=Path,
                         default=Path(os.environ.get("IRT_ASSISTANT_LOG_DIR") or Path("logs") / "ask_irt"))
@@ -123,7 +126,7 @@ def main(argv: list[str] | None = None) -> int:
             sessions.setdefault(str(entry.get("session")), []).append(entry)
         for session, entries in sessions.items():
             first = entries[0]
-            print(f"{session}  {first.get('time')}  {len(entries)} turn(s)  first: {first.get('question')!r:.80}")
+            print(f"{session}  {first.get('time')}  {first.get('interface') or 'chainlit'}  {len(entries)} turn(s)  first: {first.get('question')!r:.80}")
         return 0
     if args.session:
         chosen = [e for e in turns if str(e.get("session")).startswith(args.session)]
