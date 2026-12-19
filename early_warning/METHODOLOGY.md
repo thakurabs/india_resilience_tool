@@ -1,6 +1,6 @@
 # ReEWS forecast system: methodology
 
-Last updated: 2026-12-18. Living document: update it in the same change as any methodology
+Last updated: 2026-12-19. Living document: update it in the same change as any methodology
 change (a new threshold, source, formula, band or validation result), add a row to the change
 record, and keep numbers traceable to code or to a stored study output.
 
@@ -382,6 +382,10 @@ written first and the emails go out only after it reads back correctly.
 - **Recipients:** a private contacts list per unit, kept outside the repo; each address gets its
   own copy. A site without contacts is skipped and listed in the log. Test sends go to one address
   with "[TEST]" in the subject and are not recorded as sent.
+- **Sending pace (CHG-1169):** sends are at least 2 s apart (about 30 a minute; 151 emails take
+  about 5 minutes), and a Gmail rate-limit refusal (HTTP 429, or 403 "Quota exceeded") is retried
+  after 1, 2, 4 and 8 minutes. The first full send (19 Dec 2026) went out unpaced, stopped at 61 of
+  151 on Gmail's per-user per-minute limit, and the other 90 were resent the same morning.
 - **Sender authentication (checked 18 Dec 2026):** `resilience.org.in` publishes SPF
   (`include:_spf.google.com`), a Google DKIM key and DMARC `p=none`; the site teams' domain is also
   on Google Workspace. Delivery problems are not monitored automatically: a bounce comes back to
@@ -438,6 +442,7 @@ will be renumbered in `docs/HANDOFF.md`.
 
 | Date | Change | Methodology effect |
 | --- | --- | --- |
+| 2026-12-19 | CHG-1169 | Emails paced 2 s apart with rate-limit retries; no change to forecast content |
 | 2026-12-18 | CHG-1168 | Three IWM units added (Virudhunagar, Tumakuru, Maneri; 39 active); contacts for all 22 IWM units from the site contact sheet; no method change |
 | 2026-12-02 | CHG-1059, CHG-1062 | Crash audit: day-1 check survives network errors; archive, WBGT and optional-install failures no longer stop the emails; wind column "NE 13 (35)" with the Beaufort word below |
 | 2026-12-02 | CHG-1062 | Outdoor WBGT column (days 1-7), five heat bands (revised the same day: 25/28/30/32 °C), two-tier IMD heavy-rain warning, Beaufort wind words, Dashboard fields; this methodology document added to the repo |

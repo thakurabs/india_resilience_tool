@@ -17,7 +17,10 @@ service):
 Sending a run takes the bulletins already written to ``outbox/<run>/<site_id>.eml``
 (:mod:`early_warning.bulletin`), sets From, To and Reply-To, and sends one email per site. Each
 accepted email is recorded in ``outbox/<run>/sent.json`` (key "site|address"), so a rerun never sends anyone a duplicate.
-Each address gets its own copy (no one sees another recipient). A site without contacts is skipped and listed. ``--test-to`` sends to one address only, with
+Each address gets its own copy (no one sees another recipient). A site without contacts is skipped and listed.
+Sends are paced (``SEND_INTERVAL_S`` apart) and a rate-limit refusal (HTTP 429, or 403 "Quota
+exceeded" / "rateLimitExceeded") is retried after ``RETRY_WAITS_S`` (CHG-1169: the first full send,
+19 Dec 2026, stopped after 61 of 151 emails sent in 39 s on Gmail's per-user per-minute limit). ``--test-to`` sends to one address only, with
 "[TEST]" in the subject, and records nothing.
 
 Nothing is sent without ``--send``. Examples:
@@ -33,6 +36,7 @@ import csv
 import json
 import os
 import sys
+import time
 from datetime import datetime, timezone
 from email import policy
 from email.message import EmailMessage
@@ -50,6 +54,21 @@ SCOPE = "https://www.googleapis.com/auth/gmail.send"
 TOKEN_URL = "https://oauth2.googleapis.com/token"
 SEND_URL = "https://gmail.googleapis.com/gmail/v1/users/me/messages/send"
 SENT_LOG = "sent.json"
+#: Minimum seconds between two sends by one sender, about 30 a minute (CHG-1169; the limit was hit
+#: at about 94 a minute).
+SEND_INTERVAL_S = 2.0
+#: Waits before retrying a send Gmail refused for rate or quota (5 tries in all, about 15 minutes).
+RETRY_WAITS_S = (60, 120, 240, 480)
+#: Patched in tests.
+_sleep = time.sleep
+_now = time.monotonic
+
+
+def _rate_limited(status: int, text: str) -> bool:
+    """True if Gmail refused for sending too fast (worth waiting and retrying), not for a real error."""
+    t = text.lower()
+    return status == 429 or (status == 403 and any(k in t for k in (
+        "ratelimitexceeded", "userratelimitexceeded", "quota exceeded", "quotaexceeded", "rate limit")))
 
 
 class MailError(RuntimeError):
@@ -85,6 +104,7 @@ class GmailSender:
         self._t = json.loads(token_path.read_text(encoding="utf-8"))
         self._post = post
         self._access: str | None = None
+        self._last: float | None = None
 
     def _token(self) -> str:
         if self._access is None:
@@ -97,12 +117,28 @@ class GmailSender:
         return self._access
 
     def send(self, raw: bytes) -> str:
-        """Send one message; returns Gmail's message id."""
-        r = self._post(SEND_URL, timeout=60, headers={"Authorization": f"Bearer {self._token()}"},
-                       json={"raw": base64.urlsafe_b64encode(raw).decode()})
-        if r.status_code != 200:
+        """Send one message; returns Gmail's message id.
+
+        Waits so that sends are at least ``SEND_INTERVAL_S`` apart, and retries a rate-limit refusal
+        after each wait in ``RETRY_WAITS_S``; any other refusal, or the last one, raises MailError.
+        """
+        body = {"raw": base64.urlsafe_b64encode(raw).decode()}
+        for attempt in range(len(RETRY_WAITS_S) + 1):
+            if self._last is not None:
+                gap = SEND_INTERVAL_S - (_now() - self._last)
+                if gap > 0:
+                    _sleep(gap)
+            r = self._post(SEND_URL, timeout=60, headers={"Authorization": f"Bearer {self._token()}"}, json=body)
+            self._last = _now()
+            if r.status_code == 200:
+                return r.json().get("id", "")
+            if attempt < len(RETRY_WAITS_S) and _rate_limited(r.status_code, r.text):
+                wait = RETRY_WAITS_S[attempt]
+                print(f"Gmail rate limit (HTTP {r.status_code}); retrying in {wait} s")
+                _sleep(wait)
+                continue
             raise MailError(f"Gmail send failed: HTTP {r.status_code} {r.text[:300]}")
-        return r.json().get("id", "")
+        raise AssertionError("unreachable")
 
 
 def default_sender() -> GmailSender:

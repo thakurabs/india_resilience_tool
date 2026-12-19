@@ -39,6 +39,45 @@ class FakePost:
         return _Resp(200, {"id": f"g{len(self.sent)}"})
 
 
+class FakeClock:
+    """Replaces time.sleep and time.monotonic in the mailer: sleeping moves the clock, nothing waits."""
+
+    def __init__(self):
+        self.t, self.sleeps = 1000.0, []
+
+    def sleep(self, s):
+        self.sleeps.append(s)
+        self.t += s
+
+    def now(self):
+        return self.t
+
+
+@pytest.fixture(autouse=True)
+def clock(monkeypatch):
+    c = FakeClock()
+    monkeypatch.setattr(m, "_sleep", c.sleep)
+    monkeypatch.setattr(m, "_now", c.now)
+    return c
+
+
+class ScriptedPost(FakePost):
+    """Answers the sends with the given statuses in order (then 200), each refusal with ``reason``."""
+
+    def __init__(self, statuses, reason="Quota exceeded for quota metric 'Total Query Cost' and limit 'Units per minute per user'"):
+        super().__init__()
+        self.statuses, self.reason, self.send_calls = list(statuses), reason, 0
+
+    def __call__(self, url, timeout=None, data=None, headers=None, json=None):
+        if url != m.TOKEN_URL:
+            self.send_calls += 1
+            if self.statuses:
+                status = self.statuses.pop(0)
+                if status != 200:
+                    return _Resp(status, {"error": {"code": status, "message": self.reason}})
+        return super().__call__(url, timeout=timeout, data=data, headers=headers, json=json)
+
+
 def _token(tmp_path):
     p = tmp_path / "gmail_token.json"
     p.write_text(json.dumps({"client_id": "c", "client_secret": "s", "refresh_token": "r"}))
@@ -120,3 +159,42 @@ def test_operator_notice_is_plain_text_from_the_sender(tmp_path):
     m.operator_notice("ops@x.org", "ReEWS FAILED", "Step wait failed", m.GmailSender(_token(tmp_path), post=post))
     msg = post.sent[0]
     assert msg["To"] == "ops@x.org" and msg["From"] == m.MAIL_FROM and msg.get_content().strip() == "Step wait failed"
+
+
+def test_sends_are_paced_so_a_full_run_stays_under_the_per_minute_limit(tmp_path, clock):
+    """CHG-1169 regression: 19 Dec 2026 sent 61 emails in 39 s and Gmail refused the rest."""
+    outbox, post = _outbox(tmp_path), FakePost()
+    contacts = {"GUM": ["a@x.org", "b@x.org"], "BLR": ["c@x.org"], "MUM": ["d@x.org"]}
+    m.send_run("2026112512", contacts, m.GmailSender(_token(tmp_path), post=post), outbox, log=lambda _: None)
+    assert len(post.sent) == 4
+    # no wait before the first send, then one interval before each later send (the fake clock does not advance on its own)
+    assert clock.sleeps == [m.SEND_INTERVAL_S] * 3
+    assert 60 / m.SEND_INTERVAL_S <= 30
+
+
+def test_a_rate_limit_refusal_is_retried_and_nobody_gets_a_duplicate(tmp_path, clock):
+    outbox = _outbox(tmp_path, sites=("GUM",))
+    post = ScriptedPost([200, 403, 429])  # second email refused twice, then accepted
+    sender = m.GmailSender(_token(tmp_path), post=post)
+    assert m.send_run("2026112512", {"GUM": ["a@x.org", "b@x.org"]}, sender, outbox, log=lambda _: None)["sent"] == 2
+    assert [msg["To"] for msg in post.sent] == ["a@x.org", "b@x.org"] and post.send_calls == 4
+    assert m.RETRY_WAITS_S[0] in clock.sleeps and m.RETRY_WAITS_S[1] in clock.sleeps
+    assert set(json.loads((outbox / "2026112512" / m.SENT_LOG).read_text())) == {"GUM|a@x.org", "GUM|b@x.org"}
+
+
+def test_other_refusals_are_not_retried_and_retries_give_up_after_the_last_wait(tmp_path, clock):
+    denied = ScriptedPost([403], reason="Request had insufficient authentication scopes.")
+    with pytest.raises(m.MailError, match="HTTP 403"):
+        m.GmailSender(_token(tmp_path), post=denied).send(b"x")
+    assert denied.send_calls == 1 and clock.sleeps == []
+    always = ScriptedPost([429] * (len(m.RETRY_WAITS_S) + 1))
+    with pytest.raises(m.MailError, match="HTTP 429"):
+        m.GmailSender(_token(tmp_path), post=always).send(b"x")
+    assert always.send_calls == len(m.RETRY_WAITS_S) + 1
+    assert [w for w in clock.sleeps if w >= 60] == list(m.RETRY_WAITS_S)
+
+
+def test_the_operator_notice_after_a_rate_limited_run_waits_instead_of_failing(tmp_path, clock):
+    post = ScriptedPost([403])
+    m.operator_notice("ops@x.org", "ReEWS FAILED", "Step send failed", m.GmailSender(_token(tmp_path), post=post))
+    assert post.sent[0]["To"] == "ops@x.org" and clock.sleeps == [m.RETRY_WAITS_S[0]]
