@@ -17,7 +17,7 @@ This file is the **persistent** project handoff + change ledger used by AI agent
 - Live checkout: branch `add_flood_depth` @ `66ba9a6` + this HANDOFF commit, 56 commits ahead of origin (includes a parallel session's figure and QA-log commits), untracked scratch/diagnostics only
 - Release worktree: `D:/projects/irt_release_qdm_v1` (WSL `/mnt/d/projects/irt_release_qdm_v1`), branch `release/qdm_v1` @ `3b7115f`, clean apart from untracked `.scratch/` and the CHG-0727 test fix (uncommitted there)
 - Nothing pushed
-- Last Updated: 2026-10-29 (UTC); coastal section 2026-11-27 (CHG-0956/0957/0959 confirmed; code to `adb56da`, not pushed); assistant section 2026-12-01 (CHG-1036..1062, code at `b7e6f4a`)
+- Last Updated: 2026-10-29 (UTC); coastal section 2026-11-27 (CHG-0956/0957/0959 confirmed; code to `adb56da`, not pushed); assistant section 2026-12-19 (send-back simplification done, CHG-1161..1170; see the Ask IRT section)
 - Notes:
   - Active programme: the qdm_v1 bias-correction release, specified by `docs/diagnostics/qdm_applicability/ROLLOUT_CONTRACTS.md` (CHG-0720, rev 6, frozen 2026-10-21). The release-branch copy carries amendments of 2026-10-21 (§1.4) and 2026-10-22 (§2.5).
   - Contract §8 steps 1–6 are done (CHG-0720..0723, CHG-0725, CHG-0726). Resume at **§8 step 7** (builder, then pilot; CHG-0728). Steps 2–9 are committed only on `release/qdm_v1`, never on the live checkout (§1.12).
@@ -224,6 +224,7 @@ This file is the **persistent** project handoff + change ledger used by AI agent
 | CHG-1165 (Ask IRT) | APPLIED (user-confirmed) | `india_resilience_tool/assistant/planner.py`, `tests/test_assistant_loop.py`, `tests/test_assistant_sendback_s3.py`, `assistant/design_sendback_simplification.md`, `MANIFEST.md`, `docs/HANDOFF.md` | Send-back simplification S4 (offer only valid answers): `metric_schema(kinds=...)` offers choose or clarify per call (one named hazard: choose; risk question: clarify), conditions only to rank/screen, one measure to one-measure tasks; `_runnable_cards` drops measures not published for the selection, a worded comparison or the task's per-model series (CHG-1160 widened; named and previous measures stay). Task step: several named blocks to rank become a comparison (W3-01/W3-03 errors); a one-place view of 2-10 places becomes a comparison; list stability after a ranking repeats it (W3-29). | 350 assistant and daily tests pass (3 new, 1 rewritten). Gate 2026-12-18 (bundle on C:): regression 153/178 (best; journey 21/25, dev+probe 132); wave 2 34/43; wave 3 9/33; errors 0 on all sets (wave 3 had 1 per run); wave 3 task send-backs 14->1, regression metric send-backs 24->15. The seven lost wave 2/3 items are noise (four flipped before; W2-19 2/2, W2-27 2/2, W3-27 1/2 on replay). Medians 5.9/5.9/7.8 s; one 91 s answer (W3-02) was one call, no send-back. | this commit | Wave 3 varies by about +-2 per run; single runs cannot resolve small effects. Next S5, S6. |
 | CHG-1166, CHG-1167 (Ask IRT) | APPLIED (user-confirmed) | `india_resilience_tool/assistant/{planner,loop,checks}.py`, `tests/test_assistant_loop.py`, `tests/test_assistant_sendback_s5s6.py` (new), `assistant/design_sendback_simplification.md`, `MANIFEST.md`, `docs/HANDOFF.md` | Send-back simplification S5 (measure step: kept and named measures included by code; cutoffs dropped from tasks that take none; rank with several cutoffs -> screen, screen with one measure and none -> rank; no cutoffs or level in the question -> code-built question; one level-like number -> crossing threshold) and S6 (writing step: user's own numbers, the 20-year period length and numbers in notes and measure cards allowed; bracketed codes stripped by code; the names-place-and-measure check kept after testing). Plan closed with a summary (section 8f). | 358 assistant and daily tests pass (8 new, 2 rewritten). Gate 2026-12-18 (bundle on C:, GPT-OSS 20B low): regression 155/178 (best; journey 22/25, dev+probe 133), wave 2 33/43, wave 3 10/33, errors 0; questions with a send-back 4% / 12% / 6% (baseline 28% / 44% / 48%); medians 5.7/5.7/6.9 s, p90 7.2/7.8/10.9 s. W2 losses checked (W2-16 label predates D2, W2-29 failed before, W2-18 2/2 on replay). | this commit | Waves 2 and 3 sit below the baseline's single run but within run-to-run swings; settle with held-out sets or two runs. Not yet measured on Qwen 3.8 27B. |
 | CHG-1168 (Ask IRT) | APPLIED (user-confirmed) | `india_resilience_tool/assistant/loop.py`, `tests/test_assistant_sendback_s5s6.py`, `assistant/design_sendback_simplification.md`, `MANIFEST.md`, `docs/HANDOFF.md` | A term inside a results question for a place or area ('average across all climate models', 'moderate emissions') is wording: `_route_term` no longer answers it with the term's explanation. Found on Qwen 3.8 27B (first measurement on the journey and wave sets): 16 of its regression losses were term-routed. | 360 tests pass (2 new). Both models after the change, bundle on C:: Qwen 3.8 27B off regression 166/178 (148 before; journey 22/25), wave 2 39/43, wave 3 14/33, medians 6.9-8.4 s; GPT-OSS 20B low regression 150/178 (journey 18/25; drop not from CHG-1168: explanation answers unchanged at 3), wave 2 36/43, wave 3 10/33. | this commit | Qwen leads on every set. CHG-1169 (follow-up keeps the place the model left unchanged) under check. Chainlit model choice is the user's decision. |
+| CHG-1170 (Ask IRT) | APPLIED (user-confirmed) | `README.md`, `docs/HANDOFF.md`, `assistant/design_sendback_simplification.md` | Non-negotiable generalisation check for every proposed Ask IRT change (user decision 2026-12-19): mechanism (code reads a fact vs infers meaning), at least three counter-examples, origin and unseen-question test, both models, verdict. Recorded the review of the proposed CHG-1169 (dropped: code would infer a name's role; Qwen passes the motivating items; candidate alternative a model-filled scope slot) and the flags on applied changes (S3 written-district scan and S5 single-number threshold highest risk). | Documentation only. | this commit | Next session: apply the check before proposing anything; review the flagged changes first. |
 | CHG-1168 (ReEWS) | APPLIED (user-confirmed) | `early_warning/units.csv`, `early_warning/README.md`, `docs/HANDOFF.md`; private `~/.reews/contacts.csv` (not in the repo) | Three IWM sites added from the site contact sheet (`Sitewise PH ops MBD heads contact.xlsx`, 22 IWM sites): `TNWML_VIRUDHUNAGAR` (9.681372, 78.222148), `RSISPL_TUMKUR` (13.478968, 77.034915), `IWM_MANERI` (23.111859, 80.219832), from the user's Google Maps links and checked against OpenStreetMap reverse geocoding and public records (TNPCB list: Tiruchuli taluk; project listing: IGC Maneri, Jhurki, Niwas, Mandla); 39 active units. Private contact list rebuilt: every address in the sheet's columns C-G for its matched site (19 name matches + 3 new sites; 85 entries, 70 people), the three resilience.org.in monitoring copies kept on all 22 sites (151 rows; old list backed up in `~/.reews`). Samba left out by the user; BMW units have no contacts. | Contacts load (22 known site ids); daily_update dry run: 39 sites, 39 bulletins; send plan on run 2026112512: 19 sites, 132 emails (new sites absent from that old run); early_warning tests 251 passed, 2 skipped. | this commit | Local `--apply --no-publish` test run in progress at commit time. Going live needs `notebook_deploy --upload-code` (units.csv) and `--upload-secrets` (contacts.csv), user approval required (emails 70 people). METHODOLOGY.md still says 36 units and 4 units with contacts: update after the test run. |
 | CHG-1169 (ReEWS) | APPLIED (user-confirmed) | `early_warning/mailer.py`, `early_warning/tests/test_mailer.py`, `early_warning/METHODOLOGY.md`, `docs/HANDOFF.md` | CHG-1168 went live 18 Dec (`notebook_deploy --upload-code` and `--upload-secrets`; tasks unchanged, daily 01:45 IST). The first full send (run 2026121812, 19 Dec) stopped after 61 of 151 emails in 39 s on Gmail's 'Units per minute per user' limit (HTTP 403); the operator notice failed on the same limit; forecast and Dashboard were published. Fix: `GmailSender.send` keeps sends `SEND_INTERVAL_S` = 2 s apart and retries a rate-limit refusal (429, or 403 quota/rate limit) after `RETRY_WAITS_S` = 60/120/240/480 s; other refusals still stop the run. The 90 missed emails were resent from the workstation the same morning from the notebook's outbox (sent log 151/151 locally; the notebook's own `sent.json` still lists 61). | 4 regression tests (pacing, retry without duplicates, no retry on other errors and give-up after the last wait, operator notice waits); mailer 9 passed; early_warning 255 passed, 2 skipped. Code uploaded to the notebook 19 Dec. | this commit | Check that the 20 Dec 02:30 IST send completes 151/151 in about 5 minutes. |
 | CHG-1125 | APPLIED (user-confirmed) | `docs/tutorials/0*/script.yaml` (all rewritten), `docs/tutorials/08_key_terms/` (new), `docs/tutorials/README.md`, `qa/harness/tutorial-recorder.mjs`, `qa/harness/tutorial_tts.py`, `qa/harness/tutorial_compose.py`, `MANIFEST.md`, `docs/HANDOFF.md` | Video tutorials: beat-based scripts (one sentence per beat with its own voice clip, highlight, actions and checks, so highlights change when the voice names the target); narration rewritten for speech, with terms defined at first use; new Key terms video (08) as a learner (Prabhat) / teacher (Neerja) duet; per-beat voice roles, segment zoom, gentle drift, pointer resting on small highlights; `css`/`contains`/`parent`/`expand` targets; the recorder always writes its capture. Video 6 no longer describes hide-columns or download buttons the Ranking Table doesn't have. | Video 1 re-rendered: 33/33 beats show the named target (frame review). Full eight-video render was running at commit time. | this commit | Label shared with the Ask IRT CHG-1125 (`6435fe4`); hashes differ. User 2026-12-10: duet = inquisitive learner (Prabhat) and patient teacher (Neerja); scope beyond video 8 still to confirm. |
@@ -326,7 +327,59 @@ Add sections per file as needed:
 - [ ] Map labels (CHG-1001, `qa/reports/us-map-label-zoom.md`): vendor requirement not yet sent. Open rulings: show district names in the national view? keep state names when zoomed in or hand over to districts at a set zoom?
 - [ ] Curated Data Sets (CHG-1115, `qa/reports/us-curated-datasets-flow.md`): should behave like uploaded coordinates once chosen; short vendor message drafted 2026-12-10, not yet sent. Decide later whether several sets can be combined.
 
-### IRT assistant prototype (active; wave 2 closed with gaps: CHG-1115..1149, 2026-12-10..12)
+### IRT assistant prototype (active; send-back simplification S1-S6 done 2026-12-17/19, CHG-1161..1168)
+
+**NON-NEGOTIABLE (user decision 2026-12-19): every proposed Ask IRT change is checked for generalisation before
+it is proposed for building** (README.md, Ask IRT, "Non-negotiable"). The proposal states the mechanism and
+whether code reads a fact or infers meaning (not allowed), gives at least three realistic counter-examples, names
+the items that prompted it and how it is tested on unseen questions, uses what is known of both models, and
+gives a verdict. Fixes that only repair labelled items are not built. Reviews are recorded in
+`assistant/design_sendback_simplification.md` §8h.
+
+**Where it stands (2026-12-19).** Plan `assistant/design_sendback_simplification.md` (adopted 2026-12-17,
+decisions D1-D5) is complete:
+- S1 `8c909f3` (CHG-1162), S2 `d42a5fc` (CHG-1163), S3 `9c26abb` (CHG-1164), S4 `20a0e77` (CHG-1165),
+  S5+S6 `9a784ed` (CHG-1166/1167), CHG-1168 `fca5a56`.
+- Conversation log (CHG-1161 `c6ec7cd`): `logs/ask_irt/`; read it with
+  `python -m tools.diagnostics.ask_irt_log_show --last` (use WSL `python3`; on the Windows console it crashes on
+  a Unicode hyphen, an unfixed bug).
+
+Latest measurements (2026-12-18, bundle on the C: SSD copy):
+
+| Set | GPT-OSS 20B low | Qwen 3.8 27B off |
+|---|---|---|
+| Regression (178) | 150-155 | 166 |
+| Wave 2 (43) | 33-36 | 39 |
+| Wave 3 (33) | 10 | 14-15 |
+| Questions with a send-back | 4-14% | 0-3% (baseline 28-48%) |
+| Median s | 5.7-7.2 | 6.9-8.4 |
+
+- Qwen leads on every set after CHG-1168. Which model Chainlit uses is the user's decision; Chainlit still
+  defaults to GPT-OSS.
+- Waves 2 and 3 move by several items between runs: compare with two runs or the held-out sets.
+
+**Proposed CHG-1169 (block ranking scoped to a district written in the question when only the state was set)
+was reviewed under the new rule and dropped.** Code would infer the name's role. Counter-examples: "more hot
+nights than Nagpur", "apart from Pune", personal names such as Anand. It was motivated by J3-05..07, and Qwen
+passes those items in both runs, so the fault is GPT-OSS's inconsistent reading. The generalising candidate is
+a `scope_district` slot the model fills; it must be reviewed before any build. J3-24 stays a known flaky item.
+The label CHG-1169 was also used by the ReEWS commit `ba43942`.
+
+**Applied changes the rule flags** (review next session; §8h):
+- highest risk: the S3 written-district scan for a plan with no area (CHG-1164), and the S5 single number taken
+  as a crossing's threshold (`_level_numbers`, CHG-1166);
+- moderate risk: S6 allowing the user's numbers in answers (CHG-1167), S3 fuzzy names (CHG-1164), the S2 P35
+  watch item.
+
+**Open:**
+- the messy-language probe set (about 40 items, D4; separate session) and its baseline on `8c909f3`;
+- the wave 3 held-out overlap fix (non-build session), then the wave 3 exit on both models;
+- spatial context (plan §9);
+- the data question: should the tidal Hooghly districts (Kolkata) be in the sea-level coastal set?
+- writing-step accuracy seen in J3-24: "up from 73.0 days now" (that is 1990-2010, not now); "river flooding
+  area will be 51 %" (a present-day snapshot written as a projection).
+
+#### Earlier: wave 2 closed with gaps (CHG-1115..1149, 2026-12-10..12)
 
 **Where it stands (2026-12-12).** Build follows the journeys and components in
 `docs/ask_irt_capability_map.md` (waves revised CHG-1113). Settled: R-1 (product statement), R-3
@@ -512,7 +565,7 @@ per-step reasoning available (`step_think`, scorer `--task-think`); `OLLAMA_NUM_
 
 ### IRT assistant prototype
 
-0) Read the "IRT assistant prototype (active, wave 2 ...)" section above, then `docs/ask_irt_capability_map.md` §4 (waves, exit rules) and `assistant/design_c13_need_finding.md` (C-13 build order). `assistant/ARCHITECTURE.md` "Direction" and `assistant/evaluations/EVALUATION_PROTOCOL.md` hold the standing rulings.
+0) First apply the NON-NEGOTIABLE generalisation check (README.md, Ask IRT) to anything you propose. Read the "IRT assistant prototype (active; send-back simplification ...)" section above and `assistant/design_sendback_simplification.md` (§8f summary, §8h reviews and flags). Then the wave 2 section, then `docs/ask_irt_capability_map.md` §4 (waves, exit rules) and `assistant/design_c13_need_finding.md` (C-13 build order). `assistant/ARCHITECTURE.md` "Direction" and `assistant/evaluations/EVALUATION_PROTOCOL.md` hold the standing rulings.
 1) Measuring a change: journey set, dev set and paraphrase probe twice, wave 2 set once (`python -m tools.diagnostics.assistant_tuning_score --think low --daily-dir D:\projects\india_resilience_tool\scratch\daily_climate_pilot\chg0988 --set <sets> --out <file>`); never open `D:\projects\irt_heldout\` in a build session.
 2) Ollama must run on Windows (model `gpt-oss:20b`); WSL cannot reach port 11434, so use the Windows irt python:
    `export PYTHONIOENCODING=utf-8 WSLENV=PYTHONIOENCODING; P=/mnt/c/Users/22015611/AppData/Local/miniconda3/envs/irt/python.exe`

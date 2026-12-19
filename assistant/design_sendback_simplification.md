@@ -433,6 +433,80 @@ Baseline 2026-12-13 (bundle on the hard disk) against S5+S6 2026-12-18 (bundle o
     follow-ups have no clarity reading. The losses are J3-24/J3-25 (see CHG-1169), J3-06/J3-07 (scope lost
     in that run) and P08, P28, P35 (measure and selection noise).
 
+## 8h. Generalisation reviews (rule of 2026-12-19, README "Non-negotiable")
+
+### Proposed CHG-1169: block ranking scoped to a district written in the question when the model set only the state
+
+**Verdict: drop. Not built.**
+
+- **Mechanism.** When a block ranking has a state but no district, and exactly one published district of that
+  state is written in the question, rank that district's blocks.
+- **Kind: code infers meaning.** That a written district name is the ranking's area is a reading of its role,
+  not a fact.
+- **Counter-examples** (Maharashtra unless stated):
+  - "Which blocks in Maharashtra get more hot nights than Nagpur?" would rank Nagpur's blocks: a comparison
+    read as the area.
+  - "Apart from Pune, which blocks in Maharashtra dry out most?" would rank Pune's blocks: the opposite of the
+    request.
+  - "Which blocks of Maharashtra are worst? I'm calling from Nagpur." would rank Nagpur's blocks.
+  - Gujarat: "My colleague Anand wants the hottest blocks in Gujarat" would rank Anand district's blocks.
+    The same happens with Sagar (Madhya Pradesh), Mandi or Una (Himachal Pradesh), and Dang (Gujarat): names
+    that are also personal names or ordinary words.
+
+  Each is a confident wrong answer with no question asked.
+- **Origin.** Directly motivated by development items J3-05 to J3-07 (the gate run of 2026-12-18 and one
+  replay). It cannot be measured fairly on the set that prompted it.
+- **Both models.** Qwen 3.8 27B passes J3-05, J3-06, J3-07, J3-24 and J3-25 in both runs. GPT-OSS 20B passes
+  them in most runs and fails them in some. In one session it put "Maharashtra" in the state and left the
+  district out, then carried that area correctly into the follow-ups. The fault is GPT-OSS reading the
+  question inconsistently; the rule would mask it for one model while adding the failures above for both.
+- **Generalising alternative** (a candidate, itself to be reviewed before any build): give the model an explicit
+  slot for the ranking's area in the task schema, for example `scope_district` ("the district whose blocks are
+  ranked, from the user's words; null for a whole state"). The model reads the role; code checks only that the
+  name is a published district in that state. Put it in the field description only, because general prompt
+  additions have diluted GPT-OSS before (CHG-1087 lesson). Measure on the held-out sets with both models. The
+  other option is to accept this as a GPT-OSS limit and let the model choice decide.
+
+### J3-24: "Which of its blocks…?" after a district profile, the place sometimes dropped
+
+**Verdict: drop for now. Not built.**
+
+- **Mechanism.** Two candidates were considered:
+  - carry the previous answer's place when the model leaves "place" out of `follow_up_changes`;
+  - keep asking, with the previous district offered as a button.
+- **The first fails on evidence.** In 8 replays (GPT-OSS, 2026-12-18) the model kept Cuttack 8/8, yet listed
+  "place" as changed in 3/8, so `follow_up_changes` is not a reliable signal.
+- **The second never guesses** (it generalises), but the need is thin: the drop was seen in 2 runs and in 0 of
+  these 8 replays.
+- J3-24 stays a known flaky item.
+
+### Changes already applied that the rule flags (to review next session; nothing changed yet)
+
+**Highest risk: code infers meaning.**
+- **S3 written-district scan when the plan has no area** (`_check_task`, CHG-1164). Same kind as the dropped
+  CHG-1169. "Which blocks are hotter than Nagpur?" with no state would rank Nagpur's blocks; before, it asked.
+  The alternatives are the same as for CHG-1169: the model's own scope slot, or a code-built question with the
+  written district offered as a button.
+- **S5 single number as a crossing's threshold** (`_level_numbers`, CHG-1166). "When will hot days in Nagpur
+  rise sharply in the next 20 years?" would take 20 (a duration) as the level. The alternative: the model fills
+  the threshold, and code checks only that the number was stated (the check that already exists); restore the
+  send-back when the threshold is missing.
+
+**Moderate risk.**
+- **S6 numbers the user wrote count as allowed** (CHG-1167). An answer can repeat the user's number as if it
+  were a result ("Nagpur will reach 100 days") and pass the number check. That check is now weaker for numbers
+  that appear in the question. Possible approaches: allow a user's number only where the answer attributes it
+  to the user, or keep the user's numbers out of result sentences. Each needs its own review.
+- **S3 fuzzy place matching** (CHG-1164) reads a fact (the published name list) and discloses the match. A real
+  place that is not published but is spelled close to a published one would be matched to the wrong place, with
+  a visible "I read X as Y". Measure on the messy-language probe before relying on it.
+- **S2 quote checks removed** (CHG-1163): the P35 watch item, and the literal-value guard added after W3-05.
+
+**Low risk** (structural or fact-based): S1 sea-level comparison drop; S3 district-in-state-field and cross-state
+lookup; S4 offered choices, unrunnable-card filter and several-named-blocks comparison; S5 kept and named
+measures; CHG-1168 term routing (counter-example "What does SSP5-8.5 mean for Nagpur?" now gets Nagpur's numbers
+with the scenario explained, which is disclosed).
+
 ## 9. After S6: spatial context (capability item, user decision 2026-12-17)
 
 **Why.** Ask IRT has almost no spatial context. It matches names to places, places a site's coordinates in a block

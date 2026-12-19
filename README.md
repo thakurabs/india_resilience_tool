@@ -157,6 +157,37 @@ place assessment, location screening, and future comparison for planning users
 (CHG-0817). Its "Direction" section records the rulings of 2026-11-24 that the
 current assistant follows.
 
+### Non-negotiable: every proposed Ask IRT change is checked for generalisation
+
+User decision, 2026-12-19. No Ask IRT change is proposed for building until its proposal shows the check
+below. A change that fixes only the labelled items that prompted it is not built, whatever its score.
+
+1. **Mechanism.** State in one sentence what the change does. Then say which kind it is:
+   - **Code reads a fact.** Examples: a published name or value, a number the user wrote, the plan's own
+     structure, the data. Allowed.
+   - **Code infers meaning.** Examples: what a word, name or number is *for* (scope, comparison, threshold,
+     duration), or what the user intends. Not allowed: understanding wording is the model's job. Move it to
+     the model, and have code check the result against facts.
+2. **Counter-examples.** Write at least three realistic questions where the change could do the wrong thing.
+   Cover:
+   - the same surface with a different intent ("hotter than Nagpur", "apart from Pune");
+   - paraphrases;
+   - second-language or misspelt English;
+   - names that are also ordinary words or personal names.
+
+   Say what the change does on each.
+3. **Origin and test.** Say which development or evaluation items prompted the change. Say how it will be
+   measured on questions it was not built from: the paraphrase or messy-language probes, a few cases written
+   by a separate session, or the sealed held-out sets graded by a separate session. A single run of the
+   development set is not evidence: waves 2 and 3 move by several items between runs.
+4. **Both models.** Use what is known of GPT-OSS 20B (low reasoning) and Qwen 3.8 27B (thinking off). Say
+   whether the change fixes behaviour or masks one model's inconsistency.
+5. **Verdict.** Build, change, or drop. When the check fails, propose the generalising alternative or nothing.
+
+The record of how this was applied, starting with the review of the proposed CHG-1169, is in
+[docs/HANDOFF.md](docs/HANDOFF.md) (Ask IRT section) and
+[assistant/design_sendback_simplification.md](assistant/design_sendback_simplification.md) §8h.
+
 Ask IRT runs as its own Chainlit chat page (below). The dashboard's **Ask IRT** tab
 links to it (CHG-1101); the earlier Streamlit chat was retired. The chat server needs
 access to the published `processed_optimised` bundle and a running Ollama instance with
