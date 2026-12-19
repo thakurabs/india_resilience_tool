@@ -324,6 +324,17 @@ line gives the fullest call and the totals. Every call starts from a fresh promp
 previous plan, not the chat), so the window does not fill up over a conversation. `--color never` or
 `NO_COLOR` gives plain text; piped output and `--json` are always plain.
 
+**From a phone (CHG-1178).** `tools\runs\ask_irt_cli.ps1 -Phone -Qwen` answers questions posted to one
+private [ntfy](https://ntfy.sh) topic instead of this window (`india_resilience_tool.assistant.ntfy_bridge`). The
+machine connects out to ntfy.sh and listens, so nothing is opened to the outside. On the phone, install the
+ntfy app, subscribe to the topic printed at start-up (kept in `~/.irt_ask_ntfy_topic`; `--new-topic` makes a new
+one) and type a question there; the bridge posts "Working..." and the answer, in numbered parts when longer than
+ntfy's 4 KB limit. Replies and follow-ups keep the conversation; `new` starts afresh, `help` lists commands.
+Anyone who knows the topic name can read and ask, so treat it like a password; questions and answers pass
+through ntfy.sh (check with IT before sensitive use). The free ntfy.sh plan allows about 250 messages a day per
+sender, so about 80 questions. `IRT_NTFY_SERVER` and `IRT_NTFY_TOKEN` point it at a self-hosted server. Turns are
+logged with the caller `ntfy`. Ollama and the machine must stay on.
+
 From Windows PowerShell, the launcher sets the data folder (default `C:\irt_data\processed_optimised`),
 finds the `irt` python and starts a chat; `-Qwen` switches to `qwen3.8:27b` with thinking off, and any
 other arguments go to the CLI:
