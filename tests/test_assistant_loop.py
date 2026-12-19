@@ -2042,3 +2042,30 @@ def test_turn_words_include_earlier_replies_and_the_chain_is_bounded() -> None:
                 pending_replies=tuple((f"a{i}", f"r{i}") for i in range(9)))
     kept = chain_replies(long)
     assert len(kept) == MAX_CHAIN_REPLIES and kept[-1] == ("a9", "last")
+
+
+# ----- a ranking with several chosen measures ranks each (CHG-1177) -----------------------------------
+def test_a_ranking_with_two_chosen_measures_ranks_each_and_drops_none(bundle: Path) -> None:
+    # Regression guard (live CLI, 2026-12-19): "warm nights and peak humid heat" chose two measures, the
+    # ranking used only the first and "Based on" still named both.
+    assistant, model = _assistant(bundle, [_task("rank", state="Alpha", limit=2), _choose(SLUG, OUTDOOR),
+                                           "Akola leads on heat days.", "Akola leads on outdoor heat stress."])
+    answer = assistant.ask("Top 2 districts in Alpha for heat days and outdoor heat stress?")
+    assert answer.kind == "analysis" and [m.slug for m in answer.plan.metrics] == [SLUG, OUTDOOR]
+    assert len(answer.tables) == 2 and answer.table is answer.tables[0]
+    assert answer.tables[0]["title"] != answer.tables[1]["title"]
+    assert all(table.get("source") for table in answer.tables)
+    names = [assistant.catalogue[slug].name for slug in (SLUG, OUTDOOR)]
+    assert answer.text.index(names[0]) < answer.text.index(names[1])
+    assert "Akola leads on heat days." in answer.text and "Akola leads on outdoor heat stress." in answer.text
+    assert "does not combine them into one score" in answer.text
+    assert [s.get("metric") for s in answer.trace if s["step"] == "execute"] == [SLUG, OUTDOOR]
+    assert len(answer.notes) == len(set(answer.notes))     # a note both rankings share is shown once
+    assert not model.replies
+
+
+def test_a_one_measure_ranking_is_unchanged(bundle: Path) -> None:
+    assistant, _ = _assistant(bundle, [_task("rank", state="Alpha", limit=2), _choose(SLUG), "Akola leads."])
+    answer = assistant.ask("Top 2 hottest districts in Alpha?")
+    assert answer.tables == [] and answer.table is not None
+    assert "separate ranking" not in answer.text

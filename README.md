@@ -362,7 +362,9 @@ night-time heat, humid heat, outdoor heat stress, extreme rainfall, drought, col
 river flooding, sea level), defined in `catalogue.py`. Humid heat uses the wet-bulb
 annual maximum and drought the longest dry spell (user review 2026-11-28, CHG-1039).
 The JRC flood layers are present-day snapshots without scenarios. Blocks are ranked
-within one named state.
+within one named state. A ranking for which the measure step chose several measures ("warm nights and peak
+humid heat") gives one ranking per measure, one after another with a table each (CHG-1177); the measures are
+never combined into one score. Before, only the first was ranked and the rest were dropped silently.
 
 A value the assistant read from the user's wording (for example SSP5-8.5 for "if emissions keep
 rising") is called its interpretation, never a default, even when it equals the default, so the

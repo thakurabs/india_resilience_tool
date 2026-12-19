@@ -82,8 +82,10 @@ def render(answer: Answer, show_trace: bool = False) -> str:
         if len(matches) > 10:
             parts += ["", "Showing the first 10 matches. Use --json with the screening question for all district rows."]
         table = {**table, "rows": matches[:10]} if matches else None
-    if table:
-        parts += ["", _format_table(table)]
+    tables = [table] if (table and answer.plan and answer.plan.task == "screen") else (
+        answer.tables or ([table] if table else []))  # one table per ranked measure (CHG-1177)
+    for each in tables:
+        parts += ["", _format_table(each)]
     if answer.notes:
         parts += ["", "Notes:", *[f"- {n}" for n in answer.notes]]
     timing = ", ".join(_step_label(t) for t in answer.trace)
@@ -279,13 +281,15 @@ def render_rich(answer: Answer, console: Console, show_trace: bool = False) -> N
             console.print("Showing the first 10 matches. Use --json with the screening question for all district rows.",
                           style="dim")
         table = {**table, "rows": matches[:10]} if matches else None
-    if table:
-        grid = Table(title=table["title"], caption=table.get("source"), header_style="bold cyan",
+    tables = [table] if (table and answer.plan and answer.plan.task == "screen") else (
+        answer.tables or ([table] if table else []))  # one table per ranked measure (CHG-1177)
+    for each in tables:
+        grid = Table(title=each["title"], caption=each.get("source"), header_style="bold cyan",
                      title_style="bold", caption_style="dim", show_lines=False)
-        for column in table["columns"]:
+        for column in each["columns"]:
             grid.add_column(column, overflow="fold")
-        for row in table["rows"]:
-            grid.add_row(*[("" if row.get(c) is None else str(row.get(c))) for c in table["columns"]])
+        for row in each["rows"]:
+            grid.add_row(*[("" if row.get(c) is None else str(row.get(c))) for c in each["columns"]])
         console.print(grid)
     if answer.notes:
         console.print(Text("Notes", style="bold"))

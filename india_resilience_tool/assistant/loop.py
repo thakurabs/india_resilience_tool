@@ -158,6 +158,9 @@ class Answer:
     stability: Optional[dict[str, Any]] = None
     ties: Optional[list[str]] = None
     count_meeting: Optional[int] = None
+    #: Every table of the answer, in order; more than one when a ranking had several measures (CHG-1177).
+    #: ``table`` stays the first, for callers that show one.
+    tables: list[dict[str, Any]] = field(default_factory=list)
 
     def remember_plan(self, previous: Optional[Plan]) -> Optional[Plan]:
         """Keep the latest analysis or briefing for follow-up questions."""
@@ -609,6 +612,9 @@ class Assistant:
             return self._audit(self._briefing(turn.words, plan, trace, started))
         if plan.reexplain and plan.last_brief:
             return self._audit(self._reexplain(original, plan, trace, started))
+        if plan.task == "rank" and len(plan.metrics) > 1 and not plan.conditions:
+            # Several measures chosen for one ranking: one ranking each, none dropped (CHG-1177).
+            return self._rank_each(original, turn.words, plan, trace, started)
         t0 = time.perf_counter()
         try:
             result = self._execute(plan)
@@ -626,6 +632,58 @@ class Assistant:
         if plan.flood_substituted and answer.kind == "analysis":
             self._offer_flood_map(answer, plan)
         return self._audit(answer)
+
+    def _rank_each(self, original: str, words: str, plan: Plan, trace: list, started: float) -> Answer:
+        """One ranking per chosen measure, shown one after another (CHG-1177).
+
+        A ranking orders places by one measure. When the measure step chose several (the user asked for "warm
+        nights and peak humid heat"), the first used to be ranked and the rest silently dropped while "Based on"
+        still named them. Each measure now gets its own ranking, run and written exactly as a one-measure
+        ranking; the measures are never combined into one score (no overall ranking, ruling R-3).
+        """
+        parts: list[tuple[Any, Answer]] = []
+        failed: list[str] = []
+        for metric in plan.metrics:
+            single = replace(plan, metrics=[metric])
+            t0 = time.perf_counter()
+            try:
+                result = self._execute(single)
+            except (KeyError, ValueError, FileNotFoundError, OSError) as exc:
+                failed.append(f"{metric.name} could not be ranked: {exc}")
+                continue
+            trace.append({"step": "execute", "task": "rank", "metric": metric.slug, "rows": len(result.rows),
+                          "seconds": round(time.perf_counter() - t0, 2)})
+            single.analysis_method = result.method
+            parts.append((metric, self._answer(original, words, single, result, trace, started)))
+        if not parts:
+            return Answer("error", "The analysis could not be completed: " + "; ".join(failed), plan=plan,
+                          trace=trace, seconds=time.perf_counter() - started)
+        first = parts[0][1]
+        plan.computed_statistic = first.plan.computed_statistic if first.plan else plan.computed_statistic
+        plan.analysis_method = first.plan.analysis_method if first.plan else None
+        if len(parts) == 1:
+            answer = first
+            answer.plan = plan
+        else:
+            intro = (f"You asked about {len(parts)} measures, so here is a separate ranking for each. IRT does not "
+                     "combine them into one score.")
+            sections = [f"### {n}. {metric.name}\n\n{part.text}" for n, (metric, part) in enumerate(parts, 1)]
+            # A note every ranking shares is shown once; a note of one ranking names its measure ("same 19 models").
+            shared = set.intersection(*(set(part.notes) for _, part in parts))
+            notes = list(dict.fromkeys(note if note in shared else f"{metric.name}: {note}"
+                                       for metric, part in parts for note in part.notes))
+            answer = replace(first, text="\n\n".join([intro, *sections]), plan=plan, notes=notes,
+                             unverified_numbers=list(dict.fromkeys(n for _, part in parts
+                                                                   for n in part.unverified_numbers)))
+        answer.notes = answer.notes + failed
+        answer.tables = [part.table for _, part in parts if part.table]
+        answer.table = answer.tables[0] if answer.tables else None
+        answer.trace = trace
+        answer.seconds = time.perf_counter() - started
+        answer = self._audit(answer)
+        for table in answer.tables[1:]:
+            table["source"] = answer.table.get("source") if answer.table else None
+        return answer
 
     @property
     def site_locator(self) -> "SiteLocator":
