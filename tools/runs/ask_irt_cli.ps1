@@ -16,6 +16,8 @@
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File tools/runs/ask_irt_cli.ps1 --json --trace "Profile Nagpur"
 #>
+# Positional binding off: a question or --json must never bind to -DataRoot (CHG-1173).
+[CmdletBinding(PositionalBinding = $false)]
 param(
     [switch]$Qwen,               # qwen3.8:27b with thinking off instead of gpt-oss:20b low
     [string]$DataRoot = "",      # overrides IRT_PROCESSED_OPTIMISED_ROOT for this run

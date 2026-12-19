@@ -6,11 +6,13 @@ replies for tests, so the whole loop can be tested without a model.
 
 from __future__ import annotations
 
+import itertools
 import json
+import logging
 import os
 import time
 from dataclasses import dataclass, field
-from typing import Any, Optional, Protocol
+from typing import Any, Callable, Optional, Protocol
 
 import requests
 
@@ -53,6 +55,17 @@ class ChatModel(Protocol):
 DEFAULT_OLLAMA_URL = "http://127.0.0.1:11434"
 
 
+def parse_think(value: Any) -> Any:
+    """``false``/``true``/``none`` typed on a command line become Python values (CHG-1173).
+
+    Ollama reads the JSON string ``"false"`` as a reasoning level, so an on/off model such as Qwen kept
+    thinking when the CLI passed ``--think false`` through as text. Other values (``low``) pass through.
+    """
+    if isinstance(value, str):
+        return {"false": False, "true": True, "none": None}.get(value.strip().lower(), value)
+    return value
+
+
 @dataclass
 class OllamaModel:
     """Local Ollama backend. ``think`` is passed through (gpt-oss: "low"/"medium"/"high")."""
@@ -68,6 +81,10 @@ class OllamaModel:
     num_predict: int = 4096
     #: How long Ollama keeps the model loaded after each request (CHG-1066; Ollama's default is 5 min).
     keep_alive: str = "30m"
+    #: Live hook (CHG-1173): called with (call number, "thinking" | "content" | "done", text) for every
+    #: streamed piece of every call, on the calling thread; errors it raises are logged and ignored.
+    on_token: Optional[Callable[[int, str, str], None]] = field(default=None, repr=False, compare=False)
+    _calls: Any = field(default_factory=lambda: itertools.count(1), init=False, repr=False, compare=False)
 
     def warm_up(self) -> float:
         """Load the model into memory without generating, and return the seconds taken (CHG-1066).
@@ -109,6 +126,7 @@ class OllamaModel:
         thinking_chars = 0
         first_token = first_thinking = first_content = None
         final: dict[str, Any] = {}
+        call = next(self._calls)
         try:
             with requests.post(f"{self.base_url}/api/chat", json=body, timeout=self.timeout_s, stream=True) as response:
                 response.raise_for_status()
@@ -127,10 +145,18 @@ class OllamaModel:
                     if piece:
                         content.append(piece)
                         first_content = now if first_content is None else first_content
+                    if self.on_token is not None:
+                        if thought:
+                            self._emit(call, "thinking", thought)
+                        if piece:
+                            self._emit(call, "content", piece)
                     if chunk.get("done", True):
                         final = chunk
         except (requests.RequestException, ValueError) as exc:
             raise ModelError(f"Ollama request failed: {exc}") from exc
+        finally:
+            if self.on_token is not None:
+                self._emit(call, "done", "")
         metrics = stream_metrics(final, first_token=first_token, first_thinking=first_thinking,
                                  first_content=first_content, thinking_chars=thinking_chars)
         output_tokens = final.get("eval_count")
@@ -138,6 +164,14 @@ class OllamaModel:
             output_tokens = None
         return ModelReply(text="".join(content), seconds=time.perf_counter() - started, output_tokens=output_tokens,
                           server_metrics=metrics)
+
+
+    def _emit(self, call: int, kind: str, text: str) -> None:
+        """Pass one streamed piece to ``on_token``; a failing hook never breaks the call."""
+        try:
+            self.on_token(call, kind, text)  # type: ignore[misc]
+        except Exception as exc:
+            logging.getLogger(__name__).warning("Ask IRT token hook failed: %s", exc)
 
 
 _SERVER_DURATIONS = {

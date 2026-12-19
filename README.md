@@ -307,6 +307,14 @@ python -m india_resilience_tool.assistant.cli --chat --think medium
 python -m india_resilience_tool.assistant.cli --json --trace "Profile Nagpur"
 ```
 
+The CLI shows what happens behind the scenes on stderr while it works (CHG-1173): the model's reasoning
+and output stream as they are generated (one model call at a time; a call running alongside is shown whole
+when the first ends), and each step is printed in full when it finishes: what was checked, why a step was
+sent back, the model server's timings and token counts. `--steps names` gives one line a step,
+`--no-stream` stops the streaming and `--quiet` shows the answer only. `--think false` now reaches Ollama as
+a real false: before CHG-1173 the CLI sent the text `"false"` and Qwen kept thinking (one profile took 96 s;
+13.6 s with thinking off). The scorers were not affected.
+
 From Windows PowerShell, the launcher sets the data folder (default `C:\irt_data\processed_optimised`),
 finds the `irt` python and starts a chat; `-Qwen` switches to `qwen3.8:27b` with thinking off, and any
 other arguments go to the CLI:

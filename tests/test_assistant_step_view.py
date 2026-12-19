@@ -1,0 +1,110 @@
+"""Live step display shared by the CLI and Chainlit (CHG-1173)."""
+
+from __future__ import annotations
+
+from india_resilience_tool.assistant.cli import LiveView
+from india_resilience_tool.assistant.step_view import step_lines, step_title
+
+SENT_BACK = {
+    "step": "metrics", "attempt": 2, "seconds": 1.4, "think": "low",
+    "errors": ["relative_sea_level_change_mm has no historical 1990-2010 values"],
+    "raw": {"kind": "choose", "metrics": ["relative_sea_level_change_mm"]},
+    "model_metrics": {"server_total_seconds": 1.399999, "generated_tokens": 109},
+    "check_seconds": 0.0005,
+}
+
+
+def test_full_detail_shows_reasons_model_output_timings_and_other_fields() -> None:
+    text = "\n".join(step_lines(SENT_BACK))
+    assert text.splitlines()[0] == "> Choosing indicators, attempt 2, sent back · 1.4 s"
+    assert "Sent back because:" in text and "no historical 1990-2010 values" in text
+    assert '"relative_sea_level_change_mm"' in text            # the model's exact output
+    assert "server total seconds 1.4" in text and "generated tokens 109" in text
+    assert "check seconds: 0.0005" in text and "reasoning: low" in text
+
+
+def test_names_only_is_one_line_and_unknown_steps_get_a_readable_name() -> None:
+    assert step_lines(SENT_BACK, detail=False) == ["> Choosing indicators, attempt 2, sent back · 1.4 s"]
+    assert step_title({"step": "metrics_kept"}) == "Metrics kept"
+    assert step_title({"step": "escalate", "think": "medium"}) == "Retrying with more reasoning (medium)"
+
+
+def test_cli_hook_prints_to_stderr_not_stdout(capsys) -> None:
+    LiveView(detail=True, stream=False).on_step({"step": "execute", "task": "rank", "seconds": 0.2, "rows": 5})
+    captured = capsys.readouterr()
+    assert captured.out == ""                                   # --json stdout stays parseable
+    assert "> Computing from published data: rank · 0.2 s" in captured.err and "rows: 5" in captured.err
+
+
+def test_streamed_pieces_are_labelled_by_call_and_kind_and_steps_start_on_a_new_line(capsys) -> None:
+    view = LiveView(detail=True, stream=True)
+    view.on_token(1, "thinking", "The user ")
+    view.on_token(2, "content", '{"clarity": ')           # a parallel call is held, not interleaved
+    view.on_token(1, "thinking", "asks about heat.")
+    view.on_token(2, "content", '"clear"}')
+    view.on_token(1, "content", '{"task": ')
+    view.on_step(SENT_BACK)
+    view.on_token(1, "content", '"rank"}')
+    view.on_token(1, "done", "")                          # call 2 is still running: it streams on from here
+    view.on_token(2, "content", " ")
+    view.on_token(2, "done", "")
+    err = capsys.readouterr().err
+    assert "  [model call 1 reasoning] The user asks about heat.\n" in err
+    assert '  [model call 1 output] {"task": \n> Choosing indicators' in err
+    assert '  [model call 2 output] {"clarity": "clear"} \n' in err
+    assert err.index("[model call 2 output]") > err.index('"rank"}')
+    assert "model output:" not in err                      # already streamed, not repeated
+    assert "Sent back because:" in err
+
+
+def test_a_held_call_that_already_finished_is_printed_whole(capsys) -> None:
+    view = LiveView(stream=True)
+    view.on_token(1, "content", "a")
+    view.on_token(2, "content", "b")
+    view.on_token(2, "done", "")
+    view.on_token(1, "done", "")
+    view.on_token(3, "content", "c")
+    view.on_token(3, "done", "")
+    assert capsys.readouterr().err == ("  [model call 1 output] a\n  [model call 2 output] b\n"
+                                       "  [model call 3 output] c\n")
+
+
+def test_think_false_on_the_command_line_is_a_real_false() -> None:
+    from india_resilience_tool.assistant.llm import parse_think
+
+    assert parse_think("false") is False and parse_think("True") is True and parse_think("none") is None
+    assert parse_think("low") == "low" and parse_think(False) is False
+
+
+def test_ollama_model_passes_every_streamed_piece_to_the_hook(monkeypatch) -> None:
+    import json as _json
+
+    from india_resilience_tool.assistant import llm
+
+    chunks = [{"message": {"thinking": "hmm"}, "done": False}, {"message": {"content": "{\"a\""}, "done": False},
+              {"message": {"content": ": 1}"}, "done": False}, {"message": {}, "done": True, "eval_count": 3}]
+
+    class Response:
+        def __enter__(self): return self
+        def __exit__(self, *exc): return False
+        def raise_for_status(self): pass
+        def iter_lines(self): return [_json.dumps(c).encode() for c in chunks]
+
+    monkeypatch.setattr(llm.requests, "post", lambda *a, **k: Response())
+    seen = []
+    model = llm.OllamaModel(on_token=lambda call, kind, text: seen.append((call, kind, text)))
+    reply = model.chat([{"role": "user", "content": "x"}])
+    assert reply.text == '{"a": 1}'
+    assert seen == [(1, "thinking", "hmm"), (1, "content", '{"a"'), (1, "content", ": 1}"), (1, "done", "")]
+    model.on_token = lambda *a: (_ for _ in ()).throw(RuntimeError("broken hook"))
+    assert model.chat([{"role": "user", "content": "x"}]).text == '{"a": 1}'   # a broken hook never breaks a call
+
+
+def test_steps_merged_into_the_live_trace_are_reported() -> None:
+    from india_resilience_tool.assistant.loop import _LiveTrace
+
+    seen = []
+    trace = _LiveTrace(seen.append)
+    trace.append({"step": "task"})
+    trace.extend([{"step": "clarity"}, {"step": "clarity", "attempt": 2}])
+    assert [s["step"] for s in seen] == ["task", "clarity", "clarity"] and len(trace) == 3

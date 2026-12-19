@@ -207,6 +207,11 @@ class _LiveTrace(list):
         except Exception:  # noqa: BLE001 - a display hook must never change or stop an answer
             _LOG.warning("Ask IRT on_step hook failed for step %r", step.get("step"), exc_info=True)
 
+    def extend(self, steps: Any) -> None:  # type: ignore[override]
+        """Report merged steps too: the parallel clarity reading joins the trace by ``extend`` (CHG-1173)."""
+        for step in steps:
+            self.append(step)
+
 
 def named_site_records(places: list[Place]) -> list[dict[str, Any]]:
     """Candidates the user named by a published name, as site records beside coordinate sites (C-07)."""
