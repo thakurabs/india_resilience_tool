@@ -352,7 +352,7 @@ Code checks each step against the published data and the user's words. A failed 
 goes back to the model with its reason, at most twice; code never substitutes its own
 metric or task. Cutoffs and thresholds must come from the user: a proposed number the
 user did not state is sent back, so the assistant asks for it. A place name that
-matches several districts always becomes a question. The calculations, coverage, ties,
+matches several districts always becomes a question. A chain of clarifying questions keeps every earlier reply (CHG-1175): the model sees the original question, then each question asked and the reply, in order, with the later reply winning where they differ (at most six earlier replies). Before, only the original question and the latest reply were passed on, so an earlier answer such as "top 5" was lost and the same questions came back in a loop. The calculations, coverage, ties,
 model spread and the opening finding are written by code. For rankings, comparisons,
 crossings and model agreement, the model then explains the result, and numbers it
 quotes are checked against the result.

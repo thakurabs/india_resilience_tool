@@ -581,14 +581,27 @@ class Turn:
     previous: Optional[Plan] = None
     pending_question: Optional[str] = None
     pending_asked: Optional[str] = None
+    #: Earlier (question asked, user's reply) pairs of the same clarification chain, oldest first (CHG-1175).
+    pending_replies: tuple[tuple[str, str], ...] = ()
 
     @property
     def words(self) -> str:
-        """Every user-written text the plan may rely on."""
-        return "\n".join(part for part in (self.pending_question, self.question) if part)
+        """Every user-written text the plan may rely on, earlier replies of a clarification chain included."""
+        replies = [reply for _, reply in self.pending_replies]
+        return "\n".join(part for part in (self.pending_question, *replies, self.question) if part)
 
     def prompt(self) -> str:
-        """The user message for the model."""
+        """The user message for the model.
+
+        A reply to a second or later clarifying question carries every earlier question and reply in order
+        (CHG-1175): before, only the original question and the latest reply reached the model, so an earlier
+        answer ("top 5") was lost and the same questions came back in a loop. A first reply is worded as before.
+        """
+        if self.pending_question and self.pending_replies:
+            earlier = "".join(f"You asked: {asked}\nThe user replied: {reply}\n" for asked, reply in self.pending_replies)
+            return (f"Original question: {self.pending_question}\n{earlier}You asked: {self.pending_asked}\n"
+                    f"The user replied: {self.question}\nReturn the plan for the original question using every "
+                    "reply; where replies differ, the later one wins.")
         if self.pending_question:
             return (f"Original question: {self.pending_question}\nYou asked: {self.pending_asked}\n"
                     f"The user replied: {self.question}\nReturn the plan for the original question using the reply.")

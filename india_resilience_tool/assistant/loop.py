@@ -102,6 +102,12 @@ class Pending:
     group: Optional[str] = None
     need: Optional[str] = None
     options: list[dict[str, Any]] = field(default_factory=list)
+    #: Earlier (question asked, reply) pairs of this clarification chain, oldest first (CHG-1175).
+    replies: list[tuple[str, str]] = field(default_factory=list)
+
+
+#: Earlier replies kept in a clarification chain; older ones drop off so the prompt stays bounded (CHG-1175).
+MAX_CHAIN_REPLIES = 6
 
 
 @dataclass
@@ -211,6 +217,13 @@ class _LiveTrace(list):
         """Report merged steps too: the parallel clarity reading joins the trace by ``extend`` (CHG-1173)."""
         for step in steps:
             self.append(step)
+
+
+def chain_replies(turn: Optional[Turn]) -> list[tuple[str, str]]:
+    """The (asked, reply) pairs a new clarifying question carries: the earlier ones plus this turn's (CHG-1175)."""
+    if turn is None or not turn.pending_question or not turn.pending_asked:
+        return []
+    return (list(turn.pending_replies) + [(turn.pending_asked, turn.question)])[-MAX_CHAIN_REPLIES:]
 
 
 def named_site_records(places: list[Place]) -> list[dict[str, Any]]:
@@ -532,7 +545,8 @@ class Assistant:
         trace: list[dict[str, Any]] = _LiveTrace(on_step) if on_step is not None else []
         if pending is not None:
             question = self._chosen_option(question, pending)
-            turn = Turn(question, pending_question=pending.question, pending_asked=pending.asked)
+            turn = Turn(question, pending_question=pending.question, pending_asked=pending.asked,
+                        pending_replies=tuple(pending.replies))
         else:
             turn = Turn(question, previous=previous)
         guided = pending is not None and pending.guided
@@ -590,7 +604,7 @@ class Assistant:
                 standard.clarity = "partly_clear"
                 plan = standard
         if plan.kind == "clarify":
-            return self._clarify(original, plan, trace, started)
+            return self._clarify(original, plan, trace, started, turn)
         if plan.task == "briefing":
             return self._audit(self._briefing(turn.words, plan, trace, started))
         if plan.reexplain and plan.last_brief:
@@ -779,7 +793,7 @@ class Assistant:
             spec = nf.standard_spec(places, state, group, plan.period if horizon_set else None)
             answer_plan, _ = self.plan_from_spec(spec, ("horizon",) if horizon_set else ()) if spec else (None, [])
             if answer_plan is None:
-                return self._clarify(turn.pending_question or question, plan, trace, started)
+                return self._clarify(turn.pending_question or question, plan, trace, started, turn)
             trace.append({"step": "standard_plan", "task": answer_plan.task})
         answer_plan.need = need
         return self._guided_answer(question, turn, answer_plan, pending, trace, started)
@@ -827,7 +841,8 @@ class Assistant:
         return self._audit(answer)
 
     # ----- clarifications and declines --------------------------------------------------------
-    def _clarify(self, original: str, plan: Plan, trace: list, started: float) -> Answer:
+    def _clarify(self, original: str, plan: Plan, trace: list, started: float, turn: Optional[Turn] = None) -> Answer:
+        """Ask the user; a reply to an earlier question keeps that question and reply for the next turn (CHG-1175)."""
         asked = plan.clarify_question or "Could you say a little more about what you need?"
         if unsupported_claims(asked):
             asked = "Which aspect matters most for your decision?"
@@ -835,7 +850,7 @@ class Assistant:
         plan.clarify_options = [self._readable(option) for option in plan.clarify_options]
         text = plan.clarify_question + "".join(f"\n  {n}. {o}" for n, o in enumerate(plan.clarify_options, 1))
         answer = Answer("clarify", text, plan=plan, trace=trace, seconds=time.perf_counter() - started,
-                        pending=Pending(original, plan, text))
+                        pending=Pending(original, plan, text, replies=chain_replies(turn)))
         if plan.clarify_slot == "site":
             # A location for a name that is not published: typed by the user, never picked from guessed blocks.
             answer.question_slot = "site"

@@ -2002,3 +2002,43 @@ def test_the_log_follows_the_environment_when_not_given(bundle: Path, tmp_path: 
     Assistant(model, bundle, slugs=(*METRICS, FLOOD), read_clarity=False).ask("Hottest district in Alpha?")
     (entry,) = [json.loads(line) for line in next((tmp_path / "envlog").glob("*.jsonl")).read_text(encoding="utf-8").splitlines()]
     assert entry["interface"] == "python"
+
+
+# ----- a clarification chain keeps every earlier reply (CHG-1175) ---------------------------------------
+def test_a_second_clarification_reply_carries_the_first_reply_to_the_model(bundle: Path) -> None:
+    # Regression guard (live CLI, 2026-12-19): "top 5" was dropped when a second question was answered,
+    # so the same two questions came back in a loop.
+    model = ScriptedModel([
+        _task("clarify", state="Alpha", clarify_question="Which aspect of heat?",
+              clarify_options=["Hot days", "Warm nights"]),
+        _task("clarify", state="Alpha", limit=5, clarify_question="Which measure of heat?",
+              clarify_options=["Hot days", "Warm nights"]),
+        _task("rank", state="Alpha", limit=2), _choose(SLUG), "Akola leads."])
+    assistant = Assistant(model, bundle, slugs=(*METRICS, FLOOD), read_clarity=False)
+    first = assistant.ask("Heat risk in Alpha for mid-century")
+    assert first.kind == "clarify" and first.pending.replies == []
+    second = assistant.ask("top 5", pending=first.pending)
+    assert second.kind == "clarify"
+    assert second.pending.replies == [(first.pending.asked, "top 5")]
+    second_prompt = model.calls[1][-1]["content"]
+    assert "where replies differ" not in second_prompt          # a first reply is worded exactly as before
+    third = assistant.ask("hot days", pending=second.pending)
+    third_prompt = model.calls[2][-1]["content"]
+    assert third_prompt.index("The user replied: top 5") < third_prompt.index("The user replied: hot days")
+    assert "where replies differ, the later one wins" in third_prompt
+    assert third.kind == "analysis"
+
+
+def test_turn_words_include_earlier_replies_and_the_chain_is_bounded() -> None:
+    from india_resilience_tool.assistant.loop import MAX_CHAIN_REPLIES, chain_replies
+    from india_resilience_tool.assistant.planner import Turn
+
+    turn = Turn("hot days", pending_question="Heat risk in Alpha", pending_asked="Which district?",
+                pending_replies=(("Which aspect?", "top 5"),))
+    assert turn.words.splitlines() == ["Heat risk in Alpha", "top 5", "hot days"]   # evidence may quote "top 5"
+    assert chain_replies(turn) == [("Which aspect?", "top 5"), ("Which district?", "hot days")]
+    assert chain_replies(Turn("a question")) == []
+    long = Turn("last", pending_question="q", pending_asked="a9",
+                pending_replies=tuple((f"a{i}", f"r{i}") for i in range(9)))
+    kept = chain_replies(long)
+    assert len(kept) == MAX_CHAIN_REPLIES and kept[-1] == ("a9", "last")
