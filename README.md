@@ -302,6 +302,16 @@ python -m india_resilience_tool.assistant.cli --chat --think medium
 python -m india_resilience_tool.assistant.cli --json --trace "Profile Nagpur"
 ```
 
+From Windows PowerShell, the launcher sets the data folder (default `C:\irt_data\processed_optimised`),
+finds the `irt` python and starts a chat; `-Qwen` switches to `qwen3.8:27b` with thinking off, and any
+other arguments go to the CLI:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools/runs/ask_irt_cli.ps1
+powershell -ExecutionPolicy Bypass -File tools/runs/ask_irt_cli.ps1 -Qwen
+powershell -ExecutionPolicy Bypass -File tools/runs/ask_irt_cli.ps1 --json --trace "Profile Nagpur"
+```
+
 ### How it answers (CHG-1015)
 
 The model interprets every question; code checks and computes. Planning takes two

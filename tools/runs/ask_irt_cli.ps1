@@ -1,0 +1,60 @@
+<#
+.SYNOPSIS
+    Start the Ask IRT command-line assistant (interactive chat by default).
+
+.DESCRIPTION
+    Sets IRT_PROCESSED_OPTIMISED_ROOT (default C:\irt_data\processed_optimised, the SSD copy;
+    an existing value is kept), finds the irt environment's python, and runs
+    india_resilience_tool.assistant.cli from the repository root. Needs the local Ollama server.
+
+    With no extra arguments it starts --chat. Any other arguments go to the CLI unchanged.
+
+.EXAMPLE
+    powershell -ExecutionPolicy Bypass -File tools/runs/ask_irt_cli.ps1
+.EXAMPLE
+    powershell -ExecutionPolicy Bypass -File tools/runs/ask_irt_cli.ps1 -Qwen
+.EXAMPLE
+    powershell -ExecutionPolicy Bypass -File tools/runs/ask_irt_cli.ps1 --json --trace "Profile Nagpur"
+#>
+param(
+    [switch]$Qwen,               # qwen3.8:27b with thinking off instead of gpt-oss:20b low
+    [string]$DataRoot = "",      # overrides IRT_PROCESSED_OPTIMISED_ROOT for this run
+    [Parameter(ValueFromRemainingArguments = $true)]
+    [string[]]$CliArgs
+)
+
+$ErrorActionPreference = "Stop"
+$RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
+
+if ($DataRoot) {
+    $env:IRT_PROCESSED_OPTIMISED_ROOT = $DataRoot
+} elseif (-not $env:IRT_PROCESSED_OPTIMISED_ROOT) {
+    $env:IRT_PROCESSED_OPTIMISED_ROOT = "C:\irt_data\processed_optimised"
+}
+if (-not (Test-Path $env:IRT_PROCESSED_OPTIMISED_ROOT)) {
+    Write-Error "Data folder not found: $env:IRT_PROCESSED_OPTIMISED_ROOT (pass -DataRoot)"
+}
+
+# The active irt environment first, then the usual miniconda install.
+$Candidates = @()
+if ($env:CONDA_PREFIX -and ((Split-Path $env:CONDA_PREFIX -Leaf) -eq "irt")) {
+    $Candidates += (Join-Path $env:CONDA_PREFIX "python.exe")
+}
+$Candidates += (Join-Path $env:USERPROFILE "AppData\Local\miniconda3\envs\irt\python.exe")
+$Python = $Candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+if (-not $Python) {
+    Write-Error "irt environment python not found; activate it with 'conda activate irt' and retry"
+}
+
+$Arguments = @()
+if ($Qwen) { $Arguments += @("--model", "qwen3.8:27b", "--think", "false") }
+if ($CliArgs) { $Arguments += $CliArgs } else { $Arguments += "--chat" }
+
+Write-Host "Ask IRT: $Python | data $env:IRT_PROCESSED_OPTIMISED_ROOT"
+Push-Location $RepoRoot
+try {
+    & $Python -m india_resilience_tool.assistant.cli @Arguments
+    exit $LASTEXITCODE
+} finally {
+    Pop-Location
+}
