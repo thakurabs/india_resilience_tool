@@ -338,6 +338,9 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--quiet", action="store_true", help="The answer only: no steps and no streaming")
     parser.add_argument("--color", choices=("auto", "always", "never"), default="auto",
                         help="Colour (CHG-1174): auto (a terminal, unless NO_COLOR is set), always or never")
+    parser.add_argument("--agent", action="store_true",
+                        help="N2 phase 0 (CHG-1188): the model holds the conversation and calls IRT tools; code "
+                             "checks every number in the reply")
     args = parser.parse_args(argv)
     out, err = _console(False, args.color), _console(True, args.color)
     styled = out.is_terminal and out.color_system is not None and not args.json
@@ -351,16 +354,24 @@ def main(argv: Optional[list[str]] = None) -> int:
     if view is not None:
         view.num_ctx = num_ctx  # the window each call's context use is measured against (CHG-1174)
     assistant = Assistant(model, interface="cli")  # logged (CHG-1172)
+    agent = None
+    if args.agent:
+        from india_resilience_tool.assistant.agent import ToolAgent  # N2 phase 0 only (CHG-1188)
+        agent = ToolAgent(assistant)
     if args.trace or args.chat:
         out.print(Text(assistant.sources_report(), style="dim"))  # bundle and daily series read (CHG-1046)
-        out.print(Text(f"Model {args.model}, thinking {args.think}, context window {num_ctx:,} tokens. "
+        out.print(Text(f"Model {args.model}, thinking {args.think}, context window {num_ctx:,} tokens"
+                       + (", tool-using agent (N2 phase 0)" if args.agent else "") + ". "
                        "Type exit or an empty line to quit.", style="dim"))
 
     def answer_one(question: str, previous: Any = None, pending: Any = None) -> Answer:
         if view is not None:
             view.reset()
             err.print(Text("Working (each step appears when it finishes):", style="dim"))
-        answer = assistant.ask(question, previous, pending, on_step=on_step)
+        if agent is not None:
+            answer = agent.ask(question, on_step=on_step)  # the conversation lives in the agent's history
+        else:
+            answer = assistant.ask(question, previous, pending, on_step=on_step)
         if view is not None and (summary := view.context_summary()) is not None:
             err.print(summary, soft_wrap=True)
         return answer

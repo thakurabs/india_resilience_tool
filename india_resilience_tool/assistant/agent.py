@@ -1,0 +1,490 @@
+"""Ask IRT N2 phase 0: the model holds the conversation and calls IRT tools (CHG-1188).
+
+Design: ``assistant/design_n2_tool_agent.md`` (N2-D1, N2-D2). The model talks with the user and calls three
+tools: ``find_places``, ``place_profile`` and ``rank_places``. Code validates every call, runs the
+existing computations (``Assistant.plan_from_spec`` and ``Assistant._execute``) and returns the result with
+its code-written finding and disclosures. The model then writes the reply. Code checks every number in the
+reply against the tool results and the user's own words, sends it back once, and otherwise shows the
+code-written findings. The disclosures of each tool call are always shown under the reply (guardrail 2).
+
+The current assistant (``loop.Assistant.ask``) is untouched; this mode runs only behind the CLI's ``--agent``.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import time
+from dataclasses import dataclass, field
+from typing import Any, Callable, Optional
+
+from india_resilience_tool.assistant.catalogue import SCENARIO_LABELS, selection_words
+from india_resilience_tool.assistant.checks import (analysis_claim_errors, explain_scenarios, explain_terms,
+                                                    hard_jargon, strip_bracketed_codes)
+from india_resilience_tool.assistant.data import Place, close_names
+from india_resilience_tool.assistant.llm import ModelError, ModelReply
+from india_resilience_tool.assistant.loop import NUMBER_RE, Answer, Assistant
+from india_resilience_tool.assistant.metric_cards import CARDS_BY_SLUG
+
+#: Guardrail 5: at most this many tool calls in one turn, and this much wall time.
+MAX_TOOL_CALLS = 6
+TIME_BUDGET_SECONDS = 300.0
+#: Rows of a ranking returned to the model and shown.
+MAX_RANK_LIMIT = 20
+FUTURE_PERIODS = ("2020-2040", "2040-2060", "2060-2080")
+FUTURE_SCENARIOS = ("ssp245", "ssp585")
+#: Numbers any reply may use: the 20-year period length, scenario names (SSP2-4.5, SSP5-8.5) and published years.
+_ALWAYS_ALLOWED = [20.0, 2.0, 4.5, 5.0, 8.5, 1990.0, 2010.0, 2020.0, 2040.0, 2060.0, 2080.0]
+
+SYSTEM_PROMPT = """You are Ask IRT, the assistant of the India Resilience Tool (IRT). Talk with the user in plain, \
+friendly English (reply in Hindi or Hinglish if they write that way).
+
+What IRT is (draft wording for this trial; there is no reviewed "About IRT" text yet): IRT publishes climate \
+hazard measures for Indian states, districts and blocks: heat, heat stress, rain, drought, cold, flood and sea \
+level. Values come from climate-model simulations for 1990-2010 and projections for 2020-2040, 2040-2060 and \
+2060-2080 under two emissions scenarios: SSP2-4.5 (intermediate emissions) and SSP5-8.5 (very high emissions). \
+Flood extent is a present-day snapshot. IRT measures hazards, not overall risk, and holds no observed weather \
+records.
+
+Rules:
+1. Every value, rank or trend you state must come from a tool result in this conversation. Never state a number \
+from memory and never calculate a new one. If you have no tool result for it, call a tool or say you cannot tell.
+2. Use the tools: find_places to check a place name (ask the user when a name matches several places, or none); \
+place_profile for "how is X" questions about one place; rank_places for "which places are highest/lowest". \
+Pass scenario or period only when the user asked for one; otherwise leave them out and IRT's standard choice is \
+used.
+3. Each tool result has "pass_on" lines (choices the user did not make, coverage gaps, limits). Say their meaning \
+briefly in your reply; they are also shown under it.
+4. Decline politely, and offer what IRT can show instead, when asked for: advice or recommendations (where to \
+buy land, what to do), judging a policy, whether climate change caused a past event, or an overall risk score.
+5. A higher hazard value means more of that hazard. Do not call values "risk" or "vulnerability", and do not \
+describe them as observations.
+6. Write scenarios and periods in words ("SSP5-8.5 (very high emissions), 2040-2060"), never codes such as ssp585 \
+or column names. Give every value with its unit. Keep replies under about 150 words unless listing places.
+7. If a question is unclear, ask one short question. For a broad question about a place, use place_profile \
+straight away rather than asking which hazard.
+
+Measures you can rank (id: name, units):
+{measures}
+"""
+
+
+def _units(entry: Any) -> str:
+    return {"days": "days", "nights": "nights", "degC": "°C", "°C": "°C", "mm": "mm", "%": "%"}.get(entry.units,
+                                                                                                  entry.units)
+
+
+@dataclass
+class ToolOutcome:
+    """One validated tool call: what the model sees, the numbers it may quote, and what code shows."""
+
+    name: str
+    arguments: dict[str, Any]
+    payload: dict[str, Any]
+    allowed: list[float] = field(default_factory=list)
+    finding: Optional[str] = None
+    pass_on: list[str] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)
+    table: Optional[dict[str, Any]] = None
+    result: Any = None
+    plan: Any = None
+    error: Optional[str] = None
+
+
+class ToolAgent:
+    """A conversation in which the model calls IRT tools and code checks the reply (N2 phase 0)."""
+
+    def __init__(self, assistant: Assistant) -> None:
+        """
+        Args:
+            assistant: A built ``Assistant``: its model, published readers, catalogue and place lists are reused.
+        """
+        self.assistant = assistant
+        self.model = assistant.model
+        self.catalogue = assistant.catalogue
+        self.messages: list[dict[str, Any]] = []
+        #: Every number any tool result in this conversation allowed (a follow-up may quote earlier results).
+        self.allowed: list[float] = list(_ALWAYS_ALLOWED)
+        self._block_keys: Optional[dict[str, Place]] = None
+        self._district_keys = {p.key: p for p in assistant.places}
+        self.turns = 0
+        self.reset()
+
+    # ----- conversation -------------------------------------------------------------------------------
+    def reset(self) -> None:
+        """Start a new conversation."""
+        measures = "\n".join(f"- {slug}: {entry.name} ({_units(entry)})" for slug, entry in self.catalogue.items())
+        self.messages = [{"role": "system", "content": SYSTEM_PROMPT.format(measures=measures)}]
+        self.allowed = list(_ALWAYS_ALLOWED)
+        self.turns = 0
+
+    @property
+    def tools(self) -> list[dict[str, Any]]:
+        """The Ollama function-tool schemas."""
+        scenario = {"type": "string", "enum": list(FUTURE_SCENARIOS),
+                    "description": "ssp245 = SSP2-4.5 (intermediate), ssp585 = SSP5-8.5 (very high emissions). "
+                                   "Only when the user asked for a scenario."}
+        period = {"type": "string", "enum": list(FUTURE_PERIODS),
+                  "description": "Only when the user asked for a time ('2050s' -> 2040-2060, 'end of century' -> "
+                                 "2060-2080, the latest published)."}
+        return [
+            {"type": "function", "function": {
+                "name": "find_places",
+                "description": "Check place names against IRT's published districts and blocks. Returns each "
+                               "name's matches with an id, or several options when it is ambiguous.",
+                "parameters": {"type": "object", "required": ["names"], "properties": {
+                    "names": {"type": "array", "items": {"type": "string"}, "description": "Place names as written"},
+                    "state": {"type": "string", "description": "Optional state to narrow the search"},
+                    "level": {"type": "string", "enum": ["district", "block", "any"],
+                              "description": "district (default any: districts first, then blocks)"}}}}},
+            {"type": "function", "function": {
+                "name": "place_profile",
+                "description": "Headline climate hazards for one district or block: the 1990-2010 value, the "
+                               "future value and the change, one measure per hazard.",
+                "parameters": {"type": "object", "required": ["place"], "properties": {
+                    "place": {"type": "string", "description": "A place id from find_places, or a place name"},
+                    "scenario": scenario, "period": period}}}},
+            {"type": "function", "function": {
+                "name": "rank_places",
+                "description": "Rank districts (in a state or all India) or blocks (in a state or a district) "
+                               "on one measure, highest hazard first.",
+                "parameters": {"type": "object", "required": ["measure"], "properties": {
+                    "measure": {"type": "string", "enum": list(self.catalogue), "description": "Measure id"},
+                    "area": {"type": "string", "description": "A state name; a district name for its blocks; "
+                                                            "leave out for all of India (districts only)"},
+                    "level": {"type": "string", "enum": ["district", "block"], "description": "Default district"},
+                    "limit": {"type": "integer", "description": f"How many to list, 1-{MAX_RANK_LIMIT} (default 5)"},
+                    "scenario": scenario, "period": period}}}},
+        ]
+
+    def ask(self, question: str, on_step: Optional[Callable[[dict[str, Any]], None]] = None) -> Answer:
+        """Answer one user message, continuing the conversation.
+
+        Args:
+            question: The user's message.
+            on_step: Called with each finished step (model call or tool call) for a live view.
+        """
+        started = time.perf_counter()
+        trace: list[dict[str, Any]] = []
+
+        def step(record: dict[str, Any]) -> None:
+            trace.append(record)
+            if on_step is not None:
+                on_step(record)
+
+        self.turns += 1
+        self.allowed += [float(x) for x in NUMBER_RE.findall(question.replace(",", ""))]
+        self.messages.append({"role": "user", "content": question})
+        outcomes: list[ToolOutcome] = []
+        calls = 0
+        text = ""
+        try:
+            while True:
+                over = calls >= MAX_TOOL_CALLS or time.perf_counter() - started > TIME_BUDGET_SECONDS
+                reply = self.model.chat(self.messages, tools=None if over else self.tools)
+                step({"step": "agent", "attempt": len([t for t in trace if t["step"] == "agent"]) + 1,
+                      **reply.trace_metrics(), "tool_calls": [c["name"] for c in reply.tool_calls]})
+                if not reply.tool_calls or over:
+                    text = reply.text.strip()
+                    self.messages.append({"role": "assistant", "content": reply.text})
+                    break
+                self.messages.append({"role": "assistant", "content": reply.text,
+                                      "tool_calls": [{"function": {"name": c["name"], "arguments": c["arguments"]}}
+                                                     for c in reply.tool_calls]})
+                for call in reply.tool_calls:
+                    calls += 1
+                    tool_started = time.perf_counter()
+                    outcome = self.run_tool(call["name"], call["arguments"], question)
+                    outcomes.append(outcome)
+                    self.allowed += outcome.allowed
+                    step({"step": "tool", "name": outcome.name, "arguments": outcome.arguments,
+                          "seconds": round(time.perf_counter() - tool_started, 2),
+                          **({"errors": [outcome.error]} if outcome.error else {})})
+                    self.messages.append({"role": "tool", "tool_name": outcome.name,
+                                          "content": json.dumps(outcome.payload, ensure_ascii=False, default=str)})
+            text, bad, problems = self._check_reply(text, outcomes, step)
+        except ModelError as exc:
+            step({"step": "agent", "error": str(exc)})
+            text, bad, problems = "", [], [str(exc)]
+        return self._answer(text, bad, problems, outcomes, trace, started)
+
+    # ----- the reply and its checks -------------------------------------------------------------------
+    def problems(self, text: str, outcomes: list[ToolOutcome]) -> tuple[list[str], list[str]]:
+        """(numbers not in any tool result or the user's words, other problems) for a written reply."""
+        bad = self.assistant._unverified(text, self.allowed)
+        problems: list[str] = []
+        if not text:
+            problems.append("The reply is empty: answer the user.")
+        if text.startswith(("{", "[")):
+            problems.append("Write plain sentences, not JSON.")
+        if bad:
+            problems.append(f"These numbers are not in any tool result: {bad}. Use only numbers from tool results, "
+                            "or call a tool.")
+        problems += self.assistant._wording_problems(text)
+        if hard_jargon(text, self.catalogue):
+            problems.append("Write scenarios and periods in words, e.g. \"SSP5-8.5 (very high emissions), "
+                            "2040-2060\"; never codes, column names or measure ids.")
+        for outcome in outcomes:
+            if outcome.result is not None:
+                problems += analysis_claim_errors(text, outcome.result)
+        return bad, problems
+
+    def _check_reply(self, text: str, outcomes: list[ToolOutcome],
+                     step: Callable[[dict[str, Any]], None]) -> tuple[str, list[str], list[str]]:
+        """Guardrail 1: check the reply; send it back once; return (text, bad numbers, problems left)."""
+        text = strip_bracketed_codes(text)
+        bad, problems = self.problems(text, outcomes)
+        step({"step": "check", "attempt": 1, "unverified": bad, "problems": problems})
+        if not problems:
+            return explain_terms(explain_scenarios(text)), [], []
+        self.messages.append({"role": "user", "content": "(Automatic check, not from the user.) Rewrite your last "
+                                                         "reply: " + " ".join(problems)})
+        reply = self.model.chat(self.messages, tools=None)
+        step({"step": "agent", "attempt": "rewrite", **reply.trace_metrics()})
+        text = strip_bracketed_codes(reply.text.strip())
+        # The check message and the failed draft leave the history; the rewrite stands as the reply.
+        self.messages = self.messages[:-2] + [{"role": "assistant", "content": reply.text}]
+        bad, problems = self.problems(text, outcomes)
+        step({"step": "check", "attempt": 2, "unverified": bad, "problems": problems})
+        if not problems:
+            return explain_terms(explain_scenarios(text)), [], []
+        return "", bad, problems
+
+    def _answer(self, text: str, bad: list[str], problems: list[str], outcomes: list[ToolOutcome],
+                trace: list[dict[str, Any]], started: float) -> Answer:
+        ran = [o for o in outcomes if o.error is None]
+        notes: list[str] = []
+        if not text:
+            findings = [o.finding for o in ran if o.finding]
+            text = ("\n\n".join(findings) if findings else
+                    "Sorry, I could not write a checked reply to that. Could you put the question another way?")
+            if findings:
+                notes.append("Check: the written reply did not pass the number checks, so the findings written by "
+                             "code are shown.")
+            # The history keeps what the user saw, not the failed draft.
+            if self.messages and self.messages[-1]["role"] == "assistant":
+                self.messages[-1] = {"role": "assistant", "content": text}
+        pass_on = list(dict.fromkeys(line for o in ran for line in o.pass_on))
+        if pass_on:
+            text = f"{text}\n\n**Based on**\n" + "\n".join(f"- {line}" for line in pass_on)
+        notes += list(dict.fromkeys(n for o in ran for n in o.notes))
+        tables = [o.table for o in ran if o.table]
+        last = next((o for o in reversed(ran) if o.plan is not None), None)
+        answer = Answer("analysis" if tables else "conversation", text, table=tables[0] if tables else None,
+                        plan=last.plan if last else None, notes=notes, trace=trace,
+                        seconds=time.perf_counter() - started, unverified_numbers=bad, tables=tables, mode="agent")
+        self.assistant.conversation_log.record(
+            session=self.assistant.log_session, turn=self.turns, source="typed",
+            question=next(m["content"] for m in reversed(self.messages) if m["role"] == "user"
+                          and not m["content"].startswith("(Automatic check")),
+            answer=answer, model=getattr(self.model, "name", None), interface=f"{self.assistant.interface}-agent")
+        return answer
+
+    # ----- tools --------------------------------------------------------------------------------------
+    def run_tool(self, name: str, arguments: dict[str, Any], question: str = "") -> ToolOutcome:
+        """Validate and run one tool call; an invalid call returns an error the model must act on."""
+        handlers = {"find_places": self._find_places, "place_profile": self._place_profile,
+                    "rank_places": self._rank_places}
+        arguments = arguments if isinstance(arguments, dict) else {}
+        if name not in handlers:
+            return self._error(name, arguments, f"Unknown tool {name!r}; use one of {sorted(handlers)}.")
+        try:
+            return handlers[name](arguments, question)
+        except (KeyError, TypeError, ValueError, FileNotFoundError, OSError) as exc:
+            return self._error(name, arguments, f"The tool could not run: {exc}")
+
+    @staticmethod
+    def _error(name: str, arguments: dict[str, Any], message: str) -> ToolOutcome:
+        return ToolOutcome(name, arguments, {"error": message}, error=message)
+
+    def _blocks_by_key(self) -> dict[str, Place]:
+        if self._block_keys is None:
+            self._block_keys = {b.key: b for b in self.assistant.planner.blocks()}
+        return self._block_keys
+
+    def _states(self) -> list[str]:
+        return sorted({p.state for p in self.assistant.places})
+
+    def _state(self, name: Optional[str]) -> Optional[str]:
+        """A published state name for ``name`` (case and small misspellings tolerated), or None."""
+        if not name:
+            return None
+        states = self._states()
+        exact = [s for s in states if s.casefold() == name.strip().casefold()]
+        return exact[0] if exact else next(iter(close_names(name, states)), None)
+
+    def _matches(self, name: str, state: Optional[str], level: str) -> tuple[list[Place], Optional[str]]:
+        """Published places a name means: exact first, then one clear spelling match; and a note when read."""
+        planner = self.assistant.planner
+        pools: list[tuple[str, Any, list[Place], Callable[[Place], str]]] = []
+        if level in ("district", "any"):
+            pools.append(("district", planner._district_match, self.assistant.places, lambda p: p.district))
+        if level in ("block", "any"):
+            pools.append(("block", planner._block_match, None, lambda p: p.block or ""))
+        for kind, match, pool, label in pools:
+            found = match(name, state)
+            if found.kind == "state":
+                continue
+            if found.matches:
+                return list(found.matches), None
+        for kind, _, pool, label in pools:
+            pool = pool if pool is not None else planner.blocks()
+            in_scope = [p for p in pool if not state or p.state == state]
+            close = close_names(name, [label(p) for p in in_scope])
+            matched = [p for p in in_scope if label(p) in close]
+            if len(close) == 1 and len(matched) == 1:
+                return matched, f"I read \"{name}\" as {matched[0].label}."
+            if matched:
+                return matched, None
+        return [], None
+
+    def _place(self, value: str) -> tuple[Optional[Place], Optional[str], list[str]]:
+        """(place, note, options) for a place id or name; options when it is ambiguous."""
+        value = str(value or "").strip()
+        place = self._district_keys.get(value) or self._blocks_by_key().get(value)
+        if place is not None:
+            return place, None, []
+        matches, note = self._matches(value, None, "any")
+        if len(matches) == 1:
+            return matches[0], note, []
+        return None, None, [p.label for p in matches]
+
+    def _place_payload(self, place: Place) -> dict[str, str]:
+        return {"id": place.key, "label": place.label, "level": place.level}
+
+    def _find_places(self, arguments: dict[str, Any], question: str) -> ToolOutcome:
+        names = arguments.get("names")
+        if isinstance(names, str):
+            names = [names]
+        if not isinstance(names, list) or not names:
+            return self._error("find_places", arguments, "Give names: a list of place names.")
+        state = self._state(arguments.get("state"))
+        level = arguments.get("level") if arguments.get("level") in ("district", "block", "any") else "any"
+        results, notes = [], []
+        for name in names[:10]:
+            name = str(name)
+            if self._state(name) and self._state(name).casefold() == name.strip().casefold():
+                results.append({"query": name, "status": "state", "state": self._state(name)})
+                continue
+            matches, note = self._matches(name, state, level)
+            status = "found" if len(matches) == 1 else ("ambiguous" if matches else "not_found")
+            results.append({"query": name, "status": status,
+                            "places": [self._place_payload(p) for p in matches[:12]],
+                            **({"note": note} if note else {})})
+            if note:
+                notes.append(note)
+        payload = {"results": results}
+        if any(r["status"] == "ambiguous" for r in results):
+            payload["instruction"] = "Ask the user which place they mean; do not choose one yourself."
+        return ToolOutcome("find_places", arguments, payload, pass_on=notes,
+                           allowed=[float(x) for x in NUMBER_RE.findall(json.dumps(payload).replace(",", ""))])
+
+    def _selection_slots(self, arguments: dict[str, Any]) -> tuple[dict[str, str], tuple[str, ...], list[str]]:
+        """Validated scenario and period, the slots the call set, and errors."""
+        spec, slots, errors = {}, [], []
+        if arguments.get("scenario") not in (None, ""):
+            if arguments["scenario"] not in FUTURE_SCENARIOS:
+                errors.append(f"scenario must be one of {list(FUTURE_SCENARIOS)}")
+            spec["scenario"] = arguments["scenario"]
+            slots.append("scenario")
+        if arguments.get("period") not in (None, ""):
+            if arguments["period"] not in FUTURE_PERIODS:
+                errors.append(f"period must be one of {list(FUTURE_PERIODS)}")
+            spec["period"] = arguments["period"]
+            slots.append("horizon")
+        return spec, tuple(slots), errors
+
+    def _run_plan(self, name: str, arguments: dict[str, Any], spec: dict[str, Any], slots: tuple[str, ...],
+                  question: str, *, limit: Optional[int] = None, place_note: Optional[str] = None) -> ToolOutcome:
+        """Check a spec with ``plan_from_spec``, run it with ``_execute`` and package the result."""
+        assistant = self.assistant
+        plan, errors = assistant.plan_from_spec(spec, slots)
+        if plan is None:
+            return self._error(name, arguments, "; ".join(errors))
+        if limit is not None:
+            plan.limit = limit
+        result = assistant._execute(plan)
+        plan.analysis_method = result.method
+        finding = str(result.facts.get("key_finding") or (assistant._rank_finding(plan, result)
+                                                          if plan.task == "rank" else assistant._code_summary(result)))
+        pass_on = ([place_note] if place_note else []) + assistant._lead(question, plan)
+        notes = assistant._disclosures(plan, result, question)
+        source = assistant._modeled_source(plan)
+        table = ({"title": result.title, "columns": result.columns, "rows": result.rows, "source": source}
+                 if result.rows else None)
+        notes.append(f"Data: {source}.")
+        payload: dict[str, Any] = {"finding": finding,
+                                   "selection": selection_words(plan.scenario, plan.period),
+                                   "scenario_in_words": SCENARIO_LABELS.get(plan.scenario, plan.scenario),
+                                   "columns": result.columns, "rows": result.rows, "pass_on": pass_on,
+                                   "notes": [n for n in result.notes]}
+        if result.facts.get("fingerprint_sentences"):
+            payload["hazard_by_hazard"] = result.facts["fingerprint_sentences"]
+        if plan.task == "profile":
+            payload["units_note"] = "reference = 1990-2010; future = the selection; change = future minus reference"
+        allowed = (assistant._allowed_numbers(plan, result)
+                   + [float(x) for text in (finding, *pass_on, *notes, *payload.get("hazard_by_hazard", []))
+                      for x in NUMBER_RE.findall(str(text).replace(",", ""))]
+                   + [float(x) for m in plan.metrics if m.slug in CARDS_BY_SLUG
+                      for x in NUMBER_RE.findall(CARDS_BY_SLUG[m.slug].measures.replace(",", ""))])
+        return ToolOutcome(name, arguments, payload, allowed=allowed, finding=finding, pass_on=pass_on, notes=notes,
+                           table=table, result=result, plan=plan)
+
+    @staticmethod
+    def _spec_place(place: Place) -> dict[str, Any]:
+        return {"state": place.state, "district": place.district, "block": place.block}
+
+    def _place_profile(self, arguments: dict[str, Any], question: str) -> ToolOutcome:
+        place, note, options = self._place(arguments.get("place", ""))
+        if place is None:
+            message = (f"\"{arguments.get('place')}\" matches several places: {options[:12]}. Ask the user which."
+                       if options else f"No published place matches \"{arguments.get('place')}\"; use find_places.")
+            return self._error("place_profile", arguments, message)
+        spec, slots, errors = self._selection_slots(arguments)
+        if errors:
+            return self._error("place_profile", arguments, "; ".join(errors))
+        spec.update(task="profile", places=[self._spec_place(place)], level=place.level)
+        return self._run_plan("place_profile", arguments, spec, slots, question, place_note=note)
+
+    def _rank_places(self, arguments: dict[str, Any], question: str) -> ToolOutcome:
+        measure = arguments.get("measure")
+        if measure not in self.catalogue:
+            return self._error("rank_places", arguments, f"Unknown measure {measure!r}: use a measure id from the list.")
+        level = arguments.get("level") or "district"
+        if level not in ("district", "block"):
+            return self._error("rank_places", arguments, "level must be district or block.")
+        try:
+            limit = int(arguments.get("limit") or 5)
+        except (TypeError, ValueError):
+            return self._error("rank_places", arguments, "limit must be a whole number.")
+        if not 1 <= limit <= MAX_RANK_LIMIT:
+            return self._error("rank_places", arguments, f"limit must be from 1 to {MAX_RANK_LIMIT}.")
+        spec, slots, errors = self._selection_slots(arguments)
+        if errors:
+            return self._error("rank_places", arguments, "; ".join(errors))
+        spec.update(task="rank", metrics=[measure], level=level, places=[])
+        area, note = str(arguments.get("area") or "").strip(), None
+        if area and area.casefold() not in ("india", "all india", "all of india"):
+            state = self._state(area)
+            if state is not None:
+                spec["state"] = state
+                if state.casefold() != area.casefold():
+                    note = f"I read \"{area}\" as {state}."
+            else:
+                matches, note = self._matches(area, None, "district")
+                if len(matches) != 1:
+                    message = (f"\"{area}\" matches several districts: {[p.label for p in matches[:12]]}. Ask the user."
+                               if matches else f"\"{area}\" is not a published state or district.")
+                    return self._error("rank_places", arguments, message)
+                if level != "block":
+                    return self._error("rank_places", arguments, f"{matches[0].label} is a district: to rank inside "
+                                                                 "it use level block.")
+                spec["places"] = [self._spec_place(matches[0])]
+        elif level == "block":
+            return self._error("rank_places", arguments, "A block ranking needs a state or a district as area.")
+        return self._run_plan("rank_places", arguments, spec, slots, question, limit=limit, place_note=note)
+
+
+def make_reply(text: str = "", tool_calls: Optional[list[dict[str, Any]]] = None) -> ModelReply:
+    """A scripted model reply (tests): text and optional ``[{"name", "arguments"}]`` tool calls."""
+    return ModelReply(text=text, seconds=0.0, tool_calls=list(tool_calls or []))

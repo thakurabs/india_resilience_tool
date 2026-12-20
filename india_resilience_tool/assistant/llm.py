@@ -29,6 +29,8 @@ class ModelReply:
     seconds: float
     output_tokens: Optional[int] = None
     server_metrics: dict[str, int | float] = field(default_factory=dict)
+    #: Tool calls the model asked for (N2 phase 0, CHG-1188), each ``{"name": str, "arguments": dict}``.
+    tool_calls: list[dict[str, Any]] = field(default_factory=list)
 
     def trace_metrics(self) -> dict[str, Any]:
         """Return wall time and any server-side measurements for the model call trace."""
@@ -105,9 +107,12 @@ class OllamaModel:
             raise ModelError(f"Ollama warm-up failed: {exc}") from exc
         return time.perf_counter() - started
 
-    def chat(self, messages: list[dict[str, str]], schema: Optional[dict[str, Any]] = None, *,
-             think: Any = None) -> ModelReply:
+    def chat(self, messages: list[dict[str, Any]], schema: Optional[dict[str, Any]] = None, *,
+             think: Any = None, tools: Optional[list[dict[str, Any]]] = None) -> ModelReply:
         """Stream one chat call and time it (CHG-1023).
+
+        ``tools`` (N2 phase 0, CHG-1188) offers Ollama function tools; the calls the model asks for are
+        returned in ``ModelReply.tool_calls`` (``{"name", "arguments"}``), in order.
 
         ``think`` overrides the reasoning setting for this call only (CHG-1084 D4: the planner can read the
         question at a higher setting than the other steps without changing the shared ``self.think``).
@@ -121,6 +126,9 @@ class OllamaModel:
                                 "keep_alive": self.keep_alive, "options": {"num_ctx": self.num_ctx, "temperature": 0, "num_predict": self.num_predict}}
         if schema is not None:
             body["format"] = schema
+        if tools:
+            body["tools"] = tools
+        tool_calls: list[dict[str, Any]] = []
         started = time.perf_counter()
         content: list[str] = []
         thinking_chars = 0
@@ -145,6 +153,16 @@ class OllamaModel:
                     if piece:
                         content.append(piece)
                         first_content = now if first_content is None else first_content
+                    for call_ in message.get("tool_calls") or []:
+                        function = call_.get("function") or {}
+                        arguments = function.get("arguments")
+                        if isinstance(arguments, str):  # some models send the arguments as JSON text
+                            try:
+                                arguments = json.loads(arguments)
+                            except json.JSONDecodeError:
+                                arguments = {"_unparsed": arguments}
+                        tool_calls.append({"name": str(function.get("name") or ""),
+                                           "arguments": arguments if isinstance(arguments, dict) else {}})
                     if self.on_token is not None:
                         if thought:
                             self._emit(call, "thinking", thought)
@@ -163,7 +181,7 @@ class OllamaModel:
         if type(output_tokens) is not int or output_tokens < 0:
             output_tokens = None
         return ModelReply(text="".join(content), seconds=time.perf_counter() - started, output_tokens=output_tokens,
-                          server_metrics=metrics)
+                          server_metrics=metrics, tool_calls=tool_calls)
 
 
     def _emit(self, call: int, kind: str, text: str) -> None:
@@ -210,18 +228,23 @@ def stream_metrics(final: dict[str, Any], *, first_token: Optional[float], first
 
 @dataclass
 class ScriptedModel:
-    """Test double: returns the queued replies in order (dicts are serialised to JSON)."""
+    """Test double: returns the queued replies in order (dicts are serialised to JSON).
+
+    A queued ``ModelReply`` is returned as it is, so tests can script tool calls (CHG-1188).
+    """
 
     replies: list[Any]
     name: str = "scripted"
     calls: list[list[dict[str, str]]] = field(default_factory=list)
 
-    def chat(self, messages: list[dict[str, str]], schema: Optional[dict[str, Any]] = None, *,
-             think: Any = None) -> ModelReply:
-        self.calls.append(messages)
+    def chat(self, messages: list[dict[str, Any]], schema: Optional[dict[str, Any]] = None, *,
+             think: Any = None, tools: Optional[list[dict[str, Any]]] = None) -> ModelReply:
+        self.calls.append([dict(m) for m in messages])
         if not self.replies:
             raise ModelError("ScriptedModel has no replies left")
         reply = self.replies.pop(0)
+        if isinstance(reply, ModelReply):
+            return reply
         return ModelReply(text=reply if isinstance(reply, str) else json.dumps(reply), seconds=0.0)
 
 
