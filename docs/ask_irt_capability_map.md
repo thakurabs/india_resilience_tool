@@ -5,7 +5,7 @@
 list stands, the district journey (J3) is completed first, and the district briefing ships
 in wave 1 with the missing guidance and observations labelled. R-1 is ruled (product
 statement revised, [product_direction.md](product_direction.md) §1). Waves 2-4 remain a
-proposal. Nothing here changes code or data. It refines the order in product_direction.md
+proposal; waves 2 and 3 were built and closed with gaps, and wave 4 waits behind consolidation (user decision 2026-12-20). Nothing here changes code or data. It refines the order in product_direction.md
 §6.3.
 
 **Sources:** [product_direction.md](product_direction.md) §1-§4 and §6-§7 (journeys, shared
@@ -154,7 +154,7 @@ component is built.
 |---|---|---|---|
 | 1. Foundations (built) | C-01, C-02 (blocks), C-03, C-04 phase 1, C-06 within a district, C-05 engine with the district briefing | **J3, first version** (without guidance and observations); exits through the held-out journey grading, no further item tuning | R-1 (ruled) |
 | 2. Conversation quality (closed with gaps 2026-12-12) | C-13 need-finding; C-04 phases 2-3 (CHG-1082: the model writes the finding, re-explaining); C-14a IRT terms | **J3 at full quality**; a new set of vague openers across the five journeys. Built CHG-1115..1149: development wave 2 set 36/43 and 38/43, held-out 9/18 twice (goal-only and term/decline items do not transfer; `assistant/evaluations/scores/wave2_close_20261212.md`) | none |
-| 3. Places, sites and several hazards | C-07, C-08, C-09, C-06 across a state; site comparison memo, shortlist note, citizen card | **J2**, **J4**, **J5** (moved up from wave 4: by now J5 is mostly assembled from built parts) | R-3 (decided 2026-12-10: J1 and J2 only, fixed 1990-2010 bands; product_direction.md §7); R-6 decided 2026-12-10 (map without login; Ask IRT probably behind login, so the citizen card may reach citizens through the web tool) |
+| 3. Places, sites and several hazards (closed with gaps 2026-12-20, CHG-1182: development 15-16/33 on both models, journey-aware held-out 1-3/15; follow-ups, block level and clarity mode carried as gaps) | C-07, C-08, C-09, C-06 across a state; site comparison memo, shortlist note, citizen card | **J2**, **J4**, **J5** (moved up from wave 4: by now J5 is mostly assembled from built parts) | R-3 (decided 2026-12-10: J1 and J2 only, fixed 1990-2010 bands; product_direction.md §7); R-6 decided 2026-12-10 (map without login; Ask IRT probably behind login, so the citizen card may reach citizens through the web tool) |
 | 4. Portfolios and meaning | C-10 sector lenses, portfolio screen (C-08 over many sites), C-11 quoted guidance, C-14b science explanations (same retrieve-quote-check machinery as C-11), portfolio briefing | **J1**; **J3** complete with guidance | R-4 (adopted 2026-12-10), R-2, R-5 |
 | Data track (parallel) | Daily expansion (BL-0038, CHG-1045); C-12 IMD observations out of scope (user decision 2026-12-09, CHG-1112) | Adds to J3 when the data lands | none |
 
