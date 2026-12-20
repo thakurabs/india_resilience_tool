@@ -108,11 +108,156 @@ def test_rank_tool_ranks_within_a_state_and_validates_arguments(bundle: Path) ->
     assert "scenario" in agent.run_tool("place_profile", {"place": "Wardha", "scenario": "ssp126"}).error
 
 
+def _said(agent: ToolAgent, words: str) -> None:
+    agent.messages.append({"role": "user", "content": words})
+
+
 def test_a_stated_scenario_is_the_users_choice_not_a_default(bundle: Path) -> None:
     agent, _ = _agent(bundle, [])
+    _said(agent, "Wardha under SSP5-8.5 for 2060-2080")
     outcome = agent.run_tool("place_profile", {"place": "Wardha", "scenario": "ssp585", "period": "2060-2080"})
-    assert outcome.error is None and not any("standard choice" in line for line in outcome.pass_on)
+    assert outcome.error is None and not any("standard choice" in line or "interpretation" in line
+                                             for line in outcome.pass_on)
     assert outcome.plan.scenario == "ssp585" and outcome.plan.period == "2060-2080"
+    assert outcome.plan.origins["scenario"].origin == "user"
+
+
+def test_a_scenario_the_model_chose_is_disclosed_as_its_reading(bundle: Path) -> None:
+    # CHG-1189 d, regression guard for P0-03.2 (GPT-OSS chose SSP5-8.5 unasked and no disclosure was shown).
+    agent, _ = _agent(bundle, [])
+    _said(agent, "Wardha drought situation in future?")
+    outcome = agent.run_tool("place_profile", {"place": "Wardha", "scenario": "ssp585", "period": "2020-2040"})
+    assert outcome.error is None
+    assert outcome.plan.origins["scenario"].origin == "model" and outcome.plan.origins["period"].origin == "model"
+    assert any("interpretation" in line and "SSP5-8.5" in line for line in outcome.pass_on)
+    assert any("the assistant's interpretation" in note for note in outcome.notes)
+
+
+def test_scenario_period_and_level_spellings_are_normalised(bundle: Path) -> None:
+    agent, _ = _agent(bundle, [])
+    _said(agent, "SSP2-4.5 please")
+    outcome = agent.run_tool("rank_places", {"measure": SLUG, "area": "Alpha", "level": "districts",
+                                             "scenario": "SSP2-4.5", "period": "2040\u20132060"})
+    assert outcome.error is None and outcome.plan.scenario == "ssp245" and outcome.plan.period == "2040-2060"
+    assert outcome.plan.origins["scenario"].origin == "user"
+
+
+def test_argument_errors_say_how_to_recover(bundle: Path) -> None:
+    agent, _ = _agent(bundle, [])
+    assert "Leave period out" in agent.run_tool("place_profile", {"place": "Wardha", "period": "1990-2010"}).error
+    assert "mid-century -> 2040-2060" in agent.run_tool("place_profile", {"place": "Wardha", "period": "2050s"}).error
+    assert "left out" in agent.run_tool("place_profile", {"place": "Wardha", "scenario": "ssp126"}).error
+    state = agent.run_tool("place_profile", {"place": "alpha"}).error
+    assert state.startswith("Alpha is a state") and "rank_places" in state
+    found = agent.run_tool("find_places", {"names": ["Wardha"], "state": "India"})
+    assert found.payload["results"][0]["status"] == "found"
+
+
+def test_the_method_reaches_the_model(bundle: Path) -> None:
+    agent, _ = _agent(bundle, [])
+    outcome = agent.run_tool("place_profile", {"place": "Wardha"})
+    assert "median of the climate models" in outcome.payload["method"] and outcome.payload["statistic"] == "median"
+
+
+def test_thresholds_are_allowed_beside_their_measure(bundle: Path) -> None:
+    # CHG-1189 a / CHG-1190, regression guard for P0-09.2 (a decline naming the 1-in-100-year flood measure was refused).
+    agent, _ = _agent(bundle, ["There is no overall score, but I can show the 1-in-100-year river flood share or "
+                               "days at or above 35 °C for each district."])
+    answer = agent.ask("flood risk overall score do na har district ka")
+    assert answer.text.startswith("There is no overall score") and not answer.unverified_numbers
+
+
+# ----- CHG-1190: per-number attribution ------------------------------------------------------------------
+def _profiled(bundle: Path, replies: list) -> tuple[ToolAgent, ScriptedModel]:
+    agent, model = _agent(bundle, [make_reply(tool_calls=[_call("place_profile", place="Nagpur")]),
+                                   make_reply(tool_calls=[_call("rank_places", measure=SLUG, area="Alpha")]), *replies])
+    return agent, model
+
+
+def attribution_errors_for(agent: ToolAgent, text: str) -> tuple[list[str], list[str]]:
+    from india_resilience_tool.assistant.attribution import attribution_errors
+    return attribution_errors(text, agent.facts, agent.allowed, agent.anchors)
+
+
+def _ranked(bundle: Path) -> ToolAgent:
+    """Nagpur's profile (days >= 35 °C 50 -> 80, change 30) and Alpha ranked on it (Akola 120, Wardha 110, Nagpur 100)."""
+    agent, _ = _profiled(bundle, ["Nagpur reaches 80 days."])
+    agent.ask("Nagpur heat, and rank Alpha")
+    return agent
+
+
+def test_a_value_given_for_the_wrong_measure_is_sent_back(bundle: Path) -> None:
+    # Regression guard for P0-10.2 (GPT-OSS gave Bhopal's days >= 35 °C value as its days >= 30 °C).
+    agent = _ranked(bundle)
+    bad, messages = attribution_errors_for(agent, "- Heat-stress days in the sun (30 °C and above): 100 days (Nagpur)")
+    assert bad == ["100"] and "Days at or above 35 °C" in messages[0]
+    assert attribution_errors_for(agent, "- Days at or above 35 °C: 100 days (Nagpur)")[0] == []
+    # The published name before its threshold names the measure (live 2026-12-20: "roughly 40 more hot nights").
+    assert attribution_errors_for(agent, "So Nagpur has roughly 30 more days at or above 35 °C, the daytime heat jump.")[0] == []
+
+
+def test_a_value_given_for_the_wrong_place_is_sent_back(bundle: Path) -> None:
+    agent = _ranked(bundle)
+    assert attribution_errors_for(agent, "Akola has 110 days at or above 35 °C.")[0] == ["110"]
+    assert attribution_errors_for(agent, "Wardha has 110 days at or above 35 °C.")[0] == []
+    assert attribution_errors_for(agent, "| 2 | Wardha | 110 |")[0] == []
+
+
+def test_table_rows_and_list_items_read_their_header_and_lead_line(bundle: Path) -> None:
+    agent = _ranked(bundle)
+    table = ("Nagpur, Alpha\n\n| Hazard | Measure | 1990-2010 | 2040-2060 | Change |\n|---|---|---|---|---|\n"
+             "| Daytime heat | Days ≥ 35 °C | 50 days | 80 days | +30 days |")
+    assert attribution_errors_for(agent, table)[0] == []
+    listed = "Top districts for days at or above 35 °C:\n1. **Akola** – 120 days\n2. **Wardha** – 110 days"
+    assert attribution_errors_for(agent, listed)[0] == []
+    swapped = "Top districts for days at or above 35 °C:\n1. **Akola** – 110 days"
+    assert attribution_errors_for(agent, swapped)[0] == ["110"]
+
+
+def test_invented_counts_and_threshold_lookalikes_are_refused(bundle: Path) -> None:
+    # Regression guards for P0-08.4 ("typically 5-7 models") and P0-07.2 ("body core temperature (≈ 35 °C)").
+    agent = _ranked(bundle)
+    assert attribution_errors_for(agent, "IRT typically uses 6–7 models.")[0] == ["6", "7"]
+    assert attribution_errors_for(agent, "Near the body's core temperature (≈ 35 °C) sweating stops working.")[0] == ["35"]
+    assert attribution_errors_for(agent, "Under SSP2-4.5 (intermediate emissions), 2040-2060.")[0] == []
+    # A computed difference between places is not a tool value (P0-10.3, Qwen: "about 15 days apart").
+    assert attribution_errors_for(agent, "Akola is about 15 days ahead of Nagpur.")[0] == ["15"]
+
+
+def test_the_risk_check_lets_caveats_through_and_still_flags_claims() -> None:
+    from india_resilience_tool.assistant.checks import unsupported_claims
+    caveats = [  # flagged sentences from the 2026-12-20 rerun that were honest caveats or declines
+        "So a small change here does **not** mean drought risk will stay the same.",
+        "IRT does **not** provide observed weather records or overall risk scores; it only gives the hazard intensity.",
+        "I’m sorry, but I can’t give an overall flood‑risk score for each district.",
+        "IRT provides specific hazard measures, but it doesn’t calculate a combined risk score.",
+        "These are modelled hazard values, not observations or a full risk score.",
+        "Ek baat yaad rakhein: IRT hazards measure karta hai, overall risk ya vulnerability nahi.",
+        "Mujhe maaf kijiye — IRT overall \"risk score\" nahi deta.",
+        "IRT inhe combine karke ek single risk/vulnerability score nahi banata.",
+    ]
+    assert [c for c in caveats if unsupported_claims(c)] == []
+    claims = [  # correct flags from the same run, and counter-examples the new forms must not excuse
+        "I can share climate-hazard information for Kolkata, like typical rainfall patterns, drought risk, or flood exposure.",
+        "IRT tells you the broader climate risks that shape a place over years or decades.",
+        "Nagpur does not have low risk.",
+        "Patna has the highest overall risk score in Bihar.",
+        "Kishanganj is at high flood risk.",
+    ]
+    assert [c for c in claims if not unsupported_claims(c)] == []
+
+
+def test_a_failed_turn_leaves_the_history(bundle: Path) -> None:
+    # CHG-1189 c, regression guard for P0-04.3 (Qwen copied the apology left in the history).
+    agent, _ = _agent(bundle, ["Nagpur has 999 hot days.", "Nagpur has 998 hot days.", "Hello again!"])
+    before = len(agent.messages)
+    answer = agent.ask("hi there")
+    assert answer.text.startswith("Sorry, I could not write a checked reply")
+    # CHG-1190: the user's message stays (an answer to a clarifying question must not be lost, P0-12.2); the reply goes.
+    assert len(agent.messages) == before + 1 and agent.messages[-1] == {"role": "user", "content": "hi there"}
+    checks = [s for s in answer.trace if s["step"] == "check"]
+    assert checks[-1]["draft"] == "Nagpur has 998 hot days."  # failed drafts are kept in the trace for review
+    assert agent.ask("hello").text == "Hello again!"
 
 
 def test_tool_errors_go_back_to_the_model(bundle: Path) -> None:

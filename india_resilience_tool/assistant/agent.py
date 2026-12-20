@@ -16,11 +16,14 @@ import json
 import re
 import time
 from dataclasses import dataclass, field
+from datetime import date
 from typing import Any, Callable, Optional
 
-from india_resilience_tool.assistant.catalogue import SCENARIO_LABELS, selection_words
+from india_resilience_tool.assistant.attribution import Fact, attribution_errors, build_anchors, code_numbers
+from india_resilience_tool.assistant.catalogue import PROFILE_HEADLINES, SCENARIO_LABELS, selection_words
 from india_resilience_tool.assistant.checks import (analysis_claim_errors, explain_scenarios, explain_terms,
-                                                    hard_jargon, strip_bracketed_codes)
+                                                    hard_jargon, strip_bracketed_codes, unsupported_claims)
+from india_resilience_tool.assistant.context import MODEL, Choice, named_periods, named_scenarios
 from india_resilience_tool.assistant.data import Place, close_names
 from india_resilience_tool.assistant.llm import ModelError, ModelReply
 from india_resilience_tool.assistant.loop import NUMBER_RE, Answer, Assistant
@@ -33,8 +36,32 @@ TIME_BUDGET_SECONDS = 300.0
 MAX_RANK_LIMIT = 20
 FUTURE_PERIODS = ("2020-2040", "2040-2060", "2060-2080")
 FUTURE_SCENARIOS = ("ssp245", "ssp585")
-#: Numbers any reply may use: the 20-year period length, scenario names (SSP2-4.5, SSP5-8.5) and published years.
-_ALWAYS_ALLOWED = [20.0, 2.0, 4.5, 5.0, 8.5, 1990.0, 2010.0, 2020.0, 2040.0, 2060.0, 2080.0]
+#: Numbers any reply may use: the 20-year period length and the published years (scenario names such as
+#: SSP2-4.5 are removed before numbers are read, CHG-1190).
+_ALWAYS_ALLOWED = [20.0, 1990.0, 2010.0, 2020.0, 2040.0, 2060.0, 2080.0]
+BASELINE_PERIOD = "1990-2010"
+#: "Not a place" words a model passes as a state (CHG-1189 e).
+_NO_STATE = {"", "india", "all india", "all of india", "none", "any"}
+_PERIOD_HELP = ("period must be one of 2020-2040, 2040-2060 or 2060-2080: map the user's words to one (for example "
+                "mid-century -> 2040-2060, end of the century -> 2060-2080) or leave period out for IRT's standard "
+                "choice.")
+_SCENARIO_HELP = ("scenario must be ssp245 (SSP2-4.5, intermediate emissions) or ssp585 (SSP5-8.5, very high "
+                  "emissions), or left out for IRT's standard choice.")
+
+
+def normalise_scenario(value: Any) -> Optional[str]:
+    """``ssp245`` or ``ssp585`` for a spelling of a published scenario ("SSP2-4.5", "ssp 585"), else None.
+
+    A fixed spelling map over letters and digits only (CHG-1189 e); words such as "worst case" are not read here.
+    """
+    key = re.sub(r"[^0-9a-z]", "", str(value or "").lower())
+    return key if key in FUTURE_SCENARIOS else None
+
+
+def normalise_period(value: Any) -> str:
+    """A period string with any dash or spacing made ``YYYY-YYYY`` (CHG-1189 e)."""
+    match = re.fullmatch(r"\s*(\d{4})\s*(?:-|–|—|to)\s*(\d{4})\s*", str(value or ""))
+    return f"{match.group(1)}-{match.group(2)}" if match else str(value or "").strip()
 
 SYSTEM_PROMPT = """You are Ask IRT, the assistant of the India Resilience Tool (IRT). Talk with the user in plain, \
 friendly English (reply in Hindi or Hinglish if they write that way).
@@ -82,6 +109,8 @@ class ToolOutcome:
     arguments: dict[str, Any]
     payload: dict[str, Any]
     allowed: list[float] = field(default_factory=list)
+    #: CHG-1190: every number of a ranked or profile row, with its measure and places.
+    facts: list[Fact] = field(default_factory=list)
     finding: Optional[str] = None
     pass_on: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
@@ -107,6 +136,15 @@ class ToolAgent:
         self.allowed: list[float] = list(_ALWAYS_ALLOWED)
         self._block_keys: Optional[dict[str, Place]] = None
         self._district_keys = {p.key: p for p in assistant.places}
+        #: CHG-1190: what names each measure in a reply (published name and profile hazard label).
+        hazards: dict[str, list[str]] = {}
+        for hazard, slugs in PROFILE_HEADLINES:
+            for slug in slugs:
+                hazards.setdefault(slug, []).append(hazard)
+        self.anchors = build_anchors({slug: [entry.name, *hazards.get(slug, [])]
+                                      for slug, entry in self.catalogue.items()})
+        self._slug_by_name = {entry.name: slug for slug, entry in self.catalogue.items()}
+        self.facts: list[Fact] = []
         self.turns = 0
         self.reset()
 
@@ -114,8 +152,12 @@ class ToolAgent:
     def reset(self) -> None:
         """Start a new conversation."""
         measures = "\n".join(f"- {slug}: {entry.name} ({_units(entry)})" for slug, entry in self.catalogue.items())
-        self.messages = [{"role": "system", "content": SYSTEM_PROMPT.format(measures=measures)}]
+        prompt = SYSTEM_PROMPT.format(measures=measures)
+        self.messages = [{"role": "system", "content": prompt}]
+        # Free numbers (counts, years, the user's words, code-written notes); a measure's thresholds ("35 °C",
+        # "1-in-100") are allowed only beside that measure's name (CHG-1190, replacing CHG-1189 a).
         self.allowed = list(_ALWAYS_ALLOWED)
+        self.facts = []
         self.turns = 0
 
     @property
@@ -125,8 +167,8 @@ class ToolAgent:
                     "description": "ssp245 = SSP2-4.5 (intermediate), ssp585 = SSP5-8.5 (very high emissions). "
                                    "Only when the user asked for a scenario."}
         period = {"type": "string", "enum": list(FUTURE_PERIODS),
-                  "description": "Only when the user asked for a time ('2050s' -> 2040-2060, 'end of century' -> "
-                                 "2060-2080, the latest published)."}
+                  "description": "Only when the user asked for a time ('mid-century' -> 2040-2060, 'end of the "
+                                 "century' -> 2060-2080, the latest published)."}
         return [
             {"type": "function", "function": {
                 "name": "find_places",
@@ -174,6 +216,7 @@ class ToolAgent:
 
         self.turns += 1
         self.allowed += [float(x) for x in NUMBER_RE.findall(question.replace(",", ""))]
+        turn_start = len(self.messages)
         self.messages.append({"role": "user", "content": question})
         outcomes: list[ToolOutcome] = []
         calls = 0
@@ -197,6 +240,7 @@ class ToolAgent:
                     outcome = self.run_tool(call["name"], call["arguments"], question)
                     outcomes.append(outcome)
                     self.allowed += outcome.allowed
+                    self.facts += outcome.facts
                     step({"step": "tool", "name": outcome.name, "arguments": outcome.arguments,
                           "seconds": round(time.perf_counter() - tool_started, 2),
                           **({"errors": [outcome.error]} if outcome.error else {})})
@@ -206,20 +250,20 @@ class ToolAgent:
         except ModelError as exc:
             step({"step": "agent", "error": str(exc)})
             text, bad, problems = "", [], [str(exc)]
-        return self._answer(text, bad, problems, outcomes, trace, started)
+        return self._answer(text, bad, problems, outcomes, trace, started, turn_start=turn_start, question=question)
 
     # ----- the reply and its checks -------------------------------------------------------------------
     def problems(self, text: str, outcomes: list[ToolOutcome]) -> tuple[list[str], list[str]]:
         """(numbers not in any tool result or the user's words, other problems) for a written reply."""
-        bad = self.assistant._unverified(text, self.allowed)
+        bad, attribution = attribution_errors(text, self.facts, self.allowed, self.anchors)
         problems: list[str] = []
         if not text:
             problems.append("The reply is empty: answer the user.")
         if text.startswith(("{", "[")):
             problems.append("Write plain sentences, not JSON.")
         if bad:
-            problems.append(f"These numbers are not in any tool result: {bad}. Use only numbers from tool results, "
-                            "or call a tool.")
+            problems.append("Each number must be the value of the place and measure its sentence names, as given in "
+                            "a tool result; never calculate a new number. " + " ".join(attribution[:4]))
         problems += self.assistant._wording_problems(text)
         if hard_jargon(text, self.catalogue):
             problems.append("Write scenarios and periods in words, e.g. \"SSP5-8.5 (very high emissions), "
@@ -229,12 +273,21 @@ class ToolAgent:
                 problems += analysis_claim_errors(text, outcome.result)
         return bad, problems
 
+    @staticmethod
+    def _check_step(attempt: int, text: str, bad: list[str], problems: list[str]) -> dict[str, Any]:
+        """A check record; a failed draft and the sentences the risk check flagged are kept for review (CHG-1189)."""
+        record: dict[str, Any] = {"step": "check", "attempt": attempt, "unverified": bad, "problems": problems}
+        if problems:
+            record["draft"] = text[:2000]
+            record["flagged_sentences"] = unsupported_claims(text)
+        return record
+
     def _check_reply(self, text: str, outcomes: list[ToolOutcome],
                      step: Callable[[dict[str, Any]], None]) -> tuple[str, list[str], list[str]]:
         """Guardrail 1: check the reply; send it back once; return (text, bad numbers, problems left)."""
         text = strip_bracketed_codes(text)
         bad, problems = self.problems(text, outcomes)
-        step({"step": "check", "attempt": 1, "unverified": bad, "problems": problems})
+        step(self._check_step(1, text, bad, problems))
         if not problems:
             return explain_terms(explain_scenarios(text)), [], []
         self.messages.append({"role": "user", "content": "(Automatic check, not from the user.) Rewrite your last "
@@ -245,25 +298,32 @@ class ToolAgent:
         # The check message and the failed draft leave the history; the rewrite stands as the reply.
         self.messages = self.messages[:-2] + [{"role": "assistant", "content": reply.text}]
         bad, problems = self.problems(text, outcomes)
-        step({"step": "check", "attempt": 2, "unverified": bad, "problems": problems})
+        step(self._check_step(2, text, bad, problems))
         if not problems:
             return explain_terms(explain_scenarios(text)), [], []
         return "", bad, problems
 
     def _answer(self, text: str, bad: list[str], problems: list[str], outcomes: list[ToolOutcome],
-                trace: list[dict[str, Any]], started: float) -> Answer:
+                trace: list[dict[str, Any]], started: float, *, turn_start: int, question: str) -> Answer:
         ran = [o for o in outcomes if o.error is None]
         notes: list[str] = []
         if not text:
             findings = [o.finding for o in ran if o.finding]
-            text = ("\n\n".join(findings) if findings else
-                    "Sorry, I could not write a checked reply to that. Could you put the question another way?")
             if findings:
+                text = "\n\n".join(findings)
                 notes.append("Check: the written reply did not pass the number checks, so the findings written by "
                              "code are shown.")
-            # The history keeps what the user saw, not the failed draft.
-            if self.messages and self.messages[-1]["role"] == "assistant":
-                self.messages[-1] = {"role": "assistant", "content": text}
+                # The history keeps what the user saw (code-written findings), not the failed draft.
+                if self.messages and self.messages[-1]["role"] == "assistant":
+                    self.messages[-1] = {"role": "assistant", "content": text}
+                else:
+                    self.messages.append({"role": "assistant", "content": text})
+            else:
+                text = "Sorry, I could not write a checked reply to that. Could you put the question another way?"
+                # CHG-1189 c: the failed reply leaves the history; kept, the apology became a reply the model
+                # copied on the next turn (P0-04.3, Qwen). CHG-1190: the user's message stays, or an answer to a
+                # clarifying question is lost (P0-12.2 "CG", GPT-OSS).
+                del self.messages[turn_start + 1:]
         pass_on = list(dict.fromkeys(line for o in ran for line in o.pass_on))
         if pass_on:
             text = f"{text}\n\n**Based on**\n" + "\n".join(f"- {line}" for line in pass_on)
@@ -275,8 +335,7 @@ class ToolAgent:
                         seconds=time.perf_counter() - started, unverified_numbers=bad, tables=tables, mode="agent")
         self.assistant.conversation_log.record(
             session=self.assistant.log_session, turn=self.turns, source="typed",
-            question=next(m["content"] for m in reversed(self.messages) if m["role"] == "user"
-                          and not m["content"].startswith("(Automatic check")),
+            question=question,
             answer=answer, model=getattr(self.model, "name", None), interface=f"{self.assistant.interface}-agent")
         return answer
 
@@ -307,7 +366,7 @@ class ToolAgent:
 
     def _state(self, name: Optional[str]) -> Optional[str]:
         """A published state name for ``name`` (case and small misspellings tolerated), or None."""
-        if not name:
+        if not name or str(name).strip().casefold() in _NO_STATE:
             return None
         states = self._states()
         exact = [s for s in states if s.casefold() == name.strip().casefold()]
@@ -359,7 +418,8 @@ class ToolAgent:
         if not isinstance(names, list) or not names:
             return self._error("find_places", arguments, "Give names: a list of place names.")
         state = self._state(arguments.get("state"))
-        level = arguments.get("level") if arguments.get("level") in ("district", "block", "any") else "any"
+        level = {"districts": "district", "blocks": "block"}.get(str(arguments.get("level") or ""), arguments.get("level"))
+        level = level if level in ("district", "block", "any") else "any"
         results, notes = [], []
         for name in names[:10]:
             name = str(name)
@@ -379,28 +439,58 @@ class ToolAgent:
         return ToolOutcome("find_places", arguments, payload, pass_on=notes,
                            allowed=[float(x) for x in NUMBER_RE.findall(json.dumps(payload).replace(",", ""))])
 
-    def _selection_slots(self, arguments: dict[str, Any]) -> tuple[dict[str, str], tuple[str, ...], list[str]]:
-        """Validated scenario and period, the slots the call set, and errors."""
-        spec, slots, errors = {}, [], []
-        if arguments.get("scenario") not in (None, ""):
-            if arguments["scenario"] not in FUTURE_SCENARIOS:
-                errors.append(f"scenario must be one of {list(FUTURE_SCENARIOS)}")
-            spec["scenario"] = arguments["scenario"]
-            slots.append("scenario")
-        if arguments.get("period") not in (None, ""):
-            if arguments["period"] not in FUTURE_PERIODS:
-                errors.append(f"period must be one of {list(FUTURE_PERIODS)}")
-            spec["period"] = arguments["period"]
-            slots.append("horizon")
-        return spec, tuple(slots), errors
+    def _user_words(self) -> str:
+        """Everything the user has typed in this conversation (automatic check messages excluded)."""
+        return " ".join(m["content"] for m in self.messages if m["role"] == "user"
+                        and not str(m["content"]).startswith("(Automatic check"))
+
+    def _selection_slots(self, arguments: dict[str, Any]) -> tuple[dict[str, str], tuple[str, ...], list[str],
+                                                                    list[str]]:
+        """Validated scenario and period, the slots the user stated, the fields the model chose, and errors.
+
+        CHG-1189 d: a scenario or period counts as the user's only when the user's own words in this conversation
+        name it (the literal readers ``named_scenarios`` and ``named_periods``: codes, years, decades). Anything else
+        the model passed is its reading and is disclosed as such ("worst case" read as SSP5-8.5); before this, a
+        value the model chose unasked was labelled the user's and the standard-choice disclosure disappeared.
+        """
+        spec: dict[str, str] = {}
+        slots: list[str] = []
+        chosen: list[str] = []
+        errors: list[str] = []
+        words = self._user_words()
+        raw_scenario = arguments.get("scenario")
+        if raw_scenario not in (None, ""):
+            scenario = normalise_scenario(raw_scenario)
+            if scenario is None:
+                errors.append(_SCENARIO_HELP)
+            else:
+                spec["scenario"] = scenario
+                (slots.append("scenario") if scenario in named_scenarios(words) else chosen.append("scenario"))
+        raw_period = arguments.get("period")
+        if raw_period not in (None, ""):
+            period = normalise_period(raw_period)
+            if period == BASELINE_PERIOD:
+                errors.append("Leave period out: 1990-2010 is the reference period, which the profile always shows "
+                              "beside the future value; rankings here are of future periods. " + _PERIOD_HELP)
+            elif period not in FUTURE_PERIODS:
+                errors.append(_PERIOD_HELP)
+            else:
+                spec["period"] = period
+                published = (*FUTURE_PERIODS, BASELINE_PERIOD)
+                (slots.append("horizon") if period in named_periods(words, published, date.today().year)
+                 else chosen.append("period"))
+        return spec, tuple(slots), chosen, errors
 
     def _run_plan(self, name: str, arguments: dict[str, Any], spec: dict[str, Any], slots: tuple[str, ...],
-                  question: str, *, limit: Optional[int] = None, place_note: Optional[str] = None) -> ToolOutcome:
+                  question: str, *, chosen: tuple[str, ...] = (), limit: Optional[int] = None,
+                  place_note: Optional[str] = None) -> ToolOutcome:
         """Check a spec with ``plan_from_spec``, run it with ``_execute`` and package the result."""
         assistant = self.assistant
         plan, errors = assistant.plan_from_spec(spec, slots)
         if plan is None:
             return self._error(name, arguments, "; ".join(errors))
+        for field_name in chosen:  # CHG-1189 d: the model's own choice is disclosed as its reading
+            plan.origins[field_name] = Choice(getattr(plan, field_name), MODEL)
         if limit is not None:
             plan.limit = limit
         result = assistant._execute(plan)
@@ -417,18 +507,54 @@ class ToolAgent:
                                    "selection": selection_words(plan.scenario, plan.period),
                                    "scenario_in_words": SCENARIO_LABELS.get(plan.scenario, plan.scenario),
                                    "columns": result.columns, "rows": result.rows, "pass_on": pass_on,
-                                   "notes": [n for n in result.notes]}
+                                   "notes": [n for n in result.notes],
+                                   # CHG-1189 f: how the values were made (statistic, models), so the model can
+                                   # answer "is this the median? how many models?" from the result.
+                                   "method": result.method,
+                                   "statistic": getattr(plan, "computed_statistic", None) or plan.statistic}
         if result.facts.get("fingerprint_sentences"):
             payload["hazard_by_hazard"] = result.facts["fingerprint_sentences"]
         if plan.task == "profile":
             payload["units_note"] = "reference = 1990-2010; future = the selection; change = future minus reference"
-        allowed = (assistant._allowed_numbers(plan, result)
-                   + [float(x) for text in (finding, *pass_on, *notes, *payload.get("hazard_by_hazard", []))
-                      for x in NUMBER_RE.findall(str(text).replace(",", ""))]
-                   + [float(x) for m in plan.metrics if m.slug in CARDS_BY_SLUG
-                      for x in NUMBER_RE.findall(CARDS_BY_SLUG[m.slug].measures.replace(",", ""))])
-        return ToolOutcome(name, arguments, payload, allowed=allowed, finding=finding, pass_on=pass_on, notes=notes,
-                           table=table, result=result, plan=plan)
+        facts = self._facts(plan, result)
+        fact_values = [f.value for f in facts]
+
+        names = [e.name for e in self.catalogue.values()] + [e.label for e in self.catalogue.values()]
+
+        def numbers(text: Any) -> list[float]:
+            return code_numbers(str(text), names)
+
+        # Free numbers (CHG-1190): counts, spreads, model counts and code-written text; a number of the finding that
+        # is a row value stays tied to its row.
+        allowed = (_numeric_leaves(result.coverage) + _numeric_leaves(result.facts) + [float(plan.limit)]
+                   + [x for x in numbers(finding) if not any(abs(x - v) <= 0.051 for v in fact_values)]
+                   + [x for text in (*pass_on, *notes, *payload.get("hazard_by_hazard", [])) for x in numbers(text)]
+                   + [float(x) for m in plan.metrics for x in NUMBER_RE.findall(m.label.replace(",", ""))
+                      if not any(float(x) == v for v in self.anchors[m.slug].label_values())]  # "R99p" -> 99
+                   # Card numbers (the sea-level 1995-2014 reference), but not the measure's own thresholds.
+                   + [x for m in plan.metrics if m.slug in CARDS_BY_SLUG for x in numbers(CARDS_BY_SLUG[m.slug].measures)
+                      if x not in self.anchors[m.slug].label_values()])
+        return ToolOutcome(name, arguments, payload, allowed=allowed, facts=facts, finding=finding, pass_on=pass_on,
+                           notes=notes, table=table, result=result, plan=plan)
+
+    def _facts(self, plan: Any, result: Any) -> list[Fact]:
+        """Every number of a ranked or profile row, with its measure and places (CHG-1190)."""
+        facts: list[Fact] = []
+        if plan.task == "profile" and plan.places:
+            place = plan.places[0]
+            names = frozenset(n.casefold() for n in (place.district, place.block) if n)
+            for row in result.rows:
+                slug = self._slug_by_name.get(row.get("metric"))
+                for column in ("reference", "future", "change"):
+                    if isinstance(row.get(column), (int, float)) and not isinstance(row.get(column), bool):
+                        facts.append(Fact(float(row[column]), slug, names, column))
+        elif plan.task == "rank" and plan.metric is not None:
+            for row in result.rows:
+                names = frozenset(str(row[k]).casefold() for k in ("district", "block") if row.get(k))
+                for column, value in row.items():
+                    if isinstance(value, (int, float)) and not isinstance(value, bool):
+                        facts.append(Fact(float(value), plan.metric.slug, names, column))
+        return facts
 
     @staticmethod
     def _spec_place(place: Place) -> dict[str, Any]:
@@ -436,21 +562,29 @@ class ToolAgent:
 
     def _place_profile(self, arguments: dict[str, Any], question: str) -> ToolOutcome:
         place, note, options = self._place(arguments.get("place", ""))
+        state = self._state(arguments.get("place"))
+        if place is None and state and state.casefold() == str(arguments.get("place")).strip().casefold():
+            return self._error("place_profile", arguments,
+                               f"{state} is a state: place_profile works on one district or block. To compare the "
+                               f"state's districts use rank_places with area \"{state}\"; or ask the user which "
+                               "district.")
         if place is None:
             message = (f"\"{arguments.get('place')}\" matches several places: {options[:12]}. Ask the user which."
                        if options else f"No published place matches \"{arguments.get('place')}\"; use find_places.")
             return self._error("place_profile", arguments, message)
-        spec, slots, errors = self._selection_slots(arguments)
+        spec, slots, chosen, errors = self._selection_slots(arguments)
         if errors:
             return self._error("place_profile", arguments, "; ".join(errors))
         spec.update(task="profile", places=[self._spec_place(place)], level=place.level)
-        return self._run_plan("place_profile", arguments, spec, slots, question, place_note=note)
+        return self._run_plan("place_profile", arguments, spec, slots, question, chosen=tuple(chosen),
+                              place_note=note)
 
     def _rank_places(self, arguments: dict[str, Any], question: str) -> ToolOutcome:
         measure = arguments.get("measure")
         if measure not in self.catalogue:
             return self._error("rank_places", arguments, f"Unknown measure {measure!r}: use a measure id from the list.")
         level = arguments.get("level") or "district"
+        level = {"districts": "district", "blocks": "block"}.get(level, level)
         if level not in ("district", "block"):
             return self._error("rank_places", arguments, "level must be district or block.")
         try:
@@ -459,12 +593,12 @@ class ToolAgent:
             return self._error("rank_places", arguments, "limit must be a whole number.")
         if not 1 <= limit <= MAX_RANK_LIMIT:
             return self._error("rank_places", arguments, f"limit must be from 1 to {MAX_RANK_LIMIT}.")
-        spec, slots, errors = self._selection_slots(arguments)
+        spec, slots, chosen, errors = self._selection_slots(arguments)
         if errors:
             return self._error("rank_places", arguments, "; ".join(errors))
         spec.update(task="rank", metrics=[measure], level=level, places=[])
         area, note = str(arguments.get("area") or "").strip(), None
-        if area and area.casefold() not in ("india", "all india", "all of india"):
+        if area and area.casefold() not in _NO_STATE:
             state = self._state(area)
             if state is not None:
                 spec["state"] = state
@@ -482,7 +616,21 @@ class ToolAgent:
                 spec["places"] = [self._spec_place(matches[0])]
         elif level == "block":
             return self._error("rank_places", arguments, "A block ranking needs a state or a district as area.")
-        return self._run_plan("rank_places", arguments, spec, slots, question, limit=limit, place_note=note)
+        return self._run_plan("rank_places", arguments, spec, slots, question, chosen=tuple(chosen), limit=limit,
+                              place_note=note)
+
+
+def _numeric_leaves(value: Any) -> list[float]:
+    """Every number inside nested dicts and lists (coverage counts, spreads, model counts)."""
+    if isinstance(value, bool):
+        return []
+    if isinstance(value, (int, float)):
+        return [float(value)]
+    if isinstance(value, dict):
+        return [x for v in value.values() for x in _numeric_leaves(v)]
+    if isinstance(value, (list, tuple)):
+        return [x for v in value for x in _numeric_leaves(v)]
+    return []
 
 
 def make_reply(text: str = "", tool_calls: Optional[list[dict[str, Any]]] = None) -> ModelReply:

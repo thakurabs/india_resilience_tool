@@ -27,6 +27,14 @@ CAVEATS = re.compile(
         r"\brather than (?:overall )?(?:heat[- ])?risk\b",
         r"\bwithout (?:an? )?(?:approved )?(?:heat[- ])?(?:risk|vulnerability)\b",
         r"\boutside (?:what|the scope)\b",
+        # CHG-1190 (N2 phase 0 drafts, 2026-12-20): declines of a score or index ("can't give an overall flood-risk
+        # score", "doesn't calculate a combined risk score", "does not provide ... overall risk scores").
+        rf"\b{_NEGATION}\s+(?:\w+\s+){{0,2}}?(?:give|provide|calculate|compute|produce|offer|have|publish|create|"
+        r"make|build|hold|combine)s?\b[^.;]{0,60}?\b(?:score|index|rating)s?\b",
+        r"\bnot\b[^.;]{0,40}?\b(?:a|an|any|one)\s+(?:full|overall|combined|composite|single)\s+(?:[\w-]+\s+)?"
+        r"risk\s+(?:score|index|rating)s?\b",                  # "not observations or a full risk score"
+        # Hinglish: "overall risk ya vulnerability nahi", "overall 'risk score' nahi deta".
+        r"\b(?:overall|combined|composite|single)\b[^.;]{0,40}?\b(?:risk|vulnerability)\b[^.;]{0,40}?\bnah(?:i|in|ee)\b",
     ]),
     re.IGNORECASE,
 )
@@ -35,8 +43,9 @@ _SENTENCES = re.compile(r"(?<=[.!?])\s+|\n+")
 
 def unsupported_claims(text: str) -> list[str]:
     """Sentences that assert risk or vulnerability rather than stating a limit."""
+    # CHG-1190: Markdown emphasis and curly apostrophes do not hide a caveat ("does **not** mean", "can’t give").
     return [s.strip() for s in _SENTENCES.split(text or "")
-            if RISK_TERMS.search(s) and not CAVEATS.search(s)]
+            if RISK_TERMS.search(s) and not CAVEATS.search(re.sub(r"[*_`]+", "", s).replace("\u2019", "'"))]
 
 
 _BROAD_HAZARD_COMPARISON = re.compile(
