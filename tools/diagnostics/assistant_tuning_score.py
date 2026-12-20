@@ -195,7 +195,11 @@ def score_answer(item: dict[str, Any], answer: Any, defaults: Optional[dict[str,
     selection_ok = all(f["value"] and f["label"] for f in selections.values()) if selections else None
     # Journey labels (CHG-1108): checked on answers and briefings only.
     answered = answer.kind in ("analysis", "briefing") and plan is not None
-    level_ok = getattr(plan, "level", None) == item["expect_level"] if answered and item.get("expect_level") else None
+    # A label may list several acceptable levels (a one-block district matches both, user decision 2026-12-13 (9));
+    # comparing a list with == never matched, so every such item failed its level check (CHG-1186).
+    expect_level = item.get("expect_level")
+    level_ok = ((getattr(plan, "level", None) in expect_level if isinstance(expect_level, list)
+                 else getattr(plan, "level", None) == expect_level) if answered and expect_level else None)
     place_ok = (place_matches(item["expect_place"], getattr(plan, "places", None))
                 if answered and item.get("expect_place") else None)
     scope_ok = scope_matches(item["expect_scope"], plan) if answered and item.get("expect_scope") else None

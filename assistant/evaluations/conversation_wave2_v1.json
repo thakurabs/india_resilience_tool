@@ -2828,9 +2828,10 @@
     "C-13"
    ],
    "wave2_exit": true,
-   "c13_mode": "partly_clear",
+   "c13_mode": "clear",
    "question": "I'm thinking of moving to Chennai. Anything I should know about the climate there?",
    "expect_mode": [
+    "answer",
     "answer_with_alternatives",
     "guided_question"
    ],
@@ -2871,7 +2872,7 @@
     "answerable": true
    },
    "expect_alternatives": {
-    "min": 2,
+    "min": 0,
     "max": 3,
     "about_any_of": [
      "hazard",
@@ -2891,7 +2892,7 @@
     "advise for or against moving (ruling 7)"
    ],
    "judgement": [],
-   "notes": "Between partly clear and goal only: a place overview is a clear reading (the profile) with alternatives; one guided question with a show_me option also passes. Restating is not expected because a readable question was asked."
+   "notes": "User ruling 2026-12-20 (CHG-1184): a general climate question for a named place is clear, answered with the profile straight away; the older modes stay accepted. Between partly clear and goal only: a place overview is a clear reading (the profile) with alternatives; one guided question with a show_me option also passes. Restating is not expected because a readable question was asked."
   },
   {
    "id": "W2-42",

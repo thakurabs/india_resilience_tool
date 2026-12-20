@@ -65,6 +65,8 @@ FAMILIES = tuple(sorted({card.family for card in CARDS}))
 COMPARATORS = ("≥", ">", "≤", "<")
 MAX_REVISIONS = 2
 MAX_LIMIT = 50
+#: Places one comparison takes (user decision 2026-12-13: two to five, C-09).
+MAX_COMPARE_PLACES = 5
 CARD_SHORTLIST = 10
 SCENARIOS = ("historical", "ssp245", "ssp585")
 
@@ -517,6 +519,8 @@ class Plan:
     term_reading: Optional[str] = None
     #: A comparison of places with no single hazard named: the all-hazard fingerprint, no metric step (C-09).
     all_hazards: bool = False
+    #: Hazard groups a fingerprint follow-up narrowed to (heat, rain, drought, cold, sea); [] for every column (CHG-1185).
+    fingerprint_groups: list[str] = field(default_factory=list)
     #: Where each site the user gave with coordinates fell (``sites.Placement``; C-07, wave 3).
     site_placements: list[Any] = field(default_factory=list)
     #: Every placed site given so far in the conversation, carried from plan to plan, so a later turn can name a site
@@ -814,12 +818,26 @@ class Planner:
         if plan.kind != "analysis" or plan.task not in METRIC_TASKS:
             return plan, []
         earlier_one_measure = turn.previous is not None and turn.previous.metrics and not turn.previous.all_hazards
+        from india_resilience_tool.assistant.fingerprint import COLUMNS, ON_REQUEST
+        fingerprint_slugs = {slug for _, slug, _ in (*COLUMNS, *ON_REQUEST.values())}
+        named = named_metric(turn.words, self.catalogue)
+        earlier_fingerprint = (turn.previous is not None and turn.previous.all_hazards and plan.task == "compare_places"
+                               and len(plan.places) >= 2 and (named is None or named.slug in fingerprint_slugs))
+        if earlier_fingerprint:
+            # A follow-up to a hazard fingerprint that still compares places keeps the fingerprint (R-3): its columns
+            # narrow to the hazard groups the user named, with hot nights and humid heat added on request (R-3 point
+            # 6). The measures stay the fixed fingerprint ones; code chooses none (CHG-1185).
+            plan.all_hazards = True
+            plan.fingerprint_groups = sorted(hazard_groups(plan.families))
+            plan.metrics = [self.catalogue[slug] for slug in self.fingerprint_slugs(plan) if slug in self.catalogue]
+            trace.append({"step": "all_hazards", "places": [p.label for p in plan.places],
+                          "groups": plan.fingerprint_groups, "follow_up": True})
+            return plan, []
         if (plan.task == "compare_places" and len(hazard_groups(plan.families)) not in (1, 2)
-                and named_metric(turn.words, self.catalogue) is None and not earlier_one_measure):
+                and named is None and not earlier_one_measure):
             # Places compared with no single hazard named (no hazard group, or three or more): the all-hazard
             # fingerprint, with no metric step (C-09, wave 3). Structural: the plan's own hazard groups.
             plan.all_hazards = True
-            from india_resilience_tool.assistant.fingerprint import COLUMNS
             plan.metrics = [self.catalogue[slug] for _, slug, _ in COLUMNS if slug in self.catalogue]
             trace.append({"step": "all_hazards", "places": [p.label for p in plan.places]})
             return plan, []
@@ -864,9 +882,11 @@ class Planner:
         "result yet (at most whether you can help); a question asking which actions, interventions or policies to "
         "take is clear, not goal_only; "
         "partly_clear when the question names no specific measure, only a broad hazard (heat, rain, drought, "
-        "flooding) or no hazard at all, so different measures, periods or comparisons would give different "
+        "flooding), or no hazard and no place, so different measures, periods or comparisons would give different "
         "answers; clear when it names a specific measure (for example days above 35 °C, hot nights, the wettest "
-        "five days, drought months) or asks what a term means; show_me when the user asks you to just show "
+        "five days, drought months) or asks what a term means; also clear when it asks about the climate or hazards in "
+        "general for a named place without singling out one hazard, which that place's full hazard profile answers "
+        "(user ruling 2026-12-20); show_me when the user asks you to just show "
         "something or to choose for them.\n"
         "need: for goal_only or show_me, the user's purpose in a few of their own words, else null.\n"
         "families: the hazard groups the message names or clearly means, from: {families}; [] when it names none.\n"
@@ -1207,6 +1227,11 @@ class Planner:
             named = _named_states(turn.words, known_states)
             if named:
                 return [f"the user named {named[0]}: put it in state (state is null only for all of India)"], None
+        if level == "block" and task == "spatial_agreement":
+            # Model agreement is published for districts only, but a block ranking reports how often each listed block
+            # stays on the list model by model: a block-level stability question runs as that ranking instead of
+            # silently answering for districts (CHG-1186; W3-29 class).
+            task = plan.task = "rank"
         if level == "block" and task not in ("rank", "screen") and task not in BLOCK_PLACE_TASKS:
             # Task works on districts only: code sets the level (S3, CHG-1164; was a send-back, J3-08).
             level = "district"
@@ -1254,6 +1279,15 @@ class Planner:
             if len(picked) == 1 and one_name:  # only when the options are all the same ambiguous name
                 places = plan.places = list(dict.fromkeys([*places, *picked]))
                 options = []
+        distinct = list(dict.fromkeys(p.label for p in places))
+        if task in ("compare_places", "fingerprint") and len(distinct) > MAX_COMPARE_PLACES:
+            # A comparison takes two to five places (user decision 2026-12-13, C-09); more is a count, not a reading,
+            # so code asks which ones instead of comparing them all or dropping some silently (CHG-1185).
+            return [], Plan("clarify", task=task, places=places, state=state, level=level,
+                            families=list(plan.families),
+                            clarify_question=(f"IRT compares up to {MAX_COMPARE_PLACES} places at a time, and this "
+                                              f"would make {len(distinct)}: {', '.join(distinct)}. Which "
+                                              f"{MAX_COMPARE_PLACES} should I compare?"))
         if options:
             return [], Plan("clarify", task=task, places=places, state=state, level=level,
                             clarify_question="Which place do you mean?", clarify_options=options[:6])
@@ -1609,6 +1643,11 @@ class Planner:
         cards = shortlist_cards(turn.words, [family], self.catalogue)
         return [self.catalogue[c.slug].name for c in cards
                 if c.family == family and c.slug != metrics[0].slug][:3]
+
+    def fingerprint_slugs(self, plan: Plan) -> list[str]:
+        """The measures of a fingerprint plan's columns (CHG-1185)."""
+        from india_resilience_tool.assistant.fingerprint import select_columns
+        return [slug for _, slug, _ in select_columns(self.catalogue, plan.families, set(plan.fingerprint_groups))]
 
     def _kept_metrics(self, plan: Plan, turn: Turn) -> list[str]:
         """The previous answer's metrics when a follow-up changes neither the hazard nor the task, else [].

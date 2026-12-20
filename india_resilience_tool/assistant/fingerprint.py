@@ -45,6 +45,27 @@ ON_REQUEST: dict[str, tuple[str, str, bool]] = {
     "night-time heat": ("Hot nights", "tasmin_tropical_nights_gt25", True),
     "humid heat": ("Humid heat", "twb_annual_max", True),
 }
+def select_columns(catalogue: Any, extra_families: tuple[str, ...] | list[str] = (),
+                   groups: Optional[set[str]] = None) -> list[tuple[str, str, bool]]:
+    """The fingerprint columns: the R-3 columns in the catalogue, narrowed to hazard ``groups`` when given
+    (heat, rain, drought, cold, sea; CHG-1185), plus hot nights and humid heat when their families are named
+    (R-3 point 6). A narrowing that would leave no column keeps them all."""
+    from india_resilience_tool.assistant.metric_cards import CARDS_BY_SLUG
+    from india_resilience_tool.assistant.need_finding import HAZARD_GROUPS
+
+    def group(slug: str) -> Optional[str]:
+        family = CARDS_BY_SLUG[slug].family if slug in CARDS_BY_SLUG else None
+        return next((g.key for g in HAZARD_GROUPS if family in g.families), None)
+
+    cols = [c for c in COLUMNS if c[1] in catalogue]
+    if groups:
+        cols = [c for c in cols if group(c[1]) in groups] or cols
+    for family in extra_families:
+        if family in ON_REQUEST and ON_REQUEST[family][1] in catalogue and ON_REQUEST[family] not in cols:
+            cols.insert(1 if cols else 0, ON_REQUEST[family])
+    return cols
+
+
 BAND_WORDS = {1: "lowest fifth", 2: "second fifth", 3: "middle fifth", 4: "fourth fifth", 5: "highest fifth",
               6: "beyond the 1990-2010 range"}
 AGREEMENT_SHARE = 2 / 3
@@ -260,13 +281,10 @@ class FingerprintBuilder:
                     except (FileNotFoundError, KeyError, ValueError, OSError):
                         continue
 
-    def columns(self, extra_families: tuple[str, ...] = ()) -> list[tuple[str, str, bool]]:
-        """The R-3 columns in the catalogue, plus on-request families the user named."""
-        cols = [c for c in COLUMNS if c[1] in self.catalogue]
-        for family in extra_families:
-            if family in ON_REQUEST and ON_REQUEST[family][1] in self.catalogue:
-                cols.insert(1, ON_REQUEST[family])
-        return cols
+    def columns(self, extra_families: tuple[str, ...] = (),
+                groups: Optional[set[str]] = None) -> list[tuple[str, str, bool]]:
+        """The R-3 columns in the catalogue, narrowed to ``groups``, plus on-request families the user named."""
+        return select_columns(self.catalogue, extra_families, groups)
 
     def model_period_values(self, slug: str, places: list[Any], scenario: str, period: str) -> dict[str, list[float]]:
         """Each place's per-model period means for one window (the models the published median uses)."""
@@ -284,10 +302,11 @@ class FingerprintBuilder:
         return out
 
     def build(self, places: list[Any], *, scenario: str, period: str, statistic: str = DEFAULTS["statistic"],
-              extra_families: tuple[str, ...] = (), with_agreement: bool = True) -> FingerprintTable:
+              extra_families: tuple[str, ...] = (), with_agreement: bool = True,
+              groups: Optional[set[str]] = None) -> FingerprintTable:
         """The fingerprint for ``places`` (all at one level) for the chosen selection."""
         level = places[0].level
-        columns = self.columns(extra_families)
+        columns = self.columns(extra_families, groups)
         cells: dict[tuple[str, str], Cell] = {}
         notes: list[str] = []
         for hazard, slug, banded in columns:

@@ -214,3 +214,14 @@ def test_a_briefings_selections_are_scored_like_an_analysis() -> None:
                        origins={"scenario": Choice("ssp585", "model")})
     briefing.briefing = None
     assert score_answer(item, briefing, DEFAULTS)["selection_ok"] is True
+
+
+def test_a_label_listing_two_levels_accepts_either() -> None:
+    # Regression guard (wave 3 exit 2026-12-20): a list label was compared with ==, so a one-block district
+    # (user decision 2026-12-13 (9): district and block both right) always failed its level check (CHG-1186).
+    item = {"id": "Z9", "question": "q", "expect_kind": "analysis", "expect_tasks": ["rank"], "expect_metrics": None,
+            "expect_level": ["district", "block"]}
+    assert score_answer(item, _answer(level="district"))["level_ok"] is True
+    assert score_answer(item, _answer(level="block"))["level_ok"] is True
+    one = {**item, "expect_level": "block"}
+    assert score_answer(one, _answer(level="district"))["level_ok"] is False

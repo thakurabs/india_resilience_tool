@@ -1523,7 +1523,8 @@ class Assistant:
     def _all_hazards(self, plan: Plan) -> ops.OperationResult:
         """Two to five places on the hazard fingerprint: per hazard what differs and how sure (C-08/C-09, wave 3)."""
         builder = self.fingerprint
-        table = builder.build(plan.places, scenario=plan.scenario, period=plan.period, statistic=plan.statistic)
+        table = builder.build(plan.places, scenario=plan.scenario, period=plan.period, statistic=plan.statistic,
+                              extra_families=tuple(plan.families), groups=set(plan.fingerprint_groups) or None)
         lines = fp.comparison_lines(table, builder.order_agreement(table))
         when = selection_words(plan.scenario, plan.period)
         finding = (f"Hazard by hazard for {when} (each hazard on its own; they are never added together):\n"

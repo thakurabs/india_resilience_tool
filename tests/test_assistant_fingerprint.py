@@ -86,3 +86,38 @@ def test_direction_words_are_neutral_and_count_aware() -> None:
     assert direction_words(12.0, 5.0, "days/year") == "more than"
     assert direction_words(160.0, 150.0, "mm") == "higher than"
     assert direction_words(1.04, 0.96, "°C") == "the same as"  # equal at the one decimal shown
+
+
+# ----- follow-ups to a fingerprint and the five-place limit (CHG-1185) --------------------------------
+def test_a_follow_up_narrowing_a_fingerprint_keeps_it_with_only_that_hazard(bundle) -> None:  # noqa: F811
+    # Wave 3 exit 2026-12-20: "just the heat side" after an all-hazard comparison fell back to a plain comparison
+    # with a model-chosen measure (W3-03 class). The fingerprint stays, narrowed to the named hazard group.
+    model = ScriptedModel([{"task": "compare_places", "places": ["Nagpur", "Kota"], "families": []},
+                           {"task": "compare_places", "places": ["Nagpur", "Kota"], "families": ["daytime heat"],
+                            "follow_up_changes": ["hazard"]}])
+    assistant = Assistant(model, bundle, slugs=(*METRICS, FLOOD), warm_up=False, read_clarity=False)
+    first = assistant.ask("Nagpur or Kota: which is safer from climate?")
+    second = assistant.ask("Just the heat side please.", previous=first.remember_plan(None))
+    assert second.plan.all_hazards and second.plan.fingerprint_groups == ["heat"]
+    assert [m.slug for m in second.plan.metrics] == [SLUG]
+    assert second.table["columns"] == ["place", "Heat"]
+    assert not any(step["step"] == "metrics" for step in second.trace) and not model.replies
+
+
+def test_fingerprint_columns_narrow_by_group_and_add_on_request_heat_columns() -> None:
+    from india_resilience_tool.assistant.fingerprint import COLUMNS, ON_REQUEST, select_columns
+    catalogue = {slug: None for _, slug, _ in (*COLUMNS, *ON_REQUEST.values())}
+    heat = select_columns(catalogue, ("daytime heat", "night-time heat", "humid heat"), {"heat"})
+    assert {slug for _, slug, _ in heat} == {SLUG, "tasmin_tropical_nights_gt25", "twb_annual_max"}
+    assert [c[1] for c in select_columns(catalogue)] == [slug for _, slug, _ in COLUMNS]   # no narrowing: all six
+    assert select_columns(catalogue, (), {"no-such-group"}) == list(COLUMNS)              # never an empty table
+
+
+def test_a_comparison_over_the_place_limit_asks_which_places(bundle, monkeypatch) -> None:  # noqa: F811
+    from india_resilience_tool.assistant import planner
+    monkeypatch.setattr(planner, "MAX_COMPARE_PLACES", 2)   # the bundle has five districts; the rule is the count
+    model = ScriptedModel([{"task": "compare_places", "places": ["Nagpur", "Wardha", "Kota"],
+                            "state": None, "families": []}])
+    assistant = Assistant(model, bundle, slugs=(*METRICS, FLOOD), warm_up=False, read_clarity=False)
+    answer = assistant.ask("Compare Nagpur, Wardha and Kota across every hazard.")
+    assert answer.kind == "clarify" and "up to 2 places" in answer.text and "Which 2" in answer.text
