@@ -32,6 +32,11 @@ from india_resilience_tool.assistant.llm import OllamaModel, parse_think
 from india_resilience_tool.assistant.loop import Answer, Assistant
 from india_resilience_tool.assistant.step_view import step_lines
 
+#: Default model for the CLI and the phone bridge (user decision 2026-12-20, CHG-1183): Qwen 3.8 27B with thinking off
+#: led GPT-OSS 20B on the regression, wave 2, probe and wave 3 held-out sets, with no errors and a p90 of about 11 s.
+DEFAULT_MODEL = "qwen3.8:27b"
+DEFAULT_THINK = "false"
+
 
 def _format_table(table: dict) -> str:
     columns = table["columns"]
@@ -318,8 +323,8 @@ def main(argv: Optional[list[str]] = None) -> int:
             stream.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description="IRT assistant prototype (heat metrics, districts).")
     parser.add_argument("question", nargs="?", help="Question to answer")
-    parser.add_argument("--model", default="gpt-oss:20b")
-    parser.add_argument("--think", default="low",
+    parser.add_argument("--model", default=DEFAULT_MODEL, help=f"Ollama model (default {DEFAULT_MODEL}; gpt-oss:20b with --think low is the alternative)")
+    parser.add_argument("--think", default=DEFAULT_THINK,
                         help="Thinking level passed to Ollama (gpt-oss: low/medium/high; Qwen: true/false)")
     parser.add_argument("--chat", action="store_true", help="Interactive session; follow-ups reuse the previous plan")
     parser.add_argument("--json", action="store_true", help="Print the full answer as JSON")

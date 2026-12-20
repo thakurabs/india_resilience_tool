@@ -324,7 +324,7 @@ line gives the fullest call and the totals. Every call starts from a fresh promp
 previous plan, not the chat), so the window does not fill up over a conversation. `--color never` or
 `NO_COLOR` gives plain text; piped output and `--json` are always plain.
 
-**From a phone (CHG-1178).** `tools\runs\ask_irt_cli.ps1 -Phone -Qwen` answers questions posted to one
+**From a phone (CHG-1178).** `tools\runs\ask_irt_cli.ps1 -Phone` answers questions posted to one
 private [ntfy](https://ntfy.sh) topic instead of this window (`india_resilience_tool.assistant.ntfy_bridge`). The
 machine connects out to ntfy.sh and listens, so nothing is opened to the outside. On the phone, install the
 ntfy app, subscribe to the topic printed at start-up (kept in `~/.irt_ask_ntfy_topic`; `--new-topic` makes a new
@@ -336,12 +336,13 @@ sender, so about 80 questions. `IRT_NTFY_SERVER` and `IRT_NTFY_TOKEN` point it a
 logged with the caller `ntfy`. Ollama and the machine must stay on.
 
 From Windows PowerShell, the launcher sets the data folder (default `C:\irt_data\processed_optimised`),
-finds the `irt` python and starts a chat; `-Qwen` switches to `qwen3.8:27b` with thinking off, and any
+finds the `irt` python and starts a chat with the default model, `qwen3.8:27b` with thinking off (CHG-1183, chosen
+2026-12-20 after the wave 3 exit); `-GptOss` switches to `gpt-oss:20b` with low thinking, and any
 other arguments go to the CLI:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools/runs/ask_irt_cli.ps1
-powershell -ExecutionPolicy Bypass -File tools/runs/ask_irt_cli.ps1 -Qwen
+powershell -ExecutionPolicy Bypass -File tools/runs/ask_irt_cli.ps1 -GptOss
 powershell -ExecutionPolicy Bypass -File tools/runs/ask_irt_cli.ps1 --json --trace "Profile Nagpur"
 ```
 

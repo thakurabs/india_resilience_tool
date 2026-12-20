@@ -12,16 +12,17 @@
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File tools/runs/ask_irt_cli.ps1
 .EXAMPLE
-    powershell -ExecutionPolicy Bypass -File tools/runs/ask_irt_cli.ps1 -Qwen
+    powershell -ExecutionPolicy Bypass -File tools/runs/ask_irt_cli.ps1 -GptOss   # the alternative model
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File tools/runs/ask_irt_cli.ps1 --json --trace "Profile Nagpur"
 .EXAMPLE
-    powershell -ExecutionPolicy Bypass -File tools/runs/ask_irt_cli.ps1 -Phone -Qwen   # ask from the ntfy phone app
+    powershell -ExecutionPolicy Bypass -File tools/runs/ask_irt_cli.ps1 -Phone   # ask from the ntfy phone app
 #>
 # Positional binding off: a question or --json must never bind to -DataRoot (CHG-1173).
 [CmdletBinding(PositionalBinding = $false)]
 param(
-    [switch]$Qwen,               # qwen3.8:27b with thinking off instead of gpt-oss:20b low
+    [switch]$Qwen,               # qwen3.8:27b with thinking off (the default since CHG-1183; kept for old commands)
+    [switch]$GptOss,             # gpt-oss:20b with low thinking instead of the default Qwen (CHG-1183)
     [switch]$Phone,              # answer questions from the ntfy phone app instead of this window (CHG-1178)
     [string]$DataRoot = "",      # overrides IRT_PROCESSED_OPTIMISED_ROOT for this run
     [Parameter(ValueFromRemainingArguments = $true)]
@@ -52,7 +53,8 @@ if (-not $Python) {
 }
 
 $Arguments = @()
-if ($Qwen) { $Arguments += @("--model", "qwen3.8:27b", "--think", "false") }
+if ($GptOss) { $Arguments += @("--model", "gpt-oss:20b", "--think", "low") }
+elseif ($Qwen) { $Arguments += @("--model", "qwen3.8:27b", "--think", "false") }
 if ($CliArgs) { $Arguments += $CliArgs } elseif (-not $Phone) { $Arguments += "--chat" }
 $Module = if ($Phone) { "india_resilience_tool.assistant.ntfy_bridge" } else { "india_resilience_tool.assistant.cli" }
 

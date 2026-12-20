@@ -34,7 +34,7 @@ from typing import Any, Iterable, Optional
 
 import requests
 
-from india_resilience_tool.assistant.cli import render
+from india_resilience_tool.assistant.cli import DEFAULT_MODEL, DEFAULT_THINK, render
 from india_resilience_tool.assistant.llm import OllamaModel, parse_think
 from india_resilience_tool.assistant.loop import Answer, Assistant
 
@@ -191,8 +191,8 @@ def main(argv: Optional[list[str]] = None) -> int:
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description="Ask IRT from a phone through an ntfy topic (CHG-1178).")
-    parser.add_argument("--model", default="gpt-oss:20b")
-    parser.add_argument("--think", default="low", help="gpt-oss: low/medium/high; Qwen: true/false")
+    parser.add_argument("--model", default=DEFAULT_MODEL)
+    parser.add_argument("--think", default=DEFAULT_THINK, help="gpt-oss: low/medium/high; Qwen: true/false")
     parser.add_argument("--server", default=os.environ.get("IRT_NTFY_SERVER", DEFAULT_SERVER))
     parser.add_argument("--topic-file", type=Path, default=TOPIC_FILE,
                         help=f"Where the private topic name is kept (default {TOPIC_FILE}; created when missing)")
