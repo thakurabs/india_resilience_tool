@@ -13,7 +13,8 @@ stops the streaming and ``--quiet`` shows the answer only. In a terminal it is d
 rich (CHG-1174): ✓ passed, ↻ sent back, ✗ gave up, reasoning dim, the answer as Markdown with a table;
 ``--color never`` (or ``NO_COLOR``) gives plain text, and piped output is always plain.
 
-CHG-1195/1196 (in a colour terminal): ``--chat`` opens with the Ask IRT splash (``splash.py``; ``--no-splash``).
+CHG-1195/1196 (in a colour terminal): ``--chat`` opens with the Ask IRT picture (``splash.py``; ``--no-splash``;
+not animated since CHG-1201, and not drawn at all with ``--backdrop``, where the terminal's background shows it).
 The chat is the main thing on screen: the user's turn carries a yellow "You" tag, the answer sits in a sky-blue
 "Ask IRT" box in bright text (colours from the IRT logo), and everything behind the scenes is grey. The model's
 stream shows on one grey line that updates in place and is cleared when the call ends, so the reply is not
@@ -450,7 +451,9 @@ def main(argv: Optional[list[str]] = None) -> int:
         agent = ToolAgent(assistant)
     if args.chat and styled and not args.quiet and not args.no_splash:
         from india_resilience_tool.assistant import splash  # CHG-1195: colour terminals only
-        splash.play(out, backdrop=args.backdrop)
+        # CHG-1201 (user, 2026-12-21): no start-up animation. The backdrop profile already shows the picture, so
+        # nothing is drawn there; other terminals get the still picture once.
+        splash.play(out, seconds=0, backdrop=args.backdrop)
     if args.trace or args.chat:
         out.print(Text(assistant.sources_report(), style=QUIETER if styled else "dim"))  # bundle and daily series read (CHG-1046)
         out.print(Text(f"Model {args.model}, thinking {args.think}, context window {num_ctx:,} tokens"

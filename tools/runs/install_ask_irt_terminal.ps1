@@ -4,8 +4,8 @@
 
 .DESCRIPTION
     Writes one JSON fragment to %LOCALAPPDATA%\Microsoft\Windows Terminal\Fragments\AskIRT\ask_irt.json. The user's own
-    settings.json is not touched. The profile runs tools\runs\ask_irt_cli.ps1 --agent --chat --backdrop: the start-up
-    animation fades into the background picture (india_resilience_tool\assistant\assets\ask_irt_backdrop.png), which
+    settings.json is not touched. The profile runs tools\runs\ask_irt_cli.ps1 --agent --chat --backdrop: the
+    background picture (india_resilience_tool\assistant\assets\ask_irt_backdrop.png), shown faint,
     stays behind the chat at -Opacity. Windows Terminal reads fragments when it starts: open a new window, then pick
     "Ask IRT" from the tab menu or run: wt -p "Ask IRT".
 

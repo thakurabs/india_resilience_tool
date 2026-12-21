@@ -324,17 +324,17 @@ line gives the fullest call and the totals. Every call starts from a fresh promp
 previous plan, not the chat), so the window does not fill up over a conversation. `--color never` or
 `NO_COLOR` gives plain text; piped output and `--json` are always plain.
 
-Since CHG-1195/1196 the chat is the main thing on screen, in the IRT logo's colours. `--chat` opens with a short
-"Ask IRT" splash (white "Ask" beside the logo, drawn in terminal half-blocks, then a still copy above the chat;
-`--no-splash` skips it; colour terminals only, needs Pillow). Your turn carries a yellow **You** tag; the answer
+Since CHG-1195/1196 the chat is the main thing on screen, in the IRT logo's colours. `--chat` opens with the
+"Ask IRT" picture (white "Ask" beside the logo, drawn in terminal half-blocks above the chat; `--no-splash` skips
+it; colour terminals only, needs Pillow). Since CHG-1201 it is not animated. Your turn carries a yellow **You** tag; the answer
 sits in a sky-blue **Ask IRT** box in bright text, with its tables and grey "Based on" lines; everything behind
 the scenes (steps, timings, context meters, notes) is grey. The model's stream shows on one grey line that is
 cleared when the call ends, so a reply is not printed twice; captured or piped stderr keeps the full labelled
 stream.
 
 **Ask IRT in its own terminal profile (CHG-1198, Windows Terminal).** To keep the hologram in the background, add
-an "Ask IRT" profile whose background picture is the splash, shown faint; the start-up animation then fades into it
-and the chat scrolls over it. The installer writes one fragment file and leaves your `settings.json` alone:
+an "Ask IRT" profile whose background picture is the splash, shown faint, with the chat scrolling over it (nothing
+is drawn at start-up in this profile). The installer writes one fragment file and leaves your `settings.json` alone:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools/runs/install_ask_irt_terminal.ps1 -DryRun   # show, write nothing
@@ -343,8 +343,8 @@ wt -p "Ask IRT"                                                                 
 powershell -ExecutionPolicy Bypass -File tools/runs/install_ask_irt_terminal.ps1 -Remove   # take it away
 ```
 
-`-Opacity 0.15` makes the picture fainter. Other terminals have no background pictures; there the splash leaves a
-still copy above the chat instead.
+`-Opacity 0.15` makes the picture fainter. Other terminals have no background pictures; there the picture is printed once
+above the chat instead.
 
 **From a phone (CHG-1178).** `tools\runs\ask_irt_cli.ps1 -Phone` answers questions posted to one
 private [ntfy](https://ntfy.sh) topic instead of this window (`india_resilience_tool.assistant.ntfy_bridge`). The
