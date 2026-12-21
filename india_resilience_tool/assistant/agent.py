@@ -161,6 +161,7 @@ class ToolAgent:
                                                        for entry in self.catalogue.values()) else set()))
         self.facts: list[Fact] = []
         self.turns = 0
+        self._calls = 0  # tool calls in the current turn, send-back included (CHG-1194)
         self.reset()
 
     # ----- conversation -------------------------------------------------------------------------------
@@ -236,38 +237,46 @@ class ToolAgent:
         turn_start = len(self.messages)
         self.messages.append({"role": "user", "content": question})
         outcomes: list[ToolOutcome] = []
-        calls = 0
+        self._calls = 0
         text = ""
         try:
-            while True:
-                over = calls >= MAX_TOOL_CALLS or time.perf_counter() - started > TIME_BUDGET_SECONDS
-                reply = self.model.chat(self.messages, tools=None if over else self.tools)
-                step({"step": "agent", "attempt": len([t for t in trace if t["step"] == "agent"]) + 1,
-                      **reply.trace_metrics(), "tool_calls": [c["name"] for c in reply.tool_calls]})
-                if not reply.tool_calls or over:
-                    text = reply.text.strip()
-                    self.messages.append({"role": "assistant", "content": reply.text})
-                    break
-                self.messages.append({"role": "assistant", "content": reply.text,
-                                      "tool_calls": [{"function": {"name": c["name"], "arguments": c["arguments"]}}
-                                                     for c in reply.tool_calls]})
-                for call in reply.tool_calls:
-                    calls += 1
-                    tool_started = time.perf_counter()
-                    outcome = self.run_tool(call["name"], call["arguments"], question)
-                    outcomes.append(outcome)
-                    self.allowed += outcome.allowed
-                    self.facts += outcome.facts
-                    step({"step": "tool", "name": outcome.name, "arguments": outcome.arguments,
-                          "seconds": round(time.perf_counter() - tool_started, 2),
-                          **({"errors": [outcome.error]} if outcome.error else {})})
-                    self.messages.append({"role": "tool", "tool_name": outcome.name,
-                                          "content": json.dumps(outcome.payload, ensure_ascii=False, default=str)})
-            text, bad, problems = self._check_reply(text, outcomes, step)
+            text = self._converse(question, outcomes, step, trace, started)
+            text, bad, problems = self._check_reply(text, outcomes, step, question=question, trace=trace,
+                                                    started=started)
         except ModelError as exc:
             step({"step": "agent", "error": str(exc)})
             text, bad, problems = "", [], [str(exc)]
         return self._answer(text, bad, problems, outcomes, trace, started, turn_start=turn_start, question=question)
+
+    def _converse(self, question: str, outcomes: list[ToolOutcome], step: Callable[[dict[str, Any]], None],
+                  trace: list[dict[str, Any]], started: float) -> str:
+        """Let the model call tools until it writes a reply; the reply is added to the history and returned.
+
+        The tool-call cap and time budget count across the whole turn (``self._calls``), send-back included.
+        """
+        while True:
+            over = self._calls >= MAX_TOOL_CALLS or time.perf_counter() - started > TIME_BUDGET_SECONDS
+            reply = self.model.chat(self.messages, tools=None if over else self.tools)
+            step({"step": "agent", "attempt": len([t for t in trace if t["step"] == "agent"]) + 1,
+                  **reply.trace_metrics(), "tool_calls": [c["name"] for c in reply.tool_calls]})
+            if not reply.tool_calls or over:
+                self.messages.append({"role": "assistant", "content": reply.text})
+                return reply.text.strip()
+            self.messages.append({"role": "assistant", "content": reply.text,
+                                  "tool_calls": [{"function": {"name": c["name"], "arguments": c["arguments"]}}
+                                                 for c in reply.tool_calls]})
+            for call in reply.tool_calls:
+                self._calls += 1
+                tool_started = time.perf_counter()
+                outcome = self.run_tool(call["name"], call["arguments"], question)
+                outcomes.append(outcome)
+                self.allowed += outcome.allowed
+                self.facts += outcome.facts
+                step({"step": "tool", "name": outcome.name, "arguments": outcome.arguments,
+                      "seconds": round(time.perf_counter() - tool_started, 2),
+                      **({"errors": [outcome.error]} if outcome.error else {})})
+                self.messages.append({"role": "tool", "tool_name": outcome.name,
+                                      "content": json.dumps(outcome.payload, ensure_ascii=False, default=str)})
 
     # ----- the reply and its checks -------------------------------------------------------------------
     def problems(self, text: str, outcomes: list[ToolOutcome]) -> tuple[list[str], list[str]]:
@@ -299,21 +308,36 @@ class ToolAgent:
             record["flagged_sentences"] = unsupported_claims(text)
         return record
 
-    def _check_reply(self, text: str, outcomes: list[ToolOutcome],
-                     step: Callable[[dict[str, Any]], None]) -> tuple[str, list[str], list[str]]:
-        """Guardrail 1: check the reply; send it back once; return (text, bad numbers, problems left)."""
+    def _check_reply(self, text: str, outcomes: list[ToolOutcome], step: Callable[[dict[str, Any]], None], *,
+                     question: str = "", trace: Optional[list[dict[str, Any]]] = None,
+                     started: Optional[float] = None) -> tuple[str, list[str], list[str]]:
+        """Guardrail 1: check the reply; send it back once; return (text, bad numbers, problems left).
+
+        CHG-1194: when the numbers fail and no tool returned a result in this turn, the send-back lets the model
+        call tools (P0-02.4: drought rows written from memory, sent back with tools off, ended in "Sorry").
+        """
         text = strip_bracketed_codes(text)
         bad, problems = self.problems(text, outcomes)
         step(self._check_step(1, text, bad, problems))
         if not problems:
             return explain_terms(explain_scenarios(text)), [], []
-        self.messages.append({"role": "user", "content": "(Automatic check, not from the user.) Rewrite your last "
-                                                         "reply: " + " ".join(problems)})
-        reply = self.model.chat(self.messages, tools=None)
-        step({"step": "agent", "attempt": "rewrite", **reply.trace_metrics()})
-        text = strip_bracketed_codes(reply.text.strip())
-        # The check message and the failed draft leave the history; the rewrite stands as the reply.
-        self.messages = self.messages[:-2] + [{"role": "assistant", "content": reply.text}]
+        no_results = not any(o.error is None and o.result is not None for o in outcomes)
+        with_tools = bool(bad) and no_results and trace is not None and started is not None
+        message = "(Automatic check, not from the user.) Rewrite your last reply: " + " ".join(problems)
+        if with_tools:
+            message += (" No tool result in this turn supports these numbers: call a tool for them, or answer "
+                        "without them. The user has not seen your draft; do not apologise for it or mention it.")
+        draft_at = len(self.messages) - 1
+        self.messages.append({"role": "user", "content": message})
+        if with_tools:
+            text = strip_bracketed_codes(self._converse(question, outcomes, step, trace, started))
+        else:
+            reply = self.model.chat(self.messages, tools=None)
+            step({"step": "agent", "attempt": "rewrite", **reply.trace_metrics()})
+            text = strip_bracketed_codes(reply.text.strip())
+            self.messages.append({"role": "assistant", "content": reply.text})
+        # The failed draft and the check message leave the history; tool results and the rewrite stay.
+        del self.messages[draft_at:draft_at + 2]
         bad, problems = self.problems(text, outcomes)
         step(self._check_step(2, text, bad, problems))
         if not problems:

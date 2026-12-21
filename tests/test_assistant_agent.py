@@ -500,3 +500,46 @@ def test_remove_sentences_drops_emptied_list_items() -> None:
     from india_resilience_tool.assistant.agent import remove_sentences
     text = "Intro.\n\n- Kishanganj is at high flood risk.\n- Patna rises.\n\nEnd."
     assert remove_sentences(text, ["- Kishanganj is at high flood risk."]) == "Intro.\n\n- Patna rises.\n\nEnd."
+
+
+# ----- CHG-1194: when no tool ran, the send-back lets the model call one ----------------------------------------
+def test_numbers_without_a_tool_result_are_sent_back_with_tools(bundle: Path) -> None:
+    # Regression guard for P0-02.4: values written from memory were sent back with tools off; the model apologised
+    # with the same numbers and the turn ended in "Sorry". Now it may fetch them.
+    agent, model = _agent(bundle, ["Nagpur has 123 extreme heat days.",
+                                   make_reply(tool_calls=[_call("place_profile", place="Nagpur")]),
+                                   "Nagpur goes from 50 to 80 extreme heat days."])
+    answer = agent.ask("Nagpur heat?")
+    assert answer.text.startswith("Nagpur goes from 50 to 80") and not answer.unverified_numbers
+    check_message = model.calls[1][-1]["content"]
+    assert "call a tool" in check_message and "do not apologise" in check_message
+    assert model.calls[1] is not None and [s["step"] for s in answer.trace].count("tool") == 1
+    # The draft and the check message leave the history; the tool result and the rewrite stay.
+    contents = [str(m.get("content")) for m in agent.messages]
+    assert not any("123" in c or "Automatic check" in c for c in contents)
+    assert any(m["role"] == "tool" for m in agent.messages) and agent.messages[-1]["content"].startswith("Nagpur goes")
+
+
+def test_a_send_back_after_a_tool_result_stays_without_tools(bundle: Path) -> None:
+    agent, model = _agent(bundle, [make_reply(tool_calls=[_call("place_profile", place="Nagpur")]),
+                                   "Nagpur will see 123 extreme heat days.", "Nagpur goes from 50 to 80 extreme heat days."])
+    answer = agent.ask("Nagpur heat?")
+    assert answer.text.startswith("Nagpur goes from 50 to 80")
+    assert "call a tool" not in model.calls[2][-1]["content"]
+
+
+def test_a_follow_up_quoting_earlier_results_is_not_sent_back(bundle: Path) -> None:
+    agent, model = _agent(bundle, [make_reply(tool_calls=[_call("place_profile", place="Nagpur")]),
+                                   "Nagpur reaches 80 days at or above 35 °C.", "So 80 days at or above 35 °C in Nagpur."])
+    agent.ask("Nagpur heat?")
+    answer = agent.ask("remind me how many?")
+    assert answer.text.startswith("So 80 days") and len([s for s in answer.trace if s["step"] == "check"]) == 1
+
+
+def test_a_send_back_with_tools_keeps_the_turns_tool_cap(bundle: Path) -> None:
+    looping = make_reply(tool_calls=[_call("find_places", names=["Nagpur"])])
+    agent, model = _agent(bundle, ["Nagpur has 123 hot days.", *([looping] * MAX_TOOL_CALLS),
+                                   "Nagpur has 456 hot days."])
+    answer = agent.ask("Nagpur heat?")
+    assert [s["step"] for s in answer.trace].count("tool") == MAX_TOOL_CALLS
+    assert answer.text.startswith("Sorry, I could not write a checked reply")

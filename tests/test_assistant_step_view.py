@@ -137,3 +137,37 @@ def test_plain_render_is_unchanged_and_never_has_colour_codes() -> None:
 
     text = render(Answer("analysis", "**Akola** leads.", notes=["A note."], seconds=1.0, trace=[]))
     assert "\033[" not in text and text.startswith("**Akola** leads.") and "- A note." in text
+
+
+def test_collapsed_stream_never_prints_the_reply_a_second_time() -> None:
+    # CHG-1196: in a terminal the stream is one line, cleared when the call ends (the reply was printed twice).
+    import io
+    from rich.console import Console
+    buffer = io.StringIO()
+    console = Console(file=buffer, force_terminal=True, width=100, color_system="truecolor")
+    view = LiveView(stream=True, console=console)
+    assert view.collapse
+    for piece in ("Great ", "question! ", "UNIQUEWORD here."):
+        view.on_token(1, "content", piece)
+    view.on_token(1, "done", "")
+    view.on_step({"step": "agent", "attempt": 1, "seconds": 2.0})
+    assert view._ticker is None
+    final = buffer.getvalue().split("\x1b[2K")[-1]  # what remains after the transient line is cleared
+    assert "UNIQUEWORD" not in final and "Agent" in buffer.getvalue()
+
+
+def test_the_splash_is_never_drawn_in_plain_output(monkeypatch, capsys) -> None:
+    # CHG-1195: piped output, --json and NO_COLOR stay plain (the phase 0 runner and the phone bridge read them).
+    from india_resilience_tool.assistant import cli, splash
+    played = []
+    monkeypatch.setattr(splash, "play", lambda console, seconds=3.0: played.append(console))
+
+    class Stub:
+        def __init__(self, *a, **k):
+            self.num_ctx, self.name = 16384, "stub"
+
+    monkeypatch.setattr(cli, "OllamaModel", Stub)
+    monkeypatch.setattr(cli, "Assistant", lambda *a, **k: type("A", (), {"sources_report": lambda self: "src"})())
+    monkeypatch.setattr("builtins.input", lambda *a: "")
+    assert cli.main(["--chat"]) == 0
+    assert played == [] and "\033[" not in capsys.readouterr().out

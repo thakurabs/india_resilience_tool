@@ -324,6 +324,14 @@ line gives the fullest call and the totals. Every call starts from a fresh promp
 previous plan, not the chat), so the window does not fill up over a conversation. `--color never` or
 `NO_COLOR` gives plain text; piped output and `--json` are always plain.
 
+Since CHG-1195/1196 the chat is the main thing on screen, in the IRT logo's colours. `--chat` opens with a short
+"Ask IRT" splash (white "Ask" beside the logo, drawn in terminal half-blocks, then a still copy above the chat;
+`--no-splash` skips it; colour terminals only, needs Pillow). Your turn carries a yellow **You** tag; the answer
+sits in a sky-blue **Ask IRT** box in bright text, with its tables and grey "Based on" lines; everything behind
+the scenes (steps, timings, context meters, notes) is grey. The model's stream shows on one grey line that is
+cleared when the call ends, so a reply is not printed twice; captured or piped stderr keeps the full labelled
+stream.
+
 **From a phone (CHG-1178).** `tools\runs\ask_irt_cli.ps1 -Phone` answers questions posted to one
 private [ntfy](https://ntfy.sh) topic instead of this window (`india_resilience_tool.assistant.ntfy_bridge`). The
 machine connects out to ntfy.sh and listens, so nothing is opened to the outside. On the phone, install the
@@ -353,7 +361,8 @@ powershell -ExecutionPolicy Bypass -File tools/runs/ask_irt_cli.ps1 --agent --ch
 and returns the result with its code-written finding and disclosures. The model writes the reply, and code
 checks every number in it against the tool results and the user's own words: each number must be the value of
 the place and measure its sentence names, and a number written with a published unit ("10.0 months") must be a
-tool value whatever its size (CHG-1193). A reply that fails is sent back once. If it fails again only on risk
+tool value whatever its size (CHG-1193). A reply that fails is sent back once; when no tool returned a result in
+that turn, the send-back lets the model call tools for the numbers (CHG-1194). If it fails again only on risk
 wording, the flagged sentences are removed and the rest is checked again; otherwise the code-written findings are
 shown. The disclosures are always shown under the reply.
 At most six tool calls per turn. Without `--agent` the current assistant answers, unchanged.

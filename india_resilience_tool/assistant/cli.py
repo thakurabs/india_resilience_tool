@@ -12,6 +12,12 @@ timings, how full the context window was). ``--steps names`` gives one line a st
 stops the streaming and ``--quiet`` shows the answer only. In a terminal it is drawn in colour with
 rich (CHG-1174): ✓ passed, ↻ sent back, ✗ gave up, reasoning dim, the answer as Markdown with a table;
 ``--color never`` (or ``NO_COLOR``) gives plain text, and piped output is always plain.
+
+CHG-1195/1196 (in a colour terminal): ``--chat`` opens with the Ask IRT splash (``splash.py``; ``--no-splash``).
+The chat is the main thing on screen: the user's turn carries a yellow "You" tag, the answer sits in a sky-blue
+"Ask IRT" box in bright text (colours from the IRT logo), and everything behind the scenes is grey. The model's
+stream shows on one grey line that updates in place and is cleared when the call ends, so the reply is not
+printed twice; captured or piped stderr keeps the full labelled stream.
 """
 
 from __future__ import annotations
@@ -23,10 +29,14 @@ import threading
 from dataclasses import asdict
 from typing import Any, Optional
 
-from rich.console import Console
+from rich import box
+from rich.console import Console, Group
+from rich.live import Live
 from rich.markdown import Markdown
+from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
+from rich.theme import Theme
 
 from india_resilience_tool.assistant.llm import OllamaModel, parse_think
 from india_resilience_tool.assistant.loop import Answer, Assistant
@@ -36,6 +46,18 @@ from india_resilience_tool.assistant.step_view import step_lines
 #: led GPT-OSS 20B on the regression, wave 2, probe and wave 3 held-out sets, with no errors and a p90 of about 11 s.
 DEFAULT_MODEL = "qwen3.8:27b"
 DEFAULT_THINK = "false"
+
+#: CHG-1196 chat colours, from the IRT logo: the user (sun yellow), Ask IRT (sky blue), the answer (bright), and
+#: what happens behind the scenes (greys).
+SUN = "rgb(249,184,0)"
+SKY = "rgb(0,191,255)"
+BRIGHT = "rgb(240,240,240)"
+QUIET = "rgb(110,110,120)"
+QUIETER = "rgb(80,80,90)"
+THEME = Theme({"markdown.h1": f"bold {SKY}", "markdown.h2": f"bold {SKY}", "markdown.h3": f"bold {SKY}",
+               "markdown.strong": f"bold {BRIGHT}", "markdown.item.bullet": SKY, "markdown.item.number": SKY,
+               "markdown.paragraph": BRIGHT, "markdown.text": BRIGHT, "markdown.code": SUN,
+               "markdown.link": SKY, "markdown.hr": QUIETER})
 
 
 def _format_table(table: dict) -> str:
@@ -100,7 +122,10 @@ def render(answer: Answer, show_trace: bool = False) -> str:
     return "\n".join(parts)
 
 
-_STATUS_STYLE = {"ok": ("✓", "green"), "sent_back": ("↻", "yellow"), "failed": ("✗", "red"), "info": ("•", "cyan")}
+#: Muted status colours: the steps are background (CHG-1196).
+_STATUS_STYLE = {"ok": ("✓", "rgb(90,150,90)"), "sent_back": ("↻", "rgb(185,150,60)"),
+                 "failed": ("✗", "rgb(190,80,80)"), "info": ("•", "rgb(70,140,170)")}
+_FULLNESS = ("rgb(80,130,80)", "rgb(170,140,60)", "rgb(180,80,80)")  # context below 60 %, below 85 %, from 85 %
 
 
 def step_status(step: dict) -> str:
@@ -130,14 +155,14 @@ def context_use(step: dict, num_ctx: Optional[int]) -> Optional[tuple[int, int, 
 def context_text(read: int, written: int, window: int, width: int = 20) -> Text:
     """A coloured meter: green below 60 %, yellow below 85 %, red from 85 %."""
     share = (read + written) / window
-    colour = "green" if share < 0.60 else "yellow" if share < 0.85 else "red"
+    colour = _FULLNESS[0] if share < 0.60 else _FULLNESS[1] if share < 0.85 else _FULLNESS[2]
     filled = min(width, round(share * width))
     meter = Text()
-    meter.append("    context ", style="dim")
+    meter.append("    context ", style=QUIETER)
     meter.append("█" * filled, style=colour)
-    meter.append("░" * (width - filled), style="grey35")
-    meter.append(f" {read + written:,} / {window:,} tokens ({share:.0%})", style=colour)
-    meter.append(f"  read {read:,}, written {written:,}", style="dim")
+    meter.append("░" * (width - filled), style="rgb(50,50,58)")
+    meter.append(f" {read + written:,} / {window:,} tokens ({share:.0%})", style=QUIET)
+    meter.append(f"  read {read:,}, written {written:,}", style=QUIETER)
     return meter
 
 
@@ -152,15 +177,24 @@ class LiveView:
     """
 
     _KINDS = {"thinking": "reasoning", "content": "output"}
-    _TEXT_STYLE = {"thinking": "dim italic", "content": ""}
-    _LABEL_STYLE = {"thinking": "magenta", "content": "cyan"}
+    _TEXT_STYLE = {"thinking": f"italic {QUIETER}", "content": QUIET}
+    _LABEL_STYLE = {"thinking": QUIETER, "content": QUIETER}
+    _TICKER = {"thinking": "model thinking…", "content": "model writing…"}
 
     def __init__(self, *, detail: bool = True, stream: bool = True, console: Optional[Console] = None,
-                 num_ctx: Optional[int] = None) -> None:
+                 num_ctx: Optional[int] = None, collapse: Optional[bool] = None) -> None:
+        """
+        Args:
+            collapse: Show the stream as one line that updates in place and is cleared when the call ends
+                (CHG-1196); default: when the console is a terminal. Otherwise every piece is printed, labelled.
+        """
         self.detail = detail
         self.stream = stream
         self.console = console if console is not None else Console(stderr=True, highlight=False)
         self.num_ctx = num_ctx
+        self.collapse = self.console.is_terminal if collapse is None else collapse
+        self._ticker: Optional[Live] = None
+        self._tail: dict[int, tuple[str, str]] = {}  # call -> (kind, last characters) while collapsed
         self._lock = threading.Lock()
         self._open: Optional[tuple[int, str]] = None  # (call, kind) of the stream line being written
         self._live: Optional[int] = None              # the call streaming now; others wait in _held
@@ -169,8 +203,12 @@ class LiveView:
         self.reset()
 
     def reset(self) -> None:
-        """Start a new question: clear the context tally."""
+        """Start a new question: clear the context tally and any stream line left by a call that never ended."""
         self.calls: list[tuple[int, int, int]] = []
+        if getattr(self, "_ticker", None) is not None:
+            self._ticker.stop()
+            self._ticker = None
+        self._tail = {}
 
     def _print(self, renderable: Any = "", **kwargs: Any) -> None:
         self.console.print(renderable, soft_wrap=True, markup=False, highlight=False, **kwargs)
@@ -189,8 +227,37 @@ class LiveView:
             self._open = (call, kind)
         self._print(Text(text, style=self._TEXT_STYLE.get(kind, "")), end="")
 
+    def _tick(self, call: int, kind: str, text: str) -> None:
+        """Collapsed stream: one grey line per running call, updated in place, gone when the call ends."""
+        if kind == "done":
+            self._tail.pop(call, None)
+        else:
+            old_kind, tail = self._tail.get(call, (kind, ""))
+            tail = (tail if old_kind == kind else "") + " ".join(text.split("\n"))
+            self._tail[call] = (kind, tail[-400:])
+        if not self._tail:
+            if self._ticker is not None:
+                self._ticker.stop()  # transient: the line is cleared
+                self._ticker = None
+            return
+        width = max(20, self.console.size.width - 24)
+        lines = []
+        for each, (each_kind, tail) in sorted(self._tail.items()):
+            line = Text("  │ ", style=QUIETER)
+            line.append(self._TICKER.get(each_kind, each_kind) + " ", style=QUIET)
+            line.append(" ".join(tail.split())[-width:], style=f"italic {QUIETER}")
+            lines.append(line)
+        if self._ticker is None:
+            self._ticker = Live(Group(*lines), console=self.console, transient=True, auto_refresh=False)
+            self._ticker.start()
+        self._ticker.update(Group(*lines), refresh=True)
+
     def on_token(self, call: int, kind: str, text: str) -> None:
         """Stream one piece of the live call; a call running alongside is held and shown whole when it ends."""
+        if self.collapse:
+            with self._lock:
+                self._tick(call, kind, text)
+            return
         with self._lock:
             if self._live is None:
                 self._live = call
@@ -218,11 +285,17 @@ class LiveView:
 
     def step_texts(self, step: dict) -> list[Text]:
         """The styled lines for one finished step (title, details, context meter)."""
-        mark, colour = _STATUS_STYLE[step_status(step)]
+        status = step_status(step)
+        mark, colour = _STATUS_STYLE[status]
         lines = step_lines(step, detail=self.detail)
-        title = Text()
-        title.append(f"{mark} ", style=f"bold {colour}")
-        title.append(lines[0][2:], style="bold" if colour == "green" else f"bold {colour}")
+        edge = "  │ " if self.collapse else ""  # the grey edge, in a terminal only
+
+        def gutter() -> Text:
+            # Assembled, not ``Text(..., style) + other``: a base style would spread over the whole line.
+            return Text.assemble((edge, QUIETER))
+        title = gutter()
+        title.append(f"{mark} ", style=colour)
+        title.append(lines[0][2:], style=QUIET if status == "ok" else colour)
         texts = [title]
         warning = False
         in_output = False
@@ -236,19 +309,21 @@ class LiveView:
                 warning = stripped in ("Sent back because:", "Problems found:", "Numbers not found in the result:",
                                        "Error:")
             if in_output:
-                style = "cyan"
+                style = QUIET
             elif warning:
-                style = "yellow"
+                style = _STATUS_STYLE["sent_back"][1]
             elif stripped.startswith(("model server:", "check seconds:", "reasoning:")):
-                style = "dim"
+                style = QUIETER
             else:
-                style = ""
-            texts.append(Text(line, style=style))
+                style = QUIET
+            texts.append(Text.assemble((edge, QUIETER), (line, style)))
         use = context_use(step, self.num_ctx)
         if use is not None:
             self.calls.append(use)
             if self.detail:
-                texts.append(context_text(*use))
+                meter = gutter()
+            meter.append_text(context_text(*use))
+            texts.append(meter)
         return texts
 
     def on_step(self, step: dict) -> None:
@@ -256,7 +331,8 @@ class LiveView:
         with self._lock:
             self._close()
             for text in self.step_texts(step):
-                self._print(text)
+                # With the collapsed stream running, Live prints the step above its line.
+                (self._ticker.console.print(text, soft_wrap=True) if self._ticker is not None else self._print(text))
 
     def context_summary(self) -> Optional[Text]:
         """One line after the answer: the fullest call and the totals for this question."""
@@ -264,44 +340,53 @@ class LiveView:
             return None
         read, written, window = max(self.calls, key=lambda c: c[0] + c[1])
         share = (read + written) / window
-        colour = "green" if share < 0.60 else "yellow" if share < 0.85 else "red"
-        line = Text()
-        line.append("Context: ", style="dim")
+        colour = _FULLNESS[0] if share < 0.60 else _FULLNESS[1] if share < 0.85 else _FULLNESS[2]
+        line = Text("  └ ", style=QUIETER)
+        line.append("context: ", style=QUIETER)
         line.append(f"fullest call {read + written:,} / {window:,} tokens ({share:.0%})", style=colour)
         line.append(f" · {len(self.calls)} model calls · {sum(c[0] for c in self.calls):,} tokens read, "
-                    f"{sum(c[1] for c in self.calls):,} written in all", style="dim")
+                    f"{sum(c[1] for c in self.calls):,} written in all", style=QUIETER)
         return line
 
 
 def render_rich(answer: Answer, console: Console, show_trace: bool = False) -> None:
-    """Draw an answer in colour (CHG-1174): Markdown text, a table, dim notes and a dim timing line.
+    """Draw an answer in colour (CHG-1174): Markdown text, a table, grey notes and a grey timing line.
 
-    ``--trace`` details stay in the plain form of ``render`` below the answer.
+    CHG-1196: the answer and its tables sit in a sky-blue "Ask IRT" box in bright text; notes and timing are grey,
+    outside it. ``--trace`` details stay in the plain form of ``render`` below the answer.
     """
-    console.print(Markdown(answer.text))
+    # The code-written "Based on" lines close the answer in grey (they are disclosures, not the reply).
+    reply, _, based = answer.text.partition("\n\n**Based on**\n")
+    parts: list[Any] = [Markdown(reply)]
     table = answer.table
     if table and answer.plan and answer.plan.task == "screen":
         matches = [row for row in table["rows"] if row["Criteria met"].startswith(str(len(answer.plan.conditions)) + " of")]
         if len(matches) > 10:
-            console.print("Showing the first 10 matches. Use --json with the screening question for all district rows.",
-                          style="dim")
+            parts.append(Text("Showing the first 10 matches. Use --json with the screening question for all "
+                              "district rows.", style=QUIET))
         table = {**table, "rows": matches[:10]} if matches else None
     tables = [table] if (table and answer.plan and answer.plan.task == "screen") else (
         answer.tables or ([table] if table else []))  # one table per ranked measure (CHG-1177)
     for each in tables:
-        grid = Table(title=each["title"], caption=each.get("source"), header_style="bold cyan",
-                     title_style="bold", caption_style="dim", show_lines=False)
+        grid = Table(title=each["title"], caption=each.get("source"), header_style=f"bold {SKY}",
+                     title_style=f"bold {BRIGHT}", title_justify="left", caption_style=QUIET, border_style=QUIET,
+                     box=box.SIMPLE_HEAD, show_lines=False)
         for column in each["columns"]:
-            grid.add_column(column, overflow="fold")
+            grid.add_column(column, overflow="fold", style=BRIGHT)
         for row in each["rows"]:
             grid.add_row(*[("" if row.get(c) is None else str(row.get(c))) for c in each["columns"]])
-        console.print(grid)
+        parts += [Text(""), grid]
+    if based:
+        parts += [Text(""), Text("Based on", style=f"bold {QUIET}"),
+                  Text(based.replace("*", ""), style=QUIET)]
+    console.print(Panel(Group(*parts), title=Text(" Ask IRT ", style=f"bold black on {SKY}"), title_align="left",
+                        border_style=SKY, box=box.ROUNDED, padding=(1, 2)))
     if answer.notes:
-        console.print(Text("Notes", style="bold"))
+        console.print(Text("  Notes", style=f"bold {QUIET}"))
         for note in answer.notes:
-            console.print(Text(f"• {note}", style="dim"), soft_wrap=False)
+            console.print(Text(f"  • {note}", style=QUIET), soft_wrap=False)
     timing = ", ".join(_step_label(t) for t in answer.trace)
-    console.print(Text(f"[{answer.kind}; {answer.seconds:.1f}s total; {timing}]", style="dim"))
+    console.print(Text(f"{answer.kind} · {answer.seconds:.1f} s · {timing}", style=QUIETER), justify="right")
     if show_trace:
         console.print(Text("\n".join(trace_lines(answer)), style="dim"), soft_wrap=True)
 
@@ -310,10 +395,10 @@ def _console(stderr: bool, choice: str) -> Console:
     """A rich console under the ``--color`` choice; ``auto`` colours a terminal and honours ``NO_COLOR``."""
     if choice == "always":
         # legacy_windows off: write ANSI codes even when captured (Windows would use console calls instead).
-        return Console(stderr=stderr, force_terminal=True, legacy_windows=False, highlight=False)
+        return Console(stderr=stderr, force_terminal=True, legacy_windows=False, highlight=False, theme=THEME)
     if choice == "never":
         return Console(stderr=stderr, no_color=True, color_system=None, highlight=False)
-    return Console(stderr=stderr, highlight=False)
+    return Console(stderr=stderr, highlight=False, theme=THEME)
 
 
 def main(argv: Optional[list[str]] = None) -> int:
@@ -338,6 +423,8 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--quiet", action="store_true", help="The answer only: no steps and no streaming")
     parser.add_argument("--color", choices=("auto", "always", "never"), default="auto",
                         help="Colour (CHG-1174): auto (a terminal, unless NO_COLOR is set), always or never")
+    parser.add_argument("--no-splash", action="store_true",
+                        help="Start --chat without the Ask IRT splash (CHG-1195)")
     parser.add_argument("--agent", action="store_true",
                         help="N2 phase 0 (CHG-1188): the model holds the conversation and calls IRT tools; code "
                              "checks every number in the reply")
@@ -358,16 +445,19 @@ def main(argv: Optional[list[str]] = None) -> int:
     if args.agent:
         from india_resilience_tool.assistant.agent import ToolAgent  # N2 phase 0 only (CHG-1188)
         agent = ToolAgent(assistant)
+    if args.chat and styled and not args.quiet and not args.no_splash:
+        from india_resilience_tool.assistant import splash  # CHG-1195: colour terminals only
+        splash.play(out)
     if args.trace or args.chat:
-        out.print(Text(assistant.sources_report(), style="dim"))  # bundle and daily series read (CHG-1046)
+        out.print(Text(assistant.sources_report(), style=QUIETER if styled else "dim"))  # bundle and daily series read (CHG-1046)
         out.print(Text(f"Model {args.model}, thinking {args.think}, context window {num_ctx:,} tokens"
                        + (", tool-using agent (N2 phase 0)" if args.agent else "") + ". "
-                       "Type exit or an empty line to quit.", style="dim"))
+                       "Type exit or an empty line to quit.", style=QUIETER if styled else "dim"))
 
     def answer_one(question: str, previous: Any = None, pending: Any = None) -> Answer:
         if view is not None:
             view.reset()
-            err.print(Text("Working (each step appears when it finishes):", style="dim"))
+            err.print(Text("  ⋯ working (each step appears when it finishes)", style=QUIET))
         if agent is not None:
             answer = agent.ask(question, on_step=on_step)  # the conversation lives in the agent's history
         else:
@@ -382,7 +472,8 @@ def main(argv: Optional[list[str]] = None) -> int:
         while True:
             try:
                 out.print()
-                question = out.input(Text("You: ", style="bold cyan") if styled else "You: ").strip()
+                question = out.input(Text.assemble((" You ", f"bold black on {SUN}"), "  ")
+                                     if styled else "You: ").strip()
             except EOFError:
                 return 0
             if question.lower() in {"", "exit", "quit"}:
@@ -391,7 +482,6 @@ def main(argv: Optional[list[str]] = None) -> int:
             answer = answer_one(question, previous, pending)
             out.print()
             if styled:
-                out.rule(style="grey35")
                 render_rich(answer, out, args.trace)
             else:
                 print(render(answer, args.trace))
