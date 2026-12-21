@@ -344,15 +344,18 @@ other arguments go to the CLI:
 powershell -ExecutionPolicy Bypass -File tools/runs/ask_irt_cli.ps1
 powershell -ExecutionPolicy Bypass -File tools/runs/ask_irt_cli.ps1 -GptOss
 powershell -ExecutionPolicy Bypass -File tools/runs/ask_irt_cli.ps1 --json --trace "Profile Nagpur"
-powershell -ExecutionPolicy Bypass -File tools/runs/ask_irt_cli.ps1 --agent
+powershell -ExecutionPolicy Bypass -File tools/runs/ask_irt_cli.ps1 --agent --chat
 ```
 
 **Tool-using agent, N2 phase 0 (CHG-1188, `--agent`).** The direction approved on 2026-12-20
 (`assistant/design_n2_tool_agent.md`): the model holds the conversation and calls three IRT tools
 (`find_places`, `place_profile`, `rank_places`). Code validates each call, runs the existing computations
 and returns the result with its code-written finding and disclosures. The model writes the reply, and code
-checks every number in it against the tool results and the user's own words. A reply that fails is sent back
-once. If it fails again, the code-written findings are shown. The disclosures are always shown under the reply.
+checks every number in it against the tool results and the user's own words: each number must be the value of
+the place and measure its sentence names, and a number written with a published unit ("10.0 months") must be a
+tool value whatever its size (CHG-1193). A reply that fails is sent back once. If it fails again only on risk
+wording, the flagged sentences are removed and the rest is checked again; otherwise the code-written findings are
+shown. The disclosures are always shown under the reply.
 At most six tool calls per turn. Without `--agent` the current assistant answers, unchanged.
 
 ### How it answers (CHG-1015)

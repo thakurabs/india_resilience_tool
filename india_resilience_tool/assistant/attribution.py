@@ -18,6 +18,15 @@ Facts, not meaning (README "Non-negotiable"): code reads only literal anchors.
 - Replayed on the 2026-12-20 phase 0 runs: 1 of 48 accepted Qwen replies flagged (Hinglish "din" for days); the
   invented model count and both Bhopal mislabels (GPT-OSS) and a computed difference (Qwen) caught. Not caught:
   values in Devanagari, and a real threshold used in an unreviewed explanation.
+
+CHG-1193 (P0-02.4: invented drought rows "10.0 -> 10.0 months", "6.0 -> 6.0", "3.0 -> 3.0" passed):
+- Value claims: a number followed by a published unit ("10.0 months", "23.4 mm"; units from the catalogue) is a
+  value. It must be the value of a fact, whatever its size, and a free number of the same size does not excuse it.
+  An arrow or range chain ("65.6 -> 66.4 days", "23.4-141.6 mm") shares the unit written at its end.
+- Thresholds by position: a threshold passes only where it is written as one. A number with its unit passes when the
+  same number and unit are in the published name or definition of a measure the segment names or mentions ("35 °C"
+  in "days at or above 35 °C", "20 mm" for very heavy rain days; number words read as digits); a word-unit threshold in its "6-month" form, for any measure with that threshold; a slash list
+  ("3/6/12-month") shares the last number's unit. A threshold number written elsewhere is checked like any number.
 """
 
 from __future__ import annotations
@@ -39,8 +48,11 @@ _TABLE_RULE = re.compile(r"^\|?[\s:|-]+\|?$")
 _LABEL = re.compile(r"(?<![\w.])(\d+(?:\.\d+)?)(\s*°\s*c|\s*mm|\s*%|-[a-z]+)?")
 _STOP = frozenset({"the", "of", "at", "or", "in", "a", "an", "and", "above", "below", "year", "per", "from", "with",
                    "for", "to", "on", "by", "its", "is", "share", "area"})
-#: Whole-number values this small are not checked (ranks 1-3, "two", "a third"), as before.
+#: Whole-number values this small are not checked (ranks 1-3, "two", "a third"), as before, unless written with a unit.
 _SMALL = 3
+#: Connectors of an arrow or range chain ("a -> b", "a → b", "a-b"); the unit written last is shared. Not "to":
+#: "82.5 days in 1990-2010 to 103.3 days" would join the period to the value.
+_CHAIN = r"\s*(?:->|\u2192|-)\s*"
 
 
 def normalise(text: str) -> str:
@@ -89,13 +101,18 @@ class MeasureAnchor:
     words: frozenset[str]
     weak: frozenset[str]
     phrases: tuple[str, ...]
+    #: CHG-1193: the published name texts (normalised), where a written threshold must appear with its unit.
+    text: str = ""
 
     def named_in(self, context: str) -> bool:
         """True when ``context`` (normalised) strongly names the measure."""
         if any(re.search(_phrase_pattern(p), context) for p in self.phrases):
             return True
-        return bool(self.labels) and _any_word(context, self.words) and all(
-            _has_label(context, number, unit) for number, unit in self.labels)
+        # CHG-1193: thresholds without a unit ("hot spells of 6 days") name the measure only with one of its
+        # specific words; "within 23 and 6 days of each other" named warm-spell days.
+        return (bool(self.labels) and _any_word(context, self.words)
+                and all(_has_label(context, number, unit) for number, unit in self.labels)
+                and (any(unit for _, unit in self.labels) or _any_word(context, self.weak)))
 
     def mentioned_in(self, context: str) -> bool:
         """True when ``context`` names the measure strongly or by one of its specific words."""
@@ -110,8 +127,9 @@ def _any_word(context: str, words: Iterable[str]) -> bool:
 
 
 def _flexible(text: str) -> str:
-    """A regex for ``text`` where a hyphen may also be a space ("wet-bulb", "wet bulb")."""
-    return re.escape(text).replace(r"\-", "[- ]?").replace(r"\ ", r"\s+")
+    """A regex for ``text`` where a hyphen may also be a space ("wet-bulb", "wet bulb"), and a space a hyphen
+    ("very-heavy rain days", CHG-1193)."""
+    return re.escape(text).replace(r"\-", "[- ]?").replace(r"\ ", r"[\s-]+")
 
 
 def _phrase_pattern(phrase: str) -> str:
@@ -130,9 +148,25 @@ def _has_label(context: str, number: str, unit: str) -> bool:
     return bool(re.search(pattern, context))
 
 
-def build_anchors(names: dict[str, list[str]]) -> dict[str, MeasureAnchor]:
-    """Anchors for every measure from its published name and hazard labels (``{slug: [name, hazard, ...]}``)."""
+_NUMBER_WORDS = {"one": "1", "two": "2", "three": "3", "four": "4", "five": "5", "six": "6", "seven": "7",
+                 "eight": "8", "nine": "9", "ten": "10", "eleven": "11", "twelve": "12"}
+
+
+def _digits(text: str) -> str:
+    """Number words as digits ("wettest five days" -> "wettest 5 days"), for threshold text only."""
+    return re.sub(r"\b(" + "|".join(_NUMBER_WORDS) + r")\b", lambda m: _NUMBER_WORDS[m.group(1)], text)
+
+
+def build_anchors(names: dict[str, list[str]],
+                  definitions: Optional[dict[str, str]] = None) -> dict[str, MeasureAnchor]:
+    """Anchors for every measure from its published name and hazard labels (``{slug: [name, hazard, ...]}``).
+
+    Args:
+        definitions: Published one-line definitions (metric cards), read only for written thresholds (CHG-1193:
+            "20 mm or more" for very heavy rain days, whose short name has no number).
+    """
     anchors = {}
+    definitions = definitions or {}
     for slug, texts in names.items():
         text = normalise(" ".join(texts))
         words = {w.strip("-") for w in re.findall(r"[a-z][a-z-]+", text)}
@@ -153,8 +187,72 @@ def build_anchors(names: dict[str, list[str]]) -> dict[str, MeasureAnchor]:
                 if len(part.split()) >= 2 and not re.search(r"\d", part):
                     phrases.append(part)
         anchors[slug] = MeasureAnchor(slug, texts[0], tuple(sorted(labels)), frozenset(words),
-                                      frozenset(words - GENERIC), tuple(dict.fromkeys(phrases)))
+                                      frozenset(words - GENERIC), tuple(dict.fromkeys(phrases)),
+                                      _digits(normalise(" ".join([*texts, definitions.get(slug, "")]))))
     return anchors
+
+
+def unit_pattern(units: Iterable[str]) -> Optional[str]:
+    """A regex for the published units as a reply writes them after a number (CHG-1193).
+
+    Word units take the singular too ("1 day"); "°C" may carry a space. ``None`` when there are no units.
+    """
+    forms = set()
+    for unit in units:
+        unit = normalise(str(unit)).strip()
+        if not unit:
+            continue
+        if re.fullmatch(r"[a-z]+", unit) and len(unit) > 2:
+            forms.add(re.escape(unit.rstrip("s")) + "s?")
+        else:
+            forms.add(re.escape(unit).replace("°", r"°\s*"))
+    if not forms:
+        return None
+    return "(?:" + "|".join(sorted(forms, key=len, reverse=True)) + r")(?![\w°])"
+
+
+def value_claims(segment: str, units: Optional[str]) -> list[tuple[int, str, str]]:
+    """(position, number, unit) for each number written as a value with a unit, chains included (CHG-1193)."""
+    if not units:
+        return []
+    text = _SCENARIO_NAME.sub(lambda m: " " * len(m.group(0)), segment)
+    number = r"(?<![a-z0-9_.])\d+(?:,\d{3})*(?:\.\d+)?"
+    claims = []
+    for match in re.finditer(rf"{number}(?:{_CHAIN}{number})*(?=\s*(?P<unit>{units}))", text):
+        unit = re.sub(r"\s+", "", match.group("unit"))
+        for part in re.finditer(number, match.group(0)):
+            claims.append((match.start() + part.start(), part.group(0), unit))
+    return claims
+
+
+def _unit_regex(unit: str) -> str:
+    """A regex for one written unit; "°c" may carry a space after the degree sign."""
+    return re.escape(unit).replace("°", r"°\s*")
+
+
+def _written_threshold(segment: str, position: int, token: str, unit: str, named: Iterable[MeasureAnchor],
+                       word_labels: dict[str, set[float]]) -> bool:
+    """True when ``token`` at ``position`` is written as a threshold (CHG-1193, thresholds by position)."""
+    value = float(token.replace(",", ""))
+    if unit:
+        written = r"(?<![\d.])" + re.escape(token) + r"\s*" + _unit_regex(unit)
+        for anchor in named:
+            for match in re.finditer(r"(?<![\d.])(\d+(?:\.\d+)?)\s*" + _unit_regex(unit), anchor.text):
+                if float(match.group(1)) == value and re.match(written, segment[position:]):
+                    return True
+        return False
+    # Word units: "6-month" or "6 month" (not "6 months"), or a list sharing the last unit ("3/6/12-month",
+    # "3-, 6- or 12-month").
+    tail = segment[position + len(token):]
+    if re.search(r"\bin[- ]$", segment[:position]) and any(value in v for v in word_labels.values()):
+        return True  # "1-in-100 flood" for "1-in-100-year"
+    for word, values in word_labels.items():
+        if value not in values:
+            continue
+        if re.match(r"(?:-?\s*(?:/|,|\bor\b|\band\b)\s*\d+(?:\.\d+)?)*\s*-?\s*" + re.escape(word)
+                    + r"(?!s\b)(?![a-z])", tail):
+            return True
+    return False
 
 
 def segments(text: str) -> list[tuple[str, str]]:
@@ -205,30 +303,56 @@ def numbers_in(segment: str) -> list[str]:
 
 
 def attribution_errors(text: str, facts: Iterable[Fact], free: Iterable[float],
-                       anchors: dict[str, MeasureAnchor]) -> tuple[list[str], list[str]]:
-    """(numbers that fail, one message per failure) for a written reply."""
+                       anchors: dict[str, MeasureAnchor],
+                       units: Iterable[str] = ()) -> tuple[list[str], list[str]]:
+    """(numbers that fail, one message per failure) for a written reply.
+
+    Args:
+        units: The published units (catalogue); a number written with one is a value claim (CHG-1193).
+    """
     facts = list(facts)
     free = list(free)
+    unit_re = unit_pattern(units)
+    word_labels: dict[str, set[float]] = {}
+    for anchor in anchors.values():
+        for number, unit in anchor.labels:
+            if unit.startswith("-") and unit != "-in":
+                word_labels.setdefault(unit[1:], set()).add(float(number))
     places = sorted({p for f in facts for p in f.places if p}, key=len, reverse=True)
     bad: list[str] = []
     messages: list[str] = []
     for segment, context in segments(text):
         named_measures = {slug for slug, anchor in anchors.items() if anchor.named_in(context)}
-        thresholds = {v for slug in named_measures for v in anchors[slug].label_values()}
-        # A threshold with a word unit ("3/6/12-month drought") may be named in passing; °C and mm ones may not.
-        thresholds |= {float(n) for a in anchors.values() for n, unit in a.labels
-                       if unit.startswith("-") and re.search(rf"(?<![\w]){re.escape(unit[1:3])}", segment)}
+        # A written threshold may belong to a measure the segment names or mentions ("heavy rain days (20 mm or
+        # more)" for very heavy rain days).
+        named = [anchor for anchor in anchors.values() if anchor.mentioned_in(context)]
         named_places = {p for p in places if re.search(rf"(?<!\w){re.escape(p)}(?!\w)", context)}
-        for token in numbers_in(segment):
+        claims = {position: unit for position, _, unit in value_claims(segment, unit_re)}
+        scrubbed = _SCENARIO_NAME.sub(lambda m: " " * len(m.group(0)), segment)
+        for match in NUMBER.finditer(scrubbed):
+            token, position = match.group(0), match.start()
             value = float(token.replace(",", ""))
-            if value <= _SMALL and value == int(value):
-                continue
-            if value in thresholds or any(close(value, a) for a in free):
-                continue
+            unit = claims.get(position)
+            if unit is not None:
+                # A value claim: a threshold written as one, or the value of a fact (no size or free exemption).
+                if _written_threshold(segment, position, token, unit, named, word_labels):
+                    continue
+            else:
+                if value <= _SMALL and value == int(value):
+                    continue
+                # A threshold's own unit counts even when no published measure is in that unit ("35 °C" with only
+                # day counts in the catalogue).
+                written = re.match(r"\s*(°\s*c|mm|%)(?![\w°])", scrubbed[match.end():])
+                if _written_threshold(segment, position, token,
+                                      re.sub(r"\s+", "", written.group(1)) if written else "", named, word_labels):
+                    continue
+                if any(close(value, a) for a in free):
+                    continue
             candidates = [f for f in facts if close(value, f.value)]
             if not candidates:
                 bad.append(token)
-                messages.append(f"{token} is not in any tool result.")
+                messages.append(f"{token} {unit} is not in any tool result." if unit
+                                else f"{token} is not in any tool result.")
                 continue
             if any((not named_measures or f.measure is None or f.measure in named_measures
                     or (f.measure in anchors and anchors[f.measure].mentioned_in(context)))

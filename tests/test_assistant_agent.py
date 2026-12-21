@@ -176,7 +176,7 @@ def _profiled(bundle: Path, replies: list) -> tuple[ToolAgent, ScriptedModel]:
 
 def attribution_errors_for(agent: ToolAgent, text: str) -> tuple[list[str], list[str]]:
     from india_resilience_tool.assistant.attribution import attribution_errors
-    return attribution_errors(text, agent.facts, agent.allowed, agent.anchors)
+    return attribution_errors(text, agent.facts, agent.allowed, agent.anchors, agent.value_units)
 
 
 def _ranked(bundle: Path) -> ToolAgent:
@@ -404,3 +404,99 @@ def test_disclosures_of_several_results_are_labelled(bundle: Path) -> None:
     based_on = answer.text.split("**Based on**", 1)[1]
     assert "- *Headline climate hazards for Nagpur, Alpha*" in based_on
     assert based_on.count("\n  - ") >= 2
+
+
+# ----- CHG-1193: value claims, thresholds by position, risk sentences removed on the final attempt -----------------
+def _drought_check(text: str, free: tuple[float, ...] = (1.0, 5.0, 6.0, 10.0)) -> list[str]:
+    """Attribution with drought measures (catalogue names) and Mayurbhanj's longest dry spell 65.6 -> 66.4 days."""
+    from india_resilience_tool.assistant.attribution import Fact, attribution_errors, build_anchors
+    anchors = build_anchors({"spi3": ["Longest 3-month rainfall drought"], "spi6": ["Longest 6-month rainfall drought"],
+                             "spi12": ["Longest 12-month rainfall drought"], "cdd": ["Longest dry spell", "Drought"],
+                             "r20": ["Very heavy rain days"], "rx5": ["Wettest five days of the year"]},
+                            {"r20": "Days per year with 20 mm of rain or more."})
+    facts = [Fact(65.6, "cdd", frozenset({"mayurbhanj"}), "reference"),
+             Fact(66.4, "cdd", frozenset({"mayurbhanj"}), "future"),
+             Fact(0.8, "cdd", frozenset({"mayurbhanj"}), "change"),
+             Fact(6.0, "rx5", frozenset({"jajapur"}), "Models selecting this place")]
+    return attribution_errors(text, facts, list(free), anchors, ["days", "months", "mm", "events", "%"])[0]
+
+
+def test_invented_drought_rows_are_refused_whatever_their_size() -> None:
+    # Regression guard for P0-02.4 (Qwen, no tool called): "10.0 -> 10.0 months", "6.0 -> 6.0", "3.0 -> 3.0" passed as
+    # a free 10, a threshold 6 named in passing and an unchecked small 3.
+    reply = ("For Mayurbhanj, here are the drought measures:\n\n"
+             "- Longest dry spell: 65.6 → 66.4 days (+0.8)\n"
+             "- Longest 12-month rainfall drought: 10.0 → 10.0 months (no change)\n"
+             "- Longest 6-month rainfall drought: 6.0 → 6.0 months (no change)\n"
+             "- Longest 3-month rainfall drought: 3.0 → 3.0 months (no change)")
+    assert _drought_check(reply) == ["10.0", "10.0", "6.0", "6.0", "3.0", "3.0"]
+    # A free number written with a unit is still a value claim; written without one it stays free.
+    assert _drought_check("Mayurbhanj: 5 days.") == ["5"]
+    assert _drought_check("The top 5 places, across 10 models.") == []
+
+
+def test_value_chains_share_the_unit_written_at_their_end() -> None:
+    assert _drought_check("Longest dry spell in Mayurbhanj: 65.6 → 66.4 days.") == []
+    assert _drought_check("Longest dry spell in Mayurbhanj: 65.6-66.4 days.") == []
+    assert _drought_check("Longest dry spell in Mayurbhanj: 65.6 → 70.1 days.") == ["70.1"]
+    # The period beside a value is not part of its chain.
+    assert _drought_check("Longest dry spell in Mayurbhanj: 65.6 days in 1990-2010 to 66.4 days later.",
+                          free=(1990.0, 2010.0)) == []
+
+
+def test_thresholds_pass_only_where_written_as_thresholds() -> None:
+    for written in ("Longest 6-month rainfall drought rises.", "The 3/6/12-month rainfall droughts.",
+                    "Want the 3-, 6- or 12-month rainfall drought episodes?", "Wettest 5 days of the year rise.",
+                    "Very heavy rain days (20 mm or more) rise.", "Heavy rain days (20 mm or more) rise."):
+        assert _drought_check(written, free=()) == [], written
+    # The same numbers written as values are not thresholds.
+    assert _drought_check("The rainfall drought lasts 6 months.", free=()) == ["6"]
+    assert _drought_check("Rain of 20 mm fell on the wettest day.", free=()) == ["20"]
+
+
+def test_code_computed_spreads_are_facts_of_their_measure(bundle: Path) -> None:
+    from india_resilience_tool.assistant.attribution import Fact
+    agent = _ranked(bundle)
+    # The ranked rows' model minimum and maximum are facts of their place; the rank's spreads are facts of the measure.
+    agent.facts += [Fact(1.7, SLUG, frozenset(), "block_spread"), Fact(29.4, SLUG, frozenset(), "typical_model_range")]
+    ok = "The top places are within about 1.7 days of each other, less than the models disagree (roughly 29 days)."
+    assert attribution_errors_for(agent, ok)[0] == []
+    assert attribution_errors_for(agent, "The top places are within about 2.6 days of each other.")[0] == ["2.6"]
+
+
+def test_a_bare_threshold_does_not_name_its_measure_without_its_words() -> None:
+    from india_resilience_tool.assistant.attribution import build_anchors, normalise
+    anchors = build_anchors({"wsdi": ["Days in hot spells of 6 days or more"]})
+    assert not anchors["wsdi"].named_in(normalise("The top blocks are within 23 and 6 days of each other."))
+    assert anchors["wsdi"].named_in(normalise("Days in hot spells of 6 days or more rise."))
+
+
+HINGLISH_CAVEAT = ("Namaste ji! Main Ask IRT hoon. Main aapko climate hazards ke baare mein bata sakta hoon.\n\n"
+                   "Ek baat yaad rakhein: main hazards batata hoon, risk ya kisi jagah par kya karna chahiye — yeh main "
+                   "nahi bata sakta.\n\nBataiye, kya jaanna chahenge?")
+
+
+def test_risk_sentences_are_removed_on_the_final_attempt(bundle: Path) -> None:
+    # Regression guard for P0-04.1 (Qwen): a Hinglish caveat flagged twice ended the turn in "Sorry".
+    agent, _ = _agent(bundle, [HINGLISH_CAVEAT, HINGLISH_CAVEAT])
+    answer = agent.ask("hello ji, aap kya kya bata sakte ho")
+    assert answer.text.startswith("Namaste ji!") and "risk" not in answer.text
+    assert "Bataiye, kya jaanna chahenge?" in answer.text and "\n\n\n" not in answer.text
+    removal = [s for s in answer.trace if s.get("removed_sentences")]
+    assert removal and removal[0]["removed_sentences"][0].startswith("Ek baat yaad rakhein")
+    assert agent.messages[-1] == {"role": "assistant", "content": answer.text}
+    # The first attempt is still sent back with the reason; nothing is removed then.
+    assert [s["attempt"] for s in answer.trace if s["step"] == "check"] == [1, 2, 3]
+
+
+def test_removing_risk_sentences_does_not_excuse_other_problems(bundle: Path) -> None:
+    claim = "Nagpur is at high heat risk. Nagpur has 999 hot days."
+    agent, _ = _agent(bundle, [claim, claim])
+    answer = agent.ask("hi")
+    assert answer.text.startswith("Sorry, I could not write a checked reply") and answer.unverified_numbers == ["999"]
+
+
+def test_remove_sentences_drops_emptied_list_items() -> None:
+    from india_resilience_tool.assistant.agent import remove_sentences
+    text = "Intro.\n\n- Kishanganj is at high flood risk.\n- Patna rises.\n\nEnd."
+    assert remove_sentences(text, ["- Kishanganj is at high flood risk."]) == "Intro.\n\n- Patna rises.\n\nEnd."

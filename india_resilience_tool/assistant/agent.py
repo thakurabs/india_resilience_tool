@@ -150,8 +150,15 @@ class ToolAgent:
             for slug in slugs:
                 hazards.setdefault(slug, []).append(hazard)
         self.anchors = build_anchors({slug: [entry.name, *hazards.get(slug, [])]
-                                      for slug, entry in self.catalogue.items()})
+                                      for slug, entry in self.catalogue.items()},
+                                     {slug: CARDS_BY_SLUG[slug].measures for slug in self.catalogue
+                                      if slug in CARDS_BY_SLUG})
         self._slug_by_name = {entry.name: slug for slug, entry in self.catalogue.items()}
+        #: CHG-1193: the published units; a number written with one is a value claim. Measures of nights are
+        #: published in days, so "nights" is their unit as written.
+        self.value_units = sorted({_units(entry) for entry in self.catalogue.values()}
+                                  | ({"nights"} if any("night" in entry.name.lower() and _units(entry) == "days"
+                                                       for entry in self.catalogue.values()) else set()))
         self.facts: list[Fact] = []
         self.turns = 0
         self.reset()
@@ -265,7 +272,7 @@ class ToolAgent:
     # ----- the reply and its checks -------------------------------------------------------------------
     def problems(self, text: str, outcomes: list[ToolOutcome]) -> tuple[list[str], list[str]]:
         """(numbers not in any tool result or the user's words, other problems) for a written reply."""
-        bad, attribution = attribution_errors(text, self.facts, self.allowed, self.anchors)
+        bad, attribution = attribution_errors(text, self.facts, self.allowed, self.anchors, self.value_units)
         problems: list[str] = []
         if not text:
             problems.append("The reply is empty: answer the user.")
@@ -311,6 +318,16 @@ class ToolAgent:
         step(self._check_step(2, text, bad, problems))
         if not problems:
             return explain_terms(explain_scenarios(text)), [], []
+        # CHG-1193 (3): on the final attempt, sentences the risk check flags are removed instead of failing the turn
+        # (P0-04.1: a Hinglish caveat flagged twice ended in "Sorry"). The rest is checked again in full.
+        flagged = unsupported_claims(text)
+        if flagged:
+            kept = remove_sentences(text, flagged)
+            bad, problems = self.problems(kept, outcomes)
+            step({**self._check_step(3, kept, bad, problems), "removed_sentences": flagged})
+            if not problems:
+                self.messages[-1] = {"role": "assistant", "content": kept}
+                return explain_terms(explain_scenarios(kept)), [], []
         return "", bad, problems
 
     def _answer(self, text: str, bad: list[str], problems: list[str], outcomes: list[ToolOutcome],
@@ -582,6 +599,12 @@ class ToolAgent:
                 for column, value in row.items():
                     if isinstance(value, (int, float)) and not isinstance(value, bool):
                         facts.append(Fact(float(value), plan.metric.slug, names, column))
+            # CHG-1193: the code-computed spreads ("within 1.7 days of each other", "the models disagree by about
+            # 29 days") are values of the measure, for no one place; written with a unit they must match.
+            for key in ("block_spread", "typical_model_range"):
+                value = result.facts.get(key)
+                if isinstance(value, (int, float)) and not isinstance(value, bool):
+                    facts.append(Fact(float(value), plan.metric.slug, frozenset(), key))
         return facts
 
     def _state_values(self, slug: str) -> Optional[pd.DataFrame]:
@@ -732,6 +755,16 @@ def _numeric_leaves(value: Any) -> list[float]:
     if isinstance(value, (list, tuple)):
         return [x for v in value for x in _numeric_leaves(v)]
     return []
+
+
+def remove_sentences(text: str, sentences: list[str]) -> str:
+    """``text`` without ``sentences``; list items and lines left empty are dropped (CHG-1193)."""
+    for sentence in sentences:
+        if sentence:
+            text = text.replace(sentence, "")
+    lines = [line.rstrip() for line in text.splitlines()]
+    lines = [line for line in lines if not re.fullmatch(r"\s*(?:[-*\u2022]|\d+[.)])?\s*", line) or not line.strip()]
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
 
 
 def make_reply(text: str = "", tool_calls: Optional[list[dict[str, Any]]] = None) -> ModelReply:
