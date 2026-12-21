@@ -119,8 +119,9 @@ class Fake:
     """Records calls; each step can be told to fail."""
 
     def __init__(self, published=True, fetch_rc=(0,), days=None, counts=None, publish_raises=None,
-                 failure_raises=None, send_raises=None, archive_raises=None):
+                 failure_raises=None, send_raises=None, archive_raises=None, report_raises=None):
         self.calls: list[str] = []
+        self.report_raises = report_raises
         self.send_raises, self.notice, self.archive_raises = send_raises, None, archive_raises
         self.published, self.fetch_rc = published, list(fetch_rc)
         self.days = _days() if days is None else days
@@ -163,6 +164,11 @@ class Fake:
                 raise self.send_raises
             return {"sent": 2, "already_sent": 0, "no_contacts": 0}
 
+        def report(to, rid, days, units):
+            self.calls.append(f"report {to}")
+            if self.report_raises:
+                raise self.report_raises
+
         def notify(to, rid, message):
             self.calls.append(f"notify {to}")
             self.notice = message
@@ -174,7 +180,7 @@ class Fake:
             return {"forecast_archive": 28, "site_archive": 2}
 
         return du.Steps(check=lambda r: {"ecmwf_oper": self.published, "gfs": True}, fetch=fetch,
-                        send_emails=send_emails, notify_operator=notify, archive=archive,
+                        send_emails=send_emails, send_report=report, notify_operator=notify, archive=archive,
                         build_days=lambda rid, units: self.days, write_outbox=lambda rid, d, u: ["a.eml", "b.eml"],
                         publish=publish, read_back=lambda: self.counts, publish_failure=failure,
                         clean=rec("clean", 5_000_000_000), verify_tables=lambda run, ids: {"gefs": 10},
@@ -280,7 +286,8 @@ def test_job_email_failure_keeps_the_published_forecast_and_tells_the_operator(t
     assert rc == 1 and status["failed_step"] == "send"
     assert "publish_failure" not in fake.calls and "clean" not in fake.calls
     assert status["last_success_run"] == "2026112512"  # the forecast itself was published
-    assert fake.calls[-1] == "notify ops@example.org" and "HTTP 403" in fake.notice and status["operator_notified"] is True
+    assert fake.calls[-2:] == ["report ops@example.org", "notify ops@example.org"]  # CHG-1207: report still goes
+    assert "HTTP 403" in fake.notice and status["operator_notified"] is True and status["delivery_report"] is True
 
 
 def test_job_failure_notifies_the_operator_only_when_configured(tmp_path):
@@ -313,3 +320,17 @@ def test_archive_csv_is_monthly_and_a_rerun_replaces_its_rows(tmp_path):
     d = pd.read_csv(tmp_path / "forecast_archive_202611.csv", dtype={"run": str})
     assert d.groupby("run").size().to_dict() == {"2026112612": 4, "2026112712": 2}
     assert (tmp_path / "site_archive_202611.csv").exists()
+
+
+def test_job_sends_the_delivery_report_after_the_site_emails(tmp_path):
+    """CHG-1207: one report to the operator after the send; a report failure does not fail the job."""
+    fake = Fake()
+    rc, status = _run(tmp_path, fake, send_email=True, operator_email="ops@example.org")
+    assert rc == 0 and fake.calls == ["fetch", "publish", "archive", "send_emails", "report ops@example.org", "clean"]
+    assert status["delivery_report"] is True
+    fake = Fake(report_raises=RuntimeError("HTTP 500"))
+    rc, status = _run(tmp_path, fake, send_email=True, operator_email="ops@example.org")
+    assert rc == 0 and status["status"] == "ok" and "HTTP 500" in status["delivery_report"]
+    fake = Fake()
+    _run(tmp_path, fake, send_email=False, operator_email="ops@example.org")
+    assert not any(c.startswith("report") for c in fake.calls)

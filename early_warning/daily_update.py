@@ -329,6 +329,15 @@ def _send_emails(rid: str) -> dict[str, int]:
     return send_run(rid, load_contacts(SECRETS_DIR / "contacts.csv"), default_sender())
 
 
+def _send_report(to: str, rid: str, days: "pd.DataFrame", units: list["Site"]) -> None:
+    """The operator's delivery report (CHG-1207): who got each IWM site's bulletin and when, and the IWM forecast."""
+    from .config import SECRETS_DIR
+    from .delivery_report import send_report
+    from .mailer import default_sender, load_contacts
+
+    send_report(to, rid, days, units, load_contacts(SECRETS_DIR / "contacts.csv"), default_sender())
+
+
 def _notify_operator(to: str, rid: str, message: str) -> None:
     from .mailer import default_sender, operator_notice
 
@@ -349,6 +358,7 @@ class Steps:
     clean: Callable[[datetime], int] = clean_raw
     archive: Callable[[str, Any, list], dict[str, int]] = _archive
     send_emails: Callable[[str], dict[str, int]] = _send_emails
+    send_report: Callable[[str, str, Any, list], None] = _send_report
     notify_operator: Callable[[str, str, str], None] = _notify_operator
     verify_tables: Callable[[datetime, set[str]], dict[str, int]] = verify_outputs
     sleep: Callable[[float], None] = time.sleep
@@ -427,8 +437,17 @@ def run_update(run: datetime, deadline: datetime, units: list["Site"], log: Call
 
         if send_email:
             stage = "send"
-            status["emails"] = steps.send_emails(rid)
-            log(f"emails: {status['emails']}")
+            try:
+                status["emails"] = steps.send_emails(rid)
+                log(f"emails: {status['emails']}")
+            finally:  # CHG-1207: also after a send that stopped part-way, to show what did not go out
+                if operator_email:
+                    try:
+                        steps.send_report(operator_email, rid, days, units)
+                        status["delivery_report"] = True
+                    except Exception as exc4:
+                        status["delivery_report"] = repr(exc4)
+                        log(f"could not send the delivery report: {exc4!r}")
 
         stage = "clean"
         if keep_raw:

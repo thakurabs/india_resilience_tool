@@ -40,7 +40,7 @@ from .bulletin_html import IMAGES as _EMAIL_IMAGES
 #: The modules the daily job imports (daily_update and everything it loads), plus the site lists.
 MODULES = ["__init__", "config", "sites", "ecmwf_open", "fetch_current", "rainfall", "met_daily", "bulletin_html", "bulletin",
            "arcgis_publish", "arcgis_forecast", "mailer", "daily_update", "verify_day1", "training_data",
-           "categories", "wbgt"]
+           "categories", "wbgt", "delivery_report"]
 #: Site lists plus every image the email uses, taken from ``bulletin_html.IMAGES`` so a new image can
 #: never be left out of the package (a missing file would fail the nightly job; CHG-1057).
 DATA_FILES = ["units.csv", "sites.csv"] + [f"assets/{name}" for name in _EMAIL_IMAGES.values()]

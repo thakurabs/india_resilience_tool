@@ -212,6 +212,15 @@ last good forecast stays, `run_status` is set to failed with a banner naming the
 (read from the live status row), raw files are kept for a rerun, and the exit code is 1 (2 if
 another run holds the lock). Log: `daily/logs/daily_<run>.log`; summary: `daily/status.json`.
 
+**Delivery report** (`delivery_report.py`, CHG-1207): after the site emails (also when the send stopped
+part-way) the job emails the operator (`EWS_OPERATOR_EMAIL`) one report instead of a copy of every site email:
+a Delivered table (each IWM site, the forecast day, every address its bulletin went to and the IST time Gmail
+accepted it, from `outbox/<run>/sent.json`; listed addresses with no record show as not sent) and a consolidated
+IWM forecast (day-1 rain, high/low, WBGT band, wind, rain chance for days 1-7, days 8-14). A failed report is
+logged in `status.json` (`delivery_report`) and does not fail the run. Preview or resend:
+`python -m early_warning.delivery_report --run <run> [--send]`. New job modules must be added to
+`notebook_deploy.MODULES` (guarded by `test_delivery_report.py`).
+
 ```bash
 ~/.venvs/ews/bin/python -m early_warning.daily_update                        # dry run (HEAD checks only)
 ~/.venvs/ews/bin/python -m early_warning.daily_update --apply --no-publish   # local test, ArcGIS untouched
