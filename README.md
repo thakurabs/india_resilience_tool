@@ -332,6 +332,20 @@ the scenes (steps, timings, context meters, notes) is grey. The model's stream s
 cleared when the call ends, so a reply is not printed twice; captured or piped stderr keeps the full labelled
 stream.
 
+**Ask IRT in its own terminal profile (CHG-1198, Windows Terminal).** To keep the hologram in the background, add
+an "Ask IRT" profile whose background picture is the splash, shown faint; the start-up animation then fades into it
+and the chat scrolls over it. The installer writes one fragment file and leaves your `settings.json` alone:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools/runs/install_ask_irt_terminal.ps1 -DryRun   # show, write nothing
+powershell -ExecutionPolicy Bypass -File tools/runs/install_ask_irt_terminal.ps1           # install or update
+wt -p "Ask IRT"                                                                             # in a new window
+powershell -ExecutionPolicy Bypass -File tools/runs/install_ask_irt_terminal.ps1 -Remove   # take it away
+```
+
+`-Opacity 0.15` makes the picture fainter. Other terminals have no background pictures; there the splash leaves a
+still copy above the chat instead.
+
 **From a phone (CHG-1178).** `tools\runs\ask_irt_cli.ps1 -Phone` answers questions posted to one
 private [ntfy](https://ntfy.sh) topic instead of this window (`india_resilience_tool.assistant.ntfy_bridge`). The
 machine connects out to ntfy.sh and listens, so nothing is opened to the outside. On the phone, install the

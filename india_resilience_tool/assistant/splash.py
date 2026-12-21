@@ -6,6 +6,11 @@ snapped to the logo's own flat colours, so edges stay clean. A light sweeps down
 terminal's alternate screen, then a still copy is printed above the chat.
 
 Shown only by ``cli.py`` for ``--chat`` in a colour terminal; any failure here is ignored (never blocks the chat).
+
+CHG-1198, settling into a backdrop: in the "Ask IRT" Windows Terminal profile (``tools/runs/install_ask_irt_terminal.ps1``)
+the window's background image is the same picture (``assets/ask_irt_backdrop.png``, from ``write_backdrop``), shown
+faint. With ``backdrop=True`` the animation is drawn at the backdrop's size, fades down to the backdrop's brightness
+and leaves the alternate screen, so the picture appears to settle into the background; no still copy is printed.
 """
 
 from __future__ import annotations
@@ -28,6 +33,11 @@ WORD_COLOUR = (245, 245, 245)
 SUBTITLE = "India Resilience Tool · climate hazard assistant"
 SUBTITLE_STYLE = "italic rgb(105,105,115)"
 ROWS = 16  # terminal rows of the image at full size; fewer in a narrow window
+BACKDROP = Path(__file__).with_name("assets") / "ask_irt_backdrop.png"
+#: The backdrop picture spans this share of the window's width (``write_backdrop`` pads the image to match), and the
+#: profile shows it at this opacity; the animation ends at the same size and brightness.
+BACKDROP_WIDTH_SHARE = 0.6
+BACKDROP_OPACITY = 0.2
 FONTS = ("C:/Windows/Fonts/arialbd.ttf", "C:/Windows/Fonts/segoeuib.ttf",
          "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", "DejaVuSans-Bold.ttf")
 
@@ -120,8 +130,11 @@ def _rgb(colour: Colour) -> str:
 
 
 def frame(cells: tuple[tuple[Cell, ...], ...], t: float = 0.0, still: bool = True,
-          rng: Optional[random.Random] = None) -> Group:
-    """One frame: a light sweeping down the image, a slow shimmer and a little flicker (none when ``still``)."""
+          rng: Optional[random.Random] = None, fade: float = 1.0, subtitle: bool = True) -> Group:
+    """One frame: a light sweeping down the image, a slow shimmer and a little flicker (none when ``still``).
+
+    ``fade`` scales every colour towards black (1 = full colour), for settling into the backdrop.
+    """
     rng = rng or random.Random(7)
     scan = (t * 9) % (len(cells) + 8) - 4
     lines = []
@@ -133,36 +146,46 @@ def frame(cells: tuple[tuple[Cell, ...], ...], t: float = 0.0, still: bool = Tru
                 line.append(" ")
                 continue
             lift = 0.0 if still else 90 * near + 20 * math.sin(x / 6 - t * 3)
-            style = _rgb(tuple(c + lift for c in top))
+            style = _rgb(tuple((c + lift) * fade for c in top))
             if bottom is not None:
-                style += " on " + _rgb(tuple(c + lift for c in bottom))
+                style += " on " + _rgb(tuple((c + lift) * fade for c in bottom))
             line.append("░" if not still and rng.random() < 0.01 else glyph, style=style)
         lines.append(line)
     width = max(len(r) for r in cells)
-    lines += [Text(""), Text(SUBTITLE.center(width), style=SUBTITLE_STYLE)]
+    if subtitle:
+        lines += [Text(""), Text(SUBTITLE.center(width), style=SUBTITLE_STYLE)]
     return Group(*lines)
 
 
-def fitted_cells(console: Console) -> tuple[tuple[Cell, ...], ...]:
-    """The largest image (at most ``ROWS`` rows) that fits the window's width."""
-    rows = ROWS
+def fitted_cells(console: Console, backdrop: bool = False) -> tuple[tuple[Cell, ...], ...]:
+    """The largest image that fits: at most ``ROWS`` rows and the window's width, or with ``backdrop`` about the
+    backdrop's share of the width (and the window's height), so the animation ends where the backdrop sits."""
+    width = console.size.width * BACKDROP_WIDTH_SHARE if backdrop else console.size.width - 4
+    rows = ROWS * 3 if backdrop else ROWS
+    rows = min(rows, max(6, console.size.height - 4)) if backdrop else rows
     cells = banner_cells(rows)
-    while rows > 6 and len(cells[0]) > console.size.width - 4:
+    while rows > 6 and len(cells[0]) > width:
         rows -= 1
         cells = banner_cells(rows)
     return cells
 
 
-def play(console: Console, seconds: float = 3.0) -> None:
-    """Animate the splash centred in the window, then print a still copy. Ctrl+C ends the animation early."""
+def play(console: Console, seconds: float = 3.0, backdrop: bool = False, settle: float = 1.0) -> None:
+    """Animate the splash centred in the window. Ctrl+C ends the animation early.
+
+    Without ``backdrop`` a still copy is printed above the chat. With ``backdrop`` (the "Ask IRT" terminal profile,
+    CHG-1198) the picture fades over ``settle`` seconds to the backdrop's brightness and the screen clears onto the
+    backdrop, which shows the same picture.
+    """
     try:
-        cells = fitted_cells(console)
+        cells = fitted_cells(console, backdrop)
     except Exception:  # no Pillow, no logo, an unreadable font: the chat starts without the splash
         return
     rng = random.Random(7)
 
-    def centred(t: float, still: bool) -> Align:
-        return Align.center(frame(cells, t, still, rng), vertical="middle", height=max(1, console.size.height - 1))
+    def centred(t: float, still: bool, fade: float = 1.0, subtitle: bool = True) -> Align:
+        return Align.center(frame(cells, t, still, rng, fade, subtitle), vertical="middle",
+                            height=max(1, console.size.height - 1))
 
     if seconds > 0:
         start = time.perf_counter()
@@ -171,6 +194,58 @@ def play(console: Console, seconds: float = 3.0) -> None:
                 while (t := time.perf_counter() - start) < seconds:
                     live.update(centred(t, False))
                     time.sleep(1 / 24)
+                if backdrop:
+                    began = time.perf_counter()
+                    while (u := (time.perf_counter() - began) / max(settle, 0.01)) < 1:
+                        eased = 1 - (1 - u) ** 2
+                        live.update(centred(seconds + u, True, 1 - (1 - BACKDROP_OPACITY) * eased, subtitle=False))
+                        time.sleep(1 / 24)
         except KeyboardInterrupt:
             pass
-    console.print(Align.center(frame(cells)))
+    if not backdrop:
+        console.print(Align.center(frame(cells)))
+
+
+def write_backdrop(path: Path = BACKDROP, width: int = 3200, aspect: float = 16 / 9) -> Path:
+    """Write the backdrop picture for the "Ask IRT" terminal profile (CHG-1198): the splash picture (white "Ask" and
+    the logo) on a transparent canvas of the window's usual shape, ``BACKDROP_WIDTH_SHARE`` of its width, with faint
+    scan lines. The terminal scales it to the window ("uniform") and shows it at ``BACKDROP_OPACITY``."""
+    from PIL import Image, ImageChops, ImageDraw
+    logo = Image.open(LOGO).convert("RGBA")
+    flat = Image.new("RGBA", logo.size, (255, 255, 255, 255))
+    flat.alpha_composite(logo)
+    px = flat.convert("RGB").load()
+    blank = [all(min(px[x, y]) > 230 for y in range(logo.height)) for x in range(logo.width)]
+    gap = next(x for x in range(logo.width // 3, logo.width) if blank[x])
+    letters = next(x for x in range(gap, logo.width) if not blank[x])
+    ink_rows = [y for y in range(logo.height) if any(min(px[x, y]) < 200 for x in range(letters, logo.width, 2))]
+    cap_top, cap_bottom = min(ink_rows), max(ink_rows)
+    font = _font(100)
+    cap = font.getbbox(WORD[0])
+    font = _font(int(100 * (cap_bottom - cap_top) / (cap[3] - cap[1])))
+    cap, box = font.getbbox(WORD[0]), font.getbbox(WORD)
+    offset = box[2] - box[0] + int((cap_bottom - cap_top) * 0.45)
+    banner = Image.new("RGBA", (offset + logo.width, logo.height), (0, 0, 0, 0))
+    ImageDraw.Draw(banner).text((-box[0], cap_bottom - cap[3]), WORD, font=font, fill=(*WORD_COLOUR, 255))
+    banner.alpha_composite(logo, (offset, 0))
+    lines = Image.new("L", banner.size, 255)
+    draw = ImageDraw.Draw(lines)
+    for y in range(0, banner.height, 6):
+        draw.line([(0, y), (banner.width, y)], fill=150, width=2)
+    r, g, b, a = banner.split()
+    banner = Image.merge("RGBA", (r, g, b, ImageChops.multiply(a, lines)))
+    target = int(width * BACKDROP_WIDTH_SHARE)
+    banner = banner.resize((target, round(banner.height * target / banner.width)), Image.LANCZOS)
+    canvas = Image.new("RGBA", (width, round(width / aspect)), (0, 0, 0, 0))
+    canvas.alpha_composite(banner, ((canvas.width - banner.width) // 2, (canvas.height - banner.height) // 2))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    canvas.save(path)
+    return path
+
+
+if __name__ == "__main__":  # python -m india_resilience_tool.assistant.splash [--write-backdrop]
+    import sys
+    if "--write-backdrop" in sys.argv:
+        print(write_backdrop())
+    else:
+        play(Console(highlight=False), backdrop="--backdrop" in sys.argv)

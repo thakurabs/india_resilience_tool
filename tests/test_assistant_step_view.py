@@ -171,3 +171,15 @@ def test_the_splash_is_never_drawn_in_plain_output(monkeypatch, capsys) -> None:
     monkeypatch.setattr("builtins.input", lambda *a: "")
     assert cli.main(["--chat"]) == 0
     assert played == [] and "\033[" not in capsys.readouterr().out
+
+
+def test_the_splash_settles_into_the_backdrop_without_a_still_copy() -> None:
+    # CHG-1198: in the "Ask IRT" terminal profile the backdrop shows the picture; the splash must not repeat it.
+    import io
+    from rich.console import Console
+    from india_resilience_tool.assistant import splash
+    for backdrop, printed in ((False, True), (True, False)):
+        buffer = io.StringIO()
+        console = Console(file=buffer, force_terminal=True, width=160, height=50, color_system="truecolor")
+        splash.play(console, seconds=0, backdrop=backdrop)
+        assert ("▀" in buffer.getvalue()) is printed

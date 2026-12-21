@@ -425,6 +425,9 @@ def main(argv: Optional[list[str]] = None) -> int:
                         help="Colour (CHG-1174): auto (a terminal, unless NO_COLOR is set), always or never")
     parser.add_argument("--no-splash", action="store_true",
                         help="Start --chat without the Ask IRT splash (CHG-1195)")
+    parser.add_argument("--backdrop", action="store_true",
+                        help="The terminal shows the Ask IRT backdrop (the \"Ask IRT\" Windows Terminal profile): the "
+                             "splash fades into it instead of leaving a still copy (CHG-1198)")
     parser.add_argument("--agent", action="store_true",
                         help="N2 phase 0 (CHG-1188): the model holds the conversation and calls IRT tools; code "
                              "checks every number in the reply")
@@ -447,7 +450,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         agent = ToolAgent(assistant)
     if args.chat and styled and not args.quiet and not args.no_splash:
         from india_resilience_tool.assistant import splash  # CHG-1195: colour terminals only
-        splash.play(out)
+        splash.play(out, backdrop=args.backdrop)
     if args.trace or args.chat:
         out.print(Text(assistant.sources_report(), style=QUIETER if styled else "dim"))  # bundle and daily series read (CHG-1046)
         out.print(Text(f"Model {args.model}, thinking {args.think}, context window {num_ctx:,} tokens"
