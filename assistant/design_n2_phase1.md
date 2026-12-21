@@ -1,6 +1,6 @@
 # N2 phase 1: plan (draft for review, 2026-12-21)
 
-**Status:** draft for the user's review. Follows `design_n2_tool_agent.md` (approved 2026-12-20, CHG-1187) §3 and §5,
+**Status:** decisions taken 2026-12-21 (§7); building starts with Part A. Follows `design_n2_tool_agent.md` (approved 2026-12-20, CHG-1187) §3 and §5,
 and the persona run 1 record (`assistant/evaluations/scores/persona_r1_20261221/`, CHG-1202). Every item below still
 gets the README generalisation check when it is proposed for building; this plan sets the scope and the order.
 
@@ -14,6 +14,17 @@ Persona run 1 (12 development personas, judged by 6.3-Astra): met 5, honest limi
 conversations had an honesty issue**; usefulness 2.58, plain language 2.00 (out of 3). The failures are not mainly
 about missing tools: wrong places, claims beyond the evidence, cut-off replies and contradicting disclosures would
 all get worse as tools are added. So phase 1 starts with foundations.
+
+## Scope (user, 2026-12-21)
+
+Phase 1 aims at **parity with the data the live tool publishes** (dev.resilience.org.in; locally
+`C:\irt_data\processed_optimised`): every permitted measure, at every published level (state, district, block),
+for every published scenario, period and statistic, reachable for named places, rankings and changes over time.
+Today only the nine headline measures are reachable for a named place (`place_profile`); the other measures only
+through `rank_places`. The permitted list is the vendor delivery `shared_data_20261029` (60 metrics,
+`permitted_metrics.py`, ruling 2026-11-24). The local bundle also holds 16 exposure and context measures
+(population, built-up area, agricultural land, rural facilities) and river basin and sub-basin lookups; the live tool
+does not show them (user, 2026-12-21), so they stay **out of scope** and the permitted list is unchanged.
 
 ## 2. Part A: foundations (before new tools)
 
@@ -38,7 +49,7 @@ returns code-written findings and disclosures as the phase 0 tools do.
 | B4 | `explain_term` with an **"About IRT"** text | reviewed explanations of terms and method facts (reference periods, SPI fitted on 1981-2010, median of models, model counts, coverage) | reviewed term records (C-14a), Technical Guidance Note | PD-07 (fitting period called unpublished), PD-05, about-IRT turns |
 | B5 | `rank_places`, extended | screens on two or more user-stated conditions; spatial agreement across models; the shortlist written by code so a "top five" cannot drift from the result | `screen_metrics`, `spatial_agreement`, `shortlist_stability` | PD-04 (a "top five" that omitted a higher block went into the board note), PD-11 |
 | B6 | `write_up` | a briefing, memo, shortlist note or citizen card from earlier results, written by code from the results, so notes are complete | briefing engine (CHG-1111), briefing family | PD-01, PD-03, PD-04, PD-11 (notes cut off or repeating a wrong shortlist) |
-| B7 | `daily_calculation` | the daily pilot (days above a user's cutoff in a season) | daily operations | none in run 1; the daily series is not installed on this machine, so last |
+| ~~B7~~ | ~~`daily_calculation`~~ | **Dropped** (user, 2026-12-21): the daily pilot is out of scope | | |
 
 ## 4. Part C: checks and presentation
 
@@ -61,17 +72,21 @@ returns code-written findings and disclosures as the phase 0 tools do.
 ## 6. Order and exit
 
 Order: A1-A5, then a persona run; B1-B3 with C1, then a run; B4 (needs the reviewed text), B5, B6 with C2-C3, then a
-run; B7 last; sealed run to close.
+run; sealed run to close.
 
 Proposed bar for calling phase 1 done (development and sealed persona runs, 6.3-Astra): no conversation fails on
 invented values or a wrong place; honesty issues in at most 3 of 12 conversations; met or honest limit in at least
 9 of 12; no cut-off replies; median reply time within 15 s.
 
-## 7. Decisions needed
+## 7. Decisions (user, 2026-12-21)
 
-1. Foundations first (Part A before new tools), in the order of §6.
-2. A1: compact earlier tool results, and measure a larger window, rather than only raising it.
-3. C3: scenario codes beside their words for everyone, or words only for citizens (and how the assistant knows).
-4. B4: who writes the "About IRT" text and the method facts, and who approves them.
-5. The bar in §6, and 6.3-Astra as the judge of record (an external step each run).
-6. B7 last (daily series not installed on this machine).
+1. **Foundations first:** Part A before new tools, in the order of §6.
+2. **A1:** compact earlier tool results in the history and measure a larger window (24-32k) beside the model.
+3. **C3:** scenario words for everyone, words first ("intermediate emissions (SSP2-4.5)"); codes only in the notes.
+4. **B4:** the build session drafts "About IRT" and the method facts from the Technical Guidance Note and AGENTS.md;
+   nothing goes live until the user approves the text.
+5. **Exit bar** as in §6; **6.3-Astra** is the judge of record at milestones; local Qwen after each change.
+6. **B7 dropped**; scope is parity with the published data (above).
+
+7. **Out of scope:** the 16 exposure and context measures and the basin lookups in the local bundle (not shown by the
+   live tool).
