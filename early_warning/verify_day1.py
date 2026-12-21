@@ -314,14 +314,6 @@ def _f(v, fmt="{:.0f}", dash="—") -> str:
     return fmt.format(v) if v is not None and v == v else dash
 
 
-def _err(fc, ob, unit: str, warn: float) -> str:
-    if fc is None or ob is None or fc != fc or ob != ob:
-        return "—"
-    e = fc - ob
-    colour = "#a5281f" if abs(e) > warn else "#30251c"
-    return f'<span style="color:{colour}">{e:+.0f}{unit}</span>'
-
-
 VERDICT_STYLE = {"hit": ("✅ hit", "#1e6b2a"), "correct dry": ("✅ correct dry", "#1e6b2a"),
                  "false alarm": ("⚠️ false alarm", "#7a5000"), "missed rain": ("❌ missed rain", "#a5281f"),
                  "possible, rained": ("◐ possible, rained", "#514136"), "possible, stayed dry": ("◐ possible, dry", "#514136"),
@@ -345,72 +337,192 @@ def scorecard(history: pd.DataFrame, end_day: pd.Timestamp, days: int) -> dict:
             "tmin_mae": float((h["fc_tmin"] - h["obs_tmin"]).abs().mean()) if "obs_tmin" in h else float("nan")}
 
 
+#: CHG-1202: limits beyond which a weather error is called out (same as the old red marks).
+WARN = {"tmax": 3, "tmin": 3, "rh": 15, "wind": 8}
+
+
+def _num(r, name: str) -> float:
+    v = getattr(r, name, np.nan)
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return np.nan
+
+
+def _short_airport(airport) -> str:
+    """'Chennai Intl (VOMM, 48 km)' -> 'VOMM, 48 km'."""
+    if not isinstance(airport, str):
+        return "no airport within 50 km"
+    return airport[airport.rfind("(") + 1:].rstrip(")") if "(" in airport else airport
+
+
+def look_items(r) -> list[tuple[str, str]]:
+    """(colour, plain sentence) for everything on one site's row worth the operator's attention."""
+    out = []
+    chance = _num(r, "fc_win_chance")
+    obs = _num(r, "obs_rain")
+    rng = f"{_f(_num(r, 'fc_win_low'))}–{_f(_num(r, 'fc_win_high'))} mm"
+    fell = f"{_f(obs, '{:.1f}')} mm fell"
+    verdict = getattr(r, "rain_verdict", "")
+    if verdict == "missed rain":
+        out.append(("#a5281f", f"Missed rain: forecast dry ({_f(chance * 100)}%), {fell}."))
+    elif verdict == "false alarm":
+        out.append(("#7a5000", f"False alarm: rain likely ({_f(chance * 100)}%), stayed dry ({fell})."))
+    elif verdict == "possible, rained":
+        out.append(("#514136", f"Rain fell where the forecast said possible ({_f(chance * 100)}%): {fell}."))
+    flag = getattr(r, "amount_flag", "")
+    if isinstance(flag, str) and flag:
+        times = html.escape(flag.split(" ", 1)[0])  # "3×"
+        out.append(("#a5281f", f"Much wetter than forecast: forecast {rng}, {fell} ({times})."))
+    for key, what, unit, u in (("tmax", "High", "°", "°"), ("tmin", "Low", "°", "°"),
+                               ("rh", "Humidity", " points", "%"), ("wind", "Wind", " km/h", " km/h")):
+        fc, ob = _num(r, f"fc_{key}"), _num(r, f"obs_{key}")
+        if fc == fc and ob == ob and abs(fc - ob) > WARN[key]:
+            word = ("too warm" if fc > ob else "too cool") if key in ("tmax", "tmin") else (
+                "too high" if fc > ob else "too low")
+            out.append(("#7a5000", f"{what} {abs(fc - ob):.0f}{unit} {word}: forecast {fc:.0f}{u}, airport {ob:.0f}{u}."))
+    return out
+
+
 def report_html(day: pd.Timestamp, res: pd.DataFrame, history: pd.DataFrame) -> tuple[str, str]:
-    """(subject, HTML) of the private day-1 check."""
-    from .bulletin_html import BLUE, FONT, HEAD, INK, MUTED, RULE, STRIPE
+    """(subject, HTML) of the private day-1 check.
+
+    CHG-1202 layout: verdict line and three figures; "Needs a look" (only the sites with a missed rain,
+    false alarm, much-wetter flag, rain where 'possible', or a weather error beyond ``WARN``); the other
+    sites as one line; 7- and 30-day scores side by side; then the full table, forecast -> observed.
+    """
+    from .bulletin_html import FONT, HEAD, INK, MUTED, RULE, STRIPE
 
     issued = f"{day:%a %d %b}"
-    n_flag = int((res.get("amount_flag", pd.Series(dtype=str)).fillna("").astype(str) != "").sum())
-    subject = (f"Forecast check: {issued} (day 1), {int((res['rain_verdict'].isin(['hit', 'correct dry'])).sum())}/"
-               f"{int(res['rain_verdict'].isin(['hit', 'correct dry', 'false alarm', 'missed rain']).sum())} rain calls right"
-               + (f", ⚠️ {n_flag} much wetter than forecast" if n_flag else ""))
-    th = lambda t: f'<th align="left" bgcolor="{HEAD}" style="padding:6px 5px;{FONT};font-size:12px;color:#514136">{t}</th>'  # noqa: E731
-    td = f'padding:6px 5px;border-bottom:1px solid {RULE};{FONT};font-size:12.5px;color:{INK};vertical-align:top'
+    v = res["rain_verdict"]
+    right = int(v.isin(["hit", "correct dry"]).sum())
+    scored = int(v.isin(["hit", "correct dry", "false alarm", "missed rain"]).sum())
     order = {"missed rain": 0, "false alarm": 1, "hit": 2, "possible, rained": 3, "possible, stayed dry": 4,
              "correct dry": 5, "no observation": 6}
-    flagged = res.get("amount_flag", pd.Series("", index=res.index)).fillna("").astype(str) != ""
-    res = res.assign(_o=res["rain_verdict"].map(order), _f=~flagged).sort_values(["_f", "_o", "site"])
+    res = res.assign(sort_order=v.map(order).fillna(9)).sort_values(["sort_order", "site"])
+    items = {r.site: look_items(r) for r in res.itertuples()}
+    look = [r for r in res.itertuples() if items[r.site]]
+    look.sort(key=lambda r: (0 if any(c == "#a5281f" for c, _ in items[r.site]) else 1, r.sort_order, r.site))
+    fine = sorted(r.site for r in res.itertuples() if not items[r.site] and r.rain_verdict != "no observation")
+    caught = sorted(r.site for r in res.itertuples() if not items[r.site] and r.rain_verdict == "hit")
+    no_obs = [r.site for r in res.itertuples() if r.rain_verdict == "no observation"]
+    n_wet = sum(any("wetter" in t for _, t in items[s]) for s in items)
+
+    subject = (f"Forecast check {issued}: {right}/{scored} rain calls right, "
+               + (f"{len(look)} site{'s' if len(look) != 1 else ''} to look at" if look else "nothing to look at")
+               + (f" (⚠️ {n_wet} much wetter than forecast)" if n_wet else ""))
+
+    has_air = res["airport"].notna() if "airport" in res else pd.Series(False, index=res.index)
+    air = res[has_air]
+    mae = lambda k: float((air[f"fc_{k}"] - air[f"obs_{k}"]).abs().mean()) if f"obs_{k}" in air and len(air) else np.nan  # noqa: E731
+    p = lambda body, extra="": f'<p style="margin:0 0 8px;font-size:14px;line-height:1.45;{extra}">{body}</p>'  # noqa: E731
+    h2 = lambda t: f'<h2 style="font-size:15px;margin:22px 0 8px;padding-bottom:4px;border-bottom:2px solid {RULE}">{t}</h2>'  # noqa: E731
+
+    # headline: one sentence, then three figures
+    headline = (f"All {scored} rain calls were right." if right == scored and scored else
+                f"{right} of {scored} rain calls were right.")
+    headline += (f" <b>{len(look)} site{'s' if len(look) != 1 else ''} to look at.</b>" if look
+                 else " Nothing to look at.")
+
+    def tile(big, small, colour=INK):
+        return (f'<td width="33%" bgcolor="{STRIPE}" style="padding:10px 12px;border:1px solid {RULE};{FONT}">'
+                f'<div style="font-size:22px;font-weight:bold;color:{colour}">{big}</div>'
+                f'<div style="font-size:12px;color:{MUTED};margin-top:2px">{small}</div></td>')
+    tiles = ('<table cellpadding="0" cellspacing="6" style="width:100%;margin:6px -6px 4px"><tr>'
+             + tile(f"{right}/{scored}", "rain calls right", "#1e6b2a" if right == scored else "#a5281f")
+             + (tile(f"{_f(mae('tmax'), '{:.1f}')}° / {_f(mae('tmin'), '{:.1f}')}°",
+                     f"average temperature error, high / low ({len(air)} sites with airport reports)")
+                if len(air) else tile("—", "no airport reports for this day", MUTED))
+             + tile(str(len(look)), "sites to look at", "#a5281f" if look else "#1e6b2a")
+             + "</tr></table>")
+
+    # needs a look
+    if look:
+        lis = []
+        for r in look:
+            lines = "".join(f'<div style="color:{c};margin-top:2px">{t}</div>' for c, t in items[r.site])
+            lis.append(f'<tr><td style="padding:8px 10px;border-bottom:1px solid {RULE};{FONT};font-size:13.5px;'
+                       f'vertical-align:top;width:30%"><b>{html.escape(r.site)}</b><div style="color:{MUTED};'
+                       f'font-size:11px">{html.escape(_short_airport(getattr(r, "airport", None)))}</div></td>'
+                       f'<td style="padding:8px 10px;border-bottom:1px solid {RULE};{FONT};font-size:13.5px">{lines}</td></tr>')
+        look_html = h2("Needs a look") + ('<table cellpadding="0" cellspacing="0" style="border-collapse:collapse;'
+                                          'width:100%">' + "".join(lis) + "</table>")
+    else:
+        look_html = ""
+    fine_html = (h2(f"As forecast ({len(fine)} sites)")
+                 + p(html.escape(", ".join(fine)) or "—", f"color:{MUTED};font-size:13px")
+                 + (p(f"Rain correctly forecast at: {html.escape(', '.join(caught))}.", "color:#1e6b2a;font-size:13px")
+                    if caught else "")
+                 + (p(f"No IMD rainfall value: {html.escape(', '.join(no_obs))}.", f"color:{MUTED};font-size:12px")
+                    if no_obs else ""))
+
+    # 7 vs 30 days
+    s7, s30 = scorecard(history, day, 7), scorecard(history, day, 30)
+    trend_rows = [("Rain calls right", lambda s: f"{s['correct']}/{s['scored']}"),
+                  ("Rain days caught", lambda s: f"{s['hits']}"),
+                  ("Missed rain", lambda s: f"{s['missed']}"),
+                  ("False alarms", lambda s: f"{s['false_alarms']}"),
+                  ("Much wetter than forecast", lambda s: f"{s['under']}"),
+                  ("10 mm+ days flagged 'possible'", lambda s: f"{s['big_warned']}/{s['big']}"),
+                  ("Average error, high", lambda s: f"{_f(s['tmax_mae'], '{:.1f}')}°"),
+                  ("Average error, low", lambda s: f"{_f(s['tmin_mae'], '{:.1f}')}°"),
+                  ("Site-days checked", lambda s: f"{s['site_days']}")]
+    c = f'padding:4px 10px;border-bottom:1px solid {RULE};{FONT};font-size:13px'
+    trend = (h2("Recent record")
+             + f'<table cellpadding="0" cellspacing="0" style="border-collapse:collapse"><tr>'
+             f'<th align="left" style="{c};color:{MUTED}"></th><th align="right" style="{c};color:{MUTED}">7 days</th>'
+             f'<th align="right" style="{c};color:{MUTED}">30 days</th></tr>'
+             + "".join(f'<tr><td style="{c}">{name}</td><td align="right" style="{c}">{fn(s7)}</td>'
+                       f'<td align="right" style="{c}">{fn(s30)}</td></tr>' for name, fn in trend_rows)
+             + "</table>")
+
+    # full detail, forecast -> observed, colour only beyond the limits
+    th = lambda t, a="left": f'<th align="{a}" bgcolor="{HEAD}" style="padding:5px;{FONT};font-size:11.5px;color:#514136">{t}</th>'  # noqa: E731
+    td = f'padding:5px;border-bottom:1px solid {RULE};{FONT};font-size:12px;color:{INK};vertical-align:top'
+
+    def pair(r, key, unit=""):
+        fc, ob = _num(r, f"fc_{key}"), _num(r, f"obs_{key}")
+        if ob != ob:
+            return "—"
+        bad = fc == fc and abs(fc - ob) > WARN[key]
+        txt = f"{_f(fc)} → {_f(ob)}{unit}"
+        return f'<b style="color:#a5281f">{txt}</b>' if bad else txt
     rows = []
     for i, r in enumerate(res.itertuples()):
         label, colour = VERDICT_STYLE.get(r.rain_verdict, (r.rain_verdict, INK))
-        fc_rain = (f"{_f(getattr(r, 'fc_win_chance', np.nan) * 100)}%, "
-                   f"{_f(getattr(r, 'fc_win_low', np.nan))}–{_f(getattr(r, 'fc_win_high', np.nan))} mm"
-                   f'<br><span style="color:{MUTED};font-size:11px">up to {_f(getattr(r, "fc_win_possible", np.nan))} mm '
-                   f'(NMEP 25 km) · wettest {_f(getattr(r, "fc_win_max", np.nan))} mm</span>')
-        flag = getattr(r, "amount_flag", "")
-        flag = (f'<br><span style="color:#a5281f;font-weight:bold">⚠️ {html.escape(flag)}</span>'
-                if isinstance(flag, str) and flag else "")
-        has_air = isinstance(getattr(r, "airport", None), str)
-        temp = (f"{_f(r.fc_tmax)}/{_f(r.fc_tmin)} vs {_f(r.obs_tmax)}/{_f(r.obs_tmin)} "
-                f"({_err(r.fc_tmax, r.obs_tmax, '°', 3)}, {_err(r.fc_tmin, r.obs_tmin, '°', 3)})") if has_air else "—"
-        rh = f"{_f(r.fc_rh)} vs {_f(r.obs_rh)}% ({_err(r.fc_rh, r.obs_rh, '', 15)})" if has_air else "—"
-        wind = f"{_f(r.fc_wind)} vs {_f(r.obs_wind)} ({_err(r.fc_wind, r.obs_wind, '', 8)})" if has_air else "—"
-        fs = r.fc_sky if isinstance(r.fc_sky, str) else None
+        fc_rain = f"{_f(_num(r, 'fc_win_chance') * 100)}%, {_f(_num(r, 'fc_win_low'))}–{_f(_num(r, 'fc_win_high'))} mm"
+        fs = getattr(r, "fc_sky", None)
         os_ = getattr(r, "obs_sky", None)
-        os_ = os_ if isinstance(os_, str) else None
-        sky = (f"{fs or '—'} vs {os_ or '—'}" + (" ✅" if fs and fs == os_ else " ✗" if fs and os_ else "")) if has_air else "—"
+        sky = (f"{fs} → {os_}" if isinstance(fs, str) and isinstance(os_, str) else "—")
         bg = "#ffffff" if i % 2 == 0 else STRIPE
-        rows.append(f'<tr bgcolor="{bg}"><td style="{td}"><b>{html.escape(r.site)}</b><br>'
-                    f'<span style="color:{MUTED};font-size:11px">{html.escape(r.airport if has_air else "no reporting airport within 50 km")}</span></td>'
-                    f'<td style="{td}">{fc_rain}</td><td style="{td}"><b>{_f(r.obs_rain, "{:.1f}")} mm</b></td>'
-                    f'<td style="{td};color:{colour};white-space:nowrap"><b>{label}</b>{flag}</td>'
-                    f'<td style="{td}">{temp}</td><td style="{td}">{rh}</td><td style="{td}">{wind}</td><td style="{td}">{sky}</td></tr>')
-    s7, s30 = scorecard(history, day, 7), scorecard(history, day, 30)
+        rows.append(f'<tr bgcolor="{bg}"><td style="{td}"><b>{html.escape(r.site)}</b><br><span style="color:{MUTED};'
+                    f'font-size:10.5px">{html.escape(_short_airport(getattr(r, "airport", None)))}</span></td>'
+                    f'<td style="{td}">{fc_rain}</td><td style="{td}">{_f(_num(r, "obs_rain"), "{:.1f}")} mm</td>'
+                    f'<td style="{td};color:{colour};white-space:nowrap">{label}</td>'
+                    f'<td style="{td}">{pair(r, "tmax", "°")}</td><td style="{td}">{pair(r, "tmin", "°")}</td>'
+                    f'<td style="{td}">{pair(r, "rh", "%")}</td><td style="{td}">{pair(r, "wind")}</td>'
+                    f'<td style="{td}">{sky}</td></tr>')
+    detail = (h2("All sites")
+              + p("Forecast → observed. Bold red: beyond the limits below.", f"color:{MUTED};font-size:12px")
+              + '<table cellpadding="0" cellspacing="0" style="border-collapse:collapse;width:100%"><tr>'
+              + th("Site") + th("Forecast rain") + th("IMD rain") + th("Result") + th("High °C") + th("Low °C")
+              + th("Humidity") + th("Wind km/h") + th("Sky") + "</tr>" + "".join(rows) + "</table>")
 
-    def card(s, n):
-        return (f"<b>Last {n} days</b> ({s['site_days']} site-days): rain calls right {s['correct']}/{s['scored']}; "
-                f"rain days caught {s['hits']}, missed {s['missed']}; false alarms {s['false_alarms']}; "
-                f"much more rain than forecast {s['under']}; "
-                f"10 mm+ days with 'up to 10 mm+ possible' {s['big_warned']}/{s['big']}; "
-                f"temperature error (mean, absolute) max {_f(s['tmax_mae'], '{:.1f}')}°, min {_f(s['tmin_mae'], '{:.1f}')}°.")
-    page = (f'<div style="{FONT};color:{INK};max-width:980px">'
-            f'<h1 style="font-size:20px;margin:0 0 4px">Day-1 forecast check: {html.escape(issued)}</h1>'
-            f'<p style="margin:0 0 12px;color:{MUTED};font-size:13px">Bulletin issued {html.escape(issued)} ~02:15 IST '
-            f'(ECMWF/NOAA run {res["run"].iloc[0]}). Private: for the operator only.</p>'
-            f'<p style="margin:0 0 4px;font-size:13px">{card(s7, 7)}</p><p style="margin:0 0 14px;font-size:13px">{card(s30, 30)}</p>'
-            f'<table cellpadding="0" cellspacing="0" style="border-collapse:collapse;width:100%"><tr>'
-            + th("Site") + th("Forecast rain<br>08:30–08:30") + th("IMD rain") + th("Rain") + th("High/low °C<br>fc vs obs")
-            + th("Humidity") + th("Wind km/h") + th("Sky (day)") + "</tr>" + "".join(rows) + "</table>"
-            f'<p style="margin:14px 0 4px;font-size:11.5px;color:{MUTED};line-height:1.5">'
-            "Rain: forecast re-totalled over IMD's window (08:30 IST on the day to 08:30 the next day) from the 81 ensemble "
-            "members; observed = IMD real-time gridded rainfall (gauge-based, 0.25°) at the site's cell, preliminary. "
-            "A rain day is 2.5 mm or more. Hit: forecast likely (50%+) and it rained; missed rain: forecast dry (under 20%) "
-            "and it rained; false alarm: forecast likely and it stayed dry; possible (20–49%) is shown, not scored. "
-            "⚠️ much more than forecast: observed 10 mm or more and above the wettest 10% of forecasts (times the "
-            "forecast's likely high end). Flagged rows are listed first. "
-            "Weather: nearest airport within 50 km (METAR), 05:30–05:30 IST; temperatures are whole degrees sampled every "
-            "30–60 minutes, so true extremes can be slightly beyond them; sky from 08:30–17:30 IST cloud reports. "
-            "Errors in red: over 3° (temperature), 15 points (humidity), 8 km/h (wind).</p></div>")
+    notes = (f'<p style="margin:16px 0 4px;font-size:11px;color:{MUTED};line-height:1.5">'
+             "<b>How it is checked.</b> Rain: the forecast is re-totalled over IMD's window (08:30 IST to 08:30 the "
+             "next day) from the 81 ensemble members and compared with IMD real-time gridded rainfall (gauge-based, "
+             "0.25°, preliminary) at the site's cell. A rain day is 2.5 mm or more. Right = rain likely (50%+) and it "
+             "rained, or dry (under 20%) and it stayed dry; possible (20–49%) is not scored. Much wetter than "
+             "forecast = 10 mm or more and above the wettest 10% of members. "
+             "Weather: nearest airport within 50 km (METAR), 05:30–05:30 IST; temperatures are whole degrees "
+             "sampled every 30–60 minutes; sky from 08:30–17:30 IST cloud reports (not scored). "
+             f"Limits: {WARN['tmax']}° (temperature), {WARN['rh']} points (humidity), {WARN['wind']} km/h (wind).</p>")
+
+    page = (f'<div style="{FONT};color:{INK};max-width:900px">'
+            f'<h1 style="font-size:20px;margin:0 0 2px">Forecast check: {html.escape(issued)}</h1>'
+            f'<p style="margin:0 0 12px;color:{MUTED};font-size:12px">Day 1 of the bulletin issued {html.escape(issued)} '
+            f'~02:15 IST (run {res["run"].iloc[0]}). Private: for the operator only.</p>'
+            + p(headline, "font-size:15px") + tiles + look_html + fine_html + trend + detail + notes + "</div>")
     return subject, page
 
 

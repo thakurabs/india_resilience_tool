@@ -101,3 +101,43 @@ def test_one_failing_day_does_not_stop_the_others(monkeypatch, tmp_path):
         return checked | {f"{d:%Y-%m-%d}"}, history
     monkeypatch.setattr(v, "_check_and_send", one)
     assert v.main(["--apply"]) == 0 and done == [days[1]]
+
+
+def _report_rows() -> pd.DataFrame:
+    base = dict(run="2026121712", day="2026-12-18", fc_win_low=0.0, fc_win_high=0.0, fc_win_possible=0.0,
+                fc_win_max=0.0, amount_flag="", airport=np.nan, fc_tmax=30.0, obs_tmax=np.nan, fc_tmin=20.0,
+                obs_tmin=np.nan, fc_rh=60.0, obs_rh=np.nan, fc_wind=8.0, obs_wind=np.nan, fc_sky="clear", obs_sky=np.nan)
+    return pd.DataFrame([
+        {**base, "site": "Alpha", "rain_verdict": "correct dry", "fc_win_chance": 0.0, "obs_rain": 0.0,
+         "airport": "Alpha Arpt (VAAA, 10 km)", "obs_tmax": 31.0, "obs_tmin": 20.0, "obs_rh": 58.0, "obs_wind": 9.0,
+         "obs_sky": "clear"},
+        {**base, "site": "Bravo", "rain_verdict": "missed rain", "fc_win_chance": 0.1, "obs_rain": 24.0,
+         "fc_win_high": 2.0, "amount_flag": "12× more than forecast"},
+        {**base, "site": "Charlie", "rain_verdict": "correct dry", "fc_win_chance": 0.0, "obs_rain": 0.0,
+         "airport": "Charlie Arpt (VCCC, 20 km)", "obs_tmax": 30.0, "obs_tmin": 15.0, "obs_rh": 60.0,
+         "obs_wind": 8.0, "obs_sky": "clear"},
+        {**base, "site": "Delta", "rain_verdict": "hit", "fc_win_chance": 0.8, "obs_rain": 12.0, "fc_win_high": 15.0},
+    ])
+
+
+def test_report_puts_problems_first_and_lists_the_rest_in_one_line():
+    """CHG-1202: only sites with a miss or an error beyond WARN are under 'Needs a look'."""
+    res = _report_rows()
+    subject, page = v.report_html(pd.Timestamp("2026-12-18"), res, res)
+    assert subject == ("Forecast check Fri 18 Dec: 3/4 rain calls right, 2 sites to look at "
+                       "(⚠️ 1 much wetter than forecast)")
+    look, rest = page.split("Needs a look")[1].split("As forecast (2 sites)")
+    assert "Bravo" in look and "Missed rain: forecast dry (10%), 24.0 mm fell." in look
+    assert "Much wetter than forecast: forecast 0–2 mm, 24.0 mm fell (12×)." in look
+    assert "Charlie" in look and "Low 5° too warm: forecast 20°, airport 15°." in look
+    assert "Alpha" not in look and "Delta" not in look           # within limits / rain caught
+    assert "Alpha, Delta" in rest and "Rain correctly forecast at: Delta." in rest
+    assert "0.5° / 2.5°" in page                                  # average error over the 2 airport sites
+
+
+def test_report_with_nothing_wrong_and_no_airports_has_no_look_section():
+    res = _report_rows()
+    res = res[res["site"] == "Delta"]
+    subject, page = v.report_html(pd.Timestamp("2026-12-18"), res, res)
+    assert subject.endswith("1/1 rain calls right, nothing to look at")
+    assert "Needs a look" not in page and "no airport reports for this day" in page
