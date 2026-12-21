@@ -17,13 +17,20 @@ import re
 import time
 from dataclasses import dataclass, field
 from datetime import date
+from functools import lru_cache
 from typing import Any, Callable, Optional
 
+import pandas as pd
+
+from india_resilience_tool.assistant import operations as ops
 from india_resilience_tool.assistant.attribution import Fact, attribution_errors, build_anchors, code_numbers
-from india_resilience_tool.assistant.catalogue import PROFILE_HEADLINES, SCENARIO_LABELS, selection_words
+from india_resilience_tool.assistant.catalogue import (DEFAULTS, PROFILE_BLANK_NOTES, PROFILE_HEADLINES,
+                                                       PROFILE_ROW_NOTES, SCENARIO_LABELS, selection_words)
 from india_resilience_tool.assistant.checks import (analysis_claim_errors, explain_scenarios, explain_terms,
                                                     hard_jargon, strip_bracketed_codes, unsupported_claims)
-from india_resilience_tool.assistant.context import MODEL, Choice, named_periods, named_scenarios
+from india_resilience_tool.assistant.context import DEFAULT, MODEL, USER, Choice, named_periods, named_scenarios
+from india_resilience_tool.assistant.planner import Plan
+from india_resilience_tool.config.metrics_registry import METRICS_BY_SLUG
 from india_resilience_tool.assistant.data import Place, close_names
 from india_resilience_tool.assistant.llm import ModelError, ModelReply
 from india_resilience_tool.assistant.loop import NUMBER_RE, Answer, Assistant
@@ -66,8 +73,9 @@ def normalise_period(value: Any) -> str:
 SYSTEM_PROMPT = """You are Ask IRT, the assistant of the India Resilience Tool (IRT). Talk with the user in plain, \
 friendly English (reply in Hindi or Hinglish if they write that way).
 
-What IRT is (draft wording for this trial; there is no reviewed "About IRT" text yet): IRT publishes climate \
-hazard measures for Indian states, districts and blocks: heat, heat stress, rain, drought, cold, flood and sea \
+What IRT is (draft wording for this trial; there is no reviewed "About IRT" text yet): IRT (the India Resilience \
+Tool) was developed by the Foundation for Resilience Actions; say so when asked who made IRT or its data, or what \
+IRT is. IRT publishes climate hazard measures for Indian states, districts and blocks: heat, heat stress, rain, drought, cold, flood and sea \
 level. Values come from climate-model simulations for 1990-2010 and projections for 2020-2040, 2040-2060 and \
 2060-2080 under two emissions scenarios: SSP2-4.5 (intermediate emissions) and SSP5-8.5 (very high emissions). \
 Flood extent is a present-day snapshot. IRT measures hazards, not overall risk, and holds no observed weather \
@@ -77,7 +85,7 @@ Rules:
 1. Every value, rank or trend you state must come from a tool result in this conversation. Never state a number \
 from memory and never calculate a new one. If you have no tool result for it, call a tool or say you cannot tell.
 2. Use the tools: find_places to check a place name (ask the user when a name matches several places, or none); \
-place_profile for "how is X" questions about one place; rank_places for "which places are highest/lowest". \
+place_profile for "how is X" questions about one place, a district, a block or a whole state; rank_places for "which places are highest/lowest". \
 Pass scenario or period only when the user asked for one; otherwise leave them out and IRT's standard choice is \
 used.
 3. Each tool result has "pass_on" lines (choices the user did not make, coverage gaps, limits). Say their meaning \
@@ -181,10 +189,12 @@ class ToolAgent:
                               "description": "district (default any: districts first, then blocks)"}}}}},
             {"type": "function", "function": {
                 "name": "place_profile",
-                "description": "Headline climate hazards for one district or block: the 1990-2010 value, the "
-                               "future value and the change, one measure per hazard.",
+                "description": "Headline climate hazards for one district, block or whole state: the 1990-2010 "
+                               "value, the future value and the change, one measure per hazard. For a state the "
+                               "values are IRT's published state averages of its districts.",
                 "parameters": {"type": "object", "required": ["place"], "properties": {
-                    "place": {"type": "string", "description": "A place id from find_places, or a place name"},
+                    "place": {"type": "string", "description": "A place id from find_places, a place name, or a "
+                                                             "state name for the whole state"},
                     "scenario": scenario, "period": period}}}},
             {"type": "function", "function": {
                 "name": "rank_places",
@@ -324,9 +334,18 @@ class ToolAgent:
                 # copied on the next turn (P0-04.3, Qwen). CHG-1190: the user's message stays, or an answer to a
                 # clarifying question is lost (P0-12.2 "CG", GPT-OSS).
                 del self.messages[turn_start + 1:]
-        pass_on = list(dict.fromkeys(line for o in ran for line in o.pass_on))
-        if pass_on:
-            text = f"{text}\n\n**Based on**\n" + "\n".join(f"- {line}" for line in pass_on)
+        groups = [(o, list(dict.fromkeys(o.pass_on))) for o in ran if o.pass_on]
+        if len(groups) == 1:
+            text = f"{text}\n\n**Based on**\n" + "\n".join(f"- {line}" for line in groups[0][1])
+        elif groups:
+            # CHG-1192: with several results, each one's lines are labelled with what they belong to (P0-02.4: a
+            # block ranking's period read as the period of the district profile beside it).
+            lines = []
+            for outcome, own in groups:
+                label = (outcome.table or {}).get("title") or ("Place names" if outcome.name == "find_places"
+                                                                else outcome.name)
+                lines += [f"- *{label}*"] + [f"  - {line}" for line in own]
+            text = f"{text}\n\n**Based on**\n" + "\n".join(lines)
         notes += list(dict.fromkeys(n for o in ran for n in o.notes))
         tables = [o.table for o in ran if o.table]
         last = next((o for o in reversed(ran) if o.plan is not None), None)
@@ -424,7 +443,9 @@ class ToolAgent:
         for name in names[:10]:
             name = str(name)
             if self._state(name) and self._state(name).casefold() == name.strip().casefold():
-                results.append({"query": name, "status": "state", "state": self._state(name)})
+                results.append({"query": name, "status": "state", "state": self._state(name),
+                                "note": "place_profile with this state name gives the whole-state profile; "
+                                        "rank_places with it as area ranks its districts."})
                 continue
             matches, note = self._matches(name, state, level)
             status = "found" if len(matches) == 1 else ("ambiguous" if matches else "not_found")
@@ -494,6 +515,12 @@ class ToolAgent:
         if limit is not None:
             plan.limit = limit
         result = assistant._execute(plan)
+        return self._package(name, arguments, plan, result, question, place_note=place_note)
+
+    def _package(self, name: str, arguments: dict[str, Any], plan: Any, result: Any, question: str, *,
+                 place_note: Optional[str] = None) -> ToolOutcome:
+        """The model's view of a computed result, with its facts, free numbers and code-written disclosures."""
+        assistant = self.assistant
         plan.analysis_method = result.method
         finding = str(result.facts.get("key_finding") or (assistant._rank_finding(plan, result)
                                                           if plan.task == "rank" else assistant._code_summary(result)))
@@ -540,9 +567,10 @@ class ToolAgent:
     def _facts(self, plan: Any, result: Any) -> list[Fact]:
         """Every number of a ranked or profile row, with its measure and places (CHG-1190)."""
         facts: list[Fact] = []
-        if plan.task == "profile" and plan.places:
-            place = plan.places[0]
-            names = frozenset(n.casefold() for n in (place.district, place.block) if n)
+        if plan.task == "profile" and (plan.places or plan.state):
+            place = plan.places[0] if plan.places else None
+            names = (frozenset(n.casefold() for n in (place.district, place.block) if n) if place
+                     else frozenset({str(plan.state).casefold()}))
             for row in result.rows:
                 slug = self._slug_by_name.get(row.get("metric"))
                 for column in ("reference", "future", "change"):
@@ -556,18 +584,77 @@ class ToolAgent:
                         facts.append(Fact(float(value), plan.metric.slug, names, column))
         return facts
 
+    def _state_values(self, slug: str) -> Optional[pd.DataFrame]:
+        """IRT's published state values of one measure (area-weighted mean of district values), display-scaled."""
+        return _read_state_values(str(self.assistant.sources.state_values_file(slug)), slug)
+
+    def _state_profile(self, state: str, arguments: dict[str, Any], question: str) -> ToolOutcome:
+        """The headline profile of a whole state from the published state values (CHG-1192).
+
+        The values are the state headline of the IRT dashboard (``tools/optimized/build_state_values.py``): the
+        area-weighted mean of the state's district values for each scenario, period and statistic. A measure
+        published for only some districts (sea level) says how many.
+        """
+        spec, slots, chosen, errors = self._selection_slots(arguments)
+        if errors:
+            return self._error("place_profile", arguments, "; ".join(errors))
+        scenario, period = spec.get("scenario", DEFAULTS["scenario"]), spec.get("period", DEFAULTS["period"])
+        statistic = DEFAULTS["statistic"]
+        origins = {name: Choice(value, USER if slot in slots else DEFAULT)
+                   for name, value, slot in (("scenario", scenario, "scenario"), ("period", period, "horizon"),
+                                             ("statistic", statistic, "statistic"))}
+        for field_name in chosen:
+            origins[field_name] = Choice(spec[field_name], MODEL)
+        plan = Plan("analysis", task="profile", metrics=[], places=[], state=state, level="district",
+                    scenario=scenario, period=period, statistic=statistic, origins=origins)
+        total = sum(1 for p in self.assistant.places if p.state == state)
+        rows: dict[str, Optional[pd.Series]] = {}
+        headlines: list[tuple[str, Any]] = []
+        partial: list[str] = []
+        for hazard, slugs in PROFILE_HEADLINES:
+            for slug in slugs:
+                entry = self.catalogue.get(slug)
+                if entry is None:
+                    continue
+                headlines.append((hazard, entry))
+                frame = self._state_values(slug)
+                mine = frame[frame["state"] == state] if frame is not None else None
+                if mine is None or mine.empty:
+                    rows[slug] = None
+                    continue
+                rows[slug] = pd.Series({f"{r.metric}__{r.scenario}__{r.period}__{r.stat}": r.value
+                                        for r in mine.itertuples()})
+                used = mine[mine["scenario"].isin([scenario, "snapshot"]) & mine["period"].isin([period, "Current"])]
+                count = int(pd.to_numeric(used["n_units"], errors="coerce").max()) if not used.empty else 0
+                if 0 < count < total:
+                    partial.append(f"{hazard}: average of the {count} of {total} districts with a value.")
+        result = ops.headline_profile(rows, headlines, scenario=scenario, period=period, statistic=statistic,
+                                      baseline=(DEFAULTS["baseline_scenario"], DEFAULTS["baseline_period"]),
+                                      place_label=f"{state} (whole state)", row_notes=PROFILE_ROW_NOTES,
+                                      blank_notes=PROFILE_BLANK_NOTES)
+        result.notes = ([f"Whole-state values are IRT's published state averages: the area-weighted mean of the "
+                         f"values of {state}'s {total} districts."] + partial + result.notes)
+        result.method += " State values: area-weighted mean of the district values."
+        return self._package("place_profile", arguments, plan, result, question)
+
     @staticmethod
     def _spec_place(place: Place) -> dict[str, Any]:
         return {"state": place.state, "district": place.district, "block": place.block}
 
     def _place_profile(self, arguments: dict[str, Any], question: str) -> ToolOutcome:
+        raw = str(arguments.get("place") or "").strip()
+        state = self._state(raw)
+        if state and state.casefold() == raw.casefold():
+            # CHG-1192: a state name is the whole state, from IRT's published state values; a district or block
+            # with exactly the same name makes it a question for the user.
+            same = [p.label for p in self.assistant.places if p.district.casefold() == raw.casefold()]
+            same += [b.label for b in self.assistant.planner.blocks() if (b.block or "").casefold() == raw.casefold()]
+            if same:
+                return self._error("place_profile", arguments,
+                                   f"\"{raw}\" is a state and also {same[:6]}: ask the user whether they mean the "
+                                   "whole state or that place.")
+            return self._state_profile(state, arguments, question)
         place, note, options = self._place(arguments.get("place", ""))
-        state = self._state(arguments.get("place"))
-        if place is None and state and state.casefold() == str(arguments.get("place")).strip().casefold():
-            return self._error("place_profile", arguments,
-                               f"{state} is a state: place_profile works on one district or block. To compare the "
-                               f"state's districts use rank_places with area \"{state}\"; or ask the user which "
-                               "district.")
         if place is None:
             message = (f"\"{arguments.get('place')}\" matches several places: {options[:12]}. Ask the user which."
                        if options else f"No published place matches \"{arguments.get('place')}\"; use find_places.")
@@ -618,6 +705,20 @@ class ToolAgent:
             return self._error("rank_places", arguments, "A block ranking needs a state or a district as area.")
         return self._run_plan("rank_places", arguments, spec, slots, question, chosen=tuple(chosen), limit=limit,
                               place_note=note)
+
+
+@lru_cache(maxsize=256)
+def _read_state_values(path: str, slug: str) -> Optional[pd.DataFrame]:
+    """One measure's ``state_values`` table (district level), flood extent scaled to % like the masters."""
+    try:
+        frame = pd.read_parquet(path)
+    except (FileNotFoundError, OSError, ValueError):
+        return None
+    scale = getattr(METRICS_BY_SLUG.get(slug), "display_scale", None)
+    if scale not in (None, 1, 1.0):
+        frame = frame.copy()
+        frame["value"] = pd.to_numeric(frame["value"], errors="coerce") * float(scale)
+    return frame
 
 
 def _numeric_leaves(value: Any) -> list[float]:

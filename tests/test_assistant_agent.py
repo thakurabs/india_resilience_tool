@@ -14,7 +14,7 @@ import pytest
 from india_resilience_tool.assistant.agent import MAX_TOOL_CALLS, ToolAgent, make_reply
 from india_resilience_tool.assistant.llm import OllamaModel, ScriptedModel
 from india_resilience_tool.assistant.loop import Assistant
-from test_assistant_loop import FLOOD, METRICS, SLUG, bundle  # noqa: F401 - fixture reuse
+from test_assistant_loop import FLOOD, METRICS, OUTDOOR, SLUG, bundle  # noqa: F401 - fixture reuse
 
 
 def _agent(bundle: Path, replies: list) -> tuple[ToolAgent, ScriptedModel]:
@@ -147,8 +147,8 @@ def test_argument_errors_say_how_to_recover(bundle: Path) -> None:
     assert "Leave period out" in agent.run_tool("place_profile", {"place": "Wardha", "period": "1990-2010"}).error
     assert "mid-century -> 2040-2060" in agent.run_tool("place_profile", {"place": "Wardha", "period": "2050s"}).error
     assert "left out" in agent.run_tool("place_profile", {"place": "Wardha", "scenario": "ssp126"}).error
-    state = agent.run_tool("place_profile", {"place": "alpha"}).error
-    assert state.startswith("Alpha is a state") and "rank_places" in state
+    # CHG-1192: a state name is the whole-state profile, no longer an error.
+    assert agent.run_tool("place_profile", {"place": "alpha"}).plan.state == "Alpha"
     found = agent.run_tool("find_places", {"names": ["Wardha"], "state": "India"})
     assert found.payload["results"][0]["status"] == "found"
 
@@ -330,3 +330,77 @@ def test_ollama_without_tools_sends_no_tools_key(monkeypatch: pytest.MonkeyPatch
     monkeypatch.setattr("india_resilience_tool.assistant.llm.requests.post", post)
     reply = OllamaModel(name="m").chat([{"role": "user", "content": "x"}])
     assert "tools" not in bodies[0] and reply.text == "hi" and reply.tool_calls == []
+
+
+def test_the_system_prompt_names_the_developer(bundle: Path) -> None:
+    # CHG-1191, user 2026-12-20: "who made the data" / "what is IRT" names the Foundation for Resilience Actions.
+    agent, _ = _agent(bundle, [])
+    assert "developed by the Foundation for Resilience Actions" in agent.messages[0]["content"]
+
+
+
+# ----- CHG-1192: whole-state profiles from the published state values; labelled disclosures -------------------
+def _write_state_values(root: Path) -> None:
+    """Alpha's published state values: days >= 35 °C 60 -> 90 (median), outdoor WBGT from 2 of 3 districts, flood 0.2."""
+    import pandas as pd
+    from india_resilience_tool.config.metrics_registry import METRICS_BY_SLUG
+    for slug in (*METRICS, FLOOD):
+        prefix = METRICS_BY_SLUG[slug].periods_metric_col
+        if slug == FLOOD:
+            rows = [("snapshot", "Current", "mean", 0.2, 3)]
+        else:
+            rows = [(sc, pe, st, base + (5 if st == "mean" else 0), 2 if slug == OUTDOOR else 3)
+                    for sc, pe, base in (("historical", "1990-2010", 60.0), ("ssp245", "2040-2060", 90.0),
+                                         ("ssp585", "2040-2060", 99.0))
+                    for st in ("mean", "median")]
+        frame = pd.DataFrame([{"state": "Alpha", "metric": prefix, "scenario": sc, "period": pe, "stat": st,
+                               "value": v, "n_units": n} for sc, pe, st, v, n in rows])
+        path = root / "metrics" / slug / "state_values" / "admin" / "district" / "all_states.parquet"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        frame.to_parquet(path)
+
+
+def test_a_state_name_gives_the_whole_state_profile(bundle: Path) -> None:
+    _write_state_values(bundle)
+    agent, _ = _agent(bundle, [])
+    outcome = agent.run_tool("place_profile", {"place": "Alpha"})
+    assert outcome.error is None and outcome.plan.state == "Alpha" and not outcome.plan.places
+    daytime = next(r for r in outcome.table["rows"] if r["hazard"] == "Daytime heat")
+    assert (daytime["reference"], daytime["future"], daytime["change"]) == (60.0, 90.0, 30.0)  # the median rows
+    flood = next(r for r in outcome.table["rows"] if r["hazard"] == "River flooding")
+    assert flood["future"] == 20.0  # fraction shown as %, like the district masters
+    assert "Alpha (whole state)" in outcome.table["title"]
+    assert any("area-weighted mean" in n and "3 districts" in n for n in outcome.notes)
+    assert any(n.startswith("Outdoor heat stress: average of the 2 of 3 districts") for n in outcome.notes)
+    assert {f.places for f in outcome.facts} == {frozenset({"alpha"})}
+
+
+def test_state_values_are_tied_to_the_state_in_the_reply(bundle: Path) -> None:
+    _write_state_values(bundle)
+    agent, _ = _agent(bundle, [make_reply(tool_calls=[_call("place_profile", place="Alpha"),
+                                                      _call("place_profile", place="Nagpur")]),
+                               "Across Alpha, days at or above 35 °C rise from 60 to 90 days."])
+    answer = agent.ask("how is Alpha as a whole going to change, and Nagpur")
+    assert answer.text.startswith("Across Alpha, days at or above 35 °C rise from 60 to 90 days.")
+    # The state's 90 is not Nagpur's (Nagpur's profile has 50 -> 80).
+    assert attribution_errors_for(agent, "Nagpur has 90 days at or above 35 °C.")[0] == ["90"]
+
+
+def test_a_stated_scenario_reads_the_state_rows_for_it(bundle: Path) -> None:
+    _write_state_values(bundle)
+    agent, _ = _agent(bundle, [])
+    _said(agent, "Alpha under SSP5-8.5")
+    outcome = agent.run_tool("place_profile", {"place": "Alpha", "scenario": "ssp585"})
+    daytime = next(r for r in outcome.table["rows"] if r["hazard"] == "Daytime heat")
+    assert daytime["future"] == 99.0 and outcome.plan.origins["scenario"].origin == "user"
+
+
+def test_disclosures_of_several_results_are_labelled(bundle: Path) -> None:
+    # Regression guard for P0-02.4 (a block ranking's period read as the period of the profile beside it).
+    agent, _ = _agent(bundle, [make_reply(tool_calls=[_call("place_profile", place="Nagpur"),
+                                                      _call("rank_places", measure=SLUG, area="Alpha")]),
+                               "Nagpur reaches 80 days."])
+    answer = agent.ask("Nagpur heat, and rank Alpha")
+    based_on = answer.text.split("**Based on**", 1)[1]
+    assert "- *Headline climate hazards for Nagpur, Alpha*" in based_on
+    assert based_on.count("\n  - ") >= 2

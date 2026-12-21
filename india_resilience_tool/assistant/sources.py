@@ -26,7 +26,7 @@ from typing import Any, Optional
 
 from india_resilience_tool.assistant.permitted_metrics import require_permitted
 
-FAMILIES = ("masters", "yearly_ensemble", "yearly_models")
+FAMILIES = ("masters", "yearly_ensemble", "yearly_models", "state_values")
 LEVELS = ("district", "block")
 DAILY_ENV = "IRT_ASSISTANT_DAILY_DIR"
 
@@ -70,6 +70,10 @@ class DataSources:
     def metric_file(self, slug: str, family: str, state: str, level: str = "district") -> Path:
         """One state's file for a metric family."""
         return self.metric_dir(slug, family, level) / f"state={state}.parquet"
+
+    def state_values_file(self, slug: str, level: str = "district") -> Path:
+        """IRT's published state values of one metric (area-weighted state headline; CHG-1192)."""
+        return self.metric_dir(slug, "state_values", level) / "all_states.parquet"
 
     def states(self, slug: str, family: str = "masters", level: str = "district") -> list[str]:
         """States with a published file, limited to the published geometry when it exists."""
