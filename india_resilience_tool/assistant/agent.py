@@ -176,6 +176,33 @@ class ToolAgent:
         self.facts = []
         self.turns = 0
 
+    STATE_VERSION = 1
+
+    def export_state(self) -> dict[str, Any]:
+        """The conversation as JSON-ready data: history, allowed numbers, facts and turn count (CHG-1200).
+
+        Lets a conversation continue in a later process (the persona simulation runs one turn per call); the
+        number check needs the facts and allowed numbers of every earlier turn, not only the history.
+        """
+        return {"version": self.STATE_VERSION, "messages": self.messages, "allowed": self.allowed,
+                "facts": [{"value": f.value, "measure": f.measure, "places": sorted(f.places), "label": f.label}
+                          for f in self.facts],
+                "turns": self.turns}
+
+    def import_state(self, state: dict[str, Any]) -> None:
+        """Continue a conversation saved by ``export_state``.
+
+        Raises:
+            ValueError: The state was written by another version of this format.
+        """
+        if state.get("version") != self.STATE_VERSION:
+            raise ValueError(f"Unknown conversation state version {state.get('version')!r}")
+        self.messages = list(state["messages"])
+        self.allowed = [float(x) for x in state["allowed"]]
+        self.facts = [Fact(float(f["value"]), f["measure"], frozenset(f["places"]), f.get("label", ""))
+                      for f in state["facts"]]
+        self.turns = int(state["turns"])
+
     @property
     def tools(self) -> list[dict[str, Any]]:
         """The Ollama function-tool schemas."""

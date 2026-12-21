@@ -543,3 +543,19 @@ def test_a_send_back_with_tools_keeps_the_turns_tool_cap(bundle: Path) -> None:
     answer = agent.ask("Nagpur heat?")
     assert [s["step"] for s in answer.trace].count("tool") == MAX_TOOL_CALLS
     assert answer.text.startswith("Sorry, I could not write a checked reply")
+
+
+# ----- CHG-1200: a conversation saved and continued in another process ----------------------------------------
+def test_a_saved_conversation_continues_with_its_facts(bundle: Path) -> None:
+    agent, _ = _agent(bundle, [make_reply(tool_calls=[_call("place_profile", place="Nagpur")]),
+                               "Nagpur goes from 50 to 80 extreme heat days."])
+    agent.ask("Nagpur heat?")
+    state = json.loads(json.dumps(agent.export_state()))  # through JSON, as the driver stores it
+    # A new process: a fresh agent, no tool calls this turn, quoting the earlier result.
+    later, _ = _agent(bundle, ["So 80 days at or above 35 °C in Nagpur, up from 50."])
+    later.import_state(state)
+    assert later.turns == 1 and later.messages == agent.messages and later.facts == agent.facts
+    answer = later.ask("remind me?")
+    assert answer.text.startswith("So 80 days") and not answer.unverified_numbers
+    with pytest.raises(ValueError):
+        later.import_state({**state, "version": 99})
