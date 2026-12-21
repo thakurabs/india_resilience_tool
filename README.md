@@ -380,6 +380,14 @@ that turn, the send-back lets the model call tools for the numbers (CHG-1194). I
 wording, the flagged sentences are removed and the rest is checked again; otherwise the code-written findings are
 shown. The disclosures are always shown under the reply.
 At most six tool calls per turn. Without `--agent` the current assistant answers, unchanged.
+The agent's context window is 32,768 tokens (CHG-1205). Before each turn, earlier profile and ranking
+results in the history keep only their finding, selection and rows (as one text table); their notes and method
+text are dropped. When the history is estimated above 75 % of the window, the oldest of them keep only the finding.
+A place name is used only when it matches a published name (case, spacing and known alternative names aside,
+or a name that starts with it, such as "Bengaluru" for Bengaluru Urban). A misspelling is never used by
+itself (CHG-1206): the tools return options (names that contain the word, then similar spellings, each with its
+district and state) for the model to put to the user. When the place used is not one the user named, for example
+a district the model chose for a town, a line under the reply says it is the assistant's reading.
 
 ### How it answers (CHG-1015)
 

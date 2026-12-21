@@ -384,3 +384,26 @@ def close_names(query: str, names: list[str], *, cutoff: float = FUZZY_CUTOFF) -
         return [close[0][1]]
     return [name for _, name in close]
 
+
+def spelling_candidates(query: str, names: list[str], *, cutoff: float = FUZZY_CUTOFF) -> list[str]:
+    """Every published name at least ``cutoff`` similar to ``query``, best first (CHG-1206).
+
+    Unlike ``close_names`` this never narrows to one "clear" winner: the caller offers all of them as options
+    and does not choose (Chakan scored 0.91 against Chaka block and was used silently, PD-02).
+    """
+    wanted = alias(query)
+    if len(wanted.replace(" ", "")) < FUZZY_MIN_LENGTH:
+        return []
+    scored = sorted(((difflib.SequenceMatcher(None, wanted, alias(name)).ratio(), name) for name in set(names)),
+                    key=lambda pair: (-pair[0], pair[1]))
+    return [name for score, name in scored if score >= cutoff]
+
+
+def names_containing_word(query: str, names: list[str]) -> list[str]:
+    """Published names that contain ``query`` as a whole word but are longer ("Siang" -> "East Siang"; CHG-1206)."""
+    wanted = alias(query)
+    if not wanted:
+        return []
+    pattern = re.compile(rf"(?<![a-z0-9]){re.escape(wanted)}(?![a-z0-9])")
+    return sorted({name for name in names if alias(name) != wanted and pattern.search(alias(name))})
+

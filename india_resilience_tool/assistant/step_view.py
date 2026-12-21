@@ -17,6 +17,7 @@ STEP_NAMES = {
     "explain": "Writing the answer",
     "audit": "Checking numbers and notes",
     "unanswered": "Giving up",
+    "history": "Shortening earlier results",  # N2 agent, CHG-1205
 }
 
 

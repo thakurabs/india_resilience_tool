@@ -441,6 +441,9 @@ def main(argv: Optional[list[str]] = None) -> int:
             if (stream or show_steps) else None)
     on_step = view.on_step if view is not None and show_steps else None
     model = OllamaModel(name=args.model, think=parse_think(args.think), on_token=view.on_token if view and stream else None)
+    if args.agent:
+        from india_resilience_tool.assistant.agent import AGENT_NUM_CTX
+        model.num_ctx = AGENT_NUM_CTX  # CHG-1205: before the warm-up, so Ollama loads the model once
     num_ctx = model.num_ctx
     if view is not None:
         view.num_ctx = num_ctx  # the window each call's context use is measured against (CHG-1174)

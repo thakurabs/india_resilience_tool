@@ -31,14 +31,25 @@ from india_resilience_tool.assistant.checks import (analysis_claim_errors, expla
 from india_resilience_tool.assistant.context import DEFAULT, MODEL, USER, Choice, named_periods, named_scenarios
 from india_resilience_tool.assistant.planner import Plan
 from india_resilience_tool.config.metrics_registry import METRICS_BY_SLUG
-from india_resilience_tool.assistant.data import Place, close_names
+from india_resilience_tool.assistant.data import Place, close_names, names_containing_word, spelling_candidates
 from india_resilience_tool.assistant.llm import ModelError, ModelReply
 from india_resilience_tool.assistant.loop import NUMBER_RE, Answer, Assistant
 from india_resilience_tool.assistant.metric_cards import CARDS_BY_SLUG
+from india_resilience_tool.utils.naming import alias, normalize_name
 
 #: Guardrail 5: at most this many tool calls in one turn, and this much wall time.
 MAX_TOOL_CALLS = 6
 TIME_BUDGET_SECONDS = 300.0
+#: CHG-1205: the agent's context window in tokens (16,384 cut long persona conversations off, PD-01 and PD-03;
+#: 32,768 fits on the GPU beside the model, measured 2026-12-21).
+AGENT_NUM_CTX = 32768
+#: CHG-1205: above this share of the window, the oldest earlier results shrink to their finding only.
+SHRINK_AT = 0.75
+#: CHG-1205: characters per token for the history estimate; JSON with numbers runs about 3-4 for Qwen, so 3 is
+#: the cautious end (the estimate errs towards shrinking early).
+CHARS_PER_TOKEN = 3.0
+#: CHG-1206: most place options returned for one name.
+MAX_PLACE_OPTIONS = 12
 #: Rows of a ranking returned to the model and shown.
 MAX_RANK_LIMIT = 20
 FUTURE_PERIODS = ("2020-2040", "2040-2060", "2060-2080")
@@ -138,6 +149,10 @@ class ToolAgent:
         """
         self.assistant = assistant
         self.model = assistant.model
+        # CHG-1205: a larger window for the agent. Set it before the model is warmed up where possible (the CLI
+        # does): Ollama loads the model again when num_ctx changes.
+        if isinstance(getattr(self.model, "num_ctx", None), int) and self.model.num_ctx < AGENT_NUM_CTX:
+            self.model.num_ctx = AGENT_NUM_CTX
         self.catalogue = assistant.catalogue
         self.messages: list[dict[str, Any]] = []
         #: Every number any tool result in this conversation allowed (a follow-up may quote earlier results).
@@ -203,6 +218,46 @@ class ToolAgent:
                       for f in state["facts"]]
         self.turns = int(state["turns"])
 
+    def history_tokens(self) -> int:
+        """An estimate of the tokens the history and tool schemas take (CHG-1205; ``CHARS_PER_TOKEN``)."""
+        chars = len(json.dumps(self.messages, ensure_ascii=False, default=str))
+        chars += len(json.dumps(self.tools, ensure_ascii=False))
+        return int(chars / CHARS_PER_TOKEN)
+
+    def compact_history(self) -> dict[str, int]:
+        """Shorten the tool results of earlier turns before a new turn starts (CHG-1205).
+
+        Stage 1: every earlier profile or ranking result keeps its finding, its selection in words and all its rows
+        as one plain table; the repeated pass_on lines, notes and method text are dropped (code shows those under
+        the reply that used them, and the number check keeps its facts separately, CHG-1200). Stage 2: while the
+        history is estimated above ``SHRINK_AT`` of the window, the oldest shortened results lose their table and
+        keep the finding only. Place lookups and errors are left as they are.
+
+        Returns:
+            How many results were shortened (``compacted``), how many lost their table (``shrunk``), and the token
+            estimate afterwards (``estimated_tokens``).
+        """
+        compacted = shrunk = 0
+        for message in self.messages:
+            if message.get("role") == "tool":
+                short = compact_tool_content(message.get("content", ""))
+                if short is not None:
+                    message["content"] = short
+                    compacted += 1
+        window = getattr(self.model, "num_ctx", None)
+        estimate = self.history_tokens()
+        if isinstance(window, int) and window > 0:
+            for message in self.messages:
+                if estimate <= SHRINK_AT * window:
+                    break
+                if message.get("role") == "tool":
+                    small = shrink_tool_content(message.get("content", ""))
+                    if small is not None:
+                        message["content"] = small
+                        shrunk += 1
+                        estimate = self.history_tokens()
+        return {"compacted": compacted, "shrunk": shrunk, "estimated_tokens": estimate}
+
     @property
     def tools(self) -> list[dict[str, Any]]:
         """The Ollama function-tool schemas."""
@@ -261,6 +316,9 @@ class ToolAgent:
 
         self.turns += 1
         self.allowed += [float(x) for x in NUMBER_RE.findall(question.replace(",", ""))]
+        history = self.compact_history()
+        if history["compacted"] or history["shrunk"]:
+            step({"step": "history", **history})
         turn_start = len(self.messages)
         self.messages.append({"role": "user", "content": question})
         outcomes: list[ToolOutcome] = []
@@ -459,44 +517,103 @@ class ToolAgent:
         exact = [s for s in states if s.casefold() == name.strip().casefold()]
         return exact[0] if exact else next(iter(close_names(name, states)), None)
 
-    def _matches(self, name: str, state: Optional[str], level: str) -> tuple[list[Place], Optional[str]]:
-        """Published places a name means: exact first, then one clear spelling match; and a note when read."""
+    def _matches(self, name: str, state: Optional[str], level: str) -> tuple[list[Place], list[dict[str, str]]]:
+        """(exact matches, options): published places with this name, else options to put to the user (CHG-1206).
+
+        Exact means the planner's resolvers: the published name after case, spacing and alias normalisation, or a
+        name that starts with it at a word boundary ("Bengaluru" -> "Bengaluru Urban"). Otherwise nothing is used:
+        the options are published names that contain the word as a whole word, then names with a similar spelling
+        (``spelling_candidates``), each with its level, district and state, for the model to ask about. Before
+        CHG-1206 one clear spelling match was used with a note, and "Chakan" became Chaka block in Prayagraj
+        (PD-02) and "Kochi" Korchi block in Gadchiroli (PD-08).
+        """
         planner = self.assistant.planner
-        pools: list[tuple[str, Any, list[Place], Callable[[Place], str]]] = []
+        pools: list[tuple[str, Any, Callable[[], list[Place]], Callable[[Place], str]]] = []
         if level in ("district", "any"):
-            pools.append(("district", planner._district_match, self.assistant.places, lambda p: p.district))
+            pools.append(("district", planner._district_match, lambda: self.assistant.places, lambda p: p.district))
         if level in ("block", "any"):
-            pools.append(("block", planner._block_match, None, lambda p: p.block or ""))
-        for kind, match, pool, label in pools:
+            pools.append(("block", planner._block_match, planner.blocks, lambda p: p.block or ""))
+        for _, match, _, _ in pools:
             found = match(name, state)
             if found.kind == "state":
                 continue
             if found.matches:
-                return list(found.matches), None
-        for kind, _, pool, label in pools:
-            pool = pool if pool is not None else planner.blocks()
-            in_scope = [p for p in pool if not state or p.state == state]
-            close = close_names(name, [label(p) for p in in_scope])
-            matched = [p for p in in_scope if label(p) in close]
-            if len(close) == 1 and len(matched) == 1:
-                return matched, f"I read \"{name}\" as {matched[0].label}."
-            if matched:
-                return matched, None
-        return [], None
+                return list(found.matches), []
+        options: list[dict[str, str]] = []
+        seen: set[str] = set()
+        for why, find in (("contains the word", names_containing_word), ("similar spelling", spelling_candidates)):
+            for _, _, pool, label in pools:
+                in_scope = [p for p in pool() if not state or p.state == state]
+                for wanted in find(name, sorted({label(p) for p in in_scope})):
+                    for place in in_scope:
+                        if label(place) == wanted and place.key not in seen:
+                            seen.add(place.key)
+                            options.append({**self._place_payload(place), "district": place.district,
+                                            "state": place.state, "why": why})
+        return [], options[:MAX_PLACE_OPTIONS]
 
-    def _place(self, value: str) -> tuple[Optional[Place], Optional[str], list[str]]:
-        """(place, note, options) for a place id or name; options when it is ambiguous."""
+    @staticmethod
+    def _options_text(options: list[dict[str, str]]) -> str:
+        return "; ".join(f"{o['label']} (id {o['id']}, {o['why']})" for o in options)
+
+    def _place(self, value: str) -> tuple[Optional[Place], list[str], list[dict[str, str]]]:
+        """(place, exact labels when ambiguous, options when nothing matches exactly) for a place id or name."""
         value = str(value or "").strip()
         place = self._district_keys.get(value) or self._blocks_by_key().get(value)
         if place is not None:
-            return place, None, []
-        matches, note = self._matches(value, None, "any")
+            return place, [], []
+        matches, options = self._matches(value, None, "any")
         if len(matches) == 1:
-            return matches[0], note, []
-        return None, None, [p.label for p in matches]
+            return matches[0], [], []
+        return None, [p.label for p in matches], options
 
     def _place_payload(self, place: Place) -> dict[str, str]:
         return {"id": place.key, "label": place.label, "level": place.level}
+
+    def _user_grams(self) -> Optional[tuple[set[str], set[str]]]:
+        """The user's words as normalised 1-5 word phrases, with and without spaces; None before any message."""
+        words = normalize_name(self._user_words()).split()
+        if not words:
+            return None
+        grams = {" ".join(words[i:i + n]) for n in range(1, 6) for i in range(len(words) - n + 1)}
+        grams |= {alias(g) for g in grams}
+        return grams, {g.replace(" ", "") for g in grams}
+
+    def _named_by_user(self, *names: Optional[str], grams: Optional[tuple[set[str], set[str]]] = None) -> bool:
+        """Whether the user's messages contain one of ``names`` (normalised, whole words, alias-aware; CHG-1206).
+
+        With no user message yet (a tool run directly, as in tests) the answer is True: there is nothing to compare.
+        """
+        grams = grams or self._user_grams()
+        if grams is None:
+            return True
+        spaced, compact = grams
+        for name in names:
+            wanted = alias(name or "")
+            if wanted and (wanted in spaced or wanted.replace(" ", "") in compact):
+                return True
+        return False
+
+    def _reading_note(self, place: Optional[Place] = None, state: Optional[str] = None) -> Optional[str]:
+        """A disclosure when the place used is not a name the user wrote (CHG-1206).
+
+        A state counts as named when the user named it or one of its districts or blocks (names of four letters
+        or more): ranking within the state of the user's own district is not a reading of a place (persona run 1
+        replay: PD-01 and PD-09 ranked within the states of the districts they gave).
+        """
+        if place is not None:
+            own = place.block if place.block else place.district
+            if self._named_by_user(own):
+                return None
+            return (f"{place.label} is not a place named in your messages: it is the assistant's reading of the "
+                    "place you meant.")
+        if state:
+            grams = self._user_grams()
+            inside = {n for p in (*self.assistant.places, *self.assistant.planner.blocks()) if p.state == state
+                      for n in (p.district, p.block) if n and len(alias(n).replace(" ", "")) >= 4}
+            if not self._named_by_user(state, *sorted(inside), grams=grams):
+                return f"{state} is not named in your messages: it is the assistant's reading of the place you meant."
+        return None
 
     def _find_places(self, arguments: dict[str, Any], question: str) -> ToolOutcome:
         names = arguments.get("names")
@@ -507,7 +624,7 @@ class ToolAgent:
         state = self._state(arguments.get("state"))
         level = {"districts": "district", "blocks": "block"}.get(str(arguments.get("level") or ""), arguments.get("level"))
         level = level if level in ("district", "block", "any") else "any"
-        results, notes = [], []
+        results = []
         for name in names[:10]:
             name = str(name)
             if self._state(name) and self._state(name).casefold() == name.strip().casefold():
@@ -515,17 +632,27 @@ class ToolAgent:
                                 "note": "place_profile with this state name gives the whole-state profile; "
                                         "rank_places with it as area ranks its districts."})
                 continue
-            matches, note = self._matches(name, state, level)
-            status = "found" if len(matches) == 1 else ("ambiguous" if matches else "not_found")
-            results.append({"query": name, "status": status,
-                            "places": [self._place_payload(p) for p in matches[:12]],
-                            **({"note": note} if note else {})})
-            if note:
-                notes.append(note)
-        payload = {"results": results}
+            matches, options = self._matches(name, state, level)
+            if matches:
+                results.append({"query": name, "status": "found" if len(matches) == 1 else "ambiguous",
+                                "places": [self._place_payload(p) for p in matches[:MAX_PLACE_OPTIONS]]})
+            elif options:
+                results.append({"query": name, "status": "no_exact_match", "options": options})
+            else:
+                results.append({"query": name, "status": "not_found"})
+        payload: dict[str, Any] = {"results": results}
+        instructions = []
         if any(r["status"] == "ambiguous" for r in results):
-            payload["instruction"] = "Ask the user which place they mean; do not choose one yourself."
-        return ToolOutcome("find_places", arguments, payload, pass_on=notes,
+            instructions.append("Ask the user which place they mean; do not choose one yourself.")
+        if any(r["status"] == "no_exact_match" for r in results):
+            instructions.append(
+                "no_exact_match: no published place has this name, and none of the options is what the user wrote. "
+                "Ask the user whether they mean one of the options (give its district and state) or another place. "
+                "If you know which published district the place lies in, you may tell the user and use that "
+                "district; IRT then says it is your reading.")
+        if instructions:
+            payload["instruction"] = " ".join(instructions)
+        return ToolOutcome("find_places", arguments, payload,
                            allowed=[float(x) for x in NUMBER_RE.findall(json.dumps(payload).replace(",", ""))])
 
     def _user_words(self) -> str:
@@ -709,7 +836,8 @@ class ToolAgent:
         result.notes = ([f"Whole-state values are IRT's published state averages: the area-weighted mean of the "
                          f"values of {state}'s {total} districts."] + partial + result.notes)
         result.method += " State values: area-weighted mean of the district values."
-        return self._package("place_profile", arguments, plan, result, question)
+        return self._package("place_profile", arguments, plan, result, question,
+                             place_note=self._reading_note(state=state))
 
     @staticmethod
     def _spec_place(place: Place) -> dict[str, Any]:
@@ -728,11 +856,18 @@ class ToolAgent:
                                    f"\"{raw}\" is a state and also {same[:6]}: ask the user whether they mean the "
                                    "whole state or that place.")
             return self._state_profile(state, arguments, question)
-        place, note, options = self._place(arguments.get("place", ""))
+        place, several, options = self._place(arguments.get("place", ""))
         if place is None:
-            message = (f"\"{arguments.get('place')}\" matches several places: {options[:12]}. Ask the user which."
-                       if options else f"No published place matches \"{arguments.get('place')}\"; use find_places.")
+            if several:
+                message = f"\"{raw}\" matches several places: {several[:MAX_PLACE_OPTIONS]}. Ask the user which."
+            elif options:
+                message = (f"No published place is named \"{raw}\". Options: {self._options_text(options)}. Ask the "
+                           "user whether they mean one of these (give its district and state) or another place; do "
+                           "not choose one yourself.")
+            else:
+                message = f"No published place matches \"{raw}\"; use find_places."
             return self._error("place_profile", arguments, message)
+        note = self._reading_note(place)
         spec, slots, chosen, errors = self._selection_slots(arguments)
         if errors:
             return self._error("place_profile", arguments, "; ".join(errors))
@@ -765,12 +900,21 @@ class ToolAgent:
                 spec["state"] = state
                 if state.casefold() != area.casefold():
                     note = f"I read \"{area}\" as {state}."
+                else:
+                    note = self._reading_note(state=state)
             else:
-                matches, note = self._matches(area, None, "district")
+                matches, options = self._matches(area, None, "district")
                 if len(matches) != 1:
-                    message = (f"\"{area}\" matches several districts: {[p.label for p in matches[:12]]}. Ask the user."
-                               if matches else f"\"{area}\" is not a published state or district.")
+                    if matches:
+                        message = (f"\"{area}\" matches several districts: "
+                                   f"{[p.label for p in matches[:MAX_PLACE_OPTIONS]]}. Ask the user.")
+                    elif options:
+                        message = (f"\"{area}\" is not a published state or district. Options: "
+                                   f"{self._options_text(options)}. Ask the user; do not choose one yourself.")
+                    else:
+                        message = f"\"{area}\" is not a published state or district."
                     return self._error("rank_places", arguments, message)
+                note = self._reading_note(matches[0])
                 if level != "block":
                     return self._error("rank_places", arguments, f"{matches[0].label} is a district: to rank inside "
                                                                  "it use level block.")
@@ -779,6 +923,50 @@ class ToolAgent:
             return self._error("rank_places", arguments, "A block ranking needs a state or a district as area.")
         return self._run_plan("rank_places", arguments, spec, slots, question, chosen=tuple(chosen), limit=limit,
                               place_note=note)
+
+
+def plain_table(columns: list[str], rows: list[dict[str, Any]]) -> str:
+    """Rows as one pipe-separated text table, header first; columns blank in every row are left out (CHG-1205)."""
+    def cell(value: Any) -> str:
+        return "" if value is None else str(value).replace("|", "/").replace("\n", " ")
+
+    kept = [c for c in columns if any(cell(row.get(c)) for row in rows)]
+    return "\n".join([" | ".join(kept)] + [" | ".join(cell(row.get(c)) for c in kept) for row in rows])
+
+
+#: CHG-1205: the key that marks a shortened earlier result in the history.
+EARLIER_KEY = "earlier_result"
+
+
+def compact_tool_content(content: str) -> Optional[str]:
+    """The short form of a profile or ranking result for the history, or None to leave it as it is (CHG-1205)."""
+    try:
+        payload = json.loads(content)
+    except (TypeError, ValueError):
+        return None
+    if not isinstance(payload, dict) or EARLIER_KEY in payload or "rows" not in payload or "error" in payload:
+        return None
+    rows = payload.get("rows") or []
+    columns = payload.get("columns") or (list(rows[0]) if rows else [])
+    short = {EARLIER_KEY: "shortened: notes and method dropped; the rows are as computed",
+             "finding": payload.get("finding"), "selection": payload.get("selection"),
+             "table": plain_table(list(columns), list(rows))}
+    if payload.get("units_note"):
+        short["units_note"] = payload["units_note"]
+    return json.dumps(short, ensure_ascii=False, default=str)
+
+
+def shrink_tool_content(content: str) -> Optional[str]:
+    """A shortened earlier result without its table, or None when it has none (CHG-1205 stage 2)."""
+    try:
+        payload = json.loads(content)
+    except (TypeError, ValueError):
+        return None
+    if not isinstance(payload, dict) or EARLIER_KEY not in payload or "table" not in payload:
+        return None
+    small = {EARLIER_KEY: "finding only, to save space: call the tool again for the rows",
+             "finding": payload.get("finding"), "selection": payload.get("selection")}
+    return json.dumps(small, ensure_ascii=False, default=str)
 
 
 @lru_cache(maxsize=256)

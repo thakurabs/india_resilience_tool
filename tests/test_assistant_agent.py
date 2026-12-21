@@ -89,10 +89,98 @@ def test_ambiguous_place_is_returned_for_the_model_to_ask(bundle: Path) -> None:
     assert agent.run_tool("place_profile", {"place": "beta|akola"}).error is None
 
 
-def test_misspelt_place_is_read_and_disclosed(bundle: Path) -> None:
+def test_misspelt_place_is_offered_never_used(bundle: Path) -> None:
+    # CHG-1206, regression guard for PD-02 ("Chakan" used as Chaka block) and PD-08 ("Kochi" as Korchi block):
+    # a spelling match comes back as options with level, district and state; no tool uses it by itself.
     agent, _ = _agent(bundle, [])
-    outcome = agent.run_tool("place_profile", {"place": "Nagpurr"})
-    assert outcome.error is None and outcome.pass_on[0] == 'I read "Nagpurr" as Nagpur, Alpha.'
+    profile = agent.run_tool("place_profile", {"place": "Nagpurr"})
+    assert profile.error and "No published place is named" in profile.error and "alpha|nagpur" in profile.error
+    found = agent.run_tool("find_places", {"names": ["Nagpurr"]}).payload
+    result = found["results"][0]
+    assert result["status"] == "no_exact_match" and "places" not in result
+    assert result["options"][0] == {"id": "alpha|nagpur", "label": "Nagpur, Alpha", "level": "district",
+                                    "district": "Nagpur", "state": "Alpha", "why": "similar spelling"}
+    assert "no_exact_match" in found["instruction"]
+    ranked = agent.run_tool("rank_places", {"measure": SLUG, "area": "Wardhaa", "level": "block"})
+    assert ranked.error and "Options:" in ranked.error and "Wardha, Alpha" in ranked.error
+
+
+def test_spelling_candidates_never_narrow_and_whole_word_names_are_found() -> None:
+    from india_resilience_tool.assistant.data import close_names, names_containing_word, spelling_candidates
+    names = ["Nagpur", "Nagpure"]
+    assert close_names("Nagpurr", names) == ["Nagpur"]          # one "clear" winner, which CHG-1206 no longer uses
+    assert spelling_candidates("Nagpurr", names) == ["Nagpur", "Nagpure"]
+    assert spelling_candidates("Kot", ["Kota"]) == []           # below the length floor
+    assert names_containing_word("Siang", ["East Siang", "Siang", "Siangpur", "West Siang"]) == ["East Siang",
+                                                                                                "West Siang"]
+    assert names_containing_word("", ["East Siang"]) == []
+
+
+def test_a_place_the_user_did_not_name_is_disclosed_as_a_reading(bundle: Path) -> None:
+    # CHG-1206: the model's own knowledge of which district a town lies in can be wrong (Greater Noida placed in
+    # Kaushambi, persona run 1), so code says when the place used is not a name the user wrote.
+    agent, _ = _agent(bundle, [])
+    _said(agent, "How hot will my home town get?")
+    outcome = agent.run_tool("place_profile", {"place": "alpha|wardha"})
+    assert outcome.error is None
+    assert outcome.pass_on[0].startswith("Wardha, Alpha is not a place named in your messages")
+    ranked = agent.run_tool("rank_places", {"measure": SLUG, "area": "Alpha"})
+    assert ranked.pass_on[0].startswith("Alpha is not named in your messages")
+    _said(agent, "Akola too")  # a district of Alpha (and of Beta): ranking within its state is not a reading
+    assert not any("not named" in line for line in agent.run_tool("rank_places",
+                                                                  {"measure": SLUG, "area": "Alpha"}).pass_on)
+    _said(agent, "I mean WARDHA, and rank my state alpha")
+    assert not any("not a place named" in line for line in agent.run_tool("place_profile",
+                                                                          {"place": "Wardha"}).pass_on)
+    assert not any("not named" in line for line in agent.run_tool("rank_places",
+                                                                  {"measure": SLUG, "area": "Alpha"}).pass_on)
+
+
+def test_earlier_results_are_shortened_and_can_still_be_quoted(bundle: Path) -> None:
+    # CHG-1205: earlier results keep finding, selection and rows as one table; notes, pass_on and method go.
+    from india_resilience_tool.assistant.agent import EARLIER_KEY
+    agent, model = _agent(bundle, [make_reply(tool_calls=[_call("place_profile", place="Nagpur")]),
+                                   "Nagpur rises from 50 to 80 days.", "As I said, it reaches 80 days."])
+    agent.ask("Nagpur heat?")
+    full = next(json.loads(m["content"]) for m in agent.messages if m["role"] == "tool")
+    assert "pass_on" in full and "method" in full
+    answer = agent.ask("remind me the future number")
+    assert answer.text == "As I said, it reaches 80 days." and not answer.unverified_numbers
+    short = json.loads(next(m for m in model.calls[-1] if m["role"] == "tool")["content"])
+    assert set(short) == {EARLIER_KEY, "finding", "selection", "table", "units_note"}
+    header, *rows = short["table"].splitlines()
+    assert "reference" in header and "future" in header and len(rows) == len(full["rows"])
+    assert any("80" in row for row in rows)
+    assert any(s["step"] == "history" and s["compacted"] == 1 for s in answer.trace)
+    assert agent.compact_history()["compacted"] == 0             # already short: left as it is
+
+
+def test_history_over_the_limit_keeps_findings_only(bundle: Path) -> None:
+    from india_resilience_tool.assistant.agent import EARLIER_KEY
+    agent, model = _agent(bundle, [make_reply(tool_calls=[_call("place_profile", place="Nagpur")]),
+                                   "Nagpur rises from 50 to 80 days."])
+    agent.ask("Nagpur heat?")
+    model.num_ctx = 10  # far below the history: every earlier result loses its table
+    history = agent.compact_history()
+    assert history["compacted"] == 1 and history["shrunk"] == 1
+    small = json.loads(next(m for m in agent.messages if m["role"] == "tool")["content"])
+    assert set(small) == {EARLIER_KEY, "finding", "selection"} and small["finding"].startswith("For Nagpur")
+
+
+def test_lookups_and_errors_are_not_shortened() -> None:
+    from india_resilience_tool.assistant.agent import compact_tool_content, shrink_tool_content
+    assert compact_tool_content(json.dumps({"results": [{"query": "x", "status": "not_found"}]})) is None
+    assert compact_tool_content(json.dumps({"error": "bad", "rows": []})) is None
+    assert compact_tool_content("not json") is None
+    assert shrink_tool_content(json.dumps({"finding": "f", "rows": []})) is None
+
+
+def test_the_agent_window_is_raised_to_32k(bundle: Path) -> None:
+    from india_resilience_tool.assistant.agent import AGENT_NUM_CTX
+    model = OllamaModel(name="m")
+    assert model.num_ctx < AGENT_NUM_CTX
+    ToolAgent(Assistant(model, bundle, slugs=(*METRICS, FLOOD), read_clarity=False, warm_up=False))
+    assert model.num_ctx == AGENT_NUM_CTX == 32768
 
 
 def test_rank_tool_ranks_within_a_state_and_validates_arguments(bundle: Path) -> None:
