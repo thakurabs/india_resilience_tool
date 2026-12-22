@@ -2,7 +2,7 @@
 
 Design: ``assistant/design_n2_tool_agent.md`` (N2-D1, N2-D2). The model talks with the user and calls the
 tools ``find_places``, ``place_profile``, ``rank_places``, ``compare_places`` (CHG-1214, phase 1 B1) and
-``change_over_time`` (CHG-1215, B2). Code validates every call, runs the
+``change_over_time`` (CHG-1215, B2), and ``list_measures`` reads the measure cards (CHG-1216, B3). Code validates every call, runs the
 existing computations (``Assistant.plan_from_spec`` and ``Assistant._execute``) and returns the result with
 its code-written finding and disclosures. The model then writes the reply. Code checks every number in the
 reply against the tool results and the user's own words, sends it back once, and otherwise shows the
@@ -108,7 +108,8 @@ from memory and never calculate a new one. If you have no tool result for it, ca
 place_profile for "how is X" questions about one place, a district, a block or a whole state; compare_places to put \
 2-5 named places side by side on 1-4 chosen measures (use it, not rankings, when the user names the places); \
 change_over_time for one measure at one place across all periods (trends, "does it double", "when will it \
-reach X"); rank_places for "which places are highest/lowest". \
+reach X"); rank_places for "which places are highest/lowest"; list_measures to read what measures mean when the \
+user's words do not plainly match a measure name (for example "hottest day", "heatwave", "water shortage"). \
 Pass scenario or period only when the user asked for one; otherwise leave them out and IRT's standard choice is \
 used.
 3. Each tool result has "pass_on" lines (choices the user did not make, coverage gaps, limits). Say their meaning \
@@ -313,6 +314,15 @@ class ToolAgent:
                     "measures": {"type": "array", "items": {"type": "string", "enum": list(self.catalogue)},
                                  "description": f"1-{MAX_COMPARE_MEASURES} measure ids"},
                     "scenario": scenario, "period": period, "time_words": time_words}}}},
+            {"type": "function", "function": {
+                "name": "list_measures",
+                "description": "What IRT's measures mean: for one hazard family, or for given measure ids, each "
+                               "measure's description, what it is for and not for, related measures and caveats. "
+                               "With no arguments, the families and how many measures each has.",
+                "parameters": {"type": "object", "properties": {
+                    "family": {"type": "string", "enum": self._families()},
+                    "ids": {"type": "array", "items": {"type": "string", "enum": list(self.catalogue)},
+                            "description": "Measure ids to describe"}}}}},
             {"type": "function", "function": {
                 "name": "change_over_time",
                 "description": "One measure for one district or block across every published period (1990-2010 "
@@ -552,7 +562,7 @@ class ToolAgent:
         """Validate and run one tool call; an invalid call returns an error the model must act on."""
         handlers = {"find_places": self._find_places, "place_profile": self._place_profile,
                     "rank_places": self._rank_places, "compare_places": self._compare_places,
-                    "change_over_time": self._change_over_time}
+                    "change_over_time": self._change_over_time, "list_measures": self._list_measures}
         arguments = arguments if isinstance(arguments, dict) else {}
         if name not in handlers:
             return self._error(name, arguments, f"Unknown tool {name!r}; use one of {sorted(handlers)}.")
@@ -1005,6 +1015,56 @@ class ToolAgent:
         return self._run_plan("place_profile", arguments, spec, slots, question, chosen=tuple(chosen),
                               place_note=note)
 
+    def _families(self) -> list[str]:
+        """The hazard families of the permitted measures, in catalogue order."""
+        return list(dict.fromkeys(CARDS_BY_SLUG[s].family for s in self.catalogue if s in CARDS_BY_SLUG))
+
+    def _list_measures(self, arguments: dict[str, Any], question: str) -> ToolOutcome:
+        """The measure cards for a family or for ids (CHG-1216, phase 1 B3).
+
+        The cards are draft wording awaiting scientific review (``metric_cards``), so code says so under any reply
+        that used them. Numbers in the cards are free, except each measure's own thresholds, which stay tied to the
+        measure's name (as for card numbers in ``_package``).
+        """
+        family = arguments.get("family")
+        ids = arguments.get("ids") or []
+        ids = [ids] if isinstance(ids, str) else ids
+        families = self._families()
+        if family not in (None, "") and family not in families:
+            return self._error("list_measures", arguments, f"family must be one of {families}.")
+        unknown = [i for i in ids if i not in self.catalogue]
+        if unknown:
+            return self._error("list_measures", arguments, f"Unknown measure ids {unknown}: use ids from the list.")
+        if not family and not ids:
+            counts = {f: sum(1 for s in self.catalogue if s in CARDS_BY_SLUG and CARDS_BY_SLUG[s].family == f)
+                      for f in families}
+            payload = {"families": counts, "instruction": "Call list_measures with a family to read its measures."}
+            return ToolOutcome("list_measures", arguments, payload)
+        slugs = [s for s in self.catalogue if s in CARDS_BY_SLUG
+                 and (s in ids or (family and CARDS_BY_SLUG[s].family == family))]
+        measures, allowed = [], []
+        for slug in slugs:
+            card, entry = CARDS_BY_SLUG[slug], self.catalogue[slug]
+            item = {"id": slug, "name": entry.name, "units": _units(entry), "family": card.family,
+                    "measures": card.measures, "use_for": list(card.use_for), "not_for": card.not_for,
+                    "related": [{"id": r, "name": self.catalogue[r].name, "difference": d} for r, d in card.related
+                                if r in self.catalogue]}
+            if card.notes:
+                item["notes"] = card.notes
+            if entry.is_snapshot:
+                item["published_as"] = "present-day snapshot only (no future periods)"
+            elif slug == "relative_sea_level_change_mm":
+                item["published_as"] = "future periods only (no 1990-2010 value)"
+            measures.append(item)
+            text = " ".join([card.measures, card.not_for, card.notes, *card.use_for])
+            names = [e.name for e in self.catalogue.values()]
+            allowed += [x for x in code_numbers(text, names) if x not in self.anchors[slug].label_values()]
+        payload = {"measures": measures,
+                   "instruction": "Use these to choose measures for the user's question. Describe a measure in this "
+                                  "wording only; the descriptions are drafts awaiting scientific review."}
+        return ToolOutcome("list_measures", arguments, payload, allowed=allowed,
+                           pass_on=["Measure descriptions are IRT's draft wording, awaiting scientific review."])
+
     def _change_over_time(self, arguments: dict[str, Any], question: str) -> ToolOutcome:
         """One measure for one place across every published period and scenario (CHG-1215, phase 1 B2).
 
@@ -1246,6 +1306,11 @@ def compact_tool_content(content: str) -> Optional[str]:
         payload = json.loads(content)
     except (TypeError, ValueError):
         return None
+    if isinstance(payload, dict) and EARLIER_KEY not in payload and isinstance(payload.get("measures"), list):
+        # CHG-1216: an earlier card lookup keeps the ids and names; the model can look them up again.
+        return json.dumps({EARLIER_KEY: "shortened: measure descriptions dropped; call list_measures again to read "
+                                        "them", "measures": [{"id": m.get("id"), "name": m.get("name")}
+                                                             for m in payload["measures"]]}, ensure_ascii=False)
     if not isinstance(payload, dict) or EARLIER_KEY in payload or "rows" not in payload or "error" in payload:
         return None
     rows = payload.get("rows") or []

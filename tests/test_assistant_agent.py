@@ -887,3 +887,32 @@ def test_change_over_time_validation_and_one_scenario(bundle: Path) -> None:
     assert any("assistant's interpretation" in line for line in read.pass_on)
     _said(agent, "only SSP5-8.5 please")
     assert not any("interpretation" in line for line in run(place="Nagpur", scenarios=["ssp585"]).pass_on)
+
+
+def test_list_measures_reads_the_cards(bundle: Path) -> None:
+    # CHG-1216 (phase 1 B3): the model reads what measures mean ("hottest day", PD-09) instead of guessing.
+    from india_resilience_tool.assistant.metric_cards import CARDS_BY_SLUG
+    agent, _ = _agent(bundle, [])
+    overview = agent.run_tool("list_measures", {})
+    assert overview.error is None and overview.payload["families"][CARDS_BY_SLUG[SLUG].family] >= 1
+    family = agent.run_tool("list_measures", {"family": CARDS_BY_SLUG[SLUG].family})
+    item = next(m for m in family.payload["measures"] if m["id"] == SLUG)
+    assert item["measures"] == CARDS_BY_SLUG[SLUG].measures and item["name"] == agent.catalogue[SLUG].name
+    assert {m["family"] for m in family.payload["measures"]} == {CARDS_BY_SLUG[SLUG].family}
+    assert family.pass_on == ["Measure descriptions are IRT's draft wording, awaiting scientific review."]
+    # A measure's own threshold (35 °C) is not a free number; it stays tied to the measure's name.
+    assert 35.0 not in family.allowed
+    by_id = agent.run_tool("list_measures", {"ids": [FLOOD]})
+    assert [m["id"] for m in by_id.payload["measures"]] == [FLOOD]
+    assert by_id.payload["measures"][0]["published_as"].startswith("present-day snapshot")
+    assert "family must be one of" in agent.run_tool("list_measures", {"family": "volcanoes"}).error
+    assert "Unknown measure ids" in agent.run_tool("list_measures", {"ids": ["x"]}).error
+
+
+def test_an_earlier_card_lookup_is_shortened_to_ids_and_names() -> None:
+    from india_resilience_tool.assistant.agent import EARLIER_KEY, compact_tool_content
+    content = json.dumps({"measures": [{"id": "a", "name": "A", "measures": "long text", "use_for": ["x"]}],
+                          "instruction": "..."})
+    short = json.loads(compact_tool_content(content))
+    assert short["measures"] == [{"id": "a", "name": "A"}] and EARLIER_KEY in short
+    assert compact_tool_content(json.dumps(short)) is None
