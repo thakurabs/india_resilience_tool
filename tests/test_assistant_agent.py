@@ -647,3 +647,77 @@ def test_a_saved_conversation_continues_with_its_facts(bundle: Path) -> None:
     assert answer.text.startswith("So 80 days") and not answer.unverified_numbers
     with pytest.raises(ValueError):
         later.import_state({**state, "version": 99})
+
+
+def test_tool_calls_past_the_cap_in_one_reply_are_not_run(bundle: Path) -> None:
+    # CHG-1208, regression guard for PD-01 (10 calls in one reply all ran).
+    from india_resilience_tool.assistant.agent import CAP_MESSAGE
+    many = make_reply(tool_calls=[_call("find_places", names=["Wardha"])] * (MAX_TOOL_CALLS + 3))
+    agent, _ = _agent(bundle, [many, "Wardha is a district in Alpha."])
+    answer = agent.ask("where is wardha")
+    tools = [s for s in answer.trace if s["step"] == "tool"]
+    assert len(tools) == MAX_TOOL_CALLS + 3
+    assert sum(1 for s in tools if s.get("errors") == [CAP_MESSAGE]) == 3
+    assert sum("Not run" in m["content"] for m in agent.messages if m["role"] == "tool") == 3
+    assert answer.text == "Wardha is a district in Alpha."
+
+
+def test_a_default_period_is_described_as_the_call_not_the_question(bundle: Path) -> None:
+    # CHG-1209, regression guard for PD-06 ("sea level port blair 2100?" followed by "your question gave no time
+    # period") and PD-03 ("2030s aur 2040s").
+    agent, _ = _agent(bundle, [])
+    _said(agent, "wardha heat 2100?")
+    lines = agent.run_tool("place_profile", {"place": "Wardha"}).pass_on
+    assert any(line.startswith("No time period was chosen for this result") for line in lines)
+    assert not any("Your question gave no" in line for line in lines)
+
+
+def test_the_users_time_words_are_named_in_the_disclosure(bundle: Path) -> None:
+    agent, _ = _agent(bundle, [])
+    _said(agent, "wardha heat 2100?")
+    # "2100" is read from the user's words as the latest period (a year after 2080), so the period is theirs; the
+    # quote adds that later years are not published.
+    late = agent.run_tool("place_profile", {"place": "Wardha", "period": "2060-2080", "time_words": "2100"}).pass_on
+    assert any("latest published period is 2060-2080" in line for line in late)
+    assert not any("time period" in line for line in late)
+    agent, _ = _agent(bundle, [])  # a fresh conversation: "2100" above already names 2060-2080
+    _said(agent, "wardha heat when my kids are grown up?")
+    read = agent.run_tool("place_profile", {"place": "Wardha", "period": "2060-2080",
+                                            "time_words": "when my kids are grown up"}).pass_on
+    assert any("\u201cwhen my kids are grown up\u201d as 2060-2080 for the time period" in line
+               for line in read), read
+    assert not any("latest published" in line for line in read)
+    _said(agent, "Mera plan 2030s aur 2040s ke liye hai")
+    kept = agent.run_tool("place_profile", {"place": "Wardha", "time_words": "2030s aur 2040s"}).pass_on
+    assert any(line.startswith("You asked about \u201c2030s aur 2040s\u201d; this result uses IRT's standard time "
+                               "period") for line in kept)
+    assert not any("latest published" in line for line in kept)
+    # Words the user did not write are ignored; the call-based wording stays.
+    other = agent.run_tool("place_profile", {"place": "Wardha", "time_words": "end of century"}).pass_on
+    assert any(line.startswith("No time period was chosen") for line in other)
+    assert not any("end of century" in line for line in other)
+
+
+def test_devanagari_digits_and_sentences_with_failed_numbers() -> None:
+    from india_resilience_tool.assistant.agent import sentences_with_numbers
+    from india_resilience_tool.assistant.attribution import ascii_digits
+    assert ascii_digits("३५ °C और ११२.४ दिन") == "35 °C और 112.4 दिन"
+    text = "मैं सलाह नहीं दे सकता। IRT 1-इन-100-वर्ष बाढ़ दिखाता है। तापमान ३५ °C से ऊपर।"
+    assert sentences_with_numbers(text, ["100"]) == ["IRT 1-इन-100-वर्ष बाढ़ दिखाता है।"]
+    assert sentences_with_numbers(text, ["35"]) == ["तापमान ३५ °C से ऊपर।"]
+    assert sentences_with_numbers("It has 1000 days. Or 2.100 mm.", ["100"]) == []
+
+
+def test_a_reply_without_tool_results_keeps_its_sentences_that_pass(bundle: Path) -> None:
+    # CHG-1210 (b), regression guard for PD-10: an advice decline with a Hindi-script threshold failed twice and
+    # ended in "Sorry"; now the sentence holding the failed number is removed and the decline is shown.
+    decline = "मैं निकासी पर सलाह नहीं दे सकता। IRT 1-इन-100-वर्ष बाढ़ का क्षेत्र दिखाता है।"
+    agent, _ = _agent(bundle, [decline, decline])
+    answer = agent.ask("निकासी के लिए क्या सुझाव हैं?")
+    assert answer.text == "मैं निकासी पर सलाह नहीं दे सकता।" and not answer.unverified_numbers
+    step = next(s for s in answer.trace if s["step"] == "check" and s.get("attempt") == 4)
+    assert step["removed_sentences"] == ["IRT 1-इन-100-वर्ष बाढ़ का क्षेत्र दिखाता है।"]
+    assert agent.messages[-1]["content"] == "मैं निकासी पर सलाह नहीं दे सकता।"
+    # Every sentence holding a failed number: nothing passes, so the reply is still the apology.
+    agent, _ = _agent(bundle, ["Nagpur has 123 hot days.", "Nagpur has 456 hot days."])
+    assert agent.ask("hi").text.startswith("Sorry, I could not")

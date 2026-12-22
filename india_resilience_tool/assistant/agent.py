@@ -23,12 +23,14 @@ from typing import Any, Callable, Optional
 import pandas as pd
 
 from india_resilience_tool.assistant import operations as ops
-from india_resilience_tool.assistant.attribution import Fact, attribution_errors, build_anchors, code_numbers
+from india_resilience_tool.assistant.attribution import (Fact, ascii_digits, attribution_errors, build_anchors,
+                                                        code_numbers)
 from india_resilience_tool.assistant.catalogue import (DEFAULTS, PROFILE_BLANK_NOTES, PROFILE_HEADLINES,
                                                        PROFILE_ROW_NOTES, SCENARIO_LABELS, selection_words)
 from india_resilience_tool.assistant.checks import (analysis_claim_errors, explain_scenarios, explain_terms,
                                                     hard_jargon, strip_bracketed_codes, unsupported_claims)
-from india_resilience_tool.assistant.context import DEFAULT, MODEL, USER, Choice, named_periods, named_scenarios
+from india_resilience_tool.assistant.context import (DEFAULT, MODEL, USER, Choice, named_periods,
+                                                    named_scenarios, quote_in)
 from india_resilience_tool.assistant.planner import Plan
 from india_resilience_tool.config.metrics_registry import METRICS_BY_SLUG
 from india_resilience_tool.assistant.data import Place, close_names, names_containing_word, spelling_candidates
@@ -40,6 +42,10 @@ from india_resilience_tool.utils.naming import alias, normalize_name
 #: Guardrail 5: at most this many tool calls in one turn, and this much wall time.
 MAX_TOOL_CALLS = 6
 TIME_BUDGET_SECONDS = 300.0
+#: CHG-1208: what a tool call past the cap returns.
+CAP_MESSAGE = (f"Not run: this turn's limit of {MAX_TOOL_CALLS} tool calls is reached. Answer with the results you "
+               "have and say which parts are missing, or ask the user to narrow the question. Do not mention this "
+               "message.")
 #: CHG-1205: the agent's context window in tokens (16,384 cut long persona conversations off, PD-01 and PD-03;
 #: 32,768 fits on the GPU beside the model, measured 2026-12-21).
 AGENT_NUM_CTX = 32768
@@ -267,6 +273,10 @@ class ToolAgent:
         period = {"type": "string", "enum": list(FUTURE_PERIODS),
                   "description": "Only when the user asked for a time ('mid-century' -> 2040-2060, 'end of the "
                                  "century' -> 2060-2080, the latest published)."}
+        time_words = {"type": "string",
+                      "description": "The user's own words for the time, copied exactly (for example '2100', "
+                                     "'next twenty years', '2030s aur 2040s'), whenever the user named a time; "
+                                     "also when no published period fits it."}
         return [
             {"type": "function", "function": {
                 "name": "find_places",
@@ -285,7 +295,7 @@ class ToolAgent:
                 "parameters": {"type": "object", "required": ["place"], "properties": {
                     "place": {"type": "string", "description": "A place id from find_places, a place name, or a "
                                                              "state name for the whole state"},
-                    "scenario": scenario, "period": period}}}},
+                    "scenario": scenario, "period": period, "time_words": time_words}}}},
             {"type": "function", "function": {
                 "name": "rank_places",
                 "description": "Rank districts (in a state or all India) or blocks (in a state or a district) "
@@ -296,7 +306,7 @@ class ToolAgent:
                                                             "leave out for all of India (districts only)"},
                     "level": {"type": "string", "enum": ["district", "block"], "description": "Default district"},
                     "limit": {"type": "integer", "description": f"How many to list, 1-{MAX_RANK_LIMIT} (default 5)"},
-                    "scenario": scenario, "period": period}}}},
+                    "scenario": scenario, "period": period, "time_words": time_words}}}},
         ]
 
     def ask(self, question: str, on_step: Optional[Callable[[dict[str, Any]], None]] = None) -> Answer:
@@ -315,7 +325,7 @@ class ToolAgent:
                 on_step(record)
 
         self.turns += 1
-        self.allowed += [float(x) for x in NUMBER_RE.findall(question.replace(",", ""))]
+        self.allowed += [float(x) for x in NUMBER_RE.findall(ascii_digits(question).replace(",", ""))]
         history = self.compact_history()
         if history["compacted"] or history["shrunk"]:
             step({"step": "history", **history})
@@ -351,9 +361,15 @@ class ToolAgent:
                                   "tool_calls": [{"function": {"name": c["name"], "arguments": c["arguments"]}}
                                                  for c in reply.tool_calls]})
             for call in reply.tool_calls:
-                self._calls += 1
                 tool_started = time.perf_counter()
-                outcome = self.run_tool(call["name"], call["arguments"], question)
+                if self._calls >= MAX_TOOL_CALLS:
+                    # CHG-1208: the cap holds within one reply too (PD-01 asked for 10 calls at once); the calls
+                    # past it are answered with an error so the model knows what was not run.
+                    outcome = self._error(call["name"], call["arguments"] if isinstance(call["arguments"], dict)
+                                          else {}, CAP_MESSAGE)
+                else:
+                    self._calls += 1
+                    outcome = self.run_tool(call["name"], call["arguments"], question)
                 outcomes.append(outcome)
                 self.allowed += outcome.allowed
                 self.facts += outcome.facts
@@ -437,6 +453,20 @@ class ToolAgent:
             if not problems:
                 self.messages[-1] = {"role": "assistant", "content": kept}
                 return explain_terms(explain_scenarios(kept)), [], []
+            text = kept
+        # CHG-1210 (b): with no tool result in this turn there are no code-written findings to show, so the
+        # sentences holding numbers that failed are removed and the rest is checked again in full (PD-10: two
+        # advice declines with a threshold written in Hindi script ended in "Sorry"). Removing a sentence adds no
+        # claim; with tool results the code findings are shown instead, as before.
+        if bad and not any(o.error is None and o.result is not None for o in outcomes):
+            holding = sentences_with_numbers(text, bad)
+            kept = remove_sentences(text, holding)
+            if kept and holding:
+                bad, problems = self.problems(kept, outcomes)
+                step({**self._check_step(4, kept, bad, problems), "removed_sentences": holding})
+                if not problems:
+                    self.messages[-1] = {"role": "assistant", "content": kept}
+                    return explain_terms(explain_scenarios(kept)), [], []
         return "", bad, problems
 
     def _answer(self, text: str, bad: list[str], problems: list[str], outcomes: list[ToolOutcome],
@@ -697,6 +727,31 @@ class ToolAgent:
                  else chosen.append("period"))
         return spec, tuple(slots), chosen, errors
 
+    def _time_words(self, arguments: dict[str, Any]) -> Optional[str]:
+        """The user's own time words passed as ``time_words``, when they are in the user's messages (CHG-1209)."""
+        quote = arguments.get("time_words")
+        if not isinstance(quote, str) or not quote.strip():
+            return None
+        return quote.strip() if quote_in(quote, self._user_words()) else None
+
+    def _apply_time_words(self, plan: Any, arguments: dict[str, Any]) -> Optional[str]:
+        """Attach the user's time words to a period the user did not state literally; a note for years past 2080.
+
+        The model says which words are about time; code checks only that they are the user's words, and reads years
+        inside that quote alone (CHG-1209). A quote not found in the user's messages is ignored.
+        """
+        quote = self._time_words(arguments)
+        if quote is None:
+            return None
+        choice = plan.origins.get("period")
+        if choice is not None and choice.origin != USER:
+            plan.origins["period"] = Choice(choice.value, choice.origin, choice.inherited, quote)
+        latest = FUTURE_PERIODS[-1]
+        years = [int(y) for y in re.findall(r"(?<!\d)(\d{4})(?!\d)", ascii_digits(quote))]
+        if any(y > int(latest[-4:]) for y in years):
+            return f"IRT's latest published period is {latest}; values for later years are not published."
+        return None
+
     def _run_plan(self, name: str, arguments: dict[str, Any], spec: dict[str, Any], slots: tuple[str, ...],
                   question: str, *, chosen: tuple[str, ...] = (), limit: Optional[int] = None,
                   place_note: Optional[str] = None) -> ToolOutcome:
@@ -719,7 +774,9 @@ class ToolAgent:
         plan.analysis_method = result.method
         finding = str(result.facts.get("key_finding") or (assistant._rank_finding(plan, result)
                                                           if plan.task == "rank" else assistant._code_summary(result)))
-        pass_on = ([place_note] if place_note else []) + assistant._lead(question, plan)
+        time_note = self._apply_time_words(plan, arguments)
+        pass_on = (([place_note] if place_note else []) + assistant._lead(question, plan, about_call=True)
+                   + ([time_note] if time_note else []))
         notes = assistant._disclosures(plan, result, question)
         source = assistant._modeled_source(plan)
         table = ({"title": result.title, "columns": result.columns, "rows": result.rows, "source": source}
@@ -994,6 +1051,25 @@ def _numeric_leaves(value: Any) -> list[float]:
     if isinstance(value, (list, tuple)):
         return [x for v in value for x in _numeric_leaves(v)]
     return []
+
+
+#: Sentence ends, including the Devanagari danda (CHG-1210).
+_SENTENCE_ENDS = re.compile(r"(?<=[.!?\u0964])\s+|\n+")
+
+
+def sentences_with_numbers(text: str, numbers: list[str]) -> list[str]:
+    """The sentences of ``text`` that contain one of ``numbers`` (as the number check reports them; CHG-1210).
+
+    Digits are compared after ``ascii_digits``, so a Devanagari "३५" is found for "35"; a number is matched whole
+    ("100" is not found in "1000" or "2.100").
+    """
+    wanted = {n.replace(",", "") for n in numbers}
+    found = []
+    for sentence in _SENTENCE_ENDS.split(text or ""):
+        plain = ascii_digits(sentence).replace(",", "")
+        if sentence.strip() and any(re.search(rf"(?<![\d.]){re.escape(n)}(?![\d]|\.\d)", plain) for n in wanted):
+            found.append(sentence.strip())
+    return found
 
 
 def remove_sentences(text: str, sentences: list[str]) -> str:

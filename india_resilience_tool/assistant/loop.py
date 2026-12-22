@@ -1700,8 +1700,14 @@ class Assistant:
         return Answer("analysis", prose, plan=plan, trace=trace, seconds=time.perf_counter() - started,
                       unverified_numbers=bad, brief=simple, register="simple")
 
-    def _lead(self, words: str, plan: Plan) -> list[str]:
-        """Opening lines written by code: what was measured and what the user did not state."""
+    def _lead(self, words: str, plan: Plan, *, about_call: bool = False) -> list[str]:
+        """Opening lines written by code: what was measured and what the user did not state.
+
+        ``about_call`` (N2 agent, CHG-1209): a default is described as what the tool call left out, not as what the
+        question said, because in the agent code does not check the question for a time or scenario (PD-03:
+        "2030s aur 2040s", PD-06: "2100" were followed by "your question gave no time period"). A default period
+        with the user's time words (``Choice.quote``) names them.
+        """
         lines: list[str] = []
         if plan.metrics and plan.task not in ("method",):
             labels = ", ".join(m.name for m in plan.metrics)
@@ -1732,7 +1738,16 @@ class Assistant:
             defaults = [(n, v) for n, v, is_default, _ in readings if is_default]
             quoted = [(n, v, q) for n, v, is_default, q in readings if not is_default and q]
             interpreted = [(n, v) for n, v, is_default, q in readings if not is_default and not q]
-            if defaults and plan.scenario != "historical":
+            if defaults and plan.scenario != "historical" and about_call:
+                for name, value, is_default, quote in readings:
+                    if not is_default:
+                        continue
+                    if quote:
+                        lines.append(f"You asked about \u201c{quote}\u201d; this result uses IRT's standard {name}, "
+                                     f"{value}.")
+                    else:
+                        lines.append(f"No {name} was chosen for this result, so it uses IRT's standard choice: {value}.")
+            elif defaults and plan.scenario != "historical":
                 lines.append(f"Your question gave no {' or '.join(n for n, _ in defaults)}, so this uses IRT's "
                              f"standard choice: {' under '.join(v for _, v in defaults)}.")
             if quoted:

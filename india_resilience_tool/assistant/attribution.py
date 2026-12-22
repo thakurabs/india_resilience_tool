@@ -302,6 +302,15 @@ def numbers_in(segment: str) -> list[str]:
     return NUMBER.findall(_SCENARIO_NAME.sub(" ", segment))
 
 
+#: CHG-1210: Devanagari digits (०-९) as 0-9, so "३५ °C" is checked like "35 °C" (PD-10, Hindi replies).
+_DEVANAGARI_DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
+
+
+def ascii_digits(text: str) -> str:
+    """``text`` with Devanagari digits written as 0-9 (CHG-1210); nothing else changes."""
+    return str(text).translate(_DEVANAGARI_DIGITS)
+
+
 def attribution_errors(text: str, facts: Iterable[Fact], free: Iterable[float],
                        anchors: dict[str, MeasureAnchor],
                        units: Iterable[str] = ()) -> tuple[list[str], list[str]]:
@@ -310,6 +319,7 @@ def attribution_errors(text: str, facts: Iterable[Fact], free: Iterable[float],
     Args:
         units: The published units (catalogue); a number written with one is a value claim (CHG-1193).
     """
+    text = ascii_digits(text)
     facts = list(facts)
     free = list(free)
     unit_re = unit_pattern(units)

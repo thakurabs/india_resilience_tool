@@ -388,6 +388,13 @@ or a name that starts with it, such as "Bengaluru" for Bengaluru Urban). A missp
 itself (CHG-1206): the tools return options (names that contain the word, then similar spellings, each with its
 district and state) for the model to put to the user. When the place used is not one the user named, for example
 a district the model chose for a town, a line under the reply says it is the assistant's reading.
+The six-call limit also holds within one reply: calls past it are not run, and the model is told so
+(CHG-1208). A time period or scenario left out of a tool call is described as left out of the call ("No time
+period was chosen for this result"), not as missing from the question; the model can pass the user's own time
+words (`time_words`, checked against the user's messages), which the disclosure then names, with a note when they
+reach past IRT's latest period (CHG-1209). Devanagari digits are read as 0-9; when no tool ran in the turn and a
+reply fails twice, its sentences holding the failed numbers are removed and the rest is checked again, instead of
+ending in an apology (CHG-1210).
 
 ### How it answers (CHG-1015)
 
