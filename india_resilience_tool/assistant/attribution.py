@@ -75,6 +75,8 @@ class Fact:
     measure: Optional[str]
     places: frozenset[str]
     label: str = ""
+    #: CHG-1219: the published period the value is for ("1990-2010", "2040-2060"); None when it has none.
+    period: Optional[str] = None
 
 
 #: Words too common in replies to tie a number to one measure.
@@ -302,13 +304,67 @@ def numbers_in(segment: str) -> list[str]:
     return NUMBER.findall(_SCENARIO_NAME.sub(" ", segment))
 
 
+#: CHG-1219: a published period written in a reply (dashes already normalised).
+_PERIOD = re.compile(r"(?<!\d)(1990-2010|2020-2040|2040-2060|2060-2080)(?!\d)")
+#: A period then its value, nothing numeric between ("1990-2010 (reference): heatwave days: 43.8").
+_PERIOD_THEN_VALUE = 40
+#: A value then its period ("43.8 days in 1990-2010", "80 days by 2040-2060").
+_VALUE_THEN_PERIOD = re.compile(r"^\s*(?:in|by|for|during|over)?\s*$")
+#: A list's lead line that is only a period: "1990-2010 (reference):", "2040-2060:".
+_PERIOD_HEADING = re.compile(r"^\s*(1990-2010|2020-2040|2040-2060|2060-2080)\s*(?:\([^()\d]{0,20}\))?\s*:?\s*$")
+#: The gap of a period used as a label: "1990-2010 (reference): ", "1990-2010: heatwave days: ", a table cell.
+_PERIOD_LABEL_GAP = re.compile(r"^\s*(?:\([^()\d]{0,20}\))?\s*(?::\s*(?:[^\d:|]{0,30}:\s*)?|\|\s*)$")
+
+
+def unit_key(unit: str) -> str:
+    """A written or published unit in one form for comparison: lower case, no spaces, singular; nights as days."""
+    unit = re.sub(r"\s+", "", normalise(str(unit)))
+    unit = unit[:-1] if re.fullmatch(r"[a-z]{3,}s", unit) else unit
+    return "day" if unit == "night" else unit
+
+
+def period_pairs(segment: str) -> dict[int, str]:
+    """The period each number of ``segment`` is written with, by position (CHG-1219).
+
+    Two forms only. A value then its period: "43.8 days in 1990-2010", "80 days by 2040-2060". A period used as a
+    label, then its value with a colon or a table bar between and no other number: "1990-2010 (reference): heatwave
+    days: 43.8", "| 2040-2060 | 207.3". A sentence that merely names a period ("80 days by 2040-2060, up from 50")
+    pairs the 80, not the 50; "from 50 days in 1990-2010 to 80 days by 2060-2080" pairs each with its own period.
+    """
+    text = _SCENARIO_NAME.sub(lambda m: " " * len(m.group(0)), segment)
+    periods = [(m.start(), m.end(), m.group(1)) for m in _PERIOD.finditer(text)]
+    if not periods:
+        return {}
+    inside = [(a, b) for a, b, _ in periods]
+    numbers = [(m.start(), m.end()) for m in NUMBER.finditer(text)
+               if not any(a <= m.start() < b for a, b in inside)]
+    pairs: dict[int, str] = {}
+    for start, _, period in periods:  # a value then its period
+        before = [n for n in numbers if n[1] <= start]
+        if before:
+            gap = text[before[-1][1]:start]
+            unit_then_gap = re.sub(r"^\s*[a-z°%]*", "", gap, count=1)  # the unit written after the number
+            if _VALUE_THEN_PERIOD.match(unit_then_gap) and not re.search(r"\d", gap):
+                pairs.setdefault(before[-1][0], period)
+    for _, end, period in periods:  # a period as a label, then its value
+        after = [n for n in numbers if n[0] >= end and n[0] - end <= _PERIOD_THEN_VALUE]
+        if after and after[0][0] not in pairs:
+            gap = text[end:after[0][0]]
+            if _PERIOD_LABEL_GAP.match(gap):
+                pairs[after[0][0]] = period
+    return pairs
+
+
 def attribution_errors(text: str, facts: Iterable[Fact], free: Iterable[float],
                        anchors: dict[str, MeasureAnchor],
-                       units: Iterable[str] = ()) -> tuple[list[str], list[str]]:
+                       units: Iterable[str] = (), *,
+                       measure_units: Optional[dict[str, str]] = None) -> tuple[list[str], list[str]]:
     """(numbers that fail, one message per failure) for a written reply.
 
     Args:
         units: The published units (catalogue); a number written with one is a value claim (CHG-1193).
+        measure_units: Each measure's published unit. CHG-1219: a value claim's unit must be its measure's unit
+            ("84 days" is not the value of a measure published in mm).
     """
     facts = list(facts)
     free = list(free)
@@ -328,6 +384,14 @@ def attribution_errors(text: str, facts: Iterable[Fact], free: Iterable[float],
         named = [anchor for anchor in anchors.values() if anchor.mentioned_in(context)]
         named_places = {p for p in places if re.search(rf"(?<!\w){re.escape(p)}(?!\w)", context)}
         claims = {position: unit for position, _, unit in value_claims(segment, unit_re)}
+        paired = period_pairs(segment) if not segment.lstrip().startswith("|") or "period" in context else {}
+        own = segment.strip()
+        lead = context[context.find(own) + len(own):] if own and own in context else ""
+        heading = (_PERIOD_HEADING.match(lead) if lead.strip() and not own.startswith("|")
+                   and not _PERIOD.search(segment) else None)
+        if heading:  # a list under a heading that is only a period ("1990-2010 (reference):")
+            for match in NUMBER.finditer(_SCENARIO_NAME.sub(lambda m: " " * len(m.group(0)), segment)):
+                paired.setdefault(match.start(), heading.group(1))
         scrubbed = _SCENARIO_NAME.sub(lambda m: " " * len(m.group(0)), segment)
         for match in NUMBER.finditer(scrubbed):
             token, position = match.group(0), match.start()
@@ -356,6 +420,28 @@ def attribution_errors(text: str, facts: Iterable[Fact], free: Iterable[float],
                 messages.append(f"{token} {unit} is not in any tool result." if unit
                                 else f"{token} is not in any tool result.")
                 continue
+            # CHG-1219 (C1b): a number written next to a period must be a value for that period.
+            period = paired.get(position)
+            if period is not None:
+                same = [f for f in candidates if f.period in (None, period)]
+                if not same:
+                    bad.append(token)
+                    messages.append(f"{token} is a value for {candidates[0].period}, not for {period}: "
+                                    f"\"{segment.strip()[:90]}\".")
+                    continue
+                candidates = same
+            # CHG-1219 (C1a): a number written with a unit must be a value of a measure published in that unit.
+            if unit is not None and measure_units:
+                fitting = [f for f in candidates if f.measure is None or f.measure not in measure_units
+                           or unit_key(measure_units[f.measure]) == unit_key(unit)]
+                if not fitting:
+                    owner = candidates[0]
+                    what = anchors[owner.measure].name if owner.measure in anchors else "its measure"
+                    bad.append(token)
+                    messages.append(f"{token} {unit}: {token} is a value of {what}, which is in "
+                                    f"{measure_units[owner.measure]}, not {unit}.")
+                    continue
+                candidates = fitting
             if any((not named_measures or f.measure is None or f.measure in named_measures
                     or (f.measure in anchors and anchors[f.measure].mentioned_in(context)))
                    and (not named_places or not f.places or f.places & named_places) for f in candidates):

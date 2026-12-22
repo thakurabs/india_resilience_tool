@@ -939,3 +939,45 @@ def test_measures_where_lower_is_worse_say_so(bundle: Path) -> None:
     from test_assistant_loop import OUTDOOR
     assert not any("lower value" in l for l in agent.run_tool("change_over_time", {"place": "Nagpur",
                                                                                    "measure": OUTDOOR}).pass_on)
+
+
+def test_a_value_claim_must_be_in_its_measures_unit() -> None:
+    # CHG-1219 (C1a): run 1 PD-12 described a rainfall total in mm as days; a number with the wrong unit now fails.
+    from india_resilience_tool.assistant.attribution import Fact, attribution_errors
+    facts = [Fact(84.0, "rain", frozenset({"thane"}), "value"), Fact(40.0, "nights", frozenset({"thane"}), "value")]
+    units = {"rain": "mm", "nights": "days"}
+    check = lambda text: attribution_errors(text, facts, [25.0], {}, ["mm", "days"], measure_units=units)[0]  # noqa: E731
+    assert check("Thane gets 84 days of heavy rain.") == ["84"]
+    assert check("Thane's wettest day brings 84 mm.") == []
+    assert check("Thane has 40 nights above 25 °C.") == []  # night counts are published in days
+    assert check("Thane has 40 days above 25 °C.") == []
+
+
+def test_a_value_written_with_a_period_must_be_for_that_period() -> None:
+    # CHG-1219 (C1b), regression guard for r2b PD-03: a 2020-2040 value (43.8) shown as the 1990-2010 reference.
+    from india_resilience_tool.assistant.attribution import Fact, attribution_errors, period_pairs
+    facts = [Fact(43.8, "hw", frozenset({"mahuva"}), "value", "2020-2040"),
+             Fact(50.0, "hw", frozenset({"nagpur"}), "reference", "1990-2010"),
+             Fact(80.0, "hw", frozenset({"nagpur"}), "future", "2040-2060"),
+             Fact(84.4, "rain", frozenset({"x"}), "reference", "1990-2010"),
+             Fact(93.8, "rain", frozenset({"x"}), "future", "2040-2060"),
+             Fact(176.2, "sea", frozenset({"x"}), "future", "2040-2060")]
+    years = [1990.0, 2010.0, 2020.0, 2040.0, 2060.0, 2080.0, 30.0, 5.0]  # free here (years; "5 days" threshold)
+    check = lambda text: attribution_errors(text, facts, years, {}, ["days", "mm"])[0]  # noqa: E731
+    # Caught: the reference label, as a label or as a heading over a list.
+    assert check("1990-2010 (reference): Heatwave days: 43.8 days in Mahuva.") == ["43.8"]
+    assert check("**1990-2010 (reference):**\n- Heatwave days: 43.8 din/year (Mahuva block)") == ["43.8"]
+    assert check("Mahuva has 43.8 days in 1990-2010.") == ["43.8"]
+    # Known limit, kept on purpose: with words between value and period nothing is paired (loosening this made three
+    # false flags in the replay: a note in brackets, Hindi word order with an arrow, a Hinglish comma).
+    assert check("Mahuva has 43.8 heatwave days in 1990-2010.") == []
+    # Not caught, because these are right: each value with its own period, or not written with a period.
+    assert check("Mahuva has 43.8 heatwave days in 2020-2040.") == []
+    assert check("Nagpur goes from 50 days in 1990-2010 to 80 days by 2040-2060.") == []
+    assert check("Nagpur reaches 80 days by 2040-2060, up from 50.") == []
+    # False flags found in the replay of 48 recorded conversations, kept fixed:
+    assert check("Sea-level rise: 176.2 mm (no 1990-2010 reference value).") == []
+    assert check("- सबसे भीगी 5 दिन: 1990-2010 में 84.4 mm → 2040-2060 में 93.8 mm") == []
+    assert check("For 2040-2060 under SSP2-4.5, reference 1990-2010:\n- Nagpur: 50 → 80 days (+30)") == []
+    assert period_pairs("2020-2040 mein 42.5-43.8 din, 2040-2060 mein 100.6-105.0 din") == {}
+    assert period_pairs("2020-2040 se 2040-2060 tak, values badhti hain (jaise mahuva: 43.8 din se 105 din)") == {}

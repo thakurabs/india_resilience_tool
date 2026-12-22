@@ -406,6 +406,9 @@ ending in an apology (CHG-1210).
 A number in code-written text (notes, "Based on" lines, profile sentences) that equals a row value of the same
 result counts as that row's value, not as a free number, and free numbers (counts, years, thresholds in notes) pass
 only as written, without the rounding tolerance kept for tool values (CHG-1212).
+A number written with a unit must belong to a measure published in that unit ("84 days" is not a value in mm),
+and a number written next to a period ("43.8 days in 1990-2010", "1990-2010 (reference): 43.8", or a list under a
+heading that is only a period) must be a value for that period (CHG-1219, phase 1 C1).
 
 ### How it answers (CHG-1015)
 

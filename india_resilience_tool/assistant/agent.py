@@ -188,6 +188,8 @@ class ToolAgent:
         self.value_units = sorted({_units(entry) for entry in self.catalogue.values()}
                                   | ({"nights"} if any("night" in entry.name.lower() and _units(entry) == "days"
                                                        for entry in self.catalogue.values()) else set()))
+        #: CHG-1219: each measure's published unit, as written ("days", "mm", "°C"), for the unit check.
+        self.measure_units = {slug: _units(entry) for slug, entry in self.catalogue.items()}
         self.facts: list[Fact] = []
         self.turns = 0
         self._calls = 0  # tool calls in the current turn, send-back included (CHG-1194)
@@ -219,8 +221,8 @@ class ToolAgent:
         number check needs the facts and allowed numbers of every earlier turn, not only the history.
         """
         return {"version": self.STATE_VERSION, "messages": self.messages, "allowed": self.allowed,
-                "facts": [{"value": f.value, "measure": f.measure, "places": sorted(f.places), "label": f.label}
-                          for f in self.facts],
+                "facts": [{"value": f.value, "measure": f.measure, "places": sorted(f.places), "label": f.label,
+                           "period": f.period} for f in self.facts],
                 "turns": self.turns}
 
     def import_state(self, state: dict[str, Any]) -> None:
@@ -233,7 +235,7 @@ class ToolAgent:
             raise ValueError(f"Unknown conversation state version {state.get('version')!r}")
         self.messages = list(state["messages"])
         self.allowed = [float(x) for x in state["allowed"]]
-        self.facts = [Fact(float(f["value"]), f["measure"], frozenset(f["places"]), f.get("label", ""))
+        self.facts = [Fact(float(f["value"]), f["measure"], frozenset(f["places"]), f.get("label", ""), f.get("period"))
                       for f in state["facts"]]
         self.turns = int(state["turns"])
 
@@ -431,7 +433,8 @@ class ToolAgent:
     # ----- the reply and its checks -------------------------------------------------------------------
     def problems(self, text: str, outcomes: list[ToolOutcome]) -> tuple[list[str], list[str]]:
         """(numbers not in any tool result or the user's words, other problems) for a written reply."""
-        bad, attribution = attribution_errors(text, self.facts, self.allowed, self.anchors, self.value_units)
+        bad, attribution = attribution_errors(text, self.facts, self.allowed, self.anchors, self.value_units,
+                                              measure_units=self.measure_units)
         problems: list[str] = []
         if not text:
             problems.append("The reply is empty: answer the user.")
@@ -874,8 +877,10 @@ class ToolAgent:
                            notes=notes, table=table, result=result, plan=plan)
 
     def _facts(self, plan: Any, result: Any) -> list[Fact]:
-        """Every number of a ranked or profile row, with its measure and places (CHG-1190)."""
+        """Every number of a ranked or profile row, with its measure, places and period (CHG-1190, CHG-1219)."""
         facts: list[Fact] = []
+        # CHG-1219: the published period each value is for (a snapshot has none).
+        period = plan.period if plan.period in (*FUTURE_PERIODS, BASELINE_PERIOD) else None
         if plan.task == "profile" and (plan.places or plan.state):
             place = plan.places[0] if plan.places else None
             names = (frozenset(n.casefold() for n in (place.district, place.block) if n) if place
@@ -884,25 +889,28 @@ class ToolAgent:
                 slug = self._slug_by_name.get(row.get("metric"))
                 for column in ("reference", "future", "change"):
                     if isinstance(row.get(column), (int, float)) and not isinstance(row.get(column), bool):
-                        facts.append(Fact(float(row[column]), slug, names, column))
+                        facts.append(Fact(float(row[column]), slug, names, column,
+                                          BASELINE_PERIOD if column == "reference" else period))
         elif plan.task == "change_over_time" and plan.places:
             # CHG-1215: every cell (value, change, model counts) belongs to the place and the measure.
             place = plan.places[0]
             names = frozenset(n.casefold() for n in (place.district, place.block) if n)
             slug = plan.metrics[0].slug
             for row in result.rows:
+                row_period = str(row.get("period") or "").replace(" (reference)", "") or None
                 for column, value in row.items():
                     if column == "period" or value is None or isinstance(value, bool):
                         continue
                     values = ([float(value)] if isinstance(value, (int, float))
                               else [float(x) for x in re.findall(r"-?\d+(?:\.\d+)?", str(value))])
-                    facts += [Fact(v, slug, names, column) for v in values]
+                    facts += [Fact(v, slug, names, column, row_period) for v in values]
             facts += [Fact(float(y), slug, names, "crossing year") for y in result.facts.get("crossing_years", [])]
             # The user's threshold and the 10-90% range of crossing models are written with units in the code
             # finding ("reach ≥200 days", "10-90% of these models"), so they are values of this result too.
             if result.facts.get("threshold") is not None:
                 facts += [Fact(float(result.facts["threshold"]), slug, names, "threshold"),
-                          Fact(10.0, slug, names, "crossing range"), Fact(90.0, slug, names, "crossing range")]
+                          # Percent bounds of a model range, not values of the measure (no unit check, CHG-1219).
+                          Fact(10.0, None, names, "crossing range"), Fact(90.0, None, names, "crossing range")]
         elif plan.task == "compare_places" and plan.places:
             # CHG-1214: each cell is the value of its row's measure for its column's place; paired differences and
             # model counts (two places) belong to both places.
@@ -916,19 +924,19 @@ class ToolAgent:
                     names = columns.get(column, both)
                     values = ([float(value)] if isinstance(value, (int, float))
                               else [float(x) for x in re.findall(r"-?\d+(?:\.\d+)?", str(value))])
-                    facts += [Fact(v, slug, names, column) for v in values]
+                    facts += [Fact(v, slug, names, column, period) for v in values]
         elif plan.task == "rank" and plan.metric is not None:
             for row in result.rows:
                 names = frozenset(str(row[k]).casefold() for k in ("district", "block") if row.get(k))
                 for column, value in row.items():
                     if isinstance(value, (int, float)) and not isinstance(value, bool):
-                        facts.append(Fact(float(value), plan.metric.slug, names, column))
+                        facts.append(Fact(float(value), plan.metric.slug, names, column, period))
             # CHG-1193: the code-computed spreads ("within 1.7 days of each other", "the models disagree by about
             # 29 days") are values of the measure, for no one place; written with a unit they must match.
             for key in ("block_spread", "typical_model_range"):
                 value = result.facts.get(key)
                 if isinstance(value, (int, float)) and not isinstance(value, bool):
-                    facts.append(Fact(float(value), plan.metric.slug, frozenset(), key))
+                    facts.append(Fact(float(value), plan.metric.slug, frozenset(), key, period))
         return facts
 
     def _state_values(self, slug: str) -> Optional[pd.DataFrame]:
