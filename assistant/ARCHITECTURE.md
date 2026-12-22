@@ -1,10 +1,12 @@
 # IRT Data Analysis Assistant — Product Scope and Proposed Architecture
 
-**Implementation status:** Ask IRT is available as a Chainlit chat page and CLI (the Streamlit view was retired in CHG-1101).
-The shared runtime lives in `india_resilience_tool/assistant/`. The progress
-snapshot and [runtime flow](#runtime-flow-as-built) below describe the code at
-commit `1d77e44` (2026-12-04). A redesign of how selections are read is planned
-([CHG-1084](#planned-chg-1084-the-model-reads-the-question-code-checks-the-reading)).
+**Implementation status (2026-12-22):** Ask IRT is being developed only as a **tool-using assistant (N2)**:
+the model holds the conversation and calls IRT computations as tools, and code validates every call and checks
+every number in the reply. It runs in the CLI with `--agent` (`india_resilience_tool/assistant/agent.py`); the
+earlier planner assistant (`loop.Assistant.ask`, baseline `a2b7505`) is kept only as a comparison baseline. The
+[next section](#current-architecture-n2-tool-using-assistant) describes N2 as built. The sections after it
+describe the planner assistant at commit `1d77e44` (2026-12-04) and are kept as the design record; the
+[reading guide](#reading-guide) says which of them still apply.
 
 **Design record:** CHG-0817 describes the intended product, and CHG-0846
 records the 2026-11-13 working notes in §15. The numbered sections describe
@@ -14,9 +16,109 @@ This design starts from the intended users and their decisions. It replaces the
 previous artifact-led blueprint with place assessment, location screening, and
 future comparison as the first delivery journeys.
 
-## Implementation progress
+## Current architecture: N2 tool-using assistant
 
-Snapshot dated 2026-12-04 (commit `1d77e44`). [Setup and examples](../README.md#ask-irt)
+Design: [`design_n2_tool_agent.md`](design_n2_tool_agent.md) (approved 2026-12-20, CHG-1187). Current plan:
+[`design_n2_phase1.md`](design_n2_phase1.md) (phase 1, approved 2026-12-21). Code: `india_resilience_tool/assistant/agent.py`
+(`ToolAgent`), run with `python -m india_resilience_tool.assistant.cli --agent --chat`.
+
+### Why the change
+
+The planner assistant was a slot-filling dialogue manager: every message had to fit one of a fixed set of tasks,
+code ran the conversation as a state machine, and code wrote most of the visible text. Numbers stayed honest, but
+anything outside the task list fell through or was forced into the nearest task ("Hi, can you tell me about IRT"
+was trapped in a guided question asking for a district). N2 moves the conversation to the model and keeps the
+analysis in code.
+
+| | Planner assistant | N2 |
+|---|---|---|
+| Who runs the conversation | Code state machine (task, pending, guided slots) | The model, with the chat history |
+| How data is fetched | The model fills one task form; code plans and runs it | The model calls IRT tools; code validates and runs each call |
+| Who writes the reply | Code templates plus a checked model finding | The model, from tool results; code checks every number |
+| Numbers, methods, coverage, scenarios | Computed by code | **Unchanged: computed by code, never by the model** |
+
+Unchanged: the published-data readers (`data.py`, `sources.py`), every computation (`operations.py`, ranking,
+fingerprint, briefings), the catalogue and its selection rules, the metric cards, the disclosure wording and the
+conversation log. N2 replaces the planner (`planner.py`) and the dialogue state machine, not the analysis.
+
+### One turn
+
+```
+user message
+  -> earlier tool results shortened in the history (finding, selection, rows; CHG-1205)
+  -> model call (Qwen 3.8 27B, thinking off, 32,768-token window) with the tool schemas
+       -> tool calls, at most 6 a turn including any send-back (CHG-1208)
+            code validates the arguments (published places, measures, periods, scenarios, counts)
+            -> runs the existing computation
+            -> returns values, a table, a code-written finding, disclosures to pass on ("pass_on"),
+               and the facts and free numbers the number check may accept
+  -> the model writes the reply
+  -> checks: each number must be a tool value of the place and measure its sentence names (attribution.py),
+     numbers written with a unit must be values, plus wording, jargon and risk-claim checks
+       fail once  -> sent back (with tools when no tool ran in the turn, CHG-1194)
+       fail twice -> sentences with flagged risk wording, or with failed numbers when no tool ran, are removed
+                     and the rest checked again; otherwise the code-written findings are shown
+  -> code appends the "Based on" disclosures and the notes under the reply
+```
+
+### Tools
+
+| Tool | What it does | Change |
+|---|---|---|
+| `find_places` | Checks names against published districts and blocks: exact matches; spelling matches only as options | CHG-1188, CHG-1206 |
+| `place_profile` | Headline hazards for a district, block or whole state (state values from `state_values`) | CHG-1188, CHG-1192 |
+| `rank_places` | One measure ranked across a state, a district's blocks or all India | CHG-1188 |
+| `compare_places` | 2-5 named places side by side on 1-4 chosen measures; paired model comparison for two | CHG-1214 (B1) |
+| `change_over_time` | One measure for one place across every period and scenario; model agreement; crossing years for a threshold the user stated | CHG-1215 (B2) |
+| `list_measures` | The measure cards (draft wording) by family or id, so the model can match loose wording to a measure | CHG-1216 (B3) |
+| `explain_term` | Reviewed explanations and an "About IRT" text | planned (B4); text needs the user's approval |
+| `rank_places`, extended | Screens on several conditions, model agreement, a shortlist written by code | planned (B5) |
+| `write_up` | Briefings, notes and memos written by code from earlier results | planned (B6) |
+
+### Guardrails
+
+1. **No data without a tool.** Every value, rank or trend in a reply must be a tool value. The check ties each
+   number to its place and measure (`attribution.py`, CHG-1190); a number written with a published unit must be a
+   value (CHG-1193); numbers in code-written text that equal a row value stay tied to that row, and free numbers
+   pass only as written (CHG-1212).
+2. **Disclosures are mandatory.** Code writes them and appends them under every reply: selections the user did not
+   make, described as left out of the call (CHG-1209); the place used when the user did not name it (CHG-1206);
+   which way a measure runs when a lower value is worse (CHG-1217); coverage and blanks.
+3. **Declines stay rulings.** Advice, policy judgements, attribution of past events and overall risk scores are
+   declined.
+4. **Reviewed text only for explanations** (`explain_term`, planned); measure cards are shown as draft wording.
+5. **Bounded loop.** Six tool calls and a time budget per turn; one send-back.
+6. **Place names are facts, not guesses.** A misspelt name is never used by itself; the model asks.
+
+Decision N2-D2 (user, 2026-12-20): the model may write the reply, provided every number and method comes from a tool
+or a reviewed text and the checks pass. This relaxes the form of the [Direction](#direction-user-rulings-2026-11-24-chg-1011)
+rulings that code writes key text; their intent (no invented numbers or methods) is unchanged.
+
+### Evaluation
+
+Persona simulation (`evaluations/personas_dev_v1.json`, 12 development personas and a sealed group): simulated users
+hold whole conversations; 6.3-Astra (judge of record) and a local Qwen judge score outcome, usefulness, plain
+language and honesty issues. Score records: `evaluations/scores/persona_r1_20261221/`,
+`evaluations/scores/persona_r2_20261222/`. Code counts from the run records, the phase 0 conversation set, the
+messy-language probe and offline replays of recorded conversations are the cheaper checks between runs. The phase 1
+exit bar is in `design_n2_phase1.md` §6.
+
+### Reading guide
+
+- Read this section, then [`design_n2_tool_agent.md`](design_n2_tool_agent.md) and
+  [`design_n2_phase1.md`](design_n2_phase1.md).
+- **Still in force:** [Direction](#direction-user-rulings-2026-11-24-chg-1011) rulings 1-8 and 10-13 (ruling 9's model
+  target is superseded: the default is Qwen 3.8 27B, CHG-1183), and the scientific and honesty sections:
+  [§3 Scope and scientific interpretation](#3-scope-and-scientific-interpretation),
+  [§9 Result and provenance contract](#9-result-and-provenance-contract),
+  [§10 Analytical guardrails](#10-analytical-guardrails). [§15.6](#156-agent-loop-the-model-proposes-code-decides) is an
+  early sketch of the N2 idea.
+- **Design record of the planner assistant** (not how N2 works): "Before N2" below, the CHG-1084 plan, §4-8 and
+  §11-14, and the rest of §15.
+
+## Before N2: implementation progress (planner assistant)
+
+Snapshot dated 2026-12-04 (commit `1d77e44`), before N2. Kept as the design record. [Setup and examples](../README.md#ask-irt)
 
 | Milestone | Delivered capability |
 |---|---|
@@ -102,7 +204,8 @@ These rulings take precedence over any conflicting text in later sections.
    from climate-model metrics only while the live web tool has no observed
    data; the task schema has no observed route and observed-record
    questions are declined (`observed_records`).
-9. **Design for a small, fast model.** The deployment target is GPT-OSS 20B,
+9. **Design for a small, fast model.** *(Model target superseded: the default is Qwen 3.8 27B with thinking off,
+   CHG-1183; the aim of a small, fast local model stands.)* The deployment target was GPT-OSS 20B,
    with DeepSeek V4 Flash as the fallback if quality is insufficient.
    Response speed is a priority. Keep each model step small and
    constrained: code supplies a short list of relevant metric descriptions,
@@ -132,7 +235,7 @@ Later rulings (2026-11-25 to 2026-11-29):
     range and the number of models reaching the level; no single-year
     headline.
 
-## Runtime flow (as built)
+## Before N2: runtime flow of the planner assistant
 
 One question passes through these steps (`loop.Assistant.ask`):
 
@@ -707,7 +810,7 @@ as missing IRT capabilities.
 
 Status: working notes recorded 2026-11-13 (CHG-0846) for reference while building and
 iterating on the assistant. They record the proposals at that date. The
-[implementation progress](#implementation-progress) section identifies capabilities
+[implementation progress](#before-n2-implementation-progress-planner-assistant) section identifies capabilities
 delivered since. Evidence and probe details are in
 `assistant/evaluations/cravis/REFERENCE_PROBE_FINDINGS.md`. As section 14 says, CRAVIS
 behaviour informs questions; it does not validate IRT methods.

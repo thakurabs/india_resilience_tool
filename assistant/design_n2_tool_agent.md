@@ -1,6 +1,9 @@
 # N2 design: Ask IRT as a tool-using assistant (draft for review, 2026-12-20)
 
-**Status:** approved 2026-12-20 (CHG-1187); phase 0 not yet built. User direction 2026-12-20: "I would prefer we do
+**Status (2026-12-22):** approved 2026-12-20 (CHG-1187). Phase 0 built (CHG-1188..1201). Phase 1 under way
+(`design_n2_phase1.md`): foundations A1-A5 done (CHG-1205..1211); tools `compare_places` (CHG-1214),
+`change_over_time` (CHG-1215) and `list_measures` (CHG-1216) built; `daily_calculation` dropped (user, 2026-12-21).
+The as-built summary is in `ARCHITECTURE.md`, "Current architecture". User direction 2026-12-20: "I would prefer we do
 N2" and "We will develop only in the direction aligned with N2 from now". **No switch-over step:** N2 is the
 direction; the current assistant (baseline `a2b7505`) is kept only as the comparison baseline.
 
