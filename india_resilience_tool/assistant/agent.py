@@ -23,8 +23,7 @@ from typing import Any, Callable, Optional
 import pandas as pd
 
 from india_resilience_tool.assistant import operations as ops
-from india_resilience_tool.assistant.attribution import (Fact, ascii_digits, attribution_errors, build_anchors,
-                                                        code_numbers)
+from india_resilience_tool.assistant.attribution import Fact, attribution_errors, build_anchors, code_numbers
 from india_resilience_tool.assistant.catalogue import (DEFAULTS, PROFILE_BLANK_NOTES, PROFILE_HEADLINES,
                                                        PROFILE_ROW_NOTES, SCENARIO_LABELS, selection_words)
 from india_resilience_tool.assistant.checks import (analysis_claim_errors, explain_scenarios, explain_terms,
@@ -325,7 +324,7 @@ class ToolAgent:
                 on_step(record)
 
         self.turns += 1
-        self.allowed += [float(x) for x in NUMBER_RE.findall(ascii_digits(question).replace(",", ""))]
+        self.allowed += [float(x) for x in NUMBER_RE.findall(question.replace(",", ""))]
         history = self.compact_history()
         if history["compacted"] or history["shrunk"]:
             step({"step": "history", **history})
@@ -747,7 +746,7 @@ class ToolAgent:
         if choice is not None and choice.origin != USER:
             plan.origins["period"] = Choice(choice.value, choice.origin, choice.inherited, quote)
         latest = FUTURE_PERIODS[-1]
-        years = [int(y) for y in re.findall(r"(?<!\d)(\d{4})(?!\d)", ascii_digits(quote))]
+        years = [int(y) for y in re.findall(r"(?<![0-9])([0-9]{4})(?![0-9])", quote)]
         if any(y > int(latest[-4:]) for y in years):
             return f"IRT's latest published period is {latest}; values for later years are not published."
         return None
@@ -1060,13 +1059,12 @@ _SENTENCE_ENDS = re.compile(r"(?<=[.!?\u0964])\s+|\n+")
 def sentences_with_numbers(text: str, numbers: list[str]) -> list[str]:
     """The sentences of ``text`` that contain one of ``numbers`` (as the number check reports them; CHG-1210).
 
-    Digits are compared after ``ascii_digits``, so a Devanagari "३५" is found for "35"; a number is matched whole
-    ("100" is not found in "1000" or "2.100").
+    A number is matched whole ("100" is not found in "1000" or "2.100").
     """
     wanted = {n.replace(",", "") for n in numbers}
     found = []
     for sentence in _SENTENCE_ENDS.split(text or ""):
-        plain = ascii_digits(sentence).replace(",", "")
+        plain = sentence.replace(",", "")
         if sentence.strip() and any(re.search(rf"(?<![\d.]){re.escape(n)}(?![\d]|\.\d)", plain) for n in wanted):
             found.append(sentence.strip())
     return found

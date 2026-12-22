@@ -698,13 +698,11 @@ def test_the_users_time_words_are_named_in_the_disclosure(bundle: Path) -> None:
     assert not any("end of century" in line for line in other)
 
 
-def test_devanagari_digits_and_sentences_with_failed_numbers() -> None:
+def test_sentences_with_failed_numbers() -> None:
     from india_resilience_tool.assistant.agent import sentences_with_numbers
-    from india_resilience_tool.assistant.attribution import ascii_digits
-    assert ascii_digits("३५ °C और ११२.४ दिन") == "35 °C और 112.4 दिन"
-    text = "मैं सलाह नहीं दे सकता। IRT 1-इन-100-वर्ष बाढ़ दिखाता है। तापमान ३५ °C से ऊपर।"
+    text = "मैं सलाह नहीं दे सकता। IRT 1-इन-100-वर्ष बाढ़ दिखाता है। Days above 35 °C rise."
     assert sentences_with_numbers(text, ["100"]) == ["IRT 1-इन-100-वर्ष बाढ़ दिखाता है।"]
-    assert sentences_with_numbers(text, ["35"]) == ["तापमान ३५ °C से ऊपर।"]
+    assert sentences_with_numbers(text, ["35"]) == ["Days above 35 °C rise."]
     assert sentences_with_numbers("It has 1000 days. Or 2.100 mm.", ["100"]) == []
 
 
