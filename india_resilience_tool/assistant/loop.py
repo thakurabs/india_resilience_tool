@@ -1590,12 +1590,15 @@ class Assistant:
             findings.append(f"{row['indicator']}: {best} is highest at {values[best]:g} {row['units']}")
         finding = (f"{len(complete)} of {len(rows)} indicators have values for every place. " + "; ".join(findings) + "."
                    if complete else "No chosen indicator had published values for every named place.")
+        # CHG-1214: say which cells are missing, so a blank is not read as zero or as an oversight.
+        missing = [f"{row['indicator']} for {p.label}" for row in rows for p in places if row[p.label] is None]
         return ops.OperationResult(
             "compare_places", "Published indicators by place", all_columns, rows,
             f"Same scenario, period and {plan.statistic} of the climate models for each place. For two places, paired "
             "differences subtract the second place from the first within each model.",
             coverage={"indicators_compared": len(complete), "indicators_requested": len(rows),
                       "indicators_with_paired_models": paired_counts},
+            notes=[f"No published value: {'; '.join(missing)}."] if missing else [],
             facts={"key_finding": finding})
 
     # ----- the written answer --------------------------------------------------------------------

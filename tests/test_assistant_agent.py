@@ -756,3 +756,57 @@ def test_free_numbers_pass_only_as_written() -> None:
     assert attribution_errors("A fall of 1.2 here.", [], [-1.2], {})[0] == []
     # Tool values keep their rounding tolerance.
     assert attribution_errors("Kota has 0.7 here.", [Fact(0.68, None, frozenset({"kota"}), "value")], [], {})[0] == []
+
+
+def test_compare_places_puts_named_places_side_by_side(bundle: Path) -> None:
+    # CHG-1214 (phase 1 B1): chosen measures for chosen places (PD-09 gave up 4 of 4 without it; rankings were used).
+    from test_assistant_loop import OUTDOOR
+    agent, _ = _agent(bundle, [])
+    _said(agent, "compare Nagpur and Kota on extreme heat and outdoor heat stress")
+    outcome = agent.run_tool("compare_places", {"places": ["Nagpur", "beta|kota"], "measures": [SLUG, OUTDOOR]})
+    assert outcome.error is None and outcome.plan.task == "compare_places"
+    rows = {row["indicator"]: row for row in outcome.table["rows"]}
+    assert len(rows) == 2 and {"Nagpur, Alpha", "Kota, Beta"} <= set(outcome.table["columns"])
+    heat = next(row for row in outcome.table["rows"] if agent._slug_by_name.get(row["indicator"]) == SLUG)
+    nagpur, kota = heat["Nagpur, Alpha"], heat["Kota, Beta"]
+    assert nagpur != kota
+    agent.facts += outcome.facts
+    agent.allowed += outcome.allowed
+    ok, _ = agent.problems(f"Extreme heat days: Nagpur {nagpur:g} days, Kota {kota:g} days.", [])
+    assert ok == []
+    swapped, _ = agent.problems(f"Kota has {nagpur:g} extreme heat days.", [])
+    assert swapped == [f"{nagpur:g}"]
+    # Kota was given as an id, but the user named it: no reading note.
+    assert not any("not a place named" in line for line in outcome.pass_on)
+
+
+def test_compare_places_validates_places_and_measures(bundle: Path) -> None:
+    agent, _ = _agent(bundle, [])
+    run = lambda **a: agent.run_tool("compare_places", {"measures": [SLUG], **a})  # noqa: E731
+    assert "2 to 5" in run(places=["Nagpur"]).error
+    assert "2 to 5" in run(places=["Nagpur", "Wardha", "Kota", "beta|akola", "alpha|akola", "x"]).error
+    assert "same place" in run(places=["Nagpur", "alpha|nagpur"]).error
+    assert "is a state" in run(places=["Alpha", "Kota"]).error
+    assert "several places" in run(places=["Akola", "Kota"]).error
+    misspelt = run(places=["Nagpurr", "Kota"])
+    assert "Options" in misspelt.error and "alpha|nagpur" in misspelt.error and misspelt.plan is None
+    assert "unknown" in agent.run_tool("compare_places", {"places": ["Nagpur", "Kota"],
+                                                         "measures": ["days_above_40"]}).error
+    assert "1 to 4" in agent.run_tool("compare_places", {"places": ["Nagpur", "Kota"], "measures": []}).error
+
+
+def test_compare_places_names_missing_cells_and_unnamed_places(bundle: Path, monkeypatch) -> None:
+    agent, _ = _agent(bundle, [])
+    _said(agent, "how do my two depots compare on extreme heat?")
+    master = agent.assistant.reader.master
+
+    def without_kota(slug, state, level="district"):
+        frame = master(slug, state, level=level)
+        return frame[frame["district"] != "Kota"] if slug == SLUG else frame
+
+    monkeypatch.setattr(agent.assistant.reader, "master", without_kota)
+    outcome = agent.run_tool("compare_places", {"places": ["Wardha", "Kota"], "measures": [SLUG]})
+    assert outcome.error is None
+    assert any(note.startswith("No published value:") and "Kota, Beta" in note for note in outcome.payload["notes"])
+    assert outcome.finding.startswith("0 of 1 indicators") or "No chosen indicator" in outcome.finding
+    assert sum("not a place named in your messages" in line for line in outcome.pass_on) == 2

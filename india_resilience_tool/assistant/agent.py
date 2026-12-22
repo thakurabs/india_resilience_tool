@@ -1,7 +1,7 @@
 """Ask IRT N2 phase 0: the model holds the conversation and calls IRT tools (CHG-1188).
 
-Design: ``assistant/design_n2_tool_agent.md`` (N2-D1, N2-D2). The model talks with the user and calls three
-tools: ``find_places``, ``place_profile`` and ``rank_places``. Code validates every call, runs the
+Design: ``assistant/design_n2_tool_agent.md`` (N2-D1, N2-D2). The model talks with the user and calls the
+tools ``find_places``, ``place_profile``, ``rank_places`` and ``compare_places`` (CHG-1214, phase 1 B1). Code validates every call, runs the
 existing computations (``Assistant.plan_from_spec`` and ``Assistant._execute``) and returns the result with
 its code-written finding and disclosures. The model then writes the reply. Code checks every number in the
 reply against the tool results and the user's own words, sends it back once, and otherwise shows the
@@ -53,6 +53,9 @@ SHRINK_AT = 0.75
 #: CHG-1205: characters per token for the history estimate; JSON with numbers runs about 3-4 for Qwen, so 3 is
 #: the cautious end (the estimate errs towards shrinking early).
 CHARS_PER_TOKEN = 3.0
+#: CHG-1214: named places and measures one compare_places call takes.
+MAX_COMPARE_PLACES = 5
+MAX_COMPARE_MEASURES = 4
 #: CHG-1206: most place options returned for one name.
 MAX_PLACE_OPTIONS = 12
 #: Rows of a ranking returned to the model and shown.
@@ -101,7 +104,9 @@ Rules:
 1. Every value, rank or trend you state must come from a tool result in this conversation. Never state a number \
 from memory and never calculate a new one. If you have no tool result for it, call a tool or say you cannot tell.
 2. Use the tools: find_places to check a place name (ask the user when a name matches several places, or none); \
-place_profile for "how is X" questions about one place, a district, a block or a whole state; rank_places for "which places are highest/lowest". \
+place_profile for "how is X" questions about one place, a district, a block or a whole state; compare_places to put \
+2-5 named places side by side on 1-4 chosen measures (use it, not rankings, when the user names the places); \
+rank_places for "which places are highest/lowest". \
 Pass scenario or period only when the user asked for one; otherwise leave them out and IRT's standard choice is \
 used.
 3. Each tool result has "pass_on" lines (choices the user did not make, coverage gaps, limits). Say their meaning \
@@ -294,6 +299,17 @@ class ToolAgent:
                 "parameters": {"type": "object", "required": ["place"], "properties": {
                     "place": {"type": "string", "description": "A place id from find_places, a place name, or a "
                                                              "state name for the whole state"},
+                    "scenario": scenario, "period": period, "time_words": time_words}}}},
+            {"type": "function", "function": {
+                "name": "compare_places",
+                "description": "Put 2-5 named districts or blocks side by side on 1-4 chosen measures, for one "
+                               "period and scenario. Missing values are shown as missing. For exactly two places it "
+                               "adds how the climate models compare them.",
+                "parameters": {"type": "object", "required": ["places", "measures"], "properties": {
+                    "places": {"type": "array", "items": {"type": "string"},
+                               "description": f"2-{MAX_COMPARE_PLACES} place ids from find_places or place names"},
+                    "measures": {"type": "array", "items": {"type": "string", "enum": list(self.catalogue)},
+                                 "description": f"1-{MAX_COMPARE_MEASURES} measure ids"},
                     "scenario": scenario, "period": period, "time_words": time_words}}}},
             {"type": "function", "function": {
                 "name": "rank_places",
@@ -517,7 +533,7 @@ class ToolAgent:
     def run_tool(self, name: str, arguments: dict[str, Any], question: str = "") -> ToolOutcome:
         """Validate and run one tool call; an invalid call returns an error the model must act on."""
         handlers = {"find_places": self._find_places, "place_profile": self._place_profile,
-                    "rank_places": self._rank_places}
+                    "rank_places": self._rank_places, "compare_places": self._compare_places}
         arguments = arguments if isinstance(arguments, dict) else {}
         if name not in handlers:
             return self._error(name, arguments, f"Unknown tool {name!r}; use one of {sorted(handlers)}.")
@@ -753,7 +769,7 @@ class ToolAgent:
 
     def _run_plan(self, name: str, arguments: dict[str, Any], spec: dict[str, Any], slots: tuple[str, ...],
                   question: str, *, chosen: tuple[str, ...] = (), limit: Optional[int] = None,
-                  place_note: Optional[str] = None) -> ToolOutcome:
+                  place_note: Any = None) -> ToolOutcome:
         """Check a spec with ``plan_from_spec``, run it with ``_execute`` and package the result."""
         assistant = self.assistant
         plan, errors = assistant.plan_from_spec(spec, slots)
@@ -767,14 +783,15 @@ class ToolAgent:
         return self._package(name, arguments, plan, result, question, place_note=place_note)
 
     def _package(self, name: str, arguments: dict[str, Any], plan: Any, result: Any, question: str, *,
-                 place_note: Optional[str] = None) -> ToolOutcome:
+                 place_note: Any = None) -> ToolOutcome:
         """The model's view of a computed result, with its facts, free numbers and code-written disclosures."""
         assistant = self.assistant
         plan.analysis_method = result.method
         finding = str(result.facts.get("key_finding") or (assistant._rank_finding(plan, result)
                                                           if plan.task == "rank" else assistant._code_summary(result)))
         time_note = self._apply_time_words(plan, arguments)
-        pass_on = (([place_note] if place_note else []) + assistant._lead(question, plan, about_call=True)
+        place_lines = [place_note] if isinstance(place_note, str) else [n for n in (place_note or []) if n]
+        pass_on = (place_lines + assistant._lead(question, plan, about_call=True)
                    + ([time_note] if time_note else []))
         notes = assistant._disclosures(plan, result, question)
         source = assistant._modeled_source(plan)
@@ -833,6 +850,20 @@ class ToolAgent:
                 for column in ("reference", "future", "change"):
                     if isinstance(row.get(column), (int, float)) and not isinstance(row.get(column), bool):
                         facts.append(Fact(float(row[column]), slug, names, column))
+        elif plan.task == "compare_places" and plan.places:
+            # CHG-1214: each cell is the value of its row's measure for its column's place; paired differences and
+            # model counts (two places) belong to both places.
+            columns = {p.label: frozenset(n.casefold() for n in (p.district, p.block) if n) for p in plan.places}
+            both = frozenset().union(*columns.values())
+            for row in result.rows:
+                slug = self._slug_by_name.get(row.get("indicator"))
+                for column, value in row.items():
+                    if column in ("indicator", "units") or value is None or isinstance(value, bool):
+                        continue
+                    names = columns.get(column, both)
+                    values = ([float(value)] if isinstance(value, (int, float))
+                              else [float(x) for x in re.findall(r"-?\d+(?:\.\d+)?", str(value))])
+                    facts += [Fact(v, slug, names, column) for v in values]
         elif plan.task == "rank" and plan.metric is not None:
             for row in result.rows:
                 names = frozenset(str(row[k]).casefold() for k in ("district", "block") if row.get(k))
@@ -936,6 +967,61 @@ class ToolAgent:
         spec.update(task="profile", places=[self._spec_place(place)], level=place.level)
         return self._run_plan("place_profile", arguments, spec, slots, question, chosen=tuple(chosen),
                               place_note=note)
+
+    def _compare_places(self, arguments: dict[str, Any], question: str) -> ToolOutcome:
+        """Named places side by side on chosen measures (CHG-1214, phase 1 B1).
+
+        Places resolve as in ``place_profile``: ids and exact published names; a spelling match is returned as
+        options, never used (CHG-1206). Whole states are not taken here (``place_profile`` gives a state).
+        """
+        def as_list(value: Any) -> list[str]:
+            value = [value] if isinstance(value, str) else value
+            return list(dict.fromkeys(str(v).strip() for v in value if str(v).strip())) if isinstance(value, list) else []
+
+        names, measures = as_list(arguments.get("places")), as_list(arguments.get("measures"))
+        if not 2 <= len(names) <= MAX_COMPARE_PLACES:
+            return self._error("compare_places", arguments,
+                               f"Give 2 to {MAX_COMPARE_PLACES} different places; for one place use place_profile, "
+                               "for more split them into groups or ask the user which matter most.")
+        unknown = [m for m in measures if m not in self.catalogue]
+        if unknown or not 1 <= len(measures) <= MAX_COMPARE_MEASURES:
+            return self._error("compare_places", arguments,
+                               f"Give 1 to {MAX_COMPARE_MEASURES} measure ids from the list"
+                               + (f"; unknown: {unknown}" if unknown else "") + ".")
+        places, problems = [], []
+        for name in names:
+            state = self._state(name)
+            if state and state.casefold() == name.casefold():
+                problems.append(f"\"{name}\" is a state: compare districts or blocks here, or use place_profile "
+                                "with the state name for the whole state.")
+                continue
+            place, several, options = self._place(name)
+            if place is not None:
+                places.append(place)
+            elif several:
+                problems.append(f"\"{name}\" matches several places: {several[:MAX_PLACE_OPTIONS]}.")
+            elif options:
+                problems.append(f"No published place is named \"{name}\". Options: {self._options_text(options)}.")
+            else:
+                problems.append(f"No published place matches \"{name}\"; use find_places.")
+        if problems:
+            return self._error("compare_places", arguments, " ".join(problems) + " Ask the user; do not choose a "
+                                                                                 "place yourself.")
+        places = list({p.key: p for p in places}.values())
+        if len(places) < 2:
+            return self._error("compare_places", arguments, "These names are the same place; for one place use "
+                                                            "place_profile.")
+        spec, slots, chosen, errors = self._selection_slots(arguments)
+        if errors:
+            return self._error("compare_places", arguments, "; ".join(errors))
+        spec.update(task="compare_places", metrics=measures, places=[self._spec_place(p) for p in places],
+                    level=places[0].level)
+        notes = [self._reading_note(p) for p in places]
+        if len({p.level for p in places}) > 1:
+            notes.append("These places mix districts and blocks: each value is for the area as published, so a "
+                         "block and a district are areas of different size.")
+        return self._run_plan("compare_places", arguments, spec, slots, question, chosen=tuple(chosen),
+                              place_note=[n for n in notes if n])
 
     def _rank_places(self, arguments: dict[str, Any], question: str) -> ToolOutcome:
         measure = arguments.get("measure")
