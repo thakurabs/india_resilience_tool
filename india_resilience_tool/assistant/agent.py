@@ -116,8 +116,9 @@ used.
 briefly in your reply; they are also shown under it.
 4. Decline politely, and offer what IRT can show instead, when asked for: advice or recommendations (where to \
 buy land, what to do), judging a policy, whether climate change caused a past event, or an overall risk score.
-5. A higher hazard value means more of that hazard. Do not call values "risk" or "vulnerability", and do not \
-describe them as observations.
+5. For most measures a higher value means more of that hazard; for measures marked (lower = more hazard) a lower \
+value does (a lower aridity ratio is drier, a lower winter temperature is colder). Do not call values "risk" or \
+"vulnerability", and do not describe them as observations.
 6. Write scenarios and periods in words ("SSP5-8.5 (very high emissions), 2040-2060"), never codes such as ssp585 \
 or column names. Give every value with its unit. Keep replies under about 150 words unless listing places.
 7. If a question is unclear, ask one short question. For a broad question about a place, use place_profile \
@@ -195,7 +196,12 @@ class ToolAgent:
     # ----- conversation -------------------------------------------------------------------------------
     def reset(self) -> None:
         """Start a new conversation."""
-        measures = "\n".join(f"- {slug}: {entry.name} ({_units(entry)})" for slug, entry in self.catalogue.items())
+        # CHG-1217: the direction is the catalogue's own flag (higher_is_worse), stated for the measures where a lower
+        # value is worse; rule 5 said "a higher value means more of that hazard" for all, and the model read a rising
+        # aridity ratio (wetter) as drier.
+        measures = "\n".join(f"- {slug}: {entry.name} ({_units(entry)})"
+                             + ("" if entry.higher_is_worse else " (lower = more hazard)")
+                             for slug, entry in self.catalogue.items())
         prompt = SYSTEM_PROMPT.format(measures=measures)
         self.messages = [{"role": "system", "content": prompt}]
         # Free numbers (counts, years, the user's words, code-written notes); a measure's thresholds ("35 °C",
@@ -821,7 +827,7 @@ class ToolAgent:
         time_note = self._apply_time_words(plan, arguments)
         place_lines = [place_note] if isinstance(place_note, str) else [n for n in (place_note or []) if n]
         pass_on = (place_lines + assistant._lead(question, plan, about_call=True)
-                   + ([time_note] if time_note else []))
+                   + ([time_note] if time_note else []) + self._direction_lines(plan, result))
         notes = assistant._disclosures(plan, result, question)
         source = assistant._modeled_source(plan)
         table = ({"title": result.title, "columns": result.columns, "rows": result.rows, "source": source}
@@ -1015,6 +1021,15 @@ class ToolAgent:
         return self._run_plan("place_profile", arguments, spec, slots, question, chosen=tuple(chosen),
                               place_note=note)
 
+    def _direction_lines(self, plan: Any, result: Any) -> list[str]:
+        """A line for each measure in a result where a lower value means more of the hazard (CHG-1217)."""
+        slugs = [m.slug for m in plan.metrics]
+        for row in result.rows or []:
+            slugs += [self._slug_by_name[name] for name in (row.get("metric"), row.get("indicator"))
+                      if name in self._slug_by_name]
+        return [f"For {self.catalogue[slug].name}, a lower value means more of the hazard."
+                for slug in dict.fromkeys(slugs) if slug in self.catalogue and not self.catalogue[slug].higher_is_worse]
+
     def _families(self) -> list[str]:
         """The hazard families of the permitted measures, in catalogue order."""
         return list(dict.fromkeys(CARDS_BY_SLUG[s].family for s in self.catalogue if s in CARDS_BY_SLUG))
@@ -1051,6 +1066,8 @@ class ToolAgent:
                                 if r in self.catalogue]}
             if card.notes:
                 item["notes"] = card.notes
+            if not entry.higher_is_worse:
+                item["direction"] = "lower = more hazard"
             if entry.is_snapshot:
                 item["published_as"] = "present-day snapshot only (no future periods)"
             elif slug == "relative_sea_level_change_mm":

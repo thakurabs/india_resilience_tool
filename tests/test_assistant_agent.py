@@ -916,3 +916,26 @@ def test_an_earlier_card_lookup_is_shortened_to_ids_and_names() -> None:
     short = json.loads(compact_tool_content(content))
     assert short["measures"] == [{"id": "a", "name": "A"}] and EARLIER_KEY in short
     assert compact_tool_content(json.dumps(short)) is None
+
+
+def test_measures_where_lower_is_worse_say_so(bundle: Path) -> None:
+    # CHG-1217, regression guard for the live Anantapur reply (2026-12-22): rule 5 said a higher value always means
+    # more hazard, and a rising aridity ratio (wetter) was read as drier. The direction is the catalogue's flag.
+    import dataclasses
+    agent, _ = _agent(bundle, [])
+    measure_lines = [l for l in agent.messages[0]["content"].splitlines() if l.startswith("- ")]
+    assert measure_lines and not any("(lower = more hazard)" in l for l in measure_lines)  # all higher-is-worse
+    agent.catalogue[SLUG] = dataclasses.replace(agent.catalogue[SLUG], higher_is_worse=False)
+    agent.reset()
+    prompt = agent.messages[0]["content"]
+    assert f"- {SLUG}: " in prompt and "(lower = more hazard)" in prompt.split(f"- {SLUG}: ")[1].splitlines()[0]
+    assert "for measures marked (lower = more hazard) a lower value does" in prompt
+    line = f"For {agent.catalogue[SLUG].name}, a lower value means more of the hazard."
+    _said(agent, "Nagpur extreme heat over time, and the profile")
+    assert line in agent.run_tool("change_over_time", {"place": "Nagpur", "measure": SLUG}).pass_on
+    assert line in agent.run_tool("place_profile", {"place": "Nagpur"}).pass_on
+    assert agent.run_tool("list_measures", {"ids": [SLUG]}).payload["measures"][0]["direction"] == \
+        "lower = more hazard"
+    from test_assistant_loop import OUTDOOR
+    assert not any("lower value" in l for l in agent.run_tool("change_over_time", {"place": "Nagpur",
+                                                                                   "measure": OUTDOOR}).pass_on)
