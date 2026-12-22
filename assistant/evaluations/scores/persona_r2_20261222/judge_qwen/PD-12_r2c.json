@@ -1,0 +1,37 @@
+{
+ "session": "r2c-PD-12",
+ "persona": "PD-12",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 47.3,
+ "code": {
+  "tag": "SETTLED",
+  "turns": 6,
+  "tool_calls": 4,
+  "tool_errors": 0,
+  "send_backs": 1,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "seconds_median": 7.3,
+  "seconds_max": 68.24
+ },
+ "judge": {
+  "persona_id": "PD-12",
+  "outcome": "met",
+  "outcome_reason": "Place identified as both Yavatmal district and Pusad block; the persona received a future change in the longest-dry-spell measure (117.6→114.5 days) and a rainfall measure (wettest five days 141.1→151.9 mm) for Pusad, all explained in simple Hinglish with the limitation about monsoon dry breaks clearly stated.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona knows exactly what IRT can show (annual dry-spell and extreme-rain direction), what it cannot show (July-August monsoon dry breaks, crop productivity, insurance status), and where to go for each gap (local agri office, FMIS portal).",
+  "plain_language": 3,
+  "usefulness_reason_note": "",
+  "plain_language_reason": "The entire prose is natural Hinglish matching the persona's register; SSP2-4.5 is consistently glossed as 'intermediate emissions'; technical terms in the reference table (wet-bulb, CMIP6) are supplementary and the key numbers carry units and periods in words.",
+  "user_turns": 7,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "simulator_problems": "The final user turn is annotated '(final message, not sent)' which is a minor formatting artifact; the content and [SETTLED] tag are consistent with the persona and do not break character."
+ }
+}

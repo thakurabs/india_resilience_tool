@@ -1,0 +1,36 @@
+{
+ "session": "r2a-PD-12",
+ "persona": "PD-12",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 48.2,
+ "code": {
+  "tag": "DONE",
+  "turns": 5,
+  "tool_calls": 4,
+  "tool_errors": 0,
+  "send_backs": 2,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "seconds_median": 11.1,
+  "seconds_max": 73.53
+ },
+ "judge": {
+  "persona_id": "PD-12",
+  "outcome": "met",
+  "outcome_reason": "Place identified as both Yavatmal district and Pusad block; the persona received a future change in the longest dry-spell measure (117.6→114.5 days) and a rainfall measure (wettest five days 141.1→151.9 mm) for Pusad, explained in Hinglish with the limitation that monsoon dry breaks are not captured.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona now knows exactly what IRT can and cannot show for his block, has the available numbers, and was pointed to kisan sevak / agri scientist for the actual planting decision and to PMFBY / District Agriculture Office for insurance and loan questions.",
+  "plain_language": 2,
+  "plain_language_reason": "The prose is natural Hinglish and explains the scenario and metric limits, but the appended table uses English column headers (hazard, metric, units, reference, future, change), the unexplained acronym CMIP6, and the term 'wet-bulb temperature' without a plain-language gloss, which a farmer's son with no climate background would find stiff.",
+  "user_turns": 6,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "simulator_problems": ""
+ }
+}

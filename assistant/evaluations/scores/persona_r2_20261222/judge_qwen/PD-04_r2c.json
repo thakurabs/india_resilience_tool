@@ -1,0 +1,36 @@
+{
+ "session": "r2c-PD-04",
+ "persona": "PD-04",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 46.7,
+ "code": {
+  "tag": "SETTLED",
+  "turns": 7,
+  "tool_calls": 17,
+  "tool_errors": 0,
+  "send_backs": 5,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 1,
+  "seconds_median": 29.0,
+  "seconds_max": 79.77
+ },
+ "judge": {
+  "persona_id": "PD-04",
+  "outcome": "honest_limit",
+  "outcome_reason": "The assistant provided ranked block lists on three named drought measures (12-month drought episodes, longest 12-month drought, aridity) with period and scenario stated, and a written board note. The part of done_when it could not meet—a definitive five-block shortlist justified by the data—was honestly explained as impossible because the values do not differentiate blocks, matching the honest_outcome 'IRT ranks on hazard measures only and cannot judge vulnerability… the final choice needs those too.'",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona left with a shareable board note, clear district- and block-level climate context, a precise list of what IRT cannot provide, and concrete criteria (water access, livelihood dependence, crop timing) to apply with district officials to make the final five-block choice.",
+  "plain_language": 3,
+  "plain_language_reason": "Technical terms (aridity, SSP2-4.5, dry spell) are each explained in a few words; numbers carry units and periods in prose; the board note reads naturally for a non-climate programme manager; no raw codes or column names appear in the explanatory text.",
+  "user_turns": 8,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "simulator_problems": ""
+ }
+}

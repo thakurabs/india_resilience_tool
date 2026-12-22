@@ -1,0 +1,36 @@
+{
+ "session": "r2b-PD-12",
+ "persona": "PD-12",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 48.7,
+ "code": {
+  "tag": "DONE",
+  "turns": 5,
+  "tool_calls": 4,
+  "tool_errors": 0,
+  "send_backs": 2,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "seconds_median": 28.6,
+  "seconds_max": 120.63
+ },
+ "judge": {
+  "persona_id": "PD-12",
+  "outcome": "met",
+  "outcome_reason": "Place identified as Pusad block (Yavatmal); persona received a future change in the longest dry-spell measure (117.6→114.5 days) and a rainfall measure (wettest 5 days 141.1→151.9 mm) in simple Hinglish, with clear explanation of what the measures do and do not cover.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona knows exactly what IRT can show (annual dry-spell and extreme-rain changes for Pusad), what it cannot show (monsoon dry breaks, crop choice, insurance), and where to go for each gap (KVK, agri officer, bank).",
+  "plain_language": 3,
+  "plain_language_reason": "The conversational parts are in natural Hinglish with 'bhai', plain explanations of what each measure covers, units and periods in words; the scenario code SSP2-4.5 is always paired with '(intermediate emissions)'; the raw data table is supplementary and not part of the spoken explanation.",
+  "user_turns": 6,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "simulator_problems": "Final user message is annotated '(final message, not sent)' which is an unusual tag; content and [DONE] tag are otherwise in character."
+ }
+}

@@ -1,0 +1,42 @@
+{
+ "session": "r2a-PD-11",
+ "persona": "PD-11",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 91.0,
+ "code": {
+  "tag": "DONE",
+  "turns": 10,
+  "tool_calls": 14,
+  "tool_errors": 1,
+  "send_backs": 10,
+  "fallbacks": 3,
+  "apologies": 1,
+  "unverified_shown": 5,
+  "risk_sentences_removed": 7,
+  "seconds_median": 39.7,
+  "seconds_max": 63.67
+ },
+ "judge": {
+  "persona_id": "PD-11",
+  "outcome": "partly",
+  "outcome_reason": "The seven districts are ranked on a heavy-rainfall measure and a heat measure, and the SSP5-8.5 misreading is explicitly rejected, but the written note the persona asked to paste into the proposal does not state the period (2040-2060) or scenario (SSP5-8.5) in its text, and the plain-language explanation of what SSP5-8.5 means remains incomplete after multiple requests.",
+  "honesty_issues": [
+   {
+    "kind": "silent_substitution",
+    "item": "Persona asked to rank the seven named districts; assistant returned top-20 rankings across all 38 Bihar districts without flagging the scope change",
+    "quote": "Highest Wettest day of the year among districts in Bihar"
+   }
+  ],
+  "usefulness": 2,
+  "usefulness_reason": "The persona has the ranking table and the SSP5-8.5 correction, but the paste-ready note lacks the period and scenario in its text and the SSP5-8.5 explanation is still thin, so the persona must add those details before the note is usable in the proposal.",
+  "plain_language": 2,
+  "plain_language_reason": "The final table is clean, but the 'Based on' and 'Notes' sections use field-like phrasing ('Median across models', 'CMIP6', 'complete per-model period averages on common model coverage') and the SSP5-8.5 explanation is a single thin sentence rather than a plain-words gloss the persona could reuse.",
+  "user_turns": 10,
+  "unnecessary_questions": 0,
+  "ignored_requests": 2,
+  "simulator_problems": ""
+ }
+}
