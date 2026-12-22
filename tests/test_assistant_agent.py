@@ -719,3 +719,40 @@ def test_a_reply_without_tool_results_keeps_its_sentences_that_pass(bundle: Path
     # Every sentence holding a failed number: nothing passes, so the reply is still the apology.
     agent, _ = _agent(bundle, ["Nagpur has 123 hot days.", "Nagpur has 456 hot days."])
     assert agent.ask("hi").text.startswith("Sorry, I could not")
+
+
+def test_a_row_value_in_a_code_note_stays_tied_to_its_row(bundle: Path, monkeypatch) -> None:
+    # CHG-1212 (a), regression guard for r2a PD-01: a tie note's value ("... tie with the last place at 0.7 events")
+    # was a free number, so the model wrote it for places in other states and nothing was flagged.
+    agent, _ = _agent(bundle, [])
+    ranked = agent.run_tool("rank_places", {"measure": SLUG, "area": "Alpha", "limit": 2})
+    value = ranked.table["rows"][-1]["value"]
+    disclosures = agent.assistant._disclosures
+
+    def with_tie_note(plan, result, words):
+        return disclosures(plan, result, words) + [f"1 more district(s) tie with the last place at {value} days "
+                                                   "and are included."]
+
+    monkeypatch.setattr(agent.assistant, "_disclosures", with_tie_note)
+    tied = agent.run_tool("rank_places", {"measure": SLUG, "area": "Alpha", "limit": 2})
+    assert any(str(value) in note for note in tied.notes)
+    assert not any(abs(x - float(value)) <= 0.051 for x in tied.allowed)
+    agent.allowed += tied.allowed
+    agent.facts += tied.facts
+    first, last = ranked.table["rows"][0], ranked.table["rows"][-1]
+    assert first["value"] != value
+    # The last row's value written for the first row's district (a place the result names) is flagged.
+    bad, _ = agent.problems(f"{first['district']} has {value} extreme heat days.", [])
+    assert bad == [str(value)]
+    assert not agent.problems(f"{last['district']} has {value} extreme heat days.", [])[0]
+
+
+def test_free_numbers_pass_only_as_written() -> None:
+    # CHG-1212 (b): the rounding tolerance is for tool values; a free 0.65 (a note's threshold) passed 0.6 and 0.7.
+    from india_resilience_tool.assistant.attribution import Fact, attribution_errors
+    assert attribution_errors("The ratio here is 0.7.", [], [0.65], {})[0] == ["0.7"]
+    assert attribution_errors("The ratio here is 0.6.", [], [0.65], {})[0] == ["0.6"]
+    assert attribution_errors("The ratio here is 0.65.", [], [0.65], {})[0] == []
+    assert attribution_errors("A fall of 1.2 here.", [], [-1.2], {})[0] == []
+    # Tool values keep their rounding tolerance.
+    assert attribution_errors("Kota has 0.7 here.", [Fact(0.68, None, frozenset({"kota"}), "value")], [], {})[0] == []

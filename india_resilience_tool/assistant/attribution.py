@@ -346,7 +346,9 @@ def attribution_errors(text: str, facts: Iterable[Fact], free: Iterable[float],
                 if _written_threshold(segment, position, token,
                                       re.sub(r"\s+", "", written.group(1)) if written else "", named, word_labels):
                     continue
-                if any(close(value, a) for a in free):
+                # CHG-1212: a free number passes only as written. The rounding tolerance of ``close`` is for tool
+                # values; on free numbers it let a free 0.65 (a threshold in a note) pass 0.6 and 0.7 for any place.
+                if any(abs(value - abs(a)) <= 1e-6 for a in free):
                     continue
             candidates = [f for f in facts if close(value, f.value)]
             if not candidates:

@@ -395,6 +395,9 @@ words (`time_words`, checked against the user's messages), which the disclosure 
 reach past IRT's latest period (CHG-1209). When no tool ran in the turn and a
 reply fails twice, its sentences holding the failed numbers are removed and the rest is checked again, instead of
 ending in an apology (CHG-1210).
+A number in code-written text (notes, "Based on" lines, profile sentences) that equals a row value of the same
+result counts as that row's value, not as a free number, and free numbers (counts, years, thresholds in notes) pass
+only as written, without the rounding tolerance kept for tool values (CHG-1212).
 
 ### How it answers (CHG-1015)
 

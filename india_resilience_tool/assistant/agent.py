@@ -802,11 +802,17 @@ class ToolAgent:
         def numbers(text: Any) -> list[float]:
             return code_numbers(str(text), names)
 
-        # Free numbers (CHG-1190): counts, spreads, model counts and code-written text; a number of the finding that
-        # is a row value stays tied to its row.
+        def untied(values: list[float]) -> list[float]:
+            return [x for x in values if not any(abs(x - v) <= 0.051 for v in fact_values)]
+
+        # Free numbers (CHG-1190): counts, spreads, model counts and code-written text. A number of the finding that
+        # is a row value stays tied to its row; CHG-1212: so does one in the notes, lines to pass on and profile
+        # sentences (r2a PD-01: "7 more district(s) tie with the last place at 0.7 events" made 0.7 free, and it was
+        # written for four plants in other states).
         allowed = (_numeric_leaves(result.coverage) + _numeric_leaves(result.facts) + [float(plan.limit)]
-                   + [x for x in numbers(finding) if not any(abs(x - v) <= 0.051 for v in fact_values)]
-                   + [x for text in (*pass_on, *notes, *payload.get("hazard_by_hazard", [])) for x in numbers(text)]
+                   + untied(numbers(finding))
+                   + untied([x for text in (*pass_on, *notes, *payload.get("hazard_by_hazard", []))
+                             for x in numbers(text)])
                    + [float(x) for m in plan.metrics for x in NUMBER_RE.findall(m.label.replace(",", ""))
                       if not any(float(x) == v for v in self.anchors[m.slug].label_values())]  # "R99p" -> 99
                    # Card numbers (the sea-level 1995-2014 reference), but not the measure's own thresholds.
