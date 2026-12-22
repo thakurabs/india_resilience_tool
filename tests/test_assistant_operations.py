@@ -427,3 +427,21 @@ def test_a_screen_is_repeated_model_by_model_for_its_stability() -> None:
     result = screen_model_membership([(dry, Condition(">", 2.0)), (hot, Condition(">", 100.0))], ["a", "b"])
     assert result["models"] == 3 and result["selected_model_counts"] == {"a": 2, "b": 2}
     assert result["shortlisted_in_every_model"] == 0
+
+
+def test_change_over_time_handles_a_blank_reference_and_missing_cells() -> None:
+    # CHG-1215: a future-only measure (no reference) and a blank cell are named, never filled.
+    from india_resilience_tool.assistant import operations as ops
+    periods = ["2020-2040", "2040-2060", "2060-2080"]
+    values = {("ssp245", "2020-2040"): 10.0, ("ssp245", "2040-2060"): None, ("ssp245", "2060-2080"): 14.04}
+    result = ops.change_over_time(values, None, reference_period="1990-2010", periods=periods, scenarios=["ssp245"],
+                                  units="mm", metric_label="Sea-level rise", place_label="Kochi",
+                                  agreement={("ssp245", "2020-2040"): (20, 22)})
+    rows = result.rows
+    assert rows[0] == {"period": "1990-2010 (reference)", "SSP2-4.5": None, "change, SSP2-4.5": None,
+                       "models showing an increase, SSP2-4.5": None}
+    assert rows[1]["change, SSP2-4.5"] is None and rows[1]["models showing an increase, SSP2-4.5"] == "20 of 22"
+    assert rows[2]["SSP2-4.5"] is None and rows[3]["SSP2-4.5"] == 14.0
+    assert any("no change is computed" in n for n in result.notes)
+    assert any("2040-2060 under SSP2-4.5" in n for n in result.notes)
+    assert result.facts["key_finding"] == "Sea-level rise in Kochi by 2060-2080: 14 mm under SSP2-4.5 (intermediate emissions)."

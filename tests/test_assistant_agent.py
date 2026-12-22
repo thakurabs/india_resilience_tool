@@ -810,3 +810,80 @@ def test_compare_places_names_missing_cells_and_unnamed_places(bundle: Path, mon
     assert any(note.startswith("No published value:") and "Kota, Beta" in note for note in outcome.payload["notes"])
     assert outcome.finding.startswith("0 of 1 indicators") or "No chosen indicator" in outcome.finding
     assert sum("not a place named in your messages" in line for line in outcome.pass_on) == 2
+
+
+def test_change_over_time_shows_every_period_and_scenario(bundle: Path) -> None:
+    # CHG-1215 (phase 1 B2): one measure for one place across periods (PD-03's doubling question had no tool).
+    agent, _ = _agent(bundle, [])
+    _said(agent, "how does extreme heat in Nagpur change over time?")
+    outcome = agent.run_tool("change_over_time", {"place": "Nagpur", "measure": SLUG})
+    assert outcome.error is None and outcome.plan.task == "change_over_time"
+    rows = outcome.table["rows"]
+    assert [r["period"] for r in rows] == ["1990-2010 (reference)", "2020-2040", "2040-2060", "2060-2080"]
+    assert {"SSP2-4.5", "SSP5-8.5", "change, SSP2-4.5", "change, SSP5-8.5"} <= set(outcome.table["columns"])
+    ref, last = rows[0]["SSP2-4.5"], rows[-1]
+    assert last["change, SSP5-8.5"] == round(last["SSP5-8.5"] - ref, 1)
+    assert any(line.startswith("Every published period, 1990-2010 to 2060-2080") for line in outcome.pass_on)
+    assert not any("No time period was chosen" in line for line in outcome.pass_on)
+    assert "under SSP2-4.5" in outcome.payload["selection"] and "SSP5-8.5" in outcome.payload["selection"]
+    agent.facts += outcome.facts
+    agent.allowed += outcome.allowed
+    good = f"Extreme heat days in Nagpur go from {ref:g} days in 1990-2010 to {last['SSP5-8.5']:g} days by 2060-2080."
+    assert agent.problems(good, [])[0] == []
+    # The values are facts of Nagpur, not free numbers usable for any place.
+    assert not any(abs(x - last["SSP5-8.5"]) <= 0.051 for x in outcome.allowed)
+    assert {f.places for f in outcome.facts} == {frozenset({"nagpur"})}
+
+
+def test_change_over_time_threshold_must_be_the_users_number(bundle: Path) -> None:
+    agent, _ = _agent(bundle, [])
+    _said(agent, "when will Nagpur reach 90 extreme heat days?")
+    refused = agent.run_tool("change_over_time", {"place": "Nagpur", "measure": SLUG, "threshold": 75})
+    assert refused.error and "never choose one yourself" in refused.error
+    stated = agent.run_tool("change_over_time", {"place": "Nagpur", "measure": SLUG, "threshold": 90})
+    assert stated.error is None
+    text = stated.finding + " ".join(stated.notes)
+    assert "90" in text  # the crossing finding, or the note that crossing years need per-model values
+
+
+def test_a_crossing_finding_passes_the_number_check(bundle: Path, monkeypatch) -> None:
+    # Live check 2026-12-22 (Jaisalmer, "200 days"): the code-written crossing finding failed the value-claim rule
+    # ("reach ≥200 days", "10-90% of these models"), so the reply fell back. The threshold, the range bounds and the
+    # crossing years are facts of the place and measure.
+    from india_resilience_tool.assistant import operations as ops
+
+    def crossing(models, **kwargs):
+        return ops.OperationResult("threshold_crossing", "", [], [], "", facts={
+            "key_finding": "20 of 21 models reach ≥90 days on a 20-year average by the 2081-2100 window. Their median "
+                           "crossing is around 2034 (the 2024-2043 average); 10-90% of these models cross between "
+                           "2025 and 2050.", "crossing_year_median": 2034, "crossing_year_p10": 2025,
+            "crossing_year_p90": 2050})
+
+    monkeypatch.setattr(ops, "threshold_crossing", crossing)
+    agent, _ = _agent(bundle, [])
+    _said(agent, "when will Nagpur reach 90 extreme heat days?")
+    outcome = agent.run_tool("change_over_time", {"place": "Nagpur", "measure": SLUG, "threshold": 90,
+                                                  "scenarios": ["ssp245"]})
+    if "Under SSP2-4.5" not in outcome.finding:
+        pytest.skip("the fixture has no per-model yearly values for this measure")
+    agent.facts += outcome.facts
+    agent.allowed += outcome.allowed
+    reply = ("Nagpur reaches 90 days of extreme heat around 2034 on a 20-year average; 10-90% of the models cross "
+             "between 2025 and 2050.")
+    assert agent.problems(reply, [])[0] == []
+
+
+def test_change_over_time_validation_and_one_scenario(bundle: Path) -> None:
+    agent, _ = _agent(bundle, [])
+    run = lambda **a: agent.run_tool("change_over_time", {"measure": SLUG, **a})  # noqa: E731
+    assert "snapshot" in agent.run_tool("change_over_time", {"place": "Nagpur", "measure": FLOOD}).error
+    assert "is a state" in run(place="Alpha").error
+    assert "several places" in run(place="Akola").error
+    assert "Options" in run(place="Nagpurr").error
+    assert "Unknown measure" in agent.run_tool("change_over_time", {"place": "Nagpur", "measure": "x"}).error
+    _said(agent, "Nagpur heat trend")
+    read = run(place="Nagpur", scenarios=["ssp585"])
+    assert read.error is None and "SSP2-4.5" not in read.table["columns"]
+    assert any("assistant's interpretation" in line for line in read.pass_on)
+    _said(agent, "only SSP5-8.5 please")
+    assert not any("interpretation" in line for line in run(place="Nagpur", scenarios=["ssp585"]).pass_on)

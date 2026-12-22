@@ -372,7 +372,10 @@ powershell -ExecutionPolicy Bypass -File tools/runs/ask_irt_cli.ps1 --agent --ch
 **Tool-using agent, N2 phase 0 (CHG-1188, `--agent`).** The direction approved on 2026-12-20
 (`assistant/design_n2_tool_agent.md`): the model holds the conversation and calls IRT tools
 (`find_places`, `place_profile`, `rank_places`, and since CHG-1214 `compare_places`: 2-5 named districts or blocks
-side by side on 1-4 chosen measures, missing values named, with the models' paired comparison for two places). Code validates each call, runs the existing computations
+side by side on 1-4 chosen measures, missing values named, with the models' paired comparison for two places;
+since CHG-1215 `change_over_time`: one measure for one district or block across every published period under both
+scenarios, with the change from 1990-2010, how many models show an increase, and, for a threshold the user stated,
+the per-model crossing years). Code validates each call, runs the existing computations
 and returns the result with its code-written finding and disclosures. The model writes the reply, and code
 checks every number in it against the tool results and the user's own words: each number must be the value of
 the place and measure its sentence names, and a number written with a published unit ("10.0 months") must be a

@@ -1,7 +1,8 @@
 """Ask IRT N2 phase 0: the model holds the conversation and calls IRT tools (CHG-1188).
 
 Design: ``assistant/design_n2_tool_agent.md`` (N2-D1, N2-D2). The model talks with the user and calls the
-tools ``find_places``, ``place_profile``, ``rank_places`` and ``compare_places`` (CHG-1214, phase 1 B1). Code validates every call, runs the
+tools ``find_places``, ``place_profile``, ``rank_places``, ``compare_places`` (CHG-1214, phase 1 B1) and
+``change_over_time`` (CHG-1215, B2). Code validates every call, runs the
 existing computations (``Assistant.plan_from_spec`` and ``Assistant._execute``) and returns the result with
 its code-written finding and disclosures. The model then writes the reply. Code checks every number in the
 reply against the tool results and the user's own words, sends it back once, and otherwise shows the
@@ -106,7 +107,8 @@ from memory and never calculate a new one. If you have no tool result for it, ca
 2. Use the tools: find_places to check a place name (ask the user when a name matches several places, or none); \
 place_profile for "how is X" questions about one place, a district, a block or a whole state; compare_places to put \
 2-5 named places side by side on 1-4 chosen measures (use it, not rankings, when the user names the places); \
-rank_places for "which places are highest/lowest". \
+change_over_time for one measure at one place across all periods (trends, "does it double", "when will it \
+reach X"); rank_places for "which places are highest/lowest". \
 Pass scenario or period only when the user asked for one; otherwise leave them out and IRT's standard choice is \
 used.
 3. Each tool result has "pass_on" lines (choices the user did not make, coverage gaps, limits). Say their meaning \
@@ -311,6 +313,22 @@ class ToolAgent:
                     "measures": {"type": "array", "items": {"type": "string", "enum": list(self.catalogue)},
                                  "description": f"1-{MAX_COMPARE_MEASURES} measure ids"},
                     "scenario": scenario, "period": period, "time_words": time_words}}}},
+            {"type": "function", "function": {
+                "name": "change_over_time",
+                "description": "One measure for one district or block across every published period (1990-2010 "
+                               "reference, 2020-2040, 2040-2060, 2060-2080) under both scenarios or the one asked "
+                               "for, with the change from the reference and, for districts, how many climate models "
+                               "show an increase. With a threshold the user stated, also when models reach it.",
+                "parameters": {"type": "object", "required": ["place", "measure"], "properties": {
+                    "place": {"type": "string", "description": "A place id from find_places or a place name"},
+                    "measure": {"type": "string", "enum": list(self.catalogue), "description": "Measure id"},
+                    "scenarios": {"type": "array", "items": {"type": "string", "enum": list(FUTURE_SCENARIOS)},
+                                  "description": "Only when the user asked for one scenario; default both"},
+                    "threshold": {"type": "number",
+                                  "description": "A number the user stated, in the measure's units, for 'when will "
+                                                 "it reach X'. Never choose one yourself."},
+                    "threshold_direction": {"type": "string", "enum": ["at_least", "above"],
+                                            "description": "at_least (default) or above"}}}}},
             {"type": "function", "function": {
                 "name": "rank_places",
                 "description": "Rank districts (in a state or all India) or blocks (in a state or a district) "
@@ -533,7 +551,8 @@ class ToolAgent:
     def run_tool(self, name: str, arguments: dict[str, Any], question: str = "") -> ToolOutcome:
         """Validate and run one tool call; an invalid call returns an error the model must act on."""
         handlers = {"find_places": self._find_places, "place_profile": self._place_profile,
-                    "rank_places": self._rank_places, "compare_places": self._compare_places}
+                    "rank_places": self._rank_places, "compare_places": self._compare_places,
+                    "change_over_time": self._change_over_time}
         arguments = arguments if isinstance(arguments, dict) else {}
         if name not in handlers:
             return self._error(name, arguments, f"Unknown tool {name!r}; use one of {sorted(handlers)}.")
@@ -850,6 +869,24 @@ class ToolAgent:
                 for column in ("reference", "future", "change"):
                     if isinstance(row.get(column), (int, float)) and not isinstance(row.get(column), bool):
                         facts.append(Fact(float(row[column]), slug, names, column))
+        elif plan.task == "change_over_time" and plan.places:
+            # CHG-1215: every cell (value, change, model counts) belongs to the place and the measure.
+            place = plan.places[0]
+            names = frozenset(n.casefold() for n in (place.district, place.block) if n)
+            slug = plan.metrics[0].slug
+            for row in result.rows:
+                for column, value in row.items():
+                    if column == "period" or value is None or isinstance(value, bool):
+                        continue
+                    values = ([float(value)] if isinstance(value, (int, float))
+                              else [float(x) for x in re.findall(r"-?\d+(?:\.\d+)?", str(value))])
+                    facts += [Fact(v, slug, names, column) for v in values]
+            facts += [Fact(float(y), slug, names, "crossing year") for y in result.facts.get("crossing_years", [])]
+            # The user's threshold and the 10-90% range of crossing models are written with units in the code
+            # finding ("reach ≥200 days", "10-90% of these models"), so they are values of this result too.
+            if result.facts.get("threshold") is not None:
+                facts += [Fact(float(result.facts["threshold"]), slug, names, "threshold"),
+                          Fact(10.0, slug, names, "crossing range"), Fact(90.0, slug, names, "crossing range")]
         elif plan.task == "compare_places" and plan.places:
             # CHG-1214: each cell is the value of its row's measure for its column's place; paired differences and
             # model counts (two places) belong to both places.
@@ -967,6 +1004,123 @@ class ToolAgent:
         spec.update(task="profile", places=[self._spec_place(place)], level=place.level)
         return self._run_plan("place_profile", arguments, spec, slots, question, chosen=tuple(chosen),
                               place_note=note)
+
+    def _change_over_time(self, arguments: dict[str, Any], question: str) -> ToolOutcome:
+        """One measure for one place across every published period and scenario (CHG-1215, phase 1 B2).
+
+        The values are the published master values (median of the models, or the mean where only the mean is
+        published). For districts with per-model yearly values, model agreement per period and, with a threshold
+        the user stated, the per-model crossing years (``ops.threshold_crossing``, user ruling 2026-11-29).
+        """
+        name = "change_over_time"
+        measure = arguments.get("measure")
+        entry = self.catalogue.get(measure)
+        if entry is None:
+            return self._error(name, arguments, f"Unknown measure {measure!r}: use a measure id from the list.")
+        if entry.is_snapshot:
+            return self._error(name, arguments, f"{entry.name} is a present-day snapshot with no future periods; "
+                                                "use place_profile or compare_places.")
+        raw = str(arguments.get("place") or "").strip()
+        state = self._state(raw)
+        if state and state.casefold() == raw.casefold():
+            return self._error(name, arguments, f"\"{raw}\" is a state: change_over_time takes a district or block.")
+        place, several, options = self._place(raw)
+        if place is None:
+            if several:
+                message = f"\"{raw}\" matches several places: {several[:MAX_PLACE_OPTIONS]}. Ask the user which."
+            elif options:
+                message = (f"No published place is named \"{raw}\". Options: {self._options_text(options)}. Ask the "
+                           "user; do not choose one yourself.")
+            else:
+                message = f"No published place matches \"{raw}\"; use find_places."
+            return self._error(name, arguments, message)
+        words = self._user_words()
+        raw_scenarios = arguments.get("scenarios") or []
+        raw_scenarios = [raw_scenarios] if isinstance(raw_scenarios, str) else raw_scenarios
+        scenarios = list(dict.fromkeys(normalise_scenario(s) for s in raw_scenarios)) or list(FUTURE_SCENARIOS)
+        if None in scenarios:
+            return self._error(name, arguments, _SCENARIO_HELP)
+        threshold, comparator = arguments.get("threshold"), {"above": ">"}.get(arguments.get("threshold_direction"), "≥")
+        if threshold not in (None, ""):
+            try:
+                threshold = float(threshold)
+            except (TypeError, ValueError):
+                return self._error(name, arguments, "threshold must be a number.")
+            stated = [float(x) for x in NUMBER_RE.findall(words.replace(",", ""))]
+            if not any(abs(threshold - x) <= 1e-9 for x in stated):
+                return self._error(name, arguments, "Pass a threshold only when the user stated that number; never "
+                                                    "choose one yourself. Leave threshold out.")
+        else:
+            threshold = None
+        statistic = DEFAULTS["statistic"]
+        if not all(entry.supports(s, p, statistic, state=place.state) for s in scenarios for p in FUTURE_PERIODS) \
+                and all(entry.supports(s, p, "mean", state=place.state) for s in scenarios for p in FUTURE_PERIODS):
+            statistic = "mean"
+        frame = self.assistant.reader.master(entry.slug, place.state, level=place.level)
+        match = frame[frame[place.key_column] == place.key]
+        row = match.iloc[0] if not match.empty else pd.Series(dtype=object)
+
+        def cell(scenario: str, period: str) -> Optional[float]:
+            value = pd.to_numeric(pd.Series([row.get(entry.column(scenario, period, statistic))]), errors="coerce").iloc[0]
+            return float(value) if pd.notna(value) else None
+
+        values = {(s, p): cell(s, p) for s in scenarios for p in FUTURE_PERIODS}
+        reference = cell(DEFAULTS["baseline_scenario"], BASELINE_PERIOD)
+        agreement, crossings, extra_notes, crossing_years = None, [], [], []
+        if place.level == "district" and entry.has_yearly_models:
+            try:
+                models = self.assistant.reader.yearly_models(entry.slug, place)
+            except (FileNotFoundError, OSError, KeyError, ValueError):
+                models = pd.DataFrame()
+            if not models.empty:
+                agreement = {}
+                for s in scenarios:
+                    for p in FUTURE_PERIODS:
+                        facts_sp = ops.model_agreement(models, scenario=s, period=p, baseline_period=BASELINE_PERIOD,
+                                                       units=_units(entry), metric_label=entry.name,
+                                                       place_label=place.label).facts
+                        if facts_sp.get("models_total"):
+                            agreement[(s, p)] = (facts_sp["models_increase"], facts_sp["models_total"])
+                if threshold is not None:
+                    for s in scenarios:
+                        crossing = ops.threshold_crossing(models, scenario=s, threshold=threshold, units=_units(entry),
+                                                          metric_label=entry.name, place_label=place.label,
+                                                          comparator=comparator)
+                        crossings.append(f"Under {SCENARIO_LABELS.get(s, s)}: {crossing.facts['key_finding']}")
+                        extra_notes += crossing.notes
+                        crossing_years += [crossing.facts.get(k) for k in ("crossing_year_median", "crossing_year_p10",
+                                                                           "crossing_year_p90") if crossing.facts.get(k)]
+        elif threshold is not None or place.level != "district":
+            extra_notes.append("Model agreement and threshold years are worked out from each model's yearly values, "
+                               "published for districts only" + ("" if entry.has_yearly_models else
+                                                                 " and not for this measure") + ".")
+        result = ops.change_over_time(values, reference, reference_period=BASELINE_PERIOD, periods=list(FUTURE_PERIODS),
+                                      scenarios=scenarios, units=_units(entry), metric_label=entry.name,
+                                      place_label=place.label, agreement=agreement)
+        if crossings:
+            result.facts["key_finding"] += " " + " ".join(crossings)
+            result.facts["crossing_years"] = crossing_years
+            result.facts["threshold"] = threshold
+            result.method += (" Threshold years: per model, a centred 20-year average joined from historical runs to "
+                              "the scenario; the first window meeting the threshold; median and 10-90% range.")
+        result.notes += extra_notes
+        if statistic == "mean":
+            result.notes.append(f"{entry.name} is published as the mean of the models only, so the mean is used.")
+        plan = Plan("analysis", task="change_over_time", metrics=[entry], places=[place], state=place.state,
+                    level=place.level, scenario=scenarios[0], period=FUTURE_PERIODS[-1], statistic=statistic,
+                    origins={"statistic": Choice(statistic, DEFAULT)})
+        plan.compare_scenario = scenarios[1] if len(scenarios) > 1 else None
+        shown = " and ".join(SCENARIO_LABELS.get(s, s) for s in scenarios)
+        scope = (f"Every published period, {BASELINE_PERIOD} to {FUTURE_PERIODS[-1]}, under {shown}; each value is the "
+                 f"{statistic} of the climate models.")
+        lines = [self._reading_note(place), scope]
+        if len(scenarios) == 1 and scenarios[0] not in named_scenarios(words):
+            lines.append(f"Only {SCENARIO_LABELS[scenarios[0]]} is shown: the assistant's interpretation of your "
+                         "question, so check it matches what you meant.")
+        outcome = self._package(name, arguments, plan, result, question, place_note=[n for n in lines if n])
+        outcome.payload["selection"] = f"every published period, {BASELINE_PERIOD} to {FUTURE_PERIODS[-1]}, under {shown}"
+        outcome.payload["scenario_in_words"] = shown
+        return outcome
 
     def _compare_places(self, arguments: dict[str, Any], question: str) -> ToolOutcome:
         """Named places side by side on chosen measures (CHG-1214, phase 1 B1).

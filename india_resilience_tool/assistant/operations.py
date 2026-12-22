@@ -636,6 +636,81 @@ def threshold_crossing(models: pd.DataFrame, *, scenario: str, threshold: float,
     )
 
 
+#: Short scenario names for table headers (the reply writes them in words; codes such as ssp585 never appear).
+SCENARIO_SHORT = {"ssp245": "SSP2-4.5", "ssp585": "SSP5-8.5"}
+
+
+def change_over_time(values: dict[tuple[str, str], Optional[float]], reference: Optional[float], *,
+                     reference_period: str, periods: list[str], scenarios: list[str], units: str, metric_label: str,
+                     place_label: str,
+                     agreement: Optional[dict[tuple[str, str], tuple[int, int]]] = None) -> OperationResult:
+    """One measure for one place across every published period and the chosen scenarios (CHG-1215, phase 1 B2).
+
+    Args:
+        values: The published value for each (scenario, period), None when blank.
+        reference: The value for the reference period (historical runs), None when blank (sea level).
+        agreement: For each (scenario, period), (models showing an increase, models with values), when the place has
+            per-model yearly values.
+    """
+    def short(scenario: str) -> str:
+        return SCENARIO_SHORT.get(scenario, scenario)
+
+    columns = ["period"]
+    for scenario in scenarios:
+        columns += [short(scenario), f"change, {short(scenario)}"]
+        if agreement:
+            columns.append(f"models showing an increase, {short(scenario)}")
+    ref = _round(reference) if reference is not None and math.isfinite(reference) else None
+    rows: list[dict[str, Any]] = [{"period": f"{reference_period} (reference)",
+                                   **{short(s): ref for s in scenarios}}]
+    missing: list[str] = []
+    for period in periods:
+        row: dict[str, Any] = {"period": period}
+        for scenario in scenarios:
+            value = values.get((scenario, period))
+            value = _round(value) if value is not None and math.isfinite(value) else None
+            row[short(scenario)] = value
+            row[f"change, {short(scenario)}"] = (_round(value - ref) if value is not None and ref is not None
+                                                 else None)
+            if value is None:
+                missing.append(f"{period} under {short(scenario)}")
+            if agreement:
+                up, total = agreement.get((scenario, period), (None, None))
+                row[f"models showing an increase, {short(scenario)}"] = f"{up} of {total}" if total else None
+        rows.append(row)
+    rows = [{name: row.get(name) for name in columns} for row in rows]
+    notes: list[str] = []
+    if ref is None:
+        notes.append(f"No published value for the {reference_period} reference, so no change is computed.")
+    if missing:
+        notes.append(f"No published value for {'; '.join(missing)}.")
+    last = periods[-1]
+    ends = [f"{rows[-1][short(s)]:g} {units} under {SCENARIO_LABELS.get(s, s)}" for s in scenarios
+            if rows[-1][short(s)] is not None]
+    if ref is not None and ends:
+        finding = (f"{metric_label} in {place_label}: {ref:g} {units} in {reference_period}; by {last}, "
+                   + " and ".join(ends) + ".")
+    elif ends:
+        finding = f"{metric_label} in {place_label} by {last}: " + " and ".join(ends) + "."
+    else:
+        finding = f"No published future values of {metric_label} for {place_label}."
+    method = ("Each value is the published value for that period and scenario (the same statistic of the climate "
+              f"models throughout); change = the period's value minus the {reference_period} value.")
+    if agreement:
+        method += (" Models showing an increase: per model, the period mean minus that model's own "
+                   f"{reference_period} mean; agreement between models is not a probability.")
+    return OperationResult(
+        operation="change_over_time",
+        title=f"{metric_label} over time, {place_label}",
+        columns=columns,
+        rows=rows,
+        method=method,
+        coverage={"periods": len(periods), "scenarios": len(scenarios), "cells_missing": len(missing)},
+        notes=notes,
+        facts={"key_finding": finding},
+    )
+
+
 def _window_mean(frame: pd.DataFrame, scenario: str, start: int, end: int) -> Optional[float]:
     part = frame[(frame["scenario"] == scenario) & (frame["year"] >= start) & (frame["year"] <= end)]
     values = pd.to_numeric(part["value"], errors="coerce").dropna()

@@ -1874,11 +1874,14 @@ class Assistant:
     def _modeled_source(plan: Plan) -> str:
         if plan.snapshot:
             return "JRC present-day river flood model"
-        projection = f"future climate-model projections under {SCENARIO_LABELS.get(plan.scenario, plan.scenario)}"
+        scenarios = [plan.scenario] + ([plan.compare_scenario] if plan.task == "change_over_time"
+                                       and plan.compare_scenario else [])
+        projection = ("future climate-model projections under "
+                      + " and ".join(SCENARIO_LABELS.get(s, s) for s in scenarios))
         if plan.scenario == "historical":
             return "Historical climate-model simulations"
         if plan.compare_scenario == "historical" or plan.task in ("profile", "model_agreement", "spatial_agreement",
-                                                                   "threshold_crossing"):
+                                                                   "threshold_crossing", "change_over_time"):
             return f"Historical climate-model simulations and {projection}"
         return projection[0].upper() + projection[1:]
 
