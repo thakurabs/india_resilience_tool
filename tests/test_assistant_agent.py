@@ -909,7 +909,7 @@ def test_list_measures_reads_the_cards(bundle: Path) -> None:
     assert [m["id"] for m in by_id.payload["measures"]] == [FLOOD]
     assert by_id.payload["measures"][0]["published_as"].startswith("present-day snapshot")
     assert "family must be one of" in agent.run_tool("list_measures", {"family": "volcanoes"}).error
-    assert "Unknown measure ids" in agent.run_tool("list_measures", {"ids": ["x"]}).error
+    assert "Unknown measure 'x'" in agent.run_tool("list_measures", {"ids": ["x"]}).error
 
 
 def test_an_earlier_card_lookup_is_shortened_to_ids_and_names() -> None:
@@ -1313,3 +1313,27 @@ def test_scenario_words_are_not_doubled() -> None:
     assert words_first("| Heatwave days (SSP2-4.5) |") == "| Heatwave days (SSP2-4.5) |"
     assert words_first("very high emissions SSP5-8.5 (very high emissions)") == "very high emissions SSP5-8.5"
     assert words_first("under SSP2-4.5 the value") == "under intermediate emissions (SSP2-4.5) the value"
+
+
+# ----- CHG-1227: tool definitions kept short; the measure list written once ------------------------------------
+def test_tool_definitions_carry_no_measure_list_and_stay_small(bundle: Path) -> None:
+    agent, _ = _agent(bundle, [])
+    schemas = json.dumps(agent.tools, ensure_ascii=False)
+    assert SLUG not in schemas and OUTDOOR not in schemas  # measure ids live only in the system prompt
+    assert SLUG in agent.messages[0]["content"]
+    assert len(schemas) < 7000  # 6,505 at CHG-1227; was about 20,300 with the 60 ids repeated in six tools
+
+
+def test_an_unknown_measure_gets_the_closest_ids(bundle: Path) -> None:
+    agent, _ = _agent(bundle, [])
+    error = agent.run_tool("rank_places", {"measure": "txge35_extreme_heat", "area": "Alpha"}).error
+    assert "Unknown measure 'txge35_extreme_heat'" in error and SLUG in error
+
+
+def test_earlier_write_ups_and_reviewed_texts_are_shortened_in_the_history(bundle: Path) -> None:
+    from india_resilience_tool.assistant.agent import compact_tool_content
+    short = json.loads(compact_tool_content(json.dumps({"format": "memo", "write_up": "**Memo**\n" + "x" * 2000})))
+    assert short["format"] == "memo" and "write_up" not in short
+    term = json.loads(compact_tool_content(json.dumps({"term": "spi", "label": "SPI fitting period",
+                                                       "text": "long reviewed text " * 40})))
+    assert term["term"] == "spi" and "text" not in term

@@ -141,7 +141,7 @@ place_profile for "how is X" questions about one place, a district, a block or a
 change_over_time for one measure at one place across all periods (trends, "does it double", "when will it \
 reach X"); rank_places for "which places are highest/lowest" (models_agree for whether the models agree on \
 which districts change most); screen_places for places meeting two or more conditions with cutoffs the user \
-stated; explain_term for what IRT is and how it works \
+stated; write_up when the user asks for a note, memo, briefing or card to use; explain_term for what IRT is and how it works \
 (scenarios, periods, baselines, models, thresholds, SPI, WBGT, flood, sea level, what IRT does not publish); \
 list_measures to read what measures mean when the \
 user's words do not plainly match a measure name (for example "hottest day", "heatwave", "water shortage"). \
@@ -160,7 +160,7 @@ as ssp585 or column names. Give every value with its unit. Keep replies under ab
 7. If a question is unclear, ask one short question. For a broad question about a place, use place_profile \
 straight away rather than asking which hazard.
 
-Measures you can rank (id: name, units):
+Measures (id: name, units); every measure parameter takes one of these ids:
 {measures}
 """
 
@@ -328,133 +328,74 @@ class ToolAgent:
 
     @property
     def tools(self) -> list[dict[str, Any]]:
-        """The Ollama function-tool schemas."""
-        scenario = {"type": "string", "enum": list(FUTURE_SCENARIOS),
-                    "description": "ssp245 = SSP2-4.5 (intermediate), ssp585 = SSP5-8.5 (very high emissions). "
-                                   "Only when the user asked for a scenario."}
-        period = {"type": "string", "enum": list(FUTURE_PERIODS),
-                  "description": "Only when the user asked for a time ('mid-century' -> 2040-2060, 'end of the "
-                                 "century' -> 2060-2080, the latest published)."}
-        time_words = {"type": "string",
-                      "description": "The user's own words for the time, copied exactly (for example '2100', "
-                                     "'next twenty years', '2030s aur 2040s'), whenever the user named a time; "
-                                     "also when no published period fits it."}
+        """The Ollama function-tool schemas, kept short (CHG-1227).
+
+        The measure list is written once, in the system prompt; measure parameters are plain strings checked by
+        code (an unknown id gets the closest ids back). Before CHG-1227 the 60 ids were repeated as enums in six
+        tools and the schemas took about 6,900 of the 32,768 tokens (Ollama prompt_eval_count, 2026-12-23).
+        """
+        measure = {"type": "string", "description": "measure id"}
+        measures = {"type": "array", "items": measure}
+        place = {"type": "string", "description": "place id from find_places, or a name"}
+        scenario = {"type": "string", "enum": list(FUTURE_SCENARIOS), "description": "only if the user named one"}
+        period = {"type": "string", "enum": list(FUTURE_PERIODS), "description": "only if the user named a time"}
+        time_words = {"type": "string", "description": "the user's own words for the time, copied"}
+        area = {"type": "string", "description": "state, or a district for its blocks; omit for all India"}
+        level = {"type": "string", "enum": ["district", "block"]}
+
+        def tool(name: str, description: str, properties: dict[str, Any],
+                 required: tuple[str, ...] = ()) -> dict[str, Any]:
+            parameters: dict[str, Any] = {"type": "object", "properties": properties}
+            if required:
+                parameters["required"] = list(required)
+            return {"type": "function", "function": {"name": name, "description": description,
+                                                     "parameters": parameters}}
+
+        timing = {"scenario": scenario, "period": period, "time_words": time_words}
         return [
-            {"type": "function", "function": {
-                "name": "find_places",
-                "description": "Check place names against IRT's published districts and blocks, and place sites "
-                               "given by latitude and longitude in the block that contains them. Returns each "
-                               "name's matches with an id, or several options when it is ambiguous.",
-                "parameters": {"type": "object", "properties": {
-                    "names": {"type": "array", "items": {"type": "string"}, "description": "Place names as written"},
-                    "sites": {"type": "array", "description": "Sites the user gave with coordinates, copied from "
-                                                              "the user's words (decimal degrees)",
-                              "items": {"type": "object", "required": ["name", "lat", "lon"], "properties": {
-                                  "name": {"type": "string"}, "lat": {"type": "number"},
-                                  "lon": {"type": "number"}}}},
-                    "state": {"type": "string", "description": "Optional state to narrow the search"},
-                    "level": {"type": "string", "enum": ["district", "block", "any"],
-                              "description": "district (default any: districts first, then blocks)"}}}}},
-            {"type": "function", "function": {
-                "name": "place_profile",
-                "description": "Headline climate hazards for one district, block or whole state: the 1990-2010 "
-                               "value, the future value and the change, one measure per hazard. For a state the "
-                               "values are IRT's published state averages of its districts.",
-                "parameters": {"type": "object", "required": ["place"], "properties": {
-                    "place": {"type": "string", "description": "A place id from find_places, a place name, or a "
-                                                             "state name for the whole state"},
-                    "scenario": scenario, "period": period, "time_words": time_words}}}},
-            {"type": "function", "function": {
-                "name": "compare_places",
-                "description": "Put 2-5 named districts or blocks side by side on 1-4 chosen measures, for one "
-                               "period and scenario. Missing values are shown as missing. For exactly two places it "
-                               "adds how the climate models compare them.",
-                "parameters": {"type": "object", "required": ["places", "measures"], "properties": {
-                    "places": {"type": "array", "items": {"type": "string"},
-                               "description": f"2-{MAX_COMPARE_PLACES} place ids from find_places or place names"},
-                    "measures": {"type": "array", "items": {"type": "string", "enum": list(self.catalogue)},
-                                 "description": f"1-{MAX_COMPARE_MEASURES} measure ids"},
-                    "scenario": scenario, "period": period, "time_words": time_words}}}},
-            {"type": "function", "function": {
-                "name": "explain_term",
-                "description": "IRT's reviewed text about itself and its method: "
-                               + "; ".join(f"{key} = {record.label}" for key, record in RECORDS.items())
-                               + ". Use it instead of explaining from memory.",
-                "parameters": {"type": "object", "required": ["term"], "properties": {
-                    "term": {"type": "string", "enum": list(RECORDS)}}}}},
-            {"type": "function", "function": {
-                "name": "list_measures",
-                "description": "What IRT's measures mean: for one hazard family, or for given measure ids, each "
-                               "measure's description, what it is for and not for, related measures and caveats. "
-                               "With no arguments, the families and how many measures each has.",
-                "parameters": {"type": "object", "properties": {
-                    "family": {"type": "string", "enum": self._families()},
-                    "ids": {"type": "array", "items": {"type": "string", "enum": list(self.catalogue)},
-                            "description": "Measure ids to describe"}}}}},
-            {"type": "function", "function": {
-                "name": "change_over_time",
-                "description": "One measure for one district or block across every published period (1990-2010 "
-                               "reference, 2020-2040, 2040-2060, 2060-2080) under both scenarios or the one asked "
-                               "for, with the change from the reference and, for districts, how many climate models "
-                               "show an increase. With a threshold the user stated, also when models reach it.",
-                "parameters": {"type": "object", "required": ["place", "measure"], "properties": {
-                    "place": {"type": "string", "description": "A place id from find_places or a place name"},
-                    "measure": {"type": "string", "enum": list(self.catalogue), "description": "Measure id"},
-                    "scenarios": {"type": "array", "items": {"type": "string", "enum": list(FUTURE_SCENARIOS)},
-                                  "description": "Only when the user asked for one scenario; default both"},
-                    "threshold": {"type": "number",
-                                  "description": "A number the user stated, in the measure's units, for 'when will "
-                                                 "it reach X'. Never choose one yourself."},
-                    "threshold_direction": {"type": "string", "enum": ["at_least", "above"],
-                                            "description": "at_least (default) or above"}}}}},
-            {"type": "function", "function": {
-                "name": "rank_places",
-                "description": "Rank districts (in a state or all India) or blocks (in a state or a district) "
-                               "on one measure, highest hazard first.",
-                "parameters": {"type": "object", "required": ["measure"], "properties": {
-                    "measure": {"type": "string", "enum": list(self.catalogue), "description": "Measure id"},
-                    "area": {"type": "string", "description": "A state name; a district name for its blocks; "
-                                                            "leave out for all of India (districts only)"},
-                    "level": {"type": "string", "enum": ["district", "block"], "description": "Default district"},
-                    "limit": {"type": "integer", "description": f"How many to list, 1-{MAX_RANK_LIMIT} (default 5)"},
-                    "models_agree": {"type": "boolean",
-                                     "description": "Districts only: instead of the ranking, whether the climate "
-                                                    "models agree on which districts change most"},
-                    "scenario": scenario, "period": period, "time_words": time_words}}}},
-            {"type": "function", "function": {
-                "name": "write_up",
-                "description": "A note the user can paste, written by code: board_note (2-10 places, 1-2 measures: "
-                               "a paragraph and a small table, reference vs one future period), memo (one district "
-                               "or block, one measure, every period; optional block ranking), citizen_card (one "
-                               "place, 1-2 measures, plain bullets). Use it when the user asks for a note, memo, "
-                               "briefing or summary to use.",
-                "parameters": {"type": "object", "required": ["format", "places", "measures"], "properties": {
-                    "format": {"type": "string", "enum": ["board_note", "memo", "citizen_card"]},
-                    "places": {"type": "array", "items": {"type": "string"},
-                               "description": "Place ids from find_places (sites too)"},
-                    "measures": {"type": "array", "items": {"type": "string", "enum": list(self.catalogue)}},
-                    "title": {"type": "string", "description": "A short title in the user's terms"},
-                    "rank_blocks": {"type": "boolean", "description": "memo for a district: add its block ranking"},
-                    "not_published": {"type": "array", "items": {"type": "string", "enum": list(wu.NOT_PUBLISHED)},
-                                      "description": "Things the user asked for that IRT does not publish"},
-                    "scenario": scenario, "period": period}}}},
-            {"type": "function", "function": {
-                "name": "screen_places",
-                "description": "Districts or blocks that meet every one of 2-4 conditions the user stated, each a "
-                               "cutoff on a different measure (for example at least 30 heatwave days and an aridity "
-                               "index below 0.5). Places missing a value are reported as not checkable.",
-                "parameters": {"type": "object", "required": ["conditions"], "properties": {
-                    "conditions": {"type": "array", "description": "2-4 conditions; each value must be a number "
-                                                                   "the user wrote",
-                                   "items": {"type": "object", "required": ["measure", "comparator", "value"],
-                                             "properties": {
-                                                 "measure": {"type": "string", "enum": list(self.catalogue)},
-                                                 "comparator": {"type": "string", "enum": [">=", ">", "<=", "<"]},
-                                                 "value": {"type": "number"}}}},
-                    "area": {"type": "string", "description": "A state name; leave out for all of India "
-                                                            "(districts only)"},
-                    "level": {"type": "string", "enum": ["district", "block"], "description": "Default district"},
-                    "scenario": scenario, "period": period, "time_words": time_words}}}},
+            tool("find_places", "Check place names against published districts and blocks, or place sites given "
+                                "as latitude and longitude in their block.",
+                 {"names": {"type": "array", "items": {"type": "string"}},
+                  "sites": {"type": "array", "items": {"type": "object", "required": ["name", "lat", "lon"],
+                                                       "properties": {"name": {"type": "string"},
+                                                                      "lat": {"type": "number"},
+                                                                      "lon": {"type": "number"}}}},
+                  "state": {"type": "string"}, "level": {"type": "string", "enum": ["district", "block", "any"]}}),
+            tool("place_profile", "Headline hazards of one district, block or state: 1990-2010, future, change.",
+                 {"place": place, **timing}, ("place",)),
+            tool("compare_places", f"2-{MAX_COMPARE_PLACES} places side by side on 1-{MAX_COMPARE_MEASURES} "
+                                   "measures for one period.",
+                 {"places": {"type": "array", "items": place}, "measures": measures, **timing},
+                 ("places", "measures")),
+            tool("change_over_time", "One measure at one place across every period and scenario; model "
+                                     "agreement; when it reaches a threshold the user stated.",
+                 {"place": place, "measure": measure,
+                  "scenarios": {"type": "array", "items": {"type": "string", "enum": list(FUTURE_SCENARIOS)}},
+                  "threshold": {"type": "number", "description": "only a number the user stated"},
+                  "threshold_direction": {"type": "string", "enum": ["at_least", "above"]}},
+                 ("place", "measure")),
+            tool("rank_places", "Rank districts or blocks on one measure, highest hazard first; models_agree: "
+                                "whether models agree on which districts change most.",
+                 {"measure": measure, "area": area, "level": level, "limit": {"type": "integer"},
+                  "models_agree": {"type": "boolean"}, **timing}, ("measure",)),
+            tool("screen_places", "Places meeting 2-4 cutoffs the user stated, each on a different measure.",
+                 {"conditions": {"type": "array", "items": {
+                     "type": "object", "required": ["measure", "comparator", "value"],
+                     "properties": {"measure": measure, "comparator": {"type": "string",
+                                                                       "enum": [">=", ">", "<=", "<"]},
+                                    "value": {"type": "number"}}}},
+                  "area": area, "level": level, **timing}, ("conditions",)),
+            tool("list_measures", "What measures mean, by hazard family or ids; no arguments: the families.",
+                 {"family": {"type": "string", "enum": self._families()}, "ids": measures}),
+            tool("explain_term", "IRT's reviewed text about itself and its method; never explain from memory.",
+                 {"term": {"type": "string", "enum": list(RECORDS)}}, ("term",)),
+            tool("write_up", "A note to paste, written by code: board_note (2-10 places, 1-2 measures), memo "
+                             "(one place, one measure), citizen_card (one place, 1-2 measures).",
+                 {"format": {"type": "string", "enum": ["board_note", "memo", "citizen_card"]},
+                  "places": {"type": "array", "items": place}, "measures": measures,
+                  "title": {"type": "string"}, "rank_blocks": {"type": "boolean"},
+                  "not_published": {"type": "array", "items": {"type": "string", "enum": list(wu.NOT_PUBLISHED)}},
+                  "scenario": scenario, "period": period}, ("format", "places", "measures")),
         ]
 
     def ask(self, question: str, on_step: Optional[Callable[[dict[str, Any]], None]] = None) -> Answer:
@@ -1264,6 +1205,17 @@ class ToolAgent:
         """The hazard families of the permitted measures, in catalogue order."""
         return list(dict.fromkeys(CARDS_BY_SLUG[s].family for s in self.catalogue if s in CARDS_BY_SLUG))
 
+    def _unknown_measure(self, measure: Any) -> str:
+        """An unknown measure id with the closest ids, by id or name (CHG-1227: the ids are no longer enums)."""
+        import difflib
+        wanted = str(measure or "")
+        by_name = {entry.name.lower(): slug for slug, entry in self.catalogue.items()}
+        close = (difflib.get_close_matches(wanted, list(self.catalogue), n=3, cutoff=0.5)
+                 + [by_name[n] for n in difflib.get_close_matches(wanted.lower(), list(by_name), n=3, cutoff=0.5)])
+        close = list(dict.fromkeys(close))[:3]
+        return (f"Unknown measure {wanted!r}: use an id from the measure list"
+                + (f"; closest: {', '.join(close)}." if close else "; list_measures describes them."))
+
     def _explain_term(self, arguments: dict[str, Any], question: str) -> ToolOutcome:
         """One reviewed record about IRT or its method (phase 1 B4, CHG-1222; ``about.RECORDS``).
 
@@ -1304,7 +1256,7 @@ class ToolAgent:
             return self._error("list_measures", arguments, f"family must be one of {families}.")
         unknown = [i for i in ids if i not in self.catalogue]
         if unknown:
-            return self._error("list_measures", arguments, f"Unknown measure ids {unknown}: use ids from the list.")
+            return self._error("list_measures", arguments, " ".join(self._unknown_measure(u) for u in unknown))
         if not family and not ids:
             counts = {f: sum(1 for s in self.catalogue if s in CARDS_BY_SLUG and CARDS_BY_SLUG[s].family == f)
                       for f in families}
@@ -1348,7 +1300,7 @@ class ToolAgent:
         measure = arguments.get("measure")
         entry = self.catalogue.get(measure)
         if entry is None:
-            return self._error(name, arguments, f"Unknown measure {measure!r}: use a measure id from the list.")
+            return self._error(name, arguments, self._unknown_measure(measure))
         if entry.is_snapshot:
             return self._error(name, arguments, f"{entry.name} is a present-day snapshot with no future periods; "
                                                 "use place_profile or compare_places.")
@@ -1513,7 +1465,7 @@ class ToolAgent:
     def _rank_places(self, arguments: dict[str, Any], question: str) -> ToolOutcome:
         measure = arguments.get("measure")
         if measure not in self.catalogue:
-            return self._error("rank_places", arguments, f"Unknown measure {measure!r}: use a measure id from the list.")
+            return self._error("rank_places", arguments, self._unknown_measure(measure))
         level = arguments.get("level") or "district"
         level = {"districts": "district", "blocks": "block"}.get(level, level)
         if level not in ("district", "block"):
@@ -1686,7 +1638,7 @@ class ToolAgent:
             item = item if isinstance(item, dict) else {}
             measure, comparator = item.get("measure"), symbols.get(str(item.get("comparator") or "").strip())
             if measure not in self.catalogue:
-                return self._error(name, arguments, f"Unknown measure {measure!r}: use a measure id from the list.")
+                return self._error(name, arguments, self._unknown_measure(measure))
             if comparator is None:
                 return self._error(name, arguments, "comparator must be >=, >, <= or <.")
             try:
@@ -1741,6 +1693,14 @@ def compact_tool_content(content: str) -> Optional[str]:
         payload = json.loads(content)
     except (TypeError, ValueError):
         return None
+    if isinstance(payload, dict) and EARLIER_KEY not in payload and payload.get("write_up"):
+        # CHG-1227: the write-up itself stays in the assistant's message the user saw; the tool copy is dropped.
+        return json.dumps({EARLIER_KEY: "shortened: the write-up is in the reply above", "format": payload.get("format")},
+                          ensure_ascii=False)
+    if isinstance(payload, dict) and EARLIER_KEY not in payload and payload.get("term") and payload.get("text"):
+        # CHG-1227: an earlier reviewed text keeps its term; the model can call explain_term again to read it.
+        return json.dumps({EARLIER_KEY: "shortened: call explain_term again to read it", "term": payload["term"],
+                           "label": payload.get("label")}, ensure_ascii=False)
     if isinstance(payload, dict) and EARLIER_KEY not in payload and isinstance(payload.get("measures"), list):
         # CHG-1216: an earlier card lookup keeps the ids and names; the model can look them up again.
         return json.dumps({EARLIER_KEY: "shortened: measure descriptions dropped; call list_measures again to read "

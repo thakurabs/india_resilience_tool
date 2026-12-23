@@ -1,0 +1,36 @@
+{
+ "session": "r4c-PD-01",
+ "persona": "PD-01",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 90.1,
+ "code": {
+  "tag": "DONE",
+  "turns": 8,
+  "tool_calls": 29,
+  "tool_errors": 11,
+  "send_backs": 1,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 1,
+  "seconds_median": 69.9,
+  "seconds_max": 96.88
+ },
+ "judge": {
+  "persona_id": "PD-01",
+  "outcome": "met",
+  "outcome_reason": "All five plants are placed with block and district named; each receives heat-stress days, aridity, and longest 6-month drought values for 2040-2060 against the 1990-2010 reference, shown side by side; and a written board note covering all three measures was provided for the February committee.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona has a complete side-by-side table of all five plants on three hazards with reference and future values, a ready-to-paste board note, and a clear statement of what IRT cannot provide, giving her everything needed to select two plants for the committee.",
+  "plain_language": 3,
+  "plain_language_reason": "Technical terms (WBGT, aridity, SSP2-4.5) are each explained in a few words on first use, numbers carry units and periods in words, and the register matches a formal corporate professional.",
+  "user_turns": 9,
+  "unnecessary_questions": 0,
+  "ignored_requests": 2,
+  "simulator_problems": ""
+ }
+}

@@ -386,7 +386,8 @@ agree on which districts change most; each ranking carries a shortlist written b
 written by code from the published values, in the formats approved on 2026-12-23, shown below the model's lead-in; since CHG-1225 replies lead with two or
 three sentences before any table or list, scenarios are written words first ("intermediate emissions (SSP2-4.5)"),
 and the notes fold to one line when the user asks for a short answer; CHG-1226 keeps honest "not a risk score"
-caveats and SSP explanations and sends back a reply that answers for another period than the one asked).
+caveats and SSP explanations and sends back a reply that answers for another period than the one asked; CHG-1227 keeps the tool definitions
+short (the measure list once, in the system prompt), so the fixed prompt takes about 4,500 of the 32,768 tokens).
 Five measures run the other way (a lower value means more hazard: the aridity ratio and four winter-cold measures).
 The prompt's measure list marks them, and any result containing one says so under the reply (CHG-1217). Code validates each call, runs the existing computations
 and returns the result with its code-written finding and disclosures. The model writes the reply, and code
