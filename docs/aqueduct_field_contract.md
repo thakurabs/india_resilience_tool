@@ -1,13 +1,14 @@
 # Aqueduct Field Contract
 
 This note records the Aqueduct source fields currently used for the onboarded
-Aqueduct district, block, and hydro metrics in the India Resilience Tool.
+Aqueduct Water Risk Atlas district, block, basin, and sub-basin masters.
+These metrics are available through the offline workflow (CHG-0881).
 
 It is meant to answer a narrow but important question:
 
 - which Aqueduct fields are currently being used
 - where they come from
-- how they are interpreted in the dashboard
+- how to interpret the offline master values
 
 ## Current onboarded metrics
 
@@ -16,13 +17,13 @@ It is meant to answer a narrow but important question:
 - `aq_seasonal_variability`
 - `aq_water_depletion`
 
-All four metrics currently follow the same dashboard contract:
+All four metrics follow the same offline master contract:
 
 - historical baseline from `baseline_clean_india.geojson`
 - future scenario values from `future_annual_india.geojson`
 - scenarios: `historical`, `bau`, `opt`, `pes`
 - periods: `1979-2019`, `2030`, `2050`, `2080`
-- rendering on:
+- transfer targets:
   - SOI `basin`
   - SOI `sub-basin`
   - district admin units via direct `pfaf_id -> district` transfer
@@ -32,7 +33,7 @@ All four metrics currently follow the same dashboard contract:
 
 ### Aqueduct Water Stress
 
-| Dashboard column | Aqueduct source column | Source dataset | Scenario | Period | Interpretation |
+| Offline master column | Aqueduct source column | Source dataset | Scenario | Period | Interpretation |
 |---|---|---|---|---|---|
 | `aq_water_stress__historical__1979-2019__mean` | `bws_raw` | `baseline_clean_india.geojson` | `historical` | `1979-2019` | Baseline annual water stress screening indicator |
 | `aq_water_stress__bau__2030__mean` | `bau30_ws_x_r` | `future_annual_india.geojson` | `bau` | `2030` | Business-as-usual future annual water stress screening indicator |
@@ -47,7 +48,7 @@ All four metrics currently follow the same dashboard contract:
 
 ### Aqueduct Interannual Variability
 
-| Dashboard column | Aqueduct source column | Source dataset | Scenario | Period | Interpretation |
+| Offline master column | Aqueduct source column | Source dataset | Scenario | Period | Interpretation |
 |---|---|---|---|---|---|
 | `aq_interannual_variability__historical__1979-2019__mean` | `iav_raw` | `baseline_clean_india.geojson` | `historical` | `1979-2019` | Baseline interannual variability screening indicator |
 | `aq_interannual_variability__bau__2030__mean` | `bau30_iv_x_r` | `future_annual_india.geojson` | `bau` | `2030` | Business-as-usual future interannual variability screening indicator |
@@ -62,7 +63,7 @@ All four metrics currently follow the same dashboard contract:
 
 ### Aqueduct Seasonal Variability
 
-| Dashboard column | Aqueduct source column | Source dataset | Scenario | Period | Interpretation |
+| Offline master column | Aqueduct source column | Source dataset | Scenario | Period | Interpretation |
 |---|---|---|---|---|---|
 | `aq_seasonal_variability__historical__1979-2019__mean` | `sev_raw` | `baseline_clean_india.geojson` | `historical` | `1979-2019` | Baseline seasonal variability screening indicator |
 | `aq_seasonal_variability__bau__2030__mean` | `bau30_sv_x_r` | `future_annual_india.geojson` | `bau` | `2030` | Business-as-usual future seasonal variability screening indicator |
@@ -77,7 +78,7 @@ All four metrics currently follow the same dashboard contract:
 
 ### Aqueduct Water Depletion
 
-| Dashboard column | Aqueduct source column | Source dataset | Scenario | Period | Interpretation |
+| Offline master column | Aqueduct source column | Source dataset | Scenario | Period | Interpretation |
 |---|---|---|---|---|---|
 | `aq_water_depletion__historical__1979-2019__mean` | `bwd_raw` | `baseline_clean_india.geojson` | `historical` | `1979-2019` | Baseline water depletion screening indicator |
 | `aq_water_depletion__bau__2030__mean` | `bau30_wd_x_r` | `future_annual_india.geojson` | `bau` | `2030` | Business-as-usual future water depletion screening indicator |
@@ -92,9 +93,9 @@ All four metrics currently follow the same dashboard contract:
 
 ## Interpretation notes
 
-- The dashboard currently compares the selected Aqueduct scenario value against the historical Aqueduct baseline for each onboarded metric.
-- That means the displayed change is a **scenario-versus-baseline Aqueduct change**, not a pure climate-only delta.
-- This tranche treats the baseline and future annual Aqueduct fields above as comparable screening indicators for the purpose of spatial transfer and dashboard comparison.
+- For an offline comparison, use the historical Aqueduct baseline for the same metric and unit.
+- The **scenario-versus-baseline Aqueduct change** reflects all drivers represented in the screening indicator.
+- This tranche treats the baseline and future annual Aqueduct fields above as comparable screening indicators for the purpose of spatial transfer and offline comparison.
 - Aqueduct remains a screening product. High-stakes interpretation should be paired with local review and, where possible, source documentation checks.
 
 ## Official references

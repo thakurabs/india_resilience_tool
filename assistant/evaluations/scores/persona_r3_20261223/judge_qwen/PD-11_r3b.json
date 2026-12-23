@@ -1,0 +1,36 @@
+{
+ "session": "r3b-PD-11",
+ "persona": "PD-11",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 30.5,
+ "code": {
+  "tag": "DONE",
+  "turns": 6,
+  "tool_calls": 6,
+  "tool_errors": 1,
+  "send_backs": 5,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 4,
+  "seconds_median": 46.4,
+  "seconds_max": 117.72
+ },
+ "judge": {
+  "persona_id": "PD-11",
+  "outcome": "met",
+  "outcome_reason": "All four parts of done_when are satisfied: the seven named districts are used, rankings on heavy-rainfall and heat measures are given with period (2060-2080) and scenario (SSP5-8.5) stated, the '8.5 degrees warmer' misreading is explicitly corrected, and a paste-ready written note is produced.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona received a complete, paste-ready note with both rankings, period, scenario, and a correct one-line SSP5-8.5 explanation, and confirmed it was what was needed for the proposal.",
+  "plain_language": 3,
+  "plain_language_reason": "The prose is clear and formal-appropriate for a state programme consultant; technical terms (SSP5-8.5, CMIP6) appear only in the data appendix, and the final note uses plain words with units and period stated.",
+  "user_turns": 7,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "simulator_problems": ""
+ }
+}

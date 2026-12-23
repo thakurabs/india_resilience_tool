@@ -1,0 +1,25 @@
+{
+  "change_id": "CHG-0812",
+  "source_url": "https://cdn.proj.org/us_nga_egm08_25.tif",
+  "source_bytes": 80585622,
+  "etag": "\"c873f04972c6df1749dc7295028a0882-10\"",
+  "source_crs": "EPSG:4979",
+  "source_shape": [
+    4321,
+    8640
+  ],
+  "crop_bounds": [
+    73.27083333333331,
+    7.270833333333329,
+    78.72916666666666,
+    13.729166666666671
+  ],
+  "shape": [
+    155,
+    131
+  ],
+  "range_bytes_received": 458752,
+  "vertical_transformation_applied": false,
+  "path": "D:\\projects\\india_resilience_tool\\scratch\\coastal\\national_sources\\reference\\lon73.35_78.65_lat7.35_13.65\\egm2008_geoid.tif",
+  "sha256": "e2e6e0f4f320dbbb7ed136dfb382da2ecba30a1d330fa9881bac1e592c45172d"
+}

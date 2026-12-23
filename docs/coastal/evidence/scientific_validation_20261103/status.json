@@ -1,0 +1,48 @@
+{
+  "change_id": "CHG-0801",
+  "working_snapshot": "9ab5f5f plus uncommitted CHG-0801",
+  "scientific_validation_complete": false,
+  "publication_ready": false,
+  "observational_metrics_computed": false,
+  "qualification_completed": true,
+  "pytest_passed": 183,
+  "new_metric_tests_passed": 27,
+  "source_qualification_records": 13,
+  "gate_outcome": "INCOMPLETE_WITH_FAILED_NATIVE_GRID_GATE",
+  "provider_request_sent": false,
+  "graphify_update": "Bounded 30-second attempt timed out (124); MANIFEST updated.",
+  "code_sha256": {
+    "tools/coastal/validation_metrics.py": "28eb03458451ee9d97f6979b49cbc5c3b41c22b797f539369e0bd6811877a8d6",
+    "tests/test_coastal_validation_metrics.py": "b5b72c3ea3ad394f3e46f035dfca225b27e23ea90a716e77f6b4810b382896f3"
+  },
+  "files": {
+    "available_solver_variables.json": {
+      "sha256": "917f57812a0b78dd679c1d08860013e2c9df3ee83f2b360f78658723a110f53e",
+      "bytes": 489
+    },
+    "graphify-update.log": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "numerical_review.json": {
+      "sha256": "f538c3d4c90141d2530df03b6b6158a5bbbbacb253c8129e2c854c70d0f5a6c9",
+      "bytes": 1969
+    },
+    "retrieval.json": {
+      "sha256": "537e321ea88e0b715165d6d012789860752f6c5f6e2b7c423d09247bab887989",
+      "bytes": 1365
+    },
+    "scientific_gate_review.json": {
+      "sha256": "635b31ee8f776cc8c909cad6ffce4a8cec91c66ca8ef44b0af31f0df1984f18f",
+      "bytes": 4166
+    },
+    "source_qualification.json": {
+      "sha256": "252ce685974c1e399a2e8969d14a92174c91eed0e543926dc32137b1bb0a31e2",
+      "bytes": 7011
+    },
+    "tests.log": {
+      "sha256": "2f97211e8f33d6d4a3e418933958c19b3ff248809e90c00ab799449d91e8c180",
+      "bytes": 8807
+    }
+  }
+}

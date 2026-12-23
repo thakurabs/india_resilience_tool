@@ -1,0 +1,147 @@
+change_id: CHG-0959
+# National static coastal run: every coastal state and union territory in one go.
+# Paths are relative to this file. Settings are identical to the Odisha pilot and
+# the Kerala test; only the tiles, states and Lakshadweep proxies are new.
+work_dir: ../../scratch/coastal/national_india_20261123_v6
+# Per-tile inputs are shared across states and reused, never overwritten.
+sources_dir: ../../scratch/coastal/national_sources
+admin_dir: ../../../irt_data
+states:
+  - Gujarat
+  - Dadra, Nagar Haveli, Daman & Diu
+  - Maharashtra
+  - Goa
+  - Karnataka
+  - Kerala
+  - Tamil Nadu
+  - Puducherry
+  - Andhra Pradesh
+  - Odisha
+  - West Bengal
+  - Andaman & Nicobar Islands
+  - Lakshadweep
+# 96 of the 115 DeltaDTM tiles touching India (deltadtm_india_tiles.csv). Left out,
+# as far inland and not reachable from the sea: Mizoram, Tripura, Assam/Meghalaya,
+# Bihar/Jharkhand (N23E087, N24E087), N24E088, N25E086-092, N26E089-090 and
+# Rajasthan N26E069. Kept: the Rann of Kutch (N24E068-071) and the Hooghly tidal
+# reach (N23E088).
+tiles: [
+  N06E093, N07E093, N08E073, N08E076, N08E077, N08E078, N08E093, N09E076,
+  N09E078, N09E079, N09E092, N10E072, N10E073, N10E075, N10E076, N10E079,
+  N10E092, N11E072, N11E073, N11E075, N11E076, N11E079, N11E092, N11E093,
+  N12E074, N12E075, N12E079, N12E080, N12E092, N12E093, N13E074, N13E079,
+  N13E080, N13E092, N13E093, N13E094, N14E074, N14E079, N14E080, N15E073,
+  N15E074, N15E079, N15E080, N15E081, N16E073, N16E080, N16E081, N16E082,
+  N17E073, N17E081, N17E082, N17E083, N18E072, N18E073, N18E083, N18E084,
+  N19E072, N19E073, N19E084, N19E085, N19E086, N20E070, N20E071, N20E072,
+  N20E073, N20E085, N20E086, N20E087, N21E069, N21E070, N21E071, N21E072,
+  N21E073, N21E086, N21E087, N21E088, N21E089, N22E068, N22E069, N22E070,
+  N22E071, N22E072, N22E073, N22E087, N22E088, N22E089, N23E068, N23E069,
+  N23E070, N23E071, N23E072, N23E088, N24E068, N24E069, N24E070, N24E071
+]
+# Already-verified local copy of one tile (hash-checked against its receipt).
+reuse_tiles:
+  N20E086: ../../scratch/coastal/deltadtm_20261105_v4
+# Neighbour-tile halo. Without an inland drop water can travel any distance, so
+# correctness comes from the cross-tile exchange (CHG-0813d), not the halo; the halo
+# only lets most water cross tile edges in the first pass.
+halo_deg: 0.15
+point_margin_deg: 0.5
+# User ruling 2026-11-10 (CHG-0819): use Climate Central's published method, a
+# connected bathtub with NO inland drop (Kulp & Strauss 2019; Coastal Risk Screening
+# Tool, "exclude areas isolated by higher land"). The 0.2 m/km drop calibrated to
+# SFINCS at Paradip (CHG-0811) is retired; its runs remain in national_india_20261108_v3.
+rate_m_per_km: 0.0
+# User ruling 2026-11-22 (CHG-0956, option A): as in Kulp & Strauss (2019, Methods),
+# every cell is judged against its OWN local water level (its nearest COAST-RP
+# point) and must connect to the sea through such cells. v4 (national_india_20261110_v4)
+# used the highest reachable surface, which let the head-of-Bay level spread onto
+# lower-level coast (21.5% of yearly-high-water land, 10.6% of the lower estimate).
+flood_mode: local_level
+# CHG-0957 (user ruling 2026-11-23): each cell's own level is a smooth blend of the
+# COAST-RP points within 1 deg (weak extension to 2 deg), not its single nearest point,
+# which drew straight steps at the borders between points' areas in v5
+# (national_india_20261122_v5). Kulp & Strauss (2019) also interpolate from nearby points.
+local_level_interp: shepard
+local_level_radii_deg: [1.0, 2.0]
+local_level_weak_weight: 0.01
+local_level_step_cells: 10
+local_level_k: 48
+# CHG-0959 (user ruling 2026-11-23): two COAST-RP points inside the Hooghly estuary set no
+# level. Their yearly level (1.42 m above MSL) is 1.15 m below INCOIS's highest tide at
+# Diamond Harbour (2.57 m): the global tide model does not resolve the funnel estuary,
+# where the tide grows upstream. Their mean-sea-level offsets (0.43 / 0.65 m) are also
+# well below the open coast (about 0.9 m). Open-coast points around Sagar set the level.
+exclude_points:
+  18310: "Hooghly estuary; COAST-RP RP1 1.42 m vs INCOIS Diamond Harbour tide 2.57 m; MSL offset 0.43 m"
+  18312: "Hooghly estuary (Diamond Harbour); COAST-RP RP1 1.42 m vs INCOIS tide 2.57 m; MSL offset 0.65 m"
+depth_threshold_m: 0.10
+# 1995-2014 minus 1993-2012 mean-sea-level epoch term, from the Paradip GTSM
+# annual means (CHG-0799 receipt: 0.6580520 - 0.6541520 m). Applied uniformly.
+epoch_offset_m: 0.0039
+# Mean sea level above the geoid = median DTU21 minus EGM2008 over sea cells
+# 10-30 km from each COAST-RP point (the shoreline value is contaminated by land).
+mdt_annulus_km: [10, 30]
+mdt_min_cells: 20
+# Offsets that disagree with neighbouring points point to geoid or mean-sea-surface
+# error (Palk Bay, 2026-11-07). User ruling 2026-11-07: replace outliers with the
+# median of neighbouring points. Typical |offset - neighbour median| within 60 km
+# is 0.027 m (95th percentile 0.136 m); 0.25 m is about 6 robust standard deviations.
+mdt_outlier: {radius_km: 60, tol_m: 0.25, min_neighbours: 3}
+coast_rp_points: ../../docs/coastal/evidence/national_phase0_20261106/coast_rp_india.csv
+# Lakshadweep has no COAST-RP point. User ruling 2026-11-07: every main island
+# gets a flagged copy of point 9804 (Maldives, 6.96 N 72.94 E; 147 km from
+# Minicoy), the same point the Minicoy INCOIS gap was computed against. Placing
+# the copies on the islands means the sea-level offset, sea-level rise and the
+# Minicoy uplift are all taken at the islands. Site coordinates are approximate
+# island centres (lat, lon).
+proxy_points:
+  source: ../../scratch/coastal/pilot_completion_20261103/coast_rp_global_normalized.csv
+  groups:
+    - state: Lakshadweep
+      coast_rp_index: 9804
+      sites:
+        Minicoy: [8.28, 73.05]
+        Kalpeni: [10.08, 73.64]
+        Androth: [10.81, 73.68]
+        Kavaratti: [10.57, 72.64]
+        Agatti: [10.86, 72.19]
+        Amini: [11.12, 72.73]
+        Kadmat: [11.22, 72.78]
+        Kiltan: [11.49, 73.00]
+        Chetlat: [11.69, 72.71]
+        Bitra: [11.60, 72.18]
+incois: incois_esl100_baseline_2025.yml
+slr_master_dir: ../../../irt_data/processed_optimised/metrics/relative_sea_level_change_mm/masters/admin/district
+riverine_extent_dir: ../../../irt_data/processed_optimised/metrics/jrc_flood_extent_rp100/masters/admin/block
+# User ruling 2026-11-07: report the Rann of Kutch salt flats separately (seasonally
+# flooded; would otherwise dominate Gujarat). Flooding inside these polygons goes to
+# separate_* columns and is left out of the main areas. Source: OpenStreetMap.
+separate_areas:
+  Rann of Kutch: rann_of_kutch_osm.geojson
+# People on flooded land (WorldPop 2025, 1 km, constrained; spread evenly within cells).
+population: ../../../irt_data/population-20260317T093028Z-1-001/population/ind_pop_2025_CN_1km_R2025A_UA_v1.tif
+# Comparison with Climate Central (Kulp & Strauss 2019, Supplementary Data 1), whose
+# public India numbers are people on land below the ANNUAL flood level (connected
+# bathtub, no inland drop). return_period 1 = COAST-RP yearly level.
+comparison_runs:
+  # Annual flood (COAST-RP 1-year) + AR6 median rise, same method: the statistic of
+  # Climate Central's published India numbers (Kulp & Strauss 2019, people below the
+  # annual flood level), used by evidence/climate_central_comparison_20261107/compare.py.
+  - {name: annual_nodrop_baseline, return_period: 1, rate_m_per_km: 0.0}
+  - {name: annual_nodrop_ssp245_2050, return_period: 1, ssp: ssp245, period: "2040-2060", rate_m_per_km: 0.0}
+  - {name: annual_nodrop_ssp585_2050, return_period: 1, ssp: ssp585, period: "2040-2060", rate_m_per_km: 0.0}
+ssps: [ssp245, ssp585]
+periods: ["2020-2040", "2040-2060", "2060-2080"]
+# Cross-tile water exchange (CHG-0813d): safety cap on the number of passes.
+exchange_max_passes: 30
+# Neighbour water below this level (EGM2008) is not passed between tiles: it could
+# only flood land lower than this, which in DeltaDTM is mines, pits and artefacts
+# (land below -5 m: a few tens of thousands of ~1e9 land cells; Neyveli mine -97 m).
+# Without a floor, ever-falling river surfaces creep inland forever (2026-11-09).
+# With no inland drop (CHG-0819) surfaces never fall below the sea level, so this
+# floor has no effect; it is kept for runs with a drop.
+exchange_min_level_m: -5.0
+# A block is flagged co-exposed when at least this share of its area floods
+# from the coast AND from rivers (JRC RP100 extent).
+coexposure_min_share: 0.01

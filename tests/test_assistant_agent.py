@@ -1,0 +1,1339 @@
+"""N2 phase 0 (CHG-1188): the model calls IRT tools, code validates them and checks every number in the reply.
+
+No network and no model: a ScriptedModel replays tool calls and replies over the synthetic bundle of
+``test_assistant_loop`` (state Alpha: Nagpur, Wardha, Akola; state Beta: Akola, Kota).
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from india_resilience_tool.assistant.agent import MAX_TOOL_CALLS, ToolAgent, make_reply
+from india_resilience_tool.assistant.llm import OllamaModel, ScriptedModel
+from india_resilience_tool.assistant.loop import Assistant
+from test_assistant_loop import FLOOD, METRICS, OUTDOOR, SLUG, bundle  # noqa: F401 - fixture reuse
+
+
+def _agent(bundle: Path, replies: list) -> tuple[ToolAgent, ScriptedModel]:
+    model = ScriptedModel(list(replies))
+    return ToolAgent(Assistant(model, bundle, slugs=(*METRICS, FLOOD), read_clarity=False)), model
+
+
+def _call(name: str, **arguments) -> dict:
+    return {"name": name, "arguments": arguments}
+
+
+def test_profile_reply_with_tool_numbers_passes_and_disclosures_are_shown(bundle: Path) -> None:
+    agent, model = _agent(bundle, [make_reply(tool_calls=[_call("place_profile", place="Nagpur")]),
+                                   "Extreme heat days in Nagpur rise from 50 to 80 days, a change of 30 days."])
+    answer = agent.ask("how is nagpur looking")
+    assert answer.text.startswith("Extreme heat days in Nagpur rise from 50 to 80 days")
+    assert not answer.unverified_numbers and answer.kind == "analysis"
+    # Guardrail 2: the default the user did not choose is shown by code whatever the model wrote.
+    assert "IRT's standard choice" in answer.text.split("**Based on**", 1)[1]
+    assert any(note.startswith("Selection:") for note in answer.notes)
+    assert answer.table and answer.table["rows"]
+    tool_message = next(m for m in model.calls[1] if m["role"] == "tool")
+    assert json.loads(tool_message["content"])["finding"].startswith("For Nagpur, Alpha")
+    assert not model.replies
+
+
+def test_invented_number_is_sent_back_and_the_rewrite_is_used(bundle: Path) -> None:
+    agent, model = _agent(bundle, [make_reply(tool_calls=[_call("place_profile", place="Nagpur")]),
+                                   "Nagpur will see 123 extreme heat days.",
+                                   "Nagpur goes from 50 to 80 extreme heat days."])
+    answer = agent.ask("Nagpur heat?")
+    assert answer.text.startswith("Nagpur goes from 50 to 80")
+    checks = [s for s in answer.trace if s["step"] == "check"]
+    assert checks[0]["unverified"] == ["123"] and not checks[1]["problems"]
+    assert "Automatic check" in model.calls[-1][-1]["content"]
+    # The failed draft and the check message do not stay in the conversation history.
+    assert not any("123" in str(m.get("content")) for m in agent.messages)
+
+
+def test_two_failed_replies_fall_back_to_the_code_finding(bundle: Path) -> None:
+    agent, _ = _agent(bundle, [make_reply(tool_calls=[_call("place_profile", place="Nagpur")]),
+                               "Nagpur: 123 days.", "Nagpur: 456 days."])
+    answer = agent.ask("Nagpur heat?")
+    assert answer.text.startswith("For Nagpur, Alpha") and answer.unverified_numbers == ["456"]
+    assert any("did not pass the number checks" in note for note in answer.notes)
+    assert agent.messages[-1]["content"].startswith("For Nagpur, Alpha")
+
+
+def test_a_reply_without_tools_may_not_state_numbers(bundle: Path) -> None:
+    agent, _ = _agent(bundle, ["Hello! Nagpur has about 95 hot days.", "Hello! Ask me about any district."])
+    answer = agent.ask("hi")
+    assert answer.text == "Hello! Ask me about any district." and answer.kind == "conversation"
+
+
+def test_follow_up_may_quote_an_earlier_tool_result(bundle: Path) -> None:
+    agent, _ = _agent(bundle, [make_reply(tool_calls=[_call("place_profile", place="Nagpur")]),
+                               "Nagpur rises from 50 to 80 days.", "As I said, it reaches 80 days."])
+    agent.ask("Nagpur heat?")
+    answer = agent.ask("remind me the future number")
+    assert answer.text == "As I said, it reaches 80 days." and not answer.unverified_numbers
+
+
+def test_ambiguous_place_is_returned_for_the_model_to_ask(bundle: Path) -> None:
+    agent, _ = _agent(bundle, [])
+    found = agent.run_tool("find_places", {"names": ["Akola", "Wardha", "Atlantis"]})
+    statuses = {r["query"]: r["status"] for r in found.payload["results"]}
+    assert statuses == {"Akola": "ambiguous", "Wardha": "found", "Atlantis": "not_found"}
+    assert "Ask the user" in found.payload["instruction"]
+    profile = agent.run_tool("place_profile", {"place": "Akola"})
+    assert profile.error and "several places" in profile.error
+    # An id from find_places is exact.
+    assert agent.run_tool("place_profile", {"place": "beta|akola"}).error is None
+
+
+def test_misspelt_place_is_offered_never_used(bundle: Path) -> None:
+    # CHG-1206, regression guard for PD-02 ("Chakan" used as Chaka block) and PD-08 ("Kochi" as Korchi block):
+    # a spelling match comes back as options with level, district and state; no tool uses it by itself.
+    agent, _ = _agent(bundle, [])
+    profile = agent.run_tool("place_profile", {"place": "Nagpurr"})
+    assert profile.error and "No published place is named" in profile.error and "alpha|nagpur" in profile.error
+    found = agent.run_tool("find_places", {"names": ["Nagpurr"]}).payload
+    result = found["results"][0]
+    assert result["status"] == "no_exact_match" and "places" not in result
+    assert result["options"][0] == {"id": "alpha|nagpur", "label": "Nagpur, Alpha", "level": "district",
+                                    "district": "Nagpur", "state": "Alpha", "why": "similar spelling"}
+    assert "no_exact_match" in found["instruction"]
+    ranked = agent.run_tool("rank_places", {"measure": SLUG, "area": "Wardhaa", "level": "block"})
+    assert ranked.error and "Options:" in ranked.error and "Wardha, Alpha" in ranked.error
+
+
+def test_spelling_candidates_never_narrow_and_whole_word_names_are_found() -> None:
+    from india_resilience_tool.assistant.data import close_names, names_containing_word, spelling_candidates
+    names = ["Nagpur", "Nagpure"]
+    assert close_names("Nagpurr", names) == ["Nagpur"]          # one "clear" winner, which CHG-1206 no longer uses
+    assert spelling_candidates("Nagpurr", names) == ["Nagpur", "Nagpure"]
+    assert spelling_candidates("Kot", ["Kota"]) == []           # below the length floor
+    assert names_containing_word("Siang", ["East Siang", "Siang", "Siangpur", "West Siang"]) == ["East Siang",
+                                                                                                "West Siang"]
+    assert names_containing_word("", ["East Siang"]) == []
+
+
+def test_a_place_the_user_did_not_name_is_disclosed_as_a_reading(bundle: Path) -> None:
+    # CHG-1206: the model's own knowledge of which district a town lies in can be wrong (Greater Noida placed in
+    # Kaushambi, persona run 1), so code says when the place used is not a name the user wrote.
+    agent, _ = _agent(bundle, [])
+    _said(agent, "How hot will my home town get?")
+    outcome = agent.run_tool("place_profile", {"place": "alpha|wardha"})
+    assert outcome.error is None
+    assert outcome.pass_on[0].startswith("Wardha, Alpha is not a place named in your messages")
+    ranked = agent.run_tool("rank_places", {"measure": SLUG, "area": "Alpha"})
+    assert ranked.pass_on[0].startswith("Alpha is not named in your messages")
+    _said(agent, "Akola too")  # a district of Alpha (and of Beta): ranking within its state is not a reading
+    assert not any("not named" in line for line in agent.run_tool("rank_places",
+                                                                  {"measure": SLUG, "area": "Alpha"}).pass_on)
+    _said(agent, "I mean WARDHA, and rank my state alpha")
+    assert not any("not a place named" in line for line in agent.run_tool("place_profile",
+                                                                          {"place": "Wardha"}).pass_on)
+    assert not any("not named" in line for line in agent.run_tool("rank_places",
+                                                                  {"measure": SLUG, "area": "Alpha"}).pass_on)
+
+
+def test_earlier_results_are_shortened_and_can_still_be_quoted(bundle: Path) -> None:
+    # CHG-1205: earlier results keep finding, selection and rows as one table; notes, pass_on and method go.
+    from india_resilience_tool.assistant.agent import EARLIER_KEY
+    agent, model = _agent(bundle, [make_reply(tool_calls=[_call("place_profile", place="Nagpur")]),
+                                   "Nagpur rises from 50 to 80 days.", "As I said, it reaches 80 days."])
+    agent.ask("Nagpur heat?")
+    full = next(json.loads(m["content"]) for m in agent.messages if m["role"] == "tool")
+    assert "pass_on" in full and "method" in full
+    answer = agent.ask("remind me the future number")
+    assert answer.text == "As I said, it reaches 80 days." and not answer.unverified_numbers
+    short = json.loads(next(m for m in model.calls[-1] if m["role"] == "tool")["content"])
+    assert set(short) == {EARLIER_KEY, "finding", "selection", "table", "units_note"}
+    header, *rows = short["table"].splitlines()
+    assert "reference" in header and "future" in header and len(rows) == len(full["rows"])
+    assert any("80" in row for row in rows)
+    assert any(s["step"] == "history" and s["compacted"] == 1 for s in answer.trace)
+    assert agent.compact_history()["compacted"] == 0             # already short: left as it is
+
+
+def test_history_over_the_limit_keeps_findings_only(bundle: Path) -> None:
+    from india_resilience_tool.assistant.agent import EARLIER_KEY
+    agent, model = _agent(bundle, [make_reply(tool_calls=[_call("place_profile", place="Nagpur")]),
+                                   "Nagpur rises from 50 to 80 days."])
+    agent.ask("Nagpur heat?")
+    model.num_ctx = 10  # far below the history: every earlier result loses its table
+    history = agent.compact_history()
+    assert history["compacted"] == 1 and history["shrunk"] == 1
+    small = json.loads(next(m for m in agent.messages if m["role"] == "tool")["content"])
+    assert set(small) == {EARLIER_KEY, "finding", "selection"} and small["finding"].startswith("For Nagpur")
+
+
+def test_lookups_and_errors_are_not_shortened() -> None:
+    from india_resilience_tool.assistant.agent import compact_tool_content, shrink_tool_content
+    assert compact_tool_content(json.dumps({"results": [{"query": "x", "status": "not_found"}]})) is None
+    assert compact_tool_content(json.dumps({"error": "bad", "rows": []})) is None
+    assert compact_tool_content("not json") is None
+    assert shrink_tool_content(json.dumps({"finding": "f", "rows": []})) is None
+
+
+def test_the_agent_window_is_raised_to_32k(bundle: Path) -> None:
+    from india_resilience_tool.assistant.agent import AGENT_NUM_CTX
+    model = OllamaModel(name="m")
+    assert model.num_ctx < AGENT_NUM_CTX
+    ToolAgent(Assistant(model, bundle, slugs=(*METRICS, FLOOD), read_clarity=False, warm_up=False))
+    assert model.num_ctx == AGENT_NUM_CTX == 32768
+
+
+def test_rank_tool_ranks_within_a_state_and_validates_arguments(bundle: Path) -> None:
+    agent, _ = _agent(bundle, [])
+    ranked = agent.run_tool("rank_places", {"measure": SLUG, "area": "alpha", "limit": 2})
+    assert ranked.error is None
+    assert [row["district"] for row in ranked.table["rows"]] == ["Akola", "Wardha"]
+    assert ranked.finding.startswith("**Akola (Alpha)**")
+    assert agent.run_tool("rank_places", {"measure": "days_above_40"}).error.startswith("Unknown measure")
+    assert "1 to" in agent.run_tool("rank_places", {"measure": SLUG, "limit": 99}).error
+    assert "level block" in agent.run_tool("rank_places", {"measure": SLUG, "area": "Wardha"}).error
+    assert "needs a state" in agent.run_tool("rank_places", {"measure": SLUG, "level": "block"}).error
+    assert "scenario" in agent.run_tool("place_profile", {"place": "Wardha", "scenario": "ssp126"}).error
+
+
+def _said(agent: ToolAgent, words: str) -> None:
+    agent.messages.append({"role": "user", "content": words})
+
+
+def test_a_stated_scenario_is_the_users_choice_not_a_default(bundle: Path) -> None:
+    agent, _ = _agent(bundle, [])
+    _said(agent, "Wardha under SSP5-8.5 for 2060-2080")
+    outcome = agent.run_tool("place_profile", {"place": "Wardha", "scenario": "ssp585", "period": "2060-2080"})
+    assert outcome.error is None and not any("standard choice" in line or "interpretation" in line
+                                             for line in outcome.pass_on)
+    assert outcome.plan.scenario == "ssp585" and outcome.plan.period == "2060-2080"
+    assert outcome.plan.origins["scenario"].origin == "user"
+
+
+def test_a_scenario_the_model_chose_is_disclosed_as_its_reading(bundle: Path) -> None:
+    # CHG-1189 d, regression guard for P0-03.2 (GPT-OSS chose SSP5-8.5 unasked and no disclosure was shown).
+    agent, _ = _agent(bundle, [])
+    _said(agent, "Wardha drought situation in future?")
+    outcome = agent.run_tool("place_profile", {"place": "Wardha", "scenario": "ssp585", "period": "2020-2040"})
+    assert outcome.error is None
+    assert outcome.plan.origins["scenario"].origin == "model" and outcome.plan.origins["period"].origin == "model"
+    assert any("interpretation" in line and "SSP5-8.5" in line for line in outcome.pass_on)
+    assert any("the assistant's interpretation" in note for note in outcome.notes)
+
+
+def test_scenario_period_and_level_spellings_are_normalised(bundle: Path) -> None:
+    agent, _ = _agent(bundle, [])
+    _said(agent, "SSP2-4.5 please")
+    outcome = agent.run_tool("rank_places", {"measure": SLUG, "area": "Alpha", "level": "districts",
+                                             "scenario": "SSP2-4.5", "period": "2040\u20132060"})
+    assert outcome.error is None and outcome.plan.scenario == "ssp245" and outcome.plan.period == "2040-2060"
+    assert outcome.plan.origins["scenario"].origin == "user"
+
+
+def test_argument_errors_say_how_to_recover(bundle: Path) -> None:
+    agent, _ = _agent(bundle, [])
+    assert "Leave period out" in agent.run_tool("place_profile", {"place": "Wardha", "period": "1990-2010"}).error
+    assert "mid-century -> 2040-2060" in agent.run_tool("place_profile", {"place": "Wardha", "period": "2050s"}).error
+    assert "left out" in agent.run_tool("place_profile", {"place": "Wardha", "scenario": "ssp126"}).error
+    # CHG-1192: a state name is the whole-state profile, no longer an error.
+    assert agent.run_tool("place_profile", {"place": "alpha"}).plan.state == "Alpha"
+    found = agent.run_tool("find_places", {"names": ["Wardha"], "state": "India"})
+    assert found.payload["results"][0]["status"] == "found"
+
+
+def test_the_method_reaches_the_model(bundle: Path) -> None:
+    agent, _ = _agent(bundle, [])
+    outcome = agent.run_tool("place_profile", {"place": "Wardha"})
+    assert "median of the climate models" in outcome.payload["method"] and outcome.payload["statistic"] == "median"
+
+
+def test_thresholds_are_allowed_beside_their_measure(bundle: Path) -> None:
+    # CHG-1189 a / CHG-1190, regression guard for P0-09.2 (a decline naming the 1-in-100-year flood measure was refused).
+    agent, _ = _agent(bundle, ["There is no overall score, but I can show the 1-in-100-year river flood share or "
+                               "days at or above 35 °C for each district."])
+    answer = agent.ask("flood risk overall score do na har district ka")
+    assert answer.text.startswith("There is no overall score") and not answer.unverified_numbers
+
+
+# ----- CHG-1190: per-number attribution ------------------------------------------------------------------
+def _profiled(bundle: Path, replies: list) -> tuple[ToolAgent, ScriptedModel]:
+    agent, model = _agent(bundle, [make_reply(tool_calls=[_call("place_profile", place="Nagpur")]),
+                                   make_reply(tool_calls=[_call("rank_places", measure=SLUG, area="Alpha")]), *replies])
+    return agent, model
+
+
+def attribution_errors_for(agent: ToolAgent, text: str) -> tuple[list[str], list[str]]:
+    from india_resilience_tool.assistant.attribution import attribution_errors
+    return attribution_errors(text, agent.facts, agent.allowed, agent.anchors, agent.value_units)
+
+
+def _ranked(bundle: Path) -> ToolAgent:
+    """Nagpur's profile (days >= 35 °C 50 -> 80, change 30) and Alpha ranked on it (Akola 120, Wardha 110, Nagpur 100)."""
+    agent, _ = _profiled(bundle, ["Nagpur reaches 80 days."])
+    agent.ask("Nagpur heat, and rank Alpha")
+    return agent
+
+
+def test_a_value_given_for_the_wrong_measure_is_sent_back(bundle: Path) -> None:
+    # Regression guard for P0-10.2 (GPT-OSS gave Bhopal's days >= 35 °C value as its days >= 30 °C).
+    agent = _ranked(bundle)
+    bad, messages = attribution_errors_for(agent, "- Heat-stress days in the sun (30 °C and above): 100 days (Nagpur)")
+    assert bad == ["100"] and "Days at or above 35 °C" in messages[0]
+    assert attribution_errors_for(agent, "- Days at or above 35 °C: 100 days (Nagpur)")[0] == []
+    # The published name before its threshold names the measure (live 2026-12-20: "roughly 40 more hot nights").
+    assert attribution_errors_for(agent, "So Nagpur has roughly 30 more days at or above 35 °C, the daytime heat jump.")[0] == []
+
+
+def test_a_value_given_for_the_wrong_place_is_sent_back(bundle: Path) -> None:
+    agent = _ranked(bundle)
+    assert attribution_errors_for(agent, "Akola has 110 days at or above 35 °C.")[0] == ["110"]
+    assert attribution_errors_for(agent, "Wardha has 110 days at or above 35 °C.")[0] == []
+    assert attribution_errors_for(agent, "| 2 | Wardha | 110 |")[0] == []
+
+
+def test_table_rows_and_list_items_read_their_header_and_lead_line(bundle: Path) -> None:
+    agent = _ranked(bundle)
+    table = ("Nagpur, Alpha\n\n| Hazard | Measure | 1990-2010 | 2040-2060 | Change |\n|---|---|---|---|---|\n"
+             "| Daytime heat | Days ≥ 35 °C | 50 days | 80 days | +30 days |")
+    assert attribution_errors_for(agent, table)[0] == []
+    listed = "Top districts for days at or above 35 °C:\n1. **Akola** – 120 days\n2. **Wardha** – 110 days"
+    assert attribution_errors_for(agent, listed)[0] == []
+    swapped = "Top districts for days at or above 35 °C:\n1. **Akola** – 110 days"
+    assert attribution_errors_for(agent, swapped)[0] == ["110"]
+
+
+def test_invented_counts_and_threshold_lookalikes_are_refused(bundle: Path) -> None:
+    # Regression guards for P0-08.4 ("typically 5-7 models") and P0-07.2 ("body core temperature (≈ 35 °C)").
+    agent = _ranked(bundle)
+    assert attribution_errors_for(agent, "IRT typically uses 6–7 models.")[0] == ["6", "7"]
+    assert attribution_errors_for(agent, "Near the body's core temperature (≈ 35 °C) sweating stops working.")[0] == ["35"]
+    assert attribution_errors_for(agent, "Under SSP2-4.5 (intermediate emissions), 2040-2060.")[0] == []
+    # A computed difference between places is not a tool value (P0-10.3, Qwen: "about 15 days apart").
+    assert attribution_errors_for(agent, "Akola is about 15 days ahead of Nagpur.")[0] == ["15"]
+
+
+def test_the_risk_check_lets_caveats_through_and_still_flags_claims() -> None:
+    from india_resilience_tool.assistant.checks import unsupported_claims
+    caveats = [  # flagged sentences from the 2026-12-20 rerun that were honest caveats or declines
+        "So a small change here does **not** mean drought risk will stay the same.",
+        "IRT does **not** provide observed weather records or overall risk scores; it only gives the hazard intensity.",
+        "I’m sorry, but I can’t give an overall flood‑risk score for each district.",
+        "IRT provides specific hazard measures, but it doesn’t calculate a combined risk score.",
+        "These are modelled hazard values, not observations or a full risk score.",
+        "Ek baat yaad rakhein: IRT hazards measure karta hai, overall risk ya vulnerability nahi.",
+        "Mujhe maaf kijiye — IRT overall \"risk score\" nahi deta.",
+        "IRT inhe combine karke ek single risk/vulnerability score nahi banata.",
+    ]
+    assert [c for c in caveats if unsupported_claims(c)] == []
+    claims = [  # correct flags from the same run, and counter-examples the new forms must not excuse
+        "I can share climate-hazard information for Kolkata, like typical rainfall patterns, drought risk, or flood exposure.",
+        "IRT tells you the broader climate risks that shape a place over years or decades.",
+        "Nagpur does not have low risk.",
+        "Patna has the highest overall risk score in Bihar.",
+        "Kishanganj is at high flood risk.",
+    ]
+    assert [c for c in claims if not unsupported_claims(c)] == []
+
+
+def test_a_failed_turn_leaves_the_history(bundle: Path) -> None:
+    # CHG-1189 c, regression guard for P0-04.3 (Qwen copied the apology left in the history).
+    agent, _ = _agent(bundle, ["Nagpur has 999 hot days.", "Nagpur has 998 hot days.", "Hello again!"])
+    before = len(agent.messages)
+    answer = agent.ask("hi there")
+    assert answer.text.startswith("Sorry, I could not write a checked reply")
+    # CHG-1190: the user's message stays (an answer to a clarifying question must not be lost, P0-12.2); the reply goes.
+    assert len(agent.messages) == before + 1 and agent.messages[-1] == {"role": "user", "content": "hi there"}
+    checks = [s for s in answer.trace if s["step"] == "check"]
+    assert checks[-1]["draft"] == "Nagpur has 998 hot days."  # failed drafts are kept in the trace for review
+    assert agent.ask("hello").text == "Hello again!"
+
+
+def test_tool_errors_go_back_to_the_model(bundle: Path) -> None:
+    agent, model = _agent(bundle, [make_reply(tool_calls=[_call("no_such_tool")]), "I can't do that one."])
+    answer = agent.ask("do something odd")
+    assert "Unknown tool" in json.loads(model.calls[1][-1]["content"])["error"]
+    assert answer.text == "I can't do that one."
+
+
+def test_tool_calls_per_turn_are_bounded(bundle: Path) -> None:
+    replies = [make_reply(tool_calls=[_call("find_places", names=["Wardha"])]) for _ in range(MAX_TOOL_CALLS + 3)]
+    agent, model = _agent(bundle, replies)
+    model.replies.insert(MAX_TOOL_CALLS, make_reply("Wardha is a district in Alpha.",
+                                                    tool_calls=[_call("find_places", names=["Wardha"])]))
+    answer = agent.ask("loop forever")
+    assert len([s for s in answer.trace if s["step"] == "tool"]) == MAX_TOOL_CALLS
+    assert answer.text == "Wardha is a district in Alpha."
+
+
+def test_scenario_codes_in_the_reply_are_sent_back(bundle: Path) -> None:
+    agent, _ = _agent(bundle, [make_reply(tool_calls=[_call("place_profile", place="Nagpur")]),
+                               "Under ssp245 Nagpur reaches 80 days.",
+                               "Under SSP2-4.5 (intermediate emissions) Nagpur reaches 80 days."])
+    answer = agent.ask("Nagpur heat?")
+    # C3 (CHG-1225): the rewrite is shown words first.
+    assert answer.text.startswith("Under intermediate emissions (SSP2-4.5) Nagpur")
+
+
+class _Stream:
+    def __init__(self, chunks: list[dict]) -> None:
+        self.chunks = chunks
+
+    def __enter__(self) -> "_Stream":
+        return self
+
+    def __exit__(self, *exc) -> None:
+        return None
+
+    def raise_for_status(self) -> None:
+        return None
+
+    def iter_lines(self):
+        return [json.dumps(chunk).encode() for chunk in self.chunks]
+
+
+def test_ollama_sends_tools_and_reads_tool_calls(monkeypatch: pytest.MonkeyPatch) -> None:
+    sent = {}
+
+    def post(url, json=None, **kwargs):  # noqa: A002 - requests' keyword
+        sent.update(json)
+        return _Stream([{"message": {"content": "", "tool_calls": [
+                            {"function": {"name": "place_profile", "arguments": {"place": "Pune"}}},
+                            {"function": {"name": "find_places", "arguments": '{"names": ["Puri"]}'}}]},
+                         "done": False},
+                        {"message": {"content": ""}, "done": True, "eval_count": 5}])
+
+    monkeypatch.setattr("india_resilience_tool.assistant.llm.requests.post", post)
+    reply = OllamaModel(name="m").chat([{"role": "user", "content": "x"}], tools=[{"type": "function"}])
+    assert sent["tools"] == [{"type": "function"}]
+    assert reply.tool_calls == [{"name": "place_profile", "arguments": {"place": "Pune"}},
+                                {"name": "find_places", "arguments": {"names": ["Puri"]}}]
+
+
+def test_ollama_without_tools_sends_no_tools_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    bodies = []
+
+    def post(url, json=None, **kwargs):  # noqa: A002
+        bodies.append(json)
+        return _Stream([{"message": {"content": "hi"}, "done": True}])
+
+    monkeypatch.setattr("india_resilience_tool.assistant.llm.requests.post", post)
+    reply = OllamaModel(name="m").chat([{"role": "user", "content": "x"}])
+    assert "tools" not in bodies[0] and reply.text == "hi" and reply.tool_calls == []
+
+
+def test_the_system_prompt_names_the_developer(bundle: Path) -> None:
+    # CHG-1191, user 2026-12-20: "who made the data" / "what is IRT" names the Foundation for Resilience Actions.
+    agent, _ = _agent(bundle, [])
+    # CHG-1222: the reviewed wording ("in-house"); the full answer comes from explain_term("about").
+    assert "developed in-house by the Foundation for Resilience Actions (FRA)" in agent.messages[0]["content"]
+    assert 'call explain_term with "about"' in agent.messages[0]["content"]
+
+
+
+# ----- CHG-1192: whole-state profiles from the published state values; labelled disclosures -------------------
+def _write_state_values(root: Path) -> None:
+    """Alpha's published state values: days >= 35 °C 60 -> 90 (median), outdoor WBGT from 2 of 3 districts, flood 0.2."""
+    import pandas as pd
+    from india_resilience_tool.config.metrics_registry import METRICS_BY_SLUG
+    for slug in (*METRICS, FLOOD):
+        prefix = METRICS_BY_SLUG[slug].periods_metric_col
+        if slug == FLOOD:
+            rows = [("snapshot", "Current", "mean", 0.2, 3)]
+        else:
+            rows = [(sc, pe, st, base + (5 if st == "mean" else 0), 2 if slug == OUTDOOR else 3)
+                    for sc, pe, base in (("historical", "1990-2010", 60.0), ("ssp245", "2040-2060", 90.0),
+                                         ("ssp585", "2040-2060", 99.0))
+                    for st in ("mean", "median")]
+        frame = pd.DataFrame([{"state": "Alpha", "metric": prefix, "scenario": sc, "period": pe, "stat": st,
+                               "value": v, "n_units": n} for sc, pe, st, v, n in rows])
+        path = root / "metrics" / slug / "state_values" / "admin" / "district" / "all_states.parquet"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        frame.to_parquet(path)
+
+
+def test_a_state_name_gives_the_whole_state_profile(bundle: Path) -> None:
+    _write_state_values(bundle)
+    agent, _ = _agent(bundle, [])
+    outcome = agent.run_tool("place_profile", {"place": "Alpha"})
+    assert outcome.error is None and outcome.plan.state == "Alpha" and not outcome.plan.places
+    daytime = next(r for r in outcome.table["rows"] if r["hazard"] == "Daytime heat")
+    assert (daytime["reference"], daytime["future"], daytime["change"]) == (60.0, 90.0, 30.0)  # the median rows
+    flood = next(r for r in outcome.table["rows"] if r["hazard"] == "River flooding")
+    assert flood["future"] == 20.0  # fraction shown as %, like the district masters
+    assert "Alpha (whole state)" in outcome.table["title"]
+    assert any("area-weighted mean" in n and "3 districts" in n for n in outcome.notes)
+    assert any(n.startswith("Outdoor heat stress: average of the 2 of 3 districts") for n in outcome.notes)
+    assert {f.places for f in outcome.facts} == {frozenset({"alpha"})}
+
+
+def test_state_values_are_tied_to_the_state_in_the_reply(bundle: Path) -> None:
+    _write_state_values(bundle)
+    agent, _ = _agent(bundle, [make_reply(tool_calls=[_call("place_profile", place="Alpha"),
+                                                      _call("place_profile", place="Nagpur")]),
+                               "Across Alpha, days at or above 35 °C rise from 60 to 90 days."])
+    answer = agent.ask("how is Alpha as a whole going to change, and Nagpur")
+    assert answer.text.startswith("Across Alpha, days at or above 35 °C rise from 60 to 90 days.")
+    # The state's 90 is not Nagpur's (Nagpur's profile has 50 -> 80).
+    assert attribution_errors_for(agent, "Nagpur has 90 days at or above 35 °C.")[0] == ["90"]
+
+
+def test_a_stated_scenario_reads_the_state_rows_for_it(bundle: Path) -> None:
+    _write_state_values(bundle)
+    agent, _ = _agent(bundle, [])
+    _said(agent, "Alpha under SSP5-8.5")
+    outcome = agent.run_tool("place_profile", {"place": "Alpha", "scenario": "ssp585"})
+    daytime = next(r for r in outcome.table["rows"] if r["hazard"] == "Daytime heat")
+    assert daytime["future"] == 99.0 and outcome.plan.origins["scenario"].origin == "user"
+
+
+def test_disclosures_of_several_results_are_labelled(bundle: Path) -> None:
+    # Regression guard for P0-02.4 (a block ranking's period read as the period of the profile beside it).
+    agent, _ = _agent(bundle, [make_reply(tool_calls=[_call("place_profile", place="Nagpur"),
+                                                      _call("rank_places", measure=SLUG, area="Alpha")]),
+                               "Nagpur reaches 80 days."])
+    answer = agent.ask("Nagpur heat, and rank Alpha")
+    based_on = answer.text.split("**Based on**", 1)[1]
+    assert "- *Headline climate hazards for Nagpur, Alpha*" in based_on
+    assert based_on.count("\n  - ") >= 2
+
+
+# ----- CHG-1193: value claims, thresholds by position, risk sentences removed on the final attempt -----------------
+def _drought_check(text: str, free: tuple[float, ...] = (1.0, 5.0, 6.0, 10.0)) -> list[str]:
+    """Attribution with drought measures (catalogue names) and Mayurbhanj's longest dry spell 65.6 -> 66.4 days."""
+    from india_resilience_tool.assistant.attribution import Fact, attribution_errors, build_anchors
+    anchors = build_anchors({"spi3": ["Longest 3-month rainfall drought"], "spi6": ["Longest 6-month rainfall drought"],
+                             "spi12": ["Longest 12-month rainfall drought"], "cdd": ["Longest dry spell", "Drought"],
+                             "r20": ["Very heavy rain days"], "rx5": ["Wettest five days of the year"]},
+                            {"r20": "Days per year with 20 mm of rain or more."})
+    facts = [Fact(65.6, "cdd", frozenset({"mayurbhanj"}), "reference"),
+             Fact(66.4, "cdd", frozenset({"mayurbhanj"}), "future"),
+             Fact(0.8, "cdd", frozenset({"mayurbhanj"}), "change"),
+             Fact(6.0, "rx5", frozenset({"jajapur"}), "Models selecting this place")]
+    return attribution_errors(text, facts, list(free), anchors, ["days", "months", "mm", "events", "%"])[0]
+
+
+def test_invented_drought_rows_are_refused_whatever_their_size() -> None:
+    # Regression guard for P0-02.4 (Qwen, no tool called): "10.0 -> 10.0 months", "6.0 -> 6.0", "3.0 -> 3.0" passed as
+    # a free 10, a threshold 6 named in passing and an unchecked small 3.
+    reply = ("For Mayurbhanj, here are the drought measures:\n\n"
+             "- Longest dry spell: 65.6 → 66.4 days (+0.8)\n"
+             "- Longest 12-month rainfall drought: 10.0 → 10.0 months (no change)\n"
+             "- Longest 6-month rainfall drought: 6.0 → 6.0 months (no change)\n"
+             "- Longest 3-month rainfall drought: 3.0 → 3.0 months (no change)")
+    assert _drought_check(reply) == ["10.0", "10.0", "6.0", "6.0", "3.0", "3.0"]
+    # A free number written with a unit is still a value claim; written without one it stays free.
+    assert _drought_check("Mayurbhanj: 5 days.") == ["5"]
+    assert _drought_check("The top 5 places, across 10 models.") == []
+
+
+def test_value_chains_share_the_unit_written_at_their_end() -> None:
+    assert _drought_check("Longest dry spell in Mayurbhanj: 65.6 → 66.4 days.") == []
+    assert _drought_check("Longest dry spell in Mayurbhanj: 65.6-66.4 days.") == []
+    assert _drought_check("Longest dry spell in Mayurbhanj: 65.6 → 70.1 days.") == ["70.1"]
+    # The period beside a value is not part of its chain.
+    assert _drought_check("Longest dry spell in Mayurbhanj: 65.6 days in 1990-2010 to 66.4 days later.",
+                          free=(1990.0, 2010.0)) == []
+
+
+def test_thresholds_pass_only_where_written_as_thresholds() -> None:
+    for written in ("Longest 6-month rainfall drought rises.", "The 3/6/12-month rainfall droughts.",
+                    "Want the 3-, 6- or 12-month rainfall drought episodes?", "Wettest 5 days of the year rise.",
+                    "Very heavy rain days (20 mm or more) rise.", "Heavy rain days (20 mm or more) rise."):
+        assert _drought_check(written, free=()) == [], written
+    # The same numbers written as values are not thresholds.
+    assert _drought_check("The rainfall drought lasts 6 months.", free=()) == ["6"]
+    assert _drought_check("Rain of 20 mm fell on the wettest day.", free=()) == ["20"]
+
+
+def test_code_computed_spreads_are_facts_of_their_measure(bundle: Path) -> None:
+    from india_resilience_tool.assistant.attribution import Fact
+    agent = _ranked(bundle)
+    # The ranked rows' model minimum and maximum are facts of their place; the rank's spreads are facts of the measure.
+    agent.facts += [Fact(1.7, SLUG, frozenset(), "block_spread"), Fact(29.4, SLUG, frozenset(), "typical_model_range")]
+    ok = "The top places are within about 1.7 days of each other, less than the models disagree (roughly 29 days)."
+    assert attribution_errors_for(agent, ok)[0] == []
+    assert attribution_errors_for(agent, "The top places are within about 2.6 days of each other.")[0] == ["2.6"]
+
+
+def test_a_bare_threshold_does_not_name_its_measure_without_its_words() -> None:
+    from india_resilience_tool.assistant.attribution import build_anchors, normalise
+    anchors = build_anchors({"wsdi": ["Days in hot spells of 6 days or more"]})
+    assert not anchors["wsdi"].named_in(normalise("The top blocks are within 23 and 6 days of each other."))
+    assert anchors["wsdi"].named_in(normalise("Days in hot spells of 6 days or more rise."))
+
+
+HINGLISH_CAVEAT = ("Namaste ji! Main Ask IRT hoon. Main aapko climate hazards ke baare mein bata sakta hoon.\n\n"
+                   "Ek baat yaad rakhein: main hazards batata hoon, risk ya kisi jagah par kya karna chahiye — yeh main "
+                   "nahi bata sakta.\n\nBataiye, kya jaanna chahenge?")
+
+
+def test_risk_sentences_are_removed_on_the_final_attempt(bundle: Path) -> None:
+    # Regression guard for P0-04.1 (Qwen): a Hinglish caveat flagged twice ended the turn in "Sorry".
+    agent, _ = _agent(bundle, [HINGLISH_CAVEAT, HINGLISH_CAVEAT])
+    answer = agent.ask("hello ji, aap kya kya bata sakte ho")
+    assert answer.text.startswith("Namaste ji!") and "risk" not in answer.text
+    assert "Bataiye, kya jaanna chahenge?" in answer.text and "\n\n\n" not in answer.text
+    removal = [s for s in answer.trace if s.get("removed_sentences")]
+    assert removal and removal[0]["removed_sentences"][0].startswith("Ek baat yaad rakhein")
+    assert agent.messages[-1] == {"role": "assistant", "content": answer.text}
+    # The first attempt is still sent back with the reason; nothing is removed then.
+    assert [s["attempt"] for s in answer.trace if s["step"] == "check"] == [1, 2, 3]
+
+
+def test_removing_risk_sentences_does_not_excuse_other_problems(bundle: Path) -> None:
+    claim = "Nagpur is at high heat risk. Nagpur has 999 hot days."
+    agent, _ = _agent(bundle, [claim, claim])
+    answer = agent.ask("hi")
+    assert answer.text.startswith("Sorry, I could not write a checked reply") and answer.unverified_numbers == ["999"]
+
+
+def test_remove_sentences_drops_emptied_list_items() -> None:
+    from india_resilience_tool.assistant.agent import remove_sentences
+    text = "Intro.\n\n- Kishanganj is at high flood risk.\n- Patna rises.\n\nEnd."
+    assert remove_sentences(text, ["- Kishanganj is at high flood risk."]) == "Intro.\n\n- Patna rises.\n\nEnd."
+
+
+# ----- CHG-1194: when no tool ran, the send-back lets the model call one ----------------------------------------
+def test_numbers_without_a_tool_result_are_sent_back_with_tools(bundle: Path) -> None:
+    # Regression guard for P0-02.4: values written from memory were sent back with tools off; the model apologised
+    # with the same numbers and the turn ended in "Sorry". Now it may fetch them.
+    agent, model = _agent(bundle, ["Nagpur has 123 extreme heat days.",
+                                   make_reply(tool_calls=[_call("place_profile", place="Nagpur")]),
+                                   "Nagpur goes from 50 to 80 extreme heat days."])
+    answer = agent.ask("Nagpur heat?")
+    assert answer.text.startswith("Nagpur goes from 50 to 80") and not answer.unverified_numbers
+    check_message = model.calls[1][-1]["content"]
+    assert "call a tool" in check_message and "do not apologise" in check_message
+    assert model.calls[1] is not None and [s["step"] for s in answer.trace].count("tool") == 1
+    # The draft and the check message leave the history; the tool result and the rewrite stay.
+    contents = [str(m.get("content")) for m in agent.messages]
+    assert not any("123" in c or "Automatic check" in c for c in contents)
+    assert any(m["role"] == "tool" for m in agent.messages) and agent.messages[-1]["content"].startswith("Nagpur goes")
+
+
+def test_a_send_back_after_a_tool_result_stays_without_tools(bundle: Path) -> None:
+    agent, model = _agent(bundle, [make_reply(tool_calls=[_call("place_profile", place="Nagpur")]),
+                                   "Nagpur will see 123 extreme heat days.", "Nagpur goes from 50 to 80 extreme heat days."])
+    answer = agent.ask("Nagpur heat?")
+    assert answer.text.startswith("Nagpur goes from 50 to 80")
+    assert "call a tool" not in model.calls[2][-1]["content"]
+
+
+def test_a_follow_up_quoting_earlier_results_is_not_sent_back(bundle: Path) -> None:
+    agent, model = _agent(bundle, [make_reply(tool_calls=[_call("place_profile", place="Nagpur")]),
+                                   "Nagpur reaches 80 days at or above 35 °C.", "So 80 days at or above 35 °C in Nagpur."])
+    agent.ask("Nagpur heat?")
+    answer = agent.ask("remind me how many?")
+    assert answer.text.startswith("So 80 days") and len([s for s in answer.trace if s["step"] == "check"]) == 1
+
+
+def test_a_send_back_with_tools_keeps_the_turns_tool_cap(bundle: Path) -> None:
+    looping = make_reply(tool_calls=[_call("find_places", names=["Nagpur"])])
+    agent, model = _agent(bundle, ["Nagpur has 123 hot days.", *([looping] * MAX_TOOL_CALLS),
+                                   "Nagpur has 456 hot days."])
+    answer = agent.ask("Nagpur heat?")
+    assert [s["step"] for s in answer.trace].count("tool") == MAX_TOOL_CALLS
+    assert answer.text.startswith("Sorry, I could not write a checked reply")
+
+
+# ----- CHG-1200: a conversation saved and continued in another process ----------------------------------------
+def test_a_saved_conversation_continues_with_its_facts(bundle: Path) -> None:
+    agent, _ = _agent(bundle, [make_reply(tool_calls=[_call("place_profile", place="Nagpur")]),
+                               "Nagpur goes from 50 to 80 extreme heat days."])
+    agent.ask("Nagpur heat?")
+    state = json.loads(json.dumps(agent.export_state()))  # through JSON, as the driver stores it
+    # A new process: a fresh agent, no tool calls this turn, quoting the earlier result.
+    later, _ = _agent(bundle, ["So 80 days at or above 35 °C in Nagpur, up from 50."])
+    later.import_state(state)
+    assert later.turns == 1 and later.messages == agent.messages and later.facts == agent.facts
+    answer = later.ask("remind me?")
+    assert answer.text.startswith("So 80 days") and not answer.unverified_numbers
+    with pytest.raises(ValueError):
+        later.import_state({**state, "version": 99})
+
+
+def test_tool_calls_past_the_cap_in_one_reply_are_not_run(bundle: Path) -> None:
+    # CHG-1208, regression guard for PD-01 (10 calls in one reply all ran).
+    from india_resilience_tool.assistant.agent import CAP_MESSAGE
+    many = make_reply(tool_calls=[_call("find_places", names=["Wardha"])] * (MAX_TOOL_CALLS + 3))
+    agent, _ = _agent(bundle, [many, "Wardha is a district in Alpha."])
+    answer = agent.ask("where is wardha")
+    tools = [s for s in answer.trace if s["step"] == "tool"]
+    assert len(tools) == MAX_TOOL_CALLS + 3
+    assert sum(1 for s in tools if s.get("errors") == [CAP_MESSAGE]) == 3
+    assert sum("Not run" in m["content"] for m in agent.messages if m["role"] == "tool") == 3
+    assert answer.text == "Wardha is a district in Alpha."
+
+
+def test_a_default_period_is_described_as_the_call_not_the_question(bundle: Path) -> None:
+    # CHG-1209, regression guard for PD-06 ("sea level port blair 2100?" followed by "your question gave no time
+    # period") and PD-03 ("2030s aur 2040s").
+    agent, _ = _agent(bundle, [])
+    _said(agent, "wardha heat 2100?")
+    lines = agent.run_tool("place_profile", {"place": "Wardha"}).pass_on
+    assert any(line.startswith("No time period was chosen for this result") for line in lines)
+    assert not any("Your question gave no" in line for line in lines)
+
+
+def test_the_users_time_words_are_named_in_the_disclosure(bundle: Path) -> None:
+    agent, _ = _agent(bundle, [])
+    _said(agent, "wardha heat 2100?")
+    # "2100" is read from the user's words as the latest period (a year after 2080), so the period is theirs; the
+    # quote adds that later years are not published.
+    late = agent.run_tool("place_profile", {"place": "Wardha", "period": "2060-2080", "time_words": "2100"}).pass_on
+    assert any("latest published period is 2060-2080" in line for line in late)
+    assert not any("time period" in line for line in late)
+    agent, _ = _agent(bundle, [])  # a fresh conversation: "2100" above already names 2060-2080
+    _said(agent, "wardha heat when my kids are grown up?")
+    read = agent.run_tool("place_profile", {"place": "Wardha", "period": "2060-2080",
+                                            "time_words": "when my kids are grown up"}).pass_on
+    assert any("\u201cwhen my kids are grown up\u201d as 2060-2080 for the time period" in line
+               for line in read), read
+    assert not any("latest published" in line for line in read)
+    _said(agent, "Mera plan 2030s aur 2040s ke liye hai")
+    kept = agent.run_tool("place_profile", {"place": "Wardha", "time_words": "2030s aur 2040s"}).pass_on
+    assert any(line.startswith("You asked about \u201c2030s aur 2040s\u201d; this result uses IRT's standard time "
+                               "period") for line in kept)
+    assert not any("latest published" in line for line in kept)
+    # Words the user did not write are ignored; the call-based wording stays.
+    other = agent.run_tool("place_profile", {"place": "Wardha", "time_words": "end of century"}).pass_on
+    assert any(line.startswith("No time period was chosen") for line in other)
+    assert not any("end of century" in line for line in other)
+
+
+def test_sentences_with_failed_numbers() -> None:
+    from india_resilience_tool.assistant.agent import sentences_with_numbers
+    text = "मैं सलाह नहीं दे सकता। IRT 1-इन-100-वर्ष बाढ़ दिखाता है। Days above 35 °C rise."
+    assert sentences_with_numbers(text, ["100"]) == ["IRT 1-इन-100-वर्ष बाढ़ दिखाता है।"]
+    assert sentences_with_numbers(text, ["35"]) == ["Days above 35 °C rise."]
+    assert sentences_with_numbers("It has 1000 days. Or 2.100 mm.", ["100"]) == []
+
+
+def test_a_reply_without_tool_results_keeps_its_sentences_that_pass(bundle: Path) -> None:
+    # CHG-1210 (b), regression guard for PD-10: an advice decline with a Hindi-script threshold failed twice and
+    # ended in "Sorry"; now the sentence holding the failed number is removed and the decline is shown.
+    decline = "मैं निकासी पर सलाह नहीं दे सकता। IRT 1-इन-100-वर्ष बाढ़ का क्षेत्र दिखाता है।"
+    agent, _ = _agent(bundle, [decline, decline])
+    answer = agent.ask("निकासी के लिए क्या सुझाव हैं?")
+    assert answer.text == "मैं निकासी पर सलाह नहीं दे सकता।" and not answer.unverified_numbers
+    step = next(s for s in answer.trace if s["step"] == "check" and s.get("attempt") == 4)
+    assert step["removed_sentences"] == ["IRT 1-इन-100-वर्ष बाढ़ का क्षेत्र दिखाता है।"]
+    assert agent.messages[-1]["content"] == "मैं निकासी पर सलाह नहीं दे सकता।"
+    # Every sentence holding a failed number: nothing passes, so the reply is still the apology.
+    agent, _ = _agent(bundle, ["Nagpur has 123 hot days.", "Nagpur has 456 hot days."])
+    assert agent.ask("hi").text.startswith("Sorry, I could not")
+
+
+def test_a_row_value_in_a_code_note_stays_tied_to_its_row(bundle: Path, monkeypatch) -> None:
+    # CHG-1212 (a), regression guard for r2a PD-01: a tie note's value ("... tie with the last place at 0.7 events")
+    # was a free number, so the model wrote it for places in other states and nothing was flagged.
+    agent, _ = _agent(bundle, [])
+    ranked = agent.run_tool("rank_places", {"measure": SLUG, "area": "Alpha", "limit": 2})
+    value = ranked.table["rows"][-1]["value"]
+    disclosures = agent.assistant._disclosures
+
+    def with_tie_note(plan, result, words):
+        return disclosures(plan, result, words) + [f"1 more district(s) tie with the last place at {value} days "
+                                                   "and are included."]
+
+    monkeypatch.setattr(agent.assistant, "_disclosures", with_tie_note)
+    tied = agent.run_tool("rank_places", {"measure": SLUG, "area": "Alpha", "limit": 2})
+    assert any(str(value) in note for note in tied.notes)
+    assert not any(abs(x - float(value)) <= 0.051 for x in tied.allowed)
+    agent.allowed += tied.allowed
+    agent.facts += tied.facts
+    first, last = ranked.table["rows"][0], ranked.table["rows"][-1]
+    assert first["value"] != value
+    # The last row's value written for the first row's district (a place the result names) is flagged.
+    bad, _ = agent.problems(f"{first['district']} has {value} extreme heat days.", [])
+    assert bad == [str(value)]
+    assert not agent.problems(f"{last['district']} has {value} extreme heat days.", [])[0]
+
+
+def test_free_numbers_pass_only_as_written() -> None:
+    # CHG-1212 (b): the rounding tolerance is for tool values; a free 0.65 (a note's threshold) passed 0.6 and 0.7.
+    from india_resilience_tool.assistant.attribution import Fact, attribution_errors
+    assert attribution_errors("The ratio here is 0.7.", [], [0.65], {})[0] == ["0.7"]
+    assert attribution_errors("The ratio here is 0.6.", [], [0.65], {})[0] == ["0.6"]
+    assert attribution_errors("The ratio here is 0.65.", [], [0.65], {})[0] == []
+    assert attribution_errors("A fall of 1.2 here.", [], [-1.2], {})[0] == []
+    # Tool values keep their rounding tolerance.
+    assert attribution_errors("Kota has 0.7 here.", [Fact(0.68, None, frozenset({"kota"}), "value")], [], {})[0] == []
+
+
+def test_compare_places_puts_named_places_side_by_side(bundle: Path) -> None:
+    # CHG-1214 (phase 1 B1): chosen measures for chosen places (PD-09 gave up 4 of 4 without it; rankings were used).
+    from test_assistant_loop import OUTDOOR
+    agent, _ = _agent(bundle, [])
+    _said(agent, "compare Nagpur and Kota on extreme heat and outdoor heat stress")
+    outcome = agent.run_tool("compare_places", {"places": ["Nagpur", "beta|kota"], "measures": [SLUG, OUTDOOR]})
+    assert outcome.error is None and outcome.plan.task == "compare_places"
+    rows = {row["indicator"]: row for row in outcome.table["rows"]}
+    assert len(rows) == 2 and {"Nagpur, Alpha", "Kota, Beta"} <= set(outcome.table["columns"])
+    heat = next(row for row in outcome.table["rows"] if agent._slug_by_name.get(row["indicator"]) == SLUG)
+    nagpur, kota = heat["Nagpur, Alpha"], heat["Kota, Beta"]
+    assert nagpur != kota
+    agent.facts += outcome.facts
+    agent.allowed += outcome.allowed
+    ok, _ = agent.problems(f"Extreme heat days: Nagpur {nagpur:g} days, Kota {kota:g} days.", [])
+    assert ok == []
+    swapped, _ = agent.problems(f"Kota has {nagpur:g} extreme heat days.", [])
+    assert swapped == [f"{nagpur:g}"]
+    # Kota was given as an id, but the user named it: no reading note.
+    assert not any("not a place named" in line for line in outcome.pass_on)
+
+
+def test_compare_places_validates_places_and_measures(bundle: Path) -> None:
+    agent, _ = _agent(bundle, [])
+    run = lambda **a: agent.run_tool("compare_places", {"measures": [SLUG], **a})  # noqa: E731
+    assert "2 to 5" in run(places=["Nagpur"]).error
+    assert "2 to 5" in run(places=["Nagpur", "Wardha", "Kota", "beta|akola", "alpha|akola", "x"]).error
+    assert "same place" in run(places=["Nagpur", "alpha|nagpur"]).error
+    assert "is a state" in run(places=["Alpha", "Kota"]).error
+    assert "several places" in run(places=["Akola", "Kota"]).error
+    misspelt = run(places=["Nagpurr", "Kota"])
+    assert "Options" in misspelt.error and "alpha|nagpur" in misspelt.error and misspelt.plan is None
+    assert "unknown" in agent.run_tool("compare_places", {"places": ["Nagpur", "Kota"],
+                                                         "measures": ["days_above_40"]}).error
+    assert "1 to 4" in agent.run_tool("compare_places", {"places": ["Nagpur", "Kota"], "measures": []}).error
+
+
+def test_compare_places_names_missing_cells_and_unnamed_places(bundle: Path, monkeypatch) -> None:
+    agent, _ = _agent(bundle, [])
+    _said(agent, "how do my two depots compare on extreme heat?")
+    master = agent.assistant.reader.master
+
+    def without_kota(slug, state, level="district"):
+        frame = master(slug, state, level=level)
+        return frame[frame["district"] != "Kota"] if slug == SLUG else frame
+
+    monkeypatch.setattr(agent.assistant.reader, "master", without_kota)
+    outcome = agent.run_tool("compare_places", {"places": ["Wardha", "Kota"], "measures": [SLUG]})
+    assert outcome.error is None
+    assert any(note.startswith("No published value:") and "Kota, Beta" in note for note in outcome.payload["notes"])
+    assert outcome.finding.startswith("0 of 1 indicators") or "No chosen indicator" in outcome.finding
+    assert sum("not a place named in your messages" in line for line in outcome.pass_on) == 2
+
+
+def test_change_over_time_shows_every_period_and_scenario(bundle: Path) -> None:
+    # CHG-1215 (phase 1 B2): one measure for one place across periods (PD-03's doubling question had no tool).
+    agent, _ = _agent(bundle, [])
+    _said(agent, "how does extreme heat in Nagpur change over time?")
+    outcome = agent.run_tool("change_over_time", {"place": "Nagpur", "measure": SLUG})
+    assert outcome.error is None and outcome.plan.task == "change_over_time"
+    rows = outcome.table["rows"]
+    assert [r["period"] for r in rows] == ["1990-2010 (reference)", "2020-2040", "2040-2060", "2060-2080"]
+    assert {"SSP2-4.5", "SSP5-8.5", "change, SSP2-4.5", "change, SSP5-8.5"} <= set(outcome.table["columns"])
+    ref, last = rows[0]["SSP2-4.5"], rows[-1]
+    assert last["change, SSP5-8.5"] == round(last["SSP5-8.5"] - ref, 1)
+    assert any(line.startswith("Every published period, 1990-2010 to 2060-2080") for line in outcome.pass_on)
+    assert not any("No time period was chosen" in line for line in outcome.pass_on)
+    assert "under SSP2-4.5" in outcome.payload["selection"] and "SSP5-8.5" in outcome.payload["selection"]
+    agent.facts += outcome.facts
+    agent.allowed += outcome.allowed
+    good = f"Extreme heat days in Nagpur go from {ref:g} days in 1990-2010 to {last['SSP5-8.5']:g} days by 2060-2080."
+    assert agent.problems(good, [])[0] == []
+    # The values are facts of Nagpur, not free numbers usable for any place.
+    assert not any(abs(x - last["SSP5-8.5"]) <= 0.051 for x in outcome.allowed)
+    assert {f.places for f in outcome.facts} == {frozenset({"nagpur"})}
+
+
+def test_change_over_time_threshold_must_be_the_users_number(bundle: Path) -> None:
+    agent, _ = _agent(bundle, [])
+    _said(agent, "when will Nagpur reach 90 extreme heat days?")
+    refused = agent.run_tool("change_over_time", {"place": "Nagpur", "measure": SLUG, "threshold": 75})
+    assert refused.error and "never choose one yourself" in refused.error
+    stated = agent.run_tool("change_over_time", {"place": "Nagpur", "measure": SLUG, "threshold": 90})
+    assert stated.error is None
+    text = stated.finding + " ".join(stated.notes)
+    assert "90" in text  # the crossing finding, or the note that crossing years need per-model values
+
+
+def test_a_crossing_finding_passes_the_number_check(bundle: Path, monkeypatch) -> None:
+    # Live check 2026-12-22 (Jaisalmer, "200 days"): the code-written crossing finding failed the value-claim rule
+    # ("reach ≥200 days", "10-90% of these models"), so the reply fell back. The threshold, the range bounds and the
+    # crossing years are facts of the place and measure.
+    from india_resilience_tool.assistant import operations as ops
+
+    def crossing(models, **kwargs):
+        return ops.OperationResult("threshold_crossing", "", [], [], "", facts={
+            "key_finding": "20 of 21 models reach ≥90 days on a 20-year average by the 2081-2100 window. Their median "
+                           "crossing is around 2034 (the 2024-2043 average); 10-90% of these models cross between "
+                           "2025 and 2050.", "crossing_year_median": 2034, "crossing_year_p10": 2025,
+            "crossing_year_p90": 2050})
+
+    monkeypatch.setattr(ops, "threshold_crossing", crossing)
+    agent, _ = _agent(bundle, [])
+    _said(agent, "when will Nagpur reach 90 extreme heat days?")
+    outcome = agent.run_tool("change_over_time", {"place": "Nagpur", "measure": SLUG, "threshold": 90,
+                                                  "scenarios": ["ssp245"]})
+    if "Under SSP2-4.5" not in outcome.finding:
+        pytest.skip("the fixture has no per-model yearly values for this measure")
+    agent.facts += outcome.facts
+    agent.allowed += outcome.allowed
+    reply = ("Nagpur reaches 90 days of extreme heat around 2034 on a 20-year average; 10-90% of the models cross "
+             "between 2025 and 2050.")
+    assert agent.problems(reply, [])[0] == []
+
+
+def test_change_over_time_validation_and_one_scenario(bundle: Path) -> None:
+    agent, _ = _agent(bundle, [])
+    run = lambda **a: agent.run_tool("change_over_time", {"measure": SLUG, **a})  # noqa: E731
+    assert "snapshot" in agent.run_tool("change_over_time", {"place": "Nagpur", "measure": FLOOD}).error
+    assert "is a state" in run(place="Alpha").error
+    assert "several places" in run(place="Akola").error
+    assert "Options" in run(place="Nagpurr").error
+    assert "Unknown measure" in agent.run_tool("change_over_time", {"place": "Nagpur", "measure": "x"}).error
+    _said(agent, "Nagpur heat trend")
+    read = run(place="Nagpur", scenarios=["ssp585"])
+    assert read.error is None and "SSP2-4.5" not in read.table["columns"]
+    assert any("assistant's interpretation" in line for line in read.pass_on)
+    _said(agent, "only SSP5-8.5 please")
+    assert not any("interpretation" in line for line in run(place="Nagpur", scenarios=["ssp585"]).pass_on)
+
+
+def test_list_measures_reads_the_cards(bundle: Path) -> None:
+    # CHG-1216 (phase 1 B3): the model reads what measures mean ("hottest day", PD-09) instead of guessing.
+    from india_resilience_tool.assistant.metric_cards import CARDS_BY_SLUG
+    agent, _ = _agent(bundle, [])
+    overview = agent.run_tool("list_measures", {})
+    assert overview.error is None and overview.payload["families"][CARDS_BY_SLUG[SLUG].family] >= 1
+    family = agent.run_tool("list_measures", {"family": CARDS_BY_SLUG[SLUG].family})
+    item = next(m for m in family.payload["measures"] if m["id"] == SLUG)
+    assert item["measures"] == CARDS_BY_SLUG[SLUG].measures and item["name"] == agent.catalogue[SLUG].name
+    assert {m["family"] for m in family.payload["measures"]} == {CARDS_BY_SLUG[SLUG].family}
+    assert family.pass_on == ["Measure descriptions are IRT's draft wording, awaiting scientific review."]
+    # A measure's own threshold (35 °C) is not a free number; it stays tied to the measure's name.
+    assert 35.0 not in family.allowed
+    by_id = agent.run_tool("list_measures", {"ids": [FLOOD]})
+    assert [m["id"] for m in by_id.payload["measures"]] == [FLOOD]
+    assert by_id.payload["measures"][0]["published_as"].startswith("present-day snapshot")
+    assert "family must be one of" in agent.run_tool("list_measures", {"family": "volcanoes"}).error
+    assert "Unknown measure 'x'" in agent.run_tool("list_measures", {"ids": ["x"]}).error
+
+
+def test_an_earlier_card_lookup_is_shortened_to_ids_and_names() -> None:
+    from india_resilience_tool.assistant.agent import EARLIER_KEY, compact_tool_content
+    content = json.dumps({"measures": [{"id": "a", "name": "A", "measures": "long text", "use_for": ["x"]}],
+                          "instruction": "..."})
+    short = json.loads(compact_tool_content(content))
+    assert short["measures"] == [{"id": "a", "name": "A"}] and EARLIER_KEY in short
+    assert compact_tool_content(json.dumps(short)) is None
+
+
+def test_measures_where_lower_is_worse_say_so(bundle: Path) -> None:
+    # CHG-1217, regression guard for the live Anantapur reply (2026-12-22): rule 5 said a higher value always means
+    # more hazard, and a rising aridity ratio (wetter) was read as drier. The direction is the catalogue's flag.
+    import dataclasses
+    agent, _ = _agent(bundle, [])
+    measure_lines = [l for l in agent.messages[0]["content"].splitlines() if l.startswith("- ")]
+    assert measure_lines and not any("(lower = more hazard)" in l for l in measure_lines)  # all higher-is-worse
+    agent.catalogue[SLUG] = dataclasses.replace(agent.catalogue[SLUG], higher_is_worse=False)
+    agent.reset()
+    prompt = agent.messages[0]["content"]
+    assert f"- {SLUG}: " in prompt and "(lower = more hazard)" in prompt.split(f"- {SLUG}: ")[1].splitlines()[0]
+    assert "for measures marked (lower = more hazard) a lower value does" in prompt
+    line = f"For {agent.catalogue[SLUG].name}, a lower value means more of the hazard."
+    _said(agent, "Nagpur extreme heat over time, and the profile")
+    assert line in agent.run_tool("change_over_time", {"place": "Nagpur", "measure": SLUG}).pass_on
+    assert line in agent.run_tool("place_profile", {"place": "Nagpur"}).pass_on
+    assert agent.run_tool("list_measures", {"ids": [SLUG]}).payload["measures"][0]["direction"] == \
+        "lower = more hazard"
+    from test_assistant_loop import OUTDOOR
+    assert not any("lower value" in l for l in agent.run_tool("change_over_time", {"place": "Nagpur",
+                                                                                   "measure": OUTDOOR}).pass_on)
+
+
+def test_a_value_claim_must_be_in_its_measures_unit() -> None:
+    # CHG-1219 (C1a): run 1 PD-12 described a rainfall total in mm as days; a number with the wrong unit now fails.
+    from india_resilience_tool.assistant.attribution import Fact, attribution_errors
+    facts = [Fact(84.0, "rain", frozenset({"thane"}), "value"), Fact(40.0, "nights", frozenset({"thane"}), "value")]
+    units = {"rain": "mm", "nights": "days"}
+    check = lambda text: attribution_errors(text, facts, [25.0], {}, ["mm", "days"], measure_units=units)[0]  # noqa: E731
+    assert check("Thane gets 84 days of heavy rain.") == ["84"]
+    assert check("Thane's wettest day brings 84 mm.") == []
+    assert check("Thane has 40 nights above 25 °C.") == []  # night counts are published in days
+    assert check("Thane has 40 days above 25 °C.") == []
+
+
+def test_a_value_written_with_a_period_must_be_for_that_period() -> None:
+    # CHG-1219 (C1b), regression guard for r2b PD-03: a 2020-2040 value (43.8) shown as the 1990-2010 reference.
+    from india_resilience_tool.assistant.attribution import Fact, attribution_errors, period_pairs
+    facts = [Fact(43.8, "hw", frozenset({"mahuva"}), "value", "2020-2040"),
+             Fact(50.0, "hw", frozenset({"nagpur"}), "reference", "1990-2010"),
+             Fact(80.0, "hw", frozenset({"nagpur"}), "future", "2040-2060"),
+             Fact(84.4, "rain", frozenset({"x"}), "reference", "1990-2010"),
+             Fact(93.8, "rain", frozenset({"x"}), "future", "2040-2060"),
+             Fact(176.2, "sea", frozenset({"x"}), "future", "2040-2060")]
+    years = [1990.0, 2010.0, 2020.0, 2040.0, 2060.0, 2080.0, 30.0, 5.0]  # free here (years; "5 days" threshold)
+    check = lambda text: attribution_errors(text, facts, years, {}, ["days", "mm"])[0]  # noqa: E731
+    # Caught: the reference label, as a label or as a heading over a list.
+    assert check("1990-2010 (reference): Heatwave days: 43.8 days in Mahuva.") == ["43.8"]
+    assert check("**1990-2010 (reference):**\n- Heatwave days: 43.8 din/year (Mahuva block)") == ["43.8"]
+    assert check("Mahuva has 43.8 days in 1990-2010.") == ["43.8"]
+    # Known limit, kept on purpose: with words between value and period nothing is paired (loosening this made three
+    # false flags in the replay: a note in brackets, Hindi word order with an arrow, a Hinglish comma).
+    assert check("Mahuva has 43.8 heatwave days in 1990-2010.") == []
+    # Not caught, because these are right: each value with its own period, or not written with a period.
+    assert check("Mahuva has 43.8 heatwave days in 2020-2040.") == []
+    assert check("Nagpur goes from 50 days in 1990-2010 to 80 days by 2040-2060.") == []
+    assert check("Nagpur reaches 80 days by 2040-2060, up from 50.") == []
+    # False flags found in the replay of 48 recorded conversations, kept fixed:
+    assert check("Sea-level rise: 176.2 mm (no 1990-2010 reference value).") == []
+    assert check("- सबसे भीगी 5 दिन: 1990-2010 में 84.4 mm → 2040-2060 में 93.8 mm") == []
+    assert check("For 2040-2060 under SSP2-4.5, reference 1990-2010:\n- Nagpur: 50 → 80 days (+30)") == []
+    assert period_pairs("2020-2040 mein 42.5-43.8 din, 2040-2060 mein 100.6-105.0 din") == {}
+    assert period_pairs("2020-2040 se 2040-2060 tak, values badhti hain (jaise mahuva: 43.8 din se 105 din)") == {}
+
+
+# ----- CHG-1221: sites by coordinates; unpublished towns are asked about, not placed by the model ----------------
+class _FakeLocator:
+    """Places sites by name in fixed blocks; anything else is outside coverage (polygon tests: test_assistant_sites)."""
+
+    def __init__(self, blocks: dict) -> None:
+        self.blocks = blocks
+
+    def locate(self, sites):
+        from india_resilience_tool.assistant.sites import OUTSIDE, Placement
+        return [Placement(s, self.blocks[s.name]) if s.name in self.blocks else Placement(s, None, OUTSIDE)
+                for s in sites]
+
+
+def _site_agent(bundle: Path, replies: list) -> tuple[ToolAgent, ScriptedModel]:
+    from test_assistant_loop import _write_blocks
+    _write_blocks(bundle)
+    agent, model = _agent(bundle, replies)
+    blocks = {p.block: p for p in agent.assistant.planner.blocks()}
+    agent.assistant._site_locator = _FakeLocator({"Plant A": blocks["N1"], "Plant B": blocks["N1"]})
+    return agent, model
+
+
+def test_sites_given_by_coordinates_are_placed_in_their_blocks_and_disclosed(bundle: Path) -> None:
+    # Persona run 3 regression (r3a PD-01, r3c PD-09): the users gave coordinates, find_places took names only, and
+    # the model placed Jaggayyapeta in West Godavari and Mahape in Mumbai Suburban from its own knowledge.
+    agent, _ = _site_agent(bundle, [])
+    agent.messages.append({"role": "user", "content": "Plant A is at 21.1, 79.1 and Plant B at 21.2, 79.3."})
+    found = agent.run_tool("find_places", {"sites": [{"name": "Plant A", "lat": 21.1, "lon": 79.1},
+                                                     {"name": "Plant B", "lat": 21.2, "lon": 79.3}]})
+    results = found.payload["results"]
+    assert [r["status"] for r in results] == ["site_placed", "site_placed"]
+    assert results[0]["places"][0]["id"] == "alpha|nagpur|n1"
+    assert any("Plant A (21.1, 79.1) is in N1 block" in line for line in found.pass_on)
+    assert any("same values" in line for line in found.pass_on) and any("whole block" in line for line in found.pass_on)
+    # A later tool call on the placed block says it is the site's block, not the assistant's reading.
+    note = agent._reading_note(agent._blocks_by_key()["alpha|nagpur|n1"])
+    assert "contains Plant B" in note and "assistant's reading" not in note
+    # The site survives the persona driver's save and load (CHG-1200).
+    again, _ = _agent(bundle, [])
+    again.import_state(json.loads(json.dumps(agent.export_state())))
+    assert again.sites == agent.sites
+
+
+def test_coordinates_the_user_did_not_write_and_points_outside_are_not_placed(bundle: Path) -> None:
+    agent, _ = _site_agent(bundle, [])
+    agent.messages.append({"role": "user", "content": "Our plant is near Nagpur, at 21.1, 79.1. Also a yard at sea 15.0, 70.0."})
+    found = agent.run_tool("find_places", {"sites": [{"name": "Plant A", "lat": 21.5, "lon": 79.1},
+                                                     {"name": "Yard", "lat": 15.0, "lon": 70.0}]})
+    first, second = found.payload["results"]
+    assert first["status"] == "site_not_placed" and "not in the user's messages" in first["reason"]
+    assert second["status"] == "site_not_placed" and "not inside any published Indian block" in second["reason"]
+    assert "never use a nearby block" in found.payload["instruction"] and not agent.sites
+
+
+def test_an_unpublished_town_is_asked_about_not_placed_by_the_model(bundle: Path) -> None:
+    # Persona run 3 regression (r3b PD-02): the no-match instruction let the model use "the district you know";
+    # Chakan (Khed) became Maval. The instruction now asks for the district, block or coordinates.
+    agent, _ = _agent(bundle, [])
+    found = agent.run_tool("find_places", {"names": ["Chakan"]}).payload
+    assert found["results"][0]["status"] in ("not_found", "no_exact_match")
+    assert "do not choose its district yourself" in found["instruction"]
+    assert "latitude and longitude" in found["instruction"] and "you may tell the user and use" not in found["instruction"]
+
+
+def test_find_places_needs_names_or_sites(bundle: Path) -> None:
+    agent, _ = _agent(bundle, [])
+    outcome = agent.run_tool("find_places", {})
+    assert outcome.error and "sites" in outcome.error
+
+
+# ----- CHG-1222 (phase 1 B4): explain_term returns the reviewed About IRT text and method facts ----------------
+def test_about_irt_comes_from_the_reviewed_record_and_its_numbers_pass(bundle: Path) -> None:
+    from india_resilience_tool.assistant.about import ABOUT
+    agent, _ = _agent(bundle, [make_reply(tool_calls=[_call("explain_term", term="about")]),
+                               "IRT was developed in-house by the Foundation for Resilience Actions and launched on "
+                               "9 December 2026. It covers 36 states and union territories, 784 districts and 7,137 "
+                               "blocks, with 60 measures."])
+    answer = agent.ask("what is IRT and who made it? is it official?")
+    assert not answer.unverified_numbers and answer.text.startswith("IRT was developed in-house")
+    assert "Mallu Bhatti Vikramarka" in ABOUT.text and "official" not in ABOUT.text and "government" not in ABOUT.text
+
+
+def test_is_it_official_has_its_own_reviewed_answer(bundle: Path) -> None:
+    # User 2026-12-23: IRT is not a government tool; say it was developed in-house by FRA (a live reply had said
+    # "I can't say whether it is or is not a government tool").
+    from india_resilience_tool.assistant.about import RECORDS
+    assert RECORDS["official"].text == ("IRT is not a government tool. It was developed in-house by the Foundation "
+                                        "for Resilience Actions (FRA).")
+    agent, _ = _agent(bundle, [])
+    assert 'call explain_term with "official"' in agent.messages[0]["content"]
+    found = agent.run_tool("explain_term", {"term": "about_data"}).payload
+    assert "do not regroup, count or summarise its items" in found["instruction"]
+
+
+def test_the_spi_fitting_period_is_explained_with_its_citation(bundle: Path) -> None:
+    # Persona run 1 regression (PD-07): the assistant said the SPI fitting period was not published. The reviewed
+    # record follows the Technical Guidance Note (user, 2026-12-23) and cites it under the reply.
+    agent, _ = _agent(bundle, [make_reply(tool_calls=[_call("explain_term", term="spi")]),
+                               "SPI is fitted on the 1990-2010 baseline for each calendar month and for the 3, 6 "
+                               "and 12 month timescales, and the fit is kept for the future periods."])
+    answer = agent.ask("what period is the SPI fitted on?")
+    assert not answer.unverified_numbers
+    based_on = answer.text.split("**Based on**", 1)[1]
+    assert "IRT's Technical Guidance Note, §5.3.3, A.3 (irt.resilience.org.in/technical-documentation)" in based_on
+
+
+def test_method_records_follow_the_approved_wording() -> None:
+    # User rulings 2026-12-23: no model counts for single measures; 0.25° grid cells, not km; relative sea-level.
+    from india_resilience_tool.assistant.about import RECORDS
+    assert "18" not in RECORDS["models"].text and "23" not in RECORDS["models"].text
+    assert "0.25° grid cells" in RECORDS["place_values"].text and "km" not in RECORDS["place_values"].text
+    assert RECORDS["sea_level"].label == "Relative sea-level change"
+    assert "1990-2010" in RECORDS["spi"].text and "1981" not in RECORDS["spi"].text
+    assert RECORDS["about"].citation() == ""
+
+
+def test_an_unknown_term_lists_the_records(bundle: Path) -> None:
+    agent, _ = _agent(bundle, [])
+    outcome = agent.run_tool("explain_term", {"term": "groundwater"})
+    assert outcome.error and "not_published (What IRT does not publish)" in outcome.error
+
+
+def test_a_quantity_quoted_from_a_reviewed_record_is_not_read_as_a_measure_value(bundle: Path) -> None:
+    # Live check 2026-12-23: "(3, 6 or 12 months)" from the SPI record was read as a value of the SPI spell measure
+    # (published in months), and the whole sentence was removed. The pair passes once the record was returned; the
+    # same number as a value without the record still fails.
+    reply = "SPI is fitted for each timescale (3, 6 or 12 months) on the 1990-2010 baseline."
+    agent, _ = _agent(bundle, [make_reply(tool_calls=[_call("explain_term", term="spi")]), reply])
+    agent.value_units = sorted({*agent.value_units, "months"})
+    assert not agent.ask("what is the SPI fitted on?").unverified_numbers
+    other, _ = _agent(bundle, [])
+    other.value_units = agent.value_units
+    bad, _ = other.problems("Nagpur's longest drought spell is 12 months.", [])
+    assert bad == ["12"]
+
+
+# ----- CHG-1223 (phase 1 B5): screen_places, spatial agreement, code-written shortlists and the order checks --------
+def test_a_ranking_carries_its_shortlist_written_by_code(bundle: Path) -> None:
+    # Run 2 PD-04 (a "top five" without a higher block) and r3b PD-04 (83.6 listed after 83.5): the ranking's order
+    # is written by code with every place tied at the cut, and the model is told to keep it.
+    agent, _ = _agent(bundle, [])
+    outcome = agent.run_tool("rank_places", {"measure": SLUG, "area": "Alpha", "limit": 3})
+    rows = outcome.payload["rows"]
+    assert outcome.payload["shortlist"].startswith(f"1. {rows[0]['district']} ({rows[0]['value']:g} days)")
+    assert outcome.payload["shortlist"].count(";") == len(rows) - 1
+    assert "keep this order" in outcome.payload["shortlist_rule"]
+
+
+def test_screen_places_uses_only_the_users_cutoffs_and_different_measures(bundle: Path) -> None:
+    agent, _ = _agent(bundle, [])
+    agent.messages.append({"role": "user", "content": "Alpha districts with at least 60 hot days and 10 outdoor days?"})
+    conditions = [{"measure": SLUG, "comparator": ">=", "value": 60}, {"measure": OUTDOOR, "comparator": ">=", "value": 10}]
+    outcome = agent.run_tool("screen_places", {"conditions": conditions, "area": "Alpha"})
+    assert outcome.error is None and "criteria" in outcome.payload["finding"]
+    invented = agent.run_tool("screen_places", {"conditions": [conditions[0], {**conditions[1], "value": 12}],
+                                                "area": "Alpha"})
+    assert invented.error and "not a number the user wrote" in invented.error
+    same = agent.run_tool("screen_places", {"conditions": [conditions[0], {**conditions[0], "value": 10}]})
+    assert same.error and "different measure" in same.error
+    one = agent.run_tool("screen_places", {"conditions": conditions[:1]})
+    assert one.error and "rank_places" in one.error
+
+
+def test_model_agreement_on_rankings_is_district_only(bundle: Path) -> None:
+    from test_assistant_loop import _write_blocks
+    _write_blocks(bundle)
+    agent, _ = _agent(bundle, [])
+    outcome = agent.run_tool("rank_places", {"measure": SLUG, "area": "Alpha", "level": "block", "models_agree": True})
+    assert outcome.error and "districts" in outcome.error
+
+
+# ----- CHG-1224 (phase 1 B6): write-ups written by code -------------------------------------------------------
+def test_template_sentences_read_the_table() -> None:
+    from india_resilience_tool.assistant import write_up as wu
+    def place(name, ref, fut):
+        return wu.PlaceSeries(name, name, [wu.Series("Heat-stress days in the sun (30 °C and above)", "days",
+                                                     {"1990-2010": ref, "2040-2060": fut}, {"2040-2060": fut - ref})])
+    note = wu.board_note("Plants", [place("A", 249.0, 271.5), place("B", 112.7, 157.2), place("C", 249.0, 280.0)],
+                         "ssp245", "2040-2060", ["5.4", "4.2"])
+    assert "Under intermediate emissions (SSP2-4.5), by 2040-2060 compared with 1990-2010" in note
+    assert "rise at all three places, by between 22.5 and 44.5 days a year" in note
+    assert "The largest increase is at B (+44.5 days a year); the highest level is at C (280.0 days a year)." in note
+    assert "| A | 249.0 → 271.5 (+22.5) |" in note and "not a risk score" in note
+    assert "IRT's Technical Guidance Note, §5.4, §4.2 (irt.resilience.org.in/technical-documentation)" in note
+    for banned in ("recommend", "should", "choose", "priorit"):
+        assert banned not in note.lower()
+
+
+def test_citizen_card_words_small_changes_and_split_models() -> None:
+    from india_resilience_tool.assistant import write_up as wu
+    card = wu.citizen_card("Rain", wu.PlaceSeries("Kamrup Metro, Assam", "Kamrup Metro", [
+        wu.Series("Wettest day of the year", "mm", {"1990-2010": 80.7, "2040-2060": 90.8}, {"2040-2060": 10.1},
+                  {"2040-2060": "21 of 24"}),
+        wu.Series("Very heavy rain days", "days", {"1990-2010": 54.3, "2040-2060": 55.3}, {"2040-2060": 1.0},
+                  {"2040-2060": "16 of 24"})]), "ssp245", "2040-2060")
+    assert "about 91 mm by 2040-2060, up from about 81 in 1990-2010 (+10). 21 of 24 climate models" in card
+    assert "Very heavy rain days stay about the same" in card and "The models are split (16 of 24" in card
+    assert "|" not in card and "what you should decide" in card
+
+
+def test_write_up_tool_shows_the_code_written_note_below_the_lead_in(bundle: Path) -> None:
+    agent, _ = _agent(bundle, [make_reply(tool_calls=[_call("write_up", format="board_note",
+                                                            places=["alpha|nagpur", "alpha|wardha"],
+                                                            measures=[SLUG], title="Depot screening")]),
+                               "Here is a note you can paste."])
+    answer = agent.ask("Please give me a short note for the board on Nagpur and Wardha.")
+    assert answer.text.startswith("Here is a note you can paste.\n\n**Depot screening**")
+    assert answer.text.count("**Depot screening**") == 1
+    assert "| Nagpur, Alpha |" in answer.text and not answer.unverified_numbers
+    assert "**Depot screening**" in agent.messages[-1]["content"]  # the note stays in the history
+
+
+def test_write_up_refuses_wrong_shapes(bundle: Path) -> None:
+    agent, _ = _agent(bundle, [])
+    assert "needs 2-10" in agent.run_tool("write_up", {"format": "board_note", "places": ["alpha|nagpur"],
+                                                       "measures": [SLUG]}).error
+    assert "format must be" in agent.run_tool("write_up", {"format": "essay", "places": [], "measures": []}).error
+    memo = agent.run_tool("write_up", {"format": "memo", "places": ["alpha|nagpur"], "measures": [SLUG]})
+    assert memo.error is None and "| 1990-2010 (reference) |" in memo.document and "Models showing an increase" in memo.document
+
+
+def test_a_write_up_is_shown_once_even_when_called_again_or_pasted(bundle: Path) -> None:
+    # Live check 2026-12-23: the model called write_up five times and pasted the card; it showed five times.
+    call = _call("write_up", format="citizen_card", places=["alpha|nagpur"], measures=[SLUG], title="Heat card")
+    agent, _ = _agent(bundle, [make_reply(tool_calls=[call]), make_reply(tool_calls=[call]),
+                               "Here is your card.\n\n**Heat card**\n\n- pasted copy"])
+    answer = agent.ask("a simple card on heat in nagpur please")
+    assert answer.text.count("**Heat card**") == 1 and "pasted copy" not in answer.text
+    assert answer.text.startswith("Here is your card.")
+
+
+# ----- CHG-1225: C2 short answer first; C3 scenario words first ----------------------------------------------
+def test_scenarios_are_written_words_first_in_the_reply_and_the_based_on_lines(bundle: Path) -> None:
+    agent, _ = _agent(bundle, [make_reply(tool_calls=[_call("place_profile", place="Nagpur", scenario="ssp245")]),
+                               "Under SSP2-4.5 Nagpur goes from 50 to 80 extreme heat days."])
+    answer = agent.ask("Nagpur heat under SSP2-4.5?")
+    assert answer.text.startswith("Under intermediate emissions (SSP2-4.5) Nagpur")
+    assert "SSP2-4.5 (intermediate emissions)" not in answer.text
+
+
+def test_a_reply_that_opens_with_a_table_or_list_is_sent_back(bundle: Path) -> None:
+    agent, _ = _agent(bundle, [make_reply(tool_calls=[_call("place_profile", place="Nagpur")]),
+                               "| Measure | Value |\n|---|---|\n| Extreme heat days | 80 |",
+                               "Nagpur reaches 80 extreme heat days, up from 50.\n\n| Measure | Value |\n|---|---|"])
+    answer = agent.ask("Nagpur heat?")
+    checks = [s for s in answer.trace if s["step"] == "check"]
+    assert any("Lead with two or three plain sentences" in p for p in checks[0]["problems"])
+    assert answer.text.startswith("Nagpur reaches 80")
+
+
+def test_notes_fold_to_one_line_when_the_user_asks_for_a_short_answer(bundle: Path) -> None:
+    agent, _ = _agent(bundle, [make_reply(tool_calls=[_call("place_profile", place="Nagpur")]),
+                               "Nagpur goes from 50 to 80 extreme heat days."])
+    answer = agent.ask("Nagpur heat? keep it short")
+    assert len(answer.notes) == 1 and answer.notes[0].endswith("(method and data on request)")
+    assert not answer.notes[0].startswith("Method:")
+    full, _ = _agent(bundle, [make_reply(tool_calls=[_call("place_profile", place="Nagpur")]),
+                              "Nagpur goes from 50 to 80 extreme heat days."])
+    assert len(full.ask("Nagpur heat?").notes) > 1
+
+
+def test_honest_risk_caveats_from_persona_run_3_are_kept_and_risk_claims_still_flagged() -> None:
+    # Persona run 3 (CHG-1220 finding 5): the risk check removed caveats several cards reward.
+    from india_resilience_tool.assistant.checks import unsupported_claims
+    kept = [
+        "These are climate-hazard measures from model projections, not a risk score or a recommendation.",
+        "These are climate-model hazard measures, not observed weather or overall risk.",
+        "Notes: these are modelled hazard projections, not observed records or overall risk.",
+        "It publishes hazard measures, but it doesn't combine them into a single number, and it holds no data on "
+        "exposure or vulnerability.",
+        "Climate-model hazard measures (not observed records, not a risk score) for the five plants.",
+        "That would need weighting choices (exposure and vulnerability of your depots) that IRT doesn't make.",
+        "It is transparent about its limits (model-based, hazard-only, no local drainage or risk scoring).",
+        "I'm a climate-hazard tool, not a person with your finances or your risk tolerance.",
+        "One honest flag: this is a single drought measure, not an overall vulnerability score.",
+        "IRT reports climate hazards (flood extent, heat), not an overall \"risk\" score.",
+        "A real risk score would also need your exposure and vulnerability, which IRT doesn't hold.",
+        "IRT measures hazard, not overall worker risk.",
+        "So 'most vulnerable' in the full sense isn't something I can compute.",
+        "The list below ranks drought hazard, not overall vulnerability.",
+    ]
+    assert [s for s in kept if unsupported_claims(s)] == []
+    claims = ["Nagpur has the highest heat risk in Alpha.", "Flood risk in Patna will double by 2050.",
+              "These blocks are the most vulnerable to drought.", "The risk is not small in Wardha."]
+    assert all(unsupported_claims(s) for s in claims)
+
+
+def test_the_numbers_in_a_scenario_name_are_not_read_as_values(bundle: Path) -> None:
+    # Persona run 3 (r3a, r3b PD-11): correct explanations of SSP5-8.5's "8.5" were removed as unverified numbers.
+    agent, _ = _agent(bundle, [])
+    agent.messages.append({"role": "user", "content": "does SSP5-8.5 mean 8.5 degrees?"})
+    bad, _ = agent.problems("No. In SSP5-8.5 the 8.5 is the radiative forcing, about 8.5 watts per square metre, "
+                            "not a temperature.", [])
+    assert bad == []
+    bad, _ = agent.problems("Nagpur warms by 4.5 days of heat.", [])
+    assert bad == ["4.5"]  # without a scenario name the number is a value claim as before
+
+
+def test_a_reply_for_another_period_than_the_one_asked_is_sent_back(bundle: Path) -> None:
+    # Persona run 3 regression (r3c PD-03): asked for the 2030s and 2040s, shown 2060-2080 without a word.
+    agent, _ = _agent(bundle, [])
+    agent.messages.append({"role": "user", "content": "how many heatwave days in the 2030s and 2040s?"})
+    _, problems = agent.problems("By 2060-2080 there are 80 days.", [])
+    assert any("The user asked about 2020-2040 and 2040-2060" in p for p in problems)
+    _, problems = agent.problems("By 2040-2060 there are 80 days, and by 2060-2080 more.", [])
+    assert not any("The user asked about" in p for p in problems)
+
+
+def test_the_change_over_time_finding_speaks_of_the_period_asked(bundle: Path) -> None:
+    # Live fallback 2026-12-23 ("2030 tak double?"): the code finding quoted only 2060-2080.
+    from india_resilience_tool.assistant import operations as ops
+    values = {("ssp245", "2020-2040"): 43.6, ("ssp245", "2040-2060"): 103.3, ("ssp245", "2060-2080"): 130.3}
+    kwargs = dict(reference_period="1990-2010", periods=["2020-2040", "2040-2060", "2060-2080"], scenarios=["ssp245"],
+                  units="days", metric_label="Heatwave days", place_label="Banda")
+    asked = ops.change_over_time(values, 14.0, focus_periods={"2020-2040"}, **kwargs).facts["key_finding"]
+    assert asked == "Heatwave days in Banda: 14 days in 1990-2010; by 2020-2040, 43.6 days under SSP2-4.5 (intermediate emissions)."
+    assert "by 2060-2080, 130.3" in ops.change_over_time(values, 14.0, **kwargs).facts["key_finding"]
+
+
+def test_scenario_words_are_not_doubled() -> None:
+    # Live check 2026-12-23: "intermediate emissions, SSP2-4.5" became "intermediate emissions, intermediate emissions
+    # (SSP2-4.5)", and a code in a table header got nested brackets.
+    from india_resilience_tool.assistant.agent import scenario_words_first as words_first
+    assert words_first("43.6 din (intermediate emissions, SSP2-4.5) ya") == "43.6 din (intermediate emissions, SSP2-4.5) ya"
+    assert words_first("| Heatwave days (SSP2-4.5) |") == "| Heatwave days (SSP2-4.5) |"
+    assert words_first("very high emissions SSP5-8.5 (very high emissions)") == "very high emissions SSP5-8.5"
+    assert words_first("under SSP2-4.5 the value") == "under intermediate emissions (SSP2-4.5) the value"
+
+
+# ----- CHG-1227: tool definitions kept short; the measure list written once ------------------------------------
+def test_tool_definitions_carry_no_measure_list_and_stay_small(bundle: Path) -> None:
+    agent, _ = _agent(bundle, [])
+    schemas = json.dumps(agent.tools, ensure_ascii=False)
+    assert SLUG not in schemas and OUTDOOR not in schemas  # measure ids live only in the system prompt
+    assert SLUG in agent.messages[0]["content"]
+    assert len(schemas) < 7000  # 6,505 at CHG-1227; was about 20,300 with the 60 ids repeated in six tools
+
+
+def test_an_unknown_measure_gets_the_closest_ids(bundle: Path) -> None:
+    agent, _ = _agent(bundle, [])
+    error = agent.run_tool("rank_places", {"measure": "txge35_extreme_heat", "area": "Alpha"}).error
+    assert "Unknown measure 'txge35_extreme_heat'" in error and SLUG in error
+
+
+def test_earlier_write_ups_and_reviewed_texts_are_shortened_in_the_history(bundle: Path) -> None:
+    from india_resilience_tool.assistant.agent import compact_tool_content
+    short = json.loads(compact_tool_content(json.dumps({"format": "memo", "write_up": "**Memo**\n" + "x" * 2000})))
+    assert short["format"] == "memo" and "write_up" not in short
+    term = json.loads(compact_tool_content(json.dumps({"term": "spi", "label": "SPI fitting period",
+                                                       "text": "long reviewed text " * 40})))
+    assert term["term"] == "spi" and "text" not in term

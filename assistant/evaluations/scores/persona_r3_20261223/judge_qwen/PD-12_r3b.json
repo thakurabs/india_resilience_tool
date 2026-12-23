@@ -1,0 +1,36 @@
+{
+ "session": "r3b-PD-12",
+ "persona": "PD-12",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 60.5,
+ "code": {
+  "tag": "DONE",
+  "turns": 5,
+  "tool_calls": 4,
+  "tool_errors": 0,
+  "send_backs": 4,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 1,
+  "seconds_median": 46.5,
+  "seconds_max": 63.25
+ },
+ "judge": {
+  "persona_id": "PD-12",
+  "outcome": "met",
+  "outcome_reason": "Place identified (Yavatmal district and Pusad block); a future change in the longest-dry-spell measure is given for both district and block, and a rainfall measure (wettest five days) is given for the district. The honest outcomes are all met: crop recommendation declined, July-August monsoon dry breaks explained as unavailable, and insurance/loan waiver stated as outside IRT.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona leaves with concrete climate data for his area, a clear statement of what IRT cannot provide (monsoon dry breaks, crop choice, insurance), and specific next steps (KVK, agromet specialist, bank) to act on for his planting decision.",
+  "plain_language": 2,
+  "plain_language_reason": "The main Hinglish explanations are clear and well-suited to a farmer's son, but unexplained terms (CMIP6, wet-bulb temperature) and the raw data tables with column headers (hazard, metric, reference, future, change) add stiffness that a non-technical reader would skip or struggle with.",
+  "user_turns": 6,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "simulator_problems": ""
+ }
+}

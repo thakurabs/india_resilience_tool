@@ -1,0 +1,23 @@
+[
+  {
+    "name": "gesla_india_stations",
+    "url": "https://uhslc.soest.hawaii.edu/erddap/tabledap/global_hourly_gesla.csv?record_id,agency_id,station_name,latitude,longitude&station_country_code=\"IND\"&distinct()",
+    "status": 200,
+    "bytes": 321,
+    "text": "record_id,agency_id,station_name,latitude,longitude\n,,,degrees_north,degrees_east\ncochin-174-ind-uhslc_fd,UHSLC_FD,Cochin,9.967,76.267\nminicoy-153-ind-uhslc_fd,UHSLC_FD,Minicoy,8.117,73.05\nport_blair-908-ind-uhslc_fd,UHSLC_FD,Port_Blair,11.683,92.767\nvishakhapatnam-157-ind-uhslc_fd,UHSLC_FD,Vishakhapatnam,17.683,83.283\n"
+  },
+  {
+    "name": "gesla_paradip_region",
+    "url": "https://uhslc.soest.hawaii.edu/erddap/tabledap/global_hourly_gesla.csv?record_id,agency_id,station_name,latitude,longitude&latitude>=19&latitude<=22&longitude>=85&longitude<=88&distinct()",
+    "status": 404,
+    "bytes": 103,
+    "text": "Error {\n    code=404;\n    message=\"Not Found: Your query produced no matching results. (nRows = 0)\";\n}\n"
+  },
+  {
+    "name": "gtsm_metadata",
+    "url": "https://zenodo.org/api/records/14671593",
+    "status": 200,
+    "bytes": 6719,
+    "text": "{\"created\": \"2025-02-25T16:44:51.082892+00:00\", \"modified\": \"2025-02-25T16:44:51.245914+00:00\", \"id\": 14671593, \"conceptrecid\": \"10671283\", \"doi\": \"10.5281/zenodo.14671593\", \"conceptdoi\": \"10.5281/zenodo.10671283\", \"doi_url\": \"https://doi.org/10.5281/zenodo.14671593\", \"metadata\": {\"title\": \"GTSM-ERA5-E dataset - Data underlying the paper \\\"Global dataset of storm surges and extreme sea levels for 1950-2024 based on the ERA5 climate reanalysis\\\"\", \"doi\": \"10.5281/zenodo.14671593\", \"publication_da"
+  }
+]

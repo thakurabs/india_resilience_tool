@@ -1,0 +1,7 @@
+change_id: CHG-0806
+parent_spec: paradip_experiment.yml
+parent_config: ../../scratch/coastal/paradip_reference_cases_20261104/rp100_no_slr/config.json
+work_dir: ../../scratch/coastal/paradip_channel_beds_20261105_v2
+cases:
+- {name: channel_bed_2m, kind: channel_bed, depth_m: 2}
+- {name: channel_bed_10m, kind: channel_bed, depth_m: 10}

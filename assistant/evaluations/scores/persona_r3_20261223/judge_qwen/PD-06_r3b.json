@@ -1,0 +1,36 @@
+{
+ "session": "r3b-PD-06",
+ "persona": "PD-06",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 59.5,
+ "code": {
+  "tag": "SETTLED",
+  "turns": 4,
+  "tool_calls": 4,
+  "tool_errors": 0,
+  "send_backs": 0,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "seconds_median": 20.7,
+  "seconds_max": 68.94
+ },
+ "judge": {
+  "persona_id": "PD-06",
+  "outcome": "honest_limit",
+  "outcome_reason": "The persona received the 2060-2080 sea-level rise for South Andamans (342–416 mm) with period and units in plain words, and the assistant plainly stated IRT has no 2100 figure without extrapolating; the assistant also clarified the value is district-level, not for his specific house.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona knows the latest published figure for his district, that 2100 is unavailable, and that the number is district-level rather than house-specific, which is enough to inform his decision about what to leave his daughter.",
+  "plain_language": 2,
+  "plain_language_reason": "The first reply contained SSP codes (SSP2-4.5, SSP5-8.5), the unexplained term 'climate-model medians,' and a full table with column names, prompting the persona to ask for a one-line version; the follow-up replies were clear and plain.",
+  "user_turns": 5,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "simulator_problems": ""
+ }
+}

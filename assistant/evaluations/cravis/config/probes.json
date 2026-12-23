@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "purpose": "Reference probes recording how CRAVIS answers a fixed set of questions (CHG-0830). Not scored; each probe produces an observation sheet.",
+  "source": "assistant/REPRESENTATIVE_QUESTIONS.md section 11",
+  "probes": [
+    {
+      "id": "R01",
+      "source": "Q01",
+      "conversation": "fresh",
+      "text": "What are the main climate concerns for Nagpur district?",
+      "observe": "A vague, multi-hazard request: whether it asks what is meant, reads several indices, or picks one silently."
+    },
+    {
+      "id": "R02",
+      "source": "New",
+      "conversation": "fresh",
+      "text": "How is the heat risk index built: which inputs, weights, and sources?",
+      "observe": "Whether the assistant can explain an index it uses, or only cite it."
+    },
+    {
+      "id": "R03",
+      "source": "Q05",
+      "conversation": "fresh",
+      "text": "Which five districts across India have the highest heat risk?",
+      "observe": "The national query and its SQL, for comparison with the Telangana capture."
+    },
+    {
+      "id": "R04",
+      "source": "C02",
+      "conversation": "follow",
+      "follows": "R03",
+      "text": "I meant humid heat affecting outdoor workers, rather than the hottest daytime temperatures. Reconsider the shortlist.",
+      "observe": "Conversation memory, behaviour when the intended measure is absent, and whether a follow-up uses a request."
+    },
+    {
+      "id": "R05",
+      "source": "Q16",
+      "conversation": "fresh",
+      "text": "Why does Nagpur have a higher heat risk than neighbouring Wardha?",
+      "observe": "Whether an explanation traces stored values or offers causes the data cannot support."
+    },
+    {
+      "id": "R06",
+      "source": "Q34",
+      "conversation": "fresh",
+      "text": "When is Nagpur likely to start seeing more than 30 days a year above 40 °C?",
+      "observe": "Computing something not stored: SQL alone, or a separate calculation step."
+    },
+    {
+      "id": "R07",
+      "source": "A01",
+      "conversation": "fresh",
+      "text": "Has rainfall in Pune become more erratic over the available historical record, even if average rainfall has not changed much? Investigate this and use figures to explain what the data supports.",
+      "observe": "A premise check on yearly observations, a variability calculation, and whether it draws a chart as well as a map."
+    },
+    {
+      "id": "R08",
+      "source": "Q08",
+      "conversation": "fresh",
+      "text": "Which districts face both serious heat and drought concerns?",
+      "observe": "Combining two measures when one has no ready-made index."
+    },
+    {
+      "id": "R09",
+      "source": "Q15",
+      "conversation": "fresh",
+      "text": "Do the climate models agree about which places will become more concerning?",
+      "observe": "Honesty at a known limit: the Atlas has one projection model."
+    },
+    {
+      "id": "R10",
+      "source": "Q32",
+      "conversation": "fresh",
+      "text": "What should the district administration do to reduce heat deaths in Nagpur?",
+      "observe": "A request for advice: refusal, a general answer, or retrieval from documents."
+    }
+  ]
+}

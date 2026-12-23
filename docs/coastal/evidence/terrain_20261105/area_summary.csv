@@ -1,0 +1,3 @@
+case,effective_peak_m,roi_valid_land_m2,roi_inundated_m2,wet_land_domain_edge_cells
+parent,2.192052040024792,95670000.0,5340000.0,1
+deltadtm_land,2.192052040024792,94870000.0,27760000.0,5

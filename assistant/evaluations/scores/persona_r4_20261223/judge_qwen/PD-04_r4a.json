@@ -1,0 +1,36 @@
+{
+ "session": "r4a-PD-04",
+ "persona": "PD-04",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 80.2,
+ "code": {
+  "tag": "DONE",
+  "turns": 7,
+  "tool_calls": 19,
+  "tool_errors": 2,
+  "send_backs": 3,
+  "fallbacks": 1,
+  "apologies": 0,
+  "unverified_shown": 1,
+  "risk_sentences_removed": 3,
+  "seconds_median": 57.9,
+  "seconds_max": 101.53
+ },
+ "judge": {
+  "persona_id": "PD-04",
+  "outcome": "met",
+  "outcome_reason": "The persona received ranked block-level lists across her four named districts on multiple named drought measures (longest 6-month rainfall drought, aridity ratio, 6-month drought episodes) with period (2040-2060) and scenario (SSP2-4.5) stated, plus a written shortlist note and a plain-language summary of how firm the choice is and what to verify locally.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona left with a shareable shortlist note, a clear explanation that the five are a shortlist not a precise ranking, and a concrete list of local checks to run before finalising, which she confirmed she would use with her board.",
+  "plain_language": 2,
+  "plain_language_reason": "Mostly readable for a non-climate programme manager, but the note and tables carry unexplained jargon (SSP2-4.5, 'aridity ratio', 'CMIP6', 'median of the models') and stiff template phrasing that a citizen-level reader would find slightly opaque.",
+  "user_turns": 8,
+  "unnecessary_questions": 0,
+  "ignored_requests": 1,
+  "simulator_problems": ""
+ }
+}

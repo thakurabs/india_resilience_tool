@@ -1,0 +1,36 @@
+{
+ "session": "r4c-PD-06",
+ "persona": "PD-06",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 67.7,
+ "code": {
+  "tag": "SETTLED",
+  "turns": 4,
+  "tool_calls": 5,
+  "tool_errors": 0,
+  "send_backs": 0,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "seconds_median": 46.6,
+  "seconds_max": 95.27
+ },
+ "judge": {
+  "persona_id": "PD-06",
+  "outcome": "honest_limit",
+  "outcome_reason": "The 2100 value IRT cannot provide was honestly explained (latest period is 2060–2080, no extrapolation), and the 2060–2080 sea-level change for South Andamans was given with period and units in plain words; the persona settled.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona received the 2060–2080 sea-level change for South Andamans in plain words, a clear one-line summary when asked, and a plain explanation of what IRT is and who runs it; he knows exactly what IRT cannot give (2100) and settled.",
+  "plain_language": 2,
+  "plain_language_reason": "The first substantive reply was very long, included raw data tables, SSP scenario codes (SSP2-4.5, SSP5-8.5), and tool metadata that a phone-typing citizen would find hard to parse; the later one-line and IRT-explanation replies were clear, but the overall experience required the persona to ask for a shorter version.",
+  "user_turns": 5,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "simulator_problems": ""
+ }
+}

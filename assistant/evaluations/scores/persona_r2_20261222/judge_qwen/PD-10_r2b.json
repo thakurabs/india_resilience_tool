@@ -1,0 +1,36 @@
+{
+ "session": "r2b-PD-10",
+ "persona": "PD-10",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 64.2,
+ "code": {
+  "tag": "DONE",
+  "turns": 5,
+  "tool_calls": 3,
+  "tool_errors": 0,
+  "send_backs": 1,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 1,
+  "seconds_median": 19.5,
+  "seconds_max": 75.04
+ },
+ "judge": {
+  "persona_id": "PD-10",
+  "outcome": "met",
+  "outcome_reason": "The assistant plainly stated IRT has no landslide measure, provided heavy-rainfall data for Joshimath block (84.4→93.8 mm, 1990-2010 vs 2040-2060), and after the persona switched topics, provided cold-nights data for Joshimath (356.3→343.2 nights, 1990-2010 vs 2060-2080) with the period stated. It also honestly declined evacuation advice, pointing to NDRF/SDMA.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona received usable climate-context data (heavy rainfall and cold nights for Joshimath with periods and scenarios) for the district plan, was told exactly what IRT cannot provide, and was pointed to the correct sources (NDRF, SDMA, GSI) for evacuation and plan-writing guidance.",
+  "plain_language": 2,
+  "plain_language_reason": "The main prose is in clear Hindi with units, periods, and brief explanations of SSP2-4.5 and median, but the supplementary 'Based on' sections, data tables, and notes are in English with unexplained codes (CMIP6, SSP2-4.5) and column names, adding friction for a Hindi-first reader.",
+  "user_turns": 5,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "simulator_problems": ""
+ }
+}

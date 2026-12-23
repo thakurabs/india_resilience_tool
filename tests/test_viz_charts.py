@@ -141,50 +141,26 @@ def test_build_scenario_comparison_panel_for_row() -> None:
     assert panel.shape[0] == 3
 
 
-def test_build_scenario_comparison_panel_for_aqueduct_tokens() -> None:
-    row = pd.Series(
-        {
-            "aq_water_stress__historical__1979-2019__mean": 0.6,
-            "aq_water_stress__bau__2030__mean": 0.8,
-            "aq_water_stress__opt__2050__mean": 0.7,
-            "aq_water_stress__pes__2080__mean": 1.1,
-        }
-    )
+def test_build_scenario_comparison_panel_excludes_offline_atlas_scenarios() -> None:
+    scenario_values = {"historical": 0.6, "ssp245": 0.8, "bau": 0.9, "opt": 0.7, "pes": 1.1}
+    period = "1990-2010"
+    metric = "example_metric"
     schema_items = [
         {
-            "metric": "aq_water_stress",
-            "scenario": "historical",
-            "period": "1979-2019",
+            "metric": metric,
+            "scenario": scenario,
+            "period": period,
             "stat": "mean",
-            "column": "aq_water_stress__historical__1979-2019__mean",
-        },
-        {
-            "metric": "aq_water_stress",
-            "scenario": "bau",
-            "period": "2030",
-            "stat": "mean",
-            "column": "aq_water_stress__bau__2030__mean",
-        },
-        {
-            "metric": "aq_water_stress",
-            "scenario": "opt",
-            "period": "2050",
-            "stat": "mean",
-            "column": "aq_water_stress__opt__2050__mean",
-        },
-        {
-            "metric": "aq_water_stress",
-            "scenario": "pes",
-            "period": "2080",
-            "stat": "mean",
-            "column": "aq_water_stress__pes__2080__mean",
-        },
+            "column": f"{metric}__{scenario}__{period}__mean",
+        }
+        for scenario in scenario_values
     ]
+    row = pd.Series({item["column"]: scenario_values[item["scenario"]] for item in schema_items})
 
-    panel = build_scenario_comparison_panel_for_row(row, schema_items, "aq_water_stress", "mean")
-    assert not panel.empty
-    assert panel["scenario"].astype(str).tolist() == ["historical", "bau", "opt", "pes"]
-    assert panel["period"].astype(str).tolist() == ["1979-2019", "2030", "2050", "2080"]
+    panel = build_scenario_comparison_panel_for_row(row, schema_items, metric, "mean")
+
+    assert panel["scenario"].astype(str).tolist() == ["historical", "ssp245"]
+    assert panel["value"].tolist() == [0.6, 0.8]
 
 
 def test_make_scenario_comparison_figure_smoke() -> None:

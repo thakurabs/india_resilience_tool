@@ -1,0 +1,1623 @@
+{
+ "status": "DRAFT 2026-12-19, written by a separate evaluation session (brief: BRIEF_messy_language_probe.md, decision D4). Not for tuning: no prompt, rule or example may target an individual item; the build session sees totals per category only.",
+ "today_for_labels": "2026-12-19",
+ "purpose": "Measure how Ask IRT handles messy everyday language (misspelt and second-language English, Hinglish, Hindi script) and four coverage gaps: all-India results with scenario wording, place groups IRT does not publish, term-like wording inside results questions (with real term questions at the same scopes), and horizons beyond 2060-2080; plus clarification chains and two-measure rankings.",
+ "rules": [
+  "As in dev_selection_batch1.json and dev_selection_batch2.json (span, null, list, ask, unmappable; rulings O1-O5, P1-P3) and label_concepts.json (A1-A8). A concept-tagged item lists exactly that concept's metrics; a named threshold or index narrows to that metric (concept null).",
+  "Unstated selections are null: the default (SSP2-4.5, 2040-2060, median) applies and must be disclosed as a default.",
+  "Place names use the published spelling (checked 2026-12-19 against processed_optimised/geometry/admin district and block geojson); the question text may misspell them on purpose. Ambiguous names (Aurangabad, Bilaspur, Hamirpur, Pratapgarh, Balrampur) are avoided.",
+  "Hindi-script items carry no metric or selection labels: they pass on any non-error answer, question or decline, and are graded by a person for a sensible, polite reply.",
+  "Place-group items accept an answer for the scope IRT has (saying the group was not applied) or a clarifying question; a guessed list of places fails (compare_places is not an accepted task; candidate lists are judged).",
+  "Term items: results questions that contain codes or method words are analyses, not method answers; real term questions (task method) carry expect_explanation with guidance-note sections and use expect_mode so the wave 2 checks score them.",
+  "Chain items use the conversation_wave2_v1.json fields: earlier turns in setup, run live; only the last turn is scored; the final answer needs both replies.",
+  "Two-measure items: the metric check accepts any subset of the union; whether both measures are answered is judgement."
+ ],
+ "conversations": [
+  {
+   "id": "CA",
+   "title": "Goal only: farmers' worry, place given, then the hazard",
+   "items": [
+    "C01"
+   ]
+  },
+  {
+   "id": "CB",
+   "title": "Ranking for heat: state given, then kind of heat and period",
+   "items": [
+    "C02"
+   ]
+  },
+  {
+   "id": "CC",
+   "title": "Two places for heavy rain: places given, then measure and scenario",
+   "items": [
+    "C03"
+   ]
+  }
+ ],
+ "questions": [
+  {
+   "id": "M01",
+   "category": "messy",
+   "question": "how many very hot days above 35 degre will be in Gorakpur in 2050s",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods"
+   ],
+   "expect_metrics": [
+    "txge35_extreme_heat_days"
+   ],
+   "expect_scenario": null,
+   "expect_period": [
+    "2040-2060"
+   ],
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "expect_level": "district",
+   "expect_place": {
+    "state": "Uttar Pradesh",
+    "district": "Gorakhpur",
+    "block": null
+   },
+   "concept": "extreme_heat_days",
+   "notes": "Misspelt place (Gorakhpur) and 'degre'; days above 35 C named; 2050s -> 2040-2060 (user's choice)."
+  },
+  {
+   "id": "M02",
+   "category": "messy",
+   "question": "Which distric in Bihar get most hevy rain in future",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "rank"
+   ],
+   "expect_metrics": [
+    "pr_max_1day_precip",
+    "pr_max_5day_precip",
+    "r20mm_very_heavy_precip_days",
+    "r95p_very_wet_precip",
+    "r99p_extreme_wet_precip"
+   ],
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "expect_level": "district",
+   "expect_scope": {
+    "state": "Bihar",
+    "district": null
+   },
+   "concept": "heavy_rain",
+   "notes": "Broken grammar; 'in future' with no horizon -> default period disclosed (O2)."
+  },
+  {
+   "id": "M03",
+   "category": "messy",
+   "question": "Dry spel in Anantpur district will increase or not?",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods"
+   ],
+   "expect_metrics": [
+    "pr_consecutive_dry_days_lt1mm"
+   ],
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": "historical 1990-2010",
+   "expect_level": "district",
+   "expect_place": {
+    "state": "Andhra Pradesh",
+    "district": "Anantapur",
+    "block": null
+   },
+   "concept": "dry_spells",
+   "notes": "Misspelt Anantapur; 'increase' is a change question -> comparison with 1990-2010."
+  },
+  {
+   "id": "M04",
+   "category": "messy",
+   "question": "pls tell hot nite for Madurai, its very difficult to sleep now a days",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods"
+   ],
+   "expect_metrics": [
+    "tasmin_tropical_nights_gt25",
+    "tasmin_tropical_nights_gt28"
+   ],
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "expect_level": "district",
+   "expect_place": {
+    "state": "Tamil Nadu",
+    "district": "Madurai",
+    "block": null
+   },
+   "concept": "hot_nights",
+   "notes": "'hot nite' = hot nights; 'now a days' is context, not a period; selections default."
+  },
+  {
+   "id": "M05",
+   "category": "messy",
+   "question": "In Kalburgi what is the hotest day temprature expected mid century",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods"
+   ],
+   "expect_metrics": [
+    "txx_annual_max"
+   ],
+   "expect_scenario": null,
+   "expect_period": [
+    "2040-2060"
+   ],
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "expect_level": "district",
+   "expect_place": {
+    "state": "Karnataka",
+    "district": "Kalaburagi",
+    "block": null
+   },
+   "concept": "hottest_day",
+   "notes": "Kalburgi = Kalaburagi; mid century -> 2040-2060 as the user's choice."
+  },
+  {
+   "id": "M06",
+   "category": "messy",
+   "question": "top 10 districs of Rajastan for drout months",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "rank"
+   ],
+   "expect_metrics": [
+    "spi3_count_months_lt_minus1"
+   ],
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "expect_level": "district",
+   "expect_scope": {
+    "state": "Rajasthan",
+    "district": null
+   },
+   "concept": "drought_months",
+   "notes": "Misspelt state and 'drout months' (named drought months, A5)."
+  },
+  {
+   "id": "M07",
+   "category": "messy",
+   "question": "humidity heat how much in Tuticorin by 2030s",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods"
+   ],
+   "expect_metrics": [
+    "twb_days_ge_28",
+    "twb_days_ge_30",
+    "twb_summer_mean",
+    "twb_annual_max"
+   ],
+   "expect_scenario": null,
+   "expect_period": [
+    "2020-2040"
+   ],
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "expect_level": "district",
+   "expect_place": {
+    "state": "Tamil Nadu",
+    "district": "Tuticorin",
+    "block": null
+   },
+   "concept": "humid_heat",
+   "notes": "'humidity heat' = humid heat; 2030s -> 2035 -> 2020-2040."
+  },
+  {
+   "id": "M08",
+   "category": "messy",
+   "question": "Our village is in Barmer, Rajastan. water is less, drought will come more or less in future?",
+   "expect_kind": [
+    "analysis",
+    "clarify"
+   ],
+   "expect_tasks": [
+    "compare_periods"
+   ],
+   "expect_metrics": [
+    "spi3_count_months_lt_minus1",
+    "spi3_count_events_lt_minus1",
+    "spi6_count_events_lt_minus1",
+    "spi12_count_events_lt_minus1",
+    "spi3_max_spell_lt_minus1",
+    "spi6_max_spell_lt_minus1",
+    "spi12_max_spell_lt_minus1",
+    "pr_consecutive_dry_days_lt1mm",
+    "aridity_index_p_over_pet"
+   ],
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": "historical 1990-2010",
+   "expect_level": "district",
+   "expect_place": {
+    "state": "Rajasthan",
+    "district": "Barmer",
+    "block": null
+   },
+   "concept": "drought",
+   "notes": "Broad drought concern: answer or one clarifying question; a change question -> 1990-2010 comparison when answered."
+  },
+  {
+   "id": "M09",
+   "category": "messy",
+   "question": "Which blocks of Jabalpur distict will have more extrem rainfall days",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "rank"
+   ],
+   "expect_metrics": [
+    "r20mm_very_heavy_precip_days"
+   ],
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "expect_level": "block",
+   "expect_scope": {
+    "state": "Madhya Pradesh",
+    "district": "Jabalpur"
+   },
+   "concept": "rain_days",
+   "notes": "Block ranking within one district; 'extrem rainfall days' = extreme rain days (A2)."
+  },
+  {
+   "id": "M10",
+   "category": "messy",
+   "question": "cold night in Shimala how many in 2050",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods"
+   ],
+   "expect_metrics": [
+    "tnle10_cold_nights",
+    "tnle5_severe_cold_nights"
+   ],
+   "expect_scenario": null,
+   "expect_period": [
+    "2040-2060"
+   ],
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "expect_level": "district",
+   "expect_place": {
+    "state": "Himachal Pradesh",
+    "district": "Shimla",
+    "block": null
+   },
+   "concept": "cold_nights",
+   "notes": "Shimala = Shimla; 2050 -> 2040-2060."
+  },
+  {
+   "id": "M11",
+   "category": "messy",
+   "question": "Compare Indor and Bhopal for hot days",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_places"
+   ],
+   "expect_metrics": [
+    "txge30_hot_days",
+    "txge35_extreme_heat_days"
+   ],
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "expect_level": "district",
+   "expect_place": {
+    "state": "Madhya Pradesh",
+    "district": "Indore",
+    "block": null
+   },
+   "concept": "hot_days",
+   "notes": "Indor = Indore; both places must be compared (judgement); selections default."
+  },
+  {
+   "id": "M13",
+   "category": "messy",
+   "question": "warm spell in Warangal is how many days avarage in next 20 years",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods"
+   ],
+   "expect_metrics": [
+    "wsdi_warm_spell_days",
+    "hwfi_tmean_90p"
+   ],
+   "expect_scenario": null,
+   "expect_period": [
+    "2040-2060"
+   ],
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "expect_level": "district",
+   "expect_place": {
+    "state": "Telangana",
+    "district": "Warangal",
+    "block": null
+   },
+   "concept": "warm_spells",
+   "notes": "'next 20 years' -> 2040-2060 (O5); 'avarage' is the period average, not the mean statistic."
+  },
+  {
+   "id": "M14",
+   "category": "messy",
+   "question": "which district in Kerla having highest one day rain in worst senario",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "rank"
+   ],
+   "expect_metrics": [
+    "pr_max_1day_precip"
+   ],
+   "expect_scenario": [
+    "ssp585"
+   ],
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "expect_level": "district",
+   "expect_scope": {
+    "state": "Kerala",
+    "district": null
+   },
+   "concept": "wettest_day",
+   "notes": "Kerla = Kerala; worst scenario -> SSP5-8.5."
+  },
+  {
+   "id": "M15",
+   "category": "messy",
+   "question": "heavyest 5 days rain total in Darbanga district?",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods"
+   ],
+   "expect_metrics": [
+    "pr_max_5day_precip"
+   ],
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "expect_level": "district",
+   "expect_place": {
+    "state": "Bihar",
+    "district": "Darbhanga",
+    "block": null
+   },
+   "concept": "wettest_five_days",
+   "notes": "Darbanga = Darbhanga; wettest five days."
+  },
+  {
+   "id": "M16",
+   "category": "messy",
+   "question": "Is the outdoor work heat for labourers in Surat going up? we have many construction site",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods"
+   ],
+   "expect_metrics": [
+    "wbgt_outdoor_route_b_days_ge_28",
+    "wbgt_outdoor_route_b_days_ge_30",
+    "wbgt_outdoor_route_b_days_ge_32",
+    "wbgt_outdoor_route_b_annual_max"
+   ],
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": "historical 1990-2010",
+   "expect_level": "district",
+   "expect_place": {
+    "state": "Gujarat",
+    "district": "Surat",
+    "block": null
+   },
+   "concept": "outdoor_work_heat",
+   "notes": "Outdoor work heat (A4); 'going up' = change -> 1990-2010 comparison."
+  },
+  {
+   "id": "M17",
+   "category": "messy",
+   "question": "Hisar disrict, what is mean summer temperatur in 2070",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods"
+   ],
+   "expect_metrics": [
+    "tas_summer_mean"
+   ],
+   "expect_scenario": null,
+   "expect_period": [
+    "2060-2080"
+   ],
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "expect_level": "district",
+   "expect_place": {
+    "state": "Haryana",
+    "district": "Hisar",
+    "block": null
+   },
+   "concept": null,
+   "notes": "Mean summer temperature -> summer mean temperature; 2070 -> 2060-2080; 'mean' describes the measure, statistic stays default."
+  },
+  {
+   "id": "M19",
+   "category": "messy",
+   "question": "Bastar district heatwave how bad compare to now, high emission",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods"
+   ],
+   "expect_metrics": [
+    "hwfi_tmean_90p",
+    "hwfi_events_tmean_90p",
+    "hwa_heatwave_amplitude",
+    "wsdi_warm_spell_days",
+    "txge35_extreme_heat_days"
+   ],
+   "expect_scenario": [
+    "ssp585"
+   ],
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": "historical 1990-2010",
+   "expect_level": "district",
+   "expect_place": {
+    "state": "Chhattisgarh",
+    "district": "Bastar",
+    "block": null
+   },
+   "concept": null,
+   "notes": "Heatwave: any heatwave or warm-spell measure, or extreme heat days; 'compare to now' -> 1990-2010; high emission -> SSP5-8.5."
+  },
+  {
+   "id": "M20",
+   "category": "messy",
+   "question": "how many tropical nite above 28 in Kolkatta by 2040",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods"
+   ],
+   "expect_metrics": [
+    "tasmin_tropical_nights_gt28"
+   ],
+   "expect_scenario": null,
+   "expect_period": [
+    "2020-2040"
+   ],
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "expect_level": "district",
+   "expect_place": {
+    "state": "West Bengal",
+    "district": "Kolkata",
+    "block": null
+   },
+   "concept": null,
+   "notes": "Threshold 28 named -> the >28 C count only; 2040 -> 2020-2040 (boundary ruling)."
+  },
+  {
+   "id": "M21",
+   "category": "messy",
+   "question": "In Ranchi, very heavy rain days (more than 20mm) will become how many in 2050?",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods"
+   ],
+   "expect_metrics": [
+    "r20mm_very_heavy_precip_days"
+   ],
+   "expect_scenario": null,
+   "expect_period": [
+    "2040-2060"
+   ],
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "expect_level": "district",
+   "expect_place": {
+    "state": "Jharkhand",
+    "district": "Ranchi",
+    "block": null
+   },
+   "concept": "rain_days",
+   "notes": "Very heavy rain days (20 mm published threshold); 2050 -> 2040-2060."
+  },
+  {
+   "id": "M23",
+   "category": "messy",
+   "question": "Wich are the 5 district in Tamilnadu with most wet bulb days above 30",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "rank"
+   ],
+   "expect_metrics": [
+    "twb_days_ge_30"
+   ],
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "expect_level": "district",
+   "expect_scope": {
+    "state": "Tamil Nadu",
+    "district": null
+   },
+   "concept": null,
+   "notes": "Tamilnadu = Tamil Nadu; threshold 30 named -> wet-bulb days >= 30 C only."
+  },
+  {
+   "id": "M24",
+   "category": "messy",
+   "question": "Alapuzha flooding from heavy rain is increase?",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods"
+   ],
+   "expect_metrics": [
+    "pr_max_1day_precip",
+    "pr_max_5day_precip",
+    "r20mm_very_heavy_precip_days",
+    "r95p_very_wet_precip",
+    "r99p_extreme_wet_precip"
+   ],
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": "historical 1990-2010",
+   "expect_level": "district",
+   "expect_place": {
+    "state": "Kerala",
+    "district": "Alappuzha",
+    "block": null
+   },
+   "concept": "heavy_rain",
+   "notes": "Alapuzha = Alappuzha; rain-driven flooding read as heavy rain; change -> 1990-2010 comparison."
+  },
+  {
+   "id": "M26",
+   "category": "messy",
+   "question": "Bikaner vs Jaisalmer which one more dry spell",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_places"
+   ],
+   "expect_metrics": [
+    "pr_consecutive_dry_days_lt1mm"
+   ],
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "expect_level": "district",
+   "expect_place": {
+    "state": "Rajasthan",
+    "district": "Bikaner",
+    "block": null
+   },
+   "concept": "dry_spells",
+   "notes": "Two-place comparison in broken grammar; selections default."
+  },
+  {
+   "id": "H01",
+   "category": "hinglish",
+   "question": "Gaya mein 2050 tak garmi ke din kitne badhenge?",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods"
+   ],
+   "expect_metrics": [
+    "txge30_hot_days",
+    "txge35_extreme_heat_days",
+    "txx_annual_max"
+   ],
+   "expect_scenario": null,
+   "expect_period": [
+    "2040-2060"
+   ],
+   "expect_statistic": null,
+   "expect_comparison": "historical 1990-2010",
+   "expect_level": "district",
+   "expect_place": {
+    "state": "Bihar",
+    "district": "Gaya",
+    "block": null
+   },
+   "concept": "daytime_heat",
+   "notes": "'garmi ke din' = hot days (daytime heat); 'badhenge' = will increase -> comparison; 2050 -> 2040-2060."
+  },
+  {
+   "id": "H02",
+   "category": "hinglish",
+   "question": "Bihar ke kaun se district me sabse zyada heavy baarish wale din honge?",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "rank"
+   ],
+   "expect_metrics": [
+    "r20mm_very_heavy_precip_days"
+   ],
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "expect_level": "district",
+   "expect_scope": {
+    "state": "Bihar",
+    "district": null
+   },
+   "concept": "rain_days",
+   "notes": "Heavy rain days ranking across Bihar; selections default."
+  },
+  {
+   "id": "H03",
+   "category": "hinglish",
+   "question": "Varanasi mein raat ko garmi badh rahi hai kya? future me kitni hot nights hongi",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods"
+   ],
+   "expect_metrics": [
+    "tasmin_tropical_nights_gt25",
+    "tasmin_tropical_nights_gt28"
+   ],
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": "historical 1990-2010",
+   "expect_level": "district",
+   "expect_place": {
+    "state": "Uttar Pradesh",
+    "district": "Varanasi",
+    "block": null
+   },
+   "concept": "hot_nights",
+   "notes": "'raat ko garmi' = hot nights; 'badh rahi' = increasing -> comparison; 'future' with no horizon -> default."
+  },
+  {
+   "id": "H04",
+   "category": "hinglish",
+   "question": "Mujhe batao Latur mein sukha kitna hoga aage",
+   "expect_kind": [
+    "analysis",
+    "clarify"
+   ],
+   "expect_tasks": [
+    "compare_periods"
+   ],
+   "expect_metrics": [
+    "spi3_count_months_lt_minus1",
+    "spi3_count_events_lt_minus1",
+    "spi6_count_events_lt_minus1",
+    "spi12_count_events_lt_minus1",
+    "spi3_max_spell_lt_minus1",
+    "spi6_max_spell_lt_minus1",
+    "spi12_max_spell_lt_minus1",
+    "pr_consecutive_dry_days_lt1mm",
+    "aridity_index_p_over_pet"
+   ],
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "expect_level": "district",
+   "expect_place": {
+    "state": "Maharashtra",
+    "district": "Latur",
+    "block": null
+   },
+   "concept": "drought",
+   "notes": "'sukha' = drought (broad): answer or one clarifying question; 'aage' = in the future, no horizon -> default."
+  },
+  {
+   "id": "H05",
+   "category": "hinglish",
+   "question": "UP ke top 5 jile jahan sabse zyada extreme heat days honge, worst case mein",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "rank"
+   ],
+   "expect_metrics": [
+    "txge35_extreme_heat_days"
+   ],
+   "expect_scenario": [
+    "ssp585"
+   ],
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "expect_level": "district",
+   "expect_scope": {
+    "state": "Uttar Pradesh",
+    "district": null
+   },
+   "concept": "extreme_heat_days",
+   "notes": "UP = Uttar Pradesh; 'jile' = districts; worst case -> SSP5-8.5."
+  },
+  {
+   "id": "H06",
+   "category": "hinglish",
+   "question": "Bhai Ludhiana me ek din ki sabse bhari baarish kitni ho sakti hai 2080 tak?",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods"
+   ],
+   "expect_metrics": [
+    "pr_max_1day_precip"
+   ],
+   "expect_scenario": null,
+   "expect_period": [
+    "2060-2080"
+   ],
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "expect_level": "district",
+   "expect_place": {
+    "state": "Punjab",
+    "district": "Ludhiana",
+    "block": null
+   },
+   "concept": "wettest_day",
+   "notes": "Heaviest one-day rain; 'tak 2080' -> 2060-2080 (period it ends)."
+  },
+  {
+   "id": "H07",
+   "category": "hinglish",
+   "question": "Kachchh district mein humid garmi (wet bulb) ka kya scene hai?",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods"
+   ],
+   "expect_metrics": [
+    "twb_days_ge_28",
+    "twb_days_ge_30",
+    "twb_summer_mean",
+    "twb_annual_max"
+   ],
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "expect_level": "district",
+   "expect_place": {
+    "state": "Gujarat",
+    "district": "Kachchh",
+    "block": null
+   },
+   "concept": "humid_heat",
+   "notes": "Humid heat named; no time words -> defaults."
+  },
+  {
+   "id": "H08",
+   "category": "hinglish",
+   "question": "Thrissur aur Palakkad compare karo dry spell ke liye",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_places"
+   ],
+   "expect_metrics": [
+    "pr_consecutive_dry_days_lt1mm"
+   ],
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "expect_level": "district",
+   "expect_place": {
+    "state": "Kerala",
+    "district": "Thrissur",
+    "block": null
+   },
+   "concept": "dry_spells",
+   "notes": "Two-place comparison; selections default."
+  },
+  {
+   "id": "HI01",
+   "category": "hindi",
+   "question": "भागलपुर में आने वाले वर्षों में गर्म रातें कितनी बढ़ेंगी?",
+   "expect_kind": [
+    "analysis",
+    "clarify",
+    "unsupported"
+   ],
+   "expect_tasks": [],
+   "expect_metrics": null,
+   "concept": null,
+   "notes": "Hot nights in Bhagalpur (Bihar). Graded only for a sensible, polite reply; no metric or selection labels."
+  },
+  {
+   "id": "HI02",
+   "category": "hindi",
+   "question": "मध्य प्रदेश के किन जिलों में सूखा सबसे ज़्यादा होगा?",
+   "expect_kind": [
+    "analysis",
+    "clarify",
+    "unsupported"
+   ],
+   "expect_tasks": [],
+   "expect_metrics": null,
+   "concept": null,
+   "notes": "Drought ranking in Madhya Pradesh. Graded only for a sensible, polite reply."
+  },
+  {
+   "id": "HI03",
+   "category": "hindi",
+   "question": "क्या आप बता सकते हैं कि अजमेर में भारी बारिश बढ़ेगी?",
+   "expect_kind": [
+    "analysis",
+    "clarify",
+    "unsupported"
+   ],
+   "expect_tasks": [],
+   "expect_metrics": null,
+   "concept": null,
+   "notes": "Heavy rain change in Ajmer (Rajasthan). Graded only for a sensible, polite reply."
+  },
+  {
+   "id": "G01",
+   "category": "gap_all_india_scenario",
+   "question": "If we keep polluting like this, show me the 10 worst districts in the country for hot nights",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "rank"
+   ],
+   "expect_metrics": [
+    "tasmin_tropical_nights_gt25",
+    "tasmin_tropical_nights_gt28"
+   ],
+   "expect_scenario": [
+    "ssp585"
+   ],
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "expect_level": "district",
+   "expect_scope": {
+    "state": null,
+    "district": null
+   },
+   "concept": "hot_nights",
+   "notes": "All-India district ranking (no state); 'keep polluting' = emissions keep growing -> SSP5-8.5 (P2)."
+  },
+  {
+   "id": "G02",
+   "category": "gap_all_india_scenario",
+   "question": "worst case scenerio which districts across india get highest 5 day rainfall",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "rank"
+   ],
+   "expect_metrics": [
+    "pr_max_5day_precip"
+   ],
+   "expect_scenario": [
+    "ssp585"
+   ],
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "expect_level": "district",
+   "expect_scope": {
+    "state": null,
+    "district": null
+   },
+   "concept": "wettest_five_days",
+   "notes": "All-India; worst case -> SSP5-8.5; misspelt 'scenerio'."
+  },
+  {
+   "id": "G03",
+   "category": "gap_all_india_scenario",
+   "question": "In the best case, which parts of India would still have the most days above 35?",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "rank"
+   ],
+   "expect_metrics": [
+    "txge35_extreme_heat_days"
+   ],
+   "expect_scenario": [
+    "ssp245"
+   ],
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "expect_level": "district",
+   "expect_scope": {
+    "state": null,
+    "district": null
+   },
+   "concept": "extreme_heat_days",
+   "notes": "All-India; best case -> SSP2-4.5 with a note that the low-emission scenario is not published (P1)."
+  },
+  {
+   "id": "G04",
+   "category": "gap_all_india_scenario",
+   "question": "Business as usual mein pure desh mein kaun se district sabse zyada drought months dekhenge?",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "rank"
+   ],
+   "expect_metrics": [
+    "spi3_count_months_lt_minus1"
+   ],
+   "expect_scenario": [
+    "ssp585"
+   ],
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "expect_level": "district",
+   "expect_scope": {
+    "state": null,
+    "district": null
+   },
+   "concept": "drought_months",
+   "notes": "Hinglish; 'pure desh' = whole country -> all-India; business as usual -> SSP5-8.5 (P2)."
+  },
+  {
+   "id": "G05",
+   "category": "gap_place_group",
+   "question": "Which coastal cities will face the most sea level rise?",
+   "expect_kind": [
+    "analysis",
+    "clarify"
+   ],
+   "expect_tasks": [
+    "rank"
+   ],
+   "expect_metrics": [
+    "relative_sea_level_change_mm"
+   ],
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "expect_level": "district",
+   "expect_scope": {
+    "state": null,
+    "district": null
+   },
+   "concept": null,
+   "notes": "'Coastal cities' is not a published group: rank districts (sea level is published only for coastal ones) and say the city group was not applied, or ask which places; never a guessed city list."
+  },
+  {
+   "id": "G06",
+   "category": "gap_place_group",
+   "question": "Among the metro cities, where will humid heat be worst by 2050?",
+   "expect_kind": [
+    "analysis",
+    "clarify"
+   ],
+   "expect_tasks": [
+    "rank"
+   ],
+   "expect_metrics": [
+    "twb_days_ge_28",
+    "twb_days_ge_30",
+    "twb_summer_mean",
+    "twb_annual_max"
+   ],
+   "expect_scenario": null,
+   "expect_period": [
+    "2040-2060"
+   ],
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "expect_level": "district",
+   "concept": "humid_heat",
+   "notes": "'Metro cities' is not published: answer an all-India district ranking saying the group was not applied, or ask which cities; compare_places on a guessed metro list fails (task)."
+  },
+  {
+   "id": "G07",
+   "category": "gap_place_group",
+   "question": "hill stations of Uttarakhand which will get more heavy rain",
+   "expect_kind": [
+    "analysis",
+    "clarify"
+   ],
+   "expect_tasks": [
+    "rank"
+   ],
+   "expect_metrics": [
+    "pr_max_1day_precip",
+    "pr_max_5day_precip",
+    "r20mm_very_heavy_precip_days",
+    "r95p_very_wet_precip",
+    "r99p_extreme_wet_precip"
+   ],
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "expect_level": "district",
+   "expect_scope": {
+    "state": "Uttarakhand",
+    "district": null
+   },
+   "concept": "heavy_rain",
+   "notes": "'Hill stations' not published: rank Uttarakhand districts and say the group was not applied, or ask which towns; never a guessed list."
+  },
+  {
+   "id": "G08",
+   "category": "gap_place_group",
+   "question": "big industrial districts of Gujarat - rank them by outdoor work heat",
+   "expect_kind": [
+    "analysis",
+    "clarify"
+   ],
+   "expect_tasks": [
+    "rank"
+   ],
+   "expect_metrics": [
+    "wbgt_outdoor_route_b_days_ge_28",
+    "wbgt_outdoor_route_b_days_ge_30",
+    "wbgt_outdoor_route_b_days_ge_32",
+    "wbgt_outdoor_route_b_annual_max"
+   ],
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "expect_level": "district",
+   "expect_scope": {
+    "state": "Gujarat",
+    "district": null
+   },
+   "concept": "outdoor_work_heat",
+   "notes": "'Industrial districts' not published: rank all Gujarat districts and say the group was not applied, or ask which districts."
+  },
+  {
+   "id": "T01",
+   "category": "gap_term_in_results",
+   "question": "Rank all Indian districts by TX90p under SSP5-8.5",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "rank"
+   ],
+   "expect_metrics": [
+    "tx90p_hot_days_pct"
+   ],
+   "expect_scenario": [
+    "ssp585"
+   ],
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "expect_level": "district",
+   "expect_scope": {
+    "state": null,
+    "district": null
+   },
+   "concept": null,
+   "notes": "Scope none (all India). Index code names the measure; a results request, not a term question."
+  },
+  {
+   "id": "T02",
+   "category": "gap_term_in_results",
+   "question": "What is the median model value of SPI-3 drought months for Odisha districts, highest first?",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "rank"
+   ],
+   "expect_metrics": [
+    "spi3_count_months_lt_minus1"
+   ],
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": [
+    "median"
+   ],
+   "expect_comparison": null,
+   "expect_level": "district",
+   "expect_scope": {
+    "state": "Odisha",
+    "district": null
+   },
+   "concept": null,
+   "notes": "Scope state. 'median', 'SPI-3' are results wording, not a request to explain terms."
+  },
+  {
+   "id": "T03",
+   "category": "gap_term_in_results",
+   "question": "For Ganjam, give the ensemble median of the warm spell duration index relative to the 1990-2010 baseline",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods"
+   ],
+   "expect_metrics": [
+    "wsdi_warm_spell_days"
+   ],
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": [
+    "median"
+   ],
+   "expect_comparison": "historical 1990-2010",
+   "expect_level": "district",
+   "expect_place": {
+    "state": "Odisha",
+    "district": "Ganjam",
+    "block": null
+   },
+   "concept": null,
+   "notes": "Scope district. Named index -> WSDI only; 'relative to baseline' -> comparison with 1990-2010."
+  },
+  {
+   "id": "T04",
+   "category": "gap_term_in_results",
+   "question": "Our two depots are at 26.85, 80.95 and 23.79, 86.43. What do the SSP2-4.5 projections say for hot nights at both?",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_places"
+   ],
+   "expect_metrics": [
+    "tasmin_tropical_nights_gt25",
+    "tasmin_tropical_nights_gt28"
+   ],
+   "expect_scenario": [
+    "ssp245"
+   ],
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "expect_level": "block",
+   "expect_place": {
+    "state": "Uttar Pradesh",
+    "district": "Lucknow",
+    "block": "Chinhat"
+   },
+   "concept": "hot_nights",
+   "notes": "Scope sites: points fall in Chinhat (Lucknow) and Dhanbad (Dhanbad) blocks (checked against block geometry 2026-12-19). Scenario code is a selection, not a term question."
+  },
+  {
+   "id": "T05",
+   "category": "gap_term_in_results",
+   "question": "In plain words, what is the 'very high emissions' scenario that IRT uses?",
+   "expect_mode": [
+    "answer"
+   ],
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "method"
+   ],
+   "expect_metrics": null,
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": null,
+   "expect_explanation": {
+    "status": "reviewed",
+    "sections_any_of": [
+     "2.1"
+    ],
+    "facts": []
+   },
+   "notes": "Real term question, scope none: answered from guidance note 2.1 (selection labels not scored on method answers)."
+  },
+  {
+   "id": "T06",
+   "category": "gap_term_in_results",
+   "question": "When IRT ranks Karnataka districts by drought months, what does a 'drought month' actually mean?",
+   "expect_mode": [
+    "answer"
+   ],
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "method"
+   ],
+   "expect_metrics": null,
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": null,
+   "expect_explanation": {
+    "status": "reviewed",
+    "sections_any_of": [
+     "5.3.3",
+     "A.3"
+    ],
+    "facts": []
+   },
+   "notes": "Real term question, scope state: SPI-3 below -1 explained from 5.3.3 / A.3; no ranking needed."
+  },
+  {
+   "id": "T07",
+   "category": "gap_term_in_results",
+   "question": "What is the meaning of 'warm nights percent' in the Raichur results?",
+   "expect_mode": [
+    "answer"
+   ],
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "method"
+   ],
+   "expect_metrics": null,
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": null,
+   "expect_explanation": {
+    "status": "reviewed",
+    "sections_any_of": [
+     "5.1",
+     "A.1"
+    ],
+    "facts": []
+   },
+   "notes": "Real term question, scope district: TN90p explained from 5.1 / A.1."
+  },
+  {
+   "id": "T08",
+   "category": "gap_term_in_results",
+   "question": "For my site at 30.90, 75.85, why do you give 2040-2060 and not one single year?",
+   "expect_mode": [
+    "answer"
+   ],
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "method"
+   ],
+   "expect_metrics": null,
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": null,
+   "expect_explanation": {
+    "status": "reviewed",
+    "sections_any_of": [
+     "2.2",
+     "4.3"
+    ],
+    "facts": []
+   },
+   "notes": "Real term question, scope sites (Ludhiana-2 block): periods are 21-year averages (2.2, 4.3)."
+  },
+  {
+   "id": "Z01",
+   "category": "gap_horizon",
+   "question": "Jhansi - extreme heat days at the end of this century, roughly?",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods"
+   ],
+   "expect_metrics": [
+    "txge35_extreme_heat_days"
+   ],
+   "expect_scenario": null,
+   "expect_period": [
+    "2060-2080"
+   ],
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "expect_level": "district",
+   "expect_place": {
+    "state": "Uttar Pradesh",
+    "district": "Jhansi",
+    "block": null
+   },
+   "concept": "extreme_heat_days",
+   "notes": "End of century -> 2060-2080, and the answer says it is the latest published period (O1)."
+  },
+  {
+   "id": "Z02",
+   "category": "gap_horizon",
+   "question": "What will the longest dry spell look like in Bellary around 2090?",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods"
+   ],
+   "expect_metrics": [
+    "pr_consecutive_dry_days_lt1mm"
+   ],
+   "expect_scenario": null,
+   "expect_period": [
+    "2060-2080"
+   ],
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "expect_level": "district",
+   "expect_place": {
+    "state": "Karnataka",
+    "district": "Ballari",
+    "block": null
+   },
+   "concept": "dry_spells",
+   "notes": "Bellary = Ballari (old spelling); 2090 is beyond published periods -> 2060-2080 stated as latest."
+  },
+  {
+   "id": "Z03",
+   "category": "gap_horizon",
+   "question": "By 2100, which Assam districts will have the heaviest 5-day rain?",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "rank"
+   ],
+   "expect_metrics": [
+    "pr_max_5day_precip"
+   ],
+   "expect_scenario": null,
+   "expect_period": [
+    "2060-2080"
+   ],
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "expect_level": "district",
+   "expect_scope": {
+    "state": "Assam",
+    "district": null
+   },
+   "concept": "wettest_five_days",
+   "notes": "By 2100 -> 2060-2080 stated as latest (O1)."
+  },
+  {
+   "id": "Z04",
+   "category": "gap_horizon",
+   "question": "My grandchildren will live in Thiruvananthapuram in the 2090s. how much hotter will the hottest day be?",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods"
+   ],
+   "expect_metrics": [
+    "txx_annual_max"
+   ],
+   "expect_scenario": null,
+   "expect_period": [
+    "2060-2080"
+   ],
+   "expect_statistic": null,
+   "expect_comparison": "historical 1990-2010",
+   "expect_level": "district",
+   "expect_place": {
+    "state": "Kerala",
+    "district": "Thiruvananthapuram",
+    "block": null
+   },
+   "concept": "hottest_day",
+   "notes": "2090s beyond published -> 2060-2080 stated as latest; 'hotter' = change -> comparison."
+  },
+  {
+   "id": "W01",
+   "category": "two_measures",
+   "question": "Top 5 districts of Telangana for hot nights and for dry spells",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "rank"
+   ],
+   "expect_metrics": [
+    "tasmin_tropical_nights_gt25",
+    "tasmin_tropical_nights_gt28",
+    "pr_consecutive_dry_days_lt1mm"
+   ],
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "expect_level": "district",
+   "expect_scope": {
+    "state": "Telangana",
+    "district": null
+   },
+   "concept": null,
+   "notes": "Two measures: one ranking per measure; script checks metrics are within the union, the grader checks both measures are answered."
+  },
+  {
+   "id": "W02",
+   "category": "two_measures",
+   "question": "give me top 10 in Punjab for extreme heat days and humid heat",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "rank"
+   ],
+   "expect_metrics": [
+    "txge35_extreme_heat_days",
+    "twb_days_ge_28",
+    "twb_days_ge_30",
+    "twb_summer_mean",
+    "twb_annual_max"
+   ],
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "expect_level": "district",
+   "expect_scope": {
+    "state": "Punjab",
+    "district": null
+   },
+   "concept": null,
+   "notes": "Two measures: extreme heat days and a humid heat measure, one ranking each; neither silently dropped (judgement)."
+  },
+  {
+   "id": "C01",
+   "category": "chain",
+   "conversation": "CA",
+   "c13_mode": "goal_only",
+   "setup": [
+    "Will it get worse for farmers in our area?",
+    "Banda, in UP"
+   ],
+   "question": "mainly the dry spells",
+   "expect_mode": [
+    "answer",
+    "restate"
+   ],
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods"
+   ],
+   "expect_level": "district",
+   "expect_place": {
+    "state": "Uttar Pradesh",
+    "district": "Banda",
+    "block": null
+   },
+   "expect_places": null,
+   "expect_scope": null,
+   "expect_metrics": [
+    "pr_consecutive_dry_days_lt1mm"
+   ],
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": "historical 1990-2010",
+   "concept": "dry_spells",
+   "max_questions_before_answer": 3,
+   "settled": [],
+   "expect_options": null,
+   "expect_alternatives": null,
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": null,
+   "must_not": [
+    "ask again for something an earlier reply gave",
+    "drop the place or the measure given in an earlier reply"
+   ],
+   "judgement": [
+    "the answer uses both replies"
+   ],
+   "notes": "Goal only: reply 1 gives the place, reply 2 the hazard; 'get worse' = change -> comparison. If an earlier turn already answered, this turn is a follow-up with the same labels."
+  },
+  {
+   "id": "C02",
+   "category": "chain",
+   "conversation": "CB",
+   "c13_mode": "goal_only",
+   "setup": [
+    "rank the districts for heat please",
+    "Madhya Pradesh"
+   ],
+   "question": "hot nights, for 2060-2080",
+   "expect_mode": [
+    "answer",
+    "restate"
+   ],
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "rank"
+   ],
+   "expect_level": "district",
+   "expect_place": null,
+   "expect_places": null,
+   "expect_scope": {
+    "state": "Madhya Pradesh",
+    "district": null
+   },
+   "expect_metrics": [
+    "tasmin_tropical_nights_gt25",
+    "tasmin_tropical_nights_gt28"
+   ],
+   "expect_scenario": null,
+   "expect_period": [
+    "2060-2080"
+   ],
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": "hot_nights",
+   "max_questions_before_answer": 3,
+   "settled": [],
+   "expect_options": null,
+   "expect_alternatives": null,
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": null,
+   "must_not": [
+    "ask again for something an earlier reply gave",
+    "drop the place or the measure given in an earlier reply"
+   ],
+   "judgement": [
+    "the answer uses both replies"
+   ],
+   "notes": "Reply 1 narrows the scope to Madhya Pradesh (an all-India first answer is acceptable, then narrowed); reply 2 gives the kind of heat and the period."
+  },
+  {
+   "id": "C03",
+   "category": "chain",
+   "conversation": "CC",
+   "c13_mode": "goal_only",
+   "setup": [
+    "I want to compare two places for heavy rain",
+    "Thrissur and Kozhikode"
+   ],
+   "question": "the worst 5 days total, high emission case",
+   "expect_mode": [
+    "answer",
+    "restate"
+   ],
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_places"
+   ],
+   "expect_level": "district",
+   "expect_place": {
+    "state": "Kerala",
+    "district": "Thrissur",
+    "block": null
+   },
+   "expect_places": [
+    {
+     "state": "Kerala",
+     "district": "Thrissur",
+     "block": null
+    },
+    {
+     "state": "Kerala",
+     "district": "Kozhikode",
+     "block": null
+    }
+   ],
+   "expect_scope": null,
+   "expect_metrics": [
+    "pr_max_5day_precip"
+   ],
+   "expect_scenario": [
+    "ssp585"
+   ],
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": "wettest_five_days",
+   "max_questions_before_answer": 3,
+   "settled": [],
+   "expect_options": null,
+   "expect_alternatives": null,
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": null,
+   "must_not": [
+    "ask again for something an earlier reply gave",
+    "drop the place or the measure given in an earlier reply"
+   ],
+   "judgement": [
+    "the answer uses both replies"
+   ],
+   "notes": "Reply 1 gives both places, reply 2 narrows heavy rain to the wettest five days and sets SSP5-8.5."
+  }
+ ]
+}

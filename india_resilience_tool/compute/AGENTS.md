@@ -4,10 +4,6 @@ Applies to: `india_resilience_tool/compute/`
 
 Goal: protect scientific correctness and keep compute functions callable from the pipeline/registry.
 
-## Non-negotiables
-- **No Streamlit imports** in this directory.
-- No silent methodology changes: if baselines, thresholds, calendar handling, or aggregation changes, call it out explicitly and add/adjust tests.
-
 ## Registry / pipeline compatibility
 - Pipeline compute functions are often invoked by passing `metric["params"]` as kwargs.
 - Compute entrypoints used by the pipeline MUST be **kwarg-compatible**:
@@ -17,10 +13,9 @@ Goal: protect scientific correctness and keep compute functions callable from th
 - Document what is accepted/ignored in the entrypoint docstring.
 
 ## Missing data behavior
-- Be explicit about NaN handling and missing periods (skip vs coerce vs partial+warn).
+- State how missing periods affect the result (skip, coerce, or partial with a warning).
 - Avoid surprising type changes (e.g., returning `None` vs `DataFrame`) without tests.
 
 ## Validation
 - Add/adjust tests for any parameter-mapping or calendar/aggregation change.
-- Fast command: `python -m pytest -q`
 

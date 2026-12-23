@@ -1,0 +1,36 @@
+{
+ "session": "r2b-PD-01",
+ "persona": "PD-01",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 78.4,
+ "code": {
+  "tag": "DONE",
+  "turns": 8,
+  "tool_calls": 23,
+  "tool_errors": 5,
+  "send_backs": 3,
+  "fallbacks": 1,
+  "apologies": 0,
+  "unverified_shown": 1,
+  "risk_sentences_removed": 1,
+  "seconds_median": 39.1,
+  "seconds_max": 115.87
+ },
+ "judge": {
+  "persona_id": "PD-01",
+  "outcome": "met",
+  "outcome_reason": "All five plants are placed with district or block named; each plant has a heat-stress value and a longest-dry-spell value for 2040-2060 vs 1990-2010 shown side by side; and a paste-ready board note with a clear basis for selecting two plants is provided.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona received a complete, paste-ready board note with all five plants' heat and dry-spell values, the district/block used for each, and a transparent basis for choosing two plants, which she confirmed was sufficient for her board meeting.",
+  "plain_language": 3,
+  "plain_language_reason": "The language is appropriate for a corporate professional; technical terms like SSP2-4.5 are explained in plain words ('intermediate emissions'), numbers carry units and periods, and the board note reads naturally without raw codes or field names in the prose.",
+  "user_turns": 9,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "simulator_problems": ""
+ }
+}

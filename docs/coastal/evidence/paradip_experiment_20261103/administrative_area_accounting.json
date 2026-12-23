@@ -1,0 +1,12 @@
+{
+  "units": "projected m2",
+  "raster_valid_land_area_m2": 260810000.0,
+  "raster_inundated_area_m2": 22440000.0,
+  "blocks_valid_land_area_m2": 259997126.4176418,
+  "districts_valid_land_area_m2": 259997126.4176418,
+  "blocks_inundated_area_m2": 22178800.001611233,
+  "districts_inundated_area_m2": 22178800.001611233,
+  "valid_land_outside_district_polygon_footprint_m2": 812873.5823582113,
+  "inundated_land_outside_district_polygon_footprint_m2": 261199.99838876724,
+  "note": "Raster pixel land classification and canonical administrative coastal geometry differ. Per-polygon tables use exact intersections; raster support outside those polygons is reported here, not assigned to an invented administrative ID. The separate 15 km ROI summary is not the whole-model table total."
+}

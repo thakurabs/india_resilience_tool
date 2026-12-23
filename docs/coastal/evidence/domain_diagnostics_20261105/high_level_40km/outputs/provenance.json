@@ -1,0 +1,102 @@
+{
+  "identity": {
+    "config_sha256": "25186631657e104383c62f4654412693848e12121c007eadb5ab7897a0818c81",
+    "sources": {
+      "terrain": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_domains_20261105/high_level_40km/inputs/terrain.tif",
+        "units": "m",
+        "source": "GEDTM30 v1.2 EGM2008 predicted land terrain (CC BY 4.0, https://zenodo.org/records/18887460); GEBCO2026 supported negative bathymetry; unsupported connected channel beds explicitly assumed 2/5/10 m below nominal DTU21 mean surface.; CHG-0807: original inner 24 km frozen exactly; genuine outer native source coverage added.",
+        "sha256": "d702d415c05b68a5f0fc5f931ee69ff143a0927075b7e07633daf59452ce20de"
+      },
+      "roughness": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_domains_20261105/high_level_40km/inputs/roughness.tif",
+        "units": "s m-1/3",
+        "source": "ESA WorldCover 2021 v200; official HydroMT-SFINCS 1.2.1 esa_worldcover_mapping.csv values, explicit configuration table; marine n=0.02 s m-1/3.; CHG-0807: original inner 24 km frozen exactly; genuine outer native source coverage added.",
+        "sha256": "e4916211b5f60ed83f9b2024746834631cc39579b22ede5741d3eb4d3cf78bdd"
+      },
+      "marine": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_domains_20261105/high_level_40km/inputs/marine.tif",
+        "source": "Coast-connected union of GEDTM provider water and ESA WorldCover water fractions >=0.25; disconnected water excluded; resolution dependence tested.; CHG-0807: original inner 24 km frozen exactly; genuine outer native source coverage added.",
+        "sha256": "21fa9baa075da8559bc1da58162205dfdd4a5828b5d9b04baee9745270a70941"
+      },
+      "domain": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_domains_20261105/high_level_40km/inputs/domain.geojson",
+        "source": "CHG-0807 nested physical envelope; common original reporting square retained.",
+        "sha256": "241202d1e57a427c49722af85a5d5c496f72babab1ea6a7641d62c3d26830489"
+      },
+      "boundary": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_domains_20261105/high_level_40km/inputs/boundary.geojson",
+        "source": "Supported marine cells on expanded perimeter; same uniform prescribed waveform.",
+        "sha256": "7bbce4109820fac031fa79cddaa7c78df94c84b68bef64d6373d8fe7eefdca59"
+      },
+      "hydrograph": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_domains_20261105/high_level_40km/inputs/hydrograph.csv",
+        "source": "CHG-0804 numerical sensitivity peak 4.0 m above assumed 1995-2014 MSL; no assigned return period, no adopted historical/INCOIS datum conversion. Unchanged model offset 0.658052040024792 m.",
+        "sha256": "51ffd5eac4ae8f7aff0ec067c50ed573092ca4092af1771afcc4efd2c08bc80b"
+      },
+      "slr": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/source_qualification_20261103/paradip_ar6_adapter_all_quantiles.csv",
+        "source": "NASA/IPCC AR6 total regional SSP585 medium confidence; location1161, median2050=189 mm above1995\u20132014; exact adapter CSV, no extrapolation.",
+        "sha256": "2f004603fe0bc0a4b20e01dc680b81c6e7d95e14abbae0bd8931dfcdf3894d06"
+      },
+      "blocks": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_completed_20261103_v3/blocks.geojson",
+        "source": "IRT canonical LGD block polygons intersecting the physical model envelope; full polygons and IDs retained, partial coverage flagged.",
+        "sha256": "03bdf8984303d7d262426a18bf9e95d281fae5ebb1c4966bc2fb39a63bbe0911"
+      },
+      "districts": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_completed_20261103_v3/districts.geojson",
+        "source": "IRT canonical LGD districts; direct raster intersection statistics on full polygons, partial coverage flagged.",
+        "sha256": "092e8fc2f46d2029b2c0fd1b3b9e94aea8431536d8c21d378291d7b32b4d7616"
+      }
+    }
+  },
+  "prepared_sha256": "8865f62aa7b9c9a884e1e69e03591d5a35f51b619b3b95b4068f181030a3018c",
+  "executed_sha256": "288a20a705f4703bb86098405b2e0cd926ce351c0dff83b929a2612bd3b2f4c9",
+  "steps": [
+    "maximum of all zsmax intervals minus model bed; clip at zero",
+    "exclude existing marine and inactive cells",
+    "COG export",
+    "exact pixel intersection weighted statistics independently at both admin levels"
+  ],
+  "units": "m",
+  "inundation_rule": "depth >= 0.1 m",
+  "area_method": "projected grid m2; exact polygon/pixel intersection",
+  "quantile_method": "area-weighted inverse empirical CDF",
+  "scientifically_validated": false,
+  "quality_flags": [
+    "PILOT_NOT_OBSERVATIONALLY_VALIDATED",
+    "ASSUMED_CHANNEL_BED",
+    "COARSE_GRID_CHANNEL_REPRESENTATION",
+    "COASTAL_TERRAIN_NOT_LOCALLY_VALIDATED",
+    "DOMAIN_EXPANSION_SENSITIVITY",
+    "FROZEN_INNER_24KM_INPUTS",
+    "GRID_NOT_CONVERGED",
+    "MATCHED_REFERENCE_EXPERIMENT",
+    "NOMINAL_GEBCO_MSL",
+    "PRESCRIBED_SURGE_SHAPE",
+    "UNIFORM_COASTAL_BOUNDARY",
+    "UNRESOLVED_VERTICAL_REFERENCE_SENSITIVITY_ONLY",
+    "NO_ADDED_SLR_1995_2014_REFERENCE",
+    "WATER_LEVEL_SENSITIVITY_NO_RETURN_PERIOD",
+    "SHALLOW_SOLVER_MAXIMA_CENSORED_NODATA"
+  ],
+  "reference_status": "unresolved_sensitivity",
+  "sea_level_mode": "no_added_slr",
+  "forcing_kind": "water_level_sensitivity",
+  "slr_increment_m": 0.0,
+  "solver_depth_numerics": {
+    "tolerance_m": 0.001,
+    "negative_samples": 24,
+    "minimum_raw_depth_m": -0.00041215785313397646,
+    "shallow_censored_land_cells": 88,
+    "censored_depth_upper_bound_m": 0.009999999776482582
+  },
+  "outputs": {
+    "max_depth_m.tif": "a47c649be0d6c97091b01c3e0fff14d3732d66039d4c730232cfcab599c973dd",
+    "inundation_extent.tif": "cd9ba703e6eb1eca2aa65e5278054874f192102829a2c9df0956a561bf8b111a",
+    "depth_validity.tif": "46feb72d810ba4e685e96006cfaf0910cce0e02c3d330394a689cff18ccdf74f",
+    "blocks.csv": "65ba2e7453543969b20934aeda583fb92b79ab1824af0d6d5cc1b6d80b1243be",
+    "districts.csv": "f16e26f32ee9b482ec7efb83906c86f2b370db5d5047f0ba53944fef1c924523"
+  }
+}

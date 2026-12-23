@@ -1,0 +1,63 @@
+{
+  "checked_utc": "2026-11-03",
+  "change_id": "CHG-0796",
+  "committed_preceding_change": "579b694",
+  "routes": [
+    {
+      "name": "GTSM-ERA5-E statistics",
+      "url": "https://zenodo.org/records/14671593",
+      "result": "downloaded_and_inspected",
+      "contains_event_hydrograph": false,
+      "license": "CC-BY-4.0",
+      "adopted": false
+    },
+    {
+      "name": "GTSM ERA5 time series",
+      "url": "https://cds.climate.copernicus.eu/datasets/sis-water-level-change-timeseries-cmip6?tab=download",
+      "result": "catalogue_and_download_form_inspected",
+      "download_test": "not_submitted_no_credentials_or_accepted_licence",
+      "requires_account": true,
+      "contains_event_hydrograph": true,
+      "spatial_subsetting_verified": false,
+      "download_size_verified": false,
+      "adopted": false
+    },
+    {
+      "name": "GESLA 4.1",
+      "url": "https://uhslc.soest.hawaii.edu/erddap/info/global_hourly_gesla/index.json",
+      "result": "actual_api_queries_india_four_records_paradip_region_zero",
+      "license": "provider_specific_review_required",
+      "adopted": false
+    },
+    {
+      "name": "IOC",
+      "url": "https://www.ioc-sealevelmonitoring.org/service.php",
+      "result": "documentation_and_station_list_inspected_no_paradip_name_match",
+      "requires_account": true,
+      "datum": "not_provided_by_monitoring_facility",
+      "adopted": false
+    },
+    {
+      "name": "BlueEarthData",
+      "url": "https://blueearthdata.org/",
+      "result": "provider_service_unavailability_announcement",
+      "forecast_is_rp100": false,
+      "adopted": false
+    },
+    {
+      "name": "GTSM THREDDS",
+      "url": "https://opendap.deltares.nl/thredds/catalog/opendap/deltares/GTSM/GTSMv4.1_tide/catalog.html",
+      "result": "accessible_catalogue_of_tidal_constituents",
+      "contains_complete_tide_surge_event": false,
+      "adopted": false
+    }
+  ],
+  "reference_policy": {
+    "raw_incomplete_gauge_means_accepted": false,
+    "complete_local_gauge_mandatory": false,
+    "unknown_vertical_offset_silently_zero": false,
+    "altimetry_is_local_relative_sea_level": false
+  },
+  "real_pilot_run": false,
+  "production_ready": false
+}

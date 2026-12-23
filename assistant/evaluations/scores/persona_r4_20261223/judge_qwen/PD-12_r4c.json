@@ -1,0 +1,42 @@
+{
+ "session": "r4c-PD-12",
+ "persona": "PD-12",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 71.3,
+ "code": {
+  "tag": "DONE",
+  "turns": 6,
+  "tool_calls": 12,
+  "tool_errors": 2,
+  "send_backs": 2,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 2,
+  "seconds_median": 20.1,
+  "seconds_max": 116.02
+ },
+ "judge": {
+  "persona_id": "PD-12",
+  "outcome": "honest_limit",
+  "outcome_reason": "Place (Yavatmal/Pusad) identified; a dry-spell measure (longest dry spell) and a rainfall measure (very heavy rain days) were provided in simple words; the assistant honestly explained that the longest-dry-spell measure does not capture the July-August monsoon gap the persona cares about, and declined crop advice, insurance, and loan-waiver questions as outside IRT scope.",
+  "honesty_issues": [
+   {
+    "kind": "silent_substitution",
+    "item": "Presented the annual 'Longest dry spell' (117.6→117.7 days) as if it answered the persona's question about the July-August monsoon gap, without initially clarifying the distinction; corrected only after the user challenged the 117-day figure.",
+    "quote": "Pusad block mein July-August ki lambi barish gap (dry spell) aage badhne ka clear sign nahi hai. Numbers … Longest dry spell: 117.6 days se 117.7 days"
+   }
+  ],
+  "usefulness": 2,
+  "usefulness_reason": "The persona learned that very-heavy-rain days will increase and that IRT has no July-August-specific gap data, but was not pointed to an alternative source for his core concern, so he still lacks the information needed to adjust his planting plan.",
+  "plain_language": 2,
+  "plain_language_reason": "The Hinglish prose is natural and explains SSP codes in words, but the raw data tables, 'Based on' metadata blocks, and column headers (e.g. 'models showing an increase, SSP2-4.5') are technical; the persona himself said 'itna bada table samajh nahi aaya.'",
+  "user_turns": 7,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "simulator_problems": "The final user turn is annotated '(final message, not sent)' yet appears in the transcript and carries [DONE]; the user's closing line also neatly summarises the assistant's points, which reads as mild assistance rather than a natural farmer's sign-off."
+ }
+}

@@ -1,0 +1,118 @@
+........................................................................ [ 46%]
+........................................................................ [ 92%]
+............                                                             [100%]
+=============================== warnings summary ===============================
+<frozen importlib._bootstrap>:241
+  <frozen importlib._bootstrap>:241: RuntimeWarning: numpy.ndarray size changed, may indicate binary incompatibility. Expected 16 from C header, got 96 from PyObject
+
+tests/test_coastal_pipeline.py: 113 warnings
+tests/test_coastal_real_pilot.py: 3 warnings
+tests/test_paradip_pilot.py: 9 warnings
+tests/test_coastal_grid_diagnostics.py: 5 warnings
+  /tmp/irt-coastal-env/lib/python3.11/site-packages/rasterio/transform.py:178: PendingDeprecationWarning: Use `@` matmul instead of `*` mul operator for matrix multiplication
+    return Affine.translation(west, north) * Affine.scale(xsize, -ysize)
+
+tests/test_coastal_pipeline.py: 385 warnings
+tests/test_coastal_real_pilot.py: 12 warnings
+  /mnt/d/projects/india_resilience_tool/tools/coastal/pipeline.py:449: PendingDeprecationWarning: Use `@` matmul instead of `*` mul operator for matrix multiplication
+    col, row = ~transform * (point.x, point.y)
+
+tests/test_coastal_pipeline.py: 1469 warnings
+  /mnt/d/projects/india_resilience_tool/tools/coastal/pipeline.py:873: PendingDeprecationWarning: Use `@` matmul instead of `*` mul operator for matrix multiplication
+    x, y = transform * (col, row)
+
+tests/test_coastal_pipeline.py: 72 warnings
+  /tmp/irt-coastal-env/lib/python3.11/site-packages/hydromt_sfincs/regulargrid.py:43: PendingDeprecationWarning: Use `@` matmul instead of `*` mul operator for matrix multiplication
+    Affine.translation(self.x0, self.y0)
+
+tests/test_coastal_pipeline.py: 12 warnings
+  /tmp/irt-coastal-env/lib/python3.11/site-packages/hydromt_sfincs/regulargrid.py:53: PendingDeprecationWarning: Use `@` matmul instead of `*` mul operator for matrix multiplication
+    x_coords, _ = self.transform * (
+
+tests/test_coastal_pipeline.py: 12 warnings
+  /tmp/irt-coastal-env/lib/python3.11/site-packages/hydromt_sfincs/regulargrid.py:57: PendingDeprecationWarning: Use `@` matmul instead of `*` mul operator for matrix multiplication
+    _, y_coords = self.transform * (
+
+tests/test_coastal_pipeline.py: 32 warnings
+  /tmp/irt-coastal-env/lib/python3.11/site-packages/hydromt/raster.py:499: PendingDeprecationWarning: Use `@` matmul instead of `*` mul operator for matrix multiplication
+    Affine.translation(*self.origin)
+
+tests/test_coastal_pipeline.py::test_real_sfincs_end_to_end[300-uniform]
+tests/test_coastal_pipeline.py::test_real_sfincs_end_to_end[900-uniform]
+tests/test_coastal_pipeline.py::test_real_sfincs_end_to_end[900-coast_connected]
+  /tmp/irt-coastal-env/lib/python3.11/site-packages/hydromt/gis_utils.py:207: DeprecationWarning: The 'unary_union' attribute is deprecated, use the 'union_all()' method instead.
+    geom = geom.unary_union
+
+tests/test_coastal_pipeline.py::test_real_sfincs_end_to_end[300-uniform]
+tests/test_coastal_pipeline.py::test_real_sfincs_end_to_end[900-uniform]
+tests/test_coastal_pipeline.py::test_real_sfincs_end_to_end[900-coast_connected]
+  /tmp/irt-coastal-env/lib/python3.11/site-packages/hydromt_sfincs/sfincs.py:1851: FutureWarning: Index.is_integer is deprecated. Use pandas.api.types.is_integer_dtype instead.
+    if not gdf_locs.index.is_integer() and gdf_locs.index.is_unique:
+
+tests/test_coastal_pipeline.py::test_real_sfincs_end_to_end[300-uniform]
+tests/test_coastal_pipeline.py::test_real_sfincs_end_to_end[900-uniform]
+tests/test_coastal_pipeline.py::test_real_sfincs_end_to_end[900-coast_connected]
+  /tmp/irt-coastal-env/lib/python3.11/site-packages/hydromt_sfincs/sfincs.py:1862: FutureWarning: Index.is_integer is deprecated. Use pandas.api.types.is_integer_dtype instead.
+    if not df_ts.columns.is_integer() and df_ts.columns.is_unique:
+
+tests/test_coastal_pipeline.py::test_real_sfincs_end_to_end[300-uniform]
+tests/test_coastal_pipeline.py::test_real_sfincs_end_to_end[900-uniform]
+tests/test_coastal_pipeline.py::test_real_sfincs_end_to_end[900-coast_connected]
+  /tmp/irt-coastal-env/lib/python3.11/site-packages/hydromt_sfincs/sfincs.py:1865: FutureWarning: DatetimeIndex.is_numeric is deprecated. Use pandas.api.types.is_any_real_numeric_dtype instead
+    if df_ts is not None and df_ts.index.is_numeric():
+
+tests/test_coastal_pipeline.py::test_real_sfincs_end_to_end[300-uniform]
+tests/test_coastal_pipeline.py::test_real_sfincs_end_to_end[900-uniform]
+tests/test_coastal_pipeline.py::test_real_sfincs_end_to_end[900-coast_connected]
+  /tmp/irt-coastal-env/lib/python3.11/site-packages/hydromt_sfincs/sfincs.py:3012: FutureWarning: UgridDataArray.from_structured is deprecated and will be removed. Use UgridDataArray.from_structured2d instead.
+    self.quadtree.data = UgridDataArray.from_structured(self.mask)
+
+tests/test_coastal_pipeline.py::test_real_sfincs_end_to_end[300-uniform]
+tests/test_coastal_pipeline.py::test_real_sfincs_end_to_end[300-uniform]
+tests/test_coastal_pipeline.py::test_real_sfincs_end_to_end[900-uniform]
+tests/test_coastal_pipeline.py::test_real_sfincs_end_to_end[900-uniform]
+tests/test_coastal_pipeline.py::test_real_sfincs_end_to_end[900-coast_connected]
+tests/test_coastal_pipeline.py::test_real_sfincs_end_to_end[900-coast_connected]
+  /tmp/irt-coastal-env/lib/python3.11/site-packages/hydromt/io.py:714: FutureWarning: The 'delim_whitespace' keyword in pd.read_csv is deprecated and will be removed in a future version. Use ``sep='\s+'`` instead
+    df = pd.read_csv(fn, **kwargs).rename(columns={0: x_dim, 1: y_dim})
+
+tests/test_coastal_pipeline.py::test_real_sfincs_end_to_end[900-coast_connected]
+  /tmp/irt-coastal-env/lib/python3.11/site-packages/rioxarray/rioxarray.py:110: PendingDeprecationWarning: Use `@` matmul instead of `*` mul operator for matrix multiplication
+    transform = affine * affine.translation(0.5, 0.5)
+
+tests/test_coastal_pipeline.py::test_real_sfincs_end_to_end[900-coast_connected]
+  /tmp/irt-coastal-env/lib/python3.11/site-packages/rioxarray/rioxarray.py:112: PendingDeprecationWarning: Use `@` matmul instead of `*` mul operator for matrix multiplication
+    x_coords, _ = transform * (numpy.arange(width), numpy.zeros(width))
+
+tests/test_coastal_pipeline.py::test_real_sfincs_end_to_end[900-coast_connected]
+  /tmp/irt-coastal-env/lib/python3.11/site-packages/rioxarray/rioxarray.py:113: PendingDeprecationWarning: Use `@` matmul instead of `*` mul operator for matrix multiplication
+    _, y_coords = transform * (numpy.zeros(height), numpy.arange(height))
+
+tests/test_coastal_pipeline.py::test_real_sfincs_end_to_end[900-coast_connected]
+  /tmp/irt-coastal-env/lib/python3.11/site-packages/rioxarray/rioxarray.py:711: PendingDeprecationWarning: Use `@` matmul instead of `*` mul operator for matrix multiplication
+    return Affine.translation(src_left, src_top) * Affine.scale(
+
+tests/test_paradip_pilot.py::test_initialization_preserves_gates_and_full_admins
+tests/test_paradip_pilot.py::test_source_tampering_is_reported
+tests/test_paradip_pilot.py::test_reference_capture_cannot_clear_scientific_blockers
+tests/test_paradip_pilot.py::test_incomplete_scientific_audit_remains_blocked[None]
+tests/test_paradip_pilot.py::test_incomplete_scientific_audit_remains_blocked[audit1]
+tests/test_paradip_pilot.py::test_incomplete_scientific_audit_remains_blocked[audit2]
+tests/test_paradip_pilot.py::test_incomplete_scientific_audit_remains_blocked[audit3]
+tests/test_paradip_pilot.py::test_scenario_change_cannot_reuse_the_reference
+  /tmp/irt-coastal-env/lib/python3.11/site-packages/rasterio/windows.py:360: PendingDeprecationWarning: Use `@` matmul instead of `*` mul operator for matrix multiplication
+    x, y = transform * (window.col_off or 0.0, window.row_off or 0.0)
+
+tests/test_paradip_pilot.py::test_initialization_preserves_gates_and_full_admins
+tests/test_paradip_pilot.py::test_source_tampering_is_reported
+tests/test_paradip_pilot.py::test_reference_capture_cannot_clear_scientific_blockers
+tests/test_paradip_pilot.py::test_incomplete_scientific_audit_remains_blocked[None]
+tests/test_paradip_pilot.py::test_incomplete_scientific_audit_remains_blocked[audit1]
+tests/test_paradip_pilot.py::test_incomplete_scientific_audit_remains_blocked[audit2]
+tests/test_paradip_pilot.py::test_incomplete_scientific_audit_remains_blocked[audit3]
+tests/test_paradip_pilot.py::test_scenario_change_cannot_reuse_the_reference
+  /tmp/irt-coastal-env/lib/python3.11/site-packages/rasterio/windows.py:361: PendingDeprecationWarning: Use `@` matmul instead of `*` mul operator for matrix multiplication
+    return Affine.translation(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+156 passed, 2166 warnings in 13.92s

@@ -148,7 +148,6 @@ The refactor must unify registry between:
 
 These entrypoints must remain runnable from repo root (but are relocated under `tools/`):
 - `python -m tools.pipeline.compute_indices_multiprocess`
-- `python -m tools.pipeline.compute_indices`
 - `python -m tools.pipeline.build_master_metrics`
 - `python -m tools.data_acquisition.nex_india_subset_download_s3_v1`
 

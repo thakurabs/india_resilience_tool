@@ -15,7 +15,3 @@ Goal: fast, reliable tests that protect scientific and UX-critical logic.
 - NaN-handling: empty inputs, all-NaN, partial-NaN
 - deterministic transforms used by plots (data prep)
 - configuration defaults and validation
-
-## Commands
-- fast: `python -m pytest -q`
-- coverage: `python -m pytest --cov=india_resilience_tool`

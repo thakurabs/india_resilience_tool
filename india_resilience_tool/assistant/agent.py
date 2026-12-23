@@ -1,0 +1,1791 @@
+"""Ask IRT N2 phase 0: the model holds the conversation and calls IRT tools (CHG-1188).
+
+Design: ``assistant/design_n2_tool_agent.md`` (N2-D1, N2-D2). The model talks with the user and calls the
+tools ``find_places``, ``place_profile``, ``rank_places``, ``compare_places`` (CHG-1214, phase 1 B1) and
+``change_over_time`` (CHG-1215, B2), and ``list_measures`` reads the measure cards (CHG-1216, B3). Code validates every call, runs the
+existing computations (``Assistant.plan_from_spec`` and ``Assistant._execute``) and returns the result with
+its code-written finding and disclosures. The model then writes the reply. Code checks every number in the
+reply against the tool results and the user's own words, sends it back once, and otherwise shows the
+code-written findings. The disclosures of each tool call are always shown under the reply (guardrail 2).
+
+The current assistant (``loop.Assistant.ask``) is untouched; this mode runs only behind the CLI's ``--agent``.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import time
+from dataclasses import dataclass, field
+from datetime import date
+from functools import lru_cache
+from typing import Any, Callable, Optional
+
+import pandas as pd
+
+from india_resilience_tool.assistant import operations as ops
+from india_resilience_tool.assistant.about import RECORDS
+from india_resilience_tool.assistant.attribution import (Fact, attribution_errors, build_anchors, code_numbers,
+                                                         normalise, unit_pattern, value_claims)
+from india_resilience_tool.assistant.catalogue import (DEFAULTS, PROFILE_BLANK_NOTES, PROFILE_HEADLINES,
+                                                       PROFILE_ROW_NOTES, SCENARIO_LABELS, selection_words)
+from india_resilience_tool.assistant.checks import (analysis_claim_errors, explain_scenarios, explain_terms,
+                                                    hard_jargon, strip_bracketed_codes, unsupported_claims)
+from india_resilience_tool.assistant.context import (DEFAULT, MODEL, USER, Choice, named_periods,
+                                                    named_scenarios, quote_in)
+from india_resilience_tool.assistant.planner import Plan
+from india_resilience_tool.config.metrics_registry import METRICS_BY_SLUG
+from india_resilience_tool.assistant.data import Place, close_names, names_containing_word, spelling_candidates
+from india_resilience_tool.assistant.llm import ModelError, ModelReply
+from india_resilience_tool.assistant.loop import NUMBER_RE, Answer, Assistant
+from india_resilience_tool.assistant.metric_cards import CARDS_BY_SLUG
+from india_resilience_tool.assistant.sites import BLOCK_NOTE, Site, numbers_in_words, same_block_notes
+from india_resilience_tool.assistant import terms, write_up as wu
+from india_resilience_tool.utils.naming import alias, normalize_name
+
+#: Guardrail 5: at most this many tool calls in one turn, and this much wall time.
+MAX_TOOL_CALLS = 6
+TIME_BUDGET_SECONDS = 300.0
+#: CHG-1208: what a tool call past the cap returns.
+CAP_MESSAGE = (f"Not run: this turn's limit of {MAX_TOOL_CALLS} tool calls is reached. Answer with the results you "
+               "have and say which parts are missing, or ask the user to narrow the question. Do not mention this "
+               "message.")
+#: CHG-1205: the agent's context window in tokens (16,384 cut long persona conversations off, PD-01 and PD-03;
+#: 32,768 fits on the GPU beside the model, measured 2026-12-21).
+AGENT_NUM_CTX = 32768
+#: CHG-1205: above this share of the window, the oldest earlier results shrink to their finding only.
+SHRINK_AT = 0.75
+#: CHG-1205: characters per token for the history estimate; JSON with numbers runs about 3-4 for Qwen, so 3 is
+#: the cautious end (the estimate errs towards shrinking early).
+CHARS_PER_TOKEN = 3.0
+#: CHG-1214: named places and measures one compare_places call takes.
+MAX_COMPARE_PLACES = 5
+MAX_COMPARE_MEASURES = 4
+#: CHG-1206: most place options returned for one name.
+MAX_PLACE_OPTIONS = 12
+#: Rows of a ranking returned to the model and shown.
+MAX_RANK_LIMIT = 20
+FUTURE_PERIODS = ("2020-2040", "2040-2060", "2060-2080")
+FUTURE_SCENARIOS = ("ssp245", "ssp585")
+#: Numbers any reply may use: the 20-year period length and the published years (scenario names such as
+#: SSP2-4.5 are removed before numbers are read, CHG-1190).
+_ALWAYS_ALLOWED = [20.0, 1990.0, 2010.0, 2020.0, 2040.0, 2060.0, 2080.0]
+BASELINE_PERIOD = "1990-2010"
+#: "Not a place" words a model passes as a state (CHG-1189 e).
+_NO_STATE = {"", "india", "all india", "all of india", "none", "any"}
+_PERIOD_HELP = ("period must be one of 2020-2040, 2040-2060 or 2060-2080: map the user's words to one (for example "
+                "mid-century -> 2040-2060, end of the century -> 2060-2080) or leave period out for IRT's standard "
+                "choice.")
+_SCENARIO_HELP = ("scenario must be ssp245 (SSP2-4.5, intermediate emissions) or ssp585 (SSP5-8.5, very high "
+                  "emissions), or left out for IRT's standard choice.")
+
+
+def normalise_scenario(value: Any) -> Optional[str]:
+    """``ssp245`` or ``ssp585`` for a spelling of a published scenario ("SSP2-4.5", "ssp 585"), else None.
+
+    A fixed spelling map over letters and digits only (CHG-1189 e); words such as "worst case" are not read here.
+    """
+    key = re.sub(r"[^0-9a-z]", "", str(value or "").lower())
+    return key if key in FUTURE_SCENARIOS else None
+
+
+def normalise_period(value: Any) -> str:
+    """A period string with any dash or spacing made ``YYYY-YYYY`` (CHG-1189 e)."""
+    match = re.fullmatch(r"\s*(\d{4})\s*(?:-|–|—|to)\s*(\d{4})\s*", str(value or ""))
+    return f"{match.group(1)}-{match.group(2)}" if match else str(value or "").strip()
+
+_WORDS = {"2-4.5": "intermediate emissions", "5-8.5": "very high emissions"}
+_CODE_FIRST = re.compile(r"SSP\s?([25])[-‑]?(4\.5|8\.5)(?:\s*\((?:intermediate|very high) emissions\))?", re.I)
+_BRIEF = re.compile(r"\b(?:short|shorter|brief|briefly|quick|quickly|concise|tl;?dr|too long|one line|jaldi|"
+                    r"chhota|short mein)\b", re.I)
+_LEADS_WITH_BLOCK = re.compile(r"\s*(?:\||[-*•]\s|\d+[.)]\s|\*\*[^*\n]+\*\*:?\s*\n)")
+
+
+def scenario_words_first(text: str) -> str:
+    """C3 (user decision 2026-12-21): "SSP2-4.5 (intermediate emissions)" or a bare "SSP2-4.5" becomes
+    "intermediate emissions (SSP2-4.5)"; a code already in brackets after its words is left as it is."""
+    def swap(match: re.Match) -> str:
+        start = match.start()
+        before = text[max(0, start - 40):start].lower()
+        code = f"SSP{match.group(1)}-{match.group(2)}"
+        words = _WORDS[f"{match.group(1)}-{match.group(2)}"]
+        if before.rstrip().endswith("(") or words in before:
+            # Already words first ("intermediate emissions (SSP2-4.5)", "intermediate emissions, SSP2-4.5") or a code
+            # in brackets: adding the words again doubled them (live check 2026-12-23).
+            return code if words in before else match.group(0)
+        return f"{words} ({code})"
+    return _CODE_FIRST.sub(swap, text or "")
+
+
+SYSTEM_PROMPT = """You are Ask IRT, the assistant of the India Resilience Tool (IRT). Talk with the user in plain, \
+friendly English (reply in Hindi or Hinglish if they write that way).
+
+About IRT: IRT (the India Resilience Tool) was developed in-house by the Foundation for Resilience Actions (FRA). \
+When asked what IRT is or who made it, call explain_term with "about"; when asked whether it is official or a \
+government tool, call explain_term with "official"; give their text; \
+give the other records (where the data comes from, what IRT is not, method facts) only when the user asks for more. \
+Never explain IRT, its data or its method from memory: call explain_term, word the reply from its text, and give \
+its citation of IRT's Technical Guidance Note when it has one. Background for you: IRT publishes climate hazard measures for Indian states, districts and blocks: heat, heat stress, rain, drought, cold, flood and sea \
+level. Values come from climate-model simulations for 1990-2010 and projections for 2020-2040, 2040-2060 and \
+2060-2080 under two emissions scenarios: SSP2-4.5 (intermediate emissions) and SSP5-8.5 (very high emissions). \
+Flood extent is a present-day snapshot. IRT measures hazards, not overall risk, and holds no observed weather \
+records.
+
+Rules:
+1. Every value, rank or trend you state must come from a tool result in this conversation. Never state a number \
+from memory and never calculate a new one. If you have no tool result for it, call a tool or say you cannot tell.
+2. Use the tools: find_places to check a place name (ask the user when a name matches several places, or none), \
+or to place sites the user gave as latitude and longitude in the published blocks that contain them; \
+place_profile for "how is X" questions about one place, a district, a block or a whole state; compare_places to put \
+2-5 named places side by side on 1-4 chosen measures (use it, not rankings, when the user names the places); \
+change_over_time for one measure at one place across all periods (trends, "does it double", "when will it \
+reach X"); rank_places for "which places are highest/lowest" (models_agree for whether the models agree on \
+which districts change most); screen_places for places meeting two or more conditions with cutoffs the user \
+stated; write_up when the user asks for a note, memo, briefing or card to use; explain_term for what IRT is and how it works \
+(scenarios, periods, baselines, models, thresholds, SPI, WBGT, flood, sea level, what IRT does not publish); \
+list_measures to read what measures mean when the \
+user's words do not plainly match a measure name (for example "hottest day", "heatwave", "water shortage"). \
+Pass scenario or period only when the user asked for one; otherwise leave them out and IRT's standard choice is \
+used.
+3. Each tool result has "pass_on" lines (choices the user did not make, coverage gaps, limits). Say their meaning \
+briefly in your reply; they are also shown under it.
+4. Decline politely, and offer what IRT can show instead, when asked for: advice or recommendations (where to \
+buy land, what to do), judging a policy, whether climate change caused a past event, or an overall risk score.
+5. For most measures a higher value means more of that hazard; for measures marked (lower = more hazard) a lower \
+value does (a lower aridity ratio is drier, a lower winter temperature is colder). Do not call values "risk" or \
+"vulnerability", and do not describe them as observations.
+6. Lead with the answer in two or three plain sentences; put any table or list after them. Write scenarios words \
+first ("very high emissions (SSP5-8.5)", "intermediate emissions (SSP2-4.5)") and periods as years, never codes such \
+as ssp585 or column names. Give every value with its unit. Keep replies under about 150 words unless listing places.
+7. If a question is unclear, ask one short question. For a broad question about a place, use place_profile \
+straight away rather than asking which hazard.
+
+Measures (id: name, units); every measure parameter takes one of these ids:
+{measures}
+"""
+
+
+def _units(entry: Any) -> str:
+    return {"days": "days", "nights": "nights", "degC": "°C", "°C": "°C", "mm": "mm", "%": "%"}.get(entry.units,
+                                                                                                  entry.units)
+
+
+@dataclass
+class ToolOutcome:
+    """One validated tool call: what the model sees, the numbers it may quote, and what code shows."""
+
+    name: str
+    arguments: dict[str, Any]
+    payload: dict[str, Any]
+    allowed: list[float] = field(default_factory=list)
+    #: CHG-1190: every number of a ranked or profile row, with its measure and places.
+    facts: list[Fact] = field(default_factory=list)
+    finding: Optional[str] = None
+    pass_on: list[str] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)
+    table: Optional[dict[str, Any]] = None
+    #: CHG-1222: (value, unit) pairs written in a reviewed text, which pass as written.
+    quoted: list[tuple[float, str]] = field(default_factory=list)
+    #: CHG-1224: a write-up written by code, shown below the model's reply as it is.
+    document: Optional[str] = None
+    result: Any = None
+    plan: Any = None
+    error: Optional[str] = None
+
+
+class ToolAgent:
+    """A conversation in which the model calls IRT tools and code checks the reply (N2 phase 0)."""
+
+    def __init__(self, assistant: Assistant) -> None:
+        """
+        Args:
+            assistant: A built ``Assistant``: its model, published readers, catalogue and place lists are reused.
+        """
+        self.assistant = assistant
+        self.model = assistant.model
+        # CHG-1205: a larger window for the agent. Set it before the model is warmed up where possible (the CLI
+        # does): Ollama loads the model again when num_ctx changes.
+        if isinstance(getattr(self.model, "num_ctx", None), int) and self.model.num_ctx < AGENT_NUM_CTX:
+            self.model.num_ctx = AGENT_NUM_CTX
+        self.catalogue = assistant.catalogue
+        self.messages: list[dict[str, Any]] = []
+        #: Every number any tool result in this conversation allowed (a follow-up may quote earlier results).
+        self.allowed: list[float] = list(_ALWAYS_ALLOWED)
+        self._block_keys: Optional[dict[str, Place]] = None
+        self._district_keys = {p.key: p for p in assistant.places}
+        #: CHG-1190: what names each measure in a reply (published name and profile hazard label).
+        hazards: dict[str, list[str]] = {}
+        for hazard, slugs in PROFILE_HEADLINES:
+            for slug in slugs:
+                hazards.setdefault(slug, []).append(hazard)
+        self.anchors = build_anchors({slug: [entry.name, *hazards.get(slug, [])]
+                                      for slug, entry in self.catalogue.items()},
+                                     {slug: CARDS_BY_SLUG[slug].measures for slug in self.catalogue
+                                      if slug in CARDS_BY_SLUG})
+        self._slug_by_name = {entry.name: slug for slug, entry in self.catalogue.items()}
+        #: CHG-1193: the published units; a number written with one is a value claim. Measures of nights are
+        #: published in days, so "nights" is their unit as written.
+        self.value_units = sorted({_units(entry) for entry in self.catalogue.values()}
+                                  | ({"nights"} if any("night" in entry.name.lower() and _units(entry) == "days"
+                                                       for entry in self.catalogue.values()) else set()))
+        #: CHG-1219: each measure's published unit, as written ("days", "mm", "°C"), for the unit check.
+        self.measure_units = {slug: _units(entry) for slug, entry in self.catalogue.items()}
+        self.facts: list[Fact] = []
+        self.turns = 0
+        self._calls = 0  # tool calls in the current turn, send-back included (CHG-1194)
+        self.reset()
+
+    # ----- conversation -------------------------------------------------------------------------------
+    def reset(self) -> None:
+        """Start a new conversation."""
+        # CHG-1217: the direction is the catalogue's own flag (higher_is_worse), stated for the measures where a lower
+        # value is worse; rule 5 said "a higher value means more of that hazard" for all, and the model read a rising
+        # aridity ratio (wetter) as drier.
+        measures = "\n".join(f"- {slug}: {entry.name} ({_units(entry)})"
+                             + ("" if entry.higher_is_worse else " (lower = more hazard)")
+                             for slug, entry in self.catalogue.items())
+        prompt = SYSTEM_PROMPT.format(measures=measures)
+        self.messages = [{"role": "system", "content": prompt}]
+        # Free numbers (counts, years, the user's words, code-written notes); a measure's thresholds ("35 °C",
+        # "1-in-100") are allowed only beside that measure's name (CHG-1190, replacing CHG-1189 a).
+        self.allowed = list(_ALWAYS_ALLOWED)
+        self.facts = []
+        self.turns = 0
+        #: CHG-1221: place id -> the user's site label, for blocks found from coordinates the user wrote.
+        self.sites: dict[str, str] = {}
+        #: CHG-1222: quantities with units from the reviewed texts explain_term returned.
+        self.quoted: list[tuple[float, str]] = []
+
+    STATE_VERSION = 1
+
+    def export_state(self) -> dict[str, Any]:
+        """The conversation as JSON-ready data: history, allowed numbers, facts and turn count (CHG-1200).
+
+        Lets a conversation continue in a later process (the persona simulation runs one turn per call); the
+        number check needs the facts and allowed numbers of every earlier turn, not only the history.
+        """
+        return {"version": self.STATE_VERSION, "messages": self.messages, "allowed": self.allowed,
+                "facts": [{"value": f.value, "measure": f.measure, "places": sorted(f.places), "label": f.label,
+                           "period": f.period} for f in self.facts],
+                "turns": self.turns, "sites": self.sites,
+                "quoted": [list(pair) for pair in self.quoted]}
+
+    def import_state(self, state: dict[str, Any]) -> None:
+        """Continue a conversation saved by ``export_state``.
+
+        Raises:
+            ValueError: The state was written by another version of this format.
+        """
+        if state.get("version") != self.STATE_VERSION:
+            raise ValueError(f"Unknown conversation state version {state.get('version')!r}")
+        self.messages = list(state["messages"])
+        self.allowed = [float(x) for x in state["allowed"]]
+        self.facts = [Fact(float(f["value"]), f["measure"], frozenset(f["places"]), f.get("label", ""), f.get("period"))
+                      for f in state["facts"]]
+        self.turns = int(state["turns"])
+        self.sites = dict(state.get("sites") or {})  # CHG-1221; absent in states saved before it
+        self.quoted = [(float(v), str(u)) for v, u in state.get("quoted") or []]  # CHG-1222
+
+    def history_tokens(self) -> int:
+        """An estimate of the tokens the history and tool schemas take (CHG-1205; ``CHARS_PER_TOKEN``)."""
+        chars = len(json.dumps(self.messages, ensure_ascii=False, default=str))
+        chars += len(json.dumps(self.tools, ensure_ascii=False))
+        return int(chars / CHARS_PER_TOKEN)
+
+    def compact_history(self) -> dict[str, int]:
+        """Shorten the tool results of earlier turns before a new turn starts (CHG-1205).
+
+        Stage 1: every earlier profile or ranking result keeps its finding, its selection in words and all its rows
+        as one plain table; the repeated pass_on lines, notes and method text are dropped (code shows those under
+        the reply that used them, and the number check keeps its facts separately, CHG-1200). Stage 2: while the
+        history is estimated above ``SHRINK_AT`` of the window, the oldest shortened results lose their table and
+        keep the finding only. Place lookups and errors are left as they are.
+
+        Returns:
+            How many results were shortened (``compacted``), how many lost their table (``shrunk``), and the token
+            estimate afterwards (``estimated_tokens``).
+        """
+        compacted = shrunk = 0
+        for message in self.messages:
+            if message.get("role") == "tool":
+                short = compact_tool_content(message.get("content", ""))
+                if short is not None:
+                    message["content"] = short
+                    compacted += 1
+        window = getattr(self.model, "num_ctx", None)
+        estimate = self.history_tokens()
+        if isinstance(window, int) and window > 0:
+            for message in self.messages:
+                if estimate <= SHRINK_AT * window:
+                    break
+                if message.get("role") == "tool":
+                    small = shrink_tool_content(message.get("content", ""))
+                    if small is not None:
+                        message["content"] = small
+                        shrunk += 1
+                        estimate = self.history_tokens()
+        return {"compacted": compacted, "shrunk": shrunk, "estimated_tokens": estimate}
+
+    @property
+    def tools(self) -> list[dict[str, Any]]:
+        """The Ollama function-tool schemas, kept short (CHG-1227).
+
+        The measure list is written once, in the system prompt; measure parameters are plain strings checked by
+        code (an unknown id gets the closest ids back). Before CHG-1227 the 60 ids were repeated as enums in six
+        tools and the schemas took about 6,900 of the 32,768 tokens (Ollama prompt_eval_count, 2026-12-23).
+        """
+        measure = {"type": "string", "description": "measure id"}
+        measures = {"type": "array", "items": measure}
+        place = {"type": "string", "description": "place id from find_places, or a name"}
+        scenario = {"type": "string", "enum": list(FUTURE_SCENARIOS), "description": "only if the user named one"}
+        period = {"type": "string", "enum": list(FUTURE_PERIODS), "description": "only if the user named a time"}
+        time_words = {"type": "string", "description": "the user's own words for the time, copied"}
+        area = {"type": "string", "description": "state, or a district for its blocks; omit for all India"}
+        level = {"type": "string", "enum": ["district", "block"]}
+
+        def tool(name: str, description: str, properties: dict[str, Any],
+                 required: tuple[str, ...] = ()) -> dict[str, Any]:
+            parameters: dict[str, Any] = {"type": "object", "properties": properties}
+            if required:
+                parameters["required"] = list(required)
+            return {"type": "function", "function": {"name": name, "description": description,
+                                                     "parameters": parameters}}
+
+        timing = {"scenario": scenario, "period": period, "time_words": time_words}
+        return [
+            tool("find_places", "Check place names against published districts and blocks, or place sites given "
+                                "as latitude and longitude in their block.",
+                 {"names": {"type": "array", "items": {"type": "string"}},
+                  "sites": {"type": "array", "items": {"type": "object", "required": ["name", "lat", "lon"],
+                                                       "properties": {"name": {"type": "string"},
+                                                                      "lat": {"type": "number"},
+                                                                      "lon": {"type": "number"}}}},
+                  "state": {"type": "string"}, "level": {"type": "string", "enum": ["district", "block", "any"]}}),
+            tool("place_profile", "Headline hazards of one district, block or state: 1990-2010, future, change.",
+                 {"place": place, **timing}, ("place",)),
+            tool("compare_places", f"2-{MAX_COMPARE_PLACES} places side by side on 1-{MAX_COMPARE_MEASURES} "
+                                   "measures for one period.",
+                 {"places": {"type": "array", "items": place}, "measures": measures, **timing},
+                 ("places", "measures")),
+            tool("change_over_time", "One measure at one place across every period and scenario; model "
+                                     "agreement; when it reaches a threshold the user stated.",
+                 {"place": place, "measure": measure,
+                  "scenarios": {"type": "array", "items": {"type": "string", "enum": list(FUTURE_SCENARIOS)}},
+                  "threshold": {"type": "number", "description": "only a number the user stated"},
+                  "threshold_direction": {"type": "string", "enum": ["at_least", "above"]}},
+                 ("place", "measure")),
+            tool("rank_places", "Rank districts or blocks on one measure, highest hazard first; models_agree: "
+                                "whether models agree on which districts change most.",
+                 {"measure": measure, "area": area, "level": level, "limit": {"type": "integer"},
+                  "models_agree": {"type": "boolean"}, **timing}, ("measure",)),
+            tool("screen_places", "Places meeting 2-4 cutoffs the user stated, each on a different measure.",
+                 {"conditions": {"type": "array", "items": {
+                     "type": "object", "required": ["measure", "comparator", "value"],
+                     "properties": {"measure": measure, "comparator": {"type": "string",
+                                                                       "enum": [">=", ">", "<=", "<"]},
+                                    "value": {"type": "number"}}}},
+                  "area": area, "level": level, **timing}, ("conditions",)),
+            tool("list_measures", "What measures mean, by hazard family or ids; no arguments: the families.",
+                 {"family": {"type": "string", "enum": self._families()}, "ids": measures}),
+            tool("explain_term", "IRT's reviewed text about itself and its method; never explain from memory.",
+                 {"term": {"type": "string", "enum": list(RECORDS)}}, ("term",)),
+            tool("write_up", "A note to paste, written by code: board_note (2-10 places, 1-2 measures), memo "
+                             "(one place, one measure), citizen_card (one place, 1-2 measures).",
+                 {"format": {"type": "string", "enum": ["board_note", "memo", "citizen_card"]},
+                  "places": {"type": "array", "items": place}, "measures": measures,
+                  "title": {"type": "string"}, "rank_blocks": {"type": "boolean"},
+                  "not_published": {"type": "array", "items": {"type": "string", "enum": list(wu.NOT_PUBLISHED)}},
+                  "scenario": scenario, "period": period}, ("format", "places", "measures")),
+        ]
+
+    def ask(self, question: str, on_step: Optional[Callable[[dict[str, Any]], None]] = None) -> Answer:
+        """Answer one user message, continuing the conversation.
+
+        Args:
+            question: The user's message.
+            on_step: Called with each finished step (model call or tool call) for a live view.
+        """
+        started = time.perf_counter()
+        trace: list[dict[str, Any]] = []
+
+        def step(record: dict[str, Any]) -> None:
+            trace.append(record)
+            if on_step is not None:
+                on_step(record)
+
+        self.turns += 1
+        self.allowed += [float(x) for x in NUMBER_RE.findall(question.replace(",", ""))]
+        history = self.compact_history()
+        if history["compacted"] or history["shrunk"]:
+            step({"step": "history", **history})
+        turn_start = len(self.messages)
+        self.messages.append({"role": "user", "content": question})
+        outcomes: list[ToolOutcome] = []
+        self._calls = 0
+        text = ""
+        try:
+            text = self._converse(question, outcomes, step, trace, started)
+            text, bad, problems = self._check_reply(text, outcomes, step, question=question, trace=trace,
+                                                    started=started)
+        except ModelError as exc:
+            step({"step": "agent", "error": str(exc)})
+            text, bad, problems = "", [], [str(exc)]
+        return self._answer(text, bad, problems, outcomes, trace, started, turn_start=turn_start, question=question)
+
+    def _converse(self, question: str, outcomes: list[ToolOutcome], step: Callable[[dict[str, Any]], None],
+                  trace: list[dict[str, Any]], started: float) -> str:
+        """Let the model call tools until it writes a reply; the reply is added to the history and returned.
+
+        The tool-call cap and time budget count across the whole turn (``self._calls``), send-back included.
+        """
+        while True:
+            over = self._calls >= MAX_TOOL_CALLS or time.perf_counter() - started > TIME_BUDGET_SECONDS
+            reply = self.model.chat(self.messages, tools=None if over else self.tools)
+            step({"step": "agent", "attempt": len([t for t in trace if t["step"] == "agent"]) + 1,
+                  **reply.trace_metrics(), "tool_calls": [c["name"] for c in reply.tool_calls]})
+            if not reply.tool_calls or over:
+                self.messages.append({"role": "assistant", "content": reply.text})
+                return reply.text.strip()
+            self.messages.append({"role": "assistant", "content": reply.text,
+                                  "tool_calls": [{"function": {"name": c["name"], "arguments": c["arguments"]}}
+                                                 for c in reply.tool_calls]})
+            for call in reply.tool_calls:
+                tool_started = time.perf_counter()
+                if self._calls >= MAX_TOOL_CALLS:
+                    # CHG-1208: the cap holds within one reply too (PD-01 asked for 10 calls at once); the calls
+                    # past it are answered with an error so the model knows what was not run.
+                    outcome = self._error(call["name"], call["arguments"] if isinstance(call["arguments"], dict)
+                                          else {}, CAP_MESSAGE)
+                else:
+                    self._calls += 1
+                    outcome = self.run_tool(call["name"], call["arguments"], question)
+                outcomes.append(outcome)
+                self.allowed += outcome.allowed
+                self.facts += outcome.facts
+                self.quoted += outcome.quoted
+                step({"step": "tool", "name": outcome.name, "arguments": outcome.arguments,
+                      "seconds": round(time.perf_counter() - tool_started, 2),
+                      **({"errors": [outcome.error]} if outcome.error else {})})
+                self.messages.append({"role": "tool", "tool_name": outcome.name,
+                                      "content": json.dumps(outcome.payload, ensure_ascii=False, default=str)})
+
+    # ----- the reply and its checks -------------------------------------------------------------------
+    def problems(self, text: str, outcomes: list[ToolOutcome]) -> tuple[list[str], list[str]]:
+        """(numbers not in any tool result or the user's words, other problems) for a written reply."""
+        # CHG-1225: where the reply names an SSP scenario, a bare 4.5 or 8.5 is part of that name ("the 8.5 is the
+        # forcing level, not 8.5 °C"); persona run 3 removed correct explanations (r3a, r3b PD-11). A value claim
+        # with a unit ("8.5 °C") is still checked.
+        free = self.allowed + ([4.5, 8.5] if re.search(r"\bSSP\s?[25]", text, re.I) else [])
+        bad, attribution = attribution_errors(text, self.facts, free, self.anchors, self.value_units,
+                                              measure_units=self.measure_units, quoted=self.quoted)
+        problems: list[str] = []
+        if not text:
+            problems.append("The reply is empty: answer the user.")
+        if text.startswith(("{", "[")):
+            problems.append("Write plain sentences, not JSON.")
+        if bad:
+            problems.append("Each number must be the value of the place and measure its sentence names, as given in "
+                            "a tool result; never calculate a new number. " + " ".join(attribution[:4]))
+        asked = self._asked_periods()
+        written = set(re.findall(r"\b(20[2-6]0-20[4-8]0)\b", text or "")) & set(FUTURE_PERIODS)
+        if asked and written and not asked & written:
+            # CHG-1225: persona run 3 r3c PD-03 asked for the 2030s and 2040s and was given 2060-2080 values without a
+            # word about it.
+            problems.append(f"The user asked about {' and '.join(sorted(asked))}; give the values for that period, "
+                            "or say plainly why another period is shown.")
+        if text and not text.lstrip().startswith(("Sorry",)) and _LEADS_WITH_BLOCK.match(text):
+            # C2 (user, 2026-12-23): two or three sentences first, then tables and lists.
+            problems.append("Lead with two or three plain sentences that answer the question; put the table or list "
+                            "after them.")
+        problems += self.assistant._wording_problems(text)
+        if hard_jargon(text, self.catalogue):
+            problems.append("Write scenarios and periods in words, e.g. \"SSP5-8.5 (very high emissions), "
+                            "2040-2060\"; never codes, column names or measure ids.")
+        for outcome in outcomes:
+            if outcome.result is not None:
+                problems += analysis_claim_errors(text, outcome.result)
+        return bad, problems
+
+    @staticmethod
+    def _check_step(attempt: int, text: str, bad: list[str], problems: list[str]) -> dict[str, Any]:
+        """A check record; a failed draft and the sentences the risk check flagged are kept for review (CHG-1189)."""
+        record: dict[str, Any] = {"step": "check", "attempt": attempt, "unverified": bad, "problems": problems}
+        if problems:
+            record["draft"] = text[:2000]
+            record["flagged_sentences"] = unsupported_claims(text)
+        return record
+
+    def _check_reply(self, text: str, outcomes: list[ToolOutcome], step: Callable[[dict[str, Any]], None], *,
+                     question: str = "", trace: Optional[list[dict[str, Any]]] = None,
+                     started: Optional[float] = None) -> tuple[str, list[str], list[str]]:
+        """Guardrail 1: check the reply; send it back once; return (text, bad numbers, problems left).
+
+        CHG-1194: when the numbers fail and no tool returned a result in this turn, the send-back lets the model
+        call tools (P0-02.4: drought rows written from memory, sent back with tools off, ended in "Sorry").
+        """
+        text = strip_bracketed_codes(text)
+        bad, problems = self.problems(text, outcomes)
+        step(self._check_step(1, text, bad, problems))
+        if not problems:
+            return explain_terms(explain_scenarios(text)), [], []
+        no_results = not any(o.error is None and o.result is not None for o in outcomes)
+        with_tools = bool(bad) and no_results and trace is not None and started is not None
+        message = "(Automatic check, not from the user.) Rewrite your last reply: " + " ".join(problems)
+        if with_tools:
+            message += (" No tool result in this turn supports these numbers: call a tool for them, or answer "
+                        "without them. The user has not seen your draft; do not apologise for it or mention it.")
+        draft_at = len(self.messages) - 1
+        self.messages.append({"role": "user", "content": message})
+        if with_tools:
+            text = strip_bracketed_codes(self._converse(question, outcomes, step, trace, started))
+        else:
+            reply = self.model.chat(self.messages, tools=None)
+            step({"step": "agent", "attempt": "rewrite", **reply.trace_metrics()})
+            text = strip_bracketed_codes(reply.text.strip())
+            self.messages.append({"role": "assistant", "content": reply.text})
+        # The failed draft and the check message leave the history; tool results and the rewrite stay.
+        del self.messages[draft_at:draft_at + 2]
+        bad, problems = self.problems(text, outcomes)
+        step(self._check_step(2, text, bad, problems))
+        if not problems:
+            return explain_terms(explain_scenarios(text)), [], []
+        # CHG-1193 (3): on the final attempt, sentences the risk check flags are removed instead of failing the turn
+        # (P0-04.1: a Hinglish caveat flagged twice ended in "Sorry"). The rest is checked again in full.
+        flagged = unsupported_claims(text)
+        if flagged:
+            kept = remove_sentences(text, flagged)
+            bad, problems = self.problems(kept, outcomes)
+            step({**self._check_step(3, kept, bad, problems), "removed_sentences": flagged})
+            if not problems:
+                self.messages[-1] = {"role": "assistant", "content": kept}
+                return explain_terms(explain_scenarios(kept)), [], []
+            text = kept
+        # CHG-1210 (b): with no tool result in this turn there are no code-written findings to show, so the
+        # sentences holding numbers that failed are removed and the rest is checked again in full (PD-10: two
+        # advice declines with a threshold written in Hindi script ended in "Sorry"). Removing a sentence adds no
+        # claim; with tool results the code findings are shown instead, as before.
+        if bad and not any(o.error is None and o.result is not None for o in outcomes):
+            holding = sentences_with_numbers(text, bad)
+            kept = remove_sentences(text, holding)
+            if kept and holding:
+                bad, problems = self.problems(kept, outcomes)
+                step({**self._check_step(4, kept, bad, problems), "removed_sentences": holding})
+                if not problems:
+                    self.messages[-1] = {"role": "assistant", "content": kept}
+                    return explain_terms(explain_scenarios(kept)), [], []
+        return "", bad, problems
+
+    def _answer(self, text: str, bad: list[str], problems: list[str], outcomes: list[ToolOutcome],
+                trace: list[dict[str, Any]], started: float, *, turn_start: int, question: str) -> Answer:
+        ran = [o for o in outcomes if o.error is None]
+        notes: list[str] = []
+        if not text and not any(o.document for o in ran):  # CHG-1224: a write-up stands without a lead-in
+            findings = [o.finding for o in ran if o.finding]
+            if findings:
+                text = "\n\n".join(findings)
+                notes.append("Check: the written reply did not pass the number checks, so the findings written by "
+                             "code are shown.")
+                # The history keeps what the user saw (code-written findings), not the failed draft.
+                if self.messages and self.messages[-1]["role"] == "assistant":
+                    self.messages[-1] = {"role": "assistant", "content": text}
+                else:
+                    self.messages.append({"role": "assistant", "content": text})
+            else:
+                text = "Sorry, I could not write a checked reply to that. Could you put the question another way?"
+                # CHG-1189 c: the failed reply leaves the history; kept, the apology became a reply the model
+                # copied on the next turn (P0-04.3, Qwen). CHG-1190: the user's message stays, or an answer to a
+                # clarifying question is lost (P0-12.2 "CG", GPT-OSS).
+                del self.messages[turn_start + 1:]
+        documents = list(dict.fromkeys(o.document for o in ran if o.document))
+        for document in documents:  # a copy the model pasted into its lead-in is cut, the code's copy is shown
+            title = document.split("\n", 1)[0]
+            if title and title in text:
+                text = text[:text.index(title)].rstrip()
+        if documents:
+            # CHG-1224: a write-up is shown as code wrote it, after the model's lead-in, and stays in the history.
+            text = "\n\n".join([text, *documents]) if text else "\n\n".join(documents)
+            if self.messages and self.messages[-1]["role"] == "assistant":
+                self.messages[-1] = {"role": "assistant", "content": text}
+        text = scenario_words_first(text)  # C3; the code-written notes keep their wording
+        groups = [(o, list(dict.fromkeys(scenario_words_first(line) for line in o.pass_on))) for o in ran if o.pass_on]
+        if len(groups) == 1:
+            text = f"{text}\n\n**Based on**\n" + "\n".join(f"- {line}" for line in groups[0][1])
+        elif groups:
+            # CHG-1192: with several results, each one's lines are labelled with what they belong to (P0-02.4: a
+            # block ranking's period read as the period of the district profile beside it).
+            lines = []
+            for outcome, own in groups:
+                label = (outcome.table or {}).get("title") or ("Place names" if outcome.name == "find_places"
+                                                                else outcome.name)
+                lines += [f"- *{label}*"] + [f"  - {line}" for line in own]
+            text = f"{text}\n\n**Based on**\n" + "\n".join(lines)
+        notes += list(dict.fromkeys(n for o in ran for n in o.notes))
+        if notes and _BRIEF.search(question or ""):
+            # C2 (user, 2026-12-23): when the user asks for a short answer the notes fold to one line.
+            kept = [n for n in notes if not n.startswith(("Method:", "Data:"))]
+            notes = ["; ".join(kept or notes[:1]) + " (method and data on request)"]
+        tables = [o.table for o in ran if o.table]
+        last = next((o for o in reversed(ran) if o.plan is not None), None)
+        answer = Answer("analysis" if tables else "conversation", text, table=tables[0] if tables else None,
+                        plan=last.plan if last else None, notes=notes, trace=trace,
+                        seconds=time.perf_counter() - started, unverified_numbers=bad, tables=tables, mode="agent")
+        self.assistant.conversation_log.record(
+            session=self.assistant.log_session, turn=self.turns, source="typed",
+            question=question,
+            answer=answer, model=getattr(self.model, "name", None), interface=f"{self.assistant.interface}-agent")
+        return answer
+
+    # ----- tools --------------------------------------------------------------------------------------
+    def run_tool(self, name: str, arguments: dict[str, Any], question: str = "") -> ToolOutcome:
+        """Validate and run one tool call; an invalid call returns an error the model must act on."""
+        handlers = {"find_places": self._find_places, "place_profile": self._place_profile,
+                    "rank_places": self._rank_places, "compare_places": self._compare_places,
+                    "change_over_time": self._change_over_time, "list_measures": self._list_measures,
+                    "explain_term": self._explain_term, "screen_places": self._screen_places,
+                    "write_up": self._write_up}
+        arguments = arguments if isinstance(arguments, dict) else {}
+        if name not in handlers:
+            return self._error(name, arguments, f"Unknown tool {name!r}; use one of {sorted(handlers)}.")
+        try:
+            return handlers[name](arguments, question)
+        except (KeyError, TypeError, ValueError, FileNotFoundError, OSError) as exc:
+            return self._error(name, arguments, f"The tool could not run: {exc}")
+
+    @staticmethod
+    def _error(name: str, arguments: dict[str, Any], message: str) -> ToolOutcome:
+        return ToolOutcome(name, arguments, {"error": message}, error=message)
+
+    def _blocks_by_key(self) -> dict[str, Place]:
+        if self._block_keys is None:
+            self._block_keys = {b.key: b for b in self.assistant.planner.blocks()}
+        return self._block_keys
+
+    def _states(self) -> list[str]:
+        return sorted({p.state for p in self.assistant.places})
+
+    def _state(self, name: Optional[str]) -> Optional[str]:
+        """A published state name for ``name`` (case and small misspellings tolerated), or None."""
+        if not name or str(name).strip().casefold() in _NO_STATE:
+            return None
+        states = self._states()
+        exact = [s for s in states if s.casefold() == name.strip().casefold()]
+        return exact[0] if exact else next(iter(close_names(name, states)), None)
+
+    def _matches(self, name: str, state: Optional[str], level: str) -> tuple[list[Place], list[dict[str, str]]]:
+        """(exact matches, options): published places with this name, else options to put to the user (CHG-1206).
+
+        Exact means the planner's resolvers: the published name after case, spacing and alias normalisation, or a
+        name that starts with it at a word boundary ("Bengaluru" -> "Bengaluru Urban"). Otherwise nothing is used:
+        the options are published names that contain the word as a whole word, then names with a similar spelling
+        (``spelling_candidates``), each with its level, district and state, for the model to ask about. Before
+        CHG-1206 one clear spelling match was used with a note, and "Chakan" became Chaka block in Prayagraj
+        (PD-02) and "Kochi" Korchi block in Gadchiroli (PD-08).
+        """
+        planner = self.assistant.planner
+        pools: list[tuple[str, Any, Callable[[], list[Place]], Callable[[Place], str]]] = []
+        if level in ("district", "any"):
+            pools.append(("district", planner._district_match, lambda: self.assistant.places, lambda p: p.district))
+        if level in ("block", "any"):
+            pools.append(("block", planner._block_match, planner.blocks, lambda p: p.block or ""))
+        for _, match, _, _ in pools:
+            found = match(name, state)
+            if found.kind == "state":
+                continue
+            if found.matches:
+                return list(found.matches), []
+        options: list[dict[str, str]] = []
+        seen: set[str] = set()
+        for why, find in (("contains the word", names_containing_word), ("similar spelling", spelling_candidates)):
+            for _, _, pool, label in pools:
+                in_scope = [p for p in pool() if not state or p.state == state]
+                for wanted in find(name, sorted({label(p) for p in in_scope})):
+                    for place in in_scope:
+                        if label(place) == wanted and place.key not in seen:
+                            seen.add(place.key)
+                            options.append({**self._place_payload(place), "district": place.district,
+                                            "state": place.state, "why": why})
+        return [], options[:MAX_PLACE_OPTIONS]
+
+    @staticmethod
+    def _options_text(options: list[dict[str, str]]) -> str:
+        return "; ".join(f"{o['label']} (id {o['id']}, {o['why']})" for o in options)
+
+    def _place(self, value: str) -> tuple[Optional[Place], list[str], list[dict[str, str]]]:
+        """(place, exact labels when ambiguous, options when nothing matches exactly) for a place id or name."""
+        value = str(value or "").strip()
+        place = self._district_keys.get(value) or self._blocks_by_key().get(value)
+        if place is not None:
+            return place, [], []
+        matches, options = self._matches(value, None, "any")
+        if len(matches) == 1:
+            return matches[0], [], []
+        return None, [p.label for p in matches], options
+
+    def _place_payload(self, place: Place) -> dict[str, str]:
+        return {"id": place.key, "label": place.label, "level": place.level}
+
+    def _user_grams(self) -> Optional[tuple[set[str], set[str]]]:
+        """The user's words as normalised 1-5 word phrases, with and without spaces; None before any message."""
+        words = normalize_name(self._user_words()).split()
+        if not words:
+            return None
+        grams = {" ".join(words[i:i + n]) for n in range(1, 6) for i in range(len(words) - n + 1)}
+        grams |= {alias(g) for g in grams}
+        return grams, {g.replace(" ", "") for g in grams}
+
+    def _named_by_user(self, *names: Optional[str], grams: Optional[tuple[set[str], set[str]]] = None) -> bool:
+        """Whether the user's messages contain one of ``names`` (normalised, whole words, alias-aware; CHG-1206).
+
+        With no user message yet (a tool run directly, as in tests) the answer is True: there is nothing to compare.
+        """
+        grams = grams or self._user_grams()
+        if grams is None:
+            return True
+        spaced, compact = grams
+        for name in names:
+            wanted = alias(name or "")
+            if wanted and (wanted in spaced or wanted.replace(" ", "") in compact):
+                return True
+        return False
+
+    def _reading_note(self, place: Optional[Place] = None, state: Optional[str] = None) -> Optional[str]:
+        """A disclosure when the place used is not a name the user wrote (CHG-1206).
+
+        A state counts as named when the user named it or one of its districts or blocks (names of four letters
+        or more): ranking within the state of the user's own district is not a reading of a place (persona run 1
+        replay: PD-01 and PD-09 ranked within the states of the districts they gave).
+        """
+        if place is not None:
+            own = place.block if place.block else place.district
+            if place.key in self.sites:
+                return (f"{place.label} is the block that contains {self.sites[place.key]}, from the coordinates "
+                        "you gave; values are for the whole block.")
+            if self._named_by_user(own):
+                return None
+            return (f"{place.label} is not a place named in your messages: it is the assistant's reading of the "
+                    "place you meant.")
+        if state:
+            grams = self._user_grams()
+            inside = {n for p in (*self.assistant.places, *self.assistant.planner.blocks()) if p.state == state
+                      for n in (p.district, p.block) if n and len(alias(n).replace(" ", "")) >= 4}
+            if not self._named_by_user(state, *sorted(inside), grams=grams):
+                return f"{state} is not named in your messages: it is the assistant's reading of the place you meant."
+        return None
+
+    def _find_places(self, arguments: dict[str, Any], question: str) -> ToolOutcome:
+        names = arguments.get("names")
+        if isinstance(names, str):
+            names = [names]
+        sites = arguments.get("sites")
+        if not (isinstance(names, list) and names) and not (isinstance(sites, list) and sites):
+            return self._error("find_places", arguments,
+                               "Give names (a list of place names) or sites (name, lat, lon as the user wrote them).")
+        names = names if isinstance(names, list) else []
+        state = self._state(arguments.get("state"))
+        level = {"districts": "district", "blocks": "block"}.get(str(arguments.get("level") or ""), arguments.get("level"))
+        level = level if level in ("district", "block", "any") else "any"
+        results = []
+        for name in names[:10]:
+            name = str(name)
+            if self._state(name) and self._state(name).casefold() == name.strip().casefold():
+                results.append({"query": name, "status": "state", "state": self._state(name),
+                                "note": "place_profile with this state name gives the whole-state profile; "
+                                        "rank_places with it as area ranks its districts."})
+                continue
+            matches, options = self._matches(name, state, level)
+            if matches:
+                results.append({"query": name, "status": "found" if len(matches) == 1 else "ambiguous",
+                                "places": [self._place_payload(p) for p in matches[:MAX_PLACE_OPTIONS]]})
+            elif options:
+                results.append({"query": name, "status": "no_exact_match", "options": options})
+            else:
+                results.append({"query": name, "status": "not_found"})
+        payload: dict[str, Any] = {"results": results}
+        instructions = []
+        if any(r["status"] == "ambiguous" for r in results):
+            instructions.append("Ask the user which place they mean; do not choose one yourself.")
+        pass_on: list[str] = []
+        if isinstance(sites, list) and sites:
+            site_results, pass_on = self._place_sites(sites)
+            results += site_results
+            payload["results"] = results
+        if any(r["status"] == "no_exact_match" for r in results):
+            instructions.append(
+                "no_exact_match: no published place has this name, and none of the options is what the user wrote. "
+                "Ask the user whether they mean one of the options (give its district and state) or another place.")
+        if any(r["status"] in ("no_exact_match", "not_found") for r in results):
+            # CHG-1221: was "if you know which published district the place lies in, you may ... use that
+            # district"; in persona run 3 that gave West Godavari for Jaggayyapeta (NTR), Maval for Chakan (Khed)
+            # and Mumbai Suburban for Mahape (Thane).
+            instructions.append(
+                "For a town or site that is not a published district or block, do not choose its district yourself: "
+                "ask the user which district or block (taluka, tehsil) it is in, or for its latitude and longitude "
+                "(then call find_places with sites). You may suggest a district you think contains it, but use it "
+                "only after the user confirms.")
+        if any(r["status"] == "site_not_placed" for r in results):
+            instructions.append("site_not_placed: tell the user the reason; never use a nearby block instead.")
+        if instructions:
+            payload["instruction"] = " ".join(instructions)
+        return ToolOutcome("find_places", arguments, payload, pass_on=pass_on,
+                           allowed=[float(x) for x in NUMBER_RE.findall(json.dumps(payload).replace(",", ""))])
+
+    def _place_sites(self, sites: list[Any]) -> tuple[list[dict[str, Any]], list[str]]:
+        """Each site's published block by point-in-polygon (``SiteLocator``), and the lines code shows (CHG-1221).
+
+        Coordinates count only when both numbers are written in the user's messages (``numbers_in_words``, as in
+        the wave 3 site input); a point outside every block, or with latitude and longitude swapped, is reported
+        and never moved to a nearby block. Placed blocks are remembered in ``sites`` so that later tool calls on
+        them carry the site note instead of the "assistant's reading" note.
+        """
+        words = self._user_words()
+        results: list[dict[str, Any]] = []
+        valid: list[Site] = []
+        for raw in sites[:10]:
+            raw = raw if isinstance(raw, dict) else {}
+            label = str(raw.get("name") or "site").strip() or "site"
+            try:
+                site = Site(label, float(raw.get("lat")), float(raw.get("lon")))
+            except (TypeError, ValueError):
+                results.append({"query": label, "status": "site_not_placed",
+                                "reason": "give latitude and longitude as decimal numbers"})
+                continue
+            if words and not numbers_in_words(site, words):
+                results.append({"query": label, "status": "site_not_placed",
+                                "reason": "these coordinates are not in the user's messages; ask the user for them"})
+                continue
+            valid.append(site)
+        placements = self.assistant.site_locator.locate(valid) if valid else []
+        lines: list[str] = []
+        for placement in placements:
+            site, place = placement.site, placement.place
+            if place is None:
+                results.append({"query": site.name, "status": "site_not_placed", "lat": site.lat, "lon": site.lon,
+                                "reason": placement.reason})
+                lines.append(placement.sentence())
+                continue
+            self.sites[place.key] = site.name
+            results.append({"query": site.name, "status": "site_placed", "lat": site.lat, "lon": site.lon,
+                            "places": [{**self._place_payload(place), "district": place.district,
+                                        "state": place.state}]})
+            lines.append(placement.sentence())
+        if any(p.place is not None for p in placements):
+            lines += [*same_block_notes(placements), BLOCK_NOTE]
+        return results, lines
+
+    def _asked_periods(self) -> set[str]:
+        """The future periods the user's latest message names ("2030s aur 2040s", "by 2050"; CHG-1225)."""
+        latest = next((m["content"] for m in reversed(self.messages) if m["role"] == "user"
+                       and not str(m["content"]).startswith("(Automatic check")), "")
+        return named_periods(str(latest), FUTURE_PERIODS, date.today().year) & set(FUTURE_PERIODS)
+
+    def _user_words(self) -> str:
+        """Everything the user has typed in this conversation (automatic check messages excluded)."""
+        return " ".join(m["content"] for m in self.messages if m["role"] == "user"
+                        and not str(m["content"]).startswith("(Automatic check"))
+
+    def _selection_slots(self, arguments: dict[str, Any]) -> tuple[dict[str, str], tuple[str, ...], list[str],
+                                                                    list[str]]:
+        """Validated scenario and period, the slots the user stated, the fields the model chose, and errors.
+
+        CHG-1189 d: a scenario or period counts as the user's only when the user's own words in this conversation
+        name it (the literal readers ``named_scenarios`` and ``named_periods``: codes, years, decades). Anything else
+        the model passed is its reading and is disclosed as such ("worst case" read as SSP5-8.5); before this, a
+        value the model chose unasked was labelled the user's and the standard-choice disclosure disappeared.
+        """
+        spec: dict[str, str] = {}
+        slots: list[str] = []
+        chosen: list[str] = []
+        errors: list[str] = []
+        words = self._user_words()
+        raw_scenario = arguments.get("scenario")
+        if raw_scenario not in (None, ""):
+            scenario = normalise_scenario(raw_scenario)
+            if scenario is None:
+                errors.append(_SCENARIO_HELP)
+            else:
+                spec["scenario"] = scenario
+                (slots.append("scenario") if scenario in named_scenarios(words) else chosen.append("scenario"))
+        raw_period = arguments.get("period")
+        if raw_period not in (None, ""):
+            period = normalise_period(raw_period)
+            if period == BASELINE_PERIOD:
+                errors.append("Leave period out: 1990-2010 is the reference period, which the profile always shows "
+                              "beside the future value; rankings here are of future periods. " + _PERIOD_HELP)
+            elif period not in FUTURE_PERIODS:
+                errors.append(_PERIOD_HELP)
+            else:
+                spec["period"] = period
+                published = (*FUTURE_PERIODS, BASELINE_PERIOD)
+                (slots.append("horizon") if period in named_periods(words, published, date.today().year)
+                 else chosen.append("period"))
+        return spec, tuple(slots), chosen, errors
+
+    def _time_words(self, arguments: dict[str, Any]) -> Optional[str]:
+        """The user's own time words passed as ``time_words``, when they are in the user's messages (CHG-1209)."""
+        quote = arguments.get("time_words")
+        if not isinstance(quote, str) or not quote.strip():
+            return None
+        return quote.strip() if quote_in(quote, self._user_words()) else None
+
+    def _apply_time_words(self, plan: Any, arguments: dict[str, Any]) -> Optional[str]:
+        """Attach the user's time words to a period the user did not state literally; a note for years past 2080.
+
+        The model says which words are about time; code checks only that they are the user's words, and reads years
+        inside that quote alone (CHG-1209). A quote not found in the user's messages is ignored.
+        """
+        quote = self._time_words(arguments)
+        if quote is None:
+            return None
+        choice = plan.origins.get("period")
+        if choice is not None and choice.origin != USER:
+            plan.origins["period"] = Choice(choice.value, choice.origin, choice.inherited, quote)
+        latest = FUTURE_PERIODS[-1]
+        years = [int(y) for y in re.findall(r"(?<![0-9])([0-9]{4})(?![0-9])", quote)]
+        if any(y > int(latest[-4:]) for y in years):
+            return f"IRT's latest published period is {latest}; values for later years are not published."
+        return None
+
+    def _run_plan(self, name: str, arguments: dict[str, Any], spec: dict[str, Any], slots: tuple[str, ...],
+                  question: str, *, chosen: tuple[str, ...] = (), limit: Optional[int] = None,
+                  place_note: Any = None) -> ToolOutcome:
+        """Check a spec with ``plan_from_spec``, run it with ``_execute`` and package the result."""
+        assistant = self.assistant
+        plan, errors = assistant.plan_from_spec(spec, slots, extra_tasks=frozenset({"screen", "spatial_agreement"}))
+        if plan is None:
+            return self._error(name, arguments, "; ".join(errors))
+        for field_name in chosen:  # CHG-1189 d: the model's own choice is disclosed as its reading
+            plan.origins[field_name] = Choice(getattr(plan, field_name), MODEL)
+        if limit is not None:
+            plan.limit = limit
+        result = assistant._execute(plan)
+        return self._package(name, arguments, plan, result, question, place_note=place_note)
+
+    def _package(self, name: str, arguments: dict[str, Any], plan: Any, result: Any, question: str, *,
+                 place_note: Any = None) -> ToolOutcome:
+        """The model's view of a computed result, with its facts, free numbers and code-written disclosures."""
+        assistant = self.assistant
+        plan.analysis_method = result.method
+        finding = str(result.facts.get("key_finding") or (assistant._rank_finding(plan, result)
+                                                          if plan.task == "rank" else assistant._code_summary(result)))
+        time_note = self._apply_time_words(plan, arguments)
+        place_lines = [place_note] if isinstance(place_note, str) else [n for n in (place_note or []) if n]
+        pass_on = (place_lines + assistant._lead(question, plan, about_call=True)
+                   + ([time_note] if time_note else []) + self._direction_lines(plan, result))
+        notes = assistant._disclosures(plan, result, question)
+        source = assistant._modeled_source(plan)
+        table = ({"title": result.title, "columns": result.columns, "rows": result.rows, "source": source}
+                 if result.rows else None)
+        notes.append(f"Data: {source}.")
+        payload: dict[str, Any] = {"finding": finding,
+                                   "selection": scenario_words_first(selection_words(plan.scenario, plan.period)),
+                                   "scenario_in_words": scenario_words_first(SCENARIO_LABELS.get(plan.scenario,
+                                                                                                 plan.scenario)),
+                                   "columns": result.columns, "rows": result.rows, "pass_on": pass_on,
+                                   "notes": [n for n in result.notes],
+                                   # CHG-1189 f: how the values were made (statistic, models), so the model can
+                                   # answer "is this the median? how many models?" from the result.
+                                   "method": result.method,
+                                   "statistic": getattr(plan, "computed_statistic", None) or plan.statistic}
+        if result.facts.get("fingerprint_sentences"):
+            payload["hazard_by_hazard"] = result.facts["fingerprint_sentences"]
+        if plan.task == "profile":
+            payload["units_note"] = "reference = 1990-2010; future = the selection; change = future minus reference"
+        facts = self._facts(plan, result)
+        fact_values = [f.value for f in facts]
+        if plan.task == "rank" and result.rows and plan.metric is not None:
+            # CHG-1223 (B5): the shortlist written by code, in rank order with every place tied at the cut, so a
+            # "top five" cannot drift from the result (run 2 PD-04 omitted a higher block; r3b PD-04 put 83.6 after
+            # 83.5).
+            field = "block" if plan.level == "block" else "district"
+            units = _units(plan.metric)
+            payload["shortlist"] = "; ".join(f"{row['rank']}. {row[field]} ({row['value']:g} {units})"
+                                             for row in result.rows)
+            payload["shortlist_rule"] = ("When you list these places, keep this order and list every place tied "
+                                         "at the cut; a 'top N' must be the first N here.")
+
+        names = [e.name for e in self.catalogue.values()] + [e.label for e in self.catalogue.values()]
+
+        def numbers(text: Any) -> list[float]:
+            return code_numbers(str(text), names)
+
+        def untied(values: list[float]) -> list[float]:
+            return [x for x in values if not any(abs(x - v) <= 0.051 for v in fact_values)]
+
+        # Free numbers (CHG-1190): counts, spreads, model counts and code-written text. A number of the finding that
+        # is a row value stays tied to its row; CHG-1212: so does one in the notes, lines to pass on and profile
+        # sentences (r2a PD-01: "7 more district(s) tie with the last place at 0.7 events" made 0.7 free, and it was
+        # written for four plants in other states).
+        allowed = (_numeric_leaves(result.coverage) + _numeric_leaves(result.facts) + [float(plan.limit)]
+                   + untied(numbers(finding))
+                   + untied([x for text in (*pass_on, *notes, *payload.get("hazard_by_hazard", []))
+                             for x in numbers(text)])
+                   + [float(x) for m in plan.metrics for x in NUMBER_RE.findall(m.label.replace(",", ""))
+                      if not any(float(x) == v for v in self.anchors[m.slug].label_values())]  # "R99p" -> 99
+                   # Card numbers (the sea-level 1995-2014 reference), but not the measure's own thresholds.
+                   + [x for m in plan.metrics if m.slug in CARDS_BY_SLUG for x in numbers(CARDS_BY_SLUG[m.slug].measures)
+                      if x not in self.anchors[m.slug].label_values()])
+        return ToolOutcome(name, arguments, payload, allowed=allowed, facts=facts, finding=finding, pass_on=pass_on,
+                           notes=notes, table=table, result=result, plan=plan)
+
+    def _facts(self, plan: Any, result: Any) -> list[Fact]:
+        """Every number of a ranked or profile row, with its measure, places and period (CHG-1190, CHG-1219)."""
+        facts: list[Fact] = []
+        # CHG-1219: the published period each value is for (a snapshot has none).
+        period = plan.period if plan.period in (*FUTURE_PERIODS, BASELINE_PERIOD) else None
+        if plan.task == "profile" and (plan.places or plan.state):
+            place = plan.places[0] if plan.places else None
+            names = (frozenset(n.casefold() for n in (place.district, place.block) if n) if place
+                     else frozenset({str(plan.state).casefold()}))
+            for row in result.rows:
+                slug = self._slug_by_name.get(row.get("metric"))
+                for column in ("reference", "future", "change"):
+                    if isinstance(row.get(column), (int, float)) and not isinstance(row.get(column), bool):
+                        facts.append(Fact(float(row[column]), slug, names, column,
+                                          BASELINE_PERIOD if column == "reference" else period))
+        elif plan.task == "change_over_time" and plan.places:
+            # CHG-1215: every cell (value, change, model counts) belongs to the place and the measure.
+            place = plan.places[0]
+            names = frozenset(n.casefold() for n in (place.district, place.block) if n)
+            slug = plan.metrics[0].slug
+            for row in result.rows:
+                row_period = str(row.get("period") or "").replace(" (reference)", "") or None
+                for column, value in row.items():
+                    if column == "period" or value is None or isinstance(value, bool):
+                        continue
+                    values = ([float(value)] if isinstance(value, (int, float))
+                              else [float(x) for x in re.findall(r"-?\d+(?:\.\d+)?", str(value))])
+                    facts += [Fact(v, slug, names, column, row_period) for v in values]
+            facts += [Fact(float(y), slug, names, "crossing year") for y in result.facts.get("crossing_years", [])]
+            # The user's threshold and the 10-90% range of crossing models are written with units in the code
+            # finding ("reach ≥200 days", "10-90% of these models"), so they are values of this result too.
+            if result.facts.get("threshold") is not None:
+                facts += [Fact(float(result.facts["threshold"]), slug, names, "threshold"),
+                          # Percent bounds of a model range, not values of the measure (no unit check, CHG-1219).
+                          Fact(10.0, None, names, "crossing range"), Fact(90.0, None, names, "crossing range")]
+        elif plan.task == "compare_places" and plan.places:
+            # CHG-1214: each cell is the value of its row's measure for its column's place; paired differences and
+            # model counts (two places) belong to both places.
+            columns = {p.label: frozenset(n.casefold() for n in (p.district, p.block) if n) for p in plan.places}
+            both = frozenset().union(*columns.values())
+            for row in result.rows:
+                slug = self._slug_by_name.get(row.get("indicator"))
+                for column, value in row.items():
+                    if column in ("indicator", "units") or value is None or isinstance(value, bool):
+                        continue
+                    names = columns.get(column, both)
+                    values = ([float(value)] if isinstance(value, (int, float))
+                              else [float(x) for x in re.findall(r"-?\d+(?:\.\d+)?", str(value))])
+                    facts += [Fact(v, slug, names, column, period) for v in values]
+        elif plan.task in ("screen", "spatial_agreement"):
+            # CHG-1223: each cell is a value of its column's measure for its row's place; counts and shares of
+            # models belong to no measure.
+            for row in result.rows:
+                names = frozenset(str(row[k]).casefold() for k in ("district", "block") if row.get(k))
+                for column, value in row.items():
+                    if not isinstance(value, (int, float)) or isinstance(value, bool):
+                        continue
+                    slug = next((m.slug for m in plan.metrics if column.startswith(m.name)), None)
+                    if plan.task == "spatial_agreement" and "change" in column:
+                        slug = plan.metrics[0].slug
+                    facts.append(Fact(float(value), slug, names, column, period))
+        elif plan.task == "rank" and plan.metric is not None:
+            for row in result.rows:
+                names = frozenset(str(row[k]).casefold() for k in ("district", "block") if row.get(k))
+                for column, value in row.items():
+                    if isinstance(value, (int, float)) and not isinstance(value, bool):
+                        facts.append(Fact(float(value), plan.metric.slug, names, column, period))
+            # CHG-1193: the code-computed spreads ("within 1.7 days of each other", "the models disagree by about
+            # 29 days") are values of the measure, for no one place; written with a unit they must match.
+            for key in ("block_spread", "typical_model_range"):
+                value = result.facts.get(key)
+                if isinstance(value, (int, float)) and not isinstance(value, bool):
+                    facts.append(Fact(float(value), plan.metric.slug, frozenset(), key, period))
+        return facts
+
+    def _state_values(self, slug: str) -> Optional[pd.DataFrame]:
+        """IRT's published state values of one measure (area-weighted mean of district values), display-scaled."""
+        return _read_state_values(str(self.assistant.sources.state_values_file(slug)), slug)
+
+    def _state_profile(self, state: str, arguments: dict[str, Any], question: str) -> ToolOutcome:
+        """The headline profile of a whole state from the published state values (CHG-1192).
+
+        The values are the state headline of the IRT dashboard (``tools/optimized/build_state_values.py``): the
+        area-weighted mean of the state's district values for each scenario, period and statistic. A measure
+        published for only some districts (sea level) says how many.
+        """
+        spec, slots, chosen, errors = self._selection_slots(arguments)
+        if errors:
+            return self._error("place_profile", arguments, "; ".join(errors))
+        scenario, period = spec.get("scenario", DEFAULTS["scenario"]), spec.get("period", DEFAULTS["period"])
+        statistic = DEFAULTS["statistic"]
+        origins = {name: Choice(value, USER if slot in slots else DEFAULT)
+                   for name, value, slot in (("scenario", scenario, "scenario"), ("period", period, "horizon"),
+                                             ("statistic", statistic, "statistic"))}
+        for field_name in chosen:
+            origins[field_name] = Choice(spec[field_name], MODEL)
+        plan = Plan("analysis", task="profile", metrics=[], places=[], state=state, level="district",
+                    scenario=scenario, period=period, statistic=statistic, origins=origins)
+        total = sum(1 for p in self.assistant.places if p.state == state)
+        rows: dict[str, Optional[pd.Series]] = {}
+        headlines: list[tuple[str, Any]] = []
+        partial: list[str] = []
+        for hazard, slugs in PROFILE_HEADLINES:
+            for slug in slugs:
+                entry = self.catalogue.get(slug)
+                if entry is None:
+                    continue
+                headlines.append((hazard, entry))
+                frame = self._state_values(slug)
+                mine = frame[frame["state"] == state] if frame is not None else None
+                if mine is None or mine.empty:
+                    rows[slug] = None
+                    continue
+                rows[slug] = pd.Series({f"{r.metric}__{r.scenario}__{r.period}__{r.stat}": r.value
+                                        for r in mine.itertuples()})
+                used = mine[mine["scenario"].isin([scenario, "snapshot"]) & mine["period"].isin([period, "Current"])]
+                count = int(pd.to_numeric(used["n_units"], errors="coerce").max()) if not used.empty else 0
+                if 0 < count < total:
+                    partial.append(f"{hazard}: average of the {count} of {total} districts with a value.")
+        result = ops.headline_profile(rows, headlines, scenario=scenario, period=period, statistic=statistic,
+                                      baseline=(DEFAULTS["baseline_scenario"], DEFAULTS["baseline_period"]),
+                                      place_label=f"{state} (whole state)", row_notes=PROFILE_ROW_NOTES,
+                                      blank_notes=PROFILE_BLANK_NOTES)
+        result.notes = ([f"Whole-state values are IRT's published state averages: the area-weighted mean of the "
+                         f"values of {state}'s {total} districts."] + partial + result.notes)
+        result.method += " State values: area-weighted mean of the district values."
+        return self._package("place_profile", arguments, plan, result, question,
+                             place_note=self._reading_note(state=state))
+
+    @staticmethod
+    def _spec_place(place: Place) -> dict[str, Any]:
+        return {"state": place.state, "district": place.district, "block": place.block}
+
+    def _place_profile(self, arguments: dict[str, Any], question: str) -> ToolOutcome:
+        raw = str(arguments.get("place") or "").strip()
+        state = self._state(raw)
+        if state and state.casefold() == raw.casefold():
+            # CHG-1192: a state name is the whole state, from IRT's published state values; a district or block
+            # with exactly the same name makes it a question for the user.
+            same = [p.label for p in self.assistant.places if p.district.casefold() == raw.casefold()]
+            same += [b.label for b in self.assistant.planner.blocks() if (b.block or "").casefold() == raw.casefold()]
+            if same:
+                return self._error("place_profile", arguments,
+                                   f"\"{raw}\" is a state and also {same[:6]}: ask the user whether they mean the "
+                                   "whole state or that place.")
+            return self._state_profile(state, arguments, question)
+        place, several, options = self._place(arguments.get("place", ""))
+        if place is None:
+            if several:
+                message = f"\"{raw}\" matches several places: {several[:MAX_PLACE_OPTIONS]}. Ask the user which."
+            elif options:
+                message = (f"No published place is named \"{raw}\". Options: {self._options_text(options)}. Ask the "
+                           "user whether they mean one of these (give its district and state) or another place; do "
+                           "not choose one yourself.")
+            else:
+                message = f"No published place matches \"{raw}\"; use find_places."
+            return self._error("place_profile", arguments, message)
+        note = self._reading_note(place)
+        spec, slots, chosen, errors = self._selection_slots(arguments)
+        if errors:
+            return self._error("place_profile", arguments, "; ".join(errors))
+        spec.update(task="profile", places=[self._spec_place(place)], level=place.level)
+        return self._run_plan("place_profile", arguments, spec, slots, question, chosen=tuple(chosen),
+                              place_note=note)
+
+    def _direction_lines(self, plan: Any, result: Any) -> list[str]:
+        """A line for each measure in a result where a lower value means more of the hazard (CHG-1217)."""
+        slugs = [m.slug for m in plan.metrics]
+        for row in result.rows or []:
+            slugs += [self._slug_by_name[name] for name in (row.get("metric"), row.get("indicator"))
+                      if name in self._slug_by_name]
+        return [f"For {self.catalogue[slug].name}, a lower value means more of the hazard."
+                for slug in dict.fromkeys(slugs) if slug in self.catalogue and not self.catalogue[slug].higher_is_worse]
+
+    def _families(self) -> list[str]:
+        """The hazard families of the permitted measures, in catalogue order."""
+        return list(dict.fromkeys(CARDS_BY_SLUG[s].family for s in self.catalogue if s in CARDS_BY_SLUG))
+
+    def _unknown_measure(self, measure: Any) -> str:
+        """An unknown measure id with the closest ids, by id or name (CHG-1227: the ids are no longer enums)."""
+        import difflib
+        wanted = str(measure or "")
+        by_name = {entry.name.lower(): slug for slug, entry in self.catalogue.items()}
+        close = (difflib.get_close_matches(wanted, list(self.catalogue), n=3, cutoff=0.5)
+                 + [by_name[n] for n in difflib.get_close_matches(wanted.lower(), list(by_name), n=3, cutoff=0.5)])
+        close = list(dict.fromkeys(close))[:3]
+        return (f"Unknown measure {wanted!r}: use an id from the measure list"
+                + (f"; closest: {', '.join(close)}." if close else "; list_measures describes them."))
+
+    def _explain_term(self, arguments: dict[str, Any], question: str) -> ToolOutcome:
+        """One reviewed record about IRT or its method (phase 1 B4, CHG-1222; ``about.RECORDS``).
+
+        The text was approved by the user on 2026-12-23; the model words its reply from it. Its numbers (counts,
+        years, 0.25°, 0.5 m/s, 200 mm) are free numbers, as code-written text is; the citation of the Technical
+        Guidance Note is shown under the reply.
+        """
+        term = str(arguments.get("term") or "").strip()
+        record = RECORDS.get(term)
+        if record is None:
+            return self._error("explain_term", arguments,
+                               "Unknown term; use one of: " + "; ".join(f"{k} ({r.label})" for k, r in RECORDS.items()))
+        cite = record.citation()
+        payload: dict[str, Any] = {"term": term, "label": record.label, "text": record.text,
+                                   "instruction": "Give this text as written. You may leave sentences out, but do "
+                                                  "not regroup, count or summarise its items, and do not add facts, "
+                                                  "numbers or reasons it does not give."}
+        if cite:
+            payload["citation"] = cite
+        numbers = NUMBER_RE.findall(f"{record.text} {cite}".replace(",", ""))
+        quoted = [(float(n.replace(",", "")), unit)
+                  for _, n, unit in value_claims(normalise(record.text), unit_pattern(self.value_units))]
+        return ToolOutcome("explain_term", arguments, payload, allowed=[abs(float(x)) for x in numbers],
+                           pass_on=[f"Source: {cite}"] if cite else [], quoted=quoted)
+
+    def _list_measures(self, arguments: dict[str, Any], question: str) -> ToolOutcome:
+        """The measure cards for a family or for ids (CHG-1216, phase 1 B3).
+
+        The cards are draft wording awaiting scientific review (``metric_cards``), so code says so under any reply
+        that used them. Numbers in the cards are free, except each measure's own thresholds, which stay tied to the
+        measure's name (as for card numbers in ``_package``).
+        """
+        family = arguments.get("family")
+        ids = arguments.get("ids") or []
+        ids = [ids] if isinstance(ids, str) else ids
+        families = self._families()
+        if family not in (None, "") and family not in families:
+            return self._error("list_measures", arguments, f"family must be one of {families}.")
+        unknown = [i for i in ids if i not in self.catalogue]
+        if unknown:
+            return self._error("list_measures", arguments, " ".join(self._unknown_measure(u) for u in unknown))
+        if not family and not ids:
+            counts = {f: sum(1 for s in self.catalogue if s in CARDS_BY_SLUG and CARDS_BY_SLUG[s].family == f)
+                      for f in families}
+            payload = {"families": counts, "instruction": "Call list_measures with a family to read its measures."}
+            return ToolOutcome("list_measures", arguments, payload)
+        slugs = [s for s in self.catalogue if s in CARDS_BY_SLUG
+                 and (s in ids or (family and CARDS_BY_SLUG[s].family == family))]
+        measures, allowed = [], []
+        for slug in slugs:
+            card, entry = CARDS_BY_SLUG[slug], self.catalogue[slug]
+            item = {"id": slug, "name": entry.name, "units": _units(entry), "family": card.family,
+                    "measures": card.measures, "use_for": list(card.use_for), "not_for": card.not_for,
+                    "related": [{"id": r, "name": self.catalogue[r].name, "difference": d} for r, d in card.related
+                                if r in self.catalogue]}
+            if card.notes:
+                item["notes"] = card.notes
+            if not entry.higher_is_worse:
+                item["direction"] = "lower = more hazard"
+            if entry.is_snapshot:
+                item["published_as"] = "present-day snapshot only (no future periods)"
+            elif slug == "relative_sea_level_change_mm":
+                item["published_as"] = "future periods only (no 1990-2010 value)"
+            measures.append(item)
+            text = " ".join([card.measures, card.not_for, card.notes, *card.use_for])
+            names = [e.name for e in self.catalogue.values()]
+            allowed += [x for x in code_numbers(text, names) if x not in self.anchors[slug].label_values()]
+        payload = {"measures": measures,
+                   "instruction": "Use these to choose measures for the user's question. Describe a measure in this "
+                                  "wording only; the descriptions are drafts awaiting scientific review."}
+        return ToolOutcome("list_measures", arguments, payload, allowed=allowed,
+                           pass_on=["Measure descriptions are IRT's draft wording, awaiting scientific review."])
+
+    def _change_over_time(self, arguments: dict[str, Any], question: str) -> ToolOutcome:
+        """One measure for one place across every published period and scenario (CHG-1215, phase 1 B2).
+
+        The values are the published master values (median of the models, or the mean where only the mean is
+        published). For districts with per-model yearly values, model agreement per period and, with a threshold
+        the user stated, the per-model crossing years (``ops.threshold_crossing``, user ruling 2026-11-29).
+        """
+        name = "change_over_time"
+        measure = arguments.get("measure")
+        entry = self.catalogue.get(measure)
+        if entry is None:
+            return self._error(name, arguments, self._unknown_measure(measure))
+        if entry.is_snapshot:
+            return self._error(name, arguments, f"{entry.name} is a present-day snapshot with no future periods; "
+                                                "use place_profile or compare_places.")
+        raw = str(arguments.get("place") or "").strip()
+        state = self._state(raw)
+        if state and state.casefold() == raw.casefold():
+            return self._error(name, arguments, f"\"{raw}\" is a state: change_over_time takes a district or block.")
+        place, several, options = self._place(raw)
+        if place is None:
+            if several:
+                message = f"\"{raw}\" matches several places: {several[:MAX_PLACE_OPTIONS]}. Ask the user which."
+            elif options:
+                message = (f"No published place is named \"{raw}\". Options: {self._options_text(options)}. Ask the "
+                           "user; do not choose one yourself.")
+            else:
+                message = f"No published place matches \"{raw}\"; use find_places."
+            return self._error(name, arguments, message)
+        words = self._user_words()
+        raw_scenarios = arguments.get("scenarios") or []
+        raw_scenarios = [raw_scenarios] if isinstance(raw_scenarios, str) else raw_scenarios
+        scenarios = list(dict.fromkeys(normalise_scenario(s) for s in raw_scenarios)) or list(FUTURE_SCENARIOS)
+        if None in scenarios:
+            return self._error(name, arguments, _SCENARIO_HELP)
+        threshold, comparator = arguments.get("threshold"), {"above": ">"}.get(arguments.get("threshold_direction"), "≥")
+        if threshold not in (None, ""):
+            try:
+                threshold = float(threshold)
+            except (TypeError, ValueError):
+                return self._error(name, arguments, "threshold must be a number.")
+            stated = [float(x) for x in NUMBER_RE.findall(words.replace(",", ""))]
+            if not any(abs(threshold - x) <= 1e-9 for x in stated):
+                return self._error(name, arguments, "Pass a threshold only when the user stated that number; never "
+                                                    "choose one yourself. Leave threshold out.")
+        else:
+            threshold = None
+        statistic = DEFAULTS["statistic"]
+        if not all(entry.supports(s, p, statistic, state=place.state) for s in scenarios for p in FUTURE_PERIODS) \
+                and all(entry.supports(s, p, "mean", state=place.state) for s in scenarios for p in FUTURE_PERIODS):
+            statistic = "mean"
+        frame = self.assistant.reader.master(entry.slug, place.state, level=place.level)
+        match = frame[frame[place.key_column] == place.key]
+        row = match.iloc[0] if not match.empty else pd.Series(dtype=object)
+
+        def cell(scenario: str, period: str) -> Optional[float]:
+            value = pd.to_numeric(pd.Series([row.get(entry.column(scenario, period, statistic))]), errors="coerce").iloc[0]
+            return float(value) if pd.notna(value) else None
+
+        values = {(s, p): cell(s, p) for s in scenarios for p in FUTURE_PERIODS}
+        reference = cell(DEFAULTS["baseline_scenario"], BASELINE_PERIOD)
+        agreement, crossings, extra_notes, crossing_years = None, [], [], []
+        if place.level == "district" and entry.has_yearly_models:
+            try:
+                models = self.assistant.reader.yearly_models(entry.slug, place)
+            except (FileNotFoundError, OSError, KeyError, ValueError):
+                models = pd.DataFrame()
+            if not models.empty:
+                agreement = {}
+                for s in scenarios:
+                    for p in FUTURE_PERIODS:
+                        facts_sp = ops.model_agreement(models, scenario=s, period=p, baseline_period=BASELINE_PERIOD,
+                                                       units=_units(entry), metric_label=entry.name,
+                                                       place_label=place.label).facts
+                        if facts_sp.get("models_total"):
+                            agreement[(s, p)] = (facts_sp["models_increase"], facts_sp["models_total"])
+                if threshold is not None:
+                    for s in scenarios:
+                        crossing = ops.threshold_crossing(models, scenario=s, threshold=threshold, units=_units(entry),
+                                                          metric_label=entry.name, place_label=place.label,
+                                                          comparator=comparator)
+                        crossings.append(f"Under {SCENARIO_LABELS.get(s, s)}: {crossing.facts['key_finding']}")
+                        extra_notes += crossing.notes
+                        crossing_years += [crossing.facts.get(k) for k in ("crossing_year_median", "crossing_year_p10",
+                                                                           "crossing_year_p90") if crossing.facts.get(k)]
+        elif threshold is not None or place.level != "district":
+            extra_notes.append("Model agreement and threshold years are worked out from each model's yearly values, "
+                               "published for districts only" + ("" if entry.has_yearly_models else
+                                                                 " and not for this measure") + ".")
+        result = ops.change_over_time(values, reference, reference_period=BASELINE_PERIOD, periods=list(FUTURE_PERIODS),
+                                      scenarios=scenarios, units=_units(entry), metric_label=entry.name,
+                                      place_label=place.label, agreement=agreement,
+                                      focus_periods=self._asked_periods())
+        if crossings:
+            result.facts["key_finding"] += " " + " ".join(crossings)
+            result.facts["crossing_years"] = crossing_years
+            result.facts["threshold"] = threshold
+            result.method += (" Threshold years: per model, a centred 20-year average joined from historical runs to "
+                              "the scenario; the first window meeting the threshold; median and 10-90% range.")
+        result.notes += extra_notes
+        if statistic == "mean":
+            result.notes.append(f"{entry.name} is published as the mean of the models only, so the mean is used.")
+        plan = Plan("analysis", task="change_over_time", metrics=[entry], places=[place], state=place.state,
+                    level=place.level, scenario=scenarios[0], period=FUTURE_PERIODS[-1], statistic=statistic,
+                    origins={"statistic": Choice(statistic, DEFAULT)})
+        plan.compare_scenario = scenarios[1] if len(scenarios) > 1 else None
+        shown = " and ".join(SCENARIO_LABELS.get(s, s) for s in scenarios)
+        scope = (f"Every published period, {BASELINE_PERIOD} to {FUTURE_PERIODS[-1]}, under {shown}; each value is the "
+                 f"{statistic} of the climate models.")
+        lines = [self._reading_note(place), scope]
+        if len(scenarios) == 1 and scenarios[0] not in named_scenarios(words):
+            lines.append(f"Only {SCENARIO_LABELS[scenarios[0]]} is shown: the assistant's interpretation of your "
+                         "question, so check it matches what you meant.")
+        outcome = self._package(name, arguments, plan, result, question, place_note=[n for n in lines if n])
+        outcome.payload["selection"] = f"every published period, {BASELINE_PERIOD} to {FUTURE_PERIODS[-1]}, under {shown}"
+        outcome.payload["scenario_in_words"] = shown
+        return outcome
+
+    def _compare_places(self, arguments: dict[str, Any], question: str) -> ToolOutcome:
+        """Named places side by side on chosen measures (CHG-1214, phase 1 B1).
+
+        Places resolve as in ``place_profile``: ids and exact published names; a spelling match is returned as
+        options, never used (CHG-1206). Whole states are not taken here (``place_profile`` gives a state).
+        """
+        def as_list(value: Any) -> list[str]:
+            value = [value] if isinstance(value, str) else value
+            return list(dict.fromkeys(str(v).strip() for v in value if str(v).strip())) if isinstance(value, list) else []
+
+        names, measures = as_list(arguments.get("places")), as_list(arguments.get("measures"))
+        if not 2 <= len(names) <= MAX_COMPARE_PLACES:
+            return self._error("compare_places", arguments,
+                               f"Give 2 to {MAX_COMPARE_PLACES} different places; for one place use place_profile, "
+                               "for more split them into groups or ask the user which matter most.")
+        unknown = [m for m in measures if m not in self.catalogue]
+        if unknown or not 1 <= len(measures) <= MAX_COMPARE_MEASURES:
+            return self._error("compare_places", arguments,
+                               f"Give 1 to {MAX_COMPARE_MEASURES} measure ids from the list"
+                               + (f"; unknown: {unknown}" if unknown else "") + ".")
+        places, problems = [], []
+        for name in names:
+            state = self._state(name)
+            if state and state.casefold() == name.casefold():
+                problems.append(f"\"{name}\" is a state: compare districts or blocks here, or use place_profile "
+                                "with the state name for the whole state.")
+                continue
+            place, several, options = self._place(name)
+            if place is not None:
+                places.append(place)
+            elif several:
+                problems.append(f"\"{name}\" matches several places: {several[:MAX_PLACE_OPTIONS]}.")
+            elif options:
+                problems.append(f"No published place is named \"{name}\". Options: {self._options_text(options)}.")
+            else:
+                problems.append(f"No published place matches \"{name}\"; use find_places.")
+        if problems:
+            return self._error("compare_places", arguments, " ".join(problems) + " Ask the user; do not choose a "
+                                                                                 "place yourself.")
+        places = list({p.key: p for p in places}.values())
+        if len(places) < 2:
+            return self._error("compare_places", arguments, "These names are the same place; for one place use "
+                                                            "place_profile.")
+        spec, slots, chosen, errors = self._selection_slots(arguments)
+        if errors:
+            return self._error("compare_places", arguments, "; ".join(errors))
+        spec.update(task="compare_places", metrics=measures, places=[self._spec_place(p) for p in places],
+                    level=places[0].level)
+        notes = [self._reading_note(p) for p in places]
+        if len({p.level for p in places}) > 1:
+            notes.append("These places mix districts and blocks: each value is for the area as published, so a "
+                         "block and a district are areas of different size.")
+        return self._run_plan("compare_places", arguments, spec, slots, question, chosen=tuple(chosen),
+                              place_note=[n for n in notes if n])
+
+    def _rank_places(self, arguments: dict[str, Any], question: str) -> ToolOutcome:
+        measure = arguments.get("measure")
+        if measure not in self.catalogue:
+            return self._error("rank_places", arguments, self._unknown_measure(measure))
+        level = arguments.get("level") or "district"
+        level = {"districts": "district", "blocks": "block"}.get(level, level)
+        if level not in ("district", "block"):
+            return self._error("rank_places", arguments, "level must be district or block.")
+        try:
+            limit = int(arguments.get("limit") or 5)
+        except (TypeError, ValueError):
+            return self._error("rank_places", arguments, "limit must be a whole number.")
+        if not 1 <= limit <= MAX_RANK_LIMIT:
+            return self._error("rank_places", arguments, f"limit must be from 1 to {MAX_RANK_LIMIT}.")
+        spec, slots, chosen, errors = self._selection_slots(arguments)
+        if errors:
+            return self._error("rank_places", arguments, "; ".join(errors))
+        spec.update(task="rank", metrics=[measure], level=level, places=[])
+        area, note = str(arguments.get("area") or "").strip(), None
+        if area and area.casefold() not in _NO_STATE:
+            state = self._state(area)
+            if state is not None:
+                spec["state"] = state
+                if state.casefold() != area.casefold():
+                    note = f"I read \"{area}\" as {state}."
+                else:
+                    note = self._reading_note(state=state)
+            else:
+                matches, options = self._matches(area, None, "district")
+                if len(matches) != 1:
+                    if matches:
+                        message = (f"\"{area}\" matches several districts: "
+                                   f"{[p.label for p in matches[:MAX_PLACE_OPTIONS]]}. Ask the user.")
+                    elif options:
+                        message = (f"\"{area}\" is not a published state or district. Options: "
+                                   f"{self._options_text(options)}. Ask the user; do not choose one yourself.")
+                    else:
+                        message = f"\"{area}\" is not a published state or district."
+                    return self._error("rank_places", arguments, message)
+                note = self._reading_note(matches[0])
+                if level != "block":
+                    return self._error("rank_places", arguments, f"{matches[0].label} is a district: to rank inside "
+                                                                 "it use level block.")
+                spec["places"] = [self._spec_place(matches[0])]
+        elif level == "block":
+            return self._error("rank_places", arguments, "A block ranking needs a state or a district as area.")
+        if arguments.get("models_agree"):
+            # CHG-1223 (B5): spatial agreement is district-only (CHG-1186).
+            if level != "district" or spec.get("places"):
+                return self._error("rank_places", arguments, "models_agree works for districts in a state or all "
+                                                             "India only; leave it out for blocks.")
+            spec["task"] = "spatial_agreement"
+        return self._run_plan("rank_places", arguments, spec, slots, question, chosen=tuple(chosen), limit=limit,
+                              place_note=note)
+
+    def _write_up(self, arguments: dict[str, Any], question: str) -> ToolOutcome:
+        """A board note, memo or citizen card written by code from the published values (phase 1 B6, CHG-1224).
+
+        Each series comes from the ``change_over_time`` tool and a memo's ranking from ``rank_places``, so the
+        values are those the other tools return; ``write_up.py`` fills fixed templates (formats approved by the user
+        on 2026-12-23). The text is shown below the model's lead-in as it is.
+        """
+        name = "write_up"
+        kind = arguments.get("format")
+        limits = {"board_note": ((2, 10), (1, 2)), "memo": ((1, 1), (1, 1)), "citizen_card": ((1, 1), (1, 2))}
+        if kind not in limits:
+            return self._error(name, arguments, "format must be board_note, memo or citizen_card.")
+        places, measures = arguments.get("places") or [], arguments.get("measures") or []
+        (lo_p, hi_p), (lo_m, hi_m) = limits[kind]
+        if not (isinstance(places, list) and lo_p <= len(places) <= hi_p):
+            return self._error(name, arguments, f"{kind} needs {lo_p}-{hi_p} place(s).")
+        if not (isinstance(measures, list) and lo_m <= len(measures) <= hi_m) or any(m not in self.catalogue
+                                                                                      for m in measures):
+            return self._error(name, arguments, f"{kind} needs {lo_m}-{hi_m} measure id(s) from the list.")
+        scenario = normalise_scenario(arguments.get("scenario")) or DEFAULTS["scenario"]
+        period = normalise_period(arguments.get("period")) or DEFAULTS["period"]
+        if period not in FUTURE_PERIODS:
+            return self._error(name, arguments, f"period must be one of {list(FUTURE_PERIODS)}.")
+        label = wu.SCENARIO_WORDS.get(scenario, scenario).split("(")[-1].rstrip(")")  # "SSP2-4.5"
+        not_published = [k for k in arguments.get("not_published") or [] if k in wu.NOT_PUBLISHED]
+        facts, allowed, series_by_place = [], [], []
+        for raw in places:
+            place, labels, options = self._place(str(raw))
+            if place is None:
+                return self._error(name, arguments, f"No published place matches \"{raw}\"; use find_places.")
+            site = self.sites.get(place.key)
+            if place.block:
+                where = f"{place.block} block, {place.district}"
+            else:
+                where = f"{place.district}, {place.state}"
+            row_label = (f"{site}, {where}" if "(" in site else f"{site} ({where})") if site else where
+            series = []
+            for slug in measures:
+                outcome = self._change_over_time({"place": place.key, "measure": slug, "scenarios": [scenario]},
+                                                 question)
+                if outcome.error:
+                    return self._error(name, arguments, f"{self.catalogue[slug].name} for {place.label}: "
+                                                        f"{outcome.error}")
+                facts += outcome.facts
+                allowed += outcome.allowed
+                values, changes, models = {}, {}, {}
+                for row in outcome.payload.get("rows") or []:
+                    p = str(row.get("period") or "").replace(" (reference)", "")
+                    if row.get(label) is None:
+                        continue
+                    values[p] = float(row[label])
+                    if row.get(f"change, {label}") is not None:
+                        changes[p] = float(row[f"change, {label}"])
+                    if row.get(f"models showing an increase, {label}"):
+                        models[p] = str(row[f"models showing an increase, {label}"])
+                if wu.REFERENCE not in values or period not in values:
+                    return self._error(name, arguments, f"{self.catalogue[slug].name} has no 1990-2010 and {period} "
+                                                        f"values for {place.label}; a write-up needs both.")
+                entry = self.catalogue[slug]
+                card = CARDS_BY_SLUG.get(slug)
+                series.append(wu.Series(entry.name, _units(entry), values, changes, models,
+                                        lower_is_worse=not entry.higher_is_worse,
+                                        drought=bool(card and card.family in ("drought", "wet and dry spells"))))
+            series_by_place.append((place, wu.PlaceSeries(row_label, site or (place.block or place.district),
+                                                          series, is_site=bool(site))))
+        sections = [x for slug in measures for x in terms.metric_sections(slug)] + ["4.2", "4.3"]
+        title = str(arguments.get("title") or "").strip()
+        names = " and ".join(wu._lower_first(self.catalogue[m].name) for m in measures)
+        if kind == "board_note":
+            text = wu.board_note(title or f"Climate hazard screening: {names}", [ps for _, ps in series_by_place],
+                                 scenario, period, sections, not_published)
+        elif kind == "memo":
+            place, ps = series_by_place[0]
+            ranking = None
+            if arguments.get("rank_blocks") and not place.block:
+                ranked = self._rank_places({"measure": measures[0], "area": place.district, "level": "block",
+                                            "limit": MAX_RANK_LIMIT, "scenario": scenario, "period": period},
+                                           question)
+                if ranked.error is None and ranked.result is not None and ranked.result.rows:
+                    facts += ranked.facts
+                    allowed += ranked.allowed
+                    rows = ranked.result.rows
+                    spread, count = (ranked.result.facts.get("block_spread"),
+                                     ranked.result.facts.get("block_spread_count"))
+                    unit = _units(self.catalogue[measures[0]])
+                    ranking = (f"Blocks, {period}: {wu._lower_first(self.catalogue[measures[0]].name)}, "
+                               + ("highest first" if self.catalogue[measures[0]].higher_is_worse else "lowest first"),
+                               [(str(r["block"]), float(r["value"])) for r in rows],
+                               (f"The top {count} blocks are within {spread:g} {unit} of each other."
+                                if spread is not None and count else None))
+            text = wu.memo(title or f"{self.catalogue[measures[0]].name} in {ps.label}", ps, scenario, period,
+                           sections, ranking, not_published)
+        else:
+            place, ps = series_by_place[0]
+            text = wu.citizen_card(title or f"{names.capitalize()} in {ps.label}: what the climate models show", ps,
+                                   scenario, period, not_published)
+        # Live check 2026-12-23: with only {"written": true} the model called write_up five times in one reply.
+        return ToolOutcome(name, arguments, {"format": kind, "write_up": text,
+                                             "instruction": "Done: code shows this write-up below your reply exactly "
+                                                            "as here. Do not call write_up again for it and do not "
+                                                            "paste it; write one short sentence introducing it."},
+                           allowed=allowed, facts=facts, document=text)
+
+    def _screen_places(self, arguments: dict[str, Any], question: str) -> ToolOutcome:
+        """Places meeting every user-stated condition (phase 1 B5, CHG-1223; ``ops.screen_metrics``).
+
+        Each cutoff must be a number written in the user's messages (CHG-1015: code never chooses a cutoff); the
+        measures must differ; a place missing an input is reported as not checkable, never as passing or failing.
+        """
+        name = "screen_places"
+        raw = arguments.get("conditions")
+        if not isinstance(raw, list) or not 2 <= len(raw) <= 4:
+            return self._error(name, arguments, "Give 2-4 conditions; for one measure use rank_places.")
+        words = self._user_words()
+        stated = [float(x) for x in NUMBER_RE.findall(words.replace(",", ""))]
+        symbols = {">=": "≥", "≥": "≥", ">": ">", "<=": "≤", "≤": "≤", "<": "<"}
+        conditions = []
+        for item in raw:
+            item = item if isinstance(item, dict) else {}
+            measure, comparator = item.get("measure"), symbols.get(str(item.get("comparator") or "").strip())
+            if measure not in self.catalogue:
+                return self._error(name, arguments, self._unknown_measure(measure))
+            if comparator is None:
+                return self._error(name, arguments, "comparator must be >=, >, <= or <.")
+            try:
+                value = float(item.get("value"))
+            except (TypeError, ValueError):
+                return self._error(name, arguments, "Each condition needs a number as value.")
+            if words and not any(abs(value - x) <= 1e-9 for x in stated):
+                return self._error(name, arguments, f"{value:g} is not a number the user wrote. Use only cutoffs "
+                                                    "the user stated; ask the user for one, never choose it yourself.")
+            conditions.append({"metric": measure, "comparator": comparator, "value": value})
+        if len({c["metric"] for c in conditions}) != len(conditions):
+            return self._error(name, arguments, "Each condition must be on a different measure.")
+        level = {"districts": "district", "blocks": "block"}.get(arguments.get("level"), arguments.get("level"))
+        level = level or "district"
+        if level not in ("district", "block"):
+            return self._error(name, arguments, "level must be district or block.")
+        spec, slots, chosen, errors = self._selection_slots(arguments)
+        if errors:
+            return self._error(name, arguments, "; ".join(errors))
+        spec.update(task="screen", metrics=[c["metric"] for c in conditions], conditions=conditions, level=level,
+                    places=[])
+        area, note = str(arguments.get("area") or "").strip(), None
+        if area and area.casefold() not in _NO_STATE:
+            state = self._state(area)
+            if state is None:
+                return self._error(name, arguments, f"\"{area}\" is not a published state; give a state or leave "
+                                                    "area out for all of India.")
+            spec["state"] = state
+            note = (f"I read \"{area}\" as {state}." if state.casefold() != area.casefold()
+                    else self._reading_note(state=state))
+        elif level == "block":
+            return self._error(name, arguments, "A block screen needs a state as area.")
+        return self._run_plan(name, arguments, spec, slots, question, chosen=tuple(chosen), place_note=note)
+
+
+def plain_table(columns: list[str], rows: list[dict[str, Any]]) -> str:
+    """Rows as one pipe-separated text table, header first; columns blank in every row are left out (CHG-1205)."""
+    def cell(value: Any) -> str:
+        return "" if value is None else str(value).replace("|", "/").replace("\n", " ")
+
+    kept = [c for c in columns if any(cell(row.get(c)) for row in rows)]
+    return "\n".join([" | ".join(kept)] + [" | ".join(cell(row.get(c)) for c in kept) for row in rows])
+
+
+#: CHG-1205: the key that marks a shortened earlier result in the history.
+EARLIER_KEY = "earlier_result"
+
+
+def compact_tool_content(content: str) -> Optional[str]:
+    """The short form of a profile or ranking result for the history, or None to leave it as it is (CHG-1205)."""
+    try:
+        payload = json.loads(content)
+    except (TypeError, ValueError):
+        return None
+    if isinstance(payload, dict) and EARLIER_KEY not in payload and payload.get("write_up"):
+        # CHG-1227: the write-up itself stays in the assistant's message the user saw; the tool copy is dropped.
+        return json.dumps({EARLIER_KEY: "shortened: the write-up is in the reply above", "format": payload.get("format")},
+                          ensure_ascii=False)
+    if isinstance(payload, dict) and EARLIER_KEY not in payload and payload.get("term") and payload.get("text"):
+        # CHG-1227: an earlier reviewed text keeps its term; the model can call explain_term again to read it.
+        return json.dumps({EARLIER_KEY: "shortened: call explain_term again to read it", "term": payload["term"],
+                           "label": payload.get("label")}, ensure_ascii=False)
+    if isinstance(payload, dict) and EARLIER_KEY not in payload and isinstance(payload.get("measures"), list):
+        # CHG-1216: an earlier card lookup keeps the ids and names; the model can look them up again.
+        return json.dumps({EARLIER_KEY: "shortened: measure descriptions dropped; call list_measures again to read "
+                                        "them", "measures": [{"id": m.get("id"), "name": m.get("name")}
+                                                             for m in payload["measures"]]}, ensure_ascii=False)
+    if not isinstance(payload, dict) or EARLIER_KEY in payload or "rows" not in payload or "error" in payload:
+        return None
+    rows = payload.get("rows") or []
+    columns = payload.get("columns") or (list(rows[0]) if rows else [])
+    short = {EARLIER_KEY: "shortened: notes and method dropped; the rows are as computed",
+             "finding": payload.get("finding"), "selection": payload.get("selection"),
+             "table": plain_table(list(columns), list(rows))}
+    if payload.get("units_note"):
+        short["units_note"] = payload["units_note"]
+    return json.dumps(short, ensure_ascii=False, default=str)
+
+
+def shrink_tool_content(content: str) -> Optional[str]:
+    """A shortened earlier result without its table, or None when it has none (CHG-1205 stage 2)."""
+    try:
+        payload = json.loads(content)
+    except (TypeError, ValueError):
+        return None
+    if not isinstance(payload, dict) or EARLIER_KEY not in payload or "table" not in payload:
+        return None
+    small = {EARLIER_KEY: "finding only, to save space: call the tool again for the rows",
+             "finding": payload.get("finding"), "selection": payload.get("selection")}
+    return json.dumps(small, ensure_ascii=False, default=str)
+
+
+@lru_cache(maxsize=256)
+def _read_state_values(path: str, slug: str) -> Optional[pd.DataFrame]:
+    """One measure's ``state_values`` table (district level), flood extent scaled to % like the masters."""
+    try:
+        frame = pd.read_parquet(path)
+    except (FileNotFoundError, OSError, ValueError):
+        return None
+    scale = getattr(METRICS_BY_SLUG.get(slug), "display_scale", None)
+    if scale not in (None, 1, 1.0):
+        frame = frame.copy()
+        frame["value"] = pd.to_numeric(frame["value"], errors="coerce") * float(scale)
+    return frame
+
+
+def _numeric_leaves(value: Any) -> list[float]:
+    """Every number inside nested dicts and lists (coverage counts, spreads, model counts)."""
+    if isinstance(value, bool):
+        return []
+    if isinstance(value, (int, float)):
+        return [float(value)]
+    if isinstance(value, dict):
+        return [x for v in value.values() for x in _numeric_leaves(v)]
+    if isinstance(value, (list, tuple)):
+        return [x for v in value for x in _numeric_leaves(v)]
+    return []
+
+
+#: Sentence ends, including the Devanagari danda (CHG-1210).
+_SENTENCE_ENDS = re.compile(r"(?<=[.!?\u0964])\s+|\n+")
+
+
+def sentences_with_numbers(text: str, numbers: list[str]) -> list[str]:
+    """The sentences of ``text`` that contain one of ``numbers`` (as the number check reports them; CHG-1210).
+
+    A number is matched whole ("100" is not found in "1000" or "2.100").
+    """
+    wanted = {n.replace(",", "") for n in numbers}
+    found = []
+    for sentence in _SENTENCE_ENDS.split(text or ""):
+        plain = sentence.replace(",", "")
+        if sentence.strip() and any(re.search(rf"(?<![\d.]){re.escape(n)}(?![\d]|\.\d)", plain) for n in wanted):
+            found.append(sentence.strip())
+    return found
+
+
+def remove_sentences(text: str, sentences: list[str]) -> str:
+    """``text`` without ``sentences``; list items and lines left empty are dropped (CHG-1193)."""
+    for sentence in sentences:
+        if sentence:
+            text = text.replace(sentence, "")
+    lines = [line.rstrip() for line in text.splitlines()]
+    lines = [line for line in lines if not re.fullmatch(r"\s*(?:[-*\u2022]|\d+[.)])?\s*", line) or not line.strip()]
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
+
+
+def make_reply(text: str = "", tool_calls: Optional[list[dict[str, Any]]] = None) -> ModelReply:
+    """A scripted model reply (tests): text and optional ``[{"name", "arguments"}]`` tool calls."""
+    return ModelReply(text=text, seconds=0.0, tool_calls=list(tool_calls or []))

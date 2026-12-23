@@ -1,0 +1,31 @@
+{
+  "change_id": "CHG-0803",
+  "snapshot_before_change": "add_flood_depth@fa9599e",
+  "checks": {
+    "source_baseline_identity_still_matches": true,
+    "all_12_control_checks": true,
+    "all_40_output_checks": true,
+    "suite_204_passed": true,
+    "suite_no_skips": true,
+    "new_cog_count": true,
+    "new_admin_csv_count": true,
+    "all_retained_output_hashes_match": true,
+    "all_new_solvers_completed": true
+  },
+  "tests": {
+    "command": "IRT_SFINCS_EXECUTABLE=/tmp/irt-coastal-solver-verified/usr/local/bin/sfincs IRT_SFINCS_LOADER=/tmp/irt-coastal-solver-verified/usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2 IRT_SFINCS_LIBRARY_PATH=/tmp/irt-coastal-solver-verified/usr/lib/x86_64-linux-gnu:/tmp/irt-coastal-solver-verified/usr/local/lib /tmp/irt-coastal-env/bin/python -m pytest -q tests/test_coastal_pipeline.py tests/test_coastal_real_pilot.py tests/test_paradip_pilot.py tests/test_coastal_grid_diagnostics.py tests/test_coastal_validation_metrics.py tests/test_coastal_reference_cases.py",
+    "passed": 204,
+    "synthetic_solver_executions": 3,
+    "new_reference_tests": 21,
+    "log_sha256": "29c0d4576f69e34f7737348ec2909a79f74b29e93559af6e3d166ca50758b7ec"
+  },
+  "real_cases_completed": 3,
+  "original_retained_campaign_cases": 11,
+  "total_retained_real_campaign_cases": 14,
+  "graph_refresh": {
+    "command": "timeout 30s graphify update .",
+    "exit_code": 124,
+    "current_graph_confirmed": false
+  },
+  "scientifically_validated": false
+}

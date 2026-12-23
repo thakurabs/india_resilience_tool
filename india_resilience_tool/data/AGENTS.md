@@ -2,10 +2,9 @@
 
 Applies to: `india_resilience_tool/data/`
 
-Goal: keep data contracts explicit and stable, and keep this layer **Streamlit-free**.
+Goal: keep data contracts explicit and stable.
 
-## Non-negotiables
-- **No Streamlit imports** in this directory (`analysis/`, `data/`, `viz/` are Streamlit-free).
+## Rules
 - Prefer pure functions (compute) separated from I/O (read/write paths).
 - No hard-coded machine-specific paths; respect `IRT_DATA_DIR` / processed-root helpers.
 
@@ -25,5 +24,4 @@ Goal: keep data contracts explicit and stable, and keep this layer **Streamlit-f
 
 ## Validation
 - Prefer small synthetic tests in `tests/` for schema helpers and matching edge cases.
-- Fast command: `python -m pytest -q`
 

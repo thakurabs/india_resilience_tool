@@ -1,0 +1,36 @@
+{
+ "session": "r4b-PD-01",
+ "persona": "PD-01",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 60.4,
+ "code": {
+  "tag": "DONE",
+  "turns": 6,
+  "tool_calls": 19,
+  "tool_errors": 5,
+  "send_backs": 3,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "seconds_median": 70.7,
+  "seconds_max": 120.6
+ },
+ "judge": {
+  "persona_id": "PD-01",
+  "outcome": "met",
+  "outcome_reason": "All five plants are placed with block/district names; all five receive heat-stress days (outdoor work) and aridity (drought proxy) for 1990-2010 vs 2040-2060 shown side by side; and a written board note is provided, satisfying every part of done_when.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona left with a paste-ready board note covering all five plants on both measures with reference and future periods, clear caveats on groundwater and block-level values, and a qualitative reading that lets her pick two plants and brief the board.",
+  "plain_language": 3,
+  "plain_language_reason": "Technical terms (WBGT, aridity, SSP2-4.5) are each explained in a few words on first use; numbers carry units and periods; no raw column names or field names appear in the prose; the register suits a corporate sustainability lead.",
+  "user_turns": 7,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "simulator_problems": ""
+ }
+}

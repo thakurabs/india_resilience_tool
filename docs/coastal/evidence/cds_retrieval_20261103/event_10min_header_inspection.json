@@ -1,0 +1,11 @@
+{
+  "http_status": 200,
+  "headers": {
+    "content-length": "228780685",
+    "accept-ranges": "bytes",
+    "last-modified": "Tue, 03 Nov 2026 07:20:38 GMT",
+    "etag": "\"de2f85086f1df5fd59f19bcfa34756b6-5\""
+  },
+  "refreshed_bytes": 228780685,
+  "refreshed_checksum": "de2f85086f1df5fd59f19bcfa34756b6"
+}

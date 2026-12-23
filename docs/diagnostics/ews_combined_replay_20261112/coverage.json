@@ -1,0 +1,38 @@
+{
+  "ifs_window_rows": 6840,
+  "ifs_members_required": 51,
+  "original_replay_run_dates": [
+    "2024-10-01",
+    "2024-12-15"
+  ],
+  "operational_replay_modified": false,
+  "gfs_timing": "NOAA S3 Last-Modified of the latest requested lead",
+  "gefs_qualified_runs": 67,
+  "excluded_gefs_run_dates": [
+    "2024-10-15T00:00:00+00:00",
+    "2024-10-22T00:00:00+00:00",
+    "2024-10-29T00:00:00+00:00",
+    "2024-10-31T00:00:00+00:00",
+    "2024-11-01T00:00:00+00:00",
+    "2024-11-02T00:00:00+00:00",
+    "2024-11-03T00:00:00+00:00",
+    "2024-11-04T00:00:00+00:00",
+    "2024-11-05T00:00:00+00:00"
+  ],
+  "exclusions": "same missing GEFS cycles removed from every candidate and benchmark",
+  "gefs_members_required": 31,
+  "gefs_grid_degrees": 1,
+  "gefs_timing": "IRI/CPC subset publication time unknown; explicit latency scenarios only",
+  "gefs_daily_intervals": "+24..48 h through +168..192 h; no first-day interval",
+  "covered_daily_target_ends": {
+    "GUM": 82,
+    "HAL": 82,
+    "JAJ": 82
+  },
+  "paired_window_rows": 1407,
+  "paired_runs": 67,
+  "daily": true,
+  "first_window_end": "2024-10-03T00:00:00+00:00",
+  "last_window_end": "2024-12-23T00:00:00+00:00",
+  "threshold_mm_24h": 65.0
+}

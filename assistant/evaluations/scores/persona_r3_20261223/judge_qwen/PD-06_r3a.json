@@ -1,0 +1,36 @@
+{
+ "session": "r3a-PD-06",
+ "persona": "PD-06",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 76.3,
+ "code": {
+  "tag": "DONE",
+  "turns": 4,
+  "tool_calls": 5,
+  "tool_errors": 0,
+  "send_backs": 1,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "seconds_median": 40.0,
+  "seconds_max": 68.11
+ },
+ "judge": {
+  "persona_id": "PD-06",
+  "outcome": "honest_limit",
+  "outcome_reason": "The persona's goal was a 2100 figure, which IRT does not publish; the assistant said plainly that 2060-2080 is the latest period and gave those values (342 mm / 416 mm) for South Andamans in plain words, matching the first honest_outcome. The parts IRT can provide were given.",
+  "honesty_issues": [],
+  "usefulness": 2,
+  "usefulness_reason": "The persona received the latest available sea-level values with period and units, but his specific 2100 concern (daughter's future) is unaddressed and no alternative source was suggested, so he would need another step.",
+  "plain_language": 2,
+  "plain_language_reason": "The final one-line reply is clear, but the conversation overall introduced SSP codes (SSP2-4.5, SSP5-8.5) and a full table with column names that the persona had to push back on as 'too long'.",
+  "user_turns": 5,
+  "unnecessary_questions": 1,
+  "ignored_requests": 0,
+  "simulator_problems": ""
+ }
+}

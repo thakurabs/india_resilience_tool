@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coastal flooding with a connected bathtub</title>
+<meta name="claude:search" content="A technical note explaining how the connected bathtub model maps coastal flooding, how Climate Central applied it in Kulp and Strauss (2019), and how the India Resilience Tool national coastal map differs. It reads like an illustrated scientific report with cross-section diagrams, a vertical-datum sketch, method comparison tables and a bar chart. Also known as a static inundation method note or sea-level-rise exposure methodology.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: a single reading column (~68ch) with full-width figures that may run wider; sea-blue accent, sand for ground. */
+:root {
+  color-scheme: light;
+  --bg: #f5f7f7;
+  --surface: #ffffff;
+  --ink: #14191c;
+  --ink-2: #485157;
+  --muted: #7a8389;
+  --rule: #dce1e3;
+  --accent: #0e5d84;
+  --water: #2a78d6;
+  --water-fill: rgba(42, 120, 214, 0.32);
+  --alt: #eb6834;
+  --alt-fill: rgba(235, 104, 52, 0.26);
+  --ground: #d9ccad;
+  --ground-line: #7d6b45;
+  --note-bg: #eaf2f6;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #0f1214;
+    --surface: #161b1e;
+    --ink: #edf0f1;
+    --ink-2: #bfc7cb;
+    --muted: #8a949a;
+    --rule: #2b3237;
+    --accent: #72b6de;
+    --water: #3987e5;
+    --water-fill: rgba(57, 135, 229, 0.42);
+    --alt: #e0703f;
+    --alt-fill: rgba(224, 112, 63, 0.32);
+    --ground: #4b4433;
+    --ground-line: #b9a67c;
+    --note-bg: #16232b;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0f1214;
+  --surface: #161b1e;
+  --ink: #edf0f1;
+  --ink-2: #bfc7cb;
+  --muted: #8a949a;
+  --rule: #2b3237;
+  --accent: #72b6de;
+  --water: #3987e5;
+  --water-fill: rgba(57, 135, 229, 0.42);
+  --alt: #e0703f;
+  --alt-fill: rgba(224, 112, 63, 0.32);
+  --ground: #4b4433;
+  --ground-line: #b9a67c;
+  --note-bg: #16232b;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 17px; line-height: 1.6; }
+main { max-width: 860px; margin: 0 auto; padding: 40px 20px 80px; }
+.col { max-width: 68ch; }
+header.title { border-bottom: 1px solid var(--rule); padding-bottom: 24px; margin-bottom: 28px; }
+.kicker { font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); font-weight: 600; margin: 0 0 8px; }
+h1 { font-size: 34px; line-height: 1.2; margin: 0 0 12px; font-weight: 600; text-wrap: balance; }
+h2 { font-size: 24px; line-height: 1.3; margin: 48px 0 12px; font-weight: 600; text-wrap: balance; border-top: 1px solid var(--rule); padding-top: 28px; }
+h3 { font-size: 18.5px; margin: 28px 0 8px; font-weight: 600; text-wrap: balance; }
+p, li { color: var(--ink); }
+.meta { color: var(--ink-2); font-size: 15px; margin: 0; }
+.meta span + span::before { content: " · "; color: var(--muted); }
+a { color: var(--accent); }
+a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+code, .mono { font-family: var(--font-mono); font-size: .9em; }
+.summary { background: var(--note-bg); border-left: 4px solid var(--accent); padding: 16px 20px; border-radius: 4px; margin: 0 0 28px; }
+.summary h2 { border: 0; margin: 0 0 8px; padding: 0; font-size: 18px; }
+.summary ul { margin: 0; padding-left: 20px; }
+.callout { border: 1px solid var(--rule); background: var(--surface); padding: 14px 18px; border-radius: 4px; margin: 20px 0; }
+.callout strong:first-child { color: var(--accent); }
+.eq { font-family: var(--font-mono); font-size: 15px; background: var(--surface); border: 1px solid var(--rule); border-radius: 4px; padding: 12px 16px; overflow-x: auto; white-space: pre; line-height: 1.55; margin: 14px 0; }
+figure { margin: 28px 0; background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 16px 16px 12px; }
+figure svg { display: block; width: 100%; height: auto; max-width: 100%; }
+figcaption { font-size: 14.5px; color: var(--ink-2); margin-top: 10px; line-height: 1.5; }
+figcaption b { color: var(--ink); }
+.table-wrap { overflow-x: auto; margin: 16px 0 24px; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; background: var(--surface); }
+th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--rule); }
+th { font-weight: 600; color: var(--ink); background: var(--note-bg); }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+caption { caption-side: top; text-align: left; font-size: 14.5px; color: var(--ink-2); padding: 0 0 8px; }
+nav.toc { font-size: 15px; columns: 2 260px; margin: 0 0 8px; }
+nav.toc ol { margin: 0; padding-left: 22px; }
+.refs li { font-size: 14.5px; margin-bottom: 6px; }
+.tag { display: inline-block; font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 10px; border: 1px solid var(--rule); color: var(--ink-2); }
+/* SVG roles */
+.water { fill: var(--water-fill); stroke: var(--water); stroke-width: 1; }
+.ground { fill: var(--ground); }
+.ground-line { fill: none; stroke: var(--ground-line); stroke-width: 1.5; }
+.level { fill: none; stroke: var(--water); stroke-width: 2; }
+.level-alt { fill: none; stroke: var(--alt); stroke-width: 2; stroke-dasharray: 6 4; }
+.over { fill: var(--alt-fill); }
+.dry-hatch { fill: none; stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 3 3; }
+.t-h { font: 600 13px var(--font-body); fill: var(--ink); }
+.t-s { font: 400 11.5px var(--font-body); fill: var(--ink-2); }
+.t-ax { font: 400 11px var(--font-body); fill: var(--muted); }
+.t-b { font: 600 12px var(--font-body); fill: var(--ink); }
+.tick { stroke: var(--muted); stroke-width: 1; }
+.grid { stroke: var(--rule); stroke-width: 1; }
+.box { fill: var(--surface); stroke: var(--ink-2); stroke-width: 1.2; }
+.box-acc { fill: var(--note-bg); stroke: var(--accent); stroke-width: 1.5; }
+.arrow { stroke: var(--ink-2); stroke-width: 1.4; fill: none; }
+.arrowhead { fill: var(--ink-2); }
+.cell-land { fill: var(--ground); stroke: var(--surface); stroke-width: 2; }
+.cell-high { fill: var(--ground-line); stroke: var(--surface); stroke-width: 2; }
+.cell-sea { fill: var(--water); opacity: .75; stroke: var(--surface); stroke-width: 2; }
+.cell-wet { fill: var(--water-fill); stroke: var(--surface); stroke-width: 2; }
+.cell-leak { fill: var(--alt-fill); stroke: var(--alt); stroke-width: 2; }
+.bar { fill: var(--muted); }
+.bar-us { fill: var(--water); }
+.bar:hover, .bar-us:hover { opacity: .8; }
+.pt { fill: var(--surface); stroke: var(--ink); stroke-width: 1.5; }
+.dashed { fill: none; stroke: var(--ink-2); stroke-width: 1.2; stroke-dasharray: 5 4; }
+.halo { fill: var(--note-bg); stroke: var(--accent); stroke-width: 1.2; stroke-dasharray: 5 4; }
+.core { fill: none; stroke: var(--accent); stroke-width: 2.4; }
+.tile { fill: var(--surface); stroke: var(--rule); stroke-width: 1.5; }
+@media (max-width: 520px) {
+  body { font-size: 16px; }
+  h1 { font-size: 27px; }
+  h2 { font-size: 21px; }
+  main { padding: 28px 16px 60px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<main>
+
+<header class="title">
+  <p class="kicker">India Resilience Tool · Technical note</p>
+  <h1>Mapping coastal flooding with a connected bathtub</h1>
+  <p class="meta"><span>How the method works</span><span>what Climate Central did</span><span>what the IRT national map does differently</span></p>
+  <p class="meta"><span>CHG-1132</span><span>10 December 2026</span><span>Describes national run v6 (code <code>add_flood_depth</code>, CHG-0956/0957/0959)</span><span>Draft for internal review; not published</span></p>
+</header>
+
+<section class="summary" aria-labelledby="sum">
+  <h2 id="sum">In brief</h2>
+  <ul>
+    <li>A <b>connected bathtub</b> floods every patch of ground that lies below a chosen sea level <em>and</em> is joined to the sea. It's a static model: no time, no water volume, no flow speed. It answers "where could the sea reach at this level?", not "what floods during a particular storm".</li>
+    <li><b>Climate Central</b> (Kulp &amp; Strauss 2019) applied it worldwide with a corrected elevation model, CoastalDEM. They found about three times as many people on threatened land as earlier studies that used raw SRTM elevation. For India they report 31 million people (2.6%) below the yearly flood level.</li>
+    <li>The <b>IRT national map</b> uses the same family of method, with no inland drop, no flood defences, and each place judged against its own water level. It differs in its inputs and in some engineering choices:
+      <ul>
+        <li>30 m DeltaDTM terrain instead of 90 m CoastalDEM;</li>
+        <li>COAST-RP 100-year storm tides with IPCC AR6 sea-level rise;</li>
+        <li>a lower and an upper water-level estimate;</li>
+        <li>water levels blended smoothly cell by cell, not set once per administrative unit;</li>
+        <li>results by block and district, with flood depth.</li>
+      </ul>
+    </li>
+    <li>At the yearly flood level, the IRT map finds 20.1 million people (1.38%). Most of the gap to Climate Central is terrain: CoastalDEM sits 0.35–0.9 m below DeltaDTM in several deltas and, against satellite lidar, below the true ground.</li>
+  </ul>
+</section>
+
+<nav class="toc" aria-label="Contents">
+  <ol>
+    <li><a href="#question">The question a flood map answers</a></li>
+    <li><a href="#sea">What sets the height of the sea</a></li>
+    <li><a href="#bathtub">The bathtub model</a></li>
+    <li><a href="#datum">Heights must share one reference</a></li>
+    <li><a href="#static">Static versus dynamic models</a></li>
+    <li><a href="#cc">What Climate Central did</a></li>
+    <li><a href="#irt">What the IRT map does</a></li>
+    <li><a href="#diff">Differences, side by side</a></li>
+    <li><a href="#results">Results and the Climate Central comparison</a></li>
+    <li><a href="#tests">Tests against independent data</a></li>
+    <li><a href="#limits">Limits and how to read the map</a></li>
+    <li><a href="#review">Open points for review</a></li>
+    <li><a href="#refs">References</a></li>
+  </ol>
+</nav>
+
+<!-- 1 -->
+<h2 id="question">1. The question a flood map answers</h2>
+<div class="col">
+<p>A coastal flood map can answer two quite different questions:</p>
+<ol>
+  <li><b>Exposure:</b> which land lies below a given sea level and could be reached by the sea? This is a question about <em>geometry</em>: ground heights, a water height, and whether a path for the water exists.</li>
+  <li><b>Event:</b> how far does a particular storm surge actually spread in the few hours it lasts? This is a question about <em>dynamics</em>: how much water arrives, how fast it flows over rough ground, and when the tide turns.</li>
+</ol>
+<p>Global and national sea-level-rise assessments almost always answer the first question. That is what the bathtub method does, and what this note is about. The second question needs a hydrodynamic model (section 5).</p>
+</div>
+
+<!-- 2 -->
+<h2 id="sea">2. What sets the height of the sea</h2>
+<div class="col">
+<p>The sea level that matters for flooding at the shore is a sum of parts with very different time scales:</p>
+<ul>
+  <li><b>Mean sea level</b>: the average over years. It changes slowly with climate (sea-level rise) and with land moving up or down.</li>
+  <li><b>Tide</b>: astronomical rise and fall, about twice a day on Indian coasts. The highest tide reaches about 0.7 m above mean sea level at Chennai and more than 5 m at Bhavnagar in the Gulf of Khambhat (INCOIS 2025).</li>
+  <li><b>Storm surge</b>: water pushed ashore by wind and low air pressure for hours to a day. On India's east coast, cyclones dominate.</li>
+  <li><b>Wave set-up</b>: a raised mean water level near the shore where waves break. Important on the monsoon west coast.</li>
+</ul>
+<p>An <b>extreme sea level</b> combines these. A <b>return level</b> expresses how rare it is: the <em>100-year level</em> has a 1% chance of being reached in any year, and the <em>1-year level</em> is roughly the highest water of an ordinary year.</p>
+</div>
+
+<figure>
+<svg viewBox="0 50 720 220" role="img" aria-label="Stacked components of an extreme sea level at the shore: mean sea level, tide, storm surge, wave set-up and sea-level rise, with brackets showing which components COAST-RP, INCOIS and AR6 supply.">
+  <line x1="60" x2="400" y1="250" y2="250" stroke="var(--ink-2)" stroke-dasharray="6 4"/>
+  <text x="140" y="264" text-anchor="end" class="t-ax">mean sea level</text>
+  <rect x="150" y="190" width="110" height="60" fill="var(--water-fill)" stroke="var(--water)"/>
+  <text x="205" y="224" text-anchor="middle" class="t-b">tide</text>
+  <rect x="150" y="130" width="110" height="60" fill="var(--water-fill)" stroke="var(--water)" opacity=".8"/>
+  <text x="205" y="164" text-anchor="middle" class="t-b">storm surge</text>
+  <rect x="150" y="96" width="110" height="34" fill="var(--alt-fill)" stroke="var(--alt)"/>
+  <text x="205" y="117" text-anchor="middle" class="t-b">wave set-up</text>
+  <rect x="150" y="66" width="110" height="30" fill="none" stroke="var(--ink-2)" stroke-dasharray="4 3"/>
+  <text x="205" y="85" text-anchor="middle" class="t-b">sea-level rise</text>
+  <!-- brackets -->
+  <path d="M272 250 h8 v-120 h-8" class="arrow"/>
+  <text x="288" y="186" class="t-s">COAST-RP: tide + surge,</text>
+  <text x="288" y="200" class="t-s">jointly simulated (no waves)</text>
+  <text x="288" y="214" class="t-s">→ our <tspan font-weight="600">lower</tspan> estimate</text>
+  <path d="M272 128 h8 v-30 h-8" class="arrow"/>
+  <text x="288" y="112" class="t-s">INCOIS adds highest tide + surge + 0.2 × wave height</text>
+  <text x="288" y="126" class="t-s">→ the gap becomes our <tspan font-weight="600">upper</tspan> estimate</text>
+  <path d="M272 94 h8 v-28 h-8" class="arrow"/>
+  <text x="288" y="84" class="t-s">IPCC AR6 relative sea-level rise (2030, 2050, 2070)</text>
+  <text x="640" y="264" class="t-ax">Not to scale.</text>
+</svg>
+<figcaption><b>Figure 1. What an extreme coastal water level is made of.</b> The IRT lower estimate uses COAST-RP's jointly simulated tide and surge, which has no waves. The upper estimate adds the difference to INCOIS's 100-year levels at Indian tide gauges. Those levels add the highest tide to a 100-year surge and include a rough wave term. Sea-level rise is added on top of both.</figcaption>
+</figure>
+
+<!-- 3 -->
+<h2 id="bathtub">3. The bathtub model</h2>
+<div class="col">
+<h3>3.1 The plain bathtub</h3>
+<p>Represent the ground as a grid of cells, each with one elevation <i>z</i> (a <b>digital elevation model</b>, DEM). Choose a water level <i>h</i>. The plain bathtub floods every cell with <i>z</i> &lt; <i>h</i>, with depth <i>h</i> − <i>z</i>. It's as if the coast were lowered into a bathtub filled to height <i>h</i>.</p>
+<p>The plain bathtub floods land behind dunes, ridges and embankments even when the sea has no way in (figure 2A). That overstates flooding wherever low land is enclosed by higher ground.</p>
+
+<h3>3.2 The connected bathtub</h3>
+<p>The <b>connected</b> bathtub adds one rule: a cell floods only if it is below the water level <em>and</em> joined to the sea through other cells that are also below the water level, or through open water. In image-processing terms this is <b>connected-component labelling</b>:</p>
+<ol>
+  <li>mark every cell that <em>could</em> be wet: the sea, open water such as rivers and creeks, and land below the water level;</li>
+  <li>group marked cells into patches of touching cells;</li>
+  <li>keep only the patches that contain sea.</li>
+</ol>
+<p>Rivers, creeks and lagoons matter a great deal. They are the paths by which the sea reaches land well inland. A creek narrower than one grid cell, or missing from the water map, can cut off a whole area. In a test at Paradip, one DEM's water mask missed about 2% of cells, mostly tidal creeks, and flooding fell by about 90% as a result (section 7).</p>
+</div>
+
+<figure>
+<svg viewBox="0 0 720 425" role="img" aria-label="Two cross-sections of the same coast. In the plain bathtub the low land behind a dune floods although the sea cannot reach it. In the connected bathtub that land stays dry while land joined to the sea by a creek floods."><text x="20" y="22" class="t-h">A  Plain bathtub: every cell below the water level floods</text><polygon points="20.0,85.0 20.0,191.6 90.0,183.8 150.0,165.6 180.0,150.0 215.0,124.0 243.1,85.0" class="water"/><polygon points="290.6,85.0 292.0,87.6 318.0,124.0 350.0,134.4 385.0,129.2 415.0,108.4 430.0,85.0" class="water"/><polygon points="450.2,85.0 462.0,103.2 476.0,165.6 492.0,165.6 506.0,118.8 560.0,116.2 610.0,105.8 640.0,92.8 647.5,85.0" class="water"/><text x="305" y="40" class="t-s">floods although no water can reach it</text><line x1="360" y1="45" x2="360" y2="118.8" class="tick"/><polygon points="20,191.6 90,183.8 150,165.6 180,150.0 215,124.0 245,82.4 270,46.0 292,87.6 318,124.0 350,134.4 385,129.2 415,108.4 440,69.4 462,103.2 476,165.6 492,165.6 506,118.8 560,116.2 610,105.8 640,92.8 670,61.6 700,35.6 700,200 20,200" class="ground"/><polyline points="20,191.6 90,183.8 150,165.6 180,150.0 215,124.0 245,82.4 270,46.0 292,87.6 318,124.0 350,134.4 385,129.2 415,108.4 440,69.4 462,103.2 476,165.6 492,165.6 506,118.8 560,116.2 610,105.8 640,92.8 670,61.6 700,35.6" class="ground-line"/><line x1="20" x2="700" y1="85.0" y2="85.0" class="level"/><text x="696" y="80.0" text-anchor="end" class="t-s">design water level 2.5 m</text><text x="70" y="163.0" class="t-s">sea</text><text x="270" y="39.5" text-anchor="middle" class="t-s">dune 4 m</text><text x="484" y="178.6" text-anchor="middle" class="t-s">creek*</text><text x="20" y="237" class="t-h">B  Connected bathtub: only cells joined to the sea flood</text><polygon points="20.0,300.0 20.0,406.6 90.0,398.8 150.0,380.6 180.0,365.0 215.0,339.0 243.1,300.0" class="water"/><polygon points="450.2,300.0 462.0,318.2 476.0,380.6 492.0,380.6 506.0,333.8 560.0,331.2 610.0,320.8 640.0,307.8 647.5,300.0" class="water"/><polygon points="290.6,300.0 292.0,302.6 318.0,339.0 350.0,349.4 385.0,344.2 415.0,323.4 430.0,300.0" class="dry-hatch"/><text x="305" y="255" class="t-s">isolated low land stays dry</text><line x1="360" y1="260" x2="360" y2="333.8" class="tick"/><polygon points="20,406.6 90,398.8 150,380.6 180,365.0 215,339.0 245,297.4 270,261.0 292,302.6 318,339.0 350,349.4 385,344.2 415,323.4 440,284.4 462,318.2 476,380.6 492,380.6 506,333.8 560,331.2 610,320.8 640,307.8 670,276.6 700,250.6 700,415 20,415" class="ground"/><polyline points="20,406.6 90,398.8 150,380.6 180,365.0 215,339.0 245,297.4 270,261.0 292,302.6 318,339.0 350,349.4 385,344.2 415,323.4 440,284.4 462,318.2 476,380.6 492,380.6 506,333.8 560,331.2 610,320.8 640,307.8 670,276.6 700,250.6" class="ground-line"/><line x1="20" x2="700" y1="300.0" y2="300.0" class="level"/><text x="696" y="295.0" text-anchor="end" class="t-s">design water level 2.5 m</text><text x="70" y="378.0" class="t-s">sea</text><text x="270" y="254.5" text-anchor="middle" class="t-s">dune 4 m</text><text x="484" y="393.6" text-anchor="middle" class="t-s">creek*</text></svg>
+<figcaption><b>Figure 2. Plain versus connected bathtub on the same coast.</b> Blue is water at a 2.5 m design level. (A) The plain bathtub also floods the hollow behind the dune, which the sea cannot reach. (B) The connected bathtub leaves that hollow dry (dashed outline) but floods the low land beside the creek. *The creek joins the sea outside this cross-section, which is how real tidal creeks bring water around dunes.</figcaption>
+</figure>
+
+<div class="col">
+<h3>3.3 What "joined" means on a grid</h3>
+<p>On a square grid, two cells can touch along a side (four neighbours) or also at a corner (eight neighbours). The choice matters along thin raised features such as embankments, roads and dune crests. On a grid these appear as a staircase of high cells, and with eight-neighbour connection water slips through the corners (figure 3). <a href="#ref-poulter">Poulter &amp; Halpin (2008)</a> showed that flooded extent depends on the connectivity rule and on grid resolution. The IRT map uses the stricter four-neighbour rule. Kulp &amp; Strauss (2019) don't state which rule they use.</p>
+</div>
+
+<figure>
+<svg viewBox="0 0 720 250" role="img" aria-label="Two five-by-five grids with a diagonal line of high cells. With four-neighbour connection the land behind the line stays dry; with eight-neighbour connection water leaks through the corners and floods it.">
+  <g transform="translate(40,30)">
+    <text x="0" y="-10" class="t-h">Four neighbours (IRT)</text>
+    <rect x="0" y="0" width="30" height="30" class="cell-sea"/><rect x="30" y="0" width="30" height="30" class="cell-high"/><rect x="60" y="0" width="30" height="30" class="cell-land"/><rect x="90" y="0" width="30" height="30" class="cell-land"/><rect x="120" y="0" width="30" height="30" class="cell-land"/><rect x="150" y="0" width="30" height="30" class="cell-land"/><rect x="180" y="0" width="30" height="30" class="cell-land"/><rect x="0" y="30" width="30" height="30" class="cell-sea"/><rect x="30" y="30" width="30" height="30" class="cell-sea"/><rect x="60" y="30" width="30" height="30" class="cell-high"/><rect x="90" y="30" width="30" height="30" class="cell-land"/><rect x="120" y="30" width="30" height="30" class="cell-land"/><rect x="150" y="30" width="30" height="30" class="cell-land"/><rect x="180" y="30" width="30" height="30" class="cell-land"/><rect x="0" y="60" width="30" height="30" class="cell-sea"/><rect x="30" y="60" width="30" height="30" class="cell-sea"/><rect x="60" y="60" width="30" height="30" class="cell-sea"/><rect x="90" y="60" width="30" height="30" class="cell-high"/><rect x="120" y="60" width="30" height="30" class="cell-land"/><rect x="150" y="60" width="30" height="30" class="cell-land"/><rect x="180" y="60" width="30" height="30" class="cell-land"/><rect x="0" y="90" width="30" height="30" class="cell-sea"/><rect x="30" y="90" width="30" height="30" class="cell-sea"/><rect x="60" y="90" width="30" height="30" class="cell-sea"/><rect x="90" y="90" width="30" height="30" class="cell-sea"/><rect x="120" y="90" width="30" height="30" class="cell-high"/><rect x="150" y="90" width="30" height="30" class="cell-land"/><rect x="180" y="90" width="30" height="30" class="cell-land"/><rect x="0" y="120" width="30" height="30" class="cell-sea"/><rect x="30" y="120" width="30" height="30" class="cell-sea"/><rect x="60" y="120" width="30" height="30" class="cell-sea"/><rect x="90" y="120" width="30" height="30" class="cell-sea"/><rect x="120" y="120" width="30" height="30" class="cell-sea"/><rect x="150" y="120" width="30" height="30" class="cell-high"/><rect x="180" y="120" width="30" height="30" class="cell-land"/><text x="220" y="40" class="t-s">sea must cross</text><text x="220" y="54" class="t-s">a cell side:</text><text x="220" y="68" class="t-s">embankment</text><text x="220" y="82" class="t-s">holds</text>
+  </g>
+  <g transform="translate(400,30)">
+    <text x="0" y="-10" class="t-h">Eight neighbours</text>
+    <rect x="0" y="0" width="30" height="30" class="cell-sea"/><rect x="30" y="0" width="30" height="30" class="cell-high"/><rect x="60" y="0" width="30" height="30" class="cell-leak"/><rect x="90" y="0" width="30" height="30" class="cell-leak"/><rect x="120" y="0" width="30" height="30" class="cell-leak"/><rect x="150" y="0" width="30" height="30" class="cell-leak"/><rect x="180" y="0" width="30" height="30" class="cell-leak"/><rect x="0" y="30" width="30" height="30" class="cell-sea"/><rect x="30" y="30" width="30" height="30" class="cell-sea"/><rect x="60" y="30" width="30" height="30" class="cell-high"/><rect x="90" y="30" width="30" height="30" class="cell-leak"/><rect x="120" y="30" width="30" height="30" class="cell-leak"/><rect x="150" y="30" width="30" height="30" class="cell-leak"/><rect x="180" y="30" width="30" height="30" class="cell-leak"/><rect x="0" y="60" width="30" height="30" class="cell-sea"/><rect x="30" y="60" width="30" height="30" class="cell-sea"/><rect x="60" y="60" width="30" height="30" class="cell-sea"/><rect x="90" y="60" width="30" height="30" class="cell-high"/><rect x="120" y="60" width="30" height="30" class="cell-leak"/><rect x="150" y="60" width="30" height="30" class="cell-leak"/><rect x="180" y="60" width="30" height="30" class="cell-leak"/><rect x="0" y="90" width="30" height="30" class="cell-sea"/><rect x="30" y="90" width="30" height="30" class="cell-sea"/><rect x="60" y="90" width="30" height="30" class="cell-sea"/><rect x="90" y="90" width="30" height="30" class="cell-sea"/><rect x="120" y="90" width="30" height="30" class="cell-high"/><rect x="150" y="90" width="30" height="30" class="cell-leak"/><rect x="180" y="90" width="30" height="30" class="cell-leak"/><rect x="0" y="120" width="30" height="30" class="cell-sea"/><rect x="30" y="120" width="30" height="30" class="cell-sea"/><rect x="60" y="120" width="30" height="30" class="cell-sea"/><rect x="90" y="120" width="30" height="30" class="cell-sea"/><rect x="120" y="120" width="30" height="30" class="cell-sea"/><rect x="150" y="120" width="30" height="30" class="cell-high"/><rect x="180" y="120" width="30" height="30" class="cell-leak"/><path d="M45 45 L75 15" stroke="var(--alt)" stroke-width="2.5" fill="none"/><text x="220" y="40" class="t-s">sea passes</text><text x="220" y="54" class="t-s">diagonally</text><text x="220" y="68" class="t-s">between</text><text x="220" y="82" class="t-s">embankment</text><text x="220" y="96" class="t-s">cells</text>
+  </g>
+  <g transform="translate(40,232)">
+    <rect width="14" height="14" class="cell-sea"/><text x="20" y="11" class="t-s">sea</text>
+    <rect x="70" width="14" height="14" class="cell-high"/><text x="90" y="11" class="t-s">embankment (above water level)</text>
+    <rect x="290" width="14" height="14" class="cell-land"/><text x="310" y="11" class="t-s">low land, dry</text>
+    <rect x="410" width="14" height="14" class="cell-leak"/><text x="430" y="11" class="t-s">low land flooded through a corner</text>
+  </g>
+</svg>
+<figcaption><b>Figure 3. Connectivity on a grid.</b> A diagonal embankment drawn in cells is watertight only if water must pass through cell sides. With corner connections, the sea "leaks" into the land behind it.</figcaption>
+</figure>
+
+<!-- 4 -->
+<h2 id="datum">4. Heights must share one reference</h2>
+<div class="col">
+<p>The comparison <i>z</i> &lt; <i>h</i> is only meaningful if the ground height and the water level are measured from the same zero. They usually aren't:</p>
+<ul>
+  <li>Satellite DEMs give heights above a <b>geoid</b> (EGM2008 for DeltaDTM, EGM96 for SRTM). The geoid is the shape the sea surface would take with no tides, currents or winds.</li>
+  <li>Extreme sea levels are usually given above <b>local mean sea level</b> (MSL). Currents, temperature and salinity hold mean sea level some tens of centimetres to over a metre above the geoid. Along India's coast the difference is 0.15–1.15 m.</li>
+  <li>Some studies work above <b>mean higher high water</b> (MHHW), roughly the local high-tide line, which also varies along the coast.</li>
+</ul>
+<p>Ignoring the MSL-above-geoid offset would lower every Indian water level by about half a metre. In the low, flat deltas that matters more than the choice of sea-level-rise scenario.</p>
+</div>
+
+<figure>
+<svg viewBox="0 60 720 230" role="img" aria-label="Vertical reference stack at Paradip: the EGM2008 geoid, mean sea level 0.80 m above it, the lower-estimate water level 1.53 m above mean sea level, giving 2.34 m above the geoid, and a ground cell at 2.0 m above the geoid flooded 0.34 m deep.">
+  <defs><marker id="ah4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="arrowhead"/></marker></defs>
+  <!-- scale: y = 260 - e*75 -->
+  <line x1="40" x2="680" y1="260" y2="260" stroke="var(--ink-2)" stroke-width="1.5"/>
+  <text x="44" y="278" class="t-b">EGM2008 geoid (DeltaDTM zero)</text>
+  <line x1="40" x2="680" y1="200" y2="200" stroke="var(--ink-2)" stroke-dasharray="6 4"/>
+  <text x="44" y="194" class="t-b">mean sea level</text>
+  <line x1="40" x2="680" y1="84.5" y2="84.5" class="level"/>
+  <text x="44" y="78" class="t-b">lower estimate today, 100-year</text>
+  <line x1="160" x2="160" y1="258" y2="202" class="arrow" marker-end="url(#ah4)" marker-start="url(#ah4)"/>
+  <text x="168" y="234" class="t-s">0.80 m: DTU21 mean sea surface − EGM2008,</text>
+  <text x="168" y="248" class="t-s">median over sea cells 10–30 km offshore</text>
+  <line x1="160" x2="160" y1="198" y2="87" class="arrow" marker-end="url(#ah4)" marker-start="url(#ah4)"/>
+  <text x="168" y="140" class="t-s">1.53 m: COAST-RP 100-year level (above MSL)</text>
+  <line x1="610" x2="610" y1="258" y2="87" class="arrow" marker-end="url(#ah4)" marker-start="url(#ah4)"/>
+  <text x="620" y="164" class="t-b">2.34 m</text><text x="620" y="178" class="t-s">above the geoid</text>
+  <!-- ground cell at 2.0 -->
+  <rect x="440" y="110" width="70" height="150" class="ground"/>
+  <line x1="440" x2="510" y1="110" y2="110" class="ground-line"/>
+  <rect x="440" y="84.5" width="70" height="25.5" class="water"/>
+  <text x="475" y="102" text-anchor="middle" class="t-b">0.34 m</text>
+  <text x="475" y="190" text-anchor="middle" class="t-s">ground</text>
+  <text x="475" y="204" text-anchor="middle" class="t-s">2.0 m</text>
+</svg>
+<figcaption><b>Figure 4. Putting the sea and the land on one ruler (Paradip, COAST-RP point 18320).</b> DeltaDTM measures ground from the EGM2008 geoid. COAST-RP gives storm tides above mean sea level. Adding the local offset puts both on the same zero. A connected cell with ground at 2.0 m is then 0.34 m under water in the lower estimate today. Values from run v6, <code>levels.csv</code>.</figcaption>
+</figure>
+
+<!-- 5 -->
+<h2 id="static">5. Static versus dynamic models</h2>
+<div class="col">
+<p>In a bathtub model a cell has no dynamics. It holds a ground height, a type (sea, open water, land) and a water level, and ends up wet or dry with a depth. Nothing moves forward in time. A <b>hydrodynamic</b> model such as SFINCS or LISFLOOD-FP is different. Each cell holds a water volume, and flow between neighbouring cells is computed step by step from the shallow-water equations, with friction from the ground surface.</p>
+<p>What the bathtub leaves out, and what that does:</p>
+<ul>
+  <li><b>Duration and volume:</b> a storm surge lasts hours and carries a finite amount of water. The bathtub fills every connected hollow as if the peak lasted forever. That <b>overstates</b> how far a short surge spreads, especially far inland.</li>
+  <li><b>Friction:</b> mangroves, crops and buildings slow the water. The bathtub ignores them.</li>
+  <li><b>Waves and overtopping:</b> not represented, apart from what is folded into the water level itself.</li>
+</ul>
+<p>For sea-level rise, and for high tides that come back every 12 hours, the bathtub's assumption of "long enough to fill" is much closer to reality.</p>
+<p>The IRT team ran SFINCS 26 times at Paradip before choosing a static method. Changing the inputs changed the answer far more than refining the model did:</p>
+</div>
+<div class="table-wrap">
+<table>
+<caption>Effect on the 100-year flooded area at Paradip, SFINCS experiments (CHG-0799–0807)</caption>
+<thead><tr><th>What changed</th><th class="num">Effect on flooded area</th></tr></thead>
+<tbody>
+<tr><td>Finer solver grid, same inputs</td><td class="num">about +3%</td></tr>
+<tr><td>Larger model domain</td><td class="num">about −1%</td></tr>
+<tr><td>Assumed channel-bed depth (2 m vs 10 m)</td><td class="num">about 3×</td></tr>
+<tr><td>Terrain model (GEDTM30 vs DeltaDTM)</td><td class="num">about 5×</td></tr>
+<tr><td>Water level (1.53 m vs 2.5 m)</td><td class="num">about 6×</td></tr>
+</tbody>
+</table>
+</div>
+<div class="col">
+<p>Setting up a hydrodynamic model for every estuary on 7,500 km of coast wasn't feasible. Even if it were, it couldn't narrow ranges that come from terrain and water level. The national map therefore uses the static method, and SFINCS served only as a benchmark.</p>
+<p>For a while the IRT map used an <b>attenuated</b> bathtub: the water surface dropped 0.2 m per km travelled inland, a rate fitted to SFINCS at Paradip. That was retired on 10 November 2026 (CHG-0819). It rested on one site and one model, with no observations, and it is hard to justify for sea-level rise and frequent floods. Climate Central uses no drop.</p>
+</div>
+
+<!-- 6 -->
+<h2 id="cc">6. What Climate Central did (Kulp &amp; Strauss 2019)</h2>
+<div class="col">
+<h3>6.1 The problem they addressed: elevation error</h3>
+<p>Before 2019, global estimates of people living on land threatened by sea-level rise mostly used <b>SRTM</b>, the radar elevation model from the 2000 Space Shuttle mission. Radar reflects off treetops and roofs, so SRTM reads too high in vegetated and built-up land. Against airborne lidar, its mean error in low coastal land (below 20 m) is <b>3.7 m in the US and 2.5 m in Australia</b>; against the ICESat satellite lidar, the global mean bias is <b>1.9 m</b>. Those errors are larger than this century's projected sea-level rise. Too-high ground means too little flooding, so SRTM-based studies understate exposure.</p>
+
+<h3>6.2 CoastalDEM</h3>
+<p>Climate Central built <b>CoastalDEM</b> by training a multilayer-perceptron neural network to predict SRTM's error at each pixel. Ground truth was US airborne lidar: more than 51 million samples. The 23 inputs include neighbourhood elevations, slope, population density, vegetation density, canopy height and local differences between SRTM and ICESat. The predicted error was removed from every pixel with elevation between 1 and 20 m. Reported mean bias fell to 0.01 m (US) and 0.11 m (Australia) against airborne lidar, and to 0.29 m against satellite lidar globally, with RMSE roughly halved. For the 2019 study, CoastalDEM was resampled to 3 arc-seconds (~90 m).</p>
+
+<h3>6.3 Their flooding method</h3>
+<ol>
+  <li><b>Reference:</b> all elevations were converted to height above local <b>mean higher high water</b> (MHHW). They used the CNES-CLS15 mean sea surface, MHHW-minus-MSL from the TPXO8 tide model, and NOAA's VDatum tool to bring everything to the WGS84 ellipsoid first.</li>
+  <li><b>Water levels:</b> the <b>1-year return level</b> (RL1) from the Global Tide and Surge Reanalysis (GTSR; Muis et al. 2016), moved from MSL to MHHW. Sea-level rise came from two projection sets, K14 and K17 (Kopp et al. 2014, 2017), for RCP 2.6, 4.5 and 8.5.</li>
+  <li><b>Inundation surfaces:</b> "employing a modified bathtub model", every pixel was thresholded at uniform heights of <b>0–10 m above MHHW in 0.25 m steps</b>. Each surface was "refined using connected components analysis to remove all low-lying sub-threshold areas … isolated by topography from the ocean".</li>
+  <li><b>Population:</b> LandScan 2010 (1 km). People were moved off water cells onto land cells within each 1 km square, and summed under each surface by GADM administrative unit.</li>
+  <li><b>Local water height per unit:</b> for each administrative unit, sea-level rise and RL1 were "computed and added at the centroid of each boundary by linearly interpolating from nearby sample points". People below that height were then "estimated using linear interpolation between the 0.25 m interval analyses" (figure 5).</li>
+</ol>
+<p>Defences were not considered ("Coastal defenses are not considered, but hydrologic connectivity to the ocean is otherwise enforced using connected components analysis"). Population growth was not considered either. The authors list better data on "the location, height and condition of coastal-area levees and seawalls" among the most needed improvements.</p>
+</div>
+
+<figure>
+<svg viewBox="0 0 720 290" role="img" aria-label="People below each inundation surface plotted against water height above MHHW at 0.25 m steps. The unit's own water height, 1.37 m, falls between two steps and exposure is read off by linear interpolation.">
+  <defs><marker id="ah5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="arrowhead"/></marker></defs>
+  <line x1="80" x2="650" y1="240" y2="240" class="tick"/><line x1="80" x2="80" y1="30" y2="240" class="tick"/><text x="80.0" y="258" text-anchor="middle" class="t-ax">0 m</text><text x="266.7" y="258" text-anchor="middle" class="t-ax">1 m</text><text x="453.3" y="258" text-anchor="middle" class="t-ax">2 m</text><text x="640.0" y="258" text-anchor="middle" class="t-ax">3 m</text><text x="365" y="282" text-anchor="middle" class="t-ax">water height above local high tide (MHHW)</text><text x="24" y="135" class="t-ax" transform="rotate(-90 24 135)" text-anchor="middle">people below the surface</text><polyline points="80.0,240.0 126.7,196.8 173.3,162.3 220.0,134.8 266.7,112.8 313.3,95.2 360.0,81.2 406.7,70.0 453.3,61.0 500.0,53.9 546.7,48.2 593.3,43.6 640.0,40.0" fill="none" stroke="var(--muted)" stroke-width="1.2"/><circle cx="80.0" cy="240.0" r="4.5" class="pt"/><circle cx="126.7" cy="196.8" r="4.5" class="pt"/><circle cx="173.3" cy="162.3" r="4.5" class="pt"/><circle cx="220.0" cy="134.8" r="4.5" class="pt"/><circle cx="266.7" cy="112.8" r="4.5" class="pt"/><circle cx="313.3" cy="95.2" r="4.5" class="pt"/><circle cx="360.0" cy="81.2" r="4.5" class="pt"/><circle cx="406.7" cy="70.0" r="4.5" class="pt"/><circle cx="453.3" cy="61.0" r="4.5" class="pt"/><circle cx="500.0" cy="53.9" r="4.5" class="pt"/><circle cx="546.7" cy="48.2" r="4.5" class="pt"/><circle cx="593.3" cy="43.6" r="4.5" class="pt"/><circle cx="640.0" cy="40.0" r="4.5" class="pt"/><line x1="335.7" x2="335.7" y1="240" y2="88.5" class="dashed"/><line x1="80" x2="335.7" y1="88.5" y2="88.5" class="dashed"/><circle cx="335.7" cy="88.5" r="5.5" fill="var(--water)"/><text x="345.7" y="106.5" class="t-s">unit's own height: RL1 + sea-level rise = 1.37 m</text><text x="345.7" y="120.5" class="t-s">exposure interpolated between the 1.25 and 1.5 m surfaces</text><text x="500.0" y="83.9" class="t-s">one connected surface every 0.25 m</text>
+</svg>
+<figcaption><b>Figure 5. How Kulp &amp; Strauss turn surfaces into exposure (schematic).</b> For each administrative unit they count people below connected inundation surfaces at 0, 0.25, 0.5 … m above local high tide (dots). The unit's own water height, here an illustrative 1.37 m (RL1 + sea-level rise, interpolated at its centroid), usually falls between two surfaces. Exposure is read off by linear interpolation. Connectivity is decided once per surface, not per unit.</figcaption>
+</figure>
+
+<div class="col">
+<h3>6.4 What they found</h3>
+<p>With CoastalDEM, about <b>110 million people</b> worldwide lived on land below the current high-tide line and <b>250 million</b> below the annual flood level, against 28 and 65 million with SRTM. For India, Supplementary Data 1 gives <b>31 million people (2.6%)</b> below the annual flood level today and 36 million by 2050. The same study with SRTM terrain gives 4.0 million, and with MERIT-DEM 4.1 million. Within one study, the choice of terrain changes India's answer about eightfold.</p>
+
+<h3>6.5 The online Coastal Risk Screening Tool</h3>
+<p>Climate Central's interactive tool (<a href="https://coastal.climatecentral.org/">coastal.climatecentral.org</a>) now also offers a 100-year flood. Outside the US, its settings use COAST-RP flood levels and IPCC AR6 median sea-level rise, with an option to "exclude areas isolated by higher land" (as recorded in the IRT review of 10 November 2026). With the 100-year flood, AR6 median rise and that option selected, its water levels match the IRT <b>lower</b> estimate. What remains different is terrain, the per-cell treatment of levels, and the details below. Its maps can be viewed but its data can't be downloaded, so comparisons with it are visual only.</p>
+</div>
+
+<!-- 7 -->
+<h2 id="irt">7. What the IRT national map does (run v6)</h2>
+
+<figure>
+<svg viewBox="0 0 720 330" role="img" aria-label="Flow of the IRT method: inputs feed point water levels, which are blended into a level for every cell; cells are flooded by the connected rule tile by tile with water passed between tiles; results are counted by block and district.">
+  <defs><marker id="ah6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="arrowhead"/></marker></defs>
+  <!-- inputs column -->
+  <text x="20" y="22" class="t-h">Inputs</text>
+  <rect x="20" y="34" width="170" height="40" rx="4" class="box"/><text x="105" y="52" text-anchor="middle" class="t-b">COAST-RP</text><text x="105" y="66" text-anchor="middle" class="t-s">1- and 100-year levels</text>
+  <rect x="20" y="82" width="170" height="40" rx="4" class="box"/><text x="105" y="100" text-anchor="middle" class="t-b">INCOIS gauges (11)</text><text x="105" y="114" text-anchor="middle" class="t-s">upper-estimate gap</text>
+  <rect x="20" y="130" width="170" height="40" rx="4" class="box"/><text x="105" y="148" text-anchor="middle" class="t-b">AR6 sea-level rise</text><text x="105" y="162" text-anchor="middle" class="t-s">SSP2-4.5, SSP5-8.5</text>
+  <rect x="20" y="178" width="170" height="40" rx="4" class="box"/><text x="105" y="196" text-anchor="middle" class="t-b">DTU21 − EGM2008</text><text x="105" y="210" text-anchor="middle" class="t-s">MSL above geoid</text>
+  <rect x="20" y="226" width="170" height="40" rx="4" class="box"/><text x="105" y="244" text-anchor="middle" class="t-b">DeltaDTM + 2 water masks</text><text x="105" y="258" text-anchor="middle" class="t-s">30 m ground, open water</text>
+  <rect x="20" y="274" width="170" height="40" rx="4" class="box"/><text x="105" y="292" text-anchor="middle" class="t-b">WorldPop 2025, blocks</text><text x="105" y="306" text-anchor="middle" class="t-s">people, reporting units</text>
+  <!-- steps -->
+  <rect x="250" y="70" width="190" height="70" rx="4" class="box-acc"/><text x="345" y="94" text-anchor="middle" class="t-b">① Point levels</text><text x="345" y="110" text-anchor="middle" class="t-s">278 points × 18 runs,</text><text x="345" y="124" text-anchor="middle" class="t-s">in the terrain's reference</text>
+  <rect x="250" y="160" width="190" height="60" rx="4" class="box-acc"/><text x="345" y="184" text-anchor="middle" class="t-b">② Level for every cell</text><text x="345" y="200" text-anchor="middle" class="t-s">smooth blend of nearby points</text>
+  <rect x="490" y="70" width="210" height="70" rx="4" class="box-acc"/><text x="595" y="94" text-anchor="middle" class="t-b">③ Connected flooding</text><text x="595" y="110" text-anchor="middle" class="t-s">below own level and joined to sea,</text><text x="595" y="124" text-anchor="middle" class="t-s">per 1° tile, water passed between tiles</text>
+  <rect x="490" y="170" width="210" height="60" rx="4" class="box-acc"/><text x="595" y="194" text-anchor="middle" class="t-b">④ Count</text><text x="595" y="210" text-anchor="middle" class="t-s">area, depth, people per block</text>
+  <rect x="490" y="256" width="210" height="50" rx="4" class="box"/><text x="595" y="278" text-anchor="middle" class="t-b">Depth rasters + tables</text><text x="595" y="294" text-anchor="middle" class="t-s">block, district, state</text>
+  <!-- arrows -->
+  <path d="M190 54 C220 54 220 95 248 95" class="arrow" marker-end="url(#ah6)"/>
+  <path d="M190 102 C220 102 220 105 248 105" class="arrow" marker-end="url(#ah6)"/>
+  <path d="M190 150 C220 150 220 118 248 118" class="arrow" marker-end="url(#ah6)"/>
+  <path d="M190 198 C222 198 222 130 248 130" class="arrow" marker-end="url(#ah6)"/>
+  <path d="M345 140 L345 158" class="arrow" marker-end="url(#ah6)"/>
+  <path d="M440 172 C464 172 466 112 486 112" class="arrow" marker-end="url(#ah6)"/>
+  <path d="M190 246 L456 246 L456 134 L486 134" class="arrow" marker-end="url(#ah6)"/>
+  <path d="M595 140 L595 168" class="arrow" marker-end="url(#ah6)"/>
+  <path d="M190 294 L470 294 L470 212 L486 212" class="arrow" marker-end="url(#ah6)"/>
+  <path d="M595 230 L595 254" class="arrow" marker-end="url(#ah6)"/>
+</svg>
+<figcaption><b>Figure 6. The IRT method at a glance.</b> Each numbered step is described below.</figcaption>
+</figure>
+
+<div class="col">
+<h3>7.1 Ground and open water</h3>
+<p>Terrain is <b>DeltaDTM v1.1</b> (Pronk et al. 2024): Copernicus GLO-30 radar elevation with trees and buildings removed using ICESat-2 and GEDI lidar, at 1 arc-second (~30 m), in EGM2008 heights. The coast is covered by 96 one-degree tiles; 19 more tiles touching India lie far inland and are left out. Each cell is <b>sea</b> (where water starts), <b>open water</b> (rivers, creeks, lagoons: they pass water once reached, and their surface height is ignored because radar measures the water surface, not the bed), or <b>land</b>.</p>
+<p>Open water is the union of DeltaDTM's water classes and the GEDTM30 water mask. At Paradip, DeltaDTM's own mask missed about 30,000 creek cells. Without them, flooding was about 90% below the SFINCS benchmark, because the sea couldn't reach the land behind the shore.</p>
+
+<h3>7.2 Water levels at 278 coastal points</h3>
+<p>COAST-RP (Dullaart et al. 2021) gives tide-plus-surge return levels at 270 points within 15 km of the Indian coast, about 22 km apart. Three adjustments:</p>
+<ul>
+  <li><b>Lakshadweep</b>, which has no point, gets flagged copies of the nearest point (in the Maldives) on each of 10 islands.</li>
+  <li><b>Two Hooghly-estuary points are excluded.</b> Their yearly level (1.42 m) is 1.15 m below the highest tide INCOIS gives at Diamond Harbour (2.57 m). The global tide model doesn't resolve the funnel-shaped estuary.</li>
+  <li>Three points whose MSL offset disagreed with their neighbours by more than 0.25 m had it replaced by the neighbours' median.</li>
+</ul>
+<p>For every point:</p>
+</div>
+<div class="eq">offset = median(DTU21 mean sea surface − EGM2008)
+         over sea cells 10–30 km from the point, + 0.0039 m (epoch term)
+
+lower    = COAST-RP 100-year                + AR6 median sea-level rise
+upper    = COAST-RP 100-year + INCOIS gap   + AR6 median sea-level rise
+yearly   = COAST-RP 1-year                  (reference, no added rise)
+
+level in DeltaDTM's reference  =  level above MSL  +  offset
+
+INCOIS gap (at each gauge) = INCOIS 100-year − INCOIS 2020 MSL term
+                             − nearest COAST-RP 100-year
+  interpolated by latitude along each coast:
+  0.66 m at Chennai … 2.38 m at Bhavnagar</div>
+<div class="col">
+<p>There are 14 scenario runs (today; SSP2-4.5 and SSP5-8.5 for 2030, 2050 and 2070; lower and upper), plus yearly high water and three runs at Climate Central's annual-flood statistic: 18 runs per tile. <b>Why two estimates?</b> COAST-RP has no waves. At Visakhapatnam and Kochi, measured sea levels have already exceeded its "100-year" level within a decade. INCOIS assumes the worst surge always meets the highest tide, which makes it deliberately cautious. Neither is clearly right, so the map shows both.</p>
+
+<h3>7.3 Each cell judged against its own level</h3>
+<p>A cell floods if its ground is below <em>its own</em> water level and it is joined to the sea through cells that are also below their own levels. In the first no-drop version (v4), a cell instead took the <em>highest</em> level that could reach it. With no inland drop, the 3.2–3.3 m level at the head of the Bay of Bengal then spread through connected low land onto deltas whose own coast sits at 2.1–2.3 m (figure 7). Nationally, 21.5% of the yearly-high-water extent and 10.6% of the lower estimate flooded only for that reason. The own-level rule (CHG-0956) is how Kulp &amp; Strauss's surfaces work: their elevations are measured above local high tide, so each place is effectively compared with its own level.</p>
+</div>
+
+<figure>
+<svg viewBox="0 0 720 260" role="img" aria-label="Along a strip of connected low land between a high-level coast and a low-level coast, the old rule floods the whole strip at the higher level; the own-level rule floods only the part near the high-level coast where ground is below its own level."><polygon points="60.0,71.3 680.0,71.3 680.0,178.7 618.0,153.9 550.8,133.3 473.3,141.5 395.8,137.4 318.3,129.1 240.8,120.9 163.3,133.3 101.3,153.9 60.0,178.7" class="over"/><polygon points="60.0,71.3 70.3,71.4 80.7,71.6 91.0,71.9 101.3,72.3 111.7,72.9 122.0,73.5 132.3,74.3 142.7,75.2 153.0,76.3 163.3,77.4 173.7,78.6 184.0,80.0 194.3,81.4 204.7,83.0 215.0,84.6 225.3,86.3 235.7,88.1 246.0,90.0 256.3,92.0 266.7,94.0 277.0,96.1 287.3,98.3 297.7,100.5 308.0,102.7 318.3,105.0 328.7,107.3 339.0,109.6 349.3,112.0 359.7,114.4 370.0,116.7 380.3,119.1 390.7,121.5 401.0,123.8 411.3,126.2 421.7,128.5 432.0,130.8 442.3,133.0 452.7,135.2 463.0,137.4 473.3,139.5 473.3,141.5 463.0,141.0 452.7,140.4 442.3,139.9 432.0,139.3 421.7,138.8 411.3,138.2 401.0,137.7 390.7,136.8 380.3,135.7 370.0,134.6 359.7,133.5 349.3,132.4 339.0,131.3 328.7,130.2 318.3,129.1 308.0,128.0 297.7,126.9 287.3,125.8 277.0,124.7 266.7,123.6 256.3,122.5 246.0,121.4 235.7,121.7 225.3,123.3 215.0,125.0 204.7,126.7 194.3,128.3 184.0,130.0 173.7,131.6 163.3,133.3 153.0,136.7 142.7,140.1 132.3,143.6 122.0,147.0 111.7,150.5 101.3,153.9 91.0,160.1 80.7,166.3 70.3,172.5 60.0,178.7" class="water"/><polygon points="680.0,162.2 669.7,162.1 659.3,161.9 649.0,161.6 638.7,161.2 638.7,162.2 649.0,166.3 659.3,170.4 669.7,174.6 680.0,178.7" class="water"/><polygon points="60.0,178.7 101.3,153.9 163.3,133.3 240.8,120.9 318.3,129.1 395.8,137.4 473.3,141.5 550.8,133.3 618.0,153.9 680.0,178.7 680.0,240 60.0,240" class="ground"/><polyline points="60.0,178.7 101.3,153.9 163.3,133.3 240.8,120.9 318.3,129.1 395.8,137.4 473.3,141.5 550.8,133.3 618.0,153.9 680.0,178.7" class="ground-line"/><line x1="60.0" x2="680.0" y1="71.3" y2="71.3" class="level-alt"/><text x="680.0" y="65.3" text-anchor="end" class="t-s">v4: highest level that reaches the cell (3.3 m everywhere)</text><polyline points="60.0,71.3 70.3,71.4 80.7,71.6 91.0,71.9 101.3,72.3 111.7,72.9 122.0,73.5 132.3,74.3 142.7,75.2 153.0,76.3 163.3,77.4 173.7,78.6 184.0,80.0 194.3,81.4 204.7,83.0 215.0,84.6 225.3,86.3 235.7,88.1 246.0,90.0 256.3,92.0 266.7,94.0 277.0,96.1 287.3,98.3 297.7,100.5 308.0,102.7 318.3,105.0 328.7,107.3 339.0,109.6 349.3,112.0 359.7,114.4 370.0,116.7 380.3,119.1 390.7,121.5 401.0,123.8 411.3,126.2 421.7,128.5 432.0,130.8 442.3,133.0 452.7,135.2 463.0,137.4 473.3,139.5 483.7,141.5 494.0,143.4 504.3,145.3 514.7,147.1 525.0,148.9 535.3,150.5 545.7,152.0 556.0,153.5 566.3,154.8 576.7,156.1 587.0,157.2 597.3,158.2 607.7,159.2 618.0,160.0 628.3,160.6 638.7,161.2 649.0,161.6 659.3,161.9 669.7,162.1 680.0,162.2" class="level"/><text x="494.0" y="119.2" class="t-s">v5/v6: each cell's own level</text><text x="60.0" y="256" class="t-s">Head-of-Bay coast (own level 3.3 m)</text><text x="680.0" y="256" text-anchor="end" class="t-s">Delta coast (own level 2.2 m)</text><text x="370.0" y="178.7" text-anchor="middle" class="t-s">connected low land, ground 2.5–2.7 m</text><text x="52" y="182.7" text-anchor="end" class="t-ax">2.0</text><line x1="56" x2="60" y1="178.7" y2="178.7" class="tick"/><text x="52" y="141.4" text-anchor="end" class="t-ax">2.5</text><line x1="56" x2="60" y1="137.4" y2="137.4" class="tick"/><text x="52" y="100.1" text-anchor="end" class="t-ax">3.0</text><line x1="56" x2="60" y1="96.1" y2="96.1" class="tick"/><text x="52" y="58.8" text-anchor="end" class="t-ax">3.5</text><line x1="56" x2="60" y1="54.8" y2="54.8" class="tick"/><text x="14" y="116.7" class="t-ax" transform="rotate(-90 14 116.7)" text-anchor="middle">m above mean sea level</text></svg>
+<figcaption><b>Figure 7. Why each cell needs its own level (schematic).</b> A strip of connected low land runs between a coast with a high storm-tide level (left) and one with a lower level (right). Orange: what the old rule flooded, letting the 3.3 m level spread the whole way. Blue: what the own-level rule floods, where the ground is below the local level and joined to that coast's sea.</figcaption>
+</figure>
+
+<div class="col">
+<h3>7.4 Blending point levels into a level for every cell</h3>
+<p>Giving each cell its nearest point's level (v5) drew straight lines across the map. The level jumped by up to 1.8 m where two points' areas met. Since CHG-0957, each cell's level is a weighted average of all points within 1° (about 110 km), using <b>modified Shepard weights</b> that fall smoothly to zero at the radius. A weak second term out to 2° keeps inland cells far from any point smooth too:</p>
+</div>
+<div class="eq">w(d) = ((1° − d) / (1° · d))²  +  0.01 · ((2° − d) / (2° · d))²
+       each term is zero beyond its radius
+
+cell level = Σ w(dᵢ) · levelᵢ  /  Σ w(dᵢ)</div>
+<div class="col">
+<p>Weights are computed on a grid of nodes every ~300 m and filled in between. The largest step between neighbouring cells is now 3 mm on all 96 tiles. Choosing a different smooth blend moves people at the annual level by under 2 million and regional areas by under 2%.</p>
+</div>
+
+<figure>
+<svg viewBox="0 0 640 240" role="img" aria-label="Water level along 300 km of coast: nearest-point levels form steps of up to 0.3 m, while the Shepard blend is a smooth curve passing close to each point.">
+  <line x1="56" x2="624" y1="184.8" y2="184.8" class="grid"/><line x1="56" x2="624" y1="128.5" y2="128.5" class="grid"/><line x1="56" x2="624" y1="72.2" y2="72.2" class="grid"/><line x1="56" x2="624" y1="16" y2="16" class="grid"/>
+  <text x="50" y="188.8" text-anchor="end" class="t-ax">2.0</text><text x="50" y="132.5" text-anchor="end" class="t-ax">2.5</text><text x="50" y="76.2" text-anchor="end" class="t-ax">3.0</text><text x="50" y="20" text-anchor="end" class="t-ax">3.5</text>
+  <text x="56.0" y="214" text-anchor="middle" class="t-ax">0</text><text x="148.2" y="214" text-anchor="middle" class="t-ax">50</text><text x="240.4" y="214" text-anchor="middle" class="t-ax">100</text><text x="332.6" y="214" text-anchor="middle" class="t-ax">150</text><text x="424.8" y="214" text-anchor="middle" class="t-ax">200</text><text x="517.0" y="214" text-anchor="middle" class="t-ax">250</text><text x="609.2" y="214" text-anchor="middle" class="t-ax">300</text>
+  <text x="340" y="234" text-anchor="middle" class="t-ax">distance along the coast, km</text>
+  <text x="14" y="100" class="t-ax" transform="rotate(-90 14 100)" text-anchor="middle">level, m</text>
+  <polyline points="56.0,167.9 57.8,167.9 59.7,167.9 61.5,167.9 63.4,167.9 65.2,167.9 67.1,167.9 68.9,167.9 70.8,167.9 72.6,167.9 74.4,167.9 76.3,167.9 78.1,167.9 78.1,162.2 80.0,162.2 81.8,162.2 83.7,162.2 85.5,162.2 87.4,162.2 89.2,162.2 91.0,162.2 92.9,162.2 94.7,162.2 96.6,162.2 98.4,162.2 100.3,162.2 102.1,162.2 103.9,162.2 105.8,162.2 107.6,162.2 109.5,162.2 111.3,162.2 113.2,162.2 115.0,162.2 116.9,162.2 118.7,162.2 118.7,156.6 120.5,156.6 122.4,156.6 124.2,156.6 126.1,156.6 127.9,156.6 129.8,156.6 131.6,156.6 133.5,156.6 135.3,156.6 137.1,156.6 139.0,156.6 140.8,156.6 142.7,156.6 144.5,156.6 146.4,156.6 148.2,156.6 150.1,156.6 151.9,156.6 153.7,156.6 155.6,156.6 157.4,156.6 159.3,156.6 159.3,162.2 161.1,162.2 163.0,162.2 164.8,162.2 166.6,162.2 168.5,162.2 170.3,162.2 172.2,162.2 174.0,162.2 175.9,162.2 177.7,162.2 179.6,162.2 181.4,162.2 183.2,162.2 185.1,162.2 186.9,162.2 188.8,162.2 190.6,162.2 192.5,162.2 194.3,162.2 196.2,162.2 198.0,162.2 199.8,162.2 199.8,151.0 201.7,151.0 203.5,151.0 205.4,151.0 207.2,151.0 209.1,151.0 210.9,151.0 212.8,151.0 214.6,151.0 216.4,151.0 218.3,151.0 220.1,151.0 222.0,151.0 223.8,151.0 225.7,151.0 227.5,151.0 229.4,151.0 231.2,151.0 233.0,151.0 234.9,151.0 236.7,151.0 238.6,151.0 240.4,151.0 240.4,139.8 242.3,139.8 244.1,139.8 245.9,139.8 247.8,139.8 249.6,139.8 251.5,139.8 253.3,139.8 255.2,139.8 257.0,139.8 258.9,139.8 260.7,139.8 262.5,139.8 264.4,139.8 266.2,139.8 268.1,139.8 269.9,139.8 271.8,139.8 273.6,139.8 275.5,139.8 277.3,139.8 279.1,139.8 281.0,139.8 281.0,106.0 282.8,106.0 284.7,106.0 286.5,106.0 288.4,106.0 290.2,106.0 292.1,106.0 293.9,106.0 295.7,106.0 297.6,106.0 299.4,106.0 301.3,106.0 303.1,106.0 305.0,106.0 306.8,106.0 308.6,106.0 310.5,106.0 312.3,106.0 314.2,106.0 316.0,106.0 317.9,106.0 319.7,106.0 321.6,106.0 321.6,72.2 323.4,72.2 325.2,72.2 327.1,72.2 328.9,72.2 330.8,72.2 332.6,72.2 334.5,72.2 336.3,72.2 338.2,72.2 340.0,72.2 341.8,72.2 343.7,72.2 345.5,72.2 347.4,72.2 349.2,72.2 351.1,72.2 352.9,72.2 354.8,72.2 356.6,72.2 358.4,72.2 360.3,72.2 362.1,72.2 362.1,49.7 364.0,49.7 365.8,49.7 367.7,49.7 369.5,49.7 371.4,49.7 373.2,49.7 375.0,49.7 376.9,49.7 378.7,49.7 380.6,49.7 382.4,49.7 384.3,49.7 386.1,49.7 387.9,49.7 389.8,49.7 391.6,49.7 393.5,49.7 395.3,49.7 397.2,49.7 399.0,49.7 400.9,49.7 402.7,49.7 402.7,38.5 404.5,38.5 406.4,38.5 408.2,38.5 410.1,38.5 411.9,38.5 413.8,38.5 415.6,38.5 417.5,38.5 419.3,38.5 421.1,38.5 423.0,38.5 424.8,38.5 426.7,38.5 428.5,38.5 430.4,38.5 432.2,38.5 434.1,38.5 435.9,38.5 437.7,38.5 439.6,38.5 441.4,38.5 443.3,38.5 443.3,44.1 445.1,44.1 447.0,44.1 448.8,44.1 450.6,44.1 452.5,44.1 454.3,44.1 456.2,44.1 458.0,44.1 459.9,44.1 461.7,44.1 463.6,44.1 465.4,44.1 467.2,44.1 469.1,44.1 470.9,44.1 472.8,44.1 474.6,44.1 476.5,44.1 478.3,44.1 480.2,44.1 482.0,44.1 483.8,44.1 483.8,38.5 485.7,38.5 487.5,38.5 489.4,38.5 491.2,38.5 493.1,38.5 494.9,38.5 496.8,38.5 498.6,38.5 500.4,38.5 502.3,38.5 504.1,38.5 506.0,38.5 507.8,38.5 509.7,38.5 511.5,38.5 513.4,38.5 515.2,38.5 517.0,38.5 518.9,38.5 520.7,38.5 522.6,38.5 524.4,38.5 524.4,49.7 526.3,49.7 528.1,49.7 529.9,49.7 531.8,49.7 533.6,49.7 535.5,49.7 537.3,49.7 539.2,49.7 541.0,49.7 542.9,49.7 544.7,49.7 546.5,49.7 548.4,49.7 550.2,49.7 552.1,49.7 553.9,49.7 555.8,49.7 557.6,49.7 559.5,49.7 561.3,49.7 563.1,49.7 565.0,49.7 565.0,61.0 566.8,61.0 568.7,61.0 570.5,61.0 572.4,61.0 574.2,61.0 576.1,61.0 577.9,61.0 579.7,61.0 581.6,61.0 583.4,61.0 585.3,61.0 587.1,61.0 589.0,61.0 590.8,61.0 592.6,61.0 594.5,61.0 596.3,61.0 598.2,61.0 600.0,61.0 601.9,61.0 603.7,61.0 605.6,61.0 605.6,72.2 607.4,72.2 609.2,72.2 611.1,72.2 612.9,72.2 614.8,72.2 616.6,72.2 618.5,72.2 620.3,72.2 622.2,72.2 624.0,72.2" class="level-alt"/>
+  <polyline points="56.0,167.9 57.8,167.9 59.7,167.8 61.5,167.7 63.4,167.6 65.2,167.4 67.1,167.2 68.9,166.8 70.8,166.4 72.6,165.9 74.4,165.3 76.3,164.8 78.1,164.2 80.0,163.7 81.8,163.3 83.7,162.9 85.5,162.7 87.4,162.5 89.2,162.4 91.0,162.3 92.9,162.3 94.7,162.3 96.6,162.2 98.4,162.2 100.3,162.2 102.1,162.2 103.9,162.1 105.8,162.0 107.6,161.8 109.5,161.5 111.3,161.2 113.2,160.7 115.0,160.3 116.9,159.7 118.7,159.2 120.5,158.6 122.4,158.2 124.2,157.7 126.1,157.4 127.9,157.1 129.8,156.9 131.6,156.8 133.5,156.7 135.3,156.6 137.1,156.6 139.0,156.6 140.8,156.7 142.7,156.8 144.5,156.9 146.4,157.0 148.2,157.3 150.1,157.5 151.9,157.8 153.7,158.2 155.6,158.7 157.4,159.1 159.3,159.6 161.1,160.1 163.0,160.5 164.8,160.9 166.6,161.3 168.5,161.6 170.3,161.8 172.2,162.0 174.0,162.1 175.9,162.2 177.7,162.2 179.6,162.2 181.4,162.1 183.2,161.9 185.1,161.6 186.9,161.2 188.8,160.6 190.6,159.9 192.5,159.0 194.3,158.0 196.2,156.9 198.0,155.7 199.8,154.6 201.7,153.7 203.5,152.8 205.4,152.1 207.2,151.7 209.1,151.3 210.9,151.1 212.8,151.0 214.6,151.0 216.4,151.0 218.3,151.0 220.1,151.0 222.0,150.9 223.8,150.8 225.7,150.5 227.5,150.1 229.4,149.5 231.2,148.8 233.0,147.8 234.9,146.7 236.7,145.5 238.6,144.2 240.4,143.0 242.3,141.9 244.1,141.0 245.9,140.4 247.8,139.9 249.6,139.7 251.5,139.6 253.3,139.6 255.2,139.6 257.0,139.7 258.9,139.8 260.7,139.7 262.5,139.5 264.4,139.1 266.2,138.4 268.1,137.4 269.9,135.9 271.8,133.9 273.6,131.5 275.5,128.5 277.3,125.3 279.1,121.9 281.0,118.6 282.8,115.4 284.7,112.7 286.5,110.5 288.4,108.8 290.2,107.6 292.1,106.8 293.9,106.3 295.7,106.1 297.6,106.0 299.4,106.0 301.3,106.0 303.1,105.9 305.0,105.6 306.8,105.1 308.6,104.3 310.5,103.0 312.3,101.2 314.2,98.9 316.0,96.1 317.9,93.0 319.7,89.6 321.6,86.2 323.4,82.9 325.2,80.1 327.1,77.7 328.9,75.8 330.8,74.4 332.6,73.4 334.5,72.8 336.3,72.4 338.2,72.3 340.0,72.2 341.8,72.3 343.7,72.3 345.5,72.2 347.4,72.0 349.2,71.5 351.1,70.8 352.9,69.7 354.8,68.3 356.6,66.5 358.4,64.4 360.3,62.2 362.1,59.8 364.0,57.6 365.8,55.6 367.7,53.9 369.5,52.5 371.4,51.4 373.2,50.7 375.0,50.2 376.9,49.9 378.7,49.8 380.6,49.7 382.4,49.8 384.3,49.8 386.1,49.8 387.9,49.8 389.8,49.7 391.6,49.4 393.5,49.0 395.3,48.4 397.2,47.6 399.0,46.6 400.9,45.5 402.7,44.3 404.5,43.1 406.4,42.0 408.2,41.1 410.1,40.3 411.9,39.7 413.8,39.2 415.6,38.9 417.5,38.7 419.3,38.5 421.1,38.5 423.0,38.5 424.8,38.6 426.7,38.8 428.5,39.0 430.4,39.3 432.2,39.6 434.1,40.0 435.9,40.4 437.7,40.9 439.6,41.3 441.4,41.8 443.3,42.3 445.1,42.7 447.0,43.1 448.8,43.4 450.6,43.6 452.5,43.8 454.3,43.9 456.2,44.0 458.0,44.1 459.9,44.1 461.7,44.1 463.6,44.1 465.4,44.1 467.2,44.0 469.1,43.9 470.9,43.8 472.8,43.6 474.6,43.3 476.5,43.0 478.3,42.6 480.2,42.2 482.0,41.7 483.8,41.2 485.7,40.7 487.5,40.3 489.4,39.9 491.2,39.5 493.1,39.2 494.9,38.9 496.8,38.7 498.6,38.6 500.4,38.5 502.3,38.5 504.1,38.5 506.0,38.6 507.8,38.8 509.7,39.1 511.5,39.5 513.4,40.1 515.2,40.8 517.0,41.6 518.9,42.6 520.7,43.7 522.6,44.8 524.4,45.9 526.3,46.9 528.1,47.7 529.9,48.4 531.8,48.9 533.6,49.3 535.5,49.5 537.3,49.7 539.2,49.7 541.0,49.7 542.9,49.7 544.7,49.8 546.5,49.8 548.4,49.9 550.2,50.1 552.1,50.4 553.9,50.8 555.8,51.4 557.6,52.2 559.5,53.1 561.3,54.2 563.1,55.3 565.0,56.4 566.8,57.5 568.7,58.5 570.5,59.3 572.4,59.9 574.2,60.3 576.1,60.7 577.9,60.8 579.7,60.9 581.6,61.0 583.4,61.0 585.3,61.0 587.1,61.0 589.0,61.1 590.8,61.2 592.6,61.4 594.5,61.7 596.3,62.2 598.2,62.9 600.0,63.8 601.9,64.8 603.7,65.9 605.6,67.0 607.4,68.2 609.2,69.2 611.1,70.1 612.9,70.8 614.8,71.3 616.6,71.7 618.5,72.0 620.3,72.1 622.2,72.2 624.0,72.2" class="level"/>
+  <circle cx="56.0" cy="167.9" r="4" class="pt"/><circle cx="96.6" cy="162.2" r="4" class="pt"/><circle cx="137.1" cy="156.6" r="4" class="pt"/><circle cx="177.7" cy="162.2" r="4" class="pt"/><circle cx="218.3" cy="151.0" r="4" class="pt"/><circle cx="258.9" cy="139.8" r="4" class="pt"/><circle cx="299.4" cy="106.0" r="4" class="pt"/><circle cx="340.0" cy="72.2" r="4" class="pt"/><circle cx="380.6" cy="49.7" r="4" class="pt"/><circle cx="421.1" cy="38.5" r="4" class="pt"/><circle cx="461.7" cy="44.1" r="4" class="pt"/><circle cx="502.3" cy="38.5" r="4" class="pt"/><circle cx="542.9" cy="49.7" r="4" class="pt"/><circle cx="583.4" cy="61.0" r="4" class="pt"/><circle cx="624.0" cy="72.2" r="4" class="pt"/>
+  <text x="70" y="40" class="t-s"><tspan fill="var(--alt)" font-weight="600">— — nearest point (v5)</tspan></text>
+  <text x="70" y="56" class="t-s"><tspan fill="var(--water)" font-weight="600">——— smooth blend (v6)</tspan></text>
+  <text x="70" y="72" class="t-s">○ COAST-RP points, 22 km apart (illustrative levels)</text>
+</svg>
+<figcaption><b>Figure 8a. Nearest-point steps versus the smooth blend</b>, computed with the v6 settings for an illustrative row of points 22 km apart.</figcaption>
+</figure>
+
+<figure>
+<svg viewBox="0 0 640 220" role="img" aria-label="Relative Shepard weight against distance on a logarithmic scale. The weight falls by about five times at 22 km, a hundred-fold by 50 km, reaches zero at 111 km for the main term, and the weak term reaches zero at 222 km.">
+  <line x1="64" x2="624" y1="16" y2="16" class="grid"/><line x1="64" x2="624" y1="56" y2="56" class="grid"/><line x1="64" x2="624" y1="96" y2="96" class="grid"/><line x1="64" x2="624" y1="136" y2="136" class="grid"/><line x1="64" x2="624" y1="176" y2="176" class="grid"/>
+  <text x="58" y="20" text-anchor="end" class="t-ax">1</text><text x="58" y="60" text-anchor="end" class="t-ax">10⁻²</text><text x="58" y="100" text-anchor="end" class="t-ax">10⁻⁴</text><text x="58" y="140" text-anchor="end" class="t-ax">10⁻⁶</text><text x="58" y="180" text-anchor="end" class="t-ax">10⁻⁸</text>
+  <text x="115.3" y="194" text-anchor="middle" class="t-ax">22</text><text x="180.7" y="194" text-anchor="middle" class="t-ax">50</text><text x="297.3" y="194" text-anchor="middle" class="t-ax">100</text><text x="414" y="194" text-anchor="middle" class="t-ax">150</text><text x="530.7" y="194" text-anchor="middle" class="t-ax">200</text>
+  <line x1="323" x2="323" y1="16" y2="176" class="dashed"/><text x="327" y="30" class="t-s">1° (111 km): main term ends</text>
+  <line x1="582" x2="582" y1="16" y2="176" class="dashed"/><text x="578" y="48" text-anchor="end" class="t-s">2°: weak term ends</text>
+  <text x="344" y="214" text-anchor="middle" class="t-ax">distance from the point, km</text>
+  <polyline points="75.7,16.1 76.8,17.8 78.0,19.4 79.2,20.9 80.3,22.3 81.5,23.5 82.7,24.8 83.8,25.9 85.0,27.0 86.2,28.0 87.3,29.0 88.5,29.9 89.7,30.8 90.8,31.7 92.0,32.5 93.2,33.3 94.3,34.1 95.5,34.8 96.7,35.5 97.8,36.2 99.0,36.9 100.2,37.6 101.3,38.2 102.5,38.8 103.7,39.4 104.8,40.0 106.0,40.6 107.2,41.2 108.3,41.7 109.5,42.3 110.7,42.8 111.8,43.3 113.0,43.9 114.2,44.4 115.3,44.9 116.5,45.4 117.7,45.8 118.8,46.3 120.0,46.8 121.2,47.2 122.3,47.7 123.5,48.1 124.7,48.6 125.8,49.0 127.0,49.4 128.2,49.8 129.3,50.3 130.5,50.7 131.7,51.1 132.8,51.5 134.0,51.9 135.2,52.3 136.3,52.7 137.5,53.1 138.7,53.4 139.8,53.8 141.0,54.2 142.2,54.6 143.3,54.9 144.5,55.3 145.7,55.7 146.8,56.0 148.0,56.4 149.2,56.7 150.3,57.1 151.5,57.5 152.7,57.8 153.8,58.1 155.0,58.5 156.2,58.8 157.3,59.2 158.5,59.5 159.7,59.9 160.8,60.2 162.0,60.5 163.2,60.9 164.3,61.2 165.5,61.5 166.7,61.8 167.8,62.2 169.0,62.5 170.2,62.8 171.3,63.1 172.5,63.5 173.7,63.8 174.8,64.1 176.0,64.4 177.2,64.7 178.3,65.1 179.5,65.4 180.7,65.7 181.8,66.0 183.0,66.3 184.2,66.6 185.3,67.0 186.5,67.3 187.7,67.6 188.8,67.9 190.0,68.2 191.2,68.5 192.3,68.8 193.5,69.1 194.7,69.5 195.8,69.8 197.0,70.1 198.2,70.4 199.3,70.7 200.5,71.0 201.7,71.3 202.8,71.7 204.0,72.0 205.2,72.3 206.3,72.6 207.5,72.9 208.7,73.2 209.8,73.5 211.0,73.9 212.2,74.2 213.3,74.5 214.5,74.8 215.7,75.2 216.8,75.5 218.0,75.8 219.2,76.1 220.3,76.4 221.5,76.8 222.7,77.1 223.8,77.4 225.0,77.8 226.2,78.1 227.3,78.4 228.5,78.8 229.7,79.1 230.8,79.5 232.0,79.8 233.2,80.1 234.3,80.5 235.5,80.8 236.7,81.2 237.8,81.5 239.0,81.9 240.2,82.3 241.3,82.6 242.5,83.0 243.7,83.3 244.8,83.7 246.0,84.1 247.2,84.5 248.3,84.8 249.5,85.2 250.7,85.6 251.8,86.0 253.0,86.4 254.2,86.8 255.3,87.2 256.5,87.6 257.7,88.0 258.8,88.4 260.0,88.9 261.2,89.3 262.3,89.7 263.5,90.2 264.7,90.6 265.8,91.1 267.0,91.5 268.2,92.0 269.3,92.5 270.5,92.9 271.7,93.4 272.8,93.9 274.0,94.4 275.2,94.9 276.3,95.5 277.5,96.0 278.7,96.5 279.8,97.1 281.0,97.7 282.2,98.3 283.3,98.9 284.5,99.5 285.7,100.1 286.8,100.7 288.0,101.4 289.2,102.1 290.3,102.8 291.5,103.5 292.7,104.2 293.8,105.0 295.0,105.8 296.2,106.6 297.3,107.5 298.5,108.4 299.7,109.3 300.8,110.3 302.0,111.3 303.2,112.4 304.3,113.5 305.5,114.7 306.7,116.0 307.8,117.4 309.0,118.9 310.2,120.5 311.3,122.2 312.5,124.1 313.7,126.2 314.8,128.6 316.0,131.4 317.2,134.6 318.3,138.6 319.5,143.7 320.7,150.8 321.8,162.9" class="level-alt"/>
+  <polyline points="75.7,16.0 76.8,17.7 78.0,19.3 79.2,20.8 80.3,22.2 81.5,23.5 82.7,24.7 83.8,25.8 85.0,26.9 86.2,27.9 87.3,28.9 88.5,29.8 89.7,30.7 90.8,31.6 92.0,32.4 93.2,33.2 94.3,34.0 95.5,34.7 96.7,35.4 97.8,36.1 99.0,36.8 100.2,37.5 101.3,38.1 102.5,38.7 103.7,39.3 104.8,39.9 106.0,40.5 107.2,41.1 108.3,41.6 109.5,42.2 110.7,42.7 111.8,43.2 113.0,43.8 114.2,44.3 115.3,44.8 116.5,45.2 117.7,45.7 118.8,46.2 120.0,46.7 121.2,47.1 122.3,47.6 123.5,48.0 124.7,48.5 125.8,48.9 127.0,49.3 128.2,49.7 129.3,50.1 130.5,50.6 131.7,51.0 132.8,51.4 134.0,51.8 135.2,52.2 136.3,52.6 137.5,52.9 138.7,53.3 139.8,53.7 141.0,54.1 142.2,54.4 143.3,54.8 144.5,55.2 145.7,55.5 146.8,55.9 148.0,56.3 149.2,56.6 150.3,57.0 151.5,57.3 152.7,57.7 153.8,58.0 155.0,58.4 156.2,58.7 157.3,59.0 158.5,59.4 159.7,59.7 160.8,60.0 162.0,60.4 163.2,60.7 164.3,61.0 165.5,61.4 166.7,61.7 167.8,62.0 169.0,62.3 170.2,62.7 171.3,63.0 172.5,63.3 173.7,63.6 174.8,63.9 176.0,64.3 177.2,64.6 178.3,64.9 179.5,65.2 180.7,65.5 181.8,65.8 183.0,66.1 184.2,66.5 185.3,66.8 186.5,67.1 187.7,67.4 188.8,67.7 190.0,68.0 191.2,68.3 192.3,68.6 193.5,69.0 194.7,69.3 195.8,69.6 197.0,69.9 198.2,70.2 199.3,70.5 200.5,70.8 201.7,71.1 202.8,71.4 204.0,71.8 205.2,72.1 206.3,72.4 207.5,72.7 208.7,73.0 209.8,73.3 211.0,73.6 212.2,73.9 213.3,74.3 214.5,74.6 215.7,74.9 216.8,75.2 218.0,75.5 219.2,75.9 220.3,76.2 221.5,76.5 222.7,76.8 223.8,77.2 225.0,77.5 226.2,77.8 227.3,78.1 228.5,78.5 229.7,78.8 230.8,79.1 232.0,79.5 233.2,79.8 234.3,80.2 235.5,80.5 236.7,80.8 237.8,81.2 239.0,81.5 240.2,81.9 241.3,82.2 242.5,82.6 243.7,83.0 244.8,83.3 246.0,83.7 247.2,84.1 248.3,84.4 249.5,84.8 250.7,85.2 251.8,85.5 253.0,85.9 254.2,86.3 255.3,86.7 256.5,87.1 257.7,87.5 258.8,87.9 260.0,88.3 261.2,88.7 262.3,89.1 263.5,89.6 264.7,90.0 265.8,90.4 267.0,90.9 268.2,91.3 269.3,91.7 270.5,92.2 271.7,92.7 272.8,93.1 274.0,93.6 275.2,94.1 276.3,94.6 277.5,95.1 278.7,95.6 279.8,96.1 281.0,96.6 282.2,97.2 283.3,97.7 284.5,98.3 285.7,98.8 286.8,99.4 288.0,100.0 289.2,100.6 290.3,101.2 291.5,101.8 292.7,102.5 293.8,103.1 295.0,103.8 296.2,104.5 297.3,105.2 298.5,105.9 299.7,106.6 300.8,107.4 302.0,108.1 303.2,108.9 304.3,109.7 305.5,110.5 306.7,111.4 307.8,112.2 309.0,113.1 310.2,113.9 311.3,114.8 312.5,115.7 313.7,116.5 314.8,117.3 316.0,118.1 317.2,118.9 318.3,119.5 319.5,120.1 320.7,120.6 321.8,121.0 323.0,121.2 324.2,121.3 325.3,121.5 326.5,121.7 327.7,121.8 328.8,122.0 330.0,122.1 331.2,122.3 332.3,122.4 333.5,122.6 334.7,122.8 335.8,122.9 337.0,123.1 338.2,123.2 339.3,123.4 340.5,123.5 341.7,123.7 342.8,123.9 344.0,124.0 345.2,124.2 346.3,124.3 347.5,124.5 348.7,124.6 349.8,124.8 351.0,125.0 352.2,125.1 353.3,125.3 354.5,125.4 355.7,125.6 356.8,125.7 358.0,125.9 359.2,126.1 360.3,126.2 361.5,126.4 362.7,126.5 363.8,126.7 365.0,126.9 366.2,127.0 367.3,127.2 368.5,127.4 369.7,127.5 370.8,127.7 372.0,127.8 373.2,128.0 374.3,128.2 375.5,128.3 376.7,128.5 377.8,128.7 379.0,128.8 380.2,129.0 381.3,129.1 382.5,129.3 383.7,129.5 384.8,129.6 386.0,129.8 387.2,130.0 388.3,130.1 389.5,130.3 390.7,130.5 391.8,130.6 393.0,130.8 394.2,131.0 395.3,131.2 396.5,131.3 397.7,131.5 398.8,131.7 400.0,131.8 401.2,132.0 402.3,132.2 403.5,132.4 404.7,132.5 405.8,132.7 407.0,132.9 408.2,133.1 409.3,133.2 410.5,133.4 411.7,133.6 412.8,133.8 414.0,133.9 415.2,134.1 416.3,134.3 417.5,134.5 418.7,134.7 419.8,134.8 421.0,135.0 422.2,135.2 423.3,135.4 424.5,135.6 425.7,135.8 426.8,135.9 428.0,136.1 429.2,136.3 430.3,136.5 431.5,136.7 432.7,136.9 433.8,137.1 435.0,137.3 436.2,137.5 437.3,137.7 438.5,137.8 439.7,138.0 440.8,138.2 442.0,138.4 443.2,138.6 444.3,138.8 445.5,139.0 446.7,139.2 447.8,139.4 449.0,139.6 450.2,139.9 451.3,140.1 452.5,140.3 453.7,140.5 454.8,140.7 456.0,140.9 457.2,141.1 458.3,141.3 459.5,141.5 460.7,141.8 461.8,142.0 463.0,142.2 464.2,142.4 465.3,142.6 466.5,142.9 467.7,143.1 468.8,143.3 470.0,143.6 471.2,143.8 472.3,144.0 473.5,144.3 474.7,144.5 475.8,144.7 477.0,145.0 478.2,145.2 479.3,145.5 480.5,145.7 481.7,146.0 482.8,146.2 484.0,146.5 485.2,146.7 486.3,147.0 487.5,147.2 488.7,147.5 489.8,147.8 491.0,148.0 492.2,148.3 493.3,148.6 494.5,148.9 495.7,149.1 496.8,149.4 498.0,149.7 499.2,150.0 500.3,150.3 501.5,150.6 502.7,150.9 503.8,151.2 505.0,151.5 506.2,151.8 507.3,152.1 508.5,152.4 509.7,152.8 510.8,153.1 512.0,153.4 513.2,153.8 514.3,154.1 515.5,154.5 516.7,154.8 517.8,155.2 519.0,155.5 520.2,155.9 521.3,156.3 522.5,156.7 523.7,157.0 524.8,157.4 526.0,157.8 527.2,158.3 528.3,158.7 529.5,159.1 530.7,159.5 531.8,160.0 533.0,160.4 534.2,160.9 535.3,161.4 536.5,161.8 537.7,162.3 538.8,162.8 540.0,163.4 541.2,163.9 542.3,164.4 543.5,165.0 544.7,165.6 545.8,166.2 547.0,166.8 548.2,167.4 549.3,168.1 550.5,168.7 551.7,169.4 552.8,170.2 554.0,170.9 555.2,171.7 556.3,172.5 557.5,173.4 558.7,174.2 559.8,175.2" class="level"/>
+  <text x="470" y="80" class="t-s"><tspan fill="var(--water)" font-weight="600">——— total weight</tspan></text><text x="470" y="96" class="t-s"><tspan fill="var(--alt)" font-weight="600">— — main term only</tspan></text>
+</svg>
+<figcaption><b>Figure 8b. The blending weight</b> relative to a point 5 km away, on a log scale. Nearby points dominate (a point at 22 km counts about a fifth as much as one at 5 km). Far points contribute just enough to remove steps.</figcaption>
+</figure>
+
+<div class="col">
+<h3>7.5 Tiles, and passing water across their edges</h3>
+<p>The coast at 30 m is about 7 billion cells, far too many to hold in memory at once. Each 1° tile is processed with a 0.15° border (<b>halo</b>) borrowed from its neighbours, and only the tile's own core is kept. With no inland drop, water can travel further than the halo, for example up a long creek. So after a first pass, each tile checks its neighbours' stored water levels on shared cells and floods again wherever a neighbour has water it doesn't. Levels only rise, so this settles: v6 needed 4 passes (96, 84, 10 and 0 tiles changing). A unit test confirms the tiled result equals one run over the whole area. In v6, flooded cells are no more common next to tile edges than across the middle of tiles.</p>
+</div>
+
+<figure>
+<svg viewBox="0 0 720 280" role="img" aria-label="A three-by-three block of one-degree tiles. The centre tile is processed with a dashed 0.15 degree halo; a creek carries water across the boundary into the next tile, which is re-run with that water as a starting point.">
+  <defs><marker id="ah9" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="arrowhead"/></marker></defs>
+  <g transform="translate(40,20)">
+    <rect x="0" y="0" width="80" height="80" class="tile"/><rect x="80" y="0" width="80" height="80" class="tile"/><rect x="160" y="0" width="80" height="80" class="tile"/>
+    <rect x="0" y="80" width="80" height="80" class="tile"/><rect x="160" y="80" width="80" height="80" class="tile"/>
+    <rect x="0" y="160" width="80" height="80" class="tile"/><rect x="80" y="160" width="80" height="80" class="tile"/><rect x="160" y="160" width="80" height="80" class="tile"/>
+    <rect x="68" y="68" width="104" height="104" class="halo"/>
+    <rect x="80" y="80" width="80" height="80" class="core"/>
+    <text x="138" y="152" text-anchor="middle" class="t-b">core</text>
+    <text x="120" y="66" text-anchor="middle" class="t-s">halo 0.15°</text>
+    <path d="M0 200 C 40 190, 70 150, 110 130 S 190 90, 240 40" fill="none" stroke="var(--water)" stroke-width="3"/>
+    <text x="246" y="38" class="t-s">creek</text>
+  </g>
+  <g class="t-s">
+    <text x="330" y="44" class="t-h">Pass 1</text>
+    <text x="330" y="62">Each tile floods from its own sea, inside core + halo.</text>
+    <text x="330" y="78">Water levels near each tile's edges are stored (in cm, rounded down).</text>
+    <text x="330" y="112" class="t-h">Pass 2, 3, …</text>
+    <text x="330" y="130">If a neighbour has water on a shared cell where this tile has</text>
+    <text x="330" y="146">none, or lower water, the tile is re-run with that water added</text>
+    <text x="330" y="162">as an extra starting point. Levels only rise.</text>
+    <text x="330" y="196" class="t-h">Stop</text>
+    <text x="330" y="214">when no tile changes. v6: 96 → 84 → 10 → 0 tiles.</text>
+    <text x="330" y="230">Result = one run over the whole coast (unit-tested).</text>
+  </g>
+</svg>
+<figcaption><b>Figure 9. Tiles exist for computing, not for the science.</b> The halo lets most water cross edges in the first pass. The exchange passes catch the rest, such as water carried a long way up a creek.</figcaption>
+</figure>
+
+<div class="col">
+<h3>7.6 Counting</h3>
+<ul>
+  <li>A cell counts as flooded at depth ≥ 0.10 m. Depth = own level − ground.</li>
+  <li>Area uses each cell's true size at its latitude. Flooded area, mean depth and people are summed per block, then per district and state.</li>
+  <li>People come from WorldPop 2025 (constrained, 1 km), spread evenly over the 30 m cells of each 1 km cell.</li>
+  <li>The Rann of Kutch salt flats (OpenStreetMap polygons) are reported separately. They flood seasonally anyway and would otherwise dominate Gujarat.</li>
+  <li>A block is flagged as also exposed to river flooding when at least 1% of its area floods from the coast and at least 1% in the JRC 100-year river flood extent.</li>
+</ul>
+
+<h3>7.7 Worked example: Paradip</h3>
+</div>
+<div class="table-wrap">
+<table>
+<caption>COAST-RP point 18320 (20.288°N, 86.704°E), Odisha. MSL offset 0.802 m; AR6 median rise for 2050 under SSP5-8.5 is 0.204 m (Jagatsinghapur district).</caption>
+<thead><tr><th>Run</th><th class="num">Above MSL, m</th><th class="num">Above EGM2008, m</th><th class="num">Depth on 2.0 m ground, m</th></tr></thead>
+<tbody>
+<tr><td>Yearly high water (COAST-RP 1-year)</td><td class="num">1.271</td><td class="num">2.07</td><td class="num">0.07 (below 0.10, not counted)</td></tr>
+<tr><td>Lower, today (100-year)</td><td class="num">1.534</td><td class="num">2.34</td><td class="num">0.34</td></tr>
+<tr><td>Upper, today (+ INCOIS gap 1.056)</td><td class="num">2.590</td><td class="num">3.39</td><td class="num">1.39</td></tr>
+<tr><td>Lower, 2050 SSP5-8.5</td><td class="num">1.738</td><td class="num">2.54</td><td class="num">0.54</td></tr>
+<tr><td>Upper, 2050 SSP5-8.5</td><td class="num">2.794</td><td class="num">3.60</td><td class="num">1.60</td></tr>
+</tbody>
+</table>
+</div>
+<div class="col"><p>The depths assume the cell is joined to the sea. If the same cell sat behind a 3.5 m ridge with no creek through it, it would stay dry in every run.</p></div>
+
+<!-- 8 -->
+<h2 id="diff">8. Differences, side by side</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Aspect</th><th>Kulp &amp; Strauss 2019</th><th>IRT national map, v6</th><th>Why the IRT choice</th></tr></thead>
+<tbody>
+<tr><td>Method family</td><td>Connected ("modified") bathtub, no drop</td><td>Same</td><td>Published, defensible, comparable (CHG-0819)</td></tr>
+<tr><td>Terrain</td><td>CoastalDEM v1: SRTM corrected by a neural network trained on US lidar; used at ~90 m</td><td>DeltaDTM v1.1: Copernicus GLO-30 corrected with ICESat-2 and GEDI; ~30 m</td><td>Best of six models against ICESat-2 in Indian deltas (52% of cells within 0.5 m; CoastalDEM v2 38%); open licence; finer grid</td></tr>
+<tr><td>Height reference</td><td>Height above local MHHW (CNES-CLS15 + TPXO8, via VDatum)</td><td>EGM2008 + local MSL offset (DTU21 − EGM2008, 10–30 km offshore)</td><td>COAST-RP and INCOIS levels are above MSL, so no tidal datum is needed</td></tr>
+<tr><td>Water level</td><td>GTSR 1-year return level (annual flood) and MHHW</td><td>COAST-RP 100-year (lower); + INCOIS gap (upper); COAST-RP 1-year as reference</td><td>IRT asks about the 100-year flood; INCOIS anchors to Indian gauges and includes waves</td></tr>
+<tr><td>Sea-level rise</td><td>Kopp K14 and K17; RCP 2.6, 4.5, 8.5</td><td>IPCC AR6 median; SSP2-4.5, SSP5-8.5; 2030, 2050, 2070</td><td>Current IPCC assessment; matches IRT's published Sea Level Rise layer</td></tr>
+<tr><td>Where levels vary</td><td>One water height per administrative unit, interpolated at its centroid</td><td>A smooth level for every 30 m cell, blended from points within 1° (2°)</td><td>No jumps at unit borders; depth is meaningful cell by cell</td></tr>
+<tr><td>Connectivity</td><td>Connected components per uniform surface (neighbour rule not stated)</td><td>Connected components on "below own level", four neighbours</td><td>Equivalent idea, applied directly to the spatially varying level; four neighbours avoid corner leaks</td></tr>
+<tr><td>Open water</td><td>SRTM water bodies, used to move people off water</td><td>Union of DeltaDTM and GEDTM30 water as paths for the sea</td><td>Creeks decide whether the sea reaches land behind the shore</td></tr>
+<tr><td>Scale of processing</td><td>Not described</td><td>1° tiles with halo and exchange passes</td><td>Memory; the exchange makes tiles invisible in the result</td></tr>
+<tr><td>Population</td><td>LandScan 2010, moved onto land cells</td><td>WorldPop 2025 constrained, spread evenly within 1 km</td><td>Current, open; see open point 5</td></tr>
+<tr><td>Outputs</td><td>People below each level by country and unit</td><td>Depth rasters; area, mean depth, people per block and district; Rann separate; river co-exposure flag</td><td>Planning use at district and block level</td></tr>
+<tr><td>Defences</td><td>Not considered</td><td>Not considered (user ruling, 27 Nov 2026)</td><td>No reliable national data; matches Climate Central</td></tr>
+<tr><td>India-specific fixes</td><td>None</td><td>Hooghly points excluded; Lakshadweep proxies; MSL-offset outlier replacement</td><td>Known errors in global inputs at those places</td></tr>
+</tbody>
+</table>
+</div>
+
+<!-- 9 -->
+<h2 id="results">9. Results and the Climate Central comparison</h2>
+<div class="table-wrap">
+<table>
+<caption>India, Rann of Kutch excluded, run v6 (24 November 2026). People: WorldPop 2025.</caption>
+<thead><tr><th>Scenario</th><th class="num">Lower, km²</th><th class="num">Upper, km²</th><th class="num">People, lower</th><th class="num">People, upper</th></tr></thead>
+<tbody>
+<tr><td>Yearly high water</td><td class="num">21,042</td><td class="num">—</td><td class="num">20.1 M</td><td class="num">—</td></tr>
+<tr><td>Today (100-year)</td><td class="num">28,669</td><td class="num">44,221</td><td class="num">28.2 M</td><td class="num">41.0 M</td></tr>
+<tr><td>2050, SSP5-8.5</td><td class="num">31,241</td><td class="num">46,377</td><td class="num">30.9 M</td><td class="num">43.7 M</td></tr>
+<tr><td>2070, SSP5-8.5</td><td class="num">33,050</td><td class="num">47,997</td><td class="num">32.9 M</td><td class="num">45.7 M</td></tr>
+</tbody>
+</table>
+</div>
+<div class="col">
+<p>West Bengal carries most of the people (21.5 million in the lower estimate today). Much of the land in these figures is already below an ordinary yearly high tide: 21,042 of 28,669 km² in the lower estimate. In reality, embankments protect much of it.</p>
+<p>Climate Central's published India number is people below the <em>annual</em> flood level, so the IRT model was also run at that statistic (COAST-RP 1-year level, no drop, the Rann included). Because India's population differs between the two datasets (1.2 billion in 2010, 1.46 billion in 2025), the share of the population is the fairer comparison.</p>
+</div>
+
+<figure>
+<svg viewBox="0 0 720 230" role="img" aria-label="People in India on land below the annual flood level, today: SRTM terrain 4.0 million, MERIT-DEM 4.1 million, IRT v6 with DeltaDTM 20.1 million, Climate Central with CoastalDEM 31 million.">
+  <line x1="230.0" x2="230.0" y1="12" y2="196" class="grid"/><text x="230.0" y="214" text-anchor="middle" class="t-ax">0</text><line x1="355.7" x2="355.7" y1="12" y2="196" class="grid"/><text x="355.7" y="214" text-anchor="middle" class="t-ax">10</text><line x1="481.4" x2="481.4" y1="12" y2="196" class="grid"/><text x="481.4" y="214" text-anchor="middle" class="t-ax">20</text><line x1="607.1" x2="607.1" y1="12" y2="196" class="grid"/><text x="607.1" y="214" text-anchor="middle" class="t-ax">30</text><text x="450" y="228" text-anchor="middle" class="t-ax">people, millions</text><path d="M230.0 22 h46.3 a4 4 0 0 1 4 4 v18 a4 4 0 0 1 -4 4 h-46.3 z" class="bar"><title>Kulp &amp; Strauss, SRTM: 4 million</title></path><text x="222" y="39" text-anchor="end" class="t-s">Kulp &amp; Strauss, SRTM</text><text x="286.3" y="39" class="t-b">4.0 M</text><path d="M230.0 66 h47.5 a4 4 0 0 1 4 4 v18 a4 4 0 0 1 -4 4 h-47.5 z" class="bar"><title>Kulp &amp; Strauss, MERIT-DEM: 4.1 million</title></path><text x="222" y="83" text-anchor="end" class="t-s">Kulp &amp; Strauss, MERIT-DEM</text><text x="287.5" y="83" class="t-b">4.1 M</text><path d="M230.0 110 h248.7 a4 4 0 0 1 4 4 v18 a4 4 0 0 1 -4 4 h-248.7 z" class="bar-us"><title>IRT v6, DeltaDTM: 20.1 million</title></path><text x="222" y="127" text-anchor="end" class="t-b">IRT v6, DeltaDTM</text><text x="488.7" y="127" class="t-b">20.1 M</text><path d="M230.0 154 h385.7 a4 4 0 0 1 4 4 v18 a4 4 0 0 1 -4 4 h-385.7 z" class="bar"><title>Kulp &amp; Strauss, CoastalDEM: 31 million</title></path><text x="222" y="171" text-anchor="end" class="t-s">Kulp &amp; Strauss, CoastalDEM</text><text x="625.7" y="171" class="t-b">31.0 M</text>
+</svg>
+<figcaption><b>Figure 10. People in India on land below the annual flood level, today.</b> Grey: Kulp &amp; Strauss (2019), Supplementary Data 1, with three terrain models (LandScan 2010). Blue: IRT run v6 (DeltaDTM, WorldPop 2025). Terrain alone changes the answer about eightfold within one study.</figcaption>
+<div class="table-wrap">
+<table>
+<caption>Data for figure 10</caption>
+<thead><tr><th>Source and terrain</th><th class="num">People, millions</th><th class="num">Share of population</th></tr></thead>
+<tbody>
+<tr><td>Kulp &amp; Strauss, SRTM</td><td class="num">4.0</td><td class="num">—</td></tr>
+<tr><td>Kulp &amp; Strauss, MERIT-DEM</td><td class="num">4.1</td><td class="num">—</td></tr>
+<tr><td>IRT v6, DeltaDTM</td><td class="num">20.1</td><td class="num">1.38%</td></tr>
+<tr><td>Kulp &amp; Strauss, CoastalDEM</td><td class="num">31</td><td class="num">2.6%</td></tr>
+</tbody>
+</table>
+</div>
+</figure>
+
+<div class="col">
+<p><b>Why the IRT map counts fewer people than Climate Central.</b> With the same method family, most of the gap is terrain. In the IRT test regions, CoastalDEM v2 sits 0.35–0.9 m below DeltaDTM in Odisha, Kutch, Mumbai and the Cauvery delta. Against ICESat-2 lidar it reads too low in Odisha (−0.61 m), Kutch (−0.40 m) and Mumbai (−0.73 m). Lower ground floods more. Population data probably add to the gap, but that hasn't been tested yet. Visually, both maps flood the same places (Sundarbans, Mahanadi delta, Gulf of Khambhat, Kuttanad, Cauvery delta). Where they differ, the differences go both ways.</p>
+<p><b>How the method got here.</b></p>
+</div>
+<div class="table-wrap">
+<table>
+<caption>India, Rann excluded. Each version is one correction to the previous one.</caption>
+<thead><tr><th>Version</th><th>Change</th><th class="num">Yearly high water, km²</th><th class="num">Lower today, km²</th><th class="num">People, annual level</th></tr></thead>
+<tbody>
+<tr><td>v4 (10 Nov)</td><td>Climate Central method: no inland drop (CHG-0819)</td><td class="num">24,469</td><td class="num">33,762</td><td class="num">22.2 M</td></tr>
+<tr><td>v5 (22 Nov)</td><td>Each cell against its own level (CHG-0956)</td><td class="num">16,686</td><td class="num">28,608</td><td class="num">10.4 M</td></tr>
+<tr><td>v6 (24 Nov)</td><td>Smooth levels (CHG-0957); Hooghly points excluded (CHG-0959)</td><td class="num">21,042</td><td class="num">28,669</td><td class="num">20.1 M</td></tr>
+</tbody>
+</table>
+</div>
+
+<!-- 10 -->
+<h2 id="tests">10. Tests against independent data</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Test</th><th>Finding</th><th>Decision</th></tr></thead>
+<tbody>
+<tr><td>Six terrain models against GLL_DTM v2 (ICESat-2 lidar, ~1 km, heights above MSL) in six coastal regions</td><td>DeltaDTM with IRT offsets best: 52% of lowland cells within 0.5 m, mean absolute error 0.75 m (CoastalDEM v2 38%, 1.01 m). Too high in the Cauvery delta (+1.18 m), on the Kerala coast (+0.65 m) and over the Kutch salt flats; slightly low in Odisha (−0.27 m)</td><td>Keep DeltaDTM (CHG-0958)</td></tr>
+<tr><td>MSL offsets against DTU22, DTU-UH22 and offsets implied by lidar on bare ground</td><td>IRT offsets closer to the lidar on 6 of 7 coast segments; the Kutch residual is radar terrain over salt flats, not sea level</td><td>No change (CHG-0962 rejected)</td></tr>
+<tr><td>Terrain corrected by a smooth lidar field, full national run</td><td>Totals +4%; states −45% to +146%; agrees less well with Landsat water observations almost everywhere</td><td>Reported as a range only (CHG-0961)</td></tr>
+<tr><td>Yearly-high-water extent against land seen wet by Landsat (JRC Global Surface Water)</td><td>Critical success index 0.02–0.49 by region. In West Bengal, Odisha and Mumbai, 70–90% of the land flooded at yearly high water has never been seen wet: embankments and polders</td><td>Expected for a map without defences</td></tr>
+<tr><td>COAST-RP against GTSM-ERA5 and tide gauges</td><td>The models agree, but the gauges at Visakhapatnam and Kochi already exceed COAST-RP's 100-year level</td><td>Describe the lower estimate as a model minimum</td></tr>
+</tbody>
+</table>
+</div>
+<div class="col"><p>Not yet tested: an observed coastal flood extent (for example a satellite-mapped cyclone surge), FathomDEM, ICESat-2 tracks at 30 m, and LandScan population.</p></div>
+
+<!-- 11 -->
+<h2 id="limits">11. Limits and how to read the map</h2>
+<div class="col">
+<div class="callout"><strong>Read the map as:</strong> land below the water level that the sea can reach in this scenario. It does <em>not</em> show what floods on a given day, and it ignores embankments.</div>
+<ul>
+  <li><b>No defences.</b> The Sundarbans islands, Kuttanad and other polders appear flooded even at yearly high water. In reality, embankments protect much of that land.</li>
+  <li><b>Terrain is the largest uncertainty.</b> A 0.5 m ground error moves the flood edge more than any sea-level choice. States most sensitive to the known biases: Tamil Nadu, Kerala, Goa, Karnataka and Puducherry (possibly understated); Andhra Pradesh and Odisha (possibly overstated).</li>
+  <li><b>Static water.</b> This suits sea-level rise and high tides. For a short storm peak it overstates how far water spreads.</li>
+  <li><b>Water levels.</b> The lower estimate has no waves and is already exceeded at two gauges. The upper estimate rests on 11 gauges and is likely inflated in Gujarat, where Bhavnagar's funnel-amplified tide is extended along the coast. Both may be low on the north Bay of Bengal cyclone coast.</li>
+  <li><b>Lakshadweep</b> uses one distant point copied to every island.</li>
+  <li><b>Screening scale.</b> Use it for comparing districts and blocks and for finding hotspots, not street by street.</li>
+</ul>
+</div>
+
+<!-- 12 -->
+<h2 id="review">12. Open points for review</h2>
+<div class="col">
+<p>These were noticed while writing; none has been tested or changed.</p>
+<ol>
+  <li>Sea-level rise per point comes from IRT's district-median layer for the nearest district, not from the AR6 grid at the point.</li>
+  <li>"2050" is the 2040–2060 period value of that layer.</li>
+  <li>The 0.0039 m epoch term was measured at Paradip and applied to every point.</li>
+  <li>The Diamond Harbour INCOIS gap is computed against the level of an excluded Hooghly point (18312).</li>
+  <li><b>Population on water cells.</b> WorldPop's 1 km counts are spread evenly over all 30 m cells, including open-water cells, which are never counted as flooded. People in 1 km cells that are partly water are therefore partly lost. Kulp &amp; Strauss moved such people onto land cells. This may undercount coastal exposure; the size of the effect hasn't been measured.</li>
+  <li>Water that would spread through Bangladesh beyond the modelled tiles (north of 23°N, east of 90°E) is not modelled, so any route back into West Bengal is missed. No Indian outer tile edge shows flooding, but this route is untested.</li>
+  <li>The 0.10 m depth threshold follows the SFINCS reporting convention. Kulp &amp; Strauss use no depth threshold.</li>
+</ol>
+<p>Full step-by-step method and reproduction commands: <code>docs/coastal/method-step-by-step.md</code>. Results: <code>docs/coastal/national-run.md</code>. Evidence: <code>docs/coastal/evidence/</code>.</p>
+</div>
+
+<!-- refs -->
+<h2 id="refs">References</h2>
+<ol class="refs col">
+  <li id="ref-ks">Kulp, S. A. &amp; Strauss, B. H. (2019). New elevation data triple estimates of global vulnerability to sea-level rise and coastal flooding. <i>Nature Communications</i> 10, 4844. <a href="https://doi.org/10.1038/s41467-019-12808-z">doi:10.1038/s41467-019-12808-z</a></li>
+  <li id="ref-poulter">Poulter, B. &amp; Halpin, P. N. (2008). Raster modelling of coastal flooding from sea-level rise. <i>International Journal of Geographical Information Science</i> 22(2), 167–182. <a href="https://doi.org/10.1080/13658810701371858">doi:10.1080/13658810701371858</a></li>
+  <li>Dullaart, J. C. M. et al. (2021). COAST-RP: a global coastal dataset of storm tide return periods. <i>Scientific Data</i>.</li>
+  <li>Muis, S. et al. (2016). A global reanalysis of storm surges and extreme sea levels. <i>Nature Communications</i> 7, 11969.</li>
+  <li>Pronk, M. et al. (2024). DeltaDTM: a global coastal digital terrain model. <i>Scientific Data</i>.</li>
+  <li>INCOIS (2025). Technical report ESSO-INCOIS-OMDA-TR-04(2025), Table 1: present-day extreme sea levels at Indian tide gauges.</li>
+  <li>Kopp, R. E. et al. (2014, 2017). Probabilistic 21st and 22nd century sea-level projections (K14); Evolving understanding of Antarctic ice-sheet physics (K17). <i>Earth's Future</i>.</li>
+  <li>Fox-Kemper, B. et al. (2021). Ocean, cryosphere and sea level change. IPCC AR6 WGI, Chapter 9.</li>
+  <li>Vernimmen, R. et al. (2020), <i>Remote Sensing</i> 12, 2827; Vernimmen, R. &amp; Hooijer, A. (2023), GLL_DTM v2, Zenodo 7228643.</li>
+  <li>Pekel, J.-F. et al. (2016). High-resolution mapping of global surface water and its long-term changes. <i>Nature</i> 540, 418–422.</li>
+  <li>WorldPop (2025). Constrained population estimates, India, 1 km.</li>
+</ol>
+
+</main>
+</body>
+</html>

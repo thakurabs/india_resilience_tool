@@ -1,0 +1,8 @@
+change_id: CHG-0800
+parent_spec: paradip_experiment.yml
+work_dir: ../../scratch/coastal/paradip_grid_attribution_20261103_v2
+coarse_case: baseline
+fine_case: grid_100m
+# Prespecified before the additional frozen-input solver execution.
+# This is an attribution screen, not proof of asymptotic grid convergence.
+assessment_limit_pct: 10

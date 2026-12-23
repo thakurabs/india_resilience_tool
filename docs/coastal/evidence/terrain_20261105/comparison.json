@@ -1,0 +1,107 @@
+{
+  "change_id": "CHG-0805",
+  "control_checks": {
+    "deltadtm_land_same_active_support": true,
+    "deltadtm_land_same_zero_slr": true,
+    "deltadtm_land_only_declared_input_changes": true,
+    "deltadtm_land_identical_effective_forcing": true
+  },
+  "output_checks": {
+    "parent_cog_and_metre": true,
+    "parent_reference_flags": true,
+    "parent_nonnegative_land_and_excluded_marine": true,
+    "parent_extent_matches_depth": true,
+    "parent_validity_support": true,
+    "parent_blocks_statistics": true,
+    "parent_blocks_mode_and_return_period": true,
+    "parent_districts_statistics": true,
+    "parent_districts_mode_and_return_period": true,
+    "deltadtm_land_cog_and_metre": true,
+    "deltadtm_land_reference_flags": true,
+    "deltadtm_land_nonnegative_land_and_excluded_marine": true,
+    "deltadtm_land_extent_matches_depth": true,
+    "deltadtm_land_validity_support": true,
+    "deltadtm_land_blocks_statistics": true,
+    "deltadtm_land_blocks_mode_and_return_period": true,
+    "deltadtm_land_districts_statistics": true,
+    "deltadtm_land_districts_mode_and_return_period": true
+  },
+  "details": {
+    "deltadtm_land": {
+      "vertical_reference": "EGM2008",
+      "reference_evidence": "provider README declares EGM2008; native tile embeds only EPSG:4326",
+      "reference_url": "https://data.4tu.nl/file/1da2e70f-6c4d-4b03-86bd-b53e789cc629/71c77b5f-b340-4fdb-a1b1-1d255b8ddb0f",
+      "qualification": "Product spread on covered model land, not independent accuracy or a confidence interval. Baseline retained at explicitly counted gaps.",
+      "source_doi": "10.4121/21997565.v4",
+      "covered_land_cells": 6424,
+      "baseline_retained_gap_cells": 1,
+      "covered_model_land_fraction": 0.9998443579766537,
+      "common_land_mean_signed_elevation_change_m": -0.7649657253057741,
+      "common_land_mean_absolute_elevation_change_m": 0.7805010241037881,
+      "common_land_elevation_change_p05_p50_p95_m": [
+        -2.5339831015550445,
+        -0.41247077960117917,
+        0.02642110437178642
+      ],
+      "kind": "terrain"
+    }
+  },
+  "cases": [
+    {
+      "case": "parent",
+      "effective_peak_m": 2.192052040024792,
+      "roi_valid_land_m2": 95670000.0,
+      "roi_inundated_m2": 5340000.0,
+      "wet_land_domain_edge_cells": 1
+    },
+    {
+      "case": "deltadtm_land",
+      "effective_peak_m": 2.192052040024792,
+      "roi_valid_land_m2": 94870000.0,
+      "roi_inundated_m2": 27760000.0,
+      "wet_land_domain_edge_cells": 5
+    }
+  ],
+  "comparisons": {
+    "deltadtm_land": {
+      "before_valid_land_m2": 95670000.0,
+      "after_valid_land_m2": 94870000.0,
+      "common_valid_land_m2": 93890000.0,
+      "before_wet_m2": 5340000.0,
+      "after_wet_m2": 27760000.0,
+      "common_before_wet_m2": 5340000.0,
+      "common_after_wet_m2": 26900000.0,
+      "lost_support_before_wet_m2": 0.0,
+      "gained_support_after_wet_m2": 860000.0,
+      "common_became_wet_m2": 21920000.0,
+      "common_became_dry_m2": 360000.0,
+      "wet_area_change_m2": 22420000.0,
+      "accounting_residual_m2": 0.0,
+      "common_land_mean_depth_change_m": 0.07466156298086557,
+      "common_wet_land_mean_depth_change_m": 0.23776598144609615,
+      "common_land_max_depth_change_m": 1.7195944786071777,
+      "common_land_min_depth_change_m": -0.777873158454895
+    }
+  },
+  "withheld_interpolation": {},
+  "output_hashes": {
+    "parent": {
+      "max_depth_m.tif": "233fd50ca4f9c448de82cd589fc268cbcbe37025c01b3d9f799affe99f4c5ff3",
+      "inundation_extent.tif": "cf3d6551bdc02eca65804e428da0ea055ffc5dda6a17736d7818c7a6b28fb62b",
+      "depth_validity.tif": "79666e986a01542ad5e92cc8adad621f5949fc1546fc4fd5d3df4e18f795f6db",
+      "blocks.csv": "e11ee6473ab5bdea5f50741c8c99ffb6c2a1dd9998df84a3d9d670c0fdab484e",
+      "districts.csv": "9aa6b20678e0feb82bbab68fbb5822a4b97de951f9b99f47f543dd8bb21024ee",
+      "provenance.json": "988d6bd049f8d7ef1c85e146fe2d1062f05b2691aaaf964d73eb3ba530f0c305"
+    },
+    "deltadtm_land": {
+      "max_depth_m.tif": "ebea2c8eaf9cd9335fa23a78a6ef64a5a63511fcca333e325d5682e12b931025",
+      "inundation_extent.tif": "c6e0b01d417120dde51518bc784bcc058cb014007098da863ed48f4fd7a4c220",
+      "depth_validity.tif": "91d92123b55773ad3e58fb078f4febdde81a956c2365a23c6b32025369aeadab",
+      "blocks.csv": "a1afdec9422846dccff778f09efde7204105d314e91040c1490d386f3795a1fc",
+      "districts.csv": "dcfacb0f34acff1049ed18fd41e4e7aea1c674fcfabe4790b35f2198da8b8234",
+      "provenance.json": "30b1b32dcf23a681171fd2a17cd86d0c74918a535aeb7e3aeeb95950b362a0bc"
+    }
+  },
+  "scientifically_validated": false,
+  "qualification": "One-factor sensitivity on fixed geometry; no new probability assignment or resolution of original scientific gates."
+}

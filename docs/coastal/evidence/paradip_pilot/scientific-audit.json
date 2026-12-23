@@ -1,0 +1,27 @@
+{
+  "physical_domain": {
+    "resolved": false,
+    "evidence": "",
+    "required": "Review offshore/open boundaries, estuarine connections, envelope expansion and missing/high-ground cells. The reporting ROI is not a model boundary."
+  },
+  "terrain_bathymetry": {
+    "resolved": false,
+    "evidence": "",
+    "required": "Identify bare-earth terrain and nearshore/estuary bathymetry, dates, resolution, gaps, merge and grid preparation. The staged Copernicus DSM includes buildings/vegetation and ocean zeroes are not bathymetry."
+  },
+  "vertical_temporal_references": {
+    "resolved": false,
+    "evidence": "",
+    "required": "Document terrain EGM2008, coastal local MSL/MHHW transformations, uncertainty, epochs, return-level baseline and the AR6 event-reference subtraction. Never assume MSL, MHHW and EGM2008 are equal."
+  },
+  "hydrograph": {
+    "resolved": false,
+    "evidence": "",
+    "required": "Document the RP100 level, source, tide/surge convention, full event shape and duration, initialization and stationary-future-storm assumption. A scalar return level is insufficient."
+  },
+  "reference_comparability": {
+    "resolved": false,
+    "evidence": "",
+    "required": "Record the Climate Central URL, snapshot/hash, settings, CoastalDEM version, MHHW reference, connected screening assumptions, marine/land differences and model-terrain differences. A screenshot supports qualitative extent review, not numeric depth/area accuracy."
+  }
+}

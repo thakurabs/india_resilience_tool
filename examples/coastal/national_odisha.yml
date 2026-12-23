@@ -1,0 +1,34 @@
+change_id: CHG-0812
+# Odisha pilot of the national static coastal run. Paths are relative to this file.
+work_dir: ../../scratch/coastal/national_odisha_20261106_v2
+# Per-tile inputs are shared across states and reused, never overwritten.
+sources_dir: ../../scratch/coastal/national_sources
+admin_dir: ../../../irt_data
+states: [Odisha]
+# Odisha coast runs 19.1-21.6 N; these tiles cover it plus connected low land.
+tiles: [N19E084, N19E085, N19E086, N20E085, N20E086, N20E087, N21E086, N21E087]
+# Already-verified local copy of one tile (hash-checked against its receipt).
+reuse_tiles:
+  N20E086: ../../scratch/coastal/deltadtm_20261105_v4
+# Neighbour-tile halo so water can cross tile edges. At 0.2 m/km, 4 m of water
+# travels at most 20 km over land; 0.15 degrees is about 16 km, plus open water.
+halo_deg: 0.15
+point_margin_deg: 0.5
+rate_m_per_km: 0.2            # CHG-0811 Paradip calibration
+depth_threshold_m: 0.10
+# 1995-2014 minus 1993-2012 mean-sea-level epoch term, from the Paradip GTSM
+# annual means (CHG-0799 receipt: 0.6580520 - 0.6541520 m). Applied uniformly.
+epoch_offset_m: 0.0039
+# Mean sea level above the geoid = median DTU21 minus EGM2008 over sea cells
+# 10-30 km from each COAST-RP point (the shoreline value is contaminated by land).
+mdt_annulus_km: [10, 30]
+mdt_min_cells: 20
+coast_rp_points: ../../docs/coastal/evidence/national_phase0_20261106/coast_rp_india.csv
+incois: incois_esl100_baseline_2025.yml
+slr_master_dir: ../../../irt_data/processed_optimised/metrics/relative_sea_level_change_mm/masters/admin/district
+riverine_extent_dir: ../../../irt_data/processed_optimised/metrics/jrc_flood_extent_rp100/masters/admin/block
+ssps: [ssp245, ssp585]
+periods: ["2020-2040", "2040-2060", "2060-2080"]
+# A block is flagged co-exposed when at least this share of its area floods
+# from the coast AND from rivers (JRC RP100 extent).
+coexposure_min_share: 0.01

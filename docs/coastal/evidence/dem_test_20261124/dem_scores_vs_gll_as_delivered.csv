@@ -1,0 +1,37 @@
+region,dem,cells,bias_m,MAE_m,RMSE_m,within_0.5m_%
+Cauvery delta,CoastalDEM v2 (1 km),3340.0,-0.31,0.84,1.32,36.41
+Cauvery delta,Copernicus DSM,3318.0,2.41,2.53,3.03,4.28
+Cauvery delta,DeltaDTM,3340.0,1.79,1.88,2.39,1.56
+Cauvery delta,DiluviumDEM,3321.0,1.72,1.89,2.28,6.44
+Cauvery delta,FABDEM (1 km),3340.0,1.55,1.56,1.95,6.35
+Cauvery delta,GEDTM30,3340.0,2.23,2.3,2.84,0.69
+Kerala (Kochi-Alappuzha),CoastalDEM v2 (1 km),2027.0,1.1,2.08,3.65,22.74
+Kerala (Kochi-Alappuzha),Copernicus DSM,2015.0,10.86,10.89,14.02,1.19
+Kerala (Kochi-Alappuzha),DeltaDTM,2027.0,1.99,2.21,3.28,15.74
+Kerala (Kochi-Alappuzha),DiluviumDEM,2022.0,6.6,6.71,9.73,4.35
+Kerala (Kochi-Alappuzha),FABDEM (1 km),2027.0,3.79,3.94,5.85,12.58
+Kerala (Kochi-Alappuzha),GEDTM30,2027.0,5.45,5.47,7.34,2.22
+Kutch,CoastalDEM v2 (1 km),5775.0,-0.43,0.88,1.26,37.28
+Kutch,Copernicus DSM,5707.0,1.49,1.95,4.47,14.21
+Kutch,DeltaDTM,5775.0,0.75,0.83,1.1,25.85
+Kutch,DiluviumDEM,5742.0,1.47,1.95,3.11,13.01
+Kutch,FABDEM (1 km),5775.0,0.19,0.54,1.02,62.22
+Kutch,GEDTM30,5775.0,0.93,1.07,1.6,26.3
+Mumbai-South Gujarat,CoastalDEM v2 (1 km),1131.0,0.13,1.61,4.33,32.27
+Mumbai-South Gujarat,Copernicus DSM,1070.0,6.52,7.14,16.46,12.9
+Mumbai-South Gujarat,DeltaDTM,1131.0,1.06,1.58,3.02,39.35
+Mumbai-South Gujarat,DiluviumDEM,1122.0,3.56,4.61,8.2,17.56
+Mumbai-South Gujarat,FABDEM (1 km),1131.0,0.79,1.81,4.7,27.76
+Mumbai-South Gujarat,GEDTM30,1131.0,2.54,2.89,6.7,24.05
+Odisha deltas,CoastalDEM v2 (1 km),4161.0,-0.19,0.53,0.72,58.47
+Odisha deltas,Copernicus DSM,4084.0,1.11,1.29,1.8,24.41
+Odisha deltas,DeltaDTM,4162.0,0.59,0.66,0.89,46.78
+Odisha deltas,DiluviumDEM,4114.0,0.54,0.82,1.12,37.6
+Odisha deltas,FABDEM (1 km),4161.0,-0.11,0.61,0.89,50.4
+Odisha deltas,GEDTM30,4162.0,1.06,1.08,1.59,23.28
+Sundarbans-Kolkata,CoastalDEM v2 (1 km),6324.0,-0.07,0.59,0.81,56.61
+Sundarbans-Kolkata,Copernicus DSM,6233.0,2.51,2.58,2.99,3.47
+Sundarbans-Kolkata,DeltaDTM,6324.0,1.0,1.01,1.08,4.89
+Sundarbans-Kolkata,DiluviumDEM,6284.0,1.18,1.31,1.5,11.94
+Sundarbans-Kolkata,FABDEM (1 km),6324.0,0.56,0.65,0.93,57.04
+Sundarbans-Kolkata,GEDTM30,6324.0,1.79,1.79,1.99,2.77

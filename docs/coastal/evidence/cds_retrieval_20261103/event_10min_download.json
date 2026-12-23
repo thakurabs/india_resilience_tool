@@ -1,0 +1,15 @@
+{
+  "bytes": 228780685,
+  "checksum": "de2f85086f1df5fd59f19bcfa34756b6",
+  "type": "application/zip",
+  "within_256MiB_cap": true,
+  "downloaded_bytes": 228780685,
+  "sha256": "6a39a2cd148bd05d9a2d58368b570d908004132a3f9a7a9ba04f21e1ac90fc55",
+  "whole_file_md5": "45cade7cc0c720b2ef6637c40f09a856",
+  "source_checksum_kind": "S3 multipart ETag without part-count suffix in CDS metadata",
+  "provider_etag": "de2f85086f1df5fd59f19bcfa34756b6-5",
+  "verified_part_bytes": 52428800,
+  "multipart_etag_verified": true,
+  "zip_crc_verified": true,
+  "quarantined": false
+}

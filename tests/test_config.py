@@ -56,24 +56,11 @@ def test_config_helper_functions() -> None:
     assert len(temp_indices) > 0
 
 
-def test_aqueduct_metrics_are_exposed_to_dashboard_variables() -> None:
-    """Aqueduct metrics should be available through the dashboard variable registry."""
+def test_aqueduct_metrics_are_fully_removed_from_dashboard_variables() -> None:
+    """Aqueduct was retired; no aq_* slug may remain in the variable registry."""
     from india_resilience_tool.config.variables import VARIABLES
 
-    for slug, label in [
-        ("aq_water_stress", "Aqueduct Water Stress"),
-        ("aq_interannual_variability", "Aqueduct Interannual Variability"),
-        ("aq_seasonal_variability", "Aqueduct Seasonal Variability"),
-        ("aq_water_depletion", "Aqueduct Water Depletion"),
-    ]:
-        cfg = VARIABLES[slug]
-        assert cfg["label"] == label
-        assert cfg["source_type"] == "external"
-        assert cfg["supports_yearly_trend"] is False
-        assert cfg["supported_scenarios"] == ["historical", "bau", "opt", "pes"]
-        assert cfg["supported_levels"] == ["district", "block", "basin", "sub_basin"]
-        assert "Aqueduct Water Risk" in cfg["domains"]
-        assert "Bio-physical Hazards" in cfg["pillars"]
+    assert not [slug for slug in VARIABLES if str(slug).startswith("aq_")]
 
 
 def test_population_metrics_are_exposed_as_static_admin_layers() -> None:
@@ -98,53 +85,57 @@ def test_population_metrics_are_exposed_as_static_admin_layers() -> None:
         assert cfg["supports_scenario_comparison"] is False
         assert cfg["units"] == units
         assert "Population Exposure" in cfg["domains"]
-        assert "Exposure" in cfg["pillars"]
+        # CHG-0273: exposure domains are unhomed from UI pillars (kept in DOMAINS
+        # for the pipeline), so the metric no longer resolves to any pillar.
+        assert cfg["pillars"] == []
 
 
-def test_groundwater_metrics_are_exposed_as_static_district_layers() -> None:
-    """Groundwater metrics should appear as fixed-snapshot district layers."""
+def test_retired_groundwater_metrics_stay_registered_but_off_the_dashboard() -> None:
+    """CHG-0759: groundwater layers are retired from the dashboard.
+
+    They stay in the registry and the Groundwater domain so the groundwater
+    builder still resolves them, but are excluded from VARIABLES so neither the
+    UI nor routine optimized builds offer or republish them.
+    """
+    from india_resilience_tool.config.metrics_registry import (
+        DASHBOARD_EXCLUDED_METRICS,
+        METRICS_BY_SLUG,
+        get_metrics_for_domain,
+    )
     from india_resilience_tool.config.variables import VARIABLES
 
-    for slug, label, units, worse_high in [
-        ("gw_stage_extraction_pct", "Stage of Ground Water Extraction", "%", True),
-        (
-            "gw_future_availability_ham",
-            "Net Annual Ground Water Availability for Future Use",
-            "ham",
-            False,
-        ),
-        ("gw_extractable_resource_ham", "Annual Extractable Ground Water Resource", "ham", False),
-        ("gw_total_extraction_ham", "Ground Water Extraction for All Uses", "ha.m", True),
-    ]:
-        cfg = VARIABLES[slug]
-        assert cfg["label"] == label
-        assert cfg["source_type"] == "external"
-        assert cfg["selection_mode"] == "static_snapshot"
-        assert cfg["fixed_scenario"] == "snapshot"
-        assert cfg["fixed_period"] == "2024-2025"
-        assert cfg["supported_scenarios"] == ["snapshot"]
-        assert cfg["supported_levels"] == ["district"]
-        assert cfg["supported_spatial_families"] == ["admin"]
-        assert cfg["supported_statistics"] == ["mean"]
-        assert cfg["supports_baseline_comparison"] is False
-        assert cfg["supports_scenario_comparison"] is False
-        assert cfg["units"] == units
-        assert cfg["rank_higher_is_worse"] is worse_high
-        assert "Groundwater Status & Availability" in cfg["domains"]
-        assert "Bio-physical Hazards" in cfg["pillars"]
+    slugs = [
+        "gw_stage_extraction_pct",
+        "gw_future_availability_ham",
+        "gw_extractable_resource_ham",
+        "gw_total_extraction_ham",
+    ]
+    for slug in slugs:
+        assert slug in METRICS_BY_SLUG
+        assert slug in DASHBOARD_EXCLUDED_METRICS
+        assert slug not in VARIABLES
+    assert get_metrics_for_domain("Groundwater Status & Availability") == slugs
 
 
-def test_jrc_metrics_are_exposed_as_static_telangana_admin_layers() -> None:
-    """JRC metrics should appear as static Telangana-only admin layers."""
+def test_jrc_metrics_are_exposed_as_static_admin_layers() -> None:
+    """JRC metrics should appear as static admin layers without hard-coded state gating."""
     from india_resilience_tool.config.variables import VARIABLES
+
+    from india_resilience_tool.config.metrics_registry import DASHBOARD_EXCLUDED_METRICS
+
+    # CHG-0759: the severity index and the RP-10/50/500 depths are retired.
+    for slug in (
+        "jrc_flood_depth_index_rp100",
+        "jrc_flood_depth_rp10",
+        "jrc_flood_depth_rp50",
+        "jrc_flood_depth_rp500",
+    ):
+        assert slug in DASHBOARD_EXCLUDED_METRICS
+        assert slug not in VARIABLES
 
     for slug, label in [
-        ("jrc_flood_depth_index_rp100", "Flood Severity Index (RP-100)"),
         ("jrc_flood_extent_rp100", "RP-100 Flood Extent"),
-        ("jrc_flood_depth_rp10", "RP-10 Flood Depth"),
-        ("jrc_flood_depth_rp50", "RP-50 Flood Depth"),
         ("jrc_flood_depth_rp100", "RP-100 Flood Depth"),
-        ("jrc_flood_depth_rp500", "RP-500 Flood Depth"),
     ]:
         cfg = VARIABLES[slug]
         assert cfg["label"] == label
@@ -159,54 +150,37 @@ def test_jrc_metrics_are_exposed_as_static_telangana_admin_layers() -> None:
         assert cfg["supports_yearly_trend"] is False
         assert cfg["supports_baseline_comparison"] is False
         assert cfg["supports_scenario_comparison"] is False
-        assert cfg["supported_admin_states"] == ["Telangana"]
-        if slug == "jrc_flood_depth_index_rp100":
-            assert cfg["units"] == "severity class (1-5)"
-            assert cfg["display_units"] == ""
-            assert cfg["class_display_mode"] == "label_with_score"
-            assert cfg["class_labels"][1] == "VeryLow"
-        elif slug == "jrc_flood_extent_rp100":
+        assert cfg["supported_admin_states"] == []
+        if slug == "jrc_flood_extent_rp100":
             assert cfg["units"] == "fraction"
             assert cfg["display_units"] == "%"
             assert cfg["display_scale"] == 100.0
         else:
             assert cfg["units"] == "m"
-        assert "Flood Inundation Depth (JRC)" in cfg["domains"]
-        assert "Bio-physical Hazards" in cfg["pillars"]
+        assert "Riverine Flood" in cfg["domains"]
+        # CHG-0273: Riverine Flood was re-homed from Bio-physical into Climate Hazards.
+        assert "Climate Hazards" in cfg["pillars"]
 
 
-def test_visible_glance_composites_are_exposed_as_admin_derived_metrics() -> None:
+def test_r95p_interannual_variability_is_exposed_as_dashboard_derived_metric() -> None:
     from india_resilience_tool.config.variables import VARIABLES
 
-    for slug, label, domain in [
-        ("composite_heat_risk", "Composite Heat Risk", "Heat Risk"),
-        ("composite_drought_risk", "Composite Drought Risk", "Drought Risk"),
-        (
-            "composite_flood_extreme_rainfall_risk",
-            "Composite Flood & Extreme Rainfall Risk",
-            "Flood & Extreme Rainfall Risk",
-        ),
-        ("composite_heat_stress", "Composite Heat Stress", "Heat Stress"),
-        ("composite_cold_risk", "Composite Cold Risk", "Cold Risk"),
-        (
-            "composite_agriculture_growing_conditions",
-            "Composite Agriculture & Growing Conditions",
-            "Agriculture & Growing Conditions",
-        ),
-    ]:
-        cfg = VARIABLES[slug]
-        assert cfg["label"] == label
-        assert cfg["source_type"] == "derived"
-        assert cfg["selection_mode"] == "scenario_period"
-        assert cfg["supported_levels"] == ["district", "block"]
-        assert cfg["supported_spatial_families"] == ["admin"]
-        assert cfg["supported_statistics"] == ["mean"]
-        assert cfg["supports_yearly_trend"] is False
-        assert cfg["supports_baseline_comparison"] is False
-        assert cfg["supports_scenario_comparison"] is False
-        assert cfg["supported_scenarios"] == ["ssp245", "ssp585"]
-        assert cfg["units"] == "score"
-        assert domain in cfg["domains"]
+    cfg = VARIABLES["r95p_interannual_variability"]
+    assert cfg["label"] == "Very Wet Day Precipitation Interannual Variability (R95p CV)"
+    assert cfg["source_type"] == "derived"
+    assert cfg["selection_mode"] == "scenario_period"
+    assert cfg["supported_levels"] == ["district", "block"]
+    assert cfg["supported_spatial_families"] == ["admin"]
+    assert cfg["supported_statistics"] == ["mean", "median"]  # per-model ensemble (CHG-1041)
+    assert cfg["supports_yearly_trend"] is False
+    assert cfg["supports_baseline_comparison"] is False
+    assert cfg["supports_scenario_comparison"] is False
+    assert cfg["supported_scenarios"] == ["ssp245", "ssp585"]
+    assert cfg["units"] == "ratio"
+    assert cfg["display_units"] == "ratio"
+    assert cfg["display_scale"] == 1.0
+    assert cfg["admin_rebuild_command"] == "python -m tools.pipeline.build_r95p_interannual_variability"
+    assert "Asset Risk (Hydropower Plants)" in cfg["domains"]
 
 
 def test_current_period_display_label_is_stable() -> None:
