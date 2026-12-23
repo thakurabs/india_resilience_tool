@@ -423,7 +423,9 @@ def test_ollama_without_tools_sends_no_tools_key(monkeypatch: pytest.MonkeyPatch
 def test_the_system_prompt_names_the_developer(bundle: Path) -> None:
     # CHG-1191, user 2026-12-20: "who made the data" / "what is IRT" names the Foundation for Resilience Actions.
     agent, _ = _agent(bundle, [])
-    assert "developed by the Foundation for Resilience Actions" in agent.messages[0]["content"]
+    # CHG-1222: the reviewed wording ("in-house"); the full answer comes from explain_term("about").
+    assert "developed in-house by the Foundation for Resilience Actions (FRA)" in agent.messages[0]["content"]
+    assert 'call explain_term with "about"' in agent.messages[0]["content"]
 
 
 
@@ -1051,3 +1053,57 @@ def test_find_places_needs_names_or_sites(bundle: Path) -> None:
     agent, _ = _agent(bundle, [])
     outcome = agent.run_tool("find_places", {})
     assert outcome.error and "sites" in outcome.error
+
+
+# ----- CHG-1222 (phase 1 B4): explain_term returns the reviewed About IRT text and method facts ----------------
+def test_about_irt_comes_from_the_reviewed_record_and_its_numbers_pass(bundle: Path) -> None:
+    from india_resilience_tool.assistant.about import ABOUT
+    agent, _ = _agent(bundle, [make_reply(tool_calls=[_call("explain_term", term="about")]),
+                               "IRT was developed in-house by the Foundation for Resilience Actions and launched on "
+                               "9 December 2026. It covers 36 states and union territories, 784 districts and 7,137 "
+                               "blocks, with 60 measures."])
+    answer = agent.ask("what is IRT and who made it? is it official?")
+    assert not answer.unverified_numbers and answer.text.startswith("IRT was developed in-house")
+    assert "Mallu Bhatti Vikramarka" in ABOUT.text and "official" not in ABOUT.text and "government" not in ABOUT.text
+
+
+def test_the_spi_fitting_period_is_explained_with_its_citation(bundle: Path) -> None:
+    # Persona run 1 regression (PD-07): the assistant said the SPI fitting period was not published. The reviewed
+    # record follows the Technical Guidance Note (user, 2026-12-23) and cites it under the reply.
+    agent, _ = _agent(bundle, [make_reply(tool_calls=[_call("explain_term", term="spi")]),
+                               "SPI is fitted on the 1990-2010 baseline for each calendar month and for the 3, 6 "
+                               "and 12 month timescales, and the fit is kept for the future periods."])
+    answer = agent.ask("what period is the SPI fitted on?")
+    assert not answer.unverified_numbers
+    based_on = answer.text.split("**Based on**", 1)[1]
+    assert "IRT's Technical Guidance Note, §5.3.3, A.3 (irt.resilience.org.in/technical-documentation)" in based_on
+
+
+def test_method_records_follow_the_approved_wording() -> None:
+    # User rulings 2026-12-23: no model counts for single measures; 0.25° grid cells, not km; relative sea-level.
+    from india_resilience_tool.assistant.about import RECORDS
+    assert "18" not in RECORDS["models"].text and "23" not in RECORDS["models"].text
+    assert "0.25° grid cells" in RECORDS["place_values"].text and "km" not in RECORDS["place_values"].text
+    assert RECORDS["sea_level"].label == "Relative sea-level change"
+    assert "1990-2010" in RECORDS["spi"].text and "1981" not in RECORDS["spi"].text
+    assert RECORDS["about"].citation() == ""
+
+
+def test_an_unknown_term_lists_the_records(bundle: Path) -> None:
+    agent, _ = _agent(bundle, [])
+    outcome = agent.run_tool("explain_term", {"term": "groundwater"})
+    assert outcome.error and "not_published (What IRT does not publish)" in outcome.error
+
+
+def test_a_quantity_quoted_from_a_reviewed_record_is_not_read_as_a_measure_value(bundle: Path) -> None:
+    # Live check 2026-12-23: "(3, 6 or 12 months)" from the SPI record was read as a value of the SPI spell measure
+    # (published in months), and the whole sentence was removed. The pair passes once the record was returned; the
+    # same number as a value without the record still fails.
+    reply = "SPI is fitted for each timescale (3, 6 or 12 months) on the 1990-2010 baseline."
+    agent, _ = _agent(bundle, [make_reply(tool_calls=[_call("explain_term", term="spi")]), reply])
+    agent.value_units = sorted({*agent.value_units, "months"})
+    assert not agent.ask("what is the SPI fitted on?").unverified_numbers
+    other, _ = _agent(bundle, [])
+    other.value_units = agent.value_units
+    bad, _ = other.problems("Nagpur's longest drought spell is 12 months.", [])
+    assert bad == ["12"]

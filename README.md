@@ -379,7 +379,8 @@ the per-model crossing years; since CHG-1216 `list_measures`: the measure cards 
 measure ids, so the model can find the measure that fits loose wording; a line under the reply says the descriptions
 are draft wording awaiting scientific review; since CHG-1221 `find_places` also places sites the user gave as
 latitude and longitude in the published block containing them, and for a town that is not a published unit asks the
-user for its district, block or coordinates instead of choosing one).
+user for its district, block or coordinates instead of choosing one; since CHG-1222 `explain_term`: the reviewed About
+IRT text and method facts approved on 2026-12-23, each citing IRT's Technical Guidance Note).
 Five measures run the other way (a lower value means more hazard: the aridity ratio and four winter-cold measures).
 The prompt's measure list marks them, and any result containing one says so under the reply (CHG-1217). Code validates each call, runs the existing computations
 and returns the result with its code-written finding and disclosures. The model writes the reply, and code

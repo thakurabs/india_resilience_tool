@@ -358,17 +358,21 @@ def period_pairs(segment: str) -> dict[int, str]:
 def attribution_errors(text: str, facts: Iterable[Fact], free: Iterable[float],
                        anchors: dict[str, MeasureAnchor],
                        units: Iterable[str] = (), *,
-                       measure_units: Optional[dict[str, str]] = None) -> tuple[list[str], list[str]]:
+                       measure_units: Optional[dict[str, str]] = None,
+                       quoted: Iterable[tuple[float, str]] = ()) -> tuple[list[str], list[str]]:
     """(numbers that fail, one message per failure) for a written reply.
 
     Args:
         units: The published units (catalogue); a number written with one is a value claim (CHG-1193).
         measure_units: Each measure's published unit. CHG-1219: a value claim's unit must be its measure's unit
             ("84 days" is not the value of a measure published in mm).
+        quoted: (value, unit) pairs written in reviewed texts returned in the conversation (CHG-1222); such a
+            pair passes as written.
     """
     facts = list(facts)
     free = list(free)
     unit_re = unit_pattern(units)
+    reviewed = {(round(v, 6), u) for v, u in quoted}
     word_labels: dict[str, set[float]] = {}
     for anchor in anchors.values():
         for number, unit in anchor.labels:
@@ -400,6 +404,10 @@ def attribution_errors(text: str, facts: Iterable[Fact], free: Iterable[float],
             if unit is not None:
                 # A value claim: a threshold written as one, or the value of a fact (no size or free exemption).
                 if _written_threshold(segment, position, token, unit, named, word_labels):
+                    continue
+                # CHG-1222: a quantity written in a reviewed text the conversation returned ("3, 6 or 12 months" in
+                # the SPI record) is that text's, not a measure's value.
+                if (round(value, 6), unit) in reviewed:
                     continue
             else:
                 if value <= _SMALL and value == int(value):

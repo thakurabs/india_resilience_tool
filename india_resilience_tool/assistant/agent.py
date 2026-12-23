@@ -24,7 +24,9 @@ from typing import Any, Callable, Optional
 import pandas as pd
 
 from india_resilience_tool.assistant import operations as ops
-from india_resilience_tool.assistant.attribution import Fact, attribution_errors, build_anchors, code_numbers
+from india_resilience_tool.assistant.about import RECORDS
+from india_resilience_tool.assistant.attribution import (Fact, attribution_errors, build_anchors, code_numbers,
+                                                         normalise, unit_pattern, value_claims)
 from india_resilience_tool.assistant.catalogue import (DEFAULTS, PROFILE_BLANK_NOTES, PROFILE_HEADLINES,
                                                        PROFILE_ROW_NOTES, SCENARIO_LABELS, selection_words)
 from india_resilience_tool.assistant.checks import (analysis_claim_errors, explain_scenarios, explain_terms,
@@ -94,9 +96,13 @@ def normalise_period(value: Any) -> str:
 SYSTEM_PROMPT = """You are Ask IRT, the assistant of the India Resilience Tool (IRT). Talk with the user in plain, \
 friendly English (reply in Hindi or Hinglish if they write that way).
 
-What IRT is (draft wording for this trial; there is no reviewed "About IRT" text yet): IRT (the India Resilience \
-Tool) was developed by the Foundation for Resilience Actions; say so when asked who made IRT or its data, or what \
-IRT is. IRT publishes climate hazard measures for Indian states, districts and blocks: heat, heat stress, rain, drought, cold, flood and sea \
+About IRT: IRT (the India Resilience Tool) was developed in-house by the Foundation for Resilience Actions (FRA). \
+When asked what IRT is, who made it or whether it is official, call explain_term with "about" and give that text \
+(to "is it official / a government tool" answer with who developed it and the launch; do not say whether it is or is \
+not a government tool); \
+give the other records (where the data comes from, what IRT is not, method facts) only when the user asks for more. \
+Never explain IRT, its data or its method from memory: call explain_term, word the reply from its text, and give \
+its citation of IRT's Technical Guidance Note when it has one. Background for you: IRT publishes climate hazard measures for Indian states, districts and blocks: heat, heat stress, rain, drought, cold, flood and sea \
 level. Values come from climate-model simulations for 1990-2010 and projections for 2020-2040, 2040-2060 and \
 2060-2080 under two emissions scenarios: SSP2-4.5 (intermediate emissions) and SSP5-8.5 (very high emissions). \
 Flood extent is a present-day snapshot. IRT measures hazards, not overall risk, and holds no observed weather \
@@ -110,7 +116,9 @@ or to place sites the user gave as latitude and longitude in the published block
 place_profile for "how is X" questions about one place, a district, a block or a whole state; compare_places to put \
 2-5 named places side by side on 1-4 chosen measures (use it, not rankings, when the user names the places); \
 change_over_time for one measure at one place across all periods (trends, "does it double", "when will it \
-reach X"); rank_places for "which places are highest/lowest"; list_measures to read what measures mean when the \
+reach X"); rank_places for "which places are highest/lowest"; explain_term for what IRT is and how it works \
+(scenarios, periods, baselines, models, thresholds, SPI, WBGT, flood, sea level, what IRT does not publish); \
+list_measures to read what measures mean when the \
 user's words do not plainly match a measure name (for example "hottest day", "heatwave", "water shortage"). \
 Pass scenario or period only when the user asked for one; otherwise leave them out and IRT's standard choice is \
 used.
@@ -150,6 +158,8 @@ class ToolOutcome:
     pass_on: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     table: Optional[dict[str, Any]] = None
+    #: CHG-1222: (value, unit) pairs written in a reviewed text, which pass as written.
+    quoted: list[tuple[float, str]] = field(default_factory=list)
     result: Any = None
     plan: Any = None
     error: Optional[str] = None
@@ -215,6 +225,8 @@ class ToolAgent:
         self.turns = 0
         #: CHG-1221: place id -> the user's site label, for blocks found from coordinates the user wrote.
         self.sites: dict[str, str] = {}
+        #: CHG-1222: quantities with units from the reviewed texts explain_term returned.
+        self.quoted: list[tuple[float, str]] = []
 
     STATE_VERSION = 1
 
@@ -227,7 +239,8 @@ class ToolAgent:
         return {"version": self.STATE_VERSION, "messages": self.messages, "allowed": self.allowed,
                 "facts": [{"value": f.value, "measure": f.measure, "places": sorted(f.places), "label": f.label,
                            "period": f.period} for f in self.facts],
-                "turns": self.turns, "sites": self.sites}
+                "turns": self.turns, "sites": self.sites,
+                "quoted": [list(pair) for pair in self.quoted]}
 
     def import_state(self, state: dict[str, Any]) -> None:
         """Continue a conversation saved by ``export_state``.
@@ -243,6 +256,7 @@ class ToolAgent:
                       for f in state["facts"]]
         self.turns = int(state["turns"])
         self.sites = dict(state.get("sites") or {})  # CHG-1221; absent in states saved before it
+        self.quoted = [(float(v), str(u)) for v, u in state.get("quoted") or []]  # CHG-1222
 
     def history_tokens(self) -> int:
         """An estimate of the tokens the history and tool schemas take (CHG-1205; ``CHARS_PER_TOKEN``)."""
@@ -333,6 +347,13 @@ class ToolAgent:
                     "measures": {"type": "array", "items": {"type": "string", "enum": list(self.catalogue)},
                                  "description": f"1-{MAX_COMPARE_MEASURES} measure ids"},
                     "scenario": scenario, "period": period, "time_words": time_words}}}},
+            {"type": "function", "function": {
+                "name": "explain_term",
+                "description": "IRT's reviewed text about itself and its method: "
+                               + "; ".join(f"{key} = {record.label}" for key, record in RECORDS.items())
+                               + ". Use it instead of explaining from memory.",
+                "parameters": {"type": "object", "required": ["term"], "properties": {
+                    "term": {"type": "string", "enum": list(RECORDS)}}}}},
             {"type": "function", "function": {
                 "name": "list_measures",
                 "description": "What IRT's measures mean: for one hazard family, or for given measure ids, each "
@@ -435,6 +456,7 @@ class ToolAgent:
                 outcomes.append(outcome)
                 self.allowed += outcome.allowed
                 self.facts += outcome.facts
+                self.quoted += outcome.quoted
                 step({"step": "tool", "name": outcome.name, "arguments": outcome.arguments,
                       "seconds": round(time.perf_counter() - tool_started, 2),
                       **({"errors": [outcome.error]} if outcome.error else {})})
@@ -445,7 +467,7 @@ class ToolAgent:
     def problems(self, text: str, outcomes: list[ToolOutcome]) -> tuple[list[str], list[str]]:
         """(numbers not in any tool result or the user's words, other problems) for a written reply."""
         bad, attribution = attribution_errors(text, self.facts, self.allowed, self.anchors, self.value_units,
-                                              measure_units=self.measure_units)
+                                              measure_units=self.measure_units, quoted=self.quoted)
         problems: list[str] = []
         if not text:
             problems.append("The reply is empty: answer the user.")
@@ -582,7 +604,8 @@ class ToolAgent:
         """Validate and run one tool call; an invalid call returns an error the model must act on."""
         handlers = {"find_places": self._find_places, "place_profile": self._place_profile,
                     "rank_places": self._rank_places, "compare_places": self._compare_places,
-                    "change_over_time": self._change_over_time, "list_measures": self._list_measures}
+                    "change_over_time": self._change_over_time, "list_measures": self._list_measures,
+                    "explain_term": self._explain_term}
         arguments = arguments if isinstance(arguments, dict) else {}
         if name not in handlers:
             return self._error(name, arguments, f"Unknown tool {name!r}; use one of {sorted(handlers)}.")
@@ -1115,6 +1138,30 @@ class ToolAgent:
     def _families(self) -> list[str]:
         """The hazard families of the permitted measures, in catalogue order."""
         return list(dict.fromkeys(CARDS_BY_SLUG[s].family for s in self.catalogue if s in CARDS_BY_SLUG))
+
+    def _explain_term(self, arguments: dict[str, Any], question: str) -> ToolOutcome:
+        """One reviewed record about IRT or its method (phase 1 B4, CHG-1222; ``about.RECORDS``).
+
+        The text was approved by the user on 2026-12-23; the model words its reply from it. Its numbers (counts,
+        years, 0.25°, 0.5 m/s, 200 mm) are free numbers, as code-written text is; the citation of the Technical
+        Guidance Note is shown under the reply.
+        """
+        term = str(arguments.get("term") or "").strip()
+        record = RECORDS.get(term)
+        if record is None:
+            return self._error("explain_term", arguments,
+                               "Unknown term; use one of: " + "; ".join(f"{k} ({r.label})" for k, r in RECORDS.items()))
+        cite = record.citation()
+        payload: dict[str, Any] = {"term": term, "label": record.label, "text": record.text,
+                                   "instruction": "Word the reply from this text. Do not add facts, numbers or "
+                                                  "reasons it does not give."}
+        if cite:
+            payload["citation"] = cite
+        numbers = NUMBER_RE.findall(f"{record.text} {cite}".replace(",", ""))
+        quoted = [(float(n.replace(",", "")), unit)
+                  for _, n, unit in value_claims(normalise(record.text), unit_pattern(self.value_units))]
+        return ToolOutcome("explain_term", arguments, payload, allowed=[abs(float(x)) for x in numbers],
+                           pass_on=[f"Source: {cite}"] if cite else [], quoted=quoted)
 
     def _list_measures(self, arguments: dict[str, Any], question: str) -> ToolOutcome:
         """The measure cards for a family or for ids (CHG-1216, phase 1 B3).
