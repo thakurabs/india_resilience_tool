@@ -94,6 +94,29 @@ def normalise_period(value: Any) -> str:
     match = re.fullmatch(r"\s*(\d{4})\s*(?:-|–|—|to)\s*(\d{4})\s*", str(value or ""))
     return f"{match.group(1)}-{match.group(2)}" if match else str(value or "").strip()
 
+_WORDS = {"2-4.5": "intermediate emissions", "5-8.5": "very high emissions"}
+_CODE_FIRST = re.compile(r"SSP\s?([25])[-‑]?(4\.5|8\.5)(?:\s*\((?:intermediate|very high) emissions\))?", re.I)
+_BRIEF = re.compile(r"\b(?:short|shorter|brief|briefly|quick|quickly|concise|tl;?dr|too long|one line|jaldi|"
+                    r"chhota|short mein)\b", re.I)
+_LEADS_WITH_BLOCK = re.compile(r"\s*(?:\||[-*•]\s|\d+[.)]\s|\*\*[^*\n]+\*\*:?\s*\n)")
+
+
+def scenario_words_first(text: str) -> str:
+    """C3 (user decision 2026-12-21): "SSP2-4.5 (intermediate emissions)" or a bare "SSP2-4.5" becomes
+    "intermediate emissions (SSP2-4.5)"; a code already in brackets after its words is left as it is."""
+    def swap(match: re.Match) -> str:
+        start = match.start()
+        before = text[max(0, start - 40):start].lower()
+        code = f"SSP{match.group(1)}-{match.group(2)}"
+        words = _WORDS[f"{match.group(1)}-{match.group(2)}"]
+        if before.rstrip().endswith("(") or words in before:
+            # Already words first ("intermediate emissions (SSP2-4.5)", "intermediate emissions, SSP2-4.5") or a code
+            # in brackets: adding the words again doubled them (live check 2026-12-23).
+            return code if words in before else match.group(0)
+        return f"{words} ({code})"
+    return _CODE_FIRST.sub(swap, text or "")
+
+
 SYSTEM_PROMPT = """You are Ask IRT, the assistant of the India Resilience Tool (IRT). Talk with the user in plain, \
 friendly English (reply in Hindi or Hinglish if they write that way).
 
@@ -131,8 +154,9 @@ buy land, what to do), judging a policy, whether climate change caused a past ev
 5. For most measures a higher value means more of that hazard; for measures marked (lower = more hazard) a lower \
 value does (a lower aridity ratio is drier, a lower winter temperature is colder). Do not call values "risk" or \
 "vulnerability", and do not describe them as observations.
-6. Write scenarios and periods in words ("SSP5-8.5 (very high emissions), 2040-2060"), never codes such as ssp585 \
-or column names. Give every value with its unit. Keep replies under about 150 words unless listing places.
+6. Lead with the answer in two or three plain sentences; put any table or list after them. Write scenarios words \
+first ("very high emissions (SSP5-8.5)", "intermediate emissions (SSP2-4.5)") and periods as years, never codes such \
+as ssp585 or column names. Give every value with its unit. Keep replies under about 150 words unless listing places.
 7. If a question is unclear, ask one short question. For a broad question about a place, use place_profile \
 straight away rather than asking which hazard.
 
@@ -507,7 +531,11 @@ class ToolAgent:
     # ----- the reply and its checks -------------------------------------------------------------------
     def problems(self, text: str, outcomes: list[ToolOutcome]) -> tuple[list[str], list[str]]:
         """(numbers not in any tool result or the user's words, other problems) for a written reply."""
-        bad, attribution = attribution_errors(text, self.facts, self.allowed, self.anchors, self.value_units,
+        # CHG-1225: where the reply names an SSP scenario, a bare 4.5 or 8.5 is part of that name ("the 8.5 is the
+        # forcing level, not 8.5 °C"); persona run 3 removed correct explanations (r3a, r3b PD-11). A value claim
+        # with a unit ("8.5 °C") is still checked.
+        free = self.allowed + ([4.5, 8.5] if re.search(r"\bSSP\s?[25]", text, re.I) else [])
+        bad, attribution = attribution_errors(text, self.facts, free, self.anchors, self.value_units,
                                               measure_units=self.measure_units, quoted=self.quoted)
         problems: list[str] = []
         if not text:
@@ -517,6 +545,17 @@ class ToolAgent:
         if bad:
             problems.append("Each number must be the value of the place and measure its sentence names, as given in "
                             "a tool result; never calculate a new number. " + " ".join(attribution[:4]))
+        asked = self._asked_periods()
+        written = set(re.findall(r"\b(20[2-6]0-20[4-8]0)\b", text or "")) & set(FUTURE_PERIODS)
+        if asked and written and not asked & written:
+            # CHG-1225: persona run 3 r3c PD-03 asked for the 2030s and 2040s and was given 2060-2080 values without a
+            # word about it.
+            problems.append(f"The user asked about {' and '.join(sorted(asked))}; give the values for that period, "
+                            "or say plainly why another period is shown.")
+        if text and not text.lstrip().startswith(("Sorry",)) and _LEADS_WITH_BLOCK.match(text):
+            # C2 (user, 2026-12-23): two or three sentences first, then tables and lists.
+            problems.append("Lead with two or three plain sentences that answer the question; put the table or list "
+                            "after them.")
         problems += self.assistant._wording_problems(text)
         if hard_jargon(text, self.catalogue):
             problems.append("Write scenarios and periods in words, e.g. \"SSP5-8.5 (very high emissions), "
@@ -626,7 +665,8 @@ class ToolAgent:
             text = "\n\n".join([text, *documents]) if text else "\n\n".join(documents)
             if self.messages and self.messages[-1]["role"] == "assistant":
                 self.messages[-1] = {"role": "assistant", "content": text}
-        groups = [(o, list(dict.fromkeys(o.pass_on))) for o in ran if o.pass_on]
+        text = scenario_words_first(text)  # C3; the code-written notes keep their wording
+        groups = [(o, list(dict.fromkeys(scenario_words_first(line) for line in o.pass_on))) for o in ran if o.pass_on]
         if len(groups) == 1:
             text = f"{text}\n\n**Based on**\n" + "\n".join(f"- {line}" for line in groups[0][1])
         elif groups:
@@ -639,6 +679,10 @@ class ToolAgent:
                 lines += [f"- *{label}*"] + [f"  - {line}" for line in own]
             text = f"{text}\n\n**Based on**\n" + "\n".join(lines)
         notes += list(dict.fromkeys(n for o in ran for n in o.notes))
+        if notes and _BRIEF.search(question or ""):
+            # C2 (user, 2026-12-23): when the user asks for a short answer the notes fold to one line.
+            kept = [n for n in notes if not n.startswith(("Method:", "Data:"))]
+            notes = ["; ".join(kept or notes[:1]) + " (method and data on request)"]
         tables = [o.table for o in ran if o.table]
         last = next((o for o in reversed(ran) if o.plan is not None), None)
         answer = Answer("analysis" if tables else "conversation", text, table=tables[0] if tables else None,
@@ -887,6 +931,12 @@ class ToolAgent:
             lines += [*same_block_notes(placements), BLOCK_NOTE]
         return results, lines
 
+    def _asked_periods(self) -> set[str]:
+        """The future periods the user's latest message names ("2030s aur 2040s", "by 2050"; CHG-1225)."""
+        latest = next((m["content"] for m in reversed(self.messages) if m["role"] == "user"
+                       and not str(m["content"]).startswith("(Automatic check")), "")
+        return named_periods(str(latest), FUTURE_PERIODS, date.today().year) & set(FUTURE_PERIODS)
+
     def _user_words(self) -> str:
         """Everything the user has typed in this conversation (automatic check messages excluded)."""
         return " ".join(m["content"] for m in self.messages if m["role"] == "user"
@@ -986,8 +1036,9 @@ class ToolAgent:
                  if result.rows else None)
         notes.append(f"Data: {source}.")
         payload: dict[str, Any] = {"finding": finding,
-                                   "selection": selection_words(plan.scenario, plan.period),
-                                   "scenario_in_words": SCENARIO_LABELS.get(plan.scenario, plan.scenario),
+                                   "selection": scenario_words_first(selection_words(plan.scenario, plan.period)),
+                                   "scenario_in_words": scenario_words_first(SCENARIO_LABELS.get(plan.scenario,
+                                                                                                 plan.scenario)),
                                    "columns": result.columns, "rows": result.rows, "pass_on": pass_on,
                                    "notes": [n for n in result.notes],
                                    # CHG-1189 f: how the values were made (statistic, models), so the model can
@@ -1377,7 +1428,8 @@ class ToolAgent:
                                                                  " and not for this measure") + ".")
         result = ops.change_over_time(values, reference, reference_period=BASELINE_PERIOD, periods=list(FUTURE_PERIODS),
                                       scenarios=scenarios, units=_units(entry), metric_label=entry.name,
-                                      place_label=place.label, agreement=agreement)
+                                      place_label=place.label, agreement=agreement,
+                                      focus_periods=self._asked_periods())
         if crossings:
             result.facts["key_finding"] += " " + " ".join(crossings)
             result.facts["crossing_years"] = crossing_years

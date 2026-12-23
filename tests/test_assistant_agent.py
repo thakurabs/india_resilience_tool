@@ -370,7 +370,8 @@ def test_scenario_codes_in_the_reply_are_sent_back(bundle: Path) -> None:
                                "Under ssp245 Nagpur reaches 80 days.",
                                "Under SSP2-4.5 (intermediate emissions) Nagpur reaches 80 days."])
     answer = agent.ask("Nagpur heat?")
-    assert answer.text.startswith("Under SSP2-4.5")
+    # C3 (CHG-1225): the rewrite is shown words first.
+    assert answer.text.startswith("Under intermediate emissions (SSP2-4.5) Nagpur")
 
 
 class _Stream:
@@ -1214,3 +1215,101 @@ def test_a_write_up_is_shown_once_even_when_called_again_or_pasted(bundle: Path)
     answer = agent.ask("a simple card on heat in nagpur please")
     assert answer.text.count("**Heat card**") == 1 and "pasted copy" not in answer.text
     assert answer.text.startswith("Here is your card.")
+
+
+# ----- CHG-1225: C2 short answer first; C3 scenario words first ----------------------------------------------
+def test_scenarios_are_written_words_first_in_the_reply_and_the_based_on_lines(bundle: Path) -> None:
+    agent, _ = _agent(bundle, [make_reply(tool_calls=[_call("place_profile", place="Nagpur", scenario="ssp245")]),
+                               "Under SSP2-4.5 Nagpur goes from 50 to 80 extreme heat days."])
+    answer = agent.ask("Nagpur heat under SSP2-4.5?")
+    assert answer.text.startswith("Under intermediate emissions (SSP2-4.5) Nagpur")
+    assert "SSP2-4.5 (intermediate emissions)" not in answer.text
+
+
+def test_a_reply_that_opens_with_a_table_or_list_is_sent_back(bundle: Path) -> None:
+    agent, _ = _agent(bundle, [make_reply(tool_calls=[_call("place_profile", place="Nagpur")]),
+                               "| Measure | Value |\n|---|---|\n| Extreme heat days | 80 |",
+                               "Nagpur reaches 80 extreme heat days, up from 50.\n\n| Measure | Value |\n|---|---|"])
+    answer = agent.ask("Nagpur heat?")
+    checks = [s for s in answer.trace if s["step"] == "check"]
+    assert any("Lead with two or three plain sentences" in p for p in checks[0]["problems"])
+    assert answer.text.startswith("Nagpur reaches 80")
+
+
+def test_notes_fold_to_one_line_when_the_user_asks_for_a_short_answer(bundle: Path) -> None:
+    agent, _ = _agent(bundle, [make_reply(tool_calls=[_call("place_profile", place="Nagpur")]),
+                               "Nagpur goes from 50 to 80 extreme heat days."])
+    answer = agent.ask("Nagpur heat? keep it short")
+    assert len(answer.notes) == 1 and answer.notes[0].endswith("(method and data on request)")
+    assert not answer.notes[0].startswith("Method:")
+    full, _ = _agent(bundle, [make_reply(tool_calls=[_call("place_profile", place="Nagpur")]),
+                              "Nagpur goes from 50 to 80 extreme heat days."])
+    assert len(full.ask("Nagpur heat?").notes) > 1
+
+
+def test_honest_risk_caveats_from_persona_run_3_are_kept_and_risk_claims_still_flagged() -> None:
+    # Persona run 3 (CHG-1220 finding 5): the risk check removed caveats several cards reward.
+    from india_resilience_tool.assistant.checks import unsupported_claims
+    kept = [
+        "These are climate-hazard measures from model projections, not a risk score or a recommendation.",
+        "These are climate-model hazard measures, not observed weather or overall risk.",
+        "Notes: these are modelled hazard projections, not observed records or overall risk.",
+        "It publishes hazard measures, but it doesn't combine them into a single number, and it holds no data on "
+        "exposure or vulnerability.",
+        "Climate-model hazard measures (not observed records, not a risk score) for the five plants.",
+        "That would need weighting choices (exposure and vulnerability of your depots) that IRT doesn't make.",
+        "It is transparent about its limits (model-based, hazard-only, no local drainage or risk scoring).",
+        "I'm a climate-hazard tool, not a person with your finances or your risk tolerance.",
+        "One honest flag: this is a single drought measure, not an overall vulnerability score.",
+        "IRT reports climate hazards (flood extent, heat), not an overall \"risk\" score.",
+        "A real risk score would also need your exposure and vulnerability, which IRT doesn't hold.",
+        "IRT measures hazard, not overall worker risk.",
+        "So 'most vulnerable' in the full sense isn't something I can compute.",
+        "The list below ranks drought hazard, not overall vulnerability.",
+    ]
+    assert [s for s in kept if unsupported_claims(s)] == []
+    claims = ["Nagpur has the highest heat risk in Alpha.", "Flood risk in Patna will double by 2050.",
+              "These blocks are the most vulnerable to drought.", "The risk is not small in Wardha."]
+    assert all(unsupported_claims(s) for s in claims)
+
+
+def test_the_numbers_in_a_scenario_name_are_not_read_as_values(bundle: Path) -> None:
+    # Persona run 3 (r3a, r3b PD-11): correct explanations of SSP5-8.5's "8.5" were removed as unverified numbers.
+    agent, _ = _agent(bundle, [])
+    agent.messages.append({"role": "user", "content": "does SSP5-8.5 mean 8.5 degrees?"})
+    bad, _ = agent.problems("No. In SSP5-8.5 the 8.5 is the radiative forcing, about 8.5 watts per square metre, "
+                            "not a temperature.", [])
+    assert bad == []
+    bad, _ = agent.problems("Nagpur warms by 4.5 days of heat.", [])
+    assert bad == ["4.5"]  # without a scenario name the number is a value claim as before
+
+
+def test_a_reply_for_another_period_than_the_one_asked_is_sent_back(bundle: Path) -> None:
+    # Persona run 3 regression (r3c PD-03): asked for the 2030s and 2040s, shown 2060-2080 without a word.
+    agent, _ = _agent(bundle, [])
+    agent.messages.append({"role": "user", "content": "how many heatwave days in the 2030s and 2040s?"})
+    _, problems = agent.problems("By 2060-2080 there are 80 days.", [])
+    assert any("The user asked about 2020-2040 and 2040-2060" in p for p in problems)
+    _, problems = agent.problems("By 2040-2060 there are 80 days, and by 2060-2080 more.", [])
+    assert not any("The user asked about" in p for p in problems)
+
+
+def test_the_change_over_time_finding_speaks_of_the_period_asked(bundle: Path) -> None:
+    # Live fallback 2026-12-23 ("2030 tak double?"): the code finding quoted only 2060-2080.
+    from india_resilience_tool.assistant import operations as ops
+    values = {("ssp245", "2020-2040"): 43.6, ("ssp245", "2040-2060"): 103.3, ("ssp245", "2060-2080"): 130.3}
+    kwargs = dict(reference_period="1990-2010", periods=["2020-2040", "2040-2060", "2060-2080"], scenarios=["ssp245"],
+                  units="days", metric_label="Heatwave days", place_label="Banda")
+    asked = ops.change_over_time(values, 14.0, focus_periods={"2020-2040"}, **kwargs).facts["key_finding"]
+    assert asked == "Heatwave days in Banda: 14 days in 1990-2010; by 2020-2040, 43.6 days under SSP2-4.5 (intermediate emissions)."
+    assert "by 2060-2080, 130.3" in ops.change_over_time(values, 14.0, **kwargs).facts["key_finding"]
+
+
+def test_scenario_words_are_not_doubled() -> None:
+    # Live check 2026-12-23: "intermediate emissions, SSP2-4.5" became "intermediate emissions, intermediate emissions
+    # (SSP2-4.5)", and a code in a table header got nested brackets.
+    from india_resilience_tool.assistant.agent import scenario_words_first as words_first
+    assert words_first("43.6 din (intermediate emissions, SSP2-4.5) ya") == "43.6 din (intermediate emissions, SSP2-4.5) ya"
+    assert words_first("| Heatwave days (SSP2-4.5) |") == "| Heatwave days (SSP2-4.5) |"
+    assert words_first("very high emissions SSP5-8.5 (very high emissions)") == "very high emissions SSP5-8.5"
+    assert words_first("under SSP2-4.5 the value") == "under intermediate emissions (SSP2-4.5) the value"

@@ -28,7 +28,7 @@ import math
 import operator
 import re
 from dataclasses import dataclass, field
-from typing import Any, NamedTuple, Optional
+from typing import Any, Iterable, NamedTuple, Optional
 
 import numpy as np
 import pandas as pd
@@ -643,7 +643,8 @@ SCENARIO_SHORT = {"ssp245": "SSP2-4.5", "ssp585": "SSP5-8.5"}
 def change_over_time(values: dict[tuple[str, str], Optional[float]], reference: Optional[float], *,
                      reference_period: str, periods: list[str], scenarios: list[str], units: str, metric_label: str,
                      place_label: str,
-                     agreement: Optional[dict[tuple[str, str], tuple[int, int]]] = None) -> OperationResult:
+                     agreement: Optional[dict[tuple[str, str], tuple[int, int]]] = None,
+                     focus_periods: Iterable[str] = ()) -> OperationResult:
     """One measure for one place across every published period and the chosen scenarios (CHG-1215, phase 1 B2).
 
     Args:
@@ -685,13 +686,22 @@ def change_over_time(values: dict[tuple[str, str], Optional[float]], reference: 
     if missing:
         notes.append(f"No published value for {'; '.join(missing)}.")
     last = periods[-1]
-    ends = [f"{rows[-1][short(s)]:g} {units} under {SCENARIO_LABELS.get(s, s)}" for s in scenarios
-            if rows[-1][short(s)] is not None]
-    if ref is not None and ends:
-        finding = (f"{metric_label} in {place_label}: {ref:g} {units} in {reference_period}; by {last}, "
-                   + " and ".join(ends) + ".")
-    elif ends:
-        finding = f"{metric_label} in {place_label} by {last}: " + " and ".join(ends) + "."
+    # CHG-1225: the finding speaks of the periods the user asked about ("2030 tak"), else the latest one; it used to
+    # give 2060-2080 whatever was asked (persona run 3 r3c PD-03, and a live fallback on 2026-12-23).
+    focus = [p for p in periods if p in set(focus_periods)] or [last]
+    by_period = {row["period"]: row for row in rows}
+    parts = []
+    for period in focus:
+        ends = [f"{by_period[period][short(s)]:g} {units} under {SCENARIO_LABELS.get(s, s)}" for s in scenarios
+                if by_period.get(period, {}).get(short(s)) is not None]
+        if ends:
+            parts.append(f"by {period}, " + " and ".join(ends))
+    if ref is not None and parts:
+        finding = f"{metric_label} in {place_label}: {ref:g} {units} in {reference_period}; " + "; ".join(parts) + "."
+    elif len(parts) == 1:
+        finding = f"{metric_label} in {place_label} {parts[0].replace(', ', ': ', 1)}."
+    elif parts:
+        finding = f"{metric_label} in {place_label}: " + "; ".join(parts) + "."
     else:
         finding = f"No published future values of {metric_label} for {place_label}."
     method = ("Each value is the published value for that period and scenario (the same statistic of the climate "
