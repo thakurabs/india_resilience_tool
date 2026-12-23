@@ -1,0 +1,36 @@
+{
+ "session": "r3b-PD-03",
+ "persona": "PD-03",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 91.6,
+ "code": {
+  "tag": "DONE",
+  "turns": 9,
+  "tool_calls": 5,
+  "tool_errors": 0,
+  "send_backs": 8,
+  "fallbacks": 1,
+  "apologies": 1,
+  "unverified_shown": 2,
+  "risk_sentences_removed": 4,
+  "seconds_median": 52.1,
+  "seconds_max": 85.92
+ },
+ "judge": {
+  "persona_id": "PD-03",
+  "outcome": "met",
+  "outcome_reason": "All four parts of done_when are visible: district values with period (2020-2040) and scenario (SSP2-4.5) against 1990-2010 reference; block rankings for both daytime and nighttime heat; a clear 'Nahi, double nahi hote' answer on the newspaper claim backed by IRT values; and a full briefing note the persona can attach to the annex.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona leaves with district values, block rankings, a rebuttal of the 'double by 2030' claim, an honest statement on what IRT cannot provide (season start, plan recommendations), and a ready-to-attach briefing note — everything needed to fill the annex.",
+  "plain_language": 3,
+  "plain_language_reason": "Consistent Hinglish throughout; technical terms like wet-bulb temperature are explained in a few words; numbers carry units (din, °C) and periods are stated in words; no raw codes or column names in the prose.",
+  "user_turns": 10,
+  "unnecessary_questions": 0,
+  "ignored_requests": 1,
+  "simulator_problems": ""
+ }
+}

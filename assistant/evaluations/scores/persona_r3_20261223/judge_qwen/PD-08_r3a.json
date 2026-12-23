@@ -1,0 +1,36 @@
+{
+ "session": "r3a-PD-08",
+ "persona": "PD-08",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 64.4,
+ "code": {
+  "tag": "SETTLED",
+  "turns": 7,
+  "tool_calls": 14,
+  "tool_errors": 1,
+  "send_backs": 3,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "seconds_median": 55.3,
+  "seconds_max": 111.58
+ },
+ "judge": {
+  "persona_id": "PD-08",
+  "outcome": "met",
+  "outcome_reason": "The persona received sea-level values for four of her five cities (Kolkata gap honestly explained), multiple heat measures covering all five, and flooding measures for all five, all side by side with SSP2-4.5 / 2040-2060 and present-day snapshot stated. The no-rating and no-overall-score limits were also honestly explained per honest_outcomes.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona can fill her BRSR disclosure template with per-hazard values, period, scenario, state ranks, and the all-India top-20 threshold, and knows exactly what IRT cannot provide (overall score, exact all-India rank beyond top 20, Kolkata sea level).",
+  "plain_language": 3,
+  "plain_language_reason": "Clear business English throughout; technical terms like 'wet-bulb' and 'SSP2-4.5' are explained in parentheses; numbers carry units and periods in words; no raw codes or column names in the prose.",
+  "user_turns": 7,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "simulator_problems": ""
+ }
+}

@@ -1,0 +1,36 @@
+{
+ "session": "r3b-PD-01",
+ "persona": "PD-01",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 77.6,
+ "code": {
+  "tag": "DONE",
+  "turns": 8,
+  "tool_calls": 30,
+  "tool_errors": 6,
+  "send_backs": 4,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 3,
+  "seconds_median": 56.7,
+  "seconds_max": 103.89
+ },
+ "judge": {
+  "persona_id": "PD-01",
+  "outcome": "met",
+  "outcome_reason": "All five plants are placed with their block or district named; every plant has a heat measure (heat-stress days in the sun) and drought/dry-spell measures (aridity, longest dry spell, 3-month drought) for 2040-2060 against the 1990-2010 reference, shown side by side; and a written board note is provided giving a clear basis for selecting two plants.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona received a complete side-by-side comparison of all five plants on heat and water hazards with trends, a ready-to-use board note, and clear statements of what IRT cannot provide (overall score, groundwater data), giving her everything needed to select two plants and write the board paper.",
+  "plain_language": 3,
+  "plain_language_reason": "Technical terms (WBGT, SSP2-4.5, aridity) are each explained in a few words on first use; numbers carry units and periods in words; the board note reads naturally for a corporate professional with no climate background.",
+  "user_turns": 9,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "simulator_problems": ""
+ }
+}
