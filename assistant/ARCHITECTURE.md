@@ -65,7 +65,7 @@ user message
 
 | Tool | What it does | Change |
 |---|---|---|
-| `find_places` | Checks names against published districts and blocks: exact matches; spelling matches only as options | CHG-1188, CHG-1206 |
+| `find_places` | Checks names against published districts and blocks: exact matches; spelling matches only as options; places sites given by coordinates in their block; unpublished towns asked about, not placed | CHG-1188, CHG-1206, CHG-1221 |
 | `place_profile` | Headline hazards for a district, block or whole state (state values from `state_values`) | CHG-1188, CHG-1192 |
 | `rank_places` | One measure ranked across a state, a district's blocks or all India | CHG-1188 |
 | `compare_places` | 2-5 named places side by side on 1-4 chosen measures; paired model comparison for two | CHG-1214 (B1) |

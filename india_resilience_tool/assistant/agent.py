@@ -37,6 +37,7 @@ from india_resilience_tool.assistant.data import Place, close_names, names_conta
 from india_resilience_tool.assistant.llm import ModelError, ModelReply
 from india_resilience_tool.assistant.loop import NUMBER_RE, Answer, Assistant
 from india_resilience_tool.assistant.metric_cards import CARDS_BY_SLUG
+from india_resilience_tool.assistant.sites import BLOCK_NOTE, Site, numbers_in_words, same_block_notes
 from india_resilience_tool.utils.naming import alias, normalize_name
 
 #: Guardrail 5: at most this many tool calls in one turn, and this much wall time.
@@ -104,7 +105,8 @@ records.
 Rules:
 1. Every value, rank or trend you state must come from a tool result in this conversation. Never state a number \
 from memory and never calculate a new one. If you have no tool result for it, call a tool or say you cannot tell.
-2. Use the tools: find_places to check a place name (ask the user when a name matches several places, or none); \
+2. Use the tools: find_places to check a place name (ask the user when a name matches several places, or none), \
+or to place sites the user gave as latitude and longitude in the published blocks that contain them; \
 place_profile for "how is X" questions about one place, a district, a block or a whole state; compare_places to put \
 2-5 named places side by side on 1-4 chosen measures (use it, not rankings, when the user names the places); \
 change_over_time for one measure at one place across all periods (trends, "does it double", "when will it \
@@ -211,6 +213,8 @@ class ToolAgent:
         self.allowed = list(_ALWAYS_ALLOWED)
         self.facts = []
         self.turns = 0
+        #: CHG-1221: place id -> the user's site label, for blocks found from coordinates the user wrote.
+        self.sites: dict[str, str] = {}
 
     STATE_VERSION = 1
 
@@ -223,7 +227,7 @@ class ToolAgent:
         return {"version": self.STATE_VERSION, "messages": self.messages, "allowed": self.allowed,
                 "facts": [{"value": f.value, "measure": f.measure, "places": sorted(f.places), "label": f.label,
                            "period": f.period} for f in self.facts],
-                "turns": self.turns}
+                "turns": self.turns, "sites": self.sites}
 
     def import_state(self, state: dict[str, Any]) -> None:
         """Continue a conversation saved by ``export_state``.
@@ -238,6 +242,7 @@ class ToolAgent:
         self.facts = [Fact(float(f["value"]), f["measure"], frozenset(f["places"]), f.get("label", ""), f.get("period"))
                       for f in state["facts"]]
         self.turns = int(state["turns"])
+        self.sites = dict(state.get("sites") or {})  # CHG-1221; absent in states saved before it
 
     def history_tokens(self) -> int:
         """An estimate of the tokens the history and tool schemas take (CHG-1205; ``CHARS_PER_TOKEN``)."""
@@ -295,10 +300,16 @@ class ToolAgent:
         return [
             {"type": "function", "function": {
                 "name": "find_places",
-                "description": "Check place names against IRT's published districts and blocks. Returns each "
+                "description": "Check place names against IRT's published districts and blocks, and place sites "
+                               "given by latitude and longitude in the block that contains them. Returns each "
                                "name's matches with an id, or several options when it is ambiguous.",
-                "parameters": {"type": "object", "required": ["names"], "properties": {
+                "parameters": {"type": "object", "properties": {
                     "names": {"type": "array", "items": {"type": "string"}, "description": "Place names as written"},
+                    "sites": {"type": "array", "description": "Sites the user gave with coordinates, copied from "
+                                                              "the user's words (decimal degrees)",
+                              "items": {"type": "object", "required": ["name", "lat", "lon"], "properties": {
+                                  "name": {"type": "string"}, "lat": {"type": "number"},
+                                  "lon": {"type": "number"}}}},
                     "state": {"type": "string", "description": "Optional state to narrow the search"},
                     "level": {"type": "string", "enum": ["district", "block", "any"],
                               "description": "district (default any: districts first, then blocks)"}}}}},
@@ -686,6 +697,9 @@ class ToolAgent:
         """
         if place is not None:
             own = place.block if place.block else place.district
+            if place.key in self.sites:
+                return (f"{place.label} is the block that contains {self.sites[place.key]}, from the coordinates "
+                        "you gave; values are for the whole block.")
             if self._named_by_user(own):
                 return None
             return (f"{place.label} is not a place named in your messages: it is the assistant's reading of the "
@@ -702,8 +716,11 @@ class ToolAgent:
         names = arguments.get("names")
         if isinstance(names, str):
             names = [names]
-        if not isinstance(names, list) or not names:
-            return self._error("find_places", arguments, "Give names: a list of place names.")
+        sites = arguments.get("sites")
+        if not (isinstance(names, list) and names) and not (isinstance(sites, list) and sites):
+            return self._error("find_places", arguments,
+                               "Give names (a list of place names) or sites (name, lat, lon as the user wrote them).")
+        names = names if isinstance(names, list) else []
         state = self._state(arguments.get("state"))
         level = {"districts": "district", "blocks": "block"}.get(str(arguments.get("level") or ""), arguments.get("level"))
         level = level if level in ("district", "block", "any") else "any"
@@ -727,16 +744,73 @@ class ToolAgent:
         instructions = []
         if any(r["status"] == "ambiguous" for r in results):
             instructions.append("Ask the user which place they mean; do not choose one yourself.")
+        pass_on: list[str] = []
+        if isinstance(sites, list) and sites:
+            site_results, pass_on = self._place_sites(sites)
+            results += site_results
+            payload["results"] = results
         if any(r["status"] == "no_exact_match" for r in results):
             instructions.append(
                 "no_exact_match: no published place has this name, and none of the options is what the user wrote. "
-                "Ask the user whether they mean one of the options (give its district and state) or another place. "
-                "If you know which published district the place lies in, you may tell the user and use that "
-                "district; IRT then says it is your reading.")
+                "Ask the user whether they mean one of the options (give its district and state) or another place.")
+        if any(r["status"] in ("no_exact_match", "not_found") for r in results):
+            # CHG-1221: was "if you know which published district the place lies in, you may ... use that
+            # district"; in persona run 3 that gave West Godavari for Jaggayyapeta (NTR), Maval for Chakan (Khed)
+            # and Mumbai Suburban for Mahape (Thane).
+            instructions.append(
+                "For a town or site that is not a published district or block, do not choose its district yourself: "
+                "ask the user which district or block (taluka, tehsil) it is in, or for its latitude and longitude "
+                "(then call find_places with sites). You may suggest a district you think contains it, but use it "
+                "only after the user confirms.")
+        if any(r["status"] == "site_not_placed" for r in results):
+            instructions.append("site_not_placed: tell the user the reason; never use a nearby block instead.")
         if instructions:
             payload["instruction"] = " ".join(instructions)
-        return ToolOutcome("find_places", arguments, payload,
+        return ToolOutcome("find_places", arguments, payload, pass_on=pass_on,
                            allowed=[float(x) for x in NUMBER_RE.findall(json.dumps(payload).replace(",", ""))])
+
+    def _place_sites(self, sites: list[Any]) -> tuple[list[dict[str, Any]], list[str]]:
+        """Each site's published block by point-in-polygon (``SiteLocator``), and the lines code shows (CHG-1221).
+
+        Coordinates count only when both numbers are written in the user's messages (``numbers_in_words``, as in
+        the wave 3 site input); a point outside every block, or with latitude and longitude swapped, is reported
+        and never moved to a nearby block. Placed blocks are remembered in ``sites`` so that later tool calls on
+        them carry the site note instead of the "assistant's reading" note.
+        """
+        words = self._user_words()
+        results: list[dict[str, Any]] = []
+        valid: list[Site] = []
+        for raw in sites[:10]:
+            raw = raw if isinstance(raw, dict) else {}
+            label = str(raw.get("name") or "site").strip() or "site"
+            try:
+                site = Site(label, float(raw.get("lat")), float(raw.get("lon")))
+            except (TypeError, ValueError):
+                results.append({"query": label, "status": "site_not_placed",
+                                "reason": "give latitude and longitude as decimal numbers"})
+                continue
+            if words and not numbers_in_words(site, words):
+                results.append({"query": label, "status": "site_not_placed",
+                                "reason": "these coordinates are not in the user's messages; ask the user for them"})
+                continue
+            valid.append(site)
+        placements = self.assistant.site_locator.locate(valid) if valid else []
+        lines: list[str] = []
+        for placement in placements:
+            site, place = placement.site, placement.place
+            if place is None:
+                results.append({"query": site.name, "status": "site_not_placed", "lat": site.lat, "lon": site.lon,
+                                "reason": placement.reason})
+                lines.append(placement.sentence())
+                continue
+            self.sites[place.key] = site.name
+            results.append({"query": site.name, "status": "site_placed", "lat": site.lat, "lon": site.lon,
+                            "places": [{**self._place_payload(place), "district": place.district,
+                                        "state": place.state}]})
+            lines.append(placement.sentence())
+        if any(p.place is not None for p in placements):
+            lines += [*same_block_notes(placements), BLOCK_NOTE]
+        return results, lines
 
     def _user_words(self) -> str:
         """Everything the user has typed in this conversation (automatic check messages excluded)."""

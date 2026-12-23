@@ -981,3 +981,73 @@ def test_a_value_written_with_a_period_must_be_for_that_period() -> None:
     assert check("For 2040-2060 under SSP2-4.5, reference 1990-2010:\n- Nagpur: 50 → 80 days (+30)") == []
     assert period_pairs("2020-2040 mein 42.5-43.8 din, 2040-2060 mein 100.6-105.0 din") == {}
     assert period_pairs("2020-2040 se 2040-2060 tak, values badhti hain (jaise mahuva: 43.8 din se 105 din)") == {}
+
+
+# ----- CHG-1221: sites by coordinates; unpublished towns are asked about, not placed by the model ----------------
+class _FakeLocator:
+    """Places sites by name in fixed blocks; anything else is outside coverage (polygon tests: test_assistant_sites)."""
+
+    def __init__(self, blocks: dict) -> None:
+        self.blocks = blocks
+
+    def locate(self, sites):
+        from india_resilience_tool.assistant.sites import OUTSIDE, Placement
+        return [Placement(s, self.blocks[s.name]) if s.name in self.blocks else Placement(s, None, OUTSIDE)
+                for s in sites]
+
+
+def _site_agent(bundle: Path, replies: list) -> tuple[ToolAgent, ScriptedModel]:
+    from test_assistant_loop import _write_blocks
+    _write_blocks(bundle)
+    agent, model = _agent(bundle, replies)
+    blocks = {p.block: p for p in agent.assistant.planner.blocks()}
+    agent.assistant._site_locator = _FakeLocator({"Plant A": blocks["N1"], "Plant B": blocks["N1"]})
+    return agent, model
+
+
+def test_sites_given_by_coordinates_are_placed_in_their_blocks_and_disclosed(bundle: Path) -> None:
+    # Persona run 3 regression (r3a PD-01, r3c PD-09): the users gave coordinates, find_places took names only, and
+    # the model placed Jaggayyapeta in West Godavari and Mahape in Mumbai Suburban from its own knowledge.
+    agent, _ = _site_agent(bundle, [])
+    agent.messages.append({"role": "user", "content": "Plant A is at 21.1, 79.1 and Plant B at 21.2, 79.3."})
+    found = agent.run_tool("find_places", {"sites": [{"name": "Plant A", "lat": 21.1, "lon": 79.1},
+                                                     {"name": "Plant B", "lat": 21.2, "lon": 79.3}]})
+    results = found.payload["results"]
+    assert [r["status"] for r in results] == ["site_placed", "site_placed"]
+    assert results[0]["places"][0]["id"] == "alpha|nagpur|n1"
+    assert any("Plant A (21.1, 79.1) is in N1 block" in line for line in found.pass_on)
+    assert any("same values" in line for line in found.pass_on) and any("whole block" in line for line in found.pass_on)
+    # A later tool call on the placed block says it is the site's block, not the assistant's reading.
+    note = agent._reading_note(agent._blocks_by_key()["alpha|nagpur|n1"])
+    assert "contains Plant B" in note and "assistant's reading" not in note
+    # The site survives the persona driver's save and load (CHG-1200).
+    again, _ = _agent(bundle, [])
+    again.import_state(json.loads(json.dumps(agent.export_state())))
+    assert again.sites == agent.sites
+
+
+def test_coordinates_the_user_did_not_write_and_points_outside_are_not_placed(bundle: Path) -> None:
+    agent, _ = _site_agent(bundle, [])
+    agent.messages.append({"role": "user", "content": "Our plant is near Nagpur, at 21.1, 79.1. Also a yard at sea 15.0, 70.0."})
+    found = agent.run_tool("find_places", {"sites": [{"name": "Plant A", "lat": 21.5, "lon": 79.1},
+                                                     {"name": "Yard", "lat": 15.0, "lon": 70.0}]})
+    first, second = found.payload["results"]
+    assert first["status"] == "site_not_placed" and "not in the user's messages" in first["reason"]
+    assert second["status"] == "site_not_placed" and "not inside any published Indian block" in second["reason"]
+    assert "never use a nearby block" in found.payload["instruction"] and not agent.sites
+
+
+def test_an_unpublished_town_is_asked_about_not_placed_by_the_model(bundle: Path) -> None:
+    # Persona run 3 regression (r3b PD-02): the no-match instruction let the model use "the district you know";
+    # Chakan (Khed) became Maval. The instruction now asks for the district, block or coordinates.
+    agent, _ = _agent(bundle, [])
+    found = agent.run_tool("find_places", {"names": ["Chakan"]}).payload
+    assert found["results"][0]["status"] in ("not_found", "no_exact_match")
+    assert "do not choose its district yourself" in found["instruction"]
+    assert "latitude and longitude" in found["instruction"] and "you may tell the user and use" not in found["instruction"]
+
+
+def test_find_places_needs_names_or_sites(bundle: Path) -> None:
+    agent, _ = _agent(bundle, [])
+    outcome = agent.run_tool("find_places", {})
+    assert outcome.error and "sites" in outcome.error

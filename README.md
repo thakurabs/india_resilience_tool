@@ -377,7 +377,9 @@ since CHG-1215 `change_over_time`: one measure for one district or block across 
 scenarios, with the change from 1990-2010, how many models show an increase, and, for a threshold the user stated,
 the per-model crossing years; since CHG-1216 `list_measures`: the measure cards for a hazard family or for
 measure ids, so the model can find the measure that fits loose wording; a line under the reply says the descriptions
-are draft wording awaiting scientific review).
+are draft wording awaiting scientific review; since CHG-1221 `find_places` also places sites the user gave as
+latitude and longitude in the published block containing them, and for a town that is not a published unit asks the
+user for its district, block or coordinates instead of choosing one).
 Five measures run the other way (a lower value means more hazard: the aridity ratio and four winter-cold measures).
 The prompt's measure list marks them, and any result containing one says so under the reply (CHG-1217). Code validates each call, runs the existing computations
 and returns the result with its code-written finding and disclosures. The model writes the reply, and code
