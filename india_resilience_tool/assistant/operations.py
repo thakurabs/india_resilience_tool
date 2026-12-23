@@ -476,7 +476,8 @@ def exclusion_note(row: Optional[pd.Series]) -> Optional[str]:
 def headline_profile(rows: dict[str, Optional[pd.Series]], headlines: list[tuple[str, Any]], *, scenario: str,
                      period: str, statistic: str, baseline: tuple[str, str], place_label: str,
                      row_notes: Optional[dict[str, str]] = None,
-                     blank_notes: Optional[dict[str, str]] = None) -> OperationResult:
+                     blank_notes: Optional[dict[str, str]] = None,
+                     future_only_notes: Optional[dict[str, str]] = None) -> OperationResult:
     """Fixed headline metrics for one place: reference value, selected future and change.
 
     Args:
@@ -484,8 +485,9 @@ def headline_profile(rows: dict[str, Optional[pd.Series]], headlines: list[tuple
         headlines: (hazard, MetricEntry) pairs in display order.
 
     Present-day snapshots (JRC flood) show one value. Metrics without a reference-period
-    value (sea level, already a change) show the future value only. Missing values stay
-    blank, never zero.
+    value (sea level, already a change) show the future value only; with ``future_only_notes``
+    the row's note says which reference the value is a change from (CHG-1231). Missing values
+    stay blank, never zero.
     """
     out: list[dict[str, Any]] = []
     gaps: list[str] = []
@@ -520,7 +522,8 @@ def headline_profile(rows: dict[str, Optional[pd.Series]], headlines: list[tuple
         out.append({"hazard": hazard, "metric": entry.name, "units": entry.units,
                     "reference": _round(reference), "future": _round(future), "change": _round(change),
                     "note": ("present-day snapshot" if entry.is_snapshot else
-                             "no reference-period value" if reference_column and reference is None else "")})
+                             (future_only_notes or {}).get(entry.slug, "no reference-period value")
+                             if reference_column and reference is None else "")})
     notes = [f"No published value for this place: {', '.join(gaps)}."] if gaps else []
     notes += explained
     shown = {row["metric"] for row in out}
@@ -644,7 +647,8 @@ def change_over_time(values: dict[tuple[str, str], Optional[float]], reference: 
                      reference_period: str, periods: list[str], scenarios: list[str], units: str, metric_label: str,
                      place_label: str,
                      agreement: Optional[dict[tuple[str, str], tuple[int, int]]] = None,
-                     focus_periods: Iterable[str] = ()) -> OperationResult:
+                     focus_periods: Iterable[str] = (),
+                     future_only_note: Optional[str] = None) -> OperationResult:
     """One measure for one place across every published period and the chosen scenarios (CHG-1215, phase 1 B2).
 
     Args:
@@ -652,18 +656,24 @@ def change_over_time(values: dict[tuple[str, str], Optional[float]], reference: 
         reference: The value for the reference period (historical runs), None when blank (sea level).
         agreement: For each (scenario, period), (models showing an increase, models with values), when the place has
             per-model yearly values.
+        future_only_note: For a measure published only as future values that are already a change from the
+            measure's own reference (sea level: the 1995-2014 average), the note saying so. The reference row,
+            the change columns and the reference-period method wording are then left out (CHG-1231: r4b PD-06
+            was told the reference was 1990-2010).
     """
     def short(scenario: str) -> str:
         return SCENARIO_SHORT.get(scenario, scenario)
 
     columns = ["period"]
     for scenario in scenarios:
-        columns += [short(scenario), f"change, {short(scenario)}"]
+        columns += [short(scenario)] + ([] if future_only_note else [f"change, {short(scenario)}"])
         if agreement:
             columns.append(f"models showing an increase, {short(scenario)}")
     ref = _round(reference) if reference is not None and math.isfinite(reference) else None
-    rows: list[dict[str, Any]] = [{"period": f"{reference_period} (reference)",
-                                   **{short(s): ref for s in scenarios}}]
+    if future_only_note:
+        ref = None
+    rows: list[dict[str, Any]] = ([] if future_only_note else
+                                  [{"period": f"{reference_period} (reference)", **{short(s): ref for s in scenarios}}])
     missing: list[str] = []
     for period in periods:
         row: dict[str, Any] = {"period": period}
@@ -680,8 +690,8 @@ def change_over_time(values: dict[tuple[str, str], Optional[float]], reference: 
                 row[f"models showing an increase, {short(scenario)}"] = f"{up} of {total}" if total else None
         rows.append(row)
     rows = [{name: row.get(name) for name in columns} for row in rows]
-    notes: list[str] = []
-    if ref is None:
+    notes: list[str] = [future_only_note] if future_only_note else []
+    if ref is None and not future_only_note:
         notes.append(f"No published value for the {reference_period} reference, so no change is computed.")
     if missing:
         notes.append(f"No published value for {'; '.join(missing)}.")
@@ -704,9 +714,13 @@ def change_over_time(values: dict[tuple[str, str], Optional[float]], reference: 
         finding = f"{metric_label} in {place_label}: " + "; ".join(parts) + "."
     else:
         finding = f"No published future values of {metric_label} for {place_label}."
-    method = ("Each value is the published value for that period and scenario (the same statistic of the climate "
-              f"models throughout); change = the period's value minus the {reference_period} value.")
-    if agreement:
+    if future_only_note:
+        method = ("Each value is the published value for that period and scenario (the same statistic throughout). "
+                  + future_only_note)
+    else:
+        method = ("Each value is the published value for that period and scenario (the same statistic of the "
+                  f"climate models throughout); change = the period's value minus the {reference_period} value.")
+    if agreement and not future_only_note:
         method += (" Models showing an increase: per model, the period mean minus that model's own "
                    f"{reference_period} mean; agreement between models is not a probability.")
     return OperationResult(

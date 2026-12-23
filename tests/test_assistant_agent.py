@@ -14,7 +14,7 @@ import pytest
 from india_resilience_tool.assistant.agent import MAX_TOOL_CALLS, ToolAgent, make_reply
 from india_resilience_tool.assistant.llm import OllamaModel, ScriptedModel
 from india_resilience_tool.assistant.loop import Assistant
-from test_assistant_loop import FLOOD, METRICS, OUTDOOR, SLUG, bundle  # noqa: F401 - fixture reuse
+from test_assistant_loop import DROUGHT, FLOOD, METRICS, OUTDOOR, SLUG, bundle  # noqa: F401 - fixture reuse
 
 
 def _agent(bundle: Path, replies: list) -> tuple[ToolAgent, ScriptedModel]:
@@ -783,6 +783,32 @@ def test_compare_places_puts_named_places_side_by_side(bundle: Path) -> None:
     assert not any("not a place named" in line for line in outcome.pass_on)
 
 
+def test_compare_places_with_reference_gives_1990_2010_and_the_change(bundle: Path) -> None:
+    # CHG-1229: "all five plants against 1990-2010" (persona run 4 PD-01) in one call instead of 10-15.
+    agent, _ = _agent(bundle, [])
+    _said(agent, "compare Nagpur, Wardha and Kota on extreme heat against 1990-2010")
+    outcome = agent.run_tool("compare_places", {"places": ["Nagpur", "Wardha", "beta|kota"], "measures": [SLUG],
+                                                "with_reference": True})
+    assert outcome.error is None
+    period = outcome.plan.period
+    assert outcome.table["columns"] == ["indicator", "units", "place", "1990-2010", period, "change"]
+    rows = {row["place"]: row for row in outcome.table["rows"]}
+    assert set(rows) == {"Nagpur, Alpha", "Wardha, Alpha", "Kota, Beta"}
+    for row in rows.values():
+        assert row["change"] == round(row[period] - row["1990-2010"], 1)
+    agent.facts += outcome.facts
+    agent.allowed += outcome.allowed
+    nagpur, kota = rows["Nagpur, Alpha"], rows["Kota, Beta"]
+    ok, _ = agent.problems(f"Nagpur goes from {nagpur['1990-2010']:g} days in 1990-2010 to {nagpur[period]:g} "
+                           f"days in {period}.", [])
+    assert ok == []
+    if nagpur["1990-2010"] != kota["1990-2010"]:
+        swapped, _ = agent.problems(f"Kota had {nagpur['1990-2010']:g} extreme heat days in 1990-2010.", [])
+        assert swapped == [f"{nagpur['1990-2010']:g}"]
+    assert "true or false" in agent.run_tool("compare_places", {"places": ["Nagpur", "Wardha"], "measures": [SLUG],
+                                                                "with_reference": "yes"}).error
+
+
 def test_compare_places_validates_places_and_measures(bundle: Path) -> None:
     agent, _ = _agent(bundle, [])
     run = lambda **a: agent.run_tool("compare_places", {"measures": [SLUG], **a})  # noqa: E731
@@ -813,6 +839,64 @@ def test_compare_places_names_missing_cells_and_unnamed_places(bundle: Path, mon
     assert any(note.startswith("No published value:") and "Kota, Beta" in note for note in outcome.payload["notes"])
     assert outcome.finding.startswith("0 of 1 indicators") or "No chosen indicator" in outcome.finding
     assert sum("not a place named in your messages" in line for line in outcome.pass_on) == 2
+
+
+def test_measure_limit_note_goes_with_every_tool_that_uses_the_measure(bundle: Path) -> None:
+    # CHG-1233 regression guard: r4a/r4c PD-12 asked about a monsoon dry break and got the annual longest dry spell
+    # through change_over_time, where the drought card's limit (profile-only until then) was never passed on.
+    agent, _ = _agent(bundle, [])
+    _said(agent, "dry spells in Nagpur and Wardha over time")
+    runs = [agent.run_tool("change_over_time", {"place": "Nagpur", "measure": DROUGHT}),
+            agent.run_tool("compare_places", {"places": ["Nagpur", "Wardha"], "measures": [DROUGHT]}),
+            agent.run_tool("rank_places", {"measure": DROUGHT, "area": "Alpha"})]
+    for outcome in runs:
+        assert outcome.error is None, outcome.error
+        assert sum("dry breaks during the monsoon" in line for line in outcome.pass_on) == 1, outcome.name
+    heat = agent.run_tool("change_over_time", {"place": "Nagpur", "measure": SLUG})
+    assert not any("monsoon" in line for line in heat.pass_on)
+
+
+def test_rank_places_pools_several_areas_into_one_ranking(bundle: Path) -> None:
+    # CHG-1230: persona run 4 PD-04 (blocks of four western Odisha districts) and PD-08 (coastal states) took 8-21
+    # calls and the model ordered the pieces itself (r3b PD-04 put 83.6 after 83.5).
+    from test_assistant_loop import _write_blocks
+    _write_blocks(bundle, extra=(("Akola", "A1", 120.0),))
+    agent, _ = _agent(bundle, [])
+    _said(agent, "rank the blocks of Nagpur and Wardha together, then districts of Alpha and Beta")
+    blocks = agent.run_tool("rank_places", {"measure": SLUG, "areas": ["Nagpur", "Wardha"], "level": "block"})
+    assert blocks.error is None, blocks.error
+    assert [r["block"] for r in blocks.result.rows] == ["W1", "N2", "N1", "N3"]  # Akola's A1 is outside the areas
+    assert blocks.payload["shortlist"].startswith("1. W1 (150")
+    assert any("One ranking over all the listed areas" in line for line in blocks.pass_on)
+    districts = agent.run_tool("rank_places", {"measure": SLUG, "areas": ["Alpha", "Beta"], "limit": 10})
+    assert districts.error is None, districts.error
+    states = {r.get("state") for r in districts.result.rows} if "state" in districts.result.columns else None
+    assert len(districts.result.rows) == 5 and (states is None or states == {"Alpha", "Beta"})
+    values = [r["value"] for r in districts.result.rows]
+    assert values == sorted(values, reverse=True)
+    run = lambda **a: agent.run_tool("rank_places", {"measure": SLUG, **a})  # noqa: E731
+    assert "is a district" in run(areas=["Nagpur", "Wardha"]).error
+    assert "not both" in run(area="Alpha", areas=["Beta"]).error
+    assert "Options:" in run(areas=["Nagpurr", "Wardha"], level="block").error  # a misspelt district: options
+    assert any("as Beta" in line for line in run(areas=["Alpha", "Betaa"]).pass_on)  # states as for one area
+    assert "one area" in run(areas=["Alpha", "Beta"], models_agree=True).error
+    single = run(areas=["Alpha"])  # one area is the ordinary state ranking
+    assert single.error is None and single.plan.rank_areas == []
+
+
+def test_advice_record_gives_the_reviewed_decline_and_pointers(bundle: Path) -> None:
+    # CHG-1232: r4a PD-12 declined a crop choice, then weighed cotton against soybean from memory and named offices
+    # of its own; the decline now has a reviewed record (the decline sentence only, no pointers: user 2026-12-23)
+    # and rule 4 says so.
+    from india_resilience_tool.assistant.about import RECORDS
+    from india_resilience_tool.assistant.agent import SYSTEM_PROMPT
+    from india_resilience_tool.assistant.loop import DECLINE_REASONS
+    assert RECORDS["advice"].text == DECLINE_REASONS["advice"]
+    agent, _ = _agent(bundle, [])
+    _said(agent, "seedha batao, cotton lagau ya soyabean?")
+    outcome = agent.run_tool("explain_term", {"term": "advice"})
+    assert outcome.error is None and outcome.payload["text"] == RECORDS["advice"].text
+    assert 'explain_term with "advice"' in SYSTEM_PROMPT and "asks for a guess" in SYSTEM_PROMPT
 
 
 def test_change_over_time_shows_every_period_and_scenario(bundle: Path) -> None:
@@ -1196,6 +1280,60 @@ def test_write_up_tool_shows_the_code_written_note_below_the_lead_in(bundle: Pat
     assert answer.text.count("**Depot screening**") == 1
     assert "| Nagpur, Alpha |" in answer.text and not answer.unverified_numbers
     assert "**Depot screening**" in agent.messages[-1]["content"]  # the note stays in the history
+
+
+def test_write_up_says_when_it_changes_level_and_when_a_district_shares_a_block_name(bundle: Path) -> None:
+    # CHG-1234 regression guard: r4b/r4c PD-04 board notes used district rows ("Nuapada, Odisha") after a block
+    # discussion; "Nuapada" is a district and one of its blocks, and the bare name resolves to the district.
+    from test_assistant_loop import _write_blocks
+    _write_blocks(bundle, extra=(("Nagpur", "Nagpur", 95.0),))
+    agent, _ = _agent(bundle, [])
+    _said(agent, "rank the blocks of Nagpur, then a board note on Nagpur and Wardha")
+    assert agent.run_tool("rank_places", {"measure": SLUG, "area": "Nagpur", "level": "block"}).error is None
+    # CHG-1235: after block results the bare shared name is asked about, with both ids.
+    asked = agent.run_tool("write_up", {"format": "board_note", "places": ["Nagpur", "Wardha"], "measures": [SLUG]})
+    assert "both a district and one of its blocks" in asked.error and "alpha|nagpur|nagpur" in asked.error
+    note = agent.run_tool("write_up", {"format": "board_note", "places": ["alpha|nagpur", "Wardha"],
+                                       "measures": [SLUG]})
+    assert note.error is None, note.error
+    assert any(line.startswith("This note uses district values (Nagpur, Alpha; Wardha, Alpha); earlier results")
+               for line in note.pass_on)
+    assert any("Nagpur is also the name of a block" in line and "alpha|nagpur|nagpur" in line
+               for line in note.pass_on)
+    assert not any("Wardha is also" in line for line in note.pass_on)
+    fresh, _ = _agent(bundle, [])  # no earlier block results: no level line
+    _said(fresh, "a board note on Nagpur and Wardha")
+    lines = fresh.run_tool("write_up", {"format": "board_note", "places": ["Nagpur", "Wardha"],
+                                        "measures": [SLUG]}).pass_on
+    assert not any("earlier results" in line for line in lines)
+    restored, _ = _agent(bundle, [])
+    restored.import_state(agent.export_state())
+    assert "block" in restored.levels_seen
+
+
+def test_a_name_shared_by_a_district_and_its_block_is_asked_about_only_after_block_results(bundle: Path) -> None:
+    # CHG-1235 (user, 2026-12-23): 406 of 784 districts share a name with one of their blocks, so a bare name is
+    # read as the district and disclosed on a first question, and asked about once the conversation has block
+    # results (r4b PD-04 "Nuapada"). "X block" and ids are never asked about.
+    from test_assistant_loop import _write_blocks
+    _write_blocks(bundle, extra=(("Nagpur", "Nagpur", 95.0),))
+    agent, _ = _agent(bundle, [])
+    _said(agent, "how hot does Nagpur get, and Nagpur block, and Wardha?")
+    first = agent.run_tool("change_over_time", {"place": "Nagpur", "measure": SLUG})
+    assert first.error is None and first.plan.places[0].level == "district"
+    assert sum("also the name of a block" in line and "alpha|nagpur|nagpur" in line for line in first.pass_on) == 1
+    wardha = agent.run_tool("change_over_time", {"place": "Wardha", "measure": SLUG})
+    assert not any("also the name of a block" in line for line in wardha.pass_on)  # no twin, no line
+    assert agent.run_tool("rank_places", {"measure": SLUG, "area": "Nagpur", "level": "block"}).error is None
+    for name, arguments in (("change_over_time", {"place": "Nagpur", "measure": SLUG}),
+                            ("place_profile", {"place": "Nagpur"}),
+                            ("compare_places", {"places": ["Nagpur", "Wardha"], "measures": [SLUG]})):
+        error = agent.run_tool(name, arguments).error
+        assert error and "both a district and one of its blocks" in error, name
+        assert "call again with its id" in error and "do not choose a place yourself" not in error, name
+    block = agent.run_tool("change_over_time", {"place": "Nagpur block", "measure": SLUG})
+    assert block.error is None and block.plan.places[0].level == "block"
+    assert agent.run_tool("change_over_time", {"place": "alpha|nagpur", "measure": SLUG}).error is None
 
 
 def test_write_up_refuses_wrong_shapes(bundle: Path) -> None:

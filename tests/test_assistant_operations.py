@@ -445,3 +445,37 @@ def test_change_over_time_handles_a_blank_reference_and_missing_cells() -> None:
     assert any("no change is computed" in n for n in result.notes)
     assert any("2040-2060 under SSP2-4.5" in n for n in result.notes)
     assert result.facts["key_finding"] == "Sea-level rise in Kochi by 2060-2080: 14 mm under SSP2-4.5 (intermediate emissions)."
+
+
+def test_change_over_time_future_only_measure_names_its_own_reference() -> None:
+    # CHG-1231 regression guard: r4b PD-06 sea level was framed against 1990-2010; its values are already the rise
+    # from the 1995-2014 average, so no 1990-2010 row, change column or method wording.
+    from india_resilience_tool.assistant import operations as ops
+    from india_resilience_tool.assistant.catalogue import FUTURE_ONLY_NOTES
+    note = FUTURE_ONLY_NOTES["relative_sea_level_change_mm"]
+    periods = ["2020-2040", "2040-2060", "2060-2080"]
+    values = {("ssp245", p): v for p, v in zip(periods, (100.0, 200.0, 340.0))}
+    result = ops.change_over_time(values, None, reference_period="1990-2010", periods=periods, scenarios=["ssp245"],
+                                  units="mm", metric_label="Sea-level rise", place_label="Kochi",
+                                  agreement={("ssp245", "2020-2040"): (20, 22)}, future_only_note=note)
+    assert [r["period"] for r in result.rows] == periods
+    assert not any(c.startswith("change") for c in result.columns)
+    assert "1990-2010" not in result.method and "1995" in result.method
+    assert result.notes[0] == note and not any("no change is computed" in n for n in result.notes)
+
+
+def test_profile_future_only_row_names_its_own_reference() -> None:
+    # CHG-1231: the profile's sea-level row says what its value is a change from.
+    from india_resilience_tool.assistant import operations as ops
+
+    class Entry:
+        slug, name, label, units, is_snapshot = "sea", "Sea", "Sea", "mm", False
+
+        def column(self, scenario: str, period: str, statistic: str) -> str:
+            return f"sea__{scenario}__{period}__{statistic}"
+
+    result = ops.headline_profile({"sea": pd.Series({"sea__ssp245__2040-2060__mean": 200.0})}, [("Sea", Entry())],
+                                  scenario="ssp245", period="2040-2060", statistic="mean",
+                                  baseline=("historical", "1990-2010"), place_label="X",
+                                  future_only_notes={"sea": "rise from the 1995-2014 average"})
+    assert result.rows[0]["note"] == "rise from the 1995-2014 average" and result.rows[0]["change"] is None

@@ -387,7 +387,16 @@ written by code from the published values, in the formats approved on 2026-12-23
 three sentences before any table or list, scenarios are written words first ("intermediate emissions (SSP2-4.5)"),
 and the notes fold to one line when the user asks for a short answer; CHG-1226 keeps honest "not a risk score"
 caveats and SSP explanations and sends back a reply that answers for another period than the one asked; CHG-1227 keeps the tool definitions
-short (the measure list once, in the system prompt), so the fixed prompt takes about 4,500 of the 32,768 tokens).
+short (the measure list once, in the system prompt), so the fixed prompt takes about 4,500 of the 32,768 tokens;
+since CHG-1229 `compare_places` with `with_reference` also gives each place's 1990-2010 value and the change; since
+CHG-1230 `rank_places` with `areas` ranks several states or districts together in one ranking ordered by code;
+CHG-1231 shows sea level as the rise from its own 1995-2014 average, never against 1990-2010; CHG-1232 adds an
+`explain_term` "advice" record with the reviewed decline sentence (no pointers to other plans), and prompt rule 4
+forbids weighing the user's options after a decline; CHG-1233 passes a measure's reviewed limit (the drought card's monsoon dry breaks) on
+with every tool that uses the measure; CHG-1234 has a write-up say when it uses a level no earlier result used, and
+when a district shares its name with one of its blocks; CHG-1235: 406 of the 784 districts share a name with one of
+their blocks, so a bare shared name is read as the district with a line saying so on a first question, and is asked
+about, with both ids, once the conversation has block results; "X block", "X district" and ids are never asked about).
 Five measures run the other way (a lower value means more hazard: the aridity ratio and four winter-cold measures).
 The prompt's measure list marks them, and any result containing one says so under the reply (CHG-1217). Code validates each call, runs the existing computations
 and returns the result with its code-written finding and disclosures. The model writes the reply, and code

@@ -27,7 +27,7 @@ from india_resilience_tool.assistant import operations as ops
 from india_resilience_tool.assistant.about import RECORDS
 from india_resilience_tool.assistant.attribution import (Fact, attribution_errors, build_anchors, code_numbers,
                                                          normalise, unit_pattern, value_claims)
-from india_resilience_tool.assistant.catalogue import (DEFAULTS, PROFILE_BLANK_NOTES, PROFILE_HEADLINES,
+from india_resilience_tool.assistant.catalogue import (DEFAULTS, FUTURE_ONLY_NOTES, PROFILE_BLANK_NOTES, PROFILE_HEADLINES,
                                                        PROFILE_ROW_NOTES, SCENARIO_LABELS, selection_words)
 from india_resilience_tool.assistant.checks import (analysis_claim_errors, explain_scenarios, explain_terms,
                                                     hard_jargon, strip_bracketed_codes, unsupported_claims)
@@ -65,12 +65,19 @@ MAX_COMPARE_MEASURES = 4
 MAX_PLACE_OPTIONS = 12
 #: Rows of a ranking returned to the model and shown.
 MAX_RANK_LIMIT = 20
+#: CHG-1230: most areas one pooled ranking takes (India has 36 states and union territories).
+MAX_RANK_AREAS = 12
 FUTURE_PERIODS = ("2020-2040", "2040-2060", "2060-2080")
 FUTURE_SCENARIOS = ("ssp245", "ssp585")
 #: Numbers any reply may use: the 20-year period length and the published years (scenario names such as
 #: SSP2-4.5 are removed before numbers are read, CHG-1190).
 _ALWAYS_ALLOWED = [20.0, 1990.0, 2010.0, 2020.0, 2040.0, 2060.0, 2080.0]
 BASELINE_PERIOD = "1990-2010"
+def _is_bare_name(value: str, place: Place) -> bool:
+    """Whether ``value`` is the district's bare name, not "X district", "X block" or an id (CHG-1235)."""
+    return normalize_name(value) == normalize_name(place.district)
+
+
 #: "Not a place" words a model passes as a state (CHG-1189 e).
 _NO_STATE = {"", "india", "all india", "all of india", "none", "any"}
 _PERIOD_HELP = ("period must be one of 2020-2040, 2040-2060 or 2060-2080: map the user's words to one (for example "
@@ -137,9 +144,10 @@ from memory and never calculate a new one. If you have no tool result for it, ca
 2. Use the tools: find_places to check a place name (ask the user when a name matches several places, or none), \
 or to place sites the user gave as latitude and longitude in the published blocks that contain them; \
 place_profile for "how is X" questions about one place, a district, a block or a whole state; compare_places to put \
-2-5 named places side by side on 1-4 chosen measures (use it, not rankings, when the user names the places); \
+2-5 named places side by side on 1-4 chosen measures (use it, not rankings, when the user names the places; \
+with_reference for their change from 1990-2010); \
 change_over_time for one measure at one place across all periods (trends, "does it double", "when will it \
-reach X"); rank_places for "which places are highest/lowest" (models_agree for whether the models agree on \
+reach X"); rank_places for "which places are highest/lowest" (areas for one ranking over several states or districts; models_agree for whether the models agree on \
 which districts change most); screen_places for places meeting two or more conditions with cutoffs the user \
 stated; write_up when the user asks for a note, memo, briefing or card to use; explain_term for what IRT is and how it works \
 (scenarios, periods, baselines, models, thresholds, SPI, WBGT, flood, sea level, what IRT does not publish); \
@@ -150,7 +158,10 @@ used.
 3. Each tool result has "pass_on" lines (choices the user did not make, coverage gaps, limits). Say their meaning \
 briefly in your reply; they are also shown under it.
 4. Decline politely, and offer what IRT can show instead, when asked for: advice or recommendations (where to \
-buy land, what to do), judging a policy, whether climate change caused a past event, or an overall risk score.
+buy land, what to do, which crop or option to choose), judging a policy, whether climate change caused a past event, \
+or an overall risk score. For advice call explain_term with "advice" and give its text. After declining, in any \
+language, do not weigh the user's options or add facts that no tool gave (what a crop needs, what suits a place), \
+even when the user insists or asks for a guess.
 5. For most measures a higher value means more of that hazard; for measures marked (lower = more hazard) a lower \
 value does (a lower aridity ratio is drier, a lower winter temperature is colder). Do not call values "risk" or \
 "vulnerability", and do not describe them as observations.
@@ -255,6 +266,11 @@ class ToolAgent:
         self.sites: dict[str, str] = {}
         #: CHG-1222: quantities with units from the reviewed texts explain_term returned.
         self.quoted: list[tuple[float, str]] = []
+        #: CHG-1234: the levels (district, block) of the results given so far, for the write-up level disclosure.
+        self.levels_seen: list[str] = []
+        #: CHG-1235: district keys resolved from a bare name that is also one of the district's blocks, awaiting
+        #: their disclosure in the next result.
+        self._bare_twins: set[str] = set()
 
     STATE_VERSION = 1
 
@@ -268,7 +284,7 @@ class ToolAgent:
                 "facts": [{"value": f.value, "measure": f.measure, "places": sorted(f.places), "label": f.label,
                            "period": f.period} for f in self.facts],
                 "turns": self.turns, "sites": self.sites,
-                "quoted": [list(pair) for pair in self.quoted]}
+                "quoted": [list(pair) for pair in self.quoted], "levels": self.levels_seen}
 
     def import_state(self, state: dict[str, Any]) -> None:
         """Continue a conversation saved by ``export_state``.
@@ -285,6 +301,7 @@ class ToolAgent:
         self.turns = int(state["turns"])
         self.sites = dict(state.get("sites") or {})  # CHG-1221; absent in states saved before it
         self.quoted = [(float(v), str(u)) for v, u in state.get("quoted") or []]  # CHG-1222
+        self.levels_seen = [str(x) for x in state.get("levels") or []]  # CHG-1234
 
     def history_tokens(self) -> int:
         """An estimate of the tokens the history and tool schemas take (CHG-1205; ``CHARS_PER_TOKEN``)."""
@@ -365,7 +382,9 @@ class ToolAgent:
                  {"place": place, **timing}, ("place",)),
             tool("compare_places", f"2-{MAX_COMPARE_PLACES} places side by side on 1-{MAX_COMPARE_MEASURES} "
                                    "measures for one period.",
-                 {"places": {"type": "array", "items": place}, "measures": measures, **timing},
+                 {"places": {"type": "array", "items": place}, "measures": measures,
+                  "with_reference": {"type": "boolean", "description": "also each place's 1990-2010 value and the "
+                                                                       "change"}, **timing},
                  ("places", "measures")),
             tool("change_over_time", "One measure at one place across every period and scenario; model "
                                      "agreement; when it reaches a threshold the user stated.",
@@ -376,8 +395,11 @@ class ToolAgent:
                  ("place", "measure")),
             tool("rank_places", "Rank districts or blocks on one measure, highest hazard first; models_agree: "
                                 "whether models agree on which districts change most.",
-                 {"measure": measure, "area": area, "level": level, "limit": {"type": "integer"},
-                  "models_agree": {"type": "boolean"}, **timing}, ("measure",)),
+                 {"measure": measure, "area": area,
+                  "areas": {"type": "array", "items": {"type": "string"},
+                            "description": "several states or districts ranked together; instead of area"},
+                  "level": level, "limit": {"type": "integer"}, "models_agree": {"type": "boolean"}, **timing},
+                 ("measure",)),
             tool("screen_places", "Places meeting 2-4 cutoffs the user stated, each on a different measure.",
                  {"conditions": {"type": "array", "items": {
                      "type": "object", "required": ["measure", "comparator", "value"],
@@ -718,8 +740,32 @@ class ToolAgent:
             return place, [], []
         matches, options = self._matches(value, None, "any")
         if len(matches) == 1:
-            return matches[0], [], []
+            place = matches[0]
+            twin = self._twin_block(place) if place.level == "district" and _is_bare_name(value, place) else None
+            if twin is not None:
+                if "block" in self.levels_seen:
+                    # CHG-1235 (user, 2026-12-23): after block results, a bare name shared by a district and one of
+                    # its blocks is asked about, not read as the district (r4b PD-04 "Nuapada").
+                    return None, [f"{place.label} (the district, id {place.key})",
+                                  f"{twin.label} (the block, id {twin.key})"], []
+                self._bare_twins.add(place.key)
+            return place, [], []
         return None, [p.label for p in matches], options
+
+    def _twin_block(self, district: Place) -> Optional[Place]:
+        """The block of ``district`` with the district's own name, if any (406 of 784 districts, 2026-12-23)."""
+        wanted = normalize_name(district.district)
+        return next((b for b in self._blocks_by_key().values() if b.state == district.state
+                     and b.district == district.district and normalize_name(b.block or "") == wanted), None)
+
+    @staticmethod
+    def _several_text(raw: str, several: list[str]) -> str:
+        """The error for a name that matches several places; a district and its same-named block (CHG-1235) may be
+        settled from the conversation, anything else is asked."""
+        if any(" (the block, id " in label for label in several):
+            return (f"\"{raw}\" is both a district and one of its blocks: {several}. If the user's words or earlier "
+                    "results already say which, call again with its id; otherwise ask the user which.")
+        return f"\"{raw}\" matches several places: {several[:MAX_PLACE_OPTIONS]}. Ask the user which."
 
     def _place_payload(self, place: Place) -> dict[str, str]:
         return {"id": place.key, "label": place.label, "level": place.level}
@@ -947,7 +993,7 @@ class ToolAgent:
 
     def _run_plan(self, name: str, arguments: dict[str, Any], spec: dict[str, Any], slots: tuple[str, ...],
                   question: str, *, chosen: tuple[str, ...] = (), limit: Optional[int] = None,
-                  place_note: Any = None) -> ToolOutcome:
+                  place_note: Any = None, plan_fields: Optional[dict[str, Any]] = None) -> ToolOutcome:
         """Check a spec with ``plan_from_spec``, run it with ``_execute`` and package the result."""
         assistant = self.assistant
         plan, errors = assistant.plan_from_spec(spec, slots, extra_tasks=frozenset({"screen", "spatial_agreement"}))
@@ -957,6 +1003,8 @@ class ToolAgent:
             plan.origins[field_name] = Choice(getattr(plan, field_name), MODEL)
         if limit is not None:
             plan.limit = limit
+        for field_name, value in (plan_fields or {}).items():  # CHG-1229/1230: tool arguments plan_from_spec has no slot for
+            setattr(plan, field_name, value)
         result = assistant._execute(plan)
         return self._package(name, arguments, plan, result, question, place_note=place_note)
 
@@ -971,7 +1019,21 @@ class ToolAgent:
         place_lines = [place_note] if isinstance(place_note, str) else [n for n in (place_note or []) if n]
         pass_on = (place_lines + assistant._lead(question, plan, about_call=True)
                    + ([time_note] if time_note else []) + self._direction_lines(plan, result))
+        if plan.task != "profile":
+            # CHG-1233: a measure's reviewed limit (the drought card: no dry breaks within the monsoon) goes with
+            # every result that uses it, not only profiles (r4a and r4c PD-12 were given the annual longest dry
+            # spell for a July-August gap through change_over_time).
+            limited = {m.slug: m.name for m in plan.metrics or [] if getattr(m, "slug", None) in PROFILE_ROW_NOTES}
+            pass_on += [f"{label}: {PROFILE_ROW_NOTES[slug]}" for slug, label in limited.items()]
+        for place in getattr(plan, "places", None) or []:
+            if place.key in self._bare_twins and (twin := self._twin_block(place)) is not None:
+                # CHG-1235: a bare name read as the district (no block results yet) says so, with the block's id.
+                self._bare_twins.discard(place.key)
+                pass_on.append(f"{place.district} is also the name of a block in {place.district} district; these "
+                               f"values are for the district. For the block use id {twin.key}.")
         notes = assistant._disclosures(plan, result, question)
+        if result.rows and getattr(plan, "level", None) in ("district", "block") and plan.level not in self.levels_seen:
+            self.levels_seen.append(plan.level)  # CHG-1234
         source = assistant._modeled_source(plan)
         table = ({"title": result.title, "columns": result.columns, "rows": result.rows, "source": source}
                  if result.rows else None)
@@ -1062,6 +1124,17 @@ class ToolAgent:
                 facts += [Fact(float(result.facts["threshold"]), slug, names, "threshold"),
                           # Percent bounds of a model range, not values of the measure (no unit check, CHG-1219).
                           Fact(10.0, None, names, "crossing range"), Fact(90.0, None, names, "crossing range")]
+        elif plan.task == "compare_places" and plan.places and getattr(plan, "with_reference", False):
+            # CHG-1229: one row per measure and place; the reference column is 1990-2010, the others the selection.
+            by_label = {p.label: frozenset(n.casefold() for n in (p.district, p.block) if n) for p in plan.places}
+            for row in result.rows:
+                slug = self._slug_by_name.get(row.get("indicator"))
+                names = by_label.get(row.get("place"), frozenset())
+                for column in (BASELINE_PERIOD, plan.period, "change"):
+                    value = row.get(column)
+                    if isinstance(value, (int, float)) and not isinstance(value, bool):
+                        facts.append(Fact(float(value), slug, names, column,
+                                          BASELINE_PERIOD if column == BASELINE_PERIOD else period))
         elif plan.task == "compare_places" and plan.places:
             # CHG-1214: each cell is the value of its row's measure for its column's place; paired differences and
             # model counts (two places) belong to both places.
@@ -1149,7 +1222,7 @@ class ToolAgent:
         result = ops.headline_profile(rows, headlines, scenario=scenario, period=period, statistic=statistic,
                                       baseline=(DEFAULTS["baseline_scenario"], DEFAULTS["baseline_period"]),
                                       place_label=f"{state} (whole state)", row_notes=PROFILE_ROW_NOTES,
-                                      blank_notes=PROFILE_BLANK_NOTES)
+                                      blank_notes=PROFILE_BLANK_NOTES, future_only_notes=FUTURE_ONLY_NOTES)
         result.notes = ([f"Whole-state values are IRT's published state averages: the area-weighted mean of the "
                          f"values of {state}'s {total} districts."] + partial + result.notes)
         result.method += " State values: area-weighted mean of the district values."
@@ -1176,7 +1249,7 @@ class ToolAgent:
         place, several, options = self._place(arguments.get("place", ""))
         if place is None:
             if several:
-                message = f"\"{raw}\" matches several places: {several[:MAX_PLACE_OPTIONS]}. Ask the user which."
+                message = self._several_text(raw, several)
             elif options:
                 message = (f"No published place is named \"{raw}\". Options: {self._options_text(options)}. Ask the "
                            "user whether they mean one of these (give its district and state) or another place; do "
@@ -1311,7 +1384,7 @@ class ToolAgent:
         place, several, options = self._place(raw)
         if place is None:
             if several:
-                message = f"\"{raw}\" matches several places: {several[:MAX_PLACE_OPTIONS]}. Ask the user which."
+                message = self._several_text(raw, several)
             elif options:
                 message = (f"No published place is named \"{raw}\". Options: {self._options_text(options)}. Ask the "
                            "user; do not choose one yourself.")
@@ -1381,7 +1454,8 @@ class ToolAgent:
         result = ops.change_over_time(values, reference, reference_period=BASELINE_PERIOD, periods=list(FUTURE_PERIODS),
                                       scenarios=scenarios, units=_units(entry), metric_label=entry.name,
                                       place_label=place.label, agreement=agreement,
-                                      focus_periods=self._asked_periods())
+                                      focus_periods=self._asked_periods(),
+                                      future_only_note=FUTURE_ONLY_NOTES.get(entry.slug))
         if crossings:
             result.facts["key_finding"] += " " + " ".join(crossings)
             result.facts["crossing_years"] = crossing_years
@@ -1396,14 +1470,16 @@ class ToolAgent:
                     origins={"statistic": Choice(statistic, DEFAULT)})
         plan.compare_scenario = scenarios[1] if len(scenarios) > 1 else None
         shown = " and ".join(SCENARIO_LABELS.get(s, s) for s in scenarios)
-        scope = (f"Every published period, {BASELINE_PERIOD} to {FUTURE_PERIODS[-1]}, under {shown}; each value is the "
+        # CHG-1231: a future-only measure (sea level) starts at the first future period, not at 1990-2010.
+        first = FUTURE_PERIODS[0] if entry.slug in FUTURE_ONLY_NOTES else BASELINE_PERIOD
+        scope = (f"Every published period, {first} to {FUTURE_PERIODS[-1]}, under {shown}; each value is the "
                  f"{statistic} of the climate models.")
         lines = [self._reading_note(place), scope]
         if len(scenarios) == 1 and scenarios[0] not in named_scenarios(words):
             lines.append(f"Only {SCENARIO_LABELS[scenarios[0]]} is shown: the assistant's interpretation of your "
                          "question, so check it matches what you meant.")
         outcome = self._package(name, arguments, plan, result, question, place_note=[n for n in lines if n])
-        outcome.payload["selection"] = f"every published period, {BASELINE_PERIOD} to {FUTURE_PERIODS[-1]}, under {shown}"
+        outcome.payload["selection"] = f"every published period, {first} to {FUTURE_PERIODS[-1]}, under {shown}"
         outcome.payload["scenario_in_words"] = shown
         return outcome
 
@@ -1437,6 +1513,8 @@ class ToolAgent:
             place, several, options = self._place(name)
             if place is not None:
                 places.append(place)
+            elif several and any(" (the block, id " in label for label in several):
+                problems.append(self._several_text(name, several))
             elif several:
                 problems.append(f"\"{name}\" matches several places: {several[:MAX_PLACE_OPTIONS]}.")
             elif options:
@@ -1444,8 +1522,9 @@ class ToolAgent:
             else:
                 problems.append(f"No published place matches \"{name}\"; use find_places.")
         if problems:
-            return self._error("compare_places", arguments, " ".join(problems) + " Ask the user; do not choose a "
-                                                                                 "place yourself.")
+            settled = all(" (the block, id " in p for p in problems)  # CHG-1235: each carries its own instruction
+            return self._error("compare_places", arguments, " ".join(problems) + ("" if settled else " Ask the user; "
+                                                                                 "do not choose a place yourself."))
         places = list({p.key: p for p in places}.values())
         if len(places) < 2:
             return self._error("compare_places", arguments, "These names are the same place; for one place use "
@@ -1459,8 +1538,12 @@ class ToolAgent:
         if len({p.level for p in places}) > 1:
             notes.append("These places mix districts and blocks: each value is for the area as published, so a "
                          "block and a district are areas of different size.")
+        with_reference = arguments.get("with_reference")
+        if with_reference not in (None, True, False):
+            return self._error("compare_places", arguments, "with_reference must be true or false.")
         return self._run_plan("compare_places", arguments, spec, slots, question, chosen=tuple(chosen),
-                              place_note=[n for n in notes if n])
+                              place_note=[n for n in notes if n],
+                              plan_fields={"with_reference": bool(with_reference)})
 
     def _rank_places(self, arguments: dict[str, Any], question: str) -> ToolOutcome:
         measure = arguments.get("measure")
@@ -1480,7 +1563,37 @@ class ToolAgent:
         if errors:
             return self._error("rank_places", arguments, "; ".join(errors))
         spec.update(task="rank", metrics=[measure], level=level, places=[])
-        area, note = str(arguments.get("area") or "").strip(), None
+        raw_area = arguments.get("areas") or arguments.get("area")
+        if arguments.get("areas") and arguments.get("area"):
+            return self._error("rank_places", arguments, "Give area or areas, not both.")
+        raw_area = [raw_area] if isinstance(raw_area, str) and arguments.get("areas") else raw_area
+        if isinstance(raw_area, list):
+            # CHG-1230: several areas the model listed are pooled and ranked by code in one call.
+            items = list(dict.fromkeys(str(a).strip() for a in raw_area
+                                       if str(a).strip() and str(a).strip().casefold() not in _NO_STATE))
+            if len(items) > MAX_RANK_AREAS:
+                return self._error("rank_places", arguments, f"Give at most {MAX_RANK_AREAS} areas.")
+            if len(items) > 1:
+                areas, notes, problems = [], [], []
+                for item in items:
+                    resolved = self._rank_area(item, level)
+                    if isinstance(resolved, str):
+                        problems.append(resolved)
+                    else:
+                        areas.append(resolved[0])
+                        notes.append(resolved[1])
+                if problems:
+                    return self._error("rank_places", arguments, " ".join(problems))
+                if arguments.get("models_agree"):
+                    return self._error("rank_places", arguments, "models_agree works for one state or all India; "
+                                                                 "give one area.")
+                notes.append("One ranking over all the listed areas, ordered by code.")
+                spec["rank_areas"] = True  # plan_from_spec: a block ranking needs an area (CHG-1230)
+                return self._run_plan("rank_places", arguments, spec, slots, question, chosen=tuple(chosen),
+                                      limit=limit, place_note=[n for n in notes if n],
+                                      plan_fields={"rank_areas": list(dict.fromkeys(areas))})
+            raw_area = items[0] if items else ""
+        area, note = str(raw_area or "").strip(), None
         if area and area.casefold() not in _NO_STATE:
             state = self._state(area)
             if state is not None:
@@ -1517,6 +1630,30 @@ class ToolAgent:
         return self._run_plan("rank_places", arguments, spec, slots, question, chosen=tuple(chosen), limit=limit,
                               place_note=note)
 
+    def _rank_area(self, area: str, level: str) -> Any:
+        """One area of a pooled ranking (CHG-1230): ((state, district key or None), reading note), or an error.
+
+        A state ranks its districts or blocks; a district ranks its blocks (level block only). Names resolve as
+        for one area: exact published names, spelling matches returned as options, never used (CHG-1206).
+        """
+        state = self._state(area)
+        if state is not None:
+            note = (f"I read \"{area}\" as {state}." if state.casefold() != area.casefold()
+                    else self._reading_note(state=state))
+            return (state, None), note
+        matches, options = self._matches(area, None, "district")
+        if len(matches) == 1:
+            if level != "block":
+                return f"{matches[0].label} is a district: to rank inside districts use level block."
+            return (matches[0].state, matches[0].key), self._reading_note(matches[0])
+        if matches:
+            return (f"\"{area}\" matches several districts: {[p.label for p in matches[:MAX_PLACE_OPTIONS]]}. "
+                    "Ask the user.")
+        if options:
+            return (f"\"{area}\" is not a published state or district. Options: {self._options_text(options)}. "
+                    "Ask the user; do not choose one yourself.")
+        return f"\"{area}\" is not a published state or district."
+
     def _write_up(self, arguments: dict[str, Any], question: str) -> ToolOutcome:
         """A board note, memo or citizen card written by code from the published values (phase 1 B6, CHG-1224).
 
@@ -1542,9 +1679,12 @@ class ToolAgent:
             return self._error(name, arguments, f"period must be one of {list(FUTURE_PERIODS)}.")
         label = wu.SCENARIO_WORDS.get(scenario, scenario).split("(")[-1].rstrip(")")  # "SSP2-4.5"
         not_published = [k for k in arguments.get("not_published") or [] if k in wu.NOT_PUBLISHED]
+        earlier_levels = set(self.levels_seen)  # before this call's own series are read (CHG-1234)
         facts, allowed, series_by_place = [], [], []
         for raw in places:
             place, labels, options = self._place(str(raw))
+            if place is None and labels:  # CHG-1235: ambiguous names were reported as "no match"
+                return self._error(name, arguments, self._several_text(str(raw), labels))
             if place is None:
                 return self._error(name, arguments, f"No published place matches \"{raw}\"; use find_places.")
             site = self.sites.get(place.key)
@@ -1613,12 +1753,38 @@ class ToolAgent:
             place, ps = series_by_place[0]
             text = wu.citizen_card(title or f"{names.capitalize()} in {ps.label}: what the climate models show", ps,
                                    scenario, period, not_published)
+        level_lines = self._write_up_level_lines([place for place, _ in series_by_place], earlier_levels)
         # Live check 2026-12-23: with only {"written": true} the model called write_up five times in one reply.
-        return ToolOutcome(name, arguments, {"format": kind, "write_up": text,
-                                             "instruction": "Done: code shows this write-up below your reply exactly "
-                                                            "as here. Do not call write_up again for it and do not "
-                                                            "paste it; write one short sentence introducing it."},
-                           allowed=allowed, facts=facts, document=text)
+        payload = {"format": kind, "write_up": text,
+                   "instruction": "Done: code shows this write-up below your reply exactly as here. Do not call "
+                                  "write_up again for it and do not paste it; write one short sentence introducing it."}
+        if level_lines:
+            payload["pass_on"] = level_lines
+        return ToolOutcome(name, arguments, payload, allowed=allowed, facts=facts, document=text,
+                           pass_on=level_lines)
+
+    def _write_up_level_lines(self, places: list[Place], earlier: set[str]) -> list[str]:
+        """Code-written facts about the level a write-up uses (CHG-1234; persona run 4 r4b/r4c PD-04).
+
+        Says when the note uses a level that no earlier result in the conversation used (a board note of district
+        values after a block discussion), and when a district used shares its name with one of its own blocks
+        ("Nuapada" is read as the district; the block has its own id). Nothing is refused: the user may mean the
+        district, and the model can call again with the block id.
+        """
+        lines = []
+        for level in ("district", "block"):
+            named = [p.label for p in places if p.level == level]
+            other = "block" if level == "district" else "district"
+            if named and level not in earlier and other in earlier:
+                lines.append(f"This note uses {level} values ({'; '.join(named)}); earlier results in this "
+                             f"conversation were for {other}s.")
+        for place in places:
+            twin = self._twin_block(place) if place.level == "district" else None
+            if twin is not None:
+                self._bare_twins.discard(place.key)  # said here; not again under the next result
+                lines.append(f"{place.district} is also the name of a block in {place.district} district; this note "
+                             f"uses the district. For the block use id {twin.key}.")
+        return lines
 
     def _screen_places(self, arguments: dict[str, Any], question: str) -> ToolOutcome:
         """Places meeting every user-stated condition (phase 1 B5, CHG-1223; ``ops.screen_metrics``).

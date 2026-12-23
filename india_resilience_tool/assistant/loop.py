@@ -27,7 +27,7 @@ import pandas as pd
 from india_resilience_tool.assistant import evidence, stats
 from india_resilience_tool.assistant import operations as ops
 from india_resilience_tool.assistant.catalogue import (
-    ALL_METRICS, DEFAULTS, PROFILE_BLANK_NOTES, PROFILE_HEADLINES, PROFILE_ROW_NOTES, SCENARIO_LABELS,
+    ALL_METRICS, DEFAULTS, FUTURE_ONLY_NOTES, PROFILE_BLANK_NOTES, PROFILE_HEADLINES, PROFILE_ROW_NOTES, SCENARIO_LABELS,
     MetricEntry, build_catalogue, selection_words,
 )
 from india_resilience_tool.assistant import briefing as brief
@@ -420,7 +420,7 @@ class Assistant:
             return None, [f"task {task} needs one place"]
         if task == "compare_places" and not (2 <= len(places) <= 10 and 1 <= len(slugs) <= 4):
             return None, ["compare_places needs two to ten places and one to four metrics"]
-        if task == "rank" and level == "block" and not (state or places):
+        if task == "rank" and level == "block" and not (state or places or spec.get("rank_areas")):
             return None, ["a block ranking needs a state or a district"]
         if state and state not in {p.state for p in self.places}:
             return None, ["the state is not published"]
@@ -1384,7 +1384,8 @@ class Assistant:
                 rows[slug] = match.iloc[0] if not match.empty else None
         return ops.headline_profile(rows, headlines, scenario=plan.scenario, period=plan.period,
                                     statistic=plan.statistic, baseline=baseline, place_label=place.label,
-                                    row_notes=PROFILE_ROW_NOTES, blank_notes=PROFILE_BLANK_NOTES)
+                                    row_notes=PROFILE_ROW_NOTES, blank_notes=PROFILE_BLANK_NOTES,
+                                    future_only_notes=FUTURE_ONLY_NOTES)
 
     def _rank(self, plan: Plan) -> ops.OperationResult:
         """Rank one metric; median across a common model cohort where coverage permits (CHG-0989)."""
@@ -1397,15 +1398,34 @@ class Assistant:
         selection = (plan.scenario, plan.period, plan.statistic)
         column = metric.column(*selection)
         scope = f"{level}s in {state or 'India'}"
-        frame = self.reader.master(metric.slug, state, level=level).copy()
-        if level == "block" and plan.scope_district and plan.places:
+        areas = plan.rank_areas
+        if areas:
+            # CHG-1230: several states or districts pooled into one ranking (persona run 4: PD-04 western Odisha,
+            # PD-08 coastal states took 8-21 calls and the model ordered the pieces itself).
+            states = list(dict.fromkeys(a[0] for a in areas))
+            parts = []
+            for area_state in states:
+                part = self.reader.master(metric.slug, area_state, level=level)
+                prefixes = tuple(f"{d}|" for s_, d in areas if s_ == area_state and d)
+                whole = any(s_ == area_state and not d for s_, d in areas)
+                if prefixes and not whole:
+                    part = part[part[key].astype(str).str.startswith(prefixes)]
+                parts.append(part)
+            frame = pd.concat(parts, ignore_index=True)
+            frame = frame.drop_duplicates(subset=[key])
+            scope = f"{level}s in " + ", ".join(self._area_label(a) for a in areas)
+            if frame.empty:
+                raise ValueError("No published places in these areas")
+        else:
+            frame = self.reader.master(metric.slug, state, level=level).copy()
+        if not areas and level == "block" and plan.scope_district and plan.places:
             # Blocks of one district: block keys are "state|district|block" (gap fix 2, C-06).
             district = plan.places[0]
             frame = frame[frame[key].astype(str).str.startswith(f"{district.key}|")]
             scope = f"blocks of {district.district} district, {district.state}"
             if frame.empty:
                 raise ValueError(f"No published blocks for {district.label}")
-        elif plan.places:
+        elif not areas and plan.places:
             frame = frame[frame[key].isin({p.key for p in plan.places})]
             scope = "the named districts"
         if frame[key].isna().any() or frame[key].duplicated().any():
@@ -1424,8 +1444,11 @@ class Assistant:
         panel = pd.DataFrame()
         if metric.has_yearly_models and not plan.snapshot:
             try:
-                annual = self.reader.model_windows(metric.slug, state=state, scenario=plan.scenario,
-                                                   period=plan.period, level=level)
+                annual = (pd.concat([self.reader.model_windows(metric.slug, state=s_, scenario=plan.scenario,
+                                                               period=plan.period, level=level)
+                                     for s_ in dict.fromkeys(a[0] for a in areas)], ignore_index=True) if areas
+                          else self.reader.model_windows(metric.slug, state=state, scenario=plan.scenario,
+                                                         period=plan.period, level=level))
                 panel = ops.shortlist_model_levels(annual, candidates=pd.Index(frame[key]), level=level,
                                                    scenario=plan.scenario, period=plan.period)
             except (KeyError, ValueError, OSError):
@@ -1446,7 +1469,7 @@ class Assistant:
                           label=metric.name, units=units, scope_label=scope, details=details, level=level,
                           include_keys=True)
         plan.computed_statistic = "median across models" if use_median else plan.statistic
-        if use_median and plan.scope_district:
+        if use_median and (plan.scope_district or (areas and level == "block")):
             # Ranking honesty (approved in the district briefing template, 2026-12-08): compare how far apart the
             # blocks the question is about are (the top N shown, at least two) with how far the models disagree
             # about a single block. All blocks would let one outlier hide a close race at the top (Cuttack).
@@ -1475,6 +1498,14 @@ class Assistant:
         else:
             result.notes.append(f"Ranking uses the published ensemble {plan.statistic}.")
         return result
+
+    def _area_label(self, area: tuple[str, Optional[str]]) -> str:
+        """A ranking area in words: the state, or "<district> district (<state>)" (CHG-1230)."""
+        state, district_key = area
+        if not district_key:
+            return state
+        place = next((p for p in self.places if p.level == "district" and p.key == district_key), None)
+        return f"{place.district} district ({state})" if place else district_key
 
     def _condition_stability(self, plan: Plan, result: ops.OperationResult) -> None:
         """Count how many models put each listed place through a filtered ranking's condition (shortlist note)."""
@@ -1559,6 +1590,8 @@ class Assistant:
 
     def _compare_places(self, plan: Plan) -> ops.OperationResult:
         """Each chosen metric for each named place, with matched-model differences for two places."""
+        if plan.with_reference:
+            return self._compare_places_with_reference(plan)
         places, selection = plan.places, (plan.scenario, plan.period, plan.statistic)
         columns = ["indicator", "units", *(place.label for place in places)]
         rows, paired_counts = [], 0
@@ -1611,6 +1644,65 @@ class Assistant:
                       "indicators_with_paired_models": paired_counts},
             notes=[f"No published value: {'; '.join(missing)}."] if missing else [],
             facts={"key_finding": finding})
+
+    def _compare_places_with_reference(self, plan: Plan) -> ops.OperationResult:
+        """Each named place on each chosen metric: its 1990-2010 value, the selected future value and the change.
+
+        CHG-1229 (persona run 4, PD-01 "all five plants against 1990-2010" took 10-15 change_over_time calls). One
+        row per metric and place. A future-only metric (sea level, already a change from its own reference) and a
+        present-day snapshot have no 1990-2010 value, so no change; the note says why. Matched-model differences
+        are not computed here (compare_places without the reference gives them for two places).
+        """
+        baseline = (DEFAULTS["baseline_scenario"], DEFAULTS["baseline_period"])
+        reference_label, future_label = baseline[1], plan.period
+        columns = ["indicator", "units", "place", reference_label, future_label, "change"]
+        rows, missing, notes, findings = [], [], [], []
+        expected: dict[str, list[str]] = {}  # an expected blank (sea level inland) gets its reviewed reason
+
+        def read(frame: pd.DataFrame, place: Place, column: str) -> Optional[float]:
+            if column not in frame:
+                return None
+            series = frame.loc[frame[place.key_column].eq(place.key), column]
+            value = pd.to_numeric(series, errors="coerce").iloc[0] if len(series) == 1 else np.nan
+            return round(float(value), ops.DISPLAY_DECIMALS) if np.isfinite(value) else None
+
+        for metric in plan.metrics:
+            future_column = metric.column(plan.scenario, plan.period, plan.statistic)
+            no_reference = metric.is_snapshot or metric.slug in FUTURE_ONLY_NOTES
+            parts = []
+            for place in plan.places:
+                frame = self.reader.master(metric.slug, place.state, level=place.level)
+                future = read(frame, place, future_column)
+                reference = None if no_reference else read(frame, place, metric.column(*baseline, plan.statistic))
+                change = (round(future - reference, ops.DISPLAY_DECIMALS)
+                          if future is not None and reference is not None else None)
+                rows.append(dict(zip(columns, (metric.name, _units(metric), place.label, reference, future, change))))
+                if future is None and metric.slug in PROFILE_BLANK_NOTES:
+                    expected.setdefault(metric.slug, []).append(place.label)
+                elif future is None:
+                    missing.append(f"{metric.name} {future_label} for {place.label}")
+                elif reference is None and not no_reference:
+                    missing.append(f"{metric.name} {reference_label} for {place.label}")
+                if future is not None and reference is not None:
+                    parts.append(f"{place.label} {reference:g} to {future:g} {_units(metric)}")
+            if metric.slug in FUTURE_ONLY_NOTES:
+                notes.append(FUTURE_ONLY_NOTES[metric.slug])
+            elif metric.is_snapshot:
+                notes.append(f"{metric.name} is a present-day snapshot: it has no {reference_label} value or change.")
+            if parts:
+                findings.append(f"{metric.name}, {reference_label} to {future_label}: " + "; ".join(parts))
+        notes += [f"{self.catalogue[slug].name}, {'; '.join(labels)}: {PROFILE_BLANK_NOTES[slug]}."
+                  for slug, labels in expected.items()]
+        if missing:
+            notes.append(f"No published value: {'; '.join(missing)}.")
+        finding = (". ".join(findings) + "." if findings
+                   else f"No chosen indicator had both {reference_label} and {future_label} values for these places.")
+        return ops.OperationResult(
+            "compare_places", f"Published indicators by place, {reference_label} and {future_label}", columns, rows,
+            f"Same scenario, period and {plan.statistic} of the climate models for each place; change = the "
+            f"{future_label} value minus the {reference_label} value (historical model runs).",
+            coverage={"rows": len(rows), "rows_with_change": sum(r["change"] is not None for r in rows)},
+            notes=notes, facts={"key_finding": finding})
 
     # ----- the written answer --------------------------------------------------------------------
     @staticmethod

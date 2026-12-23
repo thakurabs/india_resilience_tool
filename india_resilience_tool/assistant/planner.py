@@ -482,6 +482,12 @@ class Plan:
     unsupported_category: Optional[str] = None
     unsupported_reason: Optional[str] = None
     snapshot: bool = False
+    #: CHG-1229: compare_places also gives each place's 1990-2010 value and the change (set by the model's
+    #: ``with_reference`` argument, never inferred from wording).
+    with_reference: bool = False
+    #: CHG-1230: a ranking over several areas the model listed, pooled and ranked by code: (state, district key or
+    #: None) pairs; a district key ranks the blocks of that district.
+    rank_areas: list[tuple[str, Optional[str]]] = field(default_factory=list)
     #: Metrics the user also asked for that cannot run in the same analysis (a present-day flood snapshot mixed
     #: with projected measures): answered one part, the other offered as a follow-up (user decision 2026-12-13).
     held_metrics: list[str] = field(default_factory=list)

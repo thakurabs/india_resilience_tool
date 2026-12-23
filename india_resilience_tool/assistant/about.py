@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from india_resilience_tool.assistant.loop import DECLINE_REASONS
 from india_resilience_tool.assistant.terms import TERMS
 
 TGN_URL = "irt.resilience.org.in/technical-documentation"
@@ -120,6 +121,9 @@ RECORDS: dict[str, Record] = {
         "No overall or combined risk score, no observed weather records, no groundwater or water-supply measures, "
         "no landslide measure, no values below block level, and no years after 2080.",
         ("1", "2.2")),
+    # CHG-1232: the reviewed decline sentence only, so a decline has fixed wording and never improvises referrals
+    # (r4a PD-12 named offices that may not exist). No pointers to other plans (user, 2026-12-23: option 2).
+    "advice": Record("Advice and recommendations", DECLINE_REASONS["advice"]),
     **{key: Record(TERMS[key].label, TERMS[key].text, TERMS[key].sections)
        for key in ("scenarios", "periods", "baseline", "downscaling")},
 }
