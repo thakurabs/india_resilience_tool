@@ -72,6 +72,7 @@ user message
 | `change_over_time` | One measure for one place across every period and scenario; model agreement; crossing years for a threshold the user stated | CHG-1215 (B2) |
 | `list_measures` | The measure cards (draft wording) by family or id, so the model can match loose wording to a measure | CHG-1216 (B3) |
 | `explain_term` | The reviewed About IRT text and method facts (`about.py`, approved 2026-12-23), each citing the Technical Guidance Note | CHG-1222 (B4) |
+| `screen_places` | Districts or blocks meeting 2-4 user-stated cutoffs on different measures (`ops.screen_metrics`), with a model-by-model count; cutoffs must be numbers the user wrote | CHG-1223 (B5) |
 | `explain_term` | Reviewed explanations and an "About IRT" text | planned (B4); text needs the user's approval |
 | `rank_places`, extended | Screens on several conditions, model agreement, a shortlist written by code | planned (B5) |
 | `write_up` | Briefings, notes and memos written by code from earlier results | planned (B6) |

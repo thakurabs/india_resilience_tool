@@ -1119,3 +1119,38 @@ def test_a_quantity_quoted_from_a_reviewed_record_is_not_read_as_a_measure_value
     other.value_units = agent.value_units
     bad, _ = other.problems("Nagpur's longest drought spell is 12 months.", [])
     assert bad == ["12"]
+
+
+# ----- CHG-1223 (phase 1 B5): screen_places, spatial agreement, code-written shortlists and the order checks --------
+def test_a_ranking_carries_its_shortlist_written_by_code(bundle: Path) -> None:
+    # Run 2 PD-04 (a "top five" without a higher block) and r3b PD-04 (83.6 listed after 83.5): the ranking's order
+    # is written by code with every place tied at the cut, and the model is told to keep it.
+    agent, _ = _agent(bundle, [])
+    outcome = agent.run_tool("rank_places", {"measure": SLUG, "area": "Alpha", "limit": 3})
+    rows = outcome.payload["rows"]
+    assert outcome.payload["shortlist"].startswith(f"1. {rows[0]['district']} ({rows[0]['value']:g} days)")
+    assert outcome.payload["shortlist"].count(";") == len(rows) - 1
+    assert "keep this order" in outcome.payload["shortlist_rule"]
+
+
+def test_screen_places_uses_only_the_users_cutoffs_and_different_measures(bundle: Path) -> None:
+    agent, _ = _agent(bundle, [])
+    agent.messages.append({"role": "user", "content": "Alpha districts with at least 60 hot days and 10 outdoor days?"})
+    conditions = [{"measure": SLUG, "comparator": ">=", "value": 60}, {"measure": OUTDOOR, "comparator": ">=", "value": 10}]
+    outcome = agent.run_tool("screen_places", {"conditions": conditions, "area": "Alpha"})
+    assert outcome.error is None and "criteria" in outcome.payload["finding"]
+    invented = agent.run_tool("screen_places", {"conditions": [conditions[0], {**conditions[1], "value": 12}],
+                                                "area": "Alpha"})
+    assert invented.error and "not a number the user wrote" in invented.error
+    same = agent.run_tool("screen_places", {"conditions": [conditions[0], {**conditions[0], "value": 10}]})
+    assert same.error and "different measure" in same.error
+    one = agent.run_tool("screen_places", {"conditions": conditions[:1]})
+    assert one.error and "rank_places" in one.error
+
+
+def test_model_agreement_on_rankings_is_district_only(bundle: Path) -> None:
+    from test_assistant_loop import _write_blocks
+    _write_blocks(bundle)
+    agent, _ = _agent(bundle, [])
+    outcome = agent.run_tool("rank_places", {"measure": SLUG, "area": "Alpha", "level": "block", "models_agree": True})
+    assert outcome.error and "districts" in outcome.error

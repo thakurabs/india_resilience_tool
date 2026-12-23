@@ -115,7 +115,9 @@ or to place sites the user gave as latitude and longitude in the published block
 place_profile for "how is X" questions about one place, a district, a block or a whole state; compare_places to put \
 2-5 named places side by side on 1-4 chosen measures (use it, not rankings, when the user names the places); \
 change_over_time for one measure at one place across all periods (trends, "does it double", "when will it \
-reach X"); rank_places for "which places are highest/lowest"; explain_term for what IRT is and how it works \
+reach X"); rank_places for "which places are highest/lowest" (models_agree for whether the models agree on \
+which districts change most); screen_places for places meeting two or more conditions with cutoffs the user \
+stated; explain_term for what IRT is and how it works \
 (scenarios, periods, baselines, models, thresholds, SPI, WBGT, flood, sea level, what IRT does not publish); \
 list_measures to read what measures mean when the \
 user's words do not plainly match a measure name (for example "hottest day", "heatwave", "water shortage"). \
@@ -388,6 +390,26 @@ class ToolAgent:
                                                             "leave out for all of India (districts only)"},
                     "level": {"type": "string", "enum": ["district", "block"], "description": "Default district"},
                     "limit": {"type": "integer", "description": f"How many to list, 1-{MAX_RANK_LIMIT} (default 5)"},
+                    "models_agree": {"type": "boolean",
+                                     "description": "Districts only: instead of the ranking, whether the climate "
+                                                    "models agree on which districts change most"},
+                    "scenario": scenario, "period": period, "time_words": time_words}}}},
+            {"type": "function", "function": {
+                "name": "screen_places",
+                "description": "Districts or blocks that meet every one of 2-4 conditions the user stated, each a "
+                               "cutoff on a different measure (for example at least 30 heatwave days and an aridity "
+                               "index below 0.5). Places missing a value are reported as not checkable.",
+                "parameters": {"type": "object", "required": ["conditions"], "properties": {
+                    "conditions": {"type": "array", "description": "2-4 conditions; each value must be a number "
+                                                                   "the user wrote",
+                                   "items": {"type": "object", "required": ["measure", "comparator", "value"],
+                                             "properties": {
+                                                 "measure": {"type": "string", "enum": list(self.catalogue)},
+                                                 "comparator": {"type": "string", "enum": [">=", ">", "<=", "<"]},
+                                                 "value": {"type": "number"}}}},
+                    "area": {"type": "string", "description": "A state name; leave out for all of India "
+                                                            "(districts only)"},
+                    "level": {"type": "string", "enum": ["district", "block"], "description": "Default district"},
                     "scenario": scenario, "period": period, "time_words": time_words}}}},
         ]
 
@@ -604,7 +626,7 @@ class ToolAgent:
         handlers = {"find_places": self._find_places, "place_profile": self._place_profile,
                     "rank_places": self._rank_places, "compare_places": self._compare_places,
                     "change_over_time": self._change_over_time, "list_measures": self._list_measures,
-                    "explain_term": self._explain_term}
+                    "explain_term": self._explain_term, "screen_places": self._screen_places}
         arguments = arguments if isinstance(arguments, dict) else {}
         if name not in handlers:
             return self._error(name, arguments, f"Unknown tool {name!r}; use one of {sorted(handlers)}.")
@@ -906,7 +928,7 @@ class ToolAgent:
                   place_note: Any = None) -> ToolOutcome:
         """Check a spec with ``plan_from_spec``, run it with ``_execute`` and package the result."""
         assistant = self.assistant
-        plan, errors = assistant.plan_from_spec(spec, slots)
+        plan, errors = assistant.plan_from_spec(spec, slots, extra_tasks=frozenset({"screen", "spatial_agreement"}))
         if plan is None:
             return self._error(name, arguments, "; ".join(errors))
         for field_name in chosen:  # CHG-1189 d: the model's own choice is disclosed as its reading
@@ -947,6 +969,16 @@ class ToolAgent:
             payload["units_note"] = "reference = 1990-2010; future = the selection; change = future minus reference"
         facts = self._facts(plan, result)
         fact_values = [f.value for f in facts]
+        if plan.task == "rank" and result.rows and plan.metric is not None:
+            # CHG-1223 (B5): the shortlist written by code, in rank order with every place tied at the cut, so a
+            # "top five" cannot drift from the result (run 2 PD-04 omitted a higher block; r3b PD-04 put 83.6 after
+            # 83.5).
+            field = "block" if plan.level == "block" else "district"
+            units = _units(plan.metric)
+            payload["shortlist"] = "; ".join(f"{row['rank']}. {row[field]} ({row['value']:g} {units})"
+                                             for row in result.rows)
+            payload["shortlist_rule"] = ("When you list these places, keep this order and list every place tied "
+                                         "at the cut; a 'top N' must be the first N here.")
 
         names = [e.name for e in self.catalogue.values()] + [e.label for e in self.catalogue.values()]
 
@@ -1021,6 +1053,18 @@ class ToolAgent:
                     values = ([float(value)] if isinstance(value, (int, float))
                               else [float(x) for x in re.findall(r"-?\d+(?:\.\d+)?", str(value))])
                     facts += [Fact(v, slug, names, column, period) for v in values]
+        elif plan.task in ("screen", "spatial_agreement"):
+            # CHG-1223: each cell is a value of its column's measure for its row's place; counts and shares of
+            # models belong to no measure.
+            for row in result.rows:
+                names = frozenset(str(row[k]).casefold() for k in ("district", "block") if row.get(k))
+                for column, value in row.items():
+                    if not isinstance(value, (int, float)) or isinstance(value, bool):
+                        continue
+                    slug = next((m.slug for m in plan.metrics if column.startswith(m.name)), None)
+                    if plan.task == "spatial_agreement" and "change" in column:
+                        slug = plan.metrics[0].slug
+                    facts.append(Fact(float(value), slug, names, column, period))
         elif plan.task == "rank" and plan.metric is not None:
             for row in result.rows:
                 names = frozenset(str(row[k]).casefold() for k in ("district", "block") if row.get(k))
@@ -1429,8 +1473,67 @@ class ToolAgent:
                 spec["places"] = [self._spec_place(matches[0])]
         elif level == "block":
             return self._error("rank_places", arguments, "A block ranking needs a state or a district as area.")
+        if arguments.get("models_agree"):
+            # CHG-1223 (B5): spatial agreement is district-only (CHG-1186).
+            if level != "district" or spec.get("places"):
+                return self._error("rank_places", arguments, "models_agree works for districts in a state or all "
+                                                             "India only; leave it out for blocks.")
+            spec["task"] = "spatial_agreement"
         return self._run_plan("rank_places", arguments, spec, slots, question, chosen=tuple(chosen), limit=limit,
                               place_note=note)
+
+    def _screen_places(self, arguments: dict[str, Any], question: str) -> ToolOutcome:
+        """Places meeting every user-stated condition (phase 1 B5, CHG-1223; ``ops.screen_metrics``).
+
+        Each cutoff must be a number written in the user's messages (CHG-1015: code never chooses a cutoff); the
+        measures must differ; a place missing an input is reported as not checkable, never as passing or failing.
+        """
+        name = "screen_places"
+        raw = arguments.get("conditions")
+        if not isinstance(raw, list) or not 2 <= len(raw) <= 4:
+            return self._error(name, arguments, "Give 2-4 conditions; for one measure use rank_places.")
+        words = self._user_words()
+        stated = [float(x) for x in NUMBER_RE.findall(words.replace(",", ""))]
+        symbols = {">=": "≥", "≥": "≥", ">": ">", "<=": "≤", "≤": "≤", "<": "<"}
+        conditions = []
+        for item in raw:
+            item = item if isinstance(item, dict) else {}
+            measure, comparator = item.get("measure"), symbols.get(str(item.get("comparator") or "").strip())
+            if measure not in self.catalogue:
+                return self._error(name, arguments, f"Unknown measure {measure!r}: use a measure id from the list.")
+            if comparator is None:
+                return self._error(name, arguments, "comparator must be >=, >, <= or <.")
+            try:
+                value = float(item.get("value"))
+            except (TypeError, ValueError):
+                return self._error(name, arguments, "Each condition needs a number as value.")
+            if words and not any(abs(value - x) <= 1e-9 for x in stated):
+                return self._error(name, arguments, f"{value:g} is not a number the user wrote. Use only cutoffs "
+                                                    "the user stated; ask the user for one, never choose it yourself.")
+            conditions.append({"metric": measure, "comparator": comparator, "value": value})
+        if len({c["metric"] for c in conditions}) != len(conditions):
+            return self._error(name, arguments, "Each condition must be on a different measure.")
+        level = {"districts": "district", "blocks": "block"}.get(arguments.get("level"), arguments.get("level"))
+        level = level or "district"
+        if level not in ("district", "block"):
+            return self._error(name, arguments, "level must be district or block.")
+        spec, slots, chosen, errors = self._selection_slots(arguments)
+        if errors:
+            return self._error(name, arguments, "; ".join(errors))
+        spec.update(task="screen", metrics=[c["metric"] for c in conditions], conditions=conditions, level=level,
+                    places=[])
+        area, note = str(arguments.get("area") or "").strip(), None
+        if area and area.casefold() not in _NO_STATE:
+            state = self._state(area)
+            if state is None:
+                return self._error(name, arguments, f"\"{area}\" is not a published state; give a state or leave "
+                                                    "area out for all of India.")
+            spec["state"] = state
+            note = (f"I read \"{area}\" as {state}." if state.casefold() != area.casefold()
+                    else self._reading_note(state=state))
+        elif level == "block":
+            return self._error(name, arguments, "A block screen needs a state as area.")
+        return self._run_plan(name, arguments, spec, slots, question, chosen=tuple(chosen), place_note=note)
 
 
 def plain_table(columns: list[str], rows: list[dict[str, Any]]) -> str:

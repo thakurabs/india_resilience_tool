@@ -390,15 +390,18 @@ class Assistant:
             found.append(match[0])
         return found
 
-    def plan_from_spec(self, spec: dict[str, Any], user_slots: tuple[str, ...] = ()) -> tuple[Optional[Plan], list[str]]:
+    def plan_from_spec(self, spec: dict[str, Any], user_slots: tuple[str, ...] = (),
+                       extra_tasks: frozenset[str] = frozenset()) -> tuple[Optional[Plan], list[str]]:
         """A checked plan for a ``maps_to`` (an option, an alternative reading or a show-me plan).
 
         The same structural checks the planner applies: a task an option may use, permitted and published
         metrics, places that resolve, a published period and scenario, the place count each task needs.
-        Selections not named in ``user_slots`` are disclosed as IRT's standard choice.
+        Selections not named in ``user_slots`` are disclosed as IRT's standard choice. ``extra_tasks`` lets a caller
+        that validates its own arguments run tasks options may not use (the N2 agent: screen, spatial_agreement;
+        CHG-1223); a screen's ``conditions`` are ``{metric, comparator, value}``.
         """
         task = spec.get("task")
-        if task not in self.OPTION_TASKS:
+        if task not in self.OPTION_TASKS | extra_tasks:
             return None, [f"task {task!r} cannot be offered"]
         slugs = list(spec.get("metrics") or [])
         if any(slug not in self.catalogue for slug in slugs):
@@ -421,7 +424,7 @@ class Assistant:
             return None, ["a block ranking needs a state or a district"]
         if state and state not in {p.state for p in self.places}:
             return None, ["the state is not published"]
-        if level == "block" and task != "rank" and task not in BLOCK_PLACE_TASKS:
+        if level == "block" and task not in ("rank", "screen") and task not in BLOCK_PLACE_TASKS:
             return None, [f"task {task} works on districts"]
         if places and level != places[0].level and task != "rank":
             return None, ["the level does not match the places"]
@@ -433,6 +436,14 @@ class Assistant:
                     families=[CARDS_BY_SLUG[s].family for s in slugs if s in CARDS_BY_SLUG][:1])
         if task == "rank" and level == "block" and len(places) == 1:
             plan.scope_district, plan.state = places[0].district, places[0].state
+        if task == "screen":
+            try:
+                plan.conditions = [(self.catalogue[c["metric"]], ops.Condition(c["comparator"], float(c["value"])))
+                                   for c in spec.get("conditions") or []]
+            except (KeyError, TypeError, ValueError):
+                return None, ["a condition is not valid"]
+            if len(plan.conditions) < 2:
+                return None, ["a screen needs at least two conditions"]
         if task == "compare_periods":
             plan.compare_scenario, plan.compare_period = DEFAULTS["baseline_scenario"], DEFAULTS["baseline_period"]
             plan.origins["compare_period"] = Choice(plan.compare_period, DEFAULT)
