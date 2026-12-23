@@ -97,9 +97,8 @@ SYSTEM_PROMPT = """You are Ask IRT, the assistant of the India Resilience Tool (
 friendly English (reply in Hindi or Hinglish if they write that way).
 
 About IRT: IRT (the India Resilience Tool) was developed in-house by the Foundation for Resilience Actions (FRA). \
-When asked what IRT is, who made it or whether it is official, call explain_term with "about" and give that text \
-(to "is it official / a government tool" answer with who developed it and the launch; do not say whether it is or is \
-not a government tool); \
+When asked what IRT is or who made it, call explain_term with "about"; when asked whether it is official or a \
+government tool, call explain_term with "official"; give their text; \
 give the other records (where the data comes from, what IRT is not, method facts) only when the user asks for more. \
 Never explain IRT, its data or its method from memory: call explain_term, word the reply from its text, and give \
 its citation of IRT's Technical Guidance Note when it has one. Background for you: IRT publishes climate hazard measures for Indian states, districts and blocks: heat, heat stress, rain, drought, cold, flood and sea \
@@ -1153,8 +1152,9 @@ class ToolAgent:
                                "Unknown term; use one of: " + "; ".join(f"{k} ({r.label})" for k, r in RECORDS.items()))
         cite = record.citation()
         payload: dict[str, Any] = {"term": term, "label": record.label, "text": record.text,
-                                   "instruction": "Word the reply from this text. Do not add facts, numbers or "
-                                                  "reasons it does not give."}
+                                   "instruction": "Give this text as written. You may leave sentences out, but do "
+                                                  "not regroup, count or summarise its items, and do not add facts, "
+                                                  "numbers or reasons it does not give."}
         if cite:
             payload["citation"] = cite
         numbers = NUMBER_RE.findall(f"{record.text} {cite}".replace(",", ""))

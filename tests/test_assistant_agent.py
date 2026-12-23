@@ -1067,6 +1067,18 @@ def test_about_irt_comes_from_the_reviewed_record_and_its_numbers_pass(bundle: P
     assert "Mallu Bhatti Vikramarka" in ABOUT.text and "official" not in ABOUT.text and "government" not in ABOUT.text
 
 
+def test_is_it_official_has_its_own_reviewed_answer(bundle: Path) -> None:
+    # User 2026-12-23: IRT is not a government tool; say it was developed in-house by FRA (a live reply had said
+    # "I can't say whether it is or is not a government tool").
+    from india_resilience_tool.assistant.about import RECORDS
+    assert RECORDS["official"].text == ("IRT is not a government tool. It was developed in-house by the Foundation "
+                                        "for Resilience Actions (FRA).")
+    agent, _ = _agent(bundle, [])
+    assert 'call explain_term with "official"' in agent.messages[0]["content"]
+    found = agent.run_tool("explain_term", {"term": "about_data"}).payload
+    assert "do not regroup, count or summarise its items" in found["instruction"]
+
+
 def test_the_spi_fitting_period_is_explained_with_its_citation(bundle: Path) -> None:
     # Persona run 1 regression (PD-07): the assistant said the SPI fitting period was not published. The reviewed
     # record follows the Technical Guidance Note (user, 2026-12-23) and cites it under the reply.

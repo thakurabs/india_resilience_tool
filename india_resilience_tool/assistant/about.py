@@ -44,6 +44,10 @@ ABOUT = Record(
 
 RECORDS: dict[str, Record] = {
     "about": ABOUT,
+    # User 2026-12-23: "it is definitely not a government tool ... it should say developed in house by FRA".
+    "official": Record(
+        "Is IRT a government tool?",
+        "IRT is not a government tool. It was developed in-house by the Foundation for Resilience Actions (FRA)."),
     "about_data": Record(
         "Where IRT's data comes from",
         "Most measures come from 24 global climate models (CMIP6), in NASA's downscaled version (NEX-GDDP-CMIP6) on a "

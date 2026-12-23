@@ -126,5 +126,9 @@ Decided (user, 2026-12-23):
 - SPI (F4): follow the TGN (1990-2010).
 - The live documentation is the final TGN and the method source the assistant cites.
 - Citation form: "IRT's Technical Guidance Note, §4.3 (irt.resilience.org.in/technical-documentation)".
-- "Is IRT official?" (a persona trait: users ask whether it is a government tool): the assistant answers with who
-  developed it and the launch, and does not call it a government tool or say it is endorsed by a government.
+- "Is IRT official / a government tool?" (user, 2026-12-23, after a live reply said "I can't say whether it is or is
+  not a government tool"): the record `official` reads "IRT is not a government tool. It was developed in-house by
+  the Foundation for Resilience Actions (FRA)."
+- Records are given as written: sentences may be left out, items are not regrouped, counted or summarised (a live
+  reply put the data paragraph's last two sentences under "Two measures come from elsewhere"; river flooding alone
+  has two measures).
