@@ -1154,3 +1154,63 @@ def test_model_agreement_on_rankings_is_district_only(bundle: Path) -> None:
     agent, _ = _agent(bundle, [])
     outcome = agent.run_tool("rank_places", {"measure": SLUG, "area": "Alpha", "level": "block", "models_agree": True})
     assert outcome.error and "districts" in outcome.error
+
+
+# ----- CHG-1224 (phase 1 B6): write-ups written by code -------------------------------------------------------
+def test_template_sentences_read_the_table() -> None:
+    from india_resilience_tool.assistant import write_up as wu
+    def place(name, ref, fut):
+        return wu.PlaceSeries(name, name, [wu.Series("Heat-stress days in the sun (30 °C and above)", "days",
+                                                     {"1990-2010": ref, "2040-2060": fut}, {"2040-2060": fut - ref})])
+    note = wu.board_note("Plants", [place("A", 249.0, 271.5), place("B", 112.7, 157.2), place("C", 249.0, 280.0)],
+                         "ssp245", "2040-2060", ["5.4", "4.2"])
+    assert "Under intermediate emissions (SSP2-4.5), by 2040-2060 compared with 1990-2010" in note
+    assert "rise at all three places, by between 22.5 and 44.5 days a year" in note
+    assert "The largest increase is at B (+44.5 days a year); the highest level is at C (280.0 days a year)." in note
+    assert "| A | 249.0 → 271.5 (+22.5) |" in note and "not a risk score" in note
+    assert "IRT's Technical Guidance Note, §5.4, §4.2 (irt.resilience.org.in/technical-documentation)" in note
+    for banned in ("recommend", "should", "choose", "priorit"):
+        assert banned not in note.lower()
+
+
+def test_citizen_card_words_small_changes_and_split_models() -> None:
+    from india_resilience_tool.assistant import write_up as wu
+    card = wu.citizen_card("Rain", wu.PlaceSeries("Kamrup Metro, Assam", "Kamrup Metro", [
+        wu.Series("Wettest day of the year", "mm", {"1990-2010": 80.7, "2040-2060": 90.8}, {"2040-2060": 10.1},
+                  {"2040-2060": "21 of 24"}),
+        wu.Series("Very heavy rain days", "days", {"1990-2010": 54.3, "2040-2060": 55.3}, {"2040-2060": 1.0},
+                  {"2040-2060": "16 of 24"})]), "ssp245", "2040-2060")
+    assert "about 91 mm by 2040-2060, up from about 81 in 1990-2010 (+10). 21 of 24 climate models" in card
+    assert "Very heavy rain days stay about the same" in card and "The models are split (16 of 24" in card
+    assert "|" not in card and "what you should decide" in card
+
+
+def test_write_up_tool_shows_the_code_written_note_below_the_lead_in(bundle: Path) -> None:
+    agent, _ = _agent(bundle, [make_reply(tool_calls=[_call("write_up", format="board_note",
+                                                            places=["alpha|nagpur", "alpha|wardha"],
+                                                            measures=[SLUG], title="Depot screening")]),
+                               "Here is a note you can paste."])
+    answer = agent.ask("Please give me a short note for the board on Nagpur and Wardha.")
+    assert answer.text.startswith("Here is a note you can paste.\n\n**Depot screening**")
+    assert answer.text.count("**Depot screening**") == 1
+    assert "| Nagpur, Alpha |" in answer.text and not answer.unverified_numbers
+    assert "**Depot screening**" in agent.messages[-1]["content"]  # the note stays in the history
+
+
+def test_write_up_refuses_wrong_shapes(bundle: Path) -> None:
+    agent, _ = _agent(bundle, [])
+    assert "needs 2-10" in agent.run_tool("write_up", {"format": "board_note", "places": ["alpha|nagpur"],
+                                                       "measures": [SLUG]}).error
+    assert "format must be" in agent.run_tool("write_up", {"format": "essay", "places": [], "measures": []}).error
+    memo = agent.run_tool("write_up", {"format": "memo", "places": ["alpha|nagpur"], "measures": [SLUG]})
+    assert memo.error is None and "| 1990-2010 (reference) |" in memo.document and "Models showing an increase" in memo.document
+
+
+def test_a_write_up_is_shown_once_even_when_called_again_or_pasted(bundle: Path) -> None:
+    # Live check 2026-12-23: the model called write_up five times and pasted the card; it showed five times.
+    call = _call("write_up", format="citizen_card", places=["alpha|nagpur"], measures=[SLUG], title="Heat card")
+    agent, _ = _agent(bundle, [make_reply(tool_calls=[call]), make_reply(tool_calls=[call]),
+                               "Here is your card.\n\n**Heat card**\n\n- pasted copy"])
+    answer = agent.ask("a simple card on heat in nagpur please")
+    assert answer.text.count("**Heat card**") == 1 and "pasted copy" not in answer.text
+    assert answer.text.startswith("Here is your card.")

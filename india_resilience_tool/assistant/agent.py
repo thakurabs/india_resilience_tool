@@ -40,6 +40,7 @@ from india_resilience_tool.assistant.llm import ModelError, ModelReply
 from india_resilience_tool.assistant.loop import NUMBER_RE, Answer, Assistant
 from india_resilience_tool.assistant.metric_cards import CARDS_BY_SLUG
 from india_resilience_tool.assistant.sites import BLOCK_NOTE, Site, numbers_in_words, same_block_notes
+from india_resilience_tool.assistant import terms, write_up as wu
 from india_resilience_tool.utils.naming import alias, normalize_name
 
 #: Guardrail 5: at most this many tool calls in one turn, and this much wall time.
@@ -161,6 +162,8 @@ class ToolOutcome:
     table: Optional[dict[str, Any]] = None
     #: CHG-1222: (value, unit) pairs written in a reviewed text, which pass as written.
     quoted: list[tuple[float, str]] = field(default_factory=list)
+    #: CHG-1224: a write-up written by code, shown below the model's reply as it is.
+    document: Optional[str] = None
     result: Any = None
     plan: Any = None
     error: Optional[str] = None
@@ -395,6 +398,23 @@ class ToolAgent:
                                                     "models agree on which districts change most"},
                     "scenario": scenario, "period": period, "time_words": time_words}}}},
             {"type": "function", "function": {
+                "name": "write_up",
+                "description": "A note the user can paste, written by code: board_note (2-10 places, 1-2 measures: "
+                               "a paragraph and a small table, reference vs one future period), memo (one district "
+                               "or block, one measure, every period; optional block ranking), citizen_card (one "
+                               "place, 1-2 measures, plain bullets). Use it when the user asks for a note, memo, "
+                               "briefing or summary to use.",
+                "parameters": {"type": "object", "required": ["format", "places", "measures"], "properties": {
+                    "format": {"type": "string", "enum": ["board_note", "memo", "citizen_card"]},
+                    "places": {"type": "array", "items": {"type": "string"},
+                               "description": "Place ids from find_places (sites too)"},
+                    "measures": {"type": "array", "items": {"type": "string", "enum": list(self.catalogue)}},
+                    "title": {"type": "string", "description": "A short title in the user's terms"},
+                    "rank_blocks": {"type": "boolean", "description": "memo for a district: add its block ranking"},
+                    "not_published": {"type": "array", "items": {"type": "string", "enum": list(wu.NOT_PUBLISHED)},
+                                      "description": "Things the user asked for that IRT does not publish"},
+                    "scenario": scenario, "period": period}}}},
+            {"type": "function", "function": {
                 "name": "screen_places",
                 "description": "Districts or blocks that meet every one of 2-4 conditions the user stated, each a "
                                "cutoff on a different measure (for example at least 30 heatwave days and an aridity "
@@ -579,7 +599,7 @@ class ToolAgent:
                 trace: list[dict[str, Any]], started: float, *, turn_start: int, question: str) -> Answer:
         ran = [o for o in outcomes if o.error is None]
         notes: list[str] = []
-        if not text:
+        if not text and not any(o.document for o in ran):  # CHG-1224: a write-up stands without a lead-in
             findings = [o.finding for o in ran if o.finding]
             if findings:
                 text = "\n\n".join(findings)
@@ -596,6 +616,16 @@ class ToolAgent:
                 # copied on the next turn (P0-04.3, Qwen). CHG-1190: the user's message stays, or an answer to a
                 # clarifying question is lost (P0-12.2 "CG", GPT-OSS).
                 del self.messages[turn_start + 1:]
+        documents = list(dict.fromkeys(o.document for o in ran if o.document))
+        for document in documents:  # a copy the model pasted into its lead-in is cut, the code's copy is shown
+            title = document.split("\n", 1)[0]
+            if title and title in text:
+                text = text[:text.index(title)].rstrip()
+        if documents:
+            # CHG-1224: a write-up is shown as code wrote it, after the model's lead-in, and stays in the history.
+            text = "\n\n".join([text, *documents]) if text else "\n\n".join(documents)
+            if self.messages and self.messages[-1]["role"] == "assistant":
+                self.messages[-1] = {"role": "assistant", "content": text}
         groups = [(o, list(dict.fromkeys(o.pass_on))) for o in ran if o.pass_on]
         if len(groups) == 1:
             text = f"{text}\n\n**Based on**\n" + "\n".join(f"- {line}" for line in groups[0][1])
@@ -626,7 +656,8 @@ class ToolAgent:
         handlers = {"find_places": self._find_places, "place_profile": self._place_profile,
                     "rank_places": self._rank_places, "compare_places": self._compare_places,
                     "change_over_time": self._change_over_time, "list_measures": self._list_measures,
-                    "explain_term": self._explain_term, "screen_places": self._screen_places}
+                    "explain_term": self._explain_term, "screen_places": self._screen_places,
+                    "write_up": self._write_up}
         arguments = arguments if isinstance(arguments, dict) else {}
         if name not in handlers:
             return self._error(name, arguments, f"Unknown tool {name!r}; use one of {sorted(handlers)}.")
@@ -1481,6 +1512,109 @@ class ToolAgent:
             spec["task"] = "spatial_agreement"
         return self._run_plan("rank_places", arguments, spec, slots, question, chosen=tuple(chosen), limit=limit,
                               place_note=note)
+
+    def _write_up(self, arguments: dict[str, Any], question: str) -> ToolOutcome:
+        """A board note, memo or citizen card written by code from the published values (phase 1 B6, CHG-1224).
+
+        Each series comes from the ``change_over_time`` tool and a memo's ranking from ``rank_places``, so the
+        values are those the other tools return; ``write_up.py`` fills fixed templates (formats approved by the user
+        on 2026-12-23). The text is shown below the model's lead-in as it is.
+        """
+        name = "write_up"
+        kind = arguments.get("format")
+        limits = {"board_note": ((2, 10), (1, 2)), "memo": ((1, 1), (1, 1)), "citizen_card": ((1, 1), (1, 2))}
+        if kind not in limits:
+            return self._error(name, arguments, "format must be board_note, memo or citizen_card.")
+        places, measures = arguments.get("places") or [], arguments.get("measures") or []
+        (lo_p, hi_p), (lo_m, hi_m) = limits[kind]
+        if not (isinstance(places, list) and lo_p <= len(places) <= hi_p):
+            return self._error(name, arguments, f"{kind} needs {lo_p}-{hi_p} place(s).")
+        if not (isinstance(measures, list) and lo_m <= len(measures) <= hi_m) or any(m not in self.catalogue
+                                                                                      for m in measures):
+            return self._error(name, arguments, f"{kind} needs {lo_m}-{hi_m} measure id(s) from the list.")
+        scenario = normalise_scenario(arguments.get("scenario")) or DEFAULTS["scenario"]
+        period = normalise_period(arguments.get("period")) or DEFAULTS["period"]
+        if period not in FUTURE_PERIODS:
+            return self._error(name, arguments, f"period must be one of {list(FUTURE_PERIODS)}.")
+        label = wu.SCENARIO_WORDS.get(scenario, scenario).split("(")[-1].rstrip(")")  # "SSP2-4.5"
+        not_published = [k for k in arguments.get("not_published") or [] if k in wu.NOT_PUBLISHED]
+        facts, allowed, series_by_place = [], [], []
+        for raw in places:
+            place, labels, options = self._place(str(raw))
+            if place is None:
+                return self._error(name, arguments, f"No published place matches \"{raw}\"; use find_places.")
+            site = self.sites.get(place.key)
+            if place.block:
+                where = f"{place.block} block, {place.district}"
+            else:
+                where = f"{place.district}, {place.state}"
+            row_label = (f"{site}, {where}" if "(" in site else f"{site} ({where})") if site else where
+            series = []
+            for slug in measures:
+                outcome = self._change_over_time({"place": place.key, "measure": slug, "scenarios": [scenario]},
+                                                 question)
+                if outcome.error:
+                    return self._error(name, arguments, f"{self.catalogue[slug].name} for {place.label}: "
+                                                        f"{outcome.error}")
+                facts += outcome.facts
+                allowed += outcome.allowed
+                values, changes, models = {}, {}, {}
+                for row in outcome.payload.get("rows") or []:
+                    p = str(row.get("period") or "").replace(" (reference)", "")
+                    if row.get(label) is None:
+                        continue
+                    values[p] = float(row[label])
+                    if row.get(f"change, {label}") is not None:
+                        changes[p] = float(row[f"change, {label}"])
+                    if row.get(f"models showing an increase, {label}"):
+                        models[p] = str(row[f"models showing an increase, {label}"])
+                if wu.REFERENCE not in values or period not in values:
+                    return self._error(name, arguments, f"{self.catalogue[slug].name} has no 1990-2010 and {period} "
+                                                        f"values for {place.label}; a write-up needs both.")
+                entry = self.catalogue[slug]
+                card = CARDS_BY_SLUG.get(slug)
+                series.append(wu.Series(entry.name, _units(entry), values, changes, models,
+                                        lower_is_worse=not entry.higher_is_worse,
+                                        drought=bool(card and card.family in ("drought", "wet and dry spells"))))
+            series_by_place.append((place, wu.PlaceSeries(row_label, site or (place.block or place.district),
+                                                          series, is_site=bool(site))))
+        sections = [x for slug in measures for x in terms.metric_sections(slug)] + ["4.2", "4.3"]
+        title = str(arguments.get("title") or "").strip()
+        names = " and ".join(wu._lower_first(self.catalogue[m].name) for m in measures)
+        if kind == "board_note":
+            text = wu.board_note(title or f"Climate hazard screening: {names}", [ps for _, ps in series_by_place],
+                                 scenario, period, sections, not_published)
+        elif kind == "memo":
+            place, ps = series_by_place[0]
+            ranking = None
+            if arguments.get("rank_blocks") and not place.block:
+                ranked = self._rank_places({"measure": measures[0], "area": place.district, "level": "block",
+                                            "limit": MAX_RANK_LIMIT, "scenario": scenario, "period": period},
+                                           question)
+                if ranked.error is None and ranked.result is not None and ranked.result.rows:
+                    facts += ranked.facts
+                    allowed += ranked.allowed
+                    rows = ranked.result.rows
+                    spread, count = (ranked.result.facts.get("block_spread"),
+                                     ranked.result.facts.get("block_spread_count"))
+                    unit = _units(self.catalogue[measures[0]])
+                    ranking = (f"Blocks, {period}: {wu._lower_first(self.catalogue[measures[0]].name)}, "
+                               + ("highest first" if self.catalogue[measures[0]].higher_is_worse else "lowest first"),
+                               [(str(r["block"]), float(r["value"])) for r in rows],
+                               (f"The top {count} blocks are within {spread:g} {unit} of each other."
+                                if spread is not None and count else None))
+            text = wu.memo(title or f"{self.catalogue[measures[0]].name} in {ps.label}", ps, scenario, period,
+                           sections, ranking, not_published)
+        else:
+            place, ps = series_by_place[0]
+            text = wu.citizen_card(title or f"{names.capitalize()} in {ps.label}: what the climate models show", ps,
+                                   scenario, period, not_published)
+        # Live check 2026-12-23: with only {"written": true} the model called write_up five times in one reply.
+        return ToolOutcome(name, arguments, {"format": kind, "write_up": text,
+                                             "instruction": "Done: code shows this write-up below your reply exactly "
+                                                            "as here. Do not call write_up again for it and do not "
+                                                            "paste it; write one short sentence introducing it."},
+                           allowed=allowed, facts=facts, document=text)
 
     def _screen_places(self, arguments: dict[str, Any], question: str) -> ToolOutcome:
         """Places meeting every user-stated condition (phase 1 B5, CHG-1223; ``ops.screen_metrics``).
