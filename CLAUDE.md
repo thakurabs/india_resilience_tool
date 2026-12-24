@@ -27,6 +27,11 @@ Apply the closest `CLAUDE.md` alongside the applicable `AGENTS.md`.
   end or pause the session, such as "wrap up", "handoff", or "stop here for
   today". `/quit` and `/new` never reach Claude, so a handoff must be
   requested in chat before using them.
+- Save every artifact you publish (page, design canvas, mockup, deck) on disk
+  under `docs/artifacts/<short_name>/`, or `docs/presentations/<name>/` for
+  decks, and publish from those files rather than the scratchpad. Add a
+  `README.md` with the title, artifact URL and slug. Before a republish,
+  update the disk copy first so the two match.
 - At master publication, `IRT_ROSTER_GATE` defaults to `warn`, which drops
   stale admin rows and logs them. `strict` blocks affected masters and fails
   the run after clean bundles publish. `off` disables the gate. Unrecognized
