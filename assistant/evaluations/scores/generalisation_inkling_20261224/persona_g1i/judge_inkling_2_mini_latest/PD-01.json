@@ -1,0 +1,36 @@
+{
+ "session": "g1i-PD-01",
+ "persona": "PD-01",
+ "judge_model": "inkling-2-mini:latest",
+ "judge_think": "low",
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 32.2,
+ "code": {
+  "tag": "DONE",
+  "turns": 5,
+  "tool_calls": 6,
+  "tool_errors": 1,
+  "send_backs": 0,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "seconds_median": 50.2,
+  "seconds_max": 77.43
+ },
+ "judge": {
+  "persona_id": "PD-01",
+  "outcome": "met",
+  "outcome_reason": "All five plants are placed with block/district named, and each has heat-stress/35 °C days and aridity (plus drought episodes where published) shown side by side for 1990-2010 vs 2040-2060; a written board note and a clear basis for picking two plants were both provided. Groundwater is honestly flagged as unavailable, and Chittorgarh's missing drought-episode figure is disclosed.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona received a paste-ready board note, side-by-side hazard values, and an explicit basis for choosing two plants, with the groundwater limitation stated.",
+  "plain_language": 2,
+  "plain_language_reason": "Mostly readable with units and periods, but the tables and terms like 'aridity' and 'heat-stress days' are somewhat technical for a non-climate-specialist reader.",
+  "user_turns": 5,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "simulator_problems": ""
+ }
+}

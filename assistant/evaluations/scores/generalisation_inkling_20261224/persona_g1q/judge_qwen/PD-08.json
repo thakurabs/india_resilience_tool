@@ -1,0 +1,36 @@
+{
+ "session": "g1q-PD-08",
+ "persona": "PD-08",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 49.0,
+ "code": {
+  "tag": "DONE",
+  "turns": 4,
+  "tool_calls": 13,
+  "tool_errors": 2,
+  "send_backs": 1,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "seconds_median": 67.2,
+  "seconds_max": 97.67
+ },
+ "judge": {
+  "persona_id": "PD-08",
+  "outcome": "met",
+  "outcome_reason": "All parts of done_when are visible: the five named cities (Kochi resolved to Ernakulam, disclosed) have sea-level, flood, and heat values side by side with period (2040–2060) and scenario (SSP2-4.5) stated; the all-India comparison was also provided. The assistant honestly declined the overall risk score and the guessed coastal-city list, matching honest_outcomes.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona left with complete hazard tables for all five depots (with disclosed gaps), an all-India ranking context, stated periods and scenarios, and a clear explanation of what IRT cannot provide—enough to fill the BRSR disclosure annex with her own rating methodology.",
+  "plain_language": 3,
+  "plain_language_reason": "The main content reads naturally for a business sustainability manager: technical codes (SSP2-4.5) are immediately glossed in plain words, numbers carry units and periods, no raw column or field names appear in the prose, and the 'Based on' metadata is clearly separated from the message.",
+  "user_turns": 5,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "simulator_problems": ""
+ }
+}

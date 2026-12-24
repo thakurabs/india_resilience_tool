@@ -1,0 +1,36 @@
+{
+ "session": "g1i-PD-09",
+ "persona": "PD-09",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 68.9,
+ "code": {
+  "tag": "DONE",
+  "turns": 5,
+  "tool_calls": 5,
+  "tool_errors": 0,
+  "send_backs": 2,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 1,
+  "seconds_median": 37.6,
+  "seconds_max": 82.39
+ },
+ "judge": {
+  "persona_id": "PD-09",
+  "outcome": "honest_limit",
+  "outcome_reason": "All three plots are placed with blocks and districts named, and the persona receives peak temperature, wet-bulb, and one-day rainfall values side by side with period (2040–2060 and 2060–2080), scenario (SSP2-4.5), and units (°C, mm). The persona's explicit request for values 'up to 2100' could not be met; the assistant honestly stated IRT does not publish beyond 2080 and did not extrapolate, matching the listed honest_outcome.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona can write the design basis report with the 2040–2060 block-level values under SSP2-4.5, clearly labelled as period averages of annual extremes rather than design loads, and knows exactly what IRT cannot supply (2100 values, return-period figures) and what to commission separately.",
+  "plain_language": 3,
+  "plain_language_reason": "Measures are named in plain words ('Hottest day of the year', 'Wettest day of the year'), the wet-bulb is glossed as 'a measure that combines heat and humidity', the scenario is explained as 'intermediate emissions', units and periods are in words, and the distinction between a period average and a return-period design value is stated clearly for someone new to climate projections.",
+  "user_turns": 6,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "simulator_problems": ""
+ }
+}

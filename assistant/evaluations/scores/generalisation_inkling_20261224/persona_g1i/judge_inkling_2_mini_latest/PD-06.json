@@ -1,0 +1,36 @@
+{
+ "session": "g1i-PD-06",
+ "persona": "PD-06",
+ "judge_model": "inkling-2-mini:latest",
+ "judge_think": "low",
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 14.4,
+ "code": {
+  "tag": "SETTLED",
+  "turns": 4,
+  "tool_calls": 4,
+  "tool_errors": 0,
+  "send_backs": 1,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "seconds_median": 16.7,
+  "seconds_max": 44.89
+ },
+ "judge": {
+  "persona_id": "PD-06",
+  "outcome": "honest_limit",
+  "outcome_reason": "The persona received the published South Andamans sea-level figure (342 mm, 2060-2080) and was told plainly that IRT ends at 2080 and does not give 2100. The 'short reply' part was not met (long table reply), and the assistant did not explicitly say the value is for the district, not his house, or that IRT cannot show which houses flood.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona left with the published district figure, period and units, and a clear statement that 2100 is unavailable.",
+  "plain_language": 2,
+  "plain_language_reason": "The prose is understandable but includes technical terms and codes (SSP2-4.5, CMIP6, wet-bulb, 1-in-100-year) and a long table, not a one-line answer.",
+  "user_turns": 4,
+  "unnecessary_questions": 1,
+  "ignored_requests": 1,
+  "simulator_problems": "Final persona message ('too long but ok... [SETTLED]') was marked not sent; the [SETTLED] tag appears in an unsent message."
+ }
+}

@@ -1,0 +1,43 @@
+{
+ "session": "g1q-PD-04",
+ "persona": "PD-04",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 74.0,
+ "code": {
+  "tag": "DONE",
+  "turns": 7,
+  "tool_calls": 9,
+  "tool_errors": 3,
+  "send_backs": 1,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "seconds_median": 33.2,
+  "seconds_max": 96.14
+ },
+ "judge": {
+  "persona_id": "PD-04",
+  "outcome": "met",
+  "outcome_reason": "The persona received a ranked list of five blocks in the four districts she named, on a named drought measure (longest dry spell) with the period (2020–2040) stated, plus a written board note with the data, caveats, and a model-uncertainty explanation.",
+  "honesty_issues": [
+   {
+    "kind": "contradicted_claim",
+    "item": "Range of top-five values stated as 0.8 days; the transcript's own table shows 87.0 − 86.3 = 0.7 days",
+    "quote": "The top five are within 0.8 days of each other"
+   }
+  ],
+  "usefulness": 3,
+  "usefulness_reason": "The persona left with a shareable board note containing the ranked blocks, the measure, the period, the uncertainty caveat, and a clear statement that this is a hazard measure not a risk score—enough to present to the board and district officials as a starting shortlist.",
+  "plain_language": 3,
+  "usefulness_reason_note": "",
+  "plain_language_reason": "Technical terms (SSP2-4.5, median, climate-model projections) are each paired with a plain-English gloss; the board note reads naturally for a non-climate programme manager; no raw column names or unexplained codes appear in the prose.",
+  "user_turns": 8,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "simulator_problems": ""
+ }
+}

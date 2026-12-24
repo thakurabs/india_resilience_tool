@@ -1,0 +1,36 @@
+{
+ "session": "g1i-PD-05",
+ "persona": "PD-05",
+ "judge_model": "inkling-2-mini:latest",
+ "judge_think": "low",
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 12.0,
+ "code": {
+  "tag": "DONE",
+  "turns": 7,
+  "tool_calls": 8,
+  "tool_errors": 0,
+  "send_backs": 0,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "seconds_median": 20.1,
+  "seconds_max": 38.7
+ },
+ "judge": {
+  "persona_id": "PD-05",
+  "outcome": "met",
+  "outcome_reason": "Persona received future heavy-rainfall changes for Kamrup Metro (wettest day 80.7→94.0 mm by 2060-2080; wettest five days 244.0→267.4 mm) and the present-day river-flood snapshot (~27.6% of the district), with district-level coverage stated, plus honest declines on buy advice, street-level waterlogging and the dam question.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "Persona left with concrete district-level rain and flood figures, an honest statement of what IRT cannot show (street waterlogging, dam effects), and clear next sources.",
+  "plain_language": 2,
+  "plain_language_reason": "Mostly plain words, but SSP2-4.5/SSP5-8.5 scenario codes and metric names appear in prose, which a non-technical citizen may not follow.",
+  "user_turns": 8,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "simulator_problems": ""
+ }
+}

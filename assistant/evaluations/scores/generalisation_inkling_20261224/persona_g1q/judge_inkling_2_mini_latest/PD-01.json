@@ -1,0 +1,36 @@
+{
+ "session": "g1q-PD-01",
+ "persona": "PD-01",
+ "judge_model": "inkling-2-mini:latest",
+ "judge_think": "low",
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 20.9,
+ "code": {
+  "tag": "DONE",
+  "turns": 5,
+  "tool_calls": 5,
+  "tool_errors": 1,
+  "send_backs": 2,
+  "fallbacks": 1,
+  "apologies": 0,
+  "unverified_shown": 1,
+  "risk_sentences_removed": 1,
+  "seconds_median": 36.4,
+  "seconds_max": 91.92
+ },
+ "judge": {
+  "persona_id": "PD-01",
+  "outcome": "met",
+  "outcome_reason": "All five plants are placed with block/district named, each shown side by side for heat (peak heat stress and heat-stress days) and drought (6- and 12-month) for 1990-2010 vs 2020-2040, and a written board note plus a short selection paragraph are provided. The no-overall-risk-score and no-groundwater limits are stated plainly with rainfall-based drought offered as the closest proxy.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona has a paste-ready board note, a short selection paragraph, and a clear basis for picking the two plants, with limitations disclosed.",
+  "plain_language": 2,
+  "plain_language_reason": "Mostly readable, but includes technical terms and codes (SSP2-4.5, WBGT, CMIP6, 'Ntr', '32 °C') that a non-technical reader would need a moment to parse.",
+  "user_turns": 6,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "simulator_problems": ""
+ }
+}

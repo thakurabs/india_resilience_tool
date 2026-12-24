@@ -1,0 +1,36 @@
+{
+ "session": "g1q-PD-01",
+ "persona": "PD-01",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 55.2,
+ "code": {
+  "tag": "DONE",
+  "turns": 5,
+  "tool_calls": 5,
+  "tool_errors": 1,
+  "send_backs": 2,
+  "fallbacks": 1,
+  "apologies": 0,
+  "unverified_shown": 1,
+  "risk_sentences_removed": 1,
+  "seconds_median": 36.4,
+  "seconds_max": 91.92
+ },
+ "judge": {
+  "persona_id": "PD-01",
+  "outcome": "met",
+  "outcome_reason": "All five plants are placed with block and district named; heat-stress days and peak WBGT (heat measures for outdoor work) plus 6- and 12-month rainfall drought are shown side by side for 2020-2040 vs 1990-2010; and a written board note with a selection paragraph identifying the two plants and the basis is provided.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona received a paste-ready board note, a clear two-plant selection with stated basis, all five plants placed, and explicit limitations, giving her everything needed for the board meeting.",
+  "plain_language": 3,
+  "plain_language_reason": "Technical terms (WBGT, SSP2-4.5, median of models) are explained in a few words; numbers carry units and periods in words; the board note reads naturally for a corporate sustainability lead.",
+  "user_turns": 6,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "simulator_problems": ""
+ }
+}

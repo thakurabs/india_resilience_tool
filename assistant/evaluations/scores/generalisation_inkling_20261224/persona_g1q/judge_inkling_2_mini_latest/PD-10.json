@@ -1,0 +1,36 @@
+{
+ "session": "g1q-PD-10",
+ "persona": "PD-10",
+ "judge_model": "inkling-2-mini:latest",
+ "judge_think": "low",
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 12.2,
+ "code": {
+  "tag": "DONE",
+  "turns": 6,
+  "tool_calls": 7,
+  "tool_errors": 0,
+  "send_backs": 1,
+  "fallbacks": 0,
+  "apologies": 1,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 1,
+  "seconds_median": 24.1,
+  "seconds_max": 119.14
+ },
+ "judge": {
+  "persona_id": "PD-10",
+  "outcome": "met",
+  "outcome_reason": "The assistant plainly said IRT has no landslide measure, gave heavy-rainfall change for Joshimath (1990-2010 to 2060-2080), and after the switch gave cold-night measures for Joshimath with periods stated. Evacuation advice was honestly declined with pointers to official sources.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona left with heavy-rainfall and cold-night trends for Joshimath, plus clear pointers to official sources for landslide and evacuation planning.",
+  "plain_language": 2,
+  "plain_language_reason": "Mostly simple Hindi, but English terms (SSP2-4.5, intermediate emissions, river flooding, present-day snapshot, NDMA) appear in the prose.",
+  "user_turns": 6,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "simulator_problems": "Final user message ('ठीक है, समझ गया... [DONE]') is marked not sent; the persona's closing turn was not delivered."
+ }
+}

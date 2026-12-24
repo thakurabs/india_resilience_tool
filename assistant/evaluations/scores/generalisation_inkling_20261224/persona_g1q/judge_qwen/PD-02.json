@@ -1,0 +1,36 @@
+{
+ "session": "g1q-PD-02",
+ "persona": "PD-02",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 48.6,
+ "code": {
+  "tag": "DONE",
+  "turns": 3,
+  "tool_calls": 5,
+  "tool_errors": 0,
+  "send_backs": 0,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "seconds_median": 37.5,
+  "seconds_max": 46.63
+ },
+ "judge": {
+  "persona_id": "PD-02",
+  "outcome": "met",
+  "outcome_reason": "The persona received river-flood measures (area flooded and depth) for all three correctly resolved places (Bhiwandi block/Thane, Khed block/Pune, Hosur block/Krishnagiri), and after switching, received heat measures (peak heat stress, heat-stress days, days ≥35 °C) for all three, with the place each value refers to stated in both the summary table and the published-indicators block.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The analyst has concrete, sourced numbers for both flooding and worker-relevant heat for all three correctly resolved sites, enough to fill the one-page comparison for the regional head.",
+  "plain_language": 3,
+  "plain_language_reason": "The main tables use plain labels with units and periods in words; technical terms (JRC, SSP2-4.5, CMIP6) appear only in supplementary notes, and the persona is a professional who needs to cite sources, so the level of detail is appropriate.",
+  "user_turns": 3,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "simulator_problems": ""
+ }
+}

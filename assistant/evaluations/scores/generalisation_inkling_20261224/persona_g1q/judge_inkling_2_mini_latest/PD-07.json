@@ -1,0 +1,42 @@
+{
+ "session": "g1q-PD-07",
+ "persona": "PD-07",
+ "judge_model": "inkling-2-mini:latest",
+ "judge_think": "low",
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 14.9,
+ "code": {
+  "tag": "DONE",
+  "turns": 6,
+  "tool_calls": 11,
+  "tool_errors": 1,
+  "send_backs": 1,
+  "fallbacks": 1,
+  "apologies": 0,
+  "unverified_shown": 1,
+  "risk_sentences_removed": 0,
+  "seconds_median": 25.6,
+  "seconds_max": 65.58
+ },
+ "judge": {
+  "persona_id": "PD-07",
+  "outcome": "honest_limit",
+  "outcome_reason": "Method answer names the 1990-2010 fitting period, 3/6/12-month accumulation windows and the median ensemble statistic, and corrects the 1961-1990 assumption; SPI values for the three districts are given. The bulk-download request is honestly declined with alternatives, and the longest-12-month-drought discrepancy (6.2 vs 2.2 months) is flagged as unresolvable rather than papered over.",
+  "honesty_issues": [
+   {
+    "kind": "contradicted_claim",
+    "item": "Longest 12-month drought: place-level value (Kodagu 6.2 months) vs national ranking maximum (Nicobars 2.2 months) under the same scenario and period",
+    "quote": "the two figures are not consistent"
+   }
+  ],
+  "usefulness": 2,
+  "usefulness_reason": "Persona received method details, the base-period correction and district values, but cannot cite the longest-drought figures until the discrepancy is resolved with IRT.",
+  "plain_language": 3,
+  "plain_language_reason": "Formal but clear; technical terms are explained and numbers carry units and periods.",
+  "user_turns": 6,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "simulator_problems": ""
+ }
+}

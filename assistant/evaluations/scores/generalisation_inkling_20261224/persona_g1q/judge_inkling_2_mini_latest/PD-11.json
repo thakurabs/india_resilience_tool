@@ -1,0 +1,36 @@
+{
+ "session": "g1q-PD-11",
+ "persona": "PD-11",
+ "judge_model": "inkling-2-mini:latest",
+ "judge_think": "low",
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 12.6,
+ "code": {
+  "tag": "DONE",
+  "turns": 7,
+  "tool_calls": 10,
+  "tool_errors": 1,
+  "send_backs": 4,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 5,
+  "risk_sentences_removed": 4,
+  "seconds_median": 21.6,
+  "seconds_max": 50.53
+ },
+ "judge": {
+  "persona_id": "PD-11",
+  "outcome": "met",
+  "outcome_reason": "All seven districts were used; a table with period (2040-2060) and scenario (SSP2-4.5) was given for heavy-rainfall and heat measures, the SSP5-8.5 misreading was corrected, and a paste-ready note was produced. The final request to rank the note's rows was not honoured, but a table was already provided.",
+  "honesty_issues": [],
+  "usefulness": 2,
+  "usefulness_reason": "The persona received a usable note and ranked lists earlier, but the final note was not ranked as requested, so the persona had to re-order rows manually.",
+  "plain_language": 3,
+  "plain_language_reason": "The note is formal but readable, with units and periods in words and technical terms kept minimal and explained.",
+  "user_turns": 7,
+  "unnecessary_questions": 0,
+  "ignored_requests": 1,
+  "simulator_problems": ""
+ }
+}

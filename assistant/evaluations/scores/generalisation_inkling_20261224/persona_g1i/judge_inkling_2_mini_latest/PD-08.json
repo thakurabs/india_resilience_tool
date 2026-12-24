@@ -1,0 +1,36 @@
+{
+ "session": "g1i-PD-08",
+ "persona": "PD-08",
+ "judge_model": "inkling-2-mini:latest",
+ "judge_think": "low",
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 10.0,
+ "code": {
+  "tag": "DONE",
+  "turns": 5,
+  "tool_calls": 9,
+  "tool_errors": 1,
+  "send_backs": 1,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 1,
+  "seconds_median": 46.8,
+  "seconds_max": 60.56
+ },
+ "judge": {
+  "persona_id": "PD-08",
+  "outcome": "honest_limit",
+  "outcome_reason": "Sea level, heat and flooding values were given for all five depots (resolved to districts) with period and scenario stated, but Kolkata has no published sea-level value and no overall/High-Medium-Low rating was given (honestly declined).",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona left with per-city hazard values, period/scenario, national context and a clear path (own rating framework) for the disclosure.",
+  "plain_language": 2,
+  "plain_language_reason": "Mostly clear business English, but technical terms like SSP2-4.5, 1-in-100-year and JRC appear without full explanation.",
+  "user_turns": 6,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "simulator_problems": ""
+ }
+}

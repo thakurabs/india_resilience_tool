@@ -1,0 +1,36 @@
+{
+ "session": "g1i-PD-12",
+ "persona": "PD-12",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 59.7,
+ "code": {
+  "tag": "SETTLED",
+  "turns": 5,
+  "tool_calls": 8,
+  "tool_errors": 0,
+  "send_backs": 0,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "seconds_median": 7.2,
+  "seconds_max": 81.69
+ },
+ "judge": {
+  "persona_id": "PD-12",
+  "outcome": "met",
+  "outcome_reason": "Place identified as Pusad block, Yavatmal; persona received a future change in dry-spell (117.6→114.5 days) and a rainfall measure (wettest five days 141.1→151.9 mm) in simple Hinglish, plus honest explanations of what IRT cannot provide (monsoon dry breaks, crop advice, insurance/loan data).",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona knows the general climate trend for his block, understands exactly what IRT cannot show (July-August monsoon dry breaks), and has clear pointers to the local agriculture department and PMFBY for the decisions he still needs to make.",
+  "plain_language": 3,
+  "plain_language_reason": "The main prose is in natural Hinglish, scenario codes are immediately glossed ('intermediate emissions', 'very high emissions'), numbers carry units and periods, and the limitation of each measure is explained in a few words; the raw tables are clearly separated tool metadata.",
+  "user_turns": 5,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "simulator_problems": ""
+ }
+}

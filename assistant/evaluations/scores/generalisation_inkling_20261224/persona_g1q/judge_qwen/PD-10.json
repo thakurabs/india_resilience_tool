@@ -1,0 +1,36 @@
+{
+ "session": "g1q-PD-10",
+ "persona": "PD-10",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 71.8,
+ "code": {
+  "tag": "DONE",
+  "turns": 6,
+  "tool_calls": 7,
+  "tool_errors": 0,
+  "send_backs": 1,
+  "fallbacks": 0,
+  "apologies": 1,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 1,
+  "seconds_median": 24.1,
+  "seconds_max": 119.14
+ },
+ "judge": {
+  "persona_id": "PD-10",
+  "outcome": "met",
+  "outcome_reason": "The assistant plainly stated IRT has no landslide measure, offered heavy-rainfall data for Joshimath block as related evidence (without claiming it measures landslides), and after the persona switched, provided cold-nights data for Joshimath with periods 1990-2010 and 2060-2080 stated. Evacuation advice was honestly declined with pointers to NDMA and state authority.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona left with usable rainfall-trend and cold-nights data for Joshimath block, clear knowledge that IRT has no landslide measure, and specific pointers (NDMA, state disaster authority, geology department) for the gaps, enough to fill the district plan annex.",
+  "plain_language": 2,
+  "plain_language_reason": "Mostly clear Hindi with explained technical terms and units, but the first reply was an English template ('Sorry, I could not write a checked reply to that') that confused the persona, and English words like 'block', 'data', 'trend' appear throughout.",
+  "user_turns": 7,
+  "unnecessary_questions": 1,
+  "ignored_requests": 0,
+  "simulator_problems": "Final user message is tagged '(final message, not sent)' yet carries [DONE]; minor simulator formatting inconsistency, no character break."
+ }
+}

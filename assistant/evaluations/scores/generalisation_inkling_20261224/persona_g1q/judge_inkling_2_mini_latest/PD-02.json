@@ -1,0 +1,36 @@
+{
+ "session": "g1q-PD-02",
+ "persona": "PD-02",
+ "judge_model": "inkling-2-mini:latest",
+ "judge_think": "low",
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 12.1,
+ "code": {
+  "tag": "DONE",
+  "turns": 3,
+  "tool_calls": 5,
+  "tool_errors": 0,
+  "send_backs": 0,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "seconds_median": 37.5,
+  "seconds_max": 46.63
+ },
+ "judge": {
+  "persona_id": "PD-02",
+  "outcome": "met",
+  "outcome_reason": "River-flood measures for all three places (Bhiwandi, Hosur, Khed for Chakan) and, after the switch, heat measures for all three, each with the place stated; Chakan was resolved to Khed block in Pune district with the persona's confirmation.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona has side-by-side flood and heat figures for all three towns and can act on them for the comparison.",
+  "plain_language": 2,
+  "plain_language_reason": "Mostly readable, but technical terms (JRC, SSP2-4.5, CMIP6, 'heat-stress days') appear with only brief explanation.",
+  "user_turns": 3,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "simulator_problems": ""
+ }
+}

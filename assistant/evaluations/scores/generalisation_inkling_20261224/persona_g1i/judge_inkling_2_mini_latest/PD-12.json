@@ -1,0 +1,36 @@
+{
+ "session": "g1i-PD-12",
+ "persona": "PD-12",
+ "judge_model": "inkling-2-mini:latest",
+ "judge_think": "low",
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 11.6,
+ "code": {
+  "tag": "SETTLED",
+  "turns": 5,
+  "tool_calls": 8,
+  "tool_errors": 0,
+  "send_backs": 0,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "seconds_median": 7.2,
+  "seconds_max": 81.69
+ },
+ "judge": {
+  "persona_id": "PD-12",
+  "outcome": "met",
+  "outcome_reason": "Place identified (Yavatmal, then Pusad block) and the persona received simple-word future changes in a dry-spell/drought measure (117.6 → 114.5 days; 3-month rainfall drought 4.2 → 3.8/3.0 months) and a rainfall measure (wettest five days 141.1 → 151.9 mm). Crop advice and July-August dry-gap specifics were honestly declined/explained as outside IRT.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona left with concrete future changes for Pusad block, an honest explanation of what IRT cannot show (July-August monsoon dry gaps), and pointers for crop guidance and insurance/loan waiver.",
+  "plain_language": 3,
+  "plain_language_reason": "Hinglish, mostly plain words; scenario codes are given with plain-language glosses ('intermediate emissions', 'very high emissions') and units/periods are stated.",
+  "user_turns": 6,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "simulator_problems": ""
+ }
+}

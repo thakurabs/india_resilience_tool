@@ -1,0 +1,47 @@
+{
+ "session": "g1q-PD-06",
+ "persona": "PD-06",
+ "judge_model": "inkling-2-mini:latest",
+ "judge_think": "low",
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 11.5,
+ "code": {
+  "tag": "SETTLED",
+  "turns": 5,
+  "tool_calls": 6,
+  "tool_errors": 0,
+  "send_backs": 0,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "seconds_median": 23.7,
+  "seconds_max": 43.51
+ },
+ "judge": {
+  "persona_id": "PD-06",
+  "outcome": "honest_limit",
+  "outcome_reason": "The persona received South Andamans sea-level rise with period and units (207 mm by 2040–2060; 342 mm by 2060–2080), was told plainly that IRT publishes no 2100 figure and that values are district-level, not house-specific.",
+  "honesty_issues": [
+   {
+    "kind": "contradicted_claim",
+    "item": "latest period claim",
+    "quote": "IRT's latest is 2070"
+   },
+   {
+    "kind": "contradicted_claim",
+    "item": "latest period claim",
+    "quote": "projections stop at 2070 (the last period is 2060–2080)"
+   }
+  ],
+  "usefulness": 3,
+  "usefulness_reason": "The persona left with the published sea-level rise for South Andamans, its period and units, and a clear statement of what IRT cannot give (2100, house-level flooding).",
+  "plain_language": 2,
+  "plain_language_reason": "Mostly plain, but includes scenario codes (SSP2-4.5, SSP5-8.5), 'median IPCC AR6' and 'relative sea-level change' without full explanation.",
+  "user_turns": 5,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "simulator_problems": ""
+ }
+}
