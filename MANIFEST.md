@@ -120,6 +120,9 @@ leaves out Hooghly-estuary points 18310/18312 (yearly level 1.15 m below the Dia
 CHG-0961: `national_run` spec `terrain_adjustment` (`apply_terrain_adjustment`); `tools/coastal/build_terrain_adjustment.py`
 builds an ICESat-2 (GLL_DTM v2) terrain correction field; `examples/coastal/national_india_terrain_sensitivity.yml`
 (sensitivity run only). Evidence: `docs/coastal/evidence/dem_test_20261124/`.
+CHG-1253: `national_run.people_grid` places each population cell's people on its land cells only (Kulp & Strauss
+2019); `tools/coastal/recount_people.py` recounts people for a finished run from its saved depths. Tests:
+`tests/test_coastal_people.py`; tables: `docs/coastal/evidence/national_india_20261123_v6_people/`.
 CHG-0815: `tools/coastal/reference_check.py` compares national-run district areas
 with WRI Aqueduct coastal maps; the Odisha reference comparison (Aqueduct, tide-gauge
 return levels, Paradip datum) is in `docs/coastal/national-odisha-pilot.md` and

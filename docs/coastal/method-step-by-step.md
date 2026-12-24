@@ -314,9 +314,10 @@ Each run's depths are written as one GeoTIFF per tile (step 9 outputs).
   = cell size × 110,574 m.
 - **Blocks** are burned onto each tile's grid. Flooded area, area-weighted mean depth and people are
   summed per block, then per district.
-- **People:** WorldPop's 1 km counts are turned into a density per square metre and spread evenly over
-  the 30 m cells inside each 1 km cell. People on flooded cells are summed. Because people are spread
-  evenly within each 1 km cell, a flooded edge of a town gets a share of the town's people.
+- **People:** WorldPop's 1 km counts are spread evenly over the **land** cells (everything that is not
+  open water) inside each 1 km cell, as Kulp & Strauss (2019) do (CHG-1253). A 1 km cell with no land
+  keeps its people on water, where they are never counted (about 10,000 people nationally). People on
+  flooded cells are summed. Because people are spread evenly over the land in each 1 km cell, a flooded edge of a town gets a share of the town's people.
 - **Rann of Kutch:** flooding inside the OpenStreetMap Great and Little Rann polygons goes into
   separate columns and is left out of every main figure. It is a seasonally flooded salt flat that
   would otherwise dominate Gujarat. The Little Rann polygon (1,339 km²) is smaller than the commonly
@@ -407,7 +408,8 @@ India, Rann excluded:
 | Yearly high water, km² | 24,469 | 16,686 | 21,042 |
 | Lower today, km² | 33,762 | 28,608 | 28,669 |
 | Upper today, km² | 48,995 | 44,047 | 44,221 |
-| People at the annual level, M | 22.2 | 10.4 | 20.1 |
+| People at the annual level, M (before CHG-1253) | 22.2 | 10.4 | 20.1 |
+| Same, people placed on land cells (CHG-1253) | – | – | 21.4 |
 
 v6 results by state and scenario: [national-run.md](national-run.md#results-v6-chg-0955).
 
@@ -421,7 +423,7 @@ v6 results by state and scenario: [national-run.md](national-run.md#results-v6-c
 | Terrain sensitivity: DeltaDTM corrected by a smooth lidar field (CHG-0961) | same; run `national_india_20261124_v6_terrain` | Totals +4%; states −45% to +146%; agrees less well with satellite water observations almost everywhere | Report as a range only |
 | Flooded extent vs land seen wet by Landsat (JRC Global Surface Water) | `evidence/dem_test_20261124/gsw_test*.csv` | Critical success index 0.02–0.49 by region. In West Bengal, Odisha and Mumbai, 70–90% of the land flooded at yearly high water has never been seen wet: embankments and polders | Expected for a map without defences |
 | Elevation cross-check, Odisha and Kolkata | `evidence/checks_20261122/` | Odisha: three terrain models agree. Kolkata: DeltaDTM is the lowest model, so it doesn't keep building height | No change |
-| Comparison with Climate Central | [national-run.md](national-run.md#how-do-we-compare-with-climate-central) | Same places flood. People at the annual level 20.1 M (1.38%) vs their 31 M (2.6%). The remaining gap is mainly terrain: CoastalDEM sits 0.35–0.9 m below DeltaDTM and below the lidar | Comparison only |
+| Comparison with Climate Central | [national-run.md](national-run.md#how-do-we-compare-with-climate-central) | Same places flood. People at the annual level 21.4 M (1.47%) vs their 31 M (2.6%). The remaining gap is mainly terrain: CoastalDEM sits 0.35–0.9 m below DeltaDTM and below the lidar | Comparison only |
 
 **Not yet tested:** an observed flood extent (e.g. a satellite-mapped cyclone surge), FathomDEM,
 ICESat-2 tracks at 30 m, LandScan population. All deferred.
@@ -440,7 +442,7 @@ ICESat-2 tracks at 30 m, LandScan population. All deferred.
 5. **Unverified offsets** at Karwar and Point Calimere (no bare ground nearby to test).
 6. **Static water:** a level is applied as if it lasted indefinitely. That suits sea-level rise and
    high tides better than a short storm peak, where it overstates how far water spreads.
-7. **Population** is WorldPop 2025, spread evenly within 1 km cells. Climate Central used LandScan
+7. **Population** is WorldPop 2025, spread evenly over the land in each 1 km cell. Climate Central used LandScan
    2010, so people figures are not like-for-like.
 8. **Sea-level rise is the central projection only.** For SSP5-8.5 in 2050, the AR6 17th–83rd
    percentile range is about 75–361 mm around a median of 212 mm (medians over the water-level

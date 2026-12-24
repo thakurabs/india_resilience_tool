@@ -406,26 +406,49 @@ def separate_mask(spec: dict, m: dict) -> np.ndarray:
 
 
 def people_grid(spec: dict, m: dict, area: np.ndarray) -> np.ndarray:
-    """People per tile-core cell from the population raster, spread evenly within source cells."""
+    """People per tile-core cell from the population raster, placed on land cells only.
+
+    Each source (~1 km) cell's people are spread evenly over its land cells, i.e. all
+    cells that are not open water (``m["conduit"]``), as Kulp & Strauss (2019) do
+    (CHG-1253; before it, people were also spread over water cells, which are never
+    counted as flooded). Land shares are taken over the whole mosaic, so a source cell
+    split by the tile core edge is treated the same in both tiles. A source cell with no
+    land at all keeps its people on its water cells, where they are never counted.
+    Masked (NoData) and negative population counts as zero.
+
+    Args:
+        spec: run spec; ``population`` is the raster path (people per cell).
+        m: tile mosaic from :func:`load_mosaic`.
+        area: cell area on the tile core, m2.
+    """
     import rasterio
-    from rasterio.warp import Resampling, reproject
     from rasterio.windows import from_bounds
 
-    c = m["core"]
-    t = m["transform"] * m["transform"].translation(int(c.col_off), int(c.row_off))
-    h, w = int(c.height), int(c.width)
-    west, north = t.c, t.f
-    east, south = west + w * t.a, north + h * t.e
-    density = np.zeros((h, w), dtype=float)
+    t = m["transform"]
+    height, width = m["conduit"].shape
+    lon = t.c + (np.arange(width) + 0.5) * t.a
+    lat = t.f + (np.arange(height) + 0.5) * t.e
     with rasterio.open(spec["population"]) as src:
-        win = from_bounds(west - 0.02, south - 0.02, east + 0.02, north + 0.02, src.transform).round_offsets().round_lengths()
+        pad = 2 * abs(src.transform.a)
+        win = from_bounds(lon[0] - pad, lat[-1] - pad, lon[-1] + pad, lat[0] + pad,
+                          src.transform).round_offsets().round_lengths()
         pop = src.read(1, window=win, masked=True, boundless=True, fill_value=0).astype(float).filled(0.0)
         st = src.window_transform(win)
-        lat = st.f + (np.arange(pop.shape[0]) + 0.5) * st.e
-        cell = (abs(st.a) * 111_320.0 * np.cos(np.radians(lat)))[:, None] * (abs(st.e) * 110_574.0)
-        reproject(np.clip(pop, 0, None) / cell, density, src_transform=st, src_crs=src.crs, dst_transform=t,
-                  dst_crs=m["crs"], resampling=Resampling.average)
-    return density * area
+    pop = np.clip(np.nan_to_num(pop), 0, None)
+    rows = np.clip(np.floor((lat - st.f) / st.e).astype(int), 0, pop.shape[0] - 1)
+    cols = np.clip(np.floor((lon - st.c) / st.a).astype(int), 0, pop.shape[1] - 1)
+    source = rows[:, None] * pop.shape[1] + cols[None, :]
+    cell_area = np.repeat((np.asarray(m["dx"], dtype=float) * m["dy"])[:, None], width, axis=1)
+    land = ~m["conduit"]
+    land_area = np.bincount(source.ravel(), weights=(cell_area * land).ravel(), minlength=pop.size)
+    all_area = np.bincount(source.ravel(), weights=cell_area.ravel(), minlength=pop.size)
+    no_land = land_area == 0
+    density = np.divide(pop.ravel(), np.where(no_land, all_area, land_area),
+                        out=np.zeros(pop.size), where=all_area > 0)
+    c = m["core"]
+    core = (slice(int(c.row_off), int(c.row_off + c.height)), slice(int(c.col_off), int(c.col_off + c.width)))
+    source = source[core]
+    return density[source] * area * (land[core] | no_land[source])
 
 
 def apply_terrain_adjustment(ground: np.ndarray, transform, crs, path: Path) -> np.ndarray:

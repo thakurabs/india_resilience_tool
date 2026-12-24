@@ -105,18 +105,20 @@ Flooded land, km² (depth ≥ 0.10 m), Rann of Kutch excluded. Run `national_ind
 | Lakshadweep | 1 | 1 | 8 | 2 | 11 | 1 |
 | **India** | **21,042** | **28,669** | **44,221** | **31,241** | **46,377** | **29,856** |
 
-India, all scenarios (km², Rann excluded; people in millions, WorldPop 2025):
+India, all scenarios (km², Rann excluded; people in millions, WorldPop 2025, placed
+on land cells and recounted on 24 December 2026, CHG-1253; the first v6 count was about 6% lower because it
+left some people on open water):
 
 | Scenario | Lower | Upper | People, lower | People, upper |
 |---|---:|---:|---:|---:|
-| Today | 28,669 | 44,221 | 28.2 | 41.0 |
-| 2030 SSP2-4.5 / SSP5-8.5 | 29,686 / 29,748 | 45,059 / 45,105 | 29.2 / 29.3 | 42.1 / 42.1 |
-| 2050 SSP2-4.5 / SSP5-8.5 | 30,893 / 31,241 | 46,064 / 46,377 | 30.5 / 30.9 | 43.3 / 43.7 |
-| 2070 SSP2-4.5 / SSP5-8.5 | 32,196 / 33,050 | 47,234 / 47,997 | 32.0 / 32.9 | 44.7 / 45.7 |
+| Today | 28,669 | 44,221 | 29.9 | 43.6 |
+| 2030 SSP2-4.5 / SSP5-8.5 | 29,686 / 29,748 | 45,059 / 45,105 | 30.9 / 31.0 | 44.7 / 44.8 |
+| 2050 SSP2-4.5 / SSP5-8.5 | 30,893 / 31,241 | 46,064 / 46,377 | 32.4 / 32.7 | 46.0 / 46.4 |
+| 2070 SSP2-4.5 / SSP5-8.5 | 32,196 / 33,050 | 47,234 / 47,997 | 33.9 / 34.9 | 47.5 / 48.5 |
 
-Yearly high water: 21,042 km², 20.1 M people. West Bengal carries most people (21.5 M in the lower
-estimate today, 24.9 M in the upper), followed by Odisha, Maharashtra and Kerala (1.5–1.9 M in the
-lower estimate; Kerala 4.1 M in the upper).
+Yearly high water: 21,042 km², 21.4 M people. West Bengal carries most people (22.3 M in the lower
+estimate today, 25.9 M in the upper), followed by Odisha, Maharashtra and Kerala (1.7–2.0 M in the
+lower estimate; Kerala 4.6 M in the upper).
 
 Rann of Kutch, reported separately (km²): yearly high water 339; today lower 745 / upper 834;
 2050 SSP5-8.5 lower 781 / upper 835 (the upper estimate floods the whole mapped polygon).
@@ -141,7 +143,7 @@ Rann of Kutch, reported separately (km²): yearly high water 339; today lower 74
 The same run with DeltaDTM lowered or raised by a smooth correction fitted to the ICESat-2 lowland
 heights (`national_india_20261124_v6_terrain`, `examples/coastal/national_india_terrain_sensitivity.yml`).
 Nationally it changes little: lower estimate today +4% (29,856 km²), yearly high water +6%
-(22,354 km²), people at the annual level 22.9 M. By state it swings widely (lower estimate today):
+(22,354 km²), people at the annual level 24.3 M. By state it swings widely (lower estimate today):
 Andhra Pradesh −45%, Odisha −21%; Puducherry +146%, Karnataka +130%, Goa +92%, Tamil Nadu +91%,
 Andaman & Nicobar +91%, Kerala +60%, Gujarat +15%; West Bengal +2%.
 
@@ -162,7 +164,8 @@ understated) and Andhra Pradesh and Odisha (possibly overstated).**
 | Yearly high water, km² | 24,469 | 16,686 | 21,042 |
 | Lower today, km² | 33,762 | 28,608 | 28,669 |
 | Upper today, km² | 48,995 | 44,047 | 44,221 |
-| People at the annual level, M | 22.2 | 10.4 | 20.1 |
+| People at the annual level, M (counted the same way, before CHG-1253) | 22.2 | 10.4 | 20.1 |
+| Same, people placed on land cells (CHG-1253) | – | – | 21.4 |
 
 - **v4 → v5 (CHG-0956):** v4 gave each cell the *highest* water level that could reach it, so the
   3.2–3.3 m level at the head of the Bay of Bengal spread onto deltas whose own coast is at
@@ -179,10 +182,12 @@ understated) and Andhra Pradesh and Odisha (possibly overstated).**
 
 ### Update, v6 (24 November 2026)
 
-- **People below the annual flood level:** ours 20.1 M (1.38% of the population; 2050: 23.0 M /
-  23.4 M), Climate Central (CoastalDEM) 31 M (2.6%; 2050: 36 M). That is **53% of their share**, up
-  from 27% in v5; the rise is the Hooghly correction (CHG-0959), which lifts yearly levels around
-  Kolkata. The terrain sensitivity run gives 22.9 M (1.57%). (`evidence/national_india_20261123_v6/climate_central_comparison.csv`)
+- **People below the annual flood level:** ours 21.4 M (1.47% of the population; 2050: 24.4 M /
+  24.9 M), Climate Central (CoastalDEM) 31 M (2.6%; 2050: 36 M). That is **56% of their share**. It was
+  27% in v5 and 53% in the first v6 count. The first rise is the Hooghly correction (CHG-0959), which
+  lifts yearly levels around Kolkata; the second comes from moving people off open water onto land
+  within each 1 km cell, as Kulp & Strauss do (CHG-1253). The terrain sensitivity run gives 24.3 M
+  (1.67%). (`evidence/national_india_20261123_v6_people/climate_central_comparison.csv`)
 - **Map regions** at Climate Central's map setting (100-year + AR6 median, SSP5-8.5, 2050), flooded
   km², v4 / v5 / v6: Kolkata and upper Hooghly (Climate Central shows more) 548 / 369 / **503**;
   Cauvery delta (ours more) 929 / 498 / 505; Puri–Chilika (ours more) 1,244 / 670 / 667; Kerala
@@ -373,6 +378,9 @@ python -m tools.coastal.national_run --spec examples/coastal/national_india.yml 
 python -m tools.coastal.review_maps --spec examples/coastal/national_india.yml        # ~20 min
 python -m tools.coastal.webmap --spec examples/coastal/national_india.yml             # ~20 min
 python docs/coastal/evidence/climate_central_comparison_20261107/compare.py scratch/coastal/national_india_20261123_v6/districts.csv docs/coastal/evidence/national_india_20261123_v6/climate_central_comparison.csv
+# people on land cells, from the saved depths (CHG-1253; only needed for runs made before it), then the comparison again
+python -m tools.coastal.recount_people --spec examples/coastal/national_india.yml --out scratch/coastal/national_india_20261123_v6_people --workers 8
+python docs/coastal/evidence/climate_central_comparison_20261107/compare.py scratch/coastal/national_india_20261123_v6_people/districts.csv docs/coastal/evidence/national_india_20261123_v6_people/climate_central_comparison.csv
 # terrain sensitivity (CHG-0961)
 python -m tools.coastal.build_terrain_adjustment --spec examples/coastal/national_india.yml --gll <GLL_DTM_v2_220608.tif> --counts <GLL_DTM_v2_220608_counts.tif> --out scratch/coastal/dem_test/terrain_adjustment_gll_v1.tif
 python -m tools.coastal.national_run --spec examples/coastal/national_india_terrain_sensitivity.yml   # 5 h 23 min

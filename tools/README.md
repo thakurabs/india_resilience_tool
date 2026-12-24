@@ -107,6 +107,11 @@ Optional blocks (CHG-0813c): `mdt_outlier`, `separate_areas`, `population`, `com
 Since CHG-0813d the run passes water between tiles until nothing changes (extra passes are
 logged as `pass N`; edge surfaces are stored under `<work_dir>/surface/`).
 
+`python -m tools.coastal.recount_people --spec <spec> --out <new-folder> [--workers N]` recounts people for a
+finished national run from its saved depths (CHG-1253), without re-running the flooding: people are placed on
+land cells only, as `national_run` now does. Writes new `blocks.csv`/`districts.csv` (only the people columns
+differ), `summary.csv` and `recount.json`; stops if the recounted area does not match the run. Read-only on the run.
+
 `python -m tools.coastal.review_maps --spec <spec> [--states ...] [--scenarios baseline ssp585_2050] [--dry-run]`
 draws one review PNG per state from a finished national run (whole state plus two
 automatic hotspot zooms; yearly high water / lower / upper extent) into

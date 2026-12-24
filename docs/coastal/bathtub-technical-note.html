@@ -165,7 +165,7 @@ nav.toc ol { margin: 0; padding-left: 22px; }
         <li>results by block and district, with flood depth.</li>
       </ul>
     </li>
-    <li>At the yearly flood level, the IRT map finds 20.1 million people (1.38%). Most of the gap to Climate Central is terrain: CoastalDEM sits 0.35–0.9 m below DeltaDTM in several deltas and, against satellite lidar, below the true ground.</li>
+    <li>At the yearly flood level, the IRT map finds 21.4 million people (1.47%). Most of the gap to Climate Central is terrain: CoastalDEM sits 0.35–0.9 m below DeltaDTM in several deltas and, against satellite lidar, below the true ground.</li>
   </ul>
 </section>
 
@@ -550,7 +550,7 @@ cell level = Σ w(dᵢ) · levelᵢ  /  Σ w(dᵢ)</div>
 <ul>
   <li>A cell counts as flooded at depth ≥ 0.10 m. Depth = own level − ground.</li>
   <li>Area uses each cell's true size at its latitude. Flooded area, mean depth and people are summed per block, then per district and state.</li>
-  <li>People come from WorldPop 2025 (constrained, 1 km), spread evenly over the 30 m cells of each 1 km cell.</li>
+  <li>People come from WorldPop 2025 (constrained, 1 km), spread evenly over the land cells of each 1 km cell (not over open water), as Kulp &amp; Strauss do.</li>
   <li>The Rann of Kutch salt flats (OpenStreetMap polygons) are reported separately. They flood seasonally anyway and would otherwise dominate Gujarat.</li>
   <li>A block is flagged as also exposed to river flooding when at least 1% of its area floods from the coast and at least 1% in the JRC 100-year river flood extent.</li>
 </ul>
@@ -599,24 +599,24 @@ cell level = Σ w(dᵢ) · levelᵢ  /  Σ w(dᵢ)</div>
 <h2 id="results">9. Results and the Climate Central comparison</h2>
 <div class="table-wrap">
 <table>
-<caption>India, Rann of Kutch excluded, run v6 (24 November 2026). People: WorldPop 2025.</caption>
+<caption>India, Rann of Kutch excluded, run v6 (24 November 2026). People: WorldPop 2025, placed on land cells (recounted 24 December 2026).</caption>
 <thead><tr><th>Scenario</th><th class="num">Lower, km²</th><th class="num">Upper, km²</th><th class="num">People, lower</th><th class="num">People, upper</th></tr></thead>
 <tbody>
-<tr><td>Yearly high water</td><td class="num">21,042</td><td class="num">—</td><td class="num">20.1 M</td><td class="num">—</td></tr>
-<tr><td>Today (100-year)</td><td class="num">28,669</td><td class="num">44,221</td><td class="num">28.2 M</td><td class="num">41.0 M</td></tr>
-<tr><td>2050, SSP5-8.5</td><td class="num">31,241</td><td class="num">46,377</td><td class="num">30.9 M</td><td class="num">43.7 M</td></tr>
-<tr><td>2070, SSP5-8.5</td><td class="num">33,050</td><td class="num">47,997</td><td class="num">32.9 M</td><td class="num">45.7 M</td></tr>
+<tr><td>Yearly high water</td><td class="num">21,042</td><td class="num">—</td><td class="num">21.4 M</td><td class="num">—</td></tr>
+<tr><td>Today (100-year)</td><td class="num">28,669</td><td class="num">44,221</td><td class="num">29.9 M</td><td class="num">43.6 M</td></tr>
+<tr><td>2050, SSP5-8.5</td><td class="num">31,241</td><td class="num">46,377</td><td class="num">32.7 M</td><td class="num">46.4 M</td></tr>
+<tr><td>2070, SSP5-8.5</td><td class="num">33,050</td><td class="num">47,997</td><td class="num">34.9 M</td><td class="num">48.5 M</td></tr>
 </tbody>
 </table>
 </div>
 <div class="col">
-<p>West Bengal carries most of the people (21.5 million in the lower estimate today). Much of the land in these figures is already below an ordinary yearly high tide: 21,042 of 28,669 km² in the lower estimate. In reality, embankments protect much of it.</p>
+<p>West Bengal carries most of the people (22.3 million in the lower estimate today). Much of the land in these figures is already below an ordinary yearly high tide: 21,042 of 28,669 km² in the lower estimate. In reality, embankments protect much of it.</p>
 <p>Climate Central's published India number is people below the <em>annual</em> flood level, so the IRT model was also run at that statistic (COAST-RP 1-year level, no drop, the Rann included). Because India's population differs between the two datasets (1.2 billion in 2010, 1.46 billion in 2025), the share of the population is the fairer comparison.</p>
 </div>
 
 <figure>
-<svg viewBox="0 0 720 230" role="img" aria-label="People in India on land below the annual flood level, today: SRTM terrain 4.0 million, MERIT-DEM 4.1 million, IRT v6 with DeltaDTM 20.1 million, Climate Central with CoastalDEM 31 million.">
-  <line x1="230.0" x2="230.0" y1="12" y2="196" class="grid"/><text x="230.0" y="214" text-anchor="middle" class="t-ax">0</text><line x1="355.7" x2="355.7" y1="12" y2="196" class="grid"/><text x="355.7" y="214" text-anchor="middle" class="t-ax">10</text><line x1="481.4" x2="481.4" y1="12" y2="196" class="grid"/><text x="481.4" y="214" text-anchor="middle" class="t-ax">20</text><line x1="607.1" x2="607.1" y1="12" y2="196" class="grid"/><text x="607.1" y="214" text-anchor="middle" class="t-ax">30</text><text x="450" y="228" text-anchor="middle" class="t-ax">people, millions</text><path d="M230.0 22 h46.3 a4 4 0 0 1 4 4 v18 a4 4 0 0 1 -4 4 h-46.3 z" class="bar"><title>Kulp &amp; Strauss, SRTM: 4 million</title></path><text x="222" y="39" text-anchor="end" class="t-s">Kulp &amp; Strauss, SRTM</text><text x="286.3" y="39" class="t-b">4.0 M</text><path d="M230.0 66 h47.5 a4 4 0 0 1 4 4 v18 a4 4 0 0 1 -4 4 h-47.5 z" class="bar"><title>Kulp &amp; Strauss, MERIT-DEM: 4.1 million</title></path><text x="222" y="83" text-anchor="end" class="t-s">Kulp &amp; Strauss, MERIT-DEM</text><text x="287.5" y="83" class="t-b">4.1 M</text><path d="M230.0 110 h248.7 a4 4 0 0 1 4 4 v18 a4 4 0 0 1 -4 4 h-248.7 z" class="bar-us"><title>IRT v6, DeltaDTM: 20.1 million</title></path><text x="222" y="127" text-anchor="end" class="t-b">IRT v6, DeltaDTM</text><text x="488.7" y="127" class="t-b">20.1 M</text><path d="M230.0 154 h385.7 a4 4 0 0 1 4 4 v18 a4 4 0 0 1 -4 4 h-385.7 z" class="bar"><title>Kulp &amp; Strauss, CoastalDEM: 31 million</title></path><text x="222" y="171" text-anchor="end" class="t-s">Kulp &amp; Strauss, CoastalDEM</text><text x="625.7" y="171" class="t-b">31.0 M</text>
+<svg viewBox="0 0 720 230" role="img" aria-label="People in India on land below the annual flood level, today: SRTM terrain 4.0 million, MERIT-DEM 4.1 million, IRT v6 with DeltaDTM 21.4 million, Climate Central with CoastalDEM 31 million.">
+  <line x1="230.0" x2="230.0" y1="12" y2="196" class="grid"/><text x="230.0" y="214" text-anchor="middle" class="t-ax">0</text><line x1="355.7" x2="355.7" y1="12" y2="196" class="grid"/><text x="355.7" y="214" text-anchor="middle" class="t-ax">10</text><line x1="481.4" x2="481.4" y1="12" y2="196" class="grid"/><text x="481.4" y="214" text-anchor="middle" class="t-ax">20</text><line x1="607.1" x2="607.1" y1="12" y2="196" class="grid"/><text x="607.1" y="214" text-anchor="middle" class="t-ax">30</text><text x="450" y="228" text-anchor="middle" class="t-ax">people, millions</text><path d="M230.0 22 h46.3 a4 4 0 0 1 4 4 v18 a4 4 0 0 1 -4 4 h-46.3 z" class="bar"><title>Kulp &amp; Strauss, SRTM: 4 million</title></path><text x="222" y="39" text-anchor="end" class="t-s">Kulp &amp; Strauss, SRTM</text><text x="286.3" y="39" class="t-b">4.0 M</text><path d="M230.0 66 h47.5 a4 4 0 0 1 4 4 v18 a4 4 0 0 1 -4 4 h-47.5 z" class="bar"><title>Kulp &amp; Strauss, MERIT-DEM: 4.1 million</title></path><text x="222" y="83" text-anchor="end" class="t-s">Kulp &amp; Strauss, MERIT-DEM</text><text x="287.5" y="83" class="t-b">4.1 M</text><path d="M230.0 110 h264.9 a4 4 0 0 1 4 4 v18 a4 4 0 0 1 -4 4 h-264.9 z" class="bar-us"><title>IRT v6, DeltaDTM: 21.4 million</title></path><text x="222" y="127" text-anchor="end" class="t-b">IRT v6, DeltaDTM</text><text x="504.9" y="127" class="t-b">21.4 M</text><path d="M230.0 154 h385.7 a4 4 0 0 1 4 4 v18 a4 4 0 0 1 -4 4 h-385.7 z" class="bar"><title>Kulp &amp; Strauss, CoastalDEM: 31 million</title></path><text x="222" y="171" text-anchor="end" class="t-s">Kulp &amp; Strauss, CoastalDEM</text><text x="625.7" y="171" class="t-b">31.0 M</text>
 </svg>
 <figcaption><b>Figure 10. People in India on land below the annual flood level, today.</b> Grey: Kulp &amp; Strauss (2019), Supplementary Data 1, with three terrain models (LandScan 2010). Blue: IRT run v6 (DeltaDTM, WorldPop 2025). Terrain alone changes the answer about eightfold within one study.</figcaption>
 <div class="table-wrap">
@@ -626,7 +626,7 @@ cell level = Σ w(dᵢ) · levelᵢ  /  Σ w(dᵢ)</div>
 <tbody>
 <tr><td>Kulp &amp; Strauss, SRTM</td><td class="num">4.0</td><td class="num">—</td></tr>
 <tr><td>Kulp &amp; Strauss, MERIT-DEM</td><td class="num">4.1</td><td class="num">—</td></tr>
-<tr><td>IRT v6, DeltaDTM</td><td class="num">20.1</td><td class="num">1.38%</td></tr>
+<tr><td>IRT v6, DeltaDTM</td><td class="num">21.4</td><td class="num">1.47%</td></tr>
 <tr><td>Kulp &amp; Strauss, CoastalDEM</td><td class="num">31</td><td class="num">2.6%</td></tr>
 </tbody>
 </table>
@@ -644,7 +644,8 @@ cell level = Σ w(dᵢ) · levelᵢ  /  Σ w(dᵢ)</div>
 <tbody>
 <tr><td>v4 (10 Nov)</td><td>Climate Central method: no inland drop (CHG-0819)</td><td class="num">24,469</td><td class="num">33,762</td><td class="num">22.2 M</td></tr>
 <tr><td>v5 (22 Nov)</td><td>Each cell against its own level (CHG-0956)</td><td class="num">16,686</td><td class="num">28,608</td><td class="num">10.4 M</td></tr>
-<tr><td>v6 (24 Nov)</td><td>Smooth levels (CHG-0957); Hooghly points excluded (CHG-0959)</td><td class="num">21,042</td><td class="num">28,669</td><td class="num">20.1 M</td></tr>
+<tr><td>v6 (24 Nov)</td><td>Smooth levels (CHG-0957); Hooghly points excluded (CHG-0959); people as first counted</td><td class="num">21,042</td><td class="num">28,669</td><td class="num">20.1 M</td></tr>
+<tr><td>v6, people on land</td><td>Same flooding; people placed on land cells (CHG-1253)</td><td class="num">21,042</td><td class="num">28,669</td><td class="num">21.4 M</td></tr>
 </tbody>
 </table>
 </div>
@@ -682,13 +683,13 @@ cell level = Σ w(dᵢ) · levelᵢ  /  Σ w(dᵢ)</div>
 <!-- 12 -->
 <h2 id="review">12. Open points for review</h2>
 <div class="col">
-<p>These were noticed while writing. Points 1–4 and 7 were checked on 24 December 2026 and none changes the results by more than about 3%; see section 11 of <code>docs/coastal/method-step-by-step.md</code>. Points 5 and 6 are open.</p>
+<p>These were noticed while writing. Points 1–5 and 7 were checked on 24 December 2026. Point 5 was corrected; none of the others changes flooded area by more than about 3%; see section 11 of <code>docs/coastal/method-step-by-step.md</code>. Point 6 is open.</p>
 <ol>
   <li>Sea-level rise per point comes from IRT's district-median layer for the nearest district, not from the AR6 grid at the point. Checked for SSP5-8.5: at most 21 mm different.</li>
   <li>"2050" is the single AR6 year 2050, which that layer files under the label 2040–2060; it is not a 20-year mean.</li>
   <li>The 0.0039 m epoch term was measured at Paradip and applied to every point. Possible error elsewhere about 5 mm (about 0.2% of area).</li>
   <li>The Diamond Harbour INCOIS gap is computed against the level of an excluded Hooghly point (18312). Other choices change the regional upper estimate by −1.2% to +1.5%.</li>
-  <li><b>Population on water cells.</b> WorldPop's 1 km counts are spread evenly over all 30 m cells, including open-water cells, which are never counted as flooded. People in 1 km cells that are partly water are therefore partly lost. Kulp &amp; Strauss moved such people onto land cells. This may undercount coastal exposure; the size of the effect hasn't been measured.</li>
+  <li><b>Population on water cells: corrected.</b> People used to be spread over all 30 m cells, including open water, which is never counted as flooded. They are now placed on land cells only, as Kulp &amp; Strauss do. This raised the people figures by about 6% nationally (20.1 to 21.4 million at the annual level), and by more in some states.</li>
   <li>Water that would spread through Bangladesh beyond the modelled tiles (north of 23°N, east of 90°E) is not modelled, so any route back into West Bengal is missed. No Indian outer tile edge shows flooding, but this route is untested.</li>
   <li>The 0.10 m depth threshold follows the SFINCS reporting convention. Kulp &amp; Strauss use no depth threshold. Dropping ours adds 3.1% (lower) or 1.6% (upper).</li>
 </ol>
