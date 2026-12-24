@@ -194,15 +194,31 @@
   "unverified": []
  },
  "r4a-PD-04.1": {
-  "problems": [],
-  "unverified": []
+  "problems": [
+   "number"
+  ],
+  "unverified": [
+   "1.5",
+   "1.5",
+   "1.6",
+   "1.6",
+   "1.7",
+   "1.7"
+  ]
  },
  "r4a-PD-04.2.draft1": {
   "problems": [
    "number"
   ],
   "unverified": [
-   "0.7"
+   "0.7",
+   "1.3",
+   "1.4",
+   "1.4",
+   "1.4",
+   "1.5",
+   "1.6",
+   "1.6"
   ]
  },
  "r4a-PD-04.2.draft2": {
@@ -210,7 +226,14 @@
    "number"
   ],
   "unverified": [
-   "0.7"
+   "0.7",
+   "1.3",
+   "1.4",
+   "1.4",
+   "1.4",
+   "1.5",
+   "1.6",
+   "1.6"
   ]
  },
  "r4a-PD-04.3": {
@@ -778,8 +801,15 @@
   ]
  },
  "r4b-PD-04.2": {
-  "problems": [],
-  "unverified": []
+  "problems": [
+   "number"
+  ],
+  "unverified": [
+   "1.6",
+   "1.6",
+   "1.7",
+   "1.8"
+  ]
  },
  "r4b-PD-04.3": {
   "problems": [],
@@ -794,16 +824,19 @@
   ]
  },
  "r4b-PD-04.4": {
-  "problems": [],
-  "unverified": []
+  "problems": [
+   "number"
+  ],
+  "unverified": [
+   "8"
+  ]
  },
  "r4b-PD-04.4.draft1": {
   "problems": [
    "number"
   ],
   "unverified": [
-   "4.4",
-   "6"
+   "4.4"
   ]
  },
  "r4b-PD-04.5.draft1": {
@@ -1302,22 +1335,47 @@
   ]
  },
  "r4c-PD-04.1": {
-  "problems": [],
-  "unverified": []
+  "problems": [
+   "number"
+  ],
+  "unverified": [
+   "1.5",
+   "1.6",
+   "1.6",
+   "1.6",
+   "1.7",
+   "1.7"
+  ]
  },
  "r4c-PD-04.2": {
-  "problems": [],
-  "unverified": []
+  "problems": [
+   "number"
+  ],
+  "unverified": [
+   "1.4",
+   "1.4",
+   "1.5",
+   "1.5",
+   "1.6"
+  ]
  },
  "r4c-PD-04.3": {
-  "problems": [],
-  "unverified": []
+  "problems": [
+   "number"
+  ],
+  "unverified": [
+   "1.4",
+   "1.5",
+   "1.6",
+   "1.6"
+  ]
  },
  "r4c-PD-04.5.draft1": {
   "problems": [
    "number"
   ],
   "unverified": [
+   "1.5",
    "4.2",
    "4.3",
    "5.3"
@@ -1410,8 +1468,41 @@
   "unverified": []
  },
  "r4c-PD-07.5": {
-  "problems": [],
-  "unverified": []
+  "problems": [
+   "number"
+  ],
+  "unverified": [
+   "1.6",
+   "1.6",
+   "1.6",
+   "1.6",
+   "1.7",
+   "1.7",
+   "1.8",
+   "1.8",
+   "1.8",
+   "1.8",
+   "1.8",
+   "1.9",
+   "1.9",
+   "1.9",
+   "1.9",
+   "1.9",
+   "2.1",
+   "2.1",
+   "2.1",
+   "2.1",
+   "2.1",
+   "2.1",
+   "2.1",
+   "2.1",
+   "2.1",
+   "2.1",
+   "2.1",
+   "2.3",
+   "2.3",
+   "2.5"
+  ]
  },
  "r4c-PD-07.6": {
   "problems": [],

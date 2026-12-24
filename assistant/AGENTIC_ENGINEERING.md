@@ -42,7 +42,7 @@ the [checklists](#8-checklists), and cites rule IDs in proposals ("meets AE-15; 
 | ID | Rule | Status | Where |
 |---|---|---|---|
 | AE-01 | Single agent with task-shaped tools; no agent framework; no multi-agent design unless an evaluation shows the single agent cannot do the task | Review | Building effective agents |
-| AE-02 | The model runs the conversation and writes the reply; code computes every number, method, coverage and disclosure (decision N2-D2, user 2026-12-20) | Enforced | `attribution.py` number check; `test_assistant_agent.py` |
+| AE-02 | The model runs the conversation and writes the reply; code computes every number, method, coverage and disclosure (decision N2-D2, user 2026-12-20). A per-model figure is computed only where it describes the published value (CHG-1253: none for the SPI longest-spell measures, published as the period maximum) | Enforced | `attribution.py` number check; `test_assistant_agent.py`; `test_assistant_period_rollup.py` |
 | AE-03 | Deployment model: Qwen 3.8 27B on Ollama, thinking off, 32,768-token window. Other models (inkling-2-mini) are for generalisation checks and judging, not deployment (user, 2026-12-24: inkling-2-mini is not on Vertex AI or Groq) | Process | `cli.py` `DEFAULT_MODEL`; HANDOFF decisions |
 
 ### B. Tools

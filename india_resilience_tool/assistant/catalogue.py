@@ -104,13 +104,21 @@ PROFILE_HEADLINES: tuple[tuple[str, tuple[str, ...]], ...] = (
 )
 PROFILE_METRICS: tuple[str, ...] = tuple(slug for _, slugs in PROFILE_HEADLINES for slug in slugs)
 
-#: Notes shown with a profile row (user-approved wording, 2026-11-29, CHG-1039).
+#: Why no per-model figures are given for a measure whose published period value is the longest spell in the period
+#: (user-approved wording, 2026-12-24, CHG-1253; see ``yearly_models_match_published``).
+PERIOD_MAX_NOTE = ("No model range or model count is given for this measure: its published value is the longest drought "
+                   "in each period, which the yearly model values cannot reproduce.")
+#: Notes shown with a profile row (user-approved wording, 2026-11-29, CHG-1039), and since CHG-1233 with every result
+#: that uses the measure. CHG-1253 adds the SPI longest-spell measures (registry period rollup "period_max").
 PROFILE_ROW_NOTES: dict[str, str] = {
     "pr_consecutive_dry_days_lt1mm": (
         "Climate models project more monsoon rain for most of India, so yearly drought measures like this one "
         "show little change. This measure counts the longest dry run of the year, which always falls in the dry "
         "season. It cannot show dry breaks during the monsoon, which are shorter but matter most for crops and "
         "water. A small change here does not mean drought risk will stay the same."),
+    "spi3_max_spell_lt_minus1": PERIOD_MAX_NOTE,
+    "spi6_max_spell_lt_minus1": PERIOD_MAX_NOTE,
+    "spi12_max_spell_lt_minus1": PERIOD_MAX_NOTE,
 }
 #: Sea level blank inland. User decision 2026-12-17 (S1, CHG-1162): states the published rule (metric card: units
 #: within 1 km of the coastline) instead of "not on the coast", which read wrongly for Kolkata on the tidal Hooghly.
@@ -194,6 +202,20 @@ def missing_columns(slug: str, columns: Iterable[str]) -> list[str]:
     return sorted(expected - set(columns))
 
 
+def yearly_models_match_published(slug: str) -> bool:
+    """Whether a metric's published period value is the mean of its yearly values (CHG-1253).
+
+    Every per-model figure (the ranking's median across models and model range, models selecting a place, models
+    showing an increase, paired differences between places, models_agree, model screening counts) is a period mean
+    of the yearly model files. It describes the published value only when the registry rolls the yearly values up
+    by their mean. The SPI longest-spell measures roll up by the period maximum ("period_max"), so a mean of their
+    yearly values is another quantity under the same label (persona run g1q PD-07: Kodagu's longest 12-month drought
+    ranked at 0.9 months, published 6.2). The registry's declared rollup decides, not the measure's name: the longest
+    dry spell is a yearly mean and keeps its per-model figures.
+    """
+    return (METRICS_BY_SLUG[slug].params or {}).get("period_rollup", "period_mean") == "period_mean"
+
+
 def build_catalogue(bundle_root: "Path | DataSources", slugs: tuple[str, ...] = ALL_METRICS, *,
                     level: str = "district") -> dict[str, MetricEntry]:
     """Build catalogue entries from the registry and the published-selection mapping.
@@ -225,6 +247,8 @@ def build_catalogue(bundle_root: "Path | DataSources", slugs: tuple[str, ...] = 
             description=(spec.description or "").strip(),
             master_selections=selections,
             has_yearly_ensemble=sources.metric_dir(slug, "yearly_ensemble", level).is_dir(),
-            has_yearly_models=sources.metric_dir(slug, "yearly_models", level).is_dir(),
+            # CHG-1253: per-model figures only where they describe the published value.
+            has_yearly_models=(sources.metric_dir(slug, "yearly_models", level).is_dir()
+                               and yearly_models_match_published(slug)),
         )
     return entries

@@ -427,7 +427,10 @@ a write-up's lead-in sentence without a position, after a live "the memo above" 
 write-up's title passes the reply checks or gives way to the standard title; CHG-1241 never shows a reply cut off at
 the generation limit and traces a context warning at 95% of the window; CHG-1242 keeps the conversation when a turn
 fails (an unexpected tool error goes back to the model; the model client retries once before any output); CHG-1243
-logs every turn with the commit, uncommitted-change flag, prompt hash and model digest).
+logs every turn with the commit, uncommitted-change flag, prompt hash and model digest; CHG-1253 gives no per-model
+figures (model range, model counts, paired differences, model agreement) for the three SPI longest-spell measures,
+whose published value is the longest spell in each period: a mean of their yearly model values is another quantity,
+so rankings use the published value and a reviewed note says why no model range is given).
 Five measures run the other way (a lower value means more hazard: the aridity ratio and four winter-cold measures).
 The prompt's measure list marks them, and any result containing one says so under the reply (CHG-1217). Code validates each call, runs the existing computations
 and returns the result with its code-written finding and disclosures. The model writes the reply, and code
