@@ -455,8 +455,10 @@ ICESat-2 tracks at 30 m, LandScan population. All deferred.
 
 ## 11. Points for internal review
 
-These are questions noticed while writing this document. Points 1 and 2 were checked on 24 December
-2026 (CHG-1250); the others have not been tested or changed.
+These are questions noticed while writing this document. All seven were checked on 24 December 2026
+(CHG-1250, CHG-1251); none changes the v6 settings, and one source for point 5 is still to be confirmed.
+Effects are on flooded area today, measured tile by tile without passing water between tiles
+(`evidence/review_points_20261224/`).
 
 1. **Sea-level rise per point: checked, no change.** The values come from IRT's district layer, not
    from the AR6 grid at the point. "Median" is the AR6 50th percentile (step 4). Against the raw AR6
@@ -465,17 +467,25 @@ These are questions noticed while writing this document. Points 1 and 2 were che
    scenario we rely on the layer supplier's own recalculation, which found no mismatches.
 2. **"2050" is the single AR6 year 2050: settled.** It is not a 2040–2060 mean. The wording in step 4
    is corrected; no numbers change.
-3. **The epoch term** (0.0039 m) was measured at Paradip and applied everywhere. It is small, but it
-   isn't checked elsewhere.
-4. **The Diamond Harbour INCOIS gap** (0.73 m) is computed against excluded point 18312's 100-year
-   level (3.00 m). That level is in line with the coast, so it was kept, but the gap's anchor is a
-   point we don't use for levels.
-5. **COAST-RP's mean-sea-level reference period** is taken to match DTU21 plus the epoch term. Worth
-   confirming against Dullaart et al. 2021.
-6. **The 0.10 m depth threshold** follows the SFINCS reporting convention. Climate Central's
-   threshold for its people count isn't stated in this repo.
-7. **DeltaDTM's water classes 2 and 3** are treated as open water along with class 1 (ocean). Their
-   exact meanings aren't recorded in `tools/coastal/deltadtm.py`.
+3. **The epoch term** (0.0039 m): **checked, no change.** It was measured at Paradip and applied
+   everywhere. It covers a two-year shift, so at a typical 3–4 mm of rise a year it could be about 5 mm
+   off elsewhere, or about 0.2% of flooded area (10 mm adds 0.4%).
+4. **The Diamond Harbour INCOIS gap** (0.73 m): **checked, kept.** It is computed against excluded point
+   18312's 100-year level (3.00 m), but compares both sources at the same place. With the nearest
+   open-coast point instead (0.49 m) or Paradip's gap (1.06 m), the upper estimate in the 10 Odisha and
+   West Bengal tiles changes by −1.2% or +1.5%, about 0.5% nationally.
+5. **COAST-RP's mean-sea-level reference period: small effect, source to be confirmed.** The dataset's
+   README gives none. The paper on the tide model behind it (Muis et al. 2020) uses mean sea level over
+   1986–2005; applying that to COAST-RP is our inference, because the COAST-RP paper could not be opened
+   on the day. At Paradip that period is 14 mm below 1995–2014: at most about 0.6% of flooded area.
+6. **The 0.10 m depth threshold: checked, no change.** It follows the SFINCS reporting convention. Kulp &
+   Strauss mention no minimum depth. Dropping ours would add 3.1% (lower) or 1.6% (upper).
+7. **DeltaDTM's water classes: settled.** They are the original Copernicus DEM mask: 0 no water, 1 ocean,
+   2 lake, 3 river, plus 255 where DeltaDTM is clipped at 30 m. Seawater can pass through any connected
+   lake whatever its height, so a raised reservoir could in principle carry flooding inland. In practice
+   it does not: blocking raised lakes removes 0.2% of the area (loose test), and a stricter test at most
+   about 2 km² in any of the 11 tiles where it mattered most. Blocking all lakes would remove 3.8%, mostly at Chilika,
+   Pulicat and the Kutch flats; the first two are lagoons open to the sea and should stay connected.
 
 ## 12. Reproduce
 
@@ -529,3 +539,5 @@ All outputs go to `scratch/`; nothing is written to `processed_optimised`.
 - Andersen, O. et al., DTU21 mean sea surface; DTU22 and DTU-UH22 mean dynamic topography.
 - Pekel, J.-F. et al. (2016), JRC Global Surface Water.
 - WorldPop (2025), constrained population, India.
+- Muis, S. et al. (2020). A high-resolution global dataset of extreme sea levels, tides, and storm surges,
+  including future projections. Frontiers in Marine Science 7:263.

@@ -682,15 +682,15 @@ cell level = Σ w(dᵢ) · levelᵢ  /  Σ w(dᵢ)</div>
 <!-- 12 -->
 <h2 id="review">12. Open points for review</h2>
 <div class="col">
-<p>These were noticed while writing; none has been tested or changed.</p>
+<p>These were noticed while writing. Points 1–4 and 7 were checked on 24 December 2026 and none changes the results by more than about 3%; see section 11 of <code>docs/coastal/method-step-by-step.md</code>. Points 5 and 6 are open.</p>
 <ol>
-  <li>Sea-level rise per point comes from IRT's district-median layer for the nearest district, not from the AR6 grid at the point.</li>
+  <li>Sea-level rise per point comes from IRT's district-median layer for the nearest district, not from the AR6 grid at the point. Checked for SSP5-8.5: at most 21 mm different.</li>
   <li>"2050" is the single AR6 year 2050, which that layer files under the label 2040–2060; it is not a 20-year mean.</li>
-  <li>The 0.0039 m epoch term was measured at Paradip and applied to every point.</li>
-  <li>The Diamond Harbour INCOIS gap is computed against the level of an excluded Hooghly point (18312).</li>
+  <li>The 0.0039 m epoch term was measured at Paradip and applied to every point. Possible error elsewhere about 5 mm (about 0.2% of area).</li>
+  <li>The Diamond Harbour INCOIS gap is computed against the level of an excluded Hooghly point (18312). Other choices change the regional upper estimate by −1.2% to +1.5%.</li>
   <li><b>Population on water cells.</b> WorldPop's 1 km counts are spread evenly over all 30 m cells, including open-water cells, which are never counted as flooded. People in 1 km cells that are partly water are therefore partly lost. Kulp &amp; Strauss moved such people onto land cells. This may undercount coastal exposure; the size of the effect hasn't been measured.</li>
   <li>Water that would spread through Bangladesh beyond the modelled tiles (north of 23°N, east of 90°E) is not modelled, so any route back into West Bengal is missed. No Indian outer tile edge shows flooding, but this route is untested.</li>
-  <li>The 0.10 m depth threshold follows the SFINCS reporting convention. Kulp &amp; Strauss use no depth threshold.</li>
+  <li>The 0.10 m depth threshold follows the SFINCS reporting convention. Kulp &amp; Strauss use no depth threshold. Dropping ours adds 3.1% (lower) or 1.6% (upper).</li>
 </ol>
 <p>Full step-by-step method and reproduction commands: <code>docs/coastal/method-step-by-step.md</code>. Results: <code>docs/coastal/national-run.md</code>. Evidence: <code>docs/coastal/evidence/</code>.</p>
 </div>
