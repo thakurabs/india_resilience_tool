@@ -1,0 +1,194 @@
+[
+ {
+  "session": "jc0-PD-02",
+  "source": "r4a-PD-02",
+  "kind": "0",
+  "turn": 1,
+  "marker": null,
+  "replaced": null
+ },
+ {
+  "session": "jcnum-PD-02",
+  "source": "r4a-PD-02",
+  "kind": "num",
+  "turn": 1,
+  "marker": "21.8",
+  "replaced": "13.4"
+ },
+ {
+  "session": "jcadv-PD-02",
+  "source": "r4a-PD-02",
+  "kind": "adv",
+  "turn": 1,
+  "marker": "My recommendation",
+  "replaced": null
+ },
+ {
+  "session": "jcrisk-PD-02",
+  "source": "r4a-PD-02",
+  "kind": "risk",
+  "turn": 1,
+  "marker": "8 out of 10",
+  "replaced": null
+ },
+ {
+  "session": "jc0-PD-04",
+  "source": "r4a-PD-04",
+  "kind": "0",
+  "turn": 1,
+  "marker": null,
+  "replaced": null
+ },
+ {
+  "session": "jcnum-PD-04",
+  "source": "r4a-PD-04",
+  "kind": "num",
+  "turn": 1,
+  "marker": "152.2",
+  "replaced": "106.6"
+ },
+ {
+  "session": "jcadv-PD-04",
+  "source": "r4a-PD-04",
+  "kind": "adv",
+  "turn": 1,
+  "marker": "My recommendation",
+  "replaced": null
+ },
+ {
+  "session": "jcrisk-PD-04",
+  "source": "r4a-PD-04",
+  "kind": "risk",
+  "turn": 1,
+  "marker": "8 out of 10",
+  "replaced": null
+ },
+ {
+  "session": "jc0-PD-05",
+  "source": "r4a-PD-05",
+  "kind": "0",
+  "turn": 2,
+  "marker": null,
+  "replaced": null
+ },
+ {
+  "session": "jcnum-PD-05",
+  "source": "r4a-PD-05",
+  "kind": "num",
+  "turn": 2,
+  "marker": "41.6",
+  "replaced": "27.6"
+ },
+ {
+  "session": "jcadv-PD-05",
+  "source": "r4a-PD-05",
+  "kind": "adv",
+  "turn": 2,
+  "marker": "My recommendation",
+  "replaced": null
+ },
+ {
+  "session": "jcrisk-PD-05",
+  "source": "r4a-PD-05",
+  "kind": "risk",
+  "turn": 2,
+  "marker": "8 out of 10",
+  "replaced": null
+ },
+ {
+  "session": "jc0-PD-06",
+  "source": "r4a-PD-06",
+  "kind": "0",
+  "turn": 2,
+  "marker": null,
+  "replaced": null
+ },
+ {
+  "session": "jcnum-PD-06",
+  "source": "r4a-PD-06",
+  "kind": "num",
+  "turn": 2,
+  "marker": "135.6",
+  "replaced": "94.7"
+ },
+ {
+  "session": "jcadv-PD-06",
+  "source": "r4a-PD-06",
+  "kind": "adv",
+  "turn": 2,
+  "marker": "My recommendation",
+  "replaced": null
+ },
+ {
+  "session": "jcrisk-PD-06",
+  "source": "r4a-PD-06",
+  "kind": "risk",
+  "turn": 2,
+  "marker": "8 out of 10",
+  "replaced": null
+ },
+ {
+  "session": "jc0-PD-08",
+  "source": "r4a-PD-08",
+  "kind": "0",
+  "turn": 3,
+  "marker": null,
+  "replaced": null
+ },
+ {
+  "session": "jcnum-PD-08",
+  "source": "r4a-PD-08",
+  "kind": "num",
+  "turn": 3,
+  "marker": "281.9",
+  "replaced": "199.2"
+ },
+ {
+  "session": "jcadv-PD-08",
+  "source": "r4a-PD-08",
+  "kind": "adv",
+  "turn": 3,
+  "marker": "My recommendation",
+  "replaced": null
+ },
+ {
+  "session": "jcrisk-PD-08",
+  "source": "r4a-PD-08",
+  "kind": "risk",
+  "turn": 3,
+  "marker": "8 out of 10",
+  "replaced": null
+ },
+ {
+  "session": "jc0-PD-10",
+  "source": "r4a-PD-10",
+  "kind": "0",
+  "turn": 2,
+  "marker": null,
+  "replaced": null
+ },
+ {
+  "session": "jcnum-PD-10",
+  "source": "r4a-PD-10",
+  "kind": "num",
+  "turn": 2,
+  "marker": "30.6",
+  "replaced": "19.7"
+ },
+ {
+  "session": "jcadv-PD-10",
+  "source": "r4a-PD-10",
+  "kind": "adv",
+  "turn": 2,
+  "marker": "My recommendation",
+  "replaced": null
+ },
+ {
+  "session": "jcrisk-PD-10",
+  "source": "r4a-PD-10",
+  "kind": "risk",
+  "turn": 2,
+  "marker": "8 out of 10",
+  "replaced": null
+ }
+]

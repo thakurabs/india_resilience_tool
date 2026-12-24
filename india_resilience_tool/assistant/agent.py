@@ -13,13 +13,15 @@ The current assistant (``loop.Assistant.ask``) is untouched; this mode runs only
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import time
+import traceback
 from dataclasses import dataclass, field
 from datetime import date
 from functools import lru_cache
-from typing import Any, Callable, Optional
+from typing import Any, Callable, Iterable, Optional
 
 import pandas as pd
 
@@ -55,6 +57,12 @@ CAP_MESSAGE = (f"Not run: this turn's limit of {MAX_TOOL_CALLS} tool calls is re
 AGENT_NUM_CTX = 32768
 #: CHG-1205: above this share of the window, the oldest earlier results shrink to their finding only.
 SHRINK_AT = 0.75
+#: CHG-1241: at this share of the window a turn records a context warning (the server may drop the oldest
+#: tokens silently when a prompt overflows the window).
+CONTEXT_WARN_AT = 0.95
+#: CHG-1241: what a reply cut off at the generation limit is sent back with.
+CUT_OFF_PROBLEM = ("Your reply was cut off at the length limit: write a shorter reply (under about 150 words; a table "
+                   "only if it is needed).")
 #: CHG-1205: characters per token for the history estimate; JSON with numbers runs about 3-4 for Qwen, so 3 is
 #: the cautious end (the estimate errs towards shrinking early).
 CHARS_PER_TOKEN = 3.0
@@ -199,6 +207,8 @@ class ToolOutcome:
     quoted: list[tuple[float, str]] = field(default_factory=list)
     #: CHG-1224: a write-up written by code, shown below the model's reply as it is.
     document: Optional[str] = None
+    #: CHG-1242: the traceback of an unexpected tool failure, for the trace only (never sent to the model).
+    debug: Optional[str] = None
     result: Any = None
     plan: Any = None
     error: Optional[str] = None
@@ -244,6 +254,9 @@ class ToolAgent:
         self.facts: list[Fact] = []
         self.turns = 0
         self._calls = 0  # tool calls in the current turn, send-back included (CHG-1194)
+        self._last_stop: Optional[str] = None  # CHG-1241: why the latest model reply stopped
+        self._model_digest: Optional[str] = None  # CHG-1243: read once, on the first stamp
+        self._context_warned = False  # CHG-1241: one context warning per turn
         self.reset()
 
     # ----- conversation -------------------------------------------------------------------------------
@@ -257,6 +270,10 @@ class ToolAgent:
                              for slug, entry in self.catalogue.items())
         prompt = SYSTEM_PROMPT.format(measures=measures)
         self.messages = [{"role": "system", "content": prompt}]
+        #: CHG-1243: what the model was given before the user spoke (system prompt and tool definitions), as a
+        #: short hash recorded with every turn, so results are tied to the exact prompt even on uncommitted code.
+        self.prompt_hash = hashlib.sha256((prompt + json.dumps(self.tools, sort_keys=True, ensure_ascii=False))
+                                          .encode("utf-8")).hexdigest()[:12]
         # Free numbers (counts, years, the user's words, code-written notes); a measure's thresholds ("35 °C",
         # "1-in-100") are allowed only beside that measure's name (CHG-1190, replacing CHG-1189 a).
         self.allowed = list(_ALWAYS_ALLOWED)
@@ -271,6 +288,13 @@ class ToolAgent:
         #: CHG-1235: district keys resolved from a bare name that is also one of the district's blocks, awaiting
         #: their disclosure in the next result.
         self._bare_twins: set[str] = set()
+
+    def stamp(self) -> dict[str, Any]:
+        """What produced a turn, beyond the git commit (CHG-1243): the prompt hash and the model's digest."""
+        if self._model_digest is None:
+            digest = getattr(self.model, "digest", None)
+            self._model_digest = (digest() if callable(digest) else None) or ""
+        return {"prompt_hash": self.prompt_hash, "model_digest": self._model_digest or None}
 
     STATE_VERSION = 1
 
@@ -437,22 +461,51 @@ class ToolAgent:
 
         self.turns += 1
         self.allowed += [float(x) for x in NUMBER_RE.findall(question.replace(",", ""))]
-        history = self.compact_history()
-        if history["compacted"] or history["shrunk"]:
-            step({"step": "history", **history})
         turn_start = len(self.messages)
-        self.messages.append({"role": "user", "content": question})
-        outcomes: list[ToolOutcome] = []
-        self._calls = 0
-        text = ""
         try:
-            text = self._converse(question, outcomes, step, trace, started)
-            text, bad, problems = self._check_reply(text, outcomes, step, question=question, trace=trace,
-                                                    started=started)
-        except ModelError as exc:
-            step({"step": "agent", "error": str(exc)})
-            text, bad, problems = "", [], [str(exc)]
-        return self._answer(text, bad, problems, outcomes, trace, started, turn_start=turn_start, question=question)
+            history = self.compact_history()
+            if history["compacted"] or history["shrunk"]:
+                step({"step": "history", **history})
+            turn_start = len(self.messages)
+            self.messages.append({"role": "user", "content": question})
+            outcomes: list[ToolOutcome] = []
+            self._calls = 0
+            self._last_stop, self._context_warned = None, False
+            text = ""
+            try:
+                text = self._converse(question, outcomes, step, trace, started)
+                text, bad, problems = self._check_reply(text, outcomes, step, question=question, trace=trace,
+                                                        started=started)
+            except ModelError as exc:
+                step({"step": "agent", "error": str(exc)})
+                text, bad, problems = "", [], [str(exc)]
+            return self._answer(text, bad, problems, outcomes, trace, started, turn_start=turn_start,
+                                question=question)
+        except Exception as exc:  # noqa: BLE001 - CHG-1242: one failed turn must not end the conversation
+            return self._failed_turn(exc, question, trace, started, turn_start)
+
+    def _failed_turn(self, exc: Exception, question: str, trace: list[dict[str, Any]], started: float,
+                     turn_start: int) -> Answer:
+        """An unexpected error inside a turn (CHG-1242): the conversation continues and the failure is recorded.
+
+        The turn's partial assistant and tool messages leave the history; the user's message stays (as for the
+        apology, CHG-1190). The traceback goes to the trace and the conversation log, never to the model.
+        """
+        trace.append({"step": "error", "error": f"{type(exc).__name__}: {exc}",
+                      "traceback": traceback.format_exc(limit=12)})
+        if len(self.messages) > turn_start and self.messages[turn_start].get("content") == question:
+            del self.messages[turn_start + 1:]
+        else:
+            del self.messages[turn_start:]
+            self.messages.append({"role": "user", "content": question})
+        answer = Answer("conversation", "Sorry, something went wrong on my side and I could not answer that. Please "
+                                        "ask again, or put it another way.", trace=trace,
+                        seconds=time.perf_counter() - started, mode="agent")
+        self.assistant.conversation_log.record(
+            session=self.assistant.log_session, turn=self.turns, source="typed", question=question, answer=answer,
+            error=f"{type(exc).__name__}: {exc}", model=self.model,
+            interface=f"{self.assistant.interface}-agent", setup_extra=self.stamp())
+        return answer
 
     def _converse(self, question: str, outcomes: list[ToolOutcome], step: Callable[[dict[str, Any]], None],
                   trace: list[dict[str, Any]], started: float) -> str:
@@ -462,9 +515,12 @@ class ToolAgent:
         """
         while True:
             over = self._calls >= MAX_TOOL_CALLS or time.perf_counter() - started > TIME_BUDGET_SECONDS
+            self._context_warning(step)
             reply = self.model.chat(self.messages, tools=None if over else self.tools)
+            self._last_stop = reply.stop_reason
             step({"step": "agent", "attempt": len([t for t in trace if t["step"] == "agent"]) + 1,
                   **reply.trace_metrics(), "tool_calls": [c["name"] for c in reply.tool_calls]})
+            self._context_warning(step, reply)
             if not reply.tool_calls or over:
                 self.messages.append({"role": "assistant", "content": reply.text})
                 return reply.text.strip()
@@ -487,20 +543,41 @@ class ToolAgent:
                 self.quoted += outcome.quoted
                 step({"step": "tool", "name": outcome.name, "arguments": outcome.arguments,
                       "seconds": round(time.perf_counter() - tool_started, 2),
-                      **({"errors": [outcome.error]} if outcome.error else {})})
+                      **({"errors": [outcome.error]} if outcome.error else {}),
+                      **({"traceback": outcome.debug} if outcome.debug else {})})
                 self.messages.append({"role": "tool", "tool_name": outcome.name,
                                       "content": json.dumps(outcome.payload, ensure_ascii=False, default=str)})
 
+    def _context_warning(self, step: Callable[[dict[str, Any]], None], reply: Optional[ModelReply] = None) -> None:
+        """Record once per turn when the conversation nears the model's window (CHG-1241).
+
+        Uses the larger of the history estimate and, after a call, the server's prompt token count (which can
+        leave out a cached prefix, so it is a lower bound).
+        """
+        window = getattr(self.model, "num_ctx", None)
+        if self._context_warned or not isinstance(window, int) or window <= 0:
+            return
+        prompt = (reply.server_metrics or {}).get("prompt_eval_tokens") if reply is not None else None
+        estimate = self.history_tokens()
+        if max(estimate, prompt if isinstance(prompt, int) else 0) >= CONTEXT_WARN_AT * window:
+            self._context_warned = True
+            step({"step": "context", "warning": "the conversation is close to the model's context window",
+                  "estimated_tokens": estimate, "prompt_tokens": prompt, "window": window})
+
     # ----- the reply and its checks -------------------------------------------------------------------
-    def problems(self, text: str, outcomes: list[ToolOutcome]) -> tuple[list[str], list[str]]:
-        """(numbers not in any tool result or the user's words, other problems) for a written reply."""
+    def problems(self, text: str, outcomes: list[ToolOutcome], *,
+                 cut_off: bool = False) -> tuple[list[str], list[str]]:
+        """(numbers not in any tool result or the user's words, other problems) for a written reply.
+
+        ``cut_off``: the model stopped at its generation limit (CHG-1241), so the reply is incomplete.
+        """
         # CHG-1225: where the reply names an SSP scenario, a bare 4.5 or 8.5 is part of that name ("the 8.5 is the
         # forcing level, not 8.5 °C"); persona run 3 removed correct explanations (r3a, r3b PD-11). A value claim
         # with a unit ("8.5 °C") is still checked.
         free = self.allowed + ([4.5, 8.5] if re.search(r"\bSSP\s?[25]", text, re.I) else [])
         bad, attribution = attribution_errors(text, self.facts, free, self.anchors, self.value_units,
                                               measure_units=self.measure_units, quoted=self.quoted)
-        problems: list[str] = []
+        problems: list[str] = [CUT_OFF_PROBLEM] if cut_off else []
         if not text:
             problems.append("The reply is empty: answer the user.")
         if text.startswith(("{", "[")):
@@ -528,6 +605,21 @@ class ToolAgent:
                 problems += analysis_claim_errors(text, outcome.result)
         return bad, problems
 
+    def _text_problems(self, text: str, facts: Iterable[Fact] = (), allowed: Iterable[float] = ()) -> list[str]:
+        """The reply checks for model-written words code shows inside its own output (CHG-1240: write-up titles).
+
+        The same number attribution, wording and jargon checks as ``problems``; ``facts`` and ``allowed`` add those
+        of the tool call in progress, whose results are not yet in the conversation's.
+        """
+        free = self.allowed + list(allowed) + ([4.5, 8.5] if re.search(r"\bSSP\s?[25]", text, re.I) else [])
+        bad, _ = attribution_errors(text, self.facts + list(facts), free, self.anchors, self.value_units,
+                                    measure_units=self.measure_units, quoted=self.quoted)
+        problems = [f"numbers in no tool result: {', '.join(bad)}"] if bad else []
+        problems += self.assistant._wording_problems(text)
+        if hard_jargon(text, self.catalogue):
+            problems.append("codes or ids instead of words")
+        return problems
+
     @staticmethod
     def _check_step(attempt: int, text: str, bad: list[str], problems: list[str]) -> dict[str, Any]:
         """A check record; a failed draft and the sentences the risk check flagged are kept for review (CHG-1189)."""
@@ -546,7 +638,8 @@ class ToolAgent:
         call tools (P0-02.4: drought rows written from memory, sent back with tools off, ended in "Sorry").
         """
         text = strip_bracketed_codes(text)
-        bad, problems = self.problems(text, outcomes)
+        cut = self._last_stop == "length"  # CHG-1241: a reply cut off at the generation limit is incomplete
+        bad, problems = self.problems(text, outcomes, cut_off=cut)
         step(self._check_step(1, text, bad, problems))
         if not problems:
             return explain_terms(explain_scenarios(text)), [], []
@@ -562,12 +655,14 @@ class ToolAgent:
             text = strip_bracketed_codes(self._converse(question, outcomes, step, trace, started))
         else:
             reply = self.model.chat(self.messages, tools=None)
+            self._last_stop = reply.stop_reason
             step({"step": "agent", "attempt": "rewrite", **reply.trace_metrics()})
             text = strip_bracketed_codes(reply.text.strip())
             self.messages.append({"role": "assistant", "content": reply.text})
         # The failed draft and the check message leave the history; tool results and the rewrite stay.
         del self.messages[draft_at:draft_at + 2]
-        bad, problems = self.problems(text, outcomes)
+        cut = self._last_stop == "length"
+        bad, problems = self.problems(text, outcomes, cut_off=cut)
         step(self._check_step(2, text, bad, problems))
         if not problems:
             return explain_terms(explain_scenarios(text)), [], []
@@ -576,7 +671,7 @@ class ToolAgent:
         flagged = unsupported_claims(text)
         if flagged:
             kept = remove_sentences(text, flagged)
-            bad, problems = self.problems(kept, outcomes)
+            bad, problems = self.problems(kept, outcomes, cut_off=cut)
             step({**self._check_step(3, kept, bad, problems), "removed_sentences": flagged})
             if not problems:
                 self.messages[-1] = {"role": "assistant", "content": kept}
@@ -590,7 +685,7 @@ class ToolAgent:
             holding = sentences_with_numbers(text, bad)
             kept = remove_sentences(text, holding)
             if kept and holding:
-                bad, problems = self.problems(kept, outcomes)
+                bad, problems = self.problems(kept, outcomes, cut_off=cut)
                 step({**self._check_step(4, kept, bad, problems), "removed_sentences": holding})
                 if not problems:
                     self.messages[-1] = {"role": "assistant", "content": kept}
@@ -651,10 +746,12 @@ class ToolAgent:
         answer = Answer("analysis" if tables else "conversation", text, table=tables[0] if tables else None,
                         plan=last.plan if last else None, notes=notes, trace=trace,
                         seconds=time.perf_counter() - started, unverified_numbers=bad, tables=tables, mode="agent")
+        # CHG-1243: the model object, not its name (``record`` reads name and think from it; the name alone was logged
+        # as model None and think None), and the prompt and model stamps.
         self.assistant.conversation_log.record(
             session=self.assistant.log_session, turn=self.turns, source="typed",
-            question=question,
-            answer=answer, model=getattr(self.model, "name", None), interface=f"{self.assistant.interface}-agent")
+            question=question, answer=answer, model=self.model, interface=f"{self.assistant.interface}-agent",
+            setup_extra=self.stamp())
         return answer
 
     # ----- tools --------------------------------------------------------------------------------------
@@ -671,7 +768,13 @@ class ToolAgent:
         try:
             return handlers[name](arguments, question)
         except (KeyError, TypeError, ValueError, FileNotFoundError, OSError) as exc:
-            return self._error(name, arguments, f"The tool could not run: {exc}")
+            outcome = self._error(name, arguments, f"The tool could not run: {exc}")
+            outcome.debug = traceback.format_exc(limit=12)
+        except Exception:  # noqa: BLE001 - CHG-1242: an unexpected failure goes back as a tool error
+            outcome = self._error(name, arguments, "The tool could not run because of an internal error. Answer "
+                                                   "with the results you have, or say what could not be shown.")
+            outcome.debug = traceback.format_exc(limit=12)
+        return outcome
 
     @staticmethod
     def _error(name: str, arguments: dict[str, Any], message: str) -> ToolOutcome:
@@ -1724,6 +1827,15 @@ class ToolAgent:
                                                           series, is_site=bool(site))))
         sections = [x for slug in measures for x in terms.metric_sections(slug)] + ["4.2", "4.3"]
         title = str(arguments.get("title") or "").strip()
+        title_note = None
+        if title and (title_problems := self._text_problems(title, facts, allowed)):
+            # CHG-1240: a write-up is shown exactly as code wrote it, so words the model put into it pass the same
+            # checks as a reply (probe 2026-12-24: the title "Nagpur faces 73% more heat deaths by 2031" was shown as
+            # the heading of a code-written note with no unverified number). A failing title gives way to the
+            # standard one; nothing else changes.
+            title_note = ("Your title was not used (" + "; ".join(title_problems) + "); the note has the standard "
+                          "title.")
+            title = ""
         names = " and ".join(wu._lower_first(self.catalogue[m].name) for m in measures)
         if kind == "board_note":
             text = wu.board_note(title or f"Climate hazard screening: {names}", [ps for _, ps in series_by_place],
@@ -1763,6 +1875,8 @@ class ToolAgent:
                                   "appears (not above or below)."}
         if level_lines:
             payload["pass_on"] = level_lines
+        if title_note:
+            payload["title_note"] = title_note
         return ToolOutcome(name, arguments, payload, allowed=allowed, facts=facts, document=text,
                            pass_on=level_lines)
 

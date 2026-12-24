@@ -53,6 +53,15 @@ when available. In every technical response give the **Working Snapshot**
   explicit checks and say whether each command downloads, validates, writes
   manifests, builds artifacts, or publishes outputs.
 
+## Agentic AI engineering
+
+Work on Ask IRT (`india_resilience_tool/assistant/`, `tools/diagnostics/ask_irt_eval/`, `assistant/evaluations/`)
+and any other agent in this repository follows
+[assistant/AGENTIC_ENGINEERING.md](assistant/AGENTIC_ENGINEERING.md). Read its rules before proposing a change, cite
+the rule IDs a proposal touches, run its checklists, and update it in the same commit when an enforcement is added,
+removed or weakened. Install its pre-push gate (`cp tools/git_hooks/pre-push .git/hooks/pre-push`) in any working
+copy that pushes.
+
 ## Change records and Git handoff
 
 - Identify applied changes by commit hash; the hash is the record of identity.

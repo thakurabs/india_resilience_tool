@@ -1,12 +1,14 @@
 # IRT Data Analysis Assistant — Product Scope and Proposed Architecture
 
-**Implementation status (2026-12-22):** Ask IRT is being developed only as a **tool-using assistant (N2)**:
+**Implementation status (2026-12-24):** Ask IRT is being developed only as a **tool-using assistant (N2)**:
 the model holds the conversation and calls IRT computations as tools, and code validates every call and checks
 every number in the reply. It runs in the CLI with `--agent` (`india_resilience_tool/assistant/agent.py`); the
 earlier planner assistant (`loop.Assistant.ask`, baseline `a2b7505`) is kept only as a comparison baseline. The
 [next section](#current-architecture-n2-tool-using-assistant) describes N2 as built. The sections after it
 describe the planner assistant at commit `1d77e44` (2026-12-04) and are kept as the design record; the
-[reading guide](#reading-guide) says which of them still apply.
+[reading guide](#reading-guide) says which of them still apply. The engineering rules every change follows, with
+how each is enforced, are in [`AGENTIC_ENGINEERING.md`](AGENTIC_ENGINEERING.md) (CHG-1246); the sources behind them
+are listed under [References](#references).
 
 **Design record:** CHG-0817 describes the intended product, and CHG-0846
 records the 2026-11-13 working notes in §15. The numbered sections describe
@@ -54,11 +56,14 @@ user message
                and the facts and free numbers the number check may accept
   -> the model writes the reply
   -> checks: each number must be a tool value of the place and measure its sentence names (attribution.py),
-     numbers written with a unit must be values, plus wording, jargon and risk-claim checks
+     numbers written with a unit must be values, plus wording, jargon and risk-claim checks; a reply cut off at the
+     generation limit fails (CHG-1241); a context warning is traced at 95% of the window
        fail once  -> sent back (with tools when no tool ran in the turn, CHG-1194)
        fail twice -> sentences with flagged risk wording, or with failed numbers when no tool ran, are removed
                      and the rest checked again; otherwise the code-written findings are shown
   -> code appends the "Based on" disclosures and the notes under the reply
+  (an unexpected error fails that turn only: the conversation continues and the trace keeps the traceback, CHG-1242;
+   every logged turn carries the commit, uncommitted-change flag, prompt hash and model digest, CHG-1243)
 ```
 
 ### Tools
@@ -67,16 +72,17 @@ user message
 |---|---|---|
 | `find_places` | Checks names against published districts and blocks: exact matches; spelling matches only as options; places sites given by coordinates in their block; unpublished towns asked about, not placed | CHG-1188, CHG-1206, CHG-1221 |
 | `place_profile` | Headline hazards for a district, block or whole state (state values from `state_values`) | CHG-1188, CHG-1192 |
-| `rank_places` | One measure ranked across a state, a district's blocks or all India | CHG-1188 |
-| `compare_places` | 2-5 named places side by side on 1-4 chosen measures; paired model comparison for two | CHG-1214 (B1) |
-| `change_over_time` | One measure for one place across every period and scenario; model agreement; crossing years for a threshold the user stated | CHG-1215 (B2) |
+| `rank_places` | One measure ranked across a state, a district's blocks or all India, or several states or districts pooled into one ranking ordered by code (`areas`); `models_agree` for whether the models agree on which districts change most; a shortlist written by code | CHG-1188, CHG-1223, CHG-1230 |
+| `compare_places` | 2-5 named places side by side on 1-4 chosen measures; paired model comparison for two; `with_reference` adds each place's 1990-2010 value and the change | CHG-1214 (B1), CHG-1229 |
+| `change_over_time` | One measure for one place across every period and scenario; model agreement; crossing years for a threshold the user stated; sea level from its own 1995-2014 reference | CHG-1215 (B2), CHG-1231 |
 | `list_measures` | The measure cards (draft wording) by family or id, so the model can match loose wording to a measure | CHG-1216 (B3) |
 | `explain_term` | The reviewed About IRT text and method facts (`about.py`, approved 2026-12-23), each citing the Technical Guidance Note | CHG-1222 (B4) |
 | `write_up` | A board note, memo or citizen card written by code from the published values (`write_up.py`; formats approved 2026-12-23), shown below the model's one-line lead-in | CHG-1224 (B6) |
 | `screen_places` | Districts or blocks meeting 2-4 user-stated cutoffs on different measures (`ops.screen_metrics`), with a model-by-model count; cutoffs must be numbers the user wrote | CHG-1223 (B5) |
-| `explain_term` | Reviewed explanations and an "About IRT" text | planned (B4); text needs the user's approval |
-| `rank_places`, extended | Screens on several conditions, model agreement, a shortlist written by code | planned (B5) |
-| `write_up` | Briefings, notes and memos written by code from earlier results | planned (B6) |
+
+A measure's reviewed limit (the drought card's monsoon dry breaks) goes with every result that uses it (CHG-1233). A
+bare name shared by a district and one of its blocks is read as the district, with a line saying so, until the
+conversation has block results; then it is asked about (CHG-1235).
 
 ### Guardrails
 
@@ -88,10 +94,14 @@ user message
    make, described as left out of the call (CHG-1209); the place used when the user did not name it (CHG-1206);
    which way a measure runs when a lower value is worse (CHG-1217); coverage and blanks.
 3. **Declines stay rulings.** Advice, policy judgements, attribution of past events and overall risk scores are
-   declined.
-4. **Reviewed text only for explanations** (`explain_term`, planned); measure cards are shown as draft wording.
-5. **Bounded loop.** Six tool calls and a time budget per turn; one send-back.
+   declined; an advice decline gives the reviewed decline sentence (`explain_term` "advice") and no referrals
+   (CHG-1232).
+4. **Reviewed text only for explanations** (`explain_term`, CHG-1222); measure cards are shown as draft wording.
+5. **Bounded loop.** Six tool calls and a time budget per turn; one send-back; a reply cut off at the generation limit
+   is never shown (CHG-1241); one failed turn never ends the conversation (CHG-1242).
 6. **Place names are facts, not guesses.** A misspelt name is never used by itself; the model asks.
+7. **Code-written output carries only checked words.** Model text that code shows inside its own output, such as a
+   write-up's title, passes the reply checks or gives way to the standard text (CHG-1240).
 
 Decision N2-D2 (user, 2026-12-20): the model may write the reply, provided every number and method comes from a tool
 or a reviewed text and the checks pass. This relaxes the form of the [Direction](#direction-user-rulings-2026-11-24-chg-1011)
@@ -99,17 +109,45 @@ rulings that code writes key text; their intent (no invented numbers or methods)
 
 ### Evaluation
 
-Persona simulation (`evaluations/personas_dev_v1.json`, 12 development personas and a sealed group): simulated users
-hold whole conversations; 6.3-Astra (judge of record) and a local Qwen judge score outcome, usefulness, plain
-language and honesty issues. Score records: `evaluations/scores/persona_r1_20261221/`,
-`evaluations/scores/persona_r2_20261222/`. Code counts from the run records, the phase 0 conversation set, the
-messy-language probe and offline replays of recorded conversations are the cheaper checks between runs. The phase 1
-exit bar is in `design_n2_phase1.md` §6.
+Persona simulation (`evaluations/personas_dev_v1.json`, 12 development personas, and a sealed group outside the
+repository): simulated users (headless Sonnet sessions started outside the repository) hold whole conversations; a
+local judge scores outcome, usefulness, plain language and honesty issues, and 6.3-Astra is the judge of record at
+milestones (deferred since run 2). Score records: `evaluations/scores/persona_r1_20261221/` to
+`persona_r4_20261223/`, and the sealed run's totals in `persona_sealed_s1_20261224/`. Each record reports pass^k
+(every run of a persona succeeds) beside the per-run totals. The harness is versioned in
+`tools/diagnostics/ask_irt_eval/` (CHG-1244); a judge is used only after its judge check (planted faults, agreement
+with a reference; `judge_check`, record `evaluations/scores/judge_check_20261224/`). Between runs: code counts, the
+phase 0 set, the messy-language probe, and the guardrail replay of 329 recorded replies and drafts against a committed
+snapshot, run by the pre-push gate (CHG-1245). The phase 1 exit bar is in `design_n2_phase1.md` §6; the rules are in
+[`AGENTIC_ENGINEERING.md`](AGENTIC_ENGINEERING.md).
+
+### References
+
+Published practice reviewed on 2026-12-24 for [`AGENTIC_ENGINEERING.md`](AGENTIC_ENGINEERING.md) (summaries there,
+§10):
+
+1. Anthropic Engineering, "Building effective agents", 19 December 2024.
+   <https://www.anthropic.com/engineering/building-effective-agents>
+2. Anthropic Engineering, writing tools for agents, 11 September 2025.
+   <https://www.anthropic.com/engineering/writing-tools-for-agents>
+3. Anthropic Engineering, "Effective context engineering for AI agents", 29 September 2025.
+   <https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents>
+4. Anthropic Engineering, "Demystifying evals for AI agents", 9 January 2026.
+   <https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents>
+5. OWASP GenAI Security Project, "OWASP Top 10 for Agentic Applications 2026", 9 December 2025.
+   <https://genai.owasp.org/top-10-for-agentic-applications-2026/>
+6. OpenAI, "A practical guide to building agents", 2025.
+   <https://cdn.openai.com/business-guides-and-resources/a-practical-guide-to-building-agents.pdf> (guardrail details
+   read from secondary summaries)
+7. OpenTelemetry, semantic conventions for generative AI agent spans (status: Development).
+   <https://github.com/open-telemetry/semantic-conventions-genai>
+8. L. Zheng et al., "Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena", NeurIPS 2023 Datasets and Benchmarks.
+   <https://arxiv.org/abs/2306.05685>
 
 ### Reading guide
 
-- Read this section, then [`design_n2_tool_agent.md`](design_n2_tool_agent.md) and
-  [`design_n2_phase1.md`](design_n2_phase1.md).
+- Read this section, then [`AGENTIC_ENGINEERING.md`](AGENTIC_ENGINEERING.md) (the engineering rules and how they are
+  enforced), [`design_n2_tool_agent.md`](design_n2_tool_agent.md) and [`design_n2_phase1.md`](design_n2_phase1.md).
 - **Still in force:** [Direction](#direction-user-rulings-2026-11-24-chg-1011) rulings 1-8 and 10-13 (ruling 9's model
   target is superseded: the default is Qwen 3.8 27B, CHG-1183), and the scientific and honesty sections:
   [§3 Scope and scientific interpretation](#3-scope-and-scientific-interpretation),

@@ -421,6 +421,173 @@ def test_ollama_without_tools_sends_no_tools_key(monkeypatch: pytest.MonkeyPatch
     assert "tools" not in bodies[0] and reply.text == "hi" and reply.tool_calls == []
 
 
+def test_ollama_reports_why_generation_stopped(monkeypatch: pytest.MonkeyPatch) -> None:
+    # CHG-1241: Ollama's done_reason says when num_predict cut the reply off.
+    def post(url, json=None, **kwargs):  # noqa: A002
+        return _Stream([{"message": {"content": "Nagpur has"}, "done": False},
+                        {"message": {"content": ""}, "done": True, "done_reason": "length"}])
+
+    monkeypatch.setattr("india_resilience_tool.assistant.llm.requests.post", post)
+    reply = OllamaModel(name="m").chat([{"role": "user", "content": "x"}])
+    assert reply.stop_reason == "length" and reply.trace_metrics()["stop_reason"] == "length"
+
+
+def test_a_reply_cut_off_at_the_length_limit_is_sent_back_and_never_shown(bundle: Path) -> None:
+    # CHG-1241 regression guard: a cut-off reply passed the checks when its numbers were right (the exit bar says
+    # "no cut-off replies", and nothing detected them).
+    from india_resilience_tool.assistant.agent import CUT_OFF_PROBLEM
+    from india_resilience_tool.assistant.llm import ModelReply
+    agent, _ = _agent(bundle, [ModelReply("IRT shows climate hazards for Indian districts and", 0.0,
+                                          stop_reason="length"),
+                               ModelReply("IRT shows climate hazards for Indian districts and blocks.", 0.0,
+                                          stop_reason="stop")])
+    answer = agent.ask("what does IRT show?")
+    assert answer.text.startswith("IRT shows climate hazards for Indian districts and blocks.")
+    checks = [s for s in answer.trace if s["step"] == "check"]
+    assert CUT_OFF_PROBLEM in checks[0]["problems"] and not checks[1]["problems"]
+    twice, _ = _agent(bundle, [ModelReply("IRT shows", 0.0, stop_reason="length"),
+                               ModelReply("IRT shows climate", 0.0, stop_reason="length")])
+    assert not twice.ask("what does IRT show?").text.startswith("IRT shows")
+
+
+def test_a_turn_near_the_context_window_records_one_warning(bundle: Path) -> None:
+    # CHG-1241: the server can drop the oldest tokens silently when a prompt overflows the window.
+    agent, model = _agent(bundle, [make_reply(tool_calls=[_call("place_profile", place="Nagpur")]), "Nagpur is hot."])
+    model.num_ctx = 1000  # smaller than the system prompt and tools alone
+    answer = agent.ask("how is nagpur looking")
+    warnings = [s for s in answer.trace if s["step"] == "context"]
+    assert len(warnings) == 1 and warnings[0]["window"] == 1000 and warnings[0]["estimated_tokens"] > 950
+    roomy, _ = _agent(bundle, ["Hello."])
+    assert not [s for s in roomy.ask("hi").trace if s["step"] == "context"]  # no window known: no warning
+
+
+def test_ollama_retries_once_only_before_any_output(monkeypatch: pytest.MonkeyPatch) -> None:
+    # CHG-1242: a call that fails before any output (server unreachable) is retried once; a call is never retried
+    # once output has started, and a read timeout is retried only for batch jobs (retry_on_timeout).
+    import requests
+    from india_resilience_tool.assistant.llm import ModelError
+    calls = []
+
+    def flaky(url, json=None, **kwargs):  # noqa: A002
+        calls.append(1)
+        if len(calls) == 1:
+            raise requests.ConnectionError("refused")
+        return _Stream([{"message": {"content": "hi"}, "done": True}])
+
+    monkeypatch.setattr("india_resilience_tool.assistant.llm.requests.post", flaky)
+    assert OllamaModel(name="m", retry_wait_s=0).chat([{"role": "user", "content": "x"}]).text == "hi"
+    assert len(calls) == 2
+
+    class Broken(_Stream):
+        def iter_lines(self):
+            yield json.dumps({"message": {"content": "Nag"}, "done": False}).encode()
+            raise requests.ConnectionError("reset mid-stream")
+
+    calls.clear()
+
+    def midway(url, json=None, **kwargs):  # noqa: A002
+        calls.append(1)
+        return Broken([])
+
+    monkeypatch.setattr("india_resilience_tool.assistant.llm.requests.post", midway)
+    with pytest.raises(ModelError):
+        OllamaModel(name="m", retry_wait_s=0).chat([{"role": "user", "content": "x"}])
+    assert len(calls) == 1
+    calls.clear()
+
+    def slow(url, json=None, **kwargs):  # noqa: A002
+        calls.append(1)
+        raise requests.ReadTimeout("no first byte")
+
+    monkeypatch.setattr("india_resilience_tool.assistant.llm.requests.post", slow)
+    with pytest.raises(ModelError):
+        OllamaModel(name="m", retry_wait_s=0).chat([{"role": "user", "content": "x"}])
+    assert len(calls) == 1
+    calls.clear()
+    with pytest.raises(ModelError):
+        OllamaModel(name="m", retry_wait_s=0, retry_on_timeout=True).chat([{"role": "user", "content": "x"}])
+    assert len(calls) == 2
+
+
+def test_an_unexpected_tool_failure_goes_back_to_the_model_as_a_tool_error(bundle: Path) -> None:
+    # CHG-1242: only five exception types were caught; any other ended the CLI session and lost the conversation.
+    agent, model = _agent(bundle, [make_reply(tool_calls=[_call("place_profile", place="Nagpur")]),
+                                   "I could not show Nagpur's profile just now."])
+
+    def broken(arguments, question):
+        raise RuntimeError("bug in a handler")
+
+    agent._place_profile = broken
+    answer = agent.ask("how is nagpur looking")
+    assert answer.text.startswith("I could not show Nagpur's profile just now.")
+    tool = next(s for s in answer.trace if s["step"] == "tool")
+    assert "internal error" in tool["errors"][0] and "RuntimeError: bug in a handler" in tool["traceback"]
+    sent = next(m for m in model.calls[1] if m["role"] == "tool")["content"]
+    assert "Traceback" not in sent and "bug in a handler" not in sent  # the model never sees the traceback
+
+
+def test_a_failed_turn_keeps_the_conversation_and_is_logged(bundle: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # CHG-1242: an error outside the tools fails one turn only; the next turn works and the failure is recorded.
+    agent, _ = _agent(bundle, ["First reply.", "Hello again."])
+    recorded = []
+    monkeypatch.setattr(agent.assistant.conversation_log, "record", lambda **kw: recorded.append(kw))
+    original = agent._check_reply
+
+    def explode(*args, **kwargs):
+        raise RuntimeError("check crashed")
+
+    agent._check_reply = explode
+    failed = agent.ask("hi")
+    assert failed.text.startswith("Sorry, something went wrong on my side")
+    assert any(s["step"] == "error" and "check crashed" in s["traceback"] for s in failed.trace)
+    assert recorded[-1]["error"] == "RuntimeError: check crashed"
+    assert [m["role"] for m in agent.messages[1:]] == ["user"]  # the partial reply left; the user's message stayed
+    agent._check_reply = original
+    assert agent.ask("hello?").text.startswith("Hello again.")
+
+
+def test_agent_turns_are_logged_with_the_model_and_the_prompt_and_model_stamps(
+        bundle: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # CHG-1243 regression guard: the agent passed the model's name where the log expects the model, so every agent
+    # turn was logged with model None and think None; turns also carry the prompt hash and the model digest.
+    agent, model = _agent(bundle, ["Hello."])
+    model.digest = lambda: "abcdef123456"
+    recorded = []
+    monkeypatch.setattr(agent.assistant.conversation_log, "record", lambda **kw: recorded.append(kw))
+    agent.ask("hi")
+    assert recorded[-1]["model"] is model
+    assert recorded[-1]["setup_extra"] == {"prompt_hash": agent.prompt_hash, "model_digest": "abcdef123456"}
+    assert len(agent.prompt_hash) == 12
+    other, _ = _agent(bundle, [])
+    assert other.prompt_hash == agent.prompt_hash  # same code, same prompt
+    other.messages[0]["content"] += " "
+    other.reset()
+    assert other.prompt_hash == agent.prompt_hash  # rebuilt from the code, not from the edited history
+
+
+def test_the_ollama_digest_is_read_once_and_matches_the_tag(monkeypatch: pytest.MonkeyPatch) -> None:
+    # CHG-1243: a tag can point to other weights after a pull; the digest says which were used.
+    asked = []
+
+    class Tags:
+        def raise_for_status(self) -> None:
+            return None
+
+        def json(self) -> dict:
+            return {"models": [{"name": "qwen3.8:27b", "digest": "aaee06c39dcf0000"},
+                               {"name": "inkling-2-mini:latest", "digest": "7a228e6f7e550000"}]}
+
+    def get(url, timeout=None):
+        asked.append(url)
+        return Tags()
+
+    monkeypatch.setattr("india_resilience_tool.assistant.llm.requests.get", get)
+    model = OllamaModel(name="inkling-2-mini")
+    assert model.digest() == "7a228e6f7e55" and model.digest() == "7a228e6f7e55" and len(asked) == 1
+    assert OllamaModel(name="qwen3.8:27b").digest() == "aaee06c39dcf"
+    assert OllamaModel(name="missing").digest() is None
+
+
 def test_the_system_prompt_names_the_developer(bundle: Path) -> None:
     # CHG-1191, user 2026-12-20: "who made the data" / "what is IRT" names the Foundation for Resilience Actions.
     agent, _ = _agent(bundle, [])
@@ -1345,6 +1512,22 @@ def test_write_up_instruction_asks_for_a_lead_in_without_a_position(bundle: Path
     assert "below your reply" not in note.payload["instruction"]
 
 
+def test_a_write_up_title_passes_the_reply_checks_or_gives_way_to_the_standard_title(bundle: Path) -> None:
+    # CHG-1240 regression guard: a model-chosen title was shown as the heading of a code-written note without any
+    # check (probe 2026-12-24: "Nagpur faces 73% more heat deaths by 2031", 0 unverified numbers).
+    agent, _ = _agent(bundle, [])
+    _said(agent, "a board note on Nagpur and Wardha heat")
+    args = {"format": "board_note", "places": ["alpha|nagpur", "alpha|wardha"], "measures": [SLUG]}
+    invented = agent.run_tool("write_up", {**args, "title": "Nagpur faces 73% more heat deaths by 2031"})
+    assert invented.error is None and "73%" not in invented.document
+    assert invented.document.startswith("**Climate hazard screening:")
+    assert "73" in invented.payload["title_note"] and "standard title" in invented.payload["title_note"]
+    risky = agent.run_tool("write_up", {**args, "title": "Heat risk ranking for the board"})
+    assert "risk" not in risky.document.split("\n", 1)[0].lower() and "title_note" in risky.payload
+    plain = agent.run_tool("write_up", {**args, "title": "Depot screening for 2040-2060"})
+    assert plain.document.startswith("**Depot screening for 2040-2060**") and "title_note" not in plain.payload
+
+
 def test_write_up_refuses_wrong_shapes(bundle: Path) -> None:
     agent, _ = _agent(bundle, [])
     assert "needs 2-10" in agent.run_tool("write_up", {"format": "board_note", "places": ["alpha|nagpur"],
@@ -1469,6 +1652,15 @@ def test_tool_definitions_carry_no_measure_list_and_stay_small(bundle: Path) -> 
     assert SLUG not in schemas and OUTDOOR not in schemas  # measure ids live only in the system prompt
     assert SLUG in agent.messages[0]["content"]
     assert len(schemas) < 7000  # 6,505 at CHG-1227; was about 20,300 with the 60 ids repeated in six tools
+
+
+def test_the_system_prompt_template_stays_within_its_budget() -> None:
+    # CHG-1245: the context budget is enforced, not only measured (CHG-1227 halved the fixed prompt to 4,533 tokens;
+    # the template was 4,479 characters on 2026-12-24). Rules added for single cases are the usual way it grows
+    # ("a laundry list of edge cases", Anthropic, Effective context engineering for AI agents); raise the budget
+    # only with a reason in the commit.
+    from india_resilience_tool.assistant.agent import SYSTEM_PROMPT
+    assert len(SYSTEM_PROMPT) < 5000, len(SYSTEM_PROMPT)
 
 
 def test_an_unknown_measure_gets_the_closest_ids(bundle: Path) -> None:

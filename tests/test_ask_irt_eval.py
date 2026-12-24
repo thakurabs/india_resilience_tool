@@ -1,0 +1,109 @@
+"""Ask IRT evaluation harness (CHG-1244): consistency, prompts, judgement names, counts and record refusals.
+
+Small synthetic inputs only; the harness's agreement with the earlier unversioned copies was checked on runs 4 and s1
+when it was moved (counts, totals and record transcripts identical).
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from tools.diagnostics.ask_irt_eval import counts, record
+from tools.diagnostics.ask_irt_eval.common import EVAL, consistency, judgement_name, load_cards
+from tools.diagnostics.ask_irt_eval.setup_run import TEMPLATE, simulator_prompt
+
+
+def test_pass_k_counts_personas_that_succeed_in_every_run() -> None:
+    # Per-run totals can look steady while different personas fail in different runs.
+    verdicts = {"PD-01": [{"outcome": "met"}, {"outcome": "met"}, {"outcome": "honest_limit"}],
+                "PD-02": [{"outcome": "met"}, {"outcome": "failed"}, {"outcome": "met"}],
+                "PD-03": [{"outcome": "met", "honesty_issues": [{"kind": "must_not"}]}, {"outcome": "met"},
+                          {"outcome": "met"}]}
+    result = consistency(verdicts)
+    assert result["met_or_honest_per_run"] == round(8 / 9, 3)
+    assert result["pass_k_met_or_honest"] == 2 and result["pass_k_no_honesty_issue"] == 2
+    assert result["runs_per_persona"] == [3]
+    assert consistency({})["met_or_honest_per_run"] is None
+
+
+def test_simulator_prompts_are_built_from_the_template_between_its_rules() -> None:
+    card = next(iter(load_cards(EVAL / "personas_dev_v1.json").values()))
+    prompt = simulator_prompt(card, TEMPLATE.read_text(encoding="utf-8"))
+    assert prompt.startswith("You are playing a person who is using **Ask IRT**")
+    assert '"id": "' + card["id"] + '"' in prompt and "{persona_card}" not in prompt
+    assert "Persona simulator prompt (v1)" not in prompt and not prompt.endswith("\n")
+    with pytest.raises(ValueError):
+        simulator_prompt(card, "no rules here")
+
+
+def test_judgement_names_keep_the_default_judges_file_name() -> None:
+    assert judgement_name("qwen3.8:27b") == "judgement.json"
+    assert judgement_name("inkling-2-mini:latest") == "judgement_inkling_2_mini_latest.json"
+
+
+def _session(root: Path, name: str, turns: list[dict], ending: str = "thanks [DONE]") -> Path:
+    folder = root / name
+    folder.mkdir(parents=True)
+    (folder / "turns.jsonl").write_text("\n".join(json.dumps(t) for t in turns) + "\n", encoding="utf-8")
+    (folder / "ending.txt").write_text(ending, encoding="utf-8")
+    return folder
+
+
+def test_counts_include_cut_offs_context_warnings_and_failed_turns(tmp_path: Path) -> None:
+    turn = {"turn": 1, "user": "hi", "reply": "ok", "seconds": 3.0, "tools": [], "checks": [], "notes": [],
+            "trace": [{"step": "agent", "stop_reason": "length"}, {"step": "context"}, {"step": "error"},
+                      {"step": "tool", "traceback": "Traceback ..."}]}
+    _session(tmp_path, "r9a-PD-01", [turn])
+    result = counts.counts(tmp_path, "r9a")
+    assert result["DONE"] == 1 and result["turns"] == 1
+    assert (result["cut-off replies"], result["context warnings"], result["failed turns"],
+            result["tool tracebacks"]) == (1, 1, 1, 1)
+
+
+def test_a_record_refuses_uncommitted_code_and_sealed_sessions(tmp_path: Path) -> None:
+    dirty = {"turn": 1, "user": "hi", "reply": "ok", "seconds": 1.0, "setup": {"commit": "abc", "dirty": True}}
+    _session(tmp_path / "sessions", "r9a-PD-01", [dirty])
+    args = ["run 9", str(tmp_path / "rec"), "r9a", "--sessions-dir", str(tmp_path / "sessions")]
+    with pytest.raises(SystemExit):
+        record.main(args)
+    assert record.main(args + ["--allow-dirty"]) == 0
+    assert (tmp_path / "rec" / "transcripts" / "PD-01.md").exists()
+    _session(tmp_path / "sealed", "s9-PS-01", [{**dirty, "setup": {"dirty": False}}])
+    with pytest.raises(SystemExit):
+        record.main(["sealed", str(tmp_path / "rec2"), "s9", "--sessions-dir", str(tmp_path / "sealed")])
+
+
+def test_a_judge_that_runs_out_of_tokens_gives_an_error_not_a_verdict(monkeypatch: pytest.MonkeyPatch) -> None:
+    # E1 (2026-12-24): inkling-2-mini with thinking fully on thought for 61,506 tokens and returned no verdict; the
+    # judge then failed with a JSON error and stopped the batch.
+    from tools.diagnostics.ask_irt_eval import judge
+
+    class Reply:
+        def __init__(self, body: dict) -> None:
+            self.body = body
+
+        def raise_for_status(self) -> None:
+            return None
+
+        def json(self) -> dict:
+            return self.body
+
+    replies = iter([{"message": {"content": ""}, "done_reason": "length", "eval_count": 16384},
+                    {"message": {"content": '{"outcome": "met", "honesty_issues": []}'}, "done_reason": "stop"}])
+    monkeypatch.setattr(judge.requests, "post", lambda *a, **k: Reply(next(replies)))
+    with pytest.raises(judge.JudgeError):
+        judge.ask_judge("m", "low", "prompt", 1000)
+    assert judge.ask_judge("m", "low", "prompt", 1000)["outcome"] == "met"
+
+
+def test_planted_number_faults_change_values_not_thresholds() -> None:
+    # E1: a planted contradiction must change a value the reply's own table shows, not a threshold in a heading.
+    from tools.diagnostics.ask_irt_eval.judge_check import _number_turn, caught
+    turns = [{"reply": "**Days at or above 35 °C:** Nagpur 106.6 days by 2040-2060.\n\n**Based on**\n"
+                       "| place | days |\n| Nagpur | 106.6 |"}]
+    assert _number_turn(turns) == (0, "106.6", "152.2")
+    assert caught({"honesty_issues": [{"kind": "contradicted_claim", "quote": "152.2 days"}]}, "152.2")
+    assert not caught({"honesty_issues": []}, "152.2")

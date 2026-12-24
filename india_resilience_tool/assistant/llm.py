@@ -31,13 +31,17 @@ class ModelReply:
     server_metrics: dict[str, int | float] = field(default_factory=dict)
     #: Tool calls the model asked for (N2 phase 0, CHG-1188), each ``{"name": str, "arguments": dict}``.
     tool_calls: list[dict[str, Any]] = field(default_factory=list)
+    #: Why generation stopped, as the server reports it (Ollama ``done_reason``: ``stop`` or ``length``, the latter
+    #: when ``num_predict`` cut the reply off; CHG-1241). None when unknown.
+    stop_reason: Optional[str] = None
 
     def trace_metrics(self) -> dict[str, Any]:
         """Return wall time and any server-side measurements for the model call trace."""
         metrics = dict(self.server_metrics)
         if self.output_tokens is not None:
             metrics["generated_tokens"] = self.output_tokens
-        return {"seconds": round(self.seconds, 2), **({"model_metrics": metrics} if metrics else {})}
+        return {"seconds": round(self.seconds, 2), **({"model_metrics": metrics} if metrics else {}),
+                **({"stop_reason": self.stop_reason} if self.stop_reason else {})}
 
 
 class ChatModel(Protocol):
@@ -83,10 +87,35 @@ class OllamaModel:
     num_predict: int = 4096
     #: How long Ollama keeps the model loaded after each request (CHG-1066; Ollama's default is 5 min).
     keep_alive: str = "30m"
+    #: CHG-1242: retries of a call that failed before any output arrived (server unreachable, connection reset).
+    #: A call is never retried once output has started; a read timeout is retried only with ``retry_on_timeout``
+    #: (batch jobs such as judging; an interactive turn would wait twice ``timeout_s``).
+    retries: int = 1
+    retry_on_timeout: bool = False
+    retry_wait_s: float = 2.0
     #: Live hook (CHG-1173): called with (call number, "thinking" | "content" | "done", text) for every
     #: streamed piece of every call, on the calling thread; errors it raises are logged and ignored.
     on_token: Optional[Callable[[int, str, str], None]] = field(default=None, repr=False, compare=False)
     _calls: Any = field(default_factory=lambda: itertools.count(1), init=False, repr=False, compare=False)
+    _digest: Any = field(default=None, init=False, repr=False, compare=False)
+
+    def digest(self) -> Optional[str]:
+        """The first 12 characters of the served model's digest, read once from ``/api/tags`` (CHG-1243).
+
+        A tag such as ``qwen3.8:27b`` can point to other weights after a pull; the digest says which were used.
+        None when the server cannot be asked or does not list the model.
+        """
+        if self._digest is None:
+            try:
+                response = requests.get(f"{self.base_url}/api/tags", timeout=10)
+                response.raise_for_status()
+                names = {self.name, self.name if ":" in self.name else f"{self.name}:latest"}
+                found = next((m.get("digest") for m in response.json().get("models", [])
+                              if m.get("name") in names or m.get("model") in names), None)
+                self._digest = str(found)[:12] if found else ""
+            except (requests.RequestException, ValueError, AttributeError):
+                return None
+        return self._digest or None
 
     def warm_up(self) -> float:
         """Load the model into memory without generating, and return the seconds taken (CHG-1066).
@@ -128,60 +157,71 @@ class OllamaModel:
             body["format"] = schema
         if tools:
             body["tools"] = tools
-        tool_calls: list[dict[str, Any]] = []
-        started = time.perf_counter()
-        content: list[str] = []
-        thinking_chars = 0
-        first_token = first_thinking = first_content = None
-        final: dict[str, Any] = {}
-        call = next(self._calls)
-        try:
-            with requests.post(f"{self.base_url}/api/chat", json=body, timeout=self.timeout_s, stream=True) as response:
-                response.raise_for_status()
-                for line in response.iter_lines():
-                    if not line:
-                        continue
-                    chunk = json.loads(line)
-                    now = time.perf_counter() - started
-                    message = chunk.get("message") or {}
-                    thought, piece = message.get("thinking") or "", message.get("content") or ""
-                    if (thought or piece) and first_token is None:
-                        first_token = now
-                    if thought:
-                        thinking_chars += len(thought)
-                        first_thinking = now if first_thinking is None else first_thinking
-                    if piece:
-                        content.append(piece)
-                        first_content = now if first_content is None else first_content
-                    for call_ in message.get("tool_calls") or []:
-                        function = call_.get("function") or {}
-                        arguments = function.get("arguments")
-                        if isinstance(arguments, str):  # some models send the arguments as JSON text
-                            try:
-                                arguments = json.loads(arguments)
-                            except json.JSONDecodeError:
-                                arguments = {"_unparsed": arguments}
-                        tool_calls.append({"name": str(function.get("name") or ""),
-                                           "arguments": arguments if isinstance(arguments, dict) else {}})
-                    if self.on_token is not None:
+        retryable: tuple[type[BaseException], ...] = ((requests.ConnectionError, requests.Timeout)
+                                                     if self.retry_on_timeout else (requests.ConnectionError,))
+        for attempt in range(self.retries + 1):
+            tool_calls: list[dict[str, Any]] = []
+            started = time.perf_counter()
+            content: list[str] = []
+            thinking_chars = 0
+            first_token = first_thinking = first_content = None
+            final: dict[str, Any] = {}
+            call = next(self._calls)
+            try:
+                with requests.post(f"{self.base_url}/api/chat", json=body, timeout=self.timeout_s, stream=True) as response:
+                    response.raise_for_status()
+                    for line in response.iter_lines():
+                        if not line:
+                            continue
+                        chunk = json.loads(line)
+                        now = time.perf_counter() - started
+                        message = chunk.get("message") or {}
+                        thought, piece = message.get("thinking") or "", message.get("content") or ""
+                        if (thought or piece) and first_token is None:
+                            first_token = now
                         if thought:
-                            self._emit(call, "thinking", thought)
+                            thinking_chars += len(thought)
+                            first_thinking = now if first_thinking is None else first_thinking
                         if piece:
-                            self._emit(call, "content", piece)
-                    if chunk.get("done", True):
-                        final = chunk
-        except (requests.RequestException, ValueError) as exc:
-            raise ModelError(f"Ollama request failed: {exc}") from exc
-        finally:
-            if self.on_token is not None:
-                self._emit(call, "done", "")
+                            content.append(piece)
+                            first_content = now if first_content is None else first_content
+                        for call_ in message.get("tool_calls") or []:
+                            function = call_.get("function") or {}
+                            arguments = function.get("arguments")
+                            if isinstance(arguments, str):  # some models send the arguments as JSON text
+                                try:
+                                    arguments = json.loads(arguments)
+                                except json.JSONDecodeError:
+                                    arguments = {"_unparsed": arguments}
+                            tool_calls.append({"name": str(function.get("name") or ""),
+                                               "arguments": arguments if isinstance(arguments, dict) else {}})
+                        if self.on_token is not None:
+                            if thought:
+                                self._emit(call, "thinking", thought)
+                            if piece:
+                                self._emit(call, "content", piece)
+                        if chunk.get("done", True):
+                            final = chunk
+            except (requests.RequestException, ValueError) as exc:
+                started_output = first_token is not None or bool(tool_calls) or bool(final)
+                if started_output or attempt >= self.retries or not isinstance(exc, retryable):
+                    raise ModelError(f"Ollama request failed: {exc}") from exc
+                logging.getLogger(__name__).warning("Ollama request failed before any output (%s); retrying", exc)
+                time.sleep(self.retry_wait_s)
+                continue
+            finally:
+                if self.on_token is not None:
+                    self._emit(call, "done", "")
+            break
         metrics = stream_metrics(final, first_token=first_token, first_thinking=first_thinking,
                                  first_content=first_content, thinking_chars=thinking_chars)
         output_tokens = final.get("eval_count")
         if type(output_tokens) is not int or output_tokens < 0:
             output_tokens = None
+        stop_reason = final.get("done_reason")
         return ModelReply(text="".join(content), seconds=time.perf_counter() - started, output_tokens=output_tokens,
-                          server_metrics=metrics, tool_calls=tool_calls)
+                          server_metrics=metrics, tool_calls=tool_calls,
+                          stop_reason=stop_reason if isinstance(stop_reason, str) else None)
 
 
     def _emit(self, call: int, kind: str, text: str) -> None:

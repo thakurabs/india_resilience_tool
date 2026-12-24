@@ -1796,10 +1796,10 @@ class Assistant:
                                      columns=simple.get("columns", []), rows=simple.get("rows", []),
                                      method=plan.analysis_method or "")
         try:
-            prose, bad, problems = self._write(simple, plan, result, trace)
+            prose, bad, _problems = self._write(simple, plan, result, trace)
         except ModelError as exc:
             trace.append({"step": "explain", "error": str(exc)})
-            prose, bad, problems = "", [], ["model error"]
+            prose, bad, _problems = "", [], ["model error"]
         if not prose:
             prose = "I could not rewrite the previous answer more simply; here it is again.\n\n" + " ".join(
                 simple.get("key_points", []))

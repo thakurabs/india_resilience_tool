@@ -184,6 +184,32 @@ below. A change that fixes only the labelled items that prompted it is not built
    whether the change fixes behaviour or masks one model's inconsistency.
 5. **Verdict.** Build, change, or drop. When the check fails, propose the generalising alternative or nothing.
 
+### Engineering practice and the pre-push gate (CHG-1240..1247)
+
+The rules every Ask IRT change follows, with how each is enforced, are in
+[assistant/AGENTIC_ENGINEERING.md](assistant/AGENTIC_ENGINEERING.md) (adopted 2026-12-24 from a review against
+published agent-engineering practice; sources in [assistant/ARCHITECTURE.md](assistant/ARCHITECTURE.md#references)).
+The evaluation harness is versioned in `tools/diagnostics/ask_irt_eval/` (persona runs, judging, counts, records,
+sealed totals, the guardrail replay, the judge check, the phase 0 set and the messy probe; see
+[tools/README.md](tools/README.md)). Run outputs stay outside the repository. Persona runs are judged by two local
+judges, inkling-2-mini (thinking low) first and then Qwen, with disagreements read by hand; 6.3-Astra stays the judge of
+record (judge check: `assistant/evaluations/scores/judge_check_20261224/`, CHG-1247).
+
+Install the pre-push gate in every working copy that pushes. It runs when a push touches Ask IRT: the focused tests,
+the guardrail replay (329 recorded replies and drafts keep their check verdicts; about three minutes) and ruff.
+
+```bash
+cp tools/git_hooks/pre-push .git/hooks/pre-push
+# local settings, not committed: candidate interpreters (first that exists is used) and the bundle for the replay
+printf '%s\n' /mnt/c/Users/<user>/AppData/Local/miniconda3/envs/irt/python.exe \
+    C:/Users/<user>/AppData/Local/miniconda3/envs/irt/python.exe > .git/irt-test-python
+printf '%s\n' 'C:\irt_data\processed_optimised' > .git/irt-bundle
+```
+
+When a change is meant to alter check verdicts, review `python -m tools.diagnostics.ask_irt_eval.replay check
+--fixture tests/fixtures/ask_irt_replay_dev.json --snapshot tests/fixtures/ask_irt_replay_dev_snapshot.json`, then
+rerun it with `--update` and commit the snapshot with the reason ([practice note §4](assistant/AGENTIC_ENGINEERING.md#4-evaluation-harness-quick-reference)).
+
 The record of how this was applied, starting with the review of the proposed CHG-1169, is in
 [docs/HANDOFF.md](docs/HANDOFF.md) (Ask IRT section) and
 [assistant/design_sendback_simplification.md](assistant/design_sendback_simplification.md) §8h.
@@ -397,7 +423,11 @@ with every tool that uses the measure; CHG-1234 has a write-up say when it uses 
 when a district shares its name with one of its blocks; CHG-1235: 406 of the 784 districts share a name with one of
 their blocks, so a bare shared name is read as the district with a line saying so on a first question, and is asked
 about, with both ids, once the conversation has block results; "X block", "X district" and ids are never asked about; CHG-1236 asks for
-a write-up's lead-in sentence without a position, after a live "the memo above" for a note shown below).
+a write-up's lead-in sentence without a position, after a live "the memo above" for a note shown below; since CHG-1240 a
+write-up's title passes the reply checks or gives way to the standard title; CHG-1241 never shows a reply cut off at
+the generation limit and traces a context warning at 95% of the window; CHG-1242 keeps the conversation when a turn
+fails (an unexpected tool error goes back to the model; the model client retries once before any output); CHG-1243
+logs every turn with the commit, uncommitted-change flag, prompt hash and model digest).
 Five measures run the other way (a lower value means more hazard: the aridity ratio and four winter-cold measures).
 The prompt's measure list marks them, and any result containing one says so under the reply (CHG-1217). Code validates each call, runs the existing computations
 and returns the result with its code-written finding and disclosures. The model writes the reply, and code
@@ -1387,6 +1417,13 @@ configuration tests.
 
 ```bash
 python -m pytest -q tests/test_config.py
+```
+
+For Ask IRT, run its focused tests (about a minute; the pre-push gate runs them, CHG-1245). The guardrail replay
+inside them runs only with the bundle and `IRT_GUARDRAIL_REPLAY=1` (about three more minutes).
+
+```bash
+python -m pytest -q tests/test_assistant_*.py tests/test_daily*.py tests/test_ask_irt_eval.py
 ```
 
 Run the full suite when the scope calls for it. Allow time for the full run.

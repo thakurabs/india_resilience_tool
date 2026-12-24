@@ -51,6 +51,22 @@ def test_record_writes_one_parsable_line_with_trace(tmp_path: Path) -> None:
     assert answer["chart"] == {"title": "Annual", "points": 3}
 
 
+def test_setup_records_uncommitted_changes_and_caller_stamps(tmp_path: Path,
+                                                             monkeypatch: pytest.MonkeyPatch) -> None:
+    # CHG-1243: a turn is tied to the commit, whether tracked files had uncommitted changes, and the caller's stamps.
+    from india_resilience_tool.assistant import conversation_log as module
+    asked = []
+    monkeypatch.setattr(module, "git_dirty", lambda: asked.append(1) or True)
+    log = ConversationLog(tmp_path)
+    for turn in (1, 2):
+        path = log.record(session="s1", turn=turn, source="typed", question="hi", answer=_answer(),
+                          setup_extra={"prompt_hash": "0123456789ab", "model_digest": None})
+    setup = json.loads(path.read_text(encoding="utf-8").splitlines()[-1])["setup"]
+    assert setup["dirty"] is True and setup["prompt_hash"] == "0123456789ab" and "model_digest" in setup
+    assert len(asked) == 1  # read once per log, at the first record
+    assert json.loads(path.read_text(encoding="utf-8").splitlines()[0])["schema"] == 2
+
+
 def test_turns_append_to_the_same_daily_file(tmp_path: Path) -> None:
     log = ConversationLog(tmp_path)
     first = log.record(session="s1", turn=1, source="typed", question="a", answer=_answer())

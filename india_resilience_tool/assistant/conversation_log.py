@@ -3,7 +3,10 @@
 Appends one JSON line per conversation turn to ``<log dir>/<UTC date>.jsonl`` so a real
 conversation can be retraced afterwards: what the user typed or clicked, every workflow step
 (attempts, send-back reasons, model output, timings), the plan, and what the user was shown.
-Prompts are not stored; they are rebuilt from the code at the recorded git commit.
+Prompts are not stored; they are rebuilt from the code at the recorded git commit. Since CHG-1243 the
+``setup`` also says whether tracked files had uncommitted changes (``dirty``, read once per process, at the
+first record), and callers can add their own stamps (the agent adds a hash of its system prompt and tool
+definitions and the model's digest), so a turn can be tied to the exact code, prompt and model.
 
 ``Assistant.ask`` records every turn, so the CLI, the scorers and scripts are logged; the field
 ``interface`` says which (``cli``, ``tuning``, ``heldout``, ``python`` for scripts). The Chainlit page
@@ -28,6 +31,7 @@ import json
 import logging
 import math
 import os
+import subprocess
 import threading
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -37,7 +41,8 @@ _LOG = logging.getLogger(__name__)
 
 LOG_DIR_ENV = "IRT_ASSISTANT_LOG_DIR"
 LOG_SWITCH_ENV = "IRT_ASSISTANT_LOG"
-SCHEMA_VERSION = 1
+#: 2 (CHG-1243): ``setup.dirty`` and caller stamps in ``setup`` (``prompt_hash``, ``model_digest``).
+SCHEMA_VERSION = 2
 _OFF = {"off", "0", "false", "no"}
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -103,6 +108,16 @@ def git_commit(root: Path = _REPO_ROOT) -> Optional[str]:
     return None
 
 
+def git_dirty(root: Path = _REPO_ROOT) -> Optional[bool]:
+    """Whether tracked files differ from the checked-out commit (CHG-1243); None when git cannot be run."""
+    try:
+        result = subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"], cwd=root,
+                                capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return bool(result.stdout.strip()) if result.returncode == 0 else None
+
+
 class ConversationLog:
     """Appends conversation turns to daily JSON Lines files; safe to share across threads."""
 
@@ -116,6 +131,8 @@ class ConversationLog:
         self.enabled = enabled
         self._lock = threading.Lock()
         self._commit = git_commit()
+        self._dirty: Optional[bool] = None
+        self._dirty_read = False
 
     @classmethod
     def from_env(cls) -> "ConversationLog":
@@ -126,7 +143,8 @@ class ConversationLog:
 
     def record(self, *, session: str, turn: int, source: str, question: str, shown: Optional[str] = None,
                answer: Any = None, error: Optional[str] = None, previous: Any = None, pending: Any = None,
-               model: Any = None, interface: str = "chainlit") -> Optional[Path]:
+               model: Any = None, interface: str = "chainlit",
+               setup_extra: Optional[dict[str, Any]] = None) -> Optional[Path]:
         """Append one turn; return the file written, or None when off or the write failed.
 
         Args:
@@ -142,16 +160,19 @@ class ConversationLog:
             pending: The clarification this turn replies to.
             model: The model backend; its name and reasoning setting are recorded.
             interface: The caller: ``chainlit``, ``cli``, ``tuning``, ``heldout`` or ``python``.
+            setup_extra: Stamps added to ``setup`` (CHG-1243), e.g. ``prompt_hash`` and ``model_digest``.
         """
         if not self.enabled:
             return None
+        if not self._dirty_read:
+            self._dirty, self._dirty_read = git_dirty(), True
         now = datetime.now(timezone.utc)
         entry = {
             "schema": SCHEMA_VERSION, "time": now.isoformat(timespec="milliseconds"), "interface": interface,
             "session": jsonable(session), "turn": jsonable(turn), "source": jsonable(source),
             "question": jsonable(question), "shown": jsonable(shown),
             "setup": {"model": getattr(model, "name", None), "think": jsonable(getattr(model, "think", None)),
-                      "commit": self._commit},
+                      "commit": self._commit, "dirty": self._dirty, **jsonable(setup_extra or {})},
             "previous_plan": jsonable(previous),
             "pending": None if pending is None else {"asked": jsonable(getattr(pending, "asked", None)),
                                                     "question": jsonable(getattr(pending, "question", None)),

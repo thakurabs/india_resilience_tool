@@ -488,7 +488,12 @@ def main(argv: Optional[list[str]] = None) -> int:
             if question.lower() in {"", "exit", "quit"}:
                 return 0
             # A reply to a clarification resumes the original question (R2-P02, CHG-0874).
-            answer = answer_one(question, previous, pending)
+            try:
+                answer = answer_one(question, previous, pending)
+            except Exception as exc:  # noqa: BLE001 - CHG-1242: one failed turn must not end the chat
+                err.print(Text(f"  Something went wrong ({type(exc).__name__}: {exc}). Ask again or rephrase.",
+                               style="bold red"))
+                continue
             out.print()
             if styled:
                 render_rich(answer, out, args.trace)
