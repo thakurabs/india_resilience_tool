@@ -144,6 +144,7 @@ All modules: `python -m tools.diagnostics.ask_irt_eval.<module> --help`. Run out
 repository (`D:\projects\irt_n2_phase0\` for development, `D:\projects\irt_heldout\` for sealed material).
 
 1. `setup_run --cards ... --out <folder> --python <irt python> --bundle <processed_optimised>`: prompts and scripts.
+   Add `--model <name> --think <setting>` to run another assistant model (generalisation check, AE-35; CHG-1248).
 2. In the folder: `./run_one.sh PD-05 smoke-PD-05 smoke` (harness check, two turns), then `./run_all.sh r6a`.
 3. `judge --sessions-dir <folder>/sessions --cards ... --prefix r6a --long` (default judge) or with
    `--model inkling-2-mini:latest --think low` ([§6](#6-judge-policy)); `--totals-only` for sealed sets.

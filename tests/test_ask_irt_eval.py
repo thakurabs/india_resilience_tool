@@ -1,4 +1,5 @@
-"""Ask IRT evaluation harness (CHG-1244): consistency, prompts, judgement names, counts and record refusals.
+"""Ask IRT evaluation harness (CHG-1244): consistency, prompts, the assistant model in ask.sh (CHG-1248), judgement
+names, counts and record refusals.
 
 Small synthetic inputs only; the harness's agreement with the earlier unversioned copies was checked on runs 4 and s1
 when it was moved (counts, totals and record transcripts identical).
@@ -11,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from tools.diagnostics.ask_irt_eval import counts, record
+from tools.diagnostics.ask_irt_eval import counts, record, setup_run
 from tools.diagnostics.ask_irt_eval.common import EVAL, consistency, judgement_name, load_cards
 from tools.diagnostics.ask_irt_eval.setup_run import TEMPLATE, simulator_prompt
 
@@ -37,6 +38,27 @@ def test_simulator_prompts_are_built_from_the_template_between_its_rules() -> No
     assert "Persona simulator prompt (v1)" not in prompt and not prompt.endswith("\n")
     with pytest.raises(ValueError):
         simulator_prompt(card, "no rules here")
+
+
+def test_setup_run_writes_the_assistant_model_into_ask_sh_only_when_given(tmp_path: Path) -> None:
+    # CHG-1248: a run on another assistant model (generalisation check, AE-35) reaches turn.py with that model; without
+    # the flags ask.sh is unchanged (the deployed Qwen through turn's defaults); ask.sh is a bash script, so only safe
+    # text is written into it, and a refused value writes nothing.
+    cards = tmp_path / "cards.json"
+    cards.write_text(json.dumps({"personas": [{"id": "PD-99", "opening": "Hello"}]}), encoding="utf-8")
+    common = ["--cards", str(cards), "--python", "/mnt/c/irt/python.exe",
+              "--bundle", "C:\\irt_data\\processed_optimised"]
+    assert setup_run.main([*common, "--out", str(tmp_path / "default")]) == 0
+    assert setup_run.main([*common, "--out", str(tmp_path / "inkling"), "--model", "inkling-2-mini:latest",
+                           "--think", "false"]) == 0
+    default = (tmp_path / "default" / "ask.sh").read_text(encoding="utf-8")
+    inkling = (tmp_path / "inkling" / "ask.sh").read_text(encoding="utf-8")
+    assert '--session "$1" 2> >(grep' in default and "--model" not in default and "--think" not in default
+    flags = " --model 'inkling-2-mini:latest' --think 'false'"
+    assert inkling == default.replace('--session "$1"', '--session "$1"' + flags)
+    with pytest.raises(SystemExit):
+        setup_run.main([*common, "--out", str(tmp_path / "refused"), "--model", "qwen3.8:27b; rm -rf ~"])
+    assert not (tmp_path / "refused").exists()
 
 
 def test_judgement_names_keep_the_default_judges_file_name() -> None:

@@ -9,6 +9,10 @@ Prompts are built from ``assistant/evaluations/persona_simulator_prompt.md``: th
 ``{persona_card}`` replaced by the card as a JSON block (the same bytes as the run 1-4 prompts). Only counts are
 printed, so the command is safe for the sealed cards.
 
+``--model`` and ``--think`` (CHG-1248) set the assistant model and its thinking for every turn, for the
+generalisation check on another model (AE-35). Without them ``ask.sh`` is unchanged and ``turn`` uses its defaults
+(the deployed Qwen, thinking off).
+
 Example (WSL)::
 
     python3 -m tools.diagnostics.ask_irt_eval.setup_run --cards assistant/evaluations/personas_dev_v1.json \\
@@ -17,6 +21,8 @@ Example (WSL)::
         --bundle 'C:\\irt_data\\processed_optimised'
     cd /mnt/d/projects/irt_n2_phase0/runs/persona_r6 && ./run_all.sh r6a
 
+    # inkling-2-mini as the assistant: add  --model inkling-2-mini:latest --think false
+
 Writes only inside ``--out``; refuses a folder that already has prompts unless ``--force``.
 """
 
@@ -24,6 +30,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -31,6 +38,8 @@ from typing import Any
 from tools.diagnostics.ask_irt_eval.common import EVAL, REPO, load_cards, windows_path
 
 TEMPLATE = EVAL / "persona_simulator_prompt.md"
+#: ``--model`` and ``--think`` are written into ask.sh, a bash script: letters, digits and . _ : / - only.
+SAFE_VALUE = re.compile(r"[A-Za-z0-9._:/-]+")
 
 ASK_SH = """#!/usr/bin/env bash
 # Send one message to Ask IRT and print its reply.  Usage:  ./ask.sh SESSION <<'MSG'
@@ -41,7 +50,7 @@ set -euo pipefail
 DIR="$(cd "$(dirname "$0")" && pwd)"
 IRT_PROCESSED_OPTIMISED_ROOT='{bundle}' IRT_ASSISTANT_LOG=off PYTHONIOENCODING=utf-8 \\
   WSLENV=IRT_PROCESSED_OPTIMISED_ROOT:IRT_ASSISTANT_LOG:PYTHONIOENCODING \\
-  "{python}" "{turn}" --sessions-dir "$(wslpath -w "$DIR/sessions")" --session "$1" 2> >(grep -v -E "^\\s*$" >&2)
+  "{python}" "{turn}" --sessions-dir "$(wslpath -w "$DIR/sessions")" --session "$1"{model_args} 2> >(grep -v -E "^\\s*$" >&2)
 """
 
 RUN_ONE_SH = """#!/usr/bin/env bash
@@ -109,7 +118,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--python", required=True, help="Windows irt python as a WSL path (runs each turn)")
     parser.add_argument("--bundle", required=True, help="processed_optimised root as a Windows path")
     parser.add_argument("--force", action="store_true", help="write into a folder that already has prompts")
+    parser.add_argument("--model", help="assistant model for every turn, e.g. inkling-2-mini:latest "
+                                        "(default: turn's, the deployed Qwen)")
+    parser.add_argument("--think", help="thinking for every turn: false, true or a level such as low "
+                                        "(default: turn's, off)")
     args = parser.parse_args(argv)
+    chosen = [(name, getattr(args, name)) for name in ("model", "think") if getattr(args, name) is not None]
+    for name, value in chosen:  # before anything is written
+        if not SAFE_VALUE.fullmatch(value):
+            parser.error(f"--{name} may hold only letters, digits and . _ : / - (it is written into ask.sh)")
     out = Path(args.out).resolve()
     if REPO in (out, *out.parents):
         parser.error("the run folder must be outside the repository (simulators must not see AGENTS.md)")
@@ -122,14 +139,16 @@ def main(argv: list[str] | None = None) -> int:
     for pid, card in cards.items():
         (out / "prompts" / f"{pid}.md").write_text(simulator_prompt(card, template), encoding="utf-8")
     turn = windows_path(REPO / "tools" / "diagnostics" / "ask_irt_eval" / "turn.py")
-    scripts = {"ask.sh": ASK_SH.format(bundle=args.bundle, python=args.python, turn=turn),
+    model_args = "".join(f" --{name} '{value}'" for name, value in chosen)
+    scripts = {"ask.sh": ASK_SH.format(bundle=args.bundle, python=args.python, turn=turn, model_args=model_args),
                "run_one.sh": RUN_ONE_SH, "run_all.sh": RUN_ALL_SH, "wrapper.md": WRAPPER_MD}
     for name, text in scripts.items():
         path = out / name
         path.write_text(text, encoding="utf-8", newline="\n")
         if name.endswith(".sh"):
             path.chmod(0o755)
-    print(f"run folder {out}: {len(cards)} prompts, {len(scripts)} scripts")
+    print(f"run folder {out}: {len(cards)} prompts, {len(scripts)} scripts"
+          + "".join(f", {name} {value}" for name, value in chosen))
     return 0
 
 
