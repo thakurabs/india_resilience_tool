@@ -396,7 +396,8 @@ forbids weighing the user's options after a decline; CHG-1233 passes a measure's
 with every tool that uses the measure; CHG-1234 has a write-up say when it uses a level no earlier result used, and
 when a district shares its name with one of its blocks; CHG-1235: 406 of the 784 districts share a name with one of
 their blocks, so a bare shared name is read as the district with a line saying so on a first question, and is asked
-about, with both ids, once the conversation has block results; "X block", "X district" and ids are never asked about).
+about, with both ids, once the conversation has block results; "X block", "X district" and ids are never asked about; CHG-1236 asks for
+a write-up's lead-in sentence without a position, after a live "the memo above" for a note shown below).
 Five measures run the other way (a lower value means more hazard: the aridity ratio and four winter-cold measures).
 The prompt's measure list marks them, and any result containing one says so under the reply (CHG-1217). Code validates each call, runs the existing computations
 and returns the result with its code-written finding and disclosures. The model writes the reply, and code

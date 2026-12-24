@@ -1755,9 +1755,12 @@ class ToolAgent:
                                    scenario, period, not_published)
         level_lines = self._write_up_level_lines([place for place, _ in series_by_place], earlier_levels)
         # Live check 2026-12-23: with only {"written": true} the model called write_up five times in one reply.
+        # CHG-1236: the lead-in names no position (CHG-1227 live check: "the memo above" for a note shown below).
         payload = {"format": kind, "write_up": text,
-                   "instruction": "Done: code shows this write-up below your reply exactly as here. Do not call "
-                                  "write_up again for it and do not paste it; write one short sentence introducing it."}
+                   "instruction": "Done: code shows this write-up after your reply exactly as here. Do not call "
+                                  "write_up again for it and do not paste it; write one short sentence introducing "
+                                  "it, such as \"Here is the board note you asked for.\", without saying where it "
+                                  "appears (not above or below)."}
         if level_lines:
             payload["pass_on"] = level_lines
         return ToolOutcome(name, arguments, payload, allowed=allowed, facts=facts, document=text,

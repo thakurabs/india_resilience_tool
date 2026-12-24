@@ -1336,6 +1336,15 @@ def test_a_name_shared_by_a_district_and_its_block_is_asked_about_only_after_blo
     assert agent.run_tool("change_over_time", {"place": "alpha|nagpur", "measure": SLUG}).error is None
 
 
+def test_write_up_instruction_asks_for_a_lead_in_without_a_position(bundle: Path) -> None:
+    # CHG-1236: the CHG-1227 live check introduced a note shown below the lead-in as "the memo above".
+    agent, _ = _agent(bundle, [])
+    note = agent.run_tool("write_up", {"format": "board_note", "places": ["alpha|nagpur", "alpha|wardha"],
+                                       "measures": [SLUG]})
+    assert note.error is None and "without saying where it appears" in note.payload["instruction"]
+    assert "below your reply" not in note.payload["instruction"]
+
+
 def test_write_up_refuses_wrong_shapes(bundle: Path) -> None:
     agent, _ = _agent(bundle, [])
     assert "needs 2-10" in agent.run_tool("write_up", {"format": "board_note", "places": ["alpha|nagpur"],
