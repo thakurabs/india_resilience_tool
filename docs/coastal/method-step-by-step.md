@@ -74,7 +74,7 @@ measured at tide gauges.
 | **INCOIS extreme sea levels** | 100-year extreme sea level at 11 tide gauges, including highest tide, surge and a wave set-up term | ESSO-INCOIS-OMDA-TR-04(2025), Table 1 (`examples/coastal/incois_esl100_baseline_2025.yml`) | 11 gauges | Above mean sea level, 1995–2014 | Step 4 (upper estimate) |
 | **DTU21 mean sea surface** | Height of mean sea level | DTU21 MSS (Technical University of Denmark) | 1 arc-minute | Ellipsoid | Step 3 |
 | **EGM2008 geoid** | Height of the geoid, DeltaDTM's zero | EGM2008 via the PROJ data CDN | 2.5 arc-minute | Ellipsoid | Step 3 |
-| **AR6 sea-level rise** | Relative sea-level change by scenario and period | IPCC AR6, via IRT's published Sea Level Rise layer (`relative_sea_level_change_mm`, district medians in `processed_optimised`) | District | Relative to 1995–2014 | Step 4 |
+| **AR6 sea-level rise** | Relative sea-level change by scenario, for 2030, 2050 and 2070 | IPCC AR6, via IRT's published Sea Level Rise layer (`relative_sea_level_change_mm`, district medians in `processed_optimised`) | District | Relative to 1995–2014 | Step 4 |
 | **WorldPop 2025** | People per cell | WorldPop 2025, constrained, 1 km (`ind_pop_2025_CN_1km_R2025A_UA_v1.tif`) | ~1 km | — | Step 9 |
 | **Block and district boundaries** | Reporting units | IRT admin layers (`blocks_4326.geojson`, `districts_4326.geojson`) | Polygons | — | Step 9 |
 | **Rann of Kutch polygons** | Salt flats reported separately | OpenStreetMap (ODbL), `examples/coastal/rann_of_kutch_osm.geojson` | Polygons | — | Step 9 |
@@ -176,13 +176,16 @@ yearly high water = COAST-RP 1-year                    (no added rise; a referen
 level in the terrain's reference (EGM2008) = level above mean sea level + offset (step 3)
 ```
 
-**Scenarios.** "Today" (no added rise) and SSP2-4.5 and SSP5-8.5 for the 20-year periods 2020–2040,
-2040–2060 and 2060–2080, labelled 2030, 2050 and 2070. With two estimates each, that makes 14 runs.
+**Scenarios.** "Today" (no added rise) and SSP2-4.5 and SSP5-8.5 for the single years 2030, 2050 and
+2070. The IRT layer files these under the period labels 2020–2040, 2040–2060 and 2060–2080, but the
+values are AR6's for the middle year, not 20-year means. With two estimates each, that makes 14 runs.
 Add yearly high water and the three comparison runs below, and each tile is flooded 18 times.
 
 **Sea-level rise.** Each point takes the AR6 **median** relative sea-level change from IRT's published
 Sea Level Rise layer, for its nearest coastal district (measured in the Indian projected system,
-EPSG:7755). AR6 rise is relative to 1995–2014, the same baseline that the epoch term moves mean sea
+EPSG:7755). Two medians are involved: the value is AR6's 50th-percentile projection (medium
+confidence, total relative change), and the district figure is the median of that projection over
+samples about every 5 km along the district's coastline. AR6 rise is relative to 1995–2014, the same baseline that the epoch term moves mean sea
 level to.
 
 **The INCOIS gap (upper estimate only).** At each of the 11 INCOIS gauges:
@@ -439,18 +442,29 @@ ICESat-2 tracks at 30 m, LandScan population. All deferred.
    high tides better than a short storm peak, where it overstates how far water spreads.
 7. **Population** is WorldPop 2025, spread evenly within 1 km cells. Climate Central used LandScan
    2010, so people figures are not like-for-like.
-8. **Resolution:** 30 m terrain at a ~1 km checking scale. Embankments narrower than a cell may be
+8. **Sea-level rise is the central projection only.** For SSP5-8.5 in 2050, the AR6 17th–83rd
+   percentile range is about 75–361 mm around a median of 212 mm (medians over the water-level
+   points). The lower and upper estimates do not include this range.
+9. **Local land movement:** the rise comes from AR6's 1° grid. AR6's own values at tide gauges can
+   differ, probably because of local land movement. For SSP5-8.5 in 2050: Gulf of Khambhat (near
+   72.6°E, 21.8°N) 326 mm against the 186 mm used; Hooghly/Sundarbans 268 mm
+   at two gauges against 197 mm. Future rise may be understated there by 7–14 cm. Gauges also
+   disagree with each other (another near the Hooghly gives 8 mm), so they are not used.
+10. **Resolution:** 30 m terrain at a ~1 km checking scale. Embankments narrower than a cell may be
    missed or caught only partly by the terrain.
 
 ## 11. Points for internal review
 
-These are open questions noticed while writing this document. None has been tested or changed.
+These are questions noticed while writing this document. Points 1 and 2 were checked on 24 December
+2026 (CHG-1250); the others have not been tested or changed.
 
-1. **Sea-level rise per point** comes from IRT's district-median layer for the nearest coastal
-   district, not from the AR6 grid at the point. Check that this layer matches AR6 at the coast and
-   that "median" means the AR6 50th percentile.
-2. **"2050" is the 2040–2060 period value** from the IRT layer. Confirm this is how the layer
-   defines it.
+1. **Sea-level rise per point: checked, no change.** The values come from IRT's district layer, not
+   from the AR6 grid at the point. "Median" is the AR6 50th percentile (step 4). Against the raw AR6
+   SSP5-8.5 file interpolated at all 280 points, the values used differ by −0.2 mm at the median and at
+   most 5 mm (2030), 12 mm (2050) and 21 mm (2070). The raw SSP2-4.5 file was not available; for that
+   scenario we rely on the layer supplier's own recalculation, which found no mismatches.
+2. **"2050" is the single AR6 year 2050: settled.** It is not a 2040–2060 mean. The wording in step 4
+   is corrected; no numbers change.
 3. **The epoch term** (0.0039 m) was measured at Paradip and applied everywhere. It is small, but it
    isn't checked elsewhere.
 4. **The Diamond Harbour INCOIS gap** (0.73 m) is computed against excluded point 18312's 100-year
