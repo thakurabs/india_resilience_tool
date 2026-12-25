@@ -1,8 +1,11 @@
-change_id: CHG-0959
+change_id: CHG-1254
 # National static coastal run: every coastal state and union territory in one go.
 # Paths are relative to this file. Settings are identical to the Odisha pilot and
 # the Kerala test; only the tiles, states and Lakshadweep proxies are new.
-work_dir: ../../scratch/coastal/national_india_20261123_v6
+work_dir: ../../scratch/coastal/national_india_20261224_v7
+# CHG-1254: only tiles whose water levels changed since v6 (Gujarat and its neighbours) are
+# flooded again; the other tiles are copied. Remove this line for a full run.
+reuse_run: ../../scratch/coastal/national_india_20261123_v6
 # Per-tile inputs are shared across states and reused, never overwritten.
 sources_dir: ../../scratch/coastal/national_sources
 admin_dir: ../../../irt_data
@@ -112,6 +115,29 @@ proxy_points:
         Chetlat: [11.69, 72.71]
         Bitra: [11.60, 72.18]
 incois: incois_esl100_baseline_2025.yml
+# CHG-1254 (user ruling 2026-12-24): COAST-RP's tide model misses the amplification inside the
+# Gulf of Khambhat (Bhavnagar RP1 2.91 m against a highest tide of 5.22 m). The yearly level
+# is raised to the measured highest tide above mean sea level, interpolated by latitude along
+# each shore, and the 100-year lower level rises by the same amount. The upper estimate does not change.
+# Pipavav, Daman, Hazira: highest level minus mean level measured in 2014 (Mitra, Sanil Kumar &
+# Jena 2020, Oceanologia 62:443-459, Table 1; Pipavav six months). Bhavnagar: INCOIS TR-04(2025)
+# highest tide (measured 2014 maximum 5.84 m, which includes weather). Nothing measured further north.
+tide_corrections:
+  - name: Gulf of Khambhat
+    box: [71.5, 20.4, 73.2, 22.6]
+    shores:
+      - {name: west, lon: [71.5, 72.4], levels: {20.92: 2.38, 21.84: 5.22}}
+      - {name: east, lon: [72.4, 73.2], levels: {20.41: 3.44, 21.09: 4.23, 21.84: 5.22}}
+# CHG-1254 (same ruling; replaces the 2026-11-07 "leave as published"): 2.31 m of Bhavnagar's
+# 2.38 m gap is that tide error, which the open coast does not have (measured tide at Pipavav agrees
+# with COAST-RP). Saurashtra and Kutch take Mumbai's gap; the Gulf's west shore goes from
+# Mumbai's gap at Pipavav to Bhavnagar's at Bhavnagar, so there is no step.
+gap_overrides:
+  - {name: Saurashtra and Kutch, box: [67.5, 20.4, 71.5, 24.6], gauge_by_lat: {20.4: Mumbai}}
+  - {name: Gulf of Khambhat west shore, box: [71.5, 20.4, 72.4, 22.6], gauge_by_lat: {20.92: Mumbai, 21.84: Bhavnagar}}
+# CHG-1254: flooded land that the main areas leave out, in columns of its own.
+outside_blocks: {foreign_land: ../../scratch/coastal/basemap_naturalearth/ne_50m_admin_0_countries/ne_50m_admin_0_countries.shp, max_km: 20}
+report_mask_water: true
 slr_master_dir: ../../../irt_data/processed_optimised/metrics/relative_sea_level_change_mm/masters/admin/district
 riverine_extent_dir: ../../../irt_data/processed_optimised/metrics/jrc_flood_extent_rp100/masters/admin/block
 # User ruling 2026-11-07: report the Rann of Kutch salt flats separately (seasonally

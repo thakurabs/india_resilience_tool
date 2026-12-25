@@ -1,8 +1,9 @@
 # National coastal flood map: the method, step by step — CHG-1035
 
 **Date:** 27 November 2026. **Status:** draft for internal review, before anything is published to
-`processed_optimised`. **Describes:** run v6 (`examples/coastal/national_india.yml`, run
-`scratch/coastal/national_india_20261123_v6`, code at `add_flood_depth@560bda6`).
+`processed_optimised`. **Describes:** run v7 (`examples/coastal/national_india.yml`, run
+`scratch/coastal/national_india_20261224_v7`, CHG-1254). Worked numbers marked v6 are unchanged in v7
+unless they are in Gujarat.
 
 This document collects in one place what the national coastal run does, in the order it does it, and
 why each choice was made. It is written from the code (`tools/coastal/national_run.py`,
@@ -20,7 +21,7 @@ Contents:
 5. [Worked example: Paradip](#5-worked-example-paradip)
 6. [Outputs](#6-outputs)
 7. [Checks on every run](#7-checks-on-every-run)
-8. [How the method got here: v1 to v6](#8-how-the-method-got-here-v1-to-v6)
+8. [How the method got here: v1 to v7](#8-how-the-method-got-here-v1-to-v7)
 9. [What has been tested against independent data](#9-what-has-been-tested-against-independent-data)
 10. [Known limits](#10-known-limits)
 11. [Points for internal review](#11-points-for-internal-review)
@@ -169,9 +170,9 @@ unchanged (section 9; CHG-0962 rejected).
 For each point, scenario and estimate, the code computes:
 
 ```
-lower estimate   = COAST-RP 100-year                  + AR6 sea-level rise
+lower estimate   = COAST-RP 100-year + tide correction + AR6 sea-level rise
 upper estimate   = COAST-RP 100-year + INCOIS gap     + AR6 sea-level rise
-yearly high water = COAST-RP 1-year                    (no added rise; a reference only)
+yearly high water = COAST-RP 1-year + tide correction  (no added rise; a reference only)
 
 level in the terrain's reference (EGM2008) = level above mean sea level + offset (step 3)
 ```
@@ -200,6 +201,15 @@ Cochin, Mangalore, Mormugao, Mumbai, Bhavnagar; east mainland: Chennai, Visakhap
 Diamond Harbour). Beyond the last gauge on a coast, the gap is held constant. Andaman & Nicobar use
 Port Blair; Lakshadweep uses Minicoy. Gaps range from 0.66 m (Chennai) to 2.38 m (Bhavnagar).
 
+**The tide correction (Gulf of Khambhat only, CHG-1254).** COAST-RP's tide model doesn't resolve how the
+tide grows inside this funnel-shaped gulf. Each point's yearly level is raised to the highest tide above mean
+sea level measured along its shore, interpolated by latitude: Pipavav 2.38 m to Bhavnagar 5.22 m on the west;
+Daman 3.44 m, Hazira 4.23 m and Bhavnagar's value on the east; constant further north, where nothing
+measured was found. A level already high enough isn't lowered. The 100-year lower level rises by the same
+amount. The upper estimate doesn't change, because the INCOIS gap already contains the missing tide. Pipavav,
+Daman and Hazira are the highest minus the mean level measured in 2014 (Mitra et al. 2020); Bhavnagar is
+INCOIS's highest tide, not the 2014 maximum of 5.84 m, which includes weather.
+
 **Why two estimates and not one?** The two sources measure different things, and neither is clearly
 right:
 
@@ -216,9 +226,11 @@ right:
 
 **Known caveats on the levels:**
 
-- **Gujarat:** latitude interpolation gives Bhavnagar's gap (2.38 m, from the funnel-amplified tide
+- **Gujarat (settings changed in v7, CHG-1254):** Saurashtra and Kutch now take Mumbai's gap (1.15 m), and the
+  west shore of the Gulf of Khambhat goes from Mumbai's gap at Pipavav to Bhavnagar's at Bhavnagar. Mumbai's is
+  a stand-in: INCOIS has no gauge on that coast. Until v6, latitude interpolation gave Bhavnagar's gap (2.38 m, from the funnel-amplified tide
   of the Gulf of Khambhat) to the Saurashtra open coast and the Gulf of Kutch as well. The upper
-  estimate there is likely inflated (user ruling, 7 November 2026: leave as published and flag it).
+  estimate there was inflated (ruling of 7 November 2026 to leave it, replaced on 24 December 2026).
 - **Odisha, West Bengal and north Andhra Pradesh:** even the upper estimate may understate a severe
   cyclone. INCOIS itself notes that its Paradip value is lower than a regional cyclone storm-surge
   study (Sindhu et al. 2011).
@@ -318,6 +330,10 @@ Each run's depths are written as one GeoTIFF per tile (step 9 outputs).
   open water) inside each 1 km cell, as Kulp & Strauss (2019) do (CHG-1253). A 1 km cell with no land
   keeps its people on water, where they are never counted (about 10,000 people nationally). People on
   flooded cells are summed. Because people are spread evenly over the land in each 1 km cell, a flooded edge of a town gets a share of the town's people.
+- **Flooded land left out of the main figures** has columns of its own (CHG-1254): land outside every block
+  (`outside_blocks_*`, credited to the nearest block within 20 km unless another country is nearer) and land below
+  the water level that only the GEDTM30 mask calls water (`mask_water_below_level_*`).
+- **Block areas** use an equal-area projection (EPSG:6933; EPSG:7755 until v6).
 - **Rann of Kutch:** flooding inside the OpenStreetMap Great and Little Rann polygons goes into
   separate columns and is left out of every main figure. It is a seasonally flooded salt flat that
   would otherwise dominate Gujarat. The Little Rann polygon (1,339 km²) is smaller than the commonly
@@ -389,7 +405,7 @@ Unit tests: `tests/test_coastal_bathtub.py` and `tests/test_coastal_national_run
 cover the flood rules, connectivity, the level blend, offset outliers, point exclusion, the INCOIS gap
 arithmetic, the water-mask union and the tile exchange.
 
-## 8. How the method got here: v1 to v6
+## 8. How the method got here: v1 to v7
 
 | Version | Date | What changed | Why |
 |---|---|---|---|
@@ -400,18 +416,19 @@ arithmetic, the water-mask union and the tile exchange.
 | v4 | 10 Nov | **No inland drop** (CHG-0819) | Use Climate Central's published method; the drop rested on one site with no observations |
 | v5 | 22 Nov | **Each cell against its own level** (CHG-0956) | v4 spread the head-of-Bay level onto lower-level deltas |
 | v6 | 23–24 Nov | **Smooth levels** (CHG-0957); **Hooghly points excluded** (CHG-0959) | v5 drew straight steps; the estuary points' tide was 1.15 m too low |
+| v7 | 24 Dec | **Gulf of Khambhat tide correction; Mumbai's gap for Saurashtra and Kutch** (CHG-1254) | COAST-RP's 100-year level at Bhavnagar was below the highest tide, and Bhavnagar's gap was spread along the open coast |
 
 India, Rann excluded:
 
-| | v4 | v5 | v6 |
-|---|---:|---:|---:|
-| Yearly high water, km² | 24,469 | 16,686 | 21,042 |
-| Lower today, km² | 33,762 | 28,608 | 28,669 |
-| Upper today, km² | 48,995 | 44,047 | 44,221 |
-| People at the annual level, M (before CHG-1253) | 22.2 | 10.4 | 20.1 |
-| Same, people placed on land cells (CHG-1253) | – | – | 21.4 |
+| | v4 | v5 | v6 | v7 |
+|---|---:|---:|---:|---:|
+| Yearly high water, km² | 24,469 | 16,686 | 21,042 | 21,486 |
+| Lower today, km² | 33,762 | 28,608 | 28,669 | 30,139 |
+| Upper today, km² | 48,995 | 44,047 | 44,221 | 41,776 |
+| People at the annual level, M (before CHG-1253) | 22.2 | 10.4 | 20.1 | – |
+| Same, people placed on land cells (CHG-1253) | – | – | 21.4 | 21.5 |
 
-v6 results by state and scenario: [national-run.md](national-run.md#results-v6-chg-0955).
+v7 results by state and scenario: [national-run.md](national-run.md#results-v7-chg-1254).
 
 ## 9. What has been tested against independent data
 
@@ -423,7 +440,7 @@ v6 results by state and scenario: [national-run.md](national-run.md#results-v6-c
 | Terrain sensitivity: DeltaDTM corrected by a smooth lidar field (CHG-0961) | same; run `national_india_20261124_v6_terrain` | Totals +4%; states −45% to +146%; agrees less well with satellite water observations almost everywhere | Report as a range only |
 | Flooded extent vs land seen wet by Landsat (JRC Global Surface Water) | `evidence/dem_test_20261124/gsw_test*.csv` | Critical success index 0.02–0.49 by region. In West Bengal, Odisha and Mumbai, 70–90% of the land flooded at yearly high water has never been seen wet: embankments and polders | Expected for a map without defences |
 | Elevation cross-check, Odisha and Kolkata | `evidence/checks_20261122/` | Odisha: three terrain models agree. Kolkata: DeltaDTM is the lowest model, so it doesn't keep building height | No change |
-| Comparison with Climate Central | [national-run.md](national-run.md#how-do-we-compare-with-climate-central) | Same places flood. People at the annual level 21.4 M (1.47%) vs their 31 M (2.6%). The remaining gap is mainly terrain: CoastalDEM sits 0.35–0.9 m below DeltaDTM and below the lidar | Comparison only |
+| Comparison with Climate Central | [national-run.md](national-run.md#how-do-we-compare-with-climate-central) | Same places flood. People at the annual level 21.5 M (1.48%) vs their 31 M (2.6%). The remaining gap is mainly terrain: CoastalDEM sits 0.35–0.9 m below DeltaDTM and below the lidar | Comparison only |
 
 **Not yet tested:** an observed flood extent (e.g. a satellite-mapped cyclone surge), FathomDEM,
 ICESat-2 tracks at 30 m, LandScan population. All deferred.
@@ -436,7 +453,9 @@ ICESat-2 tracks at 30 m, LandScan population. All deferred.
    to them: Tamil Nadu, Kerala, Goa, Karnataka and Puducherry (possibly understated), and Andhra
    Pradesh and Odisha (possibly overstated).
 3. **Water levels:** the lower estimate has no waves and is already exceeded at two gauges. The upper
-   estimate rests on 11 gauges and is inflated in Gujarat. Both may be low on the north Bay of Bengal
+   estimate rests on 11 gauges and uses Mumbai's as a stand-in for Saurashtra and Kutch. The Gulf of Khambhat
+   correction rests on four stations, none north of Bhavnagar, and the Gulf of Kutch may be up to about 0.5 m
+   low. Both may be low on the north Bay of Bengal
    cyclone coast.
 4. **Lakshadweep** uses one distant point copied onto each island.
 5. **Unverified offsets** at Karwar and Point Calimere (no bare ground nearby to test).
@@ -458,7 +477,7 @@ ICESat-2 tracks at 30 m, LandScan population. All deferred.
 ## 11. Points for internal review
 
 These are questions noticed while writing this document. All seven were checked on 24 December 2026
-(CHG-1250, CHG-1251); none changes the v6 settings, and one source for point 5 is still to be confirmed.
+(CHG-1250, CHG-1251); none changed the v6 settings, and one source for point 5 is still to be confirmed.
 Effects are on flooded area today, measured tile by tile without passing water between tiles
 (`evidence/review_points_20261224/`).
 
@@ -498,7 +517,7 @@ Run from the repository root in the Windows `irt` environment (see `docs/coastal
 python -m tools.coastal.national_sources --spec examples/coastal/national_india.yml
 # 2. Print point levels only, no flooding (quick check of steps 2-4)
 python -m tools.coastal.national_run --spec examples/coastal/national_india.yml --dry-run
-# 3. Full run (v6: 5 h 32 min)
+# 3. Run (add --workers 10; the spec's reuse_run floods only the tiles changed since v6, remove it for a full run)
 python -m tools.coastal.national_run --spec examples/coastal/national_india.yml
 # 4. Review maps and web map (~20 min each)
 python -m tools.coastal.review_maps --spec examples/coastal/national_india.yml
@@ -540,6 +559,8 @@ All outputs go to `scratch/`; nothing is written to `processed_optimised`.
   Zenodo 7228643.
 - Andersen, O. et al., DTU21 mean sea surface; DTU22 and DTU-UH22 mean dynamic topography.
 - Pekel, J.-F. et al. (2016), JRC Global Surface Water.
+- Mitra, A., Sanil Kumar, V. & Jena, B. K. (2020). Tidal characteristics in the Gulf of Khambhat, northern Arabian
+  Sea. Oceanologia 62:443–459.
 - WorldPop (2025), constrained population, India.
 - Muis, S. et al. (2020). A high-resolution global dataset of extreme sea levels, tides, and storm surges,
   including future projections. Frontiers in Marine Science 7:263.

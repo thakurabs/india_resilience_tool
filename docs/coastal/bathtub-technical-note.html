@@ -148,7 +148,7 @@ nav.toc ol { margin: 0; padding-left: 22px; }
   <p class="kicker">India Resilience Tool · Technical note</p>
   <h1>Mapping coastal flooding with a connected bathtub</h1>
   <p class="meta"><span>How the method works</span><span>what Climate Central did</span><span>what the IRT national map does differently</span></p>
-  <p class="meta"><span>CHG-1132</span><span>10 December 2026</span><span>Describes national run v6 (code <code>add_flood_depth</code>, CHG-0956/0957/0959)</span><span>Draft for internal review; not published</span></p>
+  <p class="meta"><span>CHG-1132</span><span>10 December 2026</span><span>Describes the method of run v6; result figures are run v7 (24 December 2026, CHG-1254)</span><span>Draft for internal review; not published</span></p>
 </header>
 
 <section class="summary" aria-labelledby="sum">
@@ -165,7 +165,7 @@ nav.toc ol { margin: 0; padding-left: 22px; }
         <li>results by block and district, with flood depth.</li>
       </ul>
     </li>
-    <li>At the yearly flood level, the IRT map finds 21.4 million people (1.47%). Most of the gap to Climate Central is terrain: CoastalDEM sits 0.35–0.9 m below DeltaDTM in several deltas and, against satellite lidar, below the true ground.</li>
+    <li>At the yearly flood level, the IRT map finds 21.5 million people (1.48%). Most of the gap to Climate Central is terrain: CoastalDEM sits 0.35–0.9 m below DeltaDTM in several deltas and, against satellite lidar, below the true ground.</li>
   </ul>
 </section>
 
@@ -393,7 +393,8 @@ nav.toc ol { margin: 0; padding-left: 22px; }
 </div>
 
 <!-- 7 -->
-<h2 id="irt">7. What the IRT national map does (run v6)</h2>
+<h2 id="irt">7. What the IRT national map does (run v7)</h2>
+<div class="col"><p><b>Changed in v7, Gujarat only.</b> The tide model behind COAST-RP misses the tide's growth inside the Gulf of Khambhat, so levels there are raised to measured tides (Bhavnagar 5.22 m, Hazira 4.23 m, Daman 3.44 m, Pipavav 2.38 m). For the upper estimate, Saurashtra and Kutch now use Mumbai's gap (1.15 m) instead of Bhavnagar's (2.38 m), most of which was that tide error. The figures below show the v6 settings, which are unchanged elsewhere.</p></div>
 
 <figure>
 <svg viewBox="0 0 720 330" role="img" aria-label="Flow of the IRT method: inputs feed point water levels, which are blended into a level for every cell; cells are flooded by the connected rule tile by tile with water passed between tiles; results are counted by block and district.">
@@ -599,26 +600,26 @@ cell level = Σ w(dᵢ) · levelᵢ  /  Σ w(dᵢ)</div>
 <h2 id="results">9. Results and the Climate Central comparison</h2>
 <div class="table-wrap">
 <table>
-<caption>India, Rann of Kutch excluded, run v6 (24 November 2026). People: WorldPop 2025, placed on land cells (recounted 24 December 2026).</caption>
+<caption>India, Rann of Kutch excluded, run v7 (24 December 2026). People: WorldPop 2025, placed on land cells.</caption>
 <thead><tr><th>Scenario</th><th class="num">Lower, km²</th><th class="num">Upper, km²</th><th class="num">People, lower</th><th class="num">People, upper</th></tr></thead>
 <tbody>
-<tr><td>Yearly high water</td><td class="num">21,042</td><td class="num">—</td><td class="num">21.4 M</td><td class="num">—</td></tr>
-<tr><td>Today (100-year)</td><td class="num">28,669</td><td class="num">44,221</td><td class="num">29.9 M</td><td class="num">43.6 M</td></tr>
-<tr><td>2050, SSP5-8.5</td><td class="num">31,241</td><td class="num">46,377</td><td class="num">32.7 M</td><td class="num">46.4 M</td></tr>
-<tr><td>2070, SSP5-8.5</td><td class="num">33,050</td><td class="num">47,997</td><td class="num">34.9 M</td><td class="num">48.5 M</td></tr>
+<tr><td>Yearly high water</td><td class="num">21,486</td><td class="num">—</td><td class="num">21.5 M</td><td class="num">—</td></tr>
+<tr><td>Today (100-year)</td><td class="num">30,139</td><td class="num">41,776</td><td class="num">30.1 M</td><td class="num">43.2 M</td></tr>
+<tr><td>2050, SSP5-8.5</td><td class="num">32,883</td><td class="num">44,116</td><td class="num">33.1 M</td><td class="num">46.0 M</td></tr>
+<tr><td>2070, SSP5-8.5</td><td class="num">34,827</td><td class="num">45,835</td><td class="num">35.3 M</td><td class="num">48.1 M</td></tr>
 </tbody>
 </table>
 </div>
 <div class="col">
-<p>West Bengal carries most of the people (22.3 million in the lower estimate today). Much of the land in these figures is already below an ordinary yearly high tide: 21,042 of 28,669 km² in the lower estimate. In reality, embankments protect much of it.</p>
+<p>West Bengal carries most of the people (22.3 million in the lower estimate today). Much of the land in these figures is already below an ordinary yearly high tide: 21,486 of 30,139 km² in the lower estimate. In reality, embankments protect much of it.</p>
 <p>Climate Central's published India number is people below the <em>annual</em> flood level, so the IRT model was also run at that statistic (COAST-RP 1-year level, no drop, the Rann included). Because India's population differs between the two datasets (1.2 billion in 2010, 1.46 billion in 2025), the share of the population is the fairer comparison.</p>
 </div>
 
 <figure>
-<svg viewBox="0 0 720 230" role="img" aria-label="People in India on land below the annual flood level, today: SRTM terrain 4.0 million, MERIT-DEM 4.1 million, IRT v6 with DeltaDTM 21.4 million, Climate Central with CoastalDEM 31 million.">
-  <line x1="230.0" x2="230.0" y1="12" y2="196" class="grid"/><text x="230.0" y="214" text-anchor="middle" class="t-ax">0</text><line x1="355.7" x2="355.7" y1="12" y2="196" class="grid"/><text x="355.7" y="214" text-anchor="middle" class="t-ax">10</text><line x1="481.4" x2="481.4" y1="12" y2="196" class="grid"/><text x="481.4" y="214" text-anchor="middle" class="t-ax">20</text><line x1="607.1" x2="607.1" y1="12" y2="196" class="grid"/><text x="607.1" y="214" text-anchor="middle" class="t-ax">30</text><text x="450" y="228" text-anchor="middle" class="t-ax">people, millions</text><path d="M230.0 22 h46.3 a4 4 0 0 1 4 4 v18 a4 4 0 0 1 -4 4 h-46.3 z" class="bar"><title>Kulp &amp; Strauss, SRTM: 4 million</title></path><text x="222" y="39" text-anchor="end" class="t-s">Kulp &amp; Strauss, SRTM</text><text x="286.3" y="39" class="t-b">4.0 M</text><path d="M230.0 66 h47.5 a4 4 0 0 1 4 4 v18 a4 4 0 0 1 -4 4 h-47.5 z" class="bar"><title>Kulp &amp; Strauss, MERIT-DEM: 4.1 million</title></path><text x="222" y="83" text-anchor="end" class="t-s">Kulp &amp; Strauss, MERIT-DEM</text><text x="287.5" y="83" class="t-b">4.1 M</text><path d="M230.0 110 h264.9 a4 4 0 0 1 4 4 v18 a4 4 0 0 1 -4 4 h-264.9 z" class="bar-us"><title>IRT v6, DeltaDTM: 21.4 million</title></path><text x="222" y="127" text-anchor="end" class="t-b">IRT v6, DeltaDTM</text><text x="504.9" y="127" class="t-b">21.4 M</text><path d="M230.0 154 h385.7 a4 4 0 0 1 4 4 v18 a4 4 0 0 1 -4 4 h-385.7 z" class="bar"><title>Kulp &amp; Strauss, CoastalDEM: 31 million</title></path><text x="222" y="171" text-anchor="end" class="t-s">Kulp &amp; Strauss, CoastalDEM</text><text x="625.7" y="171" class="t-b">31.0 M</text>
+<svg viewBox="0 0 720 230" role="img" aria-label="People in India on land below the annual flood level, today: SRTM terrain 4.0 million, MERIT-DEM 4.1 million, IRT v7 with DeltaDTM 21.5 million, Climate Central with CoastalDEM 31 million.">
+  <line x1="230.0" x2="230.0" y1="12" y2="196" class="grid"/><text x="230.0" y="214" text-anchor="middle" class="t-ax">0</text><line x1="355.7" x2="355.7" y1="12" y2="196" class="grid"/><text x="355.7" y="214" text-anchor="middle" class="t-ax">10</text><line x1="481.4" x2="481.4" y1="12" y2="196" class="grid"/><text x="481.4" y="214" text-anchor="middle" class="t-ax">20</text><line x1="607.1" x2="607.1" y1="12" y2="196" class="grid"/><text x="607.1" y="214" text-anchor="middle" class="t-ax">30</text><text x="450" y="228" text-anchor="middle" class="t-ax">people, millions</text><path d="M230.0 22 h46.3 a4 4 0 0 1 4 4 v18 a4 4 0 0 1 -4 4 h-46.3 z" class="bar"><title>Kulp &amp; Strauss, SRTM: 4 million</title></path><text x="222" y="39" text-anchor="end" class="t-s">Kulp &amp; Strauss, SRTM</text><text x="286.3" y="39" class="t-b">4.0 M</text><path d="M230.0 66 h47.5 a4 4 0 0 1 4 4 v18 a4 4 0 0 1 -4 4 h-47.5 z" class="bar"><title>Kulp &amp; Strauss, MERIT-DEM: 4.1 million</title></path><text x="222" y="83" text-anchor="end" class="t-s">Kulp &amp; Strauss, MERIT-DEM</text><text x="287.5" y="83" class="t-b">4.1 M</text><path d="M230.0 110 h266.3 a4 4 0 0 1 4 4 v18 a4 4 0 0 1 -4 4 h-266.3 z" class="bar-us"><title>IRT v7, DeltaDTM: 21.5 million</title></path><text x="222" y="127" text-anchor="end" class="t-b">IRT v7, DeltaDTM</text><text x="506.3" y="127" class="t-b">21.5 M</text><path d="M230.0 154 h385.7 a4 4 0 0 1 4 4 v18 a4 4 0 0 1 -4 4 h-385.7 z" class="bar"><title>Kulp &amp; Strauss, CoastalDEM: 31 million</title></path><text x="222" y="171" text-anchor="end" class="t-s">Kulp &amp; Strauss, CoastalDEM</text><text x="625.7" y="171" class="t-b">31.0 M</text>
 </svg>
-<figcaption><b>Figure 10. People in India on land below the annual flood level, today.</b> Grey: Kulp &amp; Strauss (2019), Supplementary Data 1, with three terrain models (LandScan 2010). Blue: IRT run v6 (DeltaDTM, WorldPop 2025). Terrain alone changes the answer about eightfold within one study.</figcaption>
+<figcaption><b>Figure 10. People in India on land below the annual flood level, today.</b> Grey: Kulp &amp; Strauss (2019), Supplementary Data 1, with three terrain models (LandScan 2010). Blue: IRT run v7 (DeltaDTM, WorldPop 2025). Terrain alone changes the answer about eightfold within one study.</figcaption>
 <div class="table-wrap">
 <table>
 <caption>Data for figure 10</caption>
@@ -626,7 +627,7 @@ cell level = Σ w(dᵢ) · levelᵢ  /  Σ w(dᵢ)</div>
 <tbody>
 <tr><td>Kulp &amp; Strauss, SRTM</td><td class="num">4.0</td><td class="num">—</td></tr>
 <tr><td>Kulp &amp; Strauss, MERIT-DEM</td><td class="num">4.1</td><td class="num">—</td></tr>
-<tr><td>IRT v6, DeltaDTM</td><td class="num">21.4</td><td class="num">1.47%</td></tr>
+<tr><td>IRT v7, DeltaDTM</td><td class="num">21.5</td><td class="num">1.48%</td></tr>
 <tr><td>Kulp &amp; Strauss, CoastalDEM</td><td class="num">31</td><td class="num">2.6%</td></tr>
 </tbody>
 </table>
@@ -646,6 +647,7 @@ cell level = Σ w(dᵢ) · levelᵢ  /  Σ w(dᵢ)</div>
 <tr><td>v5 (22 Nov)</td><td>Each cell against its own level (CHG-0956)</td><td class="num">16,686</td><td class="num">28,608</td><td class="num">10.4 M</td></tr>
 <tr><td>v6 (24 Nov)</td><td>Smooth levels (CHG-0957); Hooghly points excluded (CHG-0959); people as first counted</td><td class="num">21,042</td><td class="num">28,669</td><td class="num">20.1 M</td></tr>
 <tr><td>v6, people on land</td><td>Same flooding; people placed on land cells (CHG-1253)</td><td class="num">21,042</td><td class="num">28,669</td><td class="num">21.4 M</td></tr>
+<tr><td>v7 (24 Dec)</td><td>Gulf of Khambhat tide correction; Mumbai's gap for Saurashtra and Kutch (CHG-1254)</td><td class="num">21,486</td><td class="num">30,139</td><td class="num">21.5 M</td></tr>
 </tbody>
 </table>
 </div>
@@ -674,7 +676,7 @@ cell level = Σ w(dᵢ) · levelᵢ  /  Σ w(dᵢ)</div>
   <li><b>No defences.</b> The Sundarbans islands, Kuttanad and other polders appear flooded even at yearly high water. In reality, embankments protect much of that land.</li>
   <li><b>Terrain is the largest uncertainty.</b> A 0.5 m ground error moves the flood edge more than any sea-level choice. States most sensitive to the known biases: Tamil Nadu, Kerala, Goa, Karnataka and Puducherry (possibly understated); Andhra Pradesh and Odisha (possibly overstated).</li>
   <li><b>Static water.</b> This suits sea-level rise and high tides. For a short storm peak it overstates how far water spreads.</li>
-  <li><b>Water levels.</b> The lower estimate has no waves and is already exceeded at two gauges. The upper estimate rests on 11 gauges and is likely inflated in Gujarat, where Bhavnagar's funnel-amplified tide is extended along the coast. Both may be low on the north Bay of Bengal cyclone coast.</li>
+  <li><b>Water levels.</b> The lower estimate has no waves and is already exceeded at two gauges. The upper estimate rests on 11 gauges and uses Mumbai's gauge as a stand-in for Saurashtra and Kutch, which have none. Both may be low on the north Bay of Bengal cyclone coast.</li>
   <li><b>Lakshadweep</b> uses one distant point copied to every island.</li>
   <li><b>Screening scale.</b> Use it for comparing districts and blocks and for finding hotspots, not street by street.</li>
 </ul>

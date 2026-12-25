@@ -107,6 +107,12 @@ Optional blocks (CHG-0813c): `mdt_outlier`, `separate_areas`, `population`, `com
 Since CHG-0813d the run passes water between tiles until nothing changes (extra passes are
 logged as `pass N`; edge surfaces are stored under `<work_dir>/surface/`).
 
+CHG-1254: `national_run --workers N` floods and counts N tiles at once (about 3 GB each). Spec keys: `tide_corrections`
+(raise yearly and lower levels to measured tides in a gulf), `gap_overrides` (which gauges set the upper gap in a box),
+`outside_blocks` and `report_mask_water` (flooded land left out of the main areas, in columns of its own), and `reuse_run`
+(copy tiles whose water levels did not change from a finished run; refuses runs with other flood settings). A `work_dir`
+that already holds a finished run is refused.
+
 `python -m tools.coastal.recount_people --spec <spec> --out <new-folder> [--workers N]` recounts people for a
 finished national run from its saved depths (CHG-1253), without re-running the flooding: people are placed on
 land cells only, as `national_run` now does. Writes new `blocks.csv`/`districts.csv` (only the people columns

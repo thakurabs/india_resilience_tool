@@ -269,3 +269,70 @@ def upper_uplift(
         else:
             raise ValueError(f"State {state!r} is not assigned to a coastal segment")
     return np.asarray(out)
+
+
+def _in_box(lon: np.ndarray, lat: np.ndarray, box: Sequence[float]) -> np.ndarray:
+    """True where a point lies in ``[west, south, east, north]`` (west/south inclusive)."""
+    west, south, east, north = (float(v) for v in box)
+    return (lon >= west) & (lon < east) & (lat >= south) & (lat < north)
+
+
+def _by_latitude(lat: np.ndarray, anchors: Mapping[float, float]) -> np.ndarray:
+    """Interpolate ``{latitude: value}`` anchors; constant beyond the first and last."""
+    lats = np.array(sorted(float(k) for k in anchors))
+    values = {float(k): float(v) for k, v in anchors.items()}
+    return np.interp(lat, lats, [values[k] for k in lats])
+
+
+def tide_correction(lon, lat, yearly_level, blocks: Sequence[Mapping]) -> np.ndarray:
+    """Metres to add to COAST-RP levels where its tide model misses a gulf's amplification (CHG-1254).
+
+    Each block has a ``box`` and one or more ``shores``, each with its own ``lon`` range and
+    ``levels`` = ``{latitude: highest tide above mean sea level, m}`` from gauges. The target
+    yearly level is interpolated by latitude along the shore and held constant beyond the
+    end gauges. The correction is ``max(target - yearly_level, 0)``: levels already at or above
+    the gauges are left alone, and points outside every shore get 0.
+    """
+    lon, lat = np.asarray(lon, float), np.asarray(lat, float)
+    yearly = np.asarray(yearly_level, float)
+    out = np.zeros(len(lon))
+    for block in blocks:
+        inside = _in_box(lon, lat, block["box"])
+        for shore in block["shores"]:
+            west, east = (float(v) for v in shore["lon"])
+            sel = inside & (lon >= west) & (lon < east)
+            out[sel] = np.maximum(_by_latitude(lat[sel], shore["levels"]) - yearly[sel], 0.0)
+    return out
+
+
+def override_uplift(lon, lat, uplift, blocks: Sequence[Mapping],
+                    gauges: Mapping[str, Mapping]) -> np.ndarray:
+    """Replace the latitude-interpolated INCOIS gap inside named boxes (CHG-1254).
+
+    Each block has a ``box`` and ``gauge_by_lat`` = ``{latitude: gauge name}``; the named
+    gauges' gaps are interpolated by latitude and held constant beyond the end latitudes.
+    """
+    lon, lat = np.asarray(lon, float), np.asarray(lat, float)
+    out = np.array(uplift, dtype=float, copy=True)
+    for block in blocks:
+        sel = _in_box(lon, lat, block["box"])
+        out[sel] = _by_latitude(lat[sel], {k: gauges[g]["uplift_m"] for k, g in block["gauge_by_lat"].items()})
+    return out
+
+
+def wet_open_water(labels: np.ndarray, wet: np.ndarray) -> np.ndarray:
+    """Open-water cells whose connected water body touches water that is known to be wet (CHG-1254).
+
+    Args:
+        labels: four-connected component labels of the open-water mask (0 = not open water).
+        wet: bool, cells known wet (ocean, flooded land, stored surface).
+    """
+    near = wet.copy()
+    near[1:] |= wet[:-1]
+    near[:-1] |= wet[1:]
+    near[:, 1:] |= wet[:, :-1]
+    near[:, :-1] |= wet[:, 1:]
+    hit = np.zeros(int(labels.max()) + 1, dtype=bool)
+    hit[np.unique(labels[near])] = True
+    hit[0] = False
+    return hit[labels]

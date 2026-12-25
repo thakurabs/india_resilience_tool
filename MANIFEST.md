@@ -123,6 +123,9 @@ builds an ICESat-2 (GLL_DTM v2) terrain correction field; `examples/coastal/nati
 CHG-1253: `national_run.people_grid` places each population cell's people on its land cells only (Kulp & Strauss
 2019); `tools/coastal/recount_people.py` recounts people for a finished run from its saved depths. Tests:
 `tests/test_coastal_people.py`; tables: `docs/coastal/evidence/national_india_20261123_v6_people/`.
+CHG-1254 (coastal; run v7): `bathtub.tide_correction`, `override_uplift`, `wet_open_water`; `national_run` runs tiles in
+parallel, can re-flood only changed tiles (`reuse_run`) and tabulates from the saved rasters (`tabulate`); block areas in
+EPSG:6933. Tests: `tests/test_coastal_v7.py`; evidence: `docs/coastal/evidence/national_india_20261224_v7/`.
 CHG-0815: `tools/coastal/reference_check.py` compares national-run district areas
 with WRI Aqueduct coastal maps; the Odisha reference comparison (Aqueduct, tide-gauge
 return levels, Paradip datum) is in `docs/coastal/national-odisha-pilot.md` and

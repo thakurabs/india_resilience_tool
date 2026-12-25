@@ -1,10 +1,10 @@
 # National coastal flood map: all-India run and Climate Central comparison — CHG-0813
 
-**Date:** 7 November 2026; results updated 24 November 2026 (CHG-0955, run v6).
+**Date:** 7 November 2026; results updated 24 December 2026 (CHG-1254, run v7).
 **Method:** [method-step-by-step.md](method-step-by-step.md) (consolidated, step by step); dated decisions in [national-bathtub-method.md](national-bathtub-method.md).
 **Pilots:** [Odisha](national-odisha-pilot.md), [Kerala](national-kerala-test.md).
-**Spec:** `examples/coastal/national_india.yml`. **Evidence (current, v6):**
-`evidence/national_india_20261123_v6/` (district table, point levels, run summary, run log,
+**Spec:** `examples/coastal/national_india.yml`. **Evidence (current, v7):**
+`evidence/national_india_20261224_v7/` (district table, point levels, run summary, run log,
 one review map per state, Climate Central people comparison). Checks: `evidence/checks_20261122/`
 (elevation, level-spreading, smoothing, Climate Central method comparisons) and
 `evidence/dem_test_20261124/` (terrain models and sea-level offsets against ICESat-2, terrain
@@ -12,7 +12,7 @@ sensitivity run). Earlier runs: `evidence/national_india_20261110/` (v4),
 `evidence/national_india_20261107/` and `evidence/climate_central_comparison_20261107/` (with the
 retired inland drop).
 
-> **Method (current, v6):** Climate Central's published method (Kulp & Strauss 2019): a connected
+> **Method (current, v7; v7 changed only water levels around Gujarat and the accounting):** Climate Central's published method (Kulp & Strauss 2019): a connected
 > bathtub with **no inland drop** (CHG-0819). Every land cell is judged against **its own local
 > water level** and floods only if it is below that level and connected to the sea through cells
 > that are each below their own level, or through open water (CHG-0956). Each cell's level is a
@@ -34,7 +34,9 @@ and publication remain deferred (user decision, 6 November 2026).
   lower and upper estimate; the yearly-high-water reference; and three comparison
   runs at the annual flood level (below). 18 floods per tile.
 - **Inputs:** downloaded once: 1.0 GB in 67 minutes, no retries.
-- **Runtime (v6, 24 November 2026):** **5 h 32 min** (05:43–11:16 UTC). Tiles pass water to
+- **Runtime (v7, 24 December 2026):** 29 of 96 tiles were flooded again, 10 at a time, in about 18 minutes; the
+  other 67, whose water levels did not change, were copied from v6.
+- **Runtime (v6, 24 November 2026, one tile at a time):** **5 h 32 min** (05:43–11:16 UTC). Tiles pass water to
   each other until nothing changes: 96 → 84 → 10 → 0 tiles still changing (4 passes).
 - **Checks (v6):**
   - Ordering holds in every district and scenario: yearly high water ≤ lower ≤ upper,
@@ -75,7 +77,7 @@ and publication remain deferred (user decision, 6 November 2026).
    Little Rann polygons goes to separate columns and is left out of all main figures.
    The Little Rann polygon (1,339 km²) is smaller than the commonly quoted area, so the
    separate figure is a minimum.
-4. **Gujarat upper estimate: left as published.** Bhavnagar's gap (2.38 m) also reaches
+4. **Gujarat upper estimate: left as published** (superseded on 24 December 2026, CHG-1254: see "What changed since v4"). Bhavnagar's gap (2.38 m) also reaches
    the Saurashtra open coast and the Gulf of Kutch through latitude interpolation, so the
    upper estimate there is likely inflated (see the method document).
 5. **Review notes:**
@@ -83,15 +85,15 @@ and publication remain deferred (user decision, 6 November 2026).
      embankment in the terrain, not an error.
    - The review-map zooms now shrink for atolls.
 
-## Results (v6, CHG-0955)
+## Results (v7, CHG-1254)
 
-Flooded land, km² (depth ≥ 0.10 m), Rann of Kutch excluded. Run `national_india_20261123_v6`,
-24 November 2026. Last column: the terrain sensitivity run (below), lower estimate today.
+Flooded land, km² (depth ≥ 0.10 m), Rann of Kutch excluded. Run `national_india_20261224_v7`,
+24 December 2026. Last column: the terrain sensitivity run (below), lower estimate today.
 
 | State / UT | Yearly high water | Lower, today | Upper, today | Lower, 2050 SSP5-8.5 | Upper, 2050 SSP5-8.5 | Sensitivity: lower, today |
 |---|---:|---:|---:|---:|---:|---:|
 | West Bengal | 10,849 | 12,734 | 13,717 | 13,015 | 13,929 | 12,947 |
-| Gujarat | 1,854 | 5,146 | 12,887 | 5,706 | 13,420 | 5,908 |
+| Gujarat | 2,298 | 6,615 | 10,443 | 7,348 | 11,161 | 5,908 |
 | Odisha | 3,364 | 4,387 | 6,006 | 4,793 | 6,266 | 3,449 |
 | Andhra Pradesh | 1,702 | 2,559 | 4,902 | 3,142 | 5,437 | 1,398 |
 | Kerala | 1,094 | 1,204 | 2,252 | 1,493 | 2,439 | 1,926 |
@@ -101,31 +103,39 @@ Flooded land, km² (depth ≥ 0.10 m), Rann of Kutch excluded. Run `national_ind
 | Goa | 98 | 114 | 206 | 128 | 222 | 219 |
 | Karnataka | 71 | 91 | 395 | 135 | 427 | 209 |
 | Puducherry | 17 | 28 | 74 | 41 | 88 | 68 |
-| Dadra, Nagar Haveli, Daman & Diu | 13 | 16 | 25 | 17 | 26 | 15 |
+| Dadra, Nagar Haveli, Daman & Diu | 14 | 16 | 23 | 17 | 25 | 15 |
 | Lakshadweep | 1 | 1 | 8 | 2 | 11 | 1 |
-| **India** | **21,042** | **28,669** | **44,221** | **31,241** | **46,377** | **29,856** |
+| **India** | **21,486** | **30,139** | **41,776** | **32,883** | **44,116** | **29,856** |
 
-India, all scenarios (km², Rann excluded; people in millions, WorldPop 2025, placed
-on land cells and recounted on 24 December 2026, CHG-1253; the first v6 count was about 6% lower because it
-left some people on open water):
+India, all scenarios (km², Rann excluded; people in millions, WorldPop 2025, placed on land cells, CHG-1253):
 
 | Scenario | Lower | Upper | People, lower | People, upper |
 |---|---:|---:|---:|---:|
-| Today | 28,669 | 44,221 | 29.9 | 43.6 |
-| 2030 SSP2-4.5 / SSP5-8.5 | 29,686 / 29,748 | 45,059 / 45,105 | 30.9 / 31.0 | 44.7 / 44.8 |
-| 2050 SSP2-4.5 / SSP5-8.5 | 30,893 / 31,241 | 46,064 / 46,377 | 32.4 / 32.7 | 46.0 / 46.4 |
-| 2070 SSP2-4.5 / SSP5-8.5 | 32,196 / 33,050 | 47,234 / 47,997 | 33.9 / 34.9 | 47.5 / 48.5 |
+| Today | 30,139 | 41,776 | 30.1 | 43.2 |
+| 2030 SSP2-4.5 / SSP5-8.5 | 31,223 / 31,289 | 42,682 / 42,731 | 31.2 / 31.3 | 44.3 / 44.4 |
+| 2050 SSP2-4.5 / SSP5-8.5 | 32,508 / 32,883 | 43,780 / 44,116 | 32.7 / 33.1 | 45.6 / 46.0 |
+| 2070 SSP2-4.5 / SSP5-8.5 | 33,896 / 34,827 | 45,018 / 45,835 | 34.3 / 35.3 | 47.1 / 48.1 |
 
-Yearly high water: 21,042 km², 21.4 M people. West Bengal carries most people (22.3 M in the lower
+Yearly high water: 21,486 km², 21.5 M people. West Bengal carries most people (22.3 M in the lower
 estimate today, 25.9 M in the upper), followed by Odisha, Maharashtra and Kerala (1.7–2.0 M in the
 lower estimate; Kerala 4.6 M in the upper).
 
-Rann of Kutch, reported separately (km²): yearly high water 339; today lower 745 / upper 834;
-2050 SSP5-8.5 lower 781 / upper 835 (the upper estimate floods the whole mapped polygon).
+Rann of Kutch, reported separately (km²): yearly high water 339; today lower 745 / upper 827;
+2050 SSP5-8.5 lower 781 / upper 829.
+
+**Flooded land that is not in any figure above** (CHG-1254; separate columns in the tables):
+
+| km² | Yearly high water | Lower, today | Upper, today |
+|---|---:|---:|---:|
+| Outside every block boundary (mostly tidal flats; 1,719 km² of the lower figure in Gujarat) | 1,484 | 2,085 | 2,229 |
+| Below the water level, but called water by the GEDTM30 mask only (1,451 km² in Gujarat) | 2,321 | 2,681 | 2,880 |
+
+The first is credited to the nearest block, and left out where another country's land is nearer. What the
+second is (ponds, salt pans, mudflats or creeks) has not been checked.
 
 **How to read these numbers.**
 
-- **Much of the flooded land is already below an ordinary yearly high tide** (21,042 of 28,669 km²
+- **Much of the flooded land is already below an ordinary yearly high tide** (21,486 of 30,139 km²
   in the lower estimate). In West Bengal that is almost all of South 24 Parganas and the Sundarbans,
   land that embankments protect in reality; Kuttanad (Kerala) and other polders likewise. The
   method does not represent defences: the figures mean "land below the water level that the sea
@@ -139,6 +149,8 @@ Rann of Kutch, reported separately (km²): yearly high water 339; today lower 74
   still the most accurate open terrain model tested (`evidence/dem_test_20261124/README.md`).
 
 ### Terrain sensitivity run (CHG-0961)
+
+*Made with v6 and compared with v6; not repeated for v7. The Gujarat comparison is therefore out of date.*
 
 The same run with DeltaDTM lowered or raised by a smooth correction fitted to the ICESat-2 lowland
 heights (`national_india_20261124_v6_terrain`, `examples/coastal/national_india_terrain_sensitivity.yml`).
@@ -159,13 +171,13 @@ understated) and Andhra Pradesh and Odisha (possibly overstated).**
 
 ### What changed since v4 (method corrections)
 
-| India, Rann excluded | v4 (10 Nov) | v5 (22 Nov) | v6 (24 Nov) |
-|---|---:|---:|---:|
-| Yearly high water, km² | 24,469 | 16,686 | 21,042 |
-| Lower today, km² | 33,762 | 28,608 | 28,669 |
-| Upper today, km² | 48,995 | 44,047 | 44,221 |
-| People at the annual level, M (counted the same way, before CHG-1253) | 22.2 | 10.4 | 20.1 |
-| Same, people placed on land cells (CHG-1253) | – | – | 21.4 |
+| India, Rann excluded | v4 (10 Nov) | v5 (22 Nov) | v6 (24 Nov) | v7 (24 Dec) |
+|---|---:|---:|---:|---:|
+| Yearly high water, km² | 24,469 | 16,686 | 21,042 | 21,486 |
+| Lower today, km² | 33,762 | 28,608 | 28,669 | 30,139 |
+| Upper today, km² | 48,995 | 44,047 | 44,221 | 41,776 |
+| People at the annual level, M (counted the same way, before CHG-1253) | 22.2 | 10.4 | 20.1 | – |
+| Same, people placed on land cells (CHG-1253) | – | – | 21.4 | 21.5 |
 
 - **v4 → v5 (CHG-0956):** v4 gave each cell the *highest* water level that could reach it, so the
   3.2–3.3 m level at the head of the Bay of Bengal spread onto deltas whose own coast is at
@@ -175,19 +187,33 @@ understated) and Andhra Pradesh and Odisha (possibly overstated).**
   levels are now blended smoothly. And two COAST-RP points inside the Hooghly estuary, whose yearly
   level (1.42 m) is 1.15 m below the highest tide INCOIS gives at Diamond Harbour (2.57 m), no
   longer set the level around Kolkata; West Bengal's yearly-high-water extent rises 67%.
+- **v6 → v7 (CHG-1254), Gujarat only:**
+  - *Gulf of Khambhat tide.* COAST-RP's tide model misses the amplification inside the Gulf. In 2014 the
+    highest level was 5.84 m above mean sea level at Bhavnagar and 4.23 m at Hazira (Mitra et al. 2020);
+    COAST-RP's yearly level is 2.9–3.3 m and 3.8 m there. INCOIS gives a highest tide of 5.22 m at
+    Bhavnagar, above COAST-RP's 100-year level (4.42 m). The 6 November Kerala test had noted the gap and
+    asked for a review. The yearly level is now raised to the gauges along each shore, and the lower
+    100-year level by the same amount.
+  - *Upper estimate.* 2.31 m of Bhavnagar's 2.38 m gap is that tide error, which the open coast does not
+    have (Pipavav's measured tide agrees with COAST-RP). Saurashtra and Kutch now take Mumbai's gap
+    (1.15 m), a stand-in because INCOIS has no gauge there.
+  - Gujarat: lower 5,146 → 6,615 km², upper 12,887 → 10,443 km². Every state outside Gujarat, Maharashtra and
+    Daman & Diu is identical to v6 (`evidence/national_india_20261224_v7/checks.txt`).
+  - *Block areas* now use an equal-area projection (EPSG:6933). EPSG:7755 made them 4% too small to 5%
+    too large, and 24 blocks had flooded shares above 100%.
 - **Checked and not changed:** switching the sea-level offset source to DTU-UH22 (CHG-0962; the lidar
   favours our offsets on six of seven coast segments) and the terrain correction above (CHG-0961).
 
 ## How do we compare with Climate Central?
 
-### Update, v6 (24 November 2026)
+### Update, v7 (24 December 2026)
 
-- **People below the annual flood level:** ours 21.4 M (1.47% of the population; 2050: 24.4 M /
-  24.9 M), Climate Central (CoastalDEM) 31 M (2.6%; 2050: 36 M). That is **56% of their share**. It was
+- **People below the annual flood level:** ours 21.5 M (1.48% of the population; 2050: 24.6 M /
+  25.0 M), Climate Central (CoastalDEM) 31 M (2.6%; 2050: 36 M). That is **57% of their share**. It was
   27% in v5 and 53% in the first v6 count. The first rise is the Hooghly correction (CHG-0959), which
   lifts yearly levels around Kolkata; the second comes from moving people off open water onto land
   within each 1 km cell, as Kulp & Strauss do (CHG-1253). The terrain sensitivity run gives 24.3 M
-  (1.67%). (`evidence/national_india_20261123_v6_people/climate_central_comparison.csv`)
+  (1.67%). (`evidence/national_india_20261224_v7/climate_central_comparison.csv`)
 - **Map regions** at Climate Central's map setting (100-year + AR6 median, SSP5-8.5, 2050), flooded
   km², v4 / v5 / v6: Kolkata and upper Hooghly (Climate Central shows more) 548 / 369 / **503**;
   Cauvery delta (ours more) 929 / 498 / 505; Puri–Chilika (ours more) 1,244 / 670 / 667; Kerala
@@ -350,6 +376,8 @@ is visual only, because their data cannot be downloaded freely.
 
 ## Open items
 
+- **Gulf of Kutch tides:** port figures suggest COAST-RP may be up to about 0.5 m low there too; not corrected.
+- **North of Bhavnagar** nothing measured was found; the correction is held constant there.
 - **Flood defences: decided, not represented** (user ruling, 27 November 2026). The map shows
   land below the water level that the sea can reach, as Climate Central's global maps do
   (Kulp & Strauss 2019 do not consider defences, for lack of data). No defended-area overlay or
@@ -374,13 +402,11 @@ is visual only, because their data cannot be downloaded freely.
 
 ```bash
 python -m tools.coastal.national_sources --spec examples/coastal/national_india.yml   # 1.0 GB, ~67 min
-python -m tools.coastal.national_run --spec examples/coastal/national_india.yml       # v6: 5 h 32 min
+python -m tools.coastal.national_run --spec examples/coastal/national_india.yml       # full run: remove reuse_run from the spec; add --workers 10 (about 3 GB each)
 python -m tools.coastal.review_maps --spec examples/coastal/national_india.yml        # ~20 min
 python -m tools.coastal.webmap --spec examples/coastal/national_india.yml             # ~20 min
-python docs/coastal/evidence/climate_central_comparison_20261107/compare.py scratch/coastal/national_india_20261123_v6/districts.csv docs/coastal/evidence/national_india_20261123_v6/climate_central_comparison.csv
-# people on land cells, from the saved depths (CHG-1253; only needed for runs made before it), then the comparison again
-python -m tools.coastal.recount_people --spec examples/coastal/national_india.yml --out scratch/coastal/national_india_20261123_v6_people --workers 8
-python docs/coastal/evidence/climate_central_comparison_20261107/compare.py scratch/coastal/national_india_20261123_v6_people/districts.csv docs/coastal/evidence/national_india_20261123_v6_people/climate_central_comparison.csv
+python docs/coastal/evidence/climate_central_comparison_20261107/compare.py scratch/coastal/national_india_20261224_v7/districts.csv docs/coastal/evidence/national_india_20261224_v7/climate_central_comparison.csv
+# runs made before CHG-1253 need their people recounted first: python -m tools.coastal.recount_people --spec <that run's spec> --out <folder>
 # terrain sensitivity (CHG-0961)
 python -m tools.coastal.build_terrain_adjustment --spec examples/coastal/national_india.yml --gll <GLL_DTM_v2_220608.tif> --counts <GLL_DTM_v2_220608_counts.tif> --out scratch/coastal/dem_test/terrain_adjustment_gll_v1.tif
 python -m tools.coastal.national_run --spec examples/coastal/national_india_terrain_sensitivity.yml   # 5 h 23 min

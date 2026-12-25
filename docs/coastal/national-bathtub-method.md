@@ -188,7 +188,9 @@ The two sources measure different things:
   places a flagged copy of 9804 on each main island (`proxy_points` in
   `examples/coastal/national_india.yml`; user ruling 7 November 2026, CHG-0813), so
   the sea-level offset and sea-level rise are taken at the islands.
-- **Gujarat (user ruling 7 November 2026: leave as published, flag it).** Latitude
+- **Gujarat (replaced by CHG-1254, user ruling 24 December 2026: Mumbai's gap for Saurashtra and Kutch, and a
+  measured-tide correction in the Gulf of Khambhat; see [national-run.md](national-run.md)).** Ruling of
+  7 November 2026, kept for the record: leave as published, flag it. Latitude
   interpolation gives Bhavnagar's gap (2.38 m, from the funnel-amplified tide of the
   Gulf of Khambhat) to everything north of 21.8°N, so the Saurashtra open coast
   (14 points; 1.9–2.4 m uplift on a COAST-RP 100-year level of about 1.8 m) and the
