@@ -121,6 +121,28 @@ def test_a_judge_that_runs_out_of_tokens_gives_an_error_not_a_verdict(monkeypatc
     assert judge.ask_judge("m", "low", "prompt", 1000)["outcome"] == "met"
 
 
+def test_the_judge_sees_tool_calls_only_when_asked_and_files_those_verdicts_apart(tmp_path: Path) -> None:
+    # CHG-1254: in g1q PD-03 "heatwave days" were answered with days at or above 35 °C; neither judge could see which
+    # measure the reply used. Without the flag the judge's view and prompt stay as they were since run 1.
+    from tools.diagnostics.ask_irt_eval.judge import TOOL_CALLS_LABEL, judge_prompt, transcript
+
+    turns = [{"turn": 1, "user": "heatwave days double by 2030?", "reply": "No.",
+              "tools": [{"name": "change_over_time", "errors": None,
+                         "arguments": {"place": "uttar pradesh|banda", "measure": "txge35_extreme_heat_days"}},
+                        {"name": "rank_places", "arguments": {"area": "x"}, "errors": ["not a published state"]}]},
+             {"turn": 2, "user": "ok", "reply": "Fine.", "tools": []}]
+    folder = _session(tmp_path, "g1q-PD-03", turns, ending="")
+    plain, _, _ = transcript(folder)
+    assert plain == "USER: heatwave days double by 2030?\nASSISTANT: No.\n\nUSER: ok\nASSISTANT: Fine.\n"
+    with_calls, _, _ = transcript(folder, tool_calls=True)
+    assert "measure: txge35_extreme_heat_days (Days at or above 35 °C)" in with_calls
+    assert "-> refused: not a published state" in with_calls
+    assert "TOOL CALLS (not shown to the user): none" in with_calls
+    assert "## Tool calls" in judge_prompt({"id": "PD-03"}, with_calls, tool_calls=True)
+    assert "## Tool calls" not in judge_prompt({"id": "PD-03"}, plain)
+    assert judgement_name("qwen3.8:27b" + TOOL_CALLS_LABEL) == "judgement_qwen3_8_27b_tools.json"
+
+
 def test_planted_number_faults_change_values_not_thresholds() -> None:
     # E1: a planted contradiction must change a value the reply's own table shows, not a threshold in a heading.
     from tools.diagnostics.ask_irt_eval.judge_check import _number_turn, caught

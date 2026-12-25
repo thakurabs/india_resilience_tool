@@ -193,7 +193,9 @@ The evaluation harness is versioned in `tools/diagnostics/ask_irt_eval/` (person
 sealed totals, the guardrail replay, the judge check, the phase 0 set and the messy probe; see
 [tools/README.md](tools/README.md)). Run outputs stay outside the repository. Persona runs are judged by two local
 judges, inkling-2-mini (thinking low) first and then Qwen, with disagreements read by hand; 6.3-Astra stays the judge of
-record (judge check: `assistant/evaluations/scores/judge_check_20261224/`, CHG-1247).
+record (judge check: `assistant/evaluations/scores/judge_check_20261224/`, CHG-1247). Showing the judge each turn's
+tool calls (`judge --tool-calls`, CHG-1254) was measured and not adopted
+(`assistant/evaluations/scores/judge_check_tools_20261224/`).
 
 Install the pre-push gate in every working copy that pushes. It runs when a push touches Ask IRT: the focused tests,
 the guardrail replay (329 recorded replies and drafts keep their check verdicts; about three minutes) and ruff.

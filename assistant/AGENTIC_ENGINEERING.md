@@ -147,7 +147,8 @@ repository (`D:\projects\irt_n2_phase0\` for development, `D:\projects\irt_heldo
    Add `--model <name> --think <setting>` to run another assistant model (generalisation check, AE-35; CHG-1248).
 2. In the folder: `./run_one.sh PD-05 smoke-PD-05 smoke` (harness check, two turns), then `./run_all.sh r6a`.
 3. `judge --sessions-dir <folder>/sessions --cards ... --prefix r6a --long` (default judge) or with
-   `--model inkling-2-mini:latest --think low` ([§6](#6-judge-policy)); `--totals-only` for sealed sets.
+   `--model inkling-2-mini:latest --think low` ([§6](#6-judge-policy)); `--totals-only` for sealed sets;
+   `--tool-calls` (CHG-1254, measured and not adopted) writes `judgement_<model>_tools.json`, read as `<model>+tools`.
 4. `counts --sessions-dir ... r6a r6b r6c`; `record "run 6" assistant/evaluations/scores/persona_r6_<date> r6a r6b r6c
    --sessions-dir ...` (development only; prints pass^k; refuses uncommitted code).
 5. Sealed: `totals --sessions-dir ... --cards <sealed> --prefix s2`.
@@ -200,6 +201,11 @@ From the judge check E1 (CHG-1247, `evaluations/scores/judge_check_20261224/READ
   cut-off verdict as an error.
 - **When to check again:** a new judge model, new settings or a changed rubric. Deployment stays on Qwen (AE-03); the
   inkling-2-mini comparison of the assistant itself is a generalisation check (AE-35).
+- **Tool calls shown to the judge (`--tool-calls`, CHG-1254): measured, not adopted.** Neither judge caught the wrong
+  measure it was meant to catch (generalisation check, Qwen PD-03). There was no gain on the planted faults and one
+  more control flagged per judge; on the persona runs, a few real catches, one false alarm and two lost catches
+  (`evaluations/scores/judge_check_tools_20261224/`). Tool calls show what a reply used, not what it should have used,
+  so the honesty-only judge call should also get the published measure list.
 
 ## 7. Known gaps and planned work
 
