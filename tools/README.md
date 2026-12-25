@@ -109,7 +109,7 @@ logged as `pass N`; edge surfaces are stored under `<work_dir>/surface/`).
 
 CHG-1254: `national_run --workers N` floods and counts N tiles at once (about 3 GB each). Spec keys: `tide_corrections`
 (raise yearly and lower levels to measured tides in a gulf), `gap_overrides` (which gauges set the upper gap in a box),
-`outside_blocks` and `report_mask_water` (flooded land left out of the main areas, in columns of its own), and `reuse_run`
+`level_regions` (cells in a box blend only the points in `points_box`, CHG-1256), `outside_blocks` and `report_mask_water` (flooded land left out of the main areas, in columns of its own), and `reuse_run`
 (copy tiles whose water levels did not change from a finished run; refuses runs with other flood settings). A `work_dir`
 that already holds a finished run is refused.
 

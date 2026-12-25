@@ -1,11 +1,11 @@
-change_id: CHG-1254
+change_id: CHG-1256
 # National static coastal run: every coastal state and union territory in one go.
 # Paths are relative to this file. Settings are identical to the Odisha pilot and
 # the Kerala test; only the tiles, states and Lakshadweep proxies are new.
-work_dir: ../../scratch/coastal/national_india_20261224_v7
-# CHG-1254: only tiles whose water levels changed since v6 (Gujarat and its neighbours) are
+work_dir: ../../scratch/coastal/national_india_20261225_v8
+# CHG-1254: only tiles whose water levels changed since the earlier run (v7: Kutch) are
 # flooded again; the other tiles are copied. Remove this line for a full run.
-reuse_run: ../../scratch/coastal/national_india_20261123_v6
+reuse_run: ../../scratch/coastal/national_india_20261224_v7
 # Per-tile inputs are shared across states and reused, never overwritten.
 sources_dir: ../../scratch/coastal/national_sources
 admin_dir: ../../../irt_data
@@ -128,6 +128,23 @@ tide_corrections:
     shores:
       - {name: west, lon: [71.5, 72.4], levels: {20.92: 2.38, 21.84: 5.22}}
       - {name: east, lon: [72.4, 73.2], levels: {20.41: 3.44, 21.09: 4.23, 21.84: 5.22}}
+  # CHG-1256: the same in the Gulf of Kutch, 0.3-0.6 m from the mouth inwards. Highest tide = the
+  # sum of the four main constituents: M2 where its contours meet each shore, S2, K1 and O1, read from
+  # Shetye (1999), Cont. Shelf Res. 19:1771-1782, Fig. 2a. At Mundra it gives 3.05 m against the port's
+  # highest astronomical tide of 3.0 m. Mumbai's gap (below) does not hold this tide, so the upper
+  # estimate rises too.
+  - name: Gulf of Kutch
+    box: [68.6, 22.3, 70.6, 23.2]
+    in_upper_gap: false
+    shores:
+      - {name: north, lon: [68.6, 70.6], lat: [22.65, 23.2], axis: lon, levels: {68.60: 1.70, 68.73: 1.80, 68.97: 1.91, 69.16: 2.08, 69.31: 2.23, 69.38: 2.35, 69.44: 2.49, 69.50: 2.62, 69.56: 2.75, 69.62: 2.88, 69.69: 3.01, 69.79: 3.14, 69.91: 3.26, 70.05: 3.39, 70.14: 3.50}}
+      - {name: south, lon: [68.9, 70.6], lat: [22.3, 22.65], axis: lon, levels: {68.95: 1.70, 69.00: 1.92, 69.09: 2.05, 69.25: 2.21, 69.33: 2.34, 69.43: 2.48, 69.51: 2.62, 69.61: 2.78, 69.70: 2.91, 69.80: 3.04, 69.87: 3.15, 69.92: 3.26, 70.10: 3.30}}
+# CHG-1256: cells that the blend would otherwise give levels from the wrong side of a peninsula. Found
+# by following the water's route to every flooded cell of India (evidence/national_india_20261225_v8);
+# nowhere else is affected. Edges lie on the Kutch hills, the Saurashtra neck and the open Rann.
+level_regions:
+  - {name: Banni and western Great Rann (water from Kori Creek), box: [68.8, 23.35, 70.38, 24.7], points_box: [67.5, 23.1, 68.8, 24.6]}
+  - {name: Little Rann and eastern Great Rann (water from the Gulf of Kutch), box: [70.38, 22.9, 72.0, 24.7], points_box: [69.0, 22.2, 70.6, 23.2]}
 # CHG-1254 (same ruling; replaces the 2026-11-07 "leave as published"): 2.31 m of Bhavnagar's
 # 2.38 m gap is that tide error, which the open coast does not have (measured tide at Pipavav agrees
 # with COAST-RP). Saurashtra and Kutch take Mumbai's gap; the Gulf's west shore goes from

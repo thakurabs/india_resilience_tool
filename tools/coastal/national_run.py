@@ -54,8 +54,12 @@ Optional spec blocks (CHG-0813c):
 
 Optional spec blocks (CHG-1254):
     tide_corrections  raise the yearly and lower levels to measured tides in a gulf that
-                      COAST-RP's tide model does not resolve (``bathtub.tide_correction``);
-                      the upper estimate already rests on the gauges and does not change
+                      COAST-RP's tide model does not resolve (``bathtub.tide_correction``).
+                      ``in_upper_gap: true`` (default) = the INCOIS gap there already holds the
+                      missing tide, so the upper estimate does not change; false = it rises too
+    level_regions     boxes whose cells blend only the points in ``points_box``, because water
+                      reaches them from that side only (CHG-1256); without it the blend takes
+                      points across a peninsula
     gap_overrides     which gauges set the upper estimate's gap inside a box
     outside_blocks    flooded land outside every block (tidal flats), in separate columns of
                       the nearest block; land nearer another country is left out
@@ -71,6 +75,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import ast
 import json
 import shutil
 import time
@@ -140,6 +145,8 @@ def read_spec(path: Path) -> dict:
         spec["outside_blocks"]["foreign_land"] = (base / spec["outside_blocks"]["foreign_land"]).resolve()
     if spec.get("report_mask_water") and interp != "shepard":
         raise ValueError("report_mask_water needs flood_mode local_level with local_level_interp shepard")
+    if spec.get("level_regions") and interp != "shepard":
+        raise ValueError("level_regions needs local_level_interp shepard")
     if spec.get("reuse_run"):
         spec["reuse_run"] = (base / spec["reuse_run"]).resolve()
         if spec["reuse_run"] == spec["work_dir"]:
@@ -379,12 +386,15 @@ def point_levels(spec: dict) -> pd.DataFrame:
     pts["uplift_m"] = bathtub.override_uplift(
         pts.lon, pts.lat, bathtub.upper_uplift(pts.to_dict("records"), gauges),
         spec.get("gap_overrides", []), gauges)
-    # Raises the yearly and lower levels only. The upper estimate is COAST-RP plus the whole
-    # INCOIS gap, which already holds any tide COAST-RP misses, so adding it again there
-    # would count the tide twice (CHG-1254).
-    pts["tide_correction_m"] = bathtub.tide_correction(
-        pts.lon, pts.lat, pts["1"].astype(float), spec.get("tide_corrections", []))
-    if (pts.uplift_m < pts.tide_correction_m).any():
+    # Raises the yearly and lower levels. Where the INCOIS gap already holds the tide that
+    # COAST-RP misses (in_upper_gap), adding it to the upper estimate again would count it
+    # twice; where the gap comes from elsewhere, the upper estimate rises too (CHG-1256).
+    tides = spec.get("tide_corrections", [])
+    where = (pts.lon, pts.lat, pts["1"].astype(float))
+    pts["tide_correction_m"] = bathtub.tide_correction(*where, tides)
+    pts["upper_tide_correction_m"] = bathtub.tide_correction(
+        *where, [b for b in tides if not b.get("in_upper_gap", True)])
+    if (pts.uplift_m + pts.upper_tide_correction_m < pts.tide_correction_m).any():
         raise ValueError("Tide correction exceeds the INCOIS gap: the lower estimate would pass the upper")
     pts["msl_above_geoid_m"], pts["msl_offset_sea_cells"] = msl_above_geoid(
         spec, pts.lat.to_numpy(), pts.lon.to_numpy())
@@ -411,7 +421,8 @@ def point_levels(spec: dict) -> pd.DataFrame:
                 raise ValueError(f"Missing sea-level rise for {sc['name']} at some points")
         pts[f"slr_m__{sc['name']}"] = slr_m
         for bound in BOUNDS:
-            above_msl = pts.rp100_m + (pts.uplift_m if bound == "upper" else pts.tide_correction_m) + slr_m
+            above_msl = pts.rp100_m + slr_m + (
+                pts.uplift_m + pts.upper_tide_correction_m if bound == "upper" else pts.tide_correction_m)
             pts[f"level_msl_m__{sc['name']}__{bound}"] = above_msl
             pts[f"level_egm2008_m__{sc['name']}__{bound}"] = above_msl + pts.msl_above_geoid_m
     for cr in spec.get("comparison_runs", []):
@@ -641,6 +652,36 @@ def smooth_local_level(cw: dict, per_point: np.ndarray) -> np.ndarray:
     return (a * (1 - tx) + b * tx) * (1 - ty) + (c * (1 - tx) + d * tx) * ty
 
 
+def level_weights(m: dict, pts: pd.DataFrame, spec: dict) -> list[tuple[np.ndarray | None, np.ndarray, dict]]:
+    """Blending weights for the mosaic: all points, then one restricted set per level region (CHG-1256).
+
+    Each entry is ``(cell mask or None for all cells, positions of the points used, weights)``.
+    A region's cells use only the points inside its ``points_box``.
+    """
+    out = [(None, np.arange(len(pts)), coarse_level_weights(m, pts, spec))]
+    h, w = m["ground"].shape
+    lon = m["transform"].c + (np.arange(w) + 0.5) * m["transform"].a
+    for region in spec.get("level_regions", []):
+        west, south, east, north = (float(v) for v in region["box"])
+        rows, cols = (m["lat"] >= south) & (m["lat"] < north), (lon >= west) & (lon < east)
+        if not (rows.any() and cols.any()):
+            continue
+        use = np.flatnonzero(bathtub._in_box(pts.lon.to_numpy(), pts.lat.to_numpy(), region["points_box"]))
+        if not len(use):
+            raise ValueError(f"No water-level points in the points_box of {region['name']!r}")
+        out.append((rows[:, None] & cols[None, :], use,
+                    coarse_level_weights(m, pts.iloc[use].reset_index(drop=True), spec)))
+    return out
+
+
+def local_level(weights: list, per_point: np.ndarray) -> np.ndarray:
+    """Each cell's own water level from :func:`level_weights` and one level per point."""
+    out = smooth_local_level(weights[0][2], per_point)
+    for mask, use, cw in weights[1:]:
+        out = np.where(mask, smooth_local_level(cw, per_point[use]), out)
+    return out
+
+
 def admin_raster(spec: dict, m: dict, blocks) -> tuple[np.ndarray, np.ndarray]:
     """Block index (-1 = none) and cell area (m2) on the tile core grid.
 
@@ -859,7 +900,7 @@ def flood_tile(job: tuple) -> tuple[str, dict, list[dict]]:
     weights = local_idx = None
     if spec["flood_mode"] == "local_level":
         if spec["local_level_interp"] == "shepard":
-            weights = coarse_level_weights(m, levels, spec)
+            weights = level_weights(m, levels, spec)
         else:
             # every passable cell is judged against its own nearest point (same tree and
             # metric as the ocean seeds, so neighbouring tiles agree on shared cells)
@@ -880,7 +921,7 @@ def flood_tile(job: tuple) -> tuple[str, dict, list[dict]]:
         rate = rates.get(key, spec["rate_m_per_km"])
         if spec["flood_mode"] == "local_level":
             if weights is not None:
-                local = smooth_local_level(weights, per_point)
+                local = local_level(weights, per_point)
             else:
                 local = np.where(local_idx >= 0, per_point[np.clip(local_idx, 0, None)], np.nan)
             surface = bathtub.local_level_flood(m["ground"], local, m["conduit"], seed)
@@ -921,12 +962,14 @@ def _map(function, jobs: list, workers: int):
         yield from pool.map(function, jobs)
 
 
-def tiles_to_reflood(spec: dict, levels: pd.DataFrame, previous: pd.DataFrame) -> list[str]:
+def tiles_to_reflood(spec: dict, levels: pd.DataFrame, previous: pd.DataFrame,
+                     previous_regions: list | None = None) -> list[str]:
     """Tiles whose water levels differ from an earlier run, plus their neighbours (CHG-1254).
 
     Levels are compared on a 0.05 degree grid over each tile and its halo: the smooth blend
     and the nearest point's level, for every run. A tile is affected when any differs by more
-    than ``reuse_tolerance_m`` (default 0.001 m).
+    than ``reuse_tolerance_m`` (default 0.001 m). When the level regions differ from the
+    earlier run's (``previous_regions``), every tile touching a region of either is affected.
     """
     from tools.coastal.national_sources import tile_bounds
 
@@ -946,6 +989,13 @@ def tiles_to_reflood(spec: dict, levels: pd.DataFrame, previous: pd.DataFrame) -
                                   spec["local_level_weak_weight"], spec["local_level_k"])
         if max((wt * change[idx]).sum(axis=1).max(), change[idx[:, 0]].max()) > tol:
             affected.add(tile)
+    regions, old_regions = spec.get("level_regions") or [], previous_regions or []
+    if regions != old_regions:
+        for west, south, east, north in (r["box"] for r in regions + old_regions):
+            for tile in spec["tiles"]:
+                w, s, e, n = tile_bounds(tile, spec["halo_deg"])
+                if w < east and e > west and s < north and n > south:
+                    affected.add(tile)
     tiles = set(spec["tiles"])
     ring = {nb for tile in affected for nb in neighbours(tile, tiles)}
     return [tile for tile in spec["tiles"] if tile in affected | ring]
@@ -962,12 +1012,13 @@ def copy_reused(spec: dict, tiles: list[str]) -> None:
                 shutil.copy2(spec["reuse_run"] / kind / name / f"{tile}.tif", target / f"{tile}.tif")
 
 
-def check_reusable(spec: dict) -> None:
-    """Refuse to reuse a run whose flooding settings differ from this one's."""
+def check_reusable(spec: dict) -> list:
+    """Refuse to reuse a run whose flooding settings differ; return its level regions."""
     old = json.loads((spec["reuse_run"] / "run.json").read_text())["spec"]
     differ = [k for k in REUSE_KEYS if str(spec.get(k)) != str(old.get(k))]
     if differ:
         raise ValueError(f"The reused run has different settings: {differ}")
+    return ast.literal_eval(old.get("level_regions", "[]"))
 
 
 def nearest_outside_block(spec: dict, m: dict, blocks, idx: np.ndarray) -> np.ndarray:
@@ -1024,7 +1075,7 @@ def tabulate_tile(job: tuple) -> tuple[str, np.ndarray, np.ndarray, dict]:
     sel = static["inb"] & np.isfinite(m["ground"][core])
     modelled = np.bincount(np.searchsorted(ids, idx[sel]), weights=area[sel], minlength=len(ids))
     if spec.get("report_mask_water"):
-        weights = coarse_level_weights(m, levels, spec)
+        weights = level_weights(m, levels, spec)
         labels, _ = ndimage.label(m["conduit"])
         ground = m["mask_only_ground"][core]
         eligible = np.isfinite(ground) & static["inb"] & (sep == 0)
@@ -1043,7 +1094,7 @@ def tabulate_tile(job: tuple) -> tuple[str, np.ndarray, np.ndarray, dict]:
                 wet = src.read(1) >= SURF_MIN_VALID
             wet |= m["ocean"]
             wet[core] |= depth > 0
-            local = smooth_local_level(weights, levels[f"level_egm2008_m__{key[0]}__{key[1]}"].to_numpy(float))[core]
+            local = local_level(weights, levels[f"level_egm2008_m__{key[0]}__{key[1]}"].to_numpy(float))[core]
             q = eligible & bathtub.wet_open_water(labels, wet)[core]
             q[q] = (local - ground)[q] >= thr
             out["mask_water"] = np.bincount(np.searchsorted(ids, idx[q]), weights=area[q], minlength=len(ids))
@@ -1111,8 +1162,8 @@ def run(spec: dict, workers: int = 1) -> Path:
 
     todo = tiles
     if spec.get("reuse_run"):
-        check_reusable(spec)
-        todo = tiles_to_reflood(spec, all_levels, pd.read_csv(spec["reuse_run"] / "levels.csv"))
+        regions = check_reusable(spec)
+        todo = tiles_to_reflood(spec, all_levels, pd.read_csv(spec["reuse_run"] / "levels.csv"), regions)
         copy_reused(spec, [t for t in tiles if t not in todo])
         print(f"re-flooding {len(todo)} of {len(tiles)} tiles: {' '.join(todo)}", flush=True)
     t0 = time.monotonic()
@@ -1219,7 +1270,8 @@ def main() -> None:
     spec = read_spec(args.spec)
     if args.dry_run:
         lv = point_levels(spec)
-        cols = ["coast_rp_index", "proxy_site", "proxy_distance_km", "state", "lat", "lon", "rp100_m", "uplift_m", "tide_correction_m", "msl_above_geoid_m",
+        cols = ["coast_rp_index", "proxy_site", "proxy_distance_km", "state", "lat", "lon", "rp100_m", "uplift_m", "tide_correction_m", "upper_tide_correction_m",
+                "msl_above_geoid_m",
                 "msl_offset_sea_cells", "msl_above_geoid_raw_m", "msl_offset_replaced", "slr_district",
                 "slr_m__ssp585_2050"]
         print(lv[[c for c in cols if c in lv.columns]].to_string())

@@ -125,7 +125,8 @@ CHG-1253: `national_run.people_grid` places each population cell's people on its
 `tests/test_coastal_people.py`; tables: `docs/coastal/evidence/national_india_20261123_v6_people/`.
 CHG-1254 (coastal; run v7): `bathtub.tide_correction`, `override_uplift`, `wet_open_water`; `national_run` runs tiles in
 parallel, can re-flood only changed tiles (`reuse_run`) and tabulates from the saved rasters (`tabulate`); block areas in
-EPSG:6933. Tests: `tests/test_coastal_v7.py`; evidence: `docs/coastal/evidence/national_india_20261224_v7/`.
+EPSG:6933. CHG-1256 (run v8): `tide_correction` along longitude and `in_upper_gap`, `national_run.level_weights`/`local_level`
+(`level_regions`); evidence `docs/coastal/evidence/national_india_20261225_v8/`. Tests: `tests/test_coastal_v7.py`; v7 evidence: `docs/coastal/evidence/national_india_20261224_v7/`.
 CHG-0815: `tools/coastal/reference_check.py` compares national-run district areas
 with WRI Aqueduct coastal maps; the Odisha reference comparison (Aqueduct, tide-gauge
 return levels, Paradip datum) is in `docs/coastal/national-odisha-pilot.md` and

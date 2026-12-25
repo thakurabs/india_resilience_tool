@@ -1,0 +1,161 @@
+re-flooding 23 of 96 tiles: N20E070 N20E071 N20E072 N21E069 N21E070 N21E071 N21E072 N21E073 N22E068 N22E069 N22E070 N22E071 N22E072 N22E073 N23E068 N23E069 N23E070 N23E071 N23E072 N24E068 N24E069 N24E070 N24E071
+pass 1 N20E070: 18 runs, 105s
+pass 1 N20E071: 18 runs, 108s
+pass 1 N20E072: 18 runs, 109s
+pass 1 N21E069: 18 runs, 105s
+pass 1 N21E070: 18 runs, 100s
+pass 1 N21E071: 18 runs, 100s
+pass 1 N21E072: 18 runs, 113s
+pass 1 N21E073: 18 runs, 96s
+pass 1 N22E068: 18 runs, 108s
+pass 1 N22E069: 18 runs, 107s
+pass 1 N22E070: 18 runs, 132s
+pass 1 N22E071: 18 runs, 123s
+pass 1 N22E072: 18 runs, 134s
+pass 1 N22E073: 18 runs, 95s
+pass 1 N23E068: 18 runs, 141s
+pass 1 N23E069: 18 runs, 136s
+pass 1 N23E070: 18 runs, 162s
+pass 1 N23E071: 18 runs, 128s
+pass 1 N23E072: 18 runs, 123s
+pass 1 N24E068: 18 runs, 138s
+pass 1 N24E069: 18 runs, 112s
+pass 1 N24E070: 18 runs, 120s
+pass 1 N24E071: 18 runs, 95s
+pass 2 N20E070: 3 runs, 14s
+pass 2 N20E071: 18 runs, 111s
+pass 2 N20E072: 18 runs, 115s
+pass 2 N21E069: 18 runs, 108s
+pass 2 N21E070: 16 runs, 91s
+pass 2 N21E071: 18 runs, 105s
+pass 2 N21E072: 18 runs, 116s
+pass 2 N21E073: 18 runs, 101s
+pass 2 N22E068: 18 runs, 111s
+pass 2 N22E069: 18 runs, 110s
+pass 2 N22E070: 18 runs, 137s
+pass 2 N22E071: 18 runs, 131s
+pass 2 N22E072: 12 runs, 93s
+pass 2 N22E073: 18 runs, 102s
+pass 2 N23E068: 18 runs, 144s
+pass 2 N23E069: 18 runs, 137s
+pass 2 N23E070: 9 runs, 91s
+pass 2 N23E071: 18 runs, 132s
+pass 2 N24E068: 14 runs, 111s
+pass 2 N24E069: 15 runs, 112s
+pass 2 N24E070: 18 runs, 138s
+pass 2 N24E071: 18 runs, 106s
+pass 2: 22 tiles updated in 429s
+pass 3 N21E072: 7 runs, 39s
+pass 3 N22E071: 18 runs, 108s
+pass 3 N22E072: 18 runs, 113s
+pass 3 N22E073: 18 runs, 85s
+pass 3 N23E070: 18 runs, 137s
+pass 3 N24E069: 7 runs, 49s
+pass 3 N24E070: 12 runs, 94s
+pass 3 N24E071: 14 runs, 86s
+pass 3: 8 tiles updated in 243s
+pass 4: 0 tiles updated in 57s
+tabulated N08E073
+tabulated N08E093
+tabulated N06E093
+tabulated N08E078
+tabulated N07E093
+tabulated N08E076
+tabulated N09E079
+tabulated N08E077
+tabulated N09E078
+tabulated N09E076
+tabulated N09E092
+tabulated N10E072
+tabulated N10E073
+tabulated N10E075
+tabulated N10E092
+tabulated N11E072
+tabulated N11E073
+tabulated N10E076
+tabulated N10E079
+tabulated N11E075
+tabulated N11E092
+tabulated N11E093
+tabulated N11E076
+tabulated N11E079
+tabulated N12E074
+tabulated N12E080
+tabulated N12E075
+tabulated N12E093
+tabulated N12E079
+tabulated N12E092
+tabulated N13E074
+tabulated N13E092
+tabulated N13E080
+tabulated N13E093
+tabulated N13E079
+tabulated N13E094
+tabulated N14E080
+tabulated N15E073
+tabulated N14E074
+tabulated N14E079
+tabulated N15E074
+tabulated N15E081
+tabulated N15E079
+tabulated N15E080
+tabulated N16E073
+tabulated N16E080
+tabulated N16E082
+tabulated N17E073
+tabulated N16E081
+tabulated N17E081
+tabulated N17E083
+tabulated N17E082
+tabulated N18E072
+tabulated N18E073
+tabulated N18E083
+tabulated N18E084
+tabulated N19E072
+tabulated N19E085
+tabulated N19E073
+tabulated N19E084
+tabulated N19E086
+tabulated N20E070
+tabulated N20E071
+tabulated N20E072
+tabulated N20E073
+tabulated N20E085
+tabulated N20E087
+tabulated N21E069
+tabulated N20E086
+tabulated N21E070
+tabulated N21E071
+tabulated N21E072
+tabulated N21E073
+tabulated N21E086
+tabulated N21E087
+tabulated N21E089
+tabulated N22E068
+tabulated N21E088
+tabulated N22E069
+tabulated N22E070
+tabulated N22E073
+tabulated N22E071
+tabulated N22E089
+tabulated N22E072
+tabulated N22E087
+tabulated N22E088
+tabulated N23E068
+tabulated N23E069
+tabulated N23E071
+tabulated N23E070
+tabulated N23E088
+tabulated N23E072
+tabulated N24E068
+tabulated N24E069
+tabulated N24E071
+tabulated N24E070
+D:\projects\india_resilience_tool\tools\coastal\national_run.py:1254: PerformanceWarning: DataFrame is highly fragmented.  This is usually the result of calling `frame.insert` many times, which has poor performance.  Consider joining all columns at once using pd.concat(axis=1) instead. To get a de-fragmented frame, use `newframe = frame.copy()`
+  dist = base.groupby(["state_name", "district_name", "dist_lgd_code"], as_index=False)[area_cols].sum()
+D:\projects\india_resilience_tool\tools\coastal\national_run.py:1254: PerformanceWarning: DataFrame is highly fragmented.  This is usually the result of calling `frame.insert` many times, which has poor performance.  Consider joining all columns at once using pd.concat(axis=1) instead. To get a de-fragmented frame, use `newframe = frame.copy()`
+  dist = base.groupby(["state_name", "district_name", "dist_lgd_code"], as_index=False)[area_cols].sum()
+D:\projects\india_resilience_tool\tools\coastal\national_run.py:1254: PerformanceWarning: DataFrame is highly fragmented.  This is usually the result of calling `frame.insert` many times, which has poor performance.  Consider joining all columns at once using pd.concat(axis=1) instead. To get a de-fragmented frame, use `newframe = frame.copy()`
+  dist = base.groupby(["state_name", "district_name", "dist_lgd_code"], as_index=False)[area_cols].sum()
+blocks: 2708 (0 without a riverine match)
+{"work_dir": "D:\\projects\\india_resilience_tool\\scratch\\coastal\\national_india_20261225_v8"}

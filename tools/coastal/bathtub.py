@@ -277,20 +277,21 @@ def _in_box(lon: np.ndarray, lat: np.ndarray, box: Sequence[float]) -> np.ndarra
     return (lon >= west) & (lon < east) & (lat >= south) & (lat < north)
 
 
-def _by_latitude(lat: np.ndarray, anchors: Mapping[float, float]) -> np.ndarray:
-    """Interpolate ``{latitude: value}`` anchors; constant beyond the first and last."""
-    lats = np.array(sorted(float(k) for k in anchors))
+def _interpolate(at: np.ndarray, anchors: Mapping[float, float]) -> np.ndarray:
+    """Interpolate ``{position: value}`` anchors; constant beyond the first and last."""
+    where = np.array(sorted(float(k) for k in anchors))
     values = {float(k): float(v) for k, v in anchors.items()}
-    return np.interp(lat, lats, [values[k] for k in lats])
+    return np.interp(at, where, [values[k] for k in where])
 
 
 def tide_correction(lon, lat, yearly_level, blocks: Sequence[Mapping]) -> np.ndarray:
     """Metres to add to COAST-RP levels where its tide model misses a gulf's amplification (CHG-1254).
 
-    Each block has a ``box`` and one or more ``shores``, each with its own ``lon`` range and
-    ``levels`` = ``{latitude: highest tide above mean sea level, m}`` from gauges. The target
-    yearly level is interpolated by latitude along the shore and held constant beyond the
-    end gauges. The correction is ``max(target - yearly_level, 0)``: levels already at or above
+    Each block has a ``box`` and one or more ``shores``, each with its own ``lon`` range
+    (and optional ``lat`` range) and ``levels`` = ``{position: highest tide above mean sea
+    level, m}`` from gauges. Positions are latitudes, or longitudes with ``axis: lon``
+    (CHG-1256). The target yearly level is interpolated along the shore and held constant
+    beyond the end anchors. The correction is ``max(target - yearly_level, 0)``: levels already at or above
     the gauges are left alone, and points outside every shore get 0.
     """
     lon, lat = np.asarray(lon, float), np.asarray(lat, float)
@@ -300,8 +301,13 @@ def tide_correction(lon, lat, yearly_level, blocks: Sequence[Mapping]) -> np.nda
         inside = _in_box(lon, lat, block["box"])
         for shore in block["shores"]:
             west, east = (float(v) for v in shore["lon"])
-            sel = inside & (lon >= west) & (lon < east)
-            out[sel] = np.maximum(_by_latitude(lat[sel], shore["levels"]) - yearly[sel], 0.0)
+            south, north = (float(v) for v in shore.get("lat", (-90.0, 90.0)))
+            sel = inside & (lon >= west) & (lon < east) & (lat >= south) & (lat < north)
+            axis = shore.get("axis", "lat")
+            if axis not in ("lat", "lon"):
+                raise ValueError(f"shore axis must be lat or lon, got {axis!r}")
+            at = lon if axis == "lon" else lat
+            out[sel] = np.maximum(_interpolate(at[sel], shore["levels"]) - yearly[sel], 0.0)
     return out
 
 
@@ -316,7 +322,7 @@ def override_uplift(lon, lat, uplift, blocks: Sequence[Mapping],
     out = np.array(uplift, dtype=float, copy=True)
     for block in blocks:
         sel = _in_box(lon, lat, block["box"])
-        out[sel] = _by_latitude(lat[sel], {k: gauges[g]["uplift_m"] for k, g in block["gauge_by_lat"].items()})
+        out[sel] = _interpolate(lat[sel], {k: gauges[g]["uplift_m"] for k, g in block["gauge_by_lat"].items()})
     return out
 
 

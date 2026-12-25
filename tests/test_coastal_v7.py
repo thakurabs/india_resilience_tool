@@ -131,3 +131,64 @@ def test_depth_file_note_names_the_blending_method():
     spec = {"flood_mode": "local_level", "local_level_interp": "shepard"}
     assert "smooth blend" in national_run.method_note(spec, 0.0)
     assert "nearest-point" in national_run.method_note({**spec, "local_level_interp": "nearest"}, 0.0)
+
+
+# --- v8 (CHG-1256): Gulf of Kutch tide profile and level regions ---
+
+def test_tide_shore_can_run_along_longitude_and_split_by_latitude():
+    block = [{"box": [68, 22, 71, 24], "shores": [
+        {"lon": [68, 71], "lat": [23, 24], "axis": "lon", "levels": {69: 2.0, 70: 4.0}},
+        {"lon": [68, 71], "lat": [22, 23], "axis": "lon", "levels": {69: 1.0, 70: 2.0}}]}]
+    np.testing.assert_allclose(bathtub.tide_correction([69.5, 69.5, 70.5], [23.5, 22.5, 23.5], [1.0, 1.0, 1.0], block),
+                               [2.0, 0.5, 3.0])
+    block[0]["shores"][0]["axis"] = "depth"
+    with pytest.raises(ValueError, match="axis must be"):
+        bathtub.tide_correction([69.5], [23.5], [1.0], block)
+
+
+def test_upper_estimate_rises_only_where_its_gap_lacks_the_tide(tmp_path, monkeypatch):
+    before = levels_for(tmp_path, monkeypatch)
+    after = levels_for(tmp_path, monkeypatch, tide_corrections=[{**GULF[0], "in_upper_gap": False}])
+    for run in ("baseline__lower", "baseline__upper", "ssp585_2050__upper"):
+        np.testing.assert_allclose(after[f"level_msl_m__{run}"] - before[f"level_msl_m__{run}"], [0.5, 0.0], atol=1e-12)
+
+
+REGION = {"name": "north of the hills", "box": [80.0, 9.5, 81.0, 10.0], "points_box": [80.0, 9.8, 80.2, 10.0]}
+BLEND = dict(local_level_radii_deg=[1.0, 2.0], local_level_weak_weight=0.01, local_level_k=48, local_level_step_cells=5)
+
+
+def test_level_region_uses_only_its_own_points():
+    h = w = 100
+    t = from_origin(80.0, 10.0, 0.01, 0.01)
+    m = dict(ground=np.zeros((h, w)), transform=t, lat=10.0 - (np.arange(h) + 0.5) * 0.01)
+    pts = pd.DataFrame({"lon": [80.1, 80.5], "lat": [9.9, 9.1]})
+    level = np.array([2.0, 5.0])
+    plain = national_run.local_level(national_run.level_weights(m, pts, BLEND), level)
+    split = national_run.local_level(national_run.level_weights(m, pts, {**BLEND, "level_regions": [REGION]}), level)
+    assert plain[30, 50] > 2.05                          # the far side leaks in without the region
+    np.testing.assert_allclose(split[:50], 2.0)          # north: its own point only
+    np.testing.assert_allclose(split[50:], plain[50:])   # south: unchanged
+    with pytest.raises(ValueError, match="No water-level points"):
+        national_run.level_weights(m, pts, {**BLEND, "level_regions": [{**REGION, "points_box": [0, 0, 1, 1]}]})
+
+
+def test_changed_level_regions_reflood_the_tiles_they_touch():
+    lon = np.arange(70.5, 80, 1.0)
+    pts = pd.DataFrame({"lon": lon, "lat": 20.5, "excluded": False, **{
+        f"level_egm2008_m__{r}": 2.0 for r in ("yearly_high_water__rp1", "baseline__lower", "baseline__upper")}})
+    tiles = [f"N20E{int(x):03d}" for x in lon]
+    region = {"name": "r", "box": [74.2, 20.2, 74.8, 20.8], "points_box": [70, 20, 80, 21]}
+    spec = dict(tiles=tiles, halo_deg=0.1, ssps=[], periods=[], level_regions=[region], **BLEND)
+    assert national_run.tiles_to_reflood(spec, pts, pts, []) == ["N20E073", "N20E074", "N20E075"]
+    assert national_run.tiles_to_reflood(spec, pts, pts, [region]) == []
+
+
+def test_shipped_kutch_tide_profile_matches_mundra_and_its_regions_have_points():
+    spec = yaml.safe_load(SPEC.read_text(encoding="utf-8"))
+    kutch = [b for b in spec["tide_corrections"] if b["name"] == "Gulf of Kutch"]
+    mundra = bathtub.tide_correction([69.72], [22.74], [0.0], kutch)[0]
+    assert mundra == pytest.approx(3.0, abs=0.1)         # port booklet: HAT 6.4 m, MSL 3.4 m above chart datum
+    assert kutch[0]["in_upper_gap"] is False
+    points = pd.read_csv(SPEC.parent / spec["coast_rp_points"])
+    for region in spec["level_regions"]:
+        assert bathtub._in_box(points.lon.to_numpy(), points.lat.to_numpy(), region["points_box"]).sum() >= 3
