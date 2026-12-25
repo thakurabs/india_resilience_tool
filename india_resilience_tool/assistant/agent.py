@@ -681,12 +681,21 @@ class ToolAgent:
         # sentences holding numbers that failed are removed and the rest is checked again in full (PD-10: two
         # advice declines with a threshold written in Hindi script ended in "Sorry"). Removing a sentence adds no
         # claim; with tool results the code findings are shown instead, as before.
+        # CHG-1255: first remove only the sentences that fail the check on their own. A failed number's digits also
+        # appear in sentences that pass (g1q PD-11: one "8.5 °C" removed the scenario's name "SSP5-8.5" and the
+        # correct explanation of the 8.5, three turns running; 51 of 111 recorded removals passed on their own). If
+        # the rest still fails (a failure that depends on a neighbouring sentence), every sentence holding a failed
+        # number is removed, as before, so no reply ends worse than it did; a reply that fails is never shown.
         if bad and not any(o.error is None and o.result is not None for o in outcomes):
             holding = sentences_with_numbers(text, bad)
-            kept = remove_sentences(text, holding)
-            if kept and holding:
+            failing = [s for s in holding if self.problems(s, outcomes)[1]]
+            removals = [failing, holding] if failing and failing != holding else [holding]
+            for attempt, removal in enumerate(removals, start=4):
+                kept = remove_sentences(text, removal)
+                if not (kept and removal):
+                    continue
                 bad, problems = self.problems(kept, outcomes, cut_off=cut)
-                step({**self._check_step(4, kept, bad, problems), "removed_sentences": holding})
+                step({**self._check_step(attempt, kept, bad, problems), "removed_sentences": removal})
                 if not problems:
                     self.messages[-1] = {"role": "assistant", "content": kept}
                     return explain_terms(explain_scenarios(kept)), [], []

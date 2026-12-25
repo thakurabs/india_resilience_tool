@@ -432,7 +432,9 @@ fails (an unexpected tool error goes back to the model; the model client retries
 logs every turn with the commit, uncommitted-change flag, prompt hash and model digest; CHG-1253 gives no per-model
 figures (model range, model counts, paired differences, model agreement) for the three SPI longest-spell measures,
 whose published value is the longest spell in each period: a mean of their yearly model values is another quantity,
-so rankings use the published value and a reviewed note says why no model range is given).
+so rankings use the published value and a reviewed note says why no model range is given; CHG-1255 makes the
+no-tool-result fallback remove only the sentences that fail the number check on their own before removing every
+sentence holding a failed number: one "8.5 °C" had removed the scenario's name and the correct explanation).
 Five measures run the other way (a lower value means more hazard: the aridity ratio and four winter-cold measures).
 The prompt's measure list marks them, and any result containing one says so under the reply (CHG-1217). Code validates each call, runs the existing computations
 and returns the result with its code-written finding and disclosures. The model writes the reply, and code

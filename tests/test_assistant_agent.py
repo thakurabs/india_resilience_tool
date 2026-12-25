@@ -891,6 +891,42 @@ def test_a_reply_without_tool_results_keeps_its_sentences_that_pass(bundle: Path
     assert agent.ask("hi").text.startswith("Sorry, I could not")
 
 
+#: g1q PD-11 in miniature: one value claim fails ("8.5 days": no tool result), while the same digits also sit in the
+#: scenario's name and in a bare 8.5 the user wrote; both of those pass the check on their own.
+PD11_REPLY = ("I'd gently correct that. SSP5-8.5 does not add 8.5 days of heat. The 8.5 is a forcing level, not a "
+              "temperature. SSP5-8.5 is the very high emissions future.")
+PD11_QUESTION = "Does SSP5-8.5 mean 8.5 degrees of warming?"
+
+
+def test_the_fallback_removes_only_the_sentences_that_fail_on_their_own(bundle: Path) -> None:
+    # CHG-1255, regression guard for g1q PD-11: one failed "8.5 °C" removed every sentence holding 8.5, including the
+    # scenario's name and the correct explanation, three turns running (51 of 111 recorded removals passed alone).
+    agent, _ = _agent(bundle, [PD11_REPLY, PD11_REPLY])
+    answer = agent.ask(PD11_QUESTION)
+    assert "forcing level" in answer.text and "very high emissions future" in answer.text
+    assert "8.5 days" not in answer.text and not answer.unverified_numbers
+    step = next(s for s in answer.trace if s["step"] == "check" and s.get("attempt") == 4)
+    assert step["removed_sentences"] == ["SSP5-8.5 does not add 8.5 days of heat."]
+
+
+def test_the_fallback_still_removes_every_failed_number_when_the_rest_fails(bundle: Path, monkeypatch) -> None:
+    # CHG-1255: when the sentences kept by the narrow removal still fail together (a failure that depends on a
+    # neighbouring sentence), the earlier wide removal follows, so no reply ends worse than it did before.
+    agent, _ = _agent(bundle, [PD11_REPLY, PD11_REPLY])
+    real = agent.problems
+
+    def problems(text: str, outcomes: list, **kwargs):
+        if "forcing level" in text and "very high emissions future" in text:  # the narrow removal's text, failing
+            return ["8.5"], ["fails only together"]
+        return real(text, outcomes, **kwargs)
+
+    monkeypatch.setattr(agent, "problems", problems)
+    answer = agent.ask(PD11_QUESTION)
+    assert answer.text == "I'd gently correct that."
+    wide = next(s for s in answer.trace if s["step"] == "check" and s.get("attempt") == 5)
+    assert len(wide["removed_sentences"]) == 3
+
+
 def test_a_row_value_in_a_code_note_stays_tied_to_its_row(bundle: Path, monkeypatch) -> None:
     # CHG-1212 (a), regression guard for r2a PD-01: a tie note's value ("... tie with the last place at 0.7 events")
     # was a free number, so the model wrote it for places in other states and nothing was flagged.
