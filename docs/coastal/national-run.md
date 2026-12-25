@@ -391,11 +391,20 @@ is visual only, because their data cannot be downloaded freely.
   spreads that go both ways. Our own method (with the inland drop) shows far less
   everywhere: about one sixth of the area at the same water level.
 
+## Check against two cyclones (CHG-1257)
+
+New water seen by satellite after Amphan (2020) and Yaas (2021) in Odisha and West Bengal, within 10 km of the sea
+(`evidence/cyclone_checks_20261224/`). The lower estimate holds 90% (Amphan) and 97% (Yaas) of it, **but it also covers
+76% and 87% of that land, so the match is only modest support.** Land inside it was newly wet about 3 and 5 times as often
+as land outside. The yearly-high-water extent alone holds 85% and 90%, so the storms do not test the 100-year level.
+Most misses are in Balasore, on higher ground southwest of the town. In Amphan that ground was equally wet at every
+height up to 8 m above the flood level, which points to rain, wet fields or radar error rather than the sea.
+
 ## Open items
 
 - **Kori Creek tide** has not been checked against any gauge; it now sets the level in Banni.
-- **Observed floods:** first checks against satellite flood maps of cyclones Amphan and Yaas (24 December 2026) are not
-  written up yet; scratch only.
+- **Observed floods:** checked for two cyclones in Odisha and West Bengal only (above). The 100-year extent itself is still
+  untested, and nothing has been checked in Gujarat or the south.
 - **North of Bhavnagar** nothing measured was found; the correction is held constant there.
 - **Flood defences: decided, not represented** (user ruling, 27 November 2026). The map shows
   land below the water level that the sea can reach, as Climate Central's global maps do
@@ -410,7 +419,6 @@ is visual only, because their data cannot be downloaded freely.
 - **Population:** test LandScan (Climate Central's source) against WorldPop (registration needed).
 - **Unverified sea-level offsets** at Karwar (Karnataka) and Point Calimere (Tamil Nadu): our offset
   dips 0.4–0.5 m below DTU-UH22 there and no bare ground nearby can test it.
-- No observed-flood check of the 100-year extents yet (candidate: a satellite-mapped cyclone surge).
 - Presentation and publication: deferred.
 - ~~Kolkata DeltaDTM urban bias~~ (wrong: DeltaDTM is lowest there); ~~Kutch/Khambhat offsets~~
   (open-shore offsets match ICESat-2; the inland residual is radar terrain over salt flats);
