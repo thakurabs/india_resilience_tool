@@ -131,8 +131,10 @@ Rann of Kutch, reported separately (km²): yearly high water 370; today lower 73
 | Outside every block boundary (mostly tidal flats; 1,741 km² of the lower figure in Gujarat) | 1,832 | 2,106 | 2,237 |
 | Below the water level, but called water by the GEDTM30 mask only (1,457 km² in Gujarat) | 2,270 | 2,686 | 2,929 |
 
-The first is credited to the nearest block, and left out where another country's land is nearer. What the
-second is (ponds, salt pans, mudflats or creeks) has not been checked.
+The first is credited to the nearest block, and left out where another country's land is nearer. The
+second is mostly real water for part of the time: tidal flats in Kachchh, salt pans, lagoon edges and fish ponds (CHG-1258,
+`evidence/mask_water_20261225/`). About 374 km² of it (14%) looks like land, mostly farmland; counting that would add 1.2% to the
+India lower estimate. Kerala is the exception: rice fields in Kuttanad are left out, so its lower estimate may be 5–10% too low.
 
 **How to read these numbers.**
 
