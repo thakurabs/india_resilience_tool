@@ -233,6 +233,8 @@ class ToolAgent:
         #: Every number any tool result in this conversation allowed (a follow-up may quote earlier results).
         self.allowed: list[float] = list(_ALWAYS_ALLOWED)
         self._block_keys: Optional[dict[str, Place]] = None
+        #: CHG-1257: (level, aliased name) -> the published places of that level with that name.
+        self._name_index: Optional[dict[tuple[str, str], list[Place]]] = None
         self._district_keys = {p.key: p for p in assistant.places}
         #: CHG-1190: what names each measure in a reply (published name and profile hazard label).
         hazards: dict[str, list[str]] = {}
@@ -288,6 +290,11 @@ class ToolAgent:
         #: CHG-1235: district keys resolved from a bare name that is also one of the district's blocks, awaiting
         #: their disclosure in the next result.
         self._bare_twins: set[str] = set()
+        #: CHG-1257: place id -> the turn in which it was put to the model as one of several same-named places
+        #: (find_places "ambiguous" or "also_named", or an ambiguous-name error), so the user could be asked.
+        self.offered: dict[str, int] = {}
+        #: CHG-1257: place ids whose same-name note has been given in this conversation.
+        self.namesakes_noted: set[str] = set()
 
     def stamp(self) -> dict[str, Any]:
         """What produced a turn, beyond the git commit (CHG-1243): the prompt hash and the model's digest."""
@@ -308,7 +315,8 @@ class ToolAgent:
                 "facts": [{"value": f.value, "measure": f.measure, "places": sorted(f.places), "label": f.label,
                            "period": f.period} for f in self.facts],
                 "turns": self.turns, "sites": self.sites,
-                "quoted": [list(pair) for pair in self.quoted], "levels": self.levels_seen}
+                "quoted": [list(pair) for pair in self.quoted], "levels": self.levels_seen,
+                "offered": self.offered, "namesakes_noted": sorted(self.namesakes_noted)}
 
     def import_state(self, state: dict[str, Any]) -> None:
         """Continue a conversation saved by ``export_state``.
@@ -326,6 +334,8 @@ class ToolAgent:
         self.sites = dict(state.get("sites") or {})  # CHG-1221; absent in states saved before it
         self.quoted = [(float(v), str(u)) for v, u in state.get("quoted") or []]  # CHG-1222
         self.levels_seen = [str(x) for x in state.get("levels") or []]  # CHG-1234
+        self.offered = {str(k): int(v) for k, v in (state.get("offered") or {}).items()}  # CHG-1257
+        self.namesakes_noted = {str(x) for x in state.get("namesakes_noted") or []}  # CHG-1257
 
     def history_tokens(self) -> int:
         """An estimate of the tokens the history and tool schemas take (CHG-1205; ``CHARS_PER_TOKEN``)."""
@@ -862,7 +872,89 @@ class ToolAgent:
                                   f"{twin.label} (the block, id {twin.key})"], []
                 self._bare_twins.add(place.key)
             return place, [], []
+        self._offer(matches)
         return None, [p.label for p in matches], options
+
+    def _offer(self, places: Iterable[Place]) -> None:
+        """Remember that these same-named places were put to the model in this turn (CHG-1257)."""
+        for place in places:
+            self.offered.setdefault(place.key, self.turns)
+
+    def _namesakes(self, place: Place) -> list[Place]:
+        """The other published places of ``place``'s level with its own name (CHG-1257).
+
+        Measured 2026-12-24: 5 district names are shared across states (Aurangabad, Balrampur, Bilaspur, Hamirpur,
+        Pratapgarh) and 245 block names across districts.
+        """
+        if self._name_index is None:
+            index: dict[tuple[str, str], list[Place]] = {}
+            for p in self.assistant.places:
+                index.setdefault(("district", alias(p.district)), []).append(p)
+            for b in self.assistant.planner.blocks():
+                index.setdefault(("block", alias(b.block or "")), []).append(b)
+            self._name_index = index
+        level = "block" if place.block else "district"
+        own = place.block if place.block else place.district
+        return [p for p in self._name_index.get((level, alias(own)), []) if p.key != place.key]
+
+    def _namesake_note(self, place: Place) -> Optional[str]:
+        """A disclosure when the user wrote a name that other published places of the same level share and the
+        place used was not settled by the user (CHG-1257; phase 0 generalisation check P0-03.1, where the model
+        passed the state itself and Aurangabad, Maharashtra was used with no word of Aurangabad, Bihar).
+
+        Code reads facts only: published names, the literal words the user wrote and the earlier tool results. No
+        note when (a) the user's words point only to this place's area: for a district, its state or a place in it
+        whose name no other candidate's state has; for a block, its district, or its state when no other candidate
+        is in that state (the shared name itself is never evidence); (b) the place was put to the model as one of
+        several in an earlier turn, so the user could be asked and answer in words code cannot read ("himachal",
+        "CG"); (c) the note was already given for this place. A name the user did not write is left to
+        ``_reading_note``; a site from coordinates is the user's own point.
+        """
+        if place.key in self.namesakes_noted or place.key in self.sites:
+            return None
+        grams = self._user_grams()
+        own = place.block if place.block else place.district
+        if grams is None or not self._named_by_user(own, grams=grams):
+            return None
+        others = self._namesakes(place)
+        if not others:
+            return None
+        if self.offered.get(place.key, self.turns) < self.turns:
+            return None
+        candidates = [place, *others]
+        evidence = {c.key: self._area_names(c, candidates) for c in candidates}
+        counts: dict[str, int] = {}
+        for names in evidence.values():
+            for name in names:
+                counts[name] = counts.get(name, 0) + 1
+        shared = {alias(own)} | {name for name, n in counts.items() if n > 1}
+        pointed = {key for key, names in evidence.items()
+                   if self._named_by_user(*sorted(names - shared), grams=grams)}
+        if place.key in pointed and not pointed - {place.key}:
+            return None
+        self.namesakes_noted.add(place.key)
+        level = "block" if place.block else "district"
+        where = sorted({o.state if level == "district" else f"{o.district} district ({o.state})" for o in others})
+        shown = where[:MAX_PLACE_OPTIONS]
+        listed = (shown[0] if len(shown) == 1 else ", ".join(shown[:-1]) + " and " + shown[-1])
+        if len(where) > len(shown):
+            listed = ", ".join(shown) + f" and other {level}s"
+        kind = f"a {level}" if len(others) == 1 else f"{level}s"
+        return (f"{own} is also the name of {kind} in {listed}; these values are for {place.label}, the assistant's "
+                "reading of the one you meant.")
+
+    def _area_names(self, place: Place, candidates: list[Place]) -> set[str]:
+        """Aliased names that point to ``place``'s area (CHG-1257): its state and the districts and blocks in it
+        (names of four letters or more, as in ``_reading_note``); for a block whose state another candidate shares,
+        its district and the blocks in that district."""
+        if place.block and any(c.key != place.key and c.state == place.state for c in candidates):
+            area = [b for b in self.assistant.planner.blocks()
+                    if b.state == place.state and b.district == place.district]
+            names = {place.district, *(b.block for b in area)}
+        else:
+            names = {place.state, *(n for p in (*self.assistant.places, *self.assistant.planner.blocks())
+                                    if p.state == place.state for n in (p.district, p.block))}
+        return {alias(n) for n in names if n and len(alias(n).replace(" ", "")) >= 4}
 
     def _twin_block(self, district: Place) -> Optional[Place]:
         """The block of ``district`` with the district's own name, if any (406 of 784 districts, 2026-12-23)."""
@@ -952,8 +1044,18 @@ class ToolAgent:
                 continue
             matches, options = self._matches(name, state, level)
             if matches:
-                results.append({"query": name, "status": "found" if len(matches) == 1 else "ambiguous",
-                                "places": [self._place_payload(p) for p in matches[:MAX_PLACE_OPTIONS]]})
+                result = {"query": name, "status": "found" if len(matches) == 1 else "ambiguous",
+                          "places": [self._place_payload(p) for p in matches[:MAX_PLACE_OPTIONS]]}
+                if len(matches) > 1:
+                    self._offer(matches)
+                if state:
+                    # CHG-1257: the state came from the call; say which other places have the name (P0-03.1).
+                    keys = {p.key for p in matches}
+                    others = [o for p in matches for o in self._namesakes(p) if o.key not in keys]
+                    if others:
+                        result["also_named"] = [o.label for o in others][:MAX_PLACE_OPTIONS]
+                        self._offer([*matches, *others])
+                results.append(result)
             elif options:
                 results.append({"query": name, "status": "no_exact_match", "options": options})
             else:
@@ -962,6 +1064,11 @@ class ToolAgent:
         instructions = []
         if any(r["status"] == "ambiguous" for r in results):
             instructions.append("Ask the user which place they mean; do not choose one yourself.")
+        if any(r.get("also_named") for r in results):
+            instructions.append(
+                "also_named: other published places have this name, and this one was found only because your call "
+                "gave a state. Unless the user's words already say which place they mean, ask the user which (list "
+                "them with their states); do not choose one yourself.")
         pass_on: list[str] = []
         if isinstance(sites, list) and sites:
             site_results, pass_on = self._place_sites(sites)
@@ -1143,6 +1250,7 @@ class ToolAgent:
                 self._bare_twins.discard(place.key)
                 pass_on.append(f"{place.district} is also the name of a block in {place.district} district; these "
                                f"values are for the district. For the block use id {twin.key}.")
+        pass_on += self._namesake_lines(getattr(plan, "places", None) or [])
         notes = assistant._disclosures(plan, result, question)
         if result.rows and getattr(plan, "level", None) in ("district", "block") and plan.level not in self.levels_seen:
             self.levels_seen.append(plan.level)  # CHG-1234
@@ -1910,6 +2018,14 @@ class ToolAgent:
                 self._bare_twins.discard(place.key)  # said here; not again under the next result
                 lines.append(f"{place.district} is also the name of a block in {place.district} district; this note "
                              f"uses the district. For the block use id {twin.key}.")
+        return lines + self._namesake_lines(places)
+
+    def _namesake_lines(self, places: Iterable[Any]) -> list[str]:
+        """The same-name notes (``_namesake_note``) for the places a result used, each place once (CHG-1257)."""
+        lines: list[str] = []
+        for place in places:
+            if isinstance(place, Place) and (note := self._namesake_note(place)):
+                lines.append(note)
         return lines
 
     def _screen_places(self, arguments: dict[str, Any], question: str) -> ToolOutcome:

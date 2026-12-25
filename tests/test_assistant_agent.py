@@ -1712,3 +1712,77 @@ def test_earlier_write_ups_and_reviewed_texts_are_shortened_in_the_history(bundl
     term = json.loads(compact_tool_content(json.dumps({"term": "spi", "label": "SPI fitting period",
                                                        "text": "long reviewed text " * 40})))
     assert term["term"] == "spi" and "text" not in term
+
+
+def test_find_places_says_which_other_places_share_a_name_the_state_narrowed(bundle: Path) -> None:
+    # CHG-1257, regression guard for phase 0 P0-03.1 (inkling): find_places(names=["Aurangabad"],
+    # state="Maharashtra") came back "found" with no word of Aurangabad, Bihar, and the model answered at once.
+    agent, _ = _agent(bundle, [])
+    found = agent.run_tool("find_places", {"names": ["Akola", "Wardha"], "state": "Alpha"}).payload
+    akola, wardha = found["results"]
+    assert akola["status"] == "found" and akola["also_named"] == ["Akola, Beta"]
+    assert "also_named" not in wardha
+    assert "also_named" in found["instruction"] and "ask the user which" in found["instruction"]
+    plain = agent.run_tool("find_places", {"names": ["Akola"]}).payload["results"][0]
+    assert plain["status"] == "ambiguous" and "also_named" not in plain
+
+
+def test_a_shared_name_the_model_settled_is_disclosed_once(bundle: Path) -> None:
+    # CHG-1257: the user wrote "Akola" (a district of Alpha and of Beta); the model chose Alpha's.
+    agent, _ = _agent(bundle, [])
+    _said(agent, "Akola drought situation in future?")
+    first = agent.run_tool("change_over_time", {"place": "alpha|akola", "measure": SLUG})
+    assert first.error is None
+    assert ("Akola is also the name of a district in Beta; these values are for Akola, Alpha, the assistant's "
+            "reading of the one you meant.") in first.pass_on
+    restored, _ = _agent(bundle, [])
+    restored.import_state(json.loads(json.dumps(agent.export_state())))  # persona turns restart the process
+    again = restored.run_tool("place_profile", {"place": "alpha|akola"})
+    assert not any("also the name of a district" in line for line in again.pass_on)
+
+
+@pytest.mark.parametrize("words, place, noted", [
+    ("Akola, Beta: how hot?", "beta|akola", False),            # the state is written
+    ("Akola near Nagpur, how hot?", "alpha|akola", False),     # a place only Alpha has is written
+    ("Akola near Kota, how hot?", "alpha|akola", True),        # the words point to the other Akola
+    ("Akola in Beta, or near Nagpur?", "alpha|akola", True),   # the words point to both
+    ("How hot is Wardha?", "alpha|wardha", False),             # no other Wardha
+    ("How hot will my home town get?", "alpha|akola", False),  # not written: the reading note says so instead
+])
+def test_the_same_name_note_reads_only_written_place_names(bundle: Path, words: str, place: str,
+                                                           noted: bool) -> None:
+    agent, _ = _agent(bundle, [])
+    _said(agent, words)
+    outcome = agent.run_tool("place_profile", {"place": place})
+    assert outcome.error is None
+    assert any("is also the name of a district" in line for line in outcome.pass_on) is noted
+
+
+def test_a_shared_name_offered_in_an_earlier_turn_is_not_disclosed_again(bundle: Path) -> None:
+    # CHG-1257: the model asked, and the user answered in words code cannot read ("himachal", "CG").
+    agent, _ = _agent(bundle, [])
+    agent.turns = 1
+    _said(agent, "Akola heat?")
+    assert agent.run_tool("find_places", {"names": ["Akola"]}).payload["results"][0]["status"] == "ambiguous"
+    same_turn = agent.run_tool("place_profile", {"place": "alpha|akola"})  # chosen without asking: disclosed
+    assert any("is also the name of a district" in line for line in same_turn.pass_on)
+    agent.namesakes_noted.clear()
+    agent.turns = 2
+    _said(agent, "the first one")
+    later = agent.run_tool("place_profile", {"place": "alpha|akola"})
+    assert not any("is also the name of a district" in line for line in later.pass_on)
+
+
+def test_a_block_name_shared_across_districts_is_settled_by_its_district(bundle: Path) -> None:
+    # CHG-1257: 245 block names are shared across districts; for blocks in one state the district is the evidence.
+    from test_assistant_loop import _write_blocks
+    _write_blocks(bundle, extra=(("Wardha", "N1", 140.0),))
+    agent, _ = _agent(bundle, [])
+    _said(agent, "N1 block heat?")
+    bare = agent.run_tool("change_over_time", {"place": "alpha|nagpur|n1", "measure": SLUG})
+    assert bare.error is None
+    assert any(line.startswith("N1 is also the name of a block in Wardha district (Alpha)") for line in bare.pass_on)
+    agent, _ = _agent(bundle, [])
+    _said(agent, "N1 block in Nagpur, heat?")
+    named = agent.run_tool("change_over_time", {"place": "alpha|nagpur|n1", "measure": SLUG})
+    assert not any("also the name of a block" in line for line in named.pass_on)

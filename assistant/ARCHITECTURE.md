@@ -84,7 +84,12 @@ user message
 
 A measure's reviewed limit (the drought card's monsoon dry breaks) goes with every result that uses it (CHG-1233). A
 bare name shared by a district and one of its blocks is read as the district, with a line saying so, until the
-conversation has block results; then it is asked about (CHG-1235).
+conversation has block results; then it is asked about (CHG-1235). Five district names are shared across states and
+245 block names across districts: when the model narrows such a name with a state, `find_places` lists the others
+(`also_named`) and asks the model to put them to the user, and a result for a shared name the user wrote carries a
+code-written line naming the other places, unless the user's words point only to this place's state (a block: its
+district), it was offered as one of several in an earlier turn, or the line was already given (CHG-1257; the
+offered and noted ids go through `export_state`).
 
 ### Guardrails
 

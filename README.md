@@ -434,7 +434,12 @@ figures (model range, model counts, paired differences, model agreement) for the
 whose published value is the longest spell in each period: a mean of their yearly model values is another quantity,
 so rankings use the published value and a reviewed note says why no model range is given; CHG-1255 makes the
 no-tool-result fallback remove only the sentences that fail the number check on their own before removing every
-sentence holding a failed number: one "8.5 °C" had removed the scenario's name and the correct explanation).
+sentence holding a failed number: one "8.5 °C" had removed the scenario's name and the correct explanation; CHG-1257:
+when a `find_places` call gives a state and other published places share the name, the result lists them
+(`also_named`) and tells the model to ask unless the user's words say which, and a result for a place whose name the
+user wrote, but which other places of the same level share, says which one was used, unless the user's words point
+only to its state (for a block, its district), the place was offered as one of several in an earlier turn, or the
+line was already given; phase 0 P0-03.1 had Aurangabad, Maharashtra answered with no word of Aurangabad, Bihar).
 Five measures run the other way (a lower value means more hazard: the aridity ratio and four winter-cold measures).
 The prompt's measure list marks them, and any result containing one says so under the reply (CHG-1217). Code validates each call, runs the existing computations
 and returns the result with its code-written finding and disclosures. The model writes the reply, and code
