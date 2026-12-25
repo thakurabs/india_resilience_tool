@@ -1,6 +1,6 @@
 # IRT Data Analysis Assistant — Product Scope and Proposed Architecture
 
-**Implementation status (2026-12-24):** Ask IRT is being developed only as a **tool-using assistant (N2)**:
+**Implementation status (2026-12-25):** Ask IRT is being developed only as a **tool-using assistant (N2)**:
 the model holds the conversation and calls IRT computations as tools, and code validates every call and checks
 every number in the reply. It runs in the CLI with `--agent` (`india_resilience_tool/assistant/agent.py`); the
 earlier planner assistant (`loop.Assistant.ask`, baseline `a2b7505`) is kept only as a comparison baseline. The
@@ -59,8 +59,10 @@ user message
      numbers written with a unit must be values, plus wording, jargon and risk-claim checks; a reply cut off at the
      generation limit fails (CHG-1241); a context warning is traced at 95% of the window
        fail once  -> sent back (with tools when no tool ran in the turn, CHG-1194)
-       fail twice -> sentences with flagged risk wording, or with failed numbers when no tool ran, are removed
-                     and the rest checked again; otherwise the code-written findings are shown
+       fail twice -> sentences with flagged risk wording are removed; when no tool ran, first only the sentences
+                     that fail the number check on their own, then any sentence holding a failed number (CHG-1255);
+                     the rest is checked again; otherwise the code-written findings are shown (a failing reply is
+                     never shown)
   -> code appends the "Based on" disclosures and the notes under the reply
   (an unexpected error fails that turn only: the conversation continues and the trace keeps the traceback, CHG-1242;
    every logged turn carries the commit, uncommitted-change flag, prompt hash and model digest, CHG-1243)
@@ -89,7 +91,9 @@ conversation has block results; then it is asked about (CHG-1235).
 1. **No data without a tool.** Every value, rank or trend in a reply must be a tool value. The check ties each
    number to its place and measure (`attribution.py`, CHG-1190); a number written with a published unit must be a
    value (CHG-1193); numbers in code-written text that equal a row value stay tied to that row, and free numbers
-   pass only as written (CHG-1212).
+   pass only as written (CHG-1212). Per-model figures (model ranges, model agreement, paired differences) are computed
+   only where they describe the published value: none for the three SPI longest-spell measures, published as the
+   longest spell in each period, whose rankings use the published value with a reviewed note saying why (CHG-1253).
 2. **Disclosures are mandatory.** Code writes them and appends them under every reply: selections the user did not
    make, described as left out of the call (CHG-1209); the place used when the user did not name it (CHG-1206);
    which way a measure runs when a lower value is worse (CHG-1217); coverage and blanks.
@@ -110,13 +114,17 @@ rulings that code writes key text; their intent (no invented numbers or methods)
 ### Evaluation
 
 Persona simulation (`evaluations/personas_dev_v1.json`, 12 development personas, and a sealed group outside the
-repository): simulated users (headless Sonnet sessions started outside the repository) hold whole conversations; a
-local judge scores outcome, usefulness, plain language and honesty issues, and 6.3-Astra is the judge of record at
-milestones (deferred since run 2). Score records: `evaluations/scores/persona_r1_20261221/` to
-`persona_r4_20261223/`, and the sealed run's totals in `persona_sealed_s1_20261224/`. Each record reports pass^k
-(every run of a persona succeeds) beside the per-run totals. The harness is versioned in
+repository): simulated users (headless Sonnet sessions started outside the repository) hold whole conversations; two
+local judges score outcome, usefulness, plain language and honesty issues (inkling-2-mini, thinking low, first, then
+Qwen; disagreements read by hand), and 6.3-Astra is the judge of record at milestones (deferred since run 2). Score
+records: `evaluations/scores/persona_r1_20261221/` to `persona_r4_20261223/`, and the sealed run's totals in
+`persona_sealed_s1_20261224/`. Each record reports pass^k (every run of a persona succeeds) beside the per-run totals.
+The generalisation check (AE-35) ran the same design on inkling-2-mini as the assistant: it holds on another model
+family, deployment stays on Qwen, and the design faults it found are follow-ups
+(`evaluations/scores/generalisation_inkling_20261224/`, CHG-1252). The harness is versioned in
 `tools/diagnostics/ask_irt_eval/` (CHG-1244); a judge is used only after its judge check (planted faults, agreement
-with a reference; `judge_check`, record `evaluations/scores/judge_check_20261224/`). Between runs: code counts, the
+with a reference; `judge_check`, record `evaluations/scores/judge_check_20261224/`). Showing the judge each turn's
+tool calls was measured and not adopted (`evaluations/scores/judge_check_tools_20261224/`, CHG-1254). Between runs: code counts, the
 phase 0 set, the messy-language probe, and the guardrail replay of 329 recorded replies and drafts against a committed
 snapshot, run by the pre-push gate (CHG-1245). The phase 1 exit bar is in `design_n2_phase1.md` §6; the rules are in
 [`AGENTIC_ENGINEERING.md`](AGENTIC_ENGINEERING.md).
