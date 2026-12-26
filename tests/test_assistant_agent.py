@@ -1566,7 +1566,9 @@ def test_a_write_up_title_passes_the_reply_checks_or_gives_way_to_the_standard_t
 
 def test_write_up_refuses_wrong_shapes(bundle: Path) -> None:
     agent, _ = _agent(bundle, [])
-    assert "needs 2-10" in agent.run_tool("write_up", {"format": "board_note", "places": ["alpha|nagpur"],
+    assert "compares 2-10 places" in agent.run_tool("write_up", {"format": "board_note", "places": ["alpha|nagpur"],
+                                                                 "measures": [SLUG]}).error  # CHG-1264
+    assert "needs 2-10" in agent.run_tool("write_up", {"format": "board_note", "places": ["alpha|nagpur"] * 11,
                                                        "measures": [SLUG]}).error
     assert "format must be" in agent.run_tool("write_up", {"format": "essay", "places": [], "measures": []}).error
     memo = agent.run_tool("write_up", {"format": "memo", "places": ["alpha|nagpur"], "measures": [SLUG]})
@@ -1901,3 +1903,18 @@ def test_write_up_marks_a_district_listed_with_its_own_blocks(bundle: Path, monk
                                        "places": ["alpha|nagpur", "alpha|nagpur|n1", "alpha|nagpur|n2", "alpha|wardha"]})
     assert note.error is None, note.error
     assert seen == {"Nagpur": (False, True), "N1": (True, False), "N2": (True, False), "Wardha": (False, False)}
+
+
+def test_write_up_refuses_a_place_listed_twice_and_says_how_to_cover_one_district(bundle: Path) -> None:
+    # CHG-1264, regression guard for g1i PD-03: refused a one-district note, the model listed Banda twice and the
+    # note showed Banda twice ("the largest increase is at Banda and Banda" after CHG-1263).
+    agent, _ = _agent(bundle, [])
+    twice = agent.run_tool("write_up", {"format": "board_note", "places": ["alpha|nagpur", "Nagpur"],
+                                        "measures": [SLUG]}).error
+    assert twice == "Nagpur, Alpha is listed twice; give each place once."
+    one = agent.run_tool("write_up", {"format": "board_note", "places": ["alpha|nagpur"], "measures": [SLUG]}).error
+    assert one == ("board_note compares 2-10 places. For one district and its blocks, use format memo with "
+                   "rank_blocks true (one measure), or list the district and its blocks by id (find_places gives "
+                   "them).")
+    assert agent.run_tool("write_up", {"format": "board_note", "places": ["alpha|nagpur", "alpha|wardha"],
+                                       "measures": [SLUG]}).error is None

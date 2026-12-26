@@ -1926,6 +1926,12 @@ class ToolAgent:
             return self._error(name, arguments, "format must be board_note, memo or citizen_card.")
         places, measures = arguments.get("places") or [], arguments.get("measures") or []
         (lo_p, hi_p), (lo_m, hi_m) = limits[kind]
+        if kind == "board_note" and isinstance(places, list) and len(places) == 1:
+            # CHG-1264: the model wanted one district with its blocks, was refused, and listed the district twice
+            # (g1i PD-03; 5 refusals in the recorded runs). Say which formats do that; code does not pick blocks.
+            return self._error(name, arguments, "board_note compares 2-10 places. For one district and its blocks, "
+                                                "use format memo with rank_blocks true (one measure), or list the "
+                                                "district and its blocks by id (find_places gives them).")
         if not (isinstance(places, list) and lo_p <= len(places) <= hi_p):
             return self._error(name, arguments, f"{kind} needs {lo_p}-{hi_p} place(s).")
         if not (isinstance(measures, list) and lo_m <= len(measures) <= hi_m) or any(m not in self.catalogue
@@ -1945,6 +1951,8 @@ class ToolAgent:
                 return self._error(name, arguments, self._several_text(str(raw), labels))
             if place is None:
                 return self._error(name, arguments, f"No published place matches \"{raw}\"; use find_places.")
+            if any(place.key == other.key for other, _ in series_by_place):
+                return self._error(name, arguments, f"{place.label} is listed twice; give each place once.")  # CHG-1264
             site = self.sites.get(place.key)
             if place.block:
                 where = f"{place.block} block, {place.district}"

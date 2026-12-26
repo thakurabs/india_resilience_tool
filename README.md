@@ -448,7 +448,9 @@ as not a published state or district, and a block id now gets an error naming it
 published, naming the state of a district given in its place ("Banda" is a district in Uttar Pradesh), where it had
 searched every state instead; CHG-1263: a write-up's ordering sentence names every place tied at the value shown, and
 leaves a district out of it when its own blocks are also listed ("Among the five blocks, ..."), where it had named the
-first maximum and ordered the district against its blocks).
+first maximum and ordered the district against its blocks; CHG-1264: `write_up` refuses a place listed twice, and a
+one-place board note says how to cover one district and its blocks (a memo with `rank_blocks`, or the district and
+its blocks by id); refused before with only the place limit, the model had listed the district twice).
 Five measures run the other way (a lower value means more hazard: the aridity ratio and four winter-cold measures).
 The prompt's measure list marks them, and any result containing one says so under the reply (CHG-1217). Code validates each call, runs the existing computations
 and returns the result with its code-written finding and disclosures. The model writes the reply, and code
