@@ -92,6 +92,9 @@ The crosswalk layer is currently **read-optimized and explanatory**. It is not y
   figure renderer; paired historical/future panels, fixed city positions, rounded
   shared colour bins and mathtext labels. Canonical PNG/SVG/PDF, audits and
   provenance: `docs/figures/wbgt_city_tiers/`; frozen inputs: its `inputs/` folder.
+- `tools/diagnostics/build_city_heat_article.py`: builds the living city heat article
+  (`docs/artifacts/city_heat_article/`) from its template and the published block data;
+  `--check` reports whether the committed article is current and writes nothing.
 
 ### Main entry points
 

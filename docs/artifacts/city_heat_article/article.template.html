@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>India’s small cities and extreme heat</title>
+<meta name="claude:search" content="Draft article for the India Resilience Tool website on outdoor heat stress in {{n_all}} Indian cities and towns. It has an interactive figure with one dot per city, a city search, charts by State and city tier, and notes on method.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#14110f);--ink:light-dark(#1f2328,#f0ebe6);--soft:light-dark(#5a626b,#b5aca4);--line:light-dark(#dcdfe3,#3a332e);--red:light-dark(#b00026,#ff7a6b);--band:light-dark(#fdf1e3,#241b15);--blue:light-dark(#0b559f,#86bdf0);--mute:light-dark(#aab2ba,#6b625b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.65 Outfit,system-ui,sans-serif;overflow-x:clip}
+.t{max-width:720px;margin:auto;padding:0 20px}.wide{max-width:1140px;margin:auto;padding:0 20px}
+header{padding:56px 0 8px}h1{font-size:clamp(34px,5.4vw,52px);line-height:1.07;margin:0 0 18px;text-wrap:balance}.dek{font-size:21px;line-height:1.45;color:var(--soft);margin:0 0 16px}.by{font-size:15px;color:var(--soft)}
+h2{font-size:30px;line-height:1.15;margin:52px 0 12px;text-wrap:balance}h3{font-size:19px;margin:0 0 8px}p{margin:0 0 18px}a{color:var(--blue)}li{margin:0 0 10px}ul{padding-left:22px}
+.fig{background:var(--band);padding:32px 0;margin:36px 0}.fig p{font-size:15px;color:var(--soft);margin:10px 0 0;max-width:80ch}
+.ctl{display:flex;flex-wrap:wrap;gap:12px 20px;margin:14px 0 18px}.ctl label{font-size:15px;display:grid;gap:4px;flex:1 1 220px}select,input{font:16px Outfit,system-ui,sans-serif;height:44px;padding:0 12px;border:1px solid var(--mute);background:var(--bg);color:var(--ink);width:100%}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:28px}.pair>div{text-align:center}.pair b{display:block;font-size:clamp(40px,6vw,64px);line-height:1}.pair svg{width:100%;height:auto;display:block;margin-top:8px}.pair span{font-size:15px;color:var(--soft)}#n1{color:var(--red)}
+circle.c{stroke:#8a8475;stroke-width:.0018}circle.on{stroke:#0b559f;stroke-width:.016;r:.03px}
+svg text{font:600 .05px Outfit,sans-serif;fill:var(--ink);text-anchor:middle;paint-order:stroke;stroke:var(--band);stroke-width:.03}
+.key{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;margin-top:14px}.key i{display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:6px;vertical-align:-2px;border:1px solid #8a8475}
+#out{min-height:56px;font-size:17px;color:var(--ink);margin-top:14px}
+.st{display:grid;grid-template-columns:130px 1fr 118px;gap:12px;align-items:center;margin:0 0 9px;font-size:16px}.st div{position:relative;height:18px;background:light-dark(#eceef0,#2c2622)}.st i{position:absolute;inset:0 auto 0 0;background:var(--red)}.st u{position:absolute;inset:0 auto 0 0;background:var(--ink)}.st em{font-style:normal;font-variant-numeric:tabular-nums;text-align:right;font-size:15px}
+.src{font-size:15px;color:var(--soft)}table{width:100%;border-collapse:collapse;font-size:17px;margin:8px 0 10px}th,td{text-align:right;padding:9px 6px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}th{font-size:14px;font-weight:500;color:var(--soft);line-height:1.3;vertical-align:bottom}th:first-child,td:first-child{text-align:left}td:last-child{font-weight:600}
+figure{margin:28px 0}img{width:100%;height:auto;display:block;border:1px solid var(--line)}figcaption{font-size:15px;color:var(--soft);margin-top:8px}
+.m{border-top:1px solid var(--line);margin-top:56px;padding:8px 0 60px;font-size:16px}.m h2{font-size:24px;margin-top:32px}
+@media(max-width:640px){body{font-size:17px}.pair{grid-template-columns:minmax(0,1fr);gap:32px}.st{grid-template-columns:96px 1fr 84px;font-size:14px}.st em{font-size:13px}th,td{padding:8px 3px;font-size:14px}}
+</style></head><body>
+<header><div class="t"><h1>India’s next extreme-heat cities are mostly small ones</h1>
+<p class="dek">We looked at outdoor heat stress in {{n_all}} Indian cities and towns. By the 2040s and 2050s, almost seven times as many could face five months of it every year. Almost all of them are Tier 3.</p>
+<p class="by">Foundation for Resilience Actions · India Resilience Tool</p></div></header>
+<main><div class="t">
+<p>Guntur, in coastal Andhra Pradesh, is rarely the first name in a conversation about India’s heat. Yet in the climate models behind the India Resilience Tool, a typical year there between 1990 and 2010 already had about {{c_guntur_base}} days when heat stress in the sun reached an extreme level. By the middle of this century, that could be {{c_guntur_b40}} days. That is about seven months of the year.</p>
+<p>Guntur was unusual. Of the {{n_ok}} cities and towns we could assess, only {{n_base}} had 150 or more such days a year in that period. By 2040–2060, under a middle-of-the-road emissions path, the number rises to {{n_b40}}. By 2060–2080, on a high-emissions path, it reaches {{n_p60}}.</p>
+</div>
+<section class="fig" aria-label="Interactive figure"><div class="wide"><h3>Cities with 150 or more days a year of extreme outdoor heat stress</h3>
+<div class="ctl"><label for="slice">Compare 1990–2010 with<select id="slice"><option value="6">2020–2040, business as usual</option><option value="7" selected>2040–2060, business as usual</option><option value="8">2060–2080, business as usual</option><option value="9">2020–2040, pessimistic</option><option value="10">2040–2060, pessimistic</option><option value="11">2060–2080, pessimistic</option></select></label>
+<label for="q">Find a city<input id="q" list="names" placeholder="Type a city, for example Patna" autocomplete="off"></label><datalist id="names"></datalist></div>
+<div class="pair"><div><b id="n0">{{n_base}}</b><span>1990–2010</span><svg id="s0" viewBox="-1.04 -1.04 2.08 2.12" role="img" aria-label="One dot per city, 1990–2010"></svg></div><div><b id="n1">{{n_b40}}</b><span id="l1">2040–2060, business as usual</span><svg id="s1" viewBox="-1.04 -1.04 2.08 2.12" role="img" aria-label="One dot per city, chosen future period"></svg></div></div>
+<div class="key" id="key"></div><p id="out" aria-live="polite">Each dot is one city, in the same place in both circles. Search for a city, or tap a dot.</p>
+<p>Days a year with outdoor WBGT of 32°C or more, average of {{m_n}} climate models. Inner circle: Tier 1. Middle ring: Tier 2. Outer ring: Tier 3. Counts are out of {{n_ok}} cities with data.</p></div></section>
+<div class="t">
+<h2>What “extreme” means here</h2>
+<p>Air temperature alone says little about how hard it is to work outside. Humidity slows the evaporation of sweat, sunlight adds heat and wind takes some away. Wet Bulb Globe Temperature, or WBGT, combines all four. It is widely used to protect soldiers, athletes and workers.</p>
+<p>WBGT numbers look deceptively low. In fairly dry air, with a light wind and moderate sun, it takes an air temperature of about 45°C to reach a WBGT of 32°C, <a href="https://carbonplan.org/research/extreme-heat-explainer">according to CarbonPlan</a>, whose method the tool follows. In humid air, it takes much less.</p>
+<p>We counted the days when WBGT in the sun peaks at 32°C or more. CarbonPlan describes this as the level above which even a short period of outdoor work puts a healthy person at risk of illness or death. The <a href="https://www.dir.ca.gov/dosh/doshreg/Heat-illness-prevention-indoors/heat-tlv.pdf">ACGIH screening limits</a>, a common occupational guideline, tell a similar story. At 32°C, conditions are beyond every limit it lists for moderate work, such as steady lifting or normal walking, even for people who are used to the heat and rest for most of each hour.</p>
+<p>A day counts if its estimated peak crosses the line. It does not mean that every hour is dangerous.</p>
+
+<h2>The change is already under way</h2>
+<p>The largest number in this study, {{n_p60}} cities, comes from a high-emissions future late in the century. It is best read as a stress test. The nearer numbers deserve as much attention.</p>
+<p>For 2020–2040, the period we are living in, the count is already {{n_b20}} cities on the business-as-usual path and {{n_p20}} on the pessimistic one. The two paths are close because warming over the next few years depends little on which one the world follows. They separate later: by 2060–2080 there are {{n_b60}} cities on one and {{n_p60}} on the other. Emissions choices made now decide much of that gap of {{gap_60}} cities.</p>
+<p>The typical city tells the same story. The middle city on our list had {{med_base}} such days a year in 1990–2010. It has {{med_b40}} by 2040–2060 on the business-as-usual path, which is {{med_rise_b40}} more days, or more than six extra weeks.</p>
+
+<h2>Why small cities matter most</h2>
+<p>Of the {{n_b40}} cities above the five-month line by 2040–2060, {{t3_b40}} are Tier 3. That is partly arithmetic: most Indian cities are small, and Tier 3 makes up {{t3_pct_list}}% of our list. Small cities are not much more likely to cross the line than larger ones. About {{t3_pct_b40}}% of Tier 3 cities do so, against {{t2_pct_b40}}% of Tier 2.</p>
+<p>The point is about where the work lies. A national response built around the eight largest cities would reach only {{t1_b40}} of those {{n_b40}} places. Most of the rest are towns such as Thenali, Karaikudi and Ramanathapuram, where a municipality may have few staff to plan for heat.</p>
+<h3>The largest cities differ sharply</h3>
+<table><thead><tr><th>Days a year at 32°C WBGT or more</th><th>1990–2010</th><th>2040–2060, business as usual</th><th>2060–2080, pessimistic</th></tr></thead><tbody id="t1"></tbody></table>
+<p class="src">Chennai is the eighth Tier 1 city. It has no value because the reference data does not cover enough of its coastal area. That is a gap in the data, not a sign of low risk.</p>
+<p>Bengaluru and Pune, high on the Deccan plateau, stay well below the line in every future we examined. Ahmedabad and Kolkata started just under it and pass it within the current period. New Delhi follows by mid-century. Mumbai’s rise is the steepest of the seven: from {{c_mumbai_base}} days to {{c_mumbai_b40}} by mid-century, and to {{c_mumbai_p60}} in the pessimistic late-century case.</p>
+
+<h2>The plains and the coasts change first</h2>
+<p>The shift is not even across the country. In Bihar, the count goes from {{st_bihar_base}} of {{st_bihar_all}} cities in 1990–2010 to {{st_bihar_b40}} by 2040–2060. In Uttar Pradesh it goes from {{st_uttar_pradesh_base}} to {{st_uttar_pradesh_b40}} of {{st_uttar_pradesh_all}}. West Bengal and Andhra Pradesh, which already had the most affected cities, climb further.</p>
+<div id="st" role="img" aria-label="Share of cities with 150 or more extreme days, by State, 1990–2010 and 2040–2060"></div>
+<p class="src">Share of each State’s cities with 150 or more days a year. Dark: 1990–2010. Red: 2040–2060, business as usual. States and Union Territories with 30 or more cities on our list.</p>
+<p>The bars also hide some fast movers. Kerala has only {{st_kerala_b40}} of {{st_kerala_all}} cities over the line by mid-century, yet its middle city goes from {{stmed_kerala_base}} days to {{stmed_kerala_b40}}. On the pessimistic path, {{st_kerala_p60}} of the {{st_kerala_all}} cross by 2060–2080. Karnataka looks calm because most of its cities sit on the plateau, but coastal Mangaluru more than doubles, from {{c_mangaluru_base}} days to {{c_mangaluru_b40}}.</p>
+<p>Places like these may be the least prepared. A city that has always been hot has habits and working hours that reflect it. A city that is becoming hot may not.</p>
+
+<h2>What this means for people who work outside</h2>
+<p>The costs of heat are counted in lost work as well as illness. The International Labour Organization estimated in 2019 that India would <a href="https://www.downtoearth.org.in/news/lifestyle/heat-stress-singes-india-most-ilo-pegs-cost-at-34-mn-jobs-in-2030-65380">lose 5.8% of its working hours to heat stress in 2030</a>, up from 4.3% in 1995. Worldwide, it expected <a href="https://www.ilo.org/resource/news/increase-heat-stress-predicted-bring-productivity-loss-equivalent-80">agriculture and construction</a> to bear most of the loss. Construction workers, street vendors, sanitation crews and delivery riders keep cities running, and they cannot do that work indoors.</p>
+<p>Five months is also too long to treat as an emergency. A heat plan built around a few red-alert days in May does not fit a city where the threshold is crossed on 150 days or more. Three questions follow for anyone running one:</p>
+<ul><li><strong>Does the plan cover the whole season?</strong> Water, shaded rest and adjusted hours may be needed for months, including the humid weeks after the first rains.</li><li><strong>Does it reach outdoor workers?</strong> The ACGIH guidance lists practical steps: training, small amounts of cool water about every 20 minutes, time to recover, shielding from radiant heat, and care for people returning to work after a break.</li><li><strong>Will what we build now suit the 2050s?</strong> Housing, bus stops, markets and worksites approved this year will still be in use then.</li></ul>
+
+<h2>Look up your own city</h2>
+<p>All of these numbers come from the India Resilience Tool, whose maps you can explore without logging in.</p>
+<figure><img src="img/patna.jpg" width="2160" height="1350" alt="India Resilience Tool dashboard with coordinates for Patna and a card showing its value, baseline and change"><figcaption>Patna in the tool: the card shows the block, the projected value, the 1990–2010 baseline and the change.</figcaption></figure>
+<ol><li>Open the <a href="https://irt.resilience.org.in/dashboard">dashboard</a>.</li><li>Under Select Resilience Filters, choose Heat Stress, then Outdoor WBGT Days (≥ 32°C).</li><li>Choose a scenario and period, and leave Statistic on <strong>Mean</strong>.</li><li>Under Coordinate Analysis, enter your city’s latitude and longitude, then select Show on Map.</li></ol>
+</div>
+<div class="t m"><h2>About the numbers</h2>
+<ul><li><strong>Projections, not forecasts.</strong> Each value describes a typical year within a 20-year period. It does not predict any single summer.</li>
+<li><strong>Scenarios.</strong> “Business as usual” is SSP2-4.5, a middle path. “Pessimistic” is SSP5-8.5, a very high-emissions path.</li>
+<li><strong>Cities are represented by their blocks.</strong> Each value is the average for the administrative block that contains the city. It does not capture the extra heat of dense built-up areas, or differences between neighbourhoods.</li>
+<li><strong>The list.</strong> It has {{n_all}} entries: {{t1_all}} Tier 1, {{t2_all}} Tier 2 and {{t3_all}} Tier 3. Some are suburbs or neighbouring towns that share a block. Counting each block only once gives {{blk_base}} in 1990–2010 and {{blk_p60}} in the pessimistic 2060–2080 case, the same roughly tenfold rise.</li>
+<li><strong>Gaps.</strong> {{n_missing}} cities have no value, most of them on the coast, including Chennai, Visakhapatnam and Thiruvananthapuram.</li>
+<li><strong>Climate models.</strong> Each value is the average of {{m_n}} global climate models from CMIP6, the international modelling project behind recent IPCC assessments. All count equally.</li>
+<li><strong>Model range.</strong> Taken one at a time, the models put between {{m_low}} and {{m_high}} cities above the line in the pessimistic 2060–2080 case. The highest, {{m_high_name}}, is well above the next, at {{m_second}}. Every model shows a large increase over 1990–2010.</li>
+<li><strong>The 150-day line</strong> is our way of marking roughly five months. It is not a medical limit.</li></ul>
+<p class="src">Source: India Resilience Tool, Foundation For Resilience Actions. The WBGT method follows Chegwidden and Freeman (2023), CarbonPlan. Map in the screenshot © OpenStreetMap, © CARTO, © MapLibre.</p></div></main>
+<script src="cities.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),COL=['#ffffcc','#fedd7f','#fd9c42','#f23924','#b00026'],LAB=['Under 50 days','50 to 99','100 to 149','150 to 199','200 or more'];
+const col=v=>v==null?'#dcdcdc':COL[Math.min(4,Math.floor(v/50))],ok=CITIES.filter(c=>c[5]!=null),cnt=i=>ok.filter(c=>c[i]>=150).length;
+const NS='http://www.w3.org/2000/svg',mk=(n,a)=>{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);return e};
+const dots=['s0','s1'].map(id=>{const s=$(id);for(const r of[.22,.44,1])s.append(mk('circle',{r,fill:'none',stroke:'#a1a9b0','stroke-width':.005}));
+ const a=CITIES.map((c,i)=>{const e=mk('circle',{cx:c[3],cy:-c[4],r:.0155,class:'c'});e.addEventListener('click',()=>pick(i));s.append(e);return e});
+ [[.24,'Tier 1'],[.46,'Tier 2'],[1.02,'Tier 3']].forEach(([y,t])=>{const e=mk('text',{x:0,y});e.textContent=t;s.append(e)});return a});
+let sel=-1;const sl=$('slice');
+const say=()=>{if(sel<0)return;const c=CITIES[sel],i=+sl.value;$('out').textContent=c[5]==null?`${c[0]}, ${c[1]}: no value, because the reference data does not cover enough of this block.`:`${c[0]}, ${c[1]} (Tier ${c[2]}): about ${Math.round(c[5])} days a year in 1990–2010, and ${Math.round(c[i])} in ${sl.selectedOptions[0].text}.`};
+const pick=i=>{dots.forEach(d=>{if(sel>=0)d[sel].classList.remove('on');d[i].classList.add('on')});sel=i;say()};
+const draw=()=>{const i=+sl.value;CITIES.forEach((c,k)=>{dots[0][k].setAttribute('fill',col(c[5]));dots[1][k].setAttribute('fill',col(c[i]))});$('n0').textContent=cnt(5);$('n1').textContent=cnt(i);$('l1').textContent=sl.selectedOptions[0].text;say()};
+sl.addEventListener('change',draw);
+const plain=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim(),name=c=>`${c[0]}, ${c[1]}`;
+CITIES.map(name).sort().forEach(n=>{const o=document.createElement('option');o.value=n;$('names').append(o)});
+const find=()=>{const q=plain($('q').value);if(q.length<3)return;let i=CITIES.findIndex(c=>plain(name(c))===q||plain(c[0])===q);if(i<0)i=CITIES.findIndex(c=>plain(c[0]).startsWith(q));if(i>=0)pick(i);else $('out').textContent='That city is not on our list. You can look up any place in India in the tool itself.'};
+$('q').addEventListener('input',find);
+$('key').innerHTML=COL.map((c,i)=>`<span><i style="background:${c}"></i>${LAB[i]}</span>`).join('')+'<span><i style="background:#dcdcdc"></i>No data</span>';
+$('t1').innerHTML=ok.filter(c=>c[2]===1).sort((a,b)=>b[7]-a[7]).map(c=>`<tr><td>${c[0]}</td><td>${Math.round(c[5])}</td><td>${Math.round(c[7])}</td><td>${Math.round(c[11])}</td></tr>`).join('');
+const g={};ok.forEach(c=>(g[c[1]]??=[]).push(c));
+$('st').innerHTML=Object.entries(g).filter(([,a])=>a.length>=30).map(([s,a])=>({s,n:a.length,h:a.filter(c=>c[5]>=150).length,f:a.filter(c=>c[7]>=150).length})).sort((a,b)=>b.f/b.n-a.f/a.n).map(r=>`<div class="st" style="display:grid;height:auto;background:none"><span>${r.s}</span><div><i style="width:${r.f/r.n*100}%"></i><u style="width:${r.h/r.n*100}%"></u></div><em>${r.h} → ${r.f} of ${r.n}</em></div>`).join('');
+draw();
+}
+</script></body></html>
