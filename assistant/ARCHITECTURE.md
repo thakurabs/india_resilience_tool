@@ -98,7 +98,9 @@ offered and noted ids go through `export_state`).
    value (CHG-1193); numbers in code-written text that equal a row value stay tied to that row, and free numbers
    pass only as written (CHG-1212). Per-model figures (model ranges, model agreement, paired differences) are computed
    only where they describe the published value: none for the three SPI longest-spell measures, published as the
-   longest spell in each period, whose rankings use the published value with a reviewed note saying why (CHG-1253).
+   longest spell in each period, whose rankings use the published value with a reviewed note saying why (CHG-1253); `rank_places` refuses
+   `models_agree` for them, and `plan_from_spec` applies the planner's rule that per-model tasks need per-model values
+   (CHG-1260).
 2. **Disclosures are mandatory.** Code writes them and appends them under every reply: selections the user did not
    make, described as left out of the call (CHG-1209); the place used when the user did not name it (CHG-1206);
    which way a measure runs when a lower value is worse (CHG-1217); coverage and blanks.

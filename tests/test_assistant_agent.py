@@ -1786,3 +1786,36 @@ def test_a_block_name_shared_across_districts_is_settled_by_its_district(bundle:
     _said(agent, "N1 block in Nagpur, heat?")
     named = agent.run_tool("change_over_time", {"place": "alpha|nagpur|n1", "measure": SLUG})
     assert not any("also the name of a block" in line for line in named.pass_on)
+
+
+def test_models_agree_is_refused_where_model_values_do_not_describe_the_published_value(
+        bundle: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # CHG-1260, regression guard for the live check of 2026-12-26 (A1, A3, both models): after CHG-1253 cleared the
+    # SPI longest-spell measures' per-model flag, rank_places with models_agree still counted models from yearly
+    # values ("6 of 24 models") next to the note that no model count is given.
+    import dataclasses
+    from india_resilience_tool.assistant import agent as agent_module
+    from india_resilience_tool.assistant.catalogue import PERIOD_MAX_NOTE
+    agent, _ = _agent(bundle, [])
+    agent.catalogue[SLUG] = dataclasses.replace(agent.catalogue[SLUG], has_yearly_models=False)
+    arguments = {"measure": SLUG, "area": "Alpha", "models_agree": True}
+    error = agent.run_tool("rank_places", arguments).error
+    assert error.startswith(f"models_agree is not available for {SLUG}.") and "no per-model values" in error
+    assert "Rank without models_agree" in error
+    monkeypatch.setattr(agent_module, "yearly_models_match_published", lambda slug: False)
+    assert PERIOD_MAX_NOTE in agent.run_tool("rank_places", arguments).error
+    assert agent.run_tool("rank_places", {"measure": SLUG, "area": "Alpha"}).error is None  # the ranking itself runs
+
+
+def test_plan_from_spec_applies_the_per_model_rule_of_the_planner(bundle: Path) -> None:
+    # CHG-1260: the planner refused per-model tasks for a measure without per-model values, but plan_from_spec (the
+    # path every agent tool uses) did not.
+    import dataclasses
+    agent, _ = _agent(bundle, [])
+    spec = {"task": "spatial_agreement", "metrics": [SLUG], "state": "Alpha", "level": "district"}
+    extra = frozenset({"spatial_agreement"})
+    assert agent.assistant.plan_from_spec(spec, extra_tasks=extra)[0] is not None
+    agent.catalogue[SLUG] = dataclasses.replace(agent.catalogue[SLUG], has_yearly_models=False)
+    plan, errors = agent.assistant.plan_from_spec(spec, extra_tasks=extra)
+    assert plan is None and errors == [f"{SLUG}: no per-model values describe the published value, so task "
+                                       "spatial_agreement cannot run for it"]

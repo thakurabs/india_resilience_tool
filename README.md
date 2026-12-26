@@ -439,7 +439,10 @@ when a `find_places` call gives a state and other published places share the nam
 (`also_named`) and tells the model to ask unless the user's words say which, and a result for a place whose name the
 user wrote, but which other places of the same level share, says which one was used, unless the user's words point
 only to its state (for a block, its district), the place was offered as one of several in an earlier turn, or the
-line was already given; phase 0 P0-03.1 had Aurangabad, Maharashtra answered with no word of Aurangabad, Bihar).
+line was already given; phase 0 P0-03.1 had Aurangabad, Maharashtra answered with no word of Aurangabad, Bihar; CHG-1260: `rank_places`
+refuses `models_agree` for a measure without per-model values (the SPI longest-spell measures since CHG-1253), and
+`plan_from_spec` applies the planner's rule that per-model tasks need them: the live check of 2026-12-26 found model
+shortlist counts still given for those measures beside the note that no model count is given).
 Five measures run the other way (a lower value means more hazard: the aridity ratio and four winter-cold measures).
 The prompt's measure list marks them, and any result containing one says so under the reply (CHG-1217). Code validates each call, runs the existing computations
 and returns the result with its code-written finding and disclosures. The model writes the reply, and code

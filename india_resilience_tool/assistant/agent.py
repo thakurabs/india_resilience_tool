@@ -29,8 +29,9 @@ from india_resilience_tool.assistant import operations as ops
 from india_resilience_tool.assistant.about import RECORDS
 from india_resilience_tool.assistant.attribution import (Fact, attribution_errors, build_anchors, code_numbers,
                                                          normalise, unit_pattern, value_claims)
-from india_resilience_tool.assistant.catalogue import (DEFAULTS, FUTURE_ONLY_NOTES, PROFILE_BLANK_NOTES, PROFILE_HEADLINES,
-                                                       PROFILE_ROW_NOTES, SCENARIO_LABELS, selection_words)
+from india_resilience_tool.assistant.catalogue import (DEFAULTS, FUTURE_ONLY_NOTES, PERIOD_MAX_NOTE, PROFILE_BLANK_NOTES,
+                                                       PROFILE_HEADLINES, PROFILE_ROW_NOTES, SCENARIO_LABELS,
+                                                       selection_words, yearly_models_match_published)
 from india_resilience_tool.assistant.checks import (analysis_claim_errors, explain_scenarios, explain_terms,
                                                     hard_jargon, strip_bracketed_codes, unsupported_claims)
 from india_resilience_tool.assistant.context import (DEFAULT, MODEL, USER, Choice, named_periods,
@@ -1769,6 +1770,14 @@ class ToolAgent:
         measure = arguments.get("measure")
         if measure not in self.catalogue:
             return self._error("rank_places", arguments, self._unknown_measure(measure))
+        if arguments.get("models_agree") and not self.catalogue[measure].has_yearly_models:
+            # CHG-1260: models_agree counts models from their yearly values; for a measure whose published value
+            # those values cannot reproduce (CHG-1253, registry rollup), the counts describe another quantity.
+            why = (PERIOD_MAX_NOTE if not yearly_models_match_published(measure)
+                   else "No model range or model count is given for this measure: no per-model values are published.")
+            return self._error("rank_places", arguments, f"models_agree is not available for {measure}. {why} Rank "
+                                                         "without models_agree and tell the user that no model count "
+                                                         "is given for this measure.")
         level = arguments.get("level") or "district"
         level = {"districts": "district", "blocks": "block"}.get(level, level)
         if level not in ("district", "block"):

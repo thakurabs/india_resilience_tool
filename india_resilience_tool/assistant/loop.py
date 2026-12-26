@@ -51,8 +51,8 @@ from india_resilience_tool.assistant.sites import (BLOCK_NOTE, SiteLocator, same
 from india_resilience_tool.assistant.model_policy import daily_excluded_models
 from india_resilience_tool.assistant.data import Place
 from india_resilience_tool.assistant.planner import (BLOCK_PLACE_TASKS, METRIC_TASKS, PLACE_QUESTIONS,
-                                                     PUBLISHED_PERIODS, SCENARIOS, SINGLE_PLACE_TASKS, Plan, Planner,
-                                                     Turn)
+                                                     PUBLISHED_PERIODS, SCENARIOS, SINGLE_PLACE_TASKS,
+                                                     YEARLY_MODEL_TASKS, Plan, Planner, Turn)
 from india_resilience_tool.assistant.rules import rules_for
 from india_resilience_tool.data.daily_climate import DailyClimateReader
 
@@ -447,6 +447,13 @@ class Assistant:
         if task == "compare_periods":
             plan.compare_scenario, plan.compare_period = DEFAULTS["baseline_scenario"], DEFAULTS["baseline_period"]
             plan.origins["compare_period"] = Choice(plan.compare_period, DEFAULT)
+        if task in YEARLY_MODEL_TASKS:
+            # CHG-1260: the planner's own rule, which this path skipped; spatial agreement ran on the SPI
+            # longest-spell measures after CHG-1253 had cleared their per-model flag (live check 2026-12-26, A1/A3).
+            missing = [m.slug for m in plan.metrics if not m.has_yearly_models]
+            if missing:
+                return None, [f"{', '.join(missing)}: no per-model values describe the published value, so task "
+                              f"{task} cannot run for it"]
         errors = self.planner._selection_errors(plan, plan.metrics) if plan.metrics else []
         return (None, errors) if errors else (plan, [])
 
