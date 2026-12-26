@@ -90,7 +90,8 @@ conversation has block results; then it is asked about (CHG-1235). Five district
 code-written line naming the other places, unless the user's words point only to this place's state (a block: its
 district), it was offered as one of several in an earlier turn, or the line was already given (CHG-1257; the
 offered and noted ids go through `export_state`). A `rank_places` area may be a district id from `find_places`; a block
-id is refused with its district and state named (CHG-1261).
+id is refused with its district and state named (CHG-1261). `find_places` refuses a state that is not published, naming
+the state of a district given in its place (CHG-1262).
 
 ### Guardrails
 

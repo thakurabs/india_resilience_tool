@@ -1033,6 +1033,15 @@ class ToolAgent:
                                "Give names (a list of place names) or sites (name, lat, lon as the user wrote them).")
         names = names if isinstance(names, list) else []
         state = self._state(arguments.get("state"))
+        raw_state = str(arguments.get("state") or "").strip()
+        if state is None and raw_state.casefold() not in _NO_STATE:
+            # CHG-1262: an unknown state was ignored and every state searched (live check 2026-12-26: inkling passed
+            # state "Banda", got three Mahuva blocks and asked a question the user's words had answered).
+            districts, _ = self._matches(raw_state, None, "district")
+            hint = (f"It is the name of a district in {', '.join(sorted({d.state for d in districts}))}: give that "
+                    "state, or leave state out." if districts else
+                    "Give a state's full published name (for example Uttar Pradesh, not UP), or leave state out.")
+            return self._error("find_places", arguments, f"\"{raw_state}\" is not a published state. {hint}")
         level = {"districts": "district", "blocks": "block"}.get(str(arguments.get("level") or ""), arguments.get("level"))
         level = level if level in ("district", "block", "any") else "any"
         results = []

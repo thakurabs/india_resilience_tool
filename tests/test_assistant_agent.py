@@ -1838,3 +1838,25 @@ def test_a_ranking_area_may_be_a_district_id(bundle: Path) -> None:
                      "(Nagpur) or state (Alpha) as area.")
     assert "is a district: to rank inside it use level block" in agent.run_tool(
         "rank_places", {"measure": SLUG, "area": "alpha|nagpur"}).error
+
+
+@pytest.mark.parametrize("state, expected", [
+    ("Wardha", '"Wardha" is not a published state. It is the name of a district in Alpha: give that state, or leave '
+               'state out.'),
+    ("Akola", '"Akola" is not a published state. It is the name of a district in Alpha, Beta: give that state, or '
+              'leave state out.'),
+    ("AL", '"AL" is not a published state. Give a state\'s full published name (for example Uttar Pradesh, not UP), '
+           'or leave state out.'),
+])
+def test_find_places_refuses_a_state_that_is_not_published(bundle: Path, state: str, expected: str) -> None:
+    # CHG-1262, regression guard for the live check of 2026-12-26 (B5, inkling): find_places ignored state "Banda"
+    # and searched every state.
+    agent, _ = _agent(bundle, [])
+    assert agent.run_tool("find_places", {"names": ["Nagpur"], "state": state}).error == expected
+
+
+def test_find_places_still_takes_all_india_and_close_state_spellings(bundle: Path) -> None:
+    agent, _ = _agent(bundle, [])
+    for state in ("India", "all india", "", "Alphaa"):
+        outcome = agent.run_tool("find_places", {"names": ["Nagpur"], "state": state})
+        assert outcome.error is None and outcome.payload["results"][0]["status"] == "found", state

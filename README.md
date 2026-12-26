@@ -444,7 +444,9 @@ refuses `models_agree` for a measure without per-model values (the SPI longest-s
 `plan_from_spec` applies the planner's rule that per-model tasks need them: the live check of 2026-12-26 found model
 shortlist counts still given for those measures beside the note that no model count is given; CHG-1261: a
 `rank_places` area may be a published district id, as `find_places` gives them; before, "uttar pradesh|banda" was refused
-as not a published state or district, and a block id now gets an error naming its district and state).
+as not a published state or district, and a block id now gets an error naming its district and state; CHG-1262: `find_places` refuses a state that is not
+published, naming the state of a district given in its place ("Banda" is a district in Uttar Pradesh), where it had
+searched every state instead).
 Five measures run the other way (a lower value means more hazard: the aridity ratio and four winter-cold measures).
 The prompt's measure list marks them, and any result containing one says so under the reply (CHG-1217). Code validates each call, runs the existing computations
 and returns the result with its code-written finding and disclosures. The model writes the reply, and code
