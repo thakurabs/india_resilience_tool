@@ -1819,3 +1819,22 @@ def test_plan_from_spec_applies_the_per_model_rule_of_the_planner(bundle: Path) 
     plan, errors = agent.assistant.plan_from_spec(spec, extra_tasks=extra)
     assert plan is None and errors == [f"{SLUG}: no per-model values describe the published value, so task "
                                        "spatial_agreement cannot run for it"]
+
+
+def test_a_ranking_area_may_be_a_district_id(bundle: Path) -> None:
+    # CHG-1261, regression guard for persona run g1q PD-03: rank_places refused the id find_places had given
+    # ("uttar pradesh|banda" is not a published state or district) and the model spent two calls on it.
+    from test_assistant_loop import _write_blocks
+    _write_blocks(bundle)
+    agent, _ = _agent(bundle, [])
+    by_id = agent.run_tool("rank_places", {"measure": SLUG, "area": "alpha|nagpur", "level": "block"})
+    by_name = agent.run_tool("rank_places", {"measure": SLUG, "area": "Nagpur", "level": "block"})
+    assert by_id.error is None and by_id.result.rows == by_name.result.rows
+    pooled = agent.run_tool("rank_places", {"measure": SLUG, "areas": ["alpha|nagpur", "alpha|wardha"],
+                                            "level": "block"})
+    assert pooled.error is None and [r["block"] for r in pooled.result.rows] == ["W1", "N2", "N1", "N3"]
+    block = agent.run_tool("rank_places", {"measure": SLUG, "area": "alpha|nagpur|n1", "level": "block"}).error
+    assert block == ("N1 block, Nagpur district, Alpha is a block, not an area to rank in: give its district "
+                     "(Nagpur) or state (Alpha) as area.")
+    assert "is a district: to rank inside it use level block" in agent.run_tool(
+        "rank_places", {"measure": SLUG, "area": "alpha|nagpur"}).error

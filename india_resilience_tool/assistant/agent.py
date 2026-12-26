@@ -1832,7 +1832,9 @@ class ToolAgent:
                 else:
                     note = self._reading_note(state=state)
             else:
-                matches, options = self._matches(area, None, "district")
+                matches, options = self._area_districts(area)
+                if isinstance(matches, str):
+                    return self._error("rank_places", arguments, matches)
                 if len(matches) != 1:
                     if matches:
                         message = (f"\"{area}\" matches several districts: "
@@ -1859,6 +1861,22 @@ class ToolAgent:
         return self._run_plan("rank_places", arguments, spec, slots, question, chosen=tuple(chosen), limit=limit,
                               place_note=note)
 
+    def _area_districts(self, area: str) -> tuple[Any, list[dict[str, str]]]:
+        """(districts matching a ranking area, options), or (an error, []) for a block id (CHG-1261).
+
+        A published district id is that district: find_places gives ids and the model passes them on, but area was
+        matched only as a name, so "uttar pradesh|banda" was refused as "not a published state or district" (persona
+        run g1q PD-03, two wasted calls). A block id is not an area.
+        """
+        key = area.strip().casefold()
+        if key in self._district_keys:
+            return [self._district_keys[key]], []
+        block = self._blocks_by_key().get(key)
+        if block is not None:
+            return (f"{block.label} is a block, not an area to rank in: give its district ({block.district}) or "
+                    f"state ({block.state}) as area."), []
+        return self._matches(area, None, "district")
+
     def _rank_area(self, area: str, level: str) -> Any:
         """One area of a pooled ranking (CHG-1230): ((state, district key or None), reading note), or an error.
 
@@ -1870,7 +1888,9 @@ class ToolAgent:
             note = (f"I read \"{area}\" as {state}." if state.casefold() != area.casefold()
                     else self._reading_note(state=state))
             return (state, None), note
-        matches, options = self._matches(area, None, "district")
+        matches, options = self._area_districts(area)
+        if isinstance(matches, str):
+            return matches
         if len(matches) == 1:
             if level != "block":
                 return f"{matches[0].label} is a district: to rank inside districts use level block."
