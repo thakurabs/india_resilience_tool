@@ -1,11 +1,14 @@
-# SENSITIVITY RUN (CHG-0961, user ruling 2026-11-24): identical to national_india.yml (v6 settings)
-# except that DeltaDTM is lowered/raised by a correction field fitted to ICESat-2 lowland heights
-# (GLL_DTM v2), built by tools.coastal.build_terrain_adjustment. Not the main result.
-change_id: CHG-0961
+# SENSITIVITY RUN (CHG-0961, user ruling 2026-11-24; v8 settings since CHG-1259): identical to
+# national_india.yml except that DeltaDTM is lowered/raised by a correction field fitted to ICESat-2
+# lowland heights (GLL_DTM v2), built by tools.coastal.build_terrain_adjustment. Not the main result.
+change_id: CHG-1259
 # National static coastal run: every coastal state and union territory in one go.
 # Paths are relative to this file. Settings are identical to the Odisha pilot and
 # the Kerala test; only the tiles, states and Lakshadweep proxies are new.
-work_dir: ../../scratch/coastal/national_india_20261124_v6_terrain
+work_dir: ../../scratch/coastal/national_india_20261225_v8_terrain
+# CHG-1254: only tiles whose water levels changed since the v6 sensitivity run (Gujarat) are
+# flooded again; the other tiles are copied. Remove this line for a full run.
+reuse_run: ../../scratch/coastal/national_india_20261124_v6_terrain
 # Per-tile inputs are shared across states and reused, never overwritten.
 sources_dir: ../../scratch/coastal/national_sources
 admin_dir: ../../../irt_data
@@ -61,7 +64,6 @@ rate_m_per_km: 0.0
 # used the highest reachable surface, which let the head-of-Bay level spread onto
 # lower-level coast (21.5% of yearly-high-water land, 10.6% of the lower estimate).
 flood_mode: local_level
-terrain_adjustment: ../../scratch/coastal/dem_test/terrain_adjustment_gll_v1.tif
 # CHG-0957 (user ruling 2026-11-23): each cell's own level is a smooth blend of the
 # COAST-RP points within 1 deg (weak extension to 2 deg), not its single nearest point,
 # which drew straight steps at the borders between points' areas in v5
@@ -79,6 +81,7 @@ local_level_k: 48
 exclude_points:
   18310: "Hooghly estuary; COAST-RP RP1 1.42 m vs INCOIS Diamond Harbour tide 2.57 m; MSL offset 0.43 m"
   18312: "Hooghly estuary (Diamond Harbour); COAST-RP RP1 1.42 m vs INCOIS tide 2.57 m; MSL offset 0.65 m"
+terrain_adjustment: ../../scratch/coastal/dem_test/terrain_adjustment_gll_v1.tif
 depth_threshold_m: 0.10
 # 1995-2014 minus 1993-2012 mean-sea-level epoch term, from the Paradip GTSM
 # annual means (CHG-0799 receipt: 0.6580520 - 0.6541520 m). Applied uniformly.
@@ -116,6 +119,46 @@ proxy_points:
         Chetlat: [11.69, 72.71]
         Bitra: [11.60, 72.18]
 incois: incois_esl100_baseline_2025.yml
+# CHG-1254 (user ruling 2026-12-24): COAST-RP's tide model misses the amplification inside the
+# Gulf of Khambhat (Bhavnagar RP1 2.91 m against a highest tide of 5.22 m). The yearly level
+# is raised to the measured highest tide above mean sea level, interpolated by latitude along
+# each shore, and the 100-year lower level rises by the same amount. The upper estimate does not change.
+# Pipavav, Daman, Hazira: highest level minus mean level measured in 2014 (Mitra, Sanil Kumar &
+# Jena 2020, Oceanologia 62:443-459, Table 1; Pipavav six months). Bhavnagar: INCOIS TR-04(2025)
+# highest tide (measured 2014 maximum 5.84 m, which includes weather). Nothing measured further north.
+tide_corrections:
+  - name: Gulf of Khambhat
+    box: [71.5, 20.4, 73.2, 22.6]
+    shores:
+      - {name: west, lon: [71.5, 72.4], levels: {20.92: 2.38, 21.84: 5.22}}
+      - {name: east, lon: [72.4, 73.2], levels: {20.41: 3.44, 21.09: 4.23, 21.84: 5.22}}
+  # CHG-1256: the same in the Gulf of Kutch, 0.3-0.6 m from the mouth inwards. Highest tide = the
+  # sum of the four main constituents: M2 where its contours meet each shore, S2, K1 and O1, read from
+  # Shetye (1999), Cont. Shelf Res. 19:1771-1782, Fig. 2a. At Mundra it gives 3.05 m against the port's
+  # highest astronomical tide of 3.0 m. Mumbai's gap (below) does not hold this tide, so the upper
+  # estimate rises too.
+  - name: Gulf of Kutch
+    box: [68.6, 22.3, 70.6, 23.2]
+    in_upper_gap: false
+    shores:
+      - {name: north, lon: [68.6, 70.6], lat: [22.65, 23.2], axis: lon, levels: {68.60: 1.70, 68.73: 1.80, 68.97: 1.91, 69.16: 2.08, 69.31: 2.23, 69.38: 2.35, 69.44: 2.49, 69.50: 2.62, 69.56: 2.75, 69.62: 2.88, 69.69: 3.01, 69.79: 3.14, 69.91: 3.26, 70.05: 3.39, 70.14: 3.50}}
+      - {name: south, lon: [68.9, 70.6], lat: [22.3, 22.65], axis: lon, levels: {68.95: 1.70, 69.00: 1.92, 69.09: 2.05, 69.25: 2.21, 69.33: 2.34, 69.43: 2.48, 69.51: 2.62, 69.61: 2.78, 69.70: 2.91, 69.80: 3.04, 69.87: 3.15, 69.92: 3.26, 70.10: 3.30}}
+# CHG-1256: cells that the blend would otherwise give levels from the wrong side of a peninsula. Found
+# by following the water's route to every flooded cell of India (evidence/national_india_20261225_v8);
+# nowhere else is affected. Edges lie on the Kutch hills, the Saurashtra neck and the open Rann.
+level_regions:
+  - {name: Banni and western Great Rann (water from Kori Creek), box: [68.8, 23.35, 70.38, 24.7], points_box: [67.5, 23.1, 68.8, 24.6]}
+  - {name: Little Rann and eastern Great Rann (water from the Gulf of Kutch), box: [70.38, 22.9, 72.0, 24.7], points_box: [69.0, 22.2, 70.6, 23.2]}
+# CHG-1254 (same ruling; replaces the 2026-11-07 "leave as published"): 2.31 m of Bhavnagar's
+# 2.38 m gap is that tide error, which the open coast does not have (measured tide at Pipavav agrees
+# with COAST-RP). Saurashtra and Kutch take Mumbai's gap; the Gulf's west shore goes from
+# Mumbai's gap at Pipavav to Bhavnagar's at Bhavnagar, so there is no step.
+gap_overrides:
+  - {name: Saurashtra and Kutch, box: [67.5, 20.4, 71.5, 24.6], gauge_by_lat: {20.4: Mumbai}}
+  - {name: Gulf of Khambhat west shore, box: [71.5, 20.4, 72.4, 22.6], gauge_by_lat: {20.92: Mumbai, 21.84: Bhavnagar}}
+# CHG-1254: flooded land that the main areas leave out, in columns of its own.
+outside_blocks: {foreign_land: ../../scratch/coastal/basemap_naturalearth/ne_50m_admin_0_countries/ne_50m_admin_0_countries.shp, max_km: 20}
+report_mask_water: true
 slr_master_dir: ../../../irt_data/processed_optimised/metrics/relative_sea_level_change_mm/masters/admin/district
 riverine_extent_dir: ../../../irt_data/processed_optimised/metrics/jrc_flood_extent_rp100/masters/admin/block
 # User ruling 2026-11-07: report the Rann of Kutch salt flats separately (seasonally

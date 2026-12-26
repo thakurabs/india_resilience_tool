@@ -22,8 +22,8 @@ retired inland drop).
 > flood" setting), upper = lower + the INCOIS gap. Terrain: DeltaDTM, checked against ICESat-2 lidar
 > and kept (CHG-0958). Details and the reasons for each change: the method document.
 
-Status: **screening results for review. Not published, not presented.** Presentation
-and publication remain deferred (user decision, 6 November 2026).
+Status: **screening results for review. Not published.** The final map will show the lower estimate only (user decision,
+26 December 2026; see Open items). Publication remains deferred (user decision, 6 November 2026).
 
 ## What was run
 
@@ -94,7 +94,7 @@ Flooded land, km² (depth ≥ 0.10 m), Rann of Kutch excluded. Run `national_ind
 | State / UT | Yearly high water | Lower, today | Upper, today | Lower, 2050 SSP5-8.5 | Upper, 2050 SSP5-8.5 | Sensitivity: lower, today |
 |---|---:|---:|---:|---:|---:|---:|
 | West Bengal | 10,849 | 12,734 | 13,717 | 13,015 | 13,929 | 12,947 |
-| Gujarat | 2,443 | 6,902 | 10,365 | 7,547 | 11,055 | 5,908 |
+| Gujarat | 2,443 | 6,902 | 10,365 | 7,547 | 11,055 | 7,367 |
 | Odisha | 3,364 | 4,387 | 6,006 | 4,793 | 6,266 | 3,449 |
 | Andhra Pradesh | 1,702 | 2,559 | 4,902 | 3,142 | 5,437 | 1,398 |
 | Kerala | 1,094 | 1,204 | 2,252 | 1,493 | 2,439 | 1,926 |
@@ -106,7 +106,7 @@ Flooded land, km² (depth ≥ 0.10 m), Rann of Kutch excluded. Run `national_ind
 | Puducherry | 17 | 28 | 74 | 41 | 88 | 68 |
 | Dadra, Nagar Haveli, Daman & Diu | 14 | 16 | 23 | 17 | 25 | 15 |
 | Lakshadweep | 1 | 1 | 8 | 2 | 11 | 1 |
-| **India** | **21,631** | **30,425** | **41,698** | **33,082** | **44,010** | **29,856** |
+| **India** | **21,631** | **30,425** | **41,698** | **33,082** | **44,010** | **31,315** |
 
 India, all scenarios (km², Rann excluded; people in millions, WorldPop 2025, placed on land cells, CHG-1253):
 
@@ -151,25 +151,24 @@ India lower estimate. Kerala is the exception: rice fields in Kuttanad are left 
   Kerala coast (+0.65 m) and over the Kutch creeks and Great Rann salt flats (+0.5 to +1.0 m). It is
   still the most accurate open terrain model tested (`evidence/dem_test_20261124/README.md`).
 
-### Terrain sensitivity run (CHG-0961)
+### Terrain sensitivity run (CHG-0961; repeated on v8 settings, CHG-1259)
 
-*Made with v6 and compared with v6; not repeated for v7 or v8. The Gujarat comparison is therefore out of date.*
-
-The same run with DeltaDTM lowered or raised by a smooth correction fitted to the ICESat-2 lowland
-heights (`national_india_20261124_v6_terrain`, `examples/coastal/national_india_terrain_sensitivity.yml`).
-Nationally it changes little: lower estimate today +4% (29,856 km²), yearly high water +6%
-(22,354 km²), people at the annual level 24.3 M. By state it swings widely (lower estimate today):
-Andhra Pradesh −45%, Odisha −21%; Puducherry +146%, Karnataka +130%, Goa +92%, Tamil Nadu +91%,
-Andaman & Nicobar +91%, Kerala +60%, Gujarat +15%; West Bengal +2%.
+The v8 run with DeltaDTM lowered or raised by a smooth correction fitted to the ICESat-2 lowland heights
+(`national_india_20261225_v8_terrain`, `examples/coastal/national_india_terrain_sensitivity.yml`; evidence
+`evidence/national_india_20261225_v8_terrain/`). Nationally it changes little: lower estimate today +3% (31,315 km²),
+upper +2% (42,519 km²), yearly high water +6% (22,896 km²); people 32.2 M in the lower estimate (v8: 30.2 M) and 24.4 M at
+yearly high water (21.5 M). By state it swings widely (lower estimate today): Andhra Pradesh −45%, Odisha −21%;
+Puducherry +146%, Karnataka +130%, Goa +92%, Tamil Nadu +91%, Andaman & Nicobar +91%, Kerala +60%, Maharashtra +9%,
+Gujarat +7%, West Bengal +2%. Only Gujarat differs from the first sensitivity run (it was +15% against v6). Its small total
+hides opposite changes: Kachchh gains 597 km² and Bhavnagar loses 107 km².
 
 **It is not adopted.** Scored against land that Landsat has regularly seen wet (JRC Global Surface
-Water, yearly-high-water extent, Rann excluded), it agrees *less* well than v6 almost everywhere
-(critical success index v6 / sensitivity: Cauvery 0.24 / 0.12, Kerala 0.30 / 0.21, Odisha 0.16 /
-0.11, Andhra 0.18 / 0.15, Goa–Karnataka 0.11 / 0.06, Kutch 0.49 / 0.47;
-`evidence/dem_test_20261124/gsw_test_runs.csv`). The 1 km lidar correction is too coarse for 30 m
+Water, yearly-high-water extent, Rann excluded), it agrees less well than v8 in eight of ten regions and about
+equally in the Gulf of Khambhat and West Bengal (critical success index v8 / sensitivity: Kutch 0.51 / 0.46, Kerala 0.30 / 0.21, Cauvery 0.24 / 0.12, Andhra 0.18 / 0.15,
+Gulf of Khambhat 0.17 / 0.17, Odisha 0.16 / 0.11, Goa–Karnataka 0.11 / 0.06). The 1 km lidar correction is too coarse for 30 m
 flooding: it raises tidal flats together with higher farmland (Odisha, Andhra) and lowers whole
 plantation landscapes (Cauvery, Kerala). It is reported as a range: **the states whose results
-depend most on terrain error are Tamil Nadu, Kerala, Goa, Karnataka and Puducherry (possibly
+depend most on terrain error are Tamil Nadu, Kerala, Goa, Karnataka, Puducherry and Andaman & Nicobar (possibly
 understated) and Andhra Pradesh and Odisha (possibly overstated).**
 
 ### What changed since v4 (method corrections)
@@ -231,8 +230,8 @@ understated) and Andhra Pradesh and Odisha (possibly overstated).**
   25.0 M), Climate Central (CoastalDEM) 31 M (2.6%; 2050: 36 M). That is **57% of their share**. It was
   27% in v5 and 53% in the first v6 count. The first rise is the Hooghly correction (CHG-0959), which
   lifts yearly levels around Kolkata; the second comes from moving people off open water onto land
-  within each 1 km cell, as Kulp & Strauss do (CHG-1253). The terrain sensitivity run gives 24.3 M
-  (1.67%). (`evidence/national_india_20261225_v8/climate_central_comparison.csv`)
+  within each 1 km cell, as Kulp & Strauss do (CHG-1253). The terrain sensitivity run gives 24.4 M
+  (1.68%). (`evidence/national_india_20261225_v8/climate_central_comparison.csv`)
 - **Map regions** at Climate Central's map setting (100-year + AR6 median, SSP5-8.5, 2050), flooded
   km², v4 / v5 / v6: Kolkata and upper Hooghly (Climate Central shows more) 548 / 369 / **503**;
   Cauvery delta (ours more) 929 / 498 / 505; Puri–Chilika (ours more) 1,244 / 670 / 667; Kerala
@@ -421,7 +420,10 @@ height up to 8 m above the flood level, which points to rain, wet fields or rada
 - **Population:** test LandScan (Climate Central's source) against WorldPop (registration needed).
 - **Unverified sea-level offsets** at Karwar (Karnataka) and Point Calimere (Tamil Nadu): our offset
   dips 0.4–0.5 m below DTU-UH22 there and no bare ground nearby can test it.
-- Presentation and publication: deferred.
+- **Final map: the lower estimate only** (user decision, 26 December 2026). It must be labelled as low-end, for example "Low-end
+  estimate: waves not included, actual flooding could reach further": gauges at Visakhapatnam and Kochi have already exceeded its
+  100-year level. The upper estimate stays in these tables.
+- Publication: deferred, a separately approved step.
 - ~~Kolkata DeltaDTM urban bias~~ (wrong: DeltaDTM is lowest there); ~~Kutch/Khambhat offsets~~
   (open-shore offsets match ICESat-2; the inland residual is radar terrain over salt flats);
   ~~Odisha yearly-high-water extent~~ (terrain confirmed by three models; much of it was v4's
@@ -436,9 +438,9 @@ python -m tools.coastal.review_maps --spec examples/coastal/national_india.yml  
 python -m tools.coastal.webmap --spec examples/coastal/national_india.yml             # ~20 min
 python docs/coastal/evidence/climate_central_comparison_20261107/compare.py scratch/coastal/national_india_20261225_v8/districts.csv docs/coastal/evidence/national_india_20261225_v8/climate_central_comparison.csv
 # runs made before CHG-1253 need their people recounted first: python -m tools.coastal.recount_people --spec <that run's spec> --out <folder>
-# terrain sensitivity (CHG-0961)
+# terrain sensitivity (CHG-0961, CHG-1259)
 python -m tools.coastal.build_terrain_adjustment --spec examples/coastal/national_india.yml --gll <GLL_DTM_v2_220608.tif> --counts <GLL_DTM_v2_220608_counts.tif> --out scratch/coastal/dem_test/terrain_adjustment_gll_v1.tif
-python -m tools.coastal.national_run --spec examples/coastal/national_india_terrain_sensitivity.yml   # 5 h 23 min
+python -m tools.coastal.national_run --spec examples/coastal/national_india_terrain_sensitivity.yml --workers 16   # ~25 min (29 tiles; the rest reused from the v6 sensitivity run)
 ```
 
 Kulp & Strauss extracts (India and World rows) are from Supplementary Data 1 (people,

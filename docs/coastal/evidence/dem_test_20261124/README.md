@@ -127,7 +127,7 @@ sensitivity run `examples/coastal/national_india_terrain_sensitivity.yml`.
 nationally (29,856 against v6's 28,669 km²), but by state from −45% (Andhra Pradesh) to +146%
 (Puducherry) (`terrain_sensitivity_districts.csv`). Against JRC Global Surface Water it agrees less
 well than v6 almost everywhere (`gsw_test_runs.py`, `gsw_test_runs.csv`), so it is reported as a
-range only, not adopted.
+range only, not adopted. Repeated on v8 settings on 25 December 2026 (CHG-1259): `../national_india_20261225_v8_terrain/`.
 
 ## Caveats
 
