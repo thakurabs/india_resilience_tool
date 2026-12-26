@@ -51,6 +51,9 @@ class PlaceSeries:
     short: str
     series: list[Series]
     is_site: bool = False
+    #: CHG-1263: a district whose own blocks are also in the write-up; it is left out of the ordering sentence.
+    holds_listed_blocks: bool = False
+    is_block: bool = False
 
 
 def _num(value: float) -> str:
@@ -76,6 +79,17 @@ def _plural(name: str) -> bool:
 
 def _count(n: int) -> str:
     return _NUMBER_WORDS.get(n, str(n))
+
+
+def _names(names: list[str]) -> str:
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+
+
+def _leaders(items: list[tuple[str, float]], unit: str, show) -> str:
+    """Every place at the top value as shown (one decimal), so a tie is never given to one place (CHG-1263)."""
+    best = max(round(v, 1) for _, v in items)
+    names = [name for name, v in items if round(v, 1) == best]
+    return f"{_names(names)} ({show(best)} {unit}{' each' if len(names) > 1 else ''})"
 
 
 def source_line(sections: list[str], *, method: bool = True) -> str:
@@ -108,11 +122,19 @@ def board_note(title: str, places: list[PlaceSeries], scenario: str, period: str
             text = (f"{name} {'change' if _plural(first.name) else 'changes'} by between {_signed(min(values))} and {_signed(max(values))} {unit} across the "
                     f"{_count(n)} places.")
         sentence = lead + (text if lead else text[:1].upper() + text[1:])
-        if all(v > 0 for v in values):  # as approved: the ordering sentence only when every place rises
-            top = max(changes, key=lambda c: c[1])
-            high = max(changes, key=lambda c: c[2])
-            sentence += (f" The largest increase is at {top[0]} ({_signed(top[1])} {unit}); the highest level is at "
-                         f"{high[0]} ({_num(high[2])} {unit}).")
+        ordered = [c for c, p in zip(changes, places) if not p.holds_listed_blocks]
+        if all(v > 0 for v in values) and len(ordered) > 1:  # as approved: only when every place rises
+            # CHG-1263: ties are all named; a district listed with its own blocks is not ordered against them (g1q
+            # PD-03: "the largest increase is at Banda" beside Banda's blocks, three places tied at +11.2).
+            left_out = [p.short for p in places if p.holds_listed_blocks]
+            if not left_out:
+                among = "The"
+            elif all(p.is_block for p in places if not p.holds_listed_blocks):
+                among = f"Among the {_count(len(ordered))} blocks, the"
+            else:
+                among = f"Leaving out {_names(left_out)}, whose blocks are also listed, the"
+            sentence += (f" {among} largest increase is at {_leaders([(c[0], c[1]) for c in ordered], unit, _signed)};"
+                         f" the highest level is at {_leaders([(c[0], c[2]) for c in ordered], unit, _num)}.")
         sentences.append(sentence)
     header = ["Place"] + [f"{s.name} ({s.units}): {REFERENCE} → {period}" for s in places[0].series]
     rows = [[p.label] + [f"{_num(s.values[REFERENCE])} → {_num(s.values[period])} ({_signed(s.changes[period])})"

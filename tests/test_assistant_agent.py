@@ -1860,3 +1860,44 @@ def test_find_places_still_takes_all_india_and_close_state_spellings(bundle: Pat
     for state in ("India", "all india", "", "Alphaa"):
         outcome = agent.run_tool("find_places", {"names": ["Nagpur"], "state": state})
         assert outcome.error is None and outcome.payload["results"][0]["status"] == "found", state
+
+
+def test_write_up_ordering_names_every_tie_and_leaves_out_a_district_listed_with_its_blocks() -> None:
+    # CHG-1263, regression guard for persona run g1q PD-03 (annex): "the largest increase is at Banda (+11.2)" while
+    # Baberu and Kamasin also rose +11.2, and the district was ordered against its own blocks.
+    from india_resilience_tool.assistant import write_up as wu
+    def place(name, change, level, *, block=False, holds=False):
+        return wu.PlaceSeries(name, name, [wu.Series("Hot nights above 25 °C", "days",
+                                                     {"1990-2010": level - change, "2020-2040": level},
+                                                     {"2020-2040": change})], is_block=block, holds_listed_blocks=holds)
+    banda = place("Banda", 11.2, 141.6, holds=True)
+    blocks = [place("Bisanda", 10.9, 144.6, block=True), place("Baberu", 11.2, 144.3, block=True),
+              place("Kamasin", 11.24, 144.5, block=True)]
+    note = wu.board_note("Annex", [banda, *blocks], "ssp245", "2020-2040", ["5.1"])
+    assert ("Among the three blocks, the largest increase is at Baberu and Kamasin (+11.2 days a year each); the "
+            "highest level is at Bisanda (144.6 days a year).") in note
+    assert "| Banda | 130.4 → 141.6 (+11.2) |" in note  # the district stays in the table
+    mixed = wu.board_note("Annex", [banda, blocks[0], place("Hamirpur", 9.0, 130.0)], "ssp245", "2020-2040", ["5.1"])
+    assert "Leaving out Banda, whose blocks are also listed, the largest increase is at Bisanda" in mixed
+    plain = wu.board_note("Annex", [place("A", 2.0, 10.0), place("B", 1.0, 12.0)], "ssp245", "2020-2040", ["5.1"])
+    assert "The largest increase is at A (+2.0 days a year); the highest level is at B (12.0 days a year)." in plain
+
+
+def test_write_up_marks_a_district_listed_with_its_own_blocks(bundle: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # CHG-1263: the agent marks a district whose own blocks are also listed, and the blocks, before the note is
+    # written (the synthetic blocks do not change between periods, so the ordering sentence itself is tested above).
+    from test_assistant_loop import _write_blocks
+    from india_resilience_tool.assistant import write_up as wu
+    _write_blocks(bundle)
+    seen = {}
+    real = wu.board_note
+    def spy(title, places, *args, **kwargs):
+        seen.update({p.short: (p.is_block, p.holds_listed_blocks) for p in places})
+        return real(title, places, *args, **kwargs)
+    monkeypatch.setattr(wu, "board_note", spy)
+    agent, _ = _agent(bundle, [])
+    _said(agent, "a note on Nagpur district, its blocks N1 and N2, and Wardha")
+    note = agent.run_tool("write_up", {"format": "board_note", "measures": [SLUG],
+                                       "places": ["alpha|nagpur", "alpha|nagpur|n1", "alpha|nagpur|n2", "alpha|wardha"]})
+    assert note.error is None, note.error
+    assert seen == {"Nagpur": (False, True), "N1": (True, False), "N2": (True, False), "Wardha": (False, False)}

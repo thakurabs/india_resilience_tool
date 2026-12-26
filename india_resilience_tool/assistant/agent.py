@@ -1980,6 +1980,11 @@ class ToolAgent:
                                         drought=bool(card and card.family in ("drought", "wet and dry spells"))))
             series_by_place.append((place, wu.PlaceSeries(row_label, site or (place.block or place.district),
                                                           series, is_site=bool(site))))
+        for place, ps in series_by_place:  # CHG-1263
+            ps.is_block = bool(place.block)
+            ps.holds_listed_blocks = not place.block and any(
+                other.block and other.state == place.state and other.district == place.district
+                for other, _ in series_by_place)
         sections = [x for slug in measures for x in terms.metric_sections(slug)] + ["4.2", "4.3"]
         title = str(arguments.get("title") or "").strip()
         title_note = None
