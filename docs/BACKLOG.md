@@ -452,6 +452,18 @@ Related: `BL-0013` (threshold-heavy saturation), `BL-0016` (baseline semantics),
   - Guidance is presented separately from IRT data findings, and the answer states when a document is outdated or does not cover the place.
   - Evaluation questions cover relevance, citation accuracy, refusal when no source applies, and separation from data findings.
 
+### BL-0046 — Ask IRT: charts chosen for the question and drawn by code from tool results
+- `Area`: Ask IRT, data visualisation
+- `Why deferred`: user request, 2026-12-27: the assistant should make the visualisation a situation needs, enough to answer it and no more. Today replies are text and tables only. Phase 1 (reliability of numbers, declines and explanations) comes first.
+- `Dependency / trigger`: after phase 1 closes. Needs a decision on the output medium for each interface (the CLI now, the vendor web app later), since that sets the chart contract.
+- `Done when`:
+  - The model decides whether a chart helps and picks one from a small fixed set tied to the question type: a period trend with both scenarios and the model spread (`change_over_time`), places side by side against 1990-2010 (`compare_places`), a ranked bar with the asked place marked (`rank_places`), two measures against the user's cutoffs (`screen_places`), a profile of changes from 1990-2010 (`place_profile`), and a map of a ranking where the interface can show one.
+  - Code draws every chart from the tool results of the turn, never from numbers the model writes (AE-02, AE-14). Model text on a chart (title, caption) passes the reply checks (CHG-1240 pattern).
+  - Each chart carries the disclosures of the result it draws: units, scenario words, periods as years, median or mean of the models, "not observations", direction for lower-is-more-hazard measures; snapshot and sea-level measures are never drawn as 1990-2010 trends.
+  - Code refuses charts that would mislead or add nothing (a single value, too many bars to read, a trend from one period) and says why; the default is at most one chart per reply, beside the table.
+  - Charts are accessible: a text description written by code from the same data, colour-blind-safe palettes, readable on a phone.
+  - Evaluation: persona traits that ask for or would benefit from a chart; a judge item "chart appropriate and sufficient"; a code check that every plotted value equals a tool value.
+
 ## Icebox
 
 - No items recorded yet.

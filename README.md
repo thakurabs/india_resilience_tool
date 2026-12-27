@@ -481,7 +481,9 @@ question gets the `outside_basics` text instead of an answer from memory (wordin
 CHG-1273: what a measure's values mean for people, work or crops comes only from the cards or the measure's note
 section (the prompt and the `list_measures` instruction say so; Qwen had explained wet-bulb health limits from memory
 and declined questions §5.4.1 answers), and the world-warming record's key is `world_warming` (was `warming_so_far`,
-given for "how much has India warmed").
+given for "how much has India warmed"); CHG-1274: `read_guidance` adds a fixed note to §4.3, which describes the
+web app's ensemble mean: IRT publishes both the mean and the median, and Ask IRT shows the median by default (user,
+2026-12-27, keeping the 2026-11-28 ruling); persona run 6 had PD-07 told the medians were means.
 Five measures run the other way (a lower value means more hazard: the aridity ratio and four winter-cold measures).
 The prompt's measure list marks them, and any result containing one says so under the reply (CHG-1217). Code validates each call, runs the existing computations
 and returns the result with its code-written finding and disclosures. The model writes the reply, and code

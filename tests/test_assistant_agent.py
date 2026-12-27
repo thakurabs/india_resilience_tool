@@ -2125,3 +2125,16 @@ def test_the_cards_link_heat_days_to_heatwave_days_and_heavy_rain_to_river_flood
     for slug in ("pr_max_1day_precip", "pr_max_5day_precip", "r20mm_very_heavy_precip_days", "r95p_very_wet_precip",
                  "r99p_extreme_wet_precip"):
         assert "present-day snapshot" in dict(CARDS_BY_SLUG[slug].related)["jrc_flood_extent_rp100"], slug
+
+
+def test_the_ensemble_section_says_ask_irt_shows_the_median(bundle: Path) -> None:
+    # CHG-1274 regression guard (persona run 6, PD-07 in all three runs): §4.3 says IRT "calculates the ensemble
+    # mean"; the model repeated it while every result said median, and in r6a "corrected" the medians to means.
+    from india_resilience_tool.assistant.catalogue import DEFAULTS
+    agent, _ = _agent(bundle, [])
+    outcome = agent.run_tool("read_guidance", {"section": "4.3"})
+    assert DEFAULTS["statistic"] == "median"
+    assert "Ask IRT shows the median by default" in outcome.payload["ask_irt_note"]
+    assert "follow it over the section" in outcome.payload["instruction"]
+    assert outcome.payload["ask_irt_note"] in outcome.pass_on
+    assert "ask_irt_note" not in agent.run_tool("read_guidance", {"section": "5.3.3"}).payload

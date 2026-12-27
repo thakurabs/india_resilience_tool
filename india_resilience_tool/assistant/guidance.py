@@ -23,6 +23,15 @@ NOTE_PATH = Path(__file__).resolve().with_name("technical_guidance_note_live.md"
 #: A section longer than this is cut at a paragraph boundary, with a marker (the longest, 5.1, is about 9,500).
 MAX_CHARS = 10_000
 
+#: CHG-1274: fixed notes for sections that describe the web app, not what Ask IRT shows. §4.3 says IRT "calculates
+#: the ensemble mean" and the webapp defaults to it; Ask IRT shows the median by default (user ruling 2026-11-28,
+#: kept 2026-12-27, option 1). Persona run 6: after reading §4.3, PD-07 was told in all three runs that the values
+#: were the ensemble mean while every result said median, and in r6a the medians were "corrected" to means.
+SECTION_NOTES: dict[str, str] = {
+    "4.3": ("IRT publishes both the mean and the median of the climate models. Ask IRT shows the median by default, "
+            "or the mean where only the mean is published, and says which under each answer."),
+}
+
 _HEADING = re.compile(r"^(#{2,4})\s+(?:(\d+(?:\.\d+)*)\.?|([A-Z]\.\d+)|Appendix ([A-Z]):)\s+(.*)$")
 
 

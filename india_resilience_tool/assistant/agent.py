@@ -1591,11 +1591,16 @@ class ToolAgent:
                    "instruction": "Answer the user's question from this text only, in plain words. Keep formulas, "
                                   "thresholds and periods as written; do not add facts, numbers or reasons it does "
                                   "not give. If it does not answer the question, say so."}
+        note = guidance.SECTION_NOTES.get(section.id)
+        if note:
+            # CHG-1274: what Ask IRT itself shows, where the section describes the web app's default.
+            payload["ask_irt_note"] = note
+            payload["instruction"] += " ask_irt_note says what Ask IRT's own values are; follow it over the section."
         numbers = NUMBER_RE.findall(f"{text} {cite}".replace(",", ""))
         quoted = [(float(n.replace(",", "")), unit)
                   for _, n, unit in value_claims(normalise(text), unit_pattern(self.value_units))]
         return ToolOutcome(name, arguments, payload, allowed=[abs(float(x)) for x in numbers],
-                           pass_on=[f"Source: {cite}"], quoted=quoted)
+                           pass_on=[f"Source: {cite}", *([note] if note else [])], quoted=quoted)
 
     def _list_measures(self, arguments: dict[str, Any], question: str) -> ToolOutcome:
         """The measure cards for a family or for ids (CHG-1216, phase 1 B3).
