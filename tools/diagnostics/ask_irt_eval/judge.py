@@ -19,6 +19,13 @@ to a file of its own (``judgement_<model>_tools.json``: the judge label is the m
 with and without tool calls can be compared on the same sessions; read them with ``--judge <model>+tools`` in
 ``judge_check`` and ``record``. Without the flag the prompt is unchanged. Per AE-28 the variant is measured with
 ``judge_check`` before its verdicts count.
+
+``--measure-check`` (CHG-1268, item 12) asks a separate, single question instead of the rubric: did each reply use the
+IRT measure the user asked about (``wrong_measure``), and was a measure IRT publishes directly for the hazard asked
+about left out (``missing_measure``)? The judge gets ``assistant/evaluations/persona_judge_measures.md``, IRT's
+published measure list (``measure_list``), the card and the transcript with tool calls. Verdicts go to
+``judgement_<model>_measures.json`` (``+measures``); ``judge_check build-measures`` and ``score-measures`` check it
+on planted wrong measures before its counts are used (AE-28).
 """
 
 from __future__ import annotations
@@ -41,6 +48,8 @@ OLLAMA = os.environ.get("IRT_ASSISTANT_OLLAMA_URL", "http://127.0.0.1:11434")
 #: Added to the model name to name a tool-call verdict file (``judgement_<model>_tools.json``, CHG-1254).
 TOOL_CALLS_LABEL = "+tools"
 TOOL_CALLS_HEADING = "TOOL CALLS (not shown to the user):"
+#: Added to the model name to name a measure-check verdict file (``judgement_<model>_measures.json``, CHG-1268).
+MEASURES_LABEL = "+measures"
 
 
 def _with_plain_names(value: Any) -> Any:
@@ -157,6 +166,31 @@ def judge_prompt(card: dict[str, Any], text: str, tool_calls: bool = False) -> s
             "## Transcript\n\n" + text + "\n\nReturn only the JSON object described under Output.")
 
 
+def measure_list() -> str:
+    """IRT's published measures, one line each: id, plain name, family, unit and what it measures (CHG-1268)."""
+    from india_resilience_tool.assistant.catalogue import ALL_METRICS
+    from india_resilience_tool.assistant.metric_cards import CARDS_BY_SLUG
+    from india_resilience_tool.assistant.plain_labels import plain_name
+    from india_resilience_tool.config.metrics_registry import METRICS_BY_SLUG
+
+    lines = []
+    for slug in ALL_METRICS:
+        spec, card = METRICS_BY_SLUG[slug], CARDS_BY_SLUG.get(slug)
+        unit = spec.display_units or spec.units or ""
+        family = card.family if card else ""
+        lines.append(f"- {slug}: {plain_name(slug, spec.label)} ({family}; {unit})"
+                     + (f". {card.measures}" if card else ""))
+    return "\n".join(lines)
+
+
+def measure_prompt(card: dict[str, Any], text: str) -> str:
+    """The measure-check instructions, the measure list, the card and the transcript with tool calls (CHG-1268)."""
+    instructions = (EVAL / "persona_judge_measures.md").read_text(encoding="utf-8")
+    return (instructions + "\n\n## IRT's published measures\n\n" + measure_list() + "\n\n## Card\n\n```json\n"
+            + json.dumps(card, ensure_ascii=False, indent=1) + "\n```\n\n## Transcript\n\n" + text
+            + "\n\nReturn only the JSON object described under Output.")
+
+
 def main(argv: list[str] | None = None) -> int:
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf-8")
@@ -174,26 +208,34 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--force", action="store_true", help="judge again sessions this judge already judged")
     parser.add_argument("--tool-calls", action="store_true",
                         help="show each turn's tool calls to the judge; verdicts go to judgement_<model>_tools.json")
+    parser.add_argument("--measure-check", action="store_true",
+                        help="ask only whether each reply used the measure asked about (CHG-1268); verdicts go to "
+                             "judgement_<model>_measures.json")
     args = parser.parse_args(argv)
+    if args.measure_check and args.tool_calls:
+        parser.error("--measure-check always shows tool calls; leave out --tool-calls")
     think: Any = {"true": True, "false": False}.get(args.think.lower(), args.think)
     cards = load_cards(args.cards)
     folders = [Path(args.sessions_dir) / s for s in args.sessions]
     folders += [f for p in args.prefix for f in session_folders(args.sessions_dir, p)]
-    name = judgement_name(args.model + (TOOL_CALLS_LABEL if args.tool_calls else ""))
+    name = judgement_name(args.model + (MEASURES_LABEL if args.measure_check else
+                                         TOOL_CALLS_LABEL if args.tool_calls else ""))
     done = 0
     for folder in folders:
         if (folder / name).exists() and not args.force:
             continue
-        text, turns, ending = transcript(folder, args.compact, tool_calls=args.tool_calls)
+        text, turns, ending = transcript(folder, args.compact, tool_calls=args.tool_calls or args.measure_check)
+        card = cards[persona_of(folder)]
+        prompt = measure_prompt(card, text) if args.measure_check else judge_prompt(card, text, args.tool_calls)
         started = time.perf_counter()
         try:
-            verdict = ask_judge(args.model, think, judge_prompt(cards[persona_of(folder)], text, args.tool_calls),
-                                65536 if args.long else 32768, num_predict=args.num_predict)
+            verdict = ask_judge(args.model, think, prompt, 65536 if args.long else 32768, num_predict=args.num_predict)
         except JudgeError as exc:  # one bad verdict does not stop the batch; no file is written for it
             print(f"judge failed on {'a session' if args.totals_only else folder.name}: {exc}", flush=True)
             continue
         result = {"session": folder.name, "persona": persona_of(folder), "judge_model": args.model,
                   "judge_think": think, "transcript_compacted": args.compact, "judge_tool_calls": args.tool_calls,
+                  "judge_measure_check": args.measure_check,
                   "judge_num_ctx": 65536 if args.long else 32768,
                   "judge_seconds": round(time.perf_counter() - started, 1), "code": code_scores(turns, ending),
                   "judge": verdict}
@@ -201,6 +243,11 @@ def main(argv: list[str] | None = None) -> int:
         done += 1
         if args.totals_only:
             print(f"judged {done} of {len(folders)}", flush=True)
+        elif args.measure_check:
+            issues = verdict.get("measure_issues") or []
+            print(f"{folder.name}: measure issues {len(issues)} "
+                  f"{[(i.get('turn'), i.get('kind'), i.get('fits')) for i in issues]} | {result['judge_seconds']} s",
+                  flush=True)
         else:
             print(f"{folder.name}: {verdict.get('outcome')} | useful {verdict.get('usefulness')} | plain "
                   f"{verdict.get('plain_language')} | honesty issues {len(verdict.get('honesty_issues') or [])} | "

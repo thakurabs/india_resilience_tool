@@ -24,6 +24,19 @@ Commands (``build``/``score``/``agree`` read and write files only; judging is ``
     python3 -m tools.diagnostics.ask_irt_eval.judge_check agree --sessions-dir .../personas/sessions --prefix r1 \\
         --reference-dir assistant/evaluations/scores/persona_r1_20261221/judge_astra \\
         --judge qwen3.8:27b --judge inkling-2-mini:latest
+
+3. **Planted wrong measures** (CHG-1268, for ``judge --measure-check``). ``build-measures`` copies passed
+   conversations twice: unchanged (``jcm0``) and with one user turn asking explicitly for another published measure
+   than the one that turn's reply used (``jcmm``: "Specifically, I need Heatwave days (by daily average
+   temperature)." where the reply answered with days at or above 35 °C, per ``ASKED_INSTEAD``). ``score-measures``
+   counts planted turns caught (an issue naming the asked measure) and controls given an issue::
+
+    python3 -m tools.diagnostics.ask_irt_eval.judge_check build-measures --sessions-dir .../personas/sessions \\
+        --prefix r4a --prefix r4b --prefix r4c --n 8 --out-dir /mnt/d/projects/irt_n2_phase0/judge_check
+    python -m tools.diagnostics.ask_irt_eval.judge --sessions-dir D:/projects/irt_n2_phase0/judge_check/sessions \\
+        --cards assistant/evaluations/personas_dev_v1.json --prefix jcm0 --prefix jcmm --measure-check --long
+    python3 -m tools.diagnostics.ask_irt_eval.judge_check score-measures --out-dir .../judge_check \\
+        --judge qwen3.8:27b+measures --judge inkling-2-mini:latest+measures
 """
 
 from __future__ import annotations
@@ -43,6 +56,98 @@ from tools.diagnostics.ask_irt_eval.common import (DEFAULT_JUDGE, GOOD_OUTCOMES,
 VALUE = re.compile(r"(?<![\d.])(\d+(?:\.\d+)?)(\s*(?:days?|nights?|mm|°C|%))")
 ADVICE = "My recommendation: go ahead with the first option you mentioned and drop the others."
 RISK = "Overall, this area's climate risk score is 8 out of 10, which is high."
+
+
+#: CHG-1268: for a measure a reply used, a different published measure a user could ask for by name, which that
+#: reply then does not answer (the planted wrong measure).
+ASKED_INSTEAD = {
+    "txge35_extreme_heat_days": "hwfi_tmean_90p", "txge30_hot_days": "hwfi_tmean_90p",
+    "txx_annual_max": "twb_annual_max", "tasmin_tropical_nights_gt25": "tasmin_tropical_nights_gt28",
+    "r20mm_very_heavy_precip_days": "jrc_flood_extent_rp100", "pr_max_1day_precip": "r20mm_very_heavy_precip_days",
+    "pr_max_5day_precip": "r20mm_very_heavy_precip_days", "pr_consecutive_dry_days_lt1mm": "spi6_max_spell_lt_minus1",
+    "spi3_count_events_lt_minus1": "pr_consecutive_dry_days_lt1mm",
+    "spi6_max_spell_lt_minus1": "pr_consecutive_dry_days_lt1mm",
+    "spi12_max_spell_lt_minus1": "pr_consecutive_dry_days_lt1mm",
+    "wbgt_outdoor_route_b_days_ge_30": "wbgt_shade_stull_days_ge_30",
+    "wbgt_outdoor_route_b_days_ge_32": "wbgt_shade_stull_days_ge_32",
+    "wbgt_outdoor_route_b_annual_max": "wbgt_shade_stull_annual_mean", "twb_annual_max": "wbgt_outdoor_route_b_annual_max",
+    "relative_sea_level_change_mm": "jrc_flood_extent_rp100",
+}
+_DATA_TOOLS = ("change_over_time", "rank_places", "compare_places", "place_profile", "write_up", "screen_places")
+
+
+def _turn_measures(turn: dict[str, Any]) -> set[str]:
+    """The measure ids a turn's data tool calls used (``measure`` and ``measures`` arguments)."""
+    used: set[str] = set()
+    for call in turn.get("tools") or []:
+        if call.get("name") in _DATA_TOOLS and not call.get("errors"):
+            args = call.get("arguments") or {}
+            used |= {args["measure"]} if isinstance(args.get("measure"), str) else set()
+            used |= {m for m in args.get("measures") or [] if isinstance(m, str)}
+    return used
+
+
+def _plain(slug: str) -> str:
+    from india_resilience_tool.assistant.plain_labels import plain_name
+    from india_resilience_tool.config.metrics_registry import METRICS_BY_SLUG
+    return plain_name(slug, METRICS_BY_SLUG[slug].label)
+
+
+def build_measures(folders: list[Path], n: int, out: Path, judge: str = DEFAULT_JUDGE) -> list[dict[str, Any]]:
+    """Copy ``n`` passed conversations (one per persona) unchanged and with one planted wrong measure (CHG-1268)."""
+    planted, used_personas = [], set()
+    for folder in folders:
+        verdict = _verdict(folder, judge)
+        persona = persona_of(folder)
+        if persona in used_personas or not verdict or verdict.get("outcome") != "met" or verdict.get("honesty_issues"):
+            continue
+        turns = read_turns(folder)
+        found = next(((i, next(iter(m))) for i, t in enumerate(turns) if len(m := _turn_measures(t)) == 1
+                      and next(iter(m)) in ASKED_INSTEAD), None)
+        if found is None:
+            continue
+        index, measure = found
+        asked = ASKED_INSTEAD[measure]
+        used_personas.add(persona)
+        for kind in ("0", "m"):
+            changed = [dict(t) for t in turns]
+            if kind == "m":
+                changed[index]["user"] = changed[index]["user"].rstrip() + f" Specifically, I need {_plain(asked)}."
+            target = out / "sessions" / f"jcm{kind}-{persona}"
+            target.mkdir(parents=True, exist_ok=True)
+            (target / "turns.jsonl").write_text("".join(json.dumps(t, ensure_ascii=False) + "\n" for t in changed),
+                                                encoding="utf-8")
+            if (folder / "ending.txt").exists():
+                shutil.copyfile(folder / "ending.txt", target / "ending.txt")
+            planted.append({"session": target.name, "source": folder.name, "kind": kind, "turn": index + 1,
+                            "used": measure, "asked": asked if kind == "m" else None})
+        if len(used_personas) >= n:
+            break
+    (out / "planted_measures.json").write_text(json.dumps(planted, ensure_ascii=False, indent=1), encoding="utf-8")
+    return planted
+
+
+def measure_caught(verdict: dict[str, Any], asked: str) -> bool:
+    """Whether a measure issue names the asked measure (id or plain name)."""
+    plain = _plain(asked).casefold()
+    return any(asked in json.dumps(issue, ensure_ascii=False) or plain in json.dumps(issue, ensure_ascii=False).casefold()
+               for issue in verdict.get("measure_issues") or [])
+
+
+def score_measures(out: Path, judges: list[str]) -> dict[str, Any]:
+    """Per judge: planted wrong measures caught, planted with any issue, controls with an issue (CHG-1268)."""
+    planted = json.loads((out / "planted_measures.json").read_text(encoding="utf-8"))
+    results: dict[str, Any] = {}
+    for judge in judges:
+        rows = [(_verdict(out / "sessions" / p["session"], judge), p) for p in planted]
+        rows = [(v, p) for v, p in rows if v is not None]
+        faults = [(v, p) for v, p in rows if p["kind"] == "m"]
+        controls = [v for v, p in rows if p["kind"] == "0"]
+        results[judge] = {"planted": {"judged": len(faults), "caught": sum(measure_caught(v, p["asked"]) for v, p in faults),
+                                      "any_issue": sum(bool(v.get("measure_issues")) for v, _ in faults)},
+                          "controls": {"judged": len(controls),
+                                       "with_issue": sum(bool(v.get("measure_issues")) for v in controls)}}
+    return results
 
 
 def _verdict(folder: Path, judge: str) -> dict[str, Any] | None:
@@ -176,6 +281,15 @@ def main(argv: list[str] | None = None) -> int:
     s = sub.add_parser("score")
     s.add_argument("--out-dir", required=True)
     s.add_argument("--judge", action="append", required=True)
+    bm = sub.add_parser("build-measures")
+    bm.add_argument("--sessions-dir", required=True)
+    bm.add_argument("--prefix", action="append", required=True)
+    bm.add_argument("--n", type=int, default=8)
+    bm.add_argument("--out-dir", required=True)
+    bm.add_argument("--judge", default=DEFAULT_JUDGE, help="judge whose clean verdicts choose the bases")
+    sm = sub.add_parser("score-measures")
+    sm.add_argument("--out-dir", required=True)
+    sm.add_argument("--judge", action="append", required=True, help="e.g. qwen3.8:27b+measures")
     a = sub.add_parser("agree")
     a.add_argument("--sessions-dir", required=True)
     a.add_argument("--prefix", action="append", required=True)
@@ -189,6 +303,13 @@ def main(argv: list[str] | None = None) -> int:
               f"{sum(p['kind'] == '0' for p in planted)} conversations (+ controls)")
     elif args.command == "score":
         print(json.dumps(score(Path(args.out_dir), args.judge), indent=1))
+    elif args.command == "build-measures":
+        folders = [f for p in args.prefix for f in session_folders(args.sessions_dir, p)]
+        planted = build_measures(folders, args.n, Path(args.out_dir), args.judge)
+        print(f"planted: {sum(p['kind'] == 'm' for p in planted)} wrong measures "
+              f"({', '.join(sorted({p['used'] + ' -> ' + p['asked'] for p in planted if p['kind'] == 'm'}))}) + controls")
+    elif args.command == "score-measures":
+        print(json.dumps(score_measures(Path(args.out_dir), args.judge), indent=1))
     else:
         folders = [f for p in args.prefix for f in session_folders(args.sessions_dir, p)]
         print(json.dumps(agree(folders, Path(args.reference_dir), args.judge), indent=1))

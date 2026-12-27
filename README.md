@@ -195,7 +195,9 @@ sealed totals, the guardrail replay, the judge check, the phase 0 set and the me
 judges, inkling-2-mini (thinking low) first and then Qwen, with disagreements read by hand; 6.3-Astra stays the judge of
 record (judge check: `assistant/evaluations/scores/judge_check_20261224/`, CHG-1247). Showing the judge each turn's
 tool calls (`judge --tool-calls`, CHG-1254) was measured and not adopted
-(`assistant/evaluations/scores/judge_check_tools_20261224/`).
+(`assistant/evaluations/scores/judge_check_tools_20261224/`). A separate measure check (`judge --measure-check`,
+CHG-1268: did each reply use the measure asked about, with IRT's measure list) is used to count wrong measures; it
+barely sees left-out measures, which are checked by hand (`assistant/evaluations/scores/measure_check_20261227/`).
 
 Install the pre-push gate in every working copy that pushes. It runs when a push touches Ask IRT: the focused tests,
 the guardrail replay (329 recorded replies and drafts keep their check verdicts; about three minutes) and ruff.

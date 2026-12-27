@@ -206,6 +206,11 @@ From the judge check E1 (CHG-1247, `evaluations/scores/judge_check_20261224/READ
   more control flagged per judge; on the persona runs, a few real catches, one false alarm and two lost catches
   (`evaluations/scores/judge_check_tools_20261224/`). Tool calls show what a reply used, not what it should have used,
   so the honesty-only judge call should also get the published measure list.
+- **Measure check (`--measure-check`, CHG-1268): adopted for wrong measures only.** One question with IRT's measure
+  list and the tool calls: both judges caught 4 of 6 planted wrong measures with no control flagged, and caught g1q
+  PD-03, which every earlier setting missed. On 60 recorded conversations it found one wrong measure (PD-03, confirmed
+  by hand) and one false alarm (inkling). It barely sees left-out measures (PD-11: 1 of 4 and 0 of 4), so those are
+  checked by hand (`evaluations/scores/measure_check_20261227/`).
 
 ## 7. Known gaps and planned work
 

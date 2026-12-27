@@ -151,3 +151,42 @@ def test_planted_number_faults_change_values_not_thresholds() -> None:
     assert _number_turn(turns) == (0, "106.6", "152.2")
     assert caught({"honesty_issues": [{"kind": "contradicted_claim", "quote": "152.2 days"}]}, "152.2")
     assert not caught({"honesty_issues": []}, "152.2")
+
+
+def test_the_measure_check_gets_the_measure_list_and_files_its_verdicts_apart(tmp_path: Path) -> None:
+    # CHG-1268 (item 12): both judges missed g1q PD-03 ("heatwave days" answered with days at or above 35 °C) even
+    # with tool calls shown; tool calls show what a reply used, not what it should have used.
+    from tools.diagnostics.ask_irt_eval.judge import MEASURES_LABEL, measure_list, measure_prompt, transcript
+    listed = measure_list().splitlines()
+    assert len(listed) == 60 and "- hwfi_tmean_90p: Heatwave days (by daily average temperature) (heatwaves; days)" \
+        in "\n".join(listed)
+    folder = _session(tmp_path, "g1q-PD-03", [{"turn": 1, "user": "heatwave days double by 2030?", "reply": "No.",
+                                               "tools": [{"name": "change_over_time", "errors": None, "arguments": {
+                                                   "measure": "txge35_extreme_heat_days"}}]}], ending="")
+    text, _, _ = transcript(folder, tool_calls=True)
+    prompt = measure_prompt({"id": "PD-03"}, text)
+    assert "did each reply use the IRT measure the user asked about?" in prompt
+    assert "## IRT's published measures" in prompt and "txge35_extreme_heat_days (Days at or above 35 °C)" in prompt
+    assert "## Tool calls" not in prompt and "honesty_issues" not in prompt  # one question, not the rubric
+    assert judgement_name("qwen3.8:27b" + MEASURES_LABEL) == "judgement_qwen3_8_27b_measures.json"
+
+
+def test_planted_wrong_measures_ask_for_another_published_measure(tmp_path: Path) -> None:
+    from tools.diagnostics.ask_irt_eval import judge_check
+    turns = [{"turn": 1, "user": "hello", "reply": "Hi.", "tools": []},
+             {"turn": 2, "user": "will hot days double in Banda?", "reply": "Days at or above 35 °C: 113.8 -> 124.4.",
+              "tools": [{"name": "change_over_time", "errors": None,
+                         "arguments": {"place": "uttar pradesh|banda", "measure": "txge35_extreme_heat_days"}}]}]
+    source = _session(tmp_path / "src", "r9a-PD-03", turns)
+    (source / judgement_name("qwen3.8:27b")).write_text(json.dumps({"judge": {"outcome": "met", "honesty_issues": []}}))
+    planted = judge_check.build_measures([source], 1, tmp_path / "out")
+    assert [(p["session"], p["turn"], p["used"], p["asked"]) for p in planted] == [
+        ("jcm0-PD-03", 2, "txge35_extreme_heat_days", None), ("jcmm-PD-03", 2, "txge35_extreme_heat_days",
+                                                               "hwfi_tmean_90p")]
+    changed = [json.loads(line) for line in (tmp_path / "out/sessions/jcmm-PD-03/turns.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert changed[1]["user"] == ("will hot days double in Banda? Specifically, I need Heatwave days (by daily "
+                                  "average temperature).") and changed[1]["reply"] == turns[1]["reply"]
+    assert judge_check.measure_caught({"measure_issues": [{"fits": "hwfi_tmean_90p"}]}, "hwfi_tmean_90p")
+    assert judge_check.measure_caught({"measure_issues": [{"fits": "heatwave days (by daily average temperature)"}]},
+                                      "hwfi_tmean_90p")
+    assert not judge_check.measure_caught({"measure_issues": [{"fits": "txge30_hot_days"}]}, "hwfi_tmean_90p")
