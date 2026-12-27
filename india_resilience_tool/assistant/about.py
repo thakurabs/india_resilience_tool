@@ -25,9 +25,13 @@ class Record:
     label: str
     text: str
     sections: tuple[str, ...] = ()
+    #: CHG-1272: an outside source (IPCC, Paris Agreement, MoES) cited instead of the note, for climate basics.
+    source: str = ""
 
     def citation(self) -> str:
-        """The approved citation form (user, 2026-12-23), or '' for a record with no note sections."""
+        """The approved citation form (user, 2026-12-23), the outside source, or '' when there is neither."""
+        if self.source:
+            return self.source
         if not self.sections:
             return ""
         marks = ", ".join(f"§{s}" if s[0].isdigit() else s for s in self.sections)
@@ -42,6 +46,67 @@ ABOUT = Record(
     "of Telangana, Shri Mallu Bhatti Vikramarka. It shows how climate hazards may change across India, for every "
     "state and union territory (36), district (784) and block (7,137). It publishes 60 measures of heat, humid heat "
     "and heat stress at work, cold, rain, drought, river flooding and sea level.")
+
+#: CHG-1272: climate science basics, wording approved by the user on 2026-12-27. Each restates its source in plain
+#: words; sources were read on 2026-12-27 (IPCC PDFs downloaded from ipcc.ch; the Paris Agreement text as quoted by
+#: the UN; the India figure from the Ministry's 2021 release as quoted in search results, not read directly: the
+#: user approved it on that basis). General science outside these records gets
+#: ``outside_basics``: never an answer from memory (AE-19 extended).
+_AR6_WG1 = "IPCC Sixth Assessment Report, Working Group I (2021)"
+BASICS: dict[str, Record] = {
+    "climate_change": Record(
+        "What climate change is",
+        "Climate change is a change in the climate that lasts for decades or longer, seen in the average or the "
+        "variability of conditions such as temperature and rainfall. It can have natural causes, such as changes in "
+        "the sun or volcanic eruptions, or human ones: changes to the make-up of the atmosphere or to land use. The "
+        "UN climate convention uses the term for change caused by human activity, on top of natural variation.",
+        source=f"{_AR6_WG1}, Glossary: 'Climate change'"),
+    "weather_climate": Record(
+        "Weather and climate",
+        "Weather is the state of the atmosphere from day to day. Climate is the average weather, or more exactly "
+        "its average and variability over a long period; the usual period is 30 years, as defined by the World "
+        "Meteorological Organization.",
+        source=f"{_AR6_WG1}, Glossary: 'Climate'"),
+    "causes": Record(
+        "What causes current climate change",
+        "The IPCC finds it unequivocal that human influence has warmed the atmosphere, ocean and land, mainly "
+        "through greenhouse gas emissions. Greenhouse gases absorb heat given off by the Earth's surface and send "
+        "part of it back, so less heat escapes to space; more of these gases strengthens this greenhouse effect, "
+        "and the surface and lower atmosphere warm.",
+        source=f"{_AR6_WG1}, Summary for Policymakers A.1; Glossary: 'Greenhouse effect'"),
+    "warming_so_far": Record(
+        "How much the world has warmed",
+        "The world's average surface temperature was 1.09 °C higher in 2011-2020 than in 1850-1900 (likely range "
+        "0.95 to 1.20 °C), with more warming over land (1.59 °C) than over the ocean (0.88 °C). The IPCC's best "
+        "estimate of the warming caused by human activity from 1850-1900 to 2010-2019 is 1.07 °C. These are the "
+        "IPCC's 2021 figures.",
+        source=f"{_AR6_WG1}, Summary for Policymakers A.1.2, A.1.3"),
+    "warming_targets": Record(
+        "The 1.5 °C and 2 °C goals",
+        "Under the Paris Agreement (2015), countries aim to hold the rise in global average temperature to well "
+        "below 2 °C above pre-industrial levels and to pursue efforts to limit it to 1.5 °C. The IPCC found that "
+        "global warming of 1.5 °C and 2 °C will be exceeded during this century unless deep reductions in carbon "
+        "dioxide and other greenhouse gas emissions occur in the coming decades.",
+        source=f"Paris Agreement, Article 2.1(a); {_AR6_WG1}, Summary for Policymakers B.1"),
+    "scenario_likelihood": Record(
+        "How likely the scenarios are",
+        "The IPCC attaches no likelihood to its scenarios: future emissions depend largely on choices about "
+        "population, the economy and energy, so the scenarios are possible futures, not forecasts. It does say that "
+        "the likelihood of very high-emissions scenarios such as SSP5-8.5 is considered low in light of recent "
+        "developments in the energy sector, and that studies of emissions without additional climate policies "
+        "project levels roughly in line with intermediate scenarios such as SSP2-4.5.",
+        source=f"{_AR6_WG1}, Chapter 1, section 1.6.1.4"),
+    "india_warming": Record(
+        "How much India has warmed",
+        "India's average surface air temperature rose by about 0.7 °C over 1901-2018, according to the Ministry of "
+        "Earth Sciences' report Assessment of Climate Change over the Indian Region (2020).",
+        source="Ministry of Earth Sciences, Assessment of Climate Change over the Indian Region (2020)"),
+    "outside_basics": Record(
+        "Other climate science questions",
+        "I can explain only a few climate science basics from reviewed text, and this question is not one of them, "
+        "so I will not improvise an answer. The IPCC's reports (ipcc.ch) are the standard summary of climate "
+        "science. I can show how climate hazards may change across India's states, districts and blocks."),
+}
 
 RECORDS: dict[str, Record] = {
     "about": ABOUT,
@@ -126,4 +191,5 @@ RECORDS: dict[str, Record] = {
     "advice": Record("Advice and recommendations", DECLINE_REASONS["advice"]),
     **{key: Record(TERMS[key].label, TERMS[key].text, TERMS[key].sections)
        for key in ("scenarios", "periods", "baseline", "downscaling")},
+    **BASICS,
 }

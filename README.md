@@ -463,7 +463,21 @@ change only written with "%" and a multiple only followed by a multiplier ("time
 days double, the model had computed "228" itself and the reply was refused; CHG-1269: data results carry
 `related_measures` for the model only, from the metric cards' related pairs, other hazard families first, with two
 new card links (heavy-rain measures to the river-flood snapshot, days at or above 35 °C to heatwave days): the item 12
-measure check found the flood snapshot unmentioned in 4 of 5 PD-11 runs).
+measure check found the flood snapshot unmentioned in 4 of 5 PD-11 runs); CHG-1270: the measure cards for the
+percentile measures (TX90p, TN90p, WSDI, the heatwave measures, R95p, R99p, R95pTOT and R95p variability) state the
+published 1990-2010 reference instead of 1981-2010 and no longer say a move to 1990-2010 is planned (baseline audit
+2026-12-10, row 9), and the SPI cards say 1990-2010 like the SPI record and the Technical Guidance Note (user,
+2026-12-27: the assistant states 1990-2010 everywhere); two recorded PD-07 replies that quoted "calibrated on
+1981-2010" now fail the number check (replay snapshot updated); CHG-1271: `read_guidance` returns one section of the live
+Technical Guidance Note as written, with its citation, for how a measure is calculated or why a method was chosen;
+the text is a snapshot of the live page (`india_resilience_tool/assistant/technical_guidance_note_live.md`, written by
+`tools/docs/snapshot_guidance_note.py`, which adds the live sea-level sections §2.5, §5.6 and A.7 that the repo copy
+lacks), and `list_measures` names each measure's sections (`note_sections`, the subsection for drought, humid heat, WBGT and
+sea level), and a method record from `explain_term` names the sections to read for more (`more_detail`); the tool-schema budget is 7,500
+characters (was 7,000); CHG-1272: `explain_term` also holds a few climate science basics (what climate change is,
+its causes, warming so far, the 1.5 °C and 2 °C goals, weather and climate, how likely the scenarios are, India's
+warming), each citing its IPCC, Paris Agreement or Ministry of Earth Sciences source; any other general science
+question gets the `outside_basics` text instead of an answer from memory (wording approved by the user 2026-12-27).
 Five measures run the other way (a lower value means more hazard: the aridity ratio and four winter-cold measures).
 The prompt's measure list marks them, and any result containing one says so under the reply (CHG-1217). Code validates each call, runs the existing computations
 and returns the result with its code-written finding and disclosures. The model writes the reply, and code

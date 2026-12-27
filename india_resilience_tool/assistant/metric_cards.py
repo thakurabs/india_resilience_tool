@@ -23,7 +23,7 @@ Sources: ``config/metrics_registry.py`` descriptions and ``docs/technical_guidan
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 
 #: Review status for every card until a scientist signs it off.
 DRAFT = "draft"
@@ -46,7 +46,7 @@ class MetricCard:
 _RELATIVE = ("Thresholds are set from each place's own past climate, so the value is near the "
              "percentile's share everywhere in the reference period. It shows change relative to local "
              "conditions, not which place is hottest or coldest.")
-_SPI = ("SPI compares rainfall with each place's own 1981–2010 rainfall distribution. A dry region and a wet "
+_SPI = ("SPI compares rainfall with each place's own 1990–2010 rainfall distribution. A dry region and a wet "
         "region can show the same SPI. It does not include evaporation, soil moisture, groundwater or reservoirs.")
 _WBGT_OUTDOOR = ("Estimated from daily temperature and humidity with solar radiation and wind, bias-corrected "
                  "against the UHE-Daily reference (1985–2014). It is an environmental estimate for an average "
@@ -94,7 +94,7 @@ CARDS: tuple[MetricCard, ...] = (
     MetricCard(
         "tx90p_hot_days_pct", "daytime heat",
         "Percentage of days when the daily maximum temperature is above the local 90th percentile for that "
-        "time of year (1981–2010 reference).",
+        "time of year (1990–2010 reference).",
         ("how much more often unusually hot days occur than in the past", "change in locally unusual heat"),
         "Not for counting 'hot days' as people usually mean it: use the counts of days at or above 30°C or 35°C. "
         "Despite the shared name, this is the share of days that are unusually hot for that place. "
@@ -104,7 +104,7 @@ CARDS: tuple[MetricCard, ...] = (
     MetricCard(
         "wsdi_warm_spell_days", "heatwaves",
         "Days per year inside warm spells: runs of at least 6 days with daily maximum above the local 90th "
-        "percentile (1981–2010 reference).",
+        "percentile (1990–2010 reference).",
         ("how much time is spent in prolonged locally unusual heat", "'warm spells', 'how long hot spells last'"),
         "About runs of hot days; for hot nights use Tropical Nights. "
         "Relative to local climate; a warm spell in a hill district can be much cooler than an ordinary day in the "
@@ -114,7 +114,7 @@ CARDS: tuple[MetricCard, ...] = (
     MetricCard(
         "hwfi_tmean_90p", "heatwaves",
         "Days per year inside heatwave spells: runs of at least 5 days with daily mean temperature above the "
-        "local 90th percentile (1981–2010 reference).",
+        "local 90th percentile (1990–2010 reference).",
         ("time spent in sustained hot spells", "persistence of heat, day and night combined",
          "'heatwave days', 'time spent in warm spells'"),
         "Relative to local climate and not an IMD heatwave declaration. " + _RELATIVE,
@@ -123,7 +123,7 @@ CARDS: tuple[MetricCard, ...] = (
     MetricCard(
         "hwfi_events_tmean_90p", "heatwaves",
         "Number of separate heatwave spells per year: runs of at least 5 days with daily maximum temperature "
-        "above the local 90th percentile (1981–2010 reference).",
+        "above the local 90th percentile (1990–2010 reference).",
         ("how often heatwave episodes occur",),
         "Counts episodes, not their length or intensity. Relative to local climate; not an IMD heatwave declaration.",
         (("hwfi_tmean_90p", "days in spells, based on daily mean"),),
@@ -132,7 +132,7 @@ CARDS: tuple[MetricCard, ...] = (
     MetricCard(
         "hwa_heatwave_amplitude", "heatwaves",
         "Peak daily maximum temperature, in °C, within the year's hottest heatwave spell (spells of at least 5 "
-        "days above the local 90th percentile, 1981–2010 reference).",
+        "days above the local 90th percentile, 1990–2010 reference).",
         ("how intense the worst heatwave of the year gets",),
         "Describes one spell per year; not frequency or duration.",
         (("txx_annual_max", "hottest day of the year, whether or not in a spell"),)),
@@ -163,7 +163,7 @@ CARDS: tuple[MetricCard, ...] = (
     MetricCard(
         "tn90p_warm_nights_pct", "night-time heat",
         "Percentage of nights with daily minimum temperature above the local 90th percentile for that time of "
-        "year (1981–2010 reference).",
+        "year (1990–2010 reference).",
         ("change in locally unusual warm nights",),
         "Not warm spells (runs of hot days): for warm spells use WSDI. "
         "Not a measure of absolute night-time heat. " + _RELATIVE,
@@ -381,7 +381,7 @@ CARDS: tuple[MetricCard, ...] = (
          ("jrc_flood_extent_rp100", "river flooding itself: share of area flooded in a 100-year river flood, a present-day snapshot with no future period"))),
     MetricCard(
         "r95p_very_wet_precip", "extreme rainfall",
-        "Annual rainfall that falls on very wet days (above the local 95th percentile of wet days, 1981–2010), "
+        "Annual rainfall that falls on very wet days (above the local 95th percentile of wet days, 1990–2010), "
         "in mm.",
         ("how much rain comes from locally heavy days",),
         "An amount of rain (mm), not a count of days. "
@@ -392,7 +392,7 @@ CARDS: tuple[MetricCard, ...] = (
     MetricCard(
         "r99p_extreme_wet_precip", "extreme rainfall",
         "Annual rainfall that falls on extremely wet days (above the local 99th percentile of wet days, "
-        "1981–2010), in mm.",
+        "1990–2010), in mm.",
         ("rain from the rarest heavy days",),
         "An amount of rain (mm), not a count of days. Relative to local climate; many years have zero.",
         (("r95p_very_wet_precip", "95th percentile"),
@@ -400,7 +400,7 @@ CARDS: tuple[MetricCard, ...] = (
     MetricCard(
         "r95ptot_contribution_pct", "extreme rainfall",
         "Share of annual wet-day rainfall that comes from very wet days (above the local 95th percentile of wet "
-        "days, 1981–2010), in %.",
+        "days, 1990–2010), in %.",
         ("whether rain is becoming more concentrated in heavy events",),
         "A share; a rising value can coincide with falling total rainfall.",
         (("r95p_very_wet_precip", "the amount in mm"),)),
@@ -509,20 +509,10 @@ CARDS: tuple[MetricCard, ...] = (
         "Only coastal units (within 1 km of the coastline) have values; inland units are blank, not zero."),
 )
 
-#: Metrics still calibrated on 1981–2010 although IRT adopted 1990–2010 as its single reference
-#: period (decision of 2026-06-24, not yet applied in code). Option A of 2026-11-25: cards state
-#: the period actually used and say that it will change.
-PLANNED_REFERENCE_NOTE = ("Calibrated on 1981–2010; IRT plans to move it to its standard 1990–2010 reference "
-                          "period, which will change the values.")
-_OLD_REFERENCE = frozenset({
-    "tx90p_hot_days_pct", "tn90p_warm_nights_pct", "wsdi_warm_spell_days", "hwfi_tmean_90p",
-    "hwfi_events_tmean_90p", "hwa_heatwave_amplitude", "r95p_very_wet_precip", "r95ptot_contribution_pct",
-    "r99p_extreme_wet_precip", "r95p_interannual_variability", "spi3_count_months_lt_minus1",
-    "spi3_count_events_lt_minus1", "spi3_max_spell_lt_minus1", "spi6_count_events_lt_minus1",
-    "spi6_max_spell_lt_minus1", "spi12_count_events_lt_minus1", "spi12_max_spell_lt_minus1",
-})
-CARDS = tuple(replace(card, notes=" ".join(part for part in (card.notes, PLANNED_REFERENCE_NOTE) if part))
-              if card.slug in _OLD_REFERENCE else card for card in CARDS)
+#: CHG-1270: every card states 1990–2010 as its reference, and none says a move is planned. The percentile measures
+#: are published on 1990–2010 (baseline audit 2026-12-10, row 9). For SPI the assistant follows the Technical
+#: Guidance Note's 1990–2010 everywhere (user rulings 2026-12-23 and 2026-12-27), so the "Calibrated on 1981–2010;
+#: IRT plans to move it" note (Option A of 2026-11-25) is gone from all cards.
 
 CARDS_BY_SLUG: dict[str, MetricCard] = {card.slug: card for card in CARDS}
 

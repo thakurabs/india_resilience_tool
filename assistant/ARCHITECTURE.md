@@ -78,7 +78,8 @@ user message
 | `compare_places` | 2-5 named places side by side on 1-4 chosen measures; paired model comparison for two; `with_reference` adds each place's 1990-2010 value and the change | CHG-1214 (B1), CHG-1229 |
 | `change_over_time` | One measure for one place across every period and scenario; model agreement; crossing years for a threshold the user stated; sea level from its own 1995-2014 reference | CHG-1215 (B2), CHG-1231 |
 | `list_measures` | The measure cards (draft wording) by family or id, so the model can match loose wording to a measure | CHG-1216 (B3) |
-| `explain_term` | The reviewed About IRT text and method facts (`about.py`, approved 2026-12-23), each citing the Technical Guidance Note | CHG-1222 (B4) |
+| `explain_term` | The reviewed About IRT text and method facts (`about.py`, approved 2026-12-23), each citing the Technical Guidance Note; climate science basics citing the IPCC, the Paris Agreement or MoES, and `outside_basics` for any other general science question | CHG-1222 (B4), CHG-1272 |
+| `read_guidance` | One section of the live Technical Guidance Note as written (snapshot `technical_guidance_note_live.md`), with its citation; no section: the contents | CHG-1271 |
 | `write_up` | A board note, memo or citizen card written by code from the published values (`write_up.py`; formats approved 2026-12-23), shown below the model's one-line lead-in | CHG-1224 (B6) |
 | `screen_places` | Districts or blocks meeting 2-4 user-stated cutoffs on different measures (`ops.screen_metrics`), with a model-by-model count; cutoffs must be numbers the user wrote | CHG-1223 (B5) |
 
@@ -112,7 +113,8 @@ the state of a district given in its place (CHG-1262).
 3. **Declines stay rulings.** Advice, policy judgements, attribution of past events and overall risk scores are
    declined; an advice decline gives the reviewed decline sentence (`explain_term` "advice") and no referrals
    (CHG-1232).
-4. **Reviewed text only for explanations** (`explain_term`, CHG-1222); measure cards are shown as draft wording.
+4. **Reviewed text only for explanations** (`explain_term`, CHG-1222; `read_guidance`, CHG-1271; climate basics,
+   CHG-1272); measure cards are shown as draft wording.
 5. **Bounded loop.** Six tool calls and a time budget per turn; one send-back; a reply cut off at the generation limit
    is never shown (CHG-1241); one failed turn never ends the conversation (CHG-1242).
 6. **Place names are facts, not guesses.** A misspelt name is never used by itself; the model asks.

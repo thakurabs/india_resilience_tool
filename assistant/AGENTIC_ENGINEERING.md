@@ -50,7 +50,7 @@ the [checklists](#8-checklists), and cites rule IDs in proposals ("meets AE-15; 
 | ID | Rule | Status | Where |
 |---|---|---|---|
 | AE-04 | Few, non-overlapping, workflow-shaped tools. If a person cannot say which tool fits a request, neither can the model: prompt rule 2 says when to use each | Review | `agent.py` `SYSTEM_PROMPT`, `ToolAgent.tools` |
-| AE-05 | Short, precise tool definitions; the measure ids appear once, in the system prompt; tool schemas stay under 7,000 characters | Enforced | `test_tool_definitions_carry_no_measure_list_and_stay_small` |
+| AE-05 | Short, precise tool definitions; the measure ids appear once, in the system prompt; tool schemas stay under 7,500 characters (7,000 until CHG-1271/1272 added `read_guidance` and the climate-basics records) | Enforced | `test_tool_definitions_carry_no_measure_list_and_stay_small` |
 | AE-06 | Every argument is validated in code, and code refuses rather than guesses: spelling matches are options, never used (CHG-1206); thresholds and cutoffs must be numbers the user wrote; an ambiguous place comes back as ids to choose from (CHG-1235). Prefer an explicit argument the model sets (`with_reference`, `areas`) over code reading the user's wording | Enforced | handler validation; tests per tool |
 | AE-07 | Errors are specific and actionable and go back to the model; a traceback never reaches the model. An unexpected exception in a tool becomes a tool error, with the traceback in the trace (CHG-1242) | Enforced | `ToolAgent.run_tool`; `test_an_unexpected_tool_failure_goes_back_to_the_model_as_a_tool_error` |
 | AE-08 | Tools are read-only and hold no credentials. A tool that writes, sends, spends or calls an outside service needs a design review and a human confirmation step before it is built (OWASP ASI02, ASI03) | Review | design docs |
@@ -74,7 +74,7 @@ the [checklists](#8-checklists), and cites rule IDs in proposals ("meets AE-15; 
 | AE-16 | One send-back, then fail safe: remove flagged sentences (risk wording; when no tool ran, first the sentences that fail the number check on their own, then any sentence holding a failed number, CHG-1255), otherwise show the code findings. A failing reply is never shown | Enforced | `_check_reply`; tests |
 | AE-17 | A reply cut off at the generation limit is never shown: it is sent back, then falls back (CHG-1241) | Enforced | `CUT_OFF_PROBLEM`; tests |
 | AE-18 | Declines are rulings: advice, overall risk scores, attribution of past events, judging a policy. An advice decline gives the reviewed decline sentence and no referrals (user, 2026-12-24) | Process | prompt rule 4; `about.RECORDS["advice"]`; persona runs |
-| AE-19 | Explanations of IRT and its method come only from reviewed text (`explain_term`), worded from it and cited | Enforced | `_explain_term`; `about.py` |
+| AE-19 | Explanations of IRT and its method come only from reviewed text (`explain_term`) or the published Technical Guidance Note (`read_guidance`, CHG-1271), worded from it and cited. General climate science likewise: only the reviewed, sourced basics; anything else gets `outside_basics` (CHG-1272) | Enforced (tools, citations) / Process (no answer from memory: prompt; persona and probe runs) | `_explain_term`, `_read_guidance`; `about.py`, `guidance.py` |
 
 ### E. Reliability
 

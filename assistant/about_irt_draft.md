@@ -123,7 +123,8 @@ TGN §2.2 (last window 2060-2080).
 
 Decided (user, 2026-12-23):
 - Only paragraph 1a by default; the rest on request.
-- SPI (F4): follow the TGN (1990-2010).
+- SPI (F4): follow the TGN (1990-2010). Reaffirmed 2026-12-27 (CHG-1270): Ask IRT states 1990-2010 everywhere,
+  including the SPI measure cards, which had said "calibrated on 1981-2010; IRT plans to move it".
 - The live documentation is the final TGN and the method source the assistant cites.
 - Citation form: "IRT's Technical Guidance Note, §4.3 (irt.resilience.org.in/technical-documentation)".
 - "Is IRT official / a government tool?" (user, 2026-12-23, after a live reply said "I can't say whether it is or is

@@ -1395,6 +1395,105 @@ def test_an_unknown_term_lists_the_records(bundle: Path) -> None:
     assert outcome.error and "not_published (What IRT does not publish)" in outcome.error
 
 
+# ----- CHG-1271: read_guidance returns a section of the live Technical Guidance Note -----------------------------
+def test_a_calculation_question_is_answered_from_the_note_section_with_its_citation(bundle: Path) -> None:
+    # Probe 2026-12-27 (M3): "how do you calculate SPI?" got one sentence; the note's §5.3.3 has the method.
+    agent, _ = _agent(bundle, [make_reply(tool_calls=[_call("read_guidance", section="5.3.3")]),
+                               "SPI sums rainfall over 3, 6 or 12 months, fits a Gamma distribution for each calendar "
+                               "month on the baseline, and converts the cumulative probability to a standard normal "
+                               "value; a month needs valid data on at least 90% of its days."])
+    answer = agent.ask("How do you calculate SPI?")
+    assert not answer.unverified_numbers, answer.unverified_numbers
+    assert "IRT's Technical Guidance Note, §5.3.3 (irt.resilience.org.in/technical-documentation)" in \
+        answer.text.split("**Based on**", 1)[1]
+
+
+def test_read_guidance_gives_the_text_contents_and_specific_refusals(bundle: Path) -> None:
+    agent, _ = _agent(bundle, [])
+    found = agent.run_tool("read_guidance", {"section": "§5.3.3"}).payload
+    assert found["title"].startswith("Standardised Precipitation Index") and "Gamma" in found["text"]
+    assert "do not add facts" in found["instruction"]
+    appendix = agent.run_tool("read_guidance", {"section": "A.7"}).payload  # sea level: live note only
+    assert appendix["citation"].startswith("IRT's Technical Guidance Note, A.7 (")
+    contents = agent.run_tool("read_guidance", {}).payload["contents"]
+    assert {"section": "5.6", "title": "Projected Relative Sea-Level Change"} in contents
+    error = agent.run_tool("read_guidance", {"section": "9.9"}).error
+    assert error and "5.3.3 Standardised Precipitation Index" in error
+
+
+def test_read_guidance_says_so_when_the_note_is_missing(bundle: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from india_resilience_tool.assistant import guidance
+    agent, _ = _agent(bundle, [])
+    monkeypatch.setattr(guidance, "sections", lambda: {})
+    assert "not available here; use explain_term" in agent.run_tool("read_guidance", {"section": "5.1"}).error
+
+
+def test_an_earlier_note_section_is_shortened_to_its_id() -> None:
+    from india_resilience_tool.assistant.agent import EARLIER_KEY, compact_tool_content
+    short = json.loads(compact_tool_content(json.dumps({"section": "5.1", "title": "Heat", "text": "x" * 9000})))
+    assert short == {EARLIER_KEY: "shortened: call read_guidance again to read it", "section": "5.1", "title": "Heat"}
+
+
+def test_list_measures_names_the_note_sections_to_read(bundle: Path) -> None:
+    from india_resilience_tool.assistant.agent import note_sections
+    agent, _ = _agent(bundle, [])
+    item = agent.run_tool("list_measures", {"ids": [SLUG]}).payload["measures"][0]
+    assert item["note_sections"] == ["5.1", "A.1"]
+    # Live probe 2026-12-27 (U6): a family introduction (§5.4) is not enough; measures point at their subsection.
+    assert note_sections(OUTDOOR)[0] == "5.4.3" and note_sections("spi3_max_spell_lt_minus1")[0] == "5.3.3"
+    assert note_sections("relative_sea_level_change_mm") == ("5.6", "A.7")
+
+
+def test_a_method_record_points_to_the_note_sections_for_more_detail(bundle: Path) -> None:
+    agent, _ = _agent(bundle, [])
+    assert agent.run_tool("explain_term", {"term": "spi"}).payload["more_detail"] == \
+        "read_guidance, section 5.3.3 or A.3"
+    assert "more_detail" not in agent.run_tool("explain_term", {"term": "causes"}).payload
+
+
+def test_the_snapshot_has_the_live_note_sections_and_no_bibliography() -> None:
+    # The repo copy docs/technical_guidance_note.md lacks §2.5, §5.6 and A.7 (about_irt_draft.md); the snapshot of
+    # the live note the assistant cites must have them, and must stop before the References.
+    from india_resilience_tool.assistant import guidance
+    found = guidance.sections()
+    assert {"2.5", "5.1", "5.3.3", "5.6", "A.1", "A.7"} <= set(found)
+    assert all(len(guidance.section_text(s)) <= guidance.MAX_CHARS + 40 for s in found.values())
+    assert "McKee, T. B." not in "".join(s.text for s in found.values())
+
+
+def test_guidance_parse_reads_numbered_and_appendix_headings_only() -> None:
+    from india_resilience_tool.assistant.guidance import parse
+    found = parse("<!-- header -->\n## 1. Intro\n\nOne.\n### 1.1 Part\nTwo.\n## Appendix A: Ref\nThree.\n"
+                  "### A.1 Heat\nFour.\n## References\nFive.\n")
+    assert [(s.id, s.title, s.text) for s in found.values()] == [
+        ("1", "Intro", "One."), ("1.1", "Part", "Two."), ("A", "Ref", "Three."), ("A.1", "Heat", "Four.")]
+
+
+# ----- CHG-1272: climate science basics come from reviewed, sourced records ---------------------------------------
+def test_climate_basics_are_reviewed_records_with_an_outside_source(bundle: Path) -> None:
+    from india_resilience_tool.assistant.about import BASICS
+    agent, _ = _agent(bundle, [])
+    assert set(BASICS) <= set(agent.tools[[t["function"]["name"] for t in agent.tools].index("explain_term")]
+                              ["function"]["parameters"]["properties"]["term"]["enum"])
+    for key, record in BASICS.items():
+        assert record.citation() or key == "outside_basics", key
+        assert "Technical Guidance Note" not in record.citation(), key
+    assert '"outside_basics"' in agent.messages[0]["content"]
+
+
+def test_why_is_it_warming_is_answered_from_the_ipcc_record(bundle: Path) -> None:
+    # Probe 2026-12-27 (G2, G3): "is it because of greenhouse gases?" was refused and "how much has the world warmed"
+    # was dodged; both now come from IPCC records, and their figures pass the number check.
+    agent, _ = _agent(bundle, [make_reply(tool_calls=[_call("explain_term", term="causes"),
+                                                      _call("explain_term", term="warming_so_far")]),
+                               "Yes: the IPCC finds it unequivocal that human influence, mainly greenhouse gas "
+                               "emissions, has warmed the planet. The world was 1.09 °C warmer in 2011-2020 than in "
+                               "1850-1900."])
+    answer = agent.ask("Why is the world getting hotter, is it greenhouse gases? How much has it warmed?")
+    assert not answer.unverified_numbers, answer.unverified_numbers
+    assert "Summary for Policymakers A.1" in answer.text.split("**Based on**", 1)[1]
+
+
 def test_a_quantity_quoted_from_a_reviewed_record_is_not_read_as_a_measure_value(bundle: Path) -> None:
     # Live check 2026-12-23: "(3, 6 or 12 months)" from the SPI record was read as a value of the SPI spell measure
     # (published in months), and the whole sentence was removed. The pair passes once the record was returned; the
@@ -1694,7 +1793,10 @@ def test_tool_definitions_carry_no_measure_list_and_stay_small(bundle: Path) -> 
     schemas = json.dumps(agent.tools, ensure_ascii=False)
     assert SLUG not in schemas and OUTDOOR not in schemas  # measure ids live only in the system prompt
     assert SLUG in agent.messages[0]["content"]
-    assert len(schemas) < 7000  # 6,505 at CHG-1227; was about 20,300 with the 60 ids repeated in six tools
+    # 6,505 at CHG-1227; was about 20,300 with the 60 ids repeated in six tools. CHG-1271/1272 raised the budget from
+    # 7,000 to 7,500 for read_guidance and the climate-basics records (7,169; about 100 tokens of the 32,768 window);
+    # the guard's purpose, keeping measure lists out of the schemas, is unchanged.
+    assert len(schemas) < 7500
 
 
 def test_the_system_prompt_template_stays_within_its_budget() -> None:

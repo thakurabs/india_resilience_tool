@@ -26,7 +26,7 @@ from typing import Any, Callable, Iterable, Optional
 import pandas as pd
 
 from india_resilience_tool.assistant import operations as ops
-from india_resilience_tool.assistant.about import RECORDS
+from india_resilience_tool.assistant.about import RECORDS, TGN_URL
 from india_resilience_tool.assistant.attribution import (Fact, attribution_errors, build_anchors, code_numbers,
                                                          normalise, unit_key, unit_pattern, value_claims)
 from india_resilience_tool.assistant.catalogue import (DEFAULTS, FUTURE_ONLY_NOTES, PERIOD_MAX_NOTE, PROFILE_BLANK_NOTES,
@@ -43,7 +43,7 @@ from india_resilience_tool.assistant.llm import ModelError, ModelReply
 from india_resilience_tool.assistant.loop import NUMBER_RE, Answer, Assistant
 from india_resilience_tool.assistant.metric_cards import CARDS_BY_SLUG
 from india_resilience_tool.assistant.sites import BLOCK_NOTE, Site, numbers_in_words, same_block_notes
-from india_resilience_tool.assistant import terms, write_up as wu
+from india_resilience_tool.assistant import guidance, terms, write_up as wu
 from india_resilience_tool.utils.naming import alias, normalize_name
 
 #: Guardrail 5: at most this many tool calls in one turn, and this much wall time.
@@ -147,8 +147,10 @@ About IRT: IRT (the India Resilience Tool) was developed in-house by the Foundat
 When asked what IRT is or who made it, call explain_term with "about"; when asked whether it is official or a \
 government tool, call explain_term with "official"; give their text; \
 give the other records (where the data comes from, what IRT is not, method facts) only when the user asks for more. \
-Never explain IRT, its data or its method from memory: call explain_term, word the reply from its text, and give \
-its citation of IRT's Technical Guidance Note when it has one. Background for you: IRT publishes climate hazard measures for Indian states, districts and blocks: heat, heat stress, rain, drought, cold, flood and sea \
+Never explain IRT, its data or its method from memory: call explain_term, or read_guidance for more detail, word \
+the reply from its text, and give its citation. The same holds for general climate science: explain_term has a few \
+reviewed basics (climate change, its causes, warming so far, the 1.5 °C goal, weather and climate, how likely the \
+scenarios are, India's warming); for any other such question give its "outside_basics" text. Background for you: IRT publishes climate hazard measures for Indian states, districts and blocks: heat, heat stress, rain, drought, cold, flood and sea \
 level. Values come from climate-model simulations for 1990-2010 and projections for 2020-2040, 2040-2060 and \
 2060-2080 under two emissions scenarios: SSP2-4.5 (intermediate emissions) and SSP5-8.5 (very high emissions). \
 Flood extent is a present-day snapshot. IRT measures hazards, not overall risk, and holds no observed weather \
@@ -167,6 +169,8 @@ reach X"); rank_places for "which places are highest/lowest" (areas for one rank
 which districts change most); screen_places for places meeting two or more conditions with cutoffs the user \
 stated; write_up when the user asks for a note, memo, briefing or card to use; explain_term for what IRT is and how it works \
 (scenarios, periods, baselines, models, thresholds, SPI, WBGT, flood, sea level, what IRT does not publish); \
+read_guidance for how a measure is calculated or why a method was chosen (the sections explain_term and \
+list_measures cite); \
 list_measures to read what measures mean when the \
 user's words do not plainly match a measure name (for example "hottest day", "heatwave", "water shortage"). \
 Pass scenario or period only when the user asked for one; otherwise leave them out and IRT's standard choice is \
@@ -451,8 +455,10 @@ class ToolAgent:
                   "area": area, "level": level, **timing}, ("conditions",)),
             tool("list_measures", "What measures mean, by hazard family or ids; no arguments: the families.",
                  {"family": {"type": "string", "enum": self._families()}, "ids": measures}),
-            tool("explain_term", "IRT's reviewed text about itself and its method; never explain from memory.",
+            tool("explain_term", "Reviewed text on IRT, its method and climate basics; never explain from memory.",
                  {"term": {"type": "string", "enum": list(RECORDS)}}, ("term",)),
+            tool("read_guidance", "A section of IRT's Technical Guidance Note; no section: the contents.",
+                 {"section": {"type": "string", "description": "e.g. 5.3.3 or A.1"}}),
             tool("write_up", "A note to paste, written by code: board_note (2-10 places, 1-2 measures), memo "
                              "(one place, one measure), citizen_card (one place, 1-2 measures).",
                  {"format": {"type": "string", "enum": ["board_note", "memo", "citizen_card"]},
@@ -788,7 +794,7 @@ class ToolAgent:
                     "rank_places": self._rank_places, "compare_places": self._compare_places,
                     "change_over_time": self._change_over_time, "list_measures": self._list_measures,
                     "explain_term": self._explain_term, "screen_places": self._screen_places,
-                    "write_up": self._write_up}
+                    "write_up": self._write_up, "read_guidance": self._read_guidance}
         arguments = arguments if isinstance(arguments, dict) else {}
         if name not in handlers:
             return self._error(name, arguments, f"Unknown tool {name!r}; use one of {sorted(handlers)}.")
@@ -1549,11 +1555,46 @@ class ToolAgent:
                                                   "numbers or reasons it does not give."}
         if cite:
             payload["citation"] = cite
+        if record.sections and not record.source:
+            # CHG-1271: live probe 2026-12-27 (M3): "how do you calculate SPI?" stopped at the one-sentence record.
+            payload["more_detail"] = "read_guidance, section " + " or ".join(record.sections)
         numbers = NUMBER_RE.findall(f"{record.text} {cite}".replace(",", ""))
         quoted = [(float(n.replace(",", "")), unit)
                   for _, n, unit in value_claims(normalise(record.text), unit_pattern(self.value_units))]
         return ToolOutcome("explain_term", arguments, payload, allowed=[abs(float(x)) for x in numbers],
                            pass_on=[f"Source: {cite}"] if cite else [], quoted=quoted)
+
+    def _read_guidance(self, arguments: dict[str, Any], question: str) -> ToolOutcome:
+        """One section of the Technical Guidance Note, as written (CHG-1271; ``guidance``).
+
+        For detail beyond the short reviewed records: how a measure is calculated, why a method was chosen. The text
+        is the snapshot of the live note the citation names; its numbers are free numbers, as code-written text is.
+        Without a section the contents come back, so the model can choose one.
+        """
+        name = "read_guidance"
+        found = guidance.sections()
+        if not found:
+            return self._error(name, arguments, "The Technical Guidance Note is not available here; use explain_term.")
+        section_id = str(arguments.get("section") or "").strip().lstrip("§")
+        if not section_id:
+            return ToolOutcome(name, arguments, {"contents": guidance.contents(),
+                                                 "instruction": "Call read_guidance with the section that answers "
+                                                                "the question."})
+        section = found.get(section_id)
+        if section is None:
+            return self._error(name, arguments, "Unknown section; use one of: " + "; ".join(
+                f"{s.id} {s.title}" for s in found.values()))
+        text = guidance.section_text(section)
+        cite = f"IRT's Technical Guidance Note, {_section_mark(section.id)} ({TGN_URL})"
+        payload = {"section": section.id, "title": section.title, "text": text, "citation": cite,
+                   "instruction": "Answer the user's question from this text only, in plain words. Keep formulas, "
+                                  "thresholds and periods as written; do not add facts, numbers or reasons it does "
+                                  "not give. If it does not answer the question, say so."}
+        numbers = NUMBER_RE.findall(f"{text} {cite}".replace(",", ""))
+        quoted = [(float(n.replace(",", "")), unit)
+                  for _, n, unit in value_claims(normalise(text), unit_pattern(self.value_units))]
+        return ToolOutcome(name, arguments, payload, allowed=[abs(float(x)) for x in numbers],
+                           pass_on=[f"Source: {cite}"], quoted=quoted)
 
     def _list_measures(self, arguments: dict[str, Any], question: str) -> ToolOutcome:
         """The measure cards for a family or for ids (CHG-1216, phase 1 B3).
@@ -1587,6 +1628,8 @@ class ToolAgent:
                                 if r in self.catalogue]}
             if card.notes:
                 item["notes"] = card.notes
+            if note_sections(slug):
+                item["note_sections"] = list(note_sections(slug))  # CHG-1271: for read_guidance
             if not entry.higher_is_worse:
                 item["direction"] = "lower = more hazard"
             if entry.is_snapshot:
@@ -2180,6 +2223,24 @@ def plain_table(columns: list[str], rows: list[dict[str, Any]]) -> str:
 EARLIER_KEY = "earlier_result"
 
 
+def _section_mark(section_id: str) -> str:
+    """'§5.3.3' for a numbered section, 'A.3' for an appendix one (the approved citation form, 2026-12-23)."""
+    return f"§{section_id}" if section_id[0].isdigit() else section_id
+
+
+#: CHG-1271: the live note's own subsection for measures whose family section is only an introduction (§5.3 drought,
+#: §5.4 heat stress), by id prefix; sea level, absent from the old repo copy, is §5.6 and A.7. Live probe 2026-12-27
+#: (U6): given §5.4 and A.1 for outdoor WBGT, the model read the §5.4 introduction, not §5.4.3.
+_SUBSECTIONS = (("relative_sea_level_change_mm", ("5.6", "A.7")), ("pr_consecutive_dry_days", ("5.3.1", "A.3")),
+                ("aridity_index", ("5.3.2", "A.3")), ("spi", ("5.3.3", "A.3")), ("wbgt_shade", ("5.4.2", "5.4.4", "A.1")),
+                ("wbgt_outdoor", ("5.4.3", "5.4.4", "A.1")), ("twb_", ("5.4.1", "A.1")))
+
+
+def note_sections(slug: str) -> tuple[str, ...]:
+    """The Technical Guidance Note sections defining a published measure, for ``list_measures``."""
+    return next((found for prefix, found in _SUBSECTIONS if slug.startswith(prefix)), terms.metric_sections(slug))
+
+
 def compact_tool_content(content: str) -> Optional[str]:
     """The short form of a profile or ranking result for the history, or None to leave it as it is (CHG-1205)."""
     try:
@@ -2190,6 +2251,10 @@ def compact_tool_content(content: str) -> Optional[str]:
         # CHG-1227: the write-up itself stays in the assistant's message the user saw; the tool copy is dropped.
         return json.dumps({EARLIER_KEY: "shortened: the write-up is in the reply above", "format": payload.get("format")},
                           ensure_ascii=False)
+    if isinstance(payload, dict) and EARLIER_KEY not in payload and payload.get("section") and payload.get("text"):
+        # CHG-1271: an earlier note section keeps its id and title; the model can read it again.
+        return json.dumps({EARLIER_KEY: "shortened: call read_guidance again to read it", "section": payload["section"],
+                           "title": payload.get("title")}, ensure_ascii=False)
     if isinstance(payload, dict) and EARLIER_KEY not in payload and payload.get("term") and payload.get("text"):
         # CHG-1227: an earlier reviewed text keeps its term; the model can call explain_term again to read it.
         return json.dumps({EARLIER_KEY: "shortened: call explain_term again to read it", "term": payload["term"],
