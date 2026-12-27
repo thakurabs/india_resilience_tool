@@ -74,7 +74,9 @@ BASICS: dict[str, Record] = {
         "part of it back, so less heat escapes to space; more of these gases strengthens this greenhouse effect, "
         "and the surface and lower atmosphere warm.",
         source=f"{_AR6_WG1}, Summary for Policymakers A.1; Glossary: 'Greenhouse effect'"),
-    "warming_so_far": Record(
+    # CHG-1273: was "warming_so_far"; the model sees only the keys, and Qwen gave it for "how much has India warmed"
+    # (probe 2026-12-27, I1, I3) beside "india_warming".
+    "world_warming": Record(
         "How much the world has warmed",
         "The world's average surface temperature was 1.09 °C higher in 2011-2020 than in 1850-1900 (likely range "
         "0.95 to 1.20 °C), with more warming over land (1.59 °C) than over the ocean (0.88 °C). The IPCC's best "

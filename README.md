@@ -477,7 +477,11 @@ sea level), and a method record from `explain_term` names the sections to read f
 characters (was 7,000); CHG-1272: `explain_term` also holds a few climate science basics (what climate change is,
 its causes, warming so far, the 1.5 °C and 2 °C goals, weather and climate, how likely the scenarios are, India's
 warming), each citing its IPCC, Paris Agreement or Ministry of Earth Sciences source; any other general science
-question gets the `outside_basics` text instead of an answer from memory (wording approved by the user 2026-12-27).
+question gets the `outside_basics` text instead of an answer from memory (wording approved by the user 2026-12-27);
+CHG-1273: what a measure's values mean for people, work or crops comes only from the cards or the measure's note
+section (the prompt and the `list_measures` instruction say so; Qwen had explained wet-bulb health limits from memory
+and declined questions §5.4.1 answers), and the world-warming record's key is `world_warming` (was `warming_so_far`,
+given for "how much has India warmed").
 Five measures run the other way (a lower value means more hazard: the aridity ratio and four winter-cold measures).
 The prompt's measure list marks them, and any result containing one says so under the reply (CHG-1217). Code validates each call, runs the existing computations
 and returns the result with its code-written finding and disclosures. The model writes the reply, and code

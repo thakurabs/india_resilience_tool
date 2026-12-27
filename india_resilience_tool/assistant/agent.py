@@ -148,9 +148,10 @@ When asked what IRT is or who made it, call explain_term with "about"; when aske
 government tool, call explain_term with "official"; give their text; \
 give the other records (where the data comes from, what IRT is not, method facts) only when the user asks for more. \
 Never explain IRT, its data or its method from memory: call explain_term, or read_guidance for more detail, word \
-the reply from its text, and give its citation. The same holds for general climate science: explain_term has a few \
-reviewed basics (climate change, its causes, warming so far, the 1.5 °C goal, weather and climate, how likely the \
-scenarios are, India's warming); for any other such question give its "outside_basics" text. Background for you: IRT publishes climate hazard measures for Indian states, districts and blocks: heat, heat stress, rain, drought, cold, flood and sea \
+the reply from its text, and give its citation. The same holds for general climate science and for what a measure's \
+values mean for people, work or crops: use explain_term's reviewed basics (climate change, its causes, the world's \
+and India's warming, the 1.5 °C goal, weather and climate, how likely the scenarios are) or the measure's note \
+section (read_guidance); if neither covers it, give explain_term's "outside_basics" text. Background for you: IRT publishes climate hazard measures for Indian states, districts and blocks: heat, heat stress, rain, drought, cold, flood and sea \
 level. Values come from climate-model simulations for 1990-2010 and projections for 2020-2040, 2040-2060 and \
 2060-2080 under two emissions scenarios: SSP2-4.5 (intermediate emissions) and SSP5-8.5 (very high emissions). \
 Flood extent is a present-day snapshot. IRT measures hazards, not overall risk, and holds no observed weather \
@@ -169,8 +170,8 @@ reach X"); rank_places for "which places are highest/lowest" (areas for one rank
 which districts change most); screen_places for places meeting two or more conditions with cutoffs the user \
 stated; write_up when the user asks for a note, memo, briefing or card to use; explain_term for what IRT is and how it works \
 (scenarios, periods, baselines, models, thresholds, SPI, WBGT, flood, sea level, what IRT does not publish); \
-read_guidance for how a measure is calculated or why a method was chosen (the sections explain_term and \
-list_measures cite); \
+read_guidance for how a measure is calculated, what its values mean, or why a method was chosen (the sections \
+explain_term and list_measures cite); \
 list_measures to read what measures mean when the \
 user's words do not plainly match a measure name (for example "hottest day", "heatwave", "water shortage"). \
 Pass scenario or period only when the user asked for one; otherwise leave them out and IRT's standard choice is \
@@ -1642,7 +1643,9 @@ class ToolAgent:
             allowed += [x for x in code_numbers(text, names) if x not in self.anchors[slug].label_values()]
         payload = {"measures": measures,
                    "instruction": "Use these to choose measures for the user's question. Describe a measure in this "
-                                  "wording only; the descriptions are drafts awaiting scientific review."}
+                                  "wording only; the descriptions are drafts awaiting scientific review. For what a "
+                                  "measure means beyond them (for health, work or crops), read its note_sections "
+                                  "with read_guidance; never explain from memory."}
         return ToolOutcome("list_measures", arguments, payload, allowed=allowed,
                            pass_on=["Measure descriptions are IRT's draft wording, awaiting scientific review."])
 

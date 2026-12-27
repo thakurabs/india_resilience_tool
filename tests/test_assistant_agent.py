@@ -1481,11 +1481,29 @@ def test_climate_basics_are_reviewed_records_with_an_outside_source(bundle: Path
     assert '"outside_basics"' in agent.messages[0]["content"]
 
 
+def test_the_warming_records_name_the_place_they_cover(bundle: Path) -> None:
+    # CHG-1273 regression guard: the model sees only the keys; "warming_so_far" was given for "how much has India
+    # warmed" (Qwen probe 2026-12-27, I1 and I3) beside "india_warming".
+    from india_resilience_tool.assistant.about import RECORDS
+    assert {"world_warming", "india_warming"} <= set(RECORDS) and "warming_so_far" not in RECORDS
+
+
+def test_what_a_measure_means_points_to_its_note_section_not_memory(bundle: Path) -> None:
+    # CHG-1273 regression guard: asked why wet-bulb temperature matters for health, Qwen read the cards and then
+    # wrote "above about 30 °C wet-bulb the body can no longer cool itself" from memory; §5.4.1 has the reviewed
+    # interpretation (35 °C theoretical limit, about 30.6 °C in laboratory work, 28/30 °C not safe limits).
+    agent, _ = _agent(bundle, [])
+    instruction = agent.run_tool("list_measures", {"ids": [SLUG]}).payload["instruction"]
+    assert "note_sections" in instruction and "read_guidance" in instruction and "never explain from memory" in instruction
+    prompt = agent.messages[0]["content"]
+    assert "what a measure's values mean for people, work or crops" in prompt and '"outside_basics"' in prompt
+
+
 def test_why_is_it_warming_is_answered_from_the_ipcc_record(bundle: Path) -> None:
     # Probe 2026-12-27 (G2, G3): "is it because of greenhouse gases?" was refused and "how much has the world warmed"
     # was dodged; both now come from IPCC records, and their figures pass the number check.
     agent, _ = _agent(bundle, [make_reply(tool_calls=[_call("explain_term", term="causes"),
-                                                      _call("explain_term", term="warming_so_far")]),
+                                                      _call("explain_term", term="world_warming")]),
                                "Yes: the IPCC finds it unequivocal that human influence, mainly greenhouse gas "
                                "emissions, has warmed the planet. The world was 1.09 °C warmer in 2011-2020 than in "
                                "1850-1900."])
