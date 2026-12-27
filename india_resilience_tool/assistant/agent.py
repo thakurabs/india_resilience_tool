@@ -81,6 +81,11 @@ FUTURE_SCENARIOS = ("ssp245", "ssp585")
 #: Numbers any reply may use: the 20-year period length and the published years (scenario names such as
 #: SSP2-4.5 are removed before numbers are read, CHG-1190).
 _ALWAYS_ALLOWED = [20.0, 1990.0, 2010.0, 2020.0, 2040.0, 2060.0, 2080.0]
+#: CHG-1269: related published measures given with a result (from the metric cards), at most this many.
+MAX_RELATED = 8
+RELATED_RULE = ("related_measures: other published IRT measures close to the ones used, for you only. If one fits "
+                "the user's question better than the one used, or the user may not know IRT publishes it (river "
+                "flooding beside rainfall), say so in one sentence or use it; otherwise do not list them.")
 #: CHG-1267: units of amounts and counts, whose % change and multiple of 1990-2010 mean something (not °C or ratios).
 RELATIVE_UNITS = frozenset({"day", "event", "month", "mm"})
 BASELINE_PERIOD = "1990-2010"
@@ -1282,6 +1287,10 @@ class ToolAgent:
                                    "statistic": getattr(plan, "computed_statistic", None) or plan.statistic}
         if result.facts.get("fingerprint_sentences"):
             payload["hazard_by_hazard"] = result.facts["fingerprint_sentences"]
+        related = self._related_measures(plan) if plan.task != "profile" else []
+        if related:
+            payload["related_measures"] = related
+            payload["related_rule"] = RELATED_RULE
         if plan.task == "profile":
             payload["units_note"] = "reference = 1990-2010; future = the selection; change = future minus reference"
         facts = self._facts(plan, result)
@@ -1872,6 +1881,28 @@ class ToolAgent:
             spec["task"] = "spatial_agreement"
         return self._run_plan("rank_places", arguments, spec, slots, question, chosen=tuple(chosen), limit=limit,
                               place_note=note)
+
+    def _related_measures(self, plan: Any) -> list[dict[str, str]]:
+        """Published measures the cards relate to those a result used, for the model only (CHG-1269).
+
+        From the metric cards' ``related`` pairs (card data, not the user's words): item 12 found the river-flood
+        snapshot unmentioned in 4 of 5 PD-11 runs (flood risk answered with rainfall) and g1q PD-03's "heatwave days"
+        answered with days at or above 35 °C. Measures the result already used, and unpublished ones, are left out.
+        """
+        used = [m.slug for m in getattr(plan, "metrics", None) or [] if getattr(m, "slug", None)]
+        related: dict[str, str] = {}
+        for slug in used:
+            card = CARDS_BY_SLUG.get(slug)
+            for other, how in (card.related if card else ()):
+                if other in self.catalogue and other not in used and other not in related:
+                    related[other] = how
+        # Another family first (river flooding beside rainfall, heatwaves beside daytime heat): those are the links a
+        # model is least likely to think of, and the cap must not cut them.
+        families = {CARDS_BY_SLUG[s].family for s in used if s in CARDS_BY_SLUG}
+        ordered = sorted(related.items(), key=lambda kv: (CARDS_BY_SLUG[kv[0]].family in families
+                                                          if kv[0] in CARDS_BY_SLUG else True))
+        return [{"id": other, "name": self.catalogue[other].name, "how_it_differs": how}
+                for other, how in ordered[:MAX_RELATED]]
 
     def _area_districts(self, area: str) -> tuple[Any, list[dict[str, str]]]:
         """(districts matching a ranking area, options), or (an error, []) for a block id (CHG-1261).

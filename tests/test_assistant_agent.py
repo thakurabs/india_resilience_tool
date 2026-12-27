@@ -1979,3 +1979,29 @@ def test_relative_columns_only_where_a_reference_above_zero_exists() -> None:
     future_only = ops.change_over_time({("ssp245", "2040-2060"): 180.0}, None, relative=True,
                                        future_only_note="Already a change.", **args)
     assert future_only.columns == ["period", "SSP2-4.5"]
+
+
+def test_results_carry_related_published_measures_for_the_model(bundle: Path) -> None:
+    # CHG-1269, from the item 12 measure check: the river-flood snapshot went unmentioned in 4 of 5 PD-11 runs (flood
+    # risk answered with rainfall) and g1q PD-03 answered "heatwave days" with days at or above 35 °C. Card data,
+    # not the user's words; other families first; profiles carry none.
+    from india_resilience_tool.assistant.agent import RELATED_RULE
+    from india_resilience_tool.assistant.metric_cards import CARDS_BY_SLUG
+    agent, _ = _agent(bundle, [])
+    outcome = agent.run_tool("change_over_time", {"place": "Nagpur", "measure": SLUG})
+    related = outcome.payload.get("related_measures") or []
+    expected = [s for s, _ in CARDS_BY_SLUG[SLUG].related if s in agent.catalogue]
+    assert {r["id"] for r in related} == set(expected) and SLUG not in {r["id"] for r in related}
+    if related:
+        assert outcome.payload["related_rule"] == RELATED_RULE
+        families = [CARDS_BY_SLUG[r["id"]].family != CARDS_BY_SLUG[SLUG].family for r in related]
+        assert families == sorted(families, reverse=True)  # other families first
+    assert "related_measures" not in agent.run_tool("place_profile", {"place": "Nagpur"}).payload
+
+
+def test_the_cards_link_heat_days_to_heatwave_days_and_heavy_rain_to_river_flooding() -> None:
+    from india_resilience_tool.assistant.metric_cards import CARDS_BY_SLUG
+    assert "hwfi_tmean_90p" in dict(CARDS_BY_SLUG["txge35_extreme_heat_days"].related)
+    for slug in ("pr_max_1day_precip", "pr_max_5day_precip", "r20mm_very_heavy_precip_days", "r95p_very_wet_precip",
+                 "r99p_extreme_wet_precip"):
+        assert "present-day snapshot" in dict(CARDS_BY_SLUG[slug].related)["jrc_flood_extent_rp100"], slug

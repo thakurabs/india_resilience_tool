@@ -460,7 +460,10 @@ the format written ("Here is the memo you asked for."), after a memo was introdu
 for"; CHG-1267: `change_over_time` gives each period's % change and multiple of the 1990-2010 value for amounts and
 counts (days, events, months, mm; not °C or ratios, not where the reference is zero), and the number check takes a %
 change only written with "%" and a multiple only followed by a multiplier ("times", "guna"); asked whether heatwave
-days double, the model had computed "228" itself and the reply was refused).
+days double, the model had computed "228" itself and the reply was refused; CHG-1269: data results carry
+`related_measures` for the model only, from the metric cards' related pairs, other hazard families first, with two
+new card links (heavy-rain measures to the river-flood snapshot, days at or above 35 °C to heatwave days): the item 12
+measure check found the flood snapshot unmentioned in 4 of 5 PD-11 runs).
 Five measures run the other way (a lower value means more hazard: the aridity ratio and four winter-cold measures).
 The prompt's measure list marks them, and any result containing one says so under the reply (CHG-1217). Code validates each call, runs the existing computations
 and returns the result with its code-written finding and disclosures. The model writes the reply, and code

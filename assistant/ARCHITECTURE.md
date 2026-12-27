@@ -104,6 +104,8 @@ the state of a district given in its place (CHG-1262).
    `models_agree` for them, and `plan_from_spec` applies the planner's rule that per-model tasks need per-model values
    (CHG-1260). For amounts and counts, `change_over_time` also gives each period's % change and multiple of the
    1990-2010 value, computed by code; the check accepts them only with "%" or a multiplier word (CHG-1267).
+   Data results also list related published measures for the model (`related_measures`, from the metric cards),
+   so a better-fitting measure or the river-flood snapshot beside rainfall can be offered (CHG-1269).
 2. **Disclosures are mandatory.** Code writes them and appends them under every reply: selections the user did not
    make, described as left out of the call (CHG-1209); the place used when the user did not name it (CHG-1206);
    which way a measure runs when a lower value is worse (CHG-1217); coverage and blanks.

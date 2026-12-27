@@ -67,7 +67,10 @@ CARDS: tuple[MetricCard, ...] = (
         "Ignores humidity and night-time heat. It counts days; it does not say how hot they get.",
         (("txge30_hot_days", "lower 30°C threshold; saturates in hot plains"),
          ("txx_annual_max", "the single hottest day, not how often"),
-         ("tx90p_hot_days_pct", "hot relative to local climate, not an absolute 35°C"))),
+         ("tx90p_hot_days_pct", "hot relative to local climate, not an absolute 35°C"),
+         # CHG-1269: g1q PD-03 answered "heatwave days" with this measure.
+         ("hwfi_tmean_90p", "heatwave days: days inside sustained hot spells relative to local climate, not a fixed "
+                            "35°C threshold"))),
     MetricCard(
         "txge30_hot_days", "daytime heat",
         "Days per year when the daily maximum temperature reaches 30°C or more.",
@@ -356,14 +359,17 @@ CARDS: tuple[MetricCard, ...] = (
         "Not a count of rain days: for 'how many heavy rain days' use R20mm. "
         "Not flood depth or extent; ignores terrain, drainage and river flow.",
         (("pr_max_5day_precip", "five-day totals, for multi-day events"),
-         ("r20mm_very_heavy_precip_days", "how often heavy rain days occur"))),
+         ("r20mm_very_heavy_precip_days", "how often heavy rain days occur"),
+         # CHG-1269: the river-flood snapshot went unmentioned in 4 of 5 PD-11 runs (flood risk, Kosi belt).
+         ("jrc_flood_extent_rp100", "river flooding itself: share of area flooded in a 100-year river flood, a present-day snapshot with no future period"))),
     MetricCard(
         "pr_max_5day_precip", "extreme rainfall",
         "The year's largest five-day rainfall total, in mm.",
         ("multi-day heavy rain events", "river and landslide concern from sustained rain", "'wettest five days'"),
         "Not flood depth or extent.",
         (("pr_max_1day_precip", "single heaviest day"),
-         ("jrc_flood_depth_rp100", "modelled river flood depth"))),
+         ("jrc_flood_depth_rp100", "modelled river flood depth"),
+         ("jrc_flood_extent_rp100", "river flooding itself: share of area flooded in a 100-year river flood, a present-day snapshot with no future period"))),
     MetricCard(
         "r20mm_very_heavy_precip_days", "extreme rainfall",
         "Days per year with 20 mm of rain or more.",
@@ -371,7 +377,8 @@ CARDS: tuple[MetricCard, ...] = (
          "any question counting rain days: 'heavy rain days', 'very heavy rain days', 'extreme rainfall days'"),
         "Not the amount of rain on the wettest day (Rx1day) or over five days (Rx5day). "
         "A fixed threshold: common in wet regions, rare in dry ones.",
-        (("r95p_very_wet_precip", "rain on locally extreme days"),)),
+        (("r95p_very_wet_precip", "rain on locally extreme days"),
+         ("jrc_flood_extent_rp100", "river flooding itself: share of area flooded in a 100-year river flood, a present-day snapshot with no future period"))),
     MetricCard(
         "r95p_very_wet_precip", "extreme rainfall",
         "Annual rainfall that falls on very wet days (above the local 95th percentile of wet days, 1981–2010), "
@@ -380,14 +387,16 @@ CARDS: tuple[MetricCard, ...] = (
         "An amount of rain (mm), not a count of days. "
         "Relative to local climate; not comparable as absolute intensity between wet and dry regions.",
         (("r95ptot_contribution_pct", "the same rain as a share of the total"),
-         ("r99p_extreme_wet_precip", "99th percentile, rarer days"))),
+         ("r99p_extreme_wet_precip", "99th percentile, rarer days"),
+         ("jrc_flood_extent_rp100", "river flooding itself: share of area flooded in a 100-year river flood, a present-day snapshot with no future period"))),
     MetricCard(
         "r99p_extreme_wet_precip", "extreme rainfall",
         "Annual rainfall that falls on extremely wet days (above the local 99th percentile of wet days, "
         "1981–2010), in mm.",
         ("rain from the rarest heavy days",),
         "An amount of rain (mm), not a count of days. Relative to local climate; many years have zero.",
-        (("r95p_very_wet_precip", "95th percentile"),)),
+        (("r95p_very_wet_precip", "95th percentile"),
+         ("jrc_flood_extent_rp100", "river flooding itself: share of area flooded in a 100-year river flood, a present-day snapshot with no future period"))),
     MetricCard(
         "r95ptot_contribution_pct", "extreme rainfall",
         "Share of annual wet-day rainfall that comes from very wet days (above the local 95th percentile of wet "
