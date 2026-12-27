@@ -2039,8 +2039,8 @@ class ToolAgent:
         payload = {"format": kind, "write_up": text,
                    "instruction": "Done: code shows this write-up after your reply exactly as here. Do not call "
                                   "write_up again for it and do not paste it; write one short sentence introducing "
-                                  "it, such as \"Here is the board note you asked for.\", without saying where it "
-                                  "appears (not above or below)."}
+                                  f"it, such as \"Here is the {kind.replace('_', ' ')} you asked for.\", without saying "
+                                  "where it appears (not above or below)."}  # CHG-1266: the format written
         if level_lines:
             payload["pass_on"] = level_lines
         if title_note:

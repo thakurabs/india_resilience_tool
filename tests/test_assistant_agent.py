@@ -1546,6 +1546,11 @@ def test_write_up_instruction_asks_for_a_lead_in_without_a_position(bundle: Path
                                        "measures": [SLUG]})
     assert note.error is None and "without saying where it appears" in note.payload["instruction"]
     assert "below your reply" not in note.payload["instruction"]
+    # CHG-1266, regression guard for the live check of 2026-12-26 (C8, Qwen): steered to a memo, the model introduced
+    # it with the example sentence "Here is the board note you asked for."
+    assert '"Here is the board note you asked for."' in note.payload["instruction"]
+    memo = agent.run_tool("write_up", {"format": "memo", "places": ["alpha|nagpur"], "measures": [SLUG]})
+    assert memo.error is None and '"Here is the memo you asked for."' in memo.payload["instruction"]
 
 
 def test_a_write_up_title_passes_the_reply_checks_or_gives_way_to_the_standard_title(bundle: Path) -> None:
