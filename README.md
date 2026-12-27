@@ -450,7 +450,10 @@ searched every state instead; CHG-1263: a write-up's ordering sentence names eve
 leaves a district out of it when its own blocks are also listed ("Among the five blocks, ..."), where it had named the
 first maximum and ordered the district against its blocks; CHG-1264: `write_up` refuses a place listed twice, and a
 one-place board note says how to cover one district and its blocks (a memo with `rank_blocks`, or the district and
-its blocks by id); refused before with only the place limit, the model had listed the district twice).
+its blocks by id); refused before with only the place limit, the model had listed the district twice; CHG-1265
+(user, 2026-12-27, an exception to CHG-1211's no-Hindi-script rule for this check): the risk check reads Hindi-script
+declines ("न कोई overall risk score", "overall risk score नहीं देता"), so the reviewed not-published sentence in Hindi no
+longer ends a first turn in "Sorry"; "risk नहीं बढ़ेगा" and "risk कम नहीं है" remain claims).
 Five measures run the other way (a lower value means more hazard: the aridity ratio and four winter-cold measures).
 The prompt's measure list marks them, and any result containing one says so under the reply (CHG-1217). Code validates each call, runs the existing computations
 and returns the result with its code-written finding and disclosures. The model writes the reply, and code

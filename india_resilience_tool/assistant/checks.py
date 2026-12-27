@@ -44,6 +44,14 @@ CAVEATS = re.compile(
         r"risk\s+(?:score|index|rating)s?\b",                  # "not observations or a full risk score"
         # Hinglish: "overall risk ya vulnerability nahi", "overall 'risk score' nahi deta".
         r"\b(?:overall|combined|composite|single)\b[^.;]{0,40}?\b(?:risk|vulnerability)\b[^.;]{0,40}?\bnah(?:i|in|ee)\b",
+        # CHG-1265 (user, 2026-12-27, lifting CHG-1211 for this check): Hindi-script declines, "न कोई overall risk
+        # score" and "overall risk score नहीं देता/है" (g1q and r5x PD-10: the reviewed not-published sentence in Hindi
+        # was flagged twice and the first turn ended in "Sorry"). Only "no ..." and "does not give / is not" straight
+        # after the score: "risk नहीं बढ़ेगा" (will not rise) and "risk कम नहीं है" (is not low) stay claims.
+        # No \b around Devanagari: its vowel signs are not word characters to the regex engine.
+        r"(?<!\S)न\s+(?:तो\s+)?कोई\s+(?:\S+\s+){0,2}?(?:risk|vulnerability)\b",
+        r"\b(?:overall|combined|composite|single)\s+(?:risk|vulnerability)(?:\s+(?:score|index|rating|स्कोर))?\s+नहीं\s+"
+        r"(?:देता|देती|देते|है|हैं|मापता|मापती|दिखाता|दिखाती|बताता|बताती|बनाता|बनाती)(?=[\s।.,;!?]|$)",
     ]),
     re.IGNORECASE,
 )

@@ -1918,3 +1918,20 @@ def test_write_up_refuses_a_place_listed_twice_and_says_how_to_cover_one_distric
                    "them).")
     assert agent.run_tool("write_up", {"format": "board_note", "places": ["alpha|nagpur", "alpha|wardha"],
                                        "measures": [SLUG]}).error is None
+
+
+@pytest.mark.parametrize("sentence, flagged", [
+    ("IRT केवल जलवायु खतरों के मान प्रकाशित करता है, और न कोई overall risk score, न observed weather records।", False),
+    ("IRT कोई overall risk score नहीं देता।", False),
+    ("IRT में overall risk score नहीं है।", False),
+    ("यह overall risk नहीं दिखाता, सिर्फ खतरे।", False),
+    ("चमोली में overall risk बहुत अधिक है।", True),
+    ("चमोली में overall risk नहीं बढ़ेगा।", True),
+    ("यहाँ overall risk कम नहीं है।", True),
+    ("न कोई जगह इतनी सुरक्षित है, चमोली का risk सबसे ज़्यादा है।", True),
+])
+def test_the_risk_check_reads_hindi_script_declines(sentence: str, flagged: bool) -> None:
+    # CHG-1265 (user, 2026-12-27), regression guard for g1q and r5x PD-10: the reviewed "no overall risk score"
+    # sentence written in Hindi script was flagged twice and the first turn ended in "Sorry".
+    from india_resilience_tool.assistant.checks import unsupported_claims
+    assert bool(unsupported_claims(sentence)) is flagged
