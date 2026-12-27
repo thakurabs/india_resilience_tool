@@ -1,0 +1,301 @@
+# First start: pass 1, then stopped (WinError 1450)
+pass 1 N06E093: 29 runs, 283s
+pass 1 N07E093: 29 runs, 282s
+pass 1 N08E073: 29 runs, 277s
+pass 1 N08E076: 29 runs, 277s
+pass 1 N08E077: 29 runs, 261s
+pass 1 N08E078: 29 runs, 278s
+pass 1 N08E093: 29 runs, 280s
+pass 1 N09E076: 29 runs, 277s
+pass 1 N09E078: 29 runs, 263s
+pass 1 N09E079: 29 runs, 283s
+pass 1 N09E092: 29 runs, 280s
+pass 1 N10E072: 29 runs, 280s
+pass 1 N10E073: 29 runs, 282s
+pass 1 N10E075: 29 runs, 282s
+pass 1 N10E076: 29 runs, 268s
+pass 1 N10E079: 29 runs, 274s
+pass 1 N10E092: 29 runs, 283s
+pass 1 N11E072: 29 runs, 281s
+pass 1 N11E073: 29 runs, 284s
+pass 1 N11E075: 29 runs, 275s
+pass 1 N11E076: 29 runs, 250s
+pass 1 N11E079: 29 runs, 257s
+pass 1 N11E092: 29 runs, 280s
+pass 1 N11E093: 29 runs, 277s
+pass 1 N12E074: 29 runs, 275s
+pass 1 N12E075: 29 runs, 255s
+pass 1 N12E079: 29 runs, 252s
+pass 1 N12E080: 29 runs, 271s
+pass 1 N12E092: 29 runs, 284s
+pass 1 N12E093: 29 runs, 280s
+pass 1 N13E074: 29 runs, 270s
+pass 1 N13E079: 29 runs, 249s
+pass 1 N13E080: 29 runs, 277s
+pass 1 N13E092: 29 runs, 278s
+pass 1 N13E093: 29 runs, 280s
+pass 1 N13E094: 29 runs, 271s
+pass 1 N14E074: 29 runs, 263s
+pass 1 N14E079: 29 runs, 252s
+pass 1 N14E080: 29 runs, 277s
+pass 1 N15E073: 29 runs, 271s
+pass 1 N15E074: 29 runs, 242s
+pass 1 N15E079: 29 runs, 240s
+pass 1 N15E080: 29 runs, 269s
+pass 1 N15E081: 29 runs, 269s
+pass 1 N16E073: 29 runs, 252s
+pass 1 N16E080: 29 runs, 242s
+pass 1 N16E081: 29 runs, 273s
+pass 1 N16E082: 29 runs, 269s
+pass 1 N17E073: 29 runs, 245s
+pass 1 N17E081: 29 runs, 231s
+pass 1 N17E082: 29 runs, 245s
+pass 1 N17E083: 29 runs, 259s
+pass 1 N18E072: 29 runs, 265s
+pass 1 N18E073: 29 runs, 247s
+pass 1 N18E083: 29 runs, 242s
+pass 1 N18E084: 29 runs, 255s
+pass 1 N19E072: 29 runs, 266s
+pass 1 N19E073: 29 runs, 239s
+pass 1 N19E084: 29 runs, 241s
+pass 1 N19E085: 29 runs, 264s
+pass 1 N19E086: 29 runs, 265s
+pass 1 N20E070: 29 runs, 260s
+pass 1 N20E071: 29 runs, 262s
+pass 1 N20E072: 29 runs, 265s
+pass 1 N20E073: 29 runs, 240s
+pass 1 N20E085: 29 runs, 240s
+pass 1 N20E086: 29 runs, 278s
+pass 1 N20E087: 29 runs, 266s
+pass 1 N21E069: 29 runs, 256s
+pass 1 N21E070: 29 runs, 241s
+pass 1 N21E071: 29 runs, 241s
+pass 1 N21E072: 29 runs, 267s
+pass 1 N21E073: 29 runs, 231s
+pass 1 N21E086: 29 runs, 246s
+pass 1 N21E087: 29 runs, 278s
+pass 1 N21E088: 29 runs, 287s
+pass 1 N21E089: 29 runs, 275s
+pass 1 N22E068: 29 runs, 264s
+pass 1 N22E069: 29 runs, 258s
+pass 1 N22E070: 29 runs, 320s
+pass 1 N22E071: 29 runs, 269s
+pass 1 N22E072: 29 runs, 281s
+pass 1 N22E073: 29 runs, 212s
+pass 1 N22E087: 29 runs, 211s
+pass 1 N22E088: 29 runs, 263s
+pass 1 N22E089: 29 runs, 275s
+pass 1 N23E068: 29 runs, 287s
+pass 1 N23E069: 29 runs, 276s
+pass 1 N23E070: 29 runs, 317s
+pass 1 N23E071: 29 runs, 259s
+pass 1 N23E072: 29 runs, 254s
+pass 1 N23E088: 29 runs, 204s
+pass 1 N24E068: 29 runs, 266s
+pass 1 N24E069: 29 runs, 259s
+pass 1 N24E070: 29 runs, 281s
+pass 1 N24E071: 29 runs, 241s
+# Resumed
+pass 2 N06E093: 16 runs, 164s
+pass 2 N07E093: 29 runs, 298s
+pass 2 N08E076: 13 runs, 137s
+pass 2 N08E077: 29 runs, 273s
+pass 2 N08E078: 29 runs, 294s
+pass 2 N09E076: 29 runs, 292s
+pass 2 N09E078: 29 runs, 286s
+pass 2 N10E075: 29 runs, 296s
+pass 2 N10E076: 29 runs, 284s
+pass 2 N10E079: 29 runs, 290s
+pass 2 N11E075: 29 runs, 290s
+pass 2 N11E076: 29 runs, 258s
+pass 2 N11E079: 29 runs, 278s
+pass 2 N11E092: 29 runs, 314s
+pass 2 N11E093: 7 runs, 82s
+pass 2 N12E074: 29 runs, 294s
+pass 2 N12E075: 29 runs, 278s
+pass 2 N12E079: 29 runs, 272s
+pass 2 N12E080: 8 runs, 84s
+pass 2 N12E092: 29 runs, 315s
+pass 2 N12E093: 29 runs, 300s
+pass 2 N13E074: 29 runs, 280s
+pass 2 N13E079: 29 runs, 253s
+pass 2 N13E080: 29 runs, 288s
+pass 2 N13E092: 26 runs, 259s
+pass 2 N13E093: 29 runs, 295s
+pass 2 N14E074: 29 runs, 266s
+pass 2 N14E079: 29 runs, 257s
+pass 2 N14E080: 26 runs, 263s
+pass 2 N15E073: 29 runs, 275s
+pass 2 N15E074: 29 runs, 254s
+pass 2 N15E079: 29 runs, 253s
+pass 2 N15E080: 22 runs, 223s
+pass 2 N15E081: 27 runs, 272s
+pass 2 N16E073: 29 runs, 266s
+pass 2 N16E080: 29 runs, 259s
+pass 2 N16E081: 29 runs, 300s
+pass 2 N16E082: 28 runs, 279s
+pass 2 N17E073: 29 runs, 259s
+pass 2 N17E081: 29 runs, 249s
+pass 2 N17E082: 28 runs, 259s
+pass 2 N17E083: 22 runs, 211s
+pass 2 N18E072: 29 runs, 286s
+pass 2 N18E073: 29 runs, 263s
+pass 2 N18E083: 2 runs, 18s
+pass 2 N18E084: 13 runs, 122s
+pass 2 N19E072: 29 runs, 293s
+pass 2 N19E073: 29 runs, 253s
+pass 2 N19E084: 29 runs, 259s
+pass 2 N19E085: 29 runs, 287s
+pass 2 N19E086: 20 runs, 198s
+pass 2 N20E070: 3 runs, 29s
+pass 2 N20E071: 29 runs, 290s
+pass 2 N20E072: 29 runs, 297s
+pass 2 N20E073: 29 runs, 248s
+pass 2 N20E085: 29 runs, 254s
+pass 2 N20E086: 29 runs, 307s
+pass 2 N20E087: 2 runs, 20s
+pass 2 N21E069: 29 runs, 270s
+pass 2 N21E070: 24 runs, 210s
+pass 2 N21E071: 29 runs, 262s
+pass 2 N21E072: 29 runs, 294s
+pass 2 N21E073: 29 runs, 248s
+pass 2 N21E086: 29 runs, 269s
+pass 2 N21E087: 16 runs, 168s
+pass 2 N21E088: 14 runs, 156s
+pass 2 N21E089: 22 runs, 232s
+pass 2 N22E068: 29 runs, 281s
+pass 2 N22E069: 29 runs, 275s
+pass 2 N22E070: 29 runs, 311s
+pass 2 N22E071: 29 runs, 300s
+pass 2 N22E072: 24 runs, 265s
+pass 2 N22E073: 29 runs, 236s
+pass 2 N22E087: 29 runs, 264s
+pass 2 N22E088: 29 runs, 303s
+pass 2 N22E089: 29 runs, 310s
+pass 2 N23E068: 29 runs, 314s
+pass 2 N23E069: 29 runs, 303s
+pass 2 N23E070: 15 runs, 213s
+pass 2 N23E071: 29 runs, 286s
+pass 2 N23E088: 29 runs, 233s
+pass 2 N24E068: 23 runs, 257s
+pass 2 N24E069: 28 runs, 279s
+pass 2 N24E070: 29 runs, 308s
+pass 2 N24E071: 29 runs, 265s
+pass 2: 85 tiles updated in 1491s
+pass 3 N11E075: 29 runs, 205s
+pass 3 N20E086: 29 runs, 222s
+pass 3 N21E072: 7 runs, 61s
+pass 3 N21E086: 29 runs, 201s
+pass 3 N21E087: 21 runs, 173s
+pass 3 N21E088: 9 runs, 85s
+pass 3 N22E071: 29 runs, 230s
+pass 3 N22E072: 29 runs, 239s
+pass 3 N22E073: 29 runs, 189s
+pass 3 N22E088: 28 runs, 237s
+pass 3 N22E089: 19 runs, 182s
+pass 3 N23E069: 1 runs, 11s
+pass 3 N23E070: 29 runs, 287s
+pass 3 N23E088: 29 runs, 193s
+pass 3 N24E069: 15 runs, 142s
+pass 3 N24E070: 11 runs, 132s
+pass 3 N24E071: 17 runs, 155s
+pass 3: 17 tiles updated in 563s
+pass 4: 0 tiles updated in 130s
+tabulated N08E073
+tabulated N06E093
+tabulated N08E076
+tabulated N08E093
+tabulated N09E092
+tabulated N11E073
+tabulated N11E072
+tabulated N10E073
+tabulated N10E072
+tabulated N08E078
+tabulated N07E093
+tabulated N10E075
+tabulated N10E092
+tabulated N09E079
+tabulated N11E075
+tabulated N08E077
+tabulated N09E078
+tabulated N10E076
+tabulated N09E076
+tabulated N10E079
+tabulated N11E093
+tabulated N12E074
+tabulated N11E092
+tabulated N12E080
+tabulated N11E076
+tabulated N12E093
+tabulated N13E074
+tabulated N13E092
+tabulated N13E094
+tabulated N13E093
+tabulated N11E079
+tabulated N13E080
+tabulated N12E092
+tabulated N14E080
+tabulated N12E075
+tabulated N13E079
+tabulated N12E079
+tabulated N15E073
+tabulated N14E074
+tabulated N14E079
+tabulated N15E081
+tabulated N15E074
+tabulated N15E079
+tabulated N15E080
+tabulated N17E083
+tabulated N16E073
+tabulated N16E082
+tabulated N17E073
+tabulated N16E080
+tabulated N18E084
+tabulated N17E082
+tabulated N17E081
+tabulated N19E072
+tabulated N18E072
+tabulated N16E081
+tabulated N18E073
+tabulated N19E073
+tabulated N18E083
+tabulated N19E084
+tabulated N19E085
+tabulated N19E086
+tabulated N20E070
+tabulated N20E071
+tabulated N20E087
+tabulated N20E073
+tabulated N20E072
+tabulated N21E069
+tabulated N20E085
+tabulated N22E068
+tabulated N21E089
+tabulated N21E070
+tabulated N21E073
+tabulated N21E071
+tabulated N21E072
+tabulated N22E069
+tabulated N21E087
+tabulated N20E086
+tabulated N21E086
+tabulated N21E088
+tabulated N22E070
+tabulated N22E073
+tabulated N22E089
+tabulated N22E087
+tabulated N23E088
+tabulated N22E071
+tabulated N22E088
+tabulated N22E072
+tabulated N24E068
+tabulated N23E069
+tabulated N24E069
+tabulated N23E068
+tabulated N23E072
+tabulated N23E071
+tabulated N24E071
+tabulated N24E070
+tabulated N23E070
+blocks: 2708 (0 without a riverine match)
+{"work_dir": "D:\\projects\\india_resilience_tool\\scratch\\coastal\\national_india_20261227_return_periods"}

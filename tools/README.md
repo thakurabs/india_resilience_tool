@@ -102,6 +102,9 @@ against its own nearest COAST-RP level, `bathtub.local_level_flood`; needs every
 DeltaDTM − our mean-sea-level offset − GLL on lowland cells, gap-tolerant Gaussian smoothing (default 5 km),
 faded to zero where lidar support is thin; writes the GeoTIFF plus a JSON summary.
 `examples/coastal/national_india_terrain_sensitivity.yml` is the v8 spec with this field (CHG-1259).
+`return_periods` (CHG-1267, e.g. `[1, 10, 100, 500]`) runs every scenario at each COAST-RP return period; run names then carry it
+(`baseline_rp10__lower`). `bounds: [lower]` leaves out the upper estimate, which exists at 100 years only. Without both, runs and names are
+unchanged. `--resume` continues a stopped run whose first pass finished, with the same settings and levels.
 Optional blocks (CHG-0813c): `mdt_outlier`, `separate_areas`, `population`, `comparison_runs`
 (see the module docstring); the all-India spec uses all four.
 Since CHG-0813d the run passes water between tiles until nothing changes (extra passes are

@@ -392,6 +392,31 @@ is visual only, because their data cannot be downloaded freely.
   spreads that go both ways. Our own method (with the inland drop) shows far less
   everywhere: about one sixth of the area at the same water level.
 
+## Return periods: 1, 10, 100 and 500 years (CHG-1267)
+
+Lower estimate, run `national_india_20261227_return_periods` (evidence: `evidence/national_india_20261227_return_periods/`). A
+100-year level has a 1% chance of being reached in any year. Sea-level rise is added to it, so rare levels become more common. India,
+km² (million people), Rann excluded:
+
+| Scenario | 1 year | 10 years | 100 years | 500 years |
+|---|---:|---:|---:|---:|
+| Today | 21,631 (21.5) | 23,407 (23.8) | 30,425 (30.2) | 40,856 (40.5) |
+| 2030 SSP2-4.5 | 22,843 (22.8) | 24,490 (25.0) | 31,470 (31.3) | 41,799 (41.5) |
+| 2050 SSP2-4.5 | 24,236 (24.6) | 25,756 (26.6) | 32,724 (32.7) | 42,967 (43.0) |
+| 2070 SSP2-4.5 | 25,739 (26.5) | 27,228 (28.7) | 34,066 (34.3) | 44,344 (44.7) |
+| 2030 SSP5-8.5 | 22,902 (22.9) | 24,547 (25.1) | 31,535 (31.4) | 41,851 (41.6) |
+| 2050 SSP5-8.5 | 24,614 (25.0) | 26,125 (27.0) | 33,082 (33.1) | 43,306 (43.4) |
+| 2070 SSP5-8.5 | 26,663 (27.6) | 28,166 (29.8) | 34,970 (35.4) | 45,215 (45.7) |
+
+- **10 years adds little to 1 year.** In most states the levels are within 0.15 m, well inside the terrain error (mean 0.75 m).
+- **The large steps are at 100 and 500 years,** mainly in Gujarat, West Bengal, Odisha and Andhra Pradesh. The 500-year levels rest on
+  simulated cyclones and are the most uncertain.
+- **Kerala barely changes** (1,094 to 1,244 km² today), partly because COAST-RP has no waves.
+- **Lower estimate only:** the INCOIS gap is defined at 100 years, so there is no upper estimate at other return periods.
+- **Against Climate Central** (same sea-level source; areas read from screenshots, 2050 SSP5-8.5), flooded in both ÷ flooded in either at
+  1 / 10 / 100 / 500 years: Mahanadi delta 70 / 77 / 84 / 87%, Kochi–Kuttanad 62 / 63 / 63 / 64%, Krishna–Godavari 52 / 54 / 68 / 81%.
+  At 1 and 10 years ours floods more in all three. Their images are licensed and not stored here.
+
 ## Check against two cyclones (CHG-1257)
 
 New water seen by satellite after Amphan (2020) and Yaas (2021) in Odisha and West Bengal, within 10 km of the sea
@@ -434,6 +459,7 @@ height up to 8 m above the flood level, which points to rain, wet fields or rada
 ```bash
 python -m tools.coastal.national_sources --spec examples/coastal/national_india.yml   # 1.0 GB, ~67 min
 python -m tools.coastal.national_run --spec examples/coastal/national_india.yml       # full run: remove reuse_run from the spec; add --workers 10 (about 3 GB each)
+python -m tools.coastal.national_run --spec examples/coastal/national_india_return_periods.yml --workers 20   # 1, 10, 100, 500 years, ~65 min; --resume continues a stopped run after pass 1
 python -m tools.coastal.review_maps --spec examples/coastal/national_india.yml        # ~20 min
 python -m tools.coastal.webmap --spec examples/coastal/national_india.yml             # ~20 min
 python docs/coastal/evidence/climate_central_comparison_20261107/compare.py scratch/coastal/national_india_20261225_v8/districts.csv docs/coastal/evidence/national_india_20261225_v8/climate_central_comparison.csv

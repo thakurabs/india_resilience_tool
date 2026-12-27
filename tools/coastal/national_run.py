@@ -65,11 +65,14 @@ Optional spec blocks (CHG-1254):
                       the nearest block; land nearer another country is left out
     report_mask_water land below the water level that only the GEDTM30 mask calls water,
                       in separate columns (never part of the main areas)
+    return_periods    COAST-RP return periods to run, e.g. [1, 10, 100, 500]; names then carry
+                      it (baseline_rp10). Default: 100 years under the plain names (CHG-1267)
+    bounds            [lower], [upper] or both (default); upper only at 100 years
     reuse_run         an earlier finished run: only tiles whose water levels changed, plus
                       their neighbours, are flooded again; the rest are copied
 
 Usage:
-    python -m tools.coastal.national_run --spec examples/coastal/national_odisha.yml [--dry-run] [--workers N]
+    python -m tools.coastal.national_run --spec examples/coastal/national_odisha.yml [--dry-run] [--workers N] [--resume]
 """
 
 from __future__ import annotations
@@ -79,6 +82,7 @@ import ast
 import json
 import shutil
 import time
+import zlib
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -92,6 +96,7 @@ PERIOD_YEAR = {"2020-2040": 2030, "2040-2060": 2050, "2060-2080": 2070}
 BOUNDS = ("lower", "upper")
 COMPARISON = "comparison"
 REFERENCE = ("yearly_high_water", "rp1")
+DEFAULT_RETURN_PERIOD = 100
 NODATA = -9999.0
 FLOOD_MODES = ("max_surface", "local_level")
 LEVEL_INTERPS = ("nearest", "shepard")
@@ -147,6 +152,15 @@ def read_spec(path: Path) -> dict:
         raise ValueError("report_mask_water needs flood_mode local_level with local_level_interp shepard")
     if spec.get("level_regions") and interp != "shepard":
         raise ValueError("level_regions needs local_level_interp shepard")
+    bounds = spec.setdefault("bounds", list(BOUNDS))
+    if not bounds or len(set(bounds)) != len(bounds) or not set(bounds) <= set(BOUNDS):
+        raise ValueError(f"bounds must be a non-empty choice of {BOUNDS}, got {bounds!r}")
+    if "return_periods" in spec:
+        rps = spec["return_periods"]
+        if not rps or any(type(p) is not int or p < 1 for p in rps) or len(set(rps)) != len(rps):
+            raise ValueError(f"return_periods must be distinct whole years, got {rps!r}")
+        if "upper" in bounds and set(rps) != {DEFAULT_RETURN_PERIOD}:
+            raise ValueError("The upper estimate exists for the 100-year level only: the INCOIS gap is a 100-year gap")
     if spec.get("reuse_run"):
         spec["reuse_run"] = (base / spec["reuse_run"]).resolve()
         if spec["reuse_run"] == spec["work_dir"]:
@@ -182,6 +196,18 @@ def scenarios(spec: dict) -> list[dict]:
             out.append({"name": f"{ssp}_{PERIOD_YEAR[period]}", "ssp": ssp, "period": period,
                         "year": PERIOD_YEAR[period]})
     return out
+
+
+def level_runs(spec: dict) -> list[dict]:
+    """Every scenario at every return period (CHG-1267).
+
+    Without ``return_periods`` in the spec, the scenarios at the 100-year level under their plain
+    names (``baseline``). With it, every name carries its return period (``baseline_rp10``).
+    """
+    if "return_periods" not in spec:
+        return [{**sc, "return_period": DEFAULT_RETURN_PERIOD} for sc in scenarios(spec)]
+    return [{**sc, "scenario": sc["name"], "name": f"{sc['name']}_rp{rp}", "return_period": rp}
+            for rp in spec["return_periods"] for sc in scenarios(spec)]
 
 
 def _sample(lat_axis: np.ndarray, lon_axis: np.ndarray, grid: np.ndarray, lat, lon) -> np.ndarray:
@@ -411,7 +437,9 @@ def point_levels(spec: dict) -> pd.DataFrame:
     pts[f"level_msl_m__{REFERENCE[0]}__{REFERENCE[1]}"] = pts["1"].astype(float) + pts.tide_correction_m
     pts[f"level_egm2008_m__{REFERENCE[0]}__{REFERENCE[1]}"] = (
         pts["1"].astype(float) + pts.tide_correction_m + pts.msl_above_geoid_m)
-    for sc in scenarios(spec):
+    for sc in level_runs(spec):
+        if str(sc["return_period"]) not in pts or pts[str(sc["return_period"])].isna().any():
+            raise ValueError(f"coast_rp_points lacks {sc['return_period']}-year levels at some points")
         if sc["ssp"] is None:
             slr_m = np.zeros(len(pts))
         else:
@@ -420,8 +448,8 @@ def point_levels(spec: dict) -> pd.DataFrame:
             if not np.isfinite(slr_m).all():
                 raise ValueError(f"Missing sea-level rise for {sc['name']} at some points")
         pts[f"slr_m__{sc['name']}"] = slr_m
-        for bound in BOUNDS:
-            above_msl = pts.rp100_m + slr_m + (
+        for bound in spec.get("bounds", BOUNDS):
+            above_msl = pts[str(sc["return_period"])].astype(float) + slr_m + (
                 pts.uplift_m + pts.upper_tide_correction_m if bound == "upper" else pts.tide_correction_m)
             pts[f"level_msl_m__{sc['name']}__{bound}"] = above_msl
             pts[f"level_egm2008_m__{sc['name']}__{bound}"] = above_msl + pts.msl_above_geoid_m
@@ -856,7 +884,7 @@ def tally(static: dict, depth: np.ndarray, thr: float, seps: list[str]) -> dict:
 
 def run_keys(spec: dict) -> list[tuple[str, str]]:
     """Every (scenario, bound) of the run: reference, scenarios x bounds, comparison runs."""
-    keys = [REFERENCE] + [(sc["name"], b) for sc in scenarios(spec) for b in BOUNDS]
+    keys = [REFERENCE] + [(sc["name"], b) for sc in level_runs(spec) for b in spec.get("bounds", BOUNDS)]
     return keys + [(cr["name"], COMPARISON) for cr in spec.get("comparison_runs", [])]
 
 
@@ -891,7 +919,7 @@ def method_note(spec: dict, rate: float) -> str:
 def flood_tile(job: tuple) -> tuple[str, dict, list[dict]]:
     """Flood one tile for the given runs; write its depth and stored surface (process-pool worker).
 
-    ``job`` = (spec, used point levels, tile, {run key: boundary seeds or None}, pass number).
+    ``job`` = (spec, used point levels, tile, {run key: packed boundary seeds or None}, pass number).
     """
     spec, levels, tile, per_run, number = job
     t0 = time.monotonic()
@@ -917,6 +945,7 @@ def flood_tile(job: tuple) -> tuple[str, dict, list[dict]]:
         per_point = levels[f"level_egm2008_m__{key[0]}__{key[1]}"].to_numpy(float)
         seed = np.where(nearest >= 0, per_point[np.clip(nearest, 0, None)], np.nan)
         if extra is not None:
+            extra = unpack_seeds(extra)
             seed = bathtub.with_boundary_seeds(seed, *extra)
         rate = rates.get(key, spec["rate_m_per_km"])
         if spec["flood_mode"] == "local_level":
@@ -942,6 +971,27 @@ def flood_tile(job: tuple) -> tuple[str, dict, list[dict]]:
     return tile, info, timings
 
 
+def pack_seeds(rows: np.ndarray, cols: np.ndarray, vals: np.ndarray) -> tuple:
+    """Boundary water as a compressed bitmap plus whole-centimetre levels (lossless, CHG-1267).
+
+    Raw arrays reached 3.6 GB per tile at 29 runs and broke the Windows pipe between processes.
+    Expects the cells in row-major order, as ``boundary_improvements`` returns them.
+    """
+    shape = (int(rows.max()) + 1, int(cols.max()) + 1)
+    mask = np.zeros(shape, dtype=bool)
+    mask[rows, cols] = True
+    level = np.rint(vals * 100.0).astype(np.int32)
+    return shape, zlib.compress(np.packbits(mask).tobytes(), 1), zlib.compress(level.tobytes(), 1)
+
+
+def unpack_seeds(packed: tuple) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Rows, columns and levels (m) stored by ``pack_seeds``."""
+    shape, bits, level = packed
+    mask = np.unpackbits(np.frombuffer(zlib.decompress(bits), np.uint8), count=shape[0] * shape[1])
+    rows, cols = np.nonzero(mask.reshape(shape))
+    return rows, cols, np.frombuffer(zlib.decompress(level), np.int32) / 100.0
+
+
 def _improvements(job: tuple) -> tuple[str, dict]:
     """Boundary water a tile would gain from its neighbours, per run (process-pool worker)."""
     spec, tile, keys, tile_set = job
@@ -949,7 +999,7 @@ def _improvements(job: tuple) -> tuple[str, dict]:
     for key in keys:
         rows, cols, vals, better = boundary_improvements(spec, tile, key, tile_set)
         if better.any():
-            out[key] = (rows, cols, vals)
+            out[key] = pack_seeds(rows, cols, vals)
     return tile, out
 
 
@@ -1132,7 +1182,25 @@ def tabulate(spec: dict, levels: pd.DataFrame, workers: int = 1) -> list[str]:
                         {k: totals[("depth_sum", k)] for k in runs}, modelled, extra)
 
 
-def run(spec: dict, workers: int = 1) -> Path:
+def check_resumable(spec: dict, levels: pd.DataFrame) -> None:
+    """Refuse to resume unless pass 1 is complete and was made with these settings and levels."""
+    work = spec["work_dir"]
+    if not (work / "started.json").exists():
+        raise FileNotFoundError(f"{work} holds no started run to resume")
+    if json.loads((work / "started.json").read_text()) != {k: str(v) for k, v in spec.items()}:
+        raise ValueError("The started run has different settings")
+    old = pd.read_csv(work / "levels.csv")
+    cols = [f"level_egm2008_m__{n}__{b}" for n, b in run_keys(spec)]
+    if len(old) != len(levels) or not np.allclose(old[cols], levels[cols], atol=1e-9):
+        raise ValueError("The started run has different water levels")
+    missing = [p for key in run_keys(spec) for t in spec["tiles"]
+               for p in (work / "depth" / f"{key[0]}__{key[1]}" / f"{t}.tif", surface_path(spec, key, t))
+               if not p.exists()]
+    if missing:
+        raise FileNotFoundError(f"Pass 1 is not complete: {len(missing)} files missing, e.g. {missing[0]}")
+
+
+def run(spec: dict, workers: int = 1, resume: bool = False) -> Path:
     """Execute every tile x run; exchange water between tiles until nothing changes; write outputs.
 
     Pass 1 floods each tile (core plus halo) from the sea in its own mosaic. Later
@@ -1141,14 +1209,20 @@ def run(spec: dict, workers: int = 1) -> Path:
     with the neighbour's level. Surfaces only rise, so the passes converge on the
     result a single run over all tiles would give. Within a pass every tile is checked
     first and flooded afterwards, so tiles can run in parallel (CHG-1254). With
-    ``reuse_run``, tiles whose levels did not change are copied instead of flooded.
+    ``reuse_run``, tiles whose levels did not change are copied instead of flooded. ``resume``
+    continues a stopped run after its first pass: surfaces only rise and a tile's surface is
+    written after its depth, so checking every tile again reaches the same result (CHG-1267).
     """
     work = spec["work_dir"]
     if (work / "run.json").exists():
         raise FileExistsError(f"{work} already holds a finished run")
     work.mkdir(parents=True, exist_ok=True)
     all_levels = point_levels(spec)
-    all_levels.to_csv(work / "levels.csv", index=False)
+    if resume:
+        check_resumable(spec, all_levels)
+    else:
+        all_levels.to_csv(work / "levels.csv", index=False)
+        pipeline.save_json(work / "started.json", {k: str(v) for k, v in spec.items()})
     levels = used_points(all_levels)  # excluded points (CHG-0959) stay listed but set no level
     runs, tiles = run_keys(spec), list(spec["tiles"])
     tile_set, max_passes = set(tiles), int(spec.get("exchange_max_passes", 30))
@@ -1161,14 +1235,15 @@ def run(spec: dict, workers: int = 1) -> Path:
             print(f"{label} {tile}: {len(times)} runs, {sum(x['seconds'] for x in times):.0f}s", flush=True)
 
     todo = tiles
-    if spec.get("reuse_run"):
+    if spec.get("reuse_run") and not resume:
         regions = check_reusable(spec)
         todo = tiles_to_reflood(spec, all_levels, pd.read_csv(spec["reuse_run"] / "levels.csv"), regions)
         copy_reused(spec, [t for t in tiles if t not in todo])
         print(f"re-flooding {len(todo)} of {len(tiles)} tiles: {' '.join(todo)}", flush=True)
     t0 = time.monotonic()
-    flood([(spec, levels, t, dict.fromkeys(runs), 1) for t in todo], "pass 1")
-    passes.append({"pass": 1, "tiles": len(todo), "tile_runs": len(todo) * len(runs),
+    if not resume:
+        flood([(spec, levels, t, dict.fromkeys(runs), 1) for t in todo], "pass 1")
+    passes.append({"pass": 1, "resumed": resume, "tiles": len(todo), "tile_runs": len(todo) * len(runs),
                    "seconds": round(time.monotonic() - t0, 1)})
 
     # Later passes: pass water across tile edges until nothing changes. Copied tiles next to
@@ -1241,7 +1316,11 @@ def admin_tables(spec, blocks, runs, flooded, depth_sum, modelled, extra: dict |
     base = base.merge(riv[["k", col]].rename(columns={col: "riverine_rp100_extent_share"}), on="k", how="left")
     thr = spec["coexposure_min_share"]
     co = {}
+    # The river extent is a 100-year flood, so only 100-year coastal runs are compared with it.
+    same_rp = {sc["name"] for sc in level_runs(spec) if sc["return_period"] == DEFAULT_RETURN_PERIOD}
     for name, bound in main[1:]:
+        if name not in same_rp:
+            continue
         coastal = base[f"flooded_share__{name}__{bound}"] >= thr
         river = base.riverine_rp100_extent_share >= thr
         co[f"coexposed__{name}__{bound}"] = np.where(base.riverine_rp100_extent_share.isna(), np.nan,
@@ -1266,6 +1345,7 @@ def main() -> None:
     parser.add_argument("--spec", type=Path, required=True)
     parser.add_argument("--dry-run", action="store_true", help="Compute and print point levels; run no flooding")
     parser.add_argument("--workers", type=int, default=1, help="tiles processed at once (about 3 GB of memory each)")
+    parser.add_argument("--resume", action="store_true", help="continue a stopped run whose first pass finished")
     args = parser.parse_args()
     spec = read_spec(args.spec)
     if args.dry_run:
@@ -1277,9 +1357,9 @@ def main() -> None:
         print(lv[[c for c in cols if c in lv.columns]].to_string())
         if lv.excluded.any():
             print("EXCLUDED (set no level):\n" + lv.loc[lv.excluded, ["coast_rp_index", "lat", "lon", "exclude_reason"]].to_string())
-        print(f"{len(spec['tiles'])} tiles x {len(scenarios(spec))} scenarios x 2 bounds")
+        print(f"{len(spec['tiles'])} tiles x {len(run_keys(spec))} runs: {[f'{n}__{b}' for n, b in run_keys(spec)]}")
         return
-    print(json.dumps({"work_dir": str(run(spec, max(1, args.workers)))}))
+    print(json.dumps({"work_dir": str(run(spec, max(1, args.workers), args.resume))}))
 
 
 if __name__ == "__main__":

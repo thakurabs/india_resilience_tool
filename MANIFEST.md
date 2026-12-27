@@ -124,6 +124,9 @@ CHG-0961: `national_run` spec `terrain_adjustment` (`apply_terrain_adjustment`);
 builds an ICESat-2 (GLL_DTM v2) terrain correction field; `examples/coastal/national_india_terrain_sensitivity.yml`
 (sensitivity run only; v8 settings since CHG-1259). Evidence: `docs/coastal/evidence/dem_test_20261124/`,
 `docs/coastal/evidence/national_india_20261225_v8_terrain/`.
+CHG-1267: `national_run` spec `return_periods` and `bounds` (`level_runs`), packed boundary water (`pack_seeds`), `--resume`
+(`check_resumable`); `examples/coastal/national_india_return_periods.yml`; `tests/test_coastal_return_periods.py`; evidence
+`docs/coastal/evidence/national_india_20261227_return_periods/`.
 CHG-1253: `national_run.people_grid` places each population cell's people on its land cells only (Kulp & Strauss
 2019); `tools/coastal/recount_people.py` recounts people for a finished run from its saved depths. Tests:
 `tests/test_coastal_people.py`; tables: `docs/coastal/evidence/national_india_20261123_v6_people/`.
