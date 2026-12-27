@@ -1940,3 +1940,42 @@ def test_the_risk_check_reads_hindi_script_declines(sentence: str, flagged: bool
     # sentence written in Hindi script was flagged twice and the first turn ended in "Sorry".
     from india_resilience_tool.assistant.checks import unsupported_claims
     assert bool(unsupported_claims(sentence)) is flagged
+
+
+def test_change_over_time_gives_percent_change_and_multiple_for_counts(bundle: Path) -> None:
+    # CHG-1267, regression guard for persona run g1q PD-03 turn 3: asked whether heatwave days "double by 2030", the
+    # model computed 228 (twice 113.8) and 11 % itself, the number check refused both, and the user got a bare line.
+    agent, _ = _agent(bundle, [])
+    _said(agent, "will days above 35 °C in Nagpur double?")
+    outcome = agent.run_tool("change_over_time", {"place": "Nagpur", "measure": SLUG})
+    assert outcome.error is None
+    assert {"% change, SSP2-4.5", "times 1990-2010, SSP2-4.5"} <= set(outcome.result.columns)
+    ref = outcome.result.rows[0]["SSP2-4.5"]
+    row = outcome.result.rows[-1]
+    assert row["% change, SSP2-4.5"] == round((row["SSP2-4.5"] - ref) / ref * 100)
+    assert row["times 1990-2010, SSP2-4.5"] == round(row["SSP2-4.5"] / ref, 1)
+    agent.facts += outcome.facts
+    pct, times = int(row["% change, SSP2-4.5"]), row["times 1990-2010, SSP2-4.5"]
+    ok = (f"Days at or above 35 °C in Nagpur rise by {pct}% by 2060-2080 under intermediate emissions (SSP2-4.5), "
+          f"{times:g} times the 1990-2010 value.")
+    assert agent.problems(ok, [outcome])[0] == []
+    assert agent.problems(f"Days at or above 35 °C in Nagpur reach {pct} days by 2060-2080.", [outcome])[0] == [str(pct)]
+    # A multiple counts only with a multiplier after it, a % change only with %: bare, they matched other cells.
+    assert agent.problems(f"Days at or above 35 °C in Nagpur: {times:g} by 2060-2080.", [outcome])[0] == [f"{times:g}"]
+    assert agent.problems(f"Days at or above 35 °C in Nagpur become {times:g} guna by 2060-2080.", [outcome])[0] == []
+    assert agent.problems(f"Days at or above 35 °C in Nagpur: {pct} by 2060-2080.", [outcome])[0] == [str(pct)]
+
+
+def test_relative_columns_only_where_a_reference_above_zero_exists() -> None:
+    from india_resilience_tool.assistant import operations as ops
+    args = dict(reference_period="1990-2010", periods=["2040-2060"], scenarios=["ssp245"], units="days",
+                metric_label="Days", place_label="P")
+    plain = ops.change_over_time({("ssp245", "2040-2060"): 20.0}, 10.0, **args)
+    assert not any(c.startswith(("% change", "times")) for c in plain.columns)  # default: not asked for (°C, ratios)
+    rel = ops.change_over_time({("ssp245", "2040-2060"): 20.0}, 10.0, relative=True, **args)
+    assert rel.rows[1]["% change, SSP2-4.5"] == 100.0 and rel.rows[1]["times 1990-2010, SSP2-4.5"] == 2.0
+    zero = ops.change_over_time({("ssp245", "2040-2060"): 2.0}, 0.0, relative=True, **args)
+    assert zero.rows[1]["% change, SSP2-4.5"] is None and zero.rows[1]["times 1990-2010, SSP2-4.5"] is None
+    future_only = ops.change_over_time({("ssp245", "2040-2060"): 180.0}, None, relative=True,
+                                       future_only_note="Already a change.", **args)
+    assert future_only.columns == ["period", "SSP2-4.5"]

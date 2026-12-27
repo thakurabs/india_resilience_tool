@@ -648,7 +648,8 @@ def change_over_time(values: dict[tuple[str, str], Optional[float]], reference: 
                      place_label: str,
                      agreement: Optional[dict[tuple[str, str], tuple[int, int]]] = None,
                      focus_periods: Iterable[str] = (),
-                     future_only_note: Optional[str] = None) -> OperationResult:
+                     future_only_note: Optional[str] = None,
+                     relative: bool = False) -> OperationResult:
     """One measure for one place across every published period and the chosen scenarios (CHG-1215, phase 1 B2).
 
     Args:
@@ -660,13 +661,19 @@ def change_over_time(values: dict[tuple[str, str], Optional[float]], reference: 
             measure's own reference (sea level: the 1995-2014 average), the note saying so. The reference row,
             the change columns and the reference-period method wording are then left out (CHG-1231: r4b PD-06
             was told the reference was 1990-2010).
+        relative: Also give each period's % change and multiple of the reference value (CHG-1267), for amounts and
+            counts only (the caller decides from the measure's unit: a % change of °C is not meaningful). Computed
+            from the rounded values shown, and only where the reference is above zero.
     """
     def short(scenario: str) -> str:
         return SCENARIO_SHORT.get(scenario, scenario)
 
+    relative = relative and not future_only_note
     columns = ["period"]
     for scenario in scenarios:
         columns += [short(scenario)] + ([] if future_only_note else [f"change, {short(scenario)}"])
+        if relative:
+            columns += [f"% change, {short(scenario)}", f"times {reference_period}, {short(scenario)}"]
         if agreement:
             columns.append(f"models showing an increase, {short(scenario)}")
     ref = _round(reference) if reference is not None and math.isfinite(reference) else None
@@ -683,6 +690,11 @@ def change_over_time(values: dict[tuple[str, str], Optional[float]], reference: 
             row[short(scenario)] = value
             row[f"change, {short(scenario)}"] = (_round(value - ref) if value is not None and ref is not None
                                                  else None)
+            if relative and value is not None and ref is not None and ref > 0:
+                # CHG-1267 (g1q PD-03: asked whether heatwave days "double", the model computed 228 and 11 % itself
+                # and the number check rightly refused both): code gives the multiple and the % change.
+                row[f"% change, {short(scenario)}"] = float(round((value - ref) / ref * 100))
+                row[f"times {reference_period}, {short(scenario)}"] = round(value / ref, 1)
             if value is None:
                 missing.append(f"{period} under {short(scenario)}")
             if agreement:
@@ -720,6 +732,9 @@ def change_over_time(values: dict[tuple[str, str], Optional[float]], reference: 
     else:
         method = ("Each value is the published value for that period and scenario (the same statistic of the "
                   f"climate models throughout); change = the period's value minus the {reference_period} value.")
+    if relative:
+        method += (f" % change = the change divided by the {reference_period} value; times {reference_period} = the "
+                   f"period's value divided by the {reference_period} value (both from the values shown).")
     if agreement and not future_only_note:
         method += (" Models showing an increase: per model, the period mean minus that model's own "
                    f"{reference_period} mean; agreement between models is not a probability.")

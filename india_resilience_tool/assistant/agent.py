@@ -28,7 +28,7 @@ import pandas as pd
 from india_resilience_tool.assistant import operations as ops
 from india_resilience_tool.assistant.about import RECORDS
 from india_resilience_tool.assistant.attribution import (Fact, attribution_errors, build_anchors, code_numbers,
-                                                         normalise, unit_pattern, value_claims)
+                                                         normalise, unit_key, unit_pattern, value_claims)
 from india_resilience_tool.assistant.catalogue import (DEFAULTS, FUTURE_ONLY_NOTES, PERIOD_MAX_NOTE, PROFILE_BLANK_NOTES,
                                                        PROFILE_HEADLINES, PROFILE_ROW_NOTES, SCENARIO_LABELS,
                                                        selection_words, yearly_models_match_published)
@@ -81,6 +81,8 @@ FUTURE_SCENARIOS = ("ssp245", "ssp585")
 #: Numbers any reply may use: the 20-year period length and the published years (scenario names such as
 #: SSP2-4.5 are removed before numbers are read, CHG-1190).
 _ALWAYS_ALLOWED = [20.0, 1990.0, 2010.0, 2020.0, 2040.0, 2060.0, 2080.0]
+#: CHG-1267: units of amounts and counts, whose % change and multiple of 1990-2010 mean something (not °C or ratios).
+RELATIVE_UNITS = frozenset({"day", "event", "month", "mm"})
 BASELINE_PERIOD = "1990-2010"
 def _is_bare_name(value: str, place: Place) -> bool:
     """Whether ``value`` is the district's bare name, not "X district", "X block" or an id (CHG-1235)."""
@@ -1685,7 +1687,8 @@ class ToolAgent:
                                       scenarios=scenarios, units=_units(entry), metric_label=entry.name,
                                       place_label=place.label, agreement=agreement,
                                       focus_periods=self._asked_periods(),
-                                      future_only_note=FUTURE_ONLY_NOTES.get(entry.slug))
+                                      future_only_note=FUTURE_ONLY_NOTES.get(entry.slug),
+                                      relative=unit_key(_units(entry)) in RELATIVE_UNITS)
         if crossings:
             result.facts["key_finding"] += " " + " ".join(crossings)
             result.facts["crossing_years"] = crossing_years

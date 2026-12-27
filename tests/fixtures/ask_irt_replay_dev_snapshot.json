@@ -120,24 +120,16 @@
   ]
  },
  "r4a-PD-03.3.draft1": {
-  "problems": [
-   "number"
-  ],
-  "unverified": [
-   "4"
-  ]
+  "problems": [],
+  "unverified": []
  },
  "r4a-PD-03.4": {
   "problems": [],
   "unverified": []
  },
  "r4a-PD-03.4.draft1": {
-  "problems": [
-   "number"
-  ],
-  "unverified": [
-   "4"
-  ]
+  "problems": [],
+  "unverified": []
  },
  "r4a-PD-03.5": {
   "problems": [],
@@ -436,7 +428,6 @@
    "number"
   ],
   "unverified": [
-   "23",
    "60"
   ]
  },
@@ -684,17 +675,12 @@
    "number"
   ],
   "unverified": [
-   "100",
-   "4"
+   "100"
   ]
  },
  "r4b-PD-03.3.draft2": {
-  "problems": [
-   "number"
-  ],
-  "unverified": [
-   "4"
-  ]
+  "problems": [],
+  "unverified": []
  },
  "r4b-PD-03.4": {
   "problems": [],

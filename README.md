@@ -455,7 +455,10 @@ its blocks by id); refused before with only the place limit, the model had liste
 declines ("न कोई overall risk score", "overall risk score नहीं देता"), so the reviewed not-published sentence in Hindi no
 longer ends a first turn in "Sorry"; "risk नहीं बढ़ेगा" and "risk कम नहीं है" remain claims; CHG-1266: the write-up instruction's example lead-in names
 the format written ("Here is the memo you asked for."), after a memo was introduced as "the board note you asked
-for").
+for"; CHG-1267: `change_over_time` gives each period's % change and multiple of the 1990-2010 value for amounts and
+counts (days, events, months, mm; not °C or ratios, not where the reference is zero), and the number check takes a %
+change only written with "%" and a multiple only followed by a multiplier ("times", "guna"); asked whether heatwave
+days double, the model had computed "228" itself and the reply was refused).
 Five measures run the other way (a lower value means more hazard: the aridity ratio and four winter-cold measures).
 The prompt's measure list marks them, and any result containing one says so under the reply (CHG-1217). Code validates each call, runs the existing computations
 and returns the result with its code-written finding and disclosures. The model writes the reply, and code

@@ -316,6 +316,21 @@ _PERIOD_HEADING = re.compile(r"^\s*(1990-2010|2020-2040|2040-2060|2060-2080)\s*(
 _PERIOD_LABEL_GAP = re.compile(r"^\s*(?:\([^()\d]{0,20}\))?\s*(?::\s*(?:[^\d:|]{0,30}:\s*)?|\|\s*)$")
 
 
+#: CHG-1267: a multiplier written after a number ("3.1 times", "3 se 4 guna", "×3", "threefold").
+_MULTIPLIER = re.compile(r"\s*(?:×|x(?![a-z])|times\b|-?fold\b|guna\b|गुना)", re.IGNORECASE)
+
+
+def _unit_fits(fact: Fact, unit: str, measure_units: dict[str, str]) -> bool:
+    """Whether a number written with ``unit`` can be ``fact``: its measure's unit (CHG-1219); a % change only in %,
+    a multiple ("times 1990-2010") never with a unit (CHG-1267: "211 days" is not the 211 % change)."""
+    if fact.label.startswith("% change"):
+        return unit_key(unit) == unit_key("%")
+    if fact.label.startswith("times "):
+        return False
+    return (fact.measure is None or fact.measure not in measure_units
+            or unit_key(measure_units[fact.measure]) == unit_key(unit))
+
+
 def unit_key(unit: str) -> str:
     """A written or published unit in one form for comparison: lower case, no spaces, singular; nights as days."""
     unit = re.sub(r"\s+", "", normalise(str(unit)))
@@ -423,6 +438,12 @@ def attribution_errors(text: str, facts: Iterable[Fact], free: Iterable[float],
                 if any(abs(value - abs(a)) <= 1e-6 for a in free):
                     continue
             candidates = [f for f in facts if close(value, f.value)]
+            if unit is None:
+                # CHG-1267: a bare number is a % change only if written with %, and a multiple only if followed by
+                # a multiplier ("3.1 times", "3-4 guna"); otherwise "(+9.4)", a change in days, matched a ×9.4.
+                multiplier = bool(_MULTIPLIER.match(scrubbed[match.end():]))
+                candidates = [f for f in candidates if not f.label.startswith("% change")
+                              and (multiplier or not f.label.startswith("times "))]
             if not candidates:
                 bad.append(token)
                 messages.append(f"{token} {unit} is not in any tool result." if unit
@@ -440,8 +461,7 @@ def attribution_errors(text: str, facts: Iterable[Fact], free: Iterable[float],
                 candidates = same
             # CHG-1219 (C1a): a number written with a unit must be a value of a measure published in that unit.
             if unit is not None and measure_units:
-                fitting = [f for f in candidates if f.measure is None or f.measure not in measure_units
-                           or unit_key(measure_units[f.measure]) == unit_key(unit)]
+                fitting = [f for f in candidates if _unit_fits(f, unit, measure_units)]
                 if not fitting:
                     owner = candidates[0]
                     what = anchors[owner.measure].name if owner.measure in anchors else "its measure"
