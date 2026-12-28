@@ -35,7 +35,7 @@ from india_resilience_tool.assistant.catalogue import (DEFAULTS, FUTURE_ONLY_NOT
 from india_resilience_tool.assistant.checks import (analysis_claim_errors, explain_scenarios, explain_terms,
                                                     hard_jargon, strip_bracketed_codes, unsupported_claims)
 from india_resilience_tool.assistant.context import (DEFAULT, MODEL, USER, Choice, named_periods,
-                                                    named_scenarios, quote_in)
+                                                    named_scenarios, quote_in, statistic_named)
 from india_resilience_tool.assistant.planner import Plan
 from india_resilience_tool.config.metrics_registry import METRICS_BY_SLUG
 from india_resilience_tool.assistant.data import Place, close_names, names_containing_word, spelling_candidates
@@ -174,8 +174,8 @@ read_guidance for how a measure is calculated, what its values mean, or why a me
 explain_term and list_measures cite); \
 list_measures to read what measures mean when the \
 user's words do not plainly match a measure name (for example "hottest day", "heatwave", "water shortage"). \
-Pass scenario or period only when the user asked for one; otherwise leave them out and IRT's standard choice is \
-used.
+Pass scenario, period or statistic only when the user asked for one; otherwise leave them out and IRT's standard \
+choice is used (here the median of the models; the web dashboard defaults to the mean).
 3. Each tool result has "pass_on" lines (choices the user did not make, coverage gaps, limits). Say their meaning \
 briefly in your reply; they are also shown under it.
 4. Decline politely, and offer what IRT can show instead, when asked for: advice or recommendations (where to \
@@ -415,7 +415,9 @@ class ToolAgent:
             return {"type": "function", "function": {"name": name, "description": description,
                                                      "parameters": parameters}}
 
-        timing = {"scenario": scenario, "period": period, "time_words": time_words}
+        # CHG-1275: mean or median of the models, only when the user asks (no description: schema budget, AE-05).
+        statistic = {"type": "string", "enum": ["mean", "median"]}
+        timing = {"scenario": scenario, "period": period, "statistic": statistic, "time_words": time_words}
         return [
             tool("find_places", "Check place names against published districts and blocks, or place sites given "
                                 "as latitude and longitude in their block.",
@@ -438,7 +440,7 @@ class ToolAgent:
                  {"place": place, "measure": measure,
                   "scenarios": {"type": "array", "items": {"type": "string", "enum": list(FUTURE_SCENARIOS)}},
                   "threshold": {"type": "number", "description": "only a number the user stated"},
-                  "threshold_direction": {"type": "string", "enum": ["at_least", "above"]}},
+                  "threshold_direction": {"type": "string", "enum": ["at_least", "above"]}, "statistic": statistic},
                  ("place", "measure")),
             tool("rank_places", "Rank districts or blocks on one measure, highest hazard first; models_agree: "
                                 "whether models agree on which districts change most.",
@@ -1207,6 +1209,15 @@ class ToolAgent:
                 published = (*FUTURE_PERIODS, BASELINE_PERIOD)
                 (slots.append("horizon") if period in named_periods(words, published, date.today().year)
                  else chosen.append("period"))
+        raw_statistic = arguments.get("statistic")
+        if raw_statistic not in (None, ""):
+            statistic = str(raw_statistic).strip().lower()
+            if statistic not in ("mean", "median"):
+                errors.append("statistic must be mean or median; leave it out unless the user asked for one.")
+            else:
+                # CHG-1275: the user's choice only when their own words name it; otherwise the model's reading.
+                spec["statistic"] = statistic
+                (slots.append("statistic") if statistic_named(statistic, words) else chosen.append("statistic"))
         return spec, tuple(slots), chosen, errors
 
     def _time_words(self, arguments: dict[str, Any]) -> Optional[str]:
@@ -1438,7 +1449,7 @@ class ToolAgent:
         if errors:
             return self._error("place_profile", arguments, "; ".join(errors))
         scenario, period = spec.get("scenario", DEFAULTS["scenario"]), spec.get("period", DEFAULTS["period"])
-        statistic = DEFAULTS["statistic"]
+        statistic = spec.get("statistic", DEFAULTS["statistic"])
         origins = {name: Choice(value, USER if slot in slots else DEFAULT)
                    for name, value, slot in (("scenario", scenario, "scenario"), ("period", period, "horizon"),
                                              ("statistic", statistic, "statistic"))}
@@ -1701,10 +1712,16 @@ class ToolAgent:
                                                     "choose one yourself. Leave threshold out.")
         else:
             threshold = None
-        statistic = DEFAULTS["statistic"]
+        # CHG-1275: the statistic the user asked for, else IRT's standard choice (median); falls back to the mean where
+        # only the mean is published.
+        stat_spec, stat_slots, stat_chosen, stat_errors = self._selection_slots({"statistic": arguments.get("statistic")})
+        if stat_errors:
+            return self._error(name, arguments, "; ".join(stat_errors))
+        statistic = stat_spec.get("statistic", DEFAULTS["statistic"])
+        stat_origin = USER if "statistic" in stat_slots else MODEL if stat_chosen else DEFAULT
         if not all(entry.supports(s, p, statistic, state=place.state) for s in scenarios for p in FUTURE_PERIODS) \
                 and all(entry.supports(s, p, "mean", state=place.state) for s in scenarios for p in FUTURE_PERIODS):
-            statistic = "mean"
+            statistic, stat_origin = "mean", DEFAULT
         frame = self.assistant.reader.master(entry.slug, place.state, level=place.level)
         match = frame[frame[place.key_column] == place.key]
         row = match.iloc[0] if not match.empty else pd.Series(dtype=object)
@@ -1756,11 +1773,11 @@ class ToolAgent:
             result.method += (" Threshold years: per model, a centred 20-year average joined from historical runs to "
                               "the scenario; the first window meeting the threshold; median and 10-90% range.")
         result.notes += extra_notes
-        if statistic == "mean":
+        if statistic == "mean" and stat_origin == DEFAULT:
             result.notes.append(f"{entry.name} is published as the mean of the models only, so the mean is used.")
         plan = Plan("analysis", task="change_over_time", metrics=[entry], places=[place], state=place.state,
                     level=place.level, scenario=scenarios[0], period=FUTURE_PERIODS[-1], statistic=statistic,
-                    origins={"statistic": Choice(statistic, DEFAULT)})
+                    origins={"statistic": Choice(statistic, stat_origin)})
         plan.compare_scenario = scenarios[1] if len(scenarios) > 1 else None
         shown = " and ".join(SCENARIO_LABELS.get(s, s) for s in scenarios)
         # CHG-1231: a future-only measure (sea level) starts at the first future period, not at 1990-2010.

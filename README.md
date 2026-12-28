@@ -483,7 +483,12 @@ section (the prompt and the `list_measures` instruction say so; Qwen had explain
 and declined questions §5.4.1 answers), and the world-warming record's key is `world_warming` (was `warming_so_far`,
 given for "how much has India warmed"); CHG-1274: `read_guidance` adds a fixed note to §4.3, which describes the
 web app's ensemble mean: IRT publishes both the mean and the median, and Ask IRT shows the median by default (user,
-2026-12-27, keeping the 2026-11-28 ruling); persona run 6 had PD-07 told the medians were means.
+2026-12-27, keeping the 2026-11-28 ruling); persona run 6 had PD-07 told the medians were means; CHG-1275: the
+data tools (`place_profile`, `compare_places`, `change_over_time`, `rank_places`, `screen_places`) take an optional
+`statistic` (mean or median) that the model passes only when the user asks; code labels it the user's choice when
+their own words name it, otherwise the assistant's reading, and rankings then use the published mean column; the
+prompt, the `models` and `standard_choices` records and the §4.3 note say the web dashboard defaults to the mean and
+Ask IRT to the median (user, 2026-12-27).
 Five measures run the other way (a lower value means more hazard: the aridity ratio and four winter-cold measures).
 The prompt's measure list marks them, and any result containing one says so under the reply (CHG-1217). Code validates each call, runs the existing computations
 and returns the result with its code-written finding and disclosures. The model writes the reply, and code

@@ -2138,3 +2138,63 @@ def test_the_ensemble_section_says_ask_irt_shows_the_median(bundle: Path) -> Non
     assert "follow it over the section" in outcome.payload["instruction"]
     assert outcome.payload["ask_irt_note"] in outcome.pass_on
     assert "ask_irt_note" not in agent.run_tool("read_guidance", {"section": "5.3.3"}).payload
+
+
+# ----- CHG-1275: the user may ask for the mean (or median) of the climate models -------------------------------
+def _distinct_mean(bundle: Path) -> None:
+    from india_resilience_tool.config.metrics_registry import METRICS_BY_SLUG
+    import pandas as pd
+    prefix = METRICS_BY_SLUG[SLUG].periods_metric_col
+    path = bundle / "metrics" / SLUG / "masters" / "admin" / "district" / "state=Alpha.parquet"
+    frame = pd.read_parquet(path)
+    frame.loc[frame["district"] == "Nagpur", f"{prefix}__ssp245__2040-2060__mean"] = 66.0  # the median column holds 80
+    frame.to_parquet(path)
+
+
+def test_a_mean_the_user_asked_for_is_used_and_disclosed_as_theirs(bundle: Path) -> None:
+    # Persona run 7 (r7c PD-07): the model offered "the mean instead of the median", which no tool could fetch.
+    _distinct_mean(bundle)
+    agent, _ = _agent(bundle, [make_reply(tool_calls=[_call("compare_places", places=["Nagpur", "Wardha"],
+                                                            measures=[SLUG], statistic="mean")]),
+                               "Nagpur has 66.0 days and Wardha 90.0 days."])
+    answer = agent.ask("Compare Nagpur and Wardha on extreme heat days, using the ensemble mean please")
+    assert not answer.unverified_numbers, answer.unverified_numbers  # 66.0 is the mean column (the median holds 80)
+    assert "the mean of the climate models" not in answer.text.split("**Based on**", 1)[1]  # the user's own choice
+
+
+def test_a_statistic_the_user_did_not_name_is_disclosed_as_the_models_reading(bundle: Path) -> None:
+    agent, _ = _agent(bundle, [])
+    agent.messages.append({"role": "user", "content": "compare Nagpur and Wardha on extreme heat days"})
+    outcome = agent.run_tool("compare_places", {"places": ["Nagpur", "Wardha"], "measures": [SLUG],
+                                                "statistic": "mean"})
+    assert not outcome.error
+    assert any("read your question as the mean of the climate models for the ensemble statistic" in note
+               for note in outcome.pass_on)
+
+
+def test_change_over_time_and_profile_take_the_statistic(bundle: Path) -> None:
+    _distinct_mean(bundle)
+    agent, _ = _agent(bundle, [])
+    agent.messages.append({"role": "user", "content": "use the mean of the models for Nagpur"})
+    trend = agent.run_tool("change_over_time", {"place": "Nagpur", "measure": SLUG, "statistic": "mean"})
+    assert not trend.error and "66" in json.dumps(trend.payload)
+    profile = agent.run_tool("place_profile", {"place": "Nagpur", "statistic": "mean"})
+    assert not profile.error and "66" in json.dumps(profile.payload)
+    assert "statistic must be mean or median" in agent.run_tool(
+        "place_profile", {"place": "Nagpur", "statistic": "average"}).error
+
+
+def test_the_ensemble_texts_say_the_dashboard_shows_the_mean(bundle: Path) -> None:
+    # User, 2026-12-27: Ask IRT should be able to say the web dashboard defaults to the mean.
+    from india_resilience_tool.assistant.about import RECORDS
+    from india_resilience_tool.assistant.guidance import SECTION_NOTES
+    for text in (RECORDS["models"].text, RECORDS["standard_choices"].text, SECTION_NOTES["4.3"]):
+        assert "dashboard shows the mean" in text, text
+
+
+def test_the_prompt_states_both_default_statistics(bundle: Path) -> None:
+    # CHG-1275 regression guard: once the prompt named "mean or median" without the defaults, Qwen told a user from
+    # memory that "IRT's standard choice is the mean" (live check 2026-12-27, D2 and S3).
+    agent, _ = _agent(bundle, [])
+    prompt = agent.messages[0]["content"]
+    assert "here the median of the models; the web dashboard defaults to the mean" in prompt

@@ -28,8 +28,10 @@ MAX_CHARS = 10_000
 #: kept 2026-12-27, option 1). Persona run 6: after reading §4.3, PD-07 was told in all three runs that the values
 #: were the ensemble mean while every result said median, and in r6a the medians were "corrected" to means.
 SECTION_NOTES: dict[str, str] = {
-    "4.3": ("IRT publishes both the mean and the median of the climate models. Ask IRT shows the median by default, "
-            "or the mean where only the mean is published, and says which under each answer."),
+    # CHG-1275: the dashboard's default stated (user, 2026-12-27); the mean on request.
+    "4.3": ("IRT publishes both the mean and the median of the climate models. IRT's web dashboard shows the mean by "
+            "default. Ask IRT shows the median by default, or the mean when the user asks for it or where only the "
+            "mean is published, and says which under each answer."),
 }
 
 _HEADING = re.compile(r"^(#{2,4})\s+(?:(\d+(?:\.\d+)*)\.?|([A-Z]\.\d+)|Appendix ([A-Z]):)\s+(.*)$")

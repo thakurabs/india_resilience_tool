@@ -413,6 +413,9 @@ class Assistant:
             return None, ["a place does not resolve"]
         state, level = spec.get("state"), spec.get("level") or "district"
         period, scenario = spec.get("period") or DEFAULTS["period"], spec.get("scenario") or DEFAULTS["scenario"]
+        statistic = spec.get("statistic") or DEFAULTS["statistic"]  # CHG-1275: the N2 agent's statistic argument
+        if statistic not in ("mean", "median"):
+            return None, ["the statistic must be mean or median"]
         if period not in PUBLISHED_PERIODS or scenario not in SCENARIOS or (
                 scenario == "historical") != (period == DEFAULTS["baseline_period"]):
             return None, ["the period or scenario is not published"]
@@ -430,9 +433,9 @@ class Assistant:
             return None, ["the level does not match the places"]
         origins = {name: Choice(value, USER if slot in user_slots else DEFAULT)
                    for name, value, slot in (("scenario", scenario, "scenario"), ("period", period, "horizon"),
-                                             ("statistic", DEFAULTS["statistic"], "statistic"))}
+                                             ("statistic", statistic, "statistic"))}
         plan = Plan("analysis", task=task, metrics=[self.catalogue[s] for s in slugs], places=places, state=state,
-                    level=level, scenario=scenario, period=period, statistic=DEFAULTS["statistic"], origins=origins,
+                    level=level, scenario=scenario, period=period, statistic=statistic, origins=origins,
                     families=[CARDS_BY_SLUG[s].family for s in slugs if s in CARDS_BY_SLUG][:1])
         if task == "rank" and level == "block" and len(places) == 1:
             plan.scope_district, plan.state = places[0].district, places[0].state
@@ -1460,7 +1463,9 @@ class Assistant:
                                                    scenario=plan.scenario, period=plan.period)
             except (KeyError, ValueError, OSError):
                 pass
-        explicitly_mean = plan.origins.get("statistic") is not None and plan.origins["statistic"].origin == USER
+        # CHG-1275: a mean the user asked for (or the model passed for them) ranks on the published mean column.
+        explicitly_mean = plan.statistic == "mean" and plan.origins.get("statistic") is not None \
+            and plan.origins["statistic"].origin != DEFAULT
         published = frame.loc[np.isfinite(pd.to_numeric(frame[column], errors="coerce")), key]
         rank_panel = panel.reindex(published).dropna(axis=1)
         use_median = not explicitly_mean and len(rank_panel.columns) >= 2 and len(rank_panel) > 0
@@ -1848,6 +1853,11 @@ class Assistant:
                 choice = plan.origins.get(field)
                 if choice is not None and not choice.inherited and choice.origin != USER:
                     readings.append((name, value, choice.origin == DEFAULT, choice.quote))
+            statistic_choice = plan.origins.get("statistic")
+            if statistic_choice is not None and statistic_choice.origin not in (USER, DEFAULT):
+                # CHG-1275: a statistic the model passed without the user naming it is its reading (default medians
+                # are disclosed with the selection; a statistic the user named needs no line).
+                readings.append(("ensemble statistic", f"the {plan.statistic} of the climate models", False, None))
             defaults = [(n, v) for n, v, is_default, _ in readings if is_default]
             quoted = [(n, v, q) for n, v, is_default, q in readings if not is_default and q]
             interpreted = [(n, v) for n, v, is_default, q in readings if not is_default and not q]

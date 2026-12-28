@@ -204,6 +204,12 @@ def stated_selections(text: str, periods: Iterable[str], year: Optional[int] = N
     return StatedSelections(scenario, period, baseline_comparison=True, notes=notes)
 
 
+def statistic_named(statistic: str, text: str) -> bool:
+    """True when the user's words name this ensemble statistic ("median", "mean", "ensemble mean"; CHG-1275)."""
+    pattern = _STATISTIC_WORDS.get(statistic)
+    return bool(pattern and pattern.search(text or ""))
+
+
 def stated_statistic(text: str) -> Optional[str]:
     """Return the ensemble statistic the wording names, or None."""
     named = [stat for stat, pattern in _STATISTIC_WORDS.items() if pattern.search(text)]

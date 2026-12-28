@@ -136,13 +136,16 @@ RECORDS: dict[str, Record] = {
     "standard_choices": Record(
         "IRT's standard choices",
         "When the user does not choose, IRT shows intermediate emissions (SSP2-4.5), 2040-2060 and the median of the "
-        "climate models, and says so under the answer."),
+        "climate models, and says so under the answer. IRT's web dashboard shows the mean of the climate models by "
+        "default; ask for the mean to get the same values here."),
     "models": Record(
         "Median of the climate models",
         "For each place, scenario and period, IRT takes the middle value of the climate models' results; half the "
         "models give a higher value and half a lower one. Models without a valid value are left out, so the number "
         "of models behind a value can be fewer than 24 for some measures; IRT's Technical Guidance Note gives the "
-        "details (§4.3; aridity §5.3.2; workplace heat stress §5.4.4).",
+        "details (§4.3; aridity §5.3.2; workplace heat stress §5.4.4). IRT publishes both the mean and the median of "
+        "the models: the web dashboard shows the mean by default, and Ask IRT the median unless you ask for the "
+        "mean.",
         ("4.3", "5.3.2", "5.4.4")),
     "thresholds": Record(
         "Reference period for thresholds",
