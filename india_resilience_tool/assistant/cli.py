@@ -104,24 +104,36 @@ def trace_lines(answer: Answer) -> list[str]:
     return parts
 
 
-def _agent_chart(answer: Answer) -> Any:
-    """The agent's chart (CHG-1277) as a ``ChartSpec``, or None (the old daily chart is not drawn here)."""
+def _agent_charts(answer: Answer) -> list[Any]:
+    """The agent's charts (CHG-1277, several since CHG-1282) as ``ChartSpec`` objects; empty for the old daily chart."""
     from india_resilience_tool.assistant.charts import spec_from_dict
-    return spec_from_dict(getattr(answer, "chart", None))
+    stored = list(getattr(answer, "charts", None) or []) or [getattr(answer, "chart", None)]
+    return [spec for spec in (spec_from_dict(c) for c in stored) if spec is not None]
 
 
-def save_image_chart(answer: Answer, folder: Path, fmt: str, open_it: bool = False) -> Optional[Path]:
-    """Write the answer's chart as an image (CHG-1277); None when the answer has no chart.
+def _agent_chart(answer: Answer) -> Any:
+    """The agent's first chart as a ``ChartSpec``, or None."""
+    charts = _agent_charts(answer)
+    return charts[0] if charts else None
+
+
+def not_drawn_line(answer: Answer) -> Optional[str]:
+    """The line under the charts when the three-chart cap left results out (CHG-1282)."""
+    count = int(getattr(answer, "charts_not_drawn", 0) or 0)
+    if not count:
+        return None
+    return f"Charts for {count} more result{'s' if count > 1 else ''} are not drawn; the tables above show them."
+
+
+def save_image_charts(answer: Answer, folder: Path, fmt: str, open_it: bool = False) -> list[Path]:
+    """Write each of the answer's charts as an image (CHG-1277; one file per chart since CHG-1282).
 
     Raises:
-        OSError: when the file cannot be written; ValueError for an unknown format.
+        OSError: when a file cannot be written; ValueError for an unknown format.
     """
-    spec = _agent_chart(answer)
-    if spec is None:
-        return None
     from india_resilience_tool.assistant.chart_image import save_chart
-    path = save_chart(spec, folder, fmt)
-    if open_it:
+    paths = [save_chart(spec, folder, fmt) for spec in _agent_charts(answer)]
+    for path in paths if open_it else []:
         try:
             if os.name == "nt":
                 os.startfile(str(path))  # type: ignore[attr-defined]  # noqa: S606 - the user's own chart file
@@ -129,7 +141,7 @@ def save_image_chart(answer: Answer, folder: Path, fmt: str, open_it: bool = Fal
                 subprocess.Popen(["xdg-open", str(path)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         except OSError:
             pass
-    return path
+    return paths
 
 
 def render(answer: Answer, show_trace: bool = False, charts: str = "off") -> str:
@@ -145,9 +157,12 @@ def render(answer: Answer, show_trace: bool = False, charts: str = "off") -> str
         answer.tables or ([table] if table else []))  # one table per ranked measure (CHG-1177)
     for each in tables:
         parts += ["", _format_table(each)]
-    if charts in ("text", "both") and _agent_chart(answer) is not None:  # CHG-1277
+    if charts in ("text", "both") and _agent_charts(answer):  # CHG-1277; every chart since CHG-1282
         from india_resilience_tool.assistant.chart_text import plain_text_chart
-        parts += ["", plain_text_chart(_agent_chart(answer))]
+        for spec in _agent_charts(answer):
+            parts += ["", plain_text_chart(spec)]
+        if (line := not_drawn_line(answer)) is not None:
+            parts += ["", line]
     if answer.notes:
         parts += ["", "Notes:", *[f"- {n}" for n in answer.notes]]
     timing = ", ".join(_step_label(t) for t in answer.trace)
@@ -411,10 +426,13 @@ def render_rich(answer: Answer, console: Console, show_trace: bool = False, char
         for row in each["rows"]:
             grid.add_row(*[("" if row.get(c) is None else str(row.get(c))) for c in each["columns"]])
         parts += [Text(""), grid]
-    spec = _agent_chart(answer) if charts in ("text", "both") else None
-    if spec is not None:  # CHG-1277: the text chart under the table, inside the answer box
+    specs = _agent_charts(answer) if charts in ("text", "both") else []
+    if specs:  # CHG-1277: the text charts under the tables, inside the answer box (several since CHG-1282)
         from india_resilience_tool.assistant.chart_text import render_text_chart
-        parts += [Text(""), render_text_chart(spec)]
+        for spec in specs:
+            parts += [Text(""), render_text_chart(spec)]
+        if (line := not_drawn_line(answer)) is not None:
+            parts += [Text(""), Text(line, style="dim")]
     if based:
         parts += [Text(""), Text("Based on", style=f"bold {QUIET}"),
                   Text(based.replace("*", ""), style=QUIET)]
@@ -510,15 +528,15 @@ def main(argv: Optional[list[str]] = None) -> int:
                        "Type exit or an empty line to quit.", style=QUIETER if styled else "dim"))
 
     def show_image(answer: Answer) -> None:
-        """Save the answer's chart as an image when --charts asks for one, and say where (CHG-1277)."""
+        """Save the answer's charts as images when --charts asks for them, and say where (CHG-1277, CHG-1282)."""
         if args.charts not in ("image", "both"):
             return
         try:
-            path = save_image_chart(answer, Path(args.chart_dir), args.chart_format, args.open_charts)
+            paths = save_image_charts(answer, Path(args.chart_dir), args.chart_format, args.open_charts)
         except (OSError, ValueError) as exc:
             err.print(Text(f"  Chart image not written: {exc}", style="bold red"))
             return
-        if path is not None:
+        for path in paths:
             out.print(Text(f"  Chart saved: {path.resolve()}", style=QUIET if styled else ""))
 
     def answer_one(question: str, previous: Any = None, pending: Any = None) -> Answer:

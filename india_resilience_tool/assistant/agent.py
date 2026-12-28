@@ -27,7 +27,7 @@ import pandas as pd
 
 from india_resilience_tool.assistant import operations as ops
 from india_resilience_tool.assistant.about import RECORDS, TGN_URL
-from india_resilience_tool.assistant.charts import main_chart
+from india_resilience_tool.assistant.charts import turn_charts
 from india_resilience_tool.assistant.attribution import (Fact, attribution_errors, build_anchors, code_numbers,
                                                          normalise, unit_key, unit_pattern, value_claims)
 from india_resilience_tool.assistant.catalogue import (DEFAULTS, FUTURE_ONLY_NOTES, PERIOD_MAX_NOTE, PROFILE_BLANK_NOTES,
@@ -786,14 +786,19 @@ class ToolAgent:
         answer = Answer("analysis" if tables else "conversation", text, table=tables[0] if tables else None,
                         plan=last.plan if last else None, notes=notes, trace=trace,
                         seconds=time.perf_counter() - started, unverified_numbers=bad, tables=tables, mode="agent")
-        # CHG-1277 (BL-0046): one chart for the turn, picked by code from the tool the model chose and drawn only from
-        # that tool's result; a chart that is not drawn leaves its reason in the stats (design §4).
-        spec, skipped = main_chart(ran)
-        if spec is not None:
-            answer.chart = spec.as_dict()
-            answer.stats["chart"] = {"kind": spec.kind, "points": len(spec.values())}
-        elif skipped:
-            answer.stats["chart"] = {"skipped": skipped}
+        # CHG-1277 (BL-0046): charts picked by code from the tools the model chose and drawn only from their results;
+        # a chart that is not drawn leaves its reason in the stats (design §4). CHG-1282: one per charted result,
+        # merged where results share measures, at most three; ``chart`` stays the first.
+        charts = turn_charts(ran)
+        if charts.specs:
+            answer.charts = [spec.as_dict() for spec in charts.specs]
+            answer.chart = answer.charts[0]
+            answer.charts_not_drawn = charts.not_drawn
+            answer.stats["chart"] = {"kind": charts.specs[0].kind, "points": len(charts.specs[0].values()),
+                                     "charts": [{"kind": s.kind, "points": len(s.values())} for s in charts.specs],
+                                     "not_drawn": charts.not_drawn}
+        elif charts.skipped:
+            answer.stats["chart"] = {"skipped": charts.skipped[0]}
         # CHG-1243: the model object, not its name (``record`` reads name and think from it; the name alone was logged
         # as model None and think None), and the prompt and model stamps.
         self.assistant.conversation_log.record(

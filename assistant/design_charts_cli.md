@@ -5,7 +5,8 @@ in CHG-1278 (`rank_places`, `screen_places` with two cutoffs, `place_profile`). 
 gets no chart (one scatter cannot show them); a profile draws each hazard on its own scale, since its hazards have
 different units. CHG-1281 (persona run 8): a comparison without the 1990-2010 reference (one column per place, plus
 paired model differences for two places) draws the places as bars for the one period shown, never the paired-difference
-columns; a panel of zeros draws no bars; image place names wrap and leave room above the notes.
+columns; a panel of zeros draws no bars; image place names wrap and leave room above the notes. CHG-1282: several
+charts per reply (D6).
 Backlog item: [BL-0046](../docs/BACKLOG.md).
 
 ## 1. Goal
@@ -22,7 +23,7 @@ only, for now *(user)*. The vendor web app and the retired Chainlit page are out
 | D3 | Text charts are bars only, trends included (a four-period text line is coarse and cannot show the model spread); image files draw real lines for trends | build session, shown to the user 2026-12-28 |
 | D4 | Image files are drawn with seaborn on matplotlib, as high-DPI PNG (300 dpi, default) or PDF (vector); SVG also offered | user, 2026-12-28 |
 | D5 | Seaborn draws only values from the tool result and computes nothing: line plots take `estimator=None` and `errorbar=None`; bar plots cannot take `estimator=None` (seaborn 0.13 raises) and silently draw the mean of two rows for one bar (checked 2026-12-28), so their frame has exactly one row per bar (checked in code) and `errorbar=None`; a spread is drawn only from the models' range the tool read | build session (honesty, AE-02/AE-14; AE-43) |
-| D6 | One chart per reply, for the reply's main result, beside the table, not instead of it | BL-0046 |
+| D6 | Charts sit beside the tables, not instead of them. Superseded in part by CHG-1282 (user, 2026-12-28, after persona run 8: 47 of 83 charts came from turns with several results and showed only the last): one chart per charted result in the order they ran, comparisons of the same measures for more places and trends or comparisons under another scenario merged into one chart, exact repeats drawn once, at most three charts, then a line saying how many were not drawn | BL-0046, CHG-1282 |
 
 Why code picks (D1): the model already chose the tool from the kind of question, so the tool is the question type.
 This needs no new tool-schema characters (the 7,500 budget is nearly used), and no check that reads meaning (AE-13).

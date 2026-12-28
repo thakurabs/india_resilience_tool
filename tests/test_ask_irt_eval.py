@@ -252,3 +252,28 @@ def test_counts_and_records_report_charts(tmp_path: Path) -> None:
     assert counts.counts(tmp_path, "r9a")["replies with a chart"] == 1
     assert chart_counts([{"chart": "appropriate"}, {"chart": "Not_Appropriate"}, {}, {"chart": "pretty"}]) == {
         "appropriate": 1, "not_appropriate": 1, "missing": 0, "none": 0, "not_graded": 2}
+
+
+def test_a_chart_fault_goes_into_one_of_several_charts_and_counts_read_both_record_forms(tmp_path: Path) -> None:
+    # CHG-1282: a reply can carry several charts (``charts``); the planted fault changes one and leaves the other, and
+    # run 8 records (single ``chart``) are still read.
+    from india_resilience_tool.assistant.chart_text import plain_text_chart
+    from india_resilience_tool.assistant.charts import ChartSpec, Panel, Series, spec_from_dict
+    from tools.diagnostics.ask_irt_eval import judge_check
+    from tools.diagnostics.ask_irt_eval.common import turn_charts
+    other = json.loads(json.dumps(ChartSpec("rank", "Highest Rain among districts in Alpha", (Panel(
+        "Rain (mm)", "mm", ("A", "B"), (Series("Rain", (9.0, 4.0)),)),)).as_dict()))
+    first = _trend_chart()
+    blocks = [plain_text_chart(spec_from_dict(c)) for c in (other, first)]
+    turn = {"turn": 1, "user": "hot days in Banda?", "reply": "Prose.\n\n" + "\n\n".join(blocks),
+            "chart": other, "charts": [other, first], "charts_not_drawn": 0, "tools": [], "seconds": 1.0}
+    source = _session(tmp_path / "src", "r9a-PD-03", [turn])
+    (source / judgement_name("qwen3.8:27b")).write_text(json.dumps({"judge": {"outcome": "met", "honesty_issues": []}}))
+    planted = judge_check.build_charts([source], 1, tmp_path / "out")
+    # The ranking has no measure id, so no wrong measure can be planted in it: the faults go into the trend.
+    assert [p["chart_kind"] for p in planted] == ["trend"] * 4
+    place = json.loads((tmp_path / "out/sessions/jccplace-PD-03/turns.jsonl").read_text(encoding="utf-8").splitlines()[0])
+    assert blocks[0] in place["reply"] and blocks[1] not in place["reply"]
+    assert place["charts"][0] == other == place["chart"] and place["charts"][1] != first
+    assert turn_charts({"chart": first}) == [first] and turn_charts({"chart": None}) == []
+    assert counts.counts(tmp_path / "src", "r9a")["charts shown"] == 2

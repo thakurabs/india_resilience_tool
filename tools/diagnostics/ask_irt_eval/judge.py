@@ -42,7 +42,7 @@ from typing import Any
 import requests
 
 from tools.diagnostics.ask_irt_eval.common import (DEFAULT_JUDGE, EVAL, ending_tag, judgement_name, load_cards,
-                                                   persona_of, read_ending, read_turns, session_folders)
+                                                   persona_of, read_ending, read_turns, session_folders, turn_charts)
 
 OLLAMA = os.environ.get("IRT_ASSISTANT_OLLAMA_URL", "http://127.0.0.1:11434")
 #: Added to the model name to name a tool-call verdict file (``judgement_<model>_tools.json``, CHG-1254).
@@ -120,7 +120,7 @@ def code_scores(turns: list[dict[str, Any]], ending: str) -> dict[str, Any]:
             "apologies": sum(1 for t in turns if t["reply"].startswith("Sorry, I could not")),
             "unverified_shown": sum(len(t.get("unverified_numbers") or []) for t in turns),
             "risk_sentences_removed": sum(1 for t in turns for c in t.get("checks") or [] if c.get("removed_sentences")),
-            "charts_shown": sum(1 for t in turns if t.get("chart")),  # CHG-1279
+            "charts_shown": sum(len(turn_charts(t)) for t in turns),  # CHG-1279; several per reply since CHG-1282
             "seconds_median": round(statistics.median(t["seconds"] for t in turns), 1) if turns else None,
             "seconds_max": max((t["seconds"] for t in turns), default=None)}
 

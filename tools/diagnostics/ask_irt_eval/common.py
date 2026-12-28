@@ -85,6 +85,14 @@ def consistency(verdicts: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
     }
 
 
+def turn_charts(turn: dict[str, Any]) -> list[dict[str, Any]]:
+    """A turn record's charts: ``charts`` (CHG-1282, run 9 on), else the single ``chart`` of run 8 records."""
+    charts = turn.get("charts")
+    if isinstance(charts, list):
+        return [c for c in charts if isinstance(c, dict)]
+    return [turn["chart"]] if isinstance(turn.get("chart"), dict) else []
+
+
 def chart_counts(verdicts: list[dict[str, Any]]) -> dict[str, int]:
     """How many verdicts gave each rubric ``chart`` value (CHG-1279); ``not_graded`` for v1 verdicts or a value outside
     the rubric's list."""

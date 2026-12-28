@@ -1,6 +1,6 @@
 """Charts for Ask IRT answers in the CLI (BL-0046, CHG-1277; design ``assistant/design_charts_cli.md``).
 
-Code picks one chart from the tool the model chose (decision D1): the tool already stands for the question type. A
+Code picks the chart from the tool the model chose (decision D1): the tool already stands for the question type. A
 chart is built only from the tool result: every plotted value is a value of the result's rows, and a model range
 comes from the per-model values the tool read (``model_ranges``, never sent to the model). The model writes no
 chart and passes no chart numbers.
@@ -9,7 +9,9 @@ This module describes a chart (``ChartSpec``) and holds the rules of design §4;
 terminal and ``chart_image`` draws it as an image with seaborn. No plotting imports here.
 
 Phase 1 (CHG-1277): ``change_over_time`` (trend) and ``compare_places`` (comparison). Phase 2 (CHG-1278):
-``rank_places`` (ranking), ``screen_places`` with two cutoffs (screen) and ``place_profile`` (profile).
+``rank_places`` (ranking), ``screen_places`` with two cutoffs (screen) and ``place_profile`` (profile). CHG-1282:
+a reply with several charted results gets one chart per result (``turn_charts``), merged where they share measures,
+at most three.
 """
 
 from __future__ import annotations
@@ -335,8 +337,122 @@ def build_chart(outcome: Any) -> tuple[Optional[ChartSpec], Optional[str]]:
 
 
 def main_chart(outcomes: list[Any]) -> tuple[Optional[ChartSpec], Optional[str]]:
-    """The chart for a turn: the last successful result of a charted tool (one chart per reply, design D6)."""
-    for outcome in reversed(outcomes):
-        if getattr(outcome, "name", "") in CHART_KINDS and not getattr(outcome, "error", None):
-            return build_chart(outcome)
-    return None, None
+    """The first chart of a turn (``turn_charts``), or None and why; kept for callers that draw one chart."""
+    charts = turn_charts(outcomes)
+    if charts.specs:
+        return charts.specs[0], None
+    return None, (charts.skipped[0] if charts.skipped else None)
+
+
+#: CHG-1282: at most this many charts under one reply (user, 2026-12-28).
+MAX_CHARTS = 3
+_SCENARIO_NOTES = ("Future values:", "Scenario:")
+
+
+@dataclass
+class TurnCharts:
+    """The charts of one reply (CHG-1282): one per charted result after merging, at most ``MAX_CHARTS``."""
+
+    specs: list[ChartSpec]
+    #: Charts left out by the cap (said under the charts).
+    not_drawn: int = 0
+    #: Why a charted result got no chart (design §4), in the order the results ran.
+    skipped: list[str] = field(default_factory=list)
+
+
+def _core_notes(spec: ChartSpec) -> tuple[str, ...]:
+    """A chart's notes without the scenario line: two charts merge only when the rest (statistic, source) agree."""
+    return tuple(n for n in spec.notes if not n.startswith(_SCENARIO_NOTES))
+
+
+def _same_axes(a: ChartSpec, b: ChartSpec) -> bool:
+    return a.kind == b.kind and [p.title for p in a.panels] == [p.title for p in b.panels] and \
+        _core_notes(a) == _core_notes(b)
+
+
+def _merge_places(a: ChartSpec, b: ChartSpec) -> Optional[ChartSpec]:
+    """Two comparisons of the same measures, period and scenario for different places, as one chart of every place
+    (PD-11 split seven districts over two calls). None when they are not such a pair."""
+    if a.kind != "compare" or not _same_axes(a, b) or a.notes != b.notes:
+        return None
+    if any([s.label for s in pa.series] != [s.label for s in pb.series] for pa, pb in zip(a.panels, b.panels)):
+        return None
+    panels = []
+    for pa, pb in zip(a.panels, b.panels):
+        extra = [i for i, c in enumerate(pb.categories) if c not in pa.categories]
+        if not extra:
+            return None
+        series = tuple(Series(sa.label, sa.values + tuple(sb.values[i] for i in extra))
+                       for sa, sb in zip(pa.series, pb.series))
+        panels.append(Panel(pa.title, pa.units, pa.categories + tuple(pb.categories[i] for i in extra), series))
+    names = list(dict.fromkeys(c.split(",")[0].strip() for c in panels[0].categories))
+    joined = ", ".join(names[:-1]) + " and " + names[-1]
+    suffix = a.title.partition(": ")[2]
+    slugs = ",".join(dict.fromkeys(x for x in (a.slug + "," + b.slug).split(",") if x))
+    return ChartSpec("compare", f"{joined}: {suffix}" if suffix else joined, tuple(panels), a.notes, slugs)
+
+
+def _merge_scenarios(a: ChartSpec, scenario_a: str, b: ChartSpec, scenario_b: str) -> Optional[ChartSpec]:
+    """The same trend or comparison under two scenarios, as one chart with a series per scenario (PD-09 asked for
+    both). A series both share with the same values (the 1990-2010 reference) is drawn once."""
+    if a.kind not in ("trend", "compare") or not _same_axes(a, b) or a.title.partition(": ")[0] != \
+            b.title.partition(": ")[0] or not scenario_a or not scenario_b or scenario_a == scenario_b:
+        return None
+    if a.kind == "trend" and a.title != b.title:
+        return None
+    panels = []
+    for pa, pb in zip(a.panels, b.panels):
+        if pa.categories != pb.categories:
+            return None
+        series = list(pa.series)
+        labels = {s.label: s for s in pa.series}
+        for sb in pb.series:
+            same = labels.get(sb.label)
+            if same is not None and same.values == sb.values:
+                continue  # the reference, shared
+            if same is not None:  # a future period under each scenario
+                series = [Series(f"{s.label}, {scenario_a}", s.values, s.low, s.high) if s is same else s
+                          for s in series]
+                series.append(Series(f"{sb.label}, {scenario_b}", sb.values, sb.low, sb.high))
+            else:
+                series.append(sb)
+        panels.append(Panel(pa.title, pa.units, pa.categories, tuple(series), pa.threshold))
+    notes = [n for n in a.notes if not n.startswith(_SCENARIO_NOTES)]
+    if a.kind == "compare":
+        notes.insert(0, f"Future values: {scenario_a} and {scenario_b}, as each bar says.")
+    return ChartSpec(a.kind, a.title, tuple(panels), tuple(notes), a.slug)
+
+
+def turn_charts(outcomes: list[Any], limit: int = MAX_CHARTS) -> TurnCharts:
+    """The charts of a turn (CHG-1282, user 2026-12-28): one per successful charted result in the order they ran,
+    exact repeats drawn once, comparisons of the same measures for more places and trends or comparisons under
+    another scenario merged into one chart, then at most ``limit`` charts.
+
+    Merging only puts values of the results side by side; it computes nothing. Rankings, screens and profiles are
+    never merged (a ranking in another area is another question).
+    """
+    entries: list[tuple[ChartSpec, str]] = []
+    skipped: list[str] = []
+    seen: set[str] = set()
+    for outcome in outcomes:
+        if getattr(outcome, "name", "") not in CHART_KINDS or getattr(outcome, "error", None):
+            continue
+        spec, why = build_chart(outcome)
+        if spec is None:
+            skipped.append(why or "no chart")
+            continue
+        key = repr(spec.as_dict())
+        if key in seen:
+            continue
+        seen.add(key)
+        scenario = str((getattr(outcome, "payload", None) or {}).get("scenario_in_words") or "")
+        for index, (earlier, earlier_scenario) in enumerate(entries):
+            merged = (_merge_places(earlier, spec) if earlier_scenario == scenario else
+                      _merge_scenarios(earlier, earlier_scenario, spec, scenario))
+            if merged is not None:
+                entries[index] = (merged, earlier_scenario if earlier_scenario == scenario else "")
+                break
+        else:
+            entries.append((spec, scenario))
+    specs = [spec for spec, _ in entries]
+    return TurnCharts(specs[:limit], max(0, len(specs) - limit), skipped)

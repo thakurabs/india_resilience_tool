@@ -203,6 +203,10 @@ def save_chart(spec: ChartSpec, folder: Path, fmt: str = "png") -> Path:
                            wspace=0.25, hspace=0.6)
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / _file_name(spec, fmt)
+    number = 2
+    while path.exists():  # CHG-1282: two charts of one reply can share a second and a measure; never overwrite
+        path = folder / f"{Path(_file_name(spec, fmt)).stem}-{number}.{fmt}"
+        number += 1
     figure.savefig(path, dpi=PNG_DPI if fmt == "png" else None, bbox_inches="tight")
     plt.close(figure)
     return path

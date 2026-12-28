@@ -125,6 +125,10 @@ class Answer:
     pending: Optional[Pending] = None
     coverage: dict[str, Any] = field(default_factory=dict)
     chart: Optional[dict[str, Any]] = None
+    #: CHG-1282: every agent chart of the reply (``ChartSpec.as_dict``), at most three; ``chart`` is the first.
+    charts: list[dict[str, Any]] = field(default_factory=list)
+    #: CHG-1282: charted results left out by the three-chart cap (said under the charts).
+    charts_not_drawn: int = 0
     #: Response statistics for this answer (CHG-1023; see ``stats.answer_record``).
     stats: dict[str, Any] = field(default_factory=dict)
     #: For ``kind == "briefing"``: template, focus, sections, formats, labelled gaps and file paths (CHG-1111).

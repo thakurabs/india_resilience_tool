@@ -220,3 +220,84 @@ def test_phase_two_images_are_written(bundle: Path, tmp_path: Path, tool: str, a
     agent, _ = _agent(bundle, [])
     spec, _ = build_chart(agent.run_tool(tool, arguments))
     assert save_chart(spec, tmp_path, "png").stat().st_size > 1000
+
+
+# CHG-1282 (persona run 8, user 2026-12-28): one chart per charted result, merged where results share measures, at
+# most three. Run 8 drew only the last of several results (47 of 83 charts): PD-08 asked about sea level, flood and
+# heat and got a heat chart only; PD-11 split seven districts over two calls; PD-09 ran two scenarios.
+
+def test_several_results_get_a_chart_each_in_the_order_they_ran(bundle: Path) -> None:
+    from india_resilience_tool.assistant.charts import turn_charts
+    agent, _ = _agent(bundle, [])
+    ranking = agent.run_tool("rank_places", {"measure": SLUG, "area": "Alpha"})
+    trend = agent.run_tool("change_over_time", {"place": "Nagpur", "measure": SLUG})
+    charts = turn_charts([ranking, trend])
+    assert [s.kind for s in charts.specs] == ["rank", "trend"] and charts.not_drawn == 0
+
+
+def test_comparisons_of_the_same_measure_for_more_places_merge_into_one_chart(bundle: Path) -> None:
+    from india_resilience_tool.assistant.charts import turn_charts
+    agent, _ = _agent(bundle, [])
+    first = agent.run_tool("compare_places", {"places": ["Nagpur", "Wardha"], "measures": [SLUG]})
+    second = agent.run_tool("compare_places", {"places": ["Wardha", "Kota"], "measures": [SLUG]})
+    charts = turn_charts([first, second])
+    assert len(charts.specs) == 1
+    panel = charts.specs[0].panels[0]
+    assert panel.categories == ("Nagpur, Alpha", "Wardha, Alpha", "Kota, Beta")
+    values = {**{c: first.payload["rows"][0][c] for c in ("Nagpur, Alpha", "Wardha, Alpha")},
+              "Kota, Beta": second.payload["rows"][0]["Kota, Beta"]}
+    assert panel.series[0].values == tuple(values[c] for c in panel.categories)  # tool values, placed side by side
+    assert charts.specs[0].title.startswith("Nagpur, Wardha and Kota: ")
+
+
+def test_the_same_trend_under_two_scenarios_is_one_chart_with_a_series_each(bundle: Path) -> None:
+    from india_resilience_tool.assistant.charts import turn_charts
+    agent, _ = _agent(bundle, [])
+    low = agent.run_tool("change_over_time", {"place": "Nagpur", "measure": SLUG, "scenarios": ["ssp245"]})
+    high = agent.run_tool("change_over_time", {"place": "Nagpur", "measure": SLUG, "scenarios": ["ssp585"]})
+    charts = turn_charts([low, high])
+    assert len(charts.specs) == 1
+    assert [s.label for s in charts.specs[0].panels[0].series] == ["intermediate emissions (SSP2-4.5)",
+                                                                   "very high emissions (SSP5-8.5)"]
+
+
+def test_the_same_comparison_under_two_scenarios_draws_the_reference_once(bundle: Path) -> None:
+    from india_resilience_tool.assistant.charts import turn_charts
+    agent, _ = _agent(bundle, [])
+    args = {"places": ["Nagpur", "Wardha"], "measures": [SLUG], "with_reference": True}
+    low = agent.run_tool("compare_places", {**args, "scenario": "ssp245"})
+    high = agent.run_tool("compare_places", {**args, "scenario": "ssp585"})
+    charts = turn_charts([low, high])
+    assert len(charts.specs) == 1
+    labels = [s.label for s in charts.specs[0].panels[0].series]
+    assert labels[0] == "1990-2010" and len(labels) == 3
+    assert labels[1].endswith("intermediate emissions (SSP2-4.5)") and labels[2].endswith("very high emissions (SSP5-8.5)")
+    assert not any(n.startswith("Future values: intermediate emissions (SSP2-4.5).") for n in charts.specs[0].notes)
+
+
+def test_repeats_are_drawn_once_and_more_than_three_charts_are_counted_not_drawn(bundle: Path) -> None:
+    from india_resilience_tool.assistant.charts import turn_charts
+    agent, _ = _agent(bundle, [])
+    calls = [("rank_places", {"measure": SLUG, "area": "Alpha"}), ("rank_places", {"measure": SLUG, "area": "Alpha"}),
+             ("rank_places", {"measure": SLUG, "area": "Beta"}), ("change_over_time", {"place": "Nagpur", "measure": SLUG}),
+             ("change_over_time", {"place": "Wardha", "measure": SLUG})]
+    charts = turn_charts([agent.run_tool(name, args) for name, args in calls])
+    assert [s.kind for s in charts.specs] == ["rank", "rank", "trend"] and charts.not_drawn == 1
+    assert len(turn_charts([agent.run_tool(n, a) for n, a in calls], limit=10).specs) == 4
+
+
+def test_the_plain_render_shows_every_chart_and_says_what_the_cap_left_out(bundle: Path) -> None:
+    from india_resilience_tool.assistant.cli import render
+    agent, _ = _agent(bundle, [])
+    specs = [build_chart(agent.run_tool("change_over_time", {"place": p, "measure": SLUG}))[0] for p in ("Nagpur", "Wardha")]
+
+    class _Answer:
+        text, table, tables, plan, notes, trace, kind, seconds = "Reply.", None, [], None, [], [], "analysis", 1.0
+        charts = [s.as_dict() for s in specs]
+        chart = charts[0]
+        charts_not_drawn = 2
+
+    text = render(_Answer(), charts="text")
+    assert text.index(specs[0].title) < text.index(specs[1].title)
+    assert "Charts for 2 more results are not drawn; the tables above show them." in text
+    assert specs[0].title not in render(_Answer(), charts="off")

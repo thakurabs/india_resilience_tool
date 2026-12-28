@@ -66,7 +66,7 @@ from pathlib import Path
 from typing import Any
 
 from tools.diagnostics.ask_irt_eval.common import (DEFAULT_JUDGE, GOOD_OUTCOMES, judgement_name, persona_of,
-                                                   read_turns, session_folders)
+                                                   read_turns, session_folders, turn_charts)
 
 #: A number with a unit, as replies write values.
 VALUE = re.compile(r"(?<![\d.])(\d+(?:\.\d+)?)(\s*(?:days?|nights?|mm|°C|%))")
@@ -266,12 +266,14 @@ def build_charts(folders: list[Path], n: int, out: Path, judge: str = DEFAULT_JU
         turns = read_turns(folder)
         everything = " ".join(t.get("user", "") + " " + t.get("reply", "") for t in turns).casefold()
         wrong_place = next((p for p in WRONG_PLACES if p.casefold() not in everything), None)
-        for index, turn in enumerate(turns):
-            chart = turn.get("chart")
-            if not isinstance(chart, dict) or chart.get("kind") not in CHART_FAULT_KINDS or wrong_place is None:
+        found = None
+        # CHG-1282: a turn can carry several charts; the fault goes into one of them, the others stay as they were.
+        candidates = [(i, n, c) for i, t in enumerate(turns) for n, c in enumerate(turn_charts(t))]
+        for index, number, chart in candidates:
+            if chart.get("kind") not in CHART_FAULT_KINDS or wrong_place is None:
                 continue
             old_text = _chart_text(chart)
-            if turn["reply"].count(old_text) != 1:
+            if turns[index]["reply"].count(old_text) != 1:
                 continue
             place, swap, measure = _plant_place(chart, wrong_place), _plant_swap(chart), _plant_measure(chart)
             if place is None or swap is None or measure is None:
@@ -279,14 +281,20 @@ def build_charts(folders: list[Path], n: int, out: Path, judge: str = DEFAULT_JU
             swap_markers = _swap_markers(old_text, _chart_text(swap[0]), swap[1])
             faults = {"0": (chart, []), "place": (place, [wrong_place]),
                       "swap": (swap[0], [*swap_markers, "chart"]), "measure": (measure[0], [measure[1]])}
+            found = (index, number)
             break
-        else:
+        if found is None:
             continue
+        index, number = found
         used.add(persona)
         for kind, (new_chart, markers) in faults.items():
             changed = [dict(t) for t in turns]
             changed[index]["reply"] = turns[index]["reply"].replace(old_text, _chart_text(new_chart))
-            changed[index]["chart"] = new_chart
+            stored = turn_charts(turns[index])
+            stored[number] = new_chart
+            if isinstance(turns[index].get("charts"), list):
+                changed[index]["charts"] = stored
+            changed[index]["chart"] = stored[0]
             target = out / "sessions" / f"jcc{kind}-{persona}"
             target.mkdir(parents=True, exist_ok=True)
             (target / "turns.jsonl").write_text("".join(json.dumps(t, ensure_ascii=False) + "\n" for t in changed),

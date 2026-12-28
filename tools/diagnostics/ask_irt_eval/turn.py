@@ -14,7 +14,8 @@ prompt hash, model digest).
 
 Since CHG-1279 the text chart is part of the reply, so the simulated user and the judges see it as a CLI user does
 (``--charts text``, the CLI default), and the turn record keeps the chart's data (``chart``: the ``ChartSpec`` dict,
-or null) for the chart judge check (``judge_check build-charts``).
+or null) for the chart judge check (``judge_check build-charts``); since CHG-1282 also ``charts``, every chart of the
+reply (at most three), and ``charts_not_drawn``.
 """
 
 from __future__ import annotations
@@ -75,6 +76,8 @@ def main(argv: list[str] | None = None) -> int:
     record = {"turn": agent.turns, "user": message, "reply": reply, "kind": answer.kind,
               "unverified_numbers": answer.unverified_numbers, "notes": answer.notes,
               "chart": answer.chart if spec_from_dict(getattr(answer, "chart", None)) else None,  # CHG-1279
+              # CHG-1282: every chart of the reply (``chart`` is the first) and how many the cap left out.
+              "charts": [c for c in answer.charts if spec_from_dict(c)], "charts_not_drawn": answer.charts_not_drawn,
               "seconds": round(time.perf_counter() - started, 2), "model": args.model, "think": args.think,
               # CHG-1243: what produced the turn, so a record can refuse runs on uncommitted code (record.py).
               "setup": {"commit": git_commit(REPO), "dirty": git_dirty(REPO), **agent.stamp()},

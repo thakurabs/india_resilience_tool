@@ -78,7 +78,11 @@ def jsonable(value: Any, _depth: int = 0) -> Any:
 
 def answer_record(answer: Any) -> dict[str, Any]:
     """Every field of an ``Answer``, JSON-safe; the chart is reduced to its title and point count."""
-    record = {f.name: jsonable(getattr(answer, f.name)) for f in dataclasses.fields(answer) if f.name != "chart"}
+    record = {f.name: jsonable(getattr(answer, f.name)) for f in dataclasses.fields(answer)
+              if f.name not in ("chart", "charts")}
+    # CHG-1282: each agent chart reduced as the first one is.
+    record["charts"] = [{"title": c.get("title"), "points": c.get("points"), "kind": c.get("kind")}
+                        for c in getattr(answer, "charts", None) or []]
     chart = getattr(answer, "chart", None)
     if chart:
         points = chart.get("rows") or chart.get("data") or []

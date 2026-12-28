@@ -501,7 +501,10 @@ ranked level marked), `screen_places` with two cutoffs (an image scatter of ever
 in text the matching places as bars) and `place_profile` (one small panel per hazard on its own scale; hazards
 without a 1990-2010 and future pair listed as not drawn) also carry a chart; CHG-1281 (persona run 8 fixes): a
 comparison without the 1990-2010 reference draws one bar per place for the period shown (its paired model differences
-are not drawn), and a panel of zeros draws no bars.
+are not drawn), and a panel of zeros draws no bars; CHG-1282: a reply with several charted results gets a chart for each
+in the order they ran (comparisons of the same measures for more places, and a trend or comparison under a second
+scenario, merged into one chart; repeats drawn once), at most three, then a line saying how many were not drawn; image
+mode writes one file per chart.
 Five measures run the other way (a lower value means more hazard: the aridity ratio and four winter-cold measures).
 The prompt's measure list marks them, and any result containing one says so under the reply (CHG-1217). Code validates each call, runs the existing computations
 and returns the result with its code-written finding and disclosures. The model writes the reply, and code
