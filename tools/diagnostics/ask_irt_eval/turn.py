@@ -7,10 +7,14 @@ Called by a run folder's ``ask.sh`` (written by ``setup_run``) with the Windows 
     MSG
 
 The message is read from standard input. The reply is printed as the CLI shows it in plain text (answer, tables,
-notes), without the timing line. ``<sessions dir>/<SESSION>/state.json`` keeps the conversation
+the text chart, notes), without the timing line. ``<sessions dir>/<SESSION>/state.json`` keeps the conversation
 (``ToolAgent.export_state``) and ``turns.jsonl`` one record per turn: the user's message, the reply, the tool calls,
 the checks, the full trace (failed drafts included) and, since CHG-1243, the stamps (commit, uncommitted changes,
 prompt hash, model digest).
+
+Since CHG-1279 the text chart is part of the reply, so the simulated user and the judges see it as a CLI user does
+(``--charts text``, the CLI default), and the turn record keeps the chart's data (``chart``: the ``ChartSpec`` dict,
+or null) for the chart judge check (``judge_check build-charts``).
 """
 
 from __future__ import annotations
@@ -26,6 +30,7 @@ REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO))
 
 from india_resilience_tool.assistant.agent import AGENT_NUM_CTX, ToolAgent  # noqa: E402
+from india_resilience_tool.assistant.charts import spec_from_dict  # noqa: E402
 from india_resilience_tool.assistant.cli import DEFAULT_MODEL, DEFAULT_THINK, render  # noqa: E402
 from india_resilience_tool.assistant.conversation_log import git_commit, git_dirty  # noqa: E402
 from india_resilience_tool.assistant.llm import OllamaModel, parse_think  # noqa: E402
@@ -33,8 +38,8 @@ from india_resilience_tool.assistant.loop import Answer, Assistant  # noqa: E402
 
 
 def shown(answer: Answer) -> str:
-    """What a CLI user sees in plain text, without the timing line at the end."""
-    lines = render(answer).split("\n")
+    """What a CLI user sees in plain text (text chart included, CHG-1279), without the timing line at the end."""
+    lines = render(answer, charts="text").split("\n")
     while lines and (not lines[-1].strip() or re.match(r"^\[\w+; [\d.]+s total", lines[-1])):
         lines.pop()
     return "\n".join(lines)
@@ -69,6 +74,7 @@ def main(argv: list[str] | None = None) -> int:
     state_file.write_text(json.dumps(agent.export_state(), ensure_ascii=False, default=str), encoding="utf-8")
     record = {"turn": agent.turns, "user": message, "reply": reply, "kind": answer.kind,
               "unverified_numbers": answer.unverified_numbers, "notes": answer.notes,
+              "chart": answer.chart if spec_from_dict(getattr(answer, "chart", None)) else None,  # CHG-1279
               "seconds": round(time.perf_counter() - started, 2), "model": args.model, "think": args.think,
               # CHG-1243: what produced the turn, so a record can refuse runs on uncommitted code (record.py).
               "setup": {"commit": git_commit(REPO), "dirty": git_dirty(REPO), **agent.stamp()},

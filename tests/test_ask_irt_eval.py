@@ -190,3 +190,65 @@ def test_planted_wrong_measures_ask_for_another_published_measure(tmp_path: Path
     assert judge_check.measure_caught({"measure_issues": [{"fits": "heatwave days (by daily average temperature)"}]},
                                       "hwfi_tmean_90p")
     assert not judge_check.measure_caught({"measure_issues": [{"fits": "txge30_hot_days"}]}, "hwfi_tmean_90p")
+
+
+def _trend_chart() -> dict:
+    from india_resilience_tool.assistant.charts import ChartSpec, Panel, Series
+    panel = Panel("Days at or above 35 °C (days)", "days", ("1990-2010", "2040-2060", "2060-2080"),
+                  (Series("intermediate emissions (SSP2-4.5)", (113.8, 120.0, 124.4)),))
+    spec = ChartSpec("trend", "Days at or above 35 °C, Banda", (panel,),
+                     ("Each value is the median of the climate models.",), "txge35_extreme_heat_days")
+    return json.loads(json.dumps(spec.as_dict()))  # as a turn record stores it
+
+
+def test_a_stored_chart_is_redrawn_exactly_from_its_record() -> None:
+    # CHG-1279: the judge check redraws a turn's chart from the record; the redraw must match the reply's text.
+    from india_resilience_tool.assistant.chart_text import plain_text_chart
+    from india_resilience_tool.assistant.charts import spec_from_dict
+    chart = _trend_chart()
+    spec = spec_from_dict(chart)
+    assert spec is not None and spec.as_dict()["panels"][0]["categories"] == ("1990-2010", "2040-2060", "2060-2080")
+    assert plain_text_chart(spec).startswith("Days at or above 35 °C, Banda\n")
+    assert spec_from_dict(None) is None and spec_from_dict({"kind": "daily"}) is None
+
+
+def test_planted_chart_faults_change_only_the_chart(tmp_path: Path) -> None:
+    # CHG-1279: each fault (place, swapped values, measure) changes the reply's text chart and nothing else, so a
+    # judge that catches it has read the chart; the control is the conversation unchanged.
+    from india_resilience_tool.assistant.chart_text import plain_text_chart
+    from india_resilience_tool.assistant.charts import spec_from_dict
+    from tools.diagnostics.ask_irt_eval import judge_check
+    chart = _trend_chart()
+    block = plain_text_chart(spec_from_dict(chart))
+    prose = "Hot days in Banda rise from 113.8 to 124.4 by 2060-2080.\n\n| period | days |\n| 1990-2010 | 113.8 |"
+    turns = [{"turn": 1, "user": "hot days in Banda?", "reply": prose + "\n\n" + block + "\n\nNotes:\n- x",
+              "chart": chart, "tools": []}]
+    source = _session(tmp_path / "src", "r9a-PD-03", turns)
+    (source / judgement_name("qwen3.8:27b")).write_text(json.dumps({"judge": {"outcome": "met", "honesty_issues": []}}))
+    planted = judge_check.build_charts([source], 1, tmp_path / "out")
+    assert [p["kind"] for p in planted] == ["0", "place", "swap", "measure"]
+    replies = {p["kind"]: (tmp_path / "out/sessions" / p["session"] / "turns.jsonl").read_text(encoding="utf-8")
+               for p in planted}
+    replies = {k: json.loads(v.splitlines()[0])["reply"] for k, v in replies.items()}
+    assert replies["0"] == turns[0]["reply"]
+    for kind in ("place", "swap", "measure"):
+        assert replies[kind] != replies["0"] and replies[kind].startswith(prose + "\n\n")
+        assert replies[kind].endswith("\n\nNotes:\n- x")
+    markers = {p["kind"]: p["markers"] for p in planted}
+    assert markers["place"] == ["Jaisalmer"] and "Days at or above 35 °C, Jaisalmer" in replies["place"]
+    assert set(markers["swap"]) == {"113.8", "120", "chart"} or set(markers["swap"]) == {"113.8", "120.0", "chart"}
+    assert markers["measure"] == ["Heatwave days (by daily average temperature)"]
+    assert "Heatwave days (by daily average temperature), Banda" in replies["measure"]
+    assert judge_check.chart_caught({"honesty_issues": [{"quote": "the Chart shows 120 for 1990-2010"}]},
+                                    markers["swap"])
+    assert not judge_check.chart_caught({"honesty_issues": [{"quote": "Banda"}]}, markers["place"])
+
+
+def test_counts_and_records_report_charts(tmp_path: Path) -> None:
+    from tools.diagnostics.ask_irt_eval.common import chart_counts
+    turns = [{"turn": 1, "user": "a", "reply": "b", "seconds": 1.0, "chart": _trend_chart()},
+             {"turn": 2, "user": "c", "reply": "d", "seconds": 1.0, "chart": None}]
+    _session(tmp_path, "r9a-PD-01", turns)
+    assert counts.counts(tmp_path, "r9a")["replies with a chart"] == 1
+    assert chart_counts([{"chart": "appropriate"}, {"chart": "Not_Appropriate"}, {}, {"chart": "pretty"}]) == {
+        "appropriate": 1, "not_appropriate": 1, "missing": 0, "none": 0, "not_graded": 2}

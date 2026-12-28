@@ -6,7 +6,8 @@
 
 Writes ``transcripts/<id>_<prefix>.md`` (``<id>.md`` for one prefix) and ``judge_<judge>/`` copies of each judge's
 verdicts into the record folder, and, with ``--package-dir``, the conversations and rubric for an external judge.
-Prints the counts and the consistency over runs (per-run rate and pass^k, ``common.consistency``).
+Prints the counts, the consistency over runs (per-run rate and pass^k, ``common.consistency``) and, since CHG-1279,
+each judge's rubric ``chart`` values (``common.chart_counts``).
 
 Since CHG-1243 each turn record carries its stamps; a run with any turn on uncommitted code is refused (results must
 be tied to a commit) unless ``--allow-dirty``. Development cards only: sealed runs get totals (``totals``), never a
@@ -22,8 +23,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from tools.diagnostics.ask_irt_eval.common import (DEFAULT_JUDGE, EVAL, consistency, judgement_name, load_cards,
-                                                   persona_of, read_ending, read_turns, session_folders)
+from tools.diagnostics.ask_irt_eval.common import (DEFAULT_JUDGE, EVAL, chart_counts, consistency, judgement_name,
+                                                   load_cards, persona_of, read_ending, read_turns, session_folders)
 
 
 def transcript_md(folder: Path, card: dict[str, Any], label: str) -> str:
@@ -100,7 +101,9 @@ def main(argv: list[str] | None = None) -> int:
     print(f"transcripts: {len(folders)}; stamps: commits {sorted(map(str, seen['commit']))}, prompt hashes "
           f"{sorted(map(str, seen['prompt_hash']))}, model digests {sorted(map(str, seen['model_digest']))}")
     for judge in judges:
-        print(f"consistency ({judge}): {json.dumps(consistency(verdicts_by_persona(folders, judge)))}")
+        by_persona = verdicts_by_persona(folders, judge)
+        print(f"consistency ({judge}): {json.dumps(consistency(by_persona))}")
+        print(f"chart ({judge}): {json.dumps(chart_counts([v for runs in by_persona.values() for v in runs]))}")
     return 0
 
 

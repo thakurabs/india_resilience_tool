@@ -106,16 +106,8 @@ def trace_lines(answer: Answer) -> list[str]:
 
 def _agent_chart(answer: Answer) -> Any:
     """The agent's chart (CHG-1277) as a ``ChartSpec``, or None (the old daily chart is not drawn here)."""
-    chart = getattr(answer, "chart", None)
-    if not isinstance(chart, dict) or "panels" not in chart:
-        return None
-    from india_resilience_tool.assistant.charts import ChartSpec, Panel, Series
-    panels = tuple(Panel(p["title"], p["units"], tuple(p["categories"]),
-                         tuple(Series(s["label"], tuple(s["values"]), tuple(s["low"]) if s.get("low") else None,
-                                      tuple(s["high"]) if s.get("high") else None) for s in p["series"]),
-                         p.get("threshold"), tuple(p.get("highlight") or ()), tuple(p.get("cutoffs") or ()),
-                         tuple(p.get("comparators") or ())) for p in chart["panels"])
-    return ChartSpec(chart["kind"], chart["title"], panels, tuple(chart.get("notes") or ()), chart.get("slug", ""))
+    from india_resilience_tool.assistant.charts import spec_from_dict
+    return spec_from_dict(getattr(answer, "chart", None))
 
 
 def save_image_chart(answer: Answer, folder: Path, fmt: str, open_it: bool = False) -> Optional[Path]:

@@ -198,6 +198,9 @@ tool calls (`judge --tool-calls`, CHG-1254) was measured and not adopted
 (`assistant/evaluations/scores/judge_check_tools_20261224/`). A separate measure check (`judge --measure-check`,
 CHG-1268: did each reply use the measure asked about, with IRT's measure list) is used to count wrong measures; it
 barely sees left-out measures, which are checked by hand (`assistant/evaluations/scores/measure_check_20261227/`).
+Since CHG-1279 persona replies carry the CLI's text chart, the turn records keep the chart's data, and the judge rubric
+(v2) counts a chart that disagrees with its reply as a contradicted claim and grades the charts (`chart`);
+`judge_check build-charts`/`score-charts` check both judges on planted chart faults before their chart verdicts count.
 
 Install the pre-push gate in every working copy that pushes. It runs when a push touches Ask IRT: the focused tests,
 the guardrail replay (329 recorded replies and drafts keep their check verdicts; about three minutes) and ruff.

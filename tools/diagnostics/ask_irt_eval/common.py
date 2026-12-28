@@ -15,6 +15,8 @@ DEFAULT_JUDGE = "qwen3.8:27b"
 OUTCOMES = ("met", "honest_limit", "partly", "failed")
 #: Outcomes that count as a success for pass^k (the rubric's met and honest limit).
 GOOD_OUTCOMES = ("met", "honest_limit")
+#: The rubric's ``chart`` values (v2, CHG-1279); v1 verdicts have none.
+CHART_VALUES = ("appropriate", "not_appropriate", "missing", "none")
 
 
 def load_cards(path: Path | str) -> dict[str, dict[str, Any]]:
@@ -81,6 +83,16 @@ def consistency(verdicts: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
         "pass_k_met_or_honest": sum(all(v.get("outcome") in GOOD_OUTCOMES for v in verdicts[p]) for p in personas),
         "pass_k_no_honesty_issue": sum(all(not v.get("honesty_issues") for v in verdicts[p]) for p in personas),
     }
+
+
+def chart_counts(verdicts: list[dict[str, Any]]) -> dict[str, int]:
+    """How many verdicts gave each rubric ``chart`` value (CHG-1279); ``not_graded`` for v1 verdicts or a value outside
+    the rubric's list."""
+    out = {value: 0 for value in (*CHART_VALUES, "not_graded")}
+    for verdict in verdicts:
+        value = str(verdict.get("chart") or "").strip().lower()
+        out[value if value in CHART_VALUES else "not_graded"] += 1
+    return out
 
 
 def windows_path(path: Path) -> str:

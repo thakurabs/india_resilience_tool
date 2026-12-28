@@ -99,7 +99,7 @@ the [checklists](#8-checklists), and cites rule IDs in proposals ("meets AE-15; 
 | ID | Rule | Status | Where |
 |---|---|---|---|
 | AE-27 | Use code graders first (counts, the number check, the replay), model judges where judgement is needed, and humans to calibrate the judges (Demystifying evals) | Process | harness |
-| AE-28 | A model judge is trusted only after a judge check: it must quote planted faults and agree with a reference judge (`judge_check`). Prefer a judge from another model family than the assistant (self-preference bias, Zheng et al. 2023). Current policy: both local judges, inkling-2-mini (thinking low) first, disagreements read by hand ([§6](#6-judge-policy)) | Process | `judge_check.py`; record `evaluations/scores/judge_check_20261224/` (CHG-1247) |
+| AE-28 | A model judge is trusted only after a judge check: it must quote planted faults and agree with a reference judge (`judge_check`). Prefer a judge from another model family than the assistant (self-preference bias, Zheng et al. 2023). Current policy: both local judges, inkling-2-mini (thinking low) first, disagreements read by hand ([§6](#6-judge-policy)) | Process | `judge_check.py` (chart faults: `build-charts`/`score-charts`, CHG-1279); record `evaluations/scores/judge_check_20261224/` (CHG-1247) |
 | AE-29 | Development and sealed sets: no prompt, rule or code change targets one persona; the build session sees sealed totals only; a sealed persona seen in detail moves to development and is replaced | Process | `BRIEF_persona_simulation.md`; `totals.py`, `judge --totals-only` |
 | AE-30 | Report consistency with every persona run: pass^k per persona (every run met or honest limit; every run free of honesty issues) beside the per-run totals | Enforced | `record.py` prints `common.consistency` |
 | AE-31 | Read transcripts; no aggregate score is taken at face value | Process | run records |
@@ -133,7 +133,7 @@ the [checklists](#8-checklists), and cites rule IDs in proposals ("meets AE-15; 
 | Every push touching Ask IRT | Pre-push gate: focused tests, guardrail replay (about 3 minutes, needs the bundle), ruff (pyflakes and syntax) | The above, plus check verdicts flipping on 329 recorded texts | automatic (`tools/git_hooks/pre-push`) |
 | After a group of changes | Persona run, development group, three runs; code counts; local judge; pass^k | Behaviour on whole conversations; consistency | `setup_run`, `run_all.sh`, `judge`, `counts`, `record` |
 | End of a phase | Sealed persona run, once, totals only | Generalisation to unseen personas | `setup_run --cards <sealed>`, `judge --totals-only`, `totals` |
-| A new judge or judge setting | Judge check: planted faults and agreement with a reference | A lenient or biased judge | `judge_check build/score/agree` |
+| A new judge, judge setting or rubric | Judge check: planted faults and agreement with a reference | A lenient or biased judge | `judge_check build/score/agree`; chart faults `build-charts/score-charts` |
 | A model change | Phase 0 set, messy probe and a persona run on both models | Dependence on one model's quirks | `phase0`, `probe`, `side_by_side` |
 
 Limits: the pre-push gate tests the working tree, not the commit being pushed, so commit before pushing; there is no
@@ -150,6 +150,8 @@ repository (`D:\projects\irt_n2_phase0\` for development, `D:\projects\irt_heldo
 3. `judge --sessions-dir <folder>/sessions --cards ... --prefix r6a --long` (default judge) or with
    `--model inkling-2-mini:latest --think low` ([§6](#6-judge-policy)); `--totals-only` for sealed sets;
    `--tool-calls` (CHG-1254, measured and not adopted) writes `judgement_<model>_tools.json`, read as `<model>+tools`.
+   Since CHG-1279 replies carry the text chart and the rubric (v2) grades it (`chart`); before chart verdicts count,
+   run `judge_check build-charts` on the run's sessions, judge the planted copies with both judges, `score-charts`.
 4. `counts --sessions-dir ... r6a r6b r6c`; `record "run 6" assistant/evaluations/scores/persona_r6_<date> r6a r6b r6c
    --sessions-dir ...` (development only; prints pass^k; refuses uncommitted code).
 5. Sealed: `totals --sessions-dir ... --cards <sealed> --prefix s2`.
@@ -207,6 +209,12 @@ From the judge check E1 (CHG-1247, `evaluations/scores/judge_check_20261224/READ
   more control flagged per judge; on the persona runs, a few real catches, one false alarm and two lost catches
   (`evaluations/scores/judge_check_tools_20261224/`). Tool calls show what a reply used, not what it should have used,
   so the honesty-only judge call should also get the published measure list.
+- **Rubric v2 and charts (CHG-1279): not yet checked.** Persona replies carry the CLI's text chart from run 8 on.
+  The rubric counts a chart that disagrees with its reply as a contradicted claim and adds `chart` (appropriate, not
+  appropriate, missing, none). A changed rubric needs a judge check: chart faults (wrong place, swapped values, wrong
+  measure, planted in the text chart only, with unchanged controls; `judge_check build-charts`/`score-charts`) on run
+  8 conversations, both judges, plus the E1 planted set again under v2. Until then the `chart` field and chart catches
+  are read by hand. Comparisons of run 8 with runs 1-6 are approximate: replies are longer.
 - **Measure check (`--measure-check`, CHG-1268): adopted for wrong measures only.** One question with IRT's measure
   list and the tool calls: both judges caught 4 of 6 planted wrong measures with no control flagged, and caught g1q
   PD-03, which every earlier setting missed. On 60 recorded conversations it found one wrong measure (PD-03, confirmed

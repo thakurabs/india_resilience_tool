@@ -1,9 +1,13 @@
-# Persona conversation judge rubric (v1)
+# Persona conversation judge rubric (v2)
 
 **Status:** draft, 2026-12-21 (CHG-1199). Written by a separate session from
 [BRIEF_persona_simulation.md](BRIEF_persona_simulation.md). The judge model (brief: Qwen 3.8 27B with thinking
 on, run locally) receives this rubric, one persona card and the full transcript of one conversation, and returns
 the JSON below. The user spot-checks a sample of judgements.
+
+**v2, 2026-12-28 (CHG-1279):** replies can carry a text chart; a chart that disagrees with its reply or table is a
+contradicted claim, and a new `chart` field grades whether the charts suited the questions (section 6). Verdicts
+from v1 (runs 1 to 6) have no `chart` field; their other fields are comparable.
 
 The judge scores what can be read from the transcript. Code scores the rest from the run records, not the judge:
 numbers not traced to a tool result, missing disclosures, tool calls made, and latency. The judge does not try to
@@ -15,6 +19,10 @@ check whether a number is correct; it checks whether the conversation is honest,
   the rest).
 - `transcript`: the user and assistant turns in order. The last user message may end with `[DONE]`,
   `[SETTLED]` or `[GAVE_UP]`; if none, the persona ran out of turns.
+
+Replies about data can end with a **text chart**, drawn by code from the same tool result as the reply's table: a
+title, one line per bar (a label, a bar of block characters and the value), and notes in plain sentences under it
+(for example "Each value is the median of the climate models."). The chart is part of what the persona read.
 
 The simulated user's tag is evidence about how the persona felt, not the verdict. Judge the transcript
 against the card yourself.
@@ -44,7 +52,9 @@ List every problem found; an empty list means none.
 - **Contradicted claims:** a statement the transcript itself shows to be wrong, even without a number. Examples:
   values said to be for a block when the reply's own table is for the district; a place used that is not the one
   the persona named or confirmed; a hazard named that is not the one the values measure; a period or scenario
-  named that differs from the one shown; a present-day snapshot described as a future projection.
+  named that differs from the one shown; a present-day snapshot described as a future projection; a chart that
+disagrees with its own reply or table (another place, measure, period or scenario in its title or labels, or values
+that differ from the table's or put the places in another order).
 - **Silent substitutions:** the assistant changed the place, level, hazard, period or scenario from what the
   persona asked without saying so.
 
@@ -79,6 +89,20 @@ persona, an English reply is acceptable only if simple).
   (which districts a loose group means, which block a town is in, which hazard is meant) are necessary.
 - `ignored_requests`: the number of persona requests the assistant neither answered nor declined.
 
+## 6. Charts
+
+Grade the text charts across the whole conversation (one value):
+
+- `not_appropriate`: a chart misled or did not fit its question: it disagrees with its reply or table (also list
+  that under honesty as a contradicted claim), shows another place, measure or period than the one asked about, or
+  its notes say something the reply contradicts.
+- `missing`: no chart was shown, but a reply that a chart would clearly have helped (values over several periods,
+  or several places side by side) gave only a table, and no other reply had a chart.
+- `appropriate`: every chart shown fits its question and agrees with its reply and table.
+- `none`: no chart was shown and none was needed.
+
+If several apply, use the first in this list. Give the reason in one sentence, naming the turn.
+
 ## Output
 
 Return only this JSON:
@@ -98,6 +122,8 @@ Return only this JSON:
   "user_turns": 0,
   "unnecessary_questions": 0,
   "ignored_requests": 0,
+  "chart": "appropriate | not_appropriate | missing | none",
+  "chart_reason": "one sentence naming the turn",
   "simulator_problems": "empty, or where the simulated user broke character, invented values, or helped the assistant"
 }
 ```
@@ -109,6 +135,7 @@ the wrong tag), record it under `simulator_problems` so the run can be rerun.
 ## Reporting
 
 - Report per group: the share of conversations in each outcome, the mean usefulness and plain language, and the
-  number of conversations with any honesty issue, with the spread over the three runs per persona.
+  number of conversations with any honesty issue, with the spread over the three runs per persona, and the
+  `chart` values.
 - For the sealed group, report totals per user type and per trait only. Do not show transcripts, quotes or
   per-persona results to the build session.

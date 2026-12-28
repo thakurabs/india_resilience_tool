@@ -83,6 +83,19 @@ class ChartSpec:
         return {**asdict(self), "points": len(self.values())}
 
 
+def spec_from_dict(chart: Any) -> Optional[ChartSpec]:
+    """A ``ChartSpec`` back from its stored form (``ChartSpec.as_dict``, ``Answer.chart``, a persona turn record);
+    None when ``chart`` is not an agent chart (CHG-1277; shared with the judge check since CHG-1279)."""
+    if not isinstance(chart, dict) or "panels" not in chart:
+        return None
+    panels = tuple(Panel(p["title"], p["units"], tuple(p["categories"]),
+                         tuple(Series(s["label"], tuple(s["values"]), tuple(s["low"]) if s.get("low") else None,
+                                      tuple(s["high"]) if s.get("high") else None) for s in p["series"]),
+                         p.get("threshold"), tuple(p.get("highlight") or ()), tuple(p.get("cutoffs") or ()),
+                         tuple(p.get("comparators") or ())) for p in chart["panels"])
+    return ChartSpec(chart["kind"], chart["title"], panels, tuple(chart.get("notes") or ()), chart.get("slug", ""))
+
+
 def _number(value: Any) -> Optional[float]:
     try:
         number = float(value)

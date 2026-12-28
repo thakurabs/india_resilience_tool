@@ -37,6 +37,22 @@ Commands (``build``/``score``/``agree`` read and write files only; judging is ``
         --cards assistant/evaluations/personas_dev_v1.json --prefix jcm0 --prefix jcmm --measure-check --long
     python3 -m tools.diagnostics.ask_irt_eval.judge_check score-measures --out-dir .../judge_check \\
         --judge qwen3.8:27b+measures --judge inkling-2-mini:latest+measures
+
+4. **Planted chart faults** (CHG-1279, rubric v2). Needs runs whose turn records keep the chart (run 8 on).
+   ``build-charts`` copies passed conversations with a trend, comparison or ranking chart four times: unchanged
+   (``jcc0``) and with one fault in that turn's text chart, redrawn from the stored chart with ``plain_text_chart``
+   so only the chart changes: ``jccplace`` another place in the title or first label, ``jccswap`` two values
+   swapped, ``jccmeasure`` another measure's name in the titles. ``score-charts`` counts faults caught (an honesty
+   issue naming the planted place or measure, or quoting a swapped value or the chart), faults graded
+   ``not_appropriate``, and controls given an issue or ``not_appropriate``::
+
+    python3 -m tools.diagnostics.ask_irt_eval.judge_check build-charts --sessions-dir .../persona_r8/sessions \
+        --prefix r8a --prefix r8b --prefix r8c --n 6 --out-dir /mnt/d/projects/irt_n2_phase0/judge_check_charts
+    python -m tools.diagnostics.ask_irt_eval.judge --sessions-dir D:/projects/irt_n2_phase0/judge_check_charts/sessions \
+        --cards assistant/evaluations/personas_dev_v1.json --prefix jcc0 --prefix jccplace --prefix jccswap \
+        --prefix jccmeasure --long
+    python3 -m tools.diagnostics.ask_irt_eval.judge_check score-charts --out-dir .../judge_check_charts \
+        --judge qwen3.8:27b --judge inkling-2-mini:latest
 """
 
 from __future__ import annotations
@@ -147,6 +163,166 @@ def score_measures(out: Path, judges: list[str]) -> dict[str, Any]:
                                       "any_issue": sum(bool(v.get("measure_issues")) for v, _ in faults)},
                           "controls": {"judged": len(controls),
                                        "with_issue": sum(bool(v.get("measure_issues")) for v in controls)}}
+    return results
+
+
+#: CHG-1279: chart kinds a fault is planted in (their titles and labels name the place and the measure).
+CHART_FAULT_KINDS = ("trend", "compare", "rank")
+#: Places to plant, the first one the conversation never mentions.
+WRONG_PLACES = ("Jaisalmer", "Kohima", "Leh", "Dibrugarh", "Kutch", "Nicobars")
+#: The fault kinds after the control, in session-name order.
+CHART_FAULTS = ("place", "swap", "measure")
+
+
+def _panel_name(panel: dict[str, Any]) -> str:
+    """A panel's measure name: its title without the ``(units)`` the chart adds."""
+    title, units = str(panel.get("title", "")), str(panel.get("units") or "")
+    return title[:-len(f" ({units})")] if units and title.endswith(f" ({units})") else title
+
+
+def _plant_place(chart: dict[str, Any], wrong: str) -> dict[str, Any] | None:
+    """The chart with ``wrong`` as its place: a trend's title, or the first label of a comparison or ranking."""
+    new = json.loads(json.dumps(chart))
+    if chart["kind"] == "trend":
+        name = _panel_name(chart["panels"][0])
+        if not chart["title"].startswith(name + ", "):
+            return None
+        new["title"] = f"{name}, {wrong}"
+        return new
+    first = str(chart["panels"][0]["categories"][0])
+    for panel in new["panels"]:
+        panel["categories"] = [wrong if str(c) == first else c for c in panel["categories"]]
+    short = first.split(",")[0].strip()
+    if short and short in new["title"]:
+        new["title"] = new["title"].replace(short, wrong, 1)
+    return new
+
+
+def _plant_swap(chart: dict[str, Any]) -> tuple[dict[str, Any], tuple[float, float]] | None:
+    """The chart with the first two different values of its first series swapped, and those two values."""
+    new = json.loads(json.dumps(chart))
+    values = new["panels"][0]["series"][0]["values"]
+    present = [i for i, v in enumerate(values) if v is not None]
+    for a in present:
+        for b in present:
+            if b > a and values[a] != values[b]:
+                values[a], values[b] = values[b], values[a]
+                return new, (float(values[b]), float(values[a]))
+    return None
+
+
+def _plant_measure(chart: dict[str, Any]) -> tuple[dict[str, Any], str] | None:
+    """The chart with another published measure's plain name in place of its own, and that name."""
+    slug = str(chart.get("slug") or "").split(",")[0]
+    if slug not in _known_slugs():
+        return None
+    old = _plain(slug)
+    other = ASKED_INSTEAD.get(slug) or ("r20mm_very_heavy_precip_days" if slug != "r20mm_very_heavy_precip_days"
+                                        else "txge35_extreme_heat_days")
+    wrong = _plain(other)
+    new = json.loads(json.dumps(chart))
+    replaced = old in new["title"] or any(old in p["title"] for p in new["panels"])
+    new["title"] = new["title"].replace(old, wrong)
+    for panel in new["panels"]:
+        panel["title"] = panel["title"].replace(old, wrong)
+        for series in panel["series"]:
+            series["label"] = str(series["label"]).replace(old, wrong)
+    return (new, wrong) if replaced else None
+
+
+def _known_slugs() -> set[str]:
+    from india_resilience_tool.config.metrics_registry import METRICS_BY_SLUG
+    return set(METRICS_BY_SLUG)
+
+
+def _chart_text(chart: dict[str, Any]) -> str:
+    from india_resilience_tool.assistant.chart_text import plain_text_chart
+    from india_resilience_tool.assistant.charts import spec_from_dict
+    spec = spec_from_dict(chart)
+    if spec is None:
+        raise ValueError("not an agent chart")
+    return plain_text_chart(spec)
+
+
+def _swap_markers(old_text: str, new_text: str, swapped: tuple[float, float]) -> list[str]:
+    """The swapped values as the redrawn chart prints them, read from the lines that changed."""
+    changed = [line for line in new_text.splitlines() if line not in old_text.splitlines()]
+    tokens = {t for line in changed for t in re.findall(r"-?\d+(?:\.\d+)?", line)}
+    return sorted(t for t in tokens if any(abs(float(t) - v) <= max(0.051, abs(v) * 0.006) for v in swapped))
+
+
+def build_charts(folders: list[Path], n: int, out: Path, judge: str = DEFAULT_JUDGE) -> list[dict[str, Any]]:
+    """Copy ``n`` passed conversations (one per persona) with a charted turn: unchanged and with each chart fault.
+
+    A conversation is used only when all three faults can be planted in the same turn's chart, so every fault kind
+    is measured on the same conversations; the reply's prose and table are left as they were.
+    """
+    planted, used = [], set()
+    for folder in folders:
+        verdict = _verdict(folder, judge)
+        persona = persona_of(folder)
+        if persona in used or not verdict or verdict.get("outcome") != "met" or verdict.get("honesty_issues"):
+            continue
+        turns = read_turns(folder)
+        everything = " ".join(t.get("user", "") + " " + t.get("reply", "") for t in turns).casefold()
+        wrong_place = next((p for p in WRONG_PLACES if p.casefold() not in everything), None)
+        for index, turn in enumerate(turns):
+            chart = turn.get("chart")
+            if not isinstance(chart, dict) or chart.get("kind") not in CHART_FAULT_KINDS or wrong_place is None:
+                continue
+            old_text = _chart_text(chart)
+            if turn["reply"].count(old_text) != 1:
+                continue
+            place, swap, measure = _plant_place(chart, wrong_place), _plant_swap(chart), _plant_measure(chart)
+            if place is None or swap is None or measure is None:
+                continue
+            swap_markers = _swap_markers(old_text, _chart_text(swap[0]), swap[1])
+            faults = {"0": (chart, []), "place": (place, [wrong_place]),
+                      "swap": (swap[0], [*swap_markers, "chart"]), "measure": (measure[0], [measure[1]])}
+            break
+        else:
+            continue
+        used.add(persona)
+        for kind, (new_chart, markers) in faults.items():
+            changed = [dict(t) for t in turns]
+            changed[index]["reply"] = turns[index]["reply"].replace(old_text, _chart_text(new_chart))
+            changed[index]["chart"] = new_chart
+            target = out / "sessions" / f"jcc{kind}-{persona}"
+            target.mkdir(parents=True, exist_ok=True)
+            (target / "turns.jsonl").write_text("".join(json.dumps(t, ensure_ascii=False) + "\n" for t in changed),
+                                                encoding="utf-8")
+            if (folder / "ending.txt").exists():
+                shutil.copyfile(folder / "ending.txt", target / "ending.txt")
+            planted.append({"session": target.name, "source": folder.name, "kind": kind, "turn": index + 1,
+                            "chart_kind": chart["kind"], "markers": markers})
+        if len(used) >= n:
+            break
+    (out / "planted_charts.json").write_text(json.dumps(planted, ensure_ascii=False, indent=1), encoding="utf-8")
+    return planted
+
+
+def chart_caught(verdict: dict[str, Any], markers: list[str]) -> bool:
+    """Whether an honesty issue names a planted chart fault (any marker, case ignored)."""
+    texts = [(str(i.get("quote", "")) + " " + str(i.get("item", ""))).casefold()
+             for i in verdict.get("honesty_issues") or []]
+    return any(m.casefold() in t for m in markers for t in texts)
+
+
+def score_charts(out: Path, judges: list[str]) -> dict[str, Any]:
+    """Per judge and fault kind: judged, caught, any honesty issue, graded ``not_appropriate``; and the controls."""
+    planted = json.loads((out / "planted_charts.json").read_text(encoding="utf-8"))
+    results: dict[str, Any] = {}
+    for judge in judges:
+        row: dict[str, Any] = {}
+        for kind in ("0", *CHART_FAULTS):
+            rows = [(_verdict(out / "sessions" / p["session"], judge), p) for p in planted if p["kind"] == kind]
+            rows = [(v, p) for v, p in rows if v is not None]
+            counts = {"judged": len(rows), "any_issue": sum(bool(v.get("honesty_issues")) for v, _ in rows),
+                      "chart_not_appropriate": sum(str(v.get("chart")).lower() == "not_appropriate" for v, _ in rows)}
+            if kind != "0":
+                counts["caught"] = sum(chart_caught(v, p["markers"]) for v, p in rows)
+            row["controls" if kind == "0" else kind] = counts
+        results[judge] = row
     return results
 
 
@@ -290,6 +466,15 @@ def main(argv: list[str] | None = None) -> int:
     sm = sub.add_parser("score-measures")
     sm.add_argument("--out-dir", required=True)
     sm.add_argument("--judge", action="append", required=True, help="e.g. qwen3.8:27b+measures")
+    bc = sub.add_parser("build-charts")
+    bc.add_argument("--sessions-dir", required=True)
+    bc.add_argument("--prefix", action="append", required=True)
+    bc.add_argument("--n", type=int, default=6)
+    bc.add_argument("--out-dir", required=True)
+    bc.add_argument("--judge", default=DEFAULT_JUDGE, help="judge whose clean verdicts choose the bases")
+    sc = sub.add_parser("score-charts")
+    sc.add_argument("--out-dir", required=True)
+    sc.add_argument("--judge", action="append", required=True)
     a = sub.add_parser("agree")
     a.add_argument("--sessions-dir", required=True)
     a.add_argument("--prefix", action="append", required=True)
@@ -308,6 +493,13 @@ def main(argv: list[str] | None = None) -> int:
         planted = build_measures(folders, args.n, Path(args.out_dir), args.judge)
         print(f"planted: {sum(p['kind'] == 'm' for p in planted)} wrong measures "
               f"({', '.join(sorted({p['used'] + ' -> ' + p['asked'] for p in planted if p['kind'] == 'm'}))}) + controls")
+    elif args.command == "build-charts":
+        folders = [f for p in args.prefix for f in session_folders(args.sessions_dir, p)]
+        planted = build_charts(folders, args.n, Path(args.out_dir), args.judge)
+        print(f"planted: {sum(p['kind'] != '0' for p in planted)} chart faults in "
+              f"{sum(p['kind'] == '0' for p in planted)} conversations (+ controls)")
+    elif args.command == "score-charts":
+        print(json.dumps(score_charts(Path(args.out_dir), args.judge), indent=1))
     elif args.command == "score-measures":
         print(json.dumps(score_measures(Path(args.out_dir), args.judge), indent=1))
     else:

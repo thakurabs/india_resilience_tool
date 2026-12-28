@@ -1,7 +1,8 @@
 """Code counts from persona run records (turns.jsonl and ending.txt), per run prefix (CHG-1200, CHG-1244).
 
 No model and no judge: endings, turns, reply times, tool calls run and refused by the cap, send-backs, removed
-sentences, disclosures, and since CHG-1241/1242 cut-off replies, context warnings, failed turns and tool tracebacks.
+sentences, disclosures, since CHG-1241/1242 cut-off replies, context warnings, failed turns and tool tracebacks, and
+since CHG-1279 replies with a text chart (turn records from run 8 on).
 
     python3 -m tools.diagnostics.ask_irt_eval.counts --sessions-dir /mnt/d/projects/irt_n2_phase0/personas/sessions \\
         r4a r4b r4c
@@ -22,7 +23,7 @@ from tools.diagnostics.ask_irt_eval.common import ending_tag, read_ending, read_
 KEYS = ["DONE", "SETTLED", "GAVE_UP", "no_ending", "turns", "median s", "p90 s", "tool calls run",
         "turns over 6 calls run", "calls refused by cap", "Sorry replies", "code-finding fallbacks", "turns sent back",
         "sentences removed (risk or number)", "cut-off replies", "context warnings", "failed turns",
-        "tool tracebacks", "'your question gave no' lines", "'I read X as Y' notes", "place-reading notes"]
+        "tool tracebacks", "replies with a chart", "'your question gave no' lines", "'I read X as Y' notes", "place-reading notes"]
 
 
 def counts(sessions_dir: Path | str, prefix: str) -> dict[str, Any]:
@@ -49,6 +50,7 @@ def counts(sessions_dir: Path | str, prefix: str) -> dict[str, Any]:
             c["context warnings"] += sum(1 for s in trace if s.get("step") == "context")
             c["failed turns"] += any(s.get("step") == "error" for s in trace)
             c["tool tracebacks"] += sum(1 for s in trace if s.get("step") == "tool" and s.get("traceback"))
+            c["replies with a chart"] += bool(turn.get("chart"))
             c["'your question gave no' lines"] += reply.count("Your question gave no")
             c["'I read X as Y' notes"] += len(re.findall(r'I read "', reply))
             c["place-reading notes"] += (reply.count("is not a place named in your messages")

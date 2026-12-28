@@ -120,6 +120,7 @@ def code_scores(turns: list[dict[str, Any]], ending: str) -> dict[str, Any]:
             "apologies": sum(1 for t in turns if t["reply"].startswith("Sorry, I could not")),
             "unverified_shown": sum(len(t.get("unverified_numbers") or []) for t in turns),
             "risk_sentences_removed": sum(1 for t in turns for c in t.get("checks") or [] if c.get("removed_sentences")),
+            "charts_shown": sum(1 for t in turns if t.get("chart")),  # CHG-1279
             "seconds_median": round(statistics.median(t["seconds"] for t in turns), 1) if turns else None,
             "seconds_max": max((t["seconds"] for t in turns), default=None)}
 
@@ -251,7 +252,7 @@ def main(argv: list[str] | None = None) -> int:
         else:
             print(f"{folder.name}: {verdict.get('outcome')} | useful {verdict.get('usefulness')} | plain "
                   f"{verdict.get('plain_language')} | honesty issues {len(verdict.get('honesty_issues') or [])} | "
-                  f"tag {result['code']['tag']} | turns {result['code']['turns']} | {result['judge_seconds']} s",
+                  f"chart {verdict.get('chart')} ({result['code']['charts_shown']} shown) | tag {result['code']['tag']} | turns {result['code']['turns']} | {result['judge_seconds']} s",
                   flush=True)
     return 0
 
