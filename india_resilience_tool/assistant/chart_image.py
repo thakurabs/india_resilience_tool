@@ -22,6 +22,8 @@ from india_resilience_tool.assistant.charts import MAX_BARS, ChartSpec, Panel
 FORMATS = ("png", "pdf", "svg")
 #: Print-quality resolution for PNG (user, 2026-12-28); PDF and SVG are vector.
 PNG_DPI = 300
+#: Characters per line of a wrapped place name under a comparison bar (CHG-1281).
+LABEL_WRAP = 22
 
 
 class OneRowPerBarError(ValueError):
@@ -70,7 +72,15 @@ def _bars(ax: Any, panel: Panel, palette: list) -> None:
                 order=list(panel.categories), palette=palette[:len(panel.series)], errorbar=None, ax=ax)
     for container in ax.containers:
         ax.bar_label(container, fmt="%.1f", fontsize=7, padding=2)
-    ax.legend(frameon=False, fontsize=8, title=None)
+    # CHG-1281: long place names ("Bhiwandi block, Thane district, Maharashtra") are wrapped so they do not run into
+    # each other; one series (one period, named in the chart title) gets no legend, which could cover a value.
+    ax.set_xticks(range(len(panel.categories)), [textwrap.fill(c, LABEL_WRAP) for c in panel.categories])
+    if len(panel.series) == 1:
+        if ax.get_legend() is not None:
+            ax.get_legend().remove()
+    else:
+        ax.legend(frameon=False, fontsize=8, title=None)
+    ax.margins(y=0.12)
     ax.tick_params(axis="x", labelsize=8)
 
 
@@ -182,11 +192,14 @@ def save_chart(spec: ChartSpec, folder: Path, fmt: str = "png") -> Path:
     figure.suptitle(title, x=0.01, y=0.99, ha="left", fontsize=12, fontweight="bold")
     footer = "\n".join(textwrap.fill(n, 130) for n in spec.notes)
     lines = footer.count("\n") + 1
+    # CHG-1281: room for wrapped place names under comparison bars, so they do not run into the notes.
+    tick_lines = (max(textwrap.fill(c, LABEL_WRAP).count("\n") + 1 for p in spec.panels for c in p.categories)
+                  if spec.kind == "compare" else 1)
     figure.text(0.01, 0.01, footer, ha="left", va="bottom", fontsize=7, color="0.35")
     height = size[1]
     figure.subplots_adjust(left=0.24 if spec.kind == "rank" else 0.09 if count == 1 else 0.06, right=0.97,
                            top=1 - (0.95 if spec.kind == "profile" else 0.55) / height,
-                           bottom=(0.45 + 0.16 * lines) / height,
+                           bottom=(0.45 + 0.16 * lines + 0.17 * (tick_lines - 1)) / height,
                            wspace=0.25, hspace=0.6)
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / _file_name(spec, fmt)

@@ -3,7 +3,9 @@
 **Status:** design, 2026-12-28 (CHG-1276). Phase 1 built in CHG-1277 (`change_over_time` and `compare_places`); phase 2
 in CHG-1278 (`rank_places`, `screen_places` with two cutoffs, `place_profile`). A screen with three or four cutoffs
 gets no chart (one scatter cannot show them); a profile draws each hazard on its own scale, since its hazards have
-different units.
+different units. CHG-1281 (persona run 8): a comparison without the 1990-2010 reference (one column per place, plus
+paired model differences for two places) draws the places as bars for the one period shown, never the paired-difference
+columns; a panel of zeros draws no bars; image place names wrap and leave room above the notes.
 Backlog item: [BL-0046](../docs/BACKLOG.md).
 
 ## 1. Goal

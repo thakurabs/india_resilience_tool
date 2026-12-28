@@ -21,9 +21,13 @@ FULL = "█"
 
 
 def bar(value: float, low: float, high: float, width: int = WIDTH) -> str:
-    """A block bar for ``value`` on a scale from ``low`` (empty) to ``high`` (``width`` full blocks)."""
+    """A block bar for ``value`` on a scale from ``low`` (empty) to ``high`` (``width`` full blocks).
+
+    When every value is the same (``high <= low``) the bars are full, except for zero, which is drawn empty: a panel
+    of zeros (no humid-heat days in any place, persona run 8 r8b PD-02) drew full bars for 0.0 (CHG-1281).
+    """
     if high <= low:
-        return FULL * width if value >= high else ""
+        return FULL * width if value >= high and value != 0 else ""
     eighths = round(max(0.0, min(1.0, (value - low) / (high - low))) * width * 8)
     full, part = divmod(eighths, 8)
     return FULL * full + (_EIGHTHS[part] if part else "")
@@ -46,11 +50,18 @@ def _number(value: Optional[float]) -> str:
 def panel_lines(panel: Panel, *, by_series: bool) -> list[Text]:
     """The lines of one panel: a heading per series (trends) or per category (comparisons), then bars."""
     low, high, shifted = _scale(panel)
-    label_width = max(len(c) for c in panel.categories) if by_series else max(len(s.label) for s in panel.series)
+    # CHG-1281: a comparison with one series (one period) is one line per place, under the period's name.
+    single = not by_series and len(panel.series) == 1
+    label_width = (max(len(c) for c in panel.categories) if by_series or single
+                   else max(len(s.label) for s in panel.series))
     unit = f" {panel.units}" if panel.units else ""
     lines = [Text(panel.title, style="bold")]
-    groups = ([(s.label, [(c, v) for c, v in zip(panel.categories, s.values)]) for s in panel.series] if by_series
-              else [(c, [(s.label, s.values[i]) for s in panel.series]) for i, c in enumerate(panel.categories)])
+    if single:
+        groups = [(panel.series[0].label, list(zip(panel.categories, panel.series[0].values)))]
+    elif by_series:
+        groups = [(s.label, [(c, v) for c, v in zip(panel.categories, s.values)]) for s in panel.series]
+    else:
+        groups = [(c, [(s.label, s.values[i]) for s in panel.series]) for i, c in enumerate(panel.categories)]
     for heading, items in groups:
         lines.append(Text(f"  {heading}", style="italic"))
         for label, value in items:

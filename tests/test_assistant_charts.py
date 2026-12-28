@@ -48,6 +48,30 @@ def test_a_comparison_chart_has_a_panel_per_measure_and_names_the_scenario(bundl
     assert spec.title.startswith("Nagpur and Wardha:")
 
 
+def test_a_comparison_without_the_reference_draws_places_not_paired_differences(bundle: Path) -> None:
+    # CHG-1281 (persona run 8: 15 of 83 charts): without the 1990-2010 reference compare_places has one column per
+    # place plus paired-difference columns; the chart read those as periods, drew "matched models" as bars, left a
+    # blank category and a title starting ": ".
+    agent, _ = _agent(bundle, [])
+    outcome = agent.run_tool("compare_places", {"places": ["Nagpur", "Wardha"], "measures": [SLUG]})
+    assert "place" not in outcome.payload["columns"] and "matched models" in outcome.payload["columns"]
+    spec, _ = build_chart(outcome)
+    assert spec is not None and spec.kind == "compare"
+    panel = spec.panels[0]
+    assert panel.categories == ("Nagpur, Alpha", "Wardha, Alpha") and len(panel.series) == 1
+    assert panel.series[0].values == tuple(outcome.payload["rows"][0][c] for c in panel.categories)
+    assert spec.title.startswith("Nagpur and Wardha: ") and not spec.title.startswith(":")
+    assert "" not in panel.categories and "matched models" not in plain_text_chart(spec)
+
+
+def test_a_panel_of_zeros_draws_no_bars() -> None:
+    # CHG-1281 (r8b PD-02: humid-heat days 0.0 in all three places drew full-width bars).
+    panel = Panel("Humid-heat days (days/year)", "days/year", ("A", "B"), (Series("2040-2060", (0.0, 0.0)),))
+    text = plain_text_chart(ChartSpec("compare", "A and B: 2040-2060", (panel,)))
+    assert "█" not in text and text.count("0.0 days/year") == 2
+    assert bar(0.0, 0.0, 0.0) == "" and bar(5.0, 5.0, 5.0) == "█" * 24
+
+
 def test_no_chart_for_other_tools_failed_calls_or_too_few_values(bundle: Path) -> None:
     agent, _ = _agent(bundle, [])
     assert build_chart(agent.run_tool("explain_term", {"term": "about"})) == (None, "no chart for this tool")

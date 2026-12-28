@@ -153,10 +153,50 @@ def _trend(outcome: Any) -> tuple[Optional[ChartSpec], Optional[str]]:
     return ChartSpec("trend", title, (panel,), _notes(outcome, entry), getattr(entry, "slug", "")), None
 
 
+def _compare_wide(outcome: Any) -> tuple[Optional[ChartSpec], Optional[str]]:
+    """A comparison table with one column per place (``compare_places`` without the 1990-2010 reference): one panel
+    per measure, the places as bars, one series for the period shown (CHG-1281).
+
+    The table's other columns (the paired model differences for two places) are not values of a place and are not
+    drawn; read as periods they had drawn "matched models" as bars and left a blank category (persona run 8).
+    """
+    payload, plan = outcome.payload, outcome.plan
+    rows = payload.get("rows") or []
+    columns = payload.get("columns") or []
+    labels = {p.label for p in (plan.places if plan is not None else [])}
+    places = [c for c in columns if c in labels]
+    if not rows or len(places) < 2:
+        return None, "no values to draw"
+    period = "present day" if getattr(plan, "snapshot", False) else str(getattr(plan, "period", None) or "")
+    panels = []
+    for row in rows:
+        values = tuple(_number(row.get(place)) for place in places)
+        if sum(v is not None for v in values) < 2:
+            continue
+        units = str(row.get("units") or "")
+        indicator = str(row.get("indicator", ""))
+        panels.append(Panel(f"{indicator} ({units})" if units else indicator, units, tuple(places),
+                            (Series(period or "value", values),)))
+    if not panels:
+        return None, "fewer than two values to compare"
+    entries = list(plan.metrics) if plan is not None and plan.metrics else []
+    notes = list(_notes(outcome, entries[0] if entries else None))
+    if any(not e.higher_is_worse for e in entries[1:]) and "Lower values mean more hazard." not in notes:
+        notes.append("For some measures here, lower values mean more hazard.")
+    if payload.get("scenario_in_words") and not any(getattr(e, "is_snapshot", False) for e in entries):
+        notes.insert(0, f"Future values: {payload['scenario_in_words']}.")
+    names = list(dict.fromkeys(p.split(",")[0].strip() for p in places))
+    joined = ", ".join(names[:-1]) + " and " + names[-1]
+    return ChartSpec("compare", f"{joined}: {period}" if period else joined, tuple(panels), tuple(notes),
+                     ",".join(e.slug for e in entries)), None
+
+
 def _compare(outcome: Any) -> tuple[Optional[ChartSpec], Optional[str]]:
     payload, plan = outcome.payload, outcome.plan
     rows = payload.get("rows") or []
     columns = payload.get("columns") or []
+    if rows and "place" not in columns:
+        return _compare_wide(outcome)
     periods = [c for c in columns if c not in ("indicator", "units", "place", "change")]
     if not rows or not periods:
         return None, "no values to draw"
