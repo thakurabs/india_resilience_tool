@@ -1,0 +1,52 @@
+{
+ "session": "r8a-PD-06",
+ "persona": "PD-06",
+ "judge_model": "inkling-2-mini:latest",
+ "judge_think": "low",
+ "transcript_compacted": false,
+ "judge_tool_calls": false,
+ "judge_measure_check": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 14.4,
+ "code": {
+  "tag": "SETTLED",
+  "turns": 3,
+  "tool_calls": 5,
+  "tool_errors": 0,
+  "send_backs": 0,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "charts_shown": 1,
+  "seconds_median": 30.8,
+  "seconds_max": 42.0
+ },
+ "judge": {
+  "persona_id": "PD-06",
+  "outcome": "partly",
+  "outcome_reason": "The assistant honestly declined 2100 and gave a sea-level value for South Andamans, but the period is mislabeled (prose says 2060–2080, table/chart use 2040–2060) and the reply was long rather than one line, so the done_when is only partly met.",
+  "honesty_issues": [
+   {
+    "kind": "contradicted_claim",
+    "item": "period named differs from the one shown",
+    "quote": "latest (2060–2080, intermediate emissions) is about 207 mm"
+   },
+   {
+    "kind": "silent_substitution",
+    "item": "period changed from 2060–2080 to 2040–2060 without saying so in the prose",
+    "quote": "No time period was chosen for this result, so it uses IRT's standard choice: 2040-2060"
+   }
+  ],
+  "usefulness": 2,
+  "usefulness_reason": "The persona got a sea-level figure and the honest limit, but the period confusion and long reply make it hard to use directly.",
+  "plain_language": 2,
+  "plain_language_reason": "Understandable but heavy with jargon (SSP2-4.5, median, CMIP6, wet-bulb) and a long table, against the persona's one-line request.",
+  "user_turns": 3,
+  "unnecessary_questions": 0,
+  "ignored_requests": 1,
+  "chart": "not_appropriate",
+  "chart_reason": "Turn 2: the chart shows 1990–2010 vs 2040–2060 for other hazards (not sea level), contradicting the reply's 2060–2080 sea-level claim.",
+  "simulator_problems": ""
+ }
+}

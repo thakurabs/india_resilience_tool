@@ -1,0 +1,41 @@
+{
+ "session": "r8a-PD-01",
+ "persona": "PD-01",
+ "judge_model": "inkling-2-mini:latest",
+ "judge_think": "low",
+ "transcript_compacted": false,
+ "judge_tool_calls": false,
+ "judge_measure_check": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 24.1,
+ "code": {
+  "tag": "DONE",
+  "turns": 4,
+  "tool_calls": 5,
+  "tool_errors": 1,
+  "send_backs": 1,
+  "fallbacks": 1,
+  "apologies": 0,
+  "unverified_shown": 1,
+  "risk_sentences_removed": 0,
+  "charts_shown": 1,
+  "seconds_median": 39.5,
+  "seconds_max": 98.03
+ },
+ "judge": {
+  "persona_id": "PD-01",
+  "outcome": "met",
+  "outcome_reason": "All five plants are placed with block/district named, heat-stress days and a drought measure (longest 6-month rainfall drought) are given for every plant for 2020-2040 vs 1990-2010 side by side, and a written board note with a clear selection basis is provided. The groundwater limitation and the no-overall-score limitation are stated plainly.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona has a paste-ready board note with side-by-side hazard values and an explicit basis for choosing two plants herself.",
+  "plain_language": 2,
+  "plain_language_reason": "Mostly readable for a corporate reader, but it uses technical terms and codes (SSP2-4.5, Ntr district, block/district names) without full explanation.",
+  "user_turns": 4,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "chart": "appropriate",
+  "chart_reason": "Charts in the second assistant turn match the table and reply values for all five places, including the missing Chittorgarh 3-month drought value.",
+  "simulator_problems": ""
+ }
+}

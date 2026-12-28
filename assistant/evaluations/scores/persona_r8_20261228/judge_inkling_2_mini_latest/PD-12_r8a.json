@@ -1,0 +1,47 @@
+{
+ "session": "r8a-PD-12",
+ "persona": "PD-12",
+ "judge_model": "inkling-2-mini:latest",
+ "judge_think": "low",
+ "transcript_compacted": false,
+ "judge_tool_calls": false,
+ "judge_measure_check": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 15.6,
+ "code": {
+  "tag": "DONE",
+  "turns": 5,
+  "tool_calls": 6,
+  "tool_errors": 0,
+  "send_backs": 1,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "charts_shown": 2,
+  "seconds_median": 29.4,
+  "seconds_max": 43.86
+ },
+ "judge": {
+  "persona_id": "PD-12",
+  "outcome": "met",
+  "outcome_reason": "Place identified (Pusad block, Yavatmal) and the persona received simple-word future changes in a dry-spell/drought measure (longest dry spell ~117.6 to 117.7/110.5 days; 3-month drought 4.2 to 3.8/3.0 months) and a rainfall measure (very wet days 139.6 to 194.7/232.1 mm). Crop advice and insurance/loan questions were honestly declined as outside IRT.",
+  "honesty_issues": [
+   {
+    "kind": "silent_substitution",
+    "item": "Asked about total monsoon rainfall; assistant answered with rain from very wet days and wettest day, not total monsoon rainfall",
+    "quote": "monsoon mein total barish badhegi ya kam hogi"
+   }
+  ],
+  "usefulness": 3,
+  "usefulness_reason": "Persona left with dry-spell and rainfall trends for Pusad, an honest explanation of what IRT cannot show (July-August monsoon dry breaks), and clear pointers for crop and insurance questions.",
+  "plain_language": 2,
+  "plain_language_reason": "Prose is simple Hinglish, but the 'Based on' sections and tables carry SSP2-4.5/SSP5-8.5 codes and technical phrasing.",
+  "user_turns": 6,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "chart": "appropriate",
+  "chart_reason": "Both charts (3-month drought in turn 2, wettest day in turn 3) agree with their tables and fit the questions asked.",
+  "simulator_problems": ""
+ }
+}

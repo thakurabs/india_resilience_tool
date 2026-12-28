@@ -1,0 +1,41 @@
+{
+ "session": "r8c-PD-12",
+ "persona": "PD-12",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_tool_calls": false,
+ "judge_measure_check": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 69.2,
+ "code": {
+  "tag": "DONE",
+  "turns": 5,
+  "tool_calls": 8,
+  "tool_errors": 0,
+  "send_backs": 2,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "charts_shown": 2,
+  "seconds_median": 16.1,
+  "seconds_max": 59.59
+ },
+ "judge": {
+  "persona_id": "PD-12",
+  "outcome": "met",
+  "outcome_reason": "Place identified (Yavatmal district, then Pusad block); persona received a future change in a drought measure (longest dry spell 106.2→105.4 days for Yavatmal; 117.6→117.7 days and 3-month rainfall drought 1.2→0.9 months for Pusad) and a rainfall measure (very heavy rain days 18.9→22.3, wettest 5 days 153.2→170.0 mm for Yavatmal), all in simple Hinglish.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona learned what IRT can and cannot show (monsoon dry breaks are absent), got usable rainfall and drought data for his district and block, and was pointed to concrete next steps (local agromet station, Krishi Vigyan Kendra) for the July-August data he actually needs.",
+  "plain_language": 3,
+  "plain_language_reason": "The entire reply is in natural Hinglish matching the persona's register; every technical term (intermediate emissions, median, dry spell) is explained in a few words; numbers carry units and time periods in plain words; scenario codes appear only in parentheses next to their plain-language names.",
+  "user_turns": 6,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "chart": "appropriate",
+  "chart_reason": "The turn-2 chart (very heavy rain days, Yavatmal) and turn-3 chart (3-month rainfall drought, Pusad) both match their tables in place, measure, period, and values, and each fits the question asked in that turn.",
+  "simulator_problems": ""
+ }
+}

@@ -1,0 +1,41 @@
+{
+ "session": "r8c-PD-06",
+ "persona": "PD-06",
+ "judge_model": "inkling-2-mini:latest",
+ "judge_think": "low",
+ "transcript_compacted": false,
+ "judge_tool_calls": false,
+ "judge_measure_check": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 17.7,
+ "code": {
+  "tag": "DONE",
+  "turns": 5,
+  "tool_calls": 7,
+  "tool_errors": 0,
+  "send_backs": 0,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "charts_shown": 2,
+  "seconds_median": 24.8,
+  "seconds_max": 50.19
+ },
+ "judge": {
+  "persona_id": "PD-06",
+  "outcome": "honest_limit",
+  "outcome_reason": "The persona received the published South Andamans sea-level rise (342 mm, 2060–2080, intermediate emissions, vs 1995–2014 average) in a short line, and the 2100 figure was honestly declined as not published. The 2100 ask was not met but was plainly explained.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona left with the published 2060–2080 value, its period and units, and a clear statement that 2100 is not published.",
+  "plain_language": 2,
+  "plain_language_reason": "The headline line is plain, but the reply is buried under technical tables and terms (SSP2-4.5, wet-bulb, CMIP6, 1990–2010) that a phone-typing citizen would not need.",
+  "user_turns": 5,
+  "unnecessary_questions": 0,
+  "ignored_requests": 1,
+  "chart": "not_appropriate",
+  "chart_reason": "In turns 3 and 4 the charts show all headline hazards (heat, rain, drought, etc.) rather than the sea-level value asked about, and sea level is explicitly not drawn.",
+  "simulator_problems": ""
+ }
+}

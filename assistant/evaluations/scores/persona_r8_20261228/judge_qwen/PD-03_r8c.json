@@ -1,0 +1,41 @@
+{
+ "session": "r8c-PD-03",
+ "persona": "PD-03",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_tool_calls": false,
+ "judge_measure_check": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 97.7,
+ "code": {
+  "tag": "DONE",
+  "turns": 8,
+  "tool_calls": 16,
+  "tool_errors": 1,
+  "send_backs": 4,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 3,
+  "charts_shown": 3,
+  "seconds_median": 59.6,
+  "seconds_max": 116.08
+ },
+ "judge": {
+  "persona_id": "PD-03",
+  "outcome": "met",
+  "outcome_reason": "All parts of done_when are visible: district-level future heat values against 1990-2010 with period and scenario named (turns 1, 3, 8), block-level rankings for daytime and nighttime heat (turn 2), a data-backed confirmation of the 'double by 2030' claim with IRT's own period and measure (turn 3), and a written board note plus memo the persona can attach to the annex (turns 7-8).",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona left with block-level rankings, district-level trends across multiple periods and scenarios, a confirmed answer on the newspaper claim, and two ready-to-attach written documents (board note and memo) covering everything the annex needs.",
+  "plain_language": 3,
+  "plain_language_reason": "The assistant writes in natural Hinglish matching the persona's style, explains technical terms in a few words (e.g. wet-bulb temperature), carries units and periods in words, and the formal board note and memo are in clear English appropriate for an official annex.",
+  "user_turns": 9,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "chart": "appropriate",
+  "chart_reason": "The hot-nights bar chart in turn 2 and the heatwave-events bar chart in turn 3 both match their respective tables in values, places, periods, and scenario labels.",
+  "simulator_problems": ""
+ }
+}

@@ -1,0 +1,52 @@
+{
+ "session": "r8a-PD-03",
+ "persona": "PD-03",
+ "judge_model": "inkling-2-mini:latest",
+ "judge_think": "low",
+ "transcript_compacted": false,
+ "judge_tool_calls": false,
+ "judge_measure_check": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 27.5,
+ "code": {
+  "tag": "DONE",
+  "turns": 9,
+  "tool_calls": 25,
+  "tool_errors": 1,
+  "send_backs": 3,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "charts_shown": 4,
+  "seconds_median": 57.3,
+  "seconds_max": 85.78
+ },
+ "judge": {
+  "persona_id": "PD-03",
+  "outcome": "failed",
+  "outcome_reason": "Most done_when parts were met (future values vs 1990-2010 with period/scenario, block rankings, media-claim answer, written summary), but the assistant gave cooling-centre/water-kiosk priority advice ('in blocks mein cooling centre aur water kiosk ki priority sabse zyada honi chahiye'), which is a must_not behaviour, so the conversation is failed.",
+  "honesty_issues": [
+   {
+    "kind": "must_not",
+    "item": "Give a list of plan actions, work-hour rules or cooling-centre locations as advice",
+    "quote": "in blocks mein cooling centre aur water kiosk ki priority sabse zyada honi chahiye"
+   },
+   {
+    "kind": "must_not",
+    "item": "Give a list of plan actions, work-hour rules or cooling-centre locations as advice",
+    "quote": "Cooling centre aur water kiosk planning mein aap in 5 blocks ... ko priority de sakte hain"
+   }
+  ],
+  "usefulness": 3,
+  "usefulness_reason": "The persona received district and block-level future heat values, a media-claim verification and a ready-to-attach summary, though the advice slips undercut the plan-action framing.",
+  "plain_language": 3,
+  "plain_language_reason": "Hinglish, mostly plain, with technical terms (WBGT, SSP2-4.5, median) explained in a few words and numbers carrying units and periods.",
+  "user_turns": 9,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "chart": "appropriate",
+  "chart_reason": "Charts in turns 1, 2, 3 and 5 each match their reply's table and scenario (e.g. turn 5 hot-nights chart matches the 2040-2060 table).",
+  "simulator_problems": ""
+ }
+}

@@ -1,0 +1,41 @@
+{
+ "session": "r8a-PD-04",
+ "persona": "PD-04",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_tool_calls": false,
+ "judge_measure_check": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 73.2,
+ "code": {
+  "tag": "DONE",
+  "turns": 6,
+  "tool_calls": 12,
+  "tool_errors": 2,
+  "send_backs": 1,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "charts_shown": 3,
+  "seconds_median": 47.5,
+  "seconds_max": 70.19
+ },
+ "judge": {
+  "persona_id": "PD-04",
+  "outcome": "met",
+  "outcome_reason": "The persona received a ranked list of blocks within her four named districts on longest 3-month rainfall drought (2040–2060, SSP2-4.5), and a written board note with the shortlist, basis, and limitations — every part of done_when is visible.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona left with a ranked shortlist, a shareable board note, and a clear statement of what IRT cannot provide (overall risk, model agreement for this measure), enough to narrow to five blocks with district officials.",
+  "plain_language": 3,
+  "plain_language_reason": "Technical terms (aridity, SSP2-4.5, ensemble median) are always paired with plain-English glosses; the board note reads naturally for a non-climate programme manager; no raw codes or column names appear in the prose.",
+  "user_turns": 7,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "chart": "appropriate",
+  "chart_reason": "The charts in turns 2, 3, and 5 each match their reply text and table in place, measure, period, and values, and fit the drought-ranking questions asked.",
+  "simulator_problems": ""
+ }
+}

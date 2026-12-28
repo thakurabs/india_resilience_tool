@@ -1,0 +1,41 @@
+{
+ "session": "r8b-PD-01",
+ "persona": "PD-01",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_tool_calls": false,
+ "judge_measure_check": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 53.1,
+ "code": {
+  "tag": "DONE",
+  "turns": 4,
+  "tool_calls": 5,
+  "tool_errors": 1,
+  "send_backs": 1,
+  "fallbacks": 1,
+  "apologies": 0,
+  "unverified_shown": 1,
+  "risk_sentences_removed": 0,
+  "charts_shown": 1,
+  "seconds_median": 46.2,
+  "seconds_max": 85.67
+ },
+ "judge": {
+  "persona_id": "PD-01",
+  "outcome": "met",
+  "outcome_reason": "All five plants are placed with block and district named; every plant has a heat-stress measure and a dry-spell measure for 2040-2060 against 1990-2010 shown side by side; and a written board note was provided giving a clear basis for selecting two plants.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona received a paste-ready board note with side-by-side values for all five plants on both hazards, plus transparent caveats, giving her everything needed to brief the board and choose two plants.",
+  "plain_language": 3,
+  "plain_language_reason": "The reply reads naturally for a corporate sustainability lead: measures are named in plain words with units and periods, the one technical term (SSP2-4.5) is glossed as 'intermediate emissions', and no raw codes or column names appear in the prose.",
+  "user_turns": 5,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "chart": "appropriate",
+  "chart_reason": "In turn 2 the three text charts (heat-stress days, 3-month rainfall drought, longest dry spell) match the table values, places, and periods exactly, and the notes correctly state the scenario and median basis.",
+  "simulator_problems": ""
+ }
+}

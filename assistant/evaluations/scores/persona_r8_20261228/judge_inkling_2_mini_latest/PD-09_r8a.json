@@ -1,0 +1,47 @@
+{
+ "session": "r8a-PD-09",
+ "persona": "PD-09",
+ "judge_model": "inkling-2-mini:latest",
+ "judge_think": "low",
+ "transcript_compacted": false,
+ "judge_tool_calls": false,
+ "judge_measure_check": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 18.7,
+ "code": {
+  "tag": "DONE",
+  "turns": 4,
+  "tool_calls": 5,
+  "tool_errors": 0,
+  "send_backs": 1,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "charts_shown": 2,
+  "seconds_median": 47.7,
+  "seconds_max": 82.24
+ },
+ "judge": {
+  "persona_id": "PD-09",
+  "outcome": "met",
+  "outcome_reason": "All three plots are placed with blocks named and future values (hottest day, highest wet-bulb, wettest day) are given side by side for 2040-2060 and 2060-2080 with period, scenario and units stated; the 2100 request was honestly declined as beyond IRT's published range.",
+  "honesty_issues": [
+   {
+    "kind": "contradicted_claim",
+    "item": "chart notes contradict the chart's own scenario label",
+    "quote": "Future values: very high emissions (SSP5-8.5) ... Selection: SSP2-4.5 (intermediate emissions)"
+   }
+  ],
+  "usefulness": 3,
+  "usefulness_reason": "The persona leaves with side-by-side future values for all three plots across two periods and both scenarios, plus clear caveats on block-level values and the 2080 cutoff.",
+  "plain_language": 3,
+  "plain_language_reason": "Technical terms are explained in plain words (e.g. wet-bulb as heat and humidity together) and numbers carry units and periods.",
+  "user_turns": 3,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "chart": "not_appropriate",
+  "chart_reason": "In the 2060-2080 reply, the chart is labelled 'very high emissions (SSP5-8.5)' but its notes say 'Selection: SSP2-4.5' and 'Data: ... SSP2-4.5', contradicting the chart's own scenario.",
+  "simulator_problems": ""
+ }
+}

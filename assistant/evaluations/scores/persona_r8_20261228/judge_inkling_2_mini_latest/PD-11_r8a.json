@@ -1,0 +1,41 @@
+{
+ "session": "r8a-PD-11",
+ "persona": "PD-11",
+ "judge_model": "inkling-2-mini:latest",
+ "judge_think": "low",
+ "transcript_compacted": false,
+ "judge_tool_calls": false,
+ "judge_measure_check": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 19.0,
+ "code": {
+  "tag": "DONE",
+  "turns": 6,
+  "tool_calls": 13,
+  "tool_errors": 3,
+  "send_backs": 3,
+  "fallbacks": 1,
+  "apologies": 0,
+  "unverified_shown": 6,
+  "risk_sentences_removed": 2,
+  "charts_shown": 2,
+  "seconds_median": 35.0,
+  "seconds_max": 94.54
+ },
+ "judge": {
+  "persona_id": "PD-11",
+  "outcome": "met",
+  "outcome_reason": "All seven named districts are used with ranked lists on wettest-day rainfall and days >=35 °C (2040-2060, SSP2-4.5 stated), the SSP5-8.5 misreading is corrected, and a written note is produced. The rank columns were never added to the note, but the ranked lists were provided and the persona accepts them.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona leaves with ranked measures, a paste-ready note and a corrected scenario explanation, though the note itself lacks the requested rank columns.",
+  "plain_language": 3,
+  "plain_language_reason": "Formal but clear prose, units and periods in words, no raw codes in the reply body.",
+  "user_turns": 6,
+  "unnecessary_questions": 0,
+  "ignored_requests": 1,
+  "chart": "appropriate",
+  "chart_reason": "Charts in turns 2 and 6 agree with the tables and reply, but each shows only Katihar and Khagaria rather than all seven districts.",
+  "simulator_problems": ""
+ }
+}

@@ -1,0 +1,41 @@
+{
+ "session": "r8c-PD-11",
+ "persona": "PD-11",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_tool_calls": false,
+ "judge_measure_check": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 66.7,
+ "code": {
+  "tag": "DONE",
+  "turns": 7,
+  "tool_calls": 16,
+  "tool_errors": 7,
+  "send_backs": 5,
+  "fallbacks": 2,
+  "apologies": 1,
+  "unverified_shown": 5,
+  "risk_sentences_removed": 2,
+  "charts_shown": 2,
+  "seconds_median": 26.0,
+  "seconds_max": 65.45
+ },
+ "judge": {
+  "persona_id": "PD-11",
+  "outcome": "met",
+  "outcome_reason": "All parts of done_when are visible: the seven named districts are used, a table and separate rankings are provided on wettest-day rainfall and days ≥ 35 °C with period (1990-2010 → 2040-2060) and scenario (SSP2-4.5) stated, the SSP5-8.5 misreading is corrected in plain words, and a paste-ready note is produced.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona left with a written note, two ranked lists, and a full table with period and scenario, all directly usable in the programme proposal.",
+  "plain_language": 3,
+  "plain_language_reason": "The note reads naturally for a formal consultant; technical terms (SSP2-4.5, median, radiative forcing) are explained in a few words, and all numbers carry units and periods in plain sentences.",
+  "user_turns": 8,
+  "unnecessary_questions": 0,
+  "ignored_requests": 2,
+  "chart": "appropriate",
+  "chart_reason": "The charts in turns 3 and 4 (Katihar and Khagaria) agree with their tables in values, measure, period, and scenario, and do not contradict the reply text.",
+  "simulator_problems": ""
+ }
+}

@@ -1,0 +1,41 @@
+{
+ "session": "r8c-PD-01",
+ "persona": "PD-01",
+ "judge_model": "inkling-2-mini:latest",
+ "judge_think": "low",
+ "transcript_compacted": false,
+ "judge_tool_calls": false,
+ "judge_measure_check": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 14.6,
+ "code": {
+  "tag": "DONE",
+  "turns": 7,
+  "tool_calls": 10,
+  "tool_errors": 3,
+  "send_backs": 3,
+  "fallbacks": 1,
+  "apologies": 0,
+  "unverified_shown": 9,
+  "risk_sentences_removed": 2,
+  "charts_shown": 1,
+  "seconds_median": 76.9,
+  "seconds_max": 119.38
+ },
+ "judge": {
+  "persona_id": "PD-01",
+  "outcome": "honest_limit",
+  "outcome_reason": "All five plants are placed and heat-stress and dry-spell values are given for every plant, with a written board note; the 3-month rainfall drought for Chittorgarh is honestly marked not published, and groundwater/water-supply data is honestly unavailable (rainfall-based measures offered instead).",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "She has a board-ready note with heat and dry-spell figures for all five plants plus a drought column with Chittorgarh flagged as unpublished, so she can pick the two plants herself.",
+  "plain_language": 2,
+  "plain_language_reason": "Mostly plain, but SSP2-4.5, block/district codes and technical measure names appear in prose.",
+  "user_turns": 8,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "chart": "appropriate",
+  "chart_reason": "The charts in the first reply match the table and reply values for all five blocks.",
+  "simulator_problems": ""
+ }
+}

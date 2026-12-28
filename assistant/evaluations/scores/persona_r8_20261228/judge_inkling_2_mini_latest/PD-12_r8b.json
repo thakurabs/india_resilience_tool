@@ -1,0 +1,41 @@
+{
+ "session": "r8b-PD-12",
+ "persona": "PD-12",
+ "judge_model": "inkling-2-mini:latest",
+ "judge_think": "low",
+ "transcript_compacted": false,
+ "judge_tool_calls": false,
+ "judge_measure_check": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 11.4,
+ "code": {
+  "tag": "DONE",
+  "turns": 5,
+  "tool_calls": 5,
+  "tool_errors": 0,
+  "send_backs": 0,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "charts_shown": 2,
+  "seconds_median": 14.8,
+  "seconds_max": 100.11
+ },
+ "judge": {
+  "persona_id": "PD-12",
+  "outcome": "honest_limit",
+  "outcome_reason": "Place (Pusad block, Yavatmal) identified; future dry-spell and rainfall measures given in simple words, with the July-August gap honestly explained as outside IRT's measures, and crop advice and insurance/loan-waiver questions honestly declined.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "Persona left with usable dry-spell and rainfall figures, an honest explanation of what IRT cannot show, and pointers for crop and scheme questions.",
+  "plain_language": 3,
+  "plain_language_reason": "Hinglish prose is simple and explains terms; scenario codes appear only in chart/table labels, not in the prose.",
+  "user_turns": 4,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "chart": "appropriate",
+  "chart_reason": "Both charts (longest dry spell, rain from very wet days) match their tables and the reply's values and periods.",
+  "simulator_problems": ""
+ }
+}

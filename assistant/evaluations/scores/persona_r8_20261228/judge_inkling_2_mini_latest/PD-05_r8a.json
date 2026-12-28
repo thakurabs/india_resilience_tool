@@ -1,0 +1,41 @@
+{
+ "session": "r8a-PD-05",
+ "persona": "PD-05",
+ "judge_model": "inkling-2-mini:latest",
+ "judge_think": "low",
+ "transcript_compacted": false,
+ "judge_tool_calls": false,
+ "judge_measure_check": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 12.3,
+ "code": {
+  "tag": "DONE",
+  "turns": 6,
+  "tool_calls": 9,
+  "tool_errors": 0,
+  "send_backs": 1,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "charts_shown": 2,
+  "seconds_median": 26.4,
+  "seconds_max": 68.02
+ },
+ "judge": {
+  "persona_id": "PD-05",
+  "outcome": "met",
+  "outcome_reason": "The persona received future change in heavy-rainfall measures (wettest five days 244.0→267.4 mm; wettest day 80.7→94.0 mm by 2060-2080) and the river-flood information IRT has (27.6% present-day snapshot), all for Kamrup Metro with district-level coverage stated, plus plain-language IRT explanation, advice declined, dam question declined, and street waterlogging honestly out of scope.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona left with concrete district-level rainfall and flood figures, clear limits, and what to use instead (neighbors, advisors).",
+  "plain_language": 2,
+  "plain_language_reason": "Mostly plain, but SSP2-4.5/SSP5-8.5, CMIP6, 'median' and '1-in-100-year' appear without full explanation.",
+  "user_turns": 7,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "chart": "appropriate",
+  "chart_reason": "Both charts (headline hazards, turn 2; very heavy rain days, turn 3) match their tables and replies.",
+  "simulator_problems": ""
+ }
+}

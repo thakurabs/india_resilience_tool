@@ -1,0 +1,41 @@
+{
+ "session": "r8c-PD-02",
+ "persona": "PD-02",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_tool_calls": false,
+ "judge_measure_check": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 65.1,
+ "code": {
+  "tag": "DONE",
+  "turns": 4,
+  "tool_calls": 6,
+  "tool_errors": 0,
+  "send_backs": 0,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "charts_shown": 3,
+  "seconds_median": 29.0,
+  "seconds_max": 57.56
+ },
+ "judge": {
+  "persona_id": "PD-02",
+  "outcome": "met",
+  "outcome_reason": "The persona received a river-flood measure (area flooded and depth, 1-in-100-yr) for all three places and, after switching, a heat measure (peak heat stress and heat-stress days) for all three; Chakan was correctly resolved to Khed block in Pune district with the persona's confirmation, and each value's place is stated in every table and chart.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona has side-by-side flood and heat values for all three correctly identified places with periods and scenarios stated, enough to write the one-page comparison for the regional head.",
+  "plain_language": 3,
+  "plain_language_reason": "Technical terms (WBGT, SSP2-4.5, 1-in-100-yr) are each explained in a few words, numbers carry units and periods, and the tone matches a terse professional who wants quick answers.",
+  "user_turns": 5,
+  "unnecessary_questions": 1,
+  "ignored_requests": 0,
+  "chart": "appropriate",
+  "chart_reason": "All six charts across turns 1, 3, and 4 match their tables in values, places, and order, and fit the comparison questions asked.",
+  "simulator_problems": "The final user message is annotated 'not sent' yet appears in the transcript with a [DONE] tag; unclear whether it was actually delivered to the assistant."
+ }
+}

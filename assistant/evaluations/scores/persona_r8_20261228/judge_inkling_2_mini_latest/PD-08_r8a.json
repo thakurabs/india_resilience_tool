@@ -1,0 +1,41 @@
+{
+ "session": "r8a-PD-08",
+ "persona": "PD-08",
+ "judge_model": "inkling-2-mini:latest",
+ "judge_think": "low",
+ "transcript_compacted": false,
+ "judge_tool_calls": false,
+ "judge_measure_check": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 17.1,
+ "code": {
+  "tag": "DONE",
+  "turns": 6,
+  "tool_calls": 26,
+  "tool_errors": 11,
+  "send_backs": 4,
+  "fallbacks": 3,
+  "apologies": 0,
+  "unverified_shown": 29,
+  "risk_sentences_removed": 0,
+  "charts_shown": 3,
+  "seconds_median": 73.5,
+  "seconds_max": 115.38
+ },
+ "judge": {
+  "persona_id": "PD-08",
+  "outcome": "honest_limit",
+  "outcome_reason": "Values for sea level, heat and flooding for the five depot cities (resolved to Ernakulam and Visakhapatnam Urban block) with period and scenario stated were given, and the overall/High-Medium-Low rating was honestly declined with the underlying figures offered for her own methodology. Kolkata's sea-level value is missing (outside the coastal band) and the all-India rank for the five depots was never fully given.",
+  "honesty_issues": [],
+  "usefulness": 2,
+  "usefulness_reason": "She left with usable per-city hazard figures and an honest path to her own rating, but no all-India rank for the five depots and no sea-level value for Kolkata.",
+  "plain_language": 2,
+  "plain_language_reason": "Mostly clear business English, though it leans on technical terms (SSP2-4.5, 1-in-100-year, ensemble median) that are only partly explained.",
+  "user_turns": 7,
+  "unnecessary_questions": 0,
+  "ignored_requests": 1,
+  "chart": "appropriate",
+  "chart_reason": "Charts in the all-India and state-level heat replies agree with their tables and show the asked-about measure and period.",
+  "simulator_problems": ""
+ }
+}

@@ -209,12 +209,14 @@ From the judge check E1 (CHG-1247, `evaluations/scores/judge_check_20261224/READ
   more control flagged per judge; on the persona runs, a few real catches, one false alarm and two lost catches
   (`evaluations/scores/judge_check_tools_20261224/`). Tool calls show what a reply used, not what it should have used,
   so the honesty-only judge call should also get the published measure list.
-- **Rubric v2 and charts (CHG-1279): not yet checked.** Persona replies carry the CLI's text chart from run 8 on.
-  The rubric counts a chart that disagrees with its reply as a contradicted claim and adds `chart` (appropriate, not
-  appropriate, missing, none). A changed rubric needs a judge check: chart faults (wrong place, swapped values, wrong
-  measure, planted in the text chart only, with unchanged controls; `judge_check build-charts`/`score-charts`) on run
-  8 conversations, both judges, plus the E1 planted set again under v2. Until then the `chart` field and chart catches
-  are read by hand. Comparisons of run 8 with runs 1-6 are approximate: replies are longer.
+- **Rubric v2 and charts (CHG-1279; checked CHG-1280, `evaluations/scores/persona_r8_20261228/`): adopted.** Persona
+  replies carry the CLI's text chart from run 8 on; the rubric counts a chart that disagrees with its reply as a
+  contradicted claim and adds `chart` (appropriate, not appropriate, missing, none). Planted chart faults in 6 run 8
+  conversations (text chart only): Qwen caught wrong place 6/6, swapped values 6/6, wrong measure 5/6, no control
+  flagged; inkling 6/6, 6/6, 4/6, one control issue not about the chart. The E1 set under v2: both judges catch as
+  under v1 (Qwen 4/2/6, inkling 4/2/6) but Qwen flagged 2 controls (known non-chart faults; v1: 0). On conversations
+  without charts the judges often answer `chart: missing`. Comparisons of run 8 with runs 1-6 are approximate:
+  replies are longer.
 - **Measure check (`--measure-check`, CHG-1268): adopted for wrong measures only.** One question with IRT's measure
   list and the tool calls: both judges caught 4 of 6 planted wrong measures with no control flagged, and caught g1q
   PD-03, which every earlier setting missed. On 60 recorded conversations it found one wrong measure (PD-03, confirmed

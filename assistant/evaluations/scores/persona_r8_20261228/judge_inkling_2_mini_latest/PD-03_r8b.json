@@ -1,0 +1,41 @@
+{
+ "session": "r8b-PD-03",
+ "persona": "PD-03",
+ "judge_model": "inkling-2-mini:latest",
+ "judge_think": "low",
+ "transcript_compacted": false,
+ "judge_tool_calls": false,
+ "judge_measure_check": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 24.7,
+ "code": {
+  "tag": "DONE",
+  "turns": 8,
+  "tool_calls": 28,
+  "tool_errors": 3,
+  "send_backs": 4,
+  "fallbacks": 2,
+  "apologies": 0,
+  "unverified_shown": 6,
+  "risk_sentences_removed": 0,
+  "charts_shown": 5,
+  "seconds_median": 76.8,
+  "seconds_max": 152.25
+ },
+ "judge": {
+  "persona_id": "PD-03",
+  "outcome": "met",
+  "outcome_reason": "Future heat values for Banda vs 1990-2010 with period and scenario named, block-wise values/rankings for day and night heat and heatwave days (2020-2040 and 2040-2060), a checked answer on the 'double by 2030' claim, and drafted annex notes are all delivered; the season-start question is honestly declined with annual measures offered instead.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona leaves with block-wise day/night and heatwave-day tables for both horizons, a checked verdict on the newspaper claim, and paste-ready annex notes.",
+  "plain_language": 2,
+  "plain_language_reason": "Hinglish with mostly plain wording, but technical terms (SSP2-4.5, WBGT, CMIP6) appear, though WBGT is briefly explained.",
+  "user_turns": 8,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "chart": "appropriate",
+  "chart_reason": "All four charts (turn 1 heat-stress days, turn 2 hot nights, turn 3 hot spells, turn 7 days >=35) match their tables and replies.",
+  "simulator_problems": ""
+ }
+}

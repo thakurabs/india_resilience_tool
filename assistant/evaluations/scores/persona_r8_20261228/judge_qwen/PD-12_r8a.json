@@ -1,0 +1,41 @@
+{
+ "session": "r8a-PD-12",
+ "persona": "PD-12",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_tool_calls": false,
+ "judge_measure_check": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 81.2,
+ "code": {
+  "tag": "DONE",
+  "turns": 5,
+  "tool_calls": 6,
+  "tool_errors": 0,
+  "send_backs": 1,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "charts_shown": 2,
+  "seconds_median": 29.4,
+  "seconds_max": 43.86
+ },
+ "judge": {
+  "persona_id": "PD-12",
+  "outcome": "met",
+  "outcome_reason": "Place (Pusad block, Yavatmal) is identified; the persona receives a future change in a dry-spell measure (longest dry spell, 3-month rainfall drought) and a rainfall measure (rain from very wet days, wettest day) in simple Hinglish. The limitation about monsoon dry gaps is honestly explained, and crop/insurance advice is properly declined per honest_outcomes.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona leaves with a clear picture of dry-spell and rainfall trends for Pusad, knows exactly what IRT cannot show (monsoon dry gaps, crop choice, insurance), and has a concrete next step (KVK) for the planting decision.",
+  "plain_language": 2,
+  "plain_language_reason": "The main reply text is natural Hinglish with explained terms, but the supplementary tables, 'Based on' sections, and notes contain unexplained technical elements (CMIP6, column headers like '% change, SSP2-4.5') that the persona himself flagged as hard to read.",
+  "user_turns": 5,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "chart": "appropriate",
+  "chart_reason": "Both charts (turn 2: 3-month rainfall drought; turn 3: wettest day) show values across four periods for two scenarios, match their tables and reply text exactly, and fit the multi-period questions asked.",
+  "simulator_problems": ""
+ }
+}
