@@ -1,0 +1,134 @@
+"""CHG-1277 (BL-0046 phase 1): charts picked by code from the tool, drawn only from the tool's result.
+
+Scripted model and the synthetic bundle of ``test_assistant_loop``; images go to a temporary folder.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pandas as pd
+import pytest
+
+from india_resilience_tool.assistant import operations as ops
+from india_resilience_tool.assistant.charts import ChartSpec, Panel, Series, build_chart, main_chart
+from india_resilience_tool.assistant.chart_text import bar, plain_text_chart
+from test_assistant_agent import _agent, _call
+from india_resilience_tool.assistant.agent import make_reply
+from test_assistant_loop import SLUG, bundle  # noqa: F401 - fixture reuse
+
+
+def _row_values(payload: dict) -> set[float]:
+    return {float(v) for row in payload["rows"] for v in row.values() if isinstance(v, (int, float))}
+
+
+def test_a_trend_chart_draws_the_tool_values_with_its_disclosures(bundle: Path) -> None:
+    agent, _ = _agent(bundle, [])
+    outcome = agent.run_tool("change_over_time", {"place": "Nagpur", "measure": SLUG})
+    spec, skipped = build_chart(outcome)
+    assert spec is not None and skipped is None and spec.kind == "trend"
+    panel = spec.panels[0]
+    assert panel.categories[0] == "1990-2010" and panel.categories[-1] == "2060-2080"
+    assert [s.label for s in panel.series] == ["intermediate emissions (SSP2-4.5)", "very high emissions (SSP5-8.5)"]
+    assert set(spec.values()) <= _row_values(outcome.payload)  # every plotted value is a tool value
+    assert "Each value is the median of the climate models." in spec.notes
+    assert "Model estimates, not observations." in spec.notes
+
+
+def test_a_comparison_chart_has_a_panel_per_measure_and_names_the_scenario(bundle: Path) -> None:
+    agent, _ = _agent(bundle, [])
+    outcome = agent.run_tool("compare_places", {"places": ["Nagpur", "Wardha"], "measures": [SLUG],
+                                                "with_reference": True})
+    spec, _ = build_chart(outcome)
+    assert spec is not None and spec.kind == "compare" and len(spec.panels) == 1
+    assert spec.panels[0].categories == ("Nagpur, Alpha", "Wardha, Alpha")
+    assert set(spec.values()) <= _row_values(outcome.payload)
+    assert any(n.startswith("Future values: intermediate emissions (SSP2-4.5)") for n in spec.notes)
+    assert spec.title.startswith("Nagpur and Wardha:")
+
+
+def test_no_chart_for_other_tools_failed_calls_or_too_few_values(bundle: Path) -> None:
+    agent, _ = _agent(bundle, [])
+    assert build_chart(agent.run_tool("explain_term", {"term": "about"})) == (None, "no chart for this tool")
+    failed = agent.run_tool("change_over_time", {"place": "Nowhere", "measure": SLUG})
+    assert failed.error and build_chart(failed) == (None, "the tool call failed")
+    assert main_chart([failed]) == (None, None)
+
+
+def test_the_answer_carries_one_chart_and_the_log_counts_its_points(bundle: Path) -> None:
+    from india_resilience_tool.assistant.conversation_log import answer_record
+    agent, _ = _agent(bundle, [make_reply(tool_calls=[_call("change_over_time", place="Nagpur", measure=SLUG)]),
+                               "Extreme heat days in Nagpur rise from 50 to 80 days by 2040-2060."])
+    answer = agent.ask("how will extreme heat days change in Nagpur?")
+    assert answer.chart and answer.chart["kind"] == "trend" and answer.stats["chart"]["kind"] == "trend"
+    record = answer_record(answer)
+    assert record["chart"]["kind"] == "trend" and record["chart"]["points"] == answer.chart["points"] > 0
+
+
+def test_the_model_range_reaches_the_chart_but_not_the_number_check(bundle: Path) -> None:
+    # CHG-1277 regression guard: kept in the result's facts, each model's lowest and highest value became free numbers
+    # for the reply (test_change_over_time_shows_every_period_and_scenario caught it).
+    agent, _ = _agent(bundle, [])
+    outcome = agent.run_tool("change_over_time", {"place": "Nagpur", "measure": SLUG})
+    ranges = outcome.chart_data.get("model_ranges") or {}
+    assert ranges and "model_ranges" not in json.dumps(outcome.payload)
+    lows = {round(v[0], 1) for v in ranges.values()} - _row_values(outcome.payload)
+    assert not any(abs(x - low) <= 0.051 for x in outcome.allowed for low in lows)
+    spec, _ = build_chart(outcome)
+    assert spec.panels[0].series[0].low is not None
+
+
+def test_model_window_range_takes_each_models_window_mean() -> None:
+    frame = pd.DataFrame({"model": ["a", "a", "b", "b"], "scenario": ["ssp245"] * 4,
+                          "year": [2041, 2042, 2041, 2042], "value": [10.0, 20.0, 30.0, 50.0]})
+    assert ops.model_window_range(frame, scenario="ssp245", period="2040-2060") == (15.0, 40.0, 2)
+    assert ops.model_window_range(frame, scenario="ssp585", period="2040-2060") is None
+
+
+def test_text_bars_are_proportional_and_shift_only_for_negative_values() -> None:
+    assert bar(0, 0, 10) == "" and bar(10, 0, 10) == "█" * 24 and len(bar(5, 0, 10)) == 12
+    spec = ChartSpec("trend", "Coldest night", (Panel("Coldest night (°C)", "°C", ("1990-2010", "2040-2060"),
+                                                      (Series("intermediate", (-4.0, -1.0)),)),))
+    text = plain_text_chart(spec)
+    assert "Bars start at the lowest value shown (-4.0 °C), not at zero." in text
+
+
+def test_plain_render_shows_the_chart_only_when_asked(bundle: Path) -> None:
+    from india_resilience_tool.assistant.cli import render
+    agent, _ = _agent(bundle, [make_reply(tool_calls=[_call("change_over_time", place="Nagpur", measure=SLUG)]),
+                               "Extreme heat days in Nagpur rise from 50 to 80 days by 2040-2060."])
+    answer = agent.ask("how will extreme heat days change in Nagpur?")
+    assert "very high emissions (SSP5-8.5)" in render(answer, charts="text")
+    assert "█" not in render(answer, charts="off")
+
+
+@pytest.mark.parametrize("fmt", ["png", "pdf", "svg"])
+def test_image_charts_are_written_in_each_format(bundle: Path, tmp_path: Path, fmt: str) -> None:
+    from india_resilience_tool.assistant.chart_image import save_chart
+    agent, _ = _agent(bundle, [])
+    spec, _ = build_chart(agent.run_tool("compare_places", {"places": ["Nagpur", "Wardha"], "measures": [SLUG],
+                                                            "with_reference": True}))
+    path = save_chart(spec, tmp_path, fmt)
+    assert path.suffix == f".{fmt}" and path.stat().st_size > 1000
+
+
+def test_image_charts_refuse_an_unknown_format_and_two_rows_for_one_bar(tmp_path: Path) -> None:
+    # Design D5: seaborn's bar plot silently draws the mean of two rows for one bar (checked 2026-12-28), a value no
+    # tool gave; the frame must have one row per bar.
+    from india_resilience_tool.assistant.chart_image import OneRowPerBarError, check_one_row_per_bar, save_chart
+    spec = ChartSpec("compare", "x", (Panel("x", "", ("A", "B"), (Series("p", (1.0, 2.0)),)),))
+    with pytest.raises(ValueError):
+        save_chart(spec, tmp_path, "jpg")
+    with pytest.raises(OneRowPerBarError):
+        check_one_row_per_bar(pd.DataFrame({"category": ["A", "A"], "series": ["p", "p"], "value": [1.0, 3.0]}))
+
+
+def test_the_chart_round_trips_through_the_answer_dict(bundle: Path) -> None:
+    from india_resilience_tool.assistant.cli import _agent_chart
+    agent, _ = _agent(bundle, [])
+    spec, _ = build_chart(agent.run_tool("change_over_time", {"place": "Nagpur", "measure": SLUG}))
+
+    class _Answer:
+        chart = json.loads(json.dumps(spec.as_dict()))
+    assert _agent_chart(_Answer()) == spec

@@ -756,6 +756,20 @@ def _window_mean(frame: pd.DataFrame, scenario: str, start: int, end: int) -> Op
     return float(values.mean()) if not values.empty else None
 
 
+def model_window_range(models: pd.DataFrame, *, scenario: str, period: str) -> Optional[tuple[float, float, int]]:
+    """The lowest and highest model value for one window, and how many models (CHG-1276, for charts).
+
+    Each model's value is its mean over the window's years, as in ``model_agreement``; models without values in the
+    window are left out. None when no model has values.
+    """
+    p0, p1 = (int(x) for x in period.split("-"))
+    values = [v for _, group in models.groupby("model")
+              if (v := _window_mean(group, scenario, p0, p1)) is not None]
+    if not values:
+        return None
+    return float(min(values)), float(max(values)), len(values)
+
+
 def model_agreement(models: pd.DataFrame, *, scenario: str, period: str, baseline_period: str, units: str,
                     metric_label: str, place_label: str) -> OperationResult:
     """Share of models agreeing on the direction of change between baseline and future period."""

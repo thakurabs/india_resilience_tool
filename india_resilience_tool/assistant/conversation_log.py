@@ -82,7 +82,10 @@ def answer_record(answer: Any) -> dict[str, Any]:
     chart = getattr(answer, "chart", None)
     if chart:
         points = chart.get("rows") or chart.get("data") or []
-        record["chart"] = {"title": chart.get("title"), "points": len(points) if hasattr(points, "__len__") else None}
+        count = chart.get("points") if isinstance(chart.get("points"), int) else (  # CHG-1277 agent charts
+            len(points) if hasattr(points, "__len__") else None)
+        record["chart"] = {"title": chart.get("title"), "points": count,
+                           **({"kind": chart["kind"]} if chart.get("kind") else {})}
     else:
         record["chart"] = None
     return record

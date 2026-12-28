@@ -25,8 +25,11 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import subprocess
 import sys
 import threading
+from pathlib import Path
 from dataclasses import asdict
 from typing import Any, Optional
 
@@ -101,7 +104,42 @@ def trace_lines(answer: Answer) -> list[str]:
     return parts
 
 
-def render(answer: Answer, show_trace: bool = False) -> str:
+def _agent_chart(answer: Answer) -> Any:
+    """The agent's chart (CHG-1277) as a ``ChartSpec``, or None (the old daily chart is not drawn here)."""
+    chart = getattr(answer, "chart", None)
+    if not isinstance(chart, dict) or "panels" not in chart:
+        return None
+    from india_resilience_tool.assistant.charts import ChartSpec, Panel, Series
+    panels = tuple(Panel(p["title"], p["units"], tuple(p["categories"]),
+                         tuple(Series(s["label"], tuple(s["values"]), tuple(s["low"]) if s.get("low") else None,
+                                      tuple(s["high"]) if s.get("high") else None) for s in p["series"]),
+                         p.get("threshold")) for p in chart["panels"])
+    return ChartSpec(chart["kind"], chart["title"], panels, tuple(chart.get("notes") or ()), chart.get("slug", ""))
+
+
+def save_image_chart(answer: Answer, folder: Path, fmt: str, open_it: bool = False) -> Optional[Path]:
+    """Write the answer's chart as an image (CHG-1277); None when the answer has no chart.
+
+    Raises:
+        OSError: when the file cannot be written; ValueError for an unknown format.
+    """
+    spec = _agent_chart(answer)
+    if spec is None:
+        return None
+    from india_resilience_tool.assistant.chart_image import save_chart
+    path = save_chart(spec, folder, fmt)
+    if open_it:
+        try:
+            if os.name == "nt":
+                os.startfile(str(path))  # type: ignore[attr-defined]  # noqa: S606 - the user's own chart file
+            else:
+                subprocess.Popen(["xdg-open", str(path)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except OSError:
+            pass
+    return path
+
+
+def render(answer: Answer, show_trace: bool = False, charts: str = "off") -> str:
     """Plain-text rendering of an answer."""
     parts = [answer.text]
     table = answer.table
@@ -114,6 +152,9 @@ def render(answer: Answer, show_trace: bool = False) -> str:
         answer.tables or ([table] if table else []))  # one table per ranked measure (CHG-1177)
     for each in tables:
         parts += ["", _format_table(each)]
+    if charts in ("text", "both") and _agent_chart(answer) is not None:  # CHG-1277
+        from india_resilience_tool.assistant.chart_text import plain_text_chart
+        parts += ["", plain_text_chart(_agent_chart(answer))]
     if answer.notes:
         parts += ["", "Notes:", *[f"- {n}" for n in answer.notes]]
     timing = ", ".join(_step_label(t) for t in answer.trace)
@@ -350,7 +391,7 @@ class LiveView:
         return line
 
 
-def render_rich(answer: Answer, console: Console, show_trace: bool = False) -> None:
+def render_rich(answer: Answer, console: Console, show_trace: bool = False, charts: str = "off") -> None:
     """Draw an answer in colour (CHG-1174): Markdown text, a table, grey notes and a grey timing line.
 
     CHG-1196: the answer and its tables sit in a sky-blue "Ask IRT" box in bright text; notes and timing are grey,
@@ -377,6 +418,10 @@ def render_rich(answer: Answer, console: Console, show_trace: bool = False) -> N
         for row in each["rows"]:
             grid.add_row(*[("" if row.get(c) is None else str(row.get(c))) for c in each["columns"]])
         parts += [Text(""), grid]
+    spec = _agent_chart(answer) if charts in ("text", "both") else None
+    if spec is not None:  # CHG-1277: the text chart under the table, inside the answer box
+        from india_resilience_tool.assistant.chart_text import render_text_chart
+        parts += [Text(""), render_text_chart(spec)]
     if based:
         parts += [Text(""), Text("Based on", style=f"bold {QUIET}"),
                   Text(based.replace("*", ""), style=QUIET)]
@@ -432,6 +477,14 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--agent", action="store_true",
                         help="N2 phase 0 (CHG-1188): the model holds the conversation and calls IRT tools; code "
                              "checks every number in the reply")
+    # CHG-1277 (BL-0046, design assistant/design_charts_cli.md): charts for agent answers.
+    parser.add_argument("--charts", choices=("text", "image", "both", "off"), default="text",
+                        help="charts with --agent answers: inline text bars (default), an image file, both, or none")
+    parser.add_argument("--chart-format", choices=("png", "pdf", "svg"), default="png",
+                        help="image chart format: PNG at 300 dpi (default), or vector PDF or SVG")
+    parser.add_argument("--chart-dir", default=os.path.join("logs", "ask_irt", "charts"),
+                        help="folder for image charts (default logs/ask_irt/charts)")
+    parser.add_argument("--open-charts", action="store_true", help="open each image chart with the system viewer")
     args = parser.parse_args(argv)
     out, err = _console(False, args.color), _console(True, args.color)
     styled = out.is_terminal and out.color_system is not None and not args.json
@@ -462,6 +515,18 @@ def main(argv: Optional[list[str]] = None) -> int:
         out.print(Text(f"Model {args.model}, thinking {args.think}, context window {num_ctx:,} tokens"
                        + (", tool-using agent (N2 phase 0)" if args.agent else "") + ". "
                        "Type exit or an empty line to quit.", style=QUIETER if styled else "dim"))
+
+    def show_image(answer: Answer) -> None:
+        """Save the answer's chart as an image when --charts asks for one, and say where (CHG-1277)."""
+        if args.charts not in ("image", "both"):
+            return
+        try:
+            path = save_image_chart(answer, Path(args.chart_dir), args.chart_format, args.open_charts)
+        except (OSError, ValueError) as exc:
+            err.print(Text(f"  Chart image not written: {exc}", style="bold red"))
+            return
+        if path is not None:
+            out.print(Text(f"  Chart saved: {path.resolve()}", style=QUIET if styled else ""))
 
     def answer_one(question: str, previous: Any = None, pending: Any = None) -> Answer:
         if view is not None:
@@ -496,9 +561,10 @@ def main(argv: Optional[list[str]] = None) -> int:
                 continue
             out.print()
             if styled:
-                render_rich(answer, out, args.trace)
+                render_rich(answer, out, args.trace, args.charts)
             else:
-                print(render(answer, args.trace))
+                print(render(answer, args.trace, args.charts))
+            show_image(answer)
             pending = answer.pending if answer.kind == "clarify" else None
             previous = answer.remember_plan(previous)
     if not args.question:
@@ -511,9 +577,11 @@ def main(argv: Optional[list[str]] = None) -> int:
                               if answer.pending else None)
         print(json.dumps(payload, indent=2, default=str))
     elif styled:
-        render_rich(answer, out, args.trace)
+        render_rich(answer, out, args.trace, args.charts)
     else:
-        print(render(answer, args.trace))
+        print(render(answer, args.trace, args.charts))
+    if not args.json:
+        show_image(answer)
     return 0
 
 

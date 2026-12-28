@@ -75,6 +75,7 @@ the [checklists](#8-checklists), and cites rule IDs in proposals ("meets AE-15; 
 | AE-17 | A reply cut off at the generation limit is never shown: it is sent back, then falls back (CHG-1241) | Enforced | `CUT_OFF_PROBLEM`; tests |
 | AE-18 | Declines are rulings: advice, overall risk scores, attribution of past events, judging a policy. An advice decline gives the reviewed decline sentence and no referrals (user, 2026-12-24) | Process | prompt rule 4; `about.RECORDS["advice"]`; persona runs |
 | AE-19 | Explanations of IRT and its method come only from reviewed text (`explain_term`) or the published Technical Guidance Note (`read_guidance`, CHG-1271), worded from it and cited. General climate science likewise: only the reviewed, sourced basics; anything else gets `outside_basics` (CHG-1272) | Enforced (tools, citations) / Process (no answer from memory: prompt; persona and probe runs) | `_explain_term`, `_read_guidance`; `about.py`, `guidance.py` |
+| AE-43 | Charts are picked by code from the tool the model chose and drawn only from that tool's result; chart-only data (the per-window model range) never enters the payload or the reply's allowed numbers; seaborn computes nothing (line plots `estimator=None`, bar frames one row per bar) (CHG-1277, BL-0046) | Enforced | `test_assistant_charts.py` |
 
 ### E. Reliability
 

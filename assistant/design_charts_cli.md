@@ -1,7 +1,7 @@
 # Ask IRT charts in the CLI (BL-0046): design
 
-**Status:** design, 2026-12-28 (CHG-1276). Decisions by the user on 2026-12-27/28 are marked *(user)*. Nothing is
-built yet. Backlog item: [BL-0046](../docs/BACKLOG.md).
+**Status:** design, 2026-12-28 (CHG-1276). Phase 1 built in CHG-1277 (`change_over_time` and `compare_places`).
+Backlog item: [BL-0046](../docs/BACKLOG.md).
 
 ## 1. Goal
 
@@ -16,7 +16,7 @@ only, for now *(user)*. The vendor web app and the retired Chainlit page are out
 | D2 | The CLI shows inline text charts and, optionally, image files | user, 2026-12-28 |
 | D3 | Text charts are bars only, trends included (a four-period text line is coarse and cannot show the model spread); image files draw real lines for trends | build session, shown to the user 2026-12-28 |
 | D4 | Image files are drawn with seaborn on matplotlib, as high-DPI PNG (300 dpi, default) or PDF (vector); SVG also offered | user, 2026-12-28 |
-| D5 | Seaborn draws only values from the tool result. Its own estimators are switched off (`estimator=None`, `errorbar=None`); a spread is drawn only from the models' range in the result | build session (honesty, AE-02/AE-14) |
+| D5 | Seaborn draws only values from the tool result and computes nothing: line plots take `estimator=None` and `errorbar=None`; bar plots cannot take `estimator=None` (seaborn 0.13 raises) and silently draw the mean of two rows for one bar (checked 2026-12-28), so their frame has exactly one row per bar (checked in code) and `errorbar=None`; a spread is drawn only from the models' range the tool read | build session (honesty, AE-02/AE-14; AE-43) |
 | D6 | One chart per reply, for the reply's main result, beside the table, not instead of it | BL-0046 |
 
 Why code picks (D1): the model already chose the tool from the kind of question, so the tool is the question type.

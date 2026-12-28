@@ -27,6 +27,7 @@ import pandas as pd
 
 from india_resilience_tool.assistant import operations as ops
 from india_resilience_tool.assistant.about import RECORDS, TGN_URL
+from india_resilience_tool.assistant.charts import main_chart
 from india_resilience_tool.assistant.attribution import (Fact, attribution_errors, build_anchors, code_numbers,
                                                          normalise, unit_key, unit_pattern, value_claims)
 from india_resilience_tool.assistant.catalogue import (DEFAULTS, FUTURE_ONLY_NOTES, PERIOD_MAX_NOTE, PROFILE_BLANK_NOTES,
@@ -222,6 +223,9 @@ class ToolOutcome:
     document: Optional[str] = None
     #: CHG-1242: the traceback of an unexpected tool failure, for the trace only (never sent to the model).
     debug: Optional[str] = None
+    #: CHG-1277: data for the chart only (the per-window model range), never sent to the model and never allowed
+    #: as a number in the reply (in the result's facts it became a free number for the number check).
+    chart_data: dict[str, Any] = field(default_factory=dict)
     result: Any = None
     plan: Any = None
     error: Optional[str] = None
@@ -782,6 +786,14 @@ class ToolAgent:
         answer = Answer("analysis" if tables else "conversation", text, table=tables[0] if tables else None,
                         plan=last.plan if last else None, notes=notes, trace=trace,
                         seconds=time.perf_counter() - started, unverified_numbers=bad, tables=tables, mode="agent")
+        # CHG-1277 (BL-0046): one chart for the turn, picked by code from the tool the model chose and drawn only from
+        # that tool's result; a chart that is not drawn leaves its reason in the stats (design §4).
+        spec, skipped = main_chart(ran)
+        if spec is not None:
+            answer.chart = spec.as_dict()
+            answer.stats["chart"] = {"kind": spec.kind, "points": len(spec.values())}
+        elif skipped:
+            answer.stats["chart"] = {"skipped": skipped}
         # CHG-1243: the model object, not its name (``record`` reads name and think from it; the name alone was logged
         # as model None and think None), and the prompt and model stamps.
         self.assistant.conversation_log.record(
@@ -1733,6 +1745,7 @@ class ToolAgent:
         values = {(s, p): cell(s, p) for s in scenarios for p in FUTURE_PERIODS}
         reference = cell(DEFAULTS["baseline_scenario"], BASELINE_PERIOD)
         agreement, crossings, extra_notes, crossing_years = None, [], [], []
+        ranges: dict[str, tuple[float, float, int]] = {}  # CHG-1276: per-window model range, for the chart only
         if place.level == "district" and entry.has_yearly_models:
             try:
                 models = self.assistant.reader.yearly_models(entry.slug, place)
@@ -1740,6 +1753,11 @@ class ToolAgent:
                 models = pd.DataFrame()
             if not models.empty:
                 agreement = {}
+                for s, p in [(DEFAULTS["baseline_scenario"], BASELINE_PERIOD),
+                             *[(s, p) for s in scenarios for p in FUTURE_PERIODS]]:
+                    window = ops.model_window_range(models, scenario=s, period=p)
+                    if window is not None:
+                        ranges[f"{s}|{p}"] = window
                 for s in scenarios:
                     for p in FUTURE_PERIODS:
                         facts_sp = ops.model_agreement(models, scenario=s, period=p, baseline_period=BASELINE_PERIOD,
@@ -1791,6 +1809,8 @@ class ToolAgent:
         outcome = self._package(name, arguments, plan, result, question, place_note=[n for n in lines if n])
         outcome.payload["selection"] = f"every published period, {first} to {FUTURE_PERIODS[-1]}, under {shown}"
         outcome.payload["scenario_in_words"] = shown
+        if ranges:
+            outcome.chart_data["model_ranges"] = ranges
         return outcome
 
     def _compare_places(self, arguments: dict[str, Any], question: str) -> ToolOutcome:

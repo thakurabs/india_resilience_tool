@@ -488,7 +488,12 @@ data tools (`place_profile`, `compare_places`, `change_over_time`, `rank_places`
 `statistic` (mean or median) that the model passes only when the user asks; code labels it the user's choice when
 their own words name it, otherwise the assistant's reading, and rankings then use the published mean column; the
 prompt, the `models` and `standard_choices` records and the §4.3 note say the web dashboard defaults to the mean and
-Ask IRT to the median (user, 2026-12-27).
+Ask IRT to the median (user, 2026-12-27); CHG-1277 (BL-0046 phase 1, design `assistant/design_charts_cli.md`): with
+`--agent`, a `change_over_time` or `compare_places` answer carries one chart picked by code from that tool and drawn
+only from its result; the CLI shows it as block bars under the table (`--charts text`, the default) and can save it
+with seaborn as a 300-dpi PNG, a PDF or an SVG (`--charts image|both`, `--chart-format`, `--chart-dir`, default
+`logs/ask_irt/charts`, `--open-charts`); trend images shade the range across climate models, which the model never
+sees and may not quote.
 Five measures run the other way (a lower value means more hazard: the aridity ratio and four winter-cold measures).
 The prompt's measure list marks them, and any result containing one says so under the reply (CHG-1217). Code validates each call, runs the existing computations
 and returns the result with its code-written finding and disclosures. The model writes the reply, and code
