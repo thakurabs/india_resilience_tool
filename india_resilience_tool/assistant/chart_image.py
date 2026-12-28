@@ -17,7 +17,7 @@ import textwrap
 from pathlib import Path
 from typing import Any
 
-from india_resilience_tool.assistant.charts import ChartSpec, Panel
+from india_resilience_tool.assistant.charts import MAX_BARS, ChartSpec, Panel
 
 FORMATS = ("png", "pdf", "svg")
 #: Print-quality resolution for PNG (user, 2026-12-28); PDF and SVG are vector.
@@ -74,6 +74,63 @@ def _bars(ax: Any, panel: Panel, palette: list) -> None:
     ax.tick_params(axis="x", labelsize=8)
 
 
+def _ranked(ax: Any, panel: Panel, palette: list) -> None:
+    """A ranking (CHG-1278): horizontal bars in rank order, model min-max whiskers, the asked place highlighted."""
+    import seaborn as sns
+    frame = _frame(panel)
+    check_one_row_per_bar(frame)
+    flags = list(panel.highlight) if panel.highlight else [False] * len(panel.categories)
+    frame["asked"] = [flags[int(i)] for i in frame["position"]]
+    sns.barplot(data=frame, x="value", y="category", hue="asked", order=list(panel.categories), dodge=False,
+                palette={False: palette[0], True: palette[1]}, errorbar=None, legend=False, ax=ax)
+    series = panel.series[0]
+    if series.low is not None and series.high is not None:
+        for i, (value, lo, hi) in enumerate(zip(series.values, series.low, series.high)):
+            if value is not None and lo is not None and hi is not None:
+                ax.errorbar(value, i, xerr=[[value - lo], [hi - value]], fmt="none", ecolor="0.3", capsize=3,
+                            linewidth=1)
+    for i, value in enumerate(series.values):
+        if value is not None:  # past the whisker, so the label and the whisker do not overlap
+            end = series.high[i] if series.high is not None and series.high[i] is not None else value
+            ax.text(max(value, end), i, f"  {value:,.1f}", va="center", ha="left", fontsize=7, color="0.2")
+    ax.margins(x=0.12)
+    ax.set_ylabel("")
+    ax.set_xlabel(panel.units)
+    ax.tick_params(axis="y", labelsize=8)
+
+
+def _scatter(ax: Any, panel: Panel, palette: list) -> None:
+    """A two-cutoff screen (CHG-1278): every place on both measures, the user's cutoffs, matches highlighted."""
+    import pandas as pd
+    import seaborn as sns
+    x, y = panel.series[0], panel.series[1]
+    flags = list(panel.highlight) if panel.highlight else [False] * len(panel.categories)
+    frame = pd.DataFrame({"place": panel.categories, "x": x.values, "y": y.values,
+                          "meets every cutoff": ["yes" if f else "no" for f in flags]}).dropna()
+    sns.scatterplot(data=frame, x="x", y="y", hue="meets every cutoff", hue_order=["yes", "no"],
+                    palette={"yes": palette[1], "no": "0.7"}, s=40, ax=ax)
+    for value, axis in zip(panel.cutoffs, ("x", "y")):
+        (ax.axvline if axis == "x" else ax.axhline)(value, linestyle="--", color="0.35", linewidth=1)
+    matches = frame[frame["meets every cutoff"] == "yes"]
+    for _, row in matches.head(MAX_BARS).iterrows():
+        ax.annotate(row["place"], (row["x"], row["y"]), fontsize=6, xytext=(3, 3), textcoords="offset points")
+    ax.set_xlabel(f"{x.label} ({panel.comparators[0]} {panel.cutoffs[0]:g})", fontsize=9)
+    ax.set_ylabel(f"{y.label} ({panel.comparators[1]} {panel.cutoffs[1]:g})", fontsize=9)
+    ax.legend(frameon=False, fontsize=8, title="meets every cutoff", title_fontsize=8)
+
+
+def _pair(ax: Any, panel: Panel, palette: list) -> None:
+    """One hazard of a profile (CHG-1278): 1990-2010 and the future period on the hazard's own scale."""
+    import seaborn as sns
+    frame = _frame(panel)
+    check_one_row_per_bar(frame)
+    sns.barplot(data=frame, x="category", y="value", hue="category", order=list(panel.categories),
+                palette=palette[:2], errorbar=None, legend=False, ax=ax)
+    for container in ax.containers:
+        ax.bar_label(container, fmt="%.1f", fontsize=7, padding=2)
+    ax.tick_params(axis="both", labelsize=7)
+
+
 def _file_name(spec: ChartSpec, fmt: str) -> str:
     stem = re.sub(r"[^a-z0-9]+", "-", f"{spec.kind}-{spec.slug or spec.title}".lower()).strip("-")[:60]
     return f"{dt.datetime.now():%Y%m%d-%H%M%S}-{stem}.{fmt}"
@@ -96,20 +153,41 @@ def save_chart(spec: ChartSpec, folder: Path, fmt: str = "png") -> Path:
     sns.set_theme(style="whitegrid", context="notebook")
     palette = sns.color_palette("colorblind")
     count = len(spec.panels)
-    figure, axes = plt.subplots(1, count, figsize=(max(6.5, 4.2 * count), 4.6), squeeze=False)
-    for ax, panel in zip(axes[0], spec.panels):
-        (_trend if spec.kind == "trend" else _bars)(ax, panel, palette)
-        if count > 1:  # one panel: the figure title already names the measure
+    draw = {"trend": _trend, "compare": _bars, "rank": _ranked, "screen": _scatter, "profile": _pair}[spec.kind]
+    columns = min(count, 3) if spec.kind == "profile" else count
+    grid_rows = -(-count // columns)
+    if spec.kind == "rank":
+        size = (7.5, max(3.2, 0.42 * len(spec.panels[0].categories) + 1.6))
+    elif spec.kind == "profile":
+        size = (10.5, 2.9 * grid_rows + 1.2)
+    else:
+        size = (max(6.5, 4.2 * count), 4.6)
+    figure, axes = plt.subplots(grid_rows, columns, figsize=size, squeeze=False)
+    flat = [ax for row in axes for ax in row]
+    for ax, panel in zip(flat, spec.panels):
+        draw(ax, panel, palette)
+        if spec.kind == "profile":  # hazard on one line, the measure and units under it
+            hazard, _, measure = panel.title.partition(": ")
+            detail = textwrap.fill(measure + (f" ({panel.units})" if panel.units else ""), 48)
+            ax.set_title(f"{hazard}\n{detail}", fontsize=8, loc="left")
+        elif count > 1:  # one panel: the figure title already names the measure
             ax.set_title(panel.title, fontsize=10, loc="left")
-        ax.set_xlabel("")
-        ax.set_ylabel(panel.units)
-    title = spec.title if count > 1 else f"{spec.title} ({spec.panels[0].units})" if spec.panels[0].units else spec.title
+        if spec.kind in ("trend", "compare", "profile"):
+            ax.set_xlabel("")
+            ax.set_ylabel(panel.units if spec.kind != "profile" else "")
+    for ax in flat[count:]:
+        ax.set_visible(False)
+    single_units = spec.panels[0].units if count == 1 and spec.kind in ("trend", "compare") else ""
+    title = f"{spec.title} ({single_units})" if single_units else spec.title
     figure.suptitle(title, x=0.01, y=0.99, ha="left", fontsize=12, fontweight="bold")
     footer = "\n".join(textwrap.fill(n, 130) for n in spec.notes)
     lines = footer.count("\n") + 1
     figure.text(0.01, 0.01, footer, ha="left", va="bottom", fontsize=7, color="0.35")
-    figure.subplots_adjust(left=0.09 if count == 1 else 0.06, right=0.98, top=0.88,
-                           bottom=0.13 + 0.035 * lines, wspace=0.22)
+    height = size[1]
+    figure.subplots_adjust(left=0.24 if spec.kind == "rank" else 0.09 if count == 1 else 0.06, right=0.97,
+                           top=1 - (0.95 if spec.kind == "profile" else 0.55) / height,
+                           bottom=(0.45 + 0.16 * lines) / height,
+                           wspace=0.25, hspace=0.6)
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / _file_name(spec, fmt)
     figure.savefig(path, dpi=PNG_DPI if fmt == "png" else None, bbox_inches="tight")

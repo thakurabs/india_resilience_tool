@@ -113,7 +113,8 @@ def _agent_chart(answer: Answer) -> Any:
     panels = tuple(Panel(p["title"], p["units"], tuple(p["categories"]),
                          tuple(Series(s["label"], tuple(s["values"]), tuple(s["low"]) if s.get("low") else None,
                                       tuple(s["high"]) if s.get("high") else None) for s in p["series"]),
-                         p.get("threshold")) for p in chart["panels"])
+                         p.get("threshold"), tuple(p.get("highlight") or ()), tuple(p.get("cutoffs") or ()),
+                         tuple(p.get("comparators") or ())) for p in chart["panels"])
     return ChartSpec(chart["kind"], chart["title"], panels, tuple(chart.get("notes") or ()), chart.get("slug", ""))
 
 

@@ -1,6 +1,9 @@
 # Ask IRT charts in the CLI (BL-0046): design
 
-**Status:** design, 2026-12-28 (CHG-1276). Phase 1 built in CHG-1277 (`change_over_time` and `compare_places`).
+**Status:** design, 2026-12-28 (CHG-1276). Phase 1 built in CHG-1277 (`change_over_time` and `compare_places`); phase 2
+in CHG-1278 (`rank_places`, `screen_places` with two cutoffs, `place_profile`). A screen with three or four cutoffs
+gets no chart (one scatter cannot show them); a profile draws each hazard on its own scale, since its hazards have
+different units.
 Backlog item: [BL-0046](../docs/BACKLOG.md).
 
 ## 1. Goal

@@ -132,3 +132,67 @@ def test_the_chart_round_trips_through_the_answer_dict(bundle: Path) -> None:
     class _Answer:
         chart = json.loads(json.dumps(spec.as_dict()))
     assert _agent_chart(_Answer()) == spec
+
+
+# ----- CHG-1278 (phase 2): rankings, two-cutoff screens and place profiles -------------------------------------
+def test_a_ranking_chart_draws_the_ranked_values_and_model_whiskers(bundle: Path) -> None:
+    agent, _ = _agent(bundle, [])
+    outcome = agent.run_tool("rank_places", {"measure": SLUG, "area": "Alpha"})
+    spec, skipped = build_chart(outcome)
+    assert spec is not None and skipped is None and spec.kind == "rank"
+    series = spec.panels[0].series[0]
+    assert list(series.values) == [r["value"] for r in outcome.payload["rows"][:15]]
+    assert series.low is None or series.low == tuple(r.get("Model minimum") for r in outcome.payload["rows"][:15])
+    assert spec.panels[0].highlight == ()  # no place was asked about
+
+
+def test_a_district_that_scopes_a_block_ranking_is_not_highlighted() -> None:
+    # Live check 2026-12-28: ranking the blocks of Bargarh district marked Bargarh block as "asked".
+    from types import SimpleNamespace
+    district = SimpleNamespace(label="Bargarh, Odisha", level="district")
+    plan = SimpleNamespace(places=[district], metrics=[], statistic="median")
+    outcome = SimpleNamespace(name="rank_places", error=None, plan=plan, table={"title": "Blocks"},
+                              payload={"columns": ["rank", "block", "value"],
+                                       "rows": [{"rank": 1, "block": "Barpali", "value": 9.0},
+                                                {"rank": 2, "block": "Bargarh", "value": 8.0}]})
+    spec, _ = build_chart(outcome)
+    assert spec.panels[0].highlight == ()
+
+
+def test_a_two_cutoff_screen_is_a_scatter_of_every_place_with_the_users_cutoffs(bundle: Path) -> None:
+    from india_resilience_tool.assistant.chart_text import plain_text_chart
+    from test_assistant_loop import DROUGHT
+    agent, _ = _agent(bundle, [])
+    agent.messages.append({"role": "user", "content": "at least 60 extreme heat days and at least 50 dry days"})
+    outcome = agent.run_tool("screen_places", {"conditions": [
+        {"measure": SLUG, "comparator": ">=", "value": 60}, {"measure": DROUGHT, "comparator": ">=", "value": 50}]})
+    spec, skipped = build_chart(outcome)
+    assert spec is not None and spec.kind == "screen", skipped
+    panel = spec.panels[0]
+    assert panel.cutoffs == (60.0, 50.0) and panel.comparators == ("≥", "≥")
+    assert len(panel.highlight) == len(panel.categories)
+    assert set(spec.values()) <= _row_values(outcome.payload)
+    assert "Your cutoffs:" in plain_text_chart(spec)
+
+
+def test_a_profile_chart_has_a_panel_per_hazard_on_its_own_scale(bundle: Path) -> None:
+    agent, _ = _agent(bundle, [])
+    outcome = agent.run_tool("place_profile", {"place": "Nagpur"})
+    spec, skipped = build_chart(outcome)
+    assert spec is not None and spec.kind == "profile", skipped
+    drawn = [r for r in outcome.payload["rows"] if r.get("reference") is not None and r.get("future") is not None]
+    assert len(spec.panels) == len(drawn)
+    assert all(p.categories == ("1990-2010", "2040-2060") for p in spec.panels)
+    assert any(n.startswith("Each hazard has its own scale") for n in spec.notes)
+    assert set(spec.values()) <= _row_values(outcome.payload)
+
+
+@pytest.mark.parametrize("tool,arguments", [
+    ("rank_places", {"measure": SLUG, "area": "Alpha"}),
+    ("place_profile", {"place": "Nagpur"}),
+])
+def test_phase_two_images_are_written(bundle: Path, tmp_path: Path, tool: str, arguments: dict) -> None:
+    from india_resilience_tool.assistant.chart_image import save_chart
+    agent, _ = _agent(bundle, [])
+    spec, _ = build_chart(agent.run_tool(tool, arguments))
+    assert save_chart(spec, tmp_path, "png").stat().st_size > 1000

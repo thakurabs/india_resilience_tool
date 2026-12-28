@@ -493,7 +493,10 @@ Ask IRT to the median (user, 2026-12-27); CHG-1277 (BL-0046 phase 1, design `ass
 only from its result; the CLI shows it as block bars under the table (`--charts text`, the default) and can save it
 with seaborn as a 300-dpi PNG, a PDF or an SVG (`--charts image|both`, `--chart-format`, `--chart-dir`, default
 `logs/ask_irt/charts`, `--open-charts`); trend images shade the range across climate models, which the model never
-sees and may not quote.
+sees and may not quote; CHG-1278 (phase 2): `rank_places` (sorted bars, model min-max whiskers, an asked place at the
+ranked level marked), `screen_places` with two cutoffs (an image scatter of every place with the user's cutoffs, and
+in text the matching places as bars) and `place_profile` (one small panel per hazard on its own scale; hazards
+without a 1990-2010 and future pair listed as not drawn) also carry a chart.
 Five measures run the other way (a lower value means more hazard: the aridity ratio and four winter-cold measures).
 The prompt's measure list marks them, and any result containing one says so under the reply (CHG-1217). Code validates each call, runs the existing computations
 and returns the result with its code-written finding and disclosures. The model writes the reply, and code

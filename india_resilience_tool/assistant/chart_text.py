@@ -12,7 +12,7 @@ from typing import Optional
 from rich.console import Group
 from rich.text import Text
 
-from india_resilience_tool.assistant.charts import ChartSpec, Panel
+from india_resilience_tool.assistant.charts import MAX_BARS, ChartSpec, Panel
 
 #: Bar width in characters at the largest value of a panel.
 WIDTH = 24
@@ -67,11 +67,87 @@ def panel_lines(panel: Panel, *, by_series: bool) -> list[Text]:
     return lines
 
 
+def ranked_lines(panel: Panel, marker: str = "◀ asked") -> list[Text]:
+    """A ranking (CHG-1278): one bar per place in rank order; a highlighted place is marked."""
+    low, high, shifted = _scale(panel)
+    series = panel.series[0]
+    width = max(len(c) for c in panel.categories)
+    unit = f" {panel.units}" if panel.units else ""
+    lines = [Text(panel.title, style="bold")]
+    for i, (label, value) in enumerate(zip(panel.categories, series.values)):
+        flagged = bool(panel.highlight) and panel.highlight[i]
+        line = Text(f"  {label:<{width}}  ")
+        line.append((bar(value, low, high) if value is not None else "").ljust(WIDTH),
+                    style="yellow" if flagged else "cyan")
+        line.append(f" {_number(value)}{unit if value is not None else ''}")
+        if flagged:
+            line.append(f"  {marker}", style="yellow")
+        lines.append(line)
+    if shifted:
+        lines.append(Text(f"  Bars start at the lowest value shown ({_number(low)}{unit}), not at zero.",
+                          style="dim"))
+    return lines
+
+
+def screen_lines(panel: Panel) -> list[Text]:
+    """A screen (CHG-1278): the places meeting every cutoff as bars on the first measure, highest first.
+
+    A text scatter is unreadable, so the text form lists the matches; the image draws both measures.
+    """
+    first, second = panel.series[0], panel.series[1]
+    matched = [(c, first.values[i], second.values[i]) for i, c in enumerate(panel.categories)
+               if panel.highlight and panel.highlight[i]]
+    matched.sort(key=lambda m: -(m[1] or 0))
+    rules = "; ".join(f"{s.label} {op} {value:g}" for s, op, value in zip(panel.series, panel.comparators,
+                                                                           panel.cutoffs))
+    lines = [Text(f"Your cutoffs: {rules}", style="bold")]
+    if not matched:
+        return [*lines, Text("  No place meets every cutoff.")]
+    shown = matched[:MAX_BARS]
+    values = [m[1] for m in shown if m[1] is not None]
+    low, high = (0.0, max(values)) if values and min(values) >= 0 else (min(values), max(values))
+    width = max(len(m[0]) for m in shown)
+    lines.append(Text(f"  {first.label}", style="italic"))
+    for label, x, y in shown:
+        line = Text(f"  {label:<{width}}  ")
+        line.append(bar(x, low, high).ljust(WIDTH), style="cyan")
+        line.append(f" {_number(x)}   ({second.label}: {_number(y)})")
+        lines.append(line)
+    if len(matched) > MAX_BARS:
+        lines.append(Text(f"  … and {len(matched) - MAX_BARS} more in the table.", style="dim"))
+    return lines
+
+
+def profile_lines(panel: Panel) -> list[Text]:
+    """One hazard of a profile (CHG-1278): its 1990-2010 and future bars on the hazard's own scale."""
+    low, high, shifted = _scale(panel)
+    unit = f" {panel.units}" if panel.units else ""
+    lines = [Text(panel.title + (f" ({panel.units})" if panel.units else ""), style="bold")]
+    for label, value in zip(panel.categories, panel.series[0].values):
+        line = Text(f"  {label:<9}  ")
+        line.append((bar(value, low, high, 16) if value is not None else "").ljust(16), style="cyan")
+        line.append(f" {_number(value)}{unit if value is not None else ''}")
+        lines.append(line)
+    if shifted:
+        lines.append(Text(f"  Bars start at {_number(low)}{unit}, not at zero.", style="dim"))
+    return lines
+
+
+def _lines(spec: ChartSpec, panel: Panel) -> list[Text]:
+    if spec.kind == "rank":
+        return ranked_lines(panel)
+    if spec.kind == "screen":
+        return screen_lines(panel)
+    if spec.kind == "profile":
+        return profile_lines(panel)
+    return panel_lines(panel, by_series=spec.kind == "trend")
+
+
 def render_text_chart(spec: ChartSpec) -> Group:
     """The chart as a ``rich`` group: title, one block per panel, and the disclosures in grey."""
     parts: list[Text] = [Text(spec.title, style="bold underline")]
     for panel in spec.panels:
-        parts += [Text(""), *panel_lines(panel, by_series=spec.kind == "trend")]
+        parts += [Text(""), *_lines(spec, panel)]
     parts += [Text(note, style="dim") for note in spec.notes]
     return Group(*parts)
 
@@ -80,5 +156,5 @@ def plain_text_chart(spec: ChartSpec) -> str:
     """The same chart as plain text (no colour), for the plain renderer and the persona runs."""
     lines = [spec.title]
     for panel in spec.panels:
-        lines += [""] + [t.plain for t in panel_lines(panel, by_series=spec.kind == "trend")]
+        lines += [""] + [t.plain for t in _lines(spec, panel)]
     return "\n".join([*lines, *spec.notes])

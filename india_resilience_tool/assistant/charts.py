@@ -8,7 +8,8 @@ chart and passes no chart numbers.
 This module describes a chart (``ChartSpec``) and holds the rules of design §4; ``chart_text`` draws it in the
 terminal and ``chart_image`` draws it as an image with seaborn. No plotting imports here.
 
-Phase 1: ``change_over_time`` (trend) and ``compare_places`` (comparison).
+Phase 1 (CHG-1277): ``change_over_time`` (trend) and ``compare_places`` (comparison). Phase 2 (CHG-1278):
+``rank_places`` (ranking), ``screen_places`` with two cutoffs (screen) and ``place_profile`` (profile).
 """
 
 from __future__ import annotations
@@ -16,10 +17,14 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, field
 from typing import Any, Optional
 
-from india_resilience_tool.assistant.catalogue import FUTURE_ONLY_NOTES
+from india_resilience_tool.assistant.catalogue import FUTURE_ONLY_NOTES, PROFILE_HEADLINES
+from india_resilience_tool.config.metrics_registry import METRICS_BY_SLUG
 
-#: The tools that get a chart in this phase, by chart kind.
-CHART_KINDS: dict[str, str] = {"change_over_time": "trend", "compare_places": "compare"}
+#: The tools that get a chart, by chart kind.
+CHART_KINDS: dict[str, str] = {"change_over_time": "trend", "compare_places": "compare", "rank_places": "rank",
+                               "screen_places": "screen", "place_profile": "profile"}
+#: Design §4: at most this many bars or labelled points.
+MAX_BARS = 15
 
 #: Scenario columns of a ``change_over_time`` result, and their names in words first (C3).
 SCENARIO_COLUMNS: dict[str, tuple[str, str]] = {
@@ -52,6 +57,11 @@ class Panel:
     series: tuple[Series, ...]
     #: A threshold the user stated (``change_over_time``), drawn as a line.
     threshold: Optional[float] = None
+    #: CHG-1278: categories to highlight (the asked place in a ranking; places meeting every cutoff in a screen).
+    highlight: tuple[bool, ...] = ()
+    #: CHG-1278 (screen): each series' cutoff and comparator, as the user stated them.
+    cutoffs: tuple[Optional[float], ...] = ()
+    comparators: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -93,7 +103,8 @@ def _notes(outcome: Any, entry: Any) -> tuple[str, ...]:
                      + " Each period stands for one year: 2030, 2050 and 2070.")
     else:
         if statistic:
-            notes.append(f"Each value is the {statistic} of the climate models.")
+            word = str(statistic).replace(" across models", "")  # a ranking's "median across models"
+            notes.append(f"Each value is the {word} of the climate models.")
         notes.append(MODEL_NOTE)
     if entry is not None and not entry.higher_is_worse:
         notes.append("Lower values mean more hazard.")
@@ -160,6 +171,105 @@ def _compare(outcome: Any) -> tuple[Optional[ChartSpec], Optional[str]]:
                      ",".join(e.slug for e in entries)), None
 
 
+def _rank(outcome: Any) -> tuple[Optional[ChartSpec], Optional[str]]:
+    payload, plan = outcome.payload, outcome.plan
+    rows = payload.get("rows") or []
+    if len(rows) < 2:
+        return None, "fewer than two places ranked"
+    entry = plan.metrics[0] if plan is not None and plan.metrics else None
+    name_column = "block" if "block" in (payload.get("columns") or []) else "district"
+    shown = rows[:MAX_BARS]
+    labels = tuple(str(r.get(name_column, "")) for r in shown)
+    # Only an asked place at the ranked level is marked: a district that scopes a block ranking is not one of the
+    # ranked blocks, even when a block shares its name (Bargarh block in Bargarh district).
+    asked = {p.label.split(",")[0].strip() for p in (plan.places if plan is not None else [])
+             if getattr(p, "level", None) == name_column}
+    low = tuple(_number(r.get("Model minimum")) for r in shown)
+    high = tuple(_number(r.get("Model maximum")) for r in shown)
+    has_range = any(v is not None for v in low)
+    series = Series(getattr(entry, "name", "value"), tuple(_number(r.get("value")) for r in shown),
+                    low if has_range else None, high if has_range else None)
+    units = getattr(entry, "units", "") if entry is not None else ""
+    title = str((outcome.table or {}).get("title") or getattr(entry, "name", "Ranking"))
+    if len(rows) > MAX_BARS:
+        title += f" (top {MAX_BARS} of {len(rows)})"
+    panel = Panel(f"{getattr(entry, 'name', '')} ({units})" if units else getattr(entry, "name", ""), units, labels,
+                  (series,), highlight=tuple(label in asked for label in labels) if asked else ())
+    notes = list(_notes(outcome, entry))
+    if payload.get("scenario_in_words") and not getattr(entry, "is_snapshot", False):
+        notes.insert(0, f"Scenario: {payload['scenario_in_words']}.")
+    if has_range:
+        notes.append("Whiskers: the lowest and highest climate model.")
+    return ChartSpec("rank", title, (panel,), tuple(notes), getattr(entry, "slug", "")), None
+
+
+def _screen(outcome: Any) -> tuple[Optional[ChartSpec], Optional[str]]:
+    payload, plan = outcome.payload, outcome.plan
+    conditions = list(getattr(plan, "conditions", None) or [])
+    if len(conditions) != 2:
+        return None, "a screen chart needs exactly two cutoffs"
+    rows = payload.get("rows") or []
+    columns = payload.get("columns") or []
+    measure_columns = []
+    for entry, _ in conditions:
+        column = next((c for c in columns if c.startswith(entry.name)), None)
+        if column is None:
+            return None, "a screened measure has no column"
+        measure_columns.append(column)
+    name_column = "block" if "block" in columns else "district"
+    points = [r for r in rows if all(_number(r.get(c)) is not None for c in measure_columns)]
+    if len(points) < 2:
+        return None, "fewer than two places with both values"
+    met = tuple(str(r.get("Criteria met", "")).startswith(f"{len(conditions)} of") for r in points)
+    series = tuple(Series(c, tuple(_number(r.get(c)) for r in points)) for c in measure_columns)
+    panel = Panel("", "", tuple(str(r.get(name_column, "")) for r in points), series, highlight=met,
+                  cutoffs=tuple(float(cond.value) for _, cond in conditions),
+                  comparators=tuple(cond.comparator for _, cond in conditions))
+    entries = [entry for entry, _ in conditions]
+    notes = list(_notes(outcome, entries[0]))
+    if any(not e.higher_is_worse for e in entries) and "Lower values mean more hazard." not in notes:
+        notes.append("For a measure here, lower values mean more hazard.")
+    if payload.get("scenario_in_words"):
+        notes.insert(0, f"Scenario: {payload['scenario_in_words']}.")
+    notes.insert(0, f"{sum(met)} of {len(points)} places meet both cutoffs (the cutoffs are yours).")
+    title = str((outcome.table or {}).get("title") or "Places meeting the cutoffs")
+    return ChartSpec("screen", title, (panel,), tuple(notes), ",".join(e.slug for e in entries)), None
+
+
+#: Headline hazard -> its measure's registry entry, for the profile's direction notes.
+_PROFILE_SLUGS: dict[str, str] = {hazard: slugs[0] for hazard, slugs in PROFILE_HEADLINES}
+
+
+def _profile(outcome: Any) -> tuple[Optional[ChartSpec], Optional[str]]:
+    payload, plan = outcome.payload, outcome.plan
+    rows = payload.get("rows") or []
+    future = getattr(plan, "period", None) or "future"
+    panels, skipped, lower = [], [], []
+    for row in rows:
+        reference, value = _number(row.get("reference")), _number(row.get("future"))
+        hazard = str(row.get("hazard", ""))
+        if reference is None or value is None:
+            skipped.append(hazard)
+            continue
+        units = str(row.get("units") or "")
+        spec = METRICS_BY_SLUG.get(_PROFILE_SLUGS.get(hazard, ""))
+        if spec is not None and not spec.rank_higher_is_worse:
+            lower.append(hazard)
+        panels.append(Panel(f"{hazard}: {row.get('metric', '')}", units, ("1990-2010", future),
+                            (Series("", (reference, value)),)))
+    if len(panels) < 1:
+        return None, "no hazard has both a 1990-2010 and a future value"
+    notes = [f"Scenario: {payload['scenario_in_words']}."] if payload.get("scenario_in_words") else []
+    notes += [n for n in _notes(outcome, None) if n != "Lower values mean more hazard."]
+    notes.append("Each hazard has its own scale; compare the bars within a hazard, not across hazards.")
+    if lower:
+        notes.append(f"Lower values mean more hazard for: {', '.join(lower)}.")
+    if skipped:
+        notes.append(f"Not drawn (no 1990-2010 and future pair): {', '.join(skipped)}.")
+    title = str((outcome.table or {}).get("title") or "Headline climate hazards") + f": 1990-2010 and {future}"
+    return ChartSpec("profile", title, tuple(panels), tuple(notes)), None
+
+
 def build_chart(outcome: Any) -> tuple[Optional[ChartSpec], Optional[str]]:
     """The chart for one tool result, or None and the reason it gets none (design §4)."""
     kind = CHART_KINDS.get(getattr(outcome, "name", ""))
@@ -167,7 +277,7 @@ def build_chart(outcome: Any) -> tuple[Optional[ChartSpec], Optional[str]]:
         return None, "no chart for this tool"
     if getattr(outcome, "error", None):
         return None, "the tool call failed"
-    builder = {"trend": _trend, "compare": _compare}[kind]
+    builder = {"trend": _trend, "compare": _compare, "rank": _rank, "screen": _screen, "profile": _profile}[kind]
     return builder(outcome)
 
 
