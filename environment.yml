@@ -10,6 +10,7 @@ dependencies:
   - xarray
   - dask
   - matplotlib
+  - seaborn-base  # Ask IRT chart images (CHG-1276); without statsmodels
 
   # Geospatial stack (prefer conda-forge for GDAL/GEOS/PROJ compatibility)
   - geopandas
