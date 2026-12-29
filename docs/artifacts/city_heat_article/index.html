@@ -144,7 +144,7 @@ dl{margin:0}dt{font-weight:600;color:var(--head);margin-top:12px}dd{margin:0}
 
 <h2>What this study cannot tell you</h2>
 <ul><li><strong>It is not a weather forecast.</strong> The numbers describe an average year within a 20-year period, not next summer.</li>
-<li><strong>It does not see streets or neighbourhoods.</strong> Each city has the average value of its block. Crowded areas with little shade can be hotter.</li>
+<li><strong>It does not see streets or neighbourhoods.</strong> Each number is an average for the local area around the city. Crowded places with little shade can be hotter.</li>
 <li><strong>It counts days, not hours.</strong> A day counts if the hottest part reaches the limit. The whole day may not be that hot.</li>
 <li><strong>35 cities have no data,</strong> most of them on the coast, including Chennai, Visakhapatnam and Thiruvananthapuram.</li>
 <li><strong>Climate models differ.</strong> For the pessimistic late-century case, single models give between 534 and 916 cities. All 18 show a large increase.</li></ul>
@@ -172,7 +172,7 @@ const dots=['s0','s1'].map(id=>{const s=$(id);for(const r of[.22,.44,1])s.append
  const a=CITIES.map((c,i)=>{const e=mk('circle',{cx:c[3],cy:-c[4],r:.0155,class:'c'});e.addEventListener('click',()=>pick(i));s.append(e);return e});
  [[.24,'Tier 1'],[.46,'Tier 2'],[1.02,'Tier 3']].forEach(([y,t])=>{const e=mk('text',{x:0,y});e.textContent=t;s.append(e)});return a});
 let sel=-1;const sl=$('slice');
-const say=()=>{if(sel<0)return;const c=CITIES[sel],i=+sl.value;$('out').textContent=c[5]==null?`${c[0]}, ${c[1]}: no value, because the reference data does not cover enough of this block.`:`${c[0]}, ${c[1]} (Tier ${c[2]}): about ${Math.round(c[5])} days a year in 1990–2010, and ${Math.round(c[i])} in ${sl.selectedOptions[0].text}.`};
+const say=()=>{if(sel<0)return;const c=CITIES[sel],i=+sl.value;$('out').textContent=c[5]==null?`${c[0]}, ${c[1]}: no value, because our data does not cover enough of this area.`:`${c[0]}, ${c[1]} (Tier ${c[2]}): about ${Math.round(c[5])} days a year in 1990–2010, and ${Math.round(c[i])} in ${sl.selectedOptions[0].text}.`};
 const pick=i=>{dots.forEach(d=>{if(sel>=0)d[sel].classList.remove('on');d[i].classList.add('on')});sel=i;say()};
 // Hover: mark the nearest dot in both circles and name it above the pointer.
 const tip=$('tip');let hov=-1;
