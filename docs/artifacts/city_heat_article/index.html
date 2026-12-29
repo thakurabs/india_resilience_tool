@@ -15,6 +15,8 @@ h2{font-size:30px;line-height:1.15;margin:52px 0 12px;text-wrap:balance}h3{font-
 :focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:28px}.pair>div{text-align:center}.pair b{display:block;font-size:clamp(40px,6vw,64px);line-height:1}.pair svg{width:100%;height:auto;display:block;margin-top:8px}.pair span{font-size:15px;color:var(--soft)}#n1{color:var(--red)}
 circle.c{stroke:#8a8475;stroke-width:.0018}circle.on{stroke:#0b559f;stroke-width:.016;r:.03px}
+circle.hov{stroke:var(--ink);stroke-width:.012;r:.027px}svg text{pointer-events:none}
+#tip{position:fixed;z-index:9;pointer-events:none;background:var(--ink);color:var(--bg);font-size:15px;line-height:1.3;padding:6px 10px;border-radius:4px;white-space:nowrap}#tip[hidden]{display:none}
 svg text{font:600 .05px Outfit,sans-serif;fill:var(--ink);text-anchor:middle;paint-order:stroke;stroke:var(--band);stroke-width:.03}
 .key{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;margin-top:14px}.key i{display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:6px;vertical-align:-2px;border:1px solid #8a8475}
 #out{min-height:56px;font-size:17px;color:var(--ink);margin-top:14px}
@@ -60,7 +62,7 @@ dl{margin:0}dt{font-weight:600;margin-top:12px}dd{margin:0}
 <div class="ctl"><label for="slice">Compare 1990–2010 with<select id="slice"><option value="6">2020–2040, business as usual</option><option value="7" selected>2040–2060, business as usual</option><option value="8">2060–2080, business as usual</option><option value="9">2020–2040, pessimistic</option><option value="10">2040–2060, pessimistic</option><option value="11">2060–2080, pessimistic</option></select></label>
 <label for="q">Find a city<input id="q" list="names" placeholder="Type a city, for example Patna" autocomplete="off"></label><datalist id="names"></datalist></div>
 <div class="pair"><div><b id="n0">67</b><span>1990–2010</span><svg id="s0" viewBox="-1.04 -1.04 2.08 2.12" role="img" aria-label="One dot per city, 1990–2010"></svg></div><div><b id="n1">455</b><span id="l1">2040–2060, business as usual</span><svg id="s1" viewBox="-1.04 -1.04 2.08 2.12" role="img" aria-label="One dot per city, chosen future period"></svg></div></div>
-<div class="key" id="key"></div><p id="out" aria-live="polite">Each dot is one city, in the same place in both circles. Search for a city, or tap a dot.</p>
+<div class="key" id="key"></div><p id="out" aria-live="polite">Each dot is one city, in the same place in both circles. Point at a dot to see its name, or search for a city.</p>
 <p>The inner circle is Tier 1, the middle ring Tier 2 and the outer ring Tier 3. Values are the average of 18 climate models. Counts are out of 965 cities with data.</p></div></section>
 <div class="t">
 <h3>Tier 1: the big metros are very different from each other</h3>
@@ -160,6 +162,7 @@ dl{margin:0}dt{font-weight:600;margin-top:12px}dd{margin:0}
 <dt>City list</dt><dd>Some entries are suburbs or localities, as in Delhi, and some neighbouring towns share a block. Counting each block once gives 59 in 1990–2010 and 606 in the pessimistic late-century case, the same roughly tenfold rise.</dd>
 <dt>The 150-day line</dt><dd>Our own marker for about five months. It is not a medical limit.</dd></dl>
 <p class="src" style="margin-top:20px">Source: India Resilience Tool, Foundation For Resilience Actions. Map in the screenshot © OpenStreetMap, © CARTO, © MapLibre.</p></div></main>
+<div id="tip" hidden></div>
 <script src="cities.js"></script>
 <script>
 {
@@ -172,6 +175,14 @@ const dots=['s0','s1'].map(id=>{const s=$(id);for(const r of[.22,.44,1])s.append
 let sel=-1;const sl=$('slice');
 const say=()=>{if(sel<0)return;const c=CITIES[sel],i=+sl.value;$('out').textContent=c[5]==null?`${c[0]}, ${c[1]}: no value, because the reference data does not cover enough of this block.`:`${c[0]}, ${c[1]} (Tier ${c[2]}): about ${Math.round(c[5])} days a year in 1990–2010, and ${Math.round(c[i])} in ${sl.selectedOptions[0].text}.`};
 const pick=i=>{dots.forEach(d=>{if(sel>=0)d[sel].classList.remove('on');d[i].classList.add('on')});sel=i;say()};
+// Hover: mark the nearest dot in both circles and name it above the pointer.
+const tip=$('tip');let hov=-1;
+const mark=i=>{if(i===hov)return;dots.forEach(d=>{if(hov>=0)d[hov].classList.remove('hov');if(i>=0)d[i].classList.add('hov')});hov=i;tip.hidden=i<0;if(i>=0)tip.textContent=`${CITIES[i][0]}, ${CITIES[i][1]}`};
+['s0','s1'].forEach(id=>{const s=$(id);
+ s.addEventListener('pointermove',e=>{if(e.pointerType==='touch')return;const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(s.getScreenCTM().inverse());let best=-1,near=.03**2;CITIES.forEach((c,i)=>{const d=(c[3]-p.x)**2+(-c[4]-p.y)**2;if(d<near){near=d;best=i}});mark(best);if(best<0)return;
+  const w=tip.offsetWidth,h=tip.offsetHeight;tip.style.left=Math.max(6,Math.min(document.documentElement.clientWidth-w-6,e.clientX-w/2))+'px';tip.style.top=(e.clientY-h-14<4?e.clientY+20:e.clientY-h-14)+'px'});
+ s.addEventListener('pointerleave',()=>mark(-1))});
+addEventListener('scroll',()=>mark(-1),{passive:true});
 const draw=()=>{const i=+sl.value;CITIES.forEach((c,k)=>{dots[0][k].setAttribute('fill',col(c[5]));dots[1][k].setAttribute('fill',col(c[i]))});$('n0').textContent=cnt(5);$('n1').textContent=cnt(i);$('l1').textContent=sl.selectedOptions[0].text;say()};
 sl.addEventListener('change',draw);
 const plain=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim(),name=c=>`${c[0]}, ${c[1]}`;
