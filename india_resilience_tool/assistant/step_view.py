@@ -29,8 +29,11 @@ def step_title(step: dict[str, Any]) -> str:
         return f"{name} ({step.get('think', 'medium')})"
     if kind == "execute" and step.get("task"):
         name = f"{name}: {step['task']}"
-    if step.get("attempt", 1) > 1:
-        name = f"{name}, attempt {step['attempt']}"
+    attempt = step.get("attempt", 1)
+    if isinstance(attempt, int) and attempt > 1:
+        name = f"{name}, attempt {attempt}"
+    elif isinstance(attempt, str) and attempt:  # the rewrite after a send-back ("rewrite"), CHG-1283
+        name = f"{name}, {attempt}"
     if step.get("errors") or step.get("problems") or step.get("unverified") or step.get("error"):
         name = f"{name}, sent back"
     if isinstance(step.get("seconds"), (int, float)):

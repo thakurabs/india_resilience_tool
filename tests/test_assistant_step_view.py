@@ -183,3 +183,10 @@ def test_the_splash_settles_into_the_backdrop_without_a_still_copy() -> None:
         console = Console(file=buffer, force_terminal=True, width=160, height=50, color_system="truecolor")
         splash.play(console, seconds=0, backdrop=backdrop)
         assert ("▀" in buffer.getvalue()) is printed
+
+
+def test_the_rewrite_step_has_a_title() -> None:
+    # CHG-1283 (CLI, 2026-12-29): the rewrite after a send-back is logged with attempt "rewrite"; comparing it with 1
+    # raised a TypeError in the live view and the turn ended "Sorry, something went wrong".
+    assert step_title({"step": "agent", "attempt": "rewrite", "seconds": 8.0}) == "Agent, rewrite · 8.0 s"
+    assert step_lines({"step": "agent", "attempt": "rewrite"}, detail=False) == ["> Agent, rewrite"]

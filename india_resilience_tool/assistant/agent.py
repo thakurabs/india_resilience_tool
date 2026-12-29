@@ -488,7 +488,10 @@ class ToolAgent:
         def step(record: dict[str, Any]) -> None:
             trace.append(record)
             if on_step is not None:
-                on_step(record)
+                try:
+                    on_step(record)
+                except Exception:  # CHG-1283: a live-view error must not lose the answer (CLI, 2026-12-29)
+                    trace.append({"step": "display_error", "traceback": traceback.format_exc()})
 
         self.turns += 1
         self.allowed += [float(x) for x in NUMBER_RE.findall(question.replace(",", ""))]

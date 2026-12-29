@@ -54,6 +54,26 @@ def test_invented_number_is_sent_back_and_the_rewrite_is_used(bundle: Path) -> N
     assert not any("123" in str(m.get("content")) for m in agent.messages)
 
 
+def test_a_live_view_error_does_not_lose_the_checked_answer(bundle: Path) -> None:
+    # CHG-1283 (CLI, 2026-12-29): an exception in the live step view (on_step) ended the turn as "Sorry, something
+    # went wrong" although the rewritten reply had passed; the view's error now goes to the trace only.
+    from india_resilience_tool.assistant.step_view import step_title
+    replies = [make_reply(tool_calls=[_call("place_profile", place="Nagpur")]), "Nagpur will see 123 extreme heat days.",
+               "Nagpur goes from 50 to 80 extreme heat days."]
+    agent, _ = _agent(bundle, list(replies))
+    titles: list[str] = []
+    answer = agent.ask("Nagpur heat?", on_step=lambda record: titles.append(step_title(record)))
+    assert answer.text.startswith("Nagpur goes from 50 to 80") and not any(s["step"] == "error" for s in answer.trace)
+
+    def broken(record: dict) -> None:
+        raise RuntimeError("display failed")
+
+    agent, _ = _agent(bundle, list(replies))
+    answer = agent.ask("Nagpur heat?", on_step=broken)
+    assert answer.text.startswith("Nagpur goes from 50 to 80")
+    assert any(s["step"] == "display_error" and "display failed" in s["traceback"] for s in answer.trace)
+
+
 def test_two_failed_replies_fall_back_to_the_code_finding(bundle: Path) -> None:
     agent, _ = _agent(bundle, [make_reply(tool_calls=[_call("place_profile", place="Nagpur")]),
                                "Nagpur: 123 days.", "Nagpur: 456 days."])
