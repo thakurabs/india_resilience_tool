@@ -13,6 +13,7 @@ The current assistant (``loop.Assistant.ask``) is untouched; this mode runs only
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import json
 import re
@@ -28,6 +29,7 @@ import pandas as pd
 from india_resilience_tool.assistant import operations as ops
 from india_resilience_tool.assistant.about import RECORDS, TGN_URL
 from india_resilience_tool.assistant.charts import turn_charts
+from india_resilience_tool.assistant.place_aliases import CITY_ALIASES
 from india_resilience_tool.assistant.attribution import (Fact, attribution_errors, build_anchors, code_numbers,
                                                          normalise, unit_key, unit_pattern, value_claims)
 from india_resilience_tool.assistant.catalogue import (DEFAULTS, FUTURE_ONLY_NOTES, PERIOD_MAX_NOTE, PROFILE_BLANK_NOTES,
@@ -97,6 +99,11 @@ def _is_bare_name(value: str, place: Place) -> bool:
 
 #: "Not a place" words a model passes as a state (CHG-1189 e).
 _NO_STATE = {"", "india", "all india", "all of india", "none", "any"}
+#: CHG-1286: a short reply that picks one of the code-written place options by its number ("2", "option 2", "no. 2").
+_OPTION_PICK = re.compile(r"^\s*(?:(?:option|number|no\.?|#)\s*)?(\d{1,2})\s*[.)]?\s*(?:please|pls)?[.!]?\s*$", re.I)
+#: CHG-1286: a reply sentence saying a place is not in IRT ("isn't in IRT's list", "is not a published district").
+_NOT_PUBLISHED = re.compile(r"\b(?:isn't|is not|aren't|are not|wasn't|was not)\s+(?:a\s+|an\s+)?(?:published|in\s+IRT|"
+                            r"listed|on\s+IRT's|part\s+of\s+IRT)", re.I)
 _PERIOD_HELP = ("period must be one of 2020-2040, 2040-2060 or 2060-2080: map the user's words to one (for example "
                 "mid-century -> 2040-2060, end of the century -> 2060-2080) or leave period out for IRT's standard "
                 "choice.")
@@ -312,6 +319,12 @@ class ToolAgent:
         self.offered: dict[str, int] = {}
         #: CHG-1257: place ids whose same-name note has been given in this conversation.
         self.namesakes_noted: set[str] = set()
+        #: CHG-1286: the latest code-written place options ({"n", "id", "query"}), and the place ids the user chose
+        #: from options (by number or by name), which count as named by the user.
+        self.menu: list[dict[str, Any]] = []
+        self.confirmed: set[str] = set()
+        #: CHG-1286: place id -> the words the user wrote for it before choosing it ("vizag"), for the number check.
+        self.place_words: dict[str, list[str]] = {}
 
     def stamp(self) -> dict[str, Any]:
         """What produced a turn, beyond the git commit (CHG-1243): the prompt hash and the model's digest."""
@@ -333,7 +346,8 @@ class ToolAgent:
                            "period": f.period} for f in self.facts],
                 "turns": self.turns, "sites": self.sites,
                 "quoted": [list(pair) for pair in self.quoted], "levels": self.levels_seen,
-                "offered": self.offered, "namesakes_noted": sorted(self.namesakes_noted)}
+                "offered": self.offered, "namesakes_noted": sorted(self.namesakes_noted),
+                "menu": self.menu, "confirmed": sorted(self.confirmed), "place_words": self.place_words}
 
     def import_state(self, state: dict[str, Any]) -> None:
         """Continue a conversation saved by ``export_state``.
@@ -353,6 +367,9 @@ class ToolAgent:
         self.levels_seen = [str(x) for x in state.get("levels") or []]  # CHG-1234
         self.offered = {str(k): int(v) for k, v in (state.get("offered") or {}).items()}  # CHG-1257
         self.namesakes_noted = {str(x) for x in state.get("namesakes_noted") or []}  # CHG-1257
+        self.menu = [dict(m) for m in state.get("menu") or []]  # CHG-1286; absent in states saved before it
+        self.confirmed = {str(x) for x in state.get("confirmed") or []}
+        self.place_words = {str(k): [str(w) for w in v] for k, v in (state.get("place_words") or {}).items()}
 
     def history_tokens(self) -> int:
         """An estimate of the tokens the history and tool schemas take (CHG-1205; ``CHARS_PER_TOKEN``)."""
@@ -496,6 +513,7 @@ class ToolAgent:
                     trace.append({"step": "display_error", "traceback": traceback.format_exc()})
 
         self.turns += 1
+        self._confirm_pick(question)  # CHG-1286
         self.allowed += [float(x) for x in NUMBER_RE.findall(question.replace(",", ""))]
         turn_start = len(self.messages)
         try:
@@ -636,6 +654,7 @@ class ToolAgent:
             problems.append("Lead with two or three plain sentences that answer the question; put the table or list "
                             "after them.")
         problems += self.assistant._wording_problems(text)
+        problems += self._unpublished_claims(text)  # CHG-1286
         if hard_jargon(text, self.catalogue):
             problems.append("Write scenarios and periods in words, e.g. \"SSP5-8.5 (very high emissions), "
                             "2040-2060\"; never codes, column names or measure ids.")
@@ -771,6 +790,14 @@ class ToolAgent:
             text = "\n\n".join([text, *documents]) if text else "\n\n".join(documents)
             if self.messages and self.messages[-1]["role"] == "assistant":
                 self.messages[-1] = {"role": "assistant", "content": text}
+        if text and not text.startswith("Sorry") and not any(o.table for o in ran):
+            # CHG-1286: unresolved place names get numbered options written by code, also kept in the history so the
+            # model can read the user's "2".
+            menu = self._menu_text(ran)
+            if menu:
+                text = f"{text}\n\n{menu}"
+                if self.messages and self.messages[-1]["role"] == "assistant":
+                    self.messages[-1] = {**self.messages[-1], "content": text}
         text = scenario_words_first(text)  # C3; the code-written notes keep their wording
         groups = [(o, list(dict.fromkeys(scenario_words_first(line) for line in o.pass_on))) for o in ran if o.pass_on]
         if len(groups) == 1:
@@ -827,7 +854,7 @@ class ToolAgent:
         if name not in handlers:
             return self._error(name, arguments, f"Unknown tool {name!r}; use one of {sorted(handlers)}.")
         try:
-            return handlers[name](arguments, question)
+            return self._with_user_words(handlers[name](arguments, question))
         except (KeyError, TypeError, ValueError, FileNotFoundError, OSError) as exc:
             outcome = self._error(name, arguments, f"The tool could not run: {exc}")
             outcome.debug = traceback.format_exc(limit=12)
@@ -835,6 +862,20 @@ class ToolAgent:
             outcome = self._error(name, arguments, "The tool could not run because of an internal error. Answer "
                                                    "with the results you have, or say what could not be shown.")
             outcome.debug = traceback.format_exc(limit=12)
+        return outcome
+
+    def _with_user_words(self, outcome: ToolOutcome) -> ToolOutcome:
+        """Tie a chosen place's values also to the word the user wrote for it (CHG-1286): after "Vizag" -> option 2,
+        a reply that says "Vizag" names Visakhapatnam (Urban) block (live check 2026-12-29: correct values were
+        refused twice because "Vizag" was not one of the place's names)."""
+        if not self.place_words or not outcome.facts:
+            return outcome
+        places = {**{p.key: p for p in self.assistant.places}, **self._blocks_by_key()}
+        own = {(places[key].block or places[key].district).casefold(): words
+               for key, words in self.place_words.items() if key in places}
+        outcome.facts = [dataclasses.replace(f, places=f.places | frozenset(w for name, words in own.items()
+                                                                            if name in f.places for w in words))
+                         if any(name in f.places for name in own) else f for f in outcome.facts]
         return outcome
 
     @staticmethod
@@ -867,6 +908,9 @@ class ToolAgent:
         CHG-1206 one clear spelling match was used with a note, and "Chakan" became Chaka block in Prayagraj
         (PD-02) and "Kochi" Korchi block in Gadchiroli (PD-08).
         """
+        aliased = self._alias_options(name, state, level)
+        if aliased is not None:  # CHG-1286: a reviewed city name or nickname offers its own places only
+            return [], aliased
         planner = self.assistant.planner
         pools: list[tuple[str, Any, Callable[[], list[Place]], Callable[[Place], str]]] = []
         if level in ("district", "any"):
@@ -891,6 +935,111 @@ class ToolAgent:
                             options.append({**self._place_payload(place), "district": place.district,
                                             "state": place.state, "why": why})
         return [], options[:MAX_PLACE_OPTIONS]
+
+    def _alias_options(self, name: str, state: Optional[str], level: str) -> Optional[list[dict[str, str]]]:
+        """The published places a reviewed city name or nickname may mean (``place_aliases``, CHG-1286), as options;
+        None when the name is not in the table or none of its places is in the bundle."""
+        targets = CITY_ALIASES.get(alias(name))
+        if not targets:
+            return None
+        districts = {(alias(p.state), alias(p.district)): p for p in self.assistant.places}
+        blocks = {(alias(b.state), alias(b.district), alias(b.block or "")): b for b in self.assistant.planner.blocks()}
+        options = []
+        for target_state, district, block in targets:
+            if state and alias(state) != alias(target_state):
+                continue
+            if (block and level == "district") or (not block and level == "block"):
+                continue
+            place = (blocks.get((alias(target_state), alias(district), alias(block))) if block
+                     else districts.get((alias(target_state), alias(district))))
+            if place is not None:
+                options.append({**self._place_payload(place), "district": place.district, "state": place.state,
+                                "why": f"{name.strip()} is another name for this place" if not block else
+                                f"a block in the district {name.strip()} is in"})
+        return options or None  # none published here (a test bundle): the usual matching applies
+
+    def _menu_text(self, outcomes: list[ToolOutcome]) -> Optional[str]:
+        """The numbered place options code writes under a reply (CHG-1286; user 2026-12-29: code writes them, Ask IRT
+        waits for the choice), from this turn's find_places results still unresolved; None when there are none.
+
+        Each query's latest result counts (a later call may have found it). Sets ``self.menu`` for the next turn.
+        """
+        latest: dict[str, dict[str, Any]] = {}
+        for outcome in outcomes:
+            if outcome.name == "find_places" and outcome.error is None:
+                for result in outcome.payload.get("results") or []:
+                    if result.get("query"):
+                        latest[str(result["query"]).casefold()] = result
+        open_ = [r for r in latest.values() if r.get("status") in ("no_exact_match", "not_found", "ambiguous")]
+        if not open_:
+            return None
+        lines, menu, number = ["**Please choose** (reply with the number):"], [], 0
+        for result in open_:
+            places = result.get("options") or (result.get("places") if result["status"] == "ambiguous" else [])
+            lines.append(f"For \"{result['query']}\":" if places else
+                         f"For \"{result['query']}\": no published district or block has this name.")
+            for place in places[:MAX_PLACE_OPTIONS]:
+                number += 1
+                level = "whole district" if place.get("level") == "district" else "block"
+                lines.append(f"{number}. {place['label']} ({level})")
+                menu.append({"n": number, "id": place["id"], "query": result["query"]})
+        lines.append("Or tell me another district or block (taluka, tehsil), or give a latitude and longitude.")
+        self.menu = menu
+        return "\n".join(lines)
+
+    def _confirm_pick(self, question: str) -> None:
+        """Count the places the user chose from the last options as named by the user (CHG-1286): a reply that is
+        only an option's number, or a reply naming an option's own district or block."""
+        if not self.menu:
+            return
+        pick = _OPTION_PICK.match(question or "")
+        chosen = {m["id"] for m in self.menu if pick and int(pick.group(1)) == m["n"]}
+        if not chosen:
+            words = f" {normalize_name(question)} "
+            for m in self.menu:
+                own = m["id"].split("|")[-1]
+                if len(own) >= 4 and f" {own} " in words:
+                    chosen.add(m["id"])
+        self.confirmed |= chosen
+        for m in self.menu:
+            word = str(m.get("query") or "").strip().casefold()
+            if m["id"] in chosen and len(word) >= 3 and word not in self.place_words.get(m["id"], []):
+                self.place_words.setdefault(m["id"], []).append(word)
+
+    def _unpublished_claims(self, text: str) -> list[str]:
+        """Places a reply says are not in IRT although they are published (CHG-1286; CLI 2026-12-29: "Vizag
+        (Visakhapatnam) isn't in IRT's list" when Visakhapatnam is a published block).
+
+        Only the subject of each "isn't in IRT" phrase is read: the name just before it, with a bracketed name after
+        that name ("Vizag" (Visakhapatnam) isn't ...). A name after a preposition is not the subject ("Sea-level rise
+        for Kolkata is not published" is about a measure), and neither is a name earlier in the sentence ("Kochi is
+        shown as Ernakulam district (Kochi isn't a published place)"; both from the replay of persona run 4 PD-08). A
+        name counts when the published-name resolvers find it; a reviewed alias (Vizag) is never published itself.
+        """
+        problems: list[str] = []
+        for match in _NOT_PUBLISHED.finditer(text or ""):
+            before = text[:match.start()]
+            names: list[str] = []
+            for _ in range(2):  # the subject, and the bracketed or quoted name just before it
+                before = before.rstrip().rstrip("*").rstrip()
+                bracket = re.search(r"\(([^()]{3,40})\)$", before)
+                quoted = re.search(r"[\"“]([^\"”]{3,40})[\"”]$", before)
+                word = re.search(r"(?<![\w-])([A-Z][\w-]+(?:\s+[A-Z][\w-]+){0,3})$", before)
+                found = bracket or quoted or word
+                if found is None:
+                    break
+                before = before[:found.start()]
+                if word is found and re.search(r"\b(?:for|in|of|at|near|from|to|with|about)\s*$", before, re.I):
+                    break
+                names.append(found.group(1).strip("* "))
+            for name in names:
+                if self._state(name) or alias(name) in CITY_ALIASES:
+                    continue
+                published, _ = self._matches(name, None, "any")
+                if published:
+                    problems.append(f"{name} is published in IRT ({published[0].label}): do not say it is not; offer "
+                                    "it to the user or call find_places with that name.")
+        return list(dict.fromkeys(problems))
 
     @staticmethod
     def _options_text(options: list[dict[str, str]]) -> str:
@@ -1052,7 +1201,7 @@ class ToolAgent:
             if place.key in self.sites:
                 return (f"{place.label} is the block that contains {self.sites[place.key]}, from the coordinates "
                         "you gave; values are for the whole block.")
-            if self._named_by_user(own):
+            if self._named_by_user(own) or place.key in self.confirmed:  # CHG-1286: chosen from the options
                 return None
             return (f"{place.label} is not a place named in your messages: it is the assistant's reading of the "
                     "place you meant.")
@@ -1115,6 +1264,13 @@ class ToolAgent:
         instructions = []
         if any(r["status"] == "ambiguous" for r in results):
             instructions.append("Ask the user which place they mean; do not choose one yourself.")
+        if any(r["status"] in ("ambiguous", "no_exact_match", "not_found") for r in results):
+            # CHG-1286 (user, 2026-12-29): code writes the numbered options under the reply and Ask IRT waits.
+            instructions.append(
+                "Code lists the places to choose from under your reply, numbered: do not list them yourself. Write "
+                "one or two sentences: which places you found, and that the user should choose for the others. Run "
+                "no data tool in this turn; wait for the user's choice. When the user answers with a number, use that "
+                "option's id.")
         if any(r.get("also_named") for r in results):
             instructions.append(
                 "also_named: other published places have this name, and this one was found only because your call "

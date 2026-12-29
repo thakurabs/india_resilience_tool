@@ -2262,3 +2262,77 @@ def test_the_prompt_states_both_default_statistics(bundle: Path) -> None:
     agent, _ = _agent(bundle, [])
     prompt = agent.messages[0]["content"]
     assert "here the median of the models; the web dashboard defaults to the mean" in prompt
+
+
+# CHG-1286 (user, 2026-12-29): a city name, nickname or old name that IRT does not publish gets numbered options
+# written by code (CLI: "compare kolkata and vizag" left the user with an open question, and Qwen wrote that
+# Visakhapatnam "isn't in IRT's list" although it is a published block). A test alias table over the synthetic bundle.
+
+@pytest.fixture
+def aliases(monkeypatch: pytest.MonkeyPatch) -> None:
+    from india_resilience_tool.assistant import agent as agent_module
+    monkeypatch.setattr(agent_module, "CITY_ALIASES", {"orange city": (("Alpha", "Nagpur", None),),
+                                                         "akolla": (("Alpha", "Nagpur", None),),
+                                                         "lost town": (("Gamma", "Nowhere", None),)})
+
+
+def test_an_alias_offers_its_own_places_not_spelling_matches(bundle: Path, aliases: None) -> None:
+    agent, _ = _agent(bundle, [])
+    result = agent.run_tool("find_places", {"names": ["Akolla", "Akolaa", "Lost town"]}).payload["results"]
+    assert [o["label"] for o in result[0]["options"]] == ["Nagpur, Alpha"]  # not Akola, spelt alike ("Kochi" -> Korchi)
+    assert "Akola" in result[1]["options"][0]["label"]  # no alias: the spelling options as before
+    assert result[2]["status"] == "not_found"  # no target published here: the usual matching
+
+
+def test_unresolved_names_get_numbered_options_and_a_number_confirms_the_place(bundle: Path, aliases: None) -> None:
+    agent, model = _agent(bundle, [
+        make_reply(tool_calls=[_call("find_places", names=["Wardha", "Orange City"])]),
+        "Wardha is a published district; please choose a place for Orange City.",
+        make_reply(tool_calls=[_call("compare_places", places=["alpha|nagpur", "alpha|wardha"], measures=[SLUG])]),
+        "Nagpur and Wardha compared."])
+    first = agent.ask("compare wardha and orange city")
+    assert "**Please choose** (reply with the number):" in first.text
+    assert '1. Nagpur, Alpha (whole district)' in first.text and "Wardha, Alpha (whole district)" not in first.text
+    assert first.text.rstrip().endswith("or give a latitude and longitude.")
+    assert "1. Nagpur, Alpha" in agent.messages[-1]["content"]  # the model can read the user's "1"
+    instruction = json.loads(next(m for m in model.calls[1] if m["role"] == "tool")["content"])["instruction"]
+    assert "Code lists the places to choose from under your reply" in instruction
+    second = agent.ask("1")
+    assert "alpha|nagpur" in agent.confirmed
+    assert "is not a place named in your messages" not in second.text  # chosen from the options, not a reading
+    # The user's own word now names the place for the number check (live check: "Vizag" values were refused).
+    assert agent.place_words == {"alpha|nagpur": ["orange city"]}
+    assert any("orange city" in f.places and "nagpur" in f.places for f in agent.facts)
+    assert not any("orange city" in f.places and "wardha" in f.places and "nagpur" not in f.places for f in agent.facts)
+
+
+def test_a_reply_may_not_call_a_published_place_unpublished(bundle: Path) -> None:
+    agent, _ = _agent(bundle, [])
+    problems = agent._unpublished_claims('Wardha is published, but "Orange City" (Nagpur) isn\'t in IRT\'s list.')
+    assert len(problems) == 1 and problems[0].startswith("Nagpur is published in IRT (Nagpur, Alpha)")
+    assert not agent._unpublished_claims("Chakan isn't a published block, so tell me its district.")
+    assert not agent._unpublished_claims("Alpha is not a published district; it is a state.")
+    # Replay of persona run 4 PD-08: a measure for a place, and a name earlier in the sentence, are not the subject.
+    assert not agent._unpublished_claims("- **Sea-level rise for Nagpur is not published** (shown as —).")
+    assert not agent._unpublished_claims("Orange City is shown as **Nagpur district** (Orange City isn't a published "
+                                         "place).")
+
+
+def test_only_a_bare_number_picks_an_option() -> None:
+    from india_resilience_tool.assistant.agent import _OPTION_PICK
+    assert all(_OPTION_PICK.match(s) for s in ("2", " option 2 ", "no. 2", "2.", "#2", "2 please"))
+    assert not any(_OPTION_PICK.match(s) for s in ("1 in 100 year flood", "top 2 districts", "2040-2060"))
+
+
+@pytest.mark.skipif(__import__("os").environ.get("IRT_GUARDRAIL_REPLAY") != "1",
+                    reason="needs the published bundle: set IRT_GUARDRAIL_REPLAY=1 (the pre-push hook does)")
+def test_every_reviewed_alias_target_is_published() -> None:
+    # CHG-1286: the alias table was checked on the bundle on 2026-12-29; a renamed or missing target fails here.
+    from india_resilience_tool.assistant.agent import ToolAgent
+    from india_resilience_tool.assistant.place_aliases import CITY_ALIASES
+    agent = ToolAgent(Assistant(ScriptedModel([]), interface="replay", warm_up=False, read_clarity=False))
+    for name, targets in CITY_ALIASES.items():
+        options = agent._alias_options(name, None, "any")
+        assert options is not None and len(options) == len(targets), name
+    kochi = agent.run_tool("find_places", {"names": ["Kochi"]}).payload["results"][0]
+    assert [o["label"] for o in kochi["options"]] == ["Ernakulam, Kerala"]  # not Korchi block, Gadchiroli

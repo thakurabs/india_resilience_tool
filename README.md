@@ -377,6 +377,14 @@ model wrote at each call, including drafts the checks sent back. Nothing is cut 
 collapsed stream line is cleared, so each step repeats the model's output. These extras are shown live only; the
 trace, the conversation log and the persona records keep their form.
 
+Since CHG-1286, when a place name is not published as written (a nickname such as Vizag, an old name such as
+Bombay, a misspelling, or a name several places share), Ask IRT finds what it can and code writes numbered options
+under the reply: the published districts and blocks the name may mean (a reviewed list of common city names in
+`india_resilience_tool/assistant/place_aliases.py`, then the spelling matches), and a closing line for another
+district or block or a latitude and longitude. Ask IRT waits for the choice; replying with the number uses that
+place, and the word you wrote ("Vizag") then names it in the reply. A reply may not say a published place is not in
+IRT.
+
 **Ask IRT in its own terminal profile (CHG-1198, Windows Terminal).** To keep the hologram in the background, add
 an "Ask IRT" profile whose background picture is the splash, shown faint, with the chat scrolling over it (nothing
 is drawn at start-up in this profile). The installer writes one fragment file and leaves your `settings.json` alone:
