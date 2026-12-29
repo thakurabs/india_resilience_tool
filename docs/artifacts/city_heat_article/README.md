@@ -1,11 +1,12 @@
-# Article: India's next extreme-heat cities are mostly small ones
+# Case study: How hot will India's cities get for people who work outside?
 
-- **Title:** India's small cities and extreme heat
+- **Title:** Extreme heat in Indian cities
 - **Artifact URL:** https://claude.ai/artifact/NX2Gj9zzf6FmEyuUA6G25u
 - **Slug:** `ae410222-3dfa-4b0e-8c22-62d2b89b3f48`
 - **Status:** draft for the Use Cases tab of irt.resilience.org.in. Not approved for publication there.
 
-This is a living article. The wording is edited by hand; every number that comes from IRT data is generated.
+A complete, self-contained case study in plain language for general readers (user ruling, 2026-12-29: each use case is its own
+case study; the city WBGT study comes first). It is a living document. The wording is edited by hand; every number that comes from IRT data is generated.
 
 | File | Role |
 |---|---|
@@ -32,7 +33,7 @@ Run from the repository root in the `irt` environment. Neither command downloads
 3. Update the artifact at the URL above from these files, then the website copy.
 
 Run the check after every data release and every template edit. The builder also tests claims made in words, such as
-"Mumbai's rise is the steepest". If new data breaks one, it names the claim and writes nothing until the text is edited.
+"Mumbai's rise is the steepest", and the example cities in the tables. If new data breaks one, it names the claim and writes nothing until the text is edited.
 
 ## Method
 

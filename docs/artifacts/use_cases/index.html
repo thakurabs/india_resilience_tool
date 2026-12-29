@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IRT use cases</title>
+<meta name="claude:search" content="Draft use cases for the India Resilience Tool website. Three short stories with maps, figures and steps to repeat them: fewer cold nights in Punjab, outdoor heat stress in Telangana, and comparing three industrial locations.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0c1722);--ink:light-dark(#16293a,#e8eff5);--soft:light-dark(#4a5d6e,#a9bac8);--blue:light-dark(#0b559f,#7fb8ee);--line:light-dark(#d5dee6,#2a3b4a);--cold:light-dark(#2a4f86,#7ea6dd);--hot:light-dark(#b3203f,#f0718a);--mute:light-dark(#b4c1cc,#4b6072)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html{scroll-padding-top:20px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Outfit,system-ui,sans-serif;overflow-x:clip}
+.w{max-width:1180px;margin:auto;padding:0 20px}
+header{background:#0b3f78;color:#fff;padding:44px 0 36px}header p{max-width:60ch;margin:12px 0 0;color:#dbe8f5}
+h1{font-size:clamp(32px,5vw,50px);line-height:1.05;margin:0}h2{font-size:clamp(28px,4vw,42px);line-height:1.1;margin:0 0 14px;max-width:24ch;text-wrap:balance}h3{font-size:20px;margin:28px 0 6px}
+nav{display:flex;flex-wrap:wrap;gap:8px 24px;margin-top:22px}nav a{color:#fff;font-weight:500;padding:10px 0}
+article{padding:56px 0;border-bottom:1px solid var(--line)}a{color:var(--blue)}
+.lead{font-size:19px;max-width:66ch;margin:0 0 26px}
+.two{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:36px;align-items:start}
+figure{margin:0}img{width:100%;height:auto;display:block;border:1px solid var(--line)}figcaption,.src{font-size:14px;color:var(--soft);margin-top:8px}
+p,li{max-width:68ch}ol,ul{padding-left:22px;margin:6px 0}li{margin:4px 0}
+.bar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;margin:0 0 14px}.bar b{font-size:24px;line-height:1.2}.bar i{grid-column:1/-1;height:14px;background:var(--c)}.bar.base i{background:var(--mute)}.bar span{align-self:end;font-size:15px}
+.cold{--c:var(--cold)}.hot{--c:var(--hot)}
+table{width:100%;border-collapse:collapse;font-size:16px;margin:10px 0}th,td{text-align:right;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}th:first-child,td:first-child{text-align:left}td{font-variant-numeric:tabular-nums}
+@media(max-width:820px){.two{grid-template-columns:minmax(0,1fr)}article{padding:40px 0}}@media(max-width:600px){table{font-size:14px}th,td{padding:8px 4px}}
+</style></head><body>
+<header><div class="w"><h1>Use cases</h1><p>Three questions people are asking this season, answered with the India Resilience Tool. Each one lists the exact settings, so you can repeat it for your own district.</p>
+<nav><a href="#cold-nights">Punjab’s cold nights</a><a href="#outdoor-work">Outdoor work in Telangana</a><a href="#three-sites">Comparing three sites</a><a href="#method">How to read the numbers</a></nav></div></header>
+
+<article id="cold-nights"><div class="w"><h2>Punjab could lose about 23 cold nights a year by mid-century</h2>
+<p class="lead">The India Meteorological Department expects <a href="https://web.matrixnews.in/news/nc7dwym4bpsum/india-faces-warmer-nights-and-fewer-cold-waves-this-winter-imd-says">warmer nights and fewer cold-wave days</a> across much of the north-west this winter, which it links to a strong El Niño. One warm winter is weather. The tool answers a different question: what will a typical winter look like in the coming decades?</p>
+<div class="two"><figure><img src="img/punjab.jpg" width="1608" height="1260" alt="Map of Punjab districts, all in the darkest blue, showing about 22 to 24 fewer cold nights a year by mid-century"><figcaption>Change in cold nights by 2040–2060 compared with 1990–2010. Every Punjab district loses between 22 and 24 nights a year.</figcaption></figure>
+<div class="cold"><h3 style="margin-top:0">Nights a year at or below 10°C, Punjab</h3>
+<div class="bar base"><span>1990–2010</span><b>88</b><i style="width:100%"></i></div><div class="bar"><span>2020–2040, business as usual</span><b>75</b><i style="width:85%"></i></div><div class="bar"><span>2040–2060, business as usual</span><b>65</b><i style="width:74%"></i></div><div class="bar"><span>2040–2060, pessimistic</span><b>57</b><i style="width:65%"></i></div>
+<p class="src">Average of 23 district values.</p></div></div>
+<div class="two"><div><h3>Why it matters</h3><p>Wheat is a cool-season crop. A Reserve Bank of India analysis, <a href="https://india.mongabay.com/2022/06/heatwave-takes-a-toll-on-north-indias-wheat-yield/">reported by Mongabay-India</a>, found that unusual minimum temperatures affect rabi yields more than kharif yields. Fewer cold nights is therefore a signal for seed, sowing-date and advisory planning.</p>
+<h3>Who can use this</h3><p>State agriculture departments, Krishi Vigyan Kendras, seed companies and crop insurers deciding which districts to look at first. Pathankot, Gurdaspur and Hoshiarpur stay coolest, with about 80 cold nights. Sri Muktsar Sahib and Fazilka fall to about 56.</p></div>
+<div><h3>Repeat it</h3><ol><li>Open the <a href="https://irt.resilience.org.in/dashboard">dashboard</a> and choose Punjab.</li><li>Risk Domain: Cold Risk. Metric: Cold Nights (TN &lt;= 10°C).</li><li>Scenario: Business as usual. Period: Mid-century.</li><li>Statistic: Median. Map Mode: Change from 1990-2010 baseline.</li></ol>
+<h3>What it does not tell you</h3><p>10°C is a general marker of a cold night, not a wheat threshold. The tool does not estimate yields, and it does not forecast this winter.</p></div></div></div></article>
+
+<article id="outdoor-work"><div class="w"><h2>In Telangana, outdoor heat stress spreads fastest where it used to be milder</h2>
+<p class="lead">Heat plans for summer 2027 are best prepared before the heat arrives. For people who work in the sun, air temperature is only part of the story, so this example uses outdoor WBGT, a measure that combines heat, humidity, sunlight and wind.</p>
+<div class="two"><figure><img src="img/telangana.jpg" width="1608" height="1260" alt="Map of Telangana districts showing larger increases in heat-stress days in the west and south than in the east"><figcaption>Change in days with outdoor WBGT of 30°C or more by 2040–2060. The darkest districts gain more than 37 days a year.</figcaption></figure>
+<div class="hot"><h3 style="margin-top:0">Days a year with outdoor WBGT of 30°C or more, Telangana</h3>
+<div class="bar base"><span>1990–2010</span><b>167</b><i style="width:75.6%"></i></div><div class="bar"><span>2020–2040, business as usual</span><b>189</b><i style="width:85.5%"></i></div><div class="bar"><span>2040–2060, business as usual</span><b>208</b><i style="width:94%"></i></div><div class="bar"><span>2040–2060, pessimistic</span><b>221</b><i style="width:100%"></i></div>
+<p class="src">Average of 33 district values. A day counts if its estimated peak reaches 30°C; it does not mean the whole day is that hot.</p></div></div>
+<div class="two"><div><h3>Two different priorities</h3><p><strong>Most days:</strong> Khammam, Suryapet and Jayashankar Bhupalapally in the east, with about 254 to 263 days by mid-century.</p><p><strong>Fastest rise:</strong> Wanaparthy, Jogulamba Gadwal and Narayanpet in the south-west, each gaining about 47 to 49 days. In Wanaparthy the count goes from 162 to 211. A plan based only on today’s hottest districts would miss them.</p>
+<h3>What 30°C WBGT means</h3><p>In a widely used occupational guideline, <a href="https://www.dir.ca.gov/dosh/doshreg/Heat-illness-prevention-indoors/heat-tlv.pdf">the ACGIH screening criteria</a>, 30°C is the level for moderate work done for only a quarter to half of each hour, by healthy workers already used to the heat. It is a prompt to assess conditions on site, not a work-rest schedule.</p></div>
+<div><h3>Who can use this</h3><p>District administrations, labour departments, contractors and employers planning shaded rest areas, water, shift timing and training. Switch from District to Block to see all 588 blocks; every one shows an increase.</p>
+<h3>Repeat it</h3><ol><li>Open the <a href="https://irt.resilience.org.in/dashboard">dashboard</a> and choose Telangana.</li><li>Risk Domain: Heat Stress. Metric: Outdoor WBGT Days (≥ 30°C).</li><li>Scenario: Business as usual. Period: Mid-century.</li><li>Statistic: Median. Use both Map Modes: Absolute value for the most days, Change for the fastest rise.</li></ol>
+<h3>What it does not tell you</h3><p>These are long-term averages, not a forecast for summer 2027. Local shade, indoor heat and working hours are not included.</p></div></div></div></article>
+
+<article id="three-sites"><div class="w"><h2>Three industrial locations, three different heat futures</h2>
+<p class="lead">A company comparing places for a new plant wants to know how working conditions may change over the life of the building. This example looks up three well-known industrial areas by their coordinates. They illustrate the method; this is not a rating of any location.</p>
+<table><thead><tr><th>Days a year</th><th>Hosur</th><th>Sri City</th><th>Sanand</th></tr></thead><tbody>
+<tr><td>Outdoor WBGT ≥ 30°C, 1990–2010</td><td>13</td><td>216</td><td>225</td></tr><tr><td>Outdoor WBGT ≥ 30°C, 2040–2060</td><td><strong>42</strong></td><td><strong>241</strong></td><td><strong>252</strong></td></tr>
+<tr><td>35°C or more, 1990–2010</td><td>39</td><td>122</td><td>152</td></tr><tr><td>35°C or more, 2040–2060</td><td><strong>62</strong></td><td><strong>153</strong></td><td><strong>180</strong></td></tr></tbody></table>
+<p class="src">Business as usual, median. Values are for the block containing each site: Hosur (Tamil Nadu), Satyavedu (Andhra Pradesh) and Sanand (Gujarat).</p>
+<div class="two" style="margin-top:28px"><figure><img src="img/sites.jpg" width="2160" height="1350" alt="Dashboard showing the Sri City coordinates, a map pin and a card with 240.97 days against a baseline of 216.03"><figcaption>Enter a latitude and longitude, and the tool shows the block, its value, the baseline and the change.</figcaption></figure>
+<div><h3 style="margin-top:0">What stands out</h3><p>Hosur has by far the fewest heat-stress days, but they triple, from 13 to 42. A site that has rarely needed heat controls may need them during the life of the plant. At Sri City and Sanand, outdoor heat stress is already present for more than half the year, so it belongs in the design from the start.</p>
+<h3>Repeat it</h3><ol><li>Open the <a href="https://irt.resilience.org.in/dashboard">dashboard</a> and set the metric, scenario, period and Median.</li><li>Under Coordinate Analysis, enter the latitude, longitude and a name.</li><li>Select Show on Map and read the card.</li></ol>
+<h3>What it does not tell you</h3><p>Sites in the same block share one value. Drainage, water supply and local flooding need a separate site study.</p></div></div></div></article>
+
+<section id="method" style="padding:48px 0"><div class="w"><h2>How to read the numbers</h2><div class="two"><ul><li><strong>Projections, not forecasts.</strong> Values describe a typical year within a 20-year period, not any single year.</li><li><strong>Two futures.</strong> “Business as usual” is SSP2-4.5 and “Pessimistic” is SSP5-8.5.</li><li><strong>Baseline.</strong> Change is measured from modelled conditions in 1990–2010.</li></ul>
+<ul><li><strong>Median of many climate models.</strong> The middle value keeps one unusual model from swaying the result.</li><li><strong>Agreement.</strong> For the Punjab and Telangana findings, every model checked points the same way: 21 of 21 for cold nights and 16 of 16 for outdoor WBGT. Two models with known faults in their temperature files were left out of this check.</li></ul></div>
+<p class="src">Source: India Resilience Tool, Foundation For Resilience Actions. Values read on 25 December 2026. Maps © OpenStreetMap, © CARTO, © MapLibre.</p></div></section>
+</body></html>

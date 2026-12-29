@@ -1,4 +1,4 @@
-"""Build the city heat article from its template and the published outdoor WBGT data.
+"""Build the city heat case study from its template and the published outdoor WBGT data.
 
 The article lives in ``docs/artifacts/city_heat_article/``. Edit the wording in
 ``article.template.html``; every number there is a ``{{token}}`` filled from the
@@ -18,6 +18,7 @@ import argparse
 import json
 import re
 from concurrent.futures import ThreadPoolExecutor
+from html import escape
 from pathlib import Path
 
 import pandas as pd
@@ -33,6 +34,10 @@ SLICES = {
 }
 ARTICLE = Path("docs/artifacts/city_heat_article")
 CITIES = Path("docs/figures/wbgt_city_tiers/city_comparison.csv")
+# Example cities named in the tables: a spread of regions and of low to high values.
+TIER2_EXAMPLES = ["Guntur", "Patna", "Surat", "Lucknow", "Kochi", "Nagpur", "Jaipur", "Bhopal", "Coimbatore", "Mysuru"]
+TIER3_EXAMPLES = ["Karaikudi", "Thenali", "Ramanathapuram", "Kharagpur", "Muzaffarpur", "Akola", "Alappuzha", "Tirupati",
+                  "Hassan", "Shimla"]
 
 
 def load_cities(bundle: Path, roster: Path) -> pd.DataFrame:
@@ -90,10 +95,13 @@ def build_facts(cities: pd.DataFrame, per_model: pd.Series) -> dict[str, str]:
     for tier in (1, 2, 3):
         size = int(ok.tier.eq(tier).sum())
         facts[f"t{tier}_all"] = int(cities.tier.eq(tier).sum())
-        facts[f"t{tier}_pct_b40"] = round(100 * facts[f"t{tier}_b40"] / size)
+        facts[f"t{tier}_ok"] = size
+        for name in ("base", "b40", "p60"):
+            facts[f"t{tier}_pct_{name}"] = round(100 * facts[f"t{tier}_{name}"] / size)
     facts["t3_pct_list"] = round(100 * ok.tier.eq(3).mean())
     facts["med_rise_b40"] = facts["med_b40"] - facts["med_base"]
     facts["gap_60"] = facts["n_p60"] - facts["n_b60"]
+    facts["low_p60"] = int(ok.p60.lt(50).sum())
     facts["ratio_b40"] = round(facts["n_b40"] / facts["n_base"], 1)
     for state, frame in ok.groupby("state_name"):
         tag = re.sub(r"\W+", "_", state.lower())
@@ -110,6 +118,31 @@ def build_facts(cities: pd.DataFrame, per_model: pd.Series) -> dict[str, str]:
     return {key: str(value) for key, value in facts.items()}
 
 
+def city_rows(cities: pd.DataFrame, tier: int, names: list[str] | None = None) -> str:
+    """Static table rows for one tier, highest mid-century value first."""
+    frame = cities.dropna(subset=["base"]).loc[lambda d: d.tier.eq(tier)]
+    if names is not None:
+        frame = frame[frame.custom_name.isin(names)]
+        if sorted(frame.custom_name) != sorted(names):
+            raise ValueError(f"Tier {tier} examples must each match exactly one city with data")
+    return "\n".join(
+        f"<tr><td>{escape(r.custom_name)}<small>{escape(r.state_name)}</small></td>"
+        f"<td>{round(r.base)}</td><td>{round(r.b40)}</td><td>{round(r.p60)}</td></tr>"
+        for r in frame.sort_values("b40", ascending=False).itertuples())
+
+
+def state_bars(cities: pd.DataFrame, smallest: int = 30) -> str:
+    """Static bars: share of each State's cities at or above the line, baseline and mid-century."""
+    rows = []
+    for state, frame in cities.dropna(subset=["base"]).groupby("state_name"):
+        if len(frame) >= smallest:
+            rows.append((frame.b40.ge(LINE).mean(), state, int(frame.base.ge(LINE).sum()), int(frame.b40.ge(LINE).sum()), len(frame)))
+    return "\n".join(
+        f'<div class="st"><span>{escape(state)}</span><div><i style="width:{100 * now / size:.1f}%"></i>'
+        f'<u style="width:{100 * past / size:.1f}%"></u></div><em>{past} → {now} of {size}</em></div>'
+        for _, state, past, now, size in sorted(rows, reverse=True))
+
+
 def check_claims(cities: pd.DataFrame, facts: dict[str, str]) -> list[str]:
     """Statements in words that must still hold; a failure means the wording needs an edit."""
     ok = cities.dropna(subset=["base"]); f = lambda key: int(facts[key])
@@ -118,7 +151,15 @@ def check_claims(cities: pd.DataFrame, facts: dict[str, str]) -> list[str]:
     rise = (tier1.b40 - tier1.base)
     claims = {
         "almost all mid-century cities are Tier 3": f("t3_b40") / f("n_b40") > 0.9,
-        "small cities only somewhat more likely than Tier 2": 0 < f("t3_pct_b40") - f("t2_pct_b40") < 15,
+        "Tier 2 and Tier 3 shares are close at mid-century": abs(f("t3_pct_b40") - f("t2_pct_b40")) < 10,
+        "more than four in ten Tier 2 cities at mid-century": 40 < f("t2_pct_b40") < 50,
+        "the metros above the line at mid-century are Ahmedabad, Kolkata and New Delhi":
+            set(tier1[tier1.b40.ge(LINE)].custom_name) == {"Ahmedabad", "Kolkata", "New Delhi"},
+        "Mumbai is just below the line at mid-century": 140 <= city("Mumbai").b40 < LINE,
+        "no metro is above the line in the baseline": f("t1_base") == 0,
+        "Patna and Lucknow cross by mid-century": all(city(n).base < LINE and city(n).b40 > 160 for n in ("Patna", "Lucknow")),
+        "Shimla and Hassan stay low": ok[ok.custom_name.isin(["Shimla", "Hassan"])].p60.max() < 20,
+        "Kochi nearly doubles": 1.7 < city("Kochi").b40 / city("Kochi").base < 2,
         "Bengaluru and Pune stay below 100 days everywhere": all(city(n)[list(SLICES)].max() < 100 for n in ("Bengaluru", "Pune")),
         "Ahmedabad and Kolkata start below and cross by 2020-2040": all(city(n).base < LINE <= city(n).b20 for n in ("Ahmedabad", "Kolkata")),
         "Mumbai has the steepest Tier 1 rise": tier1.loc[rise.idxmax(), "custom_name"] == "Mumbai",
@@ -165,15 +206,17 @@ def main() -> int:
     failed = check_claims(cities, facts)
     for text in failed:
         print(f"WORDING NO LONGER HOLDS: {text}")
+    tables = {"rows_t1": city_rows(cities, 1), "rows_t2": city_rows(cities, 2, TIER2_EXAMPLES),
+              "rows_t3": city_rows(cities, 3, TIER3_EXAMPLES), "state_bars": state_bars(cities)}
     outputs = {
         "facts.json": json.dumps(facts, indent=1, ensure_ascii=False) + "\n",
         "cities.js": cities_js(cities),
-        "index.html": render((args.article / "article.template.html").read_text(encoding="utf-8"), facts),
+        "index.html": render((args.article / "article.template.html").read_text(encoding="utf-8"), facts | tables),
     }
     stale = [n for n, text in outputs.items()
              if not (args.article / n).exists() or (args.article / n).read_text(encoding="utf-8") != text]
     if args.check:
-        print("Out of date: " + ", ".join(stale) if stale else "Article is current")
+        print("Out of date: " + ", ".join(stale) if stale else "Case study is current")
         return 1 if stale or failed else 0
     if failed:
         print("Nothing written. Edit the template and the matching claim, then rebuild.")
