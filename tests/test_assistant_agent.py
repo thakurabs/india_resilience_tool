@@ -74,6 +74,35 @@ def test_a_live_view_error_does_not_lose_the_checked_answer(bundle: Path) -> Non
     assert any(s["step"] == "display_error" and "display failed" in s["traceback"] for s in answer.trace)
 
 
+def test_new_in_the_cli_starts_a_new_conversation(bundle: Path) -> None:
+    # CHG-1284 (user, 2026-12-29): typing "new" in the chat forgets the conversation without leaving the CLI.
+    from india_resilience_tool.assistant.cli import NEW_COMMANDS, start_new_conversation
+    agent, _ = _agent(bundle, [make_reply(tool_calls=[_call("place_profile", place="Nagpur")]),
+                               "Nagpur goes from 50 to 80 extreme heat days."])
+    agent.ask("Nagpur heat?")
+    assert agent.turns == 1 and agent.facts and len(agent.messages) > 1
+    session = agent.assistant.log_session
+    start_new_conversation(agent.assistant, agent)
+    assert agent.turns == 0 and not agent.facts and [m["role"] for m in agent.messages] == ["system"]
+    assert agent.assistant.log_session != session and {"new", "/new"} <= NEW_COMMANDS
+
+
+def test_the_greeting_introduces_ask_irt_and_asks_what_to_do() -> None:
+    # CHG-1284 (user, 2026-12-29): a new chat (and "new") greets the user, says what Ask IRT is and can do, and asks.
+    from rich.console import Console
+
+    from india_resilience_tool.assistant.about import RECORDS
+    from india_resilience_tool.assistant.cli import GREETING, show_greeting
+    assert "Foundation for Resilience Actions (FRA)" in RECORDS["official"].text and "(FRA)" in GREETING
+    assert "not a risk score" in RECORDS["about_limits"].text and "not overall risk" in GREETING
+    assert "What would you like to do?" in GREETING and not any(ch.isdigit() for ch in GREETING.replace("35", ""))
+    for styled in (True, False):
+        console = Console(record=True, width=100, color_system="truecolor" if styled else None)
+        show_greeting(console, styled)
+        text = console.export_text()
+        assert "Hello, I'm Ask IRT" in text and "What would you like to do?" in text and "**" not in text
+
+
 def test_two_failed_replies_fall_back_to_the_code_finding(bundle: Path) -> None:
     agent, _ = _agent(bundle, [make_reply(tool_calls=[_call("place_profile", place="Nagpur")]),
                                "Nagpur: 123 days.", "Nagpur: 456 days."])

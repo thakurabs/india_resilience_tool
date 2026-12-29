@@ -365,6 +365,12 @@ the scenes (steps, timings, context meters, notes) is grey. The model's stream s
 cleared when the call ends, so a reply is not printed twice; captured or piped stderr keeps the full labelled
 stream.
 
+Since CHG-1284 the chat greets you: Ask IRT says what it is (built in-house by FRA), what it can do and what it
+does not do, and asks what you would like to do. The greeting is written by code from the reviewed About IRT
+records and is not part of the model's history. Type `new` (or `/new`) to start a new conversation without leaving
+the CLI: the history, earlier results and allowed numbers are forgotten, the conversation log starts a new session,
+and the greeting is shown again. `exit`, `quit` or an empty line end the chat.
+
 **Ask IRT in its own terminal profile (CHG-1198, Windows Terminal).** To keep the hologram in the background, add
 an "Ask IRT" profile whose background picture is the splash, shown faint, with the chat scrolling over it (nothing
 is drawn at start-up in this profile). The installer writes one fragment file and leaves your `settings.json` alone:

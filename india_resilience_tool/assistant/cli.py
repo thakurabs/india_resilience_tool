@@ -29,6 +29,7 @@ import os
 import subprocess
 import sys
 import threading
+import uuid
 from pathlib import Path
 from dataclasses import asdict
 from typing import Any, Optional
@@ -62,6 +63,44 @@ THEME = Theme({"markdown.h1": f"bold {SKY}", "markdown.h2": f"bold {SKY}", "mark
                "markdown.strong": f"bold {BRIGHT}", "markdown.item.bullet": SKY, "markdown.item.number": SKY,
                "markdown.paragraph": BRIGHT, "markdown.text": BRIGHT, "markdown.code": SUN,
                "markdown.link": SKY, "markdown.hr": QUIETER})
+
+
+#: CHG-1284: what typed alone in the chat starts a new conversation (and what ends the chat).
+NEW_COMMANDS = frozenset({"new", "/new"})
+EXIT_COMMANDS = frozenset({"", "exit", "quit"})
+
+
+#: CHG-1284 (user, 2026-12-29): shown when a chat starts and after "new". Written by code from the reviewed About IRT
+#: records (``about.RECORDS``: about, official, about_limits, advice); display only, never in the model's history,
+#: so the assistant behaves as in the evaluated runs.
+GREETING = (
+    "Hello, I'm **Ask IRT**, the assistant for the India Resilience Tool (IRT), developed in-house by the Foundation "
+    "for Resilience Actions (FRA).\n\n"
+    "I answer questions from IRT's published climate-hazard data for India's states and union territories, districts "
+    "and blocks: heat, humid heat and heat stress at work, cold, rain, drought, river flooding and sea level. I can:\n\n"
+    "- show how a hazard changes over time in a place\n"
+    "- compare places, or rank the districts or blocks of an area\n"
+    "- give a place's profile across the main hazards\n"
+    "- explain what a measure means and where the data comes from\n\n"
+    "I describe hazards, not overall risk, and I don't give advice on what to do.\n\n"
+    "**What would you like to do?** For example: *How will days at or above 35 °C change in Nagpur district?*")
+
+
+def show_greeting(console: Console, styled: bool) -> None:
+    """Print the greeting (CHG-1284): in the Ask IRT box in colour terminals, as plain text otherwise."""
+    if styled:
+        console.print(Panel(Markdown(GREETING), title=Text(" Ask IRT ", style=f"bold black on {SKY}"),
+                            title_align="left", border_style=SKY, box=box.ROUNDED, padding=(1, 2)))
+    else:
+        console.print(GREETING.replace("**", "").replace("*", ""))
+
+
+def start_new_conversation(assistant: Assistant, agent: Any = None) -> None:
+    """Forget the conversation so far (CHG-1284): the agent's history, results and numbers, and a new log session,
+    so the conversation log does not number the new turns as later turns of the old conversation."""
+    if agent is not None:
+        agent.reset()
+    assistant.log_session = uuid.uuid4().hex
 
 
 def _format_table(table: dict) -> str:
@@ -525,7 +564,8 @@ def main(argv: Optional[list[str]] = None) -> int:
         out.print(Text(assistant.sources_report(), style=QUIETER if styled else "dim"))  # bundle and daily series read (CHG-1046)
         out.print(Text(f"Model {args.model}, thinking {args.think}, context window {num_ctx:,} tokens"
                        + (", tool-using agent (N2 phase 0)" if args.agent else "") + ". "
-                       "Type exit or an empty line to quit.", style=QUIETER if styled else "dim"))
+                       "Type new for a new conversation, exit or an empty line to quit.",
+                       style=QUIETER if styled else "dim"))
 
     def show_image(answer: Answer) -> None:
         """Save the answer's charts as images when --charts asks for them, and say where (CHG-1277, CHG-1282)."""
@@ -554,6 +594,8 @@ def main(argv: Optional[list[str]] = None) -> int:
     if args.chat:
         previous = None
         pending = None
+        out.print()
+        show_greeting(out, styled)  # CHG-1284
         while True:
             try:
                 out.print()
@@ -561,8 +603,15 @@ def main(argv: Optional[list[str]] = None) -> int:
                                      if styled else "You: ").strip()
             except EOFError:
                 return 0
-            if question.lower() in {"", "exit", "quit"}:
+            if question.lower() in EXIT_COMMANDS:
                 return 0
+            if question.lower() in NEW_COMMANDS:  # CHG-1284
+                start_new_conversation(assistant, agent)
+                previous = pending = None
+                out.print(Text("  New conversation: nothing from before is kept.", style=QUIET if styled else ""))
+                out.print()
+                show_greeting(out, styled)
+                continue
             # A reply to a clarification resumes the original question (R2-P02, CHG-0874).
             try:
                 answer = answer_one(question, previous, pending)
