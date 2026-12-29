@@ -190,3 +190,28 @@ def test_the_rewrite_step_has_a_title() -> None:
     # raised a TypeError in the live view and the turn ended "Sorry, something went wrong".
     assert step_title({"step": "agent", "attempt": "rewrite", "seconds": 8.0}) == "Agent, rewrite · 8.0 s"
     assert step_lines({"step": "agent", "attempt": "rewrite"}, detail=False) == ["> Agent, rewrite"]
+
+
+def test_tool_results_model_output_and_tool_calls_are_shown_in_full() -> None:
+    # CHG-1285 (user, 2026-12-29): every intermediate step in full: the tool result the model received, each tool
+    # call with its arguments, and everything the model wrote, line by line and never cut.
+    long_label = "x" * 900
+    tool = {"step": "tool", "name": "find_places", "arguments": {"names": ["Vizag"]},
+            "result": {"results": [{"query": "Vizag", "status": "not_found", "note": long_label}]}}
+    text = "\n".join(step_lines(tool))
+    assert "result sent to the model:" in text and '"status": "not_found"' in text and long_label in text
+    agent = {"step": "agent", "attempt": 1, "tool_calls": [{"name": "find_places", "arguments": {"names": ["Vizag"]}}],
+             "model_output": "First line.\nSecond line."}
+    lines = step_lines(agent)
+    assert '      - find_places {"names": ["Vizag"]}' in lines
+    assert lines[-3:] == ["    model wrote:", "      First line.", "      Second line."]
+
+
+def test_a_collapsed_stream_still_shows_the_model_output_in_the_step() -> None:
+    # CHG-1285: in a terminal the stream line is cleared when the call ends, so the step must show the output.
+    from rich.console import Console
+    view = LiveView(stream=True, console=Console(record=True, width=120), collapse=True)
+    texts = [t.plain for t in view.step_texts({"step": "agent", "attempt": 1, "model_output": "The draft reply."})]
+    assert any("The draft reply." in t for t in texts)
+    view = LiveView(stream=True, console=Console(record=True, width=120), collapse=False)
+    assert not any("The draft reply." in t.plain for t in view.step_texts({"step": "agent", "model_output": "The draft reply."}))

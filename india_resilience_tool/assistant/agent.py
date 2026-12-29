@@ -485,11 +485,13 @@ class ToolAgent:
         started = time.perf_counter()
         trace: list[dict[str, Any]] = []
 
-        def step(record: dict[str, Any]) -> None:
+        def step(record: dict[str, Any], view: Optional[dict[str, Any]] = None) -> None:
+            # CHG-1285: ``view`` holds what only the live view shows (the model's full output and tool calls, the
+            # tool result the model received); the trace, conversation log and persona records stay as they were.
             trace.append(record)
             if on_step is not None:
                 try:
-                    on_step(record)
+                    on_step({**record, **view} if view else record)
                 except Exception:  # CHG-1283: a live-view error must not lose the answer (CLI, 2026-12-29)
                     trace.append({"step": "display_error", "traceback": traceback.format_exc()})
 
@@ -541,7 +543,7 @@ class ToolAgent:
             interface=f"{self.assistant.interface}-agent", setup_extra=self.stamp())
         return answer
 
-    def _converse(self, question: str, outcomes: list[ToolOutcome], step: Callable[[dict[str, Any]], None],
+    def _converse(self, question: str, outcomes: list[ToolOutcome], step: Callable[..., None],
                   trace: list[dict[str, Any]], started: float) -> str:
         """Let the model call tools until it writes a reply; the reply is added to the history and returned.
 
@@ -553,7 +555,9 @@ class ToolAgent:
             reply = self.model.chat(self.messages, tools=None if over else self.tools)
             self._last_stop = reply.stop_reason
             step({"step": "agent", "attempt": len([t for t in trace if t["step"] == "agent"]) + 1,
-                  **reply.trace_metrics(), "tool_calls": [c["name"] for c in reply.tool_calls]})
+                  **reply.trace_metrics(), "tool_calls": [c["name"] for c in reply.tool_calls]},
+                 {"tool_calls": [{"name": c["name"], "arguments": c["arguments"]} for c in reply.tool_calls],
+                  "model_output": reply.text})
             self._context_warning(step, reply)
             if not reply.tool_calls or over:
                 self.messages.append({"role": "assistant", "content": reply.text})
@@ -578,11 +582,12 @@ class ToolAgent:
                 step({"step": "tool", "name": outcome.name, "arguments": outcome.arguments,
                       "seconds": round(time.perf_counter() - tool_started, 2),
                       **({"errors": [outcome.error]} if outcome.error else {}),
-                      **({"traceback": outcome.debug} if outcome.debug else {})})
+                      **({"traceback": outcome.debug} if outcome.debug else {})},
+                     {"result": outcome.payload})  # CHG-1285: what the model received, in the live view
                 self.messages.append({"role": "tool", "tool_name": outcome.name,
                                       "content": json.dumps(outcome.payload, ensure_ascii=False, default=str)})
 
-    def _context_warning(self, step: Callable[[dict[str, Any]], None], reply: Optional[ModelReply] = None) -> None:
+    def _context_warning(self, step: Callable[..., None], reply: Optional[ModelReply] = None) -> None:
         """Record once per turn when the conversation nears the model's window (CHG-1241).
 
         Uses the larger of the history estimate and, after a call, the server's prompt token count (which can
@@ -663,7 +668,7 @@ class ToolAgent:
             record["flagged_sentences"] = unsupported_claims(text)
         return record
 
-    def _check_reply(self, text: str, outcomes: list[ToolOutcome], step: Callable[[dict[str, Any]], None], *,
+    def _check_reply(self, text: str, outcomes: list[ToolOutcome], step: Callable[..., None], *,
                      question: str = "", trace: Optional[list[dict[str, Any]]] = None,
                      started: Optional[float] = None) -> tuple[str, list[str], list[str]]:
         """Guardrail 1: check the reply; send it back once; return (text, bad numbers, problems left).
@@ -690,7 +695,7 @@ class ToolAgent:
         else:
             reply = self.model.chat(self.messages, tools=None)
             self._last_stop = reply.stop_reason
-            step({"step": "agent", "attempt": "rewrite", **reply.trace_metrics()})
+            step({"step": "agent", "attempt": "rewrite", **reply.trace_metrics()}, {"model_output": reply.text})
             text = strip_bracketed_codes(reply.text.strip())
             self.messages.append({"role": "assistant", "content": reply.text})
         # The failed draft and the check message leave the history; tool results and the rewrite stay.

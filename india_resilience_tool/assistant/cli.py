@@ -135,7 +135,7 @@ def trace_lines(answer: Answer) -> list[str]:
         if step["step"] in ("task", "metrics") and step.get("errors"):
             raw = {k: v for k, v in (step.get("raw") or {}).items() if v not in (None, [], "")}
             parts += [f"  plan attempt {step['attempt']} rejected: {'; '.join(step['errors'])}",
-                      f"    proposed: {json.dumps(raw, ensure_ascii=False)[:400]}"]
+                      f"    proposed: {json.dumps(raw, ensure_ascii=False)}"]  # CHG-1285: in full
         if step["step"] == "explain" and step.get("problems"):
             parts += [f"  explanation attempt {step['attempt']} rejected: {' '.join(step['problems'])}"]
     if answer.plan:
@@ -389,8 +389,10 @@ class LiveView:
         warning = False
         in_output = False
         for line in lines[1:]:
-            if line == "    model output:":
-                if self.stream:
+            if line in ("    model output:", "    model wrote:"):
+                # CHG-1285: a collapsed stream is cleared when the call ends, so the output is shown here; only a
+                # stream left on screen (not collapsed) already shows it.
+                if self.stream and not self.collapse:
                     break  # already streamed, not repeated
                 in_output = True
             stripped = line.strip()

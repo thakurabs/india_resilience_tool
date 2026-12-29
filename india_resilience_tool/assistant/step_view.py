@@ -69,7 +69,7 @@ def step_lines(step: dict[str, Any], *, detail: bool = True) -> list[str]:
     lines = [f"> {step_title(step)}"]
     if not detail:
         return lines
-    shown = {"step", "attempt", "seconds", "think", "raw", "model_metrics"}
+    shown = {"step", "attempt", "seconds", "think", "raw", "model_metrics", "model_output", "result"}
     for key, label in (("errors", "Sent back because"), ("problems", "Problems found"),
                        ("unverified", "Numbers not found in the result"), ("error", "Error")):
         if step.get(key):
@@ -81,10 +81,25 @@ def step_lines(step: dict[str, Any], *, detail: bool = True) -> list[str]:
     if metrics := step.get("model_metrics"):
         lines.append("    model server: " + ", ".join(f"{k.replace('_', ' ')} {v:g}" if isinstance(v, (int, float))
                                                     else f"{k.replace('_', ' ')} {v}" for k, v in metrics.items()))
+    calls = step.get("tool_calls")
+    if isinstance(calls, list) and any(isinstance(c, dict) for c in calls):  # CHG-1285: each call in full
+        shown.add("tool_calls")
+        lines.append("    tool calls:")
+        lines += [f"      - {c.get('name')} {json.dumps(c.get('arguments'), ensure_ascii=False, default=str)}"
+                  for c in calls if isinstance(c, dict)]
     for key, value in step.items():
         if key not in shown and value not in (None, [], {}, ""):
             text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, default=str)
             lines.append(f"    {key.replace('_', ' ')}: {text}")
+    # CHG-1285 (user, 2026-12-29: every intermediate step in full, nothing cut or merged): the model's whole output
+    # and the whole tool result the model received, line by line.
+    if step.get("model_output"):
+        lines.append("    model wrote:")
+        lines += ["      " + line for line in str(step["model_output"]).splitlines()]
+    if step.get("result") is not None:
+        result = json.dumps(step["result"], indent=2, ensure_ascii=False, default=str)
+        lines.append("    result sent to the model:")
+        lines += ["      " + line for line in result.splitlines()]
     if step.get("raw") is not None:
         raw = step["raw"] if isinstance(step["raw"], str) else json.dumps(step["raw"], indent=2, ensure_ascii=False,
                                                                            default=str)

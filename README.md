@@ -371,6 +371,12 @@ records and is not part of the model's history. Type `new` (or `/new`) to start 
 the CLI: the history, earlier results and allowed numbers are forgotten, the conversation log starts a new session,
 and the greeting is shown again. `exit`, `quit` or an empty line end the chat.
 
+Since CHG-1285 the live steps (`--steps full`, the default) show every intermediate step in full: each tool call the
+model asked for with its arguments, the whole result each tool sent to the model (indented JSON), and everything the
+model wrote at each call, including drafts the checks sent back. Nothing is cut or merged; in a colour terminal the
+collapsed stream line is cleared, so each step repeats the model's output. These extras are shown live only; the
+trace, the conversation log and the persona records keep their form.
+
 **Ask IRT in its own terminal profile (CHG-1198, Windows Terminal).** To keep the hologram in the background, add
 an "Ask IRT" profile whose background picture is the splash, shown faint, with the chat scrolling over it (nothing
 is drawn at start-up in this profile). The installer writes one fragment file and leaves your `settings.json` alone:

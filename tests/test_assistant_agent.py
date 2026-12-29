@@ -103,6 +103,21 @@ def test_the_greeting_introduces_ask_irt_and_asks_what_to_do() -> None:
         assert "Hello, I'm Ask IRT" in text and "What would you like to do?" in text and "**" not in text
 
 
+def test_the_live_view_sees_tool_results_but_the_trace_does_not_grow(bundle: Path) -> None:
+    # CHG-1285: the live view gets each tool result and the model's whole output; the trace (conversation log,
+    # persona records, replay fixtures) keeps its form.
+    agent, _ = _agent(bundle, [make_reply(tool_calls=[_call("place_profile", place="Nagpur")]),
+                               "Nagpur goes from 50 to 80 extreme heat days."])
+    seen: list[dict] = []
+    answer = agent.ask("Nagpur heat?", on_step=seen.append)
+    tool_view = next(s for s in seen if s["step"] == "tool")
+    assert tool_view["result"]["finding"].startswith("For Nagpur, Alpha")
+    first = next(s for s in seen if s["step"] == "agent")
+    assert first["tool_calls"] == [{"name": "place_profile", "arguments": {"place": "Nagpur"}}]
+    assert not any("result" in s or "model_output" in s for s in answer.trace)
+    assert next(s for s in answer.trace if s["step"] == "agent")["tool_calls"] == ["place_profile"]
+
+
 def test_two_failed_replies_fall_back_to_the_code_finding(bundle: Path) -> None:
     agent, _ = _agent(bundle, [make_reply(tool_calls=[_call("place_profile", place="Nagpur")]),
                                "Nagpur: 123 days.", "Nagpur: 456 days."])
