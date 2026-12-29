@@ -13,6 +13,7 @@ case study; the city WBGT study comes first). It is a living document. The wordi
 | `article.template.html` | **Edit this one.** The text, with `{{token}}` in place of each IRT number |
 | `index.html`, `cities.js`, `facts.json` | Generated; do not edit. `facts.json` lists every available token and its value |
 | `india.js` | Generated: State outlines and city positions for the map. Rebuild only if the boundaries or city list change, by adding `--map D:/projects/irt_data/states_4326.geojson` to the build command. Andaman and Nicobar Islands and Lakshadweep are enlarged |
+| `city_heat_case_study_for_website.html` | Generated: **the one file to send to the website vendor.** Same page with data, map and image inside; always light; links open in a new tab. Only the Outfit font loads from Google Fonts |
 | `img/patna.jpg` | Guest screenshot of dev.resilience.org.in (2026-12-26, Mean). Retake it by hand when the data or the app changes |
 
 ## Update it

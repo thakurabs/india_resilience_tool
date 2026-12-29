@@ -15,6 +15,7 @@ Cities whose block has no published value stay null and are never counted as zer
 from __future__ import annotations
 
 import argparse
+import base64
 import json
 import re
 from concurrent.futures import ThreadPoolExecutor
@@ -26,6 +27,7 @@ import pandas as pd
 from india_resilience_tool.utils.naming import normalize_name
 
 SLUG = "wbgt_outdoor_route_b_days_ge_32"
+STANDALONE = "city_heat_case_study_for_website.html"
 LINE = 150  # days a year, about five months; a display choice, not a medical limit
 SLICES = {
     "base": ("historical", 1990, 2010),
@@ -232,6 +234,25 @@ def cities_js(cities: pd.DataFrame) -> str:
             + ", ".join(f"{s} {a}-{b}" for s, a, b in SLICES.values()) + f"]; null = no data */\nconst CITIES=[\n{body}\n];\n")
 
 
+def standalone(page: str, article: Path, scripts: dict[str, str]) -> str:
+    """One self-contained file for the website vendor: data, map and image inside the page.
+
+    Always light, like the website; links open in a new tab so they work inside a frame.
+    """
+    def swap(text: str, old: str, new: str) -> str:
+        if text.count(old) != 1:
+            raise ValueError(f"Expected exactly one {old!r} in the page")
+        return text.replace(old, new)
+
+    for name, code in scripts.items():
+        page = swap(page, f'<script src="{name}"></script>', f"<script>\n{code}</script>")
+    image = base64.b64encode((article / "img" / "patna.jpg").read_bytes()).decode("ascii")
+    page = swap(page, 'src="img/patna.jpg"', f'src="data:image/jpeg;base64,{image}"')
+    page = re.sub(r'<meta name="claude:search" content="([^"]*)">', r'<meta name="description" content="\1">', page)
+    page = swap(page, '<html lang="en">', '<html lang="en" data-theme="light">')
+    return swap(page, '<meta charset="utf-8">', '<meta charset="utf-8"><base target="_blank">')
+
+
 def main() -> int:
     """Build the article, or with ``--check`` report whether it is current."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -255,6 +276,8 @@ def main() -> int:
     }
     if args.map:
         outputs["india.js"] = india_js(args.map, args.cities)
+    map_js = outputs.get("india.js") or (args.article / "india.js").read_text(encoding="utf-8")
+    outputs[STANDALONE] = standalone(outputs["index.html"], args.article, {"cities.js": outputs["cities.js"], "india.js": map_js})
     stale = [n for n, text in outputs.items()
              if not (args.article / n).exists() or (args.article / n).read_text(encoding="utf-8") != text]
     if args.check:
