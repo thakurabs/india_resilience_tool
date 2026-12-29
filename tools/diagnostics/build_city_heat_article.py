@@ -34,7 +34,7 @@ SLICES = {
 }
 ARTICLE = Path("docs/artifacts/city_heat_article")
 CITIES = Path("docs/figures/wbgt_city_tiers/city_comparison.csv")
-# Example cities named in the tables: a spread of regions and of low to high values.
+# Example cities named in the charts: a spread of regions and of low to high values.
 TIER2_EXAMPLES = ["Guntur", "Patna", "Surat", "Lucknow", "Kochi", "Nagpur", "Jaipur", "Bhopal", "Coimbatore", "Mysuru"]
 TIER3_EXAMPLES = ["Karaikudi", "Thenali", "Ramanathapuram", "Kharagpur", "Muzaffarpur", "Akola", "Alappuzha", "Tirupati",
                   "Hassan", "Shimla"]
@@ -116,19 +116,6 @@ def build_facts(cities: pd.DataFrame, per_model: pd.Series) -> dict[str, str]:
     facts.update(m_n=len(per_model), m_low=int(per_model.min()), m_high=int(per_model.max()),
                  m_high_name=per_model.index[-1], m_second=int(per_model.iloc[-2]))
     return {key: str(value) for key, value in facts.items()}
-
-
-def city_rows(cities: pd.DataFrame, tier: int, names: list[str] | None = None) -> str:
-    """Static table rows for one tier, highest mid-century value first."""
-    frame = cities.dropna(subset=["base"]).loc[lambda d: d.tier.eq(tier)]
-    if names is not None:
-        frame = frame[frame.custom_name.isin(names)]
-        if sorted(frame.custom_name) != sorted(names):
-            raise ValueError(f"Tier {tier} examples must each match exactly one city with data")
-    return "\n".join(
-        f"<tr><td>{escape(r.custom_name)}<small>{escape(r.state_name)}</small></td>"
-        f"<td>{round(r.base)}</td><td>{round(r.b40)}</td><td>{round(r.p60)}</td></tr>"
-        for r in frame.sort_values("b40", ascending=False).itertuples())
 
 
 def heat_class(days: float) -> int:
@@ -259,18 +246,13 @@ def main() -> int:
     failed = check_claims(cities, facts)
     for text in failed:
         print(f"WORDING NO LONGER HOLDS: {text}")
-    tables = {"rows_t1": city_rows(cities, 1), "rows_t2": city_rows(cities, 2, TIER2_EXAMPLES),
-              "rows_t3": city_rows(cities, 3, TIER3_EXAMPLES), "state_bars": state_bars(cities),
-              "range_t1": range_rows(cities, 1), "range_t2": range_rows(cities, 2, TIER2_EXAMPLES),
+    tables = {"state_bars": state_bars(cities), "range_t1": range_rows(cities, 1), "range_t2": range_rows(cities, 2, TIER2_EXAMPLES),
               "range_t3": range_rows(cities, 3, TIER3_EXAMPLES)}
     outputs = {
         "facts.json": json.dumps(facts, indent=1, ensure_ascii=False) + "\n",
         "cities.js": cities_js(cities),
         "index.html": render((args.article / "article.template.html").read_text(encoding="utf-8"), facts | tables),
     }
-    preview = args.article / "preview.template.html"
-    if preview.exists():
-        outputs["preview.html"] = render(preview.read_text(encoding="utf-8"), facts | tables)
     if args.map:
         outputs["india.js"] = india_js(args.map, args.cities)
     stale = [n for n, text in outputs.items()

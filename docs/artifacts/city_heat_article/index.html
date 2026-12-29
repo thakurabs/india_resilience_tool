@@ -1,122 +1,69 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Extreme heat in Indian cities</title>
-<meta name="claude:search" content="Case study of outdoor heat stress in 1,000 Tier 1, Tier 2 and Tier 3 Indian cities, written for general readers. It covers the question, the method, findings for each tier, what they mean and their limits. It has an interactive figure with one dot per city, a city search, charts by State and city tier, and notes on method.">
+<meta name="claude:search" content="Case study of outdoor heat stress in 1,000 Tier 1, Tier 2 and Tier 3 Indian cities. It opens with an interactive figure of one dot per city and has a map of India, charts for each tier, a drawing that explains WBGT, and advice cards.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#14110f);--ink:light-dark(#30495c,#dbe5ec);--head:light-dark(#225776,#a9d2ec);--soft:light-dark(#4a6375,#a9bac6);--panel:light-dark(#f3f9fd,#1b252c);--line:light-dark(#d4e6f1,#33424c);--red:light-dark(#b00026,#ff7a6b);--band:light-dark(#fdf1e3,#241b15);--blue:light-dark(#116b9b,#86c5ea);--mute:light-dark(#aab2ba,#6b625b)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10181f);--ink:light-dark(#30495c,#d6e2ea);--head:light-dark(#0453a2,#8cc4f2);--soft:light-dark(#4a5e75,#a7b8c5);--line:light-dark(#d4e6f1,#2c3e4a);--sand:light-dark(#f8f8f6,#151f27);--panel:light-dark(#f6fafd,#18242d);--edge:light-dark(#bddbf0,#30495a);--gold:#d2b450;--track:light-dark(#e6edf2,#263641);--land:light-dark(#e9eef2,#22313b);--h0:#ffffcc;--h1:#fedd7f;--h2:#fd9c42;--h3:#f23924;--h4:#b00026}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.72 Outfit,'Segoe UI',sans-serif;overflow-x:clip}
-.t{max-width:776px;margin:auto;padding:0 20px}.wide{max-width:1140px;margin:auto;padding:0 20px}
-header{padding:56px 0 8px}h1,h2,h3{color:var(--head);font-weight:600;line-height:1.22;text-wrap:balance}h1{font-size:clamp(34px,5.2vw,49px);letter-spacing:-.034em;margin:0 0 18px}.dek{font-size:18.4px;line-height:1.55;margin:0 0 14px}.by{font-size:15px;color:var(--soft)}
-h2{font-size:27px;margin:40px 0 15px}h3{font-size:18.4px;margin:27px 0 10px}p{margin:0 0 13px}a{color:var(--blue);font-weight:600;text-decoration:none}a:hover{text-decoration:underline}li{margin:0 0 8px}ul{padding-left:22px}
-.fig{background:var(--band);padding:32px 0;margin:36px 0}.fig p{font-size:15px;color:var(--soft);margin:10px 0 0;max-width:80ch}
-.ctl{display:flex;flex-wrap:wrap;gap:12px 20px;margin:14px 0 18px}.ctl label{font-size:15px;display:grid;gap:4px;flex:1 1 220px}select,input{font:16px Outfit,'Segoe UI',sans-serif;height:44px;padding:0 12px;border:1px solid var(--mute);background:var(--bg);color:var(--ink);width:100%}
-:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
-.pair{display:grid;grid-template-columns:1fr 1fr;gap:28px}.pair>div{text-align:center}.pair b{display:block;font-size:clamp(40px,6vw,56px);font-weight:600;color:var(--head);line-height:1}.pair svg{width:100%;height:auto;display:block;margin-top:8px}.pair span{font-size:15px;color:var(--soft)}#n1{color:var(--red)}
-circle.c{stroke:#8a8475;stroke-width:.0018}circle.on{stroke:#0b559f;stroke-width:.016;r:.03px}
-circle.hov{stroke:var(--ink);stroke-width:.012;r:.027px}svg text{pointer-events:none}
-#tip{position:fixed;z-index:9;pointer-events:none;background:var(--ink);color:var(--bg);font-size:15px;line-height:1.3;padding:6px 10px;border-radius:4px;white-space:nowrap}#tip[hidden]{display:none}
-svg text{font:600 .05px Outfit,sans-serif;fill:var(--ink);text-anchor:middle;paint-order:stroke;stroke:var(--band);stroke-width:.03}
-.key{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;margin-top:14px}.key i{display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:6px;vertical-align:-2px;border:1px solid #8a8475}
-#out{min-height:56px;font-size:16px;color:var(--ink);margin-top:14px}
-.st{display:grid;grid-template-columns:130px 1fr 118px;gap:12px;align-items:center;margin:0 0 9px;font-size:16px}.st div{position:relative;height:18px;background:light-dark(#eceef0,#2c2622)}.st i{position:absolute;inset:0 auto 0 0;background:var(--red)}.st u{position:absolute;inset:0 auto 0 0;background:var(--ink)}.st em{font-style:normal;font-variant-numeric:tabular-nums;text-align:right;font-size:15px}
-.src{font-size:15px;color:var(--soft)}table{width:100%;border-collapse:collapse;font-size:15px;line-height:1.35;margin:8px 0 10px}th,td{text-align:right;padding:9px 6px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}th{font-weight:600;color:var(--head);background:var(--panel);vertical-align:bottom}th:first-child,td:first-child{text-align:left}td:last-child{font-weight:600}
-figure{margin:28px 0}img{width:100%;height:auto;display:block;border:1px solid var(--line)}figcaption{font-size:15px;line-height:1.55;margin-top:14px}
-.m{border-top:1px solid var(--line);margin-top:56px;padding:8px 0 60px}
-@media(min-width:641px){.t p,.t li,.t dd,figcaption{text-align:justify;hyphens:auto;hyphenate-limit-chars:9 4 4}header p,.nums,.src{text-align:start!important}}
-@media(max-width:640px){.pair{grid-template-columns:minmax(0,1fr);gap:32px}.st{grid-template-columns:96px 1fr 84px;font-size:14px}.st em{font-size:13px}th,td{padding:8px 3px;font-size:14px}}
-.tag{font-size:16px;font-weight:500;color:var(--soft);margin:0 0 10px}
-.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin:28px 0 12px}.nums div{border-top:4px solid var(--red);padding-top:10px;font-size:16px;line-height:1.4}.nums div:first-child{border-color:var(--mute)}.nums b{display:block;font-size:clamp(38px,6vw,49px);font-weight:600;color:var(--head);line-height:1.1}
-.steps{padding-left:22px}td small{display:block;font-size:13.1px;color:var(--soft);font-weight:400}.fig h3{margin-top:0}
-dl{margin:0}dt{font-weight:600;color:var(--head);margin-top:12px}dd{margin:0}
-@media(max-width:640px){.nums{grid-template-columns:1fr;gap:14px}}
+/* One grid for the whole page: headings left, content right, same outer edges everywhere. */
+.w,.s{max-width:1160px;margin:auto;padding:0 20px}.s{display:grid;grid-template-columns:300px minmax(0,1fr);gap:0 44px;padding-top:52px}.s>div>:first-child{margin-top:0}main{padding-bottom:64px}.s>h2{position:sticky;top:28px;align-self:start}
+h1,h2,h3{color:var(--head);font-weight:600;line-height:1.22;text-wrap:balance}h1{font-size:clamp(34px,4.4vw,40px);letter-spacing:-.03em;margin:0}h2{font-size:27px;margin:-4px 0 0}h3{font-size:18.4px;margin:27px 0 10px}
+p{margin:0 0 13px}a{color:var(--head);font-weight:600;text-decoration:none}a:hover{text-decoration:underline}li{margin:0 0 8px}ul,ol{padding-left:22px}:focus-visible{outline:3px solid var(--head);outline-offset:2px}
+.src{font-size:15px;line-height:1.55;color:var(--soft)}figcaption{font-size:15px;line-height:1.55;margin-top:14px}
+@media(min-width:641px){.s p,.s li,.s dd{text-align:justify;hyphens:auto;hyphenate-limit-chars:9 4 4}.s .src,.cards p,.geo p{text-align:start}}
+.hero{background:var(--sand);padding:48px 0 40px}.hero .w{display:grid;grid-template-columns:300px minmax(0,1fr);gap:44px;align-items:center}.hero h1::after{content:"";display:block;width:90px;height:4px;background:var(--gold);margin:20px 0}
+.tag{font-weight:500;color:var(--soft);margin:0 0 10px}.dek{font-size:18.4px;line-height:1.55}.by{font-size:15px;color:var(--soft);margin:18px 0 0}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:24px}.pair>div{text-align:center}.pair b{display:block;font-size:clamp(44px,5vw,64px);font-weight:600;line-height:1;font-variant-numeric:tabular-nums;color:var(--soft)}.pair #n1{color:light-dark(#b00026,#ff7a6b)}.pair span{font-size:15px;color:var(--soft);display:block;line-height:1.4;margin:4px auto 0;max-width:290px;text-wrap:balance}.pair>div>span{min-height:2.8em}.pair svg{width:100%;height:auto;display:block;margin-top:8px}
+circle.c{stroke:#8a8475;stroke-width:.0018}svg.map circle.c{stroke:#5d5648;stroke-width:.35}circle.c{transition:fill .8s}circle.on{stroke:#0453a2;stroke-width:.016;r:.03px}circle.hov{stroke:light-dark(#14283a,#fff);stroke-width:.012;r:.027px}svg.map circle.on,svg.map circle.hov{stroke:light-dark(#14283a,#fff);stroke-width:1.8;r:6px}
+.pair svg text{font:600 .062px Outfit,sans-serif;fill:var(--ink);text-anchor:middle;paint-order:stroke;stroke:var(--sand);stroke-width:.03;pointer-events:none}
+#tip{position:fixed;z-index:9;pointer-events:none;background:#14283a;color:#fff;font-size:15px;line-height:1.3;padding:6px 10px;border-radius:6px;white-space:nowrap}#tip[hidden]{display:none}
+.key{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;margin-top:12px}.key i{display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:6px;vertical-align:-2px;border:1px solid #8a8475}
+.ctl{display:flex;flex-wrap:wrap;gap:12px 20px;margin:18px 0 0}.ctl label{font-size:15px;display:grid;gap:4px;flex:1 1 220px}select,input{font:16px Outfit,'Segoe UI',sans-serif;height:44px;padding:0 14px;border:1px solid var(--edge);border-radius:8px;background:var(--bg);color:var(--ink);width:100%}#out{margin:12px 0 0;min-height:54px}
+.feel{display:grid;grid-template-columns:1fr 200px 1fr;gap:20px;align-items:center;background:var(--panel);border:1px solid var(--edge);border-radius:16px;padding:26px 22px;margin:18px 0 24px}.feel>div{display:grid;gap:26px}.feel section{display:grid;grid-template-columns:42px 1fr;gap:10px;align-items:start}.feel section svg{width:42px;height:42px;display:block}.feel>svg{width:100%;height:auto}.feel strong{display:block;color:var(--head);font-weight:600;line-height:1.3}.feel p{font-size:15px;line-height:1.45;margin:2px 0 0;text-align:start!important}
+.geo{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:28px;align-items:center;margin:20px 0 0}.map{width:100%;height:auto;display:block}.map path{fill:var(--land);stroke:light-dark(#b9c7d1,#3d525f);stroke-width:.8}
+.seg{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}.seg button{font:500 14.5px Outfit,'Segoe UI',sans-serif;min-height:44px;padding:8px 14px;border:1px solid var(--head);border-radius:30px;background:none;color:var(--head);cursor:pointer}.seg button[aria-pressed=true]{background:light-dark(#0453a2,#8cc4f2);color:light-dark(#fff,#10181f)}
+.st{display:grid;grid-template-columns:104px 1fr 92px;gap:8px;align-items:center;margin:0 0 8px;font-size:14px;line-height:1.4}.st div{position:relative;height:14px;border-radius:7px;background:var(--track);overflow:hidden}.st i,.st u{position:absolute;inset:0 auto 0 0}.st i{background:var(--h3)}.st u{background:light-dark(#30495c,#93a9b8)}.st em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
+.rg{display:grid;grid-template-columns:150px minmax(0,1fr) 46px 46px 46px;gap:0 8px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);line-height:1.3}.rg small{display:block;font-size:13.1px;color:var(--soft)}.rg em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}.rg em:nth-of-type(2){font-weight:600}.rg.hd{border:0;padding:0 0 4px;font-size:13.1px;color:var(--soft);align-items:end}.rg.hd em{line-height:1.2}
+.tr{position:relative;height:26px;margin:0 9px}.tr::before{content:"";position:absolute;inset:11px -9px;height:4px;border-radius:2px;background:var(--track)}.tr::after{content:"";position:absolute;left:53.57%;top:-9px;bottom:-9px;border-left:1.5px dashed var(--soft)}.tr i{position:absolute;top:11px;height:4px;background:var(--h2)}.tr b{position:absolute;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;border:1px solid #6d6350;z-index:1}.tr .d1{width:18px;height:18px;margin:-9px 0 0 -9px}.tr .d2{width:14px;height:14px;margin:-7px 0 0 -7px}
+.h0{background:var(--h0)}.h1{background:var(--h1)}.h2{background:var(--h2)}.h3{background:var(--h3)}.h4{background:var(--h4)}.hd .tr{height:20px}.hd .tr::before{display:none}.hd .tr::after{top:auto;height:8px;bottom:-4px}.hd .tr span{position:absolute;left:53.57%;transform:translateX(-50%);white-space:nowrap;bottom:6px}
+.big{background:light-dark(#0453a2,#0a3a6b);color:#fff;padding:40px 0;margin:52px 0 0}.big .w{display:grid;grid-template-columns:300px minmax(0,1fr);gap:14px 44px;align-items:center}.big b{font-size:clamp(56px,8vw,92px);font-weight:600;line-height:.95;letter-spacing:-.03em}.big .two{font-size:clamp(44px,5vw,58px)}.big small{display:block;font-size:18px;font-weight:500;letter-spacing:0;line-height:1.4;margin-top:12px}.big p{font-size:clamp(18px,2vw,21px);line-height:1.5;margin:0}.big a{color:#fff;text-decoration:underline;text-underline-offset:3px}.big strong{font-weight:600}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:22px 0 0}.cards section{background:var(--panel);border:1px solid var(--edge);border-radius:16px;padding:22px}.cards svg{width:52px;height:52px}.cards h3{margin:12px 0 6px}.cards p{font-size:15.5px;line-height:1.55;margin:0}.ln{fill:none;stroke:var(--head);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}.gd{stroke:var(--gold)}
+figure{margin:28px 0}figure img{width:100%;height:auto;display:block;border:1px solid var(--edge);border-radius:12px}dt{font-weight:600;color:var(--head);margin-top:12px}dd,dl{margin:0}
+@media(max-width:1080px){.w,.s{max-width:816px}.hero .w,.s,.big .w{grid-template-columns:minmax(0,1fr)}.hero .w{gap:28px}.s{padding-top:44px}h2{margin:0 0 14px}.s>h2{position:static}.s>div:first-child{display:none}}
+@media(max-width:640px){.hero{padding:32px 0}.pair{grid-template-columns:minmax(0,1fr);gap:30px}.feel{grid-template-columns:1fr;padding:20px}.feel>svg{max-width:200px;margin:auto;order:-1}.cards,.geo{grid-template-columns:minmax(0,1fr)}.rg{grid-template-columns:minmax(0,1fr) 40px 40px 40px}.rg .tr{grid-column:1/-1;grid-row:2;margin-top:4px}.rg.hd .tr{margin-top:14px}.st{grid-template-columns:96px 1fr 88px;font-size:14px}}
+@media(prefers-reduced-motion:reduce){circle.c{transition:none}}
 </style></head><body>
-<header><div class="t"><p class="tag">Case study</p><h1>How hot will India’s cities get for people who work outside?</h1>
-<p class="dek">We checked 1,000 Tier 1, Tier 2 and Tier 3 cities. The number facing about five months of extreme heat every year could grow almost seven times by the middle of this century.</p>
-<p class="by">Foundation for Resilience Actions · Made with the India Resilience Tool</p>
-<div class="nums"><div><b>67</b>cities had 150 or more extreme heat days a year in 1990–2010</div><div><b>455</b>could by 2040–2060, if emissions follow a middle path</div><div><b>696</b>could by 2060–2080, if emissions stay very high</div></div>
-<p class="src">Out of 965 cities with data.</p></div></header>
-<main><div class="t">
-<h2>The question</h2>
-<p>Think of a mason, a street vendor or a traffic police officer at two in the afternoon. For them, heat is not only uncomfortable. It decides how long they can work safely, and how much they earn.</p>
-<p>India’s summers are getting hotter, but news about heat often centres on a few big cities. We wanted to know how the picture looks across cities of every size. So we asked: <strong>how many days a year does the heat outdoors become extreme, and how could that change?</strong></p>
-
-<h2>Measuring the heat people feel</h2>
-<p>A thermometer in the shade misses a lot. On a humid day, sweat does not dry easily, so the body cannot cool itself. Direct sun adds more heat. A breeze takes some away.</p>
-<p>Scientists combine all of this in one measure called Wet Bulb Globe Temperature, or WBGT. It includes temperature, humidity, sunlight and wind. Sports bodies, armies and workplace safety experts use it to decide when activity should slow down or stop.</p>
+<header class="hero"><div class="w"><div><p class="tag">Case study</p><h1>How hot will India’s cities get for people who work outside?</h1>
+<p class="dek">We checked 1,000 Tier 1, Tier 2 and Tier 3 cities. The number facing about five months of extreme heat every year could grow almost seven times by the middle of this century, from 67 to 455. If emissions stay very high, it could reach 696 by 2060–2080.</p>
+<p class="by">Foundation for Resilience Actions<br>Made with the India Resilience Tool</p></div>
+<section aria-label="Interactive figure"><div class="pair"><div><b id="n0">67</b><span>cities had 150 or more extreme heat days a year in 1990–2010</span><svg id="s0" viewBox="-1.04 -1.04 2.08 2.12" role="img" aria-label="One dot per city, 1990–2010"></svg></div><div><b id="n1">455</b><span>could in <span id="l1" style="display:inline">2040–2060, business as usual</span></span><svg id="s1" viewBox="-1.04 -1.04 2.08 2.12" role="img" aria-label="One dot per city, chosen future period"></svg></div></div>
+<div class="key" id="key"></div><div class="ctl"><label for="slice">Compare 1990–2010 with<select id="slice"><option value="6">2020–2040, business as usual</option><option value="7" selected>2040–2060, business as usual</option><option value="8">2060–2080, business as usual</option><option value="9">2020–2040, pessimistic</option><option value="10">2040–2060, pessimistic</option><option value="11">2060–2080, pessimistic</option></select></label>
+<label for="q">Find a city<input id="q" list="names" placeholder="Type a city, for example Patna" autocomplete="off"></label><datalist id="names"></datalist></div><p id="out" aria-live="polite">Each dot is one city, in the same place in both circles. Point at a dot to see its name, or search for a city.</p>
+<p class="src">Colours show extreme heat days a year. The inner circle is Tier 1, the middle ring Tier 2 and the outer ring Tier 3. Values are the average of 18 climate models. Counts are out of 965 cities with data.</p></section></div></header>
+<main>
+<section class="s"><h2>The question</h2><div><p>Think of a mason, a street vendor or a traffic police officer at two in the afternoon. For them, heat is not only uncomfortable. It decides how long they can work safely, and how much they earn.</p>
+<p>India’s summers are getting hotter, but news about heat often centres on a few big cities. We wanted to know how the picture looks across cities of every size. So we asked: <strong>how many days a year does the heat outdoors become extreme, and how could that change?</strong></p></div></section>
+<section class="s"><h2>Measuring the heat people feel</h2><div><p>A thermometer in the shade misses a lot. Four things decide how hot it feels to work outside.</p>
+<div class="feel"><div><section><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="9" fill="#f2a01e"/><path d="M24 4v7M24 37v7M4 24h7M37 24h7M10 10l5 5M33 33l5 5M38 10l-5 5M15 33l-5 5" stroke="#f2a01e" stroke-width="3" stroke-linecap="round"/></svg><div><strong>Sunlight</strong><p>Direct sun adds more heat.</p></div></section>
+<section><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M19 9a5 5 0 0110 0v19a9 9 0 11-10 0z" fill="none" stroke="#b00026" stroke-width="3"/><circle cx="24" cy="35" r="5" fill="#f23924"/><path d="M24 16v18" stroke="#f23924" stroke-width="4" stroke-linecap="round"/></svg><div><strong>Air temperature</strong><p>This is all that an ordinary thermometer tells you.</p></div></section></div>
+<svg viewBox="0 0 250 290" role="img" aria-label="A construction worker outdoors in the sun, carrying bricks"><ellipse cx="125" cy="274" rx="86" ry="9" fill="var(--track)"/><path d="M104 176l-6 92h22l6-70 6 70h22l-6-92z" fill="#30495c"/><path d="M94 268h28v8H90zM130 268h28l4 8h-32z" fill="#14283a"/><path d="M94 104q32-12 64 0l-6 78H100z" fill="#f0a63a"/><path d="M108 100l6 82M144 100l-6 82" stroke="#fff3c4" stroke-width="7"/><path d="M98 108Q70 84 82 46M154 108q28-24 16-62" fill="none" stroke="#8a5a3c" stroke-width="15" stroke-linecap="round"/><path d="M117 86h18v16q-9 8-18 0z" fill="#7d5034"/><circle cx="126" cy="72" r="21" fill="#8a5a3c"/><path d="M102 66q2-25 24-25t24 25z" fill="#d2b450"/><path d="M97 66h58" stroke="#b7993a" stroke-width="5" stroke-linecap="round"/><path d="M119 76h.1M133 76h.1" stroke="#2b1a10" stroke-width="4" stroke-linecap="round"/><path d="M120 85q6-3 12 0" fill="none" stroke="#2b1a10" stroke-width="2" stroke-linecap="round"/><path d="M66 38h120" stroke="#6d6350" stroke-width="7" stroke-linecap="round"/><g fill="#c4573a" stroke="#fff" stroke-width="1.5"><path d="M78 18h32v16H78zM110 18h32v16h-32zM142 18h32v16h-32zM94 2h32v16H94zM126 2h32v16h-32z"/></g><path d="M152 78q6 9 0 12-6-3 0-12zM160 96q5 8 0 11-5-3 0-11z" fill="#2f9bd8"/></svg><div><section><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M18 6q11 15 11 22a11 11 0 01-22 0Q7 21 18 6zM36 20q7 10 7 14a7 7 0 01-14 0q0-4 7-14z" fill="#2f9bd8"/></svg><div><strong>Humidity</strong><p>On a humid day, sweat does not dry easily, so the body cannot cool itself.</p></div></section>
+<section><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M4 18h25a6 6 0 10-6-6M4 26h34a6 6 0 11-6 6M4 34h18a5 5 0 11-5 5" fill="none" stroke="#4f8fb8" stroke-width="3" stroke-linecap="round"/></svg><div><strong>Wind</strong><p>A breeze takes some heat away.</p></div></section></div></div>
+<p>Scientists combine all four in one measure called Wet Bulb Globe Temperature, or WBGT. Sports bodies, armies and workplace safety experts use it to decide when activity should slow down or stop.</p>
 <p>WBGT numbers look low, so they can mislead. A WBGT of 32°C is not a pleasant 32°C afternoon. In dry air with a light wind, the air temperature would have to be about <a href="https://carbonplan.org/research/extreme-heat-explainer">45°C to reach it</a>. In humid air, it happens at much lower temperatures.</p>
-<p>In this case study, an <strong>extreme heat day</strong> is a day when WBGT in the sun reaches 32°C or more. Above that level, even a short spell of outdoor work can make a healthy person ill, or worse, according to the climate research group <a href="https://carbonplan.org/research/extreme-heat-explainer">CarbonPlan</a>.</p>
-
-<h2>What we did</h2>
-<ol class="steps"><li><strong>Listed the cities.</strong> We took the 1,000 cities in the India Resilience Tool’s city lists: 8 Tier 1, 65 Tier 2 and 927 Tier 3. Tier 1 is the largest metros. Tier 3 is mostly smaller cities and towns.</li>
+<p>In this case study, an <strong>extreme heat day</strong> is a day when WBGT in the sun reaches 32°C or more. Above that level, even a short spell of outdoor work can make a healthy person ill, or worse, according to the climate research group <a href="https://carbonplan.org/research/extreme-heat-explainer">CarbonPlan</a>.</p></div></section>
+<section class="s"><h2>What we did</h2><div><ol class="steps"><li><strong>Listed the cities.</strong> We took the 1,000 cities in the India Resilience Tool’s city lists: 8 Tier 1, 65 Tier 2 and 927 Tier 3. Tier 1 is the largest metros. Tier 3 is mostly smaller cities and towns.</li>
 <li><strong>Found each one on the map.</strong></li>
 <li><strong>Counted extreme heat days.</strong> We compared 1990–2010 with later periods, using the average of 18 climate models from research centres around the world.</li>
 <li><strong>Looked at two futures.</strong> In “business as usual”, the world’s emissions follow a middle path. In “pessimistic”, they stay very high.</li>
-<li><strong>Drew a line at 150 days.</strong> That is about five months, a large part of any working year.</li></ol>
+<li><strong>Drew a line at 150 days.</strong> That is about five months, a large part of any working year.</li></ol></div></section>
+<section class="s"><h2>What we found</h2><div><p>In 1990–2010, only 67 of 965 cities had 150 or more extreme heat days a year. For 2020–2040, the period we are living in now, the number is already 268. By 2040–2060 it reaches 455 under business as usual.</p></div></section>
+<div class="big"><div class="w"><b>+45</b><p>more extreme heat days a year for the city in the middle of our list, from 102 to 147 by 2040–2060. That is more than six extra weeks.</p></div></div>
+<section class="s"><h2>Where in India the change is greatest</h2><div><p>The northern plains, Gujarat and the east coast change most. In Bihar, the number of cities above the line goes from 0 in 1990–2010 to 46 by 2040–2060, out of 49. In Uttar Pradesh it goes from 6 to 76 out of 103.</p>
 
-<h2>What we found</h2>
-<p>In 1990–2010, only 67 of 965 cities had 150 or more extreme heat days a year. For 2020–2040, the period we are living in now, the number is already 268. By 2040–2060 it reaches 455 under business as usual.</p>
-<p>The city in the middle of our list goes from 102 extreme heat days a year to 147. That is more than six extra weeks.</p>
-</div>
-<section class="fig" aria-label="Interactive figure"><div class="wide"><h3>Cities with 150 or more extreme heat days a year</h3>
-<div class="ctl"><label for="slice">Compare 1990–2010 with<select id="slice"><option value="6">2020–2040, business as usual</option><option value="7" selected>2040–2060, business as usual</option><option value="8">2060–2080, business as usual</option><option value="9">2020–2040, pessimistic</option><option value="10">2040–2060, pessimistic</option><option value="11">2060–2080, pessimistic</option></select></label>
-<label for="q">Find a city<input id="q" list="names" placeholder="Type a city, for example Patna" autocomplete="off"></label><datalist id="names"></datalist></div>
-<div class="pair"><div><b id="n0">67</b><span>1990–2010</span><svg id="s0" viewBox="-1.04 -1.04 2.08 2.12" role="img" aria-label="One dot per city, 1990–2010"></svg></div><div><b id="n1">455</b><span id="l1">2040–2060, business as usual</span><svg id="s1" viewBox="-1.04 -1.04 2.08 2.12" role="img" aria-label="One dot per city, chosen future period"></svg></div></div>
-<div class="key" id="key"></div><p id="out" aria-live="polite">Each dot is one city, in the same place in both circles. Point at a dot to see its name, or search for a city.</p>
-<p>The inner circle is Tier 1, the middle ring Tier 2 and the outer ring Tier 3. Values are the average of 18 climate models. Counts are out of 965 cities with data.</p></div></section>
-<div class="t">
-<h3>Tier 1: the big metros are very different from each other</h3>
-<p>None of the 7 metros with data was above the 150-day line in 1990–2010. By 2040–2060, 3 are: Ahmedabad, Kolkata and New Delhi. Mumbai is close behind, and its rise is the steepest of them all.</p>
-<p>Bengaluru and Pune sit high on the Deccan plateau, and stay far below the line in both futures. Extreme heat days do increase there too, from almost none.</p>
-<table><thead><tr><th>Extreme heat days a year</th><th>1990–2010</th><th>2040–2060, business as usual</th><th>2060–2080, pessimistic</th></tr></thead><tbody>
-<tr><td>Ahmedabad<small>Gujarat</small></td><td>142</td><td>193</td><td>233</td></tr>
-<tr><td>Kolkata<small>West Bengal</small></td><td>144</td><td>184</td><td>218</td></tr>
-<tr><td>New Delhi<small>Delhi</small></td><td>126</td><td>154</td><td>178</td></tr>
-<tr><td>Mumbai<small>Maharashtra</small></td><td>86</td><td>144</td><td>209</td></tr>
-<tr><td>Hyderabad<small>Telangana</small></td><td>48</td><td>86</td><td>125</td></tr>
-<tr><td>Pune<small>Maharashtra</small></td><td>3</td><td>22</td><td>52</td></tr>
-<tr><td>Bengaluru<small>Karnataka</small></td><td>0</td><td>7</td><td>23</td></tr>
-</tbody></table>
-<p class="src">Chennai has no value because one of our data sources does not cover enough of its coast. This does not mean Chennai is safe from heat.</p>
-
-<h3>Tier 2: more than four in ten cross the line</h3>
-<p>Only 3 of 61 Tier 2 cities were above the line in 1990–2010. By 2040–2060 it is 26, and in the pessimistic late-century case 41.</p>
-<p>Some coastal cities change very quickly. In Kochi, extreme heat days nearly double, from 83 to 151 a year. Inland, Patna and Lucknow move from below the line to well above it.</p>
-<table><thead><tr><th>Extreme heat days a year</th><th>1990–2010</th><th>2040–2060, business as usual</th><th>2060–2080, pessimistic</th></tr></thead><tbody>
-<tr><td>Guntur<small>Andhra Pradesh</small></td><td>175</td><td>220</td><td>263</td></tr>
-<tr><td>Patna<small>Bihar</small></td><td>145</td><td>177</td><td>209</td></tr>
-<tr><td>Surat<small>Gujarat</small></td><td>118</td><td>177</td><td>231</td></tr>
-<tr><td>Lucknow<small>Uttar Pradesh</small></td><td>136</td><td>167</td><td>195</td></tr>
-<tr><td>Kochi<small>Kerala</small></td><td>83</td><td>151</td><td>226</td></tr>
-<tr><td>Nagpur<small>Maharashtra</small></td><td>90</td><td>133</td><td>176</td></tr>
-<tr><td>Jaipur<small>Rajasthan</small></td><td>77</td><td>129</td><td>171</td></tr>
-<tr><td>Bhopal<small>Madhya Pradesh</small></td><td>48</td><td>94</td><td>134</td></tr>
-<tr><td>Coimbatore<small>Tamil Nadu</small></td><td>13</td><td>41</td><td>79</td></tr>
-<tr><td>Mysuru<small>Karnataka</small></td><td>0</td><td>11</td><td>35</td></tr>
-</tbody></table>
-<p class="src">Ten of the 61 Tier 2 cities with data, chosen to show different regions and climates.</p>
-
-<h3>Tier 3: where most of the affected cities are</h3>
-<p>By 2040–2060, 426 of the 455 cities above the line are Tier 3. This is mainly because India has so many of them. The chance of crossing is about the same as for Tier 2: 47% of Tier 3 cities, against 43%.</p>
-<p>But it matters for planning. If heat plans cover only the big metros, they miss almost everyone else on this list. Smaller towns may also have fewer staff and less money to prepare.</p>
-<table><thead><tr><th>Extreme heat days a year</th><th>1990–2010</th><th>2040–2060, business as usual</th><th>2060–2080, pessimistic</th></tr></thead><tbody>
-<tr><td>Karaikudi<small>Tamil Nadu</small></td><td>161</td><td>224</td><td>263</td></tr>
-<tr><td>Thenali<small>Andhra Pradesh</small></td><td>174</td><td>218</td><td>260</td></tr>
-<tr><td>Ramanathapuram<small>Tamil Nadu</small></td><td>111</td><td>206</td><td>260</td></tr>
-<tr><td>Kharagpur<small>West Bengal</small></td><td>149</td><td>185</td><td>218</td></tr>
-<tr><td>Muzaffarpur<small>Bihar</small></td><td>130</td><td>165</td><td>198</td></tr>
-<tr><td>Alappuzha<small>Kerala</small></td><td>63</td><td>136</td><td>221</td></tr>
-<tr><td>Akola<small>Maharashtra</small></td><td>89</td><td>135</td><td>182</td></tr>
-<tr><td>Tirupati<small>Andhra Pradesh</small></td><td>61</td><td>110</td><td>161</td></tr>
-<tr><td>Hassan<small>Karnataka</small></td><td>0</td><td>4</td><td>12</td></tr>
-<tr><td>Shimla<small>Himachal Pradesh</small></td><td>0</td><td>1</td><td>5</td></tr>
-</tbody></table>
-<p class="src">Ten of the 897 Tier 3 cities with data, chosen to show different regions and climates. Hill and plateau towns such as Shimla and Hassan stay low.</p>
-
-<h3>Where in India the change is greatest</h3>
-<p>The northern plains, Gujarat and the east coast change most. In Bihar, the number of cities above the line goes from 0 in 1990–2010 to 46 by 2040–2060, out of 49. In Uttar Pradesh it goes from 6 to 76 out of 103.</p>
-<div>
+<div class="geo"><div><div class="seg" role="group" aria-label="Period shown on the map"><button data-i="5" aria-pressed="false">1990–2010</button><button data-i="7" aria-pressed="true">2040–2060</button><button data-i="11" aria-pressed="false">2060–2080, pessimistic</button></div><svg id="map" class="map" viewBox="0 0 545 615" role="img" aria-label="Map of India with one dot per city, coloured by extreme heat days a year"></svg><p class="src">One dot per city, in the same colours as above. Grey dots have no data. 2040–2060 is business as usual. Small islands are drawn larger so they can be seen.</p></div>
+<div><h3 style="margin-top:0">Cities with 150 or more extreme heat days</h3>
 <div class="st"><span>Bihar</span><div><i style="width:93.9%"></i><u style="width:0.0%"></u></div><em>0 → 46 of 49</em></div>
 <div class="st"><span>West Bengal</span><div><i style="width:86.1%"></i><u style="width:27.8%"></u></div><em>20 → 62 of 72</em></div>
 <div class="st"><span>Uttar Pradesh</span><div><i style="width:73.8%"></i><u style="width:5.8%"></u></div><em>6 → 76 of 103</em></div>
@@ -130,39 +77,73 @@ dl{margin:0}dt{font-weight:600;color:var(--head);margin-top:12px}dd{margin:0}
 <div class="st"><span>Maharashtra</span><div><i style="width:20.4%"></i><u style="width:0.0%"></u></div><em>0 → 19 of 93</em></div>
 <div class="st"><span>Madhya Pradesh</span><div><i style="width:14.0%"></i><u style="width:5.3%"></u></div><em>3 → 8 of 57</em></div>
 <div class="st"><span>Punjab</span><div><i style="width:11.1%"></i><u style="width:0.0%"></u></div><em>0 → 4 of 36</em></div>
-</div>
-<p class="src">Share of cities with 150 or more extreme heat days a year. Dark: 1990–2010. Red: 2040–2060, business as usual. Shown for States with 30 or more cities on our list, where at least one city crosses the line.</p>
-
-<h2>What this means</h2>
-<p>Heat warnings help people get through a few very hot days. But when extreme heat lasts for about five months of the year, warnings alone are not enough. Cities also need protection that is in place all season, such as shade, drinking water and safer working hours.</p>
-<ul><li><strong>For city and district officials:</strong> heat plans may need to run for the whole hot season, including the humid weeks after the rains begin, and reach smaller towns as well as metros.</li>
-<li><strong>For employers and contractors:</strong> <a href="https://www.dir.ca.gov/dosh/doshreg/Heat-illness-prevention-indoors/heat-tlv.pdf">guidance from the American Conference of Governmental Industrial Hygienists</a>, a group of workplace health experts, suggests training, cool water about every 20 minutes, time to recover, and care for people returning after a break from hot work.</li>
-<li><strong>For builders and planners:</strong> homes, bus stops, markets and worksites approved this year will still be in use in the 2050s. Shade and airflow are easier to include now than to add later.</li>
-<li><strong>For everyone:</strong> if you can, plan heavy outdoor work for the early morning or evening, when the sun is weaker. If someone becomes confused or faints in the heat, move them to a cool place and call 112 for medical help straight away.</li></ul>
-<p>Heat also costs people work and income. In 2019 the International Labour Organization estimated that by 2030, India would lose working time equal to <a href="https://www.downtoearth.org.in/news/lifestyle/heat-stress-singes-india-most-ilo-pegs-cost-at-34-mn-jobs-in-2030-65380"><strong>34 million full-time jobs</strong></a>. That is more than four in every ten lost worldwide. The real loss could be higher, because the estimate assumes that farm and construction work is <a href="https://www.ilo.org/resource/news/increase-heat-stress-predicted-bring-productivity-loss-equivalent-80">done in the shade</a>.</p>
-<p>The future is not fixed. By 2060–2080, 563 cities are above the line under business as usual, and 696 if emissions stay very high. Lower emissions would spare many cities from crossing it.</p>
-
-<h2>What this study cannot tell you</h2>
-<ul><li><strong>It is not a weather forecast.</strong> The numbers describe an average year within a 20-year period, not next summer.</li>
+<p class="src">Share of cities with 150 or more extreme heat days a year. Dark: 1990–2010. Red: 2040–2060, business as usual. Shown for States with 30 or more cities on our list, where at least one city crosses the line.</p></div></div></div></section>
+<section class="s"><h2>City by city</h2><div><p>Each line below is one city. The three dots show its extreme heat days a year in 1990–2010, in 2040–2060 under business as usual (the large dot), and in 2060–2080 in the pessimistic case. The dashed line marks 150 days.</p>
+<h3>Tier 1: the big metros are very different from each other</h3>
+<p>None of the 7 metros with data was above the 150-day line in 1990–2010. By 2040–2060, 3 are: Ahmedabad, Kolkata and New Delhi. Mumbai is close behind, and its rise is the steepest of them all.</p>
+<p>Bengaluru and Pune sit high on the Deccan plateau, and stay far below the line in both futures. Extreme heat days do increase there too, from almost none.</p>
+<div class="rg hd"><span>City</span><div class="tr"><span>150 days</span></div><em>1990–<br>2010</em><em>2040–<br>2060</em><em>2060–<br>2080</em></div>
+<div class="rg"><span>Ahmedabad<small>Gujarat</small></span><div class="tr"><i style="left:50.6%;width:32.6%"></i><b class="h2 d0" style="left:50.6%"></b><b class="h3 d1" style="left:69.0%"></b><b class="h4 d2" style="left:83.2%"></b></div><em>142</em><em>193</em><em>233</em></div>
+<div class="rg"><span>Kolkata<small>West Bengal</small></span><div class="tr"><i style="left:51.4%;width:26.6%"></i><b class="h2 d0" style="left:51.4%"></b><b class="h3 d1" style="left:65.6%"></b><b class="h4 d2" style="left:78.0%"></b></div><em>144</em><em>184</em><em>218</em></div>
+<div class="rg"><span>New Delhi<small>Delhi</small></span><div class="tr"><i style="left:45.0%;width:18.5%"></i><b class="h2 d0" style="left:45.0%"></b><b class="h3 d1" style="left:54.9%"></b><b class="h3 d2" style="left:63.5%"></b></div><em>126</em><em>154</em><em>178</em></div>
+<div class="rg"><span>Mumbai<small>Maharashtra</small></span><div class="tr"><i style="left:30.9%;width:43.6%"></i><b class="h1 d0" style="left:30.9%"></b><b class="h2 d1" style="left:51.4%"></b><b class="h4 d2" style="left:74.5%"></b></div><em>86</em><em>144</em><em>209</em></div>
+<div class="rg"><span>Hyderabad<small>Telangana</small></span><div class="tr"><i style="left:17.1%;width:27.7%"></i><b class="h0 d0" style="left:17.1%"></b><b class="h1 d1" style="left:30.8%"></b><b class="h2 d2" style="left:44.8%"></b></div><em>48</em><em>86</em><em>125</em></div>
+<div class="rg"><span>Pune<small>Maharashtra</small></span><div class="tr"><i style="left:1.0%;width:17.6%"></i><b class="h0 d0" style="left:1.0%"></b><b class="h0 d1" style="left:7.8%"></b><b class="h1 d2" style="left:18.6%"></b></div><em>3</em><em>22</em><em>52</em></div>
+<div class="rg"><span>Bengaluru<small>Karnataka</small></span><div class="tr"><i style="left:0.0%;width:8.1%"></i><b class="h0 d0" style="left:0.0%"></b><b class="h0 d1" style="left:2.4%"></b><b class="h0 d2" style="left:8.1%"></b></div><em>0</em><em>7</em><em>23</em></div>
+<p class="src" style="margin-top:12px">Chennai has no value because one of our data sources does not cover enough of its coast. This does not mean Chennai is safe from heat.</p>
+<h3>Tier 2: more than four in ten cross the line</h3>
+<p>Only 3 of 61 Tier 2 cities were above the line in 1990–2010. By 2040–2060 it is 26, and in the pessimistic late-century case 41.</p>
+<p>Some coastal cities change very quickly. In Kochi, extreme heat days nearly double, from 83 to 151 a year. Inland, Patna and Lucknow move from below the line to well above it.</p>
+<div class="rg hd"><span>City</span><div class="tr"><span>150 days</span></div><em>1990–<br>2010</em><em>2040–<br>2060</em><em>2060–<br>2080</em></div>
+<div class="rg"><span>Guntur<small>Andhra Pradesh</small></span><div class="tr"><i style="left:62.5%;width:31.4%"></i><b class="h3 d0" style="left:62.5%"></b><b class="h4 d1" style="left:78.7%"></b><b class="h4 d2" style="left:93.9%"></b></div><em>175</em><em>220</em><em>263</em></div>
+<div class="rg"><span>Patna<small>Bihar</small></span><div class="tr"><i style="left:52.0%;width:22.7%"></i><b class="h2 d0" style="left:52.0%"></b><b class="h3 d1" style="left:63.3%"></b><b class="h4 d2" style="left:74.6%"></b></div><em>145</em><em>177</em><em>209</em></div>
+<div class="rg"><span>Surat<small>Gujarat</small></span><div class="tr"><i style="left:42.3%;width:40.3%"></i><b class="h2 d0" style="left:42.3%"></b><b class="h3 d1" style="left:63.2%"></b><b class="h4 d2" style="left:82.6%"></b></div><em>118</em><em>177</em><em>231</em></div>
+<div class="rg"><span>Lucknow<small>Uttar Pradesh</small></span><div class="tr"><i style="left:48.6%;width:21.0%"></i><b class="h2 d0" style="left:48.6%"></b><b class="h3 d1" style="left:59.5%"></b><b class="h3 d2" style="left:69.7%"></b></div><em>136</em><em>167</em><em>195</em></div>
+<div class="rg"><span>Kochi<small>Kerala</small></span><div class="tr"><i style="left:29.5%;width:51.1%"></i><b class="h1 d0" style="left:29.5%"></b><b class="h3 d1" style="left:53.8%"></b><b class="h4 d2" style="left:80.6%"></b></div><em>83</em><em>151</em><em>226</em></div>
+<div class="rg"><span>Nagpur<small>Maharashtra</small></span><div class="tr"><i style="left:32.0%;width:30.8%"></i><b class="h1 d0" style="left:32.0%"></b><b class="h2 d1" style="left:47.4%"></b><b class="h3 d2" style="left:62.9%"></b></div><em>90</em><em>133</em><em>176</em></div>
+<div class="rg"><span>Jaipur<small>Rajasthan</small></span><div class="tr"><i style="left:27.5%;width:33.4%"></i><b class="h1 d0" style="left:27.5%"></b><b class="h2 d1" style="left:46.1%"></b><b class="h3 d2" style="left:60.9%"></b></div><em>77</em><em>129</em><em>171</em></div>
+<div class="rg"><span>Bhopal<small>Madhya Pradesh</small></span><div class="tr"><i style="left:17.1%;width:30.6%"></i><b class="h0 d0" style="left:17.1%"></b><b class="h1 d1" style="left:33.5%"></b><b class="h2 d2" style="left:47.7%"></b></div><em>48</em><em>94</em><em>134</em></div>
+<div class="rg"><span>Coimbatore<small>Tamil Nadu</small></span><div class="tr"><i style="left:4.5%;width:23.9%"></i><b class="h0 d0" style="left:4.5%"></b><b class="h0 d1" style="left:14.6%"></b><b class="h1 d2" style="left:28.4%"></b></div><em>13</em><em>41</em><em>79</em></div>
+<div class="rg"><span>Mysuru<small>Karnataka</small></span><div class="tr"><i style="left:0.1%;width:12.5%"></i><b class="h0 d0" style="left:0.1%"></b><b class="h0 d1" style="left:3.9%"></b><b class="h0 d2" style="left:12.6%"></b></div><em>0</em><em>11</em><em>35</em></div>
+<p class="src" style="margin-top:12px">Ten of the 61 Tier 2 cities with data, chosen to show different regions and climates.</p>
+<h3>Tier 3: where most of the affected cities are</h3>
+<p>By 2040–2060, 426 of the 455 cities above the line are Tier 3. This is mainly because India has so many of them. The chance of crossing is about the same as for Tier 2: 47% of Tier 3 cities, against 43%.</p>
+<p>But it matters for planning. If heat plans cover only the big metros, they miss almost everyone else on this list. Smaller towns may also have fewer staff and less money to prepare.</p>
+<div class="rg hd"><span>City</span><div class="tr"><span>150 days</span></div><em>1990–<br>2010</em><em>2040–<br>2060</em><em>2060–<br>2080</em></div>
+<div class="rg"><span>Karaikudi<small>Tamil Nadu</small></span><div class="tr"><i style="left:57.7%;width:36.2%"></i><b class="h3 d0" style="left:57.7%"></b><b class="h4 d1" style="left:79.9%"></b><b class="h4 d2" style="left:93.8%"></b></div><em>161</em><em>224</em><em>263</em></div>
+<div class="rg"><span>Thenali<small>Andhra Pradesh</small></span><div class="tr"><i style="left:62.3%;width:30.6%"></i><b class="h3 d0" style="left:62.3%"></b><b class="h4 d1" style="left:78.0%"></b><b class="h4 d2" style="left:92.9%"></b></div><em>174</em><em>218</em><em>260</em></div>
+<div class="rg"><span>Ramanathapuram<small>Tamil Nadu</small></span><div class="tr"><i style="left:39.6%;width:53.4%"></i><b class="h2 d0" style="left:39.6%"></b><b class="h4 d1" style="left:73.6%"></b><b class="h4 d2" style="left:93.0%"></b></div><em>111</em><em>206</em><em>260</em></div>
+<div class="rg"><span>Kharagpur<small>West Bengal</small></span><div class="tr"><i style="left:53.4%;width:24.6%"></i><b class="h2 d0" style="left:53.4%"></b><b class="h3 d1" style="left:66.1%"></b><b class="h4 d2" style="left:78.0%"></b></div><em>149</em><em>185</em><em>218</em></div>
+<div class="rg"><span>Muzaffarpur<small>Bihar</small></span><div class="tr"><i style="left:46.5%;width:24.2%"></i><b class="h2 d0" style="left:46.5%"></b><b class="h3 d1" style="left:58.8%"></b><b class="h3 d2" style="left:70.7%"></b></div><em>130</em><em>165</em><em>198</em></div>
+<div class="rg"><span>Alappuzha<small>Kerala</small></span><div class="tr"><i style="left:22.7%;width:56.4%"></i><b class="h1 d0" style="left:22.7%"></b><b class="h2 d1" style="left:48.4%"></b><b class="h4 d2" style="left:79.0%"></b></div><em>63</em><em>136</em><em>221</em></div>
+<div class="rg"><span>Akola<small>Maharashtra</small></span><div class="tr"><i style="left:31.8%;width:33.3%"></i><b class="h1 d0" style="left:31.8%"></b><b class="h2 d1" style="left:48.4%"></b><b class="h3 d2" style="left:65.1%"></b></div><em>89</em><em>135</em><em>182</em></div>
+<div class="rg"><span>Tirupati<small>Andhra Pradesh</small></span><div class="tr"><i style="left:21.8%;width:35.7%"></i><b class="h1 d0" style="left:21.8%"></b><b class="h2 d1" style="left:39.3%"></b><b class="h3 d2" style="left:57.5%"></b></div><em>61</em><em>110</em><em>161</em></div>
+<div class="rg"><span>Hassan<small>Karnataka</small></span><div class="tr"><i style="left:0.0%;width:4.2%"></i><b class="h0 d0" style="left:0.0%"></b><b class="h0 d1" style="left:1.4%"></b><b class="h0 d2" style="left:4.2%"></b></div><em>0</em><em>4</em><em>12</em></div>
+<div class="rg"><span>Shimla<small>Himachal Pradesh</small></span><div class="tr"><i style="left:0.0%;width:1.7%"></i><b class="h0 d0" style="left:0.0%"></b><b class="h0 d1" style="left:0.5%"></b><b class="h0 d2" style="left:1.7%"></b></div><em>0</em><em>1</em><em>5</em></div>
+<p class="src" style="margin-top:12px">Ten of the 897 Tier 3 cities with data, chosen to show different regions and climates. Hill and plateau towns such as Shimla and Hassan stay low.</p></div></section>
+<section class="s"><h2>What this means</h2><div><p>Heat warnings help people get through a few very hot days. But when extreme heat lasts for about five months of the year, warnings alone are not enough. Cities also need protection that is in place all season, such as shade, drinking water and safer working hours.</p>
+<div class="cards"><section><svg viewBox="0 0 48 48" aria-hidden="true"><g class=ln><path d="M6 42h36M10 42V20M18 42V20M30 42V20M38 42V20"/><path class="gd" d="M6 20L24 7l18 13z"/></g></svg><h3>City and district officials</h3><p>Heat plans may need to run for the whole hot season, including the humid weeks after the rains begin, and reach smaller towns as well as metros.</p></section><section><svg viewBox="0 0 48 48" aria-hidden="true"><g class=ln><path d="M8 32a16 16 0 0132 0"/><path class="gd" d="M20 17v-4h8v4"/><path d="M4 32h40v5H4zM20 17v9M28 17v9"/></g></svg><h3>Employers and contractors</h3><p><a href="https://www.dir.ca.gov/dosh/doshreg/Heat-illness-prevention-indoors/heat-tlv.pdf">Guidance from the American Conference of Governmental Industrial Hygienists</a>, a group of workplace health experts, suggests training, cool water about every 20 minutes, time to recover, and care for people returning after a break from hot work.</p></section><section><svg viewBox="0 0 48 48" aria-hidden="true"><g class=ln><path d="M10 42V22M38 42V22M10 42h28"/><path class="gd" d="M5 24L24 8l19 16"/><path d="M20 42V30h8v12"/></g></svg><h3>Builders and planners</h3><p>Homes, bus stops, markets and worksites approved this year will still be in use in the 2050s. Shade and airflow are easier to include now than to add later.</p></section><section><svg viewBox="0 0 48 48" aria-hidden="true"><g class=ln><circle cx="17" cy="15" r="6"/><circle class="gd" cx="33" cy="18" r="5"/><path d="M6 40V32a11 11 0 0122 0v8"/><path class="gd" d="M33 28a9 9 0 019 9v3"/></g></svg><h3>Everyone</h3><p>If you can, plan heavy outdoor work for the early morning or evening, when the sun is weaker. If someone becomes confused or faints in the heat, move them to a cool place and call 112 for medical help straight away.</p></section></div></div></section>
+<div class="big"><div class="w"><b class="two">34 million<small>full-time jobs’ worth of working time</small></b><p>Heat also costs people work and income. In 2019 the International Labour Organization estimated that by 2030, India would lose working time equal to <a href="https://www.downtoearth.org.in/news/lifestyle/heat-stress-singes-india-most-ilo-pegs-cost-at-34-mn-jobs-in-2030-65380">34 million full-time jobs</a>. That is more than four in every ten lost worldwide. The real loss could be higher, because the estimate assumes that farm and construction work is <a href="https://www.ilo.org/resource/news/increase-heat-stress-predicted-bring-productivity-loss-equivalent-80">done in the shade</a>.</p></div></div>
+<section class="s"><div></div><div><p>The future is not fixed. By 2060–2080, 563 cities are above the line under business as usual, and 696 if emissions stay very high. Lower emissions would spare many cities from crossing it.</p></div></section>
+<section class="s"><h2>What this study cannot tell you</h2><div><ul><li><strong>It is not a weather forecast.</strong> The numbers describe an average year within a 20-year period, not next summer.</li>
 <li><strong>It does not see streets or neighbourhoods.</strong> Each number is an average for the local area around the city. Crowded places with little shade can be hotter.</li>
 <li><strong>It counts days, not hours.</strong> A day counts if the hottest part reaches the limit. The whole day may not be that hot.</li>
 <li><strong>35 cities have no data,</strong> most of them on the coast, including Chennai, Visakhapatnam and Thiruvananthapuram.</li>
-<li><strong>Climate models differ.</strong> For the pessimistic late-century case, single models give between 534 and 916 cities. All 18 show a large increase.</li></ul>
-
-<h2>Check your own city</h2>
-<p>You can look up any place in India on the tool’s map, without logging in.</p>
+<li><strong>Climate models differ.</strong> For the pessimistic late-century case, single models give between 534 and 916 cities. All 18 show a large increase.</li></ul></div></section>
+<section class="s"><h2>Check your own city</h2><div><p>You can look up any place in India on the tool’s map, without logging in.</p>
 <ol class="steps"><li>Open the <a href="https://irt.resilience.org.in/dashboard">India Resilience Tool</a>.</li><li>Under Select Resilience Filters, choose Heat Stress, then Outdoor WBGT Days (≥ 32°C).</li><li>Choose a scenario and a period. Leave Statistic on Mean.</li><li>In the panel on the left, find your city or district. You can search by name, choose from the lists, or enter its latitude and longitude.</li><li>Point at it on the map to see its numbers. Zoom in if you need to.</li></ol>
-<figure><img src="img/patna.jpg" width="2160" height="1350" alt="India Resilience Tool dashboard showing Patna with 177.35 days against a baseline of 145.46"><figcaption>Patna in the tool. “Value” is extreme heat days a year in 2040–2060, and “Baseline” is 1990–2010.</figcaption></figure>
-</div>
-<div class="t m"><h2>For readers who want the details</h2>
-<dl><dt>Measure</dt><dd>Average number of days a year with peak outdoor WBGT of 32°C or more, using CarbonPlan’s method (Chegwidden and Freeman, 2023).</dd>
+<figure><img src="img/patna.jpg" width="2160" height="1350" alt="India Resilience Tool dashboard showing Patna with 177.35 days against a baseline of 145.46"><figcaption>Patna in the tool. “Value” is extreme heat days a year in 2040–2060, and “Baseline” is 1990–2010.</figcaption></figure></div></section>
+<section class="s"><h2>For readers who want the details</h2><div><dl><dt>Measure</dt><dd>Average number of days a year with peak outdoor WBGT of 32°C or more, using CarbonPlan’s method (Chegwidden and Freeman, 2023).</dd>
 <dt>Models</dt><dd>Average of 18 global models from CMIP6, the international climate modelling project, all counted equally. Among single models, TaiESM1 gives the highest late-century count, 916. The next is 760.</dd>
 <dt>Scenarios</dt><dd>Business as usual is SSP2-4.5. Pessimistic is SSP5-8.5.</dd>
 <dt>City list</dt><dd>Some entries are suburbs or localities, as in Delhi, and some neighbouring towns share a block. Counting each block once gives 59 in 1990–2010 and 606 in the pessimistic late-century case, the same roughly tenfold rise.</dd>
 <dt>The 150-day line</dt><dd>Our own marker for about five months. It is not a medical limit.</dd></dl>
-<p class="src" style="margin-top:20px">Source: India Resilience Tool, Foundation For Resilience Actions. Map in the screenshot © OpenStreetMap, © CARTO, © MapLibre.</p></div></main>
+<p class="src" style="margin-top:20px">Source: India Resilience Tool, Foundation For Resilience Actions. Map in the screenshot © OpenStreetMap, © CARTO, © MapLibre.</p></div></section>
+</main>
+<div id="tip" hidden></div>
 <div id="tip" hidden></div>
 <script src="cities.js"></script>
+<script src="india.js"></script>
 <script>
 {
 const $=i=>document.getElementById(i),COL=['#ffffcc','#fedd7f','#fd9c42','#f23924','#b00026'],LAB=['Under 50 days','50 to 99','100 to 149','150 to 199','200 or more'];
@@ -177,9 +158,10 @@ const pick=i=>{dots.forEach(d=>{if(sel>=0)d[sel].classList.remove('on');d[i].cla
 // Hover: mark the nearest dot in both circles and name it above the pointer.
 const tip=$('tip');let hov=-1;
 const mark=i=>{if(i===hov)return;dots.forEach(d=>{if(hov>=0)d[hov].classList.remove('hov');if(i>=0)d[i].classList.add('hov')});hov=i;tip.hidden=i<0;if(i>=0)tip.textContent=`${CITIES[i][0]}, ${CITIES[i][1]}`};
+const place=e=>{const w=tip.offsetWidth,h=tip.offsetHeight;tip.style.left=Math.max(6,Math.min(document.documentElement.clientWidth-w-6,e.clientX-w/2))+'px';tip.style.top=(e.clientY-h-14<4?e.clientY+20:e.clientY-h-14)+'px'};
 ['s0','s1'].forEach(id=>{const s=$(id);
  s.addEventListener('pointermove',e=>{if(e.pointerType==='touch')return;const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(s.getScreenCTM().inverse());let best=-1,near=.03**2;CITIES.forEach((c,i)=>{const d=(c[3]-p.x)**2+(-c[4]-p.y)**2;if(d<near){near=d;best=i}});mark(best);if(best<0)return;
-  const w=tip.offsetWidth,h=tip.offsetHeight;tip.style.left=Math.max(6,Math.min(document.documentElement.clientWidth-w-6,e.clientX-w/2))+'px';tip.style.top=(e.clientY-h-14<4?e.clientY+20:e.clientY-h-14)+'px'});
+  place(e)});
  s.addEventListener('pointerleave',()=>mark(-1))});
 addEventListener('scroll',()=>mark(-1),{passive:true});
 const draw=()=>{const i=+sl.value;CITIES.forEach((c,k)=>{dots[0][k].setAttribute('fill',col(c[5]));dots[1][k].setAttribute('fill',col(c[i]))});$('n0').textContent=cnt(5);$('n1').textContent=cnt(i);$('l1').textContent=sl.selectedOptions[0].text;say()};
@@ -189,6 +171,19 @@ CITIES.map(name).sort().forEach(n=>{const o=document.createElement('option');o.v
 const find=()=>{const q=plain($('q').value);if(q.length<3)return;let i=CITIES.findIndex(c=>plain(name(c))===q||plain(c[0])===q);if(i<0)i=CITIES.findIndex(c=>plain(c[0]).startsWith(q));if(i>=0)pick(i);else $('out').textContent='That city is not on our list. You can look up any place in India in the tool itself.'};
 $('q').addEventListener('input',find);
 $('key').innerHTML=COL.map((c,i)=>`<span><i style="background:${c}"></i>${LAB[i]}</span>`).join('')+'<span><i style="background:#dcdcdc"></i>No data</span>';
+// Map: larger values are drawn last so they stay visible.
+const map=$('map');INDIA.forEach(d=>map.append(mk('path',{d})));const md=[];
+CITIES.map((c,i)=>i).sort((a,b)=>(CITIES[a][7]??-1)-(CITIES[b][7]??-1)).forEach(i=>{const e=mk('circle',{cx:SPOTS[i][0],cy:SPOTS[i][1],r:3.4,class:'c'});e.addEventListener('click',()=>pick(i));map.append(e);md[i]=e});dots.push(md);
+const paint=i=>CITIES.forEach((c,k)=>md[k].setAttribute('fill',col(c[i])));paint(7);
+document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.seg button').forEach(x=>x.setAttribute('aria-pressed',x===b));paint(+b.dataset.i)}));
+map.addEventListener('pointermove',e=>{if(e.pointerType==='touch')return;const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(map.getScreenCTM().inverse());let best=-1,near=49;SPOTS.forEach((q,i)=>{const d=(q[0]-p.x)**2+(q[1]-p.y)**2;if(d<near){near=d;best=i}});mark(best);if(best>=0)place(e)});
+map.addEventListener('pointerleave',()=>mark(-1));
 draw();
+// Once, when the figure is first seen: the right circle starts in the past and warms to the future.
+if(!matchMedia('(prefers-reduced-motion:reduce)').matches&&'IntersectionObserver' in window){const goal=cnt(+sl.value),from=cnt(5);let done=false;
+ const past=()=>{dots[1].forEach((e,k)=>{e.style.transitionDelay=(k*7919%1000)+'ms';e.setAttribute('fill',col(CITIES[k][5]))});$('n1').textContent=from};
+ const finish=()=>{dots[1].forEach(e=>e.style.transitionDelay='');draw()};
+ const run=()=>{if(done)return;done=true;io.disconnect();setTimeout(()=>{CITIES.forEach((c,k)=>dots[1][k].setAttribute('fill',col(c[+sl.value])));const t0=performance.now(),tick=setInterval(()=>{const f=Math.min(1,(performance.now()-t0)/1700);$('n1').textContent=Math.round(from+(goal-from)*f);if(f===1){clearInterval(tick);finish()}},40);sl.addEventListener('change',()=>{clearInterval(tick);finish()},{once:true})},900)};
+ const io=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting))run()},{threshold:.45});past();io.observe($('s1'))}
 }
 </script></body></html>

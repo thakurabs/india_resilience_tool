@@ -12,15 +12,8 @@ case study; the city WBGT study comes first). It is a living document. The wordi
 |---|---|
 | `article.template.html` | **Edit this one.** The text, with `{{token}}` in place of each IRT number |
 | `index.html`, `cities.js`, `facts.json` | Generated; do not edit. `facts.json` lists every available token and its value |
+| `india.js` | Generated: State outlines and city positions for the map. Rebuild only if the boundaries or city list change, by adding `--map D:/projects/irt_data/states_4326.geojson` to the build command. Andaman and Nicobar Islands and Lakshadweep are enlarged |
 | `img/patna.jpg` | Guest screenshot of dev.resilience.org.in (2026-12-26, Mean). Retake it by hand when the data or the app changes |
-
-## New look (preview, awaiting the user's choice)
-
-- **Artifact URL:** https://claude.ai/artifact/HJ7969SrALbDSoKw2tRnH5 · **Slug:** `83f5a56f-1ff6-4842-8b1d-702f6872ed08`
-- `preview.template.html` (edit) builds `preview.html` with the same builder and numbers. In the artifact it is served as `index.html`.
-- `india.js` (generated): State outlines and city positions for the map. Rebuild it only if the boundaries or the city list change, by
-  adding `--map D:/projects/irt_data/states_4326.geojson` to the build command. Andaman and Nicobar Islands and Lakshadweep are enlarged.
-- Until one version is chosen, make text edits in both templates.
 
 ## Update it
 
@@ -41,7 +34,7 @@ Run from the repository root in the `irt` environment. Neither command downloads
 3. Update the artifact at the URL above from these files, then the website copy.
 
 Run the check after every data release and every template edit. The builder also tests claims made in words, such as
-"Mumbai's rise is the steepest", and the example cities in the tables. If new data breaks one, it names the claim and writes nothing until the text is edited.
+"Mumbai's rise is the steepest", and the example cities in the charts. If new data breaks one, it names the claim and writes nothing until the text is edited.
 
 ## Method
 
@@ -55,3 +48,9 @@ Run the check after every data release and every template edit. The builder also
 - All 965 cities with data match irt.resilience.org.in (Mean) within its two-decimal rounding, for the baseline, SSP2-4.5
   2040-2060 and 2060-2080, and SSP5-8.5 2060-2080.
 - Outside facts read at source: CarbonPlan explainer, ACGIH table (Cal/OSHA copy), ILO news release, Down To Earth.
+
+## Design
+
+- One grid: headings in a 300 px left column, all content in one right column, same outer edges for every section (user, 2026-12-29).
+- Text sizes follow the technical documentation; headings use the website's blue `#0453a2` and gold `#d2b450`. Yellow to dark red is used only for heat.
+- No photographs (user, 2026-12-29). The plainer earlier layout is in Git at `665d228`.
