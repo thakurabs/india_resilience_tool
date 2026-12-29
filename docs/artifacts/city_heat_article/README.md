@@ -14,6 +14,14 @@ case study; the city WBGT study comes first). It is a living document. The wordi
 | `index.html`, `cities.js`, `facts.json` | Generated; do not edit. `facts.json` lists every available token and its value |
 | `img/patna.jpg` | Guest screenshot of dev.resilience.org.in (2026-12-26, Mean). Retake it by hand when the data or the app changes |
 
+## New look (preview, awaiting the user's choice)
+
+- **Artifact URL:** https://claude.ai/artifact/HJ7969SrALbDSoKw2tRnH5 · **Slug:** `83f5a56f-1ff6-4842-8b1d-702f6872ed08`
+- `preview.template.html` (edit) builds `preview.html` with the same builder and numbers. In the artifact it is served as `index.html`.
+- `india.js` (generated): State outlines and city positions for the map. Rebuild it only if the boundaries or the city list change, by
+  adding `--map D:/projects/irt_data/states_4326.geojson` to the build command. Andaman and Nicobar Islands and Lakshadweep are enlarged.
+- Until one version is chosen, make text edits in both templates.
+
 ## Update it
 
 Run from the repository root in the `irt` environment. Neither command downloads or computes climate data.
