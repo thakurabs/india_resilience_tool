@@ -132,10 +132,15 @@ def city_rows(cities: pd.DataFrame, tier: int, names: list[str] | None = None) -
 
 
 def state_bars(cities: pd.DataFrame, smallest: int = 30) -> str:
-    """Static bars: share of each State's cities at or above the line, baseline and mid-century."""
+    """Static bars: share of each State's cities at or above the line, baseline and mid-century.
+
+    Delhi is left out: its entries are New Delhi and localities of the same city, not separate
+    cities. States where no city reaches the line in either period are left out too.
+    """
     rows = []
     for state, frame in cities.dropna(subset=["base"]).groupby("state_name"):
-        if len(frame) >= smallest:
+        reaches = frame[["base", "b40"]].ge(LINE).any(axis=None)
+        if state != "Delhi" and len(frame) >= smallest and reaches:
             rows.append((frame.b40.ge(LINE).mean(), state, int(frame.base.ge(LINE).sum()), int(frame.b40.ge(LINE).sum()), len(frame)))
     return "\n".join(
         f'<div class="st"><span>{escape(state)}</span><div><i style="width:{100 * now / size:.1f}%"></i>'
