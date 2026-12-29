@@ -95,6 +95,8 @@ The crosswalk layer is currently **read-optimized and explanatory**. It is not y
 - `tools/diagnostics/build_city_heat_article.py`: builds the living city heat article
   (`docs/artifacts/city_heat_article/`) from its template and the published block data;
   `--check` reports whether the committed article is current and writes nothing.
+- `docs/artifacts/CASE_STUDY_STYLE_GUIDE.md`: layout, type, colour, components, writing rules and
+  checks for website case studies; reference page: `docs/artifacts/city_heat_article/`.
 
 ### Main entry points
 

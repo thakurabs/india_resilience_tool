@@ -52,6 +52,8 @@ Run the check after every data release and every template edit. The builder also
 
 ## Design
 
+The style is documented for reuse in [`../CASE_STUDY_STYLE_GUIDE.md`](../CASE_STUDY_STYLE_GUIDE.md).
+
 - One grid: headings in a 300 px left column, all content in one right column, same outer edges for every section (user, 2026-12-29).
 - Text sizes follow the technical documentation; headings use the website's blue `#0453a2` and gold `#d2b450`. Yellow to dark red is used only for heat.
 - No photographs (user, 2026-12-29). The plainer earlier layout is in Git at `665d228`.
