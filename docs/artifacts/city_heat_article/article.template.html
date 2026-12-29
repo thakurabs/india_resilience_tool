@@ -4,31 +4,32 @@
 <meta name="claude:search" content="Case study of outdoor heat stress in {{n_all}} Tier 1, Tier 2 and Tier 3 Indian cities, written for general readers. It covers the question, the method, findings for each tier, what they mean and their limits. It has an interactive figure with one dot per city, a city search, charts by State and city tier, and notes on method.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#14110f);--ink:light-dark(#1f2328,#f0ebe6);--soft:light-dark(#5a626b,#b5aca4);--line:light-dark(#dcdfe3,#3a332e);--red:light-dark(#b00026,#ff7a6b);--band:light-dark(#fdf1e3,#241b15);--blue:light-dark(#0b559f,#86bdf0);--mute:light-dark(#aab2ba,#6b625b)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#14110f);--ink:light-dark(#30495c,#dbe5ec);--head:light-dark(#225776,#a9d2ec);--soft:light-dark(#4a6375,#a9bac6);--panel:light-dark(#f3f9fd,#1b252c);--line:light-dark(#d4e6f1,#33424c);--red:light-dark(#b00026,#ff7a6b);--band:light-dark(#fdf1e3,#241b15);--blue:light-dark(#116b9b,#86c5ea);--mute:light-dark(#aab2ba,#6b625b)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.65 Outfit,system-ui,sans-serif;overflow-x:clip}
-.t{max-width:720px;margin:auto;padding:0 20px}.wide{max-width:1140px;margin:auto;padding:0 20px}
-header{padding:56px 0 8px}h1{font-size:clamp(34px,5.4vw,52px);line-height:1.07;margin:0 0 18px;text-wrap:balance}.dek{font-size:21px;line-height:1.45;color:var(--soft);margin:0 0 16px}.by{font-size:15px;color:var(--soft)}
-h2{font-size:30px;line-height:1.15;margin:52px 0 12px;text-wrap:balance}h3{font-size:19px;margin:0 0 8px}p{margin:0 0 18px}a{color:var(--blue)}li{margin:0 0 10px}ul{padding-left:22px}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.72 Outfit,'Segoe UI',sans-serif;overflow-x:clip}
+.t{max-width:776px;margin:auto;padding:0 20px}.wide{max-width:1140px;margin:auto;padding:0 20px}
+header{padding:56px 0 8px}h1,h2,h3{color:var(--head);font-weight:600;line-height:1.22;text-wrap:balance}h1{font-size:clamp(34px,5.2vw,49px);letter-spacing:-.034em;margin:0 0 18px}.dek{font-size:18.4px;line-height:1.55;margin:0 0 14px}.by{font-size:15px;color:var(--soft)}
+h2{font-size:27px;margin:40px 0 15px}h3{font-size:18.4px;margin:27px 0 10px}p{margin:0 0 13px}a{color:var(--blue);font-weight:600;text-decoration:none}a:hover{text-decoration:underline}li{margin:0 0 8px}ul{padding-left:22px}
 .fig{background:var(--band);padding:32px 0;margin:36px 0}.fig p{font-size:15px;color:var(--soft);margin:10px 0 0;max-width:80ch}
-.ctl{display:flex;flex-wrap:wrap;gap:12px 20px;margin:14px 0 18px}.ctl label{font-size:15px;display:grid;gap:4px;flex:1 1 220px}select,input{font:16px Outfit,system-ui,sans-serif;height:44px;padding:0 12px;border:1px solid var(--mute);background:var(--bg);color:var(--ink);width:100%}
+.ctl{display:flex;flex-wrap:wrap;gap:12px 20px;margin:14px 0 18px}.ctl label{font-size:15px;display:grid;gap:4px;flex:1 1 220px}select,input{font:16px Outfit,'Segoe UI',sans-serif;height:44px;padding:0 12px;border:1px solid var(--mute);background:var(--bg);color:var(--ink);width:100%}
 :focus-visible{outline:3px solid var(--blue);outline-offset:2px}
-.pair{display:grid;grid-template-columns:1fr 1fr;gap:28px}.pair>div{text-align:center}.pair b{display:block;font-size:clamp(40px,6vw,64px);line-height:1}.pair svg{width:100%;height:auto;display:block;margin-top:8px}.pair span{font-size:15px;color:var(--soft)}#n1{color:var(--red)}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:28px}.pair>div{text-align:center}.pair b{display:block;font-size:clamp(40px,6vw,56px);font-weight:600;color:var(--head);line-height:1}.pair svg{width:100%;height:auto;display:block;margin-top:8px}.pair span{font-size:15px;color:var(--soft)}#n1{color:var(--red)}
 circle.c{stroke:#8a8475;stroke-width:.0018}circle.on{stroke:#0b559f;stroke-width:.016;r:.03px}
 circle.hov{stroke:var(--ink);stroke-width:.012;r:.027px}svg text{pointer-events:none}
 #tip{position:fixed;z-index:9;pointer-events:none;background:var(--ink);color:var(--bg);font-size:15px;line-height:1.3;padding:6px 10px;border-radius:4px;white-space:nowrap}#tip[hidden]{display:none}
 svg text{font:600 .05px Outfit,sans-serif;fill:var(--ink);text-anchor:middle;paint-order:stroke;stroke:var(--band);stroke-width:.03}
 .key{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;margin-top:14px}.key i{display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:6px;vertical-align:-2px;border:1px solid #8a8475}
-#out{min-height:56px;font-size:17px;color:var(--ink);margin-top:14px}
+#out{min-height:56px;font-size:16px;color:var(--ink);margin-top:14px}
 .st{display:grid;grid-template-columns:130px 1fr 118px;gap:12px;align-items:center;margin:0 0 9px;font-size:16px}.st div{position:relative;height:18px;background:light-dark(#eceef0,#2c2622)}.st i{position:absolute;inset:0 auto 0 0;background:var(--red)}.st u{position:absolute;inset:0 auto 0 0;background:var(--ink)}.st em{font-style:normal;font-variant-numeric:tabular-nums;text-align:right;font-size:15px}
-.src{font-size:15px;color:var(--soft)}table{width:100%;border-collapse:collapse;font-size:17px;margin:8px 0 10px}th,td{text-align:right;padding:9px 6px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}th{font-size:14px;font-weight:500;color:var(--soft);line-height:1.3;vertical-align:bottom}th:first-child,td:first-child{text-align:left}td:last-child{font-weight:600}
-figure{margin:28px 0}img{width:100%;height:auto;display:block;border:1px solid var(--line)}figcaption{font-size:15px;color:var(--soft);margin-top:8px}
-.m{border-top:1px solid var(--line);margin-top:56px;padding:8px 0 60px;font-size:16px}.m h2{font-size:24px;margin-top:32px}
-@media(max-width:640px){body{font-size:17px}.pair{grid-template-columns:minmax(0,1fr);gap:32px}.st{grid-template-columns:96px 1fr 84px;font-size:14px}.st em{font-size:13px}th,td{padding:8px 3px;font-size:14px}}
-.tag{font-size:16px;font-weight:600;color:var(--red);margin:0 0 10px}
-.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin:28px 0 12px}.nums div{border-top:4px solid var(--red);padding-top:10px;font-size:16px;line-height:1.4}.nums div:first-child{border-color:var(--mute)}.nums b{display:block;font-size:clamp(38px,6vw,56px);line-height:1.05}
-.steps{padding-left:22px}td small{display:block;font-size:13px;color:var(--soft);font-weight:400}h3{font-size:22px;margin:34px 0 8px}.fig h3{margin-top:0}
-dl{margin:0}dt{font-weight:600;margin-top:12px}dd{margin:0}
+.src{font-size:15px;color:var(--soft)}table{width:100%;border-collapse:collapse;font-size:15px;line-height:1.35;margin:8px 0 10px}th,td{text-align:right;padding:9px 6px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}th{font-weight:600;color:var(--head);background:var(--panel);vertical-align:bottom}th:first-child,td:first-child{text-align:left}td:last-child{font-weight:600}
+figure{margin:28px 0}img{width:100%;height:auto;display:block;border:1px solid var(--line)}figcaption{font-size:15px;line-height:1.55;margin-top:14px}
+.m{border-top:1px solid var(--line);margin-top:56px;padding:8px 0 60px}
+@media(min-width:641px){.t p,.t li,.t dd,figcaption{text-align:justify;hyphens:auto;hyphenate-limit-chars:9 4 4}header p,.nums,.src{text-align:start!important}}
+@media(max-width:640px){.pair{grid-template-columns:minmax(0,1fr);gap:32px}.st{grid-template-columns:96px 1fr 84px;font-size:14px}.st em{font-size:13px}th,td{padding:8px 3px;font-size:14px}}
+.tag{font-size:16px;font-weight:500;color:var(--soft);margin:0 0 10px}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin:28px 0 12px}.nums div{border-top:4px solid var(--red);padding-top:10px;font-size:16px;line-height:1.4}.nums div:first-child{border-color:var(--mute)}.nums b{display:block;font-size:clamp(38px,6vw,49px);font-weight:600;color:var(--head);line-height:1.1}
+.steps{padding-left:22px}td small{display:block;font-size:13.1px;color:var(--soft);font-weight:400}.fig h3{margin-top:0}
+dl{margin:0}dt{font-weight:600;color:var(--head);margin-top:12px}dd{margin:0}
 @media(max-width:640px){.nums{grid-template-columns:1fr;gap:14px}}
 </style></head><body>
 <header><div class="t"><p class="tag">Case study</p><h1>How hot will India’s cities get for people who work outside?</h1>
