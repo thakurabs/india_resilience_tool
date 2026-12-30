@@ -1,0 +1,444 @@
+# Ask IRT agent: code review, 29 December 2026
+
+**What was reviewed.** The tool-using assistant (`india_resilience_tool/assistant/agent.py` and the code it calls), its
+command line and model client, and the evaluation harness (`tools/diagnostics/ask_irt_eval/`).
+
+**Snapshot.** `add_flood_depth@ca16087` plus the uncommitted Ask IRT change in the working tree (marked CHG-1303 in the
+code). Another session has edited `agent.py` since; its line numbers below are for the file as it is now.
+
+**Status.** Findings only. No code was changed. Fix directions are suggestions, not build proposals: a change to how
+Ask IRT behaves still needs the generalisation check (AE-36) first.
+
+**Updated the same day, after your questions.** B32 and section 6 (simplification) are new, R1, S1 and U1 are corrected, and
+your ranking ruling is recorded under B3.
+
+**Checked on 30 December 2026.** Section 10 corrects nine points. Sections 1 to 9 are as first written.
+
+## 1. Summary
+
+The design is sound: one agent, few tools, code computes every number, every reply is checked. The problems are in the
+details, and seven of them give wrong answers, lose good ones or end the chat.
+
+| | Finding | Why it matters |
+|---|---|---|
+| B1 | Screening all of India overflows the model's memory | One result is about 44,000 tokens; the window is 32,768 |
+| B2 | Whole-state values still include the two climate models you ruled out | West Bengal shows 128.0 hot days; its own districts average 118.8 |
+| B3 | Some rankings use very few climate models | One uses 2 models, and none of its listed districts are in the published top list |
+| B4 | A place name with its state can return another state | "Krishna" in Telangana returns Krishna, Andhra Pradesh |
+| B5 | A write-up for the "worst case" is written for the intermediate scenario | The scenario is changed without a word |
+| B6 | The number check rejects many correct replies | About 25 of 44 rejections in persona run 8 were false alarms |
+| B32 | Asking whether the climate models agree ends the chat | Drawing that chart fails, and the conversation is lost |
+
+**Speed.** In normal use about 91% of a turn goes on model calls, so the best savings are fewer and cheaper calls. A
+small, safe first fix is to keep the tool list in every call: leaving it out makes the model re-read the whole
+conversation, about 3 seconds for one user and 4 to 5 in a busy run (S1).
+
+**Redundancy.** Every agent session loads the whole retired planner. About 3,200 lines of code, a quarter of the package,
+serve only the planner. They are not dead code: three entry points still run it (R1, R4).
+
+**Simplification.** Four parts of the code can shrink from 1,117 to 711 lines without losing an answer or a value, and tool
+time falls by about two thirds. One simpler rescue rule would also save most of the replies that are thrown away today (section 6).
+
+## 2. How this was checked
+
+- I read the agent path in full and the retired planner only where the agent uses it.
+- "Reproduced" means I ran the real code against the published data (`C:\irt_data`) with scripted model replies and saw
+  the fault. Everything in section 3 was reproduced, or counted in the run logs, unless marked "read only".
+- Timings come from persona run 8 (201 turns), persona run 6, and 26 turns from your own command-line chats.
+- **Not done:** the pytest suite (your rules ask for approval, and a model measurement was running on the machine), any
+  live model call except a one-minute test of S1, and any look at sealed material.
+
+## 3. Bugs
+
+### 3.1 High: wrong answers, or good answers lost
+
+**B1. `screen_places` sends every place to the model.** Two cutoffs over all India returned 784 rows and 133,474
+characters, about 44,000 tokens by the agent's own estimate. Blocks of Uttar Pradesh gave about 53,000. Of the 784 rows,
+237 did not meet the cutoffs. The shortened copy kept for later turns is still 13,000 to 18,000 tokens. Leaving the area
+out is the tool's documented way to ask for all India. The recorded persona runs hold no successful call of this tool, so
+they have not shown the problem.
+*Where:* `operations.py:322` returns every place; `agent.py:1486` passes all rows on.
+*Fix:* send the count, the places that qualify up to a limit, and "N more, narrow by state". Keep the full table for
+display only.
+
+**B2. Whole-state profiles include the two excluded climate models.** Your ruling of 2026-10-19 drops CMCC-CM2-SR5 and
+TaiESM1 from temperature measures. Both have faulty daily temperature files: past nights are about 8 °C too warm, and
+TaiESM1's days are about 7 °C too hot from 2015 (`docs/diagnostics/qdm_applicability/README.md`, section 6.2). District and
+block values follow the ruling. State values are read ready-made and do not.
+
+| Days at or above 35 °C, SSP5-8.5, 2060-2080 | Shown for the state | Area-weighted average of the district values Ask IRT shows (my calculation) |
+|---|---|---|
+| West Bengal | 128.0 | 118.8 |
+| Bihar | 151.4 | 143.9 |
+| Jharkhand | 114.4 | 112.2 |
+| Uttar Pradesh | 170.9 | 168.8 |
+
+Chandigarh has one district, so its two values should match; for 1990-2010 they are 77.9 and 78.3. The note under the
+answer says the state value is the average of the district values, which is not true of the values shown.
+*Where:* `agent.py:1627` (`_state_profile`) reads `state_values`; the exclusion is in `data.py:117`.
+*Fix:* removing both models from the published temperature data is already agreed (WR-02 in `docs/web_app_requirements.md`).
+That release should rebuild districts, blocks and states together: the web dashboard reads the same state file, so
+rebuilding only the states would make its state and district figures disagree. Until then, Ask IRT can average its own
+district values by area. In ten checks that method gave the published state value to one decimal when both models were
+included.
+
+**B3. Some rankings use very few climate models.** The published value for a district is the median of every model with
+all 21 years there. A ranking uses only the models with all 21 years in every place it ranks, so one missing year anywhere
+removes a model from the whole list. If fewer than two are left, it uses the published value.
+
+I compared the two for the 53 measures with per-model values (standard scenario and period). In the all-India lists, 11
+measures have some changed value and 5 a changed top five. Of 1,889 single-state rankings, 180 have some changed value and
+66 a changed top five. The clearest cases in the all-India top five:
+
+| Measure | Models used | Listed places also in the published top list | Example: ranking / published |
+|---|---|---|---|
+| 6-month rainfall drought episodes | 2 | 0 of 6 | Anjaw 1.3 / 0.8 |
+| Peak heatwave temperature | 5 | 1 of 5 | Parbhani 43.5 / 41.0 |
+| Heat-stress days in the sun (30 °C and above) | 10 | 4 of 5 | Pudukkottai 273.0 / 274.8 |
+| Heat-stress days in the sun (32 °C and above) | 10 | 4 of 5 | Thanjavur 215.8 / 216.9 |
+| Heat-stress days in the shade (32 °C and above) | 10 | 4 of 5 | Bapatla 84.1 / 85.6 |
+| Heat-stress days in the shade (28 °C and above) | 10 | 5 of 5 | Guntur 267.2 / 267.3 |
+
+The other tools give the published value, so one conversation can show two numbers for the same place.
+*Where:* `loop.py:1474-1475`.
+**Ruling (user, 29 December 2026): rank on published values only.** One point is left to settle. The model range and the
+line on how many models agree with the list come from the same step. I suggest taking each place's range from its own
+models, and showing the agreement line only when at least 10 models cover every place.
+
+**B4. `find_places` can return the wrong state.** When the model passes a name and a state, and that state has a block
+of that name, the tool can still answer "found" with a same-named district in another state. This happened in 75 of the
+81 cases that exist in the data. Nothing tells the user.
+*Where:* `planner.py:982` falls back to all states; `agent.py:925` then accepts the district before trying blocks.
+*Fix:* try districts and blocks inside the given state first; look elsewhere only when neither matches.
+
+**B5. `write_up` replaces an unknown scenario.** "worst case" and "ssp370" both produce a memo for intermediate emissions
+(SSP2-4.5). The other tools refuse the same values and tell the model what to send.
+*Where:* `agent.py:2263`.
+*Fix:* return the same refusal.
+
+**B6. The number check rejects correct replies.** In persona run 8, 44 of 201 turns failed on numbers. In 17 of them the
+model's reply was thrown away, and the extra calls took 10% of all turn time. I read all 44; about 25 were false alarms:
+
+| Cause | Turns | Example |
+|---|---|---|
+| The model pasted or repeated a write-up that code had written | about 10 | Code's own citations "§5.1, §4.2, §4.3" are refused as unknown numbers |
+| A temperature limit in other words, mostly Hinglish | about 5 | "35 °C ya usse zyada ke din" |
+| Usual spelling of a published name | 4 | "Visakhapatnam" (published as Visakhapatanam) |
+| "A vs B" comparisons (already on your list) | 2 | "3.9 % vs 13.4 %" |
+| Explaining that 8.5 is not a temperature | 2 | "does not mean 8.5 °C warmer" |
+| The user's own site name; "3.1 se 3.8 guna" | 2 | The check knows only the block's name; only the second number of a range is read as a multiple |
+
+The check also caught real errors, such as four invented rainfall values (r8b PD-11, turn 2), so it should stay.
+*Where:* `attribution.py:404` (place names), `:320` (multiples); the pasted copy is cut at `agent.py:789`, after the check.
+*Fix:* cut the pasted write-up before checking, tie site names and close spellings to their values, and read both ends of
+a range. Use these 44 turns as the labelled test set.
+
+**B32. Asking whether the climate models agree crashes the display.** For this question `rank_places` returns counts of
+models, not values. The chart code still tries to draw bars and fails on an empty list. The drawing runs outside the chat's
+error handler, so the chat ends and the conversation is lost. Reproduced for Goa, Maharashtra and all India, and in a
+scripted chat. It came in with CHG-1278 on 28 December, and no chart test covers this call. A persona turn would fail the
+same way before its conversation is saved.
+*Where:* `charts.py:229`, `chart_text.py:38`, `cli.py:626`.
+*Fix:* draw no chart for this result, and put the display inside the error handler.
+
+### 3.2 Medium
+
+| ID | Problem | Evidence | Where |
+|---|---|---|---|
+| B7 | The number check accepts a block's value as its district's | "Nagpur district will have 130.0 days" passes. That is Bhivapur block's value; the district's is 125.5 | `agent.py:1537` |
+| B8 | Two-place comparisons lose a count and hide ties | For two Nagpur blocks both counts are named "models higher in Nagpur", so only the second survives. For Ernakulam and Chennai, both 0: "Ernakulam is highest at 0 days/year" | `loop.py:1639`, `:1649` |
+| B9 | "When does it fall below X?" cannot be asked | Aridity below 0.5 in Nagpur returns "23 of 23 models reach ≥0.5 … around 1961". Affects the 5 measures where lower is worse | `agent.py:469`, `:1889` |
+| B10 | Write-ups drop warnings other tools give | Missing: other places with the same name, places the user never named, "lower is worse", and the drought measure's monsoon limit. A requested block ranking is silently left out for the 5 district names shared by two states | `agent.py:2238`, `:2338` |
+| B11 | The numbered place list fails in four ways | Hidden when the reply starts with "Sorry"; "1 and 4" for two names is not understood, and the answer then says the user named neither; an old list still accepts a "2" given to another question; no list when the name went straight to a data tool | `agent.py:798`, `:995`, `:966` |
+| B12 | The model is not told it reached the six-call limit | All 6 empty replies in run 8. The tools vanish, it asks for more, and is told only "the reply is empty". 4 of the 6 ended in fallback text | `agent.py:576` |
+| B13 | A model failure leaves the conversation in a bad state | The rejected draft stays in the history. A memo the user saw is missing from it. The note blames the number check, and with the server down the user is asked to rephrase | `agent.py:715`, `:775`, `:793` |
+| B14 | A server error in mid-reply looks like a finished reply | A stream ending in an error line returned "Nagpur " with no error, so the cut-off check cannot see it | `llm.py:203` |
+| B15 | Removing a sentence can change other numbers | Removing list item "7." turned "67.5 days" into "65 days". The second check usually catches it | `agent.py:2588` |
+| B16 | Code guesses meaning from phrases, against AE-13 | See the table below | several |
+| B17 | Tool definitions and tool code disagree | `screen_places` offers "a district for its blocks" and refuses every district. The text "false" switches `models_agree` on. Limits on list length are not in the schema | `agent.py:433`, `:2445`, `:2165` |
+| B18 | `find_places` ignores names after the tenth | 14 names sent, 10 answered, nothing said. Sites have the same limit | `agent.py:1243`, `:1320` |
+| B19 | No limit on message length | A 400,000-character message was accepted; the history grew to about 140,000 tokens with only a trace warning | `agent.py:500` |
+| B20 | A district and a block elsewhere can share a name, unmentioned | True of 64 districts, such as Krishna | `agent.py:1079` |
+| B21 | Raw errors reach the model | A missing file sends the full `C:\` path; a list as measure sends "unhashable type: 'list'" | `agent.py:863` |
+| B22 | Hazard bands ignore the chosen statistic | Asking for the mean returns bands built from medians | `fingerprint.py:265` |
+
+Phrases that code misreads (B16):
+
+| The user or model writes | Code concludes |
+|---|---|
+| "a 1 in 100 years flood" | The user asked about 2060-2080; a correct reply is refused |
+| "Pune is not listed in the top five" | The reply claims Pune is not in IRT; sent back |
+| "How quickly will heat rise", "short-term", "brief me on" | The user wants a short answer; method and data notes are folded away |
+| "present the numbers" | The user asked about today; an extra warning is shown |
+| "What does WBGT mean?" | The user asked for the mean, if the model later chooses it |
+
+### 3.3 Low
+
+| ID | Problem | Where |
+|---|---|---|
+| B23 | The selection note says "not in your question" without checking. Wrong in 3 of 79 notes in run 8 | `context.py:95` |
+| B24 | `--steps names` fails on every model call. The answer survives; the steps are not shown | `cli.py:414` |
+| B25 | A resumed conversation uses its old saved prompt but is logged with the current prompt's hash | `agent.py:357` |
+| B26 | "30,35" is read as 3035, so a threshold of 35 is refused as "not stated" | `agent.py:1895`, `:2416` |
+| B27 | 8 block names are read as states (Baihar becomes Bihar). Misspelt states are already an open item | `agent.py:898` |
+| B28 | Numbers that pass unchecked build up: from 1 to 25 of the 97 whole numbers from 4 to 100 after six ordinary calls | `agent.py:602` |
+| B29 | The reviewed text says periods are 21 years; other fixed text says 20 (read only) | `agent.py:84`, `terms.py:45` |
+| B30 | Ctrl+C during a slow turn ends the chat and loses the conversation (read only) | `cli.py` chat loop |
+| B31 | A missing data file is reported as "not published" (read only) | `loop.py:1394` |
+
+### 3.4 In the uncommitted change
+
+- **U1. Settled.** I reported a prompt of 5,414 characters against a limit of 5,000. The prompt is now 5,161 characters and
+  the test's limit is 5,250, with the reason recorded beside it.
+- **U2.** `headline_gaps` is dropped when the result is shortened for the next turn, so the protection lasts one turn
+  (`agent.py:2490`).
+- **U3.** It builds a full profile for each compared place and discards it: 2.3 seconds for five blocks. For districts it
+  takes 0.03 seconds once loaded.
+- The label CHG-1303 is now also on the website commit `a323106`.
+
+## 4. Speed
+
+### 4.1 Where the time goes
+
+| | One conversation (your chats, 26 turns) | Run 8 (six at once, 201 turns) |
+|---|---|---|
+| Median turn / slowest tenth | 4.9 s / 9.5 s | 37.2 s / 93.3 s |
+| Model writing | 62% | 27% |
+| Model reading the prompt | 25% | 12% |
+| Waiting for the model server, and other | 4% | 48% |
+| Tools | 8% | 11% |
+| Checks and other code | 1% | 1% |
+
+The 26 chat turns are a small sample and span several versions.
+
+### 4.2 Opportunities, best first
+
+| ID | Change | Measured today | Expected gain | Effort |
+|---|---|---|---|---|
+| S1 | Keep the tool list in every model call and refuse extra calls in code. Dropping it changes the start of the text, so all of it is read again. It matters only when a reply is sent back: 27% of turns in run 8, 1 of 26 in your chats | Live test, one user: 3.2 s of reading with the list dropped, 0.2 s with it kept. Run 8: 4.9 s on a rewrite and 6.1 s after the call limit, against 1.1 s otherwise | About 3 s per rewrite for one user, 4 to 5 s in a busy run | Small |
+| S2 | Fix the false alarms (B6) and the limit message (B12) | 27% of turns in run 8 were sent back, costing 13% of all turn time | Perhaps half of that (my estimate) | Medium |
+| S3 | Save the hazard bands with the data instead of computing them at every start | 90 s of background work per session. The first six tool calls take 10.4 s instead of 6.3 s. Five block profiles in run 8 took 47 to 73 s | Removes all three | Small |
+| S4 | Take the two excluded models out of the data files (already agreed as WR-02) | First all-India temperature ranking: 4.6 s. Measures that need no filtering take about 1 s | About 3.5 s per first use; also fixes B2 | Medium |
+| S5 | Show the code-written table as soon as the tool finishes | In 12 chat turns with a tool, 5.5 s of a 7.9 s median turn came after the last tool | Checked numbers appear about 5 s sooner; total time is unchanged | Small |
+| S6 | Load the retired daily-pilot code only when needed | 1.9 s of the 4.2 s import. It also loads SciPy, which cuts Python's regex cache from 512 to 50 entries and slows every check | Start-up nearly halved | Small |
+| S7 | Compile the number check's patterns once | 229 ms per check | 26 ms | Small |
+| S8 | Compute model agreement in one pass in `change_over_time` | 296 ms per call; a board note for 10 districts and 2 measures takes 3.0 s | 10 ms, with identical numbers | Small |
+| S9 | Read `headline_gaps` straight from the data (U3) | 2.3 s for five blocks | Close to zero | Small |
+| S10 | Send the fixed prompt once during warm-up | The first question of a chat spends 1.0 s (median), up to 3.6 s, reading it | 1 to 3 s on the first question | Small |
+| S11 | Cut refused tool calls: put limits in the schemas and add a way to rank a named list | 59 of 406 calls (15%) were refused; 19 tried to rank named districts, which no tool can do | One model call saved each time | Medium |
+| S12 | Keep all-India per-model reads in memory, or read them in parallel | Each ranking re-reads 36 files | 0.54 s to 0.29 s with 8 threads | Small |
+| S13 | Shorten tool results | The finding and rows are only 23% to 52% of a data result | Less to read each turn | Small |
+
+**Evaluation runs.** Each persona turn starts a new Python process, which repeats the import, reads the data cold and
+restarts the 90-second job, then discards it. Six conversations also share a server with two slots. One process per run
+and two conversations at a time would remove most of the waiting and give latency figures that mean something.
+
+## 5. Redundancies
+
+| ID | What | Suggestion |
+|---|---|---|
+| R1 | The retired planner loads with every session. I replayed 36 recorded conversations (406 tool calls), then every tool again with a block profile. Seven modules never ran: `need_finding`, `briefing`, `briefing_family`, `answer_brief`, `evidence`, `daily_climate` and `stats`. They hold 1,739 lines, of which 1,327 are code. Adding the parts of `loop.py` and `planner.py` that did not run gives about 3,200 lines of code. This is not dead code: see R4 for what still runs it, and `fingerprint.py:54` imports one constant from `need_finding` | Delete nothing yet. Move the shared parts into one core module so the agent stops loading the rest. Whether to remove the planner is your decision; its baseline is in git at `a2b7505` |
+| R2 | Code only tests use, or nothing uses: `operations.compare_places`, `shortlist_stability`, `cross_hazard_model_agreement`, `BundleReader.yearly_ensemble`, `charts.main_chart`, `cli._agent_chart`, `step_view.step_detail`, `PROFILE_METRICS`, `CONCERN_DEFAULTS` (known). `cross_hazard_model_agreement` would also crash: it reads `Place.name`, which does not exist | Delete |
+| R3 | The same thing defined several times: scenario wording in 6 places; "no such place" messages in 5 handlers; reading the user's numbers in 3; two `_units` functions, one giving "days" and the other "days/year" | One definition each. The comma bug (B26) needs fixing in 3 places today |
+| R4 | Three entry points still run the retired planner: the command line without `--agent`, the Chainlit page and the phone bridge. The README calls it "the current assistant" | Make the agent the default, or label the others as retired |
+| R5 | The six `tools/diagnostics/assistant_*.py` scripts (1,237 lines) serve the planner; the agent's harness uses one helper from them | Move the helper, then archive them |
+| R6 | `rules.py` holds ten rules; the agent uses one | Keep that one beside the disclosures |
+| R7 | `judge.py` has its own model client and retry. `OllamaModel.retry_on_timeout`, meant for batch jobs, has no user | Use the shared client |
+| R8 | `agent.py` is 2,602 lines with ten handlers. The practice document says about 2,000 and nine, and plans a split | Split when B10, B17 and R3 are fixed |
+
+## 6. Simplification
+
+The question was what can be simpler without losing speed or ability. I wrote simpler versions of the largest parts and ran
+them beside the current code. The repository was not touched; the prototypes and tests are in
+`D:\projects\irt_n2_phase0\runs\simplify_20261229\`. Counts are lines of code, without comments and docstrings.
+
+### 6.1 Less code, nothing lost
+
+| ID | Part | Lines now | Simpler | Tested on | Result |
+|---|---|---|---|---|---|
+| M1 | Tool handlers in `agent.py` | 681 | 463 | 927 recorded tool calls (runs 6, 8, 9) and 244 random ones | Same answers, same refusals |
+| M2 | Place notes, `find_places`, saving a conversation | 198 | 136 | The same 927, and 188 random ones | Same, except that empty names are ignored |
+| M3 | Ranking on published values (your ruling) | 105 | 47 | 3,966 ranked rows, all 60 measures | Every row equals the published value; fixes B3 |
+| M4 | One comparison table instead of two | 133 | 65 | 125 recorded comparisons | All 2,870 values kept; fixes B8 |
+
+For M1 and M2, both versions answered the same 793 recorded calls and refused the same 134. The model, the notes, the
+tables and the write-ups got identical content. Two differences are intended: refusals are clearer, and after a write-up
+the number check accepts the numbers written in it. In the random calls the simpler version also gave the block ranking
+that B10 describes as missing.
+
+What makes them shorter:
+
+- A refused call is handled in one place. Today 62 separate lines build a refusal and pass it back.
+- One function each finds a place, a measure, a level, or a number the user wrote. Today each tool has its own copy, with
+  its own wording.
+- One loop ties every number in a result to its measure, place and period. Today there are six.
+- `write_up` uses the computed values. Today it puts them in a table and reads them back by column heading.
+- What a conversation remembers is listed once. Today it is listed in three places, and one item is missing when it is
+  saved.
+
+**Speed.** For 501 of the recorded calls, with the data already read, tool time fell from 145 to 51 seconds: comparisons
+from 71 to 5, write-ups from 31 to 9, change over time from 8 to 1. Most of the comparison gain undoes U3.
+
+**Risk.** With M1 and M2 the model reads the same text as today, so its behaviour can only change after a refusal. M3 and M4
+change what it reads and need a persona run. The M3 prototype leaves out the line on how many models agree with the list;
+keeping it waits for your answer under B3.
+
+### 6.2 Simpler and more capable
+
+**M5. One rescue rule for rejected replies.** A reply that fails twice now goes through up to three removal steps, and two
+of them run only when no tool ran. One rule does better: cut a pasted write-up, drop the sentences that fail on their own,
+and check again.
+
+| 659 recorded turns (runs 4, 6, 8, 9) | Today | With the new rule |
+|---|---|---|
+| Replies saved after failing twice | 45 | 92 (the same 45 and 47 more) |
+| Replies thrown away | 65 | 7 |
+| Nothing left but the write-up, which is shown anyway | counted above | 11 |
+
+When sentences are dropped, the reply keeps 86% of its text (median). It also removes the fault in B15. One caution: 10 of
+the 123 dropped pieces were table rows. When a row goes, the reply should say so.
+
+### 6.3 Checks that change nothing
+
+| ID | Check | Evidence | Suggestion |
+|---|---|---|---|
+| M6 | Claims about comparisons (`checks.py:86`) | Never fired in 1,366 recorded turns. Most of it expects a table only the retired planner makes | Stop calling it from the agent |
+| M7 | A number beside a period must belong to that period (about 45 lines) | Changed one verdict in about 1,350 recorded replies and drafts: the case it was written for | Your choice: drop it, or keep it as insurance |
+| M8 | Removing index codes in brackets | Changed none of about 850 replies and drafts | Stop calling it from the agent |
+
+### 6.4 Larger steps, not tested
+
+- **M9. Describe each tool once.** Prompt rule 2 takes 1,600 of 5,161 characters to describe the ten tools, and the tool
+  list describes them again. This changes what the model reads, so it needs an evaluation run.
+- **M10. One tool for explanations.** `explain_term`, `read_guidance` and `list_measures` all explain things, and the prompt
+  has to say which to use when. This also needs an evaluation run.
+- **M11. Stop using fixed phrases as signals.** I found 12 kinds, such as a reply that starts with "Sorry" or a heading that
+  ends in "(reference)". The first fault in B11 comes from this. Separate fields would be safer.
+- **M12. Keep every value with its measure, place and period from the start.** Tables, the number check, charts, the
+  shortened history and write-ups could all be made from that list. Today each reads values back out of column headings.
+  This would also fix B7.
+
+### 6.5 Leave as they are
+
+- **The core of the number check.** Switching off any of its main rules changed between 12 and 144 verdicts in about 850
+  recorded texts.
+- **The notes about places and standard choices.** Users saw the standard-choice note in a third of turns.
+- **The two scenario-wording steps.** I expected one to be unnecessary, but 17 texts come out differently without it.
+
+I did not try simpler versions of the turn loop, `_answer` or the number check itself.
+
+## 7. Deviations from best practice
+
+The sources are the articles listed in `assistant/ARCHITECTURE.md`; section 9 says which I could read.
+
+### 7.1 Against the articles
+
+| Practice | What Ask IRT does | Status |
+|---|---|---|
+| Limit tool results, and "if you choose to truncate responses, be sure to steer agents with helpful instructions" (writing tools) | B1 has no limit; B18 cuts silently | New |
+| Describe and enforce inputs "with strict data models" (writing tools); make mistakes harder to make (building agents) | B5 and B17 | New |
+| Errors should give "specific and actionable improvements" (writing tools) | B12 and B21. A typed row number also draws the message "7 is the value of Wettest day of the year for madhepura" | New |
+| "Return only high signal information" (writing tools) | S13: half or more of most results is notes and rules | New |
+| Do not "stuff a laundry list of edge cases into a prompt"; use "diverse, canonical examples" (context engineering) | The prompt grows by one incident at a time (U1) and has no worked example | Partly known (AE-10) |
+| "Input length limits" as a basic guardrail (OpenAI guide) | B19 | New |
+| Run guardrails as a separate call, which "tends to perform better" (building agents) | Advice, overall risk and "should I worry" rest on the main prompt | Known (E2) |
+| Grade each dimension "with an isolated LLM-as-judge", and give the judge a way out such as "Unknown" (evals) | One call grades outcome, honesty, usefulness, plain language and charts, with no "cannot tell" | Partly known |
+| Calibrate judges "with human experts" (evals) | No human labels yet | Known |
+| The evaluated agent should work "roughly the same as the agent used in production" (evals) | New process every turn, six at a time; single-conversation speed is not measured | Partly known (E3) |
+| Run evaluations in CI/CD (evals) | A local pre-push gate only | Known |
+| "Reduce abstraction layers" (building agents) | R1 | New |
+| Do not record message content by default (OpenTelemetry) | The log keeps full messages by default. Fine for one developer | Known (AE-38) |
+
+One gap follows from B6: the replay test protects the check's current verdicts, including the wrong ones. Nothing tracks
+how often the check is wrong.
+
+### 7.2 Rules marked "Enforced" that do not fully hold
+
+`AGENTIC_ENGINEERING.md` marks these as enforced by code or a test.
+
+| Rule | What I found |
+|---|---|
+| AE-02 per-model figures only where they describe the published value | B3 |
+| AE-05 tool schemas under 7,500 characters | 7,605 with the real data. The test passes because its small test catalogue has fewer hazard families |
+| AE-06 code refuses rather than guesses, and writes the options for every unresolved name | B4, B5, B11 |
+| AE-07 errors are specific and actionable | B21 |
+| AE-11 history is kept inside the window | Covers earlier turns only; B1 overflows within a turn |
+| AE-12 the start of the prompt stays the same | S1 |
+| AE-14 every number belongs to the place named | B7 |
+| AE-15 disclosures under every reply | B10 |
+| AE-16 a failed draft leaves the history | B13 |
+| AE-17 a cut-off reply is never shown | B14 |
+| AE-25 every turn is stamped with its prompt | B25 |
+
+### 7.3 What already matches good practice
+
+- One agent and ten task-shaped tools, with no framework between the code and the model.
+- Numbers, methods and disclosures come from code. A rejected reply is not shown.
+- Readable place ids (`maharashtra|nagpur`), and mostly helpful refusals.
+- Earlier tool results are shortened, which the context article calls one of the safest forms of compaction.
+- Judges are tested with planted faults, consistency is reported over three runs, and sealed personas stay sealed.
+
+## 8. Suggested order
+
+1. **Wrong answers and the crash:** B32, B4 and B5 are small. B3 comes with M3. B2 belongs with the WR-02 data release.
+2. **Lost replies:** M5, which also deals with B15 and much of B6.
+3. **The turn loop and model client:** S1, B12, B13, B14.
+4. **The simpler tool code:** M1 and M2, one tool at a time, with the recorded calls as the safety net. This also settles U3,
+   S8 and S9. Then B1, B10, B17 and B18, each of which becomes a change in one place.
+5. **One comparison table:** M4, with a persona run for M3 and M4 together.
+6. **Start-up and data:** S3, S4, S6, S7.
+7. **The rest:** B7, M6 to M8, R1 to R4, then M9 to M12.
+
+Most of these are mechanical. B6, B11, B16 and M5 change how the user's or the model's words are handled, so they need the
+full generalisation check.
+
+## 9. Sources and limits
+
+| Source | Read |
+|---|---|
+| [Building effective agents](https://www.anthropic.com/engineering/building-effective-agents), Anthropic, 2024 | In full |
+| [Writing effective tools for agents](https://www.anthropic.com/engineering/writing-tools-for-agents), Anthropic, 2025 | In full |
+| [Effective context engineering](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents), Anthropic, 2025 | In full |
+| [Demystifying evals](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents), Anthropic, 2026 | In full |
+| [A practical guide to building agents](https://cdn.openai.com/business-guides-and-resources/a-practical-guide-to-building-agents.pdf), OpenAI, 2025 | The tools, instructions, single-agent, guardrails and human-intervention sections |
+| [OpenTelemetry GenAI conventions](https://github.com/open-telemetry/semantic-conventions-genai) | The agent and tool pages |
+| [Judging LLM-as-a-Judge](https://arxiv.org/abs/2306.05685), Zheng et al., 2023 | About the first half; not relied on here |
+| [OWASP Top 10 for Agentic Applications](https://genai.owasp.org/top-10-for-agentic-applications-2026/) | **Not read:** the site refuses automated access, so no finding rests on it |
+
+- The run 8 shares come from six conversations on one GPU. Counts of failures carry over to normal use; seconds do not.
+- The "about 25 false alarms" figure is my own reading of the recorded drafts, not a second reviewer's.
+- The retired planner's own behaviour was not reviewed.
+
+## 10. Corrections (30 December 2026)
+
+A second pass ran the code again on the published data (`add_flood_depth@e9d7f21`) and recounted the run 8 records. All 32
+bugs in section 3 were confirmed, and all are still in the code. These points correct or add to the text above.
+
+| Item | The review says | Correction |
+|---|---|---|
+| B4 | 75 of the 81 cases return another state | There are 78 blocks; 81 counts pairs of a block and a same-named district. None of the 78 is found: 75 return a district in another state, and 3 offer two districts, both in other states |
+| B6 | About 25 of the 44 rejections were false alarms | About 30, here and in sections 1 and 9. Six more are listed below |
+| B10 | Write-ups drop warnings | The cause: `write_up` reads its values through `change_over_time`, which writes all four warnings, and does not pass them on (`agent.py:2352`). The missing block ranking has its own cause: the district is passed by name, not by id (`agent.py:2403`). With the id, the ranking works |
+| B12 | In all 6 empty replies the model was not told about the limit | True of 5. In r8a PD-07, turn 3, four refused calls told it, and it still asked for more. A message alone may not be enough |
+| B23 | Wrong in 3 of 79 notes | 3 of 103 notes. 79 is the number of turns with such a note |
+| B27 | 8 block names are read as states | 8 blocks with 6 different names: Amanpur, Baihar, Mainpur, Manikpur, Manpur and Ranipur |
+| B28 | From 1 to 25 numbers after six calls | It depends on the calls. A different six gave 10 |
+| B29 | The text is at `agent.py:84` and `terms.py:45` | `terms.py:45` says 21 years, which is right. The text that says 20 is at `context.py:56` and `:59`, and only the retired planner shows it. `agent.py:84` only lets the number 20 pass |
+| 3.4 | The change is uncommitted | It was committed on 30 December as `a709001`. U2 and U3 are still there |
+
+**More false alarms (B6)**
+
+| Cause | Turns | Example |
+|---|---|---|
+| The user wrote the number in words | 3 | The user wrote "twenty to thirty years", so "your 20-30 year horizon" is refused |
+| Another "A vs B" comparison | 1 | "Its highest are Khariar and Komna at 1.5 months ..., while the five selected blocks sit at 1.8–1.9 months" |
+| The tool's own limit | 2 | "Once you name 2–5 of them" |
+
+The first two causes alone lost 4 of the 17 replies that were thrown away: PD-01, turn 2, in all three runs, and r8b PD-04,
+turn 5. In each, these were the only numbers still failing after the rewrite.
+
+**Line numbers.** `agent.py` has changed since the review. Add 22 to 25 to its line numbers from 433 to 1895, and 65 to those
+from 2165 on. The `agent.py` numbers in the table above are current, and those for the other files still hold.
+
+**Not checked.** S1, the start-up figures in S3, S5, the time saved by S6, the gain in S8, S10, R3, the 3,200 lines in R1,
+section 6, and the article quotes in 7.1.
