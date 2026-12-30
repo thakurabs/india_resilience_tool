@@ -95,7 +95,8 @@ conversation has block results; then it is asked about (CHG-1235). Five district
 (`also_named`) and asks the model to put them to the user, and a result for a shared name the user wrote carries a
 code-written line naming the other places, unless the user's words point only to this place's state (a block: its
 district), it was offered as one of several in an earlier turn, or the line was already given (CHG-1257; the
-offered and noted ids go through `export_state`). A `rank_places` area may be a district id from `find_places`; a block
+offered and noted ids go through `export_state`). A given state is searched first, for a district and then a block; for
+a block, the others include a district of that name elsewhere (CHG-1315). A `rank_places` area may be a district id from `find_places`; a block
 id is refused with its district and state named (CHG-1261). `find_places` refuses a state that is not published, naming
 the state of a district given in its place (CHG-1262).
 

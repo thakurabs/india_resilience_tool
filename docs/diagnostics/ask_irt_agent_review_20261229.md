@@ -12,7 +12,7 @@ Ask IRT behaves still needs the generalisation check (AE-36) first.
 **Updated the same day, after your questions.** B32 and section 6 (simplification) are new, R1, S1 and U1 are corrected, and
 your ranking ruling is recorded under B3.
 
-**Checked on 30 December 2026.** Section 10 corrects ten points and says what has been fixed since. Sections 1 to 9 are as
+**Checked on 30 December 2026.** Section 10 corrects eleven points and says what has been fixed since. Sections 1 to 9 are as
 first written.
 
 ## 1. Summary
@@ -415,7 +415,7 @@ full generalisation check.
 A second pass ran the code again on the published data (`add_flood_depth@e9d7f21`) and recounted the run 8 records. All 32
 bugs in section 3 were confirmed, and all were still in the code. These points correct or add to the text above.
 
-**Fixed since:** B1 and the part of B17 about districts (CHG-1313), and B32 (CHG-1314), all on 30 December.
+**Fixed since:** B1 and the part of B17 about districts (CHG-1313), B32 (CHG-1314) and B4 (CHG-1315), all on 30 December.
 
 | Item | The review says | Correction |
 |---|---|---|
@@ -423,6 +423,7 @@ bugs in section 3 were confirmed, and all were still in the code. These points c
 | B4 | 75 of the 81 cases return another state | There are 78 blocks; 81 counts pairs of a block and a same-named district. None of the 78 is found: 75 return a district in another state, and 3 offer two districts, both in other states |
 | B6 | About 25 of the 44 rejections were false alarms | About 30, here and in sections 1 and 9. Six more are listed below |
 | B10 | Write-ups drop warnings | The cause: `write_up` reads its values through `change_over_time`, which writes all four warnings, and does not pass them on (`agent.py:2352`). The missing block ranking has its own cause: the district is passed by name, not by id (`agent.py:2403`). With the id, the ranking works |
+| B11 | The numbered list fails in four ways | A fifth: when the model also runs a data tool in the same turn, code hides the list although the reply points to it. Seen live in one of two runs of "How hot will Rampur in Madhya Pradesh get?" |
 | B12 | In all 6 empty replies the model was not told about the limit | True of 5. In r8a PD-07, turn 3, four refused calls told it, and it still asked for more. A message alone may not be enough |
 | B23 | Wrong in 3 of 79 notes | 3 of 103 notes. 79 is the number of turns with such a note |
 | B27 | 8 block names are read as states | 8 blocks with 6 different names: Amanpur, Baihar, Mainpur, Manikpur, Manpur and Ranipur |

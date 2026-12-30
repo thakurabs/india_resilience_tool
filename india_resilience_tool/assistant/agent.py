@@ -41,7 +41,8 @@ from india_resilience_tool.assistant.context import (DEFAULT, MODEL, USER, Choic
                                                     named_scenarios, quote_in, statistic_named)
 from india_resilience_tool.assistant.planner import Plan
 from india_resilience_tool.config.metrics_registry import METRICS_BY_SLUG
-from india_resilience_tool.assistant.data import Place, close_names, names_containing_word, spelling_candidates
+from india_resilience_tool.assistant.data import (Place, close_names, names_containing_word, resolve_block,
+                                                  resolve_place, spelling_candidates)
 from india_resilience_tool.assistant.llm import ModelError, ModelReply
 from india_resilience_tool.assistant.loop import NUMBER_RE, Answer, Assistant
 from india_resilience_tool.assistant.metric_cards import CARDS_BY_SLUG
@@ -959,6 +960,8 @@ class ToolAgent:
             pools.append(("district", planner._district_match, lambda: self.assistant.places, lambda p: p.district))
         if level in ("block", "any"):
             pools.append(("block", planner._block_match, planner.blocks, lambda p: p.block or ""))
+        if state and (inside := self._matches_in_state(name, state, level)):
+            return inside, []
         for _, match, _, _ in pools:
             found = match(name, state)
             if found.kind == "state":
@@ -977,6 +980,38 @@ class ToolAgent:
                             options.append({**self._place_payload(place), "district": place.district,
                                             "state": place.state, "why": why})
         return [], options[:MAX_PLACE_OPTIONS]
+
+    def _matches_in_state(self, name: str, state: str, level: str) -> list[Place]:
+        """The places of the given state with this name, a district before a block (CHG-1315, review B4); [] when none.
+
+        Other states used to be searched before the state's own blocks: "Krishna" in Telangana, a block, came back as
+        Krishna district, Andhra Pradesh, and so did 77 other blocks. A name that only starts a longer one here
+        ("Bhopal" for Bhopal Patnam block, Chhattisgarh) does not outrank a district with exactly that name: both are
+        returned, for the user to choose. Level "district" finds a block too: models pass it for places the user never
+        called a district, and the state is the better guide.
+        """
+        for kind, resolve, everywhere in (("district", resolve_place, self.assistant.places),
+                                          ("block", resolve_block, self.assistant.planner.blocks())):
+            pool = [p for p in everywhere if p.state == state] if kind == "block" or level != "block" else []
+            found = resolve(name, pool, state) if pool else None
+            if found is None or not found.matches:
+                continue
+            asked = alias(found.query).replace(" ", "")
+            if any(alias(p.block or p.district).replace(" ", "") == asked for p in found.matches):
+                return list(found.matches)
+            return [*found.matches, *(d for d in self._named("district", found.query) if d.state != state)]
+        return []
+
+    def _named(self, level: str, name: str) -> list[Place]:
+        """The published districts or blocks with exactly this name, aliases aside (CHG-1257)."""
+        if self._name_index is None:
+            index: dict[tuple[str, str], list[Place]] = {}
+            for p in self.assistant.places:
+                index.setdefault(("district", alias(p.district)), []).append(p)
+            for b in self.assistant.planner.blocks():
+                index.setdefault(("block", alias(b.block or "")), []).append(b)
+            self._name_index = index
+        return self._name_index.get((level, alias(name)), [])
 
     def _alias_options(self, name: str, state: Optional[str], level: str) -> Optional[list[dict[str, str]]]:
         """The published places a reviewed city name or nickname may mean (``place_aliases``, CHG-1286), as options;
@@ -1114,21 +1149,18 @@ class ToolAgent:
             self.offered.setdefault(place.key, self.turns)
 
     def _namesakes(self, place: Place) -> list[Place]:
-        """The other published places of ``place``'s level with its own name (CHG-1257).
+        """The other published places of ``place``'s level with its own name (CHG-1257), and for a block also another
+        district of that name (CHG-1315): a state the model chose itself must not settle "Krishna" silently.
 
         Measured 2026-12-24: 5 district names are shared across states (Aurangabad, Balrampur, Bilaspur, Hamirpur,
         Pratapgarh) and 245 block names across districts.
         """
-        if self._name_index is None:
-            index: dict[tuple[str, str], list[Place]] = {}
-            for p in self.assistant.places:
-                index.setdefault(("district", alias(p.district)), []).append(p)
-            for b in self.assistant.planner.blocks():
-                index.setdefault(("block", alias(b.block or "")), []).append(b)
-            self._name_index = index
-        level = "block" if place.block else "district"
-        own = place.block if place.block else place.district
-        return [p for p in self._name_index.get((level, alias(own)), []) if p.key != place.key]
+        own = place.block or place.district
+        others = [p for p in self._named("block" if place.block else "district", own) if p.key != place.key]
+        if place.block:
+            others += [d for d in self._named("district", own)
+                       if (d.state, d.district) != (place.state, place.district)]
+        return others
 
     def _namesake_note(self, place: Place) -> Optional[str]:
         """A disclosure when the user wrote a name that other published places of the same level share and the
@@ -1166,15 +1198,20 @@ class ToolAgent:
         if place.key in pointed and not pointed - {place.key}:
             return None
         self.namesakes_noted.add(place.key)
-        level = "block" if place.block else "district"
-        where = sorted({o.state if level == "district" else f"{o.district} district ({o.state})" for o in others})
+        named = " and ".join(self._places_text(level, group) for level, group in (
+            ("district", [o for o in others if not o.block]), ("block", [o for o in others if o.block])) if group)
+        return (f"{own} is also the name of {named}; these values are for {place.label}, the assistant's reading of "
+                "the one you meant.")
+
+    @staticmethod
+    def _places_text(level: str, places: list[Place]) -> str:
+        """"a district in Bihar" or "blocks in A district (S) and B district (T)", for the same-name note."""
+        where = sorted({o.state if level == "district" else f"{o.district} district ({o.state})" for o in places})
         shown = where[:MAX_PLACE_OPTIONS]
-        listed = (shown[0] if len(shown) == 1 else ", ".join(shown[:-1]) + " and " + shown[-1])
+        listed = shown[0] if len(shown) == 1 else ", ".join(shown[:-1]) + " and " + shown[-1]
         if len(where) > len(shown):
             listed = ", ".join(shown) + f" and other {level}s"
-        kind = f"a {level}" if len(others) == 1 else f"{level}s"
-        return (f"{own} is also the name of {kind} in {listed}; these values are for {place.label}, the assistant's "
-                "reading of the one you meant.")
+        return f"{f'a {level}' if len(places) == 1 else f'{level}s'} in {listed}"
 
     def _area_names(self, place: Place, candidates: list[Place]) -> set[str]:
         """Aliased names that point to ``place``'s area (CHG-1257): its state and the districts and blocks in it
@@ -1187,7 +1224,9 @@ class ToolAgent:
         else:
             names = {place.state, *(n for p in (*self.assistant.places, *self.assistant.planner.blocks())
                                     if p.state == place.state for n in (p.district, p.block))}
-        return {alias(n) for n in names if n and len(alias(n).replace(" ", "")) >= 4}
+        # A state's name points to that state only, although Uttar Pradesh has blocks called Bihar (CHG-1315).
+        return ({alias(n) for n in names if n and len(alias(n).replace(" ", "")) >= 4}
+                - {alias(s) for s in self._states() if s != place.state})
 
     def _twin_block(self, district: Place) -> Optional[Place]:
         """The block of ``district`` with the district's own name, if any (406 of 784 districts, 2026-12-23)."""
@@ -1293,7 +1332,7 @@ class ToolAgent:
                 if state:
                     # CHG-1257: the state came from the call; say which other places have the name (P0-03.1).
                     keys = {p.key for p in matches}
-                    others = [o for p in matches for o in self._namesakes(p) if o.key not in keys]
+                    others = list({o.key: o for p in matches for o in self._namesakes(p) if o.key not in keys}.values())
                     if others:
                         result["also_named"] = [o.label for o in others][:MAX_PLACE_OPTIONS]
                         self._offer([*matches, *others])

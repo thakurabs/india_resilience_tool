@@ -2588,3 +2588,55 @@ def test_the_model_count_of_a_screen_keeps_districts_that_share_a_name(bundle: P
     matches = [(r["district"], r["state"]) for r in outcome.result.rows if r["Criteria met"] == "2 of 2"]
     assert matches == [("Akola", "Alpha")]  # Akola in Beta has 80 hot days
     assert outcome.result.coverage["shortlist_stability"]["shortlisted_comparable"] == 1
+
+
+# ----- CHG-1315 (review B4): a place named with its state is looked for in that state first ----------------------------
+
+def _agent_with_blocks(bundle: Path, *blocks: tuple[str, str, str]) -> ToolAgent:
+    """An agent whose published blocks are ``(state, district, block)``; the districts are the bundle's."""
+    from india_resilience_tool.assistant.data import Place
+    agent, _ = _agent(bundle, [])
+    agent.assistant.planner._blocks = [Place(s, d, f"{s}|{d}|{b}".lower(), block=b) for s, d, b in blocks]
+    return agent
+
+
+def _found(agent: ToolAgent, **arguments) -> dict:
+    return agent.run_tool("find_places", arguments).payload["results"][0]
+
+
+def test_a_name_with_its_state_finds_the_block_in_that_state(bundle: Path) -> None:
+    # "Krishna" in Telangana, a block, came back as Krishna district, Andhra Pradesh; the assistant then told users that
+    # Telangana has no Krishna. None of the 78 such blocks could be found by name and state.
+    agent = _agent_with_blocks(bundle, ("Beta", "Kota", "Nagpur"), ("Beta", "Kota", "Wardha Road"))
+    result = _found(agent, names=["Nagpur"], state="Beta")
+    assert [p["id"] for p in result["places"]] == ["beta|kota|nagpur"] and result["status"] == "found"
+    assert result["also_named"] == ["Nagpur, Alpha"]  # the district is still put to the model
+    assert [p["id"] for p in _found(agent, names=["Nagpur"], state="Alpha")["places"]] == ["alpha|nagpur"]
+    assert [p["id"] for p in _found(agent, names=["Nagpur"])["places"]] == ["alpha|nagpur"]
+    # inkling asked for level district: the state is the better guide (live check 2026-12-30).
+    asked = _found(agent, names=["Nagpur"], state="Beta", level="district")
+    assert [p["id"] for p in asked["places"]] == ["beta|kota|nagpur"] and asked["also_named"] == ["Nagpur, Alpha"]
+    assert [p["id"] for p in _found(agent, names=["Kota"], state="Alpha")["places"]] == ["beta|kota"]  # not in Alpha
+
+
+def test_a_partial_name_in_the_state_does_not_outrank_the_exact_name_elsewhere(bundle: Path) -> None:
+    # "Bhopal" with state Chhattisgarh is not silently Bhopal Patnam block: the user chooses.
+    agent = _agent_with_blocks(bundle, ("Beta", "Kota", "Wardha Road"))
+    result = _found(agent, names=["Wardha"], state="Beta")
+    assert result["status"] == "ambiguous"
+    assert [p["id"] for p in result["places"]] == ["beta|kota|wardha road", "alpha|wardha"]
+
+
+@pytest.mark.parametrize("words, noted", [
+    ("How hot will Nagpur get?", True),            # the model chose the state itself
+    ("How hot will Nagpur in Beta get?", False),   # the state is written
+])
+def test_a_block_named_like_a_district_elsewhere_is_disclosed_when_the_model_chose_it(bundle: Path, words: str,
+                                                                                      noted: bool) -> None:
+    # In 100 of 166 recorded lookups with a state, the user had not written the state at all (2026-12-30).
+    agent = _agent_with_blocks(bundle, ("Beta", "Kota", "Nagpur"), ("Alpha", "Wardha", "Beta"))  # a block called Beta
+    _said(agent, words)
+    note = agent._namesake_note(agent._blocks_by_key()["beta|kota|nagpur"])
+    assert bool(note) is noted
+    if noted:
+        assert note.startswith("Nagpur is also the name of a district in Alpha; these values are for Nagpur block, Kota")
