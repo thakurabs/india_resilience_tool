@@ -455,7 +455,9 @@ CHG-1231 shows sea level as the rise from its own 1995-2014 average, never again
 `explain_term` "advice" record with the reviewed decline sentence (no pointers to other plans), and prompt rule 4
 forbids weighing the user's options after a decline; CHG-1233 passes a measure's reviewed limit (the drought card's monsoon dry breaks) on
 with every tool that uses the measure; CHG-1234 has a write-up say when it uses a level no earlier result used, and
-when a district shares its name with one of its blocks; CHG-1235: 406 of the 784 districts share a name with one of
+when a district shares its name with one of its blocks; CHG-1329: a state's name is the state also when a place
+elsewhere has it (Bihar, a block in Uttar Pradesh), with a line naming that place, and a state of one district
+(Chandigarh, Lakshadweep) is that district to every tool; CHG-1235: 406 of the 784 districts share a name with one of
 their blocks, so a bare shared name is read as the district with a line saying so on a first question, and is asked
 about, with both ids, once the conversation has block results; "X block", "X district" and ids are never asked about; CHG-1236 asks for
 a write-up's lead-in sentence without a position, after a live "the memo above" for a note shown below; since CHG-1240 a
@@ -698,6 +700,11 @@ temperature, following the 2026-10-19 ruling on their defective temperature
 files (CHG-1001). The published bundle still includes them, so the assistant
 recomputes period means, medians and model counts from the remaining models.
 Its values for temperature metrics can therefore differ from the dashboard's.
+A whole state is the average of these district values, weighted by area, not the
+published state value, which still includes both models (CHG-1328). When a user asks
+for the mean of a temperature measure, a line under the reply gives this reason
+(`model_policy.DASHBOARD_MEAN_NOTE`, CHG-1329). Remove it, and the same sentence in
+`about.py`, once the data are published without the two models (WR-02).
 The first question about a metric and state takes a few seconds longer while
 the values are recomputed; a first block ranking can take about 45 s.
 

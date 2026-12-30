@@ -20,6 +20,10 @@ from india_resilience_tool.config.metrics_registry import METRICS_BY_SLUG
 DEFECTIVE_TEMPERATURE_MODELS: frozenset[str] = frozenset({"CMCC-CM2-SR5", "TaiESM1"})
 #: Daily input variables covered by the ruling.
 TEMPERATURE_VARIABLES: frozenset[str] = frozenset({"tas", "tasmax", "tasmin"})
+#: Said when the user asks for the mean, the web dashboard's own statistic, of a temperature measure (CHG-1329). It goes, with
+#: the same words in ``about.RECORDS``, once the data are published without the two models (WR-02).
+DASHBOARD_MEAN_NOTE = ("IRT's web dashboard still includes two climate models with faulty temperature data. Ask IRT leaves them "
+                       "out, so its means for heat and cold can differ from the dashboard's.")
 
 
 def uses_temperature(slug: str) -> bool:

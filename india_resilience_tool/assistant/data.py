@@ -14,10 +14,11 @@ import time
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Sequence
 
 import pandas as pd
 
+from india_resilience_tool.analysis.area_weighting import weighted_state_mean, with_area_weights
 from india_resilience_tool.assistant.catalogue import missing_columns
 from india_resilience_tool.assistant.model_policy import excluded_models
 from india_resilience_tool.assistant.sources import DataSources, resolve_sources
@@ -90,6 +91,7 @@ class BundleReader:
         self.check_columns = check_columns
         self._checked: set[tuple[str, str, str]] = set()
         self._recomputed: dict[tuple[str, str, str], pd.DataFrame] = {}
+        self._areas: dict[str, dict[str, float]] = {}  # per state, for state_average
         #: Seconds spent in public reads since construction (CHG-1023 stage timing).
         self.read_seconds = 0.0
 
@@ -113,6 +115,23 @@ class BundleReader:
             return _display_scaled(slug, self._master_values(slug, state, level))
         frames = [self.master(slug, name, level=level) for name in self.states(slug, level=level)]
         return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
+
+    @_timed
+    def state_average(self, slug: str, state: str, columns: Sequence[str]) -> tuple[pd.Series, int]:
+        """The mean of a state's district values in each column, weighted by area, and how many districts have one.
+
+        The values are those ``master`` gives, so a state rests on the same climate models as its districts (CHG-1328,
+        review B2). IRT's published ``state_values`` are made the same way but still hold the excluded models; without
+        an exclusion the two are equal (checked 2026-12-30: 36 states, 9 headline measures, every selection). A column
+        with no value in any district is missing, never zero.
+        """
+        if state not in self._areas:
+            self._areas[state] = self.sources.district_areas(state)
+        frame = self.master(slug, state)
+        frame = with_area_weights(frame.assign(area_m2=frame["district_key"].map(self._areas[state])))
+        averages = {column: weighted_state_mean(frame, column) for column in columns}
+        return (pd.Series({column: value for column, (value, _) in averages.items()}, dtype=float),
+                max(count for _, count in averages.values()))
 
     def _master_values(self, slug: str, state: str, level: str) -> pd.DataFrame:
         """One state's master as published, or recomputed without excluded models (CHG-1001)."""

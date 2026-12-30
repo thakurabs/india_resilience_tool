@@ -73,6 +73,14 @@ def render(source: str) -> tuple[str, dict[str, str], list[int]]:
     return md.renderer.render(tokens, md.options, {}), ids, counts
 
 
+def decisions_line(source: str) -> str:
+    """"Two decisions are needed from you", counted from the numbered list under "Decisions needed from you"."""
+    count = len(re.findall(r"^\d+\. ", source.split("**Decisions needed from you**", 1)[1].split("\n## ", 1)[0], re.M))
+    words = ("No", "One", "Two", "Three", "Four", "Five", "Six")
+    number = words[count] if count < len(words) else str(count)
+    return f"{number} decision{' is' if count == 1 else 's are'} needed from you"
+
+
 def page() -> str:
     """The whole HTML page."""
     source = SOURCE.read_text(encoding="utf-8")
@@ -87,7 +95,8 @@ def page() -> str:
                   for (words, c), n in zip(GROUPS, counts))
     key = "".join(f'<li class="{c}"><a href="#{target(words)}">{words}</a></li>' for words, c in GROUPS)
     return TEMPLATE.format(title=html.escape(title.lstrip("# ").strip()), total=sum(counts), bar=bar, key=key,
-                           links=links, decisions=target("Decisions needed"), body=body)
+                           links=links, decisions=target("Decisions needed"),
+                           needed=decisions_line(source), body=body)
 
 
 TEMPLATE = """<!DOCTYPE html>
@@ -144,7 +153,7 @@ th{{font-weight:700;border-bottom:2px solid var(--ink)}}td.key{{font-weight:700}
 </style></head><body>
 <header><h1>{title}</h1>
 <section class="open"><p>{total} open items, sorted by impact</p><div class="bar">{bar}</div><ul>{key}</ul></section>
-<p class="todo"><a href="#{decisions}">Three decisions are needed from you</a></p>
+<p class="todo"><a href="#{decisions}">{needed}</a></p>
 <nav id="sections" aria-label="Sections">{links}</nav></header>
 <main>
 {body}</main>

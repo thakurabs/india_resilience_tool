@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
@@ -51,6 +52,18 @@ def test_the_report_says_when_daily_series_are_not_installed(tmp_path: Path, mon
 def test_a_missing_bundle_fails_loudly(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError, match="No published bundle"):
         resolve_sources(tmp_path / "missing")
+
+
+def test_a_district_without_an_area_stops_a_state_average(tmp_path: Path) -> None:
+    # CHG-1328: a whole state is weighted by district areas; a district without one would be left out of it unseen.
+    sources = resolve_sources(_bundle(tmp_path, ["Alpha"], geometry=["Alpha"]), tmp_path / "none")
+    path = tmp_path / "geometry" / "admin" / "district" / "state=Alpha.geojson"
+    path.write_text(json.dumps({"features": [{"properties": {"district_key": "alpha|a", "area_m2": 2.5e9}}]}))
+    assert sources.district_areas("Alpha") == {"alpha|a": 2.5e9}
+    for area in (None, 0, float("nan")):
+        path.write_text(json.dumps({"features": [{"properties": {"district_key": "alpha|a", "area_m2": area}}]}))
+        with pytest.raises(ValueError, match="area_m2"):
+            sources.district_areas("Alpha")
 
 
 def test_no_assistant_module_builds_data_paths_outside_sources() -> None:

@@ -26,7 +26,7 @@ from typing import Any, Optional
 
 from india_resilience_tool.assistant.permitted_metrics import require_permitted
 
-FAMILIES = ("masters", "yearly_ensemble", "yearly_models", "state_values")
+FAMILIES = ("masters", "yearly_ensemble", "yearly_models")
 LEVELS = ("district", "block")
 DAILY_ENV = "IRT_ASSISTANT_DAILY_DIR"
 
@@ -71,10 +71,6 @@ class DataSources:
         """One state's file for a metric family."""
         return self.metric_dir(slug, family, level) / f"state={state}.parquet"
 
-    def state_values_file(self, slug: str, level: str = "district") -> Path:
-        """IRT's published state values of one metric (area-weighted state headline; CHG-1192)."""
-        return self.metric_dir(slug, "state_values", level) / "all_states.parquet"
-
     def states(self, slug: str, family: str = "masters", level: str = "district") -> list[str]:
         """States with a published file, limited to the published geometry when it exists."""
         found = _state_names(self.metric_dir(slug, family, level), ".parquet")
@@ -108,6 +104,22 @@ class DataSources:
                     raise ValueError(f"A district in {path.name} lacks district_name or district_key")
                 rows.append((state, str(props["district_name"]), str(props["district_key"])))
         return rows
+
+    def district_areas(self, state: str) -> dict[str, float]:
+        """``district_key`` -> area in m² of each district of ``state`` in the published geometry (CHG-1328).
+
+        Raises:
+            ValueError: when a district lacks a positive ``area_m2``: an average weighted by area would leave it out
+                unseen.
+        """
+        path = self.bundle_root / "geometry" / "admin" / "district" / f"state={state}.geojson"
+        areas: dict[str, float] = {}
+        for feature in json.loads(path.read_text(encoding="utf-8")).get("features") or []:
+            props = feature.get("properties") or {}
+            if not props.get("district_key") or not float(props.get("area_m2") or 0) > 0:
+                raise ValueError(f"A district in {path.name} lacks district_key or a positive area_m2")
+            areas[str(props["district_key"])] = float(props["area_m2"])
+        return areas
 
     def blocks(self) -> list[tuple[str, str, str, str]]:
         """``(state, district, block, block_key)`` for every block in the published geometry (gap fix 3).

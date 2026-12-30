@@ -21,7 +21,6 @@ import time
 import traceback
 from dataclasses import dataclass, field
 from datetime import date
-from functools import lru_cache
 from typing import Any, Callable, Iterable, Optional
 
 import pandas as pd
@@ -34,7 +33,7 @@ from india_resilience_tool.assistant.attribution import (Fact, attribution_error
                                                          close, digits, normalise, numbers_in, plain_line, unit_key,
                                                          unit_pattern, value_claims)
 from india_resilience_tool.assistant.catalogue import (DEFAULTS, FUTURE_ONLY_NOTES, PERIOD_MAX_NOTE, PROFILE_BLANK_NOTES,
-                                                       PROFILE_HEADLINES, PROFILE_ROW_NOTES, SCENARIO_LABELS,
+                                                       PROFILE_HEADLINES, PROFILE_ROW_NOTES, SCENARIO_LABELS, SNAPSHOT,
                                                        WRITE_UP_LIMITS, selection_words, yearly_models_match_published)
 from india_resilience_tool.assistant.checks import (analysis_claim_errors, cut_whole, explain_scenarios, explain_terms,
                                                     hard_jargon, part_at, reply_parts, strip_bracketed_codes,
@@ -42,10 +41,10 @@ from india_resilience_tool.assistant.checks import (analysis_claim_errors, cut_w
 from india_resilience_tool.assistant.context import (DEFAULT, MODEL, USER, Choice, named_periods,
                                                     named_scenarios, quote_in, statistic_named, written_scenarios)
 from india_resilience_tool.assistant.planner import Plan
-from india_resilience_tool.config.metrics_registry import METRICS_BY_SLUG
 from india_resilience_tool.assistant.data import (Place, close_names, names_containing_word, resolve_block,
                                                   resolve_place, spelling_candidates)
 from india_resilience_tool.assistant.llm import ModelError, ModelReply
+from india_resilience_tool.assistant.model_policy import DASHBOARD_MEAN_NOTE, excluded_models
 from india_resilience_tool.assistant.loop import NUMBER_RE, Answer, Assistant
 from india_resilience_tool.assistant.metric_cards import CARDS_BY_SLUG
 from india_resilience_tool.assistant.sites import BLOCK_NOTE, Site, numbers_in_words, same_block_notes
@@ -1080,6 +1079,14 @@ class ToolAgent:
         exact = [s for s in states if s.casefold() == name.strip().casefold()]
         return exact[0] if exact else next(iter(close_names(name, states)), None)
 
+    def _whole_state(self, name: str) -> Optional[str]:
+        """The state ``name`` names exactly, or None. A state of one district (Chandigarh, Lakshadweep) is that district
+        to every tool: refused as a state, it could not be compared or followed over time (CHG-1329)."""
+        state = self._state(name)
+        if state is None or state.casefold() != name.strip().casefold():
+            return None
+        return state if sum(p.state == state for p in self.assistant.places) > 1 else None
+
     def _matches(self, name: str, state: Optional[str], level: str) -> tuple[list[Place], list[dict[str, str]]]:
         """``_look_up``, remembering the word for the places it found or offers (CHG-1320)."""
         matches, options = self._look_up(name, state, level)
@@ -1110,6 +1117,8 @@ class ToolAgent:
         for _, match, _, _ in pools:
             found = match(name, state)
             if found.kind == "state":
+                if len(found.matches) == 1:  # a state of one district: see _whole_state
+                    return list(found.matches), []
                 continue
             if found.matches:
                 return list(found.matches), []
@@ -1459,8 +1468,8 @@ class ToolAgent:
         results = []
         for name in names[:10]:
             name = str(name)
-            if self._state(name) and self._state(name).casefold() == name.strip().casefold():
-                results.append({"query": name, "status": "state", "state": self._state(name),
+            if (whole := self._whole_state(name)) is not None:
+                results.append({"query": name, "status": "state", "state": whole,
                                 "note": "place_profile with this state name gives the whole-state profile; "
                                         "rank_places with it as area ranks its districts."})
                 continue
@@ -1687,6 +1696,8 @@ class ToolAgent:
         place_lines = [place_note] if isinstance(place_note, str) else [n for n in (place_note or []) if n]
         pass_on = (place_lines + assistant._lead(question, plan, about_call=True)
                    + ([time_note] if time_note else []) + self._direction_lines(plan, result))
+        if plan.statistic == "mean" and any(excluded_models(slug) for slug in self._measures_used(plan, result)):
+            pass_on.append(DASHBOARD_MEAN_NOTE)
         shown = screen_view(plan, result) if plan.task == "screen" else None  # CHG-1313
         if shown is not None and shown.counts:
             finding = shown.finding
@@ -1867,16 +1878,12 @@ class ToolAgent:
                     facts.append(Fact(float(value), plan.metric.slug, frozenset(), key, period))
         return facts
 
-    def _state_values(self, slug: str) -> Optional[pd.DataFrame]:
-        """IRT's published state values of one measure (area-weighted mean of district values), display-scaled."""
-        return _read_state_values(str(self.assistant.sources.state_values_file(slug)), slug)
-
     def _state_profile(self, state: str, arguments: dict[str, Any], question: str) -> ToolOutcome:
-        """The headline profile of a whole state from the published state values (CHG-1192).
+        """The headline profile of a whole state: the average of its district values, weighted by area (CHG-1192).
 
-        The values are the state headline of the IRT dashboard (``tools/optimized/build_state_values.py``): the
-        area-weighted mean of the state's district values for each scenario, period and statistic. A measure
-        published for only some districts (sea level) says how many.
+        The district values are those Ask IRT shows (``BundleReader.state_average``), so a state never rests on the
+        climate models its districts leave out (CHG-1328, review B2: West Bengal was 128.0 hot days, its districts
+        average 118.8). A measure published for only some districts (sea level) says how many.
         """
         spec, slots, chosen, errors = self._selection_slots(arguments)
         if errors:
@@ -1885,6 +1892,7 @@ class ToolAgent:
         statistic = spec.get("statistic", DEFAULTS["statistic"])
         plan = Plan("analysis", task="profile", metrics=[], places=[], state=state, level="district",
                     scenario=scenario, period=period, statistic=statistic, origins=self._origins(spec, slots, chosen))
+        baseline = (DEFAULTS["baseline_scenario"], DEFAULTS["baseline_period"])
         total = sum(1 for p in self.assistant.places if p.state == state)
         rows: dict[str, Optional[pd.Series]] = {}
         headlines: list[tuple[str, Any]] = []
@@ -1895,26 +1903,32 @@ class ToolAgent:
                 if entry is None:
                     continue
                 headlines.append((hazard, entry))
-                frame = self._state_values(slug)
-                mine = frame[frame["state"] == state] if frame is not None else None
-                if mine is None or mine.empty:
+                if state not in entry.master_selections:  # nothing published for this state
                     rows[slug] = None
                     continue
-                rows[slug] = pd.Series({f"{r.metric}__{r.scenario}__{r.period}__{r.stat}": r.value
-                                        for r in mine.itertuples()})
-                used = mine[mine["scenario"].isin([scenario, "snapshot"]) & mine["period"].isin([period, "Current"])]
-                count = int(pd.to_numeric(used["n_units"], errors="coerce").max()) if not used.empty else 0
+                columns = ([entry.column(*SNAPSHOT, "mean")] if entry.is_snapshot else
+                           [entry.column(*baseline, statistic), entry.column(scenario, period, statistic)])
+                rows[slug], count = self.assistant.reader.state_average(slug, state, columns)
                 if 0 < count < total:
                     partial.append(f"{hazard}: average of the {count} of {total} districts with a value.")
         result = ops.headline_profile(rows, headlines, scenario=scenario, period=period, statistic=statistic,
-                                      baseline=(DEFAULTS["baseline_scenario"], DEFAULTS["baseline_period"]),
+                                      baseline=baseline,
                                       place_label=f"{state} (whole state)", row_notes=PROFILE_ROW_NOTES,
                                       blank_notes=PROFILE_BLANK_NOTES, future_only_notes=FUTURE_ONLY_NOTES)
-        result.notes = ([f"Whole-state values are IRT's published state averages: the area-weighted mean of the "
-                         f"values of {state}'s {total} districts."] + partial + result.notes)
+        result.notes = ([f"Whole-state values are the average of the values of {state}'s {total} districts, weighted "
+                         "by area."] + partial + result.notes)
         result.method += " State values: area-weighted mean of the district values."
         return self._package("place_profile", arguments, plan, result, question,
-                             place_note=self._reading_note(state=state))
+                             place_note=[self._reading_note(state=state), *self._state_namesake_lines(state)])
+
+    def _state_namesake_lines(self, state: str) -> list[str]:
+        """A line for each district or block with the state's own name (Bihar, a block in Uttar Pradesh), once in a
+        conversation, as for a district and its block (CHG-1235)."""
+        same = [p for p in (*self._named("district", state), *self._named("block", state))
+                if p.key not in self.namesakes_noted]
+        self.namesakes_noted |= {p.key for p in same}
+        return [f"{state} is also the name of {self._places_text(p.level, [p])}; these values are for the whole state. "
+                f"For the {p.level} use id {p.key}." for p in same]
 
     @staticmethod
     def _spec_place(place: Place) -> dict[str, Any]:
@@ -1922,16 +1936,10 @@ class ToolAgent:
 
     def _place_profile(self, arguments: dict[str, Any], question: str) -> ToolOutcome:
         raw = str(arguments.get("place") or "").strip()
-        state = self._state(raw)
-        if state and state.casefold() == raw.casefold():
-            # CHG-1192: a state name is the whole state, from IRT's published state values; a district or block
-            # with exactly the same name makes it a question for the user.
-            same = [p.label for p in self.assistant.places if p.district.casefold() == raw.casefold()]
-            same += [b.label for b in self.assistant.planner.blocks() if (b.block or "").casefold() == raw.casefold()]
-            if same:
-                return self._error("place_profile", arguments,
-                                   f"\"{raw}\" is a state and also {same[:6]}: ask the user whether they mean the "
-                                   "whole state or that place.")
+        state = self._whole_state(raw)
+        if state is not None:
+            # CHG-1192: a state name is the whole state, and since CHG-1329 also when a place elsewhere has the name, which
+            # a line then says. Asking first left no call that shows Bihar, a block in Uttar Pradesh too, as a state.
             return self._state_profile(state, arguments, question)
         place, several, options = self._place(arguments.get("place", ""))
         if place is None:
@@ -1952,14 +1960,18 @@ class ToolAgent:
         return self._run_plan("place_profile", arguments, spec, slots, question, chosen=tuple(chosen),
                               place_note=note)
 
-    def _direction_lines(self, plan: Any, result: Any) -> list[str]:
-        """A line for each measure in a result where a lower value means more of the hazard (CHG-1217)."""
+    def _measures_used(self, plan: Any, result: Any) -> list[str]:
+        """The measures of a result: those of the plan and those its rows name."""
         slugs = [m.slug for m in plan.metrics]
         for row in result.rows or []:
             slugs += [self._slug_by_name[name] for name in (row.get("metric"), row.get("indicator"))
                       if name in self._slug_by_name]
+        return [slug for slug in dict.fromkeys(slugs) if slug in self.catalogue]
+
+    def _direction_lines(self, plan: Any, result: Any) -> list[str]:
+        """A line for each measure in a result where a lower value means more of the hazard (CHG-1217)."""
         return [f"For {self.catalogue[slug].name}, a lower value means more of the hazard."
-                for slug in dict.fromkeys(slugs) if slug in self.catalogue and not self.catalogue[slug].higher_is_worse]
+                for slug in self._measures_used(plan, result) if not self.catalogue[slug].higher_is_worse]
 
     @staticmethod
     def _limit_lines(metrics: Iterable[Any]) -> list[str]:
@@ -2115,8 +2127,7 @@ class ToolAgent:
             return self._error(name, arguments, f"{entry.name} is a present-day snapshot with no future periods; "
                                                 "use place_profile or compare_places.")
         raw = str(arguments.get("place") or "").strip()
-        state = self._state(raw)
-        if state and state.casefold() == raw.casefold():
+        if self._whole_state(raw) is not None:
             return self._error(name, arguments, f"\"{raw}\" is a state: change_over_time takes a district or block.")
         place, several, options = self._place(raw)
         if place is None:
@@ -2257,8 +2268,7 @@ class ToolAgent:
                                + (f"; unknown: {unknown}" if unknown else "") + ".")
         places, problems = [], []
         for name in names:
-            state = self._state(name)
-            if state and state.casefold() == name.casefold():
+            if self._whole_state(name) is not None:
                 problems.append(f"\"{name}\" is a state: compare districts or blocks here, or use place_profile "
                                 "with the state name for the whole state.")
                 continue
@@ -3023,20 +3033,6 @@ def _published_values(rows: list[dict[str, Any]], scenario: str) -> tuple[dict[s
         if row.get(f"models showing an increase, {label}"):
             models[period] = str(row[f"models showing an increase, {label}"])
     return values, changes, models
-
-
-@lru_cache(maxsize=256)
-def _read_state_values(path: str, slug: str) -> Optional[pd.DataFrame]:
-    """One measure's ``state_values`` table (district level), flood extent scaled to % like the masters."""
-    try:
-        frame = pd.read_parquet(path)
-    except (FileNotFoundError, OSError, ValueError):
-        return None
-    scale = getattr(METRICS_BY_SLUG.get(slug), "display_scale", None)
-    if scale not in (None, 1, 1.0):
-        frame = frame.copy()
-        frame["value"] = pd.to_numeric(frame["value"], errors="coerce") * float(scale)
-    return frame
 
 
 _SITE_NOUNS = frozenset("site plant plot unit factory office warehouse depot location project".split())

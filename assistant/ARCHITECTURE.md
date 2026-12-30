@@ -85,7 +85,7 @@ user message
 | Tool | What it does | Change |
 |---|---|---|
 | `find_places` | Checks names against published districts and blocks: exact matches; spelling matches only as options; places sites given by coordinates in their block; unpublished towns asked about, not placed | CHG-1188, CHG-1206, CHG-1221 |
-| `place_profile` | Headline hazards for a district, block or whole state (state values from `state_values`) | CHG-1188, CHG-1192 |
+| `place_profile` | Headline hazards for a district, block or whole state. A state is the average of the district values shown, weighted by area, so it rests on the same climate models as its districts | CHG-1188, CHG-1192, CHG-1328 |
 | `rank_places` | One measure ranked across a state, a district's blocks or all India, or several states or districts pooled into one ranking ordered by code (`areas`); `models_agree` for whether the models agree on which districts change most; a shortlist written by code | CHG-1188, CHG-1223, CHG-1230 |
 | `compare_places` | 2-5 named places side by side on 1-4 chosen measures; paired model comparison for two; `with_reference` adds each place's 1990-2010 value and the change | CHG-1214 (B1), CHG-1229 |
 | `change_over_time` | One measure for one place across every period and scenario; model agreement; crossing years for a threshold the user stated; sea level from its own 1995-2014 reference | CHG-1215 (B2), CHG-1231 |
@@ -97,7 +97,9 @@ user message
 
 A measure's reviewed limit (the drought card's monsoon dry breaks) goes with every result that uses it (CHG-1233). A
 bare name shared by a district and one of its blocks is read as the district, with a line saying so, until the
-conversation has block results; then it is asked about (CHG-1235). Five district names are shared across states and
+conversation has block results; then it is asked about (CHG-1235). A state's name is the state, with a line naming a
+district or block elsewhere that has it (Bihar), and a state of one district (Chandigarh, Lakshadweep) is that district
+to every tool (CHG-1329). Five district names are shared across states and
 245 block names across districts: when the model narrows such a name with a state, `find_places` lists the others
 (`also_named`) and asks the model to put them to the user, and a result for a shared name the user wrote carries a
 code-written line naming the other places, unless the user's words point only to this place's state (a block: its
@@ -122,7 +124,8 @@ the state of a district given in its place (CHG-1262).
    so a better-fitting measure or the river-flood snapshot beside rainfall can be offered (CHG-1269).
 2. **Disclosures are mandatory.** Code writes them and appends them under every reply: selections the user did not
    make, described as left out of the call (CHG-1209); the place used when the user did not name it (CHG-1206);
-   which way a measure runs when a lower value is worse (CHG-1217); coverage and blanks. A write-up passes on the lines
+   which way a measure runs when a lower value is worse (CHG-1217); why the mean of a temperature measure can differ from
+   the dashboard's (CHG-1329); coverage and blanks. A write-up passes on the lines
    of the results it reads, and those a pasted note needs stand inside it. When it is called without a scenario although
    another than the standard one is in play, the call goes back to the model once; code never picks the scenario
    (CHG-1327).
@@ -640,9 +643,10 @@ model or user as arbitrary filesystem strings.
 As built (CHG-1046), `india_resilience_tool/assistant/sources.py` is the only
 module that builds data paths. Ask IRT reads `metrics/<slug>/{masters,
 yearly_ensemble,yearly_models}/admin/<level>/state=<State>.parquet` for the 60
-permitted metrics, `bundle_manifest.json`, the state lists in `geometry/admin/`,
-and the optional daily series. It does not read `processed`, raw model files,
-`state_values/` or `context/`. `tests/test_assistant_sources.py` guards this.
+permitted metrics, `bundle_manifest.json`, the place names and district areas in
+`geometry/admin/`, and the optional daily series. It does not read `processed`, raw
+model files, `state_values/` (from CHG-1192 to CHG-1328 it did; they still include the
+two excluded models) or `context/`. `tests/test_assistant_sources.py` guards this.
 
 Build a semantic catalogue from the metric registry, dashboard domain/grouping
 metadata, manifest, and observed artifacts. Record configured availability

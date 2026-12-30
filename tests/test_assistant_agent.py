@@ -300,6 +300,7 @@ def test_argument_errors_say_how_to_recover(bundle: Path) -> None:
     assert "mid-century -> 2040-2060" in agent.run_tool("place_profile", {"place": "Wardha", "period": "2050s"}).error
     assert "left out" in agent.run_tool("place_profile", {"place": "Wardha", "scenario": "ssp126"}).error
     # CHG-1192: a state name is the whole-state profile, no longer an error.
+    _write_areas(bundle)
     assert agent.run_tool("place_profile", {"place": "alpha"}).plan.state == "Alpha"
     found = agent.run_tool("find_places", {"names": ["Wardha"], "state": "India"})
     assert found.payload["results"][0]["status"] == "found"
@@ -663,60 +664,134 @@ def test_the_system_prompt_names_the_developer(bundle: Path) -> None:
 
 
 
-# ----- CHG-1192: whole-state profiles from the published state values; labelled disclosures -------------------
-def _write_state_values(root: Path) -> None:
-    """Alpha's published state values: days >= 35 °C 60 -> 90 (median), outdoor WBGT from 2 of 3 districts, flood 0.2."""
-    import pandas as pd
-    from india_resilience_tool.config.metrics_registry import METRICS_BY_SLUG
-    for slug in (*METRICS, FLOOD):
-        prefix = METRICS_BY_SLUG[slug].periods_metric_col
-        if slug == FLOOD:
-            rows = [("snapshot", "Current", "mean", 0.2, 3)]
-        else:
-            rows = [(sc, pe, st, base + (5 if st == "mean" else 0), 2 if slug == OUTDOOR else 3)
-                    for sc, pe, base in (("historical", "1990-2010", 60.0), ("ssp245", "2040-2060", 90.0),
-                                         ("ssp585", "2040-2060", 99.0))
-                    for st in ("mean", "median")]
-        frame = pd.DataFrame([{"state": "Alpha", "metric": prefix, "scenario": sc, "period": pe, "stat": st,
-                               "value": v, "n_units": n} for sc, pe, st, v, n in rows])
-        path = root / "metrics" / slug / "state_values" / "admin" / "district" / "all_states.parquet"
-        path.parent.mkdir(parents=True, exist_ok=True)
-        frame.to_parquet(path)
+# ----- CHG-1192, CHG-1328: whole-state profiles average the district values by area; labelled disclosures ------------
+def _write_areas(root: Path) -> None:
+    """The published district geometry with areas: Alpha's Nagpur, Wardha and Akola as 1 : 1 : 2."""
+    folder = root / "geometry" / "admin" / "district"
+    folder.mkdir(parents=True)
+    for state, areas in {"Alpha": {"Nagpur": 1e9, "Wardha": 1e9, "Akola": 2e9}, "Beta": {"Akola": 1e9, "Kota": 1e9}}.items():
+        features = [{"type": "Feature", "geometry": None, "properties": {
+            "district_name": name, "district_key": f"{state.lower()}|{name.lower()}", "area_m2": area}}
+            for name, area in areas.items()]
+        (folder / f"state={state}.geojson").write_text(json.dumps({"type": "FeatureCollection", "features": features}))
+
+
+def _hazard_row(outcome, hazard: str) -> dict:
+    return next(r for r in outcome.table["rows"] if r["hazard"] == hazard)
 
 
 def test_a_state_name_gives_the_whole_state_profile(bundle: Path) -> None:
-    _write_state_values(bundle)
+    import pandas as pd
+    _write_areas(bundle)
+    path = bundle / "metrics" / OUTDOOR / "masters" / "admin" / "district" / "state=Alpha.parquet"
+    master = pd.read_parquet(path)  # outdoor heat stress has no value for Akola
+    master.loc[master["district"] == "Akola", [c for c in master if c.count("__") == 3]] = float("nan")
+    master.to_parquet(path)
     agent, _ = _agent(bundle, [])
     outcome = agent.run_tool("place_profile", {"place": "Alpha"})
     assert outcome.error is None and outcome.plan.state == "Alpha" and not outcome.plan.places
-    daytime = next(r for r in outcome.table["rows"] if r["hazard"] == "Daytime heat")
-    assert (daytime["reference"], daytime["future"], daytime["change"]) == (60.0, 90.0, 30.0)  # the median rows
-    flood = next(r for r in outcome.table["rows"] if r["hazard"] == "River flooding")
-    assert flood["future"] == 20.0  # fraction shown as %, like the district masters
+    # Districts 50/60/70 -> 80/90/100 days, weighted 1 : 1 : 2.
+    daytime = _hazard_row(outcome, "Daytime heat")
+    assert (daytime["reference"], daytime["future"], daytime["change"]) == (62.5, 92.5, 30.0)
+    assert _hazard_row(outcome, "River flooding")["future"] == 22.5  # 0.1/0.2/0.3 shown as %, like the districts
     assert "Alpha (whole state)" in outcome.table["title"]
-    assert any("area-weighted mean" in n and "3 districts" in n for n in outcome.notes)
+    assert any("average of the values of Alpha's 3 districts, weighted by area" in n for n in outcome.notes)
+    assert _hazard_row(outcome, "Outdoor heat stress")["future"] == 85.0  # Nagpur and Wardha only, never a zero
     assert any(n.startswith("Outdoor heat stress: average of the 2 of 3 districts") for n in outcome.notes)
     assert {f.places for f in outcome.facts} == {frozenset({"alpha"})}
 
 
+def test_a_whole_state_rests_on_the_climate_models_of_its_districts(bundle: Path) -> None:
+    # Regression guard for review B2: the published state values still hold the two models left out of temperature
+    # measures (West Bengal 128.0 hot days, its districts average 118.8), so a state must follow its districts.
+    import pandas as pd
+    from india_resilience_tool.config.metrics_registry import METRICS_BY_SLUG
+    _write_areas(bundle)
+    base = {"alpha|nagpur": 0.0, "alpha|wardha": 10.0, "alpha|akola": 20.0}
+    models = {"M1": 10.0, "M2": 20.0, "M3": 60.0, "TaiESM1": 300.0, "CMCC-CM2-SR5": 250.0}
+    pd.DataFrame([{"year": year, "value": value + extra, "scenario": scenario, "model": model, "district_key": key}
+                  for scenario, years in (("historical", range(1990, 2011)), ("ssp245", range(2040, 2061)))
+                  for year in years for key, extra in base.items() for model, value in models.items()]
+                 ).to_parquet(bundle / "metrics" / SLUG / "yearly_models" / "admin" / "district" / "state=Alpha.parquet")
+    published = bundle / "metrics" / SLUG / "state_values" / "admin" / "district" / "all_states.parquet"
+    published.parent.mkdir(parents=True)
+    pd.DataFrame([{"state": "Alpha", "metric": METRICS_BY_SLUG[SLUG].periods_metric_col, "scenario": "ssp245",
+                   "period": "2040-2060", "stat": stat, "value": 999.0, "n_units": 3} for stat in ("mean", "median")]
+                 ).to_parquet(published)
+    agent, _ = _agent(bundle, [])
+    for statistic, middle in (("median", 20.0), ("mean", 30.0)):  # of M1, M2 and M3
+        state = _hazard_row(agent.run_tool("place_profile", {"place": "Alpha", "statistic": statistic}), "Daytime heat")
+        districts = [_hazard_row(agent.run_tool("place_profile", {"place": key, "statistic": statistic}), "Daytime heat")
+                     for key in base]
+        assert [d["future"] for d in districts] == [middle, middle + 10, middle + 20]
+        assert state["future"] == state["reference"] == middle + 12.5  # (0 + 10 + 2 x 20) / 4
+
+
 def test_state_values_are_tied_to_the_state_in_the_reply(bundle: Path) -> None:
-    _write_state_values(bundle)
+    _write_areas(bundle)
     agent, _ = _agent(bundle, [make_reply(tool_calls=[_call("place_profile", place="Alpha"),
                                                       _call("place_profile", place="Nagpur")]),
-                               "Across Alpha, days at or above 35 °C rise from 60 to 90 days."])
+                               "Across Alpha, days at or above 35 °C rise from 62.5 to 92.5 days."])
     answer = agent.ask("how is Alpha as a whole going to change, and Nagpur")
-    assert answer.text.startswith("Across Alpha, days at or above 35 °C rise from 60 to 90 days.")
-    # The state's 90 is not Nagpur's (Nagpur's profile has 50 -> 80).
-    assert attribution_errors_for(agent, "Nagpur has 90 days at or above 35 °C.")[0] == ["90"]
+    assert answer.text.startswith("Across Alpha, days at or above 35 °C rise from 62.5 to 92.5 days.")
+    # The state's 92.5 is not Nagpur's (Nagpur's profile has 50 -> 80).
+    assert attribution_errors_for(agent, "Nagpur has 92.5 days at or above 35 °C.")[0] == ["92.5"]
 
 
 def test_a_stated_scenario_reads_the_state_rows_for_it(bundle: Path) -> None:
-    _write_state_values(bundle)
+    _write_areas(bundle)
     agent, _ = _agent(bundle, [])
     _said(agent, "Alpha under SSP5-8.5")
     outcome = agent.run_tool("place_profile", {"place": "Alpha", "scenario": "ssp585"})
-    daytime = next(r for r in outcome.table["rows"] if r["hazard"] == "Daytime heat")
-    assert daytime["future"] == 99.0 and outcome.plan.origins["scenario"].origin == "user"
+    assert _hazard_row(outcome, "Daytime heat")["future"] == 107.5  # 95/105/115 weighted 1 : 1 : 2
+    assert outcome.plan.origins["scenario"].origin == "user"
+
+
+def _add_district(root: Path, state: str, district: str) -> None:
+    """One more published district in the geometry, and for a new state its files (copied from Alpha's Nagpur)."""
+    import pandas as pd
+    key = f"{state.lower()}|{district.lower()}"
+    path = root / "geometry" / "admin" / "district" / f"state={state}.geojson"
+    features = json.loads(path.read_text())["features"] if path.is_file() else []
+    features.append({"type": "Feature", "geometry": None,
+                     "properties": {"district_name": district, "district_key": key, "area_m2": 1e9}})
+    path.write_text(json.dumps({"type": "FeatureCollection", "features": features}))
+    if len(features) == 1:
+        for source in sorted((root / "metrics").glob("*/*/admin/district/state=Alpha.parquet")):
+            rows = pd.read_parquet(source).query("district_key == 'alpha|nagpur'").assign(district_key=key)
+            if "district" in rows:
+                rows = rows.assign(state=state, district=district)
+            rows.to_parquet(source.with_name(f"state={state}.parquet"))
+
+
+def test_a_state_is_shown_although_a_place_elsewhere_has_its_name(bundle: Path) -> None:
+    # CHG-1329: Bihar is also a block in Uttar Pradesh, and no call reached the state: the tool told the model to ask, and
+    # refused the name again after the user had answered. A line names the other place, once, with its id.
+    _write_areas(bundle)
+    _add_district(bundle, "Beta", "Alpha")
+    agent, _ = _agent(bundle, [])
+    _said(agent, "how is Alpha going to change")
+    outcome = agent.run_tool("place_profile", {"place": "Alpha"})
+    assert outcome.error is None and outcome.plan.state == "Alpha" and not outcome.plan.places
+    line = "Alpha is also the name of a district in Beta; these values are for the whole state. For the district use id beta|alpha."
+    assert line in outcome.pass_on
+    assert line not in agent.run_tool("place_profile", {"place": "Alpha"}).pass_on
+    assert agent.run_tool("place_profile", {"place": "Beta"}).plan.state == "Beta"
+
+
+def test_a_state_of_one_district_is_that_district_to_every_tool(bundle: Path) -> None:
+    # CHG-1329: Chandigarh was refused as a state by change_over_time and compare_places, "Chandigarh district" was not
+    # found, and no tool gave the district's id.
+    _write_areas(bundle)
+    _add_district(bundle, "Gamma", "Gamma")
+    agent, _ = _agent(bundle, [])
+    _said(agent, "Gamma")
+    for name in ("Gamma", "Gamma district"):
+        assert agent.run_tool("place_profile", {"place": name}).plan.places[0].key == "gamma|gamma"
+        assert agent.run_tool("change_over_time", {"place": name, "measure": SLUG}).error is None
+        assert agent.run_tool("compare_places", {"places": [name, "Nagpur"], "measures": [SLUG]}).error is None
+    found = agent.run_tool("find_places", {"names": ["Gamma", "Alpha"]}).payload["results"]
+    assert found[0]["places"][0]["id"] == "gamma|gamma" and found[1]["status"] == "state"
 
 
 def test_disclosures_of_several_results_are_labelled(bundle: Path) -> None:
@@ -1387,6 +1462,38 @@ def test_about_irt_comes_from_the_reviewed_record_and_its_numbers_pass(bundle: P
     answer = agent.ask("what is IRT and who made it? is it official?")
     assert not answer.unverified_numbers and answer.text.startswith("IRT was developed in-house")
     assert "Mallu Bhatti Vikramarka" in ABOUT.text and "official" not in ABOUT.text and "government" not in ABOUT.text
+
+
+def test_the_reviewed_text_says_why_the_dashboard_can_differ(bundle: Path) -> None:
+    # CHG-1329: it promised the dashboard's values to anyone who asks for the mean. Temperature measures leave two models out
+    # (CHG-1001), so a user who saw 134.3 on the website and 125.1 here was sent to check the website's settings.
+    from india_resilience_tool.assistant.about import RECORDS
+    for term in ("standard_choices", "models"):
+        assert "two climate models with faulty temperature data" in RECORDS[term].text
+        assert "same values" not in RECORDS[term].text
+    reply = ("The website still includes two climate models with faulty temperature data, CMCC-CM2-SR5 and TaiESM1. Ask IRT "
+             "leaves them out of heat and cold measures.")
+    agent, _ = _agent(bundle, [make_reply(tool_calls=[_call("explain_term", term="models")]), reply])
+    answer = agent.ask("why does the website show another number?")
+    assert answer.text.startswith(reply) and not answer.unverified_numbers
+
+
+def test_the_mean_of_a_temperature_measure_says_why_the_dashboard_can_differ(bundle: Path) -> None:
+    # CHG-1329: with the reviewed text alone neither model looked it up when a user quoted both numbers ("your website says
+    # 78.9, you say 86.4, both the mean"), and both blamed the website's settings.
+    from india_resilience_tool.assistant.model_policy import DASHBOARD_MEAN_NOTE
+    agent, _ = _agent(bundle, [])
+    _said(agent, "Nagpur and Wardha, the mean please")
+
+    def noted(tool: str, **arguments) -> bool:
+        outcome = agent.run_tool(tool, arguments)
+        assert outcome.error is None, outcome.error
+        return DASHBOARD_MEAN_NOTE in outcome.pass_on
+
+    two = {"places": ["Nagpur", "Wardha"], "statistic": "mean"}
+    assert noted("compare_places", measures=[SLUG], **two) and noted("place_profile", place="Nagpur", statistic="mean")
+    assert not noted("compare_places", measures=[DROUGHT], **two)  # rainfall keeps every model
+    assert not noted("compare_places", places=["Nagpur", "Wardha"], measures=[SLUG])  # the median, IRT's standard choice
 
 
 def test_is_it_official_has_its_own_reviewed_answer(bundle: Path) -> None:
