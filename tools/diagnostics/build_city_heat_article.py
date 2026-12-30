@@ -234,7 +234,7 @@ def cities_js(cities: pd.DataFrame) -> str:
             + ", ".join(f"{s} {a}-{b}" for s, a, b in SLICES.values()) + f"]; null = no data */\nconst CITIES=[\n{body}\n];\n")
 
 
-def standalone(page: str, article: Path, scripts: dict[str, str]) -> str:
+def standalone(page: str, article: Path, scripts: dict[str, str], image: str = "patna.jpg") -> str:
     """One self-contained file for the website vendor: data, map and image inside the page.
 
     Always light, like the website; links open in a new tab so they work inside a frame.
@@ -246,8 +246,8 @@ def standalone(page: str, article: Path, scripts: dict[str, str]) -> str:
 
     for name, code in scripts.items():
         page = swap(page, f'<script src="{name}"></script>', f"<script>\n{code}</script>")
-    image = base64.b64encode((article / "img" / "patna.jpg").read_bytes()).decode("ascii")
-    page = swap(page, 'src="img/patna.jpg"', f'src="data:image/jpeg;base64,{image}"')
+    encoded = base64.b64encode((article / "img" / image).read_bytes()).decode("ascii")
+    page = swap(page, f'src="img/{image}"', f'src="data:image/jpeg;base64,{encoded}"')
     page = re.sub(r'<meta name="claude:search" content="([^"]*)">', r'<meta name="description" content="\1">', page)
     page = swap(page, '<html lang="en">', '<html lang="en" data-theme="light">')
     return swap(page, '<meta charset="utf-8">', '<meta charset="utf-8"><base target="_blank">')

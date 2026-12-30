@@ -97,6 +97,8 @@ The crosswalk layer is currently **read-optimized and explanatory**. It is not y
   `--check` reports whether the committed article is current and writes nothing.
 - `docs/artifacts/CASE_STUDY_STYLE_GUIDE.md`: layout, type, colour, components, writing rules and
   checks for website case studies; reference page: `docs/artifacts/city_heat_article/`.
+- `tools/diagnostics/build_data_centre_case_study.py`: builds the data centre cooling case study
+  (`docs/artifacts/data_centre_cooling/`) from its template, `case_study/data_centres/source/` and the published block data.
 
 ### Main entry points
 
