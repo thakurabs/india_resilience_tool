@@ -586,11 +586,27 @@ def main(argv: Optional[list[str]] = None) -> int:
             return
         try:
             paths = save_image_charts(answer, Path(args.chart_dir), args.chart_format, args.open_charts)
-        except (OSError, ValueError) as exc:
-            err.print(Text(f"  Chart image not written: {exc}", style="bold red"))
+        except Exception as exc:  # noqa: BLE001 - a chart is optional; the answer is already on screen
+            err.print(Text(f"  Chart image not written ({type(exc).__name__}: {exc}).", style="bold red"))
             return
         for path in paths:
             out.print(Text(f"  Chart saved: {path.resolve()}", style=QUIET if styled else ""))
+
+    def show_answer(answer: Answer) -> None:
+        """Print the answer, then its image charts. When drawing fails, it is printed again without charts, and at worst
+        as plain text, so an answer is never lost to its drawing and the chat goes on (CHG-1314, review B32)."""
+        for charts in dict.fromkeys((args.charts, "off")):
+            try:
+                if styled:
+                    render_rich(answer, out, args.trace, charts)
+                else:
+                    print(render(answer, args.trace, charts))
+                break
+            except Exception as exc:  # noqa: BLE001 - AE-21: a display error must not end the chat
+                err.print(Text(f"  Not drawn as planned ({type(exc).__name__}: {exc}).", style="bold red"))
+        else:
+            print(answer.text)
+        show_image(answer)
 
     def answer_one(question: str, previous: Any = None, pending: Any = None) -> Answer:
         if view is not None:
@@ -633,11 +649,7 @@ def main(argv: Optional[list[str]] = None) -> int:
                                style="bold red"))
                 continue
             out.print()
-            if styled:
-                render_rich(answer, out, args.trace, args.charts)
-            else:
-                print(render(answer, args.trace, args.charts))
-            show_image(answer)
+            show_answer(answer)
             pending = answer.pending if answer.kind == "clarify" else None
             previous = answer.remember_plan(previous)
     if not args.question:
@@ -649,12 +661,8 @@ def main(argv: Optional[list[str]] = None) -> int:
         payload["pending"] = ({"question": answer.pending.question, "asked": answer.pending.asked}
                               if answer.pending else None)
         print(json.dumps(payload, indent=2, default=str))
-    elif styled:
-        render_rich(answer, out, args.trace, args.charts)
     else:
-        print(render(answer, args.trace, args.charts))
-    if not args.json:
-        show_image(answer)
+        show_answer(answer)
     return 0
 
 

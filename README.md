@@ -532,7 +532,8 @@ comparison without the 1990-2010 reference draws one bar per place for the perio
 are not drawn), and a panel of zeros draws no bars; CHG-1282: a reply with several charted results gets a chart for each
 in the order they ran (comparisons of the same measures for more places, and a trend or comparison under a second
 scenario, merged into one chart; repeats drawn once), at most three, then a line saying how many were not drawn; image
-mode writes one file per chart.
+mode writes one file per chart; CHG-1314: a ranking by how many models agree (`models_agree`) has a table and no chart,
+and when an answer cannot be drawn, it is shown without charts, at worst as plain text, and the chat goes on.
 Five measures run the other way (a lower value means more hazard: the aridity ratio and four winter-cold measures).
 The prompt's measure list marks them, and any result containing one says so under the reply (CHG-1217). Code validates each call, runs the existing computations
 and returns the result with its code-written finding and disclosures. The model writes the reply, and code

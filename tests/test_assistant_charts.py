@@ -212,6 +212,18 @@ def test_a_screen_chart_starts_with_the_place_furthest_past_the_first_cutoff() -
     assert order("≤") == ["Dry", "Wet"] and order("≥") == ["Wet", "Dry"]
 
 
+def test_a_ranking_that_counts_models_gets_a_table_and_no_chart(bundle: Path) -> None:
+    # CHG-1314 (review B32): "do the climate models agree" ended the chat. ``models_agree`` returns counts of models, so
+    # the chart had no value to draw and its empty bars crashed the text chart.
+    from india_resilience_tool.assistant.cli import render
+    call = {"name": "rank_places", "arguments": {"measure": SLUG, "area": "Alpha", "models_agree": True}}
+    agent, _ = _agent(bundle, [make_reply(tool_calls=[call]), "Most climate models agree."])
+    answer = agent.ask("Do the climate models agree on which Alpha districts change most?")
+    assert answer.chart is None and "counts models" in answer.stats["chart"]["skipped"]
+    text = render(answer, charts="text")
+    assert "Most climate models agree." in text and "models in shortlist" in text
+
+
 def test_a_profile_chart_has_a_panel_per_hazard_on_its_own_scale(bundle: Path) -> None:
     agent, _ = _agent(bundle, [])
     outcome = agent.run_tool("place_profile", {"place": "Nagpur"})

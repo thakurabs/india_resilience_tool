@@ -82,7 +82,7 @@ the [checklists](#8-checklists), and cites rule IDs in proposals ("meets AE-15; 
 | ID | Rule | Status | Where |
 |---|---|---|---|
 | AE-20 | Bounded loop: at most 6 tool calls a turn including the send-back, a 300 s budget checked before each model call, and a cap on generated tokens | Enforced | `MAX_TOOL_CALLS`, `TIME_BUDGET_SECONDS`, `OllamaModel.num_predict`; tests |
-| AE-21 | A failed turn never ends the conversation: the turn's partial messages leave the history, the user's message stays, the failure is logged with its traceback (CHG-1242) | Enforced | `ToolAgent._failed_turn`; CLI chat loop; tests |
+| AE-21 | A failed turn never ends the conversation: the turn's partial messages leave the history, the user's message stays, the failure is logged with its traceback (CHG-1242). Nor does an answer that cannot be drawn: the CLI shows it without charts, at worst as plain text (CHG-1314) | Enforced | `ToolAgent._failed_turn`; CLI chat loop, `show_answer`; tests |
 | AE-22 | A model call is retried once, only when it failed before any output, on a connection failure; read timeouts are retried only in batch jobs (CHG-1242) | Enforced | `OllamaModel.retries`, `retry_on_timeout`; tests |
 | AE-23 | Temperature 0 everywhere; run-to-run variation is measured (three runs per persona), not assumed away | Enforced / Process | `OllamaModel.chat`; persona protocol |
 

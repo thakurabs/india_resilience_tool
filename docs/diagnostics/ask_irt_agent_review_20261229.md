@@ -415,7 +415,7 @@ full generalisation check.
 A second pass ran the code again on the published data (`add_flood_depth@e9d7f21`) and recounted the run 8 records. All 32
 bugs in section 3 were confirmed, and all were still in the code. These points correct or add to the text above.
 
-**Fixed since:** B1, and the part of B17 about districts (CHG-1313, 30 December).
+**Fixed since:** B1 and the part of B17 about districts (CHG-1313), and B32 (CHG-1314), all on 30 December.
 
 | Item | The review says | Correction |
 |---|---|---|

@@ -231,6 +231,10 @@ def _rank(outcome: Any) -> tuple[Optional[ChartSpec], Optional[str]]:
     rows = payload.get("rows") or []
     if len(rows) < 2:
         return None, "fewer than two places ranked"
+    if sum(_number(r.get("value")) is not None for r in rows) < 2:
+        # CHG-1314 (review B32): ``models_agree`` ranks districts by a count of models, with no value of the measure
+        # to draw; its empty bars crashed the text chart and ended the chat.
+        return None, "no values to draw (the result counts models)"
     entry = plan.metrics[0] if plan is not None and plan.metrics else None
     name_column = "block" if "block" in (payload.get("columns") or []) else "district"
     shown = rows[:MAX_BARS]

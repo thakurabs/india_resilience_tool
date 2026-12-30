@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from india_resilience_tool.assistant.cli import LiveView
 from india_resilience_tool.assistant.step_view import step_lines, step_title
 
@@ -171,6 +173,39 @@ def test_the_splash_is_never_drawn_in_plain_output(monkeypatch, capsys) -> None:
     monkeypatch.setattr("builtins.input", lambda *a: "")
     assert cli.main(["--chat"]) == 0
     assert played == [] and "\033[" not in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("fails", ["charts", "everything"])
+def test_a_display_error_never_ends_the_chat_or_loses_the_answer(monkeypatch, capsys, fails: str) -> None:
+    # CHG-1314 (review B32): the answer was drawn outside the chat's error handler, so one failed chart ended the chat.
+    from india_resilience_tool.assistant import cli
+    from india_resilience_tool.assistant.loop import Answer
+    draw, typed = cli.render, iter(["first?", "second?", ""])
+    replies = iter(["Akola leads.", "Nagpur is next."])
+
+    def broken(answer, show_trace=False, charts="off"):
+        if fails == "everything" or charts != "off":
+            raise ValueError("drawing failed")
+        return draw(answer, show_trace, charts)
+
+    class Stub:
+        def __init__(self, *a, **k):
+            self.num_ctx, self.name = 16384, "stub"
+
+        def sources_report(self) -> str:
+            return "src"
+
+        def ask(self, *a, **k) -> Answer:
+            return Answer("analysis", next(replies), trace=[], seconds=1.0)
+
+    monkeypatch.setattr(cli, "OllamaModel", Stub)
+    monkeypatch.setattr(cli, "Assistant", Stub)
+    monkeypatch.setattr(cli, "render", broken)
+    monkeypatch.setattr("builtins.input", lambda *a: next(typed))
+    assert cli.main(["--chat", "--quiet", "--color", "never"]) == 0
+    shown = capsys.readouterr()
+    assert shown.out.count("Akola leads.") == 1 and shown.out.count("Nagpur is next.") == 1
+    assert "ValueError: drawing failed" in shown.err
 
 
 def test_the_splash_settles_into_the_backdrop_without_a_still_copy() -> None:
