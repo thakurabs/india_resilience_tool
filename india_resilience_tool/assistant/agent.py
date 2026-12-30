@@ -31,7 +31,8 @@ from india_resilience_tool.assistant.about import RECORDS, TGN_URL
 from india_resilience_tool.assistant.charts import MAX_BARS, turn_charts
 from india_resilience_tool.assistant.place_aliases import CITY_ALIASES
 from india_resilience_tool.assistant.attribution import (Fact, attribution_errors, build_anchors, code_numbers,
-                                                         normalise, unit_key, unit_pattern, value_claims)
+                                                         digits, normalise, plain_line, unit_key, unit_pattern,
+                                                         value_claims)
 from india_resilience_tool.assistant.catalogue import (DEFAULTS, FUTURE_ONLY_NOTES, PERIOD_MAX_NOTE, PROFILE_BLANK_NOTES,
                                                        PROFILE_HEADLINES, PROFILE_ROW_NOTES, SCENARIO_LABELS,
                                                        selection_words, yearly_models_match_published)
@@ -100,6 +101,10 @@ FUTURE_SCENARIOS = ("ssp245", "ssp585")
 #: Numbers any reply may use: the 20-year period length and the published years (scenario names such as
 #: SSP2-4.5 are removed before numbers are read, CHG-1190).
 _ALWAYS_ALLOWED = [20.0, 1990.0, 2010.0, 2020.0, 2040.0, 2060.0, 2080.0]
+#: CHG-1320: a citation of the Technical Guidance Note as the write-ups give it ("§5.1, A.1, §4.2").
+_CITED_SECTION = re.compile(r"§\s*(\d+(?:\.\d+)*)")
+#: CHG-1320: a range the prompt or a tool definition states as a limit ("2-5 named places", "1-4 chosen measures").
+_LIMIT_RANGE = re.compile(r"(?<![\d.-])(\d{1,2})-(\d{1,2})(?![\d.-])")
 #: CHG-1269: related published measures given with a result (from the metric cards), at most this many.
 MAX_RELATED = 8
 RELATED_RULE = ("related_measures: other published IRT measures close to the ones used, for you only. If one fits "
@@ -348,6 +353,11 @@ class ToolAgent:
         self.sites: dict[str, str] = {}
         #: CHG-1222: quantities with units from the reviewed texts explain_term returned.
         self.quoted: list[tuple[float, str]] = []
+        #: CHG-1320: the write-ups code wrote in this conversation; what a reply copies from them is not checked again.
+        self.documents: list[str] = []
+        #: CHG-1320: the limits the model reads in its prompt and tools, which a reply may state ("name 2-5 of them").
+        self.tool_limits = frozenset((int(a), int(b)) for a, b in _LIMIT_RANGE.findall(
+            SYSTEM_PROMPT + json.dumps(self.tools)) if int(a) < int(b))
         #: CHG-1234: the levels (district, block) of the results given so far, for the write-up level disclosure.
         self.levels_seen: list[str] = []
         #: CHG-1235: district keys resolved from a bare name that is also one of the district's blocks, awaiting
@@ -362,7 +372,8 @@ class ToolAgent:
         #: from options (by number or by name), which count as named by the user.
         self.menu: list[dict[str, Any]] = []
         self.confirmed: set[str] = set()
-        #: CHG-1286: place id -> the words the user wrote for it before choosing it ("vizag"), for the number check.
+        #: CHG-1286: place id -> other words used for the place in this conversation, for the number check: names it was
+        #: looked up by ("vizag") and the names of the user's sites (CHG-1320).
         self.place_words: dict[str, list[str]] = {}
         #: CHG-1303: the place ids of the latest turn that used places, for a gap claim in a turn that used none.
         self.last_places: list[str] = []
@@ -386,7 +397,7 @@ class ToolAgent:
                 "facts": [{"value": f.value, "measure": f.measure, "places": sorted(f.places), "label": f.label,
                            "period": f.period} for f in self.facts],
                 "turns": self.turns, "sites": self.sites,
-                "quoted": [list(pair) for pair in self.quoted], "levels": self.levels_seen,
+                "quoted": [list(pair) for pair in self.quoted], "documents": self.documents, "levels": self.levels_seen,
                 "offered": self.offered, "namesakes_noted": sorted(self.namesakes_noted),
                 "menu": self.menu, "confirmed": sorted(self.confirmed), "place_words": self.place_words,
                 "last_places": self.last_places}
@@ -406,6 +417,7 @@ class ToolAgent:
         self.turns = int(state["turns"])
         self.sites = dict(state.get("sites") or {})  # CHG-1221; absent in states saved before it
         self.quoted = [(float(v), str(u)) for v, u in state.get("quoted") or []]  # CHG-1222
+        self.documents = [str(x) for x in state.get("documents") or []]  # CHG-1320
         self.levels_seen = [str(x) for x in state.get("levels") or []]  # CHG-1234
         self.offered = {str(k): int(v) for k, v in (state.get("offered") or {}).items()}  # CHG-1257
         self.namesakes_noted = {str(x) for x in state.get("namesakes_noted") or []}  # CHG-1257
@@ -557,7 +569,7 @@ class ToolAgent:
 
         self.turns += 1
         self._confirm_pick(question)  # CHG-1286
-        self.allowed += [float(x) for x in NUMBER_RE.findall(question.replace(",", ""))]
+        self.hear(question)
         turn_start = len(self.messages)
         try:
             history = self.compact_history()
@@ -580,6 +592,19 @@ class ToolAgent:
                                 question=question)
         except Exception as exc:  # noqa: BLE001 - CHG-1242: one failed turn must not end the conversation
             return self._failed_turn(exc, question, trace, started, turn_start)
+
+    def hear(self, question: str) -> None:
+        """The user's own numbers may be used in a reply, also those written in words ("twenty to thirty years",
+        CHG-1320)."""
+        self.allowed += [float(x) for x in NUMBER_RE.findall(digits(question).replace(",", ""))]
+
+    def take(self, outcome: ToolOutcome) -> None:
+        """Add a tool result to what later replies are checked against: its facts and the numbers it allows."""
+        self.allowed += outcome.allowed
+        self.quoted += outcome.quoted
+        if outcome.document:
+            self.documents.append(outcome.document)
+        self.facts = self._as_named([*self.facts, *outcome.facts])
 
     def _failed_turn(self, exc: Exception, question: str, trace: list[dict[str, Any]], started: float,
                      turn_start: int) -> Answer:
@@ -652,9 +677,7 @@ class ToolAgent:
                     self._calls, ran = self._calls + 1, True
                     outcome = self.run_tool(call["name"], call["arguments"], question)
                 outcomes.append(outcome)
-                self.allowed += outcome.allowed
-                self.facts += outcome.facts
-                self.quoted += outcome.quoted
+                self.take(outcome)
                 step({"step": "tool", "name": outcome.name, "arguments": outcome.arguments,
                       "seconds": round(time.perf_counter() - tool_started, 2),
                       **({"errors": [outcome.error]} if outcome.error else {}),
@@ -687,14 +710,9 @@ class ToolAgent:
 
         ``cut_off``: the model stopped at its generation limit (CHG-1241), so the reply is incomplete.
         """
-        # CHG-1225: where the reply names an SSP scenario, a bare 4.5 or 8.5 is part of that name ("the 8.5 is the
-        # forcing level, not 8.5 °C"); persona run 3 removed correct explanations (r3a, r3b PD-11). A value claim
-        # with a unit ("8.5 °C") is still checked.
-        free = self.allowed + ([4.5, 8.5] if re.search(r"\bSSP\s?[25]", text, re.I) else [])
-        bad, attribution = attribution_errors(text, self.facts, free, self.anchors, self.value_units,
-                                              measure_units=self.measure_units, quoted=self.quoted)
+        bad, attribution = self._number_errors(text, self.facts)
         problems: list[str] = [CUT_OFF_PROBLEM] if cut_off else []
-        if not text:
+        if not text and not any(o.document for o in outcomes):  # a write-up stands without a lead-in (CHG-1224)
             problems.append("The reply is empty: answer the user.")
         if text.startswith(("{", "[")):
             problems.append("Write plain sentences, not JSON.")
@@ -723,20 +741,41 @@ class ToolAgent:
                 problems += analysis_claim_errors(text, outcome.result)
         return bad, problems
 
+    def _number_errors(self, text: str, facts: Iterable[Fact], allowed: Iterable[float] = ()
+                       ) -> tuple[list[str], list[str]]:
+        """(numbers that fail, one message per failure) for model-written text, against this conversation."""
+        # CHG-1225: where the reply names an SSP scenario, a bare 4.5 or 8.5 is part of that name ("the 8.5 is the
+        # forcing level, not 8.5 °C"); persona run 3 removed correct explanations (r3a, r3b PD-11). CHG-1320: with
+        # "°C" only when the user wrote that number apart from the name ("so India will be 8.5 degrees warmer?"), so
+        # the reply can say that it is not a temperature; any other "4.5 °C" is a value.
+        named = [4.5, 8.5] if re.search(r"\bSSP\s?[25]", text, re.I) else []
+        # A section the Technical Guidance Note has is a citation; any other "§9.9" is still refused (live, 2026-12-30:
+        # a note the user asked to have ranked was lost over its citations, in a source line the model had reworded).
+        text = _CITED_SECTION.sub(lambda m: "§" if m.group(1) in guidance.sections() else m.group(0), text)
+        apart = set(NUMBER_RE.findall(re.sub(r"(?i)\bssp\s*\d\s*[-\u2010-\u2015]?\s*\d\.\d", " ", self._user_words())))
+        return attribution_errors(text, facts, [*self.allowed, *allowed, *named], self.anchors, self.value_units,
+                                  measure_units=self.measure_units, written=self.documents, limits=self.tool_limits,
+                                  quoted=[*self.quoted, *((x, "°c") for x in named if str(x) in apart)])
+
     def _text_problems(self, text: str, facts: Iterable[Fact] = (), allowed: Iterable[float] = ()) -> list[str]:
         """The reply checks for model-written words code shows inside its own output (CHG-1240: write-up titles).
 
         The same number attribution, wording and jargon checks as ``problems``; ``facts`` and ``allowed`` add those
         of the tool call in progress, whose results are not yet in the conversation's.
         """
-        free = self.allowed + list(allowed) + ([4.5, 8.5] if re.search(r"\bSSP\s?[25]", text, re.I) else [])
-        bad, _ = attribution_errors(text, self.facts + list(facts), free, self.anchors, self.value_units,
-                                    measure_units=self.measure_units, quoted=self.quoted)
+        bad, _ = self._number_errors(text, self._as_named([*self.facts, *facts]), allowed)
         problems = [f"numbers in no tool result: {', '.join(bad)}"] if bad else []
         problems += self.assistant._wording_problems(text)
         if hard_jargon(text, self.catalogue):
             problems.append("codes or ids instead of words")
         return problems
+
+    @staticmethod
+    def own_words(text: str, outcomes: list[ToolOutcome]) -> str:
+        """The model's own part of a reply, which is what the checks read and code shows: no metric codes in brackets,
+        and no pasted copy of a write-up of this turn (code shows its own, CHG-1320: 55 of 314 recorded drafts were
+        sent back for numbers in such a copy)."""
+        return wu.without_copies(strip_bracketed_codes(text), dict.fromkeys(o.document for o in outcomes if o.document))
 
     @staticmethod
     def _check_step(attempt: int, text: str, bad: list[str], problems: list[str]) -> dict[str, Any]:
@@ -755,7 +794,7 @@ class ToolAgent:
         CHG-1194: when the numbers fail and no tool returned a result in this turn, the send-back lets the model
         call tools (P0-02.4: drought rows written from memory, sent back with tools off, ended in "Sorry").
         """
-        text = strip_bracketed_codes(text)
+        text = self.own_words(text, outcomes)
         cut = self._last_stop == "length"  # CHG-1241: a reply cut off at the generation limit is incomplete
         bad, problems = self.problems(text, outcomes, cut_off=cut)
         step(self._check_step(1, text, bad, problems))
@@ -769,9 +808,9 @@ class ToolAgent:
                         "without them. The user has not seen your draft; do not apologise for it or mention it.")
         draft_at = len(self.messages) - 1
         self.messages.append({"role": "user", "content": message})
-        text = strip_bracketed_codes(self._converse(
+        text = self.own_words(self._converse(
             question, outcomes, step, [] if trace is None else trace,
-            time.perf_counter() if started is None else started, rewrite=not with_tools))
+            time.perf_counter() if started is None else started, rewrite=not with_tools), outcomes)
         # The failed draft and the check message leave the history; tool results and the rewrite stay.
         del self.messages[draft_at:draft_at + 2]
         cut = self._last_stop == "length"
@@ -838,10 +877,6 @@ class ToolAgent:
                 # clarifying question is lost (P0-12.2 "CG", GPT-OSS).
                 del self.messages[turn_start + 1:]
         documents = list(dict.fromkeys(o.document for o in ran if o.document))
-        for document in documents:  # a copy the model pasted into its lead-in is cut, the code's copy is shown
-            title = document.split("\n", 1)[0]
-            if title and title in text:
-                text = text[:text.index(title)].rstrip()
         if documents:
             # CHG-1224: a write-up is shown as code wrote it, after the model's lead-in, and stays in the history.
             text = "\n\n".join([text, *documents]) if text else "\n\n".join(documents)
@@ -911,7 +946,7 @@ class ToolAgent:
         if name not in handlers:
             return self._error(name, arguments, f"Unknown tool {name!r}; use one of {sorted(handlers)}.")
         try:
-            outcome = self._with_user_words(handlers[name](arguments, question))
+            outcome = handlers[name](arguments, question)
             size = len(json.dumps(outcome.payload, ensure_ascii=False, default=str))
             if size > MAX_RESULT_CHARS:  # CHG-1313: no single result may fill the model's window
                 return self._error(name, arguments, f"This result is too long to read at once ({size:,} characters). "
@@ -926,19 +961,29 @@ class ToolAgent:
             outcome.debug = traceback.format_exc(limit=12)
         return outcome
 
-    def _with_user_words(self, outcome: ToolOutcome) -> ToolOutcome:
-        """Tie a chosen place's values also to the word the user wrote for it (CHG-1286): after "Vizag" -> option 2,
-        a reply that says "Vizag" names Visakhapatnam (Urban) block (live check 2026-12-29: correct values were
-        refused twice because "Vizag" was not one of the place's names)."""
-        if not self.place_words or not outcome.facts:
-            return outcome
-        places = {**{p.key: p for p in self.assistant.places}, **self._blocks_by_key()}
-        own = {(places[key].block or places[key].district).casefold(): words
-               for key, words in self.place_words.items() if key in places}
-        outcome.facts = [dataclasses.replace(f, places=f.places | frozenset(w for name, words in own.items()
-                                                                            if name in f.places for w in words))
-                         if any(name in f.places for name in own) else f for f in outcome.facts]
-        return outcome
+    def _as_named(self, facts: Iterable[Fact]) -> list[Fact]:
+        """``facts`` with the other words used for their places among the places' names (CHG-1286): after "Vizag" ->
+        option 2, a reply that says "Vizag" names Visakhapatnam (Urban) block (live check 2026-12-29: correct values
+        were refused twice)."""
+        places = {**self._district_keys, **(self._blocks_by_key() if self.place_words else {})}
+        words: dict[str, set[str]] = {}
+        for key, own in self.place_words.items():
+            if key in places:
+                words.setdefault((places[key].block or places[key].district).casefold(), set()).update(own)
+        return [dataclasses.replace(f, places=f.places.union(*(words[p] for p in f.places if p in words)))
+                if any(p in words for p in f.places) else f for f in facts]
+
+    def _call_it(self, word: str, place_ids: Iterable[str]) -> None:
+        """Remember a word used for published places in this conversation, and for the district around a block
+        (CHG-1320): "Visakhapatnam" finds Visakhapatnam (Urban) block, and people say it for Visakhapatanam district.
+        A word that is itself a published name keeps its own meaning."""
+        word = plain_line(word)
+        if len(word) < 3 or any(self._named(level, word) for level in ("district", "block")):
+            return
+        for place_id in place_ids:
+            for key in dict.fromkeys((place_id, "|".join(place_id.split("|")[:2]))):
+                if word not in self.place_words.setdefault(key, []):
+                    self.place_words[key].append(word)
 
     @staticmethod
     def _error(name: str, arguments: dict[str, Any], message: str) -> ToolOutcome:
@@ -961,6 +1006,12 @@ class ToolAgent:
         return exact[0] if exact else next(iter(close_names(name, states)), None)
 
     def _matches(self, name: str, state: Optional[str], level: str) -> tuple[list[Place], list[dict[str, str]]]:
+        """``_look_up``, remembering the word for the places it found or offers (CHG-1320)."""
+        matches, options = self._look_up(name, state, level)
+        self._call_it(name, [*(p.key for p in matches), *(o["id"] for o in options)])
+        return matches, options
+
+    def _look_up(self, name: str, state: Optional[str], level: str) -> tuple[list[Place], list[dict[str, str]]]:
         """(exact matches, options): published places with this name, else options to put to the user (CHG-1206).
 
         Exact means the planner's resolvers: the published name after case, spacing and alias normalisation, or a
@@ -1097,10 +1148,6 @@ class ToolAgent:
                 if len(own) >= 4 and f" {own} " in words:
                     chosen.add(m["id"])
         self.confirmed |= chosen
-        for m in self.menu:
-            word = str(m.get("query") or "").strip().casefold()
-            if m["id"] in chosen and len(word) >= 3 and word not in self.place_words.get(m["id"], []):
-                self.place_words.setdefault(m["id"], []).append(word)
 
     def _unpublished_claims(self, text: str) -> list[str]:
         """Places a reply says are not in IRT although they are published (CHG-1286; CLI 2026-12-29: "Vizag
@@ -1436,6 +1483,8 @@ class ToolAgent:
                 lines.append(placement.sentence())
                 continue
             self.sites[place.key] = site.name
+            for part in site_names(site.name, [*self.sites.values(), *(p.site.name for p in placements)]):
+                self._call_it(part, [place.key])
             results.append({"query": site.name, "status": "site_placed", "lat": site.lat, "lon": site.lon,
                             "places": [{**self._place_payload(place), "district": place.district,
                                         "state": place.state}]})
@@ -1626,8 +1675,10 @@ class ToolAgent:
                    + ([float(n) for n in shown.counts.values()] + numbers(shown.payload["listed"])
                       if shown is not None else [])
                    + untied(numbers(finding))
-                   + untied([x for text in (*pass_on, *notes, *payload.get("hazard_by_hazard", []))
-                             for x in numbers(text)])
+                   # CHG-1320: with the notes beside a profile's rows (the sea-level "rise from the 1995-2014 average").
+                   + untied([x for text in (*pass_on, *notes, *payload.get("hazard_by_hazard", []),
+                                            *(row.get("note") for row in result.rows if plan.task == "profile"))
+                             for x in numbers(text or "")])
                    + [float(x) for m in plan.metrics for x in NUMBER_RE.findall(m.label.replace(",", ""))
                       if not any(float(x) == v for v in self.anchors[m.slug].label_values())]  # "R99p" -> 99
                    # Card numbers (the sea-level 1995-2014 reference), but not the measure's own thresholds.
@@ -2601,7 +2652,10 @@ class ToolAgent:
             spec.update({"places": [self._spec_place(self._district_keys[district])]} if district else {"state": state})
         elif level == "block":
             return self._error(name, arguments, "A block screen needs a state or a district as area.")
-        return self._run_plan(name, arguments, spec, slots, question, chosen=tuple(chosen), place_note=note)
+        outcome = self._run_plan(name, arguments, spec, slots, question, chosen=tuple(chosen), place_note=note)
+        if outcome.error:  # CHG-1320: the cutoffs are the user's, each for its measure, also when the screen cannot run
+            outcome.facts = [Fact(c["value"], c["metric"], frozenset(), "cutoff") for c in conditions]
+        return outcome
 
 
 def plain_table(columns: list[str], rows: list[dict[str, Any]]) -> str:
@@ -2775,6 +2829,21 @@ def _read_state_values(path: str, slug: str) -> Optional[pd.DataFrame]:
         frame = frame.copy()
         frame["value"] = pd.to_numeric(frame["value"], errors="coerce") * float(scale)
     return frame
+
+
+_SITE_NOUNS = frozenset("site plant plot unit factory office warehouse depot location project".split())
+
+
+def site_names(name: str, all_names: Iterable[str]) -> list[str]:
+    """The ways a reply may name the user's site (CHG-1320): "Plot A - Mahape, Navi Mumbai" -> "plot a", "mahape",
+    "navi mumbai"; "Plot 1 Mahape" -> also "mahape", without the words another site of the user has too. A bare "site"
+    or "plant" names no one site."""
+    def words(text: str) -> list[str]:
+        return re.split(r"[\s,;:()/-]+", plain_line(text))
+    shared = {w for other in all_names if plain_line(other) != plain_line(name) for w in words(other)}
+    parts = [p for p in re.split(r"\s*[,;:()/]\s*|\s+-\s+", plain_line(name)) if p]
+    return list(dict.fromkeys(q for p in parts for q in (
+        p, " ".join(w for w in p.split() if w not in shared and len(w) > 2)) if q and q not in _SITE_NOUNS))
 
 
 def _numeric_leaves(value: Any) -> list[float]:

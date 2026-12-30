@@ -9,10 +9,12 @@ score or choice between places is ever written.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
-from typing import Optional
+from typing import Iterable, Optional
 
 from india_resilience_tool.assistant.about import TGN_URL
+from india_resilience_tool.assistant.attribution import plain_line
 
 #: C3 (user decision 2026-12-21): scenario words first, the code in brackets.
 SCENARIO_WORDS = {"ssp245": "intermediate emissions (SSP2-4.5)", "ssp585": "very high emissions (SSP5-8.5)"}
@@ -54,6 +56,38 @@ class PlaceSeries:
     #: CHG-1263: a district whose own blocks are also in the write-up; it is left out of the ordering sentence.
     holds_listed_blocks: bool = False
     is_block: bool = False
+
+
+def without_copies(text: str, documents: Iterable[str]) -> str:
+    """A reply without a pasted copy of a write-up that code shows itself (CHG-1224; before the checks, CHG-1320).
+
+    The copy runs from the write-up's title, or from the first of three or more copied lines, to the last copied line.
+    What the model wrote around it stays ("What you still need to check yourselves ..."). When nothing but the title
+    is copied, the text under it is the model's own version of the write-up and goes with it.
+    """
+    lines = (text or "").splitlines()
+    for document in documents:
+        own = [plain_line(line) for line in document.splitlines() if re.search(r"\w", line)]
+        plain = [plain_line(line) for line in lines]
+        copied = [i for i, line in enumerate(plain) if line in own]
+        title = next((i for i in copied if plain[i] == own[0]), None)
+        if title is None and len(copied) < 3:
+            continue
+        start, end = copied[0] if title is None else title, copied[-1]
+        filled = [i for i, line in enumerate(lines) if re.search(r"\w", line)]
+        if title is None:  # the model's own heading over the copied block
+            above = max((i for i in filled if i < start), default=None)
+            if above is not None and re.fullmatch(r"\s*(?:#+\s.*|\*\*[^*]+\*\*:?)\s*", lines[above]):
+                start = above
+        elif end == title:
+            end = len(lines) - 1
+        below = min((i for i in filled if i > end), default=None)
+        if below is not None and plain[below].startswith(plain_line(f"Source: {SOURCE}")):
+            end = below  # its source line, reworded
+        before = lines[:max((i + 1 for i in filled if i < start), default=0)]
+        after = lines[min((i for i in filled if i > end), default=len(lines)):]
+        lines = [*before, *([""] if before and after else []), *after]
+    return "\n".join(lines).strip()
 
 
 def _num(value: float) -> str:

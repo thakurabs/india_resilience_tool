@@ -538,7 +538,7 @@ Five measures run the other way (a lower value means more hazard: the aridity ra
 The prompt's measure list marks them, and any result containing one says so under the reply (CHG-1217). Code validates each call, runs the existing computations
 and returns the result with its code-written finding and disclosures. The model writes the reply, and code
 checks every number in it against the tool results and the user's own words: each number must be the value of
-the place and measure its sentence names, and a number written with a published unit ("10.0 months") must be a
+the place and measure its paragraph names, and a number written with a published unit ("10.0 months") must be a
 tool value whatever its size (CHG-1193). A reply that fails is sent back once; when no tool returned a result in
 that turn, the send-back lets the model call tools for the numbers (CHG-1194). If it fails again only on risk
 wording, the flagged sentences are removed and the rest is checked again; otherwise the code-written findings are
@@ -575,6 +575,18 @@ only as written, without the rounding tolerance kept for tool values (CHG-1212).
 A number written with a unit must belong to a measure published in that unit ("84 days" is not a value in mm),
 and a number written next to a period ("43.8 days in 1990-2010", "1990-2010 (reference): 43.8", or a list under a
 heading that is only a period) must be a value for that period (CHG-1219, phase 1 C1).
+Since CHG-1320 the check no longer refuses these correct numbers (review B6; 68% of 244 recorded refusals held nothing
+else). A pasted copy of a write-up is removed before the check, because code shows its own; the model's own words around
+it stay, and lines repeated from a write-up of an earlier turn are not checked again. A word used to look a place up, or
+the user's name for a site, counts as a name of that place and of the district around a block ("Kochi" for Ernakulam), so
+its numbers are tied to it like those of a published name. A published °C cutoff passes in any language ("35 °C ya upar ke
+din") when the text names no measure with values or a cutoff in °C. In "3.9 % vs 13.4 %" the second number may be the
+other place's value. Numbers the user wrote in words, the cutoffs of a screen that could not run, the tools' own limits
+("2-5 places"), running numbers of rows and lists, both ends of "3.1 se 3.8 guna", centimetres for a value in millimetres,
+the reference years in a profile's notes and sections of the Technical Guidance Note ("§5.1") are read as what they are.
+"8.5 °C" passes only when the user wrote 8.5 apart from the scenario's name. Numbers the model calculates or rounds
+loosely ("over 260 days") are still refused, and a number written with a decimal no longer passes as a rounded whole
+number (97.0 for 96.5).
 
 ### How it answers (CHG-1015)
 

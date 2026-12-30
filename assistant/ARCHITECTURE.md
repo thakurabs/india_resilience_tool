@@ -60,8 +60,9 @@ user message
             -> returns values, a table, a code-written finding, disclosures to pass on ("pass_on"),
                and the facts and free numbers the number check may accept; a result over 16,000 characters is
                refused with what to ask for instead (CHG-1313)
-  -> the model writes the reply
-  -> checks: each number must be a tool value of the place and measure its sentence names (attribution.py),
+  -> the model writes the reply; a pasted copy of a write-up of this turn is removed, as code shows its own (CHG-1320)
+  -> checks: each number must be a tool value of the place and measure its paragraph names (attribution.py); a place
+     is also named by the words it was looked up by and by the user's site names (CHG-1320);
      numbers written with a unit must be values, plus wording, jargon and risk-claim checks; a reply cut off at the
      generation limit fails (CHG-1241); a context warning is traced at 95% of the window
        fail once  -> sent back (tools may run only when none ran in the turn, CHG-1194; the tool list is always sent,

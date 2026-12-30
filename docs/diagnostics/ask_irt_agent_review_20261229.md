@@ -21,6 +21,7 @@ describe the items below as open.
 |---|---|---|---|
 | B1 | An all-India screen was too long for the model, so no reply was written | The model gets the matching places, not every row, and no tool result may exceed 16,000 characters | CHG-1313, `9f59daa` |
 | B4 | A place named with its state could come back from another state, and users were told it did not exist | The given state is searched first. A same-named district elsewhere is still mentioned | CHG-1315, `583a944` |
+| B6 | The number check refused correct replies: in 68% of 244 recorded refusals every number was right | It accepts them: pasted write-ups, cutoffs in Hinglish, names such as Kochi, "A vs B", the user's numbers in words and the smaller cases in section 10. It catches about as many wrong numbers as before: 70.1% of 3,102 errors planted in the recordings, against 71.0% | CHG-1320, in the commit that added this row |
 | B12 | At the limit of six tool calls the model was not told, and some replies came back empty | It is told to reply with what it has and to say what is missing | CHG-1316, in the commit that added this table |
 | B17, in part | `screen_places` offered "a district for its blocks" and refused every district | It accepts one. Still open: the text "false" switches `models_agree` on, and list limits are not in the schema | CHG-1313, `9f59daa` |
 | B32 | Asking whether the climate models agree ended the chat | That ranking has a table and no chart, and an answer that cannot be drawn never ends the chat | CHG-1314, `b7efaa3` |
@@ -29,9 +30,11 @@ describe the items below as open.
 All were fixed on 30 December 2026. Another session has used the same change labels for other work, so the commit is what
 identifies a fix. CHG-1313 also fixed two faults that are not in this review: the command line printed all 784 districts when
 nothing matched a screen or when another tool ran after it, and the count of climate models left out districts that share a
-name.
+name. CHG-1320 also closed two holes in the number check: 97.0 passed as a rounded 96.5, and any "in 6 ..." passed as a
+drought cutoff.
 
-**Still open** from the seven most serious (section 1): B2, B3, B5 and B6.
+**Still open** from the seven most serious (section 1): B2, B3 and B5. Rounded values ("about 80 days" for 82.3) are still
+refused, until you decide (BL-0047).
 
 ## 1. Summary
 

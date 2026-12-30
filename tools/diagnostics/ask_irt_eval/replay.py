@@ -90,7 +90,7 @@ def replay(fixture: dict[str, Any]) -> dict[str, dict[str, Any]]:
     """Run every recorded turn again on the bundle and check its text; verdicts by ``<session>.<turn>``."""
     from india_resilience_tool.assistant.agent import ToolAgent
     from india_resilience_tool.assistant.llm import ScriptedModel
-    from india_resilience_tool.assistant.loop import NUMBER_RE, Assistant
+    from india_resilience_tool.assistant.loop import Assistant
 
     agent = ToolAgent(Assistant(ScriptedModel([]), interface="replay", warm_up=False, read_clarity=False))
     verdicts: dict[str, dict[str, Any]] = {}
@@ -98,19 +98,17 @@ def replay(fixture: dict[str, Any]) -> dict[str, dict[str, Any]]:
         agent.reset()
         for n, turn in enumerate(session["turns"], 1):
             agent.turns += 1
-            agent.allowed += [float(x) for x in NUMBER_RE.findall(turn["user"].replace(",", ""))]
+            agent.hear(turn["user"])
             agent.messages.append({"role": "user", "content": turn["user"]})
             outcomes = []
             for call in turn["tools"]:
                 outcome = agent.run_tool(call["name"], call["arguments"], turn["user"])
                 outcomes.append(outcome)
-                agent.allowed += outcome.allowed
-                agent.facts += outcome.facts
-                agent.quoted += outcome.quoted
+                agent.take(outcome)
             checked = ([(f"{session['id']}.{n}", turn["text"])] if turn["skip"] is None else [])
             checked += [(f"{session['id']}.{n}.draft{k}", draft) for k, draft in enumerate(turn.get("drafts") or [], 1)]
             for key, text in checked:
-                bad, problems = agent.problems(text, outcomes)
+                bad, problems = agent.problems(agent.own_words(text, outcomes), outcomes)
                 verdicts[key] = {"unverified": sorted(bad), "problems": sorted({problem_kind(p) for p in problems})}
             agent.messages.append({"role": "assistant", "content": turn["text"]})
     return verdicts

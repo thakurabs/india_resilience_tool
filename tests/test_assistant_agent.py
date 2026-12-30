@@ -2697,3 +2697,227 @@ def test_past_the_time_budget_a_tool_call_is_refused_and_the_turn_still_answers(
     agent, _ = _agent(bundle, [])
     agent.ask("Nagpur heat?")
     assert module.LAST_CALL_MESSAGE not in [m.get("content") for m in agent.messages]
+
+
+# ----- CHG-1320 (review B6): correct numbers the check refused, each beside the error it must still catch ----------
+#: The tools' limits as the prompt states them.
+_LIMITS = frozenset({(2, 5), (1, 4)})
+
+
+def _refused(text: str, written: tuple[str, ...] = ()) -> list[str]:
+    """The refused numbers, for Hosur, Bhiwandi (Thane) and Khed (Pune) with values of published measures."""
+    from india_resilience_tool.assistant.attribution import Fact, attribution_errors, build_anchors
+    names = {"hot": "Days at or above 35 °C", "nights": "Hot nights above 25 °C", "peak": "Hottest day of the year",
+             "spells": "Days in hot spells of 6 days or more",
+             "flood": "Share of area flooded in a 1-in-100-year river flood", "sea": "Sea-level rise",
+             "rain": "Wettest five days of the year", "heatwave": "Heatwave days"}
+    units = {"hot": "days", "nights": "days", "spells": "days", "peak": "°C", "flood": "%", "sea": "mm", "rain": "mm",
+             "heatwave": "days"}
+
+    def at(place: str, measure: str, value: float, label: str = "future", period: str | None = "2040-2060") -> Fact:
+        return Fact(value, measure, frozenset(place.split("|")), label, period)
+    facts = [at("hosur|krishnagiri", "flood", 3.9, period=None), at("bhiwandi|thane", "flood", 13.4, period=None),
+             at("khed|pune", "flood", 0.2, period=None), at("hosur|krishnagiri", "hot", 61.4),
+             at("bhiwandi|thane", "hot", 111.9), at("khed|pune", "hot", 78.5), at("hosur|krishnagiri", "nights", 40.2),
+             at("hosur|krishnagiri", "peak", 41.3), at("hosur|krishnagiri", "rain", 96.5),
+             at("bhiwandi|thane", "sea", 416.0), at("hosur|krishnagiri", "heatwave", 43.6),
+             at("hosur|krishnagiri", "heatwave", 14.0, "reference", "1990-2010"),
+             at("hosur|krishnagiri", "heatwave", 29.6, "change"),
+             at("hosur|krishnagiri", "heatwave", 3.1, "times 1990-2010, SSP2-4.5"),
+             at("hosur|krishnagiri", "heatwave", 3.8, "times 1990-2010, SSP5-8.5")]
+    return attribution_errors(text, facts, [1990.0, 2010.0, 2040.0, 2060.0], build_anchors(
+        {slug: [name] for slug, name in names.items()}), ["days", "nights", "°C", "%", "mm"], measure_units=units,
+        written=written, limits=_LIMITS)[0]
+
+
+def test_a_half_rounds_either_way_and_a_decimal_is_never_a_rounded_whole_number() -> None:
+    # r5x PD-05: "59 days" was refused for 58.5, because Python rounds a half to the even number.
+    for days in (78, 79):  # Khed's value is 78.5
+        assert _refused(f"Khed has about {days} days at or above 35 °C.") == []
+    assert _refused("Hosur's wettest five days of the year bring 96 mm, or 97 mm.") == []
+    assert _refused("Hosur's wettest five days of the year bring 97.0 mm.") == ["97.0"]  # passed before for 96.5
+
+
+def test_a_published_cutoff_passes_in_any_language_but_never_as_a_value() -> None:
+    # 22 recorded drafts were refused for "35 °C ya upar ke din" and "the 35 °C cutoff".
+    for written in ("35 °C ya usse zyada ke din: 61.4 (Hosur)", "| 25 °C se upar ki raatein | 40.2 |",
+                    "The districts furthest past the 35 °C cutoff:"):
+        assert _refused(written) == [], written
+    for value in ("Hosur's hottest day of the year is 35 °C.", "Hosur: hot nights above 35 °C: 40.2",
+                  "Hosur gets 25-35 °C warmer.", "Hosur goes from 25 °C → 35 °C.", "Hosur gets 5 days of it.",
+                  "Hosur gets 30 °C."):
+        assert _refused(value), value
+
+
+def test_the_second_number_of_a_versus_may_be_the_other_places_value() -> None:
+    # PD-02, five of nine runs: "Hosur floods far less of its area (3.9 % vs 13.4 %)".
+    assert _refused("Hosur floods far less of its area in a river flood (3.9 % vs 13.4 %).") == []
+    assert _refused("Bhiwandi stands out: over 112 days a year vs ~61-79 for the other two.") == []
+    assert _refused("Bhiwandi floods far less of its area in a river flood (3.9 % vs 13.4 %).") == ["3.9"]  # Hosur's
+    assert _refused("Hosur floods less than Bhiwandi in a river flood (3.9 % vs 0.2 %).") == ["0.2"]  # Khed's value
+    assert _refused("Hosur floods far less of its area in a river flood (3.9 % vs 9.9 %).") == ["9.9"]
+    assert _refused("Hosur floods far less of its area in a river flood (3.9 % vs 61.4 %).") == ["61.4"]  # its hot days
+
+
+def test_running_numbers_are_not_values() -> None:
+    rows = "\n".join(f"| {n} | {name} |" for n, name in enumerate("Araria Supaul Katihar Purnia Saharsa".split(), 1))
+    assert _refused(f"Ranked:\n\n| Rank | District |\n|---|---|\n{rows}") == []
+    assert _refused("Order: 1. Araria · 2. Supaul · 3. Katihar · 4. Purnia · 5. Saharsa") == []
+    assert _refused("| Rank | District |\n|---|---|\n| 9 | Araria |") == ["9"]  # not this row's number
+    assert _refused("Hosur is hot, at 7. Purnia is 8. and Saharsa 9. in line") == ["7", "8", "9"]
+
+
+def test_ranges_of_multiples_centimetres_and_five_day_rain_are_read_as_written() -> None:
+    assert _refused("Hosur ke heatwave days 3.1 se 3.8 guna badh jayenge.") == []
+    assert _refused("Hosur ke heatwave days 3.4 se 3.8 guna badh jayenge.") == ["3.4"]
+    assert _refused("Thane's sea-level rise is 416 mm (about 42 cm).") == []
+    assert _refused("Thane's sea-level rise is about 45 cm.") == ["45"]
+    assert _refused("I can show the 5-day rain total.") == []
+    assert _refused("Hosur gets 5 days of rain.") == ["5"]
+    # Live, 2026-12-30: "days in hot spells of 6+ days" lost a correct reply about Jaisalmer.
+    assert _refused("IRT also publishes days in hot spells of 6+ days.") == []
+    assert _refused("Hosur gets 6+ days of heat, 60+ days above 35 °C.") == ["6", "60"]
+
+
+def test_a_change_since_a_period_is_not_a_value_of_that_period() -> None:
+    # r5y PD-02: "~49 vs 1990-2010" read "vs" as a unit and the change as the 1990-2010 value.
+    assert _refused("Hosur's heatwave days jump ~29.6 vs 1990-2010.") == []
+    assert _refused("| Heatwave days in Hosur, 1990-2010 → 2040-2060 | 14.0 → 43.6 |\n(by period)") == []
+    assert _refused("Hosur has 43.6 heatwave days: 43.6 in 1990-2010.") == ["43.6"]
+
+
+def test_the_tools_own_limits_may_be_stated_as_limits_only() -> None:
+    # 18 recorded first replies: "Once you name 2–5 of them, I'll put them side by side".
+    assert _refused("Once you name 2–5 of them, I'll compare them on up to 4 measures.") == []
+    assert _refused("Expect 2-5 days of it, in 5 districts.") == ["2", "5", "5"]
+    assert _refused("Name 2-7 of them.") == ["7"]
+
+
+def test_text_copied_from_a_write_up_is_not_checked_again_but_its_names_still_count() -> None:
+    note = ("**Heat note**\n\nHot days rise at both places, by between 21.0 and 38.8 days a year. The largest increase "
+            "is at Hosur (+38.8 days a year).\n\n| Hosur | 302.9 → 323.9 (+21.0) |")
+    assert _refused(note.replace("**Heat note**", "The revised note:"), written=(note,)) == []
+    changed = note.replace("by between 21.0", "by between 25.0")
+    assert _refused(changed, written=(note,)) == ["25.0", "38.8"]  # only the changed sentence is checked
+    assert _refused("| Hosur | 302.9 → 355.5 (+21.0) |", written=(note,)) == ["302.9", "355.5", "21.0"]
+    assert _refused("The largest increase is at Hosur (+38.8 days a year). It has 111.9 days at or above 35 °C.",
+                    written=(note,)) == ["111.9"]  # Bhiwandi's value: the copied sentence still names Hosur
+
+
+def test_eight_point_five_degrees_passes_only_when_the_user_wrote_it(bundle: Path) -> None:
+    # PD-11, 26 drafts of both models: "SSP5-8.5 does not mean India will be 8.5 °C warmer".
+    reply = "No: SSP5-8.5 does not mean that India will be 8.5 °C warmer."
+    agent, _ = _agent(bundle, [])
+    agent.value_units = [*agent.value_units, "°C"]  # as in the full catalogue
+    _said(agent, "SSP5-8.5, which as I understand means India will be 8.5 degrees warmer. Kindly confirm.")
+    assert agent.problems(reply, [])[0] == []
+    assert agent.problems("SSP5-8.5 warms Nagpur by 4.5 °C.", [])[0] == ["4.5"]  # a value nobody gave
+    other, _ = _agent(bundle, [])
+    other.value_units = agent.value_units
+    _said(other, "And under SSP5-8.5?")  # the scenario's name is not the number written apart
+    assert other.problems(reply, [])[0] == ["8.5"]
+
+
+def test_numbers_the_user_wrote_in_words_are_theirs_to_repeat(bundle: Path) -> None:
+    # PD-01, ten lost replies: "twenty to thirty years" -> "your 20-30 year horizon" was refused.
+    from india_resilience_tool.assistant.attribution import digits
+    assert digits("twenty to thirty-five years, wettest five days, sixteen sites") == (
+        "20 to 35 years, wettest 5 days, 16 sites")
+    agent, _ = _agent(bundle, [])
+    agent.hear("We plan for the next twenty to thirty years.")
+    assert agent.problems("That fits your 20-30 year horizon.", [])[0] == []
+    assert agent.problems("Expect 30 days of heat.", [])[0] == ["30"]  # with a unit it is a value
+
+
+def test_a_pasted_write_up_is_cut_before_the_check_and_the_models_own_words_stay(bundle: Path) -> None:
+    # 55 recorded drafts were sent back for numbers in a pasted copy, such as its citations "§5.1, §4.2"; the text after
+    # the copy ("What you still need to check yourselves") was dropped.
+    call = _call("write_up", format="board_note", places=["alpha|nagpur", "alpha|wardha"], measures=[SLUG],
+                 title="Depots")
+    note = _agent(bundle, [])[0].run_tool("write_up", call["arguments"]).document
+    assert "§" in note
+    agent, model = _agent(bundle, [make_reply(tool_calls=[call]),
+                                   f"Here is the note.\n\n---\n\n{note}\n\n---\n\n**Still to check:** groundwater."])
+    answer = agent.ask("A board note on Nagpur and Wardha, please.")
+    assert len(model.calls) == 2  # not sent back
+    assert answer.text.startswith("Here is the note.\n\n**Still to check:** groundwater.\n\n**Depots**")
+    assert answer.text.count("**Depots**") == 1 and "**Depots**" in agent.messages[-1]["content"]
+    # Only a copy, and nothing else: the note stands alone. The model's own numbers around it are checked.
+    alone, model = _agent(bundle, [make_reply(tool_calls=[call]), note])
+    assert alone.ask("A board note on Nagpur and Wardha, please.").text.startswith("**Depots**")
+    assert len(model.calls) == 2
+    wrong, _ = _agent(bundle, [make_reply(tool_calls=[call]), f"{note}\n\nNagpur reaches 987 days.",
+                               "Here is the note."])
+    trace = wrong.ask("A board note on Nagpur and Wardha, please.").trace
+    assert next(s for s in trace if s["step"] == "check")["unverified"] == ["987"]
+    # A later turn may repeat the note's lines, also after the conversation was saved and loaded.
+    later, _ = _agent(bundle, [])
+    later.import_state(json.loads(json.dumps(agent.export_state())))
+    assert later.problems(f"The same note again:\n\n{note}", [])[0] == []
+
+
+def test_a_citation_names_a_section_of_the_technical_guidance_note(bundle: Path) -> None:
+    agent, _ = _agent(bundle, [])
+    source = "Source: India Resilience Tool; method in IRT's Technical Guidance Note, §{}, A.1, §4.2."
+    assert agent.problems(source.format("5.1"), [])[0] == []
+    assert agent.problems(source.format("9.9"), [])[0] == ["9.9"]  # no such section
+    assert agent.problems("Nagpur gets 5.1 days of it.", [])[0] == ["5.1"]
+
+
+def test_a_word_a_place_was_looked_up_by_names_it_in_every_result(bundle: Path, aliases: None) -> None:
+    # PD-08: "Kochi 199.2 mm" was refused, as the value of Ernakulam, whenever the sentence also named Mumbai.
+    agent, _ = _agent(bundle, [])
+    _said(agent, "Compare Orange City and Wardha")
+    agent.take(agent.run_tool("compare_places", {"places": ["alpha|nagpur", "alpha|wardha"], "measures": [SLUG]}))
+    agent.take(agent.run_tool("find_places", {"names": ["Orange City", "Wardha"]}))  # looked up after the values came
+    reply = "Days at or above 35 °C: Orange City {}, Wardha 90."
+    assert agent.problems(reply.format(80), [])[0] == []
+    assert agent.problems("Orange City has 90 days at or above 35 °C.", [])[0] == ["90"]  # Wardha's value
+    assert "wardha" not in {w for words in agent.place_words.values() for w in words}  # a published name
+
+
+def test_a_block_found_by_a_word_ties_it_to_the_district_around_it_too(bundle: Path) -> None:
+    # r4a PD-08: "Visakhapatnam" finds a block; the user then asked for the district, published as Visakhapatanam.
+    from test_assistant_loop import _write_blocks
+    _write_blocks(bundle, extra=(("Nagpur", "Nagpurr (Urban)", 95.0),))
+    agent, _ = _agent(bundle, [])
+    agent.run_tool("find_places", {"names": ["Nagpurr"]})
+    assert agent.place_words["alpha|nagpur"] == ["nagpurr"] and len(agent.place_words) == 2
+
+
+def test_the_users_site_names_name_the_block_that_holds_the_site(bundle: Path) -> None:
+    from india_resilience_tool.assistant.agent import site_names
+    everywhere = ["Plot 1 Mahape, Navi Mumbai", "Plot 2 Shamshabad", "Plot 3 – Greater Noida"]
+    assert [site_names(name, everywhere) for name in everywhere] == [
+        ["plot 1 mahape", "mahape", "navi mumbai"], ["plot 2 shamshabad", "shamshabad"], ["plot 3", "greater noida"]]
+    assert site_names("Site", []) == [] and site_names("Our plant (Pithampur)", []) == ["our plant", "pithampur"]
+    agent, _ = _site_agent(bundle, [])
+    _said(agent, "Plant A is at 21.1, 79.1")
+    agent.run_tool("find_places", {"sites": [{"name": "Plant A", "lat": 21.1, "lon": 79.1}]})
+    agent.take(agent.run_tool("compare_places", {"places": ["alpha|nagpur|n1", "alpha|wardha|w1"], "measures": [SLUG]}))
+    assert agent.problems("W1 has 150 days at or above 35 °C, Plant A has 100.", [])[0] == []
+    assert agent.problems("Plant A has 150 days at or above 35 °C.", [])[0] == ["150"]
+
+
+def test_a_profiles_sea_level_note_gives_its_reference_years(bundle: Path) -> None:
+    # Vizag, 2026-12-29 (user's own chat): "rise from the 1995–2014 average" was refused, although the result says it.
+    from test_assistant_sendback_s1 import SEA, _write_sea_level
+    _write_sea_level(bundle)
+    agent = ToolAgent(Assistant(ScriptedModel([]), bundle, slugs=(*METRICS, SEA), read_clarity=False))
+    reply = "Sea level at Wardha rises 260 mm from the 1995–2014 average."
+    assert agent.problems(reply, [])[0] == ["260", "1995", "2014"]
+    agent.take(agent.run_tool("place_profile", {"place": "Wardha"}))
+    assert agent.problems(reply, [])[0] == []
+
+
+def test_the_cutoffs_of_a_screen_that_cannot_run_are_still_the_users(bundle: Path) -> None:
+    # B1 live test: "≥20 % of the area flooded" was refused in the reply that said why the screen could not run.
+    agent, _ = _agent(bundle, [])
+    _said(agent, "Districts with at least 90 hot days and at least 20 % of the area flooded?")
+    outcome = agent.run_tool("screen_places", {"area": "Alpha", "conditions": [
+        {"measure": SLUG, "comparator": ">=", "value": 90}, {"measure": FLOOD, "comparator": ">=", "value": 20}]})
+    assert outcome.error and "snapshot" in outcome.error
+    reply = "I can't combine at least 90 days at or above 35 °C with ≥20 % of the area flooded in a river flood."
+    assert agent.problems(reply, [])[0] == ["90", "20"]
+    agent.take(outcome)
+    assert agent.problems(reply, [])[0] == []
