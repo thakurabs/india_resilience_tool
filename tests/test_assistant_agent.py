@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from india_resilience_tool.assistant.agent import MAX_TOOL_CALLS, ToolAgent, make_reply
+from india_resilience_tool.assistant.agent import MAX_REFUSED, MAX_TOOL_CALLS, ToolAgent, make_reply
 from india_resilience_tool.assistant.llm import OllamaModel, ScriptedModel
 from india_resilience_tool.assistant.loop import Assistant
 from test_assistant_loop import DROUGHT, FLOOD, METRICS, OUTDOOR, SLUG, bundle  # noqa: F401 - fixture reuse
@@ -425,8 +425,10 @@ def test_tool_calls_per_turn_are_bounded(bundle: Path) -> None:
     model.replies.insert(MAX_TOOL_CALLS, make_reply("Wardha is a district in Alpha.",
                                                     tool_calls=[_call("find_places", names=["Wardha"])]))
     answer = agent.ask("loop forever")
-    assert len([s for s in answer.trace if s["step"] == "tool"]) == MAX_TOOL_CALLS
-    assert answer.text == "Wardha is a district in Alpha."
+    tools = [s for s in answer.trace if s["step"] == "tool"]
+    assert sum(not s.get("errors") for s in tools) == MAX_TOOL_CALLS
+    assert len(tools) <= MAX_TOOL_CALLS + 2 * MAX_REFUSED  # the first answer and its one send-back
+    assert answer.text.startswith("Sorry, I could not")  # text beside a tool call ("Let me look") is not a reply
 
 
 def test_scenario_codes_in_the_reply_are_sent_back(bundle: Path) -> None:
@@ -2640,3 +2642,58 @@ def test_a_block_named_like_a_district_elsewhere_is_disclosed_when_the_model_cho
     assert bool(note) is noted
     if noted:
         assert note.startswith("Nagpur is also the name of a district in Alpha; these values are for Nagpur block, Kota")
+
+
+# ----- CHG-1316 (review B12, S1): the tool list stays in every call; a call that may not run gets the reason ----------
+
+def test_at_the_tool_limit_the_model_is_told_and_answers(bundle: Path) -> None:
+    # At the limit the tools vanished from the call: the model asked for one more and got "the reply is empty". 12 of 37
+    # recorded turns at the limit went that way (persona runs 6, 8 and 9).
+    from india_resilience_tool.assistant.agent import CAP_MESSAGE, LAST_CALL_MESSAGE
+    look = make_reply(tool_calls=[_call("find_places", names=["Wardha"])])
+    agent, model = _agent(bundle, [*([look] * (MAX_TOOL_CALLS + 1)), "Wardha is a district in Alpha."])
+    answer = agent.ask("Where is Wardha?")
+    tools = [s for s in answer.trace if s["step"] == "tool"]
+    assert [s.get("errors") for s in tools] == [None] * MAX_TOOL_CALLS + [[CAP_MESSAGE]]
+    assert model.calls[MAX_TOOL_CALLS][-1] == {"role": "user", "content": LAST_CALL_MESSAGE}  # told at the limit
+    assert json.loads(model.calls[-1][-2]["content"])["error"] == CAP_MESSAGE  # and again when it asks for more
+    assert LAST_CALL_MESSAGE not in [m.get("content") for m in agent.messages]  # never in the history
+    assert answer.text == "Wardha is a district in Alpha." and not model.replies
+    assert not any("reply is empty" in p for s in answer.trace if s["step"] == "check" for p in s["problems"])
+
+
+def test_a_rewrite_keeps_the_tool_list_and_runs_no_tool(bundle: Path) -> None:
+    # Leaving the tools out made the server read the whole conversation again: 4.6 s against 1.1 s in persona runs.
+    from india_resilience_tool.assistant.agent import REWRITE_MESSAGE
+
+    class Recording(ScriptedModel):
+        def chat(self, messages, schema=None, *, think=None, tools=None):
+            seen.append(tools)
+            return super().chat(messages, schema, think=think, tools=tools)
+
+    seen: list = []
+    model = Recording([make_reply(tool_calls=[_call("place_profile", place="Nagpur")]),
+                       "Nagpur will see 123 extreme heat days.",
+                       make_reply(tool_calls=[_call("place_profile", place="Wardha")]),
+                       "Nagpur goes from 50 to 80 extreme heat days."])
+    agent = ToolAgent(Assistant(model, bundle, slugs=(*METRICS, FLOOD), read_clarity=False))
+    answer = agent.ask("Nagpur heat?")
+    assert answer.text.startswith("Nagpur goes from 50 to 80") and not answer.unverified_numbers
+    assert len(seen) == 4 and all(tools == agent.tools for tools in seen)
+    refused = [s["errors"] for s in answer.trace if s["step"] == "tool" and s.get("errors")]
+    assert refused == [[REWRITE_MESSAGE]] and answer.plan.places[0].district == "Nagpur"
+
+
+def test_past_the_time_budget_a_tool_call_is_refused_and_the_turn_still_answers(bundle: Path, monkeypatch) -> None:
+    from india_resilience_tool.assistant import agent as module
+    monkeypatch.setattr(module, "TIME_BUDGET_SECONDS", -1.0)
+    agent, model = _agent(bundle, [make_reply(tool_calls=[_call("place_profile", place="Nagpur")]),
+                               "I ran out of time before I could look that up."])
+    answer = agent.ask("Nagpur heat?")
+    assert [s["errors"] for s in answer.trace if s["step"] == "tool"] == [[module.TIME_MESSAGE]]
+    assert answer.text == "I ran out of time before I could look that up."
+    assert model.calls[0][-1]["content"] == module.LAST_CALL_MESSAGE
+    # A model failure at the limit leaves nothing of it behind for the next turn.
+    agent, _ = _agent(bundle, [])
+    agent.ask("Nagpur heat?")
+    assert module.LAST_CALL_MESSAGE not in [m.get("content") for m in agent.messages]

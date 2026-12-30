@@ -53,7 +53,8 @@ conversation log. N2 replaces the planner (`planner.py`) and the dialogue state 
 user message
   -> earlier tool results shortened in the history (finding, selection, rows; CHG-1205)
   -> model call (Qwen 3.8 27B, thinking off, 32,768-token window) with the tool schemas
-       -> tool calls, at most 6 a turn including any send-back (CHG-1208)
+       -> tool calls, at most 6 a turn including any send-back (CHG-1208); at the limit the model is told to reply
+          with what it has, and a further call is refused with the reason (CHG-1316)
             code validates the arguments (published places, measures, periods, scenarios, counts)
             -> runs the existing computation
             -> returns values, a table, a code-written finding, disclosures to pass on ("pass_on"),
@@ -63,7 +64,8 @@ user message
   -> checks: each number must be a tool value of the place and measure its sentence names (attribution.py),
      numbers written with a unit must be values, plus wording, jargon and risk-claim checks; a reply cut off at the
      generation limit fails (CHG-1241); a context warning is traced at 95% of the window
-       fail once  -> sent back (with tools when no tool ran in the turn, CHG-1194)
+       fail once  -> sent back (tools may run only when none ran in the turn, CHG-1194; the tool list is always sent,
+                     so that the server need not read the conversation again, CHG-1316)
        fail twice -> sentences with flagged risk wording are removed; when no tool ran, first only the sentences
                      that fail the number check on their own, then any sentence holding a failed number (CHG-1255);
                      the rest is checked again; otherwise the code-written findings are shown (a failing reply is

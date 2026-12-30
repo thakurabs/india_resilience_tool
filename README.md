@@ -560,7 +560,10 @@ A name given with a state is looked for in that state first, as a district and t
 states (CHG-1315): "Krishna" in Telangana is the block there, not Krishna district in Andhra Pradesh, which is listed as
 another place of that name. When the name only starts a longer one in that state, the user chooses.
 The six-call limit also holds within one reply: calls past it are not run, and the model is told so
-(CHG-1208). A time period or scenario left out of a tool call is described as left out of the call ("No time
+(CHG-1208). Once the limit (or the turn's 300 s) is reached, an automatic message asks the model to reply with the
+results it has and to say what is missing; text written beside a tool call is not taken as the reply (CHG-1316). The
+tool list is sent with every call, also when only a rewrite is wanted: without it the server reads the whole
+conversation again. A time period or scenario left out of a tool call is described as left out of the call ("No time
 period was chosen for this result"), not as missing from the question; the model can pass the user's own time
 words (`time_words`, checked against the user's messages), which the disclosure then names, with a note when they
 reach past IRT's latest period (CHG-1209). When no tool ran in the turn and a

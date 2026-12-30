@@ -12,8 +12,26 @@ Ask IRT behaves still needs the generalisation check (AE-36) first.
 **Updated the same day, after your questions.** B32 and section 6 (simplification) are new, R1, S1 and U1 are corrected, and
 your ranking ruling is recorded under B3.
 
-**Checked on 30 December 2026.** Section 10 corrects eleven points and says what has been fixed since. Sections 1 to 9 are as
-first written.
+**Checked on 30 December 2026.** Section 10 corrects eleven points. Sections 1 to 9 are as first written, so they still
+describe the items below as open.
+
+## Fixed so far
+
+| Item | What was wrong | Now | Change |
+|---|---|---|---|
+| B1 | An all-India screen was too long for the model, so no reply was written | The model gets the matching places, not every row, and no tool result may exceed 16,000 characters | CHG-1313, `9f59daa` |
+| B4 | A place named with its state could come back from another state, and users were told it did not exist | The given state is searched first. A same-named district elsewhere is still mentioned | CHG-1315, `583a944` |
+| B12 | At the limit of six tool calls the model was not told, and some replies came back empty | It is told to reply with what it has and to say what is missing | CHG-1316, in the commit that added this table |
+| B17, in part | `screen_places` offered "a district for its blocks" and refused every district | It accepts one. Still open: the text "false" switches `models_agree` on, and list limits are not in the schema | CHG-1313, `9f59daa` |
+| B32 | Asking whether the climate models agree ended the chat | That ranking has a table and no chart, and an answer that cannot be drawn never ends the chat | CHG-1314, `b7efaa3` |
+| S1 | A rewrite made the model read the whole conversation again | The tool list stays in every call. For one user, 2.0 s of reading became 0.2 s | CHG-1316, as B12 |
+
+All were fixed on 30 December 2026. Another session has used the same change labels for other work, so the commit is what
+identifies a fix. CHG-1313 also fixed two faults that are not in this review: the command line printed all 784 districts when
+nothing matched a screen or when another tool ran after it, and the count of climate models left out districts that share a
+name.
+
+**Still open** from the seven most serious (section 1): B2, B3, B5 and B6.
 
 ## 1. Summary
 
@@ -415,7 +433,7 @@ full generalisation check.
 A second pass ran the code again on the published data (`add_flood_depth@e9d7f21`) and recounted the run 8 records. All 32
 bugs in section 3 were confirmed, and all were still in the code. These points correct or add to the text above.
 
-**Fixed since:** B1 and the part of B17 about districts (CHG-1313), B32 (CHG-1314) and B4 (CHG-1315), all on 30 December.
+What has been fixed since is listed at the top of this document.
 
 | Item | The review says | Correction |
 |---|---|---|

@@ -62,7 +62,7 @@ the [checklists](#8-checklists), and cites rule IDs in proposals ("meets AE-15; 
 |---|---|---|---|
 | AE-10 | The system prompt states principles at the right altitude, not a list of single cases; the template stays under 5,250 characters (5,000 until CHG-1303, which added one principle to a 4,992-character template), and raising the budget needs a reason in the commit | Enforced | `test_the_system_prompt_template_stays_within_its_budget` |
 | AE-11 | Earlier tool results are shortened before each turn and the oldest cleared above 75% of the window (CHG-1205); a turn records a context warning at 95% (CHG-1241); no single tool result longer than 16,000 characters is sent, whatever the tool: it comes back as an error that says what to ask for (CHG-1313: a screen of all India was 44,000 tokens and the model server refused the call) | Enforced | `compact_history`, `_context_warning`, `MAX_RESULT_CHARS` in `run_tool`; tests |
-| AE-12 | The prefix (system prompt and tool definitions) is stable within a conversation, so the server's prompt cache holds; its hash is recorded with every turn (CHG-1243) | Enforced | `ToolAgent.prompt_hash`; log `setup.prompt_hash` |
+| AE-12 | The prefix (system prompt and tool definitions) is stable within a conversation, so the server's prompt cache holds; its hash is recorded with every turn (CHG-1243). The tool list is sent with every model call, rewrites included: leaving it out made the server read the whole conversation again (CHG-1316) | Enforced | `ToolAgent.prompt_hash`; log `setup.prompt_hash` |
 
 ### D. Output integrity and guardrails
 
@@ -81,7 +81,7 @@ the [checklists](#8-checklists), and cites rule IDs in proposals ("meets AE-15; 
 
 | ID | Rule | Status | Where |
 |---|---|---|---|
-| AE-20 | Bounded loop: at most 6 tool calls a turn including the send-back, a 300 s budget checked before each model call, and a cap on generated tokens | Enforced | `MAX_TOOL_CALLS`, `TIME_BUDGET_SECONDS`, `OllamaModel.num_predict`; tests |
+| AE-20 | Bounded loop: at most 6 tool calls a turn including the send-back, a 300 s budget checked before each model call, and a cap on generated tokens. When the calls or the time are used up, the model is told to reply with what it has and further calls are refused with the reason, at most two replies in a row (CHG-1316) | Enforced | `MAX_TOOL_CALLS`, `TIME_BUDGET_SECONDS`, `OllamaModel.num_predict`; tests |
 | AE-21 | A failed turn never ends the conversation: the turn's partial messages leave the history, the user's message stays, the failure is logged with its traceback (CHG-1242). Nor does an answer that cannot be drawn: the CLI shows it without charts, at worst as plain text (CHG-1314) | Enforced | `ToolAgent._failed_turn`; CLI chat loop, `show_answer`; tests |
 | AE-22 | A model call is retried once, only when it failed before any output, on a connection failure; read timeouts are retried only in batch jobs (CHG-1242) | Enforced | `OllamaModel.retries`, `retry_on_timeout`; tests |
 | AE-23 | Temperature 0 everywhere; run-to-run variation is measured (three runs per persona), not assumed away | Enforced / Process | `OllamaModel.chat`; persona protocol |

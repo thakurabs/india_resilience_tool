@@ -53,10 +53,18 @@ from india_resilience_tool.utils.naming import alias, normalize_name
 #: Guardrail 5: at most this many tool calls in one turn, and this much wall time.
 MAX_TOOL_CALLS = 6
 TIME_BUDGET_SECONDS = 300.0
-#: CHG-1208: what a tool call past the cap returns.
-CAP_MESSAGE = (f"Not run: this turn's limit of {MAX_TOOL_CALLS} tool calls is reached. Answer with the results you "
-               "have and say which parts are missing, or ask the user to narrow the question. Do not mention this "
-               "message.")
+#: CHG-1208: what a tool call past the cap returns; CHG-1316: also one past the time budget or in a rewrite.
+_ANSWER_NOW = ("Answer with the results you have and say which parts are missing, or ask the user to narrow the "
+               "question. Do not mention this message.")
+CAP_MESSAGE = f"Not run: this turn's limit of {MAX_TOOL_CALLS} tool calls is reached. {_ANSWER_NOW}"
+TIME_MESSAGE = f"Not run: this turn's time is up. {_ANSWER_NOW}"
+REWRITE_MESSAGE = "Not run: rewrite your last reply from the results you already have, without another tool call."
+#: CHG-1316 (review B12): what the model is told once the turn's calls or time are used up (told only by a refused
+#: call, it asked again). Sent with the call and never kept in the history.
+LAST_CALL_MESSAGE = ("(Automatic check, not from the user.) No more tools can run in this turn. Reply to the user now "
+                     "with the results you have. If a part is missing, say which and offer to look it up next.")
+#: CHG-1316: replies in a row that only ask for refused calls before the turn counts as unanswered.
+MAX_REFUSED = 2
 #: CHG-1205: the agent's context window in tokens (16,384 cut long persona conversations off, PD-01 and PD-03;
 #: 32,768 fits on the GPU beside the model, measured 2026-12-21).
 AGENT_NUM_CTX = 32768
@@ -597,36 +605,51 @@ class ToolAgent:
         return answer
 
     def _converse(self, question: str, outcomes: list[ToolOutcome], step: Callable[..., None],
-                  trace: list[dict[str, Any]], started: float) -> str:
+                  trace: list[dict[str, Any]], started: float, *, rewrite: bool = False) -> str:
         """Let the model call tools until it writes a reply; the reply is added to the history and returned.
 
-        The tool-call cap and time budget count across the whole turn (``self._calls``), send-back included.
+        The tool-call cap and time budget count across the whole turn (``self._calls``), send-back included. The tool
+        list stays in every call (CHG-1316, review S1): without it the server reads the whole conversation again (4.6 s
+        against 1.1 s in persona runs). At the cap the tools used to vanish instead, the model asked for one more, and
+        12 of 37 such turns got an empty reply (review B12); now it is told to answer, and a further call is refused
+        with the reason. Text written beside a tool call ("Let me get the rest") is not a reply.
+
+        Args:
+            rewrite: The model may only rewrite its last reply; every tool call is refused.
         """
+        refused = 0
         while True:
-            over = self._calls >= MAX_TOOL_CALLS or time.perf_counter() - started > TIME_BUDGET_SECONDS
+            late = time.perf_counter() - started > TIME_BUDGET_SECONDS
+            last = [{"role": "user", "content": LAST_CALL_MESSAGE}] if not rewrite and (
+                late or self._calls >= MAX_TOOL_CALLS) else []
             self._context_warning(step)
-            reply = self.model.chat(self.messages, tools=None if over else self.tools)
+            reply = self.model.chat([*self.messages, *last], tools=self.tools)
             self._last_stop = reply.stop_reason
-            step({"step": "agent", "attempt": len([t for t in trace if t["step"] == "agent"]) + 1,
+            step({"step": "agent", "attempt": "rewrite" if rewrite else
+                  len([t for t in trace if t["step"] == "agent"]) + 1,
                   **reply.trace_metrics(), "tool_calls": [c["name"] for c in reply.tool_calls]},
                  {"tool_calls": [{"name": c["name"], "arguments": c["arguments"]} for c in reply.tool_calls],
                   "model_output": reply.text})
             self._context_warning(step, reply)
-            if not reply.tool_calls or over:
-                self.messages.append({"role": "assistant", "content": reply.text})
-                return reply.text.strip()
+            if not reply.tool_calls or refused >= MAX_REFUSED:
+                text = "" if reply.tool_calls else reply.text
+                self.messages.append({"role": "assistant", "content": text})
+                return text.strip()
             self.messages.append({"role": "assistant", "content": reply.text,
                                   "tool_calls": [{"function": {"name": c["name"], "arguments": c["arguments"]}}
                                                  for c in reply.tool_calls]})
+            ran = False
             for call in reply.tool_calls:
                 tool_started = time.perf_counter()
-                if self._calls >= MAX_TOOL_CALLS:
+                why_not = (REWRITE_MESSAGE if rewrite else TIME_MESSAGE if late else
+                           CAP_MESSAGE if self._calls >= MAX_TOOL_CALLS else None)
+                if why_not:
                     # CHG-1208: the cap holds within one reply too (PD-01 asked for 10 calls at once); the calls
                     # past it are answered with an error so the model knows what was not run.
                     outcome = self._error(call["name"], call["arguments"] if isinstance(call["arguments"], dict)
-                                          else {}, CAP_MESSAGE)
+                                          else {}, why_not)
                 else:
-                    self._calls += 1
+                    self._calls, ran = self._calls + 1, True
                     outcome = self.run_tool(call["name"], call["arguments"], question)
                 outcomes.append(outcome)
                 self.allowed += outcome.allowed
@@ -639,6 +662,7 @@ class ToolAgent:
                      {"result": outcome.payload})  # CHG-1285: what the model received, in the live view
                 self.messages.append({"role": "tool", "tool_name": outcome.name,
                                       "content": json.dumps(outcome.payload, ensure_ascii=False, default=str)})
+            refused = 0 if ran else refused + 1
 
     def _context_warning(self, step: Callable[..., None], reply: Optional[ModelReply] = None) -> None:
         """Record once per turn when the conversation nears the model's window (CHG-1241).
@@ -745,14 +769,9 @@ class ToolAgent:
                         "without them. The user has not seen your draft; do not apologise for it or mention it.")
         draft_at = len(self.messages) - 1
         self.messages.append({"role": "user", "content": message})
-        if with_tools:
-            text = strip_bracketed_codes(self._converse(question, outcomes, step, trace, started))
-        else:
-            reply = self.model.chat(self.messages, tools=None)
-            self._last_stop = reply.stop_reason
-            step({"step": "agent", "attempt": "rewrite", **reply.trace_metrics()}, {"model_output": reply.text})
-            text = strip_bracketed_codes(reply.text.strip())
-            self.messages.append({"role": "assistant", "content": reply.text})
+        text = strip_bracketed_codes(self._converse(
+            question, outcomes, step, [] if trace is None else trace,
+            time.perf_counter() if started is None else started, rewrite=not with_tools))
         # The failed draft and the check message leave the history; tool results and the rewrite stay.
         del self.messages[draft_at:draft_at + 2]
         cut = self._last_stop == "length"
