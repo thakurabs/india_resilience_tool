@@ -1,0 +1,11 @@
+name,mw,what,source
+installed_india,569350,"Installed generation capacity, 30 November 2026 (Ministry of New and Renewable Energy, reported by DD News)",https://ddnews.gov.in/en/new-renewable-energy-ministry-year-end-review-2026-india-crosses-300-gw-non-fossil-energy-capacity-milestone-renewable-capacity-reaches-309-70-gw-in-2026/
+peak_india,270800,"Highest peak demand reached, as reported on 31 July 2026",https://www.constructionworld.in/policy-updates-and-economic-news/government-projects-26-gw-data-centre-demand-by-fy32/95339
+peak_india_2032,388000,"Projected peak demand, 2031-32 (written reply in the Rajya Sabha, 27 July 2026)",https://psuwatch.com/newsupdates/ai-data-centres-to-add-263-gw-of-power-load-by-2031-32-to-be-served-mainly-by-renewables-naik
+added_2032,26300,"Additional data centre demand by 2031-32 (same reply; from the Central Electricity Authority)",https://psuwatch.com/newsupdates/ai-data-centres-to-add-263-gw-of-power-load-by-2031-32-to-be-served-mainly-by-renewables-naik
+peak_mumbai,4500,"Mumbai record, nearly 4500, week of 18-23 May 2026",https://www.freepressjournal.in/mumbai/relentless-heat-and-recurring-power-outages-worsen-woes-across-mumbais-island-city-as-demand-hits-record-high
+connections_mumbai,5385,"Planned load of 31 data centre projects in the Mumbai Metropolitan Region, in steps to 2036; report table 1",https://mahasldc.in/assets/public-ui/files/Preliminary_Assessment_of_Data_Centre_Load_Patterns_in_the_Maharashtra_Power_System.pdf
+connected_mumbai,526,"Of that, connection capacity granted so far; report table 1",https://mahasldc.in/assets/public-ui/files/Preliminary_Assessment_of_Data_Centre_Load_Patterns_in_the_Maharashtra_Power_System.pdf
+peak_east_ap,5500,"Peak demand of the eastern Andhra Pradesh distribution company, which serves Visakhapatnam; around, April 2026",https://smartutilities.net.in/2026/04/30/apepdcl-is-a-digital-pioneer-in-distribution-views-of-prudhvitej-immadi/
+peak_ap,15016,"Andhra Pradesh record, 21 May 2026",https://www.deccanchronicle.com/southern-states/andhra-pradesh/summer-heat-ap-sees-highest-demand-for-power-at-15016mw-1958287
+state_visakhapatnam,15000,"Nearly; State estimate for data centre projects around Visakhapatnam with supporting infrastructure by 2036-37",https://www.thehansindia.com/andhra-pradesh/vizag-power-grid-gears-up-for-data-centre-boom-1084932

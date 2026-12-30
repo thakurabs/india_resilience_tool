@@ -186,6 +186,17 @@ def groundwater_rows(sites: pd.DataFrame) -> str:
     return "\n".join(html)
 
 
+def power() -> pd.Series:
+    """Outside power figures in MW, by name; sources are in the table."""
+    return pd.read_csv(SOURCE / "power_figures.csv").set_index("name").mw
+
+
+def grid_bars(rows: list[tuple[str, float, str]], full: float) -> str:
+    """Bars on one shared scale; kind ``peak`` is the grey comparison bar."""
+    return "\n".join(f'<div class="bl gb {kind}"><span>{escape(name)}</span><div><i style="width:{100 * mw / full:.1f}%"></i></div><em>{mw:,.0f} MW</em></div>'
+                     for name, mw, kind in rows)
+
+
 def build_facts(sites: pd.DataFrame, clusters: pd.DataFrame, near: pd.DataFrame, areas: pd.DataFrame) -> dict[str, str]:
     """Numbers for the text."""
     capacity = pd.read_csv(SOURCE / "cluster_capacity.csv").set_index("cluster")
@@ -226,6 +237,14 @@ def build_facts(sites: pd.DataFrame, clusters: pd.DataFrame, near: pd.DataFrame,
     facts["avg_today"] = round((today.operating * today.b40).sum() / today.operating.sum())
     facts["avg_planned"] = round((planned.pipeline * planned.b40).sum() / planned.pipeline.sum())
     running = sites[sites.operational_mw.gt(0)]
+    p, mumbai, viz = power(), capacity.loc["Mumbai region"], clusters.pipeline["Visakhapatnam region"]
+    facts["share_generation"] = f"{100 * india.operating_mw / p.installed_india:.1f}"
+    facts["share_peak_2032"] = round(100 * p.added_2032 / p.peak_india_2032)
+    facts["times_2032"] = round(p.added_2032 / india.operating_mw)
+    facts["mumbai_plan_mw"] = f"{mumbai.under_construction_mw + mumbai.planned_mw:,.0f}"
+    facts["mumbai_plan_pct"] = round(100 * (mumbai.under_construction_mw + mumbai.planned_mw) / p.peak_mumbai)
+    facts["connections_mumbai"], facts["connected_mumbai"] = f"{round(p.connections_mumbai, -2):,}", p.connected_mumbai
+    facts["viz_peak_pct"] = round(100 * viz / p.peak_east_ap)
     facts["water_visakhapatnam"] = round(clusters.pipeline["Visakhapatnam region"] * LITRES_PER_MW / 1e6)
     facts["gw_sites"], facts["gw_over"] = len(running), int(running.rating.eq("over_exploited").sum())
     facts["gw_safe_pipe_pct"] = round(100 * sites[sites.rating.eq("safe")].pipeline.sum() / sites.pipeline.sum())
@@ -240,7 +259,15 @@ def check_claims(sites: pd.DataFrame, clusters: pd.DataFrame, near: pd.DataFrame
     rated = lambda place: sites[sites.cluster.eq(place)].rating.value_counts().to_dict()
     mumbai = sites[sites.cluster.eq("Mumbai region")]
     gain = {t: f(f"firm_pct_{t}") - f(f"op_pct_{t}") for t in ("mumbai_region", "chennai", "delhi_ncr", "bengaluru", "hyderabad", "pune", "kolkata")}
+    p = power()
     claims = {
+        "data centres are under 1% of record peak demand today": f("op_india") / p.peak_india < 0.01,
+        "projected demand is about 15 times today's capacity": 14 <= p.added_2032 / f("op_india") <= 16,
+        "firm plans for 2030 are far below the projection": f("cap_2030") < 0.3 * p.added_2032,
+        "Mumbai's planned connections are more than the city's record peak": p.connections_mumbai > p.peak_mumbai,
+        "Mumbai's plans to 2030 are more than a third of its record peak": 34 <= f("mumbai_plan_pct") < 45,
+        "listed proposals are about four fifths of the eastern company's peak": 75 <= f("viz_peak_pct") <= 85,
+        "the State's estimate is about the whole State's record peak": abs(p.state_visakhapatnam / p.peak_ap - 1) < 0.05,
         "all but one Bengaluru site is over-used, and that one is critical": rated("Bengaluru") == {"over_exploited": int(sites.cluster.eq("Bengaluru").sum()) - 1, "critical": 1},
         "Hyderabad has over-used, semi-critical and safe areas": {"over_exploited", "semi_critical", "safe"} <= set(rated("Hyderabad")),
         "every site around Pune is safe": set(rated("Pune")) == {"safe"},
@@ -310,12 +337,19 @@ def main() -> int:
         print(f"WORDING NOT SUPPORTED: {text}")
     if failed:
         return 1
+    p, capacity = power(), pd.read_csv(SOURCE / "cluster_capacity.csv").set_index("cluster")
     note = lambda r: "\n".join(([f"{int(r.operating):,} MW operating"] if pd.notna(r.operating) else [])
                                + ([f"{round(r.pipeline, -1):,.0f} MW proposed"] if r.pipeline else []))
     tables = {
         "range_clusters": range_rows([(n, note(r), r.base, r.b40, r.p60) for n, r in clusters.iterrows()]),
         "range_near": range_rows([(n.replace(" (Urban)", " city"), PLACE_NOTE[n], r.base, r.b40, r.p60) for n, r in near.iterrows()]),
         "groundwater": groundwater_rows(sites),
+        "grid_mumbai": grid_bars([("City’s record peak", p.peak_mumbai, "peak"), ("Operating now", capacity.operating_mw["Mumbai region"], ""),
+                                  ("Being built or planned to 2030", capacity.loc["Mumbai region", ["under_construction_mw", "planned_mw"]].sum(), ""),
+                                  ("Planned grid connections to 2036", p.connections_mumbai, "")], p.peak_ap),
+        "grid_visakhapatnam": grid_bars([("Peak demand, eastern Andhra Pradesh", p.peak_east_ap, "peak"), ("Record peak, whole State", p.peak_ap, "peak"),
+                                         ("Proposals on the open list", round(clusters.pipeline["Visakhapatnam region"], -1), ""),
+                                         ("State’s estimate for 2036–37", p.state_visakhapatnam, "")], p.peak_ap),
         "bars_rain": bars(clusters.rain_b40, " mm"), "bars_flood": bars(100 * clusters.flood, "%"),
     }
     page = render((args.__dict__.get("article") or ARTICLE).joinpath("article.template.html").read_text(encoding="utf-8"), facts | tables)

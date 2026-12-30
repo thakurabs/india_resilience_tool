@@ -7,6 +7,8 @@
 2. Decided: the blue band is 6 → 119 (pessimistic late century); the groundwater figure is one square per site from the user's PDF only. Hyderabad, Bengaluru
    and Pune must not be called water stressed as a group: Pune is rated safe and Hyderabad is mixed.
    A good groundwater rating must never read as approval to build (user, 2026-12-30): the page says "within limits", not "safe".
+   Power figures and their sources are in `source/power_figures.csv`. **Before publication, ask the Maharashtra State Load Despatch Centre for permission:** its
+   report says its information should not be used without it. The peak for eastern Andhra Pradesh (about 5,500 MW) rests on one trade article.
 3. "Reported to use seawater" (Mumbai and Chennai) rests on one study. No second source naming such a site was found.
 4. The company behind one large Visakhapatnam project says it will cool with air, not water (Free Press Journal, 12 Oct 2026). The draft says so without the name.
 
