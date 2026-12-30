@@ -3,8 +3,8 @@
 - **Title:** Cooling India's next data centres
 - **Artifact URL:** https://claude.ai/artifact/3MoHAzsayWkmSbbf2TJVwi
 - **Slug:** `1319ac4d-f9c5-4e3b-91b9-f13ec04078bd`
-- **Status:** second draft, 2026-12-30, with the user's ten comments applied, for the Use Cases tab of irt.resilience.org.in. The user still has to
-  choose a groundwater figure.
+- **Status:** second draft, 2026-12-30, with the user's ten comments applied, for the Use Cases tab of irt.resilience.org.in. The user is
+  deciding on a rewrite for readability.
 
 Follows [`../CASE_STUDY_STYLE_GUIDE.md`](../CASE_STUDY_STYLE_GUIDE.md). Edit `article.template.html`; the other files are generated.
 Send `data_centre_cooling_case_study_for_website.html` to the website vendor (one self-contained file).
@@ -29,9 +29,9 @@ For a newer site list, run `python case_study/data_centres/fetch_global_dc_wiki.
 - Groundwater: Central Ground Water Board 2025 ratings, matched by `case_study/data_centres/match_groundwater.py`
   ([method and result](../../../case_study/data_centres/source/GROUNDWATER_CHECK.md)).
 - Blue band: 6 → 119, pessimistic late century (user, 2026-12-30).
-- Three groundwater figures are in the draft only. Parts between `<!--draft-->` and `<!--/draft-->` are left out of the website file. They are built
-  by `tools/diagnostics/data_centre_groundwater.py` (`--data D:/projects/irt_data` refreshes `districts.js` and the district table). The values are
-  percentages by district, from the 2024-2025 assessment; the ratings in the text are by smaller units.
+- Groundwater figure: one square per listed site, coloured by its rating. The text and the figure both use only the PDF the user supplied (user,
+  2026-12-30). The earlier options used district percentages from another workbook and are gone from the page. Their files are no longer used:
+  `districts.js`, `tools/diagnostics/data_centre_groundwater.py` and `case_study/data_centres/source/groundwater_extraction_by_district.csv`.
 - Five projects are moved from a city-centre pin to their named locality. One of them (1,400 MW) is **inferred** to be in Makavarapalem.
 - Rulings (user, 2026-12-30): humid heat and cooling first, rain and flood in support; city clusters, no company names (the build
   refuses to write one); present capacity first, then proposed. The maps have

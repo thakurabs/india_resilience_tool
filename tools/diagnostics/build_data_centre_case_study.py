@@ -25,7 +25,6 @@ import pandas as pd
 
 from india_resilience_tool.utils.naming import normalize_name
 from tools.diagnostics.build_city_heat_article import render, standalone
-from tools.diagnostics.data_centre_groundwater import add_extraction, options_html
 
 ARTICLE = Path("docs/artifacts/data_centre_cooling")
 SOURCE = Path("case_study/data_centres/source")
@@ -36,6 +35,7 @@ CAPACITY_2020 = 375  # MW, government reply in Parliament, 13 Mar 2026 (PIB 2239
 LIMITS = (5, 15, 30, 60)  # humid-heat colour classes, days a year
 SLICES = {"base": "historical__1990-2010", "b40": "ssp245__2040-2060", "b60": "ssp245__2060-2080", "p40": "ssp585__2040-2060", "p60": "ssp585__2060-2080"}
 MAP_SLICES = ("b40", "p40", "b60", "p60")  # period x scenario; future only (user, 2026-12-30)
+RATINGS = {"over_exploited": "Over-used", "critical": "Critical", "semi_critical": "Semi-critical", "safe": "Safe", "salinity": "Salty", "unmatched": "Not matched"}
 STAGES = ["building_mw", "contracted_mw", "announced_mw"]
 BOXES = {  # south, north, west, east
     "Mumbai region": (18.6, 19.5, 72.7, 73.35), "Pune": (18.35, 18.85, 73.6, 74.1), "Chennai": (12.6, 13.45, 79.75, 80.4),
@@ -125,8 +125,7 @@ def load(bundle: Path, sites_csv: Path) -> tuple[pd.DataFrame, pd.DataFrame, pd.
         for column in table.columns.difference(["state", "district", "block"]):
             sites[column] = sites.key.map(table[column])
     sites["cluster"] = [cluster_of(a, b) for a, b in zip(sites.latitude, sites.longitude)]
-    sites = sites.merge(pd.read_csv(SOURCE / "site_groundwater.csv")[["id", "rating"]], on="id", how="left", validate="one_to_one")
-    sites["extraction"] = add_extraction(sites)
+    sites = sites.merge(pd.read_csv(SOURCE / "site_groundwater.csv")[["id", "assessment_unit", "rating"]], on="id", how="left", validate="one_to_one")
     sites["pipeline"] = sites[STAGES].fillna(0).sum(axis=1)
     clusters = sites[sites.cluster.ne("Other")].groupby("cluster")[[*SLICES, "rain_base", "rain_b40", "hot_base", "hot_b40", "flood"]].median()
     clusters["sites"] = sites.groupby("cluster").size()
@@ -163,6 +162,23 @@ def bars(values: pd.Series, unit: str) -> str:
     top = values.max()
     return "\n".join(f'<div class="bl"><span>{escape(k)}</span><div><i style="width:{100 * v / top:.1f}%"></i></div><em>{round(v):,}{unit}</em></div>'
                      for k, v in values.sort_values(ascending=False).items())
+
+
+def groundwater_rows(sites: pd.DataFrame) -> str:
+    """One row per city, one square per listed site, coloured by its groundwater rating."""
+    html = []
+    shown = sites[sites.cluster.ne("Other")]
+    over = shown.rating.eq("over_exploited").groupby(shown.cluster).mean()
+    safe = shown.rating.eq("safe").groupby(shown.cluster).mean()
+    for name in sorted(over.index, key=lambda n: (-over[n], safe[n], n)):
+        rows = shown[shown.cluster.eq(name)]
+        squares = []
+        for rating, label in RATINGS.items():
+            for unit, block in rows[rows.rating.eq(rating)][["assessment_unit", "block_name"]].itertuples(index=False):
+                area = unit if isinstance(unit, str) and "/" not in unit else block if isinstance(block, str) else name
+                squares.append(f'<b class="q-{rating}" data-t="{escape(area.replace("_", " ").title())}|{label}"></b>')
+        html.append(f'<div class="gw"><span>{escape(name)}</span><div>{"".join(squares)}</div><em>{int(rows.rating.eq("over_exploited").sum())} of {len(rows)}</em></div>')
+    return "\n".join(html)
 
 
 def build_facts(sites: pd.DataFrame, clusters: pd.DataFrame, near: pd.DataFrame, areas: pd.DataFrame) -> dict[str, str]:
@@ -215,11 +231,17 @@ def check_claims(sites: pd.DataFrame, clusters: pd.DataFrame, near: pd.DataFrame
     c, f = clusters, lambda k: float(facts[k].replace(",", ""))
     viz = sites[sites.cluster.eq("Visakhapatnam region")]
     a = areas
+    rated = lambda place: sites[sites.cluster.eq(place)].rating.value_counts().to_dict()
     mumbai = sites[sites.cluster.eq("Mumbai region")]
     over = sites[sites.operational_mw.gt(0) & sites.rating.eq("over_exploited")]
     gain = {t: f(f"firm_pct_{t}") - f(f"op_pct_{t}") for t in ("mumbai_region", "chennai", "delhi_ncr", "bengaluru", "hyderabad", "pune", "kolkata")}
     claims = {
-        "Bengaluru has dry air and over-used groundwater, Visakhapatnam the opposite": sites[sites.cluster.eq("Bengaluru")].extraction.min() > 100 and sites[sites.cluster.eq("Visakhapatnam region")].extraction.max() < 70,
+        "all but one Bengaluru site is over-used, and that one is critical": rated("Bengaluru") == {"over_exploited": int(sites.cluster.eq("Bengaluru").sum()) - 1, "critical": 1},
+        "Hyderabad has over-used, semi-critical and safe areas": {"over_exploited", "semi_critical", "safe"} <= set(rated("Hyderabad")),
+        "every site around Pune is safe": set(rated("Pune")) == {"safe"},
+        "Chennai is split between over-used and safe": set(rated("Chennai")) == {"over_exploited", "safe"},
+        "most Delhi NCR sites are over-used": rated("Delhi NCR")["over_exploited"] > 0.7 * sites.cluster.eq("Delhi NCR").sum(),
+        "two sites around Visakhapatnam are critical and state no capacity": rated("Visakhapatnam region")["critical"] == 2 and viz[viz.rating.eq("critical")].pipeline.sum() == 0,
         "every site has a groundwater rating or is marked unmatched": sites.rating.notna().all(),
         "over-used groundwater under sites in Bengaluru, Chennai, Noida and Gurugram": {"Bengaluru", "Chennai", "Noida", "Gurugram"} <= set(over.city),
         "groundwater is over-used at every operating site in Bengaluru": sites[sites.cluster.eq("Bengaluru") & sites.operational_mw.gt(0)].rating.eq("over_exploited").all(),
@@ -300,7 +322,7 @@ def main() -> int:
         "range_clusters": range_rows([(n, note(r), r.base, r.b40, r.p60) for n, r in clusters.iterrows()]),
         "range_near": range_rows([(n.replace(" (Urban)", " city"), PLACE_NOTE[n], r.base, r.b40, r.p60) for n, r in near.iterrows()]),
         "bars_operating": bars(pd.read_csv(SOURCE / "cluster_capacity.csv").set_index("cluster").operating_mw.drop("India"), " MW"),
-        "groundwater_options": options_html(sites, clusters),
+        "groundwater": groundwater_rows(sites),
         "bars_rain": bars(clusters.rain_b40, " mm"), "bars_flood": bars(100 * clusters.flood, "%"),
     }
     page = render((args.__dict__.get("article") or ARTICLE).joinpath("article.template.html").read_text(encoding="utf-8"), facts | tables)
