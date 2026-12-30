@@ -27,7 +27,8 @@ For a newer site list, run `python case_study/data_centres/fetch_global_dc_wiki.
 - City value: median over the blocks of that city's listed sites. The 12 and 19 day averages are weighted by capacity.
 - Five projects are moved from a city-centre pin to their named locality. One of them (1,400 MW) is **inferred** to be in Makavarapalem.
 - Rulings (user, 2026-12-30): humid heat and cooling first, rain and flood in support; city clusters, no company names (the build
-  refuses to write one); present capacity first, then proposed.
+  refuses to write one); present capacity first, then proposed. The maps show future periods only, because
+  few data centres existed in 1990-2010. Relative change is not used: several cities start near zero, so ratios would mislead.
 - Proposals come from Global DC Wiki under the ODbL. The credit on the page must stay.
 
 ## Checks (2026-12-30)
