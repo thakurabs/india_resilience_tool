@@ -674,5 +674,8 @@
  "times_now": "5",
  "planned_india": "3,351",
  "avg_today": "12",
- "avg_planned": "19"
+ "avg_planned": "19",
+ "gw_sites": "58",
+ "gw_over": "25",
+ "gw_safe_pipe_pct": "75"
 }

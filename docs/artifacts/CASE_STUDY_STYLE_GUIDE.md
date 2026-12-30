@@ -29,6 +29,7 @@ If this guide and the template differ, the template is right; update the guide i
 | What this study cannot tell you | Limits, in plain words |
 | Check your own city | Steps in the tool that cover every way to find a place, and a screenshot |
 | For readers who want the details | Measure, models, scenarios, list, thresholds, sources |
+| References | Every outside source, in alphabetical order, with a link. Keep the links in the text as well **(user, 2026-12-30)** |
 
 ## 3. Layout
 

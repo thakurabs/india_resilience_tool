@@ -7,6 +7,8 @@ Humid-heat day: day with wet-bulb temperature >= 28 C (``twb_days_ge_28``), bloc
 published models, baseline 1990-2010. A cluster's value is the median over its listed sites' blocks.
 Operating MW by city: Cushman & Wakefield H1 2026 (``cluster_capacity.csv``). Proposed MW and locations:
 Global DC Wiki (ODbL). The two are never added together. Company names are never written to the page.
+Groundwater ratings: ``site_groundwater.csv``, from ``case_study/data_centres/match_groundwater.py``.
+Template parts between ``<!--draft-->`` and ``<!--/draft-->`` are left out of the website file.
 
 ``--locate BLOCKS`` refreshes the site-to-block lookup; ``--check`` writes nothing and exits 1 if stale.
 """
@@ -122,6 +124,7 @@ def load(bundle: Path, sites_csv: Path) -> tuple[pd.DataFrame, pd.DataFrame, pd.
         for column in table.columns.difference(["state", "district", "block"]):
             sites[column] = sites.key.map(table[column])
     sites["cluster"] = [cluster_of(a, b) for a, b in zip(sites.latitude, sites.longitude)]
+    sites = sites.merge(pd.read_csv(SOURCE / "site_groundwater.csv")[["id", "rating"]], on="id", how="left", validate="one_to_one")
     sites["pipeline"] = sites[STAGES].fillna(0).sum(axis=1)
     clusters = sites[sites.cluster.ne("Other")].groupby("cluster")[[*SLICES, "rain_base", "rain_b40", "hot_base", "hot_b40", "flood"]].median()
     clusters["sites"] = sites.groupby("cluster").size()
@@ -148,7 +151,7 @@ def range_rows(rows: list[tuple[str, str, float, float, float]], full: int = 170
         at = [100 * v / full for v in values]
         dots = "".join(f'<b class="h{heat_class(v)} d{i}" style="left:{x:.1f}%"></b>' for i, (v, x) in enumerate(zip(values, at)))
         numbers = "".join(f"<em>{'<1' if 0.05 <= v < 1 else round(v)}</em>".replace("<1", "&lt;1") for v in values)
-        html.append(f'<div class="rg"><span>{escape(name)}<small>{escape(note)}</small></span><div class="tr">'
+        html.append(f'<div class="rg"><span>{escape(name)}<small>{"<br>".join(map(escape, note.splitlines()))}</small></span><div class="tr">'
                     f'<i style="left:{at[0]:.1f}%;width:{at[2] - at[0]:.1f}%"></i>{dots}</div>{numbers}</div>')
     return "\n".join(html)
 
@@ -199,6 +202,9 @@ def build_facts(sites: pd.DataFrame, clusters: pd.DataFrame, near: pd.DataFrame,
     planned = sites[sites.pipeline.gt(0) & sites.b40.notna()]
     facts["avg_today"] = round((today.operating * today.b40).sum() / today.operating.sum())
     facts["avg_planned"] = round((planned.pipeline * planned.b40).sum() / planned.pipeline.sum())
+    running = sites[sites.operational_mw.gt(0)]
+    facts["gw_sites"], facts["gw_over"] = len(running), int(running.rating.eq("over_exploited").sum())
+    facts["gw_safe_pipe_pct"] = round(100 * sites[sites.rating.eq("safe")].pipeline.sum() / sites.pipeline.sum())
     return {k: str(v) for k, v in facts.items()}
 
 
@@ -207,7 +213,23 @@ def check_claims(sites: pd.DataFrame, clusters: pd.DataFrame, near: pd.DataFrame
     c, f = clusters, lambda k: float(facts[k].replace(",", ""))
     viz = sites[sites.cluster.eq("Visakhapatnam region")]
     a = areas
+    mumbai = sites[sites.cluster.eq("Mumbai region")]
+    over = sites[sites.operational_mw.gt(0) & sites.rating.eq("over_exploited")]
+    gain = {t: f(f"firm_pct_{t}") - f(f"op_pct_{t}") for t in ("mumbai_region", "chennai", "delhi_ncr", "bengaluru", "hyderabad", "pune", "kolkata")}
     claims = {
+        "every site has a groundwater rating or is marked unmatched": sites.rating.notna().all(),
+        "over-used groundwater under sites in Bengaluru, Chennai, Noida and Gurugram": {"Bengaluru", "Chennai", "Noida", "Gurugram"} <= set(over.city),
+        "groundwater is over-used at every operating site in Bengaluru": sites[sites.cluster.eq("Bengaluru") & sites.operational_mw.gt(0)].rating.eq("over_exploited").all(),
+        "groundwater is rated safe at all sites around Mumbai": mumbai.rating.eq("safe").all(),
+        "groundwater is rated safe at all listed capacity around Visakhapatnam": viz[viz.pipeline.gt(0)].rating.eq("safe").all(),
+        "about three quarters of proposed capacity is where groundwater is safe": 72 <= f("gw_safe_pipe_pct") <= 78,
+        "proposals are more than four times operating capacity": sites.pipeline.sum() > 4 * f("op_india"),
+        "proposals around Visakhapatnam are more than twice India's operating capacity": viz.pipeline.sum() > 2 * f("op_india"),
+        "Mumbai's share of firm plans is a little below its share now": 0 < f("op_pct_mumbai_region") - f("firm_pct_mumbai_region") <= 8,
+        "Hyderabad gains the most share in the firm plans": max(gain, key=gain.get) == "hyderabad" and gain["hyderabad"] >= 8,
+        "Kolkata has more than two months of humid-heat days": c.b40["Kolkata"] > 62,
+        "Visakhapatnam and Delhi NCR have more than a month": c.b40[["Visakhapatnam region", "Delhi NCR"]].min() > 31,
+        "Mumbai's worst case is more than two and a half months": c.p60["Mumbai region"] > 77,
         "Pune has no humid-heat days by mid-century": a.h28_b40["pune"] < 0.05,
         "Delhi NCR gets more humid from west to east": a.h28_b40[["gurugram", "newdelhi", "sedelhi", "noida", "gnoida"]].is_monotonic_increasing,
         "Bhubaneswar has more humid heat than Visakhapatnam": a.h28_b40["bhubaneswar"] > a.h28_b40["vizag"],
@@ -269,7 +291,8 @@ def main() -> int:
         print(f"WORDING NOT SUPPORTED: {text}")
     if failed:
         return 1
-    note = lambda r: f"{int(r.operating):,} MW operating" if pd.notna(r.operating) else "none operating on the list"
+    note = lambda r: "\n".join(([f"{int(r.operating):,} MW operating"] if pd.notna(r.operating) else [])
+                               + ([f"{round(r.pipeline, -1):,.0f} MW proposed"] if r.pipeline else []))
     tables = {
         "range_clusters": range_rows([(n, note(r), r.base, r.b40, r.p60) for n, r in clusters.iterrows()]),
         "range_near": range_rows([(n.replace(" (Urban)", " city"), PLACE_NOTE[n], r.base, r.b40, r.p60) for n, r in near.iterrows()]),
@@ -282,7 +305,7 @@ def main() -> int:
         raise ValueError(f"Company names on the page: {companies}")
     outline = "/* State outlines, copied from the city heat case study. */\n" + re.search(r"const INDIA=.*?;\n", OUTLINES.read_text(encoding="utf-8")).group(0)
     outputs = {"facts.json": json.dumps(facts, indent=1, ensure_ascii=False) + "\n", "places.js": data_js(sites, clusters), "india.js": outline, "index.html": page}
-    outputs[WEBSITE_FILE] = standalone(page, ARTICLE, {"places.js": outputs["places.js"], "india.js": outline}, image="visakhapatnam.jpg")
+    outputs[WEBSITE_FILE] = standalone(re.sub(r"<!--draft-->.*?<!--/draft-->", "", page, flags=re.S), ARTICLE, {"places.js": outputs["places.js"], "india.js": outline}, image="visakhapatnam.jpg")
     stale = [n for n, t in outputs.items() if not (ARTICLE / n).exists() or (ARTICLE / n).read_text(encoding="utf-8") != t]
     if args.check:
         print("Out of date: " + ", ".join(stale) if stale else "Case study is current")

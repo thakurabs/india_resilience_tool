@@ -1,7 +1,14 @@
 # Next session: data centre case study (written 2026-12-30)
 
-**Start here.** The user has read the full draft and given the comments below. **None of them is applied yet.** Read
-`docs/artifacts/CASE_STUDY_STYLE_GUIDE.md` and `docs/artifacts/data_centre_cooling/README.md` first.
+**Start here.** The user's ten comments below were **applied on 2026-12-30 (CHG-1315)** and the page was republished. Open now:
+
+1. **The user chooses the blue band** (three options, switched by buttons in the draft). Then keep that option in the template and delete the part between
+   `<!--draft-->` and `<!--/draft-->`.
+2. Length: about 3,300 words with references; the style guide aims for 1,500 to 1,800. The user wants to trim from the narrative.
+3. "Reported to use seawater" (Mumbai and Chennai) rests on one study. No second source naming such a site was found.
+4. The company behind one large Visakhapatnam project says it will cool with air, not water (Free Press Journal, 12 Oct 2026). The draft says so without the name.
+
+Groundwater result: `source/GROUNDWATER_CHECK.md`. The comments are kept below as a record.
 
 - Draft: https://claude.ai/artifact/3MoHAzsayWkmSbbf2TJVwi (slug `1319ac4d-f9c5-4e3b-91b9-f13ec04078bd`)
 - Edit `docs/artifacts/data_centre_cooling/article.template.html`; numbers and tested claims are in
