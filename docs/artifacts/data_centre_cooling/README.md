@@ -27,14 +27,24 @@ For a newer site list, run `python case_study/data_centres/fetch_global_dc_wiki.
 - City value: median over the blocks of that city's listed sites. The 12 and 19 day averages are weighted by capacity.
 - Five projects are moved from a city-centre pin to their named locality. One of them (1,400 MW) is **inferred** to be in Makavarapalem.
 - Rulings (user, 2026-12-30): humid heat and cooling first, rain and flood in support; city clusters, no company names (the build
-  refuses to write one); present capacity first, then proposed. The maps show future periods only, because
-  few data centres existed in 1990-2010. Relative change is not used: several cities start near zero, so ratios would mislead.
+  refuses to write one); present capacity first, then proposed. The maps have
+  separate Period and Scenario selectors, future only, because few data centres existed in 1990-2010.
 - Proposals come from Global DC Wiki under the ODbL. The credit on the page must stay.
 
 ## Checks (2026-12-30)
 
 - 855 site values (humid heat and rain) match irt.resilience.org.in to 0.005; 42 more are in States not pulled.
 - Two maps, hover, period buttons and three screen sizes tested in a browser; the website file tested too.
+
+## Full version for review (2026-12-30)
+
+The user asked for every relevant number to be in the draft, to trim from the narrative rather than from a list. Not used, because they are no
+longer true: Mumbai at 7.5 times Pune's humid heat, Chennai as the most humid, a 15-day gap across Delhi NCR, and mid-2025 city shares.
+The old "36 or 37 times" compared 2031-32 electricity demand (13.56 GW) with 2020 capacity (375 MW). The page instead compares capacity in 2020
+with capacity by 2030 if all firm plans are built (about 15 times).
+
+Outside facts read at source: CEEW study, WRI India (headline only), Reserve Bank report (PDF p. 107), US Department of Energy guide,
+Cushman & Wakefield, PIB release. The tax holiday is a Budget proposal; whether it was enacted is not confirmed.
 
 ## Before publishing
 

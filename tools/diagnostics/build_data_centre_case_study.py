@@ -28,9 +28,11 @@ ARTICLE = Path("docs/artifacts/data_centre_cooling")
 SOURCE = Path("case_study/data_centres/source")
 OUTLINES = Path("docs/artifacts/city_heat_article/india.js")
 WEBSITE_FILE = "data_centre_cooling_case_study_for_website.html"
+QUOTED = {"Reserve Bank of India"}  # runs a listed site, but is on the page as the source of a survey
+CAPACITY_2020 = 375  # MW, government reply in Parliament, 13 Mar 2026 (PIB 2239616)
 LIMITS = (5, 15, 30, 60)  # humid-heat colour classes, days a year
-SLICES = {"base": "historical__1990-2010", "b40": "ssp245__2040-2060", "p40": "ssp585__2040-2060", "p60": "ssp585__2060-2080"}
-MAP_SLICES = ("b40", "p60")  # future only: few data centres existed in 1990-2010 (user, 2026-12-30)
+SLICES = {"base": "historical__1990-2010", "b40": "ssp245__2040-2060", "b60": "ssp245__2060-2080", "p40": "ssp585__2040-2060", "p60": "ssp585__2060-2080"}
+MAP_SLICES = ("b40", "p40", "b60", "p60")  # period x scenario; future only (user, 2026-12-30)
 STAGES = ["building_mw", "contracted_mw", "announced_mw"]
 BOXES = {  # south, north, west, east
     "Mumbai region": (18.6, 19.5, 72.7, 73.35), "Pune": (18.35, 18.85, 73.6, 74.1), "Chennai": (12.6, 13.45, 79.75, 80.4),
@@ -43,6 +45,22 @@ CENTRES = {"Mumbai region": (72.95, 19.08), "Pune": (73.86, 18.52), "Chennai": (
 PLACE_NOTE = {"Visakhapatnam (Urban)": "coast", "Bheemunipatnam": "coast", "Anandapuram": "near the coast", "Rambilli": "coast",
               "Anakapalle": "inland", "Makavarapalem": "inland"}
 LOCALITIES = list(PLACE_NOTE)
+# Single areas named in the text: tag -> (state, district, block).
+AREAS = {
+    "mumbai": ("Maharashtra", "Mumbai Suburban", "Mumbai Suburban"), "thane": ("Maharashtra", "Thane", "Thane"),
+    "pune": ("Maharashtra", "Pune", "Pune City"), "mulshi": ("Maharashtra", "Pune", "Mulshi"), "chennai": ("Tamil Nadu", "Chennai", "Chennai"),
+    "gurugram": ("Haryana", "Gurugram", "Gurgaon"), "newdelhi": ("Delhi", "New Delhi", "New Delhi"), "sedelhi": ("Delhi", "South East", "South East"),
+    "noida": ("Uttar Pradesh", "Gautam Buddha Nagar", "Bisrakh"), "gnoida": ("Uttar Pradesh", "Gautam Buddha Nagar", "Dankaur"),
+    "hyderabad": ("Telangana", "Hyderabad", "Shaikpet"), "gandipet": ("Telangana", "Ranga Reddy", "Gandipet"),
+    "bengaluru": ("Karnataka", "Bengaluru Urban", "Bengaluru South"), "kolkata": ("West Bengal", "Kolkata", "Township Area"),
+    "bhubaneswar": ("Odisha", "Khordha", "Bhubaneswar"), "vizag": ("Andhra Pradesh", "Visakhapatanam", "Visakhapatnam (Urban)"),
+    "rambilli": ("Andhra Pradesh", "Anakapalli", "Rambilli"), "bheemunipatnam": ("Andhra Pradesh", "Visakhapatanam", "Bheemunipatnam"),
+    "makavarapalem": ("Andhra Pradesh", "Anakapalli", "Makavarapalem"), "anakapalle": ("Andhra Pradesh", "Anakapalli", "Anakapalle"),
+}
+AREA_METRICS = {
+    "h28": "twb_days_ge_28", "h30": "twb_days_ge_30", "wbavg": "twb_annual_mean", "wbmax": "twb_annual_max", "hot": "txge35_extreme_heat_days",
+    "night": "tasmin_tropical_nights_gt25", "rain": "pr_max_1day_precip", "wet": "r20mm_very_heavy_precip_days", "dry": "pr_consecutive_dry_days_lt1mm",
+}
 
 
 def cluster_of(lat: float, lon: float) -> str:
@@ -72,6 +90,21 @@ def block_values(bundle: Path, slug: str, columns: dict[str, str]) -> pd.DataFra
         out[name] = frame[next(c for c in frame if part in c and c.endswith("__mean"))].astype(float)
     out["key"] = out[["state", "district", "block"]].fillna("").map(normalize_name).agg("|".join, axis=1)
     return out.drop_duplicates("key").set_index("key")
+
+
+def area_values(bundle: Path) -> pd.DataFrame:
+    """Values for the single areas named in the text, one row per tag."""
+    keys = {tag: "|".join(map(normalize_name, place)) for tag, place in AREAS.items()}
+    out = pd.DataFrame(index=list(AREAS))
+    for name, slug in AREA_METRICS.items():
+        table = block_values(bundle, slug, {s: SLICES[s] for s in ("base", "b40", "p60")})
+        for s in ("base", "b40", "p60"):
+            out[f"{name}_{s}"] = [table[s].get(keys[tag]) for tag in out.index]
+    flood = block_values(bundle, "jrc_flood_extent_rp100", {"now": "snapshot__Current"})
+    out["flood"] = [100 * flood.now.get(keys[tag], float("nan")) for tag in out.index]
+    if out.isna().any(axis=None):
+        raise ValueError(f"Missing area values: {out.columns[out.isna().any()].tolist()}")
+    return out.astype(float)
 
 
 def load(bundle: Path, sites_csv: Path) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
@@ -123,11 +156,11 @@ def range_rows(rows: list[tuple[str, str, float, float, float]], full: int = 170
 def bars(values: pd.Series, unit: str) -> str:
     """Single-colour bars, longest first."""
     top = values.max()
-    return "\n".join(f'<div class="bl"><span>{escape(k)}</span><div><i style="width:{100 * v / top:.1f}%"></i></div><em>{round(v)}{unit}</em></div>'
+    return "\n".join(f'<div class="bl"><span>{escape(k)}</span><div><i style="width:{100 * v / top:.1f}%"></i></div><em>{round(v):,}{unit}</em></div>'
                      for k, v in values.sort_values(ascending=False).items())
 
 
-def build_facts(sites: pd.DataFrame, clusters: pd.DataFrame, near: pd.DataFrame) -> dict[str, str]:
+def build_facts(sites: pd.DataFrame, clusters: pd.DataFrame, near: pd.DataFrame, areas: pd.DataFrame) -> dict[str, str]:
     """Numbers for the text."""
     capacity = pd.read_csv(SOURCE / "cluster_capacity.csv").set_index("cluster")
     india = capacity.loc["India"]
@@ -150,6 +183,18 @@ def build_facts(sites: pd.DataFrame, clusters: pd.DataFrame, near: pd.DataFrame)
         facts[f"rain_{tag}"] = round(row.rain_b40); facts[f"flood_{tag}"] = round(100 * row.flood)
     for name, row in near.iterrows():
         facts["n_" + re.sub(r"\W+", "_", name.lower()).strip("_")] = round(row.b40)
+    for tag, row in areas.iterrows():
+        for column, value in row.items():
+            facts[f"a_{tag}_{column}"] = "less than 1" if 0.05 <= value < 1 and column != "flood" else round(value)
+    rise = areas.wbavg_b40 - areas.wbavg_base
+    facts["wb_rise_low"], facts["wb_rise_high"] = f"{rise.min():.1f}", f"{rise.max():.1f}"
+    humid = capacity.loc[["Mumbai region", "Chennai", "Delhi NCR"], "operating_mw"].sum()
+    dry = capacity.loc[["Hyderabad", "Pune", "Bengaluru"], "operating_mw"].sum()
+    facts["pct_humid"], facts["pct_dry"] = round(100 * humid / india.operating_mw), round(100 * dry / india.operating_mw)
+    by_2030 = int(india.operating_mw + india.under_construction_mw + india.planned_mw)
+    facts["cap_2030"], facts["times_2030"] = f"{round(by_2030, -2):,}", round(by_2030 / CAPACITY_2020)
+    facts["times_now"] = round(india.operating_mw / CAPACITY_2020)
+    facts["planned_india"] = f"{india.planned_mw:,}"
     today = clusters[clusters.operating.notna()]
     planned = sites[sites.pipeline.gt(0) & sites.b40.notna()]
     facts["avg_today"] = round((today.operating * today.b40).sum() / today.operating.sum())
@@ -157,11 +202,23 @@ def build_facts(sites: pd.DataFrame, clusters: pd.DataFrame, near: pd.DataFrame)
     return {k: str(v) for k, v in facts.items()}
 
 
-def check_claims(sites: pd.DataFrame, clusters: pd.DataFrame, near: pd.DataFrame, facts: dict[str, str]) -> list[str]:
+def check_claims(sites: pd.DataFrame, clusters: pd.DataFrame, near: pd.DataFrame, areas: pd.DataFrame, facts: dict[str, str]) -> list[str]:
     """Statements in words that the data must support."""
     c, f = clusters, lambda k: float(facts[k].replace(",", ""))
     viz = sites[sites.cluster.eq("Visakhapatnam region")]
+    a = areas
     claims = {
+        "Pune has no humid-heat days by mid-century": a.h28_b40["pune"] < 0.05,
+        "Delhi NCR gets more humid from west to east": a.h28_b40[["gurugram", "newdelhi", "sedelhi", "noida", "gnoida"]].is_monotonic_increasing,
+        "Bhubaneswar has more humid heat than Visakhapatnam": a.h28_b40["bhubaneswar"] > a.h28_b40["vizag"],
+        "days at 30 C wet-bulb stay few by mid-century": a.h30_b40.max() < 5,
+        "Delhi's average wet-bulb is well below Chennai's but its peak is similar": a.wbavg_base["chennai"] - a.wbavg_base["newdelhi"] > 4 and abs(a.wbmax_base["chennai"] - a.wbmax_base["newdelhi"]) < 1,
+        "hot days and warm nights rise in every named area": bool((a.hot_b40 > a.hot_base).all() and (a.night_b40 > a.night_base).all()),
+        "Thane gets about twice Pune's rain on the wettest day": 1.8 < a.rain_b40["thane"] / a.rain_b40["pune"] < 2.5,
+        "Noida's area is far more flood-prone than Gurugram's or New Delhi's": a.flood["noida"] > 3 * a.flood[["gurugram", "newdelhi"]].max(),
+        "Rambilli is far more flood-prone than Visakhapatnam city": a.flood["rambilli"] > 10 * a.flood["vizag"],
+        "dry spells hardly change": bool((a.dry_b40 - a.dry_base).abs().max() < 6),
+        "about three quarters of capacity is in the humid hubs": 70 <= f("pct_humid") <= 75,
         "about half of operating capacity is in the Mumbai region": 47 <= f("op_pct_mumbai_region") <= 53,
         "more than half of listed proposals are around Visakhapatnam": f("pipe_pct_visakhapatnam_region") > 50,
         "no operating capacity is listed around Visakhapatnam": viz.operational_mw.fillna(0).sum() == 0,
@@ -189,7 +246,7 @@ def data_js(sites: pd.DataFrame, clusters: pd.DataFrame) -> str:
     for (city, state), g in other.groupby(["city", "state"]):
         rows.append([f"{city}, {state}", *xy(g.longitude.mean(), g.latitude.mean()), 0, round(g.pipeline.sum()), *[round(g[s].median(), 2) for s in MAP_SLICES]])
     return ("/* Generated by tools/diagnostics/build_data_centre_case_study.py. [place, x, y, operating MW (Cushman & Wakefield H1 2026), "
-            "proposed MW (Global DC Wiki, ODbL), humid-heat days SSP2-4.5 2040-2060, SSP5-8.5 2060-2080] */\n"
+            "proposed MW (Global DC Wiki, ODbL), humid-heat days: 2040-2060 SSP2-4.5, SSP5-8.5, then 2060-2080 SSP2-4.5, SSP5-8.5] */\n"
             f"const PLACES={json.dumps(rows, ensure_ascii=False, separators=(',', ':'))};\nconst LIMITS={json.dumps(LIMITS)};\n")
 
 
@@ -205,8 +262,9 @@ def main() -> int:
     if args.locate:
         locate(sites_csv, args.locate).to_csv(SOURCE / "site_blocks.csv", index=False, lineterminator="\n")
     sites, clusters, near = load(args.bundle, sites_csv)
-    facts = build_facts(sites, clusters, near)
-    failed = check_claims(sites, clusters, near, facts)
+    areas = area_values(args.bundle)
+    facts = build_facts(sites, clusters, near, areas)
+    failed = check_claims(sites, clusters, near, areas, facts)
     for text in failed:
         print(f"WORDING NOT SUPPORTED: {text}")
     if failed:
@@ -215,10 +273,11 @@ def main() -> int:
     tables = {
         "range_clusters": range_rows([(n, note(r), r.base, r.b40, r.p60) for n, r in clusters.iterrows()]),
         "range_near": range_rows([(n.replace(" (Urban)", " city"), PLACE_NOTE[n], r.base, r.b40, r.p60) for n, r in near.iterrows()]),
+        "bars_operating": bars(pd.read_csv(SOURCE / "cluster_capacity.csv").set_index("cluster").operating_mw.drop("India"), " MW"),
         "bars_rain": bars(clusters.rain_b40, " mm"), "bars_flood": bars(100 * clusters.flood, "%"),
     }
     page = render((args.__dict__.get("article") or ARTICLE).joinpath("article.template.html").read_text(encoding="utf-8"), facts | tables)
-    companies = [o for o in sites.operator.dropna().unique() if len(o) > 3 and re.search(rf"\b{re.escape(o)}\b", page)]
+    companies = [o for o in sites.operator.dropna().unique() if len(o) > 3 and o not in QUOTED and re.search(rf"\b{re.escape(o)}\b", page)]
     if companies:
         raise ValueError(f"Company names on the page: {companies}")
     outline = "/* State outlines, copied from the city heat case study. */\n" + re.search(r"const INDIA=.*?;\n", OUTLINES.read_text(encoding="utf-8")).group(0)
