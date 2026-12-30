@@ -245,7 +245,7 @@ def check_claims(sites: pd.DataFrame, clusters: pd.DataFrame, near: pd.DataFrame
         "Hyderabad has over-used, semi-critical and safe areas": {"over_exploited", "semi_critical", "safe"} <= set(rated("Hyderabad")),
         "every site around Pune is safe": set(rated("Pune")) == {"safe"},
         "humid heat could last for months around Mumbai and Visakhapatnam in the worst case": c.p60[["Mumbai region", "Visakhapatnam region"]].min() > 62,
-        "two sites around Visakhapatnam are critical and state no capacity": rated("Visakhapatnam region")["critical"] == 2 and viz[viz.rating.eq("critical")].pipeline.sum() == 0,
+        "two of 12 sites around Visakhapatnam are critical and ten within limits": rated("Visakhapatnam region") == {"safe": 10, "critical": 2},
         "every site has a groundwater rating or is marked unmatched": sites.rating.notna().all(),
         "groundwater is over-used at every operating site in Bengaluru": sites[sites.cluster.eq("Bengaluru") & sites.operational_mw.gt(0)].rating.eq("over_exploited").all(),
         "groundwater is rated safe at all sites around Mumbai": mumbai.rating.eq("safe").all(),
