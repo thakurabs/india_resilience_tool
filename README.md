@@ -465,9 +465,7 @@ fails (an unexpected tool error goes back to the model; the model client retries
 logs every turn with the commit, uncommitted-change flag, prompt hash and model digest; CHG-1253 gives no per-model
 figures (model range, model counts, paired differences, model agreement) for the three SPI longest-spell measures,
 whose published value is the longest spell in each period: a mean of their yearly model values is another quantity,
-so rankings use the published value and a reviewed note says why no model range is given; CHG-1255 makes the
-no-tool-result fallback remove only the sentences that fail the number check on their own before removing every
-sentence holding a failed number: one "8.5 °C" had removed the scenario's name and the correct explanation; CHG-1257:
+so rankings use the published value and a reviewed note says why no model range is given; CHG-1257:
 when a `find_places` call gives a state and other published places share the name, the result lists them
 (`also_named`) and tells the model to ask unless the user's words say which, and a result for a place whose name the
 user wrote, but which other places of the same level share, says which one was used, unless the user's words point
@@ -540,9 +538,12 @@ and returns the result with its code-written finding and disclosures. The model 
 checks every number in it against the tool results and the user's own words: each number must be the value of
 the place and measure its paragraph names, and a number written with a published unit ("10.0 months") must be a
 tool value whatever its size (CHG-1193). A reply that fails is sent back once; when no tool returned a result in
-that turn, the send-back lets the model call tools for the numbers (CHG-1194). If it fails again only on risk
-wording, the flagged sentences are removed and the rest is checked again; otherwise the code-written findings are
-shown. The disclosures are always shown under the reply.
+that turn, the send-back lets the model call tools for the numbers (CHG-1194). If it fails again, only what failed is
+left out and the rest is checked again in full (CHG-1324): a sentence or a list item goes alone, a table or numbered
+list goes whole, and a heading goes when nothing under it is left. When the opening goes, which holds the answer, the
+code-written findings take its place; when all values of a result go, its finding is added; when more than half of the
+words go, only the findings are shown. The reader is told that part of the reply was left out. A reply that begins with
+a title or a table is sent back once for that, but never lost over it. The disclosures are always shown under the reply.
 At most six tool calls per turn. Without `--agent` the current assistant answers, unchanged.
 The agent's context window is 32,768 tokens (CHG-1205). Before each turn, earlier profile and ranking
 results in the history keep only their finding, selection and rows (as one text table); their notes and method
@@ -566,9 +567,7 @@ tool list is sent with every call, also when only a rewrite is wanted: without i
 conversation again. A time period or scenario left out of a tool call is described as left out of the call ("No time
 period was chosen for this result"), not as missing from the question; the model can pass the user's own time
 words (`time_words`, checked against the user's messages), which the disclosure then names, with a note when they
-reach past IRT's latest period (CHG-1209). When no tool ran in the turn and a
-reply fails twice, its sentences holding the failed numbers are removed and the rest is checked again, instead of
-ending in an apology (CHG-1210).
+reach past IRT's latest period (CHG-1209).
 A number in code-written text (notes, "Based on" lines, profile sentences) that equals a row value of the same
 result counts as that row's value, not as a free number, and free numbers (counts, years, thresholds in notes) pass
 only as written, without the rounding tolerance kept for tool values (CHG-1212).

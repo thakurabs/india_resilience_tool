@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Ask IRT agent review</title>
-<meta name="claude:search" content="The full Ask IRT code review as a page to read on a phone: the bugs fixed so far, every open bug in order of impact with a possible fix, seven new bugs, and the review's sections on speed, duplicate code, simpler code and best practice. White page with a yellow block and a bar of open bugs at the top; each table row is a card on a small screen. Also: bug list, audit report, code review report.">
+<meta name="claude:search" content="The full Ask IRT code review as a page to read on a phone: the bugs fixed so far, every open bug in order of impact with a possible fix, the new bugs, and the review's sections on speed, duplicate code, simpler code and best practice. White page with a yellow block and a bar of open bugs at the top; each table row is a card on a small screen. Also: bug list, audit report, code review report.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700&display=swap">
 <style>
@@ -51,7 +51,7 @@ th{font-weight:700;border-bottom:2px solid var(--ink)}td.key{font-weight:700}
 }
 </style></head><body>
 <header><h1>Ask IRT agent: code review, 29 December 2026</h1>
-<section class="open"><p>32 open items, sorted by impact</p><div class="bar"><a class="a" style="flex:6" href="#fix-first-wrong-answers-or-good"><b>6</b></a><a class="b" style="flex:18" href="#fix-next-smaller-errors-slow-answers"><b>18</b></a><a class="c" style="flex:8" href="#fix-when-convenient"><b>8</b></a></div><ul><li class="a"><a href="#fix-first-wrong-answers-or-good">Fix first</a></li><li class="b"><a href="#fix-next-smaller-errors-slow-answers">Fix next</a></li><li class="c"><a href="#fix-when-convenient">Fix when convenient</a></li></ul></section>
+<section class="open"><p>32 open items, sorted by impact</p><div class="bar"><a class="a" style="flex:5" href="#fix-first-wrong-answers-or-good"><b>5</b></a><a class="b" style="flex:19" href="#fix-next-smaller-errors-slow-answers"><b>19</b></a><a class="c" style="flex:8" href="#fix-when-convenient"><b>8</b></a></div><ul><li class="a"><a href="#fix-first-wrong-answers-or-good">Fix first</a></li><li class="b"><a href="#fix-next-smaller-errors-slow-answers">Fix next</a></li><li class="c"><a href="#fix-when-convenient">Fix when convenient</a></li></ul></section>
 <p class="todo"><a href="#decisions">Three decisions are needed from you</a></p>
 <nav id="sections" aria-label="Sections"><a href="#open-bugs-in-order-of-impact">Open bugs</a><a href="#decisions">Decisions</a><a href="#11-new-bugs-30-december-2026">New bugs</a><a href="#fixed-so-far">Fixed</a><a href="#1-summary">Summary</a><a href="#3-bugs">All bugs</a><a href="#4-speed">Speed</a><a href="#5-redundancies">Duplicates</a><a href="#6-simplification">Simpler code</a><a href="#7-deviations-from-best-practice">Best practice</a><a href="#9-sources-and-limits">Sources</a><a href="#10-corrections-30-december-2026">Corrections</a></nav></header>
 <main>
@@ -68,7 +68,7 @@ describe the items below as open.</p>
 <p><strong>Fixes reviewed on 30 December 2026.</strong> The fixes for B1, B4, B12, B32, S1 and part of B17 were tested on the published
 data, and each does what its row below says. B6 was fixed after that review, which does not cover it. Seven new bugs were
 found, B33 to B39 (section 11). All open bugs were then checked again on the code of <code>cdf5aaf</code>: &quot;Open bugs, in order of
-impact&quot; lists them with a possible fix for each.</p>
+impact&quot; lists them with a possible fix for each. B40 was added later that day, from the live test of CHG-1324.</p>
 <h2 id="fixed-so-far">Fixed so far</h2>
 <div class="wide"><table class="cards">
 <thead>
@@ -103,6 +103,12 @@ impact&quot; lists them with a possible fix for each.</p>
 <td data-l="What was wrong">At the limit of six tool calls the model was not told, and some replies came back empty</td>
 <td data-l="Now">It is told to reply with what it has and to say what is missing</td>
 <td data-l="Change">CHG-1316, in the commit that added this table</td>
+</tr>
+<tr>
+<td data-l="Item" class="key">B15, M5</td>
+<td data-l="What was wrong">When a sentence still failed the checks after the rewrite, the whole reply was thrown away. A fault of layout alone did the same. Taking text out could change other numbers</td>
+<td data-l="Now">Only what failed is left out: a sentence, or a whole table or numbered list. Text written by code takes the place of a lost opening, and the user is told that a part was left out. Recorded chats lose 4 replies instead of 39, and 124 new live turns lost 1 instead of 5. The sentence saying that IRT has no landslide measure stays</td>
+<td data-l="Change">CHG-1324, in the commit that added this row</td>
 </tr>
 <tr>
 <td data-l="Item" class="key">B17, in part</td>
@@ -154,41 +160,34 @@ the generalisation check (AE-36) first.</p>
 <tbody>
 <tr>
 <td data-l="" class="key">1</td>
-<td data-l="Bug" class="key">M5, B15</td>
-<td data-l="What goes wrong">One sentence still fails the checks after the rewrite, so the whole reply is thrown away and text written by code is shown. A reply whose only fault is its layout is thrown away too</td>
-<td data-l="How often">33 of 1,231 turns, 3 of them for layout alone</td>
-<td data-l="Possible fix">Leave out only what fails, also when a tool ran: one sentence, or a whole table or numbered list, never a single row. Never discard for layout. Keep today's fallback when less than half of the reply is left. Cut by position, which also fixes B15. A trial kept 29 of the 33. Still to solve: two Hindi replies lost the sentence saying that IRT has no landslide measure</td>
-</tr>
-<tr>
-<td data-l="" class="key">2</td>
 <td data-l="Bug" class="key">B39, B10, B5</td>
 <td data-l="What goes wrong">A write-up uses the wrong scenario, or leaves out a warning that other tools give, such as &quot;a lower value means more of the hazard&quot;</td>
 <td data-l="How often">Wrong scenario: 5 turns, 3 of them without a word to the user. A missing line that changes how the numbers read: 26 of 101 write-ups, though the user had seen it earlier in the chat. &quot;Worst case&quot; written as intermediate (B5): not seen</td>
 <td data-l="Possible fix">In <code>_write_up</code>: say when the scenario was IRT's choice, refuse an unknown one as other tools do, and pass on the warnings of the results it uses. Put the &quot;lower is worse&quot; and monsoon lines inside the note, because it leaves the chat. Pass the district's id, not its name, for the block ranking</td>
 </tr>
 <tr>
-<td data-l="" class="key">3</td>
+<td data-l="" class="key">2</td>
 <td data-l="Bug" class="key">B3</td>
 <td data-l="What goes wrong">A ranking uses only the climate models that are complete in every ranked place. It can rest on very few models and disagree with the published values</td>
 <td data-l="How often">13 of 251 rankings had a wrong value or place. The worst rests on 2 models: Anjaw 1.3 instead of 0.8</td>
 <td data-l="Possible fix">Rank on the published values, as you ruled. M3 is a tested version: every row equals the published value. It needs one answer from you, see below</td>
 </tr>
 <tr>
-<td data-l="" class="key">4</td>
+<td data-l="" class="key">3</td>
 <td data-l="Bug" class="key">B2</td>
 <td data-l="What goes wrong">Whole-state temperature values still include the two excluded climate models. West Bengal shows 128.0 hot days; its districts average 118.8</td>
 <td data-l="How often">Every whole-state answer on temperature. No recorded chat asked for a whole state</td>
 <td data-l="Possible fix">Rebuild the district, block and state data together (WR-02). Until then, average the district values Ask IRT already shows, by area</td>
 </tr>
 <tr>
-<td data-l="" class="key">5</td>
+<td data-l="" class="key">4</td>
 <td data-l="Bug" class="key">B8</td>
 <td data-l="What goes wrong">A comparison names one place as highest when several tie, even at zero: &quot;Ernakulam is highest at 0 days/year&quot;</td>
 <td data-l="How often">24 of 160 comparisons had such a tie. At least 3 replies repeated it</td>
 <td data-l="Possible fix">Name every place that ties, and say so when all are zero. For two blocks of one district, label the model counts with the block names. M4 does both</td>
 </tr>
 <tr>
-<td data-l="" class="key">6</td>
+<td data-l="" class="key">5</td>
 <td data-l="Bug" class="key">B33</td>
 <td data-l="What goes wrong">After a screen, the number check accepts the user's cutoff as the value of any place. &quot;Shimla has 90 days at or above 35 °C&quot; passes; the value is 0.3</td>
 <td data-l="How often">Not seen, but possible in every chat after a screen</td>
@@ -209,32 +208,39 @@ the generalisation check (AE-36) first.</p>
 </thead>
 <tbody>
 <tr>
-<td data-l="" class="key">7</td>
+<td data-l="" class="key">6</td>
 <td data-l="Bug" class="key">B11</td>
 <td data-l="What goes wrong">The numbered list of places to choose from is missing, or the choice is misread (&quot;1 and 4&quot;)</td>
 <td data-l="How often">In the latest recorded chats: needed 14 times, hidden 5 times</td>
 <td data-l="Possible fix">Show it whenever a name is still open, whatever the reply starts with and whichever tool ran. Build it also when a data tool finds several places. Accept several numbers. Drop an old list after one message</td>
 </tr>
 <tr>
-<td data-l="" class="key">8</td>
+<td data-l="" class="key">7</td>
 <td data-l="Bug" class="key">B13, B14</td>
 <td data-l="What goes wrong">When the model server fails, the reply blames the number check or asks the user to rephrase, and the rejected draft stays in the history. If it fails in mid-reply, the half sentence is shown as the answer</td>
 <td data-l="How often">0 of 482 recorded Qwen turns; 5 to 7 of 48 on inkling (BL-0050)</td>
 <td data-l="Possible fix">In <code>llm.py</code>, treat an error line, or a stream that ends without its end mark, as a failed call. After a failure, remove the draft, keep a finished memo in the history, and say that the model did not answer</td>
 </tr>
 <tr>
-<td data-l="" class="key">9</td>
+<td data-l="" class="key">8</td>
 <td data-l="Bug" class="key">U3</td>
 <td data-l="What goes wrong">A comparison builds a full hazard profile for every place and throws it away</td>
 <td data-l="How often">Five blocks: 64 seconds right after start-up, 2.3 seconds later</td>
 <td data-l="Possible fix">Read the nine headline values straight from the data (S9). The hazard bands, which take the time, are not needed for this</td>
 </tr>
 <tr>
-<td data-l="" class="key">10</td>
+<td data-l="" class="key">9</td>
 <td data-l="Bug" class="key">B17</td>
 <td data-l="What goes wrong">The limits on lists are not in the tool definitions, so the model runs into them. The text &quot;false&quot; counts as true</td>
 <td data-l="How often">120 of 2,125 tool calls were refused over a limit, in 90 turns. Each usually costs one more model call</td>
 <td data-l="Possible fix">Put the limits in the schemas (<code>minItems</code>, <code>maxItems</code>, <code>maximum</code>), within the 7,500-character budget (AE-05). Accept only true or false, as <code>with_reference</code> does</td>
+</tr>
+<tr>
+<td data-l="" class="key">10</td>
+<td data-l="Bug" class="key">B40</td>
+<td data-l="What goes wrong">The number check still refuses a few correct numbers: the user's own cutoff beside a ranking (&quot;11 districts exceed 180 days&quot;), a published cutoff in other words (&quot;30 °C ya usse zyada ke din&quot;), and a period in front of an arrow (&quot;in 1990-2010 → 38.0 days&quot;)</td>
+<td data-l="How often">9 of 124 live turns, with questions written to provoke refusals. Each costs a rewrite. Since CHG-1324 only the sentence is lost, not the reply</td>
+<td data-l="Possible fix">Read a period in front of an arrow as a period. For the cutoffs, decide together with B33, which is the opposite fault: a cutoff that passes for any place</td>
 </tr>
 <tr>
 <td data-l="" class="key">11</td>
@@ -1521,8 +1527,9 @@ other files also hold. CHG-1313 has moved lines in <code>agent.py</code>, <code>
 <p><strong>Not checked.</strong> S1, the start-up figures in S3, S5, the time saved by S6, the gain in S8, S10, R3, the 3,200 lines in R1,
 section 6, and the article quotes in 7.1.</p>
 <h2 id="11-new-bugs-30-december-2026">11. New bugs (30 December 2026)</h2>
-<p>B33 to B38 were found while reviewing the fixes, B39 in the replay of the recorded chats. All were reproduced at <code>cdf5aaf</code>,
-except B37, which is a calculation. Line numbers are for that commit. The fixes are in &quot;Open bugs, in order of impact&quot;.</p>
+<p>B33 to B38 were found while reviewing the fixes, B39 in the replay of the recorded chats, and B40 in live chats while
+CHG-1324 was tested. All were reproduced at <code>cdf5aaf</code>, except B37, which is a calculation. Line numbers are for that commit.
+The fixes are in &quot;Open bugs, in order of impact&quot;.</p>
 <div class="wide"><table class="cards">
 <thead>
 <tr>
@@ -1582,6 +1589,13 @@ except B37, which is a calculation. Line numbers are for that commit. The fixes 
 <td data-l="Problem">A write-up uses intermediate emissions when the model leaves the scenario out, and the tool does not say so</td>
 <td data-l="Evidence">In 5 turns the user had asked for very high emissions or for both. In 3 of them nobody told the user: r6b-PD-11 turn 7, r8b-PD-11 turn 5, r9c-PD-11 turn 8. In 82 of 87 write-ups without a given scenario, nothing says that it was IRT's choice</td>
 <td data-l="Where"><code>agent.py:2464</code></td>
+</tr>
+<tr>
+<td data-l="ID" class="key">B40</td>
+<td data-l="Severity">Low</td>
+<td data-l="Problem">The number check refuses a few correct numbers that CHG-1320 did not cover</td>
+<td data-l="Evidence">&quot;11 of Rajasthan's 49 published districts exceed 180 days&quot; after the user asked about 180 days; &quot;Hisar mein 30 °C ya usse zyada ke din&quot;; &quot;35.0 days/year in 1990-2010 → 38.0 days/year&quot;, where 1990 and 2010 are read as days</td>
+<td data-l="Where"><code>attribution.py</code>: <code>value_claims</code> (the arrow) and the cutoff rules in <code>attribution_errors</code></td>
 </tr>
 </tbody>
 </table></div>

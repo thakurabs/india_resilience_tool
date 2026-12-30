@@ -10,7 +10,8 @@ vulnerability without one of the caveat forms below.
 from __future__ import annotations
 
 import re
-from typing import Iterable
+from dataclasses import dataclass
+from typing import Callable, Iterable, Optional
 
 from india_resilience_tool.assistant.operations import OperationResult
 
@@ -63,6 +64,106 @@ def unsupported_claims(text: str) -> list[str]:
     # CHG-1190: Markdown emphasis and curly apostrophes do not hide a caveat ("does **not** mean", "can’t give").
     return [s.strip() for s in _SENTENCES.split(text or "")
             if RISK_TERMS.search(s) and not CAVEATS.search(re.sub(r"[*_`\"\u201c\u201d]+", "", s).replace("\u2019", "'"))]
+
+
+#: The end of a sentence inside a line: after . ! ? or the Devanagari danda, with closing marks; not before a lower-case
+#: letter, nor after "vs.", "e.g.", "i.e.", "approx." or a running number ("1. Nagpur 2. Wardha").
+_SENTENCE_BREAK = re.compile(
+    r"(?:(?<=[!?\u0964])|(?<=\.)(?<![\s(]\d\.)(?<![\s(]\d\d\.)(?<!\bvs\.)(?<!\be\.g\.)(?<!\bi\.e\.)(?<!approx\.))"
+    r"[*_\"\u201d')\]]*\s+(?![a-z])")
+#: A heading ("# ..." or a whole line in bold that is no sentence), and a line that introduces what follows ("... :").
+_HEADING = re.compile(r"\s*(?:#{1,6}\s.*|(\*\*|__).*[^.!?:\u0964]\1)\s*")
+_LEAD = re.compile(r".*:(?:\*\*|__)?\s*")
+
+
+@dataclass(frozen=True)
+class Part:
+    """A piece of a reply that can be left out on its own (CHG-1324): a "sentence", a sentence of a list "item", a
+    "heading", a "lead" (it ends with a colon), a "block" (a whole table or numbered list) or a "break" (line ends)."""
+
+    text: str
+    kind: str
+
+
+def reply_parts(text: str) -> list[Part]:
+    """``text`` cut into parts whose texts joined give it back (CHG-1324).
+
+    A table without one row, or a ranking without its first place, says something else, so a table or numbered list is
+    one part.
+    """
+    parts: list[Part] = []
+    block = ""  # "table" or "list" while its lines go on
+    for line in (text or "").splitlines(keepends=True):
+        body = line.rstrip("\r\n")
+        row, numbered = body.lstrip().startswith("|"), bool(re.match(r"\s*\d+[.)]\s", body))
+        if not row and not re.search(r"\w", body):
+            parts.append(Part(line, "break"))
+            block = block if block == "list" else ""
+            continue
+        goes_on = row if block == "table" else block == "list" and (numbered or body[:1].isspace())
+        if goes_on:
+            start = max(k for k, part in enumerate(parts) if part.kind == "block")
+            parts[start:] = [Part("".join(part.text for part in parts[start:]) + body, "block")]
+        elif row or numbered:
+            parts.append(Part(body, "block"))
+            block = "table" if row else "list"
+        else:
+            block = ""
+            ends = [m.end() for m in _SENTENCE_BREAK.finditer(body) if m.end() < len(body)]
+            for start, end in zip([0, *ends], [*ends, len(body)]):
+                kind = ("lead" if _LEAD.fullmatch(body, start, end) else "heading" if _HEADING.fullmatch(body) else
+                        "item" if re.match(r"\s*[-*\u2022]\s", body) else "sentence")
+                parts.append(Part(body[start:end], kind))
+        if line != body:
+            parts.append(Part(line[len(body):], "break"))
+    return parts
+
+
+def part_at(parts: list[Part], line: int, holds: Callable[[str], int], nth: int) -> Optional[int]:
+    """The part of ``line`` with the ``nth`` occurrence of what ``holds`` counts in a text; a block holds its lines."""
+    at = 0
+    for k, part in enumerate(parts):
+        last = at + part.text.count("\n")
+        if part.kind != "break" and at <= line <= last:
+            nth -= holds(part.text)
+            if part.kind == "block" or nth <= 0:
+                return k
+        at = last
+    return None
+
+
+def _introduced(parts: list[Part], k: int) -> list[int]:
+    """The parts of the text that part ``k`` introduces: for a "heading" all up to the next one, for a "lead" the table,
+    list or line that comes next."""
+    end = next((j for j in range(k + 1, len(parts)) if parts[k].kind == parts[j].kind == "heading"), len(parts))
+    below = [j for j in range(k + 1, end) if parts[j].kind in ("sentence", "item", "block")]
+    if parts[k].kind == "heading" or not below:
+        return below
+    if parts[below[0]].kind == "item":
+        return below[:next((n for n, j in enumerate(below) if parts[j].kind != "item"), len(below))]
+    return below[:next((n for n, j in enumerate(below) if j != below[0] + n), len(below))]
+
+
+def cut_whole(parts: list[Part], out: set[int]) -> set[int]:
+    """``out`` with what goes with it (CHG-1324): a list item goes with its first sentence, which says what the item is
+    about, and a heading or introducing line when nothing of what it introduces is left."""
+    out, first = set(out), None
+    for k, part in enumerate(parts):
+        first = None if part.kind != "item" else k if first is None else first
+        if first in out:
+            out.add(k)
+    for k in reversed(range(len(parts))):
+        if parts[k].kind in ("heading", "lead") and (after := _introduced(parts, k)) and out.issuperset(after):
+            out.add(k)
+    return out
+
+
+def without_parts(parts: list[Part], out: set[int]) -> str:
+    """The text of the parts not numbered in ``out``, tidied: no gaps and no half of a bold mark (CHG-1324)."""
+    text = "".join(part.text for k, part in enumerate(parts) if k not in out)
+    lines = [line.rstrip() for line in text.splitlines()]
+    lines = [line.replace("**", "") if line.count("**") % 2 else line for line in lines]
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
 
 
 _BROAD_HAZARD_COMPARISON = re.compile(

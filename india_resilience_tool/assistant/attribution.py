@@ -288,17 +288,17 @@ _INLINE_NUMBER = re.compile(r"(?<![\w.,])(\d{1,2})[.)]\s+(?=[^\W\d_])")
 _PLUS_UNIT = re.compile(r"(\d)\+\s*(?=(?:days?|nights?|months?|mm|°\s*c|%)(?!\w))")
 
 
-def segments(text: str) -> list[tuple[str, str]]:
-    """(segment, context) pairs: a paragraph, a list item with its lead line, a table row with header and title.
+def segments(text: str) -> list[tuple[str, str, int]]:
+    """(segment, context, line number): a paragraph, a list item with its lead line, a table row with header and title.
 
     The running numbers of a list, of a table's rows and of a list written in one line are left out (CHG-1320).
     """
-    out: list[tuple[str, str]] = []
+    out: list[tuple[str, str, int]] = []
     lead = ""
     header: Optional[str] = None
     title = ""
     row = 0
-    for raw in normalise(text).splitlines():
+    for at, raw in enumerate(normalise(text).splitlines()):
         line = _PLUS_UNIT.sub(r"\1 ", raw.strip())
         if not line:
             header = None
@@ -311,16 +311,16 @@ def segments(text: str) -> list[tuple[str, str]]:
             else:
                 row += 1
                 line = re.sub(rf"^\|\s*#?{row}[.)]?\s*\|", "| |", line)
-            out.append((line, " ".join((line, header, title))))
+            out.append((line, " ".join((line, header, title)), at))
             continue
         header = None
         entries = [int(m.group(1)) for m in _INLINE_NUMBER.finditer(line)]
         if len(entries) > 2 and entries == list(range(1, len(entries) + 1)):  # the 1 stays: it may open a list item
             line = _INLINE_NUMBER.sub(lambda m: m.group(0) if m.group(1) == "1" else "", line)
         if _LIST_ITEM.match(line):
-            out.append((_LIST_NUMBER.sub("", line), f"{line} {lead}"))
+            out.append((_LIST_NUMBER.sub("", line), f"{line} {lead}", at))
             continue
-        out.append((line, line))
+        out.append((line, line, at))
         lead = line
     return out
 
@@ -457,7 +457,8 @@ def attribution_errors(text: str, facts: Iterable[Fact], free: Iterable[float],
                        units: Iterable[str] = (), *,
                        measure_units: Optional[dict[str, str]] = None,
                        quoted: Iterable[tuple[float, str]] = (), written: Iterable[str] = (),
-                       limits: frozenset[tuple[int, int]] = frozenset()) -> tuple[list[str], list[str]]:
+                       limits: frozenset[tuple[int, int]] = frozenset(),
+                       spots: Optional[list[tuple[int, str, int]]] = None) -> tuple[list[str], list[str]]:
     """(numbers that fail, one message per failure) for a written reply.
 
     Args:
@@ -469,6 +470,8 @@ def attribution_errors(text: str, facts: Iterable[Fact], free: Iterable[float],
         written: The write-ups code wrote in this conversation; numbers in lines or sentences copied from them pass
             (CHG-1320).
         limits: The ranges the tools state as their own limits, as (lowest, highest) (CHG-1320).
+        spots: Filled with where each failed number stands: (line of ``text``, number, how many times that number has
+            been written in the line up to there) (CHG-1324).
     """
     facts = list(facts)
     free = list(free)
@@ -487,7 +490,15 @@ def attribution_errors(text: str, facts: Iterable[Fact], free: Iterable[float],
     places = sorted({p for f in facts for p in f.places if p}, key=len, reverse=True)
     bad: list[str] = []
     messages: list[str] = []
-    for segment, context in segments(text):
+
+    def fail(message: str) -> None:
+        bad.append(token)
+        messages.append(message)
+        if spots is not None:
+            spots.append((line, token, sum(m.group(0) == token for m in NUMBER.finditer(scrubbed)
+                                             if m.start() <= match.start())))
+
+    for segment, context, line in segments(text):
         named_measures = {slug for slug, anchor in anchors.items() if anchor.named_in(context)}
         # A written threshold may belong to a measure the segment names or mentions ("heavy rain days (20 mm or
         # more)" for very heavy rain days).
@@ -553,18 +564,15 @@ def attribution_errors(text: str, facts: Iterable[Fact], free: Iterable[float],
                 candidates = [f for f in candidates if not f.label.startswith("% change")
                               and (multiplier or not f.label.startswith("times "))]
             if not candidates:
-                bad.append(token)
-                messages.append(f"{token} {unit} is not in any tool result." if unit
-                                else f"{token} is not in any tool result.")
+                fail(f"{token} {unit} is not in any tool result." if unit else f"{token} is not in any tool result.")
                 continue
             # CHG-1219 (C1b): a number written next to a period must be a value for that period.
             period = paired.get(position)
             if period is not None:
                 same = [f for f in candidates if f.period in (None, period)]
                 if not same:
-                    bad.append(token)
-                    messages.append(f"{token} is a value for {candidates[0].period}, not for {period}: "
-                                    f"\"{segment.strip()[:90]}\".")
+                    fail(f"{token} is a value for {candidates[0].period}, not for {period}: "
+                         f"\"{segment.strip()[:90]}\".")
                     continue
                 candidates = same
             # CHG-1219 (C1a): a number written with a unit must be a value of a measure published in that unit.
@@ -573,9 +581,8 @@ def attribution_errors(text: str, facts: Iterable[Fact], free: Iterable[float],
                 if not fitting:
                     owner = candidates[0]
                     what = anchors[owner.measure].name if owner.measure in anchors else "its measure"
-                    bad.append(token)
-                    messages.append(f"{token} {unit}: {token} is a value of {what}, which is in "
-                                    f"{measure_units[owner.measure]}, not {unit}.")
+                    fail(f"{token} {unit}: {token} is a value of {what}, which is in "
+                         f"{measure_units[owner.measure]}, not {unit}.")
                     continue
                 candidates = fitting
             if any((not named_measures or f.measure is None or f.measure in named_measures
@@ -584,10 +591,9 @@ def attribution_errors(text: str, facts: Iterable[Fact], free: Iterable[float],
                 continue
             if _versus(scrubbed, position, candidates, facts, named_places):
                 continue
-            bad.append(token)
             owner = candidates[0]
             where = ", ".join(sorted(owner.places)) or "another result"
             what = anchors[owner.measure].name if owner.measure in anchors else "another measure"
-            messages.append(f"{token} is the value of {what} for {where}, not of what this sentence names: "
-                            f"\"{segment.strip()[:90]}\".")
+            fail(f"{token} is the value of {what} for {where}, not of what this sentence names: "
+                 f"\"{segment.strip()[:90]}\".")
     return bad, messages

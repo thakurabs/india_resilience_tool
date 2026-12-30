@@ -820,12 +820,6 @@ def test_removing_risk_sentences_does_not_excuse_other_problems(bundle: Path) ->
     assert answer.text.startswith("Sorry, I could not write a checked reply") and answer.unverified_numbers == ["999"]
 
 
-def test_remove_sentences_drops_emptied_list_items() -> None:
-    from india_resilience_tool.assistant.agent import remove_sentences
-    text = "Intro.\n\n- Kishanganj is at high flood risk.\n- Patna rises.\n\nEnd."
-    assert remove_sentences(text, ["- Kishanganj is at high flood risk."]) == "Intro.\n\n- Patna rises.\n\nEnd."
-
-
 # ----- CHG-1194: when no tool ran, the send-back lets the model call one ----------------------------------------
 def test_numbers_without_a_tool_result_are_sent_back_with_tools(bundle: Path) -> None:
     # Regression guard for P0-02.4: values written from memory were sent back with tools off; the model apologised
@@ -934,14 +928,6 @@ def test_the_users_time_words_are_named_in_the_disclosure(bundle: Path) -> None:
     assert not any("end of century" in line for line in other)
 
 
-def test_sentences_with_failed_numbers() -> None:
-    from india_resilience_tool.assistant.agent import sentences_with_numbers
-    text = "मैं सलाह नहीं दे सकता। IRT 1-इन-100-वर्ष बाढ़ दिखाता है। Days above 35 °C rise."
-    assert sentences_with_numbers(text, ["100"]) == ["IRT 1-इन-100-वर्ष बाढ़ दिखाता है।"]
-    assert sentences_with_numbers(text, ["35"]) == ["Days above 35 °C rise."]
-    assert sentences_with_numbers("It has 1000 days. Or 2.100 mm.", ["100"]) == []
-
-
 def test_a_reply_without_tool_results_keeps_its_sentences_that_pass(bundle: Path) -> None:
     # CHG-1210 (b), regression guard for PD-10: an advice decline with a Hindi-script threshold failed twice and
     # ended in "Sorry"; now the sentence holding the failed number is removed and the decline is shown.
@@ -949,7 +935,7 @@ def test_a_reply_without_tool_results_keeps_its_sentences_that_pass(bundle: Path
     agent, _ = _agent(bundle, [decline, decline])
     answer = agent.ask("निकासी के लिए क्या सुझाव हैं?")
     assert answer.text == "मैं निकासी पर सलाह नहीं दे सकता।" and not answer.unverified_numbers
-    step = next(s for s in answer.trace if s["step"] == "check" and s.get("attempt") == 4)
+    step = next(s for s in answer.trace if s["step"] == "check" and s.get("attempt") == 3)
     assert step["removed_sentences"] == ["IRT 1-इन-100-वर्ष बाढ़ का क्षेत्र दिखाता है।"]
     assert agent.messages[-1]["content"] == "मैं निकासी पर सलाह नहीं दे सकता।"
     # Every sentence holding a failed number: nothing passes, so the reply is still the apology.
@@ -971,26 +957,8 @@ def test_the_fallback_removes_only_the_sentences_that_fail_on_their_own(bundle: 
     answer = agent.ask(PD11_QUESTION)
     assert "forcing level" in answer.text and "very high emissions future" in answer.text
     assert "8.5 days" not in answer.text and not answer.unverified_numbers
-    step = next(s for s in answer.trace if s["step"] == "check" and s.get("attempt") == 4)
+    step = next(s for s in answer.trace if s["step"] == "check" and s.get("attempt") == 3)
     assert step["removed_sentences"] == ["SSP5-8.5 does not add 8.5 days of heat."]
-
-
-def test_the_fallback_still_removes_every_failed_number_when_the_rest_fails(bundle: Path, monkeypatch) -> None:
-    # CHG-1255: when the sentences kept by the narrow removal still fail together (a failure that depends on a
-    # neighbouring sentence), the earlier wide removal follows, so no reply ends worse than it did before.
-    agent, _ = _agent(bundle, [PD11_REPLY, PD11_REPLY])
-    real = agent.problems
-
-    def problems(text: str, outcomes: list, **kwargs):
-        if "forcing level" in text and "very high emissions future" in text:  # the narrow removal's text, failing
-            return ["8.5"], ["fails only together"]
-        return real(text, outcomes, **kwargs)
-
-    monkeypatch.setattr(agent, "problems", problems)
-    answer = agent.ask(PD11_QUESTION)
-    assert answer.text == "I'd gently correct that."
-    wide = next(s for s in answer.trace if s["step"] == "check" and s.get("attempt") == 5)
-    assert len(wide["removed_sentences"]) == 3
 
 
 def test_a_row_value_in_a_code_note_stays_tied_to_its_row(bundle: Path, monkeypatch) -> None:
@@ -2921,3 +2889,159 @@ def test_the_cutoffs_of_a_screen_that_cannot_run_are_still_the_users(bundle: Pat
     assert agent.problems(reply, [])[0] == ["90", "20"]
     agent.take(outcome)
     assert agent.problems(reply, [])[0] == []
+
+
+# ----- CHG-1324: a reply that fails twice is shown without the parts that fail ----------------------------------------
+def _failing_twice(bundle: Path, reply: str, *, tools: bool = True):
+    """(answer, agent) for a turn whose draft and rewrite are both ``reply``: after Nagpur's profile (50 -> 80 days) and
+    the ranking of Alpha (Akola 120, Wardha 110, Nagpur 100), or with no tool result."""
+    results = make_reply(tool_calls=[_call("place_profile", place="Nagpur"),
+                                     _call("rank_places", measure=SLUG, area="Alpha")])
+    agent, _ = _agent(bundle, [*([results] if tools else []), reply, reply])
+    return agent.ask("Nagpur heat, and rank Alpha"), agent
+
+
+def _shown(answer) -> str:
+    return answer.text.split("\n\n**Based on**")[0]
+
+
+def test_only_the_sentence_that_fails_is_left_out_and_the_reader_is_told(bundle: Path) -> None:
+    # 39 of 1,231 recorded turns lost the whole reply, most over one calculated number ("That is 60 percent more").
+    from india_resilience_tool.assistant.agent import LEFT_OUT_NOTE
+    kept = "Extreme heat days in Nagpur rise from 50 to 80 days. Akola has the most, 120 days."
+    answer, agent = _failing_twice(bundle, kept.replace(" Akola", " That is 60 percent more. Akola"))
+    assert _shown(answer) == kept and agent.messages[-1]["content"] == kept
+    assert LEFT_OUT_NOTE in answer.notes and not answer.unverified_numbers
+    check = [s for s in answer.trace if s["step"] == "check"][-1]
+    assert check["removed_sentences"] == ["That is 60 percent more."] and not check["problems"]
+
+
+@pytest.mark.parametrize("rows", [
+    "| Rank | District | Days |\n|---|---|---|\n| 1 | Akola | 999 |\n| 2 | Wardha | 110 |",
+    "1. Akola 999\n2. Wardha 110\n3. Nagpur 100"])
+def test_a_table_or_ranking_with_a_wrong_row_goes_whole_with_its_lead(bundle: Path, rows: str) -> None:
+    # Without its first row the ranking would start at Wardha. Code shows its own checked table under the reply.
+    answer, _ = _failing_twice(bundle, "Akola is the hottest district of Alpha, with 120 days a year.\n\nThe ranking:"
+                                       f"\n\n{rows}\n\nThese are climate-model projections.")
+    assert _shown(answer) == ("Akola is the hottest district of Alpha, with 120 days a year.\n\n"
+                              "These are climate-model projections.")
+    assert len(answer.tables) == 2
+
+
+def test_the_code_findings_stand_in_for_an_opening_that_fails(bundle: Path) -> None:
+    # Live: "11 of 49 districts exceed 180 days" was refused; "Those 11 are: ..." after it was right and worth showing.
+    rest = "Akola has 120 days, Wardha 110 and Nagpur 100, all of them projections from climate models."
+    findings = ("For Nagpur, Alpha, 4 of 4 headline hazards have published values. Values rise for Daytime heat, "
+                "Drought, Outdoor heat stress.\n\n**Akola (Alpha)** leads at 120 days/year. 3 of 3 published districts "
+                "had values.")
+    answer, agent = _failing_twice(bundle, "**Heat in Alpha**\n\nNamaste. Nagpur will have 999 hot days by then. "
+                                           f"{rest}")
+    assert _shown(answer) == f"**Heat in Alpha**\n\nNamaste.\n\n{findings}\n\n{rest}"
+    assert agent.messages[-1]["content"] == _shown(answer)
+    # With no tool result there are no findings; what passes is better than an apology.
+    assert _failing_twice(bundle, "Namaste. Nagpur will have 999 hot days by then. Ask me about any district.",
+                          tools=False)[0].text == "Namaste.\n\nAsk me about any district."
+
+
+def test_an_opening_that_only_introduced_a_refused_table_is_replaced_too(bundle: Path) -> None:
+    # Live: the reply began at "Caveats:" once its table and the line above it had gone.
+    rest = ("The top three are close to each other, so their exact order is uncertain, and all of these are averages "
+            "from climate models, not observations of any one year.")
+    table = "| District | Days |\n|---|---|\n| Akola | 999 |"
+    answer, _ = _failing_twice(bundle, f"The hottest districts of Alpha are:\n\n{table}\n\n{rest}")
+    assert _shown(answer).startswith("For Nagpur, Alpha") and _shown(answer).endswith(f"had values.\n\n{rest}")
+
+
+def test_a_reply_that_loses_most_of_its_words_gives_way_to_the_code_findings(bundle: Path) -> None:
+    from india_resilience_tool.assistant.agent import LEFT_OUT_NOTE
+    answer, _ = _failing_twice(bundle, "Here is what I found for you. Nagpur has 999 hot days, and Wardha has 998 and "
+                                       "Akola has 997 of them. It is hot.")
+    assert answer.text.startswith("For Nagpur, Alpha") and LEFT_OUT_NOTE not in answer.notes
+    assert any("did not pass the number checks" in note for note in answer.notes)
+
+
+def test_code_gives_a_result_whose_values_were_all_left_out(bundle: Path) -> None:
+    # Live, sea level "in feet": both lines with values went ("296.2 mm (~0.97 ft)") and the reply had none left.
+    opening = "Extreme heat days in Nagpur rise from 50 to 80 days, as the climate models project them."
+    answer, agent = _failing_twice(bundle, f"{opening} In Alpha the top is 120 days, or 17.1 weeks.")
+    assert _shown(answer).startswith(f"{opening}\n\nFrom IRT's data:\n\n**Akola (Alpha)** leads at 120 days/year.")
+    assert agent.messages[-1]["content"] == _shown(answer)
+    # Nagpur's own values are still in the text, so that finding is not repeated.
+    assert "headline hazards" not in _shown(answer)
+
+
+def test_a_number_that_failed_beside_its_place_cannot_pass_once_the_place_is_cut(bundle: Path) -> None:
+    # 120 is Akola's value. Read alone, the last sentence names no place and passes.
+    answer, _ = _failing_twice(bundle, "All the models show more hot days for this district and the state around it. "
+                                       "Nagpur has 999 hot days. The highest value there is 120 days.")
+    assert _shown(answer) == ("All the models show more hot days for this district and the state around it.\n\n"
+                              "From IRT's data:\n\n**Akola (Alpha)** leads at 120 days/year. 3 of 3 published "
+                              "districts had values.")
+
+
+def test_a_reply_is_never_lost_over_its_layout(bundle: Path) -> None:
+    # A note begins with its title; it was refused twice for that and replaced by the code findings (r3b PD-03).
+    from india_resilience_tool.assistant.agent import LEAD_PROBLEM, LEFT_OUT_NOTE
+    note = "**Heat in Nagpur**\n\nExtreme heat days rise from 50 to 80 days."
+    answer, _ = _failing_twice(bundle, note)
+    assert _shown(answer) == note and LEFT_OUT_NOTE not in answer.notes
+    assert [s["problems"] for s in answer.trace if s["step"] == "check"] == [[LEAD_PROBLEM]] * 2
+
+
+def test_an_honest_limit_stays_when_the_sentence_after_it_is_cut(bundle: Path) -> None:
+    # r6a PD-10: the whole paragraph went, so the user was not told that IRT has no landslide measure.
+    limit = "मैं भूस्खलन के बारे में कुछ नहीं बता सकता — IRT में कोई landslide measure नहीं है।"
+    flagged = (" IRT केवल heat और rain जैसे climate hazard measures publish करता है; "
+               "इसमें कोई overall risk score भी नहीं हैं।")
+    assert _shown(_failing_twice(bundle, limit + flagged, tools=False)[0]) == limit
+
+
+def test_a_cut_off_rewrite_is_not_shown_in_part(bundle: Path) -> None:
+    from india_resilience_tool.assistant.llm import ModelReply
+    text = "Extreme heat days in Nagpur rise from 50 to 80 days. That is 60 percent more. Akola has"
+    agent, _ = _agent(bundle, [make_reply(tool_calls=[_call("place_profile", place="Nagpur")]), text,
+                               ModelReply(text=text, seconds=0.0, stop_reason="length")])
+    assert agent.ask("Nagpur heat?").text.startswith("For Nagpur, Alpha")
+
+
+def test_reply_parts_give_the_text_back_and_keep_tables_and_rankings_whole() -> None:
+    from india_resilience_tool.assistant.checks import reply_parts
+    text = ("**Heat**\n\nNamaste. Thane has 37.0 vs. 33.8 before, e.g. in May! Compare:\n| Place | Days |\n|---|---|\n"
+            "| Pune | 3.0 |\n\n**Top two:**\n1. Khagaria 90.7\n\n2. Saharsa 86.8\n   (tied)\n- Kota: 7 days. More than "
+            "before.\n")
+    parts = reply_parts(text)
+    assert "".join(part.text for part in parts) == text
+    assert [(part.kind, part.text.strip()) for part in parts if part.kind != "break"] == [
+        ("heading", "**Heat**"), ("sentence", "Namaste."), ("sentence", "Thane has 37.0 vs. 33.8 before, e.g. in May!"),
+        ("lead", "Compare:"), ("block", "| Place | Days |\n|---|---|\n| Pune | 3.0 |"), ("lead", "**Top two:**"),
+        ("block", "1. Khagaria 90.7\n\n2. Saharsa 86.8\n   (tied)"), ("item", "- Kota: 7 days."),
+        ("item", "More than before.")]
+    assert reply_parts("") == []
+
+
+def test_a_cut_takes_what_hangs_on_it_and_nothing_else() -> None:
+    from india_resilience_tool.assistant.checks import cut_whole, reply_parts, without_parts
+    text = ("Kota has 67.5 days.\n\n**Days**\n\nThe list:\n- 7.5 in Pune. Low.\n- 7 in Thane.\n\n**Nights**\n\n"
+            "**A. B.** C.")
+    parts = reply_parts(text)
+
+    def left(*cut: str) -> str:
+        return without_parts(parts, cut_whole(parts, {k for k, part in enumerate(parts) if part.text.strip() in cut}))
+
+    # An item goes with its first sentence; a heading and a lead stay while something under them does.
+    assert left("- 7.5 in Pune.") == text.replace("- 7.5 in Pune. Low.\n", "\n")
+    item = "- **Moderate.** All are within 8 days. So their order is uncertain."
+    own = reply_parts(item)
+    assert without_parts(own, cut_whole(own, {1})) == "- **Moderate.** So their order is uncertain."
+    # Both items gone: their lead and their heading go, the next heading does not. "67.5" is not touched by "7" (B15).
+    assert left("- 7.5 in Pune.", "- 7 in Thane.") == "Kota has 67.5 days.\n\n**Nights**\n\n**A. B.** C."
+    # No stray bold marks when a cut ends inside them.
+    assert left("**A.").endswith("**Nights**\n\nB. C.")
+
+
+def test_the_number_check_says_where_each_number_failed() -> None:
+    from india_resilience_tool.assistant.attribution import Fact, attribution_errors
+    spots: list = []
+    text = "Kota has 12 days.\n\nKota has 99 days, not 99.5 or 99."
+    bad, _ = attribution_errors(text, [Fact(12.0, None, frozenset({"kota"}), "value")], [], {}, spots=spots)
+    assert bad == ["99", "99.5", "99"] and spots == [(2, "99", 1), (2, "99.5", 1), (2, "99", 2)]

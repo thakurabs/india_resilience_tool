@@ -93,7 +93,7 @@ def page() -> str:
 TEMPLATE = """<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Ask IRT agent review</title>
-<meta name="claude:search" content="The full Ask IRT code review as a page to read on a phone: the bugs fixed so far, every open bug in order of impact with a possible fix, seven new bugs, and the review's sections on speed, duplicate code, simpler code and best practice. White page with a yellow block and a bar of open bugs at the top; each table row is a card on a small screen. Also: bug list, audit report, code review report.">
+<meta name="claude:search" content="The full Ask IRT code review as a page to read on a phone: the bugs fixed so far, every open bug in order of impact with a possible fix, the new bugs, and the review's sections on speed, duplicate code, simpler code and best practice. White page with a yellow block and a bar of open bugs at the top; each table row is a card on a small screen. Also: bug list, audit report, code review report.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700&display=swap">
 <style>

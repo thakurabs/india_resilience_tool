@@ -67,10 +67,14 @@ user message
      generation limit fails (CHG-1241); a context warning is traced at 95% of the window
        fail once  -> sent back (tools may run only when none ran in the turn, CHG-1194; the tool list is always sent,
                      so that the server need not read the conversation again, CHG-1316)
-       fail twice -> sentences with flagged risk wording are removed; when no tool ran, first only the sentences
-                     that fail the number check on their own, then any sentence holding a failed number (CHG-1255);
-                     the rest is checked again; otherwise the code-written findings are shown (a failing reply is
-                     never shown)
+       fail twice -> only what failed is left out, whether a tool ran or not (CHG-1324): the number check says where
+                     each number failed; a sentence or list item goes alone, a table or numbered list whole, a heading
+                     when nothing under it is left; what is left is checked again in full (a failing reply is never
+                     shown)
+                       opening gone            -> the code-written findings take its place
+                       all values of a result  -> its finding is added after the reply
+                       over half of the words  -> only the findings are shown (with none, what passes is shown)
+                     a note says that part was left out; a layout problem alone never discards a reply
   -> code appends the "Based on" disclosures and the notes under the reply
   (an unexpected error fails that turn only: the conversation continues and the trace keeps the traceback, CHG-1242;
    every logged turn carries the commit, uncommitted-change flag, prompt hash and model digest, CHG-1243)

@@ -31,13 +31,14 @@ from india_resilience_tool.assistant.about import RECORDS, TGN_URL
 from india_resilience_tool.assistant.charts import MAX_BARS, turn_charts
 from india_resilience_tool.assistant.place_aliases import CITY_ALIASES
 from india_resilience_tool.assistant.attribution import (Fact, attribution_errors, build_anchors, code_numbers,
-                                                         digits, normalise, plain_line, unit_key, unit_pattern,
-                                                         value_claims)
+                                                         close, digits, normalise, numbers_in, plain_line, unit_key,
+                                                         unit_pattern, value_claims)
 from india_resilience_tool.assistant.catalogue import (DEFAULTS, FUTURE_ONLY_NOTES, PERIOD_MAX_NOTE, PROFILE_BLANK_NOTES,
                                                        PROFILE_HEADLINES, PROFILE_ROW_NOTES, SCENARIO_LABELS,
                                                        selection_words, yearly_models_match_published)
-from india_resilience_tool.assistant.checks import (analysis_claim_errors, explain_scenarios, explain_terms,
-                                                    hard_jargon, strip_bracketed_codes, unsupported_claims)
+from india_resilience_tool.assistant.checks import (analysis_claim_errors, cut_whole, explain_scenarios, explain_terms,
+                                                    hard_jargon, part_at, reply_parts, strip_bracketed_codes,
+                                                    unsupported_claims, without_parts)
 from india_resilience_tool.assistant.context import (DEFAULT, MODEL, USER, Choice, named_periods,
                                                     named_scenarios, quote_in, statistic_named)
 from india_resilience_tool.assistant.planner import Plan
@@ -77,6 +78,13 @@ CONTEXT_WARN_AT = 0.95
 #: CHG-1241: what a reply cut off at the generation limit is sent back with.
 CUT_OFF_PROBLEM = ("Your reply was cut off at the length limit: write a shorter reply (under about 150 words; a table "
                    "only if it is needed).")
+#: C2 (user, 2026-12-23): two or three sentences first, then tables and lists. The only problem that is about form, so
+#: a reply is sent back for it once but never thrown away (CHG-1324).
+LEAD_PROBLEM = ("Lead with two or three plain sentences that answer the question; put the table or list after them.")
+#: CHG-1324: the note under a reply that is shown without the parts that failed the checks, and how often what is left
+#: is checked again for a failure a cut exposed.
+LEFT_OUT_NOTE = "Check: part of the written reply was left out because it could not be checked against IRT's data."
+MAX_CUTS = 4
 #: CHG-1205: characters per token for the history estimate; JSON with numbers runs about 3-4 for Qwen, so 3 is
 #: the cautious end (the estimate errs towards shrinking early).
 CHARS_PER_TOKEN = 3.0
@@ -727,9 +735,7 @@ class ToolAgent:
             problems.append(f"The user asked about {' and '.join(sorted(asked))}; give the values for that period, "
                             "or say plainly why another period is shown.")
         if text and not text.lstrip().startswith(("Sorry",)) and _LEADS_WITH_BLOCK.match(text):
-            # C2 (user, 2026-12-23): two or three sentences first, then tables and lists.
-            problems.append("Lead with two or three plain sentences that answer the question; put the table or list "
-                            "after them.")
+            problems.append(LEAD_PROBLEM)
         problems += self.assistant._wording_problems(text)
         problems += self._unpublished_claims(text)  # CHG-1286
         problems += self._group_gap_claims(text, outcomes)  # CHG-1303
@@ -741,9 +747,10 @@ class ToolAgent:
                 problems += analysis_claim_errors(text, outcome.result)
         return bad, problems
 
-    def _number_errors(self, text: str, facts: Iterable[Fact], allowed: Iterable[float] = ()
-                       ) -> tuple[list[str], list[str]]:
-        """(numbers that fail, one message per failure) for model-written text, against this conversation."""
+    def _number_errors(self, text: str, facts: Iterable[Fact], allowed: Iterable[float] = (),
+                       spots: Optional[list[tuple[int, str, int]]] = None) -> tuple[list[str], list[str]]:
+        """(numbers that fail, one message per failure) for model-written text, against this conversation; ``spots`` is
+        filled with where they stand (``attribution_errors``)."""
         # CHG-1225: where the reply names an SSP scenario, a bare 4.5 or 8.5 is part of that name ("the 8.5 is the
         # forcing level, not 8.5 °C"); persona run 3 removed correct explanations (r3a, r3b PD-11). CHG-1320: with
         # "°C" only when the user wrote that number apart from the name ("so India will be 8.5 degrees warmer?"), so
@@ -755,7 +762,7 @@ class ToolAgent:
         apart = set(NUMBER_RE.findall(re.sub(r"(?i)\bssp\s*\d\s*[-\u2010-\u2015]?\s*\d\.\d", " ", self._user_words())))
         return attribution_errors(text, facts, [*self.allowed, *allowed, *named], self.anchors, self.value_units,
                                   measure_units=self.measure_units, written=self.documents, limits=self.tool_limits,
-                                  quoted=[*self.quoted, *((x, "°c") for x in named if str(x) in apart)])
+                                  quoted=[*self.quoted, *((x, "°c") for x in named if str(x) in apart)], spots=spots)
 
     def _text_problems(self, text: str, facts: Iterable[Fact] = (), allowed: Iterable[float] = ()) -> list[str]:
         """The reply checks for model-written words code shows inside its own output (CHG-1240: write-up titles).
@@ -818,40 +825,74 @@ class ToolAgent:
         step(self._check_step(2, text, bad, problems))
         if not problems:
             return explain_terms(explain_scenarios(text)), [], []
-        # CHG-1193 (3): on the final attempt, sentences the risk check flags are removed instead of failing the turn
-        # (P0-04.1: a Hinglish caveat flagged twice ended in "Sorry"). The rest is checked again in full.
-        flagged = unsupported_claims(text)
-        if flagged:
-            kept = remove_sentences(text, flagged)
-            bad, problems = self.problems(kept, outcomes, cut_off=cut)
-            step({**self._check_step(3, kept, bad, problems), "removed_sentences": flagged})
-            if not problems:
+        if problems == [LEAD_PROBLEM]:
+            return explain_terms(explain_scenarios(text)), [], []
+        # CHG-1324: leave out only what failed, whether a tool ran or not. Before, that was done only when none had, and
+        # 39 of 1,231 recorded turns lost the whole reply over a sentence or its layout. What is left is checked again
+        # in full; a reply that fails is never shown.
+        start, rest, left_out = self._without_failures(text)
+        kept = "\n\n".join(part for part in (start, rest) if part)
+        findings = list(dict.fromkeys(o.finding for o in outcomes if o.error is None and o.finding))
+        if findings and 2 * _word_count(kept) < _word_count(text):
+            kept = ""  # little is left: the code-written findings answer better
+        if kept and left_out:
+            still_bad, left = self.problems(kept, outcomes, cut_off=cut)
+            step({**self._check_step(3, kept, still_bad, left), "removed_sentences": left_out})
+            if left in ([], [LEAD_PROBLEM]):
+                if start is not None:  # the opening went, and the answer with it: the findings give it
+                    kept = "\n\n".join(part for part in (start, *findings, rest) if part)
+                elif gone := self._findings_left_out(kept, left_out, outcomes):
+                    kept = "\n\n".join([kept, "From IRT's data:", *gone])
                 self.messages[-1] = {"role": "assistant", "content": kept}
                 return explain_terms(explain_scenarios(kept)), [], []
-            text = kept
-        # CHG-1210 (b): with no tool result in this turn there are no code-written findings to show, so the
-        # sentences holding numbers that failed are removed and the rest is checked again in full (PD-10: two
-        # advice declines with a threshold written in Hindi script ended in "Sorry"). Removing a sentence adds no
-        # claim; with tool results the code findings are shown instead, as before.
-        # CHG-1255: first remove only the sentences that fail the check on their own. A failed number's digits also
-        # appear in sentences that pass (g1q PD-11: one "8.5 °C" removed the scenario's name "SSP5-8.5" and the
-        # correct explanation of the 8.5, three turns running; 51 of 111 recorded removals passed on their own). If
-        # the rest still fails (a failure that depends on a neighbouring sentence), every sentence holding a failed
-        # number is removed, as before, so no reply ends worse than it did; a reply that fails is never shown.
-        if bad and not any(o.error is None and o.result is not None for o in outcomes):
-            holding = sentences_with_numbers(text, bad)
-            failing = [s for s in holding if self.problems(s, outcomes)[1]]
-            removals = [failing, holding] if failing and failing != holding else [holding]
-            for attempt, removal in enumerate(removals, start=4):
-                kept = remove_sentences(text, removal)
-                if not (kept and removal):
-                    continue
-                bad, problems = self.problems(kept, outcomes, cut_off=cut)
-                step({**self._check_step(attempt, kept, bad, problems), "removed_sentences": removal})
-                if not problems:
-                    self.messages[-1] = {"role": "assistant", "content": kept}
-                    return explain_terms(explain_scenarios(kept)), [], []
         return "", bad, problems
+
+    def _findings_left_out(self, kept: str, left_out: list[str], outcomes: list[ToolOutcome]) -> list[str]:
+        """The code-written findings of the results whose values all stood in the parts left out (live, sea level in
+        feet: both lines with a value went, "296.2 mm (~0.97 ft)", and the reply had none left; CHG-1324)."""
+        def gives(text: str, facts: list[Fact]) -> bool:
+            own = normalise(text)
+            written = {n for n in numbers_in(own) if "." in n}
+            written |= {n for _, n, _ in value_claims(own, unit_pattern(self.value_units))}
+            return any(close(float(n.replace(",", "")), fact.value, "." not in n) for n in written for fact in facts)
+
+        cut = "\n".join(left_out)
+        return list(dict.fromkeys(o.finding for o in outcomes if o.error is None and o.finding and gives(cut, o.facts)
+                                  and not gives(kept, o.facts)))
+
+    def _without_failures(self, text: str) -> tuple[Optional[str], str, list[str]]:
+        """(start, rest, parts left out): ``text`` without the parts that fail the number or wording checks (CHG-1324).
+
+        ``start`` is None while the opening stays. The opening holds the answer (a greeting of up to three words aside);
+        when it goes, ``start`` is what stood before it, such as a title, and ``rest`` what followed, so that the
+        code-written findings can take its place.
+
+        The number check says where each number failed, so a correct sentence with the same digits stays (CHG-1255), and
+        a number that failed beside the name of its place cannot pass once that name is cut. A cut can expose another
+        failure, so what is left is read again.
+        """
+        parts, out = reply_parts(text), set()
+        for _ in range(MAX_CUTS):
+            kept = [k for k in range(len(parts)) if k not in out]
+            rest = [parts[k] for k in kept]
+            body = "".join(part.text for part in rest)
+            spots: list[tuple[int, str, int]] = []
+            self._number_errors(body, self.facts, spots=spots)
+            failed = {part_at(rest, line, lambda own, number=number: numbers_in(normalise(own)).count(number), nth)
+                      for line, number, nth in spots} - {None}
+            if self.assistant._wording_problems(body):
+                failed |= {k for k, part in enumerate(rest) if self.assistant._wording_problems(part.text)}
+            if not failed:
+                break
+            out |= {kept[k] for k in failed}
+        left_out = [parts[k].text.strip() for k in sorted(out)]
+        out = cut_whole(parts, out)
+        opening = next((k for k, part in enumerate(parts) if part.kind not in ("break", "heading")
+                        and _word_count(part.text) > 3), None)
+        if opening not in out:
+            return None, without_parts(parts, out), left_out
+        return (without_parts(parts[:opening], {k for k in out if k < opening}),
+                without_parts(parts[opening:], {k - opening for k in out if k >= opening}), left_out)
 
     def _answer(self, text: str, bad: list[str], problems: list[str], outcomes: list[ToolOutcome],
                 trace: list[dict[str, Any]], started: float, *, turn_start: int, question: str) -> Answer:
@@ -876,6 +917,8 @@ class ToolAgent:
                 # copied on the next turn (P0-04.3, Qwen). CHG-1190: the user's message stays, or an answer to a
                 # clarifying question is lost (P0-12.2 "CG", GPT-OSS).
                 del self.messages[turn_start + 1:]
+        elif text and next((s for s in reversed(trace) if s["step"] == "check"), {}).get("removed_sentences"):
+            notes.append(LEFT_OUT_NOTE)
         documents = list(dict.fromkeys(o.document for o in ran if o.document))
         if documents:
             # CHG-1224: a write-up is shown as code wrote it, after the model's lead-in, and stays in the history.
@@ -2859,32 +2902,8 @@ def _numeric_leaves(value: Any) -> list[float]:
     return []
 
 
-#: Sentence ends, including the Devanagari danda (CHG-1210).
-_SENTENCE_ENDS = re.compile(r"(?<=[.!?\u0964])\s+|\n+")
-
-
-def sentences_with_numbers(text: str, numbers: list[str]) -> list[str]:
-    """The sentences of ``text`` that contain one of ``numbers`` (as the number check reports them; CHG-1210).
-
-    A number is matched whole ("100" is not found in "1000" or "2.100").
-    """
-    wanted = {n.replace(",", "") for n in numbers}
-    found = []
-    for sentence in _SENTENCE_ENDS.split(text or ""):
-        plain = sentence.replace(",", "")
-        if sentence.strip() and any(re.search(rf"(?<![\d.]){re.escape(n)}(?![\d]|\.\d)", plain) for n in wanted):
-            found.append(sentence.strip())
-    return found
-
-
-def remove_sentences(text: str, sentences: list[str]) -> str:
-    """``text`` without ``sentences``; list items and lines left empty are dropped (CHG-1193)."""
-    for sentence in sentences:
-        if sentence:
-            text = text.replace(sentence, "")
-    lines = [line.rstrip() for line in text.splitlines()]
-    lines = [line for line in lines if not re.fullmatch(r"\s*(?:[-*\u2022]|\d+[.)])?\s*", line) or not line.strip()]
-    return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
+def _word_count(text: str) -> int:
+    return sum(bool(re.search(r"\w", word)) for word in text.split())
 
 
 def make_reply(text: str = "", tool_calls: Optional[list[dict[str, Any]]] = None) -> ModelReply:
