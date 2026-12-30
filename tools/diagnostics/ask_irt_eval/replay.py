@@ -101,6 +101,7 @@ def replay(fixture: dict[str, Any]) -> dict[str, dict[str, Any]]:
             agent.hear(turn["user"])
             agent.messages.append({"role": "user", "content": turn["user"]})
             outcomes = []
+            agent.scenario_asked = agent.turns  # CHG-1327: a recorded write-up is written again, not asked about
             for call in turn["tools"]:
                 outcome = agent.run_tool(call["name"], call["arguments"], turn["user"])
                 outcomes.append(outcome)

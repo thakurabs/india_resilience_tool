@@ -480,13 +480,22 @@ published, naming the state of a district given in its place ("Banda" is a distr
 searched every state instead; CHG-1263: a write-up's ordering sentence names every place tied at the value shown, and
 leaves a district out of it when its own blocks are also listed ("Among the five blocks, ..."), where it had named the
 first maximum and ordered the district against its blocks; CHG-1264: `write_up` refuses a place listed twice, and a
-one-place board note says how to cover one district and its blocks (a memo with `rank_blocks`, or the district and
+one-place board note says how to cover one district and its blocks (a memo with `ranking`, or the district and
 its blocks by id); refused before with only the place limit, the model had listed the district twice; CHG-1265
 (user, 2026-12-27, an exception to CHG-1211's no-Hindi-script rule for this check): the risk check reads Hindi-script
 declines ("न कोई overall risk score", "overall risk score नहीं देता"), so the reviewed not-published sentence in Hindi no
 longer ends a first turn in "Sorry"; "risk नहीं बढ़ेगा" and "risk कम नहीं है" remain claims; CHG-1266: the write-up instruction's example lead-in names
 the format written ("Here is the memo you asked for."), after a memo was introduced as "the board note you asked
-for"; CHG-1267: `change_over_time` gives each period's % change and multiple of the 1990-2010 value for amounts and
+for"; CHG-1327 (review B5, B10, B39 and B41; formats approved by the user on 2026-12-30): `write_up` takes `scenario`
+"both" and writes one note with a part for each scenario; when a call gives no scenario although another than IRT's
+standard one is in play (the user's words name it, or an earlier result was computed for it alone), it goes back to the
+model once a turn, and otherwise the reply says that the standard choice was used; a scenario read from everyday wording
+("worst case") is said to be the assistant's reading, and one IRT does not publish ("SSP3-7.0") is named as such; the
+direction of a measure, the monsoon limit of the longest dry spell and same-name notes are passed on, the first two
+inside the note as well, because it is pasted elsewhere; places the user did not name share one line; `ranking` (before:
+`rank_blocks`) lists the places of a board note, or the blocks of a memo's district, in rank order, ordered by code; and
+a note written again in the same reply for the same places, measures and period replaces the first when it covers its
+scenario; CHG-1267: `change_over_time` gives each period's % change and multiple of the 1990-2010 value for amounts and
 counts (days, events, months, mm; not °C or ratios, not where the reference is zero), and the number check takes a %
 change only written with "%" and a multiple only followed by a multiplier ("times", "guna"); asked whether heatwave
 days double, the model had computed "228" itself and the reply was refused; CHG-1269: data results carry

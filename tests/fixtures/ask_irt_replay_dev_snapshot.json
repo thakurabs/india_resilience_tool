@@ -218,12 +218,15 @@
  },
  "r4a-PD-04.5.draft2": {
   "problems": [
+   "order",
    "risk_wording"
   ],
   "unverified": []
  },
  "r4a-PD-04.5.draft3": {
-  "problems": [],
+  "problems": [
+   "order"
+  ],
   "unverified": []
  },
  "r4a-PD-04.6.draft1": {
@@ -690,7 +693,9 @@
   "unverified": []
  },
  "r4b-PD-04.6.draft2": {
-  "problems": [],
+  "problems": [
+   "order"
+  ],
   "unverified": []
  },
  "r4b-PD-04.7": {

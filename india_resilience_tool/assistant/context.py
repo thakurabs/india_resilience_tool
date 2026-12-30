@@ -221,6 +221,19 @@ _SCENARIO_CODES: dict[str, re.Pattern] = {
     "ssp585": re.compile(r"\bssp\s*5\s*-?\s*8\.?5\b|\bssp585\b|\brcp\s*8\.?5\b", re.IGNORECASE),
     "ssp245": re.compile(r"\bssp\s*2\s*-?\s*4\.?5\b|\bssp245\b|\brcp\s*4\.?5\b", re.IGNORECASE),
 }
+#: IRT's own names for the two scenarios, as every reply writes them.
+_SCENARIO_NAMES: dict[str, re.Pattern] = {
+    "ssp585": re.compile(r"\bvery high[- ]emissions?\b", re.IGNORECASE),
+    "ssp245": re.compile(r"\bintermediate[- ]emissions?\b", re.IGNORECASE),
+}
+
+
+def written_scenarios(text: str) -> set[str]:
+    """The scenarios ``text`` names by their code or by IRT's own name for them (CHG-1327). Everyday wording is a reading,
+    not a name: "the worst case", "our plants have high emissions" (``named_scenarios`` takes both as SSP5-8.5)."""
+    return {s for s, code in _SCENARIO_CODES.items() if code.search(text) or _SCENARIO_NAMES[s].search(text)}
+
+
 _QUOTE_MARKS = str.maketrans({"\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"', "\u2013": "-", "\u2014": "-"})
 
 

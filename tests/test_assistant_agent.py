@@ -1601,8 +1601,8 @@ def test_template_sentences_read_the_table() -> None:
     def place(name, ref, fut):
         return wu.PlaceSeries(name, name, [wu.Series("Heat-stress days in the sun (30 °C and above)", "days",
                                                      {"1990-2010": ref, "2040-2060": fut}, {"2040-2060": fut - ref})])
-    note = wu.board_note("Plants", [place("A", 249.0, 271.5), place("B", 112.7, 157.2), place("C", 249.0, 280.0)],
-                         "ssp245", "2040-2060", ["5.4", "4.2"])
+    note = wu.board_note("Plants", {"ssp245": [place("A", 249.0, 271.5), place("B", 112.7, 157.2),
+                                               place("C", 249.0, 280.0)]}, "2040-2060", ["5.4", "4.2"])
     assert "Under intermediate emissions (SSP2-4.5), by 2040-2060 compared with 1990-2010" in note
     assert "rise at all three places, by between 22.5 and 44.5 days a year" in note
     assert "The largest increase is at B (+44.5 days a year); the highest level is at C (280.0 days a year)." in note
@@ -1614,11 +1614,11 @@ def test_template_sentences_read_the_table() -> None:
 
 def test_citizen_card_words_small_changes_and_split_models() -> None:
     from india_resilience_tool.assistant import write_up as wu
-    card = wu.citizen_card("Rain", wu.PlaceSeries("Kamrup Metro, Assam", "Kamrup Metro", [
+    card = wu.citizen_card("Rain", {"ssp245": wu.PlaceSeries("Kamrup Metro, Assam", "Kamrup Metro", [
         wu.Series("Wettest day of the year", "mm", {"1990-2010": 80.7, "2040-2060": 90.8}, {"2040-2060": 10.1},
                   {"2040-2060": "21 of 24"}),
         wu.Series("Very heavy rain days", "days", {"1990-2010": 54.3, "2040-2060": 55.3}, {"2040-2060": 1.0},
-                  {"2040-2060": "16 of 24"})]), "ssp245", "2040-2060")
+                  {"2040-2060": "16 of 24"})])}, "2040-2060")
     assert "about 91 mm by 2040-2060, up from about 81 in 1990-2010 (+10). 21 of 24 climate models" in card
     assert "Very heavy rain days stay about the same" in card and "The models are split (16 of 24" in card
     assert "|" not in card and "what you should decide" in card
@@ -2036,13 +2036,13 @@ def test_write_up_ordering_names_every_tie_and_leaves_out_a_district_listed_with
     banda = place("Banda", 11.2, 141.6, holds=True)
     blocks = [place("Bisanda", 10.9, 144.6, block=True), place("Baberu", 11.2, 144.3, block=True),
               place("Kamasin", 11.24, 144.5, block=True)]
-    note = wu.board_note("Annex", [banda, *blocks], "ssp245", "2020-2040", ["5.1"])
+    note = wu.board_note("Annex", {"ssp245": [banda, *blocks]}, "2020-2040", ["5.1"])
     assert ("Among the three blocks, the largest increase is at Baberu and Kamasin (+11.2 days a year each); the "
             "highest level is at Bisanda (144.6 days a year).") in note
     assert "| Banda | 130.4 → 141.6 (+11.2) |" in note  # the district stays in the table
-    mixed = wu.board_note("Annex", [banda, blocks[0], place("Hamirpur", 9.0, 130.0)], "ssp245", "2020-2040", ["5.1"])
+    mixed = wu.board_note("Annex", {"ssp245": [banda, blocks[0], place("Hamirpur", 9.0, 130.0)]}, "2020-2040", ["5.1"])
     assert "Leaving out Banda, whose blocks are also listed, the largest increase is at Bisanda" in mixed
-    plain = wu.board_note("Annex", [place("A", 2.0, 10.0), place("B", 1.0, 12.0)], "ssp245", "2020-2040", ["5.1"])
+    plain = wu.board_note("Annex", {"ssp245": [place("A", 2.0, 10.0), place("B", 1.0, 12.0)]}, "2020-2040", ["5.1"])
     assert "The largest increase is at A (+2.0 days a year); the highest level is at B (12.0 days a year)." in plain
 
 
@@ -2054,9 +2054,9 @@ def test_write_up_marks_a_district_listed_with_its_own_blocks(bundle: Path, monk
     _write_blocks(bundle)
     seen = {}
     real = wu.board_note
-    def spy(title, places, *args, **kwargs):
-        seen.update({p.short: (p.is_block, p.holds_listed_blocks) for p in places})
-        return real(title, places, *args, **kwargs)
+    def spy(title, parts, *args, **kwargs):
+        seen.update({p.short: (p.is_block, p.holds_listed_blocks) for places in parts.values() for p in places})
+        return real(title, parts, *args, **kwargs)
     monkeypatch.setattr(wu, "board_note", spy)
     agent, _ = _agent(bundle, [])
     _said(agent, "a note on Nagpur district, its blocks N1 and N2, and Wardha")
@@ -2075,7 +2075,7 @@ def test_write_up_refuses_a_place_listed_twice_and_says_how_to_cover_one_distric
     assert twice == "Nagpur, Alpha is listed twice; give each place once."
     one = agent.run_tool("write_up", {"format": "board_note", "places": ["alpha|nagpur"], "measures": [SLUG]}).error
     assert one == ("board_note compares 2-10 places. For one district and its blocks, use format memo with "
-                   "rank_blocks true (one measure), or list the district and its blocks by id (find_places gives "
+                   "ranking true (one measure), or list the district and its blocks by id (find_places gives "
                    "them).")
     assert agent.run_tool("write_up", {"format": "board_note", "places": ["alpha|nagpur", "alpha|wardha"],
                                        "measures": [SLUG]}).error is None
@@ -3045,3 +3045,299 @@ def test_the_number_check_says_where_each_number_failed() -> None:
     text = "Kota has 12 days.\n\nKota has 99 days, not 99.5 or 99."
     bad, _ = attribution_errors(text, [Fact(12.0, None, frozenset({"kota"}), "value")], [], {}, spots=spots)
     assert bad == ["99", "99.5", "99"] and spots == [(2, "99", 1), (2, "99.5", 1), (2, "99", 2)]
+
+
+# ----- CHG-1327 (review B39, B10, B5): a write-up's scenario, warnings and rankings ---------------------------------------
+def _note(agent: ToolAgent, *places: str, kind: str = "board_note", **arguments):
+    return agent.run_tool("write_up", {"format": kind, "places": list(places) or ["alpha|nagpur", "alpha|wardha"],
+                                       "measures": [SLUG], **arguments})
+
+
+def _agent_said(bundle: Path, words: str) -> ToolAgent:
+    agent, _ = _agent(bundle, [])
+    _said(agent, words)
+    return agent
+
+
+def test_a_write_up_for_both_scenarios_is_one_note_with_a_part_for_each(bundle: Path) -> None:
+    # B39: four of the five wrong notes were for users who wanted both, which no argument of the tool could say.
+    agent, _ = _agent(bundle, [])
+    _said(agent, "one note on Nagpur and Wardha with both scenarios, please, for 2040-2060")
+    note = _note(agent, scenario="both", period="2040-2060", title="Depots", ranking=True)
+    assert note.error is None and note.payload["covers"] == ("intermediate emissions (SSP2-4.5) and very high emissions "
+                                                             "(SSP5-8.5), 2040-2060")
+    first, second = note.document.split("Under very high emissions (SSP5-8.5), by 2040-2060")
+    assert "Under intermediate emissions (SSP2-4.5), by 2040-2060" in first and "50.0 → 80.0 (+30.0)" in first
+    assert "50.0 → 95.0 (+45.0)" in second and "80.0" not in second.split("|---|---|")[1].splitlines()[1]
+    assert "1. Wardha (90.0); 2. Nagpur (80.0)." in first and "1. Wardha (105.0); 2. Nagpur (95.0)." in second
+    for once in ("**Depots**", "not a risk score", "Source: India Resilience Tool"):
+        assert note.document.count(once) == 1, once
+    assert note.pass_on == []  # both published scenarios are there and the user named the period: nothing was chosen
+    memo = _note(agent, "alpha|nagpur", kind="memo", scenario="both").document
+    assert memo.count("| 1990-2010 (reference) |") == 2 and memo.count("*Purpose:*") == 1
+    card = _note(agent, "alpha|nagpur", kind="citizen_card", scenario="both").document
+    assert "- Under intermediate emissions (SSP2-4.5): days at or above 35 °C are projected to be about 80" in card
+    assert "- Under very high emissions (SSP5-8.5): days at or above 35 °C are projected to be about 95" in card
+    assert "- These figures are for the whole of Nagpur, Alpha.\n" in card
+
+
+@pytest.mark.parametrize("unpublished", ["worst case", "ssp370", "SSP1-2.6", ["ssp245", "ssp585"]])
+def test_a_write_up_refuses_a_scenario_irt_does_not_publish(bundle: Path, unpublished) -> None:
+    # B5: "worst case" and "ssp370" gave a note for intermediate emissions, without a word.
+    agent, _ = _agent(bundle, [])
+    _said(agent, "a board note on Nagpur and Wardha")
+    note = _note(agent, scenario=unpublished)
+    assert note.document is None and note.error.startswith("scenario must be ssp245") and '"both"' in note.error
+    for written in ("SSP5-8.5", "ssp 585"):
+        assert "very high emissions (SSP5-8.5)" in _note(agent, scenario=written).document
+
+
+def test_a_write_up_says_when_the_user_named_a_scenario_irt_does_not_publish(bundle: Path) -> None:
+    # Live 2026-12-30 (Qwen): "Board note: Anand and Kheda, aridity ratio, SSP3-7.0 please" got both published scenarios and
+    # no word about SSP3-7.0; the tool's choices cannot hold it, so no refusal said so.
+    from india_resilience_tool.assistant.agent import unpublished_scenarios
+    agent, _ = _agent(bundle, [])
+    words = "Board note: Nagpur and Wardha, SSP3-7.0 please."
+    _said(agent, words)
+    note = agent.run_tool("write_up", {"format": "board_note", "places": ["alpha|nagpur", "alpha|wardha"],
+                                       "measures": [SLUG], "scenario": "both"}, words)
+    assert note.pass_on[0] == ("IRT does not publish SSP3-7.0, only intermediate emissions (SSP2-4.5) and very high "
+                               "emissions (SSP5-8.5).")
+    assert unpublished_scenarios("ssp126, SSP 1-1.9 or RCP 2.6. Or SSP3-7.0.") == ["SSP1-2.6", "SSP1-1.9", "RCP2.6", "SSP3-7.0"]
+    assert unpublished_scenarios("SSP2-4.5, ssp585, RCP8.5, SSP5\u20118.5, 3.70 crore and plot SSP12") == []
+
+
+def test_a_write_up_says_when_the_scenario_and_period_were_irts_choice(bundle: Path) -> None:
+    # B39: 82 of 87 recorded notes written without a scenario did not say that it was IRT's choice.
+    call = _call("write_up", format="board_note", places=["alpha|nagpur", "alpha|wardha"], measures=[SLUG])
+    agent, model = _agent(bundle, [make_reply(tool_calls=[call]), "Here is the board note you asked for."])
+    under = agent.ask("A board note on Nagpur and Wardha, please.").text.split("**Based on**", 1)[1]
+    assert ("- No time period was chosen for this result, so it uses IRT's standard choice: 2040-2060.\n"
+            "- No emissions scenario was chosen for this result, so it uses IRT's standard choice: intermediate "
+            "emissions (SSP2-4.5).") in under
+    told = json.loads(next(m for m in model.calls[1] if m["role"] == "tool")["content"])
+    assert "your call gave none, so it covers IRT's standard one" in told["instruction"]
+    # Named by the user: nothing to say. Chosen by the model: its reading.
+    _said(agent, "under SSP5-8.5 by 2060-2080")
+    named = _note(agent, scenario="ssp585", period="2060-2080")
+    assert named.pass_on == [] and "standard one" not in named.payload["instruction"]
+    fresh, _ = _agent(bundle, [])
+    _said(fresh, "Nagpur and Wardha if emissions stay very bad")
+    assert any(line.startswith("The assistant read your question as SSP5-8.5") for line in _note(fresh, scenario="ssp585").pass_on)
+    # Everyday wording is a reading, also where it looks like a name (live 2026-12-30, inkling: a note for SSP5-8.5, and no
+    # word that this was its reading).
+    for words, said in (("Our plants have high emissions. A note on Nagpur and Wardha.", True), ("the worst case for both", True),
+                        ("under very high emissions", False), ("RCP 8.5 please", False)):
+        lines = _note(_agent_said(bundle, words + " Nagpur, Wardha"), scenario="ssp585").pass_on
+        assert any(line.startswith("The assistant read your question as SSP5-8.5") for line in lines) is said, words
+    # A memo's table has every period: only its ranking is for one.
+    from test_assistant_loop import _write_blocks
+    _write_blocks(bundle)
+    memos, _ = _agent(bundle, [])
+    _said(memos, "a memo on Nagpur under SSP2-4.5")
+    assert _note(memos, "alpha|nagpur", kind="memo", scenario="ssp245").pass_on == []
+    assert _note(memos, "alpha|nagpur", kind="memo", scenario="ssp245", ranking=True).pass_on == [
+        "The blocks are ranked for 2040-2060, IRT's standard choice: no time period was chosen."]
+    assert _note(memos, "alpha|nagpur", kind="memo", scenario="ssp245", ranking=True, period="2060-2080").pass_on[0] \
+        .startswith("The assistant read your question as 2060-2080 for the time period")
+
+
+def test_a_write_up_asks_the_model_which_scenario_when_the_conversation_holds_another(bundle: Path) -> None:
+    # B39, regression guard for r8b-PD-11 turn 5 ("provide the very high emissions figures ... and draft a short note") and
+    # r6b-PD-11 turn 7 ("this note omits the SSP2-4.5 figures"): both got a note for one scenario, never named as a choice.
+    agent = _agent_said(bundle, "This omits the SSP5-8.5 figures. One note on Nagpur and Wardha with both scenarios.")
+    asked = _note(agent)
+    assert asked.document is None and "very high emissions (SSP5-8.5) came up in this conversation" in asked.error
+    assert asked.error.endswith("Call write_up again and give one: ssp585 or both if the user wants that in it, otherwise "
+                                "ssp245, IRT's standard choice.") and "?" not in asked.error  # a question went on to the user
+    # Code never switches the scenario, and asks once a turn: a note is not lost over it.
+    again = _note(agent)
+    assert "intermediate emissions" in again.document and any("standard choice" in line for line in again.pass_on)
+    assert _note(_agent_said(bundle, "SSP5-8.5?"), scenario="both").error is None  # given: nothing to ask
+    agent.turns += 1
+    assert _note(agent).error == asked.error
+
+    # The user's words do not have to name it: an earlier result for that scenario alone says the same ("sabse kharab
+    # halat"). Both shown side by side, as change_over_time does when not told otherwise, does not.
+    hinglish = _agent_said(bundle, "Nagpur aur Wardha: sabse kharab halat mein?")
+    assert hinglish.run_tool("change_over_time", {"place": "alpha|nagpur", "measure": SLUG}).error is None
+    assert _note(hinglish).error is None and hinglish.scenarios_seen == ["ssp245"]
+    hinglish.turns += 1
+    assert hinglish.run_tool("compare_places", {"places": ["alpha|nagpur", "alpha|wardha"], "measures": [SLUG],
+                                                "scenario": "ssp585"}).error is None
+    restored, _ = _agent(bundle, [])
+    restored.import_state(json.loads(json.dumps(hinglish.export_state())))
+    assert "came up in this conversation" in _note(restored).error
+    both = _agent_said(bundle, "Nagpur aur Wardha, dono scenario ke saath ek note")  # code cannot read "dono"
+    assert _note(both, scenario="both").error is None
+    both.turns += 1
+    assert "came up in this conversation" in _note(both, "alpha|akola", kind="memo").error
+
+
+def test_the_model_is_told_what_its_write_up_left_open_and_a_new_one_replaces_it(bundle: Path) -> None:
+    # Live 2026-12-30: 3 of 24 notes came without the ranking the user had asked for, and nobody said so.
+    call = dict(format="board_note", places=["alpha|nagpur", "alpha|wardha"], measures=[SLUG])
+    agent, _ = _agent(bundle, [])
+    _said(agent, "a short note on Nagpur and Wardha, dono scenario, ranked")
+    told = agent.run_tool("write_up", call)
+    assert "intermediate emissions" in told.document and any("standard choice" in line for line in told.pass_on)
+    assert ("again for it unless the user asked for another scenario or both (your call gave none, so it covers IRT's "
+            "standard one) or a rank order (ranking true adds it): the new one then replaces it.") in told.payload["instruction"]
+    assert "unless" not in agent.run_tool("write_up", {**call, "scenario": "ssp585", "ranking": True}).payload["instruction"]
+    card = {**call, "format": "citizen_card", "places": ["alpha|nagpur"], "scenario": "ssp245"}
+    assert "unless" not in agent.run_tool("write_up", card).payload["instruction"]  # a card holds no ranking
+    from test_assistant_loop import _write_blocks
+    _write_blocks(bundle)
+    memos = _agent_said(bundle, "memos on Nagpur and its block N1")
+    offered = [_note(memos, place, kind="memo", scenario="ssp245").payload["instruction"].count("ranking true")
+               for place in ("alpha|nagpur", "alpha|nagpur|n1")]
+    assert offered == [1, 0]  # IRT has nothing below a block to rank
+
+    def titles(*calls: dict) -> list[str]:
+        replies = [*(make_reply(tool_calls=[_call("write_up", **{**call, "title": f"Note {i}", **c})])
+                     for i, c in enumerate(calls, start=1)), "Here is the note."]
+        text = _agent(bundle, replies)[0].ask("A note on Nagpur and Wardha, please.").text
+        return [line.strip("*") for line in text.splitlines() if line.startswith("**Note")]
+
+    assert titles({}, {"scenario": "ssp585"}) == ["Note 2"]  # the scenario was left open
+    assert titles({"scenario": "ssp245"}, {"scenario": "both"}) == ["Note 2"]  # covered by the new one
+    assert titles({"scenario": "ssp245"}, {"scenario": "ssp245", "ranking": True}) == ["Note 2"]
+    assert titles({"scenario": "ssp245"}, {"scenario": "ssp585"}) == ["Note 1", "Note 2"]  # asked for one by one
+    assert titles({"period": "2020-2040"}, {"period": "2040-2060"}) == ["Note 1", "Note 2"]
+    assert titles({}, {"measures": [DROUGHT]}) == ["Note 1", "Note 2"]
+    # The replaced note's same-name line, given once in a conversation, is not lost with it.
+    replies = [make_reply(tool_calls=[_call("write_up", **{**call, "places": ["alpha|akola", "alpha|nagpur"], **c})])
+               for c in ({}, {"scenario": "ssp585"})]
+    under = _agent(bundle, [*replies, "Here is the note."])[0].ask("A note on Akola and one more.").text.split("**Based on**")[1]
+    assert under.count("Akola is also the name of a district in Beta") == 1 and "standard choice: inter" not in under
+
+
+def test_a_title_that_names_another_scenario_gives_way(bundle: Path) -> None:
+    agent, _ = _agent(bundle, [])
+    _said(agent, "a note on Nagpur and Wardha")
+    note = _note(agent, title="Depots under SSP5-8.5")
+    assert note.document.startswith("**Climate hazard screening: days at or above 35 °C**")
+    assert "names another emissions scenario" in note.payload["title_note"]
+    assert _note(agent, title="Depots under SSP5-8.5", scenario="ssp585").document.startswith("**Depots under SSP5-8.5**")
+    assert _note(agent, title="Depots, SSP2-4.5", scenario="both").document.startswith("**Climate hazard screening")
+
+
+def test_a_write_up_passes_on_the_warnings_of_its_values(bundle: Path) -> None:
+    # B10: the direction (16 recorded notes) and the monsoon limit (13) were neither in the note nor under it.
+    import dataclasses
+    agent, _ = _agent(bundle, [])
+    agent.catalogue[SLUG] = dataclasses.replace(agent.catalogue[SLUG], higher_is_worse=False)
+    _said(agent, "Nagpur and Wardha")
+    places = ["alpha|nagpur", "alpha|wardha"]
+    note = agent.run_tool("write_up", {"format": "board_note", "places": places, "measures": [SLUG, DROUGHT],
+                                       "ranking": True})
+    direction = "For days at or above 35 °C, a lower value means more of the hazard."
+    assert note.document.count(direction) == 1
+    assert "**Rank order, 2040-2060: days at or above 35 °C, lowest first:** 1. Nagpur (80.0); 2. Wardha (90.0)." in note.document
+    assert "It cannot show dry breaks during the monsoon" in note.document  # in short, because the note is pasted elsewhere
+    assert sum("dry breaks during the monsoon, which are shorter" in line for line in note.pass_on) == 1
+    memo, card = (agent.run_tool("write_up", {"format": kind, "places": places[:1], "measures": [slug]})
+                  for kind, slug in (("memo", SLUG), ("citizen_card", DROUGHT)))
+    assert "intermediate emissions (SSP2-4.5); a lower value means more of the hazard\n" in memo.document
+    assert "dry breaks during the monsoon" in card.document.split("**What this cannot tell you:**")[1]
+    plain = agent.run_tool("write_up", {"format": "board_note", "places": places, "measures": [OUTDOOR]})
+    assert "lower value" not in plain.document and "monsoon" not in plain.document + str(plain.pass_on)
+
+
+def test_a_write_ups_own_reading_does_not_use_up_a_same_name_note(bundle: Path) -> None:
+    # B10: the inner results gave the note, which is given once in a conversation, and nobody saw it.
+    line = "Akola is also the name of a district in Beta; these values are for Akola, Alpha"
+    agent, _ = _agent(bundle, [])
+    _said(agent, "a note on Akola and one more district")
+    assert _note(agent, "alpha|akola", "alpha|nagpur", "gamma|x").error  # a call that fails has shown nothing
+    assert sum(text.startswith(line) for text in _note(agent, "alpha|akola", "alpha|nagpur").pass_on) == 1
+    assert not any(text.startswith(line) for text in _note(agent, "alpha|akola", "alpha|nagpur").pass_on)
+    from test_assistant_loop import _write_blocks
+    _write_blocks(bundle, extra=(("Akola", "A1", 90.0), ("Akola", "A2", 91.0)))
+    ranked, _ = _agent(bundle, [])
+    _said(ranked, "a memo on Akola with its blocks ranked")
+    assert any(text.startswith(line) for text in _note(ranked, "alpha|akola", kind="memo", ranking=True).pass_on)
+
+
+def test_places_the_user_did_not_name_are_one_line(bundle: Path) -> None:
+    agent, _ = _agent(bundle, [])
+    _said(agent, "a note on the three districts of Alpha")
+    lines = _note(agent, "alpha|nagpur", "alpha|wardha", "alpha|akola").pass_on
+    assert [line for line in lines if "named in your messages" in line] == [
+        "Nagpur, Wardha and Akola are not places named in your messages: they are the assistant's reading of the places "
+        "you meant."]
+    _said(agent, "Nagpur and Wardha I mean")
+    assert "Akola, Alpha is not a place named in your messages: it is the assistant's reading of the place you meant." in \
+        _note(agent, "alpha|nagpur", "alpha|wardha", "alpha|akola").pass_on
+
+
+def test_a_ranking_asked_for_is_in_the_write_up_or_the_model_is_told_why_not(
+        bundle: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Found with B10: 14 of 16 recorded notes ignored the ranking they were asked for, without a word.
+    from test_assistant_loop import _write_blocks
+    _write_blocks(bundle, extra=(("Akola", "A1", 90.0), ("Akola", "A2", 91.0), *(("Wardha", f"W{i}", 60.0 + i) for i in
+                                                                               range(2, 26))))
+    agent, _ = _agent(bundle, [])
+    _said(agent, "Nagpur with N1, N2, N3 and Wardha and Akola")
+    note = _note(agent, "alpha|nagpur", "alpha|nagpur|n1", "alpha|nagpur|n2", rank_blocks=True)  # the name before CHG-1327
+    assert "**Blocks, 2040-2060: days at or above 35 °C, highest first:** 1. N2 (101.0); 2. N1 (100.0)." in note.document
+    alone = _note(agent, "alpha|nagpur", "alpha|nagpur|n1", ranking=True)
+    assert "highest first" not in alone.document and "own block" in alone.payload["ranking"]
+    # A district name two states share ("Aurangabad"): the memo passes the id, so the ranking is there.
+    memo = _note(agent, "alpha|akola", kind="memo", ranking=True)
+    assert "**Blocks, 2040-2060: days at or above 35 °C, highest first:** 1. A2 (91.0); 2. A1 (90.0)." in memo.document
+    assert "**Blocks (20 of 25), 2040-2060:" in _note(agent, "alpha|wardha", kind="memo", ranking=True).document
+    for places, kind, why in ((["alpha|nagpur|n1"], "memo", "below block level"),
+                              (["alpha|nagpur"], "citizen_card", "holds no ranking")):
+        assert why in _note(agent, *places, kind=kind, ranking=True).payload["ranking"]
+    assert "ranking" not in _note(agent, "alpha|nagpur", kind="memo").payload
+    # A ranking that cannot be read is said to be missing; the memo is not lost with it.
+    monkeypatch.setattr(agent, "_rank_places", lambda *_: (_ for _ in ()).throw(FileNotFoundError("no block file")))
+    lost = _note(agent, "alpha|nagpur", kind="memo", ranking=True)
+    assert lost.error is None and "no block file" in lost.payload["ranking"] and "highest first" not in lost.document
+    assert _note(agent, ranking="yes").error == "ranking must be true or false."
+
+
+def test_rank_numbers_are_shared_by_places_equal_as_shown() -> None:
+    from india_resilience_tool.assistant.write_up import rank_line
+    values = [("A", 1.04), ("B", 3.0), ("C", 2.96), ("D", 0.5)]
+    assert rank_line("Blocks, 2040-2060", "Hot nights", values) == (
+        "**Blocks, 2040-2060: hot nights, highest first:** 1. B (3.0); 1. C (3.0); 3. A (1.0); 4. D (0.5).")
+    assert "lowest first:** 1. D (0.5); 2. A (1.0); 3. B (3.0); 3. C (3.0)." in rank_line("X", "Y", values, lowest_first=True)
+
+
+def test_two_write_ups_in_one_reply_are_labelled_by_title_and_share_a_line_once(bundle: Path) -> None:
+    call = dict(format="board_note", places=["alpha|nagpur", "alpha|wardha"], measures=[SLUG])
+    agent, _ = _agent(bundle, [make_reply(tool_calls=[_call("write_up", **call, title="Near", period="2020-2040"),
+                                                      _call("write_up", **call, title="Later", period="2040-2060")]),
+                               "Here are the two notes."])
+    under = agent.ask("Notes on Nagpur and Wardha for 2020-2040 and 2040-2060, please.").text.split("**Based on**", 1)[1]
+    assert under.strip() == ("- No emissions scenario was chosen for this result, so it uses IRT's standard choice: "
+                             "intermediate emissions (SSP2-4.5).")
+    agent, _ = _agent(bundle, [make_reply(tool_calls=[_call("write_up", **call, title="Near", period="2020-2040"),
+                                                      _call("write_up", **{**call, "measures": [DROUGHT]}, title="Dry",
+                                                            period="2020-2040")]), "Here are the two notes."])
+    under = agent.ask("Notes on Nagpur and Wardha for 2020-2040, please.").text.split("**Based on**", 1)[1]
+    assert "- *Near*\n  - No emissions" in under and "- *Dry*\n  - Longest dry spell: Climate models" in under
+    assert under.count("No emissions scenario was chosen") == 1 and "write_up" not in under
+
+
+def test_small_wording_faults_in_write_ups() -> None:
+    from india_resilience_tool.assistant import write_up as wu
+
+    def place(name: str, ref: float, fut: float, models: str = "") -> wu.PlaceSeries:
+        return wu.PlaceSeries(name, name, [wu.Series("Months in drought", "months", {"1990-2010": ref, "2040-2060": fut},
+                                                     {"2040-2060": round(fut - ref, 1)},
+                                                     {"2040-2060": models} if models else {})])
+    note = wu.board_note("T", {"ssp245": [place("A", 1.0, 2.0), place("B", 1.0, 3.0)]}, "2040-2060", [])
+    assert "rise at both places, by between 1.0 and 2.0 months." in note  # "at all two places"
+    same = wu.board_note("T", {"ssp245": [place("A", 1.0, 2.0), place("B", 2.0, 3.0)]}, "2040-2060", [])
+    assert "rise at both places, by 1.0 months." in same  # "by between 1.0 and 1.0"
+    flat = wu.board_note("T", {"ssp245": [place("A", 1.0, 1.0), place("B", 2.0, 2.0)]}, "2040-2060", [])
+    assert "months in drought stay the same, to one decimal, at both places." in flat  # "by between +0.0 and +0.0"
+    # Whole numbers said "about 2 months, up from about 2 (+0)"; and "Only 0 of 21 climate models".
+    card = wu.citizen_card("T", {"ssp245": place("A", 1.6, 1.8, "0 of 21")}, "2040-2060")
+    assert "about 1.8 months by 2040-2060, up from about 1.6 in 1990-2010 (+0.2). None of the 21 climate models shows" in card
+    # No model counts (blocks, longest droughts): the memo's column was there, empty.
+    assert "Models showing" not in wu.memo("T", {"ssp245": place("A", 1.0, 2.0)}, [])
+    assert "| 2040-2060 | 2.0 | +1.0 | 9 of 21 |" in wu.memo("T", {"ssp245": place("A", 1.0, 2.0, "9 of 21")}, [])

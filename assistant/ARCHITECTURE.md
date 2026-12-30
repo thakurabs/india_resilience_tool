@@ -92,7 +92,7 @@ user message
 | `list_measures` | The measure cards (draft wording) by family or id, so the model can match loose wording to a measure | CHG-1216 (B3) |
 | `explain_term` | The reviewed About IRT text and method facts (`about.py`, approved 2026-12-23), each citing the Technical Guidance Note; climate science basics citing the IPCC, the Paris Agreement or MoES, and `outside_basics` for any other general science question | CHG-1222 (B4), CHG-1272 |
 | `read_guidance` | One section of the live Technical Guidance Note as written (snapshot `technical_guidance_note_live.md`), with its citation; no section: the contents | CHG-1271 |
-| `write_up` | A board note, memo or citizen card written by code from the published values (`write_up.py`; formats approved 2026-12-23), shown below the model's one-line lead-in | CHG-1224 (B6) |
+| `write_up` | A board note, memo or citizen card written by code from the published values (`write_up.py`; formats approved 2026-12-23 and 2026-12-30), shown below the model's one-line lead-in; one scenario, or both in one note; on request the places, or a memo's blocks, in rank order | CHG-1224 (B6), CHG-1327 |
 | `screen_places` | Districts or blocks meeting 2-4 user-stated cutoffs on different measures (`ops.screen_metrics`), with a model-by-model count; cutoffs must be numbers the user wrote; blocks of a state or of one district. Over 75 places, the model is sent only the matches and the closest misses (over 75 matches: every name, 15 with values) | CHG-1223 (B5), CHG-1313 |
 
 A measure's reviewed limit (the drought card's monsoon dry breaks) goes with every result that uses it (CHG-1233). A
@@ -122,7 +122,10 @@ the state of a district given in its place (CHG-1262).
    so a better-fitting measure or the river-flood snapshot beside rainfall can be offered (CHG-1269).
 2. **Disclosures are mandatory.** Code writes them and appends them under every reply: selections the user did not
    make, described as left out of the call (CHG-1209); the place used when the user did not name it (CHG-1206);
-   which way a measure runs when a lower value is worse (CHG-1217); coverage and blanks.
+   which way a measure runs when a lower value is worse (CHG-1217); coverage and blanks. A write-up passes on the lines
+   of the results it reads, and those a pasted note needs stand inside it. When it is called without a scenario although
+   another than the standard one is in play, the call goes back to the model once; code never picks the scenario
+   (CHG-1327).
 3. **Declines stay rulings.** Advice, policy judgements, attribution of past events and overall risk scores are
    declined; an advice decline gives the reviewed decline sentence (`explain_term` "advice") and no referrals
    (CHG-1232).

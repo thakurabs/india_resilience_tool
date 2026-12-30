@@ -43,6 +43,8 @@ class Series:
     models: dict[str, str] = field(default_factory=dict)
     lower_is_worse: bool = False
     drought: bool = False
+    #: CHG-1327: a limit of the measure that must travel with a pasted note (``catalogue.WRITE_UP_LIMITS``).
+    limit: str = ""
 
 
 @dataclass
@@ -115,6 +117,15 @@ def _count(n: int) -> str:
     return _NUMBER_WORDS.get(n, str(n))
 
 
+def _all_places(n: int) -> str:
+    return "both places" if n == 2 else f"all {_count(n)} places"
+
+
+def _span(low: float, high: float, show) -> str:
+    """"by between 22.5 and 44.5", or "by 34.7" when the two ends are the same as shown (CHG-1327)."""
+    return f"by {show(low)}" if show(low) == show(high) else f"by between {show(low)} and {show(high)}"
+
+
 def _names(names: list[str]) -> str:
     return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
 
@@ -126,6 +137,25 @@ def _leaders(items: list[tuple[str, float]], unit: str, show) -> str:
     return f"{_names(names)} ({show(best)} {unit}{' each' if len(names) > 1 else ''})"
 
 
+def _direction(series: Iterable[Series]) -> str:
+    """The sentence for the measures where a lower value is worse, as the replies word it (CHG-1217); "" for none."""
+    names = [_lower_first(s.name) for s in series if s.lower_is_worse]
+    return f"For {_names(names)}, a lower value means more of the hazard." if names else ""
+
+
+def rank_line(what: str, measure: str, values: list[tuple[str, float]], *, lowest_first: bool = False,
+              spread: Optional[str] = None) -> str:
+    """Places in rank order on one line: "**Blocks, 2040-2060: hot nights, highest first:** 1. Bisanda (144.6); ...".
+
+    Places equal as shown (one decimal) share a number, as in the ranking tool (CHG-1327: a memo numbered ties 2, 3).
+    """
+    ordered = sorted(values, key=lambda item: round(item[1], 1), reverse=not lowest_first)
+    shown = [round(value, 1) for _, value in ordered]
+    listed = "; ".join(f"{shown.index(round(value, 1)) + 1}. {name} ({_num(value)})" for name, value in ordered)
+    return (f"**{what}: {_lower_first(measure)}, {'lowest' if lowest_first else 'highest'} first:** {listed}."
+            + (f" {spread}" if spread else ""))
+
+
 def source_line(sections: list[str], *, method: bool = True) -> str:
     """The approved source line; with ``method`` it cites the Technical Guidance Note sections."""
     if not method or not sections:
@@ -134,9 +164,8 @@ def source_line(sections: list[str], *, method: bool = True) -> str:
     return f"Source: {SOURCE}; method in IRT's Technical Guidance Note, {marks} ({TGN_URL})."
 
 
-def board_note(title: str, places: list[PlaceSeries], scenario: str, period: str, sections: list[str],
-               not_published: list[str] = ()) -> str:
-    """One paragraph, one small table, three caveat lines and the source line."""
+def _screening(places: list[PlaceSeries], scenario: str, period: str) -> list[str]:
+    """The paragraph and the table of a board note for one scenario."""
     n = len(places)
     sentences = []
     for i, first in enumerate(places[0].series):
@@ -148,13 +177,15 @@ def board_note(title: str, places: list[PlaceSeries], scenario: str, period: str
                 if i == 0 else "")
         if all(v > 0 for v in values):
             verb = "rise" if _plural(first.name) else "rises"
-            text = f"{name} {verb} at all {_count(n)} places, by between {_num(min(values))} and {_num(max(values))} {unit}."
+            text = f"{name} {verb} at {_all_places(n)}, {_span(min(values), max(values), _num)} {unit}."
         elif all(v < 0 for v in values):
-            text = (f"{name} {'fall' if _plural(first.name) else 'falls'} at all {_count(n)} places, by between {_num(abs(max(values)))} and "
-                    f"{_num(abs(min(values)))} {unit}.")
+            text = (f"{name} {'fall' if _plural(first.name) else 'falls'} at {_all_places(n)}, "
+                    f"{_span(abs(max(values)), abs(min(values)), _num)} {unit}.")
+        elif {_signed(v) for v in values} == {"+0.0"}:  # "changes by between +0.0 and +0.0 ratio" (CHG-1327)
+            text = f"{name} {'stay' if _plural(first.name) else 'stays'} the same, to one decimal, at {_all_places(n)}."
         else:
-            text = (f"{name} {'change' if _plural(first.name) else 'changes'} by between {_signed(min(values))} and {_signed(max(values))} {unit} across the "
-                    f"{_count(n)} places.")
+            text = (f"{name} {'change' if _plural(first.name) else 'changes'} {_span(min(values), max(values), _signed)} "
+                    f"{unit} across the {_count(n)} places.")
         sentence = lead + (text if lead else text[:1].upper() + text[1:])
         ordered = [c for c, p in zip(changes, places) if not p.holds_listed_blocks]
         if all(v > 0 for v in values) and len(ordered) > 1:  # as approved: only when every place rises
@@ -173,73 +204,119 @@ def board_note(title: str, places: list[PlaceSeries], scenario: str, period: str
     header = ["Place"] + [f"{s.name} ({s.units}): {REFERENCE} → {period}" for s in places[0].series]
     rows = [[p.label] + [f"{_num(s.values[REFERENCE])} → {_num(s.values[period])} ({_signed(s.changes[period])})"
                          for s in p.series] for p in places]
-    table = "\n".join(["| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
-                      + ["| " + " | ".join(r) + " |" for r in rows])
+    return [" ".join(sentences), "", "| " + " | ".join(header) + " |", "|" + "---|" * len(header),
+            *("| " + " | ".join(r) + " |" for r in rows)]
+
+
+def _rank_order(places: list[PlaceSeries], period: str) -> list[str]:
+    """The places of a board note in rank order, one line per measure, from the values in its table (CHG-1327). A
+    district listed with its own blocks is not ranked against them (CHG-1263)."""
+    ranked = [p for p in places if not p.holds_listed_blocks]
+    if len(ranked) < 2:
+        return []
+    what = f"{'Blocks' if all(p.is_block for p in ranked) else 'Rank order'}, {period}"
+    return [line for i, s in enumerate(places[0].series) for line in (
+        "", rank_line(what, s.name, [(p.short, p.series[i].values[period]) for p in ranked],
+                      lowest_first=s.lower_is_worse))]
+
+
+def board_note(title: str, parts: dict[str, list[PlaceSeries]], period: str, sections: list[str],
+               not_published: Iterable[str] = (), *, ranking: bool = False) -> str:
+    """One paragraph and one small table for each scenario in ``parts`` (one, or both since CHG-1327), with the places
+    in rank order when asked, then three caveat lines and the source line."""
+    body = [line for scenario, places in parts.items() for line in (
+        "", *_screening(places, scenario, period), *(_rank_order(places, period) if ranking else []))]
+    places = next(iter(parts.values()))
+    series = places[0].series
     where = ("the block containing each site" if any(p.is_site for p in places) else "each district or block")
-    extra = " ".join([*(["Drought and dry-spell measures are rainfall-based."] if any(s.drought for s in places[0].series)
-                        else []), *(NOT_PUBLISHED[k] for k in not_published if k in NOT_PUBLISHED)])
+    extra = " ".join([*(["Drought and dry-spell measures are rainfall-based."] if any(s.drought for s in series) else []),
+                      *filter(None, [_direction(series), *(s.limit for s in series)]),
+                      *(NOT_PUBLISHED[k] for k in not_published if k in NOT_PUBLISHED)])
     caveats = ["These are climate hazard measures, not a risk score; they do not include exposure or vulnerability.",
                f"Values are averages for {where}, from climate-model projections (median of the models), not "
                "observations." + (f" {extra}" if extra else ""),
                source_line(sections)]
-    return "\n".join([f"**{title}**", "", " ".join(sentences), "", table, "", *(f"- {c}" for c in caveats)])
+    return "\n".join([f"**{title}**", *body, "", *(f"- {c}" for c in caveats)])
 
 
-def memo(title: str, place: PlaceSeries, scenario: str, period: str, sections: list[str],
-         ranking: Optional[tuple[str, list[tuple[str, float]], Optional[str]]] = None,
-         not_published: list[str] = ()) -> str:
-    """Heading, purpose, a period table for the place, an optional block ranking, what it does not cover, source.
-
-    ``ranking`` is (heading, [(block, value)], spread sentence or None), in the tool's order.
-    """
-    s = place.series[0]
-    lines = [f"**{title}**", "",
-             f"*Purpose:* the projected change in {_lower_first(s.name)} in {place.label}, from the India "
-             "Resilience Tool.", "",
-             f"**{place.short}:** {_lower_first(s.name)}, {SCENARIO_WORDS.get(scenario, scenario)}", "",
-             f"| Period | {s.units.capitalize()} | Change from {REFERENCE} | Models showing an increase |",
-             "|---|---|---|---|"]
-    for p, value in s.values.items():
-        if p == REFERENCE:
-            lines.append(f"| {REFERENCE} (reference) | {_num(value)} | | |")
-        else:
-            lines.append(f"| {p} | {_num(value)} | {_signed(s.changes[p])} | {s.models.get(p, '')} |")
-    if ranking:
-        heading, ranked, spread = ranking
-        listed = "; ".join(f"{i}. {name} ({_num(value)})" for i, (name, value) in enumerate(ranked, start=1))
-        lines += ["", f"**{heading}:** {listed}." + (f" {spread}" if spread else "")]
+def memo(title: str, parts: dict[str, PlaceSeries], sections: list[str], rankings: Optional[dict[str, str]] = None,
+         not_published: Iterable[str] = ()) -> str:
+    """Heading, purpose, then for each scenario in ``parts`` a period table for the place and an optional block ranking
+    (``rankings``: a ``rank_line`` by scenario), what it does not cover, source."""
+    place = next(iter(parts.values()))
+    lines = [f"**{title}**", "", f"*Purpose:* the projected change in {_lower_first(place.series[0].name)} in {place.label}, "
+                                 "from the India Resilience Tool."]
+    for scenario, own in parts.items():
+        s = own.series[0]
+        # CHG-1327: blocks and the longest-drought measures have no model counts; the column was shown empty.
+        counts = [" Models showing an increase |"] if any(s.models.values()) else []
+        lines += ["", f"**{own.short}:** {_lower_first(s.name)}, {SCENARIO_WORDS.get(scenario, scenario)}"
+                  + ("; a lower value means more of the hazard" if s.lower_is_worse else ""), "",
+                  f"| Period | {s.units.capitalize()} | Change from {REFERENCE} |" + "".join(counts),
+                  "|---|---|---|" + "---|" * len(counts)]
+        for p, value in s.values.items():
+            row = (f"| {REFERENCE} (reference) | {_num(value)} | |" if p == REFERENCE else
+                   f"| {p} | {_num(value)} | {_signed(s.changes[p])} |")
+            if counts:
+                row += f" {s.models[p]} |" if s.models.get(p) else " |"
+            lines.append(row)
+        if rankings and rankings.get(scenario):
+            lines += ["", rankings[scenario]]
     cover = ("observed weather, what will happen in a particular year, and plan actions or advice; IRT measures "
              "hazards, not risk.")
-    extra = " ".join(NOT_PUBLISHED[k] for k in not_published if k in NOT_PUBLISHED)
+    extra = " ".join([*filter(None, [place.series[0].limit]),
+                      *(NOT_PUBLISHED[k] for k in not_published if k in NOT_PUBLISHED)])
     lines += ["", f"**What this does not cover:** {cover}" + (f" {extra}" if extra else ""), "",
               f"*{source_line(sections)}* Values are climate-model projections (median of the models)."]
     return "\n".join(lines)
 
 
-def citizen_card(title: str, place: PlaceSeries, scenario: str, period: str, not_published: list[str] = ()) -> str:
-    """Three or four plain bullets, what the card cannot tell, and the source line. No tables, no codes."""
+def _card_bullets(place: PlaceSeries, period: str) -> list[str]:
+    """One plain sentence for each measure of a citizen card."""
     bullets = []
     for s in place.series:
         ref, fut, change = s.values[REFERENCE], s.values[period], s.changes[period]
         unit = "days a year" if s.units == "days" else s.units
+        # CHG-1327: whole numbers said "about 2 months, up from about 2 (+0)" and gave an aridity ratio of 0.6 as 1.
+        small = min(abs(ref), abs(fut)) < 10
+
+        def about(value: float) -> str:
+            return _num(value) if small else f"{value:.0f}".replace("-", "−")
+
         models = s.models.get(period, "")
         agree = ""
         if models and " of " in models:
             k, total = (int(x) for x in models.split(" of "))
             agree = (f" The models are split ({models} show an increase)." if 0.25 <= k / total <= 0.75
                      else f" {k} of {total} climate models show an increase." if k / total > 0.75
-                     else f" Only {k} of {total} climate models show an increase.")
+                     else f" Only {k} of {total} climate models show an increase." if k
+                     else f" None of the {total} climate models shows an increase.")
+        agree += " A lower value means more of the hazard." if s.lower_is_worse else ""
         if ref and abs(change) / abs(ref) < 0.05:
-            bullets.append(f"{s.name} {'stay' if _plural(s.name) else 'stays'} about the same: about {fut:.0f} {unit} by {period}, against {ref:.0f} in "
+            bullets.append(f"{s.name} {'stay' if _plural(s.name) else 'stays'} about the same: about {about(fut)} {unit} by {period}, against {about(ref)} in "
                            f"{REFERENCE}.{agree}")
         else:
             word = "up" if change > 0 else "down"
-            bullets.append(f"{s.name} {'are' if _plural(s.name) else 'is'} projected to be about {fut:.0f} {unit} by {period}, {word} from about "
-                           f"{ref:.0f} in {REFERENCE} ({'+' if change > 0 else '−'}{abs(change):.0f}).{agree}")
-    bullets.append(f"These figures are for the whole of {place.label}, under {SCENARIO_WORDS.get(scenario, scenario)}.")
+            bullets.append(f"{s.name} {'are' if _plural(s.name) else 'is'} projected to be about {about(fut)} {unit} by {period}, {word} from about "
+                           f"{about(ref)} in {REFERENCE} ({'+' if change > 0 else '−'}{about(abs(change))}).{agree}")
+    return bullets
+
+
+def citizen_card(title: str, parts: dict[str, PlaceSeries], period: str, not_published: Iterable[str] = ()) -> str:
+    """Three or four plain bullets, for each scenario in ``parts``, what the card cannot tell, and the source line. No
+    tables, no codes."""
+    place = next(iter(parts.values()))
+    bullets: list[str] = []
+    for scenario, own in parts.items():
+        words = SCENARIO_WORDS.get(scenario, scenario)
+        sentences = _card_bullets(own, period)
+        bullets += [f"Under {words}: {_lower_first(b)}" for b in sentences] if len(parts) > 1 else sentences
+    bullets.append(f"These figures are for the whole of {place.label}"
+                   + ("." if len(parts) > 1 else f", under {SCENARIO_WORDS.get(next(iter(parts)), next(iter(parts)))}."))
     cannot = ("what will happen in any particular year, conditions on your own street or plot, or what you should "
               "decide.")
-    extra = " ".join(NOT_PUBLISHED[k] for k in not_published if k in NOT_PUBLISHED)
+    extra = " ".join([*filter(None, (s.limit for s in place.series)),
+                      *(NOT_PUBLISHED[k] for k in not_published if k in NOT_PUBLISHED)])
     return "\n".join([f"**{title}**", "", *(f"- {b}" for b in bullets), "",
                       f"**What this cannot tell you:** {cannot}" + (f" {extra}" if extra else ""), "",
                       f"*{source_line([], method=False)}*"])

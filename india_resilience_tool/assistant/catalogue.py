@@ -120,6 +120,12 @@ PROFILE_ROW_NOTES: dict[str, str] = {
     "spi6_max_spell_lt_minus1": PERIOD_MAX_NOTE,
     "spi12_max_spell_lt_minus1": PERIOD_MAX_NOTE,
 }
+#: CHG-1327: the same limit in short, for inside a write-up, which is pasted where the notes above do not follow.
+WRITE_UP_LIMITS: dict[str, str] = {
+    "pr_consecutive_dry_days_lt1mm": (
+        "The longest dry spell of the year falls in the dry season. It cannot show dry breaks during the monsoon, and a "
+        "small change in it does not mean that drought stays the same."),
+}
 #: Sea level blank inland. User decision 2026-12-17 (S1, CHG-1162): states the published rule (metric card: units
 #: within 1 km of the coastline) instead of "not on the coast", which read wrongly for Kolkata on the tidal Hooghly.
 #: Earlier wording (2026-12-13) replaced the district-only text of CHG-1039 for inland blocks such as Satyavedu.

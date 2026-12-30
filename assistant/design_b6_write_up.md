@@ -2,7 +2,7 @@
 
 Status: **approved by the user 2026-12-23** (formats as drafted; ordering sentences kept; English only for now;
 source line as written); built as CHG-1224 (`india_resilience_tool/assistant/write_up.py`, `write_up` tool). Phase 1
-B6 (`assistant/design_n2_phase1.md` §3). As built, each series is fetched through the `change_over_time` and
+B6 (`assistant/design_n2_phase1.md` §3); extended on 2026-12-30 as CHG-1327 (last section). As built, each series is fetched through the `change_over_time` and
 `rank_places` tools (the same published values), and the ordering sentence appears only when every place rises.
 
 ## Why
@@ -110,3 +110,27 @@ too long for a board paper" (r3a PD-01). A citizen (PD-05) needs a short, plain 
    reply)?
 4. **Source line:** "India Resilience Tool, developed by the Foundation for Resilience Actions" plus the Technical
    Guidance Note citation. Right wording?
+
+---
+
+## Changes approved by the user on 2026-12-30 (CHG-1327)
+
+From the review (B5, B10, B39, B41) and the recorded chats. The formats above stay as they are, with these additions and
+corrections. Real examples: `D:\projects\irt_n2_phase0\runs\write_ups_b39\examples\`.
+
+- **Both scenarios:** one note with a part for each. A part is the paragraph and table of a board note or the period table of
+  a memo; in a card each bullet names its scenario. Title, caveats and source stand once.
+- **Two sentences inside the note, where they apply,** because the note is pasted where the lines under the reply do not
+  follow:
+  - "For rainfall against evaporation demand (aridity), a lower value means more of the hazard." The same for the four
+    measures of winter cold (average winter temperature and overnight low, coldest winter night, coldest night of the year).
+    A memo says it beside the scenario, a card after the measure's sentence.
+  - "The longest dry spell of the year falls in the dry season. It cannot show dry breaks during the monsoon, and a small
+    change in it does not mean that drought stays the same."
+- **Rank order, only when the user asks for it:** one line per measure under a board note's table, in the form of the memo's
+  block ranking; lowest first where a lower value is worse. Tied places share a number. When a district has more blocks
+  than the memo lists, it says so ("Blocks (20 of 38)").
+- **Corrected wording:** "both places"; "by 34.7" when both ends of a range are the same; "stays the same, to one decimal"; no
+  empty "Models showing an increase" column; one decimal on a card for values under 10; "None of the 21 climate models
+  shows an increase"; "rainfall-based" no longer under the aridity ratio, which also counts evaporation. A title that names
+  another scenario than the note gives way to the standard title.
