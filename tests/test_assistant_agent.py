@@ -1885,9 +1885,11 @@ def test_the_system_prompt_template_stays_within_its_budget() -> None:
     # CHG-1245: the context budget is enforced, not only measured (CHG-1227 halved the fixed prompt to 4,533 tokens;
     # the template was 4,479 characters on 2026-12-24). Rules added for single cases are the usual way it grows
     # ("a laundry list of edge cases", Anthropic, Effective context engineering for AI agents); raise the budget
-    # only with a reason in the commit.
+    # only with a reason in the commit. CHG-1303 (2026-12-29) raised it from 5,000 to 5,250: the template was 4,992
+    # characters, so no rule fitted; one principle was added (a value missing for one place says nothing about
+    # another; Qwen had called Kolkata's published heat stress unpublished), 5,161 characters.
     from india_resilience_tool.assistant.agent import SYSTEM_PROMPT
-    assert len(SYSTEM_PROMPT) < 5000, len(SYSTEM_PROMPT)
+    assert len(SYSTEM_PROMPT) < 5250, len(SYSTEM_PROMPT)
 
 
 def test_an_unknown_measure_gets_the_closest_ids(bundle: Path) -> None:
@@ -2336,3 +2338,133 @@ def test_every_reviewed_alias_target_is_published() -> None:
         assert options is not None and len(options) == len(targets), name
     kochi = agent.run_tool("find_places", {"names": ["Kochi"]}).payload["results"][0]
     assert [o["label"] for o in kochi["options"]] == ["Ernakulam, Kerala"]  # not Korchi block, Gadchiroli
+
+
+# CHG-1303 (CLI 2026-12-29): with Visakhapatanam's missing outdoor heat stress in view and no tool result for
+# Kolkata, Qwen wrote that it "is not published for either district" in 5 of 5 runs (Kolkata has all nine
+# heat-stress measures). Dry runs: prompt rules alone did not stop it; per-place gaps in the comparison result did.
+
+def _blank(bundle: Path, slug: str, district: str) -> None:
+    import pandas as pd
+    path = bundle / "metrics" / slug / "masters" / "admin" / "district" / "state=Alpha.parquet"
+    frame = pd.read_parquet(path)
+    frame.loc[frame["district"] == district, [c for c in frame.columns if "__" in c]] = float("nan")
+    frame.to_parquet(path)
+
+
+def test_a_comparison_says_which_headline_hazards_each_place_lacks(bundle: Path) -> None:
+    _blank(bundle, OUTDOOR, "Wardha")  # Wardha has no outdoor heat stress; Nagpur has
+    agent, _ = _agent(bundle, [])
+    out = agent.run_tool("compare_places", {"places": ["Nagpur", "Wardha"], "measures": [SLUG]})
+    gaps = out.payload["headline_gaps"]
+    assert "Outdoor heat stress" in gaps["Wardha, Alpha"] and "Outdoor heat stress" not in gaps["Nagpur, Alpha"]
+    assert "Daytime heat" not in gaps["Nagpur, Alpha"] and "Sea level" in gaps["Nagpur, Alpha"]
+    assert out.payload["gaps_note"].startswith("headline_gaps lists, for each compared place")
+
+
+def test_reading_the_gaps_changes_no_conversation_state(bundle: Path) -> None:
+    # The profile's own plan and executor, not place_profile: a same-name or bare-name note the real result has
+    # still to give must not be marked as given by the gap read.
+    agent, _ = _agent(bundle, [])
+    places = [agent._place("alpha|nagpur")[0], agent._place("beta|akola")[0]]
+    before = json.dumps(agent.export_state(), sort_keys=True, default=str)
+    twins, levels = set(agent._bare_twins), list(agent.levels_seen)
+    agent._headline_gaps(places)
+    assert json.dumps(agent.export_state(), sort_keys=True, default=str) == before
+    assert agent._bare_twins == twins and agent.levels_seen == levels
+
+
+def test_gap_notes_stay_when_earlier_results_are_shortened() -> None:
+    from india_resilience_tool.assistant.agent import compact_tool_content, shrink_tool_content
+    note = ("Outdoor heat stress: no value is published here because the reference data used to correct this measure "
+            "does not cover enough of this area (it has no values over the sea).")
+    payload = {"finding": "For Visakhapatanam, Andhra Pradesh, 8 of 9 headline hazards have published values.",
+               "selection": "2040-2060", "columns": ["hazard"], "rows": [{"hazard": "Daytime heat"}],
+               "notes": [note, "Method: Reference = 1990-2010."]}
+    short = json.loads(compact_tool_content(json.dumps(payload)))
+    assert short["gaps"] == [note] and "Method:" not in json.dumps(short)
+    assert json.loads(shrink_tool_content(json.dumps(short)))["gaps"] == [note]
+    assert "gaps" not in json.loads(compact_tool_content(json.dumps({**payload, "notes": ["Method: x"]})))
+
+
+def test_the_prompt_rule_on_place_gaps() -> None:
+    # CHG-1303. A rule against judging whether the user should be concerned was dry-run and measured but not adopted
+    # (user, 2026-12-29: the concern the model expressed reads naturally; keep that behaviour).
+    from india_resilience_tool.assistant.agent import SYSTEM_PROMPT
+    assert "A value missing for one place says nothing about another place" in SYSTEM_PROMPT
+    assert "should be concerned or worried" not in SYSTEM_PROMPT
+
+
+@pytest.mark.skipif(__import__("os").environ.get("IRT_GUARDRAIL_REPLAY") != "1",
+                    reason="needs the published bundle: set IRT_GUARDRAIL_REPLAY=1 (the pre-push hook does)")
+def test_visakhapatanam_lacks_outdoor_heat_stress_and_kolkata_does_not() -> None:
+    # CHG-1303 regression guard from the CLI conversation of 2026-12-29.
+    from india_resilience_tool.assistant.agent import ToolAgent
+    agent = ToolAgent(Assistant(ScriptedModel([]), interface="replay", warm_up=False, read_clarity=False))
+    out = agent.run_tool("compare_places", {"places": ["andhra pradesh|visakhapatanam", "west bengal|kolkata"],
+                                            "measures": ["txge35_extreme_heat_days"]})
+    gaps = out.payload["headline_gaps"]
+    assert "Outdoor heat stress" in gaps["Visakhapatanam, Andhra Pradesh"]
+    assert "Outdoor heat stress" not in gaps["Kolkata, West Bengal"] and "Sea level" in gaps["Kolkata, West Bengal"]
+
+
+def test_a_group_gap_claim_is_checked_against_the_places_in_play(bundle: Path) -> None:
+    # CHG-1303: after the comparison carried per-place gaps, Qwen still wrote "not published for either city" (3 of 3,
+    # Chennai and Hyderabad); a clause making a group claim is now checked against the places' published values.
+    _blank(bundle, OUTDOOR, "Wardha")
+    agent, _ = _agent(bundle, [])
+    out = agent.run_tool("compare_places", {"places": ["Nagpur", "Wardha"], "measures": [SLUG]})
+
+    def claims(text: str) -> list[str]:
+        return agent._group_gap_claims(text, [out])
+
+    assert claims("Outdoor heat stress is not published for either district.") == [
+        "Outdoor heat stress is published for Nagpur, Alpha: say which place lacks it; do not say it is missing for "
+        "either, both or neither place."]
+    assert claims("Neither has a published outdoor heat-stress value.")  # implied negation (inkling, baseline)
+    assert not claims("Outdoor heat stress is not published for Wardha.")  # names the place that lacks it
+    assert not claims("Both places get hotter, though outdoor heat stress is not published for Wardha.")  # two clauses
+    assert not claims("Sea level is not published for either district.")  # true: neither publishes sea level
+    one = claims("Heat stress is not published for either city, so these humid-heat figures are the closest published.")
+    assert len(one) == 1 and one[0].startswith("Outdoor heat stress")  # the humid-heat clause makes no claim
+
+
+def test_a_false_group_gap_claim_is_sent_back_also_in_a_turn_without_tools(bundle: Path) -> None:
+    _blank(bundle, OUTDOOR, "Wardha")
+    agent, _ = _agent(bundle, [
+        make_reply(tool_calls=[_call("compare_places", places=["alpha|nagpur", "alpha|wardha"], measures=[SLUG])]),
+        "Both get hotter. Outdoor heat stress is not published for either district.",
+        "Both get hotter. Outdoor heat stress is not published for Wardha.",
+        "Right: outdoor heat stress is not published for either district.",  # next turn, no tool: the last places
+        "Only Wardha lacks outdoor heat stress."])
+    first = agent.ask("compare nagpur and wardha for heat")
+    assert first.text.startswith("Both get hotter. Outdoor heat stress is not published for Wardha.")
+    check = next(s for s in first.trace if s["step"] == "check")
+    assert any(p.startswith("Outdoor heat stress is published for Nagpur, Alpha") for p in check["problems"])
+    assert agent.last_places == ["alpha|nagpur", "alpha|wardha"]
+    second = agent.ask("so neither has heat stress?")
+    assert second.text.startswith("Only Wardha lacks outdoor heat stress.")
+
+
+@pytest.mark.skipif(__import__("os").environ.get("IRT_GUARDRAIL_REPLAY") != "1",
+                    reason="needs the published bundle: set IRT_GUARDRAIL_REPLAY=1 (the pre-push hook does)")
+def test_the_measured_group_gap_claims_are_caught_and_correct_ones_pass() -> None:
+    # CHG-1303: sentences as Qwen and inkling wrote them in the measurement runs of 2026-12-29.
+    from india_resilience_tool.assistant.agent import ToolAgent
+    agent = ToolAgent(Assistant(ScriptedModel([]), interface="replay", warm_up=False, read_clarity=False))
+    south = agent.run_tool("compare_places", {"places": ["tamil nadu|chennai", "telangana|hyderabad"],
+                                              "measures": ["txge35_extreme_heat_days"]})
+    wrong = ("Note: the direct outdoor heat-stress measure is not published for either city — Chennai because the "
+             "correction data doesn't cover the sea, and Hyderabad's gap is sea level, not heat stress.")
+    found = agent._group_gap_claims(wrong, [south])
+    assert len(found) == 1 and found[0].startswith("Outdoor heat stress is published for Hyderabad, Telangana")
+    assert not agent._group_gap_claims("| Heat-stress days in sun (≥30 °C) | not published | 114.5 → 153.7 |", [south])
+    east = agent.run_tool("compare_places", {"places": ["andhra pradesh|visakhapatanam", "west bengal|kolkata"],
+                                             "measures": ["txge35_extreme_heat_days"]})
+    assert not agent._group_gap_claims(
+        "Yes, it's reasonable to be concerned — both places show rising heat, though IRT doesn't publish outdoor "
+        "heat-stress values for Visakhapatanam, so I can't compare that directly.", [east])
+    assert agent._group_gap_claims("Neither has a published outdoor heat-stress value for this district, so I can't "
+                                   "compare worker-facing heat stress directly.", [east])
+    assert agent._group_gap_claims("Note: the direct outdoor heat-stress measure isn't published for either area, so "
+                                   "these are the closest published heat indicators.", [east])

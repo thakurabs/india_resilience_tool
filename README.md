@@ -385,6 +385,14 @@ district or block or a latitude and longitude. Ask IRT waits for the choice; rep
 place, and the word you wrote ("Vizag") then names it in the reply. A reply may not say a published place is not in
 IRT.
 
+Since CHG-1303 a comparison result also says, per compared place, which of the nine headline hazards have no
+published value (`headline_gaps`, computed by code), and a place's "no value is published" notes stay in the
+history when earlier results are shortened; the prompt says a value missing for one place says nothing about
+another. Before this, Qwen extended Visakhapatanam's missing outdoor heat stress to Kolkata ("not published for
+either district"). Because Qwen still wrote such sentences with the gaps in view, a reply clause saying a hazard
+(outdoor heat stress, sea level, humid heat, river flooding) is missing for "either", "both" or "neither" place is
+checked against the published values of the places in play, and the reply is sent back when one of them publishes it.
+
 **Ask IRT in its own terminal profile (CHG-1198, Windows Terminal).** To keep the hologram in the background, add
 an "Ask IRT" profile whose background picture is the splash, shown faint, with the chat scrolling over it (nothing
 is drawn at start-up in this profile). The installer writes one fragment file and leaves your `settings.json` alone:

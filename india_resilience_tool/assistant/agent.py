@@ -99,6 +99,27 @@ def _is_bare_name(value: str, place: Place) -> bool:
 
 #: "Not a place" words a model passes as a state (CHG-1189 e).
 _NO_STATE = {"", "india", "all india", "all of india", "none", "any"}
+#: CHG-1303: a clause that says a hazard is missing for a group of places ("not published for either district",
+#: "neither has a published value"), checked against the published values of the places in play. Dry run
+#: 2026-12-29 on 1,054 recorded replies, one clause at a time: 21 such clauses, all 21 false (Kolkata or Hyderabad
+#: publishes the hazard), none flagged wrongly.
+_GROUP_WORDS = re.compile(
+    r"\b(?:for|in|at)\s+(?:either|both|neither)\b|\bneither\s+(?:of\s+)?(?:the\s+)?(?:two|city|cities|district|"
+    r"districts|block|blocks|place|places|area|areas|has|have)\b|\b(?:either|both)\s+(?:of\s+)?(?:the\s+)?(?:two\s+)?"
+    r"(?:city|cities|district|districts|block|blocks|place|places|area|areas)\b|\bnone of (?:them|these|the)\b", re.I)
+_GAP_WORDS = re.compile(r"(?:does(?:n't| not) publish|(?:is|are)(?:n't| not) published|not published|no (?:published )?"
+                        r"(?:value|values|data)|(?:is|are)(?:n't| not) available|not available|has no|have no|"
+                        r"\bneither\b|\bnone of\b)", re.I)
+#: One claim per clause: dashes, commas, semicolons, colons and joining words end a clause.
+_CLAUSE = re.compile(r"\s+[—–]\s+|\s+-\s+|[,;:]\s+|\s+\b(?:though|although|but|so|while|whereas|because)\b\s+", re.I)
+#: The headline hazards such a claim is checked for, with the words that name them.
+_GAP_HAZARDS = (("Outdoor heat stress", re.compile(r"heat[- ]stress|wbgt", re.I)),
+                ("Sea level", re.compile(r"sea[- ]level", re.I)),
+                ("Humid heat", re.compile(r"humid[- ]heat|wet[- ]bulb", re.I)),
+                ("River flooding", re.compile(r"river[- ]flood", re.I)))
+#: CHG-1303: what the model is told about ``headline_gaps`` in a comparison result.
+GAPS_NOTE = ("headline_gaps lists, for each compared place, the headline hazards with no published value; an empty "
+             "list means every headline hazard is published there.")
 #: CHG-1286: a short reply that picks one of the code-written place options by its number ("2", "option 2", "no. 2").
 _OPTION_PICK = re.compile(r"^\s*(?:(?:option|number|no\.?|#)\s*)?(\d{1,2})\s*[.)]?\s*(?:please|pls)?[.!]?\s*$", re.I)
 #: CHG-1286: a reply sentence saying a place is not in IRT ("isn't in IRT's list", "is not a published district").
@@ -167,7 +188,9 @@ records.
 
 Rules:
 1. Every value, rank or trend you state must come from a tool result in this conversation. Never state a number \
-from memory and never calculate a new one. If you have no tool result for it, call a tool or say you cannot tell.
+from memory and never calculate a new one. If you have no tool result for it, call a tool or say you cannot tell. \
+A value missing for one place says nothing about another place: before you say a measure is not published for a \
+place, get a tool result for that measure at that place.
 2. Use the tools: find_places to check a place name (ask the user when a name matches several places, or none), \
 or to place sites the user gave as latitude and longitude in the published blocks that contain them; \
 place_profile for "how is X" questions about one place, a district, a block or a whole state; compare_places to put \
@@ -325,6 +348,8 @@ class ToolAgent:
         self.confirmed: set[str] = set()
         #: CHG-1286: place id -> the words the user wrote for it before choosing it ("vizag"), for the number check.
         self.place_words: dict[str, list[str]] = {}
+        #: CHG-1303: the place ids of the latest turn that used places, for a gap claim in a turn that used none.
+        self.last_places: list[str] = []
 
     def stamp(self) -> dict[str, Any]:
         """What produced a turn, beyond the git commit (CHG-1243): the prompt hash and the model's digest."""
@@ -347,7 +372,8 @@ class ToolAgent:
                 "turns": self.turns, "sites": self.sites,
                 "quoted": [list(pair) for pair in self.quoted], "levels": self.levels_seen,
                 "offered": self.offered, "namesakes_noted": sorted(self.namesakes_noted),
-                "menu": self.menu, "confirmed": sorted(self.confirmed), "place_words": self.place_words}
+                "menu": self.menu, "confirmed": sorted(self.confirmed), "place_words": self.place_words,
+                "last_places": self.last_places}
 
     def import_state(self, state: dict[str, Any]) -> None:
         """Continue a conversation saved by ``export_state``.
@@ -370,6 +396,7 @@ class ToolAgent:
         self.menu = [dict(m) for m in state.get("menu") or []]  # CHG-1286; absent in states saved before it
         self.confirmed = {str(x) for x in state.get("confirmed") or []}
         self.place_words = {str(k): [str(w) for w in v] for k, v in (state.get("place_words") or {}).items()}
+        self.last_places = [str(x) for x in state.get("last_places") or []]  # CHG-1303
 
     def history_tokens(self) -> int:
         """An estimate of the tokens the history and tool schemas take (CHG-1205; ``CHARS_PER_TOKEN``)."""
@@ -655,6 +682,7 @@ class ToolAgent:
                             "after them.")
         problems += self.assistant._wording_problems(text)
         problems += self._unpublished_claims(text)  # CHG-1286
+        problems += self._group_gap_claims(text, outcomes)  # CHG-1303
         if hard_jargon(text, self.catalogue):
             problems.append("Write scenarios and periods in words, e.g. \"SSP5-8.5 (very high emissions), "
                             "2040-2060\"; never codes, column names or measure ids.")
@@ -762,6 +790,8 @@ class ToolAgent:
     def _answer(self, text: str, bad: list[str], problems: list[str], outcomes: list[ToolOutcome],
                 trace: list[dict[str, Any]], started: float, *, turn_start: int, question: str) -> Answer:
         ran = [o for o in outcomes if o.error is None]
+        if (turn_places := self._turn_places(ran)):
+            self.last_places = [p.key for p in turn_places]  # CHG-1303
         notes: list[str] = []
         if not text and not any(o.document for o in ran):  # CHG-1224: a write-up stands without a lead-in
             findings = [o.finding for o in ran if o.finding]
@@ -2040,9 +2070,76 @@ class ToolAgent:
         with_reference = arguments.get("with_reference")
         if with_reference not in (None, True, False):
             return self._error("compare_places", arguments, "with_reference must be true or false.")
-        return self._run_plan("compare_places", arguments, spec, slots, question, chosen=tuple(chosen),
-                              place_note=[n for n in notes if n],
-                              plan_fields={"with_reference": bool(with_reference)})
+        outcome = self._run_plan("compare_places", arguments, spec, slots, question, chosen=tuple(chosen),
+                                 place_note=[n for n in notes if n],
+                                 plan_fields={"with_reference": bool(with_reference)})
+        if outcome.error is None:
+            # CHG-1303 (CLI 2026-12-29): with one place's gap in view and no tool result for the other, Qwen wrote
+            # that outdoor heat stress "is not published for either district" (Kolkata has all nine heat-stress
+            # measures) in 5 of 5 runs; code now says, per compared place, which headline hazards have no value.
+            outcome.payload["headline_gaps"] = self._headline_gaps(places)
+            outcome.payload["gaps_note"] = GAPS_NOTE
+        return outcome
+
+    @staticmethod
+    def _turn_places(outcomes: list[ToolOutcome]) -> list[Place]:
+        """The published places the turn's successful data results are for, in order, once each (CHG-1303)."""
+        places: dict[str, Place] = {}
+        for outcome in outcomes:
+            if outcome.error is None and outcome.plan is not None:
+                for place in getattr(outcome.plan, "places", None) or []:
+                    places.setdefault(place.key, place)
+        return list(places.values())
+
+    def _group_gap_claims(self, text: str, outcomes: list[ToolOutcome]) -> list[str]:
+        """Clauses saying a headline hazard is missing for a group of places ("not published for either district",
+        "neither has a published value") although one of the places in play publishes it (CHG-1303).
+
+        The places in play are this turn's, else the latest turn's that used places. Only the clause holding the
+        claim is read ("both places show rising heat, though … is not published for Visakhapatanam" makes no group
+        claim), and a hazard counts as published where its headline measure has a value (``_headline_gaps``).
+        """
+        places = self._turn_places([o for o in outcomes if o.error is None])
+        if not places and self.last_places:
+            known = {**{p.key: p for p in self.assistant.places}, **self._blocks_by_key()}
+            places = [known[key] for key in self.last_places if key in known]
+        if len(places) < 2:
+            return []
+        gaps: Optional[dict[str, list[str]]] = None
+        problems: list[str] = []
+        for sentence in re.split(r"(?<=[.!?])\s+|\n+", text or ""):
+            for clause in _CLAUSE.split(sentence):
+                if not clause or not (_GROUP_WORDS.search(clause) and _GAP_WORDS.search(clause)):
+                    continue
+                for hazard, words in _GAP_HAZARDS:
+                    if not words.search(clause):
+                        continue
+                    gaps = gaps if gaps is not None else self._headline_gaps(places)
+                    have = [p.label for p in places if p.label in gaps and hazard not in gaps[p.label]]
+                    if have:
+                        problems.append(f"{hazard} is published for {', '.join(have)}: say which place lacks it; do "
+                                        "not say it is missing for either, both or neither place.")
+        return list(dict.fromkeys(problems))
+
+    def _headline_gaps(self, places: list[Place]) -> dict[str, list[str]]:
+        """The headline hazards (``PROFILE_HEADLINES``) with no published value, per place (CHG-1303).
+
+        Read with the profile's own plan and executor at IRT's standard choices, without ``_package``: no
+        conversation state changes (same-name notes, bare-name notes and levels seen stay as the real results left
+        them). A hazard counts as published when its headline measure has a 1990-2010 or a future value.
+        """
+        gaps: dict[str, list[str]] = {}
+        for place in places:
+            spec = {"task": "profile", "places": [self._spec_place(place)], "level": place.level}
+            plan, _ = self.assistant.plan_from_spec(spec, (), extra_tasks=frozenset({"screen", "spatial_agreement"}))
+            if plan is None:
+                continue
+            result = self.assistant._execute(plan)
+            have = {row.get("hazard") for row in result.rows or []
+                    if any(isinstance(row.get(k), (int, float)) and not isinstance(row.get(k), bool)
+                           and row.get(k) == row.get(k) for k in ("reference", "future"))}
+            gaps[place.label] = [hazard for hazard, _ in PROFILE_HEADLINES if hazard not in have]
+        return gaps
 
     def _rank_places(self, arguments: dict[str, Any], question: str) -> ToolOutcome:
         measure = arguments.get("measure")
@@ -2487,6 +2584,10 @@ def compact_tool_content(content: str) -> Optional[str]:
              "table": plain_table(list(columns), list(rows))}
     if payload.get("units_note"):
         short["units_note"] = payload["units_note"]
+    # CHG-1303: a place's "no value is published" notes stay, so a gap stays tied to its result and place.
+    gaps = [n for n in payload.get("notes") or [] if isinstance(n, str) and "no value is published" in n]
+    if gaps:
+        short["gaps"] = gaps
     return json.dumps(short, ensure_ascii=False, default=str)
 
 
@@ -2499,7 +2600,8 @@ def shrink_tool_content(content: str) -> Optional[str]:
     if not isinstance(payload, dict) or EARLIER_KEY not in payload or "table" not in payload:
         return None
     small = {EARLIER_KEY: "finding only, to save space: call the tool again for the rows",
-             "finding": payload.get("finding"), "selection": payload.get("selection")}
+             "finding": payload.get("finding"), "selection": payload.get("selection"),
+             **({"gaps": payload["gaps"]} if payload.get("gaps") else {})}  # CHG-1303
     return json.dumps(small, ensure_ascii=False, default=str)
 
 
