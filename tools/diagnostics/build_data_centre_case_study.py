@@ -35,7 +35,9 @@ CAPACITY_2020 = 375  # MW, government reply in Parliament, 13 Mar 2026 (PIB 2239
 LIMITS = (5, 15, 30, 60)  # humid-heat colour classes, days a year
 SLICES = {"base": "historical__1990-2010", "b40": "ssp245__2040-2060", "b60": "ssp245__2060-2080", "p40": "ssp585__2040-2060", "p60": "ssp585__2060-2080"}
 MAP_SLICES = ("b40", "p40", "b60", "p60")  # period x scenario; future only (user, 2026-12-30)
-RATINGS = {"over_exploited": "Over-used", "critical": "Critical", "semi_critical": "Semi-critical", "safe": "Safe", "salinity": "Salty", "unmatched": "Not matched"}
+RATINGS = {"over_exploited": "Over-used", "critical": "Critical", "semi_critical": "Semi-critical", "safe": "Within limits", "salinity": "Salty", "unmatched": "Not matched"}
+AREA_NAMES = {"kmc": "Kolkata city", "rajarhat": "Rajarhat (New Town)", "bisrakh": "Bisrakh (Noida)", "gurgaon": "Gurugram", "thirupporur": "Thiruporur"}
+LITRES_PER_MW = 20_000  # a day; about 2 million litres for a 100 MW site (Council on Energy, Environment and Water, 2026)
 STAGES = ["building_mw", "contracted_mw", "announced_mw"]
 BOXES = {  # south, north, west, east
     "Mumbai region": (18.6, 19.5, 72.7, 73.35), "Pune": (18.35, 18.85, 73.6, 74.1), "Chennai": (12.6, 13.45, 79.75, 80.4),
@@ -172,11 +174,14 @@ def groundwater_rows(sites: pd.DataFrame) -> str:
     safe = shown.rating.eq("safe").groupby(shown.cluster).mean()
     for name in sorted(over.index, key=lambda n: (-over[n], safe[n], n)):
         rows = shown[shown.cluster.eq(name)]
+        area = rows.assessment_unit.where(rows.assessment_unit.notna() & ~rows.assessment_unit.str.contains("/", na=False), rows.block_name).fillna(name)
+        area = area.map(lambda a: AREA_NAMES.get(a.lower(), a.replace("_", " ").title())).where(rows.rating.ne("unmatched"), "Area could not be matched")
         squares = []
         for rating, label in RATINGS.items():
-            for unit, block in rows[rows.rating.eq(rating)][["assessment_unit", "block_name"]].itertuples(index=False):
-                area = unit if isinstance(unit, str) and "/" not in unit else block if isinstance(block, str) else name
-                squares.append(f'<b class="q-{rating}" data-t="{escape(area.replace("_", " ").title())}|{label}"></b>')
+            for place, count in area[rows.rating.eq(rating)].value_counts().items():
+                state = "not known" if rating == "unmatched" else label.lower()
+                tip = escape(f"{place}|{count} of {len(rows)} listed sites in {name}|Groundwater: {state}")
+                squares += [f'<b class="q-{rating}" data-t="{tip}"></b>'] * count
         html.append(f'<div class="gw"><span>{escape(name)}</span><div>{"".join(squares)}</div><em>{int(rows.rating.eq("over_exploited").sum())} of {len(rows)}</em></div>')
     return "\n".join(html)
 
@@ -221,6 +226,7 @@ def build_facts(sites: pd.DataFrame, clusters: pd.DataFrame, near: pd.DataFrame,
     facts["avg_today"] = round((today.operating * today.b40).sum() / today.operating.sum())
     facts["avg_planned"] = round((planned.pipeline * planned.b40).sum() / planned.pipeline.sum())
     running = sites[sites.operational_mw.gt(0)]
+    facts["water_visakhapatnam"] = round(clusters.pipeline["Visakhapatnam region"] * LITRES_PER_MW / 1e6)
     facts["gw_sites"], facts["gw_over"] = len(running), int(running.rating.eq("over_exploited").sum())
     facts["gw_safe_pipe_pct"] = round(100 * sites[sites.rating.eq("safe")].pipeline.sum() / sites.pipeline.sum())
     return {k: str(v) for k, v in facts.items()}
@@ -238,6 +244,7 @@ def check_claims(sites: pd.DataFrame, clusters: pd.DataFrame, near: pd.DataFrame
         "all but one Bengaluru site is over-used, and that one is critical": rated("Bengaluru") == {"over_exploited": int(sites.cluster.eq("Bengaluru").sum()) - 1, "critical": 1},
         "Hyderabad has over-used, semi-critical and safe areas": {"over_exploited", "semi_critical", "safe"} <= set(rated("Hyderabad")),
         "every site around Pune is safe": set(rated("Pune")) == {"safe"},
+        "humid heat could last for months around Mumbai and Visakhapatnam in the worst case": c.p60[["Mumbai region", "Visakhapatnam region"]].min() > 62,
         "two sites around Visakhapatnam are critical and state no capacity": rated("Visakhapatnam region")["critical"] == 2 and viz[viz.rating.eq("critical")].pipeline.sum() == 0,
         "every site has a groundwater rating or is marked unmatched": sites.rating.notna().all(),
         "groundwater is over-used at every operating site in Bengaluru": sites[sites.cluster.eq("Bengaluru") & sites.operational_mw.gt(0)].rating.eq("over_exploited").all(),
