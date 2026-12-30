@@ -12,7 +12,8 @@ and announced sites. Refresh with `python case_study/data_centres/fetch_global_d
 - **Licence:** Open Database License 1.0. Credit "Global DC Wiki, globaldcwiki.com" and the ODbL; a published database adapted from it must
   carry the same licence. It includes OpenStreetMap data, (c) OpenStreetMap contributors.
 - **Limits:** not an official source; positions are rounded to about 1 km and mostly approximate; 101 sites list no capacity, so their
-  status is unknown. Its 972 MW operating is below the about 1,500 MW the government reported for 2025, so it is not complete.
+  status is unknown. Its 972 MW operating is below the about 1,500 MW the government reported for 2025, so it is not complete. See
+  [`source/CAPACITY_RECONCILIATION.md`](source/CAPACITY_RECONCILIATION.md): use Cushman & Wakefield for MW by city, this list for locations.
 - **User rulings (2026-12-30):** humid heat and cooling is the main story, with rain and flood in support; show city clusters, no company names.
 - The July findings in `analysis/` use wet-bulb data from before the October 2026 correction. Do not reuse their wet-bulb numbers.
 
