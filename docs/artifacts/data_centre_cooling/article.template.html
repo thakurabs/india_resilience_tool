@@ -42,7 +42,7 @@ figure{margin:28px 0}figure img{width:100%;height:auto;display:block;border:1px 
 <p class="dek">Half of India’s data centre capacity is in and around Mumbai. Many of the biggest new proposals are around Visakhapatnam, on the east coast, where humid heat could be more than four times as frequent by mid-century.</p>
 <p class="by">Foundation for Resilience Actions<br>Made with the India Resilience Tool</p></div>
 <section aria-label="Two maps of India"><div class="pair"><div><b>{{op_pct_mumbai_region}}%</b><span>of capacity <strong>operating today</strong> is in the Mumbai region</span><svg id="m0" class="map" viewBox="0 0 545 615" role="img" aria-label="Map of operating data centre capacity by city"></svg></div><div><b id="n1">{{pipe_pct_visakhapatnam_region}}%</b><span>of <strong>listed proposals</strong> are around Visakhapatnam</span><svg id="m1" class="map" viewBox="0 0 545 615" role="img" aria-label="Map of proposed data centre capacity by city"></svg></div></div>
-<div class="seg" style="margin-top:14px" role="group" aria-label="Future period and scenario for the colours"><button data-i="5" aria-pressed="true">2040–2060, business as usual</button><button data-i="6" aria-pressed="false">2060–2080, business as usual</button><button data-i="7" aria-pressed="false">2060–2080, pessimistic</button></div>
+<div class="seg" style="margin-top:14px" role="group" aria-label="Future period and scenario for the colours"><button data-i="5" aria-pressed="true">2040–2060, business as usual</button><button data-i="6" aria-pressed="false">2060–2080, pessimistic</button></div>
 <div class="key" id="key"></div>
 <p class="src" style="margin-top:12px">Bigger circles mean more capacity, on the same scale in both maps. Colours show how many humid-heat days a year each place could have in the period you choose. Point at a circle for its numbers. The maps use different sources and count differently, so compare the pattern, not the exact sizes.</p></section></div></header>
 <main>
@@ -76,7 +76,7 @@ figure{margin:28px 0}figure img{width:100%;height:auto;display:block;border:1px 
 const $=i=>document.getElementById(i),COL=['#ffffcc','#fedd7f','#fd9c42','#f23924','#b00026'],LAB=['Under 5 days','5 to 14','15 to 29','30 to 59','60 or more'];
 const cls=v=>LIMITS.filter(l=>v>=l).length,rad=mw=>mw?Math.max(4,.8*Math.sqrt(mw)):0,fmt=n=>n.toLocaleString('en-IN'),day=v=>v<.05?'none':v<1?'fewer than 1':Math.round(v);
 const NS='http://www.w3.org/2000/svg',mk=(n,a)=>{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);return e};
-let per=5;const PN={5:'2040–2060, business as usual',6:'2060–2080, business as usual',7:'2060–2080, pessimistic'};
+let per=5;const PN={5:'2040–2060, business as usual',6:'2060–2080, pessimistic'};
 const maps=[['m0',3],['m1',4]].map(([id,f])=>{const s=$(id);INDIA.forEach(d=>s.append(mk('path',{d})));const c=[];
  PLACES.map((p,i)=>i).sort((a,b)=>PLACES[b][f]-PLACES[a][f]).forEach(i=>{const p=PLACES[i];if(!p[f])return;const e=mk('circle',{cx:p[1],cy:p[2],r:rad(p[f]),class:'c'});s.append(e);c[i]=e});
  PLACES.forEach((p,i)=>{if(p[f]<(f===3?120:500))return;const e=mk('text',{x:p[1],y:p[2]+rad(p[f])+19});if(p[0]==='Delhi NCR')e.setAttribute('y',p[2]-rad(p[f])-8);if(p[0]==='Visakhapatnam region')e.setAttribute('y',p[2]-rad(p[f])-9);const side={Pune:1,Chennai:1,Bengaluru:-1}[p[0]];if(side){e.style.textAnchor=side>0?'start':'end';e.setAttribute('x',p[1]+side*(rad(p[f])+7));e.setAttribute('y',p[2]+(p[0]==='Pune'?12:6))}e.textContent=p[0].replace(' region','');s.append(e)});return {s,c,f}});
