@@ -97,8 +97,12 @@ The persistent ledger follows the update rule above.
 
 ## Knowledge graph and external research
 
-- For codebase questions, start with `graphify query` when
-  `graphify-out/graph.json` exists. Local graph changes are normal. Use the
+- For codebase questions, start with the graph when `graphify-out/graph.json`
+  exists. Use `graphify affected "X" --depth 1` for callers, importers and
+  impact, `graphify explain "X"` for one symbol, and `graphify path "A" "B"`
+  for a link. If a name is ambiguous, pass the node ID that `explain` prints.
+  Use `graphify query "<2-4 code terms>" --budget 8000` only to find names,
+  never with a full sentence. Local graph changes are normal. Use the
   installed graphify skill for `/graphify`, targeted queries, and navigation.
   Use the wiki index for broad navigation when present and consult the full
   report when the focused views leave gaps. Check graph findings against the

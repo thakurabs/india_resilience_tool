@@ -17,8 +17,9 @@ Apply the closest `CLAUDE.md` alongside the applicable `AGENTS.md`.
 - For structural questions about callers, imports, artifact readers, or the
   impact of a change, query the graph before using `grep` or `find`. Use text
   search only for exact literals, absence checks, or Markdown wording, and
-  state which case applies. If the graph query returns an unhelpful node
-  dump, report that the query was tried.
+  state which case applies. If `graphify query` returns a node dump, retry
+  with `affected`, `explain` or `path` (see `AGENTS.md`) before reporting
+  that the graph did not help.
 - Report graphify staleness or schema warnings and verify affected claims
   against the source. Graph rebuilds require explicit approval.
 - A claim about what is currently published, displayed, defaulted or decided
