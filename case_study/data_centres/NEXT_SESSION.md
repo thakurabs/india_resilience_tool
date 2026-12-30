@@ -2,11 +2,10 @@
 
 **Start here.** The user's ten comments below were **applied on 2026-12-30 (CHG-1315)** and the page was republished. Open now:
 
-1. **Readability rewrite, waiting for the user's approval.** The user is not happy with how the article reads; a critical reading and a new order were given
-   in chat. Decided: the blue band is 6 → 119 (pessimistic late century), and the groundwater figure is one square per site from the user's PDF only.
-   Hyderabad, Bengaluru and Pune must not be called water stressed as a group: Pune is rated safe and Hyderabad is mixed.
-   Three files from the dropped figure options are unused and wait for the user to delete them (see the README in `docs/artifacts/data_centre_cooling/`).
-2. Length: about 3,300 words with references; the style guide aims for 1,500 to 1,800. The user wants to trim from the narrative.
+1. **The user reviews the rewritten draft (CHG-1318).** Answer first, about 2,000 words including chart labels, before the details and references. Cut: warm
+   nights, dry spells, 30 °C days, the Delhi detail, Mumbai and Pune, the bar chart of capacity and "Putting it together". The longer text is in Git at `10b92bf`.
+2. Decided: the blue band is 6 → 119 (pessimistic late century); the groundwater figure is one square per site from the user's PDF only. Hyderabad, Bengaluru
+   and Pune must not be called water stressed as a group: Pune is rated safe and Hyderabad is mixed.
 3. "Reported to use seawater" (Mumbai and Chennai) rests on one study. No second source naming such a site was found.
 4. The company behind one large Visakhapatnam project says it will cool with air, not water (Free Press Journal, 12 Oct 2026). The draft says so without the name.
 

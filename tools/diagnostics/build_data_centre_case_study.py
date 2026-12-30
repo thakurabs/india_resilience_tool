@@ -233,21 +233,16 @@ def check_claims(sites: pd.DataFrame, clusters: pd.DataFrame, near: pd.DataFrame
     a = areas
     rated = lambda place: sites[sites.cluster.eq(place)].rating.value_counts().to_dict()
     mumbai = sites[sites.cluster.eq("Mumbai region")]
-    over = sites[sites.operational_mw.gt(0) & sites.rating.eq("over_exploited")]
     gain = {t: f(f"firm_pct_{t}") - f(f"op_pct_{t}") for t in ("mumbai_region", "chennai", "delhi_ncr", "bengaluru", "hyderabad", "pune", "kolkata")}
     claims = {
         "all but one Bengaluru site is over-used, and that one is critical": rated("Bengaluru") == {"over_exploited": int(sites.cluster.eq("Bengaluru").sum()) - 1, "critical": 1},
         "Hyderabad has over-used, semi-critical and safe areas": {"over_exploited", "semi_critical", "safe"} <= set(rated("Hyderabad")),
         "every site around Pune is safe": set(rated("Pune")) == {"safe"},
-        "Chennai is split between over-used and safe": set(rated("Chennai")) == {"over_exploited", "safe"},
-        "most Delhi NCR sites are over-used": rated("Delhi NCR")["over_exploited"] > 0.7 * sites.cluster.eq("Delhi NCR").sum(),
         "two sites around Visakhapatnam are critical and state no capacity": rated("Visakhapatnam region")["critical"] == 2 and viz[viz.rating.eq("critical")].pipeline.sum() == 0,
         "every site has a groundwater rating or is marked unmatched": sites.rating.notna().all(),
-        "over-used groundwater under sites in Bengaluru, Chennai, Noida and Gurugram": {"Bengaluru", "Chennai", "Noida", "Gurugram"} <= set(over.city),
         "groundwater is over-used at every operating site in Bengaluru": sites[sites.cluster.eq("Bengaluru") & sites.operational_mw.gt(0)].rating.eq("over_exploited").all(),
         "groundwater is rated safe at all sites around Mumbai": mumbai.rating.eq("safe").all(),
         "groundwater is rated safe at all listed capacity around Visakhapatnam": viz[viz.pipeline.gt(0)].rating.eq("safe").all(),
-        "about three quarters of proposed capacity is where groundwater is safe": 72 <= f("gw_safe_pipe_pct") <= 78,
         "proposals are more than four times operating capacity": sites.pipeline.sum() > 4 * f("op_india"),
         "Visakhapatnam's worst case is almost four months": 112 <= c.p60["Visakhapatnam region"] < 122,
         "Mumbai's share of firm plans is a little below its share now": 0 < f("op_pct_mumbai_region") - f("firm_pct_mumbai_region") <= 8,
@@ -255,17 +250,9 @@ def check_claims(sites: pd.DataFrame, clusters: pd.DataFrame, near: pd.DataFrame
         "Kolkata has more than two months of humid-heat days": c.b40["Kolkata"] > 62,
         "Visakhapatnam and Delhi NCR have more than a month": c.b40[["Visakhapatnam region", "Delhi NCR"]].min() > 31,
         "Mumbai's worst case is more than two and a half months": c.p60["Mumbai region"] > 77,
-        "Pune has no humid-heat days by mid-century": a.h28_b40["pune"] < 0.05,
-        "Delhi NCR gets more humid from west to east": a.h28_b40[["gurugram", "newdelhi", "sedelhi", "noida", "gnoida"]].is_monotonic_increasing,
-        "Bhubaneswar has more humid heat than Visakhapatnam": a.h28_b40["bhubaneswar"] > a.h28_b40["vizag"],
-        "days at 30 C wet-bulb stay few by mid-century": a.h30_b40.max() < 5,
-        "Delhi's average wet-bulb is well below Chennai's but its peak is similar": a.wbavg_base["chennai"] - a.wbavg_base["newdelhi"] > 4 and abs(a.wbmax_base["chennai"] - a.wbmax_base["newdelhi"]) < 1,
-        "hot days and warm nights rise in every named area": bool((a.hot_b40 > a.hot_base).all() and (a.night_b40 > a.night_base).all()),
-        "Thane gets about twice Pune's rain on the wettest day": 1.8 < a.rain_b40["thane"] / a.rain_b40["pune"] < 2.5,
+        "hot days rise in every named area": bool((a.hot_b40 > a.hot_base).all()),
+        "severe floods could cover more than half of a typical area in Kolkata and Delhi NCR": c.flood[["Kolkata", "Delhi NCR"]].min() > 0.5,
         "Noida's area is far more flood-prone than Gurugram's or New Delhi's": a.flood["noida"] > 3 * a.flood[["gurugram", "newdelhi"]].max(),
-        "Rambilli is far more flood-prone than Visakhapatnam city": a.flood["rambilli"] > 10 * a.flood["vizag"],
-        "dry spells hardly change": bool((a.dry_b40 - a.dry_base).abs().max() < 6),
-        "about three quarters of capacity is in the humid hubs": 70 <= f("pct_humid") <= 75,
         "about half of operating capacity is in the Mumbai region": 47 <= f("op_pct_mumbai_region") <= 53,
         "more than half of listed proposals are around Visakhapatnam": f("pipe_pct_visakhapatnam_region") > 50,
         "no operating capacity is listed around Visakhapatnam": viz.operational_mw.fillna(0).sum() == 0,
@@ -321,7 +308,6 @@ def main() -> int:
     tables = {
         "range_clusters": range_rows([(n, note(r), r.base, r.b40, r.p60) for n, r in clusters.iterrows()]),
         "range_near": range_rows([(n.replace(" (Urban)", " city"), PLACE_NOTE[n], r.base, r.b40, r.p60) for n, r in near.iterrows()]),
-        "bars_operating": bars(pd.read_csv(SOURCE / "cluster_capacity.csv").set_index("cluster").operating_mw.drop("India"), " MW"),
         "groundwater": groundwater_rows(sites),
         "bars_rain": bars(clusters.rain_b40, " mm"), "bars_flood": bars(100 * clusters.flood, "%"),
     }

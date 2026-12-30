@@ -3,8 +3,8 @@
 - **Title:** Cooling India's next data centres
 - **Artifact URL:** https://claude.ai/artifact/3MoHAzsayWkmSbbf2TJVwi
 - **Slug:** `1319ac4d-f9c5-4e3b-91b9-f13ec04078bd`
-- **Status:** second draft, 2026-12-30, with the user's ten comments applied, for the Use Cases tab of irt.resilience.org.in. The user is
-  deciding on a rewrite for readability.
+- **Status:** third draft, 2026-12-30, rewritten to be shorter and answer first, for the Use Cases tab of irt.resilience.org.in. For the
+  user to review.
 
 Follows [`../CASE_STUDY_STYLE_GUIDE.md`](../CASE_STUDY_STYLE_GUIDE.md). Edit `article.template.html`; the other files are generated.
 Send `data_centre_cooling_case_study_for_website.html` to the website vendor (one self-contained file).
@@ -30,8 +30,7 @@ For a newer site list, run `python case_study/data_centres/fetch_global_dc_wiki.
   ([method and result](../../../case_study/data_centres/source/GROUNDWATER_CHECK.md)).
 - Blue band: 6 → 119, pessimistic late century (user, 2026-12-30).
 - Groundwater figure: one square per listed site, coloured by its rating. The text and the figure both use only the PDF the user supplied (user,
-  2026-12-30). The earlier options used district percentages from another workbook and are gone from the page. Their files are no longer used:
-  `districts.js`, `tools/diagnostics/data_centre_groundwater.py` and `case_study/data_centres/source/groundwater_extraction_by_district.csv`.
+  2026-12-30). Earlier options from another workbook were dropped and their files deleted.
 - Five projects are moved from a city-centre pin to their named locality. One of them (1,400 MW) is **inferred** to be in Makavarapalem.
 - Rulings (user, 2026-12-30): humid heat and cooling first, rain and flood in support; city clusters, no company names (the build
   refuses to write one); present capacity first, then proposed. The maps have
@@ -43,7 +42,7 @@ For a newer site list, run `python case_study/data_centres/fetch_global_dc_wiki.
 - 855 site values (humid heat and rain) match irt.resilience.org.in to 0.005; 42 more are in States not pulled.
 - Two maps, hover, period buttons and three screen sizes tested in a browser; the website file tested too.
 
-## Full version for review (2026-12-30)
+## Full version for review (2026-12-30, replaced the same day by the shorter rewrite; the full text is in Git at `10b92bf`)
 
 The user asked for every relevant number to be in the draft, to trim from the narrative rather than from a list. Not used, because they are no
 longer true: Mumbai at 7.5 times Pune's humid heat, Chennai as the most humid, a 15-day gap across Delhi NCR, and mid-2025 city shares.
