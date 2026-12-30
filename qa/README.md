@@ -129,6 +129,11 @@ Both read the map through the app's `window.__debugMap`. Evidence lands in
 `runs/2026-11-24_map-label-zoom/`, and the triaged report is `reports/us-map-label-zoom.md`. Each
 run takes about 10–20 minutes. Run one at a time, because concurrent runs rotate the refresh token.
 
+## Website case studies
+
+`node qa/harness/case-study-check.mjs <page.html> <out_dir>` opens a built case study page from disk at desktop, tablet and phone width. It reports
+script errors, sideways overflow, broken images and map or figure points with no name, and saves full-page screenshots. No login needed.
+
 ## Video tutorials (CHG-1123)
 
 `tutorial-recorder.mjs`, `tutorial_tts.py` and `tutorial_compose.py` turn a
