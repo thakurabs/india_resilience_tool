@@ -30,6 +30,7 @@ await Promise.all([['desktop', 1440, 900], ['tablet', 768, 1000], ['phone', 375,
   let pointed = 0; let unnamed = 0;
   if (name === 'desktop') {
     for (const svg of await p.$$('.pair svg, svg.map')) {
+      if (!(await svg.isVisible())) continue; // a figure behind a button; scrolling to it would wait for ever
       await svg.scrollIntoViewIfNeeded();
       const dots = await svg.$$('circle.c');
       for (let i = 0; i < dots.length; i += Math.max(1, Math.floor(dots.length / 30))) {

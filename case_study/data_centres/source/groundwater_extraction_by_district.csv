@@ -1,0 +1,723 @@
+state,district,extraction_pct
+Andaman & Nicobar Islands,Nicobars,0.9
+Andaman & Nicobar Islands,North and Middle Andaman,2.3
+Andaman & Nicobar Islands,South Andamans,3.6
+Andhra Pradesh,Alluri Sitharama Raju,4.3
+Andhra Pradesh,Anakapalli,31.4
+Andhra Pradesh,Anantapur,34.9
+Andhra Pradesh,Annamayya,39.2
+Andhra Pradesh,Bapatla,25.7
+Andhra Pradesh,Chittoor,55.2
+Andhra Pradesh,East Godavari,33.8
+Andhra Pradesh,Eluru,34.8
+Andhra Pradesh,Guntur,21.1
+Andhra Pradesh,Kakinada,16.9
+Andhra Pradesh,Konaseema,10.5
+Andhra Pradesh,Krishna,32.0
+Andhra Pradesh,Kurnool,30.5
+Andhra Pradesh,Nandyal,12.7
+Andhra Pradesh,Ntr,35.6
+Andhra Pradesh,Palnadu,37.5
+Andhra Pradesh,Parvathipuram Manyam,25.2
+Andhra Pradesh,Prakasam,50.2
+Andhra Pradesh,Spsr Nellore,24.4
+Andhra Pradesh,Sri Sathya Sai,57.4
+Andhra Pradesh,Srikakulam,36.4
+Andhra Pradesh,Tirupati,36.4
+Andhra Pradesh,Visakhapatanam,43.9
+Andhra Pradesh,Vizianagaram,27.3
+Andhra Pradesh,West Godavari,9.9
+Andhra Pradesh,Y.S.R.,37.9
+Arunachal Pradesh,Anjaw,
+Arunachal Pradesh,Changlang,0.9
+Arunachal Pradesh,Dibang Valley,
+Arunachal Pradesh,East Kameng,0.7
+Arunachal Pradesh,East Siang,0.2
+Arunachal Pradesh,Kurung Kumey,
+Arunachal Pradesh,Lohit,0.3
+Arunachal Pradesh,Lower Dibang Valley,0.3
+Arunachal Pradesh,Lower Subansiri,0.9
+Arunachal Pradesh,Papum Pare,1.5
+Arunachal Pradesh,Tawang,
+Arunachal Pradesh,Tirap,0.7
+Arunachal Pradesh,Upper Siang,
+Arunachal Pradesh,Upper Subansiri,0.9
+Arunachal Pradesh,West Kameng,0.4
+Arunachal Pradesh,West Siang,0.1
+Assam,Baksa,3.6
+Assam,Barpeta,42.1
+Assam,Bongaigaon,35.9
+Assam,Cachar,3.4
+Assam,Chirang,3.0
+Assam,Darrang,49.9
+Assam,Dhemaji,4.8
+Assam,Dhubri,30.7
+Assam,Dibrugarh,4.4
+Assam,Dima Hasao,0.5
+Assam,Goalpara,32.7
+Assam,Golaghat,5.8
+Assam,Hailakandi,2.9
+Assam,Jorhat,16.2
+Assam,Kamrup,20.3
+Assam,Kamrup Metro,33.8
+Assam,Karbi Anglong,2.2
+Assam,Karimganj,4.4
+Assam,Kokrajhar,6.6
+Assam,Lakhimpur,11.0
+Assam,Marigaon,23.1
+Assam,Nagaon,35.5
+Assam,Nalbari,33.9
+Assam,Sivasagar,6.5
+Assam,Sonitpur,10.5
+Assam,Tinsukia,9.5
+Assam,Udalguri,12.2
+Bihar,Araria,21.4
+Bihar,Arwal,52.5
+Bihar,Aurangabad,34.4
+Bihar,Banka,42.9
+Bihar,Begusarai,67.7
+Bihar,Bhagalpur,46.8
+Bihar,Bhojpur,50.0
+Bihar,Buxar,47.4
+Bihar,Darbhanga,58.2
+Bihar,Gaya,55.6
+Bihar,Gopalganj,57.3
+Bihar,Jamui,41.7
+Bihar,Jehanabad,82.0
+Bihar,Kaimur (Bhabua),43.8
+Bihar,Katihar,42.8
+Bihar,Khagaria,62.9
+Bihar,Kishanganj,35.2
+Bihar,Lakhisarai,32.1
+Bihar,Madhepura,37.6
+Bihar,Madhubani,46.0
+Bihar,Munger,37.0
+Bihar,Muzaffarpur,65.2
+Bihar,Nalanda,75.7
+Bihar,Nawada,49.8
+Bihar,Pashchim Champaran,31.5
+Bihar,Patna,60.9
+Bihar,Purbi Champaran,45.5
+Bihar,Purnia,37.7
+Bihar,Rohtas,30.2
+Bihar,Saharsa,37.2
+Bihar,Samastipur,68.3
+Bihar,Saran,42.1
+Bihar,Sheikhpura,58.8
+Bihar,Sheohar,55.1
+Bihar,Sitamarhi,46.6
+Bihar,Siwan,54.2
+Bihar,Supaul,33.0
+Bihar,Vaishali,63.6
+Chandigarh,Chandigarh,67.0
+Chhattisgarh,Balod,72.6
+Chhattisgarh,Baloda Bazar,43.8
+Chhattisgarh,Balrampur,28.6
+Chhattisgarh,Bastar,38.6
+Chhattisgarh,Bemetara,92.3
+Chhattisgarh,Bijapur,11.1
+Chhattisgarh,Bilaspur,61.9
+Chhattisgarh,Dantewada,19.2
+Chhattisgarh,Dhamtari,74.0
+Chhattisgarh,Durg,76.0
+Chhattisgarh,Gariyaband,62.9
+Chhattisgarh,Gaurella Pendra Marwahi,41.2
+Chhattisgarh,Janjgir-Champa,25.7
+Chhattisgarh,Jashpur,52.4
+Chhattisgarh,Kabirdham,59.4
+Chhattisgarh,Kanker,39.4
+Chhattisgarh,Khairgarh Chhuikhadan Gandai,63.3
+Chhattisgarh,Kondagaon,45.2
+Chhattisgarh,Korba,35.7
+Chhattisgarh,Korea,49.4
+Chhattisgarh,Mahasamund,60.5
+Chhattisgarh,Manendragarh Chirimiri Bharatpur,21.0
+Chhattisgarh,Mohla Manpur Ambagarh Chouki,38.4
+Chhattisgarh,Mungeli,46.2
+Chhattisgarh,Narayanpur,10.4
+Chhattisgarh,Raigarh,43.8
+Chhattisgarh,Raipur,60.0
+Chhattisgarh,Rajnandgaon,67.4
+Chhattisgarh,Sakti,48.2
+Chhattisgarh,Sarangarh Bilaigarh,39.8
+Chhattisgarh,Sukma,5.7
+Chhattisgarh,Surajpur,64.3
+Chhattisgarh,Surguja,50.0
+"Dadra, Nagar Haveli, Daman & Diu",Dadra and Nagar Haveli,34.9
+"Dadra, Nagar Haveli, Daman & Diu",Daman,60.3
+"Dadra, Nagar Haveli, Daman & Diu",Diu,52.6
+Delhi,Central,75.6
+Delhi,East,96.4
+Delhi,New Delhi,123.2
+Delhi,North,89.1
+Delhi,North East,106.0
+Delhi,North West,64.8
+Delhi,Shahdara,112.2
+Delhi,South,103.4
+Delhi,South East,88.2
+Delhi,South West,88.7
+Delhi,West,92.5
+Goa,North Goa,27.3
+Goa,South Goa,20.2
+Gujarat,Ahmadabad,72.7
+Gujarat,Amreli,57.3
+Gujarat,Anand,29.4
+Gujarat,Arvalli,44.0
+Gujarat,Banas Kantha,121.5
+Gujarat,Bharuch,27.3
+Gujarat,Bhavnagar,44.9
+Gujarat,Botad,57.3
+Gujarat,Chhotaudepur,45.4
+Gujarat,Dang,12.7
+Gujarat,Devbhumi Dwarka,70.3
+Gujarat,Dohad,40.7
+Gujarat,Gandhinagar,111.3
+Gujarat,Gir Somnath,49.0
+Gujarat,Jamnagar,43.6
+Gujarat,Junagadh,47.4
+Gujarat,Kachchh,51.8
+Gujarat,Kheda,41.4
+Gujarat,Mahesana,108.7
+Gujarat,Mahisagar,50.5
+Gujarat,Morbi,51.7
+Gujarat,Narmada,66.8
+Gujarat,Navsari,31.1
+Gujarat,Panch Mahals,27.0
+Gujarat,Patan,118.6
+Gujarat,Porbandar,56.5
+Gujarat,Rajkot,65.9
+Gujarat,Sabar Kantha,75.3
+Gujarat,Surat,42.1
+Gujarat,Surendranagar,51.8
+Gujarat,Tapi,37.1
+Gujarat,Vadodara,66.5
+Gujarat,Valsad,31.3
+Haryana,Ambala,130.2
+Haryana,Bhiwani,110.9
+Haryana,Charki Dadri,139.6
+Haryana,Faridabad,175.4
+Haryana,Fatehabad,177.9
+Haryana,Gurugram,194.6
+Haryana,Hisar,72.7
+Haryana,Jhajjar,49.6
+Haryana,Jind,116.3
+Haryana,Kaithal,197.0
+Haryana,Karnal,173.5
+Haryana,Kurukshetra,225.5
+Haryana,Mahendragarh,156.9
+Haryana,Nuh,72.3
+Haryana,Palwal,92.0
+Haryana,Panchkula,62.1
+Haryana,Panipat,217.8
+Haryana,Rewari,133.2
+Haryana,Rohtak,48.8
+Haryana,Sirsa,159.7
+Haryana,Sonipat,108.7
+Haryana,Yamunanagar,133.2
+Himachal Pradesh,Bilaspur,
+Himachal Pradesh,Chamba,
+Himachal Pradesh,Hamirpur,
+Himachal Pradesh,Kangra,24.4
+Himachal Pradesh,Kinnaur,
+Himachal Pradesh,Kullu,
+Himachal Pradesh,Lahul and Spiti,
+Himachal Pradesh,Mandi,18.3
+Himachal Pradesh,Shimla,
+Himachal Pradesh,Sirmaur,26.1
+Himachal Pradesh,Solan,69.4
+Himachal Pradesh,Una,65.1
+Jammu & Kashmir,Anantnag,23.7
+Jammu & Kashmir,Bandipora,15.8
+Jammu & Kashmir,Baramulla,22.5
+Jammu & Kashmir,Budgam,27.9
+Jammu & Kashmir,Doda,20.6
+Jammu & Kashmir,Ganderbal,46.0
+Jammu & Kashmir,Jammu,33.1
+Jammu & Kashmir,Kathua,23.9
+Jammu & Kashmir,Kishtwar,15.7
+Jammu & Kashmir,Kulgam,20.5
+Jammu & Kashmir,Kupwara,21.5
+Jammu & Kashmir,Mirpur,
+Jammu & Kashmir,Muzaffarabad,
+Jammu & Kashmir,Poonch,16.9
+Jammu & Kashmir,Pulwama,38.2
+Jammu & Kashmir,Rajouri,12.6
+Jammu & Kashmir,Ramban,31.8
+Jammu & Kashmir,Reasi,11.0
+Jammu & Kashmir,Samba,17.5
+Jammu & Kashmir,Shopian,21.6
+Jammu & Kashmir,Srinagar,56.5
+Jammu & Kashmir,Udhampur,21.4
+Jharkhand,Bokaro,49.5
+Jharkhand,Chatra,41.5
+Jharkhand,Deoghar,54.2
+Jharkhand,Dhanbad,74.6
+Jharkhand,Dumka,21.4
+Jharkhand,East Singhbum,29.6
+Jharkhand,Garhwa,37.3
+Jharkhand,Giridih,40.3
+Jharkhand,Godda,22.2
+Jharkhand,Gumla,18.3
+Jharkhand,Hazaribagh,37.1
+Jharkhand,Jamtara,46.8
+Jharkhand,Khunti,27.9
+Jharkhand,Koderma,62.7
+Jharkhand,Latehar,29.1
+Jharkhand,Lohardaga,15.3
+Jharkhand,Pakur,15.3
+Jharkhand,Palamu,36.5
+Jharkhand,Ramgarh,62.0
+Jharkhand,Ranchi,45.9
+Jharkhand,Sahebganj,16.3
+Jharkhand,Saraikela Kharsawan,24.2
+Jharkhand,Simdega,15.8
+Jharkhand,West Singhbhum,13.6
+Karnataka,Bagalkote,78.9
+Karnataka,Ballari,25.4
+Karnataka,Belagavi,70.4
+Karnataka,Bengaluru Rural,146.8
+Karnataka,Bengaluru Urban,124.4
+Karnataka,Bidar,68.0
+Karnataka,Chamarajanagara,88.4
+Karnataka,Chikkaballapura,165.7
+Karnataka,Chikkamagaluru,55.2
+Karnataka,Chitradurga,133.0
+Karnataka,Dakshina Kannada,45.7
+Karnataka,Davangere,88.6
+Karnataka,Dharwad,56.8
+Karnataka,Gadag,75.4
+Karnataka,Hassan,61.5
+Karnataka,Haveri,64.5
+Karnataka,Kalaburagi,46.2
+Karnataka,Kodagu,35.6
+Karnataka,Kolar,184.4
+Karnataka,Koppal,61.3
+Karnataka,Mandya,65.8
+Karnataka,Mysuru,46.9
+Karnataka,Raichur,44.0
+Karnataka,Shivamogga,42.4
+Karnataka,Tumakuru,91.4
+Karnataka,Udupi,32.8
+Karnataka,Uttara Kannada,30.5
+Karnataka,Vijayanagar,80.7
+Karnataka,Vijayapura,45.0
+Karnataka,Yadgir,38.1
+Kerala,Alappuzha,37.2
+Kerala,Ernakulam,42.6
+Kerala,Idukki,49.4
+Kerala,Kannur,45.4
+Kerala,Kasaragod,69.4
+Kerala,Kollam,47.3
+Kerala,Kottayam,32.4
+Kerala,Kozhikode,58.1
+Kerala,Malappuram,67.7
+Kerala,Palakkad,56.3
+Kerala,Pathanamthitta,31.2
+Kerala,Thiruvananthapuram,62.8
+Kerala,Thrissur,57.0
+Kerala,Wayanad,24.4
+Ladakh,Kargil,34.1
+Ladakh,Leh Ladakh,30.0
+Lakshadweep,Lakshadweep,57.8
+Madhya Pradesh,Agar Malwa,92.8
+Madhya Pradesh,Alirajpur,41.9
+Madhya Pradesh,Anuppur,27.5
+Madhya Pradesh,Ashoknagar,62.6
+Madhya Pradesh,Balaghat,23.8
+Madhya Pradesh,Barwani,70.8
+Madhya Pradesh,Betul,50.7
+Madhya Pradesh,Bhind,33.1
+Madhya Pradesh,Bhopal,81.8
+Madhya Pradesh,Burhanpur,69.0
+Madhya Pradesh,Chhatarpur,64.4
+Madhya Pradesh,Chhindwara,62.7
+Madhya Pradesh,Damoh,58.6
+Madhya Pradesh,Datia,33.5
+Madhya Pradesh,Dewas,80.3
+Madhya Pradesh,Dhar,66.6
+Madhya Pradesh,Dindori,14.4
+Madhya Pradesh,East Nimar,39.8
+Madhya Pradesh,Guna,66.6
+Madhya Pradesh,Gwalior,33.0
+Madhya Pradesh,Harda,37.6
+Madhya Pradesh,Indore,118.0
+Madhya Pradesh,Jabalpur,55.6
+Madhya Pradesh,Jhabua,43.7
+Madhya Pradesh,Katni,46.9
+Madhya Pradesh,Khargone,44.8
+Madhya Pradesh,Mandla,24.0
+Madhya Pradesh,Mandsaur,99.9
+Madhya Pradesh,Morena,42.1
+Madhya Pradesh,Narmadapuram,26.6
+Madhya Pradesh,Narsinghpur,66.5
+Madhya Pradesh,Neemuch,101.5
+Madhya Pradesh,Niwari,67.1
+Madhya Pradesh,Panna,38.1
+Madhya Pradesh,Raisen,52.6
+Madhya Pradesh,Rajgarh,89.0
+Madhya Pradesh,Ratlam,133.2
+Madhya Pradesh,Rewa,56.1
+Madhya Pradesh,Sagar,59.9
+Madhya Pradesh,Satna,65.0
+Madhya Pradesh,Sehore,64.2
+Madhya Pradesh,Seoni,45.4
+Madhya Pradesh,Shahdol,16.7
+Madhya Pradesh,Shajapur,105.4
+Madhya Pradesh,Sheopur,38.1
+Madhya Pradesh,Shivpuri,66.4
+Madhya Pradesh,Sidhi,37.2
+Madhya Pradesh,Singrauli,44.3
+Madhya Pradesh,Tikamgarh,80.3
+Madhya Pradesh,Ujjain,107.7
+Madhya Pradesh,Umaria,20.3
+Madhya Pradesh,Vidisha,65.1
+Maharashtra,Ahmednagar,76.7
+Maharashtra,Akola,63.5
+Maharashtra,Amravati,76.8
+Maharashtra,Aurangabad,64.2
+Maharashtra,Beed,58.6
+Maharashtra,Bhandara,30.0
+Maharashtra,Buldhana,72.4
+Maharashtra,Chandrapur,29.8
+Maharashtra,Dhule,48.4
+Maharashtra,Gadchiroli,26.2
+Maharashtra,Gondia,26.6
+Maharashtra,Hingoli,39.3
+Maharashtra,Jalgaon,78.1
+Maharashtra,Jalna,49.6
+Maharashtra,Kolhapur,42.5
+Maharashtra,Latur,49.5
+Maharashtra,Mumbai,46.0
+Maharashtra,Mumbai Suburban,25.7
+Maharashtra,Nagpur,45.7
+Maharashtra,Nanded,32.2
+Maharashtra,Nandurbar,41.8
+Maharashtra,Nashik,57.6
+Maharashtra,Osmanabad,59.6
+Maharashtra,Palghar,23.7
+Maharashtra,Parbhani,46.4
+Maharashtra,Pune,63.2
+Maharashtra,Raigad,18.4
+Maharashtra,Ratnagiri,17.8
+Maharashtra,Sangli,52.8
+Maharashtra,Satara,57.9
+Maharashtra,Sindhudurg,44.5
+Maharashtra,Solapur,71.9
+Maharashtra,Thane,19.1
+Maharashtra,Wardha,47.8
+Maharashtra,Washim,57.1
+Maharashtra,Yavatmal,37.8
+Manipur,Bishnupur,6.8
+Manipur,Chandel,
+Manipur,Churachandpur,7.7
+Manipur,Imphal East,9.3
+Manipur,Imphal West,10.5
+Manipur,Senapati,
+Manipur,Tamenglong,
+Manipur,Thoubal,11.5
+Manipur,Ukhrul,
+Meghalaya,East Garo Hills,4.5
+Meghalaya,East Jaintia Hills,1.5
+Meghalaya,East Khasi Hills,3.6
+Meghalaya,North Garo Hills,6.4
+Meghalaya,Ri Bhoi,6.1
+Meghalaya,South Garo Hills,1.2
+Meghalaya,South West Garo Hills,19.8
+Meghalaya,South West Khasi Hills,1.1
+Meghalaya,West Garo Hills,19.3
+Meghalaya,West Jaintia Hills,6.1
+Meghalaya,West Khasi Hills,1.5
+Mizoram,Aizawl,14.6
+Mizoram,Champhai,3.1
+Mizoram,Kolasib,1.3
+Mizoram,Lawngtlai,3.4
+Mizoram,Lunglei,4.3
+Mizoram,Mamit,2.2
+Mizoram,Saiha,5.8
+Mizoram,Serchhip,5.9
+Nagaland,Dimapur,6.7
+Nagaland,Kiphire,1.8
+Nagaland,Kohima,7.8
+Nagaland,Longleng,0.5
+Nagaland,Mokokchung,1.7
+Nagaland,Mon,3.7
+Nagaland,Peren,4.2
+Nagaland,Phek,3.5
+Nagaland,Tuensang,3.6
+Nagaland,Wokha,2.6
+Nagaland,Zunheboto,3.5
+Odisha,Anugul,54.4
+Odisha,Balangir,52.2
+Odisha,Baleshwar,59.6
+Odisha,Bargarh,56.2
+Odisha,Bhadrak,60.9
+Odisha,Boudh,46.4
+Odisha,Cuttack,47.4
+Odisha,Deogarh,58.3
+Odisha,Dhenkanal,38.6
+Odisha,Gajapati,36.5
+Odisha,Ganjam,44.7
+Odisha,Jagatsinghapur,58.8
+Odisha,Jajapur,65.6
+Odisha,Jharsuguda,52.5
+Odisha,Kalahandi,45.2
+Odisha,Kandhamal,32.6
+Odisha,Kendrapara,64.6
+Odisha,Kendujhar,46.0
+Odisha,Khordha,64.1
+Odisha,Koraput,26.8
+Odisha,Malkangiri,21.1
+Odisha,Mayurbhanj,45.6
+Odisha,Nabarangpur,38.8
+Odisha,Nayagarh,48.3
+Odisha,Nuapada,64.6
+Odisha,Puri,54.8
+Odisha,Rayagada,37.9
+Odisha,Sambalpur,35.3
+Odisha,Sonepur,52.9
+Odisha,Sundargarh,46.1
+Puducherry,Karaikal,37.5
+Puducherry,Pondicherry,87.4
+Punjab,Amritsar,160.3
+Punjab,Barnala,219.4
+Punjab,Bathinda,128.0
+Punjab,Faridkot,119.2
+Punjab,Fatehgarh Sahib,182.1
+Punjab,Fazilka,65.2
+Punjab,Ferozepur,108.9
+Punjab,Gurdaspur,121.1
+Punjab,Hoshiarpur,124.8
+Punjab,Jalandhar,281.2
+Punjab,Kapurthala,243.0
+Punjab,Ludhiana,194.7
+Punjab,Malerkotla,301.9
+Punjab,Mansa,108.7
+Punjab,Moga,233.1
+Punjab,Pathankot,41.1
+Punjab,Patiala,208.5
+Punjab,Rupnagar,92.8
+Punjab,S.A.S Nagar,116.9
+Punjab,Sangrur,310.0
+Punjab,Shahid Bhagat Singh Nagar,115.2
+Punjab,Sri Muktsar Sahib,27.8
+Punjab,Tarn Taran,202.5
+Rajasthan,Ajmer,138.1
+Rajasthan,Alwar,182.1
+Rajasthan,Banswara,69.6
+Rajasthan,Baran,134.9
+Rajasthan,Barmer,134.5
+Rajasthan,Bharatpur,116.7
+Rajasthan,Bhilwara,155.8
+Rajasthan,Bikaner,140.6
+Rajasthan,Bundi,95.9
+Rajasthan,Chittorgarh,161.9
+Rajasthan,Churu,128.9
+Rajasthan,Dausa,232.6
+Rajasthan,Dholpur,138.0
+Rajasthan,Dungarpur,61.2
+Rajasthan,Ganganagar,40.4
+Rajasthan,Hanumangarh,65.4
+Rajasthan,Jaipur,217.0
+Rajasthan,Jaisalmer,321.8
+Rajasthan,Jalore,178.1
+Rajasthan,Jhalawar,105.9
+Rajasthan,Jhunjhunu,227.5
+Rajasthan,Jodhpur,255.0
+Rajasthan,Karauli,149.5
+Rajasthan,Kota,111.0
+Rajasthan,Nagaur,187.2
+Rajasthan,Pali,158.3
+Rajasthan,Pratapgarh,129.2
+Rajasthan,Rajsamand,120.7
+Rajasthan,Sawai Madhopur,152.1
+Rajasthan,Sikar,191.3
+Rajasthan,Sirohi,119.3
+Rajasthan,Tonk,91.4
+Rajasthan,Udaipur,100.1
+Sikkim,Gangtok,6.7
+Sikkim,Gyalshing,7.0
+Sikkim,Mangan,3.1
+Sikkim,Namchi,6.7
+Sikkim,Pakyong,4.9
+Sikkim,Soreng,7.9
+Tamil Nadu,Ariyalur,48.5
+Tamil Nadu,Chengalpattu,64.2
+Tamil Nadu,Chennai,121.7
+Tamil Nadu,Coimbatore,91.8
+Tamil Nadu,Cuddalore,63.3
+Tamil Nadu,Dharmapuri,89.6
+Tamil Nadu,Dindigul,117.5
+Tamil Nadu,Erode,76.8
+Tamil Nadu,Kallakurichi,81.0
+Tamil Nadu,Kanchipuram,48.9
+Tamil Nadu,Kanniyakumari,13.8
+Tamil Nadu,Karur,103.1
+Tamil Nadu,Krishnagiri,92.4
+Tamil Nadu,Madurai,70.5
+Tamil Nadu,Mayiladuthurai,116.6
+Tamil Nadu,Nagapattinam,
+Tamil Nadu,Namakkal,115.9
+Tamil Nadu,Perambalur,105.9
+Tamil Nadu,Pudukkottai,49.3
+Tamil Nadu,Ramanathapuram,11.0
+Tamil Nadu,Ranipet,84.5
+Tamil Nadu,Salem,147.5
+Tamil Nadu,Sivaganga,26.0
+Tamil Nadu,Tenkasi,76.2
+Tamil Nadu,Thanjavur,100.8
+Tamil Nadu,The Nilgiris,12.8
+Tamil Nadu,Theni,83.6
+Tamil Nadu,Thiruvallur,55.4
+Tamil Nadu,Thiruvarur,53.8
+Tamil Nadu,Tiruchirappalli,84.7
+Tamil Nadu,Tirunelveli,41.0
+Tamil Nadu,Tirupathur,142.9
+Tamil Nadu,Tiruppur,85.9
+Tamil Nadu,Tiruvannamalai,85.9
+Tamil Nadu,Tuticorin,27.6
+Tamil Nadu,Vellore,121.8
+Tamil Nadu,Villupuram,85.3
+Tamil Nadu,Virudhunagar,64.3
+Telangana,Adilabad,40.4
+Telangana,Bhadradri Kothagudem,32.9
+Telangana,Hanumakonda,60.9
+Telangana,Hyderabad,98.3
+Telangana,Jagitial,35.9
+Telangana,Jangoan,59.5
+Telangana,Jayashankar Bhupalapally,42.8
+Telangana,Jogulamba Gadwal,30.0
+Telangana,Kamareddy,50.7
+Telangana,Karimnagar,33.3
+Telangana,Khammam,42.7
+Telangana,Kumuram Bheem Asifabad,20.9
+Telangana,Mahabubabad,56.4
+Telangana,Mahabubnagar,76.2
+Telangana,Mancherial,41.8
+Telangana,Medak,69.6
+Telangana,Medchal Malkajgiri,73.7
+Telangana,Mulugu,25.3
+Telangana,Nagarkurnool,40.1
+Telangana,Nalgonda,49.2
+Telangana,Narayanpet,38.5
+Telangana,Nirmal,37.5
+Telangana,Nizamabad,52.0
+Telangana,Peddapalli,47.0
+Telangana,Rajanna Sircilla,69.5
+Telangana,Ranga Reddy,66.6
+Telangana,Sangareddy,48.1
+Telangana,Siddipet,68.8
+Telangana,Suryapet,30.0
+Telangana,Vikarabad,60.7
+Telangana,Wanaparthy,44.2
+Telangana,Warangal,58.1
+Telangana,Yadadri Bhuvanagiri,69.6
+Tripura,Dhalai,7.4
+Tripura,Gomati,5.9
+Tripura,Khowai,7.4
+Tripura,North Tripura,12.2
+Tripura,Sepahijala,9.0
+Tripura,South Tripura,10.4
+Tripura,Unakoti,10.4
+Tripura,West Tripura,20.8
+Uttar Pradesh,Agra,111.4
+Uttar Pradesh,Aligarh,80.2
+Uttar Pradesh,Ambedkar Nagar,63.1
+Uttar Pradesh,Amethi,65.9
+Uttar Pradesh,Amroha,93.1
+Uttar Pradesh,Auraiya,63.0
+Uttar Pradesh,Ayodhya,61.9
+Uttar Pradesh,Azamgarh,59.2
+Uttar Pradesh,Baghpat,95.9
+Uttar Pradesh,Bahraich,58.4
+Uttar Pradesh,Ballia,62.0
+Uttar Pradesh,Balrampur,55.0
+Uttar Pradesh,Banda,66.9
+Uttar Pradesh,Barabanki,62.2
+Uttar Pradesh,Bareilly,71.6
+Uttar Pradesh,Basti,64.7
+Uttar Pradesh,Bhadohi,74.6
+Uttar Pradesh,Bijnor,69.4
+Uttar Pradesh,Budaun,79.4
+Uttar Pradesh,Bulandshahr,93.1
+Uttar Pradesh,Chandauli,60.4
+Uttar Pradesh,Chitrakoot,81.2
+Uttar Pradesh,Deoria,63.0
+Uttar Pradesh,Etah,71.2
+Uttar Pradesh,Etawah,53.1
+Uttar Pradesh,Farrukhabad,74.4
+Uttar Pradesh,Fatehpur,71.9
+Uttar Pradesh,Firozabad,98.9
+Uttar Pradesh,Gautam Buddha Nagar,105.2
+Uttar Pradesh,Ghaziabad,123.8
+Uttar Pradesh,Ghazipur,61.1
+Uttar Pradesh,Gonda,61.0
+Uttar Pradesh,Gorakhpur,62.9
+Uttar Pradesh,Hamirpur,66.1
+Uttar Pradesh,Hapur,93.9
+Uttar Pradesh,Hardoi,61.5
+Uttar Pradesh,Hathras,91.5
+Uttar Pradesh,Jalaun,56.9
+Uttar Pradesh,Jaunpur,70.3
+Uttar Pradesh,Jhansi,66.1
+Uttar Pradesh,Kannauj,79.1
+Uttar Pradesh,Kanpur Dehat,71.3
+Uttar Pradesh,Kanpur Nagar,78.6
+Uttar Pradesh,Kasganj,69.4
+Uttar Pradesh,Kaushambi,81.1
+Uttar Pradesh,Kheri,61.0
+Uttar Pradesh,Kushi Nagar,51.4
+Uttar Pradesh,Lalitpur,83.0
+Uttar Pradesh,Lucknow,68.1
+Uttar Pradesh,Maharajganj,64.1
+Uttar Pradesh,Mahoba,88.8
+Uttar Pradesh,Mainpuri,72.7
+Uttar Pradesh,Mathura,70.9
+Uttar Pradesh,Mau,64.7
+Uttar Pradesh,Meerut,78.9
+Uttar Pradesh,Mirzapur,63.0
+Uttar Pradesh,Moradabad,86.3
+Uttar Pradesh,Muzaffarnagar,79.7
+Uttar Pradesh,Pilibhit,62.3
+Uttar Pradesh,Pratapgarh,76.4
+Uttar Pradesh,Prayagraj,73.4
+Uttar Pradesh,Rae Bareli,59.5
+Uttar Pradesh,Rampur,70.5
+Uttar Pradesh,Saharanpur,96.7
+Uttar Pradesh,Sambhal,86.5
+Uttar Pradesh,Sant Kabeer Nagar,60.6
+Uttar Pradesh,Shahjahanpur,62.0
+Uttar Pradesh,Shamli,100.5
+Uttar Pradesh,Shravasti,58.4
+Uttar Pradesh,Siddharth Nagar,63.9
+Uttar Pradesh,Sitapur,58.1
+Uttar Pradesh,Sonbhadra,49.2
+Uttar Pradesh,Sultanpur,62.3
+Uttar Pradesh,Unnao,61.4
+Uttar Pradesh,Varanasi,89.2
+Uttarakhand,Dehradun,40.1
+Uttarakhand,Haridwar,65.6
+Uttarakhand,Nainital,54.2
+Uttarakhand,Udam Singh Nagar,56.5
+West Bengal,24 Paraganas North,70.3
+West Bengal,24 Paraganas South,
+West Bengal,Alipurduar,11.2
+West Bengal,Bankura,40.4
+West Bengal,Birbhum,33.4
+West Bengal,Coochbehar,46.2
+West Bengal,Darjeeling,8.7
+West Bengal,Dinajpur Dakshin,60.9
+West Bengal,Dinajpur Uttar,46.8
+West Bengal,Hooghly,53.9
+West Bengal,Howrah,20.6
+West Bengal,Jalpaiguri,12.0
+West Bengal,Jhargram,25.1
+West Bengal,Kalimpong,1.8
+West Bengal,Kolkata,
+West Bengal,Maldah,33.9
+West Bengal,Medinipur East,36.5
+West Bengal,Medinipur West,53.3
+West Bengal,Murshidabad,58.4
+West Bengal,Nadia,81.9
+West Bengal,Paschim Bardhaman,54.0
+West Bengal,Purba Bardhaman,52.4
+West Bengal,Purulia,17.8

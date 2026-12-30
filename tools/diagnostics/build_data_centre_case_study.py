@@ -25,6 +25,7 @@ import pandas as pd
 
 from india_resilience_tool.utils.naming import normalize_name
 from tools.diagnostics.build_city_heat_article import render, standalone
+from tools.diagnostics.data_centre_groundwater import add_extraction, options_html
 
 ARTICLE = Path("docs/artifacts/data_centre_cooling")
 SOURCE = Path("case_study/data_centres/source")
@@ -125,6 +126,7 @@ def load(bundle: Path, sites_csv: Path) -> tuple[pd.DataFrame, pd.DataFrame, pd.
             sites[column] = sites.key.map(table[column])
     sites["cluster"] = [cluster_of(a, b) for a, b in zip(sites.latitude, sites.longitude)]
     sites = sites.merge(pd.read_csv(SOURCE / "site_groundwater.csv")[["id", "rating"]], on="id", how="left", validate="one_to_one")
+    sites["extraction"] = add_extraction(sites)
     sites["pipeline"] = sites[STAGES].fillna(0).sum(axis=1)
     clusters = sites[sites.cluster.ne("Other")].groupby("cluster")[[*SLICES, "rain_base", "rain_b40", "hot_base", "hot_b40", "flood"]].median()
     clusters["sites"] = sites.groupby("cluster").size()
@@ -217,6 +219,7 @@ def check_claims(sites: pd.DataFrame, clusters: pd.DataFrame, near: pd.DataFrame
     over = sites[sites.operational_mw.gt(0) & sites.rating.eq("over_exploited")]
     gain = {t: f(f"firm_pct_{t}") - f(f"op_pct_{t}") for t in ("mumbai_region", "chennai", "delhi_ncr", "bengaluru", "hyderabad", "pune", "kolkata")}
     claims = {
+        "Bengaluru has dry air and over-used groundwater, Visakhapatnam the opposite": sites[sites.cluster.eq("Bengaluru")].extraction.min() > 100 and sites[sites.cluster.eq("Visakhapatnam region")].extraction.max() < 70,
         "every site has a groundwater rating or is marked unmatched": sites.rating.notna().all(),
         "over-used groundwater under sites in Bengaluru, Chennai, Noida and Gurugram": {"Bengaluru", "Chennai", "Noida", "Gurugram"} <= set(over.city),
         "groundwater is over-used at every operating site in Bengaluru": sites[sites.cluster.eq("Bengaluru") & sites.operational_mw.gt(0)].rating.eq("over_exploited").all(),
@@ -224,7 +227,7 @@ def check_claims(sites: pd.DataFrame, clusters: pd.DataFrame, near: pd.DataFrame
         "groundwater is rated safe at all listed capacity around Visakhapatnam": viz[viz.pipeline.gt(0)].rating.eq("safe").all(),
         "about three quarters of proposed capacity is where groundwater is safe": 72 <= f("gw_safe_pipe_pct") <= 78,
         "proposals are more than four times operating capacity": sites.pipeline.sum() > 4 * f("op_india"),
-        "proposals around Visakhapatnam are more than twice India's operating capacity": viz.pipeline.sum() > 2 * f("op_india"),
+        "Visakhapatnam's worst case is almost four months": 112 <= c.p60["Visakhapatnam region"] < 122,
         "Mumbai's share of firm plans is a little below its share now": 0 < f("op_pct_mumbai_region") - f("firm_pct_mumbai_region") <= 8,
         "Hyderabad gains the most share in the firm plans": max(gain, key=gain.get) == "hyderabad" and gain["hyderabad"] >= 8,
         "Kolkata has more than two months of humid-heat days": c.b40["Kolkata"] > 62,
@@ -297,6 +300,7 @@ def main() -> int:
         "range_clusters": range_rows([(n, note(r), r.base, r.b40, r.p60) for n, r in clusters.iterrows()]),
         "range_near": range_rows([(n.replace(" (Urban)", " city"), PLACE_NOTE[n], r.base, r.b40, r.p60) for n, r in near.iterrows()]),
         "bars_operating": bars(pd.read_csv(SOURCE / "cluster_capacity.csv").set_index("cluster").operating_mw.drop("India"), " MW"),
+        "groundwater_options": options_html(sites, clusters),
         "bars_rain": bars(clusters.rain_b40, " mm"), "bars_flood": bars(100 * clusters.flood, "%"),
     }
     page = render((args.__dict__.get("article") or ARTICLE).joinpath("article.template.html").read_text(encoding="utf-8"), facts | tables)

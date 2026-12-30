@@ -2,8 +2,9 @@
 
 **Start here.** The user's ten comments below were **applied on 2026-12-30 (CHG-1315)** and the page was republished. Open now:
 
-1. **The user chooses the blue band** (three options, switched by buttons in the draft). Then keep that option in the template and delete the part between
-   `<!--draft-->` and `<!--/draft-->`.
+1. **The user chooses the groundwater figure** (three options in the draft: trade-off, map, by district). Then move it into the article and delete the
+   draft parts. Blue band decided: 6 → 119, pessimistic late century. The user is not happy with the readability; a critical reading was given in chat,
+   and a rewrite waits for approval. Hyderabad, Bengaluru and Pune must not be called water stressed as a group: Pune is rated safe and Hyderabad is mixed.
 2. Length: about 3,300 words with references; the style guide aims for 1,500 to 1,800. The user wants to trim from the narrative.
 3. "Reported to use seawater" (Mumbai and Chennai) rests on one study. No second source naming such a site was found.
 4. The company behind one large Visakhapatnam project says it will cool with air, not water (Free Press Journal, 12 Oct 2026). The draft says so without the name.
