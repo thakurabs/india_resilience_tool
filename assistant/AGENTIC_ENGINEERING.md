@@ -225,7 +225,8 @@ From the judge check E1 (CHG-1247, `evaluations/scores/judge_check_20261224/READ
 
 ## 7. Known gaps and planned work
 
-From the 2026-12-24 review; see HANDOFF for status.
+From the 2026-12-24 review; see HANDOFF for status. Issues found in later measurements (2026-12-28..30) are in
+`docs/BACKLOG.md` BL-0047..BL-0050 and BL-0046.
 
 - **E2, meaning-level guardrail for advice and overall-risk replies:** a separate guard model call, built only if it
   beats the current false-flag rate on labelled replies (design guardrail 3 is prompt-only today).

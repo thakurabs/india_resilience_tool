@@ -24,6 +24,10 @@ Design: [`design_n2_tool_agent.md`](design_n2_tool_agent.md) (approved 2026-12-2
 [`design_n2_phase1.md`](design_n2_phase1.md) (phase 1, approved 2026-12-21). Code: `india_resilience_tool/assistant/agent.py`
 (`ToolAgent`), run with `python -m india_resilience_tool.assistant.cli --agent --chat`.
 
+Open issues (2026-12-30): [`docs/BACKLOG.md`](../docs/BACKLOG.md) BL-0047 (number-check false flags that hide correct
+replies), BL-0048 (place-name lookup gaps), BL-0049 (wording faults no check catches), BL-0050 (capability and
+infrastructure gaps) and the open items of BL-0046 (charts).
+
 ### Why the change
 
 The planner assistant was a slot-filling dialogue manager: every message had to fit one of a fixed set of tasks,

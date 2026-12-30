@@ -41,6 +41,50 @@ Entry fields:
 
 ## Next
 
+### BL-0047 — Ask IRT: number-check false flags that hide correct replies
+- `Area`: Ask IRT, reply checks
+- `Why deferred`: found while measuring CHG-1279..1303 (2026-12-28..30); each case needs its own design and a reviewed replay snapshot change (AE-33). Where a reply fails twice the code-written findings are shown, so users see correct values but lose the written answer.
+- `Problems`:
+  - "A vs B" comparisons: "Kolkata starts with more 35 °C days (62.1 vs 54.7)" is refused because 54.7 is Visakhapatanam's value and the sentence names Kolkata. Turn 4 of the 2026-12-29 Vizag and Kolkata conversation falls back in every Qwen run (record: `assistant/evaluations/scores/chg1303_place_gaps_and_concern_20261229.md`).
+  - Rounded values: "about 80 days" for 82.3 is refused as a new number (prompt rule 1); turn 3 of the same conversation falls back in every Qwen run. Needs a decision: allow a stated rounding of a tool value, or keep refusing.
+  - Sea-level reference years: "1995" and "2014" (the reference period IRT's own sea-level note gives) are refused in profile answers; "is Chennai a dangerous place to live because of sea level rise?" falls back in every Qwen run, and the 2026-12-29 Visakhapatnam CLI turn was sent back for it. Ranking results allow the measure cards' numbers; whether profile results do not is to be confirmed.
+  - Negated risk wording: a Hindi decline saying IRT gives "no overall risk score" was flagged by the risk check and the turn ended "Sorry" (persona run 8, PD-10 turn 1, 3 of 3).
+- `Dependency / trigger`: none; start with the sea-level years (a fact fix), then decide on rounding.
+- `Done when`: each recorded case passes, with a regression test naming it; the guardrail replay changes only where intended and is reviewed; no invented or misattributed number passes that failed before.
+
+### BL-0048 — Ask IRT: place-name lookup gaps
+- `Area`: Ask IRT, place resolution
+- `Why deferred`: CHG-1286 added reviewed city aliases and code-written place options; these gaps were found alongside and not built.
+- `Problems`:
+  - A level word in the searched name finds nothing: "Visakhapatnam district" (the model's spelling; IRT writes Visakhapatanam) gives options saying "no published district or block has this name". Strip "district", "block", "taluka" or "tehsil" before matching and offer the spelling matches of the rest.
+  - The spelling matcher (similarity 0.85 or more, names of five letters or more) misses near misses (Mumbay 0.83, Dehli 0.80, Jaipore 0.77, Gurugaon 0.75) and multi-word names (Bengalooru against Bengaluru Urban, 0.64), and never matches names under five letters. Matches are only offered, never used, so a lower cutoff (about 0.75) and scoring each word of a multi-word name are candidates; dry-run them on recorded names first.
+  - The 15-question unseen check of CHG-1286 (nicknames, old names, misspellings, both models), parked by the user on 2026-12-29.
+- `Dependency / trigger`: when place handling is next changed, or before a wider release of the CLI.
+- `Done when`: the recorded cases resolve to options that include the right place, no wrong place is offered for the alias list's traps (Kochi, Baroda, Khurda), and the unseen check is run and recorded on Qwen and inkling.
+
+### BL-0049 — Ask IRT: wording faults that no check catches
+- `Area`: Ask IRT, reply quality
+- `Why deferred`: dry runs on 718 recorded replies (2026-12-29) showed code checks for these would flag mostly correct replies (ratio words 19 of 23 wrongly; "today" 12 of 13); each needs a measured prompt or tool change instead.
+- `Problems`:
+  - Ratio words: "roughly double" for 54.7 → 93.1 (1.7 times). The trend tool already gives "times 1990-2010"; candidate: ask the model to quote that value, dry-run first.
+  - "Today" for 1990-2010 values ("Kolkata is already a touch hotter than Visakhapatanam today"); those values are the models' simulation of that period.
+  - Silent narrowing: after a three-measure comparison, "show me trends for the two" gave one measure without saying the others were left out.
+  - Rankings written out of order in prose (persona run 9, r9c PD-11: Purnia 60.8 listed below Katihar 58.7 and Supaul 58.2).
+  - The standard choices stated twice (an italic line in the reply, plus the "Based on" lines and notes).
+- `Not an issue`: Ask IRT expressing concern ("Yes, there's a real reason to be concerned") is kept by user decision (2026-12-29).
+- `Dependency / trigger`: after BL-0047; measure each change on both models with at least three runs (Qwen moves failures between conversations when the prompt changes).
+- `Done when`: each fault has a measured fix or a recorded decision to leave it.
+
+### BL-0050 — Ask IRT: capability and infrastructure gaps
+- `Area`: Ask IRT, tools, evaluation infrastructure
+- `Why deferred`: found in persona runs 8 and 9 and the CHG-1303 measurement; not needed for the fixes made then.
+- `Problems`:
+  - No ranking of a user-defined set of districts (persona PD-11, seven Kosi-belt districts): `rank_places` refuses districts as areas and `compare_places` takes 2 to 5 places, so the reply splits the set or ends "Sorry".
+  - `headline_gaps` (CHG-1303) comes with comparisons only and covers the nine headline measures; the shortened history keeps gap notes but drops the field.
+  - inkling-2-mini as the assistant: Ollama HTTP 500 errors on its tool calls end 5 to 7 of 48 turns per measured set in "Sorry" (known since CHG-1252), so inkling comparisons are noisy.
+- `Dependency / trigger`: the set ranking when a persona or user needs it again; the Ollama errors before relying on inkling results.
+- `Done when`: a user-defined set can be ranked on one measure with the same disclosures as other rankings; the gap limits are fixed or accepted in writing; inkling's tool-call errors are fixed upstream or worked around.
+
 ### BL-0043 — Give the ReEWS forecast its own address (reews.resilience.org.in) through an ArcGIS Hub site
 - `Area`: early warning, ArcGIS Online, publishing
 - `Why deferred`: raised 2026-11-30; needs a licence check, a DNS change by whoever runs resilience.org.in, and a decision on what is public. Today the forecast is reached only by long ArcGIS links: public Dashboard `eb8a4137b763492a92dfb15b9dda17e7`, private archive Dashboard `5a6d655c9fb44a45bda03b86d98b4c0c` (org `resilienceaction.maps.arcgis.com`).
@@ -454,6 +498,7 @@ Related: `BL-0013` (threshold-heavy saturation), `BL-0016` (baseline semantics),
 
 ### BL-0046 — Ask IRT: charts chosen for the question and drawn by code from tool results
 - `Area`: Ask IRT, data visualisation
+- `Status (2026-12-30)`: built for the CLI in CHG-1277..1282: trend, comparison, ranking, two-cutoff screen and profile charts as text bars and seaborn images, one chart per charted result (merged where results share measures, at most three), shown to the persona simulators and graded by the judges (rubric v2). Still open: a profile chart drawn for a sea-level question it cannot show (persona PD-06; inkling judged it not appropriate in 2 of 3 runs); labels overlap when screen points cluster; profile bars start at zero, so small temperature changes look flat.
 - `Why deferred`: user request, 2026-12-27: the assistant should make the visualisation a situation needs, enough to answer it and no more. Today replies are text and tables only. Phase 1 (reliability of numbers, declines and explanations) comes first.
 - `Dependency / trigger`: CLI only for now (user, 2026-12-28); design and decisions in [`assistant/design_charts_cli.md`](../assistant/design_charts_cli.md) (CHG-1276): code picks the chart from the tool, inline text charts plus optional seaborn images (300-dpi PNG or PDF). seaborn-base installed in `irt` (2026-12-28).
 - `Done when`:
