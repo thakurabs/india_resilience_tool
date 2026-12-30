@@ -183,17 +183,34 @@ def save_image_charts(answer: Answer, folder: Path, fmt: str, open_it: bool = Fa
     return paths
 
 
+CUT_NOTE = "Showing the first 10 matches. Use --json with the screening question for all district rows."
+
+
+def shown_tables(answer: Answer) -> tuple[list[dict[str, Any]], bool]:
+    """The tables a reader is shown, one per result (CHG-1177), and whether a screen's matches were cut to ten.
+
+    Of a screen, only places that meet every cutoff are shown. CHG-1313: read from each table, not from the turn's last
+    plan: a screen followed by a ranking, or one that no place met, printed all 784 districts.
+    """
+    tables, cut = [], False
+    for table in answer.tables or ([answer.table] if answer.table else []):
+        if "Criteria met" in table["columns"]:
+            matches = [r for r in table["rows"] if len(set(str(r["Criteria met"]).split(" of "))) == 1
+                       and r["Criteria met"] != "Unevaluable"]
+            cut = cut or len(matches) > 10
+            if not matches:
+                continue
+            table = {**table, "rows": matches[:10]}
+        tables.append(table)
+    return tables, cut
+
+
 def render(answer: Answer, show_trace: bool = False, charts: str = "off") -> str:
     """Plain-text rendering of an answer."""
     parts = [answer.text]
-    table = answer.table
-    if table and answer.plan and answer.plan.task == "screen":
-        matches = [row for row in table["rows"] if row["Criteria met"].startswith(str(len(answer.plan.conditions)) + " of")]
-        if len(matches) > 10:
-            parts += ["", "Showing the first 10 matches. Use --json with the screening question for all district rows."]
-        table = {**table, "rows": matches[:10]} if matches else None
-    tables = [table] if (table and answer.plan and answer.plan.task == "screen") else (
-        answer.tables or ([table] if table else []))  # one table per ranked measure (CHG-1177)
+    tables, cut = shown_tables(answer)
+    if cut:
+        parts += ["", CUT_NOTE]
     for each in tables:
         parts += ["", _format_table(each)]
     if charts in ("text", "both") and _agent_charts(answer):  # CHG-1277; every chart since CHG-1282
@@ -449,15 +466,9 @@ def render_rich(answer: Answer, console: Console, show_trace: bool = False, char
     # The code-written "Based on" lines close the answer in grey (they are disclosures, not the reply).
     reply, _, based = answer.text.partition("\n\n**Based on**\n")
     parts: list[Any] = [Markdown(reply)]
-    table = answer.table
-    if table and answer.plan and answer.plan.task == "screen":
-        matches = [row for row in table["rows"] if row["Criteria met"].startswith(str(len(answer.plan.conditions)) + " of")]
-        if len(matches) > 10:
-            parts.append(Text("Showing the first 10 matches. Use --json with the screening question for all "
-                              "district rows.", style=QUIET))
-        table = {**table, "rows": matches[:10]} if matches else None
-    tables = [table] if (table and answer.plan and answer.plan.task == "screen") else (
-        answer.tables or ([table] if table else []))  # one table per ranked measure (CHG-1177)
+    tables, cut = shown_tables(answer)
+    if cut:
+        parts.append(Text(CUT_NOTE, style=QUIET))
     for each in tables:
         grid = Table(title=each["title"], caption=each.get("source"), header_style=f"bold {SKY}",
                      title_style=f"bold {BRIGHT}", title_justify="left", caption_style=QUIET, border_style=QUIET,

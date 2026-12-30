@@ -2468,3 +2468,123 @@ def test_the_measured_group_gap_claims_are_caught_and_correct_ones_pass() -> Non
                                    "compare worker-facing heat stress directly.", [east])
     assert agent._group_gap_claims("Note: the direct outdoor heat-stress measure isn't published for either area, so "
                                    "these are the closest published heat indicators.", [east])
+
+
+# ----- CHG-1313 (review B1): a large screen and an over-long result never fill the model's window ----------------------
+
+def _screened(places: int, meeting: int, *, comparator: str = "≥", level: str = "district"):
+    """A real screen result over synthetic places: value i for place i, ten places to a state (or district)."""
+    from types import SimpleNamespace
+
+    import pandas as pd
+
+    from india_resilience_tool.assistant import operations as ops
+    frame = pd.DataFrame({f"{level}_key": [f"k{i:03d}" for i in range(places)],
+                          "state": [f"State {i // 10:02d}" for i in range(places)],
+                          "district": [f"District {i if level == 'district' else i // 10:03d}" for i in range(places)],
+                          "heat": [float(i) for i in range(places)], "rain": 5.0})
+    if level == "block":
+        frame["block"], frame["state"] = [f"Block {i:03d}" for i in range(places)], "Alpha"
+    heat = ops.Condition(comparator, float(places - meeting if comparator == "≥" else meeting - 1))
+    rain = ops.Condition("≥", 1.0)
+    result = ops.screen_metrics([(frame, "heat", "Hot days (days)", heat), (frame, "rain", "Rain days (days)", rain)],
+                                level=level)
+    return SimpleNamespace(level=level, conditions=[(SimpleNamespace(name="Hot days"), heat),
+                                                    (SimpleNamespace(name="Rain days"), rain)]), result
+
+
+def test_a_screen_of_one_state_is_sent_whole() -> None:
+    from india_resilience_tool.assistant.agent import MAX_SCREEN_ROWS, screen_view
+    plan, result = _screened(MAX_SCREEN_ROWS, 20)  # Uttar Pradesh, the largest state, has 75 districts
+    view = screen_view(plan, result)
+    assert view.rows == result.rows and not view.counts
+    assert view.payload["listed"] == "every district checked: 20 meet every cutoff, 55 miss at least one"
+    assert len(view.payload["table"].splitlines()) == 1 + MAX_SCREEN_ROWS
+
+
+def test_a_large_screen_with_few_matches_sends_every_match() -> None:
+    from india_resilience_tool.assistant.agent import screen_view
+    plan, result = _screened(784, 60)
+    view = screen_view(plan, result)
+    assert len(view.rows) == 60 and all(r["Criteria met"] == "2 of 2" for r in view.rows) and not view.counts
+    assert view.payload["listed"].startswith("every district that meets all the cutoffs") and len(view.table_rows) == 784
+
+
+@pytest.mark.parametrize(("level", "area"), [("district", "state"), ("block", "district")])
+def test_a_large_screen_with_many_matches_sends_every_name_and_fifteen_values(level: str, area: str) -> None:
+    # Review B1: all of India sent 784 rows (about 44,000 tokens of a 32,768 window); the model server refused the call
+    # and the user got the first ten names in alphabetical order.
+    from india_resilience_tool.assistant.agent import MAX_RESULT_CHARS, screen_view
+    plan, result = _screened(784, 373, level=level)
+    view = screen_view(plan, result)
+    names = view.payload[f"matches_by_{area}"].splitlines()
+    assert sum(len(line.split(": ", 1)[1].split(", ")) for line in names) == 373 == sum(view.counts.values())
+    assert len(view.rows) == 15 and view.rows[0]["Hot days (days)"] == 783.0  # furthest past the first cutoff
+    assert "373 of 784" in view.finding and len(json.dumps(view.payload)) < MAX_RESULT_CHARS
+    assert len(view.table_rows) == 784 and view.table_rows[:15] == view.rows  # the user's table keeps every place
+
+
+def test_an_at_most_cutoff_lists_the_lowest_first() -> None:
+    from india_resilience_tool.assistant.agent import screen_view
+    plan, result = _screened(784, 300, comparator="≤")
+    assert [r["Hot days (days)"] for r in screen_view(plan, result).rows[:3]] == [0.0, 1.0, 2.0]
+
+
+def test_a_shortened_screen_still_says_what_its_list_holds() -> None:
+    from india_resilience_tool.assistant.agent import compact_tool_content, screen_view
+    plan, result = _screened(784, 373)
+    short = json.loads(compact_tool_content(json.dumps({"finding": "f", **screen_view(plan, result).payload})))
+    assert "names every district that meets all the cutoffs" in short["listed"] and short["matches_by_state"]
+    assert short["closest_misses"][0]["Hot days (days)"] == 410.0  # one short of the cutoff of 411
+
+
+def test_a_result_too_long_to_read_is_refused_with_what_to_ask_for(bundle: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # The same fault in another tool: list_measures with every id returned 45,247 characters.
+    from india_resilience_tool.assistant import agent as module, guidance
+    sections = [guidance.section_text(section) for section in guidance.sections().values()]
+    assert max(map(len, sections)) + 1000 < module.MAX_RESULT_CHARS  # every section of the guidance note still fits
+    monkeypatch.setattr(module, "MAX_RESULT_CHARS", 300)
+    agent, _ = _agent(bundle, [])
+    outcome = agent.run_tool("place_profile", {"place": "Nagpur"})
+    assert outcome.error and "too long to read at once" in outcome.error and "Ask for less" in outcome.error
+
+
+def test_a_screen_never_prints_every_place_whatever_ran_after_it(bundle: Path) -> None:
+    # A screen followed by a ranking, or one that no place met, printed all 784 districts (2026-12-30).
+    from india_resilience_tool.assistant.cli import render
+    def screen(value: int) -> dict:
+        return _call("screen_places", area="Alpha", conditions=[{"measure": SLUG, "comparator": ">=", "value": value},
+                                                                {"measure": OUTDOOR, "comparator": ">=", "value": 10}])
+    agent, _ = _agent(bundle, [make_reply(tool_calls=[screen(60)]),
+                               make_reply(tool_calls=[_call("rank_places", measure=SLUG, area="Alpha")]), "Done."])
+    text = render(agent.ask("Alpha districts with at least 60 hot days and 10 outdoor days, and rank them"))
+    assert "1 of 2" not in text and "0 of 2" not in text
+    agent, _ = _agent(bundle, [make_reply(tool_calls=[screen(999)]), "No district meets both."])
+    assert "of 2" not in render(agent.ask("Alpha districts with at least 999 hot days and 10 outdoor days"))
+
+
+def test_a_block_screen_takes_one_district_as_its_definition_says(bundle: Path) -> None:
+    # Review B17: "a district for its blocks" was offered and refused, so a long block list could not be narrowed.
+    agent, _ = _agent(bundle, [])
+    agent.messages.append({"role": "user", "content": "Nagpur blocks with at least 60 hot days and 10 outdoor days"})
+    conditions = [{"measure": SLUG, "comparator": ">=", "value": 60}, {"measure": OUTDOOR, "comparator": ">=", "value": 10}]
+    refused = agent.run_tool("screen_places", {"conditions": conditions, "area": "Nagpur"})
+    assert refused.error and "use level block" in refused.error
+    unknown = agent.run_tool("screen_places", {"conditions": conditions, "area": "Atlantis", "level": "block"})
+    assert unknown.error and "not a published state or district" in unknown.error
+    spec = {"task": "screen", "metrics": [SLUG, OUTDOOR], "level": "block", "conditions": [
+        {"metric": SLUG, "comparator": "≥", "value": 60}, {"metric": OUTDOOR, "comparator": "≥", "value": 10}],
+        "places": [{"state": "Alpha", "district": "Nagpur"}]}
+    plan, errors = agent.assistant.plan_from_spec(spec, (), extra_tasks=frozenset({"screen"}))
+    assert not errors and (plan.scope_district, plan.state) == ("Nagpur", "Alpha")
+
+
+def test_the_model_count_of_a_screen_keeps_districts_that_share_a_name(bundle: Path) -> None:
+    # "244 of 469 qualifying districts" stood beside 474 matches (live check 2026-12-30): five names are in two states.
+    agent, _ = _agent(bundle, [])
+    agent.messages.append({"role": "user", "content": "at least 95 hot days and at least 1 dry day"})
+    outcome = agent.run_tool("screen_places", {"conditions": [
+        {"measure": SLUG, "comparator": ">=", "value": 95}, {"measure": DROUGHT, "comparator": ">=", "value": 1}]})
+    matches = [(r["district"], r["state"]) for r in outcome.result.rows if r["Criteria met"] == "2 of 2"]
+    assert matches == [("Akola", "Alpha")]  # Akola in Beta has 80 hot days
+    assert outcome.result.coverage["shortlist_stability"]["shortlisted_comparable"] == 1

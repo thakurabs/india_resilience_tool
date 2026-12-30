@@ -57,7 +57,8 @@ user message
             code validates the arguments (published places, measures, periods, scenarios, counts)
             -> runs the existing computation
             -> returns values, a table, a code-written finding, disclosures to pass on ("pass_on"),
-               and the facts and free numbers the number check may accept
+               and the facts and free numbers the number check may accept; a result over 16,000 characters is
+               refused with what to ask for instead (CHG-1313)
   -> the model writes the reply
   -> checks: each number must be a tool value of the place and measure its sentence names (attribution.py),
      numbers written with a unit must be values, plus wording, jargon and risk-claim checks; a reply cut off at the
@@ -85,7 +86,7 @@ user message
 | `explain_term` | The reviewed About IRT text and method facts (`about.py`, approved 2026-12-23), each citing the Technical Guidance Note; climate science basics citing the IPCC, the Paris Agreement or MoES, and `outside_basics` for any other general science question | CHG-1222 (B4), CHG-1272 |
 | `read_guidance` | One section of the live Technical Guidance Note as written (snapshot `technical_guidance_note_live.md`), with its citation; no section: the contents | CHG-1271 |
 | `write_up` | A board note, memo or citizen card written by code from the published values (`write_up.py`; formats approved 2026-12-23), shown below the model's one-line lead-in | CHG-1224 (B6) |
-| `screen_places` | Districts or blocks meeting 2-4 user-stated cutoffs on different measures (`ops.screen_metrics`), with a model-by-model count; cutoffs must be numbers the user wrote | CHG-1223 (B5) |
+| `screen_places` | Districts or blocks meeting 2-4 user-stated cutoffs on different measures (`ops.screen_metrics`), with a model-by-model count; cutoffs must be numbers the user wrote; blocks of a state or of one district. Over 75 places, the model is sent only the matches and the closest misses (over 75 matches: every name, 15 with values) | CHG-1223 (B5), CHG-1313 |
 
 A measure's reviewed limit (the drought card's monsoon dry breaks) goes with every result that uses it (CHG-1233). A
 bare name shared by a district and one of its blocks is read as the district, with a line saying so, until the

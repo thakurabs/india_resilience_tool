@@ -441,7 +441,7 @@ measure ids, so the model can find the measure that fits loose wording; a line u
 are draft wording awaiting scientific review; since CHG-1221 `find_places` also places sites the user gave as
 latitude and longitude in the published block containing them, and for a town that is not a published unit asks the
 user for its district, block or coordinates instead of choosing one; since CHG-1222 `explain_term`: the reviewed About
-IRT text and method facts approved on 2026-12-23, each citing IRT's Technical Guidance Note; since CHG-1223 `screen_places`: districts or blocks meeting two to
+IRT text and method facts approved on 2026-12-23, each citing IRT's Technical Guidance Note; since CHG-1223 `screen_places`: districts or blocks (in a state or, since CHG-1313, one district) meeting two to
 four cutoffs the user stated on different measures, and `rank_places` with `models_agree` for whether the models
 agree on which districts change most; each ranking carries a shortlist written by code; since CHG-1224 `write_up`: a board note, memo or citizen card
 written by code from the published values, in the formats approved on 2026-12-23, shown below the model's lead-in; since CHG-1225 replies lead with two or
@@ -526,7 +526,7 @@ with seaborn as a 300-dpi PNG, a PDF or an SVG (`--charts image|both`, `--chart-
 `logs/ask_irt/charts`, `--open-charts`); trend images shade the range across climate models, which the model never
 sees and may not quote; CHG-1278 (phase 2): `rank_places` (sorted bars, model min-max whiskers, an asked place at the
 ranked level marked), `screen_places` with two cutoffs (an image scatter of every place with the user's cutoffs, and
-in text the matching places as bars) and `place_profile` (one small panel per hazard on its own scale; hazards
+in text the matching places as bars, furthest past the first cutoff first) and `place_profile` (one small panel per hazard on its own scale; hazards
 without a 1990-2010 and future pair listed as not drawn) also carry a chart; CHG-1281 (persona run 8 fixes): a
 comparison without the 1990-2010 reference draws one bar per place for the period shown (its paired model differences
 are not drawn), and a panel of zeros draws no bars; CHG-1282: a reply with several charted results gets a chart for each
@@ -546,6 +546,10 @@ At most six tool calls per turn. Without `--agent` the current assistant answers
 The agent's context window is 32,768 tokens (CHG-1205). Before each turn, earlier profile and ranking
 results in the history keep only their finding, selection and rows (as one text table); their notes and method
 text are dropped. When the history is estimated above 75 % of the window, the oldest of them keep only the finding.
+No tool result longer than 16,000 characters is sent to the model; the tool answers what to ask for instead (CHG-1313).
+A screen of more than 75 places sends the places that meet every cutoff and the closest miss for each cutoff; when more
+than 75 meet them, every name by state (by district, for blocks) and values for the 15 furthest past the first cutoff.
+The user's table and chart keep every place. Before, a screen of all India sent 784 rows and the model server refused it.
 A place name is used only when it matches a published name (case, spacing and known alternative names aside,
 or a name that starts with it, such as "Bengaluru" for Bengaluru Urban). A misspelling is never used by
 itself (CHG-1206): the tools return options (names that contain the word, then similar spellings, each with its

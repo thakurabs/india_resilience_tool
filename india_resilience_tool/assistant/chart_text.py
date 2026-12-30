@@ -101,14 +101,15 @@ def ranked_lines(panel: Panel, marker: str = "◀ asked") -> list[Text]:
 
 
 def screen_lines(panel: Panel) -> list[Text]:
-    """A screen (CHG-1278): the places meeting every cutoff as bars on the first measure, highest first.
+    """A screen (CHG-1278): the places meeting every cutoff as bars on the first measure, furthest past its cutoff
+    first (highest first for "at least", lowest first for "at most", CHG-1313).
 
     A text scatter is unreadable, so the text form lists the matches; the image draws both measures.
     """
     first, second = panel.series[0], panel.series[1]
     matched = [(c, first.values[i], second.values[i]) for i, c in enumerate(panel.categories)
                if panel.highlight and panel.highlight[i]]
-    matched.sort(key=lambda m: -(m[1] or 0))
+    matched.sort(key=lambda m: m[1] or 0, reverse=panel.comparators[0] in (">", "≥"))
     rules = "; ".join(f"{s.label} {op} {value:g}" for s, op, value in zip(panel.series, panel.comparators,
                                                                            panel.cutoffs))
     lines = [Text(f"Your cutoffs: {rules}", style="bold")]

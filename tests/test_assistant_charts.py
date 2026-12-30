@@ -195,8 +195,21 @@ def test_a_two_cutoff_screen_is_a_scatter_of_every_place_with_the_users_cutoffs(
     panel = spec.panels[0]
     assert panel.cutoffs == (60.0, 50.0) and panel.comparators == ("≥", "≥")
     assert len(panel.highlight) == len(panel.categories)
-    assert set(spec.values()) <= _row_values(outcome.payload)
+    assert set(spec.values()) <= _row_values(outcome.table)  # every place, also when the model was sent fewer (CHG-1313)
     assert "Your cutoffs:" in plain_text_chart(spec)
+
+
+def test_a_screen_chart_starts_with_the_place_furthest_past_the_first_cutoff() -> None:
+    # CHG-1313: the order of the places the model is given values for; "at most" cutoffs start with the lowest.
+    from india_resilience_tool.assistant.chart_text import screen_lines
+    from india_resilience_tool.assistant.charts import Panel, Series
+
+    def order(comparator: str) -> list[str]:
+        panel = Panel("", "", ("Dry", "Wet"), (Series("Aridity", (0.1, 0.4)), Series("Hot days", (150.0, 120.0))),
+                      highlight=(True, True), cutoffs=(0.5, 100.0), comparators=(comparator, "≥"))
+        return [line.plain.split()[0] for line in screen_lines(panel)[2:4]]
+
+    assert order("≤") == ["Dry", "Wet"] and order("≥") == ["Wet", "Dry"]
 
 
 def test_a_profile_chart_has_a_panel_per_hazard_on_its_own_scale(bundle: Path) -> None:

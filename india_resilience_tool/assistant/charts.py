@@ -263,8 +263,8 @@ def _screen(outcome: Any) -> tuple[Optional[ChartSpec], Optional[str]]:
     conditions = list(getattr(plan, "conditions", None) or [])
     if len(conditions) != 2:
         return None, "a screen chart needs exactly two cutoffs"
-    rows = payload.get("rows") or []
-    columns = payload.get("columns") or []
+    table = outcome.table or {}  # CHG-1313: every place screened; the model may have been sent fewer
+    rows, columns = table.get("rows") or [], table.get("columns") or []
     measure_columns = []
     for entry, _ in conditions:
         column = next((c for c in columns if c.startswith(entry.name)), None)

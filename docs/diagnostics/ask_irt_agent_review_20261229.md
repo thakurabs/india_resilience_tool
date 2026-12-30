@@ -12,7 +12,8 @@ Ask IRT behaves still needs the generalisation check (AE-36) first.
 **Updated the same day, after your questions.** B32 and section 6 (simplification) are new, R1, S1 and U1 are corrected, and
 your ranking ruling is recorded under B3.
 
-**Checked on 30 December 2026.** Section 10 corrects nine points. Sections 1 to 9 are as first written.
+**Checked on 30 December 2026.** Section 10 corrects ten points and says what has been fixed since. Sections 1 to 9 are as
+first written.
 
 ## 1. Summary
 
@@ -412,10 +413,13 @@ full generalisation check.
 ## 10. Corrections (30 December 2026)
 
 A second pass ran the code again on the published data (`add_flood_depth@e9d7f21`) and recounted the run 8 records. All 32
-bugs in section 3 were confirmed, and all are still in the code. These points correct or add to the text above.
+bugs in section 3 were confirmed, and all were still in the code. These points correct or add to the text above.
+
+**Fixed since:** B1, and the part of B17 about districts (CHG-1313, 30 December).
 
 | Item | The review says | Correction |
 |---|---|---|
+| B1 | An all-India screen overflows the model's memory | The model server refuses the call, so no reply is written at all. The user got the first ten matches in alphabetical order, and a note that blamed the number check. `list_measures` had the same fault: all 60 measures at once made 45,247 characters |
 | B4 | 75 of the 81 cases return another state | There are 78 blocks; 81 counts pairs of a block and a same-named district. None of the 78 is found: 75 return a district in another state, and 3 offer two districts, both in other states |
 | B6 | About 25 of the 44 rejections were false alarms | About 30, here and in sections 1 and 9. Six more are listed below |
 | B10 | Write-ups drop warnings | The cause: `write_up` reads its values through `change_over_time`, which writes all four warnings, and does not pass them on (`agent.py:2352`). The missing block ranking has its own cause: the district is passed by name, not by id (`agent.py:2403`). With the id, the ranking works |
@@ -437,8 +441,9 @@ bugs in section 3 were confirmed, and all are still in the code. These points co
 The first two causes alone lost 4 of the 17 replies that were thrown away: PD-01, turn 2, in all three runs, and r8b PD-04,
 turn 5. In each, these were the only numbers still failing after the rewrite.
 
-**Line numbers.** `agent.py` has changed since the review. Add 22 to 25 to its line numbers from 433 to 1895, and 65 to those
-from 2165 on. The `agent.py` numbers in the table above are current, and those for the other files still hold.
+**Line numbers.** `agent.py` has changed since the review. At `e9d7f21`, add 22 to 25 to its line numbers from 433 to 1895,
+and 65 to those from 2165 on. The `agent.py` numbers in the table above are for that commit, where the numbers for the
+other files also hold. CHG-1313 has moved lines in `agent.py`, `loop.py` and `cli.py` again.
 
 **Not checked.** S1, the start-up figures in S3, S5, the time saved by S6, the gain in S8, S10, R3, the 3,200 lines in R1,
 section 6, and the article quotes in 7.1.

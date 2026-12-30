@@ -28,7 +28,7 @@ import pandas as pd
 
 from india_resilience_tool.assistant import operations as ops
 from india_resilience_tool.assistant.about import RECORDS, TGN_URL
-from india_resilience_tool.assistant.charts import turn_charts
+from india_resilience_tool.assistant.charts import MAX_BARS, turn_charts
 from india_resilience_tool.assistant.place_aliases import CITY_ALIASES
 from india_resilience_tool.assistant.attribution import (Fact, attribution_errors, build_anchors, code_numbers,
                                                          normalise, unit_key, unit_pattern, value_claims)
@@ -79,6 +79,13 @@ MAX_PLACE_OPTIONS = 12
 MAX_RANK_LIMIT = 20
 #: CHG-1230: most areas one pooled ranking takes (India has 36 states and union territories).
 MAX_RANK_AREAS = 12
+#: CHG-1313 (review B1): the most screened places the model is sent. The largest state has 75 districts, so a
+#: one-state district screen is always sent whole. All of India was 784 rows, about 44,000 tokens, and the model
+#: server refused the call (live check 2026-12-30).
+MAX_SCREEN_ROWS = 75
+#: CHG-1313: the longest result a tool may send the model, in characters (about 5,300 tokens). The longest so far is
+#: a section of the Technical Guidance Note, 10,059.
+MAX_RESULT_CHARS = 16_000
 FUTURE_PERIODS = ("2020-2040", "2040-2060", "2060-2080")
 FUTURE_SCENARIOS = ("ssp245", "ssp585")
 #: Numbers any reply may use: the 20-year period length and the published years (scenario names such as
@@ -884,7 +891,12 @@ class ToolAgent:
         if name not in handlers:
             return self._error(name, arguments, f"Unknown tool {name!r}; use one of {sorted(handlers)}.")
         try:
-            return self._with_user_words(handlers[name](arguments, question))
+            outcome = self._with_user_words(handlers[name](arguments, question))
+            size = len(json.dumps(outcome.payload, ensure_ascii=False, default=str))
+            if size > MAX_RESULT_CHARS:  # CHG-1313: no single result may fill the model's window
+                return self._error(name, arguments, f"This result is too long to read at once ({size:,} characters). "
+                                                    "Ask for less: fewer measures or places, or one state.")
+            return outcome
         except (KeyError, TypeError, ValueError, FileNotFoundError, OSError) as exc:
             outcome = self._error(name, arguments, f"The tool could not run: {exc}")
             outcome.debug = traceback.format_exc(limit=12)
@@ -1484,6 +1496,10 @@ class ToolAgent:
         place_lines = [place_note] if isinstance(place_note, str) else [n for n in (place_note or []) if n]
         pass_on = (place_lines + assistant._lead(question, plan, about_call=True)
                    + ([time_note] if time_note else []) + self._direction_lines(plan, result))
+        shown = screen_view(plan, result) if plan.task == "screen" else None  # CHG-1313
+        if shown is not None and shown.counts:
+            finding = shown.finding
+            pass_on.append(shown.disclosure)
         if plan.task != "profile":
             # CHG-1233: a measure's reviewed limit (the drought card: no dry breaks within the monsoon) goes with
             # every result that uses it, not only profiles (r4a and r4c PD-12 were given the annual longest dry
@@ -1501,14 +1517,15 @@ class ToolAgent:
         if result.rows and getattr(plan, "level", None) in ("district", "block") and plan.level not in self.levels_seen:
             self.levels_seen.append(plan.level)  # CHG-1234
         source = assistant._modeled_source(plan)
-        table = ({"title": result.title, "columns": result.columns, "rows": result.rows, "source": source}
-                 if result.rows else None)
+        table = ({"title": result.title, "columns": result.columns, "source": source,
+                  "rows": shown.table_rows if shown is not None else result.rows} if result.rows else None)
         notes.append(f"Data: {source}.")
         payload: dict[str, Any] = {"finding": finding,
                                    "selection": scenario_words_first(selection_words(plan.scenario, plan.period)),
                                    "scenario_in_words": scenario_words_first(SCENARIO_LABELS.get(plan.scenario,
                                                                                                  plan.scenario)),
-                                   "columns": result.columns, "rows": result.rows, "pass_on": pass_on,
+                                   **(shown.payload if shown is not None else
+                                      {"columns": result.columns, "rows": result.rows}), "pass_on": pass_on,
                                    "notes": [n for n in result.notes],
                                    # CHG-1189 f: how the values were made (statistic, models), so the model can
                                    # answer "is this the median? how many models?" from the result.
@@ -1522,7 +1539,7 @@ class ToolAgent:
             payload["related_rule"] = RELATED_RULE
         if plan.task == "profile":
             payload["units_note"] = "reference = 1990-2010; future = the selection; change = future minus reference"
-        facts = self._facts(plan, result)
+        facts = self._facts(plan, result, [*shown.rows, *shown.misses] if shown is not None else result.rows)
         fact_values = [f.value for f in facts]
         if plan.task == "rank" and result.rows and plan.metric is not None:
             # CHG-1223 (B5): the shortlist written by code, in rank order with every place tied at the cut, so a
@@ -1548,6 +1565,8 @@ class ToolAgent:
         # sentences (r2a PD-01: "7 more district(s) tie with the last place at 0.7 events" made 0.7 free, and it was
         # written for four plants in other states).
         allowed = (_numeric_leaves(result.coverage) + _numeric_leaves(result.facts) + [float(plan.limit)]
+                   + ([float(n) for n in shown.counts.values()] + numbers(shown.payload["listed"])
+                      if shown is not None else [])
                    + untied(numbers(finding))
                    + untied([x for text in (*pass_on, *notes, *payload.get("hazard_by_hazard", []))
                              for x in numbers(text)])
@@ -1559,8 +1578,11 @@ class ToolAgent:
         return ToolOutcome(name, arguments, payload, allowed=allowed, facts=facts, finding=finding, pass_on=pass_on,
                            notes=notes, table=table, result=result, plan=plan)
 
-    def _facts(self, plan: Any, result: Any) -> list[Fact]:
-        """Every number of a ranked or profile row, with its measure, places and period (CHG-1190, CHG-1219)."""
+    def _facts(self, plan: Any, result: Any, rows: list[dict[str, Any]]) -> list[Fact]:
+        """Every number of a ranked or profile row, with its measure, places and period (CHG-1190, CHG-1219).
+
+        ``rows``: the rows the model was sent; for a large screen fewer than ``result.rows`` (CHG-1313).
+        """
         facts: list[Fact] = []
         # CHG-1219: the published period each value is for (a snapshot has none).
         period = plan.period if plan.period in (*FUTURE_PERIODS, BASELINE_PERIOD) else None
@@ -1622,7 +1644,7 @@ class ToolAgent:
         elif plan.task in ("screen", "spatial_agreement"):
             # CHG-1223: each cell is a value of its column's measure for its row's place; counts and shares of
             # models belong to no measure.
-            for row in result.rows:
+            for row in rows:
                 names = frozenset(str(row[k]).casefold() for k in ("district", "block") if row.get(k))
                 for column, value in row.items():
                     if not isinstance(value, (int, float)) or isinstance(value, bool):
@@ -1631,6 +1653,11 @@ class ToolAgent:
                     if plan.task == "spatial_agreement" and "change" in column:
                         slug = plan.metrics[0].slug
                     facts.append(Fact(float(value), slug, names, column, period))
+            if plan.task == "screen":
+                # CHG-1313: the user's cutoffs, written with units ("at least 90 days"), as a threshold is (CHG-1215).
+                # They passed only because one of 784 rows happened to hold the same number.
+                facts += [Fact(condition.value, metric.slug, frozenset(), "cutoff")
+                          for metric, condition in plan.conditions]
         elif plan.task == "rank" and plan.metric is not None:
             for row in result.rows:
                 names = frozenset(str(row[k]).casefold() for k in ("district", "block") if row.get(k))
@@ -2509,15 +2536,13 @@ class ToolAgent:
                     places=[])
         area, note = str(arguments.get("area") or "").strip(), None
         if area and area.casefold() not in _NO_STATE:
-            state = self._state(area)
-            if state is None:
-                return self._error(name, arguments, f"\"{area}\" is not a published state; give a state or leave "
-                                                    "area out for all of India.")
-            spec["state"] = state
-            note = (f"I read \"{area}\" as {state}." if state.casefold() != area.casefold()
-                    else self._reading_note(state=state))
+            resolved = self._rank_area(area, level)  # CHG-1313: a district too, for its blocks, as the schema says
+            if isinstance(resolved, str):
+                return self._error(name, arguments, resolved)
+            (state, district), note = resolved
+            spec.update({"places": [self._spec_place(self._district_keys[district])]} if district else {"state": state})
         elif level == "block":
-            return self._error(name, arguments, "A block screen needs a state as area.")
+            return self._error(name, arguments, "A block screen needs a state or a district as area.")
         return self._run_plan(name, arguments, spec, slots, question, chosen=tuple(chosen), place_note=note)
 
 
@@ -2528,6 +2553,78 @@ def plain_table(columns: list[str], rows: list[dict[str, Any]]) -> str:
 
     kept = [c for c in columns if any(cell(row.get(c)) for row in rows)]
     return "\n".join([" | ".join(kept)] + [" | ".join(cell(row.get(c)) for c in kept) for row in rows])
+
+
+@dataclass(frozen=True)
+class ScreenView:
+    """What the model and the user are shown of a screen (CHG-1313)."""
+
+    #: The rows whose values the model is sent, and the part of the result that holds them.
+    rows: list[dict[str, Any]]
+    payload: dict[str, Any]
+    #: Every place, for the user's table and chart.
+    table_rows: list[dict[str, Any]]
+    #: For each cutoff, the place that meets all the others and misses it by the least (when places are left out).
+    misses: list[dict[str, Any]] = field(default_factory=list)
+    #: Matches in each state (each district, for blocks), when there are too many to send with their values.
+    counts: dict[str, int] = field(default_factory=dict)
+    finding: str = ""
+    disclosure: str = ""
+
+
+def screen_view(plan: Any, result: Any) -> ScreenView:
+    """The part of a screen the model is sent (CHG-1313, review B1); the user's table and chart keep every place.
+
+    Every place checked with its values, when there are at most ``MAX_SCREEN_ROWS``. Otherwise every place that meets
+    all the cutoffs, and the closest misses. When the matches are too many as well, their names by state (by district,
+    for blocks), and values only for the ``MAX_BARS`` furthest past the user's first cutoff, the ones the text chart
+    shows.
+    """
+    rows, tally = result.rows, result.coverage
+    if len(rows) <= MAX_SCREEN_ROWS:
+        met, lacking = tally["units_qualifying"], tally["units_missing"]
+        listed = (f"every {plan.level} checked: {met} meet every cutoff, {tally['units_evaluated'] - met} miss at "
+                  "least one" + (f", {lacking} lack a value" if lacking else ""))
+        return ScreenView(rows, {"table": plain_table(result.columns, rows), "listed": listed}, rows)
+    level, area = plan.level, "district" if plan.level == "block" else "state"
+    columns = [c for c in result.columns if c != "Criteria met"]
+    matches = [r for r in rows if str(r.get("Criteria met", "")).startswith(f"{len(plan.conditions)} of")]
+    misses = [{k: n[k] for k in ("block", "district", "state") if k in n} | {n["indicator"]: round(n["value"], 2)}
+              for n in result.facts.get("near_cutoff") or [] if not n["meets_cutoff"]]
+    closest = ({"closest_misses": misses, "closest_misses_rule": "each meets every other cutoff and misses the one "
+                                                                 "shown by the least (values are rounded)"}
+               if misses else {})
+    others = f"a {level} not named misses a cutoff or has no value"
+    if len(matches) <= MAX_SCREEN_ROWS:
+        listed = f"every {level} that meets all the cutoffs; {others}" if matches else f"no {level} meets every cutoff"
+        return ScreenView(matches, {"table": plain_table(columns, matches), "listed": listed, **closest}, rows, misses)
+    names: dict[str, list[str]] = {}
+    for row in matches:
+        names.setdefault(str(row[area]), []).append(str(row[level]))
+    names = dict(sorted(names.items(), key=lambda item: -len(item[1])))
+    counts = {name: len(places) for name, places in names.items()}
+    entry, condition = plan.conditions[0]
+    column = next(c for c in columns if c.startswith(f"{entry.name} ("))
+    ordered = sorted(matches, key=lambda r: r[column], reverse=condition.comparator in (">", "≥"))
+    first, total = ordered[:MAX_BARS], tally["units_total"]
+    top = ", ".join(f"{name} {n}" for name, n in list(counts.items())[:5])
+    more = f" and {len(counts) - 5} more {area}s" if len(counts) > 5 else ""
+    return ScreenView(
+        first,
+        {f"matches_by_{area}": "\n".join(f"{name} ({len(places)}): {', '.join(places)}"
+                                         for name, places in names.items()),
+         "table": plain_table(columns, first),
+         "listed": (f"matches_by_{area} names every {level} that meets all the cutoffs; {others}. The table has the "
+                    f"values of the {len(first)} furthest past the first cutoff ({entry.name}); the other "
+                    f"{len(matches) - len(first)} are only named. Say how many meet the cutoffs and where most of them "
+                    f"are; name them all only if the user asks for the full list. For the values in one {area}, call "
+                    "screen_places with it as area."),
+         **closest},
+        ordered + rows[len(matches):], misses, counts,  # screen_metrics puts the matches first
+        f"{len(matches)} of {total} {level}s meet every cutoff, in {len(counts)} {area}s: {top}{more}. All inputs were "
+        f"available for {tally['units_evaluated']} of {total} {level}s.",
+        f"{len(matches)} {level}s meet the cutoffs. Ask for the full list of names, or about one {area} for its "
+        "values.")
 
 
 #: CHG-1205: the key that marks a shortened earlier result in the history.
@@ -2575,13 +2672,16 @@ def compact_tool_content(content: str) -> Optional[str]:
         return json.dumps({EARLIER_KEY: "shortened: measure descriptions dropped; call list_measures again to read "
                                         "them", "measures": [{"id": m.get("id"), "name": m.get("name")}
                                                              for m in payload["measures"]]}, ensure_ascii=False)
-    if not isinstance(payload, dict) or EARLIER_KEY in payload or "rows" not in payload or "error" in payload:
+    if (not isinstance(payload, dict) or EARLIER_KEY in payload or "error" in payload
+            or not ("rows" in payload or "table" in payload)):
         return None
     rows = payload.get("rows") or []
     columns = payload.get("columns") or (list(rows[0]) if rows else [])
     short = {EARLIER_KEY: "shortened: notes and method dropped; the rows are as computed",
              "finding": payload.get("finding"), "selection": payload.get("selection"),
-             "table": plain_table(list(columns), list(rows))}
+             "table": payload.get("table") or plain_table(list(columns), list(rows))}
+    # CHG-1313: the names that meet a screen, what its table holds and the closest misses, for a follow-up question.
+    short |= {k: v for k, v in payload.items() if k.startswith(("listed", "matches_by_", "closest_misses"))}
     if payload.get("units_note"):
         short["units_note"] = payload["units_note"]
     # CHG-1303: a place's "no value is published" notes stay, so a gap stays tied to its result and place.

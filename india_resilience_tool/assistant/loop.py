@@ -433,7 +433,7 @@ class Assistant:
             return None, ["the state is not published"]
         if level == "block" and task not in ("rank", "screen") and task not in BLOCK_PLACE_TASKS:
             return None, [f"task {task} works on districts"]
-        if places and level != places[0].level and task != "rank":
+        if places and level != places[0].level and task not in ("rank", "screen"):
             return None, ["the level does not match the places"]
         origins = {name: Choice(value, USER if slot in user_slots else DEFAULT)
                    for name, value, slot in (("scenario", scenario, "scenario"), ("period", period, "horizon"),
@@ -441,7 +441,7 @@ class Assistant:
         plan = Plan("analysis", task=task, metrics=[self.catalogue[s] for s in slugs], places=places, state=state,
                     level=level, scenario=scenario, period=period, statistic=statistic, origins=origins,
                     families=[CARDS_BY_SLUG[s].family for s in slugs if s in CARDS_BY_SLUG][:1])
-        if task == "rank" and level == "block" and len(places) == 1:
+        if task in ("rank", "screen") and level == "block" and len(places) == 1:
             plan.scope_district, plan.state = places[0].district, places[0].state
         if task == "screen":
             try:
@@ -1550,11 +1550,13 @@ class Assistant:
         if not all(metric.has_yearly_models for metric, _ in plan.conditions):
             return
         key = f"{plan.level}_key"
-        names = {r.get("block") or r.get("district"): r for r in result.rows}
+        # CHG-1313: by state, district and block, not by name alone: the five district names two states share lost
+        # their match ("244 of 469" beside 474 matches).
+        place = ["state", "district", *(["block"] if plan.level == "block" else [])]
+        met = {tuple(r[c] for c in place) for r in result.rows
+               if str(r.get("Criteria met", "")).startswith(f"{len(plan.conditions)} of")}
         frame = self._scoped_master(plan.conditions[0][0].slug, plan)
-        label_col = "block" if plan.level == "block" else "district"
-        qualifying = [str(k) for k, n in zip(frame[key], frame[label_col])
-                      if n in names and str(names[n].get("Criteria met", "")).startswith(f"{len(plan.conditions)} of")]
+        qualifying = [str(k) for k, *own in zip(frame[key], *(frame[c] for c in place)) if tuple(own) in met]
         per_metric = []
         try:
             for metric, condition in plan.conditions:
