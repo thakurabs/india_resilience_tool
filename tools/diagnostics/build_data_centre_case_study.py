@@ -191,10 +191,11 @@ def power() -> pd.Series:
     return pd.read_csv(SOURCE / "power_figures.csv").set_index("name").mw
 
 
-def grid_bars(rows: list[tuple[str, float, str]], full: float) -> str:
-    """Bars on one shared scale; kind ``peak`` is the grey comparison bar."""
-    return "\n".join(f'<div class="bl gb {kind}"><span>{escape(name)}</span><div><i style="width:{100 * mw / full:.1f}%"></i></div><em>{mw:,.0f} MW</em></div>'
-                     for name, mw, kind in rows)
+def grid_bars(peak: float, now: float, proposed: float, later: float, full: float) -> str:
+    """The same four bars for each place, on one shared scale; the first is the grey comparison bar."""
+    rows = [("Peak demand, all users", peak), ("Data centres now", now), ("Data centres proposed", proposed), ("Data centres by 2036", later)]
+    return "\n".join(f'<div class="gb{" peak" if i == 0 else ""}"><span>{name}</span><em>{f"{round(mw, -1):,.0f} MW" if mw else "none listed"}</em>'
+                     f'<div><i style="width:{100 * mw / full:.1f}%"></i></div></div>' for i, (name, mw) in enumerate(rows))
 
 
 def build_facts(sites: pd.DataFrame, clusters: pd.DataFrame, near: pd.DataFrame, areas: pd.DataFrame) -> dict[str, str]:
@@ -345,12 +346,8 @@ def main() -> int:
         "range_clusters": range_rows([(n, note(r), r.base, r.b40, r.p60) for n, r in clusters.iterrows()]),
         "range_near": range_rows([(n.replace(" (Urban)", " city"), PLACE_NOTE[n], r.base, r.b40, r.p60) for n, r in near.iterrows()]),
         "groundwater": groundwater_rows(sites),
-        "grid_mumbai": grid_bars([("City’s record peak", p.peak_mumbai, "peak"), ("Operating now", capacity.operating_mw["Mumbai region"], ""),
-                                  ("Being built or planned to 2030", capacity.loc["Mumbai region", ["under_construction_mw", "planned_mw"]].sum(), ""),
-                                  ("Planned grid connections to 2036", p.connections_mumbai, "")], p.peak_ap),
-        "grid_visakhapatnam": grid_bars([("Peak demand, eastern Andhra Pradesh", p.peak_east_ap, "peak"), ("Record peak, whole State", p.peak_ap, "peak"),
-                                         ("Proposals on the open list", round(clusters.pipeline["Visakhapatnam region"], -1), ""),
-                                         ("State’s estimate for 2036–37", p.state_visakhapatnam, "")], p.peak_ap),
+        "grid_mumbai": grid_bars(p.peak_mumbai, capacity.operating_mw["Mumbai region"], clusters.pipeline["Mumbai region"], round(p.connections_mumbai, -2), p.state_visakhapatnam),
+        "grid_visakhapatnam": grid_bars(p.peak_east_ap, 0, clusters.pipeline["Visakhapatnam region"], p.state_visakhapatnam, p.state_visakhapatnam),
         "bars_rain": bars(clusters.rain_b40, " mm"), "bars_flood": bars(100 * clusters.flood, "%"),
     }
     page = render((args.__dict__.get("article") or ARTICLE).joinpath("article.template.html").read_text(encoding="utf-8"), facts | tables)

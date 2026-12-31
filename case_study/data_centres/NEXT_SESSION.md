@@ -9,6 +9,8 @@
    A good groundwater rating must never read as approval to build (user, 2026-12-30): the page says "within limits", not "safe".
    Power figures and their sources are in `source/power_figures.csv`. **Before publication, ask the Maharashtra State Load Despatch Centre for permission:** its
    report says its information should not be used without it. The peak for eastern Andhra Pradesh (about 5,500 MW) rests on one trade article.
+   Lead not used: a Guardian and SourceMaterial investigation is said to report that data centre demand was the main reason given for keeping Mumbai's coal
+   plants open. The copies tried on 2026-12-31 could not be opened. Read the original or the regulator's order before using it.
 3. "Reported to use seawater" (Mumbai and Chennai) rests on one study. No second source naming such a site was found.
 4. The company behind one large Visakhapatnam project says it will cool with air, not water (Free Press Journal, 12 Oct 2026). The draft says so without the name.
 
