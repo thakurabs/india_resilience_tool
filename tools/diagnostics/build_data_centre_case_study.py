@@ -298,7 +298,7 @@ def check_claims(sites: pd.DataFrame, clusters: pd.DataFrame, near: pd.DataFrame
         "Hyderabad, Bengaluru and Pune stay below one day by mid-century": c.b40[["Hyderabad", "Bengaluru", "Pune"]].max() < 1,
         "hot days still increase in Hyderabad, Bengaluru and Pune": bool((c.hot_b40 > 1.1 * c.hot_base)[["Hyderabad", "Bengaluru", "Pune"]].all()),
         "Kolkata has the most humid-heat days": c.b40.idxmax() == "Kolkata",
-        "Mumbai had almost none in the baseline": c.base["Mumbai region"] < 1,
+        "Mumbai and Chennai had almost none in the baseline": c.base[["Mumbai region", "Chennai"]].max() < 1,
         "inland Makavarapalem has less than half the coastal localities' days": near.b40["Makavarapalem"] < 0.5 * near.b40[["Bheemunipatnam", "Rambilli"]].min(),
         "Mumbai has the heaviest rain": c.rain_b40.idxmax() == "Mumbai region",
         "every cluster gets more rain on its wettest day": bool((c.rain_b40 > c.rain_base).all()),
