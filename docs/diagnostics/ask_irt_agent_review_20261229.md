@@ -17,9 +17,12 @@ describe the items below as open.
 
 **Fixes reviewed on 30 December 2026.** The fixes for B1, B4, B12, B32, S1 and part of B17 were tested on the published
 data, and each does what its row below says. B6 was fixed after that review, which does not cover it. Seven new bugs were
-found, B33 to B39 (section 11). All open bugs were then checked again on the code of `cdf5aaf`: "Open bugs, in order of
-impact" lists them with a possible fix for each. B40 was added later that day, from the live test of CHG-1324, and B41 to
-B45 while the write-ups were fixed (CHG-1327). B46 and B47 come from the live test of the B2 fix (CHG-1328).
+found, B33 to B39 (section 11). All open bugs were then checked again on the code of `cdf5aaf`. B40 was added later that
+day, from the live test of CHG-1324, and B41 to B45 while the write-ups were fixed (CHG-1327). B46 and B47 come from the live
+test of the B2 fix (CHG-1328).
+
+**Counted again on 31 December 2026.** "Open bugs, by how often they affected a user" lists every open bug with a possible
+fix. B48 was found while counting.
 
 ## Fixed so far
 
@@ -47,69 +50,73 @@ drought cutoff.
 **Still open** from the seven most serious (section 1): B3. Rounded values ("about 80 days" for 82.3) are still
 refused, until you decide (BL-0047).
 
-## Open bugs, in order of impact
+## Open bugs, by how often they affected a user
 
-**Order.** The list weighs how wrong or incomplete the answer is, and how often that happened in recorded chats. For bugs it
-replaces the order in section 8.
+**Order.** The list is sorted by the number of recorded turns in which a user was affected: a wrong or incomplete answer, a
+longer wait, or a wrong note. How often is not how bad: B43 does the most harm, because users get half an answer or none.
+For bugs the list replaces the order in section 8.
 
-**Recorded chats** are 272 development conversations with 1,231 turns, replayed on the current code without a model
-(`D:\projects\irt_n2_phase0\runs\next_bug_20261230\`). Most are about districts and blocks, so "not seen" does not mean
+**How it was counted.** 272 development chats with 1,231 turns were replayed on the code of `b953b70` without a model, and
+the cases behind the numbers were read (31 December 2026, `D:\projects\irt_n2_phase0\runs\priorities_20261230\`). 73 of
+the chats are test chats written for the B1 fix. Most chats are about districts and blocks, so "not seen" does not mean
 "cannot happen".
 
-**Checked** on 30 December 2026 at `cdf5aaf` by running the code, except B22, B29 and B30 (read only) and B37 (calculated).
-B42 to B45 were found at `117f6a2`. For the tools other than write-ups, B44 was read in the code, not seen in a chat.
+**Checked** on 30 December 2026 at `cdf5aaf` by running the code, except B22, B29 and B30 (read only). B42 to B45 were found
+at `117f6a2`, and B48 at `b953b70`.
 
 **The fixes are suggestions.** Unless a row says so, they have not been tried. A fix that changes how Ask IRT behaves needs
 the generalisation check (AE-36) first.
 
-### Fix first: wrong answers, or good answers lost
+### 20 turns or more
 
 | | Bug | What goes wrong | How often | Possible fix |
 |---|---|---|---|---|
-| 1 | B3 | A ranking uses only the climate models that are complete in every ranked place. It can rest on very few models and disagree with the published values | 13 of 251 rankings had a wrong value or place. The worst rests on 2 models: Anjaw 1.3 instead of 0.8 | Rank on the published values, as you ruled. M3 is a tested version: every row equals the published value. It needs one answer from you, see below |
-| 2 | B42 | The aridity ratio looks unchanged almost everywhere, because it is rounded to one decimal: "0.6 → 0.6 (+0.0)" where Satna goes from 0.602 to 0.619 | 461 of 783 districts show no change for 2040-2060 under intermediate emissions; with two decimals it would be 40. At least 21 recorded replies show such a pair, of 70 turns that used the ratio | Give the ratio two decimals in every tool (`DISPLAY_DECIMALS` in `operations.py` is one for all measures), with the matching tolerance in the number check |
-| 3 | B8 | A comparison names one place as highest when several tie, even at zero: "Ernakulam is highest at 0 days/year" | 24 of 160 comparisons had such a tie. At least 3 replies repeated it | Name every place that ties, and say so when all are zero. For two blocks of one district, label the model counts with the block names. M4 does both |
-| 4 | B33 | After a screen, the number check accepts the user's cutoff as the value of any place. "Shimla has 90 days at or above 35 °C" passes; the value is 0.3 | Not seen, but possible in every chat after a screen | Accept the cutoff only for places that meet it, or beside the place's own value. The first half was tried: the 8 recorded replies that need the rule still pass, but without the second half a correct "Shimla misses your cutoff of 90 days" is refused. "Nagpur has 90 days" (really 125.5) would still pass, because Nagpur meets the cutoff |
+| 1 | U3 | A comparison builds a full hazard profile for every place and throws it away. For blocks this is slow | **127 turns** in 64 chats compared blocks. Today a comparison took 3.7 s in the median and 13 s at most (five comparisons, one user) | Read the nine headline values straight from the data (S9). The hazard bands, which take the time, are not needed for this |
+| 2 | B17 | The limits on lists are not in the tool definitions, so the model runs into them: more than five places or four measures in a comparison, or too many measures in a write-up. The text "false" counts as true | **90 turns** in 75 chats: 120 of 2,125 tool calls were refused over a limit. Each usually costs one more model call. In 31 turns it was the limit of five places | Put the limits in the schemas (`minItems`, `maxItems`, `maximum`), within the 7,500-character budget (AE-05). Accept only true or false, as `with_reference` does |
+| 3 | B42 | The aridity ratio looks unchanged almost everywhere, because it is rounded to one decimal: "0.6 → 0.6 (+0.0)" where Satna goes from 0.602 to 0.619 | **37 turns** in 20 chats: a change shown as none (11), compared places shown as equal (18), ranked places shown as equal (14). In the data, 461 of 783 districts show no change for 2040-2060 under intermediate emissions; with two decimals it would be 40 | Give the ratio two decimals in every tool (`DISPLAY_DECIMALS` in `operations.py` is one for all measures), with the matching tolerance in the number check |
+| 4 | B48 | The model works out numbers itself: a percentage, "8 times", a gap between two places, 2028 plus 30 years. The check refuses them, because every number must come from a tool | **36 turns** in 28 chats. Each costs a rewrite of about 4 s, and the sentence can go missing | Let the tools give what users ask for: the % change and the multiple wherever a change is shown (today only `change_over_time` does), and the gap between two places. Accept a year that follows from the user's own numbers |
+| 5 | B36 | With 75 matches or fewer, a screen's table starts in order of state name while its chart starts with the highest. The chart also says "39 more in the table" when the table shows ten | **36 turns** in 36 chats, all of them test chats written for the B1 fix | Sort both by the first cutoff, and drop "in the table" |
+| 6 | B40 | The number check still refuses a few correct numbers: the user's own cutoff beside a ranking ("11 districts exceed 180 days"), a published cutoff in other words ("30 °C ya usse zyada ke din"), and a period in front of an arrow ("in 1990-2010 → 38.0 days") | **26 turns** in 24 chats; in four of them the number was an example the model offered ("at least 300 days"). Each costs a rewrite. Since CHG-1324 only the sentence is lost, not the reply | Read a period in front of an arrow as a period. For the cutoffs, decide together with B33, which is the opposite fault: a cutoff that passes for any place |
+| 7 | B8 | A comparison names one place as highest when several tie, even at zero: "Ernakulam is highest at 0 days/year" | **23 turns** in 16 chats. At least 3 replies repeated it | Name every place that ties, and say so when all are zero. For two blocks of one district, label the model counts with the block names. M4 does both |
+| 8 | BL-0047 | A rounded value is refused: "about 80 days" for 82.3 | **23 turns** in 22 chats. Each costs a rewrite | Accept a rounded value that is written as one ("about", "~", "lagbhag"). This waits for your decision, see below |
+| 9 | B23 | The small print under a reply says that the period was "not in your question", although the user named one, such as 2100 or 2040-2060 | **20 turns** in 20 chats | Say "not chosen for this result", as the lines under the reply already do |
 
-### Fix next: smaller errors, slow answers, or serious faults that are rare
+### Fewer than 20 turns
 
 | | Bug | What goes wrong | How often | Possible fix |
 |---|---|---|---|---|
-| 5 | B11 | The numbered list of places to choose from is missing, or the choice is misread ("1 and 4") | In the latest recorded chats: needed 14 times, hidden 5 times | Show it whenever a name is still open, whatever the reply starts with and whichever tool ran. Build it also when a data tool finds several places. Accept several numbers. Drop an old list after one message |
-| 6 | B43 | No tool ranks a list of districts the user names. `rank_places` takes districts only to rank their blocks | 32 recorded calls asked for it, in 14 turns of 11 chats. In a live test inkling spent four of its six calls on it and wrote no note | Let `areas` with level district rank the listed districts themselves, by the published values. Goes well with B3 |
-| 7 | B13, B14 | When the model server fails, the reply blames the number check or asks the user to rephrase, and the rejected draft stays in the history. If it fails in mid-reply, the half sentence is shown as the answer | 0 of 482 recorded Qwen turns; 5 to 7 of 48 on inkling (BL-0050) | In `llm.py`, treat an error line, or a stream that ends without its end mark, as a failed call. After a failure, remove the draft, keep a finished memo in the history, and say that the model did not answer |
-| 8 | U3 | A comparison builds a full hazard profile for every place and throws it away | Five blocks: 64 seconds right after start-up, 2.3 seconds later | Read the nine headline values straight from the data (S9). The hazard bands, which take the time, are not needed for this |
-| 9 | B17 | The limits on lists are not in the tool definitions, so the model runs into them. The text "false" counts as true | 120 of 2,125 tool calls were refused over a limit, in 90 turns. Each usually costs one more model call | Put the limits in the schemas (`minItems`, `maxItems`, `maximum`), within the 7,500-character budget (AE-05). Accept only true or false, as `with_reference` does |
-| 10 | B40 | The number check still refuses a few correct numbers: the user's own cutoff beside a ranking ("11 districts exceed 180 days"), a published cutoff in other words ("30 °C ya usse zyada ke din"), and a period in front of an arrow ("in 1990-2010 → 38.0 days") | 9 of 124 live turns, with questions written to provoke refusals. Each costs a rewrite. Since CHG-1324 only the sentence is lost, not the reply | Read a period in front of an arrow as a period. For the cutoffs, decide together with B33, which is the opposite fault: a cutoff that passes for any place |
-| 11 | B9 | "When does it fall below X?" is answered as if it asked about rising above X | Not seen: no recorded chat has a threshold answer | Add "at most" and "below" to `threshold_direction`, with "at most" as the default for the five measures where lower is worse. `_first_year` in `operations.py` must learn both |
-| 12 | B28 | Counts from earlier results pass the number check for the rest of the chat | After six ordinary calls, 41 of the 97 whole numbers from 4 to 100 pass | Let a count pass only in the turn that produced it and the next one. Measure it with the planted errors made for B6 |
-| 13 | B7 | The number check accepts a block's value as its district's | 1 wrong value in the recorded chats | Refuse it only when the reply says "X district" and the district's own value is known too. A stricter rule would have refused 8 correct replies. M12 solves it fully |
-| 14 | B16 | Code reads meaning from fixed words | "A short note" or "short list" was read as a wish for a short reply in 42 turns, which folds away any method notes. "Now" or "present" was read as a question about today in 11 turns, wrongly each time | Let the model quote the user's words in an argument and let code check only that they are the user's, as `time_words` does. Correct three patterns at once: "1 in 100 years", "not listed in", and "mean" as a verb |
-| 15 | B34 | A finished answer is lost when its chart cannot be built | No known case today | Catch the error around `turn_charts` and show the answer without a chart. In `turn.py`, save the chat before drawing |
-| 16 | B20, B38 | A same-named place is not mentioned: a block elsewhere with the district's name (B20), or Baloda block when the lookup gives Baloda Bazar district (B38) | 64 districts; 1 block | For a district, list the blocks elsewhere with its name too. When a state has a block with exactly that name outside the longer-named district, offer both |
-| 17 | B18 | Names after the tenth are ignored without a word | 2 calls | Say which names were not looked up, and put the limit in the schema |
-| 18 | B26 | "30,35" is read as 3035. A cutoff written in words ("fifty") is refused as not stated by the user | Not counted | One function that reads the user's numbers, used in all three places. A comma joins digits only when three digits follow the last one. Number words count, as they do in replies since the B6 fix |
-| 19 | B22 | When the user asks for the mean, the hazard bands still come from medians | 2 profiles used the mean | Keep the bands per statistic, or leave them out for the mean: for blocks they take about a minute to compute |
-| 20 | B31 | A missing data file is reported as "no published value" | Not seen | Keep "could not be read" apart from "no value", and log it |
-| 21 | U2 | The list of missing headline hazards leaves the history after one turn | Every comparison | Keep `headline_gaps` in `compact_tool_content` |
-| 22 | B36 | With 75 matches or fewer, a screen's table starts in order of state name while its chart starts with the highest. The chart also says "39 more in the table" when the table shows ten | Every such screen with more than ten matches | Sort both by the first cutoff, and drop "in the table" |
-| 23 | B35 | At the six-call limit, the model can be told to call a tool and also that no tool can run | Rare: the six calls gave no values, and the reply then fails the number check | Leave out "call a tool" once the limit is reached |
-| 24 | B37 | The limit of 16,000 characters is per result, not per turn. Several large screens can still overfill a long chat | Not seen | Before each model call, shorten the turn's older results when the chat nears the window |
+| 10 | B43 | No tool ranks a list of districts the user names. `rank_places` takes districts only to rank their blocks | **17 turns** in 14 chats; 37 turns in 31 chats together with the limit of five places (B17). The six calls run out, and the user gets half an answer or none | Let `areas` with level district rank the listed districts themselves, by the published values. Goes well with B3 |
+| 11 | B11 | The numbered list of places to choose from is missing, or the choice is misread ("1 and 4") | **16 turns** in 16 chats: the reply asked the user to choose or confirm a place, and the list was missing. In 74 more turns it was hidden but not needed, because the model had settled the name | Show it whenever a name is still open, whatever the reply starts with and whichever tool ran. Build it also when a data tool finds several places. Accept several numbers. Drop an old list after one message |
+| 12 | B3 | A ranking uses only the climate models that are complete in every ranked place. It can rest on very few models and disagree with the published values | **12 turns** in 9 chats: 13 of 251 rankings had a wrong value or place. The worst rests on 2 models: Anjaw 1.3 instead of 0.8 | Rank on the published values, as you ruled. M3 is a tested version: every row equals the published value. It needs one answer from you, see below |
+| 13 | B16 | Code reads meaning from fixed words | **10 turns** in 10 chats: "a short note" read as a wish for a short reply, which folds away the method notes (7), and "now" or "present" read as a question about today (3) | Let the model quote the user's words in an argument and let code check only that they are the user's, as `time_words` does. Correct three patterns at once: "1 in 100 years", "not listed in", and "mean" as a verb |
+| 14 | B18 | Names after the tenth are ignored without a word | **2 turns** in 2 chats, with 21 and 11 names | Say which names were not looked up, and put the limit in the schema |
+| 15 | B37 | The limit of 16,000 characters is per result, not per turn. Several large screens can still overfill a long chat | **2 turns** in 2 test chats, with about 104,000 characters of results in one turn | Before each model call, shorten the turn's older results when the chat nears the window |
+| 16 | B44 | Outside write-ups, "worst case" or "our plants have high emissions" counts as the user naming SSP5-8.5, so nothing says that it is IRT's reading. A scenario IRT does not publish, such as SSP3-7.0, is not mentioned either | **2 turns** in 2 chats | Use the stricter reader the write-ups use (`written_scenarios`) for every tool, and add their line about an unpublished scenario |
+| 17 | B7 | The number check accepts a block's value as its district's | **1 turn**: one wrong value | Refuse it only when the reply says "X district" and the district's own value is known too. A stricter rule would have refused 8 correct replies. M12 solves it fully |
+| 18 | B22 | When the user asks for the mean, the hazard bands still come from medians | **1 turn** asked for the mean of a block | Keep the bands per statistic, or leave them out for the mean: for blocks they take about a minute to compute |
 
-### Fix when convenient
+### Not seen in the chats
 
-| | Bug | What goes wrong | Possible fix |
-|---|---|---|---|
-| 25 | B44 | Outside write-ups, "worst case" or "our plants have high emissions" counts as the user naming SSP5-8.5, so nothing says that it is IRT's reading. A scenario IRT does not publish, such as SSP3-7.0, is not mentioned either | Use the stricter reader the write-ups use (`written_scenarios`) for every tool, and add their line about an unpublished scenario |
-| 26 | B45 | "Thoothukudi" is not recognised, because IRT publishes the district as Tuticorin. The user is offered Thoothukkudi block | Add it to the reviewed names (`place_aliases.py`), and look for other districts that have been renamed |
-| 27 | B19 | A message of any length is accepted | Refuse one over about 8,000 characters with a plain sentence, before it enters the history |
-| 28 | B30 | Ctrl+C during a slow turn ends the chat | Catch it around the turn: stop the answer, keep the chat |
-| 29 | B23 | The selection note says "not in your question" without checking (wrong in 3 of 103 notes) | Say "not chosen for this result", as the lines under the reply already do |
-| 30 | B21 | Raw errors reach the model, with file paths | Check that a measure is text, and send "the data file could not be read" without the path |
-| 31 | B27 | Eight blocks are read as states (Baihar as Bihar) | Look for a place with exactly this name before guessing a state |
-| 32 | B24 | `--steps names` fails on every model call | Draw the context meter only in the full view (`cli.py:433`) |
-| 33 | B25 | A resumed chat is logged with the current prompt's hash, not its own | Compute the hash from the saved prompt |
-| 34 | B29 | The retired planner says periods are 20 years | Correct it to 21, or let it go with the planner (R1) |
+| | Bug | What goes wrong | What is known | Possible fix |
+|---|---|---|---|---|
+| 19 | B33 | After a screen, the number check accepts the user's cutoff as the value of any place. "Shimla has 90 days at or above 35 °C" passes; the value is 0.3 | Possible in every chat after a screen | Accept the cutoff only for places that meet it, or beside the place's own value. The first half was tried: the 8 recorded replies that need the rule still pass, but without the second half a correct "Shimla misses your cutoff of 90 days" is refused. "Nagpur has 90 days" (really 125.5) would still pass, because Nagpur meets the cutoff |
+| 20 | B13, B14 | When the model server fails, the reply blames the number check or asks the user to rephrase, and the rejected draft stays in the history. If it fails in mid-reply, the half sentence is shown as the answer | 0 of 482 recorded Qwen turns; 5 to 7 of 48 on inkling (BL-0050) | In `llm.py`, treat an error line, or a stream that ends without its end mark, as a failed call. After a failure, remove the draft, keep a finished memo in the history, and say that the model did not answer |
+| 21 | B9 | "When does it fall below X?" is answered as if it asked about rising above X | No recorded chat asked when a value crosses a limit | Add "at most" and "below" to `threshold_direction`, with "at most" as the default for the five measures where lower is worse. `_first_year` in `operations.py` must learn both |
+| 22 | B28 | Counts from earlier results pass the number check for the rest of the chat | After six ordinary calls, 41 of the 97 whole numbers from 4 to 100 pass | Let a count pass only in the turn that produced it and the next one. Measure it with the planted errors made for B6 |
+| 23 | B34 | A finished answer is lost when its chart cannot be built | No known case today | Catch the error around `turn_charts` and show the answer without a chart. In `turn.py`, save the chat before drawing |
+| 24 | B20, B38 | A same-named place is not mentioned: a block elsewhere with the district's name (B20), or Baloda block when the lookup gives Baloda Bazar district (B38) | 64 districts; 1 block. 17 turns used such a name (Nagpur, Chandrapur), and nobody meant the block | For a district, list the blocks elsewhere with its name too. When a state has a block with exactly that name outside the longer-named district, offer both |
+| 25 | B26 | "30,35" is read as 3035. A cutoff written in words ("fifty") is refused as not stated by the user | No recorded user wrote a number this way | One function that reads the user's numbers, used in all three places. A comma joins digits only when three digits follow the last one. Number words count, as they do in replies since the B6 fix |
+| 26 | B31 | A missing data file is reported as "no published value" | No data file was missing | Keep "could not be read" apart from "no value", and log it |
+| 27 | U2 | The list of missing headline hazards leaves the history after one turn | After such a comparison, none of 134 later turns went wrong because of it | Keep `headline_gaps` in `compact_tool_content` |
+| 28 | B35 | At the six-call limit, the model can be told to call a tool and also that no tool can run | No recorded turn had six calls without a value and then a wrong number | Leave out "call a tool" once the limit is reached |
+| 29 | B45 | "Thoothukudi" is not recognised, because IRT publishes the district as Tuticorin. The user is offered Thoothukkudi block | Seen once, in a live test | Add it to the reviewed names (`place_aliases.py`), and look for other districts that have been renamed |
+| 30 | B19 | A message of any length is accepted | No recorded message was that long | Refuse one over about 8,000 characters with a plain sentence, before it enters the history |
+| 31 | B30 | Ctrl+C during a slow turn ends the chat | Cannot show in a recording | Catch it around the turn: stop the answer, keep the chat |
+| 32 | B21 | Raw errors reach the model, with file paths | No such error in 2,125 recorded calls | Check that a measure is text, and send "the data file could not be read" without the path |
+| 33 | B27 | Eight blocks are read as states (Baihar as Bihar) | None of these names came up | Look for a place with exactly this name before guessing a state |
+| 34 | B24 | `--steps names` fails on every model call | Command line only | Draw the context meter only in the full view (`cli.py:433`) |
+| 35 | B25 | A resumed chat is logged with the current prompt's hash, not its own | Affects the log, not the user | Compute the hash from the saved prompt |
+| 36 | B29 | The retired planner says periods are 20 years | Only the retired planner shows it | Correct it to 21, or let it go with the planner (R1) |
 
 **Quick ones.** B23, B24, B35, B36, B45 and U2 are a few lines each.
 
@@ -560,7 +567,8 @@ section 6, and the article quotes in 7.1.
 B33 to B38 were found while reviewing the fixes, B39 in the replay of the recorded chats, and B40 in live chats while
 CHG-1324 was tested. All were reproduced at `cdf5aaf`, except B37, which is a calculation. Line numbers are for that commit.
 B41 to B45 were found while the write-ups were fixed (CHG-1327); their line numbers are for `117f6a2`. B46 and B47 were found in
-the live test of the B2 fix (CHG-1328); theirs are for `3bf9de8`. The fixes are in "Open bugs, in order of impact".
+the live test of the B2 fix (CHG-1328); theirs are for `3bf9de8`. B48 was found while the bugs were counted (31 December), at
+`b953b70`. The fixes are in "Open bugs, by how often they affected a user".
 
 | ID | Severity | Problem | Evidence | Where |
 |---|---|---|---|---|
@@ -579,13 +587,15 @@ the live test of the B2 fix (CHG-1328); theirs are for `3bf9de8`. The fixes are 
 | B45 | Low | Thoothukudi is not recognised | "How many heat-stress days would Thoothukudi and Tirunelveli have": the only option offered was Thoothukkudi block. IRT publishes the district as Tuticorin | `place_aliases.py` |
 | B46 | Medium | Three states share their name with a district or block and cannot be shown as a whole: Bihar (a block in Uttar Pradesh), Chandigarh and Lakshadweep (their only district). The last two can also not be compared or followed over time. Fixed with B2 | `place_profile` refuses "Bihar", "Bihar state", "Bihar (state)" and "Bihar, India", also after the user has said that they mean the state. Qwen used six calls and gave no values | `agent.py:1925`, `:1112`, `:2118`, `:2260` |
 | B47 | Medium | The reviewed text promises the web dashboard's values to anyone who asks for the mean. For heat and cold they differ, because the dashboard still includes the two climate models that Ask IRT leaves out. Fixed with B2 | West Bengal, 2060-2080, SSP5-8.5: the website shows 134.3 hot days, Ask IRT's mean is 125.1. Asked why, Qwen told the user to check the website's settings, and inkling said that "the two should match" | `about.py:139` |
+| B48 | Low | The model works out numbers itself, and the check refuses them | In 36 of 1,231 recorded turns the draft holds such a number: "29% se 60%", "about 55 times Hosur", a count of blocks, or "2028-2058" for a design life of 30 years from 2028 | Prompt rule 1; `attribution.py` |
 
 **Known bugs that are larger than first written**
 
 - **M5:** a reply can also be thrown away for its layout alone.
 - **U3:** the first comparison of blocks takes about a minute, nearly all of it for the hazard bands. The 2.3 seconds in
   section 3.4 hold once the bands are ready.
-- **B16:** not rare. The table above gives the counts.
+- **B16:** larger than first written, but rarer than this document said on 30 December (42 and 11 turns): 10 turns. In 39 of the
+  46 turns with words such as "short" or "quick", the user did want a short reply.
 - **B26:** the tools also refuse a cutoff written in words.
 - **B28:** another set of six calls let 41 of the 97 numbers pass, against 25 in section 3.3.
 

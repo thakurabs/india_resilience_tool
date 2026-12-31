@@ -21,12 +21,12 @@ SOURCE = HERE.parents[1] / "diagnostics" / "ask_irt_agent_review_20261229.md"
 #: A table whose longest cell is shorter than this, with at most four columns, stays a table on a phone.
 SHORT_CELL = 34
 #: The section links at the top: (words shown, start of the heading they lead to).
-LINKS = (("Open bugs", "Open bugs, in order"), ("Decisions", "Decisions needed"), ("New bugs", "11. New bugs"),
+LINKS = (("Open bugs", "Open bugs, by how often"), ("Decisions", "Decisions needed"), ("New bugs", "11. New bugs"),
          ("Fixed", "Fixed so far"), ("Summary", "1. Summary"), ("All bugs", "3. Bugs"), ("Speed", "4. Speed"),
          ("Duplicates", "5. Redundancies"), ("Simpler code", "6. Simplification"), ("Best practice", "7. Deviations"),
          ("Sources", "9. Sources"), ("Corrections", "10. Corrections"))
-#: The groups of the priority list, as drawn in the bar at the top.
-GROUPS = (("Fix first", "a"), ("Fix next", "b"), ("Fix when convenient", "c"))
+#: The groups of the list of open bugs (their headings), as drawn in the bar at the top.
+GROUPS = (("20 turns or more", "a"), ("Fewer than 20 turns", "b"), ("Not seen in the chats", "c"))
 
 
 def slug(text: str) -> str:
@@ -40,7 +40,7 @@ def plain(token) -> str:
 
 
 def render(source: str) -> tuple[str, dict[str, str], list[int]]:
-    """(page body, heading text -> id, rows in each group of the priority list)."""
+    """(page body, heading text -> id, rows in each group of the open bugs)."""
     md = MarkdownIt("commonmark").enable("table")
     tokens = md.parse(source)
     ids: dict[str, str] = {}
@@ -51,7 +51,7 @@ def render(source: str) -> tuple[str, dict[str, str], list[int]]:
             words = plain(tokens[i + 1])
             ids[words] = slug(words)
             token.attrSet("id", ids[words])
-            group = words.startswith("Fix ")
+            group = words in dict(GROUPS)
         elif token.type == "paragraph_open" and plain(tokens[i + 1]).strip() == "Decisions needed from you":
             ids["Decisions needed from you"] = "decisions"
             token.attrSet("id", "decisions")
@@ -96,13 +96,14 @@ def page() -> str:
     key = "".join(f'<li class="{c}"><a href="#{target(words)}">{words}</a></li>' for words, c in GROUPS)
     return TEMPLATE.format(title=html.escape(title.lstrip("# ").strip()), total=sum(counts), bar=bar, key=key,
                            links=links, decisions=target("Decisions needed"),
-                           needed=decisions_line(source), body=body)
+                           needed=decisions_line(source), body=body,
+                           turns=re.search(r"chats with ([\d,]+) turns", source)[1])
 
 
 TEMPLATE = """<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Ask IRT agent review</title>
-<meta name="claude:search" content="The full Ask IRT code review as a page to read on a phone: the bugs fixed so far, every open bug in order of impact with a possible fix, the new bugs, and the review's sections on speed, duplicate code, simpler code and best practice. White page with a yellow block and a bar of open bugs at the top; each table row is a card on a small screen. Also: bug list, audit report, code review report.">
+<meta name="claude:search" content="The full Ask IRT code review as a page to read on a phone: the bugs fixed so far, every open bug sorted by how often it showed in recorded chats, with a possible fix, the new bugs, and the review's sections on speed, duplicate code, simpler code and best practice. White page with a yellow block and a bar of open bugs at the top; each table row is a card on a small screen. Also: bug list, audit report, code review report.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700&display=swap">
 <style>
@@ -152,7 +153,7 @@ th{{font-weight:700;border-bottom:2px solid var(--ink)}}td.key{{font-weight:700}
 }}
 </style></head><body>
 <header><h1>{title}</h1>
-<section class="open"><p>{total} open items, sorted by impact</p><div class="bar">{bar}</div><ul>{key}</ul></section>
+<section class="open"><p>{total} open items, by how often they showed in {turns} recorded turns</p><div class="bar">{bar}</div><ul>{key}</ul></section>
 <p class="todo"><a href="#{decisions}">{needed}</a></p>
 <nav id="sections" aria-label="Sections">{links}</nav></header>
 <main>
