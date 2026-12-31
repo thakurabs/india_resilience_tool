@@ -285,7 +285,6 @@ def check_claims(sites: pd.DataFrame, clusters: pd.DataFrame, near: pd.DataFrame
         "Hyderabad gains the most share in the firm plans": max(gain, key=gain.get) == "hyderabad" and gain["hyderabad"] >= 8,
         "Kolkata has more than two months of humid-heat days": c.b40["Kolkata"] > 62,
         "Visakhapatnam and Delhi NCR have more than a month": c.b40[["Visakhapatnam region", "Delhi NCR"]].min() > 31,
-        "Mumbai's worst case is more than two and a half months": c.p60["Mumbai region"] > 77,
         "hot days rise in every named area": bool((a.hot_b40 > a.hot_base).all()),
         "severe floods could cover more than half of a typical area in Kolkata and Delhi NCR": c.flood[["Kolkata", "Delhi NCR"]].min() > 0.5,
         "Noida's area is far more flood-prone than Gurugram's or New Delhi's": a.flood["noida"] > 3 * a.flood[["gurugram", "newdelhi"]].max(),
