@@ -40,8 +40,14 @@ EXTREME_RAINFALL_GRIDFIRST_SLUGS = frozenset(
         "r95ptot_contribution_pct",
         "cwd_consecutive_wet_days",
         "pr_consecutive_dry_days_lt1mm",
+        "pr_annual_total",
+        "pr_jjas_total",
+        "pr_jjas_consecutive_dry_days_lt1mm",
     }
 )
+#: Metrics that use only the monsoon months; the coverage rule is then applied to those months (CHG-1345).
+JJAS_MONTHS = (6, 7, 8, 9)
+JJAS_SLUGS = frozenset({"pr_jjas_total", "pr_jjas_consecutive_dry_days_lt1mm"})
 R95P_BASELINE_YEARS = (1990, 2010)
 R95P_PERCENTILE = 95
 R95P_WET_DAY_MM = 1.0
@@ -124,6 +130,8 @@ def annual_extreme_rainfall_grid(
 ) -> xr.Dataset:
     """Compute one annual cellwise Extreme Rainfall v2 metric grid."""
     daily = _drop_feb29(pr_to_mm_per_day_strict(daily))
+    if slug in JJAS_SLUGS:
+        daily = daily.sel(time=daily["time"].dt.month.isin(JJAS_MONTHS))
     coverage_ok = _annual_valid_mask(daily)
     if slug == "pr_max_1day_precip":
         value = daily.max(dim="time", skipna=True)
@@ -133,8 +141,11 @@ def annual_extreme_rainfall_grid(
         value = (daily >= 20.0).where(daily.notnull(), False).sum(dim="time")
     elif slug == "cwd_consecutive_wet_days":
         value = _cwd(daily)
-    elif slug == "pr_consecutive_dry_days_lt1mm":
+    elif slug in {"pr_consecutive_dry_days_lt1mm", "pr_jjas_consecutive_dry_days_lt1mm"}:
         value = _cdd(daily)
+    elif slug in {"pr_annual_total", "pr_jjas_total"}:
+        # Every day counts, not only wet days, as in IMD's seasonal totals. A missing day adds nothing.
+        value = daily.sum(dim="time", skipna=True)
     elif slug in {"r95p_very_wet_precip", "r99p_extreme_wet_precip", "r95ptot_contribution_pct"}:
         if threshold is None:
             raise ValueError(f"{slug} requires baseline percentile threshold grid")

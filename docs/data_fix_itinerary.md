@@ -9,7 +9,7 @@ done. Update the status line of a group when it moves. Requirements for the vend
 | Group | What | Status (2026-12-31) |
 |---|---|---|
 | 1 | Fix what is live | Faulty models: done in both local bundles; vendor delivery to come. Eight metrics hidden in the local dashboard, WR-03 written for the vendor. Cold metric direction is the vendor's (WR-01) |
-| 2 | New metrics from data on disk | Agreed; heat-season definition proposed |
+| 2 | New metrics from data on disk | Built and tried on Andhra Pradesh and Rajasthan (CHG-1345); national run started 2026-12-31, then review and publish |
 | 3 | Check against IMD, then the technical note | Agreed; scope proposed |
 | 4 | Fill the blank WBGT | Method proposed |
 | 5 | Flooding and landslides | Partly agreed |
@@ -29,11 +29,10 @@ Not in scope now: cyclone wind (user decision, 2026-12-31).
    [HANDOFF.md](HANDOFF.md)).
 2. Before any push: update one entry of the Ask IRT replay snapshot (`r4b-PD-04.5.draft1`, unverified number 0.6 becomes 1.1).
    The draft was refused before and still is. The cause is that Ask IRT now leaves the two models out of aridity.
-3. Group 2: write the method for each new metric and get it approved, then build.
+3. Group 2: review the national run in `C:\irt_new_metrics_national`, then publish (menus, date format).
 4. Vendor delivery. Suggested: one package with the Group 1 data and the Group 2 metrics, sent with WR-01, WR-02 and WR-03. Not decided.
 
-**Decisions waiting for the user:** one vendor package or two; the heat-season definition (Group 2); days >= 45 °C as well as 40 °C
-(Group 2); how many IMD years and which checks (Group 3); ERA5 as the coastal WBGT reference (Group 4); which coastal return periods
+**Decisions waiting for the user:** one vendor package or two; how many IMD years and which checks (Group 3); ERA5 as the coastal WBGT reference (Group 4); which coastal return periods
 to show (Group 5); the wording drafts (Group 7).
 
 **Files outside the repo:** backups in `_backup_faulty_models_20261231/` beside each bundle (`D:\projects\irt_data`, `C:\irt_data`); keep
@@ -74,10 +73,29 @@ them until the vendor delivery is accepted. `C:\irt_drop_models` and `C:\irt_dro
 
 ## Group 2: New metrics from data on disk
 
-- Days >= 40 °C (and possibly 45 °C); longest dry spell within June-September; annual and June-September rainfall totals.
-- **Heat season start and length.** No standard definition was found. Proposed: the first run of three days at or above IMD's
-  heatwave thresholds (40 °C plains, 37 °C coast, 30 °C hills), shown as days earlier than 1990-2010, blank where the threshold is
-  rarely reached. Needs a decision, and a check of IMD's current criteria.
+Approved by the user on 2026-12-31 (CHG-1345). In the registry, not in the menus or in any published data.
+
+| Metric | Method | Worse |
+|---|---|---|
+| `txge40_very_hot_days` | Days with a maximum of 40 °C or more | higher |
+| `heat_season_start_tx40` | First day of the year's first run of three days >= 40 °C, as a day number (110 = 20 April); supporting detail | lower |
+| `heat_season_days_earlier_tx40` | Days earlier than each model's own 1990-2010 average start; the main value to show | higher |
+| `pr_annual_total`, `pr_jjas_total` | Rainfall of all days: the year, and 1 June to 30 September | lower |
+| `pr_jjas_consecutive_dry_days_lt1mm` | Longest run of days < 1 mm within 1 June to 30 September | higher |
+
+- **Season start is blank where 40 °C is not regular:** a cell needs such a run in 90 % of 1990-2010 years, counted over all 21 models
+  together, and a place needs half its area in such cells. Testing each model alone left 39 districts with a date from 10 models or
+  fewer. Blanks are not filled from neighbours. It is the tool's own definition, not an IMD heatwave season.
+- **Check against IMD (all districts):** 366 of 784 have a date; the same rule on IMD agrees in 91 %. The model dates are 5 days late on
+  average, 8 in Rajasthan, 12 in Haryana and 15 in Delhi, so the shift is the main value; it may be overstated in that area.
+- **Left out:** days >= 45 °C (0.5 days a year; the models' error is larger); season length (follows days >= 40 °C); IMD's 37 °C coast and
+  30 °C hill thresholds (no numeric definition of coast or hill was found).
+- **Trial, Andhra Pradesh districts, 1990-2010, trial against IMD:** annual rain 940 / 1,033 mm; June-September rain 599 / 585 mm; monsoon
+  dry spell 13.9 / 13.4 days; days >= 40 °C 11.8 / 11.6. Output: `C:\irt_new_metrics_trial`.
+- **Annual rainfall** is 9 % below IMD in Andhra Pradesh; the shortfall is outside June-September.
+- **Still to do when publishing:** menus, showing the day number as a date, Ask IRT, vendor requirement, technical note.
+- **Found, not fixed:** the published day counts treat sea cells as 0 days. Lakshadweep is the only district noticeably affected (about 120
+  nights above 25 °C instead of 176, one model, 2000-2005); blocks not checked.
 - All temperature metrics here leave out the two models. The rainfall metrics carry the Group 3 caveat until that is settled.
 
 ## Group 3: Check against IMD

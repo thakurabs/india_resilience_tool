@@ -72,6 +72,7 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any, Literal, Mapping, Optional, Sequence
 from dataclasses import dataclass, field
+from concurrent.futures import ProcessPoolExecutor
 from functools import partial
 from multiprocessing import Pool, cpu_count
 
@@ -103,6 +104,9 @@ from india_resilience_tool.compute.heat_risk_gridfirst import (
     coverage_from_weights as heat_risk_coverage_from_weights,
     dataset_grid_spec as heat_risk_dataset_grid_spec,
     is_heat_risk_gridfirst,
+    SEASON_COMPUTES,
+    build_regular_season_mask,
+    load_regular_season_mask,
     read_spatial_weights_cache as read_heat_risk_spatial_weights_cache,
     write_spatial_weights_cache as write_heat_risk_spatial_weights_cache,
 )
@@ -1763,6 +1767,22 @@ def aridity_index_p_over_pet(
         "aridity_index_p_over_pet is computed grid-first; see "
         "india_resilience_tool.compute.drought_risk_gridfirst.compute_aridity_rows_for_metric"
     )
+
+
+def _gridfirst_only(name: str):
+    """Return a registry-resolvable compute name for a grid-first metric; it raises, for the reason given above."""
+
+    def _raise(*_args, **_ignored_params):
+        raise NotImplementedError(f"{name} is computed grid-first, for districts and blocks only")
+
+    _raise.__name__ = name
+    return _raise
+
+
+first_threshold_run_doy = _gridfirst_only("first_threshold_run_doy")
+first_threshold_run_days_earlier = _gridfirst_only("first_threshold_run_days_earlier")
+precipitation_total = _gridfirst_only("precipitation_total")
+seasonal_consecutive_dry_days = _gridfirst_only("seasonal_consecutive_dry_days")
 
 
 # --------------------------------------------------------------------------
@@ -4172,6 +4192,11 @@ def process_metric_for_model_scenario(
                 cache_root=_heat_risk_internal_root(),
                 index_range=grid_index_range,
                 grid=grid,
+                regular_season=(
+                    load_regular_season_mask(_heat_risk_internal_root(), params, index_range=grid_index_range)
+                    if metric.get("compute") in SEASON_COMPUTES
+                    else None
+                ),
             )
             return _write_metric_rows_outputs(
                 rows=rows,
@@ -6209,6 +6234,38 @@ def _prewarm_inventory_for_tasks(tasks: Sequence[ProcessingTask]) -> None:
             + "; ".join(failures[:10])
         )
 
+
+def _prepare_regular_season_masks(tasks: Sequence[ProcessingTask], *, num_workers: int) -> None:
+    """Build the pooled season mask before any task needs it (CHG-1345).
+
+    The rule always uses every model the policy allows, even when the run is filtered to some models, so a place's
+    blank or date never depends on how the run was started.
+    """
+    seen: set[Path] = set()
+    for slug in sorted({task.slug for task in tasks}):
+        metric = next(m for m in METRICS if m["slug"] == slug)
+        if metric.get("compute") not in SEASON_COMPUTES:
+            continue
+        var, params = str(metric["var"]), dict(metric.get("params") or {})
+        _set_inventory_write_mode(True)
+        roster: dict[str, dict[int, Path]] = {}
+        for model in model_policy.allowed_models(slug, _get_models()):
+            data_dir = var_data_dir(DATA_ROOT, SCENARIOS["historical"]["subdir"], var, model)
+            if data_dir.exists():
+                roster[model] = validated_year_files_for_var(data_dir, var)[0]
+        _set_inventory_write_mode(False)
+        common = {"var": var, "params": params, "cache_root": _heat_risk_internal_root()}
+        started = time.time()
+        if num_workers > 1:
+            with ProcessPoolExecutor(max_workers=min(int(num_workers), 10)) as pool:
+                path = build_regular_season_mask(roster, map_fn=partial(pool.map, chunksize=8), **common)
+        else:
+            path = build_regular_season_mask(roster, **common)
+        if path not in seen:
+            seen.add(path)
+            logging.info("Regular-season mask ready: %s (%d models, %.0fs)", path, len(roster), time.time() - started)
+
+
 # Global worker state
 _worker_gdf = None
 _worker_level = "district"
@@ -6588,6 +6645,7 @@ def run_pipeline_parallel(
             logging.info("Prewarming source inventory shards...")
             _prewarm_inventory_for_tasks(tasks)
             _set_inventory_write_mode(False)
+            _prepare_regular_season_masks(tasks, num_workers=num_workers)
 
         start = time.time()
         results = []

@@ -789,7 +789,7 @@ and the Nagpur and Cuttack paragraphs. Place matching accepts possessives.
 | `heat_stress_gridfirst.py` | Heat Stress v2 grid-first Twb and tropical-night metrics for admin district/block outputs, with private annual cell caches under `processed/_internal/heat_stress/grid_metrics/`; shared TN90p/WSDI remain in Heat Risk v2 |
 | `drought_risk_gridfirst.py` | Drought Risk v2 grid-cell SPI, annual count/spell metrics, period rollups, NaN-aware polygon aggregation, and private cache helpers. Includes `load_or_build_monthly_cube` (CHG-0108): a per-`(model, scenario, grid_id, year-span)` monthly-precip-cube disk cache under `processed/_internal/<drought-root>/monthly_cube/<model>/<grid_id>/<scenario>/<min>-<max>/pr_monthly.nc`, keyed by `DROUGHT_MONTHLY_CUBE_METHOD_VERSION` + a union (baseline∪scenario) input-file hash + `index_range`; it memoizes the shared `concat_years`+`daily_to_monthly_totals` load that all SPI scale slugs of a unit otherwise rebuild redundantly |
 | `evapotranspiration.py` | Hargreaves-Samani PET and extraterrestrial-radiation arithmetic, unit conversion and aridity classes. Consumed by the P/PET path in `drought_risk_gridfirst.py`: monthly PET caching, annual precipitation/PET ratios, coverage-gated period means and admin aggregation. PET masks inverted temperature pairs (`tasmax < tasmin`); version-2 caches and completion markers invalidate earlier clipped-range outputs. Registered as `aridity_index_p_over_pet`, an individual drought metric; composite scoring is retired. |
-| `extreme_rainfall_gridfirst.py` | Extreme Rainfall / Flash Flood v2 admin grid-first Rx1day, Rx5day, R20mm, R95p, R95pTOT, CWD, and CDD (CHG-0029) compute with private annual grid and threshold caches |
+| `extreme_rainfall_gridfirst.py` | Extreme Rainfall / Flash Flood v2 admin grid-first Rx1day, Rx5day, R20mm, R95p, R95pTOT, CWD, and CDD (CHG-0029) compute with private annual grid and threshold caches; CHG-1345 annual and June-September rainfall totals and the longest June-September dry spell |
 
 #### `india_resilience_tool/compute/tests/`
 
@@ -1071,6 +1071,7 @@ See [README tests](README.md#tests) for the test commands.
 - `test_merge.py`
 - `test_contributing_model_counts.py`
 - `test_metrics_registry.py`
+- `test_new_heat_rain_metrics.py`: CHG-1345 days >= 40 °C, start of the 40 °C season (judged on all models together, blanks, calendars) and its shift, rainfall totals, monsoon dry spell
 - `test_naming.py`
 - `test_optimized_bundle.py`
 - `test_paths_resolution.py`

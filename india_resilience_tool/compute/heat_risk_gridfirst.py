@@ -15,7 +15,7 @@ import uuid
 import warnings
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Mapping, Sequence
+from typing import Callable, Iterable, Mapping, Sequence
 
 import geopandas as gpd
 import numpy as np
@@ -47,12 +47,23 @@ HEAT_RISK_GRIDFIRST_ADMIN_ONLY_SLUGS = frozenset(
         "tas_summer_mean",
         "txge30_hot_days",
         "tasmin_tropical_nights_gt25",
+        "txge40_very_hot_days",
+        "heat_season_start_tx40",
+        "heat_season_days_earlier_tx40",
     }
 )
 
 GRIDFIRST_METHOD_VERSION = "heat-risk-v2-gridfirst-1"
 DEFAULT_ANALYSIS_CRS = "EPSG:6933"
 DEFAULT_BASELINE_YEARS = (1990, 2010)
+#: Start of the 40 C season (CHG-1345). A cell counts only where the run occurs in this share of the baseline years of
+#: all climate models together, so every place uses the same models; a place needs this share of its area in such cells.
+SEASON_START_COMPUTE = "first_threshold_run_doy"
+SEASON_DAYS_EARLIER_COMPUTE = "first_threshold_run_days_earlier"
+SEASON_COMPUTES = frozenset({SEASON_START_COMPUTE, SEASON_DAYS_EARLIER_COMPUTE})
+SEASON_START_MIN_BASELINE_YEARS_FRACTION = 0.90
+SEASON_START_MIN_POLYGON_WEIGHT_FRACTION = 0.50
+_NOLEAP_DAYS_BEFORE_MONTH = np.asarray([0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334], dtype=int)
 GRIDFIRST_BASELINE_THRESHOLD_COMPUTES = frozenset(
     {
         "tx90p_etccdi",
@@ -60,6 +71,7 @@ GRIDFIRST_BASELINE_THRESHOLD_COMPUTES = frozenset(
         "heatwave_frequency_percentile",
         "heatwave_event_count_percentile",
         "heatwave_amplitude",
+        SEASON_DAYS_EARLIER_COMPUTE,
     }
 )
 
@@ -444,6 +456,134 @@ def coverage_from_weights(gdf: gpd.GeoDataFrame, weights: pd.DataFrame, *, level
     return pd.DataFrame(rows)
 
 
+def _valid_days_mask(daily: xr.DataArray, *, min_fraction: float) -> xr.DataArray:
+    """Return the cells with at least ``min_fraction`` of the year's days present (sea cells have none)."""
+    required = int(np.ceil(float(min_fraction) * int(daily.sizes["time"])))
+    return daily.notnull().sum(dim="time") >= max(1, required)
+
+
+def first_threshold_run_doy(
+    daily: xr.DataArray, *, thresh_k: float, min_run_days: int = 3, min_valid_fraction: float = 0.90
+) -> xr.DataArray:
+    """Return, per cell, the day of year on which the year's first run at or above ``thresh_k`` begins.
+
+    The run is ``min_run_days`` or more consecutive days. Day of year is on a 365-day calendar (29 February dropped), so
+    20 April is always 110. A missing day breaks a run. NaN where no run occurs or too few days are present.
+    """
+    daily = _drop_feb29(daily)
+    hot = np.asarray((daily >= float(thresh_k)).transpose("time", ...).values, dtype=bool)
+    run = int(min_run_days)
+    template = daily.isel(time=0, drop=True)
+    if hot.shape[0] < run:
+        return xr.full_like(template, np.nan, dtype=float)
+    starts = hot[: hot.shape[0] - run + 1].copy()
+    for offset in range(1, run):
+        starts &= hot[offset : hot.shape[0] - run + 1 + offset]
+    month = np.asarray(daily["time"].dt.month.values, dtype=int)
+    doy = _NOLEAP_DAYS_BEFORE_MONTH[month - 1] + np.asarray(daily["time"].dt.day.values, dtype=int)
+    first = np.where(starts.any(axis=0), doy[starts.argmax(axis=0)].astype(float), np.nan)
+    return template.copy(data=first).where(_valid_days_mask(daily, min_fraction=min_valid_fraction))
+
+
+def _season_reached(job: tuple[str, str, dict[str, float | int]]) -> xr.DataArray:
+    """Return where one model year has a run (1/0). Module-level so a process pool can call it."""
+    path, var, kwargs = job
+    return first_threshold_run_doy(open_year_dataarray(Path(path), var), **kwargs).notnull().astype("int16")
+
+
+def regular_season_mask_path(cache_root: Path, params: Mapping[str, object]) -> Path:
+    """Return where the pooled mask for these season settings is kept."""
+    kwargs = _season_start_kwargs(params)
+    name = "t{thresh_k:.2f}_run{min_run_days}_valid{min_valid_fraction:.2f}".format(**kwargs)
+    return Path(cache_root) / "season_start" / f"{name}_years{_season_min_years_fraction(params):.2f}.nc"
+
+
+def _season_min_years_fraction(params: Mapping[str, object]) -> float:
+    return float(params.get("min_baseline_years_fraction", SEASON_START_MIN_BASELINE_YEARS_FRACTION))
+
+
+def build_regular_season_mask(
+    model_year_paths: Mapping[str, Mapping[int, Path]],
+    *,
+    var: str,
+    params: Mapping[str, object],
+    cache_root: Path,
+    baseline_years: tuple[int, int] = DEFAULT_BASELINE_YEARS,
+    map_fn: Callable[..., Iterable[xr.DataArray]] = map,
+) -> Path:
+    """Write the cells with a regular season, judged once on the baseline years of all ``model_year_paths`` together.
+
+    Every model must have every baseline year, so each counts equally; otherwise ``ValueError``. An existing file is
+    reused only if models, years, settings and input files are unchanged. ``map_fn`` may be a pool's ``map``.
+    """
+    years = list(range(int(baseline_years[0]), int(baseline_years[1]) + 1))
+    if not model_year_paths:
+        raise ValueError("The regular-season mask needs at least one model")
+    for model, paths in model_year_paths.items():
+        missing = [year for year in years if year not in paths]
+        if missing:
+            raise ValueError(f"{model} lacks baseline years for the regular-season mask: {missing}")
+    files = [Path(model_year_paths[model][year]) for model in sorted(model_year_paths) for year in years]
+    kwargs, min_fraction = _season_start_kwargs(params), _season_min_years_fraction(params)
+    sidecar = {
+        "artifact_type": "regular-season-mask", "method_version": "pooled-models-1", "var": var,
+        "models": sorted(model_year_paths), "baseline_years": [years[0], years[-1]], "settings": kwargs,
+        "min_baseline_years_fraction": min_fraction, "input_signature": input_file_signature(files),
+    }
+    path = regular_season_mask_path(cache_root, params)
+    if read_grid_metric_cache(path, expected_sidecar=sidecar) is None:
+        total: xr.DataArray | None = None
+        for reached in map_fn(_season_reached, [(str(file), var, kwargs) for file in files]):
+            total = reached if total is None else xr.align(total, reached, join="exact")[0] + reached
+        required = max(1, int(np.ceil(min_fraction * len(files))))
+        regular = (total >= required).astype("int8")
+        write_grid_metric_cache(
+            xr.Dataset({"regular": regular, "share": (total / len(files)).astype("float32")}), path, sidecar=sidecar
+        )
+        if read_grid_metric_cache(path, expected_sidecar=sidecar) is None:
+            raise OSError(f"Could not write the regular-season mask: {path}")
+    return path
+
+
+def load_regular_season_mask(
+    cache_root: Path, params: Mapping[str, object], *, index_range: tuple[int, int, int, int] | None = None
+) -> xr.DataArray:
+    """Load the pooled mask as booleans; it must have been built before the compute tasks start."""
+    path = regular_season_mask_path(cache_root, params)
+    if not path.exists():
+        raise FileNotFoundError(f"Regular-season mask not built: {path}")
+    with xr.open_dataset(path) as ds:
+        return subset_grid_by_index(ds["regular"], index_range).load().astype(bool)
+
+
+def _season_start_kwargs(params: Mapping[str, object]) -> dict[str, float | int]:
+    return {
+        "thresh_k": float(params["thresh_k"]),
+        "min_run_days": int(params.get("min_run_days", 3)),
+        "min_valid_fraction": float(params.get("min_valid_fraction", 0.90)),
+    }
+
+
+def _aggregate_season_start(
+    grid_ds: xr.Dataset, *, value_col: str, regular: xr.DataArray, weights: pd.DataFrame, grid: "GridSpec | None"
+) -> dict[str, float]:
+    """Area-weight the start day, leaving a place blank unless enough of its area has a regular season.
+
+    Blanks are deliberate, so the sub-cell neighbour fill is not applied. The area rule is tested on the fixed baseline
+    cells, and again on the cells that reached the season in the year itself.
+    """
+    from india_resilience_tool.compute.drought_risk_gridfirst import aggregate_grid_values_with_retention
+
+    floor = SEASON_START_MIN_POLYGON_WEIGHT_FRACTION
+    retained = aggregate_grid_values_with_retention(
+        grid_ds[value_col], weights, min_polygon_cell_weight_fraction=floor, grid=grid
+    )
+    allowed = aggregate_grid_values_with_retention(
+        xr.where(regular, 1.0, np.nan), weights, min_polygon_cell_weight_fraction=floor, grid=grid
+    )
+    return {unit: value if np.isfinite(allowed[unit][0]) else np.nan for unit, (value, _) in retained.items()}
+
+
 def _metric_cell_values(
     *,
     metric: Mapping[str, object],
@@ -468,7 +608,15 @@ def _metric_cell_values(
     if compute in {"count_days_ge_threshold", "count_days_above_threshold"}:
         thresh_k = float(params["thresh_k"])
         comparator = eval_da >= thresh_k if compute == "count_days_ge_threshold" else eval_da > thresh_k
-        return comparator.where(eval_da.notnull()).sum(dim="time", skipna=True)
+        counts = comparator.where(eval_da.notnull()).sum(dim="time", skipna=True)
+        if "min_valid_fraction" in params:
+            # Without this rule a sea cell (all days missing) counts as 0 days and pulls coastal places down.
+            return counts.where(_valid_days_mask(eval_da, min_fraction=float(params["min_valid_fraction"])))
+        return counts
+    if compute in SEASON_COMPUTES:
+        if threshold is None:
+            raise ValueError(f"{compute} requires the regular-season mask")
+        return first_threshold_run_doy(eval_da, **_season_start_kwargs(params)).where(threshold)
     if compute in {"count_days_le_threshold", "count_days_below_threshold"}:
         thresh_k = float(params["thresh_k"])
         comparator = eval_da <= thresh_k if compute == "count_days_le_threshold" else eval_da < thresh_k
@@ -537,8 +685,12 @@ def compute_heat_risk_rows_for_metric(
     cache_root: Path | None = None,
     index_range: tuple[int, int, int, int] | None = None,
     grid: "GridSpec | None" = None,
+    regular_season: xr.DataArray | None = None,
 ) -> list[dict[str, object]]:
     """Compute yearly Heat Risk rows from per-cell indicators and area weights.
+
+    ``regular_season`` is the pooled mask of :func:`load_regular_season_mask`, on the same grid as the data; the season
+    metrics require it. Days earlier are counted per place, from the model's own average start in the baseline years.
 
     Unknown registry params are ignored intentionally: this entrypoint consumes
     only baseline/percentile/window/operator/spell settings relevant to v2.
@@ -574,7 +726,21 @@ def compute_heat_risk_rows_for_metric(
         assert_grid_matches(baseline_da, grid, name=f"{metric.get('slug')} baseline")
         baseline_input_sig = input_file_signature([baseline_year_to_paths[year][var] for year in baseline_years_available])
         cache_path: Path | None = None
-        if cache_root is not None:
+        if compute == SEASON_DAYS_EARLIER_COMPUTE:
+            if baseline_years_available != list(range(baseline_years[0], baseline_years[1] + 1)):
+                raise ValueError(f"{metric.get('slug')} needs every baseline year for {model}")
+            if regular_season is None:
+                raise ValueError(f"{compute} requires the regular-season mask")
+            yearly_units = []
+            for year in baseline_years_available:
+                starts = first_threshold_run_doy(
+                    baseline_da.sel(time=baseline_da["time"].dt.year == year), **_season_start_kwargs(params)
+                ).where(regular_season)
+                yearly_units.append(_aggregate_season_start(
+                    xr.Dataset({value_col: starts}), value_col=value_col, regular=regular_season, weights=weights, grid=grid
+                ))
+            baseline_start = pd.DataFrame(yearly_units).mean(skipna=True).to_dict()
+        elif cache_root is not None:
             cache_path = threshold_cache_path(
                 Path(cache_root),
                 model=model,
@@ -595,7 +761,7 @@ def compute_heat_risk_rows_for_metric(
                 quantile_method=quantile_method,
                 grid_id=grid_id,
             )
-        if threshold is None:
+        if threshold is None and compute != SEASON_DAYS_EARLIER_COMPUTE:
             threshold = compute_doy_thresholds(
                 baseline_da,
                 percentile=percentile,
@@ -616,6 +782,14 @@ def compute_heat_risk_rows_for_metric(
                     grid_id=grid_id,
                     smooth=smooth_int,
                 )
+
+    if compute in SEASON_COMPUTES:
+        if regular_season is None:
+            raise ValueError(f"{compute} requires the regular-season mask")
+        assert_grid_matches(regular_season, grid, name=f"{metric.get('slug')} regular-season mask")
+        threshold = regular_season
+        mask_hash = hashlib.sha256(np.asarray(regular_season.values, dtype=np.int8).tobytes()).hexdigest()
+        baseline_input_sig = f"{baseline_input_sig or ''}:{mask_hash}"
 
     rows: list[dict[str, object]] = []
     for year in sorted(year_to_paths):
@@ -654,8 +828,14 @@ def compute_heat_risk_rows_for_metric(
             grid_ds = _grid_metric_dataset(cell_payload, value_col=value_col)
             if grid_cache_path is not None and grid_sidecar is not None:
                 write_grid_metric_cache(grid_ds, grid_cache_path, sidecar=grid_sidecar)
-        values = _aggregate_grid_metric_dataset(grid_ds, value_col=value_col, weights=weights, grid=grid)
-        fills = subcell_idw_fill(grid_ds[value_col], weights, grid=grid)
+        if compute in SEASON_COMPUTES:
+            values = _aggregate_season_start(grid_ds, value_col=value_col, regular=threshold, weights=weights, grid=grid)
+            if compute == SEASON_DAYS_EARLIER_COMPUTE:
+                values = {unit: baseline_start.get(unit, np.nan) - start for unit, start in values.items()}
+            fills: dict[str, float] = {}
+        else:
+            values = _aggregate_grid_metric_dataset(grid_ds, value_col=value_col, weights=weights, grid=grid)
+            fills = subcell_idw_fill(grid_ds[value_col], weights, grid=grid)
         source_file = str(year_to_paths[int(year)][var])
         for unit_key in list(values.keys()) + [u for u in fills if u not in values]:
             if unit_key in fills:
@@ -710,6 +890,7 @@ from india_resilience_tool.compute.gridfirst_spatial import (  # noqa: E402,F401
     grid_metric_cache_path,
     input_file_signature,
     open_year_dataarray,
+    subset_grid_by_index,
     read_grid_metric_cache,
     read_spatial_weights_cache,
     read_threshold_cache,

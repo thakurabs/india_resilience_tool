@@ -576,6 +576,70 @@ PIPELINE_METRICS_RAW: list[dict[str, Any]] = [
         ),
     },
     {
+        "name": "Very Hot Days (TX ≥ 40°C)",
+        "slug": "txge40_very_hot_days",
+        "var": "tasmax",
+        "value_col": "days_tx_ge_40C",
+        "units": "days",
+        "compute": "count_days_ge_threshold",
+        "params": {"thresh_k": 40.0 + 273.15, "min_valid_fraction": 0.90},
+        "group": "temperature",
+        "supported_spatial_families": ("admin",),
+        "supported_levels": ("district", "block"),
+        "description": "Number of days in the year when the daily maximum temperature is at or above 40°C.",
+    },
+    {
+        "name": "Start of the 40°C Season",
+        "slug": "heat_season_start_tx40",
+        "rank_higher_is_worse": False,
+        "var": "tasmax",
+        "value_col": "heat_season_start_doy",
+        "units": "day of year",
+        "compute": "first_threshold_run_doy",
+        "params": {
+            "thresh_k": 40.0 + 273.15,
+            "min_run_days": 3,
+            "min_valid_fraction": 0.90,
+            "baseline_years": (1990, 2010),
+            "min_baseline_years_fraction": 0.90,
+        },
+        "group": "temperature",
+        "supported_spatial_families": ("admin",),
+        "supported_levels": ("district", "block"),
+        "description": (
+            "The day of the year on which the first run of three or more days at or above 40°C begins (110 is 20 April). "
+            "An earlier start is worse. Blank where 40°C is not regular: a place needs half its area to have such a run "
+            "in at least 90% of the years 1990-2010, counted over all climate models together. In Delhi, Haryana and "
+            "north-east Rajasthan the models start one to two weeks later than observations. This is the tool's own "
+            "definition, not an IMD heatwave season."
+        ),
+    },
+    {
+        "name": "40°C Season: Days Earlier than 1990-2010",
+        "slug": "heat_season_days_earlier_tx40",
+        "var": "tasmax",
+        "value_col": "heat_season_days_earlier",
+        "units": "days",
+        "compute": "first_threshold_run_days_earlier",
+        "params": {
+            "thresh_k": 40.0 + 273.15,
+            "min_run_days": 3,
+            "min_valid_fraction": 0.90,
+            "baseline_years": (1990, 2010),
+            "min_baseline_years_fraction": 0.90,
+        },
+        "group": "temperature",
+        "supports_baseline_comparison": False,
+        "supported_scenarios": ("ssp245", "ssp585"),
+        "supported_spatial_families": ("admin",),
+        "supported_levels": ("district", "block"),
+        "description": (
+            "How many days earlier the first run of three or more days at or above 40°C begins, compared with each "
+            "climate model's own 1990-2010 average for the place. Blank where 40°C was not regular in 1990-2010. The "
+            "change may be overstated around Delhi, Haryana and north-east Rajasthan, where the models start late."
+        ),
+    },
+    {
         "name": "Tropical Nights (TR, TN > 25°C)",
         "slug": "tasmin_tropical_nights_gt25",
         "var": "tasmin",
@@ -1613,6 +1677,53 @@ PIPELINE_METRICS_RAW: list[dict[str, Any]] = [
         "description": (
             "Maximum consecutive days with precipitation < 1mm. Climdex CDD index."
         ),
+    },
+    {
+        "name": "Longest Monsoon Dry Spell (June-September)",
+        "slug": "pr_jjas_consecutive_dry_days_lt1mm",
+        "var": "pr",
+        "value_col": "jjas_consecutive_dry_days",
+        "units": "days",
+        "compute": "seasonal_consecutive_dry_days",
+        "params": {"dry_thresh_mm": 1.0, "months": [6, 7, 8, 9]},
+        "group": "rain",
+        "supported_spatial_families": ("admin",),
+        "supported_levels": ("district", "block"),
+        "description": (
+            "The longest run of days with under 1 mm of rain within 1 June to 30 September. A dry spell that began "
+            "before June is counted from 1 June. June to September is not the main rainy season in Tamil Nadu."
+        ),
+    },
+    {
+        "name": "June-September Rainfall",
+        "slug": "pr_jjas_total",
+        "rank_higher_is_worse": False,
+        "var": "pr",
+        "value_col": "jjas_precip_total_mm",
+        "units": "mm",
+        "compute": "precipitation_total",
+        "params": {"months": [6, 7, 8, 9]},
+        "group": "rain",
+        "supported_spatial_families": ("admin",),
+        "supported_levels": ("district", "block"),
+        "description": (
+            "Total rainfall from 1 June to 30 September, all days included. Lower is ranked as worse (less water). "
+            "June to September is not the main rainy season in Tamil Nadu, where it brings about a third of the year's rain."
+        ),
+    },
+    {
+        "name": "Annual Rainfall",
+        "slug": "pr_annual_total",
+        "rank_higher_is_worse": False,
+        "var": "pr",
+        "value_col": "annual_precip_total_mm",
+        "units": "mm",
+        "compute": "precipitation_total",
+        "params": {},
+        "group": "rain",
+        "supported_spatial_families": ("admin",),
+        "supported_levels": ("district", "block"),
+        "description": "Total rainfall in the year, all days included. Lower is ranked as worse (less water).",
     },
     # {
     #     "name": "Consecutive Dry Day Events (> 5 days)",
