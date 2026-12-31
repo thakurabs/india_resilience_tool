@@ -1105,6 +1105,7 @@ def render_case_study_export(
             get_domains_for_metric,
             get_domain_description,
             get_default_domain,
+            get_menu_metrics_for_domain,
             get_metrics_for_domain,
         )
 
@@ -1137,7 +1138,7 @@ def render_case_study_export(
 
         expanded_slugs: list[str] = []
         for bundle in selected_bundles:
-            for slug in get_metrics_for_domain(bundle, spatial_family=spatial_family, level=current_level):
+            for slug in get_menu_metrics_for_domain(bundle, spatial_family=spatial_family, level=current_level):
                 if slug in index_options and slug not in expanded_slugs:
                     expanded_slugs.append(slug)
 

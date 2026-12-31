@@ -1951,7 +1951,7 @@ PIPELINE_METRICS_RAW: list[dict[str, Any]] = [
             "to each unit's own baseline. Unlike CDD it separates aridity from seasonality: a "
             "sharply seasonal but adequately watered regime scores far from a true desert. "
             "Computed grid-first, then area-weighted to admin units. Requires tasmax/tasmin, so "
-            "the ensemble is 23 models rather than the 24 available for precipitation-only "
+            "the ensemble is 21 models rather than the 24 available for precipitation-only "
             "metrics."
         ),
     },
@@ -2996,6 +2996,20 @@ DASHBOARD_EXCLUDED_METRICS: frozenset[str] = frozenset({
     "water_scarcity_deterioration_2050",
 })
 
+#: Metrics left out of the metric menus (CHG-1343, user decision 2026-12-31). They stay in ``DOMAINS``, so the pipeline
+#: still computes and publishes them; only ``get_menu_metrics_for_domain`` drops them. The comment names the metric to
+#: use instead, with the Spearman correlation across districts (SSP2-4.5, 2040-2060).
+MENU_HIDDEN_METRICS: frozenset[str] = frozenset({
+    "tnle10_consecutive_cold_nights",  # tnle10_cold_nights, 0.999
+    "tasmin_winter_min",  # tnn_annual_min, 0.999
+    "tas_winter_mean",  # tasmin_winter_mean, 0.985
+    "wbgt_shade_stull_annual_mean",  # wbgt_outdoor_route_b_days_ge_28, 0.984
+    "twb_summer_mean",  # twb_annual_mean, 0.982
+    "wbgt_outdoor_route_b_annual_mean",  # wbgt_outdoor_route_b_days_ge_28, 0.978
+    "hwa_heatwave_amplitude",  # txx_annual_max; the name misleads (a 12 C "heatwave peak" in Lahul & Spiti)
+    "twb_days_ge_30",  # twb_days_ge_28; zero in 95 % of districts in 1990-2010
+})
+
 DOMAINS: dict[str, list[str]] = {
     "Heat Risk": [
         "tas_annual_mean",
@@ -3609,6 +3623,17 @@ def get_metrics_for_domain(
     return filtered
 
 
+def get_menu_metrics_for_domain(
+    domain: str,
+    *,
+    spatial_family: Optional[str] = None,
+    level: Optional[str] = None,
+) -> list[str]:
+    """Return the metrics a menu offers for a domain: its metrics without ``MENU_HIDDEN_METRICS``."""
+    slugs = get_metrics_for_domain(domain, spatial_family=spatial_family, level=level)
+    return [slug for slug in slugs if slug not in MENU_HIDDEN_METRICS]
+
+
 def get_domains_for_metric(
     slug: str,
     *,
@@ -3677,8 +3702,8 @@ def get_metric_options_for_domain(
     spatial_family: Optional[str] = None,
     level: Optional[str] = None,
 ) -> list[tuple[str, str]]:
-    """Return (slug, label) tuples for metrics in a domain."""
-    slugs = get_metrics_for_domain(domain, spatial_family=spatial_family, level=level)
+    """Return (slug, label) tuples for the metrics a menu offers for a domain."""
+    slugs = get_menu_metrics_for_domain(domain, spatial_family=spatial_family, level=level)
     options = []
     for slug in slugs:
         spec = METRICS_BY_SLUG.get(slug)

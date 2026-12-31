@@ -16,7 +16,9 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 
+from india_resilience_tool.config.model_policy import ModelPolicyError, validate_roster
 from india_resilience_tool.config.paths import get_paths_config
+from india_resilience_tool.data.wbgt_contract import SHADE_SLUGS
 from tools.diagnostics.wbgt_route_b import annual_metrics, fixed_aggregate
 from tools.diagnostics.wbgt_route_b_prepare import ENSEMBLE_MODELS, PERIODS, verify_support
 
@@ -289,6 +291,11 @@ def main(argv: list[str] | None = None) -> int:
     if stage == production or stage.is_relative_to(production):
         parser.error("Stage must be outside the production data tree")
     models = tuple(dict.fromkeys(args.model or ENSEMBLE_MODELS))
+    try:
+        for slug in SHADE_SLUGS:
+            validate_roster(slug, models)  # CHG-0723, contract §1.7
+    except ModelPolicyError as exc:
+        parser.error(str(exc))
     plan = {"method": METHOD, "models": models, "route_b_root": str(root),
             "stage": str(stage), "writes": bool(args.run)}
     print(json.dumps(plan, indent=2), flush=True)

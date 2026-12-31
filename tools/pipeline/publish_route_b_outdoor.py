@@ -556,6 +556,12 @@ def main(argv: list[str] | None = None) -> int:
         sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
         from tools.diagnostics.wbgt_route_b_prepare import ENSEMBLE_MODELS
         args.models = list(ENSEMBLE_MODELS)
+    from india_resilience_tool.config.model_policy import ModelPolicyError, validate_roster
+    try:
+        for slug in args.slugs:
+            validate_roster(slug, args.models)  # CHG-0723, contract §1.7
+    except ModelPolicyError as exc:
+        parser.error(str(exc))
     available = [m for m in args.models
                  if (args.assembly_dir / m / "yearly_metrics.csv").is_file()]
     if not args.run:

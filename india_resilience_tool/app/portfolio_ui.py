@@ -537,6 +537,7 @@ def render_index_selector(
     # Import domain helpers
     from india_resilience_tool.config.variables import (
         get_domains,
+        get_menu_metrics_for_domain,
         get_metrics_for_domain,
         get_domains_for_metric,
         get_default_domain,
@@ -580,7 +581,7 @@ def render_index_selector(
     if selected_bundles:
         expanded_slugs: list[str] = []
         for bundle in selected_bundles:
-            for slug in get_metrics_for_domain(bundle, spatial_family=spatial_family, level=current_level):
+            for slug in get_menu_metrics_for_domain(bundle, spatial_family=spatial_family, level=current_level):
                 if slug in available_slugs and slug not in expanded_slugs:
                     expanded_slugs.append(slug)
         

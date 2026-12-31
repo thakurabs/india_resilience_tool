@@ -235,6 +235,12 @@ def main(argv: list[str] | None = None) -> int:
     if not args.models:
         from tools.diagnostics.wbgt_route_b_prepare import ENSEMBLE_MODELS
         args.models = list(ENSEMBLE_MODELS)
+    from india_resilience_tool.config.model_policy import ModelPolicyError, validate_roster
+    try:
+        for slug in SLUGS:
+            validate_roster(slug, args.models)  # CHG-0723, contract §1.7
+    except ModelPolicyError as exc:
+        parser.error(str(exc))
     from india_resilience_tool.config.paths import get_paths_config
     production = get_paths_config().data_dir.resolve()
     root = args.processed_root.resolve()

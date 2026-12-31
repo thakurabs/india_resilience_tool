@@ -14,12 +14,13 @@ from the remaining models.
 
 from __future__ import annotations
 
-from india_resilience_tool.config.metrics_registry import METRICS_BY_SLUG
+from india_resilience_tool.config import model_policy as shared_policy
 
-#: Models with defective temperature inputs (ruling of 2026-10-19).
-DEFECTIVE_TEMPERATURE_MODELS: frozenset[str] = frozenset({"CMCC-CM2-SR5", "TaiESM1"})
+#: Models with defective temperature inputs (ruling of 2026-10-19). The list and the rule are the pipeline's own
+#: (``config/model_policy.py``, CHG-1331), so Ask IRT and the published data cannot differ on them.
+DEFECTIVE_TEMPERATURE_MODELS: frozenset[str] = frozenset(shared_policy.TEMPERATURE_EXCLUDED_MODELS)
 #: Daily input variables covered by the ruling.
-TEMPERATURE_VARIABLES: frozenset[str] = frozenset({"tas", "tasmax", "tasmin"})
+TEMPERATURE_VARIABLES: frozenset[str] = shared_policy.TEMPERATURE_VARIABLES
 #: Said when the user asks for the mean, the web dashboard's own statistic, of a temperature measure (CHG-1329). It goes, with
 #: the same words in ``about.RECORDS``, once the data are published without the two models (WR-02).
 DASHBOARD_MEAN_NOTE = ("IRT's web dashboard still includes two climate models with faulty temperature data. Ask IRT leaves them "
@@ -27,15 +28,12 @@ DASHBOARD_MEAN_NOTE = ("IRT's web dashboard still includes two climate models wi
 
 
 def uses_temperature(slug: str) -> bool:
-    """Whether a published metric is computed from daily temperature.
+    """Whether a published metric is computed from daily temperature, alone or with other inputs.
 
-    WBGT metrics combine temperature with humidity, radiation and wind; some registry
-    entries leave ``var`` unset, so they are identified by their slug prefix.
+    Follows the metric's physical inputs, so aridity (rainfall over temperature-driven evaporation) counts; it was
+    missed while this looked at the registry's single ``var`` field (CHG-1331). Raises ``KeyError`` for an unknown slug.
     """
-    spec = METRICS_BY_SLUG.get(slug)
-    if spec is None:
-        raise KeyError(f"Unknown metric: {slug}")
-    return spec.var in TEMPERATURE_VARIABLES or slug.startswith("wbgt_")
+    return shared_policy.is_temperature_dependent(slug)
 
 
 def excluded_models(slug: str) -> frozenset[str]:

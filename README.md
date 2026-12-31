@@ -701,16 +701,26 @@ confirm the list with `python -m tools.optimized.assistant_permitted_metrics`.
 
 Ask IRT leaves CMCC-CM2-SR5 and TaiESM1 out of every metric that needs daily
 temperature, following the 2026-10-19 ruling on their defective temperature
-files (CHG-1001). The published bundle still includes them, so the assistant
-recomputes period means, medians and model counts from the remaining models.
-Its values for temperature metrics can therefore differ from the dashboard's.
+files (CHG-1001). The list and the rule are the pipeline's own
+(`config/model_policy.py`, CHG-1331), so new pipeline runs leave them out too, and
+aridity counts as temperature-dependent. Both local bundles were republished without them on 2026-12-31
+(CHG-1333), so the assistant reads the values as published. The vendor's web tool still includes both until
+it loads a new delivery, so its values for temperature metrics can differ. With an older bundle the
+assistant recomputes period means, medians and model counts from the remaining models.
 A whole state is the average of these district values, weighted by area, not the
-published state value, which still includes both models (CHG-1328). When a user asks
+published state value, which includes both models in older bundles (CHG-1328). When a user asks
 for the mean of a temperature measure, a line under the reply gives this reason
 (`model_policy.DASHBOARD_MEAN_NOTE`, CHG-1329). Remove it, and the same sentence in
-`about.py`, once the data are published without the two models (WR-02).
-The first question about a metric and state takes a few seconds longer while
+`about.py`, once the web tool has loaded data without the two models (WR-02).
+With an older bundle the first question about a metric and state takes a few seconds longer while
 the values are recomputed; a first block ranking can take about 45 s.
+
+**Hidden metrics.** Eight published metrics are left out of the dashboard's metric menus
+(`MENU_HIDDEN_METRICS` in `config/metrics_registry.py`, CHG-1343). They are still computed and published.
+
+**Rebuilding temperature metrics.** `processed/` still holds the two models' files and masters built with
+them. `build_processed_optimised` refuses such masters (CHG-1333); rebuild them with
+`build_master_metrics`, which leaves the models out, before republishing.
 
 ### Daily climate pilot
 
@@ -1644,7 +1654,7 @@ in [docs/BACKLOG.md](docs/BACKLOG.md).
 The CarbonPlan-aligned shade WBGT release was published on 11 October 2026,
 replacing the original method based on daily-mean temperature and humidity. It reads CarbonPlan shade WBGT
 (`tas`, `tasmax`, `huss`, elevation pressure; per-cell QDM against UHE-Daily, 1985–2014)
-straight from the signed Route B QDM cache for the same 18 models, keeping the four slugs and
+straight from the signed Route B QDM cache for the same 18 models (16 since CHG-1333 removed CMCC-CM2-SR5 and TaiESM1), keeping the four slugs and
 value columns. Counts are area-weighted cell exceedance days, so values can be fractional.
 Units whose area coverage falls below the 0.95 gate show no value, with the reason given.
 The unpublished `shade-peak-v1` stage is superseded and kept as evidence.

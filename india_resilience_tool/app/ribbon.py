@@ -30,7 +30,7 @@ from india_resilience_tool.config.variables import (
     VARIABLES,
     get_domain_description,
     get_domains_for_pillar,
-    get_metrics_for_domain,
+    get_menu_metrics_for_domain,
     normalize_domain_name,
     get_pillars,
 )
@@ -602,7 +602,7 @@ def render_metric_ribbon(
             index_slugs: list[str] = []
             metric_options = [sel_placeholder]
         else:
-            index_slugs = get_metrics_for_domain(
+            index_slugs = get_menu_metrics_for_domain(
                 selected_bundle,
                 spatial_family=spatial_family,
                 level=current_level,

@@ -38,11 +38,16 @@ ALL = "all"
 #: huss that the pinned CarbonPlan shade formula consumes, and substituting hurs would
 #: mix humidity chains inside one ensemble; and KACE-1-0-G has complete inputs but an
 #: unalignable 360_day calendar, as recorded below.
+#:
+#: CHG-0723 (qdm_v1, contract §1.7): CMCC-CM2-SR5 and TaiESM1 carry the inputs but their
+#: temperature files are defective (``india_resilience_tool.config.model_policy``
+#: ``TEMPERATURE_EXCLUDED_MODELS``), so the roster drops from 18 to 16. The 18-model
+#: Route B and shade releases already published used them.
 ENSEMBLE_MODELS = (
-    "ACCESS-CM2", "ACCESS-ESM1-5", "CMCC-CM2-SR5", "CMCC-ESM2", "CanESM5",
+    "ACCESS-CM2", "ACCESS-ESM1-5", "CMCC-ESM2", "CanESM5",
     "EC-Earth3", "EC-Earth3-Veg-LR", "GFDL-CM4", "GFDL-ESM4", "INM-CM4-8",
     "INM-CM5-0", "KIOST-ESM", "MPI-ESM1-2-HR", "MPI-ESM1-2-LR",
-    "MRI-ESM2-0", "NorESM2-LM", "NorESM2-MM", "TaiESM1",
+    "MRI-ESM2-0", "NorESM2-LM", "NorESM2-MM",
 )
 
 #: KACE-1-0-G carries every required input but runs a **360_day** calendar: 360-day

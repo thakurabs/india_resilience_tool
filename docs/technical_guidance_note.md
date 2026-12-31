@@ -80,6 +80,8 @@ Two Shared Socioeconomic Pathways (SSPs) are used:
 | 23 | NorESM2-MM | NCC | Norway |
 | 24 | TaiESM1 | Research Center for Environmental Changes (RCEC), Academia Sinica | Taiwan |
 
+**Two models are left out of temperature-based indicators.** The daily maximum and minimum temperature files of CMCC-CM2-SR5 and TaiESM1 are faulty. The original model output was retracted (NASA NEX-GDDP-CMIP6 Technical Note, revision 5, 2024), and in the files used here both models have a daily minimum about 7.8 °C too warm in the historical period. IRT excludes both from every indicator that uses daily temperature, including aridity, wet-bulb temperature and WBGT. Their rainfall is unaffected, so rainfall-only indicators keep them.
+
 ### 2.2 Temporal Coverage and Analysis Periods
 
 **Raw data temporal span**
@@ -606,7 +608,7 @@ Changes in IRT’s P/PET therefore describe changes in this climatic indicator. 
 
 **Model coverage**
 
-PET requires both `tasmax` and `tasmin`. IITM-ESM, one of the 24 models listed in §2.1, supplies neither variable. The aridity ensemble therefore uses up to **23 models**, compared with up to 24 for the precipitation-only indicators. The contributing count also depends on valid-data coverage (§4.3).
+PET requires both `tasmax` and `tasmin`. IITM-ESM, one of the 24 models listed in §2.1, supplies neither variable, and CMCC-CM2-SR5 and TaiESM1 are excluded for faulty temperature files. The aridity ensemble therefore uses up to **21 models**, compared with up to 24 for the precipitation-only indicators. The contributing count also depends on valid-data coverage (§4.3).
 
 #### 5.3.3 Standardised Precipitation Index (SPI)
 
@@ -781,7 +783,7 @@ IRT reports annual means and threshold counts for both shaded and outdoor WBGT, 
 
 Annual calculations are completed at each grid cell before area weighting to districts and blocks. A threshold count can therefore be fractional: it represents the area-weighted number of qualifying days across the unit. An outdoor annual maximum is similarly an area-weighted summary of cell maxima, which may occur on different dates.
 
-The WBGT calculations use **18 models** with the required inputs. Annual results require complete 365-day cell-years, with 29 February excluded. Districts and blocks must meet a **95% reference-supported area requirement**. Because the reference dataset has no values over the sea, 31 coastal districts and 138 blocks fall below it (among them Chennai, Surat and Ernakulam, and all of Andaman and Nicobar and Lakshadweep) and have no shaded or outdoor WBGT values; this is expected to change when coastal coverage is fixed. Missing results remain missing rather than being reported as zero.
+The WBGT calculations use **16 models** with the required inputs. Annual results require complete 365-day cell-years, with 29 February excluded. Districts and blocks must meet a **95% reference-supported area requirement**. Because the reference dataset has no values over the sea, 31 coastal districts and 138 blocks fall below it (among them Chennai, Surat and Ernakulam, and all of Andaman and Nicobar and Lakshadweep) and have no shaded or outdoor WBGT values; this is expected to change when coastal coverage is fixed. Missing results remain missing rather than being reported as zero.
 
 The WBGT indicators are available as additional diagnostics and are excluded from the Heat Stress composite score.
 

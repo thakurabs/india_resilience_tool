@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import difflib
 import functools
+import logging
 import threading
 import re
 import time
@@ -24,6 +25,8 @@ from india_resilience_tool.assistant.model_policy import excluded_models
 from india_resilience_tool.assistant.sources import DataSources, resolve_sources
 from india_resilience_tool.config.metrics_registry import METRICS_BY_SLUG
 from india_resilience_tool.utils.naming import alias
+
+LOGGER = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -149,6 +152,9 @@ class BundleReader:
         cache_key = (slug, state, level)
         if cache_key not in self._recomputed:
             annual_path = self._state_file(slug, "yearly_models", state, level=level)
+            if not annual_path.is_file() and self._published_without(slug, state, excluded):
+                self._recomputed[cache_key] = _read(path)
+                return self._recomputed[cache_key]
             if not annual_path.is_file():
                 raise FileNotFoundError(
                     f"Cannot exclude {', '.join(sorted(excluded))} from {slug}: no per-model yearly values "
@@ -163,6 +169,20 @@ class BundleReader:
                                                                         "year", "value"]),
                     key=f"{level}_key", excluded=excluded)
         return self._recomputed[cache_key]
+
+    def _published_without(self, slug: str, state: str, excluded: frozenset[str]) -> bool:
+        """Whether a level without per-model files may be read as published (CHG-1331).
+
+        Block aridity has no per-model yearly file. Its district file shows whether the release still holds the excluded
+        models. When it does, the block values cannot be corrected here; they are read as published, with a warning.
+        """
+        district = self._state_file(slug, "yearly_models", state)
+        if not district.is_file():
+            return False
+        if pd.read_parquet(district, columns=["model"])["model"].isin(excluded).any():
+            LOGGER.warning("%s block values for %s still include %s: no per-model block file to correct them with",
+                           slug, state, ", ".join(sorted(excluded)))
+        return True
 
     @_timed
     def yearly_ensemble(self, slug: str, place: Place) -> pd.DataFrame:

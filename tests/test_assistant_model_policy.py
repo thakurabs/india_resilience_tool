@@ -25,6 +25,8 @@ KEY = "alpha|one"
 def test_policy_covers_temperature_metrics_only() -> None:
     temperature = {slug for slug in ALL_METRICS
                    if METRICS_BY_SLUG[slug].var in ("tas", "tasmax", "tasmin") or slug.startswith("wbgt_")}
+    # Aridity divides rainfall by temperature-driven evaporation; it was missed before CHG-1331.
+    temperature.add("aridity_index_p_over_pet")
     assert {slug for slug in ALL_METRICS if excluded_models(slug)} == temperature
     assert excluded_models(RAIN) == frozenset() and excluded_models("spi3_count_months_lt_minus1") == frozenset()
     assert excluded_models("jrc_flood_depth_rp100") == frozenset()
@@ -119,3 +121,19 @@ def test_daily_reader_drops_excluded_models_from_inventory_and_rows(tmp_path: Pa
     tasmax, rain = sorted(reader.products, key=lambda p: p.variable != "tasmax")
     assert tasmax.models == ["A"] and set(reader.read(tasmax, KEY, 2040, 2040)["model"]) == {"A"}
     assert rain.models == ["A", "TaiESM1"] and set(reader.read(rain, KEY, 2040, 2040)["model"]) == {"A", "TaiESM1"}
+
+
+@pytest.mark.parametrize("models, warns", [({"A": 10.0, "TaiESM1": 300.0}, True), ({"A": 10.0}, False)])
+def test_block_level_without_per_model_file_reads_as_published(tmp_path: Path, caplog, models: dict[str, float],
+                                                               warns: bool) -> None:
+    """Block aridity has no per-model file: it is still answered, with a warning while the release holds the models."""
+    slug = "aridity_index_p_over_pet"
+    _write_metric(tmp_path, slug, _annual(models, range(2040, 2042)))
+    column = f"{METRICS_BY_SLUG[slug].periods_metric_col}__ssp245__2040-2041__mean"
+    path = tmp_path / "metrics" / slug / "masters" / "admin" / "block" / "state=Alpha.parquet"
+    path.parent.mkdir(parents=True)
+    pd.DataFrame({"state": ["Alpha"], "district": ["One"], "block": ["B"], "block_key": ["alpha|one|b"],
+                  column: [0.7]}).to_parquet(path)
+    master = BundleReader(tmp_path).master(slug, "Alpha", level="block")
+    assert master[column].iloc[0] == pytest.approx(0.7)
+    assert ("no per-model block file" in caplog.text) is warns

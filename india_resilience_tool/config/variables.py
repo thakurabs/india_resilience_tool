@@ -33,6 +33,7 @@ from india_resilience_tool.config.metrics_registry import (
     get_domain_description,
     get_default_pillar,
     get_default_domain,
+    get_menu_metrics_for_domain,
     get_metrics_for_domain,
     get_metric_options_for_domain,
     normalize_domain_name,

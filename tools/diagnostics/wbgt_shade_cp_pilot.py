@@ -462,7 +462,8 @@ def stage_verify(out_root: Path) -> dict:
         metric_root = root / f"wbgt_shade_stull_{slug}"
         state = "Kerala"
         try:
-            MB._collect_district_data(metric_root / state, state, [col, "value"], verbose=False)
+            MB._collect_district_data(metric_root / state, state, [col, "value"], verbose=False,
+                                      metric_slug=metric_root.name)
             res["refused_by_stock_guard"][slug] = False
         except ValueError as exc:
             res["refused_by_stock_guard"][slug] = "stale shade signature" in str(exc)
@@ -471,7 +472,8 @@ def stage_verify(out_root: Path) -> dict:
             for state in STATES:
                 for level in ("district", "block"):
                     collect = MB._collect_block_data if level == "block" else MB._collect_district_data
-                    periods, yearly = collect(metric_root / state, state, [col, "value"], verbose=False)
+                    periods, yearly = collect(metric_root / state, state, [col, "value"], verbose=False,
+                                              metric_slug=metric_root.name)
                     w = written[(written.state == state) & (written.level == level) & (written.slug == slug)]
                     key = ["district", "model", "scenario", "year"] + (["block"] if level == "block" else [])
                     yearly = yearly.assign(year=yearly.year.astype(int))

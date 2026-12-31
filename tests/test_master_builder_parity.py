@@ -17,6 +17,9 @@ from pandas.testing import assert_frame_equal
 
 from india_resilience_tool.compute import master_builder as bmm
 
+#: A registered temperature metric; the fixture models are not excluded by model policy.
+SLUG = "txx_annual_max"
+
 
 # ---------------------------------------------------------------------------
 # fixtures
@@ -55,7 +58,7 @@ def test_collector_returns_dataframes_with_contract_columns(tmp_path: Path) -> N
     _write_district_tree(root)
 
     all_df, yearly_df = bmm._collect_district_data(
-        root / "Telangana", "Telangana", ["value"], verbose=False
+        root / "Telangana", "Telangana", ["value"], verbose=False, metric_slug=SLUG
     )
 
     assert isinstance(all_df, pd.DataFrame) and isinstance(yearly_df, pd.DataFrame)
@@ -71,7 +74,7 @@ def test_empty_tree_returns_empty_frames(tmp_path: Path) -> None:
     root = tmp_path / "processed"
     (root / "Telangana").mkdir(parents=True)
     all_df, yearly_df = bmm._collect_district_data(
-        root / "Telangana", "Telangana", ["value"], verbose=False
+        root / "Telangana", "Telangana", ["value"], verbose=False, metric_slug=SLUG
     )
     assert all_df.empty and yearly_df.empty
 
@@ -87,6 +90,7 @@ def _build(root: Path, **kw) -> pd.DataFrame:
         metric_col_in_periods="myidx",
         level="district",
         verbose=False,
+        metric_slug=SLUG,
         **kw,
     )
 
@@ -126,7 +130,7 @@ def test_missing_time_column_falls_back_to_empty_string(tmp_path: Path) -> None:
     _write_csv(sdir / "Alpha_periods.csv", "value", ["7.0"])
 
     all_df, _ = bmm._collect_district_data(
-        root / "Telangana", "Telangana", ["value"], verbose=False
+        root / "Telangana", "Telangana", ["value"], verbose=False, metric_slug=SLUG
     )
     assert list(all_df["period"]) == [""]
     assert list(all_df["value"]) == [7.0]
@@ -138,7 +142,7 @@ def test_value_dtype_preserved_for_object_like_metric(tmp_path: Path) -> None:
     sdir = root / "Telangana" / "districts" / "Alpha" / "ModelA" / "historical"
     _write_csv(sdir / "Alpha_periods.csv", "value", ["1.5"])
     all_df, _ = bmm._collect_district_data(
-        root / "Telangana", "Telangana", ["value"], verbose=False
+        root / "Telangana", "Telangana", ["value"], verbose=False, metric_slug=SLUG
     )
     # numeric CSV value is read as float and preserved
     assert all_df["value"].iloc[0] == 1.5

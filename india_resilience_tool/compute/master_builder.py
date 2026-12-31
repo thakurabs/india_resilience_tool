@@ -32,6 +32,7 @@ Email: absthakur@resilience.org.in
 from __future__ import annotations
 
 from india_resilience_tool.data.wbgt_contract import SHADE_SLUGS, SHADE_METHOD_SIGNATURE, require_shade_signature, shade_artifact_current
+from india_resilience_tool.config import model_policy
 
 from pathlib import Path
 import argparse
@@ -463,16 +464,28 @@ def _collect_file_frame(
     return frame.reindex(columns=cols)
 
 
+def _policy_models(model_dirs: List[Path], metric_slug: str) -> List[Path]:
+    """Drop model folders the model policy excludes from ``metric_slug`` (CHG-0723; §1.7).
+
+    Stale folders of excluded models are skipped, never deleted.
+    """
+    banned = model_policy.excluded_models(metric_slug)
+    return [p for p in model_dirs if p.name not in banned]
+
+
 def _collect_district_data(
     state_root: Path,
     state: str,
     metric_col_candidates: Sequence[str],
     verbose: bool = True,
+    *,
+    metric_slug: str,
 ) -> Tuple[pd.DataFrame, pd.DataFrame]:
     """Collect data from district-level directory structure.
 
     Supports both old and new folder structures. Returns ``(periods, yearly)``
-    long-format frames.
+    long-format frames. ``metric_slug`` selects the model-exclusion policy and is
+    required, so no caller can read an excluded model by omission.
     """
     period_frames: List[pd.DataFrame] = []
     yearly_frames: List[pd.DataFrame] = []
@@ -509,7 +522,9 @@ def _collect_district_data(
 
     for ddir in district_dirs:
         district = ddir.name
-        model_dirs = [p for p in ddir.iterdir() if p.is_dir() and _is_model_directory(p)]
+        model_dirs = _policy_models(
+            [p for p in ddir.iterdir() if p.is_dir() and _is_model_directory(p)], metric_slug
+        )
 
         for mdir in model_dirs:
             model = mdir.name
@@ -555,10 +570,13 @@ def _collect_block_data(
     state: str,
     metric_col_candidates: Sequence[str],
     verbose: bool = True,
+    *,
+    metric_slug: str,
 ) -> Tuple[pd.DataFrame, pd.DataFrame]:
     """Collect data from block-level directory structure with progress reporting.
 
     Structure: state/blocks/{district}/{block}/{model}/{scenario}/*.csv
+    ``metric_slug`` selects the model-exclusion policy (required).
     """
     period_frames: List[pd.DataFrame] = []
     yearly_frames: List[pd.DataFrame] = []
@@ -598,7 +616,9 @@ def _collect_block_data(
         for bdir in block_dirs:
             block = bdir.name
             # IMPORTANT: only treat real model directories as models
-            model_dirs = [p for p in bdir.iterdir() if p.is_dir() and _is_model_directory(p)]
+            model_dirs = _policy_models(
+                [p for p in bdir.iterdir() if p.is_dir() and _is_model_directory(p)], metric_slug
+            )
 
             for mdir in model_dirs:
                 model = mdir.name
@@ -850,9 +870,15 @@ def build_master_metrics(
     metric_col_candidates: Sequence[str] | None = None,
     level: AdminLevel = "district",
     num_workers: int = 1,
+    metric_slug: str | None = None,
 ) -> pd.DataFrame:
-    """Build a master CSV for a single admin metric scope (state)."""
+    """Build a master CSV for a single admin metric scope (state).
+
+    ``metric_slug`` selects the model-exclusion policy; when omitted it is the
+    ``output_root`` folder name (the ``processed/{metric_slug}`` layout).
+    """
     root = Path(output_root)
+    metric_slug = metric_slug or root.name
     scope_name = _resolve_scope_name(level, state, verbose=verbose)
     state_root = root / scope_name
 
@@ -881,9 +907,13 @@ def build_master_metrics(
         print("[Step 1/3] Collecting data from CSV files...")
 
     if level == "block":
-        df_all, df_yearly = _collect_block_data(state_root, scope_name, metric_col_candidates, verbose)
+        df_all, df_yearly = _collect_block_data(
+            state_root, scope_name, metric_col_candidates, verbose, metric_slug=metric_slug
+        )
     else:
-        df_all, df_yearly = _collect_district_data(state_root, scope_name, metric_col_candidates, verbose)
+        df_all, df_yearly = _collect_district_data(
+            state_root, scope_name, metric_col_candidates, verbose, metric_slug=metric_slug
+        )
 
     if df_all.empty:
         if verbose:
@@ -1170,6 +1200,7 @@ def build_all_master_metrics(
                 metric_col_candidates=read_candidates,
                 level=level,
                 num_workers=num_workers,
+                metric_slug=slug,
             )
 
     return matched_scopes

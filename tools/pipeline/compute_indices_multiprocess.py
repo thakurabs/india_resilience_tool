@@ -94,6 +94,7 @@ from india_resilience_tool.data.source_inventory import (
     yearly_files_for_dir as inventory_yearly_files_for_dir,
 )
 from india_resilience_tool.config.metrics_registry import PIPELINE_METRICS_RAW
+from india_resilience_tool.config import model_policy
 from india_resilience_tool.compute.heat_risk_gridfirst import (
     DEFAULT_BASELINE_YEARS as HEAT_RISK_GRIDFIRST_BASELINE_YEARS,
     GRIDFIRST_BASELINE_THRESHOLD_COMPUTES as HEAT_RISK_GRIDFIRST_BASELINE_THRESHOLD_COMPUTES,
@@ -3584,6 +3585,7 @@ SKIP_REASON_NO_AVAILABLE_YEARS = "no_available_years"
 SKIP_REASON_NO_COMMON_YEARS = "no_common_years"
 SKIP_REASON_INVALID_SOURCE_FILES = "invalid_source_files"
 SKIP_REASON_NO_TASKS_AFTER_FILTERS = "no_tasks_after_filters"
+SKIP_REASON_DEFECTIVE_TEMPERATURE_INPUTS = "defective_temperature_inputs"
 
 
 def _scope_name_for_level(level: AdminLevel, state: str) -> str:
@@ -5175,6 +5177,18 @@ def _sorted_child_dirs(root: Path, *, allowed_names: Sequence[str] | None = None
     )
 
 
+def _policy_model_dirs(model_dirs: list[Path], slug: str | None) -> list[Path]:
+    """Drop model folders the model policy excludes from ``slug`` (CHG-0723; contract §1.7).
+
+    Stale folders of excluded models are ignored here, never deleted. ``slug=None`` (callers
+    outside the multiprocess pipeline) applies no filter.
+    """
+    if slug is None:
+        return model_dirs
+    banned = model_policy.excluded_models(slug)
+    return [p for p in model_dirs if p.name not in banned]
+
+
 def compute_ensembles_generic(
     output_root: Path,
     state: str = "Telangana",
@@ -5237,7 +5251,7 @@ def _compute_district_ensembles(
     
     for ddir in district_dirs:
         district = ddir.name
-        model_dirs = _sorted_child_dirs(ddir, allowed_names=allowed_models)
+        model_dirs = _policy_model_dirs(_sorted_child_dirs(ddir, allowed_names=allowed_models), slug)
         if not model_dirs:
             continue
         allowed_scenarios_norm = _normalize_filter_values(allowed_scenarios)
@@ -5377,7 +5391,7 @@ def _compute_block_ensembles(
         
         for bdir in block_dirs:
             block = bdir.name
-            model_dirs = _sorted_child_dirs(bdir, allowed_names=allowed_models)
+            model_dirs = _policy_model_dirs(_sorted_child_dirs(bdir, allowed_names=allowed_models), slug)
             if not model_dirs:
                 continue
             allowed_scenarios_norm = _normalize_filter_values(allowed_scenarios)
@@ -5788,6 +5802,11 @@ def build_processing_task_plan(
                 if slug in SHADE_SLUGS and model not in shade_roster:
                     skipped_counts[SKIP_REASON_NO_COMMON_YEARS] += 1
                     skipped_reasons_by_metric[slug].add(SKIP_REASON_NO_COMMON_YEARS)
+                    continue
+                if model in model_policy.excluded_models_for_metric(metric):
+                    # CHG-0723: defective temperature files (model_policy, contract §1.7).
+                    skipped_counts[SKIP_REASON_DEFECTIVE_TEMPERATURE_INPUTS] += 1
+                    skipped_reasons_by_metric[slug].add(SKIP_REASON_DEFECTIVE_TEMPERATURE_INPUTS)
                     continue
                 req_vars = tuple(required_vars_for_metric(metric))
                 if not req_vars:

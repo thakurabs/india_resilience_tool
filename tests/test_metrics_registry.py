@@ -885,3 +885,26 @@ def test_sector_wise_domains_stay_admin_district_and_block_only() -> None:
     for domain in SECTOR_WISE_DOMAIN_METRICS:
         assert get_metrics_for_domain(domain, spatial_family="admin", level="state") == []
         assert get_metrics_for_domain(domain, spatial_family="hydro", level="district") == []
+
+
+def test_hidden_metrics_leave_the_menus_but_stay_in_the_pipeline() -> None:
+    """Near-duplicates and misleading metrics are not offered, but are still computed and published (CHG-1343)."""
+    from india_resilience_tool.config.metrics_registry import (
+        DOMAINS, MENU_HIDDEN_METRICS, get_dashboard_variables, get_menu_metrics_for_domain, get_metric_options_for_domain,
+    )
+    from tools.runs.prepare_dashboard import _metrics_for_domain
+
+    assert len(MENU_HIDDEN_METRICS) == 8
+    for domain in DOMAINS:
+        for level in ("district", "block"):
+            menu = get_menu_metrics_for_domain(domain, spatial_family="admin", level=level)
+            full = get_metrics_for_domain(domain, spatial_family="admin", level=level)
+            assert menu == [slug for slug in full if slug not in MENU_HIDDEN_METRICS]
+            assert bool(menu) == bool(full), domain  # no domain is emptied
+            options = [slug for slug, _ in get_metric_options_for_domain(domain, spatial_family="admin", level=level)]
+            assert options == menu
+    assert MENU_HIDDEN_METRICS <= {slug for slugs in DOMAINS.values() for slug in slugs}
+    assert MENU_HIDDEN_METRICS <= get_dashboard_variables().keys()
+    assert "hwa_heatwave_amplitude" in _metrics_for_domain("Heat Risk")
+    for domain, slugs in SECTOR_WISE_DOMAIN_METRICS.items():  # sector lists stay as they are (WR-20)
+        assert MENU_HIDDEN_METRICS.isdisjoint(slugs), domain

@@ -75,6 +75,29 @@ match the data.
 **Check:** the Cold Spell Duration Index for 2040-2060 (Business as usual) drops by about 15 days in a
 typical district; the number of models reported for temperature metrics is two fewer than today.
 
+### WR-03 Metrics left out of the menus
+
+**Status:** Agreed by the IRT team (2026-12-31); to be sent to the vendor.
+
+**Why:** six metrics rank districts almost exactly as another metric does (rank correlation 0.98 to 1.00), one has a misleading name,
+and one is zero in 95 % of districts in 1990-2010. They make the Metric list longer without telling the user more.
+
+**Requirement:** these eight metrics no longer appear in the Metric filter, Compare Portfolio or any other metric list. Their data
+stays in the delivery. No sector-wise list contains them, so WR-20 is unaffected. A saved analysis that uses one still opens.
+
+| Leave out | The user can use |
+|---|---|
+| `tnle10_consecutive_cold_nights` | `tnle10_cold_nights` |
+| `tasmin_winter_min` | `tnn_annual_min` |
+| `tas_winter_mean` | `tasmin_winter_mean` |
+| `twb_summer_mean` | `twb_annual_mean` |
+| `twb_days_ge_30` | `twb_days_ge_28` |
+| `wbgt_shade_stull_annual_mean` | `wbgt_outdoor_route_b_days_ge_28` |
+| `wbgt_outdoor_route_b_annual_mean` | `wbgt_outdoor_route_b_days_ge_28` |
+| `hwa_heatwave_amplitude` | `txx_annual_max` |
+
+**Check:** Heat Risk lists 13 metrics (14 today), Heat Stress 13 (17), Cold Risk 8 (11).
+
 ### Decisions recorded for all screens
 
 - **Blank values:** no special labels for different kinds of blank. The IRT team fills missing values
@@ -381,6 +404,7 @@ Gujarat.
 | 2026-12-08 | Fixes recorded: aspirational districts table (WR-30) and profile "N/A" (WR-32) already reported; filter tooltip text sent to the vendor (WR-31) | WR-30 to WR-32 |
 | 2026-12-08 | Each curated set gets an ⓘ with description, source, date and site count; IRT supplies the text and checks the power plant list | WR-22 |
 | 2026-12-08 | "Could not be resolved" message shown only when a location really cannot be placed | WR-33 |
+| 2026-12-31 | Eight near-duplicate or misleading metrics left out of the metric menus; data kept | WR-03 |
 | 2026-12-08 | Site card not needed: clicking a coordinate pin already shows its value; the tooltip is not opened automatically | — |
 
 ---

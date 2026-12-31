@@ -20,6 +20,7 @@ import argparse
 import hashlib
 import math
 import os
+import re
 import json
 import shutil
 import sys
@@ -67,6 +68,7 @@ from india_resilience_tool.config.constants import (
     SIMPLIFY_TOL_ADM2,
     SIMPLIFY_TOL_ADM3,
 )
+from india_resilience_tool.config.model_policy import excluded_models
 from india_resilience_tool.config.paths import get_paths_config, resolve_processed_root
 from india_resilience_tool.config.variables import VARIABLES
 from india_resilience_tool.data.adm2_loader import ensure_adm2_columns
@@ -625,6 +627,26 @@ def _roster_violations_report(violations: dict) -> str:
     return "\n".join(lines)
 
 
+def _refuse_excluded_models(df: pd.DataFrame, *, slug: str) -> None:
+    """Refuse a source master built with a model the model policy excludes from ``slug`` (CHG-1333).
+
+    ``processed`` keeps masters from before the exclusion. Publishing one would bring the faulty models back.
+    """
+    try:
+        excluded = excluded_models(slug)
+    except KeyError:  # Not a registered climate metric.
+        return
+    if not excluded:
+        return
+    pattern = "|".join(re.escape(f'"{model}"') for model in sorted(excluded))
+    for column in df.columns:
+        if str(column).endswith("__values_per_model") and df[column].astype(str).str.contains(pattern).any():
+            raise ValueError(
+                f"{slug}: the source master still includes {', '.join(sorted(excluded))}. "
+                "Rebuild it with tools.pipeline.build_master_metrics before publishing."
+            )
+
+
 def _select_master_columns(
     df: pd.DataFrame,
     *,
@@ -634,6 +656,7 @@ def _select_master_columns(
     retained_stats: Iterable[str] = (),
     retained_columns: Iterable[str] = (),
 ) -> pd.DataFrame:
+    _refuse_excluded_models(df, slug=slug)
     if slug in SHADE_SLUGS:
         require_shade_signature(df, context=f"optimized {slug}/{level}")
     id_cols = list(ADMIN_ID_COLS[level])
@@ -691,12 +714,17 @@ def _iter_state_dirs(metric_root: Path) -> list[Path]:
     return out
 
 
-def _iter_yearly_csv_paths(state_root: Path, *, level: str) -> tuple[Path, ...]:
+def _iter_yearly_csv_paths(state_root: Path, *, level: str, slug: str = "") -> tuple[Path, ...]:
+    """Per-model yearly CSVs of a state, without the models the model policy excludes from ``slug`` (CHG-1333)."""
     if level == "district":
         pattern = "districts/*/*/*/*_yearly.csv"
     else:
         pattern = "blocks/*/*/*/*/*_yearly.csv"
-    return tuple(sorted(state_root.glob(pattern)))
+    try:
+        excluded = excluded_models(slug)
+    except KeyError:  # Not a registered climate metric.
+        excluded = frozenset()
+    return tuple(path for path in sorted(state_root.glob(pattern)) if path.parts[-3] not in excluded)
 
 
 def _read_yearly_csv(path: Path) -> pd.DataFrame:
@@ -1658,7 +1686,7 @@ def _build_execution_plan(
                     )
 
             if bool(varcfg.get("supports_yearly_trend", True)) and "district" in selected_levels:
-                district_model_paths = _iter_yearly_csv_paths(state_root, level="district")
+                district_model_paths = _iter_yearly_csv_paths(state_root, level="district", slug=slug)
                 if district_model_paths:
                     yearly_model_jobs.append(
                         YearlyModelsJob(
@@ -1698,7 +1726,7 @@ def _build_execution_plan(
                     )
 
             if bool(varcfg.get("supports_yearly_trend", True)) and "block" in selected_levels:
-                block_model_paths = _iter_yearly_csv_paths(state_root, level="block")
+                block_model_paths = _iter_yearly_csv_paths(state_root, level="block", slug=slug)
                 if block_model_paths:
                     yearly_model_jobs.append(
                         YearlyModelsJob(
