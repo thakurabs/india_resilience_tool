@@ -263,6 +263,7 @@ def check_claims(sites: pd.DataFrame, clusters: pd.DataFrame, near: pd.DataFrame
     claims = {
         "data centres are under 1% of record peak demand today": f("op_india") / p.peak_india < 0.01,
         "projected demand is about 15 times today's capacity": 14 <= p.added_2032 / f("op_india") <= 16,
+        "about three quarters of Mumbai's capacity, now and planned, is along Thane-Belapur Road": 0.7 < p.corridor_operating / f("op_mumbai_region") < 0.8 and 0.7 < p.corridor_firm / f("mumbai_plan_mw") < 0.8,
         "firm plans for 2030 are far below the projection": f("cap_2030") < 0.3 * p.added_2032,
         "Mumbai's planned connections are more than the city's record peak": p.connections_mumbai > p.peak_mumbai,
         "Mumbai's plans to 2030 are more than a third of its record peak": 34 <= f("mumbai_plan_pct") < 45,
