@@ -186,6 +186,21 @@ def save_image_charts(answer: Answer, folder: Path, fmt: str, open_it: bool = Fa
 CUT_NOTE = "Showing the first 10 matches. Use --json with the screening question for all district rows."
 
 
+#: CHG-1335: a comparison of more places than this is shown with a row per place (seven columns were 195 characters wide).
+MAX_PLACE_COLUMNS = 5
+
+
+def places_as_rows(table: dict[str, Any]) -> dict[str, Any]:
+    """A comparison with a column for each of many places, turned round: a row per place, a column per measure."""
+    places = [c for c in table["columns"] if c not in ("indicator", "units")]
+    if table["columns"][:2] != ["indicator", "units"] or "place" in places or len(places) <= MAX_PLACE_COLUMNS:
+        return table
+    names = [f"{row['indicator']} ({row['units']})" for row in table["rows"]]
+    return {**table, "columns": ["place", *names],
+            "rows": [{"place": place, **{name: row.get(place) for name, row in zip(names, table["rows"])}}
+                     for place in places]}
+
+
 def shown_tables(answer: Answer) -> tuple[list[dict[str, Any]], bool]:
     """The tables a reader is shown, one per result (CHG-1177), and whether a screen's matches were cut to ten.
 
@@ -201,7 +216,7 @@ def shown_tables(answer: Answer) -> tuple[list[dict[str, Any]], bool]:
             if not matches:
                 continue
             table = {**table, "rows": matches[:10]}
-        tables.append(table)
+        tables.append(places_as_rows(table))
     return tables, cut
 
 

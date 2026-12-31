@@ -87,8 +87,9 @@ MAX_CUTS = 4
 #: CHG-1205: characters per token for the history estimate; JSON with numbers runs about 3-4 for Qwen, so 3 is
 #: the cautious end (the estimate errs towards shrinking early).
 CHARS_PER_TOKEN = 3.0
-#: CHG-1214: named places and measures one compare_places call takes.
-MAX_COMPARE_PLACES = 5
+#: CHG-1214: named places and measures one compare_places call takes. Ten places since CHG-1335 (five before: with seven
+#: named, the models sent seven whatever the limit said, and some users got half an answer; review B17).
+MAX_COMPARE_PLACES = 10
 MAX_COMPARE_MEASURES = 4
 #: CHG-1206: most place options returned for one name.
 MAX_PLACE_OPTIONS = 12
@@ -266,7 +267,7 @@ place, get a tool result for that measure at that place.
 2. Use the tools: find_places to check a place name (ask the user when a name matches several places, or none), \
 or to place sites the user gave as latitude and longitude in the published blocks that contain them; \
 place_profile for "how is X" questions about one place, a district, a block or a whole state; compare_places to put \
-2-5 named places side by side on 1-4 chosen measures (use it, not rankings, when the user names the places; \
+2-10 named places side by side on 1-4 chosen measures (use it, not rankings, when the user names the places; \
 with_reference for their change from 1990-2010); \
 change_over_time for one measure at one place across all periods (trends, "does it double", "when will it \
 reach X"); rank_places for "which places are highest/lowest" (areas for one ranking over several states or districts; models_agree for whether the models agree on \
@@ -2413,6 +2414,14 @@ class ToolAgent:
             # measures) in 5 of 5 runs; code now says, per compared place, which headline hazards have no value.
             outcome.payload["headline_gaps"] = self._headline_gaps(places)
             outcome.payload["gaps_note"] = GAPS_NOTE
+            if "differences" in outcome.payload and len(json.dumps(outcome.payload, ensure_ascii=False,
+                                                                   default=str)) > MAX_RESULT_CHARS:
+                # CHG-1335: ten places on four measures with 1990-2010 are 18,000 to 21,500 characters, a third of them
+                # the differences; without these the result fits, and the values are what was asked for.
+                del outcome.payload["differences"]
+                outcome.payload["differences_note"] = ("Differences between places are left out, for length: to give one, "
+                                                       "compare fewer places or measures.")
+                outcome.facts = [f for f in outcome.facts if f.label not in ("difference", "times another place")]
         return outcome
 
     @staticmethod

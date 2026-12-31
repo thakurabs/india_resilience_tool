@@ -1124,8 +1124,8 @@ def test_compare_places_with_reference_gives_1990_2010_and_the_change(bundle: Pa
 def test_compare_places_validates_places_and_measures(bundle: Path) -> None:
     agent, _ = _agent(bundle, [])
     run = lambda **a: agent.run_tool("compare_places", {"measures": [SLUG], **a})  # noqa: E731
-    assert "2 to 5" in run(places=["Nagpur"]).error
-    assert "2 to 5" in run(places=["Nagpur", "Wardha", "Kota", "beta|akola", "alpha|akola", "x"]).error
+    assert "2 to 10" in run(places=["Nagpur"]).error
+    assert "2 to 10" in run(places=["Nagpur", *(f"x{i}" for i in range(10))]).error
     assert "same place" in run(places=["Nagpur", "alpha|nagpur"]).error
     assert "is a state" in run(places=["Alpha", "Kota"]).error
     assert "several places" in run(places=["Akola", "Kota"]).error
@@ -3551,3 +3551,38 @@ def test_a_year_that_follows_from_the_users_own_numbers_passes(bundle: Path) -> 
     assert "2028 to 2058" in answer.text and not answer.unverified_numbers
     assert agent.problems("Your plant runs until 2061.", [])[0] == ["2061"]
     assert agent.problems("Nagpur has 2058 days of extreme heat.", [])[0] == ["2058"]
+
+
+def test_ten_places_are_compared_and_a_long_result_gives_up_its_differences(bundle: Path,
+                                                                            monkeypatch: pytest.MonkeyPatch) -> None:
+    # CHG-1335 (review B17): with a limit of five, seven named places were refused and two could go missing. Ten places
+    # on four measures are longer than one result may be; the differences go, not the values.
+    from india_resilience_tool.assistant import agent as module
+    assert module.MAX_COMPARE_PLACES == 10 and "2-10 named places" in module.SYSTEM_PROMPT
+    agent, _ = _agent(bundle, [])
+    call = {"places": ["Nagpur", "Wardha"], "measures": [SLUG], "with_reference": True}
+    assert "Give 2 to 10 different places" in agent.run_tool(
+        "compare_places", {**call, "places": [f"place {i}" for i in range(11)]}).error
+    full = agent.run_tool("compare_places", call)
+    size = len(json.dumps(full.payload, ensure_ascii=False, default=str))
+    monkeypatch.setattr(module, "MAX_RESULT_CHARS", size - 1)
+    short = agent.run_tool("compare_places", call)
+    assert short.error is None and "differences" in full.payload and "differences" not in short.payload
+    assert short.payload["rows"] == full.payload["rows"] and "left out" in short.payload["differences_note"]
+    assert not any(f.label in ("difference", "times another place") for f in short.facts)
+    assert any(f.label == "% change" for f in short.facts)
+
+
+def test_a_comparison_of_many_places_is_shown_with_a_row_per_place() -> None:
+    from india_resilience_tool.assistant.cli import places_as_rows
+    places = [f"P{i}, Alpha" for i in range(6)]
+    table = {"title": "t", "columns": ["indicator", "units", *places],
+             "rows": [{"indicator": "Hot days", "units": "days/year", **{p: float(i) for i, p in enumerate(places)}},
+                      {"indicator": "Rain", "units": "mm", **{p: None for p in places}}]}
+    turned = places_as_rows(table)
+    assert turned["columns"] == ["place", "Hot days (days/year)", "Rain (mm)"] and len(turned["rows"]) == 6
+    assert turned["rows"][3] == {"place": "P3, Alpha", "Hot days (days/year)": 3.0, "Rain (mm)": None}
+    few = {**table, "columns": table["columns"][:7]}
+    assert places_as_rows(few) is few  # five places keep their columns
+    ranked = {"title": "t", "columns": ["rank", "district", "value", "a", "b", "c", "d", "e"], "rows": []}
+    assert places_as_rows(ranked) is ranked
