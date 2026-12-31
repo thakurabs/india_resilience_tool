@@ -500,7 +500,11 @@ a note written again in the same reply for the same places, measures and period 
 scenario; CHG-1267: `change_over_time` gives each period's % change and multiple of the 1990-2010 value for amounts and
 counts (days, events, months, mm; not °C or ratios, not where the reference is zero), and the number check takes a %
 change only written with "%" and a multiple only followed by a multiplier ("times", "guna"); asked whether heatwave
-days double, the model had computed "228" itself and the reply was refused; CHG-1269: data results carry
+days double, the model had computed "228" itself and the reply was refused; CHG-1333: `place_profile` and `compare_places`
+give the model the same % change and multiple, and a comparison also gives how far each place is below the highest
+(`differences`: the difference, and for amounts and counts the multiple; nothing is divided by a value under 0.5); the
+tables users see keep their columns, and a reply may name the year that a year and a number of years in the user's words
+add up to ("thirty years from 2028": 2058); CHG-1269: data results carry
 `related_measures` for the model only, from the metric cards' related pairs, other hazard families first, with two
 new card links (heavy-rain measures to the river-flood snapshot, days at or above 35 °C to heatwave days): the item 12
 measure check found the flood snapshot unmentioned in 4 of 5 PD-11 runs); CHG-1270: the measure cards for the

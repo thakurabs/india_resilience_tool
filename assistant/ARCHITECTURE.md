@@ -87,7 +87,7 @@ user message
 | `find_places` | Checks names against published districts and blocks: exact matches; spelling matches only as options; places sites given by coordinates in their block; unpublished towns asked about, not placed | CHG-1188, CHG-1206, CHG-1221 |
 | `place_profile` | Headline hazards for a district, block or whole state. A state is the average of the district values shown, weighted by area, so it rests on the same climate models as its districts | CHG-1188, CHG-1192, CHG-1328 |
 | `rank_places` | One measure ranked across a state, a district's blocks or all India, or several states or districts pooled into one ranking ordered by code (`areas`); `models_agree` for whether the models agree on which districts change most; a shortlist written by code | CHG-1188, CHG-1223, CHG-1230 |
-| `compare_places` | 2-5 named places side by side on 1-4 chosen measures; paired model comparison for two; `with_reference` adds each place's 1990-2010 value and the change | CHG-1214 (B1), CHG-1229 |
+| `compare_places` | 2-5 named places side by side on 1-4 chosen measures; paired model comparison for two; `with_reference` adds each place's 1990-2010 value and the change; `differences` says how far each place is below the highest | CHG-1214 (B1), CHG-1229, CHG-1333 |
 | `change_over_time` | One measure for one place across every period and scenario; model agreement; crossing years for a threshold the user stated; sea level from its own 1995-2014 reference | CHG-1215 (B2), CHG-1231 |
 | `list_measures` | The measure cards (draft wording) by family or id, so the model can match loose wording to a measure | CHG-1216 (B3) |
 | `explain_term` | The reviewed About IRT text and method facts (`about.py`, approved 2026-12-23), each citing the Technical Guidance Note; climate science basics citing the IPCC, the Paris Agreement or MoES, and `outside_basics` for any other general science question | CHG-1222 (B4), CHG-1272 |
@@ -120,6 +120,8 @@ the state of a district given in its place (CHG-1262).
    `models_agree` for them, and `plan_from_spec` applies the planner's rule that per-model tasks need per-model values
    (CHG-1260). For amounts and counts, `change_over_time` also gives each period's % change and multiple of the
    1990-2010 value, computed by code; the check accepts them only with "%" or a multiplier word (CHG-1267).
+   Profiles and comparisons give them to the model too, with the difference and multiple between the highest place and
+   each other one (`_add_sums`, CHG-1333); the tables users see are unchanged.
    Data results also list related published measures for the model (`related_measures`, from the metric cards),
    so a better-fitting measure or the river-flood snapshot beside rainfall can be offered (CHG-1269).
 2. **Disclosures are mandatory.** Code writes them and appends them under every reply: selections the user did not

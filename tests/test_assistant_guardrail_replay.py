@@ -5,7 +5,7 @@ saw and 124 drafts the checks sent back. ``tools.diagnostics.ask_irt_eval.replay
 the real bundle and checks the texts with the current ``ToolAgent.problems``; the snapshot is what the checks said
 when it was last reviewed. A check made stricter flips a shown reply (a new false flag); a check made looser
 flips a draft (a hole). Either fails here until the diff is reviewed and the snapshot updated on purpose
-(``replay check ... --update``). Ten drafts are known by hand to hold real errors (``ERRORS``): the snapshot may never
+(``replay check ... --update``). Eight drafts are known by hand to hold real errors (``ERRORS``): the snapshot may never
 accept those numbers.
 
 The full replay takes about three minutes and needs the bundle, so it runs only with ``IRT_GUARDRAIL_REPLAY=1`` (the

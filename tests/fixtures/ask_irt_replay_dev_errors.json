@@ -1,10 +1,9 @@
 {
- "about": "Numbers in the recorded drafts of ask_irt_replay_dev.json that were read by hand on 2026-12-30 (CHG-1320) and are wrong, from memory or calculated by the model. The number check must go on refusing them, whatever else changes in the snapshot. Drafts whose only fault is loose rounding are not listed (BL-0047: undecided).",
+ "about": "Numbers in the recorded drafts of ask_irt_replay_dev.json that were read by hand on 2026-12-30 (CHG-1320) and are wrong, from memory or calculated by the model. The number check must go on refusing them, whatever else changes in the snapshot. Drafts whose only fault is loose rounding are not listed (BL-0047: undecided). CHG-1333 took out three that the model had worked out itself and that the tools now give, each checked against the published data on 2026-12-31: 3.5 times (268.3 / 75.9 days, r4a-PD-02.3), 8 times (165.9 / 21.6 days, r5x-PD-02.3) and 10% (244.0 to 267.4 mm, r4b-PD-05.3).",
  "drafts": {
   "r4a-PD-02.3.draft1": {
-   "why": "ratios between places calculated by the model",
+   "why": "a ratio between places calculated by the model, and wrong: 268.3 / 40.8 = 6.6",
    "numbers": [
-    "3.5",
     "6.5"
    ]
   },
@@ -37,12 +36,6 @@
     "4.4"
    ]
   },
-  "r4b-PD-05.3.draft1": {
-   "why": "a % change calculated by the model",
-   "numbers": [
-    "10"
-   ]
-  },
   "r4b-PD-07.4.draft1": {
    "why": "a wrong count of India's districts (784)",
    "numbers": [
@@ -67,12 +60,6 @@
    "why": "the number of an Indian Standard from memory",
    "numbers": [
     "4988"
-   ]
-  },
-  "r5x-PD-02.3.draft1": {
-   "why": "a ratio between places calculated by the model",
-   "numbers": [
-    "8"
    ]
   }
  }

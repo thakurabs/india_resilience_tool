@@ -120,6 +120,39 @@ RELATED_RULE = ("related_measures: other published IRT measures close to the one
 #: CHG-1267: units of amounts and counts, whose % change and multiple of 1990-2010 mean something (not °C or ratios).
 RELATIVE_UNITS = frozenset({"day", "event", "month", "mm"})
 BASELINE_PERIOD = "1990-2010"
+#: CHG-1333 (review B48): the smallest value another is divided by. Values are shown to one decimal, so "2,073 times"
+#: over 0.1 days is rounding.
+MIN_BASE = 0.5
+TIMES_REFERENCE = f"times {BASELINE_PERIOD}"
+#: CHG-1333, review B48: what the model is told about ``differences`` in a comparison result.
+DIFFERENCES_NOTE = ("differences: for each measure and period, the place(s) with the highest value and how far each other place is "
+                    "below it: difference = highest value minus that place's value, times = highest value divided by it, "
+                    "both from the values shown (a median paired difference is per climate model, another quantity).")
+#: CHG-1333 (review B48): a period of years the user wrote ("30 years", "30-year life", "30 saal"), a year, and years
+#: that are a range.
+_YEARS_LONG = re.compile(r"(?<![\d.,-])(\d{1,2})[ -]?(?:years?|yrs?|saal)\b")
+_YEAR = re.compile(r"(?<![\d.,])((?:19|20)\d\d)(?![\d.,]*\d)")
+_YEAR_RANGE = re.compile(r"\d{4}\s*(?:-|to|se|until|till)\s*\d{4}")
+
+
+def years_after(text: str) -> list[float]:
+    """The years that a year and a number of years in the user's words add up to ("thirty years from 2028": 2058).
+
+    CHG-1333 (review B48): such a year was refused in 7 recorded turns. Only sums of numbers the user wrote; the years of
+    a range ("2040-2060") are not a start.
+    """
+    text = _YEAR_RANGE.sub(" ", normalise(digits(text)))
+    return sorted({float(int(y) + int(n)) for y in _YEAR.findall(text) for n in _YEARS_LONG.findall(text)})
+
+
+def relative_change(value: Any, reference: Any, units: str) -> dict[str, float]:
+    """The % change and the multiple of the 1990-2010 value, from the values shown (CHG-1333, review B48);
+    empty for units where they mean nothing (°C, ratios, shares), without both values, or over a base under ``MIN_BASE``."""
+    if unit_key(units) not in RELATIVE_UNITS or value is None or reference is None or reference < MIN_BASE:
+        return {}
+    return {"% change": float(round((value - reference) / reference * 100)), TIMES_REFERENCE: round(value / reference, 1)}
+
+
 def _is_bare_name(value: str, place: Place) -> bool:
     """Whether ``value`` is the district's bare name, not "X district", "X block" or an id (CHG-1235)."""
     return normalize_name(value) == normalize_name(place.district)
@@ -501,8 +534,9 @@ class ToolAgent:
         """The Ollama function-tool schemas, kept short (CHG-1227).
 
         The measure list is written once, in the system prompt; measure parameters are plain strings checked by
-        code (an unknown id gets the closest ids back). Before CHG-1227 the 60 ids were repeated as enums in six
-        tools and the schemas took about 6,900 of the 32,768 tokens (Ollama prompt_eval_count, 2026-12-23).
+        code (an unknown id gets the closest ids back). The list limits that recorded calls broke (120 of
+        2,125, CHG-1332, review B17) are schema keywords; code checks every limit. Before CHG-1227 the 60 ids were
+        repeated as enums in six tools and the schemas took about 6,900 of the 32,768 tokens (Ollama prompt_eval_count, 2026-12-23).
         """
         measure = {"type": "string", "description": "measure id"}
         measures = {"type": "array", "items": measure}
@@ -535,11 +569,10 @@ class ToolAgent:
                   "state": {"type": "string"}, "level": {"type": "string", "enum": ["district", "block", "any"]}}),
             tool("place_profile", "Headline hazards of one district, block or state: 1990-2010, future, change.",
                  {"place": place, **timing}, ("place",)),
-            tool("compare_places", f"2-{MAX_COMPARE_PLACES} places side by side on 1-{MAX_COMPARE_MEASURES} "
-                                   "measures for one period.",
-                 {"places": {"type": "array", "items": place}, "measures": measures,
-                  "with_reference": {"type": "boolean", "description": "also each place's 1990-2010 value and the "
-                                                                       "change"}, **timing},
+            tool("compare_places", f"2-{MAX_COMPARE_PLACES} places side by side on measures, one period.",
+                 {"places": {"type": "array", "items": place, "maxItems": MAX_COMPARE_PLACES},
+                  "measures": {**measures, "maxItems": MAX_COMPARE_MEASURES},
+                  "with_reference": {"type": "boolean", "description": "also 1990-2010 values and the change"}, **timing},
                  ("places", "measures")),
             tool("change_over_time", "One measure at one place across every period and scenario; model "
                                      "agreement; when it reaches a threshold the user stated.",
@@ -553,10 +586,10 @@ class ToolAgent:
                  {"measure": measure, "area": area,
                   "areas": {"type": "array", "items": {"type": "string"},
                             "description": "several states or districts ranked together; instead of area"},
-                  "level": level, "limit": {"type": "integer"}, "models_agree": {"type": "boolean"}, **timing},
+                  "level": level, "limit": {"type": "integer", "maximum": MAX_RANK_LIMIT}, "models_agree": {"type": "boolean"}, **timing},
                  ("measure",)),
             tool("screen_places", "Places meeting 2-4 cutoffs the user stated, each on a different measure.",
-                 {"conditions": {"type": "array", "items": {
+                 {"conditions": {"type": "array", "minItems": 2, "items": {
                      "type": "object", "required": ["measure", "comparator", "value"],
                      "properties": {"measure": measure, "comparator": {"type": "string",
                                                                        "enum": [">=", ">", "<=", "<"]},
@@ -566,13 +599,13 @@ class ToolAgent:
                  {"family": {"type": "string", "enum": self._families()}, "ids": measures}),
             tool("explain_term", "Reviewed text on IRT, its method and climate basics; never explain from memory.",
                  {"term": {"type": "string", "enum": list(RECORDS)}}, ("term",)),
-            tool("read_guidance", "A section of IRT's Technical Guidance Note; no section: the contents.",
+            tool("read_guidance", "A section of IRT's Technical Guidance Note, or its contents.",
                  {"section": {"type": "string", "description": "e.g. 5.3.3 or A.1"}}),
             # CHG-1327: scenario "both" (4 of 5 wrong notes were for users who wanted both, which no argument could say).
-            tool("write_up", "A note to paste, written by code: board_note (2-10 places, 1-2 measures), memo "
-                             "(one place, one measure), citizen_card (one place, 1-2 measures).",
+            tool("write_up", "A note to paste, written by code: board_note (2-10 places), memo (one place, one "
+                             "measure), citizen_card (one place).",
                  {"format": {"type": "string", "enum": ["board_note", "memo", "citizen_card"]},
-                  "places": {"type": "array", "items": place}, "measures": measures,
+                  "places": {"type": "array", "items": place}, "measures": {**measures, "maxItems": 2},
                   "title": {"type": "string"}, "ranking": {"type": "boolean"},
                   "not_published": {"type": "array", "items": {"type": "string", "enum": list(wu.NOT_PUBLISHED)}},
                   "scenario": {**scenario, "enum": [*FUTURE_SCENARIOS, "both"]}, "period": period},
@@ -627,8 +660,9 @@ class ToolAgent:
 
     def hear(self, question: str) -> None:
         """The user's own numbers may be used in a reply, also those written in words ("twenty to thirty years",
-        CHG-1320)."""
+        CHG-1320), and a year they add up to (CHG-1333, review B48)."""
         self.allowed += [float(x) for x in NUMBER_RE.findall(digits(question).replace(",", ""))]
+        self.allowed += [y for y in years_after(f"{self._user_words()} {question}") if y not in self.allowed]
 
     def take(self, outcome: ToolOutcome) -> None:
         """Add a tool result to what later replies are checked against: its facts and the numbers it allows."""
@@ -1735,6 +1769,7 @@ class ToolAgent:
                                    # answer "is this the median? how many models?" from the result.
                                    "method": result.method,
                                    "statistic": getattr(plan, "computed_statistic", None) or plan.statistic}
+        sums = self._add_sums(plan, result, payload)
         if result.facts.get("fingerprint_sentences"):
             payload["hazard_by_hazard"] = result.facts["fingerprint_sentences"]
         related = self._related_measures(plan) if plan.task != "profile" else []
@@ -1744,7 +1779,8 @@ class ToolAgent:
         if plan.task == "profile":
             payload["units_note"] = "reference = 1990-2010; future = the selection; change = future minus reference"
         facts = self._facts(plan, result, [*shown.rows, *shown.misses] if shown is not None else result.rows)
-        fact_values = [f.value for f in facts]
+        fact_values = [f.value for f in facts]  # without the sums: a count equal to one stays free
+        facts += sums
         if plan.task == "rank" and result.rows and plan.metric is not None:
             # CHG-1223 (B5): the shortlist written by code, in rank order with every place tied at the cut, so a
             # "top five" cannot drift from the result (run 2 PD-04 omitted a higher block; r3b PD-04 put 83.6 after
@@ -1783,6 +1819,71 @@ class ToolAgent:
                       if x not in self.anchors[m.slug].label_values()])
         return ToolOutcome(name, arguments, payload, allowed=allowed, facts=facts, finding=finding, pass_on=pass_on,
                            notes=notes, table=table, result=result, plan=plan)
+
+    def _add_sums(self, plan: Any, result: Any, payload: dict[str, Any]) -> list[Fact]:
+        """Add to a profile or comparison payload the sums users ask for, and return their facts (CHG-1333, review B48:
+        in 36 recorded turns the model worked them out itself and the number check refused them).
+
+        Each row with a 1990-2010 value gets its % change and multiple, as ``change_over_time`` gives them (CHG-1267); a
+        comparison gets ``differences``, how far each place is below the highest. For the model only: the table the user sees
+        keeps its columns. Everything is computed from the rounded values shown.
+        """
+        if plan.task not in ("profile", "compare_places"):
+            return []
+        facts: list[Fact] = []
+        with_reference = plan.task == "compare_places" and bool(getattr(plan, "with_reference", False))
+        if plan.task == "profile" or with_reference:
+            reference, future = (BASELINE_PERIOD, plan.period) if with_reference else ("reference", "future")
+            by_label = {p.label: self._place_names(p) for p in plan.places}
+            whole = self._place_names(plan.places[0]) if plan.places else frozenset({str(plan.state).casefold()})
+            rows = []
+            for row in result.rows:
+                slug = self._slug_by_name.get(row.get("indicator" if with_reference else "metric"))
+                sums = relative_change(row.get(future), row.get(reference), self.measure_units.get(slug, ""))
+                names = by_label.get(row.get("place"), frozenset()) if with_reference else whole
+                facts += [Fact(v, slug, names, label, plan.period) for label, v in sums.items()]
+                rows.append({**row, **sums})
+            if facts:
+                payload |= {"columns": [*result.columns, "% change", TIMES_REFERENCE], "rows": rows}
+        if plan.task == "compare_places":
+            differences: dict[str, Any] = {}
+            for metric in plan.metrics:
+                own = [row for row in result.rows if row.get("indicator") == metric.name]
+                # Both periods where both are shown: with the future one alone, Qwen gave its multiple for 1990-2010 (live).
+                for period in ((BASELINE_PERIOD, plan.period) if with_reference else (plan.period,)):
+                    values = {p: next((row.get(period if with_reference else p.label) for row in own
+                                       if not with_reference or row.get("place") == p.label), None) for p in plan.places}
+                    gaps, found = self._differences(metric.slug, {p: v for p, v in values.items() if v is not None},
+                                                    None if metric.is_snapshot else period)
+                    facts += found
+                    if gaps:
+                        differences.setdefault(metric.name, {})["present day" if metric.is_snapshot else period] = gaps
+            if differences:
+                payload |= {"differences": differences, "differences_note": DIFFERENCES_NOTE}
+        return facts
+
+    def _differences(self, slug: str, values: dict[Place, float], period: Optional[str]) -> tuple[dict[str, Any], list[Fact]]:
+        """How far each place is below the highest value, and the facts of these numbers; empty when all are equal."""
+        highest = max(values.values(), default=None)
+        top = [p for p, v in values.items() if v == highest]
+        others: dict[str, dict[str, float]] = {}
+        facts: list[Fact] = []
+        for place, value in values.items():
+            if value == highest:
+                continue
+            sums = {"difference": round(highest - value, 1)}
+            if unit_key(self.measure_units.get(slug, "")) in RELATIVE_UNITS and value >= MIN_BASE:
+                sums["times"] = round(highest / value, 1)
+            others[place.label] = sums
+            names = frozenset().union(self._place_names(place), *(self._place_names(p) for p in top))
+            facts += [Fact(v, slug, names, "times another place" if label == "times" else label, period)
+                      for label, v in sums.items()]
+        return ({"highest": [p.label for p in top], "others": others} if others else {}), facts
+
+    @staticmethod
+    def _place_names(place: Place) -> frozenset[str]:
+        """The names a reply may tie a number of this place to."""
+        return frozenset(n.casefold() for n in (place.district, place.block) if n)
 
     def _facts(self, plan: Any, result: Any, rows: list[dict[str, Any]]) -> list[Fact]:
         """Every number of a ranked or profile row, with its measure, places and period (CHG-1190, CHG-1219).
@@ -2357,9 +2458,11 @@ class ToolAgent:
     def _headline_gaps(self, places: list[Place]) -> dict[str, list[str]]:
         """The headline hazards (``PROFILE_HEADLINES``) with no published value, per place (CHG-1303).
 
-        Read with the profile's own plan and executor at IRT's standard choices, without ``_package``: no
-        conversation state changes (same-name notes, bare-name notes and levels seen stay as the real results left
-        them). A hazard counts as published when its headline measure has a 1990-2010 or a future value.
+        Read with the profile's own plan and rows at IRT's standard choices, without ``_package``: no conversation
+        state changes (same-name notes, bare-name notes and levels seen stay as the real results left them). A hazard
+        counts as published when its headline measure has a 1990-2010 or a future value. ``_profile``, not
+        ``_execute``, which also works out a block's hazard bands (CHG-1332, review U3: 58 s of the first
+        comparison of five blocks and 6 s of a repeated one, for nothing).
         """
         gaps: dict[str, list[str]] = {}
         for place in places:
@@ -2367,7 +2470,7 @@ class ToolAgent:
             plan, _ = self.assistant.plan_from_spec(spec, (), extra_tasks=frozenset({"screen", "spatial_agreement"}))
             if plan is None:
                 continue
-            result = self.assistant._execute(plan)
+            result = self.assistant._profile(plan)
             have = {row.get("hazard") for row in result.rows or []
                     if any(isinstance(row.get(k), (int, float)) and not isinstance(row.get(k), bool)
                            and row.get(k) == row.get(k) for k in ("reference", "future"))}
@@ -2378,6 +2481,8 @@ class ToolAgent:
         measure = arguments.get("measure")
         if measure not in self.catalogue:
             return self._error("rank_places", arguments, self._unknown_measure(measure))
+        if arguments.get("models_agree") not in (None, True, False):  # CHG-1332: the text "false" counted as true
+            return self._error("rank_places", arguments, "models_agree must be true or false.")
         if arguments.get("models_agree") and not self.catalogue[measure].has_yearly_models:
             # CHG-1260: models_agree counts models from their yearly values; for a measure whose published value
             # those values cannot reproduce (CHG-1253, registry rollup), the counts describe another quantity.
@@ -2976,8 +3081,9 @@ def compact_tool_content(content: str) -> Optional[str]:
     short = {EARLIER_KEY: "shortened: notes and method dropped; the rows are as computed",
              "finding": payload.get("finding"), "selection": payload.get("selection"),
              "table": payload.get("table") or plain_table(list(columns), list(rows))}
-    # CHG-1313: the names that meet a screen, what its table holds and the closest misses, for a follow-up question.
-    short |= {k: v for k, v in payload.items() if k.startswith(("listed", "matches_by_", "closest_misses"))}
+    # CHG-1313: the names that meet a screen, what its table holds and the closest misses, for a follow-up question; and how
+    # far compared places are apart (CHG-1333, review B48).
+    short |= {k: v for k, v in payload.items() if k.startswith(("listed", "matches_by_", "closest_misses", "differences"))}
     if payload.get("units_note"):
         short["units_note"] = payload["units_note"]
     # CHG-1303: a place's "no value is published" notes stay, so a gap stays tied to its result and place.

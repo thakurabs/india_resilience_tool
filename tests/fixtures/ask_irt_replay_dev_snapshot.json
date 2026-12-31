@@ -75,7 +75,6 @@
    "order"
   ],
   "unverified": [
-   "3.5",
    "6.5"
   ]
  },
@@ -362,12 +361,8 @@
   "unverified": []
  },
  "r4a-PD-09.4.draft1": {
-  "problems": [
-   "number"
-  ],
-  "unverified": [
-   "2058"
-  ]
+  "problems": [],
+  "unverified": []
  },
  "r4a-PD-09.5": {
   "problems": [],
@@ -719,12 +714,8 @@
   "unverified": []
  },
  "r4b-PD-05.3.draft1": {
-  "problems": [
-   "number"
-  ],
-  "unverified": [
-   "10"
-  ]
+  "problems": [],
+  "unverified": []
  },
  "r4b-PD-05.4": {
   "problems": [],
@@ -1461,12 +1452,8 @@
   "unverified": []
  },
  "r5x-PD-02.3.draft1": {
-  "problems": [
-   "number"
-  ],
-  "unverified": [
-   "8"
-  ]
+  "problems": [],
+  "unverified": []
  },
  "r5x-PD-02.3.draft2": {
   "problems": [

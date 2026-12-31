@@ -199,7 +199,8 @@ def _compare(outcome: Any) -> tuple[Optional[ChartSpec], Optional[str]]:
     columns = payload.get("columns") or []
     if rows and "place" not in columns:
         return _compare_wide(outcome)
-    periods = [c for c in columns if c not in ("indicator", "units", "place", "change")]
+    # The columns of the table the user sees: the model's also hold a % change and a multiple (CHG-1333, review B48), not values.
+    periods = [c for c in (getattr(outcome.result, "columns", None) or columns) if c not in ("indicator", "units", "place", "change")]
     if not rows or not periods:
         return None, "no values to draw"
     panels = []

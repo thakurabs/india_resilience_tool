@@ -3448,3 +3448,106 @@ def test_small_wording_faults_in_write_ups() -> None:
     # No model counts (blocks, longest droughts): the memo's column was there, empty.
     assert "Models showing" not in wu.memo("T", {"ssp245": place("A", 1.0, 2.0)}, [])
     assert "| 2040-2060 | 2.0 | +1.0 | 9 of 21 |" in wu.memo("T", {"ssp245": place("A", 1.0, 2.0, "9 of 21")}, [])
+
+
+# CHG-1332 (review U3 and B17) and CHG-1333 (B48), 31 December 2026.
+
+def test_reading_the_gaps_of_blocks_works_out_no_hazard_bands(bundle: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # U3: each comparison of five blocks spent 6 s (58 s the first time) on hazard bands that nothing used.
+    # The bands are built in ``_execute``, for a block's profile (the fixture has districts only).
+    agent, _ = _agent(bundle, [])
+
+    def execute(plan):
+        raise AssertionError("the gaps were read with the executor that also builds the hazard bands")
+
+    monkeypatch.setattr(agent.assistant, "_execute", execute)
+    places = [agent._place("alpha|nagpur")[0], agent._place("alpha|wardha")[0]]
+    assert set(agent._headline_gaps(places)) == {"Nagpur, Alpha", "Wardha, Alpha"}
+
+
+def test_list_limits_are_in_the_tool_definitions(bundle: Path) -> None:
+    # B17: 120 of 2,125 recorded calls were refused over a limit the definitions did not carry as such.
+    # Only the limits those calls broke: the definitions have a size budget (AE-05).
+    from india_resilience_tool.assistant.agent import MAX_COMPARE_MEASURES, MAX_COMPARE_PLACES, MAX_RANK_LIMIT
+    agent, _ = _agent(bundle, [])
+    args = {t["function"]["name"]: t["function"]["parameters"]["properties"] for t in agent.tools}
+    compare, rank, note = args["compare_places"], args["rank_places"], args["write_up"]
+    assert compare["places"]["maxItems"] == MAX_COMPARE_PLACES
+    assert compare["measures"]["maxItems"] == MAX_COMPARE_MEASURES
+    assert rank["limit"]["maximum"] == MAX_RANK_LIMIT
+    assert args["screen_places"]["conditions"]["minItems"] == 2 and note["measures"]["maxItems"] == 2
+    assert "maxItems" not in args["list_measures"]["ids"]  # the shared measure list keeps no limit of its own
+
+
+def test_models_agree_takes_only_true_or_false(bundle: Path) -> None:
+    agent, _ = _agent(bundle, [])
+    for text in ("false", "true", 1.5):
+        assert agent.run_tool("rank_places", {"measure": SLUG, "area": "Alpha", "models_agree": text}
+                              ).error == "models_agree must be true or false."
+    assert agent.run_tool("rank_places", {"measure": SLUG, "area": "Alpha", "models_agree": False}).error is None
+
+
+def test_a_profile_gives_the_percentage_and_the_multiple(bundle: Path) -> None:
+    # B48: "about 10 % more" was worked out by the model and refused.
+    agent, _ = _agent(bundle, [])
+    _said(agent, "how is Nagpur")
+    out = agent.run_tool("place_profile", {"place": "Nagpur"})
+    row = next(r for r in out.payload["rows"] if r["reference"] == 50 and r["future"] == 80)
+    assert row["% change"] == 60 and row["times 1990-2010"] == 1.6
+    assert "% change" in out.payload["columns"] and "% change" not in out.table["columns"]
+    assert all("% change" not in r for r in out.table["rows"])  # the user's table is as before
+    agent.take(out)
+    good = "Extreme heat days in Nagpur rise from 50 to 80 days, 60% more, or 1.6 times as many."
+    assert agent.problems(good, [out])[0] == []
+    assert agent.problems(good.replace("60%", "45%"), [out])[0] == ["45"]
+    assert agent.problems("Extreme heat days in Nagpur rise by 60 days.", [out])[0] == ["60"]  # a %, not days
+
+
+def test_a_comparison_gives_how_far_apart_the_places_are(bundle: Path) -> None:
+    # B48: "Bhiwandi has 8 times more than Khed" was worked out by the model and refused.
+    agent, _ = _agent(bundle, [])
+    _said(agent, "compare Nagpur and Wardha")
+    for with_reference in (False, True):
+        out = agent.run_tool("compare_places", {"places": ["Nagpur", "Wardha"], "measures": [SLUG],
+                                                "with_reference": with_reference})
+        (name, gaps), = out.payload["differences"].items()
+        period = out.plan.period
+        # Both periods where both are shown: with the future one alone, Qwen gave its multiple for 1990-2010 (live).
+        assert list(gaps) == (["1990-2010", period] if with_reference else [period])
+        gap = gaps[period]
+        value = ({r["place"]: r[period] for r in out.result.rows} if with_reference
+                 else {k: out.result.rows[0][k] for k in ("Nagpur, Alpha", "Wardha, Alpha")})
+        high, low = max(value, key=value.get), min(value, key=value.get)
+        assert gap["highest"] == [high] and gap["others"][low]["difference"] == round(value[high] - value[low], 1)
+        assert gap["others"][low]["times"] == round(value[high] / value[low], 1)
+        assert "differences" not in out.table and out.payload["differences_note"].startswith("differences:")
+        fresh, _ = _agent(bundle, [])
+        fresh.take(out)
+        times, apart = gap["others"][low]["times"], gap["others"][low]["difference"]
+        first, second = high.split(",")[0], low.split(",")[0]
+        assert fresh.problems(f"{first} has {apart:g} more days than {second}, {times:g} times as many.", [out])[0] == []
+        assert fresh.problems(f"{first} has {times + 3:g} times as many as {second}.", [out])[0]
+
+
+def test_sums_are_given_only_where_they_mean_something() -> None:
+    from india_resilience_tool.assistant.agent import relative_change
+    assert relative_change(80.0, 50.0, "days") == {"% change": 60.0, "times 1990-2010": 1.6}
+    assert relative_change(35.0, 32.0, "°C") == {} == relative_change(0.7, 0.6, "ratio") == relative_change(9.0, 3.0, "%")
+    assert relative_change(207.3, 0.1, "days") == {}  # over a rounded base
+    assert relative_change(None, 5.0, "days") == {} == relative_change(5.0, None, "days")
+
+
+def test_a_year_that_follows_from_the_users_own_numbers_passes(bundle: Path) -> None:
+    # B48: "2028-2058" for a design life of thirty years from 2028 was refused in 7 turns.
+    from india_resilience_tool.assistant.agent import years_after
+    assert years_after("Design life is thirty years from commissioning in 2028") == [2058.0]
+    assert years_after("commissioned in 2028 with a 30-year life") == [2058.0]
+    assert years_after("2030 se 25 saal") == [2055.0]
+    assert years_after("plants 5 and 30, commissioned 2028") == []  # no number of years
+    assert years_after("2040-2060 for the next 30 years") == [] == years_after("2020 to 2040, 20 years")
+    agent, _ = _agent(bundle, [make_reply(tool_calls=[_call("place_profile", place="Nagpur")]),
+                               "Your plant runs from 2028 to 2058, and Nagpur goes from 50 to 80 extreme heat days."])
+    answer = agent.ask("Nagpur heat for a plant from 2028 with a thirty year life?")
+    assert "2028 to 2058" in answer.text and not answer.unverified_numbers
+    assert agent.problems("Your plant runs until 2061.", [])[0] == ["2061"]
+    assert agent.problems("Nagpur has 2058 days of extreme heat.", [])[0] == ["2058"]
