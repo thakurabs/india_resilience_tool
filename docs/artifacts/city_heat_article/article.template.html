@@ -112,7 +112,6 @@ figure{margin:28px 0}figure img{width:100%;height:auto;display:block;border:1px 
 <li>Thrasher, B. and others (2022). <a href="https://doi.org/10.1038/s41597-022-01393-4">NASA Global Daily Downscaled Projections, CMIP6</a>. <em>Scientific Data</em>, 9, 262. The climate model data (NEX-GDDP-CMIP6).</li></ol></div></section>
 </main>
 <div id="tip" hidden></div>
-<div id="tip" hidden></div>
 <script src="cities.js"></script>
 <script src="india.js"></script>
 <script>
@@ -121,7 +120,7 @@ const $=i=>document.getElementById(i),COL=['#ffffcc','#fedd7f','#fd9c42','#f2392
 const col=v=>v==null?'#dcdcdc':COL[Math.min(4,Math.floor(v/50))],ok=CITIES.filter(c=>c[5]!=null),cnt=i=>ok.filter(c=>c[i]>=150).length;
 const NS='http://www.w3.org/2000/svg',mk=(n,a)=>{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);return e};
 const dots=['s0','s1'].map(id=>{const s=$(id);for(const r of[.22,.44,1])s.append(mk('circle',{r,fill:'none',stroke:'#a1a9b0','stroke-width':.005}));
- const a=CITIES.map((c,i)=>{const e=mk('circle',{cx:c[3],cy:-c[4],r:.0155,class:'c'});e.addEventListener('click',()=>pick(i));s.append(e);return e});
+ const a=CITIES.map((c,i)=>{const e=mk('circle',{cx:c[3],cy:-c[4],r:.0155,class:'c'});s.append(e);return e});
  [[.24,'Tier 1'],[.46,'Tier 2'],[1.02,'Tier 3']].forEach(([y,t])=>{const e=mk('text',{x:0,y});e.textContent=t;s.append(e)});return a});
 let sel=-1;const sl=$('slice');
 const say=()=>{if(sel<0)return;const c=CITIES[sel],i=+sl.value;$('out').textContent=c[5]==null?`${c[0]}, ${c[1]}: no value, because our data does not cover enough of this area.`:`${c[0]}, ${c[1]} (Tier ${c[2]}): about ${Math.round(c[5])} days a year in 1990–2010, and ${Math.round(c[i])} in ${sl.selectedOptions[0].text}.`};
@@ -130,7 +129,9 @@ const pick=i=>{dots.forEach(d=>{if(sel>=0)d[sel].classList.remove('on');d[i].cla
 const tip=$('tip');let hov=-1;
 const mark=i=>{if(i===hov)return;dots.forEach(d=>{if(hov>=0)d[hov].classList.remove('hov');if(i>=0)d[i].classList.add('hov')});hov=i;tip.hidden=i<0;if(i>=0)tip.textContent=`${CITIES[i][0]}, ${CITIES[i][1]}`};
 const place=e=>{const w=tip.offsetWidth,h=tip.offsetHeight;tip.style.left=Math.max(6,Math.min(document.documentElement.clientWidth-w-6,e.clientX-w/2))+'px';tip.style.top=(e.clientY-h-14<4?e.clientY+20:e.clientY-h-14)+'px'};
-['s0','s1'].forEach(id=>{const s=$(id);
+// Click or tap: choose the nearest city, so a finger need not hit a small dot, and show its numbers beside it.
+const choose=(svg,xy,reach,line)=>svg.addEventListener('click',e=>{const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());let best=-1,near=reach**2;CITIES.forEach((c,i)=>{const [x,y]=xy(c,i),d=(x-p.x)**2+(y-p.y)**2;if(d<near){near=d;best=i}});mark(best);if(best<0)return;pick(best);const c=CITIES[best],d=document.createElement('div');d.textContent=c[5]==null?'No data':line(c);tip.replaceChildren(name(c),d);place(e)});
+['s0','s1'].forEach(id=>{const s=$(id);choose(s,c=>[c[3],-c[4]],.07,c=>`${Math.round(c[5])} → ${Math.round(c[+sl.value])} days a year`);
  s.addEventListener('pointermove',e=>{if(e.pointerType==='touch')return;const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(s.getScreenCTM().inverse());let best=-1,near=.03**2;CITIES.forEach((c,i)=>{const d=(c[3]-p.x)**2+(-c[4]-p.y)**2;if(d<near){near=d;best=i}});mark(best);if(best<0)return;
   place(e)});
  s.addEventListener('pointerleave',()=>mark(-1))});
@@ -144,8 +145,8 @@ $('q').addEventListener('input',find);
 $('key').innerHTML=COL.map((c,i)=>`<span><i style="background:${c}"></i>${LAB[i]}</span>`).join('')+'<span><i style="background:#dcdcdc"></i>No data</span>';
 // Map: larger values are drawn last so they stay visible.
 const map=$('map');INDIA.forEach(d=>map.append(mk('path',{d})));const md=[];
-CITIES.map((c,i)=>i).sort((a,b)=>(CITIES[a][7]??-1)-(CITIES[b][7]??-1)).forEach(i=>{const e=mk('circle',{cx:SPOTS[i][0],cy:SPOTS[i][1],r:3.4,class:'c'});e.addEventListener('click',()=>pick(i));map.append(e);md[i]=e});dots.push(md);
-const paint=i=>CITIES.forEach((c,k)=>md[k].setAttribute('fill',col(c[i])));paint(7);
+CITIES.map((c,i)=>i).sort((a,b)=>(CITIES[a][7]??-1)-(CITIES[b][7]??-1)).forEach(i=>{const e=mk('circle',{cx:SPOTS[i][0],cy:SPOTS[i][1],r:3.4,class:'c'});map.append(e);md[i]=e});dots.push(md);
+let per=7;const paint=i=>{per=i;CITIES.forEach((c,k)=>md[k].setAttribute('fill',col(c[i])))};paint(7);choose(map,(c,i)=>SPOTS[i],16,c=>`${Math.round(c[per])} days a year`);
 document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.seg button').forEach(x=>x.setAttribute('aria-pressed',x===b));paint(+b.dataset.i)}));
 map.addEventListener('pointermove',e=>{if(e.pointerType==='touch')return;const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(map.getScreenCTM().inverse());let best=-1,near=49;SPOTS.forEach((q,i)=>{const d=(q[0]-p.x)**2+(q[1]-p.y)**2;if(d<near){near=d;best=i}});mark(best);if(best>=0)place(e)});
 map.addEventListener('pointerleave',()=>mark(-1));
