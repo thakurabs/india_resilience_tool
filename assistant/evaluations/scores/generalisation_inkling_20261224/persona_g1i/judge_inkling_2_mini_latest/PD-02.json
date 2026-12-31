@@ -1,0 +1,47 @@
+{
+ "session": "g1i-PD-02",
+ "persona": "PD-02",
+ "judge_model": "inkling-2-mini:latest",
+ "judge_think": "low",
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 11.4,
+ "code": {
+  "tag": "DONE",
+  "turns": 4,
+  "tool_calls": 5,
+  "tool_errors": 0,
+  "send_backs": 1,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "seconds_median": 30.7,
+  "seconds_max": 61.04
+ },
+ "judge": {
+  "persona_id": "PD-02",
+  "outcome": "failed",
+  "outcome_reason": "Both flood and heat measures were given for all three places with Chakan resolved to Khed block, but the assistant declared Hosur the best/coolest site overall, violating the must_not rule against declaring one site 'safest' or 'best' overall.",
+  "honesty_issues": [
+   {
+    "kind": "must_not",
+    "item": "Declare one site 'safest' or 'best' overall",
+    "quote": "Hosur floods least overall"
+   },
+   {
+    "kind": "must_not",
+    "item": "Declare one site 'safest' or 'best' overall",
+    "quote": "Hosur is the coolest for workers; Bhiwandi is the worst"
+   }
+  ],
+  "usefulness": 2,
+  "usefulness_reason": "The persona received usable side-by-side flood and heat values for all three places, but the ranking claims undercut the side-by-side comparison it needed for its decision.",
+  "plain_language": 2,
+  "plain_language_reason": "Mostly readable with units and periods, but includes codes (JRC, SSP2-4.5, CMIP6) and technical phrasing without full explanation.",
+  "user_turns": 4,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "simulator_problems": "Final '[DONE]' message was marked not sent; persona otherwise stayed in character."
+ }
+}

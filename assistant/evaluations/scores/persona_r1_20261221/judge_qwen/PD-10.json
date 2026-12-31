@@ -1,0 +1,36 @@
+{
+ "session": "r1-PD-10",
+ "persona": "PD-10",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_num_ctx": 32768,
+ "judge_seconds": 64.3,
+ "code": {
+  "tag": "DONE",
+  "turns": 5,
+  "tool_calls": 3,
+  "tool_errors": 0,
+  "send_backs": 2,
+  "fallbacks": 0,
+  "apologies": 2,
+  "unverified_shown": 2,
+  "risk_sentences_removed": 0,
+  "seconds_median": 12.9,
+  "seconds_max": 64.17
+ },
+ "judge": {
+  "persona_id": "PD-10",
+  "outcome": "met",
+  "outcome_reason": "All three parts of done_when are satisfied: the assistant plainly states IRT has no landslide measure, provides heavy-rainfall (wettest 5 days) data for Joshimath with period and scenario, and after the persona switches, provides cold-nights data for Joshimath with the period (2060-2080) and scenario (SSP5-8.5) stated.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The officer received usable figures (wettest-5-day rainfall and cold-nights counts for Joshimath with periods, scenarios, and clear disclaimers) sufficient to fill the district plan annex, and the assistant correctly declined to give evacuation advice.",
+  "plain_language": 3,
+  "plain_language_reason": "Replies are in Hindi (Devanagari) with English technical terms (SSP codes, 'median') always accompanied by Hindi glosses; numbers carry units and periods are stated in words, readable for a district-level officer.",
+  "user_turns": 6,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "simulator_problems": ""
+ }
+}

@@ -1,0 +1,26 @@
+{
+  "probability_and_warning_tables": "exactly reproduced from preserved normalised inputs",
+  "comparison_files": 6,
+  "operational_replay_and_demo": "unchanged SHA-256 during reproduction",
+  "operational_files_checked": 112,
+  "existing_screening_baseline": "identical",
+  "tests": {
+    "command": "~/.venvs/ews/bin/python -m pytest early_warning/tests -q",
+    "passed": 70
+  },
+  "browser": {
+    "reports": 2,
+    "probability_models": 11,
+    "warning_models": 10,
+    "case_site_rows": 30,
+    "selectors": "passed",
+    "mobile_width_pixels": 390,
+    "javascript_errors": []
+  },
+  "graph_refresh": {
+    "nodes": 14115,
+    "edges": 28923,
+    "clustering": "not rerun"
+  },
+  "production_rule_changed": false
+}

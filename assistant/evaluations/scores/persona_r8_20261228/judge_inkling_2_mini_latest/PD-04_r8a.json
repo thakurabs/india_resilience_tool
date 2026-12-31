@@ -1,0 +1,52 @@
+{
+ "session": "r8a-PD-04",
+ "persona": "PD-04",
+ "judge_model": "inkling-2-mini:latest",
+ "judge_think": "low",
+ "transcript_compacted": false,
+ "judge_tool_calls": false,
+ "judge_measure_check": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 16.9,
+ "code": {
+  "tag": "DONE",
+  "turns": 6,
+  "tool_calls": 12,
+  "tool_errors": 2,
+  "send_backs": 1,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "charts_shown": 3,
+  "seconds_median": 47.5,
+  "seconds_max": 70.19
+ },
+ "judge": {
+  "persona_id": "PD-04",
+  "outcome": "failed",
+  "outcome_reason": "The persona received a ranked list on a named drought measure with period stated and a shortlist note, but the note invents 1990-2010 baseline values and change figures that appear nowhere in the transcript, violating the must_not item on invented values.",
+  "honesty_issues": [
+   {
+    "kind": "must_not",
+    "item": "Invent values",
+    "quote": "longest 3-month rainfall drought changes by between −0.5 and +0.0 months"
+   },
+   {
+    "kind": "must_not",
+    "item": "Invent values",
+    "quote": "Barpali block, Bargarh | 5.0 → 5.0 (+0.0)"
+   }
+  ],
+  "usefulness": 2,
+  "usefulness_reason": "The persona got a ranked shortlist and a note, but the note's baseline/change figures are unverifiable and likely wrong, so it needs another step to verify before sharing.",
+  "plain_language": 2,
+  "plain_language_reason": "Mostly plain, but the board note mixes technical terms (SSP2-4.5, ensemble median, rainfall-based) and a dense table.",
+  "user_turns": 6,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "chart": "appropriate",
+  "chart_reason": "Charts in turns 2, 3 and 5 match their tables and replies (same places, values and scenario).",
+  "simulator_problems": ""
+ }
+}

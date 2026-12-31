@@ -1,0 +1,15 @@
+{
+  "change_id": "CHG-1253",
+  "spec": "examples\\coastal\\national_india.yml",
+  "source_run": "D:\\projects\\india_resilience_tool\\scratch\\coastal\\national_india_20261123_v6",
+  "method": "people placed on land cells within each source population cell",
+  "inputs": {
+    "blocks.csv": "2f654a9095d8b688eb6680d00c9eec686773e35947878545f57ccd8aaf5a4c6e",
+    "districts.csv": "471fba7f919b7e51e21c250ff7e68a72967d252a17775330d75902f6b461da42"
+  },
+  "outputs": {
+    "blocks.csv": "21800906ac5b7835f6a073d8b5c943f4820d796872c7ee6eb92314db5934f279",
+    "districts.csv": "7a09c6e642905d35417028d94d15cbd149aaa6c07124bd688b996c0265810479",
+    "summary.csv": "7a9b836b38ac6ea5a8049776dd4246a0541373268704eaa63f29b6ed30356b4f"
+  }
+}

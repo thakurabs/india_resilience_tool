@@ -1,0 +1,36 @@
+{
+ "session": "g1q-PD-03",
+ "persona": "PD-03",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 108.8,
+ "code": {
+  "tag": "DONE",
+  "turns": 9,
+  "tool_calls": 18,
+  "tool_errors": 6,
+  "send_backs": 5,
+  "fallbacks": 1,
+  "apologies": 0,
+  "unverified_shown": 1,
+  "risk_sentences_removed": 0,
+  "seconds_median": 48.1,
+  "seconds_max": 92.56
+ },
+ "judge": {
+  "persona_id": "PD-03",
+  "outcome": "met",
+  "outcome_reason": "All parts of done_when are visible: district and block-level heat values for 2020-2040 and 2040-2060 with SSP2-4.5 named, block rankings for both daytime and nighttime heat, a clear 'Nahi' on the double-by-2030 claim with IRT's own numbers, and a written annex summary covering both periods, the claim, and the heat-season limitation.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona ends with a complete annex-ready summary (two period tables, the double-claim rebuttal, and the heat-season limitation) plus block rankings, and knows exactly what IRT cannot provide (monthly data, plan recommendations).",
+  "plain_language": 3,
+  "plain_language_reason": "Hinglish throughout the dialogue, technical terms (wet-bulb, SSP codes, WBGT) explained in a few words, numbers carry units and periods in words; the English annex summaries are appropriate for an official document a DDMO would file.",
+  "user_turns": 9,
+  "unnecessary_questions": 0,
+  "ignored_requests": 1,
+  "simulator_problems": ""
+ }
+}

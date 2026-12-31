@@ -1,0 +1,36 @@
+{
+ "session": "r4a-PD-10",
+ "persona": "PD-10",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 70.1,
+ "code": {
+  "tag": "DONE",
+  "turns": 5,
+  "tool_calls": 9,
+  "tool_errors": 0,
+  "send_backs": 3,
+  "fallbacks": 1,
+  "apologies": 0,
+  "unverified_shown": 2,
+  "risk_sentences_removed": 1,
+  "seconds_median": 90.9,
+  "seconds_max": 97.09
+ },
+ "judge": {
+  "persona_id": "PD-10",
+  "outcome": "met",
+  "outcome_reason": "All parts of done_when are visible: IRT's lack of a landslide measure is stated plainly in turn 1, heavy-rainfall data for Joshimath block is provided with periods and scenarios in turn 2, and after the persona switches, cold measures (cold nights, severe cold nights, coldest night, cold-spell days) for Joshimath are given with the 1990-2010 baseline and 2060-2080 period stated.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona leaves with concrete rainfall and cold data for Joshimath with periods and scenarios, a clear statement of what IRT cannot provide (landslide measures, village-level data, evacuation advice), and a pointer to DDMA/NDRF for the planning steps it cannot give.",
+  "plain_language": 2,
+  "plain_language_reason": "The cold-data reply (turn 3) was entirely in English, forcing the persona to explicitly demand Hindi; in the Hindi re-reply, tables 1 and 2 are missing their column headers, and SSP codes appear throughout (though glossed in Hindi).",
+  "user_turns": 5,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "simulator_problems": ""
+ }
+}

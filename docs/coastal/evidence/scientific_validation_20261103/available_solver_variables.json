@@ -1,0 +1,27 @@
+{
+  "case": "baseline",
+  "available_netcdf_variables": {
+    "sfincs_map.nc": [
+      "inp",
+      "x",
+      "y",
+      "corner_x",
+      "corner_y",
+      "crs",
+      "sfincsgrid",
+      "msk",
+      "zb",
+      "time",
+      "zs",
+      "h",
+      "timemax",
+      "zsmax",
+      "tmax",
+      "hmax",
+      "total_runtime",
+      "average_dt",
+      "status"
+    ]
+  },
+  "interpretation": "No full boundary inflow/outflow/storage budget is established from this inventory alone."
+}

@@ -1,0 +1,65 @@
+{
+  "checks": [
+    {
+      "check": "terrain and mask native grids match",
+      "passed": true
+    },
+    {
+      "check": "terrain COG is already unscaled Float32",
+      "passed": true
+    },
+    {
+      "check": "source vertical reference explicitly EGM2008",
+      "passed": true
+    },
+    {
+      "check": "mask classes declared",
+      "passed": true
+    },
+    {
+      "check": "all missing terrain occurs within source water mask",
+      "passed": true
+    },
+    {
+      "check": "all source land has finite terrain",
+      "passed": true
+    },
+    {
+      "check": "ocean support seeds exist",
+      "passed": true
+    },
+    {
+      "check": "connected water exists",
+      "passed": true
+    },
+    {
+      "check": "unsupported channel cells remain explicit",
+      "passed": true
+    },
+    {
+      "check": "no unexplained missing land terrain",
+      "passed": true
+    },
+    {
+      "check": "all missing terrain is explicitly a water class",
+      "passed": true
+    },
+    {
+      "check": "class partition covers every pixel",
+      "passed": true
+    },
+    {
+      "check": "gauge month indices valid",
+      "passed": true
+    },
+    {
+      "check": "gauge months unique",
+      "passed": true
+    },
+    {
+      "check": "raw period means not adopted",
+      "passed": true
+    }
+  ],
+  "total_passed": 15
+}

@@ -1,0 +1,36 @@
+{
+ "session": "g1i-PD-02",
+ "persona": "PD-02",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 51.1,
+ "code": {
+  "tag": "DONE",
+  "turns": 4,
+  "tool_calls": 5,
+  "tool_errors": 0,
+  "send_backs": 1,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "seconds_median": 30.7,
+  "seconds_max": 61.04
+ },
+ "judge": {
+  "persona_id": "PD-02",
+  "outcome": "met",
+  "outcome_reason": "The persona received a river-flood measure (area flooded and depth) for all three places and, after switching, a heat measure (peak heat stress, heat-stress days, days ≥35 °C) for all three, with each place correctly resolved (Bhiwandi block/Thane, Khed block/Pune confirmed by persona, Hosur block/Krishnagiri) and the place stated in every table header.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The analyst has concrete, place-labelled flood and heat figures with units and periods, enough to fill the one-page comparison for the regional head.",
+  "plain_language": 2,
+  "plain_language_reason": "Mostly clear for a professional analyst, but 'JRC' is an unexplained code and the repeated 'IRT's standard choice, not in your question' notes read as stiff template wording.",
+  "user_turns": 4,
+  "unnecessary_questions": 1,
+  "ignored_requests": 0,
+  "simulator_problems": ""
+ }
+}

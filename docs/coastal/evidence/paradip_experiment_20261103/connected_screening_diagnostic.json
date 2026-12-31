@@ -1,0 +1,7 @@
+{
+  "kind": "same-terrain coast-connected peak-level screening diagnostic; not SFINCS or reference truth",
+  "selected_case": "grid_100m",
+  "assumed_peak_m": 2.3799867363864644,
+  "roi_inundated_area_m2": 20060000.0,
+  "reference_screenshot_pixel_statistics_computed": false
+}

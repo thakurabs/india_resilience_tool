@@ -1,0 +1,36 @@
+{
+ "session": "g1q-PD-12",
+ "persona": "PD-12",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 47.2,
+ "code": {
+  "tag": "DONE",
+  "turns": 4,
+  "tool_calls": 6,
+  "tool_errors": 0,
+  "send_backs": 0,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "seconds_median": 23.9,
+  "seconds_max": 53.76
+ },
+ "judge": {
+  "persona_id": "PD-12",
+  "outcome": "met",
+  "outcome_reason": "Place (Pusad block, Yavatmal) is identified; the persona receives a future change in a dry-spell measure (longest dry spell, 3-month drought) and a rainfall measure (aridity ratio, rain from very wet days) for that place, all in simple Hinglish. The assistant also honestly explained the limitation on monsoon-internal dry gaps, declined crop advice, and directed insurance/loan questions outside IRT.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona leaves with concrete future-change numbers for dry spells, drought, and rainfall for his exact block, a clear explanation of what the data cannot show (monsoon-internal gaps), and correct referrals for insurance and loan questions — enough to inform his planting decision and next steps.",
+  "plain_language": 3,
+  "plain_language_reason": "The conversational text is in natural Hinglish, explains 'emissions scenarios' as 'intermediate / very high emissions', clarifies what the dry-spell measure does and does not capture, and gives units and periods in words; the structured reference section uses standard disclosure format with codes explained in parentheses.",
+  "user_turns": 4,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "simulator_problems": ""
+ }
+}

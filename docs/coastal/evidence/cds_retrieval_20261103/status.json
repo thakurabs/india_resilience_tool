@@ -1,0 +1,134 @@
+{
+  "change_id": "CHG-0798",
+  "snapshot": "a5e4ba0",
+  "date_utc": "2026-11-03",
+  "source_dataset": "sis-water-level-change-timeseries-cmip6",
+  "source_url": "https://cds.climate.copernicus.eu/datasets/sis-water-level-change-timeseries-cmip6",
+  "api_authentication_verified": true,
+  "cc_by_licence_acceptance_verified": true,
+  "credentials_or_signed_urls_in_evidence": false,
+  "hourly_total_downloaded": true,
+  "ten_minute_total_downloaded": true,
+  "annual_mean_years": [
+    1986,
+    1987,
+    1988,
+    1989,
+    1990,
+    1991,
+    1992,
+    1993,
+    1994,
+    1995,
+    1996,
+    1997,
+    1998,
+    1999,
+    2000,
+    2001,
+    2002,
+    2003,
+    2004,
+    2005,
+    2006,
+    2007,
+    2008,
+    2009,
+    2010,
+    2011,
+    2012,
+    2013,
+    2014
+  ],
+  "historical_event": "1999-10",
+  "candidate_window": "1999-10-27T00:00:00Z/1999-10-31T23:50:00Z",
+  "nearest_station": 18320,
+  "nearest_window_samples": 720,
+  "nearest_window_missing_samples": 0,
+  "nearest_window_peak_source_msl_m": 1.22,
+  "initial_ten_minute_integrity_mismatch_resolved": true,
+  "ten_minute_integrity_method": "Reproduced provider multipart ETag using five parts of 50 MiB, with final partial part; ZIP CRC verified and local SHA256 recorded. A multipart ETag is not the whole-file MD5.",
+  "total_archive_bytes": 278118050,
+  "slr_and_msl_rebased_into_model": false,
+  "full_vertical_reference_resolved": false,
+  "rp100_event_qualified": false,
+  "channel_bed_treatment_finalized": false,
+  "real_sfincs_pilot_executed": false,
+  "production_ready": false,
+  "next_steps": [
+    "Resolve permanent-tide and relative/geocentric conventions for the DTU21\u2013EGM2008\u2013GTSM bridge.",
+    "Qualify the design-event peak, surge shape, duration and phase separately from the historical extraction.",
+    "Review coastal connectivity and implement attributable channel-bed approximations with sensitivity tests.",
+    "Build and run a labelled model only after its input assumptions and references are explicit."
+  ],
+  "files": {
+    "artifact_checks.json": {
+      "bytes": 2083,
+      "sha256": "a80e839dd770ef8027d2cf3c43cd2790847ce9c70f07c23fd3edd9a54aacd2bf"
+    },
+    "event_10min_download.json": {
+      "bytes": 570,
+      "sha256": "2f0d0f3274d1468d5024b0a59d0fd48af683c30924155d99bf748974e95d2d49"
+    },
+    "event_10min_header_inspection.json": {
+      "bytes": 309,
+      "sha256": "c53df67f924d80d5593064541feb54122587b7f2c1aa161ee543d7df02f28981"
+    },
+    "event_10min_multipart_verification.json": {
+      "bytes": 500,
+      "sha256": "1ad8c0b3f686834ab7d7764e771c0803274288dd874476ad72d2adfa66a65d24"
+    },
+    "event_download.json": {
+      "bytes": 347,
+      "sha256": "e6f9a3402113db98354651e7231c1038d8f74c66d06b71e368b705eef199c70a"
+    },
+    "event_native_inspection.json": {
+      "bytes": 3920,
+      "sha256": "546b3cd4100cd9d9ae889289053c36246d73a7bc45430304f4053778845130d8"
+    },
+    "event_window_10min_station_16969.csv": {
+      "bytes": 21039,
+      "sha256": "1199263000a034635f3f2cff5032483a546f854e3878ab0bd5aa25e915c91c96"
+    },
+    "event_window_10min_station_16970.csv": {
+      "bytes": 21241,
+      "sha256": "f1ae395dc4d8607a1c7bed4ee9410e0963cae7a1c92175bcc737b516ee030e6a"
+    },
+    "event_window_10min_station_18320.csv": {
+      "bytes": 21126,
+      "sha256": "6e55506294f5bfec6269f7e060dc7420c57845c3e621183c1cc9b96329d0b337"
+    },
+    "paradip-source-hydrographs.png": {
+      "bytes": 340426,
+      "sha256": "30def572b3f20e1b7b3947806ef87bf78b5163a4b21694d676c55257df4637ed"
+    },
+    "paradip_10min_inspection.json": {
+      "bytes": 5946,
+      "sha256": "ebdc5e87a90b408cb682bb6709e6bd69047f9aa66c70f6836b1b04ebba4e9d62"
+    },
+    "paradip_annual_mean_fields.csv": {
+      "bytes": 7529,
+      "sha256": "a58fca0c4ded359ce09633734f30b2d29e6023c22715b367a971f7f77380f0ec"
+    },
+    "paradip_event_inspection.json": {
+      "bytes": 4928,
+      "sha256": "5054f0c9171b947e10c8270fcdb30775e8026b83137ca8cd2979e338cf92c001"
+    },
+    "reference_mean_download.json": {
+      "bytes": 292,
+      "sha256": "3ce60b3b7a1439c0de90453038b2edc1f55988e49d93433b181b499168499fa9"
+    },
+    "reference_mean_native_inspection.json": {
+      "bytes": 3544,
+      "sha256": "0c50b1007017c75b6e364c10b8c79df214dbc29fdccc56587ada330b7c679c6b"
+    },
+    "reference_mean_request.json": {
+      "bytes": 514,
+      "sha256": "cb0edc5671ceac8bb2f8e4f803ef2a05b2c941f3aaebe5466880f01287fbaa16"
+    },
+    "reference_period_inspection.json": {
+      "bytes": 3542,
+      "sha256": "b32015d7d803f8e642caefe59a8fc2de36db156401d67434d49d13baea62e9d6"
+    }
+  }
+}

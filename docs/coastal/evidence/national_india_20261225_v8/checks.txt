@@ -1,0 +1,56 @@
+passes [{'pass': 1, 'tiles': 23, 'tile_runs': 414, 'seconds': 363.8}, {'pass': 2, 'tiles': 22, 'tile_runs': 357, 'seconds': 429.4}, {'pass': 3, 'tiles': 8, 'tile_runs': 112, 'seconds': 243.3}, {'pass': 4, 'tiles': 0, 'tile_runs': 0, 'seconds': 56.7}]
+23 reflooded
+other states: max |area diff| km2 0.0 max |people diff| 0.0
+ordering violations 0 max share 0.9977729599743288
+                                  v7_year  v7_low  v7_up  v7_low50  v7_up50  v8_year  v8_low  v8_up  v8_low50  v8_up50
+state_name                                                                                                            
+Andaman & Nicobar Islands             466     509    785       604      852      466     509    785       604      852
+Andhra Pradesh                       1702    2559   4902      3142     5437     1702    2559   4902      3142     5437
+Dadra, Nagar Haveli, Daman & Diu       14      16     23        17       25       14      16     23        17       25
+Goa                                    98     114    206       128      222       98     114    206       128      222
+Gujarat                              2298    6615  10443      7348    11161     2443    6902  10365      7547    11055
+Karnataka                              71      91    395       135      427       71      91    395       135      427
+Kerala                               1094    1204   2252      1493     2439     1094    1204   2252      1493     2439
+Lakshadweep                             1       1      8         2       11        1       1      8         2       11
+Maharashtra                           945    1035   1417      1102     1476      945    1035   1417      1102     1476
+Odisha                               3364    4387   6006      4793     6266     3364    4387   6006      4793     6266
+Puducherry                             17      28     74        41       88       17      28     74        41       88
+Tamil Nadu                            568     847   1546      1063     1783      568     847   1546      1063     1783
+West Bengal                         10849   12734  13717     13015    13929    10849   12734  13717     13015    13929
+INDIA                               21486   30139  41776     32883    44116    21631   30425  41698     33082    44010
+                                             v7        v8  ppl_v7  ppl_v8  outside  outside_ppl  maskwater
+yearly_high_water__rp1                 21486.14  21631.42   21.50   21.52  1832.23         0.11    2269.92
+baseline__lower                        30139.12  30425.21   30.15   30.19  2106.38         0.18    2686.49
+baseline__upper                        41776.30  41697.58   43.21   43.25  2237.08         0.29    2929.34
+ssp245_2030__lower                     31223.04  31469.84   31.25   31.29  2122.98         0.19    2711.53
+ssp245_2030__upper                     42681.52  42585.47   44.30   44.34  2244.69         0.29    2951.15
+ssp245_2050__lower                     32507.92  32723.93   32.70   32.74  2142.04         0.21    2737.04
+ssp245_2050__upper                     43780.16  43668.33   45.63   45.67  2254.24         0.30    2973.99
+ssp245_2070__lower                     33895.58  34065.74   34.28   34.32  2160.53         0.22    2761.60
+ssp245_2070__upper                     45017.83  44930.00   47.13   47.18  2264.66         0.30    2993.72
+ssp585_2030__lower                     31289.38  31534.70   31.35   31.38  2123.93         0.19    2713.41
+ssp585_2030__upper                     42730.58  42633.75   44.36   44.40  2245.15         0.29    2952.51
+ssp585_2050__lower                     32882.85  33082.33   33.10   33.14  2147.29         0.21    2743.66
+ssp585_2050__upper                     44115.75  44010.02   46.02   46.06  2257.12         0.30    2978.57
+ssp585_2070__lower                     34827.23  34970.41   35.33   35.36  2172.15         0.23    2775.93
+ssp585_2070__upper                     45834.53  45777.64   48.10   48.15  2271.70         0.31    3004.17
+annual_nodrop_baseline__comparison     21486.14  21631.42   21.50   21.52  1832.23         0.11    2269.92
+annual_nodrop_ssp245_2050__comparison  24135.05  24235.69   24.56   24.59  1921.02         0.14    2402.88
+annual_nodrop_ssp585_2050__comparison  24523.37  24614.10   25.02   25.05  1934.19         0.14    2423.19
+                                  outside_blocks_flooded_km2__baseline__lower  mask_water_below_level_km2__baseline__lower
+state_name                                                                                                                
+Andaman & Nicobar Islands                                                49.0                                         71.0
+Andhra Pradesh                                                           25.0                                        286.0
+Dadra, Nagar Haveli, Daman & Diu                                          0.0                                          5.0
+Goa                                                                       0.0                                         18.0
+Gujarat                                                                1741.0                                       1457.0
+Karnataka                                                                 1.0                                         13.0
+Kerala                                                                    5.0                                        167.0
+Lakshadweep                                                               2.0                                          0.0
+Maharashtra                                                              12.0                                         51.0
+Odisha                                                                   36.0                                        170.0
+Puducherry                                                                0.0                                          1.0
+Tamil Nadu                                                               27.0                                        217.0
+West Bengal                                                             210.0                                        230.0
+outer tiles of the re-flooded area, cells differing by > 1 mm 0
+deep-wet next to dry: edges 1.18% interior 1.13%

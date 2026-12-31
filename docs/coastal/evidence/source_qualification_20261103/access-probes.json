@@ -1,0 +1,114 @@
+[
+  {
+    "name": "hg_datacite_v2",
+    "requested_url": "https://api.datacite.org/dois/10.4121/21270948.v2",
+    "checked_utc": "2026-11-03T04:24:37.678339+00:00",
+    "status": 200,
+    "final_url": "https://api.datacite.org/dois/10.4121/21270948.v2",
+    "headers": {
+      "Content-Type": "application/json; charset=utf-8",
+      "Content-Length": null,
+      "Content-Range": null,
+      "ETag": null,
+      "Last-Modified": null
+    },
+    "bytes_saved": 15241,
+    "sha256": "73e95dd9f00c4c2513433b4a98a31b31bba33342f008fe3361047f94389950c8"
+  },
+  {
+    "name": "delta_datacite",
+    "requested_url": "https://api.datacite.org/dois/10.4121/21997565",
+    "checked_utc": "2026-11-03T04:24:37.678989+00:00",
+    "status": 200,
+    "final_url": "https://api.datacite.org/dois/10.4121/21997565",
+    "headers": {
+      "Content-Type": "application/json; charset=utf-8",
+      "Content-Length": null,
+      "Content-Range": null,
+      "ETag": null,
+      "Last-Modified": null
+    },
+    "bytes_saved": 10411,
+    "sha256": "9bb0b99d0315e3277d7553391a259b2800118e4438cd944f1b95ab69f68d8252"
+  },
+  {
+    "name": "dtu21_metadata",
+    "requested_url": "https://api.figshare.com/v2/articles/19383221",
+    "checked_utc": "2026-11-03T04:24:37.680115+00:00",
+    "status": 200,
+    "final_url": "https://api.figshare.com/v2/articles/19383221",
+    "headers": {
+      "Content-Type": "application/json",
+      "Content-Length": null,
+      "Content-Range": null,
+      "ETag": null,
+      "Last-Modified": null
+    },
+    "bytes_saved": 5560,
+    "sha256": "260969923fa7a93af6ed954152725b4056bd03999c62227c121f3b1d954d5af9"
+  },
+  {
+    "name": "ar6_locations",
+    "requested_url": "https://zenodo.org/records/6382554/files/location_list.lst?download=1",
+    "checked_utc": "2026-11-03T04:24:37.681237+00:00",
+    "status": 200,
+    "final_url": "https://zenodo.org/records/6382554/files/location_list.lst?download=1",
+    "headers": {
+      "Content-Type": "application/octet-stream, application/octet-stream",
+      "Content-Length": "2659137",
+      "Content-Range": null,
+      "ETag": null,
+      "Last-Modified": null
+    },
+    "bytes_saved": 2659137,
+    "sha256": "431bf1a682b5938290565fb4c1969e56cfbb7c4b1fb08bc7459d9b2dc758d88d"
+  },
+  {
+    "name": "gebco_catalogue",
+    "requested_url": "https://www.gebco.net/data-products/gridded-bathymetry-data",
+    "checked_utc": "2026-11-03T04:24:37.681719+00:00",
+    "status": 200,
+    "final_url": "https://www.gebco.net/data-products/gridded-bathymetry-data",
+    "headers": {
+      "Content-Type": "text/html; charset=utf-8",
+      "Content-Length": "64153",
+      "Content-Range": null,
+      "ETag": null,
+      "Last-Modified": null
+    },
+    "bytes_saved": 64153,
+    "sha256": "966b48902b1b9a399a8fad0df5feceb040209e44b83c04f9e637d55d17e5fbf7"
+  },
+  {
+    "name": "egm2008_header",
+    "requested_url": "https://cdn.proj.org/us_nga_egm08_25.tif",
+    "checked_utc": "2026-11-03T04:24:38.741305+00:00",
+    "status": 206,
+    "final_url": "https://cdn.proj.org/us_nga_egm08_25.tif",
+    "headers": {
+      "Content-Type": "image/tiff",
+      "Content-Length": "16384",
+      "Content-Range": "bytes 0-16383/80585622",
+      "ETag": "\"c873f04972c6df1749dc7295028a0882-10\"",
+      "Last-Modified": "Tue, 28 Jan 2020 14:45:44 GMT"
+    },
+    "bytes_saved": 16384,
+    "sha256": "c20f425ffa9d6269722a13f453807012c90da0d64b5e5c88f5b689fc0f8f6edb"
+  },
+  {
+    "name": "worldcover_header",
+    "requested_url": "https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_N18E084_Map.tif",
+    "checked_utc": "2026-11-03T04:24:38.753698+00:00",
+    "status": 206,
+    "final_url": "https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_N18E084_Map.tif",
+    "headers": {
+      "Content-Type": "binary/octet-stream",
+      "Content-Length": "16384",
+      "Content-Range": "bytes 0-16383/54269282",
+      "ETag": "\"9dbdfaac3dd420b70c594e332a4d689f-7\"",
+      "Last-Modified": "Wed, 26 Oct 2022 12:39:45 GMT"
+    },
+    "bytes_saved": 16384,
+    "sha256": "d8ad592a0168c65ca073878501b01c64ed9d59e7bfda0c8c9274f06baffaa606"
+  }
+]

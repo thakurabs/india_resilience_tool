@@ -1,0 +1,183 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="753.88" viewBox="0 53.52 1200 753.88" role="img" aria-labelledby="title desc">
+<title id="title">Figure 10. IRT RP-100 flood severity matrix</title>
+<desc id="desc">The fixed IRT block matrix combines depth and flooded-area share. Bounds explicitly include their upper limits. Numbers and class names accompany an ordered orange-red colour ramp. The outlined example has depth 0.8 m and extent 8 percent, giving class 4, High. Depth and extent are distinct inputs; the lookup includes an asymmetric pair. Covered dry units receive class 1; missing source coverage stays no data. The district example weights block class 2 by 10 flooded square kilometres and class 4 by 30, giving a summary index of 3.5 rather than a new block class.</desc>
+<style>
+text { font-family: Arial, Helvetica, sans-serif; fill: #1f2933; }
+.title { font-size: 26px; font-weight: 700; }
+.subtitle { font-size: 15px; fill: #52606d; }
+.label { font-size: 18px; font-weight: 700; }
+.small { font-size: 16px; fill: #52606d; }
+.tiny { font-size: 14px; fill: #52606d; }
+.note { font-size: 12px; fill: #3e4c59; font-style: italic; }
+.axis { stroke: #52606d; stroke-width: 1.2; }
+.gridline { stroke: #d9e2ec; stroke-width: 1; }
+.arrow { stroke: #52606d; stroke-width: 2.0; fill: none; marker-end: url(#arrow); }
+</style>
+<defs>
+<marker id="arrow" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+<path d="M 1 1 L 11 6 L 1 11 z" fill="#52606d"/>
+</marker>
+</defs>
+<rect x="0" y="53.52" width="1200" height="753.88" fill="white" data-bg="canvas"/>
+<text x="600.0" y="85.0" class="label" text-anchor="middle">IRT combines flood depth and extent into block severity classes.</text>
+<text x="600.0" y="130.0" class="label" text-anchor="middle" style="font-weight:400">Fixed RP-100 lookup · class numbers and labels are IRT rules</text>
+<text x="675.0" y="169.0" class="label" text-anchor="middle">Block flood depth d (m)</text>
+<text x="675.0" y="196.0" class="label" text-anchor="middle" style="font-weight:400">Deeper</text>
+<path class="arrow" d="M 300.0 208.0 L 1050.0 208.0"/>
+<text x="55.0" y="420.0" class="label" text-anchor="middle" transform="rotate(-90 55 420)">Flooded area share e</text>
+<text x="95.0" y="420.0" class="label" text-anchor="middle" style="font-weight:400" transform="rotate(-90 95 420)">More extensive</text>
+<path class="arrow" d="M 118.0 265.0 L 118.0 575.0"/>
+<text x="375.0" y="242.0" class="label" text-anchor="middle" style="font-weight:400">0 ≤ d ≤ 0.2</text>
+<text x="525.0" y="242.0" class="label" text-anchor="middle" style="font-weight:400">0.2 &lt; d ≤ 0.5</text>
+<text x="675.0" y="242.0" class="label" text-anchor="middle" style="font-weight:400">0.5 &lt; d ≤ 1.0</text>
+<text x="825.0" y="242.0" class="label" text-anchor="middle" style="font-weight:400">1.0 &lt; d ≤ 2.5</text>
+<text x="975.0" y="242.0" class="label" text-anchor="middle" style="font-weight:400">d &gt; 2.5</text>
+<text x="280.0" y="298.0" class="label" text-anchor="end" style="font-weight:400">0% ≤ e ≤ 1%</text>
+<text x="280.0" y="362.0" class="label" text-anchor="end" style="font-weight:400">1% &lt; e ≤ 5%</text>
+<text x="280.0" y="426.0" class="label" text-anchor="end" style="font-weight:400">5% &lt; e ≤ 15%</text>
+<text x="280.0" y="490.0" class="label" text-anchor="end" style="font-weight:400">15% &lt; e ≤ 25%</text>
+<text x="280.0" y="554.0" class="label" text-anchor="end" style="font-weight:400">25% &lt; e ≤ 100%</text>
+<g data-extent-class="1" data-depth-class="1" data-severity="1">
+<rect x="300" y="260" width="150" height="64" rx="0" fill="#fff7ec" stroke="white" stroke-width="1.8"/>
+<text x="375.0" y="285.0" class="label" text-anchor="middle" style="fill:#1f2933">1</text>
+<text x="375.0" y="310.0" class="label" text-anchor="middle" style="fill:#1f2933;font-weight:400">Very low</text>
+</g>
+<g data-extent-class="1" data-depth-class="2" data-severity="2">
+<rect x="450" y="260" width="150" height="64" rx="0" fill="#fdd49e" stroke="white" stroke-width="1.8"/>
+<text x="525.0" y="285.0" class="label" text-anchor="middle" style="fill:#1f2933">2</text>
+<text x="525.0" y="310.0" class="label" text-anchor="middle" style="fill:#1f2933;font-weight:400">Low</text>
+</g>
+<g data-extent-class="1" data-depth-class="3" data-severity="2">
+<rect x="600" y="260" width="150" height="64" rx="0" fill="#fdd49e" stroke="white" stroke-width="1.8"/>
+<text x="675.0" y="285.0" class="label" text-anchor="middle" style="fill:#1f2933">2</text>
+<text x="675.0" y="310.0" class="label" text-anchor="middle" style="fill:#1f2933;font-weight:400">Low</text>
+</g>
+<g data-extent-class="1" data-depth-class="4" data-severity="3">
+<rect x="750" y="260" width="150" height="64" rx="0" fill="#fc8d59" stroke="white" stroke-width="1.8"/>
+<text x="825.0" y="285.0" class="label" text-anchor="middle" style="fill:#1f2933">3</text>
+<text x="825.0" y="310.0" class="label" text-anchor="middle" style="fill:#1f2933;font-weight:400">Moderate</text>
+</g>
+<g data-extent-class="1" data-depth-class="5" data-severity="4">
+<rect x="900" y="260" width="150" height="64" rx="0" fill="#d7301f" stroke="white" stroke-width="1.8"/>
+<text x="975.0" y="285.0" class="label" text-anchor="middle" style="fill:#ffffff">4</text>
+<text x="975.0" y="310.0" class="label" text-anchor="middle" style="fill:#ffffff;font-weight:400">High</text>
+</g>
+<g data-extent-class="2" data-depth-class="1" data-severity="2">
+<rect x="300" y="324" width="150" height="64" rx="0" fill="#fdd49e" stroke="white" stroke-width="1.8"/>
+<text x="375.0" y="349.0" class="label" text-anchor="middle" style="fill:#1f2933">2</text>
+<text x="375.0" y="374.0" class="label" text-anchor="middle" style="fill:#1f2933;font-weight:400">Low</text>
+</g>
+<g data-extent-class="2" data-depth-class="2" data-severity="2">
+<rect x="450" y="324" width="150" height="64" rx="0" fill="#fdd49e" stroke="white" stroke-width="1.8"/>
+<text x="525.0" y="349.0" class="label" text-anchor="middle" style="fill:#1f2933">2</text>
+<text x="525.0" y="374.0" class="label" text-anchor="middle" style="fill:#1f2933;font-weight:400">Low</text>
+</g>
+<g data-extent-class="2" data-depth-class="3" data-severity="3">
+<rect x="600" y="324" width="150" height="64" rx="0" fill="#fc8d59" stroke="white" stroke-width="1.8"/>
+<text x="675.0" y="349.0" class="label" text-anchor="middle" style="fill:#1f2933">3</text>
+<text x="675.0" y="374.0" class="label" text-anchor="middle" style="fill:#1f2933;font-weight:400">Moderate</text>
+</g>
+<g data-extent-class="2" data-depth-class="4" data-severity="4">
+<rect x="750" y="324" width="150" height="64" rx="0" fill="#d7301f" stroke="white" stroke-width="1.8"/>
+<text x="825.0" y="349.0" class="label" text-anchor="middle" style="fill:#ffffff">4</text>
+<text x="825.0" y="374.0" class="label" text-anchor="middle" style="fill:#ffffff;font-weight:400">High</text>
+</g>
+<g data-extent-class="2" data-depth-class="5" data-severity="4">
+<rect x="900" y="324" width="150" height="64" rx="0" fill="#d7301f" stroke="white" stroke-width="1.8"/>
+<text x="975.0" y="349.0" class="label" text-anchor="middle" style="fill:#ffffff">4</text>
+<text x="975.0" y="374.0" class="label" text-anchor="middle" style="fill:#ffffff;font-weight:400">High</text>
+</g>
+<g data-extent-class="3" data-depth-class="1" data-severity="2">
+<rect x="300" y="388" width="150" height="64" rx="0" fill="#fdd49e" stroke="white" stroke-width="1.8"/>
+<text x="375.0" y="413.0" class="label" text-anchor="middle" style="fill:#1f2933">2</text>
+<text x="375.0" y="438.0" class="label" text-anchor="middle" style="fill:#1f2933;font-weight:400">Low</text>
+</g>
+<g data-extent-class="3" data-depth-class="2" data-severity="3">
+<rect x="450" y="388" width="150" height="64" rx="0" fill="#fc8d59" stroke="white" stroke-width="1.8"/>
+<text x="525.0" y="413.0" class="label" text-anchor="middle" style="fill:#1f2933">3</text>
+<text x="525.0" y="438.0" class="label" text-anchor="middle" style="fill:#1f2933;font-weight:400">Moderate</text>
+</g>
+<g data-extent-class="3" data-depth-class="3" data-severity="4">
+<rect x="600" y="388" width="150" height="64" rx="0" fill="#d7301f" stroke="white" stroke-width="1.8"/>
+<text x="675.0" y="413.0" class="label" text-anchor="middle" style="fill:#ffffff">4</text>
+<text x="675.0" y="438.0" class="label" text-anchor="middle" style="fill:#ffffff;font-weight:400">High</text>
+</g>
+<g data-extent-class="3" data-depth-class="4" data-severity="4">
+<rect x="750" y="388" width="150" height="64" rx="0" fill="#d7301f" stroke="white" stroke-width="1.8"/>
+<text x="825.0" y="413.0" class="label" text-anchor="middle" style="fill:#ffffff">4</text>
+<text x="825.0" y="438.0" class="label" text-anchor="middle" style="fill:#ffffff;font-weight:400">High</text>
+</g>
+<g data-extent-class="3" data-depth-class="5" data-severity="5">
+<rect x="900" y="388" width="150" height="64" rx="0" fill="#7f0000" stroke="white" stroke-width="1.8"/>
+<text x="975.0" y="413.0" class="label" text-anchor="middle" style="fill:#ffffff">5</text>
+<text x="975.0" y="438.0" class="label" text-anchor="middle" style="fill:#ffffff;font-weight:400">Extreme</text>
+</g>
+<g data-extent-class="4" data-depth-class="1" data-severity="3">
+<rect x="300" y="452" width="150" height="64" rx="0" fill="#fc8d59" stroke="white" stroke-width="1.8"/>
+<text x="375.0" y="477.0" class="label" text-anchor="middle" style="fill:#1f2933">3</text>
+<text x="375.0" y="502.0" class="label" text-anchor="middle" style="fill:#1f2933;font-weight:400">Moderate</text>
+</g>
+<g data-extent-class="4" data-depth-class="2" data-severity="4">
+<rect x="450" y="452" width="150" height="64" rx="0" fill="#d7301f" stroke="white" stroke-width="1.8"/>
+<text x="525.0" y="477.0" class="label" text-anchor="middle" style="fill:#ffffff">4</text>
+<text x="525.0" y="502.0" class="label" text-anchor="middle" style="fill:#ffffff;font-weight:400">High</text>
+</g>
+<g data-extent-class="4" data-depth-class="3" data-severity="4">
+<rect x="600" y="452" width="150" height="64" rx="0" fill="#d7301f" stroke="white" stroke-width="1.8"/>
+<text x="675.0" y="477.0" class="label" text-anchor="middle" style="fill:#ffffff">4</text>
+<text x="675.0" y="502.0" class="label" text-anchor="middle" style="fill:#ffffff;font-weight:400">High</text>
+</g>
+<g data-extent-class="4" data-depth-class="4" data-severity="5">
+<rect x="750" y="452" width="150" height="64" rx="0" fill="#7f0000" stroke="white" stroke-width="1.8"/>
+<text x="825.0" y="477.0" class="label" text-anchor="middle" style="fill:#ffffff">5</text>
+<text x="825.0" y="502.0" class="label" text-anchor="middle" style="fill:#ffffff;font-weight:400">Extreme</text>
+</g>
+<g data-extent-class="4" data-depth-class="5" data-severity="5">
+<rect x="900" y="452" width="150" height="64" rx="0" fill="#7f0000" stroke="white" stroke-width="1.8"/>
+<text x="975.0" y="477.0" class="label" text-anchor="middle" style="fill:#ffffff">5</text>
+<text x="975.0" y="502.0" class="label" text-anchor="middle" style="fill:#ffffff;font-weight:400">Extreme</text>
+</g>
+<g data-extent-class="5" data-depth-class="1" data-severity="4">
+<rect x="300" y="516" width="150" height="64" rx="0" fill="#d7301f" stroke="white" stroke-width="1.8"/>
+<text x="375.0" y="541.0" class="label" text-anchor="middle" style="fill:#ffffff">4</text>
+<text x="375.0" y="566.0" class="label" text-anchor="middle" style="fill:#ffffff;font-weight:400">High</text>
+</g>
+<g data-extent-class="5" data-depth-class="2" data-severity="5">
+<rect x="450" y="516" width="150" height="64" rx="0" fill="#7f0000" stroke="white" stroke-width="1.8"/>
+<text x="525.0" y="541.0" class="label" text-anchor="middle" style="fill:#ffffff">5</text>
+<text x="525.0" y="566.0" class="label" text-anchor="middle" style="fill:#ffffff;font-weight:400">Extreme</text>
+</g>
+<g data-extent-class="5" data-depth-class="3" data-severity="5">
+<rect x="600" y="516" width="150" height="64" rx="0" fill="#7f0000" stroke="white" stroke-width="1.8"/>
+<text x="675.0" y="541.0" class="label" text-anchor="middle" style="fill:#ffffff">5</text>
+<text x="675.0" y="566.0" class="label" text-anchor="middle" style="fill:#ffffff;font-weight:400">Extreme</text>
+</g>
+<g data-extent-class="5" data-depth-class="4" data-severity="5">
+<rect x="750" y="516" width="150" height="64" rx="0" fill="#7f0000" stroke="white" stroke-width="1.8"/>
+<text x="825.0" y="541.0" class="label" text-anchor="middle" style="fill:#ffffff">5</text>
+<text x="825.0" y="566.0" class="label" text-anchor="middle" style="fill:#ffffff;font-weight:400">Extreme</text>
+</g>
+<g data-extent-class="5" data-depth-class="5" data-severity="5">
+<rect x="900" y="516" width="150" height="64" rx="0" fill="#7f0000" stroke="white" stroke-width="1.8"/>
+<text x="975.0" y="541.0" class="label" text-anchor="middle" style="fill:#ffffff">5</text>
+<text x="975.0" y="566.0" class="label" text-anchor="middle" style="fill:#ffffff;font-weight:400">Extreme</text>
+</g>
+<rect x="300" y="260" width="750" height="320" rx="0" fill="none" stroke="#52606d" stroke-width="1.5"/>
+<rect x="603" y="391" width="144" height="58" fill="none" stroke="#1f2933" stroke-width="4" data-worked-example="block"/>
+<line x1="600" y1="248" x2="750" y2="248" stroke="#1f2933" stroke-width="2"/>
+<text x="675.0" y="624.0" class="label" text-anchor="middle">Example: depth 0.8 m + extent 8% → class 4 (High)</text>
+<defs><pattern id="no-data-hatch" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#8b95a1" stroke-width="2"/></pattern></defs>
+<rect x="100" y="679" width="30" height="24" rx="0" fill="#fff7ec" stroke="#52606d" stroke-width="1"/>
+<text x="115.0" y="698.0" class="label" text-anchor="middle">1</text>
+<text x="145.0" y="698.0" class="label" text-anchor="start" style="font-weight:400">Covered, dry → class 1</text>
+<rect x="100" y="725" width="30" height="24" rx="0" fill="#f4f6f8" stroke="#52606d" stroke-width="1"/>
+<rect x="100" y="725" width="30" height="24" rx="0" fill="url(#no-data-hatch)" stroke="none" stroke-width="1.8"/>
+<text x="145.0" y="744.0" class="label" text-anchor="start" style="font-weight:400">No source coverage → no data</text>
+<text x="100.0" y="786.0" class="label" text-anchor="start" style="font-weight:400">Dry: no positive modelled flood depth</text>
+<text x="660.0" y="678.0" class="label" text-anchor="start">District example</text>
+<text x="660.0" y="710.0" class="label" text-anchor="start" style="font-weight:400">Flooded area: class 2 = 10 km²; class 4 = 30 km²</text>
+<g data-district-example="flooded-area-weighted" data-classes="2,4" data-areas="10,30" data-result="3.5">
+<g class="math-label" data-math-tex="\frac{2\times10+4\times30}{10+30}=3.5" data-math-x="910" data-math-y="749" data-math-anchor="middle" data-math-size="20" data-math-display="0"><text x="910.0" y="749.0" class="label" text-anchor="middle">(2 × 10 + 4 × 30) ÷ (10 + 30) = 3.5</text></g>
+</g>
+<text x="660.0" y="786.0" class="label" text-anchor="start" style="font-weight:400">A district index, not a new block class</text>
+</svg>

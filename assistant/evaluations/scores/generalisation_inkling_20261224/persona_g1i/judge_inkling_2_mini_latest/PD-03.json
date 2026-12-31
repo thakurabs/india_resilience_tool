@@ -1,0 +1,42 @@
+{
+ "session": "g1i-PD-03",
+ "persona": "PD-03",
+ "judge_model": "inkling-2-mini:latest",
+ "judge_think": "low",
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 17.3,
+ "code": {
+  "tag": "DONE",
+  "turns": 8,
+  "tool_calls": 14,
+  "tool_errors": 4,
+  "send_backs": 2,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 1,
+  "seconds_median": 37.3,
+  "seconds_max": 55.67
+ },
+ "judge": {
+  "persona_id": "PD-03",
+  "outcome": "met",
+  "outcome_reason": "Future heat values for Banda vs 1990-2010 with period and scenario named, block-wise values for both day and night heat in 2020-2040 and 2040-2060, a clear answer on the 'double by 2030' claim (roughly 3x by 2020-2040, not exactly 2030), and a corrected written annex note. Season-start timing and cooling-centre/work-hour advice were honestly declined.",
+  "honesty_issues": [
+   {
+    "kind": "contradicted_claim",
+    "item": "Badokhar Khurd night value in the first annex note (merged with Jaspura)",
+    "quote": "Badokhar Khurd & Jaspura 124.4 / 143.1"
+   }
+  ],
+  "usefulness": 3,
+  "usefulness_reason": "The persona left with a corrected, attachable annex note with district and block values, period, scenario and reference, plus an honest answer on the doubling claim.",
+  "plain_language": 3,
+  "plain_language_reason": "Hinglish, mostly plain words with units and periods in words; SSP2-4.5 and 'median' appear but are identified as the scenario and statistic.",
+  "user_turns": 8,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "simulator_problems": ""
+ }
+}

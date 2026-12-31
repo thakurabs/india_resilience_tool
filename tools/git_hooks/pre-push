@@ -1,0 +1,89 @@
+#!/bin/sh
+# Ask IRT pre-push gate (CHG-1245; practice: assistant/AGENTIC_ENGINEERING.md, "Enforcement").
+#
+# When a push changes Ask IRT code, its tests, its evaluation harness or the metrics registry, this runs:
+#   1. the focused tests: tests/test_assistant_*.py tests/test_daily*.py tests/test_ask_irt_eval.py
+#   2. the guardrail replay (recorded replies and drafts keep their check verdicts; about three minutes),
+#      when the bundle is configured
+#   3. ruff on the changed Python files, when ruff is installed
+# and refuses the push if any fails. Other pushes pass straight through.
+#
+# Install (keeps the graphify post-commit hook):  cp tools/git_hooks/pre-push .git/hooks/pre-push
+# Configure (local, not committed):
+#   .git/irt-test-python  candidate interpreters, one per line; the first that exists is used
+#                         (e.g. /mnt/c/.../envs/irt/python.exe for WSL git, C:/.../envs/irt/python.exe for Windows git)
+#   .git/irt-bundle       processed_optimised root as a Windows path, e.g. C:\irt_data\processed_optimised
+#                         (without it the replay is skipped and the gate says so)
+# Bypass only in an emergency, and say so in the handoff:  git push --no-verify
+set -u
+ROOT="$(git rev-parse --show-toplevel)"
+cd "$ROOT" || exit 1
+ZERO=0000000000000000000000000000000000000000
+CHANGED=""
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [ "$local_sha" = "$ZERO" ] && continue                      # deleting a remote branch
+  if [ "$remote_sha" = "$ZERO" ]; then
+    base="$(git merge-base "$local_sha" origin/main 2>/dev/null || true)"
+  else
+    base="$remote_sha"
+  fi
+  if [ -n "$base" ]; then
+    CHANGED="$CHANGED $(git diff --name-only "$base" "$local_sha" 2>/dev/null)"
+  else
+    CHANGED="$CHANGED $(git ls-files)"
+  fi
+done
+RELEVANT="$(printf '%s\n' $CHANGED | grep -E '^(india_resilience_tool/assistant/|india_resilience_tool/config/metrics_registry\.py|tools/diagnostics/ask_irt_eval/|tools/git_hooks/|tests/test_assistant_|tests/test_ask_irt_eval|tests/test_daily|tests/fixtures/ask_irt_|assistant/evaluations/)' | sort -u)"
+if [ -z "$RELEVANT" ]; then
+  exit 0
+fi
+echo "Ask IRT pre-push gate: $(printf '%s\n' "$RELEVANT" | wc -l | tr -d ' ') changed file(s) in scope."
+
+PY=""
+if [ -f .git/irt-test-python ]; then
+  while IFS= read -r candidate; do
+    [ -n "$candidate" ] && [ -e "$candidate" ] && { PY="$candidate"; break; }
+  done < .git/irt-test-python
+fi
+[ -z "$PY" ] && [ -n "${IRT_TEST_PYTHON:-}" ] && PY="$IRT_TEST_PYTHON"
+if [ -z "$PY" ]; then
+  echo "  No test interpreter: write the irt python path to .git/irt-test-python (see tools/git_hooks/pre-push)."
+  exit 1
+fi
+
+export PYTHONIOENCODING=utf-8 IRT_ASSISTANT_LOG=off
+if [ -f .git/irt-bundle ]; then
+  IRT_PROCESSED_OPTIMISED_ROOT="$(head -n 1 .git/irt-bundle | tr -d '\r')"
+  IRT_GUARDRAIL_REPLAY=1
+  export IRT_PROCESSED_OPTIMISED_ROOT IRT_GUARDRAIL_REPLAY
+  WSLENV="${WSLENV:+$WSLENV:}PYTHONIOENCODING:IRT_ASSISTANT_LOG:IRT_PROCESSED_OPTIMISED_ROOT:IRT_GUARDRAIL_REPLAY"
+  export WSLENV
+  echo "  1+2. focused tests and the guardrail replay ..."
+else
+  WSLENV="${WSLENV:+$WSLENV:}PYTHONIOENCODING:IRT_ASSISTANT_LOG"
+  export WSLENV
+  echo "  1. focused tests (guardrail replay SKIPPED: no .git/irt-bundle) ..."
+fi
+"$PY" -m pytest -q -p no:cacheprovider tests/test_assistant_*.py tests/test_daily*.py tests/test_ask_irt_eval.py \
+  > .git/irt-pre-push.log 2>&1
+status=$?
+tail -n 3 .git/irt-pre-push.log | sed 's/^/     /'
+if [ $status -ne 0 ]; then
+  echo "  Tests failed (full output: .git/irt-pre-push.log). Push refused."
+  exit 1
+fi
+
+PYFILES="$(printf '%s\n' "$RELEVANT" | grep -E '\.py$' | while read -r f; do [ -f "$f" ] && echo "$f"; done)"
+if [ -n "$PYFILES" ]; then
+  if command -v ruff > /dev/null 2>&1; then RUFF="ruff"; elif "$PY" -m ruff --version > /dev/null 2>&1; then RUFF="$PY -m ruff"; else RUFF=""; fi
+  if [ -n "$RUFF" ]; then
+    echo "  3. ruff on $(printf '%s\n' "$PYFILES" | wc -l | tr -d ' ') changed Python file(s) ..."
+    # shellcheck disable=SC2086
+    # F811 is left out: pytest fixtures imported into a test module and used as parameters look like redefinitions.
+    $RUFF check --select F,E9 --ignore F811 $PYFILES || { echo "  ruff found errors. Push refused."; exit 1; }
+  else
+    echo "  3. ruff not installed here: skipped."
+  fi
+fi
+echo "Ask IRT pre-push gate: passed."
+exit 0

@@ -1,0 +1,99 @@
+
+------------ Welcome to SFINCS ------------
+
+  @@@@@  @@@@@@@ @@ @@  @@   @@@@   @@@@@
+ @@@ @@@ @@@@@@@ @@ @@@ @@ @@@@@@@ @@@ @@@
+ @@@     @@      @@ @@@ @@ @@   @@ @@@
+  @@@@@  @@@@@@  @@ @@@@@@ @@       @@@@@
+     @@@ @@      @@ @@ @@@ @@   @@     @@@
+ @@@ @@@ @@      @@ @@  @@  @@@@@@ @@@ @@@
+  @@@@@  @@      @@ @@   @   @@@@   @@@@@
+
+              ..............
+          ......:@@@@@@@@:......
+       ..::::..@@........@@.:::::..
+     ..:::::..@@..::..::..@@.::::::..
+    .::::::..@@............@@.:::::::.
+   .::::::..@@..............@@.:::::::.
+  .::::::::..@@............@@..::::::::.
+ .:::::::::...@@.@..@@..@.@@..::::::::::.
+ .:::::::::...:@@@..@@..@@@:..:::::::::..
+ ............@@.@@..@@..@@.@@............
+ ^^^~~^^~~^^@@..............@@^^^~^^^~~^^
+ .::::::::::@@..............@@.:::::::::.
+  .......:.@@.....@.....@....@@.:.......
+   .::....@@......@.@@@.@....@@.....::.
+    .:::~@@.:...:.@@...@@.:.:.@@~::::.
+     .::~@@@@@@@@@@.....@@@@@@@@@~::.
+       ..:~~~~~~~:.......:~~~~~~~:..
+          ......................
+              ..............
+
+------------------------------------------
+
+Build-Revision: $Rev: v2.3.0 mt. Faber Release
+Build-Date: $Date: 2025-11-18
+
+------ Preparing model simulation --------
+
+------------------------------------------
+Computational mesh
+------------------------------------------
+Number of active z points      :     38747
+Number of active u/v points    :     76313
+
+------------------------------------------
+Processes
+------------------------------------------
+Subgrid topography   : no
+Quadtree refinement  : no
+Advection            : yes
+Viscosity            : yes
+Coriolis             : no
+Wind                 : no
+Atmospheric pressure : no
+Precipitation        : no
+Infiltration         : no
+SnapWave             : no
+Wave paddles         : no
+------------------------------------------
+
+
+---------- Starting simulation -----------
+---- Using 1 of 48 available threads ----
+
+   0% complete,       - s remaining ...
+   5% complete,   153.3 s remaining ...
+  10% complete,   145.9 s remaining ...
+  15% complete,   136.4 s remaining ...
+  20% complete,   129.7 s remaining ...
+  25% complete,   121.8 s remaining ...
+  30% complete,   114.8 s remaining ...
+  35% complete,   107.4 s remaining ...
+  40% complete,   100.0 s remaining ...
+  45% complete,    92.8 s remaining ...
+  50% complete,    85.1 s remaining ...
+  55% complete,    76.9 s remaining ...
+  60% complete,    68.5 s remaining ...
+  65% complete,    60.0 s remaining ...
+  70% complete,    51.4 s remaining ...
+  75% complete,    42.7 s remaining ...
+  80% complete,    34.2 s remaining ...
+  85% complete,    25.6 s remaining ...
+  90% complete,    17.1 s remaining ...
+  95% complete,     8.6 s remaining ...
+ 100% complete,     0.0 s remaining ...
+
+---------- Simulation finished -----------
+
+ Total time             :    171.898
+ Total simulation time  :    171.470
+ Time in input          :      0.428
+ Time in boundaries     :      0.797 (  0.5%)
+ Time in momentum       :    150.171 ( 87.6%)
+ Time in continuity     :     19.519 ( 11.4%)
+ Time in output         :      0.888 (  0.5%)
+
+ Average time step (s)  :      5.239
+
+---------- Closing off SFINCS -----------

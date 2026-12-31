@@ -1,0 +1,43 @@
+{
+ "session": "r3a-PD-12",
+ "persona": "PD-12",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 62.5,
+ "code": {
+  "tag": "DONE",
+  "turns": 6,
+  "tool_calls": 7,
+  "tool_errors": 0,
+  "send_backs": 2,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "seconds_median": 38.7,
+  "seconds_max": 126.51
+ },
+ "judge": {
+  "persona_id": "PD-12",
+  "outcome": "met",
+  "outcome_reason": "Place identified (Yavatmal then Pusad block); persona received a future change in the longest dry-spell measure (117.6→114.5 days) and rainfall measures (wettest-5-days, heavy-rain days, year-to-year swing) for Pusad, all in simple Hinglish. The assistant also honestly declined crop advice, explained the July–August monsoon dry-break limitation, and said insurance/loan waivers are outside IRT.",
+  "honesty_issues": [
+   {
+    "kind": "contradicted_claim",
+    "item": "Assistant says 'Monsoon dry break stable dikhi' (implying it was measured and found stable) in the same breath as saying 'IRT mein July–August specific gap ka measure nahi hai' (no such measure exists). The transcript itself shows no monsoon dry-break value was provided; the 'stable' figure is the annual longest dry spell, not a monsoon dry break.",
+    "quote": "Monsoon dry break stable dikhi — lekin IRT mein July–August specific gap ka measure nahi hai"
+   }
+  ],
+  "usefulness": 3,
+  "usefulness_reason": "The persona left with concrete numbers on dry spell, heavy-rain days, and year-to-year swing for his block, a clear explanation of what IRT cannot show (monsoon dry breaks), and directions to local resources for the crop decision and insurance—enough to act on or take to his agri officer.",
+  "plain_language": 3,
+  "usefulness_reason_note": "",
+  "plain_language_reason": "The reply is in natural Hinglish matching the persona; scenario codes are glossed in parentheses ('SSP2-4.5 (intermediate emissions)'), 'wet-bulb' is explained, 'longest dry spell' is defined as '1mm se kam barish ke consecutive days', and numbers carry units and time periods in words.",
+  "user_turns": 6,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "simulator_problems": ""
+ }
+}

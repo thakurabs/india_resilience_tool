@@ -1,0 +1,42 @@
+{
+ "session": "r2a-PD-03",
+ "persona": "PD-03",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 92.6,
+ "code": {
+  "tag": "DONE",
+  "turns": 10,
+  "tool_calls": 19,
+  "tool_errors": 4,
+  "send_backs": 7,
+  "fallbacks": 1,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "seconds_median": 41.0,
+  "seconds_max": 87.15
+ },
+ "judge": {
+  "persona_id": "PD-03",
+  "outcome": "met",
+  "outcome_reason": "All four parts of done_when are visible: district-level heat values with 1990-2010 reference and SSP2-4.5/2040-2060 named, block rankings for multiple heat measures, a clear statement that the 'double by 2030' claim cannot be confirmed from IRT data, and a full written summary for the state authority annex. The season-start question was honestly declined per honest_outcomes.",
+  "honesty_issues": [
+   {
+    "kind": "silent_substitution",
+    "item": "Persona asked specifically for 'heatwave days' data for 2020-2040 and 2040-2060; assistant provided the general headline hazards table (Days at or above 35 °C, etc.) instead of the Heatwave-days-by-daily-average-temperature measure, without flagging the substitution",
+    "quote": "For Banda, Uttar Pradesh, 8 of 9 headline hazards have published values."
+   }
+  ],
+  "usefulness": 3,
+  "usefulness_reason": "The persona left with district values, block rankings, a clear answer on the newspaper claim, a ready-to-attach annex summary, and honest guidance on what IRT cannot provide (season start, work-hour rules), which is everything needed to fill the plan annex.",
+  "plain_language": 3,
+  "plain_language_reason": "Consistent Hinglish matching the persona's register; technical terms like wet-bulb are explained in a few words; numbers carry units and periods in words; no raw codes or column names in the prose; the summary is structured for a non-specialist officer.",
+  "user_turns": 10,
+  "unnecessary_questions": 0,
+  "ignored_requests": 1,
+  "simulator_problems": ""
+ }
+}

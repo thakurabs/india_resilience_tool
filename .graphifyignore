@@ -1,0 +1,5 @@
+# graphify corpus exclusions (git-ignored working/output dirs)
+graphify-out/
+scratch/
+.scratch/
+exports/

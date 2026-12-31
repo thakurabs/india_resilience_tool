@@ -1,0 +1,26 @@
+[
+  {
+    "case": "null_datums",
+    "returncode": 1,
+    "stderr": "2026-11-01 11:38:07,941 ERROR Unresolved vertical datum: terrain_datum",
+    "model_directory_created": false
+  },
+  {
+    "case": "null_shape",
+    "returncode": 1,
+    "stderr": "2026-11-01 11:38:08,589 ERROR Incomplete forcing metadata: shape_source",
+    "model_directory_created": false
+  },
+  {
+    "case": "terrain_ft",
+    "returncode": 1,
+    "stderr": "2026-11-01 11:38:09,255 ERROR terrain: raster units 'ft' conflict with required 'm'; convert the source explicitly before preparation",
+    "model_directory_created": false
+  },
+  {
+    "case": "interval_700",
+    "returncode": 1,
+    "stderr": "2026-11-01 11:38:09,879 ERROR map_interval_seconds must divide event duration exactly so the final depth map covers the event end",
+    "model_directory_created": false
+  }
+]

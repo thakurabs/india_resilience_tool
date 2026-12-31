@@ -1,0 +1,48 @@
+{
+  "source_url": "https://dap.ceda.ac.uk/thredds/dodsC/bodc/gebco/global/gebco_2026/type_identifier_grid/netcdf/gebco_2026_tid.nc",
+  "checked_utc": "2026-11-03T04:28:42.162545+00:00",
+  "vertical_transformation_applied": false,
+  "variable": "tid",
+  "source_shape": [
+    43200,
+    86400
+  ],
+  "row_slice": [
+    26436,
+    26493
+  ],
+  "column_slice": [
+    63965,
+    64026
+  ],
+  "shape": [
+    58,
+    62
+  ],
+  "min": 0,
+  "max": 44,
+  "missing_pixels": 0,
+  "attributes": {
+    "_Unsigned": "false",
+    "long_name": "GEBCO Type Identifier",
+    "valid_range": "[-128  127]",
+    "_FillValue": "127",
+    "flag_meanings": "Land Singlebeam Multibeam Seismic Isolated_sounding ENC_sounding Lidar Optical Combined predicted_altimetry interpolated contour_charts contour_ENC bathymetric_sounding predicted_airborne iceberg_groundinggrounded_Argo_float_derived pre-generated_grid unknown steering_point",
+    "flag_values": "[ 0 10 11 12 13 14 15 16 17 40 41 42 43 44 45 46 47 48 70 71 72]",
+    "grid_mapping": "crs",
+    "sdn_parameter_name": "Source identifer of GEBCO grid cell data",
+    "sdn_parameter_urn": "SDN:P01::GEBCOSRC",
+    "sdn_uom_name": "Dimensionless",
+    "sdn_uom_urn": "SDN:P06:UUUU",
+    "units": "1"
+  },
+  "histogram": {
+    "0": 2068,
+    "14": 5,
+    "16": 1283,
+    "40": 229,
+    "44": 11
+  },
+  "subset_file": "gebco_tid_paradip.nc",
+  "subset_sha256": "5d8fdd65fd7533150805434b9a64b5329a1bf27a95b861cb924a23a896c7f203"
+}

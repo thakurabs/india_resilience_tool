@@ -1,0 +1,266 @@
+{
+  "source_url": "https://zenodo.org/records/6382554/files/ar6-regional-confidence.zip?download=1",
+  "checked_utc": "2026-11-03T04:34:52.347017+00:00",
+  "location_id": 1161,
+  "baseline": "1995-2014",
+  "scenario": "ssp585",
+  "confidence": "medium",
+  "slr_increment_applied": false,
+  "member": "ar6-regional-confidence/regional/confidence_output_files/medium_confidence/ssp585/total_ssp585_medium_confidence_values.nc",
+  "member_crc32": "7c423b60",
+  "source_file": "total_ssp585_medium_confidence_values.nc",
+  "source_sha256": "b3bcf98c6a17b43fbb24d0e60ede382886f3487883022aa88b513ea582a607e0",
+  "uncompressed_bytes": 74968632,
+  "global_attributes": {
+    "description": "Combined confidence output file for AR6 sea-level change projections",
+    "history": "Created Wed Jul 14 13:53:19 2021",
+    "source": "Files Combined: /projects/kopp/ar6/regional/pboxes/pb_1f/ssp585/total-workflow.nc,/projects/kopp/ar6/regional/pboxes/pb_1e/ssp585/total-workflow.nc"
+  },
+  "variables": {
+    "lat": {
+      "dimensions": [
+        "locations"
+      ],
+      "shape": [
+        66190
+      ],
+      "attributes": {
+        "_FillValue": "nan",
+        "units": "Degrees North"
+      }
+    },
+    "lon": {
+      "dimensions": [
+        "locations"
+      ],
+      "shape": [
+        66190
+      ],
+      "attributes": {
+        "_FillValue": "nan",
+        "units": "Degrees East"
+      }
+    },
+    "sea_level_change": {
+      "dimensions": [
+        "quantiles",
+        "years",
+        "locations"
+      ],
+      "shape": [
+        107,
+        14,
+        66190
+      ],
+      "attributes": {
+        "_FillValue": "-32768",
+        "units": "mm",
+        "scale_factor": 1.0
+      }
+    },
+    "years": {
+      "dimensions": [
+        "years"
+      ],
+      "shape": [
+        14
+      ],
+      "attributes": {}
+    },
+    "locations": {
+      "dimensions": [
+        "locations"
+      ],
+      "shape": [
+        66190
+      ],
+      "attributes": {}
+    },
+    "quantiles": {
+      "dimensions": [
+        "quantiles"
+      ],
+      "shape": [
+        107
+      ],
+      "attributes": {
+        "_FillValue": NaN
+      }
+    }
+  },
+  "longitude": 86.69999694824219,
+  "latitude": 20.270000457763672,
+  "records": [
+    {
+      "scenario": "ssp585",
+      "year": 2020,
+      "quantile": 0.5,
+      "relative_sea_level_mm": 33.0,
+      "location_id": 1161,
+      "longitude": 86.69999694824219,
+      "latitude": 20.270000457763672
+    },
+    {
+      "scenario": "ssp585",
+      "year": 2030,
+      "quantile": 0.5,
+      "relative_sea_level_mm": 74.0,
+      "location_id": 1161,
+      "longitude": 86.69999694824219,
+      "latitude": 20.270000457763672
+    },
+    {
+      "scenario": "ssp585",
+      "year": 2040,
+      "quantile": 0.5,
+      "relative_sea_level_mm": 124.0,
+      "location_id": 1161,
+      "longitude": 86.69999694824219,
+      "latitude": 20.270000457763672
+    },
+    {
+      "scenario": "ssp585",
+      "year": 2050,
+      "quantile": 0.5,
+      "relative_sea_level_mm": 189.0,
+      "location_id": 1161,
+      "longitude": 86.69999694824219,
+      "latitude": 20.270000457763672
+    },
+    {
+      "scenario": "ssp585",
+      "year": 2060,
+      "quantile": 0.5,
+      "relative_sea_level_mm": 255.0,
+      "location_id": 1161,
+      "longitude": 86.69999694824219,
+      "latitude": 20.270000457763672
+    },
+    {
+      "scenario": "ssp585",
+      "year": 2070,
+      "quantile": 0.5,
+      "relative_sea_level_mm": 340.0,
+      "location_id": 1161,
+      "longitude": 86.69999694824219,
+      "latitude": 20.270000457763672
+    },
+    {
+      "scenario": "ssp585",
+      "year": 2080,
+      "quantile": 0.5,
+      "relative_sea_level_mm": 439.0,
+      "location_id": 1161,
+      "longitude": 86.69999694824219,
+      "latitude": 20.270000457763672
+    },
+    {
+      "scenario": "ssp585",
+      "year": 2090,
+      "quantile": 0.5,
+      "relative_sea_level_mm": 554.0,
+      "location_id": 1161,
+      "longitude": 86.69999694824219,
+      "latitude": 20.270000457763672
+    },
+    {
+      "scenario": "ssp585",
+      "year": 2100,
+      "quantile": 0.5,
+      "relative_sea_level_mm": 694.0,
+      "location_id": 1161,
+      "longitude": 86.69999694824219,
+      "latitude": 20.270000457763672
+    },
+    {
+      "scenario": "ssp585",
+      "year": 2110,
+      "quantile": 0.5,
+      "relative_sea_level_mm": 778.0,
+      "location_id": 1161,
+      "longitude": 86.69999694824219,
+      "latitude": 20.270000457763672
+    },
+    {
+      "scenario": "ssp585",
+      "year": 2120,
+      "quantile": 0.5,
+      "relative_sea_level_mm": 894.0,
+      "location_id": 1161,
+      "longitude": 86.69999694824219,
+      "latitude": 20.270000457763672
+    },
+    {
+      "scenario": "ssp585",
+      "year": 2130,
+      "quantile": 0.5,
+      "relative_sea_level_mm": 1007.0,
+      "location_id": 1161,
+      "longitude": 86.69999694824219,
+      "latitude": 20.270000457763672
+    },
+    {
+      "scenario": "ssp585",
+      "year": 2140,
+      "quantile": 0.5,
+      "relative_sea_level_mm": 1116.0,
+      "location_id": 1161,
+      "longitude": 86.69999694824219,
+      "latitude": 20.270000457763672
+    },
+    {
+      "scenario": "ssp585",
+      "year": 2150,
+      "quantile": 0.5,
+      "relative_sea_level_mm": 1219.0,
+      "location_id": 1161,
+      "longitude": 86.69999694824219,
+      "latitude": 20.270000457763672
+    }
+  ],
+  "table_file": "paradip_ar6_ssp585_q50.csv",
+  "table_sha256": "d85775765ac17dc1ad261e030e5e2f2cdaa5b4644590e73d0d5792c44294cea9",
+  "range_bytes_received": 73815023,
+  "range_requests": [
+    [
+      9243771579,
+      9243771600,
+      "aa118b92fabe76d2080c949db316e43f2ef9ae495c17f0dfad3690fc6f92dfa3"
+    ],
+    [
+      9243771559,
+      9243771578,
+      "18459bef3b740edd9aad7d03a8a34fb66e8b643d2f5aa5a7010438d5bca202fd"
+    ],
+    [
+      9243771503,
+      9243771558,
+      "f40b2f7547670aa99a4266a40efbbfa7f84f972b25afc17a13ae95a3227f3da3"
+    ],
+    [
+      9243730697,
+      9243771502,
+      "fc33c0d0426a8f0ec01ab906c6da8edf53e08cfda60bae25344f3bf590177420"
+    ],
+    [
+      7250551845,
+      7250551874,
+      "ec7a5252351bc494ad12f4894f2e24d8e16320c534224f9157bf6c74695cb272"
+    ],
+    [
+      7250551875,
+      7250551996,
+      "b457ac98a5499e2113451ad392225c143248bffea8bd53230693cf50948fe25a"
+    ],
+    [
+      7250551997,
+      7250552024,
+      "c7ef72bbbdafb7e36836532ac35a6ffa2c6db8b0ae278bfbcae9c71ea2de073f"
+    ],
+    [
+      7250552025,
+      7324325963,
+      "702132f23e75db4b06e49d4ed4f6f3e64f36d9500ed8c2dd8dfe57559306026d"
+    ]
+  ]
+}

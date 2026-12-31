@@ -1,0 +1,36 @@
+{
+ "session": "r2c-PD-03",
+ "persona": "PD-03",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 48.9,
+ "code": {
+  "tag": "DONE",
+  "turns": 7,
+  "tool_calls": 5,
+  "tool_errors": 0,
+  "send_backs": 3,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "seconds_median": 32.2,
+  "seconds_max": 73.46
+ },
+ "judge": {
+  "persona_id": "PD-03",
+  "outcome": "met",
+  "outcome_reason": "All four parts of done_when are visible: district-level values for 2020-2040 and 2040-2060 against 1990-2010 with SSP2-4.5 named; block-wise rankings for all 8 blocks on both daytime and nighttime heat; a clear statement that IRT data does not support the 'double by 2030' claim (113.8→124.4, +10.6 din); and a full written summary ready to attach to the annex.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona received a ready-to-attach written summary with district values, block rankings, and the 'double' claim assessment, plus honest statements about what IRT cannot provide (season start date, plan recommendations), giving everything needed for the annex.",
+  "plain_language": 3,
+  "plain_language_reason": "The assistant responds in Hinglish matching the persona, explains every technical term (wet-bulb, SSP2-4.5, heat-stress days) in a few words, numbers carry units and periods in words, and no raw codes or column names appear in the prose.",
+  "user_turns": 8,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "simulator_problems": ""
+ }
+}

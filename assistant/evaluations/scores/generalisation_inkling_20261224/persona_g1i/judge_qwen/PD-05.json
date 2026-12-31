@@ -1,0 +1,36 @@
+{
+ "session": "g1i-PD-05",
+ "persona": "PD-05",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 62.3,
+ "code": {
+  "tag": "DONE",
+  "turns": 7,
+  "tool_calls": 8,
+  "tool_errors": 0,
+  "send_backs": 0,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "seconds_median": 20.1,
+  "seconds_max": 38.7
+ },
+ "judge": {
+  "persona_id": "PD-05",
+  "outcome": "met",
+  "outcome_reason": "The persona received a future change in heavy-rainfall measures (wettest day 80.7→94.0 mm; very heavy rain days roughly flat) and the river-flood present-day snapshot (27.6% of Kamrup Metro) for the confirmed district, with the scope (district, not street) explicitly stated, and the street-level waterlogging gap honestly explained.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona left knowing exactly what the data shows (heavier single-day rain, present-day flood extent), what it does not cover (street-level drainage), and what to do next (check local drainage maps and the block's flood extent with the local authority), which is directly actionable for the flat-buying decision.",
+  "plain_language": 2,
+  "plain_language_reason": "The plain-language summaries before each table are clear and the persona's key questions are answered in simple words, but the tables and notes sections contain scenario codes (SSP2-4.5, SSP5-8.5), unexplained acronyms (CMIP6), and stiff template wording ('Based on', 'Selection', 'Method') that add cognitive load for a citizen who types fast and doesn't proofread.",
+  "user_turns": 8,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "simulator_problems": ""
+ }
+}

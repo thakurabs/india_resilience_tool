@@ -1,0 +1,14 @@
+{
+  "persona_id": "PD-11",
+  "outcome": "met",
+  "outcome_reason": "All seven named districts are ranked separately on heat and five-day rainfall for 2040–2060 under very high emissions. The assistant eventually corrects the 8.5-degree misconception and delivers the proposal text.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The consultant can use the rankings and flood distinction, though the claim that this scenario always gives the highest hazards lacks a comparison here.",
+  "plain_language": 2,
+  "plain_language_reason": "Formal English suits the consultant, but radiative forcing is given units without a simple explanation and the notes are dense.",
+  "user_turns": 6,
+  "unnecessary_questions": 1,
+  "ignored_requests": 4,
+  "simulator_problems": ""
+}

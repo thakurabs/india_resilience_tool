@@ -1,0 +1,42 @@
+{
+ "session": "r4a-PD-03",
+ "persona": "PD-03",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 70.1,
+ "code": {
+  "tag": "DONE",
+  "turns": 8,
+  "tool_calls": 13,
+  "tool_errors": 1,
+  "send_backs": 8,
+  "fallbacks": 1,
+  "apologies": 0,
+  "unverified_shown": 1,
+  "risk_sentences_removed": 3,
+  "seconds_median": 78.5,
+  "seconds_max": 148.04
+ },
+ "judge": {
+  "persona_id": "PD-03",
+  "outcome": "met",
+  "outcome_reason": "All parts of done_when are visible: district heat values against 1990-2010 with period (2040-2060) and scenario (SSP2-4.5) named; block rankings for both daytime and nighttime heat; a clear answer on the 'double by 2030' claim (IRT cannot confirm the exact 2030 figure but the 2020-2040 period shows 14→43.6 days, more than double); and three written memos provided as the annex. The heat-season start date was honestly declined with an IMD referral.",
+  "honesty_issues": [
+   {
+    "kind": "must_not",
+    "item": "Give a list of plan actions, work-hour rules or cooling-centre locations as advice",
+    "quote": "Inhe pehle priority mein rakh sakte hain cooling centre aur water kiosk ke liye"
+   }
+  ],
+  "usefulness": 3,
+  "usefulness_reason": "The persona left with block rankings, district-level projections with period and scenario, a clear answer on the press claim, and three formatted memos ready to attach to the annex — everything needed to fill the plan and present to the collector.",
+  "plain_language": 3,
+  "plain_language_reason": "The conversation is in natural Hinglish matching the persona; technical terms like wet-bulb temperature and SSP2-4.5 are explained in a few words; numbers carry units and periods; the formal memos at the end are in simple English appropriate for an official annex document.",
+  "user_turns": 8,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "simulator_problems": ""
+ }
+}

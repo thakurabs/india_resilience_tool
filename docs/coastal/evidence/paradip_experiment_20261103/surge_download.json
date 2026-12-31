@@ -1,0 +1,23 @@
+{
+  "bytes": 33653788,
+  "md5": "dddcced894d78cc227cab3890f1461c8",
+  "sha256": "cbf506823c1baea374359178036f0c62658df2c8e22523b5b04152e551599387",
+  "request": {
+    "experiment": "reanalysis",
+    "variable": [
+      "storm_surge_residual"
+    ],
+    "temporal_aggregation": [
+      "hourly"
+    ],
+    "year": [
+      "1999"
+    ],
+    "month": [
+      "10"
+    ],
+    "version": [
+      "v3"
+    ]
+  }
+}

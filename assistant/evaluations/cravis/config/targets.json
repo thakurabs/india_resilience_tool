@@ -1,0 +1,102 @@
+{
+  "version": 3,
+  "defaultOrigin": "https://cravis.ai",
+  "approvedOrigins": [
+    "https://cravis.ai",
+    "https://api.mapbox.com"
+  ],
+  "authExcludedPathPrefixes": [
+    "/auth",
+    "/login",
+    "/logout",
+    "/oauth",
+    "/api/auth"
+  ],
+  "selectors": {
+    "promptInput": "textarea",
+    "submit": "button[type='submit']",
+    "quota": "[data-testid='quota']",
+    "activeConversation": "[data-testid='active-conversation']",
+    "activeConversationId": "[data-conversation-id]",
+    "lastUserMessage": "[data-role='user']",
+    "response": "[data-role='assistant']",
+    "busy": "[aria-busy='true'], button:has-text('Stop')",
+    "table": "table",
+    "chart": "svg, canvas, [data-testid*='chart']",
+    "map": "[data-testid*='map'], .leaflet-container, .mapboxgl-map",
+    "sources": "[data-testid*='source'], a[href]",
+    "export": "a[download], button:has-text('Export'), button:has-text('Download')",
+    "upload": "input[type='file']",
+    "evidence": {
+      "resultsPanel": "[data-testid='results-panel'], [data-testid='artifact-panel']",
+      "processingToggle": "details > summary, button:has-text('Processing Steps')",
+      "status": "[role='status'], [data-testid='processing-status']",
+      "sqlToggle": "button:has-text('Show SQL'), button:has-text('Expand SQL')",
+      "mapTab": "button[role='tab']:has-text('Map'), button[aria-label='Map']",
+      "dataTab": "button[role='tab']:has-text('Data'), button[aria-label='Data']",
+      "nextPage": "button[aria-label='Go to next page'], button[aria-label='Next page']",
+      "download": "a[download], button[aria-label='Download data']",
+      "hoverTarget": "[data-testid='map-feature']",
+      "tooltip": "[role='tooltip'], .mapboxgl-popup, .leaflet-popup"
+    }
+  },
+  "defaultTarget": "https://cravis.ai/ask-cravis",
+  "networkContent": {
+    "enabled": true,
+    "origins": [
+      "https://api.cravis.ai"
+    ],
+    "resourceTypes": [
+      "xhr",
+      "fetch",
+      "eventsource",
+      "websocket"
+    ],
+    "maxBodyBytes": 8388608,
+    "maxRecords": 400,
+    "maxTotalBytes": 67108864
+  },
+  "clientSettingKeys": [
+    "selected_model",
+    "thinking_mode"
+  ],
+  "liveSelectorStatus": "Checked read-only against the signed-in page on 2026-11-11 (inspect-dom and a zero-send recon). Exercised by real sends R02 and R03 on 2026-11-12; the SQL disclosure reads 'See SQL script' (added 2026-11-12 after R03). The download button remains unverified. Re-run recon before each session.",
+  "liveSelectors": {
+    "promptInput": "form textarea, form [contenteditable='true'], form [role='textbox']",
+    "submit": "form button[aria-label='Send message']",
+    "quota": "div:has(> div > button[aria-label='Add dataset']) > div > p:text-matches('^\\\\s*\\\\d+\\\\s*/\\\\s*\\\\d+\\\\s*$')",
+    "activeConversation": "main",
+    "lastUserMessage": "div.mui-1xp68mo > p",
+    "response": "div.mui-ns9irh",
+    "responseComplete": "button[aria-label='Copy Message']",
+    "busy": "[aria-busy='true'], button[aria-label*='Stop']",
+    "table": "table",
+    "chart": "svg.recharts-surface, canvas:not(.mapboxgl-canvas), [class*='chart']",
+    "map": ".mapboxgl-map, .mapboxgl-canvas, .leaflet-container",
+    "sources": "a[href]",
+    "export": "a[download]",
+    "upload": "input[type='file']",
+    "evidence": {
+      "resultsPanel": "div:has(> div > div > div > button[aria-label='Switch Message'])",
+      "processingToggle": "p:has-text('Processing Steps')",
+      "safeToggleTexts": [
+        "Processing Steps",
+        "See SQL script",
+        "Hide SQL script",
+        "Expand SQL script",
+        "Show SQL script",
+        "View SQL script",
+        "Collapse SQL script"
+      ],
+      "stepLabel": ":scope > div:first-child p",
+      "status": ":scope > div:first-child",
+      "sqlToggle": "p:text-matches('SQL script\\\\s*$', 'i')",
+      "mapTab": "button[role='tab']:has-text('Map')",
+      "dataTab": "button[role='tab']:has-text('Data')",
+      "nextPage": "button[aria-label='Go to next page']",
+      "download": "a[download]",
+      "hoverTarget": "",
+      "tooltip": ".mapboxgl-popup, [role='tooltip']"
+    }
+  }
+}

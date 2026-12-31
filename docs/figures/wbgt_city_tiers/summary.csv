@@ -1,0 +1,3 @@
+scenario,period,threshold_days_per_year,cities_ge_150_on_paired_support,no_data,median_days_on_paired_support
+historical,1990-2010,150,67,35,101.93342590332031
+ssp585,2060-2080,150,696,35,179.39093017578125

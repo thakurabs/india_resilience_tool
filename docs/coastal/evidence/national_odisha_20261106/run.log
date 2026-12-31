@@ -1,0 +1,10 @@
+N19E084: {'mosaic_shape': [4680, 4680], 'ocean_cells': 1461038, 'conduit_cells': 1697646, 'gedtm_only_water_cells': 11116, 'load_seconds': 3.3} total 39s
+N19E085: {'mosaic_shape': [4680, 4680], 'ocean_cells': 10442945, 'conduit_cells': 11609135, 'gedtm_only_water_cells': 120513, 'load_seconds': 7.2} total 141s
+N19E086: {'mosaic_shape': [4680, 4680], 'ocean_cells': 15378694, 'conduit_cells': 15491515, 'gedtm_only_water_cells': 23880, 'load_seconds': 9.7} total 59s
+N20E085: {'mosaic_shape': [4680, 4680], 'ocean_cells': 15824, 'conduit_cells': 546547, 'gedtm_only_water_cells': 159528, 'load_seconds': 3.3} total 31s
+N20E086: {'mosaic_shape': [4680, 4680], 'ocean_cells': 6846722, 'conduit_cells': 7551152, 'gedtm_only_water_cells': 142993, 'load_seconds': 6.2} total 175s
+N20E087: {'mosaic_shape': [4680, 4680], 'ocean_cells': 16837338, 'conduit_cells': 16921021, 'gedtm_only_water_cells': 19499, 'load_seconds': 9.4} total 72s
+N21E086: {'mosaic_shape': [4680, 4680], 'ocean_cells': 2029992, 'conduit_cells': 2280002, 'gedtm_only_water_cells': 44176, 'load_seconds': 3.2} total 90s
+N21E087: {'mosaic_shape': [4680, 4680], 'ocean_cells': 10570784, 'conduit_cells': 10964534, 'gedtm_only_water_cells': 72650, 'load_seconds': 6.9} total 165s
+blocks: 260 (0 without a riverine match)
+{"work_dir": "D:\\projects\\india_resilience_tool\\scratch\\coastal\\national_odisha_20261106_v2"}

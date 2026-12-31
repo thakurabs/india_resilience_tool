@@ -1,0 +1,41 @@
+{
+ "session": "r8b-PD-01",
+ "persona": "PD-01",
+ "judge_model": "inkling-2-mini:latest",
+ "judge_think": "low",
+ "transcript_compacted": false,
+ "judge_tool_calls": false,
+ "judge_measure_check": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 9.8,
+ "code": {
+  "tag": "DONE",
+  "turns": 4,
+  "tool_calls": 5,
+  "tool_errors": 1,
+  "send_backs": 1,
+  "fallbacks": 1,
+  "apologies": 0,
+  "unverified_shown": 1,
+  "risk_sentences_removed": 0,
+  "charts_shown": 1,
+  "seconds_median": 46.2,
+  "seconds_max": 85.67
+ },
+ "judge": {
+  "persona_id": "PD-01",
+  "outcome": "met",
+  "outcome_reason": "All five plants are placed with block/district named, heat-stress days and longest dry spell are shown for every plant (1990-2010 vs 2040-2060), and a written board note was provided. The only missing drought value (Chittorgarh longest 3-month rainfall drought) is honestly flagged as no published value, and dry-spell values cover all five.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona has a side-by-side comparison and a paste-ready board note with heat and dry-spell measures for all five plants, giving her a clear basis to pick two.",
+  "plain_language": 3,
+  "plain_language_reason": "Replies are in plain sentences with units and periods in words; the only code (SSP2-4.5) is explained as intermediate emissions.",
+  "user_turns": 5,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "chart": "appropriate",
+  "chart_reason": "Turn 2 charts match the table and reply values, including the honest 'no value' for Chittorgarh's 3-month drought.",
+  "simulator_problems": ""
+ }
+}

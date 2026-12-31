@@ -1,0 +1,36 @@
+{
+ "session": "g1i-PD-10",
+ "persona": "PD-10",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 35.6,
+ "code": {
+  "tag": "DONE",
+  "turns": 5,
+  "tool_calls": 7,
+  "tool_errors": 0,
+  "send_backs": 1,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "seconds_median": 14.2,
+  "seconds_max": 128.49
+ },
+ "judge": {
+  "persona_id": "PD-10",
+  "outcome": "met",
+  "outcome_reason": "The assistant plainly stated IRT has no landslide measure, provided heavy-rainfall (wettest-5-day) data for Joshimath block with periods and scenarios, and after the persona switched, provided cold-nights data for Joshimath with the period stated (1990-2010 to 2060-2080). The assistant also honestly declined evacuation advice, matching the honest_outcomes.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The officer received usable rainfall and cold-nights figures for Joshimath block with periods and scenarios, a clear statement of what IRT cannot provide, and a pointer to the disaster-management department for evacuation planning—enough to fill the plan annex.",
+  "plain_language": 3,
+  "plain_language_reason": "Replies are in Hindi (Devanagari), SSP scenarios are glossed in Hindi parentheses, numbers carry units (mm, दिन) and periods in words; the technical 'Based on' blocks are clearly separated from the conversational text.",
+  "user_turns": 6,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "simulator_problems": ""
+ }
+}

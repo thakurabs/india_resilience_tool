@@ -1,0 +1,41 @@
+{
+ "session": "r8a-PD-11",
+ "persona": "PD-11",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_tool_calls": false,
+ "judge_measure_check": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 65.3,
+ "code": {
+  "tag": "DONE",
+  "turns": 6,
+  "tool_calls": 13,
+  "tool_errors": 3,
+  "send_backs": 3,
+  "fallbacks": 1,
+  "apologies": 0,
+  "unverified_shown": 6,
+  "risk_sentences_removed": 2,
+  "charts_shown": 2,
+  "seconds_median": 35.0,
+  "seconds_max": 94.54
+ },
+ "judge": {
+  "persona_id": "PD-11",
+  "outcome": "met",
+  "outcome_reason": "All four parts of done_when are visible: the seven named districts are used, ranked lists on wettest-day rainfall and days ≥ 35 °C are given with period (2040-2060) and scenario (SSP2-4.5) stated, the SSP5-8.5 misreading is corrected in plain words, and a written note is produced in turn 4.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona has ranked lists for both measures, a paste-ready note with period and scenario, and the SSP5-8.5 correction; the final message confirms they will use the note together with the ranked lists for the proposal.",
+  "plain_language": 3,
+  "plain_language_reason": "The replies use plain terms (wettest day of the year, days at or above 35 °C), explain SSP codes in words, carry units and periods, and match the formal register of a state programme consultant.",
+  "user_turns": 7,
+  "unnecessary_questions": 0,
+  "ignored_requests": 2,
+  "chart": "appropriate",
+  "chart_reason": "The turn-2 chart for Katihar and Khagaria shows values consistent with the reply's table and notes, with no disagreement in place, measure, period, or scenario.",
+  "simulator_problems": ""
+ }
+}

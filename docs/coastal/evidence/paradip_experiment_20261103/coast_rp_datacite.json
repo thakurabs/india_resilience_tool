@@ -1,0 +1,93 @@
+{
+  "doi": "10.4121/13392314",
+  "url": "https://data.4tu.nl/articles/_/13392314",
+  "titles": [
+    {
+      "title": "COAST-RP: A global COastal dAtaset of Storm Tide Return Periods"
+    }
+  ],
+  "creators": [
+    {
+      "name": "Dullaart, Job",
+      "nameType": "Personal",
+      "givenName": "Job",
+      "familyName": "Dullaart",
+      "nameIdentifiers": [
+        {
+          "nameIdentifier": "0000-0001-9604-3328",
+          "nameIdentifierScheme": "https://orcid.org/"
+        }
+      ],
+      "affiliation": []
+    },
+    {
+      "name": "Muis, S. (Sanne)",
+      "nameType": "Personal",
+      "givenName": "S. (Sanne)",
+      "familyName": "Muis",
+      "nameIdentifiers": [
+        {
+          "nameIdentifier": "0000-0002-8145-0171",
+          "nameIdentifierScheme": "https://orcid.org/"
+        }
+      ],
+      "affiliation": []
+    },
+    {
+      "name": "Bloemendaal, Nadia",
+      "nameType": "Personal",
+      "givenName": "Nadia",
+      "familyName": "Bloemendaal",
+      "nameIdentifiers": [
+        {
+          "nameIdentifier": "0000-0002-3418-8692",
+          "nameIdentifierScheme": "https://orcid.org/"
+        }
+      ],
+      "affiliation": []
+    },
+    {
+      "name": "Chertova, Maria",
+      "givenName": "Maria",
+      "familyName": "Chertova",
+      "affiliation": [],
+      "nameIdentifiers": []
+    },
+    {
+      "name": "Couasnon, Anais",
+      "givenName": "Anais",
+      "familyName": "Couasnon",
+      "affiliation": [],
+      "nameIdentifiers": []
+    },
+    {
+      "name": "Aerts, J.C.J.H. (Jeroen)",
+      "nameType": "Personal",
+      "givenName": "J.C.J.H. (Jeroen)",
+      "familyName": "Aerts",
+      "nameIdentifiers": [
+        {
+          "nameIdentifier": "0000-0002-2162-5814",
+          "nameIdentifierScheme": "https://orcid.org/"
+        }
+      ],
+      "affiliation": []
+    }
+  ],
+  "rightsList": [
+    {
+      "rights": "Creative Commons Attribution 4.0 International",
+      "rightsUri": "https://creativecommons.org/licenses/by/4.0/legalcode",
+      "schemeUri": "https://spdx.org/licenses/",
+      "rightsIdentifier": "cc-by-4.0",
+      "rightsIdentifierScheme": "SPDX"
+    }
+  ],
+  "descriptions": [
+    {
+      "description": "Storm surges that occur along low-lying, densely populated coastlines can leave devastating societal, economical, and ecological impacts. To protect coastal communities from flooding, return periods of storm tides, defined as the combination of the surge and tide, must be accurately evaluated. Here we present storm tide return periods using a novel integration of two modelling techniques. For surges induced by extratropical cyclones, we use a 38-year time series based on the ERA5 climate reanalysis. For surges induced by tropical cyclones, we use synthetic tropical cyclones from the STORM dataset representing 10,000 years under current climate conditions. Tropical and extratropical cyclone surge levels are probabilistically combined with tidal levels, and return periods are computed empirically. The COAST-RP dataset contains storm tide levels representing the 1, 2, 5, 10, 25, 50, 100, 250, 500, and 1000-year return period.",
+      "descriptionType": "Abstract"
+    }
+  ],
+  "version": "2"
+}

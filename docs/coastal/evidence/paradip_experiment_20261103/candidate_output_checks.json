@@ -1,0 +1,22 @@
+{
+  "checks": {
+    "crs_32645": true,
+    "cog": true,
+    "units_m": true,
+    "nonnegative": true,
+    "finite_valid": true,
+    "dry_zero_present": true,
+    "nodata_present": true,
+    "grid_flag_in_cog": true,
+    "extent_matches_depth": true,
+    "invalid_extent_255": true,
+    "blocks_flags": true,
+    "blocks_ratio": true,
+    "blocks_area_bounds": true,
+    "districts_flags": true,
+    "districts_ratio": true,
+    "districts_area_bounds": true
+  },
+  "passed": 16,
+  "total": 16
+}

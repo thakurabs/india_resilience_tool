@@ -1,0 +1,36 @@
+{
+ "session": "r4a-PD-02",
+ "persona": "PD-02",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 69.7,
+ "code": {
+  "tag": "DONE",
+  "turns": 3,
+  "tool_calls": 5,
+  "tool_errors": 0,
+  "send_backs": 2,
+  "fallbacks": 1,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "seconds_median": 64.5,
+  "seconds_max": 69.28
+ },
+ "judge": {
+  "persona_id": "PD-02",
+  "outcome": "met",
+  "outcome_reason": "The persona received a river-flood measure (share of area flooded and flood depth) for all three places with Chakan correctly resolved to Khed block, Pune district after the persona's confirmation, and after switching, received two heat-stress measures for all three places, each with the block and district stated.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona has concrete numbers with units, correctly resolved place names, and stated caveats (present-day snapshot for flood; 2040-2060 SSP2-4.5 for heat) sufficient to write the one-page comparison for the regional head.",
+  "plain_language": 2,
+  "plain_language_reason": "Core values and units are clear, but the reply includes unexplained codes (JRC, SSP2-4.5, CMIP6) and stiff template phrasing ('IRT's standard choice, not in your question') that an impatient analyst who 'knows little about climate data' would find stiff.",
+  "user_turns": 3,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "simulator_problems": ""
+ }
+}

@@ -67,12 +67,12 @@ def test_render_state_summary_view_returns_safely_without_state_column(monkeypat
 
     render_state_summary_view(
         selected_state="Telangana",
-        variables={"aq_water_stress": {"label": "Aqueduct Water Stress", "units": "index"}},
-        variable_slug="aq_water_stress",
-        sel_scenario="opt",
-        sel_period="2080",
+        variables={"example_metric": {"label": "Example metric", "units": "index"}},
+        variable_slug="example_metric",
+        sel_scenario="ssp245",
+        sel_period="2060-2080",
         sel_stat="mean",
-        metric_col="aq_water_stress__opt__2080__mean",
+        metric_col="example_metric__ssp245__2060-2080__mean",
         merged_gdf=pd.DataFrame({"basin_name": ["Godavari Basin"]}),
         processed_root=Path("."),
         level="sub_basin",

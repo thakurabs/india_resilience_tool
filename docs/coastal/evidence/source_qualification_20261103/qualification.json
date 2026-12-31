@@ -1,0 +1,93 @@
+{
+  "change_id": "CHG-0794",
+  "created_utc": "2026-11-03T04:44:17.422037+00:00",
+  "snapshot": "GIT:add_flood_depth@d0f4935",
+  "status": "PARTIALLY_QUALIFIED",
+  "model_ready": false,
+  "scientifically_validated": false,
+  "model_executed": false,
+  "model_configuration_modified": false,
+  "qualification_bbox_wgs84": [
+    86.5299,
+    20.1567,
+    86.7699,
+    20.3832
+  ],
+  "sources": [
+    {
+      "source": "DeltaDTM",
+      "version": "repository 4",
+      "status": "METADATA_ONLY_ACCESS_FAILED",
+      "licence": "CC BY 4.0"
+    },
+    {
+      "source": "COAST-HG",
+      "version": "2",
+      "status": "METADATA_ONLY_ACCESS_FAILED",
+      "licence": "CC BY 4.0"
+    },
+    {
+      "source": "WorldCover",
+      "version": "2021 v200",
+      "status": "REGIONAL_SAMPLE_QUALIFIED",
+      "licence": "CC BY 4.0"
+    },
+    {
+      "source": "GEBCO",
+      "version": "2026",
+      "status": "REGIONAL_SAMPLE_QUALIFIED_WITH_LIMITATIONS",
+      "licence": "Public domain"
+    },
+    {
+      "source": "DTU21 MSS",
+      "version": "repository 2",
+      "status": "SAMPLE_QUALIFIED_REFERENCES_UNRESOLVED",
+      "licence": "CC BY 4.0"
+    },
+    {
+      "source": "EGM2008",
+      "version": "PROJ grid 2019-12-27",
+      "status": "SAMPLE_QUALIFIED_REFERENCES_UNRESOLVED",
+      "licence": "Public domain"
+    },
+    {
+      "source": "AR6 RSL",
+      "version": "20210809 SSP585 medium confidence",
+      "status": "SAMPLE_AND_ADAPTER_QUALIFIED",
+      "licence": "CC BY 4.0"
+    }
+  ],
+  "raw_artifacts_directory": "scratch/coastal/source_qualification_20261103",
+  "artifact_checks_passed": 26,
+  "evidence_hashes": {
+    "access-probes.json": "e027a56e3a4ed8c8e451c0d28819e9c6003fd375adb0346a3524434fa1701204",
+    "ar6_archive_inspection.json": "544a21ebaab919c4874f06e1da1cabb73ec0afbeaed1a485058baa925d78b2ff",
+    "ar6_paradip_inspection.json": "3210b174fb4bc2124c8acf9713920faddc1dd7bef2e0a921c70e812ab67e0e29",
+    "artifact_checks.json": "38762479b1004a501660f734d49ebb556b9a0917d796e05fc7d1a8f41ee75a0c",
+    "commands-and-results.json": "3f6d64b5be9fc6ce0f5632215cfe71d9437e1a2b630ec5dc65f55836ce96882f",
+    "datum_diagnostic.json": "ed1c5bcf976805324f813c10ac21a533b895446101fc723bc598ea5e7fb8922f",
+    "delta_files_api.json": "23a70bb05d0c4f63196da302a6d6f975368bf2e41ede7ff69e34cc6dcc32bb1e",
+    "dtu21_inspection.json": "5782756ab59d1fd336075b3c4a3c3b61ede3487e50afa9fd2ae8139cc2de1d94",
+    "egm2008_inspection.json": "c26448b8492c7c94d51eb07c8677bec12034b61a4b64c77c8670dd2ac153e69a",
+    "gebco_elevation_inspection.json": "9af8b42d5d9cfd47c0d9ab7a3b78fd8df7bbac731a4bda12bf8641e6da6c7b62",
+    "gebco_tid_inspection.json": "479b2345322b3b0a7305b94094a5e45f06d61eff8a088a34fc8c8c34ebde3991",
+    "hg_files_api.json": "8ef0fca3dadf988b559c53d8b04ce95dfadc2e65d2c2c80df85e9686b4afa1f7",
+    "paradip_ar6_ssp585_q50.csv": "d85775765ac17dc1ad261e030e5e2f2cdaa5b4644590e73d0d5792c44294cea9",
+    "source-review.png": "f6297abcb7936f8fc9ffbd57848b0ecdb2afae9f39b7fa4b71efe94f8c2c3723",
+    "source_versions_licenses.json": "0861f2d4a588452c4a7a222d37ae60a43698408589ccaa5eae8648c6dc517ecc",
+    "water_geometry_diagnostic.json": "fbfe260b318a8ac7617bfe1b7ad91c4f924ee603b02fb43b7b693ff72e7c7bb3",
+    "worldcover_inspection.json": "2cab108e51d99d9a5f8c150b7f303a4c2f4ee6c637bb0ef04e796b802c5e6b8c"
+  },
+  "scratch_producer_script_hashes": {
+    "paradip_source_probe.py": "b0ecd02591e4f86cc4b4cda4021a419e6adcf7afecaab3978f38dccb78b152eb",
+    "paradip_probe2.py": "bd3177899fff4be7f8f8948bb36e8fbecad6bfaff9451c13168524193f8ac183",
+    "paradip_probe3.py": "e03c68f9ea4e3eab7eec3019fbcfa6c97e7084a90d2832b3c4ccc7f8001f0251",
+    "paradip_qualify_extracts.py": "86c7a993afd69a0f378d4bd0d1db2a35251833397ce27d5bafa11418f74e5968",
+    "paradip_gebco.py": "e51666ce051f53c8df67ae5fc2a2b98e47aac7af915a974f279a41954864cdea",
+    "paradip_dtu_sample.py": "68e8b0a2fbaa90f8700e88e7dd86c44647d6f51d2e1a7fd8f831e293d89dd7e8",
+    "paradip_ar6_archive.py": "bf3b51aa693ee6199c0958ebb4b97fa4e14db92c3c7afd599bb0d5821284708e",
+    "paradip_ar6_extract.py": "23391ee729284221d5cdac20dd5f36e23c3c42947f418c5eeb377b956f7dc5bb",
+    "paradip_local_review.py": "47d820e042a0c2fbca9380b7387a5f675614dd93c033f0747903ab5e0620537a",
+    "paradip_checks.py": "f4f17f05fac5bbeb2ac58c24dd18e8dc8fb53d81a64f4d623cb18c69075eed7d"
+  }
+}

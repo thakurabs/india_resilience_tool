@@ -1,0 +1,36 @@
+{
+ "session": "g1q-PD-04",
+ "persona": "PD-04",
+ "judge_model": "inkling-2-mini:latest",
+ "judge_think": "low",
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 12.9,
+ "code": {
+  "tag": "DONE",
+  "turns": 7,
+  "tool_calls": 9,
+  "tool_errors": 3,
+  "send_backs": 1,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "seconds_median": 33.2,
+  "seconds_max": 96.14
+ },
+ "judge": {
+  "persona_id": "PD-04",
+  "outcome": "met",
+  "outcome_reason": "The persona received a ranked list of five blocks within the four districts she named, on a named drought measure (longest dry spell) with the period (2020-2040) and scenario stated, plus a written board note with certainty caveats. The honest-limit points (western Odisha not a published region, hazard-only ranking, model-spread uncertainty) were all addressed.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona left with a ranked shortlist, a written note for the board and district officials, and an honest statement of what is uncertain.",
+  "plain_language": 2,
+  "plain_language_reason": "Mostly plain English with units and periods, but SSP2-4.5 and climate-model/CMIP6-style phrasing appear without much explanation.",
+  "user_turns": 7,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "simulator_problems": ""
+ }
+}

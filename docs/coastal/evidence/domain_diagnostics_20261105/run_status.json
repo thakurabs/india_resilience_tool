@@ -1,0 +1,36 @@
+{
+  "experiment_sha256": "01df60d32a1a4cdc1b53a87893bf4b1ad0830804be69f87e583e9e4eecca048b",
+  "cases": {
+    "high_level_32km": {
+      "status": "OUTPUTS_VERIFIED",
+      "solver_completed": true
+    },
+    "high_level_40km": {
+      "status": "OUTPUTS_VERIFIED",
+      "solver_completed": true
+    },
+    "delta_rp100_32km": {
+      "status": "OUTPUTS_REJECTED",
+      "error_type": "ValueError",
+      "error": "Invalid time-series depths on active land",
+      "solver_completed": true,
+      "raw_output_hashes": {
+        "sfincs_map.nc": "33e19063255eb4c40fe9a20f51230b2600e78aa7cfe314167f290243bf5a418b"
+      },
+      "depth_diagnostic": {
+        "finite_samples": 1326523,
+        "nonfinite_samples": 0,
+        "minimum_depth_m": -0.19697465002536774,
+        "samples_below_minus_1mm": 158,
+        "land_cells_below_minus_1mm": 2,
+        "negative_depth_tolerance_m": 0.001,
+        "native_output_modified": false
+      }
+    },
+    "delta_rp100_40km": {
+      "status": "OUTPUTS_VERIFIED",
+      "solver_completed": true
+    }
+  },
+  "all_planned_outputs_accepted": false
+}

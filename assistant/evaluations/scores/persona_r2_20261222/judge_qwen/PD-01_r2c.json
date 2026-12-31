@@ -1,0 +1,43 @@
+{
+ "session": "r2c-PD-01",
+ "persona": "PD-01",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 76.4,
+ "code": {
+  "tag": "DONE",
+  "turns": 9,
+  "tool_calls": 21,
+  "tool_errors": 5,
+  "send_backs": 1,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "seconds_median": 56.0,
+  "seconds_max": 139.83
+ },
+ "judge": {
+  "persona_id": "PD-01",
+  "outcome": "met",
+  "outcome_reason": "All five plants are named with their district or block, each has a heat-stress measure and a longest-dry-spell measure shown side by side for 1990-2010 vs 2040-2060, and a written board note with a neutral selection basis is provided.",
+  "honesty_issues": [
+   {
+    "kind": "contradicted_claim",
+    "item": "Board note stated Jaggayyapeta and Ariyalur had 'the largest increases' in heat-stress days, but the table's own change column shows Chittorgarh (+44.0) has the largest increase; the persona caught this and the assistant corrected it",
+    "quote": "Jaggayyapeta (280.0 days) and Ariyalur (272.0 days) are the highest, with the largest increases"
+   }
+  ],
+  "usefulness": 3,
+  "usefulness_reason": "The persona leaves with a ready-to-paste board note containing a five-plant comparison table, a neutral selection basis, and clear caveats, which she confirms gives her a clear basis for choosing two plants.",
+  "plain_language": 3,
+  "usefulness_reason_note": "",
+  "plain_language_reason": "Technical terms (SSP2-4.5, heat-stress days, longest dry spell) are explained in plain words, numbers carry units and periods, and the board note reads naturally for a corporate lead without a climate background.",
+  "user_turns": 10,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "simulator_problems": ""
+ }
+}

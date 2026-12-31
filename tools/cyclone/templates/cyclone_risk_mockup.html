@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cyclone Risk Mockup</title>
+<style>
+  /* IRT shell palette (target prototype, 2026-09). Single light theme by choice, matching the product.
+     Layout: left filter panel | map stage | right results rail. */
+  :root {
+    --ink: #12283d; --ink-2: #3a5570; --ink-3: #5f7690;
+    --rule: #d7e4ef; --panel: #ffffff; --ground: #e9f1f8; --head: #123b60;
+    --accent: #1560a8; --accent-soft: #e3eefa;
+    --warn-bg: #fff6e6; --warn-line: #e8c98a; --warn-ink: #6b4c12;
+    --land-off: #dfe7ee; --stroke: #8e9ba8;
+    --font: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--ground); color: var(--ink); font-family: var(--font);
+         font-size: 14px; line-height: 1.5; display: flex; flex-direction: column; }
+  header { display: flex; align-items: center; gap: 12px; padding: 10px 20px; background: #fff;
+           border-bottom: 1px solid var(--rule); flex-wrap: wrap; }
+  .brand { font-size: 21px; font-weight: 700; color: var(--accent); }
+  .tag { font-size: 12px; color: var(--ink-3); border-left: 1px solid var(--rule); padding-left: 12px; }
+  .mock { margin-left: auto; font-size: 12.5px; color: var(--warn-ink); background: var(--warn-bg);
+          border: 1px solid var(--warn-line); border-radius: 999px; padding: 4px 12px; }
+  .shell { flex: 1; min-height: 0; display: grid; grid-template-columns: 300px minmax(0, 1fr) 430px; }
+  aside { overflow: auto; padding: 14px 12px; }
+  aside.left { border-right: 1px solid var(--rule); }
+  aside.right { border-left: 1px solid var(--rule); }
+  .card { background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; padding: 12px 14px;
+          margin-bottom: 10px; }
+  .card h2 { margin: 0 0 8px; font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em;
+             color: var(--ink-3); font-weight: 650; }
+  .card h3 { margin: 0 0 4px; font-size: 18px; color: var(--head); text-wrap: balance; }
+  .fld { margin-bottom: 12px; }
+  .fld label { display: block; font-size: 13px; font-weight: 650; margin-bottom: 4px; }
+  .fld select { width: 100%; font: inherit; font-size: 13.5px; padding: 7px 9px; border: 1px solid #c9d8e6;
+                border-radius: 6px; background: #fff; color: var(--ink); }
+  .fld select:disabled { background: #eef3f7; color: var(--ink-3); }
+  .fld .note { font-size: 12px; color: var(--ink-3); margin-top: 4px; }
+  select:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  main { position: relative; min-width: 0; }
+  #map { width: 100%; height: 100%; display: block; }
+  #map path.st { fill: var(--land-off); stroke: #fff; stroke-width: 0.6; vector-effect: non-scaling-stroke; }
+  #map path.st.live { fill: none; stroke: var(--ink-2); stroke-width: 0.9; pointer-events: none; }
+  #map path.d { stroke: var(--stroke); stroke-width: 0.5; vector-effect: non-scaling-stroke; cursor: pointer; }
+  #map path.d:hover { stroke: var(--ink); stroke-width: 1.6; }
+  #map path.d.sel { stroke: var(--ink); stroke-width: 2.4; }
+  /* SVG focus outlines are drawn in map units and balloon when zoomed; show focus as a stroke instead */
+  #map path:focus { outline: none; }
+  #map path.d:focus-visible { stroke: var(--accent); stroke-width: 2.6; }
+  .crumbs { position: absolute; top: 12px; left: 12px; display: flex; gap: 6px; flex-wrap: wrap; }
+  .crumbs button { font: inherit; font-size: 13px; background: #fff; border: 1px solid var(--rule);
+                   border-radius: 6px; padding: 4px 10px; color: var(--accent); cursor: pointer; }
+  .crumbs button[aria-current="true"] { color: var(--ink); font-weight: 650; cursor: default; }
+  .legend { position: absolute; left: 12px; bottom: 12px; background: #fff; border: 1px solid var(--rule);
+            border-radius: 8px; padding: 10px 12px; font-size: 12.5px; max-width: 290px; }
+  .legend .t { font-weight: 650; margin-bottom: 6px; }
+  .legend .row { display: flex; align-items: center; gap: 8px; }
+  .legend .sw { width: 18px; height: 12px; border: 1px solid rgba(0,0,0,.15); flex: none; }
+  .legend .row span:last-child { font-variant-numeric: tabular-nums; }
+  #map g.tracks { pointer-events: none; }
+  #map g.tracks path { fill: none; stroke-width: 1.2; vector-effect: non-scaling-stroke; stroke-linecap: round;
+                       stroke-linejoin: round; opacity: .85; }
+  #map g.tracks path.weak { stroke: #4d6178; stroke-width: 0.8; stroke-dasharray: 3 3; opacity: .6; }
+  #map g.tracks g.dim path { opacity: .1; }
+  #map g.tracks g.hi path { stroke-width: 2.8; opacity: 1; }
+  #map g.tracks g.hi path.weak { stroke-width: 1.4; opacity: .9; }
+  .legend .ln { width: 22px; height: 0; border-top: 3px solid; flex: none; }
+  .legend .ln.weak { border-top: 2px dashed #4d6178; }
+  .chk { display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 650; cursor: pointer; }
+  .chk input { width: 16px; height: 16px; accent-color: var(--accent); }
+  .storm { cursor: default; }
+  .storm:hover { background: var(--accent-soft); }
+  .tip { position: absolute; pointer-events: none; background: var(--head); color: #fff; font-size: 12.5px;
+         padding: 6px 9px; border-radius: 6px; max-width: 260px; display: none; }
+  .big { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .big .v { font-size: 30px; font-weight: 700; color: var(--head); font-variant-numeric: tabular-nums; }
+  .big .u { font-size: 14px; color: var(--ink-2); }
+  .chip { display: inline-block; font-size: 12px; font-weight: 650; padding: 2px 8px; border-radius: 999px;
+          border: 1px solid rgba(0,0,0,.12); }
+  .muted { color: var(--ink-3); font-size: 12.5px; }
+  .kv { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-top: 1px solid var(--rule); }
+  .kv:first-of-type { border-top: 0; }
+  .kv b { font-variant-numeric: tabular-nums; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 6px 4px; border-top: 1px solid var(--rule); vertical-align: top; }
+  th { font-size: 12px; color: var(--ink-3); font-weight: 650; }
+  td.cur { background: var(--accent-soft); }
+  td .rng { display: block; font-size: 11.5px; color: var(--ink-3); }
+  ol.rank { margin: 0; padding: 0; list-style: none; }
+  ol.rank li button { width: 100%; display: grid; grid-template-columns: 28px 1fr auto; gap: 8px;
+                      align-items: center; font: inherit; text-align: left; background: none; border: 0;
+                      border-top: 1px solid var(--rule); padding: 7px 2px; cursor: pointer; color: var(--ink); }
+  ol.rank li button:hover { background: var(--accent-soft); }
+  ol.rank .n { color: var(--ink-3); font-variant-numeric: tabular-nums; }
+  ol.rank .val { font-variant-numeric: tabular-nums; font-weight: 650; }
+  .storm { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 7px 0;
+           border-top: 1px solid var(--rule); }
+  .storm .nm { font-weight: 650; }
+  .counts { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+  .back { font: inherit; font-size: 13px; color: var(--accent); background: none; border: 0; padding: 0;
+          cursor: pointer; margin-bottom: 8px; text-decoration: underline; }
+  @media (max-width: 1100px) {
+    .shell { grid-template-columns: 1fr; grid-template-rows: auto 60vh auto; }
+    aside.left, aside.right { border: 0; }
+  }
+  @media (prefers-reduced-motion: no-preference) { #map { transition: none; } }
+</style>
+</head>
+<body>
+<header>
+  <span class="brand">India Resilience Tool</span>
+  <span class="tag">Cyclone Risk · design mockup</span>
+  <span class="mock">Design mockup · provisional values</span>
+</header>
+<div class="shell">
+  <aside class="left">
+    <div class="card">
+      <h2>Filters</h2>
+      <div class="fld">
+        <label for="f-domain">Risk Domain</label>
+        <select id="f-domain" disabled><option>Cyclone Risk</option></select>
+      </div>
+      <div class="fld">
+        <label for="f-metric">Metric</label>
+        <select id="f-metric">
+          <option value="rp100">Cyclone wind: 1-in-100-year</option>
+          <option value="rp50">Cyclone wind: 1-in-50-year</option>
+          <option value="ch20">Chance of very severe cyclone winds in 20 years</option>
+          <option value="obs">Cyclones observed nearby, 1980–2025</option>
+        </select>
+      </div>
+      <div class="fld">
+        <label for="f-scenario">Scenario</label>
+        <select id="f-scenario">
+          <option value="hist">Historical</option>
+          <option value="ssp245">SSP2-4.5</option>
+          <option value="ssp585">SSP5-8.5</option>
+        </select>
+      </div>
+      <div class="fld">
+        <label for="f-period">Period</label>
+        <select id="f-period"></select>
+      </div>
+      <div class="fld">
+        <label for="f-mode">Map Mode</label>
+        <select id="f-mode">
+          <option value="abs">Absolute value</option>
+          <option value="chg" disabled>Change from historical (not offered for this domain)</option>
+        </select>
+        <div class="note">Projected change is almost the same in every district, so a change map would show one colour. Each district's change is in its profile.</div>
+      </div>
+      <div class="fld" id="trk-fld" hidden>
+        <label class="chk" for="f-tracks"><input type="checkbox" id="f-tracks" checked> Show cyclone tracks</label>
+        <div class="note">Each track is coloured by the cyclone's strength along its path. Dashed grey shows where it had weakened below cyclone strength.</div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>About this domain</h2>
+      <p class="muted" id="about" style="margin:0"></p>
+    </div>
+  </aside>
+  <main>
+    <svg id="map" role="img" aria-label="Map of cyclone risk by district"></svg>
+    <nav class="crumbs" id="crumbs" aria-label="Geography"></nav>
+    <div class="legend" id="legend"></div>
+    <div class="tip" id="tip"></div>
+  </main>
+  <aside class="right" id="rail"></aside>
+</div>
+<script id="payload" type="application/json">__PAYLOAD__</script>
+<script>
+(() => {
+  const P = JSON.parse(document.getElementById('payload').textContent);
+  const D = P.districts;
+  const PERIODS = ['2020-2040', '2040-2060', '2060-2080'];
+  const SC_LABEL = { hist: 'Historical', ssp245: 'SSP2-4.5', ssp585: 'SSP5-8.5' };
+  const IMD = [
+    { k: 'below', name: 'Below cyclone strength', lo: 0, hi: 62, col: '#eef2f5' },
+    { k: 'CS', name: 'Cyclonic Storm', lo: 62, hi: 89, col: '#fde3a7' },
+    { k: 'SCS', name: 'Severe Cyclonic Storm', lo: 89, hi: 118, col: '#f7ab5e' },
+    { k: 'VSCS', name: 'Very Severe Cyclonic Storm', lo: 118, hi: 167, col: '#e2622e' },
+    { k: 'ESCS', name: 'Extremely Severe Cyclonic Storm', lo: 167, hi: 222, col: '#ad2329' },
+    { k: 'SuCS', name: 'Super Cyclonic Storm', lo: 222, hi: 9999, col: '#5a0f3c' },
+  ];
+  const CH = [ [0, .05, '#eef3f9'], [.05, .15, '#c6d9ee'], [.15, .30, '#8db6dd'], [.30, .50, '#5089c4'],
+               [.50, .70, '#2763a8'], [.70, 1.01, '#123f73'] ];
+  const OB = [ [0, 1, '#eef5f4'], [1, 3, '#bfe0da'], [3, 6, '#7fc1b5'], [6, 11, '#3f9b8c'],
+               [11, 21, '#1f7364'], [21, 999, '#0c4a40'] ];
+  const CLS_NAME = { CS: 'Cyclonic Storm', SCS: 'Severe Cyclonic Storm', VSCS: 'Very Severe Cyclonic Storm',
+                     ESCS: 'Extremely Severe Cyclonic Storm', SuCS: 'Super Cyclonic Storm' };
+  const CLS_COL = { CS: '#fde3a7', SCS: '#f7ab5e', VSCS: '#e2622e', ESCS: '#ad2329', SuCS: '#5a0f3c' };
+  // deeper versions of the IMD colours for thin track lines drawn over teal districts
+  const TR_COL = { CS: '#c9971c', SCS: '#e8781a', VSCS: '#cc3f17', ESCS: '#9c1220', SuCS: '#4a0a33' };
+  const KNOWN = { '1999-10|SuCS': '1999 Odisha Super Cyclone', '1998-06|ESCS': '1998 Gujarat cyclone' };
+
+  const S = { metric: 'rp100', sc: 'hist', per: '1990-2010', state: null, dist: null };
+  const $ = id => document.getElementById(id);
+  const fmt = v => Math.round(v).toLocaleString('en-IN');
+  const pct = v => (v * 100 < 1 && v > 0) ? '<1%' : Math.round(v * 100) + '%';
+  const imdOf = v => IMD.find(b => v >= b.lo && v < b.hi) || IMD[0];
+  const textOn = hex => { const n = parseInt(hex.slice(1), 16); const l = (0.299*(n>>16) + 0.587*((n>>8)&255) + 0.114*(n&255)); return l < 140 ? '#fff' : '#12283d'; };
+
+  // ---------- values ----------
+  function val(d, metric, sc, per, pctKey = 'p50') {
+    if (metric === 'obs') return (d.obs || []).length;
+    if (sc === 'hist') return d.hist[metric];
+    return d.fut[sc][per][metric][pctKey];
+  }
+  const cur = d => val(d, S.metric, S.sc, S.per);
+  function colourFor(v) {
+    if (S.metric === 'ch20') return (CH.find(b => v >= b[0] && v < b[1]) || CH[0])[2];
+    if (S.metric === 'obs') return (OB.find(b => v >= b[0] && v < b[1]) || OB[0])[2];
+    return imdOf(v).col;
+  }
+  function valText(v) {
+    if (S.metric === 'ch20') return pct(v);
+    if (S.metric === 'obs') return v + (v === 1 ? ' cyclone' : ' cyclones');
+    return fmt(v) + ' km/h';
+  }
+
+  // ---------- projection + map ----------
+  const K = Math.cos(22 * Math.PI / 180);
+  const proj = ([x, y]) => [x * K, -y];
+  function pathOf(geom) {
+    const polys = geom.type === 'Polygon' ? [geom.coordinates] : geom.coordinates;
+    let s = '';
+    for (const poly of polys) for (const ring of poly) {
+      ring.forEach((pt, i) => { const [x, y] = proj(pt); s += (i ? 'L' : 'M') + x.toFixed(3) + ' ' + y.toFixed(3); });
+      s += 'Z';
+    }
+    return s;
+  }
+  function bboxOf(geoms) {
+    let a = [1e9, 1e9, -1e9, -1e9];
+    for (const g of geoms) {
+      const polys = g.type === 'Polygon' ? [g.coordinates] : g.coordinates;
+      for (const poly of polys) for (const ring of poly) for (const pt of ring) {
+        const [x, y] = proj(pt); a = [Math.min(a[0], x), Math.min(a[1], y), Math.max(a[2], x), Math.max(a[3], y)];
+      }
+    }
+    return a;
+  }
+  const svg = $('map'), NS = 'http://www.w3.org/2000/svg';
+  const gStates = document.createElementNS(NS, 'g'), gD = document.createElementNS(NS, 'g'), gLive = document.createElementNS(NS, 'g'), gTr = document.createElementNS(NS, 'g');
+  gTr.setAttribute('class', 'tracks');
+  svg.append(gStates, gD, gLive, gTr);
+  for (const [name, geom] of Object.entries(P.geo_states)) {
+    const p = document.createElementNS(NS, 'path'); p.setAttribute('d', pathOf(geom)); p.setAttribute('class', 'st');
+    p.dataset.state = name; gStates.append(p);
+    const q = p.cloneNode(); q.setAttribute('class', 'st live'); gLive.append(q);
+  }
+  const dPaths = {};
+  for (const [lgd, geom] of Object.entries(P.geo_districts)) {
+    const p = document.createElementNS(NS, 'path'); p.setAttribute('d', pathOf(geom)); p.setAttribute('class', 'd');
+    p.dataset.lgd = lgd; p.setAttribute('tabindex', '0');
+    p.setAttribute('aria-label', D[lgd].name + ', ' + D[lgd].state);
+    gD.append(p); dPaths[lgd] = p;
+  }
+  // ---------- observed tracks: one <g> per storm, one path per run of the same strength ----------
+  const ktClass = kt => kt == null || kt < 34 ? 'weak' : kt >= 120 ? 'SuCS' : kt >= 90 ? 'ESCS' : kt >= 64 ? 'VSCS' : kt >= 48 ? 'SCS' : 'CS';
+  const trG = {};
+  for (const t of (P.tracks || [])) {
+    const g = document.createElementNS(NS, 'g'); g.dataset.sid = t.sid;
+    let run = null, d = '';
+    const flush = () => { if (!run) return; const p = document.createElementNS(NS, 'path'); p.setAttribute('d', d);
+      if (run === 'weak') p.setAttribute('class', 'weak'); else p.style.stroke = TR_COL[run]; g.append(p); };
+    for (let i = 1; i < t.pts.length; i++) {
+      const a = t.pts[i - 1], b = t.pts[i];
+      const k0 = a[2], k1 = b[2];
+      const cls = ktClass(k0 == null || k1 == null ? null : Math.min(k0, k1));
+      const [x0, y0] = proj([a[0], a[1]]), [x1, y1] = proj([b[0], b[1]]);
+      if (cls !== run) { flush(); run = cls; d = 'M' + x0.toFixed(3) + ' ' + y0.toFixed(3); }
+      d += 'L' + x1.toFixed(3) + ' ' + y1.toFixed(3);
+    }
+    flush(); gTr.append(g); trG[t.sid] = g;
+  }
+  function highlightTracks(sids) {
+    for (const [sid, g] of Object.entries(trG)) {
+      g.classList.toggle('hi', !!sids && sids.has(sid));
+      g.classList.toggle('dim', !!sids && !sids.has(sid));
+    }
+  }
+  const VB_IN = bboxOf(Object.values(P.geo_states));
+  const ALL_STATES = [...new Set(Object.values(D).map(d => d.state))].sort();
+  const VB_ST = {};
+  for (const st of ALL_STATES) VB_ST[st] = bboxOf(Object.entries(P.geo_districts).filter(([l]) => D[l].state === st).map(([, g]) => g));
+  function setVB(b, pad) {
+    const w = b[2] - b[0], h = b[3] - b[1], px = w * pad, py = h * pad;
+    svg.setAttribute('viewBox', [b[0] - px, b[1] - py, w + 2 * px, h + 2 * py].map(v => v.toFixed(3)).join(' '));
+  }
+
+  // ---------- tooltip ----------
+  const tip = $('tip');
+  gD.addEventListener('pointermove', ev => {
+    const l = ev.target.dataset && ev.target.dataset.lgd; if (!l) return;
+    const d = D[l], v = cur(d);
+    let extra = '';
+    if (S.metric === 'rp100' || S.metric === 'rp50') extra = '<br>' + imdOf(v).name + ' strength';
+    tip.innerHTML = '<b>' + d.name + '</b>, ' + d.state + '<br>' + valText(v) + extra;
+    const r = svg.getBoundingClientRect();
+    tip.style.left = (ev.clientX - r.left + 14) + 'px'; tip.style.top = (ev.clientY - r.top + 14) + 'px';
+    tip.style.display = 'block';
+  });
+  gD.addEventListener('pointerleave', () => { tip.style.display = 'none'; });
+  gD.addEventListener('click', ev => { const l = ev.target.dataset && ev.target.dataset.lgd; if (l) openDistrict(l); });
+  gD.addEventListener('keydown', ev => { if (ev.key === 'Enter') { const l = ev.target.dataset.lgd; if (l) openDistrict(l); } });
+  gStates.addEventListener('click', ev => { const s = ev.target.dataset.state; if (VB_ST[s]) openState(s); });
+
+  // ---------- controls ----------
+  function fillPeriods() {
+    const sel = $('f-period'); sel.innerHTML = '';
+    const opts = S.metric === 'obs' ? ['1980-2025'] : (S.sc === 'hist' ? ['1990-2010'] : PERIODS);
+    for (const o of opts) { const e = document.createElement('option'); e.value = o; e.textContent = o.replace('-', '–'); sel.append(e); }
+    if (!opts.includes(S.per)) S.per = opts[opts.length > 1 ? 1 : 0];
+    sel.value = S.per; sel.disabled = opts.length === 1;
+  }
+  $('f-metric').addEventListener('change', e => {
+    S.metric = e.target.value;
+    $('f-scenario').disabled = S.metric === 'obs';
+    if (S.metric === 'obs') { S.sc = 'hist'; $('f-scenario').value = 'hist'; }
+    fillPeriods(); render();
+  });
+  $('f-scenario').addEventListener('change', e => { S.sc = e.target.value; fillPeriods(); render(); });
+  $('f-period').addEventListener('change', e => { S.per = e.target.value; render(); });
+  $('f-tracks').addEventListener('change', () => render());
+
+  // ---------- navigation ----------
+  function openNation() { S.state = null; S.dist = null; render(); }
+  function openState(st) { S.state = st; S.dist = null; render(); }
+  function openDistrict(l) { S.state = D[l].state; S.dist = l; render(); }
+
+  // ---------- render ----------
+  const ABOUT = {
+    rp100: 'The strongest cyclone wind expected at a typical location in each district about once in 100 years, shown as a 3-minute average wind in km/h and named with the India Meteorological Department cyclone categories.',
+    rp50: 'The strongest cyclone wind expected at a typical location in each district about once in 50 years, shown as a 3-minute average wind in km/h and named with the India Meteorological Department cyclone categories.',
+    ch20: 'The chance that a typical location in the district has at least one cyclone wind of very severe cyclonic storm strength (118 km/h or more) in a 20-year span.',
+    obs: 'Cyclones that passed within 93 km (50 nautical miles) of the district between 1980 and 2025 while still at cyclonic storm strength or stronger. Weakened remnants are not counted.',
+  };
+  function legend() {
+    let h = '';
+    const trackRows = () => '<div class="t" style="margin-top:8px">Cyclone tracks: strength along the path</div>' +
+      ['SuCS', 'ESCS', 'VSCS', 'SCS', 'CS'].map(k => '<div class="row"><span class="ln" style="border-color:' + TR_COL[k] + '"></span><span>' + CLS_NAME[k] + '</span></div>').join('') +
+      '<div class="row"><span class="ln weak"></span><span>Weaker than a cyclone</span></div>';
+    if (S.metric === 'rp100' || S.metric === 'rp50') {
+      h = '<div class="t">' + (S.metric === 'rp100' ? '1-in-100-year' : '1-in-50-year') + ' cyclone wind (km/h)</div>';
+      for (const b of IMD.slice().reverse()) h += '<div class="row"><span class="sw" style="background:' + b.col + '"></span><span>' + b.name + '</span><span style="margin-left:auto">' + (b.k === 'below' ? '< 62' : b.k === 'SuCS' ? '≥ 222' : b.lo + '–' + (b.hi - 1)) + '</span></div>';
+    } else if (S.metric === 'ch20') {
+      h = '<div class="t">Chance in 20 years</div>';
+      for (const b of CH.slice().reverse()) h += '<div class="row"><span class="sw" style="background:' + b[2] + '"></span><span>' + Math.round(b[0] * 100) + (b[1] > 1 ? '% or more' : '–' + Math.round(b[1] * 100) + '%') + '</span></div>';
+    } else {
+      h = '<div class="t">Cyclones passing within 93 km</div>';
+      for (const b of OB.slice().reverse()) h += '<div class="row"><span class="sw" style="background:' + b[2] + '"></span><span>' + (b[0] === 0 ? 'None' : b[1] > 100 ? b[0] + ' or more' : b[0] + (b[1] - 1 > b[0] ? '–' + (b[1] - 1) : '')) + '</span></div>';
+      if ($('f-tracks').checked) h += trackRows();
+    }
+    $('legend').innerHTML = h;
+  }
+  function crumbs() {
+    const c = $('crumbs'); c.innerHTML = '';
+    const add = (label, fn, current) => { const b = document.createElement('button'); b.textContent = label; if (current) b.setAttribute('aria-current', 'true'); else b.addEventListener('click', fn); c.append(b); };
+    add('India', openNation, !S.state);
+    if (S.state) add(S.state, () => openState(S.state), !S.dist);
+    if (S.dist) add(D[S.dist].name, null, true);
+  }
+  const metricLabel = () => $('f-metric').selectedOptions[0].textContent;
+  const sliceLabel = () => S.metric === 'obs' ? 'Observed 1980–2025' : SC_LABEL[S.sc] + ' · ' + S.per.replace('-', '–');
+
+  function railNation() {
+    const exposed = ALL_STATES.map(st => {
+      const ds = Object.entries(D).filter(([, d]) => d.state === st);
+      const top = ds.slice().sort((a, b) => cur(b[1]) - cur(a[1]))[0];
+      const n = ds.filter(([, d]) => (S.metric === 'rp100' || S.metric === 'rp50') ? cur(d) >= 62 : cur(d) > (S.metric === 'ch20' ? 0.005 : 0)).length;
+      return { st, top, n, total: ds.length };
+    }).filter(x => x.n > 0).sort((a, b) => cur(b.top[1]) - cur(a.top[1]));
+    const what = (S.metric === 'rp100' || S.metric === 'rp50') ? 'districts at cyclone strength or above' : S.metric === 'ch20' ? 'districts with a chance of 1% or more' : 'districts with at least one cyclone nearby';
+    let h = '<div class="card"><h2>' + metricLabel() + '</h2><h3>States exposed to cyclones</h3><p class="muted" style="margin:0 0 8px">' + sliceLabel() + '. ' + exposed.length + ' states and union territories, ranked by their most exposed district. Select one to open it.</p><ol class="rank">';
+    exposed.forEach((x, i) => { h += '<li><button data-st="' + x.st + '"><span class="n">' + (i + 1) + '</span><span>' + x.st + '<br><span class="muted">' + x.n + ' of ' + x.total + ' ' + what + '</span></span><span class="val">' + valText(cur(x.top[1])) + '</span></button></li>'; });
+    return h + '</ol><p class="muted" style="margin:8px 0 0">The value is the state\'s most exposed district: ' + 'its name appears when you open the state.</p></div>';
+  }
+  function railState() {
+    const ds = Object.entries(D).filter(([, d]) => d.state === S.state).sort((a, b) => cur(b[1]) - cur(a[1]));
+    let h = '<div class="card"><h2>' + metricLabel() + '</h2><h3>' + S.state + '</h3><p class="muted" style="margin:0 0 8px">' + sliceLabel() + '. Districts ranked from highest to lowest. In the product the state map paints blocks.</p><ol class="rank">';
+    ds.forEach(([l, d], i) => { const v = cur(d); h += '<li><button data-lgd="' + l + '"><span class="n">' + (i + 1) + '</span><span>' + d.name + '</span><span class="val">' + valText(v) + '</span></button></li>'; });
+    return h + '</ol></div>';
+  }
+  function railDistrict() {
+    const l = S.dist, d = D[l];
+    const sc = S.sc === 'hist' || S.metric === 'obs' ? 'hist' : S.sc;
+    const v100 = val(d, 'rp100', sc, S.per), v50 = val(d, 'rp50', sc, S.per), c20 = val(d, 'ch20', sc, S.per);
+    const b100 = imdOf(v100), b50 = imdOf(v50);
+    const when = sc === 'hist' ? 'Historical climate (1990–2010)' : SC_LABEL[sc] + ', ' + S.per.replace('-', '–');
+    const oneIn = c20 > 0.005 ? ' (about 1 in ' + Math.max(1, Math.round(1 / c20)) + ')' : '';
+    let h = '<button class="back" id="to-state">Back to ' + d.state + '</button>';
+    h += '<div class="card"><h2>District profile</h2><h3>' + d.name + '</h3><p class="muted" style="margin:0">' + d.state + ' · ' + when + '</p></div>';
+    h += '<div class="card"><h2>Plan for</h2><div class="big"><span class="v">' + fmt(v100) + '</span><span class="u">km/h</span>' +
+         '<span class="chip" style="background:' + b100.col + ';color:' + textOn(b100.col) + '">' + b100.name + '</span></div>' +
+         '<p class="muted" style="margin:4px 0 8px">1-in-100-year wind: the strongest 3-minute average wind expected at a typical location in the district about once in 100 years.</p>' +
+         '<div class="kv"><span>1-in-50-year wind</span><b>' + fmt(v50) + ' km/h · ' + b50.name + '</b></div></div>';
+    h += '<div class="card"><h2>How often</h2><div class="big"><span class="v">' + pct(c20) + '</span><span class="u">' + oneIn + '</span></div>' +
+         '<p class="muted" style="margin:4px 0 0">Chance of at least one cyclone wind of very severe cyclonic storm strength (118 km/h or more) at a typical location in the district within 20 years.</p></div>';
+    // change table
+    let t = '<table><thead><tr><th>Period</th><th>SSP2-4.5</th><th>SSP5-8.5</th></tr></thead><tbody>';
+    t += '<tr><td>1990–2010</td><td colspan="2" class="' + (sc === 'hist' ? 'cur' : '') + '">' + fmt(d.hist.rp100) + ' km/h (historical)</td></tr>';
+    for (const per of PERIODS) {
+      t += '<tr><td>' + per.replace('-', '–') + '</td>';
+      for (const s of ['ssp245', 'ssp585']) {
+        const f = d.fut[s][per].rp100;
+        const ch = (f.p50 / d.hist.rp100 - 1) * 100;
+        t += '<td class="' + (sc === s && S.per === per ? 'cur' : '') + '">' + fmt(f.p50) + ' km/h <span class="rng">' + (ch >= 0 ? '+' : '') + ch.toFixed(1) + '% · range ' + fmt(f.p25) + '–' + fmt(f.p75) + '</span></td>';
+      }
+      t += '</tr>';
+    }
+    t += '</tbody></table>';
+    h += '<div class="card"><h2>Is it changing</h2><p class="muted" style="margin:0 0 6px">1-in-100-year wind under each future.</p>' + t +
+         '<p class="muted" style="margin:8px 0 0">Cyclone winds are expected to become slightly stronger as the climate warms. Scientists disagree on whether cyclones will become more or less frequent, so the range includes slightly lower values. Cyclone rainfall is expected to increase more clearly.</p></div>';
+    // observed
+    const obs = d.obs || [];
+    const cnt = {}; obs.forEach(s => { cnt[s.cls] = (cnt[s.cls] || 0) + 1; });
+    let o = '<div class="counts">' + ['SuCS', 'ESCS', 'VSCS', 'SCS', 'CS'].filter(k => cnt[k]).map(k => '<span class="chip" style="background:' + CLS_COL[k] + ';color:' + textOn(CLS_COL[k]) + '">' + cnt[k] + ' ' + CLS_NAME[k] + '</span>').join('') + '</div>';
+    o += obs.slice(0, 8).map(s => '<div class="storm" data-sid="' + s.sid + '"><span class="nm">' + (KNOWN[s.date + '|' + s.cls] || s.name) + '</span><span class="muted">' +
+         new Date(s.date + '-01').toLocaleString('en-IN', { month: 'short', year: 'numeric' }) + '</span><span class="muted">Near the district: ' + CLS_NAME[s.cls] + ' (' + s.near_kmh + ' km/h)</span><span class="muted">' +
+         (s.closest_km === 0 ? 'Crossed the district' : s.closest_km + ' km away at closest') + '</span></div>').join('');
+    if (obs.length > 8) o += '<p class="muted" style="margin:6px 0 0">and ' + (obs.length - 8) + ' more.</p>';
+    if (!obs.length) o = '<p class="muted" style="margin:0">No cyclone passed within 93 km of the district at cyclonic storm strength between 1980 and 2025.</p>';
+    h += '<div class="card"><h2>What has happened</h2><p class="muted" style="margin:0 0 6px">' + obs.length + ' cyclones passed within 93 km between 1980 and 2025 while at cyclonic storm strength or stronger. Strength is the strongest the cyclone was while within 93 km.</p>' + o + '</div>';
+    return h;
+  }
+  function render() {
+    for (const [l, p] of Object.entries(dPaths)) { p.style.fill = colourFor(cur(D[l])); p.classList.toggle('sel', l === S.dist); }
+    setVB(S.state ? VB_ST[S.state] : VB_IN, S.state ? 0.06 : 0.02);
+    legend(); crumbs();
+    $('about').textContent = ABOUT[S.metric];
+    const rail = $('rail');
+    rail.innerHTML = S.dist ? railDistrict() : S.state ? railState() : railNation();
+    rail.querySelectorAll('button[data-lgd]').forEach(b => b.addEventListener('click', () => openDistrict(b.dataset.lgd)));
+    rail.querySelectorAll('button[data-st]').forEach(b => b.addEventListener('click', () => openState(b.dataset.st)));
+    const back = $('to-state'); if (back) back.addEventListener('click', () => openState(S.state));
+    const showTr = S.metric === 'obs' && $('f-tracks').checked;
+    $('trk-fld').hidden = S.metric !== 'obs';
+    gTr.style.display = showTr ? '' : 'none';
+    const distSids = S.dist ? new Set((D[S.dist].obs || []).map(o => o.sid)) : null;
+    highlightTracks(distSids);
+    rail.querySelectorAll('.storm[data-sid]').forEach(el => {
+      el.addEventListener('mouseenter', () => highlightTracks(new Set([el.dataset.sid])));
+      el.addEventListener('mouseleave', () => highlightTracks(distSids));
+    });
+  }
+  fillPeriods(); render();
+})();
+</script>
+</body>
+</html>

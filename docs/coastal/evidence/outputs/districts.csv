@@ -1,0 +1,2 @@
+admin_id,admin_level,district_id,scenario,representative_year,return_period_years,slr_quantile,depth_threshold_m,potential_land_area_m2,valid_land_area_m2,inundated_area_m2,inundated_land_pct,mean_depth_m,median_depth_m,p90_depth_m,max_depth_m,coverage_fraction,quality_flags
+D001,district,D001,ssp585,2050,100,0.5,0.1,2040000.0,2030000.0,950000.0,46.79802955665025,1.0539933857164885,1.1516802310943604,1.7262611389160156,1.7280453443527222,0.9950980392156863,SYNTHETIC_NOT_SCIENTIFICALLY_VALIDATED

@@ -1,0 +1,36 @@
+{
+ "session": "r3a-PD-05",
+ "persona": "PD-05",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 63.8,
+ "code": {
+  "tag": "SETTLED",
+  "turns": 7,
+  "tool_calls": 7,
+  "tool_errors": 0,
+  "send_backs": 1,
+  "fallbacks": 1,
+  "apologies": 0,
+  "unverified_shown": 1,
+  "risk_sentences_removed": 0,
+  "seconds_median": 17.3,
+  "seconds_max": 76.85
+ },
+ "judge": {
+  "persona_id": "PD-05",
+  "outcome": "met",
+  "outcome_reason": "All parts of done_when are visible: Kamrup Metro confirmed by the persona, a future change in heavy-rainfall (wettest day 80.7→94–100 mm, wettest five days 244→267 mm) and the river-flood snapshot (27.6 % of district in a 1-in-100-year event) are given in plain words, with explicit coverage stated as district-level, not street-level.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona left with concrete rainfall-change numbers, the river-flood figure, a clear statement that IRT cannot address street-level waterlogging, and practical next steps (check the street after rain, ask the municipal office), which is enough to act on for the buying decision.",
+  "plain_language": 2,
+  "plain_language_reason": "The main prose is plain and well-explained, but the supplementary tables and 'Based on' sections contain codes (SSP2-4.5, SSP5-8.5, CMIP6), column names, and technical phrasing that a citizen would not parse without help.",
+  "user_turns": 8,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "simulator_problems": "The persona used 8 user turns, exceeding the card's max_turns of 7; the [SETTLED] message is the 8th turn."
+ }
+}

@@ -1,0 +1,36 @@
+{
+  "case": "baseline",
+  "parameters": {
+    "name": "baseline"
+  },
+  "spatial": {
+    "resolution_m": 200,
+    "shape": [
+      120,
+      120
+    ],
+    "marine_cells": 7496,
+    "disconnected_water_excluded_cells": 472,
+    "assumed_channel_cells": 1458,
+    "nominal_supported_bathymetry_cells": 6038,
+    "boundary_cells": 218,
+    "classification": "coast-connected union of source water fractions; no elevation-only sea mask"
+  },
+  "nominal_coastal_mss_above_egm2008_m": 0.6541520398977596,
+  "coast_rp_design_level_m": 1.534,
+  "effective_model_design_peak_m": 2.381052040024792,
+  "slr_increment_m": 0.189,
+  "design": {
+    "shape": "compact cosine bell",
+    "surge_amplitude_m": 0.5770000000949949,
+    "surge_full_support_hours": 36,
+    "surge_peak_hours_from_start": 47.0,
+    "tide_phase_shift_hours": 0,
+    "initial_surge_m": 0.0,
+    "final_surge_m": 0.0,
+    "design_peak_m_above_slr_free_msl": 1.534,
+    "duration_is_prescribed_not_validated": true
+  },
+  "active_cells": 13921,
+  "config_sha256": "027909f06bfac7946ce9eacb9b057f1590f1215ac1cb6fa1b0b9a62640143c13"
+}

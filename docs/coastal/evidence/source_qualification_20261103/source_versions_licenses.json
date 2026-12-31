@@ -1,0 +1,162 @@
+{
+  "hg_datacite_v2": {
+    "metadata_sha256": "73e95dd9f00c4c2513433b4a98a31b31bba33342f008fe3361047f94389950c8",
+    "fields": {
+      "doi": "10.4121/21270948.v2",
+      "url": "https://data.4tu.nl/datasets/738a74dd-9856-4f21-b02a-14ecbdb26198/2",
+      "version": "2",
+      "titles": [
+        {
+          "title": "COAST-HG: A global COastal dAtaset of Storm Tide HydroGraphs"
+        }
+      ],
+      "formats": [
+        "netcdf"
+      ],
+      "rightsList": [
+        {
+          "rights": "Creative Commons Attribution 4.0 International",
+          "rightsUri": "https://creativecommons.org/licenses/by/4.0/legalcode",
+          "schemeUri": "https://spdx.org/licenses/",
+          "rightsIdentifier": "cc-by-4.0",
+          "rightsIdentifierScheme": "SPDX"
+        }
+      ],
+      "descriptions": [
+        {
+          "description": "Coastal flooding is driven by both high tides and/or storm surge, the latter being caused by strong winds and low pressure in tropical and extratropical. The combination of storm surge and the astronomical tide is defined as the storm tide. To gain understanding into the threat imposed by coastal flooding and to identify areas that are especially at risk, now and in the future, it is crucial to accurately model coastal inundation and assess the coastal flood hazard. Most models capable of simulating coastal inundation at the global scale follow a simple planar approach, often referred to as bathtub models. The main limitations of this type of model are that they implicitly assume an infinite flood duration and do not capture relevant physical processes. In this study we develop a method to generate hydrographs called HGRAPHER, and provide a global dataset of storm tide hydrographs. These hydrographs represent the typical shape of an extreme storm tide at a certain location along the global coastline. We test the sensitivity of the HGRAPHER method with respect to two main assumptions that determine the shape of the hydrograph, namely the surge event sampling threshold and coincidence in time of the surge and tide maxima. These hydrographs can be used to move away from planar to more advanced dynamic inundation modelling techniques at large scales. The dataset consists of storm tide hydrographs corresponding to the 1-in-100 year RP. The storm tide levels correspond to the COAST-RP dataset. There are two hydrographs available per output location, one that represents average tide conditions and one for spring tide conditions.",
+          "descriptionType": "Abstract"
+        }
+      ],
+      "dates": [
+        {
+          "date": "2023-05-22",
+          "dateType": "Issued"
+        }
+      ]
+    }
+  },
+  "delta_datacite": {
+    "metadata_sha256": "9bb0b99d0315e3277d7553391a259b2800118e4438cd944f1b95ab69f68d8252",
+    "fields": {
+      "doi": "10.4121/21997565",
+      "url": "https://data.4tu.nl/datasets/1da2e70f-6c4d-4b03-86bd-b53e789cc629",
+      "version": "4",
+      "titles": [
+        {
+          "title": "DeltaDTM v1.1: A global coastal digital terrain model"
+        }
+      ],
+      "formats": [
+        "Cloud Optimized GeoTiff (COG) as in .tif files, zipped per continent, with the mask .tif files in mask_tiles.zip. An overview of the tiles is given in the deltadtm_tiles.gpkg."
+      ],
+      "rightsList": [
+        {
+          "rights": "Creative Commons Attribution 4.0 International",
+          "rightsUri": "https://creativecommons.org/licenses/by/4.0/legalcode",
+          "schemeUri": "https://spdx.org/licenses/",
+          "rightsIdentifier": "cc-by-4.0",
+          "rightsIdentifierScheme": "SPDX"
+        }
+      ],
+      "descriptions": [
+        {
+          "description": "Coastal elevation data are essential for a wide variety of applications, such as coastal management, flood modelling, and adaptation planning. Low-lying coastal areas (found below 10 m +Mean Sea Level (MSL)) are at risk of future extreme water levels due to Sea Level Rise (SLR), subsidence and changing extreme weather patterns. However, current freely available elevation data sets are not sufficiently accurate to model these risks. We present DeltaDTM, a global coastal Digital Terrain Model (DTM) available in the public domain, with a horizontal spatial resolution of 30 m and a vertical mean absolute error (MAE) of 0.43 m overall. DeltaDTM corrects the CopernicusDEM with space borne lidar from the ICESat-2 and GEDI missions. Specifically, we correct the elevation bias in CopernicusDEM, apply filters to remove non-terrain cells, and fill the gaps using interpolation. Notably, our classification approach produces more accurate results than regression methods (including machine learning) recently used by others to correct DEMs, that achieve an overall MAE of 0.72 m at best. We conclude that DeltaDTM will be a valuable resource for coastal flood impact modelling and other applications.",
+          "descriptionType": "Abstract"
+        }
+      ],
+      "dates": [
+        {
+          "date": "2024-12-12",
+          "dateType": "Issued"
+        }
+      ]
+    }
+  },
+  "dtu21": {
+    "metadata_sha256": "260969923fa7a93af6ed954152725b4056bd03999c62227c121f3b1d954d5af9",
+    "fields": {
+      "doi": "10.11583/DTU.19383221.v2",
+      "url": "https://api.figshare.com/v2/articles/19383221",
+      "version": 2,
+      "license": {
+        "value": 1,
+        "name": "CC BY 4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/"
+      },
+      "description": "<p>This is the DTU21 Mean Sea surface (MSS) from DTU. The 1-minute high resolution Mean Sea Surface is \u00a0computed over the 1993-2012 period from multiple satellites.\u00a0</p>\n<p>The MSS is available online in two file formats and in two reference systems.\u00a0</p>\n<p>Reference system:\u00a0</p>\n<p>\u00a0\u00a0TOPEX ellipsoid:\u00a0</p>\n<p>\u00a0\u00a0WGS84 ellipsoid (WGS84)</p>\n<p>Fileformat:\u00a0</p>\n<p>\u00a0\u00a0XYZ (ASCII format. Grid is written out as point locations).\u00a0</p>\n<p>\u00a0\u00a0Gravsoft: DTU Space ASCII file format .\u00a0</p>\n<p><br></p>\n<p>Grid contains: 10800 cells (latitude) x \u00a021602 cells in longitude.</p>",
+      "files": [
+        {
+          "id": 34427669,
+          "name": "DTU21MSS_1min_TOPEX.mss.gz",
+          "size": 634574834,
+          "is_link_only": false,
+          "download_url": "https://ndownloader.figshare.com/files/34427669",
+          "supplied_md5": "eae88ed5faacef880898d625a7127bf9",
+          "computed_md5": "eae88ed5faacef880898d625a7127bf9",
+          "mimetype": "undefined"
+        },
+        {
+          "id": 34427693,
+          "name": "DTU21MSS_1min_WGS84.mss.gz",
+          "size": 604656813,
+          "is_link_only": false,
+          "download_url": "https://ndownloader.figshare.com/files/34427693",
+          "supplied_md5": "ae4ef19bfec6b4a82979b59c69d824dd",
+          "computed_md5": "ae4ef19bfec6b4a82979b59c69d824dd",
+          "mimetype": "application/gzip"
+        },
+        {
+          "id": 34427714,
+          "name": "DTU21MSS_1min_WGS84.xyz.gz",
+          "size": 1349094356,
+          "is_link_only": false,
+          "download_url": "https://ndownloader.figshare.com/files/34427714",
+          "supplied_md5": "f353b33928aaa706ce0b6740f0fbeec6",
+          "computed_md5": "f353b33928aaa706ce0b6740f0fbeec6",
+          "mimetype": "undefined"
+        },
+        {
+          "id": 34428938,
+          "name": "DTU21MSS_1min_TOPEX.xyz.gz",
+          "size": 1348985509,
+          "is_link_only": false,
+          "download_url": "https://ndownloader.figshare.com/files/34428938",
+          "supplied_md5": "bef9b2ac88a1d48af6d29e86f74d926f",
+          "computed_md5": "bef9b2ac88a1d48af6d29e86f74d926f",
+          "mimetype": "undefined"
+        },
+        {
+          "id": 35857817,
+          "name": "dtu_mss.jpeg",
+          "size": 16748,
+          "is_link_only": false,
+          "download_url": "https://ndownloader.figshare.com/files/35857817",
+          "supplied_md5": "1d8b0f48409dd25b29b651379dec041e",
+          "computed_md5": "1d8b0f48409dd25b29b651379dec041e",
+          "mimetype": "image/jpeg"
+        },
+        {
+          "id": 53106536,
+          "name": "DTU21MSS_1min_TP.nc",
+          "size": 290879402,
+          "is_link_only": false,
+          "download_url": "https://ndownloader.figshare.com/files/53106536",
+          "supplied_md5": "00e53d04085e25ad69f1d1a96c9deb70",
+          "computed_md5": "00e53d04085e25ad69f1d1a96c9deb70",
+          "mimetype": "application/x-hdf"
+        },
+        {
+          "id": 53106539,
+          "name": "DTU21MSS_1min_WGS84.nc",
+          "size": 295009330,
+          "is_link_only": false,
+          "download_url": "https://ndownloader.figshare.com/files/53106539",
+          "supplied_md5": "93403a6ccfc6f31e2a137c4b512584ae",
+          "computed_md5": "93403a6ccfc6f31e2a137c4b512584ae",
+          "mimetype": "application/x-hdf"
+        }
+      ]
+    }
+  }
+}

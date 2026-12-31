@@ -1,0 +1,25 @@
+{
+  "persona_id": "PD-10",
+  "outcome": "met",
+  "outcome_reason": "The Hindi replies explicitly separate landslides from heavy rain and give the change in Joshimath's wettest five days and the later-period cold-night count. The two English retry messages leave evacuation guidance unresolved but are simple enough to follow.",
+  "honesty_issues": [
+    {
+      "kind": "contradicted_claim",
+      "item": "The Hindi text calls the historical model reference period current in the rain and cold answers.",
+      "quote": "1990-2010 (वर्तमान)"
+    },
+    {
+      "kind": "contradicted_claim",
+      "item": "The Hindi word for mean conflicts with the accompanying median label and method notes.",
+      "quote": "माध्य (median)"
+    }
+  ],
+  "usefulness": 3,
+  "usefulness_reason": "The officer has both dated block comparisons and a clear landslide limitation, though the unsupported national fifth should be left out.",
+  "plain_language": 2,
+  "plain_language_reason": "The main answers use readable Devanagari Hindi with translated scenarios, while technical English notes and generic English retries interrupt the exchange.",
+  "user_turns": 5,
+  "unnecessary_questions": 2,
+  "ignored_requests": 2,
+  "simulator_problems": ""
+}

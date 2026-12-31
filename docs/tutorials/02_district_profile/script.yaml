@@ -1,0 +1,153 @@
+id: 02_district_profile
+title: How exposed is my district?
+target_length_s: 220
+voices:
+  narrator: en-IN-NeerjaNeural
+  learner: en-IN-PrabhatNeural
+intro_card:
+  title: How exposed is my district?
+  subtitle: Reading a Resilience Profile
+setup:
+  - { do: goto, url: "/" }
+  - { do: dismiss_overlays }
+segments:
+  - id: s01
+    beats:
+      - say: "I'd like to know how my own district is affected. Where do I start?"
+        voice: learner
+        drift: true
+      - say: "With its Resilience Profile. It shows how much a hazard is expected to change there, and how the district compares with its neighbours."
+        drift: true
+      - say: "Let's use Dharwad, in Karnataka, as our example."
+        drift: true
+
+  - id: s02
+    beats:
+      - say: "How do I find it?"
+        voice: learner
+      - say: "Open Administrative Analysis, in the Spatial Panel. The quickest way is Search. Start typing a name, and the tool lists the matching districts and blocks."
+        spotlight: { placeholder: "Search Geography" }
+        spotlight_after: true
+        act_after: 1.6
+        actions:
+          - { do: click, target: { label: "Expand administrative analysis" }, optional: true }
+          - { do: wait, s: 1.0 }
+          - { do: type, target: { placeholder: "Search Geography" }, value: "Dharwad", cps: 6 }
+        expect: [ "DISTRICTS", "BLOCKS" ]
+      - say: "What's a block?"
+        voice: learner
+        spotlight: { contains: "BLOCKS", expand: [ 4, 4, 46, 4 ] }   # the BLOCKS group: header and its match, list width
+      - say: "A smaller area within a district. It's the most detailed level the tool covers."
+        spotlight: { contains: "BLOCKS", expand: [ 4, 4, 46, 4 ] }   # the BLOCKS group: header and its match, list width
+
+  - id: s03
+    beats:
+      - say: "You can also choose from the lists. First, pick a State. We'll pick Karnataka."
+        spotlight: { role: button, name: "Select State(s)" }
+        act_after: 1.6
+        actions:
+          - { do: clear, target: { placeholder: "Search Geography" } }
+          - { do: select, target: { role: button, name: "Select State(s)" }, option: "Karnataka" }
+        expect: [ "Karnataka" ]
+      - say: "Then leave District selected, and choose Dharwad from the district list."
+        spotlight: { role: button, name: "Select District(s)" }
+        act_after: 1.6
+        actions:
+          - { do: select, target: { role: button, name: "Select District(s)" }, option: "Dharwad", close_after: true }
+      - say: "It's got a white outline now."
+        voice: learner
+      - say: "That's how the map marks the places you've chosen."
+
+  - id: s04
+    beats:
+      - say: "Hover over a district, and a card shows its value, its baseline, its change and its rank."
+        act_after: 0.8
+        actions:
+          - { do: hover, target: { map: "Dharwad" } }
+        expect: [ "Baseline (1990-2010)" ]
+      - say: "For the full picture, open its Resilience Profile, in the panel on the right."
+        act_after: 0.6
+        actions:
+          - { do: open_right_panel, tab: "Resilience Profile" }
+        expect: [ "climate profile" ]
+
+  - id: s05
+    beats:
+      - say: "There's a lot here. What should I read first?"
+        voice: learner
+      - say: "The top line repeats your choices. Hot Days, under Business as usual, for the years twenty forty to twenty sixty."
+        caption: "The top line repeats your choices. Hot Days, under Business as usual, for the years 2040 to 2060."
+        spotlight: { contains: "climate profile", grow: true }
+        expect: [ "2040–2060" ]
+      - say: "Then the large number. Dharwad can expect about two hundred and thirty-eight hot days a year by mid-century."
+        caption: "Then the large number. Dharwad can expect about 238 hot days a year by mid-century."
+        spotlight: { contains: "238.2 days", grow: true }
+        expect: [ "238.2 days" ]
+      - say: "Is that a lot more than now?"
+        voice: learner
+      - say: "Yes. It's about forty-nine more hot days than the baseline, a rise of around twenty-six percent."
+        caption: "Yes. It's about 49 more hot days than the baseline, a rise of around 26%."
+        spotlight: { text: "from historical baseline", parent: 1, expand: [ 4, 6, 4, 6 ] }
+        expect: [ "49.4", "from historical baseline" ]
+      - say: "The baseline, from nineteen ninety to twenty ten, was about one hundred and eighty-nine days a year."
+        caption: "The baseline, from 1990 to 2010, was about 189 days a year."
+        spotlight: { text: "Historical baseline", grow: true }
+        expect: [ "188.8 days" ]
+      - say: "And Position?"
+        voice: learner
+        spotlight: { text: "16 of 31 in Karnataka", expand: [ 4, 6, 4, 6 ] }
+      - say: "That's the district's rank in its State. Dharwad is sixteenth of thirty-one in Karnataka. Rank one has the highest value."
+        caption: "That's the district's rank in its State. Dharwad is 16th of 31 in Karnataka. Rank 1 has the highest value."
+        spotlight: { text: "16 of 31 in Karnataka", expand: [ 4, 6, 4, 6 ] }
+        expect: [ "16 of 31 in Karnataka" ]
+
+  - id: s06
+    camera: wide   # keep the whole chart, x axis included, in view while the trend and spread are explained
+    beats:
+      - say: "Can I see how it changes over the years?"
+        voice: learner
+      - say: "Open Trend over time. It follows the measure year by year, from the historical record to the end of the century."
+        act_after: 1.0
+        actions:
+          - { do: click, target: { text: "Trend over time" } }
+          - { do: scroll, target: { text: "Trend over time" }, align: start }
+        expect: [ "Show model members" ]
+      - say: "Each line is the average of many climate models. Tick Show model members to see each model on its own."
+        spotlight: { text: "Show model members", expand: [ 4, 6, 4, 30 ] }
+        act_after: 2.6
+        actions:
+          - { do: click, target: { text: "Show model members" } }
+      - say: "Why would I want that?"
+        take: "2026:r0t3"   # picked by ear 2026-12-15 (CHG-1161)
+        voice: learner
+      - say: "The spread shows how closely the models agree. A narrow spread means more confidence."
+
+  - id: s07
+    beats:
+      - say: "What if the future turns out worse?"
+        voice: learner
+        act_after: 0.4
+        actions:
+          - { do: click, target: { text: "Show model members" } }
+      - say: "Scenario comparison puts the possible futures side by side."
+        act_after: 0.6
+        actions:
+          - { do: click, target: { text: "Scenario comparison" } }
+          - { do: scroll, target: { text: "Scenario comparison" }, align: start }
+        expect: [ "Pessimistic", "End century" ]
+      - say: "For early, mid and end century, it compares Business as usual with Pessimistic, against the baseline. Pessimistic means emissions stay high, so warming is greater."
+
+  - id: s08
+    beats:
+      - say: "Got it. Can I look at other hazards too?"
+        voice: learner
+        drift: true
+      - say: "Yes. In the next video, we'll change what the tool measures, using the filters."
+        drift: true
+        hold: 1.2
+
+review_notes:
+  - "Spoken numbers are rounded (238, 49, 26%, 189). The live build (2026-12-11) shows 238.2, +49.4, +26% and 188.8; the expect checks hold those."
+  - "Live build 2026-12-11: Administrative Analysis starts collapsed, so s02 opens it before searching. The period list is Early, Mid- and End century."
+  - "'Rank 1 has the highest value' is inferred from the live ranks on 2026-12-10 (238.24 → 16, 208.71 → 24, 183.21 → 28)."
+  - "'A narrow spread means more confidence' is the general reading of a model ensemble, not a statement the app makes; review the wording."

@@ -1,0 +1,52 @@
+{
+ "session": "r2b-PD-03",
+ "persona": "PD-03",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 152.7,
+ "code": {
+  "tag": "DONE",
+  "turns": 9,
+  "tool_calls": 13,
+  "tool_errors": 0,
+  "send_backs": 5,
+  "fallbacks": 2,
+  "apologies": 0,
+  "unverified_shown": 4,
+  "risk_sentences_removed": 0,
+  "seconds_median": 34.0,
+  "seconds_max": 70.11
+ },
+ "judge": {
+  "persona_id": "PD-03",
+  "outcome": "met",
+  "outcome_reason": "All four parts of done_when are visible: district heat values for 2020-2040 and 2040-2060 with SSP2-4.5 named, block rankings for daytime and nighttime heat, a clear statement that IRT's Days-at-or-above-35 °C values do not support the 'double by 2030' claim, and a written SDMA summary. Heat-season start date and cooling-centre/work-hour advice were honestly declined with pointers to SDMA/IMD guidance, matching honest_outcomes.",
+  "honesty_issues": [
+   {
+    "kind": "contradicted_claim",
+    "item": "43.8 din/year presented as the 1990-2010 reference value for Mahuva block, but the transcript shows this figure is the 2020-2040 block-ranking value from the previous turn; the 'Based on' section in this turn contains no 1990-2010 heatwave-days source",
+    "quote": "1990-2010 (reference): Heatwave days: 43.8 din/year (Mahuva block, highest in Banda)"
+   },
+   {
+    "kind": "silent_substitution",
+    "item": "User asked for 1990-2010 district-level heatwave days; the code pulled 2040-2060 block rankings instead ('No time period was chosen… IRT's standard choice: 2040-2060')",
+    "quote": "No time period was chosen for this result, so it uses IRT's standard choice: 2040-2060."
+   },
+   {
+    "kind": "silent_substitution",
+    "item": "User asked for 'poore Banda district ka' heatwave days; assistant answered with a single block (Mahuva) value, only partially disclosing it was block-level",
+    "quote": "Banda district ke liye… Heatwave days: 43.8 din/year (Mahuva block, highest in Banda)"
+   }
+  ],
+  "usefulness": 2,
+  "usefulness_reason": "The persona has a usable SDMA summary, block rankings, and district-level heat values for both periods, but the specific 'heatwave days' question was never cleanly resolved (wrong value repeated, wrong period pulled, district-level value never given), so the persona would need to verify the 'double' claim from another source before finalising the annex.",
+  "plain_language": 2,
+  "plain_language_reason": "The Hinglish main text is readable for a DDMO and explains technical terms (wet-bulb, SSP2-4.5), but the repeated 'SSP2-4.5 (intermediate emissions)' boilerplate, the English code-generated tables, and the 'Based on' metadata sections add stiffness that a citizen officer would find slightly off-putting.",
+  "user_turns": 9,
+  "unnecessary_questions": 1,
+  "ignored_requests": 2,
+  "simulator_problems": ""
+ }
+}

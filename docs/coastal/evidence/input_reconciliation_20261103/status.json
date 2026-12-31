@@ -1,0 +1,29 @@
+{
+  "change_id": "CHG-0795",
+  "created_utc": "2026-11-03T05:45:27.866930+00:00",
+  "snapshot": "GIT:add_flood_depth@6dc79e5",
+  "terrain_alternative_retrieved": true,
+  "hydrograph_retrieved": false,
+  "reference_reconciliation_finalized": false,
+  "channel_bed_treatment_finalized": false,
+  "channel_support_screening_complete": true,
+  "model_ready": false,
+  "model_executed": false,
+  "source": "GEDTM30 v1.2 direct provider COGs; DeltaDTM remains unavailable",
+  "checks_passed": 15,
+  "evidence_hashes": {
+    "altimetry_epoch_diagnostic.json": "02c898514027a95f479dc96c969d37fe3879ea54a2d9b043ae4d03e8befd927d",
+    "channel_support_screening.tif": "0161786a80db6c015258546270da30cc520c5cff5db72efb995e901ca4d8f864",
+    "continuation_checks.json": "e8bf73792bc7329b6cfe506aed853bfc00139c0f6941395885ad31225a1bfe0e",
+    "gauge_baseline_diagnostic.json": "6e64c958983950300fb152384957f3ab563dd93bc227cef0f381c192ddd82879",
+    "gedtm30_inspection.json": "c29847134c3be974ebc43e55df3761519fe49a7fc46af7ccec0e6767056c7179",
+    "gedtm_mask_inspection.json": "eba14414aabb8f610cdef42a815b083b28b1cfd97b133c494daf6f407f05e3c7",
+    "hydrograph_download_manifest.json": "12e37ad520a31cd71511e8b67ce7ec93550d623b13bd8f52fdc6792e4250ede5",
+    "routes.json": "9780f85663dffeca14fda0d7a5cc620d88e2183ccde7abff19b62bfe358898ca",
+    "terrain-channel-review.png": "43ae3ffdc42baf534c18c4da0ed3de0adc2da6c1ab8acee0a195ed51bacaefa2",
+    "terrain_channel_diagnostic.json": "7f7d6aae0e8cc0c8822ac1b90577ffa0d0e775986fd3700bb4d18494b4cda3ba",
+    "terrain_provider_record.json": "d59410705c13d9eb63a4acec96b0e0085907c24eb6ea78123823aa49297bf065"
+  },
+  "retained_working_data": "scratch/coastal/paradip_sources_20261103",
+  "note": "Existing model configuration/scientific audit untouched. No synthetic forcing or invented channel depth supplied."
+}

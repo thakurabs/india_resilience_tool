@@ -1,0 +1,50 @@
+{
+  "url": "https://zenodo.org/records/6382554/files/ar6-regional-confidence.zip?download=1",
+  "checked_utc": "2026-11-03T04:33:19.302697+00:00",
+  "archive_bytes": 9243771601,
+  "ssp585_total": [
+    {
+      "name": "ar6-regional-confidence/regional/confidence_output_files/low_confidence/ssp585/total_ssp585_low_confidence_rates.nc",
+      "size": 97270957,
+      "compressed_size": 95705928
+    },
+    {
+      "name": "ar6-regional-confidence/regional/confidence_output_files/low_confidence/ssp585/total_ssp585_low_confidence_values.nc",
+      "size": 174702935,
+      "compressed_size": 173437726
+    },
+    {
+      "name": "ar6-regional-confidence/regional/confidence_output_files/medium_confidence/ssp585/total_ssp585_medium_confidence_rates.nc",
+      "size": 40854540,
+      "compressed_size": 39900678
+    },
+    {
+      "name": "ar6-regional-confidence/regional/confidence_output_files/medium_confidence/ssp585/total_ssp585_medium_confidence_values.nc",
+      "size": 74968632,
+      "compressed_size": 73773939
+    }
+  ],
+  "range_bytes_received": 40904,
+  "range_requests": [
+    [
+      9243771579,
+      9243771600,
+      "aa118b92fabe76d2080c949db316e43f2ef9ae495c17f0dfad3690fc6f92dfa3"
+    ],
+    [
+      9243771559,
+      9243771578,
+      "18459bef3b740edd9aad7d03a8a34fb66e8b643d2f5aa5a7010438d5bca202fd"
+    ],
+    [
+      9243771503,
+      9243771558,
+      "f40b2f7547670aa99a4266a40efbbfa7f84f972b25afc17a13ae95a3227f3da3"
+    ],
+    [
+      9243730697,
+      9243771502,
+      "fc33c0d0426a8f0ec01ab906c6da8edf53e08cfda60bae25344f3bf590177420"
+    ]
+  ]
+}

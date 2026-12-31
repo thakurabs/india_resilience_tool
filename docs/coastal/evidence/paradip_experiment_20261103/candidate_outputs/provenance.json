@@ -1,0 +1,46 @@
+{
+  "source_output_directory": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_completed_20261103_v3/grid_100m/run/outputs",
+  "source_provenance_sha256": "13b6c38b525836af6fa2810e18943a661267163b42ba8a6738b30f225cef5cb5",
+  "source_case": "grid_100m",
+  "source_output_hashes": {
+    "max_depth_m.tif": "1e932a6e7c03d1eeef617045a143f7804a774ca724f0ce4741deee1b01584792",
+    "inundation_extent.tif": "86d92fc09d6ab5a49fed2bb539880bd48d3b5caf125af650ccc2058b3f22abe5",
+    "depth_validity.tif": "c28b27de560c958eebbdcf451fd94db12b5d59a8608f2e9c6d916fe55c26c909",
+    "blocks.csv": "075e0cc97432d4109e403495aa3c2da3b505511ac4b702b65f28fa3ac4ea0fee",
+    "districts.csv": "539dd2ebacfd39d88f180af75546c93853dfdc97a7ae279fb432111360d7cc84"
+  },
+  "quality_flags": [
+    "PILOT_NOT_OBSERVATIONALLY_VALIDATED",
+    "ASSUMED_CHANNEL_BED",
+    "NOMINAL_GEBCO_MSL",
+    "UNIFORM_COASTAL_BOUNDARY",
+    "PRESCRIBED_SURGE_SHAPE",
+    "COASTAL_TERRAIN_NOT_LOCALLY_VALIDATED",
+    "COARSE_GRID_CHANNEL_REPRESENTATION",
+    "UNRESOLVED_VERTICAL_REFERENCE_SENSITIVITY_ONLY",
+    "SHALLOW_SOLVER_MAXIMA_CENSORED_NODATA",
+    "GRID_NOT_CONVERGED"
+  ],
+  "convergence_assessment": {
+    "grid_100m": {
+      "absolute_change_pct": 46.068249258160236,
+      "predeclared_limit_pct": 10,
+      "within_limit": false
+    },
+    "envelope_20km": {
+      "absolute_change_pct": 3.857566765578635,
+      "predeclared_limit_pct": 5,
+      "within_limit": true
+    }
+  },
+  "selection_rule": "finest tested grid, not an assertion of convergence",
+  "scientifically_validated": false,
+  "publication_ready": false,
+  "outputs": {
+    "max_depth_m.tif": "da058001b996d90bbaed6d3073ab03a8f7d1991046c103eef25d7bc07b998f53",
+    "inundation_extent.tif": "e59d9ae422983256b3ddb451292449fd2e62b990896005616b4827fe042ad558",
+    "depth_validity.tif": "a0df6c773f66ad7072fa199c7b08481c86ee883462a3f320fb8c9a52b7044a6d",
+    "blocks.csv": "51ca8a588ddcce43b5d97ae138f5c27aed92e7ff23832cd8eb3f0bb66d45759c",
+    "districts.csv": "be5264b53cf7adad3d4648f2a78c8c6965799a6d34c3854b77f468bd8d2ebc85"
+  }
+}

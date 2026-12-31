@@ -1,0 +1,93 @@
+{
+  "identity": {
+    "config_sha256": "50cab515629f26c6266d2933781ced7f20e9200819af8b51dc625539d51d8c1e",
+    "sources": {
+      "terrain": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_completed_20261103_v3/envelope_20km/inputs/terrain.tif",
+        "units": "m",
+        "source": "GEDTM30 v1.2 EGM2008 predicted land terrain (CC BY 4.0, https://zenodo.org/records/18887460); GEBCO2026 supported negative bathymetry; unsupported connected channel beds explicitly assumed 2/5/10 m below nominal DTU21 mean surface.",
+        "sha256": "d7f474590198a63d75f156f1696ea0f215007006f9aa7534c814218babf30056"
+      },
+      "roughness": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_completed_20261103_v3/envelope_20km/inputs/roughness.tif",
+        "units": "s m-1/3",
+        "source": "ESA WorldCover 2021 v200; official HydroMT-SFINCS 1.2.1 esa_worldcover_mapping.csv values, explicit configuration table; marine n=0.02 s m-1/3.",
+        "sha256": "68ac930d9a6229fca2aefde0a1b38675f5e70091f17cda9f4f9939b09fd45b41"
+      },
+      "marine": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_completed_20261103_v3/envelope_20km/inputs/marine.tif",
+        "source": "Coast-connected union of GEDTM provider water and ESA WorldCover water fractions >=0.25; disconnected water excluded; resolution dependence tested.",
+        "sha256": "6aae33f62920f10a04066c6b51878fb5f6195e82cbf23d07b6eb96315a305fd2"
+      },
+      "domain": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_completed_20261103_v3/envelope_20km/inputs/domain.geojson",
+        "source": "Physical coast-connected valid terrain below 15 m in a 24 km envelope, tested against 20 km; no administrative clipping.",
+        "sha256": "d2f03f5391f564e97f9587f21d8e238d5d7e27762011e8c7a671ebff70cbf5d5"
+      },
+      "boundary": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_completed_20261103_v3/envelope_20km/inputs/boundary.geojson",
+        "source": "All supported negative-bathymetry marine perimeter cells; uniform small-domain forcing from station18320, no rainfall or river-discharge contribution.",
+        "sha256": "1cce39122b0dcae4c77a58ec4cd8ed8e335b2ce81ea4f7589d11ab29b9998688"
+      },
+      "hydrograph": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_completed_20261103_v3/envelope_20km/inputs/hydrograph.csv",
+        "source": "COAST-RP author table from https://github.com/jobdullaart/HGRAPHER/tree/629ef2850b8371d0bfe862bbbf0bbef2d62cf2a1 plus CDS tidal decomposition and prescribed compact cosine surge, 18/36/72-hour support and phase sensitivity; not COAST-HG reproduction.",
+        "sha256": "a1ccbf4f952c0663be9ca836b3dbbc476437748c83225b68d27acfbe13d733b2"
+      },
+      "slr": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/source_qualification_20261103/paradip_ar6_adapter_all_quantiles.csv",
+        "source": "NASA/IPCC AR6 total regional SSP585 medium confidence; location1161, median2050=189 mm above1995\u20132014; exact adapter CSV, no extrapolation.",
+        "sha256": "2f004603fe0bc0a4b20e01dc680b81c6e7d95e14abbae0bd8931dfcdf3894d06"
+      },
+      "blocks": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_completed_20261103_v3/blocks.geojson",
+        "source": "IRT canonical LGD block polygons intersecting the physical model envelope; full polygons and IDs retained, partial coverage flagged.",
+        "sha256": "03bdf8984303d7d262426a18bf9e95d281fae5ebb1c4966bc2fb39a63bbe0911"
+      },
+      "districts": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_completed_20261103_v3/districts.geojson",
+        "source": "IRT canonical LGD districts; direct raster intersection statistics on full polygons, partial coverage flagged.",
+        "sha256": "092e8fc2f46d2029b2c0fd1b3b9e94aea8431536d8c21d378291d7b32b4d7616"
+      }
+    }
+  },
+  "prepared_sha256": "39a6df3ccb24d0cba9869c2bd35130d3aef2363e0f7b87d01a6d67f1e254b174",
+  "executed_sha256": "17b92635ba2f7320d12d97f8f69acf57d79d378f6430d0e9359360265f7a4ceb",
+  "steps": [
+    "maximum of all zsmax intervals minus model bed; clip at zero",
+    "exclude existing marine and inactive cells",
+    "COG export",
+    "exact pixel intersection weighted statistics independently at both admin levels"
+  ],
+  "units": "m",
+  "inundation_rule": "depth >= 0.1 m",
+  "area_method": "projected grid m2; exact polygon/pixel intersection",
+  "quantile_method": "area-weighted inverse empirical CDF",
+  "scientifically_validated": false,
+  "quality_flags": [
+    "PILOT_NOT_OBSERVATIONALLY_VALIDATED",
+    "ASSUMED_CHANNEL_BED",
+    "NOMINAL_GEBCO_MSL",
+    "UNIFORM_COASTAL_BOUNDARY",
+    "PRESCRIBED_SURGE_SHAPE",
+    "COASTAL_TERRAIN_NOT_LOCALLY_VALIDATED",
+    "COARSE_GRID_CHANNEL_REPRESENTATION",
+    "UNRESOLVED_VERTICAL_REFERENCE_SENSITIVITY_ONLY",
+    "SHALLOW_SOLVER_MAXIMA_CENSORED_NODATA"
+  ],
+  "reference_status": "unresolved_sensitivity",
+  "solver_depth_numerics": {
+    "tolerance_m": 0.001,
+    "negative_samples": 3,
+    "minimum_raw_depth_m": -5.3061408834764734e-05,
+    "shallow_censored_land_cells": 23,
+    "censored_depth_upper_bound_m": 0.009999999776482582
+  },
+  "outputs": {
+    "max_depth_m.tif": "3ed882d2eb37e2a1b0c7e02a39495fd6e7e8d5c8f67868c6d798184f31fecce0",
+    "inundation_extent.tif": "254f9f9a68b08dd18aedda31e9ee02b065f8dfdc929b9f13e13c22c537e67c09",
+    "depth_validity.tif": "37436ed1d0c0ea7d464bafcc0a6d3bc6357c5f03319e831c52b06f21e0a229d7",
+    "blocks.csv": "a7b1f4b90c41d4d02687300e91a50cf71a85580dc827d778c5abd56fb4e46006",
+    "districts.csv": "cd251e0736af89423845e23d8c2df61caf2f207c33e76d01974215825bc3ccb7"
+  }
+}

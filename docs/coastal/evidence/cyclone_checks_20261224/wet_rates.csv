@@ -1,0 +1,19 @@
+storm,area,estimate,land_km2,new_water_km2,land_covered_pct,new_water_inside_pct,wet_rate_inside_pct,wet_rate_outside_pct
+Amphan,All,yearly high water,4382,471,64.4,85.4,14.2,4.4
+Amphan,All,lower,4382,471,76.3,90.1,12.7,4.5
+Amphan,All,upper,4382,471,87.3,93.9,11.6,5.1
+Amphan,All except Balasore,yearly high water,3662,341,66.7,90.4,12.6,2.7
+Amphan,All except Balasore,lower,3662,341,78.5,94.6,11.2,2.3
+Amphan,All except Balasore,upper,3662,341,89.8,98.0,10.2,1.8
+Amphan,Balasore,yearly high water,720,129,52.6,71.9,24.6,10.6
+Amphan,Balasore,lower,720,129,65.6,78.2,21.4,11.4
+Amphan,Balasore,upper,720,129,74.4,83.3,20.1,11.7
+Yaas 29 May,All,yearly high water,3668,657,75.6,89.9,21.3,7.4
+Yaas 29 May,All,lower,3668,657,87.3,97.3,20.0,3.8
+Yaas 29 May,All,upper,3668,657,93.0,98.6,19.0,3.5
+Yaas 29 May,All except Balasore,yearly high water,2842,563,81.9,93.4,22.6,7.2
+Yaas 29 May,All except Balasore,lower,2842,563,93.5,99.5,21.1,1.4
+Yaas 29 May,All except Balasore,upper,2842,563,98.4,100.0,20.1,0.3
+Yaas 29 May,Balasore,yearly high water,826,94,53.7,68.6,14.5,7.7
+Yaas 29 May,Balasore,lower,826,94,66.1,83.7,14.4,5.5
+Yaas 29 May,Balasore,upper,826,94,74.5,90.5,13.8,4.2

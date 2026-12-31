@@ -1,0 +1,7 @@
+case,output_status,condition,domain_width_m,effective_peak_m,roi_valid_land_m2,roi_inundated_m2,wet_land_domain_edge_cells
+high_level_24km,VERIFIED,high_level,24000,4.658052040024792,95730000.0,70530000.0,171.0
+delta_rp100_24km,VERIFIED,delta_rp100,24000,2.192052040024792,94870000.0,27760000.0,5.0
+high_level_32km,VERIFIED,high_level,32000,4.658052040024792,95950000.0,69290000.0,154.0
+high_level_40km,VERIFIED,high_level,40000,4.658052040024792,95970000.0,68850000.0,144.0
+delta_rp100_32km,REJECTED,delta_rp100,32000,,,,
+delta_rp100_40km,VERIFIED,delta_rp100,40000,2.192052040024792,94650000.0,17620000.0,85.0

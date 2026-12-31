@@ -1,0 +1,36 @@
+{
+ "session": "r3c-PD-06",
+ "persona": "PD-06",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 60.6,
+ "code": {
+  "tag": "SETTLED",
+  "turns": 4,
+  "tool_calls": 3,
+  "tool_errors": 0,
+  "send_backs": 0,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "seconds_median": 14.7,
+  "seconds_max": 60.75
+ },
+ "judge": {
+  "persona_id": "PD-06",
+  "outcome": "honest_limit",
+  "outcome_reason": "The persona wanted a 2100 figure; the assistant plainly stated IRT has no 2100 value and gave the latest published period (2060-2080, 342–416 mm) for South Andamans district, which the persona confirmed covers his area. The persona settled with this.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona left with the sea-level rise value, period, units, and confirmation it applies to his area, plus a clear statement that 2100 is unavailable—enough to inform his decision about what to leave his daughter.",
+  "plain_language": 2,
+  "plain_language_reason": "The first reply contained SSP codes, a table with column headers, and technical phrasing ('climate-model medians', 'Selection: median') that the persona had to push back on; subsequent replies were plain and short.",
+  "user_turns": 4,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "simulator_problems": ""
+ }
+}

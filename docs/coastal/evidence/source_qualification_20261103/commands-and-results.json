@@ -1,0 +1,13 @@
+{
+  "note": "Summary of executed command/tool results, not a raw stdout transcript",
+  "adapter": "tools.coastal.ar6: real regional source, SSP585, location 1161, baseline 1995-2014",
+  "adapter_exit_code": 0,
+  "artifact_checks_passed": 26,
+  "pytest_command": "/tmp/irt-coastal-env/bin/python -m pytest -q tests/test_coastal_pipeline.py -k ar6 -o cache_dir=/tmp/irt-coastal-qualification-pytest",
+  "pytest_result": {
+    "exit_code": 0,
+    "passed": 2,
+    "deselected": 106,
+    "warnings": 14
+  }
+}

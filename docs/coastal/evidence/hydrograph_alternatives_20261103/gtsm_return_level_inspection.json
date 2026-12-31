@@ -1,0 +1,133 @@
+{
+  "source_url": "https://zenodo.org/records/14671593",
+  "source_bytes": 9652424,
+  "sha256": "e366c79683438d03a48b23764f1159d5ed88845a459f625eeb787dff78cbd767",
+  "global_attributes": {
+    "Conventions": "CF-1.8",
+    "title": "Statistics of detrended still water level timeseries for GTSM-ERA5-E dataset (1950-2024)",
+    "history": "This is version 2 of the dataset",
+    "institution": "Deltares",
+    "source": "GTSMv3 forced with ERA5 climate reanalysis",
+    "comment": "",
+    "references": "DOI: 10.5281/zenodo.10671284, 10.24381/cds.a6d42d60",
+    "featureType": "point",
+    "id": "GTSM-ERA5-E_water_level_statistics",
+    "naming_authority": "https://deltares.nl/en",
+    "summary": "This dataset has been produced with the Global Tide and Surge Model (GTSM) version 3.0. GTSM was forced with wind speed and pressure fields from ERA5 climate reanalysis covering period 1950-2024. The timeseries at each output point globally were detrended to remove the effect of sea level rise (annual means subtracted from timeseries for each year) and statistics (quantiles and extreme values) were calculated. Extreme values were calculated using the POT-GPD method fitted with MLE, using 99th percentile as threshold. The vertical reference of the data is Mean Sea Level.",
+    "date_created": "2025-01-16 09:59:55.912341 UTC",
+    "date_modified": "",
+    "project": "Deltares Strategic Research Program",
+    "acknowledgment": "The development of this dataset was financed with Deltares Strategic Research Program.",
+    "contact": "natalia.aleksandrova@deltares.nl",
+    "license": "Creative Commons Attribution 4.0 International",
+    "keywords": "sea-level rise; climate change; water level; climate; tides; hydrography; global tide and surge model;",
+    "geospatial_lat_min": "-84.712",
+    "geospatial_lat_max": "83.65",
+    "geospatial_lon_min": "-179.985",
+    "geospatial_lon_max": "179.956",
+    "geospatial_lat_units": "degrees_north",
+    "geospatial_lat_resolution": "point",
+    "geospatial_lon_units": "degrees_east",
+    "geospatial_lon_resolution": "point",
+    "geospatial_vertical_min": "-5.457",
+    "geospatial_vertical_max": "9.133",
+    "geospatial_vertical_units": "m",
+    "geospatial_vertical_positive": "up",
+    "time_coverage_start": "1950-01-01",
+    "time_coverage_end": "2024-12-31"
+  },
+  "return_periods_years": [
+    1,
+    2,
+    5,
+    10,
+    25,
+    50,
+    75,
+    100
+  ],
+  "nearest_stations": [
+    {
+      "array_index": 18118,
+      "station_id": 18320,
+      "longitude": 86.70400000000001,
+      "latitude": 20.288,
+      "distance_to_study_centre_km": 5.977399862994901,
+      "rp100_m": 1.4297267104469114,
+      "rp100_p05_m": 1.3735808880476408,
+      "rp100_p95_m": 1.4482790035854234
+    },
+    {
+      "array_index": 16868,
+      "station_id": 16970,
+      "longitude": 86.587,
+      "latitude": 20.229,
+      "distance_to_study_centre_km": 7.998732584805668,
+      "rp100_m": 1.4051412766444646,
+      "rp100_p05_m": 1.3654873987703635,
+      "rp100_p95_m": 1.4227053480246326
+    },
+    {
+      "array_index": 16867,
+      "station_id": 16969,
+      "longitude": 86.792,
+      "latitude": 20.347,
+      "distance_to_study_centre_km": 17.105242968094757,
+      "rp100_m": 1.4733340235809949,
+      "rp100_p05_m": 1.406901666066232,
+      "rp100_p95_m": 1.4909309947676108
+    },
+    {
+      "array_index": 16869,
+      "station_id": 16971,
+      "longitude": 86.44,
+      "latitude": 20.054000000000002,
+      "distance_to_study_centre_km": 32.517015024370906,
+      "rp100_m": 1.3597661218992851,
+      "rp100_p05_m": 1.3418252587212505,
+      "rp100_p95_m": 1.3784689974165112
+    },
+    {
+      "array_index": 16866,
+      "station_id": 16968,
+      "longitude": 86.821,
+      "latitude": 20.522000000000002,
+      "distance_to_study_centre_km": 33.208662067664754,
+      "rp100_m": 1.5726435974225708,
+      "rp100_p05_m": 1.5003474134472965,
+      "rp100_p95_m": 1.5875893386579318
+    },
+    {
+      "array_index": 16870,
+      "station_id": 16972,
+      "longitude": 86.265,
+      "latitude": 19.907,
+      "distance_to_study_centre_km": 56.97119141019798,
+      "rp100_m": 1.3116252555002283,
+      "rp100_p05_m": 1.291852736296246,
+      "rp100_p95_m": 1.3266455150293106
+    },
+    {
+      "array_index": 16865,
+      "station_id": 16967,
+      "longitude": 86.997,
+      "latitude": 20.669,
+      "distance_to_study_centre_km": 57.228539974630884,
+      "rp100_m": 1.7564569696349213,
+      "rp100_p05_m": 1.6829777060300208,
+      "rp100_p95_m": 1.7776705421634442
+    },
+    {
+      "array_index": 18116,
+      "station_id": 18318,
+      "longitude": 86.938,
+      "latitude": 20.757,
+      "distance_to_study_centre_km": 61.90341008414499,
+      "rp100_m": 2.0266057907589,
+      "rp100_p05_m": 1.963451799376361,
+      "rp100_p95_m": 2.0470070396703703
+    }
+  ],
+  "hydrograph_present": false,
+  "adopted_forcing": false
+}

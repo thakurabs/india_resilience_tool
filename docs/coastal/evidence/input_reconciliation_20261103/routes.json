@@ -1,0 +1,42 @@
+[
+  {
+    "name": "4tu_https",
+    "url": "https://data.4tu.nl/v2/articles/738a74dd-9856-4f21-b02a-14ecbdb26198/files",
+    "checked_utc": "2026-11-03T05:09:43.368182+00:00",
+    "error": "HTTPSConnectionPool(host='data.4tu.nl', port=443): Max retries exceeded with url: /v2/articles/738a74dd-9856-4f21-b02a-14ecbdb26198/files (Caused by ConnectTimeoutError(<urllib3.connection.HTTPSConnection object at 0x76a98cd35dd0>, 'Connection to data.4tu.nl timed out. (connect timeout=5)'))"
+  },
+  {
+    "name": "4tu_http",
+    "url": "http://data.4tu.nl/v2/articles/738a74dd-9856-4f21-b02a-14ecbdb26198/files",
+    "checked_utc": "2026-11-03T05:09:43.368792+00:00",
+    "error": "HTTPConnectionPool(host='data.4tu.nl', port=80): Max retries exceeded with url: /v2/articles/738a74dd-9856-4f21-b02a-14ecbdb26198/files (Caused by ConnectTimeoutError(<urllib3.connection.HTTPConnection object at 0x76a98cd35010>, 'Connection to data.4tu.nl timed out. (connect timeout=5)'))"
+  },
+  {
+    "name": "4tu_next",
+    "url": "https://next.data.4tu.nl/v2/articles/738a74dd-9856-4f21-b02a-14ecbdb26198/files",
+    "checked_utc": "2026-11-03T05:09:43.369477+00:00",
+    "error": "HTTPSConnectionPool(host='next.data.4tu.nl', port=443): Max retries exceeded with url: /v2/articles/738a74dd-9856-4f21-b02a-14ecbdb26198/files (Caused by ConnectTimeoutError(<urllib3.connection.HTTPSConnection object at 0x76a98cd46210>, 'Connection to next.data.4tu.nl timed out. (connect timeout=5)'))"
+  },
+  {
+    "name": "4tu_v3",
+    "url": "https://data.4tu.nl/v3/datasets/738a74dd-9856-4f21-b02a-14ecbdb26198",
+    "checked_utc": "2026-11-03T05:09:43.369933+00:00",
+    "error": "HTTPSConnectionPool(host='data.4tu.nl', port=443): Max retries exceeded with url: /v3/datasets/738a74dd-9856-4f21-b02a-14ecbdb26198 (Caused by ConnectTimeoutError(<urllib3.connection.HTTPSConnection object at 0x76a98cd47090>, 'Connection to data.4tu.nl timed out. (connect timeout=5)'))"
+  },
+  {
+    "name": "4tu_reader_proxy",
+    "url": "https://r.jina.ai/https://data.4tu.nl/v2/articles/738a74dd-9856-4f21-b02a-14ecbdb26198/files",
+    "checked_utc": "2026-11-03T05:09:43.370981+00:00",
+    "error": "HTTPSConnectionPool(host='r.jina.ai', port=443): Read timed out. (read timeout=12)"
+  },
+  {
+    "name": "public_dns",
+    "url": "https://dns.google/resolve?name=data.4tu.nl&type=A",
+    "checked_utc": "2026-11-03T05:09:43.375156+00:00",
+    "status": 200,
+    "final_url": "https://dns.google/resolve?name=data.4tu.nl&type=A",
+    "bytes": 230,
+    "sha256": "fbb03cb8400084f74cb9bf49e4c657a9d3a84ef4d4488692e80a94bd7a33a852",
+    "content_type": "application/json; charset=UTF-8"
+  }
+]

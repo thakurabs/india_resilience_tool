@@ -1,0 +1,18 @@
+Processing rp100_no_slr
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+Completed rp100_no_slr in 58.3s
+Processing tide_only_no_slr
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+Completed tide_only_no_slr in 55.9s
+Processing rp1_no_slr
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+Completed rp1_no_slr in 55.5s

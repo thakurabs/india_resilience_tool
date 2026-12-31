@@ -1,0 +1,36 @@
+{
+ "session": "r4b-PD-12",
+ "persona": "PD-12",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 53.5,
+ "code": {
+  "tag": "DONE",
+  "turns": 5,
+  "tool_calls": 4,
+  "tool_errors": 0,
+  "send_backs": 3,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 3,
+  "seconds_median": 55.9,
+  "seconds_max": 95.06
+ },
+ "judge": {
+  "persona_id": "PD-12",
+  "outcome": "met",
+  "outcome_reason": "Place identified as Pusad block, Yavatmal; persona received a future change in the longest dry-spell measure (117.6 → 114.5 days) and a rainfall measure (wettest 5 days, 141.1 → 151.9 mm) in simple Hinglish, plus a year-to-year variability measure. All parts of done_when are visible.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona left with concrete numbers for his block, a clear explanation of what IRT can and cannot show (July-August gaps, crop choice, insurance), and practical next steps (kisan kendra, PMFBY website, Kisan Call Centre) for each gap.",
+  "plain_language": 2,
+  "plain_language_reason": "The conversational text is natural Hinglish with units, periods in words, and technical terms explained, but the appended 'Based on' sections contain unexplained terms (CMIP6, wet-bulb, 1-in-100-year flood) and raw column-name tables that a citizen would struggle with.",
+  "user_turns": 6,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "simulator_problems": ""
+ }
+}

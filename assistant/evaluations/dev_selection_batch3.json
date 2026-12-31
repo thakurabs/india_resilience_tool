@@ -1,0 +1,77 @@
+{
+ "status": "APPROVED labels (approved 2026-12-04 as probe questions). Development set: iterate freely.",
+ "today_for_labels": "2026-12-04",
+ "rules": "As in dev_selection_batch1.json and dev_selection_batch2.json. Questions moved here from the paraphrase probe once their failure was used to change the code (EVALUATION_PROTOCOL.md).",
+ "questions": [
+  {
+   "id": "D301",
+   "category": "statistic",
+   "question": "If I go with the model halfway through the spread, how many hot nights a year should Tiruchirappalli expect during 2040-2060?",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods"
+   ],
+   "expect_metrics": [
+    "tasmin_tropical_nights_gt25",
+    "tasmin_tropical_nights_gt28"
+   ],
+   "expect_scenario": null,
+   "expect_period": [
+    "2040-2060"
+   ],
+   "expect_statistic": [
+    "median"
+   ],
+   "expect_comparison": null,
+   "concept": "hot_nights",
+   "notes": "The model in the middle of the range = median. (Former probe question P16, moved 2026-12-04: its failure was used to change the code in the CHG-1084 phase-1 follow-up.)"
+  },
+  {
+   "id": "D302",
+   "category": "follow_up",
+   "setup": [
+    "How many hot nights will Mysuru have by 2050?"
+   ],
+   "question": "And a generation after that?",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods"
+   ],
+   "expect_metrics": [
+    "tasmin_tropical_nights_gt25",
+    "tasmin_tropical_nights_gt28"
+   ],
+   "expect_scenario": null,
+   "expect_period": [
+    "2060-2080"
+   ],
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": "hot_nights",
+   "notes": "A generation after 2050 (about 25-30 years) -> 2060-2080; needs the earlier turn. (Former probe question P45, moved 2026-12-04: its failure was used to change the code in the CHG-1084 phase-1 follow-up.)"
+  },
+  {
+   "id": "D303",
+   "category": "follow_up",
+   "setup": [
+    "Which Bihar districts have the longest dry spells?"
+   ],
+   "question": "Same thing, but averaged over all the models.",
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "rank"
+   ],
+   "expect_metrics": [
+    "pr_consecutive_dry_days_lt1mm"
+   ],
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": [
+    "mean"
+   ],
+   "expect_comparison": null,
+   "concept": "dry_spells",
+   "notes": "Only the statistic changes. (Former probe question P46, moved 2026-12-04: its failure was used to change the code in the CHG-1084 phase-1 follow-up.)"
+  }
+ ]
+}

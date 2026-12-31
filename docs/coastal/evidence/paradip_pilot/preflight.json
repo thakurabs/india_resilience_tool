@@ -1,0 +1,23 @@
+{
+  "checked_utc": "2026-11-02T15:57:53.202522+00:00",
+  "simulation_ready": false,
+  "reference_image_ready": true,
+  "numeric_reference_raster_available": false,
+  "status": "BLOCKED_INPUTS",
+  "blockers": [
+    "Missing model input: terrain",
+    "Missing model input: roughness",
+    "Missing model input: marine",
+    "Missing model input: domain",
+    "Missing model input: boundary",
+    "Missing model input: hydrograph",
+    "Missing model input: slr",
+    "Core input validation: terrain: /mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_extent_20261102/inputs/terrain.tif",
+    "Unresolved scientific audit: physical_domain",
+    "Unresolved scientific audit: terrain_bathymetry",
+    "Unresolved scientific audit: vertical_temporal_references",
+    "Unresolved scientific audit: hydrograph",
+    "Unresolved scientific audit: reference_comparability"
+  ],
+  "real_simulation_run": false
+}

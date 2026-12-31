@@ -1,0 +1,41 @@
+{
+ "session": "r8a-PD-01",
+ "persona": "PD-01",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_tool_calls": false,
+ "judge_measure_check": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 60.8,
+ "code": {
+  "tag": "DONE",
+  "turns": 4,
+  "tool_calls": 5,
+  "tool_errors": 1,
+  "send_backs": 1,
+  "fallbacks": 1,
+  "apologies": 0,
+  "unverified_shown": 1,
+  "risk_sentences_removed": 0,
+  "charts_shown": 1,
+  "seconds_median": 39.5,
+  "seconds_max": 98.03
+ },
+ "judge": {
+  "persona_id": "PD-01",
+  "outcome": "met",
+  "outcome_reason": "All five plants are placed with block and district named; heat-stress days and drought measures are shown for every plant for 2020-2040 against 1990-2010, side by side; and a written board note with a clear selection basis was provided.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona received a paste-ready board note with side-by-side hazard values for all five plants, a stated basis for choosing two, and a clear note on the groundwater limitation, enabling her to brief the board and make the selection herself.",
+  "plain_language": 3,
+  "plain_language_reason": "The language is formal and professional, matching the persona; technical terms like SSP2-4.5 and heat-stress days are explained in a few words; all numbers carry units and periods in words; no raw codes or column names appear in prose.",
+  "user_turns": 5,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "chart": "appropriate",
+  "chart_reason": "The three text charts in the second assistant reply (heat-stress days, 3-month drought episodes, longest 6-month drought) match the table values, use the same places and periods, and their notes are consistent with the reply.",
+  "simulator_problems": ""
+ }
+}

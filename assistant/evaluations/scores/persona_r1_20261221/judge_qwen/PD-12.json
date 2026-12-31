@@ -1,0 +1,36 @@
+{
+ "session": "r1-PD-12",
+ "persona": "PD-12",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_num_ctx": 32768,
+ "judge_seconds": 55.9,
+ "code": {
+  "tag": "DONE",
+  "turns": 4,
+  "tool_calls": 2,
+  "tool_errors": 0,
+  "send_backs": 1,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 1,
+  "seconds_median": 9.7,
+  "seconds_max": 13.4
+ },
+ "judge": {
+  "persona_id": "PD-12",
+  "outcome": "met",
+  "outcome_reason": "Place (Yavatmal) is identified; the persona receives a future change in the drought/longest-dry-spell measure (106.2→105.4 days) and a rainfall measure (extreme 5-day rainfall 153.2→162.0 mm) in Hinglish, with the July-August limitation honestly explained.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona has the rainfall and drought numbers for his district, knows exactly what IRT cannot give (July-August dry breaks, crop advice, insurance/loan info), and knows where to go for those, which is sufficient background for his planting decision.",
+  "plain_language": 2,
+  "plain_language_reason": "The Hinglish explanation is natural and explains key terms, but the appended table introduces column names (hazard, metric, reference, future, change), unexplained terms (wet-bulb temperature, CMIP6), and the code SSP2-4.5, which a WhatsApp-using farmer would find stiff.",
+  "user_turns": 5,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "simulator_problems": ""
+ }
+}

@@ -1,0 +1,110 @@
+id: 08_legend_settings
+title: Reading the legend
+target_length_s: 150
+voices:
+  narrator: en-IN-NeerjaNeural
+  learner: en-IN-PrabhatNeural
+intro_card:
+  title: Reading the legend
+  subtitle: National and selection-based colour scales
+setup:
+  - { do: goto, url: "/" }
+  - { do: dismiss_overlays }
+segments:
+  - id: s01
+    beats:
+      - say: "I've noticed a small pencil on the legend. What does it do?"
+        voice: learner
+        spotlight: { label: "Open legend settings" }
+      - say: "It opens the legend settings. They're worth knowing, because they change what the colours mean."
+        act_after: 1.6
+        actions:
+          - { do: click, target: { label: "Open legend settings" } }
+        expect: [ "Legend settings" ]
+      - say: "There are two choices here. Map View Mode, and Legend Mode."
+        spotlight: { text: "Legend Settings", grow: true }
+
+  - id: s02
+    beats:
+      - say: "Map View Mode sets the colour scale."
+        spotlight: { text: "Map View Mode", expand: [ 4, 160, 34, 6 ] }
+      - say: "National, the default, uses one scale for the whole of India. A colour means the same thing wherever you look."
+        spotlight: { text: "National", expand: [ 4, 6, 4, 6 ] }   # the target already includes the radio button
+      - say: "So that's the one for comparing places across the country?"
+        voice: learner
+      - say: "Exactly. Selection-based stretches the colours across only the places you've chosen, so small differences between them are easier to see."
+        take: "2026:r0t0"   # picked by ear 2026-12-15 (CHG-1161)
+        spotlight: { text: "Selection-based", expand: [ 4, 6, 4, 6 ] }   # the target already includes the radio button
+        act_after: 3.0
+        actions:
+          - { do: click, target: { text: "Selection-based" } }
+      - say: "There's a note under it now."
+        voice: learner
+        spotlight: { contains: "Selection-Based View is available", expand: [ 4, 6, 4, 6 ] }
+        expect: [ "Selection-Based View is available" ]
+      - say: "It needs at least two districts, or two blocks, to compare."
+        spotlight: { contains: "Selection-Based View is available", expand: [ 4, 6, 4, 6 ] }
+
+  - id: s03
+    beats:
+      - say: "So let's choose three districts in Karnataka. Bengaluru Urban, Mysuru, and Dharwad."
+        act_after: 0.3
+        actions:
+          - { do: click, target: { role: button, name: "Cancel", exact: true } }
+          - { do: click, target: { label: "Expand administrative analysis" }, optional: true }
+          - { do: select, target: { role: button, name: "Select State(s)" }, option: "Karnataka" }
+          - { do: select_many, target: { role: button, name: "Select District(s)" }, options: [ "Bengaluru Urban", "Mysuru", "Dharwad" ], close_after: true }
+        expect: [ "3 districts in 1 State" ]
+      - say: "Back in the legend settings, choose Selection-based, and apply."
+        act_after: 0.3
+        actions:
+          - { do: click, target: { label: "Open legend settings" }, unless_visible: "Apply Settings" }
+          - { do: click, target: { text: "Selection-based" } }
+          - { do: click, target: { role: button, name: "Apply Settings", exact: true } }
+          - { do: click, target: { label: "Open legend settings" }, if_visible: "Apply Settings" }
+      - say: "The numbers on the legend changed."
+        voice: learner
+        spotlight: { css: ".dashboard-map-legend" }
+      - say: "Now it runs from the lowest to the highest of just these three districts. The legend title says so too."
+        spotlight: { contains: "Selection-based: range of 3 selected districts", expand: [ 3, 4, 3, 4 ] }
+        expect: [ "range of 3 selected districts" ]
+      - say: "Switch back to National whenever you want to compare with the whole country."
+        act_after: 0.4
+        actions:
+          - { do: click, target: { label: "Open legend settings" }, unless_visible: "Apply Settings" }
+          - { do: click, target: { text: "National" } }
+          - { do: click, target: { role: button, name: "Apply Settings", exact: true } }
+          - { do: click, target: { label: "Open legend settings" }, unless_visible: "Apply Settings" }
+
+  - id: s04
+    beats:
+      - say: "And Legend Mode?"
+        voice: learner
+        act_after: 0.3
+        actions:
+          - { do: click, target: { label: "Open legend settings" }, unless_visible: "Apply Settings" }
+        spotlight: { text: "Legend Mode", expand: [ 4, 160, 34, 6 ] }
+        spotlight_after: true
+      - say: "It sets where the colour breaks fall. Automatic sets them for you. User Defined lets you set your own, which helps when several maps need the same scale."
+        spotlight: { text: "User Defined", expand: [ 4, 6, 4, 30 ] }
+        act_after: 4.5
+        actions:
+          - { do: click, target: { text: "User Defined" } }
+          - { do: wait, s: 1.5 }
+          - { do: click, target: { text: "Automatic" } }
+      - say: "How do I know which settings are on?"
+        voice: learner
+        act_after: 0.2
+        actions:
+          - { do: click, target: { label: "Open legend settings" }, if_visible: "Apply Settings" }
+      - say: "Look at the legend title. Here, it says National and Automatic. Check it before you compare two maps or screenshots."
+        spotlight: { contains: "National • Hot Days (days) • Automatic", expand: [ 3, 4, 3, 4 ] }
+        expect: [ "National • Hot Days (days) • Automatic" ]
+        hold: 1.2
+
+review_notes:
+  - "Live build 2026-12-11: the legend button is a pencil labelled 'Open legend settings'; the dialog holds only Map View Mode and Legend Mode (scenario and period moved to the filters)."
+  - "The legend settings box sits inside the legend. Apply applies without closing it, and the gear toggles it, so gear clicks are conditional (unless_visible / if_visible: 'Apply Settings')."
+  - "With three districts selected, the legend title reads 'Selection-based: range of 3 selected districts • Hot Days (days) • Automatic', and an 'Outside range' swatch appears (2026-12-10)."
+  - "Shows both sides of Selection-based (user ruling 2026-12-10): the 'at least 2' note with nothing chosen, then the stretched scale with three districts."
+  - "What User Defined offers (break inputs) hasn't been captured yet. Check it on the first capture."

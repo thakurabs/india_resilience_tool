@@ -1,0 +1,74 @@
+{
+  "v": 5,
+  "attachments": {},
+  "cover": "cover",
+  "createdOnFiles": {
+    "at": "2026-11-18T16:58:08Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "faces": {
+    "inter": {
+      "family": "Inter",
+      "href": "https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap"
+    },
+    "space-grotesk": {
+      "family": "Space Grotesk",
+      "href": "https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300..700&display=swap"
+    },
+    "stix-two-text": {
+      "family": "STIX Two Text",
+      "href": "https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400;1,400&display=swap"
+    }
+  },
+  "format": {
+    "shared": [
+      "project/deck.css"
+    ],
+    "v": 1
+  },
+  "lists": "css",
+  "order": [
+    "cover",
+    "resilience",
+    "risk-blocks",
+    "metrics",
+    "pipeline",
+    "ssp",
+    "periods",
+    "filters",
+    "weather-climate",
+    "forecast",
+    "key-metrics",
+    "case-twist",
+    "case-threats",
+    "wins",
+    "wins-list",
+    "challenges",
+    "challenges-list",
+    "qa"
+  ],
+  "sections": {
+    "s1": {
+      "description": "IRT 101: what resilience means, what IRT measures, and how a future hazard number is made",
+      "start": "cover"
+    },
+    "s2": {
+      "description": "Case study: ethanol and the sugarcane belt — not drier, but hotter and flashier",
+      "start": "case-twist"
+    },
+    "s3": {
+      "description": "Wins since the project began",
+      "start": "wins"
+    },
+    "s4": {
+      "description": "Challenges we are working through",
+      "start": "challenges"
+    },
+    "s5": {
+      "description": "Questions and discussion",
+      "start": "qa"
+    }
+  },
+  "title": "IRT 101 — India Resilience Tool"
+}

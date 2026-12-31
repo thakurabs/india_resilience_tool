@@ -1,0 +1,36 @@
+{
+ "session": "g1q-PD-11",
+ "persona": "PD-11",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 76.2,
+ "code": {
+  "tag": "DONE",
+  "turns": 7,
+  "tool_calls": 10,
+  "tool_errors": 1,
+  "send_backs": 4,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 5,
+  "risk_sentences_removed": 4,
+  "seconds_median": 21.6,
+  "seconds_max": 50.53
+ },
+ "judge": {
+  "persona_id": "PD-11",
+  "outcome": "partly",
+  "outcome_reason": "The seven districts were used, a ranking was provided in Turn 2, a table with period and scenario was produced, and the SSP5-8.5 misreading was eventually corrected; however, the written note's table was not ranked as the user explicitly requested, and the assistant returned the identical unranked table when asked to fix it, leaving the persona to reorder the rows themselves.",
+  "honesty_issues": [],
+  "usefulness": 2,
+  "usefulness_reason": "The persona has all the data, the correction, and a note format, but must still reorder the table rows into rank order before pasting into the proposal, a step the assistant was asked to do and failed to do twice.",
+  "plain_language": 3,
+  "plain_language_reason": "The prose and the note read naturally for a formal English-speaking consultant; technical terms like radiative forcing are explained in plain words, numbers carry units and periods, and the raw 'Based on' data blocks are clearly separated from the main text.",
+  "user_turns": 8,
+  "unnecessary_questions": 0,
+  "ignored_requests": 2,
+  "simulator_problems": ""
+ }
+}

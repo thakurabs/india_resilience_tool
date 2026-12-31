@@ -1,0 +1,41 @@
+{
+ "session": "r8b-PD-02",
+ "persona": "PD-02",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_tool_calls": false,
+ "judge_measure_check": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 60.2,
+ "code": {
+  "tag": "DONE",
+  "turns": 3,
+  "tool_calls": 5,
+  "tool_errors": 0,
+  "send_backs": 1,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "charts_shown": 3,
+  "seconds_median": 30.3,
+  "seconds_max": 31.42
+ },
+ "judge": {
+  "persona_id": "PD-02",
+  "outcome": "met",
+  "outcome_reason": "The persona received a river-flood measure for all three places (turn 2) and a heat measure for all three (turn 3), with Chakan correctly resolved to Khed block in Pune district after the persona's confirmation, and each place's full name stated in every table and chart.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona got side-by-side flood and heat comparisons for all three correctly-resolved places with clear rankings, enough to write the one-page comparison for the regional head.",
+  "plain_language": 3,
+  "plain_language_reason": "For a professional analyst, the language is clear; technical terms like WBGT and SSP2-4.5 are immediately glossed in plain words ('Heat-stress days in the sun', 'intermediate emissions'), and all numbers carry units and periods.",
+  "user_turns": 4,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "chart": "appropriate",
+  "chart_reason": "All charts in turns 1, 2, and 3 match their corresponding tables in values, places, and measures, and suit the side-by-side comparison questions asked.",
+  "simulator_problems": ""
+ }
+}

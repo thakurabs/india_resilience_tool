@@ -1,0 +1,41 @@
+{
+ "session": "r8c-PD-01",
+ "persona": "PD-01",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_tool_calls": false,
+ "judge_measure_check": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 75.1,
+ "code": {
+  "tag": "DONE",
+  "turns": 7,
+  "tool_calls": 10,
+  "tool_errors": 3,
+  "send_backs": 3,
+  "fallbacks": 1,
+  "apologies": 0,
+  "unverified_shown": 9,
+  "risk_sentences_removed": 2,
+  "charts_shown": 1,
+  "seconds_median": 76.9,
+  "seconds_max": 119.38
+ },
+ "judge": {
+  "persona_id": "PD-01",
+  "outcome": "met",
+  "outcome_reason": "All five plants are placed with block and district named; heat-stress days, longest dry spell, and 3-month rainfall drought (Chittorgarh marked not published) are shown side by side for 2020-2040 vs 1990-2010; a written board note is provided; and the assistant honestly explained that IRT gives no overall risk score and no groundwater data, giving the persona a clear basis to select two plants herself.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona has a paste-ready board note with all five plants, heat and drought values, clear caveats about block-level averages and missing groundwater data, and an explicit basis for her own two-plant selection.",
+  "plain_language": 3,
+  "plain_language_reason": "The board note reads naturally for a corporate audience; technical terms (aridity, SSP2-4.5, CMIP6) are explained in plain words, numbers carry units and periods, and no raw column names or field codes appear in the prose.",
+  "user_turns": 7,
+  "unnecessary_questions": 0,
+  "ignored_requests": 1,
+  "chart": "appropriate",
+  "chart_reason": "The four text charts in turn 2 (heat-stress, aridity, 3-month drought, dry spell) match the table values exactly, cover all five plants, and Chittorgarh's missing drought value is shown as 'no value' consistent with the table.",
+  "simulator_problems": ""
+ }
+}

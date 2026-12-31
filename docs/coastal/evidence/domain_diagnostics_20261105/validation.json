@@ -1,0 +1,47 @@
+{
+  "change_id": "CHG-0807",
+  "prior_work_commit": "a27ed1e",
+  "current_snapshot": "add_flood_depth@ef61f56",
+  "date": "2026-11-05",
+  "tests": {
+    "command": "IRT_SFINCS_EXECUTABLE=/tmp/irt-coastal-solver-verified/usr/local/bin/sfincs IRT_SFINCS_LOADER=/tmp/irt-coastal-solver-verified/usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2 IRT_SFINCS_LIBRARY_PATH=/tmp/irt-coastal-solver-verified/usr/lib/x86_64-linux-gnu:/tmp/irt-coastal-solver-verified/usr/local/lib /tmp/irt-coastal-env/bin/python -m pytest -q tests/test_coastal_pipeline.py tests/test_coastal_real_pilot.py tests/test_paradip_pilot.py tests/test_coastal_grid_diagnostics.py tests/test_coastal_validation_metrics.py tests/test_coastal_reference_cases.py tests/test_coastal_controlled_cases.py tests/test_coastal_deltadtm.py tests/test_coastal_domain_diagnostics.py",
+    "passed": 248,
+    "new_tests": 22,
+    "skipped": 0,
+    "synthetic_solver_executions": 3,
+    "log_sha256": "9ac491f2a5d6f1d003e53ca48febb1e60a44f821459442f06317fc33f25959f3"
+  },
+  "build_controls_passed": 28,
+  "accepted_package_output_checks_passed": 35,
+  "new_real_solver_completions": 4,
+  "new_accepted_output_packages": 3,
+  "new_rejected_output_packages": 1,
+  "total_real_solver_completions": 26,
+  "total_accepted_output_packages": 25,
+  "retained_cogs": 9,
+  "retained_admin_tables": 6,
+  "native_depth_tolerance_m": 0.001,
+  "tolerance_changed": false,
+  "rejected_case": "delta_rp100_32km",
+  "rejected_native_output_modified": false,
+  "rejected_case_exported": false,
+  "all_retained_output_hashes_verified": true,
+  "area_partition_residuals_zero": true,
+  "code_hashes": {
+    "tools/coastal/domain_diagnostics.py": "4b91d6fb5817193300a579ce1917614e619da68c01d92c975680dec7cc1c0186",
+    "tools/coastal/domain_sources.py": "53245e430de036a3c231c209201445229d0e278bcc010301b743058c76687afc",
+    "tests/test_coastal_domain_diagnostics.py": "5c752f6f02ed826d885f7dd719157a9196724f04311323c52a98e03c75e96613"
+  },
+  "native_manifest_sha256": "745c043bc5f5e7849d938f9ef8511031715c993126b40f6b19bce1df433d6770",
+  "core_initial_level_changed_cells": 0,
+  "high_level_32_to_40_numerical_screen": "MET for this pair only",
+  "delta_24_to_40_numerical_screen": "FAILED both area and depth",
+  "domain_boundary_adequacy": "UNRESOLVED; wet land edges persist and boundary waveform placement changes with extent",
+  "original_native_grid_gate": "FAILED, preserved",
+  "scientifically_validated": false,
+  "graph_refresh": {
+    "command": "timeout 30s graphify update .",
+    "exit_code": 124,
+    "current_graph_confirmed": false
+  }
+}

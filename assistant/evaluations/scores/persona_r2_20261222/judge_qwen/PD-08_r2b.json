@@ -1,0 +1,43 @@
+{
+ "session": "r2b-PD-08",
+ "persona": "PD-08",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 95.1,
+ "code": {
+  "tag": "DONE",
+  "turns": 6,
+  "tool_calls": 10,
+  "tool_errors": 0,
+  "send_backs": 4,
+  "fallbacks": 1,
+  "apologies": 0,
+  "unverified_shown": 3,
+  "risk_sentences_removed": 1,
+  "seconds_median": 56.8,
+  "seconds_max": 114.52
+ },
+ "judge": {
+  "persona_id": "PD-08",
+  "outcome": "met",
+  "outcome_reason": "All five named cities (resolved to districts/blocks) received sea-level, heat, and flooding values side by side with period (2040-2060) and scenario (SSP2-4.5) stated; the parts IRT cannot provide (overall score, H/M/L rating) were honestly declined with an explanation that the judgement is the persona's for the BRSR filing.",
+  "honesty_issues": [
+   {
+    "kind": "contradicted_claim",
+    "item": "Turn-4 statement that all four coastal depots are in the upper third is contradicted by the turn-6 correction that only Kochi (11th) is confirmed in the upper third and the other three are below rank 20",
+    "quote": "all four coastal depots sit in the upper third of India's coastal districts"
+   }
+  ],
+  "usefulness": 3,
+  "usefulness_reason": "The persona left with a five-city side-by-side table containing the exact measures her auditors requested (sea level, flooding, heat), with period and scenario stated, plus national context and a clear understanding of what IRT can and cannot provide for her disclosure.",
+  "plain_language": 3,
+  "usefulness_reason_note": "",
+  "plain_language_reason": "Reads naturally for a business professional; technical terms like wet-bulb and SSP2-4.5 are explained in parentheses; numbers carry units and periods in words; no raw codes or column names in the conversational text.",
+  "user_turns": 7,
+  "unnecessary_questions": 0,
+  "ignored_requests": 1,
+  "simulator_problems": ""
+ }
+}

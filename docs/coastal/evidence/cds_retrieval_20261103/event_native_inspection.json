@@ -1,0 +1,126 @@
+{
+  "dimensions": {
+    "time": 744,
+    "stations": 43119
+  },
+  "attributes": {
+    "Conventions": "CF-1.6",
+    "featureType": "timeSeries",
+    "id": "GTSMv3_totalwaterlevels",
+    "naming_authority": "https://deltares.nl/en",
+    "Metadata_Conventions": "Unidata Dataset Discovery v1.0",
+    "title": "Hourly timeseries of total water levels",
+    "summary": "This dataset has been produced with the Global Tide and Surge Model (GTSM) version 3.0. GTSM was forced with wind speed and pressure fields from ERA5 climate reanalysis.",
+    "date_created": "2021-04-19 17:49:45.667823 UTC",
+    "project": "GTSMip and C3S_435_Lot8 Deltares",
+    "acknowledgment": "The development of this dataset was financed with Deltares Strategic Research Program. Additional funding was received by Contract C3S_435_Lot8 Deltares",
+    "license": "Copernicus Products License",
+    "institution": "Deltares",
+    "sea_name": "global",
+    "source": "GTSMv3 forced with era5 dataset",
+    "keywords": "sea-level rise; climate change; water level; climate; tides; hydrography; global tide and surge model;",
+    "keywords_vocabulary": "http://www.eionet.europa.eu/gemet",
+    "standard_name_vocabulary": "",
+    "geospatial_lat_min": "-84.712",
+    "geospatial_lat_max": "83.65",
+    "geospatial_lon_min": "-179.985",
+    "geospatial_lon_max": "179.956",
+    "geospatial_lat_units": "degrees_north",
+    "geospatial_lat_resolution": "point",
+    "geospatial_lon_units": "degrees_east",
+    "geospatial_lon_resolution": "point",
+    "geospatial_vertical_min": "-6.724",
+    "geospatial_vertical_max": "8.391",
+    "geospatial_vertical_units": "m",
+    "geospatial_vertical_positive": "up",
+    "time_coverage_start": "1999-10-01 00:00:00",
+    "time_coverage_end": "1999-10-31 23:00:00",
+    "experiment": "reanalysis",
+    "date_modified": "2021-05-07 10:14:19.649395 UTC",
+    "contact": "Please contact Copernicus User Support on the Copernicus Climate Change Service website (https://climate.copernicus.eu/).",
+    "history": "This is version 3 of the dataset."
+  },
+  "variables": {
+    "time": {
+      "dimensions": [
+        "time"
+      ],
+      "shape": [
+        744
+      ],
+      "dtype": "float64",
+      "attributes": {
+        "_FillValue": "nan",
+        "axis": "T",
+        "long_name": "time",
+        "short_name": "time",
+        "units": "seconds since 1900-01-01",
+        "calendar": "proleptic_gregorian"
+      }
+    },
+    "waterlevel": {
+      "dimensions": [
+        "time",
+        "stations"
+      ],
+      "shape": [
+        744,
+        43119
+      ],
+      "dtype": "int16",
+      "attributes": {
+        "_FillValue": "-999",
+        "long_name": "sea_surface_height_above_mean_sea_level",
+        "units": "m",
+        "short_name": "waterlevel",
+        "description": "Total water level resulting from the combination of barotropic tides and surges and mean sea-level",
+        "coordinates": "station_x_coordinate station_y_coordinate",
+        "scale_factor": "0.001"
+      }
+    },
+    "station_x_coordinate": {
+      "dimensions": [
+        "stations"
+      ],
+      "shape": [
+        43119
+      ],
+      "dtype": "int32",
+      "attributes": {
+        "_FillValue": "-999",
+        "units": "degrees_east",
+        "short_name": "longitude",
+        "long_name": "longitude",
+        "crs": "EPSG:4326",
+        "scale_factor": "0.001"
+      }
+    },
+    "station_y_coordinate": {
+      "dimensions": [
+        "stations"
+      ],
+      "shape": [
+        43119
+      ],
+      "dtype": "int32",
+      "attributes": {
+        "_FillValue": "-999",
+        "units": "degrees_north",
+        "short_name": "latitude",
+        "long_name": "latitude",
+        "crs": "EPSG:4326",
+        "scale_factor": "0.001"
+      }
+    },
+    "stations": {
+      "dimensions": [
+        "stations"
+      ],
+      "shape": [
+        43119
+      ],
+      "dtype": "uint16",
+      "attributes": {}
+    }
+  }
+}

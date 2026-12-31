@@ -1,0 +1,36 @@
+{
+ "session": "g1q-PD-09",
+ "persona": "PD-09",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 31.7,
+ "code": {
+  "tag": "DONE",
+  "turns": 5,
+  "tool_calls": 5,
+  "tool_errors": 0,
+  "send_backs": 1,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "seconds_median": 16.2,
+  "seconds_max": 82.36
+ },
+ "judge": {
+  "persona_id": "PD-09",
+  "outcome": "met",
+  "outcome_reason": "All three plots are placed with blocks and districts named, and the persona receives side-by-side future values for peak temperature, wet-bulb, and extreme rainfall with period, scenario, and units stated; the 2100 limitation was honestly explained per honest_outcomes (IRT publishes up to 2080, no extrapolation).",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona has a complete side-by-side comparison across two periods and two scenarios with units, block-level caveats, and an honest 2100 ceiling, sufficient to fill the design basis report.",
+  "plain_language": 3,
+  "plain_language_reason": "Technical terms (wet-bulb, SSP scenarios) are explained in plain words, numbers carry units and periods, and the prose reads naturally for an engineer new to climate projections.",
+  "user_turns": 6,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "simulator_problems": ""
+ }
+}

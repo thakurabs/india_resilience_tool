@@ -1,0 +1,156 @@
+id: 04_places_across_states
+title: Choosing places across States
+target_length_s: 220
+voices:
+  narrator: en-IN-NeerjaNeural
+  learner: en-IN-PrabhatNeural
+intro_card:
+  title: Choosing places across States
+  subtitle: Districts and blocks from more than one State
+setup:
+  - { do: goto, url: "/" }
+  - { do: dismiss_overlays }
+segments:
+  - id: s01
+    beats:
+      - say: "Our projects are in Karnataka and Maharashtra. Can I look at places in both States together?"
+        voice: learner
+        drift: true
+      - say: "Yes. You can choose districts, or blocks, from as many States as you need. Let's pick some in each of these two."
+        drift: true
+
+  - id: s02
+    beats:
+      - say: "Open Administrative Analysis, in the Spatial Panel. Then, in Select States, tick every State you need. We'll tick Karnataka and Maharashtra."
+        spotlight: { role: button, name: "Select State(s)" }
+        spotlight_after: true
+        act_after: 2.0
+        actions:
+          - { do: click, target: { label: "Expand administrative analysis" }, optional: true }
+          - { do: select_many, target: { role: button, name: "Select State(s)" }, options: [ "Karnataka", "Maharashtra" ], close_after: true }
+        expect: [ "Karnataka, Maharashtra" ]
+      - say: "Each State now has its own tag, under the list."
+        voice: learner
+        spotlight: { css: "button[aria-label=\"Remove Karnataka\"]", parent: 2, expand: [ 4, 4, 4, 4 ] }
+
+  - id: s03
+    beats:
+      - say: "Now open the district list. It has a tab for each State you ticked, and it opens on the last one."
+        spotlight: { role: button, name: "Select District(s)" }
+        act_after: 0.6
+        actions:
+          - { do: open_list, target: { role: button, name: "Select District(s)" } }
+        expect: [ "All Districts" ]
+      - say: "In Maharashtra, we'll pick Pune and Nashik."
+        act_after: 0.4
+        actions:
+          - { do: select_many, target: { role: button, name: "Select District(s)" }, options: [ "Pune", "Nashik" ] }
+      - say: "And for Karnataka?"
+        voice: learner
+      - say: "Click the Karnataka tab, and pick from its districts. We'll take Dharwad and Belagavi."
+        act_after: 0.4
+        actions:
+          - { do: scroll, target: { css: "[role=tab] > button:has-text('Karnataka')" } }
+          - { do: click, target: { css: "[role=tab] > button:has-text('Karnataka')" } }
+          - { do: select_many, target: { role: button, name: "Select District(s)" }, options: [ "Dharwad", "Belagavi" ], close_after: true }
+        expect: [ "4 districts in 2 States" ]
+      - say: "The button says four districts in two States, and each State's tag shows how many you picked there."
+        caption: "The button says 4 districts in 2 States, and each State's tag shows how many you picked there."
+        spotlight: { contains: "4 districts in 2 States" }
+
+  - id: s04
+    camera: wide
+    beats:
+      - say: "And on the map?"
+        voice: learner
+      - say: "The map zooms to fit all four, in both States, and outlines each one in white."
+        drift: true
+      - say: "You can also add a district by clicking it on the map, if its State is ticked. Let's add Kolhapur."
+        act_after: 2.4
+        actions:
+          - { do: click, target: { map: "Kolhapur", lnglat: [ 74.24, 16.70 ] } }
+        expect: [ "5 districts in 2 States" ]
+      - say: "That was easy. How do I take a State out again?"
+        voice: learner
+      - say: "Click the cross on its tag. That removes the State, and every place you picked in it."
+        spotlight: { css: "button[aria-label=\"Remove Maharashtra\"]", parent: 1, expand: [ 4, 4, 4, 4 ] }
+
+  - id: s05
+    beats:
+      - say: "When the list is right, click Add to Analysis. All five districts, from both States, go to your portfolio."
+        spotlight: { css: ".dashboard-sidebar button:has-text('Add to Analysis')" }
+        act_after: 2.6
+        actions:
+          - { do: click, target: { css: ".dashboard-sidebar button:has-text('Add to Analysis')" } }
+        expect: [ "added to your portfolio" ]
+      - say: "Can I rank them against each other?"
+        voice: learner
+      - say: "Switch to the Ranking Table. Places from both States are listed, but each one is ranked within its own State."
+        act_after: 2.2
+        actions:
+          - { do: click, target: { text: "Ranking Table" } }
+        expect: [ "in Maharashtra", "in Karnataka" ]
+      - say: "So a rank compares Pune with the rest of Maharashtra, not with Dharwad."
+        voice: learner
+      - say: "Exactly. Let's go back to the map."
+        take: "2026:r0t0"   # picked by ear 2026-12-15 (CHG-1161)
+        act_after: 1.2
+        actions:
+          - { do: click, target: { text: "Map View" } }
+
+  - id: s06
+    beats:
+      - say: "Can I go down to blocks, in both States?"
+        voice: learner
+      - say: "Yes. Switch from District to Block. Because we've already added places, the tool asks whether to save this analysis first."
+        act_after: 2.6
+        actions:
+          - { do: click, target: { text: "Block" } }
+        expect: [ "Changing Analysis" ]
+      - say: "What happens if I don't save?"
+        voice: learner
+        spotlight: { role: button, name: "Don't Save", exact: true }
+      - say: "Your districts stay picked, but your portfolio starts again, empty. So it's best to choose District or Block first, before you add places."
+        act_after: 0.4
+        actions:
+          - { do: click, target: { role: button, name: "Don't Save", exact: true } }
+        expect: [ "Select Block(s)" ]
+      - say: "The block list has two rows of tabs. One for each State, and below it, one for each district you picked in that State."
+        spotlight: { role: button, name: "Select Block(s)" }
+        act_after: 0.6
+        actions:
+          - { do: open_list, target: { role: button, name: "Select Block(s)" } }
+        expect: [ "All Blocks" ]
+      - say: "In Karnataka, under Belagavi, we'll pick Khanapur."
+        act_after: 0.4
+        actions:
+          - { do: scroll, target: { css: "[role=tab] > button:has-text('Karnataka')" } }
+          - { do: click, target: { css: "[role=tab] > button:has-text('Karnataka')" } }
+          - { do: click, target: { css: "[role=tab] > button:has-text('Belagavi')" } }
+          - { do: select_many, target: { role: button, name: "Select Block(s)" }, options: [ "Khanapur" ] }
+      - say: "Then the Maharashtra tab, Pune, and Haveli."
+        act_after: 0.4
+        actions:
+          - { do: scroll, target: { css: "[role=tab] > button:has-text('Maharashtra')" } }
+          - { do: click, target: { css: "[role=tab] > button:has-text('Maharashtra')" } }
+          - { do: click, target: { css: "[role=tab] > button:has-text('Pune')" } }
+          - { do: select_many, target: { role: button, name: "Select Block(s)" }, options: [ "Haveli" ], close_after: true }
+      - say: "And Add to Analysis works the same way for blocks."
+        spotlight: { css: ".dashboard-sidebar button:has-text('Add to Analysis')" }
+
+  - id: s07
+    beats:
+      - say: "So, tick the States, pick places in each State's tab, or on the map, and add them to your analysis."
+        drift: true
+      - say: "And then I can compare them?"
+        voice: learner
+        drift: true
+      - say: "Yes. That's the next video. We'll compare places side by side, and save the work."
+        drift: true
+        hold: 1.2
+
+review_notes:
+  - "New 2026-12-14 (CHG-1160): selection across States was only mentioned in one line of the compare video; the user asked for a thorough video."
+  - "Live build 2026-12-14 (probe): Select State(s) is a checklist with All States; each ticked State gets a tag ('Karnataka · 2 districts'). The district list has one tab per ticked State and opens on the last one ticked; the button reads 'N districts in M States'. Block mode adds Select Block(s), with a State tab row and a district tab row. The map fits and outlines every chosen place."
+  - "Tabs hold a name button and a remove (x) button, so tab clicks target the name button by CSS. The sidebar's Add to Analysis is targeted inside .dashboard-sidebar, because a map popup can hold a second Add to Analysis button."
+  - "Switching District to Block after Add to Analysis opens 'Changing Analysis' (save first?). Don't Save keeps the picked districts and empties the portfolio (probe 2026-12-14). Blocks are not added to the portfolio here, to keep the take short."

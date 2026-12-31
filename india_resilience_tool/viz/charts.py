@@ -38,16 +38,13 @@ PathLike = Union[str, Path]
 # Scenario / period helpers (index-agnostic)
 # -------------------------
 
-SCENARIO_ORDER = ["snapshot", "historical", "ssp245", "ssp585", "bau", "opt", "pes"]
+SCENARIO_ORDER = ["snapshot", "historical", "ssp245", "ssp585"]
 
 SCENARIO_DISPLAY = {
     "snapshot": "Snapshot",
     "historical": "Historical",
     "ssp245": "SSP2-4.5",
     "ssp585": "SSP5-8.5",
-    "bau": "Business-as-usual",
-    "opt": "Optimistic",
-    "pes": "Pessimistic",
 }
 
 # Consistent scenario colors for Plotly + Matplotlib (module-level so it's always defined)
@@ -55,9 +52,6 @@ SCENARIO_COLORS_HEX: dict[str, str] = {
     "historical": "#1f77b4",  # blue
     "ssp245": "#ff7f0e",      # orange
     "ssp585": "#d62728",      # red
-    "bau": "#e66101",         # dark orange
-    "opt": "#1a9850",         # green
-    "pes": "#b2182b",         # dark red
 }
 
 # Risk-class palette (used for percentile-based heatmaps).

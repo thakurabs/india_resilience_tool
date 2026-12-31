@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 800" role="img" aria-labelledby="title description">
+<title id="title">Combine grid-cell hot-day counts using their shares of district area</title>
+<desc id="description">Two equal-size climate cells overlap a simplified rectangular district. Cell A has 120 hot days per year and covers 75 percent of the district. Cell B has 80 hot days per year and covers the remaining 25 percent. Only the overlap inside the district boundary contributes. The district area-weighted average is 0.75 times 120 plus 0.25 times 80, or 110 hot days per year. This is one year and one climate model, with illustrative numbers and complete valid coverage.</desc>
+<defs>
+  <marker id="admin-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#A8461A"/></marker>
+</defs>
+<rect width="1440" height="800" fill="#FBFAF6"/>
+<g font-family="Inter, Arial, sans-serif" fill="#14283A">
+  <text x="36" y="48" font-size="30" font-weight="700">Turn grid-cell results into a district value</text>
+  <text x="36" y="84" font-size="22" fill="#5B6773">A cell covering more of the district gets more weight. The same idea applies to a block.</text>
+  <g fill="#FFFFFF" stroke="#D9D2C3" stroke-width="2">
+    <rect x="32" y="116" width="600" height="526" rx="20"/>
+    <rect x="684" y="116" width="360" height="526" rx="20"/>
+    <rect x="1096" y="116" width="312" height="526" rx="20"/>
+  </g>
+  <g fill="#A8461A" font-size="18" font-weight="700" letter-spacing="1">
+    <text x="60" y="154">GRID CELLS + BOUNDARY</text><text x="712" y="154">SHARE OF DISTRICT AREA</text><text x="1124" y="154">ONE PLACE</text>
+  </g>
+  <g font-size="27" font-weight="700">
+    <text x="60" y="194">Keep only the parts inside</text>
+    <text x="712" y="194">Weight by area</text>
+    <text x="1124" y="194">District result</text>
+  </g>
+  <g stroke="#A8461A" stroke-width="3" marker-end="url(#admin-arrow)">
+    <path d="M641 378H673"/><path d="M1053 378H1085"/>
+  </g>
+  <g text-anchor="middle">
+    <text x="212" y="247" font-size="23" font-weight="600" fill="#3D76AE">Cell A: 120 hot days</text>
+    <text x="452" y="247" font-size="23" font-weight="600" fill="#A8461A">Cell B: 80 hot days</text>
+    <text x="332" y="276" font-size="19" fill="#5B6773">Annual counts from the previous step</text>
+  </g>
+  <rect x="92" y="296" width="240" height="240" fill="#E8F0F7"/>
+  <rect x="332" y="296" width="240" height="240" fill="#FAE7DA"/>
+  <g stroke="#879C94" stroke-width="2" stroke-dasharray="7 5" fill="none">
+    <rect x="92" y="296" width="240" height="240"/>
+    <rect x="332" y="296" width="240" height="240"/>
+  </g>
+  <rect x="152" y="336" width="180" height="160" fill="#3D76AE"/>
+  <rect x="332" y="336" width="60" height="160" fill="#A8461A"/>
+  <path d="M332 336V496" stroke="#FFFFFF" stroke-width="3"/>
+  <rect x="152" y="336" width="240" height="160" fill="none" stroke="#14283A" stroke-width="5"/>
+  <g text-anchor="middle" fill="#FFFFFF" font-weight="700">
+    <text x="242" y="427" font-size="36">75%</text>
+    <text x="362" y="424" font-size="23">25%</text>
+  </g>
+  <path d="M152 499V566H233" stroke="#14283A" stroke-width="2" fill="none"/>
+  <text x="245" y="573" font-size="22" font-weight="600">District boundary</text>
+  <text x="332" y="611" text-anchor="middle" font-size="20" fill="#5B6773">Simplified shape. Pale areas outside do not count.</text>
+  <text x="864" y="247" text-anchor="middle" font-size="22">The shares add up to 100%.</text>
+  <rect x="712" y="280" width="228" height="54" rx="0" fill="#3D76AE"/>
+  <rect x="940" y="280" width="76" height="54" rx="0" fill="#A8461A"/>
+  <g fill="#FFFFFF" font-weight="700" text-anchor="middle" font-size="22"><text x="826" y="315">75%</text><text x="978" y="315">25%</text></g>
+  <text x="712" y="382" font-size="22" font-weight="600" fill="#3D76AE">Cell A contributes</text>
+  <text x="712" y="421" font-size="29" font-weight="700">75% × 120 = 90</text>
+  <text x="712" y="471" font-size="22" font-weight="600" fill="#A8461A">Cell B contributes</text>
+  <text x="712" y="510" font-size="29" font-weight="700">25% × 80 = 20</text>
+  <path d="M712 542H1016" stroke="#D9D2C3" stroke-width="2"/>
+  <text x="864" y="597" text-anchor="middle" font-size="35" font-weight="700">90 + 20 = 110</text>
+  <g text-anchor="middle">
+    <text x="1252" y="370" font-size="112" font-weight="700" fill="#A8461A">110</text>
+    <text x="1252" y="419" font-size="29" font-weight="700">hot days / year</text>
+    <text x="1252" y="467" font-size="23" fill="#5B6773">Area-weighted average</text>
+    <text x="1252" y="554" font-size="21" fill="#5B6773">For one year</text>
+    <text x="1252" y="585" font-size="21" fill="#5B6773">and one climate model.</text>
+  </g>
+  <rect x="32" y="672" width="1376" height="95" rx="18" fill="#14283A"/>
+  <text x="60" y="711" font-size="20" font-weight="700" fill="#F0A35E">LARGER OVERLAP = MORE WEIGHT</text>
+  <text x="60" y="746" font-size="27" fill="#FFFFFF">Average the annual cell results. Repeat for each district or block, year and climate model.</text>
+</g>
+</svg>

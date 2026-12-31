@@ -1,0 +1,6 @@
+{
+  "name": "hg_files_api",
+  "requested_url": "https://data.4tu.nl/v2/articles/738a74dd-9856-4f21-b02a-14ecbdb26198/files",
+  "checked_utc": "2026-11-03T04:26:46.685253+00:00",
+  "error": "HTTPSConnectionPool(host='data.4tu.nl', port=443): Max retries exceeded with url: /v2/articles/738a74dd-9856-4f21-b02a-14ecbdb26198/files (Caused by ConnectTimeoutError(<urllib3.connection.HTTPSConnection object at 0x7908a3431a90>, 'Connection to data.4tu.nl timed out. (connect timeout=8)'))"
+}

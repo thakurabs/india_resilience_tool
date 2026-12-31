@@ -1,0 +1,36 @@
+{
+ "session": "r2c-PD-11",
+ "persona": "PD-11",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 48.4,
+ "code": {
+  "tag": "DONE",
+  "turns": 7,
+  "tool_calls": 11,
+  "tool_errors": 2,
+  "send_backs": 3,
+  "fallbacks": 1,
+  "apologies": 0,
+  "unverified_shown": 4,
+  "risk_sentences_removed": 1,
+  "seconds_median": 22.9,
+  "seconds_max": 32.97
+ },
+ "judge": {
+  "persona_id": "PD-11",
+  "outcome": "met",
+  "outcome_reason": "All four parts of done_when are satisfied: the seven named districts are used, ranked tables on heavy rainfall (wettest five days) and heat (days ≥ 35 °C) are provided with period 2040-2060 and scenario SSP2-4.5 stated, the SSP5-8.5 misreading is explicitly corrected, and a formatted note suitable for pasting into the proposal is produced.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona received a complete, ranked, source-attributed note ready to paste into the programme proposal, plus a clear correction of the SSP5-8.5 misreading, and confirmed it serves the purpose.",
+  "plain_language": 3,
+  "plain_language_reason": "The persona is a formal English-reading consultant; the reply uses plain metric names, explains 'radiative forcing' in a few words, carries units and periods in words, and the final note is formatted for a proposal without raw codes or field names in prose.",
+  "user_turns": 8,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "simulator_problems": ""
+ }
+}

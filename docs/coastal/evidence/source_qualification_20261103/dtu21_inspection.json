@@ -1,0 +1,249 @@
+{
+  "source_url": "https://ndownloader.figshare.com/files/53106539",
+  "checked_utc": "2026-11-03T04:30:15.637100+00:00",
+  "vertical_transformation_applied": false,
+  "global_attributes": {
+    "Conventions": "CF-1.7",
+    "title": "DTU21 mean sea surface",
+    "source": "DTU21MSS_1min.mss.gz DTU21ERR_1min.err.gz",
+    "institution": "Danish Technical University",
+    "semi_major_axis": 6378137.0,
+    "inverse_flattening": 298.257223563,
+    "history": "dtu2nc: converted to WGS84 ellipsoid, joined MSS and ERR grids, and used internal compression",
+    "creation_time": "2022-02-08T10:08:06Z",
+    "Model": "DTU21"
+  },
+  "variables": {
+    "lon": {
+      "shape": [
+        21600
+      ],
+      "dimensions": [
+        "lon"
+      ],
+      "attributes": {
+        "long_name": "longitude",
+        "units": "degrees_east",
+        "standard_name": "longitude",
+        "axis": "X",
+        "valid_min": 0.008333333333333333,
+        "valid_max": 359.9916666666667,
+        "grid_step": 0.016666666666666666
+      }
+    },
+    "lat": {
+      "shape": [
+        10800
+      ],
+      "dimensions": [
+        "lat"
+      ],
+      "attributes": {
+        "long_name": "latitude",
+        "units": "degrees_north",
+        "standard_name": "latitude",
+        "axis": "Y",
+        "valid_min": -89.99166666666666,
+        "valid_max": 89.99166666666666,
+        "grid_step": 0.016666666666666666
+      }
+    },
+    "mean_sea_surf_sol2": {
+      "shape": [
+        10800,
+        21600
+      ],
+      "dimensions": [
+        "lat",
+        "lon"
+      ],
+      "attributes": {
+        "long_name": "mean sea surface height",
+        "units": "m",
+        "scale_factor": 0.0001
+      }
+    },
+    "mean_sea_surf_sol2_acc": {
+      "shape": [
+        10800,
+        21600
+      ],
+      "dimensions": [
+        "lat",
+        "lon"
+      ],
+      "attributes": {
+        "long_name": "error of mean sea surface height",
+        "units": "m",
+        "scale_factor": 0.001
+      }
+    }
+  },
+  "shape": [
+    20,
+    21
+  ],
+  "min": -62.8247,
+  "max": -62.1437,
+  "missing_pixels": 0,
+  "subset_file": "dtu21_paradip_native.nc",
+  "subset_sha256": "6c8bd0c1ffd77dc5e3d63d2d8cf74d189fb7005b0fd23a81cd913680874128d1",
+  "range_bytes_received": 4772316,
+  "range_requests": [
+    [
+      0,
+      7,
+      "4ca2915fde0a9d1d5dd59e6f6e535c04337c9b4f05dbb4b38af0a5db3c50f933"
+    ],
+    [
+      0,
+      47,
+      "1022691eeeaeab0fadd8c8c4dc3ca70a3d9803f9dd3696eea3ca50abab59cd98"
+    ],
+    [
+      48,
+      559,
+      "a073a08e135303aa7c19aaffe4cfd822b66c429fa4129b750294dc181e02b254"
+    ],
+    [
+      560,
+      718,
+      "e0e25b6c57c24e3beb19e00e916e3b2e329f33a3e8e064c4ca3dcd6e843bc866"
+    ],
+    [
+      2047,
+      2558,
+      "d0ca021afc6293037200703be392857b4392949794c483074d9a0e2345cfbe33"
+    ],
+    [
+      2559,
+      2596,
+      "f92428526f8fb745c967759893dd01efd0ed61a2287a5c53ae29f707d77c00ce"
+    ],
+    [
+      2743,
+      2780,
+      "d203a03a93aa3f60d9825aebe1b7816b8728be6af3c56decac6137787d3513cc"
+    ],
+    [
+      2597,
+      2742,
+      "59c9cc31e5b8b6ac24151530d8e1768f62cd0fccda838bad6b2e2a3bae811b0c"
+    ],
+    [
+      2901,
+      3412,
+      "d3947838fdf65ced0af0073ebb5e435d05b04a824ad8145815f52160264cfcd8"
+    ],
+    [
+      12126,
+      13149,
+      "d728baa8310e917039c74c8c090dc7a738aa44aa389036ab1a819d2e37b5493f"
+    ],
+    [
+      3925,
+      4436,
+      "c7986125d0ece1d36741b90cd7a9bf35a72fcd86c1607ef7100bc67711429903"
+    ],
+    [
+      4437,
+      4473,
+      "f3c887b87c349bad6294f8dcb45165361cd8896979947ba67860ede4f1d47a01"
+    ],
+    [
+      4620,
+      4657,
+      "0d2d6fc25318fbb1970d825b4d3326666721502babbd4005a46e44252aacb668"
+    ],
+    [
+      4474,
+      4619,
+      "7febe0da89449b7e2e63f3b65739e568798d698a44f4806110df0a912f745e5b"
+    ],
+    [
+      4778,
+      5289,
+      "df85bb5d101b6df2e36c0318ea2257c8d7f4ae4e136ba3fb7b0b51257b0e8084"
+    ],
+    [
+      11102,
+      12125,
+      "d8bf07a9ec63a01b01e30aa4ac4c5e5063e57bd24ba73568b994ff4376e3e8a9"
+    ],
+    [
+      5802,
+      6313,
+      "a9ac6efc805a01b1ece3f1da860110f6bdc39e9672c9cb0aaab3282aa6516db0"
+    ],
+    [
+      6657,
+      6790,
+      "f1b89d8dca4c33ee5147ad2be6faa45ed67a01a67f2cbb12f83260a8aaf69c10"
+    ],
+    [
+      6226,
+      6737,
+      "a667d50d49538c6ae3bbd3410d9524949a25b416f36d338250aa750a386bc6bb"
+    ],
+    [
+      10887,
+      11020,
+      "23bd46abe416d492cbebfdea3c1571df77a89b83bfa144fbb233f67bbc61f3b8"
+    ],
+    [
+      865,
+      902,
+      "b802e2b54948afea1856dc510495bbe8967fbed459f6553364d219382fb612b4"
+    ],
+    [
+      719,
+      864,
+      "4b553ae5dda20ff3128eaecca79e6adedcd518ee76ce02e012f24abad7353e7a"
+    ],
+    [
+      1023,
+      1534,
+      "5cf35350b637f2a766e19f6d3f3e94f8588c541b1dcaa58e7b4d49c279bae100"
+    ],
+    [
+      13150,
+      14173,
+      "b14d6024caaf659a540397a61f970c4ef31f3ba694a781eeb7eaa4bf661cb4ee"
+    ],
+    [
+      6791,
+      10886,
+      "74a59d29aa078704448e331c7c760a186d5c5b994908969b30a10b5b74f552e5"
+    ],
+    [
+      16270,
+      18365,
+      "7750a217b56c2af25e89ea1e775d5042f30d7fcde3587ffd87920a384e08273f"
+    ],
+    [
+      290778660,
+      290781546,
+      "3b5fd75631a910dc8752b8c91764be64b7d5bbdf0fbda79dbaa9571bd3ead035"
+    ],
+    [
+      14174,
+      16269,
+      "c04e3e1cd82bb73d99b2aeb4934d028f74e1925389cfa3423dd1eaa90c76f3c1"
+    ],
+    [
+      290775624,
+      290778659,
+      "b49cab7fbeb91574a6d8b9645c3513fbf3b1d97acef698dfe2ad59d34d310593"
+    ],
+    [
+      18366,
+      20981,
+      "2448e1617a995beb46848c38f0690fbebc2f74b2ad69c9b3711634ff379a72f2"
+    ],
+    [
+      133921545,
+      138668755,
+      "5fc4d5ebf437dcae0de4e24fe644c9902a0eb0bb47f4dc7a32a9c9b5e8deb6d2"
+    ]
+  ]
+}

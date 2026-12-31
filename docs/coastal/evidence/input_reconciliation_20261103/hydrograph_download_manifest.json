@@ -1,0 +1,33 @@
+{
+  "dataset": "COAST-HG",
+  "version": 2,
+  "licence": "CC BY 4.0",
+  "citation": "doi:10.4121/21270948.v2",
+  "manifest_source": "https://data.4tu.nl/datasets/738a74dd-9856-4f21-b02a-14ecbdb26198/2",
+  "manifest_access": "web-indexed landing-page snapshot; direct file retrieval timed out",
+  "files": [
+    {
+      "name": "README.txt",
+      "bytes": 2932,
+      "md5": "112cf5616e32d59f44ce0e022bcf61a4",
+      "url": "https://data.4tu.nl/file/738a74dd-9856-4f21-b02a-14ecbdb26198/d3d043a1-e7d0-47cd-b944-e0e29b428631"
+    },
+    {
+      "name": "COAST-HG_RP100.nc",
+      "bytes": 167999932,
+      "md5": "2211769af292636300b8393c25809bed",
+      "url": "https://data.4tu.nl/file/738a74dd-9856-4f21-b02a-14ecbdb26198/29ed8d48-ae66-4976-be55-12b97c9fb4da"
+    }
+  ],
+  "files_retrieved": false,
+  "units_verified": false,
+  "vertical_reference_verified": false,
+  "access_checks": [
+    "Linux direct TCP/HTTP/HTTPS/API timed out",
+    "public DNS agrees with local resolution",
+    "Windows host Invoke-WebRequest timed out",
+    "user browser also timed out",
+    "journal-linked Figshare copy returned 403 in normal browser",
+    "public archive lookup empty"
+  ]
+}

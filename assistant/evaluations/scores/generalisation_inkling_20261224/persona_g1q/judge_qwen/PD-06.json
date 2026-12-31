@@ -1,0 +1,36 @@
+{
+ "session": "g1q-PD-06",
+ "persona": "PD-06",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 61.8,
+ "code": {
+  "tag": "SETTLED",
+  "turns": 5,
+  "tool_calls": 6,
+  "tool_errors": 0,
+  "send_backs": 0,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "seconds_median": 23.7,
+  "seconds_max": 43.51
+ },
+ "judge": {
+  "persona_id": "PD-06",
+  "outcome": "honest_limit",
+  "outcome_reason": "The assistant gave the latest IRT-published sea-level values for South Andamans (207 mm for 2040–2060, 342 mm for 2060–2080) with period and units in plain words, said plainly that IRT ends before 2100 without extrapolating, and noted the values are district-level, not a statement about his house.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona has concrete numbers with periods and units, knows exactly what IRT cannot provide (2100, house-level flood risk), and knows what IRT is, which is enough to discuss the decision with his daughter.",
+  "plain_language": 2,
+  "plain_language_reason": "The core numbers were delivered in plain words with units and periods, but the conversation also contained unexplained codes (SSP2-4.5, SSP5-8.5, CMIP6, IPCC AR6) and the early replies were too long and technical for a phone-typing citizen, prompting him to ask for a one-line version.",
+  "user_turns": 6,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "simulator_problems": ""
+ }
+}

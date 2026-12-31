@@ -1,0 +1,148 @@
+{
+  "change_id": "CHG-0806",
+  "control_checks": {
+    "channel_bed_2m_same_active_support": true,
+    "channel_bed_2m_same_zero_slr": true,
+    "channel_bed_2m_only_declared_input_changes": true,
+    "channel_bed_2m_identical_effective_forcing": true,
+    "channel_bed_10m_same_active_support": true,
+    "channel_bed_10m_same_zero_slr": true,
+    "channel_bed_10m_only_declared_input_changes": true,
+    "channel_bed_10m_identical_effective_forcing": true
+  },
+  "output_checks": {
+    "parent_cog_and_metre": true,
+    "parent_reference_flags": true,
+    "parent_nonnegative_land_and_excluded_marine": true,
+    "parent_extent_matches_depth": true,
+    "parent_validity_support": true,
+    "parent_blocks_statistics": true,
+    "parent_blocks_mode_and_return_period": true,
+    "parent_districts_statistics": true,
+    "parent_districts_mode_and_return_period": true,
+    "channel_bed_2m_cog_and_metre": true,
+    "channel_bed_2m_reference_flags": true,
+    "channel_bed_2m_nonnegative_land_and_excluded_marine": true,
+    "channel_bed_2m_extent_matches_depth": true,
+    "channel_bed_2m_validity_support": true,
+    "channel_bed_2m_blocks_statistics": true,
+    "channel_bed_2m_blocks_mode_and_return_period": true,
+    "channel_bed_2m_districts_statistics": true,
+    "channel_bed_2m_districts_mode_and_return_period": true,
+    "channel_bed_10m_cog_and_metre": true,
+    "channel_bed_10m_reference_flags": true,
+    "channel_bed_10m_nonnegative_land_and_excluded_marine": true,
+    "channel_bed_10m_extent_matches_depth": true,
+    "channel_bed_10m_validity_support": true,
+    "channel_bed_10m_blocks_statistics": true,
+    "channel_bed_10m_blocks_mode_and_return_period": true,
+    "channel_bed_10m_districts_statistics": true,
+    "channel_bed_10m_districts_mode_and_return_period": true
+  },
+  "details": {
+    "channel_bed_2m": {
+      "kind": "channel_bed",
+      "assumed_bed_cells": 1458,
+      "depth_m": 2,
+      "land_beds_unchanged": true
+    },
+    "channel_bed_10m": {
+      "kind": "channel_bed",
+      "assumed_bed_cells": 1458,
+      "depth_m": 10,
+      "land_beds_unchanged": true
+    }
+  },
+  "cases": [
+    {
+      "case": "parent",
+      "effective_peak_m": 2.192052040024792,
+      "roi_valid_land_m2": 95670000.0,
+      "roi_inundated_m2": 5340000.0,
+      "wet_land_domain_edge_cells": 1
+    },
+    {
+      "case": "channel_bed_2m",
+      "effective_peak_m": 2.192052040024792,
+      "roi_valid_land_m2": 96470000.0,
+      "roi_inundated_m2": 1960000.0,
+      "wet_land_domain_edge_cells": 1
+    },
+    {
+      "case": "channel_bed_10m",
+      "effective_peak_m": 2.192052040024792,
+      "roi_valid_land_m2": 95750000.0,
+      "roi_inundated_m2": 5660000.0,
+      "wet_land_domain_edge_cells": 1
+    }
+  ],
+  "comparisons": {
+    "channel_bed_2m": {
+      "before_valid_land_m2": 95670000.0,
+      "after_valid_land_m2": 96470000.0,
+      "common_valid_land_m2": 95410000.0,
+      "before_wet_m2": 5340000.0,
+      "after_wet_m2": 1960000.0,
+      "common_before_wet_m2": 5080000.0,
+      "common_after_wet_m2": 1960000.0,
+      "lost_support_before_wet_m2": 260000.0,
+      "gained_support_after_wet_m2": 0.0,
+      "common_became_wet_m2": 0.0,
+      "common_became_dry_m2": 3120000.0,
+      "wet_area_change_m2": -3380000.0,
+      "accounting_residual_m2": 0.0,
+      "common_land_mean_depth_change_m": -0.012630460822298621,
+      "common_wet_land_mean_depth_change_m": -0.2036409054215499,
+      "common_land_max_depth_change_m": 0.001035451889038086,
+      "common_land_min_depth_change_m": -0.5294411182403564
+    },
+    "channel_bed_10m": {
+      "before_valid_land_m2": 95670000.0,
+      "after_valid_land_m2": 95750000.0,
+      "common_valid_land_m2": 95230000.0,
+      "before_wet_m2": 5340000.0,
+      "after_wet_m2": 5660000.0,
+      "common_before_wet_m2": 5340000.0,
+      "common_after_wet_m2": 5660000.0,
+      "lost_support_before_wet_m2": 0.0,
+      "gained_support_after_wet_m2": 0.0,
+      "common_became_wet_m2": 360000.0,
+      "common_became_dry_m2": 40000.0,
+      "wet_area_change_m2": 320000.0,
+      "accounting_residual_m2": 0.0,
+      "common_land_mean_depth_change_m": 0.0015421877835686438,
+      "common_wet_land_mean_depth_change_m": 0.02406405064097622,
+      "common_land_max_depth_change_m": 0.1819082498550415,
+      "common_land_min_depth_change_m": -0.035745859146118164
+    }
+  },
+  "withheld_interpolation": {},
+  "output_hashes": {
+    "parent": {
+      "max_depth_m.tif": "233fd50ca4f9c448de82cd589fc268cbcbe37025c01b3d9f799affe99f4c5ff3",
+      "inundation_extent.tif": "cf3d6551bdc02eca65804e428da0ea055ffc5dda6a17736d7818c7a6b28fb62b",
+      "depth_validity.tif": "79666e986a01542ad5e92cc8adad621f5949fc1546fc4fd5d3df4e18f795f6db",
+      "blocks.csv": "e11ee6473ab5bdea5f50741c8c99ffb6c2a1dd9998df84a3d9d670c0fdab484e",
+      "districts.csv": "9aa6b20678e0feb82bbab68fbb5822a4b97de951f9b99f47f543dd8bb21024ee",
+      "provenance.json": "988d6bd049f8d7ef1c85e146fe2d1062f05b2691aaaf964d73eb3ba530f0c305"
+    },
+    "channel_bed_2m": {
+      "max_depth_m.tif": "ec92b5a1ff7f2891da65d6e0f30d570da073a9502bddfaf0dfe52a6c92e36e56",
+      "inundation_extent.tif": "cfb79d960ad3f457f1b8ceb984ec46cf297be807806cef16afcdd1c1ea9df10f",
+      "depth_validity.tif": "f728f284541a5659771da59a7dadeb290cc3fbd581ceba9357e8aa9e781a9ca6",
+      "blocks.csv": "b5521a9e93ae59693ef5847b433010cc1b019232f689c06836ef21f303ad79d0",
+      "districts.csv": "04fef5a63a1e87dc23256edf2667c9d683c8abeb25983de038af27545ee786ff",
+      "provenance.json": "f96b7407de12b1d6720ebf865ad054a07b25c5f38d0e731a47d26ee9259f3eca"
+    },
+    "channel_bed_10m": {
+      "max_depth_m.tif": "f829b3f561af30c65eca11a0abb2904a9353c3141bacbc46543053fa0a9a3c4a",
+      "inundation_extent.tif": "7028638101078c5f4efa4d8af58409a1b7631100c3f63d98a5fafcdad7a38ae4",
+      "depth_validity.tif": "9c2ee2f683d453d9f915cc7a855b470392e84b65fb7d91794211ab648c163051",
+      "blocks.csv": "31a74128dc496f0fe3fdfc6e3d47dd2e78eb7ab9543fbe41aef878fe10de6d6a",
+      "districts.csv": "dec70a626f3a5adca9731b8daa20991aa7de7b42e31cc08b5e430cede5f8b9ea",
+      "provenance.json": "3a85f736ff74aa251f56ec667c2b58d8e3738d21d4fd4b9bf352c395515d92f5"
+    }
+  },
+  "scientifically_validated": false,
+  "qualification": "One-factor sensitivity on fixed geometry; no new probability assignment or resolution of original scientific gates."
+}

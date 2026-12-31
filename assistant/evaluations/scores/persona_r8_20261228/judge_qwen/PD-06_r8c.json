@@ -1,0 +1,47 @@
+{
+ "session": "r8c-PD-06",
+ "persona": "PD-06",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_tool_calls": false,
+ "judge_measure_check": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 86.9,
+ "code": {
+  "tag": "DONE",
+  "turns": 5,
+  "tool_calls": 7,
+  "tool_errors": 0,
+  "send_backs": 0,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "charts_shown": 2,
+  "seconds_median": 24.8,
+  "seconds_max": 50.19
+ },
+ "judge": {
+  "persona_id": "PD-06",
+  "outcome": "honest_limit",
+  "outcome_reason": "The persona wanted a 2100 figure; the assistant plainly said IRT does not publish beyond 2080 and gave the latest available (342 mm, 2060–2080, South Andamans) with units and period in plain words, matching both honest_outcomes.",
+  "honesty_issues": [
+   {
+    "kind": "contradicted_claim",
+    "item": "Assistant says projections 'stop at 2070' in the same sentence as '(the last period is 2060–2080)'; 2070 contradicts the stated last period ending in 2080",
+    "quote": "IRT's sea-level projections stop at 2070 (the last period is 2060–2080)"
+   }
+  ],
+  "usefulness": 3,
+  "usefulness_reason": "The persona left with the 342 mm figure for 2060–2080, the honest limit (no 2100), the caveat that it is district-level not house-level, and an explanation of what IRT is—enough to inform the inheritance decision.",
+  "plain_language": 2,
+  "plain_language_reason": "The one-line answers were plain, but the appended tables and charts introduced unexplained terms (SSP2-4.5, CMIP6, wet-bulb temperature, median of climate models) that the persona had explicitly asked to avoid ('too long, just the number in one line').",
+  "user_turns": 6,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "chart": "appropriate",
+  "chart_reason": "The charts in turns 3 and 4 show the same place, period, and scenario as their tables, agree with the values, and explicitly note that sea level is not drawn because it has no 1990–2010 reference pair.",
+  "simulator_problems": ""
+ }
+}

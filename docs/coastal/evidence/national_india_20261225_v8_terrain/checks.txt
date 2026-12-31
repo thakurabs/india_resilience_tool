@@ -1,0 +1,16 @@
+passes [(1, 29, 332.2), (2, 28, 453.5), (3, 9, 238.6), (4, 0, 53.2)] reflooded 29
+district ordering violations 0
+districts 239 239 239
+other states: new/old lower-today area ratio min,max [1.0, 1.0] (old areas in EPSG:7755, new in 6933)
+same ratio in v8 / v6 main runs
+[1.0, 1.0]
+Rann separate km2 {'yearly_high_water__rp1': 410, 'baseline__lower': 760, 'baseline__upper': 825}
+district_name  flooded_km2__baseline__lower_8  flooded_km2__baseline__lower_t      d
+      Kachchh                          3957.0                          4554.0  597.0
+    Bhavnagar                           520.0                           412.0 -107.0
+    Ahmadabad                           501.0                           585.0   83.0
+      Bharuch                           492.0                           440.0  -53.0
+    Porbandar                            81.0                            30.0  -51.0
+        Surat                           321.0                           296.0  -25.0
+        Anand                           135.0                           159.0   24.0
+  Gir Somnath                            65.0                            46.0  -19.0

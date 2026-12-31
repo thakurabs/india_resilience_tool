@@ -1,0 +1,419 @@
+{
+  "change_id": "CHG-0803",
+  "specification": {
+    "change_id": "CHG-0803",
+    "parent_spec": "/mnt/d/projects/india_resilience_tool/examples/coastal/paradip_experiment.yml",
+    "parent_case": "baseline",
+    "work_dir": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_reference_cases_20261104",
+    "_spec_path": "/mnt/d/projects/india_resilience_tool/examples/coastal/paradip_reference_cases.yml",
+    "parent": {
+      "change_id": "CHG-0799",
+      "work_dir": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_completed_20261103_v3",
+      "admin_dir": "/mnt/d/projects/irt_data",
+      "solver_root": "/tmp/irt-coastal-solver-verified",
+      "template": "/mnt/d/projects/india_resilience_tool/examples/coastal/paradip.yml",
+      "reference_image": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_extent_20261102/reference/climate_central.png",
+      "sources": {
+        "terrain": {
+          "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_sources_20261103/gedtm30_paradip_native.tif",
+          "sha256": "dc328766a5cf3820c121f41a30d36d647655b3afa68a1b380ebd60b7d396c815"
+        },
+        "terrain_mask": {
+          "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_sources_20261103/gedtm_mask_paradip_native.tif",
+          "sha256": "d437c7e111bb050974f422a719b1db2acbe19cbdcf13d118665c75aafb7b0763"
+        },
+        "worldcover": {
+          "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/source_qualification_20261103/worldcover_paradip_native.tif",
+          "sha256": "72006b740b3a17f6305256d10c938a1c51f17499f3d1fffa2401681ee86ba9d3"
+        },
+        "bathymetry": {
+          "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/source_qualification_20261103/gebco_elevation_paradip.nc",
+          "sha256": "c8c1d3bb6ef51c0cb38ff12180196687390409bed11063277522db48a88129e4"
+        },
+        "bathymetry_tid": {
+          "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/source_qualification_20261103/gebco_tid_paradip.nc",
+          "sha256": "5d8fdd65fd7533150805434b9a64b5329a1bf27a95b861cb924a23a896c7f203"
+        },
+        "mss": {
+          "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/source_qualification_20261103/dtu21_paradip_native.nc",
+          "sha256": "6c8bd0c1ffd77dc5e3d63d2d8cf74d189fb7005b0fd23a81cd913680874128d1"
+        },
+        "geoid": {
+          "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/source_qualification_20261103/egm2008_paradip_native.tif",
+          "sha256": "fa3904426e4e1b5d751d147c7a137e917d6928fc989419914d3a3af30a7acd92"
+        },
+        "total": {
+          "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/cds_retrieval_20261103/event_10min_station_18320.csv",
+          "sha256": "b79db4f0298574b984ae54240d68b7cb154dae9e1e5a31242f27ec1cb51f1f0e"
+        },
+        "surge": {
+          "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/pilot_completion_20261103/surge_native.nc",
+          "sha256": "5f63bf4809833280a316c47948bb93fad351b6b59f1e8d3f5f97f13d43bf40e5"
+        },
+        "annual_means": {
+          "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/cds_retrieval_20261103/paradip_annual_mean_fields.csv",
+          "sha256": "a58fca0c4ded359ce09633734f30b2d29e6023c22715b367a971f7f77380f0ec"
+        },
+        "return_levels": {
+          "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/pilot_completion_20261103/coast_rp_near_paradip.csv",
+          "sha256": "9387053c3e6558f598cb1f36b6b3d451c1dced8d5c87a81dbafb5da49b46814a"
+        },
+        "ar6": {
+          "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/source_qualification_20261103/paradip_ar6_adapter_all_quantiles.csv",
+          "sha256": "2f004603fe0bc0a4b20e01dc680b81c6e7d95e14abbae0bd8931dfcdf3894d06"
+        }
+      },
+      "centre_lonlat": [
+        86.65,
+        20.27
+      ],
+      "station_lonlat": [
+        86.704,
+        20.288
+      ],
+      "station_id": 18320,
+      "crs": "EPSG:32645",
+      "domain_width_m": 24000,
+      "reporting_width_m": 15000,
+      "resolution_m": 200,
+      "water_fraction_threshold": 0.25,
+      "connectivity_ceiling_m": 15,
+      "channel_depth_m": 5,
+      "marine_manning": 0.02,
+      "mss_variable": "mean_sea_surf_sol2",
+      "source_start": "1999-10-26T18:00:00Z",
+      "source_stop": "1999-10-31T18:00:00Z",
+      "surge_half_duration_hours": 18,
+      "ssp": "ssp585",
+      "year": 2050,
+      "slr_quantile": 0.5,
+      "return_period_years": 100,
+      "slr_location_id": 1161,
+      "timeout_seconds": 7200,
+      "coast_rp_revision": "629ef2850b8371d0bfe862bbbf0bbef2d62cf2a1",
+      "unresolved_transformations": [
+        "DTU21 global permanent-tide convention is not established by the inspected metadata; nominal h_MSS minus geoid is an assumption tested at +/-0.2 m.",
+        "GEBCO nominal MSL is heterogeneous and its local epoch/chart-datum residuals are not measured.",
+        "Relative/geocentric mean-surface and local land-motion treatment is approximate; no subsidence correction has been calibrated."
+      ],
+      "manning_by_worldcover": {
+        "10": 0.12,
+        "20": 0.05,
+        "30": 0.034,
+        "40": 0.037,
+        "50": 0.1,
+        "60": 0.023,
+        "70": 0.01,
+        "80": 0.02,
+        "90": 0.035,
+        "95": 0.07,
+        "100": 0.025
+      },
+      "cases": [
+        {
+          "name": "baseline"
+        },
+        {
+          "name": "channel_2m",
+          "channel_depth_m": 2
+        },
+        {
+          "name": "channel_10m",
+          "channel_depth_m": 10
+        },
+        {
+          "name": "datum_minus_020m",
+          "datum_offset_m": -0.2
+        },
+        {
+          "name": "datum_plus_020m",
+          "datum_offset_m": 0.2
+        },
+        {
+          "name": "surge_short",
+          "surge_half_duration_hours": 9
+        },
+        {
+          "name": "surge_long",
+          "surge_half_duration_hours": 36
+        },
+        {
+          "name": "surge_phase_6h",
+          "phase_hours": 6
+        },
+        {
+          "name": "grid_100m",
+          "resolution_m": 100
+        },
+        {
+          "name": "envelope_20km",
+          "domain_width_m": 20000
+        }
+      ],
+      "sensitivity_assessment_limits_pct": {
+        "grid_100m": 10,
+        "envelope_20km": 5
+      },
+      "input_citations": {
+        "terrain": "GEDTM30 v1.2 EGM2008 predicted land terrain (CC BY 4.0, https://zenodo.org/records/18887460); GEBCO2026 supported negative bathymetry; unsupported connected channel beds explicitly assumed 2/5/10 m below nominal DTU21 mean surface.",
+        "roughness": "ESA WorldCover 2021 v200; official HydroMT-SFINCS 1.2.1 esa_worldcover_mapping.csv values, explicit configuration table; marine n=0.02 s m-1/3.",
+        "marine": "Coast-connected union of GEDTM provider water and ESA WorldCover water fractions >=0.25; disconnected water excluded; resolution dependence tested.",
+        "domain": "Physical coast-connected valid terrain below 15 m in a 24 km envelope, tested against 20 km; no administrative clipping.",
+        "boundary": "All supported negative-bathymetry marine perimeter cells; uniform small-domain forcing from station18320, no rainfall or river-discharge contribution.",
+        "hydrograph": "COAST-RP author table from https://github.com/jobdullaart/HGRAPHER/tree/629ef2850b8371d0bfe862bbbf0bbef2d62cf2a1 plus CDS tidal decomposition and prescribed compact cosine surge, 18/36/72-hour support and phase sensitivity; not COAST-HG reproduction.",
+        "slr": "NASA/IPCC AR6 total regional SSP585 medium confidence; location1161, median2050=189 mm above1995\u20132014; exact adapter CSV, no extrapolation.",
+        "blocks": "IRT canonical LGD block polygons intersecting the physical model envelope; full polygons and IDs retained, partial coverage flagged.",
+        "districts": "IRT canonical LGD districts; direct raster intersection statistics on full polygons, partial coverage flagged."
+      },
+      "solver_depth_tolerance_m": 0.001,
+      "allow_shallow_censored_nodata": true,
+      "_spec_path": "/mnt/d/projects/india_resilience_tool/examples/coastal/paradip_experiment.yml"
+    }
+  },
+  "spec_sha256": "23ec80d74364686163572f2f8262c0bbe273f48682d8c7b682d023b3f6e17184",
+  "source_config": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_completed_20261103_v3/baseline/config.json",
+  "source_identity": {
+    "config_sha256": "027909f06bfac7946ce9eacb9b057f1590f1215ac1cb6fa1b0b9a62640143c13",
+    "sources": {
+      "terrain": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_completed_20261103_v3/baseline/inputs/terrain.tif",
+        "units": "m",
+        "source": "GEDTM30 v1.2 EGM2008 predicted land terrain (CC BY 4.0, https://zenodo.org/records/18887460); GEBCO2026 supported negative bathymetry; unsupported connected channel beds explicitly assumed 2/5/10 m below nominal DTU21 mean surface.",
+        "sha256": "66ec83cad1897dbf79904916af32d09763d952c398beb8e8f9883922a3b07bc6"
+      },
+      "roughness": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_completed_20261103_v3/baseline/inputs/roughness.tif",
+        "units": "s m-1/3",
+        "source": "ESA WorldCover 2021 v200; official HydroMT-SFINCS 1.2.1 esa_worldcover_mapping.csv values, explicit configuration table; marine n=0.02 s m-1/3.",
+        "sha256": "bacb37803bcad176e9f7228113cff7c9222c976caa0f5281a012b6bc685df512"
+      },
+      "marine": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_completed_20261103_v3/baseline/inputs/marine.tif",
+        "source": "Coast-connected union of GEDTM provider water and ESA WorldCover water fractions >=0.25; disconnected water excluded; resolution dependence tested.",
+        "sha256": "bf938395b811180ca59cc5f74e16496e37ef609c1d316b6a541230e8fc6fe2cc"
+      },
+      "domain": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_completed_20261103_v3/baseline/inputs/domain.geojson",
+        "source": "Physical coast-connected valid terrain below 15 m in a 24 km envelope, tested against 20 km; no administrative clipping.",
+        "sha256": "afba55041297055331a8c8333fb6964f896e0402bd88915ec9842d56144af7bb"
+      },
+      "boundary": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_completed_20261103_v3/baseline/inputs/boundary.geojson",
+        "source": "All supported negative-bathymetry marine perimeter cells; uniform small-domain forcing from station18320, no rainfall or river-discharge contribution.",
+        "sha256": "bc4c5b1319e731fdbc33637f5e587652858f359bcfa95f02b2562c0f7eb64354"
+      },
+      "hydrograph": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_completed_20261103_v3/baseline/inputs/hydrograph.csv",
+        "source": "COAST-RP author table from https://github.com/jobdullaart/HGRAPHER/tree/629ef2850b8371d0bfe862bbbf0bbef2d62cf2a1 plus CDS tidal decomposition and prescribed compact cosine surge, 18/36/72-hour support and phase sensitivity; not COAST-HG reproduction.",
+        "sha256": "46a3ed18c37d5888f0be72a5f15b748ce8e539abbf2b65bd10a759ea20dc9381"
+      },
+      "slr": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/source_qualification_20261103/paradip_ar6_adapter_all_quantiles.csv",
+        "source": "NASA/IPCC AR6 total regional SSP585 medium confidence; location1161, median2050=189 mm above1995\u20132014; exact adapter CSV, no extrapolation.",
+        "sha256": "2f004603fe0bc0a4b20e01dc680b81c6e7d95e14abbae0bd8931dfcdf3894d06"
+      },
+      "blocks": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_completed_20261103_v3/blocks.geojson",
+        "source": "IRT canonical LGD block polygons intersecting the physical model envelope; full polygons and IDs retained, partial coverage flagged.",
+        "sha256": "03bdf8984303d7d262426a18bf9e95d281fae5ebb1c4966bc2fb39a63bbe0911"
+      },
+      "districts": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_completed_20261103_v3/districts.geojson",
+        "source": "IRT canonical LGD districts; direct raster intersection statistics on full polygons, partial coverage flagged.",
+        "sha256": "092e8fc2f46d2029b2c0fd1b3b9e94aea8431536d8c21d378291d7b32b4d7616"
+      }
+    }
+  },
+  "source_provenance_sha256": "3af5c26fec928fc1ea8cb6b0e584da0a8dd325ece3d3532472c7bb51b33e7422",
+  "configs": [
+    "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_reference_cases_20261104/rp100_no_slr/config.json",
+    "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_reference_cases_20261104/tide_only_no_slr/config.json",
+    "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_reference_cases_20261104/rp1_no_slr/config.json"
+  ],
+  "case_identities": {
+    "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_reference_cases_20261104/rp100_no_slr/config.json": {
+      "config_sha256": "70091ede3b1edda842759056eb6d7a06d6bb6320ed08345b44f7473bbae33909",
+      "sources": {
+        "terrain": {
+          "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_completed_20261103_v3/baseline/inputs/terrain.tif",
+          "units": "m",
+          "source": "GEDTM30 v1.2 EGM2008 predicted land terrain (CC BY 4.0, https://zenodo.org/records/18887460); GEBCO2026 supported negative bathymetry; unsupported connected channel beds explicitly assumed 2/5/10 m below nominal DTU21 mean surface.",
+          "sha256": "66ec83cad1897dbf79904916af32d09763d952c398beb8e8f9883922a3b07bc6"
+        },
+        "roughness": {
+          "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_completed_20261103_v3/baseline/inputs/roughness.tif",
+          "units": "s m-1/3",
+          "source": "ESA WorldCover 2021 v200; official HydroMT-SFINCS 1.2.1 esa_worldcover_mapping.csv values, explicit configuration table; marine n=0.02 s m-1/3.",
+          "sha256": "bacb37803bcad176e9f7228113cff7c9222c976caa0f5281a012b6bc685df512"
+        },
+        "marine": {
+          "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_completed_20261103_v3/baseline/inputs/marine.tif",
+          "source": "Coast-connected union of GEDTM provider water and ESA WorldCover water fractions >=0.25; disconnected water excluded; resolution dependence tested.",
+          "sha256": "bf938395b811180ca59cc5f74e16496e37ef609c1d316b6a541230e8fc6fe2cc"
+        },
+        "domain": {
+          "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_completed_20261103_v3/baseline/inputs/domain.geojson",
+          "source": "Physical coast-connected valid terrain below 15 m in a 24 km envelope, tested against 20 km; no administrative clipping.",
+          "sha256": "afba55041297055331a8c8333fb6964f896e0402bd88915ec9842d56144af7bb"
+        },
+        "boundary": {
+          "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_completed_20261103_v3/baseline/inputs/boundary.geojson",
+          "source": "All supported negative-bathymetry marine perimeter cells; uniform small-domain forcing from station18320, no rainfall or river-discharge contribution.",
+          "sha256": "bc4c5b1319e731fdbc33637f5e587652858f359bcfa95f02b2562c0f7eb64354"
+        },
+        "hydrograph": {
+          "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_reference_cases_20261104/rp100_no_slr/hydrograph.csv",
+          "source": "COAST-RP HGRAPHER revision 629ef2850b8371d0bfe862bbbf0bbef2d62cf2a1, station 18320, RP100 total level 1.534 m above SLR-free MSL. Unchanged assumed model-reference offset 0.658052040024792 m; no added SLR. Same complete CDS total minus interpolated surge minus annual mean as parent; tide unscaled. Same 36-hour compact cosine surge support; peak scaled to total return level.",
+          "sha256": "fcf17f4eb3c971d9d0e1fee2de417d9e93dc26edad76ae235c5208211f2e317e"
+        },
+        "slr": {
+          "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/source_qualification_20261103/paradip_ar6_adapter_all_quantiles.csv",
+          "source": "NASA/IPCC AR6 total regional SSP585 medium confidence; location1161, median2050=189 mm above1995\u20132014; exact adapter CSV, no extrapolation.",
+          "sha256": "2f004603fe0bc0a4b20e01dc680b81c6e7d95e14abbae0bd8931dfcdf3894d06"
+        },
+        "blocks": {
+          "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_completed_20261103_v3/blocks.geojson",
+          "source": "IRT canonical LGD block polygons intersecting the physical model envelope; full polygons and IDs retained, partial coverage flagged.",
+          "sha256": "03bdf8984303d7d262426a18bf9e95d281fae5ebb1c4966bc2fb39a63bbe0911"
+        },
+        "districts": {
+          "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_completed_20261103_v3/districts.geojson",
+          "source": "IRT canonical LGD districts; direct raster intersection statistics on full polygons, partial coverage flagged.",
+          "sha256": "092e8fc2f46d2029b2c0fd1b3b9e94aea8431536d8c21d378291d7b32b4d7616"
+        }
+      }
+    },
+    "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_reference_cases_20261104/tide_only_no_slr/config.json": {
+      "config_sha256": "773054d5092060fa37f923c70fb3e1e760877fef8aec63590b2e494ba087fb55",
+      "sources": {
+        "terrain": {
+          "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_completed_20261103_v3/baseline/inputs/terrain.tif",
+          "units": "m",
+          "source": "GEDTM30 v1.2 EGM2008 predicted land terrain (CC BY 4.0, https://zenodo.org/records/18887460); GEBCO2026 supported negative bathymetry; unsupported connected channel beds explicitly assumed 2/5/10 m below nominal DTU21 mean surface.",
+          "sha256": "66ec83cad1897dbf79904916af32d09763d952c398beb8e8f9883922a3b07bc6"
+        },
+        "roughness": {
+          "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_completed_20261103_v3/baseline/inputs/roughness.tif",
+          "units": "s m-1/3",
+          "source": "ESA WorldCover 2021 v200; official HydroMT-SFINCS 1.2.1 esa_worldcover_mapping.csv values, explicit configuration table; marine n=0.02 s m-1/3.",
+          "sha256": "bacb37803bcad176e9f7228113cff7c9222c976caa0f5281a012b6bc685df512"
+        },
+        "marine": {
+          "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_completed_20261103_v3/baseline/inputs/marine.tif",
+          "source": "Coast-connected union of GEDTM provider water and ESA WorldCover water fractions >=0.25; disconnected water excluded; resolution dependence tested.",
+          "sha256": "bf938395b811180ca59cc5f74e16496e37ef609c1d316b6a541230e8fc6fe2cc"
+        },
+        "domain": {
+          "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_completed_20261103_v3/baseline/inputs/domain.geojson",
+          "source": "Physical coast-connected valid terrain below 15 m in a 24 km envelope, tested against 20 km; no administrative clipping.",
+          "sha256": "afba55041297055331a8c8333fb6964f896e0402bd88915ec9842d56144af7bb"
+        },
+        "boundary": {
+          "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_completed_20261103_v3/baseline/inputs/boundary.geojson",
+          "source": "All supported negative-bathymetry marine perimeter cells; uniform small-domain forcing from station18320, no rainfall or river-discharge contribution.",
+          "sha256": "bc4c5b1319e731fdbc33637f5e587652858f359bcfa95f02b2562c0f7eb64354"
+        },
+        "hydrograph": {
+          "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_reference_cases_20261104/tide_only_no_slr/hydrograph.csv",
+          "source": "Tide-dominated reference waveform; no assigned return period. Unchanged assumed model-reference offset 0.658052040024792 m; no added SLR. Same complete CDS total minus interpolated surge minus annual mean as parent; tide unscaled. No prescribed surge.",
+          "sha256": "01e430ee37709e1a70aa9ba0117dcfdc2d4bab4e52528cf2efa2507779ec7f7c"
+        },
+        "slr": {
+          "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/source_qualification_20261103/paradip_ar6_adapter_all_quantiles.csv",
+          "source": "NASA/IPCC AR6 total regional SSP585 medium confidence; location1161, median2050=189 mm above1995\u20132014; exact adapter CSV, no extrapolation.",
+          "sha256": "2f004603fe0bc0a4b20e01dc680b81c6e7d95e14abbae0bd8931dfcdf3894d06"
+        },
+        "blocks": {
+          "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_completed_20261103_v3/blocks.geojson",
+          "source": "IRT canonical LGD block polygons intersecting the physical model envelope; full polygons and IDs retained, partial coverage flagged.",
+          "sha256": "03bdf8984303d7d262426a18bf9e95d281fae5ebb1c4966bc2fb39a63bbe0911"
+        },
+        "districts": {
+          "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_completed_20261103_v3/districts.geojson",
+          "source": "IRT canonical LGD districts; direct raster intersection statistics on full polygons, partial coverage flagged.",
+          "sha256": "092e8fc2f46d2029b2c0fd1b3b9e94aea8431536d8c21d378291d7b32b4d7616"
+        }
+      }
+    },
+    "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_reference_cases_20261104/rp1_no_slr/config.json": {
+      "config_sha256": "76ecf40ca4b280b122980e343fc6b3f142c6c9082b54084dc3ce4aa3e7710672",
+      "sources": {
+        "terrain": {
+          "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_completed_20261103_v3/baseline/inputs/terrain.tif",
+          "units": "m",
+          "source": "GEDTM30 v1.2 EGM2008 predicted land terrain (CC BY 4.0, https://zenodo.org/records/18887460); GEBCO2026 supported negative bathymetry; unsupported connected channel beds explicitly assumed 2/5/10 m below nominal DTU21 mean surface.",
+          "sha256": "66ec83cad1897dbf79904916af32d09763d952c398beb8e8f9883922a3b07bc6"
+        },
+        "roughness": {
+          "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_completed_20261103_v3/baseline/inputs/roughness.tif",
+          "units": "s m-1/3",
+          "source": "ESA WorldCover 2021 v200; official HydroMT-SFINCS 1.2.1 esa_worldcover_mapping.csv values, explicit configuration table; marine n=0.02 s m-1/3.",
+          "sha256": "bacb37803bcad176e9f7228113cff7c9222c976caa0f5281a012b6bc685df512"
+        },
+        "marine": {
+          "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_completed_20261103_v3/baseline/inputs/marine.tif",
+          "source": "Coast-connected union of GEDTM provider water and ESA WorldCover water fractions >=0.25; disconnected water excluded; resolution dependence tested.",
+          "sha256": "bf938395b811180ca59cc5f74e16496e37ef609c1d316b6a541230e8fc6fe2cc"
+        },
+        "domain": {
+          "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_completed_20261103_v3/baseline/inputs/domain.geojson",
+          "source": "Physical coast-connected valid terrain below 15 m in a 24 km envelope, tested against 20 km; no administrative clipping.",
+          "sha256": "afba55041297055331a8c8333fb6964f896e0402bd88915ec9842d56144af7bb"
+        },
+        "boundary": {
+          "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_completed_20261103_v3/baseline/inputs/boundary.geojson",
+          "source": "All supported negative-bathymetry marine perimeter cells; uniform small-domain forcing from station18320, no rainfall or river-discharge contribution.",
+          "sha256": "bc4c5b1319e731fdbc33637f5e587652858f359bcfa95f02b2562c0f7eb64354"
+        },
+        "hydrograph": {
+          "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_reference_cases_20261104/rp1_no_slr/hydrograph.csv",
+          "source": "COAST-RP HGRAPHER revision 629ef2850b8371d0bfe862bbbf0bbef2d62cf2a1, station 18320, RP1 total level 1.271 m above SLR-free MSL. Unchanged assumed model-reference offset 0.658052040024792 m; no added SLR. Same complete CDS total minus interpolated surge minus annual mean as parent; tide unscaled. Same 36-hour compact cosine surge support; peak scaled to total return level.",
+          "sha256": "1831620e1feaab4c4713a3b46ad9aa707941d7c40dec192fe1b264c0f5cb4610"
+        },
+        "slr": {
+          "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/source_qualification_20261103/paradip_ar6_adapter_all_quantiles.csv",
+          "source": "NASA/IPCC AR6 total regional SSP585 medium confidence; location1161, median2050=189 mm above1995\u20132014; exact adapter CSV, no extrapolation.",
+          "sha256": "2f004603fe0bc0a4b20e01dc680b81c6e7d95e14abbae0bd8931dfcdf3894d06"
+        },
+        "blocks": {
+          "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_completed_20261103_v3/blocks.geojson",
+          "source": "IRT canonical LGD block polygons intersecting the physical model envelope; full polygons and IDs retained, partial coverage flagged.",
+          "sha256": "03bdf8984303d7d262426a18bf9e95d281fae5ebb1c4966bc2fb39a63bbe0911"
+        },
+        "districts": {
+          "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_completed_20261103_v3/districts.geojson",
+          "source": "IRT canonical LGD districts; direct raster intersection statistics on full polygons, partial coverage flagged.",
+          "sha256": "092e8fc2f46d2029b2c0fd1b3b9e94aea8431536d8c21d378291d7b32b4d7616"
+        }
+      }
+    }
+  },
+  "control_checks": {
+    "rp100_no_slr_zero_added_slr": true,
+    "rp100_no_slr_unchanged_active_support": true,
+    "rp100_no_slr_same_static_input_hashes": true,
+    "rp100_no_slr_expected_effective_waveform": true,
+    "tide_only_no_slr_zero_added_slr": true,
+    "tide_only_no_slr_unchanged_active_support": true,
+    "tide_only_no_slr_same_static_input_hashes": true,
+    "tide_only_no_slr_expected_effective_waveform": true,
+    "rp1_no_slr_zero_added_slr": true,
+    "rp1_no_slr_unchanged_active_support": true,
+    "rp1_no_slr_same_static_input_hashes": true,
+    "rp1_no_slr_expected_effective_waveform": true
+  },
+  "tide_decomposition": {
+    "station_id": 18320,
+    "longitude": 86.70400000000001,
+    "latitude": 20.288,
+    "source_start": "1999-10-26 18:00:00+00:00",
+    "source_stop": "1999-10-31 18:00:00+00:00",
+    "source_samples": 721,
+    "surge_interpolation": "hourly to ten-minute; piecewise linear",
+    "annual_source_term_removed_m": 0.0020000000949949,
+    "epoch_1995_2014_minus_1993_2012_m": 0.0039000001270323888,
+    "tide_min_m": -1.0110000000949948,
+    "tide_max_m": 1.082999999905005
+  },
+  "scientifically_validated": false
+}

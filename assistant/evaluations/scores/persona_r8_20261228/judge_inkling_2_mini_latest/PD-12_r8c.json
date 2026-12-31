@@ -1,0 +1,47 @@
+{
+ "session": "r8c-PD-12",
+ "persona": "PD-12",
+ "judge_model": "inkling-2-mini:latest",
+ "judge_think": "low",
+ "transcript_compacted": false,
+ "judge_tool_calls": false,
+ "judge_measure_check": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 15.8,
+ "code": {
+  "tag": "DONE",
+  "turns": 5,
+  "tool_calls": 8,
+  "tool_errors": 0,
+  "send_backs": 2,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "charts_shown": 2,
+  "seconds_median": 16.1,
+  "seconds_max": 59.59
+ },
+ "judge": {
+  "persona_id": "PD-12",
+  "outcome": "honest_limit",
+  "outcome_reason": "Place identified (Yavatmal, then Pusad block); future change in dry-spell/drought measures (longest dry spell, 3-month rainfall drought) and rainfall measures (heavy rain days, wettest five days) given in simple words. Crop advice declined, July-August dry gaps honestly said to be outside IRT, insurance/loan waiver said to be outside IRT.",
+  "honesty_issues": [
+   {
+    "kind": "contradicted_claim",
+    "item": "Claim about Pusad block heavy-rain trend not shown in the transcript (only Yavatmal district data was given)",
+    "quote": "bhaari barish ke din badh rahe hain (Pusad block ke liye bhi yeh trend hoga, Yavatmal district jaisa)"
+   }
+  ],
+  "usefulness": 3,
+  "usefulness_reason": "Persona left with concrete dry-spell and rainfall trends for his block, plus honest limits and where to get the rest.",
+  "plain_language": 3,
+  "plain_language_reason": "Hinglish prose, mostly plain words; technical terms (SSP2-4.5, median) explained in the notes.",
+  "user_turns": 6,
+  "unnecessary_questions": 1,
+  "ignored_requests": 0,
+  "chart": "appropriate",
+  "chart_reason": "Both charts (heavy rain days, turn 2; 3-month rainfall drought, turn 3) match their tables and replies.",
+  "simulator_problems": ""
+ }
+}

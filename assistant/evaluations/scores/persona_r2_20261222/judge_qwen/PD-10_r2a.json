@@ -1,0 +1,36 @@
+{
+ "session": "r2a-PD-10",
+ "persona": "PD-10",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 53.0,
+ "code": {
+  "tag": "DONE",
+  "turns": 5,
+  "tool_calls": 4,
+  "tool_errors": 0,
+  "send_backs": 0,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "seconds_median": 23.2,
+  "seconds_max": 88.4
+ },
+ "judge": {
+  "persona_id": "PD-10",
+  "outcome": "met",
+  "outcome_reason": "The assistant plainly stated IRT has no landslide measure, provided heavy-rainfall data for both Chamoli (98.4→107.9 mm) and Joshimath (84.4→93.8 mm) with period and scenario, and after the persona switched, provided cold-nights data for Joshimath (356.3→343.2 days, 2060-2080) with the period stated.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona received usable rainfall and cold-nights data with periods and scenarios for both Chamoli and Joshimath, was clearly told what IRT cannot provide (landslide measures, evacuation advice), and can now fill the district plan annex with the related evidence.",
+  "plain_language": 3,
+  "plain_language_reason": "All replies are in Hindi; technical terms like wet-bulb and SSP2-4.5 are explained in a few words; numbers carry units and periods in words; no raw column names or codes in the prose.",
+  "user_turns": 5,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "simulator_problems": ""
+ }
+}

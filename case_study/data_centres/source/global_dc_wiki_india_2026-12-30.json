@@ -1,0 +1,12 @@
+{
+  "url": "https://www.globaldcwiki.com/api/export.csv",
+  "downloaded": "2026-12-30",
+  "last_modified_header": null,
+  "file_notes": [
+    "# Global DC Wiki public dataset, globaldcwiki.com, as of 2026-12-22. Licence: Open Database License (ODbL) v1.0, https://opendatacommons.org/licenses/odbl/1-0/. Attribution: \"Global DC Wiki, globaldcwiki.com\". Includes data from OpenStreetMap (copyright OpenStreetMap contributors, ODbL, https://www.openstreetmap.org/copyright) and Wikidata (CC0). Some entries on the website are not in this download because their source does not allow it. Details: https://www.globaldcwiki.com/about#licence"
+  ],
+  "rows_all": 5007,
+  "rows_india": 192,
+  "sha256_of_download": "2fcf82e4384154cd3a65c532f982f1b213db005bdb721be854d6252f283a57e0",
+  "credit": "Global DC Wiki, globaldcwiki.com, Open Database License (ODbL) 1.0. Contains data from OpenStreetMap, ODbL, (c) OpenStreetMap contributors, and Wikidata, CC0."
+}

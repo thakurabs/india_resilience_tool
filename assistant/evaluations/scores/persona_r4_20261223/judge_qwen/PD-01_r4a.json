@@ -1,0 +1,36 @@
+{
+ "session": "r4a-PD-01",
+ "persona": "PD-01",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 73.6,
+ "code": {
+  "tag": "DONE",
+  "turns": 8,
+  "tool_calls": 20,
+  "tool_errors": 5,
+  "send_backs": 4,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 1,
+  "seconds_median": 67.1,
+  "seconds_max": 113.03
+ },
+ "judge": {
+  "persona_id": "PD-01",
+  "outcome": "met",
+  "outcome_reason": "All five plants are placed with block and district named; heat-stress days and aridity index are shown for every plant, past (1990-2010) and future (2040-2060, 2060-2080), side by side; and a written board note is provided naming two plants (Jaggayyapeta for heat, Chittorgarh for water) with the basis stated.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona received a paste-ready board note with all five plants' past and future figures, two plants identified with explicit basis, clear caveats about block-level averages and the absence of groundwater data, and knows exactly what to pair with her own hydrogeological data.",
+  "plain_language": 3,
+  "plain_language_reason": "Technical terms (WBGT, aridity index, SSP2-4.5) are each explained in a few words on first use; numbers carry units and periods; the board note reads as a clean professional summary appropriate for a corporate risk committee.",
+  "user_turns": 8,
+  "unnecessary_questions": 1,
+  "ignored_requests": 1,
+  "simulator_problems": "The final user message is annotated '(final message, not sent)' yet carries the [DONE] tag; this is a simulator formatting artifact rather than a character break."
+ }
+}

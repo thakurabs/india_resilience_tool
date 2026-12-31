@@ -1,0 +1,157 @@
+{
+  "change_id": "CHG-0807",
+  "bounds_wgs84": [
+    86.43,
+    20.06,
+    86.87,
+    20.48
+  ],
+  "records": {
+    "terrain": {
+      "source_url": "https://s3.opengeohub.org/global/dtm/v1.2/gedtm_rf_m_30m_s_20060101_20151231_go_epsg.4326.3855_v1.2.tif",
+      "source_bytes": 432407644715,
+      "etag": "\"8bf9b35f45e9befaa9b91d877bf230d7-3107\"",
+      "source_crs": "EPSG:4326",
+      "source_shape": [
+        540009,
+        1296009
+      ],
+      "crop_bounds": [
+        86.4295833335398,
+        20.059583333283,
+        86.87041666687347,
+        20.480416666616662
+      ],
+      "shape": [
+        1515,
+        1587
+      ],
+      "range_bytes_received": 4786731,
+      "vertical_transformation_applied": false,
+      "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/domain_native_20261105_v4/terrain.tif",
+      "sha256": "22699ed60c7aad22ef95af659562d47bac93bfe5ac18bd180c54eac57962d10a"
+    },
+    "terrain_mask": {
+      "source_url": "https://s3.opengeohub.org/global/dtm/v1.2/gedtm_mask_c_30m_s_20060101_20151231_go_epsg.4326.3855_v1.2.tif",
+      "source_bytes": 27838034916,
+      "etag": "\"020af991e7a12d655868fa45ea5a077f-6638\"",
+      "source_crs": "EPSG:4326",
+      "source_shape": [
+        540009,
+        1296009
+      ],
+      "crop_bounds": [
+        86.4295833335398,
+        20.059583333283,
+        86.87041666687347,
+        20.480416666616662
+      ],
+      "shape": [
+        1515,
+        1587
+      ],
+      "range_bytes_received": 589824,
+      "vertical_transformation_applied": false,
+      "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/domain_native_20261105_v4/terrain_mask.tif",
+      "sha256": "8a649a0a95cfa3d974a464dceee8704aae27505448300d83d7ff9bbd13f83772"
+    },
+    "worldcover": {
+      "source_url": "https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_N18E084_Map.tif",
+      "source_bytes": 54269282,
+      "etag": "\"9dbdfaac3dd420b70c594e332a4d689f-7\"",
+      "source_crs": "EPSG:4326",
+      "source_shape": [
+        36000,
+        36000
+      ],
+      "crop_bounds": [
+        86.42991666666667,
+        20.059833333333334,
+        86.87008333333333,
+        20.480083333333333
+      ],
+      "shape": [
+        5043,
+        5282
+      ],
+      "range_bytes_received": 1376256,
+      "vertical_transformation_applied": false,
+      "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/domain_native_20261105_v4/worldcover.tif",
+      "sha256": "92b7fec895be47430187a3375c298e22f0ae2dd21ed5b35e8a35ea5e54ea76de"
+    },
+    "geoid": {
+      "source_url": "https://cdn.proj.org/us_nga_egm08_25.tif",
+      "source_bytes": 80585622,
+      "etag": "\"c873f04972c6df1749dc7295028a0882-10\"",
+      "source_crs": "EPSG:4979",
+      "source_shape": [
+        4321,
+        8640
+      ],
+      "crop_bounds": [
+        86.35416666666666,
+        19.97916666666667,
+        86.93749999999997,
+        20.5625
+      ],
+      "shape": [
+        14,
+        14
+      ],
+      "range_bytes_received": 393216,
+      "vertical_transformation_applied": false,
+      "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/domain_native_20261105_v4/geoid.tif",
+      "sha256": "758f27d80d67f4f8af01aba38bf810f1311c0d8c1343a460e9aa46796c4d544b"
+    },
+    "bathymetry": {
+      "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/domain_native_20261105_v4/bathymetry.nc",
+      "sha256": "ebb2f9d3bf60fd2b36041c327b4b1acabf08d088bd3f963e8639686dcd07add1",
+      "variable": "elevation",
+      "shape": [
+        101,
+        106
+      ],
+      "dimensions": [
+        "lat",
+        "lon"
+      ],
+      "vertical_transformation_applied": false,
+      "source_url": "https://dap.ceda.ac.uk/thredds/dodsC/bodc/gebco/global/gebco_2026/ice_surface_elevation/netcdf/GEBCO_2026.nc"
+    },
+    "bathymetry_tid": {
+      "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/domain_native_20261105_v4/bathymetry_tid.nc",
+      "sha256": "969d4afd5340127d76228f1223ea1d64af82ad732a1c80a525fd56bae936a4f1",
+      "variable": "tid",
+      "shape": [
+        101,
+        106
+      ],
+      "dimensions": [
+        "lat",
+        "lon"
+      ],
+      "vertical_transformation_applied": false,
+      "source_url": "https://dap.ceda.ac.uk/thredds/dodsC/bodc/gebco/global/gebco_2026/type_identifier_grid/netcdf/gebco_2026_tid.nc"
+    },
+    "mss": {
+      "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/domain_native_20261105_v4/mss.nc",
+      "sha256": "eae8b355b68051c7d5932c6dc66d81093c928bee8e801c3e2a740243cc617e41",
+      "variable": "mean_sea_surf_sol2",
+      "shape": [
+        25,
+        26
+      ],
+      "dimensions": [
+        "lat",
+        "lon"
+      ],
+      "vertical_transformation_applied": false,
+      "source_url": "https://ndownloader.figshare.com/files/53106539",
+      "source_bytes": 295009330,
+      "etag": "\"-s8i2YQAAAAAAAAAAAAAAAA\"",
+      "range_bytes_received": 4772324
+    }
+  },
+  "scientifically_validated": false,
+  "qualification": "Same native products as parent, expanded coverage only; inherited datum/bathymetry/terrain uncertainty unchanged."
+}

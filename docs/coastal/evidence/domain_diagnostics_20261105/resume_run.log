@@ -1,0 +1,27 @@
+Processing high_level_32km
+Verified high_level_32km
+Processing high_level_40km
+Verified high_level_40km
+Processing delta_rp100_32km
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+Rejected delta_rp100_32km: Invalid time-series depths on active land
+Processing delta_rp100_40km
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+sh: 1: getfattr: not found
+Verified delta_rp100_40km
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/mnt/d/projects/india_resilience_tool/tools/coastal/domain_diagnostics.py", line 771, in <module>
+    main()
+  File "/mnt/d/projects/india_resilience_tool/tools/coastal/domain_diagnostics.py", line 740, in main
+    execute(spec)
+  File "/mnt/d/projects/india_resilience_tool/tools/coastal/domain_diagnostics.py", line 480, in execute
+    raise RuntimeError(
+RuntimeError: One or more domain cases rejected; see run_status.json. Native output/tolerances were not changed.

@@ -1,0 +1,24 @@
+{
+  "case": "delta_rp100_32km",
+  "source_native_map_sha256": "33e19063255eb4c40fe9a20f51230b2600e78aa7cfe314167f290243bf5a418b",
+  "all_bad_cells_outside_original_24km_core": true,
+  "locations_are_model_cell_centres_not_observations": true,
+  "cells": [
+    {
+      "row_north_up": 13,
+      "column": 159,
+      "longitude": 86.8021068431056,
+      "latitude": 20.390420659524967,
+      "bed_m": 1.6622862815856934,
+      "minimum_native_depth_m": -0.016692742705345154
+    },
+    {
+      "row_north_up": 15,
+      "column": 159,
+      "longitude": 86.80211145571106,
+      "latitude": 20.386806165466293,
+      "bed_m": 1.5481925010681152,
+      "minimum_native_depth_m": -0.19697465002536774
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "name": "delta_files_api",
+  "requested_url": "https://data.4tu.nl/v2/articles/1da2e70f-6c4d-4b03-86bd-b53e789cc629/files",
+  "checked_utc": "2026-11-03T04:26:46.686017+00:00",
+  "error": "HTTPSConnectionPool(host='data.4tu.nl', port=443): Max retries exceeded with url: /v2/articles/1da2e70f-6c4d-4b03-86bd-b53e789cc629/files (Caused by ConnectTimeoutError(<urllib3.connection.HTTPSConnection object at 0x7908a3438d10>, 'Connection to data.4tu.nl timed out. (connect timeout=8)'))"
+}

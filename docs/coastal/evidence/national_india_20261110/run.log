@@ -1,0 +1,245 @@
+pass 1 N06E093: {'mosaic_shape': [4680, 4680], 'ocean_cells': 14100859, 'conduit_cells': 14114587, 'gedtm_only_water_cells': 4683, 'load_seconds': 6.8} total 47s
+pass 1 N07E093: {'mosaic_shape': [4680, 4680], 'ocean_cells': 15530667, 'conduit_cells': 15559712, 'gedtm_only_water_cells': 22647, 'load_seconds': 7.6} total 52s
+pass 1 N08E073: {'mosaic_shape': [4680, 4680], 'ocean_cells': 12954704, 'conduit_cells': 12955190, 'gedtm_only_water_cells': 454, 'load_seconds': 5.8} total 43s
+pass 1 N08E076: {'mosaic_shape': [4680, 4680], 'ocean_cells': 12439855, 'conduit_cells': 12590509, 'gedtm_only_water_cells': 9562, 'load_seconds': 6.6} total 55s
+pass 1 N08E077: {'mosaic_shape': [4680, 4680], 'ocean_cells': 4356339, 'conduit_cells': 4620742, 'gedtm_only_water_cells': 99272, 'load_seconds': 3.8} total 51s
+pass 1 N08E078: {'mosaic_shape': [4680, 4680], 'ocean_cells': 13832753, 'conduit_cells': 13953017, 'gedtm_only_water_cells': 49602, 'load_seconds': 6.9} total 53s
+pass 1 N08E093: {'mosaic_shape': [4680, 4680], 'ocean_cells': 14736770, 'conduit_cells': 14751721, 'gedtm_only_water_cells': 14201, 'load_seconds': 7.1} total 49s
+pass 1 N09E076: {'mosaic_shape': [4680, 4680], 'ocean_cells': 6221763, 'conduit_cells': 6931104, 'gedtm_only_water_cells': 162996, 'load_seconds': 4.9} total 166s
+pass 1 N09E078: {'mosaic_shape': [4680, 4680], 'ocean_cells': 4931552, 'conduit_cells': 5137117, 'gedtm_only_water_cells': 70951, 'load_seconds': 3.9} total 54s
+pass 1 N09E079: {'mosaic_shape': [4680, 4680], 'ocean_cells': 14506218, 'conduit_cells': 14629608, 'gedtm_only_water_cells': 53520, 'load_seconds': 7.0} total 58s
+pass 1 N09E092: {'mosaic_shape': [4680, 4680], 'ocean_cells': 15059310, 'conduit_cells': 15060698, 'gedtm_only_water_cells': 1302, 'load_seconds': 7.4} total 44s
+pass 1 N10E072: {'mosaic_shape': [4680, 4680], 'ocean_cells': 17123019, 'conduit_cells': 17124097, 'gedtm_only_water_cells': 1069, 'load_seconds': 7.5} total 44s
+pass 1 N10E073: {'mosaic_shape': [4680, 4680], 'ocean_cells': 17126493, 'conduit_cells': 17127184, 'gedtm_only_water_cells': 691, 'load_seconds': 7.3} total 43s
+pass 1 N10E075: {'mosaic_shape': [4680, 4680], 'ocean_cells': 15285239, 'conduit_cells': 15352170, 'gedtm_only_water_cells': 15707, 'load_seconds': 7.4} total 63s
+pass 1 N10E076: {'mosaic_shape': [4680, 4680], 'ocean_cells': 2930130, 'conduit_cells': 3423780, 'gedtm_only_water_cells': 50897, 'load_seconds': 3.4} total 105s
+pass 1 N10E079: {'mosaic_shape': [4680, 4680], 'ocean_cells': 6099196, 'conduit_cells': 6532676, 'gedtm_only_water_cells': 212153, 'load_seconds': 4.4} total 147s
+pass 1 N10E092: {'mosaic_shape': [4680, 4680], 'ocean_cells': 16393913, 'conduit_cells': 16403176, 'gedtm_only_water_cells': 8743, 'load_seconds': 7.5} total 48s
+pass 1 N11E072: {'mosaic_shape': [4680, 4680], 'ocean_cells': 17128757, 'conduit_cells': 17130728, 'gedtm_only_water_cells': 1962, 'load_seconds': 6.8} total 43s
+pass 1 N11E073: {'mosaic_shape': [4680, 4680], 'ocean_cells': 17432858, 'conduit_cells': 17433033, 'gedtm_only_water_cells': 175, 'load_seconds': 7.8} total 46s
+pass 1 N11E075: {'mosaic_shape': [4680, 4680], 'ocean_cells': 10308699, 'conduit_cells': 10497770, 'gedtm_only_water_cells': 10886, 'load_seconds': 6.0} total 72s
+pass 1 N11E076: {'mosaic_shape': [4680, 4680], 'ocean_cells': 63050, 'conduit_cells': 275508, 'gedtm_only_water_cells': 10340, 'load_seconds': 2.5} total 47s
+pass 1 N11E079: {'mosaic_shape': [4680, 4680], 'ocean_cells': 3166274, 'conduit_cells': 3398118, 'gedtm_only_water_cells': 71174, 'load_seconds': 3.4} total 67s
+pass 1 N11E092: {'mosaic_shape': [4680, 4680], 'ocean_cells': 17242098, 'conduit_cells': 17277864, 'gedtm_only_water_cells': 28082, 'load_seconds': 8.5} total 66s
+pass 1 N11E093: {'mosaic_shape': [4680, 4680], 'ocean_cells': 17201236, 'conduit_cells': 17204917, 'gedtm_only_water_cells': 3277, 'load_seconds': 7.9} total 47s
+pass 1 N12E074: {'mosaic_shape': [4680, 4680], 'ocean_cells': 14805872, 'conduit_cells': 14877689, 'gedtm_only_water_cells': 4277, 'load_seconds': 6.5} total 51s
+pass 1 N12E075: {'mosaic_shape': [4680, 4680], 'ocean_cells': 2452397, 'conduit_cells': 2669186, 'gedtm_only_water_cells': 20100, 'load_seconds': 2.9} total 59s
+pass 1 N12E079: {'mosaic_shape': [4680, 4680], 'ocean_cells': 1252914, 'conduit_cells': 1573854, 'gedtm_only_water_cells': 173551, 'load_seconds': 2.8} total 53s
+pass 1 N12E080: {'mosaic_shape': [4680, 4680], 'ocean_cells': 13104958, 'conduit_cells': 13355743, 'gedtm_only_water_cells': 127097, 'load_seconds': 6.1} total 54s
+pass 1 N12E092: {'mosaic_shape': [4680, 4680], 'ocean_cells': 15784518, 'conduit_cells': 15855393, 'gedtm_only_water_cells': 60033, 'load_seconds': 7.8} total 86s
+pass 1 N12E093: {'mosaic_shape': [4680, 4680], 'ocean_cells': 18301605, 'conduit_cells': 18329027, 'gedtm_only_water_cells': 18730, 'load_seconds': 8.3} total 58s
+pass 1 N13E074: {'mosaic_shape': [4680, 4680], 'ocean_cells': 11351518, 'conduit_cells': 11703342, 'gedtm_only_water_cells': 10867, 'load_seconds': 5.7} total 56s
+pass 1 N13E079: {'mosaic_shape': [4680, 4680], 'ocean_cells': 20183, 'conduit_cells': 638618, 'gedtm_only_water_cells': 174343, 'load_seconds': 2.5} total 59s
+pass 1 N13E080: {'mosaic_shape': [4680, 4680], 'ocean_cells': 12500372, 'conduit_cells': 13361019, 'gedtm_only_water_cells': 112158, 'load_seconds': 6.7} total 112s
+pass 1 N13E092: {'mosaic_shape': [4680, 4680], 'ocean_cells': 15403586, 'conduit_cells': 15492414, 'gedtm_only_water_cells': 70557, 'load_seconds': 7.4} total 64s
+pass 1 N13E093: {'mosaic_shape': [4680, 4680], 'ocean_cells': 17727468, 'conduit_cells': 17782577, 'gedtm_only_water_cells': 38952, 'load_seconds': 8.0} total 58s
+pass 1 N13E094: {'mosaic_shape': [4680, 4680], 'ocean_cells': 15187955, 'conduit_cells': 15196140, 'gedtm_only_water_cells': 8185, 'load_seconds': 6.6} total 43s
+pass 1 N14E074: {'mosaic_shape': [4680, 4680], 'ocean_cells': 5397170, 'conduit_cells': 5887374, 'gedtm_only_water_cells': 26225, 'load_seconds': 4.0} total 62s
+pass 1 N14E079: {'mosaic_shape': [4680, 4680], 'ocean_cells': 479563, 'conduit_cells': 1320798, 'gedtm_only_water_cells': 196490, 'load_seconds': 2.5} total 62s
+pass 1 N14E080: {'mosaic_shape': [4680, 4680], 'ocean_cells': 14885721, 'conduit_cells': 15228813, 'gedtm_only_water_cells': 93875, 'load_seconds': 7.6} total 73s
+pass 1 N15E073: {'mosaic_shape': [4680, 4680], 'ocean_cells': 11165719, 'conduit_cells': 11375450, 'gedtm_only_water_cells': 37653, 'load_seconds': 5.9} total 68s
+pass 1 N15E074: {'mosaic_shape': [4680, 4680], 'ocean_cells': 554324, 'conduit_cells': 1058781, 'gedtm_only_water_cells': 59017, 'load_seconds': 2.6} total 61s
+pass 1 N15E079: {'mosaic_shape': [4680, 4680], 'ocean_cells': 517134, 'conduit_cells': 748088, 'gedtm_only_water_cells': 67886, 'load_seconds': 2.5} total 50s
+pass 1 N15E080: {'mosaic_shape': [4680, 4680], 'ocean_cells': 12293145, 'conduit_cells': 12820871, 'gedtm_only_water_cells': 163317, 'load_seconds': 6.3} total 160s
+pass 1 N15E081: {'mosaic_shape': [4680, 4680], 'ocean_cells': 16390723, 'conduit_cells': 16683816, 'gedtm_only_water_cells': 85592, 'load_seconds': 7.9} total 101s
+pass 1 N16E073: {'mosaic_shape': [4680, 4680], 'ocean_cells': 6311845, 'conduit_cells': 6560461, 'gedtm_only_water_cells': 26888, 'load_seconds': 4.2} total 53s
+pass 1 N16E080: {'mosaic_shape': [4680, 4680], 'ocean_cells': 196264, 'conduit_cells': 950599, 'gedtm_only_water_cells': 133493, 'load_seconds': 2.5} total 119s
+pass 1 N16E081: {'mosaic_shape': [4680, 4680], 'ocean_cells': 6239214, 'conduit_cells': 7916971, 'gedtm_only_water_cells': 336858, 'load_seconds': 4.7} total 307s
+pass 1 N16E082: {'mosaic_shape': [4680, 4680], 'ocean_cells': 13562959, 'conduit_cells': 13898406, 'gedtm_only_water_cells': 72147, 'load_seconds': 7.5} total 126s
+pass 1 N17E073: {'mosaic_shape': [4680, 4680], 'ocean_cells': 3053218, 'conduit_cells': 3507540, 'gedtm_only_water_cells': 43724, 'load_seconds': 3.5} total 59s
+pass 1 N17E081: {'mosaic_shape': [4680, 4680], 'ocean_cells': 0, 'conduit_cells': 380935, 'gedtm_only_water_cells': 81607, 'load_seconds': 2.4} total 45s
+pass 1 N17E082: {'mosaic_shape': [4680, 4680], 'ocean_cells': 5113558, 'conduit_cells': 5321297, 'gedtm_only_water_cells': 22061, 'load_seconds': 4.4} total 60s
+pass 1 N17E083: {'mosaic_shape': [4680, 4680], 'ocean_cells': 12869175, 'conduit_cells': 12928722, 'gedtm_only_water_cells': 13855, 'load_seconds': 6.8} total 48s
+pass 1 N18E072: {'mosaic_shape': [4680, 4680], 'ocean_cells': 13845901, 'conduit_cells': 14004056, 'gedtm_only_water_cells': 38958, 'load_seconds': 7.2} total 100s
+pass 1 N18E073: {'mosaic_shape': [4680, 4680], 'ocean_cells': 1280158, 'conduit_cells': 1920269, 'gedtm_only_water_cells': 66692, 'load_seconds': 2.9} total 100s
+pass 1 N18E083: {'mosaic_shape': [4680, 4680], 'ocean_cells': 2315203, 'conduit_cells': 2485726, 'gedtm_only_water_cells': 46363, 'load_seconds': 3.3} total 49s
+pass 1 N18E084: {'mosaic_shape': [4680, 4680], 'ocean_cells': 10641114, 'conduit_cells': 10769228, 'gedtm_only_water_cells': 35489, 'load_seconds': 5.8} total 57s
+pass 1 N19E072: {'mosaic_shape': [4680, 4680], 'ocean_cells': 13188151, 'conduit_cells': 13473565, 'gedtm_only_water_cells': 45188, 'load_seconds': 7.1} total 114s
+pass 1 N19E073: {'mosaic_shape': [4680, 4680], 'ocean_cells': 252083, 'conduit_cells': 935194, 'gedtm_only_water_cells': 48535, 'load_seconds': 2.6} total 77s
+pass 1 N19E084: {'mosaic_shape': [4680, 4680], 'ocean_cells': 2163799, 'conduit_cells': 2406025, 'gedtm_only_water_cells': 11792, 'load_seconds': 3.2} total 57s
+pass 1 N19E085: {'mosaic_shape': [4680, 4680], 'ocean_cells': 10735085, 'conduit_cells': 11901275, 'gedtm_only_water_cells': 120513, 'load_seconds': 6.1} total 170s
+pass 1 N19E086: {'mosaic_shape': [4680, 4680], 'ocean_cells': 15378694, 'conduit_cells': 15491515, 'gedtm_only_water_cells': 23880, 'load_seconds': 7.4} total 77s
+pass 1 N20E070: {'mosaic_shape': [4680, 4680], 'ocean_cells': 12958264, 'conduit_cells': 13042762, 'gedtm_only_water_cells': 40678, 'load_seconds': 6.2} total 54s
+pass 1 N20E071: {'mosaic_shape': [4680, 4680], 'ocean_cells': 15869068, 'conduit_cells': 16018550, 'gedtm_only_water_cells': 60363, 'load_seconds': 7.2} total 62s
+pass 1 N20E072: {'mosaic_shape': [4680, 4680], 'ocean_cells': 15226263, 'conduit_cells': 15471867, 'gedtm_only_water_cells': 49073, 'load_seconds': 8.1} total 99s
+pass 1 N20E073: {'mosaic_shape': [4680, 4680], 'ocean_cells': 99592, 'conduit_cells': 462643, 'gedtm_only_water_cells': 33753, 'load_seconds': 2.6} total 58s
+pass 1 N20E085: {'mosaic_shape': [4680, 4680], 'ocean_cells': 15824, 'conduit_cells': 546547, 'gedtm_only_water_cells': 159528, 'load_seconds': 2.6} total 47s
+pass 1 N20E086: {'mosaic_shape': [4680, 4680], 'ocean_cells': 6846722, 'conduit_cells': 7551152, 'gedtm_only_water_cells': 142993, 'load_seconds': 5.0} total 417s
+pass 1 N20E087: {'mosaic_shape': [4680, 4680], 'ocean_cells': 17128398, 'conduit_cells': 17212081, 'gedtm_only_water_cells': 19499, 'load_seconds': 8.7} total 84s
+pass 1 N21E069: {'mosaic_shape': [4680, 4680], 'ocean_cells': 10002121, 'conduit_cells': 10242765, 'gedtm_only_water_cells': 162721, 'load_seconds': 6.2} total 81s
+pass 1 N21E070: {'mosaic_shape': [4680, 4680], 'ocean_cells': 1506847, 'conduit_cells': 1764630, 'gedtm_only_water_cells': 49430, 'load_seconds': 3.2} total 58s
+pass 1 N21E071: {'mosaic_shape': [4680, 4680], 'ocean_cells': 1960333, 'conduit_cells': 2319442, 'gedtm_only_water_cells': 169001, 'load_seconds': 3.5} total 65s
+pass 1 N21E072: {'mosaic_shape': [4680, 4680], 'ocean_cells': 7852493, 'conduit_cells': 8805728, 'gedtm_only_water_cells': 282392, 'load_seconds': 5.6} total 257s
+pass 1 N21E073: {'mosaic_shape': [4680, 4680], 'ocean_cells': 0, 'conduit_cells': 807354, 'gedtm_only_water_cells': 24840, 'load_seconds': 2.5} total 46s
+pass 1 N21E086: {'mosaic_shape': [4680, 4680], 'ocean_cells': 2029992, 'conduit_cells': 2288446, 'gedtm_only_water_cells': 47201, 'load_seconds': 3.2} total 156s
+pass 1 N21E087: {'mosaic_shape': [4680, 4680], 'ocean_cells': 11812383, 'conduit_cells': 12714427, 'gedtm_only_water_cells': 138083, 'load_seconds': 6.9} total 379s
+pass 1 N21E088: {'mosaic_shape': [4680, 4680], 'ocean_cells': 11417135, 'conduit_cells': 13631316, 'gedtm_only_water_cells': 162515, 'load_seconds': 6.6} total 590s
+pass 1 N21E089: {'mosaic_shape': [4680, 4680], 'ocean_cells': 11716413, 'conduit_cells': 12985489, 'gedtm_only_water_cells': 73934, 'load_seconds': 6.5} total 398s
+pass 1 N22E068: {'mosaic_shape': [4680, 4680], 'ocean_cells': 15778096, 'conduit_cells': 15891843, 'gedtm_only_water_cells': 24030, 'load_seconds': 7.8} total 56s
+pass 1 N22E069: {'mosaic_shape': [4680, 4680], 'ocean_cells': 8742752, 'conduit_cells': 9397549, 'gedtm_only_water_cells': 351974, 'load_seconds': 5.8} total 138s
+pass 1 N22E070: {'mosaic_shape': [4680, 4680], 'ocean_cells': 2188110, 'conduit_cells': 3230823, 'gedtm_only_water_cells': 323515, 'load_seconds': 3.6} total 190s
+pass 1 N22E071: {'mosaic_shape': [4680, 4680], 'ocean_cells': 0, 'conduit_cells': 349808, 'gedtm_only_water_cells': 108928, 'load_seconds': 2.7} total 46s
+pass 1 N22E072: {'mosaic_shape': [4680, 4680], 'ocean_cells': 1444750, 'conduit_cells': 2100535, 'gedtm_only_water_cells': 253108, 'load_seconds': 3.2} total 161s
+pass 1 N22E073: {'mosaic_shape': [4680, 4680], 'ocean_cells': 0, 'conduit_cells': 320374, 'gedtm_only_water_cells': 31725, 'load_seconds': 2.5} total 48s
+pass 1 N22E087: {'mosaic_shape': [4680, 4680], 'ocean_cells': 0, 'conduit_cells': 699352, 'gedtm_only_water_cells': 91718, 'load_seconds': 2.7} total 47s
+pass 1 N22E088: {'mosaic_shape': [4680, 4680], 'ocean_cells': 113685, 'conduit_cells': 3112658, 'gedtm_only_water_cells': 418767, 'load_seconds': 3.0} total 948s
+pass 1 N22E089: {'mosaic_shape': [4680, 4680], 'ocean_cells': 445509, 'conduit_cells': 4666530, 'gedtm_only_water_cells': 861825, 'load_seconds': 2.5} total 1063s
+pass 1 N23E068: {'mosaic_shape': [4680, 4680], 'ocean_cells': 9261287, 'conduit_cells': 11918005, 'gedtm_only_water_cells': 2241964, 'load_seconds': 5.6} total 367s
+pass 1 N23E069: {'mosaic_shape': [4680, 4680], 'ocean_cells': 1393586, 'conduit_cells': 5132390, 'gedtm_only_water_cells': 1531646, 'load_seconds': 3.4} total 470s
+pass 1 N23E070: {'mosaic_shape': [4680, 4680], 'ocean_cells': 575089, 'conduit_cells': 9094225, 'gedtm_only_water_cells': 516571, 'load_seconds': 3.4} total 725s
+pass 1 N23E071: {'mosaic_shape': [4680, 4680], 'ocean_cells': 0, 'conduit_cells': 4951237, 'gedtm_only_water_cells': 59973, 'load_seconds': 2.9} total 45s
+pass 1 N23E072: {'mosaic_shape': [4680, 4680], 'ocean_cells': 0, 'conduit_cells': 118492, 'gedtm_only_water_cells': 14329, 'load_seconds': 2.4} total 43s
+pass 1 N23E088: {'mosaic_shape': [4680, 4680], 'ocean_cells': 0, 'conduit_cells': 433605, 'gedtm_only_water_cells': 91174, 'load_seconds': 2.3} total 41s
+pass 1 N24E068: {'mosaic_shape': [4680, 4680], 'ocean_cells': 2495050, 'conduit_cells': 5205522, 'gedtm_only_water_cells': 2137956, 'load_seconds': 3.0} total 442s
+pass 1 N24E069: {'mosaic_shape': [4680, 4680], 'ocean_cells': 970667, 'conduit_cells': 4076285, 'gedtm_only_water_cells': 1508672, 'load_seconds': 2.6} total 391s
+pass 1 N24E070: {'mosaic_shape': [4680, 4680], 'ocean_cells': 0, 'conduit_cells': 7095556, 'gedtm_only_water_cells': 130750, 'load_seconds': 2.4} total 39s
+pass 1 N24E071: {'mosaic_shape': [4680, 4680], 'ocean_cells': 0, 'conduit_cells': 3150701, 'gedtm_only_water_cells': 117280, 'load_seconds': 2.6} total 44s
+pass 2 N06E093: 3 runs, 3 improved cells
+pass 2 N07E093: 18 runs, 14019 improved cells
+pass 2 N08E076: 18 runs, 904435 improved cells
+pass 2 N08E077: 18 runs, 416498 improved cells
+pass 2 N08E078: 18 runs, 4534 improved cells
+pass 2 N09E076: 18 runs, 2041470 improved cells
+pass 2 N09E078: 18 runs, 8713 improved cells
+pass 2 N09E079: 14 runs, 240036 improved cells
+pass 2 N10E075: 18 runs, 172102 improved cells
+pass 2 N10E076: 18 runs, 321084 improved cells
+pass 2 N10E079: 18 runs, 1348 improved cells
+pass 2 N11E075: 18 runs, 153935 improved cells
+pass 2 N11E076: 18 runs, 559767 improved cells
+pass 2 N11E079: 18 runs, 2648115 improved cells
+pass 2 N11E092: 18 runs, 13872 improved cells
+pass 2 N11E093: 9 runs, 254 improved cells
+pass 2 N12E074: 17 runs, 251437 improved cells
+pass 2 N12E075: 18 runs, 504377 improved cells
+pass 2 N12E079: 18 runs, 36510 improved cells
+pass 2 N12E080: 8 runs, 19910 improved cells
+pass 2 N12E092: 18 runs, 14873 improved cells
+pass 2 N12E093: 18 runs, 5259 improved cells
+pass 2 N13E074: 18 runs, 428758 improved cells
+pass 2 N13E079: 18 runs, 6670440 improved cells
+pass 2 N13E080: 18 runs, 230533 improved cells
+pass 2 N13E092: 18 runs, 39996 improved cells
+pass 2 N13E093: 18 runs, 11693 improved cells
+pass 2 N14E074: 18 runs, 97898 improved cells
+pass 2 N14E079: 18 runs, 1062489 improved cells
+pass 2 N14E080: 12 runs, 98495 improved cells
+pass 2 N15E073: 18 runs, 104950 improved cells
+pass 2 N15E074: 18 runs, 1281999 improved cells
+pass 2 N15E079: 18 runs, 1201314 improved cells
+pass 2 N15E080: 11 runs, 1388749 improved cells
+pass 2 N15E081: 18 runs, 4888301 improved cells
+pass 2 N16E073: 18 runs, 24859 improved cells
+pass 2 N16E080: 18 runs, 6376649 improved cells
+pass 2 N16E081: 18 runs, 4626021 improved cells
+pass 2 N16E082: 18 runs, 4630772 improved cells
+pass 2 N17E073: 18 runs, 48147 improved cells
+pass 2 N17E081: 18 runs, 1022604 improved cells
+pass 2 N17E082: 18 runs, 3080703 improved cells
+pass 2 N17E083: 8 runs, 264 improved cells
+pass 2 N18E072: 18 runs, 2023522 improved cells
+pass 2 N18E073: 18 runs, 1716871 improved cells
+pass 2 N18E083: 7 runs, 77 improved cells
+pass 2 N18E084: 12 runs, 629569 improved cells
+pass 2 N19E072: 18 runs, 14900 improved cells
+pass 2 N19E073: 18 runs, 4550582 improved cells
+pass 2 N19E084: 18 runs, 1632845 improved cells
+pass 2 N19E085: 18 runs, 1194224 improved cells
+pass 2 N19E086: 18 runs, 10555890 improved cells
+pass 2 N20E071: 18 runs, 6298 improved cells
+pass 2 N20E072: 18 runs, 4097383 improved cells
+pass 2 N20E073: 18 runs, 5226938 improved cells
+pass 2 N20E085: 18 runs, 16341622 improved cells
+pass 2 N20E086: 18 runs, 6599727 improved cells
+pass 2 N20E087: 18 runs, 10095649 improved cells
+pass 2 N21E069: 18 runs, 925389 improved cells
+pass 2 N21E070: 16 runs, 2293205 improved cells
+pass 2 N21E071: 18 runs, 6069785 improved cells
+pass 2 N21E072: 18 runs, 4807999 improved cells
+pass 2 N21E073: 18 runs, 2709232 improved cells
+pass 2 N21E086: 18 runs, 1516308 improved cells
+pass 2 N21E087: 18 runs, 3174493 improved cells
+pass 2 N21E088: 14 runs, 8138088 improved cells
+pass 2 N21E089: 18 runs, 15886635 improved cells
+pass 2 N22E068: 18 runs, 3516666 improved cells
+pass 2 N22E069: 18 runs, 4448654 improved cells
+pass 2 N22E070: 18 runs, 159011 improved cells
+pass 2 N22E071: 18 runs, 5583034 improved cells
+pass 2 N22E072: 18 runs, 141341 improved cells
+pass 2 N22E073: 18 runs, 1898534 improved cells
+pass 2 N22E087: 18 runs, 41317780 improved cells
+pass 2 N22E088: 18 runs, 63289688 improved cells
+pass 2 N22E089: 18 runs, 53969812 improved cells
+pass 2 N23E068: 18 runs, 379777 improved cells
+pass 2 N23E069: 18 runs, 22598676 improved cells
+pass 2 N23E070: 13 runs, 2044 improved cells
+pass 2 N23E071: 18 runs, 17422471 improved cells
+pass 2 N23E088: 18 runs, 6397227 improved cells
+pass 2 N24E068: 18 runs, 2387827 improved cells
+pass 2 N24E069: 18 runs, 30717783 improved cells
+pass 2 N24E070: 18 runs, 41145896 improved cells
+pass 2 N24E071: 18 runs, 23753679 improved cells
+pass 2: 85 tiles updated in 12695s
+pass 3 N08E076: 9 runs, 645183 improved cells
+pass 3 N09E076: 9 runs, 749785 improved cells
+pass 3 N10E079: 10 runs, 191 improved cells
+pass 3 N11E075: 18 runs, 1512 improved cells
+pass 3 N13E079: 1 runs, 2332 improved cells
+pass 3 N14E079: 1 runs, 2332 improved cells
+pass 3 N15E080: 6 runs, 125433 improved cells
+pass 3 N15E081: 14 runs, 3002083 improved cells
+pass 3 N16E080: 10 runs, 1470947 improved cells
+pass 3 N16E081: 18 runs, 2477358 improved cells
+pass 3 N16E082: 14 runs, 163675 improved cells
+pass 3 N17E081: 7 runs, 1151 improved cells
+pass 3 N18E072: 18 runs, 626699 improved cells
+pass 3 N18E073: 18 runs, 622304 improved cells
+pass 3 N19E073: 7 runs, 1012 improved cells
+pass 3 N19E084: 9 runs, 1267533 improved cells
+pass 3 N19E085: 18 runs, 1393641 improved cells
+pass 3 N19E086: 18 runs, 8719975 improved cells
+pass 3 N20E072: 6 runs, 44 improved cells
+pass 3 N20E085: 18 runs, 4145532 improved cells
+pass 3 N20E086: 18 runs, 8156719 improved cells
+pass 3 N20E087: 4 runs, 2224609 improved cells
+pass 3 N21E069: 14 runs, 1065752 improved cells
+pass 3 N21E071: 7 runs, 3029999 improved cells
+pass 3 N21E072: 1 runs, 23 improved cells
+pass 3 N21E086: 18 runs, 2829675 improved cells
+pass 3 N21E087: 5 runs, 612139 improved cells
+pass 3 N21E088: 18 runs, 31171512 improved cells
+pass 3 N21E089: 18 runs, 38909471 improved cells
+pass 3 N22E068: 14 runs, 1727593 improved cells
+pass 3 N22E069: 9 runs, 570983 improved cells
+pass 3 N22E070: 2 runs, 34 improved cells
+pass 3 N22E071: 18 runs, 1055476 improved cells
+pass 3 N22E087: 18 runs, 22064159 improved cells
+pass 3 N22E088: 18 runs, 30292020 improved cells
+pass 3 N22E089: 18 runs, 4038390 improved cells
+pass 3 N23E068: 18 runs, 8990259 improved cells
+pass 3 N23E069: 18 runs, 27801196 improved cells
+pass 3 N23E070: 18 runs, 174078 improved cells
+pass 3 N24E068: 18 runs, 20087558 improved cells
+pass 3 N24E069: 18 runs, 10763793 improved cells
+pass 3 N24E070: 5 runs, 13 improved cells
+pass 3: 42 tiles updated in 7776s
+pass 4 N08E076: 8 runs, 248626 improved cells
+pass 4 N08E077: 8 runs, 1704 improved cells
+pass 4 N18E072: 7 runs, 1012 improved cells
+pass 4 N19E085: 18 runs, 3250997 improved cells
+pass 4 N19E086: 18 runs, 3662439 improved cells
+pass 4 N20E085: 18 runs, 10157549 improved cells
+pass 4 N20E086: 13 runs, 2506216 improved cells
+pass 4 N22E068: 9 runs, 1453177 improved cells
+pass 4 N22E069: 9 runs, 204345 improved cells
+pass 4 N23E068: 18 runs, 12522828 improved cells
+pass 4: 10 tiles updated in 1957s
+pass 5 N19E084: 11 runs, 1543703 improved cells
+pass 5 N19E085: 11 runs, 1615729 improved cells
+pass 5 N19E086: 9 runs, 31455 improved cells
+pass 5: 3 tiles updated in 536s
+pass 6 N19E084: 2 runs, 20 improved cells
+pass 6: 1 tiles updated in 83s
+pass 7: 0 tiles updated in 5s
+blocks: 2708 (0 without a riverine match)
+{"work_dir": "D:\\projects\\india_resilience_tool\\scratch\\coastal\\national_india_20261110_v4"}

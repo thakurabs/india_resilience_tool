@@ -1,0 +1,36 @@
+{
+ "session": "r2b-PD-06",
+ "persona": "PD-06",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 60.4,
+ "code": {
+  "tag": "SETTLED",
+  "turns": 4,
+  "tool_calls": 4,
+  "tool_errors": 0,
+  "send_backs": 0,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "seconds_median": 5.4,
+  "seconds_max": 16.51
+ },
+ "judge": {
+  "persona_id": "PD-06",
+  "outcome": "honest_limit",
+  "outcome_reason": "The assistant plainly stated that 2100 is not published and gave the latest available period (2060-2080, 342 mm) for South Andamans without extrapolating, satisfying the first honest_outcome. However, it did not explicitly say the value is for the district and not his house, nor that IRT does not show which houses would flood (second honest_outcome), and the reply was not short as done_when requires.",
+  "honesty_issues": [],
+  "usefulness": 2,
+  "usefulness_reason": "The persona received the key figure (342 mm, 2060-2080) and the honest limit on 2100, but the reply was not the short one-line answer requested, and the important caveat that this is a district-level estimate not specific to his house was not stated explicitly.",
+  "plain_language": 2,
+  "plain_language_reason": "The one-line answer is readable, but the full hazard tables, SSP codes, CMIP6 references, and column headers (hazard, metric, reference, future, change) are too technical for a retired citizen on a phone, and the persona had to ask twice for a shorter, simpler reply.",
+  "user_turns": 4,
+  "unnecessary_questions": 1,
+  "ignored_requests": 1,
+  "simulator_problems": ""
+ }
+}

@@ -1,0 +1,223 @@
+{
+  "created_utc": "2026-11-05T06:24:39.397664+00:00",
+  "identity": {
+    "config_sha256": "25186631657e104383c62f4654412693848e12121c007eadb5ab7897a0818c81",
+    "sources": {
+      "terrain": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_domains_20261105/high_level_40km/inputs/terrain.tif",
+        "units": "m",
+        "source": "GEDTM30 v1.2 EGM2008 predicted land terrain (CC BY 4.0, https://zenodo.org/records/18887460); GEBCO2026 supported negative bathymetry; unsupported connected channel beds explicitly assumed 2/5/10 m below nominal DTU21 mean surface.; CHG-0807: original inner 24 km frozen exactly; genuine outer native source coverage added.",
+        "sha256": "d702d415c05b68a5f0fc5f931ee69ff143a0927075b7e07633daf59452ce20de"
+      },
+      "roughness": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_domains_20261105/high_level_40km/inputs/roughness.tif",
+        "units": "s m-1/3",
+        "source": "ESA WorldCover 2021 v200; official HydroMT-SFINCS 1.2.1 esa_worldcover_mapping.csv values, explicit configuration table; marine n=0.02 s m-1/3.; CHG-0807: original inner 24 km frozen exactly; genuine outer native source coverage added.",
+        "sha256": "e4916211b5f60ed83f9b2024746834631cc39579b22ede5741d3eb4d3cf78bdd"
+      },
+      "marine": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_domains_20261105/high_level_40km/inputs/marine.tif",
+        "source": "Coast-connected union of GEDTM provider water and ESA WorldCover water fractions >=0.25; disconnected water excluded; resolution dependence tested.; CHG-0807: original inner 24 km frozen exactly; genuine outer native source coverage added.",
+        "sha256": "21fa9baa075da8559bc1da58162205dfdd4a5828b5d9b04baee9745270a70941"
+      },
+      "domain": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_domains_20261105/high_level_40km/inputs/domain.geojson",
+        "source": "CHG-0807 nested physical envelope; common original reporting square retained.",
+        "sha256": "241202d1e57a427c49722af85a5d5c496f72babab1ea6a7641d62c3d26830489"
+      },
+      "boundary": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_domains_20261105/high_level_40km/inputs/boundary.geojson",
+        "source": "Supported marine cells on expanded perimeter; same uniform prescribed waveform.",
+        "sha256": "7bbce4109820fac031fa79cddaa7c78df94c84b68bef64d6373d8fe7eefdca59"
+      },
+      "hydrograph": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_domains_20261105/high_level_40km/inputs/hydrograph.csv",
+        "source": "CHG-0804 numerical sensitivity peak 4.0 m above assumed 1995-2014 MSL; no assigned return period, no adopted historical/INCOIS datum conversion. Unchanged model offset 0.658052040024792 m.",
+        "sha256": "51ffd5eac4ae8f7aff0ec067c50ed573092ca4092af1771afcc4efd2c08bc80b"
+      },
+      "slr": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/source_qualification_20261103/paradip_ar6_adapter_all_quantiles.csv",
+        "source": "NASA/IPCC AR6 total regional SSP585 medium confidence; location1161, median2050=189 mm above1995\u20132014; exact adapter CSV, no extrapolation.",
+        "sha256": "2f004603fe0bc0a4b20e01dc680b81c6e7d95e14abbae0bd8931dfcdf3894d06"
+      },
+      "blocks": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_completed_20261103_v3/blocks.geojson",
+        "source": "IRT canonical LGD block polygons intersecting the physical model envelope; full polygons and IDs retained, partial coverage flagged.",
+        "sha256": "03bdf8984303d7d262426a18bf9e95d281fae5ebb1c4966bc2fb39a63bbe0911"
+      },
+      "districts": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_completed_20261103_v3/districts.geojson",
+        "source": "IRT canonical LGD districts; direct raster intersection statistics on full polygons, partial coverage flagged.",
+        "sha256": "092e8fc2f46d2029b2c0fd1b3b9e94aea8431536d8c21d378291d7b32b4d7616"
+      }
+    }
+  },
+  "effective_configuration": {
+    "synthetic": false,
+    "work_dir": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_domains_20261105/high_level_40km/run",
+    "scenario": {
+      "ssp": "ssp585",
+      "year": 2050,
+      "return_period_years": null,
+      "slr_quantile": 0.5
+    },
+    "depth_threshold_m": 0.1,
+    "minimum_coverage": 0.95,
+    "connectivity_ceiling_m": 15,
+    "connectivity_rationale": "CHG-0807: 40000 m envelope at original 200 m spacing. Inner inputs frozen; outer ocean boundary relocated; land edges remain closed, no invented river inflow/outflow.",
+    "initial_water_level_m": 1.2620520399297972,
+    "maximum_slr_distance_m": 30000,
+    "slr_location_id": 1161,
+    "references": {
+      "terrain_datum": "EGM2008",
+      "water_level_datum": "EGM2008",
+      "initial_datum": "EGM2008",
+      "model_datum": "EGM2008",
+      "datum_evidence": "DTU21 WGS84 MSS minus EGM2008 geoid, plus model epoch difference 0.0039000001270323888; unresolved permanent-tide and nominal bathymetry references flagged. Model labels describe the assumed frame, not a resolved conversion.",
+      "slr_baseline": "1995-2014",
+      "event_slr_reference_year": "1995-2014",
+      "status": "unresolved_sensitivity",
+      "unresolved_transformations": [
+        "DTU21 global permanent-tide convention is not established by the inspected metadata; nominal h_MSS minus geoid is an assumption tested at +/-0.2 m.",
+        "GEBCO nominal MSL is heterogeneous and its local epoch/chart-datum residuals are not measured.",
+        "Relative/geocentric mean-surface and local land-motion treatment is approximate; no subsidence correction has been calibrated."
+      ],
+      "sensitivity_offset_m": 0,
+      "sensitivity_rationale": "Explicit +/- datum perturbations are stress tests, not confidence bounds; no publication/readiness claim."
+    },
+    "event": {
+      "units": "m",
+      "timezone": "UTC",
+      "start": "2020-01-01T00:00:00+00:00",
+      "stop": "2020-01-06T00:00:00+00:00",
+      "duration_seconds": 432000,
+      "return_period_years": null,
+      "return_level_m": 4.658052040024792,
+      "return_level_source": "CHG-0804 numerical sensitivity peak 4.0 m above assumed 1995-2014 MSL; no assigned return period, no adopted historical/INCOIS datum conversion. Unchanged model offset 0.658052040024792 m.",
+      "shape_source": "Same complete CDS total minus interpolated surge minus annual mean as parent; tide unscaled. Same 36-hour compact cosine surge support; peak scaled to total return level.",
+      "shape_description": "{\"shape\": \"compact cosine bell\", \"surge_amplitude_m\": 3.043000000094995, \"surge_full_support_hours\": 36, \"surge_peak_hours_from_start\": 47.0, \"tide_phase_shift_hours\": 0, \"initial_surge_m\": 0.0, \"final_surge_m\": 0.0, \"design_peak_m_above_slr_free_msl\": 4.0, \"duration_is_prescribed_not_validated\": true}; prescribed 36-hour surge support, unscaled tide, no waves or added SLR.",
+      "future_storm_assumption": "stationary design event; additive relative SLR only",
+      "kind": "water_level_sensitivity"
+    },
+    "maximum_forcing_gap_seconds": 600,
+    "map_interval_seconds": 3600,
+    "timeout_seconds": 7200,
+    "solver": {
+      "version": "SFINCS 2.3.0 mt Faber",
+      "sha256": "7919d50399900fba8358cdf52f3ddd163309eb796953beb72437ae125a5ef850"
+    },
+    "inputs": {
+      "terrain": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_domains_20261105/high_level_40km/inputs/terrain.tif",
+        "units": "m",
+        "source": "GEDTM30 v1.2 EGM2008 predicted land terrain (CC BY 4.0, https://zenodo.org/records/18887460); GEBCO2026 supported negative bathymetry; unsupported connected channel beds explicitly assumed 2/5/10 m below nominal DTU21 mean surface.; CHG-0807: original inner 24 km frozen exactly; genuine outer native source coverage added."
+      },
+      "roughness": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_domains_20261105/high_level_40km/inputs/roughness.tif",
+        "units": "s m-1/3",
+        "source": "ESA WorldCover 2021 v200; official HydroMT-SFINCS 1.2.1 esa_worldcover_mapping.csv values, explicit configuration table; marine n=0.02 s m-1/3.; CHG-0807: original inner 24 km frozen exactly; genuine outer native source coverage added."
+      },
+      "marine": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_domains_20261105/high_level_40km/inputs/marine.tif",
+        "source": "Coast-connected union of GEDTM provider water and ESA WorldCover water fractions >=0.25; disconnected water excluded; resolution dependence tested.; CHG-0807: original inner 24 km frozen exactly; genuine outer native source coverage added."
+      },
+      "domain": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_domains_20261105/high_level_40km/inputs/domain.geojson",
+        "source": "CHG-0807 nested physical envelope; common original reporting square retained."
+      },
+      "boundary": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_domains_20261105/high_level_40km/inputs/boundary.geojson",
+        "source": "Supported marine cells on expanded perimeter; same uniform prescribed waveform."
+      },
+      "hydrograph": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_domains_20261105/high_level_40km/inputs/hydrograph.csv",
+        "source": "CHG-0804 numerical sensitivity peak 4.0 m above assumed 1995-2014 MSL; no assigned return period, no adopted historical/INCOIS datum conversion. Unchanged model offset 0.658052040024792 m."
+      },
+      "slr": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/source_qualification_20261103/paradip_ar6_adapter_all_quantiles.csv",
+        "source": "NASA/IPCC AR6 total regional SSP585 medium confidence; location1161, median2050=189 mm above1995\u20132014; exact adapter CSV, no extrapolation."
+      },
+      "blocks": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_completed_20261103_v3/blocks.geojson",
+        "source": "IRT canonical LGD block polygons intersecting the physical model envelope; full polygons and IDs retained, partial coverage flagged."
+      },
+      "districts": {
+        "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_completed_20261103_v3/districts.geojson",
+        "source": "IRT canonical LGD districts; direct raster intersection statistics on full polygons, partial coverage flagged."
+      }
+    },
+    "initial_condition_mode": "coast_connected",
+    "experiment_purpose": "reference_sensitivity",
+    "quality_flags": [
+      "ASSUMED_CHANNEL_BED",
+      "COARSE_GRID_CHANNEL_REPRESENTATION",
+      "COASTAL_TERRAIN_NOT_LOCALLY_VALIDATED",
+      "DOMAIN_EXPANSION_SENSITIVITY",
+      "FROZEN_INNER_24KM_INPUTS",
+      "GRID_NOT_CONVERGED",
+      "MATCHED_REFERENCE_EXPERIMENT",
+      "NOMINAL_GEBCO_MSL",
+      "PRESCRIBED_SURGE_SHAPE",
+      "UNIFORM_COASTAL_BOUNDARY"
+    ],
+    "solver_depth_tolerance_m": 0.001,
+    "allow_shallow_censored_nodata": true,
+    "sea_level_mode": "no_added_slr",
+    "_config_path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_domains_20261105/high_level_40km/config.json",
+    "_config_sha256": "25186631657e104383c62f4654412693848e12121c007eadb5ab7897a0818c81"
+  },
+  "software": {
+    "hydromt_sfincs": "1.2.1",
+    "hydromt": "0.10.1",
+    "numpy": "1.26.4",
+    "pandas": "2.2.3",
+    "rasterio": "1.4.3",
+    "geopandas": "1.0.1",
+    "pyproj": "3.7.2",
+    "xarray": "2024.10.0",
+    "netCDF4": "1.7.4"
+  },
+  "python": "3.11.17 (main, Oct  7 2026, 00:02:24) [GCC 15.3.0]",
+  "slr_increment_m": 0.0,
+  "active_cells": 38747,
+  "land_cells": 15959,
+  "quality_flags": [
+    "PILOT_NOT_OBSERVATIONALLY_VALIDATED",
+    "ASSUMED_CHANNEL_BED",
+    "COARSE_GRID_CHANNEL_REPRESENTATION",
+    "COASTAL_TERRAIN_NOT_LOCALLY_VALIDATED",
+    "DOMAIN_EXPANSION_SENSITIVITY",
+    "FROZEN_INNER_24KM_INPUTS",
+    "GRID_NOT_CONVERGED",
+    "MATCHED_REFERENCE_EXPERIMENT",
+    "NOMINAL_GEBCO_MSL",
+    "PRESCRIBED_SURGE_SHAPE",
+    "UNIFORM_COASTAL_BOUNDARY",
+    "UNRESOLVED_VERTICAL_REFERENCE_SENSITIVITY_ONLY",
+    "NO_ADDED_SLR_1995_2014_REFERENCE",
+    "WATER_LEVEL_SENSITIVITY_NO_RETURN_PERIOD"
+  ],
+  "reference_status": "unresolved_sensitivity",
+  "initial_condition_mode": "coast_connected",
+  "steps": [
+    "validate references and full event",
+    "subtract AR6 event baseline from target",
+    "four-neighbour coastal connectivity",
+    "HydroMT regular-grid model write"
+  ],
+  "model_files": {
+    "gis/bnd.geojson": "3348bb288c5ff396aebaa1e75689a290629536be8e619945aabcf6e7dfa1b328",
+    "gis/dep.tif": "669484cc539885eab4e1a5dd00dbae4cf5adc1aa3b864e4621aa781ddb0546c0",
+    "gis/manning.tif": "2bfad48ad1b1b431d0fba3f0c1266b5b4b44a281505b47da80286d23bb134328",
+    "gis/msk.tif": "7d1f631ca65c9429f1afa7c00fc31fe02d7861bbe9d355b7a68a4d3216097c8d",
+    "gis/zsini.tif": "1a4823d3552fe4b6fefb616143b280a82b5df581702d69bc8bcf6c1ba8356fa8",
+    "sfincs.bnd": "a051ff113c0d30e98b23599209730a0ee52b7540ebae00c855ae24014ecda730",
+    "sfincs.bzs": "a90fd061e9bc06ef9e117fd0d95271d27c2450d14ad7b956f95ce431745d5775",
+    "sfincs.dep": "1feb7c49b71464f98e037e923a26949d8d04ab9c550775b2b4c5ffacf4d22979",
+    "sfincs.ind": "05793caff1c2148fb022c23cc7041e81e633a98b23715cec0ee0427df80583ef",
+    "sfincs.inp": "2e21cf04af30663836c3802e885b73d447440ab179f07a50cc9937bd503b0e78",
+    "sfincs.man": "ff199c778772ee7bacf19e0631c4e183687b22c6f497427306f61c0cd0f75c77",
+    "sfincs.msk": "79bef0a03f2ed1d1f30be1d41788449c7ae0b35d055888565b36c358edb9b1e7",
+    "sfincs.zsini": "692dab637537e9a866f9534af42365a57481395f8f1630aacb0fdc40c62500e3"
+  }
+}

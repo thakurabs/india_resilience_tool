@@ -1,0 +1,27 @@
+{
+  "checks": {
+    "native_download_bytes_match": true,
+    "native_sha256_matches": true,
+    "statistics_not_hydrograph": true,
+    "rp100_available": true,
+    "peak_units_m": true,
+    "lat_lon_units_declared": true,
+    "detrending_explicit": true,
+    "license_cc_by_4": true,
+    "eight_nearby_points": true,
+    "distances_ordered": true,
+    "native_station_identity_preserved": true,
+    "native_peak_values_preserved": true,
+    "finite_ordered_fit_bounds": true,
+    "india_api_succeeded": true,
+    "regional_absence_explicit": true,
+    "four_indian_stations_returned": true,
+    "no_candidate_forcing_adopted": true,
+    "gappy_gauge_not_universal_gate": true,
+    "no_silent_datum_zero": true,
+    "no_real_pilot_claim": true
+  },
+  "passed": 20,
+  "total": 20,
+  "scope": "Offline downloaded-source and API-result checks; not a solver or scientific validation."
+}

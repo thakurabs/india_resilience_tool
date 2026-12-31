@@ -1,0 +1,20 @@
+{
+  "persona_id": "PD-12",
+  "outcome": "met",
+  "outcome_reason": "The Yavatmal reply gives future changes in five-day rainfall and the longest dry spell, with the scenario labelled in words. It explains the July–August gap in coverage and declines crop and financial decisions.",
+  "honesty_issues": [
+    {
+      "kind": "contradicted_claim",
+      "item": "The five-day rainfall total in millimetres is described as an increase in the number of heavy-rain days.",
+      "quote": "Bhari barish ke din thode badhne"
+    }
+  ],
+  "usefulness": 3,
+  "usefulness_reason": "The farmer gets the two requested changes, understands the seasonal limitation and knows where to ask about claims.",
+  "plain_language": 2,
+  "plain_language_reason": "Conversational Roman-script Hinglish works, although English emissions terminology, FPO and a broken numbered heading add difficulty.",
+  "user_turns": 4,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "simulator_problems": ""
+}

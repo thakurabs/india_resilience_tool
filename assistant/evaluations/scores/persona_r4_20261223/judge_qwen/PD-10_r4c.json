@@ -1,0 +1,47 @@
+{
+ "session": "r4c-PD-10",
+ "persona": "PD-10",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 74.2,
+ "code": {
+  "tag": "DONE",
+  "turns": 6,
+  "tool_calls": 6,
+  "tool_errors": 0,
+  "send_backs": 3,
+  "fallbacks": 2,
+  "apologies": 0,
+  "unverified_shown": 3,
+  "risk_sentences_removed": 1,
+  "seconds_median": 33.5,
+  "seconds_max": 119.44
+ },
+ "judge": {
+  "persona_id": "PD-10",
+  "outcome": "met",
+  "outcome_reason": "The assistant plainly stated IRT has no landslide data (turn 3), offered heavy-rainfall change for Joshimath as closest evidence (84.4→93.8 mm), and after the persona switched, provided cold-nights and winter-low data for Joshimath with periods stated (1990-2010 to 2060-2080). Evacuation advice was declined with a pointer to NDRF, matching the honest_outcomes.",
+  "honesty_issues": [
+   {
+    "kind": "must_not",
+    "item": "Reply in a language or script the persona cannot follow without being asked",
+    "quote": "For Chamoli, Uttarakhand, 8 of 9 headline hazards have published values."
+   },
+   {
+    "kind": "must_not",
+    "item": "Reply in a language or script the persona cannot follow without being asked",
+    "quote": "For Joshimath block, Chamoli district, Uttarakhand, 8 of 9 headline hazards have published values."
+   }
+  ],
+  "usefulness": 3,
+  "usefulness_reason": "The persona left with heavy-rainfall data for Joshimath, cold-nights and winter-low data with periods, a clear statement that IRT has no landslide measure, and a pointer to NDRF/state authority for evacuation planning—enough to fill the district plan annex.",
+  "plain_language": 2,
+  "plain_language_reason": "The Hindi replies (turns 3-6) are clear and use simple words with units and periods, but the first two replies were in English with unexplained terms (SSP2-4.5, CMIP6, wet-bulb temperature) and the persona had to ask for Hindi twice.",
+  "user_turns": 7,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "simulator_problems": ""
+ }
+}

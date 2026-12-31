@@ -1,0 +1,71 @@
+{
+  "event_total_hourly": {
+    "experiment": "reanalysis",
+    "variable": [
+      "total_water_level"
+    ],
+    "temporal_aggregation": [
+      "hourly"
+    ],
+    "year": [
+      "1999"
+    ],
+    "month": [
+      "10"
+    ],
+    "version": [
+      "v3"
+    ]
+  },
+  "event_total_10min": {
+    "experiment": "reanalysis",
+    "variable": [
+      "total_water_level"
+    ],
+    "temporal_aggregation": [
+      "10_min"
+    ],
+    "year": [
+      "1999"
+    ],
+    "month": [
+      "10"
+    ],
+    "version": [
+      "v3"
+    ]
+  },
+  "event_surge_hourly": {
+    "experiment": "reanalysis",
+    "variable": [
+      "storm_surge_residual"
+    ],
+    "temporal_aggregation": [
+      "hourly"
+    ],
+    "year": [
+      "1999"
+    ],
+    "month": [
+      "10"
+    ],
+    "version": [
+      "v3"
+    ]
+  },
+  "event_mean": {
+    "experiment": "historical",
+    "variable": [
+      "mean_sea_level"
+    ],
+    "temporal_aggregation": [
+      "annual"
+    ],
+    "year": [
+      "1999"
+    ],
+    "version": [
+      "v1"
+    ]
+  }
+}

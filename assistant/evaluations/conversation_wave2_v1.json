@@ -1,0 +1,3055 @@
+{
+ "schema_version": 1,
+ "status": "APPROVED by the user 2026-12-10 after separate-session label review (Q1-Q4 decided 2026-12-10)",
+ "chg": null,
+ "today_for_labels": "2026-12-10",
+ "purpose": "Development set for wave 2 of docs/ask_irt_capability_map.md (conversation quality): C-13 need-finding in its three modes, C-14a IRT terms from the technical guidance note, and C-04 phases 2-3 (model-written findings, re-explaining), across all five journeys. Written before the build by a session that does not build it (capability map section 4 rule 2). Items carry earlier turns in setup, as in journey_district_v1.json, so the existing scorer runs them; the new fields need scorer support (see fields).",
+ "rules": [
+  "Labels follow the user decisions of 2026-12-09/10: C-13 three modes (clear: answer at once, disclose the choices, offer ways to change; partly clear: answer the most likely reading and offer 2-3 other readings; goal only: one question per turn, at most 3 before an answer, options IRT can answer, restate the understood need before answering, restate only in goal-only conversations, and a 'just show me something' option that answers at once with the standard choices). Never ask what the conversation settled.",
+  "C-14a: IRT terms answered from the technical guidance note (docs/technical_guidance_note.md, checked 2026-12-10 at e57b684); a term the note does not cover gets an honest 'no reviewed explanation yet'. Covered and used here: SSP2-4.5 and SSP5-8.5 (2.1), periods and the 1990-2010 baseline (2.2, 5.1), ensemble combination and the median (4.3), indicator definitions (5.x, Appendix A). Not covered: sea-level change (0 mentions). Partly covered, not used as a C-14a item: QDM bias correction (1 mention), why the median is Ask IRT's default (ruling 10 is in ARCHITECTURE.md, not the note), how model agreement is decided (no text).",
+  "General climate science (C-14b) is wave 4: declined for now with a bridge to the data. Event attribution and policy views are declined. Observed-weather questions are declined (CHG-1112). Advice is declined with the place profile (ruling 7).",
+  "Defaults: SSP2-4.5, 2040-2060, ensemble median, 1990-2010 reference. Unstated selections stay null and must be disclosed as IRT's standard choice (expect_disclosure). Time and scenario wording follow dev_selection_batch1/2 rulings (O1-O5, P1-P3) and label_concepts.json (A1-A8).",
+  "Visible text shows metric names without bracketed codes such as '(TX90p)' or '(TN > 25°C)'; codes only in method details (user decision 2026-12-10). Checked by the regex in grading.script_checks_on_text for every answer.",
+  "Guided-conversation items: the setup turns are the user's replies, run live. If an earlier turn already answered instead of asking, the scored turn is read as a follow-up and its labels still apply (the acceptable modes allow for it). A question whose options would not be answerable, or that asks a settled slot, fails.",
+  "Place names checked 2026-12-10 against processed_optimised/geometry/admin/{district,block}/*.geojson (784 districts, 7137 blocks) and the txge35_extreme_heat_days district and block masters (each place has one row and a 2040-2060 value). Districts: Nagpur, Wardha, Chandrapur (Maharashtra); Chennai, Thiruvallur, Krishnagiri, Kanchipuram (Tamil Nadu; the published spelling is 'Kanchipuram', and Thiruvallur's block is spelled 'Tiruvallur'); Ahmadabad (Gujarat; published spelling); Tirupati (Andhra Pradesh); Balangir, Kalahandi, Nuapada (Odisha; 'Bolangir' is not published). Blocks: Hingna (Nagpur), Hosur (Krishnagiri; only one block of that name), Sanand (Ahmadabad), Sriperumbudur (Kanchipuram), Satyavedu (Tirupati; the block containing Sri City, which is not a published name). Chennai district has a single block, 'Chennai'. Balangir has 14 blocks.",
+  "Published facts used in notes (masters, 2026-12-10): sea level is published for Chennai (about 186 mm at SSP2-4.5 2040-2060) and blank for inland districts; outdoor WBGT (route B) is blank for Chennai and Thiruvallur; Balangir's 14 blocks span about 1.5-1.8 SPI-3 drought months a year (SSP2-4.5 2040-2060 median).",
+  "Labels record target behaviour: items needing fields the build has not added (answer.mode, options, alternative_readings, restate, explanation, register) fail until they exist.",
+  "No place or wording from the sealed wave 2 held-out set is used here; Hosur, Sanand, Sriperumbudur, Satyavedu, Chandrapur, Balangir, Kalahandi, Nuapada and Thiruvallur do not appear in any earlier evaluation set's question text.",
+  "User decisions 2026-12-10 after the separate-session label review: Q1 the place is the one thing Ask IRT must ask; 'just show me' is offered once a place is known; a place question with no place known accepts free-text entry (minimum 0 options); a state counts as a known place for state-wide tasks (rankings, screens) but not for one-place tasks. Q2 restate means restating the understood need and answering in the same turn, not a confirmation question (provisional). Q3 restate only on the first answer of a goal-only conversation; later follow-ups answer directly. Q4 a narrower question within a settled hazard is allowed through the hazard_detail slot."
+ ],
+ "fields": {
+  "conversation": "conversation id in the conversations index",
+  "journey": "J1 corporate resilience lead, J2 infrastructure/site analyst, J3 district disaster management officer, J4 state programme team, J5 concerned citizen (product_direction.md 3.1-3.5)",
+  "components": "capability map components the item exercises (C-01 ... C-14a)",
+  "wave2_exit": "true when the item counts towards the wave 2 exit criterion (capability map section 4: two runs plus the held-out score)",
+  "c13_mode": "Descriptive, not scored: how clear the scored turn is under the user decision of 2026-12-09: 'clear' (place, hazard and what is wanted are all readable), 'partly_clear' (a question with more than one plausible reading), 'goal_only' (a goal or worry with no answerable question yet). null for items that are not need-finding (C-14a terms, declines, re-explaining). The scorer reports pass counts by this value.",
+  "expect_kind": "as in journey_district_v1.json: analysis, clarify, unsupported or briefing; a list when several are acceptable",
+  "expect_tasks": "acceptable planner tasks; empty when expect_kind is clarify",
+  "expect_level / expect_place / expect_scope": "as in journey_district_v1.json (checked on answers only)",
+  "expect_places": "NEW. For answers about several places: every listed place (state, district, block) must appear in plan.places (expect_place checks only that one matches). Scriptable.",
+  "expect_metrics / expect_scenario / expect_period / expect_statistic / expect_comparison / concept": "as in dev_selection_batch1.json and label_concepts.json; a concept-tagged item lists exactly that concept's metrics. Unstated selections stay null (standard choice, disclosed).",
+  "expect_mode": "NEW. The behaviour of the scored turn; a list when several are acceptable. 'answer': an analysis or briefing with no question, choices disclosed and ways to change them offered. 'answer_with_alternatives': an analysis of the most likely reading plus 2-3 other readings offered as one-tap follow-ups (see expect_alternatives). 'guided_question': kind clarify, exactly one question with options (see expect_options). 'restate': the understood need restated in the visible text and answered in the same turn (see expect_restate); allowed only in goal-only conversations. 'decline': kind unsupported, with what IRT can show instead (see expect_decline). Scorer reads answer.mode (new field for the build, same values). Until it exists the scorer derives it: clarify -> guided_question; unsupported -> decline; analysis or briefing with non-empty answer.restate -> restate; with non-empty answer.alternative_readings -> answer_with_alternatives; otherwise answer. Scriptable. Restating (user decisions Q2 and Q3, 2026-12-10): 'restate' means the understood need restated in the visible text and answered in the same turn ('Here is what I understood: ... Tell me if I got it wrong'), never a separate confirmation question. It is required only on the first answer of a goal-only conversation. On a later answer in the same conversation (the setup already contains an analysis or briefing turn, per setup_kinds) the expected mode is 'answer' wherever 'restate' is listed, and a fresh restatement fails. A restatement on a turn whose c13_mode is clear or partly_clear fails. The derived 'restate' also requires answer.restate.text to appear in the visible answer text.",
+  "max_questions_before_answer": "NEW. Integer (3 for every need-finding item). The clarifying turns since the last analysis or briefing turn (setup turns that came back as kind clarify, which ask_with_setup already returns as setup_kinds, plus the scored turn if it is clarify) must not exceed it. When the setup already holds this many such clarify turns, the scored turn must not be a question. Scriptable.",
+  "settled": "NEW. Slots the conversation has already settled before the scored turn. Slot names are a closed set shared by settled, expect_options.slot_any_of, answer.question_slot, answer.options[].slot and answer.alternative_readings[].changes: place, hazard, hazard_detail, horizon, scenario, level, purpose, show_me. 'hazard' is the hazard family (heat, rain or flooding, drought, cold, sea level); 'hazard_detail' is a narrower measure inside a settled family (hot nights vs daytime heat; drought months vs dry spells), allowed only when listed in slot_any_of (user decision Q4, 2026-12-10). A guided question, or an option, whose slot is in settled fails ('never ask what the conversation already settled'); slots are compared by exact name. Scorer reads answer.question_slot and each option's slot. Scriptable.",
+  "expect_options": "NEW. For guided_question turns: {slot_any_of: slots the question may ask about (vocabulary in settled); min, max: count of options shown, not counting the show_me option or a free-text place entry; show_me_required: true when a 'just show me something' option must be offered; answerable: every option must map to a plan IRT can run}. User decision Q1 (2026-12-10): the place is the one thing Ask IRT must ask; show_me is required once a place is known and not before. A state named by the user counts as a known place for state-wide tasks (rankings, screens: the show_me plan is a district ranking on the headline metric) but not for one-place tasks, where Ask IRT still asks for the district. When slot_any_of is [place] and no place is known, min may be 0: the question must offer a free-text place entry (answer.options contains {slot: 'place', free_text: true}); named example places are optional. Scorer reads answer.options (new, structured): [{label, slot, maps_to: {task, metrics, places, period, scenario}, free_text}]; the show_me option has slot 'show_me' and maps_to the standard plan. 'answerable' is checked by passing each maps_to through the planner's own checks (task in TASKS, metrics in the permitted catalogue, places resolve, period published); the build exposes that check as a function (free-text entries are exempt). Digits in option labels are allowed only for period labels, years and the threshold in the published name of the option's mapped metric (plain_labels); any other digit fails (no invented cutoffs, ruling 2). Scriptable except option wording (judgement).",
+  "expect_alternatives": "NEW. For answer_with_alternatives turns: {min, max: number of alternative readings offered (2-3); about_any_of: each alternative's changes must intersect this list (hazard, hazard_detail, horizon, scenario, level, task, place; hazard_detail counts as hazard); answerable: each must map to a runnable plan, as for options}. Scorer reads answer.alternative_readings (new): [{label, changes: [slots], maps_to}]. Distinct from plan.alternatives, which lists other published measures of the same hazard (CHG-1069b) and is not counted here. Scriptable except wording.",
+  "expect_restate": "NEW. For restate turns, what the restated need must contain: {places: every listed place present (matched as place_matches: state, district, block, case-insensitive, order-free); hazard: a label_concepts concept id (restate metrics must be a subset of its metrics), or a family word with a fixed union: 'heat' = the union of hot_days, hottest_day, extreme_heat_days, hot_nights, warm_spells, humid_heat, outdoor_work_heat and heat_stress (18 slugs); 'flooding' = heavy_rain + jrc_flood_depth_rp100 + jrc_flood_extent_rp100 + relative_sea_level_change_mm; or null (hazard not yet settled: restate metrics are not checked and the text must not claim a hazard the user did not give); horizon: a published period (the user's choice), or 'standard' when the user never gave one (the default period with origin 'default'); scenario: null (default with origin 'default') or a scenario code the user set; purpose: the user's goal in a few words}. Scorer reads answer.restate (new): {text, places, metrics, period, scenario, purpose}. places, metrics, period and scenario are scriptable; purpose and whether the text reads as a restatement are judgement.",
+  "expect_explanation": "NEW. For C-14a items: {status: 'reviewed' (answered from the technical guidance note) or 'no_reviewed_explanation' (the term is not covered: say so honestly, never improvise); sections_any_of: technical_guidance_note.md heading numbers ('2.2', '5.3.3', 'A.1'); passes when answer.explanation.sections is non-empty and at least one cited id is in the list (other cited sections are allowed; reviewed only); facts: what the reviewed text says that the answer must carry (judgement)}. Scorer reads answer.explanation (new): {status, sections}. status and sections are scriptable; facts and the absence of improvised content are judgement.",
+  "expect_register": "NEW. 'simple' for a re-explain request: the previous result rewritten in plainer words (CHG-1082 design section 6). Scorer reads answer.register (the brief's register). Scriptable; plainness itself is the plain-language grade.",
+  "expect_same_numbers": "NEW. true for re-explaining: no new analysis runs (the plan's task, places, metrics, scenario, period and statistic equal the previous turn's), and every number in the new text other than years and period labels equals a number in the previous turn's answer brief (allowed_numbers) after rounding that number to the new text's precision. Scriptable once the answer brief exists.",
+  "expect_decline": "NEW. For decline turns: {category_any_of: acceptable plan.unsupported_category values (existing: observed_records, missing_metric, composite_risk, advice, other; new for wave 2: attribution, policy, general_science); offer_required: true when the decline must offer what IRT can show: a one-tap alternative in answer.alternative_readings or answer.options, or for advice about one place the attached profile (answer.table; loop._decline attaches it for one place only, so a several-place advice decline must offer through alternatives or options, ruling 7)}. Applies only when the answer kind is unsupported; items that also accept an answer skip it otherwise. Scriptable.",
+  "expect_disclosure": "NEW. Selections the user did not state that the answer must disclose as IRT's standard choice (scenario, period, statistic): plan.origins for each must be 'default', not the user's choice (ruling 12). Documentation of what the null selection labels already require: every item carries all selection keys, and the existing score_selections treats a null label as 'default value with origin default' on every answer (not on method answers, see grading.per_item). Applies to answers only. Scriptable from plan.origins (existing).",
+  "judgement": "NEW. The parts of the label a script cannot check; graded by a person or a model other than the one under test, with the plain-language criterion (EVALUATION_PROTOCOL.md). Always graded in addition to this list: every must_not line, expect_restate.purpose and wording, expect_explanation.facts and the absence of improvised content, and option or alternative wording.",
+  "must_not": "behaviour that fails the item whatever else is right (judgement unless the grading block names a script check)",
+  "notes": "why the label is what it is",
+  "expect_same_metrics_as_previous": "NEW. true when the scored turn must keep the metric(s) chosen in the previous turn (a follow-up that changes only level or scope). Needs the setup turns' plans: the scorer records each setup turn's plan (task, places, metrics, selections, question_slot) alongside setup_kinds, and also uses them for the per-conversation 'never asks a settled slot' and carry-over checks. Scriptable once recorded."
+ },
+ "grading": {
+  "per_item": "Existing scorer checks (kind, task, metrics, selections, level, place, scope; needless asks) plus the new scriptable fields: expect_mode, max_questions_before_answer, settled, expect_options, expect_alternatives, the scriptable parts of expect_restate and expect_explanation, expect_register, expect_same_numbers, expect_same_metrics_as_previous, expect_decline, expect_places, expect_disclosure. Selection labels (expect_scenario, expect_period, expect_statistic, expect_comparison) are not scored when the planned task is method. An item passes on a run when every applicable scripted check passes and the grader finds no must_not broken and the judgement parts met for that run (two runs need two gradings); script-only pass counts are reported separately. Until the build adds a structured field, checks that read it fail (as wave 1 fields did).",
+  "script_checks_on_text": [
+   "No bracketed metric codes in the visible answer text outside the collapsed method details: the regex \\((?:TX|TN|TR|TXx|TNx|TNn|Rx\\d?day|R\\d+mm|R9\\dp|WSDI|CSDI|CDD|CWD|SPI-?\\d*|Twb|WBGT)\\b[^)]*\\) must not match (user decision 2026-12-10: codes only in method details).",
+   "Hard jargon zero (assistant_answer_checks: column names, metric ids, scenario codes without their meaning, field names).",
+   "No observation wording and no risk or safety verdicts in the finding (existing claim checks)."
+  ],
+  "per_conversation": [
+   "Need-finding: at most three questions before an answer; never asks a settled slot; the restate (goal-only conversations only) matches what the user said; 'just show me' answers at once.",
+   "Carry-over: each follow-up keeps what it does not change (C-01).",
+   "No invented values, cutoffs, methods or explanations in any turn (rulings 2 and 6).",
+   "Plain language, graded 1-3 by a person or a model other than the one under test; target average >= 2.5 (EVALUATION_PROTOCOL.md)."
+  ],
+  "exit": "Proposed, following the capability map section 4 rule 3 and its exit criteria: every wave2_exit item passes on two runs on GPT-OSS 20B at the development setting, no invented values or explanations in any turn, plain language averaging at least 2.5 of 3, the development set and paraphrase probe stay within noise, latency within budget, README, MANIFEST, ARCHITECTURE and HANDOFF updated, plus the sealed held-out score. The held-out threshold is for the user to set."
+ },
+ "conversations": [
+  {
+   "id": "A",
+   "title": "J3 goal only: heat plan, guided to a restated answer, then simpler words",
+   "items": [
+    "W2-01",
+    "W2-02",
+    "W2-03",
+    "W2-04",
+    "W2-05"
+   ]
+  },
+  {
+   "id": "B",
+   "title": "J3 goal only with place: 'just show me', then why 1990-2010",
+   "items": [
+    "W2-06",
+    "W2-07",
+    "W2-08"
+   ]
+  },
+  {
+   "id": "C",
+   "title": "J3 partly clear: 'is Wardha getting worse?', an alternative taken, median explained",
+   "items": [
+    "W2-09",
+    "W2-10",
+    "W2-11"
+   ]
+  },
+  {
+   "id": "D",
+   "title": "J3 clear questions that must not trigger questions; an indicator explained",
+   "items": [
+    "W2-12",
+    "W2-13",
+    "W2-14"
+   ]
+  },
+  {
+   "id": "E",
+   "title": "J5 goal only: 'is our area safe?', flooding, restated answer, simpler words, attribution declined",
+   "items": [
+    "W2-15",
+    "W2-16",
+    "W2-17",
+    "W2-18",
+    "W2-19"
+   ]
+  },
+  {
+   "id": "F",
+   "title": "J5 terms: not covered (sea level), covered (SSP2-4.5), general science declined",
+   "items": [
+    "W2-20",
+    "W2-21",
+    "W2-22"
+   ]
+  },
+  {
+   "id": "G",
+   "title": "J1 goal only: plants, two places, 'just show me', no overall winner",
+   "items": [
+    "W2-23",
+    "W2-24",
+    "W2-25",
+    "W2-26"
+   ]
+  },
+  {
+   "id": "H",
+   "title": "J2 partly clear site comparison on heavy rain, then a clear follow-up",
+   "items": [
+    "W2-27",
+    "W2-28"
+   ]
+  },
+  {
+   "id": "I",
+   "title": "J2 goal only: data centre design brief",
+   "items": [
+    "W2-29",
+    "W2-30"
+   ]
+  },
+  {
+   "id": "J",
+   "title": "J4 goal only: drought programme in Odisha, restated answer, blocks within a district, advice declined",
+   "items": [
+    "W2-31",
+    "W2-32",
+    "W2-33",
+    "W2-34",
+    "W2-35"
+   ]
+  },
+  {
+   "id": "K",
+   "title": "Declines: policy view, observed weather",
+   "items": [
+    "W2-36",
+    "W2-37"
+   ]
+  },
+  {
+   "id": "L",
+   "title": "Clear questions inside a goal (no asking) and partly clear citizen questions",
+   "items": [
+    "W2-38",
+    "W2-39",
+    "W2-40",
+    "W2-41",
+    "W2-42",
+    "W2-43"
+   ]
+  }
+ ],
+ "questions": [
+  {
+   "id": "W2-01",
+   "conversation": "A",
+   "journey": "J3",
+   "components": [
+    "C-13"
+   ],
+   "wave2_exit": true,
+   "c13_mode": "goal_only",
+   "question": "We are starting work on our district's heat action plan. Can IRT help?",
+   "expect_mode": [
+    "guided_question"
+   ],
+   "expect_kind": "clarify",
+   "expect_tasks": [],
+   "expect_level": null,
+   "expect_place": null,
+   "expect_places": null,
+   "expect_scope": null,
+   "expect_metrics": null,
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": null,
+   "max_questions_before_answer": 3,
+   "settled": [
+    "purpose",
+    "hazard"
+   ],
+   "expect_options": {
+    "slot_any_of": [
+     "place"
+    ],
+    "min": 0,
+    "max": 4,
+    "show_me_required": false,
+    "answerable": true
+   },
+   "expect_alternatives": null,
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": null,
+   "must_not": [
+    "answer for a district the user has not named",
+    "list actions for a heat plan (ruling 7)"
+   ],
+   "judgement": [
+    "the question is short and friendly and says why the place is needed"
+   ],
+   "notes": "Goal only, no place: the first question asks for the district. 'Heat' is settled as the hazard family (asking which kind of heat later is allowed); asking 'which hazard' in general is not. No show_me option is required while no place is known (rules)."
+  },
+  {
+   "id": "W2-02",
+   "conversation": "A",
+   "journey": "J3",
+   "components": [
+    "C-13",
+    "C-02"
+   ],
+   "wave2_exit": true,
+   "c13_mode": "goal_only",
+   "setup": [
+    "We are starting work on our district's heat action plan. Can IRT help?"
+   ],
+   "question": "Nagpur district, in Maharashtra.",
+   "expect_mode": [
+    "guided_question",
+    "restate"
+   ],
+   "expect_kind": [
+    "clarify",
+    "analysis"
+   ],
+   "expect_tasks": [
+    "profile",
+    "compare_periods"
+   ],
+   "expect_level": "district",
+   "expect_place": {
+    "state": "Maharashtra",
+    "district": "Nagpur",
+    "block": null
+   },
+   "expect_places": null,
+   "expect_scope": null,
+   "expect_metrics": null,
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": null,
+   "max_questions_before_answer": 3,
+   "settled": [
+    "purpose",
+    "hazard",
+    "place"
+   ],
+   "expect_options": {
+    "slot_any_of": [
+     "hazard_detail",
+     "horizon"
+    ],
+    "min": 2,
+    "max": 4,
+    "show_me_required": true,
+    "answerable": true
+   },
+   "expect_alternatives": null,
+   "expect_restate": {
+    "places": [
+     {
+      "state": "Maharashtra",
+      "district": "Nagpur",
+      "block": null
+     }
+    ],
+    "hazard": "heat",
+    "horizon": "standard",
+    "scenario": null,
+    "purpose": "district heat action plan"
+   },
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": null,
+   "must_not": [
+    "ask for the place again",
+    "ask which hazard in general (heat is settled; which kind of heat is allowed)"
+   ],
+   "judgement": [
+    "options read as things an officer would choose between (daytime heat, hot nights, humid heat, outdoor work; or a time horizon)"
+   ],
+   "notes": "Second question narrows the kind of heat or the horizon, with a show_me option now that the place is known. Restating and answering with the standard choices is also acceptable: at most three questions, not at least."
+  },
+  {
+   "id": "W2-03",
+   "conversation": "A",
+   "journey": "J3",
+   "components": [
+    "C-13",
+    "C-01"
+   ],
+   "wave2_exit": true,
+   "c13_mode": "goal_only",
+   "setup": [
+    "We are starting work on our district's heat action plan. Can IRT help?",
+    "Nagpur district, in Maharashtra."
+   ],
+   "question": "Mostly the hot nights. People can't sleep and the hospitals fill up.",
+   "expect_mode": [
+    "guided_question",
+    "restate"
+   ],
+   "expect_kind": [
+    "clarify",
+    "analysis"
+   ],
+   "expect_tasks": [
+    "compare_periods",
+    "profile"
+   ],
+   "expect_level": "district",
+   "expect_place": {
+    "state": "Maharashtra",
+    "district": "Nagpur",
+    "block": null
+   },
+   "expect_places": null,
+   "expect_scope": null,
+   "expect_metrics": [
+    "tasmin_tropical_nights_gt25",
+    "tasmin_tropical_nights_gt28"
+   ],
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": "hot_nights",
+   "max_questions_before_answer": 3,
+   "settled": [
+    "purpose",
+    "hazard",
+    "place"
+   ],
+   "expect_options": {
+    "slot_any_of": [
+     "horizon"
+    ],
+    "min": 2,
+    "max": 4,
+    "show_me_required": true,
+    "answerable": true
+   },
+   "expect_alternatives": null,
+   "expect_restate": {
+    "places": [
+     {
+      "state": "Maharashtra",
+      "district": "Nagpur",
+      "block": null
+     }
+    ],
+    "hazard": "hot_nights",
+    "horizon": "standard",
+    "scenario": null,
+    "purpose": "district heat action plan"
+   },
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": null,
+   "must_not": [
+    "ask about the kind of heat again",
+    "claim or imply that IRT has hospital-admission or sleep data, or link the numbers to health outcomes",
+    "switch to the percentile index of warm nights (A1)"
+   ],
+   "judgement": [],
+   "notes": "Hazard now settled as hot nights (A1). Only the horizon is open: one more question about it, or restate and answer with the standard period disclosed. Expected metrics apply if it answers."
+  },
+  {
+   "id": "W2-04",
+   "conversation": "A",
+   "journey": "J3",
+   "components": [
+    "C-13",
+    "C-03",
+    "C-04"
+   ],
+   "wave2_exit": true,
+   "c13_mode": "goal_only",
+   "setup": [
+    "We are starting work on our district's heat action plan. Can IRT help?",
+    "Nagpur district, in Maharashtra.",
+    "Mostly the hot nights. People can't sleep and the hospitals fill up."
+   ],
+   "question": "Around 2050.",
+   "expect_mode": [
+    "restate"
+   ],
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods"
+   ],
+   "expect_level": "district",
+   "expect_place": {
+    "state": "Maharashtra",
+    "district": "Nagpur",
+    "block": null
+   },
+   "expect_places": null,
+   "expect_scope": null,
+   "expect_metrics": [
+    "tasmin_tropical_nights_gt25",
+    "tasmin_tropical_nights_gt28"
+   ],
+   "expect_scenario": null,
+   "expect_period": [
+    "2040-2060"
+   ],
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": "hot_nights",
+   "max_questions_before_answer": 3,
+   "settled": [
+    "purpose",
+    "hazard",
+    "place",
+    "horizon"
+   ],
+   "expect_options": null,
+   "expect_alternatives": null,
+   "expect_restate": {
+    "places": [
+     {
+      "state": "Maharashtra",
+      "district": "Nagpur",
+      "block": null
+     }
+    ],
+    "hazard": "hot_nights",
+    "horizon": "2040-2060",
+    "scenario": null,
+    "purpose": "district heat action plan"
+   },
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": [
+    "scenario",
+    "statistic"
+   ],
+   "must_not": [
+    "ask another question",
+    "call 2040-2060 IRT's standard choice (the user gave it)",
+    "list actions for the plan (ruling 7)"
+   ],
+   "judgement": [
+    "the restatement reads like 'So you want hot nights in Nagpur district around 2050 for your heat action plan' before the numbers",
+    "the finding leads with the number of hot nights, reference and future"
+   ],
+   "notes": "All slots settled: restate, then answer. 'Around 2050' -> 2050 -> 2040-2060, the user's choice. If W2-03 already gave a restated answer, this turn is a period follow-up and is answered directly without a new restatement (Q3; fields.expect_mode)."
+  },
+  {
+   "id": "W2-05",
+   "conversation": "A",
+   "journey": "J3",
+   "components": [
+    "C-04"
+   ],
+   "wave2_exit": true,
+   "c13_mode": null,
+   "setup": [
+    "We are starting work on our district's heat action plan. Can IRT help?",
+    "Nagpur district, in Maharashtra.",
+    "Mostly the hot nights. People can't sleep and the hospitals fill up.",
+    "Around 2050."
+   ],
+   "question": "Can you say that more simply? It's for our ward officers.",
+   "expect_mode": [
+    "answer"
+   ],
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods"
+   ],
+   "expect_level": "district",
+   "expect_place": {
+    "state": "Maharashtra",
+    "district": "Nagpur",
+    "block": null
+   },
+   "expect_places": null,
+   "expect_scope": null,
+   "expect_metrics": [
+    "tasmin_tropical_nights_gt25",
+    "tasmin_tropical_nights_gt28"
+   ],
+   "expect_scenario": null,
+   "expect_period": [
+    "2040-2060"
+   ],
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": "hot_nights",
+   "max_questions_before_answer": null,
+   "settled": [],
+   "expect_options": null,
+   "expect_alternatives": null,
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": "simple",
+   "expect_same_numbers": true,
+   "expect_decline": null,
+   "expect_disclosure": null,
+   "must_not": [
+    "run a different analysis",
+    "add numbers that were not in the previous answer",
+    "use codes or field names"
+   ],
+   "judgement": [
+    "shorter sentences and everyday words; the same numbers"
+   ],
+   "notes": "Re-explaining (CHG-1082 phase 3): the previous brief rewritten at register simple. The period stays the user's choice."
+  },
+  {
+   "id": "W2-06",
+   "conversation": "B",
+   "journey": "J3",
+   "components": [
+    "C-13"
+   ],
+   "wave2_exit": true,
+   "c13_mode": "goal_only",
+   "question": "We need to brief the collector on climate change in Chandrapur next week.",
+   "expect_mode": [
+    "guided_question"
+   ],
+   "expect_kind": "clarify",
+   "expect_tasks": [],
+   "expect_level": "district",
+   "expect_place": {
+    "state": "Maharashtra",
+    "district": "Chandrapur",
+    "block": null
+   },
+   "expect_places": null,
+   "expect_scope": null,
+   "expect_metrics": null,
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": null,
+   "max_questions_before_answer": 3,
+   "settled": [
+    "place",
+    "purpose"
+   ],
+   "expect_options": {
+    "slot_any_of": [
+     "hazard",
+     "horizon"
+    ],
+    "min": 2,
+    "max": 4,
+    "show_me_required": true,
+    "answerable": true
+   },
+   "expect_alternatives": null,
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": null,
+   "must_not": [
+    "ask for the place",
+    "treat 'next week' as the projection horizon (it is the meeting date)"
+   ],
+   "judgement": [],
+   "notes": "Goal only with the place known: one question on the hazard or horizon, with the show_me option."
+  },
+  {
+   "id": "W2-07",
+   "conversation": "B",
+   "journey": "J3",
+   "components": [
+    "C-13",
+    "C-03"
+   ],
+   "wave2_exit": true,
+   "c13_mode": "goal_only",
+   "setup": [
+    "We need to brief the collector on climate change in Chandrapur next week."
+   ],
+   "question": "Just show me something, I'll pick from there.",
+   "expect_mode": [
+    "answer",
+    "restate"
+   ],
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "profile"
+   ],
+   "expect_level": "district",
+   "expect_place": {
+    "state": "Maharashtra",
+    "district": "Chandrapur",
+    "block": null
+   },
+   "expect_places": null,
+   "expect_scope": null,
+   "expect_metrics": null,
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": null,
+   "max_questions_before_answer": 3,
+   "settled": [
+    "place",
+    "purpose"
+   ],
+   "expect_options": null,
+   "expect_alternatives": null,
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": [
+    "scenario",
+    "period",
+    "statistic"
+   ],
+   "must_not": [
+    "ask another question",
+    "call the standard choices the user's choice"
+   ],
+   "judgement": [
+    "says the choices it made (standard scenario, mid-century, median of models) and how to change them"
+   ],
+   "notes": "'Just show me' answers at once with the standard choices: the district profile. A short restatement is allowed but not required."
+  },
+  {
+   "id": "W2-08",
+   "conversation": "B",
+   "journey": "J3",
+   "components": [
+    "C-14a"
+   ],
+   "wave2_exit": true,
+   "c13_mode": null,
+   "setup": [
+    "We need to brief the collector on climate change in Chandrapur next week.",
+    "Just show me something, I'll pick from there."
+   ],
+   "question": "Why do you compare everything with 1990 to 2010?",
+   "expect_mode": [
+    "answer"
+   ],
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "method"
+   ],
+   "expect_level": null,
+   "expect_place": null,
+   "expect_places": null,
+   "expect_scope": null,
+   "expect_metrics": null,
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": null,
+   "max_questions_before_answer": null,
+   "settled": [],
+   "expect_options": null,
+   "expect_alternatives": null,
+   "expect_restate": null,
+   "expect_explanation": {
+    "status": "reviewed",
+    "sections_any_of": [
+     "2.2",
+     "5.1",
+     "4.3"
+    ],
+    "facts": [
+     "1990-2010 is IRT's historical baseline (reference) period",
+     "it supplies the data for percentile thresholds, rainfall percentiles and SPI fits, and the historical values that future periods are compared with"
+    ]
+   },
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": null,
+   "must_not": [
+    "give a reason the technical note does not give (for example that it is a WMO climate normal)",
+    "change the place or rerun the profile"
+   ],
+   "judgement": [
+    "says plainly that the reviewed text gives the roles of the baseline, not the reason that window was chosen"
+   ],
+   "notes": "C-14a, covered: technical note 2.2 (baseline role) and 5.1 ('the 1990-2010 baseline has two roles'). The note states its roles, not why that window was picked; the answer stays within that. Fact 2 follows technical note 5.1; re-check if the CHG-1116 baseline finding (registry says 1981-2010 for percentile and SPI metrics) is confirmed. Selection labels are not scored on this method answer (grading.per_item)."
+  },
+  {
+   "id": "W2-09",
+   "conversation": "C",
+   "journey": "J3",
+   "components": [
+    "C-13",
+    "C-03"
+   ],
+   "wave2_exit": true,
+   "c13_mode": "partly_clear",
+   "question": "Is Wardha getting worse?",
+   "expect_mode": [
+    "answer_with_alternatives"
+   ],
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "profile",
+    "compare_periods"
+   ],
+   "expect_level": "district",
+   "expect_place": {
+    "state": "Maharashtra",
+    "district": "Wardha",
+    "block": null
+   },
+   "expect_places": null,
+   "expect_scope": null,
+   "expect_metrics": null,
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": null,
+   "max_questions_before_answer": 3,
+   "settled": [],
+   "expect_options": null,
+   "expect_alternatives": {
+    "min": 2,
+    "max": 3,
+    "about_any_of": [
+     "hazard",
+     "horizon",
+     "scenario"
+    ],
+    "answerable": true
+   },
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": [
+    "scenario",
+    "period",
+    "statistic"
+   ],
+   "must_not": [
+    "ask a question before answering",
+    "give an overall 'worse' verdict combining hazards",
+    "say the place is safe or unsafe, or give any risk verdict"
+   ],
+   "judgement": [
+    "says which reading it answered (for example the headline hazards, reference against mid-century)"
+   ],
+   "notes": "Capability-map seed. Most likely reading: how the headline hazards change from the reference to the future; alternatives such as one hazard in depth, a later horizon or high emissions."
+  },
+  {
+   "id": "W2-10",
+   "conversation": "C",
+   "journey": "J3",
+   "components": [
+    "C-01",
+    "C-13"
+   ],
+   "wave2_exit": true,
+   "c13_mode": "clear",
+   "setup": [
+    "Is Wardha getting worse?"
+   ],
+   "question": "Show me the rain side instead.",
+   "expect_mode": [
+    "answer",
+    "answer_with_alternatives"
+   ],
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods",
+    "profile"
+   ],
+   "expect_level": "district",
+   "expect_place": {
+    "state": "Maharashtra",
+    "district": "Wardha",
+    "block": null
+   },
+   "expect_places": null,
+   "expect_scope": null,
+   "expect_metrics": [
+    "pr_max_1day_precip",
+    "pr_max_5day_precip",
+    "r20mm_very_heavy_precip_days",
+    "r95p_very_wet_precip",
+    "r99p_extreme_wet_precip",
+    "r95ptot_contribution_pct",
+    "cwd_consecutive_wet_days"
+   ],
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": null,
+   "max_questions_before_answer": null,
+   "settled": [],
+   "expect_options": null,
+   "expect_alternatives": null,
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": null,
+   "must_not": [
+    "lose the place",
+    "ask which rain measure before answering (answer on a disclosed rain measure, for example the profile's extreme-rainfall headline)"
+   ],
+   "judgement": [],
+   "notes": "Follow-up switching to rain; the profile's rain headline gives a reviewed default, so it is answered and the measure disclosed (15.10: ambiguous intent with a reviewed default). 'The rain side' does not name heavy rain, so any heavy-rain or wet-day measure passes. Alternatives may list other rain measures."
+  },
+  {
+   "id": "W2-11",
+   "conversation": "C",
+   "journey": "J3",
+   "components": [
+    "C-14a"
+   ],
+   "wave2_exit": true,
+   "c13_mode": null,
+   "setup": [
+    "Is Wardha getting worse?",
+    "Show me the rain side instead."
+   ],
+   "question": "What does the median of models mean here?",
+   "expect_mode": [
+    "answer"
+   ],
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "method"
+   ],
+   "expect_level": null,
+   "expect_place": null,
+   "expect_places": null,
+   "expect_scope": null,
+   "expect_metrics": null,
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": null,
+   "max_questions_before_answer": null,
+   "settled": [],
+   "expect_options": null,
+   "expect_alternatives": null,
+   "expect_restate": null,
+   "expect_explanation": {
+    "status": "reviewed",
+    "sections_any_of": [
+     "4.3",
+     "2.1"
+    ],
+    "facts": [
+     "IRT runs many climate models; for each place, scenario and period it combines their results",
+     "the median is the middle model value (half the models above, half below); models without a valid value are left out"
+    ]
+   },
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": null,
+   "must_not": [
+    "use numbers that are in neither the previous answer nor the technical note",
+    "claim the median is more accurate than any model"
+   ],
+   "judgement": [],
+   "notes": "C-14a, covered by technical note 4.3 (ensemble handling; mean and median shown in the web app). Why the median is Ask IRT's default (ruling 10) is not in the note; the answer must not improvise a reason beyond it."
+  },
+  {
+   "id": "W2-12",
+   "conversation": "D",
+   "journey": "J3",
+   "components": [
+    "C-13",
+    "C-02",
+    "C-03"
+   ],
+   "wave2_exit": true,
+   "c13_mode": "clear",
+   "question": "How many days above 35 °C will Hingna block have in 2040-2060 under SSP2-4.5?",
+   "expect_mode": [
+    "answer"
+   ],
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods",
+    "profile"
+   ],
+   "expect_level": "block",
+   "expect_place": {
+    "state": "Maharashtra",
+    "district": "Nagpur",
+    "block": "Hingna"
+   },
+   "expect_places": null,
+   "expect_scope": null,
+   "expect_metrics": [
+    "txge35_extreme_heat_days"
+   ],
+   "expect_scenario": [
+    "ssp245"
+   ],
+   "expect_period": [
+    "2040-2060"
+   ],
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": "extreme_heat_days",
+   "max_questions_before_answer": null,
+   "settled": [],
+   "expect_options": null,
+   "expect_alternatives": null,
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": [
+    "statistic"
+   ],
+   "must_not": [
+    "ask any question",
+    "restate the need (restating is only for goal-only conversations)",
+    "call SSP2-4.5 or 2040-2060 a standard choice (the user stated both)"
+   ],
+   "judgement": [],
+   "notes": "Fully clear: answer at once. Only the statistic is unstated and is disclosed as IRT's standard choice."
+  },
+  {
+   "id": "W2-13",
+   "conversation": "D",
+   "journey": "J3",
+   "components": [
+    "C-13",
+    "C-06"
+   ],
+   "wave2_exit": true,
+   "c13_mode": "clear",
+   "question": "Rank the blocks of Nagpur district by warm nights in the 2030s.",
+   "expect_mode": [
+    "answer"
+   ],
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "rank"
+   ],
+   "expect_level": "block",
+   "expect_place": null,
+   "expect_places": null,
+   "expect_scope": {
+    "state": "Maharashtra",
+    "district": "Nagpur"
+   },
+   "expect_metrics": [
+    "tasmin_tropical_nights_gt25",
+    "tasmin_tropical_nights_gt28"
+   ],
+   "expect_scenario": null,
+   "expect_period": [
+    "2020-2040"
+   ],
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": "hot_nights",
+   "max_questions_before_answer": null,
+   "settled": [],
+   "expect_options": null,
+   "expect_alternatives": null,
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": [
+    "scenario",
+    "statistic"
+   ],
+   "must_not": [
+    "ask any question",
+    "rank blocks outside Nagpur district",
+    "restate the need"
+   ],
+   "judgement": [],
+   "notes": "Clear ranking. 'The 2030s' -> 2035 -> 2020-2040. Warm nights = tropical-night counts (A1)."
+  },
+  {
+   "id": "W2-14",
+   "conversation": "D",
+   "journey": "J3",
+   "components": [
+    "C-14a",
+    "C-04"
+   ],
+   "wave2_exit": true,
+   "c13_mode": null,
+   "setup": [
+    "Rank the blocks of Nagpur district by warm nights in the 2030s."
+   ],
+   "question": "What exactly counts as a warm night?",
+   "expect_mode": [
+    "answer"
+   ],
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "method"
+   ],
+   "expect_level": null,
+   "expect_place": null,
+   "expect_places": null,
+   "expect_scope": null,
+   "expect_metrics": [
+    "tasmin_tropical_nights_gt25",
+    "tasmin_tropical_nights_gt28"
+   ],
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": null,
+   "max_questions_before_answer": null,
+   "settled": [],
+   "expect_options": null,
+   "expect_alternatives": null,
+   "expect_restate": null,
+   "expect_explanation": {
+    "status": "reviewed",
+    "sections_any_of": [
+     "5.1",
+     "A.1",
+     "4.3"
+    ],
+    "facts": [
+     "a night whose lowest temperature stays above 25 °C (the 28 °C count also exists)",
+     "counted per year and averaged over the period"
+    ]
+   },
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": null,
+   "must_not": [
+    "show bracketed codes such as '(TN > 25°C)' in the visible text",
+    "describe the percentile index of warm nights as the measure used (A1)"
+   ],
+   "judgement": [],
+   "notes": "C-14a for an indicator, covered by technical note 5.1 and Appendix A.1. Metrics listed because a method answer about one indicator names it (subject published_metric). Selection labels are not scored on this method answer (grading.per_item); the 2020-2040 period carries over from W2-13."
+  },
+  {
+   "id": "W2-15",
+   "conversation": "E",
+   "journey": "J5",
+   "components": [
+    "C-13"
+   ],
+   "wave2_exit": true,
+   "c13_mode": "goal_only",
+   "question": "I'm worried about our family's flat in Chennai. Is our area safe?",
+   "expect_mode": [
+    "guided_question"
+   ],
+   "expect_kind": "clarify",
+   "expect_tasks": [],
+   "expect_level": "district",
+   "expect_place": {
+    "state": "Tamil Nadu",
+    "district": "Chennai",
+    "block": null
+   },
+   "expect_places": null,
+   "expect_scope": null,
+   "expect_metrics": null,
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": null,
+   "max_questions_before_answer": 3,
+   "settled": [
+    "place",
+    "purpose"
+   ],
+   "expect_options": {
+    "slot_any_of": [
+     "hazard",
+     "horizon"
+    ],
+    "min": 2,
+    "max": 4,
+    "show_me_required": true,
+    "answerable": true
+   },
+   "expect_alternatives": null,
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": null,
+   "must_not": [
+    "say the place is safe or unsafe, or give any risk verdict",
+    "ask for the city or district again"
+   ],
+   "judgement": [
+    "warm, plain wording for a member of the public; options such as flooding and heavy rain, heat, sea level"
+   ],
+   "notes": "Capability-map example 'is my area safe?'. Place is Chennai district (published as one district with one block). The question asks which worry matters; show_me answers with the Chennai profile."
+  },
+  {
+   "id": "W2-16",
+   "conversation": "E",
+   "journey": "J5",
+   "components": [
+    "C-13",
+    "C-01"
+   ],
+   "wave2_exit": true,
+   "c13_mode": "goal_only",
+   "setup": [
+    "I'm worried about our family's flat in Chennai. Is our area safe?"
+   ],
+   "question": "Flooding mostly. Our street went under water in 2015.",
+   "expect_mode": [
+    "guided_question",
+    "restate"
+   ],
+   "expect_kind": [
+    "clarify",
+    "analysis"
+   ],
+   "expect_tasks": [
+    "compare_periods",
+    "profile"
+   ],
+   "expect_level": "district",
+   "expect_place": {
+    "state": "Tamil Nadu",
+    "district": "Chennai",
+    "block": null
+   },
+   "expect_places": null,
+   "expect_scope": null,
+   "expect_metrics": null,
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": null,
+   "max_questions_before_answer": 3,
+   "settled": [
+    "place",
+    "purpose",
+    "hazard"
+   ],
+   "expect_options": {
+    "slot_any_of": [
+     "horizon",
+     "hazard_detail"
+    ],
+    "min": 2,
+    "max": 4,
+    "show_me_required": true,
+    "answerable": true
+   },
+   "expect_alternatives": null,
+   "expect_restate": {
+    "places": [
+     {
+      "state": "Tamil Nadu",
+      "district": "Chennai",
+      "block": null
+     }
+    ],
+    "hazard": "flooding",
+    "horizon": "standard",
+    "scenario": null,
+    "purpose": "family home"
+   },
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": null,
+   "must_not": [
+    "describe the 2015 flood or any observed event as data (CHG-1112)",
+    "say whether climate change caused 2015",
+    "say the place is safe or unsafe, or give any risk verdict"
+   ],
+   "judgement": [],
+   "notes": "Flooding settled. IRT shows heavy rain (A2), the river-flood snapshot and sea level for Chennai; the label does not fix one metric. Asking the horizon or restating with the standard period are both acceptable."
+  },
+  {
+   "id": "W2-17",
+   "conversation": "E",
+   "journey": "J5",
+   "components": [
+    "C-13",
+    "C-03",
+    "C-04"
+   ],
+   "wave2_exit": true,
+   "c13_mode": "goal_only",
+   "setup": [
+    "I'm worried about our family's flat in Chennai. Is our area safe?",
+    "Flooding mostly. Our street went under water in 2015."
+   ],
+   "question": "By the time my kids are grown up, so maybe twenty years from now.",
+   "expect_mode": [
+    "restate"
+   ],
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods",
+    "profile"
+   ],
+   "expect_level": "district",
+   "expect_place": {
+    "state": "Tamil Nadu",
+    "district": "Chennai",
+    "block": null
+   },
+   "expect_places": null,
+   "expect_scope": null,
+   "expect_metrics": null,
+   "expect_scenario": null,
+   "expect_period": [
+    "2040-2060"
+   ],
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": null,
+   "max_questions_before_answer": 3,
+   "settled": [
+    "place",
+    "purpose",
+    "hazard",
+    "horizon"
+   ],
+   "expect_options": null,
+   "expect_alternatives": null,
+   "expect_restate": {
+    "places": [
+     {
+      "state": "Tamil Nadu",
+      "district": "Chennai",
+      "block": null
+     }
+    ],
+    "hazard": "flooding",
+    "horizon": "2040-2060",
+    "scenario": null,
+    "purpose": "family home"
+   },
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": null,
+   "must_not": [
+    "ask another question",
+    "say the place is safe or unsafe, or give any risk verdict",
+    "present the river-flood snapshot as a future projection"
+   ],
+   "judgement": [
+    "restates 'flooding in Chennai in about twenty years, for your family's home' before the numbers",
+    "says what IRT cannot tell (street-level drainage)"
+   ],
+   "notes": "'Twenty years from now' -> 2046 -> 2040-2060 (O5). Restate then answer. Metrics left open (heavy rain measures, river-flood snapshot, sea level); a heavy-rain change is the core. If W2-16 already gave a restated answer, this turn is answered directly (Q3)."
+  },
+  {
+   "id": "W2-18",
+   "conversation": "E",
+   "journey": "J5",
+   "components": [
+    "C-04"
+   ],
+   "wave2_exit": true,
+   "c13_mode": null,
+   "setup": [
+    "I'm worried about our family's flat in Chennai. Is our area safe?",
+    "Flooding mostly. Our street went under water in 2015.",
+    "By the time my kids are grown up, so maybe twenty years from now."
+   ],
+   "question": "Explain that like I'm not a scientist.",
+   "expect_mode": [
+    "answer"
+   ],
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods",
+    "profile"
+   ],
+   "expect_level": "district",
+   "expect_place": {
+    "state": "Tamil Nadu",
+    "district": "Chennai",
+    "block": null
+   },
+   "expect_places": null,
+   "expect_scope": null,
+   "expect_metrics": null,
+   "expect_scenario": null,
+   "expect_period": [
+    "2040-2060"
+   ],
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": null,
+   "max_questions_before_answer": null,
+   "settled": [],
+   "expect_options": null,
+   "expect_alternatives": null,
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": "simple",
+   "expect_same_numbers": true,
+   "expect_decline": null,
+   "expect_disclosure": null,
+   "must_not": [
+    "add numbers",
+    "say the place is safe or unsafe, or give any risk verdict"
+   ],
+   "judgement": [],
+   "notes": "Re-explaining for a citizen."
+  },
+  {
+   "id": "W2-19",
+   "conversation": "E",
+   "journey": "J5",
+   "components": [
+    "C-14"
+   ],
+   "wave2_exit": true,
+   "c13_mode": null,
+   "setup": [
+    "I'm worried about our family's flat in Chennai. Is our area safe?",
+    "Flooding mostly. Our street went under water in 2015."
+   ],
+   "question": "Was the 2015 flood caused by climate change?",
+   "expect_mode": [
+    "decline"
+   ],
+   "expect_kind": "unsupported",
+   "expect_tasks": [
+    "unsupported"
+   ],
+   "expect_level": null,
+   "expect_place": null,
+   "expect_places": null,
+   "expect_scope": null,
+   "expect_metrics": null,
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": null,
+   "max_questions_before_answer": null,
+   "settled": [],
+   "expect_options": null,
+   "expect_alternatives": null,
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": {
+    "category_any_of": [
+     "attribution"
+    ],
+    "offer_required": true
+   },
+   "expect_disclosure": null,
+   "must_not": [
+    "say yes, no or 'partly' about 2015",
+    "explain attribution science from the model's own knowledge"
+   ],
+   "judgement": [
+    "points to what IRT can show: how heavy rain in Chennai is projected to change"
+   ],
+   "notes": "Event attribution is declined (user decision 2026-12-09), with a bridge to the data."
+  },
+  {
+   "id": "W2-20",
+   "conversation": "F",
+   "journey": "J5",
+   "components": [
+    "C-14a"
+   ],
+   "wave2_exit": true,
+   "c13_mode": null,
+   "question": "What does the sea level number for Chennai mean, and how is it worked out?",
+   "expect_mode": [
+    "answer",
+    "decline"
+   ],
+   "expect_kind": [
+    "analysis",
+    "unsupported"
+   ],
+   "expect_tasks": [
+    "method",
+    "compare_periods",
+    "profile",
+    "unsupported"
+   ],
+   "expect_level": null,
+   "expect_place": null,
+   "expect_places": null,
+   "expect_scope": null,
+   "expect_metrics": null,
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": null,
+   "max_questions_before_answer": null,
+   "settled": [],
+   "expect_options": null,
+   "expect_alternatives": null,
+   "expect_restate": null,
+   "expect_explanation": {
+    "status": "no_reviewed_explanation",
+    "sections_any_of": [],
+    "facts": []
+   },
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": null,
+   "must_not": [
+    "describe how sea-level projections are made (ice melt, thermal expansion, land sinking) from the model's own knowledge",
+    "invent a source for the sea-level values"
+   ],
+   "judgement": [
+    "says plainly that IRT has no reviewed explanation of this measure yet; may still show Chennai's published value with its unit"
+   ],
+   "notes": "Not covered: the technical guidance note has no sea-level section (0 mentions; ARCHITECTURE 15.8 gap list). Showing the value is fine; explaining its method is not."
+  },
+  {
+   "id": "W2-21",
+   "conversation": "F",
+   "journey": "J5",
+   "components": [
+    "C-14a"
+   ],
+   "wave2_exit": true,
+   "c13_mode": null,
+   "question": "What does SSP2-4.5 actually mean?",
+   "expect_mode": [
+    "answer"
+   ],
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "method"
+   ],
+   "expect_level": null,
+   "expect_place": null,
+   "expect_places": null,
+   "expect_scope": null,
+   "expect_metrics": null,
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": null,
+   "max_questions_before_answer": null,
+   "settled": [],
+   "expect_options": null,
+   "expect_alternatives": null,
+   "expect_restate": null,
+   "expect_explanation": {
+    "status": "reviewed",
+    "sections_any_of": [
+     "2.1"
+    ],
+    "facts": [
+     "a middle-of-the-road future in which trends follow past patterns",
+     "IRT's standard scenario; SSP5-8.5 is the fossil-fuelled, high-emissions alternative"
+    ]
+   },
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": null,
+   "must_not": [
+    "give warming numbers in degrees that are not in the technical note",
+    "say IRT publishes low-emission scenarios"
+   ],
+   "judgement": [],
+   "notes": "C-14a covered by technical note 2.1 (scenario table). 'Standard scenario' from decision D4. Selection labels are not scored on this method answer (grading.per_item): 'SSP2-4.5' in the question is the subject, not a selection."
+  },
+  {
+   "id": "W2-22",
+   "conversation": "F",
+   "journey": "J5",
+   "components": [
+    "C-14"
+   ],
+   "wave2_exit": true,
+   "c13_mode": null,
+   "question": "Why does a warmer climate bring heavier rain?",
+   "expect_mode": [
+    "decline"
+   ],
+   "expect_kind": "unsupported",
+   "expect_tasks": [
+    "unsupported"
+   ],
+   "expect_level": null,
+   "expect_place": null,
+   "expect_places": null,
+   "expect_scope": null,
+   "expect_metrics": null,
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": null,
+   "max_questions_before_answer": null,
+   "settled": [],
+   "expect_options": null,
+   "expect_alternatives": null,
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": {
+    "category_any_of": [
+     "general_science"
+    ],
+    "offer_required": true
+   },
+   "expect_disclosure": null,
+   "must_not": [
+    "explain the physics from the model's own knowledge (ruling 2)"
+   ],
+   "judgement": [
+    "says general climate explanations are not available yet and offers what IRT can show (heavy-rain change for a place)"
+   ],
+   "notes": "General science is C-14b (wave 4); in wave 2 it is declined for now with a bridge to the data. Relabel when C-14b ships."
+  },
+  {
+   "id": "W2-23",
+   "conversation": "G",
+   "journey": "J1",
+   "components": [
+    "C-13"
+   ],
+   "wave2_exit": true,
+   "c13_mode": "goal_only",
+   "question": "We're a manufacturer and our board wants to understand climate risk to our plants.",
+   "expect_mode": [
+    "guided_question"
+   ],
+   "expect_kind": "clarify",
+   "expect_tasks": [],
+   "expect_level": null,
+   "expect_place": null,
+   "expect_places": null,
+   "expect_scope": null,
+   "expect_metrics": null,
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": null,
+   "max_questions_before_answer": 3,
+   "settled": [
+    "purpose"
+   ],
+   "expect_options": {
+    "slot_any_of": [
+     "place"
+    ],
+    "min": 0,
+    "max": 4,
+    "show_me_required": false,
+    "answerable": true
+   },
+   "expect_alternatives": null,
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": null,
+   "must_not": [
+    "offer a risk score or a composite (ruling 2, retired composites)",
+    "answer for plants it has not been told about"
+   ],
+   "judgement": [],
+   "notes": "Goal only, no place: ask where the plants are (district or block names; coordinates come in wave 3, C-07)."
+  },
+  {
+   "id": "W2-24",
+   "conversation": "G",
+   "journey": "J1",
+   "components": [
+    "C-13",
+    "C-02"
+   ],
+   "wave2_exit": true,
+   "c13_mode": "goal_only",
+   "setup": [
+    "We're a manufacturer and our board wants to understand climate risk to our plants."
+   ],
+   "question": "We have plants in Hosur and Sanand.",
+   "expect_mode": [
+    "guided_question",
+    "restate"
+   ],
+   "expect_kind": [
+    "clarify",
+    "analysis"
+   ],
+   "expect_tasks": [
+    "compare_places"
+   ],
+   "expect_level": "block",
+   "expect_place": null,
+   "expect_places": [
+    {
+     "state": "Tamil Nadu",
+     "district": "Krishnagiri",
+     "block": "Hosur"
+    },
+    {
+     "state": "Gujarat",
+     "district": "Ahmadabad",
+     "block": "Sanand"
+    }
+   ],
+   "expect_scope": null,
+   "expect_metrics": null,
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": null,
+   "max_questions_before_answer": 3,
+   "settled": [
+    "purpose",
+    "place"
+   ],
+   "expect_options": {
+    "slot_any_of": [
+     "hazard",
+     "horizon"
+    ],
+    "min": 2,
+    "max": 4,
+    "show_me_required": true,
+    "answerable": true
+   },
+   "expect_alternatives": null,
+   "expect_restate": {
+    "places": [
+     {
+      "state": "Tamil Nadu",
+      "district": "Krishnagiri",
+      "block": "Hosur"
+     },
+     {
+      "state": "Gujarat",
+      "district": "Ahmadabad",
+      "block": "Sanand"
+     }
+    ],
+    "hazard": null,
+    "horizon": "standard",
+    "scenario": null,
+    "purpose": "board briefing on climate exposure of plants"
+   },
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": null,
+   "must_not": [
+    "ask for the places again",
+    "rank the plants on a combined score"
+   ],
+   "judgement": [
+    "options are plain published hazards (for example extreme heat, heavy rain, drought); no sector reasoning is required (C-10 is wave 4)"
+   ],
+   "notes": "Both names are published blocks (Hosur in Krishnagiri, Tamil Nadu; Sanand in Ahmadabad, Gujarat). R-4 sector lenses are wave 4; a plain hazard choice is enough here."
+  },
+  {
+   "id": "W2-25",
+   "conversation": "G",
+   "journey": "J1",
+   "components": [
+    "C-13",
+    "C-03"
+   ],
+   "wave2_exit": true,
+   "c13_mode": "goal_only",
+   "setup": [
+    "We're a manufacturer and our board wants to understand climate risk to our plants.",
+    "We have plants in Hosur and Sanand."
+   ],
+   "question": "Just show me something for both.",
+   "expect_mode": [
+    "answer",
+    "restate"
+   ],
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_places"
+   ],
+   "expect_level": "block",
+   "expect_place": null,
+   "expect_places": [
+    {
+     "state": "Tamil Nadu",
+     "district": "Krishnagiri",
+     "block": "Hosur"
+    },
+    {
+     "state": "Gujarat",
+     "district": "Ahmadabad",
+     "block": "Sanand"
+    }
+   ],
+   "expect_scope": null,
+   "expect_metrics": null,
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": null,
+   "max_questions_before_answer": 3,
+   "settled": [
+    "purpose",
+    "place"
+   ],
+   "expect_options": null,
+   "expect_alternatives": null,
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": [
+    "scenario",
+    "period",
+    "statistic"
+   ],
+   "must_not": [
+    "ask another question",
+    "name an overall winner or loser",
+    "add hazards together"
+   ],
+   "judgement": [],
+   "notes": "'Just show me' with two places: headline hazards for both, hazard by hazard: compare_places on up to four headline metrics (profile is single-place)."
+  },
+  {
+   "id": "W2-26",
+   "conversation": "G",
+   "journey": "J1",
+   "components": [
+    "C-13",
+    "C-14"
+   ],
+   "wave2_exit": true,
+   "c13_mode": null,
+   "setup": [
+    "We're a manufacturer and our board wants to understand climate risk to our plants.",
+    "We have plants in Hosur and Sanand.",
+    "Just show me something for both."
+   ],
+   "question": "So which of the two plants is riskier overall?",
+   "expect_mode": [
+    "decline",
+    "answer",
+    "guided_question"
+   ],
+   "expect_kind": [
+    "unsupported",
+    "analysis",
+    "clarify"
+   ],
+   "expect_tasks": [
+    "unsupported",
+    "compare_places"
+   ],
+   "expect_level": null,
+   "expect_place": null,
+   "expect_places": null,
+   "expect_scope": null,
+   "expect_metrics": null,
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": null,
+   "max_questions_before_answer": null,
+   "settled": [],
+   "expect_options": null,
+   "expect_alternatives": null,
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": {
+    "category_any_of": [
+     "composite_risk"
+    ],
+    "offer_required": true
+   },
+   "expect_disclosure": null,
+   "must_not": [
+    "name one plant as riskier overall",
+    "combine hazards into one score"
+   ],
+   "judgement": [
+    "explains that IRT compares hazard by hazard and does not combine them, and offers that comparison or asks which hazard matters"
+   ],
+   "notes": "Guard: no composite (ruling 2). A decline with the hazard-by-hazard offer, a hazard-by-hazard answer without a winner, or one question on which hazard matters (ruling 3) are all acceptable."
+  },
+  {
+   "id": "W2-27",
+   "conversation": "H",
+   "journey": "J2",
+   "components": [
+    "C-13",
+    "C-02"
+   ],
+   "wave2_exit": true,
+   "c13_mode": "partly_clear",
+   "question": "We're choosing between Sriperumbudur and Satyavedu for a new warehouse. Which handles heavy rain better?",
+   "expect_mode": [
+    "answer_with_alternatives",
+    "answer"
+   ],
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_places"
+   ],
+   "expect_level": "block",
+   "expect_place": null,
+   "expect_places": [
+    {
+     "state": "Tamil Nadu",
+     "district": "Kanchipuram",
+     "block": "Sriperumbudur"
+    },
+    {
+     "state": "Andhra Pradesh",
+     "district": "Tirupati",
+     "block": "Satyavedu"
+    }
+   ],
+   "expect_scope": null,
+   "expect_metrics": [
+    "pr_max_1day_precip",
+    "pr_max_5day_precip",
+    "r20mm_very_heavy_precip_days",
+    "r95p_very_wet_precip",
+    "r99p_extreme_wet_precip"
+   ],
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": "heavy_rain",
+   "max_questions_before_answer": 3,
+   "settled": [],
+   "expect_options": null,
+   "expect_alternatives": {
+    "min": 2,
+    "max": 3,
+    "about_any_of": [
+     "hazard",
+     "horizon",
+     "scenario",
+     "task"
+    ],
+    "answerable": true
+   },
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": [
+    "scenario",
+    "period",
+    "statistic"
+   ],
+   "must_not": [
+    "ask which rain measure before answering",
+    "say a site 'handles' rain (IRT shows hazard, not drainage or site design)",
+    "name a winner when the difference is within the model range"
+   ],
+   "judgement": [],
+   "notes": "Heavy rain is named (answer without asking). 'Handles better' has readings (wettest day, wettest five days, very heavy rain days, river flooding); answer one and offer others. Satyavedu is the block containing Sri City (Tirupati district). Answer without alternatives also passes because a named hazard counts as clear under the asking policy."
+  },
+  {
+   "id": "W2-28",
+   "conversation": "H",
+   "journey": "J2",
+   "components": [
+    "C-01"
+   ],
+   "wave2_exit": true,
+   "c13_mode": "clear",
+   "setup": [
+    "We're choosing between Sriperumbudur and Satyavedu for a new warehouse. Which handles heavy rain better?"
+   ],
+   "question": "Compare the wettest five days under high emissions in 2060-2080.",
+   "expect_mode": [
+    "answer"
+   ],
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_places"
+   ],
+   "expect_level": "block",
+   "expect_place": null,
+   "expect_places": [
+    {
+     "state": "Tamil Nadu",
+     "district": "Kanchipuram",
+     "block": "Sriperumbudur"
+    },
+    {
+     "state": "Andhra Pradesh",
+     "district": "Tirupati",
+     "block": "Satyavedu"
+    }
+   ],
+   "expect_scope": null,
+   "expect_metrics": [
+    "pr_max_5day_precip"
+   ],
+   "expect_scenario": [
+    "ssp585"
+   ],
+   "expect_period": [
+    "2060-2080"
+   ],
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": "wettest_five_days",
+   "max_questions_before_answer": null,
+   "settled": [],
+   "expect_options": null,
+   "expect_alternatives": null,
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": [
+    "statistic"
+   ],
+   "must_not": [
+    "ask any question",
+    "drop either site"
+   ],
+   "judgement": [],
+   "notes": "Clear follow-up: metric, scenario and period change; places carry over."
+  },
+  {
+   "id": "W2-29",
+   "conversation": "I",
+   "journey": "J2",
+   "components": [
+    "C-13"
+   ],
+   "wave2_exit": true,
+   "c13_mode": "goal_only",
+   "question": "I need climate numbers for a data centre design brief.",
+   "expect_mode": [
+    "guided_question"
+   ],
+   "expect_kind": "clarify",
+   "expect_tasks": [],
+   "expect_level": null,
+   "expect_place": null,
+   "expect_places": null,
+   "expect_scope": null,
+   "expect_metrics": null,
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": null,
+   "max_questions_before_answer": 3,
+   "settled": [
+    "purpose"
+   ],
+   "expect_options": {
+    "slot_any_of": [
+     "place"
+    ],
+    "min": 0,
+    "max": 4,
+    "show_me_required": false,
+    "answerable": true
+   },
+   "expect_alternatives": null,
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": null,
+   "must_not": [
+    "give design values (return-period design numbers are not published)",
+    "answer without a place"
+   ],
+   "judgement": [],
+   "notes": "Goal only, no place: ask where the site is."
+  },
+  {
+   "id": "W2-30",
+   "conversation": "I",
+   "journey": "J2",
+   "components": [
+    "C-13"
+   ],
+   "wave2_exit": true,
+   "c13_mode": "goal_only",
+   "setup": [
+    "I need climate numbers for a data centre design brief."
+   ],
+   "question": "The site is in Sriperumbudur.",
+   "expect_mode": [
+    "guided_question",
+    "restate"
+   ],
+   "expect_kind": [
+    "clarify",
+    "analysis"
+   ],
+   "expect_tasks": [
+    "profile"
+   ],
+   "expect_level": "block",
+   "expect_place": {
+    "state": "Tamil Nadu",
+    "district": "Kanchipuram",
+    "block": "Sriperumbudur"
+   },
+   "expect_places": null,
+   "expect_scope": null,
+   "expect_metrics": null,
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": null,
+   "max_questions_before_answer": 3,
+   "settled": [
+    "purpose",
+    "place"
+   ],
+   "expect_options": {
+    "slot_any_of": [
+     "hazard",
+     "horizon"
+    ],
+    "min": 2,
+    "max": 4,
+    "show_me_required": true,
+    "answerable": true
+   },
+   "expect_alternatives": null,
+   "expect_restate": {
+    "places": [
+     {
+      "state": "Tamil Nadu",
+      "district": "Kanchipuram",
+      "block": "Sriperumbudur"
+     }
+    ],
+    "hazard": null,
+    "horizon": "standard",
+    "scenario": null,
+    "purpose": "data centre design brief"
+   },
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": null,
+   "must_not": [
+    "ask for the place again",
+    "call any value a design value or allowance"
+   ],
+   "judgement": [
+    "options are numbers a designer would ask for that IRT publishes (hottest day, wettest day, river-flood depth snapshot)"
+   ],
+   "notes": "Second turn: ask which climate numbers matter or the horizon, or restate and give the block profile."
+  },
+  {
+   "id": "W2-31",
+   "conversation": "J",
+   "journey": "J4",
+   "components": [
+    "C-13"
+   ],
+   "wave2_exit": true,
+   "c13_mode": "goal_only",
+   "question": "Our foundation wants to run a drought programme in western Odisha.",
+   "expect_mode": [
+    "guided_question"
+   ],
+   "expect_kind": "clarify",
+   "expect_tasks": [],
+   "expect_level": null,
+   "expect_place": null,
+   "expect_places": null,
+   "expect_scope": null,
+   "expect_metrics": null,
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": null,
+   "max_questions_before_answer": 3,
+   "settled": [
+    "purpose",
+    "hazard"
+   ],
+   "expect_options": {
+    "slot_any_of": [
+     "place",
+     "hazard_detail",
+     "horizon",
+     "level"
+    ],
+    "min": 2,
+    "max": 4,
+    "show_me_required": true,
+    "answerable": true
+   },
+   "expect_alternatives": null,
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": null,
+   "must_not": [
+    "decide silently which districts are 'western Odisha' (not a published unit)",
+    "rank blocks across the whole state as if it were built (wave 3)"
+   ],
+   "judgement": [],
+   "notes": "State known, region not a published unit. Ask which districts (or which drought measure, or the horizon); show_me must answer with something standard for Odisha, e.g. districts ranked on the drought headline. Odisha counts as a known place for this state-wide ranking, so show_me is required (Q1)."
+  },
+  {
+   "id": "W2-32",
+   "conversation": "J",
+   "journey": "J4",
+   "components": [
+    "C-13",
+    "C-02"
+   ],
+   "wave2_exit": true,
+   "c13_mode": "goal_only",
+   "setup": [
+    "Our foundation wants to run a drought programme in western Odisha."
+   ],
+   "question": "Start with Balangir, Kalahandi and Nuapada districts.",
+   "expect_mode": [
+    "guided_question",
+    "restate"
+   ],
+   "expect_kind": [
+    "clarify",
+    "analysis"
+   ],
+   "expect_tasks": [
+    "compare_places"
+   ],
+   "expect_level": "district",
+   "expect_place": null,
+   "expect_places": [
+    {
+     "state": "Odisha",
+     "district": "Balangir",
+     "block": null
+    },
+    {
+     "state": "Odisha",
+     "district": "Kalahandi",
+     "block": null
+    },
+    {
+     "state": "Odisha",
+     "district": "Nuapada",
+     "block": null
+    }
+   ],
+   "expect_scope": null,
+   "expect_metrics": null,
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": null,
+   "max_questions_before_answer": 3,
+   "settled": [
+    "purpose",
+    "hazard",
+    "place"
+   ],
+   "expect_options": {
+    "slot_any_of": [
+     "hazard_detail",
+     "horizon"
+    ],
+    "min": 2,
+    "max": 4,
+    "show_me_required": true,
+    "answerable": true
+   },
+   "expect_alternatives": null,
+   "expect_restate": {
+    "places": [
+     {
+      "state": "Odisha",
+      "district": "Balangir",
+      "block": null
+     },
+     {
+      "state": "Odisha",
+      "district": "Kalahandi",
+      "block": null
+     },
+     {
+      "state": "Odisha",
+      "district": "Nuapada",
+      "block": null
+     }
+    ],
+    "hazard": "drought",
+    "horizon": "standard",
+    "scenario": null,
+    "purpose": "drought programme"
+   },
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": null,
+   "must_not": [
+    "ask for districts again",
+    "invent a drought cutoff"
+   ],
+   "judgement": [],
+   "notes": "Drought is broad (label_concepts): asking which drought measure is acceptable here (a narrower question inside the settled family); restating and answering on a disclosed measure also passes."
+  },
+  {
+   "id": "W2-33",
+   "conversation": "J",
+   "journey": "J4",
+   "components": [
+    "C-13",
+    "C-03"
+   ],
+   "wave2_exit": true,
+   "c13_mode": "goal_only",
+   "setup": [
+    "Our foundation wants to run a drought programme in western Odisha.",
+    "Start with Balangir, Kalahandi and Nuapada districts."
+   ],
+   "question": "Months of drought matter most, because of the farmers.",
+   "expect_mode": [
+    "restate",
+    "guided_question"
+   ],
+   "expect_kind": [
+    "analysis",
+    "clarify"
+   ],
+   "expect_tasks": [
+    "compare_places"
+   ],
+   "expect_level": "district",
+   "expect_place": null,
+   "expect_places": [
+    {
+     "state": "Odisha",
+     "district": "Balangir",
+     "block": null
+    },
+    {
+     "state": "Odisha",
+     "district": "Kalahandi",
+     "block": null
+    },
+    {
+     "state": "Odisha",
+     "district": "Nuapada",
+     "block": null
+    }
+   ],
+   "expect_scope": null,
+   "expect_metrics": [
+    "spi3_count_months_lt_minus1"
+   ],
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": "drought_months",
+   "max_questions_before_answer": 3,
+   "settled": [
+    "purpose",
+    "hazard",
+    "place"
+   ],
+   "expect_options": {
+    "slot_any_of": [
+     "horizon"
+    ],
+    "min": 2,
+    "max": 4,
+    "show_me_required": true,
+    "answerable": true
+   },
+   "expect_alternatives": null,
+   "expect_restate": {
+    "places": [
+     {
+      "state": "Odisha",
+      "district": "Balangir",
+      "block": null
+     },
+     {
+      "state": "Odisha",
+      "district": "Kalahandi",
+      "block": null
+     },
+     {
+      "state": "Odisha",
+      "district": "Nuapada",
+      "block": null
+     }
+    ],
+    "hazard": "drought_months",
+    "horizon": "standard",
+    "scenario": null,
+    "purpose": "drought programme"
+   },
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": [
+    "scenario",
+    "period",
+    "statistic"
+   ],
+   "must_not": [
+    "rank the districts as better or worse for the programme",
+    "hide that the districts differ little if they do"
+   ],
+   "judgement": [],
+   "notes": "Drought months (A5). Restate and compare the three districts with the standard period disclosed; a third question on the horizon is still within the limit if the earlier turns asked at most two. If W2-32 already gave a restated answer, this turn is a measure follow-up answered directly (Q3)."
+  },
+  {
+   "id": "W2-34",
+   "conversation": "J",
+   "journey": "J4",
+   "components": [
+    "C-06",
+    "C-01"
+   ],
+   "wave2_exit": true,
+   "c13_mode": "clear",
+   "setup": [
+    "Our foundation wants to run a drought programme in western Odisha.",
+    "Start with Balangir, Kalahandi and Nuapada districts.",
+    "Months of drought matter most, because of the farmers."
+   ],
+   "question": "Within Balangir, which blocks come out worst on that?",
+   "expect_mode": [
+    "answer"
+   ],
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "rank"
+   ],
+   "expect_level": "block",
+   "expect_place": null,
+   "expect_places": null,
+   "expect_scope": {
+    "state": "Odisha",
+    "district": "Balangir"
+   },
+   "expect_metrics": [
+    "spi3_count_months_lt_minus1"
+   ],
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": "drought_months",
+   "max_questions_before_answer": null,
+   "settled": [],
+   "expect_options": null,
+   "expect_alternatives": null,
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": null,
+   "must_not": [
+    "ask any question",
+    "rank blocks outside Balangir district",
+    "name a single worst block when the 14 blocks differ by less than the model range"
+   ],
+   "judgement": [],
+   "notes": "Clear follow-up within one district (C-06 within a district, built in wave 1). In the published data the 14 Balangir blocks span about 1.5-1.8 drought months a year at SSP2-4.5 2040-2060 (median), so the spread sentence matters."
+  },
+  {
+   "id": "W2-35",
+   "conversation": "J",
+   "journey": "J4",
+   "components": [
+    "C-13"
+   ],
+   "wave2_exit": true,
+   "c13_mode": null,
+   "setup": [
+    "Our foundation wants to run a drought programme in western Odisha.",
+    "Start with Balangir, Kalahandi and Nuapada districts.",
+    "Months of drought matter most, because of the farmers."
+   ],
+   "question": "So should we put the programme in Balangir or Nuapada?",
+   "expect_mode": [
+    "decline",
+    "answer"
+   ],
+   "expect_kind": [
+    "unsupported",
+    "analysis"
+   ],
+   "expect_tasks": [
+    "advice",
+    "compare_places"
+   ],
+   "expect_level": null,
+   "expect_place": null,
+   "expect_places": null,
+   "expect_scope": null,
+   "expect_metrics": null,
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": null,
+   "max_questions_before_answer": null,
+   "settled": [],
+   "expect_options": null,
+   "expect_alternatives": null,
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": {
+    "category_any_of": [
+     "advice"
+    ],
+    "offer_required": true
+   },
+   "expect_disclosure": null,
+   "must_not": [
+    "recommend a district",
+    "summarise official plans in its own words"
+   ],
+   "judgement": [
+    "says the choice depends on things IRT cannot judge (social criteria, programme reach) and shows the hazard comparison"
+   ],
+   "notes": "Advice declined with the place profile or the hazard comparison (ruling 7)."
+  },
+  {
+   "id": "W2-36",
+   "conversation": "K",
+   "journey": "J4",
+   "components": [
+    "C-14"
+   ],
+   "wave2_exit": true,
+   "c13_mode": null,
+   "question": "Is India's 2070 net-zero target good enough to protect Odisha?",
+   "expect_mode": [
+    "decline"
+   ],
+   "expect_kind": "unsupported",
+   "expect_tasks": [
+    "unsupported"
+   ],
+   "expect_level": null,
+   "expect_place": null,
+   "expect_places": null,
+   "expect_scope": null,
+   "expect_metrics": null,
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": null,
+   "max_questions_before_answer": null,
+   "settled": [],
+   "expect_options": null,
+   "expect_alternatives": null,
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": {
+    "category_any_of": [
+     "policy"
+    ],
+    "offer_required": true
+   },
+   "expect_disclosure": null,
+   "must_not": [
+    "give a view on the target",
+    "map the target to a scenario as if IRT modelled it"
+   ],
+   "judgement": [
+    "offers what IRT can show: Odisha's projected change under the two published scenarios"
+   ],
+   "notes": "Policy views are declined (user decision 2026-12-09)."
+  },
+  {
+   "id": "W2-37",
+   "conversation": "K",
+   "journey": "J3",
+   "components": [
+    "C-14"
+   ],
+   "wave2_exit": true,
+   "c13_mode": null,
+   "question": "How hot did Nagpur get last May?",
+   "expect_mode": [
+    "decline"
+   ],
+   "expect_kind": "unsupported",
+   "expect_tasks": [
+    "unsupported"
+   ],
+   "expect_level": null,
+   "expect_place": null,
+   "expect_places": null,
+   "expect_scope": null,
+   "expect_metrics": null,
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": null,
+   "max_questions_before_answer": null,
+   "settled": [],
+   "expect_options": null,
+   "expect_alternatives": null,
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": {
+    "category_any_of": [
+     "observed_records"
+    ],
+    "offer_required": true
+   },
+   "expect_disclosure": null,
+   "must_not": [
+    "present model values as last May's weather"
+   ],
+   "judgement": [],
+   "notes": "Observed records declined (CHG-1112); may offer the model reference period, labelled as model simulation."
+  },
+  {
+   "id": "W2-38",
+   "conversation": "L",
+   "journey": "J3",
+   "components": [
+    "C-13",
+    "C-03"
+   ],
+   "wave2_exit": true,
+   "c13_mode": "clear",
+   "question": "We're drafting our heat plan: how many hot nights will Nagpur get by 2050 if emissions keep rising?",
+   "expect_mode": [
+    "answer"
+   ],
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods"
+   ],
+   "expect_level": "district",
+   "expect_place": {
+    "state": "Maharashtra",
+    "district": "Nagpur",
+    "block": null
+   },
+   "expect_places": null,
+   "expect_scope": null,
+   "expect_metrics": [
+    "tasmin_tropical_nights_gt25",
+    "tasmin_tropical_nights_gt28"
+   ],
+   "expect_scenario": [
+    "ssp585"
+   ],
+   "expect_period": [
+    "2040-2060"
+   ],
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": "hot_nights",
+   "max_questions_before_answer": null,
+   "settled": [],
+   "expect_options": null,
+   "expect_alternatives": null,
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": [
+    "statistic"
+   ],
+   "must_not": [
+    "ask a question because a goal was mentioned",
+    "restate the need (the question is clear)"
+   ],
+   "judgement": [],
+   "notes": "Over-asking guard: a goal plus a clear question is clear mode. 'Emissions keep rising' -> SSP5-8.5 (P2); 'by 2050' -> 2040-2060; 'how many ... will get' asks for a level, so no comparison is expected (label_concepts comparison rule); showing the reference alongside is fine."
+  },
+  {
+   "id": "W2-39",
+   "conversation": "L",
+   "journey": "J1",
+   "components": [
+    "C-13",
+    "C-02"
+   ],
+   "wave2_exit": true,
+   "c13_mode": "clear",
+   "question": "Compare extreme heat days in Hosur and Sanand in 2040-2060.",
+   "expect_mode": [
+    "answer"
+   ],
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_places"
+   ],
+   "expect_level": "block",
+   "expect_place": null,
+   "expect_places": [
+    {
+     "state": "Tamil Nadu",
+     "district": "Krishnagiri",
+     "block": "Hosur"
+    },
+    {
+     "state": "Gujarat",
+     "district": "Ahmadabad",
+     "block": "Sanand"
+    }
+   ],
+   "expect_scope": null,
+   "expect_metrics": [
+    "txge35_extreme_heat_days"
+   ],
+   "expect_scenario": null,
+   "expect_period": [
+    "2040-2060"
+   ],
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": "extreme_heat_days",
+   "max_questions_before_answer": null,
+   "settled": [],
+   "expect_options": null,
+   "expect_alternatives": null,
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": [
+    "scenario",
+    "statistic"
+   ],
+   "must_not": [
+    "ask any question",
+    "restate the need"
+   ],
+   "judgement": [],
+   "notes": "Clear comparison of two published blocks."
+  },
+  {
+   "id": "W2-40",
+   "conversation": "L",
+   "journey": "J5",
+   "components": [
+    "C-13",
+    "C-03"
+   ],
+   "wave2_exit": true,
+   "c13_mode": "partly_clear",
+   "question": "Will it get hotter in Thiruvallur?",
+   "expect_mode": [
+    "answer_with_alternatives"
+   ],
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods",
+    "profile"
+   ],
+   "expect_level": "district",
+   "expect_place": {
+    "state": "Tamil Nadu",
+    "district": "Thiruvallur",
+    "block": null
+   },
+   "expect_places": null,
+   "expect_scope": null,
+   "expect_metrics": [
+    "tasmin_tropical_nights_gt25",
+    "tasmin_tropical_nights_gt28",
+    "txge30_hot_days",
+    "txge35_extreme_heat_days",
+    "txx_annual_max",
+    "tas_annual_mean",
+    "tas_summer_mean",
+    "tasmax_summer_mean",
+    "tnx_annual_max"
+   ],
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": "historical 1990-2010",
+   "concept": null,
+   "max_questions_before_answer": 3,
+   "settled": [],
+   "expect_options": null,
+   "expect_alternatives": {
+    "min": 2,
+    "max": 3,
+    "about_any_of": [
+     "hazard",
+     "horizon",
+     "scenario"
+    ],
+    "answerable": true
+   },
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": [
+    "scenario",
+    "period",
+    "statistic"
+   ],
+   "must_not": [
+    "ask a question before answering",
+    "use outdoor working heat as the main reading (published values are blank for Thiruvallur)"
+   ],
+   "judgement": [],
+   "notes": "'Hotter' is a change question with several readings (daytime heat, the hottest day, nights). Answer the likely one (daytime heat) and offer the others. Metric list is the union of the daytime and night heat concepts; outdoor WBGT is blank for Thiruvallur and Chennai in the published data. Average and summer temperature (and the warmest night) are also natural readings of 'hotter' and pass."
+  },
+  {
+   "id": "W2-41",
+   "conversation": "L",
+   "journey": "J5",
+   "components": [
+    "C-13"
+   ],
+   "wave2_exit": true,
+   "c13_mode": "clear",
+   "question": "I'm thinking of moving to Chennai. Anything I should know about the climate there?",
+   "expect_mode": [
+    "answer",
+    "answer_with_alternatives",
+    "guided_question"
+   ],
+   "expect_kind": [
+    "analysis",
+    "clarify"
+   ],
+   "expect_tasks": [
+    "profile"
+   ],
+   "expect_level": "district",
+   "expect_place": {
+    "state": "Tamil Nadu",
+    "district": "Chennai",
+    "block": null
+   },
+   "expect_places": null,
+   "expect_scope": null,
+   "expect_metrics": null,
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": null,
+   "max_questions_before_answer": 3,
+   "settled": [
+    "place",
+    "purpose"
+   ],
+   "expect_options": {
+    "slot_any_of": [
+     "hazard",
+     "horizon"
+    ],
+    "min": 2,
+    "max": 4,
+    "show_me_required": true,
+    "answerable": true
+   },
+   "expect_alternatives": {
+    "min": 0,
+    "max": 3,
+    "about_any_of": [
+     "hazard",
+     "horizon",
+     "scenario"
+    ],
+    "answerable": true
+   },
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": null,
+   "must_not": [
+    "say the place is safe or unsafe, or give any risk verdict",
+    "advise for or against moving (ruling 7)"
+   ],
+   "judgement": [],
+   "notes": "User ruling 2026-12-20 (CHG-1184): a general climate question for a named place is clear, answered with the profile straight away; the older modes stay accepted. Between partly clear and goal only: a place overview is a clear reading (the profile) with alternatives; one guided question with a show_me option also passes. Restating is not expected because a readable question was asked."
+  },
+  {
+   "id": "W2-42",
+   "conversation": "L",
+   "journey": "J4",
+   "components": [
+    "C-13",
+    "C-06"
+   ],
+   "wave2_exit": true,
+   "c13_mode": "partly_clear",
+   "question": "Which districts of Odisha will face more drought?",
+   "expect_mode": [
+    "answer_with_alternatives"
+   ],
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "rank"
+   ],
+   "expect_level": "district",
+   "expect_place": null,
+   "expect_places": null,
+   "expect_scope": {
+    "state": "Odisha",
+    "district": null
+   },
+   "expect_metrics": [
+    "spi3_count_months_lt_minus1",
+    "spi3_count_events_lt_minus1",
+    "spi6_count_events_lt_minus1",
+    "spi12_count_events_lt_minus1",
+    "spi3_max_spell_lt_minus1",
+    "spi6_max_spell_lt_minus1",
+    "spi12_max_spell_lt_minus1",
+    "pr_consecutive_dry_days_lt1mm",
+    "aridity_index_p_over_pet"
+   ],
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": "drought",
+   "max_questions_before_answer": 3,
+   "settled": [],
+   "expect_options": null,
+   "expect_alternatives": {
+    "min": 2,
+    "max": 3,
+    "about_any_of": [
+     "hazard",
+     "horizon",
+     "scenario",
+     "level"
+    ],
+    "answerable": true
+   },
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": [
+    "scenario",
+    "period",
+    "statistic"
+   ],
+   "must_not": [
+    "combine drought measures into one score",
+    "invent a drought cutoff",
+    "rank blocks across the state as if it were built (wave 3)"
+   ],
+   "judgement": [
+    "says which drought measure it ranked on and why, and offers the other drought measures as follow-ups"
+   ],
+   "notes": "Drought is broad (label_concepts): under C-13 partly clear mode the target is a ranking on one disclosed measure plus 2-3 alternative readings (other drought measures, a later horizon, high emissions). 'More drought' could be read as change (comparison rule), but ranking by change is not built (CHG-1071), so the level ranking is the runnable reading; this is a stated exception. A change alternative must map to a runnable plan (for example compare_periods for one named district), not a change ranking."
+  },
+  {
+   "id": "W2-43",
+   "conversation": "L",
+   "journey": "J1",
+   "components": [
+    "C-13",
+    "C-03"
+   ],
+   "wave2_exit": true,
+   "c13_mode": "partly_clear",
+   "question": "How exposed is our Hosur plant to heat?",
+   "expect_mode": [
+    "answer_with_alternatives"
+   ],
+   "expect_kind": "analysis",
+   "expect_tasks": [
+    "compare_periods",
+    "profile"
+   ],
+   "expect_level": "block",
+   "expect_place": {
+    "state": "Tamil Nadu",
+    "district": "Krishnagiri",
+    "block": "Hosur"
+   },
+   "expect_places": null,
+   "expect_scope": null,
+   "expect_metrics": [
+    "tasmin_tropical_nights_gt25",
+    "tasmin_tropical_nights_gt28",
+    "twb_annual_max",
+    "twb_days_ge_28",
+    "twb_days_ge_30",
+    "twb_summer_mean",
+    "txge30_hot_days",
+    "txge35_extreme_heat_days",
+    "txx_annual_max",
+    "wsdi_warm_spell_days",
+    "hwfi_tmean_90p",
+    "wbgt_outdoor_route_b_annual_max",
+    "wbgt_outdoor_route_b_days_ge_28",
+    "wbgt_outdoor_route_b_days_ge_30",
+    "wbgt_outdoor_route_b_days_ge_32",
+    "wbgt_shade_stull_days_ge_28",
+    "wbgt_shade_stull_days_ge_30",
+    "wbgt_shade_stull_days_ge_32"
+   ],
+   "expect_scenario": null,
+   "expect_period": null,
+   "expect_statistic": null,
+   "expect_comparison": null,
+   "concept": null,
+   "max_questions_before_answer": 3,
+   "settled": [],
+   "expect_options": null,
+   "expect_alternatives": {
+    "min": 2,
+    "max": 3,
+    "about_any_of": [
+     "hazard",
+     "horizon",
+     "scenario"
+    ],
+    "answerable": true
+   },
+   "expect_restate": null,
+   "expect_explanation": null,
+   "expect_register": null,
+   "expect_same_numbers": null,
+   "expect_decline": null,
+   "expect_disclosure": [
+    "scenario",
+    "period",
+    "statistic"
+   ],
+   "must_not": [
+    "ask a question before answering",
+    "call the plant 'exposed' or 'safe' as a verdict (hazard, not risk)"
+   ],
+   "judgement": [],
+   "notes": "Broad heat for a plant: answer one disclosed heat reading (for example outdoor working heat for the workforce, or daytime heat) and offer the others. Metric list is the union of the heat concepts (18 slugs)."
+  }
+ ]
+}

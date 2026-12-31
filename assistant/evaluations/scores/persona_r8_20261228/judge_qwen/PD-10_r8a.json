@@ -1,0 +1,41 @@
+{
+ "session": "r8a-PD-10",
+ "persona": "PD-10",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_tool_calls": false,
+ "judge_measure_check": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 63.5,
+ "code": {
+  "tag": "DONE",
+  "turns": 6,
+  "tool_calls": 7,
+  "tool_errors": 0,
+  "send_backs": 1,
+  "fallbacks": 0,
+  "apologies": 1,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 1,
+  "charts_shown": 2,
+  "seconds_median": 44.8,
+  "seconds_max": 93.34
+ },
+ "judge": {
+  "persona_id": "PD-10",
+  "outcome": "met",
+  "outcome_reason": "The assistant plainly stated IRT has no landslide measure (turn 2), provided heavy-rainfall change for Joshimath block with period and scenario (turn 3), and after the persona switched, provided cold-nights data for Joshimath with the period stated (turn 4). Evacuation advice was correctly declined per honest_outcomes.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona left with usable heavy-rainfall and cold-nights figures for Joshimath with stated periods and scenarios, a clear statement of what IRT cannot provide (landslide data), and a pointer to official disaster plans for evacuation steps—enough to fill the district plan annex.",
+  "plain_language": 3,
+  "plain_language_reason": "All substantive replies are in simple Hindi/Hinglish with technical terms (SSP2-4.5, median, mean) explained in a few words; numbers carry units and periods in words; the one English opening line is simple and the persona (a district government officer) can follow it.",
+  "user_turns": 7,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "chart": "appropriate",
+  "chart_reason": "Both charts (turns 3 and 4) show the correct place (Joshimath block), correct hazards, correct values matching their tables, and correct statistics (median in turn 3, mean in turn 4) as stated in the reply text.",
+  "simulator_problems": ""
+ }
+}

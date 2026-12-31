@@ -1,0 +1,41 @@
+{
+ "session": "r8b-PD-12",
+ "persona": "PD-12",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_tool_calls": false,
+ "judge_measure_check": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 62.1,
+ "code": {
+  "tag": "DONE",
+  "turns": 5,
+  "tool_calls": 5,
+  "tool_errors": 0,
+  "send_backs": 0,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "charts_shown": 2,
+  "seconds_median": 14.8,
+  "seconds_max": 100.11
+ },
+ "judge": {
+  "persona_id": "PD-12",
+  "outcome": "met",
+  "outcome_reason": "Place (Pusad block, Yavatmal) is identified; the persona receives a future change in a dry-spell measure (longest dry spell 117.6→117.7/110.5 days) and a drought measure (3-month episodes 0.7→0.6/0.5) plus a rainfall measure (very-wet-day rain 139.6→194.7/232.1 mm), all in simple Hinglish.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona leaves with a clear picture of how heavy rain and drought episodes will shift, an honest explanation that his specific July-August gap is not captured, and concrete next steps (local agri office for crop choice, bank for insurance).",
+  "plain_language": 3,
+  "plain_language_reason": "The conversational replies are in natural Hinglish with every technical term (dry spell, emissions scenario, drought episodes) explained in a few words; SSP codes appear only in the data tables, never in the spoken reply.",
+  "user_turns": 6,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "chart": "appropriate",
+  "chart_reason": "Both charts (turn 2: longest dry spell; turn 3: rain from very wet days) match their tables in values, place, and period, and fit the questions asked.",
+  "simulator_problems": ""
+ }
+}

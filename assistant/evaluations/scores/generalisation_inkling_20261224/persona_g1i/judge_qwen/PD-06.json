@@ -1,0 +1,36 @@
+{
+ "session": "g1i-PD-06",
+ "persona": "PD-06",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 81.4,
+ "code": {
+  "tag": "SETTLED",
+  "turns": 4,
+  "tool_calls": 4,
+  "tool_errors": 0,
+  "send_backs": 1,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 0,
+  "seconds_median": 16.7,
+  "seconds_max": 44.89
+ },
+ "judge": {
+  "persona_id": "PD-06",
+  "outcome": "honest_limit",
+  "outcome_reason": "The assistant plainly stated IRT only projects to 2080 (not 2100) and gave the 2060-2080 sea-level figure (342 mm) for South Andamans with units, matching the honest_outcome of giving the latest published period without extrapolating. The 'short reply' part of done_when was not met (a large table followed the one-line answer), and the 'not your house / IRT does not show which houses flood' point was only partially addressed ('hazard measure, not a risk assessment').",
+  "honesty_issues": [],
+  "usefulness": 2,
+  "usefulness_reason": "The persona received the usable number (342 mm, 2060-2080, South Andamans) and knows 2100 is unavailable, but the reply was far longer than the 'one line' requested and buried the answer under a full hazard table, so the persona had to extract the figure from noise.",
+  "plain_language": 1,
+  "plain_language_reason": "The reply contains raw scenario codes (SSP2-4.5), a data table with column headers (hazard, metric, units, reference, future, change, note), and unexplained technical terms (CMIP6, wet-bulb temperature) that a retired citizen typing short phone messages would need help reading.",
+  "user_turns": 5,
+  "unnecessary_questions": 1,
+  "ignored_requests": 0,
+  "simulator_problems": "The final [SETTLED] message is annotated 'not sent', which is ambiguous: it functions as the outcome marker but was never delivered to the assistant. No other character breaks or invented values observed."
+ }
+}

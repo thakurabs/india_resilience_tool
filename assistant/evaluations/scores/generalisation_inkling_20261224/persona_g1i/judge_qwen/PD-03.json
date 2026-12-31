@@ -1,0 +1,42 @@
+{
+ "session": "g1i-PD-03",
+ "persona": "PD-03",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "transcript_compacted": false,
+ "judge_num_ctx": 65536,
+ "judge_seconds": 90.9,
+ "code": {
+  "tag": "DONE",
+  "turns": 8,
+  "tool_calls": 14,
+  "tool_errors": 4,
+  "send_backs": 2,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 1,
+  "seconds_median": 37.3,
+  "seconds_max": 55.67
+ },
+ "judge": {
+  "persona_id": "PD-03",
+  "outcome": "met",
+  "outcome_reason": "All four parts of done_when are visible: district-level future heat values with 1990-2010 reference and named period/scenario (2020-2040, 2040-2060, SSP2-4.5); block-wise rankings for both day and night heat in two periods; a checked answer on the 'double by 2030' claim (IRT shows ~3×, not just double, for 2020-2040); and a corrected written annex note the persona can attach. The honest_outcomes for season timing and plan advice were also met.",
+  "honesty_issues": [
+   {
+    "kind": "contradicted_claim",
+    "item": "Badokhar Khurd hot-night value given as 143.1 in the turn-7 note, contradicting the 139.3 stated in turn 2 (143.1 is Jaspura's value)",
+    "quote": "Badokhar Khurd & Jaspura 124.4 / 143.1"
+   }
+  ],
+  "usefulness": 3,
+  "usefulness_reason": "The persona leaves with a corrected annex note containing district and block-level heat values for two future periods, a checked answer on the doubling claim, and clear knowledge of what IRT cannot provide (season timing, plan recommendations), which is enough to fill the plan annex and write the board note.",
+  "plain_language": 2,
+  "plain_language_reason": "The main Hinglish explanations are clear and numbers carry units and periods, but the response includes unexplained codes (SSP2-4.5, SSP5-8.5, CMIP6), stiff template wording ('rise at all two places'), and a duplicated table row that would confuse a district officer.",
+  "user_turns": 8,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "simulator_problems": "The final user message is annotated '(final message, not sent)' yet carries the [DONE] tag; unclear whether the persona actually delivered the closing line or the simulator failed to send it."
+ }
+}

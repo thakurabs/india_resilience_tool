@@ -1,0 +1,60 @@
+[
+  {
+    "command": [
+      "/tmp/irt-coastal-env/bin/python",
+      "-m",
+      "tools.coastal.synthetic",
+      "--directory",
+      "/mnt/d/projects/india_resilience_tool/scratch/coastal/functional_20261031",
+      "--executable",
+      "/tmp/irt-coastal-solver-verified/usr/local/bin/sfincs"
+    ],
+    "returncode": 0
+  },
+  {
+    "command": [
+      "/tmp/irt-coastal-env/bin/python",
+      "-m",
+      "tools.coastal.pipeline",
+      "validate",
+      "--config",
+      "/mnt/d/projects/india_resilience_tool/scratch/coastal/functional_20261031/config.json"
+    ],
+    "returncode": 0
+  },
+  {
+    "command": [
+      "/tmp/irt-coastal-env/bin/python",
+      "-m",
+      "tools.coastal.pipeline",
+      "prepare",
+      "--config",
+      "/mnt/d/projects/india_resilience_tool/scratch/coastal/functional_20261031/config.json"
+    ],
+    "returncode": 0
+  },
+  {
+    "command": [
+      "/tmp/irt-coastal-env/bin/python",
+      "-m",
+      "tools.coastal.pipeline",
+      "run",
+      "--config",
+      "/mnt/d/projects/india_resilience_tool/scratch/coastal/functional_20261031/config.json",
+      "--executable",
+      "/tmp/irt-coastal-solver-verified/usr/local/bin/sfincs"
+    ],
+    "returncode": 0
+  },
+  {
+    "command": [
+      "/tmp/irt-coastal-env/bin/python",
+      "-m",
+      "tools.coastal.pipeline",
+      "postprocess",
+      "--config",
+      "/mnt/d/projects/india_resilience_tool/scratch/coastal/functional_20261031/config.json"
+    ],
+    "returncode": 0
+  }
+]

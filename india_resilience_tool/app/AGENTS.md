@@ -13,9 +13,4 @@ Goal: keep the UI responsive and predictable. Avoid expensive recomputation and 
 
 ## Validation
 - For UI changes: provide a click-path manual test plan.
-- If extracting helpers: suggest a small pytest test in `tests/` for the helper logic.
-
-## Common pitfalls
-- duplicate widget keys
-- rerun loops from session_state writes
-- expensive computations executed on every interaction
+- When extracting helpers, suggest a small pytest for the extracted logic.

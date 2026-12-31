@@ -1,0 +1,4 @@
+change_id: CHG-0803
+parent_spec: paradip_experiment.yml
+parent_case: baseline
+work_dir: ../../scratch/coastal/paradip_reference_cases_20261104

@@ -1,0 +1,23 @@
+{
+  "change_id": "CHG-0816",
+  "retrieved": "2026-11-06",
+  "gtsm_era5e_stats": {
+    "citation": "Aleksandrova, Veenstra, Muis (2025). GTSM-ERA5-E dataset - statistics of storm surges and extreme sea levels 1950-2024 based on ERA5. Deltares.",
+    "doi": "10.5281/zenodo.14671593",
+    "license": "CC-BY-4.0",
+    "file": "ds_GTSM-ERA5-E_1950-2024_stats.nc",
+    "sha256": "e366c79683438d03a48b23764f1159d5ed88845a459f625eeb787dff78cbd767",
+    "notes": "Detrended still water level above MSL; POT-GPD (99th percentile threshold, 72 h declustering); return periods 1-100 yr with 5th/95th percentile bounds. No waves."
+  },
+  "uhslc_fast_delivery_hourly": {
+    "url_pattern": "https://uhslc.soest.hawaii.edu/data/csv/fast/hourly/h{id}.csv",
+    "files_sha256": {
+      "h157.csv (Visakhapatnam)": "eb24555b0d01f8b9314051b7da4dff16f47482c571c8dbf9ffcb74a6ed8ee061",
+      "h174.csv (Cochin)": "5c22c4dc8198b1d791183d893e4a5367bd648eac342595dca7b1b3c2d92115ce",
+      "h153.csv (Minicoy)": "ae03aebe9dbd8342d621b2c657273a38b7b4c13a666f2317697a64586d5a954e"
+    },
+    "notes": "Fast-delivery (not research-quality) data from 2011; UHSLC holds no research-quality record for Indian gauges. Years with >= 80% of hours kept; yearly maximum minus that year's mean."
+  },
+  "local_copies": "scratch/coastal/refs_20261106/{gtsm_era5e,uhslc} (git-ignored)",
+  "not_retrieved": "Kirezci et al. (2025) MDPI Data 10(2):15 wave-inclusive global ESL dataset - publisher page returned HTTP 403 to scripts."
+}

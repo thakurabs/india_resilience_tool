@@ -1,0 +1,43 @@
+{
+  "quantile_method": "area-weighted inverse empirical CDF, no interpolation; configured inundation threshold and reporting ROI",
+  "values": [
+    {
+      "case": "baseline",
+      "roi_wet_area_m2": 13480000.0,
+      "roi_wet_land_p90_depth_m": 0.5701960325241089
+    },
+    {
+      "case": "grid_100m",
+      "roi_wet_area_m2": 7270000.0,
+      "roi_wet_land_p90_depth_m": 0.5807832479476929
+    },
+    {
+      "case": "envelope_20km",
+      "roi_wet_area_m2": 14000000.0,
+      "roi_wet_land_p90_depth_m": 0.5742442607879639
+    }
+  ],
+  "grid_p90_abs_change_m": 0.010587215423583984,
+  "domain_p90_abs_change_m": 0.0040482282638549805,
+  "water_volume_budget": "NOT_VERIFIED; no complete inflow/outflow/storage budget assessed",
+  "source_depth_cogs": {
+    "baseline": {
+      "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_completed_20261103_v3/baseline/run/outputs/max_depth_m.tif",
+      "sha256": "154253b820dd9ac5a927ddece7312abeafe0395e704b75c2c62ddafe0f79282b",
+      "prepared_sha256": "88a710e17f6ca524bf769746b713b94b648ff16797ef2c67ad8e4b45c99b11d4"
+    },
+    "grid_100m": {
+      "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_completed_20261103_v3/grid_100m/run/outputs/max_depth_m.tif",
+      "sha256": "1e932a6e7c03d1eeef617045a143f7804a774ca724f0ce4741deee1b01584792",
+      "prepared_sha256": "4083e0353d9264a9046e4d9327e666d979d35c8b554498ce497a95aee027cdbc"
+    },
+    "envelope_20km": {
+      "path": "/mnt/d/projects/india_resilience_tool/scratch/coastal/paradip_completed_20261103_v3/envelope_20km/run/outputs/max_depth_m.tif",
+      "sha256": "3ed882d2eb37e2a1b0c7e02a39495fd6e7e8d5c8f67868c6d798184f31fecce0",
+      "prepared_sha256": "39a6df3ccb24d0cba9869c2bd35130d3aef2363e0f7b87d01a6d67f1e254b174"
+    }
+  },
+  "processing_code_sha256": "28eb03458451ee9d97f6979b49cbc5c3b41c22b797f539369e0bd6811877a8d6",
+  "observational_scores_computed": false,
+  "scientifically_validated": false
+}

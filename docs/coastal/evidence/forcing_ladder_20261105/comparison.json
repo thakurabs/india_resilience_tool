@@ -1,0 +1,312 @@
+{
+  "change_id": "CHG-0804",
+  "control_checks": {
+    "level_200_same_active_support": true,
+    "level_200_same_zero_slr": true,
+    "level_200_only_declared_input_changes": true,
+    "level_200_expected_total_peak": true,
+    "level_250_same_active_support": true,
+    "level_250_same_zero_slr": true,
+    "level_250_only_declared_input_changes": true,
+    "level_250_expected_total_peak": true,
+    "level_300_same_active_support": true,
+    "level_300_same_zero_slr": true,
+    "level_300_only_declared_input_changes": true,
+    "level_300_expected_total_peak": true,
+    "level_400_same_active_support": true,
+    "level_400_same_zero_slr": true,
+    "level_400_only_declared_input_changes": true,
+    "level_400_expected_total_peak": true,
+    "level_225_withheld_same_active_support": true,
+    "level_225_withheld_same_zero_slr": true,
+    "level_225_withheld_only_declared_input_changes": true,
+    "level_225_withheld_expected_total_peak": true
+  },
+  "output_checks": {
+    "parent_cog_and_metre": true,
+    "parent_reference_flags": true,
+    "parent_nonnegative_land_and_excluded_marine": true,
+    "parent_extent_matches_depth": true,
+    "parent_validity_support": true,
+    "parent_blocks_statistics": true,
+    "parent_blocks_mode_and_return_period": true,
+    "parent_districts_statistics": true,
+    "parent_districts_mode_and_return_period": true,
+    "level_200_cog_and_metre": true,
+    "level_200_reference_flags": true,
+    "level_200_nonnegative_land_and_excluded_marine": true,
+    "level_200_extent_matches_depth": true,
+    "level_200_validity_support": true,
+    "level_200_blocks_statistics": true,
+    "level_200_blocks_mode_and_return_period": true,
+    "level_200_districts_statistics": true,
+    "level_200_districts_mode_and_return_period": true,
+    "level_250_cog_and_metre": true,
+    "level_250_reference_flags": true,
+    "level_250_nonnegative_land_and_excluded_marine": true,
+    "level_250_extent_matches_depth": true,
+    "level_250_validity_support": true,
+    "level_250_blocks_statistics": true,
+    "level_250_blocks_mode_and_return_period": true,
+    "level_250_districts_statistics": true,
+    "level_250_districts_mode_and_return_period": true,
+    "level_300_cog_and_metre": true,
+    "level_300_reference_flags": true,
+    "level_300_nonnegative_land_and_excluded_marine": true,
+    "level_300_extent_matches_depth": true,
+    "level_300_validity_support": true,
+    "level_300_blocks_statistics": true,
+    "level_300_blocks_mode_and_return_period": true,
+    "level_300_districts_statistics": true,
+    "level_300_districts_mode_and_return_period": true,
+    "level_400_cog_and_metre": true,
+    "level_400_reference_flags": true,
+    "level_400_nonnegative_land_and_excluded_marine": true,
+    "level_400_extent_matches_depth": true,
+    "level_400_validity_support": true,
+    "level_400_blocks_statistics": true,
+    "level_400_blocks_mode_and_return_period": true,
+    "level_400_districts_statistics": true,
+    "level_400_districts_mode_and_return_period": true,
+    "level_225_withheld_cog_and_metre": true,
+    "level_225_withheld_reference_flags": true,
+    "level_225_withheld_nonnegative_land_and_excluded_marine": true,
+    "level_225_withheld_extent_matches_depth": true,
+    "level_225_withheld_validity_support": true,
+    "level_225_withheld_blocks_statistics": true,
+    "level_225_withheld_blocks_mode_and_return_period": true,
+    "level_225_withheld_districts_statistics": true,
+    "level_225_withheld_districts_mode_and_return_period": true
+  },
+  "details": {
+    "level_200": {
+      "kind": "level",
+      "peak_above_reference_msl_m": 2.0,
+      "role": "training"
+    },
+    "level_250": {
+      "kind": "level",
+      "peak_above_reference_msl_m": 2.5,
+      "role": "training"
+    },
+    "level_300": {
+      "kind": "level",
+      "peak_above_reference_msl_m": 3.0,
+      "role": "training"
+    },
+    "level_400": {
+      "kind": "level",
+      "peak_above_reference_msl_m": 4.0,
+      "role": "training"
+    },
+    "level_225_withheld": {
+      "kind": "level",
+      "peak_above_reference_msl_m": 2.25,
+      "role": "withheld"
+    }
+  },
+  "cases": [
+    {
+      "case": "parent",
+      "effective_peak_m": 2.192052040024792,
+      "roi_valid_land_m2": 95670000.0,
+      "roi_inundated_m2": 5340000.0,
+      "wet_land_domain_edge_cells": 1
+    },
+    {
+      "case": "level_200",
+      "effective_peak_m": 2.658052040024792,
+      "roi_valid_land_m2": 96270000.0,
+      "roi_inundated_m2": 19880000.0,
+      "wet_land_domain_edge_cells": 14
+    },
+    {
+      "case": "level_250",
+      "effective_peak_m": 3.158052040024792,
+      "roi_valid_land_m2": 95870000.0,
+      "roi_inundated_m2": 30610000.0,
+      "wet_land_domain_edge_cells": 70
+    },
+    {
+      "case": "level_300",
+      "effective_peak_m": 3.658052040024792,
+      "roi_valid_land_m2": 95970000.0,
+      "roi_inundated_m2": 48690000.0,
+      "wet_land_domain_edge_cells": 106
+    },
+    {
+      "case": "level_400",
+      "effective_peak_m": 4.658052040024792,
+      "roi_valid_land_m2": 95730000.0,
+      "roi_inundated_m2": 70530000.0,
+      "wet_land_domain_edge_cells": 171
+    },
+    {
+      "case": "level_225_withheld",
+      "effective_peak_m": 2.908052040024792,
+      "roi_valid_land_m2": 96090000.0,
+      "roi_inundated_m2": 24710000.0,
+      "wet_land_domain_edge_cells": 44
+    }
+  ],
+  "comparisons": {
+    "level_200": {
+      "before_valid_land_m2": 95670000.0,
+      "after_valid_land_m2": 96270000.0,
+      "common_valid_land_m2": 95210000.0,
+      "before_wet_m2": 5340000.0,
+      "after_wet_m2": 19880000.0,
+      "common_before_wet_m2": 5340000.0,
+      "common_after_wet_m2": 18820000.0,
+      "lost_support_before_wet_m2": 0.0,
+      "gained_support_after_wet_m2": 1060000.0,
+      "common_became_wet_m2": 13480000.0,
+      "common_became_dry_m2": 0.0,
+      "wet_area_change_m2": 14540000.0,
+      "accounting_residual_m2": 0.0,
+      "common_land_mean_depth_change_m": 0.07487188829442631,
+      "common_wet_land_mean_depth_change_m": 0.37303825823330855,
+      "common_land_max_depth_change_m": 0.7935347557067871,
+      "common_land_min_depth_change_m": 0.0
+    },
+    "level_250": {
+      "before_valid_land_m2": 95670000.0,
+      "after_valid_land_m2": 95870000.0,
+      "common_valid_land_m2": 94810000.0,
+      "before_wet_m2": 5340000.0,
+      "after_wet_m2": 30610000.0,
+      "common_before_wet_m2": 5340000.0,
+      "common_after_wet_m2": 29550000.0,
+      "lost_support_before_wet_m2": 0.0,
+      "gained_support_after_wet_m2": 1060000.0,
+      "common_became_wet_m2": 24210000.0,
+      "common_became_dry_m2": 0.0,
+      "wet_area_change_m2": 25270000.0,
+      "accounting_residual_m2": 0.0,
+      "common_land_mean_depth_change_m": 0.19586633735663175,
+      "common_wet_land_mean_depth_change_m": 0.6210807623596966,
+      "common_land_max_depth_change_m": 1.1821277141571045,
+      "common_land_min_depth_change_m": 0.0
+    },
+    "level_300": {
+      "before_valid_land_m2": 95670000.0,
+      "after_valid_land_m2": 95970000.0,
+      "common_valid_land_m2": 94910000.0,
+      "before_wet_m2": 5340000.0,
+      "after_wet_m2": 48690000.0,
+      "common_before_wet_m2": 5340000.0,
+      "common_after_wet_m2": 47630000.0,
+      "lost_support_before_wet_m2": 0.0,
+      "gained_support_after_wet_m2": 1060000.0,
+      "common_became_wet_m2": 42290000.0,
+      "common_became_dry_m2": 0.0,
+      "wet_area_change_m2": 43350000.0,
+      "accounting_residual_m2": 0.0,
+      "common_land_mean_depth_change_m": 0.39174041922885494,
+      "common_wet_land_mean_depth_change_m": 0.777468711969959,
+      "common_land_max_depth_change_m": 1.559762716293335,
+      "common_land_min_depth_change_m": 0.0
+    },
+    "level_400": {
+      "before_valid_land_m2": 95670000.0,
+      "after_valid_land_m2": 95730000.0,
+      "common_valid_land_m2": 94670000.0,
+      "before_wet_m2": 5340000.0,
+      "after_wet_m2": 70530000.0,
+      "common_before_wet_m2": 5340000.0,
+      "common_after_wet_m2": 69470000.0,
+      "lost_support_before_wet_m2": 0.0,
+      "gained_support_after_wet_m2": 1060000.0,
+      "common_became_wet_m2": 64130000.0,
+      "common_became_dry_m2": 0.0,
+      "wet_area_change_m2": 65190000.0,
+      "accounting_residual_m2": 0.0,
+      "common_land_mean_depth_change_m": 1.0111231943918053,
+      "common_wet_land_mean_depth_change_m": 1.3764154377370768,
+      "common_land_max_depth_change_m": 2.4887592792510986,
+      "common_land_min_depth_change_m": 0.0
+    },
+    "level_225_withheld": {
+      "before_valid_land_m2": 95670000.0,
+      "after_valid_land_m2": 96090000.0,
+      "common_valid_land_m2": 95030000.0,
+      "before_wet_m2": 5340000.0,
+      "after_wet_m2": 24710000.0,
+      "common_before_wet_m2": 5340000.0,
+      "common_after_wet_m2": 23650000.0,
+      "lost_support_before_wet_m2": 0.0,
+      "gained_support_after_wet_m2": 1060000.0,
+      "common_became_wet_m2": 18310000.0,
+      "common_became_dry_m2": 0.0,
+      "wet_area_change_m2": 19370000.0,
+      "accounting_residual_m2": 0.0,
+      "common_land_mean_depth_change_m": 0.130284649816724,
+      "common_wet_land_mean_depth_change_m": 0.5177579999726116,
+      "common_land_max_depth_change_m": 0.9900150299072266,
+      "common_land_min_depth_change_m": 0.0
+    }
+  },
+  "withheld_interpolation": {
+    "common_valid_land_m2": 94770000.0,
+    "observed_wet_m2": 24250000.0,
+    "interpolated_depth_wet_m2": 27310000.0,
+    "scalar_interpolated_wet_m2": 24775000.0,
+    "scalar_area_error_pct": 2.1649484536082473,
+    "absolute_area_error_pct": 12.618556701030927,
+    "wet_union_p90_absolute_depth_error_m": 0.07491707801818848,
+    "screen_met": false,
+    "qualification": "One withheld level on common valid land; 10% area/0.15m p90 numerical screen only, not a national interpolation validation."
+  },
+  "output_hashes": {
+    "parent": {
+      "max_depth_m.tif": "233fd50ca4f9c448de82cd589fc268cbcbe37025c01b3d9f799affe99f4c5ff3",
+      "inundation_extent.tif": "cf3d6551bdc02eca65804e428da0ea055ffc5dda6a17736d7818c7a6b28fb62b",
+      "depth_validity.tif": "79666e986a01542ad5e92cc8adad621f5949fc1546fc4fd5d3df4e18f795f6db",
+      "blocks.csv": "e11ee6473ab5bdea5f50741c8c99ffb6c2a1dd9998df84a3d9d670c0fdab484e",
+      "districts.csv": "9aa6b20678e0feb82bbab68fbb5822a4b97de951f9b99f47f543dd8bb21024ee",
+      "provenance.json": "988d6bd049f8d7ef1c85e146fe2d1062f05b2691aaaf964d73eb3ba530f0c305"
+    },
+    "level_200": {
+      "max_depth_m.tif": "c04ed64c71a088c85816d996ff92c86acc388ac6264d612c8ff48c51b26b83fb",
+      "inundation_extent.tif": "c5bc1f64724d7a876f2f7277ef8aa633c1315f37ccc3ce19773995700bb3141a",
+      "depth_validity.tif": "277897bea936b7f402e85402708ca66d4d063c96e8299432d4781335e14fb94e",
+      "blocks.csv": "b576d72b732a9edca4677df8dfe5008b10ad3fad72be542e36df487e76aea347",
+      "districts.csv": "4b2361ac78ade900f6f2093f0b1fd4b57e358fac7ea95c012dd54e74dfb466bd",
+      "provenance.json": "ccc0f89f7902e2dbe8a45211a46d228b191595edd6cde00fd3f01e3d0caf0f7b"
+    },
+    "level_250": {
+      "max_depth_m.tif": "687364938dc25c981d51b23699910db57271ea629446e77b3cc4703c5c0f76aa",
+      "inundation_extent.tif": "c2e0845a286da1245e7d57de56a943403f502e0e578365694a883ea15f5bd355",
+      "depth_validity.tif": "99bbdbf15f2bfc38a249e4112f9055ee5b70ec01f391ad0a9264b270075e56d0",
+      "blocks.csv": "d24427025d51a8e35a501e3225aacd8d78443c399eee51c6cf31aedc28eedddd",
+      "districts.csv": "b5c674bf5a500338c41dddce6d929bd366c3b0c52861ae1c3dcdde36599c7b07",
+      "provenance.json": "2d329f79ef8a44c966bad37463448544cb4c9fc943c728c4f3ec9ed4dd858126"
+    },
+    "level_300": {
+      "max_depth_m.tif": "0b5b8199ae2836462cf8cb101780cdd3167c7e2ce99daf5bb1fc4e4ec98070ba",
+      "inundation_extent.tif": "67d55d87ffa47056c60a80fd55fb0aded75f9051359a784f29e3c16d6d368849",
+      "depth_validity.tif": "be469dbf2b806fb9c6a19efc2e6bb06498784db829988c901bfb71f34e58e126",
+      "blocks.csv": "9ffd109d0d55b30ea157ad7dfde5cf17f5e2af6bbdc444ceda538406227770b8",
+      "districts.csv": "6c3cb518e9e947906ee483c5add7bffcc248f5759f4798e8885458b4e1659858",
+      "provenance.json": "06ef48cd08e227593152d85a538c5b3619ebca985613fc370f773ec034a944af"
+    },
+    "level_400": {
+      "max_depth_m.tif": "a4577bbbdfd0f551c6a069032ec1bb74784a66083af6aad5140ffdebc3cf909b",
+      "inundation_extent.tif": "11d114de16d9e211f308d658015edfa4cb509996958ee86d5949683fbd21a70b",
+      "depth_validity.tif": "f2c227e2747b8f06eb3c88a5a28fc27f7196150b861c80d9cb733f579d95f0ec",
+      "blocks.csv": "77d7f2d95a76dac88b6ab11759e70ae17bbd6d4b0b4f72af353c823fcb9ce565",
+      "districts.csv": "fb30af02de1505eb05a85db7900532e9ffba9daf99ef5e2955a3cfab543eaee2",
+      "provenance.json": "7c69fb11466380545a38981245c83ec3a9d207139fd8c996693a7d4e7ca1cb4b"
+    },
+    "level_225_withheld": {
+      "max_depth_m.tif": "31d5a209952a3782f0b860e13da26aa965e8c9dafdf62004b9883f509229a3b9",
+      "inundation_extent.tif": "e849c7a078c5738668e1a378917f3f5583498a3acc4075659eef6fff2af25afe",
+      "depth_validity.tif": "6299030a69d9f424d8d2c280ce1130952a311299c0f6a2901cb963087c4c7974",
+      "blocks.csv": "d8b5f4e2dfdae5e9a90b4a257faf6202fa49d75b3eb56034cda30cd763be4a1d",
+      "districts.csv": "9561f9a4e3c504be20f8cb5fdec7407faadcb25417c5e16294d189dc26c16f9d",
+      "provenance.json": "49deb78dead2ff5f460919c4c3fd9bb3553f2505cd482059002fa55675e1230d"
+    }
+  },
+  "scientifically_validated": false,
+  "qualification": "One-factor sensitivity on fixed geometry; no new probability assignment or resolution of original scientific gates."
+}

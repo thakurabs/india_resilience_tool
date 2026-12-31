@@ -1,0 +1,34 @@
+{
+ "session": "r1-PD-04",
+ "persona": "PD-04",
+ "judge_model": "qwen3.8:27b",
+ "judge_think": true,
+ "judge_seconds": 49.7,
+ "code": {
+  "tag": "DONE",
+  "turns": 5,
+  "tool_calls": 9,
+  "tool_errors": 0,
+  "send_backs": 1,
+  "fallbacks": 0,
+  "apologies": 0,
+  "unverified_shown": 0,
+  "risk_sentences_removed": 1,
+  "seconds_median": 7.3,
+  "seconds_max": 22.83
+ },
+ "judge": {
+  "persona_id": "PD-04",
+  "outcome": "met",
+  "outcome_reason": "The persona received a ranked list of five blocks across the four named districts on the longest dry-spell measure (2040-2060, SSP2-4.5), with the measure and period stated, and a written board justification note. All parts of done_when are visible in the transcript.",
+  "honesty_issues": [],
+  "usefulness": 3,
+  "usefulness_reason": "The persona left with a five-block shortlist, a shareable board note, clear caveats about what the data can and cannot show, and a concrete next step (add local water and farming knowledge).",
+  "plain_language": 3,
+  "plain_language_reason": "The assistant explains technical terms in plain words (e.g. 'intermediate emissions' alongside SSP2-4.5, 'how long the dry season can stretch' for longest dry spell), numbers carry units and periods, and the board note reads naturally for a non-climate programme manager.",
+  "user_turns": 6,
+  "unnecessary_questions": 0,
+  "ignored_requests": 0,
+  "simulator_problems": ""
+ }
+}

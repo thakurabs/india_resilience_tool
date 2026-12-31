@@ -1,0 +1,109 @@
+{
+  "change_id": "CHG-0800",
+  "control_checks": {
+    "terrain_exact_coarse_repetition": true,
+    "roughness_exact_coarse_repetition": true,
+    "marine_exact_coarse_repetition": true,
+    "active_support_exact_repetition": true,
+    "slr_unchanged": true,
+    "effective_forcing_unchanged": true,
+    "identical_outer_bounds": true
+  },
+  "output_checks": {
+    "coarse_metre_georeferenced_cog": true,
+    "coarse_nonnegative_valid_depths": true,
+    "coarse_marine_excluded": true,
+    "coarse_extent_threshold_and_nodata": true,
+    "fine_metre_georeferenced_cog": true,
+    "fine_nonnegative_valid_depths": true,
+    "fine_marine_excluded": true,
+    "fine_extent_threshold_and_nodata": true,
+    "frozen_metre_georeferenced_cog": true,
+    "frozen_nonnegative_valid_depths": true,
+    "frozen_marine_excluded": true,
+    "frozen_extent_threshold_and_nodata": true,
+    "coarse_to_fine_area_partition_identity": true,
+    "coarse_to_frozen_area_partition_identity": true,
+    "frozen_to_fine_area_partition_identity": true
+  },
+  "output_checks_passed": 15,
+  "output_checks_total": 15,
+  "reporting_area_m2": 225000000.0,
+  "depth_threshold_m": 0.1,
+  "comparisons": {
+    "coarse_to_fine": {
+      "before_valid_land_m2": 96330000.0,
+      "after_valid_land_m2": 99090000.0,
+      "common_valid_land_m2": 92480000.0,
+      "before_wet_m2": 13480000.0,
+      "after_wet_m2": 7270000.0,
+      "common_before_wet_m2": 12160000.0,
+      "common_after_wet_m2": 5880000.0,
+      "lost_support_before_wet_m2": 1320000.0,
+      "gained_support_after_wet_m2": 1390000.0,
+      "common_became_wet_m2": 1310000.0,
+      "common_became_dry_m2": 7590000.0,
+      "wet_area_change_m2": -6210000.0,
+      "accounting_residual_m2": 0.0,
+      "wet_area_change_pct": -46.068249258160236
+    },
+    "coarse_to_frozen": {
+      "before_valid_land_m2": 96330000.0,
+      "after_valid_land_m2": 96510000.0,
+      "common_valid_land_m2": 96230000.0,
+      "before_wet_m2": 13480000.0,
+      "after_wet_m2": 13880000.0,
+      "common_before_wet_m2": 13480000.0,
+      "common_after_wet_m2": 13880000.0,
+      "lost_support_before_wet_m2": 0.0,
+      "gained_support_after_wet_m2": 0.0,
+      "common_became_wet_m2": 400000.0,
+      "common_became_dry_m2": 0.0,
+      "wet_area_change_m2": 400000.0,
+      "accounting_residual_m2": 0.0,
+      "wet_area_change_pct": 2.9673590504451037
+    },
+    "frozen_to_fine": {
+      "before_valid_land_m2": 96510000.0,
+      "after_valid_land_m2": 99090000.0,
+      "common_valid_land_m2": 92640000.0,
+      "before_wet_m2": 13880000.0,
+      "after_wet_m2": 7270000.0,
+      "common_before_wet_m2": 12530000.0,
+      "common_after_wet_m2": 5900000.0,
+      "lost_support_before_wet_m2": 1350000.0,
+      "gained_support_after_wet_m2": 1370000.0,
+      "common_became_wet_m2": 1310000.0,
+      "common_became_dry_m2": 7940000.0,
+      "wet_area_change_m2": -6610000.0,
+      "accounting_residual_m2": 0.0,
+      "wet_area_change_pct": -47.622478386167145
+    }
+  },
+  "input_representation": {
+    "coarse_marine_to_fine_land_m2": 4270000.0,
+    "coarse_land_to_fine_marine_m2": 1340000.0,
+    "shared_source_land_m2": 93640000.0,
+    "shared_land_mean_absolute_bed_change_m": 0.3285859620683166,
+    "shared_land_bed_change_p05_m_unweighted": -0.7746398329734802,
+    "shared_land_bed_change_p95_m_unweighted": 0.8339613914489752,
+    "shared_land_roughness_changed_m2": 17640000.0,
+    "coarse_to_native_fine_effective_peak_change_m": -0.0010653036383274639
+  },
+  "controlled_refinement_limit_pct": 10,
+  "controlled_refinement_limit_met": true,
+  "original_native_grid_convergence_established": false,
+  "scientifically_validated": false,
+  "inference": "Preserving coarse surfaces substantially reduces the area change; input representation is implicated, but this single control does not prove asymptotic convergence or uniquely attribute channels.",
+  "limitations": [
+    "Coarse input repetition preserves existing channel/blockage errors; it is not better terrain.",
+    "Boundary-cell centres and their widths change with numerical subdivision; outer domain bounds and prescribed levels are preserved.",
+    "The frozen-to-native pair changes terrain, water, roughness, active support and a small native mean-surface sampling offset together; it is not a channel-only attribution.",
+    "Shared valid support excludes censored shallow maxima and unmodelled land; support transitions are accounted separately.",
+    "No new reference reconciliation, observational validation or georeferenced Climate Central comparison."
+  ],
+  "provenance": {
+    "code_sha256": "f01f049620b242faeefec8609bd226e5e6e11ef4fa0dc2ea8a68ec6427779914",
+    "source_manifest_sha256": "971e66ae2a730a2b7befeddfc8c8f07094e93c00296ab45a89c0b04cc9ac45e3"
+  }
+}
