@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from india_resilience_tool.assistant.charts import MAX_BARS, ChartSpec, Panel
+from india_resilience_tool.assistant.operations import decimals
 
 FORMATS = ("png", "pdf", "svg")
 #: Print-quality resolution for PNG (user, 2026-12-28); PDF and SVG are vector.
@@ -71,7 +72,7 @@ def _bars(ax: Any, panel: Panel, palette: list) -> None:
     sns.barplot(data=frame, x="category", y="value", hue="series", hue_order=[s.label for s in panel.series],
                 order=list(panel.categories), palette=palette[:len(panel.series)], errorbar=None, ax=ax)
     for container in ax.containers:
-        ax.bar_label(container, fmt="%.1f", fontsize=7, padding=2)
+        ax.bar_label(container, fmt=f"%.{decimals(panel.units)}f", fontsize=7, padding=2)
     # CHG-1281: long place names ("Bhiwandi block, Thane district, Maharashtra") are wrapped so they do not run into
     # each other; one series (one period, named in the chart title) gets no legend, which could cover a value.
     ax.set_xticks(range(len(panel.categories)), [textwrap.fill(c, LABEL_WRAP) for c in panel.categories])
@@ -102,7 +103,7 @@ def _ranked(ax: Any, panel: Panel, palette: list) -> None:
     for i, value in enumerate(series.values):
         if value is not None:  # past the whisker, so the label and the whisker do not overlap
             end = series.high[i] if series.high is not None and series.high[i] is not None else value
-            ax.text(max(value, end), i, f"  {value:,.1f}", va="center", ha="left", fontsize=7, color="0.2")
+            ax.text(max(value, end), i, f"  {value:,.{decimals(panel.units)}f}", va="center", ha="left", fontsize=7, color="0.2")
     ax.margins(x=0.12)
     ax.set_ylabel("")
     ax.set_xlabel(panel.units)
@@ -137,7 +138,7 @@ def _pair(ax: Any, panel: Panel, palette: list) -> None:
     sns.barplot(data=frame, x="category", y="value", hue="category", order=list(panel.categories),
                 palette=palette[:2], errorbar=None, legend=False, ax=ax)
     for container in ax.containers:
-        ax.bar_label(container, fmt="%.1f", fontsize=7, padding=2)
+        ax.bar_label(container, fmt=f"%.{decimals(panel.units)}f", fontsize=7, padding=2)
     ax.tick_params(axis="both", labelsize=7)
 
 

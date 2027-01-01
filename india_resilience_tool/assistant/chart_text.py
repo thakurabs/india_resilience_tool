@@ -13,6 +13,7 @@ from rich.console import Group
 from rich.text import Text
 
 from india_resilience_tool.assistant.charts import MAX_BARS, ChartSpec, Panel
+from india_resilience_tool.assistant.operations import decimals
 
 #: Bar width in characters at the largest value of a panel.
 WIDTH = 24
@@ -41,10 +42,15 @@ def _scale(panel: Panel) -> tuple[float, float, bool]:
     return low, max(values), True
 
 
-def _number(value: Optional[float]) -> str:
+def _number(value: Optional[float], units: str = "") -> str:
     if value is None:
         return "no value"
-    return f"{value:,.1f}"
+    return f"{value:,.{decimals(units)}f}"
+
+
+def _label_units(label: str) -> str:
+    """The unit in a screen's column heading ("... (aridity) (ratio)"), as far as it decides the decimals."""
+    return "ratio" if label.rstrip().endswith("(ratio)") else ""
 
 
 def panel_lines(panel: Panel, *, by_series: bool) -> list[Text]:
@@ -68,12 +74,12 @@ def panel_lines(panel: Panel, *, by_series: bool) -> list[Text]:
             drawn = bar(value, low, high) if value is not None else ""
             line = Text(f"  {label:<{label_width}}  ")
             line.append(drawn.ljust(WIDTH), style="cyan")
-            line.append(f" {_number(value)}{unit if value is not None else ''}")
+            line.append(f" {_number(value, panel.units)}{unit if value is not None else ''}")
             lines.append(line)
     if panel.threshold is not None:
-        lines.append(Text(f"  Your threshold: {_number(panel.threshold)}{unit}", style="yellow"))
+        lines.append(Text(f"  Your threshold: {_number(panel.threshold, panel.units)}{unit}", style="yellow"))
     if shifted:
-        lines.append(Text(f"  Bars start at the lowest value shown ({_number(low)}{unit}), not at zero.",
+        lines.append(Text(f"  Bars start at the lowest value shown ({_number(low, panel.units)}{unit}), not at zero.",
                           style="dim"))
     return lines
 
@@ -90,12 +96,12 @@ def ranked_lines(panel: Panel, marker: str = "◀ asked") -> list[Text]:
         line = Text(f"  {label:<{width}}  ")
         line.append((bar(value, low, high) if value is not None else "").ljust(WIDTH),
                     style="yellow" if flagged else "cyan")
-        line.append(f" {_number(value)}{unit if value is not None else ''}")
+        line.append(f" {_number(value, panel.units)}{unit if value is not None else ''}")
         if flagged:
             line.append(f"  {marker}", style="yellow")
         lines.append(line)
     if shifted:
-        lines.append(Text(f"  Bars start at the lowest value shown ({_number(low)}{unit}), not at zero.",
+        lines.append(Text(f"  Bars start at the lowest value shown ({_number(low, panel.units)}{unit}), not at zero.",
                           style="dim"))
     return lines
 
@@ -123,7 +129,8 @@ def screen_lines(panel: Panel) -> list[Text]:
     for label, x, y in shown:
         line = Text(f"  {label:<{width}}  ")
         line.append(bar(x, low, high).ljust(WIDTH), style="cyan")
-        line.append(f" {_number(x)}   ({second.label}: {_number(y)})")
+        line.append(f" {_number(x, _label_units(first.label))}   "
+                    f"({second.label}: {_number(y, _label_units(second.label))})")
         lines.append(line)
     if len(matched) > MAX_BARS:
         lines.append(Text(f"  … and {len(matched) - MAX_BARS} more in the table.", style="dim"))
@@ -138,10 +145,10 @@ def profile_lines(panel: Panel) -> list[Text]:
     for label, value in zip(panel.categories, panel.series[0].values):
         line = Text(f"  {label:<9}  ")
         line.append((bar(value, low, high, 16) if value is not None else "").ljust(16), style="cyan")
-        line.append(f" {_number(value)}{unit if value is not None else ''}")
+        line.append(f" {_number(value, panel.units)}{unit if value is not None else ''}")
         lines.append(line)
     if shifted:
-        lines.append(Text(f"  Bars start at {_number(low)}{unit}, not at zero.", style="dim"))
+        lines.append(Text(f"  Bars start at {_number(low, panel.units)}{unit}, not at zero.", style="dim"))
     return lines
 
 

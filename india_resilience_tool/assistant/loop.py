@@ -1479,7 +1479,7 @@ class Assistant:
             rank_column = "_model_median"
             frame[rank_column] = frame[key].map(rank_panel.median(axis=1))
             for name, values in (("_model_low", rank_panel.min(axis=1)), ("_model_high", rank_panel.max(axis=1))):
-                frame[name] = frame[key].map(values.round(ops.DISPLAY_DECIMALS))
+                frame[name] = frame[key].map(values.round(ops.decimals(units)))
             details = {"_model_low": "Model minimum", "_model_high": "Model maximum"}
         result = ops.rank(frame, rank_column, limit=plan.limit, higher_is_worse=metric.higher_is_worse,
                           label=metric.name, units=units, scope_label=scope, details=details, level=level,
@@ -1493,19 +1493,19 @@ class Assistant:
             top = values.sort_values(ascending=not metric.higher_is_worse).head(max(plan.limit, 2))
             widths = (frame["_model_high"] - frame["_model_low"]).dropna()
             if len(top) >= 2 and len(widths):
-                result.facts["block_spread"] = round(float(top.max() - top.min()), ops.DISPLAY_DECIMALS)
+                result.facts["block_spread"] = round(float(top.max() - top.min()), ops.decimals(units))
                 result.facts["block_spread_count"] = int(len(top))
-                result.facts["typical_model_range"] = round(float(widths.median()), ops.DISPLAY_DECIMALS)
+                result.facts["typical_model_range"] = round(float(widths.median()), ops.decimals(units))
         if use_median:
             result.title += " · Median across models"
             result.coverage["models_in_rank"] = len(rank_panel.columns)
             result.method = ("Ranks the median of complete per-model period averages on common model coverage. "
-                             f"Ties are equal at {ops.DISPLAY_DECIMALS} decimal place.")
+                             f"Ties are equal at {ops.decimals_words(units)}.")
             result.notes.append(f"Median and range use the same {len(rank_panel.columns)} models in every ranked place.")
             if result.coverage["units_with_values"] > plan.limit:
                 stability = ops.model_cutoff_membership(
                     rank_panel, selected=result.facts["selected_keys"], candidates=len(rank_panel),
-                    limit=plan.limit, highest_first=metric.higher_is_worse)
+                    limit=plan.limit, highest_first=metric.higher_is_worse, units=units)
                 result.coverage["shortlist_stability"] = stability
                 if stability.get("variable_membership"):
                     result.columns.append("Models selecting this place")
@@ -1614,14 +1614,14 @@ class Assistant:
         columns = ["indicator", "units", *(place.label for place in places)]
         rows, paired_counts = [], 0
         for metric in plan.metrics:
-            column = metric.column(*selection)
+            column, places_shown = metric.column(*selection), ops.decimals(metric.units)
             values = []
             for place in places:
                 frame = self.reader.master(metric.slug, place.state, level=place.level)
                 series = (frame.loc[frame[place.key_column].eq(place.key), column] if column in frame
                           else pd.Series([]))
                 value = pd.to_numeric(series, errors="coerce").iloc[0] if len(series) == 1 else np.nan
-                values.append(round(float(value), ops.DISPLAY_DECIMALS) if np.isfinite(value) else None)
+                values.append(round(float(value), places_shown) if np.isfinite(value) else None)
             row = dict(zip(columns, (metric.name, _units(metric), *values)))
             if len(places) == 2 and metric.has_yearly_models and not plan.snapshot:
                 try:
@@ -1634,10 +1634,10 @@ class Assistant:
                 if len(levels.columns) >= 2:
                     differences = levels.iloc[0] - levels.iloc[1]
                     spread = ops.model_spread(differences)
-                    higher = int(differences.round(ops.DISPLAY_DECIMALS).gt(0).sum())
-                    lower = int(differences.round(ops.DISPLAY_DECIMALS).lt(0).sum())
-                    row.update({"median paired difference": round(spread.median, ops.DISPLAY_DECIMALS),
-                                "model difference range": f"{spread.low:.1f} to {spread.high:.1f}",
+                    higher = int(differences.round(places_shown).gt(0).sum())
+                    lower = int(differences.round(places_shown).lt(0).sum())
+                    row.update({"median paired difference": round(spread.median, places_shown),
+                                "model difference range": f"{spread.low:.{places_shown}f} to {spread.high:.{places_shown}f}",
                                 "matched models": spread.count, f"models higher in {places[0].district}": higher,
                                 f"models higher in {places[1].district}": lower})
                     paired_counts += 1
@@ -1677,12 +1677,12 @@ class Assistant:
         rows, missing, notes, findings = [], [], [], []
         expected: dict[str, list[str]] = {}  # an expected blank (sea level inland) gets its reviewed reason
 
-        def read(frame: pd.DataFrame, place: Place, column: str) -> Optional[float]:
+        def read(frame: pd.DataFrame, place: Place, column: str, units: str) -> Optional[float]:
             if column not in frame:
                 return None
             series = frame.loc[frame[place.key_column].eq(place.key), column]
             value = pd.to_numeric(series, errors="coerce").iloc[0] if len(series) == 1 else np.nan
-            return round(float(value), ops.DISPLAY_DECIMALS) if np.isfinite(value) else None
+            return round(float(value), ops.decimals(units)) if np.isfinite(value) else None
 
         for metric in plan.metrics:
             future_column = metric.column(plan.scenario, plan.period, plan.statistic)
@@ -1690,9 +1690,10 @@ class Assistant:
             parts = []
             for place in plan.places:
                 frame = self.reader.master(metric.slug, place.state, level=place.level)
-                future = read(frame, place, future_column)
-                reference = None if no_reference else read(frame, place, metric.column(*baseline, plan.statistic))
-                change = (round(future - reference, ops.DISPLAY_DECIMALS)
+                future = read(frame, place, future_column, metric.units)
+                reference = None if no_reference else read(frame, place, metric.column(*baseline, plan.statistic),
+                                                                 metric.units)
+                change = (round(future - reference, ops.decimals(metric.units))
                           if future is not None and reference is not None else None)
                 rows.append(dict(zip(columns, (metric.name, _units(metric), place.label, reference, future, change))))
                 if future is None and metric.slug in PROFILE_BLANK_NOTES:
@@ -1741,7 +1742,7 @@ class Assistant:
         text = f"**{names}** {verb} {leaders[0]['value']:g} {units}"
         count = result.facts.get("block_spread_count", 2)
         text += (f", but the top {count} blocks are within {spread:g} {units} of each other, less than "
-                 f"the climate models disagree about a single block (typically {model_range:.0f} {units}), so their "
+                 f"the climate models disagree about a single block (typically {model_range:{'.2f' if ops.decimals(units) > 1 else '.0f'}} {units}), so their "
                  "order is uncertain." if uncertain else ".")
         if "units_total" in coverage and "units_with_values" in coverage:
             where = f" of {plan.scope_district} district" if plan.scope_district else ""

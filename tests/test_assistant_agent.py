@@ -3586,3 +3586,53 @@ def test_a_comparison_of_many_places_is_shown_with_a_row_per_place() -> None:
     assert places_as_rows(few) is few  # five places keep their columns
     ranked = {"title": "t", "columns": ["rank", "district", "value", "a", "b", "c", "d", "e"], "rows": []}
     assert places_as_rows(ranked) is ranked
+
+
+# CHG-1344 (review B42): at one decimal the aridity ratio did not change in 429 of 783 districts, and places that differ
+# were shown as equal.
+
+def test_a_ratio_is_shown_ranked_and_compared_with_two_decimals() -> None:
+    import pandas as pd
+
+    from india_resilience_tool.assistant import operations as ops
+    assert ops.decimals("ratio") == 2 and {ops.decimals(u) for u in ("days", "°C", "mm", "%", "events", "")} == {1}
+    frame = pd.DataFrame({"state": "Alpha", "district": ["A", "B", "C", "D"], "v": [0.642, 0.602, 0.619, float("nan")]})
+    run = lambda units: ops.rank(frame, "v", limit=2, higher_is_worse=False, label="Aridity", units=units,  # noqa: E731
+                                 scope_label="districts")
+    fine, coarse = run("ratio"), run("days")
+    assert [(r["district"], r["value"], r["rank"]) for r in fine.rows] == [("B", 0.6, 1), ("C", 0.62, 2)]
+    assert "2 decimal places" in fine.method and fine.coverage["units_missing"] == 1
+    assert len(coarse.rows) == 3 and "1 decimal place." in coarse.method  # other measures are ranked as before
+    out = ops.change_over_time({("ssp245", "2040-2060"): 0.619}, 0.602, reference_period="1990-2010",
+                               periods=["2040-2060"], scenarios=["ssp245"], units="ratio", metric_label="Aridity",
+                               place_label="Satna")
+    assert out.rows[1]["SSP2-4.5"] == 0.62 and out.rows[1]["change, SSP2-4.5"] == 0.02
+
+
+def test_a_ratio_written_with_two_decimals_must_be_right_to_the_second() -> None:
+    from india_resilience_tool.assistant.attribution import Fact, attribution_errors, build_anchors
+    anchors = build_anchors({"dry": ["Aridity ratio"], "hot": ["Hot days"]})
+    facts = [Fact(0.62, "dry", frozenset({"satna"})), Fact(80.0, "hot", frozenset({"satna"}))]
+    bad = lambda text: attribution_errors(text, facts, [], anchors, ["ratio", "days"],  # noqa: E731
+                                          measure_units={"dry": "ratio", "hot": "days"})[0]
+    assert bad("The aridity ratio of Satna is 0.62.") == [] == bad("The aridity ratio of Satna is about 0.6.")
+    assert bad("The aridity ratio of Satna is 0.65.") == ["0.65"]  # passed while the check allowed 0.05 either way
+    assert bad("Hot days in Satna: 80.04 days.") == []  # other units keep their tolerance
+
+
+def test_write_ups_and_charts_give_a_ratio_two_decimals() -> None:
+    from india_resilience_tool.assistant import write_up as wu
+    from india_resilience_tool.assistant.chart_text import _label_units, _number
+
+    def place(name: str, then: float, now: float) -> wu.PlaceSeries:
+        return wu.PlaceSeries(name, name, [wu.Series("Aridity", "ratio", {"1990-2010": then, "2040-2060": now},
+                                                     {"2040-2060": round(now - then, 2)}, {}, lower_is_worse=True)])
+
+    text = wu.board_note("T", {"ssp245": [place("Satna", 0.60, 0.62), place("Rewa", 0.56, 0.60)]}, "2040-2060", [],
+                         ranking=True)
+    assert "0.60 → 0.62 (+0.02)" in text and "by between 0.02 and 0.04 ratio" in text
+    assert "1. Rewa (0.60); 2. Satna (0.62)" in text and "largest increase is at Rewa (+0.04 ratio)" in text
+    same = wu.board_note("T", {"ssp245": [place("Satna", 0.6, 0.6), place("Rewa", 0.5, 0.5)]}, "2040-2060", [])
+    assert "the same, to two decimals, at both places" in same
+    assert _number(0.619, "ratio") == "0.62" and _number(80.04, "days") == "80.0"
+    assert _label_units("Aridity (ratio)") == "ratio" and _label_units("Hot days (days/year)") == ""

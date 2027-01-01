@@ -37,6 +37,22 @@ from india_resilience_tool.assistant.catalogue import SCENARIO_LABELS, column_wo
 from india_resilience_tool.assistant.data import Place
 
 DISPLAY_DECIMALS = 1
+#: CHG-1344 (review B42): a ratio needs two. At one, the aridity ratio of 429 of 783 districts did not change by 2040-2060
+#: (Satna "0.6 to 0.6" for 0.596 to 0.619), and places that differ were shown as equal.
+RATIO_DECIMALS = 2
+
+
+def decimals(units: str) -> int:
+    """How many decimals a value in ``units`` is shown, ranked and compared with."""
+    return RATIO_DECIMALS if units.strip().lower() == "ratio" else DISPLAY_DECIMALS
+
+
+def decimals_words(units: str) -> str:
+    """"1 decimal place" or "2 decimal places"."""
+    n = decimals(units)
+    return f"{n} decimal place{'s' if n != 1 else ''}"
+
+
 #: Centred window for a threshold crossing: the length of the published periods (CHG-1040, CHG-1047).
 ROLLING_YEARS = 20
 #: Years before and after the labelled middle year in a centred window (pandas: y-10 .. y+9).
@@ -107,11 +123,11 @@ class OperationResult:
         return found
 
 
-def _round(value: Any) -> Optional[float]:
+def _round(value: Any, units: str = "") -> Optional[float]:
     if value is None:
         return None
     number = float(value)
-    return round(number, DISPLAY_DECIMALS) if math.isfinite(number) else None
+    return round(number, decimals(units)) if math.isfinite(number) else None
 
 
 def _relative_change_allowed(units: str) -> bool:
@@ -147,7 +163,7 @@ def rank(frame: pd.DataFrame, column: str, *, limit: int, higher_is_worse: bool,
     data["value"] = pd.to_numeric(data[column], errors="coerce").astype("float64")
     finite = data[np.isfinite(data["value"])].copy()
     missing = data[~np.isfinite(data["value"])]
-    finite["shown"] = finite["value"].round(DISPLAY_DECIMALS)
+    finite["shown"] = finite["value"].round(decimals(units))
     finite = finite.sort_values(["shown", *names], ascending=[not higher_is_worse, *([True] * len(names))],
                                 kind="mergesort")
     finite["rank"] = finite["shown"].rank(method="min", ascending=not higher_is_worse).astype(int)
@@ -172,7 +188,7 @@ def rank(frame: pd.DataFrame, column: str, *, limit: int, higher_is_worse: bool,
         title=f"{direction.capitalize()} {label} among {scope_label}",
         columns=["rank", *names, "value", *details.values()],
         rows=rows,
-        method=f"Ranked by {column_words(column)}; {direction} value first; ties = equal at {DISPLAY_DECIMALS} decimal place.",
+        method=f"Ranked by {column_words(column)}; {direction} value first; ties = equal at {decimals_words(units)}.",
         coverage={"units_total": int(len(data)), "units_with_values": int(len(finite)),
                   "units_missing": int(len(missing)), "missing_examples": missing[level].head(10).tolist()},
         notes=notes,
@@ -197,7 +213,7 @@ def rank_with_filter(
     compare = {">": operator.gt, "≥": operator.ge, "<": operator.lt, "≤": operator.le}[comparator]
     passes = compare(filter_values, threshold)
     qualifies = has_both & passes
-    shown = filter_values.round(DISPLAY_DECIMALS)
+    shown = filter_values.round(decimals(filter_units))
     districts["filter_value"] = shown.where(compare(shown, threshold) == passes, filter_values)
 
     filter_units = filter_units or "nights/year"  # the historical default (warm-night filters)
@@ -348,7 +364,7 @@ def compare(frame_row: pd.Series, column_a: str, column_b: str, *, label_a: str,
         notes.append(f"Relative change not reported for metrics in {units}; absolute change only.")
     if change is None:
         notes.append("At least one value is missing; no change computed.")
-    row = {"district": place_label, label_a: _round(a), label_b: _round(b), "change": _round(change),
+    row = {"district": place_label, label_a: _round(a, units), label_b: _round(b, units), "change": _round(change, units),
            "change (%)": _round(relative)}  # reader-facing column name (CHG-1082 phase 1)
     if change is None:
         finding = f"{metric_label} comparison for {place_label} is incomplete. At least one selection has no value."
@@ -378,7 +394,7 @@ def single_value(frame_row: pd.Series, column: str, *, label: str, units: str, p
     missing, with ``blank_note`` saying why when the blank is expected (inland places for sea level).
     """
     value = pd.to_numeric(pd.Series([frame_row.get(column)]), errors="coerce").iloc[0]
-    row = {"district": place_label, label: _round(value)}
+    row = {"district": place_label, label: _round(value, units)}
     notes: list[str] = []
     if math.isfinite(value):
         finding = f"{metric_label} for {place_label} is {row[label]:g} {units} in {label}."
@@ -406,8 +422,8 @@ def compare_places(frame: pd.DataFrame, column: str, keys: list[str], *, units: 
     order = {key: i for i, key in enumerate(keys)}
     data = data.sort_values("district_key", key=lambda s: s.map(order))
     first = data["value"].iloc[0] if not data.empty else float("nan")
-    rows = [{"district": r["district"], "state": r["state"], "value": _round(r["value"]),
-             "difference_from_first": _round(r["value"] - first) if i else None}
+    rows = [{"district": r["district"], "state": r["state"], "value": _round(r["value"], units),
+             "difference_from_first": _round(r["value"] - first, units) if i else None}
             for i, (_, r) in enumerate(data.iterrows())]
     notes = []
     missing = [k for k in keys if k not in set(data["district_key"])]
@@ -520,7 +536,8 @@ def headline_profile(rows: dict[str, Optional[pd.Series]], headlines: list[tuple
         if change is not None:
             changes[hazard] = change
         out.append({"hazard": hazard, "metric": entry.name, "units": entry.units,
-                    "reference": _round(reference), "future": _round(future), "change": _round(change),
+                    "reference": _round(reference, entry.units), "future": _round(future, entry.units),
+                    "change": _round(change, entry.units),
                     "note": ("present-day snapshot" if entry.is_snapshot else
                              (future_only_notes or {}).get(entry.slug, "no reference-period value")
                              if reference_column and reference is None else "")})
@@ -676,7 +693,7 @@ def change_over_time(values: dict[tuple[str, str], Optional[float]], reference: 
             columns += [f"% change, {short(scenario)}", f"times {reference_period}, {short(scenario)}"]
         if agreement:
             columns.append(f"models showing an increase, {short(scenario)}")
-    ref = _round(reference) if reference is not None and math.isfinite(reference) else None
+    ref = _round(reference, units) if reference is not None and math.isfinite(reference) else None
     if future_only_note:
         ref = None
     rows: list[dict[str, Any]] = ([] if future_only_note else
@@ -686,9 +703,9 @@ def change_over_time(values: dict[tuple[str, str], Optional[float]], reference: 
         row: dict[str, Any] = {"period": period}
         for scenario in scenarios:
             value = values.get((scenario, period))
-            value = _round(value) if value is not None and math.isfinite(value) else None
+            value = _round(value, units) if value is not None and math.isfinite(value) else None
             row[short(scenario)] = value
-            row[f"change, {short(scenario)}"] = (_round(value - ref) if value is not None and ref is not None
+            row[f"change, {short(scenario)}"] = (_round(value - ref, units) if value is not None and ref is not None
                                                  else None)
             if relative and value is not None and ref is not None and ref > 0:
                 # CHG-1267 (g1q PD-03: asked whether heatwave days "double", the model computed 228 and 11 % itself
@@ -794,13 +811,13 @@ def model_agreement(models: pd.DataFrame, *, scenario: str, period: str, baselin
     decreasing = int(sum(1 for c in changes if c < 0))
     if len(changes) < MIN_MODELS:
         notes.append(f"Only {len(changes)} models available; agreement is indicative.")
-    disagreeing = [f"{n} ({_round(c):+g})" for n, c in zip(names, changes) if sign != 0 and np.sign(c) != sign]
+    disagreeing = [f"{n} ({_round(c, units):+g})" for n, c in zip(names, changes) if sign != 0 and np.sign(c) != sign]
     if disagreeing:
         notes.append(f"Models changing in the opposite direction to the median: {', '.join(disagreeing)}.")
     facts = {"models_total": len(changes), "models_increase": increasing, "models_decrease": decreasing,
              "models_agree_with_median": agree, "agreement_share_pct": _round(100.0 * agree / len(changes)),
-             "median_change": _round(median_change), "smallest_change": _round(min(changes)),
-             "largest_change": _round(max(changes))}
+             "median_change": _round(median_change, units), "smallest_change": _round(min(changes), units),
+             "largest_change": _round(max(changes), units)}
     rows = [{"measure": "models showing an increase", "value": increasing},
             {"measure": "models showing a decrease", "value": decreasing},
             {"measure": f"median change ({units})", "value": facts["median_change"]},
@@ -859,14 +876,14 @@ def shortlist_model_levels(annual: pd.DataFrame, *, candidates: pd.Index, level:
 
 
 def model_cutoff_membership(common: pd.DataFrame, *, selected: list[str], candidates: int,
-                            limit: int, highest_first: bool) -> dict[str, Any]:
+                            limit: int, highest_first: bool, units: str = "") -> dict[str, Any]:
     """Count model-level shortlist appearances on the comparable candidate set."""
     models = len(common.columns)
     compared = len(common)
     result = {"models": models, "units_comparable": compared, "units_ranked": candidates}
     if models < 2 or compared <= limit:
         return result
-    included = common.round(DISPLAY_DECIMALS).rank(axis=0, method="min", ascending=not highest_first).le(limit)
+    included = common.round(decimals(units)).rank(axis=0, method="min", ascending=not highest_first).le(limit)
     counts = included.sum(axis=1)
     on_list = counts.reindex(selected).dropna()
     return {
@@ -895,9 +912,9 @@ def paired_place_levels(annual: pd.DataFrame, *, places: list[Place], scenario: 
     return levels.reindex(keys).dropna(axis=1)
 
 
-def _adverse_model_shortlists(changes: pd.DataFrame, limit: int, higher_is_worse: bool) -> pd.DataFrame:
+def _adverse_model_shortlists(changes: pd.DataFrame, limit: int, higher_is_worse: bool, units: str = "") -> pd.DataFrame:
     signed = changes if higher_is_worse else -changes
-    rounded = signed.round(DISPLAY_DECIMALS)
+    rounded = signed.round(decimals(units))
     return rounded.where(rounded > 0).rank(axis=0, method="min", ascending=False).le(limit)
 
 
@@ -955,7 +972,7 @@ def spatial_agreement(
          "in each model. "
          "Require every year in both periods and use the same eligible district set in each model. "
          f"Each model selects up to {limit} districts with the largest {direction}, including cutoff ties at "
-         f"{DISPLAY_DECIMALS} decimal place. List districts by model count, then median change in the adverse "
+         f"{decimals_words(units)}. List districts by model count, then median change in the adverse "
          "direction, then name. Model shares describe this ensemble and do not estimate probabilities."),
         coverage=coverage,
     )
@@ -964,7 +981,7 @@ def spatial_agreement(
         return result
     if models_used < MIN_MODELS:
         result.notes.append(f"Only {models_used} models had paired data. Treat their agreement as indicative.")
-    included = _adverse_model_shortlists(common, limit, higher_is_worse).sum(axis=1)
+    included = _adverse_model_shortlists(common, limit, higher_is_worse, units).sum(axis=1)
     result.facts.update(ever_selected=int(included.gt(0).sum()), always_selected=int(included.eq(models_used).sum()))
     summary = pd.DataFrame({
         "count": included, "median": common.median(axis=1), "min": common.min(axis=1), "max": common.max(axis=1),
@@ -975,7 +992,7 @@ def spatial_agreement(
         ["count", "median", "district", "state"], ascending=[False, not higher_is_worse, True, True])
     result.rows = [
         dict(zip(columns, (row["district"], row["state"], int(row["count"]), _round(100 * row["count"] / models_used),
-                           _round(row["median"]), _round(row["min"]), _round(row["max"]))))
+                           _round(row["median"], units), _round(row["min"], units), _round(row["max"], units))))
         for _, row in ordered.head(limit).iterrows()
     ]
     return result

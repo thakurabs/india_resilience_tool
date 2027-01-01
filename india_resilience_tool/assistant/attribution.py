@@ -86,6 +86,15 @@ def close(value: float, reference: float, whole: bool = True) -> bool:
         whole and value in (round(reference), math.floor(reference + 0.5)))
 
 
+def _close_to(token: str, fact: "Fact", measure_units: Optional[dict[str, str]]) -> bool:
+    """``close`` for a number as written and a fact. A ratio is given with two decimals (CHG-1344, review B42), so a number
+    written with two must agree to the second: 0.65 is not 0.62. One decimal is still its rounded value."""
+    value = float(token.replace(",", ""))
+    if re.search(r"\.\d\d", token) and unit_key((measure_units or {}).get(fact.measure or "", "")) == "ratio":
+        return abs(value - abs(fact.value)) <= 0.0051
+    return close(value, fact.value, "." not in token)
+
+
 @dataclass(frozen=True)
 class Fact:
     """One number in a tool result, with the measure and places it belongs to."""
@@ -553,7 +562,7 @@ def attribution_errors(text: str, facts: Iterable[Fact], free: Iterable[float],
                 if any(abs(value - abs(a)) <= 1e-6 for a in free):
                     continue
             after = scrubbed[match.end():]
-            candidates = [f for f in facts if close(value, f.value, whole)]
+            candidates = [f for f in facts if _close_to(token, f, measure_units)]
             if unit is None and re.match(r"\s*cm(?!\w)", after):  # CHG-1320: "about 42 cm" for 416 mm
                 candidates = [f for f in facts if close(value, f.value / 10, whole)
                               and unit_key((measure_units or {}).get(f.measure or "", "")) == "mm"]

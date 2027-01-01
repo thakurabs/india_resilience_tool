@@ -1780,7 +1780,8 @@ class ToolAgent:
         if plan.task == "profile":
             payload["units_note"] = "reference = 1990-2010; future = the selection; change = future minus reference"
         facts = self._facts(plan, result, [*shown.rows, *shown.misses] if shown is not None else result.rows)
-        fact_values = [f.value for f in facts]  # without the sums: a count equal to one stays free
+        fact_values = [(f.value, 0.0051 if unit_key(self.measure_units.get(f.measure or "", "")) == "ratio" else 0.051)
+                       for f in facts]  # without the sums: a count equal to one stays free
         facts += sums
         if plan.task == "rank" and result.rows and plan.metric is not None:
             # CHG-1223 (B5): the shortlist written by code, in rank order with every place tied at the cut, so a
@@ -1799,7 +1800,7 @@ class ToolAgent:
             return code_numbers(str(text), names)
 
         def untied(values: list[float]) -> list[float]:
-            return [x for x in values if not any(abs(x - v) <= 0.051 for v in fact_values)]
+            return [x for x in values if not any(abs(x - v) <= near for v, near in fact_values)]
 
         # Free numbers (CHG-1190): counts, spreads, model counts and code-written text. A number of the finding that
         # is a row value stays tied to its row; CHG-1212: so does one in the notes, lines to pass on and profile
@@ -1872,7 +1873,7 @@ class ToolAgent:
         for place, value in values.items():
             if value == highest:
                 continue
-            sums = {"difference": round(highest - value, 1)}
+            sums = {"difference": round(highest - value, ops.decimals(self.measure_units.get(slug, "")))}
             if unit_key(self.measure_units.get(slug, "")) in RELATIVE_UNITS and value >= MIN_BASE:
                 sums["times"] = round(highest / value, 1)
             others[place.label] = sums
@@ -2856,7 +2857,7 @@ class ToolAgent:
         what = f"Blocks ({len(rows)} of {total})" if len(rows) < total else "Blocks"
         spread = facts.get("block_spread")
         return wu.rank_line(f"{what}, {period}", entry.name, [(str(r["block"]), float(r["value"])) for r in rows],
-                            lowest_first=not entry.higher_is_worse,
+                            lowest_first=not entry.higher_is_worse, units=entry.units,
                             spread=(f"The top {count} blocks are within {spread:g} {_units(entry)} of each other."
                                     if spread is not None and count else None)), outcome
 

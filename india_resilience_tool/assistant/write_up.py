@@ -11,8 +11,10 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
+from functools import partial
 from typing import Iterable, Optional
 
+from india_resilience_tool.assistant.operations import decimals
 from india_resilience_tool.assistant.about import TGN_URL
 from india_resilience_tool.assistant.attribution import plain_line
 
@@ -92,12 +94,12 @@ def without_copies(text: str, documents: Iterable[str]) -> str:
     return "\n".join(lines).strip()
 
 
-def _num(value: float) -> str:
-    return f"{value:.1f}".replace("-", "−")
+def _num(value: float, units: str = "") -> str:
+    return f"{value:.{decimals(units)}f}".replace("-", "−")
 
 
-def _signed(value: float) -> str:
-    return ("+" if value >= 0 else "−") + f"{abs(value):.1f}"
+def _signed(value: float, units: str = "") -> str:
+    return ("+" if value >= 0 else "−") + f"{abs(value):.{decimals(units)}f}"
 
 
 def _per_year(units: str) -> str:
@@ -131,9 +133,9 @@ def _names(names: list[str]) -> str:
 
 
 def _leaders(items: list[tuple[str, float]], unit: str, show) -> str:
-    """Every place at the top value as shown (one decimal), so a tie is never given to one place (CHG-1263)."""
-    best = max(round(v, 1) for _, v in items)
-    names = [name for name, v in items if round(v, 1) == best]
+    """Every place at the top value as shown, so a tie is never given to one place (CHG-1263)."""
+    best = max(v for _, v in items)
+    names = [name for name, v in items if show(v) == show(best)]
     return f"{_names(names)} ({show(best)} {unit}{' each' if len(names) > 1 else ''})"
 
 
@@ -144,14 +146,14 @@ def _direction(series: Iterable[Series]) -> str:
 
 
 def rank_line(what: str, measure: str, values: list[tuple[str, float]], *, lowest_first: bool = False,
-              spread: Optional[str] = None) -> str:
+              spread: Optional[str] = None, units: str = "") -> str:
     """Places in rank order on one line: "**Blocks, 2040-2060: hot nights, highest first:** 1. Bisanda (144.6); ...".
 
-    Places equal as shown (one decimal) share a number, as in the ranking tool (CHG-1327: a memo numbered ties 2, 3).
+    Places equal as shown share a number, as in the ranking tool (CHG-1327: a memo numbered ties 2, 3).
     """
-    ordered = sorted(values, key=lambda item: round(item[1], 1), reverse=not lowest_first)
-    shown = [round(value, 1) for _, value in ordered]
-    listed = "; ".join(f"{shown.index(round(value, 1)) + 1}. {name} ({_num(value)})" for name, value in ordered)
+    ordered = sorted(values, key=lambda item: round(item[1], decimals(units)), reverse=not lowest_first)
+    shown = [round(value, decimals(units)) for _, value in ordered]
+    listed = "; ".join(f"{shown.index(round(value, decimals(units))) + 1}. {name} ({_num(value, units)})" for name, value in ordered)
     return (f"**{what}: {_lower_first(measure)}, {'lowest' if lowest_first else 'highest'} first:** {listed}."
             + (f" {spread}" if spread else ""))
 
@@ -172,19 +174,20 @@ def _screening(places: list[PlaceSeries], scenario: str, period: str) -> list[st
         changes = [(p.short, p.series[i].changes[period], p.series[i].values[period]) for p in places]
         values = [c for _, c, _ in changes]
         unit = _per_year(first.units)
+        num, signed = partial(_num, units=first.units), partial(_signed, units=first.units)
         name = _lower_first(first.name)
         lead = (f"Under {SCENARIO_WORDS.get(scenario, scenario)}, by {period} compared with {REFERENCE}, "
                 if i == 0 else "")
         if all(v > 0 for v in values):
             verb = "rise" if _plural(first.name) else "rises"
-            text = f"{name} {verb} at {_all_places(n)}, {_span(min(values), max(values), _num)} {unit}."
+            text = f"{name} {verb} at {_all_places(n)}, {_span(min(values), max(values), num)} {unit}."
         elif all(v < 0 for v in values):
             text = (f"{name} {'fall' if _plural(first.name) else 'falls'} at {_all_places(n)}, "
-                    f"{_span(abs(max(values)), abs(min(values)), _num)} {unit}.")
-        elif {_signed(v) for v in values} == {"+0.0"}:  # "changes by between +0.0 and +0.0 ratio" (CHG-1327)
-            text = f"{name} {'stay' if _plural(first.name) else 'stays'} the same, to one decimal, at {_all_places(n)}."
+                    f"{_span(abs(max(values)), abs(min(values)), num)} {unit}.")
+        elif {signed(v) for v in values} == {signed(0.0)}:  # "changes by between +0.0 and +0.0 ratio" (CHG-1327)
+            text = f"{name} {'stay' if _plural(first.name) else 'stays'} the same, to {'two decimals' if decimals(first.units) > 1 else 'one decimal'}, at {_all_places(n)}."
         else:
-            text = (f"{name} {'change' if _plural(first.name) else 'changes'} {_span(min(values), max(values), _signed)} "
+            text = (f"{name} {'change' if _plural(first.name) else 'changes'} {_span(min(values), max(values), signed)} "
                     f"{unit} across the {_count(n)} places.")
         sentence = lead + (text if lead else text[:1].upper() + text[1:])
         ordered = [c for c, p in zip(changes, places) if not p.holds_listed_blocks]
@@ -198,11 +201,12 @@ def _screening(places: list[PlaceSeries], scenario: str, period: str) -> list[st
                 among = f"Among the {_count(len(ordered))} blocks, the"
             else:
                 among = f"Leaving out {_names(left_out)}, whose blocks are also listed, the"
-            sentence += (f" {among} largest increase is at {_leaders([(c[0], c[1]) for c in ordered], unit, _signed)};"
-                         f" the highest level is at {_leaders([(c[0], c[2]) for c in ordered], unit, _num)}.")
+            sentence += (f" {among} largest increase is at {_leaders([(c[0], c[1]) for c in ordered], unit, signed)};"
+                         f" the highest level is at {_leaders([(c[0], c[2]) for c in ordered], unit, num)}.")
         sentences.append(sentence)
     header = ["Place"] + [f"{s.name} ({s.units}): {REFERENCE} → {period}" for s in places[0].series]
-    rows = [[p.label] + [f"{_num(s.values[REFERENCE])} → {_num(s.values[period])} ({_signed(s.changes[period])})"
+    rows = [[p.label] + [f"{_num(s.values[REFERENCE], s.units)} → {_num(s.values[period], s.units)} "
+                         f"({_signed(s.changes[period], s.units)})"
                          for s in p.series] for p in places]
     return [" ".join(sentences), "", "| " + " | ".join(header) + " |", "|" + "---|" * len(header),
             *("| " + " | ".join(r) + " |" for r in rows)]
@@ -217,7 +221,7 @@ def _rank_order(places: list[PlaceSeries], period: str) -> list[str]:
     what = f"{'Blocks' if all(p.is_block for p in ranked) else 'Rank order'}, {period}"
     return [line for i, s in enumerate(places[0].series) for line in (
         "", rank_line(what, s.name, [(p.short, p.series[i].values[period]) for p in ranked],
-                      lowest_first=s.lower_is_worse))]
+                      lowest_first=s.lower_is_worse, units=s.units))]
 
 
 def board_note(title: str, parts: dict[str, list[PlaceSeries]], period: str, sections: list[str],
@@ -255,8 +259,8 @@ def memo(title: str, parts: dict[str, PlaceSeries], sections: list[str], ranking
                   f"| Period | {s.units.capitalize()} | Change from {REFERENCE} |" + "".join(counts),
                   "|---|---|---|" + "---|" * len(counts)]
         for p, value in s.values.items():
-            row = (f"| {REFERENCE} (reference) | {_num(value)} | |" if p == REFERENCE else
-                   f"| {p} | {_num(value)} | {_signed(s.changes[p])} |")
+            row = (f"| {REFERENCE} (reference) | {_num(value, s.units)} | |" if p == REFERENCE else
+                   f"| {p} | {_num(value, s.units)} | {_signed(s.changes[p], s.units)} |")
             if counts:
                 row += f" {s.models[p]} |" if s.models.get(p) else " |"
             lines.append(row)
@@ -281,7 +285,7 @@ def _card_bullets(place: PlaceSeries, period: str) -> list[str]:
         small = min(abs(ref), abs(fut)) < 10
 
         def about(value: float) -> str:
-            return _num(value) if small else f"{value:.0f}".replace("-", "−")
+            return _num(value, s.units) if small else f"{value:.0f}".replace("-", "−")
 
         models = s.models.get(period, "")
         agree = ""

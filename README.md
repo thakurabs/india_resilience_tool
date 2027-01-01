@@ -504,7 +504,8 @@ days double, the model had computed "228" itself and the reply was refused; CHG-
 give the model the same % change and multiple, and a comparison also gives how far each place is below the highest
 (`differences`: the difference, and for amounts and counts the multiple; nothing is divided by a value under 0.5); the
 tables users see keep their columns, and a reply may name the year that a year and a number of years in the user's words
-add up to ("thirty years from 2028": 2058); CHG-1269: data results carry
+add up to ("thirty years from 2028": 2058); CHG-1344: a measure published as a ratio (aridity) is shown, ranked and
+checked with two decimals, every other measure with one; CHG-1269: data results carry
 `related_measures` for the model only, from the metric cards' related pairs, other hazard families first, with two
 new card links (heavy-rain measures to the river-flood snapshot, days at or above 35 °C to heatwave days): the item 12
 measure check found the flood snapshot unmentioned in 4 of 5 PD-11 runs); CHG-1270: the measure cards for the
