@@ -24,7 +24,8 @@ SHORT_CELL = 34
 LINKS = (("Open bugs", "Open bugs, by how often"), ("Decisions", "Decisions needed"), ("New bugs", "11. New bugs"),
          ("Fixed", "Fixed so far"), ("Summary", "1. Summary"), ("All bugs", "3. Bugs"), ("Speed", "4. Speed"),
          ("Duplicates", "5. Redundancies"), ("Simpler code", "6. Simplification"), ("Best practice", "7. Deviations"),
-         ("Sources", "9. Sources"), ("Corrections", "10. Corrections"))
+         ("Sources", "9. Sources"), ("Corrections", "10. Corrections"),
+         ("Checks", "12. Generalisation checks"))
 #: The groups of the list of open bugs (their headings), as drawn in the bar at the top.
 GROUPS = (("20 turns or more", "a"), ("Fewer than 20 turns", "b"), ("Not seen in the chats", "c"))
 

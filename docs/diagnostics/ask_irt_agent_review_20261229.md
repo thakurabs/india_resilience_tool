@@ -24,6 +24,10 @@ test of the B2 fix (CHG-1328).
 **Counted again on 31 December 2026.** "Open bugs, by how often they affected a user" lists every open bug with a possible
 fix. B48 was found while counting. Later that day U3 and B48 were fixed and B17 partly ("Fixed so far").
 
+**Checked for generalisation on 1 January 2027.** Three fixes had gone in without the written AE-36 check: the B17 list limits,
+the ten-place limit and B42. Section 12 gives the checks. The first two generalise. The B42 rule is right for ratios but misses
+the SPI drought counts, which have the same fault: that is B50.
+
 ## Fixed so far
 
 | Item | What was wrong | Now | Change |
@@ -117,6 +121,7 @@ the generalisation check (AE-36) first.
 | 30 | B25 | A resumed chat is logged with the current prompt's hash, not its own | Affects the log, not the user | Compute the hash from the saved prompt |
 | 31 | B29 | The retired planner says periods are 20 years | Only the retired planner shows it | Correct it to 21, or let it go with the planner (R1) |
 | 32 | B49 | A rank column the model writes itself is refused when the rank has words after it ("4 (sabse kam sukha)"), and the table is left out | Seen once, in a live test of CHG-1347 | Read a row's first cell as its running number also when words follow it |
+| 33 | B50 | The SPI drought counts look unchanged in many districts, because most are under one a year and shown with one decimal | 248 of 749 districts for 3-month episodes by 2040-2060 (28 with two decimals); Bagalkote 0.75 to 0.66 shown as "0.7 to 0.7". A count, not seen in a chat | Choose the decimals from the size of the values, not from the unit, so that ratios and these counts are both covered. Needs its own check (section 12) |
 
 **Quick ones.** B23, B24, B35, B36, B45, B49 and U2 are a few lines each.
 
@@ -566,7 +571,7 @@ B33 to B38 were found while reviewing the fixes, B39 in the replay of the record
 CHG-1324 was tested. All were reproduced at `cdf5aaf`, except B37, which is a calculation. Line numbers are for that commit.
 B41 to B45 were found while the write-ups were fixed (CHG-1327); their line numbers are for `117f6a2`. B46 and B47 were found in
 the live test of the B2 fix (CHG-1328); theirs are for `3bf9de8`. B48 was found while the bugs were counted (31 December), at
-`b953b70`, and B49 in the live test of CHG-1347 (1 January 2027). The fixes are in "Open bugs, by how often they affected a user".
+`b953b70`, B49 in the live test of CHG-1347 (1 January 2027), and B50 in the generalisation check of B42 (section 12), at `3c7908a`. The fixes are in "Open bugs, by how often they affected a user".
 
 | ID | Severity | Problem | Evidence | Where |
 |---|---|---|---|---|
@@ -587,6 +592,7 @@ the live test of the B2 fix (CHG-1328); theirs are for `3bf9de8`. B48 was found 
 | B47 | Medium | The reviewed text promises the web dashboard's values to anyone who asks for the mean. For heat and cold they differ, because the dashboard still includes the two climate models that Ask IRT leaves out. Fixed with B2 | West Bengal, 2060-2080, SSP5-8.5: the website shows 134.3 hot days, Ask IRT's mean is 125.1. Asked why, Qwen told the user to check the website's settings, and inkling said that "the two should match" | `about.py:139` |
 | B48 | Low | The model works out numbers itself, and the check refuses them | In 36 of 1,231 recorded turns the draft holds such a number: "29% se 60%", "about 55 times Hosur", a count of blocks, or "2028-2058" for a design life of 30 years from 2028 | Prompt rule 1; `attribution.py`. Fixed with U3 |
 | B49 | Low | A rank column the model writes itself is refused when the rank has words after it | "| 4 (sabse kam sukha) | Jodhpur | 0.23 |": the 4 is read as a value, the rewrite keeps it, and the table is left out. Seen once, in the live test of CHG-1347 (Qwen, four named districts through `compare_places`) | `attribution.py` `segments` (a row's own number counts only when it stands alone) |
+| B50 | Medium | The SPI drought counts look unchanged in many districts, because they are rounded to one decimal. The B42 fix covers only the unit "ratio" | Most districts have fewer than one rainfall drought episode a year. For 2040-2060 under intermediate emissions, 248 of 749 districts show no change in 3-month episodes; with two decimals 28 would. Only 11 different values appear across India. 6-month episodes: 183 of 784 (17); 12-month: 79 (5); months in 3-month drought: 75 (9). Bagalkote goes from 0.75 to 0.66, shown as "0.7 to 0.7" | `operations.py:45` (`decimals`) |
 
 **Known bugs that are larger than first written**
 
@@ -602,3 +608,92 @@ the live test of the B2 fix (CHG-1328); theirs are for `3bf9de8`. B48 was found 
 stayed at 1. The new one was refused for the years "1995-2014", which the B6 fix now accepts. The code tested then differed
 slightly from the code committed. Two more chats on the committed code went well: each reply said what was missing, and the
 next turn looked it up.
+
+## 12. Generalisation checks written after the fix (1 January 2027)
+
+Three fixes went in without the written check that AE-36 asks for: the list limits of B17 (CHG-1332), the ten-place limit
+(CHG-1335) and two decimals for ratios (CHG-1344, B42). The checks below were written afterwards, from the recorded live runs
+and one new count, so the verdicts rest on results, not on a forecast. The runs are in
+`D:\projects\irt_n2_phase0\runs\u3_b17_b48_20261231\` and `D:\projects\irt_n2_phase0\runs\b42_aridity_20261231\`. The count is
+on the published data of 1 January 2027, at `3c7908a`.
+
+### B17: the list limits in the tool definitions (CHG-1332)
+
+**Change.** The limits that recorded calls broke are in the tool definitions: at most five places (ten since CHG-1335) and four
+measures in a comparison, at least two conditions in a screen, at most two measures in a write-up, and a ranking limit of 20. `models_agree` takes only true or
+false; before, the text "false" switched it on. `screen_places` accepts a district for its blocks, as its description said.
+
+**Fact or meaning?** Fact. Each rule is a count, a type or a level. Nothing is read from the user's words, and no prompt rule
+changed.
+
+**Counter-examples.**
+1. The model ignores a limit in a tool definition. The model server does not enforce it, so the code still checks every limit,
+   and the model gets the same refusal as before. Nothing is worse than before.
+2. The text "true" for `models_agree`. It is refused like "false", and the model sends it again as true or false.
+3. More places than the limit. See the ten-place check below.
+4. A limit that is in the definition and still broken, because the user asked for more: a board note on three measures. On the
+   new code both models sent three, were refused, and wrote a note on two that says where the third is. On the old code inkling
+   wrote the three in prose instead of a note.
+5. A block given to `screen_places` for a district's blocks. Unchanged: it is still refused with the reason.
+
+**Prompted by** 90 recorded turns in 75 chats that hit a limit (section 10 counts). **Measured on** the 27 recorded turns that hit
+one, asked again on Qwen (22 still did on the old code, 10 on the new), and 13 new turns per model that are not in the
+recordings, old code against new. On inkling, new turns that hit a limit fell from 1 to 0 and replies lost from 1 to 0. On Qwen
+both were 0 before and after.
+
+**Verdict.** Generalises: one rule per count or type, for every place, measure and phrasing. What remained was the limit of five
+places, which the next check is about.
+
+### The ten-place limit (CHG-1335)
+
+**Change.** A comparison takes ten places instead of five. When a result of many places and measures is longer than 16,000
+characters, the gaps between places are left out and the values kept, and a line says so. More than five places are shown one
+per row.
+
+**Fact or meaning?** Fact: a count and a length.
+
+**Counter-examples.**
+1. Twelve places ("Pune, Nashik, ... Wardha"). Qwen sent twelve, was refused with "split them into groups", and answered all
+   twelve in two comparisons (10 and 2). inkling asked which hot-night measure was meant, which is a fair question.
+2. Ten places, two measures and 1990-2010 ("Jaipur, Jodhpur, ... Nagaur"). Both models compared all ten in one call. A next
+   question, "which of them changes most", was answered from those values on both models.
+3. Eight places named in Hinglish ("Gaya, Nalanda, ... Buxar"). Both models compared all eight.
+4. The longest result, ten places on four measures with 1990-2010, is 18,000 to 21,500 characters. It loses its gaps, keeps
+   its values and fits. A gap between two named places can still be asked for with fewer places.
+5. Five places or fewer: a column per place, as before.
+
+**Prompted by** the 6 recorded turns in which the user named seven places and both models sent seven, whatever the limit said.
+**Measured on** those 6 turns and on four new chats written for the check (seven, ten, eight and twelve places), two runs per
+model. No place was refused over the number, and no reply was lost.
+
+**Verdict.** Generalises: a count, with no list of places or phrases. More than ten places is split by the model, not by
+the code; it did so in the one test.
+
+### B42: two decimals for ratios (CHG-1344)
+
+**Change.** A value whose unit is "ratio" is shown, ranked, compared and checked with two decimals. Every other unit keeps one.
+
+**Fact or meaning?** Fact: the unit comes from the metric registry.
+
+**Counter-examples.**
+1. The other ratio measure, the year-to-year variability of very wet days. It also gets two decimals. 51 of 784 districts show no
+   change.
+2. Temperatures, rainfall in mm and most day counts. One decimal hides nothing: no change is shown only where the value really
+   is the same, mostly zero days in both periods. Cold days at or below 15 °C show no change in 444 of 784 districts, and in 250
+   with two decimals.
+3. A tie in a ranking. The nine Telangana districts tied at "0.5" now have an order. On both models the reply names the five
+   driest, instead of nine.
+4. A reply that writes 0.6 for 0.60. It passes the number check, as the live runs showed.
+5. **The SPI drought counts, which are not ratios. Here the rule is too narrow.** Rainfall drought episodes are counted per year,
+   and most districts have fewer than one. At one decimal, 248 of 749 districts show no change in 3-month episodes by 2040-2060,
+   and only 11 different values appear across India. With two decimals, 28 would show no change. Bagalkote goes from 0.75 to 0.66
+   episodes a year, a fall of 12%, shown as "0.7 to 0.7". 6-month and 12-month episodes and months in drought have the same
+   fault (183, 79 and 75 districts). This is B50.
+
+**Prompted by** B42: the aridity ratio of 429 of 783 districts showed no change. **Measured on** five new chats that are not in the
+recordings, old code against new, both models. Satna was "neither drier nor wetter" and is now "slightly wetter, 0.60 to 0.62".
+Anantapur and Kurnool were "the same", and Anantapur is now the drier one. A screen of Karnataka finds the same 19 districts. No
+refusal was added; one inkling reply was sent back once and then shown.
+
+**Verdict.** Right for ratios, but narrower than the fault. The fault is small values shown with too few decimals, and the rule
+is keyed on one unit. B50 needs its own check before it is fixed.

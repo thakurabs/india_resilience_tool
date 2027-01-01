@@ -51,9 +51,9 @@ th{font-weight:700;border-bottom:2px solid var(--ink)}td.key{font-weight:700}
 }
 </style></head><body>
 <header><h1>Ask IRT agent: code review, 29 December 2026</h1>
-<section class="open"><p>32 open items, by how often they showed in 1,231 recorded turns</p><div class="bar"><a class="a" style="flex:6" href="#20-turns-or-more"><b>6</b></a><a class="b" style="flex:7" href="#fewer-than-20-turns"><b>7</b></a><a class="c" style="flex:19" href="#not-seen-in-the-chats"><b>19</b></a></div><ul><li class="a"><a href="#20-turns-or-more">20 turns or more</a></li><li class="b"><a href="#fewer-than-20-turns">Fewer than 20 turns</a></li><li class="c"><a href="#not-seen-in-the-chats">Not seen in the chats</a></li></ul></section>
+<section class="open"><p>33 open items, by how often they showed in 1,231 recorded turns</p><div class="bar"><a class="a" style="flex:6" href="#20-turns-or-more"><b>6</b></a><a class="b" style="flex:7" href="#fewer-than-20-turns"><b>7</b></a><a class="c" style="flex:20" href="#not-seen-in-the-chats"><b>20</b></a></div><ul><li class="a"><a href="#20-turns-or-more">20 turns or more</a></li><li class="b"><a href="#fewer-than-20-turns">Fewer than 20 turns</a></li><li class="c"><a href="#not-seen-in-the-chats">Not seen in the chats</a></li></ul></section>
 <p class="todo"><a href="#decisions">One decision is needed from you</a></p>
-<nav id="sections" aria-label="Sections"><a href="#open-bugs-by-how-often-they">Open bugs</a><a href="#decisions">Decisions</a><a href="#11-new-bugs-30-december-2026">New bugs</a><a href="#fixed-so-far">Fixed</a><a href="#1-summary">Summary</a><a href="#3-bugs">All bugs</a><a href="#4-speed">Speed</a><a href="#5-redundancies">Duplicates</a><a href="#6-simplification">Simpler code</a><a href="#7-deviations-from-best-practice">Best practice</a><a href="#9-sources-and-limits">Sources</a><a href="#10-corrections-30-december-2026">Corrections</a></nav></header>
+<nav id="sections" aria-label="Sections"><a href="#open-bugs-by-how-often-they">Open bugs</a><a href="#decisions">Decisions</a><a href="#11-new-bugs-30-december-2026">New bugs</a><a href="#fixed-so-far">Fixed</a><a href="#1-summary">Summary</a><a href="#3-bugs">All bugs</a><a href="#4-speed">Speed</a><a href="#5-redundancies">Duplicates</a><a href="#6-simplification">Simpler code</a><a href="#7-deviations-from-best-practice">Best practice</a><a href="#9-sources-and-limits">Sources</a><a href="#10-corrections-30-december-2026">Corrections</a><a href="#12-generalisation-checks-written-after-the">Checks</a></nav></header>
 <main>
 <p><strong>What was reviewed.</strong> The tool-using assistant (<code>india_resilience_tool/assistant/agent.py</code> and the code it calls), its
 command line and model client, and the evaluation harness (<code>tools/diagnostics/ask_irt_eval/</code>).</p>
@@ -72,6 +72,9 @@ day, from the live test of CHG-1324, and B41 to B45 while the write-ups were fix
 test of the B2 fix (CHG-1328).</p>
 <p><strong>Counted again on 31 December 2026.</strong> &quot;Open bugs, by how often they affected a user&quot; lists every open bug with a possible
 fix. B48 was found while counting. Later that day U3 and B48 were fixed and B17 partly (&quot;Fixed so far&quot;).</p>
+<p><strong>Checked for generalisation on 1 January 2027.</strong> Three fixes had gone in without the written AE-36 check: the B17 list limits,
+the ten-place limit and B42. Section 12 gives the checks. The first two generalise. The B42 rule is right for ratios but misses
+the SPI drought counts, which have the same fault: that is B50.</p>
 <h2 id="fixed-so-far">Fixed so far</h2>
 <div class="wide"><table class="cards">
 <thead>
@@ -463,6 +466,13 @@ the generalisation check (AE-36) first.</p>
 <td data-l="What goes wrong">A rank column the model writes itself is refused when the rank has words after it (&quot;4 (sabse kam sukha)&quot;), and the table is left out</td>
 <td data-l="What is known">Seen once, in a live test of CHG-1347</td>
 <td data-l="Possible fix">Read a row's first cell as its running number also when words follow it</td>
+</tr>
+<tr>
+<td data-l="" class="key">33</td>
+<td data-l="Bug" class="key">B50</td>
+<td data-l="What goes wrong">The SPI drought counts look unchanged in many districts, because most are under one a year and shown with one decimal</td>
+<td data-l="What is known">248 of 749 districts for 3-month episodes by 2040-2060 (28 with two decimals); Bagalkote 0.75 to 0.66 shown as &quot;0.7 to 0.7&quot;. A count, not seen in a chat</td>
+<td data-l="Possible fix">Choose the decimals from the size of the values, not from the unit, so that ratios and these counts are both covered. Needs its own check (section 12)</td>
 </tr>
 </tbody>
 </table></div>
@@ -1591,7 +1601,7 @@ section 6, and the article quotes in 7.1.</p>
 CHG-1324 was tested. All were reproduced at <code>cdf5aaf</code>, except B37, which is a calculation. Line numbers are for that commit.
 B41 to B45 were found while the write-ups were fixed (CHG-1327); their line numbers are for <code>117f6a2</code>. B46 and B47 were found in
 the live test of the B2 fix (CHG-1328); theirs are for <code>3bf9de8</code>. B48 was found while the bugs were counted (31 December), at
-<code>b953b70</code>, and B49 in the live test of CHG-1347 (1 January 2027). The fixes are in &quot;Open bugs, by how often they affected a user&quot;.</p>
+<code>b953b70</code>, B49 in the live test of CHG-1347 (1 January 2027), and B50 in the generalisation check of B42 (section 12), at <code>3c7908a</code>. The fixes are in &quot;Open bugs, by how often they affected a user&quot;.</p>
 <div class="wide"><table class="cards">
 <thead>
 <tr>
@@ -1722,6 +1732,13 @@ the live test of the B2 fix (CHG-1328); theirs are for <code>3bf9de8</code>. B48
 <td data-l="Evidence">&quot;</td>
 <td data-l="Where">4 (sabse kam sukha)</td>
 </tr>
+<tr>
+<td data-l="ID" class="key">B50</td>
+<td data-l="Severity">Medium</td>
+<td data-l="Problem">The SPI drought counts look unchanged in many districts, because they are rounded to one decimal. The B42 fix covers only the unit &quot;ratio&quot;</td>
+<td data-l="Evidence">Most districts have fewer than one rainfall drought episode a year. For 2040-2060 under intermediate emissions, 248 of 749 districts show no change in 3-month episodes; with two decimals 28 would. Only 11 different values appear across India. 6-month episodes: 183 of 784 (17); 12-month: 79 (5); months in 3-month drought: 75 (9). Bagalkote goes from 0.75 to 0.66, shown as &quot;0.7 to 0.7&quot;</td>
+<td data-l="Where"><code>operations.py:45</code> (<code>decimals</code>)</td>
+</tr>
 </tbody>
 </table></div>
 <p><strong>Known bugs that are larger than first written</strong></p>
@@ -1738,5 +1755,80 @@ section 3.4 hold once the bands are ready.</li>
 stayed at 1. The new one was refused for the years &quot;1995-2014&quot;, which the B6 fix now accepts. The code tested then differed
 slightly from the code committed. Two more chats on the committed code went well: each reply said what was missing, and the
 next turn looked it up.</p>
+<h2 id="12-generalisation-checks-written-after-the">12. Generalisation checks written after the fix (1 January 2027)</h2>
+<p>Three fixes went in without the written check that AE-36 asks for: the list limits of B17 (CHG-1332), the ten-place limit
+(CHG-1335) and two decimals for ratios (CHG-1344, B42). The checks below were written afterwards, from the recorded live runs
+and one new count, so the verdicts rest on results, not on a forecast. The runs are in
+<code>D:\projects\irt_n2_phase0\runs\u3_b17_b48_20261231\</code> and <code>D:\projects\irt_n2_phase0\runs\b42_aridity_20261231\</code>. The count is
+on the published data of 1 January 2027, at <code>3c7908a</code>.</p>
+<h3 id="b17-the-list-limits-in-the">B17: the list limits in the tool definitions (CHG-1332)</h3>
+<p><strong>Change.</strong> The limits that recorded calls broke are in the tool definitions: at most five places (ten since CHG-1335) and four
+measures in a comparison, at least two conditions in a screen, at most two measures in a write-up, and a ranking limit of 20. <code>models_agree</code> takes only true or
+false; before, the text &quot;false&quot; switched it on. <code>screen_places</code> accepts a district for its blocks, as its description said.</p>
+<p><strong>Fact or meaning?</strong> Fact. Each rule is a count, a type or a level. Nothing is read from the user's words, and no prompt rule
+changed.</p>
+<p><strong>Counter-examples.</strong></p>
+<ol>
+<li>The model ignores a limit in a tool definition. The model server does not enforce it, so the code still checks every limit,
+and the model gets the same refusal as before. Nothing is worse than before.</li>
+<li>The text &quot;true&quot; for <code>models_agree</code>. It is refused like &quot;false&quot;, and the model sends it again as true or false.</li>
+<li>More places than the limit. See the ten-place check below.</li>
+<li>A limit that is in the definition and still broken, because the user asked for more: a board note on three measures. On the
+new code both models sent three, were refused, and wrote a note on two that says where the third is. On the old code inkling
+wrote the three in prose instead of a note.</li>
+<li>A block given to <code>screen_places</code> for a district's blocks. Unchanged: it is still refused with the reason.</li>
+</ol>
+<p><strong>Prompted by</strong> 90 recorded turns in 75 chats that hit a limit (section 10 counts). <strong>Measured on</strong> the 27 recorded turns that hit
+one, asked again on Qwen (22 still did on the old code, 10 on the new), and 13 new turns per model that are not in the
+recordings, old code against new. On inkling, new turns that hit a limit fell from 1 to 0 and replies lost from 1 to 0. On Qwen
+both were 0 before and after.</p>
+<p><strong>Verdict.</strong> Generalises: one rule per count or type, for every place, measure and phrasing. What remained was the limit of five
+places, which the next check is about.</p>
+<h3 id="the-ten-place-limit-chg-1335">The ten-place limit (CHG-1335)</h3>
+<p><strong>Change.</strong> A comparison takes ten places instead of five. When a result of many places and measures is longer than 16,000
+characters, the gaps between places are left out and the values kept, and a line says so. More than five places are shown one
+per row.</p>
+<p><strong>Fact or meaning?</strong> Fact: a count and a length.</p>
+<p><strong>Counter-examples.</strong></p>
+<ol>
+<li>Twelve places (&quot;Pune, Nashik, ... Wardha&quot;). Qwen sent twelve, was refused with &quot;split them into groups&quot;, and answered all
+twelve in two comparisons (10 and 2). inkling asked which hot-night measure was meant, which is a fair question.</li>
+<li>Ten places, two measures and 1990-2010 (&quot;Jaipur, Jodhpur, ... Nagaur&quot;). Both models compared all ten in one call. A next
+question, &quot;which of them changes most&quot;, was answered from those values on both models.</li>
+<li>Eight places named in Hinglish (&quot;Gaya, Nalanda, ... Buxar&quot;). Both models compared all eight.</li>
+<li>The longest result, ten places on four measures with 1990-2010, is 18,000 to 21,500 characters. It loses its gaps, keeps
+its values and fits. A gap between two named places can still be asked for with fewer places.</li>
+<li>Five places or fewer: a column per place, as before.</li>
+</ol>
+<p><strong>Prompted by</strong> the 6 recorded turns in which the user named seven places and both models sent seven, whatever the limit said.
+<strong>Measured on</strong> those 6 turns and on four new chats written for the check (seven, ten, eight and twelve places), two runs per
+model. No place was refused over the number, and no reply was lost.</p>
+<p><strong>Verdict.</strong> Generalises: a count, with no list of places or phrases. More than ten places is split by the model, not by
+the code; it did so in the one test.</p>
+<h3 id="b42-two-decimals-for-ratios-chg">B42: two decimals for ratios (CHG-1344)</h3>
+<p><strong>Change.</strong> A value whose unit is &quot;ratio&quot; is shown, ranked, compared and checked with two decimals. Every other unit keeps one.</p>
+<p><strong>Fact or meaning?</strong> Fact: the unit comes from the metric registry.</p>
+<p><strong>Counter-examples.</strong></p>
+<ol>
+<li>The other ratio measure, the year-to-year variability of very wet days. It also gets two decimals. 51 of 784 districts show no
+change.</li>
+<li>Temperatures, rainfall in mm and most day counts. One decimal hides nothing: no change is shown only where the value really
+is the same, mostly zero days in both periods. Cold days at or below 15 °C show no change in 444 of 784 districts, and in 250
+with two decimals.</li>
+<li>A tie in a ranking. The nine Telangana districts tied at &quot;0.5&quot; now have an order. On both models the reply names the five
+driest, instead of nine.</li>
+<li>A reply that writes 0.6 for 0.60. It passes the number check, as the live runs showed.</li>
+<li><strong>The SPI drought counts, which are not ratios. Here the rule is too narrow.</strong> Rainfall drought episodes are counted per year,
+and most districts have fewer than one. At one decimal, 248 of 749 districts show no change in 3-month episodes by 2040-2060,
+and only 11 different values appear across India. With two decimals, 28 would show no change. Bagalkote goes from 0.75 to 0.66
+episodes a year, a fall of 12%, shown as &quot;0.7 to 0.7&quot;. 6-month and 12-month episodes and months in drought have the same
+fault (183, 79 and 75 districts). This is B50.</li>
+</ol>
+<p><strong>Prompted by</strong> B42: the aridity ratio of 429 of 783 districts showed no change. <strong>Measured on</strong> five new chats that are not in the
+recordings, old code against new, both models. Satna was &quot;neither drier nor wetter&quot; and is now &quot;slightly wetter, 0.60 to 0.62&quot;.
+Anantapur and Kurnool were &quot;the same&quot;, and Anantapur is now the drier one. A screen of Karnataka finds the same 19 districts. No
+refusal was added; one inkling reply was sent back once and then shown.</p>
+<p><strong>Verdict.</strong> Right for ratios, but narrower than the fault. The fault is small values shown with too few decimals, and the rule
+is keyed on one unit. B50 needs its own check before it is fixed.</p>
 </main>
 <a class="up" href="#sections">Sections</a></body></html>
