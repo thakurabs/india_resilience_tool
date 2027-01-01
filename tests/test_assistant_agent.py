@@ -1187,7 +1187,9 @@ def test_rank_places_pools_several_areas_into_one_ranking(bundle: Path) -> None:
     values = [r["value"] for r in districts.result.rows]
     assert values == sorted(values, reverse=True)
     run = lambda **a: agent.run_tool("rank_places", {"measure": SLUG, **a})  # noqa: E731
-    assert "is a district" in run(areas=["Nagpur", "Wardha"]).error
+    # CHG-1347 (review B43): at level district, listed districts are ranked against each other, all of them by default.
+    named = run(areas=["Nagpur", "Wardha"])
+    assert named.error is None and [r["district"] for r in named.result.rows] == ["Wardha", "Nagpur"]
     assert "not both" in run(area="Alpha", areas=["Beta"]).error
     assert "Options:" in run(areas=["Nagpurr", "Wardha"], level="block").error  # a misspelt district: options
     assert any("as Beta" in line for line in run(areas=["Alpha", "Betaa"]).pass_on)  # states as for one area
@@ -2106,7 +2108,7 @@ def test_a_ranking_area_may_be_a_district_id(bundle: Path) -> None:
     block = agent.run_tool("rank_places", {"measure": SLUG, "area": "alpha|nagpur|n1", "level": "block"}).error
     assert block == ("N1 block, Nagpur district, Alpha is a block, not an area to rank in: give its district "
                      "(Nagpur) or state (Alpha) as area.")
-    assert "is a district: to rank inside it use level block" in agent.run_tool(
+    assert "is a district: to rank its blocks use level block; to rank named districts against each other" in agent.run_tool(
         "rank_places", {"measure": SLUG, "area": "alpha|nagpur"}).error
 
 
@@ -3001,7 +3003,7 @@ def test_the_cutoffs_of_a_screen_that_cannot_run_are_still_the_users(bundle: Pat
 # ----- CHG-1324: a reply that fails twice is shown without the parts that fail ----------------------------------------
 def _failing_twice(bundle: Path, reply: str, *, tools: bool = True):
     """(answer, agent) for a turn whose draft and rewrite are both ``reply``: after Nagpur's profile (50 -> 80 days) and
-    the ranking of Alpha (Akola 120, Wardha 110, Nagpur 100), or with no tool result."""
+    the ranking of Alpha (published: Akola 100, Wardha 90, Nagpur 80; model values 120, 110, 100), or with no tool result."""
     results = make_reply(tool_calls=[_call("place_profile", place="Nagpur"),
                                      _call("rank_places", measure=SLUG, area="Alpha")])
     agent, _ = _agent(bundle, [*([results] if tools else []), reply, reply])
@@ -3037,9 +3039,9 @@ def test_a_table_or_ranking_with_a_wrong_row_goes_whole_with_its_lead(bundle: Pa
 
 def test_the_code_findings_stand_in_for_an_opening_that_fails(bundle: Path) -> None:
     # Live: "11 of 49 districts exceed 180 days" was refused; "Those 11 are: ..." after it was right and worth showing.
-    rest = "Akola has 120 days, Wardha 110 and Nagpur 100, all of them projections from climate models."
+    rest = "Akola has 100 days, Wardha 90 and Nagpur 80, all of them projections from climate models."
     findings = ("For Nagpur, Alpha, 4 of 4 headline hazards have published values. Values rise for Daytime heat, "
-                "Drought, Outdoor heat stress.\n\n**Akola (Alpha)** leads at 120 days/year. 3 of 3 published districts "
+                "Drought, Outdoor heat stress.\n\n**Akola (Alpha)** leads at 100 days/year. 3 of 3 published districts "
                 "had values.")
     answer, agent = _failing_twice(bundle, "**Heat in Alpha**\n\nNamaste. Nagpur will have 999 hot days by then. "
                                            f"{rest}")
@@ -3069,20 +3071,20 @@ def test_a_reply_that_loses_most_of_its_words_gives_way_to_the_code_findings(bun
 
 def test_code_gives_a_result_whose_values_were_all_left_out(bundle: Path) -> None:
     # Live, sea level "in feet": both lines with values went ("296.2 mm (~0.97 ft)") and the reply had none left.
-    opening = "Extreme heat days in Nagpur rise from 50 to 80 days, as the climate models project them."
-    answer, agent = _failing_twice(bundle, f"{opening} In Alpha the top is 120 days, or 17.1 weeks.")
-    assert _shown(answer).startswith(f"{opening}\n\nFrom IRT's data:\n\n**Akola (Alpha)** leads at 120 days/year.")
+    opening = "Extreme heat days in Nagpur rise from 50 days, as the climate models project them."  # no ranking value
+    answer, agent = _failing_twice(bundle, f"{opening} In Alpha the top is 100 days, or 14.3 weeks.")
+    assert _shown(answer).startswith(f"{opening}\n\nFrom IRT's data:\n\n**Akola (Alpha)** leads at 100 days/year.")
     assert agent.messages[-1]["content"] == _shown(answer)
     # Nagpur's own values are still in the text, so that finding is not repeated.
     assert "headline hazards" not in _shown(answer)
 
 
 def test_a_number_that_failed_beside_its_place_cannot_pass_once_the_place_is_cut(bundle: Path) -> None:
-    # 120 is Akola's value. Read alone, the last sentence names no place and passes.
+    # 120 is Akola's model value in the ranking (CHG-1347: its published value, 100, is also Nagpur's model value). Read alone, the last sentence names no place and passes.
     answer, _ = _failing_twice(bundle, "All the models show more hot days for this district and the state around it. "
                                        "Nagpur has 999 hot days. The highest value there is 120 days.")
     assert _shown(answer) == ("All the models show more hot days for this district and the state around it.\n\n"
-                              "From IRT's data:\n\n**Akola (Alpha)** leads at 120 days/year. 3 of 3 published "
+                              "From IRT's data:\n\n**Akola (Alpha)** leads at 100 days/year. 3 of 3 published "
                               "districts had values.")
 
 
@@ -3636,3 +3638,68 @@ def test_write_ups_and_charts_give_a_ratio_two_decimals() -> None:
     assert "the same, to two decimals, at both places" in same
     assert _number(0.619, "ratio") == "0.62" and _number(80.04, "days") == "80.0"
     assert _label_units("Aridity (ratio)") == "ratio" and _label_units("Hot days (days/year)") == ""
+
+
+# CHG-1347 (review B3, rulings 2026-12-29 and 2027-01-01; review B43).
+
+def test_a_ranking_orders_places_by_their_published_value(bundle: Path) -> None:
+    # B3: the ranking gave Akola 120, the median of the models complete in every place, where every other tool gives the
+    # published 100. Each place's range comes from its own models; the agreement line needs 10 models in every place.
+    agent, _ = _agent(bundle, [])
+    out = agent.run_tool("rank_places", {"measure": SLUG, "area": "Alpha", "limit": 2})
+    rows = {r["district"]: r for r in out.result.rows}
+    assert [r["district"] for r in out.result.rows] == ["Akola", "Wardha"] and rows["Akola"]["value"] == 100.0
+    compared = agent.run_tool("compare_places", {"places": ["alpha|akola", "Wardha"], "measures": [SLUG]})
+    assert compared.result.rows[0]["Akola, Alpha"] == rows["Akola"]["value"]
+    assert rows["Akola"]["Model minimum"] == 120.0 and out.payload["statistic"] == "median"
+    assert "Models selecting this place" not in out.payload["columns"] and "models_in_rank" not in out.result.coverage
+    assert any(n.startswith("Each place's model range comes from its own") for n in out.payload["notes"])
+    assert "Median across models" not in out.result.title
+    agent.take(out)
+    assert agent.problems("Akola leads Alpha with 100 days at or above 35 °C.", [out])[0] == []
+
+
+def test_named_districts_are_ranked_against_each_other(bundle: Path) -> None:
+    # B43: 32 recorded calls asked to rank districts the user named and were refused ("to rank inside districts use
+    # level block"); the models then ordered the list themselves, once 58.2 above 58.7.
+    agent, _ = _agent(bundle, [])
+    run = lambda **a: agent.run_tool("rank_places", {"measure": SLUG, **a})  # noqa: E731
+    named = run(areas=["Nagpur", "alpha|akola", "Wardha"], level="district")
+    assert named.error is None and [r["district"] for r in named.result.rows] == ["Akola", "Wardha", "Nagpur"]
+    assert named.plan.limit == 3 and "the named districts" in named.result.title  # all of them without a limit
+    assert [r["district"] for r in run(areas=["Nagpur", "Wardha", "alpha|akola"], limit=1).result.rows] == ["Akola"]
+    mixed = run(areas=["Beta", "Nagpur"], level="district", limit=10)
+    assert {(r["district"], r["state"]) for r in mixed.result.rows} == {("Akola", "Beta"), ("Kota", "Beta"),
+                                                                       ("Nagpur", "Alpha")}
+    one = run(area="Nagpur").error
+    assert "to rank named districts against each other, give them all in areas" in one
+    screened = agent.run_tool("screen_places", {"area": "Nagpur", "level": "district", "conditions": [
+        {"measure": SLUG, "comparator": ">=", "value": 1}, {"measure": FLOOD, "comparator": ">=", "value": 1}]})
+    assert "use level block" in screened.error  # screens keep their rule
+
+
+def test_a_ranking_chart_survives_a_value_outside_its_model_range(tmp_path: Path) -> None:
+    # CHG-1347: the range comes from each place's own models, and a published value can lie outside it (block aridity still
+    # holds the two excluded models); a negative whisker stopped the image.
+    pytest.importorskip("matplotlib")
+    from india_resilience_tool.assistant.chart_image import save_chart
+    from india_resilience_tool.assistant.charts import ChartSpec, Panel, Series
+    panel = Panel("Hot days (days)", "days", ("A", "B"), (Series("Hot days", (100.0, 90.0), (120.0, 80.0), (130.0, 95.0)),))
+    assert save_chart(ChartSpec("rank", "t", (panel,), (), "x"), tmp_path, "png").stat().st_size > 1000
+
+
+@pytest.mark.skipif(__import__("os").environ.get("IRT_GUARDRAIL_REPLAY") != "1",
+                    reason="needs the published bundle: set IRT_GUARDRAIL_REPLAY=1 (the pre-push hook does)")
+def test_every_ranked_value_is_the_published_value() -> None:
+    # B3 regression guard: in Arunachal Pradesh a ranking rested on 2 models (Anjaw 1.3 where 0.8 is published).
+    import pandas as pd
+
+    from india_resilience_tool.assistant.agent import ToolAgent
+    agent = ToolAgent(Assistant(ScriptedModel([]), interface="replay", warm_up=False, read_clarity=False))
+    for measure in ("txge35_extreme_heat_days", "spi6_count_events_lt_minus1", "aridity_index_p_over_pet"):
+        out = agent.run_tool("rank_places", {"measure": measure, "area": "Arunachal Pradesh", "limit": 20})
+        entry = agent.catalogue[measure]
+        master = agent.assistant.reader.master(measure, "Arunachal Pradesh").set_index("district")
+        published = pd.to_numeric(master[entry.column("ssp245", "2040-2060", "median")])
+        for row in out.result.rows:
+            assert row["value"] == round(float(published[row["district"]]), 2 if entry.units == "ratio" else 1), row

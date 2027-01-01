@@ -2506,7 +2506,7 @@ class ToolAgent:
         if level not in ("district", "block"):
             return self._error("rank_places", arguments, "level must be district or block.")
         try:
-            limit = int(arguments.get("limit") or 5)
+            limit = int(arguments.get("limit") or self._named_district_count(arguments, level) or 5)
         except (TypeError, ValueError):
             return self._error("rank_places", arguments, "limit must be a whole number.")
         if not 1 <= limit <= MAX_RANK_LIMIT:
@@ -2528,7 +2528,7 @@ class ToolAgent:
             if len(items) > 1:
                 areas, notes, problems = [], [], []
                 for item in items:
-                    resolved = self._rank_area(item, level)
+                    resolved = self._rank_area(item, level, ranked_itself=True)
                     if isinstance(resolved, str):
                         problems.append(resolved)
                     else:
@@ -2570,8 +2570,9 @@ class ToolAgent:
                     return self._error("rank_places", arguments, message)
                 note = self._reading_note(matches[0])
                 if level != "block":
-                    return self._error("rank_places", arguments, f"{matches[0].label} is a district: to rank inside "
-                                                                 "it use level block.")
+                    return self._error("rank_places", arguments, f"{matches[0].label} is a district: to rank its "
+                                                                 "blocks use level block; to rank named districts against "
+                                                                 "each other, give them all in areas.")
                 spec["places"] = [self._spec_place(matches[0])]
         elif level == "block":
             return self._error("rank_places", arguments, "A block ranking needs a state or a district as area.")
@@ -2606,6 +2607,17 @@ class ToolAgent:
         return [{"id": other, "name": self.catalogue[other].name, "how_it_differs": how}
                 for other, how in ordered[:MAX_RELATED]]
 
+    def _named_district_count(self, arguments: dict[str, Any], level: str) -> Optional[int]:
+        """How many districts a district ranking names in ``areas`` when it names nothing else, so that without a limit
+        every one of them is listed (CHG-1347, review B43); None otherwise. Only ids and exact published names count."""
+        items = arguments.get("areas")
+        if level != "district" or not isinstance(items, list) or len(items) < 2:
+            return None
+        named = [str(a).strip() for a in items if str(a).strip()]
+        if any(self._state(a) is not None or len(self._area_districts(a)[0]) != 1 for a in named):
+            return None
+        return min(len(dict.fromkeys(a.casefold() for a in named)), MAX_RANK_LIMIT)
+
     def _area_districts(self, area: str) -> tuple[Any, list[dict[str, str]]]:
         """(districts matching a ranking area, options), or (an error, []) for a block id (CHG-1261).
 
@@ -2622,10 +2634,11 @@ class ToolAgent:
                     f"state ({block.state}) as area."), []
         return self._matches(area, None, "district")
 
-    def _rank_area(self, area: str, level: str) -> Any:
+    def _rank_area(self, area: str, level: str, *, ranked_itself: bool = False) -> Any:
         """One area of a pooled ranking (CHG-1230): ((state, district key or None), reading note), or an error.
 
-        A state ranks its districts or blocks; a district ranks its blocks (level block only). Names resolve as
+        A state ranks its districts or blocks; a district ranks its blocks, or at level district is ranked itself with
+        the other listed districts (CHG-1347, review B43: 32 recorded calls asked for that and were refused). Names resolve as
         for one area: exact published names, spelling matches returned as options, never used (CHG-1206).
         """
         state = self._state(area)
@@ -2637,7 +2650,7 @@ class ToolAgent:
         if isinstance(matches, str):
             return matches
         if len(matches) == 1:
-            if level != "block":
+            if level != "block" and not ranked_itself:  # a screen at district level, or one ranking area
                 return f"{matches[0].label} is a district: to rank inside districts use level block."
             return (matches[0].state, matches[0].key), self._reading_note(matches[0])
         if matches:

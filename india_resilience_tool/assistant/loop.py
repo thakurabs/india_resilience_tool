@@ -108,6 +108,9 @@ class Pending:
 
 #: Earlier replies kept in a clarification chain; older ones drop off so the prompt stays bounded (CHG-1175).
 MAX_CHAIN_REPLIES = 6
+#: CHG-1347 (review B3, user 2027-01-01): the fewest models that must cover every ranked place before a ranking says how many
+#: models agree with its list; with fewer the line could rest on two or three models.
+AGREEMENT_MIN_MODELS = 10
 
 
 @dataclass
@@ -1402,7 +1405,7 @@ class Assistant:
                                     future_only_notes=FUTURE_ONLY_NOTES)
 
     def _rank(self, plan: Plan) -> ops.OperationResult:
-        """Rank one metric; median across a common model cohort where coverage permits (CHG-0989)."""
+        """Rank one metric on its published value; each place's model range from its own models (CHG-1347)."""
         metric, level, state = plan.metric, plan.level, plan.state
         if level == "block":
             metric = self.block_catalogue.get(metric.slug)
@@ -1420,14 +1423,17 @@ class Assistant:
             parts = []
             for area_state in states:
                 part = self.reader.master(metric.slug, area_state, level=level)
-                prefixes = tuple(f"{d}|" for s_, d in areas if s_ == area_state and d)
+                named = [d for s_, d in areas if s_ == area_state and d]
                 whole = any(s_ == area_state and not d for s_, d in areas)
-                if prefixes and not whole:
-                    part = part[part[key].astype(str).str.startswith(prefixes)]
+                if named and not whole:
+                    # A district ranks its blocks; at district level it is ranked itself (CHG-1347, review B43).
+                    part = part[part[key].astype(str).isin(named) if level == "district"
+                                else part[key].astype(str).str.startswith(tuple(f"{d}|" for d in named))]
                 parts.append(part)
             frame = pd.concat(parts, ignore_index=True)
             frame = frame.drop_duplicates(subset=[key])
-            scope = f"{level}s in " + ", ".join(self._area_label(a) for a in areas)
+            scope = ("the named districts" if level == "district" and all(d for _, d in areas)
+                     else f"{level}s in " + ", ".join(self._area_label(a) for a in areas))
             if frame.empty:
                 raise ValueError("No published places in these areas")
         else:
@@ -1467,52 +1473,52 @@ class Assistant:
                                                    scenario=plan.scenario, period=plan.period)
             except (KeyError, ValueError, OSError):
                 pass
-        # CHG-1275: a mean the user asked for (or the model passed for them) ranks on the published mean column.
-        explicitly_mean = plan.statistic == "mean" and plan.origins.get("statistic") is not None \
-            and plan.origins["statistic"].origin != DEFAULT
+        # CHG-1347 (review B3, rulings 2026-12-29 and 2027-01-01): places are ordered by their published value, which every
+        # other tool shows. Before, a median over the models complete in every ranked place was ranked: it could rest on 2
+        # models and differed from the published value in 181 of 1,529 rankings of a state's districts (31 December).
         published = frame.loc[np.isfinite(pd.to_numeric(frame[column], errors="coerce")), key]
-        rank_panel = panel.reindex(published).dropna(axis=1)
-        use_median = not explicitly_mean and len(rank_panel.columns) >= 2 and len(rank_panel) > 0
+        own = panel.reindex(published)  # each place's own models; a model missing a place is blank there
+        counts = own.notna().sum(axis=1)
         details: dict[str, str] = {}
-        rank_column = column
-        if use_median:
-            rank_column = "_model_median"
-            frame[rank_column] = frame[key].map(rank_panel.median(axis=1))
-            for name, values in (("_model_low", rank_panel.min(axis=1)), ("_model_high", rank_panel.max(axis=1))):
+        if len(own.columns) and int(counts.max()) >= 2:
+            ranged = own[counts >= 2]
+            for name, values in (("_model_low", ranged.min(axis=1)), ("_model_high", ranged.max(axis=1))):
                 frame[name] = frame[key].map(values.round(ops.decimals(units)))
             details = {"_model_low": "Model minimum", "_model_high": "Model maximum"}
-        result = ops.rank(frame, rank_column, limit=plan.limit, higher_is_worse=metric.higher_is_worse,
+        result = ops.rank(frame, column, limit=plan.limit, higher_is_worse=metric.higher_is_worse,
                           label=metric.name, units=units, scope_label=scope, details=details, level=level,
                           include_keys=True)
-        plan.computed_statistic = "median across models" if use_median else plan.statistic
-        if use_median and (plan.scope_district or (areas and level == "block")):
+        plan.computed_statistic = plan.statistic
+        if details and (plan.scope_district or (areas and level == "block")):
             # Ranking honesty (approved in the district briefing template, 2026-12-08): compare how far apart the
             # blocks the question is about are (the top N shown, at least two) with how far the models disagree
             # about a single block. All blocks would let one outlier hide a close race at the top (Cuttack).
-            values = pd.to_numeric(frame[rank_column], errors="coerce").dropna()
+            values = pd.to_numeric(frame[column], errors="coerce").dropna()
             top = values.sort_values(ascending=not metric.higher_is_worse).head(max(plan.limit, 2))
             widths = (frame["_model_high"] - frame["_model_low"]).dropna()
             if len(top) >= 2 and len(widths):
                 result.facts["block_spread"] = round(float(top.max() - top.min()), ops.decimals(units))
                 result.facts["block_spread_count"] = int(len(top))
                 result.facts["typical_model_range"] = round(float(widths.median()), ops.decimals(units))
-        if use_median:
-            result.title += " · Median across models"
-            result.coverage["models_in_rank"] = len(rank_panel.columns)
-            result.method = ("Ranks the median of complete per-model period averages on common model coverage. "
-                             f"Ties are equal at {ops.decimals_words(units)}.")
-            result.notes.append(f"Median and range use the same {len(rank_panel.columns)} models in every ranked place.")
-            if result.coverage["units_with_values"] > plan.limit:
+        result.notes.append(f"Ranking uses the published ensemble {plan.statistic}.")
+        if details:
+            shown = counts.reindex(result.facts["selected_keys"]).dropna().astype(int)
+            low, high = (int(shown.min()), int(shown.max())) if len(shown) else (0, 0)
+            result.method += (" Model minimum and maximum: each place's own climate models with every year of the "
+                              "period.")
+            result.notes.append(f"Each place's model range comes from its own {high} climate models." if low == high else
+                                f"Each place's model range comes from its own climate models, {low} to {high} of them.")
+            common = own.dropna(axis=1)  # models with a value in every ranked place
+            if result.coverage["units_with_values"] > plan.limit and len(common.columns) >= AGREEMENT_MIN_MODELS:
                 stability = ops.model_cutoff_membership(
-                    rank_panel, selected=result.facts["selected_keys"], candidates=len(rank_panel),
+                    common, selected=result.facts["selected_keys"], candidates=len(common),
                     limit=plan.limit, highest_first=metric.higher_is_worse, units=units)
                 result.coverage["shortlist_stability"] = stability
+                result.coverage["models_in_rank"] = len(common.columns)
                 if stability.get("variable_membership"):
                     result.columns.append("Models selecting this place")
                     for row, unit in zip(result.rows, result.facts["selected_keys"]):
                         row["Models selecting this place"] = stability["selected_model_counts"].get(unit)
-        else:
-            result.notes.append(f"Ranking uses the published ensemble {plan.statistic}.")
         return result
 
     def _area_label(self, area: tuple[str, Optional[str]]) -> str:

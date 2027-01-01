@@ -98,7 +98,7 @@ def _ranked(ax: Any, panel: Panel, palette: list) -> None:
     if series.low is not None and series.high is not None:
         for i, (value, lo, hi) in enumerate(zip(series.values, series.low, series.high)):
             if value is not None and lo is not None and hi is not None:
-                ax.errorbar(value, i, xerr=[[value - lo], [hi - value]], fmt="none", ecolor="0.3", capsize=3,
+                ax.errorbar(value, i, xerr=[[max(0.0, value - lo)], [max(0.0, hi - value)]], fmt="none", ecolor="0.3", capsize=3,
                             linewidth=1)
     for i, value in enumerate(series.values):
         if value is not None:  # past the whisker, so the label and the whisker do not overlap

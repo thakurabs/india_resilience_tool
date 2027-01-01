@@ -505,7 +505,9 @@ give the model the same % change and multiple, and a comparison also gives how f
 (`differences`: the difference, and for amounts and counts the multiple; nothing is divided by a value under 0.5); the
 tables users see keep their columns, and a reply may name the year that a year and a number of years in the user's words
 add up to ("thirty years from 2028": 2058); CHG-1344: a measure published as a ratio (aridity) is shown, ranked and
-checked with two decimals, every other measure with one; CHG-1269: data results carry
+checked with two decimals, every other measure with one; CHG-1347: `rank_places` orders places by the published value,
+each place's model range from its own models, the count of models agreeing with a list only when at least 10 models
+cover every place, and with level district `areas` ranks the listed districts themselves; CHG-1269: data results carry
 `related_measures` for the model only, from the metric cards' related pairs, other hazard families first, with two
 new card links (heavy-rain measures to the river-flood snapshot, days at or above 35 °C to heatwave days): the item 12
 measure check found the flood snapshot unmentioned in 4 of 5 PD-11 runs); CHG-1270: the measure cards for the
