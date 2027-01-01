@@ -75,7 +75,7 @@ fix. B48 was found while counting. Later that day U3 and B48 were fixed and B17 
 <p><strong>Checked for generalisation on 1 January 2027.</strong> Three fixes had gone in without the written AE-36 check: the B17 list limits,
 the ten-place limit and B42. Section 12 gives the checks. The first two generalise. The B42 rule is right for ratios but misses
 the SPI drought counts, which have the same fault: that is B50. From B36 on, each fix's check is written before the code
-and completed with its results in section 12. B36 was fixed the same day (CHG-1349).</p>
+and completed with its results in section 12. B36 was fixed the same day (CHG-1349), and B40 in part (CHG-1350).</p>
 <h2 id="fixed-so-far">Fixed so far</h2>
 <div class="wide"><table class="cards">
 <thead>
@@ -152,6 +152,12 @@ and completed with its results in section 12. B36 was fixed the same day (CHG-13
 <td data-l="What was wrong">A screen of 75 places or fewer listed its matches in the order of state names, while its chart started with the place furthest past the first cutoff, and the chart said &quot;N more in the table&quot; when the table showed ten</td>
 <td data-l="Now">Every screen lists its matches furthest past the first cutoff first, in the user's table, the model's table and the chart, and the chart says how many more meet every cutoff. Of 138 recorded screens with a chart, 95 started differently and now none does. In new chats both models list the most extreme places first, and Qwen answered &quot;which is furthest past the cutoff&quot; without another call</td>
 <td data-l="Change">CHG-1349 (Ask IRT), in the commit that added this row</td>
+</tr>
+<tr>
+<td data-l="Item" class="key">B40, in part</td>
+<td data-l="What was wrong">&quot;121.2 days/year in 1990-2010 → 128.8 days/year&quot; was refused: 1990 and 2010 were read as days</td>
+<td data-l="Now">A published period is never read as a value. It catches exactly the same planted errors as before, on both sets. No recorded reply had this form; it was seen in the live test of CHG-1324. Still open: see the list below and section 12</td>
+<td data-l="Change">CHG-1350 (Ask IRT), in the commit that added this row</td>
 </tr>
 <tr>
 <td data-l="Item" class="key">B46</td>
@@ -232,9 +238,9 @@ the generalisation check (AE-36) first.</p>
 <tr>
 <td data-l="" class="key">2</td>
 <td data-l="Bug" class="key">B40</td>
-<td data-l="What goes wrong">The number check still refuses a few correct numbers: the user's own cutoff beside a ranking (&quot;11 districts exceed 180 days&quot;), a published cutoff in other words (&quot;30 °C ya usse zyada ke din&quot;), and a period in front of an arrow (&quot;in 1990-2010 → 38.0 days&quot;)</td>
-<td data-l="How often"><strong>26 turns</strong> in 24 chats; in four of them the number was an example the model offered (&quot;at least 300 days&quot;). Each costs a rewrite. Since CHG-1324 only the sentence is lost, not the reply</td>
-<td data-l="Possible fix">Read a period in front of an arrow as a period. For the cutoffs, decide together with B33, which is the opposite fault: a cutoff that passes for any place</td>
+<td data-l="What goes wrong">The number check refuses the user's own cutoff beside a ranking (&quot;11 districts exceed 180 days&quot;). The period before an arrow is fixed (CHG-1350)</td>
+<td data-l="How often"><strong>26 turns</strong> in 24 chats were counted on 31 December. On the code of 1 January 2027, 22 are still refused, but only a few for this bug: 7 name a measure in other words (a known limit, section 12), 5 hold a rounded number or the model's own sum (BL-0047), 4 a cutoff the model made up (refused by your ruling), 4 are old recordings whose data has changed, 2 name a group or a rank position instead of a place</td>
+<td data-l="Possible fix">Decide together with B33, which is the opposite fault: a cutoff that passes for any place</td>
 </tr>
 <tr>
 <td data-l="" class="key">3</td>
@@ -1667,7 +1673,7 @@ the live test of the B2 fix (CHG-1328); theirs are for <code>3bf9de8</code>. B48
 <td data-l="Severity">Low</td>
 <td data-l="Problem">The number check refuses a few correct numbers that CHG-1320 did not cover</td>
 <td data-l="Evidence">&quot;11 of Rajasthan's 49 published districts exceed 180 days&quot; after the user asked about 180 days; &quot;Hisar mein 30 °C ya usse zyada ke din&quot;; &quot;35.0 days/year in 1990-2010 → 38.0 days/year&quot;, where 1990 and 2010 are read as days</td>
-<td data-l="Where"><code>attribution.py</code>: <code>value_claims</code> (the arrow) and the cutoff rules in <code>attribution_errors</code></td>
+<td data-l="Where"><code>attribution.py</code>: <code>value_claims</code> (the arrow) and the cutoff rules in <code>attribution_errors</code>. The arrow case is fixed (CHG-1350)</td>
 </tr>
 <tr>
 <td data-l="ID" class="key">B41</td>
@@ -1863,5 +1869,37 @@ question on Bihar), both models, old code and new, every reply read. No tool err
 number was sent back once on Qwen (Agra's 144.0 days, in a sentence that called the measure &quot;extreme heat&quot;): that is B40, and the
 rewrite passed. 726 focused tests pass, and the guardrail replay keeps all 329 verdicts.</p>
 <p><strong>Verdict.</strong> Generalises: one ordering rule for every screen, measure and level, with no list of places or phrases.</p>
+<h3 id="b40-the-period-before-an-arrow">B40: the period before an arrow (CHG-1350, written before the code)</h3>
+<p><strong>Change.</strong> Before the check reads numbers written with a unit, it blanks the four published periods (1990-2010, 2020-2040,
+2040-2060, 2060-2080), as it already blanked scenario names. In &quot;121.2 days/year in 1990-2010 → 128.8 days/year&quot;, the chain
+&quot;1990-2010 → 128.8 days&quot; had made 1990 and 2010 days.</p>
+<p><strong>Fact or meaning?</strong> Fact: a published period is never a value. Nothing is read from what a word means.</p>
+<p><strong>Why only this part of B40.</strong> The 26 recorded turns were checked again on today's code first. 22 are still refused, but for
+other reasons: 7 name a measure in other words, 5 hold a rounding or the model's own sum (BL-0047), 4 hold a cutoff the model made
+up, 4 are old recordings, and 2 name a group or a rank position instead of a place. The user's own cutoff beside a ranking is left
+for the decision on B33. &quot;30 °C ya usse zyada ke din&quot; already passes.</p>
+<p><strong>Counter-examples, as written before the code, with what happened.</strong></p>
+<ol>
+<li>A range of values, &quot;60-70 days&quot;: still read as two values with a unit. A test checks it.</li>
+<li>A single year with a unit, &quot;2040 days&quot;: still read and refused. A test checks it.</li>
+<li>A period IRT does not publish, &quot;2030-2050 days&quot;: still read and refused. A test checks it.</li>
+<li>An arrow written &quot;-&gt;&quot; or a dash instead of &quot;→&quot;: the same. A test checks all three.</li>
+<li>The other readers of these numbers (notes and write-up titles): the guardrail replay keeps all 329 verdicts.</li>
+<li>The pairing of a value with its period is separate and unchanged.</li>
+<li>Wrong numbers are still caught: of the 3,102 errors planted in the recordings for B6, the old and the new check catch exactly
+the same ones, in every kind, on both sets.</li>
+</ol>
+<p><strong>Prompted by</strong> the live test of CHG-1324 (&quot;35.0 days/year in 1990-2010 → 38.0 days/year&quot;). <strong>Measured on</strong> every recorded reply
+and draft: none holds a period in a chain that ends in a unit, so the fix changes no recorded verdict (23 texts have a period before
+an arrow, but without a unit after the value). Four new questions that invite arrows, both models, old and new code: neither
+model wrote the failing form, and the replies were the same. 729 focused tests pass.</p>
+<p><strong>Verdict.</strong> Generalises: one rule on four fixed strings that are facts of the data. It is rare: seen once, live.</p>
+<p><strong>Known limit: a measure named in other words.</strong> The check ties each number to the measures its paragraph names, and it knows a
+measure only by IRT's own words. When a paragraph names one measure in IRT's words (&quot;very heavy rain days&quot;) and another in its
+own (&quot;extreme heat&quot;, &quot;river-flood extent&quot;, &quot;bhari baarish ke din&quot;), the numbers of the second are refused, although they are
+right. This was 7 of the 22 turns, and the sent-back draft in the live test of B36. Code cannot decide what &quot;extreme heat&quot; means:
+it could be days at or above 30 °C, at or above 35 °C, or the hottest day. The only safe fix would be a list of everyday names
+per measure that you review, like the list of place names. Left as it is (your decision, 1 January 2027): each case costs one
+rewrite, and since CHG-1324 at most its sentence.</p>
 </main>
 <a class="up" href="#sections">Sections</a></body></html>

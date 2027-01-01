@@ -843,6 +843,18 @@ def test_value_chains_share_the_unit_written_at_their_end() -> None:
                           free=(1990.0, 2010.0)) == []
 
 
+@pytest.mark.parametrize("arrow", ["→", "->", "–"])
+def test_a_published_period_before_an_arrow_is_not_a_value(arrow: str) -> None:
+    # Review B40: "35.0 days/year in 1990-2010 → 38.0 days/year" was refused, 1990 and 2010 read as days.
+    from india_resilience_tool.assistant.attribution import unit_pattern, value_claims
+    text = f"Longest dry spell in Mayurbhanj: 65.6 days/year in 1990-2010 {arrow} 66.4 days/year in 2040-2060."
+    assert _drought_check(text, free=(1990.0, 2010.0, 2040.0, 2060.0)) == []
+    assert [n for _, n, _ in value_claims(text.lower(), unit_pattern(["days"]))] == ["65.6", "66.4"]
+    # Other numbers in a chain keep their unit: a range of values, a single year, a period IRT does not publish.
+    assert _drought_check("Longest dry spell in Mayurbhanj: 60-70 days.", free=()) == ["60", "70"]
+    assert [n for _, n, _ in value_claims("2040 days; 2030-2050 days", unit_pattern(["days"]))] == ["2040", "2030", "2050"]
+
+
 def test_thresholds_pass_only_where_written_as_thresholds() -> None:
     for written in ("Longest 6-month rainfall drought rises.", "The 3/6/12-month rainfall droughts.",
                     "Want the 3-, 6- or 12-month rainfall drought episodes?", "Wettest 5 days of the year rise.",

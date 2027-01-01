@@ -27,7 +27,7 @@ fix. B48 was found while counting. Later that day U3 and B48 were fixed and B17 
 **Checked for generalisation on 1 January 2027.** Three fixes had gone in without the written AE-36 check: the B17 list limits,
 the ten-place limit and B42. Section 12 gives the checks. The first two generalise. The B42 rule is right for ratios but misses
 the SPI drought counts, which have the same fault: that is B50. From B36 on, each fix's check is written before the code
-and completed with its results in section 12. B36 was fixed the same day (CHG-1349).
+and completed with its results in section 12. B36 was fixed the same day (CHG-1349), and B40 in part (CHG-1350).
 
 ## Fixed so far
 
@@ -44,6 +44,7 @@ and completed with its results in section 12. B36 was fixed the same day (CHG-13
 | B17, in part | `screen_places` offered "a district for its blocks" and refused every district. The text "false" switched `models_agree` on. The limits on lists were only described in words | A district is accepted, only true or false is accepted, and the limits the model broke are in the tool definitions. Of 27 recorded turns that hit a limit, asked again on Qwen, 10 still did instead of 22; in 6 of the 10 the user had named seven places. A comparison now takes ten places instead of five, and none of those 6 is refused for it, on either model. Still open: see the list below | CHG-1313, `9f59daa`; CHG-1332 (Ask IRT), `1be227b`; CHG-1335 (Ask IRT), in the commit that changed this row |
 | B32 | Asking whether the climate models agree ended the chat | That ranking has a table and no chart, and an answer that cannot be drawn never ends the chat | CHG-1314, `b7efaa3` |
 | B36 | A screen of 75 places or fewer listed its matches in the order of state names, while its chart started with the place furthest past the first cutoff, and the chart said "N more in the table" when the table showed ten | Every screen lists its matches furthest past the first cutoff first, in the user's table, the model's table and the chart, and the chart says how many more meet every cutoff. Of 138 recorded screens with a chart, 95 started differently and now none does. In new chats both models list the most extreme places first, and Qwen answered "which is furthest past the cutoff" without another call | CHG-1349 (Ask IRT), in the commit that added this row |
+| B40, in part | "121.2 days/year in 1990-2010 → 128.8 days/year" was refused: 1990 and 2010 were read as days | A published period is never read as a value. It catches exactly the same planted errors as before, on both sets. No recorded reply had this form; it was seen in the live test of CHG-1324. Still open: see the list below and section 12 | CHG-1350 (Ask IRT), in the commit that added this row |
 | B46 | Bihar could not be shown as a state, because a block in Uttar Pradesh has the same name. Chandigarh and Lakshadweep, which have one district each, could not be compared or followed over time | The name means the state, and the reply names the block. A state with one district counts as that district in every tool | CHG-1329, as B2 |
 | B47 | Users were told that asking for the mean gives the website's values. For heat and cold it does not, because the website still includes the two faulty models | The text is corrected, and a line under the reply gives the reason when someone asks for the mean. With the corrected text alone, both models still blamed the website's settings | CHG-1329, as B2 |
 | B42 | The aridity ratio looked unchanged almost everywhere, because it was rounded to one decimal | A ratio has two decimals in every tool, chart and note, and the number check follows. On the data of 31 December, 29 of 783 districts show no change for 2040-2060 instead of 429. "Is Satna getting drier or wetter?" was answered with "neither", and is now "slightly wetter, 0.60 to 0.62", on both models | CHG-1344 (Ask IRT), in the commit that added this row |
@@ -82,7 +83,7 @@ the generalisation check (AE-36) first.
 | | Bug | What goes wrong | How often | Possible fix |
 |---|---|---|---|---|
 | 1 | B17 | Too many measures at once are still refused now and then, and so are more than ten places | **90 turns** in 75 chats before the fixes; 31 of them were the limit of five places, now ten. After the first fix, 4 of 27 such turns asked again on Qwen hit another limit | Little is left to gain here. The models first try to rank the named districts, which no tool can do: B43 |
-| 2 | B40 | The number check still refuses a few correct numbers: the user's own cutoff beside a ranking ("11 districts exceed 180 days"), a published cutoff in other words ("30 °C ya usse zyada ke din"), and a period in front of an arrow ("in 1990-2010 → 38.0 days") | **26 turns** in 24 chats; in four of them the number was an example the model offered ("at least 300 days"). Each costs a rewrite. Since CHG-1324 only the sentence is lost, not the reply | Read a period in front of an arrow as a period. For the cutoffs, decide together with B33, which is the opposite fault: a cutoff that passes for any place |
+| 2 | B40 | The number check refuses the user's own cutoff beside a ranking ("11 districts exceed 180 days"). The period before an arrow is fixed (CHG-1350) | **26 turns** in 24 chats were counted on 31 December. On the code of 1 January 2027, 22 are still refused, but only a few for this bug: 7 name a measure in other words (a known limit, section 12), 5 hold a rounded number or the model's own sum (BL-0047), 4 a cutoff the model made up (refused by your ruling), 4 are old recordings whose data has changed, 2 name a group or a rank position instead of a place | Decide together with B33, which is the opposite fault: a cutoff that passes for any place |
 | 3 | B8 | A comparison names one place as highest when several tie, even at zero: "Ernakulam is highest at 0 days/year" | **23 turns** in 16 chats. At least 3 replies repeated it | Name every place that ties, and say so when all are zero. For two blocks of one district, label the model counts with the block names. M4 does both |
 | 4 | BL-0047 | A rounded value is refused: "about 80 days" for 82.3 | **23 turns** in 22 chats. Each costs a rewrite | Accept a rounded value that is written as one ("about", "~", "lagbhag"). This waits for your decision, see below |
 | 5 | B23 | The small print under a reply says that the period was "not in your question", although the user named one, such as 2100 or 2040-2060 | **20 turns** in 20 chats | Say "not chosen for this result", as the lines under the reply already do |
@@ -583,7 +584,7 @@ the live test of the B2 fix (CHG-1328); theirs are for `3bf9de8`. B48 was found 
 | B37 | Low | The limit on a result's length does not limit a whole turn | Six all-India screens (three periods, two scenarios) make 60,259 characters, about 23,000 tokens. With the prompt that is about 28,000 of 32,768: it fits a new chat, not a long one | `agent.py:951` |
 | B38 | Low | One block name finds a longer-named district in another part of the state | Of about 7,000 block names looked up with their own state, 12 begin the name of a longer-named district. In 11 the block lies in that district (Leh, Pauri). Baloda lies in Janjgir-Champa, but the lookup gives Baloda Bazar, with a note that this is the assistant's reading | `agent.py:1054` |
 | B39 | High | A write-up uses intermediate emissions when the model leaves the scenario out, and the tool does not say so | In 5 turns the user had asked for very high emissions or for both. In 3 of them nobody told the user: r6b-PD-11 turn 7, r8b-PD-11 turn 5, r9c-PD-11 turn 8. In 82 of 87 write-ups without a given scenario, nothing says that it was IRT's choice | `agent.py:2464` |
-| B40 | Low | The number check refuses a few correct numbers that CHG-1320 did not cover | "11 of Rajasthan's 49 published districts exceed 180 days" after the user asked about 180 days; "Hisar mein 30 °C ya usse zyada ke din"; "35.0 days/year in 1990-2010 → 38.0 days/year", where 1990 and 2010 are read as days | `attribution.py`: `value_claims` (the arrow) and the cutoff rules in `attribution_errors` |
+| B40 | Low | The number check refuses a few correct numbers that CHG-1320 did not cover | "11 of Rajasthan's 49 published districts exceed 180 days" after the user asked about 180 days; "Hisar mein 30 °C ya usse zyada ke din"; "35.0 days/year in 1990-2010 → 38.0 days/year", where 1990 and 2010 are read as days | `attribution.py`: `value_claims` (the arrow) and the cutoff rules in `attribution_errors`. The arrow case is fixed (CHG-1350) |
 | B41 | Medium | A write-up ignores a ranking it is asked for, without a word. Fixed with B39 | `rank_blocks` was given for 16 written notes and ignored in 14, because the format was not a memo. A memo lost its ranking for the ten districts whose name is used in two states, listed 20 of up to 38 blocks without saying so, and numbered tied blocks 2 and 3 | `agent.py:2581` |
 | B42 | Medium | The aridity ratio looks unchanged almost everywhere, because it is rounded to one decimal | For 2040-2060 under intermediate emissions, 461 of 783 districts show no change; with two decimals 40 would. Satna goes from 0.602 to 0.619, shown as "0.6 → 0.6 (+0.0)" | `operations.py:39`, `:110`. Fixed |
 | B43 | Medium | No tool ranks a list of districts the user names | 32 recorded calls asked for it, in 14 turns. The tool answers "Patna, Bihar is a district: to rank inside districts use level block" | `agent.py:2472` |
@@ -735,3 +736,41 @@ number was sent back once on Qwen (Agra's 144.0 days, in a sentence that called 
 rewrite passed. 726 focused tests pass, and the guardrail replay keeps all 329 verdicts.
 
 **Verdict.** Generalises: one ordering rule for every screen, measure and level, with no list of places or phrases.
+
+### B40: the period before an arrow (CHG-1350, written before the code)
+
+**Change.** Before the check reads numbers written with a unit, it blanks the four published periods (1990-2010, 2020-2040,
+2040-2060, 2060-2080), as it already blanked scenario names. In "121.2 days/year in 1990-2010 → 128.8 days/year", the chain
+"1990-2010 → 128.8 days" had made 1990 and 2010 days.
+
+**Fact or meaning?** Fact: a published period is never a value. Nothing is read from what a word means.
+
+**Why only this part of B40.** The 26 recorded turns were checked again on today's code first. 22 are still refused, but for
+other reasons: 7 name a measure in other words, 5 hold a rounding or the model's own sum (BL-0047), 4 hold a cutoff the model made
+up, 4 are old recordings, and 2 name a group or a rank position instead of a place. The user's own cutoff beside a ranking is left
+for the decision on B33. "30 °C ya usse zyada ke din" already passes.
+
+**Counter-examples, as written before the code, with what happened.**
+1. A range of values, "60-70 days": still read as two values with a unit. A test checks it.
+2. A single year with a unit, "2040 days": still read and refused. A test checks it.
+3. A period IRT does not publish, "2030-2050 days": still read and refused. A test checks it.
+4. An arrow written "->" or a dash instead of "→": the same. A test checks all three.
+5. The other readers of these numbers (notes and write-up titles): the guardrail replay keeps all 329 verdicts.
+6. The pairing of a value with its period is separate and unchanged.
+7. Wrong numbers are still caught: of the 3,102 errors planted in the recordings for B6, the old and the new check catch exactly
+   the same ones, in every kind, on both sets.
+
+**Prompted by** the live test of CHG-1324 ("35.0 days/year in 1990-2010 → 38.0 days/year"). **Measured on** every recorded reply
+and draft: none holds a period in a chain that ends in a unit, so the fix changes no recorded verdict (23 texts have a period before
+an arrow, but without a unit after the value). Four new questions that invite arrows, both models, old and new code: neither
+model wrote the failing form, and the replies were the same. 729 focused tests pass.
+
+**Verdict.** Generalises: one rule on four fixed strings that are facts of the data. It is rare: seen once, live.
+
+**Known limit: a measure named in other words.** The check ties each number to the measures its paragraph names, and it knows a
+measure only by IRT's own words. When a paragraph names one measure in IRT's words ("very heavy rain days") and another in its
+own ("extreme heat", "river-flood extent", "bhari baarish ke din"), the numbers of the second are refused, although they are
+right. This was 7 of the 22 turns, and the sent-back draft in the live test of B36. Code cannot decide what "extreme heat" means:
+it could be days at or above 30 °C, at or above 35 °C, or the hottest day. The only safe fix would be a list of everyday names
+per measure that you review, like the list of place names. Left as it is (your decision, 1 January 2027): each case costs one
+rewrite, and since CHG-1324 at most its sentence.

@@ -606,7 +606,8 @@ other place's value. Numbers the user wrote in words, the cutoffs of a screen th
 the reference years in a profile's notes and sections of the Technical Guidance Note ("§5.1") are read as what they are.
 "8.5 °C" passes only when the user wrote 8.5 apart from the scenario's name. Numbers the model calculates or rounds
 loosely ("over 260 days") are still refused, and a number written with a decimal no longer passes as a rounded whole
-number (97.0 for 96.5).
+number (97.0 for 96.5). A published period is never read as a value: in "121.2 days in 1990-2010 → 128.8 days" the years are
+not days (CHG-1350, review B40).
 
 ### How it answers (CHG-1015)
 

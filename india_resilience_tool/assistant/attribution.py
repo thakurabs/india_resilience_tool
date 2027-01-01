@@ -250,6 +250,9 @@ def value_claims(segment: str, units: Optional[str]) -> list[tuple[int, str, str
     if not units:
         return []
     text = _SCENARIO_NAME.sub(lambda m: " " * len(m.group(0)), segment)
+    # CHG-1350 (review B40): a published period is never a value. In "121.2 days in 1990-2010 → 128.8 days" the chain
+    # "1990-2010 → 128.8 days" made 1990 and 2010 days.
+    text = _PERIOD.sub(lambda m: " " * len(m.group(0)), text)
     number = r"(?<![a-z0-9_.])\d+(?:,\d{3})*(?:\.\d+)?"
     claims = []
     for match in re.finditer(rf"{number}(?:{_CHAIN}{number})*(?=\s*(?P<unit>{units}))", text):
