@@ -602,7 +602,8 @@ the user's name for a site, counts as a name of that place and of the district a
 its numbers are tied to it like those of a published name. A published °C cutoff passes in any language ("35 °C ya upar ke
 din") when the text names no measure with values or a cutoff in °C. In "3.9 % vs 13.4 %" the second number may be the
 other place's value. Numbers the user wrote in words, the cutoffs of a screen that could not run, the tools' own limits
-("2-5 places"), running numbers of rows and lists, both ends of "3.1 se 3.8 guna", centimetres for a value in millimetres,
+("2-5 places"), running numbers of rows and lists (also a rank with words after it, "4 (tie)", when the first
+column is a ranking, CHG-1353), both ends of "3.1 se 3.8 guna", centimetres for a value in millimetres,
 the reference years in a profile's notes and sections of the Technical Guidance Note ("§5.1") are read as what they are.
 "8.5 °C" passes only when the user wrote 8.5 apart from the scenario's name. Numbers the model calculates or rounds
 loosely ("over 260 days") are still refused, and a number written with a decimal no longer passes as a rounded whole

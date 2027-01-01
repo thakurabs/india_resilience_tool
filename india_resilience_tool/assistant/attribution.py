@@ -300,6 +300,31 @@ _INLINE_NUMBER = re.compile(r"(?<![\w.,])(\d{1,2})[.)]\s+(?=[^\W\d_])")
 _PLUS_UNIT = re.compile(r"(\d)\+\s*(?=(?:days?|nights?|months?|mm|°\s*c|%)(?!\w))")
 
 
+#: CHG-1353 (review B49): the number a table row's first cell begins with, words after it or not ("4 (sabse kam sukha)").
+_RANK_LEAD = re.compile(r"^\|\s*#?(\d{1,3})(?:st|nd|rd|th)?[.)]?(?=\s|\|)")
+
+
+def _ranked_rows(lines: list[str]) -> set[int]:
+    """Lines of table rows whose first cells begin with a ranking: 1 first, then each the same as the one before (a
+    tie), one more, or the row's own position (CHG-1353, review B49). Their leading numbers are running numbers."""
+    ranked: set[int] = set()
+    block: list[int] = []
+    for at, raw in enumerate([*lines, ""]):
+        line = raw.strip()
+        if line.startswith("|"):
+            if not _TABLE_RULE.match(line):
+                block.append(at)
+            continue
+        body = block[1:]  # the first line of a table is its header
+        leads = [_RANK_LEAD.match(lines[k].strip()) for k in body]
+        if len(body) >= 2 and all(leads):
+            ranks = [int(m.group(1)) for m in leads]
+            if ranks[0] == 1 and all(r in (ranks[i - 1], ranks[i - 1] + 1, i + 1) for i, r in enumerate(ranks) if i):
+                ranked.update(body)
+        block = []
+    return ranked
+
+
 def segments(text: str) -> list[tuple[str, str, int]]:
     """(segment, context, line number): a paragraph, a list item with its lead line, a table row with header and title.
 
@@ -310,7 +335,9 @@ def segments(text: str) -> list[tuple[str, str, int]]:
     header: Optional[str] = None
     title = ""
     row = 0
-    for at, raw in enumerate(normalise(text).splitlines()):
+    lines = normalise(text).splitlines()
+    ranked = _ranked_rows(lines)
+    for at, raw in enumerate(lines):
         line = _PLUS_UNIT.sub(r"\1 ", raw.strip())
         if not line:
             header = None
@@ -322,7 +349,8 @@ def segments(text: str) -> list[tuple[str, str, int]]:
                 header, title, row = line, lead, 0
             else:
                 row += 1
-                line = re.sub(rf"^\|\s*#?{row}[.)]?\s*\|", "| |", line)
+                line = (_RANK_LEAD.sub("|", line, count=1) if at in ranked
+                        else re.sub(rf"^\|\s*#?{row}[.)]?\s*\|", "| |", line))
             out.append((line, " ".join((line, header, title)), at))
             continue
         header = None

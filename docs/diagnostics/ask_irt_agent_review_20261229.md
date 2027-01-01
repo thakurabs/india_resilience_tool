@@ -27,7 +27,7 @@ fix. B48 was found while counting. Later that day U3 and B48 were fixed and B17 
 **Checked for generalisation on 1 January 2027.** Three fixes had gone in without the written AE-36 check: the B17 list limits,
 the ten-place limit and B42. Section 12 gives the checks. The first two generalise. The B42 rule is right for ratios but misses
 the SPI drought counts, which have the same fault: that is B50. From B36 on, each fix's check is written before the code
-and completed with its results in section 12. B36 was fixed the same day (CHG-1349), B40 in part (CHG-1350), B8 (CHG-1351) and B23 (CHG-1352).
+and completed with its results in section 12. B36 was fixed the same day (CHG-1349), B40 in part (CHG-1350), B8 (CHG-1351), B23 (CHG-1352) and B49 (CHG-1353).
 
 ## Fixed so far
 
@@ -47,6 +47,7 @@ and completed with its results in section 12. B36 was fixed the same day (CHG-13
 | B40, in part | "121.2 days/year in 1990-2010 → 128.8 days/year" was refused: 1990 and 2010 were read as days | A published period is never read as a value. It catches exactly the same planted errors as before, on both sets. No recorded reply had this form; it was seen in the live test of CHG-1324. Still open: see the list below and section 12 | CHG-1350 (Ask IRT), in the commit that added this row |
 | B8 | A comparison named one place as highest when several tied, even at zero ("Ernakulam is highest at 0 days/year"). For two blocks of one district, both model counts were named by the district, and the second replaced the first | Every place that ties is named, and "are equal" is written when all are. The counts are named by block, or by the full name when two places share a short name. Of 165 recorded comparisons, 13 had a tie and all 13 named one place; now none does. No recorded comparison hit the clash of names; a test covers it | CHG-1351 (Ask IRT), in the commit that added this row |
 | B23 | The small print under a reply said a default period was "not in your question", although the user had named one, often 2100 | It says "IRT's standard choice, as none was chosen for this result", which code knows, as the lines under the reply already did. In the recordings, 38 such notes in 25 turns said it wrongly; now none. Still open: B52, when the model leaves out a period the user named | CHG-1352 (Ask IRT), in the commit that added this row |
+| B49 | A rank the model wrote with words after it ("4 (sabse kam sukha)", "4 (tie)") was read as a value and refused, and the table was left out. So was a tied rank written alone ("1, 1") | When a table's first cells begin with a ranking (1 first, ties allowed), those numbers are running numbers, whatever follows them. The planted errors are caught exactly as before. In the recordings it changes 8 texts and removes 4 false refusals in one draft | CHG-1353 (Ask IRT), in the commit that added this row |
 | B46 | Bihar could not be shown as a state, because a block in Uttar Pradesh has the same name. Chandigarh and Lakshadweep, which have one district each, could not be compared or followed over time | The name means the state, and the reply names the block. A state with one district counts as that district in every tool | CHG-1329, as B2 |
 | B47 | Users were told that asking for the mean gives the website's values. For heat and cold it does not, because the website still includes the two faulty models | The text is corrected, and a line under the reply gives the reason when someone asks for the mean. With the corrected text alone, both models still blamed the website's settings | CHG-1329, as B2 |
 | B42 | The aridity ratio looked unchanged almost everywhere, because it was rounded to one decimal | A ratio has two decimals in every tool, chart and note, and the number check follows. On the data of 31 December, 29 of 783 districts show no change for 2040-2060 instead of 429. "Is Satna getting drier or wetter?" was answered with "neither", and is now "slightly wetter, 0.60 to 0.62", on both models | CHG-1344 (Ask IRT), in the commit that added this row |
@@ -122,12 +123,11 @@ the generalisation check (AE-36) first.
 | 26 | B24 | `--steps names` fails on every model call | Command line only | Draw the context meter only in the full view (`cli.py:433`) |
 | 27 | B25 | A resumed chat is logged with the current prompt's hash, not its own | Affects the log, not the user | Compute the hash from the saved prompt |
 | 28 | B29 | The retired planner says periods are 20 years | Only the retired planner shows it | Correct it to 21, or let it go with the planner (R1) |
-| 29 | B49 | A rank column the model writes itself is refused when the rank has words after it ("4 (sabse kam sukha)"), and the table is left out | Seen once, in a live test of CHG-1347 | Read a row's first cell as its running number also when words follow it |
-| 30 | B50 | The SPI drought counts look unchanged in many districts, because most are under one a year and shown with one decimal | 248 of 749 districts for 3-month episodes by 2040-2060 (28 with two decimals); Bagalkote 0.75 to 0.66 shown as "0.7 to 0.7". A count, not seen in a chat | Choose the decimals from the size of the values, not from the unit, so that ratios and these counts are both covered. Needs its own check (section 12) |
-| 31 | B51 | A reply that gives a value of zero for a group of places ("Both districts show essentially no days with a wet-bulb temperature of 30 °C or more") is refused as saying the measure is not published for them | Seen once, in a live test of CHG-1351: a correct reply was refused twice and replaced by the text code writes, on the old code and the new | Read "no days", "0 days" and the like as a value, not as a gap; better, check the claim against the values instead of the words (the same family as B16) |
-| 32 | B52 | The user names a time the model does not pass to the tool ("figures up to 2100", "the 2030s and 2040s"), so the result uses 2040-2060, and nothing says that IRT stops at 2080 | About 3 recorded turns, and once live in the test of CHG-1352 (Qwen; inkling added 2060-2080) | When the user's words name a time (code reads them already, for the period notes) and the call has no period, say under the result: "you asked about 2100; this result uses 2040-2060, because no period was given to the tool; IRT's last period is 2060-2080" |
+| 29 | B50 | The SPI drought counts look unchanged in many districts, because most are under one a year and shown with one decimal | 248 of 749 districts for 3-month episodes by 2040-2060 (28 with two decimals); Bagalkote 0.75 to 0.66 shown as "0.7 to 0.7". A count, not seen in a chat | Choose the decimals from the size of the values, not from the unit, so that ratios and these counts are both covered. Needs its own check (section 12) |
+| 30 | B51 | A reply that gives a value of zero for a group of places ("Both districts show essentially no days with a wet-bulb temperature of 30 °C or more") is refused as saying the measure is not published for them | Seen once, in a live test of CHG-1351: a correct reply was refused twice and replaced by the text code writes, on the old code and the new | Read "no days", "0 days" and the like as a value, not as a gap; better, check the claim against the values instead of the words (the same family as B16) |
+| 31 | B52 | The user names a time the model does not pass to the tool ("figures up to 2100", "the 2030s and 2040s"), so the result uses 2040-2060, and nothing says that IRT stops at 2080 | About 3 recorded turns, and once live in the test of CHG-1352 (Qwen; inkling added 2060-2080) | When the user's words name a time (code reads them already, for the period notes) and the call has no period, say under the result: "you asked about 2100; this result uses 2040-2060, because no period was given to the tool; IRT's last period is 2060-2080" |
 
-**Quick ones.** B24, B35, B45, B49 and U2 are a few lines each.
+**Quick ones.** B24, B35, B45 and U2 are a few lines each.
 
 **Decisions needed from you**
 
@@ -595,7 +595,7 @@ the live test of the B2 fix (CHG-1328); theirs are for `3bf9de8`. B48 was found 
 | B46 | Medium | Three states share their name with a district or block and cannot be shown as a whole: Bihar (a block in Uttar Pradesh), Chandigarh and Lakshadweep (their only district). The last two can also not be compared or followed over time. Fixed with B2 | `place_profile` refuses "Bihar", "Bihar state", "Bihar (state)" and "Bihar, India", also after the user has said that they mean the state. Qwen used six calls and gave no values | `agent.py:1925`, `:1112`, `:2118`, `:2260` |
 | B47 | Medium | The reviewed text promises the web dashboard's values to anyone who asks for the mean. For heat and cold they differ, because the dashboard still includes the two climate models that Ask IRT leaves out. Fixed with B2 | West Bengal, 2060-2080, SSP5-8.5: the website shows 134.3 hot days, Ask IRT's mean is 125.1. Asked why, Qwen told the user to check the website's settings, and inkling said that "the two should match" | `about.py:139` |
 | B48 | Low | The model works out numbers itself, and the check refuses them | In 36 of 1,231 recorded turns the draft holds such a number: "29% se 60%", "about 55 times Hosur", a count of blocks, or "2028-2058" for a design life of 30 years from 2028 | Prompt rule 1; `attribution.py`. Fixed with U3 |
-| B49 | Low | A rank column the model writes itself is refused when the rank has words after it | "| 4 (sabse kam sukha) | Jodhpur | 0.23 |": the 4 is read as a value, the rewrite keeps it, and the table is left out. Seen once, in the live test of CHG-1347 (Qwen, four named districts through `compare_places`) | `attribution.py` `segments` (a row's own number counts only when it stands alone) |
+| B49 | Low | A rank column the model writes itself is refused when the rank has words after it | "| 4 (sabse kam sukha) | Jodhpur | 0.23 |": the 4 is read as a value, the rewrite keeps it, and the table is left out. Seen once, in the live test of CHG-1347 (Qwen, four named districts through `compare_places`) | `attribution.py` `segments` (a row's own number counts only when it stands alone). Fixed (CHG-1353) |
 | B50 | Medium | The SPI drought counts look unchanged in many districts, because they are rounded to one decimal. The B42 fix covers only the unit "ratio" | Most districts have fewer than one rainfall drought episode a year. For 2040-2060 under intermediate emissions, 248 of 749 districts show no change in 3-month episodes; with two decimals 28 would. Only 11 different values appear across India. 6-month episodes: 183 of 784 (17); 12-month: 79 (5); months in 3-month drought: 75 (9). Bagalkote goes from 0.75 to 0.66, shown as "0.7 to 0.7" | `operations.py:45` (`decimals`) |
 | B51 | Low | A value of zero for a group of places is refused as a claim that the measure is missing | "Both districts show essentially no days with a wet-bulb temperature of 30 °C or more" (Ernakulam and Chennai, both 0): the check for group gaps reads "both" and "no" as "not published for both", although both publish humid heat. The correct reply was refused twice and replaced by code's text | `agent.py` (`_group_gap_claims`, `_GAP_WORDS`) |
 | B52 | Low | A time the user names is not passed to the tool, and nothing says so | "The board has asked for figures up to 2100": the comparison used 2040-2060, and the reply did not say that IRT's last period is 2060-2080 (r3a-PD-09 turn 4, r3c-PD-09 turn 5; live, Qwen). "2030s and 2040s" ranked 2040-2060 only (r3c-PD-03 turn 9). The note under the result is true since CHG-1352, but it does not name the user's time | `agent.py` (tool calls without `period`); `context.py` (`_time_reading`) |
@@ -838,3 +838,31 @@ turns said "not in your question" after the user had named a time; now none does
 keeps all 329 verdicts. The live test also found that "Port Blair" is not recognised (added to B45).
 
 **Verdict.** Generalises: the words state a fact that code has, for every default, tool and language. What remains is B52.
+
+### B49: a rank with words after it (CHG-1353, written before the code)
+
+**Change.** When the first cells of a table, read down its rows, begin with a ranking (1 first; then the same number as before for
+a tie, one more, or the row's own position after a tie), those leading numbers are running numbers, whatever follows them in the
+cell: "| 4 (sabse kam sukha) | Jodhpur | 0.23 |". Before, a row's own number counted only when it stood alone, so the 4 was read
+as a value and refused, and so was a tied rank written alone ("1" in the second row after "1").
+
+**Fact or meaning?** Fact: the sequence of leading numbers. No word is read.
+
+**Counter-examples, as written before the code, with what happened.**
+1. Ties ("1st, 1st (tie), 3rd"): running numbers. A test checks it.
+2. A first column of values that happens to run 1, 2, 3: would pass. The planted errors show no loss: old and new catch exactly the
+   same errors, in every kind, on both sets.
+3. A list continued from 11: not a ranking from 1, refused as before. A test checks it. Known limit.
+4. A value after the rank in the same cell, "1 (7.5 days)": only the rank goes, 7.5 is still checked. A test checks it.
+5. An ordinal ("4th"): read as the rank.
+6. A rank column that is not first: unchanged. Known limit.
+7. A first column of periods or decimals ("| 2040-2060 |", "| 1.5 days |"): not read as a rank.
+8. A table that is not a full ranking keeps the old rule for a bare row number. A test checks a column of 7 and 9.
+
+**Prompted by** one live turn (the test of CHG-1347). **Measured on** every recorded reply and draft: 8 texts change (tied ranks
+written alone, and "4 (tie)" in one draft of g1q-PD-07), and in one of them 4 false refusals (the tied rank 5) go; no other verdict
+changes. Three new chats that ask for ranked tables with notes beside the ranks, both models, old and new code: the models wrote
+"1 (highest)", which passed before too, so the failing case was not reached live; replies were the same apart from one write-up
+title that inkling worded differently before any check ran. 734 focused tests pass, and the guardrail replay keeps all 329 verdicts.
+
+**Verdict.** Generalises: a rule on a sequence of numbers, for every table, language and measure.

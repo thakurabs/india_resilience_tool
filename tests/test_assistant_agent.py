@@ -2879,6 +2879,19 @@ def test_running_numbers_are_not_values() -> None:
     assert _refused("Hosur is hot, at 7. Purnia is 8. and Saharsa 9. in line") == ["7", "8", "9"]
 
 
+def test_a_rank_with_words_after_it_is_a_running_number() -> None:
+    # Review B49: "| 4 (sabse kam sukha) | Jodhpur | 0.23 |" was refused for the 4, and the table was left out.
+    names = "Araria Supaul Katihar Purnia".split()
+    noted = "\n".join(f"| {n} ({w}) | {name} |" for n, (w, name) in enumerate(zip(["sabse zyada", "", "", "sabse kam"], names), 1))
+    assert _refused(f"| Rank | District |\n|---|---|\n{noted}".replace(" () ", " ")) == []
+    tied = "| # | District |\n|---|---|\n| 1st | Araria |\n| 1st (tie) | Supaul |\n| 3rd | Katihar |"
+    assert _refused(tied) == []
+    # Only the leading rank goes: a value after it is still checked, and a column that is not a ranking is values.
+    assert _refused("| Rank | District |\n|---|---|\n| 1 (7.5 days) | Araria |\n| 2 | Supaul |") == ["7.5"]
+    assert _refused("| Rank | District |\n|---|---|\n| 11 (top) | Araria |\n| 12 | Supaul |") == ["11", "12"]
+    assert _refused("| Rank | District |\n|---|---|\n| 7 (x) | Araria |\n| 9 | Supaul |") == ["7", "9"]
+
+
 def test_ranges_of_multiples_centimetres_and_five_day_rain_are_read_as_written() -> None:
     assert _refused("Hosur ke heatwave days 3.1 se 3.8 guna badh jayenge.") == []
     assert _refused("Hosur ke heatwave days 3.4 se 3.8 guna badh jayenge.") == ["3.4"]

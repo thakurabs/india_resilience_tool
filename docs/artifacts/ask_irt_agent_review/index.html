@@ -51,7 +51,7 @@ th{font-weight:700;border-bottom:2px solid var(--ink)}td.key{font-weight:700}
 }
 </style></head><body>
 <header><h1>Ask IRT agent: code review, 29 December 2026</h1>
-<section class="open"><p>32 open items, by how often they showed in 1,231 recorded turns</p><div class="bar"><a class="a" style="flex:3" href="#20-turns-or-more"><b>3</b></a><a class="b" style="flex:7" href="#fewer-than-20-turns"><b>7</b></a><a class="c" style="flex:22" href="#not-seen-in-the-chats"><b>22</b></a></div><ul><li class="a"><a href="#20-turns-or-more">20 turns or more</a></li><li class="b"><a href="#fewer-than-20-turns">Fewer than 20 turns</a></li><li class="c"><a href="#not-seen-in-the-chats">Not seen in the chats</a></li></ul></section>
+<section class="open"><p>31 open items, by how often they showed in 1,231 recorded turns</p><div class="bar"><a class="a" style="flex:3" href="#20-turns-or-more"><b>3</b></a><a class="b" style="flex:7" href="#fewer-than-20-turns"><b>7</b></a><a class="c" style="flex:21" href="#not-seen-in-the-chats"><b>21</b></a></div><ul><li class="a"><a href="#20-turns-or-more">20 turns or more</a></li><li class="b"><a href="#fewer-than-20-turns">Fewer than 20 turns</a></li><li class="c"><a href="#not-seen-in-the-chats">Not seen in the chats</a></li></ul></section>
 <p class="todo"><a href="#decisions">One decision is needed from you</a></p>
 <nav id="sections" aria-label="Sections"><a href="#open-bugs-by-how-often-they">Open bugs</a><a href="#decisions">Decisions</a><a href="#11-new-bugs-30-december-2026">New bugs</a><a href="#fixed-so-far">Fixed</a><a href="#1-summary">Summary</a><a href="#3-bugs">All bugs</a><a href="#4-speed">Speed</a><a href="#5-redundancies">Duplicates</a><a href="#6-simplification">Simpler code</a><a href="#7-deviations-from-best-practice">Best practice</a><a href="#9-sources-and-limits">Sources</a><a href="#10-corrections-30-december-2026">Corrections</a><a href="#12-generalisation-checks-written-after-the">Checks</a></nav></header>
 <main>
@@ -75,7 +75,7 @@ fix. B48 was found while counting. Later that day U3 and B48 were fixed and B17 
 <p><strong>Checked for generalisation on 1 January 2027.</strong> Three fixes had gone in without the written AE-36 check: the B17 list limits,
 the ten-place limit and B42. Section 12 gives the checks. The first two generalise. The B42 rule is right for ratios but misses
 the SPI drought counts, which have the same fault: that is B50. From B36 on, each fix's check is written before the code
-and completed with its results in section 12. B36 was fixed the same day (CHG-1349), B40 in part (CHG-1350), B8 (CHG-1351) and B23 (CHG-1352).</p>
+and completed with its results in section 12. B36 was fixed the same day (CHG-1349), B40 in part (CHG-1350), B8 (CHG-1351), B23 (CHG-1352) and B49 (CHG-1353).</p>
 <h2 id="fixed-so-far">Fixed so far</h2>
 <div class="wide"><table class="cards">
 <thead>
@@ -170,6 +170,12 @@ and completed with its results in section 12. B36 was fixed the same day (CHG-13
 <td data-l="What was wrong">The small print under a reply said a default period was &quot;not in your question&quot;, although the user had named one, often 2100</td>
 <td data-l="Now">It says &quot;IRT's standard choice, as none was chosen for this result&quot;, which code knows, as the lines under the reply already did. In the recordings, 38 such notes in 25 turns said it wrongly; now none. Still open: B52, when the model leaves out a period the user named</td>
 <td data-l="Change">CHG-1352 (Ask IRT), in the commit that added this row</td>
+</tr>
+<tr>
+<td data-l="Item" class="key">B49</td>
+<td data-l="What was wrong">A rank the model wrote with words after it (&quot;4 (sabse kam sukha)&quot;, &quot;4 (tie)&quot;) was read as a value and refused, and the table was left out. So was a tied rank written alone (&quot;1, 1&quot;)</td>
+<td data-l="Now">When a table's first cells begin with a ranking (1 first, ties allowed), those numbers are running numbers, whatever follows them. The planted errors are caught exactly as before. In the recordings it changes 8 texts and removes 4 false refusals in one draft</td>
+<td data-l="Change">CHG-1353 (Ask IRT), in the commit that added this row</td>
 </tr>
 <tr>
 <td data-l="Item" class="key">B46</td>
@@ -466,27 +472,20 @@ the generalisation check (AE-36) first.</p>
 </tr>
 <tr>
 <td data-l="" class="key">29</td>
-<td data-l="Bug" class="key">B49</td>
-<td data-l="What goes wrong">A rank column the model writes itself is refused when the rank has words after it (&quot;4 (sabse kam sukha)&quot;), and the table is left out</td>
-<td data-l="What is known">Seen once, in a live test of CHG-1347</td>
-<td data-l="Possible fix">Read a row's first cell as its running number also when words follow it</td>
-</tr>
-<tr>
-<td data-l="" class="key">30</td>
 <td data-l="Bug" class="key">B50</td>
 <td data-l="What goes wrong">The SPI drought counts look unchanged in many districts, because most are under one a year and shown with one decimal</td>
 <td data-l="What is known">248 of 749 districts for 3-month episodes by 2040-2060 (28 with two decimals); Bagalkote 0.75 to 0.66 shown as &quot;0.7 to 0.7&quot;. A count, not seen in a chat</td>
 <td data-l="Possible fix">Choose the decimals from the size of the values, not from the unit, so that ratios and these counts are both covered. Needs its own check (section 12)</td>
 </tr>
 <tr>
-<td data-l="" class="key">31</td>
+<td data-l="" class="key">30</td>
 <td data-l="Bug" class="key">B51</td>
 <td data-l="What goes wrong">A reply that gives a value of zero for a group of places (&quot;Both districts show essentially no days with a wet-bulb temperature of 30 °C or more&quot;) is refused as saying the measure is not published for them</td>
 <td data-l="What is known">Seen once, in a live test of CHG-1351: a correct reply was refused twice and replaced by the text code writes, on the old code and the new</td>
 <td data-l="Possible fix">Read &quot;no days&quot;, &quot;0 days&quot; and the like as a value, not as a gap; better, check the claim against the values instead of the words (the same family as B16)</td>
 </tr>
 <tr>
-<td data-l="" class="key">32</td>
+<td data-l="" class="key">31</td>
 <td data-l="Bug" class="key">B52</td>
 <td data-l="What goes wrong">The user names a time the model does not pass to the tool (&quot;figures up to 2100&quot;, &quot;the 2030s and 2040s&quot;), so the result uses 2040-2060, and nothing says that IRT stops at 2080</td>
 <td data-l="What is known">About 3 recorded turns, and once live in the test of CHG-1352 (Qwen; inkling added 2060-2080)</td>
@@ -494,7 +493,7 @@ the generalisation check (AE-36) first.</p>
 </tr>
 </tbody>
 </table></div>
-<p><strong>Quick ones.</strong> B24, B35, B45, B49 and U2 are a few lines each.</p>
+<p><strong>Quick ones.</strong> B24, B35, B45 and U2 are a few lines each.</p>
 <p id="decisions"><strong>Decisions needed from you</strong></p>
 <ol>
 <li><strong>Rounded values (BL-0047):</strong> may a reply say &quot;about 80 days&quot; for 82.3? Today it is refused.</li>
@@ -1979,5 +1978,29 @@ the same replies on old and new code.</li>
 turns said &quot;not in your question&quot; after the user had named a time; now none does. 733 focused tests pass, and the guardrail replay
 keeps all 329 verdicts. The live test also found that &quot;Port Blair&quot; is not recognised (added to B45).</p>
 <p><strong>Verdict.</strong> Generalises: the words state a fact that code has, for every default, tool and language. What remains is B52.</p>
+<h3 id="b49-a-rank-with-words-after">B49: a rank with words after it (CHG-1353, written before the code)</h3>
+<p><strong>Change.</strong> When the first cells of a table, read down its rows, begin with a ranking (1 first; then the same number as before for
+a tie, one more, or the row's own position after a tie), those leading numbers are running numbers, whatever follows them in the
+cell: &quot;| 4 (sabse kam sukha) | Jodhpur | 0.23 |&quot;. Before, a row's own number counted only when it stood alone, so the 4 was read
+as a value and refused, and so was a tied rank written alone (&quot;1&quot; in the second row after &quot;1&quot;).</p>
+<p><strong>Fact or meaning?</strong> Fact: the sequence of leading numbers. No word is read.</p>
+<p><strong>Counter-examples, as written before the code, with what happened.</strong></p>
+<ol>
+<li>Ties (&quot;1st, 1st (tie), 3rd&quot;): running numbers. A test checks it.</li>
+<li>A first column of values that happens to run 1, 2, 3: would pass. The planted errors show no loss: old and new catch exactly the
+same errors, in every kind, on both sets.</li>
+<li>A list continued from 11: not a ranking from 1, refused as before. A test checks it. Known limit.</li>
+<li>A value after the rank in the same cell, &quot;1 (7.5 days)&quot;: only the rank goes, 7.5 is still checked. A test checks it.</li>
+<li>An ordinal (&quot;4th&quot;): read as the rank.</li>
+<li>A rank column that is not first: unchanged. Known limit.</li>
+<li>A first column of periods or decimals (&quot;| 2040-2060 |&quot;, &quot;| 1.5 days |&quot;): not read as a rank.</li>
+<li>A table that is not a full ranking keeps the old rule for a bare row number. A test checks a column of 7 and 9.</li>
+</ol>
+<p><strong>Prompted by</strong> one live turn (the test of CHG-1347). <strong>Measured on</strong> every recorded reply and draft: 8 texts change (tied ranks
+written alone, and &quot;4 (tie)&quot; in one draft of g1q-PD-07), and in one of them 4 false refusals (the tied rank 5) go; no other verdict
+changes. Three new chats that ask for ranked tables with notes beside the ranks, both models, old and new code: the models wrote
+&quot;1 (highest)&quot;, which passed before too, so the failing case was not reached live; replies were the same apart from one write-up
+title that inkling worded differently before any check ran. 734 focused tests pass, and the guardrail replay keeps all 329 verdicts.</p>
+<p><strong>Verdict.</strong> Generalises: a rule on a sequence of numbers, for every table, language and measure.</p>
 </main>
 <a class="up" href="#sections">Sections</a></body></html>
