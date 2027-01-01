@@ -570,6 +570,9 @@ No tool result longer than 16,000 characters is sent to the model; the tool answ
 A screen of more than 75 places sends the places that meet every cutoff and the closest miss for each cutoff; when more
 than 75 meet them, every name by state (by district, for blocks) and values for the 15 furthest past the first cutoff.
 The user's table and chart keep every place. Before, a screen of all India sent 784 rows and the model server refused it.
+In every screen the places that meet every cutoff come first, furthest past the first cutoff first, so the user's table,
+the model's table and the chart start with the same places (CHG-1349, review B36; before, a screen of 75 places or fewer
+started in the order of state names).
 A place name is used only when it matches a published name (case, spacing and known alternative names aside,
 or a name that starts with it, such as "Bengaluru" for Bengaluru Urban). A misspelling is never used by
 itself (CHG-1206): the tools return options (names that contain the word, then similar spellings, each with its

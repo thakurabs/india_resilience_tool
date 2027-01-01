@@ -2576,9 +2576,32 @@ def test_a_screen_of_one_state_is_sent_whole() -> None:
     from india_resilience_tool.assistant.agent import MAX_SCREEN_ROWS, screen_view
     plan, result = _screened(MAX_SCREEN_ROWS, 20)  # Uttar Pradesh, the largest state, has 75 districts
     view = screen_view(plan, result)
-    assert view.rows == result.rows and not view.counts
+    assert len(view.rows) == len(result.rows) == MAX_SCREEN_ROWS and not view.counts
     assert view.payload["listed"] == "every district checked: 20 meet every cutoff, 55 miss at least one"
     assert len(view.payload["table"].splitlines()) == 1 + MAX_SCREEN_ROWS
+
+
+@pytest.mark.parametrize("comparator", ["≥", "≤"])
+def test_a_small_screen_lists_its_matches_in_the_order_of_its_chart(comparator: str) -> None:
+    # Review B36: with 75 places or fewer the table started in the order of state names (the ten the CLI shows were not
+    # the chart's first ten), and the chart said "more in the table" when the table showed ten.
+    from india_resilience_tool.assistant.agent import screen_view
+    from india_resilience_tool.assistant.chart_text import screen_lines
+    from india_resilience_tool.assistant.charts import Panel, Series
+    plan, result = _screened(40, 20, comparator=comparator)
+    view = screen_view(plan, result)
+    heat = [r["Hot days (days)"] for r in view.table_rows]
+    expected = list(range(39, 19, -1)) if comparator == "≥" else list(range(20))
+    assert heat[:20] == expected and all(r["Criteria met"] == "2 of 2" for r in view.table_rows[:20])
+    assert all(r["Criteria met"] != "2 of 2" for r in view.table_rows[20:])  # the misses follow, in their old order
+    assert view.payload["table"].splitlines()[1].split(" | ")[0] == view.table_rows[0]["district"]  # the model's too
+    panel = Panel("", "", tuple(r["district"] for r in view.table_rows),
+                  (Series("Hot days (days)", tuple(heat)), Series("Rain days (days)", (5.0,) * 40)),
+                  highlight=tuple(r["Criteria met"] == "2 of 2" for r in view.table_rows),
+                  cutoffs=(float(plan.conditions[0][1].value), 1.0), comparators=(comparator, "≥"))
+    lines = [str(line) for line in screen_lines(panel)]
+    assert [line.split()[0:2] for line in lines[2:12]] == [r["district"].split() for r in view.table_rows[:10]]
+    assert lines[-1].strip() == "… and 5 more meet every cutoff."
 
 
 def test_a_large_screen_with_few_matches_sends_every_match() -> None:

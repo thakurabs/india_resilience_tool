@@ -133,7 +133,8 @@ def screen_lines(panel: Panel) -> list[Text]:
                     f"({second.label}: {_number(y, _label_units(second.label))})")
         lines.append(line)
     if len(matched) > MAX_BARS:
-        lines.append(Text(f"  … and {len(matched) - MAX_BARS} more in the table.", style="dim"))
+        # CHG-1349 (review B36): not "in the table", which shows at most ten of them.
+        lines.append(Text(f"  … and {len(matched) - MAX_BARS} more meet every cutoff.", style="dim"))
     return lines
 
 

@@ -3004,15 +3004,22 @@ def screen_view(plan: Any, result: Any) -> ScreenView:
     for blocks), and values only for the ``MAX_BARS`` furthest past the user's first cutoff, the ones the text chart
     shows.
     """
-    rows, tally = result.rows, result.coverage
+    tally = result.coverage
+    columns = [c for c in result.columns if c != "Criteria met"]
+    entry, condition = plan.conditions[0]
+    column = next(c for c in columns if c.startswith(f"{entry.name} ("))
+    # CHG-1349 (review B36): the places that meet every cutoff, furthest past the first cutoff first, as the chart orders
+    # them; before, a table of at most 75 places started in the order of state names. The sort is stable: ties keep it.
+    met_all = [str(r.get("Criteria met", "")).startswith(f"{len(plan.conditions)} of") for r in result.rows]
+    matches = sorted((r for r, m in zip(result.rows, met_all) if m), key=lambda r: r[column],
+                     reverse=condition.comparator in (">", "≥"))
+    rows = matches + [r for r, m in zip(result.rows, met_all) if not m]
     if len(rows) <= MAX_SCREEN_ROWS:
         met, lacking = tally["units_qualifying"], tally["units_missing"]
         listed = (f"every {plan.level} checked: {met} meet every cutoff, {tally['units_evaluated'] - met} miss at "
                   "least one" + (f", {lacking} lack a value" if lacking else ""))
         return ScreenView(rows, {"table": plain_table(result.columns, rows), "listed": listed}, rows)
     level, area = plan.level, "district" if plan.level == "block" else "state"
-    columns = [c for c in result.columns if c != "Criteria met"]
-    matches = [r for r in rows if str(r.get("Criteria met", "")).startswith(f"{len(plan.conditions)} of")]
     misses = [{k: n[k] for k in ("block", "district", "state") if k in n} | {n["indicator"]: round(n["value"], 2)}
               for n in result.facts.get("near_cutoff") or [] if not n["meets_cutoff"]]
     closest = ({"closest_misses": misses, "closest_misses_rule": "each meets every other cutoff and misses the one "
@@ -3023,14 +3030,11 @@ def screen_view(plan: Any, result: Any) -> ScreenView:
         listed = f"every {level} that meets all the cutoffs; {others}" if matches else f"no {level} meets every cutoff"
         return ScreenView(matches, {"table": plain_table(columns, matches), "listed": listed, **closest}, rows, misses)
     names: dict[str, list[str]] = {}
-    for row in matches:
+    for row in (r for r, m in zip(result.rows, met_all) if m):  # by state and name, as screen_metrics orders them
         names.setdefault(str(row[area]), []).append(str(row[level]))
     names = dict(sorted(names.items(), key=lambda item: -len(item[1])))
     counts = {name: len(places) for name, places in names.items()}
-    entry, condition = plan.conditions[0]
-    column = next(c for c in columns if c.startswith(f"{entry.name} ("))
-    ordered = sorted(matches, key=lambda r: r[column], reverse=condition.comparator in (">", "≥"))
-    first, total = ordered[:MAX_BARS], tally["units_total"]
+    first, total = matches[:MAX_BARS], tally["units_total"]
     top = ", ".join(f"{name} {n}" for name, n in list(counts.items())[:5])
     more = f" and {len(counts) - 5} more {area}s" if len(counts) > 5 else ""
     return ScreenView(
@@ -3044,7 +3048,7 @@ def screen_view(plan: Any, result: Any) -> ScreenView:
                     f"are; name them all only if the user asks for the full list. For the values in one {area}, call "
                     "screen_places with it as area."),
          **closest},
-        ordered + rows[len(matches):], misses, counts,  # screen_metrics puts the matches first
+        rows, misses, counts,
         f"{len(matches)} of {total} {level}s meet every cutoff, in {len(counts)} {area}s: {top}{more}. All inputs were "
         f"available for {tally['units_evaluated']} of {total} {level}s.",
         f"{len(matches)} {level}s meet the cutoffs. Ask for the full list of names, or about one {area} for its "
