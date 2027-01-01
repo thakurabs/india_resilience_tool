@@ -1,0 +1,2161 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Ask IRT architecture and N2 design</title>
+<meta name="claude:search" content="Three design documents of the Ask IRT assistant as one page to read on a phone: its architecture, the N2 tool-using agent design and the N2 phase 1 plan. Tabs at the top switch between documents; each opens with links to its sections, and wide tables become cards on a small screen. Also: technical design, system architecture, design doc reader.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101418);--ink:light-dark(#101418,#eef1f4);--soft:light-dark(#4b5763,#a9b4bf);
+--line:light-dark(#d5dbe1,#2f3943);--code:light-dark(#eef1f4,#1d252d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:74px}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.6 Manrope,system-ui,sans-serif;overflow-x:clip}
+.tabs{position:sticky;top:0;z-index:2;display:flex;gap:3px;background:#ffd84a;padding:10px max(14px,4vw)}
+.tabs a{flex:1;text-align:center;padding:11px 8px;color:#101418;text-decoration:none;font-weight:700;font-size:15px;background:#fff3c2}
+.tabs a.on{background:#101418;color:#ffffff}
+main{max-width:1120px;margin:auto;padding:0 max(18px,4vw) 90px}
+.view{display:none}.view.on{display:block}
+.src{margin:18px 0 0;color:var(--soft);font-size:14px}
+h1{font-size:clamp(28px,7vw,44px);line-height:1.08;margin:10px 0 18px;font-weight:700;text-wrap:balance}
+.toc{display:flex;gap:8px;overflow-x:auto;padding:6px 0 10px}
+.toc a{flex:none;border:1px solid var(--line);color:var(--ink);text-decoration:none;padding:9px 14px;font-size:14.5px;font-weight:600}
+a{color:inherit;text-underline-offset:3px}a:focus-visible{outline:3px solid #ffd84a;outline-offset:2px}
+.file{border-bottom:1px dotted var(--soft)}
+main p,main ul,main ol,main pre{max-width:74ch}
+h2{font-size:clamp(23px,5vw,32px);line-height:1.15;margin:52px 0 14px;padding-top:16px;border-top:4px solid var(--ink)}
+h3{font-size:20px;line-height:1.25;margin:32px 0 10px}h4{font-size:17px;margin:24px 0 8px}
+li{margin-block:5px}main ul,main ol{padding-left:24px}
+code{font:.86em/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--code);padding:1px 5px;overflow-wrap:anywhere}
+pre{overflow-x:auto;background:var(--code);padding:12px 14px}pre code{padding:0;background:none;overflow-wrap:normal;font-size:13.5px}
+blockquote{margin:16px 0;padding:2px 16px;border-left:4px solid #ffd84a}
+.wide{overflow-x:auto;margin:16px 0 26px}
+table{border-collapse:collapse;width:100%;font-size:15px;line-height:1.5}
+th,td{text-align:left;vertical-align:top;padding:10px 14px 10px 0;border-bottom:1px solid var(--line)}
+th{font-weight:700;border-bottom:2px solid var(--ink)}td.key{font-weight:700}
+.up{position:fixed;right:14px;bottom:14px;background:var(--ink);color:var(--bg);padding:11px 16px;font-size:15px;font-weight:700;text-decoration:none}
+@media(max-width:899px){
+.cards,.cards tbody,.cards tr,.cards td{display:block}.cards thead{display:none}
+.cards tr{border-top:2px solid var(--ink);padding:12px 0 16px}
+.cards td{border:0;padding:0;font-size:16px;margin-top:8px}
+.cards td::before{content:attr(data-l);display:block;color:var(--soft);font-size:13.5px;font-weight:600;line-height:1.4}
+.cards td.key{font-size:18px;line-height:1.3}.cards td.key::before{display:none}
+.cards td:empty{display:none}
+}
+</style></head><body>
+<nav class="tabs" aria-label="Documents"><a href="#architecture" data-v="architecture">Architecture</a><a href="#n2-design" data-v="n2-design">N2 design</a><a href="#n2-phase1" data-v="n2-phase1">N2 phase 1</a></nav>
+<main>
+<section class="view" id="architecture" data-v="architecture"><p class="src">assistant/ARCHITECTURE.md</p><nav class="toc" aria-label="Sections of Architecture"><a href="#architecture-current-architecture-n2-tool-using-assistant">Current architecture: N2 tool-using assistant</a><a href="#architecture-before-n2-implementation-progress-planner-assistant">Before N2: implementation progress (planner assistant)</a><a href="#architecture-direction-user-rulings-2026-11-24">Direction (user rulings, 2026-11-24, CHG-1011)</a><a href="#architecture-before-n2-runtime-flow-of-the">Before N2: runtime flow of the planner assistant</a><a href="#architecture-planned-chg-1084-the-model-reads">Planned: CHG-1084, the model reads the question, code checks the reading</a><a href="#architecture-1-purpose-and-users">1. Purpose and users</a><a href="#architecture-2-user-needs-and-expected-answers">2. User needs and expected answers</a><a href="#architecture-3-scope-and-scientific-interpretation">3. Scope and scientific interpretation</a><a href="#architecture-4-resolving-broad-questions-into-defined">4. Resolving broad questions into defined analyses</a><a href="#architecture-5-architecture-derived-from-the-journeys">5. Architecture derived from the journeys</a><a href="#architecture-6-current-data-contracts-to-reuse">6. Current data contracts to reuse</a><a href="#architecture-7-request-plan-and-conversation-contracts">7. Request, plan, and conversation contracts</a><a href="#architecture-8-analytical-capabilities">8. Analytical capabilities</a><a href="#architecture-9-result-and-provenance-contract">9. Result and provenance contract</a><a href="#architecture-10-analytical-guardrails">10. Analytical guardrails</a><a href="#architecture-11-execution-performance-and-observability">11. Execution, performance, and observability</a><a href="#architecture-12-validation-and-acceptance">12. Validation and acceptance</a><a href="#architecture-13-delivery-sequence-and-open-decisions">13. Delivery sequence and open decisions</a><a href="#architecture-14-separation-from-the-cravis-case">14. Separation from the CRAVIS case-study evaluator</a><a href="#architecture-15-working-notes-from-the-cravis">15. Working notes from the CRAVIS probes (not yet adopted)</a></nav><h1 id="architecture-irt-data-analysis-assistant-product-scope">IRT Data Analysis Assistant — Product Scope and Proposed Architecture</h1>
+<p><strong>Implementation status (2026-12-25):</strong> Ask IRT is being developed only as a <strong>tool-using assistant (N2)</strong>:
+the model holds the conversation and calls IRT computations as tools, and code validates every call and checks
+every number in the reply. It runs in the CLI with <code>--agent</code> (<code>india_resilience_tool/assistant/agent.py</code>); the
+earlier planner assistant (<code>loop.Assistant.ask</code>, baseline <code>a2b7505</code>) is kept only as a comparison baseline. The
+<a href="#current-architecture-n2-tool-using-assistant">next section</a> describes N2 as built. The sections after it
+describe the planner assistant at commit <code>1d77e44</code> (2026-12-04) and are kept as the design record; the
+<a href="#reading-guide">reading guide</a> says which of them still apply. The engineering rules every change follows, with
+how each is enforced, are in <span class="file" title="AGENTIC_ENGINEERING.md"><code>AGENTIC_ENGINEERING.md</code></span> (CHG-1246); the sources behind them
+are listed under <a href="#references">References</a>.</p>
+<p><strong>Design record:</strong> CHG-0817 describes the intended product, and CHG-0846
+records the 2026-11-13 working notes in §15. The numbered sections describe
+the design and its open decisions.</p>
+<p>This design starts from the intended users and their decisions. It replaces the
+previous artifact-led blueprint with place assessment, location screening, and
+future comparison as the first delivery journeys.</p>
+<h2 id="architecture-current-architecture-n2-tool-using-assistant">Current architecture: N2 tool-using assistant</h2>
+<p>Design: <a href="#n2-design"><code>design_n2_tool_agent.md</code></a> (approved 2026-12-20, CHG-1187). Current plan:
+<a href="#n2-phase1"><code>design_n2_phase1.md</code></a> (phase 1, approved 2026-12-21). Code: <code>india_resilience_tool/assistant/agent.py</code>
+(<code>ToolAgent</code>), run with <code>python -m india_resilience_tool.assistant.cli --agent --chat</code>.</p>
+<p>Open issues (2026-12-30): <span class="file" title="../docs/BACKLOG.md"><code>docs/BACKLOG.md</code></span> BL-0047 (number-check false flags that hide correct
+replies), BL-0048 (place-name lookup gaps), BL-0049 (wording faults no check catches), BL-0050 (capability and
+infrastructure gaps) and the open items of BL-0046 (charts).</p>
+<h3 id="architecture-why-the-change">Why the change</h3>
+<p>The planner assistant was a slot-filling dialogue manager: every message had to fit one of a fixed set of tasks,
+code ran the conversation as a state machine, and code wrote most of the visible text. Numbers stayed honest, but
+anything outside the task list fell through or was forced into the nearest task (&quot;Hi, can you tell me about IRT&quot;
+was trapped in a guided question asking for a district). N2 moves the conversation to the model and keeps the
+analysis in code.</p>
+<div class="wide"><table class="cards">
+<thead>
+<tr>
+<th></th>
+<th>Planner assistant</th>
+<th>N2</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-l="" class="key">Who runs the conversation</td>
+<td data-l="Planner assistant">Code state machine (task, pending, guided slots)</td>
+<td data-l="N2">The model, with the chat history</td>
+</tr>
+<tr>
+<td data-l="" class="key">How data is fetched</td>
+<td data-l="Planner assistant">The model fills one task form; code plans and runs it</td>
+<td data-l="N2">The model calls IRT tools; code validates and runs each call</td>
+</tr>
+<tr>
+<td data-l="" class="key">Who writes the reply</td>
+<td data-l="Planner assistant">Code templates plus a checked model finding</td>
+<td data-l="N2">The model, from tool results; code checks every number</td>
+</tr>
+<tr>
+<td data-l="" class="key">Numbers, methods, coverage, scenarios</td>
+<td data-l="Planner assistant">Computed by code</td>
+<td data-l="N2"><strong>Unchanged: computed by code, never by the model</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>Unchanged: the published-data readers (<code>data.py</code>, <code>sources.py</code>), every computation (<code>operations.py</code>, ranking,
+fingerprint, briefings), the catalogue and its selection rules, the metric cards, the disclosure wording and the
+conversation log. N2 replaces the planner (<code>planner.py</code>) and the dialogue state machine, not the analysis.</p>
+<h3 id="architecture-one-turn">One turn</h3>
+<pre><code>user message
+  -&gt; earlier tool results shortened in the history (finding, selection, rows; CHG-1205)
+  -&gt; model call (Qwen 3.8 27B, thinking off, 32,768-token window) with the tool schemas
+       -&gt; tool calls, at most 6 a turn including any send-back (CHG-1208); at the limit the model is told to reply
+          with what it has, and a further call is refused with the reason (CHG-1316)
+            code validates the arguments (published places, measures, periods, scenarios, counts)
+            -&gt; runs the existing computation
+            -&gt; returns values, a table, a code-written finding, disclosures to pass on (&quot;pass_on&quot;),
+               and the facts and free numbers the number check may accept; a result over 16,000 characters is
+               refused with what to ask for instead (CHG-1313)
+  -&gt; the model writes the reply; a pasted copy of a write-up of this turn is removed, as code shows its own (CHG-1320)
+  -&gt; checks: each number must be a tool value of the place and measure its paragraph names (attribution.py); a place
+     is also named by the words it was looked up by and by the user's site names (CHG-1320);
+     numbers written with a unit must be values, plus wording, jargon and risk-claim checks; a reply cut off at the
+     generation limit fails (CHG-1241); a context warning is traced at 95% of the window
+       fail once  -&gt; sent back (tools may run only when none ran in the turn, CHG-1194; the tool list is always sent,
+                     so that the server need not read the conversation again, CHG-1316)
+       fail twice -&gt; only what failed is left out, whether a tool ran or not (CHG-1324): the number check says where
+                     each number failed; a sentence or list item goes alone, a table or numbered list whole, a heading
+                     when nothing under it is left; what is left is checked again in full (a failing reply is never
+                     shown)
+                       opening gone            -&gt; the code-written findings take its place
+                       all values of a result  -&gt; its finding is added after the reply
+                       over half of the words  -&gt; only the findings are shown (with none, what passes is shown)
+                     a note says that part was left out; a layout problem alone never discards a reply
+  -&gt; code appends the &quot;Based on&quot; disclosures and the notes under the reply
+  (an unexpected error fails that turn only: the conversation continues and the trace keeps the traceback, CHG-1242;
+   every logged turn carries the commit, uncommitted-change flag, prompt hash and model digest, CHG-1243)
+</code></pre>
+<h3 id="architecture-tools">Tools</h3>
+<div class="wide"><table class="cards">
+<thead>
+<tr>
+<th>Tool</th>
+<th>What it does</th>
+<th>Change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-l="Tool" class="key"><code>find_places</code></td>
+<td data-l="What it does">Checks names against published districts and blocks: exact matches; spelling matches only as options; places sites given by coordinates in their block; unpublished towns asked about, not placed</td>
+<td data-l="Change">CHG-1188, CHG-1206, CHG-1221</td>
+</tr>
+<tr>
+<td data-l="Tool" class="key"><code>place_profile</code></td>
+<td data-l="What it does">Headline hazards for a district, block or whole state. A state is the average of the district values shown, weighted by area, so it rests on the same climate models as its districts</td>
+<td data-l="Change">CHG-1188, CHG-1192, CHG-1328</td>
+</tr>
+<tr>
+<td data-l="Tool" class="key"><code>rank_places</code></td>
+<td data-l="What it does">One measure ranked across a state, a district's blocks or all India, or several states or districts pooled into one ranking ordered by code (<code>areas</code>; at level district, listed districts are ranked themselves); ordered by the published value, each place's model range from its own models; <code>models_agree</code> for whether the models agree on which districts change most; a shortlist written by code</td>
+<td data-l="Change">CHG-1188, CHG-1223, CHG-1230</td>
+</tr>
+<tr>
+<td data-l="Tool" class="key"><code>compare_places</code></td>
+<td data-l="What it does">2-10 named places side by side on 1-4 chosen measures; paired model comparison for two; <code>with_reference</code> adds each place's 1990-2010 value and the change; <code>differences</code> says how far each place is below the highest, and is left out when the result would be too long; above five places the CLI shows a row per place</td>
+<td data-l="Change">CHG-1214 (B1), CHG-1229, CHG-1333, CHG-1335</td>
+</tr>
+<tr>
+<td data-l="Tool" class="key"><code>change_over_time</code></td>
+<td data-l="What it does">One measure for one place across every period and scenario; model agreement; crossing years for a threshold the user stated; sea level from its own 1995-2014 reference</td>
+<td data-l="Change">CHG-1215 (B2), CHG-1231</td>
+</tr>
+<tr>
+<td data-l="Tool" class="key"><code>list_measures</code></td>
+<td data-l="What it does">The measure cards (draft wording) by family or id, so the model can match loose wording to a measure</td>
+<td data-l="Change">CHG-1216 (B3)</td>
+</tr>
+<tr>
+<td data-l="Tool" class="key"><code>explain_term</code></td>
+<td data-l="What it does">The reviewed About IRT text and method facts (<code>about.py</code>, approved 2026-12-23), each citing the Technical Guidance Note; climate science basics citing the IPCC, the Paris Agreement or MoES, and <code>outside_basics</code> for any other general science question</td>
+<td data-l="Change">CHG-1222 (B4), CHG-1272</td>
+</tr>
+<tr>
+<td data-l="Tool" class="key"><code>read_guidance</code></td>
+<td data-l="What it does">One section of the live Technical Guidance Note as written (snapshot <code>technical_guidance_note_live.md</code>), with its citation; no section: the contents</td>
+<td data-l="Change">CHG-1271</td>
+</tr>
+<tr>
+<td data-l="Tool" class="key"><code>write_up</code></td>
+<td data-l="What it does">A board note, memo or citizen card written by code from the published values (<code>write_up.py</code>; formats approved 2026-12-23 and 2026-12-30), shown below the model's one-line lead-in; one scenario, or both in one note; on request the places, or a memo's blocks, in rank order</td>
+<td data-l="Change">CHG-1224 (B6), CHG-1327</td>
+</tr>
+<tr>
+<td data-l="Tool" class="key"><code>screen_places</code></td>
+<td data-l="What it does">Districts or blocks meeting 2-4 user-stated cutoffs on different measures (<code>ops.screen_metrics</code>), with a model-by-model count; cutoffs must be numbers the user wrote; blocks of a state or of one district. Over 75 places, the model is sent only the matches and the closest misses (over 75 matches: every name, 15 with values). Matches come first, furthest past the first cutoff first, in the table and chart alike</td>
+<td data-l="Change">CHG-1223 (B5), CHG-1313, CHG-1349</td>
+</tr>
+</tbody>
+</table></div>
+<p>A measure's reviewed limit (the drought card's monsoon dry breaks) goes with every result that uses it (CHG-1233). A
+bare name shared by a district and one of its blocks is read as the district, with a line saying so, until the
+conversation has block results; then it is asked about (CHG-1235). A state's name is the state, with a line naming a
+district or block elsewhere that has it (Bihar), and a state of one district (Chandigarh, Lakshadweep) is that district
+to every tool (CHG-1329). Five district names are shared across states and
+245 block names across districts: when the model narrows such a name with a state, <code>find_places</code> lists the others
+(<code>also_named</code>) and asks the model to put them to the user, and a result for a shared name the user wrote carries a
+code-written line naming the other places, unless the user's words point only to this place's state (a block: its
+district), it was offered as one of several in an earlier turn, or the line was already given (CHG-1257; the
+offered and noted ids go through <code>export_state</code>). A given state is searched first, for a district and then a block; for
+a block, the others include a district of that name elsewhere (CHG-1315). A <code>rank_places</code> area may be a district id from <code>find_places</code>; a block
+id is refused with its district and state named (CHG-1261). <code>find_places</code> refuses a state that is not published, naming
+the state of a district given in its place (CHG-1262).</p>
+<h3 id="architecture-guardrails">Guardrails</h3>
+<ol>
+<li><strong>No data without a tool.</strong> Every value, rank or trend in a reply must be a tool value. The check ties each
+number to its place and measure (<code>attribution.py</code>, CHG-1190); a number written with a published unit must be a
+value (CHG-1193); numbers in code-written text that equal a row value stay tied to that row, and free numbers
+pass only as written (CHG-1212). Per-model figures (model ranges, model agreement, paired differences) are computed
+only where they describe the published value: none for the three SPI longest-spell measures, published as the
+longest spell in each period, whose rankings use the published value with a reviewed note saying why (CHG-1253); <code>rank_places</code> refuses
+<code>models_agree</code> for them, and <code>plan_from_spec</code> applies the planner's rule that per-model tasks need per-model values
+(CHG-1260). For amounts and counts, <code>change_over_time</code> also gives each period's % change and multiple of the
+1990-2010 value, computed by code; the check accepts them only with &quot;%&quot; or a multiplier word (CHG-1267).
+Profiles and comparisons give them to the model too, with the difference and multiple between the highest place and
+each other one (<code>_add_sums</code>, CHG-1333); the tables users see are unchanged.
+Data results also list related published measures for the model (<code>related_measures</code>, from the metric cards),
+so a better-fitting measure or the river-flood snapshot beside rainfall can be offered (CHG-1269).</li>
+<li><strong>Disclosures are mandatory.</strong> Code writes them and appends them under every reply: selections the user did not
+make, described as left out of the call (CHG-1209); the place used when the user did not name it (CHG-1206);
+which way a measure runs when a lower value is worse (CHG-1217); why the mean of a temperature measure can differ from
+the dashboard's (CHG-1329); coverage and blanks. A write-up passes on the lines
+of the results it reads, and those a pasted note needs stand inside it. When it is called without a scenario although
+another than the standard one is in play, the call goes back to the model once; code never picks the scenario
+(CHG-1327).</li>
+<li><strong>Declines stay rulings.</strong> Advice, policy judgements, attribution of past events and overall risk scores are
+declined; an advice decline gives the reviewed decline sentence (<code>explain_term</code> &quot;advice&quot;) and no referrals
+(CHG-1232).</li>
+<li><strong>Reviewed text only for explanations</strong> (<code>explain_term</code>, CHG-1222; <code>read_guidance</code>, CHG-1271; climate basics,
+CHG-1272); measure cards are shown as draft wording.</li>
+<li><strong>Bounded loop.</strong> Six tool calls and a time budget per turn; one send-back; a reply cut off at the generation limit
+is never shown (CHG-1241); one failed turn never ends the conversation (CHG-1242).</li>
+<li><strong>Place names are facts, not guesses.</strong> A misspelt name is never used by itself; the model asks.</li>
+<li><strong>Code-written output carries only checked words.</strong> Model text that code shows inside its own output, such as a
+write-up's title, passes the reply checks or gives way to the standard text (CHG-1240).</li>
+</ol>
+<p>Decision N2-D2 (user, 2026-12-20): the model may write the reply, provided every number and method comes from a tool
+or a reviewed text and the checks pass. This relaxes the form of the <a href="#direction-user-rulings-2026-11-24-chg-1011">Direction</a>
+rulings that code writes key text; their intent (no invented numbers or methods) is unchanged.</p>
+<h3 id="architecture-evaluation">Evaluation</h3>
+<p>Persona simulation (<code>evaluations/personas_dev_v1.json</code>, 12 development personas, and a sealed group outside the
+repository): simulated users (headless Sonnet sessions started outside the repository) hold whole conversations; two
+local judges score outcome, usefulness, plain language and honesty issues (inkling-2-mini, thinking low, first, then
+Qwen; disagreements read by hand), and 6.3-Astra is the judge of record at milestones (deferred since run 2). Score
+records: <code>evaluations/scores/persona_r1_20261221/</code> to <code>persona_r4_20261223/</code>, and the sealed run's totals in
+<code>persona_sealed_s1_20261224/</code>. Each record reports pass^k (every run of a persona succeeds) beside the per-run totals.
+The generalisation check (AE-35) ran the same design on inkling-2-mini as the assistant: it holds on another model
+family, deployment stays on Qwen, and the design faults it found are follow-ups
+(<code>evaluations/scores/generalisation_inkling_20261224/</code>, CHG-1252). The harness is versioned in
+<code>tools/diagnostics/ask_irt_eval/</code> (CHG-1244); a judge is used only after its judge check (planted faults, agreement
+with a reference; <code>judge_check</code>, record <code>evaluations/scores/judge_check_20261224/</code>). Showing the judge each turn's
+tool calls was measured and not adopted (<code>evaluations/scores/judge_check_tools_20261224/</code>, CHG-1254). Between runs: code counts, the
+phase 0 set, the messy-language probe, and the guardrail replay of 329 recorded replies and drafts against a committed
+snapshot, run by the pre-push gate (CHG-1245). The phase 1 exit bar is in <code>design_n2_phase1.md</code> §6; the rules are in
+<span class="file" title="AGENTIC_ENGINEERING.md"><code>AGENTIC_ENGINEERING.md</code></span>.</p>
+<h3 id="architecture-references">References</h3>
+<p>Published practice reviewed on 2026-12-24 for <span class="file" title="AGENTIC_ENGINEERING.md"><code>AGENTIC_ENGINEERING.md</code></span> (summaries there,
+§10):</p>
+<ol>
+<li>Anthropic Engineering, &quot;Building effective agents&quot;, 19 December 2024.
+<a href="https://www.anthropic.com/engineering/building-effective-agents">https://www.anthropic.com/engineering/building-effective-agents</a></li>
+<li>Anthropic Engineering, writing tools for agents, 11 September 2025.
+<a href="https://www.anthropic.com/engineering/writing-tools-for-agents">https://www.anthropic.com/engineering/writing-tools-for-agents</a></li>
+<li>Anthropic Engineering, &quot;Effective context engineering for AI agents&quot;, 29 September 2025.
+<a href="https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents">https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents</a></li>
+<li>Anthropic Engineering, &quot;Demystifying evals for AI agents&quot;, 9 January 2026.
+<a href="https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents">https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents</a></li>
+<li>OWASP GenAI Security Project, &quot;OWASP Top 10 for Agentic Applications 2026&quot;, 9 December 2025.
+<a href="https://genai.owasp.org/top-10-for-agentic-applications-2026/">https://genai.owasp.org/top-10-for-agentic-applications-2026/</a></li>
+<li>OpenAI, &quot;A practical guide to building agents&quot;, 2025.
+<a href="https://cdn.openai.com/business-guides-and-resources/a-practical-guide-to-building-agents.pdf">https://cdn.openai.com/business-guides-and-resources/a-practical-guide-to-building-agents.pdf</a> (guardrail details
+read from secondary summaries)</li>
+<li>OpenTelemetry, semantic conventions for generative AI agent spans (status: Development).
+<a href="https://github.com/open-telemetry/semantic-conventions-genai">https://github.com/open-telemetry/semantic-conventions-genai</a></li>
+<li>L. Zheng et al., &quot;Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena&quot;, NeurIPS 2023 Datasets and Benchmarks.
+<a href="https://arxiv.org/abs/2306.05685">https://arxiv.org/abs/2306.05685</a></li>
+</ol>
+<h3 id="architecture-reading-guide">Reading guide</h3>
+<ul>
+<li>Read this section, then <span class="file" title="AGENTIC_ENGINEERING.md"><code>AGENTIC_ENGINEERING.md</code></span> (the engineering rules and how they are
+enforced), <a href="#n2-design"><code>design_n2_tool_agent.md</code></a> and <a href="#n2-phase1"><code>design_n2_phase1.md</code></a>.</li>
+<li><strong>Still in force:</strong> <a href="#direction-user-rulings-2026-11-24-chg-1011">Direction</a> rulings 1-8 and 10-13 (ruling 9's model
+target is superseded: the default is Qwen 3.8 27B, CHG-1183), and the scientific and honesty sections:
+<a href="#3-scope-and-scientific-interpretation">§3 Scope and scientific interpretation</a>,
+<a href="#9-result-and-provenance-contract">§9 Result and provenance contract</a>,
+<a href="#10-analytical-guardrails">§10 Analytical guardrails</a>. <a href="#156-agent-loop-the-model-proposes-code-decides">§15.6</a> is an
+early sketch of the N2 idea.</li>
+<li><strong>Design record of the planner assistant</strong> (not how N2 works): &quot;Before N2&quot; below, the CHG-1084 plan, §4-8 and
+§11-14, and the rest of §15.</li>
+</ul>
+<h2 id="architecture-before-n2-implementation-progress-planner-assistant">Before N2: implementation progress (planner assistant)</h2>
+<p>Snapshot dated 2026-12-04 (commit <code>1d77e44</code>), before N2. Kept as the design record. <span class="file" title="../README.md#ask-irt">Setup and examples</span></p>
+<div class="wide"><table class="cards">
+<thead>
+<tr>
+<th>Milestone</th>
+<th>Delivered capability</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-l="Milestone" class="key">Model-led planning (CHG-1015, CHG-1024)</td>
+<td data-l="Delivered capability">The model classifies every question and chooses metrics from the <span class="file" title="../india_resilience_tool/assistant/metric_cards.py">metric cards</span> in two short, schema-constrained steps (<code>planner.py</code>). Code checks each step and returns reasons; it never substitutes its own task or metric. A plan that fails at low reasoning is retried once at medium. The phrase-matched routes, code-chosen screen cutoffs and the data-centre, hospital and bed-shortfall purposes are removed.</td>
+</tr>
+<tr>
+<td data-l="Milestone" class="key">Reading the user's selections (CHG-1036, CHG-1044)</td>
+<td data-l="Delivered capability">Code reads scenario, period, statistic and the 1990–2010 reference from the wording (<code>context.py</code>) and records where each value came from: the user, a default, or the assistant's interpretation. &quot;Baseline&quot;, &quot;historical&quot;, &quot;reference period&quot; and &quot;1990–2010&quot; are the comparison when a later time is also named, and the selection otherwise. The answer says &quot;your question gave no …&quot; only for real defaults and calls an interpreted value the assistant's interpretation.</td>
+</tr>
+<tr>
+<td data-l="Milestone" class="key">Analyses</td>
+<td data-l="Delivered capability">Place profile with a fixed headline set per hazard; district briefings as HTML and CSV (CHG-1111, 2026-12-09); block profiles, comparisons and changes over time for named blocks (gap fix 3, 2026-12-09); rankings of districts, named candidates, or blocks within a state or one named district (gap fix 2, 2026-12-09), with model-cohort medians and shortlist stability; place and period comparisons; threshold crossing; model agreement for one place or across districts; screens on two or more user-stated conditions; daily calculations for the pilot districts; method answers from reviewed records.</td>
+</tr>
+<tr>
+<td data-l="Milestone" class="key">Ensemble statistic and methods (CHG-1038, CHG-1040, CHG-1047)</td>
+<td data-l="Delivered capability">The ensemble median is the default; a metric published only as a mean (rainfall variability) uses the mean and says so. Relative change is given for counts and mm when the reference is at least 1. Fewer than 10 models adds an &quot;indicative&quot; note. Threshold crossings and daily onsets are dated per model on a centred 20-year average labelled by its middle year, reported as the median model year, the 10–90% range and the number of models reaching it; no single-year headline.</td>
+</tr>
+<tr>
+<td data-l="Milestone" class="key">Profile headlines (CHG-1039)</td>
+<td data-l="Delivered capability">Daytime heat, night-time heat, humid heat (wet-bulb annual maximum), outdoor heat stress, extreme rainfall, drought (longest dry spell, with a caveat on monsoon dry breaks), cold, river flooding and sea level (&quot;not on the coast (sea-level rise is published only for coastal districts and coastal blocks)&quot; when blank; wording approved 2026-12-13).</td>
+</tr>
+<tr>
+<td data-l="Milestone" class="key">Published metrics and models</td>
+<td data-l="Delivered capability">All 60 metrics published in the web tool (CHG-1013), including the JRC flood snapshots and sea level. CMCC-CM2-SR5 and TaiESM1 are left out of temperature metrics and period statistics are recomputed without them (CHG-1001). Rainfall variability is computed per model (CHG-1041). Advice questions are declined with the place's hazard profile (CHG-1009).</td>
+</tr>
+<tr>
+<td data-l="Milestone" class="key">Data access (CHG-1046)</td>
+<td data-l="Delivered capability"><code>sources.py</code> resolves the two roots Ask IRT reads (the published bundle and the optional daily series) once at start-up and builds every path. States come from the published geometry; metric files for other states are ignored and reported. A start-up report names the bundle, schema version, metric count and daily status, and every answer's statistics record the sources.</td>
+</tr>
+<tr>
+<td data-l="Milestone" class="key">Metric choice (CHG-1069a, CHG-1069c, CHG-1069d, CHG-1106)</td>
+<td data-l="Delivered capability">Cards contrast easily confused metrics. A ranking or comparison on a &quot;risk&quot; with no named measure asks first (ruling 3). A follow-up whose <code>follow_up_changes</code> lists only selection parts keeps the previous metric without a metric call (CHG-1084 phase 3). Ask IRT labels the percentile indices &quot;Unusually Hot Days (TX90p)&quot; and &quot;Unusually Warm Nights (TN90p)&quot;, so &quot;hot days&quot; and &quot;warm nights&quot; name the count metrics; a metric named in the question is shortlisted and must be chosen. The 30 °C count is labelled &quot;Days at or Above 30°C (TX ≥ 30°C)&quot; (CHG-1106, decision D3), so &quot;hot days&quot; names neither count and the model chooses between the 30 °C and 35 °C metrics and discloses it (on 2026-12-08 it chose 35 °C on all six &quot;hot days&quot; dev and probe questions). Metric choice is correct on 82 of 82 dev questions that score it.</td>
+</tr>
+<tr>
+<td data-l="Milestone" class="key">Evaluation (CHG-1072 to CHG-1077, CHG-1083)</td>
+<td data-l="Delivered capability">A development set of 101 questions (tuning set plus two approved selection batches, labels harmonised in <code>label_concepts.json</code>) and a sealed held-out set scored by a fresh session. Scores: held-out 10/30 for GPT-OSS 20B and Qwen 3.5 27B (2026-12-02); dev 84-86/101 on GPT-OSS (2026-12-04, run-to-run noise about ±2). A paraphrase probe (47 questions) measures generalization for CHG-1084. <span class="file" title="evaluations/EVALUATION_PROTOCOL.md">Protocol</span></td>
+</tr>
+<tr>
+<td data-l="Milestone" class="key">Latency (CHG-1064 to CHG-1066, CHG-1085)</td>
+<td data-l="Delivered capability">Start-up about 2 s; the model is warmed and kept loaded. The client connects to <code>127.0.0.1</code> (<code>localhost</code> added 2 s per call on Windows): median about 5 s per question at low reasoning on the workstation, nearly all of it model calls. Ollama serves two requests at once (<code>OLLAMA_NUM_PARALLEL=2</code>, 2026-12-04).</td>
+</tr>
+<tr>
+<td data-l="Milestone" class="key">Daily temperature pilot</td>
+<td data-l="Delivered capability">Nagpur, Pune, and Cuttack have district-average daily Tmax for 23 models (21 used after CHG-1001 leaves out CMCC-CM2-SR5 and TaiESM1), with historical simulations for 1951–2014 and SSP2-4.5 and SSP5-8.5 projections for 2015–2100. Daily analyses are off unless <code>IRT_ASSISTANT_DAILY_DIR</code> (or <code>&lt;bundle&gt;/daily_series</code>) holds a manifest. <span class="file" title="../tools/README.md#expand-daily-tmax-chg-0988">Build and activation</span></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Current data boundaries.</strong> Climate answers use historical model simulations
+and future projections. Observation-only questions need observations.
+Daily Tmax analysis is limited to the three pilot districts. Overall heat-risk
+or hospital-pressure rankings depend on a defined outcome and suitable
+exposure, vulnerability, or capacity data.</p>
+<p><strong>Validation.</strong> The CHG-0991 replay scored 2.5/3 for fulfilment on the original ten
+questions; those scores predate CHG-1015 and came partly from phrase-matched routes.
+A 2026-11-25 functional check of CHG-1015 (GPT-OSS 20B, not a graded score) answered,
+asked or declined all ten questions and five paraphrases without errors after fixes.
+Functional checks on 2026-11-29/30 (GPT-OSS 20B, not graded) answered four
+baseline-wording questions at the first attempt, showed the drought caveat and
+&quot;not coastal&quot; note in a Nagpur profile, and dated a crossing as &quot;20 of 21 models,
+median around 2040&quot;. Intent on reworded questions is not yet measured; &quot;next thirty
+years&quot; was misread as 2020–2040. Graded scoring now follows the
+<span class="file" title="evaluations/EVALUATION_PROTOCOL.md">evaluation protocol</span>: see the Evaluation row above.
+<span class="file" title="evaluations/irt_vs_cravis_assessment.md#19-model-only-staged-replay-chg-0988-to-chg-0991">Earlier staged scores</span></p>
+<p>The CHG-0991 scores predate the 2026-11-24 direction below. They include
+TaiESM1 and CMCC-CM2-SR5, which the 2026-10-19 ruling removes from
+temperature-based metrics. Several answers came from phrase-matched routes
+built around the ten questions; CHG-1015 removed those routes.</p>
+<h2 id="architecture-direction-user-rulings-2026-11-24">Direction (user rulings, 2026-11-24, CHG-1011)</h2>
+<p>These rulings take precedence over any conflicting text in later sections.</p>
+<ol>
+<li><strong>The model chooses published metrics and discloses the choice.</strong> The
+assistant receives descriptions of the permitted metrics: what each
+measures, which questions it can inform, and what it cannot establish.
+The model selects the metric or metrics for a ranking, screen, filter or
+comparison. The answer states which metric was used and why, and the user
+can change it.</li>
+<li><strong>The model never invents methodology.</strong> It may not introduce cutoffs,
+weights, normalisation, composite scores or other analytical methods.
+A cutoff comes from the user or from a reviewed definition.</li>
+<li><strong>Ambiguity leads to a question.</strong> When one metric clearly fits the
+request best, the assistant uses it and says so. When plausible readings
+would give materially different answers, the assistant asks one focused
+question. For a broad request such as &quot;the five districts with the
+highest heat risk&quot;, it helps the user identify the concern and any
+cutoffs instead of choosing for them.</li>
+<li><strong>One authority.</strong> The model proposes the task, metrics and selections.
+Code accepts the proposal or returns a stated reason, and the model may
+revise within a fixed limit. Code never routes a question by phrase
+matching or silently replaces the model's choice. Calculations remain
+deterministic tools that the model selects. CHG-1015 removed the
+phrase-matched routes.</li>
+<li><strong>Permitted metrics match the web tool.</strong> The assistant may use only the
+metrics in the vendor delivery <code>shared_data_20261029</code> (60 metrics), as
+described in
+<span class="file" title="../docs/vendor_webapp_changes_20261029_delivery.md">the vendor change note</span>.
+The list grows as metrics are added to the published tool. Metrics in
+the local bundle but not in the tool are excluded.</li>
+<li><strong>Unreviewed analytical choices are withheld.</strong> Thresholds chosen in
+code, purpose-specific shortlists without reviewed metric choices, and
+analyses without a data source stay unavailable until scientifically
+reviewed.</li>
+<li><strong>Advice questions are declined (D3 option A).</strong> The assistant declines,
+attaches the place's published hazard profile, and points to official
+plans without summarising their recommendations. The long-term goal is
+guidance quoted from curated official documents, relevant to the user's
+situation and kept separate from IRT data findings
+(<span class="file" title="../docs/BACKLOG.md#bl-0039--ask-irt-guidance-quoted-from-curated-official-documents">BL-0039</span>).</li>
+<li><strong>Daily series include observations.</strong> The daily pilot bundle carries
+the IMD observed series alongside the model series, each labelled by
+source. <em>Deferred 2026-12-09 (CHG-1112, user decision):</em> Ask IRT answers
+from climate-model metrics only while the live web tool has no observed
+data; the task schema has no observed route and observed-record
+questions are declined (<code>observed_records</code>).</li>
+<li><strong>Design for a small, fast model.</strong> <em>(Model target superseded: the default is Qwen 3.8 27B with thinking off,
+CHG-1183; the aim of a small, fast local model stands.)</em> The deployment target was GPT-OSS 20B,
+with DeepSeek V4 Flash as the fallback if quality is insufficient.
+Response speed is a priority. Keep each model step small and
+constrained: code supplies a short list of relevant metric descriptions,
+output is schema-constrained, and choices are measured against a
+labelled question set.</li>
+</ol>
+<p>Later rulings (2026-11-25 to 2026-11-29):</p>
+<ol start="10">
+<li><strong>Ensemble median by default (2026-11-28).</strong> It matches the mean for
+about two thirds of metrics and is not pulled up by a few models for
+skewed counts of rare events. Ask IRT and the web tool are handled
+separately for now; the web tool still defaults to the mean.
+The 1990–2010 baseline is confirmed.</li>
+<li><strong>Fixed profile headline set (2026-11-25, revised 2026-11-28).</strong> One or
+two reviewed metrics per hazard, listed in <code>catalogue.PROFILE_HEADLINES</code>;
+the drought caveat and the sea-level blank wording are approved (&quot;not on the coast&quot;,
+revised 2026-12-13 for inland blocks of coastal districts; since 2026-12-17 &quot;outside the
+coastal band used for sea-level rise (values are published only for districts and blocks
+within 1 km of the coastline)&quot;, which no longer calls a tidal-river city such as Kolkata inland).</li>
+<li><strong>Selection honesty (2026-11-29).</strong> Never say the user did not specify
+something they did, never call a non-default a default, and describe an
+interpretation as an interpretation. Capturing the intent correctly
+comes before labelling it precisely; intent is measured on reworded
+questions.</li>
+<li><strong>Crossing years (2026-11-29).</strong> Per model, centred 20-year window
+labelled by its middle year; report the median model year, the 10–90%
+range and the number of models reaching the level; no single-year
+headline.</li>
+</ol>
+<h2 id="architecture-before-n2-runtime-flow-of-the">Before N2: runtime flow of the planner assistant</h2>
+<p>One question passes through these steps (<code>loop.Assistant.ask</code>):</p>
+<ol>
+<li><strong>Start-up (once, about 2 s).</strong> <code>sources.resolve_sources</code> fixes the bundle
+and daily roots; <code>catalogue.build_catalogue</code> takes each metric's scenario,
+period and statistic combinations from a fixed mapping (three groups:
+standard, JRC snapshot, sea level without historical) and opens no files;
+each master is checked against the mapping when first read (CHG-1064). The
+district list comes from the published geometry (CHG-1065). A local Ollama
+model is loaded in the background and kept loaded for 30 minutes after
+each request (CHG-1066); the client connects to <code>127.0.0.1:11434</code> (CHG-1085).</li>
+<li><strong>Task step (model).</strong> <code>planner.Planner.plan</code> sends the question (with the
+previous plan for a follow-up, or the original question and the reply for
+a clarification) and <code>_TASK_GUIDE</code> with today's date and a field list
+generated from <code>TASK_SCHEMA</code> (CHG-1067). The model returns JSON under
+<code>TASK_SCHEMA</code>: the task, places, state, level, limit, the scenario, period
+and statistic the user states or describes, hazard families and daily
+fields. Every field is required, value or null (CHG-1068).
+2a. <strong>Clarity reading (model, in parallel; wave 2, CHG-1145).</strong> For a new question or a reply to a question
+(not a follow-up), <code>Planner.read_clarity</code> asks the model, in a separate small call that runs alongside the
+task step, how clear the message is (<code>clear</code>, <code>partly_clear</code>, <code>goal_only</code>, <code>show_me</code>), the user's purpose
+in their words and the hazards it names. The task prompt does not change: a combined schema was measured
+and rejected because its example leaked into unrelated questions. Since CHG-1147 the reading also says whether a
+message asks what an IRT term or a measure means (<code>term</code>); a term question goes to its reviewed explanation
+(<code>Assistant._route_term</code>), unless the task step read a change of scenario, period or place. A follow-up gets
+the reading afterwards, for its term only, when it could be a term question (a clarification, a decline, a
+method plan, or no change but the statistic); other follow-ups skip it, which keeps their time unchanged.</li>
+<li><strong>Task checks (code).</strong> Places resolve to published districts (several
+matches become a clarification); state, level and place counts are checked
+per task, and a state named in the question but missing from a rank, screen
+or spatial-agreement plan is sent back (CHG-1068); <code>_selections</code> fills scenario, period and statistic from the
+wording, then the model's reading, then the conversation, then
+<code>catalogue.DEFAULTS</code>, recording each origin (<code>context.Choice</code>); a value the
+model proposes is its reading even when it equals the default (CHG-1067).
+Code reads time values (spans from today, years, decades) and attaches the
+ruled disclosures; everyday scenario, time and statistic wording is read by
+the model from a ruling table in the prompt. Declines or questions caused
+only by a missing selection, daily counts without a stated threshold and
+impossible comparisons are sent back (CHG-1078, CHG-1079). A model value that contradicts the wording is
+sent back. Failed checks return to the model at most twice; a plan that
+still fails at low reasoning is retried once at medium.</li>
+<li><strong>Metric step (model).</strong> For metric tasks, <code>shortlist_cards</code> passes up to
+ten metric cards (named families and word overlap; a metric the question
+names, by label or by its name before the bracket, and in a follow-up the
+previous answer's metric, is always included; CHG-1081, CHG-1069d). The model chooses metric ids from that list
+(the schema allows no others), gives a one-line reason and any user-stated
+cutoffs, or asks a clarifying question.</li>
+<li><strong>Metric checks (code).</strong> Metric counts per task, per-model yearly data for
+crossing and agreement tasks, cutoffs that appear in the user's words, and
+availability of the exact selection. In a follow-up the model lists the
+parts it changes (<code>follow_up_changes</code>: place, level, hazard, task,
+scenario, period, statistic, comparison, limit; at most four; CHG-1084
+phase 3). When it lists only selection parts (scenario, period, statistic,
+comparison, limit), the previous metrics are kept and the metric step is
+skipped unless the earlier plan had a threshold or cutoffs, in which case a
+different choice is sent back. Place and level changes go through the
+metric step: at low reasoning the model never listed &quot;hazard&quot; (measured
+2026-12-08), so its list cannot rule out a new hazard; a metric named in the
+question must be chosen (CHG-1069d); a risk ranking with no named measure
+must ask first (CHG-1069a). Each is sent back, never substituted. A metric published only as a mean
+switches an unstated median to the mean, with a note.</li>
+<li><strong>Execution (code).</strong> <code>Assistant._execute</code> reads only what the plan needs
+through <code>data.BundleReader</code> (period masters, or per-model yearly values
+for medians, shortlist stability, paired differences, crossings and
+agreement) and runs a deterministic function in <code>operations.py</code> or
+<code>daily_climate.py</code>. Temperature metrics drop CMCC-CM2-SR5 and TaiESM1 and
+recompute period statistics.</li>
+<li><strong>Answer (code, then model).</strong> Code writes a finding and builds the answer
+brief (<code>answer_brief.py</code>, CHG-1082 phase 2, CHG-1123): plain measure names
+and what they count, places, selections in words, key points with derived
+facts, rows, allowed numbers and must-not lines. For profiles, rankings,
+comparisons, crossings, agreement and screens the model writes the answer
+from the brief, finding first; numbers not allowed, risk wording, claims of
+observation, scenario codes or data names, bracketed metric codes, text that
+names neither place nor measure, and &quot;percentage points&quot; for a non-% metric
+send it back once, after which the code-written finding is shown instead.
+Users see plain metric names (CHG-1119); the model's cards keep the codes.
+Code adds a scenario's meaning, or a few words on wet-bulb, WBGT or humid
+heat, when the written text leaves them out (CHG-1127, CHG-1128, CHG-1129).
+<strong>Re-explaining (CHG-1130):</strong> a follow-up whose <code>follow_up_changes</code> is only
+<code>wording</code> reuses the previous plan and its brief; nothing is recomputed and
+the model rewrites the brief in the simple register under the same checks. A <strong>Based on</strong> list follows the finding: the measure and why
+(addressed to the reader), other measures to ask for, hazard-not-risk and
+not-today notes, and the selection-honesty wording, all in words, never
+codes (CHG-1082 phase 1). A question that cannot be planned gets a plain
+message; the planner's reasons stay in the trace.
+7a. <strong>Briefing (code).</strong> A <code>briefing</code> task skips the metric step: code gathers the district's profile rows
+for the focus (with 2020-2040 and the range across models), every block of the district for the focus
+measures, period values and model agreement for the measures that change most, and writes the HTML and CSV
+(<code>briefing.py</code>, CHG-1111). Text is written by code from the template; no model call writes it yet.</li>
+<li><strong>Disclosures and audit (code).</strong> Notes carry coverage, each selection's
+origin, the method, usage-rule disclosures and the data source. A last
+check removes any risk or vulnerability claim from every public field.
+<code>stats.answer_record</code> times each stage and records the sources; it is
+appended to <code>IRT_ASSISTANT_STATS_LOG</code> when set.</li>
+</ol>
+<p><strong>Need-finding (C-13, CHG-1145; <code>need_finding.py</code>, design <code>assistant/design_c13_need_finding.md</code>).</strong> A
+goal-only first message is never answered at once: code asks one question per turn about the first open slot
+(place, hazard, hazard detail, horizon; a slot asked once counts as settled; at most three questions), with
+options built from published choices, each carrying a <code>maps_to</code> plan that <code>Assistant.plan_is_runnable</code>
+accepts, a typed-place entry when no place is known and &quot;just show me&quot; once one is. A reply goes back through
+the planner with the whole conversation; when the model reads it as answerable, the limit is reached or the
+user asks to be shown something, the answer runs (the model's plan, or the standard plan for what is
+settled) and opens with a restatement written from the plan (&quot;Here is what I understood ...&quot;). A partly clear
+question is answered on its most likely reading, then two or three other runnable readings are offered
+(another hazard if the hazard was open, a later period or high emissions if unstated). Declines offer what IRT
+can show for the places and hazard involved. Every answer carries <code>mode</code> (answer, answer_with_alternatives,
+guided_question, restate, decline). <strong>IRT terms (C-14a, CHG-1146; <code>terms.py</code>):</strong> a method question about a
+term is answered from a fixed restatement of the Technical Guidance Note with its sections
+(<code>Answer.explanation</code>); a term the note does not cover gets &quot;no reviewed explanation yet&quot;.</p>
+<p><strong>Places, sites and several hazards (wave 3, CHG-1153; design <code>assistant/design_wave3.md</code>).</strong> The clarity reading
+also returns sites with coordinates and, for briefing requests, the audience. Inside the task check each site is
+placed in its block (<code>sites.SiteLocator</code>) and the block names replace the site names, so the model's task and
+metric choices stay in charge; a point outside every block declines with <code>site_outside_coverage</code>. A comparison of
+places that names no single hazard (no hazard group, or three or more) skips the metric step and runs the hazard
+fingerprint (<code>fingerprint.py</code>, ruling R-3). Block rankings and screens run across a state or one district, with
+stability across models, ties at the cut and the count meeting a screen in the answer. A briefing that follows a
+ranking or screen becomes a shortlist note, one that follows two to five places a site memo, and a one-place
+briefing for a personal audience (or for a block) a citizen card (<code>briefing_family.py</code>).</p>
+<p>Clarifications return a pending question; the reply (or an option number) is
+planned together with the original question. Advice questions are declined
+with the place's headline profile and pointers to official plans. The
+Chainlit page (<code>app/chainlit_app.py</code>, CHG-1100) and the CLI (<code>cli.py</code>) are thin
+presentation layers over the same <code>Assistant</code>; the page shows each step live through
+<code>Assistant.ask(on_step=...)</code> (CHG-1099); both use GPT-OSS 20B through
+Ollama (<code>llm.OllamaModel</code>, low reasoning by default).</p>
+<h2 id="architecture-planned-chg-1084-the-model-reads">Planned: CHG-1084, the model reads the question, code checks the reading</h2>
+<p>Design draft: <span class="file" title="design_chg1084_model_reads_selections.md">design_chg1084_model_reads_selections.md</span>
+(2026-12-04, not implemented). Steps 2-3 above still let code read part of the
+question's meaning: <code>context.py</code> phrase lists for scenario, period, statistic and
+reference wording fill or overrule selections, and regexes trigger the &quot;risk&quot; and
+&quot;today&quot; notes (the selection-only follow-up check was replaced by the model's
+<code>follow_up_changes</code> in phase 3, 2026-12-08). CHG-1084 moves that reading to
+the model. The model quotes the user's words behind each selection. Code checks only
+facts that do not depend on wording: the quote is in the question, time arithmetic,
+literal values, published data. A blind second reading checks what role each
+everyday-wording quote plays. Generalization is measured on the paraphrase probe
+(<code>evaluations/paraphrase_probe_v1.json</code>), not on the development set. The runtime
+flow above is rewritten when the selection reading moves (design phase 2).</p>
+<h2 id="architecture-1-purpose-and-users">1. Purpose and users</h2>
+<p>Help users investigate climate hazards and relevant exposure or vulnerability
+information for Indian locations, compare places and futures, and produce
+evidence-backed findings for planning.</p>
+<p>Primary users are government planners, adaptation practitioners, programme teams,
+and infrastructure or investment analysts who need climate information but may
+not know which indicator answers their question. Climate scientists are a
+secondary audience requiring deeper methodological detail and verification.</p>
+<p>Answers should be accessible first, with definitions, calculations, source
+references, and limitations available for inspection. The assistant should help
+translate a concern into an answerable question rather than require users to
+already know metric slugs or analytical terminology.</p>
+<p>The initial product supports screening for further assessment. It does not
+prescribe interventions or estimate losses without suitable methods and evidence.</p>
+<h2 id="architecture-2-user-needs-and-expected-answers">2. User needs and expected answers</h2>
+<div class="wide"><table class="cards">
+<thead>
+<tr>
+<th>Need</th>
+<th>Representative question</th>
+<th>Expected answer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-l="Need" class="key">Understand a place</td>
+<td data-l="Representative question">What climate concerns should I investigate in Nagpur?</td>
+<td data-l="Expected answer">A profile of available relevant indicators, their interpretation, and important gaps; no claim of an exhaustive risk assessment</td>
+</tr>
+<tr>
+<td data-l="Need" class="key">Screen locations</td>
+<td data-l="Representative question">Which five districts should we examine for heat adaptation?</td>
+<td data-l="Expected answer">An explicit selection basis, shortlist, supporting indicator values, coverage, and limits on ordering</td>
+</tr>
+<tr>
+<td data-l="Need" class="key">Compare places</td>
+<td data-l="Representative question">How do these three districts differ in drought conditions?</td>
+<td data-l="Expected answer">Compatible values and definitions, explained differences, and missing-data disclosures</td>
+</tr>
+<tr>
+<td data-l="Need" class="key">Compare futures</td>
+<td data-l="Representative question">How might heat conditions change by mid-century?</td>
+<td data-l="Expected answer">A specified baseline and future selection, scenario comparison, and available model uncertainty</td>
+</tr>
+<tr>
+<td data-l="Need" class="key">Investigate a finding</td>
+<td data-l="Representative question">Why does this district appear more concerning?</td>
+<td data-l="Expected answer">Traceable values, filters, and comparison calculations; no unsupported causal attribution</td>
+</tr>
+<tr>
+<td data-l="Need" class="key">Prepare an output</td>
+<td data-l="Representative question">Create a briefing for these selected blocks.</td>
+<td data-l="Expected answer">A concise narrative, tables or maps where useful, evidence references, and downloadable analysis</td>
+</tr>
+</tbody>
+</table></div>
+<p>The first version should support three complete journeys:</p>
+<ol>
+<li><strong>Place assessment:</strong> select a place, establish the concern, inspect relevant
+indicators and context, and investigate the supporting evidence.</li>
+<li><strong>Location screening:</strong> interpret a concern, establish a selection basis,
+retrieve a shortlist, compare candidates, and inspect exclusions or uncertainty.</li>
+<li><strong>Future comparison:</strong> select places and indicators, compare periods or
+scenarios, inspect available uncertainty, and export findings.</li>
+</ol>
+<p>Place assessment and location screening are the central capabilities. Future
+comparison supports both. Maps and exports should serve these journeys rather
+than constitute separate product goals.</p>
+<h2 id="architecture-3-scope-and-scientific-interpretation">3. Scope and scientific interpretation</h2>
+<p>The initial geographical scope is Indian admin districts and blocks. State or
+national summaries are supported only with explicit aggregation semantics and
+available data. Hydrological information may provide context for admin units;
+this design does not restore navigable basin/sub-basin analysis.</p>
+<p>The dashboard currently serves individual metrics. Glance, composite scores,
+frozen composite rulers, and persisted composite-driver explanations are retired
+and are not dependencies or delivery requirements of this assistant.</p>
+<p>Dashboard domains provide labels and indicator groupings, not scoring methods.
+A domain named Heat Risk does not establish a single heat-risk measure.</p>
+<p>Distinguish:</p>
+<ul>
+<li><strong>Hazard:</strong> climate conditions, extremes, frequency, persistence, or change.</li>
+<li><strong>Exposure:</strong> people, assets, or other elements potentially affected.</li>
+<li><strong>Vulnerability:</strong> evidence about sensitivity or capacity to cope.</li>
+<li><strong>Risk or impact:</strong> an inference requiring a defined method and adequate inputs.</li>
+</ul>
+<p>The existence of hazard and population tables does not by itself establish an
+impact model. Context datasets may have different dates or coverage; availability
+must be checked before proposing a join or an interpretation. Vulnerability
+information is a target capability conditional on suitable evidence, not an
+assumed complete dataset.</p>
+<h2 id="architecture-4-resolving-broad-questions-into-defined">4. Resolving broad questions into defined analyses</h2>
+<p>Requests such as &quot;highest heat risk&quot; or &quot;worst drought&quot; remain in scope. They
+require interpretation before execution, not an invented universal score.</p>
+<p>The assistant must:</p>
+<ol>
+<li>Identify the user's purpose and consequential ambiguities: for example,
+extreme temperature, persistent humid heat, or exposed population.</li>
+<li>Identify available indicators and reviewed analytical definitions relevant to
+that purpose.</li>
+<li>Use a default only when the product defines and reviews it, disclose its
+meaning, and allow the user to change it.</li>
+<li>Otherwise ask a focused clarification or present distinct interpretations.</li>
+<li>Execute only a validated definition and retain it through follow-ups.</li>
+<li>Explain when the result supports a shortlist rather than a unique ordering.</li>
+</ol>
+<p>No universal heat or drought default is approved by this document. Choosing
+indicator combinations, thresholds, weighting, or a synthesis method is separate
+scientific work. These choices must not be delegated to the language model.</p>
+<p><strong>Amended 2026-11-24 (CHG-1011).</strong> The model may choose which permitted
+published metric or metrics answer a question, with disclosure. Thresholds,
+weights, synthesis methods and composite scores remain outside the model's
+remit. See <a href="#direction-user-rulings-2026-11-24-chg-1011">Direction</a>.</p>
+<h3 id="architecture-analytical-definitions">Analytical definitions</h3>
+<p>Introduce a versioned registry of reviewed analytical definitions. Each record
+should specify:</p>
+<ul>
+<li>identifier, version, purpose, and permitted interpretation;</li>
+<li>required indicators and contextual inputs;</li>
+<li>supported geographies, scenarios, periods, statistics, and baselines;</li>
+<li>filters, transformations, units, aggregation, and comparison population;</li>
+<li>selection criteria, ranking direction, tie handling, and shortlist behavior;</li>
+<li>coverage gates and empty, partial, or insufficient-data behavior;</li>
+<li>uncertainty handling, evidence references, and review status;</li>
+<li>whether it is an approved default for a particular intent.</li>
+</ul>
+<p>A record may define a single-indicator ranking, explicit filter-based shortlist,
+or compatible comparison. Multi-indicator synthesis is available only after its
+method is separately reviewed. The registry is a proposed implementation
+component, not an assertion that these definitions already exist.</p>
+<h2 id="architecture-5-architecture-derived-from-the-journeys">5. Architecture derived from the journeys</h2>
+<pre><code class="language-text">User concern + structured conversation state
+    |
+    v
+Intent and purpose resolution
+    |
+    v
+Semantic catalogue + reviewed analytical definitions
+    |
+    v
+Clarification / disclosed default / unsupported interpretation
+    |
+    v
+Validated analysis plan
+    |
+    v
+Bounded, deterministic analytical tools
+    |
+    v
+Read-only published data + approved methodological evidence
+    |
+    v
+Structured result + coverage + uncertainty + provenance
+    |
+    v
+Explanation + appropriate table/chart/map + export
+</code></pre>
+<p>The model interprets intent and explains returned evidence. Deterministic
+functions perform data access, joins, filters, calculations, and rankings.
+Neither narrative generation nor document retrieval substitutes for numerical
+execution. Methodological evidence must be curated and versioned; supporting
+claims must be linked to the evidence actually used.</p>
+<p>The conversation service, catalogue, definitions, and analytical tools should
+remain independent of the presentation layer. A chat page is one
+possible integration, not a prerequisite for the analytical service. Model
+provider and deployment choices remain open.</p>
+<h2 id="architecture-6-current-data-contracts-to-reuse">6. Current data contracts to reuse</h2>
+<p>Resolve the runtime root through
+<code>india_resilience_tool.data.optimized_bundle.resolve_optimized_bundle_root</code>.
+It normally lives at <code>IRT_DATA_DIR/processed_optimised/</code>, with the existing
+<code>IRT_PROCESSED_OPTIMISED_ROOT</code> override respected.</p>
+<div class="wide"><table class="cards">
+<thead>
+<tr>
+<th>Artifact family</th>
+<th>Intended use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-l="Artifact family" class="key"><code>bundle_manifest.json</code></td>
+<td data-l="Intended use">Published artifact inventory and version/provenance metadata</td>
+</tr>
+<tr>
+<td data-l="Artifact family" class="key"><code>metrics/&lt;slug&gt;/masters/</code></td>
+<td data-l="Intended use">Persisted district/block period or snapshot values</td>
+</tr>
+<tr>
+<td data-l="Artifact family" class="key"><code>metrics/&lt;slug&gt;/state_values/</code></td>
+<td data-l="Intended use">Precomputed state summaries where present and compatible</td>
+</tr>
+<tr>
+<td data-l="Artifact family" class="key"><code>metrics/&lt;slug&gt;/yearly_ensemble/</code></td>
+<td data-l="Intended use">Yearly ensemble analyses where published</td>
+</tr>
+<tr>
+<td data-l="Artifact family" class="key"><code>metrics/&lt;slug&gt;/yearly_models/</code></td>
+<td data-l="Intended use">Per-model spread and agreement where published</td>
+</tr>
+<tr>
+<td data-l="Artifact family" class="key"><code>geometry/admin/</code></td>
+<td data-l="Intended use">Canonical geography, spatial selection, and maps</td>
+</tr>
+<tr>
+<td data-l="Artifact family" class="key"><code>context/</code></td>
+<td data-l="Intended use">Available hydrology, overlays, and explanatory context</td>
+</tr>
+</tbody>
+</table></div>
+<p>Canonical admin keys are <code>state, district</code> and <code>state, district, block</code>.
+Metric master columns follow <code>{metric}__{scenario}__{period}__{statistic}</code>.
+Paths are resolved internally using existing helpers, never accepted from the
+model or user as arbitrary filesystem strings.</p>
+<p>As built (CHG-1046), <code>india_resilience_tool/assistant/sources.py</code> is the only
+module that builds data paths. Ask IRT reads <code>metrics/&lt;slug&gt;/{masters, yearly_ensemble,yearly_models}/admin/&lt;level&gt;/state=&lt;State&gt;.parquet</code> for the 60
+permitted metrics, <code>bundle_manifest.json</code>, the place names and district areas in
+<code>geometry/admin/</code>, and the optional daily series. It does not read <code>processed</code>, raw
+model files, <code>state_values/</code> (from CHG-1192 to CHG-1328 it did; they still include the
+two excluded models) or <code>context/</code>. <code>tests/test_assistant_sources.py</code> guards this.</p>
+<p>Build a semantic catalogue from the metric registry, dashboard domain/grouping
+metadata, manifest, and observed artifacts. Record configured availability
+separately from observed availability, including metric visibility and any
+explicit eligibility policy for assistant access. Being registered or hidden
+from dashboard navigation is not sufficient evidence that a dataset is available
+or appropriate for an assistant analysis.</p>
+<p>Catalogue records should expose labels, aliases, descriptions, units, display
+scaling, ranking directionality, snapshot/scenario semantics, supported levels,
+actual dimensions, temporal meaning, source/method identity, and yearly/model
+coverage. Individual metrics can have different baseline contracts; preserve
+those contracts rather than silently imposing one baseline on every dataset.</p>
+<h2 id="architecture-7-request-plan-and-conversation-contracts">7. Request, plan, and conversation contracts</h2>
+<p>The model proposes typed selections and approved operations, not generated code
+or SQL. A concrete single-indicator request could be:</p>
+<pre><code class="language-json">{
+  &quot;analysis&quot;: &quot;rank&quot;,
+  &quot;metric&quot;: &quot;txx_annual_max&quot;,
+  &quot;level&quot;: &quot;district&quot;,
+  &quot;states&quot;: [&quot;Gujarat&quot;],
+  &quot;scenario&quot;: &quot;ssp585&quot;,
+  &quot;period&quot;: &quot;2040-2060&quot;,
+  &quot;statistic&quot;: &quot;mean&quot;,
+  &quot;order&quot;: &quot;worst_first&quot;,
+  &quot;limit&quot;: 5
+}
+</code></pre>
+<p>This example ranks TXx; it does not claim to rank overall heat risk. The resolver
+must check observed availability before accepting it. It must also resolve the
+comparison population and tie policy before execution. Broad requests reference
+a reviewed analytical definition and version once their interpretation is settled.</p>
+<p>Suggested contracts are <code>UserIntent</code>, <code>MetricSelection</code>, <code>GeographySelection</code>,
+<code>ComparisonScope</code>, <code>AnalysisPlan</code>, <code>AnalysisResult</code>, and <code>ProvenanceRecord</code>.
+An analysis plan records ordered operations, inputs, definition version, resolved
+parameters, resource limits, and validation requirements.</p>
+<p>Structured conversation state retains purpose, analytical definition, metrics,
+canonical geographies, scenario/period/statistic, comparison population,
+aggregation, disclosed defaults, and prior result identifiers. For example:</p>
+<ol>
+<li>Rank these districts by annual maximum temperature for SSP5-8.5, 2040-2060.</li>
+<li>Now use SSP2-4.5.</li>
+<li>Why did the order change?</li>
+<li>Export both selections and their differences.</li>
+</ol>
+<p>Only the requested dimension changes; any necessary change in population,
+coverage, or methodology is disclosed. Explanations of changing order refer to
+returned values and calculations, not causal speculation.</p>
+<h2 id="architecture-8-analytical-capabilities">8. Analytical capabilities</h2>
+<div class="wide"><table class="cards">
+<thead>
+<tr>
+<th>Capability</th>
+<th>Tool responsibility</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-l="Capability" class="key">Discover and explain data</td>
+<td data-l="Tool responsibility">Find relevant indicators; explain definitions, temporal meaning, availability, and limitations</td>
+</tr>
+<tr>
+<td data-l="Capability" class="key">Retrieve values</td>
+<td data-l="Tool responsibility">Read validated metric selections with column projection and geography filters</td>
+</tr>
+<tr>
+<td data-l="Capability" class="key">Assess a place</td>
+<td data-l="Tool responsibility">Assemble separate indicator results and compatible context without inventing an overall score</td>
+</tr>
+<tr>
+<td data-l="Capability" class="key">Screen and rank locations</td>
+<td data-l="Tool responsibility">Apply a reviewed criterion; return eligible population, values, ties, exclusions, and ordering limits</td>
+</tr>
+<tr>
+<td data-l="Capability" class="key">Compare places</td>
+<td data-l="Tool responsibility">Align canonical keys and compatible definitions while preserving each metric's units</td>
+</tr>
+<tr>
+<td data-l="Capability" class="key">Compare periods/scenarios</td>
+<td data-l="Tool responsibility">Calculate explicit differences with coverage and baseline checks</td>
+</tr>
+<tr>
+<td data-l="Capability" class="key">Inspect temporal change</td>
+<td data-l="Tool responsibility">Analyse yearly series only when available; disclose windows, gaps, and statistical method</td>
+</tr>
+<tr>
+<td data-l="Capability" class="key">Inspect model uncertainty</td>
+<td data-l="Tool responsibility">Use compatible persisted spread or per-model results; explain absent uncertainty rather than invent it</td>
+</tr>
+<tr>
+<td data-l="Capability" class="key">Explain a finding</td>
+<td data-l="Tool responsibility">Trace selections, supporting values, and calculations behind the result</td>
+</tr>
+<tr>
+<td data-l="Capability" class="key">Check data quality</td>
+<td data-l="Tool responsibility">Detect invalid dimensions, duplicate keys, missing values, and incomplete support</td>
+</tr>
+<tr>
+<td data-l="Capability" class="key">Present and export</td>
+<td data-l="Tool responsibility">Produce bounded tables, appropriate charts/maps, and CSV with provenance outside the source bundle</td>
+</tr>
+</tbody>
+</table></div>
+<p>Quality checks, result explanations, available uncertainty, and CSV export are
+part of the first journeys, not optional final-stage additions. An MVP need not
+implement every statistic or visual form. It must expose uncertainty limitations
+when the necessary per-model data or statistical method is unavailable.</p>
+<p>Contextual joins require canonical keys, source dates, explicit cardinality,
+compatible spatial support, and a missingness report. Joining population to a
+hazard mean does not establish people exposed above a threshold. Such a result
+requires an appropriate spatial/temporal method and inputs.</p>
+<h2 id="architecture-9-result-and-provenance-contract">9. Result and provenance contract</h2>
+<p>Distinguish <code>published_metric_value</code> from <code>assistant_analysis</code>. Retrieval uses
+persisted values; new differences, ranks, trends, summaries, and shortlists carry
+their calculation method. Any claimed dashboard parity must reproduce the
+current individual-metric selection and its comparison population, not merely
+reuse a dashboard label.</p>
+<p>Every numerical result should include:</p>
+<ul>
+<li>result and request identifiers, analytical purpose, and result type;</li>
+<li>definition identifier/version where used, plus calculation/tool version;</li>
+<li>metric labels/slugs, units, and display scaling;</li>
+<li>canonical geography keys, selected units, and comparison population;</li>
+<li>scenario, period, statistic, actual temporal meaning, and reference selection;</li>
+<li>finite, missing, total, and excluded counts with reasons;</li>
+<li>method, aggregation, tie policy, and relevant parameters;</li>
+<li>available uncertainty and its interpretation;</li>
+<li>source artifact references, source/method identity, and bundle version or
+artifact signatures sufficient to identify the inputs;</li>
+<li>warnings, limitations, and execution timestamp.</li>
+</ul>
+<p>Answers lead with the finding, then supporting evidence and the qualifications
+needed to interpret it. CSV exports preserve the reported rows, units,
+parameters, warnings, and provenance, either in columns or a companion metadata
+file. Explanatory text must not claim greater precision or coverage than the
+structured result supports.</p>
+<h2 id="architecture-10-analytical-guardrails">10. Analytical guardrails</h2>
+<ul>
+<li>Never replace missing values with zero. Return insufficient data when no finite
+observations remain; disclose partial support and exclusions.</li>
+<li>Do not compare places using silently different indicator subsets. A partial
+multi-indicator profile must show which indicators are available for each place.</li>
+<li>Preserve registry units, directionality, source identity, and display scaling.</li>
+<li>Distinguish relative anomaly, absolute conditions, and projected change.</li>
+<li>Use precomputed state values only when their aggregation matches the request;
+any new state/national summary states its weighting and covered population.</li>
+<li>Keep district and block ranking populations separate. Nationwide block queries
+require partitioned execution and coverage reporting; the dashboard's selected-
+state block rendering constraint is not proof of nationwide analytical support.</li>
+<li>Treat top-k ties explicitly and disclose ordering sensitivity where assessed.</li>
+<li>Respect metric-specific snapshot, baseline, year-window, and scenario contracts;
+do not imply that different products' scenario labels are interchangeable.</li>
+<li>Percentage changes require a meaningful, non-zero denominator and appropriate
+units; categorical values are not continuous measurements.</li>
+<li>Do not infer fine spatial detail beyond source resolution or confuse model
+agreement with a calibrated probability.</li>
+<li>Do not silently introduce thresholds, weights, normalisation, or scoring.
+Explain what the evidence measures and what it cannot establish.</li>
+</ul>
+<h2 id="architecture-11-execution-performance-and-observability">11. Execution, performance, and observability</h2>
+<p>Use read-only source access, bounded tools, validated identifiers, path
+containment, and resource limits. No general shell, arbitrary filesystem access,
+or unrestricted model-generated Python/SQL belongs in normal assistant execution.
+Writes are confined to a dedicated temporary/export root. Treat retrieved text
+as evidence rather than executable instructions.</p>
+<p>Read required partitions and columns only. Cache catalogue and small lookups
+against artifact signatures, and analysis results against input signatures plus
+definition/tool versions and parameters. Bound returned rows and export sizes.
+Longer national analyses need progress, cancellation, and an explicit incomplete
+outcome rather than an apparently complete partial ranking.</p>
+<p>Record resolved plans, definition versions, input references, rows read/returned,
+duration, cache hits, warnings, and user-visible result IDs. Redact internal
+absolute paths from ordinary responses and follow the project's retention policy
+for conversational content. Operational limits and retention settings must be
+specified before deployment.</p>
+<p>As built: each answer carries a trace of model calls, checks, reads and
+execution, and a statistics record (CHG-1023) with stage timings, token counts,
+the reasoning level and the data sources (CHG-1046). Records go to
+<code>IRT_ASSISTANT_STATS_LOG</code> only when it is set, and question text only when
+<code>IRT_ASSISTANT_STATS_QUESTIONS=1</code>. The CLI prints a timing line; the start-up
+report is printed by the CLI and logged by the Chainlit page. Start-up takes
+about 2 s (CHG-1064, measured 2026-12-02; was 18.6 s). The Chainlit page also
+writes a conversation log (CHG-1161, <code>conversation_log.py</code>), on by default: one
+JSON line per turn with the user's words, the full trace and the answer shown,
+in <code>logs/ask_irt/</code> (<code>IRT_ASSISTANT_LOG=off</code> disables it). It is a development
+record of real use; unlike the statistics log it stores question text, so a
+user notice, retention period and access control are required before
+deployment. Not yet built: result
+caching beyond per-file reads, row and size limits, cancellation, export and a
+retention policy.</p>
+<h2 id="architecture-12-validation-and-acceptance">12. Validation and acceptance</h2>
+<p>Maintain fixed examples for each journey, including broad heat/drought requests,
+place-name ambiguity, follow-ups, insufficient data, and unsupported analyses.
+Check numerical correctness and the appropriateness of the interpretation.</p>
+<p>Unit and integration coverage should include:</p>
+<ul>
+<li>aliases, canonical geography resolution, dimension validation, and eligibility;</li>
+<li>approved-definition resolution and absence of an approved default;</li>
+<li>ranking direction, ties, explicit populations, and national partition coverage;</li>
+<li>empty inputs, all-NaN inputs, partial coverage, single-point series, extremes,
+zero denominators, and duplicate keys;</li>
+<li>compatible joins, source dates, and spatial/temporal mismatch handling;</li>
+<li>scenario/period differences and available model spread;</li>
+<li>reproducible values, provenance completeness, follow-up consistency, and exports;</li>
+<li>path containment, prompt-injection resistance, and resource limits.</li>
+</ul>
+<p>Use fixed individual-metric selections to compare retrieved values and supported
+rankings with the current dashboard. Keep newly calculated analyses separate from
+those parity checks. No retired score artifacts are test prerequisites.</p>
+<p>The initial product is acceptable when it can:</p>
+<ol>
+<li>Complete a place assessment with evidence and explicit gaps.</li>
+<li>Turn a broad screening request into a disclosed, defined analysis or a useful
+clarification; execute a supported shortlist with coverage and tie handling.</li>
+<li>Compare supported futures and explain changes without unsupported causal claims.</li>
+<li>Preserve definitions and selections through follow-ups.</li>
+<li>Show values, units, scope, missingness, available uncertainty, and reproducible
+calculations, and export the result with provenance.</li>
+<li>Refuse unsupported interpretations without fabricating a score or impact.</li>
+</ol>
+<p>Passing software checks does not establish scientific validity of a screening
+method. Each definition also needs review of its purpose, evidence, and limits.</p>
+<h2 id="architecture-13-delivery-sequence-and-open-decisions">13. Delivery sequence and open decisions</h2>
+<ol>
+<li><strong>Work the examples:</strong> write expected answers for the three journeys; inventory
+usable data and identify scientific gaps. Review first screening definitions
+and default/clarification behavior before implementing broad screening.</li>
+<li><strong>Build the analytical foundation:</strong> catalogue, canonical resolution, definition
+registry, typed plans/results, safe readers, and provenance.</li>
+<li><strong>Deliver the journeys:</strong> place profiles, explicit rankings/filter shortlists,
+comparisons, available uncertainty, follow-ups, and CSV export through a
+conversation service and chosen interface.</li>
+<li><strong>Validate and harden:</strong> fixed conversation evaluations, individual-metric
+parity, scientific review, resource limits, auditability, and deployment checks.</li>
+</ol>
+<p>Open decisions include the first heat/drought interpretations and default policy;
+eligible context datasets and joins; criteria for admitting any multi-indicator
+screening method; nationwide block-query limits; interface, model/provider, and
+deployment; and numerical latency, cost, retention, and resource budgets.</p>
+<p>These decisions do not prevent a proposed architecture. They do prevent claiming
+that broad screening definitions or production readiness have already been settled.</p>
+<p>Out of initial scope: rebuilding source pipelines, restoring retired dashboard
+features, autonomous source-data/repository writes, unrestricted computation,
+unvalidated loss estimates, intervention prescriptions, and causal claims from
+associations. No new scoring methodology is approved by this refresh.</p>
+<h2 id="architecture-14-separation-from-the-cravis-case">14. Separation from the CRAVIS case-study evaluator</h2>
+<p><code>assistant/evaluations/cravis/</code> is an external-product evaluation harness, not IRT
+assistant runtime code. Its CLI, sessions, selectors, ledgers, evidence, scores,
+and human-review locks remain independent of the proposed service.</p>
+<p>Observed behaviors may inform product questions; they do not validate IRT methods
+or establish scenario equivalence. The case study is n=1, not a general
+performance estimate. Method/source differences must not automatically be treated
+as missing IRT capabilities.</p>
+<h2 id="architecture-15-working-notes-from-the-cravis">15. Working notes from the CRAVIS probes (not yet adopted)</h2>
+<p>Status: working notes recorded 2026-11-13 (CHG-0846) for reference while building and
+iterating on the assistant. They record the proposals at that date. The
+<a href="#before-n2-implementation-progress-planner-assistant">implementation progress</a> section identifies capabilities
+delivered since. Evidence and probe details are in
+<code>assistant/evaluations/cravis/REFERENCE_PROBE_FINDINGS.md</code>. As section 14 says, CRAVIS
+behaviour informs questions; it does not validate IRT methods.</p>
+<h3 id="architecture-15-1-why-these-notes-exist">15.1 Why these notes exist</h3>
+<p>Against the observed CRAVIS agent, this design is stronger on scientific control,
+provenance and honesty about uncertainty, and those choices are confirmed by CRAVIS's
+errors (model-chosen methods, unstated weights, causal speculation, an overclaim on model
+agreement). It is weaker on breadth: CRAVIS answered all ten probes, mostly by computing
+new results on the spot, while this design as written would decline several. The concerns
+to work through, in order:</p>
+<ol>
+<li>Breadth: what the assistant can compute (15.2-15.4).</li>
+<li>No plan-and-check loop: section 5 is a one-way pipeline, but CRAVIS's best answers came
+from inspecting a result and revising (R06 noticed the question's premise was already
+met; R07 defined its terms before measuring).</li>
+<li>No model-facing usage rules in the catalogue (15.3a).</li>
+<li>No designed retrieval over methodology text; CRAVIS's best-calibrated answer (R02) came
+from curated method documents. The Read the Docs technical note could serve this.</li>
+<li>Visual output left to judgement; CRAVIS drew no chart or map in ten answers, including
+one that asked for figures. Tie the visual type to the result type.</li>
+<li>Clarification policy still open; CRAVIS never clarified, and R03 needed a follow-up to
+correct its reading. Settle this in delivery step 1, not later.</li>
+<li>No latency or cost targets; CRAVIS answered in 15-60 s.</li>
+</ol>
+<p>All seven items have been discussed: 15.2-15.5 record item 1, 15.6 item 2, 15.7 item 3, 15.8 item 4, 15.9 item 5, 15.10 item 6 and 15.11 item 7. Section 15.12 records further points from the same discussion and the findings report that do not belong to a single item.</p>
+<h3 id="architecture-15-2-breadth-compute-on-existing">15.2 Breadth: compute on existing yearly series, not on raw daily data</h3>
+<p><strong>CHG-0969 pilot update.</strong> Reviewed district area-average daily series are now
+available through a separate optional inventory. The offline builder reads
+local observations and projections into Parquet. The assistant runs a bounded
+set of daily-derived operations and returns annual evidence and coverage.
+Area-average threshold counts have their own spatial definition. The
+observed and modelled sources remain separately identified.
+<span class="file" title="evaluations/irt_vs_cravis_assessment.md#121-chg-0969-revised-scope--daily-district-and-block-climate-series">Revised scope and scientific contract</span></p>
+<p>The design review below records the earlier yearly-series-only proposal.</p>
+<p>What is already published (checked 2026-11-13 in <code>processed_optimised/</code>): 76 metrics,
+7.6 GB. For 56 of them, <code>yearly_models/</code> holds a value per year 1951-2100 for every
+district and block and for every individual climate model, and <code>yearly_ensemble/</code> holds
+the yearly ensemble mean and median (for example <code>txge35_extreme_heat_days</code>: columns
+<code>year, value, scenario, model, district_key</code>; about 160 MB of per-model files).</p>
+<p>Most of what CRAVIS computed on the spot is an operation on a yearly series, which IRT
+already has per model:</p>
+<div class="wide"><table class="cards">
+<thead>
+<tr>
+<th>CRAVIS probe</th>
+<th>Operation needed on existing data</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-l="CRAVIS probe" class="key">R06 when does X exceed a threshold</td>
+<td data-l="Operation needed on existing data">First year the yearly series crosses a value (ensemble and per model)</td>
+</tr>
+<tr>
+<td data-l="CRAVIS probe" class="key">R07 has it become more erratic</td>
+<td data-l="Operation needed on existing data">Variability and trend statistics over yearly values, comparing windows</td>
+</tr>
+<tr>
+<td data-l="CRAVIS probe" class="key">R09 do models agree</td>
+<td data-l="Operation needed on existing data">Share of models agreeing on the sign of change, from <code>yearly_models</code> (CRAVIS could not do this)</td>
+</tr>
+<tr>
+<td data-l="CRAVIS probe" class="key">R08 heat and drought</td>
+<td data-l="Operation needed on existing data">Intersection of two filters on named metrics</td>
+</tr>
+</tbody>
+</table></div>
+<p>Recommendation: do not convert raw daily climate model data into Parquet for the
+assistant, at least not now.</p>
+<ul>
+<li>It reintroduces CRAVIS's main failure. R04 built a heat index from raw daily variables
+and paired daily maximum temperature with daily mean humidity, overstating heat stress.
+The IRT pipeline already handles bias correction, units and humidity at the time of
+Tmax; raw access bypasses that.</li>
+<li>It produces two numbers for one metric. An index computed from district-averaged daily
+values differs from the published metric, so the assistant and dashboard would disagree.</li>
+<li>Size and upkeep: district daily values for about 780 districts, 21 models, 3-4
+scenarios, 150 years and 5-6 variables is roughly 15-20 billion values (blocks about
+ten times more), and a second product to keep in step with every pipeline change.</li>
+</ul>
+<p>Instead:</p>
+<ol>
+<li>Build a reviewed operations library over yearly series (15.3c).</li>
+<li>Fill missing metrics through the pipeline on demand, as ordinary published metrics, so
+they are reviewed, bias-corrected, dashboard-consistent, and get yearly series. First
+candidates from the probes: days with Tmax above 40 C (IRT publishes &gt;=30 and &gt;=35 only;
+R06) and annual total precipitation (all current precipitation metrics are extremes;
+R07).</li>
+<li>Revisit raw daily data only on an explicit trigger: for example, repeated demand for
+user-chosen thresholds that no published metric covers. Then consider a narrow,
+reviewed precomputed series for that need, not general raw access.</li>
+</ol>
+<p>Limit to record as a catalogue rule now: yearly series, including the 1951-2014
+&quot;historical&quot; runs, are model output, not the observed record. A question about the
+observed historical record (as R07 asked) must be answered as unsupported, or answered
+from model history with that stated plainly.</p>
+<h3 id="architecture-15-3-three-registries-not-one">15.3 Three registries, not one</h3>
+<p>The &quot;registry&quot; in section 4 conflates different things. Keep three:</p>
+<p><strong>a) Metric catalogue: what each metric is (largely exists).</strong> Variable, units,
+threshold, baseline, scenarios, periods, ranking direction, supported levels, and whether
+yearly and per-model series exist. Generate it from the metric registry, bundle manifest
+and observed artifacts (section 6). Add one new field: short usage rules worded for the
+model, which in CRAVIS were the most reliable honesty mechanism. Examples:</p>
+<ul>
+<li>Model historical runs are not observations.</li>
+<li>Shade WBGT and outdoor WBGT measure different conditions; do not substitute one for the other.</li>
+<li>Days &gt;=35 C are not days &gt;=40 C.</li>
+<li>Block rankings are within the selected state, or within one named district (<code>plan.scope_district</code>; block keys
+are <code>state|district|block</code>). For blocks of one district, when the top N blocks shown (at least two) are closer
+than the typical range across climate models for a single block, the finding says their order is uncertain
+(ranking-honesty rule of the district briefing template, approved 2026-12-08). A district-level ranking of
+a single named district has nothing to rank and is sent back toward that district's blocks or a wider scope
+(structural check; journey J3-07).</li>
+<li>Named blocks are places for profiles, comparisons and changes over time (<code>Place.block</code>; the block list comes
+from the published block geometry, loaded on first use). Spelling variants resolve (&quot;Cuttack Sadar&quot; -&gt;
+&quot;Cuttacksadar&quot;); a block name used in several districts is asked about. A name that is also a district
+(&quot;Nagpur&quot;) is the block only when the question literally says &quot;block&quot;; a block named at district level is
+sent back to block level.</li>
+</ul>
+<p><strong>b) Interpretation registry: how a broad concern becomes a defined analysis (empty;
+this is section 4's registry).</strong> Entries map an intent to named metrics and rules; they are
+interpretations, not metric definitions. Illustrative drafts using current metrics, all
+subject to scientific review:</p>
+<div class="wide"><table class="cards">
+<thead>
+<tr>
+<th>Intent</th>
+<th>Draft entry</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-l="Intent" class="key">Heat stress for outdoor workers</td>
+<td data-l="Draft entry"><code>wbgt_outdoor_route_b_days_ge_30</code>; fallback <code>twb_days_ge_28</code></td>
+</tr>
+<tr>
+<td data-l="Intent" class="key">Extreme daytime heat</td>
+<td data-l="Draft entry"><code>txge35_extreme_heat_days</code>; secondary <code>txx_annual_max</code></td>
+</tr>
+<tr>
+<td data-l="Intent" class="key">Hot nights</td>
+<td data-l="Draft entry"><code>tasmin_tropical_nights_gt25</code></td>
+</tr>
+<tr>
+<td data-l="Intent" class="key">Meteorological drought</td>
+<td data-l="Draft entry"><code>spi6_count_events_lt_minus1</code>; aridity index as context</td>
+</tr>
+<tr>
+<td data-l="Intent" class="key">Extreme rainfall</td>
+<td data-l="Draft entry"><code>pr_max_5day_precip</code>, <code>r95ptot_contribution_pct</code></td>
+</tr>
+<tr>
+<td data-l="Intent" class="key">Both heat and drought</td>
+<td data-l="Draft entry">Intersection of the top quartile on two named entries; no weights, stated as such</td>
+</tr>
+</tbody>
+</table></div>
+<p>Each entry also fixes default scenario, period and statistic (ensemble mean or median),
+comparison population, ranking direction, tie handling, minimum coverage, and wording on
+what the entry does not measure.</p>
+<p><strong>c) Operations library: what calculations are allowed (new).</strong> Generic, parameterised,
+reviewed once:</p>
+<ul>
+<li>first year a threshold is crossed (ensemble and per model);</li>
+<li>difference between two periods (absolute and percentage, with a non-zero check);</li>
+<li>trend (for example Sen's slope with a Mann-Kendall test);</li>
+<li>interannual variability (standard deviation, coefficient of variation) over a window;</li>
+<li>share of models agreeing on the sign of change;</li>
+<li>percentile rank within a defined population;</li>
+<li>top-k with explicit ties;</li>
+<li>intersection of filters.</li>
+</ul>
+<p>Each operation declares required inputs (for example &quot;needs <code>yearly_models</code>&quot;),
+missing-value handling and minimum years. The model selects an operation and its
+parameters; code performs the calculation. This is the middle path between CRAVIS's
+free SQL and reviewed definitions only.</p>
+<h3 id="architecture-15-4-operating-with-an-empty">15.4 Operating with an empty interpretation registry</h3>
+<ul>
+<li>An empty registry is a valid starting state, not a blocker. With no entry for an
+intent, the assistant offers two or three candidate metrics and asks which is meant, or
+answers on one named metric and says so (&quot;there is no reviewed measure of heat risk; this
+ranks extreme-heat days&quot;).</li>
+<li>Seed it from the questions already collected: <code>REPRESENTATIVE_QUESTIONS.md</code> (Q01-Q37)
+and the probes R01-R10 show which intents recur. Draft 6-10 entries, each marked <code>draft</code>
+until scientifically reviewed; only <code>reviewed</code> entries may act as silent defaults.</li>
+<li>Add global defaults first (default scenario, period and ensemble statistic), reusing
+the dashboard's current default selection. One record removes most clarifying questions.</li>
+</ul>
+<h3 id="architecture-15-5-suggested-order">15.5 Suggested order</h3>
+<ol>
+<li>Generate the metric catalogue (15.3a) from existing sources and add usage rules.</li>
+<li>Build operations library v1 (15.3c), about eight operations; this covers R06, R07 and R09.</li>
+<li>Draft 6-10 interpretation entries (15.3b) for scientific review.</li>
+<li>Add missing metrics through the pipeline only when questions require them; first
+candidates are days with Tmax above 40 C and annual total precipitation.</li>
+</ol>
+<h3 id="architecture-15-6-agent-loop-the-model">15.6 Agent loop: the model proposes, code decides</h3>
+<p>The framework matters less than the shape of the loop. CRAVIS runs a free loop in which the
+model decides every step, writes the method and judges its own result; that gave breadth and
+also every error found in the probes. The IRT loop keeps inspect-and-revise inside fixed
+bounds:</p>
+<pre><code class="language-text">1. Resolve   (model) question + conversation state -&gt; typed plan
+                     (interpretation entry or metric, operation, place, scenario, period)
+2. Validate  (code)  check the plan against the catalogue (exists, covered, valid
+                     dimensions); on failure return reasons to the model (max 2 tries)
+   +- Clarify exit:  registry marks the intent ambiguous, or the plan stays invalid -&gt; ask
+3. Execute   (code)  run approved operations on published data -&gt; structured result
+4. Check     (code)  automatic checks: empty or partial coverage, ties at the cutoff,
+                     threshold already crossed in the first year (the R06 premise),
+                     too few years, all values missing
+   +- Revise (model) if a check fires, the model may change the plan (max 2 revisions)
+5. Explain   (model) write the answer from the structured result only
+6. Verify    (code)  numbers quoted in the text match the result; disclosures present
+</code></pre>
+<p><strong>Amended 2026-11-24 (CHG-1011).</strong> Every question enters at step 1. Code does
+not pre-empt the model with phrase-matched routes. At step 2, code accepts the
+plan or returns reasons; it does not substitute a different operation or metric.</p>
+<p>R06's self-correction becomes a check that always runs; the clarify exit addresses R03. The
+model never writes a method (R04, R08), never explains beyond the result (R05), and cannot
+loop without limit. Every step and revision is logged in the plan record (sections 9, 11).</p>
+<p>Framework options considered:</p>
+<div class="wide"><table class="cards">
+<thead>
+<tr>
+<th>Option</th>
+<th>Fit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-l="Option" class="key">CrewAI (role-based multi-agent teams)</td>
+<td data-l="Fit">Poor: one agent with tools sufficed in CRAVIS; several agents add cost, latency, nondeterminism and weaken traceability of which step produced a number</td>
+</tr>
+<tr>
+<td data-l="Option" class="key">Google ADK (CRAVIS's framework)</td>
+<td data-l="Fit">Workable, but oriented to the free tool-calling loop this design avoids</td>
+</tr>
+<tr>
+<td data-l="Option" class="key">LangGraph (state machine: nodes, shared state, checkpoints, human-input interrupts, streaming)</td>
+<td data-l="Fit">Good shape match; its real advantages are durable checkpoints and resuming after a clarification across web requests. Costs: a large, fast-changing dependency and a layer between the service and the model provider</td>
+</tr>
+<tr>
+<td data-l="Option" class="key">Plain Python state machine (one state object, one function per step, thin model adapter)</td>
+<td data-l="Fit">Recommended start: deterministic steps are unit-testable without a model, no heavy new dependency, provider choice stays open</td>
+</tr>
+</tbody>
+</table></div>
+<p>Reasons to start in plain Python:</p>
+<ol>
+<li>Most steps (validate, execute, check, verify) are ordinary code; only resolve, revise and
+explain call the model.</li>
+<li>With a scripted fake model returning fixed plans, the whole loop, including R01-R10
+cases, can be tested in pytest without model calls (section 12).</li>
+<li>The model/provider choice is open (section 13); a thin adapter (&quot;return a structured
+plan&quot;, &quot;return the explanation&quot;) keeps it open.</li>
+<li>If each step is a function over a shared state object, moving to LangGraph later is
+mechanical.</li>
+</ol>
+<p>Adopt LangGraph (or similar) when needed: conversations that must survive restarts,
+clarifications that pause and resume across separate web requests, or a graph that grows
+well beyond six steps.</p>
+<p>Order of work: (1) deterministic core first (catalogue, operations library, plan validator;
+see 15.5); (2) the loop with a scripted fake model to prove control flow, limits, checks and
+logging; (3) a real model behind the adapter, with R01-R10 as the first acceptance cases.</p>
+<h3 id="architecture-15-7-usage-rules-what-the">15.7 Usage rules: what the model must know about each metric</h3>
+<p><strong>Why.</strong> In CRAVIS, rules written beside each dataset (&quot;humidity is NULL for 2025, exclude
+it&quot;; &quot;observed data is authoritative through 2025&quot;) were obeyed whenever they applied. Limits
+the model had to work out for itself were missed: one ensemble series cannot measure model
+agreement (R09); observed and projected series are not continuous (R06). What the catalogue
+says shaped honesty more than the model's general caution. IRT should state its limits
+explicitly, per metric.</p>
+<p><strong>What a usage rule is.</strong> A short, single-fact statement attached to a scope, with a reason
+and an enforcement type:</p>
+<div class="wide"><table class="cards">
+<thead>
+<tr>
+<th>Field</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-l="Field" class="key"><code>id</code></td>
+<td data-l="Meaning">Stable identifier, e.g. <code>R-TEMPORAL-MODEL-HISTORY</code></td>
+</tr>
+<tr>
+<td data-l="Field" class="key"><code>scope</code></td>
+<td data-l="Meaning"><code>global</code>, a metric family (e.g. all WBGT), or one metric slug</td>
+</tr>
+<tr>
+<td data-l="Field" class="key"><code>text</code></td>
+<td data-l="Meaning">One imperative sentence for the model, with its reason (&quot;...because ...&quot;)</td>
+</tr>
+<tr>
+<td data-l="Field" class="key"><code>enforcement</code></td>
+<td data-l="Meaning"><code>code</code> (validator or check rejects or flags the plan), <code>disclose</code> (the answer must carry stated wording; step 6 verifies it) or <code>advise</code> (prompt text only)</td>
+</tr>
+<tr>
+<td data-l="Field" class="key"><code>disclosure</code></td>
+<td data-l="Meaning">User-facing wording when <code>enforcement</code> is <code>disclose</code></td>
+</tr>
+<tr>
+<td data-l="Field" class="key"><code>source</code></td>
+<td data-l="Meaning">Evidence: a doc section, finding or change ID</td>
+</tr>
+<tr>
+<td data-l="Field" class="key"><code>status</code></td>
+<td data-l="Meaning"><code>draft</code> or <code>reviewed</code></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Enforce in code wherever possible.</strong> CRAVIS's rules were prompt text only. In IRT a rule
+should be checked by the validator (section 15.6, step 2) or the result checks (step 4)
+whenever it can be expressed as a condition, and shown to the model as well. Prompt-only
+<code>advise</code> rules are for interpretation that code cannot judge.</p>
+<p><strong>Kinds of rules, with illustrative candidates</strong> (to verify before adoption):</p>
+<div class="wide"><table class="cards">
+<thead>
+<tr>
+<th>Kind</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-l="Kind" class="key">Temporal meaning</td>
+<td data-l="Example">Model &quot;historical&quot; runs (1951-2014) are not observations; never describe them as the observed record</td>
+</tr>
+<tr>
+<td data-l="Kind" class="key">Coverage</td>
+<td data-l="Example">Derived from files, never hand-written: which levels, states, scenarios, periods and years exist; units withheld or blanked (for example, aridity for Lakshadweep was blanked on 2026-11-04)</td>
+</tr>
+<tr>
+<td data-l="Kind" class="key">Meaning and non-substitution</td>
+<td data-l="Example">Outdoor WBGT and shade WBGT measure different exposure; days with Tmax &gt;=35 C are not days &gt;=40 C; say which was used</td>
+</tr>
+<tr>
+<td data-l="Kind" class="key">Comparison population</td>
+<td data-l="Example">Block rankings are within the selected state unless a nationwide block analysis is explicitly supported</td>
+</tr>
+<tr>
+<td data-l="Kind" class="key">Aggregation</td>
+<td data-l="Example">Do not average percentages, percentiles or class values across units without a stated weighting; categorical classes are not continuous values</td>
+</tr>
+<tr>
+<td data-l="Kind" class="key">Uncertainty</td>
+<td data-l="Example">Model agreement is assessable only where <code>yearly_models</code> exists; otherwise say it cannot be assessed</td>
+</tr>
+<tr>
+<td data-l="Kind" class="key">Scenario and baseline</td>
+<td data-l="Example">Each metric's own baseline and scenario labels apply; do not treat different products' scenario labels as interchangeable</td>
+</tr>
+<tr>
+<td data-l="Kind" class="key">Method provenance</td>
+<td data-l="Example">State when a value is bias-corrected (for example, QDM-corrected wet-bulb metrics) and what that means in one plain sentence</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Where rules live.</strong> Keep them declarative and versioned beside the metric registry
+(<code>india_resilience_tool/config/metrics_registry.py</code> is the source of truth for metrics).
+Either add an optional field to <code>MetricSpec</code> or keep a separate declarative module keyed by
+slug and family; config modules must stay free of import-time side effects. Coverage facts
+are computed from the bundle when the catalogue is built, not typed by hand, so they cannot
+drift.</p>
+<p><strong>How the model receives them.</strong> Send only the rules relevant to the current request: global
+rules always, plus rules for the metrics and families in the candidate plan. CRAVIS loaded
+about 26,000 characters of schema on every turn; scoping keeps prompts small and the
+relevant rules prominent.</p>
+<p><strong>Writing style.</strong> One fact per rule, imperative, with a reason; plain words a user would
+also understand, since <code>disclose</code> text reaches the user.</p>
+<p><strong>Quality gates.</strong></p>
+<ul>
+<li>A test checks that every assistant-eligible metric has at least a meaning rule, a
+temporal-meaning rule (or inherits a global one) and computed coverage.</li>
+<li>Each rule cites its source; only <code>reviewed</code> rules count toward the gate.</li>
+<li>A rule change is a config change: run the registry tests and record it in the change log.</li>
+</ul>
+<p><strong>First step.</strong> Draft global rules (temporal meaning, comparison population, aggregation,
+uncertainty) and family rules for heat-stress metrics (WBGT, wet-bulb, temperature
+thresholds), since heat questions dominate the probes and representative questions, then
+send them for scientific review.</p>
+<p><strong>Prototype status (CHG-0864..0871, after the CHG-0863 assessment).</strong> Prompt instructions alone
+did not stop the prototype calling a hazard count &quot;risk&quot; (R03, R05). These rules are now
+enforced in code in <code>india_resilience_tool/assistant/</code>, and all are still <code>draft</code>:</p>
+<div class="wide"><table class="cards">
+<thead>
+<tr>
+<th>Rule or check</th>
+<th>How code enforces it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-l="Rule or check" class="key"><code>R-HAZARD-NOT-RISK</code></td>
+<td data-l="How code enforces it">A question about risk, vulnerability or deaths gets a code-written opening line: no approved heat-risk index exists, and the answer shows one named hazard metric. Any &quot;risk&quot; in the model's text is sent back once, then flagged in the notes. Place comparisons carry a code-written finding scoped to the one metric.</td>
+</tr>
+<tr>
+<td data-l="Rule or check" class="key">Unspecified period on a risk question</td>
+<td data-l="How code enforces it">The opening line names the default future period used and offers the 1990-2010 reference climate. <code>rank</code> and <code>compare_places</code> may now run on <code>historical</code> 1990-2010.</td>
+</tr>
+<tr>
+<td data-l="Rule or check" class="key">Heat-only profile</td>
+<td data-l="How code enforces it">A profile opens with &quot;Heat indicators only&quot;. Calling the indicators &quot;climate concerns&quot;, or saying &quot;will appear&quot; from a baseline of about zero, is sent back.</td>
+</tr>
+<tr>
+<td data-l="Rule or check" class="key">Outdoor work</td>
+<td data-l="How code enforces it">The plan must use outdoor WBGT, or record in its assumptions why it does not.</td>
+</tr>
+<tr>
+<td data-l="Rule or check" class="key">Readable clarifications</td>
+<td data-l="How code enforces it">Metric ids in clarifying questions and errors are replaced with their labels.</td>
+</tr>
+<tr>
+<td data-l="Rule or check" class="key">Declines</td>
+<td data-l="How code enforces it">A decline names the data that is missing: a °C threshold with no metric, rainfall, drought, flood, observed records or blocks. A °C threshold with no metric is pointed to the closest temperature metrics as different questions, never as substitutes.</td>
+</tr>
+<tr>
+<td data-l="Rule or check" class="key"><code>R-NO-ADVICE</code></td>
+<td data-l="How code enforces it">An advice question about one uniquely named district is declined, with that district's heat profile attached. The decline says projections alone cannot show heat deaths or which interventions work. This is option A of decision D3.</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Round-2 follow-ups (CHG-0872..0875, after the round-2 assessment in <code>evaluations/irt_vs_cravis_assessment.md</code> §10).</strong>
+The live re-run showed that checks keyed to what the model wrote can be bypassed by the model.
+These changes move each decision onto the user's request:</p>
+<div class="wide"><table class="cards">
+<thead>
+<tr>
+<th>Assessment item</th>
+<th>How code enforces it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-l="Assessment item" class="key">R2-P01 request context</td>
+<td data-l="How code enforces it">Each scenario, period and statistic carries an origin decided from the question wording, the conversation and the defaults (<code>context.py</code>). A period the user did not state is named in the opening line even if the model filled it in. Districts the model omits are recovered from the question; shared or several names are never reduced to one. Advice evidence uses the user's selections.</td>
+</tr>
+<tr>
+<td data-l="Assessment item" class="key">R2-P02 typed, resumable clarification</td>
+<td data-l="How code enforces it">Missing district or metric, ambiguous or several places, and a clarify carrying a full plan become typed clarifications written by code, with the operation's limit (model agreement: one district and one indicator, never which districts rank highest). <code>Answer.pending</code> lets a reply resume the original question; the operation is kept. A malformed clarify is no longer run as an analysis.</td>
+</tr>
+<tr>
+<td data-l="Assessment item" class="key">R2-P03 every public field checked</td>
+<td data-l="How code enforces it">Decline reasons are written by code per category; model-written assumptions are no longer published; every public field is audited for risk or vulnerability claims, with stated limits allowed (<code>checks.py</code>); an explanation that fails its checks twice is replaced by a code-written finding.</td>
+</tr>
+<tr>
+<td data-l="Assessment item" class="key">R2-P05 reference period is not today</td>
+<td data-l="How code enforces it">&quot;Today&quot; questions are told current observations are unavailable; the 1990-2010 historical runs are labelled a model reference period and are used only when asked for.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Still open from the same review: typed scientific facts (R2-P04), coverage-aware headlines and model spread
+(R2-P06), methodology lookup (R2-P07).</p>
+<h3 id="architecture-15-8-methodology-retrieval">15.8 Methodology retrieval</h3>
+<p><strong>Source.</strong> <code>docs/technical_guidance_note.md</code> (about 15,000 words: framing, data sources,
+downscaling, compute, metric definitions, Appendix A metric reference, references), which
+also builds the in-dashboard Read the Docs view. One curated, versioned note is a stronger
+base than the generic documents CRAVIS retrieved from.</p>
+<p><strong>Gap found (checked 2026-11-13 by text search).</strong> The note does not cover every published
+metric: sea-level rise (0 mentions), rural facilities (0), population (1), and QDM bias
+correction (1, although wet-bulb metrics are QDM-corrected). Retrieval would have nothing to
+cite for these.</p>
+<p><strong>Proposal.</strong></p>
+<ul>
+<li>No vector database: the note is small. Split it by heading into sections with stable ids
+and tag each section with the metric slugs it explains.</li>
+<li>Retrieval: for a metric, look up its tagged sections directly; for a general question,
+keyword (BM25) search across sections.</li>
+<li>Answers cite section ids, linked into the Read the Docs view.</li>
+<li>Coverage test: every assistant-eligible metric maps to at least one section; otherwise the
+assistant says no methodology note is available for that metric rather than improvising.
+The current gaps become a to-do list for the note.</li>
+<li>Methodology text explains but never supplies numbers (section 5); retrieved text is data,
+not instructions (section 11); the note version is recorded in provenance.</li>
+</ul>
+<h3 id="architecture-15-9-visual-output-chosen-by">15.9 Visual output chosen by result type</h3>
+<p>Code chooses the visual from the result type; the model cannot omit or invent one. CRAVIS left
+visuals to the model's choice and produced none in ten answers.</p>
+<div class="wide"><table class="cards">
+<thead>
+<tr>
+<th>Result type</th>
+<th>Visual</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-l="Result type" class="key">Place profile</td>
+<td data-l="Visual">Indicator table, with small yearly sparklines where series exist</td>
+</tr>
+<tr>
+<td data-l="Result type" class="key">Ranking or shortlist</td>
+<td data-l="Visual">Ranked table and a map highlighting the shortlist within its comparison population</td>
+</tr>
+<tr>
+<td data-l="Result type" class="key">Time series or threshold crossing</td>
+<td data-l="Visual">Line chart: ensemble median, model spread band, threshold line, crossing marker</td>
+</tr>
+<tr>
+<td data-l="Result type" class="key">Period or scenario comparison</td>
+<td data-l="Visual">Dot or grouped-bar chart with spread</td>
+</tr>
+<tr>
+<td data-l="Result type" class="key">Model agreement</td>
+<td data-l="Visual">Map or bar of the share of models agreeing</td>
+</tr>
+<tr>
+<td data-l="Result type" class="key">Methodology answer</td>
+<td data-l="Visual">No chart; cited sections</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>The result contract (section 9) carries a <code>visual_spec</code> (type, data references,
+encodings) produced by code; the interface renders it.</li>
+<li>Reuse the dashboard's palettes and legend conventions so assistant maps match the dashboard.</li>
+<li>Every visual has a table equivalent and a short text description.</li>
+</ul>
+<h3 id="architecture-15-10-clarification-policy">15.10 Clarification policy</h3>
+<p>Ask only when the possible readings would materially change the answer and no reviewed default
+covers it; otherwise proceed with a disclosed default. CRAVIS never clarified, and R03 needed a
+follow-up to correct its reading.</p>
+<div class="wide"><table class="cards">
+<thead>
+<tr>
+<th>Situation</th>
+<th>Behaviour</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-l="Situation" class="key">Place name matches several units (for example, the same district name in two states)</td>
+<td data-l="Behaviour">Always ask, offering the options</td>
+</tr>
+<tr>
+<td data-l="Situation" class="key">Ambiguous intent with a reviewed default</td>
+<td data-l="Behaviour">Proceed and say so (&quot;I used X; you can switch to Y or Z&quot;), with one-tap alternatives</td>
+</tr>
+<tr>
+<td data-l="Situation" class="key">Ambiguous intent without a reviewed default</td>
+<td data-l="Behaviour">Ask, offering 2-3 options rather than an open question</td>
+</tr>
+<tr>
+<td data-l="Situation" class="key">One permitted metric clearly fits best (amended 2026-11-24)</td>
+<td data-l="Behaviour">Use it, state which metric and why, and offer to switch</td>
+</tr>
+<tr>
+<td data-l="Situation" class="key">Screen or filter without a stated cutoff (amended 2026-11-24)</td>
+<td data-l="Behaviour">Ask for the cutoff, or help the user choose one; never invent it</td>
+</tr>
+<tr>
+<td data-l="Situation" class="key">Scenario or period not given</td>
+<td data-l="Behaviour">Use the global default and disclose it</td>
+</tr>
+<tr>
+<td data-l="Situation" class="key">Unsupported request</td>
+<td data-l="Behaviour">Say so and offer the nearest supported alternative</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>At most one clarifying question per turn; never ask what conversation state already answers.</li>
+<li>Settle the policy in delivery step 1 (section 13), together with the first interpretation
+entries (15.3b); each entry states whether its intent requires a question.</li>
+<li>Acceptance cases (section 12) include ambiguous questions with the expected behaviour.</li>
+</ul>
+<h3 id="architecture-15-11-latency-and-cost-targets">15.11 Latency and cost targets</h3>
+<p>Targets to confirm after measuring a first prototype; they are not estimates. CRAVIS answered
+in 15-60 s.</p>
+<div class="wide"><table class="cards">
+<thead>
+<tr>
+<th>Answer type</th>
+<th>Target p50 / p90</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-l="Answer type" class="key">Methodology answer</td>
+<td data-l="Target p50 / p90">10 s / 20 s</td>
+</tr>
+<tr>
+<td data-l="Answer type" class="key">Lookup or ranking</td>
+<td data-l="Target p50 / p90">15 s / 30 s</td>
+</tr>
+<tr>
+<td data-l="Answer type" class="key">Analysis on yearly series</td>
+<td data-l="Target p50 / p90">30 s / 60 s</td>
+</tr>
+<tr>
+<td data-l="Answer type" class="key">Nationwide block analysis</td>
+<td data-l="Target p50 / p90">May exceed; shows progress and allows cancellation (section 11)</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>Expected cost of time: calculations on district yearly Parquet should take seconds; the
+2-4 model calls (resolve, explain, possibly revise) are expected to dominate. Confirm by
+measurement.</li>
+<li>Levers: cache the stable prompt and global rules; send only relevant rules (15.7); keep
+structured results small; stream the explanation; cache results by input signature
+(section 11); consider a cheaper model for the resolve step only if evaluation shows
+quality holds.</li>
+<li>Cost: log tokens per step; budget per completed answer, not per call; set a monthly ceiling
+before deployment.</li>
+<li>Benchmark: R01-R10 and the representative questions, timed on each build.</li>
+</ul>
+<h3 id="architecture-15-12-further-points-from-the">15.12 Further points from the discussion</h3>
+<p><strong>How IRT as designed would answer the ten probes</strong> (data availability provisional, not
+checked against the bundle when written):</p>
+<div class="wide"><table class="cards">
+<thead>
+<tr>
+<th>Probe</th>
+<th>IRT as designed</th>
+<th>Compared with CRAVIS</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-l="Probe" class="key">R01 Nagpur concerns</td>
+<td data-l="IRT as designed">Place profile of available indicators with gaps</td>
+<td data-l="Compared with CRAVIS">Better: no invented causes</td>
+</tr>
+<tr>
+<td data-l="Probe" class="key">R02 How is the index built</td>
+<td data-l="IRT as designed">Answerable through methodology retrieval (15.8)</td>
+<td data-l="Compared with CRAVIS">Gap until 15.8 exists</td>
+</tr>
+<tr>
+<td data-l="Probe" class="key">R03 Top-5 heat risk</td>
+<td data-l="IRT as designed">Clarify the heat measure, or rank one disclosed metric with ties</td>
+<td data-l="Compared with CRAVIS">Better</td>
+</tr>
+<tr>
+<td data-l="Probe" class="key">R04 Humid heat for outdoor workers</td>
+<td data-l="IRT as designed">Published wet-bulb or WBGT metrics, bias-corrected</td>
+<td data-l="Compared with CRAVIS">Much better if those metrics are eligible</td>
+</tr>
+<tr>
+<td data-l="Probe" class="key">R05 Why Nagpur above Wardha</td>
+<td data-l="IRT as designed">Compare values; no causal claims</td>
+<td data-l="Compared with CRAVIS">Better</td>
+</tr>
+<tr>
+<td data-l="Probe" class="key">R06 When more than 30 days above 40 C</td>
+<td data-l="IRT as designed">Needs a yearly series and a threshold-crossing operation, plus a days-above-40 C metric (15.2)</td>
+<td data-l="Compared with CRAVIS">Gap until 15.2-15.3</td>
+</tr>
+<tr>
+<td data-l="Probe" class="key">R07 Rainfall more erratic</td>
+<td data-l="IRT as designed">Needs yearly series, variability operations, and observed data that IRT does not hold (15.2)</td>
+<td data-l="Compared with CRAVIS">Gap; observed-record questions are unsupported</td>
+</tr>
+<tr>
+<td data-l="Probe" class="key">R08 Heat and drought</td>
+<td data-l="IRT as designed">Explicit two-filter shortlist; no weighted score</td>
+<td data-l="Compared with CRAVIS">More honest, less complete</td>
+</tr>
+<tr>
+<td data-l="Probe" class="key">R09 Do models agree</td>
+<td data-l="IRT as designed">Share of models agreeing, from <code>yearly_models</code></td>
+<td data-l="Compared with CRAVIS">Much better</td>
+</tr>
+<tr>
+<td data-l="Probe" class="key">R10 Advice for the administration</td>
+<td data-l="IRT as designed">Out of initial scope (section 1); needs a designed, helpful decline</td>
+<td data-l="Compared with CRAVIS">Gap in experience, not correctness</td>
+</tr>
+</tbody>
+</table></div>
+<p>The gaps fall where CRAVIS was strongest: calculations made on the spot. Sections 15.2-15.3
+and 15.6 are the response. Keep R01-R10 among the acceptance cases (section 12), recording
+CRAVIS's answers (<code>assistant/evaluations/cravis/REFERENCE_PROBE_FINDINGS.md</code>) as the baseline
+to beat.</p>
+<p><strong>Patterns to adopt from CRAVIS</strong> (not covered above):</p>
+<ul>
+<li>A one-sentence statement of what the assistant will do, shown before results arrive.</li>
+<li>One or two suggested follow-up questions, limited to analyses the data supports.</li>
+<li>A stored, structured record of every answer (steps, plan, results, timing), which section
+11's logging should produce.</li>
+</ul>
+<p><strong>Patterns to avoid</strong> (not covered above):</p>
+<ul>
+<li>Hiding truncation or partial results. CRAVIS's instructions say never to mention truncation
+or row limits; IRT states the opposite as a principle: always disclose truncation,
+partial coverage and exclusions (section 9).</li>
+<li>Unstated weights. If a composite answer is ever approved, its weights appear in the answer.</li>
+<li>Pairing daily maximum temperature with daily mean humidity in any heat-stress calculation.
+Record as a usage rule (15.7) for heat-stress metrics: use humidity at the time of Tmax or
+the published bias-corrected metric.</li>
+<li>Using personal profile data without a stated purpose. CRAVIS greets users by name from a
+stored profile; decide whether the IRT assistant uses names or organisation details at all.</li>
+<li>Web-sourced answers with generic citations (R10).</li>
+</ul>
+<p><strong>Open decisions raised by the probes</strong> (add to section 13 when adopted):</p>
+<div class="wide"><table class="cards">
+<thead>
+<tr>
+<th>#</th>
+<th>Decision</th>
+<th>Where discussed</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-l="#" class="key">D1</td>
+<td data-l="Decision">When to clarify versus use a disclosed default. <strong>Decided 2026-11-24:</strong> use the best-fitting permitted metric with disclosure; ask when readings differ materially or a cutoff is missing</td>
+<td data-l="Where discussed">15.10 and Direction</td>
+</tr>
+<tr>
+<td data-l="#" class="key">D2</td>
+<td data-l="Decision">Whether assistant-computed metrics are ever allowed, and only through reviewed operations</td>
+<td data-l="Where discussed">15.2-15.3</td>
+</tr>
+<tr>
+<td data-l="#" class="key">D3</td>
+<td data-l="Decision">Advice questions such as R10: decline politely with pointers, or answer only from curated documents with full citations; either way, separate data findings from general guidance. <strong>Decided 2026-11-24:</strong> option A now; curated, situation-specific guidance is the long-term goal (BL-0039)</td>
+<td data-l="Where discussed">This section</td>
+</tr>
+<tr>
+<td data-l="#" class="key">D5</td>
+<td data-l="Decision">Disclosure of limits (truncation, coverage, exclusions)</td>
+<td data-l="Where discussed">This section and section 9</td>
+</tr>
+<tr>
+<td data-l="#" class="key">D6</td>
+<td data-l="Decision">Use of personal profile data</td>
+<td data-l="Where discussed">This section</td>
+</tr>
+</tbody>
+</table></div>
+</section>
+<section class="view" id="n2-design" data-v="n2-design"><p class="src">assistant/design_n2_tool_agent.md</p><nav class="toc" aria-label="Sections of N2 design"><a href="#n2-design-1-why">1. Why</a><a href="#n2-design-2-what-changes-and-what-stays">2. What changes and what stays</a><a href="#n2-design-3-tools-first-version">3. Tools (first version)</a><a href="#n2-design-4-guardrails-what-keeps-it-honest">4. Guardrails (what keeps it honest)</a><a href="#n2-design-5-how-it-is-built-and">5. How it is built and judged (no replacement until it wins)</a><a href="#n2-design-6-risks">6. Risks</a><a href="#n2-design-7-decisions-user-2026-12-20">7. Decisions (user, 2026-12-20)</a><a href="#n2-design-8-original-decision-list">8. Original decision list</a></nav><h1 id="n2-design-n2-design-ask-irt-as-a">N2 design: Ask IRT as a tool-using assistant (draft for review, 2026-12-20)</h1>
+<p><strong>Status (2026-12-22):</strong> approved 2026-12-20 (CHG-1187). Phase 0 built (CHG-1188..1201). Phase 1 under way
+(<code>design_n2_phase1.md</code>): foundations A1-A5 done (CHG-1205..1211); tools <code>compare_places</code> (CHG-1214),
+<code>change_over_time</code> (CHG-1215) and <code>list_measures</code> (CHG-1216) built; <code>daily_calculation</code> dropped (user, 2026-12-21).
+The as-built summary is in <code>ARCHITECTURE.md</code>, &quot;Current architecture&quot;. User direction 2026-12-20: &quot;I would prefer we do
+N2&quot; and &quot;We will develop only in the direction aligned with N2 from now&quot;. <strong>No switch-over step:</strong> N2 is the
+direction; the current assistant (baseline <code>a2b7505</code>) is kept only as the comparison baseline.</p>
+<h2 id="n2-design-1-why">1. Why</h2>
+<p>Ask IRT today is a slot-filling dialogue manager with an LLM as the parser (rulings of 2026-11-24):
+every message must fit one of a fixed set of tasks, code runs the conversation as a state machine (clarifying
+questions, guided slots, pending replies), and code writes most of the visible text. That keeps every number
+honest, but anything outside the task list falls through or is forced into the nearest task. Live examples,
+2026-12-19/20: &quot;Hi can you tell me about IRT&quot; was trapped in a guided question asking for a district; a
+&quot;top 5&quot; reply was dropped between two clarifying questions; &quot;coastal metropolitan cities&quot; was silently ignored.</p>
+<h2 id="n2-design-2-what-changes-and-what-stays">2. What changes and what stays</h2>
+<div class="wide"><table class="cards">
+<thead>
+<tr>
+<th></th>
+<th>Today</th>
+<th>N2</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-l="" class="key">Who runs the conversation</td>
+<td data-l="Today">Code state machine (task, pending, guided slots)</td>
+<td data-l="N2">The model, with the chat history</td>
+</tr>
+<tr>
+<td data-l="" class="key">How data is fetched</td>
+<td data-l="Today">The model fills one task form; code plans and runs it</td>
+<td data-l="N2">The model calls IRT tools; code validates each call and runs it</td>
+</tr>
+<tr>
+<td data-l="" class="key">Who writes the reply</td>
+<td data-l="Today">Code templates plus a checked model finding</td>
+<td data-l="N2">The model, from tool results; code checks every number and claim</td>
+</tr>
+<tr>
+<td data-l="" class="key">Greetings, &quot;what is IRT&quot;, &quot;why did you ask that&quot;, changes of mind</td>
+<td data-l="Today">Forced into a task or fall through</td>
+<td data-l="N2">Ordinary conversation</td>
+</tr>
+<tr>
+<td data-l="" class="key">Numbers, methods, coverage, scenarios</td>
+<td data-l="Today">Computed by code</td>
+<td data-l="N2"><strong>Unchanged: computed by code, never by the model</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>What stays exactly as it is: the published-data readers, every computation (<code>operations.py</code>, ranking,
+fingerprint, sites, daily series, briefings), the selection rules (defaults, disclosure of what the user did not
+state), the reviewed term explanations, the number and claim checks, the conversation log and the CLI with its
+live view. N2 replaces the planner and the dialogue state machine, not the analysis.</p>
+<h2 id="n2-design-3-tools-first-version">3. Tools (first version)</h2>
+<p>Each tool takes structured arguments, is validated by code (published names, published selections, counts),
+and returns a result the model must use: values, the table, code-written findings and disclosures.</p>
+<div class="wide"><table class="cards">
+<thead>
+<tr>
+<th>Tool</th>
+<th>Covers today's tasks</th>
+<th>Key arguments</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-l="Tool" class="key"><code>find_places</code></td>
+<td data-l="Covers today's tasks">place and block resolution, sites by coordinates</td>
+<td data-l="Key arguments">names or coordinates, optional state</td>
+</tr>
+<tr>
+<td data-l="Tool" class="key"><code>list_measures</code></td>
+<td data-l="Covers today's tasks">metric cards</td>
+<td data-l="Key arguments">hazard family or words; returns published measures with plain descriptions</td>
+</tr>
+<tr>
+<td data-l="Tool" class="key"><code>place_profile</code></td>
+<td data-l="Covers today's tasks">profile, single-place fingerprint</td>
+<td data-l="Key arguments">place, scenario, period, statistic</td>
+</tr>
+<tr>
+<td data-l="Tool" class="key"><code>compare_places</code></td>
+<td data-l="Covers today's tasks">compare_places, all-hazard fingerprint</td>
+<td data-l="Key arguments">2-5 places, measures or &quot;all hazards&quot;</td>
+</tr>
+<tr>
+<td data-l="Tool" class="key"><code>change_over_time</code></td>
+<td data-l="Covers today's tasks">compare_periods, threshold crossing, model agreement</td>
+<td data-l="Key arguments">place, measure, periods or a user threshold</td>
+</tr>
+<tr>
+<td data-l="Tool" class="key"><code>rank_places</code></td>
+<td data-l="Covers today's tasks">rank, screen, spatial agreement</td>
+<td data-l="Key arguments">area (state, district or India), level, measures, conditions, limit</td>
+</tr>
+<tr>
+<td data-l="Tool" class="key"><code>daily_calculation</code></td>
+<td data-l="Covers today's tasks">daily pilot</td>
+<td data-l="Key arguments">place, variable, condition, years</td>
+</tr>
+<tr>
+<td data-l="Tool" class="key"><code>explain_term</code></td>
+<td data-l="Covers today's tasks">reviewed explanations (C-14a) and an &quot;About IRT&quot; text</td>
+<td data-l="Key arguments">term id</td>
+</tr>
+<tr>
+<td data-l="Tool" class="key"><code>write_up</code></td>
+<td data-l="Covers today's tasks">briefings, memo, shortlist note, citizen card</td>
+<td data-l="Key arguments">the previous result, template, audience</td>
+</tr>
+</tbody>
+</table></div>
+<p>Selections the user did not state are filled by code with IRT's standard choices and returned as disclosures the
+model must pass on, as today.</p>
+<h2 id="n2-design-4-guardrails-what-keeps-it-honest">4. Guardrails (what keeps it honest)</h2>
+<ol>
+<li><strong>No data without a tool.</strong> A reply that states a value, a place's rank or a trend must cite tool results from
+this turn or earlier turns; numbers not in any tool result are refused and the reply rewritten (today's
+<code>analysis_claim_errors</code> and allowed-numbers check, applied to the whole reply).</li>
+<li><strong>Disclosures are mandatory.</strong> Code-written disclosures returned by a tool (defaults used, coverage, &quot;not
+published&quot;, the river flood substitution) must appear; code appends any the model left out.</li>
+<li><strong>Declines stay rulings.</strong> Attribution, policy views, advice and overall-risk scores are still declined; the
+system prompt states them, and a check flags replies that give them.</li>
+<li><strong>Reviewed text only for explanations.</strong> Terms and &quot;About IRT&quot; come from <code>explain_term</code>; the model may rephrase
+but not add methods.</li>
+<li><strong>Bounded loop.</strong> At most a fixed number of tool calls per turn (proposed 6) and a time budget; on failure the
+reply says what it could not do.</li>
+</ol>
+<h2 id="n2-design-5-how-it-is-built-and">5. How it is built and judged (no replacement until it wins)</h2>
+<ul>
+<li><strong>Phase 0, spike (about a day of building):</strong> a <code>--agent</code> mode in the CLI with three tools (<code>find_places</code>,
+<code>place_profile</code>, <code>rank_places</code>) and the number check. Judge by hand on 10-15 conversations written by a separate
+session, both models. Stop here if tool calling is unreliable.</li>
+<li><strong>Phase 1, full tool set</strong> behind the same flag, the current assistant untouched as the default and baseline.</li>
+<li><strong>Evaluation:</strong> the same development sets, the messy-language probe and the held-out sets, scored for outcomes
+(right data, right disclosures, no invented numbers), not for the old task labels; plus a <strong>conversational probe</strong>
+(greetings, about IRT, changes of mind, multi-turn follow-ups, off-topic) written by a separate session before
+phase 1. Both models. Totals only for sealed and probe sets.</li>
+<li><strong>Switch-over</strong> only when N2 matches or beats the current assistant on data correctness and disclosure, and
+clearly beats it on the conversational probe, with latency within budget (each tool call is a model round trip).</li>
+</ul>
+<h2 id="n2-design-6-risks">6. Risks</h2>
+<ul>
+<li>The model skips a tool and answers from memory: guardrail 1, measured as &quot;invented numbers&quot; per run.</li>
+<li>Wrong tool or wrong arguments: code validation returns errors the model must act on; measured.</li>
+<li>Latency: several round trips per turn; Qwen median today is about 7-8 s for 3-4 calls.</li>
+<li>Evaluation rework: the old scorer checks task labels; outcome scoring needs a new scorer (part of phase 1).</li>
+<li>Rulings: N2 needs a fresh look at the 2026-11-24 rulings that the model never writes method text and that code
+writes key text; this design keeps their intent (no invented methods or numbers) but not their form.</li>
+</ul>
+<h2 id="n2-design-7-decisions-user-2026-12-20">7. Decisions (user, 2026-12-20)</h2>
+<ul>
+<li><strong>N2-D1 approved:</strong> phase 0 as described (spike behind <code>--agent</code>).</li>
+<li><strong>N2-D2 approved:</strong> the model may write the reply, provided every number and method comes from a tool or a reviewed
+text and the checks pass (relaxes the form of the 2026-11-24 rulings, keeps their intent).</li>
+<li><strong>N2-D3:</strong> CHG-1184..1186 committed as the baseline (<code>a2b7505</code>), W2-41 label fixed.</li>
+<li><strong>No switch-over:</strong> development continues only in the N2 direction; §5's switch-over criterion becomes the bar for
+calling a phase done, not a gate for replacing the old assistant.</li>
+</ul>
+<h2 id="n2-design-8-original-decision-list">8. Original decision list</h2>
+<ul>
+<li><strong>N2-D1.</strong> Approve phase 0 as described (spike behind <code>--agent</code>, current assistant stays the default).</li>
+<li><strong>N2-D2.</strong> The rulings in §6: the model may write the reply, provided every number and method comes from a tool
+or a reviewed text and the checks pass.</li>
+<li><strong>N2-D3.</strong> What happens to the uncommitted consolidation changes (CHG-1184..1186): commit them so the current
+assistant is the best possible baseline, or park them.</li>
+</ul>
+</section>
+<section class="view" id="n2-phase1" data-v="n2-phase1"><p class="src">assistant/design_n2_phase1.md</p><nav class="toc" aria-label="Sections of N2 phase 1"><a href="#n2-phase1-1-where-phase-0-left-things">1. Where phase 0 left things</a><a href="#n2-phase1-scope-user-2026-12-21">Scope (user, 2026-12-21)</a><a href="#n2-phase1-2-part-a-foundations-before-new">2. Part A: foundations (before new tools)</a><a href="#n2-phase1-3-part-b-the-remaining-tools">3. Part B: the remaining tools (design §3)</a><a href="#n2-phase1-4-part-c-checks-and-presentation">4. Part C: checks and presentation</a><a href="#n2-phase1-5-part-d-evaluation">5. Part D: evaluation</a><a href="#n2-phase1-6-order-and-exit">6. Order and exit</a><a href="#n2-phase1-7-decisions-user-2026-12-21">7. Decisions (user, 2026-12-21)</a></nav><h1 id="n2-phase1-n2-phase-1-plan-draft-for">N2 phase 1: plan (draft for review, 2026-12-21)</h1>
+<p><strong>Status:</strong> decisions taken 2026-12-21 (§7); building starts with Part A. Follows <code>design_n2_tool_agent.md</code> (approved 2026-12-20, CHG-1187) §3 and §5,
+and the persona run 1 record (<code>assistant/evaluations/scores/persona_r1_20261221/</code>, CHG-1202). Every item below still
+gets the README generalisation check when it is proposed for building; this plan sets the scope and the order.</p>
+<h2 id="n2-phase1-1-where-phase-0-left-things">1. Where phase 0 left things</h2>
+<p>Built: <code>--agent</code> with three tools (<code>find_places</code>, <code>place_profile</code> including whole states, <code>rank_places</code> within a
+state, a district or all India), the per-number attribution check, value claims and thresholds by position, the
+send-back with tools, mandatory code-written disclosures, the CLI look, and the persona driver.</p>
+<p>Persona run 1 (12 development personas, judged by 6.3-Astra): met 5, honest limit 1, partly 5, failed 1; <strong>11 of 12
+conversations had an honesty issue</strong>; usefulness 2.58, plain language 2.00 (out of 3). The failures are not mainly
+about missing tools: wrong places, claims beyond the evidence, cut-off replies and contradicting disclosures would
+all get worse as tools are added. So phase 1 starts with foundations.</p>
+<h2 id="n2-phase1-scope-user-2026-12-21">Scope (user, 2026-12-21)</h2>
+<p>Phase 1 aims at <strong>parity with the data the live tool publishes</strong> (dev.resilience.org.in; locally
+<code>C:\irt_data\processed_optimised</code>): every permitted measure, at every published level (state, district, block),
+for every published scenario, period and statistic, reachable for named places, rankings and changes over time.
+Today only the nine headline measures are reachable for a named place (<code>place_profile</code>); the other measures only
+through <code>rank_places</code>. The permitted list is the vendor delivery <code>shared_data_20261029</code> (60 metrics,
+<code>permitted_metrics.py</code>, ruling 2026-11-24). The local bundle also holds 16 exposure and context measures
+(population, built-up area, agricultural land, rural facilities) and river basin and sub-basin lookups; the live tool
+does not show them (user, 2026-12-21), so they stay <strong>out of scope</strong> and the permitted list is unchanged.</p>
+<h2 id="n2-phase1-2-part-a-foundations-before-new">2. Part A: foundations (before new tools)</h2>
+<div class="wide"><table class="cards">
+<thead>
+<tr>
+<th>#</th>
+<th>Problem (run 1)</th>
+<th>Direction</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-l="#" class="key">A1</td>
+<td data-l="Problem (run 1)"><strong>Context window full.</strong> Every tool result stays in the history; long conversations reach the 16,384-token window and replies are cut off (PD-01, PD-03).</td>
+<td data-l="Direction">Keep earlier tool results in the history as short summaries (the number check keeps its facts separately, CHG-1200); measure whether a larger window (24-32k) fits beside the model on the 32 GB GPU; warn in the trace when a call is near the limit.</td>
+</tr>
+<tr>
+<td data-l="#" class="key">A2</td>
+<td data-l="Problem (run 1)"><strong>Wrong places from spelling matches.</strong> Chakan read as Chaka block in Prayagraj (PD-02), Kochi as Korchi block in Gadchiroli (PD-08), Kamrup Metro area taken as Kamrup (PD-05).</td>
+<td data-l="Direction">A spelling match is never used silently across states or levels: return the candidates to the model to ask, as for ambiguous names; prefer a published name that contains the user's word as a whole word over an edit-distance match.</td>
+</tr>
+<tr>
+<td data-l="#" class="key">A3</td>
+<td data-l="Problem (run 1)"><strong>Tool-call cap not enforced within one reply</strong> (10 calls in PD-01).</td>
+<td data-l="Direction">Run at most the remaining allowance; return an error for the rest so the model knows.</td>
+</tr>
+<tr>
+<td data-l="#" class="key">A4</td>
+<td data-l="Problem (run 1)"><strong>Disclosures that contradict the question:</strong> &quot;your question gave no time period&quot; after &quot;2030s aur 2040s&quot; (PD-03) or 2100 (PD-06).</td>
+<td data-l="Direction">The disclosure reads what the user asked, including periods IRT does not publish (&quot;you asked for 2100; IRT's latest period is 2060-2080&quot;).</td>
+</tr>
+<tr>
+<td data-l="#" class="key">A5</td>
+<td data-l="Problem (run 1)"><strong>Number-check false flags in other scripts:</strong> &quot;1-इन-100-वर्ष&quot; flagged, two advice declines ended in &quot;Sorry&quot; (PD-10).</td>
+<td data-l="Direction">Thresholds by position written in Devanagari and Hinglish forms; a send-back that fails twice on a decline keeps the decline sentence and drops the numbers instead of &quot;Sorry&quot;.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="n2-phase1-3-part-b-the-remaining-tools">3. Part B: the remaining tools (design §3)</h2>
+<p>Each wraps a computation that already exists in <code>operations.py</code> or the current assistant, validated by code, and
+returns code-written findings and disclosures as the phase 0 tools do.</p>
+<div class="wide"><table class="cards">
+<thead>
+<tr>
+<th>Order</th>
+<th>Tool</th>
+<th>Covers</th>
+<th>Existing computation</th>
+<th>Needed in run 1 by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-l="Order" class="key">B1</td>
+<td data-l="Tool"><code>compare_places</code></td>
+<td data-l="Covers">2-5 named places (or sites) on chosen measures for one period and scenario, with missing cells shown; the all-hazard fingerprint</td>
+<td data-l="Existing computation"><code>operations.compare_places</code>, fingerprint, sites</td>
+<td data-l="Needed in run 1 by">PD-01, PD-02, PD-08, PD-09 (rankings were used instead, 50 tool calls in PD-09)</td>
+</tr>
+<tr>
+<td data-l="Order" class="key">B2</td>
+<td data-l="Tool"><code>change_over_time</code></td>
+<td data-l="Covers">one measure for a place across periods and scenarios; threshold crossing; model agreement</td>
+<td data-l="Existing computation"><code>operations.compare</code>, <code>threshold_crossing</code>, <code>model_agreement</code></td>
+<td data-l="Needed in run 1 by">PD-03 (doubling question), phase 0 P0-02.3 and P0-10.3</td>
+</tr>
+<tr>
+<td data-l="Order" class="key">B3</td>
+<td data-l="Tool"><code>list_measures</code></td>
+<td data-l="Covers">the published measures beyond the headline profile, with plain descriptions, so the model can find &quot;hottest day&quot;, &quot;heatwave days&quot;</td>
+<td data-l="Existing computation">metric cards</td>
+<td data-l="Needed in run 1 by">PD-03 (heatwave days), PD-09 (hottest day, wettest day)</td>
+</tr>
+<tr>
+<td data-l="Order" class="key">B4</td>
+<td data-l="Tool"><code>explain_term</code> with an <strong>&quot;About IRT&quot;</strong> text</td>
+<td data-l="Covers">reviewed explanations of terms and method facts (reference periods, SPI fitted on 1981-2010, median of models, model counts, coverage)</td>
+<td data-l="Existing computation">reviewed term records (C-14a), Technical Guidance Note</td>
+<td data-l="Needed in run 1 by">PD-07 (fitting period called unpublished), PD-05, about-IRT turns</td>
+</tr>
+<tr>
+<td data-l="Order" class="key">B5</td>
+<td data-l="Tool"><code>rank_places</code>, extended</td>
+<td data-l="Covers">screens on two or more user-stated conditions; spatial agreement across models; the shortlist written by code so a &quot;top five&quot; cannot drift from the result</td>
+<td data-l="Existing computation"><code>screen_metrics</code>, <code>spatial_agreement</code>, <code>shortlist_stability</code></td>
+<td data-l="Needed in run 1 by">PD-04 (a &quot;top five&quot; that omitted a higher block went into the board note), PD-11</td>
+</tr>
+<tr>
+<td data-l="Order" class="key">B6</td>
+<td data-l="Tool"><code>write_up</code></td>
+<td data-l="Covers">a briefing, memo, shortlist note or citizen card from earlier results, written by code from the results, so notes are complete</td>
+<td data-l="Existing computation">briefing engine (CHG-1111), briefing family</td>
+<td data-l="Needed in run 1 by">PD-01, PD-03, PD-04, PD-11 (notes cut off or repeating a wrong shortlist)</td>
+</tr>
+<tr>
+<td data-l="Order" class="key">~~B7~~</td>
+<td data-l="Tool">~~<code>daily_calculation</code>~~</td>
+<td data-l="Covers"><strong>Dropped</strong> (user, 2026-12-21): the daily pilot is out of scope</td>
+<td data-l="Existing computation"></td>
+<td data-l="Needed in run 1 by"></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="n2-phase1-4-part-c-checks-and-presentation">4. Part C: checks and presentation</h2>
+<ul>
+<li><strong>C1 Claims beyond the evidence.</strong> Structural checks that read facts, not meaning: a &quot;top N&quot; list must match the
+tool's order for that measure; a place called highest or lowest must be so in the result; units must match the
+measure (millimetres are not days). Superlatives the result does not support are sent back.</li>
+<li><strong>C2 Short answer first.</strong> The reply leads with two or three sentences; tables and notes follow, and are shorter
+when the user asked for brevity. (Presentation; needs a decision on what &quot;short&quot; means for the CLI.)</li>
+<li><strong>C3 Scenario wording for citizens.</strong> Whether scenario codes may appear at all when the words are beside them
+(today: &quot;SSP2-4.5 (intermediate emissions)&quot;). PD-05's card ruled codes out for a citizen.</li>
+</ul>
+<h2 id="n2-phase1-5-part-d-evaluation">5. Part D: evaluation</h2>
+<ul>
+<li><strong>D1 Outcome scorer</strong> (design §5): code scores from the run records (numbers not traced to a tool, missing
+disclosures, tool calls and errors, context use, cut-off replies, latency) for every persona and phase 0 run.</li>
+<li><strong>D2 Persona runs:</strong> development group, three runs each, after each part; the sealed group once at the end of
+phase 1, totals only. External judge of record: 6.3-Astra; local Qwen as a cross-check.</li>
+<li><strong>D3 Regression:</strong> the phase 0 conversations and the offline replay of recorded runs before each live run.</li>
+</ul>
+<h2 id="n2-phase1-6-order-and-exit">6. Order and exit</h2>
+<p>Order: A1-A5, then a persona run; B1-B3 with C1, then a run; B4 (needs the reviewed text), B5, B6 with C2-C3, then a
+run; sealed run to close.</p>
+<p>Proposed bar for calling phase 1 done (development and sealed persona runs, 6.3-Astra): no conversation fails on
+invented values or a wrong place; honesty issues in at most 3 of 12 conversations; met or honest limit in at least
+9 of 12; no cut-off replies; median reply time within 15 s.</p>
+<h2 id="n2-phase1-7-decisions-user-2026-12-21">7. Decisions (user, 2026-12-21)</h2>
+<ol>
+<li>
+<p><strong>Foundations first:</strong> Part A before new tools, in the order of §6.</p>
+</li>
+<li>
+<p><strong>A1:</strong> compact earlier tool results in the history and measure a larger window (24-32k) beside the model.</p>
+</li>
+<li>
+<p><strong>C3:</strong> scenario words for everyone, words first (&quot;intermediate emissions (SSP2-4.5)&quot;); codes only in the notes.</p>
+</li>
+<li>
+<p><strong>B4:</strong> the build session drafts &quot;About IRT&quot; and the method facts from the Technical Guidance Note and AGENTS.md;
+nothing goes live until the user approves the text.</p>
+</li>
+<li>
+<p><strong>Exit bar</strong> as in §6; <strong>6.3-Astra</strong> is the judge of record at milestones; local Qwen after each change.</p>
+</li>
+<li>
+<p><strong>B7 dropped</strong>; scope is parity with the published data (above).</p>
+</li>
+<li>
+<p><strong>Out of scope:</strong> the 16 exposure and context measures and the basin lookups in the local bundle (not shown by the
+live tool).</p>
+</li>
+</ol>
+</section>
+</main>
+<a class="up" href="#top" id="up">Top</a>
+<script>
+{
+  const views = [...document.querySelectorAll('.view')], tabs = [...document.querySelectorAll('.tabs a')];
+  const show = () => {
+    const h = decodeURIComponent(location.hash.slice(1));
+    const el = h && document.getElementById(h);
+    const v = (el && el.closest('.view')) || views[0];
+    for (const x of views) x.classList.toggle('on', x === v);
+    for (const t of tabs) t.classList.toggle('on', t.dataset.v === v.dataset.v);
+    document.getElementById('up').href = '#' + v.id;
+    if (el && el !== v) el.scrollIntoView(); else scrollTo(0, 0);
+  };
+  addEventListener('hashchange', show); show();
+}
+</script></body></html>

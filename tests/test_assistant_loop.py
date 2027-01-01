@@ -213,8 +213,10 @@ def test_a_reviewed_default_is_not_called_a_draft(bundle: Path) -> None:
     assistant, _ = _assistant(bundle, [_task("rank", state="Alpha", limit=1), _choose(SLUG), "ok"])
     selection = next(n for n in assistant.ask("Which district in Alpha is hottest?").notes if n.startswith("Selection:"))
     # Decision D4 (2026-12-08): scenario and period defaults are reviewed too; no codes in the note (CHG-1082 phase 1).
-    assert "median — IRT's standard choice, not in your question" in selection
-    assert "SSP2-4.5 (intermediate emissions) — IRT's standard choice, not in your question" in selection
+    # Review B23: never "not in your question", which code does not check.
+    assert "median — IRT's standard choice, as none was chosen for this result" in selection
+    assert "SSP2-4.5 (intermediate emissions) — IRT's standard choice, as none was chosen for this result" in selection
+    assert "not in your question" not in selection
     assert "draft" not in selection and "ssp245" not in selection
 
 

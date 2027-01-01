@@ -92,7 +92,10 @@ class Choice:
         default = "a provisional choice" if draft else "IRT's standard choice"
         reading = (f"the assistant's reading of \u201c{self.quote}\u201d, not a default" if self.quote
                    else "the assistant's interpretation, not a default")
-        text = {USER: "from your question", DEFAULT: f"{default}, not in your question", MODEL: reading}[self.origin]
+        # CHG-1352 (review B23): code knows only that the call had no value, not what the question held; "not in your
+        # question" was wrong when the user named a time the model did not pass (3 in 103 notes, often "2100").
+        text = {USER: "from your question", DEFAULT: f"{default}, as none was chosen for this result",
+                MODEL: reading}[self.origin]
         return text + (", carried over from the earlier question" if self.inherited else "")
 
 
