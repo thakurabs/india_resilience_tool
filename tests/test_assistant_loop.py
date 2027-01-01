@@ -1310,6 +1310,23 @@ def test_two_blocks_can_be_compared(bundle: Path) -> None:
     assert answer.kind == "analysis" and [p.block for p in answer.plan.places] == ["N1", "N2"]
     row = answer.table["rows"][0]
     assert row["matched models"] == 5 and row["median paired difference"] == -1.0  # N1 minus N2, model by model
+    # Review B8: both counts were named "models higher in Nagpur", so the second replaced the first.
+    assert row["models higher in N1"] == 0 and row["models higher in N2"] == 5
+
+
+@pytest.mark.parametrize(("blocks", "finding"), [
+    (["N1", "N4"], "N1 block, Nagpur district, Alpha and N4 block, Nagpur district, Alpha are equal at 100"),
+    (["N3", "N1", "N4"], "N1 block, Nagpur district, Alpha and N4 block, Nagpur district, Alpha tie for highest at 100"),
+    (["N1", "N4", "N5"], "all 3 places are equal at 100"),
+    (["N1", "N2"], "N2 block, Nagpur district, Alpha is highest at 101"),
+])
+def test_a_comparison_names_every_place_that_ties(bundle: Path, blocks: list[str], finding: str) -> None:
+    # Review B8: "Ernakulam is highest at 0 days/year" when Ernakulam and Chennai both had 0 (the first listed won).
+    _write_blocks(bundle, extra=(("Nagpur", "N4", 100.0), ("Nagpur", "N5", 100.0)))
+    assistant, _ = _assistant(bundle, [_task("compare_places", places=blocks, level="block",
+                                             families=["daytime heat"]), _choose(SLUG), "ok"])
+    answer = assistant.ask(f"How do {', '.join(blocks)} compare on extreme heat days?")
+    assert answer.kind == "analysis" and finding in answer.text, answer.text
 
 
 def test_a_block_named_as_a_district_goes_to_block_level(bundle: Path) -> None:

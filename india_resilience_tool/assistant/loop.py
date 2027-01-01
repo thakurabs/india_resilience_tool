@@ -1619,6 +1619,10 @@ class Assistant:
         places, selection = plan.places, (plan.scenario, plan.period, plan.statistic)
         columns = ["indicator", "units", *(place.label for place in places)]
         rows, paired_counts = [], 0
+        # CHG-1351 (review B8): the model counts are named by block or district; two blocks of Nagpur were both "models
+        # higher in Nagpur", and the second count replaced the first. Full labels when the short names are the same.
+        short = [place.block or place.district for place in places]
+        short = short if len(set(short)) == len(short) else [place.label for place in places]
         for metric in plan.metrics:
             column, places_shown = metric.column(*selection), ops.decimals(metric.units)
             values = []
@@ -1644,8 +1648,8 @@ class Assistant:
                     lower = int(differences.round(places_shown).lt(0).sum())
                     row.update({"median paired difference": round(spread.median, places_shown),
                                 "model difference range": f"{spread.low:.{places_shown}f} to {spread.high:.{places_shown}f}",
-                                "matched models": spread.count, f"models higher in {places[0].district}": higher,
-                                f"models higher in {places[1].district}": lower})
+                                "matched models": spread.count, f"models higher in {short[0]}": higher,
+                                f"models higher in {short[1]}": lower})
                     paired_counts += 1
             rows.append(row)
         all_columns = list(dict.fromkeys(name for row in rows for name in row))
@@ -1654,8 +1658,18 @@ class Assistant:
         findings = []
         for row in complete:
             values = {p.label: row[p.label] for p in places}
-            best = max(values, key=values.get)
-            findings.append(f"{row['indicator']}: {best} is highest at {values[best]:g} {row['units']}")
+            top = max(values.values())
+            # CHG-1351 (review B8): every place with the highest value; "Ernakulam is highest at 0 days/year" was written
+            # when Ernakulam and Chennai both had 0. Equal means equal at the shown decimals, as in rankings.
+            leaders = [label for label, value in values.items() if value == top]
+            if len(leaders) == len(values):
+                findings.append(f"{row['indicator']}: " + (" and ".join(leaders) if len(leaders) == 2
+                                                            else f"all {len(leaders)} places")
+                                + f" are equal at {top:g} {row['units']}")
+            elif len(leaders) > 1:
+                findings.append(f"{row['indicator']}: {' and '.join(leaders)} tie for highest at {top:g} {row['units']}")
+            else:
+                findings.append(f"{row['indicator']}: {leaders[0]} is highest at {top:g} {row['units']}")
         finding = (f"{len(complete)} of {len(rows)} indicators have values for every place. " + "; ".join(findings) + "."
                    if complete else "No chosen indicator had published values for every named place.")
         # CHG-1214: say which cells are missing, so a blank is not read as zero or as an oversight.

@@ -51,7 +51,7 @@ th{font-weight:700;border-bottom:2px solid var(--ink)}td.key{font-weight:700}
 }
 </style></head><body>
 <header><h1>Ask IRT agent: code review, 29 December 2026</h1>
-<section class="open"><p>32 open items, by how often they showed in 1,231 recorded turns</p><div class="bar"><a class="a" style="flex:5" href="#20-turns-or-more"><b>5</b></a><a class="b" style="flex:7" href="#fewer-than-20-turns"><b>7</b></a><a class="c" style="flex:20" href="#not-seen-in-the-chats"><b>20</b></a></div><ul><li class="a"><a href="#20-turns-or-more">20 turns or more</a></li><li class="b"><a href="#fewer-than-20-turns">Fewer than 20 turns</a></li><li class="c"><a href="#not-seen-in-the-chats">Not seen in the chats</a></li></ul></section>
+<section class="open"><p>32 open items, by how often they showed in 1,231 recorded turns</p><div class="bar"><a class="a" style="flex:4" href="#20-turns-or-more"><b>4</b></a><a class="b" style="flex:7" href="#fewer-than-20-turns"><b>7</b></a><a class="c" style="flex:21" href="#not-seen-in-the-chats"><b>21</b></a></div><ul><li class="a"><a href="#20-turns-or-more">20 turns or more</a></li><li class="b"><a href="#fewer-than-20-turns">Fewer than 20 turns</a></li><li class="c"><a href="#not-seen-in-the-chats">Not seen in the chats</a></li></ul></section>
 <p class="todo"><a href="#decisions">One decision is needed from you</a></p>
 <nav id="sections" aria-label="Sections"><a href="#open-bugs-by-how-often-they">Open bugs</a><a href="#decisions">Decisions</a><a href="#11-new-bugs-30-december-2026">New bugs</a><a href="#fixed-so-far">Fixed</a><a href="#1-summary">Summary</a><a href="#3-bugs">All bugs</a><a href="#4-speed">Speed</a><a href="#5-redundancies">Duplicates</a><a href="#6-simplification">Simpler code</a><a href="#7-deviations-from-best-practice">Best practice</a><a href="#9-sources-and-limits">Sources</a><a href="#10-corrections-30-december-2026">Corrections</a><a href="#12-generalisation-checks-written-after-the">Checks</a></nav></header>
 <main>
@@ -75,7 +75,7 @@ fix. B48 was found while counting. Later that day U3 and B48 were fixed and B17 
 <p><strong>Checked for generalisation on 1 January 2027.</strong> Three fixes had gone in without the written AE-36 check: the B17 list limits,
 the ten-place limit and B42. Section 12 gives the checks. The first two generalise. The B42 rule is right for ratios but misses
 the SPI drought counts, which have the same fault: that is B50. From B36 on, each fix's check is written before the code
-and completed with its results in section 12. B36 was fixed the same day (CHG-1349), and B40 in part (CHG-1350).</p>
+and completed with its results in section 12. B36 was fixed the same day (CHG-1349), B40 in part (CHG-1350) and B8 (CHG-1351).</p>
 <h2 id="fixed-so-far">Fixed so far</h2>
 <div class="wide"><table class="cards">
 <thead>
@@ -158,6 +158,12 @@ and completed with its results in section 12. B36 was fixed the same day (CHG-13
 <td data-l="What was wrong">&quot;121.2 days/year in 1990-2010 → 128.8 days/year&quot; was refused: 1990 and 2010 were read as days</td>
 <td data-l="Now">A published period is never read as a value. It catches exactly the same planted errors as before, on both sets. No recorded reply had this form; it was seen in the live test of CHG-1324. Still open: see the list below and section 12</td>
 <td data-l="Change">CHG-1350 (Ask IRT), in the commit that added this row</td>
+</tr>
+<tr>
+<td data-l="Item" class="key">B8</td>
+<td data-l="What was wrong">A comparison named one place as highest when several tied, even at zero (&quot;Ernakulam is highest at 0 days/year&quot;). For two blocks of one district, both model counts were named by the district, and the second replaced the first</td>
+<td data-l="Now">Every place that ties is named, and &quot;are equal&quot; is written when all are. The counts are named by block, or by the full name when two places share a short name. Of 165 recorded comparisons, 13 had a tie and all 13 named one place; now none does. No recorded comparison hit the clash of names; a test covers it</td>
+<td data-l="Change">CHG-1351 (Ask IRT), in the commit that added this row</td>
 </tr>
 <tr>
 <td data-l="Item" class="key">B46</td>
@@ -244,20 +250,13 @@ the generalisation check (AE-36) first.</p>
 </tr>
 <tr>
 <td data-l="" class="key">3</td>
-<td data-l="Bug" class="key">B8</td>
-<td data-l="What goes wrong">A comparison names one place as highest when several tie, even at zero: &quot;Ernakulam is highest at 0 days/year&quot;</td>
-<td data-l="How often"><strong>23 turns</strong> in 16 chats. At least 3 replies repeated it</td>
-<td data-l="Possible fix">Name every place that ties, and say so when all are zero. For two blocks of one district, label the model counts with the block names. M4 does both</td>
-</tr>
-<tr>
-<td data-l="" class="key">4</td>
 <td data-l="Bug" class="key">BL-0047</td>
 <td data-l="What goes wrong">A rounded value is refused: &quot;about 80 days&quot; for 82.3</td>
 <td data-l="How often"><strong>23 turns</strong> in 22 chats. Each costs a rewrite</td>
 <td data-l="Possible fix">Accept a rounded value that is written as one (&quot;about&quot;, &quot;~&quot;, &quot;lagbhag&quot;). This waits for your decision, see below</td>
 </tr>
 <tr>
-<td data-l="" class="key">5</td>
+<td data-l="" class="key">4</td>
 <td data-l="Bug" class="key">B23</td>
 <td data-l="What goes wrong">The small print under a reply says that the period was &quot;not in your question&quot;, although the user named one, such as 2100 or 2040-2060</td>
 <td data-l="How often"><strong>20 turns</strong> in 20 chats</td>
@@ -278,49 +277,49 @@ the generalisation check (AE-36) first.</p>
 </thead>
 <tbody>
 <tr>
-<td data-l="" class="key">6</td>
+<td data-l="" class="key">5</td>
 <td data-l="Bug" class="key">B11</td>
 <td data-l="What goes wrong">The numbered list of places to choose from is missing, or the choice is misread (&quot;1 and 4&quot;)</td>
 <td data-l="How often"><strong>16 turns</strong> in 16 chats: the reply asked the user to choose or confirm a place, and the list was missing. In 74 more turns it was hidden but not needed, because the model had settled the name</td>
 <td data-l="Possible fix">Show it whenever a name is still open, whatever the reply starts with and whichever tool ran. Build it also when a data tool finds several places. Accept several numbers. Drop an old list after one message</td>
 </tr>
 <tr>
-<td data-l="" class="key">7</td>
+<td data-l="" class="key">6</td>
 <td data-l="Bug" class="key">B16</td>
 <td data-l="What goes wrong">Code reads meaning from fixed words</td>
 <td data-l="How often"><strong>10 turns</strong> in 10 chats: &quot;a short note&quot; read as a wish for a short reply, which folds away the method notes (7), and &quot;now&quot; or &quot;present&quot; read as a question about today (3)</td>
 <td data-l="Possible fix">Let the model quote the user's words in an argument and let code check only that they are the user's, as <code>time_words</code> does. Correct three patterns at once: &quot;1 in 100 years&quot;, &quot;not listed in&quot;, and &quot;mean&quot; as a verb</td>
 </tr>
 <tr>
-<td data-l="" class="key">8</td>
+<td data-l="" class="key">7</td>
 <td data-l="Bug" class="key">B18</td>
 <td data-l="What goes wrong">Names after the tenth are ignored without a word</td>
 <td data-l="How often"><strong>2 turns</strong> in 2 chats, with 21 and 11 names</td>
 <td data-l="Possible fix">Say which names were not looked up, and put the limit in the schema</td>
 </tr>
 <tr>
-<td data-l="" class="key">9</td>
+<td data-l="" class="key">8</td>
 <td data-l="Bug" class="key">B37</td>
 <td data-l="What goes wrong">The limit of 16,000 characters is per result, not per turn. Several large screens can still overfill a long chat</td>
 <td data-l="How often"><strong>2 turns</strong> in 2 test chats, with about 104,000 characters of results in one turn</td>
 <td data-l="Possible fix">Before each model call, shorten the turn's older results when the chat nears the window</td>
 </tr>
 <tr>
-<td data-l="" class="key">10</td>
+<td data-l="" class="key">9</td>
 <td data-l="Bug" class="key">B44</td>
 <td data-l="What goes wrong">Outside write-ups, &quot;worst case&quot; or &quot;our plants have high emissions&quot; counts as the user naming SSP5-8.5, so nothing says that it is IRT's reading. A scenario IRT does not publish, such as SSP3-7.0, is not mentioned either</td>
 <td data-l="How often"><strong>2 turns</strong> in 2 chats</td>
 <td data-l="Possible fix">Use the stricter reader the write-ups use (<code>written_scenarios</code>) for every tool, and add their line about an unpublished scenario</td>
 </tr>
 <tr>
-<td data-l="" class="key">11</td>
+<td data-l="" class="key">10</td>
 <td data-l="Bug" class="key">B7</td>
 <td data-l="What goes wrong">The number check accepts a block's value as its district's</td>
 <td data-l="How often"><strong>1 turn</strong>: one wrong value</td>
 <td data-l="Possible fix">Refuse it only when the reply says &quot;X district&quot; and the district's own value is known too. A stricter rule would have refused 8 correct replies. M12 solves it fully</td>
 </tr>
 <tr>
-<td data-l="" class="key">12</td>
+<td data-l="" class="key">11</td>
 <td data-l="Bug" class="key">B22</td>
 <td data-l="What goes wrong">When the user asks for the mean, the hazard bands still come from medians</td>
 <td data-l="How often"><strong>1 turn</strong> asked for the mean of a block</td>
@@ -341,144 +340,151 @@ the generalisation check (AE-36) first.</p>
 </thead>
 <tbody>
 <tr>
-<td data-l="" class="key">13</td>
+<td data-l="" class="key">12</td>
 <td data-l="Bug" class="key">B33</td>
 <td data-l="What goes wrong">After a screen, the number check accepts the user's cutoff as the value of any place. &quot;Shimla has 90 days at or above 35 °C&quot; passes; the value is 0.3</td>
 <td data-l="What is known">Possible in every chat after a screen</td>
 <td data-l="Possible fix">Accept the cutoff only for places that meet it, or beside the place's own value. The first half was tried: the 8 recorded replies that need the rule still pass, but without the second half a correct &quot;Shimla misses your cutoff of 90 days&quot; is refused. &quot;Nagpur has 90 days&quot; (really 125.5) would still pass, because Nagpur meets the cutoff</td>
 </tr>
 <tr>
-<td data-l="" class="key">14</td>
+<td data-l="" class="key">13</td>
 <td data-l="Bug" class="key">B13, B14</td>
 <td data-l="What goes wrong">When the model server fails, the reply blames the number check or asks the user to rephrase, and the rejected draft stays in the history. If it fails in mid-reply, the half sentence is shown as the answer</td>
 <td data-l="What is known">0 of 482 recorded Qwen turns; 5 to 7 of 48 on inkling (BL-0050)</td>
 <td data-l="Possible fix">In <code>llm.py</code>, treat an error line, or a stream that ends without its end mark, as a failed call. After a failure, remove the draft, keep a finished memo in the history, and say that the model did not answer</td>
 </tr>
 <tr>
-<td data-l="" class="key">15</td>
+<td data-l="" class="key">14</td>
 <td data-l="Bug" class="key">B9</td>
 <td data-l="What goes wrong">&quot;When does it fall below X?&quot; is answered as if it asked about rising above X</td>
 <td data-l="What is known">No recorded chat asked when a value crosses a limit</td>
 <td data-l="Possible fix">Add &quot;at most&quot; and &quot;below&quot; to <code>threshold_direction</code>, with &quot;at most&quot; as the default for the five measures where lower is worse. <code>_first_year</code> in <code>operations.py</code> must learn both</td>
 </tr>
 <tr>
-<td data-l="" class="key">16</td>
+<td data-l="" class="key">15</td>
 <td data-l="Bug" class="key">B28</td>
 <td data-l="What goes wrong">Counts from earlier results pass the number check for the rest of the chat</td>
 <td data-l="What is known">After six ordinary calls, 41 of the 97 whole numbers from 4 to 100 pass</td>
 <td data-l="Possible fix">Let a count pass only in the turn that produced it and the next one. Measure it with the planted errors made for B6</td>
 </tr>
 <tr>
-<td data-l="" class="key">17</td>
+<td data-l="" class="key">16</td>
 <td data-l="Bug" class="key">B34</td>
 <td data-l="What goes wrong">A finished answer is lost when its chart cannot be built</td>
 <td data-l="What is known">No known case today</td>
 <td data-l="Possible fix">Catch the error around <code>turn_charts</code> and show the answer without a chart. In <code>turn.py</code>, save the chat before drawing</td>
 </tr>
 <tr>
-<td data-l="" class="key">18</td>
+<td data-l="" class="key">17</td>
 <td data-l="Bug" class="key">B20, B38</td>
 <td data-l="What goes wrong">A same-named place is not mentioned: a block elsewhere with the district's name (B20), or Baloda block when the lookup gives Baloda Bazar district (B38)</td>
 <td data-l="What is known">64 districts; 1 block. 17 turns used such a name (Nagpur, Chandrapur), and nobody meant the block</td>
 <td data-l="Possible fix">For a district, list the blocks elsewhere with its name too. When a state has a block with exactly that name outside the longer-named district, offer both</td>
 </tr>
 <tr>
-<td data-l="" class="key">19</td>
+<td data-l="" class="key">18</td>
 <td data-l="Bug" class="key">B26</td>
 <td data-l="What goes wrong">&quot;30,35&quot; is read as 3035. A cutoff written in words (&quot;fifty&quot;) is refused as not stated by the user</td>
 <td data-l="What is known">No recorded user wrote a number this way</td>
 <td data-l="Possible fix">One function that reads the user's numbers, used in all three places. A comma joins digits only when three digits follow the last one. Number words count, as they do in replies since the B6 fix</td>
 </tr>
 <tr>
-<td data-l="" class="key">20</td>
+<td data-l="" class="key">19</td>
 <td data-l="Bug" class="key">B31</td>
 <td data-l="What goes wrong">A missing data file is reported as &quot;no published value&quot;</td>
 <td data-l="What is known">No data file was missing</td>
 <td data-l="Possible fix">Keep &quot;could not be read&quot; apart from &quot;no value&quot;, and log it</td>
 </tr>
 <tr>
-<td data-l="" class="key">21</td>
+<td data-l="" class="key">20</td>
 <td data-l="Bug" class="key">U2</td>
 <td data-l="What goes wrong">The list of missing headline hazards leaves the history after one turn</td>
 <td data-l="What is known">After such a comparison, none of 134 later turns went wrong because of it</td>
 <td data-l="Possible fix">Keep <code>headline_gaps</code> in <code>compact_tool_content</code></td>
 </tr>
 <tr>
-<td data-l="" class="key">22</td>
+<td data-l="" class="key">21</td>
 <td data-l="Bug" class="key">B35</td>
 <td data-l="What goes wrong">At the six-call limit, the model can be told to call a tool and also that no tool can run</td>
 <td data-l="What is known">No recorded turn had six calls without a value and then a wrong number</td>
 <td data-l="Possible fix">Leave out &quot;call a tool&quot; once the limit is reached</td>
 </tr>
 <tr>
-<td data-l="" class="key">23</td>
+<td data-l="" class="key">22</td>
 <td data-l="Bug" class="key">B45</td>
 <td data-l="What goes wrong">&quot;Thoothukudi&quot; is not recognised, because IRT publishes the district as Tuticorin. The user is offered Thoothukkudi block</td>
 <td data-l="What is known">Seen once, in a live test</td>
 <td data-l="Possible fix">Add it to the reviewed names (<code>place_aliases.py</code>), and look for other districts that have been renamed</td>
 </tr>
 <tr>
-<td data-l="" class="key">24</td>
+<td data-l="" class="key">23</td>
 <td data-l="Bug" class="key">B19</td>
 <td data-l="What goes wrong">A message of any length is accepted</td>
 <td data-l="What is known">No recorded message was that long</td>
 <td data-l="Possible fix">Refuse one over about 8,000 characters with a plain sentence, before it enters the history</td>
 </tr>
 <tr>
-<td data-l="" class="key">25</td>
+<td data-l="" class="key">24</td>
 <td data-l="Bug" class="key">B30</td>
 <td data-l="What goes wrong">Ctrl+C during a slow turn ends the chat</td>
 <td data-l="What is known">Cannot show in a recording</td>
 <td data-l="Possible fix">Catch it around the turn: stop the answer, keep the chat</td>
 </tr>
 <tr>
-<td data-l="" class="key">26</td>
+<td data-l="" class="key">25</td>
 <td data-l="Bug" class="key">B21</td>
 <td data-l="What goes wrong">Raw errors reach the model, with file paths</td>
 <td data-l="What is known">No such error in 2,125 recorded calls</td>
 <td data-l="Possible fix">Check that a measure is text, and send &quot;the data file could not be read&quot; without the path</td>
 </tr>
 <tr>
-<td data-l="" class="key">27</td>
+<td data-l="" class="key">26</td>
 <td data-l="Bug" class="key">B27</td>
 <td data-l="What goes wrong">Eight blocks are read as states (Baihar as Bihar)</td>
 <td data-l="What is known">None of these names came up</td>
 <td data-l="Possible fix">Look for a place with exactly this name before guessing a state</td>
 </tr>
 <tr>
-<td data-l="" class="key">28</td>
+<td data-l="" class="key">27</td>
 <td data-l="Bug" class="key">B24</td>
 <td data-l="What goes wrong"><code>--steps names</code> fails on every model call</td>
 <td data-l="What is known">Command line only</td>
 <td data-l="Possible fix">Draw the context meter only in the full view (<code>cli.py:433</code>)</td>
 </tr>
 <tr>
-<td data-l="" class="key">29</td>
+<td data-l="" class="key">28</td>
 <td data-l="Bug" class="key">B25</td>
 <td data-l="What goes wrong">A resumed chat is logged with the current prompt's hash, not its own</td>
 <td data-l="What is known">Affects the log, not the user</td>
 <td data-l="Possible fix">Compute the hash from the saved prompt</td>
 </tr>
 <tr>
-<td data-l="" class="key">30</td>
+<td data-l="" class="key">29</td>
 <td data-l="Bug" class="key">B29</td>
 <td data-l="What goes wrong">The retired planner says periods are 20 years</td>
 <td data-l="What is known">Only the retired planner shows it</td>
 <td data-l="Possible fix">Correct it to 21, or let it go with the planner (R1)</td>
 </tr>
 <tr>
-<td data-l="" class="key">31</td>
+<td data-l="" class="key">30</td>
 <td data-l="Bug" class="key">B49</td>
 <td data-l="What goes wrong">A rank column the model writes itself is refused when the rank has words after it (&quot;4 (sabse kam sukha)&quot;), and the table is left out</td>
 <td data-l="What is known">Seen once, in a live test of CHG-1347</td>
 <td data-l="Possible fix">Read a row's first cell as its running number also when words follow it</td>
 </tr>
 <tr>
-<td data-l="" class="key">32</td>
+<td data-l="" class="key">31</td>
 <td data-l="Bug" class="key">B50</td>
 <td data-l="What goes wrong">The SPI drought counts look unchanged in many districts, because most are under one a year and shown with one decimal</td>
 <td data-l="What is known">248 of 749 districts for 3-month episodes by 2040-2060 (28 with two decimals); Bagalkote 0.75 to 0.66 shown as &quot;0.7 to 0.7&quot;. A count, not seen in a chat</td>
 <td data-l="Possible fix">Choose the decimals from the size of the values, not from the unit, so that ratios and these counts are both covered. Needs its own check (section 12)</td>
+</tr>
+<tr>
+<td data-l="" class="key">32</td>
+<td data-l="Bug" class="key">B51</td>
+<td data-l="What goes wrong">A reply that gives a value of zero for a group of places (&quot;Both districts show essentially no days with a wet-bulb temperature of 30 °C or more&quot;) is refused as saying the measure is not published for them</td>
+<td data-l="What is known">Seen once, in a live test of CHG-1351: a correct reply was refused twice and replaced by the text code writes, on the old code and the new</td>
+<td data-l="Possible fix">Read &quot;no days&quot;, &quot;0 days&quot; and the like as a value, not as a gap; better, check the claim against the values instead of the words (the same family as B16)</td>
 </tr>
 </tbody>
 </table></div>
@@ -749,7 +755,7 @@ same way before its conversation is saved.
 <td data-l="ID" class="key">B8</td>
 <td data-l="Problem">Two-place comparisons lose a count and hide ties</td>
 <td data-l="Evidence">For two Nagpur blocks both counts are named &quot;models higher in Nagpur&quot;, so only the second survives. For Ernakulam and Chennai, both 0: &quot;Ernakulam is highest at 0 days/year&quot;</td>
-<td data-l="Where"><code>loop.py:1639</code>, <code>:1649</code></td>
+<td data-l="Where"><code>loop.py:1639</code>, <code>:1649</code>. Fixed (CHG-1351)</td>
 </tr>
 <tr>
 <td data-l="ID" class="key">B9</td>
@@ -1607,7 +1613,7 @@ section 6, and the article quotes in 7.1.</p>
 CHG-1324 was tested. All were reproduced at <code>cdf5aaf</code>, except B37, which is a calculation. Line numbers are for that commit.
 B41 to B45 were found while the write-ups were fixed (CHG-1327); their line numbers are for <code>117f6a2</code>. B46 and B47 were found in
 the live test of the B2 fix (CHG-1328); theirs are for <code>3bf9de8</code>. B48 was found while the bugs were counted (31 December), at
-<code>b953b70</code>, B49 in the live test of CHG-1347 (1 January 2027), and B50 in the generalisation check of B42 (section 12), at <code>3c7908a</code>. The fixes are in &quot;Open bugs, by how often they affected a user&quot;.</p>
+<code>b953b70</code>, B49 in the live test of CHG-1347 (1 January 2027), and B50 in the generalisation check of B42 (section 12), at <code>3c7908a</code>. B51 was found in the live test of CHG-1351, at <code>61c9605</code>. The fixes are in &quot;Open bugs, by how often they affected a user&quot;.</p>
 <div class="wide"><table class="cards">
 <thead>
 <tr>
@@ -1744,6 +1750,13 @@ the live test of the B2 fix (CHG-1328); theirs are for <code>3bf9de8</code>. B48
 <td data-l="Problem">The SPI drought counts look unchanged in many districts, because they are rounded to one decimal. The B42 fix covers only the unit &quot;ratio&quot;</td>
 <td data-l="Evidence">Most districts have fewer than one rainfall drought episode a year. For 2040-2060 under intermediate emissions, 248 of 749 districts show no change in 3-month episodes; with two decimals 28 would. Only 11 different values appear across India. 6-month episodes: 183 of 784 (17); 12-month: 79 (5); months in 3-month drought: 75 (9). Bagalkote goes from 0.75 to 0.66, shown as &quot;0.7 to 0.7&quot;</td>
 <td data-l="Where"><code>operations.py:45</code> (<code>decimals</code>)</td>
+</tr>
+<tr>
+<td data-l="ID" class="key">B51</td>
+<td data-l="Severity">Low</td>
+<td data-l="Problem">A value of zero for a group of places is refused as a claim that the measure is missing</td>
+<td data-l="Evidence">&quot;Both districts show essentially no days with a wet-bulb temperature of 30 °C or more&quot; (Ernakulam and Chennai, both 0): the check for group gaps reads &quot;both&quot; and &quot;no&quot; as &quot;not published for both&quot;, although both publish humid heat. The correct reply was refused twice and replaced by code's text</td>
+<td data-l="Where"><code>agent.py</code> (<code>_group_gap_claims</code>, <code>_GAP_WORDS</code>)</td>
 </tr>
 </tbody>
 </table></div>
@@ -1901,5 +1914,32 @@ right. This was 7 of the 22 turns, and the sent-back draft in the live test of B
 it could be days at or above 30 °C, at or above 35 °C, or the hottest day. The only safe fix would be a list of everyday names
 per measure that you review, like the list of place names. Left as it is (your decision, 1 January 2027): each case costs one
 rewrite, and since CHG-1324 at most its sentence.</p>
+<h3 id="b8-ties-in-a-comparison-and">B8: ties in a comparison, and the model counts of two blocks (CHG-1351, written before the code)</h3>
+<p><strong>Change.</strong> The finding code writes for each measure of a comparison names every place that has the highest value (&quot;A and B tie
+for highest at X&quot;), and says so when all are equal (&quot;A and B are equal at X&quot;, &quot;all 3 places are equal at X&quot;). Before, the first
+place listed was named alone, so &quot;Ernakulam is highest at 0 days/year&quot; was written when Ernakulam and Chennai both had 0. The two
+columns of model counts are named by block, or by district, and by the full name when the two short names are the same. Before,
+two blocks of Nagpur were both &quot;models higher in Nagpur&quot;, and the second count replaced the first.</p>
+<p><strong>Fact or meaning?</strong> Fact: equal shown values, and names of places. No prompt rule changes.</p>
+<p><strong>Counter-examples, as written before the code, with what happened.</strong></p>
+<ol>
+<li>Two places tie above zero: both named. A test checks it.</li>
+<li>Every place at zero: &quot;are equal at 0&quot;. Whether zero means &quot;none&quot; is the value's to say, not the code's.</li>
+<li>Three places, two tied for first: the two are named. A test checks it.</li>
+<li>A measure where lower means more hazard (aridity): the finding still says &quot;highest&quot;, not &quot;worst&quot;. Unchanged.</li>
+<li>Equal only after rounding: equal at the shown decimals, as in rankings.</li>
+<li>Two districts of one name in two states, or a district and its own block: full names. In the live test (Aurangabad, Bihar
+and Maharashtra) both models used the comparison with 1990-2010, which has no model counts, so the names were not reached;
+a test covers two blocks of one district.</li>
+<li>A place without a value: not in the finding, as before.</li>
+<li>The model's reply: the same on old and new code in five new chats. Both models answered with the comparison with 1990-2010,
+whose finding has no &quot;highest&quot;, so the new wording was not reached live. Asked &quot;how many models put each one higher&quot;, both
+models said that IRT cannot say, although the comparison without 1990-2010 gives those counts: a tool choice, not this bug.</li>
+</ol>
+<p><strong>Prompted by</strong> 23 turns in 16 chats. <strong>Measured on</strong> every recorded comparison replayed without a model: of 165, 13 had a tie on
+some measure and all 13 findings named one place; now none does. 12 were two-place comparisons with model counts; none had two
+places of one short name. Five new chats with ties, zeros, two blocks of one district and two Aurangabads, both models, old and
+new code. 733 focused tests pass, and the guardrail replay keeps all 329 verdicts. The live test found B51.</p>
+<p><strong>Verdict.</strong> Generalises: one rule on values and names for every measure and place.</p>
 </main>
 <a class="up" href="#sections">Sections</a></body></html>
